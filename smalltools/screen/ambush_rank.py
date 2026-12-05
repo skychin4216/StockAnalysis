@@ -215,6 +215,28 @@ def _snaps_of(code):
     return _SN_CACHE.get(code) or []
 
 
+
+def atr_exit(snaps, mult_tp=3.0, mult_sl=1.5, n=14):
+    """ATR 归一化止盈/止损（2026-12-05，回测结论：3×ATR 止盈 / 1.5×ATR 止损 优于固定百分比）。
+
+    返回 (tp_price, sl_price, atr_pct)；数据不足返回 (None, None, None)。
+    """
+    if len(snaps) < n + 2:
+        return None, None, None
+    trs = []
+    for k in range(len(snaps) - n, len(snaps)):
+        h = float(snaps[k].get('high') or 0)
+        l = float(snaps[k].get('low') or 0)
+        pc = float(snaps[k - 1].get('close') or 0)
+        if h <= 0 or l <= 0 or pc <= 0:
+            return None, None, None
+        trs.append(max(h - l, abs(h - pc), abs(l - pc)))
+    atr = sum(trs) / len(trs)
+    c = float(snaps[-1].get('close') or 0)
+    if c <= 0:
+        return None, None, None
+    return round(c + mult_tp * atr, 2), round(max(0.01, c - mult_sl * atr), 2), round(atr / c * 100, 2)
+
 def score_of(row):
     """打分（可解释，改这里就是改权重，不影响任何选股链）。
 
@@ -270,6 +292,12 @@ def rank(top=10):
         reason = " · ".join("%s(%s)" % (src, why) for src, why, _b in r["hits"])
         if t_label:
             reason += " · 趋势+%d(%s)" % (int(t_bonus), t_label)
+            _atp, _asl, _aap = atr_exit(_snaps_of(r["code"]))
+            if _atp and _asl:
+                reason += " ｜ATR止盈 %.2f / 止损 %.2f" % (_atp, _asl)
+        _atp, _asl, _aap = atr_exit(_snaps_of(r["code"]))
+        if _atp and _asl and "ATR止盈" not in reason:
+            reason += " ｜ATR止盈 %.2f / 止损 %.2f" % (_atp, _asl)
         rows.append({
             "code": r["code"] if len(r["code"]) > 6 else k,
             "name": r["name"] or k,

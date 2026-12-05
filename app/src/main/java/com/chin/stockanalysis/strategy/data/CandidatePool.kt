@@ -267,8 +267,20 @@ object CandidatePool {
      */
     fun nameOf(context: Context, code: String): String? {
         if (code.isBlank()) return null
-        val u = loadUniverse(context.applicationContext) ?: return null
-        return u.names[code] ?: u.names[code.takeLast(6)]
+        val bare = code.takeLast(6)
+        val u = loadUniverse(context.applicationContext)
+        val fromPool = u?.names?.get(code) ?: u?.names?.get(bare)
+        if (!fromPool.isNullOrBlank()) return fromPool
+        // 2026-12-05：备选池 names 缺票时（如 601658 邮储银行）回落到本机日线表名称
+        return runCatching { snapshotName(context.applicationContext, code) }.getOrNull()
+    }
+
+    private fun snapshotName(ctx: Context, code: String): String? {
+        val c = if (code.length > 6) code else (if (code.startsWith("6")) "sh$code" else "sz$code")
+        val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+        return kotlinx.coroutines.runBlocking {
+            db.dailySnapshotDao().getByCode(c, 1).firstOrNull()?.name
+        }?.takeIf { it.isNotBlank() }
     }
 
     private fun loadUniverse(context: Context): Universe? = try {
