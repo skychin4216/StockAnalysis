@@ -42,6 +42,8 @@ class StockApp : Application() {
             runCatching { com.chin.stockanalysis.storage.HistoryTrim.trim(this@StockApp) }
             // 2026-12-04：USB 分片导入（push/kline/kline_snap_YYYY.jsonl.gz）
             runCatching { com.chin.stockanalysis.storage.KlineYearImporter.importIfAny(this@StockApp) }
+            // 2026-12-05：模拟持仓零成本回填（K线导入之后才有价格）
+            runCatching { com.chin.stockanalysis.storage.PositionPriceRepair.repair(this@StockApp) }
         }
     }
 }

@@ -64,6 +64,13 @@ interface RealPositionDao {
     @Delete
     suspend fun delete(position: RealPositionEntity)
 
+    /** 2026-12-05：模拟建仓时本机还没有该票日线 → 成本价 0；导入 K 线后回填。 */
+    @Query("UPDATE real_positions SET avgBuyPrice = :px, currentPrice = :px, updatedAt = :ts WHERE id = :id AND avgBuyPrice <= 0")
+    suspend fun fixZeroCost(id: Long, px: Double, ts: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM real_positions WHERE isActive = 1")
+    suspend fun activePositions(): List<RealPositionEntity>
+
     @Query("DELETE FROM real_positions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
