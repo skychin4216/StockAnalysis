@@ -1226,7 +1226,39 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
      * 2026-10-29 用户口径：统计页**不再自己发起下载**，只读本机已经下好的文件。
      * 想更新数据 → 远程页 → 📥 下载 → 「工作台统计」（PC 精选统计、各周期、账户等）。
      */
+
+    /** 本机统计卡（2026-12-05）：选股 D+1/5/10 + 雷达埋伏 D+1~D+5，全部本地算。 */
+    private fun renderLocalStatsCard() {
+        if (!this::statsContainer.isInitialized) return
+        statsContainer.findViewWithTag<View>("localStatsBox")?.let { statsContainer.removeView(it) }
+        val ctx = requireContext()
+        val box = LinearLayout(ctx).apply {
+            tag = "localStatsBox"
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF14181C.toInt())
+            setPadding(10, 8, 10, 8)
+        }
+        val title = TextView(ctx).apply {
+            text = "📱 本机统计（不依赖 PC）"
+            setTextColor(0xFFE0E0E0.toInt()); textSize = 11f; setTypeface(typeface, Typeface.BOLD)
+        }
+        val body = TextView(ctx).apply {
+            text = "计算中…"; setTextColor(0xFFB0BEC5.toInt()); textSize = 10f
+        }
+        box.addView(title); box.addView(body)
+        statsContainer.addView(box, 0)
+        lifecycleScope.launch {
+            runCatching {
+                val pick = com.chin.stockanalysis.strategy.pick.LocalPickStats.compute(ctx)
+                val radar = com.chin.stockanalysis.strategy.trade.RadarLocalStats.compute(ctx)
+                if (isAdded) body.text = pick.line() + "\n" + com.chin.stockanalysis.strategy.trade.RadarLocalStats.lineOf(radar)
+            }
+        }
+    }
+
     private fun fetchWorkbenchStats() {
+        // 2026-12-05：本机统计卡（选股 + 雷达埋伏效益，全部本地计算，不依赖 PC 下发）
+        renderLocalStatsCard()
         // 2026-12-05：本机选股成绩单（Room 一次查询，不需要 PC 统计文件）
         lifecycleScope.launch {
             runCatching {
