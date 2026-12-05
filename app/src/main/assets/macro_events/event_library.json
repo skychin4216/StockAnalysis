@@ -4,7 +4,7 @@
     "purpose": "宏观/事件驱动事件库 —— 供 macro_event_bias (Python/exe) 与 macro_event_bias (Kotlin DAG) 节点共用。单一事实源。",
     "design": "事件 = 类型定义(event_types) + 历史/当前实例(instances)。节点对当前窗口内(instances.start<=T<=instances.end)的实例按 seed_map 关键词动态加权：候选名命中关键词 → score += delta * magnitude。不硬编码结论：同类型每次发生强度(magnitude)/影响面可不同；事件结束后的实际板块表现可回写 learned 做经验校正（后续学习脚本）。关键词匹配对象是股票名称(与 macroSectorKeywords 同语义)。",
     "maintainer_note": "要新增当前正在发生的宏观事件：在 instances 追加一条 {event:<类型id>, start:今天, end:预估结束, magnitude:强度0~2, note}。Python/exe 从磁盘读本文件可直接生效；APK 打包时需重新构建或编辑内部存储副本。",
-    "updated": "2026-09-17"
+    "updated": "2026-12-04"
   },
   "learned_history": {
     "fed_rate_hike": {
@@ -193,6 +193,70 @@
       "note": "对华半导体管制升级→国产设备/材料/EDA 替代逻辑加强。"
     }
   ],
+  "rapid_impact": {
+    "schema_version": 1,
+    "purpose": "突发消息快速评分：只追加事件账本，不改原 macro_event_bias 权重，不自动生成订单。exposure 是业务关联启发值，不是营收占比。",
+    "default_half_life_minutes": 120,
+    "historical_fallback": {"enabled": true, "ignored_triggers": ["央行", "国常会"]},
+    "empirical_notes": [
+      "行情代理回测：高关注组次日绝对波动约放大28%，但方向IC为负；注意力用于决定先看什么，不能独立决定买入。",
+      "一字板/秒板可能缩量，成交量不是完整的注意力代理；新闻留档不足以声称完成多年历史文本回测。",
+      "事件重要性≠市场冲击力≠剩余可交易性；分钟结果必须由真实行情回填后再校准。"
+    ],
+    "source_credibility": {
+      "pbc": 0.99,
+      "federalreserve": 0.99,
+      "gov": 0.98,
+      "xinhua": 0.90,
+      "wallstreetcn": 0.78,
+      "eastmoney": 0.72,
+      "sina": 0.68,
+      "eastmoney_report": 0.65
+    },
+    "events": [
+      {
+        "id": "crypto_rsa_break",
+        "name": "RSA 被破解/量子计算密码安全冲击",
+        "all_keywords": [["RSA", "rsa"], ["破解", "攻破", "破译", "解密"]],
+        "direction": 1,
+        "severity": 0.95,
+        "surprise": 0.95,
+        "propagation": 0.90,
+        "default_credibility": 0.45,
+        "rumor_ceiling": 0.35,
+        "half_life_minutes": 90,
+        "chain": ["量子计算/密码突破", "传统公钥密码安全风险", "量子保密通信/抗量子密码/商用密码"],
+        "stocks": [
+          {"code": "688027", "name": "国盾量子", "relevance": 0.98, "exposure": 0.90, "role": "量子保密通信"},
+          {"code": "603232", "name": "格尔软件", "relevance": 0.85, "exposure": 0.65, "role": "PKI/商用密码"},
+          {"code": "688489", "name": "三未信安", "relevance": 0.85, "exposure": 0.70, "role": "商用密码产品"},
+          {"code": "002268", "name": "电科网安", "relevance": 0.80, "exposure": 0.65, "role": "网络安全/密码"},
+          {"code": "003029", "name": "吉大正元", "relevance": 0.78, "exposure": 0.55, "role": "身份认证/商用密码"}
+        ],
+        "invalidators": ["原始论文或厂商无法复现", "权威主体否认", "仅理论结果或特殊参数，不适用于现实RSA", "标的缺少实质业务暴露"]
+      },
+      {
+        "id": "pboc_rate_cut_fast",
+        "name": "国内政策利率下调",
+        "all_keywords": [["央行", "人民银行"], ["降息", "下调政策利率", "下调LPR", "LPR下调"]],
+        "direction": 1,
+        "severity": 0.90,
+        "surprise": 0.75,
+        "propagation": 0.95,
+        "default_credibility": 0.65,
+        "rumor_ceiling": 0.40,
+        "half_life_minutes": 240,
+        "chain": ["政策利率下调", "流动性与风险偏好改善", "券商/地产等利率敏感方向"],
+        "stocks": [
+          {"code": "600030", "name": "中信证券", "relevance": 0.75, "exposure": 0.65, "role": "券商/风险偏好"},
+          {"code": "300059", "name": "东方财富", "relevance": 0.78, "exposure": 0.70, "role": "券商/交易活跃度"},
+          {"code": "600048", "name": "保利发展", "relevance": 0.72, "exposure": 0.65, "role": "地产/利率敏感"},
+          {"code": "001979", "name": "招商蛇口", "relevance": 0.70, "exposure": 0.60, "role": "地产/利率敏感"}
+        ],
+        "invalidators": ["仅为市场预期而非正式落地", "降幅已被充分定价", "同步措辞偏紧或资金利率未下行", "风险偏好不升反降"]
+      }
+    ]
+  },
   "instances": [
     {"id": "fed_hike_1518", "event": "fed_rate_hike", "start": "2015-12-17", "end": "2018-12-19", "first_hike": "2015-12-17", "magnitude": 1.0, "note": "2015-12 首次加息 → 2018-12 最后一次加息（2018 还叠加贸易战）。实证：上证整轮-28.8%/创业板-55.3%，沪修复545个交易日"},
     {"id": "tradewar_18", "event": "trade_war", "start": "2018-03-22", "end": "2020-01-15", "magnitude": 1.0, "note": "2018-03-22 特朗普对华 301 关税 → 2020-01-15 第一阶段协议"},

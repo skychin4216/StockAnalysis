@@ -150,7 +150,7 @@ interface AiSelectedStockDao {
         PushRecordEntity::class,
         com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 31,
+    version = 32,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -612,6 +612,33 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v31 → v32 迁移：补齐 dev 线 27→28 遗留的列（本地线的 v28 是成交量修复，未加这些列）。
+         * 幂等：列已存在则跳过，避免从 dev 线升级的老用户重复 ALTER 报错。
+         * 不加这步的话，从本地线 v28 升级上来的库会因为 sector_daily_record/real_positions 缺列而
+         * 在打开「股票」页时报 Migration didn't properly handle 崩溃。
+         */
+        private val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
+            private fun hasColumn(db: SupportSQLiteDatabase, table: String, col: String): Boolean {
+                db.query("PRAGMA table_info(`$table`)").use { c ->
+                    val idx = c.getColumnIndex("name")
+                    while (c.moveToNext()) {
+                        if (idx >= 0 && c.getString(idx) == col) return true
+                    }
+                }
+                return false
+            }
+            override fun migrate(db: SupportSQLiteDatabase) {
+                if (!hasColumn(db, "sector_daily_record", "market_cap"))
+                    db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `market_cap` REAL NOT NULL DEFAULT 0")
+                if (!hasColumn(db, "sector_daily_record", "turnover_rate"))
+                    db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `turnover_rate` REAL NOT NULL DEFAULT 0")
+                if (!hasColumn(db, "real_positions", "pb"))
+                    db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `pb` REAL NOT NULL DEFAULT 0")
+                Log.i(TAG, "✅ v31→v32 迁移完成：补齐 sector_daily_record(market_cap/turnover_rate) 与 real_positions(pb) 缺列")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -619,7 +646,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

@@ -596,6 +596,13 @@ def run_once(force=False, dry=False, push=True):
         _news_watch.archive_links({"east_724": cur.get("news") or []})
     except Exception:  # noqa: BLE001
         pass
+    # 东财 102 快讯补充快速事件筛查；账本去重，不影响现有推送节奏。
+    try:
+        import _event_impact
+        cur["event_impacts"] = _event_impact.process_items(cur.get("news") or [])
+    except Exception as e:  # noqa: BLE001
+        print("事件冲击评分失败:", type(e).__name__, e)
+        cur["event_impacts"] = []
     # 四根宏观哨兵（美债/日元/油价/费半）：随每次扫描刷新，新越阈时随情报推送提醒
     try:
         import _macro_sentinel as msent

@@ -436,6 +436,13 @@ def collect_authoritative(force=False):
             if len(picked) >= AUTH_PER_MAX:
                 break
         out[key] = picked
+    # 已抓取的同源原文再经零 LLM 快速事件规则筛查；不扩大新闻源，不改变六类输出。
+    try:
+        import _event_impact
+        out["event_impacts"] = _event_impact.process_items(g100 + g103 + sina + wscn + fed)
+    except Exception as e:  # noqa: BLE001
+        print("[news_watch] 事件冲击评分失败: %s" % e, file=sys.stderr)
+        out["event_impacts"] = []
     _AUTH_CACHE.update(ts=now, data=out)
     try:
         with open(AUTH_SNAP, "w", encoding="utf-8") as f:

@@ -97,6 +97,7 @@ class SsaAnalysisFragment : Fragment() {
         StrategyTab(9, "🌡 RVG波动率", "板块·大盘"),
         StrategyTab(10, "📉 布林极限", "回测·策略"),
         StrategyTab(11, "🐉 龙头战法", "回测·策略"),
+        StrategyTab(12, "⚡ 注意力方向", "回测·策略"),
         StrategyTab(6, "🌀 相空间", "预测"),
         StrategyTab(7, "📡 ARMA谱", "预测"),
     )
@@ -114,6 +115,7 @@ class SsaAnalysisFragment : Fragment() {
         9 -> RvgFragment()
         10 -> BollingerFragment()
         11 -> LeaderFragment()
+        12 -> AttentionFragment()
         else -> null
     }
 
@@ -213,15 +215,20 @@ class SsaAnalysisFragment : Fragment() {
                 text = cat; textSize = 10f; setTextColor(Color.parseColor("#999999"))
                 setPadding(0, dp(4), 0, dp(2))
             })
-            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            list.forEach { def ->
-                val b = modeBtn(def.label)
-                modeBtns[def.id] = b
-                b.setOnClickListener { switchMode(def.id) }
-                row.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    .apply { marginEnd = dp(6) })
+            list.chunked(4).forEach { rowItems ->
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                rowItems.forEach { def ->
+                    val b = modeBtn(def.label)
+                    modeBtns[def.id] = b
+                    b.setOnClickListener { switchMode(def.id) }
+                    row.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        .apply { marginEnd = dp(6) })
+                }
+                repeat(4 - rowItems.size) {
+                    row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+                }
+                tabBox.addView(row)
             }
-            tabBox.addView(row)
         }
         root.addView(tabBox, 0)
 
