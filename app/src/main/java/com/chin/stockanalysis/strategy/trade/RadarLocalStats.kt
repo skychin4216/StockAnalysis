@@ -79,7 +79,9 @@ object RadarLocalStats {
                     val base = bars.first().close
                     if (base <= 0.0) continue
                     // 用每一根的最高价近似（ClosePoint 只有 close，故以 close 序列代替）
-                    val win = bars.drop(1).take(h).map { it.close }.filter { it > 0.0 }
+                    // 2026-12-05：改用真实最高价（ClosePoint 已带 high），不再用收盘近似
+                    val win = bars.drop(1).take(h).map { if (it.high > 0.0) it.high else it.close }
+                        .filter { it > 0.0 }
                     if (win.size < h) continue
                     highs.add(win.maxOrNull()!! / base - 1.0)
                     closes.add(win.last() / base - 1.0)

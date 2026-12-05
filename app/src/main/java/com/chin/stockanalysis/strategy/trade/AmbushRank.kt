@@ -52,6 +52,9 @@ object AmbushRank {
     /** 2026-12-05 用户口径：抄底必须叠加共振（≥3），候选从几十只砍到个位数。 */
     const val DIP_REQUIRE_RESO = true
 
+    /** 2026-12-05 用户口径：**所有**埋伏来源（抄底/ETF低吸/高息/雷达）统一要求共振≥3。 */
+    const val RESO_ALL_AMBUSH = true
+
     /** 最近一次聚合的指数闸门摘要（供雷达页状态行显示）。 */
     @Volatile
     var lastGateNote: String = ""
@@ -569,6 +572,11 @@ object AmbushRank {
 
         val pool = LinkedHashMap<String, Acc>()
         fun put(bare: String, name: String, price: Double, src: String, why: String, bonus: Double) {
+            // 共振是埋伏的必要条件：抄底/ETF低吸/高息 三路统一闸（共振路本身已 >=3，不受影响）
+            if (RESO_ALL_AMBUSH && src != "共振埋伏") {
+                val mm = metrics[bare]
+                if (mm == null || mm.resonanceBuy < 3) return
+            }
             val a = pool.getOrPut(bare) { Acc(bare) }
             if (a.name.isBlank() && name.isNotBlank()) a.name = name
             if (a.price <= 0 && price > 0) a.price = price
