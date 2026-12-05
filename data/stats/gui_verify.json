@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-04 08:28:43",
+ "generated": "2026-12-06 01:36:25",
  "qt_platform": "offscreen",
- "total_s": 27.9,
- "mainwindow_init_s": 0.03,
+ "total_s": 31.6,
+ "mainwindow_init_s": 0.04,
  "pages": [
   {
    "path": "对话",
@@ -49,7 +49,7 @@
    "title": "扫描股票池 / 趋势图",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 1076,
+   "init_ms": 1154,
    "error": "",
    "status": "",
    "leaf": false
@@ -109,7 +109,7 @@
    "title": "指标",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 6,
+   "init_ms": 7,
    "error": "",
    "status": "",
    "leaf": true
@@ -139,7 +139,7 @@
    "title": "共振交易",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 11862,
+   "init_ms": 16014,
    "error": "",
    "status": "",
    "leaf": true
@@ -149,7 +149,7 @@
    "title": "抄底",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 9,
+   "init_ms": 21,
    "error": "",
    "status": "",
    "leaf": true
@@ -159,7 +159,7 @@
    "title": "ETF",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 10,
+   "init_ms": 13,
    "error": "",
    "status": "状态: —",
    "leaf": true
@@ -169,7 +169,7 @@
    "title": "高息",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 30,
+   "init_ms": 46,
    "error": "",
    "status": "",
    "leaf": true
@@ -179,7 +179,7 @@
    "title": "强势",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 7,
+   "init_ms": 5,
    "error": "",
    "status": "未扫描",
    "leaf": true
@@ -189,7 +189,7 @@
    "title": "因子",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 13,
+   "init_ms": 22,
    "error": "",
    "status": "状态：就绪（因子体检 250 只约 2 分钟；ML 回测 150 只约 3 分钟）",
    "leaf": false
@@ -449,7 +449,7 @@
    "title": "工作台回测",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 8,
+   "init_ms": 6,
    "error": "",
    "status": "",
    "leaf": false
@@ -711,7 +711,7 @@
    "type": "KlinePanel",
    "init_ms": 0,
    "error": "",
-   "status": "kline_store.json 394 MB · 更新 2026-12-01 14:28 ｜ 体检 2026-11-04 00:22:57：721 只 / 脏点 125 / 截断",
+   "status": "kline_store.json 395 MB · 更新 2026-12-04 23:37 ｜ 体检 2026-11-04 00:22:57：721 只 / 脏点 125 / 截断",
    "leaf": true
   },
   {
@@ -749,7 +749,7 @@
    "title": "Pipeline",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 19,
+   "init_ms": 15,
    "error": "",
    "status": "",
    "leaf": true

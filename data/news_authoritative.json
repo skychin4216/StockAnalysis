@@ -1,65 +1,47 @@
 {
- "ts": "2026-12-05 00:00:41",
+ "ts": "2026-12-06 02:16:34",
  "us_finance": [
   {
-   "title": "哈塞特：美国11月非农就业报告并非令人困惑的数字 这就是充分就业的样子",
-   "url": "https://finance.eastmoney.com/a/202612043948125025.html",
-   "time": "2026-12-04 23:44:30",
-   "src": "eastmoney"
-  },
-  {
-   "title": "纳斯达克100指数跌幅扩大至2.5% 费城半导体指数现跌6.6%",
-   "url": "https://finance.eastmoney.com/a/202612043948107117.html",
-   "time": "2026-12-04 23:06:20",
+   "title": "非农爆冷美股意外暴跌 年末行情还有戏吗？",
+   "url": "https://finance.eastmoney.com/a/202612053948445867.html",
+   "time": "2026-12-05 20:38:00",
    "src": "eastmoney"
   }
  ],
  "us_politics": [
   {
-   "title": "白宫国家经济委员会主任哈塞特：薪资增长可能正开始加速。",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxn5308385.d.html",
-   "time": "2026-12-04 23:55:55",
-   "src": "sina"
+   "title": "黄仁勋谈特朗普：只要他来电 我随时听候差遣",
+   "url": "https://finance.eastmoney.com/a/202612053948388091.html",
+   "time": "2026-12-05 10:43:08",
+   "src": "eastmoney"
   },
   {
-   "title": "白宫国家经济委员会主任哈塞特谈美国总统特朗普对黄仁勋的信任：这属于董事会层面的事。",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxk8530879.d.html",
-   "time": "2026-12-04 23:55:01",
-   "src": "sina"
-  },
-  {
-   "title": "白宫国家经济委员会主任哈塞特：财政部可通过扭转操作压低利率，从而减少赤字。",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxf5012329.d.html",
-   "time": "2026-12-04 23:48:44",
-   "src": "sina"
+   "title": "黄仁勋下周四出席美国众议院情报委员会闭门听证会",
+   "url": "https://finance.eastmoney.com/a/202612053948183656.html",
+   "time": "2026-12-05 06:56:59",
+   "src": "eastmoney"
   }
  ],
  "us_agency": [],
  "cn_finance": [
   {
-   "title": "中铝国际：控股股东拟增持1亿元至2亿元A股及H股股份",
-   "url": "https://finance.eastmoney.com/a/202612043948004685.html",
-   "time": "2026-12-04 21:43:28",
-   "src": "eastmoney"
-  },
-  {
-   "title": "花旗集团：看空2027年的欧洲利率市场，预计英国国债表现将好于欧洲其他主权债。预计英国央行的降息时间将早于欧洲央行。",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxq2051250.d.html",
-   "time": "2026-12-04 23:55:39",
-   "src": "sina"
-  },
-  {
-   "title": "【高市下周或就防卫费总额表明立场】据日本共同社12月4日报道，相关人士透露，日本首相高市早苗计划最早于下周，就未来五年、也就是2027至20",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayurs2177209.d.html",
-   "time": "2026-12-04 23:44:40",
+   "title": "英国公司SLR Consulting正在评估多种选择，包括以20亿英镑（约合173亿元人民币）出售。",
+   "url": "https://finance.sina.cn/7x24/2026-12-06/detail-inkcccwn4640179.d.html",
+   "time": "2026-12-06 00:06:48",
    "src": "sina"
   }
  ],
  "cn_politics": [
   {
-   "title": "【古巴国家主席谴责飞机侵犯古巴领空】古巴国家主席迪亚斯-卡内尔4日在社交媒体发文，谴责有飞机公然侵犯古巴领空，并飞过人口密集的城市区域。迪亚",
-   "url": "https://finance.sina.cn/7x24/2026-12-04/detail-inkayyxf5016093.d.html",
-   "time": "2026-12-04 23:56:37",
+   "title": "【伊朗外长说伊美之间的局势仍然危险】伊朗外交部长阿拉格齐5日出席卡塔尔多哈论坛时表示，在伊朗和美国建立起一定程度的信任之前，伊美之间的局势仍",
+   "url": "https://finance.sina.cn/7x24/2026-12-06/detail-inkcckez8019559.d.html",
+   "time": "2026-12-06 01:42:13",
+   "src": "sina"
+  },
+  {
+   "title": "【巴基斯坦矿区恐袭中被劫持的三名外国人质已遇害】巴基斯坦政府5日发表声明说，在该国西南部俾路支省矿区恐袭中被劫持的三名外国人质已遇害。（新华",
+   "url": "https://finance.sina.cn/7x24/2026-12-06/detail-inkcckec4389315.d.html",
+   "time": "2026-12-06 01:07:14",
    "src": "sina"
   }
  ],
