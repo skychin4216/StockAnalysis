@@ -214,7 +214,8 @@ def collect():
     files = {}
     for name in ('live_heartbeat.json', 'orders.json', 'fills.json', 'kline_export.json',
                  'minute_export.json', 'positions_export.json', 'sim_positions.json',
-                 'kline_history_request.json', 'qmt_kline_store.json'):
+                 'kline_history_request.json', 'qmt_kline_store.json',
+                 'meta_full_export.json', 'cb_export.json'):
         p = os.path.join(BR, name)
         if not os.path.isfile(p):
             files[name] = {'exists': False, 'size': 0, 'mtime': '-', 'age_min': None}
@@ -233,6 +234,30 @@ def collect():
     out['heartbeat'] = {'live': bool(hb.get('live')), 'sim': bool(hb.get('sim')),
                         'account': hb.get('account'), 'age_sec': _age(hb.get('ts')),
                         'time': _fmt_time(hb.get('ts'))}
+
+    # 2b. WBO_Meta 元数据导出新鲜度（续导出方案的可观测入口，2026-12-07）
+    # 本机第二个独立模型的 handlebar 实测不触发，只有 init 首导出可靠；
+    # 一旦超过 60 分钟没新导出，就说明续跑驱动失效，需要人工重跑模型。
+    meta = _jload(os.path.join(BR, 'meta_full_export.json'), {})
+    cb = _jload(os.path.join(BR, 'cb_export.json'), {})
+    mage = _age(meta.get('ts'))
+    mage_min = round(mage / 60, 1) if mage is not None else None
+    stale = mage_min is None or mage_min > 60
+    out['meta_export'] = {
+        'asof': meta.get('asof') or '-',
+        'age_min': mage_min,
+        'probes': meta.get('probes') or 0,
+        'counts': meta.get('counts') or {},
+        'cb_count': cb.get('count') or 0,
+        'stale': stale,
+        'recommend': (
+            '导出已陈旧：① QMT 编辑器重新粘贴 core/qmt/WBO_Meta.py v20261207a、重编译并在'
+            '「模型交易」运行（init 首导出是本机唯一稳定来源）；② PC 侧 '
+            '`python smalltools/qmt/qmt_meta_sim.py --runs 2 --cb-codes 113050.SH` '
+            '只验证逻辑、不刷新真实桥接数据；③ `python smalltools/qmt/qmt_contract_meta.py '
+            '--full` 复算已导出的探测结果' if stale else
+            '元数据导出新鲜（init 首导出已生效）'),
+    }
 
     # 3. 历史导出进度
     req = _jload(os.path.join(BR, 'kline_history_request.json'), {})
@@ -312,6 +337,13 @@ def show(d):
     print('策略版本: %s' % lg['banner'])
     print('日志: %s 最后更新 %s (%.1f分钟前)' % (lg['file'], lg['last_mtime'], lg['age_min'] or 0))
     print('关键工作计数: %s' % ', '.join('%s=%d' % (k, v) for k, v in sorted(lg['counts'].items())))
+    me = d.get('meta_export') or {}
+    print('WBO_Meta 元数据导出: asof=%s (%.1f分钟前) probes=%s counts=%s cb=%s | %s' % (
+        me.get('asof', '-'), me.get('age_min') or 0, me.get('probes', 0),
+        me.get('counts', {}), me.get('cb_count', 0),
+        '陈旧' if me.get('stale') else '新鲜'))
+    if me.get('stale'):
+        print('  ↳ 建议: %s' % me.get('recommend', ''))
     hs = d['history']
     print('全历史导出: status=%s %d/%d 只 | 中位%d根 | %s~%s | 文件=%s' % (
         hs['req_status'], hs['exported'], hs['req_total'], hs['bars_median'],

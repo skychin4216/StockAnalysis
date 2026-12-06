@@ -440,7 +440,7 @@ PC ← fills.json ← QMT策略(passorder结果/成交回调)
 > 2026-12-06 §13.5：按用户「96 个没引用，看看哪些需要加」的要求，又接入 **23 个**
 > `ContextInfo` 接口（21 → 44，未用 96 → 73）。全部集中在
 > `core/qmt/WBO.py::_export_contract_meta()`，10 分钟节流 + fail-soft；
-> 需重编译 WBO（banner `v20261206b`）后由 `qmt_contract_meta.py --check` 看哪些真的可用。
+> 需重编译 WBO（banner `v20261207a`）后由 `qmt_contract_meta.py --check` 看哪些真的可用。
 >
 > 2026-12-06 §13.6：另有 **111 条高价值 API 探测**放在独立数据策略 `WBO_Meta.py`
 > （`ContextInfo` 46 / `xtdata` 52 / `xttrader` 8 / QMT 全局 4，实调 108 条）。这是
@@ -602,7 +602,7 @@ sim_mode.flag / qmt_hmac.key`，不调 `passorder / cancel`，不注册订单回
 
 1. exe 运维页「QMT 强制选择」→「📄 复制WBO_Meta源码」；QMT 里**新建第二个 Python 模型**
    （不是覆盖 WBO），Ctrl+A / Ctrl+V 保存为 `WBO_Meta.py`，点运行。
-2. `XtClient_FormulaOutput_*.log` 出现 `WBO_META_BUILD v20261206d`、
+2. `XtClient_FormulaOutput_*.log` 出现 `WBO_META_BUILD v20261207a`、
    `META_FULL_EXPORT`、`CB_EXPORT` 即生效；主 WBO 仍须单独在「模型交易」界面运行。
    ⚠ 若只看到 `WBO_META_BUILD` 却没有 `META_FULL_EXPORT`，说明 QMT 里跑的还是
    `v20261206a`（`run_time` 在模拟模式不触发 + `handlebar` 直接 return），见 §13.8。
@@ -751,3 +751,47 @@ execTime=2020-01-01 00:00:00, nextTime=1796550930782`（= 17:55:30，立刻启�
 | 编辑器实例 + 模型交易实例 | 曾并存 | 只在「模型交易」保留唯一一个 WBO，编辑器点运行不产生委托 |
 | `m_startTime` 缩短 | 2005-01-04，运行态配置被 QMT 独占锁 | `config/user/root/configFormula` 是 `XTF1` 二进制且运行时锁定，不做盲改；在「模型交易 → 模型设置 → 起始时间」改，或直接用日线周期达到同样减负效果 |
 | 脚本台账漏登 | `smalltools/qmt/README.md` 少 `qmt_minute_history.py`，上级索引写 20 | 已补登记并校正为 24 个脚本（含新增 `qmt_instance_ctl.py`） |
+
+## §13.9 中文日志（2026-12-07，banner v20261207a）
+
+两个策略的日志统一为 `[StockAnalysis][英文TAG] [中文说明] ...`：TAG 保留给
+`qmt_status.py` 计数，中文说明解释当前动作（如 `[INIT 初始化策略]`、
+`[KLINE_EXPORT 导出当日K线]`、`[META_FULL_EXPORT 全量API探测导出完成]`）。
+`WBO.py` 的 init 行此前因编码问题只剩 `WBO,WBO!WBOQMTWBO[WBO]WBO`，已重写为
+「初始化完成 桥接目录/账号/周期 + 必须在模型交易界面运行」的中文提示。
+改源码后必须在 QMT 编辑器 Ctrl+A 重新粘贴、重编译、重新运行，否则日志仍是旧版。
+
+## §13.10 元数据续导出方案与 60 分钟新鲜度闸（2026-12-07）
+
+**事实口径**（`qmt_status.py` 12-07 01:06 实测）：主 WBO 日志 0.5 分钟前仍在写
+（`KLINE_EXPORT=806`、`POSITIONS_EXPORT=424`），但 `META_FULL_EXPORT` 只有 1 次、
+`WBO_META_BUILD=4` 全是旧版；`meta_full_export.json` asof `2026-12-06 22:59:24`
+已陈旧 127.6 分钟。即**第二个独立模型的 `handlebar` 在本机不触发**，`run_time`
+在模拟模式也不触发（§8.6），只有 `init()` 首导出是可靠来源。
+
+三层方案，按优先级执行：
+
+1. **主链（唯一能刷新真实数据）**：QMT 编辑器分别 Ctrl+A 粘贴
+   `core/qmt/WBO.py` 与 `core/qmt/WBO_Meta.py` 的 `v20261207a` → 重编译 →
+   「模型交易」里只保留一个实例并运行。`init()` 会立即做一次全量 API 探测 +
+   可转债导出；日志出现
+   `[StockAnalysis][WBO_META_BUILD] v20261207a`、
+   `[StockAnalysis][WBO_META][META_FULL_EXPORT] [全量API探测导出完成]`、
+   `[CB_EXPORT] [可转债数据导出完成]` 即生效。实盘模式另有 60s `run_time`
+   与 600s 节流 `handlebar` 续跑。
+2. **PC 侧逻辑自检（不刷新真实桥接）**：
+   `python smalltools/qmt/qmt_meta_sim.py --runs 2 --cb-codes 113050.SH 123138.SZ`。
+   用 mock `ContextInfo` 强制驱动 init/handlebar，导出固定写
+   `output/qmt_meta_sim/`（绝不覆盖 `data/qmt_bridge/`），验证中文日志、JSON 结构、
+   600s 节流与 `run_time` 注册；其 ok/fail 是桩数据，不能与真实导出横比。
+3. **复算已导出结果**：`python smalltools/qmt/qmt_contract_meta.py --full`
+   （`--cb` 看可转债票池），只解析已有桥接文件，不会发起新探测。
+
+**新鲜度闸**：`smalltools/qmt/qmt_status.py`（`--json` 同字段）新增
+`meta_export`，含 `asof / age_min / probes / counts / cb_count / stale / recommend`，
+阈值 60 分钟；CLI 直接打印
+`WBO_Meta 元数据导出: asof=... (N分钟前) ... | 陈旧/新鲜` 与三步建议。
+超过阈值说明续跑驱动失效，**不要**用模拟脚本覆盖真实桥接文件，按第 1 步重新部署。
+
+**仍待用户操作**：本机 QMT 仍是 `v20261206b`、心跳 age 46583s（非交易时段订单
+会 `BLOCKED`）、全历史 810/830；上述中文日志与新鲜度提示需重新粘贴后才在 QMT 侧生效。

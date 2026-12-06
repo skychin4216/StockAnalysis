@@ -1628,7 +1628,7 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   ContextInfo 接口在此 QMT build 的 `api_ok/api_fail` + ST/停牌/次新风险票；
   `--json` / `--request-codes 600895.SH --limit 40` / `--clear-request`。
   详见 `docs/QMT接入操作手册.md` §13.5。
-- `core/qmt/WBO.py`：banner `v20261206b`，`resonance_poll` 增加 600s 节流的
+- `core/qmt/WBO.py`：banner `v20261207a`，`resonance_poll` 增加 600s 节流的
   `_export_contract_meta`（全 fail-soft，失败只记 `api_fail`，不影响心跳/下单）；
   `qmt_status.py` 关键字表加 `META_EXPORT`。**改完必须 QMT 模型编辑器重编译才生效**。
 - `AutoQuant/ui/gui/ops_tab.py::TerminalPanel`：exe 运维页第 6 个子页「终端命令」，
@@ -1709,7 +1709,7 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   「WBO_Meta 在跑但 META_FULL_EXPORT/CB_EXPORT 都是 0」的根因提示。
 - `AutoQuant/ui/gui/ops_tab.py`：「QMT 强制选择」新增 ⑦ 实例运维与周期（只读盘点 /
   预览 + `script=None` 的执行项只复制到剪贴板），`TERMINAL_COMMANDS` 的
-  「QMT 状态与诊断」同步加只读盘点；`copy_wbo_meta` banner 更新为 `v20261206d`。
+  「QMT 状态与诊断」同步加只读盘点；`copy_wbo_meta` banner 更新为 `v20261207a`。
 - 文档：`docs/QMT接入操作手册.md` §13.8；`.codebuddy/skills/qmt-data-trading/SKILL.md` §13。
 - 周期口径（回答「怎么设置比较科学」）：`WBO` = 唯一下单实例，**必须 1 分钟**
   （`resonance_poll` 要读 orders/心跳 30s TTL，日线盘中不轮询会全 BLOCKED）；
@@ -1789,3 +1789,27 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   `output/exe_perf_long_20261206.log`（workers=10 基线）与
   `output/exe_perf_workers4_20261206.log`（优化后），
   数据落 `data/_stats/exe_perf_20261206.json`、结论见手册 §154。
+
+## 2026-12-07 QMT 中文日志与 WBO_Meta 模拟自检
+
+- `core/qmt/WBO.py` / `core/qmt/WBO_Meta.py`：banner `v20261207a`，新增
+  `LOG_CN` / `LOG_CN_META` 中文动作映射，`_log` 输出 `[TAG] [中文说明] k=v`；
+  WBO init 乱码日志重写。英文 TAG 不变（`qmt_status.py` 关键字计数依赖）。
+  部署口径：exe「QMT 强制选择 → ⑥ 部署与源码」复制后，QMT 编辑器 Ctrl+A 粘贴重编译。
+- `smalltools/qmt/qmt_meta_sim.py`（新）：PC 侧 mock `ContextInfo` 强制运行
+  `WBO_Meta.py`，`--bridge-dir` 默认 `output/qmt_meta_sim/`（不碰 QMT 桥接文件），
+  `--runs N` 模拟多轮 600s 节流，`--cb-codes` 写 `cb_request.json` 验证可转债票池。
+  用途：不依赖 QMT 客户端即可验证 init 首导出、中文日志、JSON 结构与续跑节流。
+
+## 2026-12-07 不可达脚本清理 + QMT 元数据新鲜度
+
+- `smalltools/tools/verify/deadcode_cleanup.py`（新）：配合 `script_usage_audit.py` 的
+  不可达清单做二次过滤（外部真实引用 / 近 2 日改动 / `_records` / 依赖闭包 / 工具链自身），
+  `--check` 出带理由清单 `--apply` 备份+`git rm` `--verify` 回补悬挂引用至 0（含 AST import 检查）。
+  固定四步见 `docs/量化统计与算法手册.md` §155.1；备份 `output/deadcode_backup_20261207.zip`。
+- `smalltools/qmt/qmt_status.py`：`bridge_files` 增 `meta_full_export.json` / `cb_export.json`，
+  新增 `meta_export` 字段与 CLI 行（asof / age_min / probes / counts / cb 数 / 陈旧与否 + 三步建议），
+  60 分钟无新导出即判定 WBO_Meta 续跑失效；`--json` 同步输出，exe QMT 页可直接消费。
+- 三处结论与复现命令落手册 §155（含 §155.3 exe 重打包/冻结冒烟/APK 编译回归）；
+  机器可读副本 `data/_stats/deadcode_cleanup_20261207.json`、
+  `data/_stats/qmt_meta_20261207.json`、`data/_stats/exe_rebuild_20261207.json`。

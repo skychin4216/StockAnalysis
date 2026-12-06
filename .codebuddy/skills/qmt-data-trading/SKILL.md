@@ -20,7 +20,7 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 | QMT 开着但模拟盘没票 / 导出全 `No such file or directory` | **本 skill §10**（12-04 目录改名遗留，旧 WBO 写 `data/_qmt_bridge`） |
 | 强制把选出的票推模拟盘 / 9:25 竞价找龙头 | `python smalltools/qmt/qmt_force_select.py --push` / `--leaders`（§10） |
 | 模型交易里僵死实例 UI 停不掉 / 两个模型周期怎么设 | `python smalltools/qmt/qmt_instance_ctl.py --status` / `--show-period`（§13） |
-| WBO_Meta 在跑但没有 `META_FULL_EXPORT` | §13：重粘贴 `core/qmt/WBO_Meta.py` `v20261206d`（init 内同步首导出） |
+| WBO_Meta 在跑但没有 `META_FULL_EXPORT` | §13：重粘贴 `core/qmt/WBO_Meta.py` `v20261207a`（init 内同步首导出 + 中文日志） |
 | 想跑 2008 起全池回测 | `DATA_SOURCE=OFFLINE` 用 `data/kline_store.json`（839 只）；QMT 档只有 140 只且断链即抛 |
 
 ## 1. 两套通道（最重要，别混）
@@ -238,7 +238,7 @@ python smalltools/qmt/qmt_force_select.py              # 强制选择链路诊�
   除权因子/财务）+ 批量 5 项（换手率/股东户数/十大流通股东/龙虎榜/北向）+ 全局 6 项
   （板块成分/行业/指数权重/指数历史/订阅数/板块信息）。
 - **全 fail-soft**：`_ci_call` 吞掉所有异常，`api_ok` / `api_fail` 记录每个接口在此 build 上
-  是否真的可用。QMT 模型交易必须重新粘贴 WBO 重编译，banner = `v20261206b`，日志看 `META_EXPORT`。
+  是否真的可用。QMT 模型交易必须重新粘贴 WBO 重编译，banner = `v20261207a`，日志看 `META_EXPORT`。
 - PC 消费端（唯一）：`python smalltools/qmt/qmt_contract_meta.py --check`（新鲜度 + API 可用性 +
   ST/停牌/次新风险票）；`--json` / `--request-codes 600895.SH --limit 40` / `--clear-request`。
 - `qmt_status.py` 关键字表已加 `META_EXPORT`；exe 运维页「终端命令」下拉里有对应命令。
@@ -274,7 +274,7 @@ python smalltools/qmt/qmt_force_select.py              # 强制选择链路诊�
 |---|---|
 | 模型交易里 UI 停不掉的僵死 reqid | `python smalltools/qmt/qmt_instance_ctl.py --status` → `--restart --apply --wait 90` |
 | 两个模型周期怎么设 / 启动慢 | `python smalltools/qmt/qmt_instance_ctl.py --show-period` → `--set-period WBO_Meta 1d` |
-| WBO_Meta 在跑但 `META_FULL_EXPORT=0` | 重粘贴 `core/qmt/WBO_Meta.py` banner `v20261206d` |
+| WBO_Meta 在跑但 `META_FULL_EXPORT=0` | 重粘贴 `core/qmt/WBO_Meta.py` banner `v20261207a` |
 
 - **清理通道**：SDK 没有「PC 侧停止运行中策略」接口，QMT 的 `.py` 是客户端加密公式 →
   唯一不依赖 UI 的办法是重启 `XtItClient.exe`（`startupAutorun="1"` 自动各起一个干净
@@ -304,3 +304,20 @@ python smalltools/qmt/qmt_force_select.py              # 强制选择链路诊�
   休市心跳过期（开盘推单要 `--keepalive 300`）、`sim_positions.json` 陈旧
   （`qmt_sim_positions.py --rebuild`）、`parse error` 是启动/保存设置噪声不是故障。
   详见 `docs/QMT接入操作手册.md` §13.8。
+
+## 14. 中文日志与 PC 侧模拟自检（2026-12-07）
+
+- `core/qmt/WBO.py` / `core/qmt/WBO_Meta.py` banner 升 **`v20261207a`**：
+  所有 `_log` 走 `LOG_CN` / `LOG_CN_META` 映射，输出格式
+  `[StockAnalysis][TAG] [中文说明] k=v`，**英文 TAG 保持不变**（`qmt_status.py`
+  按 TAG 计数）。WBO.py 初始化日志里被历史编码问题吃掉的中文（曾显示
+  `WBO,WBO!WBOQMTWBO[WBO]WBO`）已重写为可读说明。
+- 改完这两个文件**必须重新粘贴到 QMT 并重编译**，否则 QMT 里仍跑旧版；
+  banner 里出现「中文日志版」即表示已是新版。
+- `python smalltools/qmt/qmt_meta_sim.py`：PC 侧用 mock `ContextInfo` 强制跑一遍
+  `WBO_Meta.py` 的 init / handlebar / meta_poll，导出到 `output/qmt_meta_sim/`
+  （**不覆盖 QMT 独占写的 data/qmt_bridge**），用于验证日志、导出结构与节流。
+- ⚠ 实测第二个独立模型的 `handlebar` 只在启动后触发一次，之后不再调用
+  （12-07 日志里该实例 print 为 0），与模型周期是 1m 还是日线**无关**。
+  所以 `init()` 首导出是唯一稳定来源；要刷新就在 QMT「模型交易」重新运行该模型，
+  或重启客户端让 startupAutorun 自启，不要等「明天」。

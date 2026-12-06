@@ -225,6 +225,13 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   （2026-11-10 首板三闸曾踩此坑，当日补上 `FirstLimitGate.kt`）。
   source 标 `auto_pc_*` / `auto_auction_*` / `auto_local_*`（含 `auto_local_first_limit`）——
   两端各自算的结果用不同 source 前缀**分开记账**避免污染胜率台账，而不是禁止 APK 独立算。
+- **竞价数据是单端例外（2026-12-07 用户确认）**：9:25 竞价快照（委托/量比/gap/封单）只有 PC 有数据源，
+  APK **没有竞价行情通道**，故「集合竞价龙头 v3.0」算法只在 PC 实现
+  （`core/auction_feed.py` + `smalltools/screen/auction_leader.py`），APK 只消费 `push_latest.json`
+  里的竞价直达票并打 `auto_auction_*` 标记，**不本地镜像竞价算法、不自行补算 gap**；
+  本地 DAG 兜底只跑日线同口径链（`auto_local_*`），不伪造竞价票。
+  这是**数据层**单端例外，不是算法层例外；其它算法新增/修改仍按上条双端同式镜像执行。
+  详见 `docs/architecture/双端总览.md`「2026-12-07 集合竞价龙头 v3.0 的双端分工」。
 - **守护入口**：`StockApp`(Application) → `AutoPickDaemon`（应用级 scope，不绑 Activity lifecycleScope）
   + `AutoPickForegroundService`(START_STICKY + 常驻 WakeLock) + `BootReceiver` + `AutoPickWatchdogWorker`(15min 兜底)。
 - **节奏规范**（移植 PC `publish_candidates.py`）：`AutoPickRhythm` 墙钟对齐 / 跨日重置 / 段首必跑 /

@@ -32,7 +32,8 @@ passorder / 写 fills，还要导出 K 线、分钟线、竞价全推，实测 7
 1. 新建 Python 策略模型，Ctrl+A 粘贴本文件，保存为 `WBO_Meta.py`。
 2. 周期建议「日线」（见下）：本策略不下单、不依赖逐笔轮询，handlebar 只是驱动源；
    主 WBO（下单实例）必须保持「1分钟」。
-3. 日志出现 `[StockAnalysis][WBO_META_BUILD] v20261206d` + `META_FULL_EXPORT` 即生效。
+3. 日志出现 `[StockAnalysis][WBO_META_BUILD] v20261207a` + `META_FULL_EXPORT` 即生效；
+   所有日志格式为 `[英文TAG] [中文说明]`，中文说明解释当前在做什么。
 4. 主 WBO 仍必须单独在「模型交易」界面运行；**不要**把本文件当作下单模型。
 
 ## ⚠ 2026-12-06 二次实测：第二个模型连 handlebar 也不触发
@@ -257,11 +258,24 @@ def _bridge_dir():
     return os.path.join(RECORDED_REPO, 'data', 'qmt_bridge')
 
 
+# 日志动作中文对照：保留 [英文TAG] 不变（qmt_status.py 按 TAG 计数），只追加中文说明。
+LOG_CN_META = {
+    'INIT': '初始化数据策略', 'META_FULL_EXPORT': '全量API探测导出完成',
+    'CB_EXPORT': '可转债数据导出完成', 'META_INIT_FAIL': '首轮导出失败',
+    'META_POLL_FAIL': '轮询导出异常', 'BRIDGE_MISSING': '桥接目录不存在',
+    'EXPORT_FAIL': '写文件失败', 'XTDATA_IMPORT_FAIL': 'xtquant.xtdata 不可用',
+    'XTTRADER_IMPORT_FAIL': 'xtquant.xttrader 不可用',
+}
+
+
 def _log(action, **kw):
+    """统一日志：[StockAnalysis][WBO_META][TAG] [中文说明] {json}"""
+    cn = LOG_CN_META.get(action, '')
+    tag = '[StockAnalysis][WBO_META][%s]%s' % (action, (' [%s]' % cn) if cn else '')
     try:
-        print('[StockAnalysis][WBO_META][%s] %s' % (action, json.dumps(kw, ensure_ascii=False, default=str)[:400]))
+        print('%s %s' % (tag, json.dumps(kw, ensure_ascii=False, default=str)[:400]))
     except Exception:
-        print('[StockAnalysis][WBO_META][%s]' % action)
+        print(tag)
 
 
 def _brief(v, cap=BRIEF_CAP):
@@ -486,7 +500,8 @@ def _meta_poll_once(ContextInfo):
 
 
 def init(ContextInfo):
-    print('[StockAnalysis][WBO_META_BUILD] v20261206d | 全量API探测 + 可转债(T+0)数据导出 | 不下单')
+    print('[StockAnalysis][WBO_META_BUILD] v20261207a | 中文日志版 | 全量API探测 + 可转债(T+0)数据导出 | 不下单')
+    print('[StockAnalysis][WBO_META][启动] init 开始：立即执行首轮全量导出（不依赖定时器或模型周期）')
     ContextInfo.meta_bridge_dir = _bridge_dir()
     ContextInfo.meta_last_poll = 0
     ContextInfo.meta_hb_last = 0
@@ -505,6 +520,7 @@ def init(ContextInfo):
     #   _probe 内部吞异常、111 个探测都是本地符号/轻量接口，init 里同步跑是安全的。
     try:
         meta_poll(ContextInfo)
+        print('[StockAnalysis][WBO_META][启动] 首轮导出已结束；请查看下方 META_FULL_EXPORT / CB_EXPORT 两行')
     except Exception as e:
         _log('META_INIT_FAIL', reason=str(e)[:160])
 
@@ -514,6 +530,6 @@ def handlebar(ContextInfo):
     now = time.time()
     if now - float(getattr(ContextInfo, 'meta_hb_last', 0) or 0) >= META_POLL_SEC:
         ContextInfo.meta_hb_last = now
-        print('[StockAnalysis][WBO_META][HANDLEBAR] 被调用 @%s'
+        print('[StockAnalysis][WBO_META][心跳] handlebar 被调用 @%s（续跑驱动，600s 节流）'
               % time.strftime('%Y-%m-%d %H:%M:%S'))
     meta_poll(ContextInfo)

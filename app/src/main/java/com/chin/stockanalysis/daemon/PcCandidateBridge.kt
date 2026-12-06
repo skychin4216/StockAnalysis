@@ -18,6 +18,13 @@ import java.time.LocalDate
  * PC 每轮本来就把同一份精选写进 `push_latest.json` 的 `items.picks`（19 列主表），
  * 本桥改读 push_latest，一条通道同时服务 ①pc 精选账户 ingest（PushBundleIngest）
  * ②后台自动选股跟随（AutoPickScheduler → 本桥），不再两套。
+ *
+ * **集合竞价龙头 v3.0 的单端分工（2026-12-07 用户确认，勿在此加本地算法）**：
+ * 9:25 竞价快照（逐笔委托/量比/gap/封单）只有 PC 侧有数据源，APK 无竞价行情通道，
+ * 因此 `auction` 标记与 `auto_auction_*` 结果**只能由 PC 计算后随 push_latest 下发**，
+ * APK 只负责解析「来源」列打标并写入候选池，不镜像竞价算法、不自行补算 gap。
+ * PC 结果缺失时 APK 的本地 DAG 兜底只跑日线同口径链（source=`auto_local_*`），
+ * 不会伪造竞价直达票。其它算法新增/修改仍按双端同式镜像约定执行。
  */
 object PcCandidateBridge {
 

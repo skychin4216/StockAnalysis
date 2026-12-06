@@ -1,16 +1,17 @@
 # coding:utf-8
-"""QMT Built-in Python strategy: WBO file-bridge order executor (2026-11-26)
+"""QMT 内置策略：WBO 文件桥接下单执行器（2026-12-07 中文日志版）。
 
-WBO
-  1. QMT WBO -> WBO -> Python WBO -> WBO -> WBO
-  2.  init() WBO ACCOUNT_ID WBO
-  3. WBO/WBOPC exe[WBO]WBO data/_qmt_bridge/orders.json
-     WBO run_time  CHECK_INTERVAL_SEC WBO -> passorder -> WBO fills.json
+链路：
+  1. QMT「模型交易」运行本策略 → init() 设置账号与桥接目录；
+  2. 每 CHECK_INTERVAL_SEC 秒轮询 PC 写来的 data/qmt_bridge/orders.json；
+  3. 校验 live / token / 30s 心跳 / HMAC 后调用 passorder 下单，成交回写 fills.json；
+  4. 同时导出 K线、分钟线、集合竞价快照、合约元数据、持仓、指数快照。
 
-WBO
-  - WBO orders.jsonWBO PC WBO UI/WBOQMT WBO
-  - prType=11WBOquickTrade=2WBO 2WBO 0/1 WBO
-  - WBO PC WBOmain_board_onlyWBO
+注意：
+  - 只有「模型交易」界面运行才产生委托，编辑器点运行不算；
+  - 限价单 prType=11、quickTrade=2；
+  - 主板白名单由 PC 侧 orders.json 与 MAIN_BOARD_ONLY 双重把关；
+  - 日志格式 [StockAnalysis][英文TAG] [中文说明] ...，英文 TAG 供 qmt_status.py 计数，勿改。
 """
 import json
 import os
@@ -86,10 +87,32 @@ def _is_main_board(code):
            (mkt == 'SZ' and num[:3] in ('000', '001', '002', '003'))
 
 
+# 日志动作中文对照：保留 [英文TAG] 不变（qmt_status.py 按 TAG 计数），只追加中文说明。
+LOG_CN = {
+    'INIT': '初始化策略', 'POLL_ORDERS': '轮询订单文件', 'SUBMIT': '提交委托',
+    'SUBMIT_RESULT': '委托回执', 'DEAL': '成交回报', 'ORDER_STATUS': '委托状态变更',
+    'MARK_CONSUMED': '标记订单已消费', 'SIM_POSITION': '更新模拟持仓',
+    'CANCEL_REQ': '发起撤单', 'CANCEL_WAIT': '等待撤单回报', 'CANCEL_TIMEOUT': '撤单超时',
+    'CANCEL_RESULT': '撤单结果', 'CANCEL_FAIL': '撤单失败', 'CANCEL_ERROR': '撤单异常',
+    'KLINE_REQUEST': '收到K线补拉请求', 'QMT_HIST': '全历史K线导出进度',
+    'KLINE_EXPORT': '导出当日K线', 'KLINE_EXPORT_FAIL': 'K线导出失败',
+    'KLINE_EXPORT_OUTER_FAIL': 'K线导出外层异常', 'MINUTE_EXPORT': '导出分钟线',
+    'MINUTE_HISTORY_FETCH': '分钟线历史补拉', 'FINANCIAL_EXPORT': '导出财务数据',
+    'POSITIONS_EXPORT': '导出真实持仓', 'POSITIONS_SKIP': '跳过持仓导出',
+    'EXTENDED_EXPORT': '导出扩展信息(板块/涨跌家数/账户)',
+    'META_EXPORT': '导出合约元数据', 'META_EXPORT_FAIL': '合约元数据导出失败',
+    'META_EXPORT_SKIP': '跳过合约元数据导出',
+    'AUCTION_EXPORT': '导出集合竞价快照', 'AUCTION_EXPORT_FAIL': '竞价快照导出失败',
+}
+
+
 def _log(action, **kw):
-    """WBO2026-11-20WBOQMT WBO/WBO/WBO/WBO"""
+    """统一日志：[StockAnalysis][TAG] [中文说明] k=v ..."""
     try:
         parts = ["[StockAnalysis][%s]" % action]
+        cn = LOG_CN.get(action)
+        if cn:
+            parts.append("[%s]" % cn)
         for k, v in kw.items():
             parts.append("%s=%s" % (k, v))
         print(" ".join(parts))
@@ -151,14 +174,14 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
         r = _to_df(ori)
         if r and any(len(v) > 0 for v in r.values()):
             if not getattr(ContextInfo, '_sig_logged', False):
-                print('[StockAnalysis][MDATA] GMD2_OK keys=%s period=%s n=%s' %
+                print('[StockAnalysis][MDATA] [取数成功] GMD2_OK keys=%s period=%s n=%s' %
                       (list(r.keys())[:2], period, len(ori.get(codes[0], [])) if codes else 0))
                 ContextInfo._sig_logged = True
             return r
         # empty result -> fall through to download path
     except Exception as _ge:
         if not getattr(ContextInfo, '_gmd2_err', False):
-            print('[StockAnalysis][MDATA] GMD2_FAIL %s' % str(_ge)[:100])
+            print('[StockAnalysis][MDATA] [取数失败] GMD2_FAIL %s' % str(_ge)[:100])
             ContextInfo._gmd2_err = True
 
     # 2nd attempt: download history for each code then retry (fixes missing 1d)
@@ -172,17 +195,17 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
                     sub(_c, period, 'none', None)
                 except Exception as _se:
                     if not getattr(ContextInfo, '_sub_err_logged', False):
-                        print('[StockAnalysis][SUB_ERR] %s %s' % (_c, str(_se)[:80]))
+                        print('[StockAnalysis][SUB_ERR] [订阅异常] %s %s' % (_c, str(_se)[:80]))
                         ContextInfo._sub_err_logged = True
             ori = ctx.get_market_data2(fields, codes, period, '', '', count,
                                         'none', True, True)
             r = _to_df(ori)
             if r and any(len(v) > 0 for v in r.values()):
-                print('[StockAnalysis][MDATA] GMD2_AFTER_DL_OK period=%s' % period)
+                print('[StockAnalysis][MDATA] [补下载后取数成功] GMD2_AFTER_DL_OK period=%s' % period)
                 return r
-            print('[StockAnalysis][MDATA] GMD2_AFTER_DL_EMPTY period=%s' % period)
+            print('[StockAnalysis][MDATA] [补下载后仍无数据] GMD2_AFTER_DL_EMPTY period=%s' % period)
     except Exception as _de:
-        print('[StockAnalysis][MDATA] DL_FAIL %s' % str(_de)[:100])
+        print('[StockAnalysis][MDATA] [补下载失败] DL_FAIL %s' % str(_de)[:100])
     return {}
 
 def _get_mdata_range(ContextInfo, fields, codes, period, start=None, end=None):
@@ -203,7 +226,7 @@ def _get_mdata_range(ContextInfo, fields, codes, period, start=None, end=None):
                                     -1, 'none', False, True)
     except Exception as _e:
         if not getattr(ContextInfo, '_range_err', False):
-            print('[StockAnalysis][RANGE_ERR] %s' % str(_e)[:100])
+            print('[StockAnalysis][RANGE_ERR] [区间取数异常] %s' % str(_e)[:100])
             ContextInfo._range_err = True
         return {}
     result = {}
@@ -224,7 +247,7 @@ def _get_mdata_range(ContextInfo, fields, codes, period, start=None, end=None):
             df2 = df
         result[sym] = df2
     if result and not getattr(ContextInfo, '_range_logged', False):
-        print('[StockAnalysis][KRANGE] n=%s bars=%s' %
+        print('[StockAnalysis][KRANGE] [区间K线] n=%s bars=%s' %
               (len(result), len(next(iter(result.values())))))
         ContextInfo._range_logged = True
     return result
@@ -283,7 +306,7 @@ def _export_market_data(ContextInfo):
         # WBO10WBO QMT WBO
         _idx = d.get('index_000001') or {}
         if _idx.get('last'):
-            print('[StockAnalysis] market_snapshot OK sh=%.2f @%s' % (_idx['last'], d['time']))
+            print('[StockAnalysis][指数快照已写入] market_snapshot OK sh=%.2f @%s' % (_idx['last'], d['time']))
         # 2026-11-21 WBO PC WBO(pool_export.json)WBOK
         try:
             _pp = os.path.join(_bridge_dir(), 'pool_export.json')
@@ -355,7 +378,7 @@ def _export_market_data(ContextInfo):
                     os.replace(_tmp, _qp)
                     _done = sum(1 for c in _hcodes if len(_bars.get(c) or []) >= 20)
                     if not getattr(ContextInfo, '_hist_logged', False):
-                        print('[StockAnalysis][QMT_HIST] round_got=%d done=%d/%d first=%s' %
+                        print('[StockAnalysis][QMT_HIST] [全历史进度] round_got=%d done=%d/%d first=%s' %
                               (_got, _done, len(_hcodes), (list(_bars)[:1] if _bars else 'none')))
                         ContextInfo._hist_logged = True
                     _log("QMT_HIST", got=_got, done=_done, total=len(_hcodes))
@@ -376,7 +399,7 @@ def _export_market_data(ContextInfo):
                     os.replace(_hp + ".tmp", _hp)
             except Exception as e:
                 if not getattr(ContextInfo, '_hist_err_logged', False):
-                    print('[StockAnalysis][QMT_HIST_ERR] %s' % str(e)[:120])
+                    print('[StockAnalysis][QMT_HIST_ERR] [全历史导出异常] %s' % str(e)[:120])
                     ContextInfo._hist_err_logged = True
             # WBO BATCH=8 WBO66WBO120WBOQMT
             _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
@@ -415,7 +438,7 @@ def _export_market_data(ContextInfo):
                             _df = _d[_k]
                             break
                 if not getattr(ContextInfo, "_kline_logged", False):
-                    print('[StockAnalysis][KLINE_DBG] code=%s gotkeys=%s df=%s rows=%s' %
+                    print('[StockAnalysis][KLINE_DBG] [K线调试] code=%s gotkeys=%s df=%s rows=%s' %
                           (_c, list((_d or {}).keys())[:3], type(_df).__name__,
                            (len(_df) if _df is not None else -1)))
                     ContextInfo._kline_logged = True
@@ -540,9 +563,9 @@ def _export_auction(ContextInfo):
 
 
 def init(ContextInfo):
-    # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
-    # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261206b | qmt_bridge路径修复 + 集合竞价全推 + 模拟台账 + 合约/状态元数据导出')
+    # 版本横幅：日志里没有这一行 = QMT 里跑的还是旧代码。
+    # 处理：QMT 模型编辑器 Ctrl+A 粘贴最新 core/qmt/WBO.py → 重新编译 → 在「模型交易」运行。
+    print('[StockAnalysis][WBO_BUILD] v20261207a | 中文日志版 | 下单执行器 + 竞价/合约/持仓导出')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -550,11 +573,10 @@ def init(ContextInfo):
     ContextInfo.processed = set()      # WBO
     ContextInfo.token = ''
     if not os.path.isdir(ContextInfo.bridge_dir):
-        print('[StockAnalysis] [X] WBO', ContextInfo.bridge_dir,
-              '-> WBO PC WBO data/_qmt_bridgeWBO STOCKANALYSIS_ROOT=WBO')
+        print('[StockAnalysis][桥接目录缺失] %s → 请确认 data/qmt_bridge 存在，'
+              '或用环境变量 STOCKANALYSIS_ROOT 指定仓库根目录' % ContextInfo.bridge_dir)
         return
-    # 2026-11-20 WBOrun_time WBO4WBO('SH')WBO3WBOQMTWBO
-    # WBO
+    # 注册 run_time 定时器：部分 QMT 版本要求带 'SH' 参数，失败则退回三参数形式。
     try:
         ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                              '2020-01-01 00:00:00', 'SH')
@@ -562,14 +584,13 @@ def init(ContextInfo):
         # WBO3WBOQMT
         ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
                              '2020-01-01 00:00:00')
-    # 2026-11-20 WBO handlebar WBO
+    # 实际模型周期由 QMT 注入 ContextInfo.period / cycle。
     period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or ''
     _log('INIT', account=ACCOUNT_ID, bridge=ContextInfo.bridge_dir)
-    print('[StockAnalysis] init ok, bridge=', ContextInfo.bridge_dir,
-          'account=', ACCOUNT_ID or '(WBO)', 'timer=OK',
-          '| period=', period,
-          '| WBO,WBO!WBOQMTWBO[WBO]WBO')
-    # 2026-11-20 WBOinit WBO(WBO)WBO_last_exportWBO handlebar/after_init WBO
+    print('[StockAnalysis][初始化完成] 桥接目录=%s 账号=%s 定时器=正常 周期=%s '
+          '｜提示：WBO 是唯一下单实例，必须在「模型交易」界面运行（编辑器点运行不产生委托）'
+          % (ContextInfo.bridge_dir, ACCOUNT_ID or '(未设置)', period))
+    # 导出状态由 handlebar / after_init 驱动，init 内不取实时行情。
 
 
 def _mark_consumed(ContextInfo, path, doc, keys):
@@ -729,7 +750,7 @@ def _export_financial(ContextInfo):
         _log('FINANCIAL_EXPORT', n=len(out))
     except Exception as _e:
         if not getattr(ContextInfo, '_fin_err', False):
-            print('[StockAnalysis][FIN_ERR] %s' % str(_e)[:100])
+            print('[StockAnalysis][FIN_ERR] [财务导出异常] %s' % str(_e)[:100])
             ContextInfo._fin_err = True
 
 def _export_positions(ContextInfo):
@@ -1061,7 +1082,7 @@ def _fetch_minute_history(ContextInfo):
                     _done += 1
             except Exception as _e:
                 if not getattr(ContextInfo, "_mh_err", False):
-                    print("[StockAnalysis][MINUTE_HIST_ERR] " + str(_e)[:100])
+                    print("[StockAnalysis][MINUTE_HIST_ERR] [分钟历史异常] " + str(_e)[:100])
                     ContextInfo._mh_err = True
         _rd["status"] = "done"
         _rd["n_days"] = _done
