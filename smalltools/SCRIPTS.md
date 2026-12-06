@@ -1776,3 +1776,16 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - `smalltools/bt/usecase_bt_accuracy.py`：逐锚点明细由「同一天所有跑批共用
   `_partial_<date>.jsonl`（`w` 模式互相清空）」改为按 `types+step` 分文件；
   同参数 `--reuse-partial` 仍命中同一文件。并发跑批必须传 `--partial <自定义路径>` 或用新命名。
+
+## 2026-12-06 exe 性能与保鲜并发度（§154 配套）
+
+- `AutoQuant/ui/data_freshness.py`：frozen 模式 GUI 启动即跑全池 K 线增量保鲜。
+  并发度改为 `_default_workers()` 读 `AQ_REFRESH_WORKERS`（1~16，默认 **4**，
+  原硬编码 10）；`AQ_NO_AUTO_REFRESH=1` 或 `--no-refresh` 可完全关闭。
+  源码模式仍默认跳过（PC 守护维护缓存，`refresh_once(force_source=True)` 手动跑）。
+- `smalltools/tools/gui_tab_smoke.py --click`：源码 GUI 全页冒烟（78 页 / 失败 0），
+  产物 `data/stats/gui_verify.json` + `output/gui_tab_smoke_*_20261206.log`。
+- exe 离屏性能采样脚本（一次性，未转正）输出
+  `output/exe_perf_long_20261206.log`（workers=10 基线）与
+  `output/exe_perf_workers4_20261206.log`（优化后），
+  数据落 `data/_stats/exe_perf_20261206.json`、结论见手册 §154。

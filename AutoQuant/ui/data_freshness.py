@@ -25,6 +25,11 @@
     start_background()          # GUI：后台线程，不阻塞窗口
     refresh_once(workers=10)    # 任务前：同步跑一轮
 关闭：GUI 加 --no-refresh 参数，或环境变量 AQ_NO_AUTO_REFRESH=1。
+
+性能口径（2026-12-06 实测）：workers=10 时后台保鲜在启动约 90s 后把 CPU 打到
+398~428%（10 线程全池增量）、RSS 在 0.9~2.3GB 反复波动，影响主界面响应；
+默认改为 4，可用 AQ_REFRESH_WORKERS 覆盖（1~16）。后台线程不阻塞窗口，
+并发度降低只会让刷新慢一些，不改变数据口径与幂等性。
 """
 import os
 import sys
@@ -57,11 +62,22 @@ def _ensure_smalltools_path():
         sys.path.insert(0, st)
 
 
-def refresh_once(workers=10, force_source=False, timeout_note=True):
+def _default_workers():
+    """后台保鲜并发度：默认 4（10 线程实测空闲态 CPU ~400%）。"""
+    try:
+        n = int(os.environ.get("AQ_REFRESH_WORKERS", "4"))
+    except (TypeError, ValueError):
+        n = 4
+    return max(1, min(n, 16))
+
+
+def refresh_once(workers=None, force_source=False, timeout_note=True):
     """同步跑一轮 K线增量刷新；返回 True=执行了刷新。幂等（已是最新则秒回）。
 
     frozen 模式默认执行；源码模式需 force_source=True（避免与守护重复跑）。
     """
+    if workers is None:
+        workers = _default_workers()
     if not IS_FROZEN and not force_source:
         return False
     if not _LOCK.acquire(blocking=False):
@@ -84,8 +100,10 @@ def refresh_once(workers=10, force_source=False, timeout_note=True):
         _LOCK.release()
 
 
-def start_background(workers=10):
+def start_background(workers=None):
     """GUI 启动后台保鲜线程：失败静默，绝不阻塞/带崩主窗口。"""
+    if workers is None:
+        workers = _default_workers()
     if os.environ.get("AQ_NO_AUTO_REFRESH") == "1":
         _log("AQ_NO_AUTO_REFRESH=1，跳过启动保鲜")
         return None
