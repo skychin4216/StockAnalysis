@@ -589,6 +589,7 @@ def _signals(snap):
         "oil_high": bool(oil_price and oil_price >= 100),
         "oil_strong": bool(oil_price and oil_price >= 95),
         "gold_pct": gold.get("pct"),
+        "btc_pct": (st.get("btc") or {}).get("pct"),
         "cny": cny.get("price"),
         "udi": udi.get("price"),
         "udi_pct": udi.get("pct"),
@@ -663,6 +664,21 @@ def verdicts(snap):
     if s["gold_pct"] is not None and s["gold_pct"] > 1.0:
         add("有色/资源", "利好", "弱",
             "黄金单日涨超1%%，避险与滞胀交易共振", "金价续创新高", "金价回落2%以上")
+
+    # ⑤b 比特币/风险偏好（2026-12-06：宏观哨兵已有 BTC 行情，补齐事件卡口径）
+    bp = s.get("btc_pct")
+    if bp is not None and abs(bp) >= 5.0:
+        if bp <= -5.0:
+            add("科技成长(利空关注)", "利空", "弱",
+                "比特币单日跌 %.1f%%，全球风险偏好收缩，高估值成长承压" % bp,
+                "BTC 继续走弱 / 纳指同步回落", "BTC 快速收复跌幅、纳指转强")
+            add("红利/防御(BTC避险)", "利好", "弱",
+                "风险资产同步走弱时资金转向低波动防御",
+                "BTC 与纳指同步回落", "BTC 快速收复跌幅")
+        else:
+            add("科技成长", "利好", "弱",
+                "比特币单日涨 %.1f%%，风险偏好回升，高弹性成长受益" % bp,
+                "BTC 续涨且美股科技同步走强", "BTC 冲高回落 / 美债利率上行")
 
     # ⑥ 国内 CPI/PPI（通胀温和 + 上游涨价）
     add("农业/食品(CPI)", "利好", "弱",

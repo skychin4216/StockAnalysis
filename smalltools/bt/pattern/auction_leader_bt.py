@@ -215,10 +215,22 @@ def main():
                 push("★直达订单候选", rec, r)
             if AL.is_stable_entry(r, ref):
                 push("★稳定层直达(全量,不限只数)", rec, r)
+                # 2026-12-06：生产两闸门互搏修复后，直达层会拦掉 gap≥5% 的稳定层票。
+                # 这两桶给出「拦得对不对」的直接证据（按生产 gap_decision 的 5% 阈值分组）。
+                push("DIAG 稳定层 gap<5(闸后保留)" if g < 5
+                     else "DIAG 稳定层 gap≥5(闸后剔除)", rec, r)
             # 诊断：粘合层被 is_stable_entry 的哪一条附加条件砍掉了赢家
             if glue is not None and glue <= 4.0:
                 if g >= 7:
                     push("DIAG 粘合≤4% 但 gap≥7(被砍)", rec, r)
+                    # 2026-12-06：该组全量 T+5 看着 +16%，先判定是不是「开盘即封板」。
+                    # O[t] 是 9:25 撮合价；若当日最低价≈开盘且收在涨停，
+                    # 9:25 根本排不到成交 → 这段收益不可执行，不能据此撤掉 gap 闸。
+                    lo = float(P.L[ci, t])
+                    locked = (bool(P.LU[ci, t]) and np.isfinite(lo)
+                              and lo >= o * 0.995)
+                    push("DIAG gap≥7 且当日封板(9:25难成交)" if locked
+                         else "DIAG gap≥7 且未封板(可成交)", rec, r)
                 if streak >= 1:
                     push("DIAG 粘合≤4% 但 昨连板≥1(被砍)", rec, r)
                 if r.get("lagging_giant"):
@@ -293,8 +305,11 @@ def main():
     payload = {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                "start": P.dates[t0], "end": P.dates[t_end - 1], "events": n_ev,
                "universe": len(P.codes),
+               "strict_mode": AL.strict_mode(),
                "note": "买=当日open(9:25撮合价)；A股T+1，最早T+1收盘卖；情绪阶段用emos[t-1]",
                "rows": rows_out}
+    if a.json:
+        print(json.dumps(payload, ensure_ascii=False))
     if a.no_save:
         print("（--no-save：本次不落盘，仅做分段对照）")
         return
@@ -326,8 +341,6 @@ def main():
             f.write(json.dumps(x, ensure_ascii=False, default=str) + "\n")
     print("落盘 → %s / %s / %s（%d 行历史台账）" %
           (BT_JSON, REF_JSON, HIST_JSONL, len(hist)))
-    if a.json:
-        print(json.dumps(payload, ensure_ascii=False))
 
 
 if __name__ == "__main__":

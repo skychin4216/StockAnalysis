@@ -21,7 +21,7 @@
 | PC | `smalltools/_update_cache_inc.py` | 增量缓存更新 |
 | PC | `smalltools/_publish_candidates.py` | 发布候选股 |
 | PC | `smalltools/_apply_fit_results.py` | 应用拟合结果 |
-| PC | `smalltools/_dag_pool_report.json` / `_last_publish.json` | 运行报告 |
+| PC | `smalltools/_dag_pool_report.json` / `last_publish.json` | 运行报告 |
 
 ## 工作流程
 ```

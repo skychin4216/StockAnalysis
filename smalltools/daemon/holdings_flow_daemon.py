@@ -1467,6 +1467,16 @@ def main():
         print("持仓/板块监控守护启动：每 %d 秒一轮（默认），心跳每 %d 秒"
               % (args.interval, HB_INTERVAL))
         while True:
+            # 2026-12-06 用户口径：非交易日不运行（此前周末仍每小时跑一次 DAG）。
+            try:
+                from trade import trade_calendar as _tcal_rest
+                if _tcal_rest.daemon_rest_skip():
+                    print("[%s] 非交易日休市 → 持仓/板块监控按设置退出；"
+                          "下一交易日 08:00 由 rest-wait / start all 拉起"
+                          % datetime.datetime.now().strftime("%m-%d %H:%M"))
+                    break
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 run_once(force_push=args.force, dry=args.dry)
             except Exception as e:

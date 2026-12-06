@@ -63,6 +63,25 @@ def _adapt_qmt_bars(doc):
     return out
 
 
+def _source_mode():
+    """DATA_SOURCE 档位：环境变量优先，其次 exe「强制选择」落盘档位 data/qmt_bridge/data_source.flag。
+
+    frozen 态档位文件在 exe 同级 data/ 下（与 qmt_kline_store.json 同目录）。
+    """
+    env = os.environ.get("DATA_SOURCE")
+    if env:
+        return env.strip().upper()
+    try:
+        if getattr(sys, "frozen", False):
+            base = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "data")
+        else:
+            base = os.path.join(TOOLS, "..", "data")
+        p = os.path.normpath(os.path.join(base, "qmt_bridge", "data_source.flag"))
+        return str(json.load(open(p, encoding="utf-8")).get("mode") or "AUTO").strip().upper()
+    except Exception:
+        return "AUTO"
+
+
 def store_path() -> str:
     """返回统一存储绝对路径（frozen/源码双态感知）。
 
@@ -76,7 +95,7 @@ def store_path() -> str:
     if getattr(sys, "frozen", False):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
         # BUG4修：QMT 档在 frozen 下也分流（原来 frozen 分支直接返回 kline_store，QMT 分流是死代码）
-        if os.environ.get("DATA_SOURCE", "AUTO").upper() == "QMT":
+        if _source_mode() == "QMT":
             qmt_frozen = os.path.join(exe_dir, "data", "qmt_bridge", "qmt_kline_store.json")
             if os.path.isfile(qmt_frozen):
                 return qmt_frozen
@@ -105,7 +124,7 @@ def store_path() -> str:
     here = TOOLS
     # 2026-11-28 全量改造：DATA_SOURCE=QMT → QMT 全历史 qmt_kline_store.json；
     # OFFLINE/AUTO → 原有网络历史 kline_store.json（本地回测例外）。
-    mode = os.environ.get("DATA_SOURCE", "AUTO").upper()
+    mode = _source_mode()
     if mode == "QMT":
         qmt = os.path.normpath(os.path.join(here, "..", "data", "qmt_bridge", "qmt_kline_store.json"))
         if os.path.isfile(qmt):

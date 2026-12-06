@@ -4,6 +4,7 @@ import android.content.Context
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.database.StockNameResolver
 import com.chin.stockanalysis.strategy.ResonanceAlgo
+import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 import com.chin.stockanalysis.strategy.trade.ui.TechChartKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,6 +17,40 @@ import kotlinx.coroutines.withContext
  * WaveDirection 仅供详情页显示，不参与选股。
  */
 object WboShort {
+
+    /**
+     * 2026-12-06 用户口径「12.02 有卖出信号、12.04 却还选中连涨四天的票」。
+     * 镜像 PC `_wbo_short._sell_conflict / _chase_risk` + WBO_SELL_COOLDOWN / WBO_CHASE_GATE：
+     *   sellCooldownMode on=硬否决（默认，A/B 正增量）/ report=标注扣分 / off=关
+     *   chaseGateMode    report=标注扣分（默认，A/B n=5 且为负增量）/ on / off
+     * 龙头直达路径只豁免「连涨追高」，不豁免清仓级卖出信号。
+     */
+    var sellCooldownMode: String = "on"
+    var chaseGateMode: String = "report"
+
+    /** 买点当日及之后又出现主战场卖点 → 返回卖点日期（卖出信号冷却）。 */
+    private fun sellConflict(bars: List<DailySnapshotEntity>, hit: Int): String? {
+        for (i in maxOf(30, hit) until bars.size) {
+            try {
+                if (WboCore.isSell(bars.subList(0, i + 1), i)) return bars[i].date
+            } catch (_: Exception) { }
+        }
+        return null
+    }
+
+    /** 末根起连涨天数 + 是否贴近/创 60 日新高（追高）。 */
+    private fun chaseRisk(bars: List<DailySnapshotEntity>): Pair<Int, Boolean> {
+        var up = 0
+        for (i in bars.size - 1 downTo 1) {
+            val c0 = bars[i].close.toDouble()
+            val c1 = bars[i - 1].close.toDouble()
+            if (c1 > 0 && c0 > c1) up++ else break
+        }
+        val hi = bars.takeLast(60).maxOfOrNull { it.high.toDouble() } ?: 0.0
+        val c = bars.last().close.toDouble()
+        val nearHigh = hi > 0 && c > 0 && (c / hi - 1) >= -0.02
+        return up to nearHigh
+    }
 
     /** 振幅>=3%（镜像 _wbo_short._amp_ge3）。 */
     private fun ampGe3(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int, thr: Double = 3.0): Boolean {
@@ -185,6 +220,17 @@ object WboShort {
                 }
             }
             if (hit == null) continue
+            // 2026-12-06：卖出信号冷却（硬否决）+ 连涨追高（默认只标注），与 PC scan_short 同式
+            val cdMode = sellCooldownMode
+            val chMode = chaseGateMode
+            val sellDate = sellConflict(bars, hit)
+            val (upDays, nearHigh) = chaseRisk(bars)
+            val sellNote = if (sellDate != null) " ⚠卖出信号冷却($sellDate)" else ""
+            val chaseNote = if (upDays >= 3 && nearHigh) " ⚠连涨${upDays}日且贴60日高" else ""
+            if ((sellNote.isNotEmpty() && cdMode == "on") ||
+                (chaseNote.isNotEmpty() && chMode == "on")) continue
+            val reportNote = (if (cdMode == "report") sellNote else "") +
+                             (if (chMode == "report") chaseNote else "")
             // 2026-11-28 §120 方法论修正：WBO买点已含OBV谷拐上；MA多头/OBV近5日不下降
             // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
             if (!ampGe3(bars, hit)) continue
@@ -221,8 +267,9 @@ object WboShort {
             out.add(Pick(
                 code = code, name = snapName.ifBlank { code },
                 score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60)
-                        + deepBonus + resBonus + rgBonus + ambushBonus,
-                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$ambushNote",
+                        + deepBonus + resBonus + rgBonus + ambushBonus
+                        - (if (reportNote.isNotEmpty()) 15 else 0),
+                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$ambushNote$reportNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date,
                 waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength
             ))

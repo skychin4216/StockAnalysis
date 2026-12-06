@@ -224,7 +224,7 @@ def _stage_html(dag, title):
 
 def build_usecase_html(pipelines, use_case_id):
     legend = "".join('<span class="lg" style="background:%s">%s</span>'
-                     % (c, nm) for c, (color, nm) in CATS.items())
+                     % (color, nm) for c, (color, nm) in CATS.items())
     stages = []
     total_n = total_e = 0
     for idx, dag in enumerate(pipelines):
@@ -240,8 +240,14 @@ def build_usecase_html(pipelines, use_case_id):
       .legend{text-align:center;margin:4px 0 14px;}
       .lg{display:inline-block;color:#fff;font-size:11px;padding:2px 10px;border-radius:10px;margin:0 4px;}
       .stg{text-align:center;color:#9FB4D6;font-size:12px;font-weight:700;margin:18px 0 8px;letter-spacing:1px;}
-      .fit{width:100%;overflow:hidden;}
-      .stagewrap{position:relative;margin:0 auto;transform-origin:top left;}
+      /* 2026-12-06：默认可读优先，长链不再整页缩到 0.3；改为可读缩放 + 横向滚动看全貌 */
+      .fit{width:100%;overflow-x:auto;overflow-y:hidden;position:relative;}
+      .stagewrap{position:absolute;left:0;top:0;margin:0;transform-origin:top left;}
+      .zoombar{display:inline-flex;gap:6px;align-items:center;background:#141824;
+               padding:4px 6px;border-radius:8px;margin:6px 0 10px;border:1px solid #33415C;}
+      .zoombar button{color:#E6EDF7;background:#2D4263;border:1px solid #4A6A99;
+               border-radius:6px;font-size:12px;padding:2px 9px;cursor:pointer;}
+      .zoomtip{color:#8FA3C0;font-size:10px;margin-right:4px;white-space:nowrap;}
       svg{position:absolute;left:0;top:0;}
       .edge{fill:none;stroke:#6E92C0;stroke-width:1.7;opacity:.72;}
       .node{position:absolute;border-radius:11px;padding:6px 9px;color:#fff;
@@ -256,14 +262,32 @@ def build_usecase_html(pipelines, use_case_id):
       .cat-ai{background:linear-gradient(160deg,#9B2226,#6B1417);}
       .cat-order{background:linear-gradient(160deg,#0B525B,#073A41);}
     """
-    # 与 APK FLOW_FIT_JS 完全一致：只按宽度缩放，长链保持可读字号 + 竖向滚动
+    # 与 APK FLOW_FIT_JS 同一口径（2026-12-06）：默认给初始缩放一个「可读下限」，
+    # 中线/长线/基金长链不再被压到 0.3 看不清；「全览」一键回到按宽度适配，
+    # 仍可横向滚动 / 浏览器缩放。短线链保持原来的 1.0。
     fit_js = ("<script>(function(){var fits=document.querySelectorAll('.fit');"
               "for(var k=0;k<fits.length;k++){var fit=fits[k],"
               "inner=fit.querySelector('.stagewrap');if(!inner)continue;"
-              "var avail=fit.clientWidth||document.body.clientWidth,w=inner.offsetWidth;"
-              "var s=(w>avail&&avail>0)?avail/w:1;"
-              "inner.style.transform='scale('+s+')';"
-              "fit.style.height=(inner.offsetHeight*s)+'px';}})();</script>")
+              "var MIN_INIT=0.85,sc=1;"
+              "var avail=(fit.clientWidth||document.body.clientWidth)-16,w=inner.offsetWidth||1;"
+              "var fitScaled=Math.min(1,avail/w);"
+              "var sp=document.createElement('div');sp.className='fitspacer';"
+              "sp.style.cssText='height:1px;';fit.appendChild(sp);"
+              "function apply(){inner.style.transform='scale('+sc+')';"
+              "fit.style.height=(inner.offsetHeight*sc)+'px';"
+              "sp.style.width=Math.ceil(w*sc)+'px';}"
+              "var bar=document.createElement('div');bar.className='zoombar';"
+              "var tip=document.createElement('span');tip.className='zoomtip';"
+              "tip.textContent='可横向滚动 · 全览看全图';bar.appendChild(tip);"
+              "var names=['+','−','复位','全览'];"
+              "for(var i=0;i<names.length;i++){(function(idx){var b=document.createElement('button');"
+              "b.textContent=names[idx];b.onclick=function(){"
+              "if(idx===0)sc=Math.min(2,sc*1.25);"
+              "else if(idx===1)sc=Math.max(0.25,sc/1.25);"
+              "else if(idx===2)sc=Math.max(MIN_INIT,fitScaled);"
+              "else sc=fitScaled;apply();};bar.appendChild(b);})(i);}"
+              "fit.parentNode.insertBefore(bar,fit.nextSibling);"
+              "sc=Math.max(MIN_INIT,fitScaled);apply();}})();</script>")
     full = ('<!DOCTYPE html><html><head><meta charset="UTF-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<style>%s</style></head><body>'

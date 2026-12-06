@@ -871,6 +871,9 @@ AUCTION_GATE = os.environ.get("AUCTION_GATE", "on").lower()
 def _in_auction_window(now=None):
     import datetime as _dt
     now = now or _dt.datetime.now()
+    # 2026-12-06：周末不生成竞价台账/直达票，避免 FORCED 快照被当成当日 9:25 结果
+    if now.weekday() >= 5:
+        return False
     hm = now.hour * 60 + now.minute
     return 9 * 60 + 25 <= hm <= 9 * 60 + 45
 
@@ -982,11 +985,24 @@ def apply_auction_direct(data, cache=None):
     groups = data.setdefault("groups", {})
     short = groups.setdefault("短线", [])
     have = {x.get("secid") for x in short}
-    added = []
+    added, gap_blocked = [], []
     for h in hits:
         sid = h["secid"]
         if sid in have:
             continue
+        # 2026-12-06 P0 修「两闸门互搏」：apply_auction_gate 刚剔掉 gap>=5% 的追高票，
+        # 直达层不能再用 insert(0) 把它插回最前（旧版后执行者覆盖先执行者且优先级最高）。
+        # 复用同一 gap_decision 单一事实源，保证执行层与竞价层同口径。
+        g = h.get("gap_pct")
+        if AUCTION_GATE == "on" and g is not None:
+            try:
+                from screen import auction as A
+                act = A.gap_decision(float(g)).get("action")
+            except Exception:  # noqa: BLE001
+                act = "block" if float(g) >= 5 else "keep"
+            if act == "block":
+                gap_blocked.append("%s(%+.1f%%)" % (h.get("name") or sid, float(g)))
+                continue
         short.insert(0, {
             "secid": sid, "name": h.get("name") or sid,
             "industry": (h.get("sector") or "其他"),
@@ -998,7 +1014,8 @@ def apply_auction_direct(data, cache=None):
         have.add(sid)
         added.append("%s(%s)" % (h.get("name") or sid, h.get("tier")))
     data["auction_direct"] = {"mode": "on", "at": time.strftime("%H:%M:%S"),
-                              "added": added, "n": len(added)}
+                              "added": added, "n": len(added),
+                              "gap_blocked": gap_blocked}
     if added:
         print("[竞价] 直达 %d 只并入短线: %s" % (len(added), "、".join(added)))
     return data
@@ -6791,6 +6808,16 @@ def _offhour_watch_until(target, dry, log, stop_check):
         now = datetime.datetime.now()
         if now >= target:
             return
+        # 2026-12-06 用户口径「非交易日就没必要运行了」：休市日连「每小时采集去重」
+        # 也不做，直接返回；由 daemon_serve 的 _rest 分支退出进程。
+        try:
+            from trade import trade_calendar as _tcal_rest
+            if _tcal_rest.daemon_rest_skip():
+                log("[%s] 非交易日休市 → 非交易哨兵停止（不采集）；"
+                    "下一交易日 08:00 由 rest-wait / start all 拉起" % now.strftime("%m-%d %H:%M"))
+                return
+        except Exception:
+            pass
         # 2026-11-06: nightly tplan push removed; plans only 08:30-15:30
         try:
             import news.offhour_watch as _offhour_watch
@@ -6843,11 +6870,22 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             log("交易日历不可用（按周末判断兜底）: %s %s" % (type(e).__name__, e))
             _rest = now.weekday() >= 5
         if _rest:
+            # 2026-12-06：非交易日直接退出守护（此前是「每小时宏观哨兵」空转一整天）。
+            # 交易日的盘后/早间空档仍走 _offhour_watch_until 采集去重，口径不变。
+            try:
+                from trade import trade_calendar as _tcal_skip
+                _skip_rest = _tcal_skip.daemon_rest_skip()
+            except Exception:
+                _skip_rest = False
+            if _skip_rest:
+                log("[%s] 非交易日休市 → 盘段守护按设置退出；"
+                    "下一交易日 08:00 由 rest-wait / start all 拉起" % now.strftime("%m-%d %H:%M"))
+                return
             try:
                 nxt = _tcal.next_trading_at(now, 8, 0)
             except Exception:  # noqa: BLE001
                 nxt = next_weekday_at(now, 8, 0)
-            log("[%s] 非交易日 → 每小时宏观哨兵直到 %s 08:00 盘前情报" % (
+            log("[%s] 非交易日 → 每小时宏观哨兵直到 %s 08:00 盘前情报（旧口径/开关已关）" % (
                 now.strftime("%m-%d %H:%M"), nxt.strftime("%m-%d")))
             _offhour_watch_until(nxt, dry, log, stop_check)
             continue
@@ -7072,6 +7110,23 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             log("板块资金流强度/板块位置映射已刷新" + ("（dry 未上传）" if dry else "并上传"))
                         except Exception as _es:  # noqa: BLE001
                             log("板块资金流刷新失败（不阻塞）：" + str(_es))
+                        # 2026-12-06：板块成分收盘补拉（APK 龙头页/股池兜底数据源）。
+                        #   data/_board_members.json 由 push_bundle 随包下发，原先只有手工
+                        #   `--members` 才更新；当日已刷新则跳过，失败不阻塞收盘任务。
+                        try:
+                            import datetime as _dt
+                            import os as _os
+                            _mp = _sfs.MEMBERS
+                            _fresh = (_os.path.isfile(_mp) and
+                                      _dt.date.fromtimestamp(_os.path.getmtime(_mp)) == _dt.date.today())
+                            if dry or _fresh:
+                                log("板块成分当日已刷新（或 dry），跳过补拉")
+                            else:
+                                _uni = _sfs.board_universe(_sfs._session(), kind="t2")
+                                _bm = _sfs.do_fetch_members(_uni, workers=8)
+                                log("✓ 板块成分收盘补拉 %d 个板块 → data/_board_members.json" % len(_bm))
+                        except Exception as _eb:  # noqa: BLE001
+                            log("板块成分补拉失败（不阻塞）：" + str(_eb))
                         # 2026-10-07：收盘复盘必推次日做T计划（T-1）
                         # PC 实现见 smalltools/t/t_trade_usecase.py（与 APK 同一份 t_trade_pipeline.xml）
                         # 2026-10-31：改推「持仓做T计划（次日区间）」排版（用户指定 2026-10-07 02:05 格式），

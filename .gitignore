@@ -338,7 +338,10 @@ smalltools/daemon/run/_daemon_ops.jsonl
 smalltools/daemon/run/*.log
 data/qmt_bridge/*.json
 data/qmt_bridge/*.csv
+data/qmt_bridge/data_source.flag
 
 # 缓存目录：可再生成，不入库（大文件会被 GitHub 拒收）
 data/cache/*.json
 data/cache/*.jsonl
+# ── 2026-12-06 回测逐锚点中间产物（可复现，不入库）──────────
+data/backtest/accuracy/_partial_*.jsonl

@@ -136,7 +136,7 @@ cd <repo root> && gradlew.bat :app:compileDebugKotlin --console=plain
 | `AutoQuant/cloudsync/` | exe 云同步包（COS 闭环，原 `AutoQuant/smalltools`，2026-08-23 重命名）。**与选股引擎无关，勿删勿混淆** |
 
 > **两套 smalltools 命名区分**（避免混淆）：
-> - 根 `smalltools/` = **选股引擎**（无 `__init__.py`，顶层模块，经 `sys.path` 桥接）——同步对象。
+> - 根 `smalltools/` = **选股引擎**（无 `_init__.py`，顶层模块，经 `sys.path` 桥接）——同步对象。
 > - `AutoQuant/cloudsync/` = **exe 云同步包**（腾讯云 COS：下载手机数据→自动拟合→App 参数回流），原 `AutoQuant/smalltools`，已重命名。仅 exe 打包使用（`AutoQuant-GUI.spec` hiddenimports 的 `cloudsync.*`），不参与选股。删除会致 exe 启动时云同步后台崩溃。
 
 ---

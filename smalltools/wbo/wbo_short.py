@@ -42,6 +42,59 @@ def _amp_ge3(snaps, i, thr=3.0):
     return statistics.median(amps) >= thr if amps else False
 
 
+def _sell_conflict(snaps, hit):
+    """买点 hit 当日及之后（到末根）是否又出现主战场卖点 → 卖出信号冷却。
+
+    2026-12-06 用户实例：张江高科 sh600895 在 12-01/12-02 明确给出
+    「波峰+BB/OBV峰拐下→清仓」（sell_check=True），但旧 scan_short 只看
+    「近 3 日有没有 WBO 买点」，卖点不参与选股 → 12-04 连涨后创 60 日新高
+    仍可能被推为候选。卖点是清仓级硬信号，买点之后出现即作废。
+    """
+    for i in range(max(30, hit), len(snaps)):
+        try:
+            if _mb_sell(snaps[:i+1], i):
+                return True, str(snaps[i].get('date') or '')
+        except Exception:
+            continue
+    return False, ''
+
+
+def _chase_risk(snaps, up_min=3, near=-0.02):
+    """末根起连涨天数 + 是否贴近/创 60 日新高（追高）→ (up, near_high, pos60)。"""
+    up = 0
+    for i in range(len(snaps) - 1, 0, -1):
+        c0 = float(snaps[i].get('close') or 0)
+        c1 = float(snaps[i-1].get('close') or 0)
+        if c1 > 0 and c0 > c1:
+            up += 1
+        else:
+            break
+    win = snaps[-60:]
+    hi = 0.0
+    for x in win:
+        try:
+            hi = max(hi, float(x.get('high') or x.get('close') or 0))
+        except Exception:
+            pass
+    c = float(snaps[-1].get('close') or 0)
+    p60 = (c / hi - 1) if (hi and c) else None
+    return up, (p60 is not None and p60 >= near), p60
+
+
+def _cooldown_mode():
+    """卖出信号冷却：on=硬否决（默认，A/B 支持）/ report=只标注扣分 / off=关（A/B 对照用）。"""
+    return str(os.environ.get('WBO_SELL_COOLDOWN', 'on')).strip().lower()
+
+
+def _chase_mode():
+    """连涨追高：report=只标注扣分（默认）/ on=硬否决 / off=关。
+
+    A/B（47 锚点 / 1210 笔）：只否决卖出信号组 top5 fwd5 0.165%→0.195%（正增量）；
+    只否决追高组 0.165%→0.072%（负增量，n=5 不可信）→ 追高保持 report。
+    """
+    return str(os.environ.get('WBO_CHASE_GATE', 'report')).strip().lower()
+
+
 def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     """短线主战场扫描：从股池四页候选里挑近 lookback_days 日出现买点的票。
 
@@ -87,6 +140,20 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 break
         if hit is None:
             continue
+        # 2026-12-06：卖出信号冷却（硬否决默认 on）+ 连涨追高（默认只标注，见 _chase_mode）。
+        # 用户口径「卖出信号不得反手买」；龙头直达路径只豁免追高、不豁免卖出信号。
+        _cd_mode, _ch_mode = _cooldown_mode(), _chase_mode()
+        _sell_hit, _sell_date = _sell_conflict(snaps, hit)
+        _up_days, _near_high, _p60_last = _chase_risk(snaps)
+        _chase_hit = _up_days >= 3 and _near_high
+        _sell_note = (' ⚠卖出信号冷却(%s)' % _sell_date) if _sell_hit else ''
+        _chase_note = (' ⚠连涨%d日且贴60日高(%.1f%%)'
+                       % (_up_days, (_p60_last or 0) * 100)) if _chase_hit else ''
+        if (_sell_note and _cd_mode == 'on') or (_chase_note and _ch_mode == 'on'):
+            continue
+        _reason_note = ((_sell_note if _cd_mode == 'report' else '') +
+                        (_chase_note if _ch_mode == 'report' else ''))
+        _report_penalty = 15 if _reason_note else 0
         # 2026-11-28 方法论修正（§120）：WBO 买点本身已含 OBV谷拐上（build_turn_maps），
         # 「MA多头」「OBV近5日不下降」与谷拐互斥（重叠仅3.6%/17.6%），必须移除。
         # 只保留经全池验证的【正向补充】振幅>=3%（重叠65.7%，均值+0.394pp/胜率+0.81pp）。
@@ -136,16 +203,22 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         c.append({
             'code': code, 'name': item.get('name') or code,
             'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
-                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s' % (
+                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus
+                     - _report_penalty,
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
-                ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note),
+                ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note, _reason_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
                 'regime': _rg, 'regime_bonus': _rg_bonus,
+                'sell_conflict': _sell_hit, 'sell_signal_date': _sell_date,
+                'chase_up': _up_days, 'chase_hit': _chase_hit,
+                'pos60_last': (round(_p60_last*100, 1)
+                               if _p60_last is not None else None),
+                'cooldown_veto': bool(_sell_note or _chase_note),
             },
             'limit_up': False,
         })
@@ -176,11 +249,22 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             _ind = _P6c(_sn)
             _six = bool(_P6b(_sn, _i, ind=_ind).get('ok')) if _ind else False
             if not _six: continue
+            # 龙头直达路径（用户口径「龙头可以直接到达订单生成」）只豁免「连涨追高」，
+            # 不豁免清仓级卖出信号：卖点之后不反手买。
+            _lsell, _ldate = False, ''
+            _cd_mode = _cooldown_mode()   # 不能复用主循环变量（主循环可能一只票都没扫到）
+            if _cd_mode != 'off':
+                _lsell, _ldate = _sell_conflict(_sn, max(30, len(_sn) - lookback_days))
+                if _lsell and _cd_mode == 'on':
+                    continue
+            _lnote = ' ⚠卖出信号冷却(%s)' % _ldate if _lsell else ''
             c.append({
-                'code': _lc, 'name': _ln, 'score': 95,
-                'reason': '🐲龙头·WBO+六维 TripleConfluence（回测胜77.8%）',
+                'code': _lc, 'name': _ln, 'score': 95
+                        - (15 if (_lnote and _cd_mode == 'report') else 0),
+                'reason': '🐲龙头·WBO+六维 TripleConfluence（回测胜77.8%）%s' % _lnote,
                 'extra': {'wbo_scheme': 'LEADER_L3', 'main_flag': '🐲龙头L3',
-                          'buy_type': '龙头+WBO+六维', 'win_backtest': 77.8},
+                          'buy_type': '龙头+WBO+六维', 'win_backtest': 77.8,
+                          'sell_conflict': _lsell, 'sell_signal_date': _ldate},
                 'limit_up': True,
             })
     except Exception:

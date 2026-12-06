@@ -52,7 +52,7 @@ def read_trade_ledger(encrypted: bool = False, master_key=None):
 # ── 对齐 auto_trader 真实产物（量化持仓仓库 / 模拟盘账户）──
 def quant_holdings_path():
     """auto_trader 量化持仓仓库（主账户等价物）。"""
-    return os.path.join(_ROOT, "data", "_quant_holdings.json")
+    return os.path.join(_ROOT, "data", "quant_holdings.json")
 
 
 def read_quant_holdings():

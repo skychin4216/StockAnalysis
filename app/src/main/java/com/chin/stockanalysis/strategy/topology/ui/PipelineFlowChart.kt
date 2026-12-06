@@ -456,27 +456,33 @@ object PipelineFlowChart {
 
     /**
      * 2026-11-17 画布交互：固定视口内 transform 缩放/平移。
-     *  · 初始按视口宽度整体适配（缩小版节点也能看全貌）
+     *  · 默认「可读优先」：初始缩放下限 1.0（2026-12-06，中线/长线/基金长链不再被压成 0.25）
+     *  · 「全览」按钮一键按宽度适配看全貌；短线 3 节点链仍保持原来的 1.35
      *  · 单指/鼠标拖动 = 上下左右平移；双指捏合 = 以两指中点为锚缩放；滚轮 = 桌面缩放
-     *  · +/−/复位 按钮供不熟悉手势的用户使用
+     *  · +/−/复位/全览 按钮供不熟悉手势的用户使用
      */
     private val FLOW_FIT_JS = """
       (function(){
         function setup(fit){
           var inner=fit.querySelector('.stagewrap'); if(!inner) return;
-          var sc=1,tx=0,ty=0,MIN=0.25,MAX=3;
+          // 2026-12-06「中线/长线/基金流程图默认太小」：短线 WBO 链只有 3 节点，
+          // 按宽度适配能到 1.35；长链节点多、画布宽，原来被压到 MIN=0.25 → 字小到看不清。
+          // 现在给初始缩放一个可读下限 MIN_INIT=1.0，长链默认与短线同量级；
+          // 想看全貌点「全览」一键回到按宽度适配，双指/按钮缩放与拖动平移全部保留。
+          var sc=1,tx=0,ty=0,MIN=0.25,MIN_INIT=1.0,MAX=3;
           var bar=document.createElement('div'); bar.className='zoombar';
           var hint=document.createElement('span'); hint.className='zoomtip';
-          hint.textContent='双指缩放·拖动平移';
+          hint.textContent='双指缩放·拖动·全览';
           bar.appendChild(hint);
-          var names=['+','−','复位'];
+          var names=['+','−','复位','全览'];
           for(var bi=0;bi<names.length;bi++){
             var btn=document.createElement('button'); btn.textContent=names[bi];
             (function(idx){ btn.onclick=function(e){
               e.stopPropagation();
               if(idx===0) sc=Math.min(MAX,sc*1.25);
               else if(idx===1) sc=Math.max(MIN,sc/1.25);
-              else { fitInit(); return; }
+              else if(idx===2) { fitInit(); return; }
+              else { fitAll(); return; }
               apply();
             };})(bi);
             bar.appendChild(btn);
@@ -492,11 +498,13 @@ object PipelineFlowChart {
             if(ih<=fh) ty=8; else ty=Math.min(m,Math.max(fh-ih-m,ty));
           }
           function apply(){ clamp(); inner.style.transform='translate('+tx+'px,'+ty+'px) scale('+sc+')'; }
-          function fitInit(){
+          function fitScale(){
             var avail=(fit.clientWidth||document.body.clientWidth)-16;
             var w=inner.offsetWidth||1;
-            sc=Math.max(MIN,Math.min(1.35,avail/w)); tx=0; ty=0; apply();
+            return Math.min(1.35,avail/w);
           }
+          function fitInit(){ sc=Math.max(MIN_INIT,fitScale()); tx=8; ty=8; apply(); }
+          function fitAll(){ sc=Math.max(MIN,fitScale()); tx=0; ty=0; apply(); }
           fitInit();
           var pts={}, lastD=0, lastCx=0, lastCy=0, lastX=0, lastY=0;
           function list(){ var a=[]; for(var k in pts) a.push(pts[k]); return a; }

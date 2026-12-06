@@ -685,6 +685,17 @@ def main():
         print("情报守护启动：交易时段每 %d 分钟采集+推送；非交易时段仅采集去重（不推送）"
               % max(args.interval // 60, 1))
         while True:
+            # 2026-12-06 用户口径：非交易日不必运行 → 休市日直接退出守护，
+            # 不再每 30 分钟「仅采集去重」。开关/日历单一事实源 trade_calendar。
+            try:
+                from trade import trade_calendar as _tcal_rest
+                if _tcal_rest.daemon_rest_skip():
+                    print("[%s] 非交易日休市 → 情报守护按设置退出；"
+                          "下一交易日 08:00 由 rest-wait / start all 拉起"
+                          % datetime.datetime.now().strftime("%m-%d %H:%M"))
+                    break
+            except Exception:  # noqa: BLE001
+                pass
             if in_trading_time():
                 try:
                     run_once(force=False, dry=args.dry, push=True)

@@ -932,6 +932,15 @@ object NodeRegistry {
         register("wbo_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboLoadNode() }
         register("wbo_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboScanNode() }
         register("wbo_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboOutputNode() }
+        // 2026-12-06 P0：三条 short_term_*_pipeline.xml 的 wbo_load→n_ambush_pool→wbo_scan
+        // 之前在 APK 没有注册 → createNode 返回 null、短线链断链。PC 同式镜像见 AmbushPoolNode。
+        register("ambush_pool") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.AmbushPoolNode(
+                minPool = config["minPool"]?.toIntOrNull() ?: 3,
+                requireResonance = (config["requireResonance"] ?: "true").lowercase() != "false",
+                enabled = (config["enabled"] ?: "true").lowercase() != "false"
+            )
+        }
     // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/_dividend_watch.json 缓存展示
     register("dividend_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendScanNode() }
     register("dividend_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendOutputNode() }

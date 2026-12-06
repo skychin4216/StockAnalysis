@@ -108,6 +108,20 @@ def next_trading_at(now, hour=8, minute=0):
                                      datetime.time(hour, minute))
 
 
+def daemon_rest_skip():
+    """2026-12-06 用户口径「非交易日就没必要运行了」的单一事实源。
+
+    True = 今天休市且未显式关掉该口径 → 盘段守护应**不启动 / 自行退出**，
+    不再跑每小时宏观哨兵、不再 30min 采集去重。
+    `DAEMON_SKIP_NONTRADING=0` 可整体恢复旧行为（周末调试用）。
+    注意：拿不到日历时 `is_trading_day()` 保守当交易日 → 返回 False，不会误停。
+    """
+    flag = str(os.environ.get("DAEMON_SKIP_NONTRADING", "1")).strip().lower()
+    if flag in ("0", "false", "no", "off"):
+        return False
+    return not is_trading_day()
+
+
 if __name__ == "__main__":
     # CLI 自检：python trade_calendar.py [YYYY-MM-DD ...]
     import sys

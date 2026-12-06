@@ -112,6 +112,11 @@ CAPS: Dict[str, Dict] = {
     "eastmoney": {"gap": True, "price": True, "vol_ratio": "proxy",
                   "amount": True, "big_net": False, "cancel_rate": False,
                   "tail_jump": False, "backtest": False},
+    # 2026-12-06：QMT 内置策略 get_full_tick 导出的竞价快照（L1 真值 + 五档，
+    # 但没有 L2 逐笔委托，量比/金额只能标 proxy；绝不冒充 broker_l2）。
+    "qmt_l1": {"gap": True, "price": True, "vol_ratio": "proxy",
+               "amount": "proxy", "bid_ask": True, "big_net": False,
+               "cancel_rate": False, "tail_jump": False, "backtest": False},
     "broker_l2": {"gap": True, "price": True, "vol_ratio": True,
                   "amount": True, "big_net": True, "cancel_rate": True,
                   "tail_jump": True, "backtest": False},
@@ -360,6 +365,90 @@ class BrokerL2Source(AuctionSource):
         return list(base.values())
 
 
+# ══════════════════════════ 源 5：QMT 内置策略竞价全推（2026-12-06） ══════════════════════════
+
+class QmtBridgeAuctionSource(AuctionSource):
+    """读 `core/qmt/WBO.py::_export_auction` 导出的 `qmt_bridge/auction_snapshot.json`。
+
+    走的是 QMT 客户端进程内的 `ContextInfo.get_full_tick`，**不需要 miniqmt / xtdata 服务**
+    （极简版 XtItClient 外部直连本来就不通）。竞价窗口 09:15~09:25 由 PC 写
+    `auction_request.json` 指定票池，策略每 10s 导一次。
+    ⚠ 这是 L1 全推：撮合价/五档是真值，但没有逐笔委托，
+      竞价量比/金额只用当日累计量额做代理，绝不冒充 broker_l2。
+    """
+
+    name = "qmt_l1"
+    FILE = os.path.join(DATA, "qmt_bridge", "auction_snapshot.json")
+
+    def __init__(self, max_age_sec: float = 1800.0):
+        self.max_age_sec = max_age_sec
+
+    def _doc(self) -> Dict:
+        import json
+        try:
+            return json.load(open(self.FILE, encoding="utf-8")) or {}
+        except Exception:
+            return {}
+
+    def available(self) -> bool:
+        import time
+        d = self._doc()
+        if not d.get("ticks"):
+            return False
+        if os.environ.get("AUCTION_QMT_FORCE", "").strip().lower() in ("1", "true", "yes", "on"):
+            return True
+        # 2026-12-06 P0：WBO 在 9:15~9:25 之外导的是 session='FORCED' 快照
+        #（周日/盘后、tick 还是上一交易日、五档全 0、volume/amount 是全天累计量），
+        # 手册 §13.7 明文「不能当真实 09:25 竞价用」。旧版只看 ticks 非空 + ts 新鲜度，
+        # 会把 FORCED 当成有效竞价源且排在 DEFAULT_CHAIN 第一位，吃掉后面四个源。
+        session = str(d.get("session") or "").upper()
+        if session and session != "AUCTION_OPEN":
+            return False
+        asof = str(d.get("asof") or "")
+        if asof and asof != time.strftime("%Y-%m-%d"):
+            return False
+        try:
+            return (time.time() - float(d.get("ts") or 0)) <= self.max_age_sec
+        except Exception:
+            return False
+
+    def fetch(self, codes: Optional[Sequence[str]] = None,
+              asof: Optional[str] = None) -> List[AuctionQuote]:
+        d = self._doc()
+        want = set(codes or []) if codes else None
+        out: List[AuctionQuote] = []
+        for qmt_code, t in (d.get("ticks") or {}).items():
+            if not isinstance(t, dict):
+                continue
+            s = str(qmt_code)
+            bare = s.split(".")[0]
+            mkt = s.split(".")[-1].lower() if "." in s else ""
+            code = (mkt if mkt in ("sh", "sz", "bj") else
+                    ("sh" if bare[:1] in "659" else "sz")) + bare
+            if want and code not in want:
+                continue
+            pre = float(t.get("pre_close") or 0)
+            px = float(t.get("open") or 0) or float(t.get("last") or 0)
+            if pre <= 0 or px <= 0:
+                continue
+            extra = {"qmt_code": s, "session": d.get("session") or "",
+                     "asof": d.get("asof") or "",
+                     "snapshot_time": d.get("time") or ""}
+            for lv in range(1, 6):
+                extra["bid%d" % lv] = float(t.get("bid%d" % lv) or 0)
+                extra["ask%d" % lv] = float(t.get("ask%d" % lv) or 0)
+                extra["bidvol%d" % lv] = float(t.get("bidvol%d" % lv) or 0)
+                extra["askvol%d" % lv] = float(t.get("askvol%d" % lv) or 0)
+            out.append(AuctionQuote(
+                code=code, ts=str(t.get("time") or d.get("time") or ""),
+                pre_close=pre, auction_price=px,
+                gap_pct=round((px / pre - 1) * 100, 3),
+                auction_vol=round(float(t.get("volume") or 0) / 100.0, 2),  # 股→手
+                auction_amount=round(float(t.get("amount") or 0), 2),
+                vol_ratio=None, source=self.name, quality="L1", extra=extra))
+        return out
+
+
 def _f(v) -> float:
     try:
         return float(v)
@@ -369,11 +458,14 @@ def _f(v) -> float:
 
 # ══════════════════════════ Feed：降级链 ══════════════════════════
 
-DEFAULT_CHAIN = ("broker_l2", "eastmoney", "tencent_l1", "offline")
+# QMT 内置策略竞价全推排在最前：QMT 开着且今天 09:25 导过就有 L1 真值+五档；
+# 没有快照自动落到免费源，最后落到 offline 回放（回测/预览仍可跑）。
+DEFAULT_CHAIN = ("qmt_l1", "broker_l2", "eastmoney", "tencent_l1", "offline")
 
 
 def build_source(name: str) -> AuctionSource:
     return {
+        "qmt_l1": QmtBridgeAuctionSource,
         "broker_l2": BrokerL2Source,
         "eastmoney": EastMoneyAuctionSource,
         "tencent_l1": TencentL1Source,

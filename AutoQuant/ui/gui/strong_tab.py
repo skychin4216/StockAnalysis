@@ -43,7 +43,12 @@ class _ScanThread(QThread):
         try:
             from util import bootstrap as _bootstrap 
             _bootstrap.ensure_path()
-            import strong_pattern as sp
+            # 2026-12-06：strong_pattern 已随目录重构迁到 smalltools/bt/pattern/，
+            # 旧裸 import 在 exe/源码都会 ModuleNotFoundError（GUI 冒烟「量化选股/强势」页报错）。
+            try:
+                from bt.pattern import strong_pattern as sp
+            except ImportError:  # 兜底：直接把 pattern 目录挂到 sys.path 的旧环境
+                import strong_pattern as sp
             self.done.emit(sp.scan(only_main=self.only_main), "")
         except Exception as e:  # noqa: BLE001
             self.done.emit([], "%s: %s" % (type(e).__name__, e))

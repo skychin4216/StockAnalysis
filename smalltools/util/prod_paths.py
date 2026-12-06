@@ -84,7 +84,7 @@ DIR_QUAD_REFRESH = "quad_refresh"
 DIR_POSTMORTEM = "_postmortem"
 DIR_DELETED = "_deleted_20261104"
 
-DIR_BRIDGE = "_qmt_bridge"
+DIR_BRIDGE = "qmt_bridge"
 
 # 目录名 → 类别（供归集/审计脚本查询）
 CATEGORY = {

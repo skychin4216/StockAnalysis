@@ -90,6 +90,49 @@ DAEMONS = [
 BY_NAME = {d["name"]: d for d in DAEMONS}
 ALIAS = {"holdings": "holdings_flow", "holding_flow": "holdings_flow"}
 
+# 2026-12-06 用户口径：「非交易日就没必要运行了」。
+# 默认休市日全部不启动（盘段选股/情报/持仓流 + APK 桥/应答），status 标 rest 而不是
+# stopped，避免被当成「挂了要立刻重启」。想周末调试用 `start all --force`；
+# 想保留个别进程（例如 APK 远程命令）设 DAEMON_REST_KEEP=bridge,responder。
+REST_SKIP_ALL = True
+
+
+def rest_day():
+    """今天是否 A 股休市日（周末/节假日）；日历不可用时按周末兜底。"""
+    try:
+        from trade import trade_calendar as _tc
+        return not _tc.is_trading_day()
+    except Exception:                                            # noqa: BLE001
+        return dt.date.today().weekday() >= 5
+
+
+def skip_on_rest(name):
+    """休市日是否跳过该守护。开关单一事实源 = trade_calendar.daemon_rest_skip()。"""
+    try:
+        from trade import trade_calendar as _tc
+        off = not _tc.daemon_rest_skip()
+    except Exception:                                            # noqa: BLE001
+        off = not rest_day()
+    if off:
+        return False
+    keep = {x.strip() for x in (os.environ.get("DAEMON_REST_KEEP") or "").split(",") if x.strip()}
+    keep = {ALIAS.get(x, x) for x in keep}
+    if not REST_SKIP_ALL and name not in ("publish", "scan", "holdings_flow"):
+        return False
+    return name not in keep
+
+
+def next_open_at():
+    """下一交易日 08:00（rest-wait 唤醒点）。"""
+    try:
+        from trade import trade_calendar as _tc
+        return _tc.next_trading_at(dt.datetime.now(), 8, 0)
+    except Exception:                                            # noqa: BLE001
+        d = dt.date.today()
+        while d.weekday() >= 5:
+            d += dt.timedelta(days=1)
+        return dt.datetime.combine(d, dt.time(8, 0))
+
 
 def _pid_file(tag):
     return os.path.join(RUN, "_daemon_%s.pid" % tag)
@@ -173,7 +216,7 @@ def stale_limit():
       · 非交易日（周末/节假日）       → 4 小时
     """
     try:
-        from trade import trade_calendar as _tc 
+        from trade import trade_calendar as _tc
         if not _tc.is_trading_day():
             return 240.0
         now = dt.datetime.now()
@@ -215,8 +258,9 @@ def status_of(d, stale_min=None):
     alive = pid > 0
     mt = os.path.getmtime(log) if os.path.exists(log) else 0
     age_min = (time.time() - mt) / 60.0 if mt else None
+    rest_skip = skip_on_rest(d["name"])
     if not alive:
-        state = "stopped"
+        state = "rest" if rest_skip else "stopped"
     elif age_min is not None and age_min > stale_min:
         state = "stale"
     else:
@@ -236,7 +280,7 @@ def status_of(d, stale_min=None):
 
     return {
         "name": d["name"], "desc": d["desc"], "pid": pid, "state": state,
-        "alive": alive,
+        "alive": alive, "rest_skip": rest_skip,
         "log": log, "log_age_min": round(age_min, 1) if age_min is not None else None,
         "log_mtime": (dt.datetime.fromtimestamp(mt).strftime("%Y-%m-%d %H:%M:%S")
                       if mt else ""),
@@ -328,8 +372,11 @@ def _spawn_lock(tag):
         f.close()
 
 
-def start_one(d):
+def start_one(d, force=False):
     tag = d["name"]
+    if skip_on_rest(tag) and not force:
+        return {"name": tag, "ok": True, "skipped": True,
+                "msg": "休市日（非交易日）按设置不启动；--force 可强制"}
     if _alive(_read_pid(tag)):
         return {"name": tag, "ok": True, "msg": "已在运行"}
     # 进程去重：接管手动启动的同名进程（写 pid 文件，下次 stop/restart 能管到）
@@ -463,13 +510,43 @@ def send_cmd(name, text):
     return {"ok": True, "path": p, "msg": "指令已入队"}
 
 
+def rest_wait():
+    """休市守夜（可选）：睡到下一交易日 08:00 再 `start all`，然后退出。
+
+    只在用户显式执行 `daemon_ctl.py rest-wait` 时存在，不会偷偷常驻；
+    它不做选股/情报/采集，只解决「休市跳过启动后周一谁把守护拉起来」。
+    按 Ctrl+C 或 kill 即可取消。
+    """
+    target = next_open_at()
+    print("🌙 休市守夜：等到 %s 自动启动全部守护（Ctrl+C 取消）"
+          % target.strftime("%Y-%m-%d %H:%M"), flush=True)
+    while True:
+        now = dt.datetime.now()
+        if now >= target and not rest_day():
+            break
+        time.sleep(min(300.0, max(5.0, (target - now).total_seconds())))
+    out = []
+    for d in DAEMONS:
+        r = start_one(d, force=True)
+        out.append(r)
+        print("[%s] %s" % (r["name"], r["msg"]), flush=True)
+    print_status(status_all())
+    return out
+
+
 def print_status(rows, as_json=False):
+    rest = rest_day() and any(r.get("rest_skip") for r in rows)
+    note = ("休市日按设置不启动（DAEMON_SKIP_NONTRADING=1）；"
+            "交易日自动恢复请跑 rest-wait，或当天 start all")
     if as_json:
-        print(json.dumps({"ts": dt.datetime.now().isoformat(), "daemons": rows},
-                         ensure_ascii=False, indent=1))
+        print(json.dumps({"ts": dt.datetime.now().isoformat(),
+                          "rest_day": rest, "rest_note": note if rest else "",
+                          "daemons": rows}, ensure_ascii=False, indent=1))
         return
-    icon = {"running": "🟢", "stale": "🟡", "stopped": "🔴"}
+    icon = {"running": "🟢", "stale": "🟡", "stopped": "🔴", "rest": "⚪"}
     print("==== 后台守护状态（%s）====" % dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    if rest:
+        print("⚪ %s ｜下一开盘 %s" % (note, next_open_at().strftime("%m-%d %H:%M")))
     for r in rows:
         print("%s %-14s pid=%-7s %-8s 日志心跳：%s（%s 分钟前）  %s"
               % (icon.get(r["state"], "?"), r["name"],
@@ -483,7 +560,7 @@ def print_status(rows, as_json=False):
         #   2026-09-22 真实踩过（改了推送表头但推送没变，进程比改动早启动两天）。
         #   行尾标出来，让"改了没重启"在 status 里一眼可见。
         c = r.get("code") or {}
-        if c.get("stale"):
+        if c.get("stale") and r["state"] != "rest":
             extra = "（粗判：启动时间对比）" if c.get("rough") else ""
             print("      ⚠️ 代码陈旧%s：%d 个已加载文件比进程新（%s）"
                   " → 请 %s"
@@ -494,13 +571,18 @@ def print_status(rows, as_json=False):
 def main():
     ap = argparse.ArgumentParser(description="StockAnalysis 后台守护统一控制层")
     ap.add_argument("cmd", choices=["status", "start", "stop", "restart",
-                                    "logs", "send", "list"])
+                                    "logs", "send", "list", "rest-wait"])
     ap.add_argument("target", nargs="?", default="all")
     ap.add_argument("extra", nargs="?", default="")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--force", action="store_true",
+                    help="start/restart 时忽略「非交易日不启动」，用于周末调试")
     ap.add_argument("--stale-min", type=float, default=None,
                     help="心跳超时分钟数；不填则按交易时段自动（盘中20/盘后180/非交易日240）")
     a = ap.parse_args()
+    if a.cmd == "rest-wait":
+        rest_wait()
+        return
     if a.cmd == "list":
         for d in DAEMONS:
             print("%-14s %-30s %s" % (d["name"], d.get("module") or d["script"], d["desc"]))
@@ -525,7 +607,7 @@ def main():
         if a.cmd in ("stop", "restart"):
             out.append(stop_one(d))
         if a.cmd in ("start", "restart"):
-            out.append(start_one(d))
+            out.append(start_one(d, force=a.force))
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))
     else:

@@ -7,15 +7,15 @@
 
 ```
 core/
-├── __init__.py
+├── _init__.py
 ├── broker_api/         # 券商接口层（行情 + 交易）
-│   └── __init__.py        get_quote_source() / get_trade_channel()
+│   └── _init__.py        get_quote_source() / get_trade_channel()
 ├── records/            # 实盘/模拟持仓与交易记录
-│   └── __init__.py        trade_ledger_path() / read_trade_ledger() / review_records_dir()
+│   └── _init__.py        trade_ledger_path() / read_trade_ledger() / review_records_dir()
 ├── algorithms/         # 选股 / 回测 / 持仓评估算法
-│   └── __init__.py        run_backtest()
+│   └── _init__.py        run_backtest()
 └── review/             # 复盘回溯
-    └── __init__.py        run_daily_review() / diagnose_losses()
+    └── _init__.py        run_daily_review() / diagnose_losses()
 ```
 
 ## 各子包职责与现有代码映射

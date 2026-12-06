@@ -43,11 +43,14 @@ def _bridge_dir():
        WBO StockAnalysis
     WBO RECORDED_REPOinit WBO
     """
+    # 2026-12-06：目录治理后 PC 统一 data/qmt_bridge；旧策略重编译前
+    # 由 data/_qmt_bridge → data/qmt_bridge 目录联接保证两条路径是同一份数据。
     import os
-    sub = os.path.join('data', '_qmt_bridge')
+    subs = (os.path.join('data', 'qmt_bridge'),
+            os.path.join('data', '_qmt_bridge'))
 
     def ok(root):
-        return bool(root) and os.path.isdir(os.path.join(root, sub))
+        return bool(root) and any(os.path.isdir(os.path.join(root, s)) for s in subs)
 
     cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), RECORDED_REPO]
     # WBOWindowsWBO X:\Android\StockAnalysis
@@ -65,9 +68,13 @@ def _bridge_dir():
     except Exception:
         pass
     for root in cands:
-        if ok(root):
-            return os.path.join(root, sub)
-    return os.path.join(RECORDED_REPO, sub)
+        if not ok(root):
+            continue
+        for sub in subs:
+            p = os.path.join(root, sub)
+            if os.path.isdir(p):
+                return p
+    return os.path.join(RECORDED_REPO, subs[0])
 
 
 def _is_main_board(code):
@@ -459,10 +466,83 @@ def _export_market_data(ContextInfo):
         _log("KLINE_EXPORT_OUTER_FAIL", err=str(_e)[:120])
 
 
+def _export_auction(ContextInfo):
+    """09:15~09:25 集合竞价全推快照 → data/qmt_bridge/auction_snapshot.json。
+
+    QMT 内置策略调 ContextInfo.get_full_tick（零订阅、一次批量），PC 侧
+    core.auction_feed.QmtBridgeAuctionSource 读这份文件做竞价龙头横截面。
+    PC 写 auction_request.json：{asof, force, codes:[600000.SH, ...]}；
+    force=true 可在非竞价时段做一次连通性演练（日志会标 FORCED，不进实盘统计）。
+    只导出 L1 能拿到的：撮合价/昨收/累计量额/五档；L2 的撤单率/大单净额
+    仍需 xtdata.get_l2_order 且 miniqmt 服务在线，本导出绝不假装有 L2。
+    """
+    now = time.time()
+    lt = time.localtime(now)
+    hm = lt.tm_hour * 60 + lt.tm_min
+    try:
+        rp = os.path.join(_bridge_dir(), 'auction_request.json')
+        req = json.load(open(rp, encoding='utf-8'))
+    except Exception:
+        req = {}
+    in_window = (9 * 60 + 15) <= hm <= (9 * 60 + 25)
+    if not (in_window or req.get('force')):
+        return
+    if getattr(ContextInfo, '_last_auction', 0) and now - ContextInfo._last_auction < 10:
+        return
+    codes = [str(c) for c in (req.get('codes') or [])][:500]
+    if not codes:
+        return
+    ContextInfo._last_auction = now
+    ticks = {}
+    for i in range(0, len(codes), 100):
+        part = codes[i:i + 100]
+        try:
+            raw = ContextInfo.get_full_tick(part) or {}
+        except Exception:
+            raw = {}
+        for c, t in (raw or {}).items():
+            if not isinstance(t, dict):
+                continue
+            rec = {'last': float(t.get('lastPrice') or 0),
+                   'open': float(t.get('open') or 0),
+                   'pre_close': float(t.get('lastClose') or 0),
+                   'high': float(t.get('high') or 0),
+                   'low': float(t.get('low') or 0),
+                   'volume': float(t.get('volume') or 0),
+                   'amount': float(t.get('amount') or 0),
+                   'time': str(t.get('time') or '')}
+            for lv in range(1, 6):
+                rec['bid%d' % lv] = float(t.get('bidPrice%d' % lv) or 0)
+                rec['ask%d' % lv] = float(t.get('askPrice%d' % lv) or 0)
+                rec['bidvol%d' % lv] = float(t.get('bidVol%d' % lv) or 0)
+                rec['askvol%d' % lv] = float(t.get('askVol%d' % lv) or 0)
+            ticks[str(c)] = rec
+    if not ticks:
+        return
+    doc = {'ts': now,
+           'time': time.strftime('%Y-%m-%d %H:%M:%S', lt),
+           'asof': time.strftime('%Y-%m-%d', lt),
+           'session': 'AUCTION_OPEN' if in_window else 'FORCED',
+           'source': 'QMT', 'n': len(ticks), 'ticks': ticks,
+           'capabilities': {'gap': True, 'price': True, 'amount': 'proxy',
+                            'vol_ratio': 'proxy', 'bid_ask': True,
+                            'big_net': False, 'cancel_rate': False,
+                            'tail_jump': False, 'backtest': False}}
+    try:
+        path = os.path.join(_bridge_dir(), 'auction_snapshot.json')
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False)
+        os.replace(tmp, path)
+        _log('AUCTION_EXPORT', n=len(ticks), session=doc['session'])
+    except Exception as e:
+        _log('AUCTION_EXPORT_FAIL', err=str(e)[:100])
+
+
 def init(ContextInfo):
     # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
     # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
-    print('[StockAnalysis][WBO_BUILD] v20261128a | qmt_kline_store全历史 + volume>0过滤 + 模拟台账')
+    print('[StockAnalysis][WBO_BUILD] v20261206b | qmt_bridge路径修复 + 集合竞价全推 + 模拟台账 + 合约/状态元数据导出')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -755,6 +835,154 @@ def _export_extended(ContextInfo):
         _log("EXTENDED_EXPORT",keys=list(out.keys()))
 
 
+# ── 2026-12-06：ContextInfo 合约/状态元数据导出（手册 §13.5） ──────────────
+# 手册 §13.1 盘点出 ContextInfo 有 117 个公开接口、本仓只引用 21 个。这里把对生产
+# 链路明确有用的 23 个接进桥接：ST/停牌/次新/涨跌停（竞价排除）、市值/换手/股本
+# （缩量低市值链）、除权因子（修 kline_store 加法复权负收盘）、股东/龙虎榜/板块
+# 成分/指数权重（机构保送与板块联动）、订阅数（500 上限自查）。
+# 全部 fail-soft：任何 API 缺失/报错只记 api_fail，绝不影响心跳与下单。
+META_EXPORT_SEC = 600        # 10 分钟一轮，避免拖慢 70~140s 的 resonance_poll
+META_MAX_CODES = 40          # 每票 12 次调用；PC 可用 meta_request.json 指定票池
+
+
+def _brief(v, cap=260):
+    """把 QMT 返回的对象/DataFrame/字典收敛成可 json 序列化的短值。"""
+    try:
+        if v is None:
+            return None
+        if isinstance(v, bool) or isinstance(v, (int, float)):
+            return v
+        if isinstance(v, str):
+            return v[:cap]
+        if isinstance(v, dict):
+            return {str(k): _brief(x, cap) for k, x in list(v.items())[:20]}
+        if isinstance(v, (list, tuple, set)):
+            return [_brief(x, cap) for x in list(v)[:20]]
+        if hasattr(v, 'to_dict'):
+            return _brief(v.to_dict(), cap)
+        return str(v)[:cap]
+    except Exception:
+        return None
+
+
+def _ci_call(ContextInfo, name, *args):
+    """→ (值, 'ok' | 'missing' | 'err:...')；所有异常都吞掉。"""
+    try:
+        fn = getattr(ContextInfo, name, None)
+        if fn is None:
+            return None, 'missing'
+        return _brief(fn(*args)), 'ok'
+    except Exception as e:
+        return None, 'err:' + str(e)[:70]
+
+
+def _export_contract_meta(ContextInfo):
+    """导出 contract_meta.json（QMT 独占写）：合约/状态/股东/板块元数据。
+
+    票池默认取 pool_export.json 前 META_MAX_CODES 只；PC 可写
+    data/qmt_bridge/meta_request.json = {"codes":[...], "limit":N} 精确指定。
+    api_ok/api_fail 会告诉你这个 QMT build 上哪些接口真的能用。
+    """
+    now = time.time()
+    if getattr(ContextInfo, '_last_meta', 0) and now - ContextInfo._last_meta < META_EXPORT_SEC:
+        return
+    ContextInfo._last_meta = now
+    t0 = time.time()
+    bd = _bridge_dir()
+    codes = []
+    try:
+        rp = os.path.join(bd, 'meta_request.json')
+        req = json.load(open(rp, encoding='utf-8')) if os.path.isfile(rp) else {}
+        limit = max(1, min(int(req.get('limit') or META_MAX_CODES), 300))
+        codes = [str(x) for x in (req.get('codes') or []) if x][:limit]
+        if not codes:
+            d = json.load(open(os.path.join(bd, 'pool_export.json'), encoding='utf-8'))
+            codes = [str(x) for x in (d.get('codes') or []) if x][:limit]
+    except Exception as e:
+        _log('META_EXPORT_SKIP', reason=str(e)[:100])
+        return
+    if not codes:
+        return
+
+    ok, fail = {}, {}
+    def call(name, *args):
+        v, st = _ci_call(ContextInfo, name, *args)
+        if st == 'ok' and v is not None:
+            ok[name] = ok.get(name, 0) + 1
+        else:
+            fail[name] = st if st != 'ok' else 'empty'
+        return v
+
+    # 逐票 12 项：竞价排除 / 市值排序 / 除权因子 / 快照校验
+    per = (('instrument_detail', 'get_instrument_detail'),
+           ('st_history', 'get_his_st_data'),
+           ('suspended', 'is_suspended_stock'),
+           ('open_date', 'get_open_date'),
+           ('stock_type', 'get_stock_type'),
+           ('stock_name', 'get_stock_name'),
+           ('float_cap', 'get_float_caps'),
+           ('total_share', 'get_total_share'),
+           ('last_close', 'get_last_close'),
+           ('last_volume', 'get_last_volume'),
+           ('divid_factors', 'get_divid_factors'),
+           ('finance', 'get_finance'))
+    rows = {}
+    for c in codes:
+        row = {}
+        for key, fn in per:
+            v = call(fn, c)
+            if v is not None:
+                row[key] = v
+        rows[c] = row
+
+    # 批量 5 项：换手率 / 股东户数 / 十大流通股东 / 龙虎榜 / 北向
+    bulk = {}
+    for key, fn, args in (
+            ('turnover_rate', 'get_turnover_rate', (codes,)),
+            ('holder_num', 'get_holder_num', (codes,)),
+            ('top10_holder', 'get_top10_share_holder',
+             (codes, 'HOLDER_NAME', '20250101', '20261231')),
+            ('longhubang', 'get_longhubang', (codes, '', '', 20)),
+            ('north_finance', 'get_north_finance_change', ('1d',))):
+        v = call(fn, *args)
+        if v is not None:
+            bulk[key] = v
+
+    # 板块成分 / 行业 / 指数权重 / 指数历史 / 订阅数自查
+    extra = {}
+    secs = []
+    try:
+        _gsl = globals().get('get_sector_list')
+        secs = [str(x) for x in (_gsl() if _gsl else [])][:8]
+    except Exception:
+        pass
+    for s in secs:
+        v = call('get_stock_list_in_sector', s)
+        if v is not None:
+            extra.setdefault('sector_members', {})[s] = v
+    for key, fn, args in (
+            ('index_weight', 'get_weight_in_index', ('000300.SH', codes[0])),
+            ('index_history', 'get_his_index_data', ('000001.SH',)),
+            ('subscription', 'get_all_subscription', ()),
+            ('sector_of', 'get_sector', (secs[0] if secs else '沪深A股',)),
+            ('industry', 'get_industry', ('房地产',))):
+        v = call(fn, *args)
+        if v is not None:
+            extra[key] = v
+
+    out = {'ts': now, 'asof': time.strftime('%Y-%m-%d %H:%M:%S'),
+           'count': len(codes), 'codes': rows, 'bulk': bulk, 'extra': extra,
+           'api_ok': ok, 'api_fail': fail, 'elapsed_sec': round(time.time() - t0, 2)}
+    try:
+        p = os.path.join(bd, 'contract_meta.json')
+        tmp = p + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(out, f, ensure_ascii=False, default=str)
+        os.replace(tmp, p)
+        _log('META_EXPORT', codes=len(codes), ok=len(ok), fail=len(fail),
+             sec=out['elapsed_sec'])
+    except Exception as e:
+        _log('META_EXPORT_FAIL', reason=str(e)[:100])
 
 
 def _fetch_minute_history(ContextInfo):
@@ -904,7 +1132,9 @@ def resonance_poll(ContextInfo):
     process_cancels(ContextInfo)
     _export_minute(ContextInfo)
     _export_market_data(ContextInfo)   # 2026-11-22 P0WBOhandlebarWBO(WBO10sWBO)
+    _export_auction(ContextInfo)       # 2026-12-06：09:15~09:25 竞价全推（PC 请求驱动）
     _export_extended(ContextInfo)
+    _export_contract_meta(ContextInfo)  # 2026-12-06：合约/状态/股东/板块元数据（10 分钟节流）
     _export_positions(ContextInfo)
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
     try:

@@ -2,7 +2,7 @@
 
 DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 
-- 脚本数：**20**
+- 脚本数：**24**（含本轮新登记 `qmt_instance_ctl.py` 与漏登的 `qmt_minute_history.py`）
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -13,12 +13,14 @@ DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 | `qmt_dat_import.py` | 从 QMT 本地 DAT 日线文件补全 kline_store 历史（不依赖 xtdata 服务）。 | `python smalltools/qmt/qmt_dat_import.py` |
 | `qmt_data_source.py` | 数据源（2026-11-26 用户定稿简化版）：本地 kline_store 唯一数据源。 | `python smalltools/qmt/qmt_data_source.py` |
 | `qmt_demo_flow.py` | QMT 完整链路演示（2026-11-20）：选股 → 挂单 → 撤单。 | `python smalltools/qmt/qmt_demo_flow.py` |
+| `qmt_force_select.py` | QMT「强制选择」+ 模拟盘链路自检（2026-12-06）：数据源档位落盘、集合竞价龙头、绕开非交易时段闸把候选写进模拟单、心跳/订单/成交/持仓一屏诊断。exe 运维页「QMT 强制选择」的单一事实源。 | `python smalltools/qmt/qmt_force_select.py` |
 | `qmt_fills_apply.py` | QMT 成交回报 → qmt_live 持仓事实源 回写（2026-11-19）。 | `python smalltools/qmt/qmt_fills_apply.py` |
 | `qmt_history_probe.py` | QMT历史K线能力探测说明 + 生成全历史导出指令（2026-11-26）。 | —（库模块） |
 | `qmt_history_sync.py` | QMT 全历史 qmt_kline_store 管理（2026-11-28 全量改造）。 | `python smalltools/qmt/qmt_history_sync.py` |
 | `qmt_import.py` | QMT（迅投 xtquant）分钟线导入 —— **备用通道，开户后即可用**（2026-09-20 预置）。 | `python smalltools/qmt/qmt_import.py` |
 | `qmt_inner_config.py` | QMT 内置 Python 桥接配置 + 指令文件（2026-11-18）。 | `python smalltools/qmt/qmt_inner_config.py` |
 | `qmt_live.py` | QMT 实盘持仓（qmt_live 账户）独立事实源 + 与 PC 持仓视图合并（2026-11-19）。 | `python smalltools/qmt/qmt_live.py` |
+| `qmt_minute_history.py` | QMT 分钟级历史请求（2026-12-05）：生成 `minute_history_request.json`，QMT 内置策略回补到 `minute_export_history.json`；`--from-picks` 从今日候选生成，`--status` 看回补情况。 | `python smalltools/qmt/qmt_minute_history.py --status` |
 | `qmt_minute_sync.py` | QMT 历史分时补拉请求生成 + 严格校验后处理（2026-11-27）。 | `python smalltools/qmt/qmt_minute_sync.py` |
 | `qmt_pool_export.py` | 导出股池代码列表给 QMT 内置策略（2026-11-21）。 | `python smalltools/qmt/qmt_pool_export.py` |
 | `qmt_preflight.py` | QMT 模拟交易启动预检（2026-11-23）—— 明天开盘前跑一次。 | `python smalltools/qmt/qmt_preflight.py` |
@@ -30,3 +32,5 @@ DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 | `qmt_snapshot.py` | QMT 内置策略导出的实时快照读取器（2026-11-20）。 | `python smalltools/qmt/qmt_snapshot.py` |
 | `qmt_status.py` | QMT 全景状态汇总（2026-11-28）：CLI + exe UI 单一事实源。 | `python smalltools/qmt/qmt_status.py` |
 | `qmt_store_sync.py` | QMT 当日实时 → 本地 kline_store 单一写回（2026-11-26 用户定稿架构）。 | `python smalltools/qmt/qmt_store_sync.py` |
+| `qmt_instance_ctl.py` | QMT 客户端 / 策略实例运维（2026-12-06）：盘点活跃/僵死 reqid、开机自启、模型周期与历史起始；清僵死实例只能重启客户端（无 PC 侧停止运行中策略的 SDK 接口）。`--show-period` / `--set-period WBO_Meta 1d` 默认只读，加 `--apply` 才走「停→备份→写 peroid→启→核对 doRun m_period」。进程控制在 IDE 沙箱会被拦，须系统终端执行；exe「QMT 强制选择 → ⑦ 实例运维与周期」。 | `python smalltools/qmt/qmt_instance_ctl.py --status` |
+| `qmt_contract_meta.py` | QMT 合约/状态元数据 + WBO_Meta 全量 API 探测 + 可转债 T+0 数据的 PC 唯一消费端（2026-12-06）。 | `python smalltools/qmt/qmt_contract_meta.py --check` / `--full` / `--cb` |

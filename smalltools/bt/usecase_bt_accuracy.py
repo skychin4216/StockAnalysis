@@ -60,10 +60,21 @@ INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 PERIODS = [
     ("短线", "short_term_period", "short"),
     ("中线", "mid_term_period", "mid"),
-    ("长线", "phase_long_oscillation", "long"),
+    ("长线", "phase_long_oscillation", "long"),   # 兼容位：run_anchor 按 state 覆盖
     ("基金", "etf_five_condition", "mid"),
 ]
 TYPE_ORDER = [p[0] for p in PERIODS]
+
+# 2026-12-06 修回测口径 bug：长线生产链是 phase_long_{bullish,oscillation,bearish}，
+# PC usecase_screen / APK UseCaseLoader.resolvePhaseId 都按 state3 三态路由（maxHoldings 3/1/5）。
+# 旧回测把 2008 年以来**所有锚点**写死成 phase_long_oscillation（震荡档=1 只），
+# 牛市 3 只 / 熊市 5 只的仓位档从来没进过正确率基线，等于「回测一套、生产一套」。
+# BT_LONG_USECASE=fixed 可回落旧口径做同窗口 A/B。
+LONG_USECASE = {
+    "BULLISH": "phase_long_bullish",
+    "OSCILLATION": "phase_long_oscillation",
+    "BEARISH": "phase_long_bearish",
+}
 
 README = """# 回测正确率归档（data/backtest/accuracy）
 
@@ -251,6 +262,8 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
     for name, uc, p in PERIODS:
         if types and name not in types:
             continue
+        if name == "长线" and os.environ.get("BT_LONG_USECASE", "state").strip().lower() != "fixed":
+            uc = LONG_USECASE.get(dir_of(state), uc)
         rows = []
         is_fund = (name == "基金")
         try:
@@ -451,8 +464,12 @@ def main():
     end = args.end or all_dates[-1]
     anchors = month_anchors(all_dates, args.start, end, args.step)
     fp = up.engine_fingerprint()
+    # 2026-12-06 P1：旧口径所有跑批共用 `_partial_<date>.jsonl` 且以 "w" 打开，
+    # 同一天并发跑（如四周期 + 基金专项 + 长线 A/B）会互相 truncate、明细全毁。
+    # 按 types+step 分文件；--reuse-partial 用同一组参数仍会命中同一个文件。
+    _suffix = ("-".join(types) if types else "all") + "-s%d" % args.step
     tag = args.partial or os.path.join(
-        OUT_DIR, "_partial_%s.jsonl" % datetime.date.today().isoformat())
+        OUT_DIR, "_partial_%s_%s.jsonl" % (datetime.date.today().isoformat(), _suffix))
     print("池 %d 只（消毒 %d 只，脏日期 %d 只）| 交易日 %s~%s | 锚点 %d 个 | step=%d | 引擎 %s"
           % (len(cache), dirty, len(bad_dates), all_dates[0], all_dates[-1],
              len(anchors), args.step, fp))

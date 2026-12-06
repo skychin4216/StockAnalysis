@@ -6,7 +6,7 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 # QMT 数据与交易技能（StockAnalysis）
 
 > 单一事实源。任何 QMT 相关问题先读本 skill，再按需查 `docs/architecture/exeqmt_bridge_architecture.md`
-> 与 `docs/QMT接入操作手册.md`。最后更新：2026-11-29。
+> 与 `docs/QMT接入操作手册.md`。最后更新：2026-12-06。
 
 ## 0. 三十秒判断：你现在该走哪条路
 
@@ -17,6 +17,10 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 | xtdata 报「无法连接xtquant服务」 | **本 skill §3.3**：极简版没开 xtdata 服务，走内置策略桥接或 DAT，不要死磕 |
 | 今天 K 线 / 分钟线 / 指数快照 | `qmt/qmt_store_sync.py` / `qmt/qmt_minute_sync.py` / `qmt/qmt_snapshot.py`（§5） |
 | 下单没反应 / 全 BLOCKED / 废单 / 撤单失败 | **本 skill §6**（心跳 30s + HMAC + token 三闸，fail-closed） |
+| QMT 开着但模拟盘没票 / 导出全 `No such file or directory` | **本 skill §10**（12-04 目录改名遗留，旧 WBO 写 `data/_qmt_bridge`） |
+| 强制把选出的票推模拟盘 / 9:25 竞价找龙头 | `python smalltools/qmt/qmt_force_select.py --push` / `--leaders`（§10） |
+| 模型交易里僵死实例 UI 停不掉 / 两个模型周期怎么设 | `python smalltools/qmt/qmt_instance_ctl.py --status` / `--show-period`（§13） |
+| WBO_Meta 在跑但没有 `META_FULL_EXPORT` | §13：重粘贴 `core/qmt/WBO_Meta.py` `v20261206d`（init 内同步首导出） |
 | 想跑 2008 起全池回测 | `DATA_SOURCE=OFFLINE` 用 `data/kline_store.json`（839 只）；QMT 档只有 140 只且断链即抛 |
 
 ## 1. 两套通道（最重要，别混）
@@ -140,6 +144,10 @@ xtdata.get_full_tick(codes)   # L2 五档
 - `qmt/qmt_live.py`：`--sync / --merge / --show / --selftest` 真实持仓。
 - `qmt/qmt_sim_positions.py --rebuild`、`qmt/qmt_sim_to_view.py`、`qmt/qmt_sim_audit.py`：模拟台账三源对账。
 - `qmt/qmt_demo_flow.py --wait 2`：选股→挂单→撤单全流程演练；真闸开时 fail-closed 拒绝。
+- `qmt/qmt_force_select.py`（2026-12-06）：**强制选择 + 模拟盘链路自检**。无参数=心跳/订单/成交/模拟持仓/竞价快照一屏诊断；
+  `--source AUTO|QMT|OFFLINE` 落盘数据源档位；`--leaders` 下发竞价票池请求并出 9:25 龙头榜；
+  `--push` 绕开非交易时段/非当日推送两闸写模拟单；`--all` / `--preview` / `--dry` / `--clear`。
+  exe 运维页「QMT 强制选择」子页同命令。
 
 **外部 xtquant**：`qmt/qmt_import.py`（§3.3）、`core/broker_api/{qmt,qmt_quote,xtquant_full,l2}.py`。
 
@@ -179,6 +187,8 @@ PC orders.json(live=true, token, 心跳新鲜)
 | 创业板/科创拉不到 | 只返回已订阅票历史；pool 默认仅主板 | 历史导出期强制全板订阅 / `--include-all` |
 | DAT 只有 1 天 | 本地未下载该票 | 客户端数据管理补下载；否则用新浪/腾讯兜底 |
 | 心跳过期全 BLOCKED | 30s TTL，PC 守护停 | 保持守护；查 `live_heartbeat.json` 的 ts |
+| 导出全 `No such file or directory: ...data\_qmt_bridge\*.tmp` | 12-04 目录治理改成 `data/qmt_bridge`，QMT 里跑的旧 WBO 仍写旧目录 | §10：目录联接 + 粘贴新版 WBO 重编译 |
+| 竞价龙头拿不到 QMT 源 | 旧 WBO 没有 `_export_auction` | §10：重编译后 09:15~09:25 或 `force` 请求导出 |
 | 非交易时段 OHLC 全等/volume=0 | QMT 占位根 | 导出端双层过滤 + `qmt_store_sync` 不写回 |
 | frozen exe 路径错 | `__file__` 指向 `_MEIPASS` | `STOCKANALYSIS_ROOT` / 多盘符候选定位 |
 | 周期选日线盘中不动 | 回测模式一根 K 一次 handlebar | 选 1 分钟或分笔 |
@@ -193,4 +203,104 @@ python smalltools/qmt/qmt_dat_import.py --all --apply  # DAT 补历史（先备�
 python smalltools/qmt/qmt_probe.py                     # K线导出探针
 python smalltools/qmt/qmt_snapshot.py                  # 快照自检
 python -u smalltools/qmt/qmt_demo_flow.py --wait 2     # 挂单/撤单演练
+python smalltools/qmt/qmt_force_select.py              # 强制选择链路诊断
 ```
+
+## 10. 强制选择 / 集合竞价 / 桥接路径修复（2026-12-06）
+
+- **桥接目录**：12-04 把 `data/_qmt_bridge/` 统一改名 `data/qmt_bridge/`，PC 侧全改了，
+  但 QMT 客户端里跑的旧 `WBO.py` 仍写 `_qmt_bridge` → 每 10s 报
+  `KLINE_EXPORT_OUTER_FAIL / POSITIONS_SKIP ... No such file or directory`，
+  订单/成交/快照/心跳全停在旧文件。处理二选一（建议都做）：
+  1. 建目录联接 `New-Item -ItemType Junction -Path data\_qmt_bridge -Target data\qmt_bridge`
+     （该路径已在 `.gitignore`），旧策略**不用重编译**就能立刻写进新目录；
+  2. `core/qmt/WBO.py` 的 `_bridge_dir()` 已改「新目录优先、旧目录兜底」+ banner `v20261206a`，
+     在 QMT 模型编辑器 Ctrl+A 粘贴重编译（exe 运维页有「复制WBO源码」按钮）。
+- **集合竞价 API 落地路径**：QMT 内置策略 `ContextInfo.get_full_tick(codes)`（零订阅、L1 真值+五档）
+  → `auction_snapshot.json` → `core/auction_feed.QmtBridgeAuctionSource`（`qmt_l1`，已排进
+  `DEFAULT_CHAIN` 首位）→ `screen/auction_leader.score_quotes` 出龙头榜。
+  ⚠ 不走 `xtdata`（极简版无 miniqmt 服务）；`get_l2_order/get_l2_transaction` 的撤单率/大单净额
+  仍属 `broker_l2`，需 `AUCTION_USE_L2=1` + 券商 L2 权限，别把 L1 快照当 L2 用。
+- **强制选择**：`qmt_force_select.py --push` 只绕开「非 09:25~15:05」和「push 非当日」两闸，
+  过期候选用 `market.rt_quote` 重取价；**live+token+30s 心跳+HMAC+主板+单笔 3 万** 六道安全闸不绕。
+  QMT 模拟盘有票的前提：模型交易界面点「运行」（编辑器点运行不产生委托）+ 守护持续续心跳。
+- **数据源档位**：`--source QMT|OFFLINE|AUTO` 写 `data/qmt_bridge/data_source.flag`；
+  `core/data_source.py`、`kline/kline_store.py::store_path()`、`AutoQuant/ui/gui/py_runner.py::make_env()`
+  三处同读，显式环境变量 `DATA_SOURCE` 优先。QMT 档仍 fail-closed。
+
+## 11. 合约/状态元数据导出（2026-12-06，手册 §13.5）
+
+用户要求「96 个未用 ContextInfo API，看看哪些需要加」→ 新增 23 个（21→44，未用 96→73）：
+
+- `core/qmt/WBO.py::_export_contract_meta()`：600s 节流、默认 `pool_export.json` 前 40 只、
+  PC 可用 `data/qmt_bridge/meta_request.json` 指定票池 → `contract_meta.json`（QMT 独占写）。
+  逐票 12 项（合约详情/ST 历史/停牌/上市日/证券类型/名称/流通市值/总股本/昨收/昨量/
+  除权因子/财务）+ 批量 5 项（换手率/股东户数/十大流通股东/龙虎榜/北向）+ 全局 6 项
+  （板块成分/行业/指数权重/指数历史/订阅数/板块信息）。
+- **全 fail-soft**：`_ci_call` 吞掉所有异常，`api_ok` / `api_fail` 记录每个接口在此 build 上
+  是否真的可用。QMT 模型交易必须重新粘贴 WBO 重编译，banner = `v20261206b`，日志看 `META_EXPORT`。
+- PC 消费端（唯一）：`python smalltools/qmt/qmt_contract_meta.py --check`（新鲜度 + API 可用性 +
+  ST/停牌/次新风险票）；`--json` / `--request-codes 600895.SH --limit 40` / `--clear-request`。
+- `qmt_status.py` 关键字表已加 `META_EXPORT`；exe 运维页「终端命令」下拉里有对应命令。
+- ⚠ 只是**数据导出**，未改任何选股打分口径；要把 ST/次新/停牌真正接成竞价硬闸，
+  必须先做 A/B 并双端镜像，不要直接切生产。
+
+## 12. 全量 API / 可转债 / 独立数据策略 + 日志排查（2026-12-06）
+
+- 用户「未用高价值 API 全部用上」→ `core/qmt/WBO_Meta.py`：`API_PROBES` 111 条
+  （`ContextInfo` 46 / `xtdata` 52 / `xttrader` 8 / QMT 全局 4，名字逐一对齐三份 SDK 源码），
+  实调 108 条、3 条写副作用只登记。结果 `data/qmt_bridge/meta_full_export.json`
+  的 `api_ok / api_fail / api_stub / skipped_invoked` —— **探测覆盖 ≠ 接口可用**，
+  极简版没开 miniqmt 时 `xtdata` / `xttrader` 大多 `missing` 或 `err`。
+- **第二个策略模型**：`WBO.py` = 唯一下单实例；`WBO_Meta.py` = 600s 纯数据实例，
+  不碰 `orders/fills/heartbeat/passorder`，避免把 70~140s 的轮询继续拖长。
+  部署：exe「QMT 强制选择」→「复制WBO_Meta源码」→ QMT 新建第二个模型 → 运行。
+- **可转债 T+0**：`cb_export.json` 导合约 / 转股价 / 赎回 / 回售 / 余额 + tick；沪深可转债
+  确实 T+0、无涨跌幅但有 20% / 30% 临停。**当前不下单**（`trade_gate.enabled=False`），
+  六条硬约束见 `WBO_Meta.py::TRADE_BLOCKERS`；要开须先立账号 / 风控 / 双端口径 + A/B。
+- PC 消费：`python smalltools/qmt/qmt_contract_meta.py --full`（或 `--cb` /
+  `--cb-codes 113050.SH 123138.SZ`）；`qmt_status.py` 与 `qmt_force_select.py`
+  已加 `META_FULL_EXPORT / CB_EXPORT / WBO_META_BUILD` 计数。
+- **「运行策略没有 log」**：策略 `print` 只在 `D:\QMT\userdata\log\XtClient_FormulaOutput_*.log`，
+  `XtClient_Formula_*.log` 只是订阅 / 调度。14:12:15 那条是 `user click btn stop`
+  （`_00030033` 启动后 8 秒被手动停），不是崩溃；当前实例 `_00030046` 一直有 `META_EXPORT`。
+  `qmt_force_select.py` 无参数状态现在显示 print 日志路径、doRun/doStop 配对后的活跃 reqid、
+  最近 print reqid 与手动停止时间。⚠ 编辑器实例 + 模型交易实例会抢 `orders.json`，
+  只在「模型交易」保留唯一一个 WBO。
+
+## 13. 僵死实例清理 / 模型周期 / WBO_Meta 驱动修复（2026-12-06）
+
+| 现象 | 直接用 |
+|---|---|
+| 模型交易里 UI 停不掉的僵死 reqid | `python smalltools/qmt/qmt_instance_ctl.py --status` → `--restart --apply --wait 90` |
+| 两个模型周期怎么设 / 启动慢 | `python smalltools/qmt/qmt_instance_ctl.py --show-period` → `--set-period WBO_Meta 1d` |
+| WBO_Meta 在跑但 `META_FULL_EXPORT=0` | 重粘贴 `core/qmt/WBO_Meta.py` banner `v20261206d` |
+
+- **清理通道**：SDK 没有「PC 侧停止运行中策略」接口，QMT 的 `.py` 是客户端加密公式 →
+  唯一不依赖 UI 的办法是重启 `XtItClient.exe`（`startupAutorun="1"` 自动各起一个干净
+  WBO / WBO_Meta）。脚本默认只读；`--restart/--stop-only/--set-period` 都是 dry-run，
+  `--apply` 才动进程；交易日 09:15~15:05 拒绝执行（除非 `--force`）。
+  ⚠ 进程控制在 IDE 沙箱会拦（exit=5），`--apply` 必须在**系统终端**跑；
+  exe「QMT 强制选择 → ⑦ 实例运维与周期」的执行项只复制到剪贴板。
+- **周期口径**：配置在 `D:\QMT\config\indexUserConfig.xml` 的 `peroid`（秒），
+  实测 `60` → `doRun m_period=60000`(ms)。`WBO` = 唯一下单实例，**必须 1 分钟**
+  （30s 心跳 TTL + orders 轮询，日线会全 BLOCKED）；`WBO_Meta` = 纯数据实例，
+  **改日线 86400s 最省**（启动装载 34945 根 1m K → 约 5300 根日 K）。
+  历史起始 `m_startTime=1104768000000`(2005-01-04) 属 QMT 运行态配置、运行时被独占锁，
+  要缩短在「模型交易 → 模型设置 → 起始时间」改；改周期与缩短起始**二选一即可**。
+  `--set-period --apply` 走「停 → 备份 → 只改 peroid → 启 → 等 banner → 核对 m_period」。
+- **真 bug（务必重粘贴）**：QMT 模拟模式 `run_time` 定时器不触发（手册 §8.6）。
+  主 `WBO.py` 靠 `handlebar → resonance_poll` 才正常；旧 `WBO_Meta.handlebar` 直接
+  `return` → `PyTimer init ... Func = meta_poll` 注册成功却零执行，
+  `meta_full_export.json` / `cb_export.json` 永远不生成。
+  `v20261206d` = **`init()` 内同步首导出**（banner 出现即写盘）+ handlebar 600s 续跑
+  + `[WBO_META][HANDLEBAR]` 心跳；定时器 60s 只作实盘补充。
+  二次实测发现第二个独立模型在本机 QMT 连 `handlebar` 都不触发，
+  所以 `v20261206c` 的「handlebar 兜底」仍零执行 —— 不要再把首导出只挂在定时器/handlebar 上。
+- **误报修正**：`qmt_force_select.py` 把 WBO / WBO_Meta 分开计数，
+  「WBO 1 + WBO_Meta 1」属正常，只有 `WBO > 1` 才告警；并新增
+  「WBO_Meta 在跑但 META_FULL_EXPORT/CB_EXPORT 都是 0」的根因提示。
+- 其余复核漏项：`QMT_HIST` 卡 810/830 `got=0`（按 §4 DAT 补 / 客户端下载）、
+  休市心跳过期（开盘推单要 `--keepalive 300`）、`sim_positions.json` 陈旧
+  （`qmt_sim_positions.py --rebuild`）、`parse error` 是启动/保存设置噪声不是故障。
+  详见 `docs/QMT接入操作手册.md` §13.8。

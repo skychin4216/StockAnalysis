@@ -32,7 +32,7 @@ if _SMALL not in sys.path:
     sys.path.insert(0, _SMALL)
 
 CAND_FILE = os.path.join(_ROOT, "AutoQuant", "data", "candidates_quant.json")
-HOLDINGS_FILE = os.path.join(_ROOT, "data", "_quant_holdings.json")  # 量化持仓仓库（主账户）
+HOLDINGS_FILE = os.path.join(_ROOT, "data", "quant_holdings.json")  # 量化持仓仓库（主账户）
 # 2026-11-27 用户定稿：QMT 模拟账户最大资金 5 万、最多持股 3 只、
 # 最大仓位 6 层 = 3 万（60%）。环境变量仍可覆盖，不破坏现有部署。
 VIRTUAL_CAPITAL = float(os.environ.get("QUANT_CAPITAL", "50000"))
@@ -67,7 +67,7 @@ def pick_buy_list(picks, max_per_round: int = MAX_PER_ROUND, min_pass: int = 5):
 
     历史遗留：旧三态 XML 链会写 pass=5~8；WBO 链在 _publish_candidates 里
     pass 恒为 1（ex.get("pass",1)）。继续卡 5 会让所有候选被拒 →
-    data/_quant_holdings.json 长期为空 → APK「工作台→持仓」恒空仓。
+    data/quant_holdings.json 长期为空 → APK「工作台→持仓」恒空仓。
     改为按 ratio 排序取 top-N；pass 仅作为同分时的排序参考，不作硬门槛。
     """
     ok = [p for p in picks if p.get("ratio", 0) >= 0.5]

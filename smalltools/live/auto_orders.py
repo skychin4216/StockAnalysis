@@ -84,6 +84,105 @@ def _in_trade_window():
     return (9 * 60 + 25) <= hm <= (15 * 60 + 5)
 
 
+# ── 2026-12-06：默认关闭的「动态风控闸」（AUTO_ORDERS_DYNAMIC=1 打开）──────────
+# 背景：生产 orders.json 链此前全天固定（max_orders=5 / risk 0.5% / 单笔 3 万），
+# 不读大盘状态、不读突发新闻、没有指数急跌硬闸；market_env / crash_* / news_*
+# 的代码都存在，但停在「选股 DAG / 情报推送 / APK 虚拟盘 / 回测」层。
+# 本闸只做「少买 / 暂停新开仓 / 撤未消费指令」，**不自动减仓**
+#（自动减仓属跨 PC Python + APK Kotlin 的镜像改动，必须开关 A/B 后才能上生产）。
+# ⚠ 默认 off；2026-12-06 A/B（smalltools/live/order_dynamic_bt.py，
+# data/_stats/order_dynamic_bt.json，4595 个交易日）已证伪这三条指数阈值：
+# 全样本 fwd5 +0.17%，急跌日 +0.25% / 走弱日 +0.31% / 急涨日 +0.44%，
+# 即「跌了停买、涨了不追」在指数口径下都是负增量 → **暂不切 on**。
+# 真要做动态风控，应改用「真实推送持仓的前向收益」逐日对齐，而不是拍指数阈值。
+NEWS_POOL = os.path.join(ROOT, 'smalltools', '_records', '_offhour_news_pool.jsonl')
+SNAPSHOT = os.path.join(ROOT, 'data', 'qmt_bridge', 'market_snapshot.json')
+
+
+def dynamic_gate(now=None):
+    """返回 {enabled, allow_new, max_orders, risk_scale, cancel, reasons[]}。"""
+    off = {'enabled': False, 'allow_new': True, 'max_orders': None,
+           'risk_scale': 1.0, 'cancel': False, 'reasons': []}
+    if os.environ.get('AUTO_ORDERS_DYNAMIC', '').strip().lower() not in ('1', 'true', 'yes', 'on'):
+        return off
+    now = now or time.time()
+    reasons, allow, cancel, cap, scale = [], True, False, None, 1.0
+    # ① 指数快照：QMT 每 10s 导一次。必须新鲜且 tick 是当日，否则休市的旧 tick 会误判。
+    snap = _load(SNAPSHOT, {})
+    fresh = 0 <= (now - float(snap.get('ts') or 0)) <= 300
+    idx = snap.get('index_000001') or {}
+    tick_day = ''
+    try:
+        tick_day = time.strftime('%Y-%m-%d', time.localtime(float(idx.get('time') or 0) / 1000))
+    except Exception:
+        pass
+    if not fresh or tick_day != time.strftime('%Y-%m-%d'):
+        reasons.append('指数快照非当日/已过期（%.0fs, tick=%s）→ 指数判据跳过'
+                       % (now - float(snap.get('ts') or 0), tick_day or '?'))
+    else:
+        pre, last = float(idx.get('pre_close') or 0), float(idx.get('last') or 0)
+        if pre > 0 and last > 0:
+            chg = (last / pre - 1) * 100
+            reasons.append('上证当日 %+.2f%%' % chg)
+            if chg <= -2.0:            # crash_guard.IDX_PANIC_SH 同阈值
+                allow, cancel = False, True
+                reasons.append('触发指数急跌 → 暂停新开仓 + 撤未消费指令')
+            elif chg <= -1.0:
+                cap, scale = 2, 0.5
+                reasons.append('指数走弱 → 单轮上限 2 只、风险预算减半')
+            elif chg >= 2.0:
+                cap = 2
+                reasons.append('指数急涨 → 不追高，单轮上限 2 只')
+    # ② 突发新闻：非交易时段新闻池里 30 分钟内的 MAJOR 条目
+    try:
+        with open(NEWS_POOL, encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()[-200:]
+        for line in lines:
+            try:
+                d = json.loads(line)
+                flag = str(d.get('level') or d.get('tag') or d.get('kind') or '')
+                ts = float(d.get('ts') or d.get('time_epoch') or 0)
+            except Exception:
+                if 'MAJOR' not in line.upper():
+                    continue
+                flag, ts, d = 'MAJOR', 0, {}
+            if 'MAJOR' in flag.upper() or d.get('major') is True:
+                if ts and 0 <= now - ts <= 1800:
+                    allow, cancel = False, True
+                    reasons.append('30 分钟内 MAJOR 突发新闻 → 暂停新开仓 + 撤未消费指令')
+                    break
+    except Exception:
+        pass
+    # ③ 已存在的熔断判定（AUTO_CRASH_GUARD=1 时才有内容）
+    try:
+        from crash.crash_guard import evaluate
+        halt, level, rs = evaluate()
+        if halt:
+            allow, cancel = False, True
+            reasons.append('crash_guard %s：%s' % (level, '；'.join(rs)[:100]))
+    except Exception:
+        pass
+    return {'enabled': True, 'allow_new': allow, 'max_orders': cap,
+            'risk_scale': scale, 'cancel': cancel, 'reasons': reasons}
+
+
+def _halt_unconsumed(reason):
+    """撤掉 PC 侧还没被 QMT 消费的指令：清空 orders.json + 写 cancel_orders.json。"""
+    doc = _load(ORDERS, {})
+    pending = [o for o in (doc.get('orders') or []) if not o.get('consumed')]
+    if not pending:
+        return 0
+    try:
+        from qmt import qmt_inner_config as _QC
+        _QC.write_orders([], meta={'source': 'auto_orders_dynamic', 'sim': True,
+                                   'reason': reason[:120]}, live=True)
+        _QC.write_cancels([str(o.get('id') or o.get('qmt_code') or '') for o in pending])
+    except Exception as e:  # noqa: BLE001
+        print('[auto_orders][dynamic] 撤单失败：%s' % str(e)[:100])
+        return 0
+    return len(pending)
+
+
 def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders=False):
     """从今日候选生成 orders.json。返回生成的订单数。
 
@@ -93,6 +192,19 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
     if not dry and not _in_trade_window():
         print('[auto_orders] 非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
         return 0
+    # 2026-12-06：动态风控闸（默认 off）。dry 预览不受影响，便于随时查看闸的读数。
+    gate = dynamic_gate()
+    risk_scale = 1.0
+    if gate['enabled'] and not dry:
+        for _r in gate['reasons']:
+            print('[auto_orders][dynamic] ' + _r)
+        if not gate['allow_new']:
+            n_halt = _halt_unconsumed('；'.join(gate['reasons'])) if gate['cancel'] else 0
+            print('[auto_orders][dynamic] 暂停新开仓；撤未消费指令 %d 笔' % n_halt)
+            return 0
+        if gate.get('max_orders'):
+            max_orders = min(max_orders, int(gate['max_orders']))
+        risk_scale = float(gate.get('risk_scale') or 1.0)
     push = _load(PUSH, {})
     # 2026-11-26 P1修：只处理当日候选，绝不拿T-1的push下单
     asof = str(push.get('asof') or '')
@@ -153,10 +265,14 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
         if px <= 0:
             print('[auto_orders] %s 无有效价，跳过' % full)
             continue
+        # 2026-12-06：动态闸的风险预算必须真正落到股数上（否则只打印不算数）。
+        _qty = qty if qty else qty_for(px)
+        if risk_scale != 1.0:
+            _qty = max(100, int((_qty * risk_scale) // 100) * 100)
         orders.append({
             'id': 'AUTO|%s|%s' % (today, bare),
             'qmt_code': full, 'code': full, 'name': name, 'side': 'buy',
-            'qty': qty if qty else qty_for(px),
+            'qty': _qty,
             'price': round(px, 2), 'order_type': 'limit', 'reason': 'WBO短线候选自动模拟下单',
             'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'auto_orders',
             'tag': 'WBO_AUTO',

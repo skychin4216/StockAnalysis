@@ -120,13 +120,13 @@ def get_intraday_bars(secid, date, n=240):
 def qmt_index_state():
     """返回 QMT 快照的指数实时状态 {fresh, line, last000001,...}；无数据返回 fresh=False。
 
-    QMT 内置策略把指数实时价写到 data/_qmt_bridge/market_snapshot.json，
+    QMT 内置策略把指数实时价写到 data/qmt_bridge/market_snapshot.json，
     外部 Python 读该文件即可拿到「接近实时」的指数状态（不是完整K线，仅供状态/闸门用）。
     完整K线仍走 get_bars（kline_store / LIVE_QUOTE / REALTIME_BROKER）。
     """
     try:
         sys.path.insert(0, _SMALL)
-        from qmt_snapshot import is_fresh, index_line, last_of
+        from qmt.qmt_snapshot import is_fresh, index_line, last_of
         return {
             "fresh": is_fresh(),
             "line": index_line(),
@@ -143,7 +143,26 @@ def qmt_index_state():
 
 # ── 2026-11-22 任务4：统一数据源开关 DATA_SOURCE=QMT|OFFLINE|AUTO ──
 # QMT=强制内置策略桥接数据(K线+快照)，OFFLINE=只用kline_store/新浪，AUTO=QMT新鲜优先否则回退
-DATA_SOURCE = os.environ.get("DATA_SOURCE", "AUTO").upper()
+def _effective_data_source(default="AUTO"):
+    """数据源档位优先级：显式环境变量 > exe 运维「强制选择」落盘档位 > AUTO。
+
+    落盘档位由 `smalltools/qmt/qmt_force_select.py --source QMT|OFFLINE|AUTO` 写，
+    只存模式字符串，不含任何敏感信息。环境变量存在时永远优先（便于单次覆盖）。
+    """
+    env = os.environ.get("DATA_SOURCE")
+    if env:
+        return env.strip().upper()
+    try:
+        import json as _json
+        p = os.path.normpath(os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "data",
+            "qmt_bridge", "data_source.flag"))
+        return str(_json.load(open(p, encoding="utf-8")).get("mode") or default).strip().upper()
+    except Exception:
+        return default
+
+
+DATA_SOURCE = _effective_data_source()
 
 
 def data_source_status():

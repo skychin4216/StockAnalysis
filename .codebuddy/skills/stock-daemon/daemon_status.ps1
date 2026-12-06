@@ -2,9 +2,11 @@
   stock-daemon skill —— 查看后台守护状态【2026-09-19 改为薄封装】
 
   实现收敛到 `smalltools/daemon/daemon_ctl.py`。相比旧版新增：
-    · 状态区分 running / **stale（心跳超时＝疑假死）** / stopped
+    · 状态区分 running / **stale（心跳超时＝疑假死）** / stopped / **rest（非交易日休市，按设置不启动）**
     · 心跳按**交易时段动态**判定（盘中 20 分钟、盘后 3 小时、非交易日 4 小时），不再误报
     · 顺带打印每个守护的日志尾部一行
+    · 2026-12-06：休市日 `start all` 默认跳过全部守护；`start all --force` 可强制，
+      `daemon_ctl.py rest-wait` 会在下一交易日 08:00 自动拉起
 
   用法：
     powershell -File daemon_status.ps1              # 表格

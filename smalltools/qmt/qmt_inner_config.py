@@ -243,6 +243,39 @@ def write_orders(orders, meta=None, live=False):
     return payload
 
 
+def refresh_orders_meta():
+    """只续期 orders.json 的 meta（重新签发 token + 刷新 30s 心跳），**不动 orders/consumed**。
+
+    2026-12-06 实测：QMT 极简版 `resonance_poll` 实际间隔被「全历史导出 + 竞价全推」
+    拖到 65~76s，而心跳/token TTL 只有 30s → 一次性 `write_orders` 签发的 token
+    在 QMT 下一轮读到之前必然过期，QMT 每轮写 `BLOCKED(>30s)`、passorder 永远 0。
+    强制选择推送后用本函数每 8s 续期一次直到订单被消费；live/HMAC/账号三闸不变，
+    绝不因为续期而放宽 fail-closed。
+    """
+    try:
+        doc = json.load(open(ORDERS_PATH, encoding="utf-8"))
+    except Exception:
+        return False
+    meta = doc.get("meta") or {}
+    if not meta.get("live"):
+        return False
+    token = live_token()
+    if not token:
+        return False
+    # 二次读取：QMT 可能刚写过 consumed=True，续期绝不能把消费标记覆盖回去。
+    try:
+        latest = json.load(open(ORDERS_PATH, encoding="utf-8"))
+        doc["orders"] = latest.get("orders", doc.get("orders"))
+    except Exception:
+        pass
+    meta["live"] = True
+    meta["token"] = token
+    doc["meta"] = meta
+    doc["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    _atomic_write(ORDERS_PATH, doc)
+    return True
+
+
 def write_cancels(remarks, ts=None):
     """写撤单请求到桥接目录（2026-11-20），QMT 策略 process_cancels 消费。
 

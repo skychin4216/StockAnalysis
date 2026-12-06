@@ -65,6 +65,20 @@ def make_env() -> dict:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     env.setdefault("PYTHONUTF8", "1")
+    # 2026-12-06：运维页「强制选择」的数据源档位要传给它派发的所有命令。
+    # 落盘档位由 smalltools/qmt/qmt_force_select.py --source 写；
+    # 调用方显式设过 DATA_SOURCE 时保留调用方的值（单次覆盖优先）。
+    if "DATA_SOURCE" not in os.environ:
+        d = data_dir()
+        p = os.path.join(d, "qmt_bridge", "data_source.flag") if d else ""
+        if p:
+            try:
+                import json
+                mode = str(json.load(open(p, encoding="utf-8")).get("mode") or "").strip().upper()
+                if mode in ("AUTO", "QMT", "OFFLINE"):
+                    env["DATA_SOURCE"] = mode
+            except Exception:
+                pass
     return env
 
 # ── 子进程隐藏控制台窗口（exe --noconsole 后子进程 python.exe 仍会弹黑窗）──

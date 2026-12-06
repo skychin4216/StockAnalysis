@@ -1383,6 +1383,27 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 关键事实：QMT 日志历史 passorder 5 次、DEAL 回调 0 次 → 模拟单全部「已报未成交」，持仓台账为空是正常的（不是 bug）。
 - deal_callback 的 sim_positions 写入已修 now 未定义 bug（改 time.time()），QMT 重新编译后成交会落台账。
 
+## qmt/qmt_force_select.py（QMT 强制选择 + 模拟盘链路自检，2026-12-06）
+
+- `--source AUTO|QMT|OFFLINE` 落盘 `data/qmt_bridge/data_source.flag`；`core/data_source.py`、
+  `kline/kline_store.py::store_path()`、`AutoQuant/ui/gui/py_runner.py::make_env()` 三处同读该档位
+  （显式环境变量优先）。QMT 档仍 fail-closed，断链抛错不静默回退。
+- `--leaders` 下发 `auction_request.json`（500 只，非竞价窗口 force=true）→ `core/auction_feed.QmtBridgeAuctionSource`
+  读 QMT 策略导出的 `auction_snapshot.json`（`ContextInfo.get_full_tick`，L1 真值 + 五档，不依赖 miniqmt），
+  再走 `screen/auction_leader.score_quotes` 出龙头榜，落 `auction_leaders.json`。
+- `--push` 绕开「非 09:25~15:05 / push 非当日」两闸；过期候选自动用 `market.rt_quote` 重取价；
+  经 `qmt_inner_config.write_orders(live=True)` 签发 token + 30s 心跳。主板 / 价格>0 / 单笔 3 万 / HMAC 闸不绕。
+- **2026-12-06 心跳续期（默认开）**：`WBO.resonance_poll` 每轮被全历史/竞价导出拖到 70~140s，
+  而心跳/token TTL 只有 30s → 一次性签发的 token 必然在 QMT 读到之前过期，实测每轮写
+  `BLOCKED(>30s)`、`passorder=0`。`--push`/`--all` 后自动跑 `keep_orders_alive()`（每 8s 调
+  `qmt_inner_config.refresh_orders_meta()` 重签 token + 刷心跳，最长 300s，订单被消费即提前结束并回显
+  `SENT/DEAL`）；`--keepalive 300` 可只对已有单续期，`--no-keepalive` 关闭。续期只改 meta，
+  二次读取 `orders` 保留 QMT 写的 `consumed=True`，三道安全闸一个都没放宽。
+  实测：5 笔全部 `SENT` / QMT 日志 5 次 `PASSORDER` / 0 新增 `BLOCKED`，对账脚本显示「已报未成交」。
+- 无参数 = 链路状态（QMT 日志 banner 与导出失败次数、心跳 age、未消费订单、fills 状态分布、模拟持仓、竞价快照）。
+- exe 运维页「QMT 强制选择」子页新增「🔄 心跳续期」按钮（`--keepalive 300`）；`python smalltools/tools/gui_tab_smoke.py`
+  实测 77 页 / 失败 0。
+
 ## qmt/qmt_history_sync.py（QMT 全历史 qmt_kline_store，2026-11-28）
 
 - --request/--all：生成 QMT 全池 830 只历史请求(start=20080101)写 kline_history_request.json（含创业板/科创，不再仅主板）。
@@ -1522,6 +1543,18 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   止损档位（-5/-8/-10/-15/无）、D 组总仓位回撤闸（回撤≥10~30% 停开仓 或 新仓减半，含 D+止损档），
   输出 `data/stats/wbo_ddgate_grid.json`，结论见 §145.8。
 
+## wbo/wbo_sell_cooldown_bt.py（WBO 卖出信号冷却 / 连涨追高闸门 A/B，2026-12-06）
+
+- 触发：张江高科 sh600895 在 12-01/12-02 `sell_check()` 明确给出清仓卖点，12-04 连涨后创 60 日新高仍可能被推为候选。
+- `--start 2025-01-01 --step 10`：47 个交易日锚点、全池固定股池、按锚点截断 260 根 K 线（无未来函数）、
+  两个闸门置 off 保留全部候选并输出诊断；前向 fwd5/fwd10 按 AGENTS.md 脏窗口规则剔除。
+- `--reuse`：复用 `data/_stats/wbo_sell_cooldown_bt.json` 里的 `samples` 只重算聚合/结论，不重新扫描。
+- 结论（n=1210）：只硬否决卖点冲突 top5 fwd5 0.165%→0.195%（正增量）；连涨追高硬否决 0.165%→0.072%
+  且 n=5 → 生产默认 `WBO_SELL_COOLDOWN=on` / `WBO_CHASE_GATE=report`。
+- 产物 `data/_stats/wbo_sell_cooldown_bt.json`（`ts/name/cmd/n/rows[]/top5_split/policy/conclusion/samples`）；
+  人读结论见 `docs/量化统计与算法手册.md` 附·2026-12-06。PC/APK 双端实现：
+  `wbo/wbo_short.py` ↔ `strategy/techsignal/WboShort.kt`。
+
 ## _kline_rebuild.py / _kline_clean.py / docsec.py（K 线脏数据根治，2026-11-30）
 
 - `_kline_rebuild.py`：**价格事实源重建**（根治脏数据的主工具）。
@@ -1586,3 +1619,160 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   `--sector-blacklist none|"水泥,玻璃玻纤"`（默认砍建材系 4 行业）、
   `--out-tag _suffix`（产物后缀，A/B 变体必传，避免覆盖基线）。
   例：`python smalltools/term/long_cycle_pos_bt.py --step 2 --cyclical-only off --out-tag _allind`
+
+## 2026-12-06 补：QMT 合约元数据 / 运维终端命令下拉页 / 张江高科复盘
+
+- `smalltools/qmt/qmt_contract_meta.py`（新）：`core/qmt/WBO.py::_export_contract_meta()`
+  导出的 `data/qmt_bridge/contract_meta.json` 的 PC 唯一消费端。
+  `python smalltools/qmt/qmt_contract_meta.py --check` 看新鲜度 + 新增 23 个
+  ContextInfo 接口在此 QMT build 的 `api_ok/api_fail` + ST/停牌/次新风险票；
+  `--json` / `--request-codes 600895.SH --limit 40` / `--clear-request`。
+  详见 `docs/QMT接入操作手册.md` §13.5。
+- `core/qmt/WBO.py`：banner `v20261206b`，`resonance_poll` 增加 600s 节流的
+  `_export_contract_meta`（全 fail-soft，失败只记 `api_fail`，不影响心跳/下单）；
+  `qmt_status.py` 关键字表加 `META_EXPORT`。**改完必须 QMT 模型编辑器重编译才生效**。
+- `AutoQuant/ui/gui/ops_tab.py::TerminalPanel`：exe 运维页第 6 个子页「终端命令」，
+  「类别 → 命令 → 功能」三级下拉，选中命令即列出全部功能、参数可编辑、可复制；
+  命令表 `TERMINAL_COMMANDS` 是单一事实源（守护总控 / QMT 状态诊断 / 数据同步 /
+  交易闭环 / 编译自检共 21 条命令）。Gradle / py_compile 类只复制到剪贴板
+  （IDE 沙箱派生子进程 exit=5，须系统终端执行）。
+- `smalltools/wbo/wbo_short.py` 复核命令（张江高科 12.02 卖点）：
+  `DATA_SOURCE=OFFLINE python -c "import sys;sys.path.insert(0,'smalltools');from kline.kline_store import load_store;from wbo.wbo_short import sell_check;s=load_store();print([(d,sell_check(s,'sh600895',asof=d)) for d in ('2026-12-01','2026-12-02','2026-12-03','2026-12-04')])"`。
+  设备链路定位：`adb exec-out run-as com.chin.stockanalysis cat databases/stock_analysis.db`
+  → python sqlite3 查 `ai_selected_stock`。产物 `data/_stats/zhangjiang_sell_replay_20261206.json`，
+  结论见 `docs/量化统计与算法手册.md` 末尾「附·2026-12-06 张江高科 12.02 卖点复盘」。
+
+## 2026-12-06 补：WBO_Meta 全量 API / 可转债 / 策略日志自检
+
+- `core/qmt/WBO_Meta.py`（新，QMT **第二个模型**）：600s 纯数据策略，111 条 API 探测
+  （实调 108），写 `data/qmt_bridge/meta_full_export.json` + `cb_export.json`；
+  不碰 `orders/fills/heartbeat/passorder`。可转债 T+0 只导数据、不下单，
+  六条硬约束在 `TRADE_BLOCKERS`。详见 `docs/QMT接入操作手册.md` §13.6 / §13.7。
+- `smalltools/qmt/qmt_contract_meta.py`：新增 `--full`（全量 API 报告）/ `--cb`
+  （可转债 T+0 数据）/ `--cb-codes`（写 `cb_request.json` 指定票池）三个入口。
+- `smalltools/qmt/qmt_force_select.py`：无参数状态新增 print 日志绝对路径、
+  doRun/doStop 配对后的活跃 reqid、最近 print reqid、最近启动 / 手动停止时间、多实例告警。
+- `AutoQuant/ui/gui/ops_tab.py`：QMT 子页加「📄 复制WBO_Meta源码」；终端命令下拉
+  `qmt_contract_meta` 增 `--full / --cb / --cb-codes` 三个功能。
+- `smalltools/qmt/qmt_status.py`：关键字表加 `META_FULL_EXPORT / CB_EXPORT / WBO_META_BUILD`。
+
+## 2026-12-06 补：主升浪事件研究 / 卖点冷却闸豁免 A/B / exe 下拉与流程图
+
+- `smalltools/wbo/breakout_launch_bt.py`（新）：事件 = `close[t] > max(high[t-20:t])`
+  且 `volume[t] >= 2 × mean(volume[t-5:t])`；14 个前置特征只用 t-1 及之前算，输出
+  fwd5/10/20、max20、`launch=fwd20≥10%` 与 4 组描述性交叉。同票 10 日去重，
+  `load_store_sanitized()` + 持仓窗口脏点整笔剔除。产物 `data/_stats/breakout_launch_bt.json`。
+  - `DATA_SOURCE=OFFLINE python smalltools/wbo/breakout_launch_bt.py --start 2015-01-01`
+  - `... --reuse`（复用已落样本重聚合/改结论，秒级）/ `--launch-thr 15` / `--min-vol-ratio 2.5`
+  - ⚠️ `paired_control_fwd20` 不是反事实对照（窗口含突破前拉升），禁止拿来算超额。
+- `smalltools/wbo/wbo_sell_cooldown_bt.py`：新增 `enrich_breakout()` + 豁免档 A/B，
+  判据 = 收盘破卖点前 20 日高 + 量≥2×前 5 日均量；`--reuse` 即在原 46 锚点 / 1210 笔
+  样本上重算 `breakout_exemption` 与 `top5_split.sell_exempt_breakout`。
+  产物 `data/_stats/wbo_sell_cooldown_bt.json`，结论见手册 §150。
+- `AutoQuant/ui/gui/ops_tab.py`：新增共享 `_DropdownPanel`，「QMT 强制选择」由单按钮
+  组合改为 6 组下拉（①数据源档位 ②集合竞价 ③强制推单 ④保活与清理 ⑤诊断与对账
+  ⑥部署与源码，12 条命令 / 33 个功能）；`TerminalPanel` 复用同一构件，
+  `refresh_source` 改为启动时自动 `--source-show`。`QMT_COMMANDS` /
+  `TERMINAL_COMMANDS` 为单一事实源。
+- `AutoQuant/ui/gui/pipeline_flow.py` + APK
+  `app/src/main/java/com/chin/stockanalysis/strategy/topology/ui/PipelineFlowChart.kt`：
+  中线/长线/基金长链流程图默认缩放加可读下限（PC `MIN_INIT=0.85` + 横向滚动，
+  APK `MIN_INIT=1.0`），新增 `+ / − / 复位 / 全览` 按钮；PC 顺带修 legend 色块
+  误用 `background:%s` 的 bug。生成产物 `output/diagrams/flow_*.html`。
+
+## 2026-12-06 补：QMT 僵死实例清理 + 模型周期配置 + WBO_Meta 驱动修复
+
+- `smalltools/qmt/qmt_instance_ctl.py`（新）：QMT 客户端 / 策略实例运维单一事实源。
+  - 背景：「模型交易」里反复启停会留下 `subscribeQuote, formula instance not found` 的
+    僵死 reqid，UI 点停止对它们无效；`xtquant` SDK 与 `WBO_Meta.py` 的 111 条 API 探测里
+    都没有「PC 侧停止运行中策略」接口，QMT 的 `.py` 又是客户端加密公式 →
+    **唯一不依赖 UI 的清理方式 = 重启 `XtItClient.exe`**，`startupAutorun="1"` 会自动
+    各起一个干净 WBO / WBO_Meta。
+  - 只读：`--status` / `--status --json` / `--show-period`（配置 `peroid` 秒数 +
+    `doRun m_period` 实际周期 + `m_startTime` 历史起始）。
+  - dry-run：`--restart` / `--stop-only` / `--set-period WBO_Meta 1d`（只打印计划，不改文件）。
+  - `--apply` 才动进程：普通重启走一条 PowerShell；改周期固定走
+    「停 → 等进程退出 → 备份到 `D:\QMT\config\Temp\indexUserConfig.xml_before_period_*`
+    → 只改目标 `<item>` 的 `peroid`（保留原换行/编码）→ 启 → 等 banner →
+    核对 `doRun m_period`」。周期档位 `1m/5m/15m/30m/60m/1d/1w` 或秒数；
+    下单模型 `WBO` 改成非 60s 需 `--force`。交易日 09:15~15:05 拒绝执行（除非 `--force`）。
+    ⚠ 进程控制在 IDE 沙箱会被拦（exit=5），必须在**系统终端**执行。
+- `core/qmt/WBO_Meta.py` → banner `v20261206d`：修真 bug。QMT 模拟模式 `run_time`
+  定时器不触发（手册 §8.6），主 `WBO.py` 靠 `handlebar` 每根 K 调 `resonance_poll` 才正常；
+  而 `WBO_Meta.handlebar` 旧版直接 `return`，`PyTimer init ... Func = meta_poll` 注册成功却
+  一次都没执行 → 22 分钟 `META_FULL_EXPORT=0 / CB_EXPORT=0`、
+  `meta_full_export.json` / `cb_export.json` 始终不存在。现改为 **handlebar 兜底驱动 +
+  600s 节流**，定时器降 60s 只作实盘模式补充，两者共用节流；`meta_poll` 包 fail-soft
+  并打 `META_POLL_FAIL`。**必须重新粘贴并重新运行**，否则仍不出数。
+- `smalltools/qmt/qmt_force_select.py`：`qmt_log_diag()` 认 `WBO_META.py`、
+  把 WBO / WBO_Meta 分开计数（消除「2 个实例=冲突」误报），状态新增
+  「WBO_Meta 在跑但 META_FULL_EXPORT/CB_EXPORT 都是 0」的根因提示。
+- `AutoQuant/ui/gui/ops_tab.py`：「QMT 强制选择」新增 ⑦ 实例运维与周期（只读盘点 /
+  预览 + `script=None` 的执行项只复制到剪贴板），`TERMINAL_COMMANDS` 的
+  「QMT 状态与诊断」同步加只读盘点；`copy_wbo_meta` banner 更新为 `v20261206d`。
+- 文档：`docs/QMT接入操作手册.md` §13.8；`.codebuddy/skills/qmt-data-trading/SKILL.md` §13。
+- 周期口径（回答「怎么设置比较科学」）：`WBO` = 唯一下单实例，**必须 1 分钟**
+  （`resonance_poll` 要读 orders/心跳 30s TTL，日线盘中不轮询会全 BLOCKED）；
+  `WBO_Meta` = 纯数据实例，不下单、不依赖逐笔，**改日线最省**，启动装载从
+  34945 根 1m K 降到约 5300 根日 K，且元数据/可转债本来就 10 分钟级更新。
+  两个模型的历史起始当前都是 `2005-01-04`（`m_startTime=1104768000000`），
+  属 QMT 运行态配置（不在 `indexUserConfig.xml`），缩短请在「模型交易 → 模型设置 →
+  起始时间」改；改周期已能解决启动慢，不必两个都动。
+
+## 2026-12-06 集合竞价 / 三周期回测 / 动态风控 / 双端镜像复核
+
+**新增（可复用 A/B 脚本）**
+- `smalltools/bt/pattern/auction_strict_ab.py`：同一面板跑两次 `auction_leader_bt.py --no-save --json`
+  （`AUCTION_STRICT=0/1`），对比 11 个关键分桶的 T+1/T+5，落 `data/_stats/auction_strict_ab.json`。
+  ```
+  DATA_SOURCE=OFFLINE python smalltools/bt/pattern/auction_strict_ab.py --start 2019-01-01
+  ```
+- `smalltools/live/order_dynamic_bt.py`：用 `sh000001` 日线按当日涨跌分桶，检验
+  `auto_orders.dynamic_gate()` 三条阈值（≤-2% 停买 / -2~-1% 减半 / ≥+2% 不追）的方向，
+  落 `data/_stats/order_dynamic_bt.json`。
+  ```
+  python smalltools/live/order_dynamic_bt.py --start 2008-01-01
+  ```
+
+**改动**
+- `smalltools/bt/pattern/auction_leader_bt.py`：`--no-save --json` 现在也会输出完整机器可读 payload
+  （旧版 `--no-save` 提前 return 导致 `--json` 静默）；新增三组 DIAG
+  （gap≥7 当日封板/未封板、稳定层 gap<5 闸后保留 / gap≥5 闸后剔除）。
+- `smalltools/bt/usecase_bt_accuracy.py`：长线回测按 `state3` 三态路由
+  `phase_long_{bullish,oscillation,bearish}`（原来 2008 以来所有锚点写死 `phase_long_oscillation`）；
+  `BT_LONG_USECASE=fixed` 可回落旧口径做同窗口 A/B。
+  ```
+  DATA_SOURCE=OFFLINE python smalltools/bt/usecase_bt_accuracy.py --start 2008-01-01 --step 12 --types 长线 --no-save
+  BT_LONG_USECASE=fixed DATA_SOURCE=OFFLINE python smalltools/bt/usecase_bt_accuracy.py --start 2008-01-01 --step 12 --types 长线 --no-save
+  ```
+- `smalltools/live/auto_orders.py`：新增默认关闭的 `dynamic_gate()`（指数快照 / MAJOR 新闻 /
+  `crash_guard`），`AUTO_ORDERS_DYNAMIC=1` 才启用；`risk_scale` 真正作用到 `qty_for()` 结果。
+  **A/B 已证伪三条指数阈值，保持默认 off**（`data/_stats/order_dynamic_bt.json`）。
+- `core/auction_feed.py`：`QmtBridgeAuctionSource.available()` 拒收 `session != AUCTION_OPEN`
+  或非当日的 FORCED 快照；`AUCTION_QMT_FORCE=1` 仅作诊断覆盖。
+- `smalltools/publish_candidates.py`：竞价窗口排除周末；`apply_auction_direct()` 复用
+  `screen.auction.gap_decision()`，不再把 `apply_auction_gate` 刚拦掉的 gap≥5% 票插回队首，
+  并记 `gap_blocked`。
+- `smalltools/screen/auction_leader.py`：新增 `strict_mode()`（`AUCTION_STRICT=1`，默认 off），
+  修 4 处口径（缺连板数据不再白送 +1、gap 加分下限读 ref、粘合阈值读 ref、直达上限）。
+- `smalltools/qmt/qmt_force_select.py`：`--leaders` 诊断快照设 `AUCTION_QMT_FORCE=1`。
+- `smalltools/qmt/qmt_instance_ctl.py`：WBO / WBO_Meta 缺席时给状态告警。
+- `AutoQuant/ui/gui/strong_tab.py` + `AutoQuant/build_exe.bat`：强势页改
+  `from bt.pattern import strong_pattern`（旧裸导入在目录重构后必报 ModuleNotFoundError），
+  打包补 `--hidden-import bt.pattern.strong_pattern`。
+- `app/.../topology/nodes/AmbushPoolNode.kt` + `xml/NodeRegistry.kt`：补齐 APK 端
+  `ambush_pool` 镜像（本机 `AmbushRank` + `ResonanceGate`，不引用 PC 推送包），
+  修三条 `short_term_*_pipeline.xml` 在 APK 断链的 P0。
+- `docs/四相链节点手册.md` 由 `smalltools/tools/xml_node_doc.py` 重新生成
+  （41 pipeline / 39 usecase，清掉已删除的 `long_term_pipeline.xml` 僵尸引用）；
+  `docs/架构总览.md` 目录树同步为当前三态/四相真实结构。
+- `core/qmt/WBO_Meta.py` → banner **`v20261206d`**：二次实测发现第二个独立模型在本机 QMT
+  **连 `handlebar` 都不触发**（`v20261206c` 只打印 INIT、1 小时无导出），
+  改为 `init()` 内直接同步调用一次 `meta_poll()`，banner 出现即写
+  `meta_full_export.json` / `cb_export.json`；`handlebar` 保留 600s 续跑并加
+  `[WBO_META][HANDLEBAR]` 心跳。同步更新 `ops_tab.py` / `qmt_instance_ctl.py` /
+  `qmt_force_select.py` / `docs/QMT接入操作手册.md` §13.8 / qmt skill 的版本号与说明。
+  **QMT 里必须重新粘贴并重新运行**（PC 改源码不会自动生效）。
+- `smalltools/bt/usecase_bt_accuracy.py`：逐锚点明细由「同一天所有跑批共用
+  `_partial_<date>.jsonl`（`w` 模式互相清空）」改为按 `types+step` 分文件；
+  同参数 `--reuse-partial` 仍命中同一文件。并发跑批必须传 `--partial <自定义路径>` 或用新命名。

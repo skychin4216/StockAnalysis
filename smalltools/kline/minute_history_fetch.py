@@ -17,7 +17,7 @@ sys.path.insert(0, TOOLS)
 HERE=TOOLS; sys.path.insert(0,HERE)
 ROOT=os.path.dirname(HERE)
 HIST=os.path.join(ROOT,'data','minute_history')
-BRIDGE=os.path.join(ROOT,'data','_qmt_bridge')
+BRIDGE=os.path.join(ROOT,'data','qmt_bridge')
 
 
 def qmt_code(code):

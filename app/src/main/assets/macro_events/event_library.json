@@ -153,6 +153,17 @@
       "note": "金价上行→黄金股直接受益(资源弹性>金价)。"
     },
     {
+      "id": "btc_risk_switch",
+      "name": "比特币/加密资产剧烈波动 → 全球风险偏好切换",
+      "kind": "risk_appetite",
+      "direction": -1,
+      "trigger_keywords": ["比特币", "BTC", "加密货币", "加密资产", "风险偏好"],
+      "seed_map": {
+        "高股息": 1.2, "黄金": 1.0, "半导体": 0.8, "算力": 0.8
+      },
+      "note": "仅登记事件类型：BTC 单日 ±5% 由 news/macro_sentinel.py 越阈告警，daily_intel 事件卡按方向给板块提示；暂无窗口实例，实际事件发生时再补 start/end/magnitude，避免编造历史。"
+    },
+    {
       "id": "rate_cut_cn",
       "name": "国内降准降息/货币宽松",
       "kind": "monetary_cn",

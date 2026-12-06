@@ -85,6 +85,18 @@ DEFAULT_REF = {
 }
 
 
+def strict_mode() -> bool:
+    """2026-12-06 A/B 开关：修正竞价链 4 处口径 bug（默认 off = 保持已回测校准的旧口径）。
+
+    打开的改动：① `prev_limit_days` 缺数据时保留 None，不再静默变 0 白送 +1 分
+    （且让 enrich_with_history 能回填）；② gap 加分下限读 ref.min_gap 而不是硬编码 3；
+    ③ 粘合阈值读 ref.stable_glue_max；④ 直达两层合计不超 max_direct、reason 与闸门对齐。
+    ⚠ 会改变打分/榜单，必须先用 `AUCTION_STRICT=1 python smalltools/bt/pattern/auction_strict_ab.py`
+    做 A/B 再决定是否切生产；不要直接改 DEFAULT_REF 的权重。
+    """
+    return os.environ.get("AUCTION_STRICT", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def reference() -> dict:
     """读回测校准后的推荐参数；未跑回测则用 DEFAULT_REF。"""
     try:
@@ -213,7 +225,10 @@ def score_quotes(quotes, smap=None, meta=None, ref=None, asof: str = "",
             "pre_close": _f(d.get("pre_close")),
             "vol_ratio": d.get("vol_ratio"),
             "auction_amount": _f(d.get("auction_amount")),
-            "prev_limit_days": int(_f(d.get("prev_limit_days"))),
+            # strict: 缺连板数据时保留 None，让 enrich_with_history 能回填；
+            # 旧口径 int(_f(None))=0 会让 _score_one 白送 +1 分、require_no_streak 形同虚设。
+            "prev_limit_days": (None if (strict_mode() and d.get("prev_limit_days") is None)
+                                else int(_f(d.get("prev_limit_days")))),
             "mcap_yi": mcap,
             # t-1 日线派生量（离线/实盘都能给；缺省则 _score_one 自动跳过对应加分）
             "glue": d.get("glue"),
@@ -257,19 +272,24 @@ def _score_one(r: dict, ref: dict) -> int:
     s = 0
     gap = r["gap_pct"]
     lo, hi = _f(ref.get("min_gap"), 2.0), _f(ref.get("max_gap"), 7.0)
+    strict = strict_mode()
+    gap_lo = lo if strict else 3.0          # 旧口径硬编码 3，改 min_gap 不影响加分
+    glue_max = _f(ref.get("stable_glue_max"), 4.0) if strict else 4.0
     # ① 均线粘合（两段同号最强，且回撤最小）→ 主权重
-    if r.get("glue") is not None and _f(r["glue"]) <= 4.0:
+    if r.get("glue") is not None and _f(r["glue"]) <= glue_max:
         s += w["glue"]
-    # ② gap 3~7% 两段都跑赢各自基线；≥7% 均值高但胜率/回撤差 → 不加分
-    if 3 <= gap < hi:
+    # ② gap 加分下限（strict 下读 ref，旧口径固定 3）
+    if gap_lo <= gap < hi:
         s += w["gap"]
     elif gap >= hi:
         s += 0
     elif gap < lo:
         s -= 2
     # ③ 昨日连板 1/2 板两段都是最差 → 稳定负分（两段同号）
-    st = r.get("prev_limit_days", 0)
-    if st == 0:
+    st = r.get("prev_limit_days")
+    if st is None:
+        pass                                # 数据缺失不白送 +1
+    elif st == 0:
         s += 1
     elif 1 <= st <= 2:
         s -= w["streak"]
@@ -316,7 +336,7 @@ def is_true_dragon(r: dict, ref: dict = None) -> bool:
           and r.get("sector_breadth", 0) >= _f(ref.get("require_breadth"), 0.0)
           and r.get("sector_rank", 99) <= 10
           and not r.get("lagging_giant"))
-    if ref.get("require_no_streak", True) and 1 <= r.get("prev_limit_days", 0) <= 2:
+    if ref.get("require_no_streak", True) and 1 <= (r.get("prev_limit_days") or 0) <= 2:
         ok = False
     return ok
 
@@ -466,7 +486,7 @@ def main():
 
     sys.path.insert(0, ROOT)
     from core.auction_feed import AuctionFeed
-    chain = ("offline",) if a.offline else ("broker_l2", "eastmoney", "tencent_l1", "offline")
+    chain = ("offline",) if a.offline else AuctionFeed.DEFAULT_CHAIN
     feed = AuctionFeed(chain)
     snap = feed.fetch(asof=a.asof)
     rows = score_quotes(snap.quotes, asof=snap.asof)
