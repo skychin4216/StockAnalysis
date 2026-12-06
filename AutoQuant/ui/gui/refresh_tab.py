@@ -130,9 +130,15 @@ class RefreshTab(QWidget):
                 pass
         self.proc.readyReadStandardOutput.connect(self._on_out)
         self.proc.finished.connect(self._on_done)
-        self.proc.errorOccurred.connect(
-            lambda e: (self.status.setText("QProcess 错误: %s" % e),
-                       self.log.appendPlainText("✗ QProcess 错误: %s（解释器=%s）" % (e, self.py))))
+        def _on_proc_error(e):
+            # 窗口关闭后 QProcess 的 errorOccurred 仍可能回调；此时 C++ 控件已销毁，
+            # 直接 setText 会抛 RuntimeError（冒烟退出时刷一条未处理异常）。
+            try:
+                self.status.setText("QProcess 错误: %s" % e)
+                self.log.appendPlainText("✗ QProcess 错误: %s（解释器=%s）" % (e, self.py))
+            except RuntimeError:
+                pass
+        self.proc.errorOccurred.connect(_on_proc_error)
         self.proc.start(self.py, args)
         self.run_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
