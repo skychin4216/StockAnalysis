@@ -277,6 +277,33 @@ class IntelPanel(_Runner):
             self.log.appendPlainText("  · %-22s %s" % (t.get("id"), t.get("name") or ""))
 
 
+
+class DaemonPanel(_Runner):
+    """守护与日常任务（2026-12-06）：把后台实际跑的命令补成 exe 控件。"""
+    TITLE = "守护与任务"
+    HINT = "与 PC 守护/盘段脚本同命令；日志在本页下方。重启守护请在系统终端执行以避免沙箱子进程 exit=5。"
+
+    def _build_bar(self):
+        lay = QHBoxLayout()
+        self._mk_btn(lay, "📊 守护状态",
+                     lambda: self.run("daemon/daemon_ctl.py", ["status"], "守护状态"))
+        self._mk_btn(lay, "⬇ 增量K线",
+                     lambda: self.run("ingest/update_cache_inc.py", [], "增量K线"),
+                     "补最新交易日 K 线（约 1~2 分钟）")
+        self._mk_btn(lay, "📡 情报一轮",
+                     lambda: self.run("market/market_scan.py", ["--once"], "盘中情报一轮"))
+        self._mk_btn(lay, "📰 新闻一轮",
+                     lambda: self.run("news/daily_intel.py", ["--dry"], "新闻一轮(不推送)"))
+        self._mk_btn(lay, "🎯 选股一轮(不推送)",
+                     lambda: self.run("publish_candidates.py", ["--dry", "--no-push"], "选股一轮"))
+        self._mk_btn(lay, "📈 工作台统计上传",
+                     lambda: self.run("workbench/stats_workbench.py", ["--upload"], "统计重生成+上传"))
+        self._mk_btn(lay, "🔁 雷达刷新+上传",
+                     lambda: self.run("screen/ambush_rank.py", ["--save", "--upload"], "雷达刷新"))
+        self._mk_btn(lay, "🩺 GUI体检",
+                     lambda: self.run("tools/gui_tab_smoke.py", [], "GUI 冒烟"))
+        return lay
+
 # ══════════════════════════ 容器 ══════════════════════════
 class OpsTab(QWidget):
     def __init__(self, parent=None):
@@ -287,7 +314,9 @@ class OpsTab(QWidget):
         self.kline = KlinePanel()
         self.cloud = CloudPanel()
         self.intel = IntelPanel()
+        self.daemon = DaemonPanel()
         self.inner.addTab(self.kline, "K 线维护")
         self.inner.addTab(self.cloud, "云同步")
         self.inner.addTab(self.intel, "事件与新闻")
+        self.inner.addTab(self.daemon, "守护与任务")
         lay.addWidget(self.inner)
