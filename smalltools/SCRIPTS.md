@@ -1804,9 +1804,11 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 ## 2026-12-07 不可达脚本清理 + QMT 元数据新鲜度
 
 - `smalltools/tools/verify/deadcode_cleanup.py`（新）：配合 `script_usage_audit.py` 的
-  不可达清单做二次过滤（外部真实引用 / 近 2 日改动 / `_records` / 依赖闭包 / 工具链自身），
-  `--check` 出带理由清单 `--apply` 备份+`git rm` `--verify` 回补悬挂引用至 0（含 AST import 检查）。
-  固定四步见 `docs/量化统计与算法手册.md` §155.1；备份 `output/deadcode_backup_20261207.zip`。
+  不可达清单做二次过滤（外部真实引用 / 手册台账裸名引用 / 近 2 日改动 / `_records` /
+  依赖闭包 / 工具链自身），`--check` 出带理由清单 `--apply` 备份+`git rm`
+  `--verify` 回补悬挂引用至 0（含 AST import 检查）。
+  固定四步见 `docs/量化统计与算法手册.md` §155.1；备份 `output/deadcode_backup_20261207.zip`，
+  单文件还原 `git checkout b18a29dd^ -- smalltools/<功能>/<脚本>.py`（不要用 HEAD）。
 - `smalltools/qmt/qmt_status.py`：`bridge_files` 增 `meta_full_export.json` / `cb_export.json`，
   新增 `meta_export` 字段与 CLI 行（asof / age_min / probes / counts / cb 数 / 陈旧与否 + 三步建议），
   60 分钟无新导出即判定 WBO_Meta 续跑失效；`--json` 同步输出，exe QMT 页可直接消费。

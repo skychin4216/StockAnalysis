@@ -22,6 +22,7 @@
 import argparse
 import ast
 import collections
+import glob
 import io
 import json
 import os
@@ -93,6 +94,30 @@ def recent_map():
     return {p: '近2日改动x%d' % c for p, c in counts.items()}
 
 
+def doc_cited_stems():
+    """手册/SCRIPTS/AGENTS **行内代码**里出现的脚本名（2026-12-07 补）。
+
+    ref_tokens 只收 `*.py` 与带点模块名，手册旧章节常写成
+    `跑 _wave_grid_opt` / `见 deep_final_bt`，不带 .py 会被漏掉 → 删掉后
+    复现命令指向的脚本就真没了。只取反引号里的行内代码（复现命令/脚本名），
+    不取散文全文，否则一本 800KB 手册会把 2/3 候选都误判为「被文档点名」。
+    """
+    words = set()
+    rx_code = re.compile(r'`([^`\n]+)`')
+    rx_word = re.compile(r'\b[A-Za-z_]\w{5,}\b')
+    paths = [os.path.join(ROOT, 'smalltools', 'SCRIPTS.md'),
+             os.path.join(ROOT, 'AGENTS.md')]
+    paths += glob.glob(os.path.join(ROOT, 'docs', '**', '*.md'), recursive=True)
+    for p in paths:
+        try:
+            src = io.open(p, encoding='utf-8', errors='ignore').read()
+        except OSError:
+            continue
+        for span in rx_code.findall(src):
+            words |= {w.lstrip('_') for w in rx_word.findall(span)}
+    return words
+
+
 def ref_tokens(candidate_paths):
     """真实引用语料：包含非候选的 smalltools 实现（生产脚本可能按路径字符串调起），
     排除候选自身与自动生成的目录索引 / 失效的旧扁平索引。"""
@@ -130,6 +155,7 @@ def check():
     cand = set(candidates)
     cand_paths = {'smalltools/' + m.replace('.', '/') + '.py' for m in candidates}
     toks, nfiles = ref_tokens(cand_paths)
+    doc_words = doc_cited_stems()
     keep = {}
     for m in candidates:
         rel = 'smalltools/' + m.replace('.', '/') + '.py'
@@ -151,6 +177,8 @@ def check():
                    'smalltools/' + m.replace('.', '/') + '.py', stem}
         if any(x in toks for x in needles):
             reasons.append('外部真实引用')
+        if stem.lstrip('_') in doc_words:
+            reasons.append('手册/台账裸名引用')
         if reasons:
             keep[m] = ';'.join(reasons)
     # 依赖闭包：被保留模块 import 的不可达模块一并保留
@@ -168,6 +196,7 @@ def check():
         'audit_unreachable': len(candidates),
         'ref_source_files': nfiles,
         'ref_tokens': len(toks),
+        'doc_cited_stems': len(doc_words),
         'recent_files': len(recent),
         'delete_count': len(delete),
         'keep_count': len(keep),

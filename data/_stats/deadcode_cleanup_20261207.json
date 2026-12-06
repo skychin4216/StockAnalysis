@@ -100,5 +100,13 @@
     "smalltools/tools/data/add_leaders.py"
    ]
   }
- ]
+ ],
+ "post_commit_findings": {
+  "doc_cited_deleted_modules": 199,
+  "method": "扫描 docs/**/*.md + smalltools/SCRIPTS.md + AGENTS.md 的反引号行内代码里的脚本名（去掉前导下划线）",
+  "impact": "这些复现命令多为 2026-12 目录重构前的扁平路径（如 smalltools/_sort_policy_bt.py），重构后本已失效；统计结论已落手册与 data/_stats，脚本可从 b18a29dd^ 或 output/deadcode_backup_20261207.zip 取回",
+  "preventive_fix": "deadcode_cleanup.py 新增 doc_cited_stems()，后续 --check 把手册/台账裸名引用判为保留（实测保住 199/380，刻意偏保守）",
+  "restore_cmd": "git checkout b18a29dd^ -- smalltools/<功能>/<脚本>.py",
+  "note": "git checkout HEAD -- <path> 在清理提交后不可用"
+ }
 }
