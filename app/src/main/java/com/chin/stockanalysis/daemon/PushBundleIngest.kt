@@ -47,6 +47,8 @@ object PushBundleIngest {
             consumeFutures(ctx, text)
             // 2026-12-05：雷达信号效益（D+1~D+5 最高价/收盘口径）落盘
             consumeJsonFile(ctx, text, "radar_stats", "radar_stats.json")
+            // 2026-12-06：周更基础池覆盖文件（PC midcap_dynamic 产物）
+            consumeJsonFile(ctx, text, "candidate_universe", "candidate_universe_override.json")
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)

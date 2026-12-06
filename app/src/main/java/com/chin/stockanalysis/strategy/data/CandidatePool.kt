@@ -284,7 +284,11 @@ object CandidatePool {
     }
 
     private fun loadUniverse(context: Context): Universe? = try {
-        val txt = context.assets.open("data/candidate_universe.json").bufferedReader().use { it.readText() }
+        // 2026-12-06：优先读 PC 周更下发的覆盖文件（filesDir），assets 作为首次安装兜底。
+        // 覆盖文件由 push_bundle 下发，带 updated 字段；不因池子变化删除任何 K 线数据。
+        val override = java.io.File(context.applicationContext.filesDir, "candidate_universe_override.json")
+        val txt = if (override.isFile && override.length() > 0) override.readText()
+                  else context.assets.open("data/candidate_universe.json").bufferedReader().use { it.readText() }
         val root = org.json.JSONObject(txt)
         val leaders = mutableListOf<Pair<String, List<String>>>()
         val la = root.getJSONArray("leaders")

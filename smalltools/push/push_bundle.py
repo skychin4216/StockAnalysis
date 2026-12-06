@@ -438,6 +438,13 @@ def build(skip_picks=False):
         "items": items,
         "sections": list(items.values()),
     }
+    # 2026-12-06：周更基础池（midcap_dynamic 产物），APK 优先读 filesDir 覆盖文件
+    try:
+        _cu = os.path.join(ROOT, 'data', 'picks', 'candidate_universe.json')
+        if os.path.isfile(_cu):
+            doc['candidate_universe'] = json.load(open(_cu, encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        pass
     # 期货只读监控（2026-12-04）：读哨兵落盘缓存，不额外联网
     try:
         _fut = os.path.join(os.path.dirname(OUT), 'stats', 'futures_monitor.json')
