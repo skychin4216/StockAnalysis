@@ -85,12 +85,19 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
                 pts[0] = e.x; pts[1] = e.y
                 trans.pointValuesToPixel(pts)
                 val x = pts[0]; val y = pts[1]
-                if (x < viewPortHandler.offsetLeft() - radius ||
-                    x > width - viewPortHandler.offsetRight() + radius) continue
-                if (y < viewPortHandler.offsetTop() - radius ||
-                    y > height - viewPortHandler.offsetBottom() + radius) continue
-                canvas.drawCircle(x, y, radius, paint)
-                canvas.drawCircle(x, y, radius * 0.32f, hole)
+                // 2026-12-06 修复：放大到最右侧时，末根 K 线的共振圈圆心恰在可视边界，
+                // 旧逻辑 x > width-offsetRight+radius 直接 continue → 最后几个交易日的买卖共振圈消失。
+                // 改为：只跳过完全离屏的点；边缘点夹进可视区，保证末根共振标记可见。
+                val left = viewPortHandler.offsetLeft() + radius
+                val right = width - viewPortHandler.offsetRight() - radius
+                if (x < left - radius * 3f || x > right + radius * 3f) continue
+                val top = viewPortHandler.offsetTop() + radius
+                val bot = height - viewPortHandler.offsetBottom() - radius
+                if (y < top - radius * 3f || y > bot + radius * 3f) continue
+                val cx = x.coerceIn(left, right)
+                val cy = y.coerceIn(top, bot)
+                canvas.drawCircle(cx, cy, radius, paint)
+                canvas.drawCircle(cx, cy, radius * 0.32f, hole)
             }
         }
     }

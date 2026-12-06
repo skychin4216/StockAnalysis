@@ -126,6 +126,15 @@ class KlinePanel(_Runner):
         lay = QHBoxLayout()
         self._mk_btn(lay, "🔍 体检（不写盘）",
                      lambda: self.run("kline/kline_rebuild.py", ["--audit"], "体检"))
+        # 2026-12-06：动态基础池（周更 Top500 + 滞回 buffer）+ 按年 K 线分片推送
+        self._mk_btn(lay, "🔄 重建基础池500(滞回)",
+                     lambda: self.run("screen/midcap_dynamic.py",
+                                      ["--top", "500", "--buffer", "50"], "动态基础池"),
+                     "只取本机有 K 线的活跃 Top500，保留 450~550 名旧票，写回 PC/APK 两份")
+        self._mk_btn(lay, "📦 K线按年推送",
+                     lambda: self.run("push/push_kline_years.py",
+                                      ["--push", "--years", "2024,2025,2026"], "按年推送"),
+                     "adb push 近 3 年分片到手机 files/push/kline/")
         self._mk_btn(lay, "📋 高息缺口清单",
                      lambda: self.run("kline/kline_expand_highdiv.py", ["--list"], "高息缺口"))
         self._mk_btn(lay, "⬇ 高息抓取 + 重建",
