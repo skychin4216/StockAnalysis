@@ -60,6 +60,13 @@
    "stale_rows_removed": 380,
    "new_rows_added": 28,
    "stale_left": 0
+  },
+  {
+   "stage": "exe 派发器冒烟发现",
+   "backtest.quarter": "ImportError: tools.recent_regime 命中 plotly/tools.pyc（顶层 tools 冒名）",
+   "backtest.walk": "argparse unrecognized arguments: --aq-task backtest.walk",
+   "select.dry": "150s 超时于任务前数据保鲜 workers=4（非故障，需更长窗口）",
+   "fixes": "remote_runner.main 分发前剥掉 --aq-task；build_exe.bat 加 --paths ..\\smalltools\\tools 与 --hidden-import recent_regime，分发分支优先顶层 import recent_regime"
   }
  ],
  "conclusion": "v20261207a 源码改动 + 删除 380 个不可达脚本后，exe 重打包成功、派发器/源码 GUI/冻结 GUI/APK Kotlin 全链路无故障。 APK 完整出包成功；60 份自动台账的 380 行失效清单已同步清理。",

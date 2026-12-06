@@ -55,6 +55,15 @@ META_TIMER_SEC = 60       # run_time 触发间隔（实盘模式补充；模拟�
 BRIEF_CAP = 260
 MAX_CB_CODES = 80
 
+# 模块级加载标记：QMT 加载策略文件（编译/启动模型交易）时最先打印。
+# 若日志里有 WBO_Meta 实例却连这一行都没有 → QMT 跑的是旧缓存/旧部署文件，
+# 不是本源码；先在模型编辑器 Ctrl+A 重粘贴并重编译。
+try:
+    print('[StockAnalysis][WBO_META_LOAD] v20261207a 策略文件已加载；'
+          '随后应有 [WBO_META_BUILD] 与 [META_FULL_EXPORT] 两行')
+except Exception:
+    pass
+
 # 有写副作用 / 需回调 / 会占用订阅名额的接口：只登记，不自动调用。
 SKIPPED_WRITE = {
     'download_financial_data': '会下载财报覆盖本地缓存',
@@ -501,28 +510,46 @@ def _meta_poll_once(ContextInfo):
 
 def init(ContextInfo):
     print('[StockAnalysis][WBO_META_BUILD] v20261207a | 中文日志版 | 全量API探测 + 可转债(T+0)数据导出 | 不下单')
-    print('[StockAnalysis][WBO_META][启动] init 开始：立即执行首轮全量导出（不依赖定时器或模型周期）')
+    _period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or '?'
+    print('[StockAnalysis][WBO_META][启动] init 入口 @%s ｜版本=v20261207a ｜周期=%s ｜主图=%s'
+          % (time.strftime('%Y-%m-%d %H:%M:%S'), _period,
+             getattr(ContextInfo, 'stockcode', '?') or '?'))
+    print('[StockAnalysis][WBO_META][启动] init 首导出与模型周期无关：日线/1分钟都会立即导一次')
     ContextInfo.meta_bridge_dir = _bridge_dir()
     ContextInfo.meta_last_poll = 0
     ContextInfo.meta_hb_last = 0
     # run_time 在模拟模式不触发，只作为实盘模式补充（保留，不影响首导出）。
+    _timer_ok = True
     try:
         ContextInfo.run_time('meta_poll', '%dnSecond' % META_TIMER_SEC,
                              '2020-01-01 00:00:00', 'SH')
     except Exception:
-        ContextInfo.run_time('meta_poll', '%dnSecond' % META_TIMER_SEC,
-                             '2020-01-01 00:00:00')
+        try:
+            ContextInfo.run_time('meta_poll', '%dnSecond' % META_TIMER_SEC,
+                                 '2020-01-01 00:00:00')
+        except Exception:
+            _timer_ok = False
+    print('[StockAnalysis][WBO_META][启动] run_time 注册=%s（模拟模式可能不触发，不依赖它）'
+          % ('成功' if _timer_ok else '失败'))
     _log('INIT', bridge=ContextInfo.meta_bridge_dir,
          timer='%ds(work)/%ds(tick)' % (META_POLL_SEC, META_TIMER_SEC),
-         driver='init_first_export+handlebar+run_time', probes=len(API_PROBES))
+         driver='init_first_export+handlebar+run_time', probes=len(API_PROBES),
+         period=_period)
     # ★ v20261206d：init 里直接导一次。实测第二个独立模型连 handlebar 都不触发，
     #   只把导出挂在定时器/handlebar 上会永远没有 meta_full_export.json。
     #   _probe 内部吞异常、111 个探测都是本地符号/轻量接口，init 里同步跑是安全的。
     try:
+        print('[StockAnalysis][WBO_META][启动] 开始首轮全量 API 探测（%d 项）...' % len(API_PROBES))
         meta_poll(ContextInfo)
         print('[StockAnalysis][WBO_META][启动] 首轮导出已结束；请查看下方 META_FULL_EXPORT / CB_EXPORT 两行')
     except Exception as e:
         _log('META_INIT_FAIL', reason=str(e)[:160])
+
+
+def after_init(ContextInfo):
+    """QMT 生命周期钩子：再打一条日志，便于区分「文件已加载 / init 没被调用」。"""
+    print('[StockAnalysis][WBO_META][生命周期] after_init @%s（首导出已在 init 完成）'
+          % time.strftime('%Y-%m-%d %H:%M:%S'))
 
 
 def handlebar(ContextInfo):

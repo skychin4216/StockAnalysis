@@ -1815,3 +1815,18 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 三处结论与复现命令落手册 §155（含 §155.3 exe 重打包/冻结冒烟/APK 编译回归）；
   机器可读副本 `data/_stats/deadcode_cleanup_20261207.json`、
   `data/_stats/qmt_meta_20261207.json`、`data/_stats/exe_rebuild_20261207.json`。
+
+## 2026-12-07 心跳续期公共化 / 临时产物收敛 / WBO 日志
+
+- `smalltools/qmt/qmt_order_keepalive.py`（新）：从 `qmt_force_select.py` 抽出的
+  心跳续期单一事实源（`keep_orders_alive` / `verify_outcome` / `start_keepalive_bg`），
+  默认 300s / 8s；`qmt_force_select.py` 保持原 CLI 行为，
+  `live/auto_orders.py` 写单成功后后台拉起（`AUTO_ORDERS_KEEPALIVE_SEC=0` 可关）。
+- `core/qmt/WBO_Meta.py`：模块级 `[WBO_META_LOAD]` + init 入口/周期/run_time/首导出
+  中文日志 + `after_init` 生命周期日志；用于区分「文件已加载」与「init 没被调用」。
+- `core/qmt/WBO.py`：`GMD2_AFTER_DL_EMPTY` 补 codes 数量与首个代码（盘后空返回属常态）。
+- `AutoQuant/ui/remote_runner.py`：exe 任务前保鲜不再硬编码 `workers=10`，
+  沿用 `data_freshness` 默认 4（`AQ_REFRESH_WORKERS` 可配，§154 A/B）。
+- 一次性 `.err`/`*_run.log`/`*.bak_YYYYMMDD*` 已统一移到 `tmp/legacy_artifacts_20261207/`，
+  60 个；保留 `data/kline_store.json.bak_20261130_023508` 唯一行情库备份。
+- 运维判定结论落手册 §155.4，机器可读副本 `data/_stats/qmt_ops_20261207.json`。

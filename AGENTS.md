@@ -14,6 +14,13 @@
 | 运行期记录（推送/扫描中间产物） | `smalltools/_records/` | 历史资产，**保留参考不要删**；新代码不要再往这里加文件 |
 | 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 
+**一次性调试产物（2026-12-07 用户要求）**：`*.err`、`*_run.log`、`*.bak_YYYYMMDD*`
+这类**随时可删**的错误输出/旧备份统一写仓库根 `tmp/`（如 `tmp/legacy_artifacts_20261207/`），
+不要散落在 `data/`、`AutoQuant/data/`、仓库根；`output/` 只放**正式**跑批结果与图表。
+已把现存 60 个散落 `.err/.bak_20*/.log` 移入 `tmp/legacy_artifacts_20261207/`；
+唯一保留 `data/kline_store.json.bak_20261130_023508`（行情库备份，遵守「最多 1 份」）。
+`codebuddy_bridge/bridge.err` 是运行中网桥产物，不动。
+
 **data/ 整洁规则（2026-12-03）**：`data/` 只放**生产数据**（行情库、推送包、台账、统计结论）。
 一次性实验产物 / 备份 / 临时 json 一律写 `output/`，不要堆在 `data/` 根；
 `*.bak_*`、`*.tmp`、`data/_records/*.flag` 已加入 `.gitignore`。备份最多保留 1 份（kline_store 大文件尤其）。

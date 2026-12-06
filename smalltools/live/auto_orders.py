@@ -302,9 +302,30 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
     json.dump(state, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
     print('[auto_orders] 写入 %d 笔模拟订单 -> orders.json' % len(orders))
     for o in orders: print('  ', o['code'], o['name'], o['side'], o['qty'])
+    # 2026-12-07：QMT 轮询 70~140s/轮、心跳/token TTL 只有 30s，
+    # 一次性 write_orders 签发的 token 必然在下一轮读到前过期 → 整批 BLOCKED。
+    # 只续签 meta/心跳，不放宽任何安全闸；默认 300s，8s 一次，订单消费即提前结束。
+    try:
+        _keep_sec = int(os.environ.get('AUTO_ORDERS_KEEPALIVE_SEC', '300') or 0)
+        if _keep_sec > 0:
+            from qmt import qmt_order_keepalive as _KA
+            _KA.start_keepalive_bg(seconds=_keep_sec, interval=_KA.KEEPALIVE_INTERVAL,
+                                   since_epoch=time.time())
+            print('[auto_orders] 心跳续期后台线程已启动（%ds / 每 %ds）'
+                  % (_keep_sec, _KA.KEEPALIVE_INTERVAL))
+    except Exception as _ke:
+        print('[auto_orders] 启动心跳续期失败: %s' % str(_ke)[:100])
     return len(orders)
 
 
 if __name__ == '__main__':
     n = generate()
     print('generated', n)
+    # 独立脚本场景：后台线程会随进程退出而消失，这里等它跑完；
+    # publish_candidates 常驻守护进程调用 generate() 时不会走这里。
+    try:
+        from qmt import qmt_order_keepalive as _KA
+        if _KA.wait_keepalive() is not None:
+            print('generated + keepalive done')
+    except Exception:
+        pass

@@ -203,7 +203,11 @@ def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
             if r and any(len(v) > 0 for v in r.values()):
                 print('[StockAnalysis][MDATA] [补下载后取数成功] GMD2_AFTER_DL_OK period=%s' % period)
                 return r
-            print('[StockAnalysis][MDATA] [补下载后仍无数据] GMD2_AFTER_DL_EMPTY period=%s' % period)
+            # 盘后/未订阅品种 GMD2 返回空属常态（分钟线另由 get_full_tick / MINUTE_EXPORT
+            # 导出，实测 MINUTE_EXPORT n=2 正常）；带上 codes 便于区分是指数还是个股缺数。
+            print('[StockAnalysis][MDATA] [补下载后仍无数据] GMD2_AFTER_DL_EMPTY '
+                  'period=%s codes=%d first=%s' %
+                  (period, len(codes) if codes else 0, codes[0] if codes else '-'))
     except Exception as _de:
         print('[StockAnalysis][MDATA] [补下载失败] DL_FAIL %s' % str(_de)[:100])
     return {}

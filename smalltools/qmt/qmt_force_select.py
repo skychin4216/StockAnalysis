@@ -53,6 +53,9 @@ for _p in (TOOLS, ROOT):
         sys.path.insert(0, _p)
 from util import bootstrap as _bootstrap  # noqa: E402
 _bootstrap.ensure_path()
+# 2026-12-07：心跳续期逻辑移到公共模块，auto_orders 与这里共用同一份实现。
+from qmt.qmt_order_keepalive import (  # noqa: E402
+    KEEPALIVE_SEC, KEEPALIVE_INTERVAL, verify_outcome, keep_orders_alive)
 
 BR = os.path.join(ROOT, 'data', 'qmt_bridge')
 FLAG = os.path.join(BR, 'data_source.flag')
@@ -69,8 +72,7 @@ QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
 # 真实 `PYTHON PASSORDER` 写在另一份日志里，只看 FormulaOutput 会误报「报单 0 次」。
 QMT_TRADE_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_Formula_*.log'
 MAX_ORDER_AMOUNT = 30000.0
-KEEPALIVE_SEC = 300          # 覆盖 ≥2 轮 QMT 轮询（实测 70~140s/轮）
-KEEPALIVE_INTERVAL = 8       # 远小于 30s 心跳/token TTL
+# KEEPALIVE_SEC / KEEPALIVE_INTERVAL 来自 qmt.qmt_order_keepalive（单一事实源）
 
 
 def _load(p, default=None):
@@ -460,110 +462,6 @@ def push_orders(picks, max_n=5, dry=False, keep_sec=KEEPALIVE_SEC):
         print('   ⚠ 未启动续期保活：QMT 轮询 70~140s/轮、token TTL 30s，'
               '大概率 BLOCKED(>30s)。请跑 --keepalive 300。', flush=True)
     return orders
-
-
-def _fills_since(since_epoch):
-    fl = _load(FILLS).get('fills') or []
-    return [x for x in fl if float(x.get('ts_epoch') or 0) >= float(since_epoch)]
-
-
-def qmt_log_since(since_epoch):
-    """本次推送之后 QMT 两类日志里的关键动作（Formula=passorder / FormulaOutput=策略打印）。"""
-    cnt = collections.Counter()
-    pats = (QMT_LOG_GLOB, r'D:\QMT\userdata\log\XtClient_Formula_*.log')
-    keys = ('POLL_ORDERS', 'SUBMIT', 'SUBMIT_RESULT', 'PASSORDER', '[DEAL]')
-    for pat in pats:
-        fs = sorted(glob.glob(pat), key=os.path.getmtime)
-        if not fs:
-            continue
-        try:
-            lines = open(fs[-1], encoding='utf-8', errors='replace').read().splitlines()
-        except Exception:
-            continue
-        for ln in lines:
-            try:
-                t = time.mktime(time.strptime(ln[:19], '%Y-%m-%d %H:%M:%S'))
-            except Exception:
-                continue
-            if t < since_epoch - 2:
-                continue
-            for k in keys:
-                if k in ln:
-                    cnt[k] += 1
-    return dict(cnt)
-
-
-def verify_outcome(since_epoch):
-    """一屏回答用户最关心的问题：选的票到底有没有进 QMT 模拟盘。"""
-    new = _fills_since(since_epoch)
-    cnt = collections.Counter(str(x.get('status')) for x in new)
-    od = _load(ORDERS)
-    pending = [o for o in (od.get('orders') or []) if not o.get('consumed')]
-    pos = (_load(SIM_POS).get('positions') or {})
-    logs = qmt_log_since(since_epoch)
-    print('=== 模拟盘结果核验 ===', flush=True)
-    print('  新增回执 %d 条 %s｜QMT日志 %s' % (len(new), dict(cnt) or '无', logs or '无'), flush=True)
-    for x in new[-8:]:
-        print('    %s %-9s %-11s %s' % (x.get('ts'), x.get('status'),
-                                        x.get('code') or '-', str(x.get('reason') or '')[:48]),
-              flush=True)
-    print('  未消费订单 %d 笔｜模拟持仓 %d 只 %s' % (len(pending), len(pos), list(pos)[:8]), flush=True)
-    hit = ('SENT' in cnt or 'DEAL' in cnt or bool(pos) or
-           bool(logs.get('PASSORDER')) or not pending)
-    if hit and 'BLOCKED' not in cnt:
-        print('  ✅ 订单已被 QMT 读取并报出（SENT/PASSORDER），未再出现 BLOCKED。', flush=True)
-    elif hit:
-        print('  ⚠ 已报出但仍夹杂 BLOCKED：QMT 有轮询落在续期窗口外，可加大 --keepalive。',
-              flush=True)
-    else:
-        print('  ❌ QMT 仍未消费订单：检查 QMT「模型交易」是否在运行、WBO 是否新版、'
-              '以及心跳续期是否覆盖到它的下一轮轮询。', flush=True)
-    return hit
-
-
-def keep_orders_alive(seconds=KEEPALIVE_SEC, interval=KEEPALIVE_INTERVAL, since_epoch=None):
-    """推送后持续续签心跳/token，直到订单被 QMT 消费或超时。
-
-    只调用 qmt_inner_config.refresh_orders_meta()：重签 HMAC token + 刷 live_heartbeat，
-    二次读取 orders 保留 QMT 刚写的 consumed=True，绝不重放、绝不降低 fail-closed。
-    """
-    try:
-        from qmt import qmt_inner_config as QC
-    except Exception as e:
-        print('❌ 无法导入 qmt_inner_config：%s' % e, flush=True)
-        return False
-    since = float(since_epoch or time.time())
-    t0 = time.time()
-    last_report = 0.0
-    print('[keepalive] 启动：每 %ds 续签心跳/token，最长 %ds（QMT 轮询 70~140s/轮）'
-          % (interval, seconds), flush=True)
-    while time.time() - t0 < seconds:
-        doc = _load(ORDERS)
-        pending = [o for o in (doc.get('orders') or []) if not o.get('consumed')]
-        if not pending:
-            print('[keepalive] ✅ 全部订单已消费（t+%.0fs）' % (time.time() - t0), flush=True)
-            verify_outcome(since)
-            return True
-        ok = False
-        try:
-            ok = QC.refresh_orders_meta()
-        except Exception as e:
-            print('[keepalive] 续签异常：%s' % e, flush=True)
-        if not ok:
-            print('[keepalive] ❌ 续签失败（总闸/账号/心跳被关或 orders.meta.live=False），停止保活。',
-                  flush=True)
-            break
-        if time.time() - last_report >= 24:
-            hb = _load(HEARTBEAT)
-            fresh = _fills_since(since)
-            c = collections.Counter(str(x.get('status')) for x in fresh)
-            print('[keepalive] t+%.0fs 待消费 %d 笔｜心跳 age=%.1fs｜新回执 %s'
-                  % (time.time() - t0, len(pending),
-                     time.time() - float(hb.get('ts') or 0), dict(c) or '无'), flush=True)
-            last_report = time.time()
-        time.sleep(interval)
-    print('[keepalive] ⏰ 结束（t+%.0fs）' % (time.time() - t0), flush=True)
-    return verify_outcome(since)
 
 
 def clear_orders():

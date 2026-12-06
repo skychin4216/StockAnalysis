@@ -795,3 +795,44 @@ execTime=2020-01-01 00:00:00, nextTime=1796550930782`（= 17:55:30，立刻启�
 
 **仍待用户操作**：本机 QMT 仍是 `v20261206b`、心跳 age 46583s（非交易时段订单
 会 `BLOCKED`）、全历史 810/830；上述中文日志与新鲜度提示需重新粘贴后才在 QMT 侧生效。
+
+## §13.11 心跳续期公共化：自动推单也保活（2026-12-07）
+
+**根因**：QMT 内置 `resonance_poll` 实测 70~140s 一轮（全历史/分钟/竞价导出拖慢），
+而 `live_heartbeat.json` 与 `orders.meta.token` 的 TTL 只有 30s。
+一次性 `write_orders()` 签发的 token 在 QMT 下一轮读到前必然过期 → 整批
+`BLOCKED(>30s)`、passorder 为 0。此前只有 `qmt_force_select.py --push/--keepalive`
+会续期，`live/auto_orders.py` 自动推单没有 → 自动路径必然 BLOCKED。
+
+**实现**：`smalltools/qmt/qmt_order_keepalive.py` 成为单一事实源：
+- `keep_orders_alive(seconds=300, interval=8)`：只要 `orders.json` 还有未消费订单，
+  每 8s 调 `qmt_inner_config.refresh_orders_meta()` 重签 token + 刷心跳；
+  全部消费或超时即退出并打印回执核验。
+- `start_keepalive_bg()`：后台线程版；同进程已有活线程时不重复启动。
+- `qmt_force_select.py` 改为 import 公共实现，CLI 行为完全不变；
+- `live/auto_orders.py` 写单成功后调用 `start_keepalive_bg()`。
+  `AUTO_ORDERS_KEEPALIVE_SEC=0` 可关闭；独立 `python auto_orders.py` 会在 `__main__`
+  join 等待，publish 常驻守护进程里线程随进程存活。
+
+**安全闸不变**：只重签 meta/心跳，**不改 orders/consumed**、不放宽 live/HMAC/账号/总闸。
+闸关时 `live_token()` 仍写 `live=False` 并拒绝续期（fail-closed）。
+
+**实测**：mock `ContextInfo` 下 1.1s 内续签 6 次、心跳 age 保持 0.08s，
+订单标记 consumed 后线程自动退出且不再续签；`qmt_force_select.py` 无参状态自检正常。
+
+## §13.12 WBO_Meta 启动日志增强与 GMD2 空返回
+
+用户已确认 WBO_Meta 在跑、且 `qmt_instance_ctl.py --show-period` 显示两实例都是 **1m**
+（不是日线），但今日日志只有 `WBO_META.py` 手动停止时的 `KeyboardInterrupt`
+（`meta_poll → get_l2_quote → xtquant 连接`，属正常停机栈），没有新实例任何 print。
+为区分「文件已加载 / init 没被调用」，`WBO_Meta.py` 增加：
+模块级 `[WBO_META_LOAD]`、init 入口(@时间/版本/周期/主图)、
+`run_time` 注册结果、首导出开始/结束、`after_init` 生命周期日志。
+**重新部署后日志必须出现** `[WBO_META_LOAD]` → `[WBO_META_BUILD] v20261207a`
+→ `[INIT]` → `[META_FULL_EXPORT]`；若只有 LOAD 没有 BUILD，说明 QMT 跑的是旧缓存，
+需在模型编辑器 Ctrl+A 重粘贴、重编译、重新运行。
+
+`[MDATA] GMD2_AFTER_DL_EMPTY` 今日 54 次（1m 为主、2 次 1d），
+但同期 `GMD2_OK` 有数据、`MINUTE_EXPORT n=2` 正常：这是 `get_market_data2`
+对未订阅/盘后品种返回空后的正常降级路径，不是崩溃。日志已补 `codes=N first=CODE`
+便于判定是指数还是个股缺数；无新增重试/订阅风暴。

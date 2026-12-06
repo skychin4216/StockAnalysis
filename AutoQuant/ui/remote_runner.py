@@ -21,6 +21,13 @@ IS_FROZEN = bool(getattr(sys, 'frozen', False))
 def _ensure_paths():
     """源码模式：确保 smalltools 目录在 sys.path（smalltools 无 _init__.py，非包）。"""
     if IS_FROZEN:
+        # 2026-12-07：冻结包里 plotly 有时以顶层 `tools` 注册进 sys.modules，
+        # 导致 `from tools import recent_regime` 从 plotly/tools.pyc 导入而失败。
+        # smalltools/tools 是 PYZ 里的真包（有 __path__），把无 __path__ 的冒名者清掉即可。
+        _t = sys.modules.pop('tools', None)
+        if _t is not None:
+            print('[remote_runner] 已清除顶层 tools 冒名模块: %s path=%s' %
+                  (getattr(_t, '__name__', '?'), getattr(_t, '__file__', '?')), flush=True)
         return
     st = os.path.normpath(os.path.join(
         os.path.dirname(os.path.abspath(__file__)), '..', '..', 'smalltools'))
@@ -54,7 +61,9 @@ def run_task(task_type: str, params_file: str = "") -> int:
         try:
             from ui.data_freshness import refresh_once
             print("[remote_runner] 任务前数据保鲜…")
-            refresh_once(workers=10)
+            # 2026-12-07：不再硬编码 workers=10，沿用 data_freshness 的
+            # AQ_REFRESH_WORKERS 默认 4（§154 A/B：CPU 峰值 428%→286%）。
+            refresh_once()
         except Exception as e:
             print(f"[remote_runner] 任务前保鲜失败(继续用现有数据): {e}")
     try:
@@ -73,7 +82,14 @@ def run_task(task_type: str, params_file: str = "") -> int:
             from bt.forward import walk_forward as _walk_forward 
             _walk_forward.main()
         elif task_type == "backtest.quarter":
-            from tools import recent_regime as _recent_regime 
+            # 2026-12-07：冻结包里 `tools` 被 PYZ 误解析到 plotly/tools.pyc，
+            # `from tools import recent_regime` 必失败。build_exe.bat 已把
+            # smalltools/tools 加进 --paths 并以 --hidden-import recent_regime
+            # 单独收成顶层模块；源码模式仍走原 tools.recent_regime。
+            try:
+                import recent_regime as _recent_regime
+            except ImportError:
+                from tools import recent_regime as _recent_regime
             _recent_regime.main()
         elif task_type == "fit.auto":
             import auto_fit_backtest
@@ -120,6 +136,10 @@ def main() -> int:
     if not task_type:
         print("[remote_runner] 缺少 --aq-task 参数")
         return 2
+    # 2026-12-07：任务模块常用 argparse 解析自己的参数；若不剥掉 exe 派发参数，
+    # backtest.walk 等会报 unrecognized arguments: --aq-task ...。
+    # 业务参数走 params_file（JSON），不需要留在 argv 里。
+    sys.argv = [args[0]]
     print(f"[remote_runner] 开始执行任务: {task_type}")
     return run_task(task_type, params_file)
 
