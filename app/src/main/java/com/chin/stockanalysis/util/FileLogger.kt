@@ -27,9 +27,17 @@ object FileLogger {
     private const val LOG_DIR = "logs"
     /** 上传日志上限（超过则只读尾部，防止整文件 readText 导致 OOM）。 */
     private const val MAX_UPLOAD_BYTES = 3 * 1024 * 1024
+    /** 单行上限：logcat 偶发超长行会让 readLine() 一次分配巨大 String。 */
+    private const val MAX_LOG_LINE_CHARS = 4096
+    /** 单日落盘上限：长跑进程日志可涨到数百 MB，到顶就停止当日落盘。 */
+    private const val MAX_LOG_FILE_BYTES = 32L * 1024 * 1024
 
     private val started = AtomicBoolean(false)
     @Volatile private var logDir: File? = null
+    // SimpleDateFormat 非线程安全且原实现每日志行 new Date()+format，高日志量下
+    // 每秒数千次短命分配把堆顶满（2026-12-05/07 dumpstate: FileLogger OOM FATAL）。
+    @Volatile private var stampCache: String = ""
+    @Volatile private var stampCacheAtMs = 0L
 
     /** 启动后台日志捕获（幂等，可在 MainActivity / Application 调用）。 */
     fun start(context: Context) {
@@ -91,6 +99,30 @@ object FileLogger {
         }
     }
 
+    /** 落盘线程专用行缓冲：定长复用，避免每行重新分配 String/CharArray。 */
+    private val lineChars = CharArray(MAX_LOG_LINE_CHARS + 16)
+
+    /**
+     * 有界读一行：最多保留 [MAX_LOG_LINE_CHARS] 字符，超长部分丢弃并打标记，
+     * 返回有效字符数；流结束且无内容返回 -1。
+     */
+    private fun readBoundedLine(reader: java.io.BufferedReader): Int {
+        var n = 0
+        var truncated = false
+        while (true) {
+            val c = reader.read()
+            if (c == -1) return if (n == 0) -1 else n
+            if (c == '\n'.code) break
+            if (n < MAX_LOG_LINE_CHARS) lineChars[n++] = c.toChar() else truncated = true
+        }
+        if (truncated) {
+            val mark = "[TRUNC]"
+            var i = 0
+            while (i < mark.length && n < lineChars.size) lineChars[n++] = mark[i++]
+        }
+        return n
+    }
+
     private fun captureLoop(dir: File) {
         var writer: BufferedWriter? = null
         try {
@@ -101,7 +133,8 @@ object FileLogger {
             writer = openWriter(dir, currentDate)
             var lineCount = 0
             while (true) {
-                val line = reader.readLine() ?: break
+                val n = readBoundedLine(reader)
+                if (n < 0) break
                 val date = todayStamp()
                 if (date != currentDate) {
                     writer?.flush()
@@ -110,16 +143,24 @@ object FileLogger {
                     writer = openWriter(dir, currentDate)
                     lineCount = 0
                 }
-                writer?.write(line)
-                writer?.write("\n")
+                writer?.write(lineChars, 0, n)
+                writer?.write('\n'.code)
                 lineCount++
-                // 每 200 行刷盘一次，避免进程被杀时丢日志
-                if (lineCount % 200 == 0) writer?.flush()
+                // 每 200 行刷盘 + 查体积，避免进程被杀时丢日志 / 单日无限增长
+                if (lineCount % 200 == 0) {
+                    writer?.flush()
+                    if (File(dir, "log_$currentDate.txt").length() > MAX_LOG_FILE_BYTES) {
+                        Log.w(TAG, "当日日志超过 ${MAX_LOG_FILE_BYTES / (1024 * 1024)}MB，停止落盘")
+                        break
+                    }
+                }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "captureLoop stopped: ${e.message}")
+        } catch (t: Throwable) {
+            // OutOfMemoryError 是 Error 不是 Exception；日志落盘失败绝不能杀掉主进程。
+            // 这里只打固定短串，避免 OOM 状态下再分配字符串/堆栈导致二次抛出。
+            try { Log.w(TAG, "captureLoop stopped, logging disabled") } catch (_: Throwable) {}
         } finally {
-            try { writer?.flush(); writer?.close() } catch (_: Exception) {}
+            try { writer?.flush(); writer?.close() } catch (_: Throwable) {}
         }
     }
 
@@ -139,6 +180,14 @@ object FileLogger {
         }
     }
 
-    private fun todayStamp(): String =
-        SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date())
+    /** 日期戳缓存 1s：跨线程安全（SimpleDateFormat 非线程安全），且消除每行分配。 */
+    @Synchronized
+    private fun todayStamp(): String {
+        val now = System.currentTimeMillis()
+        if (stampCache.isEmpty() || now < stampCacheAtMs || now - stampCacheAtMs >= 1000L) {
+            stampCache = SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date(now))
+            stampCacheAtMs = now
+        }
+        return stampCache
+    }
 }
