@@ -1890,3 +1890,11 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   `python smalltools/qmt/qmt_instance_ctl.py --restart --apply --wait 90`。
 - `smalltools/daemon/holdings_flow_daemon.py` 等同批守护需在系统终端重启，
   否则 IDE 沙箱派生的 `usecase_screen.py` 仍会 exit=5（降级后盘中轮次照跑，但 DAG 选股缺一轮）。
+- `smalltools/qmt/qmt_force_select.py::qmt_log_diag()` 修「重启后仍报双 WBO」误报：
+  `Stop-Process -Force` 不会写 doStop，旧 reqid 永远卡在「doRun 未配对」里。
+  改为以**最后一批 doRun**（相邻间隔 ≤10s = startupAutorun 同一次启动）为界重建
+  active，该批之前的实例一律视为已随旧进程退出。实测 13:38 重启后主日志只新起
+  `WBO.py_0003003` + `WBO_META.py_0003004` 两个 reqid，盘点由「WBO 2 + WBO_Meta 2」
+  正确变为「WBO 1 + WBO_Meta 1」。`qmt_instance_ctl.py --status` 复用同一事实源。
+  重启命令：`python smalltools/qmt/qmt_instance_ctl.py --restart --apply --force --wait 90`
+  （交易时段须 `--force`；实测本会话可直接执行，不必强依赖系统终端）。

@@ -143,24 +143,50 @@ def qmt_log_diag():
     # 这里把「策略 print 在哪 / 跑了几个实例 / 最近是不是手动停的」直接算出来。
     # 实例判定以当天主日志 doRun / doStop 配对为准，不数一整天出现过的 reqid
     # （同一模型反复启停会有 _00030030/33/36/46 一堆历史 reqid，会误报成多实例）。
+    # 2026-12-07 P0：`Stop-Process -Force` 重启客户端不会写 doStop，
+    # 旧 reqid 会永远卡在「doRun 未配对」里 → 明明重启后只剩 1 个 WBO，
+    # 盘点仍报 2 个并触发重复消费告警，反而掩盖了收敛结果（今天实测）。
+    # 客户端每次启动由 startupAutorun 成批 doRun（相隔毫秒级），
+    # 以「最后一批 doRun」为界重建 active：该批之前的实例一律视为已随旧进程退出。
     active, reqids, last_stop, last_run = set(), set(), '', ''
     main_glob = r'D:\QMT\userdata\log\XtClient_%s.log' % time.strftime('%Y%m%d')
     mfs = sorted(glob.glob(main_glob), key=os.path.getmtime)
+
+    def _epoch(line):
+        try:
+            return time.mktime(time.strptime(line[:19], '%Y-%m-%d %H:%M:%S'))
+        except Exception:
+            return None
+
     if mfs:
         try:
             ml = open(mfs[-1], encoding='utf-8', errors='replace').read().splitlines()
+            runs, stops = [], []
             for l in ml:
                 if 'doRun' in l and 'm_requestID:' in l:
                     m = re.search(r'm_requestID:([^,\s]+)', l)
-                    if m:
-                        active.add(m.group(1))
-                        last_run = l[:19]
+                    if m and _epoch(l) is not None:
+                        runs.append((_epoch(l), m.group(1)))
                 if 'doStop' in l and 'm_qsRequestID:' in l:
                     m = re.search(r'm_qsRequestID:([^,\s]+)', l)
-                    if m:
-                        active.discard(m.group(1))
+                    if m and _epoch(l) is not None:
+                        stops.append((_epoch(l), m.group(1)))
                 if 'user click btn stop' in l:
                     last_stop = l[:19]
+            # 从最后一条 doRun 往前回溯，间隔 ≤10s 视为同一次客户端启动的批次
+            if runs:
+                batch_since = runs[-1][0]
+                for t, _rid in reversed(runs[:-1]):
+                    if batch_since - t > 10:
+                        break
+                    batch_since = t
+                last_run = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(batch_since))
+                for t, rid in runs:
+                    if t >= batch_since:
+                        active.add(rid)
+                for t, rid in stops:
+                    if t >= batch_since:
+                        active.discard(rid)
             reqids = set(re.findall(
                 r'(0?[A-Za-z]:[^,\s]*WBO(?:_META)?\.py_[A-Za-z0-9]+)', '\n'.join(ml)))
         except Exception:
