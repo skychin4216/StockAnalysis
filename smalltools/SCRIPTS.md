@@ -1840,3 +1840,8 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 持仓记录清空基线 `data/holdings_baseline.json`=2026-12-07；备份
   `tmp/holdings_backup_20261207/`（12 个 PC 文件 + 40 份手机云镜像）。
 - 结论与复现见手册 §155.5，机器副本 `data/_stats/holdings_reset_20261207.json`。
+- `smalltools/qmt/qmt_order_watch.py`（新）：QMT 订单生成监控，`--minutes/--interval/--log`，
+  轮询 orders.json（新增/未消费）、fills.json 新回执、心跳 age，以及 QMT
+  FormulaOutput/Formula 两类日志的 POLL_ORDERS→SUBMIT→PASSORDER→DEAL 计数，
+  变化即输出并落 `output/qmt_order_watch_YYYYMMDD.log`。用法：
+  `python smalltools/qmt/qmt_order_watch.py --minutes 80 --interval 20`。

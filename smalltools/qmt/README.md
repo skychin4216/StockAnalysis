@@ -2,7 +2,7 @@
 
 DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 
-- 脚本数：**27**（含 2026-12-07 新登记 `qmt_meta_sim.py`、`qmt_order_keepalive.py`；此前补登 `qmt_instance_ctl.py` 与漏登的 `qmt_minute_history.py`）
+- 脚本数：**28**（含 2026-12-07 新登记 `qmt_meta_sim.py`、`qmt_order_keepalive.py`、`qmt_order_watch.py`；此前补登 `qmt_instance_ctl.py` 与漏登的 `qmt_minute_history.py`）
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -33,6 +33,7 @@ DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 | `qmt_status.py` | QMT 全景状态汇总（2026-11-28）：CLI + exe UI 单一事实源；2026-12-07 增 `meta_export` 60 分钟新鲜度闸（`meta_full_export.json` / `cb_export.json`）。 | `python smalltools/qmt/qmt_status.py` / `--json` |
 | `qmt_meta_sim.py` | PC 侧 mock `ContextInfo` 强制运行 `WBO_Meta.py`（2026-12-07）：验证 v20261207a 中文日志、init 首导出、600s 节流续跑与 `run_time` 注册；导出固定写 `output/qmt_meta_sim/`，绝不碰 `data/qmt_bridge/`。 | `python smalltools/qmt/qmt_meta_sim.py --runs 2 --cb-codes 113050.SH 123138.SZ` |
 | `qmt_order_keepalive.py` | 订单心跳续期公共单一事实源（2026-12-07）：每 8s 重签 token + 刷 live_heartbeat，最长 300s，订单消费即停；`qmt_force_select.py --push/--keepalive` 与 `live.auto_orders` 共用，`start_keepalive_bg()` 供守护进程后台拉起。安全闸不放宽、不改 orders/consumed。 | `python smalltools/qmt/qmt_force_select.py --keepalive 300` |
+| `qmt_order_watch.py` | 订单生成链路监控（2026-12-07）：轮询 orders.json/fills.json/心跳 + QMT 两类日志的 POLL_ORDERS→SUBMIT→PASSORDER→DEAL，变化即输出，日志落 `output/qmt_order_watch_YYYYMMDD.log`。 | `python smalltools/qmt/qmt_order_watch.py --minutes 80 --interval 20` |
 | `qmt_store_sync.py` | QMT 当日实时 → 本地 kline_store 单一写回（2026-11-26 用户定稿架构）。 | `python smalltools/qmt/qmt_store_sync.py` |
 | `qmt_instance_ctl.py` | QMT 客户端 / 策略实例运维（2026-12-06）：盘点活跃/僵死 reqid、开机自启、模型周期与历史起始；清僵死实例只能重启客户端（无 PC 侧停止运行中策略的 SDK 接口）。`--show-period` / `--set-period WBO_Meta 1d` 默认只读，加 `--apply` 才走「停→备份→写 peroid→启→核对 doRun m_period」。进程控制在 IDE 沙箱会被拦，须系统终端执行；exe「QMT 强制选择 → ⑦ 实例运维与周期」。 | `python smalltools/qmt/qmt_instance_ctl.py --status` |
 | `qmt_contract_meta.py` | QMT 合约/状态元数据 + WBO_Meta 全量 API 探测 + 可转债 T+0 数据的 PC 唯一消费端（2026-12-06）。 | `python smalltools/qmt/qmt_contract_meta.py --check` / `--full` / `--cb` |
