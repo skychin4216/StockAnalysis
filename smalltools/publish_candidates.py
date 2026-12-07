@@ -6896,7 +6896,10 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             import time as _t
             if _t.time() - _inbox_last_ts[0] >= 60:
                 _inbox_last_ts[0] = _t.time()
-                from workbench.workbench import inbox_analyze as _inbox_analyze 
+                # 2026-12-07 修复：模块实际在 workbench/inbox_analyze.py，
+                # 旧写法 `from workbench.workbench import inbox_analyze` 每次守护轮询必抛
+                # ImportError，inbox 自动分析从未生效。
+                from workbench import inbox_analyze as _inbox_analyze
                 n = _inbox_analyze.scan_once(log=log)
                 if n:
                     log("✓ inbox 本轮处理 %d 个文件（详见微信推送 + data/outbox/）" % n)
