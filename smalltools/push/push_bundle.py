@@ -156,23 +156,58 @@ def _source_labels():
     return out
 
 
+def _short_exit_note():
+    """短线持有规则（2026-12-07 用户口径）。
+
+    依据 D+1~D+5 区间统计：71.2% 到过 +1%、45.6% 到过 +3%，但 69.9% 先跌破 -3%。
+    所以「到 +1% 不卖」「跌 3% 不止损」是收益被吃掉的主因。
+    规则：+1% 卖 1/3、+3% 再卖 1/3、-3% 硬止损、自高点回撤 1.5% 清剩余。
+    """
+    return "短T规则:+1卖⅓/+3卖⅓/-3止损/回撤1.5清"
+
+
+def _hold_codes():
+    """已持仓代码（用户：锁仓个股不加短T规则）。"""
+    out = set()
+    try:
+        arr = json.load(open(os.path.join(ROOT, "data", "_holdings.json"), encoding="utf-8"))
+        for h in (arr if isinstance(arr, list) else []):
+            c6 = str(h.get("code") or "")[-6:]
+            if c6:
+                out.add(c6)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def _tag_source_column(hdr, rows):
-    """把 19 列主表的「分段/来源」列改写为四类来源标签；无标记的保留原值。"""
+    """把 19 列主表的「分段/来源」列改写为四类来源标签；无标记的保留原值。
+
+    同时给短线票的「备注」列追加短T规则（龙头L3 与已持仓票除外）。
+    """
     try:
         ci = hdr.index("分段/来源")
         cc = hdr.index("代码")
     except ValueError:
         return rows
     labels = _source_labels()
-    if not labels:
-        return rows
+    holds = _hold_codes()
+    note_ci = hdr.index("备注") if "备注" in hdr else -1
+    rule = _short_exit_note()
     out = []
     for r in rows:
         r = list(r)
         if len(r) > max(ci, cc):
             c6 = str(r[cc])[-6:]
-            if c6 in labels:
-                r[ci] = labels[c6]
+            src = labels.get(c6) or ""
+            if src:
+                r[ci] = src
+            # 短线票且非龙头、非持仓 → 追加短T规则
+            if note_ci >= 0 and len(r) > note_ci:
+                tag = str(r[ci])
+                if ("短线" in " ".join(map(str, r))) and src != "龙头L3" and c6 not in holds:
+                    if rule not in str(r[note_ci]):
+                        r[note_ci] = (str(r[note_ci]).rstrip("；; ") + "；" + rule).lstrip("；")
         out.append(r)
     return out
 

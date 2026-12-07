@@ -1973,3 +1973,24 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - **统计基线**（2026-09-08~12-07，去重 375 只）：D+5 合格率 33.3%/胜率 28.0%/
   盈亏比 0.90/均值 −2.2%；D+1 盈亏比 1.43 但胜率 17.6%；APK 精选 11 笔
   D+5 合格率 77.8%/盈亏比 0.66。
+
+## 2026-12-07（深夜二）短线出场规则 / 转债票池 / 资金流回测 / pipeline 审计
+
+- **短线出场规则**（`push_bundle._tag_source_column`）：短线票「备注」列追加
+  `短T规则:+1卖⅓/+3卖⅓/-3止损/回撤1.5清`；龙头L3 与 `_holdings.json` 已持仓票**不加**。
+  依据 D+1~D+5 区间统计：71.2% 到过 +1%、45.6% 到过 +3%，但 69.9% 先跌破 −3%。
+- **可转债票池**（`smalltools/qmt/cb_pool.py` 新）：东财转债列表按成交额取前 N →
+  `data/qmt_bridge/cb_request.json`，WBO_Meta 下一轮 `CB_EXPORT` 即有数据。
+  实测写入 20 只（111012 福新 / 118058 微导 / 113707 科博 …）。`--dry` 预览、`--codes` 手工指定。
+- **资金流回测**（`smalltools/bt/regime/flow_proxy_bt.py` 新，846 只 × 近 500 日，
+  `data/_stats/flow_proxy_bt.json`）：量能比 vr = 当日额/前5日均额，fwd5 分桶——
+  <0.7 +0.28%/40.7%，0.7~1.0 +0.35%/41.2%，1.0~1.5 +0.38%/41.3%，1.5~2.5 +0.35%/40.7%，
+  **>2.5 +0.11%/38.6%（最差）**；交叉 `vr>2.5 × 涨0~3%` = **−0.92%/34.9%**（放量滞涨），
+  `vr>2.5 × 涨>7%` = +0.73%/盈亏比1.57。结论：**资金流放量本身无正 alpha，
+  不适合 level=4 直达；只宜「放量大涨」小幅加分、「放量滞涨」扣分。**
+- **pipeline 审计**：39 个 usecase，25 个被 py 字面量引用，14 个疑似孤儿。真孤儿 =
+  `phase_short_{bullish,oscillation,bearish}`（短线已改 WBO）、`phase_mid_*`（中线走 mid_term 三态）、
+  `board_pos_gate` / `inst_holding` / `signal_ttrade` / `signal_unwind` / `phase_select` /
+  `complete_closed_loop` / `dip_buy_deep`。假孤儿 = `wbo_short`（代码直接 import）、
+  `phase_long_*`（`phase_%s_%s` 动态拼）。中线 `mid_term_usecase`、长线 `phase_long_{stake}`、
+  基金 `etf_*`（`fund_etf/etf_publish.py` 独立链）都在用。
