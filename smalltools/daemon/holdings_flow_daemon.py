@@ -874,7 +874,10 @@ def _check_unwind(h, quote, state, force_push=False):
     止跌→补仓解套 / 做T降成本解套两方案。去重 key 含 state，
     状态切换(等待止跌→可解套)才重推，避免刷屏。
     """
-    from unwind.unwind import unwind as uw 
+    # 2026-12-07 修复：模块名就是 unwind.unwind（内含 analyze_snaps），
+    # 旧写法 `from unwind.unwind import unwind` 在目录重构后必抛 ImportError，
+    # 导致解套节点从未生效。
+    from unwind import unwind as uw
     code = h.get("code") or ""
     name = h.get("name") or code
     avg = float(h.get("avg") or 0)
@@ -1009,6 +1012,19 @@ def run_once(force_push=False, dry=False):
     smalltools/_holdings_mgmt.py 编排，exe/apk/pc 三端同源。
     本函数仅做委派；守护的调度/心跳/睡眠逻辑保持不变。
     """
+    # 2026-12-07：每轮从 QMT 策略导出的 positions_export 同步 qmt_live 事实源
+    # （xtquant 直连在无 miniqmt 环境不可用，但 WBO 策略能导出真实持仓），
+    # 有变化才合并进 PC 持仓视图并推 APK；这样「银泰证券」账户自动进入后续
+    # 做T/解套/阈值监控（下游统一读 data/_holdings.json）。失败不阻塞。
+    try:
+        from qmt import qmt_live as _QL
+        _sync = _QL.sync_from_export()
+        if _sync.get("ok") and _sync.get("changed"):
+            _QL.merge_into_view()
+            _QL.publish_to_apk()
+            sys.stderr.write("[qmt_live] 持仓同步 %d 只 → PC视图 + APK\n" % _sync["n"])
+    except Exception:
+        pass
     # 2026-11-19：先处理 QMT 完整版策略的成交回报 → 回写 qmt_live 事实源 → 推 APK。
     # 无 fills/无成交时是廉价的空读，不影响主流程；失败不阻塞持仓监控。
     try:

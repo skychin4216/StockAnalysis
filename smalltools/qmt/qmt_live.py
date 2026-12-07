@@ -38,6 +38,7 @@ HERE = _TOOLS
 ROOT = _ROOT
 
 PATH = os.path.join(ROOT, "data", "_qmt_live_positions.json")     # 独立事实源
+EXPORT = os.path.join(ROOT, "data", "qmt_bridge", "positions_export.json")
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 ACCOUNTS = os.path.join(ROOT, "data", "holdings_accounts.json")
 ACCOUNT_ID = "qmt_live"
@@ -95,8 +96,83 @@ def save(positions, account="", source="qmt_api"):
     return PATH
 
 
+def _names_for(secids):
+    """轻量名称映射：候选池 names → 腾讯实时兜底（只查缺的几只，失败留空）。"""
+    out = {}
+    try:
+        with open(os.path.join(ROOT, "data", "picks", "candidate_universe.json"),
+                  encoding="utf-8") as f:
+            names = (json.load(f) or {}).get("names") or {}
+        for s in secids:
+            if s in names:
+                out[s] = names[s]
+    except (OSError, ValueError):
+        pass
+    missing = [s for s in secids if s not in out and len(s) >= 8]
+    if missing:
+        try:
+            from market.rt_quote import rt_quote
+            q = rt_quote(missing) or {}
+            for k, v in q.items():
+                if isinstance(v, dict) and v.get("name"):
+                    out[k] = v["name"]
+        except Exception:
+            pass
+    return out
+
+
+def _sig(positions):
+    return [(str(p.get("code") or "")[-6:], int(p.get("qty") or 0),
+             round(float(p.get("avg") or 0.0), 4)) for p in (positions or [])]
+
+
+def sync_from_export(log=None):
+    """从 QMT 策略导出的 positions_export.json 同步 qmt_live 事实源。
+
+    WBO.py 的 `POSITIONS_EXPORT` 每轮导出真实账户持仓（xtquant 直连在部分环境
+    不可用，但策略侧 XtItClient 能读）；这是 QMT API 失败时的权威回退源。
+    只在持仓内容(code/qty/avg)变化时重写文件，避免每轮无谓刷新。
+    """
+    try:
+        with open(EXPORT, encoding="utf-8") as f:
+            doc = json.load(f) or {}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": "读取持仓导出失败: %s" % e}
+    raw = doc.get("positions") or []
+    secids = []
+    for p in raw:
+        s = _to_secid(p.get("code") or p.get("secid") or "")
+        if s:
+            secids.append(s)
+    names = _names_for(secids)
+    positions = []
+    for p in raw:
+        secid = _to_secid(p.get("code") or p.get("secid") or "")
+        c6 = "".join(ch for ch in secid if ch.isdigit())[-6:]
+        if len(c6) != 6:
+            continue
+        positions.append({
+            "code": c6, "name": names.get(secid) or p.get("name") or c6,
+            "secid": secid, "qty": int(p.get("qty") or 0),
+            "can_use": int(p.get("can_use") or 0), "avg": float(p.get("avg") or 0.0),
+        })
+    changed = _sig(positions) != _sig(load())
+    if changed:
+        save(positions, account=os.environ.get("QMT_ACCOUNT", ""),
+             source="qmt_strategy_export")
+        if log:
+            log("[qmt_live] 已从 QMT 策略导出同步 %d 只持仓" % len(positions))
+    return {"ok": True, "n": len(positions), "changed": changed,
+            "source": "qmt_strategy_export", "export_ts": doc.get("ts")}
+
+
+def publish_to_apk():
+    """公开包装：qmt_live 持仓变化后重建 push_latest 推 APK。"""
+    return _notify_apk()
+
+
 def fetch_from_qmt(log=None):
-    """从 QMT API 查真实持仓 → 写事实源。需总闸+子闸/QMT 就绪，失败返回错误 dict。"""
+    """从 QMT API 查真实持仓 → 写事实源。需总闸+子闸/QMT 就绪；API 失败回退策略导出。"""
     try:
         from trade.trade_gateway import build
         gw = build("qmt", dry_run=False)
@@ -122,8 +198,15 @@ def fetch_from_qmt(log=None):
         return {"ok": True, "n": len(positions), "apk_push": pushed}
     except Exception as e:  # noqa: BLE001
         if log:
-            log("[qmt_live] QMT 持仓查询失败: %s" % e)
-        return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+            log("[qmt_live] QMT API 持仓查询失败，回退策略导出: %s" % str(e)[:100])
+        fb = sync_from_export(log)
+        if not fb.get("ok"):
+            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e),
+                    "fallback": fb.get("error")}
+        pushed = _notify_apk() if fb.get("changed") else False
+        return {"ok": True, "n": fb["n"], "source": fb["source"],
+                "changed": fb.get("changed"), "apk_push": pushed,
+                "fallback_reason": "%s: %s" % (type(e).__name__, e)}
 
 
 def merge_into_view(log=None):
@@ -245,7 +328,8 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sync", action="store_true", help="从 QMT API 查持仓写事实源")
+    ap.add_argument("--sync", action="store_true", help="从 QMT API 查持仓写事实源（失败回退策略导出）")
+    ap.add_argument("--sync-export", action="store_true", help="只从 QMT 策略 positions_export 同步事实源")
     ap.add_argument("--merge", action="store_true", help="合并事实源进 PC 持仓视图")
     ap.add_argument("--show", action="store_true", help="显示 qmt_live 持仓")
     ap.add_argument("--selftest", action="store_true")
@@ -254,6 +338,8 @@ def main():
         print(json.dumps(selftest(), ensure_ascii=False, indent=1))
     elif a.sync:
         print(json.dumps(fetch_from_qmt(), ensure_ascii=False, indent=1))
+    elif a.sync_export:
+        print(json.dumps(sync_from_export(), ensure_ascii=False, indent=1))
     elif a.merge:
         print(json.dumps(merge_into_view(), ensure_ascii=False, indent=1))
     elif a.show:

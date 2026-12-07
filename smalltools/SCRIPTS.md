@@ -1840,6 +1840,12 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 持仓记录清空基线 `data/holdings_baseline.json`=2026-12-07；备份
   `tmp/holdings_backup_20261207/`（12 个 PC 文件 + 40 份手机云镜像）。
 - 结论与复现见手册 §155.5，机器副本 `data/_stats/holdings_reset_20261207.json`。
+- `smalltools/qmt/qmt_live.py`：新增 `--sync-export`（只读 `data/qmt_bridge/positions_export.json`
+  回退同步）、`sync_from_export()` 与 `publish_to_apk()`；`--sync` 在 QMT API 不可用时
+  自动回退策略导出。`holdings_flow_daemon.run_once()` 每轮同步，有变化才合并
+  `_holdings.json` 并推 APK（qmt_live=银泰证券只读账户）。
+- `smalltools/daemon/holdings_flow_daemon.py`：`_check_unwind` 导入改为
+  `from unwind import unwind as uw`，修复解套节点 ImportError。
 - `smalltools/qmt/qmt_order_watch.py`（新）：QMT 订单生成监控，`--minutes/--interval/--log`，
   轮询 orders.json（新增/未消费）、fills.json 新回执、心跳 age，以及 QMT
   FormulaOutput/Formula 两类日志的 POLL_ORDERS→SUBMIT→PASSORDER→DEAL 计数，
