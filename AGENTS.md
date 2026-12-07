@@ -87,6 +87,14 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 ## 3. 已确认的设计口径（不要质疑，直接遵守）
 
 - **选股主链**：XML DAG = 单一事实源；Kotlin/PC 双端读同一份 XML。
+- **短线统一入口（2026-12-08，用户要求「APK 和 PC 才能更好地同步」）**：PC `AutoQuant/usecase_screen.py`
+  的短线分支**不再** `from wbo import wbo_short; scan_short(...)` 直调，改
+  `UseCaseRunner("wbo_short")` 跑 `wbo_short_usecase.xml`（`PERIOD_USECASE={"short":"wbo_short"}`），
+  与 APK 共用同一份 XML + 同一组节点参数。配套：`_n_wbo_load/_n_wbo_scan` 把 `asof` 下发给
+  `scan_short`（回测切历史锚点不得看未来 K 线），`_n_wbo_output` 透出 `limit_up`（LEADER_L3 写死 True，
+  下游次日买入价假设依赖它）；APK `WboLoadNode/WboScanNode` 同步读 XML
+  `lookbackDays/maxItems/mainBoardOnly` 并把 `context.tradeDate` 当 asof。
+  改短线算法/参数 → 只改 XML + `wbo_short.py` ↔ `WboShort.kt`，两端自动一致。
 - **四相五层链（2026-11-01，两端已对齐）**：`assets/usecases/phase_a_prior / phase_b_screen /
   phase_c_score / phase_d_veto / phase_e_exec`（5 个层文件）+ 10 个 `phase_*_usecase.xml`，
   两端都注册了 `phase_prior / phase_screen / phase_score / phase_veto`

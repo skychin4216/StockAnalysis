@@ -38,4 +38,5 @@
 | `resonance_timing_bt.py` | 买点共振「买入时效 + 保鲜期」回测（2026-11-17，用户需求2第一步）。 | `python smalltools/bt/resonance_timing_bt.py` |
 | `slope_position_bt.py` | 「K 线走平/破位 → 该降多少仓」与「大盘按板块选基准指数」回测（2026-11-14）。 | `python smalltools/bt/slope_position_bt.py` |
 | `t_avg_pred.py` | 交易日均价(VWAP代理)预测 + 均价上下做T + 量化V/倒V 收割（2026-10-14 新增） | `python smalltools/bt/t_avg_pred.py` |
+| `t_exit_guard_bt.py` | 短T出场「防误卖」A/B：BASELINE(+1%/3% 分档+1.5% 回撤) vs 龙头/强趋势/wave 刚启动豁免（2026-12-08） | `python smalltools/bt/t_exit_guard_bt.py [--days 500 --offset 0]` |
 | `usecase_bt_accuracy.py` | 最新 XML usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增） | `python smalltools/bt/usecase_bt_accuracy.py` |

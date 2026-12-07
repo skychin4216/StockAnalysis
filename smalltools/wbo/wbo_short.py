@@ -309,7 +309,10 @@ def _n_wbo_load(ctx, node, inputs):
         except Exception:
             store = {}
     cfg = getattr(node, 'config', {}) or {}
+    # 2026-12-08：asof 随 store 一起下发，回测切历史锚点时不得看到未来 K 线
+    #（UCR 化后本节点是短线唯一入口，直调 scan_short(asof=...) 的语义必须保持一致）。
     return {'store': store, 'lookback': int(cfg.get('lookbackDays') or 3),
+            'asof': getattr(ctx, 'asof', None),
             'main_board': str(cfg.get('mainBoardOnly', 'true')).lower() != 'false'}
 
 
@@ -318,7 +321,9 @@ def _n_wbo_scan(ctx, node, inputs):
     if not src:
         src = {'store': {}, 'lookback': 3, 'main_board': True}
     cfg = getattr(node, 'config', {}) or {}
-    rows = scan_short(src.get('store') or {}, lookback_days=int(cfg.get('lookbackDays') or src.get('lookback') or 3),
+    rows = scan_short(src.get('store') or {},
+                      asof=(src.get('asof') or getattr(ctx, 'asof', None)),
+                      lookback_days=int(cfg.get('lookbackDays') or src.get('lookback') or 3),
                       max_items=int(cfg.get('maxItems') or 5), main_board=src.get('main_board', True))
     return {'picks': rows, 'count': len(rows)}
 
@@ -327,8 +332,11 @@ def _n_wbo_output(ctx, node, inputs):
     src = inputs.get('wbo_scan') if isinstance(inputs, dict) else None
     picks = (src or {}).get('picks') or []
     # 转成 usecase_pipeline 通用 orders 结构（secid/score/reason）
-    orders = [{'secid': p['code'], 'score': p['score'],
-               'reason': p['reason'], 'extra': p.get('extra') or {}} for p in picks]
+    # limit_up 一并带出：LEADER_L3 是「近3日涨停」直达标，scan 里写死 True，
+    # 下游（次日买入价假设）依赖这个标记，UCR 化后不能丢。
+    orders = [{'secid': p['code'], 'score': p['score'], 'reason': p['reason'],
+               'limit_up': p.get('limit_up'), 'extra': p.get('extra') or {}}
+              for p in picks]
     # 2026-11-28 修回测口径：把 WBO 候选提升到顶层 ctx.orders（=选到就下单）。
     # 之前只 return dict 不写 ctx.orders → RunResult.orders 为空 → 短线回测 n=0/假亏损。
     try:

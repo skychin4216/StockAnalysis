@@ -189,7 +189,8 @@ object WboShort {
 
     /** 从本机日线扫描近 lookback 日的主战场买点（同PC算法）。 */
     suspend fun scan(ctx: Context, codes: List<String>, asof: String? = null,
-                     lookback: Int = 3, maxItems: Int = 5): List<Pick> = withContext(Dispatchers.IO) {
+                     lookback: Int = 3, maxItems: Int = 5,
+                     mainBoard: Boolean = true): List<Pick> = withContext(Dispatchers.IO) {
         val dao = StockDatabase.getInstance(ctx.applicationContext).dailySnapshotDao()
         val marketBars = try {
             dao.getByCode("sh000001", 60).sortedBy { it.date }
@@ -210,9 +211,9 @@ object WboShort {
                     .filter { asof == null || it.date <= asof }
             } catch (_: Exception) { emptyList() }
             if (bars.size < 90) continue
-            // 主板过滤（与PC main_board_only默认开一致）
+            // 主板过滤（与PC main_board_only默认开一致；2026-12-08 由 XML mainBoardOnly 控制）
             val bare = code.replace("sh", "").replace("sz", "")
-            if (!(bare.startsWith("600") || bare.startsWith("601") || bare.startsWith("603") ||
+            if (mainBoard && !(bare.startsWith("600") || bare.startsWith("601") || bare.startsWith("603") ||
                   bare.startsWith("605") || bare.startsWith("000") || bare.startsWith("001") ||
                   bare.startsWith("002") || bare.startsWith("003"))) continue
             var hit: Int? = null

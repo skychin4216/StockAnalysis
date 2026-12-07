@@ -409,25 +409,26 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     except Exception as e:  # noqa: BLE001
         print("[短线宇宙] 跳过（不影响主线）: %s" % e, file=sys.stderr)
 
-    print("[链路] 短线→WBO主战场(波谷+BB/OBV谷拐上)；中线→三态；长线→四相 phase_long_%s" % _stake)
+    # 2026-12-08 用户要求：短线也改走 UseCaseRunner（uid=wbo_short），
+    #   PC/APK 共用同一份 wbo_short_usecase.xml + 同一组节点参数。
+    #   旧写法是 `from wbo import wbo_short; scan_short(...)` 直调 → 与 APK 的 DAG 链
+    #   是两套入口，XML 参数改动对 PC 无效（"两端不同步"的根源）。
+    PERIOD_USECASE = {"short": "wbo_short"}
+    print("[链路] 短线→WBO主战场(usecase=wbo_short)；中线→三态；长线→四相 phase_long_%s" % _stake)
     for pkey, label in PERIODS:
         try:
-            if pkey == "short":
-                # 2026-11-26 用户定稿：短线删除三态，只保留 WBO 主战场
-                from wbo import wbo_short as _WBO 
-                items = _WBO.scan_short(short_cache, asof=asof, max_items=5)
-                result[label] = items
-                notes_all.append("[WBO短线] 主战场候选 %d 只" % len(items))
-                print("[%s] WBO主战场 %d 只" % (label, len(items)))
-                continue
-            _cache = cache
-            uid = ("phase_%s_%s" % (pkey, _stake)) if pkey in PHASE_ONLY_PERIODS else pkey
+            _cache = short_cache if pkey == "short" else cache
+            if pkey in PHASE_ONLY_PERIODS:
+                uid = "phase_%s_%s" % (pkey, _stake)
+            else:
+                uid = PERIOD_USECASE.get(pkey, pkey)
             runner = UseCaseRunner(uid, cache=_cache, asof=asof, period=pkey)
             res = runner.run()
             items = []
             for o in res.get("orders") or []:
                 sid = o["secid"]
                 ent = _cache.get(sid, {}) or {}
+                _lu = o.get("limit_up")
                 items.append({
                     "code": sid,
                     "name": ent.get("name") or sid,
@@ -435,13 +436,23 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
                     "reason": o.get("reason", "pipeline"),
                     "extra": o.get("extra") or {},
                     "limit_up": limit_up_flag(
-                        ent.get("snaps"), sid, ent.get("name") or "", asof),
+                        ent.get("snaps"), sid, ent.get("name") or "", asof)
+                    if _lu is None else bool(_lu),
                 })
             if pkey == "mid":
                 items = _attach_mid_arms(runner, items, _cache, asof, notes_all)
             result[label] = items
             notes_all.extend(res.get("notes") or [])
-            print("[%s] DAG 订单 %d 只" % (label, len(items)))
+            if pkey == "short":
+                _sch = {}
+                for _it in items:
+                    _k = (_it.get("extra") or {}).get("wbo_scheme") or "SCAN"
+                    _sch[_k] = _sch.get(_k, 0) + 1
+                notes_all.append("[WBO短线] 主战场候选 %d 只（%s）" % (
+                    len(items), "、".join("%s×%d" % kv for kv in _sch.items()) or "无"))
+                print("[%s] WBO主战场 %d 只" % (label, len(items)))
+            else:
+                print("[%s] DAG 订单 %d 只" % (label, len(items)))
         except Exception as e:  # noqa: BLE001
             print("[%s] XML DAG 执行失败: %s" % (label, e), file=sys.stderr)
             result[label] = []

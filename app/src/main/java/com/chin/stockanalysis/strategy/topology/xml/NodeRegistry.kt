@@ -929,7 +929,15 @@ object NodeRegistry {
         register("swing_bottom_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomOutputNode() }
 
         // ══════════ WBO 短线主战场（wbo_short_pipeline.xml，2026-11-26；exe/apk 共用）═══════════
-        register("wbo_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboLoadNode() }
+        // 2026-12-08：PC 短线也改走 UseCaseRunner("wbo_short") → XML 参数成为两端唯一事实源，
+        // 这里必须把 config 透传给节点（旧版 `{ _, _ -> WboLoadNode() }` 丢弃参数）。
+        register("wbo_load") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.WboLoadNode(
+                lookbackDays = config["lookbackDays"]?.toIntOrNull() ?: 3,
+                maxItems = config["maxItems"]?.toIntOrNull() ?: 5,
+                mainBoardOnly = (config["mainBoardOnly"] ?: "true").lowercase() != "false"
+            )
+        }
         register("wbo_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboScanNode() }
         register("wbo_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboOutputNode() }
         // 2026-12-06 P0：三条 short_term_*_pipeline.xml 的 wbo_load→n_ambush_pool→wbo_scan

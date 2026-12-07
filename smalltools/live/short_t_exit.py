@@ -8,6 +8,9 @@
   3. 浮亏 ≤ -3%  → 清仓（硬止损）
   4. 已卖过之后，自持有期高点回撤 ≥ 1.5% → 清剩余
 豁免：龙头（`LEADER_L3`）与锁仓个股（`note` 含「锁仓/核心」或 `core=True`）不动。
+防误卖（2026-12-08，`T_EXIT_GUARD=report|on|off`，默认 report）：命中「强趋势(MA20 多头排列且站上 MA60)/
+龙头代理(近10日涨停或近20日涨幅>15%且贴60日高)」时**不做分档兑现**，改为浮盈≥5% 才启动 3% 回撤清，
+硬止损 -3% 保留。依据 `smalltools/bt/t_exit_guard_bt.py` 两窗口 A/B（见手册 §156）。
 
 ## 状态
 复用 `_holdings.json` 的 `wave_sold_ratio`（0 / 0.333 / 0.667）与 `wave_peak`，
@@ -53,6 +56,16 @@ TAKE2 = 0.03      # 第二档兑现
 STOP = -0.03      # 硬止损
 TRAIL = 0.015     # 自高点回撤清剩余
 STEP = 1.0 / 3.0
+# 2026-12-08 「防误卖」豁免（回测见 smalltools/bt/t_exit_guard_bt.py）
+#   命中「强趋势 / 龙头代理」时不分档兑现，改为浮盈≥GUARD_ACT 才启动 GUARD_TRAIL 回撤清。
+#   两窗口（2024-11~2026-12 与 2022-10~2024-11）一致正增量，命中率 8~12%。
+GUARD_ACT = 0.05
+GUARD_TRAIL = 0.03
+
+
+def _guard_mode():
+    """T_EXIT_GUARD：report=只标注（默认，不动实际卖出）/ on=真正豁免 / off=关。"""
+    return str(os.environ.get("T_EXIT_GUARD", "report")).strip().lower()
 
 
 def _load(p, default):
@@ -113,13 +126,22 @@ def _last_close(secids):
     return out
 
 
-def decide(px, cost, stage, peak):
-    """→ (action, ratio, why)。action ∈ HOLD / SELL_PARTIAL / SELL_ALL。"""
+def decide(px, cost, stage, peak, guard=False):
+    """→ (action, ratio, why)。action ∈ HOLD / SELL_PARTIAL / SELL_ALL。
+
+    guard=True（防误卖豁免）：不做 +1%/+3% 分档，改成浮盈≥5% 后 3% 回撤清；
+    硬止损 -3% 一律保留（豁免 ≠ 不设止损）。
+    """
     if not px or not cost:
         return "HOLD", 0.0, "缺价或缺成本"
     chg = px / cost - 1
     if chg <= STOP:
         return "SELL_ALL", 1.0, "硬止损 %.1f%%≤%.1f%%" % (chg * 100, STOP * 100)
+    if guard:
+        if chg >= GUARD_ACT and peak and px / peak - 1 <= -GUARD_TRAIL:
+            return "SELL_ALL", 1.0, "回撤 %.2f%%≥%.1f%%（豁免仓）" % (
+                (px / peak - 1) * 100, GUARD_TRAIL * 100)
+        return "HOLD", 0.0, "豁免卖(强趋势/龙头) 持有 %.2f%%" % (chg * 100)
     if stage >= 1 and peak and px / peak - 1 <= -TRAIL:
         return "SELL_ALL", 1.0, "回撤 %.2f%%≥%.1f%%" % ((px / peak - 1) * 100, TRAIL * 100)
     if chg >= TAKE2 and stage < 2:
@@ -127,6 +149,43 @@ def decide(px, cost, stage, peak):
     if chg >= TAKE1 and stage < 1:
         return "SELL_PARTIAL", STEP, "第一档兑现 %.2f%%≥%.0f%%" % (chg * 100, TAKE1 * 100)
     return "HOLD", 0.0, "持有 %.2f%%" % (chg * 100)
+
+
+def _ma(vals, n):
+    return (sum(vals[-n:]) / float(n)) if len(vals) >= n else None
+
+
+def guard_of(store, secid, px):
+    """防误卖判据（与 smalltools/bt/t_exit_guard_bt.py 同式，因果）：
+
+    - trend_up：收盘>MA20 且 MA20>MA60 且 MA20 高于 5 日前
+    - leader  ：近10日曾涨停，或近20日涨幅>15% 且距 60 日高 ≤5%
+    """
+    snaps = [s for s in ((store.get(secid) or {}).get("snaps") or [])
+             if float(s.get("close") or 0) > 0]
+    if len(snaps) < 65:
+        return {"hit": False, "tag": "", "why": "K线不足"}
+    closes = [float(s["close"]) for s in snaps]
+    highs = [float(s.get("high") or s["close"]) for s in snaps]
+    if px and px > 0:
+        closes = closes + [float(px)]      # 盘中现价视为今日收盘
+        highs = highs + [max(highs[-1], float(px))]
+    ma20, ma60 = _ma(closes, 20), _ma(closes, 60)
+    ma20_prev = _ma(closes[:-5], 20) if len(closes) > 25 else None
+    trend = bool(ma20 and ma60 and ma20_prev and closes[-1] > ma20 > ma60 > ma20_prev)
+    lim = any(closes[i - 1] > 0 and closes[i] / closes[i - 1] - 1 >= 0.095
+              for i in range(max(1, len(closes) - 10), len(closes)))
+    ret20 = (closes[-1] / closes[-21] - 1) if len(closes) > 21 else 0.0
+    hi60 = max(highs[-60:]) if highs else 0.0
+    pos60 = (closes[-1] / hi60 - 1) if hi60 else 0.0
+    leader = bool(lim or (ret20 > 0.15 and pos60 >= -0.05))
+    tags = []
+    if trend:
+        tags.append("强趋势")
+    if leader:
+        tags.append("龙头")
+    return {"hit": bool(trend or leader), "tag": "+".join(tags),
+            "why": "MA20多头排列MA60上方" if trend else ("近10日涨停/20日强于15%贴60日高" if leader else "")}
 
 
 def run(apply=False, live=False, log=print):
@@ -145,6 +204,14 @@ def run(apply=False, live=False, log=print):
         quotes = _last_close(secids)
         px_src = "last_close"
     plan, dirty = [], False
+    gmode = _guard_mode()
+    store = {}
+    if gmode != "off":
+        try:
+            from kline.kline_store import load_store
+            store = load_store() or {}
+        except Exception:  # noqa: BLE001
+            store = {}
     for h in holds:
         c6 = str(h.get("code") or "")[-6:]
         if len(c6) != 6:
@@ -164,12 +231,16 @@ def run(apply=False, live=False, log=print):
         if new_peak != peak:
             h["wave_peak"] = new_peak
             dirty = True
-        act, ratio, why = decide(px, cost, stage, new_peak)
+        g = guard_of(store, sec, px) if (gmode != "off" and store) else {"hit": False, "tag": ""}
+        use_guard = bool(g.get("hit")) and gmode == "on"
+        act, ratio, why = decide(px, cost, stage, new_peak, guard=use_guard)
         qty = int(h.get("qty") or 0)
         plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
                      "qty": qty, "stage": stage, "action": act,
                      "sell_ratio": round(ratio, 3),
                      "sell_qty": (int(qty * ratio // 100) * 100 if act != "HOLD" else 0),
+                     "guard": g.get("tag") if g.get("hit") else "",
+                     "guard_mode": gmode,
                      "why": why})
         if act != "HOLD":
             new_stage = 2 if act == "SELL_ALL" else stage + 1
@@ -178,12 +249,17 @@ def run(apply=False, live=False, log=print):
                 h["wave_sold_ratio"] = 1.0
             dirty = True
     _dump(PLAN, {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "price_src": px_src,
-                 "rules": {"take1": TAKE1, "take2": TAKE2, "stop": STOP, "trail": TRAIL},
+                 "guard_mode": gmode,
+                 "rules": {"take1": TAKE1, "take2": TAKE2, "stop": STOP, "trail": TRAIL,
+                           "guard_act": GUARD_ACT, "guard_trail": GUARD_TRAIL},
                  "rows": plan})
-    log("=== 短T出场计划（%s，价格源=%s）===" % (time.strftime("%H:%M:%S"), px_src))
+    log("=== 短T出场计划（%s，价格源=%s，防误卖=%s）===" % (
+        time.strftime("%H:%M:%S"), px_src, gmode))
     for r in plan:
-        log("  %-8s %-6s %s%s" % (r["code"], r.get("name") or "",
-                                  r["action"], (" " + r["why"]) if r.get("why") else ""))
+        tail = ("  🐲%s%s" % (r["guard"], "" if r.get("guard_mode") == "on" else "(report)")
+                ) if r.get("guard") else ""
+        log("  %-8s %-6s %s%s%s" % (r["code"], r.get("name") or "",
+                                    r["action"], (" " + r["why"]) if r.get("why") else "", tail))
     todo = [r for r in plan if r["action"] != "HOLD" and r.get("sell_qty", 0) > 0]
     if not todo:
         log("  无触发；仅更新 wave_peak")
