@@ -187,6 +187,12 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     _res_note = ' +共振%d' % _st['buy_strength']
             except Exception:
                 pass
+        # 2026-12-07 用户口径（覆盖 2026-11-29 §126）：**买点共振是充要条件**，
+        # 没有 active_buy 的票直接不选，不再只是 +8 加分。共振埋伏(PC 下发 +20)也算共振。
+        # 回退对照：WBO_RES_REQUIRE=0（恢复「不删票、只加分」）。
+        if (str(os.environ.get('WBO_RES_REQUIRE', '1')).strip().lower()
+                not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0 or _bonus > 0):
+            continue
         # 2026-11-29 §126：市场分档补充（熊市KDJ超卖/已涨缩量，震荡已涨缩量+波峰，牛市不加）
         # WBO_REGIME_BOOST=0 可关闭
         _rg_bonus, _rg_note, _rg = 0, '', ''

@@ -181,6 +181,12 @@ object WboShort {
         val resonanceStrength: Double = 0.0
     )
 
+    /**
+     * 2026-12-07 用户口径：**买点共振是充要条件**（对应 PC `WBO_RES_REQUIRE=1`）。
+     * true = 无 active_buy 且无共振埋伏的票直接剔除；false = 旧版「只 +8 加分不删票」。
+     */
+    private const val RES_REQUIRE = true
+
     /** 从本机日线扫描近 lookback 日的主战场买点（同PC算法）。 */
     suspend fun scan(ctx: Context, codes: List<String>, asof: String? = null,
                      lookback: Int = 3, maxItems: Int = 5): List<Pick> = withContext(Dispatchers.IO) {
@@ -262,6 +268,9 @@ object WboShort {
             val (rgBonus, rgNote) = regimeBonus(bars, hit, marketBars)
             val ambushBonus = if (ambushCodes.contains(code)) 20 else 0
             val ambushNote = if (ambushBonus > 0) " +共振埋伏" else ""
+            // 2026-12-07 用户口径（覆盖 §126）：买点共振是充要条件 → 无共振且无共振埋伏直接剔除。
+            // 与 PC wbo_short.py 的 WBO_RES_REQUIRE=1 同口径。
+            if (RES_REQUIRE && resActive == 0 && ambushBonus == 0) continue
             // 名称优先取本机快照里的中文名；快照无名时先占位 code，收尾统一解析补全
             val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
             out.add(Pick(

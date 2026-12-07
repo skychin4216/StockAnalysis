@@ -1898,3 +1898,27 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   正确变为「WBO 1 + WBO_Meta 1」。`qmt_instance_ctl.py --status` 复用同一事实源。
   重启命令：`python smalltools/qmt/qmt_instance_ctl.py --restart --apply --force --wait 90`
   （交易时段须 `--force`；实测本会话可直接执行，不必强依赖系统终端）。
+
+## 2026-12-07（晚）买点共振改为充要条件 / exe 导出 QMT 日志
+
+- **用户口径纠正**：买点共振是**充要条件**，不是加分项。旧实现（2026-11-29 §126）
+  两端都写「不删票、只 +8 加分」，导致无共振票照样入选（当天 APK 选出招商轮船/江淮汽车/
+  九阳股份/中国船舶，只有保利发展有共振）。
+- `smalltools/wbo/wbo_short.py`：`_res_bonus` 之后新增硬闸——`WBO_RES_REQUIRE`（默认 **1**）
+  为真时，`_res_bonus<=0 且 _bonus<=0`（无 active_buy 且无共振埋伏）直接 `continue`。
+  回退对照 `WBO_RES_REQUIRE=0`。实测 12-04 数据：原 5 只候选 → 硬闸后只剩
+  金健米业 sh600127（`res_strong=True`，+共振4）。
+- `app/.../techsignal/WboShort.kt`：加 `private const val RES_REQUIRE = true`，
+  `if (RES_REQUIRE && resActive == 0 && ambushBonus == 0) continue`，与 PC 同口径。
+  `compileDebugKotlin` BUILD SUCCESSFUL。
+- `AutoQuant/ui/gui/ops_tab.py`：QMT 页「⑥ 部署与源码」新增「导出 QMT 日志+源码」，
+  action=`export_qmt_logs`：打包 QMT 三类日志（尾部 8000 行）+ `core/qmt/WBO.py`、
+  `WBO_Meta.py` + 8 个桥接快照 → `output/qmt_export_<ts>.zip`，路径自动复制到剪贴板，
+  直接发 deepseek 定位「策略没信号 / 多标的没独立运行 / 委托被拒」。
+- **多标的结论**：不需要开多个 QMT 实例。单实例 + `pool_export.json` 票池 + 逐票独立
+  try/except 才是正确形态；开多实例会让 `orders.json` 被重复消费（当天刚踩过 2 个 WBO）。
+- **可转债 T+0**：`data/qmt_bridge/cb_export.json` 的 `trade_gate.enabled=False`，
+  blockers 6 条（主板闸会 REJECT 110/111/113/118/123/127/128；passorder 参数/数量单位/
+  价格精度不同；账号权限未确认；sim 持仓按 T+1；缺临停/强赎/溢价风控；选股链无转债口径）。
+  用户「尾盘买入+次日分档止盈/10点≥昨收清仓/跌1.5点止损」逻辑可行，但需改下单参数、
+  新增分钟级时段风控模块，并先攒够分钟数据做回测。

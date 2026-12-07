@@ -543,6 +543,13 @@ QMT_COMMANDS = [
              "+ handlebar 600s 续跑，否则 META_FULL_EXPORT 恒为 0；"
              "只导出 meta_full_export.json / cb_export.json，不下单。",
      "funcs": [("复制到剪贴板", [], "新建第二个模型，不要覆盖主 WBO；周期建议日线")]},
+    {"group": "⑥ 部署与源码", "label": "导出 QMT 日志+源码（发给 deepseek）", "script": None,
+     "action": "export_qmt_logs",
+     "desc": "把 QMT 三类策略日志（尾部 8000 行）+ core/qmt/WBO.py、WBO_Meta.py 源码 + "
+             "orders/fills/心跳/竞价/持仓/元数据等桥接快照打成一个 zip，路径自动复制到剪贴板。"
+             "用途：直接发给 deepseek 定位「策略没信号 / 同一策略多标的没独立运行 / 委托被拒」。"
+             "只读导出，不动 QMT 与仓库文件。",
+     "funcs": [("导出并复制路径", [], "输出到 output/qmt_export_<时间>.zip")]},
     {"group": "⑦ 实例运维与周期", "label": "实例盘点 qmt_instance_ctl", "script": "qmt/qmt_instance_ctl.py",
      "desc": "模型交易里 UI 点「停止」对僵死 reqid 无效（日志刷 subscribeQuote, formula instance not found）。"
              "PC 侧没有「停止运行中策略」的 SDK 接口，QMT 的 .py 又是客户端加密的 → 唯一不依赖 UI 的清理方式 = 重启客户端。"
@@ -625,6 +632,70 @@ class QmtPanel(_DropdownPanel):
                                         % banner)
         except Exception as e:  # noqa: BLE001
             self.status.setText("复制失败：%s" % e)
+
+    def export_qmt_logs(self):
+        """导出 QMT 策略日志 + 源码 + 桥接快照（2026-12-07 用户需求）。
+
+        用途：把「代码 + 策略日志」打成一个 zip 发给 deepseek，定位
+        「策略监控多标的 / 信号没触发 / 委托异常」这类问题。
+        只读 QMT 与仓库文件，不写回；日志只取尾部 8000 行（原始可能几十 MB）。
+        """
+        import datetime
+        import zipfile
+
+        day = datetime.datetime.now().strftime("%Y%m%d")
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        root = py_runner.repo_root() or os.getcwd()
+        logdir = r"D:\QMT\userdata\log"
+        zip_path = os.path.join(root, "output", "qmt_export_%s.zip" % stamp)
+        TAIL = 8000
+        items = []
+        for name in ("XtClient_%s.log" % day,
+                     "XtClient_Formula_%s.log" % day,
+                     "XtClient_FormulaOutput_%s.log" % day):
+            p = os.path.join(logdir, name)
+            if os.path.isfile(p):
+                items.append(("qmt_log/" + name, p, TAIL))
+        for name in ("WBO.py", "WBO_Meta.py"):
+            p = os.path.join(root, "core", "qmt", name)
+            if os.path.isfile(p):
+                items.append(("code/" + name, p, 0))
+        for name in ("orders.json", "fills.json", "live_heartbeat.json",
+                     "auction_snapshot.json", "sim_positions.json",
+                     "positions_export.json", "meta_full_export.json", "cb_export.json"):
+            p = os.path.join(root, "data", "qmt_bridge", name)
+            if os.path.isfile(p):
+                items.append(("bridge/" + name, p, 0))
+        if not items:
+            self.status.setText("未找到可导出的 QMT 日志/文件（QMT 是否已启动？）")
+            return
+        try:
+            os.makedirs(os.path.dirname(zip_path), exist_ok=True)
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+                readme = [
+                    "导出时间: %s" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "QMT 日志目录: %s" % logdir,
+                    "日志只保留尾部 %d 行；源码与桥接 JSON 为全量。" % TAIL,
+                    "",
+                    "排查建议：把本 zip 直接发给 deepseek，并说明现象"
+                    "（例如「策略没信号」「同一策略监控多标的没独立运行」「委托被拒」）。",
+                ]
+                z.writestr("README.txt", "\r\n".join(readme))
+                for arc, p, tail in items:
+                    if tail:
+                        with open(p, encoding="utf-8", errors="replace") as f:
+                            lines = f.readlines()[-tail:]
+                        z.writestr(arc, "".join(lines))
+                    else:
+                        z.write(p, arc)
+            QApplication.clipboard().setText(zip_path)
+            self.status.setText("✅ 已导出 %d 个文件 → %s（路径已复制）" % (len(items), zip_path))
+            self.log.appendPlainText("导出完成：%s" % zip_path)
+            self.log.appendPlainText("内容：QMT 三类日志尾部 %d 行 + WBO/WBO_Meta 源码 + 桥接快照"
+                                     % TAIL)
+            self.log.appendPlainText("把该 zip 发 deepseek 即可定位策略问题；路径已复制到剪贴板。")
+        except Exception as e:  # noqa: BLE001
+            self.status.setText("导出失败：%s" % e)
 
 
 # ══════════════════════════ ⑤ 终端命令（下拉式，2026-12-06） ══════════════════════════
