@@ -1994,3 +1994,20 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   `complete_closed_loop` / `dip_buy_deep`。假孤儿 = `wbo_short`（代码直接 import）、
   `phase_long_*`（`phase_%s_%s` 动态拼）。中线 `mid_term_usecase`、长线 `phase_long_{stake}`、
   基金 `etf_*`（`fund_etf/etf_publish.py` 独立链）都在用。
+
+## 2026-12-07（深夜三）短T出场执行 + 孤儿复核修正
+
+- **短T出场真正执行**（`smalltools/live/short_t_exit.py` 新）：
+  `+1%卖⅓ / +3%再卖⅓ / −3%清仓 / 已卖后自高点回撤1.5%清剩余`；
+  豁免锁仓（`note` 含锁仓/核心 或 `core=True`）。状态复用 `wave_sold_ratio`/`wave_peak`
+  （`merge_into_view` 会保留，QMT 回写持仓不抹状态）；qty 不本地改，成交后由 QMT 回写。
+  价格源：实时 `rt_quote` → 失败回落 K 线末根（标注 `price_src=last_close`）。
+  `--apply` 走 `trade_gateway`（默认 dry_run，`--live` 才真实卖出）。
+  实测：588170 硬止损 −3.3% → SELL_ALL；002685 +1.12% → 第一档卖⅓；000158 +0.94% → HOLD。
+- **孤儿复核修正（推翻上一轮结论）**：用「PC py 字面量」判孤儿是错的，APK 大量按
+  usecase id / 节点注册直接跑：
+  · `signal_ttrade` / `signal_unwind` → APK `HoldingsMergedFragment.kt` 直接 run
+  · `complete_closed_loop` → APK `StockSelectionSystemFragment.kt`
+  · `phase_select` / `phase_short_*` / `phase_mid_*` → APK `UseCaseExecution.kt` 按 id 路由
+  · `inst_holding` / `board_pos_gate` → APK 有对应 Kotlin 节点并注册
+  → **这些都**不是真孤儿，不能删。唯一可疑：`dip_buy_deep`（只有自己的 XML，无任何入口引用）。
