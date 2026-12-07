@@ -1851,3 +1851,10 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   FormulaOutput/Formula 两类日志的 POLL_ORDERS→SUBMIT→PASSORDER→DEAL 计数，
   变化即输出并落 `output/qmt_order_watch_YYYYMMDD.log`。用法：
   `python smalltools/qmt/qmt_order_watch.py --minutes 80 --interval 20`。
+- `smalltools/push/push_bundle.py`：`publish_push_bundle()` 挂钩 `_maybe_auto_orders()`，
+  候选包更新即自动生成 QMT 模拟订单（`AUTO_ORDERS_ON_PUSH=0` 可关；`qmt_live_sync` 不触发）。
+- `smalltools/live/auto_orders.py`：fills 去重改为**仅当日**回执，修复跨日环形缓冲
+  导致同代码永久跳过的问题。
+- `smalltools/qmt/qmt_inner_config.py` / `qmt_order_keepalive.py`：原子写对 WinError 5
+  重试 6 次；keepalive 连续失败 5 次才停，避免 QMT 同时写 orders.json 时误停保活。
+- 结论与复现见手册 §155.7，机器副本 `data/_stats/auto_order_hook_20261207.json`。

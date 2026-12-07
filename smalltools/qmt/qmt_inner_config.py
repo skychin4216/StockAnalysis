@@ -52,7 +52,18 @@ def _atomic_write(path, obj):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(obj, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)
+        # 2026-12-07：QMT 策略进程也在写 orders.json，Windows 上目标被占用时
+        # os.replace 会瞬发 WinError 5；重试 6 次（累计 ~3s）而不是让心跳续期整体失败。
+        last = None
+        for _i in range(6):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError as e:
+                last = e
+                time.sleep(0.2 * (_i + 1))
+        if last is not None:
+            raise last
     except Exception:  # noqa: BLE001
         if os.path.exists(tmp):
             os.remove(tmp)

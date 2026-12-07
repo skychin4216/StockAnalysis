@@ -227,13 +227,20 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
     _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线').strip() or '短线'
     allowed_periods = {x.strip() for x in _periods.split(',') if x.strip()}
     fills = _load(FILLS, {})
-    sent = set()
-    for r in (fills.get('fills') or []):
-        c = str(r.get('code') or r.get('symbol') or '')
-        if c and r.get('status') in ('SENT','FILLED','ACCEPTED'):
-            sent.add(c.replace('.SH','').replace('.SZ',''))
     state = _load(STATE, {})
     today = time.strftime('%Y-%m-%d')
+    sent = set()
+    # 2026-12-07 修复：fills.json 是 500 条环形缓冲，跨日 SENT 会把同一批代码
+    # 永久判成「已下单」（今日候选恰好与 12-06 的 5 只重合 → 自动推单恒为 0）。
+    # 只按「当日」回执去重；状态文件本身已按 date 跨日重置。
+    for r in (fills.get('fills') or []):
+        c = str(r.get('code') or r.get('symbol') or '')
+        ts = str(r.get('ts') or '')
+        if not c or r.get('status') not in ('SENT', 'FILLED', 'ACCEPTED'):
+            continue
+        if ts[:10] and ts[:10] != today:
+            continue
+        sent.add(c.replace('.SH', '').replace('.SZ', ''))
     if state.get('date') != today:
         state = {'date': today, 'sent': []}
     sent.update(state.get('sent') or [])

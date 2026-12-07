@@ -1,0 +1,44 @@
+{
+ "ts": "2026-12-07 12:28:24",
+ "name": "自动推单挂到推送出口 + 跨日去重/文件占用修复",
+ "cmd": "python smalltools/qmt/qmt_force_select.py --preview; python -c \"from push.push_bundle import publish_push_bundle; publish_push_bundle('auto_hook_test2', force=True)\"",
+ "n": 5,
+ "window": "2026-12-07 12:20~12:30",
+ "rows": [
+  {
+   "item": "根因1",
+   "detail": "原仅 publish_candidates._do_round 调 auto_orders.generate；今日 rounds={} 从未触发"
+  },
+  {
+   "item": "根因2",
+   "detail": "fills.json 是500条环形缓冲，12-06 的5笔SENT被当成永久已下单 → generate() 恒返回0"
+  },
+  {
+   "item": "修复",
+   "detail": "push_bundle.publish_push_bundle 统一出口调 _maybe_auto_orders；当日回执才去重；AUTO_ORDERS_ON_PUSH=0 可关"
+  },
+  {
+   "item": "实测",
+   "orders_updated": "2026-12-07 12:25:22",
+   "new_orders": 5,
+   "unconsumed": 5,
+   "qmt_codes": [
+    "600048",
+    "600150",
+    "600436",
+    "600703",
+    "600938"
+   ]
+  },
+  {
+   "item": "文件占用",
+   "detail": "WinError 5 os.replace 重试6次；keepalive 连续失败5次才停（实测 ATOMIC_RETRY_OK calls=3）"
+  },
+  {
+   "item": "待观察",
+   "detail": "QMT 侧仍未 PASSORDER/DEAL；模型交易有2个WBO实例需用户手动停一个"
+  }
+ ],
+ "conclusion": "候选包更新后自动生成模拟订单，已不再依赖手工 --push；心跳随写单自动续期。",
+ "limits": "QMT 轮询实测70~140s，需等下一轮才见 PASSORDER；2个WBO下单实例有重复消费风险，PC侧无法停运行中策略。"
+}

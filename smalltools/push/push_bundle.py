@@ -530,6 +530,30 @@ def _stable_sig(doc):
     return hashlib.sha256(raw).hexdigest()
 
 
+def _maybe_auto_orders(doc, reason):
+    """候选包更新后自动生成 QMT 模拟订单（2026-12-07）。
+
+    此前只有 `publish_candidates._do_round()` 调 `auto_orders.generate()`，
+    一旦盘段首刷失败（子进程 exit=5）就没有轮次、永远不推单。
+    挂到统一发布出口后，任何非 qmt_live_sync 的候选更新都会触发；
+    auto_orders 内部有交易时段闸/当日 asof/同码去重，不会重复下单。
+    """
+    if os.environ.get('AUTO_ORDERS_ON_PUSH', '1').strip().lower() in ('0', 'false', 'no', 'off'):
+        return
+    if reason == 'qmt_live_sync':
+        return
+    rows = ((doc.get('items') or {}).get('picks') or {}).get('rows') or []
+    if not rows:
+        return
+    try:
+        from live import auto_orders as AO
+        n = AO.generate()
+        if n:
+            print('[auto_orders] 推送出口自动生成 %d 笔模拟订单' % n, flush=True)
+    except Exception as e:  # noqa: BLE001
+        print('[auto_orders] 推送出口跳过: %s' % str(e)[:120], flush=True)
+
+
 def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
     """push_latest 唯一发布出口：重建 → 内容指纹去重 → 单次 PUT。
 
@@ -619,6 +643,9 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
                     json.dump(doc, _f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-07：候选包一旦更新就自动生成 QMT 模拟订单（交易时段内）。
+    # 放在去重前：即使内容指纹未变，auto_orders 自身按日/按代码去重，重复调用无副作用。
+    _maybe_auto_orders(doc, reason)
     sig = _stable_sig(doc)
     state = _load_push_state()
     now = time.time()

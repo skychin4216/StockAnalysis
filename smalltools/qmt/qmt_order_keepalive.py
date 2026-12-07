@@ -132,7 +132,16 @@ def keep_orders_alive(seconds=KEEPALIVE_SEC, interval=KEEPALIVE_INTERVAL, since_
         try:
             ok = QC.refresh_orders_meta()
         except Exception as e:
-            print('[keepalive] 续签异常：%s' % e, flush=True)
+            # 文件占用/瞬时 IO 错误不立即停保活（QMT 与 PC 同时写 orders.json）。
+            consecutive_fail = globals().get('_consecutive_fail', 0) + 1
+            globals()['_consecutive_fail'] = consecutive_fail
+            print('[keepalive] 续签异常(%d/5)：%s' % (consecutive_fail, str(e)[:100]), flush=True)
+            if consecutive_fail >= 5:
+                print('[keepalive] ❌ 连续 5 次续签失败，停止保活。', flush=True)
+                break
+            time.sleep(interval)
+            continue
+        globals()['_consecutive_fail'] = 0
         if not ok:
             print('[keepalive] ❌ 续签失败（总闸/账号/心跳被关或 orders.meta.live=False），停止保活。',
                   flush=True)
