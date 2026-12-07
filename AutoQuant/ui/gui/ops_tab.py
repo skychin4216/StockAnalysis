@@ -25,8 +25,8 @@ import shlex
 from PyQt5.QtCore import QProcess, QProcessEnvironment
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit,
-                             QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
-                             QVBoxLayout, QWidget)
+                             QMessageBox, QPlainTextEdit, QPushButton, QSpinBox,
+                             QTabWidget, QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
 
@@ -582,6 +582,18 @@ QMT_COMMANDS = [
           "python smalltools/qmt/qmt_instance_ctl.py --stop-only --apply",
           "不自动拉起，需手工启动 QMT"),
      ]},
+    {"group": "⑧ 清空与重置", "label": "清空今日选股记录", "script": None,
+     "action": "clear_today_picks",
+     "desc": "只清**今天**的候选与台账，历史台账不动；改前自动备份到 tmp/pick_reset_<时间>/。"
+             "范围 = push_latest 候选 + pick_round_ledger 今日行 + round_tables 今日 CSV。"
+             "点「执行」会先弹确认框。",
+     "funcs": [("清空今日选股记录", [], "只清选股侧，保留 QMT 信号")]},
+    {"group": "⑧ 清空与重置", "label": "清空今日 QMT 信号", "script": None,
+     "action": "clear_qmt_signals",
+     "desc": "清 orders 未消费单 + fills 今日 SENT/DEAL + 模拟持仓 + 当日去重记录"
+             "（BLOCKED 诊断默认保留，--all-fills 才清）；同时清今日选股记录。"
+             "改前自动备份到 tmp/pick_reset_<时间>/。点「执行」会先弹确认框。",
+     "funcs": [("清空今日选股+QMT信号", [], "选股侧 + orders/fills/模拟持仓")]},
 ]
 
 
@@ -696,6 +708,29 @@ class QmtPanel(_DropdownPanel):
             self.log.appendPlainText("把该 zip 发 deepseek 即可定位策略问题；路径已复制到剪贴板。")
         except Exception as e:  # noqa: BLE001
             self.status.setText("导出失败：%s" % e)
+
+    def clear_today_picks(self):
+        """清空今日选股记录（2026-12-07 用户需求，破坏性操作先确认）。"""
+        self._confirm_clear(
+            "清空今日选股记录",
+            "只清**今天**的候选与轮次台账（push_latest 候选 / pick_round_ledger 今日行 / "
+            "round_tables 今日 CSV），历史台账不动。\n改前自动备份到 tmp/pick_reset_<时间>/。",
+            ["--apply"], "清空今日选股记录")
+
+    def clear_qmt_signals(self):
+        """清空今日 QMT 信号（orders 未消费单 / fills 今日有效回执 / 模拟持仓 / 去重 state）。"""
+        self._confirm_clear(
+            "清空今日 QMT 信号",
+            "清 orders 未消费单 + fills 今日 SENT/DEAL + 模拟持仓 + 当日去重记录"
+            "（BLOCKED 诊断默认保留），同时清今日选股记录。\n"
+            "改前自动备份到 tmp/pick_reset_<时间>/。",
+            ["--apply", "--qmt"], "清空今日 QMT 信号")
+
+    def _confirm_clear(self, title, msg, args, label):
+        r = QMessageBox.question(self, title, msg + "\n\n确定继续？",
+                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r == QMessageBox.Yes:
+            self.run("pick/pick_reset.py", args, label)
 
 
 # ══════════════════════════ ⑤ 终端命令（下拉式，2026-12-06） ══════════════════════════

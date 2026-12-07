@@ -263,6 +263,9 @@ def merge_into_view(log=None):
                 continue
             _ow = old_wave.get(c6) or {}
             _avg = float(p.get("avg") or 0.0)
+            # 2026-12-07：可转债（110/111/113/118/123/127/128）是 T+0 可当日回转，
+            # A 股是 T+1；can_use 必须原样带上，否则下游做T/回转会误判可卖数量。
+            _is_cb = c6.startswith(("110", "111", "113", "118", "123", "127", "128"))
             _item = {
                 "code": c6, "name": p.get("name") or c6,
                 "secid": p.get("secid") or ("sh" + c6 if c6[0] in "69" else "sz" + c6),
@@ -270,6 +273,11 @@ def merge_into_view(log=None):
                 # 2026-12-07：下游两套字段都在读（position_diag/holdings_mgmt 读 cost，
                 # holdings_daily_mail/stop_order 读 avg），旧版只写 avg → cost 恒空。
                 "cost": (_avg or None), "avg": _avg, "avg_buy_price": _avg,
+                # 成本缺失必须显式标记：否则盈亏会被静默算成 0（假 0 比空更危险）
+                "cost_missing": (_avg <= 0),
+                "can_use": int(p.get("can_use") or 0),
+                "available_mode": "T+0" if _is_cb else "T+1",
+                "t0_ready": bool(_is_cb),
                 "path": "", "sector": "", "note": p.get("note") or "QMT实盘持仓",
                 "thresholds": [], "account": ACCOUNT_ID,
             }

@@ -1948,3 +1948,28 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   （`PUBLISH_PREP_TIMEOUT`）。
 - 仍待处理：`_trim_advice.json` / `t_plan_advice.json` 仍是直接 `open("w")`（派生文件，
   丢了可重建）；QMT 里跑的仍是 `v20261207a`，需重新粘贴 `v20261207b` 才有双实例 CAS。
+
+## 2026-12-07（深夜）策略信号统计 / 持仓三源去重 / 清空接口
+
+- **exe 统计页新增两子页**（`AutoQuant/ui/gui/stats_tab.py`）：
+  · `策略信号效率`：读 `data/stats/pick_accuracy_real.json`，D+1/3/5/10 合格率/胜率/
+    盈亏比/均值 + APK 订单 + 分月表；「▶ 重新计算」直接跑 `pick_accuracy_real.py`。
+  · `QMT持仓统计`：读 `_holdings.json`，展示数量/可用/可用口径(T+1|T+0)/成本/
+    成本缺失/同码多账户，下方按 code 去重汇总。
+- **`assess_portfolio` 按 code 合并**：同 code 多账户不再重复计入仓位与集中度；
+  成本缺失的票**计入市值但不计入盈亏分母**，并输出「成本缺失 N 只…盈亏不是 0」。
+  单测：同码两账户 + 1 只无成本 → n=3、total_mv 10900、pnl −12.1%、cost_missing=1。
+- **持仓字段**（`qmt_live.merge_into_view`）：新增 `cost_missing`、`can_use`、
+  `available_mode`(T+1/T+0)、`t0_ready`（110/111/113/118/123/127/128 视为可转债 T+0）。
+  `position_diag.text()` 成本缺失时显示「⚠ 成本缺失…盈亏不可用」，不再静默跳过。
+- **`smalltools/pick/pick_reset.py`（新）**：清今日选股记录（push_latest.picks /
+  pick_round_ledger 今日行 / round_tables 今日 CSV）与 QMT 信号（orders 未消费 /
+  fills 今日 SENT/DEAL / sim_positions / auto_orders state），改前全量备份
+  `tmp/pick_reset_<ts>/`；`--dry` 预览、`--apply` 执行、`--qmt` 连 QMT 一起清。
+  实测预览：清 5 行候选 / 删 6 行轮次 / 删 6 条 fills / 重置 1 只 state。
+- **exe QMT 页「⑧ 清空与重置」**：`clear_today_picks` / `clear_qmt_signals` 两个 action，
+  执行前弹确认框。
+- **`auto_orders_config.json` max_orders 恢复 5**；选股侧由 `WBO_RES_REQUIRE=1` 保证只出共振票。
+- **统计基线**（2026-09-08~12-07，去重 375 只）：D+5 合格率 33.3%/胜率 28.0%/
+  盈亏比 0.90/均值 −2.2%；D+1 盈亏比 1.43 但胜率 17.6%；APK 精选 11 笔
+  D+5 合格率 77.8%/盈亏比 0.66。

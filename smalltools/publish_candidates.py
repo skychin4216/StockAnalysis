@@ -633,36 +633,57 @@ def assess_portfolio(pos_advice, max_single=0.30, top2_max=0.55, stop_pct=-8.0):
     分母 = 持仓总市值(现价)。至少 1 只有效持仓才计算。
     返回 {n, total_mv, pnl_pct, alerts:[...]}，无效返回 {}。
     """
-    valid = [p for p in (pos_advice or [])
-             if (p.get("qty") or 0) > 0 and (p.get("avg_buy_price") or 0) > 0
-             and (p.get("current_price") or 0) > 0]
-    if not valid:
+    # 2026-12-07：① 同 code 多账户 → 按 code 合并，避免组合仓位重复计算；
+    # ② 成本缺失不再直接剔除（旧版 `avg_buy_price>0` 会把该票从组合里凭空抹掉），
+    #    改为「计入市值/集中度，但不计入盈亏分母」，并单独提示，避免盈亏假 0。
+    agg = {}
+    for p in (pos_advice or []):
+        q = float(p.get("qty") or 0)
+        px = float(p.get("current_price") or 0)
+        if q <= 0 or px <= 0:
+            continue
+        c6 = str(p.get("code") or "")[-6:]
+        e = agg.setdefault(c6, {"qty": 0.0, "price": px, "p": p,
+                                "cost_qty": 0.0, "cost_sum": 0.0})
+        e["qty"] += q
+        a = float(p.get("avg_buy_price") or 0)
+        if a > 0:
+            e["cost_qty"] += q
+            e["cost_sum"] += q * a
+    if not agg:
         return {}
-    mv = [(float(p["qty"]) * float(p["current_price"]),
-           float(p["qty"]) * float(p["avg_buy_price"]), p) for p in valid]
-    total_mv = sum(m[0] for m in mv)
-    cost_mv = sum(m[1] for m in mv)
-    if total_mv <= 0 or cost_mv <= 0:
+    total_mv = sum(e["qty"] * e["price"] for e in agg.values())
+    cost_mv = sum(e["cost_sum"] for e in agg.values())
+    val_mv = sum(e["qty"] * e["price"] for e in agg.values() if e["cost_qty"] > 0)
+    no_cost = [e["p"].get("name") or c for c, e in agg.items() if e["cost_qty"] <= 0]
+    if total_mv <= 0:
         return {}
-    pnl_pct = round((total_mv / cost_mv - 1) * 100, 1)
-    ranked = sorted(mv, key=lambda m: -m[0])
+    pnl_ok = (val_mv > 0 and cost_mv > 0)
+    pnl_pct = round((val_mv / cost_mv - 1) * 100, 1) if pnl_ok else 0.0
+    ranked = sorted(((e["qty"] * e["price"], e) for e in agg.values()), key=lambda m: -m[0])
     alerts = []
     over = [r for r in ranked if r[0] / total_mv > max_single]
-    for cur_mv, _, p in over[:3]:
+    for cur_mv, e in over[:3]:
+        p = e["p"]
         ratio = cur_mv / total_mv
         alerts.append("🔴 %s(%s) 占持仓%.0f%% 超单票上限%d%% → 建议减至≤%d%%" % (
-            p["name"], p["code"], ratio * 100, max_single * 100, max_single * 100))
+            p.get("name") or "", str(p.get("code") or "")[-6:],
+            ratio * 100, max_single * 100, max_single * 100))
     if len(over) > 3:
         alerts.append("…另%d只超限" % (len(over) - 3))
     top2 = (ranked[0][0] + ranked[1][0]) if len(ranked) >= 2 else total_mv
-    if len(valid) >= 3 and top2 / total_mv > top2_max:
+    if len(agg) >= 3 and top2 / total_mv > top2_max:
         alerts.append("🟠 前2大持仓占%.0f%% 超集中度上限%d%% → 建议分散至≥3只" % (
             top2 / total_mv * 100, top2_max * 100))
-    if pnl_pct <= stop_pct:
+    if pnl_ok and pnl_pct <= stop_pct:
         alerts.append("🔻 组合整体浮亏%.1f%% 达整体止损%d%% → 建议降仓防守" % (
             pnl_pct, -stop_pct))
-    return {"n": len(valid), "total_mv": round(total_mv, 0),
-            "pnl_pct": pnl_pct, "alerts": alerts}
+    if no_cost:
+        alerts.append("⚠ 成本缺失 %d 只（%s），已计入仓位但不计入盈亏 —— 盈亏不是 0"
+                      % (len(no_cost), "、".join(no_cost[:4])))
+    return {"n": len(agg), "total_mv": round(total_mv, 0),
+            "pnl_pct": pnl_pct, "pnl_available": pnl_ok,
+            "cost_missing": len(no_cost), "alerts": alerts}
 
 
 # ── 2. 候选清单生成 ────────────────────────────────────────────────────

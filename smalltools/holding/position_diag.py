@@ -272,6 +272,10 @@ def text(d, with_solution=True):
     head = "🔎 %s(%s) %.2f" % (d["name"], d["code"][-6:], d["price"])
     if d.get("cost"):
         head += "｜成本 %.2f 浮亏 %+.1f%%" % (d["cost"], d["pnl_pct"])
+    else:
+        # 2026-12-07：成本缺失不能静默——旧版这里直接跳过，推送里看不出盈亏是
+        # 「没算」还是「真的是 0」，用户会误判。
+        head += "｜⚠ 成本缺失（QMT 未导出成本，盈亏不可用）"
     lines.append(head)
     lines.append("   形态：%s｜pos60 %.0f%%（60日 %.2f~%.2f，距高 %+.1f%%）"
                  % (d["trend"], d["pos60"], d["lo60"], d["hi60"], d["dist_hi60"]))

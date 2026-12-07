@@ -40,6 +40,8 @@ class StatsTab(QWidget):
         self.inner.addTab(self._build_bt(), "正确率基线")
         self.inner.addTab(self._build_scan(), "低位大阳线")
         self.inner.addTab(self._build_mid(), "中线选股回测")
+        self.inner.addTab(self._build_signal_eff(), "策略信号效率")
+        self.inner.addTab(self._build_qmt_pos(), "QMT持仓统计")
         lay.addWidget(self.inner)
         self.st_dir = py_runner.smalltools_dir()
         self.py = py_runner.python_exe()
@@ -47,6 +49,8 @@ class StatsTab(QWidget):
         self.reload_bt()
         self.reload_scan()
         self.reload_mid()
+        self.reload_signal_eff()
+        self.reload_qmt_pos()
 
     # ══════════════════════ 子页1：正确率基线 ══════════════════════
     def _build_bt(self):
@@ -440,3 +444,177 @@ class StatsTab(QWidget):
             "产物 data/_stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s"
             % (obj.get("anchors") or 0, obj.get("k") or 0,
                "含分状态汇总" if by_state else "旧产物无分状态（点「▶ 跑回测」重出）"))
+
+    # ══════════════════════ 子页4：策略信号效率（2026-12-07 用户需求） ══════════════════════
+    def _build_signal_eff(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+        top = QHBoxLayout()
+        self.se_status = QLabel("读 data/stats/pick_accuracy_real.json")
+        self.se_status.setStyleSheet("color:#666;")
+        top.addWidget(self.se_status, 1)
+        self.se_reload = QPushButton("重载")
+        self.se_reload.clicked.connect(self.reload_signal_eff)
+        top.addWidget(self.se_reload)
+        self.se_run = QPushButton("▶ 重新计算（实际推送票）")
+        self.se_run.clicked.connect(self.run_signal_eff)
+        top.addWidget(self.se_run)
+        v.addLayout(top)
+        self.se_table = QTableWidget(0, 6)
+        self.se_table.setHorizontalHeaderLabels(
+            ["周期", "n", "合格率%", "胜率%", "盈亏比", "均值%"])
+        self.se_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        v.addWidget(self.se_table, 3)
+        self.se_month = QTableWidget(0, 6)
+        self.se_month.setHorizontalHeaderLabels(
+            ["周期", "月份", "n", "合格率%", "盈亏比", "均值%"])
+        self.se_month.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        v.addWidget(self.se_month, 2)
+        self.se_log = QPlainTextEdit()
+        _f = QFont("Consolas")
+        _f.setPointSize(9)
+        self.se_log.setFont(_f)
+        self.se_log.setReadOnly(True)
+        self.se_log.setMaximumBlockCount(2000)
+        self.se_log.setPlaceholderText("重新计算的输出会显示在这里")
+        v.addWidget(self.se_log, 1)
+        self.se_proc = None
+        return w
+
+    def _se_cell(self, val, pct=False):
+        if val is None:
+            return QTableWidgetItem("")
+        if isinstance(val, float) and pct:
+            it = QTableWidgetItem("%+.2f" % val)
+            it.setForeground(_UP if val > 0 else (_DN if val < 0 else QColor("#333")))
+            return it
+        return QTableWidgetItem(str(val))
+
+    def reload_signal_eff(self):
+        path = os.path.join(self.data or "", "stats", "pick_accuracy_real.json")
+        if not os.path.isfile(path):
+            self.se_status.setText("未找到 %s（点「▶ 重新计算」生成）" % path)
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f) or {}
+        except Exception as e:  # noqa: BLE001
+            self.se_status.setText("解析失败: %r" % (e,))
+            return
+        p = d.get("pushed") or {}
+        win = d.get("window") or {}
+        self.se_status.setText(
+            "生成 %s｜窗口 %s ~ %s｜去重 %s 只｜口径 %s"
+            % (d.get("generated_at"), win.get("start"), win.get("end"),
+               p.get("unique_picks"), d.get("caliber")))
+        rows = []
+        for k, s in sorted((p.get("by_horizon") or {}).items()):
+            rows.append((k, s.get("n"), s.get("qual%"), s.get("win%"),
+                         s.get("pl"), s.get("avg")))
+        at = d.get("apk_orders") or {}
+        for k, s in sorted((at.get("by_horizon") or {}).items()):
+            rows.append(("APK " + k, s.get("n"), s.get("qual%"), s.get("win%"),
+                         s.get("pl"), s.get("avg")))
+        self.se_table.setRowCount(len(rows))
+        for r, tup in enumerate(rows):
+            for c, val in enumerate(tup):
+                self.se_table.setItem(r, c, self._se_cell(val, pct=(c == 5)))
+        mrows = []
+        for h in ("D+3", "D+5"):
+            for mon, s in sorted(((p.get("by_month") or {}).get(h) or {}).items()):
+                mrows.append((h, mon, s.get("n"), s.get("qual%"), s.get("pl"), s.get("avg")))
+        self.se_month.setRowCount(len(mrows))
+        for r, tup in enumerate(mrows):
+            for c, val in enumerate(tup):
+                self.se_month.setItem(r, c, self._se_cell(val, pct=(c == 5)))
+
+    def run_signal_eff(self):
+        if getattr(self, "se_proc", None) and self.se_proc.state() != QProcess.NotRunning:
+            self.se_log.appendPlainText("已有计算在跑，等它结束")
+            return
+        script = os.path.join(self.st_dir or "", "pick", "pick_accuracy_real.py")
+        self.se_proc = QProcess(self)
+        self.se_proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.se_proc.readyReadStandardOutput.connect(
+            lambda: self.se_log.appendPlainText(
+                bytes(self.se_proc.readAllStandardOutput()).decode("utf-8", "replace").strip()))
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert("PYTHONIOENCODING", "utf-8")
+        self.se_proc.setProcessEnvironment(env)
+        self.se_proc.finished.connect(self.reload_signal_eff)
+        self.se_proc.start(self.py or "python", [script])
+        self.se_status.setText("正在计算实际推送票的合格率/盈亏比…")
+
+    # ══════════════════════ 子页5：QMT 持仓统计（2026-12-07 用户需求） ══════════════════════
+    def _build_qmt_pos(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+        top = QHBoxLayout()
+        self.qm_status = QLabel("读 data/_holdings.json（含 QMT 真实持仓）")
+        self.qm_status.setStyleSheet("color:#666;")
+        top.addWidget(self.qm_status, 1)
+        self.qm_reload = QPushButton("重载")
+        self.qm_reload.clicked.connect(self.reload_qmt_pos)
+        top.addWidget(self.qm_reload)
+        v.addLayout(top)
+        self.qm_table = QTableWidget(0, 9)
+        self.qm_table.setHorizontalHeaderLabels(
+            ["代码", "名称", "账户", "数量", "可用", "可用口径", "成本", "成本缺失", "备注"])
+        self.qm_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.qm_table.horizontalHeader().setStretchLastSection(True)
+        v.addWidget(self.qm_table, 3)
+        self.qm_log = QPlainTextEdit()
+        _f2 = QFont("Consolas")
+        _f2.setPointSize(9)
+        self.qm_log.setFont(_f2)
+        self.qm_log.setReadOnly(True)
+        self.qm_log.setMaximumBlockCount(2000)
+        self.qm_log.setPlaceholderText("按 code 去重的组合汇总；同码多账户在这里核对")
+        v.addWidget(self.qm_log, 2)
+        return w
+
+    def reload_qmt_pos(self):
+        hp = os.path.join(self.data or "", "_holdings.json")
+        try:
+            with open(hp, encoding="utf-8") as f:
+                arr = json.load(f) or []
+        except Exception as e:  # noqa: BLE001
+            self.qm_status.setText("读持仓失败: %r" % (e,))
+            return
+        if not isinstance(arr, list):
+            arr = []
+        cnt = {}
+        for h in arr:
+            c6 = str(h.get("code") or "")[-6:]
+            cnt[c6] = cnt.get(c6, 0) + 1
+        self.qm_table.setRowCount(len(arr))
+        total, miss = {}, 0
+        for i, h in enumerate(arr):
+            c6 = str(h.get("code") or "")[-6:]
+            qty = int(h.get("qty") or 0)
+            cost = h.get("cost") or h.get("avg") or 0
+            can = int(h.get("can_use") or 0)
+            mode = h.get("available_mode") or ("T+0" if h.get("t0_ready") else "T+1")
+            total[c6] = total.get(c6, 0) + qty
+            if not cost:
+                miss += 1
+            note = "多账户持有" if cnt.get(c6, 0) > 1 else ""
+            vals = [c6, h.get("name") or "", h.get("account") or "", qty, can, mode,
+                    ("%.3f" % cost) if cost else "—",
+                    "是" if (h.get("cost_missing") or not cost) else "否", note]
+            for c, val in enumerate(vals):
+                it = QTableWidgetItem(str(val))
+                if c in (3, 4):
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.qm_table.setItem(i, c, it)
+        dup = [c for c, n in cnt.items() if n > 1]
+        self.qm_status.setText(
+            "持仓 %d 行｜去重后 %d 只｜成本缺失 %d 行｜同码多账户 %d 个%s"
+            % (len(arr), len(total), miss, len(dup),
+               ("（" + "、".join(dup[:6]) + "）") if dup else ""))
+        self.qm_log.setPlainText(
+            "组合汇总（按 code 去重合计，避免跨账户重复计算）：\n"
+            + "\n".join("%s 合计 %d 股" % (c, q) for c, q in sorted(total.items()))
+            + ("\n\n⚠ 成本缺失行盈亏按「不可用」处理，不是 0。" if miss else ""))
