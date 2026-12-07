@@ -276,6 +276,13 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     except Exception:
         pass
     c.sort(key=lambda x: (-x['score'], x['code']))
+    # 2026-12-07：龙头 L3 必须优先保留。旧版直接 `c[:max_items]`，主循环票
+    # （80 基础 + 共振埋伏20 + 深跌12 + 共振8 = 最高 120）会把 95 分的 L3 挤出前 5，
+    # 等于「龙头可直接到达订单生成」形同虚设。改为 L3 全保留在前，主循环票补足。
+    _leaders = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') == 'LEADER_L3']
+    if _leaders:
+        _rest = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') != 'LEADER_L3']
+        c = _leaders + _rest
     return c[:max_items]
 
 
