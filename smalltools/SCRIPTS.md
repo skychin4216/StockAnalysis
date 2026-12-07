@@ -2011,3 +2011,7 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   · `phase_select` / `phase_short_*` / `phase_mid_*` → APK `UseCaseExecution.kt` 按 id 路由
   · `inst_holding` / `board_pos_gate` → APK 有对应 Kotlin 节点并注册
   → **这些都**不是真孤儿，不能删。唯一可疑：`dip_buy_deep`（只有自己的 XML，无任何入口引用）。
+  **2026-12-08 结论**：`dip_buy_deep` 已于当日确认零引用后删除（归档 `data/_deleted_20261208/`）；
+  孤儿判定不再靠 grep 猜，改看自动生成的
+  `.codebuddy/skills/stock-arch-map/reference/USECASE_ENTRY_MAP.md`（全 38 个 usecase 逐条给
+  PC/AQ/APK/DAG 引用数 + 首个调用点 + 预留台账）。

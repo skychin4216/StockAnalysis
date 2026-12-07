@@ -1452,6 +1452,29 @@ def push_tplan(dry=False, log=None):
 # 故把整段 sleep 拆成 5 分钟一片，每片补一条心跳：既不改「一小时一轮」的业务
 # 节奏，又让健康探测有信号可依。
 HB_INTERVAL = 300
+# 2026-12-08 用户要求：短T出场挂进持仓管理，交易时段每 10 分钟跑一次。
+# 不提高本守护 1h 业务轮询节奏（会连带改推送/资金流频率），而是在两轮之间插入快循环。
+ST_INTERVAL = int(os.environ.get("SHORT_T_EXIT_INTERVAL", "600") or 600)
+
+
+def _short_t_exit_once(dry=False):
+    """短T出场（分批兑现/止损/防误卖豁免）。交易时段外不动；ETF 由 short_t_exit 内部跳过。
+
+    开关：`SHORT_T_EXIT_AUTO=report|on|off`（默认 on=按规则执行，真正卖出仍需 TRADE_LIVE=1）。
+    """
+    mode = str(os.environ.get("SHORT_T_EXIT_AUTO", "on")).strip().lower()
+    if mode in ("0", "off", "false", "no"):
+        return
+    try:
+        if not in_trading_time():
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from live import short_t_exit as _STE
+        _STE.run(apply=(not dry), live=(str(os.environ.get("TRADE_LIVE", "0")).strip() == "1"))
+    except Exception as e:  # noqa: BLE001
+        print("[短T出场] 失败: %s %s" % (type(e).__name__, e))
 
 
 def _sleep_with_heartbeat(total, hb=HB_INTERVAL):
@@ -1497,7 +1520,14 @@ def main():
                 run_once(force_push=args.force, dry=args.dry)
             except Exception as e:
                 print("轮询异常:", type(e).__name__, e)
-            _sleep_with_heartbeat(args.interval)
+            # 短T出场：交易时段内每 ST_INTERVAL（默认10分钟）一次
+            _short_t_exit_once(dry=args.dry)
+            left = args.interval
+            while left > 0:
+                step = min(ST_INTERVAL, left)
+                _sleep_with_heartbeat(step)
+                left -= step
+                _short_t_exit_once(dry=args.dry)
     else:
         return run_once(force_push=args.force, dry=args.dry)
 

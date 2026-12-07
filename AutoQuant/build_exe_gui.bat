@@ -18,6 +18,7 @@ python -m PyInstaller --onefile --noconfirm --noconsole ^
   --hidden-import ui.agent_tools ^
   --hidden-import ui.agent_loop ^
   --hidden-import ui.gui.agent_tab ^
+  --collect-submodules ui.gui ^
   --hidden-import smalltools.cos_utils ^
   --hidden-import smalltools.cloud_download ^
   --hidden-import smalltools.cloud_upload_params ^

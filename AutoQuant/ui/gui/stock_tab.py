@@ -11,6 +11,7 @@ K线图 = 蜡烛 + MA5/10/20 叠加（matplotlib 自绘），X 轴做 ~6 个刻�
 import os
 import re
 import sys
+import json
 
 # 2026-11-05 启动提速：pandas/numpy/matplotlib 全部改成惰性 —— 本页只在主窗口出现后的
 # phase2 才构造，但模块级 import 会连带 1.2s（pandas+numpy）+ matplotlib 一堆 .pyd。
@@ -63,13 +64,75 @@ def _load_kline(path, tail: int = 250):
     return df.tail(tail).reset_index(drop=True)
 
 
+def _has_cjk(s):
+    return bool(re.search(r'[\u4e00-\u9fff]', str(s or '')))
+
+
+_ALIAS = {
+    "INDEX.SH": "上证指数", "INDEX_CYB": "创业板指", "INDEX_KC50": "科创50",
+    "INDEX_HS300": "沪深300", "INDEX_DIV": "红利指数",
+    "macro_gold": "黄金", "macro_wti": "WTI原油", "macro_spx": "标普500",
+    "macro_nasdaq": "纳指", "macro_kospi": "韩国KOSPI",
+}
+
+
 def _name_from_filename(fname: str) -> str:
-    """600519.SH_贵州茅台-白酒龙头.csv → 贵州茅台；无下划线时用文件主干。"""
+    """600519.SH_贵州茅台-白酒龙头.csv → 贵州茅台。
+
+    2026-12-08 修 bug：cache 下的文件叫 `600519_SH.csv`，旧逻辑取 `_` 后半段 → 名称变成 "SH"/"SZ"，
+    所以「技术扫描 → 扫描股票池」整列没有股票名称。现在只接受含中文的名字，否则回退代码名表。
+    """
     base = fname[:-4]
     if '_' in base:
         rest = base.split('_', 1)[1]
-        return rest.split('-')[0]
-    return base
+        cand = rest.split('-')[0]
+        if _has_cjk(cand):
+            return cand
+        if _has_cjk(rest):                      # META_Meta-社交龙头(美股)
+            return re.split(r'[（(]', rest)[0]
+        return ''
+    return base if _has_cjk(base) else ''
+
+
+_NAME_MAP = None
+
+
+def _code_names_paths():
+    return [os.path.join(_DATA, '_code_names.json'),
+            os.path.join(_ROOT, '..', 'data', '_code_names.json'),
+            os.path.join(_ROOT, 'data', '_code_names.json')]
+
+
+def _name_map():
+    """代码 → 中文名（轻量表，由 smalltools/tools/code_names.py 从 kline_store 生成）。"""
+    global _NAME_MAP
+    if _NAME_MAP is not None:
+        return _NAME_MAP
+    _NAME_MAP = {}
+    for p in _code_names_paths():
+        try:
+            with open(os.path.normpath(p), encoding='utf-8') as f:
+                _NAME_MAP = json.load(f)
+            break
+        except (OSError, ValueError):
+            continue
+    return _NAME_MAP
+
+
+def _name_of(sym: str, fname: str = '') -> str:
+    """文件名优先（自建 csv 常带中文简称），否则查代码名表；再不行给指数/宏观别名。"""
+    nm = _name_from_filename(fname) if fname else ''
+    if nm:
+        return nm
+    if sym in _ALIAS:
+        return _ALIAS[sym]
+    m = re.match(r'^(\d{6})\.([A-Z]{2})$', str(sym or ''))
+    if m:
+        key = ('sh' if m.group(2) == 'SH' else 'sz') + m.group(1)
+        got = _name_map().get(key) or _name_map().get(m.group(1))
+        if got:
+            return str(got)
+    return ''
 
 
 def _symbol_from_filename(fname: str) -> str:
@@ -114,7 +177,7 @@ def scan_pool():
                 continue
             sym = _symbol_from_filename(fn)
             seen.add(sym)
-            items.append((sym, _name_from_filename(fn), df, p))
+            items.append((sym, _name_of(sym, fn), df, p))
     # 龙头/自选根目录兜底（cache 未覆盖的）
     if os.path.isdir(_DATA):
         for fn in sorted(os.listdir(_DATA)):
@@ -130,7 +193,7 @@ def scan_pool():
                     continue
             except Exception:  # noqa: BLE001
                 continue
-            items.append((sym, _name_from_filename(fn), df, p))
+            items.append((sym, _name_of(sym, fn), df, p))
     return items
 
 
@@ -388,6 +451,101 @@ class KlineDialog(QDialog):
 
 
 # ── 主页面 ──────────────────────────────────────────────────────────────
+class StockDetailDialog(QDialog):
+    """个股详情（2026-12-08，参考 APK StockDetailFragment 的核心指标卡）。
+
+    用户口径：exe「技术扫描 → 扫描股票池」点股票名称要能进详情页。exe 没有 APK 那套多卡页面，
+    这里给同等信息的单页：现价/涨跌 + 均线 + 位置(距60日高/低) + 动量(5/20/60日) +
+    振幅/量比 + 趋势标签，并可一键跳到 K线全景图。
+    """
+
+    def __init__(self, sym, name, df, parent=None):
+        super().__init__(parent)
+        self.sym, self.name, self.df = sym, name or '', df
+        self.setWindowTitle("股票详情 · %s %s" % (sym, self.name))
+        self.resize(520, 430)
+        self._build()
+
+    def _build(self):
+        c = np.asarray(self.df['close'].values, dtype=float)
+        h = np.asarray(self.df['high'].values, dtype=float)
+        l = np.asarray(self.df['low'].values, dtype=float)
+        v = np.asarray(self.df['volume'].values, dtype=float)
+        px = float(c[-1])
+        prev = float(c[-2]) if len(c) >= 2 else px
+        chg = (px / prev - 1) * 100 if prev else 0.0
+
+        def ret(n):
+            return (px / float(c[-n]) - 1) * 100 if len(c) >= n else float('nan')
+
+        def ma(n):
+            return float(c[-n:].mean()) if len(c) >= n else float('nan')
+
+        hi60 = float(h[-60:].max()) if len(h) >= 5 else float('nan')
+        lo60 = float(l[-60:].min()) if len(l) >= 5 else float('nan')
+        amp20 = float(np.mean((h[-20:] - l[-20:]) / np.maximum(c[-21:-1], 1e-9)) * 100) \
+            if len(c) >= 22 else float('nan')
+        vr = float(v[-1] / np.mean(v[-6:-1])) if len(v) >= 6 and np.mean(v[-6:-1]) > 0 else float('nan')
+
+        lay = QVBoxLayout(self)
+        head = QLabel("%s  %s" % (self.name or '（无名称）', self.sym))
+        head.setStyleSheet("font-size:16px;font-weight:bold;")
+        lay.addWidget(head)
+        price = QLabel("现价 %.2f  (%+.2f%%)   %s" % (px, chg, classify_trend(c)))
+        price.setStyleSheet(
+            "font-size:15px;font-weight:bold;color:%s;"
+            % ("#ef5350" if chg >= 0 else "#26a69a"))
+        lay.addWidget(price)
+
+        rows = [
+            ("均线", "MA5 %.2f · MA10 %.2f · MA20 %.2f · MA60 %.2f"
+             % (ma(5), ma(10), ma(20), ma(60))),
+            ("位置", "距60日高 %.1f%% · 距60日低 +%.1f%%"
+             % ((px / hi60 - 1) * 100 if hi60 else float('nan'),
+                (px / lo60 - 1) * 100 if lo60 else float('nan'))),
+            ("动量", "5日 %+.2f%% · 20日 %+.2f%% · 60日 %+.2f%%" % (ret(5), ret(20), ret(60))),
+            ("波动", "20日均振幅 %.2f%% · 量比 %.2f" % (amp20, vr)),
+            ("区间", "近60日 高 %.2f / 低 %.2f" % (hi60, lo60)),
+            ("数据", "%d 根日K（本地）" % len(c)),
+        ]
+        grid = QTableWidget(len(rows), 2)
+        grid.setHorizontalHeaderLabels(["维度", "数值"])
+        grid.verticalHeader().setVisible(False)
+        grid.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        grid.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        for i, (k, val) in enumerate(rows):
+            grid.setItem(i, 0, QTableWidgetItem(k))
+            grid.setItem(i, 1, QTableWidgetItem(val))
+        lay.addWidget(grid, 1)
+
+        btns = QHBoxLayout()
+        kbtn = QPushButton("📈 K线全景图")
+        kbtn.clicked.connect(self._open_kline)
+        btns.addWidget(kbtn)
+        cbtn = QPushButton("📋 复制代码")
+        cbtn.clicked.connect(
+            lambda: QApplication.clipboard().setText(self.sym.split('.')[0]))
+        btns.addWidget(cbtn)
+        btns.addStretch()
+        ok = QPushButton("关闭")
+        ok.clicked.connect(self.accept)
+        btns.addWidget(ok)
+        lay.addLayout(btns)
+
+        tip = QLabel("与 APK 详情页同口径的核心指标（本地日K，非实时行情）")
+        tip.setStyleSheet("color:#888;")
+        lay.addWidget(tip)
+
+    def _open_kline(self):
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            dlg = KlineDialog(self.df, "%s %s" % (self.sym, self.name), self)
+        finally:
+            QApplication.restoreOverrideCursor()
+        dlg.exec_()
+
+
 class _Worker(QThread):
     """通用后台执行器（2026-09-16 exe 卡顿修复）。
 
@@ -498,6 +656,9 @@ class StockTab(QWidget):
         self.trend_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.trend_table.cellDoubleClicked.connect(
             lambda r, c: self._open_kline(self._shown[r]))
+        # 2026-12-08 用户口径：点「名称」列进个股详情页（参考 APK）
+        self.trend_table.cellClicked.connect(
+            lambda r, c: self._open_detail(self._shown, r) if c == 1 else None)
         lay.addWidget(self.trend_table, 1)
         return w
 
@@ -553,7 +714,7 @@ class StockTab(QWidget):
         # 上升趋势在前，其余按20日涨幅
         self.trend_table.setRowCount(len(rows))
         for i, (sym, name, c, p5, p20, ma5, ma10, ma20, dist, tag) in enumerate(rows):
-            vals = [sym, name, "%.2f" % c, _fmt_pct(p5 * 100), _fmt_pct(p20 * 100),
+            vals = [sym, name or "—", "%.2f" % c, _fmt_pct(p5 * 100), _fmt_pct(p20 * 100),
                     "%.2f/%.2f/%.2f" % (ma5, ma10, ma20),
                     _fmt_pct(dist), tag]
             for col, v in enumerate(vals):
@@ -593,6 +754,8 @@ class StockTab(QWidget):
         self.pool_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.pool_table.cellDoubleClicked.connect(
             lambda r, c: self._open_kline(self._pool_shown[r]))
+        self.pool_table.cellClicked.connect(
+            lambda r, c: self._open_detail(self._pool_shown, r) if c == 1 else None)
         lay.addWidget(self.pool_table, 1)
         return w
 
@@ -625,7 +788,7 @@ class StockTab(QWidget):
             self.pool_table.setRowCount(len(rows))
             self._pool_shown = []
             for i, (sym, name, c, p5, p20, tag) in enumerate(rows):
-                vals = [sym, name, "%.2f" % c, _fmt_pct(p5 * 100), _fmt_pct(p20 * 100), tag]
+                vals = [sym, name or "—", "%.2f" % c, _fmt_pct(p5 * 100), _fmt_pct(p20 * 100), tag]
                 for col, v in enumerate(vals):
                     item = QTableWidgetItem(str(v))
                     if col == 5:
@@ -952,6 +1115,17 @@ class StockTab(QWidget):
         if not self._items:
             self.scan()
         return self._items
+
+    def _open_detail(self, shown, row):
+        """点「名称」列 → 个股详情页（2026-12-08 用户要求，参考 APK 详情页）。"""
+        try:
+            sym, name, _ = shown[row]
+        except (IndexError, TypeError, ValueError):
+            return
+        for s, n, df, _p in self._items:
+            if s == sym:
+                StockDetailDialog(sym, name or n, df, self).exec_()
+                return
 
     def _open_kline(self, entry):
         if not entry:

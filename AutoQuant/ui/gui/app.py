@@ -1327,23 +1327,10 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")
 
-        # 共振埋伏（2026-11-17，镜像 APK「雷达 → 共振埋伏」页）：
-        # 强共振表（当日≥3买共振无卖，可点列排序）+ 观察中区，数据源 data/picks/_resonance_ambush.json
-        try:
-            from ui.gui.resonance_ambush_tab import ResonanceAmbushTab
-            self.resonance_ambush_tab = ResonanceAmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
-            right_panel.addTab(self.resonance_ambush_tab, "共振埋伏")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 共振埋伏 tab 加载失败(不影响其它页): {_e}")
-
-        # 共振交易控制台（2026-11-18，PC exe 专属：仓位/持仓 + 可改资金参数 + 候选优选 + 三模式）
-        # APK 不真实下单，本页只在 PC/exe 出现。
-        try:
-            from ui.gui.resonance_trade_tab import ResonanceTradeTab
-            self.resonance_trade_tab = LazyTab(lambda: ResonanceTradeTab(), "共振交易")
-            right_panel.addTab(self.resonance_trade_tab, "共振交易")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 共振交易 tab 加载失败(不影响其它页): {_e}")
+        # 2026-12-08 用户口径：exe 不再单列「共振埋伏」「共振交易」两页 ——
+        # APK 已于 2026-11-16 把共振埋伏并入「雷达 TOP10」（共振≥3 为必要条件 + 共振列），
+        # 从未有独立的「共振交易」页。exe 的 UI 必须与 APK 一致，故两页移除
+        # （模块已归档 data/_deleted_20261208/）。
 
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
@@ -1405,11 +1392,12 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] Pipeline 编辑器 tab 加载失败(不影响其它页): {_e}")
 
-        # 统计与信号（惰性构造）
+        # 统计与信号（惰性构造；2026-12-08 改为静态 import 类 —— 原 `__import__` 动态写法
+        # 在 PyInstaller 冻结包里不可见，打包后报 no module named 'ui.gui.stats_tab'）
         try:
             from ui.gui.apk_layout import LazyTab
-            self.stats_tab = LazyTab(lambda: __import__(
-                'ui.gui.stats_tab', fromlist=['StatsTab']).StatsTab(), "统计与信号")
+            from ui.gui.stats_tab import StatsTab as _StatsTab
+            self.stats_tab = LazyTab(lambda: _StatsTab(), "统计与信号")
             right_panel.addTab(self.stats_tab, "统计与信号")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 统计与信号 tab 加载失败(不影响其它页): {_e}")
@@ -1424,11 +1412,12 @@ class MainWindow(QMainWindow):
         from ui.gui.daemon_center_tab import DaemonCenterTab
         self.daemon_center_tab = LazyTab(lambda: DaemonCenterTab(), "守护")
         right_panel.addTab(self.daemon_center_tab, "守护")
-        # QMT 全景监控（惰性构造）
+        # QMT 全景监控（惰性构造；2026-12-08 同样改静态 import，修冻结包 no module named
+        # 'ui.gui.qmt_monitor_tab' —— 用户实测 exe 报错）
         try:
             from ui.gui.apk_layout import LazyTab
-            self.qmt_monitor_tab = LazyTab(lambda: __import__(
-                'ui.gui.qmt_monitor_tab', fromlist=['QmtMonitorTab']).QmtMonitorTab(), "QMT监控")
+            from ui.gui.qmt_monitor_tab import QmtMonitorTab as _QmtMonitorTab
+            self.qmt_monitor_tab = LazyTab(lambda: _QmtMonitorTab(), "QMT监控")
             right_panel.addTab(self.qmt_monitor_tab, "QMT监控")
         except Exception as _e:
             print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
@@ -1513,11 +1502,15 @@ class MainWindow(QMainWindow):
 
         # 实盘监控（2026-10-27）：vnpy MainEngine 执行层监控——持仓/委托/成交/撤单。
         # 与「自动交易」互补：自动交易页管策略与模拟盘，本页管真实柜台执行结果。
-        # 未装 vnpy 或未配 data/_vnpy_cfg.json 时静默降级，不影响其它页。
+        # 2026-12-08 用户实测「本机没安装 vnpy」：冻结 exe 未内置 vnpy（vnpy_ctp 打不进 PyInstaller），
+        # 打包版直接不挂这一页（A 股实盘走「QMT 持仓/委托/成交」）；源码运行且装了 vnpy 时才出现。
         try:
-            from ui.gui.live_tab import LiveTab
-            self.live_tab = LazyTab(lambda: LiveTab(), "实盘监控")
-            right_panel.addTab(self.live_tab, "实盘监控")
+            from ui.gui.live_tab import LiveTab, vnpy_available
+            if getattr(sys, "frozen", False) and not vnpy_available():
+                print("[gui] 实盘监控 tab 跳过：冻结包未内置 vnpy（A股实盘用「QMT监控」）")
+            else:
+                self.live_tab = LazyTab(lambda: LiveTab(), "实盘监控")
+                right_panel.addTab(self.live_tab, "实盘监控")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 实盘监控 tab 加载失败(不影响其它页): {_e}")
 

@@ -47,6 +47,13 @@ ARMS = {
     "A4_any":        dict(guard="any"),
     "A5_trend_t2":   dict(guard="trend_up", take1=False),
     "A6_hold_all":   dict(guard="all"),
+    # 2026-12-08 持仓管理对照：纯持有到 N 日（无止损/无分档），检验「10日清仓闸/短T分档」是否划算
+    "A7_hold5":      dict(hold_only=5),
+    "A8_hold10":     dict(hold_only=10),
+    "A9_hold15":     dict(hold_only=15),
+    # 灾难止损版：持有到 N 日 + 只留 -6% 硬止损（不设分档/回撤），检验「宽止损」是否够用
+    "A10_hold5_s6":  dict(hold_only=5, hold_stop=-0.06),
+    "A11_hold10_s6": dict(hold_only=10, hold_stop=-0.06),
 }
 
 
@@ -114,6 +121,27 @@ def _simulate(row, e, arm, max_hold=15):
     if cost <= 0:
         return None
     stop_px = cost * (1 + STOP)
+    # 纯持有臂：信号次日买入后不动，第 N 日收盘卖出（持仓管理里「不设闸门」的对照）
+    # 可叠加 hold_stop（如 -0.06）：只留灾难止损，不做分档/回撤
+    if arm.get("hold_only"):
+        hold_stop = arm.get("hold_stop")
+        j_end = min(e + int(arm["hold_only"]), n) - 1
+        j = j_end
+        kind = "hold"
+        if hold_stop:
+            sp = cost * (1 + hold_stop)
+            for k in range(e, j_end + 1):
+                if l[k] <= sp:
+                    j, kind = k, "stop"
+                    break
+        px = (min(o[j], cost * (1 + hold_stop)) if kind == "stop" else c[j])
+        post_hi0 = 0.0
+        for k in range(j + 1, min(j + 6, n)):
+            post_hi0 = max(post_hi0, h[k])
+        return {"ret": px / cost - 1, "days": j - e + 1, "exit_idx": j, "exit_px": px,
+                "max_gain": max(h[e:j + 1]) / cost - 1,
+                "miss5": (post_hi0 / px - 1) if post_hi0 else 0.0,
+                "kinds": [kind]}
     peak = cost
     max_gain = 0.0
     stage = 0

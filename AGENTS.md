@@ -206,8 +206,16 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   工具 `smalltools/stock/stock_fundflow.py`（评分 + 缓存 data/_stock_fflow_YYYYMMDD.json）。
 - **埋伏板块**（2026-09-18 用户需求）：sector_ambush `topSectors=10`（动量榜）+ `inflowSectors=10`
   （东财板块主力净流入>0 降序）并集去重；etf 版 topSectors 5→10。
-- **做T低吸位置拐点闸**（2026-12-01）：`smalltools/t/t_position_gate.py`（PC 单一事实源）↔ APK
-  `strategy/trade/PositionGate.kt` 同式镜像；读数 BB%b/OBV5/SKDJ-J/RSI6/WR10，超买否决
+- **短线持仓出场（2026-12-08，挂 holdings_flow 每 10 分钟）**：`smalltools/live/short_t_exit.py`
+  `T_EXIT_MODE=hold5|partial|off`（默认 **hold5** = 持满 5 个交易日到点清仓 + −6% 灾难止损；
+  `partial` = 旧 +1%/+3% 分档 + −3% 止损 + 1.5% 回撤）。两窗口 A/B（3968 / 3069 笔）PF 0.98/1.21 → **1.25/1.57**，
+  均值 −0.02%/+0.22% → +0.63%/+1.08% → **「分档兑现」是负期望改造，不要再当默认**；止损从 −3% 放宽到 −6%
+  只损失 0.1~0.2pp 但保留灾难保护。ETF/LOF/可转债（代码 5/1/9 开头）直接跳过：不做短T、趋势持有
+  （用户原话「ETF 我们不是做超短线的」）。`T_EXIT_GUARD=report|on` 只标注强趋势/龙头，hold 模式下不叠加
+  （延长到 10 日尚无独立 A/B）。守护入口 `daemon/holdings_flow_daemon.py::_short_t_exit_once`
+  （`SHORT_T_EXIT_INTERVAL=600` 交易时段 10 分钟一次，`SHORT_T_EXIT_AUTO=on`，真卖出仍需 `TRADE_LIVE=1`）。
+  回测 `smalltools/bt/t_exit_guard_bt.py`，手册 §156/§156.1。
+- **做T低吸位置拐点闸**（2026-12-01）：`smalltools/t/t_position_gate.py`（PC 单一事实源）↔ APK  `strategy/trade/PositionGate.kt` 同式镜像；读数 BB%b/OBV5/SKDJ-J/RSI6/WR10，超买否决
   `%b>0.85 或 J>100 或 RSI6>80`，波谷确认 `%b≤0.30 且 J<20 且 RSI6<35 且 WR10>70`。
   开关 `POSITION_GATE=report(默认,只记读数)\|on(超买 T_BUY→HOLD,置信×0.5)\|off`。
   全量 A/B（603 笔）：超买组 fwd10 −2.38%/胜37% vs 放行 −0.73%/胜44%，方向支持减亏但幅度小，

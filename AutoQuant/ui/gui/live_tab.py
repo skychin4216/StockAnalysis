@@ -32,6 +32,15 @@ if SMALLTOOLS not in sys.path:
     sys.path.insert(0, SMALLTOOLS)
 
 
+def vnpy_available():
+    """模块级探测（供 app.py 决定要不要挂这一页）：vnpy 是否可用（未装不影响其它功能）。"""
+    try:
+        from live.vnpy_broker import available
+        return bool(available())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 class _ConnectWorker(QThread):
     done = pyqtSignal(bool, str)
 
@@ -128,6 +137,30 @@ class LiveTab(QWidget):
             '"交易服务器":"tcp://...","行情服务器":"tcp://...","产品名称":"","授权编码":""}}\n'
             "· 本页只做执行层监控；选股/建仓策略在「自动交易」页。")
         root.addWidget(self.log)
+
+        # 2026-12-08 用户实测「本机没安装 vnpy」：不再等用户点「连接」才弹窗，
+        # 进页直接给出常驻提示并禁用连接钮（A 股实盘走 QMT，不需要 vnpy）。
+        if not self._vnpy_available():
+            self.connect_btn.setEnabled(False)
+            self.status.setText("状态：未安装 vnpy（本页暂不可用）")
+            self.status.setStyleSheet(
+                "background:#3a2f12;color:#f0c36d;border-radius:6px;padding:8px;")
+            banner = QLabel(
+                "⚠ 本机未安装 vnpy —— 本页只服务**期货 CTP 柜台**。A 股实盘请用"
+                "「自动交易 → QMT 持仓/委托/成交」。如需启用本页：\n"
+                "pip install vnpy vnpy_ctp，然后在 AutoQuant/data/_vnpy_cfg.json 填账户信息，重启 exe。")
+            banner.setWordWrap(True)
+            banner.setStyleSheet(
+                "background:#1e2530;color:#c9d4e2;border-left:3px solid #f0c36d;padding:8px;")
+            idx = root.indexOf(self.status)
+            root.insertWidget(idx + 1, banner)
+
+    def _vnpy_available(self):
+        try:
+            from live.vnpy_broker import available
+            return bool(available())
+        except Exception:  # noqa: BLE001
+            return False
 
     def _make_table(self, headers):
         t = QTableWidget(0, len(headers))

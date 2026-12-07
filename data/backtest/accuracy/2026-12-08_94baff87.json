@@ -1,0 +1,51 @@
+{
+ "ts": "2026-12-08T03:17:53",
+ "source": "usecase",
+ "engine_fp": "94baff877defbf39",
+ "window": {
+  "start": "2015-01-01",
+  "end": "2026-12-07",
+  "step": 3,
+  "anchor": "month"
+ },
+ "anchors": 48,
+ "with_common": false,
+ "agent_score": "off",
+ "fund_rule": "中线",
+ "fund_signal": "base",
+ "types": {
+  "短线": {
+   "n": 183,
+   "wr": 47.5,
+   "avg": 0.58,
+   "pf": 1.33,
+   "cum": 106.97,
+   "mdd": -48.89
+  },
+  "中线": {
+   "n": 35,
+   "wr": 65.7,
+   "avg": 6.83,
+   "pf": 2.62,
+   "cum": 239.05,
+   "mdd": -69.58
+  },
+  "长线": {
+   "n": 57,
+   "wr": 89.5,
+   "avg": 15.99,
+   "pf": 21.54,
+   "cum": 911.65,
+   "mdd": -11.28
+  },
+  "基金": {
+   "n": 13,
+   "wr": 38.5,
+   "avg": 2.26,
+   "pf": 1.42,
+   "cum": 29.44,
+   "mdd": -39.47
+  }
+ },
+ "elapsed_s": 5011.6
+}

@@ -1,6 +1,6 @@
 # Pipeline 与 usecase 全景（自动生成，勿手改）
 
-重跑：python smalltools/_arch_map.py
+重跑：python smalltools/arch/arch_map.py
 
 ## usecase（入口，被 UI 调用）
 
@@ -10,7 +10,6 @@
 | common_usecase.xml | 2 | market_rotation_pipeline.xml, stock_picking_common_pipeline.xml |
 | complete_closed_loop_usecase.xml | 10 | market_rotation_pipeline.xml, stock_picking_common_pipeline.xml, wbo_short_pipeline.xml, ai_filter_pipeline.xml, short_term_bullish_pipeline.xml, short_term_oscillation_pipeline.xml, short_term_bearish_pipeline.xml, mid_term_bullish_pipeline.xml, mid_term_oscillation_pipeline.xml, mid_term_bearish_pipeline.xml |
 | control_identify_usecase.xml | 1 | control_identify_pipeline.xml |
-| dip_buy_deep_usecase.xml | 1 | dip_buy_deep_pipeline.xml |
 | dip_buy_usecase.xml | 2 | phase_a_prior_pipeline.xml, dip_buy_pipeline.xml |
 | dividend_watch_usecase.xml | 2 | phase_a_prior_pipeline.xml, dividend_watch_pipeline.xml |
 | etf_dip_usecase.xml | 1 | etf_dip_pipeline.xml |
@@ -57,7 +56,6 @@
 | board_pos_gate_pipeline.xml | 2 | 1 | board_pos_gate_usecase.xml |
 | control_identify_pipeline.xml | 2 | 1 | control_identify_usecase.xml |
 | data_prep_pipeline.xml | 2 | 1 | **未引用** |
-| dip_buy_deep_pipeline.xml | 4 | 3 | dip_buy_deep_usecase.xml |
 | dip_buy_pipeline.xml | 5 | 3 | dip_buy_usecase.xml |
 | dividend_watch_pipeline.xml | 3 | 2 | dividend_watch_usecase.xml |
 | etf_dip_pipeline.xml | 7 | 5 | etf_dip_usecase.xml |
@@ -84,9 +82,9 @@
 | real_holding_pipeline.xml | 10 | 12 | real_holding_usecase.xml |
 | sector_ambush_cyclical_pipeline.xml | 1 | 0 | sector_ambush_cyclical_usecase.xml |
 | sector_ambush_hot_pipeline.xml | 1 | 0 | sector_ambush_hot_usecase.xml |
-| short_term_bearish_pipeline.xml | 3 | 2 | complete_closed_loop_usecase.xml, short_term_period_usecase.xml, short_term_usecase.xml |
-| short_term_bullish_pipeline.xml | 3 | 2 | complete_closed_loop_usecase.xml, short_term_period_usecase.xml, short_term_usecase.xml |
-| short_term_oscillation_pipeline.xml | 3 | 2 | complete_closed_loop_usecase.xml, short_term_period_usecase.xml, short_term_usecase.xml |
+| short_term_bearish_pipeline.xml | 4 | 3 | complete_closed_loop_usecase.xml, short_term_period_usecase.xml, short_term_usecase.xml |
+| short_term_bullish_pipeline.xml | 4 | 3 | complete_closed_loop_usecase.xml, short_term_period_usecase.xml, short_term_usecase.xml |
+| short_term_oscillation_pipeline.xml | 4 | 3 | complete_closed_loop_usecase.xml, short_term_period_usecase.xml, short_term_usecase.xml |
 | signal_ttrade_pipeline.xml | 3 | 2 | signal_ttrade_usecase.xml |
 | signal_unwind_pipeline.xml | 3 | 2 | signal_unwind_usecase.xml |
 | stock_deep_analysis_pipeline.xml | 1 | 0 | stock_deep_analysis_usecase.xml |

@@ -12,6 +12,11 @@
 龙头代理(近10日涨停或近20日涨幅>15%且贴60日高)」时**不做分档兑现**，改为浮盈≥5% 才启动 3% 回撤清，
 硬止损 -3% 保留。依据 `smalltools/bt/t_exit_guard_bt.py` 两窗口 A/B（见手册 §156）。
 
+出场模式（2026-12-08，`T_EXIT_MODE=hold5|partial|off`，默认 hold5，见手册 §156.1）：
+  hold5   = 持满 5 个交易日到点清仓 + -6% 灾难止损（两窗口 PF 1.25/1.57，优于分档的 0.98/1.21）
+  partial = 旧规则（+1%/+3% 分档 + -3% 止损 + 1.5% 回撤），保留作对照
+ETF/LOF/可转债（代码 5/1/9 开头）一律跳过：不做短T分档与止损，趋势持有。
+
 ## 状态
 复用 `_holdings.json` 的 `wave_sold_ratio`（0 / 0.333 / 0.667）与 `wave_peak`，
 `qmt_live.merge_into_view` 会保留这两个字段，所以 QMT 回写持仓时不会把状态抹掉。
@@ -26,6 +31,7 @@ from __future__ import print_function
 
 import json
 import os
+import re
 import sys
 import time
 
@@ -66,6 +72,49 @@ GUARD_TRAIL = 0.03
 def _guard_mode():
     """T_EXIT_GUARD：report=只标注（默认，不动实际卖出）/ on=真正豁免 / off=关。"""
     return str(os.environ.get("T_EXIT_GUARD", "report")).strip().lower()
+
+
+def _exit_mode():
+    """T_EXIT_MODE：hold5=持满 5 交易日到点卖 + -6% 灾难止损（2026-12-08 回测最优，默认）/
+    partial=旧的 +1%/+3% 分档 + -3% 止损 + 1.5% 回撤 / off=只算不动。
+
+    依据 smalltools/bt/t_exit_guard_bt.py 两窗口 A/B（见手册 §156）：
+    分档臂 -0.020%/PF0.98，「持有到 5 日」+0.627%/PF1.25，「持有到 10 日」+0.676%/PF1.19。
+    """
+    return str(os.environ.get("T_EXIT_MODE", "hold5")).strip().lower()
+
+
+HOLD_STOP = -0.06      # hold 模式只保留灾难止损（-3% 会把正常波动打掉）
+
+
+def _entered_days(note, entered):
+    """持有交易日数（优先显式 entered_date，其次 note 里的日期）。"""
+    d1 = entered or ''
+    if not d1:
+        m = re.search(r'(\d{4})-(\d{2})-(\d{2})', str(note or ''))
+        if m:
+            d1 = m.group(0)
+    if not d1:
+        return None
+    try:
+        from holding import holdings_mgmt as _HM
+        return int(_HM._trading_days_between(str(d1), time.strftime('%Y-%m-%d')))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def decide_hold(px, cost, days, target, guard=False):
+    """持满 N 交易日到点卖 + 灾难止损（hold5 模式）。days/target 缺省时退回分档。"""
+    if not px or not cost:
+        return "HOLD", 0.0, "缺价或缺成本"
+    chg = px / cost - 1
+    if chg <= HOLD_STOP:
+        return "SELL_ALL", 1.0, "灾难止损 %.1f%%≤%.0f%%" % (chg * 100, HOLD_STOP * 100)
+    if days is not None and target and days >= target:
+        return "SELL_ALL", 1.0, "持满%d日到期(第%d日, %+.2f%%)" % (target, days, chg * 100)
+    tag = "豁免仓→目标%d日" % target if guard else ""
+    return "HOLD", 0.0, "持有第%s日/%s日 %+.2f%% %s" % (
+        "?" if days is None else days, target or "?", chg * 100, tag)
 
 
 def _load(p, default):
@@ -188,6 +237,17 @@ def guard_of(store, secid, px):
             "why": "MA20多头排列MA60上方" if trend else ("近10日涨停/20日强于15%贴60日高" if leader else "")}
 
 
+def _is_etf(c6):
+    """ETF/LOF/基金/债券：用户口径「ETF 不做超短线」→ 不做分档兑现/短T止损，趋势持有。
+
+    2026-12-08 用户原话：「科创半导体ETF华夏，我感觉没有必要卖出，因为 ETF 我们不是做超短线的，
+    我感觉趋势还在」。A 股 ETF 代码：sh 51x/56x/58x/588、sz 15x/16x/18x；可转债 11x/12x。
+    """
+    if len(c6) != 6:
+        return True
+    return c6[0] in ("5", "1", "9")
+
+
 def run(apply=False, live=False, log=print):
     holds = _load(HOLDINGS, [])
     if not isinstance(holds, list):
@@ -205,6 +265,7 @@ def run(apply=False, live=False, log=print):
         px_src = "last_close"
     plan, dirty = [], False
     gmode = _guard_mode()
+    emode = _exit_mode()
     store = {}
     if gmode != "off":
         try:
@@ -221,6 +282,13 @@ def run(apply=False, live=False, log=print):
         sec = _secid_of(c6, h.get("secid") or "")
         px = quotes.get(sec) or 0.0
         cost = float(h.get("cost") or h.get("avg") or 0)
+        if _is_etf(c6):
+            # ETF 不做超短：不执行分档兑现、不触发短T止损，只记录（趋势持有）
+            plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                         "action": "SKIP_ETF", "sell_ratio": 0.0, "sell_qty": 0,
+                         "guard": "", "guard_mode": _guard_mode(),
+                         "why": "ETF 趋势持有（不做短T分档/止损）"})
+            continue
         if px <= 0 or cost <= 0:
             plan.append({"code": c6, "name": h.get("name"), "action": "HOLD",
                          "why": "缺实时价" if px <= 0 else "成本缺失"})
@@ -231,16 +299,29 @@ def run(apply=False, live=False, log=print):
         if new_peak != peak:
             h["wave_peak"] = new_peak
             dirty = True
+        if emode == "hold5" and not (h.get("entered_date") or _entered_days(h.get("note"), "")):
+            # 入场日缺失（QMT positions_export 不带开仓日）→ 以首次见到该持仓的日期起算，
+            # 写回 _holdings.json，之后每轮都按真实持有交易日推进。
+            h["entered_date"] = time.strftime("%Y-%m-%d")
+            dirty = True
         g = guard_of(store, sec, px) if (gmode != "off" and store) else {"hit": False, "tag": ""}
         use_guard = bool(g.get("hit")) and gmode == "on"
-        act, ratio, why = decide(px, cost, stage, new_peak, guard=use_guard)
+        if emode == "hold5":
+            _days = _entered_days(h.get("note"), h.get("entered_date"))
+            _target = 10 if use_guard else 5
+            if _days is None:                       # 没有入场日 → 退回分档，避免永不卖出
+                act, ratio, why = decide(px, cost, stage, new_peak, guard=use_guard)
+            else:
+                act, ratio, why = decide_hold(px, cost, _days, _target, guard=use_guard)
+        else:
+            act, ratio, why = decide(px, cost, stage, new_peak, guard=use_guard)
         qty = int(h.get("qty") or 0)
         plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
                      "qty": qty, "stage": stage, "action": act,
                      "sell_ratio": round(ratio, 3),
                      "sell_qty": (int(qty * ratio // 100) * 100 if act != "HOLD" else 0),
                      "guard": g.get("tag") if g.get("hit") else "",
-                     "guard_mode": gmode,
+                     "guard_mode": gmode, "exit_mode": emode,
                      "why": why})
         if act != "HOLD":
             new_stage = 2 if act == "SELL_ALL" else stage + 1
@@ -253,8 +334,8 @@ def run(apply=False, live=False, log=print):
                  "rules": {"take1": TAKE1, "take2": TAKE2, "stop": STOP, "trail": TRAIL,
                            "guard_act": GUARD_ACT, "guard_trail": GUARD_TRAIL},
                  "rows": plan})
-    log("=== 短T出场计划（%s，价格源=%s，防误卖=%s）===" % (
-        time.strftime("%H:%M:%S"), px_src, gmode))
+    log("=== 短T出场计划（%s，价格源=%s，模式=%s，防误卖=%s）===" % (
+        time.strftime("%H:%M:%S"), px_src, emode, gmode))
     for r in plan:
         tail = ("  🐲%s%s" % (r["guard"], "" if r.get("guard_mode") == "on" else "(report)")
                 ) if r.get("guard") else ""

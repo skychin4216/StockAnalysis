@@ -1,5 +1,5 @@
 {
- "ts": "2026-12-08 01:20:35",
+ "ts": "2026-12-08 02:34:48",
  "window": {
   "from": "2022-10-24",
   "to": "2024-11-14",
@@ -38,6 +38,23 @@
   },
   "A6_hold_all": {
    "guard": "all"
+  },
+  "A7_hold5": {
+   "hold_only": 5
+  },
+  "A8_hold10": {
+   "hold_only": 10
+  },
+  "A9_hold15": {
+   "hold_only": 15
+  },
+  "A10_hold5_s6": {
+   "hold_only": 5,
+   "hold_stop": -0.06
+  },
+  "A11_hold10_s6": {
+   "hold_only": 10,
+   "hold_stop": -0.06
   }
  },
  "summary": {
@@ -163,6 +180,96 @@
    "delta_avg": 0.263,
    "delta_win": -14.1,
    "delta_miss5": -0.14
+  },
+  "A7_hold5": {
+   "n": 3069,
+   "avg": 1.082,
+   "median": 0.255,
+   "win": 51.7,
+   "pf": 1.57,
+   "avg_days": 5,
+   "avg_max_gain": 5.67,
+   "miss5_mean": 5.08,
+   "miss5_rate": 36.8,
+   "stop_rate": 0.0,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 36.7,
+   "delta_avg": 0.864,
+   "delta_win": -2.7,
+   "delta_miss5": -0.59
+  },
+  "A8_hold10": {
+   "n": 3069,
+   "avg": 1.232,
+   "median": 0.144,
+   "win": 50.6,
+   "pf": 1.44,
+   "avg_days": 10,
+   "avg_max_gain": 8.27,
+   "miss5_mean": 4.96,
+   "miss5_rate": 36.6,
+   "stop_rate": 0.0,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 9.1,
+   "delta_avg": 1.014,
+   "delta_win": -3.8,
+   "delta_miss5": -0.71
+  },
+  "A9_hold15": {
+   "n": 3069,
+   "avg": 1.349,
+   "median": -0.097,
+   "win": 49.2,
+   "pf": 1.4,
+   "avg_days": 15,
+   "avg_max_gain": 10.04,
+   "miss5_mean": 4.88,
+   "miss5_rate": 35.5,
+   "stop_rate": 0.0,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": -5.6,
+   "delta_avg": 1.131,
+   "delta_win": -5.2,
+   "delta_miss5": -0.79
+  },
+  "A10_hold5_s6": {
+   "n": 3069,
+   "avg": 0.871,
+   "median": 0.0,
+   "win": 49.7,
+   "pf": 1.43,
+   "avg_days": 4.6,
+   "avg_max_gain": 5.54,
+   "miss5_mean": 5.24,
+   "miss5_rate": 38.2,
+   "stop_rate": 23.3,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 36.5,
+   "delta_avg": 0.653,
+   "delta_win": -4.7,
+   "delta_miss5": -0.43
+  },
+  "A11_hold10_s6": {
+   "n": 3069,
+   "avg": 0.858,
+   "median": -1.59,
+   "win": 44.1,
+   "pf": 1.31,
+   "avg_days": 8.1,
+   "avg_max_gain": 7.76,
+   "miss5_mean": 5.04,
+   "miss5_rate": 37.5,
+   "stop_rate": 39.6,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 13.2,
+   "delta_avg": 0.64,
+   "delta_win": -10.3,
+   "delta_miss5": -0.63
   }
  },
  "paired": {

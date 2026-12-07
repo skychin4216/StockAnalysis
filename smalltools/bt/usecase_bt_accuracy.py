@@ -56,10 +56,15 @@ README_MD = os.path.join(OUT_DIR, "README.md")
 
 INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 
-# (类型名, usecase id, period 参数)   — 与 _workbench_actions.PERIOD_USECASE 同源
+# (类型名, usecase id, period 参数)   — 2026-12-08 起**与生产 usecase_screen 对齐**
+# 旧版短线写 short_term_period、中线写 mid_term_period，而生产短线已是 wbo_short（2026-11-26 定稿）、
+# 中线走 mid_term_usecase（内部按三态 if 路由）→ 回测一套、生产一套（与长线当年的 bug 同型）。
+# A/B 回退：BT_SHORT_USECASE=legacy / BT_MID_USECASE=period。
+_SHORT_UC = "short_term_period" if os.environ.get("BT_SHORT_USECASE", "wbo_short").strip() == "legacy" else "wbo_short"
+_MID_UC = "mid_term_period" if os.environ.get("BT_MID_USECASE", "mid").strip() == "period" else "mid"
 PERIODS = [
-    ("短线", "short_term_period", "short"),
-    ("中线", "mid_term_period", "mid"),
+    ("短线", _SHORT_UC, "short"),
+    ("中线", _MID_UC, "mid"),
     ("长线", "phase_long_oscillation", "long"),   # 兼容位：run_anchor 按 state 覆盖
     ("基金", "etf_five_condition", "mid"),
 ]
