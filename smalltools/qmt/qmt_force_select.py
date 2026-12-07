@@ -238,6 +238,14 @@ def status():
         print('             ⚠ 检测到 %d 个 WBO 下单实例同时在跑；请只保留唯一一个，'
               '否则 orders.json 会被重复消费（WBO_Meta 纯数据实例不在此列）。'
               % d.get('active_by_model', {}).get('WBO', 0))
+        _wbo_ids = [str(r) for r in (d.get('active_reqids') or [])
+                    if 'WBO_META' not in str(r).upper()]
+        print('               活跃下单 reqid：%s' % ('、'.join(_wbo_ids) or '?'))
+        print('               处置①（推荐）：QMT「模型交易」界面停掉其中一个 WBO，只留 1 个；')
+        print('               处置②（UI 点停止无效时）：在**系统终端**（非 IDE 沙箱）执行')
+        print('                 python smalltools/qmt/qmt_instance_ctl.py --restart --apply --wait 90')
+        print('                 （会断开交易连接并需重登；startupAutorun 会自动各起 1 个干净实例）')
+        print('               ⚠ PC 侧无 SDK 可单独停止运行中的模型实例，故不能由脚本自动收敛。')
     elif d.get('active_by_model', {}).get('WBO_Meta', 0):
         print('             ℹ 模型交易实例 = WBO %d + WBO_Meta %d（纯数据），'
               '按设计各一个，不是多实例冲突。'

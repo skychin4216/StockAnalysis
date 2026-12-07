@@ -1858,3 +1858,35 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - `smalltools/qmt/qmt_inner_config.py` / `qmt_order_keepalive.py`：原子写对 WinError 5
   重试 6 次；keepalive 连续失败 5 次才停，避免 QMT 同时写 orders.json 时误停保活。
 - 结论与复现见手册 §155.7，机器副本 `data/_stats/auto_order_hook_20261207.json`。
+
+## 2026-12-07（下午）跨日旧单 / 9:25 竞价调度 / 双实例防护 / 单票推单
+
+- `smalltools/live/auto_orders.py`：
+  · `purge_stale_orders()` 主动清空「整份都属于上一交易日」的未消费订单
+    （`write_orders([])` + `write_cancels`），由 `generate()` 非 dry 入口无条件调用，
+    `daemon_serve()` 启动时再调一次，CLI `python smalltools/live/auto_orders.py --purge-stale`。
+    QMT 侧 `core/qmt/WBO.py:1262` 的 `ts[:10] != today → EXPIRED` 是被动闸，两者双保险。
+  · `configured_max_orders()`：单轮上限读 `data/qmt_bridge/auto_orders_config.json`
+    的 `max_orders` > `AUTO_ORDERS_MAX_ORDERS` > 默认 5；`generate(max_orders=None)` 每次重读。
+    `picks.rows` 本身按优先级排序，取前 1 行即「最好的一只」。本次临时设为 1 看效果，
+    改回 5 或删掉配置即可恢复，无需重启守护。CLI 另加 `--dry`。
+- `smalltools/publish_candidates.py`：
+  · 新增 `prepare_auction_request()`（09:15 写 `auction_request.json`，force 恒 False）与
+    `build_auction_925_ledger()`（09:25 只认 `session=AUCTION_OPEN` 且当日快照 →
+    `preview_auction_leaders(save=True)` 生成台账 + 直达名单落 `data/_auction_direct.json`）。
+  · 守护 `pre` 段新增 09:15 / 09:25 两个动作点（rhythm flag 幂等），`am` 段 09:30~09:45
+    抢跑首轮不等 `run_prep`。此前 pre 段 09:00 合集后直接睡到 09:30，9:25 窗口内
+    无任何代码执行 → 台账停在 11-25、竞价链从未在真实时段跑过。
+  · `run_prep()` / `_run_script()` 的无超时 `for line in proc.stdout` 改为
+    `communicate(timeout=...)`（默认 180s，`PUBLISH_PREP_TIMEOUT` / `PUBLISH_SCRIPT_TIMEOUT`
+    可调；云同步 30s）。子进程 exit=5 或超时 → 标记 prep 降级放行盘中轮次，
+    不再无限重试首刷（今天 `rounds={}` 的直接原因）。`_do_round()` 的 `finally`
+    兜底再调一次 `auto_orders.generate()`，选股轮异常也不停自动推单。
+- `core/qmt/WBO.py` v20261207b：`resonance_poll()` 报单前二次读盘做 CAS 前置确认，
+  另一实例已 `_mark_consumed` 则静默跳过，缓解双 WBO 下单实例重复消费
+  （⚠ 需在 QMT 编辑器重新粘贴 + 重编译 + 模型交易重跑才生效）。
+- `smalltools/qmt/qmt_force_select.py`：双实例告警补活跃 reqid 与两条处置路径。
+  PC 侧无 SDK 可停运行中模型实例，仍需在 QMT「模型交易」UI 停一个，或在系统终端
+  `python smalltools/qmt/qmt_instance_ctl.py --restart --apply --wait 90`。
+- `smalltools/daemon/holdings_flow_daemon.py` 等同批守护需在系统终端重启，
+  否则 IDE 沙箱派生的 `usecase_screen.py` 仍会 exit=5（降级后盘中轮次照跑，但 DAG 选股缺一轮）。

@@ -569,7 +569,7 @@ def _export_auction(ContextInfo):
 def init(ContextInfo):
     # 版本横幅：日志里没有这一行 = QMT 里跑的还是旧代码。
     # 处理：QMT 模型编辑器 Ctrl+A 粘贴最新 core/qmt/WBO.py → 重新编译 → 在「模型交易」运行。
-    print('[StockAnalysis][WBO_BUILD] v20261207a | 中文日志版 | 下单执行器 + 竞价/合约/持仓导出')
+    print('[StockAnalysis][WBO_BUILD] v20261207b | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -1251,6 +1251,22 @@ def resonance_poll(ContextInfo):
     limit = float(meta.get('max_order_amount') or MAX_ORDER_AMOUNT)
     _log('POLL_ORDERS', n=len(doc.get('orders') or []), sim=sim_mode, limit=limit)
     consumed_now = set()
+
+    # 2026-12-07：双 WBO 下单实例防护（PC 侧无 SDK 可停运行中实例，只能fail-closed到数据层）。
+    # 两个模型交易实例各有独立的 ContextInfo.processed，若同一轮各读到同一份
+    # orders.json，同一笔会被 passorder 两次。报单前二次读盘做 CAS 前置确认：
+    # 另一实例已经 _mark_consumed 写回则本实例跳过（不写 fills，避免污染状态统计）。
+    def _still_pending(_key):
+        try:
+            with open(path, 'r', encoding='utf-8') as f:
+                _d2 = json.load(f)
+            for _x in (_d2.get('orders') or []):
+                if str(_x.get('id') or '') == _key:
+                    return not _x.get('consumed')
+        except Exception:
+            pass
+        return True  # 读不到不阻断，live/token/心跳/HMAC 等安全闸一个都不放宽
+
     for o in (doc.get('orders') or []):
         key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
         if key in ContextInfo.processed or o.get('consumed'):
@@ -1282,6 +1298,10 @@ def resonance_poll(ContextInfo):
                           'reason': 'WBO%.0f>WBO%.0f' % (amount, limit),
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
+        # 双实例 CAS：另一实例已消费 → 本实例静默跳过，绝不重复报单
+        if not _still_pending(key):
+            ContextInfo.processed.add(key)
+            continue
         # opType: 23  / 24 WBOorderType 1101 WBOprType 11 WBOquickTrade 2 WBO
         op = 23 if side == 'buy' else 24
         # 2026-11-19WBO userOrderIdWBO dealInfo.m_strRemark WBO

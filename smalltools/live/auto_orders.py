@@ -27,11 +27,67 @@ PUSH = os.path.join(ROOT, 'data', 'push_latest.json')
 ORDERS = os.path.join(ROOT, 'data', 'qmt_bridge', 'orders.json')
 FILLS = os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
 STATE = os.path.join(ROOT, 'data', '_records', '_auto_orders_state.json')
+AUTO_ORDERS_CONFIG = os.path.join(ROOT, 'data', 'qmt_bridge', 'auto_orders_config.json')
 
 
 def _load(p, default):
     try: return json.load(open(p, encoding='utf-8')) or default
     except Exception: return default
+
+
+def configured_max_orders(default=5):
+    """单轮最多推几笔：配置文件 > 环境变量 > 默认 5（2026-12-07）。
+
+    用户「只推最好的一只看效果」：写
+      data/qmt_bridge/auto_orders_config.json = {"max_orders": 1}
+    即可，不必改守护启动参数、不必重启（每次 generate 都重读）。
+    push_latest.items.picks.rows 本身就是按优先级排好序的，取前 1 行即「最好的一只」。
+    """
+    cap = default
+    try:
+        cfg = _load(AUTO_ORDERS_CONFIG, {})
+        if isinstance(cfg, dict) and cfg.get('max_orders') is not None:
+            cap = int(cfg['max_orders'])
+    except (TypeError, ValueError):
+        pass
+    try:
+        cap = int(os.environ.get('AUTO_ORDERS_MAX_ORDERS', str(cap)))
+    except (TypeError, ValueError):
+        pass
+    return max(1, min(cap, 20))
+
+
+def purge_stale_orders(reason='cross-day purge'):
+    """下一个交易日开始前清掉跨日未消费旧单（2026-12-07 用户问「会不会误买」）。
+
+    QMT 侧 core/qmt/WBO.py:1262 已有 `ts[:10] != today -> EXPIRED` 被动闸，
+    正常情况不会误买；但 PC 侧此前没有任何主动清空：
+      · 旧单一直挂在 orders.json，QMT 重启 / processed 集合重置会重复扫并刷 EXPIRED；
+      · 一旦别处重写 orders.json 漏带 ts，被动闸就失效，存在真误买窗口；
+      · 中午/盘后生成的单子次日开盘前不该继续留在指令文件里。
+    这里做主动清空（双保险）。只清「整份都是上一交易日」的文件，
+    同日新单即使未消费也一律保留，避免误抹刚推的有效指令。
+    """
+    doc = _load(ORDERS, {})
+    orders = (doc.get('orders') or []) if isinstance(doc, dict) else []
+    if not orders:
+        return 0
+    today = time.strftime('%Y-%m-%d')
+    stale = [o for o in orders
+             if str(o.get('ts') or doc.get('updated') or '')[:10] != today]
+    if not stale or len(stale) != len(orders):
+        return 0
+    try:
+        from qmt import qmt_inner_config as _QC
+        _QC.write_orders([], meta={'source': 'auto_orders_purge', 'sim': True,
+                                   'reason': reason[:120]}, live=True)
+        _QC.write_cancels([str(o.get('id') or '') for o in stale])
+    except Exception as e:  # noqa: BLE001
+        print('[auto_orders] 跨日旧单清空失败：%s' % str(e)[:100])
+        return 0
+    print('[auto_orders] 跨日旧单已清空 %d 笔（当日 %s，原单日期 %s）'
+          % (len(stale), today, str(stale[0].get('ts') or '')[:10]))
+    return len(stale)
 
 
 def _equity():
@@ -183,12 +239,19 @@ def _halt_unconsumed(reason):
     return len(pending)
 
 
-def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders=False):
+def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_orders=False):
     """从今日候选生成 orders.json。返回生成的订单数。
 
     dry=True：只返回订单清单，不写 orders.json / 不改 state（exe「预览订单」用），
     且不受交易时段闸限制（预览随时可看）。
+    max_orders=None → 读 configured_max_orders()（配置文件 / 环境变量 / 默认 5）。
     """
+    if max_orders is None:
+        max_orders = configured_max_orders()
+    # 2026-12-07：跨交易日旧单主动清空（QMT 侧另有 EXPIRED 被动闸，双保险）。
+    # dry 预览必须无副作用，不触发。
+    if not dry:
+        purge_stale_orders()
     if not dry and not _in_trade_window():
         print('[auto_orders] 非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
         return 0
@@ -326,7 +389,16 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
 
 
 if __name__ == '__main__':
-    n = generate()
+    import argparse
+    ap = argparse.ArgumentParser(description='候选自动写 QMT 模拟订单')
+    ap.add_argument('--dry', action='store_true', help='只预览，不写盘')
+    ap.add_argument('--purge-stale', action='store_true',
+                    help='清掉上一交易日残留的未消费订单（盘前/日切用）')
+    a = ap.parse_args()
+    if a.purge_stale:
+        print('purged', purge_stale_orders('manual'))
+        raise SystemExit(0)
+    n = generate(dry=a.dry)
     print('generated', n)
     # 独立脚本场景：后台线程会随进程退出而消失，这里等它跑完；
     # publish_candidates 常驻守护进程调用 generate() 时不会走这里。

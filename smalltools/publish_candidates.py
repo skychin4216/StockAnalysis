@@ -941,6 +941,100 @@ def apply_auction_gate(data, cache=None):
 AUCTION_DIRECT = os.environ.get("AUCTION_DIRECT", "on").lower()
 _AUCTION_LEDGER_TRIED = set()
 
+# ── 2026-12-07 P0：竞价链的「启动动作点」──────────────────────────────
+# 此前 9:25 台账只在 apply_auction_direct() 里被动触发，而守护 09:00~09:29 的
+# pre 段末尾直接 _sleep_until(9:30)，am 段又要先跑 1~7 分钟 run_prep；
+# 结果 9:25~9:45 这个窗口内**没有任何代码执行**（今天 rounds={}、
+# data/_auction_leaders/ 停在 11-25，竞价快照只剩中午 FORCED 演练）。
+# 现在由守护在 09:15 / 09:25 显式驱动，且 am 首轮抢在 prep 之前跑。
+AUCTION_REQUEST_FILE = os.path.join(ROOT, "data", "qmt_bridge", "auction_request.json")
+AUCTION_SNAPSHOT_FILE = os.path.join(ROOT, "data", "qmt_bridge", "auction_snapshot.json")
+AUCTION_DAILY_FILE = os.path.join(ROOT, "data", "_auction_direct.json")
+
+
+def prepare_auction_request(log=print):
+    """09:15 写竞价全推票池：WBO._export_auction 只在 9:15~9:25 且本文件有 codes 时导出。
+
+    票池沿用现成 request 的 500 只；force 恒 False —— 演练快照 session=FORCED
+    会被 QmtBridgeAuctionSource.available() 拒掉，绝不能拿中午 FORCED 当 9:25 真值。
+    """
+    codes = []
+    try:
+        with open(AUCTION_REQUEST_FILE, encoding="utf-8") as f:
+            codes = [str(c) for c in (json.load(f).get("codes") or [])][:500]
+    except Exception:
+        pass
+    if not codes:
+        try:
+            from kline import kline_store as _KS
+            store = _KS.load_store() or {}
+            for c in list(store)[:500]:
+                bare = str(c).split(".")[0][-6:]
+                if bare.isdigit() and len(bare) == 6:
+                    codes.append(bare + (".SH" if bare[0] in "569" else ".SZ"))
+        except Exception as e:  # noqa: BLE001
+            log("[竞价] 票池兜底失败：%s" % e)
+    if not codes:
+        log("[竞价] 无法构造竞价票池，跳过 9:15 全推请求")
+        return False
+    doc = {"asof": time.strftime("%Y-%m-%d"), "force": False, "codes": codes,
+           "n": len(codes), "by": "publish_candidates", "ts": time.time()}
+    try:
+        os.makedirs(os.path.dirname(AUCTION_REQUEST_FILE), exist_ok=True)
+        tmp = AUCTION_REQUEST_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        os.replace(tmp, AUCTION_REQUEST_FILE)
+        log("[竞价] 09:15 全推请求已写：%d 只（force=false，等 QMT 导 AUCTION_OPEN 快照）" % len(codes))
+        return True
+    except Exception as e:  # noqa: BLE001
+        log("[竞价] 写全推请求失败：%s" % e)
+        return False
+
+
+def build_auction_925_ledger(log=print):
+    """09:25 校验真竞价快照 → 生成当日龙头台账 + 直达名单落盘。
+
+    只认 session=AUCTION_OPEN 且 asof=今日 的快照；FORCED/隔日一律拒绝，
+    避免把盘后演练写进实盘台账（手册 §13.7）。
+    """
+    try:
+        with open(AUCTION_SNAPSHOT_FILE, encoding="utf-8") as f:
+            snap = json.load(f) or {}
+    except Exception as e:  # noqa: BLE001
+        log("[竞价] 09:25 快照不可读：%s" % e)
+        return False
+    session = str(snap.get("session") or "").upper()
+    asof = str(snap.get("asof") or "")
+    today = time.strftime("%Y-%m-%d")
+    if session != "AUCTION_OPEN" or asof != today:
+        log("[竞价] 09:25 快照非当日真实竞价（session=%s asof=%s）→ 拒绝生成台账"
+            % (session or "?", asof or "?"))
+        return False
+    age = time.time() - float(snap.get("ts") or 0)
+    if age > 1800:
+        log("[竞价] 09:25 快照已过期（%.0fs）→ 拒绝生成台账" % age)
+        return False
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        from core import preview_auction_leaders
+        r = preview_auction_leaders(save=True)
+        log("[竞价] 09:25 台账生成：源=%s n=%d → %s"
+            % (r.get("source"), r.get("n"), r.get("ledger")))
+        from screen import auction_leader as AL
+        hits = AL.direct_hits(mode=AUCTION_DIRECT,
+                              leader_boost=(os.environ.get("AUCTION_DIRECT_LEADER") == "1"))
+        with open(AUCTION_DAILY_FILE, "w", encoding="utf-8") as f:
+            json.dump({"asof": today, "at": time.strftime("%H:%M:%S"),
+                       "source": r.get("source"), "n": len(hits), "hits": hits},
+                      f, ensure_ascii=False, indent=1)
+        log("[竞价] 09:25 直达 %d 只 → data/_auction_direct.json" % len(hits))
+        return True
+    except Exception as e:  # noqa: BLE001
+        log("[竞价] 09:25 台账生成失败：%s" % e)
+        return False
+
 
 def _ensure_auction_ledger():
     """9:25~9:45 窗口内幂等生成当日竞价台账（每天最多试一次，失败也只试一次）。"""
@@ -5160,20 +5254,35 @@ def _sleep_until(dt, stop_check=None):
         time.sleep(min(0.5, (dt - now).total_seconds()))
 
 
-def _run_script(script, log=print, stop_check=None, extra=None):
-    """子进程执行脚本并回显输出；返回是否成功。"""
+def _run_script(script, log=print, stop_check=None, extra=None, timeout=None):
+    """子进程执行脚本并回显输出；返回是否成功。
+
+    2026-12-07：默认 180s 超时（PUBLISH_SCRIPT_TIMEOUT 可调），避免子进程挂起
+    「不输出也不退出」把整个守护主循环卡死（首刷 / 云同步都出现过）。
+    """
     cmd = [_py_exe(), script] + (extra or [])
     try:
+        _tmo = timeout
+        if _tmo is None:
+            try:
+                _tmo = max(30, int(os.environ.get("PUBLISH_SCRIPT_TIMEOUT", "180")))
+            except (TypeError, ValueError):
+                _tmo = 180
         proc = subprocess.Popen(
             cmd, cwd=os.path.dirname(script),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-        for line in proc.stdout:
-            line = line.rstrip()
-            if line:
-                log("    | " + line)
-        proc.wait()
+        try:
+            out = proc.communicate(timeout=_tmo)[0] or ''
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            log("  ✗ %s 超时（%ds），已终止" % (os.path.basename(script), _tmo))
+            return False
+        for line in (out or '').splitlines():
+            if line.strip():
+                log("    | " + line.rstrip())
         if proc.returncode != 0:
             log("  ✗ %s 失败 (exit=%d)" % (os.path.basename(script), proc.returncode))
             return False
@@ -6280,6 +6389,14 @@ def _do_round(slot, dry, use_ctx, log):
             rhythm_mark_round(slot)
         except Exception:  # noqa: BLE001
             pass
+        # 2026-12-07：轮次异常（例如沙箱里子进程 exit=5）也必须跑一次自动推单，
+        # 否则「候选包更新即自动推单」会随选股轮一起停摆（今天 rounds={} 的连锁后果）。
+        # generate() 自带当日/同码去重 + 交易时段闸，重复调用无副作用。
+        try:
+            from live import auto_orders as _AO2
+            _AO2.generate()
+        except Exception as _e2:  # noqa: BLE001
+            log("[auto_orders] 轮次兜底跳过: %s" % str(_e2)[:80])
     # 2026-10-22：每轮顺带跑持仓做T/解套分析并推送（QQ邮箱 + push+，relay=False 不写 COS）
     try:
         _t_unwind_round(log, dry=dry, tag="%s第%d轮" % (label, n_next))
@@ -6657,11 +6774,25 @@ def _push_lunch_summary(dry, use_ctx, log):
         return False
 
 
+def _prep_timeout():
+    """单个首刷子进程最长等待（秒）；超时视为环境性失败并降级放行盘中轮次。
+
+    盘中节奏是每 10 分钟一轮，首刷最多占 3 分钟；有缺口时下载本来就要 6 分钟，
+    这种情况应降级用现有缓存选股，而不是把整个盘段卡死。可用
+    PUBLISH_PREP_TIMEOUT 调整。
+    """
+    try:
+        return max(30, int(os.environ.get("PUBLISH_PREP_TIMEOUT", "180")))
+    except (TypeError, ValueError):
+        return 180
+
+
 def run_prep(session, interval=600, log=print, stop_check=None):
     """盘段首刷：下载当日K线缓存 → XML DAG 当日选股（不再跑 smalltools 回溯+拟合）。失败不标记，下个检查点重试。"""
     label = "上午" if session == "am" else "下午"
     log("[盘段%s] 首刷开始：下载K线 → XML DAG 当日选股（期间不选股，约 1~7 分钟）" % label)
     ok = True
+    sandbox_blocked = False
     for title, script in (("下载K线缓存", PREP_DOWNLOAD), ("XML DAG 当日选股", PREP_DAG)):
         if stop_check is not None and stop_check():
             return False
@@ -6672,16 +6803,29 @@ def run_prep(session, interval=600, log=print, stop_check=None):
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace", bufsize=1,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-            for line in proc.stdout:
-                line = line.rstrip()
-                if line:
-                    log("    | " + line)
-            proc.wait()
-            if proc.returncode != 0:
-                ok = False
-                log("  ✗ %s 失败 (exit=%d)" % (title, proc.returncode))
-            else:
-                log("  ✓ %s 完成" % title)
+            # 2026-12-07 P0：首刷子进程可能因沙箱/网络挂起而不输出也不退出，
+            # 旧版 `for line in proc.stdout` 会无限阻塞 → 守护整天卡在首刷、
+            # 盘中轮次与 9:25 竞价链全部停摆（今天 13:21 实测卡死 2 分钟无输出）。
+            # 改成带超时的 communicate，输出仍逐行回显。
+            try:
+                out = proc.communicate(timeout=_prep_timeout())[0] or ''
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                ok, sandbox_blocked = False, True
+                out = ''
+                log("  ✗ %s 超时（%ds），已终止并降级" % (title, _prep_timeout()))
+            for line in (out or '').splitlines():
+                if line.strip():
+                    log("    | " + line.rstrip())
+            if ok:
+                if proc.returncode != 0:
+                    ok = False
+                    if proc.returncode == 5:
+                        sandbox_blocked = True
+                    log("  ✗ %s 失败 (exit=%d)" % (title, proc.returncode))
+                else:
+                    log("  ✓ %s 完成" % title)
         except Exception as e:  # noqa: BLE001
             ok = False
             log("  ✗ %s 异常：%s" % (title, e))
@@ -6693,9 +6837,21 @@ def run_prep(session, interval=600, log=print, stop_check=None):
     # 纯拉取，失败只留痕、不阻塞首刷（离线/无配置时沿用上一份镜像）。
     if not (stop_check is not None and stop_check()):
         if not _run_script(PREP_CLOUD, log=log, stop_check=stop_check,
-                           extra=["--max", "1", "--focus"]):
+                           extra=["--max", "1", "--focus"], timeout=30):
             log("  ! 手机镜像同步失败（沿用旧镜像：实仓/关注板块可能滞后）")
             ops_note("prep_cloud_fail", "手机COS镜像同步失败(实仓/关注板块沿用旧镜像)")
+    # 2026-12-07 P0：IDE 沙箱里守护派生的子进程会秒退 exit=5（AGENTS.md 已记载），
+    # 旧逻辑「失败不标记 prep」→ 守护盘段内无限重试首刷 → rhythm_round_due()
+    # 因 prep 未完成永久短路 → 整天 rounds={}、9:25 竞价链从不触发（今天实测）。
+    # 这种环境性失败放行盘中轮次：用已有缓存选股，不假装下载成功，并明确留痕。
+    if not ok and sandbox_blocked:
+        log("[盘段%s] 首刷子进程被环境拦截(exit=5) → 降级放行盘中轮次（沿用现有缓存）" % label)
+        try:
+            ops_note("prep_degraded_sandbox", "%s exit=5，盘中轮次用现有缓存" % label)
+        except Exception:
+            pass
+        rhythm_mark_prep(session)
+        return True
     if ok:
         rhythm_mark_prep(session)
         log("[盘段%s] 首刷完成，开始每 %d 秒选股推送（每段首次立即选股）" % (label, interval))
@@ -6860,6 +7016,15 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         push_channel.flush_pending()
     except Exception as e:  # noqa: BLE001
         log("启动冲刷积压异常: %s %s" % (type(e).__name__, e))
+    # 2026-12-07：守护启动即做一次「日切旧单清理」，保证下一个交易日开始前
+    # orders.json 里没有上一交易日残留的未消费指令（QMT 侧另有 EXPIRED 闸，双保险）。
+    try:
+        from live import auto_orders as _AO0
+        _n = _AO0.purge_stale_orders('daemon startup')
+        if _n:
+            log("启动日切：清空跨日旧单 %d 笔" % _n)
+    except Exception as e:  # noqa: BLE001
+        log("启动日切清理跳过: %s" % str(e)[:80])
     while stop_check is None or not stop_check():
         now = datetime.datetime.now()
         # ── 非交易日（周末/节假日）：全天睡眠，醒在下一交易日 08:00 ──
@@ -6951,10 +7116,47 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     log("09:00 盘前合集失败（2 分钟后重试）")
                     _interruptible_sleep(120, stop_check)
                     continue
+            # 2026-12-07 P0：09:15 / 09:25 两个竞价动作点。
+            # 旧版 pre 段在 09:00 合集后直接睡到 09:30，9:25 窗口内守护根本不醒，
+            # 集合竞价龙头流程从上线起就没在真实时段跑过（台账停在 11-25）。
+            if rhythm_need_flag("auction_req"):
+                _sleep_until(_today_at(9, 15), stop_check)
+                if stop_check is not None and stop_check():
+                    continue
+                # 守护 9:15 之后才启动时 _sleep_until 立即返回，照样补写请求
+                prepare_auction_request(log=log)
+                rhythm_mark_flag("auction_req")
+                continue
+            if rhythm_need_flag("auction925"):
+                _sleep_until(_today_at(9, 25), stop_check)
+                if stop_check is not None and stop_check():
+                    continue
+                if rhythm_need_flag("auction_req"):
+                    prepare_auction_request(log=log)
+                    rhythm_mark_flag("auction_req")
+                build_auction_925_ledger(log=log)
+                rhythm_mark_flag("auction925")
+                continue
             _sleep_until(_today_at(9, 30), stop_check)
             continue
         # ── 交易盘段：首刷 → 每 interval 秒(默认10分钟)轮 ──
         if slot in ("am", "pm"):
+            # 2026-12-07 P0：09:30~09:45 竞价窗口内，首轮必须抢在 run_prep 之前跑。
+            # run_prep 要 1~7 分钟（或像今天这样 exit=5 无限重试），等它做完
+            # 早已过 9:45，apply_auction_gate / apply_auction_direct 永远不生效。
+            _hm = now.hour * 60 + now.minute
+            if (slot == "am" and 9 * 60 + 30 <= _hm <= 9 * 60 + 45
+                    and rhythm_need_flag("auction_rush")):
+                if rhythm_need_flag("auction_req"):
+                    prepare_auction_request(log=log)
+                    rhythm_mark_flag("auction_req")
+                if rhythm_need_flag("auction925"):
+                    build_auction_925_ledger(log=log)
+                    rhythm_mark_flag("auction925")
+                log("[竞价] 09:30~09:45 抢跑首轮（不等 run_prep，保证窗口内直达生效）")
+                _do_round(slot, dry, use_ctx, log)
+                rhythm_mark_flag("auction_rush")
+                continue
             if prep and rhythm_need_prep(slot):
                 run_prep(slot, interval=interval, log=log, stop_check=stop_check)
                 continue
