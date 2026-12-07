@@ -1,0 +1,49 @@
+{
+ "ts": "2026-12-07 08:22:44",
+ "name": "持仓清空基线 2026-12-07 + 每轮选股时刻/价格台账",
+ "cmd": "python smalltools/tools/verify/daemon_status.ps1; python smalltools/daemon/daemon_ctl.py restart all; python -c \"from pick.pick_round_ledger import record; record(reason='smoke')\"",
+ "n": 5,
+ "window": "2026-12-07",
+ "rows": [
+  {
+   "item": "守护重启",
+   "daemons": [
+    "bridge",
+    "scan",
+    "publish",
+    "holdings_flow",
+    "responder"
+   ],
+   "all_running": true
+  },
+  {
+   "item": "持仓清空",
+   "pc_files": 12,
+   "cloud_mirrors": 40,
+   "backup": "tmp/holdings_backup_20261207",
+   "baseline": "data/holdings_baseline.json"
+  },
+  {
+   "item": "选股台账",
+   "path": "data/selection_records/engine_live/pick_round_ledger.jsonl",
+   "fields": [
+    "ts",
+    "minute",
+    "picks[].price",
+    "picks[].picked_at"
+   ],
+   "smoke_picks": 5,
+   "priced": 5
+  },
+  {
+   "item": "APK 双端镜像",
+   "fields": [
+    "pick_meta.picked_at -> created_at",
+    "pick_meta.picked_price -> buy_price"
+   ],
+   "compileDebugKotlin": "BUILD SUCCESSFUL"
+  }
+ ],
+ "conclusion": "算法大改后从 2026-12-07 重新记持仓；选股由「只记日」升级为「记到秒/分钟+实时价」，PC 台账与 APK ai_selected_stock 同口径。",
+ "limits": "无 adb 设备，APK 本机 Room 需用户手动点「🧹 清空持仓」；PC 云镜像已清，用户若从 APK 再上传旧持仓会覆盖基线，需先清手机。"
+}

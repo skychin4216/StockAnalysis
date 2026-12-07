@@ -3,7 +3,9 @@ package com.chin.stockanalysis.daemon
 import android.content.Context
 import org.json.JSONObject
 import java.io.File
+import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * ## P2：PC 主算候选桥（2026-11-09 用户需求⑥：candidates.json 通道已删）
@@ -34,7 +36,9 @@ object PcCandidateBridge {
         val period: String,
         val score: Int,
         val price: Double,
-        val auction: Boolean = false
+        val auction: Boolean = false,
+        /** PC 推送的 pick_meta.picked_at 转毫秒；0 = 老推包无该字段，回落落库时刻 */
+        val pickedAtMs: Long = 0L
     )
 
     /**
@@ -161,6 +165,16 @@ object PcCandidateBridge {
             return ""
         }
         val out = LinkedHashMap<String, Pick>()
+        // 2026-12-07：PC 每轮 push_latest 顶层 pick_meta = {code6:{picked_at,picked_price,minute}}，
+        // 用它覆盖表里可能为空/占位的「入选价」，并把真实入选时刻传给落库（created_at）。
+        val pickMeta = root.optJSONObject("pick_meta")?.optJSONObject("items")
+        fun pickedAtMs(code: String): Long {
+            val s = pickMeta?.optJSONObject(code)?.optString("picked_at", "") ?: return 0L
+            if (s.length < 19) return 0L
+            return try {
+                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).parse(s)?.time ?: 0L
+            } catch (_: Exception) { 0L }
+        }
         // 2026-11-12 B3：旧代码从「主表 title」推一个 period 给全表所有行，
         // 逐行「周期」列被忽略 → 短/中/长全被打成同一周期，胜率台账口径污染。
         val defaultPeriod = picks.optString("title", "短线")
@@ -175,11 +189,13 @@ object PcCandidateBridge {
             val scoreStr = col(r, "评分", "总分", "score")
             val score = scoreStr.toDoubleOrNull()?.toInt()?.coerceIn(0, 100) ?: 60
             val priceStr = col(r, "买点", "现价", "收盘", "入选价", "price")
-            val price = priceStr.toDoubleOrNull() ?: 0.0
+            val colPrice = priceStr.toDoubleOrNull() ?: 0.0
+            val metaPrice = try { pickMeta?.optJSONObject(code)?.optDouble("picked_price", 0.0) ?: 0.0 } catch (_: Exception) { 0.0 }
+            val price = if (metaPrice > 0) metaPrice else colPrice
             val period = col(r, "周期", "持仓周期").ifBlank { defaultPeriod }
             // 竞价直达票用 auto_auction_ 前缀单独记账（旧代码 auction 恒 false，该分支是死的）
             val auction = col(r, "来源", "信号来源").contains("竞价")
-            if (!out.containsKey(code)) out[code] = Pick(code, name, period, score, price, auction)
+            if (!out.containsKey(code)) out[code] = Pick(code, name, period, score, price, auction, pickedAtMs(code))
         }
         return out.values.toList().takeIf { it.isNotEmpty() }
     }

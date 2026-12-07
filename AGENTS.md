@@ -269,6 +269,17 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 
 - 美联储决议日自动追加 `rate_cycle_card`（深度利率卡，pre8/pre9/offhour 触发链），方向判定用关键词计数防多条快讯混合误判。
 - 机构保送门禁（`InstBuyRecentNode.kt` / `_inst_buy_recent`）：香港中央结算（代理人）≠ 北向，双端排除。
+- **持仓基线 2026-12-07**（用户口径「算法大改，从今天重新记」）：PC 侧
+  `data/_holdings.json` / `holdings_accounts.json` / `quant_holdings.json` /
+  `_auto_positions.json` / `AutoQuant/holdings.csv` / QMT 模拟持仓 / 手机云镜像
+  `real_positions`+`holding_accounts` 全部清空，备份 `tmp/holdings_backup_20261207/`，
+  基线标记 `data/holdings_baseline.json`。APK 本机 Room 需用户在「🧹 清空持仓」手动清（无 adb 设备）。
+- **选股时刻+价格记录（2026-12-07）**：`smalltools/pick/pick_round_ledger.py` 在
+  `push_bundle.publish_push_bundle()` 统一出口写
+  `data/selection_records/engine_live/pick_round_ledger.jsonl`（ts/minute/picks[].price），
+  并挂 `push_latest.json` 顶层 `pick_meta`；APK `PcCandidateBridge` 读它落
+  `ai_selected_stock.created_at/buy_price`。旧的 `_pick_ledger.jsonl` 仍是 15:00 自检日账本，
+  两者不互相替代。
 
 ## 6. 用户工作习惯（用以判断响应方式）
 

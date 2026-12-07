@@ -1830,3 +1830,13 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - 一次性 `.err`/`*_run.log`/`*.bak_YYYYMMDD*` 已统一移到 `tmp/legacy_artifacts_20261207/`，
   60 个；保留 `data/kline_store.json.bak_20261130_023508` 唯一行情库备份。
 - 运维判定结论落手册 §155.4，机器可读副本 `data/_stats/qmt_ops_20261207.json`。
+
+## 2026-12-07 持仓清空基线 + 每轮选股时刻/价格
+
+- `smalltools/pick/pick_round_ledger.py`（新）：每轮 `publish_push_bundle()` 写
+  `data/selection_records/engine_live/pick_round_ledger.jsonl`
+  （ts/minute/asof/reason/picks[].price+picked_at），并挂 `push_latest.json.pick_meta`；
+  APK `PcCandidateBridge` + `AutoPickScheduler` 据此落 `created_at/buy_price`（双端口径）。
+- 持仓记录清空基线 `data/holdings_baseline.json`=2026-12-07；备份
+  `tmp/holdings_backup_20261207/`（12 个 PC 文件 + 40 份手机云镜像）。
+- 结论与复现见手册 §155.5，机器副本 `data/_stats/holdings_reset_20261207.json`。

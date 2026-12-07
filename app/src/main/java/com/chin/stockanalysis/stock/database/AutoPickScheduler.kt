@@ -197,6 +197,9 @@ object AutoPickScheduler {
                                 source = (if (q.auction) "auto_auction_" else "auto_pc_") + q.period,
                                 selectedDate = today, score = q.score,
                                 reason = "PC主算 push_latest.json", buyPrice = q.price,
+                                // 2026-12-07：用 PC pick_meta 的真实入选时刻落库（到秒/分钟），
+                                // 旧推包无该字段时沿用当前落库时刻。
+                                createdAt = if (q.pickedAtMs > 0) q.pickedAtMs else System.currentTimeMillis(),
                                 waveLevel = waGrade[q.code.takeLast(6)].orEmpty()
                             )
                         })
