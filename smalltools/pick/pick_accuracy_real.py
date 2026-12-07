@@ -129,6 +129,41 @@ def _fwd(store, code, asof, n):
     return (c1 / c0 - 1) * 100
 
 
+def _fwd_span(store, code, asof, n=5):
+    """asof 收盘 → 之后 1~n 个交易日的最高/最低涨幅（%）。
+
+    用户口径（2026-12-07）：不能只看固定持有期末尾，要看区间内**最高点**
+    （有多少机会兑现）和**最低点**（最大浮亏多深）。跳空直接用当日 high/low，
+    不做盘中路径假设。
+    """
+    snaps = _clean_snaps(_snaps(store, code))
+    if len(snaps) < 2:
+        return None
+    dates = [str(s.get("date") or "")[:10] for s in snaps]
+    le = [i for i, d in enumerate(dates) if d and d <= asof]
+    if not le:
+        return None
+    i = le[-1]
+    if dates[i] < asof and asof >= dt.date.today().isoformat():
+        return None
+    c0 = float(snaps[i].get("close") or 0)
+    if c0 <= 0:
+        return None
+    hi = lo = None
+    for s in snaps[i + 1: i + 1 + n]:
+        h = float(s.get("high") or 0)
+        l = float(s.get("low") or 0)
+        if h > 0:
+            v = (h / c0 - 1) * 100
+            hi = v if hi is None else max(hi, v)
+        if l > 0:
+            v = (l / c0 - 1) * 100
+            lo = v if lo is None else min(lo, v)
+    if hi is None or lo is None:
+        return None
+    return {"hi": hi, "lo": lo}
+
+
 def parse_round_csv(path):
     """一轮推送 CSV → [{date, code, name, src, period}]。"""
     m = RE_DATE8.search(os.path.basename(path))
@@ -280,6 +315,27 @@ def run(start, end, all_history, out_path, no_store=False):
             [dict(r, v=_fwd(store, r["code"], r["date"], h)) for r in pushed],
             lambda x: re.sub(r"（.*", "", x["src"])[:16], lambda x: x["v"]) for h in (5,)},
     }
+    # 2026-12-07 用户口径：D+1~D+5 区间最高/最低（不只看持有期末尾）
+    spans = []
+    for r in pushed:
+        sp = _fwd_span(store, r["code"], r["date"], 5)
+        if sp:
+            spans.append(sp)
+    if spans:
+        his = [x["hi"] for x in spans]
+        los = [x["lo"] for x in spans]
+        n = len(spans)
+        result["pushed"]["span_d1_d5"] = {
+            "n": n,
+            "hi_avg": round(sum(his) / n, 2),
+            "hi_ge1": round(sum(1 for v in his if v >= 1.0) / n * 100, 1),
+            "hi_ge3": round(sum(1 for v in his if v >= 3.0) / n * 100, 1),
+            "hi_ge5": round(sum(1 for v in his if v >= 5.0) / n * 100, 1),
+            "lo_avg": round(sum(los) / n, 2),
+            "lo_le_m3": round(sum(1 for v in los if v <= -3.0) / n * 100, 1),
+            "lo_le_m5": round(sum(1 for v in los if v <= -5.0) / n * 100, 1),
+            "note": "区间最高=1~5日内 high 相对入选收盘；区间最低=low 相对入选收盘",
+        }
 
     orders = collect_orders(start, end)
     if orders:

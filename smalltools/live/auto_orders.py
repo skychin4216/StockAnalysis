@@ -343,7 +343,8 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             'id': 'AUTO|%s|%s' % (today, bare),
             'qmt_code': full, 'code': full, 'name': name, 'side': 'buy',
             'qty': _qty,
-            'price': round(px, 2), 'order_type': 'limit', 'reason': 'WBO短线候选自动模拟下单',
+            'price': round(px, 2), 'order_type': 'limit',
+            'reason': '自动模拟下单·%s' % (str(src or 'WBO')[:14]),
             'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'auto_orders',
             'tag': 'WBO_AUTO',
         })

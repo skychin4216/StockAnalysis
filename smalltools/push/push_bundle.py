@@ -113,6 +113,70 @@ def _ledger_meta():
     return out
 
 
+def _source_labels():
+    """code(6位) → 四类来源标签（2026-12-07 用户要求，仅用于推送表展示）。
+
+    数据源都是已经落盘的事实：
+      · `AutoQuant/data/dag_screen_latest.json` 的 `extra.wbo_scheme`
+        = A/B/C → WBO主循环，LEADER_L3 → 龙头L3
+      · `data/_auction_direct.json` 的 hits → 竞价直达
+      · `fund_flow_pipeline` 的 ffDirectHits 若出现 → 资金流直达
+    不改任何选股/下单口径，只影响「分段/来源」这一列的文字。
+    """
+    out = {}
+    try:
+        p = os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json")
+        d = json.load(open(p, encoding="utf-8")) or {}
+        for _period, rows in (d.get("result") or {}).items():
+            for x in (rows or []):
+                if not isinstance(x, dict):
+                    continue
+                c6 = str(x.get("code") or x.get("secid") or "")[-6:]
+                if not c6:
+                    continue
+                ex = x.get("extra") or {}
+                sch = str(ex.get("wbo_scheme") or "")
+                if sch == "LEADER_L3":
+                    out[c6] = "龙头L3"
+                elif sch:
+                    out[c6] = "WBO主循环"
+                if ex.get("ff_direct") or ex.get("ffDirect"):
+                    out[c6] = "资金流直达"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        p = os.path.join(ROOT, "data", "_auction_direct.json")
+        d = json.load(open(p, encoding="utf-8")) or {}
+        for h in (d.get("hits") or []):
+            c6 = str(h.get("code") or h.get("secid") or "")[-6:]
+            if c6:
+                out[c6] = "竞价直达"
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _tag_source_column(hdr, rows):
+    """把 19 列主表的「分段/来源」列改写为四类来源标签；无标记的保留原值。"""
+    try:
+        ci = hdr.index("分段/来源")
+        cc = hdr.index("代码")
+    except ValueError:
+        return rows
+    labels = _source_labels()
+    if not labels:
+        return rows
+    out = []
+    for r in rows:
+        r = list(r)
+        if len(r) > max(ci, cc):
+            c6 = str(r[cc])[-6:]
+            if c6 in labels:
+                r[ci] = labels[c6]
+        out.append(r)
+    return out
+
+
 def pick_section():
     doc = _latest_ledger()
     # 2026-11-07：19 列主表由 `_useful_cols.COLS` 单一事实源生成（邮件正文表格、
@@ -126,6 +190,8 @@ def pick_section():
             UC = importlib.import_module("smalltools.util.useful_cols")
         hdr19, rows19 = UC.project(doc)
         if hdr19 and rows19:
+            # 2026-12-07：来源列改写成四类（竞价直达/资金流直达/龙头L3/WBO主循环）
+            rows19 = _tag_source_column(hdr19, rows19)
             return {"title": "当日选股主表（19列定稿）",
                     "header": hdr19, "rows": rows19,
                     "note": "列口径=_useful_cols.COLS；定位5/机构国家队/主力成本/BB·WR·股息率/"

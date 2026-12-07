@@ -512,6 +512,17 @@ class StatsTab(QWidget):
         for k, s in sorted((p.get("by_horizon") or {}).items()):
             rows.append((k, s.get("n"), s.get("qual%"), s.get("win%"),
                          s.get("pl"), s.get("avg")))
+        # 2026-12-07 用户口径：D+1~D+5 区间最高/最低（不只看持有期末尾）
+        sp = p.get("span_d1_d5") or {}
+        if sp:
+            rows.append(("D+1~5最高", sp.get("n"),
+                         "≥1%%:%.1f" % (sp.get("hi_ge1") or 0),
+                         "≥3%%:%.1f" % (sp.get("hi_ge3") or 0),
+                         None, sp.get("hi_avg")))
+            rows.append(("D+1~5最低", sp.get("n"),
+                         "≤-3%%:%.1f" % (sp.get("lo_le_m3") or 0),
+                         "≤-5%%:%.1f" % (sp.get("lo_le_m5") or 0),
+                         None, sp.get("lo_avg")))
         at = d.get("apk_orders") or {}
         for k, s in sorted((at.get("by_horizon") or {}).items()):
             rows.append(("APK " + k, s.get("n"), s.get("qual%"), s.get("win%"),
