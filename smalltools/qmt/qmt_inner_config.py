@@ -273,18 +273,30 @@ def refresh_orders_meta():
     token = live_token()
     if not token:
         return False
-    # 二次读取：QMT 可能刚写过 consumed=True，续期绝不能把消费标记覆盖回去。
-    try:
-        latest = json.load(open(ORDERS_PATH, encoding="utf-8"))
-        doc["orders"] = latest.get("orders", doc.get("orders"))
-    except Exception:
-        pass
-    meta["live"] = True
-    meta["token"] = token
-    doc["meta"] = meta
-    doc["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    _atomic_write(ORDERS_PATH, doc)
-    return True
+    # 2026-12-07：读-改-写竞态修复。QMT 写 consumed=True 也是整文件读改写，
+    # 旧版「二次读之后直接写」存在把 consumed 覆盖回 False 的窗口 → 同一笔被重复 passorder。
+    # 改为写前再读一次比对 orders，未变才落盘；最多重试 3 次，仍冲突就放弃本轮续签
+    # （8s 后下一轮再来，绝不因为续签而放宽任何安全闸）。
+    for _try in range(3):
+        try:
+            latest = json.load(open(ORDERS_PATH, encoding="utf-8"))
+        except Exception:
+            latest = {}
+        orders_now = latest.get("orders", doc.get("orders"))
+        doc["orders"] = orders_now
+        meta["live"] = True
+        meta["token"] = token
+        doc["meta"] = meta
+        doc["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            chk = json.load(open(ORDERS_PATH, encoding="utf-8")).get("orders")
+        except Exception:
+            chk = orders_now
+        if chk == orders_now:
+            _atomic_write(ORDERS_PATH, doc)
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def write_cancels(remarks, ts=None):

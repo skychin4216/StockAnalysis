@@ -1922,3 +1922,29 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   价格精度不同；账号权限未确认；sim 持仓按 T+1；缺临停/强赎/溢价风控；选股链无转债口径）。
   用户「尾盘买入+次日分档止盈/10点≥昨收清仓/跌1.5点止损」逻辑可行，但需改下单参数、
   新增分钟级时段风控模块，并先攒够分钟数据做回测。
+
+## 2026-12-07（夜）竞价直达豁免 / 持仓成本 / QMT 并发修复
+
+- **竞价直达不会被 WBO 共振硬闸误杀**：`apply_auction_direct()` 直接插 `groups["短线"]`，
+  不走 `wbo_short.scan_short`，所以 `WBO_RES_REQUIRE` 与它无关；`scan_short` 里的
+  「🐲龙头 L3」段也是独立 append，不受硬闸影响。
+- **但会被 `candidate_resonance_filter` 误杀（已修）**：`_push_main_candidates` 把
+  `groups` 全部送进 `_CRF.filter_items`，旧版只认「共振≥3+趋势」，不认 `auction_direct`
+  标记 → 9:25 龙头可能被「DAG 降噪闸」剔除。现在 `items` 透传 `auction_direct`，
+  `filter_items` 对该标记**直接放行**（reason=`竞价直达豁免`）。
+- **持仓成本恒空（已修）**：`qmt_live.merge_into_view` 只写 `avg`，而下游
+  `position_diag`/`holdings_mgmt`/`stop_order` 读 `cost`、`holdings_daily_mail` 读 `avg`。
+  现在同时写 `cost`/`avg`/`avg_buy_price`；`sync_from_export` 对 `qty|volume|m_nVolume`、
+  `avg|avg_price|avg_cost|open_price|cost_price` 多键兼容，`volume=None` 时用 `can_use` 兜底。
+  实测回填：588170 @0.799 / 000158 @23.5 / 002685 @8.01。
+  `_holdings.json` 由 5 只按 QMT 事实源合并为 3 只（600410/002261 不在 QMT 持仓，
+  备份 `tmp/holdings_backup_20261207_night/`）。
+- **`refresh_orders_meta` 覆盖 consumed 竞态（已修）**：QMT 与 PC 都整文件读改写，
+  旧版「二次读后直接写」可能把 `consumed=True` 覆盖回 False → 重复 passorder。
+  改为写前再读比对 orders，未变才落盘，最多重试 3 次。
+- **`merge_into_view` 非原子写（已修）**：`open(_holdings.json,"w")` → tmp+`os.replace`。
+- **首刷下载超时太短（已修）**：`_prep_timeout` 分级——下载 420s
+  （`PUBLISH_PREP_DOWNLOAD_TIMEOUT`，实测有缺口要 6.2 分钟）、DAG 180s
+  （`PUBLISH_PREP_TIMEOUT`）。
+- 仍待处理：`_trim_advice.json` / `t_plan_advice.json` 仍是直接 `open("w")`（派生文件，
+  丢了可重建）；QMT 里跑的仍是 `v20261207a`，需重新粘贴 `v20261207b` 才有双实例 CAS。

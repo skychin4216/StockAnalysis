@@ -4716,6 +4716,8 @@ def _push_main_candidates(data, cfg, force=False, log=print):
                 "pct": it.get("pct") or it.get("chg") or "",
                 "reason": str(it.get("reason") or it.get("signal")
                               or it.get("flash") or period or ""),
+                # 2026-12-07：带上竞价直达标记，供共振过滤器豁免（9:25 龙头不能被降噪闸误杀）
+                "auction_direct": it.get("auction_direct") or "",
             })
     if not items:
         log("主候选→APK：本轮 0 只，跳过中继")
@@ -6774,17 +6776,21 @@ def _push_lunch_summary(dry, use_ctx, log):
         return False
 
 
-def _prep_timeout():
-    """单个首刷子进程最长等待（秒）；超时视为环境性失败并降级放行盘中轮次。
+def _prep_timeout(kind="dag"):
+    """首刷子进程最长等待（秒）。
 
-    盘中节奏是每 10 分钟一轮，首刷最多占 3 分钟；有缺口时下载本来就要 6 分钟，
-    这种情况应降级用现有缓存选股，而不是把整个盘段卡死。可用
-    PUBLISH_PREP_TIMEOUT 调整。
+    盘中节奏每 10 分钟一轮，首刷不该占满；但「下载K线缓存」有缺口时实测要 6.2 分钟，
+    给 420s（PUBLISH_PREP_DOWNLOAD_TIMEOUT），DAG 选股 180s（PUBLISH_PREP_TIMEOUT）足够。
+    任一步超时即终止并降级用现有缓存，避免把整个盘段卡死。
     """
+    if kind == "download":
+        key, default = "PUBLISH_PREP_DOWNLOAD_TIMEOUT", "420"
+    else:
+        key, default = "PUBLISH_PREP_TIMEOUT", "180"
     try:
-        return max(30, int(os.environ.get("PUBLISH_PREP_TIMEOUT", "180")))
+        return max(30, int(os.environ.get(key, default)))
     except (TypeError, ValueError):
-        return 180
+        return int(default)
 
 
 def run_prep(session, interval=600, log=print, stop_check=None):
@@ -6807,14 +6813,15 @@ def run_prep(session, interval=600, log=print, stop_check=None):
             # 旧版 `for line in proc.stdout` 会无限阻塞 → 守护整天卡在首刷、
             # 盘中轮次与 9:25 竞价链全部停摆（今天 13:21 实测卡死 2 分钟无输出）。
             # 改成带超时的 communicate，输出仍逐行回显。
+            _tmo = _prep_timeout("download" if script == PREP_DOWNLOAD else "dag")
             try:
-                out = proc.communicate(timeout=_prep_timeout())[0] or ''
+                out = proc.communicate(timeout=_tmo)[0] or ''
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.communicate()
                 ok, sandbox_blocked = False, True
                 out = ''
-                log("  ✗ %s 超时（%ds），已终止并降级" % (title, _prep_timeout()))
+                log("  ✗ %s 超时（%ds），已终止并降级" % (title, _tmo))
             for line in (out or '').splitlines():
                 if line.strip():
                     log("    | " + line.rstrip())
