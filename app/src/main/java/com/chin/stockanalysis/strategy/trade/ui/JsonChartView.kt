@@ -183,6 +183,7 @@ object JsonChartView {
     private fun groupedBar(
         ctx: Context, title: String, labels: List<String>, sets: List<Pair<String, FloatArray>>
     ): View {
+        val lbl = labels
         val chart = BarChart(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(chartWidth(ctx, labels.size), dp(ctx, 190))
             description.isEnabled = false
@@ -197,10 +198,14 @@ object JsonChartView {
             xAxis.textColor = AXIS
             xAxis.gridColor = Color.TRANSPARENT
             xAxis.granularity = 1f
-            xAxis.valueFormatter = IndexAxisValueFormatter(labels)
+            xAxis.valueFormatter = IndexAxisValueFormatter(lbl)
+            xAxis.setLabelCount(lbl.size.coerceAtMost(10), false)
         }
         val all = sets.flatMap { it.second.toList() }
-        val (lo, hi) = yBounds(all)
+        val (lo0, hi0) = yBounds(all)
+        // 同 bar()：柱图必须含 0 基线，否则柱子高度与 Y 轴数值不对应
+        val lo = minOf(0f, lo0)
+        val hi = maxOf(0f, hi0).let { if (it == lo) lo + 1f else it }
         chart.axisLeft.axisMinimum = lo
         chart.axisLeft.axisMaximum = hi
         val dataSets = sets.mapIndexed { i, (name, vals) ->
@@ -220,7 +225,18 @@ object JsonChartView {
 
     private fun bar(ctx: Context, title: String, labels: List<String>, values: List<Float>): View {
         val note = axisNote(title, labels, values)
-        val (lo, hi) = yBounds(values)
+        // 2026-12-08 修「柱子高度与 Y 轴数值不对应」：柱状图默认从 0 基线生长，
+        // 而 yBounds() 只给数据 min/max（可能全为正、或全为负），轴底线不在 0 上 →
+        // 柱子看起来「被截断/比例错」。柱图强制把 0 纳入范围。
+        val (lo0, hi0) = yBounds(values)
+        val lo = minOf(0f, lo0)
+        val hi = maxOf(0f, hi0).let { if (it == lo) lo + 1f else it }
+        // X 轴标签数与数据条数必须一致（label 少/多都会错位映射）
+        val lbl = when {
+            labels.size == values.size -> labels
+            labels.size > values.size -> labels.take(values.size)
+            else -> labels + List(values.size - labels.size) { "" }
+        }
         val w = chartWidth(ctx, labels.size)
         val horizontal = labels.size > 6 || labels.any { it.length > 5 }
         if (horizontal) {
@@ -240,7 +256,8 @@ object JsonChartView {
                 xAxis.textColor = AXIS
                 xAxis.gridColor = GRID
                 xAxis.granularity = 1f
-                xAxis.valueFormatter = IndexAxisValueFormatter(labels)
+                xAxis.valueFormatter = IndexAxisValueFormatter(lbl)
+                xAxis.setLabelCount(lbl.size.coerceAtMost(10), false)
             }
             val entries = values.mapIndexed { i, v -> BarEntry(i.toFloat(), v) }
             chart.data = BarData(BarDataSet(entries, "").apply {
@@ -265,7 +282,8 @@ object JsonChartView {
             xAxis.textColor = AXIS
             xAxis.gridColor = Color.TRANSPARENT
             xAxis.granularity = 1f
-            xAxis.valueFormatter = IndexAxisValueFormatter(labels)
+            xAxis.valueFormatter = IndexAxisValueFormatter(lbl)
+            xAxis.setLabelCount(lbl.size.coerceAtMost(10), false)
         }
         chart.data = BarData(
             values.mapIndexed { i, v -> BarEntry(i.toFloat(), v) }.let { BarDataSet(it, "") }.apply {
@@ -280,6 +298,7 @@ object JsonChartView {
 
     private fun line(ctx: Context, title: String, labels: List<String>, values: List<Float>): View {
         val (lo, hi) = yBounds(values)
+        val lbl = labels.take(values.size)
         val chart = LineChart(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(chartWidth(ctx, labels.size), dp(ctx, 180))
             description.isEnabled = false
@@ -294,7 +313,8 @@ object JsonChartView {
             xAxis.textColor = AXIS
             xAxis.gridColor = Color.TRANSPARENT
             xAxis.granularity = 1f
-            xAxis.valueFormatter = IndexAxisValueFormatter(labels)
+            xAxis.valueFormatter = IndexAxisValueFormatter(lbl)
+            xAxis.setLabelCount(lbl.size.coerceAtMost(10), false)
         }
         chart.data = LineData(LineDataSet(
             values.mapIndexed { i, v -> Entry(i.toFloat(), v) }, ""

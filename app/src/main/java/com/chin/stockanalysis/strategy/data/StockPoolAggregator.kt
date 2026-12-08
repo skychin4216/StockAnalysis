@@ -55,7 +55,15 @@ object StockPoolAggregator {
      *
      * @param mainBoardOnly 是否只保留主板（由调用方传入页面开关状态）
      */
-    suspend fun collect(context: Context, mainBoardOnly: Boolean = false): Result = withContext(Dispatchers.IO) {
+    suspend fun collect(
+        context: Context,
+        mainBoardOnly: Boolean = false,
+        maxPool: Int = 0
+    ): Result = withContext(Dispatchers.IO) {
+        // 2026-12-08：池大小做成设置项（股池页下拉 300/500/800），默认 500
+        val limit = if (maxPool > 0) maxPool else context
+            .getSharedPreferences("candidate_pool_prefs", Context.MODE_PRIVATE)
+            .getInt("pool_max_size", MAX_POOL_SIZE)
         val db = StockDatabase.getInstance(context)
         val sourceCodes = linkedMapOf<String, Set<String>>()
 
@@ -133,8 +141,8 @@ object StockPoolAggregator {
         }
         val pri = scored.filter { priority.contains(it.first) }.map { it.first }
         val rest = scored.filter { !priority.contains(it.first) }
-            .take((MAX_POOL_SIZE - pri.size).coerceAtLeast(0)).map { it.first }
-        val codes = (pri + rest).take(MAX_POOL_SIZE)
+            .take((limit - pri.size).coerceAtLeast(0)).map { it.first }
+        val codes = (pri + rest).take(limit)
 
         Result(
             codes = codes,

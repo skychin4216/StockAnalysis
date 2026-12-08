@@ -83,6 +83,29 @@ class CandidatePoolFragment : Fragment() {
         switchRow.addView(mainBoardSwitch)
         headerRow.addView(switchRow)
 
+        // 2026-12-08：池大小 300/500/800（持久化 prefs.pool_max_size）
+        val prefs0 = ctx.getSharedPreferences("candidate_pool_prefs", android.content.Context.MODE_PRIVATE)
+        val curMax = prefs0.getInt("pool_max_size", 500)
+        val poolSpinner = android.widget.Spinner(ctx).apply {
+            adapter = android.widget.ArrayAdapter(
+                ctx, android.R.layout.simple_spinner_dropdown_item,
+                listOf("300只", "500只", "800只")
+            )
+            setSelection(when (curMax) { 300 -> 0; 800 -> 2; else -> 1 })
+            setPadding(4, 0, 8, 0)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p0: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                    val n = when (pos) { 0 -> 300; 2 -> 800; else -> 500 }
+                    if (n != prefs0.getInt("pool_max_size", 500)) {
+                        prefs0.edit().putInt("pool_max_size", n).apply()
+                        loadPool(true)
+                    }
+                }
+                override fun onNothingSelected(p0: android.widget.AdapterView<*>?) {}
+            }
+        }
+        headerRow.addView(poolSpinner)
+
         refreshBtn = TextView(ctx).apply {
             text = "刷新"
             textSize = 13f

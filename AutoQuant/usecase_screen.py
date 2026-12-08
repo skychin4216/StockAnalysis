@@ -352,6 +352,20 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
                 _b = str(_c)[2:]
                 if not (_b[:3] in ("600", "601", "603", "605", "000", "001", "002", "003")):
                     cache.pop(_c, None); _drops["board"] += 1; continue
+        # 2026-12-08：池上限（默认 0=不截断，与 APK 的 300/500/800 设置项对应）
+        _pmax = int(os.environ.get("SCREEN_POOL_MAX", "0") or 0)
+        if _pmax > 0 and len(cache) > _pmax:
+            _rank = []
+            for _c, _e in cache.items():
+                _sn = [x for x in (_e.get("snaps") or []) if float(x.get("close") or 0) > 0][-5:]
+                _amt = sum(float(x.get("close") or 0) * float(x.get("volume") or 0) for x in _sn)
+                _rank.append((_amt, _c))
+            _rank.sort(reverse=True)
+            _keep = {c for _, c in _rank[:_pmax]}
+            for _c in list(cache.keys()):
+                if _c not in _keep:
+                    cache.pop(_c, None)
+            print("[池过滤] 截断到前 %d 只（按近5日成交额）" % _pmax)
         print("[池过滤] 次新%d 停牌%d 面值%d 非主板%d → 剩余 %d 只" % (
             _drops["new"], _drops["susp"], _drops["penny"], _drops["board"], len(cache)))
     except Exception as _e:  # noqa: BLE001
