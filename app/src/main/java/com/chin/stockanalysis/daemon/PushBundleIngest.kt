@@ -49,6 +49,9 @@ object PushBundleIngest {
             consumeJsonFile(ctx, text, "radar_stats", "radar_stats.json")
             // 2026-12-06：周更基础池覆盖文件（PC midcap_dynamic 产物）
             consumeJsonFile(ctx, text, "candidate_universe", "candidate_universe_override.json")
+            // 2026-12-09：板块池分类（PC 主算：传统≤4 / 冷门1 / 暴涨后暴跌≤4 / 热门9），
+            // 股池取样优先读它（HotSectorStockPool.loadPcModes），缺失才本地判定。
+            consumeJsonFile(ctx, text, "sector_pool", "sector_pool.json")
             CrossTabBus.postHoldingsChanged()
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)

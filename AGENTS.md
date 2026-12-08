@@ -194,18 +194,38 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   `last_publish.json` 的 groups/prepared 转 codes 传给 `publish_push_bundle(codes=...)`，picks 段
   即时 = 本轮真实选股；无候选时回落账本。`_codes_to_picks` 同步去掉 sorted（保留档位顺序）。
   补录历史：`python -m smalltools.workbench.self_review --record --asof YYYY-MM-DD`。
-- **APK 股池 = 全板块取样（2026-12-09 用户口径「每一个板块三大三小三中，所有板块都有」）**：
-  共享构件 `HotSectorStockPool.buildBySector(ctx, sectors, perSize=3)` —— 板块成分优先
-  `SectorMembersStore`（PC 下发 `board_members` 496 板块）→ Room `sector_stock` → 内置
-  `SectorSubDivision`；每板块按市值分档（>200亿 大 / 50~200亿 中 / <50亿 小，市值缺失按股价
-  30/10 元兜底）各取 `perSize` 只、档内按当日成交额降序、剔 ST/退。
-  · 备选池 `CandidatePool.refreshPool`：板块 = AI 热门 ∪ **全板块**（不再 `take(12)`），每板块 3大3中3小。
-  · 扫描池 `StockPoolAggregator.collect`：板块池同源全板块；500 截断改为**板块配额轮转优先**
-    （每板块先保 1 只，再第 2/3 只…，用完名额为止），避免按成交额排序把煤炭/焦炭等小板块整体挤掉。
-  实测（设备 811 只日线口径）：404 个板块有票、并集 667 只，煤炭/煤炭开采/动力煤 = 神华/兖矿/陕煤。
-  本机日线不足时板块覆盖受行情库大小限制 → 需「远程→下载→行情库」补齐。
-- **详情页「指标信号」窗口与联动（2026-12-09 用户口径）**：K 线窗口 80 根 → **250 根（≈1 年）**，
-  更早的共振圈按同一 `resonanceOf` 算法延展；末 80 根判定与共振埋伏列≥3 仍一致（指标均尾部窗口/EMA）。
+- **股池板块取样 = 四类分区（2026-12-09 v4，PC 主算 + APK 兜底）**：
+  单一规则表（`HotSectorStockPool` 与 `smalltools/sector/sector_pool.py` **一字不差**，改必须两处同改）：
+  · **传统周期/价值**（煤炭/钢铁/房地产/银行/有色/电力/交运/化工/纺服/农业/食品/家电/汽车/机械/商贸，关键词表）→
+    **龙头 + 弹性 1~3 只（≤4）**，龙头=板块内成交额最大，弹性=市值≥30亿且成交额≥0.5亿里近 20 日振幅最高；
+  · **冷门板块**（成分当日成交额合计 < 20 亿）→ **只取龙头 1 只**（用户口径「很少有人炒的板块」）；
+  · **暴涨后暴跌**（成长板块近 20 日等权 ≤ −8%，如锂电/光伏这类曾经暴涨过的）→ **龙头 + 弹性 ≤4**，
+    不再 3大3中3小；
+  · 其余**热门成长**（创新药/半导体/AI 等）→ **3 大 + 3 中 + 3 小（9 只）**。
+  · 判定优先级：先看成长关键词（命中即不算传统），再看传统表；冷门/暴涨暴跌按成交额/动量动态判。
+  · **PC 主算**：`python -m smalltools.sector.sector_pool` 生成 `data/sector_pool.json`
+    （`{板块:{m:传统|冷门|暴涨后暴跌|热门, c:[codes]}}`，市值用「成交额/换手率」代理），
+    `push_bundle` 挂顶层 `sector_pool` 下发 → APK 落 `filesDir/sector_pool.json`；
+    APK `HotSectorStockPool.loadPcModes()` 只用其中的 `m` 决定取样（票码仍用本地更全的日线），
+    文件缺失才用本地 Kotlin 现算（兜底允许轻微漂移）。
+  · 共享构件 `HotSectorStockPool.buildBySector(ctx, sectors, perSize=3)`：板块成分优先
+    `SectorMembersStore`（496 板块）→ Room `sector_stock` → 内置 `SectorSubDivision`；
+    剔除 ST/退/面值<1 元；用 `cleanLatest()` 跳过「指数串码」脏行（见下条）。
+  · 备选池 `CandidatePool.refreshPool`：板块 = AI 热门 ∪ **全板块**（不再 `take(12)`）。
+  · 扫描池 `StockPoolAggregator.collect`：**默认不限制（`pool_max_size=0`）**，页面下拉 300/500/800/不限；
+    有名额时**板块配额轮转优先**（每板块先保 1 只）。
+  · 实测（设备 809 只日线）：板板块 465 个有票、板块取样并集 **491~546 只**（约占 60~67%），
+    煤炭 8 只全在池（神华/兖矿/陕煤/淮北/潞安/山西焦煤/晋控/广汇）。PC 侧 kline 仅 858 只精选票、
+    当日 503 只有行 → PC `sector_pool.json` 为 340 板块/400 只，故 APK 只取 `m` 不取 `c`。
+  · 热门板块 9 只的 A/B：热门 9 只=546 / 龙头+3=494 / 只龙头=398（设备口径）——
+    暂保持 9 只（热门是主要出票来源），需要更省可 `--hot-mode lead1|lead4` 重跑。
+- **设备库「指数串码」脏点（2026-12-09 发现）**：sz000001 平安银行 12-07/12-08 被写成上证指数
+  （close 3641 元、市值 63 万亿）。`DailySnapshotSanitizer` 只在内存消毒、不写库；股池用
+  `cleanLatest()`（取最近 5 根、跳变 >21% 即跳过）绕开。根因待查（写入链路）→ 见 docs。
+- **详情页 K 线窗口与联动（2026-12-09 用户口径）**：
+  · 「指标信号」共振卡 K 线 = **125 根（≈半年）**（先改 250=1 年被否：太密不好操作）；
+  · 顶部「K线走势」默认 = **250 根（1 年）**（原 90=3 月），范围 chip 6月=125；
+  · 更早的共振圈按同一 `resonanceOf` 算法延展；末 80 根判定与共振埋伏列≥3 仍一致（指标均尾部窗口/EMA）。
   9 张卡片（K线 + 8 副图）改为**联动缩放**：`TechChartKit.linkZoom` 在 `OnChartGestureListener`
   的 `onChartTranslate/onChartScale` 里按可见索引区间同步其它卡片，再重跑各自的 `attachZoomReveal`
   apply（日期刻度密度 + Y 轴可见区间自适应），AtomicBoolean 守卫防递归。

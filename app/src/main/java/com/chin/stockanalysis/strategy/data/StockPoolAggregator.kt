@@ -28,7 +28,12 @@ import kotlinx.coroutines.withContext
 object StockPoolAggregator {
 
     /** 2026-12-06：扫描池上限（用户口径：~500 只，且每只必须有真实 K 线） */
-    private const val MAX_POOL_SIZE = 500
+    /**
+     * 2026-12-09 用户口径：**默认不限制**（0 = 不限）。
+     * 实测本机 809 只日线 → 全板块去重约 651 只（80%），扫描开销可接受；
+     * 页面下拉仍可切 300 / 500 / 800。
+     */
+    private const val MAX_POOL_SIZE = 0
 
     /** 收集结果：codes 为去重后的代码列表；countBySource 为各来源原始数量 */
     data class Result(
@@ -146,24 +151,30 @@ object StockPoolAggregator {
         for (label in listOf("自选", "AI精选", "龙头池", "实仓", "持仓")) {
             sourceCodes[label]?.let { priority.addAll(it) }
         }
-        // 2026-12-09 用户口径「每一个板块三大三小三中，所有板块都有」：
-        // 截断改为**板块配额轮转优先** —— 每板块先保 1 只（板块内按成交额最强），
-        // 再第 2/3 只…，名额用完为止；否则 500 只按成交额排序会把小板块（煤炭/焦炭等）整体挤掉。
+        // 2026-12-09 用户口径「每一个板块三大三小三中，所有板块都有」+「不对 size 做限制」：
+        //   · limit > 0：**板块配额轮转优先** —— 每板块先保 1 只（板块内按成交额最强），
+        //     再第 2/3 只…，名额用完为止；否则 500 只按成交额排序会把小板块（煤炭/焦炭）整体挤掉。
+        //   · limit == 0（默认，不限）：板块池全量纳入，其余来源按成交额补在后面。
+        // 实测设备 809 只日线口径：全板块 ≈ 651 只（占 80%），不会爆炸。
         val passed = scored.map { it.first }.toHashSet()
         val quota = LinkedHashSet<String>()
-        if (limit > 0 && sectorPicks.isNotEmpty()) {
-            var round = 0
-            var progressed = true
-            while (progressed && quota.size < limit) {
-                progressed = false
-                for ((_, codes) in sectorPicks) {
-                    if (quota.size >= limit) break
-                    val c = codes.getOrNull(round) ?: continue
-                    progressed = true
-                    if (c in passed) quota.add(c)
+        if (sectorPicks.isNotEmpty()) {
+            if (limit > 0) {
+                var round = 0
+                var progressed = true
+                while (progressed && quota.size < limit) {
+                    progressed = false
+                    for ((_, codes) in sectorPicks) {
+                        if (quota.size >= limit) break
+                        val c = codes.getOrNull(round) ?: continue
+                        progressed = true
+                        if (c in passed) quota.add(c)
+                    }
+                    round++
+                    if (round > 8) break
                 }
-                round++
-                if (round > 8) break
+            } else {
+                for ((_, codes) in sectorPicks) for (c in codes) if (c in passed) quota.add(c)
             }
         }
         val used = hashSetOf<String>()
@@ -171,9 +182,13 @@ object StockPoolAggregator {
         for (c in priority.filter { passed.contains(it) } + quota) {
             if (used.add(c)) head.add(c)
         }
-        val rest = scored.filter { !used.contains(it.first) }
-            .take((limit - head.size).coerceAtLeast(0)).map { it.first }
-        val codes = (head + rest).take(limit)
+        val rest = if (limit > 0) {
+            scored.filter { !used.contains(it.first) }
+                .take((limit - head.size).coerceAtLeast(0)).map { it.first }
+        } else {
+            scored.filter { !used.contains(it.first) }.map { it.first }
+        }
+        val codes = if (limit > 0) (head + rest).take(limit) else head + rest
 
         Result(
             codes = codes,

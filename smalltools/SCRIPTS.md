@@ -707,6 +707,12 @@ python year_backtest.py > out_year.txt
 - ⚠ 未改：`rank>5` 排序修正（rank 是归档表跨段累加行序，不是段内分数排名，直接反转截断会搞错口径，需先做段内隔离实验）。
 ## 2026-11-08：板块资金流强度三条腿（强度/持续性/背离）
 
+- `smalltools/sector/sector_pool.py`（新，2026-12-09）：**板块池构建（PC 主算）**，与 APK
+  `HotSectorStockPool.buildBySector` 同口径——传统周期/价值板块 ≤4（龙头+弹性1~3）、冷门板块
+  （成分成交额合计<20亿）只龙头 1 只、暴涨后暴跌（成长板块近20日等权≤−8%）≤4、其余热门 3大3中3小。
+  产物 `data/sector_pool.json`（`{板块:{m,c}}`，市值用「成交额/换手率」代理）→ `push_bundle` 顶层
+  `sector_pool` 下发 APK（APK 只取 `m` 决定取样，票码用本地日线）。`--hot-mode keep|lead4|lead1` 做 A/B；
+  `ensure()` 每日一次（asof 已是最新交易日则复用）。实测 2026-12-08：340 板块 / 400 只（PC kline 503 只）。
 - `smalltools/sector/sector_flow_strength.py`（新）：板块资金流强度单一事实源。① `--fetch` 用东财 **push2his**（`fflow/daykline`，8 线程并发，496 板块约 9s）抓每板块最近 **120 个交易日**，merge 落 `data/sector_flow_hist.json`（只增不删，日后再跑即补新日）；② 三条腿特征：强度 A 口径 `a_yi`（主力净流入亿元）/ B 口径 `b_pct`（净占比%，跨板块可比）；持续性 `p3`/`p5`（3/5 日累计）、`b_slope5`（净占比 5 日斜率）、`in_streak`（连续流入天数）；背离 `diverge`（chg3≤−2% 且 p3>0 = 吸筹 / chg3≥+2% 且 p3<0 = 派发）；③ 横截面 z 分合成 `score`（只排序，**不做硬闸**），落 `data/sector_flow_strength.json`（含 `top`/`bottom`/每板块 `mark` 短标记）。对外接口 `load_strength()` / `strength_of_sector()`。
 - `smalltools/sector_flow_bt.py`（新）：横截面回测 59024 个「板块×交易日」样本。① 各口径按**当日分位**分 5 档看 fwd 1/5/10/20；② 每日去均值的**相对超额**分档（排除单边市污染）；③ 按日横截面 **Spearman IC/ICIR**（主判据，不受板块重叠膨胀）；④ 背离 × 板块位置 `pos120` 细分；⑤ 净占比转正事件后 T+1..T+10 累计曲线（检验领先性）。落 `data/stats/sector_flow_bt.json`，结论见手册 §56。
 - **实测结论（重要）**：单日强度 `b_pct`/`a_yi` **无预测力**（Q5−Q1 超额 +0.06%/+0.26%，IC 0.009~0.030、ICIR≤0.17）；持续性同样无效；背离方向对但被「位置」解释（低位组吸筹 +0.19%、**派发 +0.56%** 反而更好）；**唯一有效的是板块位置 `pos120`**（fwd20 IC −0.159 / ICIR −0.66，低位组胜率 47.0% vs 中位 35.2%）；**净占比转正无领先性**（T+5 −0.75% ≈ 基线 −0.77%）。→ 定位为「情报/观察」，不进选股打分、不进巡诊（无历史 + 前视偏差）、不进股池加列。

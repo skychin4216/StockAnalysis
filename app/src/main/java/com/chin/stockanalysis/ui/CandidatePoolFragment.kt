@@ -67,20 +67,20 @@ class CandidatePoolFragment : Fragment() {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         })
 
-        // 2026-12-08：池大小 300/500/800（持久化 prefs.pool_max_size）
+        // 2026-12-08：池大小 300/500/800；2026-12-09 增加「不限」（0=全部，默认）
         val prefs0 = ctx.getSharedPreferences("candidate_pool_prefs", android.content.Context.MODE_PRIVATE)
-        val curMax = prefs0.getInt("pool_max_size", 500)
+        val curMax = prefs0.getInt("pool_max_size", 0)
         val poolSpinner = android.widget.Spinner(ctx).apply {
             adapter = android.widget.ArrayAdapter(
                 ctx, android.R.layout.simple_spinner_dropdown_item,
-                listOf("300只", "500只", "800只")
+                listOf("300只", "500只", "800只", "不限")
             )
-            setSelection(when (curMax) { 300 -> 0; 800 -> 2; else -> 1 })
+            setSelection(when (curMax) { 300 -> 0; 500 -> 1; 800 -> 2; else -> 3 })
             setPadding(4, 0, 8, 0)
             onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p0: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
-                    val n = when (pos) { 0 -> 300; 2 -> 800; else -> 500 }
-                    if (n != prefs0.getInt("pool_max_size", 500)) {
+                    val n = when (pos) { 0 -> 300; 1 -> 500; 2 -> 800; else -> 0 }
+                    if (n != prefs0.getInt("pool_max_size", 0)) {
                         prefs0.edit().putInt("pool_max_size", n).apply()
                         loadPool(true)
                     }

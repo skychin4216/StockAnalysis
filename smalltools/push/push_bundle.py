@@ -744,6 +744,25 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
                     json.dump(doc, _f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-09 用户口径：板块池分类随包下发（PC 主算）——
+    # 传统周期/价值 ≤4（龙头+弹性）、冷门 1（只龙头）、暴涨后暴跌 ≤4、其余热门 3大3中3小。
+    # APK 只用其中的 `mode` 决定取样（票码仍用本地更全的日线），保证双端分类一致。
+    try:
+        try:
+            from sector import sector_pool as _SP
+        except ImportError:
+            import importlib
+            _SP = importlib.import_module("smalltools.sector.sector_pool")
+        _sp = _SP.ensure()
+        if _sp and _sp.get("sectors"):
+            doc["sector_pool"] = {
+                "asof": _sp.get("asof"), "count": _sp.get("count"),
+                "stats": _sp.get("stats"), "sectors": _sp.get("sectors"),
+            }
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(doc, _f, ensure_ascii=False, indent=2)
+    except Exception as _e:  # noqa: BLE001
+        print("[sector_pool] 跳过: %s" % str(_e)[:100])
     # 2026-12-07：候选包一旦更新就自动生成 QMT 模拟订单（交易时段内）。
     # 放在去重前：即使内容指纹未变，auto_orders 自身按日/按代码去重，重复调用无副作用。
     _maybe_auto_orders(doc, reason)

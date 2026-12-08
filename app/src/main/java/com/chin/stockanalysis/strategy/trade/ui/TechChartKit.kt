@@ -968,6 +968,11 @@ object TechChartKit {
         var longPressActive = false
         var lastX = 0f
         var lastY = 0f
+        // 2026-12-09 用户口径：详情页 Zoom 后「很难恢复原始大小」→ **连续 3 次缩小手势即回全图**。
+        // 记每次 pinch 开始时的可见根数；结束时变大（往全图方向）= 缩小手势，计数 +1；放大则清零。
+        var spanAtPinchStart = -1f
+        var zoomOutCount = 0
+        var hintShown = false
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val yLimitPx = { chart.height.coerceAtLeast(1) * 0.15f }
         val enterLongPress = Runnable {
@@ -989,6 +994,9 @@ object TechChartKit {
                     handler.removeCallbacks(enterLongPress)
                     longPressActive = false
                     pinching = true
+                    runCatching {
+                        spanAtPinchStart = chart.highestVisibleX - chart.lowestVisibleX
+                    }
                     chart.parent?.requestDisallowInterceptTouchEvent(true)
                     onGesture?.invoke()
                 }
@@ -1015,7 +1023,42 @@ object TechChartKit {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(enterLongPress)
                     chart.parent?.requestDisallowInterceptTouchEvent(false)
-                    if (pinching) onGesture?.invoke()   // pinch 结束最终刷新买卖点显隐
+                    if (pinching) {
+                        onGesture?.invoke()   // pinch 结束最终刷新买卖点显隐
+                        // 2026-12-09：连续 3 次「往全图方向捏」→ 复位到全图（1 年）。
+                        val nowSpan = runCatching {
+                            chart.highestVisibleX - chart.lowestVisibleX
+                        }.getOrDefault(-1f)
+                        if (spanAtPinchStart > 0f && nowSpan > 0f) {
+                            if (nowSpan > spanAtPinchStart + 0.5f) {
+                                zoomOutCount++
+                                if (zoomOutCount >= 3) {
+                                    zoomOutCount = 0
+                                    // 优先走联动组复位（9 张卡片一起回到全图）；无组时退回单图
+                                    val groupReset = runCatching {
+                                        chart.getTag(ZOOM_RESET_TAG) as? Function0<*>
+                                    }.getOrNull()
+                                    if (groupReset != null) {
+                                        runCatching { groupReset.invoke() }
+                                    } else {
+                                        runCatching { chart.fitScreen() }
+                                    }
+                                    onGesture?.invoke()
+                                    if (!hintShown) {
+                                        hintShown = true
+                                        runCatching {
+                                            android.widget.Toast.makeText(
+                                                chart.context, "已恢复全图", android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            } else if (nowSpan < spanAtPinchStart - 0.5f) {
+                                zoomOutCount = 0       // 放大动作清零
+                            }
+                        }
+                    }
+                    spanAtPinchStart = -1f
                     // 2026-11-18：不再做 translation 橡皮筋回弹（会让轴位移）——X 视口由原生 drag 保留
                     startMatrix = null
                     longPressActive = false
@@ -1127,6 +1170,8 @@ object TechChartKit {
 
     /** [attachZoomReveal] 的 apply 句柄（供 [linkZoom] 同步后重算刻度/Y 轴）。 */
     private val ZOOM_APPLY_TAG = com.chin.stockanalysis.R.id.tag_zoom_apply
+    /** 联动组「整组复位」句柄（2026-12-09，见 [linkZoom] / [installElasticPan]）。 */
+    private val ZOOM_RESET_TAG = com.chin.stockanalysis.R.id.tag_zoom_reset
 
     /**
      * 2026-12-09 用户口径：**放大任意一张卡片时，其它卡片同等放大（联动缩放）**。
@@ -1138,6 +1183,20 @@ object TechChartKit {
     private fun linkZoom(charts: List<BarLineChartBase<*>>) {
         if (charts.size < 2) return
         val guard = java.util.concurrent.atomic.AtomicBoolean(false)
+        /** 2026-12-09：整组复位（连续 3 次缩小 / 任一张图触发都作用于全部 9 张）。 */
+        val resetAll: () -> Unit = {
+            for (c in charts) {
+                try {
+                    c.fitScreen()
+                    (c.getTag(ZOOM_APPLY_TAG) as? Function0<*>)?.invoke()
+                    c.invalidate()
+                } catch (_: Exception) {
+                }
+            }
+        }
+        for (c in charts) {
+            runCatching { c.setTag(ZOOM_RESET_TAG, resetAll) }
+        }
         fun applyTo(target: BarLineChartBase<*>, lo: Float, hi: Float) {
             val span = hi - lo
             if (span <= 0.5f) return

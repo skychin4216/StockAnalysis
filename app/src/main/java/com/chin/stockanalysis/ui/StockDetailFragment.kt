@@ -219,7 +219,7 @@ class StockDetailFragment : Fragment() {
     private var allKlineSnaps: List<DailySnapshotEntity> = emptyList()
     // 2026-11-18 用户Q4：K线补数失败/数据陈旧提醒（渲染时显示在图顶部）
     private var klineStaleWarning: String = ""
-    private var klineRangeDays = 90  // 默认显示近3月
+    private var klineRangeDays = 250  // 2026-12-09 用户口径：默认显示近 1 年（原 90=3月）
     // 2026-11-13 用户口径：副图「指标信号」本身已含 量/MACD/RSI6/OBV/SKDJ/BIAS/BOLL 全部信号副图，
     // 其余单图页签属重复 → 只保留「指标信号」并默认显示。
     private val klineSubTabs = listOf("指标信号")
@@ -1401,7 +1401,7 @@ class StockDetailFragment : Fragment() {
                 // P0 修复（2026-11-17）：共振圈必须与「共振埋伏」扫描同源（真实同日、不压缩）；
                 // 2026-12-09 用户口径：显示窗口 80 根 → **250 根（≈1 年）**，更早的共振点也按同一
                 // 算法延展显示；末 80 根的圈判定与埋伏列≥3 仍一致（指标均为尾部窗口/EMA 递推）。
-                val resSnaps = allKlineSnaps.takeLast(250)
+                val resSnaps = allKlineSnaps.takeLast(125)   // 2026-12-09 用户口径：共振信号 K 线改半年（原 250=1年，太密不好操作）
                 val asOf = resSnaps.maxByOrNull { it.date }?.date ?: "—"
                 val title = "指标信号（K线 + 7 信号副图）· 📅 数据截至 $asOf · ↓ 图在下方"
                 val bars = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(resSnaps)
@@ -1838,7 +1838,7 @@ class StockDetailFragment : Fragment() {
                 setOnClickListener {
                     if (klineTabIndex == i) return@setOnClickListener
                     klineTabIndex = i
-                    klineRangeDays = 90  // 切换 Tab 时重置为默认范围
+                    klineRangeDays = 250  // 2026-12-09：重置为默认范围（1 年）
                     klineIsIntraday = false
                     minuteCache = null
                     minuteCacheKey = ""
@@ -1871,7 +1871,7 @@ class StockDetailFragment : Fragment() {
         val rangeBtns = listOf(
             RangeBtn("1月", 30),
             RangeBtn("3月", 90),
-            RangeBtn("6月", 120),
+            RangeBtn("半年", 125),   // 2026-12-09：120→125（≈半年交易日，用户口径「半年」）
             RangeBtn("1年", 250),
             RangeBtn("全部", 0)
         )
