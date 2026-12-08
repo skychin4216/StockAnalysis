@@ -124,7 +124,17 @@ object StockPoolAggregator {
             scored.add(Triple(c, amt5, nm))
         }
         scored.sortByDescending { it.second }
-        val codes = scored.take(MAX_POOL_SIZE).map { it.first }
+        // 2026-12-08 用户追问「前500会不会漏好票」：**关键来源不参与截断**——
+        // 自选/持仓/实仓/龙头池/AI精选 属于「用户自己关心的票」，必须永远在池里；
+        // 剩下的名额（500 - 关键数）再按近5日成交额补足热门票。
+        val priority = hashSetOf<String>()
+        for (label in listOf("自选", "AI精选", "龙头池", "实仓", "持仓")) {
+            sourceCodes[label]?.let { priority.addAll(it) }
+        }
+        val pri = scored.filter { priority.contains(it.first) }.map { it.first }
+        val rest = scored.filter { !priority.contains(it.first) }
+            .take((MAX_POOL_SIZE - pri.size).coerceAtLeast(0)).map { it.first }
+        val codes = (pri + rest).take(MAX_POOL_SIZE)
 
         Result(
             codes = codes,

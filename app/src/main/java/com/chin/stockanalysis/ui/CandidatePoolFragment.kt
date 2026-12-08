@@ -178,6 +178,10 @@ class CandidatePoolFragment : Fragment() {
         lifecycleScope.launch {
             try {
                 val codes = filteredStocks.map { it.code }
+                // 2026-12-08：先算异动标记（名称黄+❗），再渲染表格
+                try {
+                    com.chin.stockanalysis.strategy.data.AbnormalFlag.load(ctx, codes)
+                } catch (_: Exception) { }
                 val items = StockDataService.enrich(ctx, codes)
                 withContext(Dispatchers.Main) {
                     container.removeAllViews()

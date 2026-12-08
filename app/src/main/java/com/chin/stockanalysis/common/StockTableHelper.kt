@@ -298,10 +298,14 @@ object StockTableHelper {
                             orientation = LinearLayout.HORIZONTAL
                             gravity = Gravity.CENTER_VERTICAL
                         }
+                        // 2026-12-08：异动票名称黄色 + ❗（与埋伏页/PC 推送表同口径）
+                        val _ab = com.chin.stockanalysis.strategy.data.AbnormalFlag.isAbnormal(item.code)
                         nameRow.addView(TextView(context).apply {
-                            text = item.name.take(8)
+                            text = item.name.take(8) + if (_ab) "❗" else ""
                             textSize = col.fontSize
-                            setTextColor(Color.parseColor(col.colorHex))
+                            setTextColor(
+                                if (_ab) com.chin.stockanalysis.strategy.data.AbnormalFlag.COLOR_AMBER
+                                else Color.parseColor(col.colorHex))
                             setTypeface(null, Typeface.BOLD)
                             maxLines = 1
                             ellipsize = android.text.TextUtils.TruncateAt.END

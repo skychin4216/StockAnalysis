@@ -27,6 +27,11 @@ object AbnormalFlag {
 
     private val cache = HashMap<String, List<String>>()
 
+    /** 全局查询（供表格/列表渲染时同步取用；由 load()/loadFor() 预先填充）。 */
+    fun cached(code: String): List<String> = cache[code] ?: emptyList()
+
+    fun isAbnormal(code: String): Boolean = cached(code).isNotEmpty()
+
     private fun limitOf(code: String, name: String): Double {
         val b = code.removePrefix("sh").removePrefix("sz").removePrefix("bj")
         val nm = name.uppercase()
