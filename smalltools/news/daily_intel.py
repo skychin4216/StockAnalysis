@@ -164,6 +164,14 @@ BOARD_POOL = {
         ("sz002001", "新和成"), ("sh600309", "万华化学"),
         ("sh600426", "华鲁恒升"), ("sz000301", "东方盛虹"),
     ],
+    # 2026-12-08：补消费/白酒（用户反馈「白酒启动盘前没提示」）。
+    # 板块动量检出的启动板块必须有候选池，否则只出现在正文、选不出票。APK 同池。
+    "白酒/消费": [
+        ("sh600519", "贵州茅台"), ("sz000858", "五粮液"),
+        ("sh600809", "山西汾酒"), ("sz000568", "泸州老窖"),
+        ("sz000596", "古井贡酒"), ("sh603369", "今世缘"),
+        ("sh600779", "水井坊"), ("sz002304", "洋河股份"),
+    ],
 }
 
 
@@ -727,6 +735,20 @@ def verdicts(snap):
     except Exception:
         pass
 
+    # ⑨ A 股板块动量（2026-12-08 用户反馈：白酒启动时盘前没提示）
+    #   规则表只看宏观（油/加息/美元/CPI/港股/商品链），板块自身启动永远进不来 → 补本地日K动量。
+    try:
+        from sector import sector_momentum as _SM
+        for _r in _SM.rank(top=8):
+            if _r["ret3"] < 1.5 or _r["ret5"] <= 0 or _r["up_streak"] < 2:
+                continue
+            add(_r["sector"], "利好", ("强" if _r["ret3"] >= 3.0 else "中"),
+                "A股板块动量：3日 %+.2f%% / 5日 %+.2f%% / 连涨%d日（%d只成分）"
+                % (_r["ret3"], _r["ret5"], _r["up_streak"], _r["n"]),
+                "连涨延续且不破5日线", "3日转负或跌破5日线")
+    except Exception:  # noqa: BLE001
+        pass
+
     # 同板块正反冲突 → 保留强者并标注
     merged = {}
     for v in out:
@@ -889,6 +911,15 @@ def render_board_report(snap, verd, picks):
         lines.append("")
         lines.append("七、宏观哨兵扫描结果")
         lines.extend(snap["sentinels_text"])
+
+    # 八、A股板块动量榜（2026-12-08：补「白酒启动没提示」的缺口）
+    try:
+        from sector import sector_momentum as _SM
+        lines.append("")
+        lines.append("八、A股板块动量榜（本地日K，近3/5/20日复合涨幅）")
+        lines.extend(_SM.text_lines(6, asof=str(snap.get("ts") or "")[:10]))
+    except Exception:  # noqa: BLE001
+        pass
 
     # 附：快讯
     news = (snap.get("news") or [])[:6]
@@ -1138,6 +1169,15 @@ def enrich_picks(picks):
     return picks
 
 
+def _momentum_rows(top=8):
+    """板块动量榜（供 daily_intel.json / APK 消费）；失败返回空列表。"""
+    try:
+        from sector import sector_momentum as _SM
+        return _SM.rank(top=top)
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _save_json_intel(snap, verd, picks, content, slot):
     """写 daily_intel.json（盘中正文前导 + 盘前候选表共用）。
 
@@ -1165,6 +1205,7 @@ def _save_json_intel(snap, verd, picks, content, slot):
                        "boards": [{k: v[k] for k in ("board", "side", "strength", "logic",
                                                      "trigger", "falsify")} for v in verd],
                        "picks": out_picks,
+                       "momentum": _momentum_rows(),
                        "content": content}, f, ensure_ascii=False, indent=1)
     except OSError as e:
         print("daily_intel.json 写入失败: %s" % e)

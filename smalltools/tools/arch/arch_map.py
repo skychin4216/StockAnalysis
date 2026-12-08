@@ -174,11 +174,13 @@ def build_entry_map_md():
          '重跑：`python smalltools/tools/arch/arch_map.py`',
          '',
          '> 口径：只统计**代码里的真实字符串引用**（跳过注释/编译产物/dist）。',
+         '> PC 列 = `smalltools/**` + `AutoQuant/**` 的引用点合计（两侧最终都调 smalltools 的节点实现，',
+         '> 拆开只会误导；要看具体在哪，看「首个调用点」列）。',
          '> `phase_*` 家族由运行时按「周期 × 三态」拼 id（PC `usecase_screen` / APK `UseCaseLoader.resolvePhaseId`），',
          '> 查不到字面量属正常，不算孤儿。判孤儿前先看本表「状态」列。',
          '',
-         '| usecase | 文件 | PC·smalltools | PC·AutoQuant | APK | DAG | 状态 | 首个调用点 |',
-         '|---|---|---|---|---|---|---|---|']
+         '| usecase | 文件 | PC（合计） | APK | DAG | 状态 | 首个调用点 |',
+         '|---|---|---|---|---|---|---|']
     orphans = []
     preserved = []
     diff = []
@@ -205,8 +207,10 @@ def build_entry_map_md():
             if got:
                 first = '%s:%d（%s）' % (got[0][1], got[0][2], got[0][0])
                 break
-        L.append('| `%s` | %s | %d | %d | %d | %d | %s | %s |' % (
-            i, r['file'], cnt['PC'], cnt['AQ'], cnt['APK'], cnt['DAG'],
+        # PC 不分 smalltools / AutoQuant：二者最终都调 smalltools 的节点实现，
+        # 拆开统计只会让人误以为「AQ 里那套没走 smalltools」（2026-12-08 用户指出）。
+        L.append('| `%s` | %s | %d | %d | %d | %s | %s |' % (
+            i, r['file'], cnt['PC'] + cnt['AQ'], cnt['APK'], cnt['DAG'],
             state, first or '—'))
         # 端差异：PC 侧（smalltools+AutoQuant）有、APK 为 0，或反之（phase_* 动态家族跳过）
         pc_n = cnt['PC'] + cnt['AQ']

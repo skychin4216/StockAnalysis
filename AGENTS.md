@@ -208,6 +208,13 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   工具 `smalltools/stock/stock_fundflow.py`（评分 + 缓存 data/_stock_fflow_YYYYMMDD.json）。
 - **埋伏板块**（2026-09-18 用户需求）：sector_ambush `topSectors=10`（动量榜）+ `inflowSectors=10`
   （东财板块主力净流入>0 降序）并集去重；etf 版 topSectors 5→10。
+- **盘前情报板块动量（2026-12-08，双端）**：`smalltools/sector/sector_momentum.py`（本地日K等权，
+  ret3/ret5/ret20+连涨）；`daily_intel.verdicts()` 第⑨条把「ret3≥1.5% 且 ret5>0 且连涨≥2」的板块
+  列为利好（ret3≥3 记「强」），正文加「八、A股板块动量榜」，JSON 增 `momentum` 字段。
+  APK `DailyRhythmEngine.boardMomentum()` 同口径镜像并在 `runSlot` 合并；两端 `BOARD_POOL` 同批补「白酒/消费」。
+  起因：规则表只看宏观（油/加息/美元/CPI/港股），白酒这类无宏大叙事的板块启动时盘前永远漏报。
+- **回测持仓天数（2026-12-08）**：`usecase_bt_accuracy` 每笔带 `days`，汇总表输出「均持日/中位日」；
+  历史明细用 `--recompute-days` 复算（短2.7 / 中26.0 / 长168.6 / 基金30.5 交易日）。
 - **短线持仓出场（2026-12-08，挂 holdings_flow 每 10 分钟）**：`smalltools/live/short_t_exit.py`
   `T_EXIT_MODE=hold5|partial|off`（默认 **hold5** = 持满 5 个交易日到点清仓 + −6% 灾难止损；
   `partial` = 旧 +1%/+3% 分档 + −3% 止损 + 1.5% 回撤）。两窗口 A/B（3968 / 3069 笔）PF 0.98/1.21 → **1.25/1.57**，

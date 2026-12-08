@@ -307,8 +307,12 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
                 notes.append("%s %s 成交价异常 entry=%.3f exit=%.3f 已剔除"
                              % (asof, code, _entry, _exit))
                 continue
+            # 2026-12-08：带上实际持仓交易日数（卖出日-买入日），供「平均持仓多久」直接聚合
+            _b, _s = tr.get("buy"), tr.get("sell")
+            _days = (date_to_idx.get(_s, buy_idx) - date_to_idx.get(_b, buy_idx)) \
+                if (_b and _s) else None
             rows.append(dict(code=code, name=nm, ret=round(tr["ret"], 2),
-                             reason=tr.get("reason", "")))
+                             days=_days, reason=tr.get("reason", "")))
         out[name] = rows
     return out, state, notes
 
@@ -318,19 +322,88 @@ def aggregate(partial_rows):
     """partial_rows: [{anchor, state, types:{type:[{ret}]}}] → {type:{n,wr,...}}"""
     from bt.regime.full_cycle_backtest import stats
     bag = {t: [] for t in TYPE_ORDER}
+    db = {}
     for row in partial_rows:
         for t, lst in (row.get("types") or {}).items():
             bag.setdefault(t, []).extend([float(x["ret"]) for x in lst])
+            db.setdefault(t, []).extend([int(x["days"]) for x in lst
+                                         if isinstance(x.get("days"), int)])
     out = {}
     for t, rets in bag.items():
         if not rets:
             out[t] = dict(n=0)
             continue
         n, avg, wr, cum, pf, mdd = stats(rets)
+        ds = db.get(t) or []
         out[t] = dict(n=n, wr=round(wr, 1), avg=round(avg, 2),
                       pf=(None if pf == float("inf") else round(pf, 2)),
-                      cum=round(cum, 2), mdd=round(mdd, 2))
+                      cum=round(cum, 2), mdd=round(mdd, 2),
+                      avg_days=(round(sum(ds) / len(ds), 1) if ds else None),
+                      median_days=(sorted(ds)[len(ds) // 2] if ds else None))
     return out
+
+
+def recompute_days(partial_path=None, out=None):
+    """按已有 partial 明细复算「实际持仓交易日」（不重跑选股）。
+
+    2026-12-08 用户问「中线/长线/基金平均持仓多久」：days 从本次起才写进明细，
+    历史 partial 没有 → 用同一卖规则复算买/卖日，产出 holding_days_<date>.json。
+    """
+    import glob as _glob
+    from bt.regime.full_cycle_backtest import load_cache, sell_rule_for, simulate_trade
+    _cand = sorted(_glob.glob(os.path.join(OUT_DIR, "_partial_*.jsonl")),
+                   key=lambda x: os.path.getmtime(x))
+    pp = partial_path or (_cand[-1] if _cand else "")
+    if not pp or not os.path.exists(pp):
+        print("找不到 partial 明细：%s" % pp)
+        return None
+    cache = load_cache()
+    all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s.get("date")]})
+    dix = {d: i for i, d in enumerate(all_dates)}
+    rows = [json.loads(l) for l in open(pp, encoding="utf-8") if l.strip()]
+    bag, reasons = {}, {}
+    for row in rows:
+        asof, state = row["anchor"], row.get("state") or "OSCILLATION"
+        for typ, lst in (row.get("types") or {}).items():
+            key = "中线" if typ == "基金" else typ
+            rule = sell_rule_for(key, state)
+            for it in lst:
+                code = it["code"]
+                if code not in cache:
+                    continue
+                bidx = dix.get(asof, -1) + 1
+                if bidx >= len(all_dates):
+                    continue
+                tr = simulate_trade(cache, all_dates, (code, it.get("name"), asof, bidx, state), rule)
+                if not tr or not tr.get("buy") or not tr.get("sell"):
+                    continue
+                d = dix.get(tr["sell"], bidx) - dix.get(tr["buy"], bidx)
+                bag.setdefault(typ, []).append(d)
+                _r = tr.get("reason", "") or ""
+                reasons.setdefault(typ, {})
+                reasons[typ][_r] = reasons[typ].get(_r, 0) + 1
+    out_data = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "partial": os.path.basename(pp), "by_type": {}}
+    print("\n实际持仓交易日（复算自 %s）" % os.path.basename(pp))
+    print("%-6s %5s %7s %7s %6s %6s  %s" % ("类型", "n", "均持日", "中位", "P90", "最长", "规则上限"))
+    for typ in TYPE_ORDER:
+        ds = sorted(bag.get(typ) or [])
+        if not ds:
+            continue
+        cap = {"短线": 5, "中线": 45, "长线": 180, "基金": 45}.get(typ)
+        p90 = ds[max(0, int(len(ds) * 0.9) - 1)]
+        out_data["by_type"][typ] = {
+            "n": len(ds), "avg": round(sum(ds) / len(ds), 1),
+            "median": ds[len(ds) // 2], "p90": p90, "max": max(ds),
+            "rule_max_hold": cap, "reasons": reasons.get(typ, {}),
+        }
+        print("%-6s %5d %7.1f %7d %6d %6d  %s" % (
+            typ, len(ds), sum(ds) / len(ds), ds[len(ds) // 2], p90, max(ds), cap))
+    op = out or os.path.join(OUT_DIR, "holding_days_%s.json" % time.strftime("%Y%m%d"))
+    with open(op, "w", encoding="utf-8") as f:
+        json.dump(out_data, f, ensure_ascii=False, indent=1)
+    print("→ %s" % op)
+    return out_data
 
 
 def load_history():
@@ -352,7 +425,8 @@ def print_compare(summary, prev=None, prev_label=""):
     print("\n" + "=" * 92)
     print("正确率汇总（usecase 口径；正确率=单笔收益>0 占比）")
     print("=" * 92)
-    head = "%-6s %5s %8s %9s %8s %10s %9s" % ("类型", "n", "正确率", "均收益", "盈亏比", "累计", "回撤")
+    head = "%-6s %5s %8s %9s %8s %10s %9s %7s %7s" % (
+        "类型", "n", "正确率", "均收益", "盈亏比", "累计", "回撤", "均持日", "中位日")
     if prev:
         head += "   vs %s" % prev_label
     print(head)
@@ -361,10 +435,12 @@ def print_compare(summary, prev=None, prev_label=""):
         if not s.get("n"):
             print("%-6s %5d %8s" % (t, 0, "无样本"))
             continue
-        line = "%-6s %5d %8s %9s %8s %10s %9s" % (
+        line = "%-6s %5d %8s %9s %8s %10s %9s %7s %7s" % (
             t, s["n"], _pct(s["wr"], 1), "%+.2f%%" % s["avg"],
             ("∞" if s.get("pf") is None else "%.2f" % s["pf"]),
-            "%+.2f%%" % s["cum"], "%.2f%%" % s["mdd"])
+            "%+.2f%%" % s["cum"], "%.2f%%" % s["mdd"],
+            ("—" if s.get("avg_days") is None else "%.1f" % s["avg_days"]),
+            ("—" if s.get("median_days") is None else "%d" % s["median_days"]))
         if prev:
             # prev 传的是「上次 entry 的 types 字典」（两个调用点都这样传）
             p = prev.get(t) or {}
@@ -422,6 +498,8 @@ def main():
     ap.add_argument("--reuse-partial", action="store_true", help="不重跑，只聚合已有明细")
     ap.add_argument("--compare", action="store_true", help="只打印历史对比")
     ap.add_argument("--no-save", action="store_true", help="不写归档")
+    ap.add_argument("--recompute-days", action="store_true",
+                    help="只按已有 partial 复算实际持仓交易日（不重跑选股）")
     ap.add_argument("--json-out", default=None,
                     help="额外把本次结果写 JSON（供拟合脚本消费；--no-save 时仍写）")
     args = ap.parse_args()
@@ -429,6 +507,10 @@ def main():
     if args.no_agent:
         os.environ.setdefault("AGENT_ORDER_SCORE", "off")
         os.environ.setdefault("AGENT_SCORE_LLM", "false")
+
+    if args.recompute_days:
+        recompute_days(partial_path=args.partial, out=args.json_out)
+        return 0
 
     if args.compare:
         hist = load_history()

@@ -2,6 +2,8 @@ package com.chin.stockanalysis.stock.database
 
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.chin.stockanalysis.notification.TradeNotifier
 import org.json.JSONArray
 import org.json.JSONObject
@@ -81,6 +83,14 @@ object DailyRhythmEngine {
         "化工下游(利空关注)" to listOf(
             "sz002001" to "新和成", "sh600309" to "万华化学",
             "sh600426" to "华鲁恒升", "sz000301" to "东方盛虹",
+        ),
+        // 2026-12-08：补消费/白酒（用户反馈「白酒启动盘前没提示」）。板块动量检出的启动板块
+        // 必须有候选池，否则只会出现在文字里、选不出票。
+        "白酒/消费" to listOf(
+            "sh600519" to "贵州茅台", "sz000858" to "五粮液",
+            "sh600809" to "山西汾酒", "sz000568" to "泸州老窖",
+            "sz000596" to "古井贡酒", "sh603369" to "今世缘",
+            "sh600779" to "水井坊", "sz002304" to "洋河股份",
         ),
     )
 
@@ -440,6 +450,59 @@ object DailyRhythmEngine {
         return sb.toString()
     }
 
+    // ─────────────────────── 板块动量（2026-12-08） ───────────────────────
+
+    /**
+     * A 股板块动量（与 PC `smalltools/sector/sector_momentum.py` 同口径）：
+     * 对 BOARD_POOL 每个板块，用本机日线算「等权日涨幅序列」→ 3/5/20 日复合涨幅 + 连涨天数。
+     * 返回命中的利好评级：ret3 ≥ 1.5% 且 ret5 > 0 且连涨 ≥ 2 天。
+     */
+    suspend fun boardMomentum(ctx: Context, asof: String): List<Verdict> = withContext(Dispatchers.IO) {
+        val dao = StockDatabase.getInstance(ctx.applicationContext).dailySnapshotDao()
+        val out = mutableListOf<Verdict>()
+        for ((board, members) in BOARD_POOL) {
+            val perDay = HashMap<String, MutableList<Double>>()
+            var okMembers = 0
+            for ((code, _) in members) {
+                val bars = try {
+                    dao.getByCode(code, 40).sortedBy { it.date }.filter { it.date <= asof }
+                } catch (_: Exception) { emptyList() }
+                if (bars.size < 26) continue
+                okMembers++
+                for (i in 1 until bars.size) {
+                    val p0 = bars[i - 1].close.toDouble()
+                    val p1 = bars[i].close.toDouble()
+                    if (p0 > 0 && p1 > 0) perDay.getOrPut(bars[i].date) { mutableListOf() }
+                        .add((p1 / p0 - 1) * 100.0)
+                }
+            }
+            if (okMembers < 3 || perDay.isEmpty()) continue
+            val dates = perDay.keys.sorted().takeLast(30)
+            val series = dates.map { perDay[it]!!.average() }
+            if (series.size < 21) continue
+            fun comp(n: Int): Double {
+                val seg = series.takeLast(n)
+                var p = 1.0
+                for (r in seg) p *= (1 + r / 100.0)
+                return (p - 1) * 100.0
+            }
+            var streak = 0
+            for (v in series.asReversed()) { if (v > 0) streak++ else break }
+            val ret3 = comp(3); val ret5 = comp(5); val ret20 = comp(20)
+            if (ret3 >= 1.5 && ret5 > 0 && streak >= 2) {
+                out += Verdict(
+                    board = board, side = "利好",
+                    strength = if (ret3 >= 3.0) "强" else "中",
+                    logic = "A股板块动量：3日 ${"%.2f".format(ret3)}% / 5日 ${"%.2f".format(ret5)}% / " +
+                        "连涨${streak}日（${okMembers}只成分）",
+                    trigger = "连涨延续且不破5日线",
+                    falsify = "3日转负或跌破5日线",
+                )
+            }
+        }
+        out
+    }
+
     // ─────────────────────────── 执行 ───────────────────────────
 
     /** 采集 → 判定 → 选股 → 渲染（不推送、不落库，便于测试与复用）。 */
@@ -457,7 +520,26 @@ object DailyRhythmEngine {
 
     /** 执行情报时段：分析 → 推送（系统通知 + 微信）→ 落库。 */
     suspend fun runSlot(ctx: Context, slot: String): Report {
-        val report = analyze(slot)
+        var report = analyze(slot)
+        // 2026-12-08：补「A 股板块动量」——宏观规则表看不到板块自身启动（白酒这类无宏大叙事），
+        // 与 PC `_daily_intel.verdicts` 第 ⑨ 条同口径；命中项并入 verdicts 并在正文追加榜单。
+        try {
+            val extra = boardMomentum(ctx, report.snapshot.ts.take(10))
+            if (extra.isNotEmpty()) {
+                val merged = (extra + report.verdicts).distinctBy { it.board + it.side }
+                val lines = extra.joinToString("\n") {
+                    "  ${if (it.strength == "强") "🔥" else ""}${it.board}  ${it.logic}"
+                }
+                report = report.copy(
+                    verdicts = merged,
+                    content = report.content.replace(
+                        "\n附：盘前快讯",
+                        "\n八、A股板块动量榜（本地日K）\n$lines\n\n附：盘前快讯"
+                    ).replace("\n四、盘前快讯", "\n八、A股板块动量榜（本地日K）\n$lines\n\n四、盘前快讯"),
+                    digest = report.digest + "，动量板块${extra.size}"
+                )
+            }
+        } catch (_: Exception) { }
         var ok = false
         var err = ""
         try {
