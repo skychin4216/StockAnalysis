@@ -921,7 +921,13 @@ object TechChartKit {
     private const val ZOOM_REVEAL_SPAN = 40f
 
     /** Y 轴平滑过渡动画的 View tag key（用系统 id，避免依赖自定义资源）。 */
-    private const val Y_AXIS_ANIM_TAG = android.R.id.background
+    /**
+     * Y 轴平滑过渡动画的 View tag key。
+     * 2026-12-09：原用 `android.R.id.background` 会抛
+     * 「The key must be an application-specific resource id」（系统 id 的 `key >>> 24 < 2`），
+     * 动画其实一直没跑起来；改成本应用 `R.id.tag_y_axis_anim`。
+     */
+    private val Y_AXIS_ANIM_TAG = com.chin.stockanalysis.R.id.tag_y_axis_anim
 
     /**
      * 3f（2026-11-13）：副图**独立缩放**（各自 zoom，不与主图联动）。
@@ -1110,11 +1116,17 @@ object TechChartKit {
         installElasticPan(chart, apply)
         // 2026-12-09：联动缩放需要外部在同步视口后重跑同一份 apply（日期密度/Y 自适应）。
         chart.setTag(ZOOM_APPLY_TAG, apply)
-        chart.post { apply() }
+        chart.post {
+            // 2026-12-09：250 根窗口下 `setVisibleXRangeMaximum(n)` 是「从**当前左边界**起 n 根」，
+            // 若左边界不是首根（历史遗留平移/数据换帧），最新日期会被右截（实测只显示到 9-22）。
+            // 首帧显式 fitScreen 对齐全量，再交给 apply 细化刻度/Y。
+            runCatching { chart.fitScreen() }
+            apply()
+        }
     }
 
     /** [attachZoomReveal] 的 apply 句柄（供 [linkZoom] 同步后重算刻度/Y 轴）。 */
-    private const val ZOOM_APPLY_TAG = android.R.id.text1
+    private val ZOOM_APPLY_TAG = com.chin.stockanalysis.R.id.tag_zoom_apply
 
     /**
      * 2026-12-09 用户口径：**放大任意一张卡片时，其它卡片同等放大（联动缩放）**。

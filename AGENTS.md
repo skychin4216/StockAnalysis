@@ -209,6 +209,14 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   9 张卡片（K线 + 8 副图）改为**联动缩放**：`TechChartKit.linkZoom` 在 `OnChartGestureListener`
   的 `onChartTranslate/onChartScale` 里按可见索引区间同步其它卡片，再重跑各自的 `attachZoomReveal`
   apply（日期刻度密度 + Y 轴可见区间自适应），AtomicBoolean 守卫防递归。
+  · **坑（已修，必读）**：`View.setTag(int, Object)` 的 key 必须是**本应用**资源 id
+  （`key >>> 24 >= 2`）；用 `android.R.id.text1 / background` 会抛
+  「The key must be an application-specific resource id」→ 详情页「K线走势」整块加载失败。
+  现统一用 `res/values/ids.xml` 的 `R.id.tag_zoom_apply` / `R.id.tag_y_axis_anim`
+  （后者原先也踩坑，Y 轴平滑动画其实一直没跑起来）。
+  · 250 根首帧需 `chart.fitScreen()`：`setVisibleXRangeMaximum(n)` 只保证「从当前左边界起 n 根」，
+  左边界非首根会把最新日期右截（实测只显示到 9-22）。
+  · 共振圈价格文字加 `SafeCombinedChart.resPriceMaxVisible=90`：全图 250 根时不再叠字，放大后才有。
 - **推送统一表**：`_TABLE_HEAD` 29 列主力成本后 PE静/PB/营收%/净利%/ROE%/PEG 成组；`_annotate_fundamentals` 导出前回填。
 - **买入上限**：单轮 5 只（2026-09-17 调 3→5）。
 - **机构保送**：东财十大流通股东披露≤35天 + 增持 + 机构身份（国家队 95/社保 90/大基金 88/公募 78/险资 76/QFII 74/北向 72）；机构最新披露 CHANGE≤0 不保送；最新报告期<票级最新报告期 = 已退出（旧增持作废仅曾增持过才提示）。

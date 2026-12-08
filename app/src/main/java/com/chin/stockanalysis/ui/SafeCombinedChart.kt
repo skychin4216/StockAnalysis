@@ -31,6 +31,12 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
     /** 2026-11-18：true = 每根 K 线柱顶标 high、柱底标 low（放大到可见根数 ≤ [barPriceMaxVisible] 才画，避免全图糊成一片）。 */
     var drawBarPrices = false
     var barPriceMaxVisible = 30
+    /**
+     * 2026-12-09：共振圈价格文字的可读跨度上限。
+     * 详情页 K 线窗口改为 250 根（≈1 年）后，全图状态下几十个价格文字叠在一起糊成一片，
+     * 故与柱顶/柱底价同口径——只在放大到可见 ≤ 该根数时才写价格文字；圈本身始终画。
+     */
+    var resPriceMaxVisible = 90
     /** 买点 Entry.y = low*buyDiv，卖点 Entry.y = high*sellDiv（用于反推真实价）。 */
     var buyDiv = 0.988f   // 2026-11-26：圈偏移1.2%(原2.8%)，放大后不易被Y轴裁掉
     var sellDiv = 1.012f
@@ -192,6 +198,10 @@ class SafeCombinedChart @JvmOverloads constructor(context: Context) : CombinedCh
         val d = data ?: return
         val cd = d as? com.github.mikephil.charting.data.CombinedData ?: return
         val lineData = cd.lineData ?: return
+        // 2026-12-09：全图（250 根）时几十个价格文字会叠成一团 —— 与柱顶/底价同规则，
+        // 只有放大到可见 ≤ resPriceMaxVisible 才写数字；圈由 drawResCircles 始终画。
+        val visible = highestVisibleX - lowestVisibleX
+        if (visible > resPriceMaxVisible || visible <= 0) return
         for (ds in lineData.dataSets) {
             if (ds !is LineDataSet) continue
             val label = ds.label ?: ""
