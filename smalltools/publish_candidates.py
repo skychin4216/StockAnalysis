@@ -1748,12 +1748,28 @@ def _round_legacy(data, ctx, cfg, old_secids=None):
         lines.append("💸 板块资金流出(%d只): 技术/基本面在池但当日资金净流出，非推荐、谨慎不追\n%s" % (
             fo_total, "\n".join(fo_lines)))
     # ①b XML DAG 当日选股（AutoQuant dag_screen_latest.json = exe/APK 共用 XML 引擎）
+    # 2026-12-08 用户口径「我们现在用 QMT，请用实时数据」：盘中优先读**今日实时快照**结果
+    # （dag_screen_lunch.json，asof=今日，由 usecase_screen --snapshot 用 QMT/腾讯实时价叠当日K），
+    # 快照不可用/不新鲜才回落 T-1 定格 latest。
     dag = None
+    _dag_src = "latest"
     try:
         with open(DAG_SCREEN_FILE, encoding="utf-8") as f:
             dag = json.load(f)
     except (OSError, ValueError):
         dag = None
+    try:
+        if in_trading_time():
+            _lk = os.path.getmtime(DAG_LUNCH_FILE)
+            with open(DAG_LUNCH_FILE, encoding="utf-8") as f:
+                _lunch = json.load(f)
+            if (_lunch.get("result")
+                    and str(_lunch.get("asof") or "") == datetime.date.today().isoformat()
+                    and (time.time() - _lk) <= 30 * 60):
+                dag = _lunch
+                _dag_src = "snapshot"
+    except (OSError, ValueError):
+        pass
     if dag and (dag.get("result") or {}):
         # ── 2026-09-13 强化：归档降级管线 + 老化告警 ──
         # 事故复盘：09-12 12:05 的 dag_screen_latest.json（n_direction/n_base_guard
@@ -1791,8 +1807,10 @@ def _round_legacy(data, ctx, cfg, old_secids=None):
                     dag_all.add(secid_of(code))
         both = sorted(dag_all & candidate_secids(data))
         dag_asof = dag.get("asof") or ""
-        stale = " (asof %s)" % dag_asof if dag_asof != data.get("asof", "") else ""
-        lines.append("⭐ 主线·XML DAG 当日选股%s:" % (" " + stale if stale else "")
+        stale = " (asof %s)" % dag_asof if (_dag_src != "snapshot"
+                                            and dag_asof != data.get("asof", "")) else ""
+        _kind = "（今日实时快照·QMT/实时价）" if _dag_src == "snapshot" else ""
+        lines.append("⭐ 主线·XML DAG 当日选股%s%s:" % (_kind, " " + stale if stale else "")
                      + "\n" + "\n".join(dag_lines or ["  (空)"]))
         if both:
             names = ", ".join(_find_name(data, sid) for sid in both[:5])
@@ -4052,6 +4070,10 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
         if not dag and asof:                  # 盘外回放/收盘复盘：按报告 asof 取当日归档
             dag = _load_intraday_dag(expect=asof)
     dag = dag or {}   # 文件缺失时 _load_intraday_dag() 返回 None → 统一成空字典
+    # 2026-12-08 修 UnboundLocalError：n_dip 原先只在「dag 有结果」分支里初始化，
+    # 但段标题无条件引用它 → 13:12 起每轮抛 "cannot access local variable 'n_dip'"，
+    # 盘中选股整轮失败（候选 0 只）。这里提到函数级初始化。
+    n_dip = 0
 
     # ① 主线 DAG 当日选股
     dag_rows = []
@@ -4108,7 +4130,6 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
         # 2026-09-18 用户口径：买入上限 3→5，推送展示同步放宽（此前 DAG 段固定 3 只）
         keeps = (normal[:5] + ups[:5])[:5]
         dag_tags = _etf_tags([(k[1] or k[0] or "")[-6:] for k in keeps])
-        n_dip = 0
         for raw, code, nm, extra, lu, disp, src, arm in keeps:
             snaps = _find_cache_snaps(cache, raw or code)
             # 备注：来源周期（超短已并入短线）+ 涨停提示，供盘后复盘核对。
@@ -5818,15 +5839,88 @@ def _run_python_dag(extra, log=print, stop_check=None, out=None):
                                 text=True, encoding="utf-8", errors="replace",
                                 bufsize=1,
                                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        if "--snapshot" in (extra or []):
+            try:
+                os.makedirs(os.path.dirname(_SNAP_LOCK), exist_ok=True)
+                with open(_SNAP_LOCK, "w", encoding="utf-8") as _f:
+                    _f.write(str(proc.pid))
+            except OSError:
+                pass
         for line in proc.stdout:
             line = line.rstrip()
             if line:
                 log("    | " + line)
         proc.wait()
+        if "--snapshot" in (extra or []):
+            try:
+                os.remove(_SNAP_LOCK)
+            except OSError:
+                pass
         return proc.returncode == 0
+    except (MemoryError, OSError) as e:  # noqa: BLE001
+        # 2026-12-08：页面文件耗尽（WinError 1455）会让 Popen 直接抛异常，异常文本可能为空
+        # （MemoryError）→ 以前只打一行「子进程异常」，看不出是 OOM。这里显式识别并冷却 20 分钟，
+        # 避免每轮都去撞一次、把 QMT/守护一起拖崩。
+        global _DAG_OOM_UNTIL
+        _msg = str(e) or type(e).__name__
+        _oom = isinstance(e, MemoryError) or "1455" in _msg or "页面文件" in _msg or "memory" in _msg.lower()
+        log("usecase_screen 子进程异常：%s%s" % (_msg, "（判定为内存耗尽）" if _oom else ""))
+        ops_note("dag_sub_error", _msg)
+        if _oom:
+            _DAG_OOM_UNTIL = time.time() + 20 * 60
+            log("  ⚠ 内存不足：暂停盘中快照/重 DAG 20 分钟（避免连锁 OOM）")
+        return False
     except Exception as e:  # noqa: BLE001
-        log("usecase_screen 子进程异常：%s" % e)
+        log("usecase_screen 子进程异常：%s %s" % (type(e).__name__, e))
         ops_note("dag_sub_error", repr(e))
+        return False
+
+
+def _commit_headroom_mb():
+    """当前「提交余量」MB（RAM+页面文件还能再提交多少）。取不到返回 None。
+
+    2026-12-08 事故：15.7GB 内存 + 25.6GB 页面文件，多进程各 load 一份 413MB kline_store
+    （≈1.5-2GB/进程），最后一轮快照子进程 Popen 直接 WinError 1455 → bridge/QMT 一起崩。
+    """
+    try:
+        import ctypes
+
+        class _M(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        m = _M()
+        m.dwLength = ctypes.sizeof(_M)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            return None
+        return int(m.ullAvailPageFile / (1024 * 1024))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+_SNAP_LOCK = os.path.join(ROOT, "data", "_records", "_snap_running.lock")
+_DAG_OOM_UNTIL = 0.0     # 子进程因内存失败后的冷却截止（epoch）
+
+
+def _snap_busy():
+    """上一次快照子进程是否还在跑（防并发；每个子进程 ≈2GB）。"""
+    try:
+        st = os.stat(_SNAP_LOCK)
+        if time.time() - st.st_mtime > 30 * 60:
+            return False
+        pid = int(open(_SNAP_LOCK, encoding="utf-8").read().strip() or 0)
+        if pid <= 0:
+            return False
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    except (OSError, ValueError):
         return False
 
 
@@ -5873,7 +5967,19 @@ def run_intraday_snapshot(session=None, log=print, stop_check=None):
     if stop_check is not None and stop_check():
         return False
     today = datetime.date.today().strftime("%Y%m%d")
-    log("[盘中快照] 实时选股 asof=%s：qtg 批量全池当日价 → XML DAG …" % today)
+    # 2026-12-08 OOM 防线：并发/内存不足时跳过本轮快照（返回 False 不阻塞整轮推送）
+    if _snap_busy():
+        log("[盘中快照] 上一轮快照子进程仍在跑 → 本轮跳过（防并发吃内存）")
+        return False
+    if time.time() < _DAG_OOM_UNTIL:
+        log("[盘中快照] 近期子进程内存失败（WinError1455）→ 冷却中，跳过本轮")
+        return False
+    _free = _commit_headroom_mb()
+    if _free is not None and _free < 1500:
+        log("[盘中快照] 提交余量仅 %d MB < 1500 → 跳过本轮（防 OOM 拖垮 QMT）" % _free)
+        ops_note("snap_skip_lowmem", "commit headroom %d MB" % _free)
+        return False
+    log("[盘中快照] 实时选股 asof=%s：QMT/腾讯 当日价 → XML DAG …" % today)
     if not _run_python_dag(["--snapshot", today], log=log, stop_check=stop_check,
                            out=DAG_LUNCH_FILE):
         ops_note("intraday_snap_fail", "盘中实时快照选股失败(本轮退回 T-1 主线)")

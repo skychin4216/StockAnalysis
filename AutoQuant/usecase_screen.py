@@ -568,6 +568,15 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     return 0
 
 
+def _prev_trading_day(end_iso):
+    """T-1 交易日（跳过周末；节假日近似由日期差自然兜住）。"""
+    import datetime as _dt
+    d = _dt.date.fromisoformat(end_iso) - _dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= _dt.timedelta(days=1)
+    return d.isoformat()
+
+
 def snapshot_screen_dag(end_ymd, out=None):
     """盘中实时快照选股（11:30 午间 / 15:00 收盘触发）。
 
@@ -593,7 +602,20 @@ def snapshot_screen_dag(end_ymd, out=None):
     except Exception as e:  # noqa: BLE001
         print("导入实时抓取失败: %s" % e, file=sys.stderr)
         return 2
-    nows = batch_quote_day(codes, end_ymd)
+    # 2026-12-08 用户口径「我们现在用 QMT，请用实时数据」：
+    #   源优先级 QMT（market_snapshot / minute_export / 当日日K导出）> 腾讯批量 > 新浪。
+    #   QMT 桥是请求-响应式，覆盖只有「被策略请求的票 + 指数」，缺口用腾讯补全（QMT 优先不覆盖）。
+    nows, qmt_meta = {}, {}
+    try:
+        from ingest.qmt_realtime import today_bars as _qmt_today  # noqa: E402
+        nows, qmt_meta = _qmt_today(codes, end_iso)
+        if nows:
+            print("[快照] QMT 实时 %d 只（源 %s）" % (len(nows), ",".join(qmt_meta.get("src") or []) or "?"))
+    except Exception as _e:  # noqa: BLE001
+        print("[快照] QMT 实时读取失败，回落腾讯: %s" % str(_e)[:80])
+    miss = [c for c in codes if c not in nows]
+    if miss:
+        nows.update(batch_quote_day(miss, end_ymd))
     miss = [c for c in codes if c not in nows]
     if miss:
         for sid, s in fetch_sina_realtime(miss).items():
@@ -602,6 +624,16 @@ def snapshot_screen_dag(end_ymd, out=None):
                 s.setdefault("src", "sina")
                 nows.setdefault(sid, s)
     # XD/除权票剔除 + 覆盖统计
+    # 2026-12-08 修：缓存若落后 ≥2 个交易日（守护停过），「实时昨收 vs 缓存最后一根」的 0.5% 闸
+    # 会把**正常波动**全判成除权 → 实测把 852 只砍到 109 只（快照选股直接放弃）。
+    # 只有缓存正好停在 T-1 时才做 XD 比对，否则跳过并标注。
+    _last_cache = ""
+    try:
+        _dts = sorted({x["date"] for x in cache.get("sh000001", {}).get("snaps", []) if x.get("date")})
+        _last_cache = _dts[-1] if _dts else ""
+    except Exception:  # noqa: BLE001
+        _last_cache = ""
+    _cache_fresh = (_last_cache == _prev_trading_day(end_iso))
     drop = []
     for c in codes:
         s = nows.get(c)
@@ -613,7 +645,7 @@ def snapshot_screen_dag(end_ymd, out=None):
             if x["date"] < end_iso:
                 prev = x["close"]
                 break
-        if (prev and s.get("prev_close") and not c.startswith(INDEX_PREFIX)
+        if (_cache_fresh and prev and s.get("prev_close") and not c.startswith(INDEX_PREFIX)
                 and abs(s["prev_close"] - prev) / prev > 0.005):
             nows.pop(c)
             drop.append(c)
@@ -633,7 +665,11 @@ def snapshot_screen_dag(end_ymd, out=None):
         "pool_total": len(indiv),
         "covered": len(covered),
         "xd_dropped": len(drop),
-        "sources": "qtg_batch+sina_fallback",
+        "sources": ("qmt(%s)+qtg_batch+sina_fallback" % (",".join(qmt_meta.get("src") or []) or "-")
+                    if qmt_meta.get("n") else "qtg_batch+sina_fallback"),
+        "qmt_covered": int(qmt_meta.get("n") or 0),
+        "cache_last": _last_cache,
+        "xd_check": ("on" if _cache_fresh else "skip(cache_last=%s 非T-1)" % (_last_cache or "?")),
         "note": "盘中实时快照层: 不写历史缓存, 收盘定格以固化日K+--asof 为准",
     }
     if not covered or len(covered) < max(20, int(len(indiv) * 0.3)):

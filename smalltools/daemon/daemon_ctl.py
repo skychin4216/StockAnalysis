@@ -410,6 +410,17 @@ def start_one(d, force=False):
             cmd = [sys.executable, "-u", script] + list(d["args"])
             cwd = HERE
         log = _log_file(tag)
+        # 2026-12-08：publish 日志一天涨到 59MB（每轮 DAG 全量日志），启动前按大小截断，
+        # 只留尾部 5MB（保留最近排障信息，避免无限增长）。
+        try:
+            if os.path.exists(log) and os.path.getsize(log) > 30 * 1024 * 1024:
+                with open(log, "rb") as _f:
+                    _f.seek(-5 * 1024 * 1024, os.SEEK_END)
+                    _tail = _f.read()
+                with open(log, "wb") as _f:
+                    _f.write(b"...(truncated 30MB+ before start)...\n" + _tail)
+        except OSError:
+            pass
         try:
             os.makedirs(os.path.dirname(log), exist_ok=True)
             with open(log, "ab") as f:
