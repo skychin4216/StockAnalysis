@@ -178,7 +178,9 @@ object WboShort {
         /** 是否存在共振信号（0/1） */
         val resonance: Int = 0,
         /** 共振强度分（0 = 无共振） */
-        val resonanceStrength: Double = 0.0
+        val resonanceStrength: Double = 0.0,
+        /** 入选日收盘价（2026-12-08：此前没有价 → 落库 buyPrice=0，APK 精选显示「成本缺失」） */
+        val price: Double = 0.0
     )
 
     /**
@@ -272,6 +274,15 @@ object WboShort {
             // 2026-12-07 用户口径（覆盖 §126）：买点共振是充要条件 → 无共振且无共振埋伏直接剔除。
             // 与 PC wbo_short.py 的 WBO_RES_REQUIRE=1 同口径。
             if (RES_REQUIRE && resActive == 0 && ambushBonus == 0) continue
+            // 2026-12-08 用户反馈「金健米业不是上升趋势」→ 明显下降趋势不选（同 PC WBO_FALLING_GATE）：
+            // 近 20 日 ≤ -15% 且 收盘 < MA60 = 接飞刀，直接跳过。
+            if (bars.size >= 61) {
+                val cls = bars.map { it.close.toDouble() }
+                val c = cls.last()
+                val ma60 = cls.takeLast(60).average()
+                val r20 = if (cls[cls.size - 21] > 0) c / cls[cls.size - 21] - 1 else 0.0
+                if (r20 <= -0.15 && c < ma60) continue
+            }
             // 名称优先取本机快照里的中文名；快照无名时先占位 code，收尾统一解析补全
             val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
             out.add(Pick(
@@ -281,7 +292,8 @@ object WboShort {
                         - (if (reportNote.isNotEmpty()) 15 else 0),
                 reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$ambushNote$reportNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date,
-                waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength
+                waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength,
+                price = try { bars.last().close.toDouble() } catch (_: Exception) { 0.0 }
             ))
         }
         out.sortByDescending { it.score }

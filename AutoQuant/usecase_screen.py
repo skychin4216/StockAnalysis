@@ -320,6 +320,19 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     if not cache:
         print("缓存为空", file=sys.stderr)
         return 2
+    # 2026-12-08 用户口径「无论如何都要过滤 ST 票」：全池在进入任何 pipeline 之前就剔除，
+    # 避免 ST/退市票被选进短线/中线/长线/抄底（实测 kline_store 里仍有 *ST泉为/ST人福 等）。
+    try:
+        from util import stock_filter as _sf
+        _st_codes = [c for c, e in cache.items()
+                     if _sf.is_st_name((e or {}).get("name"))]
+        for _c in _st_codes:
+            cache.pop(_c, None)
+        if _st_codes:
+            print("[ST过滤] 剔除 %d 只：" % len(_st_codes)
+                  + "、".join(str((_sf.name_of(_c, store=None) or _c)) for _c in _st_codes[:8]))
+    except Exception as _e:  # noqa: BLE001
+        print("[ST过滤] 跳过：%s" % str(_e)[:80])
     all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
     asof = asof or all_dates[-1]
     if asof not in all_dates:
@@ -691,7 +704,12 @@ def main():
                     help="只精筛指定候选：逗号列表 / prescreen json / txt 文件")
     ap.add_argument("--snapshot", default=None,
                     help="YYYYMMDD 盘中实时快照选股（qtg批量+sina兜底，不写历史缓存）")
+    ap.add_argument("--light-bars", type=int, default=0,
+                    help="用轻量 K 线缓存（每只最后 N 根；≥800 才覆盖长线 pos750）。"
+                         "0=全量（默认）。盘中快照建议 800：峰值 ~0.6GB vs ~3GB")
     args = ap.parse_args()
+    if getattr(args, "light_bars", 0):
+        os.environ["KLINE_LIGHT_BARS"] = str(args.light_bars)
     out = args.out
     if args.prescreen:
         out = out or os.path.join(_AUTOQUANT, "data", "prescreen_%s.json" % (args.asof or "latest"))

@@ -3142,7 +3142,28 @@ def _sec_fallback(sec):
 
 
 def _tag_section(sec, target):
-    """给分段打上页面归属 + 文本回退，供正文占位/降级共用。"""
+    """给分段打上页面归属 + 文本回退，供正文占位/降级共用。
+
+    2026-12-08：**选股段（p1/p2）统一剔除 ST/退市票**（用户口径「无论如何都要过滤 ST」）；
+    `b`（实仓镜像）不过滤——自己的持仓即使 ST 也必须看得见。
+    """
+    if target in ("p1", "p2") and isinstance(sec.get("rows"), list):
+        try:
+            from util import stock_filter as _sf
+            kept, drop = [], []
+            for r in sec["rows"]:
+                nm = str(r.get("name") or "")
+                # 表行 name 可能带 "√DAG"/emoji 前缀，取前 12 字判断即可
+                if _sf.is_st_name(nm[:12]):
+                    drop.append(nm)
+                    continue
+                kept.append(r)
+            if drop:
+                sec["rows"] = kept
+                sec["title"] = str(sec.get("title") or "").replace(
+                    "）", "；已剔ST %d只）" % len(drop), 1)
+        except Exception:  # noqa: BLE001
+            pass
     sec["target"] = target
     if not sec.get("fallback"):
         sec["fallback"] = _sec_fallback(sec)
@@ -4789,10 +4810,19 @@ def _push_main_candidates(data, cfg, force=False, log=print):
             if len(code) != 6 or not code.isdigit() or code in seen:
                 continue
             seen.add(code)
+            _nm = str(it.get("name") or code)
+            # 2026-12-08 用户口径：精选/主候选**一律剔 ST**（此前 ST闻泰 等能进 APK 精选）
+            try:
+                from util import stock_filter as _sf
+                if _sf.is_st_name(_nm):
+                    log("  [ST过滤] 精选剔除 %s %s" % (_nm, code))
+                    continue
+            except Exception:  # noqa: BLE001
+                pass
             items.append({
                 "code": code,
                 "secid": sid or secid_of(code),
-                "name": str(it.get("name") or code),
+                "name": _nm,
                 "period": str(period or ""),
                 "price": it.get("price") or it.get("close") or "",
                 "pct": it.get("pct") or it.get("chg") or "",
@@ -5993,7 +6023,13 @@ def run_intraday_snapshot(session=None, log=print, stop_check=None):
         ops_note("snap_skip_lowmem", "commit headroom %d MB" % _free)
         return False
     log("[盘中快照] 实时选股 asof=%s：QMT/腾讯 当日价 → XML DAG …" % today)
-    if not _run_python_dag(["--snapshot", today], log=log, stop_check=stop_check,
+    # 2026-12-08 OOM 治理：快照子进程改用轻量 K 线（默认 800 根，峰值 ~0.6GB vs ~3GB）。
+    # A/B：2026-11-13 / 2026-09-30 两个锚点，全量 vs 轻量 短线/中线/长线 选股集合完全一致。
+    _light = str(os.environ.get("SNAPSHOT_LIGHT_BARS", "800") or "").strip()
+    _extra = ["--snapshot", today]
+    if _light and _light != "0":
+        _extra += ["--light-bars", _light]
+    if not _run_python_dag(_extra, log=log, stop_check=stop_check,
                            out=DAG_LUNCH_FILE):
         ops_note("intraday_snap_fail", "盘中实时快照选股失败(本轮退回 T-1 主线)")
         return False

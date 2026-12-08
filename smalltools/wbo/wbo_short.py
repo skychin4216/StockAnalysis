@@ -193,6 +193,17 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         if (str(os.environ.get('WBO_RES_REQUIRE', '1')).strip().lower()
                 not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0 or _bonus > 0):
             continue
+        # 2026-12-08 用户反馈「金健米业不是上升趋势，为啥会选到」：
+        # WBO 是波谷拐上（均值回归），但**明显下降趋势的接飞刀**必须排除：
+        #   近 20 日 ≤ -15% 且 收盘 < MA60 → 不选。WBO_FALLING_GATE=off 可关。
+        if str(os.environ.get('WBO_FALLING_GATE', 'on')).strip().lower() not in ('0', 'off', 'false', 'no'):
+            _cls = [float(x['close']) for x in snaps[:hit + 1] if float(x.get('close') or 0) > 0]
+            if len(_cls) >= 61:
+                _c = _cls[-1]
+                _ma60 = sum(_cls[-60:]) / 60.0
+                _r20 = _c / _cls[-21] - 1.0 if _cls[-21] > 0 else 0.0
+                if _r20 <= -0.15 and _c < _ma60:
+                    continue
         # 2026-11-29 §126：市场分档补充（熊市KDJ超卖/已涨缩量，震荡已涨缩量+波峰，牛市不加）
         # WBO_REGIME_BOOST=0 可关闭
         _rg_bonus, _rg_note, _rg = 0, '', ''

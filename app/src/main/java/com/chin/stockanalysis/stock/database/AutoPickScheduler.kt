@@ -98,7 +98,7 @@ object AutoPickScheduler {
                 stockCode = p.code, stockName = p.name,
                 source = "${AUTO_PREFIX}wbo_short",
                 selectedDate = today, score = p.score,
-                reason = p.reason, buyPrice = 0.0,
+                reason = p.reason, buyPrice = p.price,   // 2026-12-08：带上入选价，修「成本缺失」
                 waveLevel = p.waveLevel, resonance = p.resonance,
                 resonanceStrength = p.resonanceStrength
             )
