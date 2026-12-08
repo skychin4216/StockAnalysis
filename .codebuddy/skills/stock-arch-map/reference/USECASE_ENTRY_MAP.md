@@ -6,7 +6,7 @@
 > `phase_*` 家族由运行时按「周期 × 三态」拼 id（PC `usecase_screen` / APK `UseCaseLoader.resolvePhaseId`），
 > 查不到字面量属正常，不算孤儿。判孤儿前先看本表「状态」列。
 
-| usecase | 文件 | PC | AQ | APK | DAG | 状态 | 首个调用点 |
+| usecase | 文件 | PC·smalltools | PC·AutoQuant | APK | DAG | 状态 | 首个调用点 |
 |---|---|---|---|---|---|---|---|
 | `board_pos_gate` | board_pos_gate_usecase.xml | 0 | 0 | 2 | 1 | 已接线 | app/src/main/java/com/chin/stockanalysis/strategy/topology/nodes/BoardPosGateNode.kt:29（APK） |
 | `common` | common_usecase.xml | 6 | 0 | 6 | 1 | 已接线 | app/src/main/java/com/chin/stockanalysis/agent/chat/DeepPipelineTail.kt:145（APK） |
@@ -25,9 +25,9 @@
 | `mid_term_period` | mid_term_period_usecase.xml | 3 | 1 | 10 | 0 | 已接线 | app/src/main/java/com/chin/stockanalysis/agent/chat/DeepPipelineTail.kt:158（APK） |
 | `mid_term` | mid_term_usecase.xml | 8 | 3 | 19 | 2 | 已接线 | app/src/main/java/com/chin/stockanalysis/agent/router/TradeRouter.kt:41（APK） |
 | `national_etf_share` | national_etf_share_usecase.xml | 1 | 1 | 4 | 1 | 已接线 | app/src/main/java/com/chin/stockanalysis/strategy/topology/nodes/NationalEtfShareNodes.kt:111（APK） |
-| `phase_long_bearish` | phase_long_bearish_usecase.xml | 1 | 0 | 0 | 0 | 已接线 | smalltools/bt/usecase_bt_accuracy.py:76（PC） |
-| `phase_long_bullish` | phase_long_bullish_usecase.xml | 3 | 0 | 0 | 0 | 已接线 | smalltools/bt/usecase_bt_accuracy.py:74（PC） |
-| `phase_long_oscillation` | phase_long_oscillation_usecase.xml | 4 | 1 | 0 | 2 | 已接线 | smalltools/bt/usecase_bt_accuracy.py:63（PC） |
+| `phase_long_bearish` | phase_long_bearish_usecase.xml | 1 | 0 | 0 | 0 | 已接线 | smalltools/bt/usecase_bt_accuracy.py:81（PC） |
+| `phase_long_bullish` | phase_long_bullish_usecase.xml | 3 | 0 | 0 | 0 | 已接线 | smalltools/bt/usecase_bt_accuracy.py:79（PC） |
+| `phase_long_oscillation` | phase_long_oscillation_usecase.xml | 4 | 1 | 0 | 2 | 已接线 | smalltools/bt/usecase_bt_accuracy.py:68（PC） |
 | `phase_mid_bearish` | phase_mid_bearish_usecase.xml | 0 | 0 | 1 | 0 | 已接线 | app/src/main/java/com/chin/stockanalysis/strategy/topology/xml/UseCaseExecution.kt:47（APK） |
 | `phase_mid_bullish` | phase_mid_bullish_usecase.xml | 0 | 0 | 1 | 0 | 已接线 | app/src/main/java/com/chin/stockanalysis/strategy/topology/xml/UseCaseExecution.kt:47（APK） |
 | `phase_mid_oscillation` | phase_mid_oscillation_usecase.xml | 0 | 0 | 1 | 0 | 已接线 | app/src/main/java/com/chin/stockanalysis/strategy/topology/xml/UseCaseExecution.kt:47（APK） |
@@ -45,7 +45,17 @@
 | `stock_deep_analysis` | stock_deep_analysis_usecase.xml | 1 | 0 | 3 | 1 | 已接线 | app/src/main/java/com/chin/stockanalysis/strategy/topology/xml/NodeRegistry.kt:887（APK） |
 | `swing_bottom` | swing_bottom_usecase.xml | 1 | 0 | 3 | 0 | 已接线 | app/src/main/java/com/chin/stockanalysis/strategy/topology/nodes/SwingBottomNodes.kt:159（APK） |
 | `t_trade` | t_trade_usecase.xml | 20 | 4 | 8 | 2 | 已接线 | app/src/main/java/com/chin/stockanalysis/notification/NotificationEntities.kt:38（APK） |
-| `wbo_short` | wbo_short_usecase.xml | 0 | 1 | 0 | 0 | 已接线 | AutoQuant/usecase_screen.py:416（AQ） |
+| `wbo_short` | wbo_short_usecase.xml | 1 | 1 | 1 | 0 | 已接线 | app/src/main/java/com/chin/stockanalysis/stock/database/AutoPickScheduler.kt:286（APK） |
+
+## 端差异（一侧有引用、另一侧为 0；先看是不是『可视化/回测专用』）
+
+| usecase | PC 合计 | APK | 说明 |
+|---|---|---|---|
+| `board_pos_gate` | 0 | 2 | APK 直调（PC 由周期路由/节点复用间接覆盖） |
+| `complete_closed_loop` | 0 | 5 | APK 直调（PC 由周期路由/节点复用间接覆盖） |
+| `etf_holdings_top5` | 2 | 0 | 回测/工作台专用（PC 跑，APK 无对应页） |
+| `fund_flow` | 2 | 0 | 回测/工作台专用（PC 跑，APK 无对应页） |
+| `inst_holding` | 1 | 0 | 回测/工作台专用（PC 跑，APK 无对应页） |
 
 ## 孤儿候选（有代码引用=0；删除前先人工确认是否『预留未接线』）
 

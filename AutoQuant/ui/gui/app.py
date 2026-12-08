@@ -1474,15 +1474,9 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
 
-        # 强势票启动（2026-12-02，镜像 APK 埋伏面板的「强势」列）
-        # 算法 = smalltools/bt/pattern/strong_pattern.py（与 LimitLeaderRank.kt 同权重同阈值）
-        try:
-            from ui.gui.strong_tab import StrongTab
-            self.strong_tab = LazyTab(lambda: StrongTab(), "强势")
-            right_panel.addTab(self.strong_tab, "强势")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 强势 tab 加载失败(不影响其它页): {_e}")
-
+        # 2026-12-08 用户口径：APK 没有独立「强势」页 —— 强势是**埋伏结果页的一个列**
+        # （WboShort.kt 趋势标签：c>MA20>MA60 且 20 日涨幅≥3%）。exe 已把该列并入「雷达」表，
+        # 独立页删除（模块 strong_tab.py 同时删除，git 历史可恢复）。
         # 指标（K线趋势 / 六信号打分，镜像 APK TechIndicatorQuantFragment）
         try:
             from ui.gui.indicator_tab import IndicatorTab

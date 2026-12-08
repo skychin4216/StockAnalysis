@@ -3,7 +3,7 @@
 
 数据源与 APK「我的工作台 → 统计 → 经验笔记」完全同一份：
     app/src/main/assets/data/experience_notes.json
-（frozen 时由 build_exe_gui.bat 的 --add-data 打包进 exe；也可放 exe 同级 data/ 覆盖）
+（frozen 时由 build.py --add-data 打包进 exe；也可放 exe 同级 data/ 覆盖）
 
 界面：下拉选条目 → 正文；**数据行渲染成真正的表格**（2026-10-26）。
 

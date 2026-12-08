@@ -177,10 +177,11 @@ def build_entry_map_md():
          '> `phase_*` 家族由运行时按「周期 × 三态」拼 id（PC `usecase_screen` / APK `UseCaseLoader.resolvePhaseId`），',
          '> 查不到字面量属正常，不算孤儿。判孤儿前先看本表「状态」列。',
          '',
-         '| usecase | 文件 | PC | AQ | APK | DAG | 状态 | 首个调用点 |',
+         '| usecase | 文件 | PC·smalltools | PC·AutoQuant | APK | DAG | 状态 | 首个调用点 |',
          '|---|---|---|---|---|---|---|---|']
     orphans = []
     preserved = []
+    diff = []
     for r in rows:
         if r['kind'] != 'usecase':
             continue
@@ -207,6 +208,19 @@ def build_entry_map_md():
         L.append('| `%s` | %s | %d | %d | %d | %d | %s | %s |' % (
             i, r['file'], cnt['PC'], cnt['AQ'], cnt['APK'], cnt['DAG'],
             state, first or '—'))
+        # 端差异：PC 侧（smalltools+AutoQuant）有、APK 为 0，或反之（phase_* 动态家族跳过）
+        pc_n = cnt['PC'] + cnt['AQ']
+        if not dynamic and ((pc_n and not cnt['APK']) or (cnt['APK'] and not pc_n)):
+            diff.append((i, pc_n, cnt['APK']))
+    L += ['', '## 端差异（一侧有引用、另一侧为 0；先看是不是『可视化/回测专用』）', '',
+          '| usecase | PC 合计 | APK | 说明 |', '|---|---|---|---|']
+    if diff:
+        for i, pn, an in diff:
+            why = ('回测/工作台专用（PC 跑，APK 无对应页）' if pn and not an
+                   else 'APK 直调（PC 由周期路由/节点复用间接覆盖）')
+            L.append('| `%s` | %d | %d | %s |' % (i, pn, an, why))
+    else:
+        L.append('| （无） | 0 | 0 | — |')
     L += ['', '## 孤儿候选（有代码引用=0；删除前先人工确认是否『预留未接线』）', '']
     if orphans:
         for i, f in orphans:

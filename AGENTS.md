@@ -93,7 +93,9 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   与 APK 共用同一份 XML + 同一组节点参数。配套：`_n_wbo_load/_n_wbo_scan` 把 `asof` 下发给
   `scan_short`（回测切历史锚点不得看未来 K 线），`_n_wbo_output` 透出 `limit_up`（LEADER_L3 写死 True，
   下游次日买入价假设依赖它）；APK `WboLoadNode/WboScanNode` 同步读 XML
-  `lookbackDays/maxItems/mainBoardOnly` 并把 `context.tradeDate` 当 asof。
+  `lookbackDays/maxItems/mainBoardOnly` 并把 `context.tradeDate` 当 asof；
+  **APK `AutoPickScheduler` 也改为跑 `UseCaseLoader.run("wbo_short")` 并从 `stageOutputs["wbo_picks"]` 取票**
+  （保留 waveLevel/resonance 字段），DAG 无票才回退本机直扫 —— 两端真正同一入口（2026-12-08 补）。
   改短线算法/参数 → 只改 XML + `wbo_short.py` ↔ `WboShort.kt`，两端自动一致。
 - **四相五层链（2026-11-01，两端已对齐）**：`assets/usecases/phase_a_prior / phase_b_screen /
   phase_c_score / phase_d_veto / phase_e_exec`（5 个层文件）+ 10 个 `phase_*_usecase.xml`，

@@ -166,7 +166,7 @@ daemon/daemon_ctl.py  （状态机：start/stop/restart/status/logs/send）
    python -m pyflakes smalltools | grep "undefined name"     # 不应有新增
    python smalltools/<组>/<脚本>.py --help
    ```
-6. **打包**：新模块要出现在 `AutoQuant/AutoQuant-GUI.spec` 和 `build_exe.bat`
+6. **打包**：新模块要出现在 `AutoQuant/AutoQuant-GUI.spec` 和 `build.py`（FULL 参数）
    的 `hiddenimports` 里，且写**包限定名**；改过 XML 后还要同步
    `AutoQuant/dist/AutoQuant-GUI/_internal/app/src/main/assets/usecases/`。
 7. **双端**：涉及算法/阈值 → 同步 APK Kotlin（见 §5），并在提交里注明。

@@ -32,7 +32,7 @@ if _SMALLTOOLS not in sys.path:
     sys.path.insert(0, _SMALLTOOLS)
 
 # 2026-11-05 #5：加「趋势」列（均线多头 12 / 均线向上 8 / 站上MA20 5，只加不扣）
-_HEADER = ["#", "名称", "代码", "埋伏分", "趋势", "现价", "参考买区", "依据（命中来源）"]
+_HEADER = ["#", "名称", "代码", "埋伏分", "趋势", "强势", "现价", "参考买区", "依据（命中来源）"]
 
 
 def _data_dir():
@@ -115,7 +115,8 @@ class AmbushTab(QWidget):
         nav.addStretch(1)
         lay.addLayout(nav)
 
-        self.note = QLabel("打分口径：smalltools/screen/ambush_rank.py（展示层排序，不影响选股链）")
+        self.note = QLabel("打分口径：smalltools/screen/ambush_rank.py（展示层排序，不影响选股链）；"
+                           "强势列＝APK WboShort 趋势标签（c>MA20>MA60 且 20 日涨幅≥3%）")
         self.note.setStyleSheet("color:#78909C; font-size:10px;")
         lay.addWidget(self.note)
 
@@ -136,6 +137,31 @@ class AmbushTab(QWidget):
                 self.status.setText("未找到页面：%s" % keyword)
         except Exception as e:  # noqa: BLE001
             self.status.setText("跳转失败：%s" % e)
+
+    def _strong_map(self):
+        """强势标记（APK `WboShort.kt` 趋势标签同判据）：c>MA20>MA60 且 20 日涨幅≥3%。
+
+        2026-12-08 用户口径：APK 把「强势」放在埋伏结果页当一列，exe 不再单开一页。
+        K 线走 `kline_store`（pklcache 秒级），失败返回空 → 该列显示 "—"。
+        """
+        try:
+            from kline.kline_store import load_store
+            st = load_store() or {}
+        except Exception:  # noqa: BLE001
+            return {}
+        out = {}
+        for code, ent in st.items():
+            snaps = [x for x in (ent.get("snaps") or []) if float(x.get("close") or 0) > 0]
+            if len(snaps) < 60:
+                continue
+            c = [float(x["close"]) for x in snaps]
+            m20 = sum(c[-20:]) / 20.0
+            m60 = sum(c[-60:]) / 60.0
+            r20 = (c[-1] / c[-21] - 1) if len(c) > 21 else 0.0
+            if c[-1] > m20 > m60 and r20 >= 0.03:
+                out[code] = True
+                out[code[-6:]] = True
+        return out
 
     def reload(self):
         path = os.path.join(_data_dir(), "_ambush_top5.json")
@@ -173,14 +199,17 @@ class AmbushTab(QWidget):
         if q:
             items = BS.rank(q, items,
                             lambda r: [str(r.get("code", "")), str(r.get("name", ""))])
+        _smap = self._strong_map()
         self.table.setRowCount(len(items))
         for i, r in enumerate(items):
             _tb = float(r.get("trend_bonus") or 0)
             _tl = r.get("trend_label") or ""
+            _strong = bool(_smap.get(r.get("code") or "") or _smap.get(str(r.get("code") or "")[-6:]))
             vals = [
                 str(i + 1), r.get("name", ""), r.get("code", ""),
                 "%.0f" % float(r.get("score") or 0),
                 ("+%d %s" % (int(_tb), _tl)).strip() if _tb else "—",
+                "🔥强势" if _strong else "—",
                 ("%.2f" % float(r.get("price"))) if r.get("price") else "—",
                 r.get("zone", "—"), r.get("reason", ""),
             ]
@@ -191,6 +220,9 @@ class AmbushTab(QWidget):
                     item.setTextAlignment(Qt.AlignCenter)
                 if c == 4:
                     item.setForeground(QColor("#2E7D32") if _tb else QColor("#90A4AE"))
+                    item.setTextAlignment(Qt.AlignCenter)
+                if c == 5:
+                    item.setForeground(QColor("#D81B60") if _strong else QColor("#90A4AE"))
                     item.setTextAlignment(Qt.AlignCenter)
                 if c == 0:
                     item.setTextAlignment(Qt.AlignCenter)

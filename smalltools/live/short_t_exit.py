@@ -87,6 +87,131 @@ def _exit_mode():
 HOLD_STOP = -0.06      # hold 模式只保留灾难止损（-3% 会把正常波动打掉）
 
 
+SHADOW = os.path.join(ROOT, "data", "_records", "_short_t_shadow.jsonl")
+
+
+def _shadow_append(rows):
+    """双轨决策台账：hold5 与 partial 对同一持仓的决策并排落盘（模拟期比优劣用）。
+
+    只追加、不去重；每 10 分钟一轮时同一天会有多行，`--shadow` 用「每个代码每天最后一行」。
+    """
+    if not rows:
+        return
+    try:
+        os.makedirs(os.path.dirname(SHADOW), exist_ok=True)
+        with open(SHADOW, "a", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _sim_breaks(snaps, start_idx, mode, target=5):
+    """从 start_idx 起按日收盘模拟一条臂 → (ret, days, kind)。
+
+    与实盘同规则（daily close 近似）：
+      hold5    ：-6% 灾难止损；持满 target 日收盘卖
+      partial  ：+1% 卖⅓ → +3% 再卖⅓ → -3% 清 → 卖过之后自高点回撤 1.5% 清
+    """
+    c = [float(x["close"]) for x in snaps]
+    if start_idx >= len(c) or c[start_idx] <= 0:
+        return None
+    cost = c[start_idx]
+    last = min(len(c) - 1, start_idx + max(10, target))
+    if mode == "hold5":
+        stop = cost * (1 + HOLD_STOP)
+        for k in range(start_idx, last + 1):
+            if c[k] <= stop:
+                return (c[k] / cost - 1, k - start_idx, "stop")
+            if k - start_idx >= target:
+                return (c[k] / cost - 1, k - start_idx, "expire")
+        return (c[last] / cost - 1, last - start_idx, "open")
+    # partial
+    stage, left, realized = 0, 1.0, 0.0
+    peak = cost
+    for k in range(start_idx, last + 1):
+        px = c[k]
+        chg = px / cost - 1
+        if chg <= STOP:
+            realized += left * px
+            return (realized / cost - 1, k - start_idx, "stop")
+        peak = max(peak, px)
+        if stage >= 1 and peak and px / peak - 1 <= -TRAIL:
+            realized += left * px
+            return (realized / cost - 1, k - start_idx, "trail")
+        if chg >= TAKE2 and stage < 2:
+            realized += left * STEP * px
+            left -= left * STEP
+            stage = 2
+        elif chg >= TAKE1 and stage < 1:
+            realized += left * STEP * px
+            left -= left * STEP
+            stage = 1
+    realized += left * c[last]
+    return (realized / cost - 1, last - start_idx, "open")
+
+
+def shadow_report(days=10, log=print):
+    """模拟期对比：hold5 vs partial 在同一持仓上的纸面收益（用本地日K复算）。"""
+    if not os.path.isfile(SHADOW):
+        log("暂无影子台账（%s）；先让守护跑几轮" % SHADOW)
+        return {}
+    rows = []
+    for ln in open(SHADOW, encoding="utf-8"):
+        ln = ln.strip()
+        if ln:
+            try:
+                rows.append(json.loads(ln))
+            except ValueError:
+                pass
+    # 每个代码取最早一次观察作为起点（cost 不变）
+    first = {}
+    for r in rows:
+        c = r.get("code")
+        if c and c not in first:
+            first[c] = r
+    try:
+        from kline.kline_store import load_store
+        store = load_store() or {}
+    except Exception:  # noqa: BLE001
+        store = {}
+    out = {"n": 0, "hold5": [], "partial": []}
+    for code, r in first.items():
+        sec = _secid_of(code)
+        snaps = [x for x in ((store.get(sec) or {}).get("snaps") or [])
+                 if float(x.get("close") or 0) > 0]
+        if len(snaps) < 20:
+            continue
+        # 起点 = 台账里该代码最早出现日（按日期匹配）
+        d0 = str(r.get("ts") or "")[:10]
+        idx = None
+        for i, x in enumerate(snaps):
+            if str(x.get("date")) >= d0:
+                idx = i
+                break
+        if idx is None or idx >= len(snaps) - 1:
+            continue
+        h = _sim_breaks(snaps, idx, "hold5", 5)
+        p = _sim_breaks(snaps, idx, "partial", 5)
+        if not h or not p:
+            continue
+        out["n"] += 1
+        out["hold5"].append(h[0])
+        out["partial"].append(p[0])
+    for k in ("hold5", "partial"):
+        v = out[k]
+        if v:
+            out[k + "_avg"] = round(sum(v) / len(v) * 100, 3)
+            out[k + "_win"] = round(len([x for x in v if x > 0]) / len(v) * 100, 1)
+            out.pop(k)
+    log("=== 短T双轨模拟对比（n=%d，按本地日K复算，均持<=%d日）===" % (out.get("n", 0), days))
+    if out.get("hold5_avg") is not None:
+        log("  hold5   : 均值 %+.3f%%  胜率 %.1f%%" % (out["hold5_avg"], out["hold5_win"]))
+        log("  partial : 均值 %+.3f%%  胜率 %.1f%%" % (out["partial_avg"], out["partial_win"]))
+        log("  结论：%s" % ("hold5 更好" if out["hold5_avg"] > out["partial_avg"] else "partial 更好"))
+    return out
+
+
 def _entered_days(note, entered):
     """持有交易日数（优先显式 entered_date，其次 note 里的日期）。"""
     d1 = entered or ''
@@ -263,7 +388,7 @@ def run(apply=False, live=False, log=print):
     if not quotes:
         quotes = _last_close(secids)
         px_src = "last_close"
-    plan, dirty = [], False
+    plan, dirty, shadow = [], False, []
     gmode = _guard_mode()
     emode = _exit_mode()
     store = {}
@@ -306,15 +431,25 @@ def run(apply=False, live=False, log=print):
             dirty = True
         g = guard_of(store, sec, px) if (gmode != "off" and store) else {"hit": False, "tag": ""}
         use_guard = bool(g.get("hit")) and gmode == "on"
+        _days = _entered_days(h.get("note"), h.get("entered_date"))
+        _target = 10 if use_guard else 5
+        _act_h, _why_h = ("", "")
+        if _days is not None:
+            _act_h, _r_h, _why_h = decide_hold(px, cost, _days, _target, guard=use_guard)
+        _act_p, _r_p, _why_p = decide(px, cost, stage, new_peak, guard=use_guard)
         if emode == "hold5":
-            _days = _entered_days(h.get("note"), h.get("entered_date"))
-            _target = 10 if use_guard else 5
             if _days is None:                       # 没有入场日 → 退回分档，避免永不卖出
-                act, ratio, why = decide(px, cost, stage, new_peak, guard=use_guard)
+                act, ratio, why = _act_p, _r_p, _why_p
             else:
-                act, ratio, why = decide_hold(px, cost, _days, _target, guard=use_guard)
+                act, ratio, why = _act_h, _r_h, _why_h
         else:
-            act, ratio, why = decide(px, cost, stage, new_peak, guard=use_guard)
+            act, ratio, why = _act_p, _r_p, _why_p
+        # 模拟期双轨记录：同一只持仓同时算 hold5 与 partial 的决策，落影子台账供事后比优劣
+        shadow.append({"code": c6, "name": h.get("name"), "px": px, "cost": cost,
+                       "days": _days, "guard": g.get("tag") if g.get("hit") else "",
+                       "hold5": _act_h or "NA", "hold5_why": _why_h,
+                       "partial": _act_p, "partial_why": _why_p,
+                       "used": emode, "ts": time.strftime("%Y-%m-%d %H:%M:%S")})
         qty = int(h.get("qty") or 0)
         plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
                      "qty": qty, "stage": stage, "action": act,
@@ -329,6 +464,7 @@ def run(apply=False, live=False, log=print):
             if act == "SELL_ALL":
                 h["wave_sold_ratio"] = 1.0
             dirty = True
+    _shadow_append(shadow)
     _dump(PLAN, {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "price_src": px_src,
                  "guard_mode": gmode,
                  "rules": {"take1": TAKE1, "take2": TAKE2, "stop": STOP, "trail": TRAIL,
@@ -368,5 +504,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="短线分批兑现+浮动止盈+硬止损")
     ap.add_argument("--apply", action="store_true", help="走 trade_gateway 下单")
     ap.add_argument("--live", action="store_true", help="TRADE_LIVE=1 时真实卖出")
+    ap.add_argument("--shadow", action="store_true", help="只看 hold5 vs partial 双轨模拟对比")
     a = ap.parse_args()
-    run(apply=a.apply, live=a.live)
+    if a.shadow:
+        shadow_report()
+    else:
+        run(apply=a.apply, live=a.live)

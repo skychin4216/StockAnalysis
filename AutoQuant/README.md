@@ -88,7 +88,7 @@ python auto_fit_backtest.py --start 2026-05-01 --skip-fit   # 只回測分析
 python auto_fit_backtest.py --refresh        # 強制重建信號緩存
 ```
 
-打包 exe（`build_exe.bat`）：GUI 入口為 `run_gui.py`（真實界面），需 `--exclude-module PySide6`（環境同時裝 PyQt5/PySide6 會導致 PyInstaller 中止）、`--collect-data akshare`（akshare 導入時需要 `file_fold/calendar.json`）、`--hidden-import charset_normalizer`（消除 requests 依賴警告）。回測緩存在 `data/cache/`，exe 需與 `data/` 同目錄運行。驗證：`python verify_exe.py [Screen GUI ...]`。
+打包 exe（`python build.py --mode 1` 或双击 `build.bat`；2026-12-08 起三份 bat 合并）：GUI 入口為 `run_gui.py`（真實界面），需 `--exclude-module PySide6`（環境同時裝 PyQt5/PySide6 會導致 PyInstaller 中止）、`--collect-data akshare`（akshare 導入時需要 `file_fold/calendar.json`）、`--hidden-import charset_normalizer`（消除 requests 依賴警告）。回測緩存在 `data/cache/`，exe 需與 `data/` 同目錄運行。驗證：`python verify_exe.py [Screen GUI ...]`。
 
 exe 運行後可做 C/S + 消息橋冒煙（APK↔exe 協同關鍵鏈路）：`python verify_exe_bridge.py`（自動握手 `dist/data/remote_token.txt`，驗 inbox/outbox/回覆與 `backtest.quarter` 任務輪詢，`--no-task` 跳過任務步）。
 

@@ -159,9 +159,57 @@ def classify_trend(closes) -> str:
     return "震荡"
 
 
+def _smalltools_path():
+    p = os.path.abspath(os.path.join(_ROOT, "..", "smalltools"))
+    if p not in sys.path:
+        sys.path.insert(0, p)
+    return p
+
+
+def _pool_from_store(tail: int = 250):
+    """全池（与 APK 的 daily_snapshot 同口径）：从 data/kline_store.json 读 800+ 只。
+
+    2026-12-08 用户口径「171 只太少，按 APK 改」：APK 的扫描股票池 = 本机完整日线库，
+    exe 原来只扫 AutoQuant/data/cache 的 160 个 csv（还缺名称）。改为优先用 kline_store
+    （带 pklcache，秒级），csv 只作兜底。
+    """
+    try:
+        _smalltools_path()
+        from kline.kline_store import load_store
+        st = load_store() or {}
+    except Exception:  # noqa: BLE001
+        return []
+    items = []
+    for code, ent in st.items():
+        if not isinstance(ent, dict) or code.startswith(("sh000", "sz399")):
+            continue
+        snaps = [x for x in (ent.get("snaps") or []) if float(x.get("close") or 0) > 0][-tail:]
+        if len(snaps) < 30:
+            continue
+        try:
+            df = pd.DataFrame({
+                "date": [str(x.get("date") or "") for x in snaps],
+                "open": [float(x.get("open") or x["close"]) for x in snaps],
+                "high": [float(x.get("high") or x["close"]) for x in snaps],
+                "low": [float(x.get("low") or x["close"]) for x in snaps],
+                "close": [float(x["close"]) for x in snaps],
+                "volume": [float(x.get("volume") or 0) for x in snaps],
+            })
+        except Exception:  # noqa: BLE001
+            continue
+        b6 = code[-6:]
+        ex = "SH" if code.startswith("sh") else "SZ"
+        items.append(("%s.%s" % (b6, ex), str(ent.get("name") or ""), df, "__store__"))
+    items.sort(key=lambda x: x[0])
+    return items
+
+
 def scan_pool():
-    """扫描本地池：优先 cache/（每日K线），回退 data/ 根目录龙头 csv。
+    """扫描本地池：优先 **kline_store 全池**（与 APK 同口径），回退 cache/ + 根目录 csv。
     返回 [(symbol, name, kline_df), ...]，单文件读取失败自动跳过。"""
+    full = _pool_from_store()
+    if len(full) >= 100:
+        return full
     items = []
     seen = set()
     if os.path.isdir(_CACHE):
@@ -622,7 +670,7 @@ class StockTab(QWidget):
 
         hint = QLabel("双击任一行打开该股 K线全景图（蜡烛+MA5/10/20+量+MACD+RSI+OBV+SAR）。"
                       "「形态图谱」识别本地池近期K线形态；「市场图」为候选池涨跌家数宽度（本地池，非全市场）。"
-                      "数据来自 AutoQuant/data/cache 每日K线 + 根目录龙头csv。")
+                      "池 = 本地 kline_store 全池（与 APK daily_snapshot 同口径，800+ 只）；兜底 AutoQuant/data/cache + 根目录龙头csv。")
         hint.setStyleSheet("color:#888;")
         layout.addWidget(hint)
 
