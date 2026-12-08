@@ -830,7 +830,13 @@ object TechChartKit {
                         cs.add(if (v >= 0) RED else GREEN)
                     }
                 }
-                val bds = BarDataSet(be, "柱").apply { setColors(cs); setDrawValues(false); isHighlightEnabled = false }
+                // 2026-12-08 用户反馈「柱子和价格线共用左轴 → 柱子被压成一条线」：
+                // 柱（MACD/量）量纲与价格差 1~2 个数量级，改挂 **右轴** 独立缩放，
+                // 左轴仍只服务价格线/买卖箭头。
+                val bds = BarDataSet(be, "柱").apply {
+                    setColors(cs); setDrawValues(false); isHighlightEnabled = false
+                    axisDependency = com.github.mikephil.charting.components.YAxis.AxisDependency.RIGHT
+                }
                 val bd = BarData(bds).apply { barWidth = 0.6f }
                 val cd = CombinedData()
                 cd.setData(bd); cd.setData(lineData)
@@ -846,7 +852,21 @@ object TechChartKit {
                 chart.axisLeft.axisMinimum = (yMin - pad * 1.5).toFloat()
                 chart.axisLeft.axisMaximum = (yMax + pad * 1.5).toFloat()
             }
-            chart.axisRight.isEnabled = false
+            // 有柱（MACD/量）时启用右轴：柱子按自身量纲显示，不再被价格轴压扁
+            val _bv: List<Float> = (plot.bars?.toList() ?: emptyList<Double>())
+                .map { it.toFloat() }.filter { !it.isNaN() }
+            val _hasBars = _bv.isNotEmpty()
+            chart.axisRight.isEnabled = _hasBars
+            if (_hasBars) {
+                val _bmin = _bv.minOrNull() ?: 0f
+                val _bmax = _bv.maxOrNull() ?: 1f
+                chart.axisRight.textColor = Color.parseColor("#90A4AE")
+                chart.axisRight.setDrawGridLines(false)
+                chart.axisRight.axisMinimum = minOf(0f, _bmin)
+                chart.axisRight.axisMaximum = maxOf(0f, _bmax).let {
+                    if (it == minOf(0f, _bmin)) it + 1f else it
+                }
+            }
             attachZoomReveal(chart, buyDs, sellDs, n, bars, h, fixYAxis = true)
             chart.post { chart.invalidate() }
             return chart

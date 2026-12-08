@@ -5,6 +5,8 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.chin.stockanalysis.notification.TradeNotifier
+import com.chin.stockanalysis.stock.data.sources.SectorMembersStore
+import com.chin.stockanalysis.strategy.sector.UserMarketMemory
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -634,11 +636,98 @@ object DailyRhythmEngine {
      *    「入选价 → 现价」的跟踪，重复，合并为一张，不再单列「近五日信号」）
      * - c 实仓镜像：持仓盈亏 + 应对提示
      */
+    /**
+     * 2026-12-08 用户口径：复盘要有「板块三榜」（强/弱/涨停），替代固定板块表。
+     * 算法与 PC `daily_intel.board_three_boards()` 同口径：
+     *  - 板块成分取 `SectorMembersStore`（缺则用 BOARD_POOL）；
+     *  - 等权日涨幅序列 → 3/5/20 日复合涨幅（本地 Room 日线，无未来函数）；
+     *  - 涨停家数按板块统计（主板 9.8 / 创业科创 19.8 / ST 4.8）。
+     */
+    private suspend fun boardThreeBoards(
+        ctx: Context
+    ): Pair<List<String>, List<List<String>>> {
+        val db = StockDatabase.getInstance(ctx)
+        val dao = db.dailySnapshotDao()
+        val memberMap = runCatching { SectorMembersStore.load(ctx) }.getOrDefault(emptyMap())
+        val hot = runCatching {
+            UserMarketMemory(ctx).getRecentHotSectors().map { it.sectorName }
+        }.getOrDefault(emptyList())
+        val names = LinkedHashSet<String>()
+        names.addAll(hot.take(20))
+        names.addAll(BOARD_POOL.keys)
+        names.addAll(memberMap.keys.take(25))
+        val barsCache = HashMap<String, List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>>()
+
+        val rows = ArrayList<Triple<String, DoubleArray, Int>>()   // sector, [r3,r5,r20], 涨停数
+        for (sec in names) {
+            val mem = (memberMap[sec] ?: BOARD_POOL[sec]?.map { it.first } ?: emptyList()).take(10)
+            if (mem.size < 3) continue
+            val perDay = HashMap<String, MutableList<Double>>()
+            var nLim = 0
+            for (c in mem) {
+                val bars = try {
+                    dao.getByCode(c, 30).sortedBy { it.date }
+                } catch (_: Exception) { emptyList() }
+                if (bars.size < 21) continue
+                for (i in 1 until bars.size) {
+                    val p0 = bars[i - 1].close
+                    val p1 = bars[i].close
+                    if (p0 > 0 && p1 > 0) {
+                        perDay.getOrPut(bars[i].date) { mutableListOf() }
+                            .add((p1 / p0 - 1) * 100)
+                    }
+                }
+                val b = bars.last()
+                val prev = bars[bars.size - 2].close
+                if (prev > 0) {
+                    val chg = (b.close / prev - 1) * 100
+                    val code6 = c.removePrefix("sh").removePrefix("sz").removePrefix("bj")
+                    val lim = when {
+                        b.name.uppercase().contains("ST") -> 4.8
+                        code6.startsWith("300") || code6.startsWith("301") ||
+                            code6.startsWith("688") || code6.startsWith("689") -> 19.8
+                        else -> 9.8
+                    }
+                    if (chg >= lim - 0.6) nLim++
+                }
+            }
+            if (perDay.isEmpty()) continue
+            val dates = perDay.keys.sorted().takeLast(25)
+            val series = dates.map { perDay[it]!!.average() }
+            if (series.size < 21) continue
+            fun comp(n: Int): Double {
+                var p = 1.0
+                for (r in series.takeLast(n)) p *= (1 + r / 100.0)
+                return (p - 1) * 100
+            }
+            rows.add(Triple(sec, doubleArrayOf(comp(3), comp(5), comp(20)), nLim))
+        }
+        if (rows.isEmpty()) return emptyList<String>() to emptyList()
+        val strong = rows.filter { it.second[0] > 0 && it.second[1] > 0 }
+            .sortedByDescending { it.second[0] }.take(5)
+        val weak = rows.sortedBy { it.second[0] }.filter { it.second[0] < 0 }.take(5)
+        val up = rows.filter { it.third > 0 }.sortedByDescending { it.third }.take(5)
+        val out = ArrayList<List<String>>()
+        fun fmt(v: Double) = "%+.2f".format(v)
+        for (r in strong) out.add(listOf("🔥强", r.first, fmt(r.second[0]), fmt(r.second[1]),
+            fmt(r.second[2]), r.third.toString()))
+        for (r in weak) out.add(listOf("❄弱", r.first, fmt(r.second[0]), fmt(r.second[1]),
+            fmt(r.second[2]), r.third.toString()))
+        for (r in up) out.add(listOf("⚡涨停", r.first, fmt(r.second[0]), fmt(r.second[1]),
+            fmt(r.second[2]), r.third.toString()))
+        return listOf("榜", "板块", "3日%", "5日%", "20日%", "涨停家数") to out
+    }
+
     suspend fun reviewTables(ctx: Context): List<Pair<String, Pair<List<String>, List<List<String>>>>> {
         val db = StockDatabase.getInstance(ctx)
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
         val today = sdf.format(Date())
         val sections = mutableListOf<Pair<String, Pair<List<String>, List<List<String>>>>>()
+
+        // a0. 板块三榜（2026-12-08：实时动量 + 涨停家数，替代固定表）
+        runCatching { boardThreeBoards(ctx) }.getOrNull()?.let { (hdr, body) ->
+            if (body.isNotEmpty()) sections += "a0. 板块三榜（当日动量·涨停家数）" to (hdr to body)
+        }
 
         // a. 板块判定对错
         val intel = db.dailyIntelDao().ofDate(today)

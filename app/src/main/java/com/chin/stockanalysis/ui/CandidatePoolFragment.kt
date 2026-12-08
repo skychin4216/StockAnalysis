@@ -67,22 +67,6 @@ class CandidatePoolFragment : Fragment() {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         })
 
-        // 仅主板 Switch
-        val switchRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        switchRow.addView(TextView(ctx).apply {
-            text = "仅主板"
-            textSize = 13f
-            setTextColor(Color.parseColor("#333333"))
-            setPadding(0, 0, 8, 0)
-        })
-        mainBoardSwitch = Switch(ctx)
-        com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch) { renderList() }
-        switchRow.addView(mainBoardSwitch)
-        headerRow.addView(switchRow)
-
         // 2026-12-08：池大小 300/500/800（持久化 prefs.pool_max_size）
         val prefs0 = ctx.getSharedPreferences("candidate_pool_prefs", android.content.Context.MODE_PRIVATE)
         val curMax = prefs0.getInt("pool_max_size", 500)
@@ -105,6 +89,23 @@ class CandidatePoolFragment : Fragment() {
             }
         }
         headerRow.addView(poolSpinner)
+
+        // 仅主板 Switch
+        val switchRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        switchRow.addView(TextView(ctx).apply {
+            text = "仅主板"
+            textSize = 13f
+            setTextColor(Color.parseColor("#333333"))
+            setPadding(0, 0, 8, 0)
+        })
+        mainBoardSwitch = Switch(ctx)
+        com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch) { renderList() }
+        switchRow.addView(mainBoardSwitch)
+        headerRow.addView(switchRow)
+
 
         refreshBtn = TextView(ctx).apply {
             text = "刷新"
