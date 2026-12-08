@@ -3141,6 +3141,9 @@ def _sec_fallback(sec):
     return [title] + _table_lines(sec.get("rows") or [])
 
 
+_AF_CACHE = {}
+
+
 def _tag_section(sec, target):
     """给分段打上页面归属 + 文本回退，供正文占位/降级共用。
 
@@ -3148,6 +3151,23 @@ def _tag_section(sec, target):
     `b`（实仓镜像）不过滤——自己的持仓即使 ST 也必须看得见。
     """
     if target in ("p1", "p2") and isinstance(sec.get("rows"), list):
+        # 2026-12-08：异动票（代理指标命中）名称后加 ❗（PC 侧用文字标；APK 可着色）
+        try:
+            from screen import abnormal_flag as _af
+            _fl = _AF_CACHE.get("items")
+            if _fl is None:
+                import json as _json
+                with open(_af.OUT, encoding="utf-8") as _f:
+                    _fl = (_json.load(_f) or {}).get("items") or {}
+                _AF_CACHE["items"] = _fl
+            for r in sec["rows"]:
+                c = str(r.get("code") or "")
+                key = c if c.startswith(("sh", "sz", "bj")) else ("sh" + c if c[:1] in "69" else "sz" + c)
+                hit = _fl.get(key) or _fl.get(c[-6:])
+                if hit and "❗" not in str(r.get("name") or ""):
+                    r["name"] = str(r.get("name") or "") + "❗"
+        except Exception:  # noqa: BLE001
+            pass
         try:
             from util import stock_filter as _sf
             kept, drop = [], []
@@ -4775,10 +4795,10 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
         print("选股正文表格邮件失败（不阻塞）：%s" % _me)
     # 2026-09-28 用户需求：ETF 全行业扫描的票也要进 APK「量化精选」Tab
     # （此前该 Tab 只有主线选出的股票；ETF 段虽在推送长图里，却没进「股票」Tab）
-    try:
-        _push_etf_scan_quant(cfg, log=print)
-    except Exception as e:  # noqa: BLE001
-        print("ETF扫描→量化精选 失败（不阻塞）:", e)
+    # 2026-12-08 用户口径：**ETF 全行业扫描 / ETF top5 不得进「当日精选」**——
+    # 它们只能出现在「ETF 选股」页与雷达埋伏（可加分）。原因：低吸票常是跌得多的，
+    # 混进精选会让精选一天冒出 9~10 只、且与三周期口径不一致。
+    # 原 `_push_etf_scan_quant(cfg)` 调用已移除（函数保留供手工排查，不再自动触发）。
     # 2026-11-11：远程「命令 → 选股」此前 PC 只回 ACK，APK 收不到结构化候选。
     # 整轮推送后把本轮主线候选以 kind="candidates" 写进 PC→APK 中继箱。
     try:

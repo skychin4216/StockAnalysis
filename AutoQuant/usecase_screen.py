@@ -333,6 +333,29 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
                   + "、".join(str((_sf.name_of(_c, store=None) or _c)) for _c in _st_codes[:8]))
     except Exception as _e:  # noqa: BLE001
         print("[ST过滤] 跳过：%s" % str(_e)[:80])
+    # 2026-12-08 用户口径「过滤完再取前 500，并配合主板开关」——与 APK StockPoolAggregator 同口径：
+    #   次新（<60 根）/ 停牌（末根 volume=0）/ 面值 <1 元 / 主板开关（SCREEN_MAINBOARD=1）。
+    try:
+        _mb = str(os.environ.get("SCREEN_MAINBOARD", "0")).strip().lower() in ("1", "true", "on")
+        _drops = {"new": 0, "susp": 0, "penny": 0, "board": 0}
+        for _c in list(cache.keys()):
+            _e0 = cache.get(_c) or {}
+            _sn = [x for x in (_e0.get("snaps") or []) if float(x.get("close") or 0) > 0]
+            if len(_sn) < 60:
+                cache.pop(_c, None); _drops["new"] += 1; continue
+            _last = _sn[-1]
+            if float(_last.get("volume") or 0) <= 0:
+                cache.pop(_c, None); _drops["susp"] += 1; continue
+            if float(_last.get("close") or 0) < 1.0:
+                cache.pop(_c, None); _drops["penny"] += 1; continue
+            if _mb:
+                _b = str(_c)[2:]
+                if not (_b[:3] in ("600", "601", "603", "605", "000", "001", "002", "003")):
+                    cache.pop(_c, None); _drops["board"] += 1; continue
+        print("[池过滤] 次新%d 停牌%d 面值%d 非主板%d → 剩余 %d 只" % (
+            _drops["new"], _drops["susp"], _drops["penny"], _drops["board"], len(cache)))
+    except Exception as _e:  # noqa: BLE001
+        print("[池过滤] 跳过：%s" % str(_e)[:80])
     all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
     asof = asof or all_dates[-1]
     if asof not in all_dates:

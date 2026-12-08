@@ -1339,6 +1339,68 @@ def _recent_ledgers(n=5):
     return rows[-n:]
 
 
+def board_three_boards(top=5):
+    """复盘「板块三榜」（2026-12-08 用户口径：用当日动量+资金流+涨停家数替掉固定板块表）。
+
+    返回 [(榜名, 板块, 3日%, 5日%, 20日%, 涨停家数)]：
+      🔥强势榜：近 3 日涨幅前 top（且 5 日 >0）
+      ❄弱势榜：近 3 日跌幅前 top
+      ⚡异动榜：当日涨停家数最多（全池按行业成分统计，主板 9.8% / 创业科创 19.8%）
+    """
+    rows = []
+    try:
+        from sector import sector_momentum as _SM
+        from sector.sector_gate import _industry_reverse
+        from kline.kline_store import load_store
+        st = load_store()
+        rev = _industry_reverse() or {}
+        ranking = _SM.rank(top=200)          # 全量再自己切强弱
+        board_of = {r["sector"]: r for r in ranking}
+
+        # 当日涨停家数（每板块）
+        lim_cnt = {}
+        for sec, codes in rev.items():
+            n = 0
+            for c in codes:
+                snaps = [x for x in ((st.get(c) or {}).get("snaps") or [])
+                         if float(x.get("close") or 0) > 0]
+                if len(snaps) < 2:
+                    continue
+                p0, p1 = float(snaps[-2]["close"]), float(snaps[-1]["close"])
+                if p0 <= 0:
+                    continue
+                chg = (p1 / p0 - 1) * 100
+                b = str(c)[2:]
+                lim = 19.8 if b.startswith(("300", "301", "688", "689")) else 9.8
+                nm = str((st.get(c) or {}).get("name") or "").upper()
+                if "ST" in nm:
+                    lim = 4.8
+                if chg >= lim - 0.6:
+                    n += 1
+            lim_cnt[sec] = n
+
+        strong = [r for r in ranking if r["ret3"] > 0 and r["ret5"] > 0][:top]
+        weak = sorted(ranking, key=lambda r: r["ret3"])[:top]
+        move = sorted(lim_cnt.items(), key=lambda kv: -kv[1])[:top]
+
+        for r in strong:
+            rows.append(("🔥强", r["sector"], r["ret3"], r["ret5"], r["ret20"],
+                         lim_cnt.get(r["sector"], 0)))
+        for r in weak:
+            if r["ret3"] < 0:
+                rows.append(("❄弱", r["sector"], r["ret3"], r["ret5"], r["ret20"],
+                             lim_cnt.get(r["sector"], 0)))
+        for sec, n in move:
+            if n <= 0:
+                continue
+            r = board_of.get(sec) or {}
+            rows.append(("⚡涨停", sec, r.get("ret3", 0), r.get("ret5", 0),
+                         r.get("ret20", 0), n))
+    except Exception as e:  # noqa: BLE001
+        print("板块三榜构建失败：%s" % e)
+    return rows
+
+
 def review_sections(log=print, trade_date=None):
     """构建复盘四组表（2026-09-12 用户确认顺序）：
 
@@ -1402,6 +1464,18 @@ def review_sections(log=print, trade_date=None):
     else:
         sections.append({"title": "b. 实仓镜像复盘与应对", "header": ["名称", "代码", "状态", "盈亏", "应对/提示"],
                          "body": [["—", "—", "—", "—", "今日无实仓记录"]]})
+
+    # ── c0. 板块三榜（2026-12-08：实时动量+涨停家数，替代固定表）──
+    try:
+        _tb = board_three_boards()
+        if _tb:
+            sections.append({
+                "title": "c0. 板块三榜（当日动量 · 涨停家数；本地日K，非固定表）",
+                "header": ["榜", "板块", "3日%", "5日%", "20日%", "涨停家数"],
+                "body": [["%s" % b, sec, "%+.2f" % r3, "%+.2f" % r5, "%+.2f" % r20, str(n)]
+                         for b, sec, r3, r5, r20, n in _tb]})
+    except Exception as e:  # noqa: BLE001
+        log("复盘：板块三榜失败 %s" % e)
 
     # ── c. 板块判定对错：情报判定 vs 当日实际板块表现（原格式）──
     rows_c1 = []
