@@ -115,4 +115,95 @@ object HotSectorStockPool {
     private fun isMainBoard(code: String): Boolean =
         !(code.startsWith("sz300") || code.startsWith("sz301") ||
                 code.startsWith("sh688") || code.startsWith("bj"))
+
+    /**
+     * 2026-12-09 用户口径：**每个（子）板块都要有 3 大 + 3 中 + 3 小**，
+     * 「股池没有煤炭」就是因为此前只展开 AI 热门板块（`take(12)`）。
+     *
+     * 返回 `板块名 → 选中票`（保持传入顺序），供
+     *  · [com.chin.stockanalysis.strategy.data.CandidatePool] 备选池全量展示
+     *  · [com.chin.stockanalysis.strategy.data.StockPoolAggregator] 扫描池按板块配额轮转
+     * 共用同一份取样口径（禁止各页手搓）。
+     *
+     * 板块成分优先级：PC 下发 [SectorMembersStore]（496 板块）> Room sector_stock > 内置 ALL_SECTORS。
+     */
+    suspend fun buildBySector(
+        context: Context,
+        sectors: List<String>,
+        perSize: Int = PER_SIZE_COUNT
+    ): LinkedHashMap<String, List<String>> = withContext(Dispatchers.IO) {
+        val db = StockDatabase.getInstance(context)
+        val out = LinkedHashMap<String, List<String>>()
+        if (sectors.isEmpty()) return@withContext out
+
+        val snapCache = HashMap<String, com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity?>()
+        suspend fun latest(code: String): com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity? {
+            val key = code.trim().lowercase()
+            if (snapCache.containsKey(key)) return snapCache[key]
+            val v = runCatching { db.dailySnapshotDao().getByCode(key, 1).firstOrNull() }.getOrNull()
+            snapCache[key] = v
+            return v
+        }
+
+        var hitPc = 0; var hitDb = 0; var miss = 0
+        for (raw in sectors) {
+            val sector = raw.trim()
+            if (sector.isEmpty() || out.containsKey(sector)) continue
+            // 板块成分：PC 全量优先，其次 Room，最后内置静态表
+            var codes: List<String> = try {
+                com.chin.stockanalysis.stock.data.sources.SectorMembersStore
+                    .members(context, sector).orEmpty()
+            } catch (_: Exception) { emptyList() }
+            if (codes.isNotEmpty()) hitPc++ else {
+                codes = try {
+                    db.sectorStockDao().getStockCodesBySector(sector)
+                } catch (_: Exception) { emptyList() }
+                if (codes.isNotEmpty()) hitDb++ else miss++
+            }
+            if (codes.isEmpty()) {
+                codes = try {
+                    val subs = com.chin.stockanalysis.stock.data.sources.SectorSubDivision
+                        .getSubSectors(sector)
+                    (subs.flatMap { it.stocks.map { s -> s.code } } +
+                            (com.chin.stockanalysis.stock.data.sources.SectorSubDivision
+                                .ALL_SECTORS[sector]?.flatMap { it.stocks.map { s -> s.code } }
+                                ?: emptyList())).distinct()
+                } catch (_: Exception) { emptyList() }
+            }
+            if (codes.isEmpty()) continue
+
+            val big = ArrayList<String>(); val mid = ArrayList<String>(); val small = ArrayList<String>()
+            val amt = HashMap<String, Double>()
+            for (rawCode in codes.distinct()) {
+                val code = if (rawCode.length > 6) rawCode.lowercase() else {
+                    val b = rawCode.trim()
+                    when {
+                        b.startsWith("6") -> "sh$b"
+                        b.startsWith("0") || b.startsWith("2") || b.startsWith("3") -> "sz$b"
+                        else -> b
+                    }
+                }
+                val one = latest(code) ?: continue
+                val nm = one.name
+                if (nm.contains("ST", ignoreCase = true) || nm.contains("退")) continue
+                val cap = one.marketCap
+                when {
+                    cap > 0.0 && cap >= BIG_CAP -> big.add(code)
+                    cap > 0.0 && cap >= MID_CAP -> mid.add(code)
+                    cap > 0.0 -> small.add(code)
+                    one.close >= 30.0 -> big.add(code)   // 市值缺失时按股价粗分档兜底
+                    one.close >= 10.0 -> mid.add(code)
+                    else -> small.add(code)
+                }
+                amt[code] = one.amount
+            }
+            fun byAmount(list: List<String>) = list.sortedByDescending { amt[it] ?: 0.0 }
+            val picked = (byAmount(big).take(perSize) +
+                    byAmount(mid).take(perSize) +
+                    byAmount(small).take(perSize)).distinct()
+            if (picked.isNotEmpty()) out[sector] = picked
+        }
+        Log.i(TAG, "板块分档取样: ${out.size} 个板块 (PC成分$hitPc / Room$hitDb / 缺$miss)")
+        out
+    }
 }

@@ -186,6 +186,29 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   但复利净值 k3 最优 + 回撤更小，改它需仓位-回撤联合 A/B）。
   产物 `data/stats/long_cycle_pos_bt_allind.json` / `..._allind_dy35.json`、
   `data/stats/_long_full_bt_20261201_allind.json|.md`。
+- **推送表 picks 段 = 本轮候选（2026-12-09 修「PC 精选没票」）**：`items.picks` 此前只由
+  `push_bundle.pick_section()` 读 `_pick_ledger.jsonl`（收盘 15:20 `self_review --record` 才写一条）
+  → 盘中每轮 `publish_push_bundle("round_refresh")` 的 picks 段**恒为空**，APK「持仓→PC 精选
+  (quant_auto)」一只都看不到；叠加 12-08 台账清空 + 15:20 自检漏跑，表现为「PC 选股了但手机没票」。
+  现改为 `publish_candidates._push_latest_now(data=data)` → `_round_codes(data)` 把本轮
+  `last_publish.json` 的 groups/prepared 转 codes 传给 `publish_push_bundle(codes=...)`，picks 段
+  即时 = 本轮真实选股；无候选时回落账本。`_codes_to_picks` 同步去掉 sorted（保留档位顺序）。
+  补录历史：`python -m smalltools.workbench.self_review --record --asof YYYY-MM-DD`。
+- **APK 股池 = 全板块取样（2026-12-09 用户口径「每一个板块三大三小三中，所有板块都有」）**：
+  共享构件 `HotSectorStockPool.buildBySector(ctx, sectors, perSize=3)` —— 板块成分优先
+  `SectorMembersStore`（PC 下发 `board_members` 496 板块）→ Room `sector_stock` → 内置
+  `SectorSubDivision`；每板块按市值分档（>200亿 大 / 50~200亿 中 / <50亿 小，市值缺失按股价
+  30/10 元兜底）各取 `perSize` 只、档内按当日成交额降序、剔 ST/退。
+  · 备选池 `CandidatePool.refreshPool`：板块 = AI 热门 ∪ **全板块**（不再 `take(12)`），每板块 3大3中3小。
+  · 扫描池 `StockPoolAggregator.collect`：板块池同源全板块；500 截断改为**板块配额轮转优先**
+    （每板块先保 1 只，再第 2/3 只…，用完名额为止），避免按成交额排序把煤炭/焦炭等小板块整体挤掉。
+  实测（设备 811 只日线口径）：404 个板块有票、并集 667 只，煤炭/煤炭开采/动力煤 = 神华/兖矿/陕煤。
+  本机日线不足时板块覆盖受行情库大小限制 → 需「远程→下载→行情库」补齐。
+- **详情页「指标信号」窗口与联动（2026-12-09 用户口径）**：K 线窗口 80 根 → **250 根（≈1 年）**，
+  更早的共振圈按同一 `resonanceOf` 算法延展；末 80 根判定与共振埋伏列≥3 仍一致（指标均尾部窗口/EMA）。
+  9 张卡片（K线 + 8 副图）改为**联动缩放**：`TechChartKit.linkZoom` 在 `OnChartGestureListener`
+  的 `onChartTranslate/onChartScale` 里按可见索引区间同步其它卡片，再重跑各自的 `attachZoomReveal`
+  apply（日期刻度密度 + Y 轴可见区间自适应），AtomicBoolean 守卫防递归。
 - **推送统一表**：`_TABLE_HEAD` 29 列主力成本后 PE静/PB/营收%/净利%/ROE%/PEG 成组；`_annotate_fundamentals` 导出前回填。
 - **买入上限**：单轮 5 只（2026-09-17 调 3→5）。
 - **机构保送**：东财十大流通股东披露≤35天 + 增持 + 机构身份（国家队 95/社保 90/大基金 88/公募 78/险资 76/QFII 74/北向 72）；机构最新披露 CHANGE≤0 不保送；最新报告期<票级最新报告期 = 已退出（旧增持作废仅曾增持过才提示）。

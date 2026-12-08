@@ -5045,7 +5045,7 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True,
     # 每轮资金流时序仍随节流上传（原 upload_candidates 副作用保留）。
     _upload_candidates_throttled(data, candidates_key)
     # 2026-11-07：每轮推送后立即刷新 push_latest.json，供 APK 写入「持仓 → pc 精选」。
-    _push_latest_now()
+    _push_latest_now(data=data)
     with open(LAST_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     return 0
@@ -5068,13 +5068,65 @@ def _upload_candidates_throttled(data, candidates_key=None):
     _UPLOAD_LAST_SIG[0] = sig
 
 
-def _push_latest_now(log=print):
-    """2026-11-07：每轮选股/盘前合集后即时刷新 19 列推送表到 COS。"""
+def _round_codes(data):
+    """把本轮实际候选（`data.groups` 各档 + `prepared`）转成 `push_bundle._codes_to_picks`
+    需要的 `{secid: {...}}`。
+
+    2026-12-09 修「PC 精选没票」：`items.picks` 此前只由 `_pick_ledger.jsonl`（收盘 15:20
+    自检才写一条）生成，所以盘中每轮推送的 picks 段恒为空 —— 用户看到的就是「PC 选股了但
+    手机 PC 精选一只都没有」。档位顺序按 groups 插入顺序（短线→中线→长线）保留优先级。
+    """
+    out = {}
+    groups = data.get("groups") or {}
+    for label, items in groups.items():
+        for it in (items or []):
+            if not isinstance(it, dict):
+                continue
+            sid = str(it.get("secid") or it.get("code") or "").strip()
+            if not sid or sid in out:
+                continue
+            out[sid] = {
+                "secid": sid,
+                "name": it.get("name") or "",
+                "src": "盘中选股",
+                "period": it.get("signal_period") or label or "",
+                "score": it.get("total") or it.get("score") or 0,
+                "price": it.get("price") or it.get("close") or 0,
+                "reason": it.get("分段/来源") or it.get("src_label") or "",
+            }
+    for it in (data.get("prepared") or []):
+        if not isinstance(it, dict):
+            continue
+        sid = str(it.get("secid") or it.get("code") or "").strip()
+        if not sid or sid in out:
+            continue
+        out[sid] = {
+            "secid": sid,
+            "name": it.get("name") or "",
+            "src": "预备队",
+            "period": it.get("signal_period") or "",
+            "score": it.get("total") or it.get("score") or 0,
+            "price": it.get("price") or it.get("close") or 0,
+            "reason": it.get("分段/来源") or it.get("src_label") or "",
+        }
+    return out
+
+
+def _push_latest_now(log=print, data=None):
+    """2026-11-07：每轮选股/盘前合集后即时刷新 19 列推送表到 COS。
+
+    2026-12-09：把本轮候选（data）作为 codes 传进去，picks 段 = 本轮真实选股结果；
+    否则回落账本版（收盘自检）。
+    """
     try:
         from push import push_bundle as PB 
-        ok = PB.publish_push_bundle("round_refresh", dedupe_sec=60.0)
+        codes = _round_codes(data) if data else {}
+        if codes:
+            ok = PB.publish_push_bundle("round_refresh", codes=codes, dedupe_sec=60.0)
+        else:
+            ok = PB.publish_push_bundle("round_refresh", dedupe_sec=60.0)
         if ok:
-            log("✓ push_latest.json 已即时刷新 → COS")
+            log("✓ push_latest.json 已即时刷新 → COS（本轮 %d 只）" % len(codes))
     except Exception as e:  # noqa: BLE001
         log("push_latest 即时刷新失败（不阻塞）: %s" % e)
 

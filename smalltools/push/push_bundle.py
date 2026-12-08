@@ -774,7 +774,9 @@ def build_and_upload(min_interval=15.0):
 
 def _codes_to_picks(codes):
     picks = []
-    for _, p in sorted((codes or {}).items()):
+    # 2026-12-09：按传入顺序（dict 有序）而不是 sorted —— 档位优先级由调用方决定，
+    # 排序会把「短线/中线」等强档打乱成按 secid 字典序。
+    for _, p in (codes or {}).items():
         if not isinstance(p, dict):
             continue
         secid = str(p.get("secid") or p.get("code") or "").strip()
@@ -783,7 +785,7 @@ def _codes_to_picks(codes):
         picks.append({
             "secid": secid,
             "name": str(p.get("name") or secid),
-            "src": "远程推送",
+            "src": str(p.get("src") or "远程推送"),
             "period": str(p.get("period") or ""),
             "close": p.get("price") or 0,
             "price": p.get("price") or 0,

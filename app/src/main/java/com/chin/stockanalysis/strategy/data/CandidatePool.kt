@@ -6,6 +6,7 @@ import android.util.Log
 import com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource
 import com.chin.stockanalysis.stock.data.sources.SectorSubDivision
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.trade.HotSectorStockPool
 import com.chin.stockanalysis.util.StockNameFix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -149,62 +150,26 @@ object CandidatePool {
             fallback
         }
 
-        // 3. 🏗️ 从 SectorSubDivision.ALL_SECTORS 获取板块股票 → 按主板/科创/创业分组各取 5 只
+        // 3. 🏗️ 板块取样：热门板块（AI）排前 + **PC 下发的全部板块**（496 个）补齐，
+        //    每个（子）板块按市值分档取 3 大 + 3 中 + 3 小。
+        //    2026-12-09 用户口径「每一个板块三大三小三中，所有板块都有」——
+        //    此前只展开 AI 热门板块，煤炭这类没进热门的板块整块消失。
         var addedFromSectors = 0
-        val db = StockDatabase.getInstance(context)
-        for (sectorName in hotSectors.allSectors) {
-            try {
-                // 方案 A: 直接从 SectorSubDivision.ALL_SECTORS 获取该板块的硬编码股票列表
-                val subSectorList = SectorSubDivision.ALL_SECTORS[sectorName]
-                val codes = if (!subSectorList.isNullOrEmpty()) {
-                    val allStocks = subSectorList.flatMap { it.stocks.map { stock -> stock.code } }
-                    Log.d(TAG, "  板块 [$sectorName] → 从 SectorSubDivision 获取 ${allStocks.size} 只")
-                    allStocks
-                } else {
-                    // Fallback: 展开子板块 → 优先 DB 查询;DB 为空(如恢复出厂)则回退内置硬编码股票
-                    val subSectors = SectorSubDivision.getSubSectors(sectorName)
-                    Log.d(TAG, "  板块 [$sectorName] → ${subSectors.size} 个子板块 (DB fallback)")
-                    val dbCodes = try {
-                        subSectors.flatMap { sub -> db.sectorStockDao().getStockCodesBySector(sub.name) }.distinct()
-                    } catch (_: Exception) { emptyList() }
-                    if (dbCodes.isEmpty()) {
-                        subSectors.flatMap { it.stocks.map { s -> s.code } }.distinct()
-                    } else {
-                        dbCodes
-                    }
-                }
-
-                if (codes.isEmpty()) {
-                    Log.d(TAG, "  板块 [$sectorName] 无股票数据")
-                    continue
-                }
-
-                // 按 board 类型分组，各取 5 只
-                val mainBoard = mutableListOf<String>()
-                val starBoard = mutableListOf<String>()  // 科创板 688
-                val gemBoard = mutableListOf<String>()   // 创业板 300/301
-
-                for (code in codes) {
-                    when {
-                        code.startsWith("sh688") -> starBoard.add(code)
-                        code.startsWith("sz300") || code.startsWith("sz301") -> gemBoard.add(code)
-                        else -> mainBoard.add(code)
-                    }
-                }
-
-                val picked = (mainBoard.take(5) + starBoard.take(5) + gemBoard.take(5)).toSet()
-                for (code in picked) {
-                    if (pool.add(code)) addedFromSectors++
-                }
-
-                if (picked.isNotEmpty()) {
-                    Log.d(TAG, "  板块 [$sectorName] 选中 ${picked.size} 只 (主${mainBoard.take(5).size}/科${starBoard.take(5).size}/创${gemBoard.take(5).size})")
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "  板块 [$sectorName] 处理失败: ${e.message}")
+        val sectorNames = LinkedHashSet<String>()
+        sectorNames.addAll(hotSectors.allSectors)
+        try {
+            com.chin.stockanalysis.stock.data.sources.SectorMembersStore
+                .load(context).keys.forEach { sectorNames.add(it) }
+        } catch (_: Exception) {}
+        try {
+            val picksBySector = HotSectorStockPool.buildBySector(context, sectorNames.toList(), 3)
+            for ((_, codes) in picksBySector) {
+                for (code in codes) if (pool.add(code)) addedFromSectors++
             }
+            Log.i(TAG, "✅ 板块取样: ${picksBySector.size} 个板块（含全量）→ 新增 $addedFromSectors 只")
+        } catch (e: Exception) {
+            Log.w(TAG, "板块取样失败: ${e.message}")
         }
-        Log.i(TAG, "✅ AI热门板块龙头: 新增${addedFromSectors}只, 总池${pool.size}只")
 
         // 4. 统一代码格式（资产里 ETF top10 是裸码，midcap 是 sh/sz 全码；不归一会导致匹配不到日线）
         val normalizedPool = pool.map { normalizeCode(it) }.toSet()

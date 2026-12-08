@@ -140,6 +140,10 @@ object TechChartKit {
                 })
             })
         }
+        // 2026-12-09 用户口径：放大任意一张卡片时，其它卡片同等放大（联动缩放）。
+        val charts = ArrayList<BarLineChartBase<*>>()
+        collectCharts(box, charts)
+        linkZoom(charts)
         return box
     }
 
@@ -1104,7 +1108,68 @@ object TechChartKit {
         // 2026-11-15 重写：默认全图（边缘对齐、打开即见）、手指拖拽平移、松手弹性归位（保留 zoom）。
         // 旧实现用 setDragOffsetX+moveViewToX(末根) 把视口位移 → 打开看不到图，已移除。
         installElasticPan(chart, apply)
+        // 2026-12-09：联动缩放需要外部在同步视口后重跑同一份 apply（日期密度/Y 自适应）。
+        chart.setTag(ZOOM_APPLY_TAG, apply)
         chart.post { apply() }
+    }
+
+    /** [attachZoomReveal] 的 apply 句柄（供 [linkZoom] 同步后重算刻度/Y 轴）。 */
+    private const val ZOOM_APPLY_TAG = android.R.id.text1
+
+    /**
+     * 2026-12-09 用户口径：**放大任意一张卡片时，其它卡片同等放大（联动缩放）**。
+     *
+     * 详情页「指标信号」的 K 线 + 8 张副图共用同一份 bars（同一时间轴，x=bar 下标），
+     * 因此直接按可见索引区间同步；守卫位防止 A→B→A 递归。
+     * 目标图同步后重跑自己的 apply（日期刻度密度、Y 轴可见区间自适应）。
+     */
+    private fun linkZoom(charts: List<BarLineChartBase<*>>) {
+        if (charts.size < 2) return
+        val guard = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun applyTo(target: BarLineChartBase<*>, lo: Float, hi: Float) {
+            val span = hi - lo
+            if (span <= 0.5f) return
+            try {
+                target.setVisibleXRangeMaximum(span)
+                target.moveViewToX(lo)
+                (target.getTag(ZOOM_APPLY_TAG) as? Function0<*>)?.invoke()
+                target.invalidate()
+            } catch (_: Exception) {
+                // 数据未就绪/已切换 —— 单张图同步失败不影响其它卡片
+            }
+        }
+        for (src in charts) {
+            src.setOnChartGestureListener(object :
+                com.github.mikephil.charting.listener.OnChartGestureListener {
+                override fun onChartGestureStart(me: MotionEvent?, g: com.github.mikephil.charting.listener.ChartTouchListener.ChartGesture?) {}
+                override fun onChartGestureEnd(me: MotionEvent?, g: com.github.mikephil.charting.listener.ChartTouchListener.ChartGesture?) {}
+                override fun onChartLongPressed(me: MotionEvent?) {}
+                override fun onChartSingleTapped(me: MotionEvent?) {}
+                override fun onChartDoubleTapped(me: MotionEvent?) {}
+                override fun onChartFling(me1: MotionEvent?, me2: MotionEvent?, vx: Float, vy: Float) {}
+                override fun onChartTranslate(me: MotionEvent?, dX: Float, dY: Float) = sync()
+                override fun onChartScale(me: MotionEvent?, scaleX: Float, scaleY: Float) = sync()
+
+                private fun sync() {
+                    if (!guard.compareAndSet(false, true)) return
+                    try {
+                        val lo = src.lowestVisibleX
+                        val hi = src.highestVisibleX
+                        if (hi - lo <= 0.5f) return
+                        for (t in charts) if (t !== src) applyTo(t, lo, hi)
+                    } catch (_: Exception) {
+                    } finally {
+                        guard.set(false)
+                    }
+                }
+            })
+        }
+    }
+
+    /** 递归收集容器内所有图表（联动缩放用）。 */
+    private fun collectCharts(v: View, out: MutableList<BarLineChartBase<*>>) {
+        if (v is BarLineChartBase<*>) out.add(v)
+        if (v is ViewGroup) for (i in 0 until v.childCount) collectCharts(v.getChildAt(i), out)
     }
 
     /**

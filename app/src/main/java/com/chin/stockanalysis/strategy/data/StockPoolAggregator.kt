@@ -96,17 +96,24 @@ object StockPoolAggregator {
         try {
             put("持仓", AutoTradePortfolioEngine(context).getHoldings().map { it.stockCode })
         } catch (_: Exception) {}
-        // 7. 板块精选池：近期热门板块(近5日热度Top) → 每板块 5大+5小
+        // 7. 板块池：热门板块排前 + PC 下发的**全部板块**补齐，每板块 3大+3中+3小（2026-12-09）
+        var sectorPicks: LinkedHashMap<String, List<String>> = LinkedHashMap()
         try {
             val memory = UserMarketMemory(context)
-            val hotSectors = memory.getRecentHotSectors().map { it.sectorName }.take(12).toSet()
-            val sectorPool = if (hotSectors.isNotEmpty()) {
-                HotSectorStockPool.build(context, hotSectors)
+            val hotSectors = memory.getRecentHotSectors().map { it.sectorName }
+            val names = LinkedHashSet<String>()
+            names.addAll(hotSectors)
+            try {
+                com.chin.stockanalysis.stock.data.sources.SectorMembersStore
+                    .load(context).keys.forEach { names.add(it) }
+            } catch (_: Exception) {}
+            if (names.isEmpty()) {
+                val fb = HotSectorStockPool.build(context, emptySet())
+                if (fb.isNotEmpty()) put("板块池", fb)
             } else {
-                // 无板块记录时退化为东方财富默认板块
-                HotSectorStockPool.build(context, emptySet())
+                sectorPicks = HotSectorStockPool.buildBySector(context, names.toList(), 3)
+                if (sectorPicks.isNotEmpty()) put("板块池", sectorPicks.values.flatten())
             }
-            if (sectorPool.isNotEmpty()) put("板块池", sectorPool)
         } catch (_: Exception) {}
 
         // 合并去重（保持来源优先级顺序）
@@ -139,10 +146,34 @@ object StockPoolAggregator {
         for (label in listOf("自选", "AI精选", "龙头池", "实仓", "持仓")) {
             sourceCodes[label]?.let { priority.addAll(it) }
         }
-        val pri = scored.filter { priority.contains(it.first) }.map { it.first }
-        val rest = scored.filter { !priority.contains(it.first) }
-            .take((limit - pri.size).coerceAtLeast(0)).map { it.first }
-        val codes = (pri + rest).take(limit)
+        // 2026-12-09 用户口径「每一个板块三大三小三中，所有板块都有」：
+        // 截断改为**板块配额轮转优先** —— 每板块先保 1 只（板块内按成交额最强），
+        // 再第 2/3 只…，名额用完为止；否则 500 只按成交额排序会把小板块（煤炭/焦炭等）整体挤掉。
+        val passed = scored.map { it.first }.toHashSet()
+        val quota = LinkedHashSet<String>()
+        if (limit > 0 && sectorPicks.isNotEmpty()) {
+            var round = 0
+            var progressed = true
+            while (progressed && quota.size < limit) {
+                progressed = false
+                for ((_, codes) in sectorPicks) {
+                    if (quota.size >= limit) break
+                    val c = codes.getOrNull(round) ?: continue
+                    progressed = true
+                    if (c in passed) quota.add(c)
+                }
+                round++
+                if (round > 8) break
+            }
+        }
+        val used = hashSetOf<String>()
+        val head = ArrayList<String>()
+        for (c in priority.filter { passed.contains(it) } + quota) {
+            if (used.add(c)) head.add(c)
+        }
+        val rest = scored.filter { !used.contains(it.first) }
+            .take((limit - head.size).coerceAtLeast(0)).map { it.first }
+        val codes = (head + rest).take(limit)
 
         Result(
             codes = codes,

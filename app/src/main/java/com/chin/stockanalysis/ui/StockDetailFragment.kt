@@ -1394,14 +1394,14 @@ class StockDetailFragment : Fragment() {
                 paneWrap("BB(20,2) / WR(10) · 轨道+解析", inner)
             }
             "指标信号" -> {
-                // 3f（2026-11-13）：副图改为**独立缩放**，主图缩放不再驱动副图视口（lastSubChart 置空）
+                // 3f（2026-11-13）：副图曾做成「独立缩放」，2026-12-09 起改为**卡片联动缩放**
+                // （放大任意一张，其余同等放大，见 TechChartKit.linkZoom）。
                 lastSubChart = null
                 // 复刻指标页：K线 + WR/RSI6/OBV/SKDJ/BIAS/BOLL 7 信号副图，买卖点按真实价格标注
-                // P0 修复（2026-11-17）：本页两处共用——①共振圈必须与「共振埋伏」扫描完全同源，
-                // ②固定取最近 RESONANCE_BARS 根（不跟随 K 线时间范围），否则 MACD/RSI/OBV 全序列
-                // 递推到末根的值随根数变化 → 埋伏列≥3、详情页圈数对不上。两端统一 barsOf + 同根数。
-                val resSnaps = allKlineSnaps.takeLast(
-                    com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.RESONANCE_BARS)
+                // P0 修复（2026-11-17）：共振圈必须与「共振埋伏」扫描同源（真实同日、不压缩）；
+                // 2026-12-09 用户口径：显示窗口 80 根 → **250 根（≈1 年）**，更早的共振点也按同一
+                // 算法延展显示；末 80 根的圈判定与埋伏列≥3 仍一致（指标均为尾部窗口/EMA 递推）。
+                val resSnaps = allKlineSnaps.takeLast(250)
                 val asOf = resSnaps.maxByOrNull { it.date }?.date ?: "—"
                 val title = "指标信号（K线 + 7 信号副图）· 📅 数据截至 $asOf · ↓ 图在下方"
                 val bars = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(resSnaps)
