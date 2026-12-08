@@ -740,6 +740,17 @@ class QmtPanel(_DropdownPanel):
 # script=None = 非 python 命令（gradlew / py_compile），UI 只复制到剪贴板：
 # IDE 沙箱里派生子进程会 exit=5，构建类必须在系统终端执行（AGENTS.md §2）。
 TERMINAL_COMMANDS = [
+    # 2026-12-08 用户口径：所有「双击/命令行」入口都要在 exe 里能点。
+    {"group": "守护总控", "label": "守护看门狗 daemon_guard", "script": "daemon/daemon_guard.py",
+     "desc": "08:55 自检 5 个守护（bridge/scan/publish/holdings_flow/responder），缺的自动 start。"
+             "起因：2026-12-08 全部守护停了 12 小时，当天盘前/竞价/盘中选股全没跑。"
+             "计划任务注册（--install-task）在 exe 里可直接执行，不受 IDE 沙箱限制。",
+     "funcs": [
+         ("立即自检+补启动", [], "缺哪个起哪个，已有跳过（等价 08:55 计划任务）"),
+         ("只报告不启动", ["--dry"], "先看状态再决定"),
+         ("注册 08:55 计划任务", ["--install-task"], "每天 08:55 自动跑本脚本"),
+         ("删除 08:55 计划任务", ["--remove-task"], "取消自启"),
+     ]},
     {"group": "守护总控", "label": "守护总控 daemon_ctl", "script": "daemon/daemon_ctl.py",
      "desc": "PC 后台 5 个守护统一控制层。target 可填 all / publish / scan / cloud / holdings；"
              "非交易日默认 rest 不启动，--force 可强起。环境变量 DAEMON_SKIP_NONTRADING=0 / "
@@ -758,6 +769,24 @@ TERMINAL_COMMANDS = [
          ("send", ["send", "all", "HELLO"], "向守护发控制消息（extra 自行替换）"),
          ("rest-wait", ["rest-wait"], "阻塞等到下一交易日开市"),
      ]},
+    {"group": "持仓与做T", "label": "短T出场双轨对比 short_t_exit", "script": "live/short_t_exit.py",
+     "desc": "hold5（持满5日+−6%止损）vs partial（+1%/+3%分档）模拟期并排对比。"
+             "每轮守护已把两条臂的决策写 data/_records/_short_t_shadow.jsonl，这里看哪个更好。",
+     "funcs": [
+         ("双轨对比", ["--shadow"], "按本地日K复算两条臂的纸面收益/胜率"),
+         ("跑一轮(不下单)", [], "只出计划表，不动真实持仓"),
+     ]},
+    {"group": "回测与统计", "label": "回测持仓天数 usecase_bt_accuracy", "script": "bt/usecase_bt_accuracy.py",
+     "desc": "按已有 partial 明细复算三周期+基金**实际持仓交易日**（不重跑选股），"
+             "并写 data/backtest/accuracy/holding_days_YYYYMMDD.json。",
+     "funcs": [
+         ("复算持仓天数", ["--recompute-days"], "短/中/长/基金 均持日·中位·P90"),
+         ("看历史对比", ["--compare"], "最近 8 次回测归档对比"),
+     ]},
+    {"group": "数据维护", "label": "代码名表 code_names", "script": "tools/code_names.py",
+     "desc": "从 data/kline_store.json 抽 {代码: 中文名} 轻量表（data/_code_names.json），"
+             "供 exe 技术扫描/APK 显示。新增标的或改名后跑一次。",
+     "funcs": [("重建名表", [], "约 25s，输出 data/_code_names.json")]},
     {"group": "QMT 状态与诊断", "label": "QMT 全景状态 qmt_status", "script": "qmt/qmt_status.py",
      "desc": "QMT 接入第一命令：版本 banner / 桥接文件 / 心跳 / 历史导出进度 / 数据源档位。",
      "funcs": [("全景状态", [], "人读版一屏诊断"), ("--json", ["--json"], "机器可读，便于对账")]},
