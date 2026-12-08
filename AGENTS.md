@@ -208,6 +208,17 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   工具 `smalltools/stock/stock_fundflow.py`（评分 + 缓存 data/_stock_fflow_YYYYMMDD.json）。
 - **埋伏板块**（2026-09-18 用户需求）：sector_ambush `topSectors=10`（动量榜）+ `inflowSectors=10`
   （东财板块主力净流入>0 降序）并集去重；etf 版 topSectors 5→10。
+- **ETF 低吸必须过「前景闸」（2026-12-08 用户口径）**：`smalltools/screen/etf_holdings.prospect(snaps, mkt)`
+  0~100 分（趋势结构 40 / 动量 30 / 相对强弱 15 / 位置 15），pass = 趋势向上 或 启动中；
+  「ETF 全行业扫描」与「ETF top 5」**只推 pass 且分数前 `ETF_SCAN_TOP`（默认 3）**，其余只在标题计观察数。
+  起因：旧实现只按 SAR 绿转红取前 10，推送常 6 只「跌得多」的票 —— 低吸不是买入理由。
+- **选股统计基线（2026-12-08 下午起）**：用户口径「算法改了，清空以前的选股重新统计」。
+  5 个台账（`pick_history_ledger` / `_pick_ledger` / `pick_round_ledger` / `ledger/records` /
+  `apk_picks/orders`）+ `data/round_tables/*` 已清空，原件归档 `tmp/legacy_pick_stats_20261208/`，
+  基线标记 `data/selection_records/BASELINE_20261208.json`。回测归档 `data/backtest/accuracy/` 不动（按 engine_fp 分）。
+- **日期口径**：`asof` = **数据截止日(T-1 收盘)**，推送标题必须写「选股日=今天｜数据截止=asof」。
+- **守护看门狗**：`smalltools/daemon/daemon_guard.py`（08:55 自检 5 守护、缺的 start，日志 run/daemon_guard.log），
+  双击入口 `daemon_guard_0855.bat`；计划任务因沙箱黑名单需用户手动 `schtasks` 注册（命令见手册 §160.4）。
 - **盘前情报板块动量（2026-12-08，双端）**：`smalltools/sector/sector_momentum.py`（本地日K等权，
   ret3/ret5/ret20+连涨）；`daily_intel.verdicts()` 第⑨条把「ret3≥1.5% 且 ret5>0 且连涨≥2」的板块
   列为利好（ret3≥3 记「强」），正文加「八、A股板块动量榜」，JSON 增 `momentum` 字段。

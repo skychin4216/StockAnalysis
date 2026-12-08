@@ -1499,6 +1499,90 @@ def fresh_up_lines(etf_flow=None, dag_codes=None, max_rows=6, themes=None, ttl=9
 _FRESH_UP_PICKS_CACHE = {"date": "", "ts": 0.0, "picks": []}
 
 
+def prospect(snaps, market_snaps=None):
+    """个股「前景/趋势」评分（2026-12-08 用户口径：低吸不是买入理由，要看到未来趋势）。
+
+    用户原话：「ETF 全行业扫描 6 只太多，除了低吸，还需要看它是否有前景，
+    看所支持的股票的未来趋势，这才是重点，不能因为低吸就推送」。
+
+    评分（0~100，全部用本地日K，无未来函数）：
+      趋势结构 0~40：close>MA20 +20｜MA20 高于 5 日前 +10｜MA20>MA60 +10
+      动量     0~30：ret5>0 +10｜ret20>0 +10｜近3日>0 +10
+      相对强弱 0~15：个股 ret20 − 上证 ret20 >0 +10，>5% 再 +5
+      位置     0~15：pos60 ∈(−35%,0] +15（低吸最佳）｜(−60%,−35%] +5｜>+15% 0（追高）｜≤−60% 0（下跌趋势）
+    pass 闸门（任一）：
+      ① 趋势向上：close>MA20 且 MA20 上行
+      ② 启动：ret3>0 且 ret5>0 且 pos60>−40%
+    """
+    def _f(x):
+        try:
+            return float(x or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    rows = [x for x in (snaps or []) if _f(x.get("close")) > 0]
+    if len(rows) < 30:
+        return {"score": 0, "pass": False, "why": "K线不足", "ret3": 0, "ret5": 0, "ret20": 0,
+                "pos60": 0, "trend_up": False, "rs20": None}
+    c = [_f(x["close"]) for x in rows]
+    h = [_f(x.get("high") or x["close"]) for x in rows]
+    ma20 = sum(c[-20:]) / 20.0
+    ma60 = sum(c[-60:]) / 60.0 if len(c) >= 60 else ma20
+    ma20_prev = sum(c[-25:-5]) / 20.0 if len(c) >= 25 else ma20
+    last = c[-1]
+    ret3 = (last / c[-4] - 1) * 100 if len(c) >= 4 else 0.0
+    ret5 = (last / c[-6] - 1) * 100 if len(c) >= 6 else 0.0
+    ret20 = (last / c[-21] - 1) * 100 if len(c) >= 21 else 0.0
+    hi60 = max(h[-60:]) if h else last
+    pos60 = (last / hi60 - 1) * 100 if hi60 else 0.0
+
+    trend_up = bool(last > ma20 and ma20 > ma20_prev)
+    score = 0.0
+    if last > ma20:
+        score += 20
+    if ma20 > ma20_prev:
+        score += 10
+    if ma20 > ma60:
+        score += 10
+    if ret5 > 0:
+        score += 10
+    if ret20 > 0:
+        score += 10
+    if ret3 > 0:
+        score += 10
+    rs20 = None
+    try:
+        mkt = [x for x in (market_snaps or []) if _f(x.get("close")) > 0]
+        if len(mkt) >= 21:
+            mkt_ret20 = (_f(mkt[-1]["close"]) / _f(mkt[-21]["close"]) - 1) * 100
+            rs20 = ret20 - mkt_ret20
+            if rs20 > 5:
+                score += 15
+            elif rs20 > 0:
+                score += 10
+    except Exception:  # noqa: BLE001
+        pass
+    if -35 < pos60 <= 0:
+        score += 15
+    elif -60 < pos60 <= -35:
+        score += 5
+    elif pos60 <= -60:
+        score += 0
+
+    ok = trend_up or (ret3 > 0 and ret5 > 0 and pos60 > -40)
+    why = []
+    if trend_up:
+        why.append("趋势向上")
+    if ret3 > 0 and ret5 > 0:
+        why.append("启动中")
+    if rs20 is not None and rs20 > 0:
+        why.append("强于大盘%+.1f%%" % rs20)
+    return {"score": round(score, 1), "pass": bool(ok), "why": "+".join(why) or "趋势未确认",
+            "ret3": round(ret3, 2), "ret5": round(ret5, 2), "ret20": round(ret20, 2),
+            "pos60": round(pos60, 1), "trend_up": trend_up,
+            "rs20": (round(rs20, 2) if rs20 is not None else None)}
+
+
 def fresh_up_picks(etf_flow=None, dag_codes=None, max_rows=6, themes=None, ttl=900):
     """全行业 SAR 绿转红 → [(gname, pk), ...]（原始候选，口径与 fresh_up_lines 完全一致）。
 

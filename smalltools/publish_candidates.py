@@ -4142,7 +4142,7 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
     if _eng:
         stale += " ⚠归档非当前引擎(fp %s≠%s)" % _eng
     sections.append(_tag_section({
-        "title": ("主线 DAG 当日选股（%d只）%s%s（形态匹配仅标注，看涨才买入）"
+        "title": ("主线 DAG 当日选股（%d只）%s%s（形态匹配仅标注，看涨才买入；数据截止 T-1 收盘）"
                   % (dag_real, stale,
                      (" ⚠另有 %d 只来自恐慌日抄底链(接刀·非趋势选股)" % n_dip) if n_dip else "")),
         "rows": dag_rows}, "p1"))
@@ -4193,11 +4193,17 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
         st_rows = [{"name": "·今日无命中", "code": "—",
                     "cells": [""] * _N_CELLS}]
     sections.append(_tag_section({
-        "title": "smalltool 当日选股（%d只）%s（形态匹配仅标注，看涨才买入）" % (st_real, _rt),
+        "title": "smalltool 当日选股（%d只）%s（形态匹配仅标注，看涨才买入；数据截止 T-1 收盘）" % (st_real, _rt),
         "rows": st_rows}, "p1"))
 
     # ③④⑤ ETF 相关三段
     dag_codes = set()
+    # 2026-12-08：ETF 低吸推送上限（前景闸后只取前 N，默认 3；env ETF_SCAN_TOP 可调）
+    try:
+        _top_n = int(os.environ.get("ETF_SCAN_TOP", "3") or 3)
+    except ValueError:
+        _top_n = 3
+    _mkt_snaps = None
     if dag and (dag.get("result") or {}):
         for period in ("超短", "短线", "中线", "长线", "抄底"):
             for it in (dag.get("result") or {}).get(period) or []:
@@ -4212,6 +4218,11 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
 
             # ③ ETF 全行业扫描（SAR 绿转红）—— 统一 17 列（2026-09-12）
             fu_rows = []
+            _fu_scored = []
+            try:
+                _mkt_snaps = _eh._snaps_live("sh000001")
+            except Exception:  # noqa: BLE001
+                _mkt_snaps = None
             for gname, pk in _eh.fresh_up_picks(
                     etf_flow=etf_flow, dag_codes=dag_codes, max_rows=10):
                 code6 = str(pk.get("code") or "")
@@ -4231,14 +4242,27 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                     note = "绿转红√"
                 else:
                     note = "SAR红非绿转红"
-                fu_rows.append({
+                # 2026-12-08 用户口径：低吸不是买入理由 → 先算「前景/趋势分」，再排序取前 N。
+                _ps = {}
+                try:
+                    _ps = _eh.prospect(snaps, _mkt_snaps)
+                    note = "%s｜前景%s %s" % (note, _ps.get("score"), _ps.get("why") or "")
+                except Exception:  # noqa: BLE001
+                    _ps = {}
+                _row = {
                     "name": str(pk.get("name") or code6) + ("√DAG" if pk.get("dag_hit") else ""),
                     "code": code6,
                     "cells": _unified_cells(
                         snaps, etf_tag=gname, note=note,
                         tech_cells=_eh._pk_tech_cells(pk),
                         p60=pk.get("pos60"), day=pk.get("pct"),
-                        inst=_inst_cell(code6), nat=_nat_cell(code6))})
+                        inst=_inst_cell(code6), nat=_nat_cell(code6))}
+                _fu_scored.append((_ps or {"pass": True, "score": 0}, _row))
+            # 前景闸：只要「趋势向上 / 启动中」的前 _top_n（默认 3）只，其余进观察不推
+            _passed = [(sc, r) for sc, r in _fu_scored if sc.get("pass")]
+            _passed.sort(key=lambda x: -float(x[0].get("score") or 0))
+            fu_rows = [r for _sc, r in _passed[:_top_n]]
+            _fu_obs = len(_fu_scored) - len(fu_rows)
             fu_real = len(fu_rows)
             # 2026-09-28：留一份给「量化精选」Tab（APK 远程面板 kind=candidates）
             try:
@@ -4249,7 +4273,9 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
             if not fu_rows:
                 fu_rows = [{"name": "·今日无命中", "code": "—", "cells": [""] * _N_CELLS}]
             sections.append(_tag_section({
-                "title": "ETF 全行业扫描 当日选股（%d只）%s（形态匹配仅标注，看涨才买入）" % (fu_real, _rt),
+                "title": "ETF 全行业扫描 当日选股（%d只，观察%d只趋势未确认）%s"
+                         "（只推趋势向上/启动中；形态匹配仅标注；数据截止 T-1 收盘）"
+                         % (fu_real, _fu_obs, _rt),
                 "rows": fu_rows}, "p2"))
 
             # ④ ETF top 5（热门板块前五重仓 · 低吸精选）—— 统一 17 列（2026-09-12）
@@ -4264,6 +4290,7 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                 if x not in themes:
                     themes.append(x)
             lb_rows = []
+            _lb_scored = []
             if themes:
                 for gname, pk in _eh.low_buy_picks(
                         themes, etf_flow, dag_codes=dag_codes, max_rows=10):
@@ -4271,19 +4298,32 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                     snaps = _eh._snaps_live(code6)
                     if snaps:
                         pk["snaps"] = snaps   # 2026-09-18：注入 snaps → KDJ/BOLL/VOL 可算
-                    lb_rows.append({
+                    # 2026-12-08：同「全行业扫描」口径 —— 低吸先过前景闸，再排序取前 N
+                    _ps = {}
+                    _note = str(pk.get("note") or "")
+                    try:
+                        _ps = _eh.prospect(snaps, _mkt_snaps)
+                        _note = "%s｜前景%s %s" % (_note, _ps.get("score"), _ps.get("why") or "")
+                    except Exception:  # noqa: BLE001
+                        _ps = {}
+                    _lb_scored.append((_ps or {"pass": True, "score": 0}, {
                         "name": str(pk.get("name") or code6) + ("√DAG" if pk.get("dag_hit") else ""),
                         "code": code6,
                         "cells": _unified_cells(
-                            snaps, etf_tag=gname, note=str(pk.get("note") or ""),
+                            snaps, etf_tag=gname, note=_note,
                             tech_cells=_eh._pk_tech_cells(pk),
                             p60=pk.get("pos60"), day=pk.get("pct"),
-                            inst=_inst_cell(code6), nat=_nat_cell(code6))})
+                            inst=_inst_cell(code6), nat=_nat_cell(code6))}))
+            _lb_pass = [(sc, r) for sc, r in _lb_scored if sc.get("pass")]
+            _lb_pass.sort(key=lambda x: -float(x[0].get("score") or 0))
+            lb_rows = [r for _sc, r in _lb_pass[:_top_n]]
+            _lb_obs = len(_lb_scored) - len(lb_rows)
             lb_real = len(lb_rows)
             if not lb_rows:
                 lb_rows = [{"name": "·今日无命中", "code": "—", "cells": [""] * _N_CELLS}]
             sections.append(_tag_section({
-                "title": "ETF top 5 当日选股（%d只）%s（形态匹配仅标注，看涨才买入）" % (lb_real, _rt),
+                "title": "ETF top 5 当日选股（%d只，观察%d只趋势未确认）%s"
+                         "（只推趋势向上/启动中；数据截止 T-1 收盘）" % (lb_real, _lb_obs, _rt),
                 "rows": lb_rows}, "p2"))
         except Exception as e:  # noqa: BLE001
             ops_note("candidate_etf_err", "%s: %s" % (type(e).__name__, e))
@@ -4757,7 +4797,12 @@ def _push_main_candidates(data, cfg, force=False, log=print):
         return False
     payload = {"list": items, "asof": str(data.get("asof") or ""),
                "source": "pc_main", "n": len(items), "filter": fstats}
-    title = "⭐ 本轮主候选（%d只 · 共振+趋势过滤 · %s）" % (len(items), data.get("asof") or "")
+    # 2026-12-08 用户澄清：asof 是「数据截止日(T-1 收盘)」，不是选股日。标题必须写**选股日=今天**，
+    # 否则 12-08 的推送看起来像 12-07 的旧结果。
+    _pick_day = time.strftime("%Y-%m-%d")
+    _asof = str(data.get("asof") or "")
+    title = "⭐ 本轮主候选（%d只 · 共振+趋势过滤 · 选股日 %s｜数据截止 %s）" % (
+        len(items), _pick_day, _asof)
     content = "\n".join("%s(%s) %s" % (i["name"], i["code"], i["period"])
                         for i in items[:20])
     try:
