@@ -487,6 +487,11 @@ class AmbushFragment : Fragment() {
                 if (holdOnly) append(" · 持仓成分")
                 if (searchQuery.isNotBlank()) append(" · 搜索\"$searchQuery\"")
             }
+            // 2026-12-08：预取异动标记（名称黄 + ❗），一屏最多 ~50 只 → Room 批量查很快
+            abnormal = try {
+                com.chin.stockanalysis.strategy.data.AbnormalFlag.load(
+                    requireContext(), rows.take(60).map { it.code })
+            } catch (_: Exception) { emptyMap() }
             val gHint = BoardPosGate.statusHint(requireContext())
             status.text = "聚合 · ${rows.size} 只（仅主板 $onlyMain$fnote 显示 ${shown.size} 只）" +
                 "· 多路共振加权 + 趋势加分 + 涨停震荡热点（本机自算）" +
@@ -600,6 +605,9 @@ class AmbushFragment : Fragment() {
     }
 
     /** 表格内容（只往给定容器 add，不要 removeAllViews）。 */
+    /** 2026-12-08：异动票 code → tags（名称黄 + ❗） */
+    private var abnormal: Map<String, List<String>> = emptyMap()
+
     private fun renderInto(body: LinearLayout, rows: List<AmbushRank.Row>) {
         val ctx = requireContext()
         if (rows.isEmpty()) {
@@ -659,9 +667,11 @@ class AmbushFragment : Fragment() {
                 if (r.reason.isNotBlank()) append(r.reason)
                 if (isBlank()) append("—")
             }
+            val _abTags = abnormal[r.code]
+            val _ab = !_abTags.isNullOrEmpty()
             val rr = radarRow(
                 ctx,
-                "%d.%s%s".format(i + 1, r.name, tag),
+                "%d.%s%s%s".format(i + 1, r.name, tag, if (_ab) "❗" else ""),
                 r.code,
                 if (r.price > 0) "%.2f".format(r.price) else "—",
                 "%.0f".format(r.score),
@@ -673,7 +683,8 @@ class AmbushFragment : Fragment() {
                 header = false,
                 score = r.score,
                 resonance = r.resonanceBuy,
-                levelRank = r.levelRank
+                levelRank = r.levelRank,
+                abnormal = _ab
             )
             // 2026-11-13 用户口径：雷达 TOP10 逐行点击跳股票详情页
             rr.isClickable = true
@@ -697,7 +708,8 @@ class AmbushFragment : Fragment() {
         header: Boolean,
         score: Double = 0.0,
         resonance: Int = 0,
-        levelRank: Int = 0
+        levelRank: Int = 0,
+        abnormal: Boolean = false
     ): LinearLayout {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         fun cell(t: String, w: Int, gravity: Int): TextView = TextView(ctx).apply {
@@ -721,7 +733,11 @@ class AmbushFragment : Fragment() {
                 it.setTextColor(Color.parseColor("#90A4AE"))
             }
         } else {
-            v1.setTextColor(Color.parseColor("#E0E0E0"))
+            // 2026-12-08 异动票名称黄色（与 PC 推送表 ❗ 同口径）
+            v1.setTextColor(
+                if (abnormal) com.chin.stockanalysis.strategy.data.AbnormalFlag.COLOR_AMBER
+                else Color.parseColor("#E0E0E0")
+            )
             v2.setTextColor(Color.parseColor("#B0BEC5"))
             v3.setTextColor(Color.parseColor("#B0BEC5"))
             v4.setTextColor(

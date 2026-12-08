@@ -113,7 +113,7 @@ def split_wide_sections(sections, max_cols=None):
     return out
 
 
-def render_multi_table(title, sections, out_path, note=None, dpi=110):
+def render_multi_table(title, sections, out_path, note=None, dpi=140):
     """多段候选表 → 单张 PNG（2026-09-10：DAG 段 + SmallTool 段合并，各自标题保留）。
 
     sections: [{"title": 分段标题, "header": [列名], "rows": [[...]]}, ...]
@@ -188,7 +188,8 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
             sec_meta[_i] = (_nc, _cws, _grid)
     M = 26
     W = max(1240, max(m[2] for m in sec_meta) + 2 * M)
-    top_gap = 116 if title else 34
+    # 2026-12-08：分块后段标题带与总标题容易贴在一起 → 余量加大
+    top_gap = 150 if title else 34
     def _rows_h(rows, nc):
         """段内总行高——支持单元格多行（2026-09-19：机构列「日期（机构动作）」多行）。"""
         tot = 0
@@ -213,7 +214,7 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
     ax.axis("off")
 
     if title:
-        ax.text(W / 2, H - 58, _clean(title), ha="center", va="center",
+        ax.text(W / 2, H - 66, _clean(title), ha="center", va="center",
                 fontsize=title_pt, fontweight="bold", color="#1A1A1A")
 
     HEAD_BG, HEAD_FG, ZEBRA, GRID = "#3B5B92", "#FFFFFF", "#F2F6FB", "#C9D3E0"
@@ -317,7 +318,7 @@ def _draw_split_bar(ax, x, y, w, h, bar):
                            facecolor=RED, edgecolor="none"))
 
 
-def render_table(title, header, rows, out_path, note=None, dpi=110,
+def render_table(title, header, rows, out_path, note=None, dpi=140,
                  cell_colors=None):
     """渲染表格为 PNG。返回 out_path；失败抛异常由调用方兜底。
 
