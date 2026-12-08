@@ -5233,7 +5233,20 @@ OPS_LOG = os.path.join(HERE, "daemon", "run", "_daemon_ops.jsonl")
 
 
 def ops_note(kind, msg):
-    """守护/选股过程错误留痕（追加 JSONL，供后续矫正）。"""
+    """守护/选股过程错误留痕（追加 JSONL，供后续矫正）。
+
+    2026-12-08：该文件从来不轮转，实测涨到 **240MB**（占仓库最大文件第 4）。
+    这里做大小守卫：>20MB 时只保留尾部 3000 行，避免无限增长。
+    """
+    try:
+        if os.path.exists(OPS_LOG) and os.path.getsize(OPS_LOG) > 20 * 1024 * 1024:
+            with open(OPS_LOG, encoding="utf-8", errors="replace") as f:
+                tail = f.readlines()[-3000:]
+            with open(OPS_LOG, "w", encoding="utf-8") as f:
+                f.write('{"ts":"", "kind":"rotate", "msg":"ops log rotated >20MB"}\n')
+                f.writelines(tail)
+    except OSError:
+        pass
     try:
         with open(OPS_LOG, "a", encoding="utf-8") as f:
             f.write(json.dumps({

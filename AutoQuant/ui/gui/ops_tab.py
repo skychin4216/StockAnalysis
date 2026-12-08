@@ -783,6 +783,13 @@ TERMINAL_COMMANDS = [
          ("复算持仓天数", ["--recompute-days"], "短/中/长/基金 均持日·中位·P90"),
          ("看历史对比", ["--compare"], "最近 8 次回测归档对比"),
      ]},
+    {"group": "数据维护", "label": "K线库体检 kline_store", "script": "kline/kline_store.py",
+     "desc": "单一数据源 data/kline_store.json 的体检/修复：删除「名称=代码且交易所前缀错误」的脏键"
+             "（2026-12-08 实测 sh300548 / sz510500 / sz603160 三个重复键，会在共振/选股里冒充股票）。",
+     "funcs": [
+         ("体检(不写)", ["--prune-bad-keys", "--dry"], "只列出脏键与处理方式"),
+         ("清理脏键", ["--prune-bad-keys"], "删除重复键 + 重建 pklcache（约 2 分钟）"),
+     ]},
     {"group": "数据维护", "label": "代码名表 code_names", "script": "tools/code_names.py",
      "desc": "从 data/kline_store.json 抽 {代码: 中文名} 轻量表（data/_code_names.json），"
              "供 exe 技术扫描/APK 显示。新增标的或改名后跑一次。",

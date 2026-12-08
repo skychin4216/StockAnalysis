@@ -302,6 +302,62 @@ def _return(data: dict, raw: bool) -> dict:
     return out
 
 
+BAD_KEY_SUFFIX = None
+
+
+def _correct_key(key):
+    """按 6 位码首字判交易所：6/5/9→sh，0/3→sz，4/8→bj。"""
+    k = str(key or "")
+    code = "".join(ch for ch in k if ch.isdigit())[-6:]
+    if len(code) != 6:
+        return ""
+    if code[0] in ("6", "5", "9"):
+        return "sh" + code
+    if code[0] in ("0", "3"):
+        return "sz" + code
+    if code[0] in ("4", "8"):
+        return "bj" + code
+    return ""
+
+
+def find_bad_keys(data):
+    """脏键 = 名称恰好等于键本身（说明从没拿到过中文名）且前缀与代码不符。
+
+    2026-12-08 实测 3 个：`sh300548`(应为 sz)、`sz510500`(应为 sh)、`sz603160`(应为 sh)，
+    都是正确键的重复拷贝 → 会在共振/选股扫描里冒出 `name="sz603160"` 这种「股票」。
+    """
+    bad = []
+    for k, e in (data or {}).items():
+        nm = str((e or {}).get("name") or "").strip()
+        if nm and nm.lower() != str(k).lower():
+            continue
+        right = _correct_key(k)
+        if right and right != k:
+            bad.append((k, right, right in data))
+    return bad
+
+
+def prune_bad_keys(dry=False):
+    """删除/纠正脏键：正确键已存在 → 删重复；不存在 → 改键保留数据。"""
+    data = load_store()
+    bad = find_bad_keys(data)
+    fixed = []
+    for k, right, exists in bad:
+        if exists:
+            data.pop(k, None)
+            fixed.append((k, "dropped(dup of %s)" % right))
+        else:
+            data[right] = data.pop(k)
+            fixed.append((k, "rekeyed->%s" % right))
+    if not dry and fixed:
+        save_store(data)
+        try:
+            os.remove(store_path() + ".pklcache")
+        except OSError:
+            pass
+    return {"n": len(fixed), "fixed": fixed, "keys": len(data)}
+
+
 def save_store(data: dict) -> None:
     """原子落盘统一存储（tmp + replace，供写端使用）。
 
@@ -491,6 +547,15 @@ def sanitize_report(store: dict, max_chg: float = MAX_DAY_CHG) -> dict:
 
 
 if __name__ == "__main__":
+    import argparse
+    _ap = argparse.ArgumentParser(description="K线存储体检/修复")
+    _ap.add_argument("--prune-bad-keys", action="store_true", help="删除/纠正错误交易所前缀的脏键")
+    _ap.add_argument("--dry", action="store_true")
+    _a, _ = _ap.parse_known_args()
+    if _a.prune_bad_keys:
+        r = prune_bad_keys(dry=_a.dry)
+        print("脏键 %d 个 → %s；剩余 %d 只" % (r["n"], r["fixed"], r["keys"]))
+        raise SystemExit(0)
     p = store_path()
     print("store_path:", p)
     print("exists:", os.path.isfile(p))
