@@ -1,4 +1,14 @@
 # coding:utf-8
+# ===== WBO 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
+# 版本    : v20261209a
+# 规模    : 1415 行 / 24 个顶层函数
+# 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
+#           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
+#           2026-12-09 核查：D 盘密文 sha256:a16d726c… / mtime 2026-12-07 23:21，
+#           比本文件旧（缺 _export_auction / _export_contract_meta / _block_alert /
+#           _brief / _ci_call 5 个函数）→ 需重新加密部署才能有 09:25 AUCTION_OPEN 竞价导出。
+# 生成    : python smalltools/qmt/qmt_wbo_version.py --write
+# ===============================================================
 """QMT 内置策略：WBO 文件桥接下单执行器（2026-12-07 中文日志版）。
 
 链路：
@@ -1412,3 +1422,5 @@ def handlebar(ContextInfo):
         _export_market_data(ContextInfo)
     except Exception:
         pass
+
+# ===== END OF WBO v20261209a =====
