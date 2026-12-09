@@ -18,10 +18,60 @@ object PushBundleIngest {
     private const val TAG = "PushBundleIngest"
     private const val PREFS = "push_bundle_ingest"
     private const val KEY_SIG = "last_sig"
+    private const val KEY_SIG_LITE = "last_sig_lite"
+    private const val KEY_LITE_PICKS = "lite_picks"
+    private const val KEY_LITE_TPLAN = "lite_tplan"
     /** 静态包版本（push_static.json 的 asof），变化才重新下载 */
     private const val KEY_STATIC_ASOF = "static_asof"
     const val FILE_BOARD_MEMBERS = "board_members.json"
     const val FILE_FUTURES = "futures.json"
+
+    /** 2026-12-09：轻量入口「选股结果 / 做T消息」——只消费 picks + tplan。
+     *  雷达/板块池/期货/长线价值表等数据请走「完整数据包」下载项，避免互相牵连。
+     */
+    suspend fun ingestLite(context: Context, force: Boolean = false): Pair<Int, Int> {
+        val ctx = context.applicationContext
+        return try {
+            val mgr = CloudSyncManager(ctx)
+            val cfg = mgr.loadConfig()
+            if (!mgr.isConfigured(cfg)) return 0 to 0
+            val r = mgr.downloadPushBundle(cfg)
+            if (!r.isSuccess) return 0 to 0
+            val text = r.getOrNull().orEmpty()
+            if (text.isBlank()) return 0 to 0
+            val sig = "lite:" + signatureOf(text)
+            val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!force && sig == prefs.getString(KEY_SIG_LITE, "")) {
+                return (prefs.getInt(KEY_LITE_PICKS, 0) to prefs.getInt(KEY_LITE_TPLAN, 0))
+            }
+            val n = SimulatedPickEngine.consumePushBundlePicks(ctx)
+            val m = consumeTPlan(ctx, text)
+            com.chin.stockanalysis.ui.CrossTabBus.postHoldingsChanged()
+            com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
+            prefs.edit().putString(KEY_SIG_LITE, sig)
+                .putInt(KEY_LITE_PICKS, n).putInt(KEY_LITE_TPLAN, m).apply()
+            Log.i(TAG, "选股/做T轻量包: $n 只候选→pc精选；$m 条做T消息")
+            n to m
+        } catch (e: Exception) {
+            Log.w(TAG, "轻量包消费失败: ${e.message}")
+            0 to 0
+        }
+    }
+
+    /** items.tplan → filesDir/push_tplan.json（做T消息，供工作台/详情页展示）。 */
+    fun consumeTPlan(ctx: Context, text: String): Int {
+        try {
+            val root = org.json.JSONObject(text)
+            val tplan = (root.optJSONObject("items") ?: return 0).optJSONObject("tplan") ?: return 0
+            ctx.openFileOutput("push_tplan.json", Context.MODE_PRIVATE).use {
+                it.write(tplan.toString().toByteArray())
+            }
+            return tplan.optInt("total", 0).let { if (it > 0) it else tplan.length() }
+        } catch (e: Exception) {
+            Log.w(TAG, "tplan 落盘失败: ${e.message}")
+            return 0
+        }
+    }
 
     suspend fun ingest(context: Context, force: Boolean = false): Int {
         val ctx = context.applicationContext

@@ -31,7 +31,7 @@ object RadarLocalStats {
     fun record(ctx: Context, codes: List<String>) {
         try {
             val f = histFile(ctx)
-            val today = LocalDate.now().toString()
+            val today = (try { com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay() } catch (_: Exception) { LocalDate.now() }).toString()
             val keep = ArrayList<String>()
             if (f.exists()) {
                 f.forEachLine { ln ->
@@ -102,6 +102,56 @@ object RadarLocalStats {
         }
         Log.i(TAG, "本地雷达统计：${recs.size} 条快照， horizons=${out.keys}")
         out
+    }
+
+    /** 2026-12-09：逐票巡诊（与 PC track_stats 同口径）：入榜日/入选价/最高价D+1~D+5。 */
+    data class Track(val code: String, val listedDate: String, val entry: Double,
+                     val now: Double, val maxHiPct: Double, val totalChgPct: Double)
+
+    suspend fun track(ctx: Context, codes: List<String>): Map<String, Track> = withContext(Dispatchers.IO) {
+        val app = ctx.applicationContext
+        val out = HashMap<String, Track>()
+        if (codes.isEmpty()) return@withContext out
+        val dao = runCatching { StockDatabase.getInstance(app).dailySnapshotDao() }.getOrNull()
+            ?: return@withContext out
+        val firstSeen = HashMap<String, String>()
+        runCatching {
+            histFile(app).forEachLine { ln ->
+                runCatching {
+                    val o = JSONObject(ln)
+                    val arr = o.optJSONArray("codes") ?: return@runCatching
+                    for (i in 0 until arr.length()) {
+                        val raw = arr.getString(i)
+                        val k = if (raw.length > 6) raw.takeLast(6) else raw
+                        if (!firstSeen.containsKey(k)) firstSeen[k] = o.optString("date")
+                    }
+                }
+            }
+        }
+        for (raw in codes) {
+            val code = if (raw.length > 6) raw else (if (raw.startsWith("6")) "sh$raw" else "sz$raw")
+            val k = raw.takeLast(6)
+            val listed = firstSeen[k] ?: continue
+            val bars = runCatching { dao.getClosesAfter(code, listed, 7) }.getOrDefault(emptyList())
+            if (bars.isEmpty()) continue
+            val base = bars.first().close
+            if (base <= 0.0) continue
+            val win = bars.drop(1).take(5)
+            val hi = win.map { if (it.high > 0.0) it.high else it.close }.filter { it > 0.0 }.maxOrNull()
+            val now = runCatching { dao.getByCode(code, 1).firstOrNull()?.close }.getOrNull() ?: 0.0
+            out[k] = Track(k, listed, base,
+                if (now > 0.0) now else base,
+                if (hi != null) (hi / base - 1.0) * 100.0 else Double.NaN,
+                ((if (now > 0.0) now else base) / base - 1.0) * 100.0)
+        }
+        out
+    }
+
+    fun patrolText(t: Track?): String {
+        if (t == null || t.listedDate.isBlank()) return "观察中"
+        if (t.maxHiPct.isNaN()) return "无后续数据"
+        val tag = if (t.maxHiPct >= 5.0) "达标" else if (t.maxHiPct >= 1.0) "尚可" else "未保本"
+        return "%s D+5最高%+.1f%% ｜现价%+.1f%%".format(tag, t.maxHiPct, t.totalChgPct)
     }
 
     fun lineOf(m: Map<Int, Map<String, Double>>): String {

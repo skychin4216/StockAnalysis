@@ -256,7 +256,7 @@ def rank(top=10):
     prices, trends = _store_maps()
     rows = []
     for k, r in pool.items():
-        price = r["price"] or prices.get(k)
+        price = prices.get(k) or r["price"]  # 2026-12-09：K线最新收盘优先，旧源价只兜底
         t_bonus, t_label = trends.get(k, (0.0, ""))
         r["trend_bonus"] = t_bonus
         # 2026-12-04：REG 监管距离闸（v3.0）：REG2 禁止新开、REG1 只减不加
@@ -388,7 +388,8 @@ def radar_eff(horizons=(1, 2, 3, 5)):
             d0 = str(r.get('date') or '')[:10]
             for it in (r.get('items') or []):
                 code = it.get('code') or ''
-                sn = (store.get(code) or {}).get('snaps') or []
+                sn = ((store.get(code) or {}).get('snaps') or (store.get('sh' + _bare(code)) or {}).get('snaps')
+                      or (store.get('sz' + _bare(code)) or {}).get('snaps') or [])
                 idx = next((i for i, x in enumerate(sn) if str(x.get('date'))[:10] == d0), None)
                 if idx is None or idx + h >= len(sn):
                     continue
@@ -511,11 +512,15 @@ def track_stats(items=None):
             idx = next((i for i, d in enumerate(dates) if d >= listed), None)
             if idx is not None:
                 after = closes[idx + 1: idx + 6]
+                highs = [_f(s.get("high")) for s in snaps[idx + 1: idx + 6]]
                 base = entry or closes[idx]
                 if after and base:
                     fwd = {"dates": dates[idx + 1: idx + 6], "closes": after,
+                           "highs": highs,
+                           "maxhi%": round((max([x for x in highs if x] or [0]) / base - 1) * 100, 2)
+                                     if any(highs) else None,
                            "chg%": round((after[-1] / base - 1) * 100, 2)}
-        now = r.get("price") or closes[-1] if closes else r.get("price")
+        now = (closes[-1] if closes else 0) or r.get("price")  # 2026-12-09：最新K线收盘优先
         total = round((now / entry - 1) * 100, 2) if (now and entry) else None
         out.append({"code": r["code"], "name": r.get("name", ""), "score": r.get("score"),
                     "listed_date": listed, "entry": entry, "now": now,

@@ -634,7 +634,8 @@ class AmbushFragment : Fragment() {
         val headRow = radarRow(ctx, "名称", "代码", "现价" + arrow("price"),
             "埋伏分" + arrow("score"), "趋势", "买区", "依据",
             c8 = "共振" + arrow("resonance"),
-            c9 = "级别" + arrow("level"), header = true)
+            c9 = "级别" + arrow("level"),
+            c10 = "巡诊信号", header = true)
         fun bindSort(idx: Int, key: String) {
             (headRow.getChildAt(idx) as? android.widget.TextView)?.apply {
                 isClickable = true
@@ -680,6 +681,7 @@ class AmbushFragment : Fragment() {
                 why,
                 c8 = if (r.resonanceBuy >= 3) "🔥${r.resonanceBuy}" else "—",
                 c9 = r.level,
+                c10 = r.patrol.ifBlank { "观察中" },
                 header = false,
                 score = r.score,
                 resonance = r.resonanceBuy,
@@ -704,7 +706,7 @@ class AmbushFragment : Fragment() {
     private fun radarRow(
         ctx: android.content.Context,
         c1: String, c2: String, c3: String, c4: String, c5: String, c6: String, c7: String,
-        c8: String = "", c9: String = "",
+        c8: String = "", c9: String = "", c10: String = "",
         header: Boolean,
         score: Double = 0.0,
         resonance: Int = 0,
@@ -728,8 +730,9 @@ class AmbushFragment : Fragment() {
         val v7 = cell(c7, 140, Gravity.START)
         val v8 = cell(c8, 44, Gravity.END)
         val v9 = cell(c9, 48, Gravity.CENTER)
+        val v10 = cell(c10, 96, Gravity.START)
         if (header) {
-            listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9).forEach {
+            listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9, v10).forEach {
                 it.setTextColor(Color.parseColor("#90A4AE"))
             }
         } else {
@@ -762,7 +765,7 @@ class AmbushFragment : Fragment() {
             })
         }
         // 2026-12-01：级别(v9)与共振(v8)紧跟埋伏分(v4)，避免被宽「依据」列挤出可视区
-        listOf(v1, v2, v3, v4, v9, v8, v5, v6, v7).forEach { row.addView(it) }
+        listOf(v1, v2, v3, v4, v9, v8, v5, v6, v7, v10).forEach { row.addView(it) }
         return row
     }
 

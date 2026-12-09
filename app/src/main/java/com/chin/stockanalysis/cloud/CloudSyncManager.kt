@@ -582,6 +582,12 @@ class CloudSyncManager(private val context: Context) {
     suspend fun downloadPushBundle(cfg: CloudConfig): Result<String> =
         downloadJsonTo(cfg, cfg.pushKey, "push_latest.json", "推送表格")
 
+    /** 2026-12-09：竞价龙头单独下载（PC push_bundle.uploadAuctionLeaders 上传）。 */
+    suspend fun downloadAuctionLeaders(cfg: CloudConfig): Result<String> {
+        val base = cfg.pushKey.trim().trimEnd('/').substringBeforeLast('/')
+        return downloadJsonTo(cfg, "$base/auction_leaders.json", "auction_leaders.json", "竞价龙头")
+    }
+
     suspend fun downloadJsonTo(
         cfg: CloudConfig,
         key: String,

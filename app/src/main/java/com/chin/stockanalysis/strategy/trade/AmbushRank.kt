@@ -77,7 +77,9 @@ object AmbushRank {
         val resonanceBuy: Int = 0,
         /** 2026-12-01：回测定级（S共振 / A热点 / B震荡 / C观察），与「共振」列并列保留。 */
         val level: String = "C观察",
-        val levelRank: Int = 0
+        val levelRank: Int = 0,
+        /** 2026-12-09：逐票巡诊（D+1~D+5 最高价判定），纯展示不参与打分。 */
+        val patrol: String = ""
     )
 
     private class Acc(val code: String) {
@@ -815,8 +817,17 @@ object AmbushRank {
                     )
                 }
             // 2026-12-05：出榜即记快照，供本地统计（D+1~D+5）
-            runCatching { RadarLocalStats.record(ctx, picked.map { it.code }) }
-            picked + fill
+            val all = picked + fill
+            runCatching { RadarLocalStats.record(ctx, all.map { it.code }) }
+            // 2026-12-09：修「有的票价格停在旧交易日」——先按需补数，再用每日快照末根覆盖旧源价。
+            runCatching { SnapshotRefresher.refresh(ctx, all.map { it.code }) }
+            val fresh = all.map { r ->
+                val px = runCatching { dao?.getByCode(r.code, 1)?.firstOrNull()?.close }.getOrDefault(0.0) ?: 0.0
+                if (px > 0.0) r.copy(price = px) else r
+            }
+            val tracks = runCatching { RadarLocalStats.track(ctx, fresh.map { it.code }) }
+                .getOrDefault(emptyMap())
+            fresh.map { r -> r.copy(patrol = RadarLocalStats.patrolText(tracks[r.code.takeLast(6)])) }
         }
     }
 }

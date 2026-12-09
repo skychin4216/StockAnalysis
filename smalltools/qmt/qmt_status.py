@@ -78,6 +78,35 @@ def _norm_code(c):
     return s
 
 
+def _code_name(code):
+    """裸码 → 中文名（data/_code_names.json，PC 单一事实源）。"""
+    s = _norm_code(code)
+    bare = s[2:] if s[:2] in ('sh', 'sz', 'bj') else s
+    try:
+        d = _jload(os.path.join(ROOT, 'data', '_code_names.json'), {}) or {}
+        return str(d.get(bare) or '')
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+def _order_source(o):
+    """执行主体：选股 / 做T / 远程命令 / 可转债T+0 / 未标注。"""
+    tag = str((o or {}).get('tag') or '')
+    oid = str((o or {}).get('id') or '')
+    remark = str((o or {}).get('remark') or '')
+    if tag.startswith('CB|') or oid.startswith('CB|'):
+        return '可转债T+0'
+    if 'FORCE' in tag or oid.startswith('FORCE|') or remark.startswith('FORCE|'):
+        return '远程命令'
+    if 'T' in tag.split('|')[:1] or 'T_' in tag or '做T' in tag or oid.startswith('T|'):
+        return '做T'
+    if oid.startswith('AUTO|') or tag in ('WBO主循环', 'dag', '选股'):
+        return '选股'
+    if tag.startswith('BS|') or tag.startswith('SS|') or tag.startswith('B|') or tag.startswith('S|'):
+        return '选股'
+    return '未标注'
+
+
 def positions_detail():
     """持仓明细（2026-12-01 用户口径：QMT 持仓信息上 exe UI）。
 
@@ -129,7 +158,7 @@ def positions_detail():
         px = float(d.get('price') or 0) or r['avg']
         mv = r['qty'] * px
         pnl = (px - r['avg']) * r['qty'] if r['avg'] else 0.0
-        out.append(dict(r, name=d.get('name') or names.get(c) or c,
+        out.append(dict(r, name=d.get('name') or names.get(c) or _code_name(c) or c,
                         price=round(px, 3), mkt_val=round(mv, 2),
                         pnl=round(pnl, 2),
                         pnl_pct=round((px / r['avg'] - 1) * 100, 2) if r['avg'] else 0.0,
@@ -148,7 +177,8 @@ def orders_detail():
         px = float(o.get('price') or 0)
         rows.append({
             'code': _norm_code(o.get('qmt_code') or o.get('code')),
-            'name': o.get('name') or '',
+            'name': o.get('name') or _code_name(o.get('qmt_code') or o.get('code')),
+            'source': _order_source(o),
             'side': '买入' if str(o.get('side') or 'buy').lower() == 'buy' else '卖出',
             'price': px, 'qty': qty, 'amount': round(qty * px, 2),
             'status': '已消费' if o.get('consumed') else '待执行',
@@ -192,8 +222,17 @@ def fills_detail(limit=200):
     rows = []
     for f in fills[-limit:]:
         k = f.get('status') or ''
+        raw_code = f.get('code') or f.get('id') or ''
+        if not raw_code:
+            # CANCEL_FAILED 等回执只在 remark 里留 FORCE|日期|裸码|时间
+            for seg in str(f.get('remark') or '').split('|'):
+                if len(seg) == 6 and seg.isdigit():
+                    raw_code = seg
+                    break
         rows.append({'time': f.get('ts') or '',
-                     'code': _norm_code(f.get('code') or f.get('id')),
+                     'code': _norm_code(raw_code),
+                     'name': f.get('name') or _code_name(raw_code),
+                     'source': _order_source(f),
                      'status': k,
                      'status_cn': _FILL_STATUS_CN.get(k, k or '?'),
                      'side': f.get('side') or '',

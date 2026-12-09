@@ -32,7 +32,19 @@ if _SMALLTOOLS not in sys.path:
     sys.path.insert(0, _SMALLTOOLS)
 
 # 2026-11-05 #5：加「趋势」列（均线多头 12 / 均线向上 8 / 站上MA20 5，只加不扣）
-_HEADER = ["#", "名称", "代码", "埋伏分", "趋势", "强势", "现价", "参考买区", "依据（命中来源）"]
+_HEADER = ["#", "名称", "代码", "埋伏分", "趋势", "强势", "现价", "参考买区", "依据（命中来源）", "巡诊信号"]
+
+
+def _patrol_text(t):
+    """D+1~D+5 最高价巡诊：≥5% 达标 / ≥1% 尚可 / 否则未保本。"""
+    if not t or not t.get("listed_date"):
+        return "观察中"
+    mx = (t.get("fwd") or {}).get("maxhi%")
+    if mx is None:
+        return "无后续数据"
+    total = t.get("total_chg%")
+    tag = "达标" if mx >= 5 else ("尚可" if mx >= 1 else "未保本")
+    return "%s D+5最高%+.1f%% ｜现价%+.1f%%" % (tag, mx, float(total or 0))
 
 
 def _data_dir():
@@ -164,7 +176,7 @@ class AmbushTab(QWidget):
         return out
 
     def reload(self):
-        path = os.path.join(_data_dir(), "_ambush_top5.json")
+        path = os.path.join(_data_dir(), "picks", "_ambush_top5.json")  # 2026-12-09：与 ambush_rank.OUT 对齐
         if not os.path.isfile(path):
             self.table.setRowCount(0)
             self.status.setText("暂无雷达名单（点「重算」生成 %s）" % path)
@@ -176,13 +188,29 @@ class AmbushTab(QWidget):
             self.status.setText("读取失败：%s" % e)
             return
         items = list(data.get("items") or [])
+        # 2026-12-09：现价走实时行情覆盖旧源价（与 APK 股池巡诊口径一致），取不到再回落表内价。
+        try:
+            from market.rt_quote import rt_quote
+            _q = rt_quote([r.get("code") for r in items]) or {}
+            for _r in items:
+                _d = _q.get(_r.get("code")) or {}
+                if float(_d.get("price") or 0) > 0:
+                    _r["price"] = float(_d["price"])
+        except Exception:  # noqa: BLE001
+            pass
         # 2026-12-05：与 APK 雷达页同步 —— 顶部显示信号效益（D+1~D+5 最高价口径）
+        _track = {}   # 外层 try 失败时也要有值，避免渲染行报 UnboundLocalError
         try:
             import sys as _s, os as _o
             _s.path.insert(0, _o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__)))))
             from smalltools.screen import ambush_rank as _ar
             _e = getattr(_ar, "_RADAR_EFF_CACHE", None) or _ar.radar_eff()
             _ar._RADAR_EFF_CACHE = _e
+            # 逐票巡诊：入榜日/入榜价 + D+1~D+5 最高价判定（与 APK ResonanceAmbushKit 同阈值）
+            try:
+                _track = {t.get("code"): t for t in (_ar.track_stats(items) or [])}
+            except Exception:  # noqa: BLE001
+                _track = {}
             _h = (_e or {}).get("5") or (_e or {}).get("3")
             if _h and _h.get("n"):
                 self.status.setText("📈 信号效益 D+5（n=%d）：最高价胜率 %.0f%%｜均最高 %+.2f%%｜良好 %.0f%%｜优秀 %.0f%%｜收盘 %.0f%%"
@@ -211,7 +239,7 @@ class AmbushTab(QWidget):
                 ("+%d %s" % (int(_tb), _tl)).strip() if _tb else "—",
                 "🔥强势" if _strong else "—",
                 ("%.2f" % float(r.get("price"))) if r.get("price") else "—",
-                r.get("zone", "—"), r.get("reason", ""),
+                r.get("zone", "—"), r.get("reason", ""), _patrol_text(_track.get(r.get("code"))),
             ]
             for c, v in enumerate(vals):
                 item = QTableWidgetItem(v)

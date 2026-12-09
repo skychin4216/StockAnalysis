@@ -669,7 +669,35 @@ def upload():
         _cfg = load_cloud_config()
     except Exception:  # noqa: BLE001
         _cfg = {}
-    return _put_file(OUT, _cfg.get("push_key") or PUSH_KEY, "推送表")
+    ok = _put_file(OUT, _cfg.get("push_key") or PUSH_KEY, "推送表")
+    upload_auction_leaders()          # 竞价龙头单独小文件，APK「下载→竞价龙头」用
+    return ok
+
+
+def upload_auction_leaders(force=False):
+    """上传 data/qmt_bridge/auction_leaders.json 到 <push_key 目录>/auction_leaders.json。
+
+    2026-12-09：竞价龙头已走 relay 明细消息，这里补一个可回看的下载项。
+    文件不变就不重复 PUT（省 COS 流量费）。
+    """
+    src = os.path.join(ROOT, "data", "qmt_bridge", "auction_leaders.json")
+    if not os.path.isfile(src):
+        return False
+    st = _load_push_state()
+    sig = "%d:%d" % (os.path.getsize(src), int(os.path.getmtime(src)))
+    if not force and st.get("auction_leaders_sig") == sig:
+        return True
+    try:
+        from cloud.cloud_download import load_cloud_config
+        _cfg = load_cloud_config()
+    except Exception as _e:  # noqa: BLE001
+        _cfg = {}
+    base = ((_cfg.get("push_key") or PUSH_KEY).rstrip("/")).rsplit("/", 1)[0]
+    ok = _put_file(src, base + "/auction_leaders.json", "竞价龙头")
+    if ok:
+        st["auction_leaders_sig"] = sig
+        _save_push_state(st)
+    return ok
 
 
 def upload_static(force=False):

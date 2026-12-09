@@ -5778,7 +5778,7 @@ abstract class QuantFragmentBase : Fragment() {
                 val reviewWin = PickSignalReview.windowOf(quantType)
                 lastReviewWindow = reviewWin
                 lastReviewRows = runCatching {
-                    PickSignalReview.build(db, getWatchlistSource(), reviewWin.first)
+                    PickSignalReview.build(db, getWatchlistSource(), reviewWin.first, ctx = requireContext())
                 }.getOrDefault(emptyList())
 
                 // 2026-11-08：账户型持仓（基金量化持仓）非空时不能提前 return，

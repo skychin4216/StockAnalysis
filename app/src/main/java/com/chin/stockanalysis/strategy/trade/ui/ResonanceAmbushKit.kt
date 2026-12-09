@@ -119,11 +119,14 @@ object ResonanceAmbushKit {
                 // 2026-11-19 审查修（中国电影绿点根因之一）：旧版只看根数≥40就跳过补数，
                 // 末根停在13号的陈旧票照样算共振 → 与详情页(会查末根日期补数)取到不同80根窗口。
                 // 与详情页口径一致：根数不足 OR 末根距今>3天 都补数。
+                // 2026-12-09：改为「末根 < 最近交易日」判陈旧（原来 >3 自然日太松，
+                // 周三时停在周一的票仍被当成新鲜 → 巡诊/现价用了旧根）。
+                val targetDay = try {
+                    com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay()
+                } catch (_: Exception) { java.time.LocalDate.now() }
                 val stale = sn.lastOrNull()?.date?.let { lastDate ->
-                    runCatching {
-                        java.time.temporal.ChronoUnit.DAYS.between(
-                            java.time.LocalDate.parse(lastDate), java.time.LocalDate.now()) > 3
-                    }.getOrDefault(false)
+                    runCatching { java.time.LocalDate.parse(lastDate).isBefore(targetDay) }
+                        .getOrDefault(false)
                 } ?: true
                 if (sn.size >= 40 && !stale) continue
                 val (fetched, _) = fetcher.fetchOneStock(wc, startDate, endDate)

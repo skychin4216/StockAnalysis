@@ -47,7 +47,8 @@ object PickSignalReview {
         db: StockDatabase,
         source: String,
         windowDays: Int,
-        limit: Int = 12
+        limit: Int = 12,
+        ctx: android.content.Context? = null
     ): List<Row> {
         val dates = runCatching { db.dailySnapshotDao().getAvailableDates(windowDays) }
             .getOrDefault(emptyList())
@@ -62,6 +63,11 @@ object PickSignalReview {
             .mapNotNull { (_, list) -> list.minByOrNull { it.addedDate }?.let { it to list.size } }
             .sortedByDescending { it.first.addedDate }
             .take(limit)
+        // 2026-12-09：巡诊取价前按需补最新交易日（原来直接用 daily_snapshot 末根，
+        // 部分票末根停在 12-07 → 显示旧价甚至整行消失）。
+        if (ctx != null && picks.isNotEmpty()) {
+            runCatching { SnapshotRefresher.refresh(ctx, picks.map { it.first.stockCode }) }
+        }
         return picks.mapNotNull { (p, cnt) ->
             val snaps = snapsOf(db, p.stockCode, windowDays + 5)
             if (snaps.isEmpty()) return@mapNotNull null

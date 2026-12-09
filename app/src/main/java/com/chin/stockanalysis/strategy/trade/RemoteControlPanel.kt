@@ -283,7 +283,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { rightMargin = 6.dp() }
         }
-        val switchCmd = mkSwitch("⚡ 命令")
+        val switchCmd = mkSwitch("⚡ 消息")
         val switchUp = mkSwitch("📤 上传")
         val switchDown = mkSwitch("📥 下载")
         val pages = listOf(cmdPage, downloadPage, uploadPage)
@@ -1043,9 +1043,27 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 不再需要手动下载候选。
         // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
         // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
-        row("选股/做T推送表", "push_latest → 表格/图表 + 持仓→pc 精选", "下载", "push_latest.json") {
+        row("选股结果/做T消息", "只取 picks + tplan → pc 精选 + 做T计划", "下载", "push_latest.json") {
+            val (n, m) = com.chin.stockanalysis.daemon.PushBundleIngest.ingestLite(ctx, force = true)
+            Result.success("已下载选股/做T轻量包 · pc 精选 $n 只 · 做T消息 $m 条")
+        }
+        // 2026-12-09：原来整包里的雷达/板块池/期货/长线价值表另开一项，
+        // 只在需要这些数据时下载，避免「选股/做T」被大包拖慢。
+        row("雷达/板块/长线数据包", "整包 → 雷达统计/板块池/期货/长线价值表", "下载", "push_latest.json") {
             val n = com.chin.stockanalysis.daemon.PushBundleIngest.ingest(ctx, force = true)
-            Result.success("已下载 push_latest.json · 并入 pc 精选 $n 只")
+            Result.success("已下载完整数据包 · 候选 $n 只 + 雷达/板块/期货/长线数据")
+        }
+        // 2026-12-09：竞价龙头（PC 09:25 推「推送明细」消息，这里补可回看的下载项）
+        row("竞价龙头", "auction_leaders → 09:25 竞价榜（可回看）", "下载", "auction_leaders.json") {
+            val r = cloud.downloadAuctionLeaders(cfg)
+            if (!r.isSuccess) return@row Result.failure(
+                r.exceptionOrNull() ?: RuntimeException("竞价龙头下载失败"))
+            val doc = org.json.JSONObject(r.getOrNull().orEmpty())
+            val arr = doc.optJSONArray("leaders") ?: org.json.JSONArray()
+            ctx.openFileOutput("auction_leaders.json", Context.MODE_PRIVATE).use {
+                it.write(doc.toString().toByteArray())
+            }
+            Result.success("已下载竞价龙头 ${arr.length()} 只（asof=${doc.optString("asof")}）")
         }
 
         row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json",

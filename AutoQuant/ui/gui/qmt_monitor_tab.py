@@ -12,8 +12,10 @@
 数据全部来自 smalltools/qmt/qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
 """
 import io
+import json
 import os
 import sys
+import time
 
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import QTimer, QThread, pyqtSignal, Qt
@@ -21,6 +23,74 @@ from PyQt5.QtGui import QBrush, QColor
 from PyQt5.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout,
                              QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+
+# ── 委托单前向巡诊（2026-12-09）：D+1~D+5 最高盈利 / 1分钟维持 / 盈亏比 ──
+_KL_CACHE = {"key": None, "store": None}
+
+
+def _load_kl_store():
+    p = os.path.join(_REPO, 'data', 'kline_store.json')
+    key = (os.path.getmtime(p), os.path.getsize(p)) if os.path.isfile(p) else None
+    if _KL_CACHE['key'] == key:
+        return _KL_CACHE['store'] or {}
+    try:
+        from kline.kline_store import load_store  # noqa: E402
+        _KL_CACHE['store'] = load_store()
+    except Exception:  # noqa: BLE001
+        _KL_CACHE['store'] = {}
+    _KL_CACHE['key'] = key
+    return _KL_CACHE['store'] or {}
+
+
+def _minute_confirm(code, day, target):
+    """最高价能否维持 1 分钟：分钟收盘连续 2 根 >= 最高价×0.995。"""
+    p = os.path.join(_REPO, 'data', 'minute_history', str(day).replace('-', '') + '.json')
+    if not os.path.isfile(p):
+        return '无分钟数据'
+    try:
+        with open(p, encoding='utf-8') as f:
+            bars = ((json.load(f) or {}).get('bars') or {}).get(code) or []
+    except Exception:  # noqa: BLE001
+        return '无分钟数据'
+    if not bars:
+        return '无分钟数据'
+    floor = float(target or 0) * 0.995
+    streak = 0
+    for b in bars:
+        try:
+            streak = streak + 1 if float(b.get('c') or 0) >= floor else 0
+        except Exception:  # noqa: BLE001
+            streak = 0
+        if streak >= 2:
+            return '是'
+    return '否'
+
+
+def _forward_stats(code, price, entry_time):
+    if not code or not price or price <= 0:
+        return ['—'] * 4
+    try:
+        bars = (_load_kl_store().get(code) or {}).get('snaps') or []
+        day = str(entry_time or '')[:10]
+        idx = -1
+        for i, b in enumerate(bars):
+            if str(b.get('date') or '') < day:
+                idx = i
+        fut = bars[idx + 1: idx + 6]
+        if not fut:
+            return ['—'] * 4
+        d1 = (float(fut[0].get('high') or 0) / price - 1) * 100
+        best = max(fut, key=lambda b: float(b.get('high') or 0))
+        hi = float(best.get('high') or 0)
+        lo = min(float(b.get('low') or 0) for b in fut)
+        d5 = (hi / price - 1) * 100
+        loss = (lo / price - 1) * 100
+        ratio = d5 / abs(loss) if loss < 0 else (99.99 if d5 > 0 else 0)
+        return ['%+.2f%%' % d1, '%+.2f%%' % d5,
+                _minute_confirm(code, best.get('date'), hi), '%.2f' % ratio]
+    except Exception:  # noqa: BLE001
+        return ['—'] * 4
+
 
 def _find_repo():
     """定位真实仓库根（frozen exe 时 __file__ 指向打包目录，必须多候选）。"""
@@ -79,7 +149,12 @@ class _QmtWorker(QThread):
         try:
             if self.action == 'refresh':
                 QS = _load_status()
-                self.done.emit('refresh', QS.collect())
+                d = QS.collect()
+                d['_forward'] = {
+                    o.get('code'): _forward_stats(o.get('code'), o.get('price'), o.get('time'))
+                    for o in (d.get('orders') or {}).get('rows') or []
+                }
+                self.done.emit('refresh', d)
             elif self.action == 'request':
                 from qmt import qmt_history_sync as QH 
                 QH.request(all_=True)
@@ -159,13 +234,14 @@ class QmtMonitorTab(QWidget):
             "background:#1e2530;color:#d7dee8;border-radius:5px;padding:6px;")
         pl.addWidget(self.pos_summary)
         self.pos_tbl = self._mk_table(
-            ["证券代码", "证券名称", "持仓", "可用", "成本", "现价", "市值",
+            ["证券代码", "股票名称", "持仓", "可用", "成本", "现价", "市值",
              "浮动盈亏", "盈亏%", "今日涨跌", "来源"])
         self.ord_tbl = self._mk_table(
-            ["委托时间", "证券代码", "证券名称", "买卖", "委托价", "委托量",
-             "已成交", "委托金额", "状态", "标记", "备注"])
+            ["委托时间", "证券代码", "股票名称", "买卖", "委托价", "委托量",
+             "已成交", "委托金额", "状态", "标记", "备注",
+             "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比"])
         self.fill_tbl = self._mk_table(
-            ["时间", "证券代码", "状态", "方向", "价格", "数量", "原因"])
+            ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
         inner = QTabWidget()
         inner.setDocumentMode(True)
         inner.addTab(self.pos_tbl, "📦 持仓")
@@ -449,11 +525,12 @@ class QmtMonitorTab(QWidget):
             [[o['time'], o['code'], o['name'], o['side'], '%.3f' % o['price'],
               o['qty'], dealt.get(o['code'], 0), '%.0f' % o['amount'],
               o['status'], o['tag'], o['reason']]
+             + (d.get('_forward') or {}).get(o['code'], ['—'] * 4)
              for o in orows],
             _ord_color)
 
         def _fill_color(j, v, r):
-            if j == 2:
+            if j == 3:
                 s = str(v)
                 if s.startswith('已成交'):
                     return '#26a69a'
@@ -465,9 +542,11 @@ class QmtMonitorTab(QWidget):
 
         self._fill_table(
             self.fill_tbl,
-            [[f['time'], f['code'] or '—', f.get('status_cn') or f['status'], f['side'],
+            [[f['time'], f['code'] or '—', f.get('name') or '—',
+              f.get('status_cn') or f['status'], f['side'],
               ('%.3f' % f['price']) if f['price'] else '—',
-              f['qty'] or '', f['reason']] for f in reversed(frows)],
+              f['qty'] or '', f['reason'], f.get('source') or '—']
+             for f in reversed(frows)],
             _fill_color)
 
     def _start_action(self, action):
