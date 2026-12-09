@@ -14,6 +14,8 @@
 ④ QMT 强制选择：`qmt/qmt_force_select.py`（数据源档位 / 竞价龙头 / 强制推模拟盘 / 链路自检）
 ⑤ 终端命令（2026-12-06）：下拉「类别 → 命令 → 功能」，选中即显示该命令有哪些功能、
    参数自动填入可编辑框；不新增一命令一按钮，命令表 TERMINAL_COMMANDS 是单一事实源。
+⑥ 自定义命令（2026-12-09）：终端命令页底部加自由输入框（回车即执行），可粘贴任意
+   `python smalltools/xxx.py --args` 一行；不以 .py 结尾的（Gradle / shell）只复制到剪贴板。
 
 用户口径：「命令操作尽量集成到 UI」。本页只做四件事——拼命令、起子进程、把 stdout 贴到日志框、
 必要时复制源码/命令到剪贴板，不实现任何逻辑，真正的口径全部留在 smalltools 脚本里（单一事实源）。
@@ -797,6 +799,17 @@ TERMINAL_COMMANDS = [
     {"group": "QMT 状态与诊断", "label": "QMT 全景状态 qmt_status", "script": "qmt/qmt_status.py",
      "desc": "QMT 接入第一命令：版本 banner / 桥接文件 / 心跳 / 历史导出进度 / 数据源档位。",
      "funcs": [("全景状态", [], "人读版一屏诊断"), ("--json", ["--json"], "机器可读，便于对账")]},
+    {"group": "QMT 状态与诊断", "label": "WBO 版本台账 qmt_wbo_version",
+     "script": "qmt/qmt_wbo_version.py",
+     "desc": "D:/QMT/python/WBO.py 与 WBO_Meta.py 都是单行 base64 密文（磁盘名 WBO_META.py），"
+             "加注释会让 QMT 解码失败，所以版本信息写在伴随文件：<名>.version.json（密文 sha256/"
+             "字节/mtime/来源 commit + 最近 20 条历史）、<名>.sha256、WBO_versions/（密文快照）。"
+             "「打印」不写盘，可随时核对「QMT 里跑的是不是仓库这版」。",
+     "funcs": [("打印比对（不写盘）", [], "明文/密文双指纹对照，只读"),
+               ("写台账 + 备份密文", ["--write"], "写两套伴随文件，并把当前密文存 WBO_versions/"),
+               ("只写 WBO_Meta", ["--only", "WBO_Meta", "--write"], "只给数据策略补台账"),
+               ("只写 WBO", ["--only", "WBO", "--write"], "只给下单实例补台账"),
+               ("写但不备份", ["--write", "--no-backup"], "密文快照已存在时省一次拷贝")]},
     {"group": "QMT 状态与诊断", "label": "实例/周期盘点 qmt_instance_ctl",
      "script": "qmt/qmt_instance_ctl.py",
      "desc": "盘点客户端进程、活跃/僵死 reqid、开机自启、模型周期与历史起始时间。"
@@ -905,19 +918,89 @@ TERMINAL_COMMANDS = [
                ("先停守护", "gradlew.bat --stop", "AAPT2 Daemon startup failed 时先停守护再重建")]},
     {"group": "编译与自检", "label": "Python 语法检查（仅复制）", "script": None,
      "desc": "批量 py_compile，验证改动过的脚本没有语法错误；同样可在 exe 日志框看到结果。",
-     "funcs": [("核心脚本", "python -m py_compile core/qmt/WBO.py "
-                "smalltools/qmt/qmt_force_select.py AutoQuant/ui/gui/ops_tab.py "
-                "smalltools/qmt/qmt_contract_meta.py", "改过 WBO / 强制选择 / 运维页后跑")]},
+     "funcs": [("核心脚本", "python -m py_compile core/qmt/WBO.py core/qmt/WBO_Meta.py "
+                "smalltools/qmt/qmt_force_select.py smalltools/qmt/qmt_wbo_version.py "
+                "AutoQuant/ui/gui/ops_tab.py smalltools/qmt/qmt_contract_meta.py",
+                "改过 WBO / WBO_Meta / 强制选择 / 版本台账 / 运维页后跑")]},
 ]
 
 
 class TerminalPanel(_DropdownPanel):
-    """下拉「类别 → 命令 → 功能」；选中命令即列出它有哪些功能，参数可编辑。"""
+    """下拉「类别 → 命令 → 功能」+ 底部「自定义命令」自由入口。"""
 
     TITLE = "终端命令"
     HINT = ("选类别 → 选命令 → 下方列出该命令的全部功能 → 选功能自动填参数 → 执行/复制。"
-            "Gradle / py_compile 类只复制到剪贴板，请在系统终端运行。")
+            "底部「自定义命令」可直接粘贴 python smalltools/… 一行执行（回车即跑）；"
+            "不以 .py 结尾的（Gradle / shell）只复制到剪贴板，请在系统终端运行。")
     COMMANDS = TERMINAL_COMMANDS
+
+    def __init__(self, parent=None):
+        self.free_edit = None
+        super().__init__(parent)
+
+    def _build_bar(self):
+        v = super()._build_bar()
+        row = QHBoxLayout()
+        row.addWidget(QLabel("自定义"))
+        self.free_edit = QLineEdit()
+        self.free_edit.setPlaceholderText(
+            "python smalltools/qmt/qmt_wbo_version.py --write   （回车直接执行）")
+        self.free_edit.returnPressed.connect(self._exec_free)
+        row.addWidget(self.free_edit, 1)
+        self._mk_btn(row, "▶ 直接执行", self._exec_free,
+                     "路径按 smalltools/ 解析；也可填绝对路径")
+        self._mk_btn(row, "⧉ 复制", self._free_copy)
+        v.addLayout(row)
+        return v
+
+    def _parse_free(self, text):
+        """'python smalltools/x.py --a 1' → (脚本路径, [参数])；非 .py 命令 → (原文, None)。"""
+        try:
+            parts = shlex.split(text)
+        except ValueError as e:
+            self.status.setText("参数引号不配对：%s" % e)
+            return text, None
+        if parts and os.path.basename(parts[0]).lower() in (
+                "python", "python.exe", "python3", "py", "py.exe"):
+            parts = parts[1:]
+        if not parts:
+            return text, None
+        script = parts[0]
+        if not script.lower().endswith(".py"):
+            return text, None            # Gradle / shell / 其他：只复制
+        low = script.replace("\\", "/")
+        if os.path.isabs(script):
+            path = script
+        elif low.startswith("smalltools/"):
+            path = os.path.join(os.path.dirname(self.st_dir), script)
+        else:
+            path = os.path.join(self.st_dir, script)
+        return path, parts[1:]
+
+    def _exec_free(self):
+        text = (self.free_edit.text() or "").strip() if self.free_edit else ""
+        if not text:
+            self.status.setText("自定义命令为空：粘贴一条，如 "
+                                "python smalltools/qmt/qmt_wbo_version.py --write")
+            return
+        path, args = self._parse_free(text)
+        if args is None:
+            QApplication.clipboard().setText(text)
+            self.log.appendPlainText("$ %s  [非 .py 命令，已复制到剪贴板]" % text)
+            self.status.setText("⧉ 已复制（Gradle / shell 类请在系统终端运行）")
+            return
+        if not os.path.isfile(path):
+            self.status.setText("未找到脚本 %s" % path)
+            return
+        self.run(path, args, "自定义命令")
+
+    def _free_copy(self):
+        text = (self.free_edit.text() or "").strip() if self.free_edit else ""
+        if not text:
+            self.status.setText("自定义命令为空")
+            return
+        QApplication.clipboard().setText(text)
+        self.status.setText("⧉ 已复制：%s" % text)
 
 
 # ══════════════════════════ 容器 ══════════════════════════
