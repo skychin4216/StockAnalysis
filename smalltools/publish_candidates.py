@@ -1060,6 +1060,26 @@ def build_auction_925_ledger(log=print):
                        "source": r.get("source"), "n": len(hits), "hits": hits},
                       f, ensure_ascii=False, indent=1)
         log("[竞价] 09:25 直达 %d 只 → data/_auction_direct.json" % len(hits))
+        # 2026-12-09 用户口径：竞价龙头只几只，直接走「中继/远程」明细推送，
+        # 不塞进 1.2MB 的 push_latest 大包（COS 流量费）。APK 读 payload.list 建卡片。
+        try:
+            from push import push_channel as _PC
+            _md = ["| 名称 | 代码 | 竞价涨幅 |", "|---|---|---|"]
+            _plist = []
+            for _h in hits[:10]:
+                _code = str(_h.get("secid") or "")[-6:]
+                _gap = _h.get("gap_pct")
+                _md.append("| %s | %s | %s |" % (_h.get("name") or _code, _code,
+                                                 ("%+.2f%%" % _gap) if isinstance(_gap, (int, float)) else "—"))
+                _plist.append({"code": _code, "name": _h.get("name") or _code,
+                               "price": _h.get("price") or 0, "pct": _gap,
+                               "reason": "竞价直达"})
+            _n = _PC.relay_push("🎯 竞价直达 %d 只（09:25 实时竞价）" % len(hits),
+                                "\n".join(_md), None, kind="detail",
+                                payload={"list": _plist}, force=True)
+            log("[竞价] 明细已推中继（delivered=%d）" % _n)
+        except Exception as _e:  # noqa: BLE001
+            log("[竞价] 明细推送失败（不阻塞）: %s" % _e)
         return True
     except Exception as e:  # noqa: BLE001
         log("[竞价] 09:25 台账生成失败：%s" % e)
