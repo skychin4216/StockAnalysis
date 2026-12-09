@@ -293,11 +293,15 @@ def _read_jsonl(path):
 
 
 def _ledger_picks(periods=None, limit=50):
-    """盘中候选优先 pick_round_ledger.jsonl；只有收盘日账本时才回退 _pick_ledger。
+    """只取**当日**候选，绝不静默用隔夜数据。
 
-    2026-12-09：原实现只读 15:00 自检写的 _pick_ledger.jsonl，盘中自动买入拿到的是
-    **隔夜候选**（AGENTS.md §5 明确两份台账不互相替代）。轮次台账带 ts/minute/price，
-    才是当天每轮真实选股。
+    取数优先级（2026-12-09 修正）：
+      1. pick_round_ledger.jsonl 最后一行（asof=今天，随手选书每轮刷新）
+      2. _pick_ledger.jsonl 最后一行（asof=今天，15:00 自检日账本）
+      3. data/push_latest.json（asof=今天，PC 刚推送的候选）
+      4. 都没有 → 返回空并记日志，自动买入本轮 noop。
+
+    原实现在第 2 步不看 asof：昨天的日账本会在今天被当成当日候选买进去。
     """
     base = os.path.join(os.path.dirname(app_path()), "data", "selection_records", "engine_live")
     if not os.path.isdir(base):
@@ -305,37 +309,53 @@ def _ledger_picks(periods=None, limit=50):
     today = datetime.now().strftime("%Y-%m-%d")
     round_path, day_path = (os.path.join(base, "pick_round_ledger.jsonl"),
                             os.path.join(base, "_pick_ledger.jsonl"))
-    last, from_round = None, False
-    if os.path.isfile(round_path):
-        rows = _read_jsonl(round_path)
-        if rows and str(rows[-1].get("asof") or "") == today and (rows[-1].get("picks") or []):
-            last, from_round = rows[-1], True
+    last, source = None, ""
+
+    rows = _read_jsonl(round_path) if os.path.isfile(round_path) else []
+    if rows and str(rows[-1].get("asof") or "") == today and (rows[-1].get("picks") or []):
+        last, source = rows[-1], "round"
+
     if last is None:
-        rows = _read_jsonl(day_path)
-        if not rows:
-            return []
-        last = rows[-1]
+        rows = _read_jsonl(day_path) if os.path.isfile(day_path) else []
+        if rows and str(rows[-1].get("asof") or "") == today and (rows[-1].get("picks") or []):
+            last, source = rows[-1], "day_ledger"
+
+    if last is None:
+        push_path = os.path.join(os.path.dirname(app_path()), "data", "push_latest.json")
+        try:
+            doc = json.load(io.open(push_path, encoding="utf-8"))
+            if str(doc.get("asof") or "") == today:
+                picks = ((doc.get("items") or {}).get("picks") or {}).get("rows") or []
+                if picks:
+                    last, source = {"asof": today, "picks": [
+                        {"code": r[1], "name": r[0], "period": r[4] if len(r) > 4 else "",
+                         "price": r[10] if len(r) > 10 else 0} for r in picks]}, "push_latest"
+        except Exception:  # noqa: BLE001
+            pass
+
+    if last is None:
+        print("⚠ 今日(%s)没有候选台账/推送包，自动执行跳过（不使用隔夜数据）" % today)
+        return []
+
     out = []
-    for p in (last.get("picks") or []):
-        period = p.get("period") or ""
+    for item in (last.get("picks") or []):
+        period = item.get("period") or ""
         if periods and period and period not in periods:
             continue
-        code = p.get("secid") or p.get("symbol") or p.get("code") or ""
+        code = item.get("secid") or item.get("symbol") or item.get("code") or ""
         if code and str(code).isdigit():
             code = ("sh" if str(code).startswith("6") else "sz") + str(code)
         if not code:
             continue
-        out.append({"code": code, "name": p.get("name", ""), "period": period,
-                    "ratio": p.get("ratio") or 0, "pass": p.get("pass") or 0,
-                    "price": float(p.get("price") or 0),
-                    "asof": last.get("asof", ""),
-                    "source": "round" if from_round else "day_ledger"})
-    if from_round:
+        out.append({"code": code, "name": item.get("name", ""), "period": period,
+                    "ratio": item.get("ratio") or 0, "pass": item.get("pass") or 0,
+                    "price": float(item.get("price") or 0),
+                    "asof": last.get("asof", ""), "source": source})
+    if source == "round":
         # 轮次台账没有 ratio/pass，按轮次顺序即可（最新轮内已按档位排好）。
         return out[:limit]
     out.sort(key=lambda x: (x["ratio"], x["pass"]), reverse=True)
     return out[:limit]
-
 
 # ── 各模板判定 ────────────────────────────────────────────────────────
 def _eval_single_buy(job, quotes, positions, now):

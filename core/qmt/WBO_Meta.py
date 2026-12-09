@@ -319,33 +319,33 @@ def _brief(v, cap=BRIEF_CAP):
         return None
 
 
-_XD = None
-_XT = None
+_xd_cache = None
+_xt_cache = None
 
 
 def _xdata():
     """xtquant.xtdata 在本 QMT 进程里能否 import；失败只记一次，不反复重试。"""
-    global _XD
-    if _XD is None:
+    global _xd_cache
+    if _xd_cache is None:
         try:
             import xtquant.xtdata as xd
-            _XD = xd
+            _xd_cache = xd
         except Exception as e:
-            _XD = False
+            _xd_cache = False
             _log('XTDATA_IMPORT_FAIL', reason=str(e)[:100])
-    return _XD or None
+    return _xd_cache or None
 
 
 def _xttrader():
-    global _XT
-    if _XT is None:
+    global _xt_cache
+    if _xt_cache is None:
         try:
             import xtquant.xttrader as xt
-            _XT = xt
+            _xt_cache = xt
         except Exception as e:
-            _XT = False
+            _xt_cache = False
             _log('XTTRADER_IMPORT_FAIL', reason=str(e)[:100])
-    return _XT or None
+    return _xt_cache or None
 
 
 def _probe(name, src, args, ContextInfo):
