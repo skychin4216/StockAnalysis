@@ -150,10 +150,20 @@ def build_doc(asof: str | None = None, hot_mode: str = "keep", out: str = OUT):
         lead = max(cand, key=lambda x: x["amt"])
 
         def flex(n):
+            """与 Kotlin `leadPlusFlex()` 同口径：成交额前 10 里按**近 20 日振幅**降序取 n 只。
+
+            2026-12-09 修双端不一致：此前按成交额取前 n，Kotlin 按振幅，两端弹性票会不同。
+            """
             rest = [x for x in cand if x["code"] != lead["code"]
                     and x["amt"] >= TRAD_MIN_AMT
                     and (x["mc"] <= 0 or x["mc"] >= TRAD_MIN_CAP)]
-            return sorted(rest, key=lambda x: -x["amt"])[:n]
+            top10 = sorted(rest, key=lambda x: -x["amt"])[:10]
+
+            def amp20(x):
+                vals = [(h - l) / c for (c, h, l) in x["bars"][-20:] if c > 0 and h > 0 and l > 0]
+                return sum(vals) / len(vals) if vals else 0.0
+
+            return sorted(top10, key=lambda x: -amp20(x))[:n]
 
         if is_traditional(sector):
             mode = "传统"

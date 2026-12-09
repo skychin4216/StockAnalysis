@@ -188,8 +188,21 @@ object HotSectorStockPool {
         val f = java.io.File(ctx.applicationContext.filesDir, "sector_pool.json")
         if (!f.isFile || f.length() == 0L) return emptyMap()
         return try {
-            val sectors = org.json.JSONObject(f.readText(Charsets.UTF_8))
-                .optJSONObject("sectors") ?: return emptyMap()
+            val root = org.json.JSONObject(f.readText(Charsets.UTF_8))
+            // 2026-12-09：文件太旧（>15 自然日）就不用 PC 分类 —— 长假/长期没连 PC 时
+            // 板块动量已经变了（冷门/暴涨后暴跌会漂移），改用本地现算更准。
+            val asof = root.optString("asof")
+            if (asof.isNotBlank()) {
+                val stale = runCatching {
+                    java.time.temporal.ChronoUnit.DAYS.between(
+                        java.time.LocalDate.parse(asof), java.time.LocalDate.now()) > 15
+                }.getOrDefault(false)
+                if (stale) {
+                    Log.i(TAG, "sector_pool.json 已过期（asof=$asof），改用本地判定")
+                    return emptyMap()
+                }
+            }
+            val sectors = root.optJSONObject("sectors") ?: return emptyMap()
             val out = HashMap<String, String>(sectors.length())
             val it = sectors.keys()
             while (it.hasNext()) {

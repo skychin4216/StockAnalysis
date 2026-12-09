@@ -1150,10 +1150,27 @@ class StockDetailFragment : Fragment() {
         }
         chart.marker = marker
 
+        // 2026-12-09 用户口径：主 K 线放大后「很难恢复原始大小」→ **连续 3 次缩小手势即回全图**。
+        // （指标信号卡走 TechChartKit.installElasticPan，同一口径：连续 3 次往全图方向捏）
+        var lastScaleX = 1f
+        var zoomOutCount = 0
         // 缩放/拖动结束，按当前可视K线根数重算 X 轴日期刻度密度
         chart.setOnChartGestureListener(object : OnChartGestureListener {
             override fun onChartGestureStart(e: MotionEvent?, lastPerformedGesture: ChartGesture?) {}
             override fun onChartGestureEnd(e: MotionEvent?, lastPerformedGesture: ChartGesture?) {
+                val sx = chart.viewPortHandler.scaleX
+                if (sx < lastScaleX - 0.01f) {
+                    zoomOutCount++
+                    if (zoomOutCount >= 3) {
+                        zoomOutCount = 0
+                        chart.fitScreen()       // 回到默认可视范围（当前范围=250 根≈1 年）
+                        android.widget.Toast.makeText(requireContext(), "已恢复全图",
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                } else if (sx > lastScaleX + 0.01f) {
+                    zoomOutCount = 0
+                }
+                lastScaleX = chart.viewPortHandler.scaleX
                 refreshXAxisDensity(chart, snaps)
                 onViewport?.invoke(chart.lowestVisibleX, chart.highestVisibleX)
                 refitKlineY(chart, snaps)
@@ -1885,8 +1902,8 @@ class StockDetailFragment : Fragment() {
             chip(rb.label, !intradayActive && klineRangeDays == rb.days, "#1976D2") {
                 klineIsIntraday = false
                 klineRangeDays = rb.days
-                val count = if (klineRangeDays <= 0) allKlineSnaps.size else allKlineSnaps.takeLast(klineRangeDays).size
-                android.widget.Toast.makeText(requireContext(), "${rb.label}: $count 根K线 / 总计 ${allKlineSnaps.size} 根", android.widget.Toast.LENGTH_SHORT).show()
+                // 2026-12-09 用户口径：切范围不要再弹「XX: N 根K线」Toast（挡图、不舒服）；
+                // 根数已写在图下方区间标签（renderKlineChart 的 rangeLabel）里。
                 renderKlineChart()
             }
         }
@@ -2190,6 +2207,7 @@ class StockDetailFragment : Fragment() {
             30 -> "近1月"
             90 -> "近3月"
             120 -> "近6月"
+            125 -> "近半年"          // 2026-12-09：半年 chip（≈125 交易日）
             250 -> "近1年"
             0 -> "全部(${allKlineSnaps.size}天)"
             else -> "近${klineRangeDays}日"
