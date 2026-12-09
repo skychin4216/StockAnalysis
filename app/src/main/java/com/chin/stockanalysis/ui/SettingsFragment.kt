@@ -549,6 +549,13 @@ class SettingsFragment : Fragment() {
             AutoPickDaemon.isFirstLimitGateEnabled(ctx)) { v ->
             AutoPickDaemon.setFirstLimitGateEnabled(ctx, v)
         })
+        // 2026-12-09：缩量低市值（§60）此前只有开关函数、设置页没有入口（默认 true 用户关不掉）。
+        // 它会把命中票直接写进候选池（独立候选腿，source=auto_local_shrink_smallcap），
+        // 只在本地 DAG 兜底路径跑，故归到「本地兜底」分组。
+        panel.addView(sw("本地兜底启用缩量低市值（§60）",
+            AutoPickDaemon.isShrinkSmallCapEnabled(ctx)) { v ->
+            AutoPickDaemon.setShrinkSmallCapEnabled(ctx, v)
+        })
         // 2026-11-07：参考 origin/maosheng 的悬浮预警设计，退到后台显示 PC 精选/做T。
         panel.addView(sw("后台悬浮提醒（PC 精选 / 做T）",
             com.chin.stockanalysis.service.PickAlertStore.isEnabled(ctx)) { v ->

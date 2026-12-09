@@ -224,6 +224,12 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
     当日 503 只有行 → PC `sector_pool.json` 为 340 板块/400 只，故 APK 只取 `m` 不取 `c`。
   · 热门板块 9 只的 A/B：热门 9 只=546 / 龙头+3=494 / 只龙头=398（设备口径）——
     暂保持 9 只（热门是主要出票来源），需要更省可 `--hot-mode lead1|lead4` 重跑。
+- **缩量低市值（§60）是独立候选腿，不是打分（2026-12-09 澄清）**：
+  `ShrinkSmallCapGate.applyLocal()` 把命中票直接 `insertAll` 进 `ai_selected_stock`
+  （source=`auto_local_shrink_smallcap`），只在 **APK 本地 DAG 兜底路径**（PC 主算缺失时）跑，
+  受 prefs `shrink_smallcap_gate` 控制（默认 true）。此前设置页没有入口，2026-12-09 已补
+  「⚙ 后台盘段守护 → 本地兜底启用缩量低市值（§60）」开关。
+  对应 PC 脚本 `smalltools/_shrink_smallcap.py`，两端算法同式、source 分开记账。
 - **竞价必须实时，禁止 offline 兜底（2026-12-09 用户硬口径）**：
   `core/preview.py` 的生产链（09:25 台账 / `_ensure_auction_ledger`）已把 `offline` 从
   `AuctionFeed.DEFAULT_CHAIN` 剔除（`AUCTION_ALLOW_OFFLINE=1` 才放开）；
@@ -245,8 +251,9 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
     现拆到 `data/push_static.json`（COS `stockanalysis/quant/push_static.json`），主包只留
     `static_asof`/`static_bytes` 标记 → **主包 62KB**（items 2KB + sector_pool 19KB + futures/wave_alerts）。
     静态包按内容 sha256 去重（`_load_push_state().static_hash`，**必须合并写 state**，覆盖写会把
-    static_hash 冲掉导致每轮重传 608KB）。APK `PushBundleIngest.ensureStaticBundle()` 按
-    `static_asof` 变化才下载静态包（ETag 条件请求），旧包无该字段则回落主包。
+    static_hash 冲掉导致每轮重传 608KB），且 `upload_static` **每天最多上传一次**
+    （`static_upload_date` 节流，force=True 可当天强推）。APK `PushBundleIngest.ensureStaticBundle()`
+    按 `static_asof` 变化才下载静态包（ETag 条件请求），旧包无该字段则回落主包。
   PC 侧上传点：`push_bundle.upload()`（每轮，62KB）、`upload_static()`（内容变了才传，约 609KB）、
   收盘一次 `review_bundle.upload()` 与 `sector_flow_strength.upload()`（小文件）；
   **170MB 行情库不走 COS**（USB push，守护不调用 `cloud_upload_db`）。

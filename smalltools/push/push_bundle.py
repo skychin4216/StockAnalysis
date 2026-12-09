@@ -683,6 +683,12 @@ def upload_static(force=False):
     sig = "%d:%d" % (os.path.getsize(STATIC_OUT), int(os.path.getmtime(STATIC_OUT)))
     if not force and st.get("static_sig") == sig:
         return True
+    # 2026-12-09 用户口径：**静态包每天最多推一次**（数据本身就是日更/周更，
+    # 同一天内重复上传只会白花流量费）。需要当天强推用 force=True。
+    _today = datetime.date.today().isoformat()
+    if not force and st.get("static_upload_date") == _today:
+        print("[static] 今日已上传过静态包，跳过（每日最多一次）")
+        return True
     try:
         from cloud.cloud_download import load_cloud_config
         _cfg = load_cloud_config()
@@ -692,6 +698,7 @@ def upload_static(force=False):
     ok = _put_file(STATIC_OUT, base + "/push_static.json", "静态包")
     if ok:
         st["static_sig"] = sig
+        st["static_upload_date"] = _today
         _save_push_state(st)
     return ok
 
