@@ -18,6 +18,8 @@ object PushBundleIngest {
     private const val TAG = "PushBundleIngest"
     private const val PREFS = "push_bundle_ingest"
     private const val KEY_SIG = "last_sig"
+    /** 静态包版本（push_static.json 的 asof），变化才重新下载 */
+    private const val KEY_STATIC_ASOF = "static_asof"
     const val FILE_BOARD_MEMBERS = "board_members.json"
     const val FILE_FUTURES = "futures.json"
 
@@ -31,6 +33,8 @@ object PushBundleIngest {
             if (!r.isSuccess) return 0
             val text = r.getOrNull().orEmpty()
             if (text.isBlank()) return 0
+            // 2026-12-09：静态大块（长线价值表/板块成分/周更宇宙）从独立包取
+            val staticText = ensureStaticBundle(ctx, mgr, cfg, text)
             val sig = signatureOf(text)
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (!force && sig == prefs.getString(KEY_SIG, "")) return 0
@@ -40,15 +44,15 @@ object PushBundleIngest {
             // 2026-11-29 §128：共振埋伏候选落盘，供 WboShort.scan 读（与PC +20口径一致）
             consumeResonanceAmbush(ctx, text)
             // 2026-11-29 §139：长线价值闸的数据表（高息×周期×分红融资比），PC 单一事实源
-            consumeLongValueTable(ctx, text)
+            consumeLongValueTable(ctx, staticText)
             // 2026-12-04：板块成分随包下发（东财限流时龙头页/股池的本地兜底）
-            consumeBoardMembers(ctx, text)
+            consumeBoardMembers(ctx, staticText)
             // 2026-12-04：期货只读监控（股指基差/美股期货/商品）落盘，供雷达页展示
             consumeFutures(ctx, text)
             // 2026-12-05：雷达信号效益（D+1~D+5 最高价/收盘口径）落盘
             consumeJsonFile(ctx, text, "radar_stats", "radar_stats.json")
             // 2026-12-06：周更基础池覆盖文件（PC midcap_dynamic 产物）
-            consumeJsonFile(ctx, text, "candidate_universe", "candidate_universe_override.json")
+            consumeJsonFile(ctx, staticText, "candidate_universe", "candidate_universe_override.json")
             // 2026-12-09：板块池分类（PC 主算：传统≤4 / 冷门1 / 暴涨后暴跌≤4 / 热门9），
             // 股池取样优先读它（HotSectorStockPool.loadPcModes），缺失才本地判定。
             consumeJsonFile(ctx, text, "sector_pool", "sector_pool.json")
@@ -61,6 +65,42 @@ object PushBundleIngest {
         } catch (e: Exception) {
             Log.w(TAG, "push_latest 消费失败: ${e.message}")
             0
+        }
+    }
+
+    /**
+     * 2026-12-09：静态大块已拆到 `push_static.json`（长线价值表 343KB + 板块成分 165KB +
+     * 周更宇宙 99KB），主包只剩 13KB 动态段。这里按主包的 `static_asof` 判断：
+     *  · 与本地一致 → 直接读已落盘的静态包（零网络）
+     *  · 不一致 → 下载静态包（带 ETag 条件请求）
+     *  · 旧包没有 static_asof → 回落主包文本（兼容未升级的 PC）
+     */
+    private suspend fun ensureStaticBundle(
+        ctx: Context,
+        mgr: CloudSyncManager,
+        cfg: CloudSyncManager.CloudConfig,
+        mainText: String
+    ): String {
+        val asof = try {
+            org.json.JSONObject(mainText).optString("static_asof")
+        } catch (_: Exception) {
+            ""
+        }
+        if (asof.isBlank()) return mainText
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val f = java.io.File(ctx.filesDir, "push_static.json")
+        if (prefs.getString(KEY_STATIC_ASOF, "") == asof && f.isFile && f.length() > 0) {
+            return runCatching { f.readText() }.getOrDefault(mainText)
+        }
+        val base = cfg.pushKey.trim().trimEnd('/').substringBeforeLast('/')
+        val key = "$base/push_static.json"
+        val r = mgr.downloadJsonTo(cfg, key, "push_static.json", "静态包")
+        return if (r.isSuccess) {
+            prefs.edit().putString(KEY_STATIC_ASOF, asof).apply()
+            r.getOrNull().orEmpty().ifBlank { mainText }
+        } else {
+            Log.w(TAG, "静态包下载失败，回落主包: ${r.exceptionOrNull()?.message}")
+            mainText
         }
     }
 

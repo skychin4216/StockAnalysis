@@ -240,10 +240,16 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   · `AutoPickDaemon.startPushIngest` 轮询 15s → **60s**；
   · `CloudSyncManager.downloadJsonTo` 改为**先 HEAD 比 ETag**（无 body，几乎不计流量），
     未变化直接用本地文件内容，变化/无 ETag 才全量 GET（`cos_etag` prefs 存 etag）。
-  PC 侧上传点：`push_bundle.upload()`（每轮，1.2MB）、收盘一次 `review_bundle.upload()`
-  与 `sector_flow_strength.upload()`（小文件）；**170MB 行情库不走 COS**（USB push，
-  守护不调用 `cloud_upload_db`）。`push_latest.json` 现 1.27MB（含 board_members 158KB /
-  long_value_table 327KB / sector_pool 22KB），后续可把 long_value_table 拆成按需下载。
+  · **静态包拆分（2026-12-09）**：`push_latest.json` 原 1243KB 里 long_value_table 343KB +
+    board_members 165KB + candidate_universe 99KB 是**每天不变**的静态块，却跟着每轮推。
+    现拆到 `data/push_static.json`（COS `stockanalysis/quant/push_static.json`），主包只留
+    `static_asof`/`static_bytes` 标记 → **主包 62KB**（items 2KB + sector_pool 19KB + futures/wave_alerts）。
+    静态包按内容 sha256 去重（`_load_push_state().static_hash`，**必须合并写 state**，覆盖写会把
+    static_hash 冲掉导致每轮重传 608KB）。APK `PushBundleIngest.ensureStaticBundle()` 按
+    `static_asof` 变化才下载静态包（ETag 条件请求），旧包无该字段则回落主包。
+  PC 侧上传点：`push_bundle.upload()`（每轮，62KB）、`upload_static()`（内容变了才传，约 609KB）、
+  收盘一次 `review_bundle.upload()` 与 `sector_flow_strength.upload()`（小文件）；
+  **170MB 行情库不走 COS**（USB push，守护不调用 `cloud_upload_db`）。
 - **设备库「指数串码」脏点（2026-12-09 发现）**：sz000001 平安银行 12-07/12-08 被写成上证指数
   （close 3641 元、市值 63 万亿）。`DailySnapshotSanitizer` 只在内存消毒、不写库；股池用
   `cleanLatest()`（取最近 5 根、跳变 >21% 即跳过）绕开。根因待查（写入链路）→ 见 docs。

@@ -35,6 +35,8 @@ import time
 
 ROOT = ROOT
 OUT = os.path.join(ROOT, "data", "push_latest.json")
+# 2026-12-09：静态大块（长线价值表/板块成分/周更宇宙）拆到独立包，主包只留动态段
+STATIC_OUT = os.path.join(ROOT, "data", "push_static.json")
 PUSH_KEY = "stockanalysis/quant/push_latest.json"
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
@@ -496,6 +498,45 @@ def qmt_holdings_section():
     }
 
 
+STATIC_KEYS = ("long_value_table", "board_members", "candidate_universe")
+
+
+def _split_static(doc):
+    """把静态大块挪到独立包 push_static.json，主包只留 `static_asof` 标记。
+
+    2026-12-09 用户反馈「COS 很费钱」+ 实测主包 1243KB 里
+      long_value_table 343KB / board_members 165KB / candidate_universe 99KB（合计 607KB），
+    而真正每轮变化的 items(picks/tplan/qmt) 只有 2KB —— 大块每天不变却跟着每轮推。
+    拆分后主包约 20~30KB（含 sector_pool），静态包按 asof 变化才上传一次。
+    """
+    parts = {k: doc.pop(k) for k in STATIC_KEYS if k in doc}
+    if not parts:
+        return False
+    try:
+        asof = str((parts.get("long_value_table") or {}).get("asof")
+                   or datetime.date.today().isoformat())
+        # 内容哈希做指纹：不变就不重写文件（mtime 不变 → upload_static 自动跳过上传）
+        body = json.dumps({k: v for k, v in parts.items() if k != "generated_at"},
+                          ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        h = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+        st = _load_push_state()
+        if st.get("static_hash") != h:
+            parts["asof"] = asof
+            parts["generated_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            tmp = STATIC_OUT + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(parts, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, STATIC_OUT)
+            st["static_hash"] = h
+            _save_push_state(st)
+        doc["static_asof"] = asof
+        doc["static_bytes"] = os.path.getsize(STATIC_OUT) if os.path.exists(STATIC_OUT) else 0
+        return True
+    except Exception as e:  # noqa: BLE001
+        print("[static] 拆分失败（主包仍带静态块）: %s" % e)
+        return False
+
+
 def build(skip_picks=False):
     """生成 push_latest.json。
 
@@ -579,10 +620,10 @@ def build(skip_picks=False):
     return doc
 
 
-def upload():
-    """上传 push_latest.json；COS 未配置时静默跳过（守护路径不能抛 SystemExit）。"""
-    if not os.path.isfile(OUT):
-        build()
+def _put_file(path, key, label="推送表"):
+    """通用 PUT：COS 未配置时静默跳过（守护路径不能抛 SystemExit）。"""
+    if not os.path.isfile(path):
+        return False
     try:
         from cloud.cos_utils import configured, request
         from cloud.cloud_download import load_cloud_config
@@ -591,10 +632,10 @@ def upload():
         return False
     cfg = load_cloud_config()
     if not configured(cfg):
-        print("云端未配置，跳过推送表上传")
+        print("云端未配置，跳过%s上传" % label)
         return False
-    key = (cfg.get("push_key") or PUSH_KEY).lstrip("/")
-    with open(OUT, "rb") as f:
+    key = key.lstrip("/")
+    with open(path, "rb") as f:
         body = f.read()
     try:
         status, _, resp = request(
@@ -606,8 +647,53 @@ def upload():
     if 200 <= int(status) < 300:
         print("已上传 ✓ %s/%s (%d KB)" % (cfg["bucket"], key, len(body) // 1024))
         return True
-    print("推送表上传失败 HTTP %s" % status)
+    print("%s上传失败 HTTP %s" % (label, status))
     return False
+
+
+def upload():
+    """上传主包 push_latest.json（只含动态段：picks/tplan/qmt/sector_pool…，约 60KB）。"""
+    if not os.path.isfile(OUT):
+        build()
+    # 2026-12-09：无论 build 还是 publish 产物，上传前统一把静态块拆出去（幂等）
+    try:
+        with open(OUT, encoding="utf-8") as _f:
+            _doc = json.load(_f)
+        if _split_static(_doc):
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(_doc, _f, ensure_ascii=False, indent=2)
+    except Exception as _e:  # noqa: BLE001
+        print("[static] 上传前拆分失败: %s" % str(_e)[:100])
+    try:
+        from cloud.cloud_download import load_cloud_config
+        _cfg = load_cloud_config()
+    except Exception:  # noqa: BLE001
+        _cfg = {}
+    return _put_file(OUT, _cfg.get("push_key") or PUSH_KEY, "推送表")
+
+
+def upload_static(force=False):
+    """上传静态包 push_static.json（长线价值表/板块成分/周更宇宙）。
+
+    2026-12-09：内容不变就不再上传（用 size+mtime 做指纹），一天最多几次。
+    """
+    if not os.path.isfile(STATIC_OUT):
+        return False
+    st = _load_push_state()
+    sig = "%d:%d" % (os.path.getsize(STATIC_OUT), int(os.path.getmtime(STATIC_OUT)))
+    if not force and st.get("static_sig") == sig:
+        return True
+    try:
+        from cloud.cloud_download import load_cloud_config
+        _cfg = load_cloud_config()
+    except Exception:  # noqa: BLE001
+        _cfg = {}
+    base = ((_cfg.get("push_key") or PUSH_KEY).rstrip("/")).rsplit("/", 1)[0]
+    ok = _put_file(STATIC_OUT, base + "/push_static.json", "静态包")
+    if ok:
+        st["static_sig"] = sig
+        _save_push_state(st)
+    return ok
 
 
 def _load_push_state():
@@ -763,6 +849,11 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
                 json.dump(doc, _f, ensure_ascii=False, indent=2)
     except Exception as _e:  # noqa: BLE001
         print("[sector_pool] 跳过: %s" % str(_e)[:100])
+    # 2026-12-09：build() 之后 publish 流程又挂了 board_members/long_value_table，
+    # 这里**再拆一次**再上传，否则主包又回到 1MB（实测 1071KB）。
+    if _split_static(doc):
+        with open(OUT, "w", encoding="utf-8") as _f:
+            json.dump(doc, _f, ensure_ascii=False, indent=2)
     # 2026-12-07：候选包一旦更新就自动生成 QMT 模拟订单（交易时段内）。
     # 放在去重前：即使内容指纹未变，auto_orders 自身按日/按代码去重，重复调用无副作用。
     _maybe_auto_orders(doc, reason)
@@ -776,7 +867,17 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
     ok = upload()
     if ok:
         _LAST_PUSH_UPLOAD[0] = now
-        _save_push_state({"sig": sig, "at": now, "reason": reason})
+        # 2026-12-09：合并写而不是覆盖 —— 覆盖会把 static_hash/static_sig 冲掉，
+        # 导致静态包每轮都被判定"变了"重传（实测 608KB×每轮）。
+        _st = _load_push_state()
+        _st.update({"sig": sig, "at": now, "reason": reason})
+        _save_push_state(_st)
+        # 2026-12-09：静态包单独上传（内容不变自动跳过，一天最多几次）
+        try:
+            if upload_static():
+                pass
+        except Exception as _e:  # noqa: BLE001
+            print("[static] 上传跳过: %s" % str(_e)[:100])
     return ok
 
 
