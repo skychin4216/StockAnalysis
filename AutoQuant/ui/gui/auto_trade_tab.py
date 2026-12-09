@@ -302,6 +302,24 @@ class StopTakeForm(_FormBase):
             return str(data)
         return text.split(" ")[0]
 
+    # 2026-12-09：此前本表单缺 load/dump，止盈止损模板一保存/加载就抛
+    # NotImplementedError，等于整个模板不可用。参数键与 ui/auto_jobs.py:146 对齐。
+    def load(self, job):
+        p = job.get("params") or {}
+        self.code.setCurrentText(job.get("symbol") or "")
+        self.cost.setValue(float(p.get("cost") or 0))
+        self.sl.setValue(float(p.get("stop_loss_pct") or -6))
+        self.tp.setValue(float(p.get("take_profit_pct") or 10))
+        self.trail.setValue(float(p.get("trailing_pct") or 0))
+        idx = self.frac.findData(float(p.get("sell_frac") or 1.0))
+        self.frac.setCurrentIndex(max(0, idx))
+        self.pause_after.setChecked(bool(p.get("pause_after", True)))
+
+    def dump(self):
+        return {"cost": self.cost.value(), "stop_loss_pct": self.sl.value(),
+                "take_profit_pct": self.tp.value(), "trailing_pct": self.trail.value(),
+                "sell_frac": self.frac.currentData(), "pause_after": self.pause_after.isChecked()}
+
 
 class TGridForm(_FormBase):
     """持仓 T+0 网格：底仓不动，区间分档低吸高抛。"""

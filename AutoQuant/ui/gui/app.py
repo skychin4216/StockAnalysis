@@ -1422,15 +1422,16 @@ class MainWindow(QMainWindow):
         except Exception as _e:
             print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
 
-        # 运维命令（2026-12-01 用户口径：命令全部集成到 UI）：
-        # K 线维护 / 云同步 / 事件与新闻，只拼命令起子进程，逻辑仍在 smalltools
+        # 交易与运维（2026-12-09）：把原「自动交易」+「运维命令」并成一个场景化页面。
+        # 按「什么时候用 → 点哪里 → 执行什么命令 → 结果怎么读」组织；
+        # 原两页的完整能力收进新页底部「高级区」，能力不丢但首屏不再堆命令。
         try:
-            from ui.gui.ops_tab import OpsTab
-            self.ops_tab = LazyTab(lambda: OpsTab(), "运维命令")
-            right_panel.addTab(self.ops_tab, "运维命令")
+            from ui.gui.trade_ops_tab import TradeOpsTab
+            self.trade_ops_tab = LazyTab(lambda: TradeOpsTab(), "交易与运维")
+            right_panel.addTab(self.trade_ops_tab, "交易与运维")
         except Exception as _e:
-            print(f"[gui] 运维命令 tab 加载失败(不影响其它页): {_e}")
-        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控/运维命令")
+            print(f"[gui] 交易与运维 tab 加载失败(不影响其它页): {_e}")
+        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控/交易与运维")
         
         # 选股建仓标签页（合并原「多周期选股」+「建仓计划」：
         # ①多周期选股 → ②基于选股结果按资金规则生成整手订单）
@@ -1485,14 +1486,8 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 指标(K线趋势) tab 加载失败(不影响其它页): {_e}")
 
-        # 自动交易 Tab（PC 自动化买卖 · 模拟盘骨架；灵魂=core.algorithms.auto_trader + _vpaper）
-        # 2026-10-26：由「我的 → 工具与设置」提升为一级 Tab，位置紧随「量化选股」（见 apk_layout.TREE）
-        try:
-            from ui.gui.auto_trade_tab import AutoTradeTab
-            self.auto_trade_tab = LazyTab(lambda: AutoTradeTab(), "自动交易")
-            right_panel.addTab(self.auto_trade_tab, "自动交易")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 自动交易 tab 加载失败(不影响其它页): {_e}")
+        # 自动交易原为一级 Tab；2026-12-09 已并入「交易与运维」高级区，
+        # 模块 AutoTradeTab 仍保留并在高级区懒加载，不再单独挂载。
 
         # 实盘监控（2026-10-27）：vnpy MainEngine 执行层监控——持仓/委托/成交/撤单。
         # 与「自动交易」互补：自动交易页管策略与模拟盘，本页管真实柜台执行结果。

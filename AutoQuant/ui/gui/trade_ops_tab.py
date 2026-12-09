@@ -1,0 +1,518 @@
+# -*- coding: utf-8 -*-
+"""交易与运维（2026-12-09）：把原「自动交易」+「运维命令」并成一个页面。
+
+用户口径：「功能复杂、描述乱、这两个功能我没参与过」→ 不要按脚本罗列功能，
+按**人要做的事**组织，并且每一步都讲清三件事：
+
+  ① 这一步干什么、什么时候用
+  ② 点了之后实际执行哪条命令（原文可见、可复制）
+  ③ 跑完的结果怎么读（自动从 stdout 提取结论，原始输出折叠保留）
+
+页面结构
+--------
+  顶部：5 个场景（日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置）
+  左栏：当前场景的步骤卡；右栏：结果解读 + 原始输出
+  底部：折叠的「高级区」——完整任务管理（原 AutoTradeTab）+ 全部命令（原 TerminalPanel）
+        保证老功能一个不丢，但不占首屏。
+
+命令表 SCENARIOS 是单一事实源；所有 smalltools 脚本路径与原运维页完全一致。
+"""
+from __future__ import annotations
+
+import collections
+import json
+import os
+import re
+import time
+
+from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
+from PyQt5.QtGui import QColor, QFont
+from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QPlainTextEdit,
+                             QPushButton, QScrollArea, QSizePolicy, QTabWidget, QToolButton,
+                             QVBoxLayout, QWidget)
+
+from ui.gui import py_runner
+from ui.gui.apk_layout import LazyTab
+
+_OK = QColor("#1B7A3D")
+_BAD = QColor("#C62828")
+
+
+def _step(title, why, cmd, script=None, args=(), expect="", analysis="generic",
+          confirm=False, local=None):
+    return {"title": title, "why": why, "cmd": cmd, "script": script, "args": list(args),
+            "expect": expect, "analysis": analysis, "confirm": confirm, "local": local}
+
+
+# ═══════════════ 场景 = 人要做的事，不是脚本清单 ═══════════════
+SCENARIOS = [
+    {
+        "key": "daily", "title": "① 日常巡检", "when": "每天开盘前 08:30 / 收盘后 15:30",
+        "intro": "先确认后台守护在跑、QMT 链路通、数据源档位对，再看今天有哪些候选。"
+                 "任何一步异常，先处理异常再做推单。",
+        "steps": [
+            _step("看后台守护有没有在跑", "选股、情报、手机桥、持仓监控、消息应答共 5 个守护。"
+                  "只要有一个 stopped，当天选股/推送就可能缺轮。",
+                  "python smalltools/daemon/daemon_ctl.py status",
+                  "daemon/daemon_ctl.py", ["status"],
+                  "5 个守护都显示 running；stopped 的要看日志心跳时间。", "daemon"),
+            _step("QMT 开盘预检", "检查 QMT 进程、桥接文件、心跳、账号、模拟盘开关，逐项给 ✅/❌。",
+                  "python smalltools/qmt/qmt_preflight.py", "qmt/qmt_preflight.py", [],
+                  "最后一行应为「预检结论: ✅全部通过」；有 ❌ 先按提示处理。", "preflight"),
+            _step("QMT 全景状态（机器可读）", "一屏看数据源档位、心跳 age、未消费订单、成交回执分布、"
+                  "日志 banner、元数据新鲜度。",
+                  "python smalltools/qmt/qmt_status.py --json", "qmt/qmt_status.py", ["--json"],
+                  "看解读区给出的档位 / 心跳 / BLOCKED 数 / 建议。", "qmt_status"),
+            _step("今天选了哪些票（本地读取）", "读 push_latest.json 的 picks 段，这是 APK「PC 精选」看到的同一份候选。",
+                  "（本地读取 data/push_latest.json，不执行命令）", local="picks",
+                  expect="列出候选、周期、入选价和文件生成时间。", analysis="picks"),
+        ],
+    },
+    {
+        "key": "push", "title": "② 强制推单", "when": "想把今天的候选送进 QMT 模拟盘时",
+        "intro": "推荐顺序：先预览 → 再推单+保活 → 最后对账。\n"
+                 "不要点「推单+不保活」：QMT 轮询一轮 70~140 秒，而 token 只活 30 秒，"
+                 "不保活的订单几乎必然 BLOCKED。",
+        "steps": [
+            _step("预览将要推哪些单", "只算不写：主板过滤、实时价、股数、单笔 3 万上限。",
+                  "python smalltools/qmt/qmt_force_select.py --preview",
+                  "qmt/qmt_force_select.py", ["--preview"],
+                  "列出代码/名称/股数/金额；确认没有非主板或超单笔上限。", "force"),
+            _step("推单 + 保活 300 秒（推荐）", "写 orders.json 后每 8 秒重签 token + 刷新心跳，"
+                  "覆盖 QMT 至少两轮轮询；六道安全闸（live/token/心跳/HMAC/主板/3万）一个不放宽。",
+                  "python smalltools/qmt/qmt_force_select.py --push --keepalive 300",
+                  "qmt/qmt_force_select.py", ["--push", "--keepalive", "300"],
+                  "输出 SENT/DEAL 表示 QMT 已接收；BLOCKED 表示令牌过期。", "force"),
+            _step("成交对账", "从 fills.json + QMT 日志重建模拟持仓，核对已报未成交/已成交。",
+                  "python smalltools/qmt/qmt_sim_audit.py", "qmt/qmt_sim_audit.py", [],
+                  "每笔订单给出阶段：成交 / 已报未成交 / 已下发未执行 / 待下发。", "audit"),
+            _step("模拟持仓视图", "把对账结果投影成 exe/APK 可展示的持仓视图。",
+                  "python smalltools/qmt/qmt_sim_to_view.py", "qmt/qmt_sim_to_view.py", [],
+                  "刷新 data/qmt_bridge 下的持仓视图。", "generic"),
+        ],
+    },
+    {
+        "key": "jobs", "title": "③ 自动交易任务", "when": "想让条件单自己盯盘时（默认模拟盘）",
+        "intro": "引擎默认 paper + dry_run，绝不会自动下真单；要真单必须另设 TRADE_LIVE=1。"
+                 "这里只看状态；新建/编辑任务到下方「高级 → 完整任务管理」。",
+        "steps": [
+            _step("看任务清单（本地读取）", "读 AutoQuant/data/auto_jobs.json，列出任务、模板、启用状态。",
+                  "（本地读取 AutoQuant/data/auto_jobs.json，不执行命令）", local="jobs",
+                  expect="任务数、启用数、各模板数量。", analysis="jobs"),
+            _step("看最近执行流水（本地读取）", "读 auto_jobs_log.jsonl 尾部；filled 在 paper 下是模拟成交。",
+                  "（本地读取 AutoQuant/data/auto_jobs_log.jsonl，不执行命令）", local="joblog",
+                  expect="最近 10 条动作与结果。", analysis="joblog"),
+            _step("网关风控自检", "检查 paper/qmt 网关、持仓/资金、风控常量（单票30%、总仓位50%、浮亏−8%禁开）。",
+                  "python smalltools/trade/trade_gateway.py --check", "trade/trade_gateway.py", ["--check"],
+                  "网关可用且风控常量符合预期。", "gateway"),
+            _step("打开完整任务管理", "跳转到页面底部高级区的原「自动交易」面板（新建/保存/启停任务）。",
+                  "（只切换页面，不执行命令）", local="advanced_trade",
+                  expect="高级区切到「完整任务管理」。", analysis="generic"),
+        ],
+    },
+    {
+        "key": "data", "title": "④ 数据维护", "when": "K 线不新鲜、推送包没更新、事件库要刷新时",
+        "intro": "都只是数据准备，不会下单。体检不写盘；只有「重建」「上传」才会改文件或推云端。",
+        "steps": [
+            _step("K 线库体检（不写盘）", "查 data/kline_store.json 的脏点/重复键/截断，不做任何修改。",
+                  "python smalltools/kline/kline_rebuild.py --audit", "kline/kline_rebuild.py", ["--audit"],
+                  "列出脏键数量与建议；如需修复再去运维命令行找「重建」。", "generic"),
+            _step("补最新交易日 K 线", "增量更新价格事实源，约 1~2 分钟。",
+                  "python smalltools/ingest/update_cache_inc.py", "ingest/update_cache_inc.py", [],
+                  "写入最新交易日，不重建全历史。", "generic"),
+            _step("上传精选推送包", "把 push_latest.json + 静态包推到 COS，APK 才能看到 PC 精选。",
+                  "python smalltools/push/push_bundle.py --upload", "push/push_bundle.py", ["--upload"],
+                  "主包约 62KB；静态包每天最多上传一次。", "generic"),
+        ],
+    },
+    {
+        "key": "fix", "title": "⑤ 异常处置", "when": "BLOCKED 太多、推错单、QMT 实例僵死时",
+        "intro": "按顺序做：先看状态定位 → 再续心跳/清残留 → 最后才清空今日信号。"
+                 "带⚠的步骤会先弹确认框，且执行前自动备份到 tmp/。",
+        "steps": [
+            _step("心跳续期 300 秒", "对已下单未消费的单重签 token/心跳，不改订单内容，安全闸不动。",
+                  "python smalltools/qmt/qmt_force_select.py --keepalive 300",
+                  "qmt/qmt_force_select.py", ["--keepalive", "300"],
+                  "原本 BLOCKED 的单应在下一轮 QMT 轮询变 SENT。", "force"),
+            _step("清空残留未消费单", "避免 QMT 模型重启后重放旧订单；不清历史成交。",
+                  "python smalltools/qmt/qmt_force_select.py --clear",
+                  "qmt/qmt_force_select.py", ["--clear"],
+                  "orders.json 的未消费单清零。", "force", confirm=True),
+            _step("实例/周期盘点（只读）", "看 WBO 与 WBO_Meta 各几个实例、周期设置、僵死 reqid。",
+                  "python smalltools/qmt/qmt_instance_ctl.py --status", "qmt/qmt_instance_ctl.py", ["--status"],
+                  "WBO 1 个 + WBO_Meta 1 个属正常；>1 个 WBO 才告警。", "generic"),
+            _step("清空今日 QMT 信号（危险）", "清未消费单 + 今日 SENT/DEAL + 模拟持仓 + 当日去重，"
+                  "同时清今日选股记录；BLOCKED 诊断默认保留。",
+                  "python smalltools/pick/pick_reset.py --apply --qmt", "pick/pick_reset.py",
+                  ["--apply", "--qmt"], "今日台账回到基线；备份在 tmp/pick_reset_<时间>/。",
+                  "generic", confirm=True),
+        ],
+    },
+]
+
+
+# ═══════════════ 结果解读：把 stdout 变成几句人话 ═══════════════
+def _json_obj(text):
+    i, j = text.find("{"), text.rfind("}")
+    if i < 0 or j <= i:
+        return None
+    try:
+        return json.loads(text[i:j + 1])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _auto_file(name):
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cands = [os.path.join(here, "data", name),
+             os.path.join(py_runner.data_dir() or "", name)]
+    for p in cands:
+        if os.path.isfile(p):
+            return p
+    return cands[0]
+
+
+def interpret(step, text, code):
+    """→ (结论行列表, 颜色)。只做提取与口径说明，不改任何数据。"""
+    kind = step.get("analysis") or "generic"
+    if code not in (0, None):
+        tail = [x for x in (text or "").splitlines() if x.strip()][-3:]
+        return ["❌ 执行失败（exit=%s）" % code] + tail, _BAD
+    out = []
+    if kind == "daemon":
+        body = text or ""
+        stopped = re.findall(r"^🔴\s+(\w+)", body, re.M)
+        running = re.findall(r"^🟢\s+(\w+)", body, re.M)
+        out.append("守护状态：运行中 %d 个，停止 %d 个。" % (len(running), len(stopped)))
+        if stopped:
+            out.append("停止：%s。请在系统终端执行 "
+                       "`python smalltools/daemon/daemon_ctl.py restart all`"
+                       "（IDE 沙箱派生子进程会被拦，报 exit=5）。" % "、".join(stopped))
+        else:
+            out.append("✅ 5 个守护齐全，选股/推送链路可用。")
+    elif kind == "preflight":
+        good = len(re.findall(r"✅", text or ""))
+        bad = [x.strip() for x in (text or "").splitlines() if "❌" in x]
+        out.append("预检通过 %d 项，阻塞 %d 项。" % (good, len(bad)))
+        out.extend("· " + x for x in bad[:6])
+        out.append("全部通过才可推单；有阻塞项按上面提示处理。")
+    elif kind == "qmt_status":
+        d = _json_obj(text or "") or {}
+        hb = d.get("heartbeat") or {}
+        fills = d.get("fills") or {}
+        orders = d.get("orders") or {}
+        meta = d.get("meta_export") or {}
+        out.append("数据源档位：%s%s" % (d.get("data_source") or "?",
+                   "（周末备份模式）" if d.get("weekend_backup") else ""))
+        age = hb.get("age_sec")
+        out.append("心跳：live=%s sim=%s age=%ss，超过 30s 的新单会 BLOCKED。"
+                   % (hb.get("live"), hb.get("sim"), age))
+        if isinstance(age, (int, float)) and age > 300:
+            out.append("⚠ 心跳已陈旧 %.1f 小时：QMT 策略大概率没在跑，先恢复策略再推单。"
+                       % (age / 3600.0))
+        out.append("成交回执：%s；未消费订单：%s 条。"
+                   % (fills.get("counts") or {}, len(orders.get("rows") or [])))
+        out.append("回执是 fills.json 滚动最近 500 条，不全是今天的；"
+                   "要按日看请用「强制推单 → 成交对账」。")
+        if meta.get("stale"):
+            out.append("⚠ 元数据导出陈旧：%s" % (meta.get("recommend") or "需在 QMT 重新运行策略"))
+        out.append("完整明细在下方原始输出；这里只提炼最影响下单的四项。")
+    elif kind == "picks":
+        pass  # 本地动作已经写好结论
+    elif kind == "jobs":
+        pass
+    elif kind == "joblog":
+        pass
+    elif kind == "force":
+        blocked = len(re.findall(r"BLOCKED", text or ""))
+        sent = len(re.findall(r"\bSENT\b", text or ""))
+        deal = len(re.findall(r"\bDEAL\b", text or ""))
+        out.append("本次输出：SENT %d / DEAL %d / BLOCKED %d。" % (sent, deal, blocked))
+        if blocked:
+            out.append("⚠ BLOCKED 的原因是 token 超过 30s 失效；"
+                       "用「推单 + 保活 300 秒」或先做「心跳续期」。")
+        if sent or deal:
+            out.append("✅ QMT 已接收报单；是否成交以「成交对账」结果为准，SENT ≠ 成交。")
+        if not (blocked or sent or deal):
+            out.append("没有报单回执：确认 orders.json 有未消费单、QMT 模型在运行。")
+    elif kind == "audit":
+        stages = collections.Counter()
+        for line in (text or "").splitlines():
+            for k in ("成交", "已报未成交", "已下发未执行", "待下发"):
+                if k in line:
+                    stages[k] += 1
+        out.append("阶段统计：%s。" % (dict(stages) or "未识别到订单阶段"))
+        out.append("「已报未成交」正常；长时间停在「已下发未执行」说明 QMT 轮询没读到单。")
+    elif kind == "gateway":
+        if "❌" in (text or ""):
+            out.append("⚠ 网关自检有失败项，先看下方原始输出。")
+        else:
+            out.append("✅ 网关自检通过。paper 模式不会真下单；真单需 TRADE_LIVE=1。")
+    else:
+        lines = [x for x in (text or "").splitlines() if x.strip()]
+        warn = [x for x in lines if x.strip().startswith(("⚠", "❌", "[warn]"))]
+        out.append("命令执行完成，输出 %d 行。" % len(lines))
+        out.extend("· " + x.strip()[:120] for x in warn[:4])
+        if not warn:
+            out.append("没有发现告警；细节在下方原始输出。")
+    return out or ["命令已执行，无输出。"], _OK
+
+
+# ═══════════════ 执行器 + 结果面板 ═══════════════
+class _ResultRunner(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.step = None
+        self.proc = None
+        self.queue = []
+        self.status = QLabel("选一个步骤，点「▶ 执行」；结果会自动解读。")
+        self.status.setStyleSheet("color:#666;")
+        self.status.setWordWrap(True)
+        self.conclusion = QPlainTextEdit()
+        self.conclusion.setReadOnly(True)
+        self.conclusion.setMaximumHeight(190)
+        self.conclusion.setPlaceholderText("结果解读会显示在这里")
+        self.raw = QPlainTextEdit()
+        self.raw.setReadOnly(True)
+        self.raw.setMaximumBlockCount(4000)
+        self.raw.setPlaceholderText("原始输出（折叠）")
+        f = QFont("Consolas")
+        f.setPointSize(9)
+        self.raw.setFont(f)
+        self.raw.hide()
+        self.toggle = QToolButton()
+        self.toggle.setText("展开原始输出 ▾")
+        self.toggle.setCheckable(True)
+        self.toggle.toggled.connect(self.raw.setVisible)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(2, 2, 2, 2)
+        v.addWidget(self.status)
+        v.addWidget(self.conclusion)
+        h = QHBoxLayout()
+        h.addWidget(self.toggle)
+        h.addStretch(1)
+        b = QPushButton("复制解读")
+        b.clicked.connect(lambda: QApplication.clipboard().setText(self.conclusion.toPlainText()))
+        h.addWidget(b)
+        v.addLayout(h)
+        v.addWidget(self.raw, 1)
+
+    def run(self, step):
+        self.step = step
+        self.raw.clear()
+        self.conclusion.clear()
+        if step.get("local"):
+            self._local(step)
+            return
+        st = py_runner.smalltools_dir()
+        py = py_runner.python_exe()
+        if not st or not py:
+            self.status.setText("需要 smalltools 目录 + python 解释器")
+            return
+        path = os.path.join(st, step["script"])
+        if not os.path.isfile(path):
+            self.status.setText("未找到脚本 %s" % path)
+            return
+        full = ("python smalltools/%s %s" % (step["script"], " ".join(step["args"]))).rstrip()
+        self.raw.appendPlainText("$ " + full)
+        self.status.setText("⏳ 运行中：%s" % step["title"])
+        self.proc = QProcess(self)
+        self.proc.setWorkingDirectory(st)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        py_runner.hide_qprocess_window(self.proc)
+        penv = QProcessEnvironment.systemEnvironment()
+        for k, val in py_runner.make_env().items():
+            penv.insert(k, val)
+        self.proc.setProcessEnvironment(penv)
+        self.proc.readyReadStandardOutput.connect(self._on_out)
+        self.proc.finished.connect(self._on_done)
+        self.proc.start(py, [path] + list(step["args"]))
+
+    def _on_out(self):
+        if not self.proc:
+            return
+        raw = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
+        for line in raw.splitlines():
+            if line.strip():
+                self.raw.appendPlainText(line.rstrip())
+        self.raw.verticalScrollBar().setValue(self.raw.verticalScrollBar().maximum())
+
+    def _on_done(self, code, _st):
+        text = self.raw.toPlainText()
+        lines, color = interpret(self.step or {}, text, code)
+        self.conclusion.setPlainText("\n".join(lines))
+        self.conclusion.setStyleSheet("color:%s;" % color.name())
+        self.status.setText(("✅ 完成 exit=%s" % code) if code == 0 else ("❌ 失败 exit=%s" % code))
+        self.status.setStyleSheet("color:%s;" % color.name())
+
+    # ── 本地读取类步骤（不起子进程，结论即结果） ──
+    def _local(self, step):
+        what = step["local"]
+        lines, color = [], _OK
+        try:
+            if what == "picks":
+                p = os.path.join(py_runner.data_dir() or "", "push_latest.json")
+                d = json.load(open(p, encoding="utf-8"))
+                items = (d.get("items") or {}).get("picks") or {}
+                rows = items.get("rows") or []
+                lines.append("推送包生成：%s ｜ 数据截止 %s ｜ 候选 %d 只"
+                             % (d.get("generated_at"), d.get("asof"), len(rows)))
+                for r in rows[:10]:
+                    lines.append("· %s %s ｜ %s ｜ 入选价 %s"
+                                 % (r[0], r[1], r[4] if len(r) > 4 else "", r[10] if len(r) > 10 else ""))
+                lines.append("解读：这是 APK「PC 精选」看到的同一份候选；入选价是记录价，不等于成交价。")
+            elif what == "jobs":
+                p = _auto_file("auto_jobs.json")
+                d = json.load(open(p, encoding="utf-8"))
+                jobs = d.get("jobs") or []
+                on = [j for j in jobs if j.get("enabled")]
+                lines.append("任务 %d 个，启用 %d 个 ｜ %s" % (len(jobs), len(on), p))
+                c = collections.Counter(j.get("template") for j in jobs)
+                lines.append("模板分布：%s" % dict(c))
+                lines.append("解读：引擎默认 paper + dry_run，不会自动下真单；"
+                             "「今日/累计」是触发次数，不是成交笔数。")
+            elif what == "joblog":
+                p = _auto_file("auto_jobs_log.jsonl")
+                rows = [json.loads(x) for x in open(p, encoding="utf-8") if x.strip()][-10:]
+                for r in reversed(rows):
+                    lines.append("· %s %s %s → %s" % (r.get("ts", ""), r.get("name", ""),
+                                                       r.get("action", ""), r.get("result", "")))
+                lines.append("解读：filled 在 paper 下是模拟成交；真实下单请到「成交对账」看 SENT/DEAL。")
+            elif what == "advanced_trade":
+                self._goto_advanced("完整任务管理")
+                lines.append("已切到高级区「完整任务管理」。")
+        except Exception as e:  # noqa: BLE001
+            lines, color = ["❌ 本地读取失败：%s" % e], _BAD
+        self.conclusion.setPlainText("\n".join(lines))
+        self.conclusion.setStyleSheet("color:%s;" % color.name())
+        self.status.setText("✅ 本地读取完成（未执行命令）")
+        self.status.setStyleSheet("color:%s;" % color.name())
+
+    def _goto_advanced(self, title):
+        tabs = getattr(self, "goto_advanced", None)
+        if not tabs:
+            return
+        tabs.setVisible(True)
+        owner = tabs.parentWidget()
+        if owner and hasattr(owner, "adv_toggle"):
+            owner.adv_toggle.setChecked(True)
+        for i in range(tabs.count()):
+            if tabs.tabText(i) == title:
+                tabs.setCurrentIndex(i)
+
+
+class TradeOpsTab(QWidget):
+    """一个页面讲清「什么时候用 → 点哪里 → 执行什么命令 → 结果怎么读」。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.cur_scene = SCENARIOS[0]
+        self.step_btns = []
+        v = QVBoxLayout(self)
+        v.setContentsMargins(6, 6, 6, 6)
+        head = QLabel("交易与运维 — 按场景操作")
+        head.setStyleSheet("font-weight:bold; font-size:15px;")
+        v.addWidget(head)
+        self.intro = QLabel()
+        self.intro.setWordWrap(True)
+        self.intro.setStyleSheet("color:#555;")
+        v.addWidget(self.intro)
+        chips = QHBoxLayout()
+        for s in SCENARIOS:
+            b = QPushButton(s["title"])
+            b.setCheckable(True)
+            b.clicked.connect(lambda _c, key=s["key"]: self.select_scene(key))
+            chips.addWidget(b)
+            setattr(self, "_chip_" + s["key"], b)
+        chips.addStretch(1)
+        v.addLayout(chips)
+
+        body = QHBoxLayout()
+        self.step_area = QScrollArea()
+        self.step_area.setWidgetResizable(True)
+        self.step_area.setMinimumWidth(430)
+        self.step_host = QWidget()
+        self.step_layout = QVBoxLayout(self.step_host)
+        self.step_layout.setContentsMargins(2, 2, 2, 2)
+        self.step_area.setWidget(self.step_host)
+        body.addWidget(self.step_area, 1)
+        self.runner = _ResultRunner()
+        self.runner.setMinimumWidth(520)
+        body.addWidget(self.runner, 1)
+        v.addLayout(body, 1)
+
+        self.adv_toggle = QToolButton()
+        self.adv_toggle.setText("高级：完整任务管理 / 全部命令 ▾")
+        self.adv_toggle.setCheckable(True)
+        v.addWidget(self.adv_toggle)
+        self.advanced = QTabWidget()
+        self.advanced.setVisible(False)
+        self.adv_toggle.toggled.connect(self.advanced.setVisible)
+        self.advanced.addTab(LazyTab(lambda: __import__(
+            "ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
+            "完整任务管理"), "完整任务管理")
+        from ui.gui.ops_tab import TerminalPanel
+        self.advanced.addTab(LazyTab(lambda: TerminalPanel(), "全部命令"), "全部命令")
+        v.addWidget(self.advanced, 1)
+        self.runner.goto_advanced = self.advanced
+
+        self.select_scene("daily")
+
+    def select_scene(self, key):
+        scene = next((s for s in SCENARIOS if s["key"] == key), SCENARIOS[0])
+        self.cur_scene = scene
+        for s in SCENARIOS:
+            getattr(self, "_chip_" + s["key"]).setChecked(s["key"] == key)
+        self.intro.setText("适用：%s\n%s" % (scene["when"], scene["intro"]))
+        while self.step_layout.count():
+            it = self.step_layout.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for i, step in enumerate(scene["steps"], 1):
+            self.step_layout.addWidget(self._card(i, step))
+        self.step_layout.addStretch(1)
+
+    def _card(self, idx, step):
+        card = QFrame()
+        card.setFrameShape(QFrame.StyledPanel)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(8, 6, 8, 6)
+        title = QLabel("%d. %s" % (idx, step["title"]))
+        title.setStyleSheet("font-weight:bold;")
+        title.setWordWrap(True)
+        lay.addWidget(title)
+        why = QLabel(step["why"])
+        why.setWordWrap(True)
+        why.setStyleSheet("color:#555;")
+        lay.addWidget(why)
+        cmd = QLabel(step["cmd"])
+        cmd.setWordWrap(True)
+        cmd.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        f = QFont("Consolas")
+        f.setPointSize(8)
+        cmd.setFont(f)
+        cmd.setStyleSheet("background:#F3F4F6; padding:3px;")
+        lay.addWidget(cmd)
+        exp = QLabel("预期：" + step["expect"])
+        exp.setWordWrap(True)
+        exp.setStyleSheet("color:#1B5E20;")
+        lay.addWidget(exp)
+        row = QHBoxLayout()
+        b = QPushButton("▶ 执行")
+        b.clicked.connect(lambda: self._run(step))
+        row.addWidget(b)
+        c = QPushButton("复制命令")
+        c.clicked.connect(lambda: QApplication.clipboard().setText(step["cmd"]))
+        row.addWidget(c)
+        row.addStretch(1)
+        lay.addLayout(row)
+        return card
+
+    def _run(self, step):
+        if step.get("confirm"):
+            from PyQt5.QtWidgets import QMessageBox
+            r = QMessageBox.question(self, "确认执行", step["title"] + "\n\n" + step["why"]
+                                     + "\n\n该操作会改数据，执行前会自动备份。确定继续？")
+            if r != QMessageBox.Yes:
+                return
+        self.runner.run(step)
