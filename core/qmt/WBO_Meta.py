@@ -1,4 +1,17 @@
 # coding:utf-8
+# ===== WBO_Meta 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
+# 版本    : v20261209a
+# 规模    : 562 行 / 14 个顶层函数
+# 角色    : 纯数据策略（与 WBO.py 下单实例分离，META_POLL_SEC=600s 一轮）
+# 产出    : meta_full_export.json（API 探测 + 合约/持仓/指数全量）、cb_export.json（可转债）
+# 部署说明: D:/QMT/python/WBO_Meta.py 是 base64 密文（磁盘实际名 WBO_META.py，单行），
+#           **不能在里面加注释**；版本信息在伴随文件
+#           WBO_Meta.version.json + WBO_Meta.sha256（记录密文 sha256/mtime/来源 commit）。
+#           2026-12-09 核查：D 盘密文 sha256:1f156d42… / 39006 字节 / mtime 2026-12-07 23:22，
+#           明文最后保存 2026-12-07 02:13 → 密文晚于明文，但密文无法反推版本；
+#           改过本文件就必须重新加密部署，否则 QMT 跑的还是旧版。
+# 生成    : python smalltools/qmt/qmt_wbo_version.py --write
+# ===============================================================
 """QMT 独立数据策略 WBO_Meta（2026-12-06，手册 §13.6）。
 
 ## 为什么单独一个策略文件
@@ -560,3 +573,6 @@ def handlebar(ContextInfo):
         print('[StockAnalysis][WBO_META][心跳] handlebar 被调用 @%s（续跑驱动，600s 节流）'
               % time.strftime('%Y-%m-%d %H:%M:%S'))
     meta_poll(ContextInfo)
+
+
+# ===== END OF WBO_Meta v20261209a =====

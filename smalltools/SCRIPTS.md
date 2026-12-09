@@ -707,11 +707,15 @@ python year_backtest.py > out_year.txt
 - ⚠ 未改：`rank>5` 排序修正（rank 是归档表跨段累加行序，不是段内分数排名，直接反转截断会搞错口径，需先做段内隔离实验）。
 ## 2026-11-08：板块资金流强度三条腿（强度/持续性/背离）
 
-- `smalltools/qmt/qmt_wbo_version.py`（新，2026-12-09）：**QMT WBO 版本台账**。
-  `D:/QMT/python/WBO.py` 是单行 base64 密文（QMT 加密），**不能加注释**；本脚本把版本信息写到伴随文件：
-  `WBO.version.json`（密文 sha256/字节/mtime/来源 commit + 最近 20 条历史）、
-  `WBO.sha256`（可 `sha256sum -c`）、`WBO_versions/`（每次部署前密文副本，文件名带时间 + sha8）。
-  默认只打印比对；`--write` 落盘 + 备份。明文 `core/qmt/WBO.py` 行头另有「WBO 版本台账」注释块。
+- `smalltools/qmt/qmt_wbo_version.py`（新，2026-12-09）：**QMT WBO 双策略版本台账**。
+  `D:/QMT/python/WBO.py`、`D:/QMT/python/WBO_Meta.py` 都是单行 base64 密文（QMT 加密，磁盘名 `WBO_META.py`），
+  **不能加注释**；本脚本把版本信息写到伴随文件：每个目标一套
+  `<名>.version.json`（密文 sha256/字节/mtime/来源 commit + 最近 20 条历史）、
+  `<名>.sha256`（可 `sha256sum -c`）、`WBO_versions/`（每次部署前密文副本，文件名 `<名>_时间_sha8.py`）。
+  默认只打印比对；`--write` 落盘 + 备份；`--only WBO_Meta` 只处理单个目标。
+  明文 `core/qmt/WBO.py` / `core/qmt/WBO_Meta.py` 行头各有「版本台账」注释块（尾部带 END 标记）。
+  当前指纹：WBO 密文 `a16d726c…`/86446B/2026-12-07 23:21 ↔ 明文 `97b38117…`（1426 行/24 函数）；
+  WBO_Meta 密文 `1f156d42…`/39006B/2026-12-07 23:22 ↔ 明文（578 行/14 函数）。
   2026-12-09 实测：D 盘密文 sha256 a16d726c… / mtime 12-07 23:21，明文 1427 行 / 24 函数 → **D 盘是旧版**
   （缺 `_export_auction`/`_export_contract_meta`/`_block_alert`/`_brief`/`_ci_call`）。
 - `smalltools/sector/sector_pool.py`（新，2026-12-09）：**板块池构建（PC 主算）**，与 APK
