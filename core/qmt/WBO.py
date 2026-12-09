@@ -579,7 +579,7 @@ def _export_auction(ContextInfo):
 def init(ContextInfo):
     # 版本横幅：日志里没有这一行 = QMT 里跑的还是旧代码。
     # 处理：QMT 模型编辑器 Ctrl+A 粘贴最新 core/qmt/WBO.py → 重新编译 → 在「模型交易」运行。
-    print('[StockAnalysis][WBO_BUILD] v20261207b | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
+    print('[StockAnalysis][WBO_BUILD] v20261209a | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)

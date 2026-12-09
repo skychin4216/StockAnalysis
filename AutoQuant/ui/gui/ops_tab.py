@@ -600,10 +600,10 @@ QMT_COMMANDS = [
          ("--clear-request", ["--clear-request"], "回到 pool_export 默认票池"),
      ]},
     {"group": "⑥ 部署与源码", "label": "复制 WBO 源码", "script": None, "action": "copy_wbo",
-     "desc": "把 core/qmt/WBO.py（唯一下单实例，banner v20261207a）复制到剪贴板 → QMT 模型编辑器 Ctrl+A/Ctrl/V → 重新运行。只改 PC 源码不会生效；策略 print 只在 XtClient_FormulaOutput_*.log。",
+     "desc": "把 core/qmt/WBO.py（唯一下单实例，banner v20261209a）复制到剪贴板 → QMT 模型编辑器 Ctrl+A/Ctrl/V → 重新运行。只改 PC 源码不会生效；策略 print 只在 XtClient_FormulaOutput_*.log。",
      "funcs": [("复制到剪贴板", [], "QMT 模型交易界面须只保留唯一一个 WBO 实例")]},
     {"group": "⑥ 部署与源码", "label": "复制 WBO_Meta 源码", "script": None, "action": "copy_wbo_meta",
-     "desc": "把独立数据策略 core/qmt/WBO_Meta.py（banner v20261207a）复制到剪贴板 → QMT 新建第二个模型运行。"
+     "desc": "把独立数据策略 core/qmt/WBO_Meta.py（banner v20261209a）复制到剪贴板 → QMT 新建第二个模型运行。"
              "此版实测第二个独立模型连 handlebar 都不触发，改为 init() 内同步首导出（banner 出现即写盘）"
              "+ handlebar 600s 续跑，否则 META_FULL_EXPORT 恒为 0；"
              "只导出 meta_full_export.json / cb_export.json，不下单。",
@@ -696,10 +696,10 @@ class QmtPanel(_DropdownPanel):
                                  % (mode, p))
 
     def copy_wbo(self):
-        self._copy_qmt_file("WBO.py", "v20261207a")
+        self._copy_qmt_file("WBO.py", "v20261209a")
 
     def copy_wbo_meta(self):
-        self._copy_qmt_file("WBO_Meta.py", "v20261207a")
+        self._copy_qmt_file("WBO_Meta.py", "v20261209a")
 
     def _copy_qmt_file(self, name, banner):
         p = os.path.join(py_runner.repo_root() or "", "core", "qmt", name)
@@ -725,7 +725,7 @@ class QmtPanel(_DropdownPanel):
                 self.log.appendPlainText("纯数据策略：请在「模型交易」新建第二个模型运行，"
                                         "只导出 meta_full_export.json / cb_export.json，不下单；"
                                         "主 WBO 仍必须是唯一下单实例。")
-                self.log.appendPlainText("v20261207a 修复：实测第二个独立模型连 handlebar 都不触发，"
+                self.log.appendPlainText("v20261209a 修复：实测第二个独立模型连 handlebar 都不触发，"
                                         "改为 init() 内同步首导出（banner 出现即写文件）+ handlebar 600s 续跑；"
                                         "必须重新粘贴并重新运行，否则 META_FULL_EXPORT 恒为 0。")
             else:
