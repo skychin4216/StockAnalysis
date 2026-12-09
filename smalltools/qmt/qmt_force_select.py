@@ -68,6 +68,7 @@ AUCTION_REQ = os.path.join(BR, 'auction_request.json')
 AUCTION_SNAP = os.path.join(BR, 'auction_snapshot.json')
 LEADERS = os.path.join(BR, 'auction_leaders.json')
 HEARTBEAT = os.path.join(BR, 'live_heartbeat.json')
+CODE_NAMES = os.path.join(ROOT, 'data', '_code_names.json')
 QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
 # 真实 `PYTHON PASSORDER` 写在另一份日志里，只看 FormulaOutput 会误报「报单 0 次」。
 QMT_TRADE_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_Formula_*.log'
@@ -382,9 +383,53 @@ def picks_from_push():
     return out
 
 
+def attach_names(rows):
+    """给竞价榜补股票名称（2026-12-09）。
+
+    `auction_leader.score_quotes(..., enrich=False)` 为了快不带 name，导致 QMT 强制选择页
+    显示成 `300300 sz300300 gap...`。这里只用 data/_code_names.json（1713 只）查表，
+    缺的再走一次实时行情补；名称仅用于展示/订单备注，不参与任何打分与闸门。
+    """
+    try:
+        names = json.load(open(CODE_NAMES, encoding='utf-8')) or {}
+    except Exception:  # noqa: BLE001
+        names = {}
+    rows = rows or []
+    missing = []
+    for r in rows:
+        bare = re.sub(r'^(sh|sz|bj)', '', str(r.get('code') or ''), flags=re.I)
+        if not bare:
+            continue
+        # score_quotes(enrich=False) 会把 name 直接填成裸码（如 300300），
+        # 这既是 QMT 页「300300 sz300300」的来源，也必须与空名一样重查。
+        nm0 = str(r.get('name') or '').strip()
+        if nm0 and nm0 != bare:
+            continue
+        nm = names.get(bare) or ''
+        if nm:
+            r['name'] = nm
+        else:
+            missing.append(str(r.get('code')))
+    if missing:
+        try:
+            from market.rt_quote import rt_quote
+            q = rt_quote(sorted(set(missing))) or {}
+            by_bare = {re.sub(r'^(sh|sz|bj)', '', k, flags=re.I).lower(): (v or {}).get('name')
+                       for k, v in q.items()}
+            for r in rows:
+                bare = re.sub(r'^(sh|sz|bj)', '', str(r.get('code') or ''), flags=re.I)
+                nm0 = str(r.get('name') or '').strip()
+                if not bare or (nm0 and nm0 != bare):
+                    continue
+                r['name'] = by_bare.get(bare.lower()) or nm0
+        except Exception:  # noqa: BLE001
+            pass
+    return rows
+
+
 def picks_from_leaders(doc):
     out = []
-    for r in (doc.get('leaders') or []):
+    for r in attach_names(doc.get('leaders') or []):
         out.append({'name': r.get('name') or '', 'code': r.get('code') or '',
                     'period': '竞价龙头', 'price': float(r.get('auction_price') or 0),
                     'src': 'auction_leader', 'asof': doc.get('asof')})
@@ -546,6 +591,7 @@ def leaders(top=10, force=False):
     except Exception as e:
         print('[leaders] 打分失败：%s' % e)
         rows = []
+    rows = attach_names(rows)
     doc = {'asof': snap.asof, 'source': snap.source,
            'capabilities': snap.capabilities, 'degraded': snap.degraded,
            'errors': snap.errors, 'generated_at': time.strftime('%Y-%m-%d %H:%M:%S'),

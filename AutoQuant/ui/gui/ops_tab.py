@@ -24,11 +24,11 @@ import json
 import os
 import shlex
 
-from PyQt5.QtCore import QProcess, QProcessEnvironment
+from PyQt5.QtCore import QProcess, QProcessEnvironment, QSignalBlocker
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit,
-                             QMessageBox, QPlainTextEdit, QPushButton, QSpinBox,
-                             QTabWidget, QVBoxLayout, QWidget)
+                             QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox,
+                             QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
 
@@ -77,6 +77,23 @@ class _Runner(QWidget):
         if tip:
             b.setToolTip(tip)
         b.clicked.connect(slot)
+        lay.addWidget(b)
+        return b
+
+    def _mk_more(self, lay, items, text="更多 ▾"):
+        """低频命令收进「更多」菜单（2026-12-09）： kept 常用按钮直接可见，其余按需展开。"""
+        b = QToolButton()
+        b.setText(text)
+        b.setPopupMode(QToolButton.InstantPopup)
+        m = QMenu(b)
+        for item in items:
+            label, slot = item[0], item[1]
+            tip = item[2] if len(item) > 2 else ""
+            act = m.addAction(label)
+            act.triggered.connect(slot)
+            if tip:
+                act.setToolTip(tip)
+        b.setMenu(m)
         lay.addWidget(b)
         return b
 
@@ -135,26 +152,27 @@ class KlinePanel(_Runner):
         lay = QHBoxLayout()
         self._mk_btn(lay, "🔍 体检（不写盘）",
                      lambda: self.run("kline/kline_rebuild.py", ["--audit"], "体检"))
-        # 2026-12-06：动态基础池（周更 Top500 + 滞回 buffer）+ 按年 K 线分片推送
-        self._mk_btn(lay, "🔄 重建基础池500(滞回)",
-                     lambda: self.run("screen/midcap_dynamic.py",
-                                      ["--top", "500", "--buffer", "50"], "动态基础池"),
-                     "只取本机有 K 线的活跃 Top500，保留 450~550 名旧票，写回 PC/APK 两份")
-        self._mk_btn(lay, "📦 K线按年推送",
-                     lambda: self.run("push/push_kline_years.py",
-                                      ["--push", "--years", "2024,2025,2026"], "按年推送"),
-                     "adb push 近 3 年分片到手机 files/push/kline/")
-        self._mk_btn(lay, "📋 高息缺口清单",
-                     lambda: self.run("kline/kline_expand_highdiv.py", ["--list"], "高息缺口"))
-        self._mk_btn(lay, "⬇ 高息抓取 + 重建",
-                     lambda: self.run("kline/kline_expand_highdiv.py",
-                                      ["--fetch", "--build", "--limit", "300"],
-                                      "高息池补全"),
-                     "抓 raw 缓存后重建并写回 store，约 3~8 分钟")
-        self._mk_btn(lay, "🔧 重建全部受影响票",
-                     lambda: self.run("kline/kline_rebuild.py", ["--all-affected", "--apply"],
-                                      "重建受影响票"),
-                     "会写回 data/kline_store.json")
+        # 2026-12-09：低频重建/推送收进「更多」，首屏只留高频三项。
+        self._mk_more(lay, [
+            ("🔄 重建基础池500(滞回)",
+             lambda: self.run("screen/midcap_dynamic.py",
+                              ["--top", "500", "--buffer", "50"], "动态基础池"),
+             "只取本机有 K 线的活跃 Top500，保留 450~550 名旧票，写回 PC/APK 两份"),
+            ("📦 K线按年推送",
+             lambda: self.run("push/push_kline_years.py",
+                              ["--push", "--years", "2024,2025,2026"], "按年推送"),
+             "adb push 近 3 年分片到手机 files/push/kline/"),
+            ("📋 高息缺口清单",
+             lambda: self.run("kline/kline_expand_highdiv.py", ["--list"], "高息缺口")),
+            ("⬇ 高息抓取 + 重建",
+             lambda: self.run("kline/kline_expand_highdiv.py",
+                              ["--fetch", "--build", "--limit", "300"], "高息池补全"),
+             "抓 raw 缓存后重建并写回 store，约 3~8 分钟"),
+            ("🔧 重建全部受影响票",
+             lambda: self.run("kline/kline_rebuild.py", ["--all-affected", "--apply"],
+                              "重建受影响票"),
+             "会写回 data/kline_store.json"),
+        ])
         lay.addWidget(QLabel("指定票"))
         self.codes_edit = QLineEdit()
         self.codes_edit.setPlaceholderText("sh600188 sh601225（空格分隔）")
@@ -205,21 +223,23 @@ class CloudPanel(_Runner):
         self._mk_btn(lay, "⬆ 上传精选推送包",
                      lambda: self.run("push/push_bundle.py", ["--upload"], "上传 push_latest"),
                      "push_latest.json + 结构化表格，APK 消费这份")
-        self._mk_btn(lay, "⬆ 上传拟合参数",
-                     lambda: self.run("cloud/cloud_upload_params.py", [], "上传参数"))
-        self._mk_btn(lay, "⬆ 上传行情库(COS)",
-                     lambda: self.run("cloud/cloud_upload_db.py", [], "上传 market_data.db"),
-                     "170MB，慢；能用 USB 直推就用右边那个")
         self._mk_btn(lay, "🔌 USB 直推行情库",
                      lambda: self.run("tools/push_bigfile.py", ["db"], "adb push 行情库"),
                      "adb push 到 APK 私有目录，最快")
-        self._mk_btn(lay, "📋 push 清单",
-                     lambda: self.run("tools/push_bigfile.py", ["list"], "push 清单"))
-        self._mk_btn(lay, "⬇ 拉手机上传包",
-                     lambda: self.run("cloud/cloud_download.py", ["--max", "1", "--merge"],
-                                      "下载手机上传包"))
-        self._mk_btn(lay, "⬇ 下载参数回流",
-                     lambda: self.run("cloud/cloud_download.py", ["--params"], "下载参数"))
+        self._mk_more(lay, [
+            ("⬆ 上传拟合参数",
+             lambda: self.run("cloud/cloud_upload_params.py", [], "上传参数")),
+            ("⬆ 上传行情库(COS)",
+             lambda: self.run("cloud/cloud_upload_db.py", [], "上传 market_data.db"),
+             "170MB，慢；能用 USB 直推就用上面那个"),
+            ("📋 push 清单",
+             lambda: self.run("tools/push_bigfile.py", ["list"], "push 清单")),
+            ("⬇ 拉手机上传包",
+             lambda: self.run("cloud/cloud_download.py", ["--max", "1", "--merge"],
+                              "下载手机上传包")),
+            ("⬇ 下载参数回流",
+             lambda: self.run("cloud/cloud_download.py", ["--params"], "下载参数")),
+        ])
         return lay
 
 
@@ -245,11 +265,6 @@ class IntelPanel(_Runner):
                      "查 event_library.json 在该日生效的宏观事件")
         self._mk_btn(lay, "🧹 新闻池 drain",
                      lambda: self.run("news/offhour_watch.py", ["--drain"], "消费新闻池"))
-        self._mk_btn(lay, "📄 外部资料扫描",
-                     lambda: self.run("tools/refer_docs_watch.py", [], "扫描 refer_docs"),
-                     "扫 E:\\Android\\refer_docs 有无新文档")
-        self._mk_btn(lay, "📚 资料台账",
-                     lambda: self.run("tools/refer_docs_watch.py", ["--list"], "台账"))
         lay.addWidget(QLabel("留档"))
         self.links_spin = QSpinBox()
         self.links_spin.setRange(5, 200)
@@ -259,6 +274,13 @@ class IntelPanel(_Runner):
         self._mk_btn(lay, "🔗 新闻留档",
                      lambda: self.run("news/news_watch.py",
                                       ["--links", str(self.links_spin.value())], "新闻留档"))
+        self._mk_more(lay, [
+            ("📄 外部资料扫描",
+             lambda: self.run("tools/refer_docs_watch.py", [], "扫描 refer_docs"),
+             "扫 E:\\Android\\refer_docs 有无新文档"),
+            ("📚 资料台账",
+             lambda: self.run("tools/refer_docs_watch.py", ["--list"], "台账")),
+        ])
         return lay
 
     def _run_events(self):
@@ -294,7 +316,7 @@ class _DropdownPanel(_Runner):
     子类只需提供 COMMANDS（命令表，单一事实源）与可选的 action 方法。
     """
     COMMANDS = ()
-    DETAIL_H = 115
+    DETAIL_MAX_H = 420          # 2026-12-09：按功能条数自适应，兼顾窗口总高不出现外层滚动
 
     def __init__(self, parent=None):
         self.group_combo = None
@@ -307,31 +329,39 @@ class _DropdownPanel(_Runner):
         self._fill_groups()
 
     def _build_bar(self):
+        """两行布局：类别/命令/功能各占足够宽度，参数独占一行；功能清单整屏可见。"""
         v = QVBoxLayout()
         row = QHBoxLayout()
         row.addWidget(QLabel("类别"))
         self.group_combo = QComboBox()
-        self.group_combo.setMaximumWidth(150)
+        self.group_combo.setMaximumWidth(170)
+        self.group_combo.view().setMinimumWidth(340)
         row.addWidget(self.group_combo)
         row.addWidget(QLabel("命令"))
         self.cmd_combo = QComboBox()
-        self.cmd_combo.setMinimumWidth(230)
-        row.addWidget(self.cmd_combo)
+        self.cmd_combo.setMinimumWidth(420)
+        self.cmd_combo.view().setMinimumWidth(620)
+        row.addWidget(self.cmd_combo, 1)
         row.addWidget(QLabel("功能"))
         self.func_combo = QComboBox()
-        self.func_combo.setMinimumWidth(190)
-        row.addWidget(self.func_combo)
-        row.addWidget(QLabel("参数"))
+        self.func_combo.setMinimumWidth(340)
+        self.func_combo.view().setMinimumWidth(620)
+        row.addWidget(self.func_combo, 1)
+        v.addLayout(row)
+
+        row2 = QHBoxLayout()
+        row2.addWidget(QLabel("参数"))
         self.args_edit = QLineEdit()
         self.args_edit.setPlaceholderText("可直接编辑参数后再执行")
-        row.addWidget(self.args_edit, 1)
-        self._mk_btn(row, "▶ 执行", self._exec)
-        self._mk_btn(row, "⧉ 复制", self._copy)
-        v.addLayout(row)
+        row2.addWidget(self.args_edit, 1)
+        self._mk_btn(row2, "▶ 执行", self._exec)
+        self._mk_btn(row2, "⧉ 复制", self._copy)
+        v.addLayout(row2)
 
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
-        self.detail.setMaximumHeight(self.DETAIL_H)
+        self.detail.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.detail.setFixedHeight(self.DETAIL_MAX_H)
         self.detail.setPlaceholderText("选中命令后，这里列出它有哪些功能")
         v.addWidget(self.detail)
 
@@ -382,6 +412,10 @@ class _DropdownPanel(_Runner):
         for name, _args, tip in c["funcs"]:
             lines.append("  · %s — %s" % (name, tip))
         self.detail.setPlainText("\n".join(lines))
+        # 高度随功能条数自适应：选中命令后一眼看完全部功能，不再被 115px 逼出滚动条。
+        # 不用 document().size() —— 未 show 时宽度为 0，会算出 84px 的假高度。
+        nlines = len(lines) + len(c.get("desc") or "") // 90
+        self.detail.setFixedHeight(max(100, min(self.DETAIL_MAX_H, 22 + 18 * nlines)))
         self._on_func(self.func_combo.currentIndex())
 
     def _on_func(self, _idx):
@@ -450,21 +484,23 @@ class DaemonPanel(_Runner):
         lay = QHBoxLayout()
         self._mk_btn(lay, "📊 守护状态",
                      lambda: self.run("daemon/daemon_ctl.py", ["status"], "守护状态"))
-        self._mk_btn(lay, "⬇ 增量K线",
-                     lambda: self.run("ingest/update_cache_inc.py", [], "增量K线"),
-                     "补最新交易日 K 线（约 1~2 分钟）")
-        self._mk_btn(lay, "📡 情报一轮",
-                     lambda: self.run("market/market_scan.py", ["--once"], "盘中情报一轮"))
-        self._mk_btn(lay, "📰 新闻一轮",
-                     lambda: self.run("news/daily_intel.py", ["--dry"], "新闻一轮(不推送)"))
         self._mk_btn(lay, "🎯 选股一轮(不推送)",
                      lambda: self.run("publish_candidates.py", ["--dry", "--no-push"], "选股一轮"))
-        self._mk_btn(lay, "📈 工作台统计上传",
-                     lambda: self.run("workbench/stats_workbench.py", ["--upload"], "统计重生成+上传"))
-        self._mk_btn(lay, "🔁 雷达刷新+上传",
-                     lambda: self.run("screen/ambush_rank.py", ["--save", "--upload"], "雷达刷新"))
-        self._mk_btn(lay, "🩺 GUI体检",
-                     lambda: self.run("tools/gui_tab_smoke.py", [], "GUI 冒烟"))
+        self._mk_more(lay, [
+            ("⬇ 增量K线",
+             lambda: self.run("ingest/update_cache_inc.py", [], "增量K线"),
+             "补最新交易日 K 线（约 1~2 分钟）"),
+            ("📡 情报一轮",
+             lambda: self.run("market/market_scan.py", ["--once"], "盘中情报一轮")),
+            ("📰 新闻一轮",
+             lambda: self.run("news/daily_intel.py", ["--dry"], "新闻一轮(不推送)")),
+            ("📈 工作台统计上传",
+             lambda: self.run("workbench/stats_workbench.py", ["--upload"], "统计重生成+上传")),
+            ("🔁 雷达刷新+上传",
+             lambda: self.run("screen/ambush_rank.py", ["--save", "--upload"], "雷达刷新")),
+            ("🩺 GUI体检",
+             lambda: self.run("tools/gui_tab_smoke.py", [], "GUI 冒烟")),
+        ])
         return lay
 
 
@@ -475,7 +511,7 @@ class DaemonPanel(_Runner):
 # 真正的实现全在 smalltools/qmt/*，本页只拼命令 / 复制源码。
 QMT_COMMANDS = [
     {"group": "① 数据源档位", "label": "数据源 qmt_force_select", "script": "qmt/qmt_force_select.py",
-     "desc": "读/写 data/qmt_bridge/data_source.flag。AUTO=QMT新鲜优先否则本地；QMT=强制桥接（断链抛错，不静默回退）；OFFLINE=只用离线库。进页自动跑一次 --source-show。",
+     "desc": "读/写 data/qmt_bridge/data_source.flag。AUTO=QMT新鲜优先否则本地；QMT=强制桥接（断链抛错，不静默回退）；OFFLINE=只用离线库。进页直接读 flag 显示当前档位（不启子进程）。",
      "funcs": [
          ("读取当前档位", ["--source-show"], "只看不写，输出当前档位与环境变量"),
          ("设为 AUTO", ["--source", "AUTO"], "恢复自动（推荐默认）"),
@@ -614,7 +650,23 @@ class QmtPanel(_DropdownPanel):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.run("qmt/qmt_force_select.py", ["--source-show"], "读取数据源档位")
+        # 2026-12-09：原先进页就起 python 子进程跑 --source-show（导入 pandas 等，
+        # 首次打开运维页明显卡）。档位就是磁盘上一个 JSON，直接读，零子进程。
+        self._show_source_local()
+
+    def _show_source_local(self):
+        p = os.path.join(py_runner.repo_root() or "", "data", "qmt_bridge", "data_source.flag")
+        mode = "?"
+        try:
+            with open(p, encoding="utf-8") as f:
+                mode = str((json.load(f) or {}).get("mode") or "?").upper()
+        except Exception:  # noqa: BLE001
+            pass
+        env = os.environ.get("DATA_SOURCE") or ""
+        self.status.setText("数据源档位 = %s（落盘 flag；%s）"
+                            % (mode, ("本次环境变量 DATA_SOURCE=%s 覆盖" % env) if env else "无环境变量覆盖"))
+        self.log.appendPlainText("数据源档位 = %s ｜ %s ｜ 改档位选「① 数据源档位」命令"
+                                 % (mode, p))
 
     def copy_wbo(self):
         self._copy_qmt_file("WBO.py", "v20261207a")
@@ -1005,21 +1057,44 @@ class TerminalPanel(_DropdownPanel):
 
 # ══════════════════════════ 容器 ══════════════════════════
 class OpsTab(QWidget):
+    # 2026-12-09：六个子页全部懒构造。原先进运维页会一次构造所有面板，
+    # QmtPanel 还起一个 python 子进程跑 --source-show，首开明显卡顿。
+    PAGES = (
+        ("K 线维护", "kline", KlinePanel),
+        ("云同步", "cloud", CloudPanel),
+        ("事件与新闻", "intel", IntelPanel),
+        ("守护与任务", "daemon", DaemonPanel),
+        ("QMT 强制选择", "qmt", QmtPanel),
+        ("终端命令", "terminal", TerminalPanel),
+    )
+
     def __init__(self, parent=None):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
         self.inner = QTabWidget()
-        self.kline = KlinePanel()
-        self.cloud = CloudPanel()
-        self.intel = IntelPanel()
-        self.daemon = DaemonPanel()
-        self.qmt = QmtPanel()
-        self.terminal = TerminalPanel()
-        self.inner.addTab(self.kline, "K 线维护")
-        self.inner.addTab(self.cloud, "云同步")
-        self.inner.addTab(self.intel, "事件与新闻")
-        self.inner.addTab(self.daemon, "守护与任务")
-        self.inner.addTab(self.qmt, "QMT 强制选择")
-        self.inner.addTab(self.terminal, "终端命令")
+        self._built = set()
+        self._switching = False
+        for title, attr, _cls in self.PAGES:
+            setattr(self, attr, None)
+            self.inner.addTab(QWidget(), title)
+        self.inner.currentChanged.connect(self._ensure_page)
+        self._ensure_page(0)
         lay.addWidget(self.inner)
+
+    def _ensure_page(self, idx):
+        if self._switching or idx < 0 or idx >= len(self.PAGES):
+            return
+        title, attr, cls = self.PAGES[idx]
+        if attr in self._built:
+            return
+        self._switching = True
+        try:
+            page = cls()
+            setattr(self, attr, page)
+            self._built.add(attr)
+            self.inner.removeTab(idx)
+            self.inner.insertTab(idx, page, title)
+            self.inner.setCurrentIndex(idx)
+        finally:
+            self._switching = False
