@@ -25,7 +25,8 @@
   仍受 WBO 的 live/token/心跳/HMAC、主板、单笔 3 万上限、价格>0 五道安全闸约束。
 
 ★ 2026-12-06 心跳续期（为什么 --push 会多跑几分钟）：
-  WBO.resonance_poll 每轮要导出全历史K线/分钟线/竞价全推，实测 70~140s 一轮；
+  WBO 文件桥接按 CHECK_INTERVAL_SEC=10 秒轮询 orders.json（见 core/qmt/WBO.py:37），
+  但每轮还要导出全历史K线/分钟线/竞价全推，实际读单可能明显滞后；
   而 live_heartbeat + token 的 TTL 只有 30s。一次性 write_orders 签发的令牌，
   在 QMT 下一轮读到之前必然过期 → 每轮写 BLOCKED(>30s)、passorder 永远 0。
   所以 --push 之后默认启动 keepalive：每 8s 重新签发 token + 刷新心跳，
@@ -286,7 +287,7 @@ def status():
             and not (d.get('meta_full_export') or d.get('cb_export'))):
         print('             ⚠ WBO_Meta 在跑但 META_FULL_EXPORT / CB_EXPORT 都是 0：'
               'QMT 模拟模式 run_time 不触发，旧版 handlebar 直接 return。'
-              '请复制 v20261206d 源码重新粘贴并重新运行'
+              '请复制 v20261209a 源码重新粘贴并重新运行'
               '（exe「QMT 强制选择 → ⑥ 部署与源码」）。')
 
     hb = _load(HEARTBEAT)
@@ -538,7 +539,7 @@ def push_orders(picks, max_n=5, dry=False, keep_sec=KEEPALIVE_SEC):
     if keep_sec > 0:
         keep_orders_alive(seconds=keep_sec, since_epoch=since)
     else:
-        print('   ⚠ 未启动续期保活：QMT 轮询 70~140s/轮、token TTL 30s，'
+        print('   ⚠ 未启动续期保活：WBO 10s 轮询但全量导出拖慢读单、token TTL 30s，'
               '大概率 BLOCKED(>30s)。请跑 --keepalive 300。', flush=True)
     return orders
 

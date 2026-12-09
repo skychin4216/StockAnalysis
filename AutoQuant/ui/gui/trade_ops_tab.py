@@ -483,7 +483,9 @@ class TradeOpsTab(QWidget):
         card = QFrame()
         card.setFrameShape(QFrame.StyledPanel)
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(8, 6, 8, 6)
+        # 2026-12-09 真机冒烟：原 6px 边距/默认行距让第 4 张卡片要滚动才看全。
+        lay.setContentsMargins(8, 3, 8, 3)
+        lay.setSpacing(2)
         title = QLabel("%d. %s" % (idx, step["title"]))
         title.setStyleSheet("font-weight:bold;")
         title.setWordWrap(True)

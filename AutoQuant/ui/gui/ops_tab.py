@@ -24,11 +24,11 @@ import json
 import os
 import shlex
 
-from PyQt5.QtCore import QProcess, QProcessEnvironment, QSignalBlocker
+from PyQt5.QtCore import QProcess, QProcessEnvironment, QSignalBlocker, Qt
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit,
                              QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox,
-                             QTabWidget, QToolButton, QVBoxLayout, QWidget)
+                             QSplitter, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
 
@@ -56,7 +56,11 @@ class _Runner(QWidget):
         self.status.setStyleSheet("color:#666;")
         self.status.setWordWrap(True)
         v.addWidget(self.status)
-        v.addLayout(self._build_bar())
+        bar = self._build_bar()
+        if isinstance(bar, QWidget):
+            v.addWidget(bar)
+        else:
+            v.addLayout(bar)
 
         self.log = QPlainTextEdit()
         f = QFont("Consolas")
@@ -326,11 +330,32 @@ class _DropdownPanel(_Runner):
         self.detail = None
         self._loading = False
         super().__init__(parent)
+        self._make_splitter()
         self._fill_groups()
+
+    def _make_splitter(self):
+        """控件区与日志区之间加可拖动分隔条（用户口径：单击长按上下移动）。"""
+        v = self.layout()
+        top = getattr(self, "_cmd_host", None)
+        if top is None or v is None:
+            return
+        v.removeWidget(top)
+        v.removeWidget(self.log)
+        sp = QSplitter(Qt.Vertical)
+        sp.setObjectName("cmd_log_splitter")
+        sp.addWidget(top)
+        sp.addWidget(self.log)
+        sp.setStretchFactor(0, 1)
+        sp.setStretchFactor(1, 1)
+        sp.setSizes([420, 260])
+        v.insertWidget(1, sp)
+        self._cmd_splitter = sp
 
     def _build_bar(self):
         """两行布局：类别/命令/功能各占足够宽度，参数独占一行；功能清单整屏可见。"""
-        v = QVBoxLayout()
+        host = QWidget()
+        self._cmd_host = host
+        v = QVBoxLayout(host)
         row = QHBoxLayout()
         row.addWidget(QLabel("类别"))
         self.group_combo = QComboBox()
@@ -368,7 +393,7 @@ class _DropdownPanel(_Runner):
         self.group_combo.currentIndexChanged.connect(self._on_group)
         self.cmd_combo.currentIndexChanged.connect(self._on_cmd)
         self.func_combo.currentIndexChanged.connect(self._on_func)
-        return v
+        return host
 
     def _fill_groups(self):
         groups = []
@@ -537,7 +562,7 @@ QMT_COMMANDS = [
          ("用已存龙头推单", ["--push", "--use-leaders"], "复用上次竞价龙头，不重新算榜"),
      ]},
     {"group": "④ 保活与清理", "label": "心跳/清理 qmt_force_select", "script": "qmt/qmt_force_select.py",
-     "desc": "WBO.resonance_poll 70~140s/轮，而 live+token TTL 只有 30s；一次性签发的 token 必然在 QMT 下一轮读到前过期 → 每轮 BLOCKED。保活只重签 meta/心跳，不改 orders/consumed，安全闸一个都没放宽。",
+     "desc": "WBO 文件桥接按 CHECK_INTERVAL_SEC=10s 轮询 orders.json，但每轮还要导出全历史K线/分钟线/竞价快照，实际读单可能滞后；live+token TTL 只有 30s，观察到 BLOCKED 即令牌过期。保活只重签 meta/心跳，不改 orders/consumed，安全闸一个都没放宽。",
      "funcs": [
          ("心跳续期 300s", ["--keepalive", "300"], "对已下单未消费的单续期，全部消费即提前结束"),
          ("心跳续期 600s", ["--keepalive", "600"], "更长的观察窗口"),
@@ -550,8 +575,10 @@ QMT_COMMANDS = [
          ("状态+数据源", ["--source-show"], "单独看数据源档位"),
      ]},
     {"group": "⑤ 诊断与对账", "label": "开盘预检 qmt_preflight", "script": "qmt/qmt_preflight.py",
-     "desc": "开盘前逐项检查 QMT 进程、桥接文件、心跳、账号、模拟盘开关。",
-     "funcs": [("预检", [], "打印预检清单")]},
+     "desc": "开盘前逐项检查 QMT 进程、桥接文件、心跳、账号、模拟盘开关。"
+             "默认只读 push_latest 给候选数（秒回）；--deep 才跑完整共振链路（加载全量 K 线，约 30 秒）。",
+     "funcs": [("预检（快）", [], "秒回版，推荐日常用"),
+               ("预检 --deep", ["--deep"], "完整共振链路，慢但能验证选股 DAG")]},
     {"group": "⑤ 诊断与对账", "label": "模拟盘对账 qmt_sim_audit", "script": "qmt/qmt_sim_audit.py",
      "desc": "从 fills.json + QMT 日志重建模拟持仓台账，核对「已报未成交/已成交」。",
      "funcs": [("对账", [], "打印模拟持仓与委托状态")]},
@@ -644,7 +671,7 @@ class QmtPanel(_DropdownPanel):
     TITLE = "QMT 强制选择"
     HINT = ("强制选择 = 绕开「非交易时段 / 非当日推送」两道闸把候选写进 QMT 模拟盘；"
             "live+token+30s心跳+HMAC+主板+单笔3万 六道安全闸不绕。"
-            "QMT 轮询 70~140s/轮而 token TTL 30s，推送后会自动续期保活最多 5 分钟并回显 SENT/PASSORDER；"
+            "WBO 按 10s 轮询但全量导出会拖慢读单，token TTL 仅 30s；推送后会续期保活最多 5 分钟并回显 SENT/DEAL；"
             "QMT「模型交易」必须点运行且只保留唯一一个 WBO 实例。")
     COMMANDS = QMT_COMMANDS
 
@@ -676,11 +703,20 @@ class QmtPanel(_DropdownPanel):
 
     def _copy_qmt_file(self, name, banner):
         p = os.path.join(py_runner.repo_root() or "", "core", "qmt", name)
-        self._copy_path(p, name, banner)
+        self._copy_path(os.path.normpath(p), name, banner)
 
     def _copy_path(self, p, name, banner):
         try:
             s = open(p, encoding="utf-8").read()
+            # 2026-12-09 QMT 粘贴事故：仓库 WBO.py 是 CRLF（且台账注释是新加的 LF），
+            # QMT 编辑器对混合换行敏感，首行被它加缩进后直接
+            # `IndentationError: unexpected indent (<string>, line 1)`。
+            # 剪贴板统一成 LF，并去掉 BOM/首行前导空白；中文保留 UTF-8（WBO_Meta 同法已验证可跑）。
+            s = s.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+            lines = s.split("\n")
+            if lines and lines[0][:1] in (" ", "\t"):
+                lines[0] = lines[0].lstrip()
+            s = "\n".join(lines)
             QApplication.clipboard().setText(s)
             self.status.setText("✅ 已复制 %s（%d 字符）→ QMT 模型编辑器 Ctrl+A / Ctrl+V / 重新运行"
                                 % (name, len(s)))
@@ -951,7 +987,7 @@ TERMINAL_COMMANDS = [
      "desc": "把模拟台账投影成 exe/APK 可展示的持仓视图。",
      "funcs": [("生成视图", [], "刷新模拟持仓视图")]},
     {"group": "QMT 交易闭环", "label": "强制选择组合 qmt_force_select", "script": "qmt/qmt_force_select.py",
-     "desc": "UI「QMT 强制选择」页的单按钮命令这里给组合写法：QMT 轮询 70~140s 而 token TTL 30s，"
+     "desc": "UI「QMT 强制选择」页的单按钮命令这里给组合写法：WBO 10s 轮询但全量导出拖慢读单、token TTL 30s，"
              "推单后必须续心跳保活，否则全 BLOCKED(>30s)。",
      "funcs": [("--clear", ["--clear"], "先清残留单，避免模型重启重放"),
                ("--push --keepalive", ["--push", "--keepalive", "300"], "推荐：推单 + 自动续期 5 分钟"),
@@ -991,7 +1027,8 @@ class TerminalPanel(_DropdownPanel):
         super().__init__(parent)
 
     def _build_bar(self):
-        v = super()._build_bar()
+        host = super()._build_bar()
+        v = host.layout() if isinstance(host, QWidget) else host
         row = QHBoxLayout()
         row.addWidget(QLabel("自定义"))
         self.free_edit = QLineEdit()
@@ -1003,7 +1040,7 @@ class TerminalPanel(_DropdownPanel):
                      "路径按 smalltools/ 解析；也可填绝对路径")
         self._mk_btn(row, "⧉ 复制", self._free_copy)
         v.addLayout(row)
-        return v
+        return host if isinstance(host, QWidget) else v
 
     def _parse_free(self, text):
         """'python smalltools/x.py --a 1' → (脚本路径, [参数])；非 .py 命令 → (原文, None)。"""

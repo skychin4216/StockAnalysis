@@ -992,7 +992,8 @@ class AutoTradeTab(QWidget):
                 QMessageBox.warning(
                     self, "实盘未解锁",
                     "切到 QMT 通道需要：\n"
-                    "1. QMT 客户端已登录（走文件桥接，无需安装 xtquant）\n"
+                    "1. QMT 客户端已登录，且本机装有客户端自带 xtquant 包\n"
+                    "   （本页 qmt 通道 import xtquant 直连；WBO 文件桥接是另一条链路）\n"
                     "2. 开启总闸 TRADE_LIVE 及对应策略子闸（双重确认）\n\n"
                     "当前仍使用 PAPER 模拟盘。")
                 self.mode_combo.setCurrentIndex(0)

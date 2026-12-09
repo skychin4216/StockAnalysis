@@ -23,6 +23,7 @@ import json
 import os
 import sys
 import time
+import uuid
 from datetime import datetime, timedelta
 
 from ui.paths import app_path
@@ -121,7 +122,9 @@ def _today():
 # ── 任务存取 ───────────────────────────────────────────────────────────
 def new_job(template, name="", symbol="", params=None):
     return {
-        "id": "j_%s_%04d" % (datetime.now().strftime("%Y%m%d%H%M%S"), int(time.time() * 1000) % 10000),
+        # 2026-12-09：原「秒级时间戳 + 毫秒后4位」在批量导入时会碰撞
+        # （实测 21 个任务只有 3 个唯一 id，选中一行会同时改/删一批），改 uuid4。
+        "id": "j_%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"), uuid.uuid4().hex[:8]),
         "name": name or TEMPLATES.get(template, {}).get("label", template),
         "template": template,
         "symbol": symbol,
@@ -159,7 +162,17 @@ def load_jobs():
         with open(JOBS_PATH, encoding="utf-8") as f:
             data = json.load(f)
         jobs = data.get("jobs") if isinstance(data, dict) else data
-        return [j for j in (jobs or []) if isinstance(j, dict) and j.get("template")]
+        jobs = [j for j in (jobs or []) if isinstance(j, dict) and j.get("template")]
+        # 历史台账里已有碰撞 id：加载时无感修复（不改参数/状态），否则按 id 的
+        # 启用/复制/删除会一次误操作一批任务。下次 save_jobs 会写回新 id。
+        seen = set()
+        for j in jobs:
+            jid = j.get("id") or ""
+            if not jid or jid in seen:
+                j["id"] = "j_%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"),
+                                       uuid.uuid4().hex[:8])
+            seen.add(j["id"])
+        return jobs
     except Exception:  # noqa: BLE001
         return []
 
@@ -262,13 +275,7 @@ def _mark_fire(job, action, qty=0, side=""):
 
 
 # ── 选股账本 ──────────────────────────────────────────────────────────
-def _ledger_picks(periods=None, limit=50):
-    """读当日选股账本 picks（三周期 + 基金：短线 / 中线 / 长线）。"""
-    path = os.path.join(os.path.dirname(app_path()),
-                        "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
-    if not os.path.exists(path):
-        path = app_path(os.path.join("data", "selection_records", "engine_live",
-                                     "_pick_ledger.jsonl"))
+def _read_jsonl(path):
     rows = []
     try:
         with open(path, encoding="utf-8") as f:
@@ -281,22 +288,51 @@ def _ledger_picks(periods=None, limit=50):
                 except ValueError:
                     continue
     except Exception:  # noqa: BLE001
-        return []
-    if not rows:
-        return []
-    last = rows[-1]
-    picks = last.get("picks") or []
+        pass
+    return rows
+
+
+def _ledger_picks(periods=None, limit=50):
+    """盘中候选优先 pick_round_ledger.jsonl；只有收盘日账本时才回退 _pick_ledger。
+
+    2026-12-09：原实现只读 15:00 自检写的 _pick_ledger.jsonl，盘中自动买入拿到的是
+    **隔夜候选**（AGENTS.md §5 明确两份台账不互相替代）。轮次台账带 ts/minute/price，
+    才是当天每轮真实选股。
+    """
+    base = os.path.join(os.path.dirname(app_path()), "data", "selection_records", "engine_live")
+    if not os.path.isdir(base):
+        base = app_path(os.path.join("data", "selection_records", "engine_live"))
+    today = datetime.now().strftime("%Y-%m-%d")
+    round_path, day_path = (os.path.join(base, "pick_round_ledger.jsonl"),
+                            os.path.join(base, "_pick_ledger.jsonl"))
+    last, from_round = None, False
+    if os.path.isfile(round_path):
+        rows = _read_jsonl(round_path)
+        if rows and str(rows[-1].get("asof") or "") == today and (rows[-1].get("picks") or []):
+            last, from_round = rows[-1], True
+    if last is None:
+        rows = _read_jsonl(day_path)
+        if not rows:
+            return []
+        last = rows[-1]
     out = []
-    for p in picks:
+    for p in (last.get("picks") or []):
         period = p.get("period") or ""
         if periods and period and period not in periods:
             continue
         code = p.get("secid") or p.get("symbol") or p.get("code") or ""
+        if code and str(code).isdigit():
+            code = ("sh" if str(code).startswith("6") else "sz") + str(code)
         if not code:
             continue
         out.append({"code": code, "name": p.get("name", ""), "period": period,
                     "ratio": p.get("ratio") or 0, "pass": p.get("pass") or 0,
-                    "asof": last.get("asof", "")})
+                    "price": float(p.get("price") or 0),
+                    "asof": last.get("asof", ""),
+                    "source": "round" if from_round else "day_ledger"})
+    if from_round:
+        # 轮次台账没有 ratio/pass，按轮次顺序即可（最新轮内已按档位排好）。
+        return out[:limit]
     out.sort(key=lambda x: (x["ratio"], x["pass"]), reverse=True)
     return out[:limit]
 

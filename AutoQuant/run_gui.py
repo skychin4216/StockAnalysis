@@ -18,8 +18,11 @@ if '--aq-task' in sys.argv:
 vnpy_log_dir = os.path.join(os.path.expanduser('~'), '.vntrader', 'log')
 os.makedirs(vnpy_log_dir, exist_ok=True)
 
-# 初始化日志系统
+# 初始化日志系统（冻结 exe 未打包 autoquant 包：静默降级，不在启动刷无用告警）
+import importlib.util  # noqa: E402
 try:
+    if not importlib.util.find_spec("autoquant"):
+        raise ImportError("autoquant 未打包（exe 默认无此模块）")
     from autoquant.logger import setup_logger, get_logger
     setup_logger(log_level='DEBUG')
     logger = get_logger('run_gui')
@@ -27,7 +30,8 @@ try:
     logger.info("AutoQuant 量化分析系统启动")
     logger.info("=" * 60)
 except Exception as e:
-    print(f"日志系统初始化失败: {e}")
+    if "未打包" not in str(e):
+        print(f"日志系统初始化失败: {e}")
     logger = None
 
 # 启动GUI（数据获取在GUI内部线程完成，窗口立即显示）
