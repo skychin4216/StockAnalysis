@@ -597,7 +597,45 @@ class CloudSyncManager(private val context: Context) {
         try {
             val k = key.lstripSlash()
             val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+            val targetFile = java.io.File(context.filesDir, fileName)
+            val etagPrefs = context.getSharedPreferences("cos_etag", Context.MODE_PRIVATE)
+            val etagKey = "etag_" + k.replace('/', '_')
+            // 2026-12-09 用户反馈「COS 最近很费钱」：本方法每 15s 被后台轮询调一次，
+            // 旧实现每次都全量 GET（push_latest 约 1.2MB）→ 一天几 GB 下行流量。
+            // 现在先发 **HEAD**（无 body、几乎不计流量费）比对 ETag：
+            //   · 未变化 → 直接返回本地已有文件内容（内容签名一致，上层去重照常）
+            //   · 变化/无 ETag/HEAD 失败 → 回落全量 GET
             val now = System.currentTimeMillis() / 1000
+            val localEtag = etagPrefs.getString(etagKey, null)
+            if (localEtag != null && targetFile.isFile && targetFile.length() > 0) {
+                val headAuth = CosSigner.sign(
+                    secretId = cfg.secretId,
+                    secretKey = cfg.secretKey,
+                    method = "head",
+                    uriPathname = "/$k",
+                    httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host),
+                    startTime = now,
+                    endTime = now + 600
+                )
+                val headReq = Request.Builder()
+                    .url("https://$host/$k")
+                    .head()
+                    .header("Authorization", headAuth)
+                    .header("Host", host)
+                    .build()
+                val remoteEtag = try {
+                    client.newCall(headReq).execute().use { hr ->
+                        if (hr.isSuccessful) hr.header("ETag") else null
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+                if (remoteEtag != null && remoteEtag == localEtag) {
+                    onStatus("$label 未变化（ETag 命中，跳过下载）")
+                    return@withContext Result.success(targetFile.readText())
+                }
+            }
             val auth = CosSigner.sign(
                 secretId = cfg.secretId,
                 secretKey = cfg.secretKey,
@@ -649,6 +687,10 @@ class CloudSyncManager(private val context: Context) {
                     tmp.delete()
                     throw e
                 }
+                // 记住 ETag，下次 HEAD 命中就不再下载全文
+                try {
+                    resp.header("ETag")?.let { etagPrefs.edit().putString(etagKey, it).apply() }
+                } catch (_: Exception) {}
                 onStatus("$label 下载成功 ✓")
                 Result.success(text)
             }

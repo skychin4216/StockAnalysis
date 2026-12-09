@@ -78,7 +78,16 @@ def preview_auction_leaders(
     """
     from screen import auction_leader as AL 
 
-    chain = ("offline",) if offline else DEFAULT_CHAIN
+    # 2026-12-09 用户口径：**竞价必须是实时数据，禁止用 offline 回放冒充**。
+    # offline 只在显式 offline=True（回测/预览）时使用；生产链路（09:25 台账）若实时源
+    # 全挂则直接失败 → 上层不生成台账、不产出直达票（宁缺毋滥）。
+    # 临时联调要放开兜底才设 AUCTION_ALLOW_OFFLINE=1。
+    if offline:
+        chain = ("offline",)
+    elif os.environ.get("AUCTION_ALLOW_OFFLINE", "0") == "1":
+        chain = DEFAULT_CHAIN
+    else:
+        chain = tuple(c for c in DEFAULT_CHAIN if c != "offline")
     feed = AuctionFeed(chain)
     snap = feed.fetch(codes=codes, asof=asof)
     rows = AL.score_quotes(snap.quotes, asof=snap.asof)

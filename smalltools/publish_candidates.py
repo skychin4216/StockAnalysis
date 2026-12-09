@@ -1028,6 +1028,11 @@ def build_auction_925_ledger(log=print):
     session = str(snap.get("session") or "").upper()
     asof = str(snap.get("asof") or "")
     today = time.strftime("%Y-%m-%d")
+    # 2026-12-09：只认「当日真实竞价」快照 —— session 必须是 AUCTION_OPEN。
+    # 不放宽到 FORCED：FORCED 是窗口外演练导出，volume/amount 是**全天累计量**、
+    # 五档可能全 0，拿它算竞价量比/金额会得到错数（手册 §13.7）。
+    # 若 QMT 里报源=FORCED，正确做法是更新 QMT 里的 core/qmt/WBO.py（窗口判定），
+    # 而不是在消费端放宽。
     if session != "AUCTION_OPEN" or asof != today:
         log("[竞价] 09:25 快照非当日真实竞价（session=%s asof=%s）→ 拒绝生成台账"
             % (session or "?", asof or "?"))
@@ -1041,6 +1046,10 @@ def build_auction_925_ledger(log=print):
             sys.path.insert(0, ROOT)
         from core import preview_auction_leaders
         r = preview_auction_leaders(save=True)
+        _src = str(r.get("source") or "")
+        if _src == "offline" or not _src:
+            log("[竞价] 实时竞价源全部不可用（source=%s）→ 拒绝生成台账（禁止 offline 兜底）" % (_src or "?"))
+            return False
         log("[竞价] 09:25 台账生成：源=%s n=%d → %s"
             % (r.get("source"), r.get("n"), r.get("ledger")))
         from screen import auction_leader as AL
@@ -1072,6 +1081,15 @@ def _ensure_auction_ledger():
             sys.path.insert(0, root)
         from core import preview_auction_leaders
         r = preview_auction_leaders(save=True)
+        _src = str(r.get("source") or "")
+        if _src == "offline" or not _src:
+            # 2026-12-09 用户口径：竞价必须实时，offline 回放不得冒充实时竞价
+            try:
+                os.remove(ledger)
+            except Exception:  # noqa: BLE001
+                pass
+            print("[竞价] 实时竞价源全部不可用（source=%s）→ 不生成台账/直达（禁止 offline 兜底）" % (_src or "?"))
+            return
         print("[竞价] 9:25 台账生成：源=%s n=%d → %s"
               % (r.get("source"), r.get("n"), r.get("ledger")))
     except Exception as e:  # noqa: BLE001
