@@ -25,16 +25,19 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# 2026-12-09：必须先试 cloudsync 包——小工具侧的 cloud.cos_utils 没有 data_dir()，
+# 而冻结版里 `from cloud import cos_utils` 也能成功，原顺序会静默用错模块，
+# 导致启动时自动云同步报 "module 'cloud.cos_utils' has no attribute 'data_dir'"。
 try:
-    from cloud import cos_utils # noqa: E402
-    from cloud import cloud_download # noqa: E402
-    from cloud import cloud_upload_params # noqa: E402
-    import build_app_params  # noqa: E402
-except ImportError:  # PyInstaller frozen：收集为 cloudsync 包
     from cloudsync import cos_utils  # noqa: E402
     from cloudsync import cloud_download  # noqa: E402
     from cloudsync import cloud_upload_params  # noqa: E402
     from cloudsync import build_app_params  # noqa: E402
+except ImportError:  # 老环境没有 cloudsync 包时回退 smalltools/cloud
+    from cloud import cos_utils # noqa: E402
+    from cloud import cloud_download # noqa: E402
+    from cloud import cloud_upload_params # noqa: E402
+    import build_app_params  # noqa: E402
 
 STATE_FILE = os.path.join(cos_utils.data_dir(), "cloud_records", ".seen.json")
 LOG_FILE = os.path.join(cos_utils.data_dir(), "cloud_records", "pipeline.jsonl")

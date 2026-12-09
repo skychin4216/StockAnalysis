@@ -27,8 +27,8 @@ import time
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QPlainTextEdit,
-                             QPushButton, QScrollArea, QSizePolicy, QTabWidget, QToolButton,
+from PyQt5.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel,
+                             QPlainTextEdit, QPushButton, QScrollArea, QTabWidget, QToolButton,
                              QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
@@ -389,16 +389,9 @@ class _ResultRunner(QWidget):
         self.status.setStyleSheet("color:%s;" % color.name())
 
     def _goto_advanced(self, title):
-        tabs = getattr(self, "goto_advanced", None)
-        if not tabs:
-            return
-        tabs.setVisible(True)
-        owner = tabs.parentWidget()
-        if owner and hasattr(owner, "adv_toggle"):
-            owner.adv_toggle.setChecked(True)
-        for i in range(tabs.count()):
-            if tabs.tabText(i) == title:
-                tabs.setCurrentIndex(i)
+        fn = getattr(self, "goto_advanced", None)
+        if fn:
+            fn(title)
 
 
 class TradeOpsTab(QWidget):
@@ -441,22 +434,36 @@ class TradeOpsTab(QWidget):
         body.addWidget(self.runner, 1)
         v.addLayout(body, 1)
 
-        self.adv_toggle = QToolButton()
-        self.adv_toggle.setText("高级：完整任务管理 / 全部命令 ▾")
-        self.adv_toggle.setCheckable(True)
+        self.adv_toggle = QPushButton("高级：完整任务管理 / 全部命令 ↗（独立窗口）")
+        self.adv_toggle.clicked.connect(lambda: self._open_advanced())
         v.addWidget(self.adv_toggle)
-        self.advanced = QTabWidget()
-        self.advanced.setVisible(False)
-        self.adv_toggle.toggled.connect(self.advanced.setVisible)
-        self.advanced.addTab(LazyTab(lambda: __import__(
-            "ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
-            "完整任务管理"), "完整任务管理")
-        from ui.gui.ops_tab import TerminalPanel
-        self.advanced.addTab(LazyTab(lambda: TerminalPanel(), "全部命令"), "全部命令")
-        v.addWidget(self.advanced, 1)
-        self.runner.goto_advanced = self.advanced
+        self.runner.goto_advanced = self._open_advanced
+        self._adv_dialog = None
 
         self.select_scene("daily")
+
+    def _open_advanced(self, title=None):
+        """高级工具用独立窗口：原两页需要整屏高度，嵌在底部会把功能清单压到重叠。"""
+        if self._adv_dialog is None:
+            d = QDialog(self)
+            d.setWindowTitle("交易与运维 — 高级工具")
+            d.resize(1500, 850)
+            dv = QVBoxLayout(d)
+            tabs = QTabWidget()
+            tabs.addTab(LazyTab(lambda: __import__(
+                "ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
+                "完整任务管理"), "完整任务管理")
+            from ui.gui.ops_tab import TerminalPanel
+            tabs.addTab(LazyTab(lambda: TerminalPanel(), "全部命令"), "全部命令")
+            dv.addWidget(tabs)
+            self._adv_dialog, self._adv_tabs = d, tabs
+        if title:
+            for i in range(self._adv_tabs.count()):
+                if self._adv_tabs.tabText(i) == title:
+                    self._adv_tabs.setCurrentIndex(i)
+        self._adv_dialog.show()
+        self._adv_dialog.raise_()
+        self._adv_dialog.activateWindow()
 
     def select_scene(self, key):
         scene = next((s for s in SCENARIOS if s["key"] == key), SCENARIOS[0])
@@ -491,7 +498,8 @@ class TradeOpsTab(QWidget):
         f = QFont("Consolas")
         f.setPointSize(8)
         cmd.setFont(f)
-        cmd.setStyleSheet("background:#F3F4F6; padding:3px;")
+        # 2026-12-09 真机冒烟发现：全局深色 QSS 下浅底+白字几乎看不清，必须显式配色。
+        cmd.setStyleSheet("background:#202328; color:#E8E8E8; padding:3px;")
         lay.addWidget(cmd)
         exp = QLabel("预期：" + step["expect"])
         exp.setWordWrap(True)
