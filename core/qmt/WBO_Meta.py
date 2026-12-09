@@ -256,6 +256,34 @@ API_PROBES = (
 )
 
 
+# 2026-12-09：QMT 打开模型卡 5 分钟的真因 = init 里同步跑 111 项 API 探测，
+# 其中 52 个 xtdata + 8 个 xttrader 在没起 miniqmt 服务时逐个等超时；
+# cb_export 又对 20 个券逐个跑 9 项探测。默认只跑纯本地 12 项 + 前 5 个券，
+# 需要全量时由 PC 写 data/qmt_bridge/meta_probe_request.json 触发（跑完自动消费）。
+MAX_CB_QUICK = 5
+
+
+def _quick_probes():
+    return (tuple(p for p in API_PROBES if p[2] == 'global')
+            + tuple(p for p in API_PROBES if p[2] == 'ctx')[:8])
+
+
+def _full_requested():
+    try:
+        p = os.path.join(_bridge_dir(), 'meta_probe_request.json')
+        if not os.path.isfile(p):
+            return False
+        with open(p, encoding='utf-8') as f:
+            d = json.load(f) or {}
+        want = bool(d.get('full')) or str(d.get('mode') or '').lower() == 'full'
+        if want:
+            os.remove(p)
+            _log('PROBE_REQUEST_CONSUMED')
+        return want
+    except Exception:
+        return False
+
+
 def _bridge_dir():
     """与 WBO.py 同口径：新目录优先、旧目录兜底，支持多盘符。"""
     subs = (os.path.join('data', 'qmt_bridge'),
@@ -394,19 +422,20 @@ def _cb_codes(ContextInfo, bd):
     return [], '未取得可转债列表（PC 可写 cb_request.json 指定）'
 
 
-def _export_cb(ContextInfo, bd):
+def _export_cb(ContextInfo, bd, quick=False):
     """可转债数据导出：T+0 规则 + 合约/转股价/赎回/回售/余额，绝不下单。"""
     codes, src = _cb_codes(ContextInfo, bd)
+    shown = codes[:MAX_CB_QUICK] if quick else codes
     ok, fail = {}, {}
     rows = {}
-    for c in codes:
+    for c in shown:
         row = {}
-        for key, fn, args in (
+        for key, fn, args in (() if quick else (
                 ('cb_info', 'get_cb_info', (c,)),
                 ('conversion_price', 'bnd_get_conversion_price', (c, '20250101', '20261206')),
                 ('call_info', 'bnd_get_call_info', (c, '20250101', '20261206')),
                 ('put_info', 'bnd_get_put_info', (c, '20250101', '20261206')),
-                ('amount_change', 'bnd_get_amount_change', (c, '20250101', '20261206'))):
+                ('amount_change', 'bnd_get_amount_change', (c, '20250101', '20261206')))):
             v, st = _probe(fn, 'xtdata', args, ContextInfo)
             if st == 'ok' and v is not None:
                 ok[fn] = ok.get(fn, 0) + 1
@@ -433,7 +462,8 @@ def _export_cb(ContextInfo, bd):
         rows[c] = row
     out = {
         'ts': time.time(), 'asof': time.strftime('%Y-%m-%d %H:%M:%S'),
-        'count': len(codes), 'source': src, 'codes': rows,
+        'count': len(shown), 'total_codes': len(codes),
+        'mode': 'quick' if quick else 'full', 'source': src, 'codes': rows,
         'api_ok': ok, 'api_fail': fail,
         't0_rule': {
             't0': True,
@@ -448,7 +478,8 @@ def _export_cb(ContextInfo, bd):
         },
     }
     _write(os.path.join(bd, 'cb_export.json'), out)
-    _log('CB_EXPORT', codes=len(codes), source=src, ok=len(ok), fail=len(fail))
+    _log('CB_EXPORT', codes=len(shown), total=len(codes),
+         mode='quick' if quick else 'full', source=src, ok=len(ok), fail=len(fail))
 
 
 def _write(p, doc):
@@ -461,23 +492,26 @@ def _write(p, doc):
         _log('EXPORT_FAIL', file=os.path.basename(p), reason=str(e)[:100])
 
 
-def meta_poll(ContextInfo):
+def meta_poll(ContextInfo, full=None):
+    """full=None 时看 meta_probe_request.json；日常默认快探测。"""
     """600s 节流的导出入口：全量 API 探测 + 可转债。不碰任何订单/心跳文件。
 
     QMT 模拟模式 `run_time` 不触发，所以 `handlebar` 也会调本函数；
     实盘模式 60s 定时器与 handlebar 共用同一节流，不会重复导出。
     """
+    if full is None:
+        full = _full_requested()
     now = time.time()
-    if now - float(getattr(ContextInfo, 'meta_last_poll', 0) or 0) < META_POLL_SEC:
+    if not full and now - float(getattr(ContextInfo, 'meta_last_poll', 0) or 0) < META_POLL_SEC:
         return
     ContextInfo.meta_last_poll = now
     try:
-        _meta_poll_once(ContextInfo)
+        _meta_poll_once(ContextInfo, full=full)
     except Exception as e:
         _log('META_POLL_FAIL', reason=str(e)[:160])
 
 
-def _meta_poll_once(ContextInfo):
+def _meta_poll_once(ContextInfo, full=True):
     t0 = time.time()
     bd = _bridge_dir()
     if not os.path.isdir(bd):
@@ -485,7 +519,8 @@ def _meta_poll_once(ContextInfo):
         return
     ok, fail, stub, groups, skipped = {}, {}, {}, {}, {}
     n_ok = n_fail = n_stub = n_skip = 0
-    for cat, name, src, args in API_PROBES:
+    probes = API_PROBES if full else _quick_probes()
+    for cat, name, src, args in probes:
         key = '%s.%s' % (src, name)
         if name in SKIPPED_WRITE:
             skipped.setdefault(cat, {})[key] = SKIPPED_WRITE[name]
@@ -504,7 +539,8 @@ def _meta_poll_once(ContextInfo):
             n_fail += 1
     out = {
         'ts': time.time(), 'asof': time.strftime('%Y-%m-%d %H:%M:%S'),
-        'probes': len(API_PROBES), 'invoked': n_ok + n_fail + n_stub,
+        'probes': len(probes), 'invoked': n_ok + n_fail + n_stub,
+        'mode': 'full' if full else 'quick',
         'counts': {'ok': n_ok, 'fail': n_fail, 'stub': n_stub, 'skipped': n_skip},
         'api_ok': ok, 'api_fail': fail, 'api_stub': stub,
         'groups': groups, 'skipped_write': SKIPPED_WRITE,
@@ -516,9 +552,9 @@ def _meta_poll_once(ContextInfo):
                 '本文件不读写 orders/fills/heartbeat，不调用 passorder。',
     }
     _write(os.path.join(bd, 'meta_full_export.json'), out)
-    _log('META_FULL_EXPORT', probes=len(API_PROBES), ok=n_ok, fail=n_fail,
+    _log('META_FULL_EXPORT', probes=len(probes), mode=out['mode'], ok=n_ok, fail=n_fail,
          stub=n_stub, skipped=n_skip, sec=out['elapsed_sec'])
-    _export_cb(ContextInfo, bd)
+    _export_cb(ContextInfo, bd, quick=not full)
 
 
 def init(ContextInfo):
@@ -552,8 +588,9 @@ def init(ContextInfo):
     #   只把导出挂在定时器/handlebar 上会永远没有 meta_full_export.json。
     #   _probe 内部吞异常、111 个探测都是本地符号/轻量接口，init 里同步跑是安全的。
     try:
-        print('[StockAnalysis][WBO_META][启动] 开始首轮全量 API 探测（%d 项）...' % len(API_PROBES))
-        meta_poll(ContextInfo)
+        print('[StockAnalysis][WBO_META][启动] 快探测 %d 项 + CB 前 %d 只（跳过 xtdata 超时等待，QMT 秒开）'
+              % (len(_quick_probes()), MAX_CB_QUICK))
+        meta_poll(ContextInfo, full=False)
         print('[StockAnalysis][WBO_META][启动] 首轮导出已结束；请查看下方 META_FULL_EXPORT / CB_EXPORT 两行')
     except Exception as e:
         _log('META_INIT_FAIL', reason=str(e)[:160])

@@ -97,6 +97,22 @@ def _is_main_board(code):
            (mkt == 'SZ' and num[:3] in ('000', '001', '002', '003'))
 
 
+def _is_convertible_bond(code):
+    """可转债：沪 110xxx/111xxx/113xxx.SH，深 123xxx/128xxx.SZ。
+
+    2026-12-09：WBO_CB 策略下发的订单带 tag='CB|...'，走这条白名单；
+    普通订单仍受 MAIN_BOARD_ONLY 约束，不会误放开创业板/科创板。
+    """
+    if '.' not in code:
+        return False
+    num, mkt = code.split('.')
+    if mkt == 'SH':
+        return num[:3] in ('110', '111', '113')
+    if mkt == 'SZ':
+        return num[:3] in ('123', '128')
+    return False
+
+
 # 日志动作中文对照：保留 [英文TAG] 不变（qmt_status.py 按 TAG 计数），只追加中文说明。
 LOG_CN = {
     'INIT': '初始化策略', 'POLL_ORDERS': '轮询订单文件', 'SUBMIT': '提交委托',
@@ -1299,7 +1315,9 @@ def resonance_poll(ContextInfo):
             _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'WBO/WBO',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue
-        if MAIN_BOARD_ONLY and not _is_main_board(code):
+        _tag = str(o.get('tag') or '')
+        _cb_allowed = _tag.startswith('CB|') and _is_convertible_bond(code)
+        if MAIN_BOARD_ONLY and not _is_main_board(code) and not _cb_allowed:
             _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'WBOUI WBO',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue

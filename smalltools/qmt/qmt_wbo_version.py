@@ -53,6 +53,13 @@ TARGETS = [
                  "版本回溯看本文件 + WBO_versions/。与明文 core/qmt/WBO_Meta.py 的 "
                  "sha256 不同即为「QMT 里跑的是另一版」。"),
     },
+    {
+        "tag": "WBO_CB",
+        "plain": os.path.join(ROOT, "core", "qmt", "WBO_CB.py"),
+        "enc": os.path.join(ENC_DIR, "WBO_CB.py"),
+        "note": ("WBO_CB.py = 可转债 T+0 决策策略，默认观察；密文部署后版本回溯看本文件。"
+                 "三个策略（WBO/WBO_Meta/WBO_CB）版本号必须一致。"),
+    },
 ]
 
 
@@ -165,7 +172,7 @@ def main():
     ap.add_argument("--write", action="store_true",
                     help="写 <名>.version.json / <名>.sha256 并备份密文")
     ap.add_argument("--no-backup", action="store_true", help="跳过 WBO_versions/ 备份")
-    ap.add_argument("--only", default="", help="只处理指定目标（WBO / WBO_Meta），默认全部")
+    ap.add_argument("--only", default="", help="只处理指定目标（WBO / WBO_Meta / WBO_CB），默认全部")
     a = ap.parse_args()
 
     todo = [t for t in TARGETS if not a.only or t["tag"].lower() == a.only.lower()]

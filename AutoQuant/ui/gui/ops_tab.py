@@ -534,6 +534,14 @@ class DaemonPanel(_Runner):
 # 用户口径：「单按钮的组合写法按功能分类分成几个下拉」。
 # 与终端命令页共用 _DropdownPanel，命令表 QMT_COMMANDS 是单一事实源，
 # 真正的实现全在 smalltools/qmt/*，本页只拼命令 / 复制源码。
+# 三个 QMT 策略版本必须一致（2026-12-09 用户口径），新增策略只需往这里加一行。
+STRATEGY_VERSION = "v20261209a"
+STRATEGY_FILES = {
+    "WBO.py": "唯一下单实例：股票/竞价/订单验签（1分钟）",
+    "WBO_Meta.py": "数据实例：快探测 + cb_export.json（不下单）",
+    "WBO_CB.py": "可转债 T+0 决策实例（默认观察，cb_live.flag 打开才写单）",
+}
+
 QMT_COMMANDS = [
     {"group": "① 数据源档位", "label": "数据源 qmt_force_select", "script": "qmt/qmt_force_select.py",
      "desc": "读/写 data/qmt_bridge/data_source.flag。AUTO=QMT新鲜优先否则本地；QMT=强制桥接（断链抛错，不静默回退）；OFFLINE=只用离线库。进页直接读 flag 显示当前档位（不启子进程）。",
@@ -599,15 +607,13 @@ QMT_COMMANDS = [
          ("--request-codes", ["--request-codes", "600895.SH", "--limit", "40"], "指定 WBO 下轮合约元数据票池"),
          ("--clear-request", ["--clear-request"], "回到 pool_export 默认票池"),
      ]},
-    {"group": "⑥ 部署与源码", "label": "复制 WBO 源码", "script": None, "action": "copy_wbo",
-     "desc": "把 core/qmt/WBO.py（唯一下单实例，banner v20261209a）复制到剪贴板 → QMT 模型编辑器 Ctrl+A/Ctrl/V → 重新运行。只改 PC 源码不会生效；策略 print 只在 XtClient_FormulaOutput_*.log。",
-     "funcs": [("复制到剪贴板", [], "QMT 模型交易界面须只保留唯一一个 WBO 实例")]},
-    {"group": "⑥ 部署与源码", "label": "复制 WBO_Meta 源码", "script": None, "action": "copy_wbo_meta",
-     "desc": "把独立数据策略 core/qmt/WBO_Meta.py（banner v20261209a）复制到剪贴板 → QMT 新建第二个模型运行。"
-             "此版实测第二个独立模型连 handlebar 都不触发，改为 init() 内同步首导出（banner 出现即写盘）"
-             "+ handlebar 600s 续跑，否则 META_FULL_EXPORT 恒为 0；"
-             "只导出 meta_full_export.json / cb_export.json，不下单。",
-     "funcs": [("复制到剪贴板", [], "新建第二个模型，不要覆盖主 WBO；周期建议日线")]},
+    {"group": "⑥ 部署与源码", "label": "复制策略源码（下拉选）", "script": None,
+     "action": "copy_strategy",
+     "desc": "在本页顶部「策略」下拉里选 WBO / WBO_Meta / WBO_CB，点执行把对应源码复制到剪贴板。"
+             "三个文件版本必须一致（%s）；改了 PC 源码不会自动生效，要在 QMT 模型编辑器 Ctrl+A 后重新粘贴并加密运行。"
+             "WBO_CB 默认只写 cb_signals.json 观察，改 data/qmt_bridge/cb_live.flag 为「live:true」才写订单。"
+             % STRATEGY_VERSION,
+     "funcs": [("复制到剪贴板", [], "QMT 里 Ctrl+A 后从第一列粘贴；首行必须顶格 # coding:utf-8")]},
     {"group": "⑥ 部署与源码", "label": "导出 QMT 日志+源码（发给 deepseek）", "script": None,
      "action": "export_qmt_logs",
      "desc": "把 QMT 三类策略日志（尾部 8000 行）+ core/qmt/WBO.py、WBO_Meta.py 源码 + "
@@ -676,6 +682,7 @@ class QmtPanel(_DropdownPanel):
     COMMANDS = QMT_COMMANDS
 
     def __init__(self, parent=None):
+        self.strategy_combo = None
         super().__init__(parent)
         # 2026-12-09：原先进页就起 python 子进程跑 --source-show（导入 pandas 等，
         # 首次打开运维页明显卡）。档位就是磁盘上一个 JSON，直接读，零子进程。
@@ -695,11 +702,35 @@ class QmtPanel(_DropdownPanel):
         self.log.appendPlainText("数据源档位 = %s ｜ %s ｜ 改档位选「① 数据源档位」命令"
                                  % (mode, p))
 
+    def _build_bar(self):
+        """顶部加「策略」下拉：以后加新策略只需改 STRATEGY_FILES。"""
+        host = super()._build_bar()
+        v = host.layout() if isinstance(host, QWidget) else host
+        row = QHBoxLayout()
+        row.addWidget(QLabel("策略"))
+        self.strategy_combo = QComboBox()
+        for name, role in STRATEGY_FILES.items():
+            self.strategy_combo.addItem(name, role)
+        self.strategy_combo.view().setMinimumWidth(420)
+        self.strategy_combo.setToolTip("WBO / WBO_Meta / WBO_CB 版本必须一致："
+                                       + STRATEGY_VERSION)
+        row.addWidget(self.strategy_combo)
+        row.addWidget(QLabel("（选好后用「⑥ 部署与源码 → 复制策略源码」）"))
+        row.addStretch(1)
+        v.insertLayout(0, row)
+        return host if isinstance(host, QWidget) else v
+
+    def copy_strategy(self):
+        name = (self.strategy_combo.currentText() if self.strategy_combo else "") or "WBO.py"
+        role = STRATEGY_FILES.get(name, "")
+        self._copy_qmt_file(name, STRATEGY_VERSION)
+        self.log.appendPlainText("策略角色：%s ｜ 统一版本 %s" % (role, STRATEGY_VERSION))
+
     def copy_wbo(self):
-        self._copy_qmt_file("WBO.py", "v20261209a")
+        self._copy_qmt_file("WBO.py", STRATEGY_VERSION)
 
     def copy_wbo_meta(self):
-        self._copy_qmt_file("WBO_Meta.py", "v20261209a")
+        self._copy_qmt_file("WBO_Meta.py", STRATEGY_VERSION)
 
     def _copy_qmt_file(self, name, banner):
         p = os.path.join(py_runner.repo_root() or "", "core", "qmt", name)
@@ -758,7 +789,7 @@ class QmtPanel(_DropdownPanel):
             p = os.path.join(logdir, name)
             if os.path.isfile(p):
                 items.append(("qmt_log/" + name, p, TAIL))
-        for name in ("WBO.py", "WBO_Meta.py"):
+        for name in ("WBO.py", "WBO_Meta.py", "WBO_CB.py"):
             p = os.path.join(root, "core", "qmt", name)
             if os.path.isfile(p):
                 items.append(("code/" + name, p, 0))
