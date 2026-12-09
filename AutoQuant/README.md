@@ -20,6 +20,19 @@ pip install -r requirements.txt
 | 功能 | 安裝命令 | 用途 |
 |------|----------|------|
 | 開發與測試 | `pip install -r requirements-dev.txt` | 運行 pytest 與覆蓋率工具 |
+
+### 目錄分區（2026-12-09 整理）
+
+| 目錄/前綴 | 用途 | 說明 |
+|---|---|---|
+| `*.py`（根目錄，無前綴） | **生產入口** | `usecase_screen.py` / `build.py` / `backtest_selection.py` / `selfcheck.py` / `walk_forward.py` / `ml_predict.py` 等，exe 與守護會用 |
+| `archive/legacy_scripts_20261209/` | **歷史實驗腳本** | 原 `_*.py` / `_wf_*.py` / `_fit_*.json` / `_legacy/` 全部歸檔；彼此 import 關係保留（同目錄）。**不再維護**，需要時從 git 歷史取 |
+| `test_*.py` | 歷史手測腳本 | 保留原地（少數已過時），`verify_parity.py` / `ui_smoke.py` / `verify_exe.py` 是現役自檢 |
+| `requirements.txt` + `requirements-*.txt` | 依賴分層 | **不是重複**：`requirements.txt` 為最小集，`-gui/-data/-dev/-ai/-viz/-vnpy/-qlib` 是按用途的 extras，按需 `pip install -r` |
+| `build/` | PyInstaller 中間緩存 | 146MB，**保留可加速下次打包**；可隨時刪除（下次重建） |
+| `dist/AutoQuant-GUI/` | onedir 打包產物 | 1.2GB（含 data 副本）；`dist/data` 舊副本已刪（386MB） |
+| `_secrets.py` | **例外保留** | 被 `smalltools/push/push_channel.py` `import _secrets` 調用，禁止改名/移動 |
+
 | 行情資料源 | `pip install -r requirements-data.txt` | 使用 `yfinance`、`tushare`、`akshare` 獲取行情 |
 | 可視化報告 | `pip install -r requirements-viz.txt` | 使用 Plotly、Matplotlib、Seaborn |
 | GUI | `pip install -r requirements-gui.txt` | 啟動 PyQt5 圖形界面 |
@@ -164,7 +177,7 @@ APK 修改 XML 後 exe 無需改代碼即可同步。
 
 ```bash
 python -X utf8 ..\app\src\main\assets\usecases\usecase_pipeline.py   # 单日用例（读 APK XML，引擎與 XML 同居單一事實源）
-python -X utf8 _wf_pipeline_vs_smalltools.py       # 窗口回溯对比 XML pipeline vs smalltools
+python -X utf8 archive\legacy_scripts_20261209\_wf_pipeline_vs_smalltools.py   # 窗口回溯对比（历史实验脚本，已归档）
 ```
 
 ### 回溯对比结论（2026-06-01 ~ 2026-08-20，58 交易日）

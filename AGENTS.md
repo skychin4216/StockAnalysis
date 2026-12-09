@@ -33,6 +33,11 @@ git-crypt 文件则是明文/密文差异。统一处理：先跑
 新增加密文件时必须同样补一行（且写在文件末尾，否则被 `*.py text eol=crlf` 覆盖）。
 
 **命名铁律（2026-12-03 用户要求）**：后期**新增的文件、文件夹一律不得以下划线 `_` 开头**。
+2026-12-09 存量清理：`AutoQuant/` 根目录 25 个 `_*.py` + 6 个 `_wf_*.py` + 6 个 `_*.json` + `_legacy/`
+已整体移入 `AutoQuant/archive/legacy_scripts_20261209/`（彼此 import 关系保留，不再维护）；
+根目录**只保留 `AutoQuant/_secrets.py`**——它被 `smalltools/push/push_channel.py` `import _secrets`，
+禁止改名/移动。同期删除 `AutoQuant/build_new/`（145MB 遗留）与 `AutoQuant/dist/data/`（386MB 冗余副本），
+`build/`（146MB PyInstaller 缓存）保留以加速下次打包。
 `_records/`、`_stats/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
 新脚本用 `probe_xxx.py` / `try_xxx.py` / 正式功能名，不要再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。
 
