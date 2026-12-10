@@ -269,6 +269,25 @@ def collect():
                        'age_min': round(age / 60, 1) if age is not None else None}
     out['bridge_files'] = files
 
+    # 2a. QMT 策略是否真的在跑：看 QMT 自己写的导出文件，而不是 PC 心跳。
+    # 2026-12-10：用户 QMT 实际在跑，但 PC 守护停了 → heartbeat 9 小时没刷新，
+    # exe 就报「心脏停止」。两者必须分开：QMT alive != PC 授权心跳新鲜。
+    alive = []
+    for name in ('kline_export.json', 'positions_export.json',
+                 'minute_export.json', 'market_snapshot.json'):
+        p = os.path.join(BR, name)
+        if not os.path.isfile(p):
+            p = os.path.join(os.path.dirname(BR), name)
+        if os.path.isfile(p):
+            alive.append((os.path.getmtime(p), name))
+    if alive:
+        ts_alive, src_alive = max(alive)
+        out['qmt_alive'] = {'age_sec': round(time.time() - ts_alive, 1),
+                            'source': src_alive,
+                            'time': _fmt_time(ts_alive)}
+    else:
+        out['qmt_alive'] = {'age_sec': None, 'source': '-', 'time': '-'}
+
     hb = _jload(os.path.join(BR, 'live_heartbeat.json'), {})
     out['heartbeat'] = {'live': bool(hb.get('live')), 'sim': bool(hb.get('sim')),
                         'account': hb.get('account'), 'age_sec': _age(hb.get('ts')),

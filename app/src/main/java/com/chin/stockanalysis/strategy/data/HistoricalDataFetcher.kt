@@ -413,9 +413,14 @@ class HistoricalDataFetcher(private val context: Context) {
                 Log.w(TAG, "refreshTodayRealtime: 实仓同步失败 ${e.message}")
             }
             for (q in quotes.values) {
+                // 2026-12-10：实时接口 low/high=0 直接入库会在 K 线画出整根假影线。
+                val qc = q.price
+                val qo = if (q.open > 0.0) q.open else qc
+                val qh = maxOf(if (q.high > 0.0) q.high else maxOf(qo, qc), qo, qc)
+                val ql = minOf(if (q.low > 0.0) q.low else minOf(qo, qc), qo, qc)
                 val affected = db.dailySnapshotDao().updateQuote(
                     code = q.code, date = todayStr,
-                    open = q.open, close = q.price, high = q.high, low = q.low,
+                    open = qo, close = qc, high = qh, low = ql,
                     volume = q.volume, amount = q.amount,
                     changePct = q.changePercent, turnoverRate = q.turnoverRate,
                     pe = q.pe, pb = q.pb, marketCap = q.marketCap
@@ -425,7 +430,7 @@ class HistoricalDataFetcher(private val context: Context) {
                     db.dailySnapshotDao().insertAll(listOf(
                         DailySnapshotEntity(
                             code = q.code, name = q.name, date = todayStr,
-                            open = q.open, close = q.price, high = q.high, low = q.low,
+                            open = qo, close = qc, high = qh, low = ql,
                             volume = q.volume, amount = q.amount,
                             changePct = q.changePercent, turnoverRate = q.turnoverRate,
                             mainNetInflow = 0.0, pe = q.pe, pb = q.pb, marketCap = q.marketCap

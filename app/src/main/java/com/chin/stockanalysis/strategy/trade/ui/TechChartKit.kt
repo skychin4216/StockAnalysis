@@ -217,8 +217,12 @@ object TechChartKit {
     /** 由日线快照直接构造与详情页同源的 bars（open==0 兜底 close），供埋伏扫描调用以对齐末根。 */
     fun barsOf(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): List<TechBar> =
         snaps.map { b ->
-            TechBar(b.date, if (b.open == 0.0) b.close else b.open,
-                b.high, b.low, b.close, b.volume.toDouble())
+            val c = b.close
+            val o = if (b.open > 0.0) b.open else c
+            // 2026-12-10：实时接口 low=0 会在图上画出整根下影，强制夹回 [最低, 最高] 区间。
+            val hi = maxOf(if (b.high > 0.0) b.high else maxOf(o, c), o, c)
+            val lo = minOf(if (b.low > 0.0) b.low else minOf(o, c), o, c)
+            TechBar(b.date, o, hi, lo, c, b.volume.toDouble())
         }
 
     /**

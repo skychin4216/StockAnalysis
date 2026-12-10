@@ -204,11 +204,23 @@ def interpret(step, text, code):
         meta = d.get("meta_export") or {}
         out.append("数据源档位：%s%s" % (d.get("data_source") or "?",
                    "（周末备份模式）" if d.get("weekend_backup") else ""))
+        qa = d.get("qmt_alive") or {}
+        qage = qa.get("age_sec")
+        if isinstance(qage, (int, float)) and qage <= 300:
+            out.append("✅ QMT 策略在运行：%s 于 %s 更新（%.0fs 前）。"
+                       % (qa.get("source") or "-", qa.get("time") or "-", qage))
+        elif isinstance(qage, (int, float)):
+            out.append("❌ QMT 策略可能停了：%s 已 %.0f 分钟未更新。"
+                       % (qa.get("source") or "-", qage / 60.0))
         age = hb.get("age_sec")
-        out.append("心跳：live=%s sim=%s age=%ss，超过 30s 的新单会 BLOCKED。"
+        out.append("PC 授权心跳：live=%s sim=%s age=%ss，超过 30s 的新单会 BLOCKED。"
                    % (hb.get("live"), hb.get("sim"), age))
-        if isinstance(age, (int, float)) and age > 300:
-            out.append("⚠ 心跳已陈旧 %.1f 小时：QMT 策略大概率没在跑，先恢复策略再推单。"
+        if isinstance(age, (int, float)) and age > 300 and isinstance(qage, (int, float)) and qage <= 300:
+            out.append("⚠ PC 授权心跳已陈旧 %.1f 小时（守护/刷新令牌没跑），但 QMT 本身在跑；"
+                       "推单前先执行「日常巡检」或重启守护，让心跳/令牌重新续期。"
+                       % (age / 3600.0))
+        elif isinstance(age, (int, float)) and age > 300:
+            out.append("⚠ PC 授权心跳已陈旧 %.1f 小时：QMT 与守护都需检查。"
                        % (age / 3600.0))
         out.append("成交回执：%s；未消费订单：%s 条。"
                    % (fills.get("counts") or {}, len(orders.get("rows") or [])))
@@ -357,6 +369,18 @@ class _ResultRunner(QWidget):
                 rows = items.get("rows") or []
                 lines.append("推送包生成：%s ｜ 数据截止 %s ｜ 候选 %d 只"
                              % (d.get("generated_at"), d.get("asof"), len(rows)))
+                # 2026-12-10：用户问「怎么还是昨天入选」——文件是今天 08:10 的 pre8_light
+                # 复用包，但 DAG 最新结果还是 12-08，必须把真实来源日期摊开。
+                _dag = os.path.join(py_runner.repo_root() or "", "AutoQuant", "data",
+                                    "dag_screen_latest.json")
+                try:
+                    _dd = json.load(open(_dag, encoding="utf-8"))
+                    _asof = str(_dd.get("asof") or "")[:10]
+                    if _asof and _asof != time.strftime("%Y-%m-%d"):
+                        lines.append("⚠ DAG 最新结果 asof=%s（今天尚未重选）；下面候选是上一轮复用的，"
+                                     "不是今天新选出来的。" % _asof)
+                except Exception:  # noqa: BLE001
+                    lines.append("⚠ 未找到 DAG 结果文件，候选可能来自上一轮复用。")
                 for r in rows[:10]:
                     lines.append("· %s %s ｜ %s ｜ 入选价 %s"
                                  % (r[0], r[1], r[4] if len(r) > 4 else "", r[10] if len(r) > 10 else ""))

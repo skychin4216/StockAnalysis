@@ -114,6 +114,18 @@ def main():
     except Exception as _e:  # noqa: BLE001
         print('[warn] names 映射失败:', _e)
 
+    # 2026-12-10：*ST闻泰 从 ETF/龙头成分漏进备选池 → 生成时统一剔除 ST/退。
+    _bad = {c for c, n in names.items() if ('ST' in str(n).upper() or '退' in str(n))}
+    if _bad:
+        names = {c: n for c, n in names.items() if c not in _bad}
+        for _b in leaders:
+            _b['codes'] = [c for c in (_b.get('codes') or []) if str(c)[-6:] not in _bad]
+        midcap = [c for c in midcap if str(c)[-6:] not in _bad]
+        etf_top10 = {k: [c for c in v if str(c)[-6:] not in _bad] for k, v in etf_top10.items()}
+        watch = [c for c in watch if str(c)[-6:] not in _bad]
+        holding = [c for c in holding if str(c)[-6:] not in _bad]
+        print('[ST] 剔除 %d 只 ST/退: %s' % (len(_bad), ','.join(sorted(_bad)[:10])))
+
     out = {
         'names': names,
         'updated': date.today().isoformat(),

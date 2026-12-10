@@ -438,12 +438,16 @@ class QmtMonitorTab(QWidget):
             "数据源 DATA_SOURCE = %s\n"
             "策略版本 banner = %s\n"
             "日志 %s 更新于 %s (%.1f 分钟前)\n"
-            "心跳 live=%s sim=%s account=%s age=%ss\n"
+            "QMT 存活 %s：%s（age=%ss）\n"
+            "PC 授权心跳 live=%s sim=%s account=%s age=%ss\n"
             "全历史导出 status=%s  %d/%d 只  中位 %d 根  %s ~ %s  文件=%s\n"
             "模拟盘 QMT日志 passorder %s 次 / 台账持仓 %s 只\n"
             "关键计数 %s"
         ) % (
             d['data_source'], lg['banner'], lg['file'], lg['last_mtime'], lg['age_min'] or 0,
+            (d.get('qmt_alive') or {}).get('source') or '-',
+            (d.get('qmt_alive') or {}).get('time') or '-',
+            (d.get('qmt_alive') or {}).get('age_sec'),
             hb['live'], hb['sim'], hb['account'], hb['age_sec'],
             hs['req_status'], hs['exported'], hs['req_total'], hs['bars_median'],
             hs['first_date'], hs['last_date'], hs['exists'],

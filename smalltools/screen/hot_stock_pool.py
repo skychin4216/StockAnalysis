@@ -160,11 +160,17 @@ def _three_sources(anchor=None):
     """
     a = anchor or _anchor_date()
     cu = load_json(CANDIDATE, {})
+    cu_names = cu.get("names") or {}
     out = {}
 
     def add(code, name, source, sector, dated=""):
         c = norm_code(code)
         if not c:
+            return
+        # 2026-12-10：ST/*ST/退 一律不进股池。leaders/ETF 成分常不带 name，
+        # 必须回 candidate_universe.names 查，否则 *ST闻泰 这类会漏过。
+        nm = (name or cu_names.get(c[-6:]) or "").upper()
+        if "ST" in nm or "退" in nm:
             return
         e = out.setdefault(c, {"name": name or "", "sources": set(),
                                "sectors": set(), "dated_hits": set()})
