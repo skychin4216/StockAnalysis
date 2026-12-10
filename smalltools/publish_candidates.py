@@ -1064,14 +1064,23 @@ def build_auction_925_ledger(log=print):
         # 不塞进 1.2MB 的 push_latest 大包（COS 流量费）。APK 读 payload.list 建卡片。
         try:
             from push import push_channel as _PC
-            _md = ["| 名称 | 代码 | 竞价涨幅 |", "|---|---|---|"]
+            _names = {}
+            try:
+                _np = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   "data", "_code_names.json")
+                _names = json.load(open(_np, encoding="utf-8")) or {}
+            except Exception:
+                _names = {}
+            _md = []
             _plist = []
             for _h in hits[:10]:
                 _code = str(_h.get("secid") or "")[-6:]
                 _gap = _h.get("gap_pct")
-                _md.append("| %s | %s | %s |" % (_h.get("name") or _code, _code,
-                                                 ("%+.2f%%" % _gap) if isinstance(_gap, (int, float)) else "—"))
-                _plist.append({"code": _code, "name": _h.get("name") or _code,
+                _nm = (_h.get("name") or _names.get(_code) or _code)
+                _md.append("%s  %s  %s" % (
+                    _nm, _code,
+                    ("%+.2f%%" % _gap) if isinstance(_gap, (int, float)) else "—"))
+                _plist.append({"code": _code, "name": _nm,
                                "price": _h.get("price") or 0, "pct": _gap,
                                "reason": "竞价直达"})
             _n = _PC.relay_push("🎯 竞价直达 %d 只（09:25 实时竞价）" % len(hits),
@@ -5159,10 +5168,12 @@ def _push_latest_now(log=print, data=None):
     try:
         from push import push_bundle as PB 
         codes = _round_codes(data) if data else {}
+        _asof = str((data or {}).get("asof") or "")[:10] or None
         if codes:
-            ok = PB.publish_push_bundle("round_refresh", codes=codes, dedupe_sec=60.0)
+            ok = PB.publish_push_bundle("round_refresh", codes=codes,
+                                        dedupe_sec=60.0, asof=_asof)
         else:
-            ok = PB.publish_push_bundle("round_refresh", dedupe_sec=60.0)
+            ok = PB.publish_push_bundle("round_refresh", dedupe_sec=60.0, asof=_asof)
         if ok:
             log("✓ push_latest.json 已即时刷新 → COS（本轮 %d 只）" % len(codes))
     except Exception as e:  # noqa: BLE001

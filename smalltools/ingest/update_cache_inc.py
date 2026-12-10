@@ -411,9 +411,12 @@ def main(argv=None):
             _market_db.set_meta(conn, "latest_date", nd[-1])
             conn.close()
         left = _stale_codes(cache, ds[-1])
-        print(f"补拉完成 {len(fixed)}/{len(stale)} 只，耗时 {cost:.0f}s")
+        # 2026-12-10：fixed 只表示「请求/返回过」，不等于末根已推进到目标日；
+        # 这里按补拉后的真实末根重新统计，避免「补了 839 只却还说 844 只落后」。
+        print(f"补拉返回 {len(fixed)}/{len(stale)} 只，耗时 {cost:.0f}s；"
+              f"补后仍落后 {len(left)} 只")
         if left:
-            print(f"⚠ 仍落后 {len(left)} 只（源无该日数据/长期停牌，需人工确认）：{left[:10]}")
+            print(f"⚠ 仍落后 {len(left)} 只（源无目标日数据/停牌，需人工确认）：{left[:10]}")
         print(f"新日期范围: {nd[0]} ~ {nd[-1]} 共 {len(nd)} 交易日")
         return
 

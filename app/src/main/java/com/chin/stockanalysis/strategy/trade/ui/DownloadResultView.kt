@@ -62,6 +62,17 @@ object DownloadResultView {
             dialog(ctx, label, body)
             return
         }
+        // 2026-12-10 用户口径：选股/做T/竞价只发文字，不再画图/出表。
+        if (label.contains("选股结果") || label.contains("做T")) {
+            renderPickText(ctx, root, body)
+            dialog(ctx, label, body)
+            return
+        }
+        if (label.contains("竞价")) {
+            renderAuctionText(ctx, root, body)
+            dialog(ctx, label, body)
+            return
+        }
         // 2026-10-31 用户口径：下载完直接出图；先图后表，图看形状、表看精确值。
         if (!renderSections(ctx, root, body, "每个数值列一张图、各用各的刻度；单图可左右/上下滑动，表格单独横滑")) {
             body.addView(info(ctx, "文件结构（无可展示数组）：" +
@@ -541,6 +552,108 @@ object DownloadResultView {
     }
 
     // ── UI ──
+
+    /** 选股结果/做T消息：只读 items.picks + items.tplan，纯文字，可点名称/代码进详情。 */
+    private fun renderPickText(ctx: Context, root: JSONObject, body: LinearLayout) {
+        val items = root.optJSONObject("items")
+        body.addView(TextView(ctx).apply {
+            text = "📋 选股结果 · asof=${root.optString("asof").ifBlank { "?" }}"
+            textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#0D47A1")); setPadding(0, 0, 0, dp(ctx, 4))
+        })
+        val picks = items?.optJSONObject("picks")
+        val hdr = picks?.optJSONArray("header")
+        val rows = picks?.optJSONArray("rows")
+        fun idx(vararg names: String): Int {
+            if (hdr == null) return -1
+            for (n in names) for (i in 0 until hdr.length()) if (hdr.optString(i) == n) return i
+            return -1
+        }
+        val iName = idx("名称"); val iCode = idx("代码", "股票代码")
+        val iPeriod = idx("周期"); val iPrice = idx("入选价", "低吸区", "现价")
+        val iSrc = idx("来源", "信号")
+        if (rows == null || rows.length() == 0) {
+            body.addView(info(ctx, "今日尚未选股（不展示隔夜复用数据）"))
+        } else {
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONArray(i) ?: continue
+                val name = if (iName >= 0) r.optString(iName) else ""
+                val code = if (iCode >= 0) r.optString(iCode) else ""
+                val line = buildString {
+                    append(if (name.isBlank()) code else "$name  $code")
+                    if (iPeriod >= 0) append(" · ").append(r.optString(iPeriod))
+                    if (iPrice >= 0) append(" · 入选价 ").append(r.optString(iPrice))
+                    if (iSrc >= 0) append(" · ").append(r.optString(iSrc))
+                }
+                body.addView(clickRow(ctx, line, code, name))
+            }
+        }
+        val tplan = items?.optJSONObject("tplan")
+        val th = tplan?.optJSONArray("header"); val tr = tplan?.optJSONArray("rows")
+        body.addView(TextView(ctx).apply {
+            text = "⏱ 做T消息"
+            textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#00695C")); setPadding(0, dp(ctx, 8), 0, dp(ctx, 4))
+        })
+        if (th == null || tr == null || tr.length() == 0) {
+            body.addView(info(ctx, "今日暂无做T计划"))
+        } else {
+            fun ti(n: String): Int = (0 until th.length()).firstOrNull { th.optString(it) == n } ?: -1
+            val nI = ti("名称"); val cI = ti("代码"); val loI = ti("低吸"); val hiI = ti("高抛")
+            for (i in 0 until tr.length()) {
+                val r = tr.optJSONArray(i) ?: continue
+                val name = if (nI >= 0) r.optString(nI) else ""
+                val code = if (cI >= 0) r.optString(cI) else ""
+                val line = buildString {
+                    append(if (name.isBlank()) code else "$name  $code")
+                    if (loI >= 0) append(" · 低吸 ").append(r.optString(loI))
+                    if (hiI >= 0) append(" · 高抛 ").append(r.optString(hiI))
+                }
+                body.addView(clickRow(ctx, line, code, name))
+            }
+        }
+    }
+
+    /** 竞价龙头：纯文字，名称/代码可点进详情。 */
+    private fun renderAuctionText(ctx: Context, root: JSONObject, body: LinearLayout) {
+        body.addView(TextView(ctx).apply {
+            text = "🎯 竞价龙头 · asof=${root.optString("asof").ifBlank { "?" }}"
+            textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#0D47A1")); setPadding(0, 0, 0, dp(ctx, 4))
+        })
+        val arr = root.optJSONArray("leaders") ?: root.optJSONArray("list")
+        if (arr == null || arr.length() == 0) {
+            body.addView(info(ctx, "无竞价龙头数据")); return
+        }
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val code = o.optString("code").ifBlank { o.optString("secid") }
+            val name = o.optString("name").ifBlank { code.takeLast(6) }
+            val gap = o.opt("gap_pct")
+            body.addView(clickRow(ctx, "$name  $code" + if (gap != null) " · 竞价 $gap" else "",
+                code, name))
+        }
+        body.addView(info(ctx, "点股票名称/代码可直接进详情页；仅文字，不再发表格或图。"))
+    }
+
+    private fun clickRow(ctx: Context, text: String, code: String, name: String): TextView =
+        TextView(ctx).apply {
+            this.text = text
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#1565C0"))
+            setPadding(0, dp(ctx, 3), 0, dp(ctx, 3))
+            isClickable = true
+            setOnClickListener {
+                var c: android.content.Context? = ctx
+                while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                val act = c as? androidx.fragment.app.FragmentActivity
+                if (act != null) {
+                    com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromActivity(act, code, name)
+                } else {
+                    android.widget.Toast.makeText(ctx, "请在 App 内打开详情", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
     private fun dialog(ctx: Context, label: String, body: LinearLayout) {
         // 2026-11-08 用户口径：原来外层再套 HorizontalScrollView，宽表会把整个弹窗撑宽，

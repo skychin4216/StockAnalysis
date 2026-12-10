@@ -197,8 +197,12 @@ class QmtMonitorTab(QWidget):
 
         ctl = QHBoxLayout()
         self.refresh_btn = QPushButton("🔄 刷新")
-        self.refresh_btn.clicked.connect(self.refresh)
+        self.refresh_btn.clicked.connect(lambda: self.refresh(manual=True))
         ctl.addWidget(self.refresh_btn)
+        b_clear = QPushButton("🧹 清空委托/回执")
+        b_clear.setToolTip("只清 UI，或连本地 orders.json/fills.json 一起清")
+        b_clear.clicked.connect(self.clear_records)
+        ctl.addWidget(b_clear)
         self.auto_chk = QCheckBox("自动刷新(15s)")
         self.auto_chk.toggled.connect(self._on_auto)
         ctl.addWidget(self.auto_chk)
@@ -397,9 +401,13 @@ class QmtMonitorTab(QWidget):
         else:
             self._timer.stop()
 
-    def refresh(self):
+    def refresh(self, manual=False):
         if self._worker is not None and self._worker.isRunning():
+            self.status.setText("刷新中…（上一轮尚未完成）")
             return
+        self.status.setText("正在刷新持仓/委托/成交…")
+        if manual:
+            QApplication.processEvents()
         self._worker = _QmtWorker('refresh', self)
         self._worker.done.connect(self._on_worker_done)
         self._worker.start()
@@ -582,6 +590,53 @@ class QmtMonitorTab(QWidget):
         self._worker = _QmtWorker(action, self)
         self._worker.done.connect(self._on_worker_done)
         self._worker.start()
+
+    def clear_records(self):
+        """清空 UI 或连本地 orders/fills 一起清（2026-12-10 用户口径）。"""
+        box = QMessageBox(self)
+        box.setWindowTitle("清空委托/回执")
+        box.setText("只清空当前界面，还是连本地 orders.json / fills.json 一起清？")
+        box.setInformativeText("清本地记录会先备份到 tmp/qmt_clear_<时间>/。")
+        b_ui = box.addButton("仅清空界面", QMessageBox.AcceptRole)
+        b_all = box.addButton("连本地记录一起清", QMessageBox.DestructiveRole)
+        box.addButton("取消", QMessageBox.RejectRole)
+        box.exec_()
+        clicked = box.clickedButton()
+        if clicked is b_ui:
+            for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl):
+                t.setRowCount(0)
+            self.status.setText("已清空当前界面（磁盘记录未动）")
+            return
+        if clicked is not b_all:
+            return
+        try:
+            import shutil
+            br = os.path.join(_REPO, "data", "qmt_bridge")
+            bak = os.path.join(_REPO, "tmp", "qmt_clear_%s" % time.strftime("%Y%m%d_%H%M%S"))
+            os.makedirs(bak, exist_ok=True)
+            for name in ("orders.json", "fills.json"):
+                p = os.path.join(br, name)
+                if os.path.isfile(p):
+                    shutil.copy2(p, os.path.join(bak, name))
+            old_orders = {}
+            op = os.path.join(br, "orders.json")
+            if os.path.isfile(op):
+                try:
+                    old_orders = json.load(open(op, encoding="utf-8")) or {}
+                except Exception:  # noqa: BLE001
+                    old_orders = {}
+            with open(op, "w", encoding="utf-8") as f:
+                json.dump({"updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+                           "meta": old_orders.get("meta") or {},
+                           "orders": []}, f, ensure_ascii=False, indent=1)
+            with open(os.path.join(br, "fills.json"), "w", encoding="utf-8") as f:
+                json.dump({"fills": []}, f, ensure_ascii=False, indent=1)
+            for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl):
+                t.setRowCount(0)
+            self.status.setText("已清空本地 orders/fills；备份：%s" % bak)
+            self.refresh(manual=True)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "清空失败", str(e))
 
     def request_history(self):
         self._start_action('request')

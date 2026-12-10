@@ -1697,7 +1697,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             }
             // 2026-11-18 用户Q2/Q3：批量候选**一次性汇总展示**在「推送明细」，
             // 不再只写一行"见量化精选Tab"（用户找不到、且每次一行要向上翻）。
-            if (title.isNotBlank()) {
+            if (title.isNotBlank() && !title.contains("竞价")) {
                 val names = (0 until list.length()).joinToString("、") { i ->
                     val it = list.get(i)
                     if (it is JSONObject) {
@@ -2034,20 +2034,33 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 enableCopy()
             })
 
-            // 表体：横向滚动（列多时必然超宽）
-            val hsv = HorizontalScrollView(context).apply { setPadding(0, 4.dp(), 0, 0) }
-            val table = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            table.addView(buildTableRow(cols.map { head.getOrElse(it) { "" } }, isHead = true))
+            // 2026-12-10 用户口径：推送不再出表格，只出可点击文字行。
             for (r in 0 until rowsArr.length()) {
                 val cells = rowsArr.optJSONArray(r) ?: continue
                 val vals = cols.map { i -> if (i < cells.length()) cells.optString(i) else "" }
-                val rowView = buildTableRow(vals, isHead = false)
-                rowView.setOnClickListener { showRowDetail(sec.optString("title"), head, cells) }
-                table.addView(rowView)
+                val line = vals.filter { it.isNotBlank() }.joinToString("  ")
+                val codeIdx = head.indexOfFirst { it == "代码" || it == "股票代码" }
+                val code = if (codeIdx >= 0 && codeIdx < cells.length()) cells.optString(codeIdx) else ""
+                val nameIdx = head.indexOf("名称")
+                val name = if (nameIdx >= 0 && nameIdx < cells.length()) cells.optString(nameIdx) else ""
+                card.addView(TextView(context).apply {
+                    text = line
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#1565C0"))
+                    setPadding(0, 3.dp(), 0, 3.dp())
+                    isClickable = true
+                    setOnClickListener {
+                        var c: android.content.Context? = context
+                        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                        val act = c as? androidx.fragment.app.FragmentActivity
+                        if (act != null && code.isNotBlank()) {
+                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromActivity(act, code, name)
+                        } else if (act != null) {
+                            showRowDetail(sec.optString("title"), head, cells)
+                        }
+                    }
+                })
             }
-            hsv.addView(table)
-            card.addView(hsv, LinearLayout.LayoutParams(
-                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             card.addView(TextView(context).apply {
                 text = "点击任意行 → 查看全部 ${head.size} 个字段（长按可复制）"
                 textSize = 10f

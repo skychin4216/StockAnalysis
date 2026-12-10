@@ -781,14 +781,14 @@ def _maybe_auto_orders(doc, reason):
         print('[auto_orders] 推送出口跳过: %s' % str(e)[:120], flush=True)
 
 
-def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
+def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=None):
     """push_latest 唯一发布出口：重建 → 内容指纹去重 → 单次 PUT。
 
     codes 非空时走远程推送 payload 的 19 列即时主表；否则走账本版 19 列主表。
     同一稳定内容在 dedupe_sec 内只上传一次，force=True（08:30/复盘包）强制上行。
     """
     if codes is not None:
-        update_picks_from_codes(codes or {}, upload_now=False)
+        update_picks_from_codes(codes or {}, upload_now=False, asof=asof)
     else:
         build()
     with open(OUT, encoding="utf-8") as f:
@@ -956,12 +956,13 @@ def _codes_to_picks(codes):
     return picks
 
 
-def update_picks_from_codes(codes, upload_now=True):
+def update_picks_from_codes(codes, upload_now=True, asof=None):
     """把远程中继 payload 的 codes 写进 items.picks；通常应由 publish_push_bundle 调用。"""
     picks = _codes_to_picks(codes)
     doc = build(skip_picks=bool(picks))
     if picks:
-        tmp = {"asof": datetime.date.today().isoformat(), "state": "远程推送", "picks": picks}
+        _asof = str(asof or datetime.date.today().isoformat())[:10]
+        tmp = {"asof": _asof, "state": "远程推送", "picks": picks}
         try:
             from util import useful_cols as UC 
             hdr, rows = UC.project(tmp)
@@ -983,6 +984,7 @@ def update_picks_from_codes(codes, upload_now=True):
             sec = {"title": "远程推送精选（即时）", "header": list(FALLBACK_PICK_HEADER),
                    "rows": rows, "note": "19 列主表不可用时的兼容表。"}
         doc.setdefault("items", {})["picks"] = sec
+        doc["asof"] = _asof   # 2026-12-10：不能用打包时的 today 冒充候选日
         doc["sections"] = list(doc["items"].values())
         with open(OUT, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=2)
