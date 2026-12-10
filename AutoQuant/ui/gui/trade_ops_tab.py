@@ -27,7 +27,7 @@ import time
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel,
+from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QScrollArea, QTabWidget, QToolButton,
                              QVBoxLayout, QWidget)
 
@@ -420,6 +420,20 @@ class TradeOpsTab(QWidget):
         chips.addStretch(1)
         v.addLayout(chips)
 
+        # 2026-12-10：复制策略源码是这个页最常用的动作，不再要求进「QMT 强制选择」子页。
+        quick = QHBoxLayout()
+        quick.addWidget(QLabel("策略源码"))
+        self.quick_strategy = QComboBox()
+        self.quick_strategy.addItems(["WBO.py", "WBO_Meta.py", "WBO_CB.py"])
+        self.quick_strategy.view().setMinimumWidth(320)
+        quick.addWidget(self.quick_strategy)
+        b_copy = QPushButton("⧉ 复制到剪贴板")
+        b_copy.clicked.connect(self._quick_copy_strategy)
+        quick.addWidget(b_copy)
+        quick.addWidget(QLabel("（QMT 编辑器 Ctrl+A 后从第一列粘贴）"))
+        quick.addStretch(1)
+        v.addLayout(quick)
+
         body = QHBoxLayout()
         self.step_area = QScrollArea()
         self.step_area.setWidgetResizable(True)
@@ -441,6 +455,24 @@ class TradeOpsTab(QWidget):
         self._adv_dialog = None
 
         self.select_scene("daily")
+
+    def _quick_copy_strategy(self):
+        """首屏直取三个 QMT 策略源码；不进子页、不起子进程。"""
+        name = self.quick_strategy.currentText()
+        try:
+            from ui.gui.ops_tab import STRATEGY_VERSION
+            root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+            p = os.path.join(root, "core", "qmt", name)
+            s = open(p, encoding="utf-8").read()
+            s = s.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+            lines = s.split("\n")
+            if lines and lines[0][:1] in (" ", "\t"):
+                lines[0] = lines[0].lstrip()
+            QApplication.clipboard().setText("\n".join(lines))
+            self.runner.status.setText("✅ 已复制 %s（%s）→ QMT 编辑器 Ctrl+A 后粘贴"
+                                       % (name, STRATEGY_VERSION))
+        except Exception as e:  # noqa: BLE001
+            self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 
     def _open_advanced(self, title=None):
         """高级工具用独立窗口：原两页需要整屏高度，嵌在底部会把功能清单压到重叠。"""
