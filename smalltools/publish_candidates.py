@@ -5632,7 +5632,13 @@ def _render_pre_pick_from_bundle(out, log=print):
         from util import useful_cols as uc 
         path = os.path.join(os.path.dirname(HERE), "data", "push_latest.json")
         with open(path, encoding="utf-8") as f:
-            sec = ((json.load(f).get("items") or {}).get("picks") or {})
+            _doc = json.load(f)
+        # 2026-12-10：只允许用**当日**主表；隔夜包不能补成今天的候选。
+        if str(_doc.get("asof") or "")[:10] != datetime.date.today().isoformat():
+            log("盘前候选：今日尚未选股（push_latest 仍是 %s 的旧包，不回退复用）"
+                % (_doc.get("asof") or "?"))
+            return None
+        sec = ((_doc.get("items") or {}).get("picks") or {})
         hdr = sec.get("header") or []
         if not hdr:
             return None
@@ -5662,7 +5668,9 @@ def _pre_market_pick_table(log=print):
         out = os.path.join(di.TABLE_DIR, "_pre_picks_%s.png" % datetime.date.today().strftime("%Y%m%d"))
         if picks:
             return di.render_pick_table(picks, out, "开盘前候选标的")
-        return _render_pre_pick_from_bundle(out, log)
+        # 2026-12-10：没有当日盘前候选就返回空，禁止再回退 push_latest/昨日账本。
+        log("盘前候选：今日情报 picks 为空，不出表（禁止用隔夜数据补）")
+        return None
     except Exception as e:  # noqa: BLE001
         log("候选标的表生成失败: %s" % e)
         return None

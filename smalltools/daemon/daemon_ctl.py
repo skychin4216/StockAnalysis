@@ -255,10 +255,13 @@ def status_of(d, stale_min=None):
     tag = d["tag"] if "tag" in d else d["name"]
     pid = _effective_pid(d)
     log = _log_file(tag)
-    alive = pid > 0
     mt = os.path.getmtime(log) if os.path.exists(log) else 0
     age_min = (time.time() - mt) / 60.0 if mt else None
     rest_skip = skip_on_rest(d["name"])
+    # 2026-12-10：pid 文件丢失但日志仍在写时，不能判 stopped。
+    hb_alive = age_min is not None and age_min <= 10
+    alive = pid > 0 or hb_alive
+    pid_unknown = pid <= 0 and hb_alive
     if not alive:
         state = "rest" if rest_skip else "stopped"
     elif age_min is not None and age_min > stale_min:
@@ -280,7 +283,7 @@ def status_of(d, stale_min=None):
 
     return {
         "name": d["name"], "desc": d["desc"], "pid": pid, "state": state,
-        "alive": alive, "rest_skip": rest_skip,
+        "alive": alive, "pid_unknown": pid_unknown, "rest_skip": rest_skip,
         "log": log, "log_age_min": round(age_min, 1) if age_min is not None else None,
         "log_mtime": (dt.datetime.fromtimestamp(mt).strftime("%Y-%m-%d %H:%M:%S")
                       if mt else ""),

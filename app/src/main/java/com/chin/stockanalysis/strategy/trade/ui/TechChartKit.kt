@@ -977,6 +977,7 @@ object TechChartKit {
         var spanAtPinchStart = -1f
         var zoomOutCount = 0
         var hintShown = false
+        var lastPanApply = 0L
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val yLimitPx = { chart.height.coerceAtLeast(1) * 0.15f }
         val enterLongPress = Runnable {
@@ -1011,6 +1012,14 @@ object TechChartKit {
                         onGesture?.invoke()
                     } else {
                         lastX = e.x; lastY = e.y
+                        // 2026-12-10：X 轴日期刻度在平移时不跟随。
+                        // MPAndroidChart 的原生 drag 只移动视口，日期密度/formatter 仍是缩放时那一次，
+                        // 这里在手指移动后（post 到下一帧，视口已更新）按当前可见跨度重算一次刻度。
+                        val nowMs = System.currentTimeMillis()
+                        if (!longPressActive && nowMs - lastPanApply >= 80L) {
+                            lastPanApply = nowMs
+                            chart.post { onGesture?.invoke() }
+                        }
                         if (longPressActive) {
                             chart.parent?.requestDisallowInterceptTouchEvent(true)
                             chart.parent?.parent?.requestDisallowInterceptTouchEvent(true)
@@ -1122,9 +1131,12 @@ object TechChartKit {
                         // 且 interval 会被 roundToNextSignificant 向上取整（16→20）加剧漏标。
                         // 改 force=true：刻度均匀铺满**可见窗口**、首尾对齐边缘 → 最右一根恒有日期。
                         val everyBar = span <= 12f
-                        chart.xAxis.isGranularityEnabled = false
+                        // 2026-12-10：force=true 会把刻度均匀铺在**屏幕**上，平移时看起来刻度不动。
+                        // 改成 force=false + granularity=1：刻度锚定到具体 K 线下标，左右拖动时随柱子移动。
+                        chart.xAxis.isGranularityEnabled = true
+                        chart.xAxis.granularity = 1f
                         chart.xAxis.setLabelCount(
-                            if (everyBar) span.toInt().coerceIn(1, 24) + 1 else 6, true)
+                            if (everyBar) span.toInt().coerceIn(1, 24) + 1 else 6, false)
                         if (dates.isNotEmpty()) {
                             val withYear = span > 160f
                             chart.xAxis.valueFormatter = object : ValueFormatter() {
@@ -1369,8 +1381,9 @@ object TechChartKit {
             position = XAxis.XAxisPosition.BOTTOM
             // 2026-11-17：初始也用 force=true（全图时=全范围均匀铺满，最右=最新日期恒可见）；
             // 缩放时由 attachZoomReveal.apply 按可见跨度重算数量。force 模式忽略 granularity。
-            setLabelCount(6, true)
-            isGranularityEnabled = false
+            setLabelCount(6, false)
+            isGranularityEnabled = true
+            granularity = 1f
             textSize = 8f; textColor = GRAY
             setDrawGridLines(false); setAvoidFirstLastClipping(true)
             val dates = bars.map { it.date }

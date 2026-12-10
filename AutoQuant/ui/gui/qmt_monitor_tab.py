@@ -225,14 +225,11 @@ class QmtMonitorTab(QWidget):
         #   布局改为 Tab：①持仓（默认）②概览 ③WBO.py 源码。
         self.tabs = QTabWidget()
 
-        # ── Tab1：持仓 / 委托 / 成交（列对齐 QMT 交易终端的委托表）──
-        pos_w = QWidget()
-        pl = QVBoxLayout(pos_w)
-        pl.setContentsMargins(6, 6, 6, 6)
+        # 2026-12-10 用户口径：不再套一层子 Tab；持仓/委托/成交/执行回执/概览/三份源码全部同级。
         self.pos_summary = QLabel("持仓：—")
         self.pos_summary.setStyleSheet(
             "background:#1e2530;color:#d7dee8;border-radius:5px;padding:6px;")
-        pl.addWidget(self.pos_summary)
+        lay.addWidget(self.pos_summary)
         self.pos_tbl = self._mk_table(
             ["证券代码", "股票名称", "持仓", "可用", "成本", "现价", "市值",
              "浮动盈亏", "盈亏%", "今日涨跌", "来源"])
@@ -241,14 +238,14 @@ class QmtMonitorTab(QWidget):
              "已成交", "委托金额", "状态", "标记", "备注",
              "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比"])
         self.fill_tbl = self._mk_table(
+            ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "执行主体"])
+        self.receipt_tbl = self._mk_table(
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
-        inner = QTabWidget()
-        inner.setDocumentMode(True)
-        inner.addTab(self.pos_tbl, "📦 持仓")
-        inner.addTab(self.ord_tbl, "📋 委托")
-        inner.addTab(self.fill_tbl, "🧾 成交 / 执行回执")
-        pl.addWidget(inner, 1)
-        self.tabs.addTab(pos_w, "💰 持仓 / 委托 / 成交")
+        self.tabs.setDocumentMode(True)
+        self.tabs.addTab(self.pos_tbl, "📦 持仓")
+        self.tabs.addTab(self.ord_tbl, "📋 委托")
+        self.tabs.addTab(self.fill_tbl, "✅ 成交")
+        self.tabs.addTab(self.receipt_tbl, "🧾 执行回执")
 
         # ── Tab2：概览（状态文本 + 桥接文件 + 关键日志）──
         ov = QWidget()
@@ -283,29 +280,11 @@ class QmtMonitorTab(QWidget):
         ol.addWidget(logbox, 1)
         self.tabs.addTab(ov, "📊 概览")
 
-        # WBO.py 源码查看/编辑/复制（2026-11-28：避免每次去 core/qmt 找文件）
-        wbo_box = QGroupBox("📄 WBO.py 源码（core/qmt/WBO.py · 可编辑后复制进 QMT 编辑器）")
-        wl = QVBoxLayout(wbo_box)
-        wrow = QHBoxLayout()
-        wrow.addWidget(QLabel("文件："))
-        self.wbo_path_label = QLabel(WBO_PATH)
-        self.wbo_path_label.setStyleSheet("color:#9aa0a6;")
-        wrow.addWidget(self.wbo_path_label, 1)
-        for text, slot, tip_ in (
-                ("📂 打开", self.wbo_open, "从磁盘重新加载 WBO.py"),
-                ("📋 复制全部", self.wbo_copy, "复制源码到剪贴板，粘贴进 QMT 策略编辑器"),
-                ("💾 保存", self.wbo_save, "保存编辑到 core/qmt/WBO.py（明文单一事实源）"),
-                ("💾 另存为", self.wbo_saveas, "另存到指定路径")):
-            b = QPushButton(text)
-            b.setToolTip(tip_)
-            b.clicked.connect(slot)
-            wrow.addWidget(b)
-        wl.addLayout(wrow)
-        self.wbo_edit = QPlainTextEdit()
-        self.wbo_edit.setStyleSheet(
-            "background:#0E1116; color:#CFD8E3; font-family:Consolas; font-size:11px;")
-        wl.addWidget(self.wbo_edit, 2)
-        self.tabs.addTab(wbo_box, "📄 WBO.py 源码")
+        # 2026-12-10：三个策略各自独立源码页，版本台账同为 v20261209a。
+        self._src_edits = {}
+        self.wbo_edit = self._source_tab("WBO.py", "📄 WBO.py 源码")
+        self._source_tab("WBO_Meta.py", "📄 WBO_Meta 源码")
+        self._source_tab("WBO_CB.py", "📄 WBO_CB 源码")
 
         lay.addWidget(self.tabs, 1)
 
@@ -340,49 +319,77 @@ class QmtMonitorTab(QWidget):
                         it.setForeground(QBrush(QColor(c)))
                 table.setItem(i, j, it)
 
-    # ── WBO.py 源码 ────────────────────────────────────────
-    def render_snapshot(self, d):
-        """公开入口：把 `_qmt_status.collect()` 的结果渲染到三表。
+    def _source_tab(self, name, label):
+        box = QGroupBox("📄 %s（core/qmt/%s · 可编辑后复制进 QMT 编辑器）" % (name, name))
+        wl = QVBoxLayout(box)
+        wrow = QHBoxLayout()
+        wrow.addWidget(QLabel("文件："))
+        path = os.path.join(_REPO, "core", "qmt", name)
+        lab = QLabel(path)
+        lab.setStyleSheet("color:#9aa0a6;")
+        wrow.addWidget(lab, 1)
+        edit = QPlainTextEdit()
+        edit.setStyleSheet(
+            "background:#0E1116; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+        for text, slot, tip_ in (
+                ("📂 打开", lambda: self._src_open(name, edit), "从磁盘重新加载"),
+                ("📋 复制全部", lambda: self._src_copy(edit), "复制源码到剪贴板"),
+                ("💾 保存", lambda: self._src_save(name, edit), "保存到 core/qmt 明文源"),
+                ("💾 另存为", lambda: self._src_saveas(edit), "另存到指定路径")):
+            b = QPushButton(text)
+            b.setToolTip(tip_)
+            b.clicked.connect(slot)
+            wrow.addWidget(b)
+        wl.addLayout(wrow)
+        wl.addWidget(edit, 2)
+        self._src_edits[name] = edit
+        self.tabs.addTab(box, label)
+        self._src_open(name, edit)
+        return edit
 
-        LazyTab 只代理非下划线属性，所以外部/冒烟脚本不能直接调 `_render`。
-        """
-        self._render(d)
-
-    def wbo_open(self):
+    def _src_open(self, name, edit):
         try:
-            src = io.open(WBO_PATH, encoding='utf-8').read()
-            self.wbo_edit.setPlainText(src)
-            self.status.setText("已加载 WBO.py（%d 字符）" % len(src))
-        except Exception as e:
-            self.status.setText("加载失败：%s" % e)
+            src = io.open(os.path.join(_REPO, "core", "qmt", name), encoding="utf-8").read()
+            edit.setPlainText(src.replace("\r\n", "\n").replace("\r", "\n"))
+        except Exception as e:  # noqa: BLE001
+            self.status.setText("打开 %s 失败：%s" % (name, e))
 
-    def wbo_copy(self):
-        QApplication.clipboard().setText(self.wbo_edit.toPlainText())
-        self.status.setText("源码已复制到剪贴板（粘贴进 QMT 策略编辑器后重编译）")
+    def _src_copy(self, edit):
+        QApplication.clipboard().setText(edit.toPlainText())
+        self.status.setText("已复制 %d 字符到剪贴板" % len(edit.toPlainText()))
 
-    def wbo_save(self):
+    def _src_save(self, name, edit):
         try:
-            src = self.wbo_edit.toPlainText()
-            tmp = WBO_PATH + '.tmp'
-            io.open(tmp, 'w', encoding='utf-8', newline='').write(src)
-            os.replace(tmp, WBO_PATH)
-            # 同步明文留档
-            readable = os.path.join(_REPO, '_qmt_readonly', 'python', 'WBO_readable.py')
-            if os.path.isfile(readable):
-                io.open(readable, 'w', encoding='utf-8', newline='').write(src)
-            self.status.setText("已保存 WBO.py 到 core/qmt（%d 字符）" % len(src))
-        except Exception as e:
-            QMessageBox.warning(self, "保存失败", str(e))
+            path = os.path.join(_REPO, "core", "qmt", name)
+            with io.open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(edit.toPlainText().replace("\r\n", "\n").replace("\r", "\n"))
+            self.status.setText("已保存 %s" % path)
+        except Exception as e:  # noqa: BLE001
+            self.status.setText("保存 %s 失败：%s" % (name, e))
 
-    def wbo_saveas(self):
-        path, _ = QFileDialog.getSaveFileName(self, "另存 WBO.py", WBO_PATH, "Python (*.py)")
+    def _src_saveas(self, edit):
+        path, _ = QFileDialog.getSaveFileName(self, "另存为", "", "Python (*.py)")
         if not path:
             return
         try:
-            io.open(path, 'w', encoding='utf-8', newline='').write(self.wbo_edit.toPlainText())
-            self.status.setText("已另存：%s" % path)
-        except Exception as e:
-            QMessageBox.warning(self, "另存失败", str(e))
+            io.open(path, "w", encoding="utf-8", newline="").write(
+                edit.toPlainText().replace("\r\n", "\n").replace("\r", "\n"))
+            self.status.setText("已另存为 %s" % path)
+        except Exception as e:  # noqa: BLE001
+            self.status.setText("另存为失败：%s" % e)
+
+    # 兼容旧入口
+    def wbo_open(self):
+        self._src_open("WBO.py", self.wbo_edit)
+
+    def wbo_copy(self):
+        self._src_copy(self.wbo_edit)
+
+    def wbo_save(self):
+        self._src_save("WBO.py", self.wbo_edit)
+
+    def wbo_saveas(self):
+        self._src_saveas(self.wbo_edit)
 
     def _on_auto(self, on):
         if on:
@@ -533,6 +540,21 @@ class QmtMonitorTab(QWidget):
              for o in orows],
             _ord_color)
 
+        deals = [f for f in frows if str(f.get('status') or '').startswith('DEAL')]
+        receipts = [f for f in frows if not str(f.get('status') or '').startswith('DEAL')]
+
+        def _deal_color(j, v, r):
+            return '#ff5252' if j == 3 and v == 'buy' else (
+                '#26a69a' if j == 3 and v == 'sell' else None)
+
+        self._fill_table(
+            self.fill_tbl,
+            [[f['time'], f['code'] or '—', f.get('name') or '—', f['side'],
+              ('%.3f' % f['price']) if f['price'] else '—',
+              f['qty'] or '', f.get('source') or '—']
+             for f in reversed(deals)],
+            _deal_color)
+
         def _fill_color(j, v, r):
             if j == 3:
                 s = str(v)
@@ -540,17 +562,17 @@ class QmtMonitorTab(QWidget):
                     return '#26a69a'
                 if s in ('已报（待成交）', '提示'):
                     return '#ffb74d'
-                if s in ('已拦截', '跨日过期', '下单失败', '异常', '被拒'):
+                if s in ('已拦截', '跨日过期', '下单失败', '异常', '被拒', '撤单失败'):
                     return '#ff5252'
             return None
 
         self._fill_table(
-            self.fill_tbl,
+            self.receipt_tbl,
             [[f['time'], f['code'] or '—', f.get('name') or '—',
               f.get('status_cn') or f['status'], f['side'],
               ('%.3f' % f['price']) if f['price'] else '—',
               f['qty'] or '', f['reason'], f.get('source') or '—']
-             for f in reversed(frows)],
+             for f in reversed(receipts)],
             _fill_color)
 
     def _start_action(self, action):

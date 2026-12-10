@@ -60,7 +60,10 @@ def _account_label(code):
 
 
 def _latest_ledger():
-    """取账本最后一条有效记录（含 picks）；没有返回 {}。"""
+    """取**当日**账本最后一条有效记录（含 picks）；隔夜/空池一律返回 {}。
+
+    2026-12-10 用户口径：没有当日选股就老实返回空，禁止拿昨天的 picks 充数。
+    """
     if not os.path.isfile(LEDGER):
         return {}
     try:
@@ -74,6 +77,8 @@ def _latest_ledger():
         except ValueError:
             continue
         if isinstance(d, dict) and d.get("picks"):
+            if str(d.get("asof") or "")[:10] != datetime.date.today().isoformat():
+                continue
             return d
     return {}
 
