@@ -78,6 +78,15 @@ def purge_stale_orders(reason='cross-day purge'):
     if not stale or len(stale) != len(orders):
         return 0
     try:
+        # 2026-12-11：不再丢历史。清 active orders 前先归档到 orders_history.jsonl，
+        # 供 exe「QMT → 📈 巡诊」统计 D+1~D+5，历史委托/撤单都可复盘。
+        hist = os.path.join(os.path.dirname(ORDERS), 'orders_history.jsonl')
+        with open(hist, 'a', encoding='utf-8') as f:
+            for o in stale:
+                rec = dict(o)
+                rec['archived_at'] = time.strftime('%Y-%m-%d %H:%M:%S')
+                rec['archive_reason'] = reason[:120]
+                f.write(json.dumps(rec, ensure_ascii=False) + '\n')
         from qmt import qmt_inner_config as _QC
         _QC.write_orders([], meta={'source': 'auto_orders_purge', 'sim': True,
                                    'reason': reason[:120]}, live=True)
@@ -85,7 +94,7 @@ def purge_stale_orders(reason='cross-day purge'):
     except Exception as e:  # noqa: BLE001
         print('[auto_orders] 跨日旧单清空失败：%s' % str(e)[:100])
         return 0
-    print('[auto_orders] 跨日旧单已清空 %d 笔（当日 %s，原单日期 %s）'
+    print('[auto_orders] 跨日旧单已归档并清空 %d 笔（当日 %s，原单日期 %s）'
           % (len(stale), today, str(stale[0].get('ts') or '')[:10]))
     return len(stale)
 

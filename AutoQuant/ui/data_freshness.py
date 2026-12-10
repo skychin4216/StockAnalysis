@@ -71,7 +71,7 @@ def _default_workers():
     需要更快可用 AQ_REFRESH_WORKERS=4 覆盖。
     """
     try:
-        n = int(os.environ.get("AQ_REFRESH_WORKERS", "2"))
+        n = int(os.environ.get("AQ_REFRESH_WORKERS", "1"))
     except (TypeError, ValueError):
         n = 2
     return max(1, min(n, 16))

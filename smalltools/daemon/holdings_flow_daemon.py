@@ -1477,14 +1477,30 @@ def _short_t_exit_once(dry=False):
         print("[短T出场] 失败: %s %s" % (type(e).__name__, e))
 
 
+def _refresh_qmt_auth():
+    """常驻续期 PC 授权令牌/心跳（2026-12-11）。
+
+    原来只有写单成功后才续 300s，没单时 30s TTL 必然过期 → exe 报「心跳陈旧」，
+    QMT 下一轮把新单判 BLOCKED。这里让持仓守护每片睡眠都续期，与是否有订单无关。
+    """
+    try:
+        if str(os.environ.get('QMT_AUTH_KEEPALIVE', '1')).strip().lower() in ('0','false','no','off'):
+            return
+        from qmt import qmt_inner_config as _QC
+        _QC.refresh_orders_meta()
+    except Exception as _e:  # noqa: BLE001
+        print('[QMT授权续期] 跳过：%s' % str(_e)[:100], flush=True)
+
+
 def _sleep_with_heartbeat(total, hb=HB_INTERVAL):
-    """分片睡眠，每 hb 秒打一条心跳（不改变一轮的周期）。"""
+    """分片睡眠，每 hb 秒打一条日志；每 ≤25s 续一次 QMT 授权心跳。"""
     elapsed = 0
     while elapsed < total:
-        step = min(hb, total - elapsed)
+        step = min(25, hb, total - elapsed)
         time.sleep(step)
         elapsed += step
-        if elapsed < total:
+        _refresh_qmt_auth()
+        if elapsed < total and elapsed % hb < step:
             print("[心跳] 监控守护运行中 · 本轮已等 %d 分钟，约 %d 分钟后做下次检查"
                   % (elapsed // 60, (total - elapsed) // 60), flush=True)
 

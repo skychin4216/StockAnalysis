@@ -44,7 +44,7 @@ if '--no-refresh' not in sys.argv and os.environ.get('AQ_NO_AUTO_REFRESH') != '1
     try:
         import threading as _th
         from ui.data_freshness import start_background
-        _delay = int(os.environ.get('AQ_REFRESH_DELAY', '90'))
+        _delay = int(os.environ.get('AQ_REFRESH_DELAY', '300'))
         if _delay <= 0:
             start_background()
         else:
@@ -56,7 +56,7 @@ if '--no-refresh' not in sys.argv and os.environ.get('AQ_NO_AUTO_REFRESH') != '1
 
 # ── 后台预热 K 线存储（2026-10-29）：首屏不等它，但用户点「做T/合并持仓」时已在内存，免等 20s。
 #    走 _kline_store 的 pickle 二级缓存（命中约 3s，冷启一次性 20s）。AQ_NO_WARMUP=1 可关。──
-if os.environ.get('AQ_NO_WARMUP') != '1':
+if os.environ.get('AQ_WARMUP', '0') == '1' and os.environ.get('AQ_NO_WARMUP') != '1':
     def _warm_kline_store():
         import time as _t
         _t.sleep(6)                     # 让窗口先画出来

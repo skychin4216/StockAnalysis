@@ -679,11 +679,63 @@ def upload():
     return ok
 
 
+def _auction_fwd(doc):
+    """给竞价龙头补 D+1~D+5 巡诊（2026-12-11）。
+
+    口径：asof=信号日，signal_price=auction_price（回退信号日收盘）；
+    D+1~D+5 取信号日之后 5 根日线的高/低相对信号价的百分比，走消毒后的 kline_store。
+    """
+    if not doc or not doc.get("leaders"):
+        return doc
+    try:
+        from kline import kline_store as _KS
+        store = _KS.load_store() or {}
+    except Exception:  # noqa: BLE001
+        return doc
+    def _code(c):
+        s = str(c or '').strip().lower()
+        d = ''.join(x for x in s if x.isdigit())
+        if len(d) != 6:
+            return s
+        return ('sh' if d[0] in '659' else 'bj' if d[0] == '8' else 'sz') + d
+    day0 = str(doc.get('asof') or '')[:10]
+    for ld in doc['leaders']:
+        snaps = (store.get(_code(ld.get('code'))) or {}).get('snaps') or []
+        idx = next((i for i, x in enumerate(snaps)
+                    if str(x.get('date') or '')[:10] >= day0), None)
+        if idx is None:
+            continue
+        base = float(ld.get('auction_price') or 0) or float(snaps[idx].get('close') or 0)
+        if base <= 0:
+            continue
+        win = snaps[idx + 1: idx + 6]
+        if not win:
+            continue
+        fwd = {'base': round(base, 3), 'days': 0}
+        for i, b in enumerate(win, 1):
+            hi = float(b.get('high') or 0)
+            lo = float(b.get('low') or 0)
+            cl = float(b.get('close') or 0)
+            fwd['d%d' % i] = {
+                'date': str(b.get('date') or '')[:10],
+                'hi%': round((hi / base - 1) * 100, 2) if hi > 0 else None,
+                'lo%': round((lo / base - 1) * 100, 2) if lo > 0 else None,
+                'close%': round((cl / base - 1) * 100, 2) if cl > 0 else None,
+            }
+        fwd['days'] = len(win)
+        fwd['max_hi%'] = max([x['hi%'] for x in fwd.values() if isinstance(x, dict) and x.get('hi%') is not None] or [0])
+        ld['fwd'] = fwd
+    return doc
+
+
+_AUCTION_FWD_CACHE = {'sig': None, 'doc': None}
+
+
 def upload_auction_leaders(force=False):
     """上传 data/qmt_bridge/auction_leaders.json 到 <push_key 目录>/auction_leaders.json。
 
     2026-12-09：竞价龙头已走 relay 明细消息，这里补一个可回看的下载项。
-    文件不变就不重复 PUT（省 COS 流量费）。
+    2026-12-11：补 D+1~D+5 巡诊字段，APK 只展示不重算。
     """
     src = os.path.join(ROOT, "data", "qmt_bridge", "auction_leaders.json")
     if not os.path.isfile(src):
@@ -697,8 +749,32 @@ def upload_auction_leaders(force=False):
         _cfg = load_cloud_config()
     except Exception as _e:  # noqa: BLE001
         _cfg = {}
+    if _AUCTION_FWD_CACHE['sig'] != sig:
+        try:
+            _doc = json.load(open(src, encoding='utf-8'))
+            _AUCTION_FWD_CACHE['doc'] = json.dumps(_auction_fwd(_doc), ensure_ascii=False, indent=1)
+        except Exception as _e:  # noqa: BLE001
+            print('[竞价巡诊] 跳过: %s' % str(_e)[:100])
+            _AUCTION_FWD_CACHE['doc'] = None
+        _AUCTION_FWD_CACHE['sig'] = sig
+    body = _AUCTION_FWD_CACHE['doc']
     base = ((_cfg.get("push_key") or PUSH_KEY).rstrip("/")).rsplit("/", 1)[0]
-    ok = _put_file(src, base + "/auction_leaders.json", "竞价龙头")
+    if body:
+        try:
+            from cloud.cos_utils import request as _cos_request  # noqa: F401
+        except Exception:  # noqa: BLE001
+            pass
+        # 直接复用 _put_file 的 COS 调用：写临时文件(body)再上传，避免改公共签名层。
+        tmp = src + '.fwd.json'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(body)
+        ok = _put_file(tmp, base + "/auction_leaders.json", "竞价龙头")
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    else:
+        ok = _put_file(src, base + "/auction_leaders.json", "竞价龙头")
     if ok:
         st["auction_leaders_sig"] = sig
         _save_push_state(st)

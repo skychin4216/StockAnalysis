@@ -25,13 +25,16 @@ from PyQt5.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox, QHBoxLay
                              QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 # ── 委托单前向巡诊（2026-12-09）：D+1~D+5 最高盈利 / 1分钟维持 / 盈亏比 ──
-_KL_CACHE = {"key": None, "store": None}
+_KL_CACHE = {"key": None, "store": None, "ts": 0.0}
 
 
 def _load_kl_store():
     p = os.path.join(_REPO, 'data', 'kline_store.json')
     key = (os.path.getmtime(p), os.path.getsize(p)) if os.path.isfile(p) else None
-    if _KL_CACHE['key'] == key:
+    now = time.time()
+    # 2026-12-11：保鲜线程每次回写都会改 mtime，但内容未变；10 分钟内复用缓存，
+    # 避免 15s 自动刷新反复触发 395MB JSON 解析把 UI 抢死。
+    if _KL_CACHE['key'] == key or (now - float(_KL_CACHE['ts'] or 0) < 600 and _KL_CACHE['store']):
         return _KL_CACHE['store'] or {}
     try:
         from kline.kline_store import load_store  # noqa: E402
@@ -39,6 +42,7 @@ def _load_kl_store():
     except Exception:  # noqa: BLE001
         _KL_CACHE['store'] = {}
     _KL_CACHE['key'] = key
+    _KL_CACHE['ts'] = time.time()
     return _KL_CACHE['store'] or {}
 
 
@@ -66,9 +70,9 @@ def _minute_confirm(code, day, target):
     return '否'
 
 
-def _forward_stats(code, price, entry_time):
+def _forward_stats(code, price, entry_time, extended=False):
     if not code or not price or price <= 0:
-        return ['—'] * 4
+        return ['—'] * (6 if extended else 4)
     try:
         bars = (_load_kl_store().get(code) or {}).get('snaps') or []
         day = str(entry_time or '')[:10]
@@ -86,10 +90,55 @@ def _forward_stats(code, price, entry_time):
         d5 = (hi / price - 1) * 100
         loss = (lo / price - 1) * 100
         ratio = d5 / abs(loss) if loss < 0 else (99.99 if d5 > 0 else 0)
-        return ['%+.2f%%' % d1, '%+.2f%%' % d5,
-                _minute_confirm(code, best.get('date'), hi), '%.2f' % ratio]
+        out = ['%+.2f%%' % d1, '%+.2f%%' % d5,
+               _minute_confirm(code, best.get('date'), hi), '%.2f' % ratio]
+        if extended:
+            close5 = float(fut[-1].get('close') or 0)
+            out += ['%+.2f%%' % ((close5 / price - 1) * 100) if close5 else '—',
+                    '%+.2f%%' % loss]
+        return out
     except Exception:  # noqa: BLE001
-        return ['—'] * 4
+        return ['—'] * (6 if extended else 4)
+
+
+def _norm_kl_code(code):
+    s = str(code or '').strip().lower()
+    digits = ''.join(ch for ch in s if ch.isdigit())
+    if len(digits) == 6:
+        return ('sh' if digits[0] in '659' else 'bj' if digits[0] == '8' else 'sz') + digits
+    return s
+
+
+def _patrol_rows():
+    """历史委托巡诊：读 orders_history.jsonl，逐笔算 D+1~D+5 最高/收盘/回撤/盈亏比。"""
+    p = os.path.join(_REPO, 'data', 'qmt_bridge', 'orders_history.jsonl')
+    if not os.path.isfile(p):
+        return []
+    out = []
+    try:
+        with open(p, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                raw = o.get('qmt_code') or o.get('secid') or o.get('code') or o.get('id') or ''
+                code = _norm_kl_code(raw)
+                px = float(o.get('price') or 0)
+                when = str(o.get('ts') or o.get('archived_at') or '')[:19]
+                stats = _forward_stats(code, px, when, extended=True)
+                tag = str(o.get('tag') or o.get('id') or '')
+                subject = ('可转债T+0' if tag.startswith('CB|') else
+                           '远程命令' if 'FORCE' in tag else
+                           '做T' if 'T_' in tag or '做T' in tag else '选股')
+                out.append([when[:10], code[-6:], o.get('name') or code[-6:],
+                            subject, ('%.3f' % px) if px else '—'] + stats)
+    except Exception:  # noqa: BLE001
+        return out
+    return out
 
 
 def _find_repo():
@@ -154,6 +203,7 @@ class _QmtWorker(QThread):
                     o.get('code'): _forward_stats(o.get('code'), o.get('price'), o.get('time'))
                     for o in (d.get('orders') or {}).get('rows') or []
                 }
+                d['_patrol'] = _patrol_rows()
                 self.done.emit('refresh', d)
             elif self.action == 'request':
                 from qmt import qmt_history_sync as QH 
@@ -245,11 +295,15 @@ class QmtMonitorTab(QWidget):
             ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "执行主体"])
         self.receipt_tbl = self._mk_table(
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
+        self.patrol_tbl = self._mk_table(
+            ["委托日", "代码", "股票名称", "执行主体", "买入价",
+             "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
         self.tabs.setDocumentMode(True)
         self.tabs.addTab(self.pos_tbl, "📦 持仓")
         self.tabs.addTab(self.ord_tbl, "📋 委托")
         self.tabs.addTab(self.fill_tbl, "✅ 成交")
         self.tabs.addTab(self.receipt_tbl, "🧾 执行回执")
+        self.tabs.addTab(self.patrol_tbl, "📈 巡诊")
 
         # ── Tab2：概览（状态文本 + 桥接文件 + 关键日志）──
         ov = QWidget()
@@ -479,6 +533,7 @@ class QmtMonitorTab(QWidget):
                 self.tbl.setItem(i, j, QTableWidgetItem(t))
         self.tbl.resizeColumnsToContents()
 
+        self._fill_table(self.patrol_tbl, d.get('_patrol') or [])
         self.log.setPlainText('\n'.join(lg['recent']) or '（暂无关键日志）')
         self.status.setText("刷新于 %s" % lg['last_mtime'])
         self._render_ledger(d)

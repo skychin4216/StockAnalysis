@@ -1322,7 +1322,9 @@ class MainWindow(QMainWindow):
         # 顶部 TOP5（data/picks/_ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
         try:
             from ui.gui.ambush_tab import AmbushTab
-            self.ambush_tab = AmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
+            # 2026-12-11：AmbushTab.__init__ 会同步 load_store()（395MB），改 LazyTab 后只在点开时付一次。
+            self.ambush_tab = LazyTab(
+                lambda: AmbushTab(root_getter=lambda: getattr(self, "right_panel", None)), "雷达")
             right_panel.addTab(self.ambush_tab, "雷达")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")

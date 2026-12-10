@@ -630,8 +630,23 @@ object DownloadResultView {
             val code = o.optString("code").ifBlank { o.optString("secid") }
             val name = o.optString("name").ifBlank { code.takeLast(6) }
             val gap = o.opt("gap_pct")
-            body.addView(clickRow(ctx, "$name  $code" + if (gap != null) " · 竞价 $gap" else "",
-                code, name))
+            val fwd = o.optJSONObject("fwd")
+            val line = buildString {
+                append(name).append("  ").append(code)
+                if (gap != null) append(" · 竞价 ").append(gap)
+                if (fwd != null) {
+                    val maxHi = fwd.opt("max_hi%")
+                    if (maxHi != null) append(" · D+5最高 ").append(maxHi).append("%")
+                    for (d in 1..5) {
+                        val day = fwd.optJSONObject("d$d") ?: break
+                        val hi = day.opt("hi%") ?: continue
+                        append("\n    D+").append(d).append(" 高 ").append(hi).append("%")
+                        val lo = day.opt("lo%")
+                        if (lo != null) append(" / 低 ").append(lo).append("%")
+                    }
+                }
+            }
+            body.addView(clickRow(ctx, line, code, name))
         }
         body.addView(info(ctx, "点股票名称/代码可直接进详情页；仅文字，不再发表格或图。"))
     }
