@@ -1060,6 +1060,27 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 r.exceptionOrNull() ?: RuntimeException("竞价龙头下载失败"))
             val doc = org.json.JSONObject(r.getOrNull().orEmpty())
             val arr = doc.optJSONArray("leaders") ?: org.json.JSONArray()
+            // 2026-12-11：老包只有代码没有名称，用本地 push_latest 主表补名，避免下载后只显示代码。
+            val nameMap = mutableMapOf<String, String>()
+            runCatching {
+                val pf = java.io.File(ctx.filesDir, "push_latest.json")
+                if (pf.isFile) {
+                    val pj = org.json.JSONObject(pf.readText())
+                    val rows = (pj.optJSONObject("items")?.optJSONObject("picks")?.optJSONArray("rows"))
+                    if (rows != null) for (i in 0 until rows.length()) {
+                        val row = rows.optJSONArray(i) ?: continue
+                        val nm = row.optString(0)
+                        val cd = row.optString(1).takeLast(6)
+                        if (nm.isNotBlank() && cd.isNotBlank()) nameMap[cd] = nm
+                    }
+                }
+            }
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optString("name").isBlank()) {
+                    o.put("name", nameMap[o.optString("code").takeLast(6)] ?: o.optString("code").takeLast(6))
+                }
+            }
             ctx.openFileOutput("auction_leaders.json", Context.MODE_PRIVATE).use {
                 it.write(doc.toString().toByteArray())
             }

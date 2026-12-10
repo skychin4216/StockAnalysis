@@ -970,6 +970,7 @@ object TechChartKit {
         var startMatrix: android.graphics.Matrix? = null   // 仅长按 Y 限幅用
         var pinching = false
         var longPressActive = false
+        var lastZoomApply = 0L
         var lastX = 0f
         var lastY = 0f
         // 2026-12-09 用户口径：详情页 Zoom 后「很难恢复原始大小」→ **连续 3 次缩小手势即回全图**。
@@ -977,7 +978,6 @@ object TechChartKit {
         var spanAtPinchStart = -1f
         var zoomOutCount = 0
         var hintShown = false
-        var lastPanApply = 0L
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val yLimitPx = { chart.height.coerceAtLeast(1) * 0.15f }
         val enterLongPress = Runnable {
@@ -1009,17 +1009,16 @@ object TechChartKit {
                     if (e.pointerCount > 1) {
                         pinching = true
                         chart.parent?.requestDisallowInterceptTouchEvent(true)
-                        onGesture?.invoke()
+                        // 缩放逐帧只做轻量节流，避免 Y 轴重算把 UI 拖卡。
+                        val nowMs = System.currentTimeMillis()
+                        if (nowMs - lastZoomApply >= 60L) {
+                            lastZoomApply = nowMs
+                            onGesture?.invoke()
+                        }
                     } else {
                         lastX = e.x; lastY = e.y
-                        // 2026-12-10：X 轴日期刻度在平移时不跟随。
-                        // MPAndroidChart 的原生 drag 只移动视口，日期密度/formatter 仍是缩放时那一次，
-                        // 这里在手指移动后（post 到下一帧，视口已更新）按当前可见跨度重算一次刻度。
-                        val nowMs = System.currentTimeMillis()
-                        if (!longPressActive && nowMs - lastPanApply >= 80L) {
-                            lastPanApply = nowMs
-                            chart.post { onGesture?.invoke() }
-                        }
+                        // 2026-12-11：force=false 后刻度已锚定具体 K 线下标，原生 drag 会自然重绘；
+                        // 这里不再逐帧调用 apply（Y 轴重算 + invalidate 会造成平移/缩放卡顿）。
                         if (longPressActive) {
                             chart.parent?.requestDisallowInterceptTouchEvent(true)
                             chart.parent?.parent?.requestDisallowInterceptTouchEvent(true)

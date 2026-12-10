@@ -311,7 +311,17 @@ object ResonanceAmbushKit {
         // 按信号交易日分组（日期倒序 = 最新在前），组内按涨幅升序（越没涨/跌得越多越靠前）
         val groups = hits.groupBy { it.signalDate }
             .toSortedMap(compareByDescending { it })
-            .map { (date, list) -> Group(date, list.sortedBy { it.gainPct }) }
+            // 2026-12-11：按四信号组合统计排序（D型是核心，共振+D最优；六维+D次之）。
+            // data/stats/signal_combo_bt.json：RES+D n=591 胜67.3%/+2.55%；D n=744 胜65.6%/+2.24%。
+            .map { (date, list) ->
+                Group(date, list.sortedByDescending { h ->
+                    (if (h.localD) 100 else 0) +
+                        (if (h.buyCount >= 3) 40 else 0) +
+                        (if (h.sixScore >= 5 && h.localBuy) 20 else 0) +
+                        (if (h.trendLabel.contains("MA20多头")) 5 else 0) -
+                        h.gainPct / 100.0
+                })
+            }
         val replenishNote = if (replenished > 0) " · 已补自选日线 $replenished 只" else ""
         val note = if (groups.isEmpty())
             "今日无「≥${MIN_RESONANCE}信号共振买且无卖」的票$replenishNote"

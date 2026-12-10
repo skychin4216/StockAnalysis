@@ -575,6 +575,34 @@ def build_rows(is_tt=True, store=None):
             ]
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-11：本机 kline_store 未收录的票（如 ETF/新股）不要显示现价 0 / 盈亏 -100%，
+    # 用腾讯实时批量兜底；仍取不到则现价为空、盈亏 0，绝不伪造 -100%。
+    rt = {}
+    try:
+        from market.rt_quote import rt_quote
+        missing = []
+        for _hs in by_acc.values():
+            for _h in _hs:
+                missing.append(str(_h.get("code") or ""))
+        rt = rt_quote(missing) or {}
+    except Exception:
+        rt = {}
+
+    def _realtime(code):
+        c = full_code(code)
+        for key in (code, c):
+            d = rt.get(key) or {}
+            px = float(d.get("price") or 0)
+            if px > 0:
+                return px
+        bare = str(code)[-6:]
+        for key, d in rt.items():
+            if str(key)[-6:] == bare:
+                px = float((d or {}).get("price") or 0)
+                if px > 0:
+                    return px
+        return 0.0
+
     rows = []
     for acc, hs in by_acc.items():
         wr = win_rate([h["code"] for h in hs])
@@ -587,9 +615,11 @@ def build_rows(is_tt=True, store=None):
             code = h["code"]
             snaps = snaps_of(store, code, 250)
             cur = _f(snaps[-1], "close") if snaps else 0.0
+            if cur <= 0:
+                cur = _realtime(code)
             avg = _f(h, "avg", "avg_buy_price", "avgBuyPrice")
             qty = int(_f(h, "qty", "quantity"))
-            pnl = ((cur - avg) / avg * 100) if avg > 0 else 0.0
+            pnl = ((cur - avg) / avg * 100) if (avg > 0 and cur > 0) else 0.0
             rg = t_range(store, code)
             if rg:
                 low_s = "%.2f~%.2f" % rg["low"]
