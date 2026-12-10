@@ -425,7 +425,11 @@ class TradeOpsTab(QWidget):
         super().__init__(parent)
         self.cur_scene = SCENARIOS[0]
         self.step_btns = []
-        v = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.main_tabs = QTabWidget()
+        work = QWidget()
+        v = QVBoxLayout(work)
         v.setContentsMargins(6, 6, 6, 6)
         head = QLabel("交易与运维 — 按场景操作")
         head.setStyleSheet("font-weight:bold; font-size:15px;")
@@ -479,6 +483,31 @@ class TradeOpsTab(QWidget):
         self._adv_dialog = None
 
         self.select_scene("daily")
+
+        readme = QPlainTextEdit()
+        readme.setReadOnly(True)
+        readme.setPlainText(
+            "交易与运维 使用说明\n"
+            "==================\n"
+            "这里按「人要做的事」分 5 个场景：日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置。"
+            "点场景胶囊 → 左侧看步骤卡（这一步干什么、什么时候用）→ 右侧结果区显示解读与原始输出。\n\n"
+            "首屏「策略源码」下拉：选 WBO.py / WBO_Meta.py / WBO_CB.py，点「复制到剪贴板」→ "
+            "打开 QMT 模型编辑器 Ctrl+A 后整段粘贴重新加密运行。三个策略版本统一 v20261209a。"
+            "只改 PC 源码不会生效，必须重新粘进 QMT。\n\n"
+            "常用步骤：\n"
+            "① 日常巡检：确认 5 个守护在跑、QMT 链路通、数据源档位对，再看今天候选。\n"
+            "② 强制推单：只在确认候选/QMT/风控都正常时用；「预览订单」只算不写盘，「写入订单」才写 orders.json。\n"
+            "③ 自动任务：自动买卖/持仓同步/日切等常驻任务，非必要不要手点。\n"
+            "④ 数据维护：K线/板块/研报等补数，源码改动后守护需要 restart 才生效。\n"
+            "⑤ 异常处置：守护停/页面卡/心跳旧时按这里排查。\n\n"
+            "结果区：绿色=通过，红色=阻塞；原始输出可折叠，命令原文可复制。\n"
+            "「高级」按钮打开完整任务管理与全部命令（独立窗口），保留老功能。\n\n"
+            "与「自动交易 → QMT 持仓/委托/成交」的关系：那边只看 QMT 执行结果/回执/巡诊，"
+            "本页负责操作与命令，源码复制只在首屏这一处。")
+        readme.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+        self.main_tabs.addTab(work, "操作台")
+        self.main_tabs.addTab(readme, "📖 README")
+        outer.addWidget(self.main_tabs, 1)
 
     def _quick_copy_strategy(self):
         """首屏直取三个 QMT 策略源码；不进子页、不起子进程。"""

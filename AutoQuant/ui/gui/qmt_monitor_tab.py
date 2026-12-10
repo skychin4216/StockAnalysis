@@ -11,6 +11,7 @@
 
 数据全部来自 smalltools/qmt/qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
 """
+import importlib.util
 import io
 import json
 import os
@@ -186,6 +187,21 @@ def _fmt_money(v):
     return '%.2f' % v
 
 
+def _load_auto_orders():
+    """冻结 exe 里 `from live import auto_orders` 偶发解析失败时的直接文件兜底。"""
+    try:
+        from live import auto_orders as AO  # noqa: E402
+        return AO
+    except Exception:
+        p = os.path.join(_REPO, "smalltools", "live", "auto_orders.py")
+        if not os.path.isfile(p):
+            raise ImportError("找不到 smalltools/live/auto_orders.py: %s" % p)
+        spec = importlib.util.spec_from_file_location("sa_auto_orders_fallback", p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
 class _QmtWorker(QThread):
     """后台取数：collect / request_history / bridge_sim，避免主线程加载大JSON+COS网络假死。"""
     done = pyqtSignal(str, object)   # action, result
@@ -214,10 +230,10 @@ class _QmtWorker(QThread):
                 self.done.emit('bridge', BR.bridge(dry=False, push=True))
             elif self.action == 'orders_preview':
                 # 2026-12-01：按今日候选预览 QMT 订单（不写盘、不下单）
-                from live import auto_orders as AO 
+                AO = _load_auto_orders()
                 self.done.emit('orders_preview', AO.generate(dry=True, return_orders=True))
             elif self.action == 'orders_write':
-                from live import auto_orders as AO 
+                AO = _load_auto_orders()
                 self.done.emit('orders_write', AO.generate())
         except Exception as e:
             self.done.emit('error', str(e))
@@ -232,6 +248,16 @@ class QmtMonitorTab(QWidget):
         self._worker = None
         self._init_ui()
         QTimer.singleShot(1800, self.refresh)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        # 只在页面可见时 15s 自动刷新，避免隐藏页抢 GIL/IO 拖慢页面切换。
+        if getattr(self, "auto_chk", None) and self.auto_chk.isChecked():
+            self._timer.start()
+
+    def hideEvent(self, e):
+        self._timer.stop()
+        super().hideEvent(e)
 
     def _init_ui(self):
         lay = QVBoxLayout(self)
@@ -280,6 +306,25 @@ class QmtMonitorTab(QWidget):
         self.tabs = QTabWidget()
 
         # 2026-12-10 用户口径：不再套一层子 Tab；持仓/委托/成交/执行回执/概览/三份源码全部同级。
+        readme = QPlainTextEdit()
+        readme.setReadOnly(True)
+        readme.setPlainText(
+            "QMT 全景监控 使用说明\n"
+            "==================\n"
+            "数据源：smalltools/qmt/qmt_status.py（与命令行 qmt_status 同一事实源）；QMT 策略 print 在 XtClient_FormulaOutput_*.log。\n\n"
+            "📦 持仓：QMT 真实账户 + 模拟台账合并，成本/现价/浮盈/今日涨跌。现价取腾讯实时，取不到回落 K 线末收。\n"
+            "📋 委托：orders.json 未消费/已消费指令，含 D+1~D+5 巡诊列；点「写入订单」才真的写盘（交易时段闸）。\n"
+            "✅ 成交：只列 DEAL 真成交；模拟盘通常为空是正常的。\n"
+            "🧾 执行回执：SENT/BLOCKED/EXPIRED/CANCEL_FAILED 等执行状态，含股票名称与执行主体（选股/做T/远程命令/可转债T+0）。\n"
+            "📈 巡诊：读 orders_history.jsonl（跨日归档，不再丢历史），逐笔算 D+1~D+5 最高/收盘、1分钟确认、盈亏比、最大回撤。\n"
+            "📊 概览：数据档位、QMT 存活、PC 授权心跳、桥接文件新鲜度、关键日志。\n\n"
+            "重要区分：\n"
+            "· QMT 策略在运行 ≠ PC 授权心跳新鲜。心跳由持仓守护每 ≤25s 续期；停守护会导致新单 BLOCKED。\n"
+            "· 「🧹 清空委托/回执」可选只清界面，或备份到 tmp/qmt_clear_<时间>/ 后连 orders.json/fills.json 一起清。\n"
+            "· 「🔄 刷新」点击后立即重取持仓/委托/成交；首次巡诊会加载 K 线缓存，可能十几秒。\n\n"
+            "策略源码复制已移到「自动交易 → 交易与运维」首屏，不在本页重复。")
+        readme.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+        self.tabs.addTab(readme, "📖 README")
         self.pos_summary = QLabel("持仓：—")
         self.pos_summary.setStyleSheet(
             "background:#1e2530;color:#d7dee8;border-radius:5px;padding:6px;")
@@ -337,12 +382,6 @@ class QmtMonitorTab(QWidget):
         ll.addWidget(self.log, 1)
         ol.addWidget(logbox, 1)
         self.tabs.addTab(ov, "📊 概览")
-
-        # 2026-12-10：三个策略各自独立源码页，版本台账同为 v20261209a。
-        self._src_edits = {}
-        self.wbo_edit = self._source_tab("WBO.py", "📄 WBO.py 源码")
-        self._source_tab("WBO_Meta.py", "📄 WBO_Meta 源码")
-        self._source_tab("WBO_CB.py", "📄 WBO_CB 源码")
 
         lay.addWidget(self.tabs, 1)
 
