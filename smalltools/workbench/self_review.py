@@ -1045,6 +1045,12 @@ def main():
 
     if args.record:
         record_day(asof=args.asof)
+        # 2026-12-11：当日选股/持仓信号逐笔复盘（当时K线 + 共振/六维/D型 + D+1~D+5）
+        try:
+            from review.signal_review import build as _build_signal_review
+            _build_signal_review(asof=args.asof)
+        except Exception as _e:  # noqa: BLE001
+            print("逐笔信号复盘跳过: %s" % str(_e)[:120])
     if args.evaluate:
         evaluate_pending()
     if args.report:

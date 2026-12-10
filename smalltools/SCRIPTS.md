@@ -2033,3 +2033,4 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   `.codebuddy/skills/stock-arch-map/reference/USECASE_ENTRY_MAP.md`（全 38 个 usecase 逐条给
   PC/AQ/APK/DAG 引用数 + 首个调用点 + 预留台账）。
 - `python smalltools/resonance/signal_combo_bt.py`：六维/共振/强势/D型四信号组合 D+1~D+5 胜率与幅度统计（输出 `data/stats/signal_combo_bt.json`）；`CODES_LIMIT=300` 可快速抽样。
+- `python smalltools/review/signal_review.py --asof YYYY-MM-DD`：选股/持仓信号逐笔复盘（当时K线OHLC + 共振/六维/D型/强势 + D+1~D+5 + 失误归因），已挂到 `self_review --record` 每日自检。

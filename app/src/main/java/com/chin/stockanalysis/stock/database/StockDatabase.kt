@@ -157,7 +157,7 @@ interface AiSelectedStockDao {
         PushRecordEntity::class,
         com.chin.stockanalysis.notification.NotifEntity::class
     ],
-    version = 36,
+    version = 37,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -735,6 +735,22 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_36_37 = object : androidx.room.migration.Migration(36, 37) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 2026-12-11：修代码前缀串码（如 sh300548 实为深市创业板）。
+                // 先删与正确前缀重复的旧行，再把剩余错前缀改为正确前缀；否则详情页会拿到停更的旧K线，
+                // 表现为「最后一根长柱子/价格不更新」。
+                val wrong = "(code LIKE 'sh3%' OR code LIKE 'sh002%' OR code LIKE 'sh003%' OR code LIKE 'sz6%' OR code LIKE 'sz688%')"
+                db.execSQL("DELETE FROM `daily_snapshot` WHERE $wrong AND EXISTS " +
+                    "(SELECT 1 FROM `daily_snapshot` d2 WHERE d2.code = " +
+                    "CASE WHEN substr(`daily_snapshot`.code,1,2)='sh' THEN 'sz' ELSE 'sh' END || " +
+                    "substr(`daily_snapshot`.code,3))")
+                db.execSQL("UPDATE `daily_snapshot` SET code = " +
+                    "CASE WHEN substr(code,1,2)='sh' THEN 'sz' ELSE 'sh' END || substr(code,3) WHERE $wrong")
+                Log.i(TAG, "✅ v36→v37：daily_snapshot 代码前缀归一化")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -742,7 +758,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()
