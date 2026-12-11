@@ -6231,6 +6231,25 @@ def run_self_review(log=print, stop_check=None):
             rhythm_mark_flag("learn")
             log("[15:00 自检] 完成（记忆+结算已落盘）")
             return True
+        # 2026-12-11：IDE/守护沙箱会拦截守护再派生的子进程（exit=5），
+        # 收盘复盘不能因此不跑。子进程失败时在当前进程内直接执行同一套函数。
+        log("[15:00 自检] 子进程退出码=%d，改进程内执行…" % proc.returncode)
+        try:
+            from workbench import self_review as _SR
+            _SR.record_day()
+            _SR.evaluate_pending()
+            _SR.refresh_report()
+            try:
+                from review.signal_review import build as _build_sr
+                _build_sr()
+            except Exception as _e2:  # noqa: BLE001
+                log("    逐笔复盘跳过: %s" % str(_e2)[:100])
+            rhythm_mark_flag("learn")
+            log("[15:00 自检] 完成（进程内兜底：记忆+结算+复盘）")
+            return True
+        except Exception as _e:  # noqa: BLE001
+            ops_note("learn_error", "进程内自检失败: %s" % str(_e)[:120])
+            log("[15:00 自检] 进程内执行失败: %s" % str(_e)[:160])
         ops_note("learn_fail", "选股自检退出码=%d" % proc.returncode)
     except Exception as e:  # noqa: BLE001
         log("选股自检异常：%s" % e)
