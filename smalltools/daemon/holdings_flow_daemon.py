@@ -1521,6 +1521,14 @@ def main():
     if args.daemon:
         print("持仓/板块监控守护启动：每 %d 秒一轮（默认），心跳每 %d 秒"
               % (args.interval, HB_INTERVAL))
+        # 2026-12-11：授权心跳独立线程，不等 DAG 一轮跑完（一轮可能 2~3 分钟，
+        # 30s TTL 会过期导致 QMT 新单全 BLOCKED）。
+        import threading as _th
+        def _auth_loop():
+            while True:
+                _refresh_qmt_auth()
+                time.sleep(20)
+        _th.Thread(target=_auth_loop, daemon=True, name="qmt-auth-heartbeat").start()
         while True:
             # 2026-12-06 用户口径：非交易日不运行（此前周末仍每小时跑一次 DAG）。
             try:
