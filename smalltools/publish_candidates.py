@@ -2960,6 +2960,8 @@ def _annotate_contracts(img_secs):
             return
         det = _contract_scan.scan_detailed(codes)
         for s in img_secs:
+            if not isinstance(s, dict):
+                continue
             for r in (s.get("rows") or []):
                 cells = _row_get(r, "cells")
                 if cells is None or len(cells) != _N_CELLS:
@@ -4548,8 +4550,10 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
     #   段→页面归属：①②⑤ 归页1；③④(ETF 全行业扫描 / ETF top5) 归页2。
     cand_secs, dag_all = _build_candidate_sections(
         data, ctx, cache, dag, old_secids, asof, intraday=("盘中" in (scene or "")))
-    img_secs = list(cand_secs)
-    cand_p2_secs = [s for s in cand_secs if s.get("target") == "p2"]
+    # 2026-12-11：部分段可能被上游拼成 list（历史回归），统一剔除非 dict，
+    # 否则 _annotate_fundamentals 会在 s.get 处抛 list has no attribute get。
+    img_secs = [s for s in cand_secs if isinstance(s, dict)]
+    cand_p2_secs = [s for s in cand_secs if isinstance(s, dict) and s.get("target") == "p2"]
     if not table_img_dir:  # 不出图：正文输出各段可读文本（页1 段在此，页2 段见 p2）
         for _s in cand_secs:
             if _s.get("target") == "p1":
