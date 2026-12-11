@@ -192,17 +192,22 @@ QMT 策略 print 在 XtClient_FormulaOutput_*.log（不是 Formula.log）。
 """
 # 2026-11-28：worker 线程里 import _qmt_status/_qmt_sim_audit 依赖 smalltools 在 sys.path，
 # 必须在模块加载时就准备好（不能等 worker.run() 里才加，否则子线程首次 import 竞态失败）。
-if os.path.isdir(_SMALL) and _SMALL not in sys.path:
-    sys.path.insert(0, _SMALL)
-if os.path.isdir(_QMT) and _QMT not in sys.path:
-    sys.path.insert(0, _QMT)
+# ⚠ 2026-12-12：冻结包**不能**把仓库 smalltools 加进 sys.path —— 会和 PYZ 里的
+# 同名模块混载，实测 exe 首帧渲染 Qt5Core 0xc0000409。冻结包模块全在 PYZ，直接 import。
+_FROZEN = bool(getattr(sys, 'frozen', False))
+if not _FROZEN:
+    if os.path.isdir(_SMALL) and _SMALL not in sys.path:
+        sys.path.insert(0, _SMALL)
+    if os.path.isdir(_QMT) and _QMT not in sys.path:
+        sys.path.insert(0, _QMT)
 
 
 def _load_status():
-    if _SMALL not in sys.path:
-        sys.path.insert(0, _SMALL)
-    if _QMT not in sys.path:
-        sys.path.insert(0, _QMT)
+    if not _FROZEN:
+        if _SMALL not in sys.path:
+            sys.path.insert(0, _SMALL)
+        if _QMT not in sys.path:
+            sys.path.insert(0, _QMT)
     from qmt import qmt_status as QS 
     return QS
 

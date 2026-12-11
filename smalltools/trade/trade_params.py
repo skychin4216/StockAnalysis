@@ -24,14 +24,23 @@ import sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
-sys.path.insert(0, TOOLS)
+if os.path.isdir(TOOLS):
+    sys.path.insert(0, TOOLS)
 
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
-for _p in (HERE, ROOT):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+# 2026-12-12：冻结包里 HERE/ROOT 指向 _internal，不存在；且**不能**把仓库 smalltools
+# 加进 sys.path（PYZ 已含全部模块，混载会导致 exe Qt5Core 0xc0000409）。
+if not getattr(sys, 'frozen', False):
+    for _p in (HERE, ROOT):
+        if _p not in sys.path:
+            sys.path.insert(0, _p)
 from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
+# 2026-12-12：冻结 exe 的 __file__ 在 _internal 下，ROOT 会错指 _internal，
+# 导致 data/_holdings.json 读不到（exe 持仓页 0 行）。用 bootstrap 的真实仓库根覆盖。
+ROOT = _bootstrap.repo_root()
+HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 
 HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")

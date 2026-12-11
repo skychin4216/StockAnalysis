@@ -19,12 +19,34 @@ import argparse, datetime, glob, io, json, os, sys, time
 # 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
-_ROOT = os.path.dirname(_TOOLS)
-for _p in (_TOOLS, _ROOT):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+_SRC_ROOT = os.path.dirname(_TOOLS)
+
+
+def _find_root():
+    """冻结 exe 时 __file__ 在 _internal/smalltools，ROOT 会错指 _internal。
+
+    优先找真实仓库根（含 core/qmt/WBO.py + data/qmt_bridge），否则回退源码根。
+    """
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), _SRC_ROOT]
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    cands += [os.path.abspath(os.path.join(exe_dir, '..', '..', '..')),
+              os.path.abspath(os.path.join(exe_dir, '..', '..', '..', '..')),
+              r'E://Android//StockAnalysis', r'D://StockAnalysis']
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, 'core', 'qmt', 'WBO.py')) \
+                and os.path.isdir(os.path.join(c, 'data', 'qmt_bridge')):
+            return c
+    return _SRC_ROOT
+
+
+ROOT = _find_root()
+# 2026-12-12：冻结包不把源码路径塞进 sys.path（PYZ 已含全部模块；
+# 混载仓库 .py 会让 exe 首帧渲染 Qt5Core 0xc0000409）。
+if not getattr(sys, 'frozen', False):
+    for _p in (_TOOLS, ROOT):
+        if _p not in sys.path:
+            sys.path.insert(0, _p)
 HERE = _TOOLS
-ROOT = _ROOT
 BR = os.path.join(ROOT, 'data', 'qmt_bridge')
 QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
 

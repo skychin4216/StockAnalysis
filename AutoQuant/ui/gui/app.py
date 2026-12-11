@@ -1329,6 +1329,27 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")
 
+        # 2026-12-11 用户口径：补 exe「巡诊」页 —— 竞价龙头（D+1~D+5 + 历史台账）/
+        # 股池（备选池）埋伏（D+1~D+5 + 汇总 + 观察区，可重算全池）。
+        # 2026-12-12：这两个页的重量级 import 推迟到真正点开时，
+        # 避免冻结 exe 启动阶段把 Qt 插件/页面模块一起加载导致启动崩溃。
+        def _mk_auction_patrol():
+            from ui.gui.auction_tab import AuctionPatrolTab
+            return AuctionPatrolTab()
+        def _mk_ambush_patrol():
+            from ui.gui.ambush_patrol_tab import AmbushPatrolTab
+            return AmbushPatrolTab()
+        try:
+            self.auction_patrol_tab = LazyTab(_mk_auction_patrol, "竞价龙头巡诊")
+            right_panel.addTab(self.auction_patrol_tab, "竞价龙头巡诊")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 竞价龙头巡诊 tab 加载失败(不影响其它页): {_e}")
+        try:
+            self.ambush_patrol_tab = LazyTab(_mk_ambush_patrol, "股池埋伏巡诊")
+            right_panel.addTab(self.ambush_patrol_tab, "股池埋伏巡诊")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 股池埋伏巡诊 tab 加载失败(不影响其它页): {_e}")
+
         # 2026-12-08 用户口径：exe 不再单列「共振埋伏」「共振交易」两页 ——
         # APK 已于 2026-11-16 把共振埋伏并入「雷达 TOP10」（共振≥3 为必要条件 + 共振列），
         # 从未有独立的「共振交易」页。exe 的 UI 必须与 APK 一致，故两页移除
@@ -2798,10 +2819,49 @@ def _ensure_defender_exclusion():
         pass
 
 
+def _boot_mark(msg):
+    """冻结 exe 启动打点：直接追加文件，不依赖 sys.stdout 与 Qt 是否可用。"""
+    try:
+        import time as _t
+        base = os.path.dirname(os.path.abspath(
+            sys.executable if getattr(sys, 'frozen', False) else __file__))
+        d = os.path.join(base, 'output')
+        try:
+            os.makedirs(d)
+        except OSError:
+            pass
+        with open(os.path.join(d, 'gui_stderr.log'), 'a', encoding='utf-8') as f:
+            f.write('[app %s] %s\n' % (_t.strftime('%H:%M:%S'), msg))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _ensure_qt_plugin_path():
+    """冻结 exe：显式指定 PyQt5 平台插件目录。
+
+    Qt 找不到 qwindows.dll 时会直接 abort（Qt5Core 0xc0000409，无 Python 栈）。
+    """
+    if not getattr(sys, 'frozen', False):
+        return ''
+    base = os.path.dirname(os.path.abspath(sys.executable))
+    pp = os.path.join(base, '_internal', 'PyQt5', 'Qt5', 'plugins')
+    if os.path.isdir(pp):
+        # 只钉平台插件目录。**不**设 QT_PLUGIN_PATH：那会让 Qt 顺带扫描
+        # styles/imageformats 等全部插件，打包版实测首帧渲染即 0xc0000409。
+        os.environ.setdefault('QT_QPA_PLATFORM_PLUGIN_PATH',
+                              os.path.join(pp, 'platforms'))
+        return pp
+    return ''
+
+
 def main():
+    _boot_mark('main() enter; plugin_path=%s' % (_ensure_qt_plugin_path() or '(none)'))
     app = QApplication(sys.argv)
+    _boot_mark('QApplication ok, platform=%s' % app.platformName())
     app.setStyle('Fusion')
+    _boot_mark('setStyle ok')
     _ensure_defender_exclusion()
+    _boot_mark('defender-exclusion ok')
     
     # 设置深色主题（对齐 APK QuantUiKit.DARK：navy#0E1116 / 橙#E65100 选中）
     palette = QPalette()
@@ -2829,7 +2889,9 @@ def main():
         pass
 
     window = MainWindow()
+    _boot_mark('MainWindow ok')
     window.show()
+    _boot_mark('show ok')
 
     # 关闭 PyInstaller 启动画面(仅 --splash 打包的 exe 存在该模块)
     # 前置检查环境变量，避免无 splash 的 exe import 时打印 KeyError 噪音
@@ -2843,16 +2905,21 @@ def main():
     # 启动局域网数据服务(供 APK 客户端直连: 候选/轮动/实时推送)
     # 2026-11-07：延迟到事件循环启动后再起，避免阻塞首屏绘制与 splash 关闭。
     QTimer.singleShot(800, lambda: _start_data_service(window))
+    QTimer.singleShot(3000, lambda: _boot_mark('alive 3s'))
+    QTimer.singleShot(10000, lambda: _boot_mark('alive 10s'))
 
     sys.exit(app.exec_())
 
 
 def _start_data_service(window):
     """后台启动局域网数据服务（不阻塞首屏）。"""
+    _boot_mark('data_service: enter')
     try:
         from ui.data_service import DataService  # noqa: PLC0415
+        _boot_mark('data_service: imported')
         ds = DataService(host='0.0.0.0', port=8888)
         ds.start()
+        _boot_mark('data_service: started')
         try:
             import socket  # noqa: PLC0415
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -2864,6 +2931,7 @@ def _start_data_service(window):
         window.setWindowTitle(window.windowTitle() + f'  |  APK直连: http://{lan_ip}:8888')
         window.statusBar().showMessage(f'实时服务已启动: http://{lan_ip}:8888  (APK 候选/轮动/推送)')
     except Exception as e:
+        _boot_mark('data_service: FAILED %s: %s' % (type(e).__name__, e))
         print('[DataService] 启动失败:', e)
 
 
