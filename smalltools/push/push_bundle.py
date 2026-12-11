@@ -617,6 +617,39 @@ def build(skip_picks=False):
                 doc["board_members"] = {"count": len(_slim), "items": _slim}
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-11：任何进程（含旧版 holdings_flow）无候选轮都不能把当日主表冲成 0。
+    # 最终兜底从 pick_round_ledger 恢复今日真实候选，保证 push_latest 不再「今天没票」。
+    try:
+        if not (doc.get("items", {}).get("picks") or {}).get("rows"):
+            _rl = os.path.join(ROOT, "data", "selection_records", "engine_live",
+                               "pick_round_ledger.jsonl")
+            _today = datetime.date.today().isoformat()
+            _rec = None
+            if os.path.isfile(_rl):
+                with open(_rl, encoding="utf-8") as _rf:
+                    for _ln in _rf:
+                        try:
+                            _d = json.loads(_ln)
+                        except ValueError:
+                            continue
+                        if str(_d.get("asof") or "")[:10] == _today and _d.get("picks"):
+                            _rec = _d
+            if _rec:
+                _ps = _codes_to_picks({str(p.get("code") or p.get("secid")): p
+                                       for p in _rec.get("picks") or []})
+                from util import useful_cols as _UC
+                _tmp = {"asof": _today, "state": "盘中选股", "picks": _ps}
+                _hdr, _rws = _UC.project(_tmp)
+                if _hdr and _rws:
+                    _sec = {"title": "远程推送精选（即时 · 19列主表）",
+                            "header": _hdr, "rows": _rws,
+                            "note": "无候选轮从 pick_round_ledger 恢复今日主表"}
+                    doc.setdefault("items", {})["picks"] = _sec
+                    items["picks"] = _sec
+                    doc["asof"] = _today
+                    print("[push_latest] 已从台账恢复今日候选 %d 行" % len(_rws))
+    except Exception as _e:  # noqa: BLE001
+        print("[push_latest] 今日候选恢复跳过: %s" % str(_e)[:120])
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
     print("已生成 %s（选股 %d 行 / 做T %d 行）" % (

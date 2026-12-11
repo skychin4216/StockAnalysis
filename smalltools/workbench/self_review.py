@@ -1051,6 +1051,11 @@ def main():
             _build_signal_review(asof=args.asof)
         except Exception as _e:  # noqa: BLE001
             print("逐笔信号复盘跳过: %s" % str(_e)[:120])
+        try:
+            from review.daily_review import build as _build_daily_review
+            _build_daily_review(asof=args.asof)
+        except Exception as _e:  # noqa: BLE001
+            print("综合复盘跳过: %s" % str(_e)[:120])
     if args.evaluate:
         evaluate_pending()
     if args.report:

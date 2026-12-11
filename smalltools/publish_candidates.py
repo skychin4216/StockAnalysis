@@ -6244,6 +6244,11 @@ def run_self_review(log=print, stop_check=None):
                 _build_sr()
             except Exception as _e2:  # noqa: BLE001
                 log("    逐笔复盘跳过: %s" % str(_e2)[:100])
+            try:
+                from review.daily_review import build as _build_dr
+                _build_dr()
+            except Exception as _e3:  # noqa: BLE001
+                log("    综合复盘跳过: %s" % str(_e3)[:100])
             rhythm_mark_flag("learn")
             log("[15:00 自检] 完成（进程内兜底：记忆+结算+复盘）")
             return True
@@ -7796,6 +7801,23 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             log("雷达快照失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
                         # ③ 重生成工作台统计（APK 统计页读 COS 的 workbench_stats.json）
                         #    失败/慢不阻塞复盘推送，后台子进程方式跑。
+                        # 2026-12-11 用户需求：收盘巡诊复盘（竞价龙头 / 股池埋伏 D+1~D+5）
+                        #   + 行业/概念每日上涨规律，后台跑（共用一次 kline_store，约 1~2 分钟）。
+                        try:
+                            import subprocess as _sp2
+                            _dflag = os.path.join(ROOT, "data", "_records", "_daily_patrol_%s.done"
+                                                  % datetime.date.today().strftime("%Y%m%d"))
+                            if dry:
+                                log("收盘巡诊/板块规律：dry 模式跳过")
+                            elif os.path.isfile(_dflag):
+                                log("今日收盘巡诊/板块规律已跑过，跳过")
+                            else:
+                                _sp2.Popen([_py_exe(), "-u", os.path.join(HERE, "review/daily_patrol.py")],
+                                           cwd=HERE, stdout=_sp2.DEVNULL, stderr=_sp2.DEVNULL)
+                                log("✓ 收盘巡诊/板块规律已后台启动（竞价+埋伏巡诊 + 行业/概念上涨统计）")
+                        except Exception as _e4:  # noqa: BLE001
+                            log("收盘巡诊/板块规律启动失败（不阻塞）：%s %s"
+                                % (type(_e4).__name__, _e4))
                         if not dry:
                             try:
                                 import subprocess as _sp
