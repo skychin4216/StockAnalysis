@@ -33,6 +33,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -63,12 +64,27 @@ def split_args(s):
 
 
 def _rm(path):
+    """移走旧目录而不是 rmtree：CodeBuddy/杀软沙箱会拦截 safe-delete 的 trash helper，
+    直接 shutil.rmtree 会抛 OSError，导致 PyInstaller COLLECT 清理失败。"""
     if not os.path.exists(path):
-        return
+        return True
+    try:
+        root = os.path.dirname(HERE)
+        bak = os.path.join(root, "tmp", "_build_backup", "%s_%s"
+                          % (os.path.basename(path), time.strftime("%Y%m%d_%H%M%S")))
+        os.makedirs(os.path.dirname(bak), exist_ok=True)
+        os.rename(path, bak)
+        print("  [ok] 旧目录已移走: %s" % os.path.relpath(bak, root))
+        return True
+    except Exception as e:  # noqa: BLE001
+        print("  [warn] 移走失败，尝试直接删除: " + str(e))
     try:
         shutil.rmtree(path)
+        return True
     except Exception as e:  # noqa: BLE001
-        print("  [warn] 清理失败（可忽略，PyInstaller 会覆盖）: " + str(e))
+        print("  [FAIL] 无法清理 %s: %s" % (path, e))
+        print("         请关闭占用该目录的 exe/资源管理器，或手动改名后重试。")
+        return False
 
 
 def _prepare_data():
@@ -101,7 +117,51 @@ def _sync_usecases(dist_dir):
             return
 
 
-def run(mode=1):
+def _running_exe_pids():
+    try:
+        out = subprocess.check_output(
+            ["tasklist", "/FI", "IMAGENAME eq AutoQuant-GUI.exe", "/FO", "CSV", "/NH"],
+            stderr=subprocess.DEVNULL, text=True, encoding="mbcs", errors="replace")
+    except Exception:
+        return []
+    return [line.split(",")[1].strip('"') for line in out.splitlines()
+            if line.lower().startswith('"autoquant-gui.exe"')]
+
+
+def _ensure_exe_closed(kill=False):
+    """打包前必须关掉正在运行的 exe，否则 Windows 锁住 dist 里的 exe，PyInstaller 会失败。"""
+    pids = _running_exe_pids()
+    if not pids:
+        return True
+    print("  [阻断] 检测到 AutoQuant-GUI.exe 正在运行（PID %s）。" % ", ".join(pids))
+    print("         Windows 会锁住 dist/AutoQuant-GUI 里的 exe，直接打包必然失败。")
+    if not kill and sys.stdin and sys.stdin.isatty():
+        try:
+            ans = input("         关闭它继续编译？[Y/n]：").strip().lower()
+            kill = ans not in ("n", "no")
+        except (EOFError, KeyboardInterrupt):
+            kill = False
+    if not kill:
+        print("  [FAIL] 请先关闭 exe，或加 --kill 让脚本自动关闭后重试。")
+        return False
+    try:
+        subprocess.call(["taskkill", "/IM", "AutoQuant-GUI.exe", "/F"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:  # noqa: BLE001
+        print("  [FAIL] taskkill 失败: %s" % e)
+        return False
+    import time
+    time.sleep(1.5)
+    if _running_exe_pids():
+        print("  [FAIL] exe 仍在运行，请手动关闭后重试。")
+        return False
+    print("  [OK] 已关闭旧 exe")
+    return True
+
+
+def run(mode=1, kill=False):
+    if not _ensure_exe_closed(kill=kill):
+        return 2
     opts = MINIMAL if mode == 3 else FULL
     if mode == 2 and "--onedir" in opts:
         opts = opts.replace("--onedir", "--onefile")
@@ -111,8 +171,10 @@ def run(mode=1):
              3: "onefile 精简（不推荐）"}.get(mode, "?")
     print("== 打包模式 %d：%s" % (mode, label))
     _prepare_data()
-    _rm(os.path.join(HERE, "build"))
-    _rm(os.path.join(HERE, "dist", "AutoQuant-GUI"))
+    if not _rm(os.path.join(HERE, "build")):
+        return 3
+    if not _rm(os.path.join(HERE, "dist", "AutoQuant-GUI")):
+        return 3
     args = ([sys.executable, "-m", "PyInstaller"] + split_args(opts)
             + ["--name", "AutoQuant-GUI", "run_gui.py"])
     print("  PyInstaller 参数 %d 个，开始（onedir 约 8~12 分钟）…" % len(args))
@@ -141,29 +203,58 @@ def run(mode=1):
 
 
 def choose():
+    print("")
     print("AutoQuant 打包：")
     print("  1) onedir 完整版（推荐）  启动 4~8s，目录 ~1.2GB，功能最全")
     print("  2) onefile 单文件        启动 25~35s，单 exe ~300MB，便于分发")
     print("  3) onefile 精简（不推荐）只带少量 hidden-import，容易缺页")
-    try:
-        s = input("选择 [1/2/3，回车=1]：").strip() or "1"
-    except (EOFError, KeyboardInterrupt):
-        return 1
-    return int(s) if s in ("1", "2", "3") else 1
+    print("  0) 一次性编译所有（1 + 2 + 3）")
+    print("  q) 退出")
+    while True:
+        try:
+            s = input("选择 [0/1/2/3，回车=1，q=退出]：").strip().lower() or "1"
+        except (EOFError, KeyboardInterrupt):
+            return None
+        if s == "q":
+            return None
+        if s in ("0", "1", "2", "3"):
+            return int(s)
+        print("  输入无效，请选 0/1/2/3/q")
 
 
 def main():
     ap = argparse.ArgumentParser(description="AutoQuant exe 打包（合并原 3 个 bat）")
-    ap.add_argument("--mode", type=int, choices=(1, 2, 3), default=None)
+    ap.add_argument("--mode", type=int, choices=(0, 1, 2, 3), default=None)
     ap.add_argument("--no-pause", action="store_true")
+    ap.add_argument("--kill", action="store_true", help="自动关闭正在运行的 exe 后打包")
     a = ap.parse_args()
-    mode = a.mode or choose()
-    rc = run(mode)
-    if not a.no_pause and sys.stdin and sys.stdin.isatty():
+    if a.mode is not None:
+        modes = [1, 2, 3] if a.mode == 0 else [a.mode]
+        rc = 0
+        for m in modes:
+            rc = run(m, kill=a.kill or m != modes[0])
+            if rc != 0:
+                break
+        return rc
+    # 交互模式：每次编译完回到选择界面，允许连续编译。
+    rc = 0
+    first = True
+    while True:
+        mode = choose()
+        if mode is None:
+            break
+        modes = [1, 2, 3] if mode == 0 else [mode]
+        for m in modes:
+            rc = run(m, kill=(not first) or a.kill)
+            if rc == 2:
+                break
+            first = False
         try:
-            input("\n按回车退出…")
+            ans = input("\n编译结束。回车返回选择界面，输入 q 退出：").strip().lower()
         except (EOFError, KeyboardInterrupt):
-            pass
+            break
+        if ans == "q":
+            break
     return rc
 
 
