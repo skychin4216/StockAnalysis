@@ -458,7 +458,18 @@ class TradeOpsTab(QWidget):
         b_copy = QPushButton("⧉ 复制到剪贴板")
         b_copy.clicked.connect(self._quick_copy_strategy)
         quick.addWidget(b_copy)
+        # 2026-12-11 用户要求：粘贴按钮右侧直接显示当前统一版本，避免复制错版本。
+        try:
+            from ui.gui.ops_tab import STRATEGY_VERSION as _SV
+        except Exception:
+            _SV = "v20261209a"
+        self.strategy_ver_lab = QLabel("当前版本 %s（三份源码统一）" % _SV)
+        self.strategy_ver_lab.setStyleSheet("color:#E65100; font-weight:bold;")
+        quick.addWidget(self.strategy_ver_lab)
         quick.addWidget(QLabel("（QMT 编辑器 Ctrl+A 后从第一列粘贴）"))
+        self.quick_strategy.currentTextChanged.connect(
+            lambda _t: self.strategy_ver_lab.setText(
+                "当前版本 %s（三份源码统一）" % _SV))
         quick.addStretch(1)
         v.addLayout(quick)
 
@@ -514,8 +525,23 @@ class TradeOpsTab(QWidget):
         name = self.quick_strategy.currentText()
         try:
             from ui.gui.ops_tab import STRATEGY_VERSION
-            root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-            p = os.path.join(root, "core", "qmt", name)
+            # 2026-12-11：exe 冻结后 __file__ 在 _internal/ui/gui，naive 三层上跳找不到仓库；
+            # 改用 py_runner.repo_root（覆盖源码/onedir/多盘符），再逐个候选兜底。
+            root = py_runner.repo_root()
+            if not root:
+                here = os.path.dirname(os.path.abspath(__file__))
+                exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+                for c in (os.path.join(here, "..", "..", ".."),
+                          os.path.join(exe_dir, "..", "..", ".."),
+                          os.environ.get("STOCKANALYSIS_ROOT", ""),
+                          r"E://Android//StockAnalysis", r"D://StockAnalysis"):
+                    c = os.path.abspath(c) if c else ""
+                    if c and os.path.isfile(os.path.join(c, "core", "qmt", name)):
+                        root = c
+                        break
+            p = os.path.join(root or "", "core", "qmt", name)
+            if not os.path.isfile(p):
+                raise FileNotFoundError("找不到 %s（仓库根=%s）" % (p, root or "未定位"))
             s = open(p, encoding="utf-8").read()
             s = s.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
             lines = s.split("\n")
