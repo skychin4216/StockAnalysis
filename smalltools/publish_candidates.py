@@ -701,8 +701,17 @@ def _load_dag_screen(asof):
     except (OSError, ValueError):
         return None
     if dag.get("asof") != asof:
-        print("[候选] dag_screen_latest.json asof=%s 与当前 %s 不符，跳过" % (dag.get("asof"), asof))
-        return None
+        # 2026-12-11：盘中 DAG 用今日实时快照产出 asof=今天，而 kline_store 的
+        # market_state asof 还是 T-1，旧逻辑会拒绝今天的结果 → 候选恒空。
+        # 只接受「DAG 比缓存新」的这一种情况；DAG 更旧仍拒绝。
+        try:
+            _ok_newer = str(dag.get("asof") or "") > str(asof or "")
+        except Exception:
+            _ok_newer = False
+        if not _ok_newer:
+            print("[候选] dag_screen_latest.json asof=%s 与当前 %s 不符，跳过" % (dag.get("asof"), asof))
+            return None
+        print("[候选] 采用更新的 DAG asof=%s（缓存 asof=%s）" % (dag.get("asof"), asof))
     if dag.get("degraded"):
         print("[候选] dag_screen_latest.json 引擎降级(bypass_missing=%s)，不采用" % dag.get("bypass_missing"))
         return None
@@ -1202,7 +1211,13 @@ def build_candidates(cache, industry, ctx=None):
         print("[候选] XML DAG 结果不可用，自动补跑 usecase_screen.py …")
         if _run_python_dag(["--asof", asof]):
             dag_result = _load_dag_screen(asof)
+    _dag_asof = asof
     if dag_result:
+        try:
+            with open(DAG_SCREEN_FILE, encoding="utf-8") as _df:
+                _dag_asof = str((json.load(_df) or {}).get("asof") or asof)[:10]
+        except Exception:
+            _dag_asof = asof
         for p in ("短线", "中线", "长线"):
             for o in (dag_result.get(p) or []):
                 sid = (o.get("code") or "").strip()
@@ -1283,7 +1298,7 @@ def build_candidates(cache, industry, ctx=None):
     data = {
         "schema": 2,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "asof": asof,
+        "asof": _dag_asof,
         "market_state": trend,
         "advice": advice,
         "groups": groups,
