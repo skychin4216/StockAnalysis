@@ -87,8 +87,15 @@ object PushBundleIngest {
             val staticText = ensureStaticBundle(ctx, mgr, cfg, text)
             val sig = signatureOf(text)
             val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            if (!force && sig == prefs.getString(KEY_SIG, "")) return 0
+            if (!force && sig == prefs.getString(KEY_SIG, "")) {
+                // 2026-12-11：内容未变也必须保证今日精选表已写（安装/重启后旧 sig 命中会提前返回，
+                // 导致状态页停在上一个交易日）。只 upsert 今日 PC 候选，不做重下载。
+                runCatching { PcCandidateBridge.persistTodayToSelected(ctx) }
+                return 0
+            }
             val n = SimulatedPickEngine.consumePushBundlePicks(ctx)
+            // 2026-12-11：今日 PC 候选同步写 ai_selected_stock，状态/明细不再停在旧日期。
+            val selN = runCatching { PcCandidateBridge.persistTodayToSelected(ctx) }.getOrDefault(0)
             // 2026-11-19：QMT 实盘持仓（qmt_live）按真实数量/成本只读写入（不走 refine 模拟建仓）
             val qmtN = SimulatedPickEngine.consumePushQmtHoldings(ctx)
             // 2026-11-29 §128：共振埋伏候选落盘，供 WboShort.scan 读（与PC +20口径一致）
@@ -110,7 +117,7 @@ object PushBundleIngest {
             // 2026-11-07：新推送到达时让后台浮窗立刻重绘（只重绘、不再下载，避免递归）。
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
             prefs.edit().putString(KEY_SIG, sig).apply()
-            Log.i(TAG, "push_latest 已消费: $n 只候选→pc精选；$qmtN 只→qmt_live")
+            Log.i(TAG, "push_latest 已消费: $n 只候选→pc精选；$qmtN 只→qmt_live；$selN 只→今日精选表")
             n
         } catch (e: Exception) {
             Log.w(TAG, "push_latest 消费失败: ${e.message}")

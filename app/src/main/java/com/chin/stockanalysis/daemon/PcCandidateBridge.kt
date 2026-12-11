@@ -199,4 +199,34 @@ object PcCandidateBridge {
         }
         return out.values.toList().takeIf { it.isNotEmpty() }
     }
+
+    /**
+     * 2026-12-11：push_latest 到达即把今日 PC 候选写入 ai_selected_stock，
+     * 不再等「盘段守护跑一轮」。否则用户看到的状态/明细会停在上一个有票的日子。
+     */
+    suspend fun persistTodayToSelected(c: Context): Int {
+        val pc = readToday(c) ?: return 0
+        val today = LocalDate.now().toString()
+        val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(c.applicationContext)
+        val dao = db.aiSelectedStockDao()
+        dao.deleteByDateAndSourcePrefix(today, "auto_pc_%")
+        dao.deleteByDateAndSourcePrefix(today, "auto_auction_%")
+        val waGrade = runCatching {
+            readWaveAlerts(c)?.let { w ->
+                (w.alerts + w.watch).associate { it.code.takeLast(6) to it.grade }
+            }
+        }.getOrNull().orEmpty()
+        dao.insertAll(pc.map { q ->
+            com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
+                stockCode = q.code, stockName = q.name,
+                source = (if (q.auction) "auto_auction_" else "auto_pc_") + q.period,
+                selectedDate = today, score = q.score,
+                reason = "PC主算 push_latest.json",
+                buyPrice = q.price,
+                createdAt = if (q.pickedAtMs > 0) q.pickedAtMs else System.currentTimeMillis(),
+                waveLevel = waGrade[q.code.takeLast(6)].orEmpty()
+            )
+        })
+        return pc.size
+    }
 }
