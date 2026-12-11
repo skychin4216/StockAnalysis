@@ -284,6 +284,37 @@ def _holdings_block(store):
                      "why": why, "ind": {k: ind.get(k) for k in (
                          "ma5", "ma10", "ma20", "ma60", "bias20", "pct_b", "bbw",
                          "wr10", "kdj_j", "obv_chg5", "vol_ratio", "atr_pct", "macd_hist")}})
+    # 2026-12-11：QMT 实盘持仓也纳入持仓复盘（PC _holdings.json 只是手工/量化台账）。
+    try:
+        _qp = _load(os.path.join(ROOT, "data", "qmt_bridge", "positions_export.json"), {})
+        _names = _load(os.path.join(ROOT, "data", "_code_names.json"), {})
+        _seen = {r["code"] for r in rows}
+        for p in _qp.get("positions") or []:
+            code = _norm(p.get("code"))
+            if not code or code in _seen:
+                continue
+            snaps = (store.get(code) or {}).get("snaps") or []
+            if not snaps:
+                continue
+            i = len(snaps) - 1
+            ind = _indicators(snaps, i)
+            avg = _f(p.get("avg"))
+            c = ind.get("close") or 0
+            pnl = (c / avg - 1) * 100 if avg else 0
+            sig = _signals(snaps, i)
+            action, why = _hold_action(ind, pnl, sig)
+            bare = code[-6:]
+            rows.append({"code": code, "name": _names.get(bare) or bare,
+                         "qty": p.get("qty"), "cost": round(avg, 3),
+                         "price": round(c, 3), "pnl": round(pnl, 2),
+                         "stage": ind.get("stage"), "signals": sig,
+                         "action": action, "why": why,
+                         "ind": {k: ind.get(k) for k in (
+                             "ma5", "ma10", "ma20", "ma60", "bias20", "pct_b", "bbw",
+                             "wr10", "kdj_j", "obv_chg5", "vol_ratio", "atr_pct", "macd_hist")}})
+            _seen.add(code)
+    except Exception:
+        pass
     return rows
 
 
