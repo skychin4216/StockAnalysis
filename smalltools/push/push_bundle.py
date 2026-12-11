@@ -863,12 +863,33 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=
     codes 非空时走远程推送 payload 的 19 列即时主表；否则走账本版 19 列主表。
     同一稳定内容在 dedupe_sec 内只上传一次，force=True（08:30/复盘包）强制上行。
     """
+    _prev = {}
+    try:
+        if os.path.isfile(OUT):
+            with open(OUT, encoding="utf-8") as _pf:
+                _prev = json.load(_pf) or {}
+    except Exception:
+        _prev = {}
     if codes is not None:
         update_picks_from_codes(codes or {}, upload_now=False, asof=asof)
     else:
         build()
     with open(OUT, encoding="utf-8") as f:
         doc = json.load(f)
+    # 2026-12-11：无候选的 holdings_flow/情报轮不能把当日主表冲成 0 行。
+    # 若上一版就是今天且有候选、本次重建为空，保留 picks 主表与 asof。
+    try:
+        _today = datetime.date.today().isoformat()
+        _prev_picks = (_prev.get("items") or {}).get("picks") or {}
+        _new_picks = (doc.get("items") or {}).get("picks") or {}
+        if (not codes and str(_prev.get("asof") or "")[:10] == _today
+                and len(_prev_picks.get("rows") or []) > 0
+                and len(_new_picks.get("rows") or []) == 0):
+            doc.setdefault("items", {})["picks"] = _prev_picks
+            doc["asof"] = _prev.get("asof")
+            print("[push_latest] 本轮无候选，保留今日 %d 行主表" % len(_prev_picks.get("rows") or []))
+    except Exception:
+        pass
     # 2026-12-07 用户要求：每轮选股记「具体时刻(到秒/分钟)+实时价」，
     # 同时把 pick_meta 挂到推包供 APK 落 ai_selected_stock 的 created_at/buy_price。
     try:

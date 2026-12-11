@@ -323,6 +323,9 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         if len(row) <= _mx: continue
         name, code = row[I_NAME], row[I_CODE]
         src, board, period = row[I_SRC], row[I_BOARD], row[I_PERIOD]
+        # 2026-12-11：PC 主表周期列可能是 short/mid/long，配置白名单是中文；
+        # 不归一化会静默 0 单（今天下午 QMT 看不到策略信号的直接原因）。
+        period = {'short': '短线', 'mid': '中线', 'long': '长线'}.get(str(period).strip(), period)
         if period not in allowed_periods: continue
         if require_wbo and 'WBO' not in str(src): continue
         bare = str(code).replace('.SH','').replace('.SZ','')
