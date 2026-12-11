@@ -590,13 +590,28 @@ class QmtMonitorTab(QWidget):
         tot_pnl = sum(p['pnl'] for p in pos)
         tot_cost = sum(p['avg'] * p['qty'] for p in pos)
         pend = sum(1 for o in orows if o.get('status') == '待执行')
+        # 2026-12-11：明确区分「没发信号」和「发了但未成交」。
+        _today = time.strftime("%Y-%m-%d")
+        _today_sent = sum(1 for f in frows
+                          if str(f.get('status') or '') == 'SENT'
+                          and str(f.get('time') or '')[:10] == _today)
+        _today_deal = sum(1 for f in frows
+                          if str(f.get('status') or '').startswith('DEAL')
+                          and str(f.get('time') or '')[:10] == _today)
+        _diag = ""
+        if _today_sent and not _today_deal:
+            _diag = ("\n🔎 今日诊断：PASSORDER/委托已发出 %d 笔，但 DEAL 成交 0 笔 → "
+                     "QMT「成交」页为空是正常的（SENT=已报未成交，不是没发信号）" % _today_sent)
+        elif _today_deal:
+            _diag = ("\n🔎 今日诊断：已报 %d 笔，成交 %d 笔" % (_today_sent, _today_deal))
         self.pos_summary.setText(
             "持仓 %d 只 ｜ 总市值 %s ｜ 总浮盈 %s（%s） ｜ 委托 %d 笔（待执行 %d）"
-            " ｜ 成交回执 %d 条（DEAL %d / BLOCKED %d / EXPIRED %d）"
+            " ｜ 成交回执 %d 条（DEAL %d / SENT %d / BLOCKED %d / EXPIRED %d）"
             % (len(pos), _fmt_money(tot_mv), _fmt_money(tot_pnl),
                ('%+.2f%%' % (tot_pnl / tot_cost * 100)) if tot_cost else '—',
                len(orows), pend, fl.get('n') or 0,
-               cnt.get('DEAL', 0), cnt.get('BLOCKED', 0), cnt.get('EXPIRED', 0)))
+               cnt.get('DEAL', 0), cnt.get('SENT', 0),
+               cnt.get('BLOCKED', 0), cnt.get('EXPIRED', 0)) + _diag)
 
         def _pos_color(j, v, r):
             if j in (7, 8, 9):
