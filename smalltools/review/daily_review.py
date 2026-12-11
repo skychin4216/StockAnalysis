@@ -413,18 +413,42 @@ def _auction_block(store):
     return rows
 
 
-def _sector_block():
-    hist = _load(SECTOR_HIST, {})
+def _sector_block(store):
+    """行业/概念 20 日统计：优先用板块成分 + kline_store 现算（避免 sector_flow_hist 停在 11-06）。
+
+    每个板块取最多 30 只成分，等权：20 日涨幅=成分 20 日涨幅均值；上涨天数=成分红 K 天数均值。
+    """
+    members = _load(os.path.join(ROOT, "data", "_board_members.json"), {})
     rows = []
-    for name, ent in hist.items():
-        rr = (ent or {}).get("rows") or []
-        if len(rr) < 2:
-            continue
-        win = rr[-21:]
-        base, last = _f(win[0].get("close")), _f(win[-1].get("close"))
-        chg20 = (last / base - 1) * 100 if base > 0 and last > 0 else 0
-        up = sum(1 for x in win[1:] if _f(x.get("chg")) > 0)
-        rows.append({"name": name, "chg20": round(chg20, 2), "up20": up})
+    if members:
+        for name, codes in members.items():
+            rs, ups = [], []
+            for code in (codes or [])[:30]:
+                snaps = (store.get(_norm(code)) or {}).get("snaps") or []
+                if len(snaps) < 21:
+                    continue
+                win = snaps[-21:]
+                base, last = _f(win[0].get("close")), _f(win[-1].get("close"))
+                if base <= 0 or last <= 0:
+                    continue
+                rs.append((last / base - 1) * 100)
+                ups.append(sum(1 for a, b in zip(win[1:], win[:-1])
+                               if _f(a.get("close")) > _f(b.get("close"))))
+            if len(rs) >= 3:
+                rows.append({"name": name, "chg20": round(sum(rs) / len(rs), 2),
+                             "up20": int(round(sum(ups) / len(ups))),
+                             "n": len(rs)})
+    if not rows:
+        hist = _load(SECTOR_HIST, {})
+        for name, ent in hist.items():
+            rr = (ent or {}).get("rows") or []
+            if len(rr) < 2:
+                continue
+            win = rr[-21:]
+            base, last = _f(win[0].get("close")), _f(win[-1].get("close"))
+            chg20 = (last / base - 1) * 100 if base > 0 and last > 0 else 0
+            up = sum(1 for x in win[1:] if _f(x.get("chg")) > 0)
+            rows.append({"name": name, "chg20": round(chg20, 2), "up20": up})
     rows.sort(key=lambda x: (x["chg20"], x["up20"]), reverse=True)
     return {"top": rows[:8], "bottom": rows[-8:], "n": len(rows),
             "rule": "20日涨幅前8且上涨天数≥12 = 主线候选；涨幅后8且上涨天数≤8 = 退潮/回避"}
@@ -451,7 +475,7 @@ def build(asof=None):
     pick_asof, picks = _picks_block(store)
     amb = _ambush_block(store)
     auc = _auction_block(store)
-    sec = _sector_block()
+    sec = _sector_block(store)
     qmt = _qmt_block()
     doc = {"asof": asof, "generated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
            "index": idx, "holdings": holds, "picks": picks, "ambush": amb,
