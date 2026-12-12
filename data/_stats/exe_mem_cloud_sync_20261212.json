@@ -91,8 +91,8 @@
     "AutoQuant/build.py"
   ],
   "probes": [
-    "tmp/probe_exe_mem.py（启动内存/耗时基线）",
-    "tmp/probe_exe_cloud_btn.py（pywinauto 实机点击验证）"
+    "smalltools/tools/exe_startup_mem.py（启动内存/耗时基线，2026-12-12 转正）",
+    "smalltools/tools/exe_ui_click_probe.py（pywinauto 实机点击验证，2026-12-12 转正）"
   ],
   "packaging": {
     "cmd": "python AutoQuant/build.py --mode 1 --no-pause --kill",
