@@ -720,17 +720,20 @@ def _auction_fwd(doc):
     """
     if not doc or not doc.get("leaders"):
         return doc
-    try:
-        from kline import kline_store as _KS
-        store = _KS.load_store() or {}
-    except Exception:  # noqa: BLE001
-        return doc
     def _code(c):
         s = str(c or '').strip().lower()
         d = ''.join(x for x in s if x.isdigit())
         if len(d) != 6:
             return s
         return ('sh' if d[0] in '659' else 'bj' if d[0] == '8' else 'sz') + d
+    try:
+        from kline import kline_store as _KS
+        # 2026-12-13：只为几位竞价龙头补 D+1~D+5 → 按票分片。
+        # 原 `_KS.load_store()` 全量解析 400MB（exe 点开「竞价龙头巡诊」+1.55GB / 卡 20 秒）。
+        codes = [_code(ld.get('code')) for ld in doc['leaders']]
+        store = _KS.load_store_for(codes, bars=30) or {}  # 信号日前后 + D+1~D+5
+    except Exception:  # noqa: BLE001
+        return doc
     day0 = str(doc.get('asof') or '')[:10]
     for ld in doc['leaders']:
         snaps = (store.get(_code(ld.get('code'))) or {}).get('snaps') or []

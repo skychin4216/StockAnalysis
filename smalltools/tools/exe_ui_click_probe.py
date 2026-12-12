@@ -30,7 +30,7 @@ def find_window():
             t = w.window_text()
         except Exception:
             continue
-        if "AutoQuant" in t:
+        if "智能量化交易系统" in t:   # 只匹配真主窗口，排除资源管理器标题里的 "AutoQuant-GUI_old"
             return w
     return None
 

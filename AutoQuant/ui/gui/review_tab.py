@@ -280,13 +280,17 @@ class ReviewTab(QWidget):
             return
         close_map = {}
         try:
-            from kline.kline_store import load_store
-            store = load_store()
+            # 2026-12-13：只为几只持仓票取现价 → 按票分片（原 load_store() 全量 400MB）
+            # load_store_for 返回 {规范化secid:{snaps:[...]}}，用后 6 位匹配裸码。
+            from kline.kline_store import load_store_for
             codes = [str(p.get("stock_code") or "") for p in pos]
+            store = load_store_for(codes, bars=2)
+            by_tail = {str(k)[-6:]: v for k, v in store.items()}
             for c0 in codes:
-                bars = store.get(c0) or store.get(c0[2:]) or []
-                if bars:
-                    close_map[c0] = float(bars[-1].get("close") or 0)
+                ent = store.get(c0) or by_tail.get(str(c0)[-6:]) or {}
+                snaps = ent.get("snaps") or [] if isinstance(ent, dict) else []
+                if snaps:
+                    close_map[c0] = float(snaps[-1].get("close") or 0)
         except Exception:  # noqa: BLE001
             pass
         header = ["名称", "代码", "现价", "成本", "盈亏", "应对/提示"]

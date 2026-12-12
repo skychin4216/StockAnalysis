@@ -348,6 +348,29 @@ def _shard_file(code: str, src: str = None) -> str:
     return os.path.join(shard_dir(src), "%s.pkl" % code)
 
 
+def _write_shard_meta(src: str, meta: dict) -> None:
+    """原子写分片元数据（2026-12-12）。
+
+    ⚠ 保鲜线程在后台 `refresh_shards()` 重写 `_meta.json`，UI 线程可能同时在
+    `load_store_for()` 读它。原来直接 `open(path,'w')` 会先把文件截断成 0 字节，
+    UI 恰好此时读 → `json.load` 拿到半截 → 解析失败 → 该轮取数返回空（持仓页闪空）。
+    改成写 .tmp + os.replace（与单票 pkl 同口径），读者永远看到完整旧版或完整新版。
+    """
+    path = shard_meta_path(src)
+    tmp = path + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+
+
 def _write_shard(code: str, item: dict, bars: int, src: str = None) -> int:
     """写单票分片，返回写入的根数。
 
@@ -412,8 +435,7 @@ def build_shards(store: dict = None, bars: int = SHARD_BARS, src: str = None,
             "built_at": time.strftime("%Y-%m-%d %H:%M:%S")}
     meta["src"] = src
     meta["src_sig"] = _src_sig(src)
-    with open(shard_meta_path(src), "w", encoding="utf-8") as f:
-        json.dump(meta, f, ensure_ascii=False)
+    _write_shard_meta(src, meta)
     size = sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d)
                if f.endswith(".pkl"))
     if log:
@@ -467,10 +489,7 @@ def refresh_shards(store: dict, bars: int = SHARD_BARS, src: str = None,
                  "built_at": time.strftime("%Y-%m-%d %H:%M:%S")})
     meta["src"] = src
     meta["src_sig"] = _src_sig(src)
-    d = shard_dir(src)
-    os.makedirs(d, exist_ok=True)
-    with open(shard_meta_path(src), "w", encoding="utf-8") as f:
-        json.dump(meta, f, ensure_ascii=False)
+    _write_shard_meta(src, meta)
     if log:
         log("分片增量刷新：改写 %d 只 / 清 %d 只 / 共 %d 只"
             % (changed, removed, len(codes)))

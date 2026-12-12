@@ -96,7 +96,6 @@ def refresh_once(workers=None, force_source=False, timeout_note=True):
         from ingest import update_cache_inc as _update_cache_inc 
         _log("开始增量刷新 K线缓存/公共库（workers=%d）…" % workers)
         _update_cache_inc.main(["--workers", str(workers)])
-        _refresh_shards_after()
         _log("刷新完成，耗时 %.0fs" % (time.time() - t0))
         return True
     except Exception as e:
@@ -105,23 +104,6 @@ def refresh_once(workers=None, force_source=False, timeout_note=True):
     finally:
         _RUNNING.clear()
         _LOCK.release()
-
-
-def _refresh_shards_after():
-    """保鲜后同步刷新「按票分片缓存」（2026-12-12）。
-
-    合并持仓/做T页只读分片（毫秒级）而不解析 400MB 全库。
-    保鲜线程改写 kline_store.json 后，源文件指纹会变 → 分片被标记为过期。
-    这里补一次增量刷新（只重写末根日期变化的几十只），把指纹对齐回去。
-    """
-    try:
-        from kline.kline_store import refresh_shards, load_store
-        store = load_store()
-        r = refresh_shards(store)
-        _log("分片增量刷新：改写 %d 只 / 共 %d 只"
-             % (r.get("changed", 0), r.get("codes", 0)))
-    except Exception as e:  # noqa: BLE001
-        _log("分片增量刷新失败（不影响主功能，分片会退回过期数据）: %r" % e)
 
 
 def start_background(workers=None):
