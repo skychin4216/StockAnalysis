@@ -1,0 +1,1090 @@
+# coding:utf-8
+"""QMT Built-in Python strategy: WBO file-bridge order executor (2026-11-26)
+
+WBO
+  1. QMT WBO -> WBO -> Python WBO -> WBO -> WBO
+  2.  init() WBO ACCOUNT_ID WBO
+  3. WBO/WBOPC exe[WBO]WBO data/_qmt_bridge/orders.json
+     WBO run_time  CHECK_INTERVAL_SEC WBO -> passorder -> WBO fills.json
+
+WBO
+  - WBO orders.jsonWBO PC WBO UI/WBOQMT WBO
+  - prType=11WBOquickTrade=2WBO 2WBO 0/1 WBO
+  - WBO PC WBOmain_board_onlyWBO
+"""
+import json
+import os
+import time
+import hashlib
+import hmac
+
+# WBO UI WBO QMT WBO
+ACCOUNT_ID = '910900002205'           # WBO2026-11-19 WBO
+STRATEGY_NAME = 'StockAnalysisResonance'
+# 2026-11-20WBO remark->order_idWBO order_callback WBO
+ORDER_ID_MAP = {}
+CHECK_INTERVAL_SEC = 10
+MAX_ORDER_AMOUNT = 30000.0
+MAIN_BOARD_ONLY = True
+# 2026-11-19BRIDGE_DIR WBO _bridge_dirWBO
+# RECORDED_REPO = WBO
+RECORDED_REPO = r'E:\Android\StockAnalysis'
+
+# QMT WBOContextInfo WBO
+
+
+def _bridge_dir():
+    """WBO PC WBO data/_qmt_bridge2026-11-19WBO
+
+    WBO QMT  __file__ WBO QMT WBO
+    D:\\StockAnalysis WBO/WBO data\\_qmt_bridge WBO STOCKANALYSIS_ROOT
+       RECORDED_REPOWBO
+       WBO X:\\Android\\StockAnalysis
+       WBO StockAnalysis
+    WBO RECORDED_REPOinit WBO
+    """
+    import os
+    sub = os.path.join('data', '_qmt_bridge')
+
+    def ok(root):
+        return bool(root) and os.path.isdir(os.path.join(root, sub))
+
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), RECORDED_REPO]
+    # WBOWindowsWBO X:\Android\StockAnalysis
+    try:
+        import string
+        for letter in string.ascii_uppercase:
+            drive = letter + ':\\'
+            if not os.path.isdir(drive):
+                continue
+            cands.append(os.path.join(drive, 'Android', 'StockAnalysis'))
+        for letter in string.ascii_uppercase:
+            drive = letter + ':\\'
+            if os.path.isdir(drive):
+                cands.append(os.path.join(drive, 'StockAnalysis'))
+    except Exception:
+        pass
+    for root in cands:
+        if ok(root):
+            return os.path.join(root, sub)
+    return os.path.join(RECORDED_REPO, sub)
+
+
+def _is_main_board(code):
+    """600/601/603/605.SH + 000/001/002/003.SZWBO/WBO/WBO"""
+    if '.' not in code:
+        return False
+    num, mkt = code.split('.')
+    return (mkt == 'SH' and num[:3] in ('600', '601', '603', '605')) or \
+           (mkt == 'SZ' and num[:3] in ('000', '001', '002', '003'))
+
+
+def _log(action, **kw):
+    """WBO2026-11-20WBOQMT WBO/WBO/WBO/WBO"""
+    try:
+        parts = ["[StockAnalysis][%s]" % action]
+        for k, v in kw.items():
+            parts.append("%s=%s" % (k, v))
+        print(" ".join(parts))
+    except Exception:
+        pass
+
+
+def _append_fill(rec):
+    """WBO/WBO fills.jsonWBO PC GUI WBO"""
+    path = os.path.join(_bridge_dir(), 'fills.json')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            d = json.load(f)
+    except Exception:
+        d = {'fills': []}
+    rec = dict(rec)
+    rec['ts_epoch'] = time.time()
+    rec['ts'] = time.strftime('%Y-%m-%d %H:%M:%S')
+    d.setdefault('fills', []).append(rec)
+    d['fills'] = d['fills'][-500:]
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _get_mdata(ContextInfo, fields, codes, period, count, subscribe=False):
+    """ Fetch bars via LOW-LEVEL get_market_data2 only.
+    NEVER call get_market_data_ex: its wrapper has a field_list= bug in this QMT build.
+    """
+    ctx = getattr(ContextInfo, 'context', None)
+    import pandas as pd
+
+    def _to_df(ori):
+        result = {}
+        if not ori:
+            return result
+        ifield = 'stime'
+        for sym in ori:
+            if fields:
+                fl2 = fields if ifield in fields else [ifield] + list(fields)
+                df = pd.DataFrame(ori[sym], columns=fl2)
+                df2 = df[list(fields)]
+                df2.index = df[ifield]
+            else:
+                df = pd.DataFrame(ori[sym])
+                if ifield in df:
+                    df.index = df[ifield]
+                df2 = df
+            result[sym] = df2
+        return result
+
+    if ctx is None:
+        return {}
+    # 1st attempt: direct low-level
+    try:
+        ori = ctx.get_market_data2(fields, codes, period, '', '', count,
+                                    'none', True, subscribe)
+        r = _to_df(ori)
+        if r and any(len(v) > 0 for v in r.values()):
+            if not getattr(ContextInfo, '_sig_logged', False):
+                print('[StockAnalysis][MDATA] GMD2_OK keys=%s period=%s n=%s' %
+                      (list(r.keys())[:2], period, len(ori.get(codes[0], [])) if codes else 0))
+                ContextInfo._sig_logged = True
+            return r
+        # empty result -> fall through to download path
+    except Exception as _ge:
+        if not getattr(ContextInfo, '_gmd2_err', False):
+            print('[StockAnalysis][MDATA] GMD2_FAIL %s' % str(_ge)[:100])
+            ContextInfo._gmd2_err = True
+
+    # 2nd attempt: download history for each code then retry (fixes missing 1d)
+    try:
+        # QMT built-in ContextInfo.context has NO download_history_data.
+        # Correct way: subscribe_quote(code, period, dividend_type, callback) then GMD2.
+        sub = getattr(ctx, 'subscribe_quote', None)
+        if sub and codes:
+            for _c in codes[:8]:
+                try:
+                    sub(_c, period, 'none', None)
+                except Exception as _se:
+                    if not getattr(ContextInfo, '_sub_err_logged', False):
+                        print('[StockAnalysis][SUB_ERR] %s %s' % (_c, str(_se)[:80]))
+                        ContextInfo._sub_err_logged = True
+            ori = ctx.get_market_data2(fields, codes, period, '', '', count,
+                                        'none', True, True)
+            r = _to_df(ori)
+            if r and any(len(v) > 0 for v in r.values()):
+                print('[StockAnalysis][MDATA] GMD2_AFTER_DL_OK period=%s' % period)
+                return r
+            print('[StockAnalysis][MDATA] GMD2_AFTER_DL_EMPTY period=%s' % period)
+    except Exception as _de:
+        print('[StockAnalysis][MDATA] DL_FAIL %s' % str(_de)[:100])
+    return {}
+
+def _get_mdata_range(ContextInfo, fields, codes, period, start=None, end=None):
+    """Get ~120 daily bars via get_market_data2 with explicit date range."""
+    ctx = getattr(ContextInfo, 'context', None)
+    import pandas as pd
+    import datetime as _dt
+    if ctx is None:
+        return {}
+    # 2026-11-26: 用户要求全历史从2008起（本地kline_store已有2009起，这里做QMT交叉验证）
+    _end = _dt.date.today().strftime('%Y%m%d')
+    _start = start or '20080101'
+    if end:
+        _end = end
+    try:
+        # 全历史取本地已下载数据：subscribe=False, fill_data=True
+        ori = ctx.get_market_data2(fields, codes, period, _start, _end,
+                                    -1, 'none', False, True)
+    except Exception as _e:
+        if not getattr(ContextInfo, '_range_err', False):
+            print('[StockAnalysis][RANGE_ERR] %s' % str(_e)[:100])
+            ContextInfo._range_err = True
+        return {}
+    result = {}
+    ifield = 'stime'
+    for sym in (ori or {}):
+        rows = ori[sym]
+        if not rows:
+            continue
+        if fields:
+            fl2 = list(fields) if ifield in fields else [ifield] + list(fields)
+            df = pd.DataFrame(rows, columns=fl2)
+            df2 = df[list(fields)]
+            df2.index = df[ifield]
+        else:
+            df = pd.DataFrame(rows)
+            if ifield in df:
+                df.index = df[ifield]
+            df2 = df
+        result[sym] = df2
+    if result and not getattr(ContextInfo, '_range_logged', False):
+        print('[StockAnalysis][KRANGE] n=%s bars=%s' %
+              (len(result), len(next(iter(result.values())))))
+        ContextInfo._range_logged = True
+    return result
+
+
+def _export_market_data(ContextInfo):
+    """ QMT WBO2026-11-20WBO exe/PC WBO
+
+     Python  xtquant WBO QMT WBO -> WBO
+     ContextInfo.get_full_tickWBOget_market_data_ex WBOKWBO
+    WBO data/_qmt_bridge/market_snapshot.json{ts,time,source,index_*,stock_*}
+    WBO 10 WBO QMT WBO
+    """
+    now = time.time()
+    if getattr(ContextInfo, '_last_export', 0) and now - ContextInfo._last_export < 10:
+        return
+    ContextInfo._last_export = now
+    try:
+        d = {'ts': now, 'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'QMT'}
+        #  WBO + WBO
+        syms = ['000001.SH', '399001.SZ', '000300.SH', '399006.SZ', '600000.SH']
+        try:
+            ticks = ContextInfo.get_full_tick(syms)
+            for sym in syms:
+                t = (ticks or {}).get(sym)
+                if not t:
+                    continue
+                key = sym.split('.')[0]
+                rec = {'last': float(t.get('lastPrice') or 0),
+                       'open': float(t.get('open') or 0),
+                       'high': float(t.get('high') or 0),
+                       'low': float(t.get('low') or 0),
+                       'pre_close': float(t.get('lastClose') or 0),
+                       'volume': float(t.get('volume') or 0),
+                       'time': t.get('time', '')}
+                _stock_syms = ('600000', '000001SZ')  # WBO index_
+                d[('stock_' if (sym in ('600000.SH',)) else 'index_') + key] = rec
+        except Exception:
+            pass
+        #  KWBO2WBO
+        try:
+            data = _get_mdata(ContextInfo,
+                ['close', 'open', 'high', 'low', 'volume'],
+                ['000001.SH'], '1d', 2, True)
+            df = (data or {}).get('000001.SH')
+            if df is not None and len(df) > 0:
+                d['sh_daily'] = {'date': str(list(df.index)[-1]),
+                                 'close': float(df['close'].iloc[-1])}
+        except Exception:
+            pass
+        path = os.path.join(_bridge_dir(), 'market_snapshot.json')
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(d, f, ensure_ascii=False)
+        os.replace(tmp, path)
+        # WBO10WBO QMT WBO
+        _idx = d.get('index_000001') or {}
+        if _idx.get('last'):
+            print('[StockAnalysis] market_snapshot OK sh=%.2f @%s' % (_idx['last'], d['time']))
+        # 2026-11-21 WBO PC WBO(pool_export.json)WBOK
+        try:
+            _pp = os.path.join(_bridge_dir(), 'pool_export.json')
+            with open(_pp, "r", encoding="utf-8") as _f:
+                _pool = json.load(_f)
+            _codes = _pool.get("codes") or []
+            # 2026-11-26: 主板过滤已由PC _qmt_pool_export根据exe「仅主板」开关完成
+            # 2026-11-26: PC requested codes take priority (e.g. sh600103 not in pool)
+            _req_codes = []
+            try:
+                _rp = os.path.join(_bridge_dir(), "kline_request.json")
+                _rd = json.load(open(_rp, encoding="utf-8"))
+                for _r in (_rd.get("requests") or []):
+                    if _r.get("status") == "pending" and _r.get("code"):
+                        _req_codes.append(_r["code"])
+                if _req_codes:
+                    _log("KLINE_REQUEST", n=len(_req_codes), codes=_req_codes[:5])
+            except Exception:
+                pass
+            # 2026-11-28 全量改造：QMT 直接拉 2008 至今全历史 → qmt_kline_store.json
+            # 断点续传：每轮 50 只，已导出(>=100根)的跳过，直到全池完成；PC 端 store_path() 按 DATA_SOURCE 分流。
+            try:
+                _hp = os.path.join(_bridge_dir(), "kline_history_request.json")
+                _hd = json.load(open(_hp, encoding="utf-8"))
+                _hcodes = [c for c in (_hd.get("codes") or []) if c]
+                _hstart = str(_hd.get("start") or "20080101")
+                _hend = time.strftime('%Y%m%d')
+                if _hcodes and str(_hd.get("status")) in ("pending", "running"):
+                    _qp = os.path.join(_bridge_dir(), "qmt_kline_store.json")
+                    try:
+                        _qdoc = json.load(open(_qp, encoding="utf-8"))
+                    except Exception:
+                        _qdoc = {"ts": now, "start": _hstart, "bars": {}}
+                    _bars = _qdoc.setdefault("bars", {})
+                    _todo = [c for c in _hcodes if len(_bars.get(c) or []) < 20][:50]
+                    _got = 0
+                    for _hc in _todo:
+                        try:
+                            _hr = _get_mdata_range(ContextInfo,
+                                ['close','open','high','low','volume'], [_hc], "1d", _hstart, _hend)
+                            _df = (_hr or {}).get(_hc)
+                            if _df is None and _hr:
+                                # BUG5修：QMT 返回键可能是裸码/大小写差异，复用日线段的裸码兜底
+                                _want = ''.join(ch for ch in _hc if ch.isdigit())[-6:]
+                                for _k in _hr:
+                                    if ''.join(ch for ch in _k if ch.isdigit())[-6:] == _want:
+                                        _df = _hr[_k]
+                                        break
+                            if _df is not None and len(_df) > 0:
+                                _rows = [{"date": str(_ix).replace("-", ""),
+                                          "close": float(_r["close"]),
+                                          "open": float(_r["open"]),
+                                          "high": float(_r["high"]),
+                                          "low": float(_r["low"]),
+                                          "volume": float(_r["volume"])}
+                                         for _ix, _r in _df.iterrows()]
+                                _rows = [r for r in _rows if float(r["close"])>0 and float(r["volume"])>0]
+                                if len(_rows) >= 20:
+                                    _bars[_hc] = _rows
+                                    _got += 1
+                        except Exception:
+                            continue
+                    _qdoc["ts"] = now
+                    _tmp = _qp + ".tmp"
+                    json.dump(_qdoc, open(_tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(_tmp, _qp)
+                    _done = sum(1 for c in _hcodes if len(_bars.get(c) or []) >= 20)
+                    if not getattr(ContextInfo, '_hist_logged', False):
+                        print('[StockAnalysis][QMT_HIST] round_got=%d done=%d/%d first=%s' %
+                              (_got, _done, len(_hcodes), (list(_bars)[:1] if _bars else 'none')))
+                        ContextInfo._hist_logged = True
+                    _log("QMT_HIST", got=_got, done=_done, total=len(_hcodes))
+                    _hd["status"] = "done" if _done >= len(_hcodes) else "running"
+                    _hd["done"] = _done   # BUG9修：独立 done 字段，n 保持总数语义
+                    json.dump(_hd, open(_hp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(_hp + ".tmp", _hp)
+            except Exception as e:
+                if not getattr(ContextInfo, '_hist_err_logged', False):
+                    print('[StockAnalysis][QMT_HIST_ERR] %s' % str(e)[:120])
+                    ContextInfo._hist_err_logged = True
+            # WBO BATCH=8 WBO66WBO120WBOQMT
+            _idx = int(getattr(ContextInfo, "_kline_cursor", 0))
+            if _req_codes:
+                _batch = _req_codes[:8]
+                if not hasattr(ContextInfo, "_kline_cursor"):
+                    ContextInfo._kline_cursor = 0
+                # mark done after fetch (below)
+            else:
+                _batch = _codes[_idx:_idx+8]
+                if not _batch and _codes:
+                    _idx = 0; _batch = _codes[:8]
+                ContextInfo._kline_cursor = (_idx + 8) % max(1, len(_codes))
+            # 2026-11-26 P0修：_all必须在循环前读取（原来在循环后用，UnboundLocalError被except吞掉）
+            _kp = os.path.join(_bridge_dir(), 'kline_export.json')
+            _all = {}
+            try:
+                with open(_kp, "r", encoding="utf-8") as _f:
+                    _all = (json.load(_f).get("bars") or {})
+            except Exception:
+                pass
+            _kl = {}
+            for _c in _batch:
+                # 2026-11-26 用户定稿：QMT只取当日1根，历史由本地kline_store提供。
+                # _qmt_store.sync() 每轮把这1根写回kline_store，选股只读kline_store。
+                # 2026-11-27 根源防假K②：历史存量里的全0占位根也过滤（旧导出遗留，否则永远滚雪球）
+                _existing = [r for r in (_all.get(_c) or []) if float(r.get("close") or 0)>0 and float(r.get("volume") or 0)>0]
+                _d = _get_mdata(ContextInfo, ['close','open','high','low','volume'],
+                                [_c], "1d", 1, False)
+                _need_merge = True
+                _df = (_d or {}).get(_c)
+                if _df is None and _d:
+                    # key 格式差异兜底：SZ/SH 后缀或裸码互换
+                    for _k in _d:
+                        if _k.replace('.SH', '').replace('.SZ', '') == _c.replace('.SH', '').replace('.SZ', ''):
+                            _df = _d[_k]
+                            break
+                if not getattr(ContextInfo, "_kline_logged", False):
+                    print('[StockAnalysis][KLINE_DBG] code=%s gotkeys=%s df=%s rows=%s' %
+                          (_c, list((_d or {}).keys())[:3], type(_df).__name__,
+                           (len(_df) if _df is not None else -1)))
+                    ContextInfo._kline_logged = True
+                if _df is not None and len(_df) > 0:
+                    _new_rows = [{"date": str(_ix).replace("-", ""), "close": float(_r["close"]),
+                                  "open": float(_r["open"]), "high": float(_r["high"]),
+                                  "low": float(_r["low"]), "volume": float(_r["volume"])}
+                                 for _ix, _r in _df.iterrows()]
+                    # 2026-11-27 根源防假K①：过滤量=0 且 OHLC全0 的占位根
+                    _new_rows = [r for r in _new_rows if float(r.get("volume") or 0) > 0 and float(r.get("close") or 0) > 0]
+                    if _need_merge and _existing:
+                        _by_date = {r["date"]: r for r in _existing}
+                        for _r in _new_rows:
+                            _by_date[_r["date"]] = _r
+                        _merged = sorted(_by_date.values(), key=lambda r: r["date"])
+                        _kl[_c] = _merged[-200:]
+                    else:
+                        _kl[_c] = _new_rows
+            # WBO8
+            _all.update(_kl)
+            if _all:
+                _tmp = _kp + ".tmp"
+                with open(_tmp, "w", encoding="utf-8") as _f:
+                    json.dump({"ts": now, "bars": _all}, _f, ensure_ascii=False)
+                os.replace(_tmp, _kp)
+                _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=getattr(ContextInfo, "_kline_cursor", 0))
+                # mark requested codes done
+                if _req_codes and _kl:
+                    try:
+                        _rd = json.load(open(_rp, encoding="utf-8"))
+                        for _r in (_rd.get("requests") or []):
+                            if _r.get("code") in _kl:
+                                _r["status"] = "done"
+                                _r["have_bars"] = len(_kl[_r["code"]])
+                                _r["done_ts"] = now
+                        json.dump(_rd, open(_rp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+                        os.replace(_rp + ".tmp", _rp)
+                    except Exception:
+                        pass
+        except Exception as _e:
+            try:
+                import traceback as _tb
+                _tbs = _tb.format_exc().replace('\n', ' | ')[-600:]
+            except Exception:
+                _tbs = 'no_tb'
+            _log("KLINE_EXPORT_FAIL", err=(str(_e)[:80] + " || TB:" + _tbs[-400:]))
+    except Exception as _e:
+        _log("KLINE_EXPORT_OUTER_FAIL", err=str(_e)[:120])
+
+
+def init(ContextInfo):
+    # 2026-11-26 VERSION BANNER: if you do NOT see this line, QMT is still running OLD code.
+    # ACTION: QMT -> model editor -> Ctrl+A -> Ctrl+V the latest core/qmt/WBO.py -> re-run.
+    print('[StockAnalysis][WBO_BUILD] v20261128a | qmt_kline_store全历史 + volume>0过滤 + 模拟台账')
+    ContextInfo.accid = ACCOUNT_ID
+    if ACCOUNT_ID:
+        ContextInfo.set_account(ACCOUNT_ID)
+    ContextInfo.bridge_dir = _bridge_dir()
+    ContextInfo.processed = set()      # WBO
+    ContextInfo.token = ''
+    if not os.path.isdir(ContextInfo.bridge_dir):
+        print('[StockAnalysis] [X] WBO', ContextInfo.bridge_dir,
+              '-> WBO PC WBO data/_qmt_bridgeWBO STOCKANALYSIS_ROOT=WBO')
+        return
+    # 2026-11-20 WBOrun_time WBO4WBO('SH')WBO3WBOQMTWBO
+    # WBO
+    try:
+        ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
+                             '2020-01-01 00:00:00', 'SH')
+    except Exception:
+        # WBO3WBOQMT
+        ContextInfo.run_time('resonance_poll', '{}nSecond'.format(max(1, CHECK_INTERVAL_SEC)),
+                             '2020-01-01 00:00:00')
+    # 2026-11-20 WBO handlebar WBO
+    period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or ''
+    _log('INIT', account=ACCOUNT_ID, bridge=ContextInfo.bridge_dir)
+    print('[StockAnalysis] init ok, bridge=', ContextInfo.bridge_dir,
+          'account=', ACCOUNT_ID or '(WBO)', 'timer=OK',
+          '| period=', period,
+          '| WBO,WBO!WBOQMTWBO[WBO]WBO')
+    # 2026-11-20 WBOinit WBO(WBO)WBO_last_exportWBO handlebar/after_init WBO
+
+
+def _mark_consumed(ContextInfo, path, doc, keys):
+    """WBO consumed=TrueWBO QMT WBO
+
+    2026-11-23 P1-4WBO docWBO
+    WBO PC WBO->WBO[WBO -> WBO keys -> WBO]
+    """
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            latest = json.load(f)
+    except Exception:
+        latest = doc          # WBO
+    n_mark = 0
+    for o in (latest.get('orders') or []):
+        if str(o.get('id')) in keys and not o.get('consumed'):
+            o['consumed'] = True; n_mark += 1
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(latest, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+    if n_mark:
+        _log('MARK_CONSUMED', n=n_mark)
+
+
+def process_cancels(ContextInfo):
+    """WBO PC WBO2026-11-20WBO cancel_orders.jsonWBO remark WBO ORDER_ID_MAP -> WBO order_id 
+    WBO MAX_CANCEL_RETRY WBO CANCEL_FAILED WBO
+    """
+    path = os.path.join(ContextInfo.bridge_dir, 'cancel_orders.json')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception:
+        return
+    cancels = doc.get('cancels') or []
+    pending = [c for c in cancels if not c.get('consumed')]
+    if not pending:
+        return
+    _log('CANCEL_REQ', n=len(pending), mapped=len(ORDER_ID_MAP))
+    changed = False
+    for c in pending:
+        remark = str(c.get('remark') or c.get('id') or '')
+        order_id = ORDER_ID_MAP.get(remark)
+        if not order_id:
+            # WBO -> WBO
+            retry = int(c.get('retry') or 0) + 1
+            c['retry'] = retry
+            changed = True
+            if retry <= 20:   # WBO20WBO10WBO@1mWBO
+                _log('CANCEL_WAIT', remark=remark, retry=retry)
+                continue
+            # WBO order_id -> WBO
+            _log('CANCEL_TIMEOUT', remark=remark)
+            _append_fill({'status': 'CANCEL_FAILED', 'remark': remark,
+                          'reason': 'WBO(order_callbackWBO)WBO'})
+            c['consumed'] = True
+            continue
+        try:
+            ret = cancel(order_id, ACCOUNT_ID, ContextInfo)
+            _log('CANCEL_RESULT', remark=remark, order_id=order_id, ret=ret)
+            if ret != 0:
+                _log('CANCEL_FAIL', remark=remark, ret=ret)
+                c['retry'] = int(c.get('retry') or 0) + 1
+                continue   # WBO
+            _append_fill({'status': 'CANCELLED', 'remark': remark,
+                          'order_id': order_id, 'ret': ret})
+            c['consumed'] = True
+            changed = True
+        except Exception as e:
+            _log('CANCEL_ERROR', remark=remark, err=str(e)[:80])
+            _append_fill({'status': 'CANCEL_FAILED', 'remark': remark, 'reason': str(e)[:120]})
+            c['consumed'] = True
+            changed = True
+    if changed:
+        try:
+            tmp = path + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(doc, f, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception:
+            pass
+
+
+
+def _export_financial(ContextInfo):
+    """Export fundamentals (ROE/net profit/PB/shareholders) once per day.
+    QMT get_financial_data is available only inside QMT process;
+    PC reads data/_qmt_bridge/financial_export.json.
+    """
+    now = time.time()
+    _today = time.strftime('%Y%m%d')
+    if getattr(ContextInfo, '_fin_day', '') == _today:
+        return
+    ContextInfo._fin_day = _today
+    try:
+        ctx = getattr(ContextInfo, 'context', None)
+        if ctx is None or not hasattr(ctx, 'get_financial_data'):
+            return
+        # QMT standard field names (English); try common set
+        # 2026-11-26: 多组字段名探测（QMT各版本字段名不同，nan说明字段不对）
+        field_sets = [
+            ['ROE','NetProfit','PB','PE','TotalOperateIncome','GrossProfitMargin','HolderNum','AvgHoldNum'],
+            ['roe','net_profit','pb','pe','total_operate_income','gross_profit_margin','holder_num'],
+            ['净资产收益率','净利润','市净率','市盈率','营业收入','毛利率','股东户数'],
+            ['f_roe','f_netprofit','f_pb','f_pe','f_totalincome','f_grossprofit','f_holdernum'],
+        ]
+        fields = field_sets[0]
+        codes = []
+        try:
+            pool = json.load(open(os.path.join(_bridge_dir(), 'pool_export.json'), encoding='utf-8'))
+            codes = (pool.get('codes') or [])[:100]
+        except Exception:
+            pass
+        if not codes:
+            return
+        # QMT内置get_financial_data只接受str字段/单票(list会报argument types错)
+        out = {}
+        for _c in codes[:30]:
+            for _fs in field_sets:
+                for _f in _fs:
+                    try:
+                        raw = ctx.get_financial_data(_f, _c, '20200101', _today, 'report_time', -1)
+                        val = (raw.iloc[-1].to_dict() if hasattr(raw, 'iloc') else str(raw)[:200])
+                        vs = str(val)
+                        if vs and 'nan' not in vs.lower() and 'none' not in vs.lower():
+                            out.setdefault(_c, {})[_f] = val
+                    except Exception:
+                        continue
+        def _default(o):
+            try: return float(o)
+            except Exception: return str(o)
+        fp = os.path.join(_bridge_dir(), 'financial_export.json')
+        tmp = fp + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'ts': now, 'date': _today, 'fields': fields, 'data': out},
+                      f, ensure_ascii=False, default=_default)
+        os.replace(tmp, fp)
+        _log('FINANCIAL_EXPORT', n=len(out))
+    except Exception as _e:
+        if not getattr(ContextInfo, '_fin_err', False):
+            print('[StockAnalysis][FIN_ERR] %s' % str(_e)[:100])
+            ContextInfo._fin_err = True
+
+def _export_positions(ContextInfo):
+    """2026-11-23 WBOget_trade_detail_data  QMT **WBO**WBO ContextInfo WBO
+
+    WBOget_trade_detail_data(accountid, accounttype, datatype)
+      accounttype: 'stock'/'credit'/'future'
+      datatype:    'position'/'order'/'deal'/'account'
+    WBO
+    """
+    now=time.time()
+    if getattr(ContextInfo,"_last_pos",0) and now-ContextInfo._last_pos<60: return
+    ContextInfo._last_pos=now
+    rows=[]
+    try:
+        # WBOQMT WBO Python WBO
+        _fn=globals().get('get_trade_detail_data')
+        if _fn is None:
+            _log('POSITIONS_SKIP', reason='no get_trade_detail_data in globals')
+            return
+        data=_fn(ACCOUNT_ID, 'stock', 'position')
+        for d in (data or []):
+            try:
+                code=getattr(d,'m_strInstrumentID','') or ''
+                mkt=getattr(d,'m_strExchangeID','') or ''
+                vol=getattr(d,'m_nVolume',0) or 0
+                can_use=getattr(d,'m_nCanUseVolume',vol) or vol
+                cost=getattr(d,'m_dOpenPrice',0) or 0
+                if code and vol>0:
+                    rows.append({'code':(mkt.lower() if mkt else '')+code,
+                                 'qty':int(vol),'can_use':int(can_use),
+                                 'avg':round(float(cost),3)})
+            except Exception:
+                pass
+        p=os.path.join(_bridge_dir(),"positions_export.json")
+        tmp=p+".tmp"
+        with open(tmp,"w",encoding="utf-8") as f:
+            json.dump({'ts':now,'positions':rows},f,ensure_ascii=False)
+        os.replace(tmp,p)
+        _log('POSITIONS_EXPORT', n=len(rows))
+    except Exception as e:
+        # 2026-11-23WBO/WBO
+        _log('POSITIONS_SKIP', err=str(e)[:80])
+
+
+def _export_extended(ContextInfo):
+    """2026-11-22 WBO/WBO/WBO120WBO"""
+    now=time.time()
+    if getattr(ContextInfo,"_last_ext",0) and now-ContextInfo._last_ext<120: return
+    ContextInfo._last_ext=now
+    out={}
+    #  WBOget_sector_listWBO
+    try:
+        _gsl=globals().get('get_sector_list')
+        secs=_gsl() if _gsl else None
+        if secs is None:
+            # 2026-11-23QMTWBO get_sector_list
+            # WBOdata/params/wave_profiles/index.json  sector WBO
+            try:
+                _idx_p=os.path.join(os.path.dirname(_bridge_dir()),'params','wave_profiles','index.json')
+                _idx=json.load(open(_idx_p,encoding='utf-8'))
+                secs=list((_idx.get('sector') or {}).keys())
+                out["sectors_src"]="local"
+            except Exception:
+                secs=None
+        if secs is not None:
+            out["sectors"]=list(secs)[:200] if hasattr(secs,"__iter__") else str(secs)[:500]
+    except Exception:
+        pass
+    #  WBOget_full_tick WBO+WBO
+    try:
+        seed=["000001.SH","399001.SZ","000300.SH","399006.SZ","000688.SH",
+              "600519.SH","601398.SH","600036.SH","601899.SH","300750.SZ",
+              "002594.SZ","600030.SH","601318.SH","000858.SZ","002371.SZ"]
+        ticks=ContextInfo.get_full_tick(seed) or {}
+        up=sum(1 for t in ticks.values() if float(t.get("lastPrice") or 0)>float(t.get("lastClose") or 0))
+        dn=sum(1 for t in ticks.values() if float(t.get("lastPrice") or 0)<float(t.get("lastClose") or 0))
+        out["breadth"]={"up":up,"down":dn,"total":len(ticks)}
+    except Exception:
+        pass
+    #  WBOquery WBO
+    try:
+        acct=getattr(ContextInfo,"account",None) or ACCOUNT_ID
+        # WBO
+        for fn_name in ("get_account_info","get_trade_account","query_account"):
+            fn=getattr(ContextInfo,fn_name,None)
+            if fn:
+                try:
+                    info=fn(acct)
+                    if info: out["account"]=str(info)[:500]
+                    break
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    if out:
+        out["ts"]=now
+        p=os.path.join(_bridge_dir(),"extended_export.json")
+        tmp=p+".tmp"
+        with open(tmp,"w",encoding="utf-8") as f:
+            json.dump(out,f,ensure_ascii=False,default=str)
+        os.replace(tmp,p)
+        _log("EXTENDED_EXPORT",keys=list(out.keys()))
+
+
+
+
+def _fetch_minute_history(ContextInfo):
+    """QMT 1m bars -> data/minute_history/YYYYMMDD.json (PC-side strict sanitize afterwards)."""
+    try:
+        _rp = os.path.join(_bridge_dir(), "minute_history_request.json")
+        if not os.path.exists(_rp):
+            return
+        _rd = json.load(open(_rp, encoding="utf-8"))
+        if _rd.get("status") != "pending":
+            return
+        _codes = [c for c in (_rd.get("codes") or []) if c]
+        _start = str(_rd.get("start") or "")
+        _end = str(_rd.get("end") or time.strftime("%Y%m%d"))
+        if not _codes or not _start:
+            return
+        _ctx = getattr(ContextInfo, "context", None)
+        if _ctx is None:
+            return
+        _dir = os.path.join(os.path.dirname(_bridge_dir()), "minute_history")
+        if not os.path.isdir(_dir):
+            os.makedirs(_dir)
+        _fields = ["close", "open", "high", "low", "volume"]
+        _done = 0
+        for _c in _codes[:int(_rd.get("limit", 50))]:
+            try:
+                # same signature as proven _get_mdata_range: subscribe=False, fill_data=True
+                _ori = _ctx.get_market_data2(
+                    _fields, [_c], "1m", _start, _end, -1, "none", False, True)
+                _rows = (_ori or {}).get(_c)
+                if _rows is None:
+                    continue
+                _iter = []
+                if hasattr(_rows, "iterrows"):
+                    _iter = [(str(_ix), _r) for _ix, _r in _rows.iterrows()]
+                elif isinstance(_rows, (list, tuple)):
+                    for _r in _rows:
+                        if isinstance(_r, dict):
+                            _iter.append((str(_r.get("stime") or _r.get("time") or ""), _r))
+                        elif isinstance(_r, (list, tuple)) and len(_r) >= len(_fields):
+                            _iter.append((str(_r[0]), dict(zip(_fields, _r[1:]))))
+                _byday = {}
+                for _st, _r in _iter:
+                    _digits = "".join(ch for ch in _st if ch.isdigit())
+                    if len(_digits) < 12:
+                        continue
+                    _day = _digits[:8]
+                    _hhmm = int(_digits[8:12])
+                    if _hhmm < 930 or _hhmm > 1500:
+                        continue
+                    try:
+                        _px = float(_r["close"])
+                    except Exception:
+                        continue
+                    if _px <= 0:
+                        continue
+                    _byday.setdefault(_day, []).append({
+                        "t": _digits[:12] + "00",
+                        "c": _px, "o": float(_r.get("open") or _px),
+                        "h": float(_r.get("high") or _px), "l": float(_r.get("low") or _px),
+                        "v": float(_r.get("volume") or 0)})
+                for _day, _seq in _byday.items():
+                    if len(_seq) < 100:
+                        continue
+                    _fp = os.path.join(_dir, _day + ".json")
+                    _doc = {"date": _day, "ts": time.time(), "bars": {}}
+                    if os.path.exists(_fp):
+                        try:
+                            _doc = json.load(open(_fp, encoding="utf-8"))
+                        except Exception:
+                            pass
+                    _doc.setdefault("bars", {})[_c] = sorted(_seq, key=lambda x: x["t"])
+                    _tmp = _fp + ".tmp"
+                    json.dump(_doc, open(_tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(_tmp, _fp)
+                    _done += 1
+            except Exception as _e:
+                if not getattr(ContextInfo, "_mh_err", False):
+                    print("[StockAnalysis][MINUTE_HIST_ERR] " + str(_e)[:100])
+                    ContextInfo._mh_err = True
+        _rd["status"] = "done"
+        _rd["n_days"] = _done
+        json.dump(_rd, open(_rp + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
+        os.replace(_rp + ".tmp", _rp)
+        _log("MINUTE_HISTORY_FETCH", n=_done)
+    except Exception:
+        pass
+
+
+def _export_minute(ContextInfo):
+    """2026-11-22 WBO2WBO1WBOKWBOPCT/WBO10WBO60WBO"""
+    now=time.time()
+    if getattr(ContextInfo,"_last_min",0) and now-ContextInfo._last_min<60: return
+    ContextInfo._last_min=now
+    try:
+        # 2026-11-26: holdings FIRST (T needs holdings minute bars), then pool fill.
+        codes=[]
+        try:
+            pos_path=os.path.join(_bridge_dir(),"positions_export.json")
+            pos=json.load(open(pos_path,encoding="utf-8"))
+            rows=pos.get("positions") or pos.get("rows") or (pos if isinstance(pos,list) else [])
+            for _r in rows:
+                _c=str((_r or {}).get("code") or (_r or {}).get("stock_code") or "")
+                _c="".join(ch for ch in _c if ch.isdigit())[-6:]
+                if len(_c)==6:
+                    _full=_c+(".SH" if _c[0] in "69" else (".BJ" if _c[0] in "48" else ".SZ"))
+                    if _full not in codes: codes.append(_full)
+        except Exception:
+            pass
+        try:
+            pool_path=os.path.join(_bridge_dir(),"pool_export.json")
+            for _c in (json.load(open(pool_path,encoding="utf-8")).get("codes") or []):
+                if _c not in codes: codes.append(_c)
+        except Exception:
+            pass
+        codes=codes[:20]
+        min_kl={}
+        for code in codes:
+            d=_get_mdata(ContextInfo,
+                ["close","open","high","low","volume"],
+                [code],"1m",240,False)
+            df=(d or {}).get(code)
+            if df is not None and len(df)>0:
+                _mins = [{"t":str(ix),"c":float(r["close"]),"o":float(r["open"]),
+                          "h":float(r["high"]),"l":float(r["low"]),"v":float(r["volume"])}
+                         for ix,r in df.iterrows()]
+                # 2026-11-28：分时版 volume>0 过滤（日K同款）。非交易时段 QMT 返回
+                # OHLC全等、volume=0 的占位分钟根，写回会污染做T/分时分析。
+                _mins = [m for m in _mins if m["v"] > 0 and m["c"] > 0]
+                if _mins:
+                    min_kl[code] = _mins
+        if min_kl:
+            mp=os.path.join(_bridge_dir(),"minute_export.json")
+            tmp=mp+".tmp"
+            with open(tmp,"w",encoding="utf-8") as f:
+                json.dump({"ts":now,"bars":min_kl},f,ensure_ascii=False)
+            os.replace(tmp,mp)
+            _log("MINUTE_EXPORT",n=len(min_kl))
+    except Exception:
+        pass
+
+
+def resonance_poll(ContextInfo):
+    """WBO ->  orders.json -> WBO live+token -> passorder"""
+    _export_financial(ContextInfo)
+    _fetch_minute_history(ContextInfo)
+    process_cancels(ContextInfo)
+    _export_minute(ContextInfo)
+    _export_market_data(ContextInfo)   # 2026-11-22 P0WBOhandlebarWBO(WBO10sWBO)
+    _export_extended(ContextInfo)
+    _export_positions(ContextInfo)
+    path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception:
+        return
+    meta = doc.get('meta') or {}
+    #  2026-11-19 WBO
+    #    meta.live=True   WBO live=True WBO   HMACWBO   WBO/WBO
+    if not meta.get('live') or not meta.get('token'):
+        return
+    #  WBOPC WBO live=FalseQMT WBO
+    try:
+        hb_path = os.path.join(ContextInfo.bridge_dir, 'live_heartbeat.json')
+        with open(hb_path, 'r', encoding='utf-8') as f:
+            hb = json.load(f)
+        if not hb.get('live') or (time.time() - float(hb.get('ts', 0))) > 30:
+            _append_fill({'status': 'BLOCKED', 'reason': 'WBO/WBO(>30s)WBO'})
+            return
+    except Exception:
+        _append_fill({'status': 'BLOCKED', 'reason': 'WBO/WBOfail-closed WBO'})
+        return
+    # -b 2026-11-20 WBOmeta.sim / WBO.sim WBO = WBO
+    #   WBO"WBO"user_order_id WBO
+    #   WBO + PC WBO LIVE_RESONANCE WBO QMT_SIM_BRIDGE WBO tokenWBO
+    sim_mode = bool(meta.get('sim')) or bool(hb.get('sim'))
+    try:
+        with open(os.path.join(ContextInfo.bridge_dir, 'sim_mode.flag'), 'r', encoding='utf-8') as f:
+            sim_mode = sim_mode or bool(json.load(f).get('sim'))
+    except Exception:
+        pass
+    token = str(meta['token'])
+    #  HMAC WBOtoken = ts|account|strategy|sigQMT WBO
+    parts = token.split('|')
+    if len(parts) != 4:
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO'})
+        return
+    ts, tacc, tst, sig = parts
+    try:
+        if abs(time.time() - float(ts)) > 30:
+            _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO(>30s)'})
+            return
+    except Exception:
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO'})
+        return
+    # WBO2026-11-20 WBO
+    #   (a) qmt_hmac.key = PC WBO sha256(secret) 32WBO -> WBO key
+    #   (b) WBO .secret_pass WBO -> WBO sha256  key
+    try:
+        with open(os.path.join(ContextInfo.bridge_dir, 'qmt_hmac.key'), 'rb') as f:
+            raw = f.read().strip()
+    except Exception:
+        _append_fill({'status': 'BLOCKED', 'reason': 'qmt_hmac.key WBOfail-closed'})
+        return
+    body_bytes = ('|'.join(parts[:3])).encode('utf-8')
+    key_candidates = [raw, hashlib.sha256(raw).digest()]
+    ok_sig = any(hmac.compare_digest(sig, hmac.new(k, body_bytes, hashlib.sha256).hexdigest())
+                 for k in key_candidates)
+    if not ok_sig:
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO'})
+        return
+    if tacc != ACCOUNT_ID or tst != STRATEGY_NAME:
+        _append_fill({'status': 'BLOCKED', 'reason': 'tokenWBO/WBO'})
+        return
+    #  token WBO = WBO ID WBO3WBO
+    batch = '|'.join(parts[:3])
+    if not hasattr(ContextInfo, 'batch') or ContextInfo.batch != batch:
+        ContextInfo.batch = batch
+        # WBO processed -- WBO"WBO"WBO id WBO
+    #  WBO meta WBOGUI WBO
+    limit = float(meta.get('max_order_amount') or MAX_ORDER_AMOUNT)
+    _log('POLL_ORDERS', n=len(doc.get('orders') or []), sim=sim_mode, limit=limit)
+    consumed_now = set()
+    for o in (doc.get('orders') or []):
+        key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
+        if key in ContextInfo.processed or o.get('consumed'):
+            continue
+        # 2026-11-23 P1-5WBO--WBO
+        _ots = str(o.get('ts') or '')
+        if _ots:
+            _today = time.strftime('%Y-%m-%d')
+            if _ots[:10] != _today:
+                _append_fill({'id': key, 'status': 'EXPIRED', 'reason': 'WBO(%s)' % _ots[:10],
+                              'code': o.get('qmt_code') or '', 'qty': 0, 'price': 0})
+                ContextInfo.processed.add(key); consumed_now.add(key)
+                continue
+        code = o.get('qmt_code') or ''
+        side = str(o.get('side') or 'buy').lower()
+        qty = int(o.get('qty') or 0)
+        price = float(o.get('price') or 0)
+        amount = qty * price
+        if not code or qty <= 0 or price <= 0 or not ACCOUNT_ID:
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'WBO/WBO',
+                          'code': code, 'qty': qty, 'price': price})
+            ContextInfo.processed.add(key); consumed_now.add(key); continue
+        if MAIN_BOARD_ONLY and not _is_main_board(code):
+            _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'WBOUI WBO',
+                          'code': code, 'qty': qty, 'price': price})
+            ContextInfo.processed.add(key); consumed_now.add(key); continue
+        if amount > limit:
+            _append_fill({'id': key, 'status': 'REJECTED',
+                          'reason': 'WBO%.0f>WBO%.0f' % (amount, limit),
+                          'code': code, 'qty': qty, 'price': price})
+            ContextInfo.processed.add(key); consumed_now.add(key); continue
+        # opType: 23  / 24 WBOorderType 1101 WBOprType 11 WBOquickTrade 2 WBO
+        op = 23 if side == 'buy' else 24
+        # 2026-11-19WBO userOrderIdWBO dealInfo.m_strRemark WBO
+        # PC WBO/WBO qmt_live WBO
+        # 2026-11-20 WBO tag/keyWBO remark WBORDER_ID_MAP WBO
+        _pfx = ('BS|' if side == 'buy' else 'SS|') if sim_mode else (('B|' if side == 'buy' else 'S|'))
+        user_order_id = _pfx + str(o.get('tag') or key)
+        try:
+            _log('SUBMIT', code=code, side=side, qty=qty, price=price,
+                 user_order_id=user_order_id, sim=sim_mode)
+            ret = passorder(op, 1101, ACCOUNT_ID, code, 11, price, qty,
+                            STRATEGY_NAME, 2, user_order_id, ContextInfo)
+            ok = (ret == 0)
+            _log('SUBMIT_RESULT', code=code, ret=ret, ok=ok)
+            _append_fill({'id': key, 'status': 'SENT' if ok else 'FAILED',
+                          'ret': ret, 'code': code, 'qty': qty, 'price': price,
+                          'side': side, 'tag': o.get('tag', ''), 'token': token})
+        except Exception as e:
+            ok = False
+            _append_fill({'id': key, 'status': 'ERROR', 'reason': str(e),
+                          'code': code, 'qty': qty, 'price': price, 'token': token})
+        if ok:
+            ContextInfo.processed.add(key); consumed_now.add(key)
+        # 2026-11-19WBO consumed=falseWBO processed
+    if consumed_now:
+        try:
+            _mark_consumed(ContextInfo, path, doc, consumed_now)
+        except Exception as e:
+            _append_fill({'status': 'WARN', 'reason': 'consumedWBO: %s' % e})
+
+
+def deal_callback(ContextInfo, dealInfo):
+    """WBO-> WBO fills.jsonWBO PC WBO"""
+    try:
+        code = dealInfo.m_strInstrumentID + '.' + dealInfo.m_strExchangeID
+        remark = getattr(dealInfo, 'm_strRemark', '') or ''
+        #  userOrderId WBOB| buy / S| sellWBO
+        side = ''
+        for p in ('BS|', 'B|'):
+            if remark.startswith(p):
+                side = 'buy'; break
+        if not side:
+            for p in ('SS|', 'S|'):
+                if remark.startswith(p):
+                    side = 'sell'; break
+        if not side and dealInfo.m_nVolume < 0:
+            side = 'sell'  # WBO
+        _log('DEAL', code=code, qty=int(dealInfo.m_nVolume),
+             price=float(dealInfo.m_dPrice), side=side, remark=remark)
+        _append_fill({'status': 'DEAL', 'code': code,
+                      'qty': int(dealInfo.m_nVolume), 'price': float(dealInfo.m_dPrice),
+                      'side': side, 'remark': remark})
+        # 2026-11-27：模拟成交持久台账（fills 500条会滚动丢失，positions_export 只有真实账户）
+        if side in ('buy', 'sell') and str(remark).startswith(('BS|','SS|','B|','S|')):
+            try:
+                _sp = os.path.join(_bridge_dir(), 'sim_positions.json')
+                _doc = {'ts': time.time(), 'positions': {}}
+                if os.path.exists(_sp):
+                    _doc = json.load(open(_sp, encoding='utf-8'))
+                _bare = code.split('.')[0]
+                _q = abs(int(dealInfo.m_nVolume)); _px = float(dealInfo.m_dPrice)
+                _h = (_doc.get('positions') or {}).setdefault(_bare,
+                      {'code': code, 'qty': 0, 'cost': 0.0, 'trades': 0})
+                if side == 'buy':
+                    _h['cost'] = (_h['cost']*_h['qty'] + _px*_q) / (_h['qty']+_q)
+                    _h['qty'] += _q
+                else:
+                    _h['qty'] = max(0, _h['qty'] - _q)
+                _h['trades'] += 1
+                _doc['ts'] = time.time()
+                _tmp = _sp + '.tmp'
+                json.dump(_doc, open(_tmp, 'w', encoding='utf-8'), ensure_ascii=False)
+                os.replace(_tmp, _sp)
+                _log('SIM_POSITION', code=code, side=side, qty=_q)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def order_callback(ContextInfo, orderInfo):
+    """WBO50WBO/55WBO/56WBO/57WBO"""
+    try:
+        # 2026-11-20WBO remark->order_id WBO
+        remark = getattr(orderInfo, 'm_strRemark', '') or ''
+        oid = getattr(orderInfo, 'm_strOrderSysID', '') or getattr(orderInfo, 'm_strOrderID', '')
+        status = int(orderInfo.m_nOrderStatus)
+        if remark and oid:
+            ORDER_ID_MAP[remark] = oid
+        _log('ORDER_STATUS', remark=remark, oid=oid, status=status)
+        if status == 57:
+            _append_fill({'status': 'INVALID',
+                          'code': getattr(orderInfo, 'm_strInstrumentID', ''),
+                          'reason': getattr(orderInfo, 'm_strErrorMsg', '')})
+    except Exception:
+        pass
+
+
+def handlebar(ContextInfo):
+    """WBOrun_time WBOhandlebar WBO
+
+    2026-11-20WBO[WBO]WBO [quote]start simulation mode
+    fills.json WBO--run_time WBOhandlebar WBO/WBO
+    WBOprocessed WBO run_time WBO
+    """
+    try:
+        resonance_poll(ContextInfo)
+        _export_market_data(ContextInfo)
+    except Exception:
+        pass

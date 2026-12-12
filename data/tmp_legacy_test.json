@@ -1,0 +1,215 @@
+{
+ "period": "mid",
+ "board": "main",
+ "anchors": [
+  "2026-11-02"
+ ],
+ "summary": {
+  "mid_k1_fwd5": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k1_fwd10": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k1_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k3_fwd5": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k3_fwd10": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k3_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k5_fwd5": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k5_fwd10": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "mid_k5_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  }
+ },
+ "by_state": {},
+ "rows": [
+  {
+   "asof": "2026-11-02",
+   "state": "CRASH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "legacy_n": 0,
+   "phase": {
+    "1": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "legacy": {
+    "1": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "10": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 0,
+   "legacy_ms": 31831,
+   "phase_codes": [],
+   "legacy_codes": []
+  }
+ ]
+}

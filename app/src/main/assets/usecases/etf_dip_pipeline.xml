@@ -24,6 +24,78 @@
       </config>
     </Node>
 
+    <!-- ── 阶段1.5（2026-10-11）：埋伏三信号扫描，产出 n_sector_ambush / n_etf_ambush / n_cyclical_ambush，
+         供 n_etf_exit 加权 ETF 低吸候选（与埋伏主题/个股重叠的 ETF 优先）── -->
+    <Node id="n_sector_ambush" name="热门板块埋伏扫描" module="sector_ambush_signal">
+      <config>
+        <param name="lookbackDays" value="20" />
+        <param name="topSectors" value="10" />
+        <param name="inflowSectors" value="10" />
+        <param name="bullMin" value="1" />
+        <param name="bullMax" value="3" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="volExpand" value="1.2" />
+        <param name="volExpandMax" value="3.0" />
+        <param name="requireObvUp" value="true" />
+        <param name="requireWash" value="true" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-15" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="scanCap" value="400" />
+        <param name="topN" value="10" />
+        <param name="universe" value="hot_sector" />
+      </config>
+    </Node>
+
+    <Node id="n_etf_ambush" name="ETF全景埋伏扫描" module="sector_ambush_signal">
+      <config>
+        <param name="universe" value="etf" />
+        <param name="industryOnly" value="true" />
+        <param name="baseThemes" value="宽基" />
+        <param name="excludeStar" value="true" />
+        <param name="minETF" value="1" />
+        <param name="topSectors" value="10" />
+        <param name="topN" value="10" />
+        <param name="bullMin" value="2" />
+        <param name="bullMax" value="3" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="volExpand" value="1.2" />
+        <param name="volExpandMax" value="3.0" />
+        <param name="requireObvUp" value="true" />
+        <param name="requireWash" value="true" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-25" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="trendGateMA" value="60" />
+        <param name="trendGateMinMom20" value="-6" />
+        <param name="scanCap" value="600" />
+      </config>
+    </Node>
+
+    <Node id="n_cyclical_ambush" name="周期股埋伏扫描" module="sector_ambush_signal">
+      <config>
+        <param name="lookbackDays" value="20" />
+        <param name="topSectors" value="10" />
+        <param name="inflowSectors" value="12" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-30" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="scanCap" value="500" />
+        <param name="topN" value="12" />
+        <param name="universe" value="cyclical" />
+      </config>
+    </Node>
+
     <!-- ── 阶段2：信号：dip_buy v0.3 低吸扫描（规则参数全部下沉至此，供双端引擎读取） ── -->
     <Node id="n_etf_signal" name="ETF低位低吸信号扫描" module="etf_dip_signal">
       <config>
@@ -36,19 +108,24 @@
         <param name="ddWin" value="60" />
         <param name="maYear" value="250" />
         <param name="minSnapshots" value="900" />
-        <param name="watchDdMax" value="-8" />
-        <param name="watchRsiMax" value="45" />
+        <!-- 2026-10-27：观察档收紧（原 -8/45 每天能拉出十几只，用户反馈"太多"） -->
+        <param name="watchDdMax" value="-15" />
+        <param name="watchRsiMax" value="40" />
       </config>
     </Node>
 
     <!-- ── 阶段3：离场 + 发布打包：tp/sl/hold 为发布离场参数（v0.3 定稿 2.0/-6.0/30） ── -->
     <Node id="n_etf_exit" name="ETF低吸离场策略与发布打包" module="etf_exit_policy">
       <config>
-        <param name="tp" value="2.0" />
-        <param name="sl" value="-6.0" />
+        <!-- 2026-10-27：出场由 +2%/-6%（胜率68%但均值-0.53%，赔率1:3负期望）改为
+             +6%/-3%（胜率40%、均值+0.60%）。依据 smalltools/_etf_fund_stat.py 出场扫描。 -->
+        <param name="tp" value="6.0" />
+        <param name="sl" value="-3.0" />
         <param name="hold" value="30" />
-        <param name="topApproach" value="8" />
-        <param name="topWatch" value="12" />
+        <!-- 2026-10-27：由 8/12 收到 3/5，并加质量分门槛 minScore（<55 只进观察档） -->
+        <param name="topApproach" value="3" />
+        <param name="topWatch" value="5" />
+        <param name="minScore" value="55" />
         <param name="strategyText" value="v0.3 dip_buy: 距60日高回撤-25%~-12% + RSI6小于30 + 年线上方 + 收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控(参数见 etf_dip_pipeline.xml)" />
       </config>
     </Node>
@@ -65,12 +142,8 @@
   </NodeList>
 
   <Links>
-    <Link>
-      <SourceNodeId>n_etf_gate</SourceNodeId>
-      <SourcePortId>0</SourcePortId>
-      <TargetNodeId>n_etf_signal</TargetNodeId>
-      <TargetPortId>0</TargetPortId>
-    </Link>
+    <!-- 2026-10-24：拆除 n_etf_gate 全部出边 —— 暴跌期(沪深300结构空头)也应跑 ETF低吸/埋伏，
+         门控不再阻塞信号；n_etf_gate 仍照常计算(输出仅作备注，供 etf_exit 读取真实市场态) -->
     <Link>
       <SourceNodeId>n_etf_signal</SourceNodeId>
       <SourcePortId>0</SourcePortId>
@@ -79,6 +152,24 @@
     </Link>
     <Link>
       <SourceNodeId>n_etf_stop</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_etf_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_sector_ambush</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_etf_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_etf_ambush</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_etf_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_cyclical_ambush</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_etf_exit</TargetNodeId>
       <TargetPortId>0</TargetPortId>

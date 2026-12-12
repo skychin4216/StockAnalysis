@@ -15,7 +15,7 @@
   V2 DAG Pipeline（mid_term_pipeline.xml）负责中线独有的完整流程。
   BEARISH 时 scoreThreshold=55, maxCount=2。
 -->
-<usecase id="mid_term" name="中线量化">
+<usecase id="mid_term" name="中线量化" category="周期类">
   <description>自适应参数→多周期热门→策略筛选→合并增强→跨日聚合→AI精选→主力过滤→新闻拦截→腾龙换鸟</description>
   <steps>
     <pipeline ref="usecases/market_rotation_pipeline.xml" name="市场公共研判（大盘→风格→板块）" />
@@ -27,7 +27,7 @@
   </steps>
   <config>
     <param name="orderType" value="MidTermQuant" />
-    <param name="maxHoldings" value="5" />
+    <param name="maxHoldings" value="6" />
     <param name="maxStocksPerStrategy" value="15" />
     <param name="holdingPeriod" value="mid" />
   </config>

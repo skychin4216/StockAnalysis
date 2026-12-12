@@ -12,7 +12,7 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * 关键信息记忆管理器（参考豆包思路）
+ * 关键信息记忆管理器（参考思路）
  *
  * 核心功能：
  * 1. buildMemoryPrompt() — 从 DB 获取高权重记忆，拼接到 system prompt
@@ -41,14 +41,8 @@ class KeyMemoryManager(private val context: Context) {
     suspend fun buildMemorySuffix(): String {
         val memories = withContext(Dispatchers.IO) { dao.getActiveMemories(MIN_WEIGHT) }
         if (memories.isEmpty()) return ""
-        return buildString {
-            appendLine()
-            appendLine("【用户的长期偏好和关注点（请在下面对话中结合使用）】")
-            for ((i, mem) in memories.withIndex()) {
-                appendLine("${i + 1}. ${mem.value}")
-            }
-            appendLine()
-        }
+        // 2026-11-05：统一走 MemoryBodyStore 渲染（手动记忆体在前、带中文类别标签）
+        return MemoryBodyStore.render(memories)
     }
 
     // ════════════════════════════════════════
@@ -151,11 +145,11 @@ $conversationText"""
     }
 
     // ════════════════════════════════════════
-    // 3. AI 智能追问（参考豆包）
+    // 3. AI 智能追问（参考）
     // ════════════════════════════════════════
 
     /**
-     * 优先用 AI 生成上下文感知的追问（类似豆包），失败时回退规则。
+ * 优先用 AI 生成上下文感知的追问（类似），失败时回退规则。
      * 返回 1-2 条追问。
      */
     suspend fun generateFollowUpSuggestions(
@@ -304,6 +298,42 @@ $memoryText"""
     suspend fun getAllMemories(): List<KeyMemoryEntity> = withContext(Dispatchers.IO) { dao.getAllMemories() }
     suspend fun deleteMemory(id: String) { withContext(Dispatchers.IO) { dao.deleteById(id) } }
     suspend fun deleteAll() { withContext(Dispatchers.IO) { dao.deleteAll() } }
+
+    /**
+     * 🧠 记忆体：用户手动录入「板块 / 个股 / 方向」（2026-11-05）。
+     * 直接落 [KeyMemoryEntity]，权重固定 [MemoryBodyStore.MANUAL_WEIGHT]=0.9，
+     * 高于自动提取(0.3)，因此排序靠前并被 [buildMemorySuffix] / StockAIPromptBuilder 注入。
+     * 同 key 再次保存视为更新（描述覆盖、权重回满）。
+     */
+    suspend fun saveMemoryBody(key: String, value: String, category: String): Boolean {
+        if (key.isBlank() || value.isBlank()) return false
+        return try {
+            withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val existing = dao.getByKey(key)
+                if (existing != null) {
+                    dao.upsert(
+                        existing.copy(
+                            value = value, category = category,
+                            weight = MemoryBodyStore.MANUAL_WEIGHT, updatedAt = now
+                        )
+                    )
+                } else {
+                    dao.upsert(
+                        KeyMemoryEntity(
+                            id = UUID.randomUUID().toString(), category = category,
+                            key = key, value = value, weight = MemoryBodyStore.MANUAL_WEIGHT,
+                            sourceConvIds = "[]", createdAt = now, updatedAt = now
+                        )
+                    )
+                }
+            }
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "保存记忆体失败: ${e.message}")
+            false
+        }
+    }
 
     data class FollowUpSuggestion(
         val id: String,

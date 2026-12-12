@@ -1,0 +1,82 @@
+{
+  "note": "低吸挂单成交率(最低价触及才算成交)+0.3%成本",
+  "rows": [
+    {
+      "disc": 1.5,
+      "signals": 10507,
+      "filled": 7083,
+      "fill_rate": 67.4,
+      "n": 7083,
+      "win": 69.5,
+      "gross": -1.25,
+      "net": -1.55,
+      "missed_gain": 4.59
+    },
+    {
+      "disc": 2.0,
+      "signals": 9081,
+      "filled": 5402,
+      "fill_rate": 59.5,
+      "n": 5402,
+      "win": 70.0,
+      "gross": -1.26,
+      "net": -1.56,
+      "missed_gain": 4.21
+    },
+    {
+      "disc": 2.5,
+      "signals": 7618,
+      "filled": 4039,
+      "fill_rate": 53.0,
+      "n": 4039,
+      "win": 70.7,
+      "gross": -1.26,
+      "net": -1.56,
+      "missed_gain": 4.37
+    },
+    {
+      "disc": 3.0,
+      "signals": 6297,
+      "filled": 3033,
+      "fill_rate": 48.2,
+      "n": 3033,
+      "win": 70.4,
+      "gross": -1.29,
+      "net": -1.59,
+      "missed_gain": 4.75
+    },
+    {
+      "disc": 4.0,
+      "signals": 4252,
+      "filled": 1707,
+      "fill_rate": 40.1,
+      "n": 1707,
+      "win": 71.8,
+      "gross": -1.24,
+      "net": -1.54,
+      "missed_gain": 4.86
+    },
+    {
+      "disc": 5.0,
+      "signals": 2828,
+      "filled": 1034,
+      "fill_rate": 36.6,
+      "n": 1034,
+      "win": 70.4,
+      "gross": -1.45,
+      "net": -1.75,
+      "missed_gain": 5.45
+    },
+    {
+      "disc": 6.0,
+      "signals": 1914,
+      "filled": 641,
+      "fill_rate": 33.5,
+      "n": 641,
+      "win": 66.3,
+      "gross": -1.95,
+      "net": -2.25,
+      "missed_gain": 5.84
+    }
+  ]
+}

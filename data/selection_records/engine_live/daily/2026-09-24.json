@@ -1,0 +1,531 @@
+{
+ "date": "2026-09-24",
+ "n": 35,
+ "picks": [
+  {
+   "date": "2026-09-24",
+   "code": "sh603501",
+   "name": "豪威集团",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=81.4"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh688122",
+   "name": "西部超导",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=51.33"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh688300",
+   "name": "联瑞新材",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=167.8"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz000858",
+   "name": "五 粮 液",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=69.67"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz002422",
+   "name": "科伦药业",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=38.86"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301217",
+   "name": "铜冠铜箔",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=112.3"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301291",
+   "name": "明阳电气",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=35.11"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh603501",
+   "name": "豪威集团",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=81.4"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh688122",
+   "name": "西部超导",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=51.33"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh688300",
+   "name": "联瑞新材",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=167.8"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz000858",
+   "name": "五 粮 液",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=69.67"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz300568",
+   "name": "星源材质",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=17.5"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz300684",
+   "name": "中石科技",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=118.62"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301031",
+   "name": "中熔电气",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=99.48"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301217",
+   "name": "铜冠铜箔",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=112.3"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301291",
+   "name": "明阳电气",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=35.11"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301312",
+   "name": "智立方",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=87.0"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh603501",
+   "name": "豪威集团",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=81.4"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh688758",
+   "name": "赛分科技",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=32.5"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz300142",
+   "name": "沃森生物",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=13.58"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz300741",
+   "name": "华宝股份",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=26.6"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz300888",
+   "name": "稳健医疗",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=29.47"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301015",
+   "name": "百洋医药",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=25.23"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=121.41"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301207",
+   "name": "华兰疫苗",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=19.27"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301529",
+   "name": "福赛科技",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=136.01"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh600259",
+   "name": "中稀有色",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=80.37"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh600900",
+   "name": "长江电力",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=28.36"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh603259",
+   "name": "药明康德",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=162.4"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh688131",
+   "name": "皓元医药",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=103.54"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sh688293",
+   "name": "奥浦迈",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=77.45"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz000938",
+   "name": "紫光股份",
+   "period": "长线",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=33.4"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz000977",
+   "name": "浪潮信息",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=69.9"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz300759",
+   "name": "康龙化成",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=43.5"
+  },
+  {
+   "date": "2026-09-24",
+   "code": "sz301345",
+   "name": "涛涛车业",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "OSCILLATION"
+   },
+   "fwd5": null,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=236.46"
+  }
+ ]
+}

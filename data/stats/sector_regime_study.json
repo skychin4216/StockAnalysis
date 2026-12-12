@@ -1,0 +1,117 @@
+{
+  "episodes": [
+    {
+      "ret20": -16.2,
+      "ret60": -23.3,
+      "pos20": -8.7,
+      "pos60": -16.5,
+      "bbw_rank": 100.0,
+      "rsi6": 20.4,
+      "obv_slope10": -13.5,
+      "vol_ratio": 1.13,
+      "pos60range": 2.0,
+      "episode": "24科技002",
+      "code": "sh000688",
+      "start": "2024-02-01",
+      "gain": 17.2
+    },
+    {
+      "ret20": -7.9,
+      "ret60": -12.4,
+      "pos20": -3.7,
+      "pos60": -7.6,
+      "bbw_rank": 54.0,
+      "rsi6": 27.9,
+      "obv_slope10": -16.38,
+      "vol_ratio": 0.93,
+      "pos60range": 0.0,
+      "episode": "24科技009",
+      "code": "sh000688",
+      "start": "2024-09-18",
+      "gain": 48.1
+    },
+    {
+      "ret20": 5.3,
+      "ret60": 1.0,
+      "pos20": 2.0,
+      "pos60": 4.1,
+      "bbw_rank": 68.0,
+      "rsi6": 52.8,
+      "obv_slope10": 16.14,
+      "vol_ratio": 1.16,
+      "pos60range": 70.0,
+      "episode": "25科技008",
+      "code": "sh000688",
+      "start": "2025-08-01",
+      "gain": 44.2
+    },
+    {
+      "ret20": -3.8,
+      "ret60": -4.7,
+      "pos20": -4.0,
+      "pos60": -3.2,
+      "bbw_rank": 88.0,
+      "rsi6": 15.2,
+      "obv_slope10": -2.59,
+      "vol_ratio": 0.99,
+      "pos60range": 3.0,
+      "episode": "26银行007",
+      "code": "sh601398",
+      "start": "2026-07-01",
+      "gain": 7.1
+    },
+    {
+      "ret20": -3.6,
+      "ret60": -13.5,
+      "pos20": -3.1,
+      "pos60": -8.4,
+      "bbw_rank": 57.0,
+      "rsi6": 13.3,
+      "obv_slope10": -2.48,
+      "vol_ratio": 0.88,
+      "pos60range": 4.0,
+      "episode": "26银行003",
+      "code": "sh601398",
+      "start": "2026-03-01",
+      "gain": 10.0
+    }
+  ],
+  "summary": {
+    "ret20": {
+      "tech": -6.27,
+      "bank": -3.7
+    },
+    "ret60": {
+      "tech": -11.57,
+      "bank": -9.1
+    },
+    "pos20": {
+      "tech": -3.47,
+      "bank": -3.55
+    },
+    "pos60": {
+      "tech": -6.67,
+      "bank": -5.8
+    },
+    "bbw_rank": {
+      "tech": 74.0,
+      "bank": 72.5
+    },
+    "rsi6": {
+      "tech": 33.7,
+      "bank": 14.25
+    },
+    "obv_slope10": {
+      "tech": -4.58,
+      "bank": -2.54
+    },
+    "vol_ratio": {
+      "tech": 1.07,
+      "bank": 0.94
+    },
+    "pos60range": {
+      "tech": 24.0,
+      "bank": 3.5
+    }
+  }
+}

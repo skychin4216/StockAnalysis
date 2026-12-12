@@ -34,7 +34,9 @@ class CandidatePoolFragment : Fragment() {
     private lateinit var mainBoardSwitch: Switch
 
     private var currentSnapshot: CandidatePool.PoolSnapshot? = null
-    private var showOnlyMainBoard: Boolean = true
+    private var showOnlyMainBoard: Boolean
+        get() = com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly
+        set(v) { com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly = v }
 
     override fun onCreateView(
         inflater: LayoutInflater, containerView: ViewGroup?, savedInstanceState: Bundle?
@@ -76,13 +78,8 @@ class CandidatePoolFragment : Fragment() {
             setTextColor(Color.parseColor("#333333"))
             setPadding(0, 0, 8, 0)
         })
-        mainBoardSwitch = Switch(ctx).apply {
-            isChecked = true
-            setOnCheckedChangeListener { _, isChecked ->
-                showOnlyMainBoard = isChecked
-                renderList()
-            }
-        }
+        mainBoardSwitch = Switch(ctx)
+        com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch) { renderList() }
         switchRow.addView(mainBoardSwitch)
         headerRow.addView(switchRow)
 

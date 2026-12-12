@@ -1,0 +1,15 @@
+{
+  "ts": "2026-12-06 22:20:00",
+  "name": "基金/ETF 五条件链 227 锚点专项回测（2008-2026）",
+  "cmd": "DATA_SOURCE=OFFLINE python smalltools/bt/usecase_bt_accuracy.py --start 2008-01-01 --step 1 --types 基金 --no-save",
+  "n": 227,
+  "window": {"start": "2008-02-14", "end": "2026-12-04", "step": 1, "anchors": 227},
+  "rows": [
+    {"metric": "零命中锚点", "n": 200, "pct": 88.1},
+    {"metric": "有信号锚点", "n": 27, "pct": 11.9},
+    {"metric": "成交笔数（fund_picks baseBuy）", "n": 33, "wr": 51.5, "avg": 4.75, "pf": 2.06, "cum": 156.76, "mdd": -37.09}
+  ],
+  "conclusion": "基金链近乎休眠：227 个月度锚点里 200 个没有任何 baseBuy 信号（88.1%），19 年只成交 33 笔。正确率 51.5%≈抛硬币，盈亏比 2.06 与累计 +156.76% 靠少数大赢家，回撤 -37.09% 并不低；33 笔样本不足以支撑任何阈值调整。结构性原因：etf_five_condition_usecase.xml 只挂 phase_a_prior + etf_pure_screen 两条 pipeline，没有 generate_orders 节点；回测的 fund_picks() 是读 n_pure_screen.rows 里的 baseBuy 标记，量的是「信号出现」而非「真实订单」。建议顺序：① 先补一条真实订单口径的基金基线（usecase 加 generate_orders 或对齐持仓账本）；② 在此之前不放宽五条件阈值；③ n_pure_screen 单点 17~60s，227 锚点跑 1h50m，优化前不要做全量网格。",
+  "limits": "--no-save 未写 history.jsonl；日志「vs 上次(2026-12-04)」窗口/step 不同，pp 差值只能看方向；正确率=单笔收益>0 占比；卖出套用「中线」规则；基金信号默认 base=baseBuy，未测 t=tBuy。",
+  "source_log": "output/usecase_bt_fund_20261206.log"
+}

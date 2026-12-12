@@ -1,0 +1,338 @@
+# -*- coding: utf-8 -*-
+"""候选自动写 orders.json 给 QMT 模拟下单（2026-11-26 用户定稿）。
+
+用户口径：候选自动写 orders.json 给 QMT 下单（现在是模拟，不怕）。
+流程：publish 每轮选股 → 本模块读 push_latest.json 的 picks.rows（短线候选）
+      → 生成 orders.json（QMT 桥接格式）→ QMT 策略读它执行模拟下单。
+
+安全设计：
+- 只处理「短线」候选，且带 WBO 标记优先
+- 今日已下单的票去重（读 fills.json 已成交/已发送）
+- 单笔数量固定100股（模拟），总仓位上限5只
+- 写 orders.json 用原子写（tmp+replace）
+"""
+from __future__ import print_function
+import json, os, sys, time
+import os
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
+
+sys.path.insert(0, HERE)
+ROOT = os.path.dirname(HERE)
+from util import bootstrap as _bootstrap # noqa: E402
+_bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
+PUSH = os.path.join(ROOT, 'data', 'push_latest.json')
+ORDERS = os.path.join(ROOT, 'data', 'qmt_bridge', 'orders.json')
+FILLS = os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
+STATE = os.path.join(ROOT, 'data', '_records', '_auto_orders_state.json')
+
+
+def _load(p, default):
+    try: return json.load(open(p, encoding='utf-8')) or default
+    except Exception: return default
+
+
+def _equity():
+    """账户权益（元）：优先 qmt_bridge/account.json 的 total_asset，其次环境变量，最后 10 万默认。"""
+    for name in ('account.json', 'asset.json'):
+        try:
+            d = _load(os.path.join(os.path.dirname(ORDERS), name), {})
+            for k in ('total_asset', 'totalAsset', 'asset', 'equity'):
+                v = d.get(k) if isinstance(d, dict) else None
+                if v:
+                    return float(v)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        return float(os.environ.get('QMT_EQUITY', '100000'))
+    except ValueError:
+        return 100000.0
+
+
+def qty_for(price, equity=None, risk_pct=0.005, stop_pct=0.05, max_pos_pct=0.10):
+    """风险预算 sizing（2026-12-04）：按「单笔风险 0.5% / 止损 5%」和「单票不超 10%」取小。
+
+    原来固定 100 股：300 元票只有 3 万分之一仓位，5 元票却过重。改为：
+      风险预算 = 权益 × risk_pct，可承受股数 = 风险预算 / (价 × stop_pct)
+      仓位上限 = 权益 × max_pos_pct / 价
+    取两者较小值，向下取整到 100 股，最少 100。
+    """
+    if not price or price <= 0:
+        return 100
+    eq = float(equity if equity is not None else _equity())
+    by_risk = (eq * risk_pct) / (price * stop_pct)
+    by_pos = (eq * max_pos_pct) / price
+    lots = int(min(by_risk, by_pos) // 100)
+    return max(100, lots * 100)
+
+
+def _in_trade_window():
+    """交易日 09:25~15:05 才允许下单。
+
+    2026-11-30：夜间/周末跑轮生成的订单价格是当日收盘前快照，QMT 端 `ts[:10]` 日期闸
+    次日必判 EXPIRED（`WBO.EXPIRED`），等于白写一份 orders.json 并可能覆盖有效文件。
+    需要预演时用 AUTO_ORDERS_ANYTIME=1 强制放行。
+    """
+    if os.environ.get('AUTO_ORDERS_ANYTIME', '').strip().lower() in ('1', 'true', 'yes', 'on'):
+        return True
+    lt = time.localtime()
+    if lt.tm_wday >= 5:
+        return False
+    hm = lt.tm_hour * 60 + lt.tm_min
+    return (9 * 60 + 25) <= hm <= (15 * 60 + 5)
+
+
+# ── 2026-12-06：默认关闭的「动态风控闸」（AUTO_ORDERS_DYNAMIC=1 打开）──────────
+# 背景：生产 orders.json 链此前全天固定（max_orders=5 / risk 0.5% / 单笔 3 万），
+# 不读大盘状态、不读突发新闻、没有指数急跌硬闸；market_env / crash_* / news_*
+# 的代码都存在，但停在「选股 DAG / 情报推送 / APK 虚拟盘 / 回测」层。
+# 本闸只做「少买 / 暂停新开仓 / 撤未消费指令」，**不自动减仓**
+#（自动减仓属跨 PC Python + APK Kotlin 的镜像改动，必须开关 A/B 后才能上生产）。
+# ⚠ 默认 off；2026-12-06 A/B（smalltools/live/order_dynamic_bt.py，
+# data/_stats/order_dynamic_bt.json，4595 个交易日）已证伪这三条指数阈值：
+# 全样本 fwd5 +0.17%，急跌日 +0.25% / 走弱日 +0.31% / 急涨日 +0.44%，
+# 即「跌了停买、涨了不追」在指数口径下都是负增量 → **暂不切 on**。
+# 真要做动态风控，应改用「真实推送持仓的前向收益」逐日对齐，而不是拍指数阈值。
+NEWS_POOL = os.path.join(ROOT, 'smalltools', '_records', '_offhour_news_pool.jsonl')
+SNAPSHOT = os.path.join(ROOT, 'data', 'qmt_bridge', 'market_snapshot.json')
+
+
+def dynamic_gate(now=None):
+    """返回 {enabled, allow_new, max_orders, risk_scale, cancel, reasons[]}。"""
+    off = {'enabled': False, 'allow_new': True, 'max_orders': None,
+           'risk_scale': 1.0, 'cancel': False, 'reasons': []}
+    if os.environ.get('AUTO_ORDERS_DYNAMIC', '').strip().lower() not in ('1', 'true', 'yes', 'on'):
+        return off
+    now = now or time.time()
+    reasons, allow, cancel, cap, scale = [], True, False, None, 1.0
+    # ① 指数快照：QMT 每 10s 导一次。必须新鲜且 tick 是当日，否则休市的旧 tick 会误判。
+    snap = _load(SNAPSHOT, {})
+    fresh = 0 <= (now - float(snap.get('ts') or 0)) <= 300
+    idx = snap.get('index_000001') or {}
+    tick_day = ''
+    try:
+        tick_day = time.strftime('%Y-%m-%d', time.localtime(float(idx.get('time') or 0) / 1000))
+    except Exception:
+        pass
+    if not fresh or tick_day != time.strftime('%Y-%m-%d'):
+        reasons.append('指数快照非当日/已过期（%.0fs, tick=%s）→ 指数判据跳过'
+                       % (now - float(snap.get('ts') or 0), tick_day or '?'))
+    else:
+        pre, last = float(idx.get('pre_close') or 0), float(idx.get('last') or 0)
+        if pre > 0 and last > 0:
+            chg = (last / pre - 1) * 100
+            reasons.append('上证当日 %+.2f%%' % chg)
+            if chg <= -2.0:            # crash_guard.IDX_PANIC_SH 同阈值
+                allow, cancel = False, True
+                reasons.append('触发指数急跌 → 暂停新开仓 + 撤未消费指令')
+            elif chg <= -1.0:
+                cap, scale = 2, 0.5
+                reasons.append('指数走弱 → 单轮上限 2 只、风险预算减半')
+            elif chg >= 2.0:
+                cap = 2
+                reasons.append('指数急涨 → 不追高，单轮上限 2 只')
+    # ② 突发新闻：非交易时段新闻池里 30 分钟内的 MAJOR 条目
+    try:
+        with open(NEWS_POOL, encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()[-200:]
+        for line in lines:
+            try:
+                d = json.loads(line)
+                flag = str(d.get('level') or d.get('tag') or d.get('kind') or '')
+                ts = float(d.get('ts') or d.get('time_epoch') or 0)
+            except Exception:
+                if 'MAJOR' not in line.upper():
+                    continue
+                flag, ts, d = 'MAJOR', 0, {}
+            if 'MAJOR' in flag.upper() or d.get('major') is True:
+                if ts and 0 <= now - ts <= 1800:
+                    allow, cancel = False, True
+                    reasons.append('30 分钟内 MAJOR 突发新闻 → 暂停新开仓 + 撤未消费指令')
+                    break
+    except Exception:
+        pass
+    # ③ 已存在的熔断判定（AUTO_CRASH_GUARD=1 时才有内容）
+    try:
+        from crash.crash_guard import evaluate
+        halt, level, rs = evaluate()
+        if halt:
+            allow, cancel = False, True
+            reasons.append('crash_guard %s：%s' % (level, '；'.join(rs)[:100]))
+    except Exception:
+        pass
+    return {'enabled': True, 'allow_new': allow, 'max_orders': cap,
+            'risk_scale': scale, 'cancel': cancel, 'reasons': reasons}
+
+
+def _halt_unconsumed(reason):
+    """撤掉 PC 侧还没被 QMT 消费的指令：清空 orders.json + 写 cancel_orders.json。"""
+    doc = _load(ORDERS, {})
+    pending = [o for o in (doc.get('orders') or []) if not o.get('consumed')]
+    if not pending:
+        return 0
+    try:
+        from qmt import qmt_inner_config as _QC
+        _QC.write_orders([], meta={'source': 'auto_orders_dynamic', 'sim': True,
+                                   'reason': reason[:120]}, live=True)
+        _QC.write_cancels([str(o.get('id') or o.get('qmt_code') or '') for o in pending])
+    except Exception as e:  # noqa: BLE001
+        print('[auto_orders][dynamic] 撤单失败：%s' % str(e)[:100])
+        return 0
+    return len(pending)
+
+
+def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders=False):
+    """从今日候选生成 orders.json。返回生成的订单数。
+
+    dry=True：只返回订单清单，不写 orders.json / 不改 state（exe「预览订单」用），
+    且不受交易时段闸限制（预览随时可看）。
+    """
+    if not dry and not _in_trade_window():
+        print('[auto_orders] 非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
+        return 0
+    # 2026-12-06：动态风控闸（默认 off）。dry 预览不受影响，便于随时查看闸的读数。
+    gate = dynamic_gate()
+    risk_scale = 1.0
+    if gate['enabled'] and not dry:
+        for _r in gate['reasons']:
+            print('[auto_orders][dynamic] ' + _r)
+        if not gate['allow_new']:
+            n_halt = _halt_unconsumed('；'.join(gate['reasons'])) if gate['cancel'] else 0
+            print('[auto_orders][dynamic] 暂停新开仓；撤未消费指令 %d 笔' % n_halt)
+            return 0
+        if gate.get('max_orders'):
+            max_orders = min(max_orders, int(gate['max_orders']))
+        risk_scale = float(gate.get('risk_scale') or 1.0)
+    push = _load(PUSH, {})
+    # 2026-11-26 P1修：只处理当日候选，绝不拿T-1的push下单
+    asof = str(push.get('asof') or '')
+    if not asof or asof != time.strftime('%Y-%m-%d'):
+        print('[auto_orders] push asof=%s 非今日，跳过' % asof)
+        return 0
+    rows = ((push.get('items') or {}).get('picks') or {}).get('rows') or []
+    # 2026-12-04：按表头定位列，避免主表列序调整后索引错位导致「永远不下单」
+    _hdr = ((push.get('items') or {}).get('picks') or {}).get('header') or []
+    def _ci(names, default):
+        for _n in names:
+            if _n in _hdr:
+                return _hdr.index(_n)
+        return default
+    I_NAME, I_CODE, I_SRC, I_BOARD, I_PERIOD = (
+        _ci(['名称'], 0), _ci(['代码', '股票代码'], 1), _ci(['来源', '信号'], 2),
+        _ci(['板块'], 3), _ci(['周期'], 4))
+    I_PRICE = _ci(['低吸区', '买入区', '现价'], 11)
+    # 允许的周期白名单（默认只做短线；AUTO_ORDERS_PERIODS=短线,中线 可放开）
+    _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线').strip() or '短线'
+    allowed_periods = {x.strip() for x in _periods.split(',') if x.strip()}
+    fills = _load(FILLS, {})
+    state = _load(STATE, {})
+    today = time.strftime('%Y-%m-%d')
+    sent = set()
+    # 2026-12-07 修复：fills.json 是 500 条环形缓冲，跨日 SENT 会把同一批代码
+    # 永久判成「已下单」（今日候选恰好与 12-06 的 5 只重合 → 自动推单恒为 0）。
+    # 只按「当日」回执去重；状态文件本身已按 date 跨日重置。
+    for r in (fills.get('fills') or []):
+        c = str(r.get('code') or r.get('symbol') or '')
+        ts = str(r.get('ts') or '')
+        if not c or r.get('status') not in ('SENT', 'FILLED', 'ACCEPTED'):
+            continue
+        if ts[:10] and ts[:10] != today:
+            continue
+        sent.add(c.replace('.SH', '').replace('.SZ', ''))
+    if state.get('date') != today:
+        state = {'date': today, 'sent': []}
+    sent.update(state.get('sent') or [])
+    orders = []
+    for row in rows:
+        if len(row) < 5: continue
+        _mx = max(I_NAME, I_CODE, I_SRC, I_BOARD, I_PERIOD)
+        if len(row) <= _mx: continue
+        name, code = row[I_NAME], row[I_CODE]
+        src, board, period = row[I_SRC], row[I_BOARD], row[I_PERIOD]
+        if period not in allowed_periods: continue
+        if require_wbo and 'WBO' not in str(src): continue
+        bare = str(code).replace('.SH','').replace('.SZ','')
+        if bare in sent: continue
+        full = bare + ('.SH' if bare.startswith(('6','5','9')) else '.SZ')
+        # QMT策略读 qmt_code + price(必须>0)；价格取候选低吸档首位或实时快照
+        px = 0.0
+        try:
+            if len(row) > I_PRICE and row[I_PRICE]:
+                px = float(str(row[I_PRICE]).split('/')[0])
+        except Exception:
+            pass
+        if px <= 0:
+            try:
+                from qmt.qmt_snapshot import last_of, is_fresh
+                px = float(last_of(full) or 0) if is_fresh() else 0
+            except Exception:
+                pass
+        if px <= 0:
+            print('[auto_orders] %s 无有效价，跳过' % full)
+            continue
+        # 2026-12-06：动态闸的风险预算必须真正落到股数上（否则只打印不算数）。
+        _qty = qty if qty else qty_for(px)
+        if risk_scale != 1.0:
+            _qty = max(100, int((_qty * risk_scale) // 100) * 100)
+        orders.append({
+            'id': 'AUTO|%s|%s' % (today, bare),
+            'qmt_code': full, 'code': full, 'name': name, 'side': 'buy',
+            'qty': _qty,
+            'price': round(px, 2), 'order_type': 'limit', 'reason': 'WBO短线候选自动模拟下单',
+            'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'auto_orders',
+            'tag': 'WBO_AUTO',
+        })
+        sent.add(bare)
+        if len(orders) >= max_orders: break
+    if not orders:
+        return 0
+    if dry:
+        print('[auto_orders] 预览 %d 笔（未写盘）' % len(orders))
+        for o in orders:
+            print('   %s %s %s %d @ %.2f' % (o['code'], o['name'], o['side'], o['qty'], o['price']))
+        return orders if return_orders else len(orders)
+    # 2026-11-26 P0修：必须用官方write_orders签发 live+token+心跳，
+    # 否则QMT策略 meta.live 检查直接return，订单永远不执行。
+    # live=True + 账号属性 sim_account=True = 模拟下单(sim=true)，不会真买。
+    try:
+        from qmt import qmt_inner_config as _QC 
+        meta = {'source': 'auto_orders', 'sim': True}
+        n = _QC.write_orders(orders, meta=meta, live=True)
+        print('[auto_orders] write_orders ->', n)
+    except Exception as e:
+        print('[auto_orders] write_orders失败: %s' % str(e)[:100])
+        return 0
+    state['sent'] = sorted(sent)
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    json.dump(state, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
+    print('[auto_orders] 写入 %d 笔模拟订单 -> orders.json' % len(orders))
+    for o in orders: print('  ', o['code'], o['name'], o['side'], o['qty'])
+    # 2026-12-07：QMT 轮询 70~140s/轮、心跳/token TTL 只有 30s，
+    # 一次性 write_orders 签发的 token 必然在下一轮读到前过期 → 整批 BLOCKED。
+    # 只续签 meta/心跳，不放宽任何安全闸；默认 300s，8s 一次，订单消费即提前结束。
+    try:
+        _keep_sec = int(os.environ.get('AUTO_ORDERS_KEEPALIVE_SEC', '300') or 0)
+        if _keep_sec > 0:
+            from qmt import qmt_order_keepalive as _KA
+            _KA.start_keepalive_bg(seconds=_keep_sec, interval=_KA.KEEPALIVE_INTERVAL,
+                                   since_epoch=time.time())
+            print('[auto_orders] 心跳续期后台线程已启动（%ds / 每 %ds）'
+                  % (_keep_sec, _KA.KEEPALIVE_INTERVAL))
+    except Exception as _ke:
+        print('[auto_orders] 启动心跳续期失败: %s' % str(_ke)[:100])
+    return len(orders)
+
+
+if __name__ == '__main__':
+    n = generate()
+    print('generated', n)
+    # 独立脚本场景：后台线程会随进程退出而消失，这里等它跑完；
+    # publish_candidates 常驻守护进程调用 generate() 时不会走这里。
+    try:
+        from qmt import qmt_order_keepalive as _KA
+        if _KA.wait_keepalive() is not None:
+            print('generated + keepalive done')
+    except Exception:
+        pass

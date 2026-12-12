@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 基金五条件选股 UseCase（2026-10-24 新增，复用 etf_pure_screen 五条件 pipeline）
+
+  把「当前选基金的思路」（ETF/基金 本体五条件：RS绿转红 + MACD金叉/DIF拐头
+  + OBV>OBV_MA20 + RSI6∈[30,55] + 距250日高回撤∈[0.35,0.65]，详见思路文档 §1~§3）
+  封装为一个 UseCase，供 基金 量化页（FundQuantFragment）一键建仓调用。
+
+  直接复用 etf_pure_screen_pipeline.xml（V2 DAG：沪深300门控 → ETF本体五条件筛选
+  → 多理论投票止损），无需新写 DAG 节点；参数已在 etf_pure_screen 本地回溯拟合过。
+  双端共用：APK UseCaseLoader 直接加载执行；usecase_pipeline.py 解析同一份 XML。
+-->
+<usecase id="etf_five_condition" name="基金五条件选股" category="选股类">
+  <description>ETF/基金本体 五条件（RS绿转红+MACD+OBV+RSI6+250日回撤）共振 → 底仓/正T/反T信号 + 离场参数</description>
+  <steps>
+    <!-- 2026-11-01：与纯 ETF 筛选共用 A 相先验（大盘×科创50 闸门 + 板块排名） -->
+    <pipeline ref="usecases/phase_a_prior_pipeline.xml" name="A相·先验(基金五条件)" />
+    <pipeline ref="usecases/etf_pure_screen_pipeline.xml" name="etf_five_condition_dag" />
+  </steps>
+  <config>
+    <param name="orderType" value="EtfFiveCondition" />
+    <!-- 2026-10-27：基金只留最好的 3 只 -->
+    <param name="maxHoldings" value="3" />
+    <param name="holdingPeriod" value="etf" />
+    <param name="gateMode" value="etf" />
+  </config>
+</usecase>

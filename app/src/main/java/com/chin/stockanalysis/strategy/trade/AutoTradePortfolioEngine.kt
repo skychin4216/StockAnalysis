@@ -11,7 +11,7 @@ import java.time.LocalDate
  * ## 自动交易持仓引擎（跨周期统一持仓）
  *
  * 满足用户核心诉求：
- * - **总投资 100 万**，跨周期（超短/短/中/长）统一一个资金池
+ * - **总投资 100 万**，跨周期（短/中/长）统一一个资金池
  * - **统一持仓 ≤ 5 只**（选股 ≤ 5 只，一次建仓 ≤ 3 只）
  * - **新票若不如持仓强势，则不做腾笼换鸟**（保留强势持仓）
  * - **每周期符合做T/反T条件 → 自动执行买卖**（复用 TTradeEngine 的做T信号）
@@ -20,7 +20,7 @@ import java.time.LocalDate
  * ### 四周期 usercase（v3 策略重规划）
  * | 周期 | 选股模式 | 持仓纪律 | 做T策略 |
  * |------|---------|---------|--------|
- * | 超短 | 趋势跟随（牛市） | 快进快出，止盈/止损快 | 有大利润可做T/反T |
+ * |  | 趋势跟随（牛市） | 快进快出，止盈/止损快 | 有大利润可做T/反T |
  * | 短   | 趋势跟随（牛市） | 跟随趋势，波段持有 | 有大利润可做T/反T |
  * | 中   | 均线粘合 | 底仓不动 | 以**做T降成本**为主 |
  * | 长   | 均线粘合 | 坚持持有 | 极少做T，仅极端波动 |
@@ -41,10 +41,10 @@ class AutoTradePortfolioEngine(private val context: Context) {
         /** 单只持仓市值占比上限 */
         const val MAX_SINGLE_POSITION_RATIO = 0.20
 
-        /** 统一持仓数量上限 */
-        const val MAX_HOLDINGS = 5
+        /** 统一持仓数量上限（2026-11-03 用户口径：股票 1~5 + 基金 1~2 → 综合 6 只） */
+        const val MAX_HOLDINGS = 6
 
-        /** 单次建仓数量上限（2026-09-17 用户需求：最终可买入票 3 → 至多 5 只） */
+        /** 单次建仓数量上限（2026-11-03：股票 1~5 只，不再 4 只） */
         const val MAX_OPEN_PER_ROUND = 5
 
         /** 选股池上限 */
@@ -56,18 +56,16 @@ class AutoTradePortfolioEngine(private val context: Context) {
         /** 做T数量占底仓比例 */
         const val T_QTY_RATIO = 0.40
 
-        /** 趋势跟随模式周期：超短/短线 */
-        val TREND_FOLLOW_PERIODS = setOf("UltraShortQuant", "ShortTermQuant")
+        /** 趋势跟随模式周期：短线 */
+        val TREND_FOLLOW_PERIODS = setOf("ShortTermQuant")
 
         /** 周期映射 */
-        const val PERIOD_ULTRA_SHORT = "UltraShortQuant"
         const val PERIOD_SHORT = "ShortTermQuant"
         const val PERIOD_MID = "MidTermQuant"
         const val PERIOD_LONG = "LongTermQuant"
 
         /** 周期中文名 */
         fun periodTitle(period: String): String = when (period) {
-            PERIOD_ULTRA_SHORT -> "超短线"
             PERIOD_SHORT -> "短线"
             PERIOD_MID -> "中线"
             PERIOD_LONG -> "长线"
@@ -282,7 +280,6 @@ class AutoTradePortfolioEngine(private val context: Context) {
         // 各周期做T的最低振幅门槛（波动太小不值得做T）
         val minAmp = when (period) {
             PERIOD_MID -> 2.0      // 中线做T为主，要求 ≥2% 日内空间
-            PERIOD_ULTRA_SHORT -> 2.5
             PERIOD_SHORT -> 2.0
             PERIOD_LONG -> 4.0     // 长线仅极端波动才做T
             else -> 2.0
@@ -437,7 +434,7 @@ class AutoTradePortfolioEngine(private val context: Context) {
 
     /**
      * 自动止盈/止损扫描。
-     * - 止损：超短 -2%、短 -5%、中 -8%、长 -10%（按周期差异化）
+     * - 止损： -2%、短 -5%、中 -8%、长 -10%（按周期差异化）
      * - 止盈：趋势转弱（多头排列破坏）时获利了结
      *
      * @return 卖出的持仓
@@ -454,7 +451,6 @@ class AutoTradePortfolioEngine(private val context: Context) {
 
             // 止损线（周期差异化）
             val stopLoss = when (pos.periodType) {
-                PERIOD_ULTRA_SHORT -> -2.0
                 PERIOD_SHORT -> -5.0
                 PERIOD_MID -> -8.0
                 PERIOD_LONG -> -10.0
@@ -467,7 +463,7 @@ class AutoTradePortfolioEngine(private val context: Context) {
             val ma20 = closes.takeLast(20).average()
             val trendBroken = !(ma5 > ma10 && ma10 > ma20)
 
-            // ── 大盘转弱 + 板块偏离回调双重离场保护：趋势跟随持仓（超短/短）立即离场 ──
+            // ── 大盘转弱 + 板块偏离回调双重离场保护：趋势跟随持仓（短）立即离场 ──
             // 1) 大盘转弱：不等个股跌到止损线，大盘首个大跌日就快速卖出，避免连续下跌被深套。
             // 2) 板块偏离回调：板块涨幅远超大盘(均值回归风险)，高位趋势股可能补跌 → 提前止盈/离场。
             if (pos.periodType in TREND_FOLLOW_PERIODS) {

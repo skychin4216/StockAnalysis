@@ -87,6 +87,8 @@ class RealPositionDailySyncWorker(
         }
         return try {
             AppBackgroundRunner.syncRealPositionsForWorker(applicationContext)
+            // 2026-09-26：消费 PC 端产出的 pc_refined.json → 写入「pc 精选」(quant_auto)
+            com.chin.stockanalysis.strategy.trade.SimulatedPickEngine.consumePcRefinedFile(applicationContext)
             // 自维持续排：当前窗口 RUNNING 被 KEEP 跳过，顺排另一窗口 / 次日
             RealPositionDailySyncScheduler.schedule(applicationContext)
             Result.success()

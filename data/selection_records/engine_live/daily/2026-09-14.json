@@ -1,0 +1,411 @@
+{
+ "date": "2026-09-14",
+ "n": 27,
+ "picks": [
+  {
+   "date": "2026-09-14",
+   "code": "sh600973",
+   "name": "宝胜股份",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 0.0,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=6.16"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh601288",
+   "name": "农业银行",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.29,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=7.0"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh601328",
+   "name": "交通银行",
+   "period": "超短",
+   "usecase": "dag+prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -0.53,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=7.59"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz002821",
+   "name": "凯莱英",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 9.24,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=174.83"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz002859",
+   "name": "洁美科技",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 2.16,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=66.76"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz300716",
+   "name": "*ST泉为",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -4.45,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=19.31"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600667",
+   "name": "太极实业",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 8.38,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=18.73"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600900",
+   "name": "长江电力",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.85,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=28.63"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh601328",
+   "name": "交通银行",
+   "period": "短线",
+   "usecase": "dag+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -0.53,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=7.59"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh601985",
+   "name": "中国核电",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.66,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.06"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz000333",
+   "name": "美的集团",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -7.15,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=87.13"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz000636",
+   "name": "风华高科",
+   "period": "短线",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 0.24,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=59.11"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz002821",
+   "name": "凯莱英",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 9.24,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=174.83"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz300716",
+   "name": "*ST泉为",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -4.45,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=19.31"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600104",
+   "name": "上汽集团",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -6.27,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=11.8"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600667",
+   "name": "太极实业",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 8.38,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=18.73"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600900",
+   "name": "长江电力",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.85,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=28.63"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600938",
+   "name": "中国海油",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.09,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=33.91"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh601985",
+   "name": "中国核电",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.66,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.06"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600667",
+   "name": "太极实业",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 8.38,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=18.73"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600900",
+   "name": "长江电力",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.85,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=28.63"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh600938",
+   "name": "中国海油",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.09,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=33.91"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sh601985",
+   "name": "中国核电",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.66,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=9.06"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz000333",
+   "name": "美的集团",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -7.15,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=87.13"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz000651",
+   "name": "格力电器",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -2.04,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=38.79"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz002422",
+   "name": "科伦药业",
+   "period": "长线",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 3.71,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=40.96"
+  },
+  {
+   "date": "2026-09-14",
+   "code": "sz300759",
+   "name": "康龙化成",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 6.84,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=42.24"
+  }
+ ]
+}

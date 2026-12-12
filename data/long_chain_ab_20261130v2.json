@@ -1,0 +1,44 @@
+{
+ "new": "E:\\Android\\StockAnalysis\\data\\_phase_chain_bt_long_value_gate_20261130v2.json",
+ "old": "E:\\Android\\StockAnalysis\\data\\_phase_chain_bt_long_oldbase_20261130v2.json",
+ "anchors_new": 71,
+ "anchors_old": 71,
+ "paired": [
+  {
+   "k": 1,
+   "fwd": 20,
+   "t": 1.839927713088594,
+   "n": 69
+  },
+  {
+   "k": 1,
+   "fwd": 60,
+   "t": 3.07451695804996,
+   "n": 67
+  },
+  {
+   "k": 3,
+   "fwd": 20,
+   "t": 1.546143563238232,
+   "n": 69
+  },
+  {
+   "k": 3,
+   "fwd": 60,
+   "t": 2.4159623623963173,
+   "n": 67
+  },
+  {
+   "k": 5,
+   "fwd": 20,
+   "t": 1.8315621195388916,
+   "n": 69
+  },
+  {
+   "k": 5,
+   "fwd": 60,
+   "t": 2.1527301341584155,
+   "n": 67
+  }
+ ]
+}

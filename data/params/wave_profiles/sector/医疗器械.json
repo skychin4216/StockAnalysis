@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-医疗器械",
+  "sector": "医疗器械",
+  "n": 3,
+  "win": 61.1,
+  "pl": 1.35,
+  "avg": 3.61,
+  "avg_win": 11.14,
+  "avg_loss": 8.23,
+  "signals": 36,
+  "days": 22.1,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_first_atr": 4,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

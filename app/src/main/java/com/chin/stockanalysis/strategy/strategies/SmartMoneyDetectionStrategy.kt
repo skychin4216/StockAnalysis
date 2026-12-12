@@ -107,7 +107,7 @@ class SmartMoneyDetectionStrategy(
             if (sm.combined >= minScore) {
                 buildSignal(s, sm)
             } else null
-        }.sortedByDescending { it.strength }
+        }.sortedByDescending { it.signalStrength }
 
         return success(scored.take(config.maxResults), pool.size, startTime)
     }
@@ -137,7 +137,7 @@ class SmartMoneyDetectionStrategy(
             stockName = s.name,
             strategyId = id,
             category = category,
-            strength = str,
+            signalStrength = str,
             action = act,
             reason = sb.toString(),
             details = mapOf(

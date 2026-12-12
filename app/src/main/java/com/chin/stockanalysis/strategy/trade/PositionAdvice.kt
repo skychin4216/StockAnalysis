@@ -1,0 +1,450 @@
+package com.chin.stockanalysis.strategy.trade
+
+import android.content.Context
+import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+
+/**
+ * 2026-11-14：做T「仓位建议」层 **APK 镜像**（与 PC `smalltools/_t_position.py` 同口径）。
+ *
+ * 三条判据全部来自实测校准（`smalltools/_slope_position_bt.py`，717 只 × 2018 起 × 每 3 日采样，
+ * 结论见 `docs/量化统计与算法手册.md §64`）：
+ *  ① MA20 斜率档：「上涨但斜率衰减(走平前兆)」5日 +0.31% / MAE -3.43% / 跌5% 概率 31.3%
+ *     = 全样本最差档 → 卖 7 成；
+ *  ② 破位（收<MA20 且 MA20 下行）5日 +0.55%、MAE -2.86% 与基准持平 → **不砍光**，卖 4 成；
+ *     破 MA60 + 放量更是恐慌盘反弹（+1.46%）→ 卖 3 成当日回补；
+ *  ③ 真正该只留 1 成 =「仍在 MA60 上方 + **所属板块**指数走弱 + 放量滞涨」；
+ *     基准指数按板块选：688→科创50、300/301→创业板、其余→上证
+ *     （实测：创业板下行时个股「上涨加速」也是 5日 -0.61%/胜41%，n=13258）。
+ *
+ * 只算建议，不下单；调用方（自动买入仓位系数 / 做T页展示）自行决定用法。
+ */
+object PositionAdvice {
+
+    // ── §64 校准常量（与 PC 逐项一致，改一处必须改两处）──
+    const val SLOPE_UP = 0.3             // 近 5 日 MA20 斜率(%) > +0.3 → 上行
+    const val SLOPE_DOWN = -0.3
+    const val SLOPE_DECAY_RATIO = 0.5    // 当前斜率 < 前 5 日斜率 × 0.5 → 走平前兆
+    const val P_HOLD = 0.2               // 确定上涨：只卖 2 成
+    const val P_T = 0.5                  // 常规做T
+    const val P_SELL = 0.7               // 减仓
+    const val P_SELL_MORE = 0.9
+    const val P_SLOPE_DECAY = 0.7        // 走平前兆
+    const val P_DANGER = 0.9             // MA60 上方 + 板块下行 + 放量滞涨 → 只留 1 成
+    const val P_BREAK_LIGHT = 0.4        // 破位但未放量 → 卖 4 成（不砍光）
+    const val P_BREAK_VOL = 0.3          // 破位 + 放量（恐慌盘）→ 卖 3 成
+    const val HEAVY_VOL = 1.5
+    const val HIGH_POS = 0.80
+    const val LOW_POS = 0.30
+    const val STRONG_CHG20 = 12.0
+    const val HOT_CHG20 = 25.0
+    const val BREAK_MA60 = 0.98
+
+    /** 三态 + 建议仓位比例 */
+    data class State(val label: String, val pct: Double, val idxName: String, val idxCode: String)
+
+    data class Stage(val name: String, val slope: Double, val prev: Double)
+
+    data class Adv(
+        val ok: Boolean,
+        val action: String,
+        val sellPct: Double,
+        val line: String,
+        val reasons: List<String>,
+        val stage: String,
+        val idxName: String,
+        val idxLabel: String,
+        val volRatio: Double,
+        val pos60: Double,
+        val trend: String
+    )
+
+    // ───────────────────── ① 板块基准指数 ─────────────────────
+
+    fun bare(code: String): String = code.filter { it.isDigit() }.takeLast(6)
+
+    fun boardIndex(code: String): Pair<String, String> {
+        val c = bare(code)
+        return when {
+            c.startsWith("688") || c.startsWith("689") -> "sh000688" to "科创50"
+            c.startsWith("300") || c.startsWith("301") -> "sz399006" to "创业板"
+            else -> "sh000001" to "上证"
+        }
+    }
+
+    /** 按个股所属板块算指数三态（阈值与 AutoTradeExecutor.marketState3 完全一致）。 */
+    suspend fun boardState3(ctx: Context, code: String): State {
+        val (idx, name) = boardIndex(code)
+        return try {
+            val dao = StockDatabase.getInstance(ctx).dailySnapshotDao()
+            var bars = dao.getByCode(idx, 70).sortedBy { it.date }
+            if (bars.size < 25) bars = dao.getByCode("sh000001", 70).sortedBy { it.date }
+            if (bars.size < 25) return State("中线", P_T, name, idx)
+            val cl = bars.map { it.close }
+            val c = cl.last()
+            if (c <= 0) return State("中线", P_T, name, idx)
+            fun chg(n: Int): Double =
+                if (cl.size <= n || cl[cl.size - 1 - n] <= 0) 0.0
+                else (c / cl[cl.size - 1 - n] - 1) * 100
+            val chg5 = chg(5)
+            val chg20 = chg(20)
+            val ma20 = if (cl.size >= 20) cl.takeLast(20).average() else 0.0
+            val ma60 = if (cl.size >= 60) cl.takeLast(60).average() else 0.0
+            val win = cl.takeLast(if (cl.size >= 60) 60 else cl.size)
+            val lo = win.min(); val hi = win.max()
+            val pos = if (hi > lo) (c - lo) / (hi - lo) * 100 else 50.0
+            when {
+                chg5 <= -4.0 || (ma60 > 0 && c < ma60 && pos <= 20 && chg20 <= -5.0) ->
+                    State("跌透", 0.05, name, idx)   // 跌透：单票仓位 5%
+                (ma20 > 0 && ma60 > 0 && c > ma20 && ma20 > ma60 && chg20 >= 3.0) ->
+                    State("强势", 0.15, name, idx)   // 强势：15%
+                else -> State("中线", 0.10, name, idx)
+            }
+        } catch (e: Exception) {
+            State("中线", P_T, name, idx)
+        }
+    }
+
+    // ───────────────────── ② 斜率档 / 量比 ─────────────────────
+
+    fun slopeStage(bars: List<DailySnapshotEntity>, price: Double): Stage {
+        // DAO getByCode 返回 date DESC，必须按升序使用
+        val bars = bars.sortedBy { it.date }
+        val cl = bars.map { it.close }.filter { it > 0 }
+        if (cl.size < 35) return Stage("未知", 0.0, 0.0)
+        fun ma(list: List<Double>, n: Int): Double =
+            if (list.size < n) 0.0 else list.takeLast(n).average()
+        val ma20 = ma(cl, 20)
+        val ma20p = ma(cl.dropLast(5), 20)
+        val ma20pp = ma(cl.dropLast(10), 20)
+        if (ma20 <= 0 || ma20p <= 0 || ma20pp <= 0) return Stage("未知", 0.0, 0.0)
+        val sl = (ma20 / ma20p - 1.0) * 100.0
+        val prev = (ma20p / ma20pp - 1.0) * 100.0
+        val px = if (price > 0) price else cl.last()
+        val stage = when {
+            px < ma20 && sl < SLOPE_DOWN -> "破位"
+            sl > SLOPE_UP -> if (prev <= 0 || sl >= prev * SLOPE_DECAY_RATIO) "上涨加速" else "走平前兆"
+            sl < SLOPE_DOWN -> "下行"
+            else -> "走平"
+        }
+        return Stage(stage, sl, prev)
+    }
+
+    fun volRatio(bars: List<DailySnapshotEntity>): Double {
+        val vs = bars.map { (it.volume ?: 0L).toDouble() }.filter { it > 0 }
+        if (vs.size < 6) return 0.0
+        val base = vs.dropLast(1).takeLast(5).average()
+        return if (base > 0) vs.last() / base else 0.0
+    }
+
+    // ───────────────────── ③ 主函数 ─────────────────────
+
+    fun advice(
+        bars: List<DailySnapshotEntity>,
+        price: Double = 0.0,
+        label: String = "中线",
+        code: String = ""
+    ): Adv {
+        // DAO getByCode 返回 date DESC，必须按升序使用（同 boardState3 / UnwindWorkbenchFragment）
+        val bars = bars.sortedBy { it.date }
+        val (_, idxName) = boardIndex(code)
+        val cl = bars.map { it.close }.filter { it > 0 }
+        if (cl.size < 25) {
+            return Adv(false, "T", P_T, "⚖ 仓位建议：数据不足，按常规 5 成做T",
+                listOf("K线不足"), "未知", idxName, label, 0.0, 0.5, "未知")
+        }
+        val px = if (price > 0) price else cl.last()
+        val ma5 = cl.takeLast(5).average()
+        val ma20 = cl.takeLast(20).average()
+        val ma20p = cl.dropLast(5).takeLast(20).average()
+        val ma60 = if (cl.size >= 60) cl.takeLast(60).average() else 0.0
+        val win = cl.takeLast(if (cl.size >= 60) 60 else cl.size)
+        val hi = win.max(); val lo = win.min()
+        val pos = if (hi > lo) ((px - lo) / (hi - lo)).coerceIn(0.0, 1.0) else 0.5
+        val chg20 = if (cl.size > 21) (px / cl[cl.size - 21] - 1) * 100 else 0.0
+        val chg5 = if (cl.size > 6) (px / cl[cl.size - 6] - 1) * 100 else 0.0
+        val fromHigh = if (hi > 0) (px / hi - 1) * 100 else 0.0
+
+        val st = slopeStage(bars, px)
+        val vr = volRatio(bars)
+        val idxWeak = label == "跌透"
+        val above60 = ma60 > 0 && px >= ma60 * BREAK_MA60
+        val high = pos >= HIGH_POS || fromHigh > -3.0
+        val low = pos <= LOW_POS
+        val up = px > ma20 && ma20 > ma20p
+        val down = px < ma20 && ma20 < ma20p
+        val trend = when {
+            ma60 > 0 && up && px > ma60 -> "上升"
+            down && (ma60 <= 0 || px < ma60) -> "下跌"
+            else -> "震荡"
+        }
+        val broken = ma60 > 0 && px < ma60 * BREAK_MA60
+        val deep = pos <= 0.25 && chg20 <= -20.0
+
+        var action = "T"
+        var pct = P_T
+        val reasons = ArrayList<String>()
+
+        when {
+            // §64 最危险格：仍在 MA60 上方 + 板块指数走弱 + 放量滞涨
+            above60 && idxWeak && vr >= HEAVY_VOL && pos >= 0.6 -> {
+                action = "SELL_MORE"; pct = P_DANGER
+                reasons.add("仍在MA60上方+${idxName}指数走弱+放量滞涨(量比%.1f)：最危险格，只留1成".format(vr))
+            }
+            st.name == "走平前兆" && pos >= 0.5 -> {
+                action = "SELL_MORE"; pct = P_SLOPE_DECAY
+                reasons.add("MA20 斜率由%+.2f%%衰减到%+.2f%%（走平前兆=最差档）：卖7成留3成".format(st.prev, st.slope))
+            }
+            st.name == "走平" && idxWeak -> {
+                action = "SELL"; pct = P_SELL
+                reasons.add("MA20 走平+${idxName}指数走弱：卖7成")
+            }
+            trend == "下跌" && idxWeak && broken && !deep -> {
+                action = "SELL"
+                pct = if (vr >= HEAVY_VOL) P_BREAK_VOL else P_BREAK_LIGHT
+                reasons.add(
+                    if (vr >= HEAVY_VOL) "放量破位(量比%.1f)：恐慌盘后反弹概率大，卖3成当日低吸回补".format(vr)
+                    else "破位但未放量：卖4成，不砍最低点，收回MA20再回补")
+            }
+            trend == "下跌" && idxWeak && broken -> {
+                action = "SELL"; pct = P_BREAK_LIGHT
+                reasons.add("破位且已跌透(%+.0f%%)：卖4成，反弹到MA20再减".format(chg20))
+            }
+            trend == "下跌" && idxWeak -> {
+                if (pos >= 0.6) {
+                    action = "SELL_MORE"; pct = P_SELL_MORE
+                    reasons.add("下跌趋势+${idxName}指数走弱+仍在中高位：不长期持有，卖9成")
+                } else {
+                    action = "SELL"; pct = P_SELL
+                    reasons.add("下跌趋势+${idxName}指数弱但已在低位(%.0f%%)：卖7成".format(pos * 100))
+                }
+            }
+            high && chg20 >= HOT_CHG20 && chg5 <= 0 -> {
+                action = "SELL"; pct = P_SELL_MORE
+                reasons.add("涨过头(%+.0f%%)且已转弱，先多卖再等低吸".format(chg20))
+            }
+            trend == "下跌" -> {
+                action = "SELL"; pct = P_BREAK_LIGHT
+                reasons.add("跌破MA20且MA20下行（破位档：卖4成，收回MA20再回补）")
+            }
+            high && chg20 >= STRONG_CHG20 -> {
+                if (idxWeak || chg5 <= 0) {
+                    action = "SELL_MORE"; pct = P_SELL_MORE
+                    reasons.add("高位滞涨/指数弱，涨过一波先多卖")
+                } else {
+                    action = "SELL"; pct = P_SELL
+                    reasons.add("高位仍在冲，大胆卖但留底仓防踏空")
+                }
+            }
+            high -> {
+                action = "SELL"; pct = P_SELL
+                reasons.add("接近60日高位")
+            }
+            trend == "上升" && !idxWeak -> {
+                action = "HOLD"; pct = P_HOLD
+                reasons.add("确定上涨，持有为主防踏空（只在高抛档卖2成）")
+            }
+            low && idxWeak -> {
+                action = "BUY_BACK"; pct = P_T
+                reasons.add("低位+${idxName}指数跌透：只做日内低吸回补，不加底仓")
+            }
+            low -> {
+                action = "BUY_BACK"; pct = 0.4
+                reasons.add("60日低位，等低吸档买回")
+            }
+            else -> reasons.add("震荡区，常规做T")
+        }
+
+        val keep = (1.0 - pct).coerceIn(0.0, 1.0)
+        val actCn = when (action) {
+            "HOLD" -> "拿住（卖2成）"; "T" -> "常规做T"; "SELL" -> "减仓"
+            "SELL_MORE" -> "大胆多卖"; "SELL_ALL" -> "清仓"; "BUY_BACK" -> "低吸回补"
+            else -> action
+        }
+        val posS = if (pct >= 0.999) "卖满10成（清仓）"
+        else "卖%d成/留%d成".format(Math.round(pct * 10), Math.round(keep * 10))
+        val line = "⚖ 仓位建议：%s  %s ← %s".format(actCn, posS, reasons.joinToString("；"))
+        return Adv(true, action, pct, line, reasons, st.name, idxName, label, vr, pos, trend)
+    }
+
+    // ═════════════ ④ 走势 → 算法路由 + 仓位算法（2026-11-14 §65） ═════════════
+
+    data class Route(
+        val algo: String,
+        val algoCn: String,
+        val keepPct: Double,
+        val capPct: Double,
+        val addPlan: String,
+        val line: String,
+        val stage: String,
+        val idxName: String,
+        val idxLabel: String,
+        val expect: Map<String, Double>? = null
+    )
+
+    /**
+     * §66 算法级 A/B 实测（`smalltools/_algo_ab_bt.py`，`data/_stats/algo_ab_bt.json`）——
+     * 717 只 × 2018 起 × 每 3 日采样，5 日前向，扣 0.16% 双边成本。
+     * 值为**本金收益率 mean%**，与 PC `_strategy_router.EXPECT` 逐格一致，改一处必须改两处。
+     */
+    private val EXPECT: Map<Pair<String, String>, Map<String, Double>> = mapOf(
+        ("上涨加速" to "强势") to mapOf("HOLD5" to 0.68, "TREND" to 0.99, "SCALE_OUT" to 0.20),
+        ("上涨加速" to "中线") to mapOf("HOLD5" to 0.09, "TREND" to 0.06, "SCALE_OUT" to 0.03),
+        ("上涨加速" to "跌透") to mapOf("HOLD5" to 0.52, "TREND" to 0.13, "SCALE_OUT" to 0.15),
+        ("下行" to "强势") to mapOf("HOLD5" to 0.68, "TREND" to 1.03, "SCALE_OUT" to 0.20),
+        ("下行" to "中线") to mapOf("HOLD5" to 0.53, "TREND" to 0.76, "SCALE_OUT" to 0.16),
+        ("下行" to "跌透") to mapOf("HOLD5" to 0.03, "TREND" to -0.29, "SCALE_OUT" to 0.01),
+        ("破位" to "强势") to mapOf("HOLD5" to -0.17, "TREND" to 0.05, "SCALE_OUT" to -0.05),
+        ("破位" to "中线") to mapOf("HOLD5" to 0.26, "TREND" to 0.04, "SCALE_OUT" to 0.08),
+        ("破位" to "跌透") to mapOf("HOLD5" to 1.03, "TREND" to 0.10, "SCALE_OUT" to 0.31),
+        ("走平" to "强势") to mapOf("HOLD5" to 0.38, "TREND" to 0.63, "SCALE_OUT" to 0.12),
+        ("走平" to "中线") to mapOf("HOLD5" to -0.09, "TREND" to 0.09, "SCALE_OUT" to -0.03),
+        ("走平" to "跌透") to mapOf("HOLD5" to 0.10, "TREND" to -0.29, "SCALE_OUT" to 0.03),
+        ("走平前兆" to "强势") to mapOf("HOLD5" to -0.15, "TREND" to -0.11, "SCALE_OUT" to -0.04),
+        ("走平前兆" to "中线") to mapOf("HOLD5" to 0.06, "TREND" to -0.18, "SCALE_OUT" to 0.02),
+        ("走平前兆" to "跌透") to mapOf("HOLD5" to 0.79, "TREND" to 0.05, "SCALE_OUT" to 0.24)
+    )
+
+    /** 该格实测期望（%）；无样本返回 null。 */
+    fun expectOf(stage: String, idxLabel: String): Map<String, Double>? =
+        EXPECT[stage to idxLabel]
+
+    /** 1/4 凯利（占总资金），来自 §64 实测胜率/盈亏比 */
+    private val KELLY_Q = mapOf(
+        "上涨加速" to 0.016, "走平前兆" to 0.011, "走平" to 0.011,
+        "破位" to 0.022, "下行" to 0.014, "下跌·破MA60" to 0.038
+    )
+
+    /** 固定风险法：单笔风险 1% ÷ |实测 5 日 MAE| */
+    private val FIXED_RISK = mapOf(
+        "上涨加速" to 0.295, "走平前兆" to 0.292, "走平" to 0.383,
+        "破位" to 0.350, "下行" to 0.333, "下跌·破MA60" to 0.389
+    )
+
+    private val ALGO_CN = mapOf(
+        "TREND_FOLLOW" to "趋势跟随（海龟：站上MA20持有，破MA20全出）",
+        "SCALE_OUT" to "倒金字塔减仓（顶部一次减大部分）",
+        "INTRA_T" to "只做日内T（底仓不动，高抛低吸）",
+        "PANIC_REBOUND" to "恐慌反弹博弈（破位放量，卖3成当日回补、收回MA20再转趋势）",
+        "LEFT_DIP_WAIT" to "左侧等右侧（破位未放量，卖4成等收回MA20）",
+        "STAND_ASIDE" to "不参与（空仓/只留1成，等指数转强）"
+    )
+
+    /**
+     * 走势 → 该用哪套算法 + 新增仓位上限（总资金占比）。
+     * 与 PC `smalltools/_strategy_router.py` 同分支同常量，改一处必须改两处。
+     */
+    fun route(
+        bars: List<DailySnapshotEntity>,
+        price: Double = 0.0,
+        label: String = "中线",
+        code: String = ""
+    ): Route {
+        // DAO getByCode 返回 date DESC，必须按升序使用（同 boardState3 / UnwindWorkbenchFragment）
+        val bars = bars.sortedBy { it.date }
+        val (_, idxName) = boardIndex(code)
+        val cl = bars.map { it.close }.filter { it > 0 }
+        if (cl.size < 25) {
+            return Route("INTRA_T", ALGO_CN.getValue("INTRA_T"), 0.5, 0.0,
+                "不加仓", "🧭 算法：数据不足，先按常规做T（不加仓）", "未知", idxName, label)
+        }
+        val px = if (price > 0) price else cl.last()
+        val ma20 = cl.takeLast(20).average()
+        val ma20p = cl.dropLast(5).takeLast(20).average()
+        val ma60 = if (cl.size >= 60) cl.takeLast(60).average() else 0.0
+        val win = cl.takeLast(if (cl.size >= 60) 60 else cl.size)
+        val hi = win.max(); val lo = win.min()
+        val pos = if (hi > lo) ((px - lo) / (hi - lo)).coerceIn(0.0, 1.0) else 0.5
+        val st = slopeStage(bars, px)
+        val stage = st.name
+        val vr = volRatio(bars)
+        val idxWeak = label == "跌透"
+        val idxStrong = label == "强势"
+        val above60 = ma60 > 0 && px >= ma60 * BREAK_MA60
+        val downTrend = px < ma20 && ma20 < ma20p && (ma60 <= 0 || px < ma60)
+
+        val capKey = if (stage == "破位" && ma60 > 0 && px < ma60) "下跌·破MA60" else stage
+        val kellyQ = KELLY_Q[capKey] ?: KELLY_Q.getValue("走平")
+        val fixed = FIXED_RISK[capKey] ?: FIXED_RISK.getValue("走平")
+        val cap = minOf(kellyQ, fixed)
+
+        var algo: String
+        var keep: Double
+        var addPlan: String
+        val why: String
+        when {
+            above60 && idxWeak && vr >= HEAVY_VOL && pos >= 0.6 -> {
+                algo = "STAND_ASIDE"; keep = 0.1
+                addPlan = "禁止加仓（等所属板块指数转强）"
+                why = "仍在MA60上方+${idxName}指数走弱+放量滞涨(量比%.1f)=最危险格".format(vr)
+            }
+            stage == "走平前兆" -> {
+                algo = "SCALE_OUT"
+                // §66：该格三个 5 日动作实测全负（HOLD5 -0.15 / TREND -0.11 / 减仓 -0.04）→ 越低仓越好
+                keep = if (idxStrong) 0.2 else if (idxWeak) 0.5 else 0.3
+                addPlan = if (idxStrong) "禁止加仓（该格实测全为负，能减就再减）"
+                else "禁止加仓（走平前兆不加，等重新加速或回踩MA20站稳）"
+                why = "MA20 斜率由%+.2f%%衰减到%+.2f%%（二阶动量拐点/派发初期）".format(st.prev, st.slope)
+            }
+            stage == "走平" && idxWeak -> {
+                algo = "SCALE_OUT"; keep = 0.3
+                addPlan = "禁止加仓"
+                why = "MA20 走平+${idxName}指数走弱"
+            }
+            stage == "走平" && idxStrong -> {
+                // §66：走平+指数强势 = 上升中继，TREND +0.63% 远优于只做T +0.38%
+                algo = "TREND_FOLLOW"; keep = 0.7
+                addPlan = "不再减仓；破 MA20 才出（正金字塔小仓加）"
+                why = "MA20走平但${idxName}指数强势：实测 TREND +0.63% / 只做T +0.38%，按趋势跟随"
+            }
+            stage == "破位" -> {
+                if (vr >= HEAVY_VOL) {
+                    // §66 表4：隔日卖 +0.10%，拿到 5 日 +0.95%，站回MA20继续持有 +0.44%/1.5日（日均最高）
+                    algo = "PANIC_REBOUND"; keep = 0.7
+                    addPlan = "当日回补做T，站回 MA20 前别死拿、站回后按趋势持有（不要机械 T+1 出）"
+                    why = "放量破位(量比%.1f)=恐慌盘：实测隔日卖仅 +0.10%%，拿 5 日 +0.95%%".format(vr)
+                } else if (idxStrong) {
+                    // §66：破位+指数强势，左侧等待最差（减仓 -0.05%）vs TREND +0.05%
+                    algo = "TREND_FOLLOW"; keep = 0.6
+                    addPlan = "按趋势跟随，收回 MA20 即持有，再破再出"
+                    why = "破位但${idxName}指数强势：实测 TREND +0.05% vs 减仓 -0.05%，不该在此左侧等待"
+                } else {
+                    algo = "LEFT_DIP_WAIT"; keep = 0.6
+                    addPlan = "等收回MA20再谈加仓"
+                    why = "跌破MA20且MA20下行但未放量（实测 5日 +0.55%，不砍最低点）"
+                }
+            }
+            stage == "上涨加速" && idxStrong -> {
+                algo = "TREND_FOLLOW"; keep = 0.8
+                addPlan = "正金字塔：首笔40%上限，浮盈+3%加30%，+6%加30%（单票新增≤%.1f%%总资金）"
+                    .format(cap * 100)
+                why = "上涨加速+${idxName}指数强势：趋势跟随，破MA20全出"
+            }
+            stage == "上涨加速" && !idxWeak -> {
+                algo = "INTRA_T"; keep = 0.7
+                addPlan = "不加仓（指数未强势，只做日内T）"
+                why = "上涨加速但${idxName}指数仅${label}：持有+高抛低吸"
+            }
+            stage == "上涨加速" -> {
+                // §66：该格 HOLD5 +0.52% 最肥（减到 0.3 只剩 +0.15%）→ 只降一档防补跌
+                algo = "SCALE_OUT"; keep = 0.7
+                addPlan = "禁止加仓（板块走弱，但不建议砍到半仓以下）"
+                why = "个股上涨加速但${idxName}指数${label}：实测该格 HOLD5 +0.52% 最肥，只降一档"
+            }
+            pos <= LOW_POS && idxWeak -> {
+                algo = "INTRA_T"; keep = 0.6
+                addPlan = "只做日内回补，不加底仓"
+                why = "低位+${idxName}指数跌透：低吸高抛降成本"
+            }
+            else -> {
+                algo = "INTRA_T"; keep = 0.6
+                addPlan = "%s（新增≤%.1f%%总资金）".format(if (!idxWeak) "可小仓试" else "只做T", cap * 100)
+                why = if (downTrend) "震荡→下跌过渡：底仓做T为主" else "震荡区：底仓做T为主"
+            }
+        }
+        val line = "🧭 算法：%s ｜留%d成｜%s ← %s".format(
+            ALGO_CN[algo] ?: algo, Math.round(keep * 10), addPlan, why)
+        return Route(algo, ALGO_CN[algo] ?: algo, keep, cap, addPlan, line,
+            stage, idxName, label, expectOf(stage, label))
+    }
+}

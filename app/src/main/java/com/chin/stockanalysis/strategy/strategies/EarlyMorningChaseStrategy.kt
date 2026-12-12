@@ -40,7 +40,7 @@ class EarlyMorningChaseStrategy(
     override var name = "早盘追涨选股"
     override var description = "以单个交易日为单位，分析热门板块中追涨机会（V型反转+补涨信号）"
     override val category = StrategyCategory.MOMENTUM
-    override val holdingPeriods = listOf(HoldingPeriod.ULTRA_SHORT)
+    override val holdingPeriods = listOf(HoldingPeriod.SHORT)
     override val source = StrategySource.USER_CUSTOM
 
     // ── 风控默认值（下沉自 Fragment） ──
@@ -410,7 +410,7 @@ class EarlyMorningChaseStrategy(
             stockName = s.name,
             strategyId = id,
             category = category,
-            strength = score,
+            signalStrength = score,
             action = when { score >= 80 -> SignalAction.BUY; score >= 60 -> SignalAction.WATCH; else -> SignalAction.HOLD },
             reason = "V型反转(做T): 砸盘${"%.1f".format(v.dumpDepth)}%→回升${"%.0f".format(v.recoveryRatio*100)}% 振幅${"%.1f".format(v.amplitude)}% 板块:${v.sectorNames.joinToString(",")}",
             details = mapOf(
@@ -434,7 +434,7 @@ class EarlyMorningChaseStrategy(
             stockName = stock.name,
             strategyId = id,
             category = category,
-            strength = score,
+            signalStrength = score,
             action = when { score >= 80 -> SignalAction.BUY; score >= 60 -> SignalAction.WATCH; else -> SignalAction.HOLD },
             reason = "同板块补涨: 涨幅温和${"%.1f".format(stock.changePercent)}% 成交${"%.1f".format(stock.amount/1e8)}亿",
             details = mapOf(

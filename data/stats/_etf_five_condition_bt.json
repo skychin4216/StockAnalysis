@@ -1,0 +1,13 @@
+{
+  "default": {
+    "params": {
+      "rsiLo": 30,
+      "rsiHi": 55,
+      "ddLo": 40,
+      "ddHi": 60
+    },
+    "bt": null
+  },
+  "fitted_top": [],
+  "n_etf": 13
+}

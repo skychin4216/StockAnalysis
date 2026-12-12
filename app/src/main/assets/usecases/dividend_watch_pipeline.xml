@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DagPipeline id="dividend_watch_dag" name="高股息周期股埋伏DAG" description="高股息(近12月分红/现价) x 周期属性 x 位置(pos60/距52周高) x 分红连续性 -> 埋伏候选 + 建议买入金额/预期收益/持有期。2026-11-07 加码严苛口径：股息率≥4% + 连续分红≥5年 + 低负债(≤65%) + 历史低位(距52周高≤-15%) + 经营现金流转正（派息率30~70%因缺EPS暂预留）。APK 侧 DividendScanner.scanHighDiv 落地该口径，可经「💾 高股息池」写入股票池中心(source=highdiv)。exe 与 apk 共用同一 XML。">
+  <NodeList>
+    <Node id="dw_scan" name="高股息池扫描打分" module="dividend_scan"/>
+    <!-- 2026-11-01 四相公共闸门（高息模式）：只标记不放空（高息永不空仓），
+         输出 stageOutputs["dw_gate"] = {allow, level, capScale, reason, regime, kc}，
+         供推送/复盘展示「当前该配几成高息」。 -->
+    <Node id="dw_gate" name="四相轮次闸门(高息模式)" module="phase_gate">
+      <config>
+        <param name="priorNode" value="n_prior" />
+        <param name="dropAll" value="false" />
+      </config>
+    </Node>
+    <Node id="dw_output" name="候选落盘输出" module="dividend_output"/>
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>dw_scan</SourceNodeId><TargetNodeId>dw_gate</TargetNodeId></Link>
+    <Link><SourceNodeId>dw_gate</SourceNodeId><TargetNodeId>dw_output</TargetNodeId></Link>
+  </Links>
+</DagPipeline>

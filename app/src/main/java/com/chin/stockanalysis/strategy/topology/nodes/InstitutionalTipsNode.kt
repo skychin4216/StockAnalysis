@@ -15,7 +15,7 @@ import com.chin.stockanalysis.strategy.topology.core.*
  * - details 标记 "inst_tip" = 摘要
  *
  * ### 位置
- * 短线 / 超短线 XML：与 n_bounce 同层（n_boost → n_bounce → n_inst_tips → n_ai）
+ * 短线 / 短线 XML：与 n_bounce 同层（n_boost → n_bounce → n_inst_tips → n_ai）
  * 或并入 n_bounce 之后。
  */
 class InstitutionalTipsNode : BaseNode<Any, MergedSignalPool>("inst_tips", "机构线索加分", NodeType.ENRICHMENT) {
@@ -62,13 +62,13 @@ class InstitutionalTipsNode : BaseNode<Any, MergedSignalPool>("inst_tips", "机�
                     val boost = (tips.size * POINTS_PER_TIP).coerceAtMost(MAX_BOOST)
                     val summary = tips.first().summary.ifEmpty { tips.first().tipType }
                     signal.copy(
-                        strength = (signal.strength + boost).coerceAtMost(100),
+                        signalStrength = (signal.signalStrength + boost).coerceAtMost(100),
                         details = signal.details + ("inst_tip" to "机构线索×${tips.size}+$boost | $summary")
                     )
                 } else {
                     signal
                 }
-            }.sortedByDescending { it.strength }
+            }.sortedByDescending { it.signalStrength }
 
             context.log(nodeId, "✅ $nodeName: $boostedCount 只候选获机构加分")
             context.recordStockFlow(nodeId, nodeName, pool.boostedSignals.size, boostedSignals.size, 0)

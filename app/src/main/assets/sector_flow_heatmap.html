@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>板块资金流热力图</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; background:#11151c; color:#cfd8dc;
+              font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; overflow:hidden; }
+  #wrap { display:flex; flex-direction:column; width:100%; height:100%; }
+
+  /* ── 顶部工具条 ── */
+  #bar { flex:0 0 auto; display:flex; align-items:center; gap:10px;
+         padding:6px 10px; background:#151b23; border-bottom:1px solid #222b36; }
+  #bar .ttl { font-size:12px; color:#90a4ae; }
+  #bar button { background:#1e2833; color:#cfd8dc; border:1px solid #2b3947;
+                border-radius:6px; padding:4px 10px; font-size:12px; }
+  #bar button:active { background:#27384a; }
+  #bar .sp { flex:1; }
+  #zoom { font-size:12px; color:#78909c; min-width:42px; text-align:right; }
+
+  /* ── 画布区（横向可拖） ── */
+  #cv { flex:1 1 auto; position:relative; overflow:hidden; touch-action:none; }
+  canvas { position:absolute; left:0; top:0; }
+
+  /* ── 悬浮提示 ── */
+  #tip { position:absolute; display:none; pointer-events:none; z-index:9;
+         background:rgba(18,24,32,.96); border:1px solid #33465a; border-radius:6px;
+         padding:6px 9px; font-size:11px; line-height:1.6; max-width:75%;
+         box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  #tip b { color:#fff; font-weight:600; }
+
+  /* ── 底部图例 ── */
+  #lg { flex:0 0 auto; display:flex; align-items:center; gap:8px;
+        padding:5px 10px 7px; background:#151b23; border-top:1px solid #222b36;
+        font-size:10px; color:#78909c; }
+  #grad { flex:1; height:9px; border-radius:5px;
+          background:linear-gradient(90deg,#0b7a45,#1f9d63,#2f3a45,#c0392b,#e74c3c); }
+  #msg { flex:1 1 auto; display:none; align-items:center; justify-content:center;
+         text-align:center; padding:24px; font-size:12px; color:#78909c; line-height:1.9; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar">
+    <span class="ttl" id="ttl">板块资金流强度</span>
+    <span class="sp"></span>
+    <button id="bFit">全览</button>
+    <button id="bIn">＋</button>
+    <button id="bOut">－</button>
+    <span id="zoom">100%</span>
+  </div>
+
+  <div id="cv">
+    <canvas id="c"></canvas>
+    <div id="tip"></div>
+  </div>
+
+  <div id="msg"></div>
+
+  <div id="lg">
+    <span id="lgL">流出</span>
+    <div id="grad"></div>
+    <span id="lgR">流入</span>
+    <span id="lgU">%</span>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   板块资金流热力图（2026-09-22）
+
+   X 轴 = 交易日（可左右拖动 → 看板块轮动过程）
+   Y 轴 = 板块
+   颜色 = 资金流强度 = 主力净流入 ÷ 板块市值 × 100%（跨板块可比）
+
+   为什么要除以市值：绝对净流入系统性偏向大市值板块（银行 10 亿 vs
+   小盘题材 2 亿），但单位市值承载的资金可能差几十倍。归一化后才看出
+   "钱真正在往哪去" —— 即换手率 / CMF 的思路。
+
+   数据由 Kotlin 侧调用 renderHeatmap(json) 注入：
+     { dates:[...], rows:[{name, values:[v|null,...]}],
+       metric:"flow_intensity"|"zscore", unit:"%", note:"..." }
+   ══════════════════════════════════════════════════════════════════════ */
+
+var DATA = null;
+var PAD_L = 74;              // 左侧板块名列宽
+var PAD_T = 22;              // 顶部日期行高
+var CW = 16;                 // 单元格基准宽
+var CH = 15;                 // 单元格基准高
+var MIN_CW = 4, MAX_CW = 48;
+var cw = CW;
+var scrollX = 0;             // 横向滚动（像素，作用在日期轴上）
+var dragging = false, dragStartX = 0, dragStartScroll = 0, moved = 0;
+
+var cv = document.getElementById('c');
+var ctx = cv.getContext('2d');
+var cvBox = document.getElementById('cv');
+var tip = document.getElementById('tip');
+
+function dpr() { return window.devicePixelRatio || 1; }
+
+/* ── 颜色：发散色阶，0 居中。
+      A股惯例 红=流入 / 绿=流出；中部近灰（无方向）。 ── */
+function colorOf(v, scale) {
+  if (v === null || v === undefined || isNaN(v)) return '#1a2028';   // 无数据
+  var t = Math.max(-1, Math.min(1, v / scale));                      // -1..1
+  var a = Math.abs(t);
+  if (a < 0.06) return '#2f3a45';                                    // 近似中性
+  var lo = a < 0.5 ? 0 : 0.5;                                        // 分段插值
+  var f = (a - lo) / 0.5;
+  var c1, c2;
+  if (t > 0) { c1 = [47, 58, 69]; c2 = [0, 0, 0]; } else { c1 = [47, 58, 69]; c2 = [0, 0, 0]; }
+  var base = t > 0 ? [231, 76, 60] : [11, 122, 69];                  // 红 / 绿
+  var dark = [47, 58, 69];
+  var out = [0, 0, 0];
+  for (var i = 0; i < 3; i++) out[i] = Math.round(dark[i] + (base[i] - dark[i]) * (0.35 + 0.65 * a));
+  return 'rgb(' + out[0] + ',' + out[1] + ',' + out[2] + ')';
+}
+
+/* ── 计算色阶基准：取 |值| 的 95 分位，避免个别极端值把整片压成灰 ── */
+function computeScale() {
+  var arr = [];
+  DATA.rows.forEach(function (r) {
+    r.values.forEach(function (v) { if (v !== null && !isNaN(v)) arr.push(Math.abs(v)); });
+  });
+  if (!arr.length) return 1;
+  arr.sort(function (a, b) { return a - b; });
+  var q = arr[Math.min(arr.length - 1, Math.floor(arr.length * 0.95))];
+  return q > 0 ? q : 1;
+}
+
+function layout() {
+  var w = cvBox.clientWidth, h = cvBox.clientHeight;
+  cv.width = Math.floor(w * dpr());
+  cv.height = Math.floor(h * dpr());
+  cv.style.width = w + 'px';
+  cv.style.height = h + 'px';
+  ctx.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+  return { w: w, h: h };
+}
+
+function draw() {
+  if (!DATA) return;
+  var L = layout(), w = L.w, h = L.h;
+  var nd = DATA.dates.length, nr = DATA.rows.length;
+  var scale = DATA._scale;
+
+  // 行高自适应：板块多时压缩，至少 8px
+  var ch = Math.max(8, Math.min(CH, Math.floor((h - PAD_T - 4) / Math.max(1, nr))));
+  var totalW = PAD_L + nd * cw;
+  var maxScroll = Math.max(0, totalW - w);
+  if (scrollX > maxScroll) scrollX = maxScroll;
+  if (scrollX < 0) scrollX = 0;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#11151c';
+  ctx.fillRect(0, 0, w, h);
+
+  // ── 日期（X 轴，顶部）──
+  ctx.font = '9px sans-serif';
+  ctx.textBaseline = 'middle';
+  var step = Math.max(1, Math.ceil(34 / cw));               // 标签抽稀，防重叠
+  for (var i = 0; i < nd; i++) {
+    var x = PAD_L + i * cw - scrollX;
+    if (x + cw < PAD_L || x > w) continue;
+    if (i % step === 0) {
+      ctx.fillStyle = '#78909c';
+      ctx.textAlign = 'left';
+      ctx.fillText(DATA.dates[i].slice(5), x + 1, PAD_T / 2);
+    }
+  }
+
+  // ── 单元格 ──
+  for (var r = 0; r < nr; r++) {
+    var y = PAD_T + r * ch;
+    var row = DATA.rows[r];
+    for (var i2 = 0; i2 < nd; i2++) {
+      var x2 = PAD_L + i2 * cw - scrollX;
+      if (x2 + cw < PAD_L || x2 > w) continue;
+      ctx.fillStyle = colorOf(row.values[i2], scale);
+      ctx.fillRect(x2, y, Math.max(1, cw - 1), Math.max(1, ch - 1));
+    }
+  }
+
+  // ── 板块名（Y 轴，固定在左侧，不随滚动）──
+  ctx.fillStyle = '#11151c';
+  ctx.fillRect(0, 0, PAD_L, h);
+  ctx.textAlign = 'right';
+  for (var r2 = 0; r2 < nr; r2++) {
+    var y2 = PAD_T + r2 * ch;
+    if (y2 + ch < PAD_T || y2 > h) continue;
+    ctx.fillStyle = '#90a4ae';
+    ctx.font = (ch >= 12 ? 10 : 9) + 'px sans-serif';
+    var nm = DATA.rows[r2].name;
+    if (nm.length > 6) nm = nm.slice(0, 6);
+    ctx.fillText(nm, PAD_L - 5, y2 + ch / 2);
+  }
+  // 左上角留白 + 底边线
+  ctx.fillStyle = '#151b23';
+  ctx.fillRect(0, 0, PAD_L, PAD_T);
+  ctx.strokeStyle = '#222b36';
+  ctx.beginPath(); ctx.moveTo(0, PAD_T - 0.5); ctx.lineTo(w, PAD_T - 0.5); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(PAD_L - 0.5, 0); ctx.lineTo(PAD_L - 0.5, h); ctx.stroke();
+
+  cv._ch = ch;
+}
+
+/* ── 命中测试：由触摸坐标反查 (row, col) ── */
+function hit(px, py) {
+  if (!DATA) return null;
+  var ch = cv._ch || CH;
+  var r = Math.floor((py - PAD_T) / ch);
+  var i = Math.floor((px - PAD_L + scrollX) / cw);
+  if (r < 0 || r >= DATA.rows.length || i < 0 || i >= DATA.dates.length) return null;
+  return { r: r, i: i };
+}
+
+function showTip(px, py, h) {
+  var row = DATA.rows[h.r];
+  var v = row.values[h.i];
+  var txt = '<b>' + row.name + '</b><br>' + DATA.dates[h.i];
+  if (v === null || v === undefined || isNaN(v)) {
+    txt += '<br><span style="color:#607d8b">无数据</span>';
+  } else {
+    var col = v >= 0 ? '#ff7043' : '#4caf50';
+    txt += '<br><span style="color:' + col + '">' + (v >= 0 ? '流入 ' : '流出 ')
+         + Math.abs(v).toFixed(3) + (DATA.unit || '') + '</span>';
+  }
+  tip.innerHTML = txt;
+  tip.style.display = 'block';
+  var tx = Math.min(px + 10, cvBox.clientWidth - tip.clientWidth - 6);
+  var ty = Math.max(4, py - tip.clientHeight - 8);
+  tip.style.left = tx + 'px';
+  tip.style.top = ty + 'px';
+}
+
+/* ── 触摸：横向拖动看轮动过程；短按显示详情 ── */
+function bindTouch() {
+  var startX = 0, startY = 0;
+  cvBox.addEventListener('touchstart', function (e) {
+    if (!e.touches.length) return;
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+    dragStartX = startX; dragStartScroll = scrollX;
+    dragging = true; moved = 0;
+    tip.style.display = 'none';
+  }, { passive: true });
+
+  cvBox.addEventListener('touchmove', function (e) {
+    if (!dragging || !e.touches.length) return;
+    var dx = e.touches[0].clientX - dragStartX;
+    moved = Math.max(moved, Math.abs(dx) + Math.abs(e.touches[0].clientY - startY));
+    scrollX = dragStartScroll - dx;
+    draw();
+  }, { passive: true });
+
+  cvBox.addEventListener('touchend', function (e) {
+    dragging = false;
+    if (moved < 8 && e.changedTouches.length) {                 // 视为点击
+      var t = e.changedTouches[0];
+      var rect = cvBox.getBoundingClientRect();
+      var h = hit(t.clientX - rect.left, t.clientY - rect.top);
+      if (h) showTip(t.clientX - rect.left, t.clientY - rect.top, h);
+      else tip.style.display = 'none';
+    }
+  }, { passive: true });
+
+  // 桌面/模拟器：鼠标也能拖
+  cvBox.addEventListener('mousedown', function (e) {
+    dragging = true; moved = 0; dragStartX = e.clientX; dragStartScroll = scrollX;
+    tip.style.display = 'none';
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    var dx = e.clientX - dragStartX;
+    moved = Math.max(moved, Math.abs(dx));
+    scrollX = dragStartScroll - dx; draw();
+  });
+  window.addEventListener('mouseup', function (e) {
+    if (!dragging) return;
+    dragging = false;
+    if (moved < 6) {
+      var rect = cvBox.getBoundingClientRect();
+      var h = hit(e.clientX - rect.left, e.clientY - rect.top);
+      if (h) showTip(e.clientX - rect.left, e.clientY - rect.top, h);
+    }
+  });
+}
+
+function setZoom(ncw) {
+  var old = cw;
+  cw = Math.max(MIN_CW, Math.min(MAX_CW, ncw));
+  // 以可视区中心为锚点缩放，视觉上不跳
+  var centerDate = (scrollX + (cvBox.clientWidth - PAD_L) / 2) / old;
+  scrollX = centerDate * cw - (cvBox.clientWidth - PAD_L) / 2;
+  document.getElementById('zoom').textContent = Math.round(cw / CW * 100) + '%';
+  draw();
+}
+
+document.getElementById('bIn').onclick = function () { setZoom(cw + 4); };
+document.getElementById('bOut').onclick = function () { setZoom(cw - 4); };
+document.getElementById('bFit').onclick = function () {
+  if (!DATA) return;
+  var avail = cvBox.clientWidth - PAD_L;
+  cw = Math.max(MIN_CW, Math.min(MAX_CW, Math.floor(avail / Math.max(1, DATA.dates.length))));
+  scrollX = 0;
+  document.getElementById('zoom').textContent = '全览';
+  draw();
+};
+window.addEventListener('resize', function () { draw(); });
+
+/* ── 入口：Kotlin 侧调用 ── */
+function renderHeatmap(json) {
+  try {
+    DATA = (typeof json === 'string') ? JSON.parse(json) : json;
+  } catch (e) {
+    showMsg('数据解析失败: ' + e);
+    return;
+  }
+  if (!DATA || !DATA.dates || !DATA.dates.length || !DATA.rows || !DATA.rows.length) {
+    showMsg('暂无板块资金流记录。\n\n需要 PC 端或 App 每日保存板块数据后才会出现\n（板块日记录保留最近 120 天）。');
+    return;
+  }
+  document.getElementById('msg').style.display = 'none';
+  document.getElementById('cv').style.display = 'block';
+  document.getElementById('lg').style.display = 'flex';
+  document.getElementById('ttl').textContent =
+    DATA.metric === 'zscore' ? '板块资金流强度（板块内 Z-score）' : '板块资金流强度（净流入÷市值）';
+  document.getElementById('lgU').textContent = DATA.unit || '';
+  DATA._scale = computeScale();
+  if (DATA.note) document.getElementById('ttl').title = DATA.note;
+  draw();
+}
+
+function showMsg(t) {
+  document.getElementById('msg').innerHTML = t.replace(/\n/g, '<br>');
+  document.getElementById('msg').style.display = 'flex';
+  document.getElementById('cv').style.display = 'none';
+  document.getElementById('lg').style.display = 'none';
+}
+
+bindTouch();
+showMsg('正在加载板块资金流数据…');
+</script>
+</body>
+</html>

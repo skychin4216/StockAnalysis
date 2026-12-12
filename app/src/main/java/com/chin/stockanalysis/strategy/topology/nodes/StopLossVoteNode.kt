@@ -23,11 +23,11 @@ import kotlin.math.min
  *
  * | # | 理论 | 公式 |
  * |---|------|------|
- * | ① | ATR 吊灯（Chandelier） | 最高价 − k×ATR(14)，k=超短1.5 / 短2.0 / 中2.5 / 长3.0 |
+ * | ① | ATR 吊灯（Chandelier） | 最高价 − k×ATR(14)，k=1.5 / 短2.0 / 中2.5 / 长3.0 |
  * | ② | 结构止损 | 信号 K 线低点（近 10 日最低 low） |
- * | ③ | 趋势止损 | 跌破周期均线（超短·短 MA20 / 中 MA60 / 长 MA120） |
+ * | ③ | 趋势止损 | 跌破周期均线（·短 MA20 / 中 MA60 / 长 MA120） |
  * | ④ | 风险预算 | 入场价 ×(1 − 固定止损%)；弱市 ×0.7 收紧 |
- * | ⑤ | 移动止盈 | 最高价 ×(1 − 回撤%)（超短 4% … 长线 12%） |
+ * | ⑤ | 移动止盈 | 最高价 ×(1 − 回撤%)（ 4% … 长线 12%） |
  * | ⑥ | 动量收紧 | MACD 死叉 / SAR 刚翻绿或绿↓ / OBV 下行 → 最终止损上浮 1.5% |
  *
  * 用法（pipeline XML）：
@@ -54,7 +54,6 @@ class StopLossVoteNode(
 
     /** 周期档：(ATR 倍数, 移动止盈回撤%, 趋势均线, 固定比例止损%, 最高价窗口) */
     private fun profileOf(p: String): DoubleArray = when (p.uppercase(Locale.US)) {
-        "ULTRA_SHORT", "ULTRA", "超短" -> doubleArrayOf(1.5, 4.0, 20.0, 5.0, 20.0)
         "MID", "中线" -> doubleArrayOf(2.5, 8.0, 60.0, 10.0, 40.0)
         "LONG", "长线" -> doubleArrayOf(3.0, 12.0, 120.0, 15.0, 60.0)
         else -> doubleArrayOf(2.0, 6.0, 20.0, 8.0, 20.0)   // SHORT 默认
@@ -325,7 +324,6 @@ class StopLossVoteNode(
         if (period.isNotBlank()) return period.uppercase(Locale.US)
         val hp = runCatching { context.config.holdingPeriod }.getOrDefault("short")
         return when (hp.lowercase(Locale.US)) {
-            "ultra_short", "ultra" -> "ULTRA_SHORT"
             "mid" -> "MID"
             "long" -> "LONG"
             else -> "SHORT"

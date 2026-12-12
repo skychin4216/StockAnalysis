@@ -1,0 +1,301 @@
+package com.chin.stockanalysis.strategy.techsignal
+
+import android.content.Context
+import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.stock.database.StockNameResolver
+import com.chin.stockanalysis.strategy.ResonanceAlgo
+import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.trade.ui.TechChartKit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * WBO 短线选股（Wave + BB + OBV 波谷共振，2026-11-26）。
+ * APK 本机算法 = PC _wave_main_battle.py 的 Kotlin 镜像（WboCore.kt），
+ * 不再消费 PC 推送候选（用户定稿：APK 端实现一样算法，双端口径一致）。
+ *
+ * WaveDirection 仅供详情页显示，不参与选股。
+ */
+object WboShort {
+
+    /**
+     * 2026-12-06 用户口径「12.02 有卖出信号、12.04 却还选中连涨四天的票」。
+     * 镜像 PC `_wbo_short._sell_conflict / _chase_risk` + WBO_SELL_COOLDOWN / WBO_CHASE_GATE：
+     *   sellCooldownMode on=硬否决（默认，A/B 正增量）/ report=标注扣分 / off=关
+     *   chaseGateMode    report=标注扣分（默认，A/B n=5 且为负增量）/ on / off
+     * 龙头直达路径只豁免「连涨追高」，不豁免清仓级卖出信号。
+     */
+    var sellCooldownMode: String = "on"
+    var chaseGateMode: String = "report"
+
+    /** 买点当日及之后又出现主战场卖点 → 返回卖点日期（卖出信号冷却）。 */
+    private fun sellConflict(bars: List<DailySnapshotEntity>, hit: Int): String? {
+        for (i in maxOf(30, hit) until bars.size) {
+            try {
+                if (WboCore.isSell(bars.subList(0, i + 1), i)) return bars[i].date
+            } catch (_: Exception) { }
+        }
+        return null
+    }
+
+    /** 末根起连涨天数 + 是否贴近/创 60 日新高（追高）。 */
+    private fun chaseRisk(bars: List<DailySnapshotEntity>): Pair<Int, Boolean> {
+        var up = 0
+        for (i in bars.size - 1 downTo 1) {
+            val c0 = bars[i].close.toDouble()
+            val c1 = bars[i - 1].close.toDouble()
+            if (c1 > 0 && c0 > c1) up++ else break
+        }
+        val hi = bars.takeLast(60).maxOfOrNull { it.high.toDouble() } ?: 0.0
+        val c = bars.last().close.toDouble()
+        val nearHigh = hi > 0 && c > 0 && (c / hi - 1) >= -0.02
+        return up to nearHigh
+    }
+
+    /** 振幅>=3%（镜像 _wbo_short._amp_ge3）。 */
+    private fun ampGe3(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int, thr: Double = 3.0): Boolean {
+        if (i < 20) return false
+        val amps = mutableListOf<Double>()
+        for (k in i - 19..i) {
+            if (k <= 0) continue
+            val pc = bars[k - 1].close.toDouble()
+            if (pc > 0) amps.add((bars[k].high.toDouble() - bars[k].low.toDouble()) / pc * 100)
+        }
+        if (amps.isEmpty()) return false
+        val sorted = amps.sorted()
+        val med = if (sorted.size % 2 == 1) sorted[sorted.size / 2]
+                  else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+        return med >= thr
+    }
+
+    /** KDJ J 值(9,3,3)，镜像 _market_regime_boost.kdj_j。 */
+    private fun kdjJ(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int): Double {
+        if (i < 8) return 50.0
+        var k = 50.0; var d = 50.0
+        // 与 PC _market_regime_boost.kdj_j 同口径：从第8根一路递归平滑到 i（原来只算最近9根，J值偏差大）
+        for (t in 8..i) {
+            val hh = bars.subList(t - 8, t + 1).maxOfOrNull { it.high.toDouble() } ?: continue
+            val ll = bars.subList(t - 8, t + 1).minOfOrNull { it.low.toDouble() } ?: continue
+            val rsv = if (hh > ll) (bars[t].close.toDouble() - ll) / (hh - ll) * 100 else 50.0
+            k = (2 * k + rsv) / 3; d = (2 * d + k) / 3
+        }
+        return 3 * k - 2 * d
+    }
+
+    /** 市场分档补充（镜像 PC _market_regime_boost.regime_boost + _market_env.state3）。 */
+    private fun regimeBonus(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
+                            i: Int, marketBars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): Pair<Int, String> {
+        if (marketBars.size < 60) return 0 to ""
+        val mc = marketBars.map { it.close.toDouble() }
+        val c = mc.last()
+        val m20 = mc.takeLast(20).average()
+        val m60 = mc.takeLast(60).average()
+        val ret5 = (c / mc[mc.size - 6] - 1) * 100
+        val ret20 = (c / mc[mc.size - 21] - 1) * 100
+        val lo60 = mc.takeLast(60).minOrNull() ?: c
+        val hi60 = mc.takeLast(60).maxOrNull() ?: c
+        val pos60 = if (hi60 > lo60) (c - lo60) / (hi60 - lo60) * 100 else 50.0
+        // 与 PC _market_env.state3 同档（原来用±10%简单阈值，与 PC 不一致）
+        val lab = when {
+            ret5 <= -4.0 || (c < m60 && pos60 <= 20.0 && ret20 <= -5.0) -> "跌透"
+            c > m20 && m20 > m60 && ret20 >= 3.0 -> "强势"
+            else -> "中线"
+        }
+        val chg20 = if (i >= 20) bars[i].close.toDouble() / bars[i - 20].close.toDouble() - 1 else 0.0
+        val up = chg20 > 0.10
+        val vr = if (i >= 5) {
+            val base = bars.subList(i - 5, i).map { it.volume.toDouble() }.average()
+            if (base > 0) bars[i].volume.toDouble() / base else 1.0
+        } else 1.0
+        var bonus = 0; val notes = StringBuilder()
+        if (lab == "跌透") {
+            val j = kdjJ(bars, i)
+            if (j < 20) { bonus += 5; notes.append(" 熊市KDJ超卖(${j.toInt()})") }
+            if (up && vr < 0.8) { bonus += 6; notes.append(" 已涨缩量惜售") }
+        } else if (lab == "中线") {
+            if (up && vr < 0.8) { bonus += 2; notes.append(" 已涨缩量") }
+            if (up && peak6(bars, i)) { bonus += 3; notes.append(" 六维波峰提示(减仓信号)") }
+        }
+        return bonus to notes.toString()
+    }
+
+    /** 六维波峰卖点（镜像 PC _market_regime_boost.peak6：build_turn_maps sell 近2日）。 */
+    private fun peak6(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>, i: Int): Boolean {
+        if (i < 30) return false
+        return try {
+            val (_, sell) = WboCore.turnMaps(bars.subList(0, i + 1))
+            (maxOf(0, i - 2)..i).any { sell.contains(it) }
+        } catch (_: Exception) { false }
+    }
+
+    /**
+     * 买共振状态（镜像 PC _resonance_gate.state_of_snaps / ResonanceGateNode.stateOf）：
+     * 7 信号点 ±TOL(2) 日扩散不压缩，末2日档>=3 且近 fresh(10) 日内存在无卖抵消的买共振。
+     * @return Triple(active, buyStrength, freshness)
+     */
+    private fun resStrongBuy(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
+                             i: Int): Triple<Boolean, Int, Int> {
+        val snaps = bars.subList(0, i + 1)
+        if (snaps.size < 40) return Triple(false, 0, 0)
+        val tb = ResonanceAlgo.toBars(snaps)
+        val n = tb.size
+        val outcome = TechSignalEngine.evaluate(tb, TechSignalEngine.Sig.values().toSet())
+            ?: return Triple(false, 0, 0)
+        val hi = n - 1
+        val bm = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
+        val sm = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
+        outcome.plots.forEach { (sig, pl) ->
+            pl.buys.forEach { idx ->
+                if (idx in 0..hi) for (d in maxOf(0, idx - 2)..minOf(hi, idx + 2))
+                    bm.getOrPut(d) { HashSet() }.add(sig)
+            }
+            pl.sells.forEach { idx ->
+                if (idx in 0..hi) for (d in maxOf(0, idx - 2)..minOf(hi, idx + 2))
+                    sm.getOrPut(d) { HashSet() }.add(sig)
+            }
+        }
+        val strength = (maxOf(0, hi - 2)..hi).map { bm[it]?.size ?: 0 }.maxOrNull() ?: 0
+        if (strength < 3) return Triple(false, strength, 0)
+        for (t0 in hi downTo maxOf(0, hi - 10)) {
+            if ((bm[t0]?.size ?: 0) < 3) continue
+            var sold = false
+            for (t in (t0 + 1)..hi) if ((sm[t]?.size ?: 0) >= 3) { sold = true; break }
+            if (!sold) return Triple(true, strength, hi - t0)
+        }
+        return Triple(false, strength, 0)
+    }
+
+    data class Pick(
+        val code: String,
+        val name: String,
+        val score: Int,
+        val reason: String,
+        val scheme: String,
+        val flag: String,
+        val signalDate: String,
+        /** 六维波谷级别（S/A/B；空 = 未达级） */
+        val waveLevel: String = "",
+        /** 是否存在共振信号（0/1） */
+        val resonance: Int = 0,
+        /** 共振强度分（0 = 无共振） */
+        val resonanceStrength: Double = 0.0
+    )
+
+    /** 从本机日线扫描近 lookback 日的主战场买点（同PC算法）。 */
+    suspend fun scan(ctx: Context, codes: List<String>, asof: String? = null,
+                     lookback: Int = 3, maxItems: Int = 5): List<Pick> = withContext(Dispatchers.IO) {
+        val dao = StockDatabase.getInstance(ctx.applicationContext).dailySnapshotDao()
+        val marketBars = try {
+            dao.getByCode("sh000001", 60).sortedBy { it.date }
+        } catch (_: Exception) { emptyList() }
+        // 2026-11-29 §128：PC 下发的共振埋伏+20（与 _wbo_short.resonance_bonus 同口径）
+        val ambushCodes = try {
+            val f = java.io.File(ctx.filesDir, "_resonance_ambush.json")
+            if (f.exists()) {
+                val arr = org.json.JSONObject(f.readText()).optJSONArray("codes")
+                (0 until (arr?.length() ?: 0)).mapNotNull { arr?.optString(it) }.toSet()
+            } else emptySet()
+        } catch (_: Exception) { emptySet() }
+        val out = mutableListOf<Pick>()
+        for (code in codes) {
+            if (code.startsWith("sh000") || code.startsWith("sz399")) continue
+            val bars = try {
+                dao.getByCode(code, 120).sortedBy { it.date }
+                    .filter { asof == null || it.date <= asof }
+            } catch (_: Exception) { emptyList() }
+            if (bars.size < 90) continue
+            // 主板过滤（与PC main_board_only默认开一致）
+            val bare = code.replace("sh", "").replace("sz", "")
+            if (!(bare.startsWith("600") || bare.startsWith("601") || bare.startsWith("603") ||
+                  bare.startsWith("605") || bare.startsWith("000") || bare.startsWith("001") ||
+                  bare.startsWith("002") || bare.startsWith("003"))) continue
+            var hit: Int? = null
+            var flag = ""
+            for (k in 1..lookback) {
+                val i = bars.size - k
+                if (i < 30) break
+                val mk = WboCore.mark(bars, i)
+                if (mk.isNotBlank() && !mk.contains("卖")) {
+                    hit = i; flag = mk; break
+                }
+            }
+            if (hit == null) continue
+            // 2026-12-06：卖出信号冷却（硬否决）+ 连涨追高（默认只标注），与 PC scan_short 同式
+            val cdMode = sellCooldownMode
+            val chMode = chaseGateMode
+            val sellDate = sellConflict(bars, hit)
+            val (upDays, nearHigh) = chaseRisk(bars)
+            val sellNote = if (sellDate != null) " ⚠卖出信号冷却($sellDate)" else ""
+            val chaseNote = if (upDays >= 3 && nearHigh) " ⚠连涨${upDays}日且贴60日高" else ""
+            if ((sellNote.isNotEmpty() && cdMode == "on") ||
+                (chaseNote.isNotEmpty() && chMode == "on")) continue
+            val reportNote = (if (cdMode == "report") sellNote else "") +
+                             (if (chMode == "report") chaseNote else "")
+            // 2026-11-28 §120 方法论修正：WBO买点已含OBV谷拐上；MA多头/OBV近5日不下降
+            // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
+            if (!ampGe3(bars, hit)) continue
+            val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
+            // 2026-11-28 §122 深跌加分（pos60<=-30% +12；-30~-15% 半吊子 -5）
+            val hi60 = bars.subList(maxOf(0, hit - 59), hit + 1).maxOfOrNull { it.high.toDouble() } ?: 0.0
+            val pos = if (hi60 > 0) bars[hit].close.toDouble() / hi60 - 1 else 0.0
+            val deepBonus = if (pos <= -0.30) 12 else if (pos <= -0.15) -5 else 0
+            val posNote = if (pos <= -0.30) " +深跌优先(${(pos*100).toInt()}%)"
+                          else if (pos <= -0.15) " ⚠半吊子下跌(${(pos*100).toInt()}%)" else ""
+            // 2026-11-29 §126：详情页信号共振≥3 加分（四档正向 +0.22pp/+1.7pp，不删票只提排序）
+            // 与 PC _wbo_short 用的 _resonance_gate.state_of_snaps 同口径（±TOL2 扩散+fresh10+activeBuy）
+            var resBonus = 0
+            var resNote = ""
+            var resActive = 0
+            var resStrength = 0.0
+            try {
+                val (active, strength, fresh) = resStrongBuy(bars, hit)
+                if (active) {
+                    resBonus = 8; resNote = " +共振$strength(距今${fresh}日)"
+                    resActive = 1; resStrength = strength.toDouble()
+                }
+            } catch (_: Exception) { }
+            // 六维波谷级别（同 WaveSixDimScore 评估口径；C 档视为未达级留空）
+            val waveGrade = try {
+                val w = WaveSixDimScore.evaluate(bars, hit)
+                if (w.grade == "C") "" else w.grade
+            } catch (_: Exception) { "" }
+            val (rgBonus, rgNote) = regimeBonus(bars, hit, marketBars)
+            val ambushBonus = if (ambushCodes.contains(code)) 20 else 0
+            val ambushNote = if (ambushBonus > 0) " +共振埋伏" else ""
+            // 名称优先取本机快照里的中文名；快照无名时先占位 code，收尾统一解析补全
+            val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
+            out.add(Pick(
+                code = code, name = snapName.ifBlank { code },
+                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60)
+                        + deepBonus + resBonus + rgBonus + ambushBonus
+                        - (if (reportNote.isNotEmpty()) 15 else 0),
+                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$ambushNote$reportNote",
+                scheme = scheme, flag = flag, signalDate = bars[hit].date,
+                waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength
+            ))
+        }
+        out.sortByDescending { it.score }
+        val trimmed = out.take(maxItems)
+        // 伪名称（快照无名 / 被写成代码）统一走三级解析补中文名，失败保留 code
+        val needName = trimmed.filter { StockNameResolver.looksLikeCodeName(it.name, it.code) }
+        if (needName.isEmpty()) return@withContext trimmed
+        val nameMap = StockNameResolver.resolveBatch(ctx.applicationContext, needName.map { it.code })
+        trimmed.map { p ->
+            val resolved = nameMap[p.code]
+                ?: nameMap[p.code.removePrefix("sh").removePrefix("sz").removePrefix("bj")]
+            if (resolved != null && !StockNameResolver.looksLikeCodeName(resolved, p.code))
+                p.copy(name = resolved) else p
+        }
+    }
+
+    /** 卖出检查：波峰 + BB/OBV 峰拐下（同PC清仓口径）。 */
+    suspend fun sellCheck(ctx: Context, code: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val bars = try {
+            StockDatabase.getInstance(ctx.applicationContext).dailySnapshotDao()
+                .getByCode(code, 120).sortedBy { it.date }
+        } catch (_: Exception) { emptyList() }
+        if (bars.size < 30) return@withContext false to "数据不足"
+        if (WboCore.isSell(bars)) true to "主战场卖：波峰+BB/OBV峰拐下→清仓"
+        else false to "无卖点"
+    }
+}

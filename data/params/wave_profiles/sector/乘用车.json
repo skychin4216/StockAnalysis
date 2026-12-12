@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-汽车整车",
+  "sector": "汽车整车",
+  "n": 2,
+  "win": 60.5,
+  "pl": 1.76,
+  "avg": 5.43,
+  "avg_win": 14.28,
+  "avg_loss": 8.14,
+  "signals": 38,
+  "days": 21,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_first_atr": 4,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

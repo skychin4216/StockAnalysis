@@ -262,7 +262,8 @@ object PipelineXmlParser {
         val name: String,
         val description: String = "",
         val steps: List<StepRef>,
-        val config: Map<String, String> = emptyMap()
+        val config: Map<String, String> = emptyMap(),
+        val category: String = ""
     )
 
     /**
@@ -272,7 +273,7 @@ object PipelineXmlParser {
         /**
          * 引用一个 Pipeline XML 文件。
          *
-         * @param ifCondition 可选条件表达式，如 `${n_style_rotation}.suggestedPeriod == 'ultra_short'`。
+         * @param ifCondition 可选条件表达式，如 `${n_style_rotation}.suggestedPeriod == 'short'`。
          * 为空表示无条件；条件不满足时该 Pipeline 将被跳过不执行。
          */
         data class pipeline(
@@ -318,6 +319,7 @@ object PipelineXmlParser {
             var id = ""
             var name = ""
             var desc = ""
+            var category = ""
             val steps = mutableListOf<StepRef>()
             val config = mutableMapOf<String, String>()
 
@@ -328,6 +330,13 @@ object PipelineXmlParser {
                         "usecase" -> {
                             id = parser.getAttributeValue(null, "id") ?: ""
                             name = parser.getAttributeValue(null, "name") ?: ""
+                            category = parser.getAttributeValue(null, "category") ?: ""
+                        }
+                        // 2026-10-07：部分 usecase 用 <name>子元素</name> 而非 name="..." 属性
+                        // （control_identify / etf_ambush / fund_flow / main_force_focus / quant_pick），
+                        // 此前只读属性导致这 5 个策略卡片标题为空、只剩 emoji。
+                        "name" -> {
+                            if (name.isEmpty()) name = parser.nextText().trim()
                         }
                         "description" -> {
                             desc = parser.nextText().trim()
@@ -400,7 +409,7 @@ object PipelineXmlParser {
                 return null
             }
 
-            UseCaseConfig(id = id, name = name, description = desc, steps = steps, config = config)
+            UseCaseConfig(id = id, name = name, description = desc, steps = steps, config = config, category = category)
         } catch (e: Exception) {
             Log.e(TAG, "UseCase XML 解析失败: ${e.message}")
             null
@@ -506,7 +515,17 @@ object PipelineXmlParser {
                 return null
             }
 
-            Log.i(TAG, "DAG Pipeline 解析: $pipelineId ($pipelineName) — ${dagNodes.size} nodes, ${dagEdges.size} edges" +
+            // 2026-11-18 审查修 P0：过滤端点不在 nodes 中的幽灵边。
+            // 旧版未注册 module 的节点被 createNode 跳过，但指向它的 Link 仍保留 →
+            // 下游节点入度永远消不掉 → 拓扑排序失败 → 整链 0 订单。
+            val nodeIds = dagNodes.map { it.nodeId }.toSet()
+            val validEdges = dagEdges.filter { e ->
+                val ok = e.sourceNodeId in nodeIds && e.targetNodeId in nodeIds
+                if (!ok) Log.w(TAG, "DAG 丢弃幽灵边：${e.sourceNodeId} -> ${e.targetNodeId}（端点节点未注册/不存在）")
+                ok
+            }
+
+            Log.i(TAG, "DAG Pipeline 解析: $pipelineId ($pipelineName) — ${dagNodes.size} nodes, ${validEdges.size} edges" +
                 if (pipelineGroups.isNotEmpty()) ", ${pipelineGroups.size} groups" else "")
 
             DagPipeline(
@@ -514,7 +533,7 @@ object PipelineXmlParser {
                 name = pipelineName,
                 description = pipelineDesc,
                 nodes = dagNodes,
-                edges = dagEdges,
+                edges = validEdges,
                 pipelineGroups = pipelineGroups
             )
         } catch (e: Exception) {

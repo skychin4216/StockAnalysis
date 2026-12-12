@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DagPipeline id="signal_ttrade_dag" name="signal_ttrade_pipeline" description="ttrade">
+  <NodeList>
+    <Node id="signal_load" module="signal_load"/>
+    <Node id="signal_tt_compute" module="signal_tt_compute"/>
+    <Node id="signal_tt_output" module="signal_tt_output"/>
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>signal_load</SourceNodeId><TargetNodeId>signal_tt_compute</TargetNodeId></Link>
+    <Link><SourceNodeId>signal_tt_compute</SourceNodeId><TargetNodeId>signal_tt_output</TargetNodeId></Link>
+  </Links>
+</DagPipeline>

@@ -20,6 +20,8 @@ import com.chin.stockanalysis.strategy.HoldingPeriod
  * onCreateView / initEngine / DAG Pipeline / 回溯测试 / 拟合报告 已由基类 QuantFragmentBase 统一提供。
  */
 class ShortTermQuantFragment : QuantFragmentBase() {
+    /** 周期独立账户：模拟买入落到「短线」账户，与持仓 tab(main/quant_auto/IDx) 隔离（2026-10-07 修复） */
+    override var accountId = "ShortTermQuant"
 
     companion object {
         private const val TAG = "ShortTermQuant"
@@ -68,8 +70,7 @@ class ShortTermQuantFragment : QuantFragmentBase() {
     // ── buildUI ──
 
     override fun buildUI() {
-        addTitleRow(getString(com.chin.stockanalysis.R.string.title_short_system), textSize = 16f)
-        rootLayout.addView(createButtonRow())
+        addTitleRowWithButtons("题材投资，持仓1个月", createButtonRow())
         rootLayout.addView(createExecLogPanel())
         addSeparator()
         rootLayout.addView(createContentScrollArea())
@@ -77,7 +78,8 @@ class ShortTermQuantFragment : QuantFragmentBase() {
 
     override fun getPeriodTipText(): String = "📊 持仓1-14天 | 最多5只 | 技术+资金"
 
-    override fun getPeriodOptions(): List<Pair<Int, String>> = PERIOD_LABELS.toList()
+    // 2026-10-10 周期窗口行已迁移到「回溯」页，周期页不再展示
+    override fun getPeriodOptions(): List<Pair<Int, String>> = emptyList()
 
     override fun getSelectedPeriod(): Int {
         val p = QuantWorkbenchState.selectedPeriodFor(STATE_KEY, 3)
@@ -90,6 +92,8 @@ class ShortTermQuantFragment : QuantFragmentBase() {
 
     /** 供外部调用的自动触发 Pipeline */
     override fun autoRunPipeline(saveAsAiOnly: Boolean) {
-        if (buildBtn.isEnabled) onBuildClick(saveAsAiOnly)
+        // 基类 lateinit buildBtn 在 Fragment view 尚未创建时访问会抛
+        // UninitializedPropertyAccessException（见 QuantFragmentBase.autoRunPipeline 同款守卫）。
+        if (buildBtnReady()) onBuildClick(saveAsAiOnly)
     }
 }

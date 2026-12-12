@@ -68,4 +68,16 @@
         android:textColor="#888888"
         android:textSize="20sp" />
 
+    <TextView
+        android:id="@+id/tvSelected"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="4dp"
+        android:background="@drawable/bg_btn_circle"
+        android:gravity="center"
+        android:text="✓"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
 </LinearLayout>

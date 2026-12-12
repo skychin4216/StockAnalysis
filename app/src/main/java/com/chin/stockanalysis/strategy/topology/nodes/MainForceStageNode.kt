@@ -35,7 +35,10 @@ import org.json.JSONObject
  *
  * 输出：{as_of, n, n_tagged, counts{BUILD/PULL/WASH/DUMP/NONE}, rows(带 mfStage/mfConf/
  *   mfReasons 标注), source:"主力行为识别(建仓/拉升/洗盘/出货)"} —— 下游可直接按 mfStage
- *   过滤（如 DUMP 一票否决、WASH/BUILD 加分、PULL 提示追高）。
+ *   过滤：WASH/BUILD 加分、PULL 提示追高。
+ *   ⚠️ DUMP **不要一律一票否决**（2026-09-25 回测 `smalltools/_mf_dump_backtest.py`：
+ *   DUMP 组 fwd5 +0.81% 优于基线，低位缓跌放量更是 fwd10 +1.41% 的反弹前兆）；
+ *   只有「高位 chg20>=20 + 放量滞涨 conf>=0.8」子集 fwd5 -3.12%、下跌概率 68.6% 才该剔除。
  */
 class MainForceStageNode(
     private val sourceNode: String = "n_direction",

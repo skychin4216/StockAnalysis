@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * ## 超短线股票筛选逻辑（尾盘低吸策略）
+ * ## 短线股票筛选逻辑（尾盘低吸策略）
  *
  * 核心逻辑：当日14:30-15:00尾盘选股 → 次日早盘10:00前强制清仓。
  *
@@ -37,10 +37,10 @@ class TailLowPickStrategy(
 ) : Strategy {
 
     override val id = "tail_low_pick"
-    override var name = "超短线筛选逻辑"
+    override var name = "尾盘低吸筛选"
     override var description = "尾盘14:30-15:00低吸：强制回踩企稳过滤，尾盘资金≥30%，7维打分(主线25+景气10+舆情5+技术20+资金15+股性10+量能10)"
     override val category = StrategyCategory.CUSTOM
-    override val holdingPeriods = listOf(HoldingPeriod.ULTRA_SHORT)
+    override val holdingPeriods = listOf(HoldingPeriod.SHORT)
     override val source = StrategySource.USER_CUSTOM
 
     // ── 风控默认值（下沉自 Fragment） ──
@@ -350,7 +350,7 @@ class TailLowPickStrategy(
             stockName = stock.name,
             strategyId = id,
             category = category,
-            strength = score.total,
+            signalStrength = score.total,
             action = when {
                 score.total >= 90 -> SignalAction.BUY
                 score.total >= 80 -> SignalAction.WATCH

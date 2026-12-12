@@ -9,10 +9,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 旧版（API≤32）本机镜像备份写入 Downloads 需要；API29+ 走 MediaStore 自有文件无需授权 -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- App 自更新：Android 8.0+ 安装 APK 需要 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 2026-11-07：PC 精选/做T 后台悬浮提醒（移植 maosheng 浮窗设计），需用户手动授权 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
+        android:name=".StockApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -22,6 +30,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Stockanalysis"
         android:usesCleartextTraffic="true"
+        android:extractNativeLibs="true"
         tools:targetApi="31">
 
         <!-- 主Activity - Tab架构 -->
@@ -50,7 +59,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- 2026-11-08：长按桌面图标 → 一键重开后台悬浮提醒 -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- 悬浮提醒快捷方式跳板：透明、不留历史、不进最近任务 -->
+        <activity
+            android:name=".service.OverlayLaunchActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- FileProvider（拍照用） -->
         <provider
@@ -78,12 +100,68 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Stockanalysis" />
 
+        <!-- 通知中心（2026-09-25：点击通知可看历史与全文详情） -->
+        <activity
+            android:name=".notification.NotificationCenterActivity"
+            android:exported="false"
+            android:label="通知中心"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Stockanalysis" />
+
+        <!-- 通知点击打开的独立执行结果界面（不进入 App 主界面） -->
+        <activity
+            android:name=".strategy.trade.TradeResultActivity"
+            android:exported="true"
+            android:label="执行结果"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Stockanalysis" />
+
+        <!-- 个股详情独立 Activity（承载 StockDetailFragment；返回 finish 回主界面，不再顶掉主界面栈） -->
+        <activity
+            android:name=".ui.StockDetailActivity"
+            android:exported="false"
+            android:label="个股详情"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Stockanalysis" />
+
+        <!-- 通知点击打开的独立详情界面（自主决策等信息类推送，不进入 App 主界面） -->
+        <activity
+            android:name=".notification.PushDetailActivity"
+            android:exported="true"
+            android:label="通知详情"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Stockanalysis" />
+
         <!-- 量化前台服务 — pipeline 执行期间防止被系统杀死 -->
         <service
             android:name=".service.QuantForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- 2026-11-06 P1: 盘段选股守护常驻服务 + 开机自启 -->
+        <service
+            android:name=".daemon.AutoPickForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 2026-11-07: PC 精选/做T 后台悬浮提醒（仅在用户授权 + 开关开启时启动） -->
+        <service
+            android:name=".service.PickAlertOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".daemon.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- adb 广播命令接收器：触发「检查数据新鲜度→下载→同步COS」闭环 -->
         <receiver
             android:name=".cloud.CommandReceiver"

@@ -31,6 +31,10 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object CrossTabBus {
 
+    // 2026-10-12：通知点击跳转的工作台子视图模式（0选股/1做T/2解套/3回测/4SSA/5统计），
+    // 由 MainActivity 在跳转前写入，StrategyFragment 创建时消费（SharedFlow 可能错过首条，用此兜底）
+    var pendingTradeMode: Int? = null
+
     // ═══════════════════════════════════════
     // 数据频道
     // ═══════════════════════════════════════
@@ -60,6 +64,14 @@ object CrossTabBus {
     )
     val commandFlow: SharedFlow<CrossTabCommand> = _commands.asSharedFlow()
 
+    /** 持仓变化（同步/解套闭合后发布，触发 pc精选/实仓 等持仓页刷新） */
+    private val _holdingsChanged = MutableSharedFlow<Unit>(
+        replay = 0,
+        extraBufferCapacity = 8,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val holdingsChanged: SharedFlow<Unit> = _holdingsChanged.asSharedFlow()
+
     /** 智能体建议（智能体Tab → 对话Tab） */
     private val _agentSuggestion = MutableStateFlow<String?>(null)
     val agentSuggestion: StateFlow<String?> = _agentSuggestion.asStateFlow()
@@ -75,6 +87,7 @@ object CrossTabBus {
     suspend fun postCommand(cmd: CrossTabCommand) { _commands.emit(cmd) }
     fun tryPostCommand(cmd: CrossTabCommand): Boolean = _commands.tryEmit(cmd)
     fun postAgentSuggestion(text: String?) { _agentSuggestion.value = text }
+    fun postHoldingsChanged() { _holdingsChanged.tryEmit(Unit) }
 
     // ═══════════════════════════════════════
     // 序列化（AI上下文构建用）
@@ -87,7 +100,7 @@ object CrossTabBus {
             for (r in results) {
                 appendLine("${r.strategyName}: ${r.hitCount}只命中")
                 for (s in r.signals.distinctBy { it.stockCode }.take(5)) {
-                    appendLine("  ${s.stockName}(${s.stockCode.takeLast(6)}) 强度:${s.strength}% ¥${"%.2f".format(s.currentPrice)} ${if(s.changePercent>=0)"+" else ""}${"%.2f".format(s.changePercent)}%")
+                    appendLine("  ${s.stockName}(${s.stockCode.takeLast(6)}) 强度:${s.signalStrength}% ¥${"%.2f".format(s.currentPrice)} ${if(s.changePercent>=0)"+" else ""}${"%.2f".format(s.changePercent)}%")
                 }
             }
         }

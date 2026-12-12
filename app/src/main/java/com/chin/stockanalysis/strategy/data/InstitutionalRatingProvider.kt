@@ -1,14 +1,20 @@
 package com.chin.stockanalysis.strategy.data
 
 import android.util.Log
+import com.chin.stockanalysis.StockApp
 import com.chin.stockanalysis.config.DataConfig
 import com.chin.stockanalysis.stock.data.HttpClientProvider
+import com.chin.stockanalysis.util.JsonUtils
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
+import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * ## 机构评级数据提供者
@@ -34,7 +40,13 @@ class InstitutionalRatingProvider {
     companion object {
         private const val TAG = "InstitutionalRating"
         private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+        /** 2026-11-16 评级仓库：内存 + filesDir/institutional_ratings.json，TTL 1 天（评级日更足够）。 */
+        private const val CACHE_FILE = "institutional_ratings.json"
+        private const val TTL_MS = 24L * 60 * 60 * 1000L
+        private val MEM_CACHE = ConcurrentHashMap<String, CacheEntry>()
     }
+
+    data class CacheEntry(val summary: RatingSummary, val ts: Long)
 
     private val client = HttpClientProvider.realtimeClient
 
@@ -171,8 +183,26 @@ class InstitutionalRatingProvider {
      * @param days 查询近 N 天
      * @return RatingSummary 汇总对象
      */
-    suspend fun getRatingSummary(code: String, days: Int = 180): RatingSummary {
-        val ratings = getRatings(code, days)
+    /**
+     * 获取评级汇总（2026-11-16 仓库化）。
+     * 命中顺序：内存 → filesDir/institutional_ratings.json → 网络。缓存命中 <1ms（原联网约 117ms）。
+     * @param forceRefresh true=跳过缓存强制联网（供用户手动刷新）
+     */
+    suspend fun getRatingSummary(
+        code: String, days: Int = 180, forceRefresh: Boolean = false
+    ): RatingSummary = withContext(Dispatchers.IO) {
+        val key = "$code|$days"
+        if (!forceRefresh) {
+            readCached(key)?.let { return@withContext it }
+        }
+        val summary = summarize(code, getRatings(code, days))
+        // 空结果（无机构覆盖）同样缓存，否则这类票每次进详情都要白等一次网络
+        writeCached(key, summary)
+        summary
+    }
+
+    /** 纯计算：ratings → 汇总，无 IO，供缓存/网络两条路径共用。 */
+    private fun summarize(code: String, ratings: List<RatingResult>): RatingSummary {
         if (ratings.isEmpty()) {
             return RatingSummary(
                 stockCode = code, stockName = "",
@@ -184,26 +214,20 @@ class InstitutionalRatingProvider {
             )
         }
 
-        val buyCount = ratings.count { it.rating.contains("买入") || it.rating.contains("买入") || it.rating == "Buy" }
+        val buyCount = ratings.count { it.rating.contains("买入") || it.rating == "Buy" }
         val overweightCount = ratings.count { it.rating.contains("增持") || it.rating == "Overweight" }
         val neutralCount = ratings.count { it.rating.contains("中性") || it.rating == "Neutral" }
-        val sellCount = ratings.count { it.rating.contains("卖出") || it.rating.contains("卖出") || it.rating == "Sell" }
+        val sellCount = ratings.count { it.rating.contains("卖出") || it.rating == "Sell" }
 
-        // 平均目标价
         val validTargets = ratings.mapNotNull { it.targetPriceHigh }
         val avgTarget = if (validTargets.isNotEmpty()) validTargets.average() else null
 
-        // 共识评级
         val consensus = when {
             buyCount >= overweightCount && buyCount >= neutralCount && buyCount >= sellCount -> "买入"
             overweightCount >= buyCount && overweightCount >= neutralCount && overweightCount >= sellCount -> "增持"
             neutralCount >= sellCount -> "中性"
             else -> "卖出"
         }
-
-        // 最新日期和机构
-        val latestDate = ratings.firstOrNull()?.publishDate
-        val latestOrgs = ratings.take(5).map { it.orgName }.distinct()
 
         return RatingSummary(
             stockCode = code,
@@ -215,11 +239,64 @@ class InstitutionalRatingProvider {
             sellCount = sellCount,
             avgTargetPrice = avgTarget,
             consensusRating = consensus,
-            latestDate = latestDate,
-            latestOrgs = latestOrgs,
+            latestDate = ratings.firstOrNull()?.publishDate,
+            latestOrgs = ratings.take(5).map { it.orgName }.distinct(),
             detailList = ratings
         )
     }
+
+    // ── 本地评级仓库（内存 + 磁盘 JSON） ──
+
+    private fun cacheFile(): File? = runCatching {
+        // 访问未初始化的 lateinit 会抛 UninitializedPropertyAccessException，runCatching 兜底为 null
+        File(StockApp.instance.filesDir, CACHE_FILE)
+    }.getOrNull()
+
+    private fun readCached(key: String): RatingSummary? {
+        MEM_CACHE[key]?.let { if (System.currentTimeMillis() - it.ts < TTL_MS) return it.summary }
+        val f = cacheFile() ?: return null
+        if (!f.exists()) return null
+        return runCatching {
+            val root = JsonParser.parseString(f.readText(Charsets.UTF_8)).asJsonObject
+            val entry = root.getAsJsonObject(key) ?: return@runCatching null
+            val ts = entry.getAsJsonPrimitive("ts").asLong
+            if (System.currentTimeMillis() - ts >= TTL_MS) return@runCatching null
+            JsonUtils.permissiveGson.fromJson(entry.getAsJsonObject("summary"), RatingSummary::class.java)
+        }.getOrNull()
+    }
+
+    private fun writeCached(key: String, summary: RatingSummary) {
+        val entry = CacheEntry(summary, System.currentTimeMillis())
+        MEM_CACHE[key] = entry
+        val f = cacheFile() ?: return
+        runCatching {
+            val root = if (f.exists()) JsonParser.parseString(f.readText(Charsets.UTF_8)).asJsonObject
+                       else JsonObject()
+            val e = JsonObject().apply {
+                addProperty("ts", entry.ts)
+                add("summary", JsonUtils.permissiveGson.toJsonTree(entry.summary))
+            }
+            root.add(key, e)
+            f.writeText(root.toString(), Charsets.UTF_8)
+        }.onFailure { Log.w(TAG, "评级仓库写盘失败: ${it.message}") }
+    }
+
+    /** 供 PC push 的评级仓库 JSON 直接注入（键=code|days，值含 ts/summary），用于冷启秒读。 */
+    fun primeFromJson(raw: String): Int = runCatching {
+        val root = JsonParser.parseString(raw).asJsonObject
+        var n = 0
+        for (key in root.keySet()) {
+            val e = root.getAsJsonObject(key) ?: continue
+            val ts = runCatching { e.getAsJsonPrimitive("ts").asLong }.getOrDefault(0L)
+            if (System.currentTimeMillis() - ts >= TTL_MS) continue
+            val s = runCatching {
+                JsonUtils.permissiveGson.fromJson(e.getAsJsonObject("summary"), RatingSummary::class.java)
+            }.getOrNull() ?: continue
+            MEM_CACHE[key] = CacheEntry(s, ts)
+            n++
+        }
+        n
+    }.getOrDefault(0)
 
     /**
      * 解析单条评级数据

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A 相 · 先验（2026-11-01）
+
+  四相五层的第一层：**只出参数，不筛票**。
+  输出（写进 ctx.market + stage_outputs["n_prior"]）：
+    regime       BULLISH / OSCILLATION / BEARISH
+    positionCap  仓位上限（由 stake 声明值 / 实测 regime 决定）
+    boardRank    {板块: 相对排名}
+    boards       {板块: {diffusion, leaderCode, ...}}
+    boardCand    {板块: [成分候选]}
+
+  下游 B/C/D 三层从 stage_outputs["n_prior"] 取这些参数。
+  跨层传参靠共享 Ctx.stage_outputs，不需要在 usecase 里连边。
+-->
+<DagPipeline id="phase_a_prior" name="A相·先验"
+             description="大盘 regime / 仓位上限 / 板块 GSP 排名 + 龙头启动（只出参数，不筛票）">
+  <NodeList>
+    <Node id="n_prior" name="A相·先验(大盘+板块启动)" module="phase_prior">
+      <config>
+        <param name="maxBoards" value="24" />
+        <param name="maxStocks" value="30" />
+        <!-- stake 不在此写：由 usecase 的 <config> 传入（bullish/oscillation/bearish/空=实测） -->
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+  </Links>
+</DagPipeline>

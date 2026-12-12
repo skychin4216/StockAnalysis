@@ -1,0 +1,19 @@
+{
+ "ts": "2026-10-28",
+ "name": "auction_gap_asofday_vs_entryday",
+ "cmd": "见 docs/大盘环境与节日统计手册.md §14",
+ "entryday_gap": {
+  "basis": "open_t vs close_{t-1}, fwd from open_t",
+  "samples": 334303,
+  "best": "gap<=-5 T+5 +4.57%/wr50.6",
+  "worst": "gap>=+5 T+1 -0.84%",
+  "verdict": "有效，单调"
+ },
+ "asofday_gap": {
+  "basis": "open_t vs close_{t-1}, fwd5 from close_t",
+  "samples": 334106,
+  "spread": "各档 fwd5 +0.32~+0.69，胜率48.7~50.6",
+  "verdict": "无信号；两端+11~13%系涨停连板/退市离群值驱动"
+ },
+ "conclusion": "gap 只能用于买入日 09:25 执行层判定，不能进 EOD DAG 评分（auctionGap 默认 report）"
+}

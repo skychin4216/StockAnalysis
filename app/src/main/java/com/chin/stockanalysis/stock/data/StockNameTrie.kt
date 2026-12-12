@@ -430,6 +430,16 @@ object StockNameTrie {
     }
 
     /**
+     * 暴露全部股票（code, name）列表，供 [FuzzySearch] 做全量相关度兜底排序。
+     *
+     * 仅在 Trie 构建完成后有数据；未构建时返回空列表（调用方应降级到其他策略）。
+     */
+    fun getAllStocks(): List<Pair<String, String>> {
+        if (!isBuilt) return emptyList()
+        return pinyinFullList.map { it.first to it.second }
+    }
+
+    /**
      * 从给定节点开始，DFS 遍历所有终端节点，收集所有 (code, name) 对。
      * 用于子串匹配时需要遍历全部股票。
      *

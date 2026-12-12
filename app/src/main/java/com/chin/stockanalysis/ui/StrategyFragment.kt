@@ -3,13 +3,10 @@ package com.chin.stockanalysis.ui
 import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.viewpager2.adapter.FragmentStateAdapter
@@ -22,13 +19,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * ## 策略栏目 — 量化选股（我的工作台 / 策略 / 数据 / AI 分析）
+ * ## 工作台栏目（2026-11-08 UI 重构）
  *
- * 顶部四个平级 Tab（实仓已并入工作台周期页签，原 量化→策略/数据/AI分析 上提与此平级）：
- * - Tab 0：我的工作台 (QuantWorkbenchFragment) — 超短/短/中/长/实仓/选股系统 + 一键建仓
- * - Tab 1：策略 (StrategyListFragment) — 策略沙盒：策略启停/参数调优/回测对比
- * - Tab 2：数据 (StrategyImportFragment) — 数据管理&导入 / 拟合调优 / PC 拟合参数 / 回溯 & 分析 / PC 候选
- * - Tab 3：AI 分析 (AIAnalysisFragment) — 个股/板块 Agent 深度分析
+ * 底栏「策略」→「工作台」，集中「执行/监控 + 技术工具」：
+ * - Tab 0：工作台（QuantWorkbenchFragment）— 选股(短/中/长/基金) / 持仓 / 统计 / 回溯 / 通知
+ * - Tab 1：📡雷达（AmbushFragment）— 雷达TOP10 + 抄底/ETF/高息/因子/指标
+ * - Tab 2：策略库（StrategyListFragment）
+ * - Tab 3：技术扫描（TrendChartTabFragment）— 扫描股票池 + 趋势图（原 K线趋势 迁移至此）
  */
 class StrategyFragment : Fragment() {
 
@@ -48,37 +45,37 @@ class StrategyFragment : Fragment() {
             )
         }
 
-        // TabLayout
         tabLayout = TabLayout(ctx).apply {
             setSelectedTabIndicatorColor(Color.parseColor("#E65100"))
             setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
             setBackgroundColor(Color.WHITE)
             elevation = 2f
-            // 固定模式：按屏幕宽度平均分布所有 tab（每个 tab = 屏幕宽度 / tab 数量）
             tabMode = TabLayout.MODE_FIXED
         }
         root.addView(tabLayout)
 
-        // ViewPager2
         viewPager = ViewPager2(ctx).apply {
             adapter = StrategyTabAdapter(this@StrategyFragment)
-            offscreenPageLimit = 2
+            offscreenPageLimit = 1
         }
         root.addView(viewPager, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0, 1f
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
-        // 监听跨Tab指令
+        // 监听跨 Tab 指令
         observeCommands()
+        // 2026-10-12：通知点击切换工作台子 tab（MainActivity 已写入 pendingTradeMode 兜底）
+        CrossTabBus.pendingTradeMode?.let { m ->
+            CrossTabBus.pendingTradeMode = null
+            applyTradeMode(m)
+        }
 
-        // 绑定
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = when (position) {
-                0 -> getString(com.chin.stockanalysis.R.string.tab_my_workbench)
-                1 -> getString(com.chin.stockanalysis.R.string.tab_strategy)
-                2 -> getString(com.chin.stockanalysis.R.string.tab_data)
-                3 -> getString(com.chin.stockanalysis.R.string.tab_ai_analysis)
+                0 -> "工作台"
+                1 -> "📡雷达"
+                2 -> "技术扫描"
+                3 -> "策略库"
                 else -> ""
             }
         }.attach()
@@ -108,21 +105,36 @@ class StrategyFragment : Fragment() {
         return root
     }
 
+    /** 切到「技术扫描」并把指定股票聚焦（个股详情页联动入口） */
+    fun openTrendPattern(stockCode: String, stockName: String) {
+        viewPager.setCurrentItem(2, false)
+        viewPager.postDelayed({
+            val tf = childFragmentManager.findFragmentByTag("f2") as? TrendChartTabFragment
+            if (tf != null) {
+                tf.focusStockOnTrend(stockCode, stockName)
+            } else {
+                viewPager.postDelayed({
+                    (childFragmentManager.findFragmentByTag("f2") as? TrendChartTabFragment)
+                        ?.focusStockOnTrend(stockCode, stockName)
+                }, 400)
+            }
+        }, 300)
+    }
+
     private fun observeCommands() {
         lifecycleScope.launch(Dispatchers.IO) {
-            com.chin.stockanalysis.ui.CrossTabBus.commandFlow.collect { cmd ->
+            CrossTabBus.commandFlow.collect { cmd ->
                 Log.i("StrategyFragment", "📢 收到指令: ${cmd.action}")
                 when (cmd.action) {
-                    // 周期操作已集成到「我的工作台」内部：切到 Tab 0 并转发给工作台
                     "EXECUTE_SIMULATE_TRADE" -> {
                         withContext(Dispatchers.Main) {
-                            viewPager.setCurrentItem(0, true)  // Tab 0 = 我的工作台
+                            viewPager.setCurrentItem(0, true)  // Tab 0 = 工作台
                             runOnWorkbench("EXECUTE_SIMULATE_TRADE", null, null)
                         }
                     }
                     "RUN_PIPELINE" -> {
                         withContext(Dispatchers.Main) {
-                            viewPager.setCurrentItem(0, true)  // Tab 0 = 我的工作台
+                            viewPager.setCurrentItem(0, true)
                             runOnWorkbench("RUN_PIPELINE", null, null)
                         }
                     }
@@ -138,21 +150,20 @@ class StrategyFragment : Fragment() {
                                 Log.w("StrategyFragment", "无效周期指令: ${cmd.extraParams}")
                                 return@withContext
                             }
-                            viewPager.setCurrentItem(0, true)  // Tab 0 = 我的工作台
+                            viewPager.setCurrentItem(0, true)
                             runOnWorkbench("SWITCH_PERIOD_TAB", period, cmd.extraParams["op"] ?: "refresh")
                         }
+                    }
+                    "SWITCH_TRADE_MODE" -> {
+                        val m = cmd.extraParams["mode"]?.toIntOrNull() ?: CrossTabBus.pendingTradeMode
+                        if (m != null && m in 0..6) withContext(Dispatchers.Main) { applyTradeMode(m) }
                     }
                 }
             }
         }
     }
 
-    /**
-     * 切换到「我的工作台」并等待其就绪后转发指令。
-     * ViewPager2 的 setCurrentItem(smoothScroll=true) 是异步的，目标 fragment 在滚动过程中才创建，
-     * 仅靠一次 post/executePendingTransactions 常找不到 fragment，因此用延迟重试
-     * （每 150ms，最长约 1.8s）确保工作台模块就绪后再转发周期操作。
-     */
+    /** 切换到「工作台」并等待其就绪后转发指令（每 150ms 重试，最长约 1.8s）。 */
     private fun runOnWorkbench(action: String, period: Int?, op: String?, attempt: Int = 0) {
         childFragmentManager.executePendingTransactions()
         val frag = childFragmentManager.findFragmentByTag("f0")
@@ -169,15 +180,21 @@ class StrategyFragment : Fragment() {
         viewPager.postDelayed({ runOnWorkbench(action, period, op, attempt + 1) }, 150L)
     }
 
+    /** 切到「工作台」并切换其顶部视图模式（0选股/1做T/2解套/3回测/5统计/6持仓/7通知） */
+    private fun applyTradeMode(mode: Int) {
+        viewPager.setCurrentItem(0, false)
+        runOnWorkbench("SWITCH_TRADE_MODE", mode, null)
+    }
+
     private class StrategyTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
         override fun getItemCount() = 4
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> com.chin.stockanalysis.strategy.trade.QuantWorkbenchFragment()
-                1 -> StrategyListFragment()
-                2 -> StrategyImportFragment()
-                3 -> AIAnalysisFragment()
+                1 -> com.chin.stockanalysis.strategy.trade.AmbushFragment()
+                2 -> TrendChartTabFragment()
+                3 -> StrategyListFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }

@@ -1,0 +1,50 @@
+{
+ "ts": "2026-12-07 01:09:10",
+ "name": "WBO_Meta 中文日志模拟与元数据导出续跑新鲜度",
+ "cmd": "python smalltools/qmt/qmt_meta_sim.py --runs 2 --cb-codes 113050.SH 123138.SZ && python smalltools/qmt/qmt_status.py",
+ "n": 2,
+ "window": "2026-12-07 01:05 模拟 2 轮；真实桥接 asof 2026-12-06 22:59:24",
+ "rows": [
+  {
+   "kind": "sim",
+   "banner": "v20261207a",
+   "chinese_log_lines": "12/12",
+   "probes": 111,
+   "ok": 17,
+   "fail": 91,
+   "skipped": 3,
+   "cb_codes": 2,
+   "cb_api_ok": 4,
+   "cb_fail": 5,
+   "run_time_registered": 1,
+   "elapsed_sec": 0.0
+  },
+  {
+   "kind": "real_bridge",
+   "banner": "v20261206b",
+   "probes": 111,
+   "ok": 42,
+   "fail": 66,
+   "skipped": 3,
+   "cb_codes": 0,
+   "asof": "2026-12-06 22:59:24",
+   "age_min": 127.6,
+   "stale_threshold_min": 60,
+   "stale": true
+  },
+  {
+   "kind": "qmt_runtime",
+   "log_file": "XtClient_FormulaOutput_20261207.log",
+   "log_age_min": 0.5,
+   "WBO_BUILD": 15,
+   "WBO_META_BUILD": 4,
+   "META_FULL_EXPORT": 1,
+   "CB_EXPORT": 1,
+   "heartbeat_age_sec": 46583.5,
+   "history": "810/830"
+  }
+ ],
+ "conclusion": "第二个独立模型既不触发 run_time 也不触发 handlebar，init 首导出是唯一稳定来源；模拟只验证链路，不能刷新真实桥接数据。",
+ "action": "qmt_status.py 已加 60 分钟新鲜度闸与三步建议；需用户在 QMT 编辑器重新粘贴 core/qmt/WBO.py 与 WBO_Meta.py v20261207a、重编译并在「模型交易」运行。",
+ "limits": "模拟用 mock ContextInfo，ok/fail 为桩数据不可与真实横比；样本 2 轮属链路自检；心跳过期时订单仍会 BLOCKED。"
+}

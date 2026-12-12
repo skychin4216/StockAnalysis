@@ -51,7 +51,7 @@ class BacktestEngine(private val context: Context) {
             StrategyPredictionEntity(
                 strategyId = strategyId, strategyName = strategyName, date = today,
                 stockCode = signal.stockCode, stockName = signal.stockName,
-                predictedScore = signal.strength, predictedAction = signal.action.name
+                predictedScore = signal.signalStrength, predictedAction = signal.action.name
             )
         }
         predictionDao.insertAll(entities)
@@ -66,64 +66,6 @@ class BacktestEngine(private val context: Context) {
                 strategyId = strategyId, date = today,
                 weightJson = weightFactorsJson, totalScore = totalScore, hitCount = hitCount
             )
-        )
-    }
-
-    /** 超短线评估（T+1） */
-    suspend fun evaluateUltraShort(strategyId: String): EvaluationResult = withContext(Dispatchers.IO) {
-        val predictions = predictionDao.getByStrategy(strategyId, 100)
-        if (predictions.isEmpty()) return@withContext EvaluationResult.EMPTY
-
-        var totalBuy = 0
-        var correctBuy = 0
-        var totalReturn = 0.0
-        var maxDrawdown = 0.0
-        val deviations = mutableListOf<DayDeviation>()
-
-        for (pred in predictions) {
-            val nextDate: String = getNextTradingDay(pred.date)
-            val nextSnapshots: List<DailySnapshotEntity> = snapshotDao.getByDate(nextDate)
-            val nextSnapshot: DailySnapshotEntity? = nextSnapshots.firstOrNull { s: DailySnapshotEntity -> s.code == pred.stockCode }
-            if (nextSnapshot == null) continue
-
-            val actualPct: Double = nextSnapshot.changePct
-            val isCorrect: Boolean? = when (pred.predictedAction) {
-                "BUY" -> actualPct > 0
-                "WATCH" -> actualPct in -2.0..2.0
-                "HOLD" -> true
-                "SELL" -> actualPct < 0
-                else -> null
-            }
-            val deviation: Double = if (pred.predictedAction == "BUY") actualPct - 5.0 else actualPct
-
-            predictionDao.updateResult(id = pred.id, pct = actualPct, correct = isCorrect, dev = deviation)
-
-            if (pred.predictedAction == "BUY") {
-                totalBuy++
-                if (isCorrect == true) correctBuy++
-                totalReturn += actualPct
-                if (actualPct < maxDrawdown) maxDrawdown = actualPct
-            }
-
-            if (Math.abs(deviation) > 5.0) {
-                deviations.add(DayDeviation(
-                    date = pred.date, stockCode = pred.stockCode, stockName = pred.stockName,
-                    predictedScore = pred.predictedScore, actualPct = actualPct, deviation = deviation
-                ))
-            }
-        }
-
-        val accuracy = if (totalBuy > 0) correctBuy.toFloat() / totalBuy else 0f
-        val avgReturn = if (totalBuy > 0) totalReturn / totalBuy else 0.0
-        val totalPredictions = predictions.size
-        val totalCorrect = predictions.count { p: StrategyPredictionEntity -> p.wasCorrect == true }
-
-        EvaluationResult(
-            strategyId = strategyId, totalPredictions = totalPredictions, totalCorrect = totalCorrect,
-            totalBuySignals = totalBuy, correctBuySignals = correctBuy,
-            overallAccuracy = if (totalPredictions > 0) totalCorrect.toFloat() / totalPredictions else 0f,
-            buyAccuracy = accuracy, avgReturn = avgReturn, maxDrawdown = maxDrawdown,
-            topDeviations = deviations.sortedByDescending { d: DayDeviation -> Math.abs(d.deviation) }.take(10)
         )
     }
 

@@ -123,8 +123,8 @@ class StockAnalyzerService(private val context: Context) {
                     screeningList.add(screening)
                     val sig = screening.signals.firstOrNull()
                     if (sig != null) {
-                        hits.add(StrategyHit(strategy.name, sig.strength, sig.reason))
-                        initMsg.append("  $hitIdx. ${strategy.category.icon} ${strategy.name}: ✅ 命中 (${sig.strength}%)\n")
+                        hits.add(StrategyHit(strategy.name, sig.signalStrength, sig.reason))
+                        initMsg.append("  $hitIdx. ${strategy.category.icon} ${strategy.name}: ✅ 命中 (${sig.signalStrength}%)\n")
                     } else {
                         initMsg.append("  $hitIdx. ${strategy.category.icon} ${strategy.name}: ❌ 未命中\n")
                     }

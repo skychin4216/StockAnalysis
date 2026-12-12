@@ -1,0 +1,42 @@
+{
+  "name": "下降趋势型(类3)",
+  "source": "sz300418",
+  "fitted_at": "2026-11-21 23:07:42",
+  "features": {},
+  "params": {
+    "bb_n": 20,
+    "bb_k": 2.0,
+    "bbma_n": 3,
+    "wr1_n": 10,
+    "wr2_n": 6,
+    "macd_fast": 12,
+    "macd_slow": 26,
+    "macd_signal": 9,
+    "rsi1_n": 6,
+    "rsi2_n": 12,
+    "rsi3_n": 24,
+    "bias1_n": 6,
+    "bias2_n": 12,
+    "bias3_n": 24,
+    "obv_ma": 10,
+    "sell_clear": 5,
+    "sell_half": 3,
+    "sell_t": 2,
+    "buy_build": 5,
+    "buy_probe": 4,
+    "buy_t": 2,
+    "obv_below_days": 2,
+    "bb_clear": 30
+  },
+  "backtest": {
+    "fit_score": 0.007,
+    "bars": 2804,
+    "n_signals": 9793
+  },
+  "cluster": {
+    "id": 3,
+    "name": "下降趋势型",
+    "n": 16,
+    "representative": "s"
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "九阳股份": {
+    "code": "sz002242",
+    "n_starts": 3,
+    "starts": [
+      {
+        "date": "2026-09-28",
+        "price": 10.33,
+        "down_days": 1,
+        "amp_med": 3.85,
+        "wr10": 47.1,
+        "vol_ratio": 1.2,
+        "ma5_gt_ma20": true,
+        "ma20_gt_ma60": true,
+        "pit_rebound%": 24.8,
+        "pos20": 138.8
+      },
+      {
+        "date": "2026-10-08",
+        "price": 13.75,
+        "down_days": 0,
+        "amp_med": 4.38,
+        "wr10": 0.0,
+        "vol_ratio": 1.27,
+        "ma5_gt_ma20": true,
+        "ma20_gt_ma60": true,
+        "pit_rebound%": 66.1,
+        "pos20": 129.7
+      },
+      {
+        "date": "2026-11-19",
+        "price": 31.21,
+        "down_days": 1,
+        "amp_med": 5.72,
+        "wr10": 54.5,
+        "vol_ratio": 1.16,
+        "ma5_gt_ma20": true,
+        "ma20_gt_ma60": true,
+        "pit_rebound%": 55.7,
+        "pos20": 97.0
+      }
+    ]
+  },
+  "金牛化工": {
+    "code": "sh600722",
+    "n_starts": 1,
+    "starts": [
+      {
+        "date": "2026-08-28",
+        "price": 15.27,
+        "down_days": 1,
+        "amp_med": 9.69,
+        "wr10": 37.9,
+        "vol_ratio": 1.12,
+        "ma5_gt_ma20": true,
+        "ma20_gt_ma60": false,
+        "pit_rebound%": 56.0,
+        "pos20": 124.5
+      }
+    ]
+  },
+  "克来机电": {
+    "code": "sh603960",
+    "n_starts": 0,
+    "starts": []
+  },
+  "青山纸业": {
+    "code": "sh600103",
+    "n_starts": 1,
+    "starts": [
+      {
+        "date": "2026-08-25",
+        "price": 3.15,
+        "down_days": 1,
+        "amp_med": 3.6,
+        "wr10": 75.0,
+        "vol_ratio": 0.72,
+        "ma5_gt_ma20": false,
+        "ma20_gt_ma60": false,
+        "pit_rebound%": 18.4,
+        "pos20": 117.9
+      }
+    ]
+  },
+  "金健米业": {
+    "code": "sh600127",
+    "n_starts": 2,
+    "starts": [
+      {
+        "date": "2026-08-17",
+        "price": 6.46,
+        "down_days": 5,
+        "amp_med": 2.57,
+        "wr10": 66.7,
+        "vol_ratio": 1.54,
+        "ma5_gt_ma20": true,
+        "ma20_gt_ma60": false,
+        "pit_rebound%": 19.9,
+        "pos20": 116.1
+      },
+      {
+        "date": "2026-09-17",
+        "price": 13.02,
+        "down_days": 2,
+        "amp_med": 9.88,
+        "wr10": 88.0,
+        "vol_ratio": 0.9,
+        "ma5_gt_ma20": true,
+        "ma20_gt_ma60": false,
+        "pit_rebound%": 67.6,
+        "pos20": 73.1
+      }
+    ]
+  },
+  "中京电子": {
+    "code": "sz002579",
+    "n_starts": 3,
+    "starts": [
+      {
+        "date": "2026-08-05",
+        "price": 12.98,
+        "down_days": 0,
+        "amp_med": 8.73,
+        "wr10": 44.7,
+        "vol_ratio": 0.69,
+        "ma5_gt_ma20": false,
+        "ma20_gt_ma60": false,
+        "pit_rebound%": 30.1,
+        "pos20": 32.3
+      },
+      {
+        "date": "2026-09-07",
+        "price": 15.51,
+        "down_days": 0,
+        "amp_med": 4.94,
+        "wr10": 51.0,
+        "vol_ratio": 0.81,
+        "ma5_gt_ma20": false,
+        "ma20_gt_ma60": false,
+        "pit_rebound%": 18.1,
+        "pos20": 106.3
+      },
+      {
+        "date": "2026-11-19",
+        "price": 12.17,
+        "down_days": 0,
+        "amp_med": 6.67,
+        "wr10": 81.6,
+        "vol_ratio": 0.78,
+        "ma5_gt_ma20": false,
+        "ma20_gt_ma60": false,
+        "pit_rebound%": 14.7,
+        "pos20": 35.0
+      }
+    ]
+  }
+}

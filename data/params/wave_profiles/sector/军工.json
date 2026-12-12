@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-军工",
+  "sector": "军工",
+  "n": 3,
+  "win": 71.0,
+  "pl": 1.14,
+  "avg": 7.67,
+  "avg_win": 16.84,
+  "avg_loss": 14.74,
+  "signals": 31,
+  "days": 16.4,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_first_atr": 2,
+    "wave_trail_atr": 1.5,
+    "wave_stop_atr": 1.5,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

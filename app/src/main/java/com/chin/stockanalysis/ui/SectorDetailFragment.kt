@@ -45,6 +45,11 @@ class SectorDetailFragment : Fragment() {
     private lateinit var loadingTv: TextView
     private val hotSource = EastMoneyHotSectorSource()
 
+    // 2026-11-19 用户Q3：板块龙头表格列排序状态（现价/涨跌/换手/主力流入/市值）
+    private var sortKey: String = ""
+    private var sortAsc: Boolean = false       // 默认降序（市值/流入大的在前）
+    private var currentLeaders: List<EastMoneyHotSectorSource.LeaderStock> = emptyList()
+
     override fun onCreateView(inflater: LayoutInflater, c: ViewGroup?, b: Bundle?): View {
         root = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
@@ -83,7 +88,30 @@ class SectorDetailFragment : Fragment() {
         // 有 BK 代码 → 网络拉取实时龙头表格（含现价/涨跌/换手/主力流入/市值）
         if (sectorCode.isNotEmpty()) {
             lifecycleScope.launch {
-                val leaders = withContext(Dispatchers.IO) { hotSource.fetchSectorLeaders(sectorCode, 20) }
+                // 2026-11-14 用户口径：非交易时段**不联网**，直接读本地缓存的板块成分；
+                // 交易时段才取最新，失败也回落缓存（与龙头页/行业概念页同一份 SectorLeaderCache）。
+                val appCtx = requireContext().applicationContext
+                val rawLeaders = withContext(Dispatchers.IO) {
+                    val trading = runCatching {
+                        com.chin.stockanalysis.stock.database.ChinaMarketTradingHours.a股是否交易中()
+                    }.getOrDefault(true)
+                    val cached = com.chin.stockanalysis.strategy.gate.SectorLeaderCache.load(appCtx, sectorCode)
+                    if (!trading && cached.isNotEmpty()) {
+                        cached
+                    } else {
+                        val live = runCatching { hotSource.fetchSectorLeaders(sectorCode, 20) }
+                            .getOrDefault(emptyList())
+                        if (live.isNotEmpty()) {
+                            com.chin.stockanalysis.strategy.gate.SectorLeaderCache
+                                .save(appCtx, sectorCode, sectorName, live)
+                            live
+                        } else cached
+                    }
+                }
+                // 旧缓存可能存了 f192 错误值（-1/116）；展示前统一用本地日线校正。
+                val leaders = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.strategy.trade.LimitStats.correct(appCtx, rawLeaders)
+                }
                 loadingTv.visibility = View.GONE
                 if (leaders.isNotEmpty()) {
                     // 保存板块→股票映射到数据库（反向查询用）
@@ -119,6 +147,7 @@ class SectorDetailFragment : Fragment() {
 
     private fun createLeaderCard(sectorName: String, leaders: List<EastMoneyHotSectorSource.LeaderStock>): LinearLayout {
         val ctx = requireContext()
+        currentLeaders = leaders
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(16, 12, 16, 12)
             (layoutParams as? LayoutParams)?.setMargins(0, 0, 0, 12); elevation = 3f
@@ -128,86 +157,121 @@ class SectorDetailFragment : Fragment() {
             textSize = 16f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD)
             setPadding(0, 0, 0, 8)
         })
-        card.addView(TextView(ctx).apply {
-            text = "按市值排序 | 实时数据来源：东方财富行情 API"
+        val sortHint = TextView(ctx).apply {
             textSize = 11f; setTextColor(Color.parseColor("#999999")); setPadding(0, 0, 0, 10)
-        })
-        // 表头
+        }
+        card.addView(sortHint)
+
+        val hLabels = listOf("名称/代码", "现价", "涨跌%", "换手", "主力流入", "市值", "标签")
+        val hKeys = listOf("", "price", "change", "turnover", "inflow", "cap", "")
+        val hWeights = listOf(2.5f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f, 1.3f)
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#E3F2FD")); setPadding(4, 6, 4, 6)
         }
-        val hLabels = listOf("名称/代码", "现价", "涨跌%", "换手", "主力流入", "市值", "标签")
-        val hWeights = listOf(2.5f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f, 1.3f)
-        for ((i, label) in hLabels.withIndex()) {
-            header.addView(TextView(ctx).apply {
-                text = label; textSize = 10f; setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor("#1565C0")); gravity = Gravity.CENTER
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[i])
-            })
+        val rowsBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+
+        fun sortValue(s: EastMoneyHotSectorSource.LeaderStock, key: String): Double = when (key) {
+            "price" -> s.price
+            "change" -> s.changePercent
+            "turnover" -> s.turnoverRate
+            "inflow" -> s.mainNetInflow
+            "cap" -> s.marketCap
+            else -> 0.0
         }
-        card.addView(header)
-        val sectorNameFinal = sectorName
-        for ((idx, s) in leaders.withIndex()) {
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; setPadding(4, 6, 4, 6)
-                if (idx % 2 == 1) setBackgroundColor(Color.parseColor("#F5F5F5"))
-                // 点击股票 → 跳转到股票详情页（而非板块页）
-                setOnClickListener {
-                    StockDetailNavigator.navigateFromFragment(
-                        this@SectorDetailFragment,
-                        s.code.takeIf { it.isNotBlank() } ?: "",
-                        s.name,
-                        s.price,
-                        s.changePercent,
-                        sectorNameFinal
-                    )
+
+        fun renderRows() {
+            rowsBox.removeAllViews()
+            val sorted = if (sortKey.isEmpty()) currentLeaders
+            else currentLeaders.sortedBy { sortValue(it, sortKey) }.let { if (sortAsc) it else it.reversed() }
+            sortHint.text = if (sortKey.isEmpty()) "点表头排序 | 实时数据来源：东方财富行情 API"
+                            else "按 ${hLabels[hKeys.indexOf(sortKey)]} ${if (sortAsc) "升序↑" else "降序↓"} | 点表头切换"
+            for ((idx, s) in sorted.withIndex()) {
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL; setPadding(4, 6, 4, 6)
+                    if (idx % 2 == 1) setBackgroundColor(Color.parseColor("#F5F5F5"))
+                    setOnClickListener {
+                        StockDetailNavigator.navigateFromFragment(
+                            this@SectorDetailFragment,
+                            s.code.takeIf { it.isNotBlank() } ?: "", s.name, s.price,
+                            s.changePercent, sectorName
+                        )
+                    }
                 }
+                // 2026-11-19 用户Q3：名称/代码左对齐
+                row.addView(TextView(ctx).apply {
+                    text = "${idx + 1}. ${s.name}\n${s.code.takeLast(6)}"
+                    textSize = 11f; setTextColor(Color.parseColor("#333333")); gravity = Gravity.START
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[0])
+                })
+                row.addView(TextView(ctx).apply {
+                    text = if (s.price > 0) "%.2f".format(s.price) else "—"
+                    textSize = 11f; setTextColor(Color.parseColor("#E65100")); gravity = Gravity.CENTER
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[1])
+                })
+                row.addView(TextView(ctx).apply {
+                    val sign = if (s.changePercent >= 0) "+" else ""
+                    text = if (s.changePercent != 0.0) "$sign${"%.2f".format(s.changePercent)}%" else "—"
+                    textSize = 11f; gravity = Gravity.CENTER
+                    setTextColor(if (s.changePercent >= 0) Color.parseColor("#E53935") else Color.parseColor("#43A047"))
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[2])
+                })
+                row.addView(TextView(ctx).apply {
+                    text = if (s.turnoverRate > 0) "${"%.1f".format(s.turnoverRate)}%" else "—"
+                    textSize = 11f; setTextColor(Color.parseColor("#666666")); gravity = Gravity.CENTER
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[3])
+                })
+                row.addView(TextView(ctx).apply {
+                    val inflow = s.mainNetInflow
+                    text = if (inflow != 0.0) "${if (inflow > 0) "+" else ""}${"%.1f".format(inflow)}亿" else "—"
+                    textSize = 11f; gravity = Gravity.CENTER
+                    setTextColor(if (inflow >= 0) Color.parseColor("#E53935") else Color.parseColor("#43A047"))
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[4])
+                })
+                row.addView(TextView(ctx).apply {
+                    text = if (s.marketCap > 0) "${"%.0f".format(s.marketCap)}亿" else "—"
+                    textSize = 10f; setTextColor(Color.parseColor("#666666")); gravity = Gravity.CENTER
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[5])
+                })
+                row.addView(TextView(ctx).apply {
+                    val tags = mutableListOf<String>()
+                    if (s.isBoard) tags.add("🔴涨停")
+                    if (s.limitDays > 0) tags.add("连${s.limitDays}板")
+                    if (s.threeDayInflow > 0.5) tags.add("3日流入${"%.1f".format(s.threeDayInflow)}亿")
+                    text = tags.joinToString(" ")
+                    textSize = 9f; setTextColor(Color.parseColor("#E65100")); gravity = Gravity.CENTER
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[6])
+                })
+                rowsBox.addView(row)
             }
-            row.addView(TextView(ctx).apply {
-                text = "${idx + 1}. ${s.name}\n${s.code.takeLast(6)}"
-                textSize = 11f; setTextColor(Color.parseColor("#333333")); gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[0])
-            })
-            row.addView(TextView(ctx).apply {
-                text = if (s.price > 0) "${"%.2f".format(s.price)}" else "—"
-                textSize = 11f; setTextColor(Color.parseColor("#E65100")); gravity = Gravity.CENTER
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[1])
-            })
-            row.addView(TextView(ctx).apply {
-                val sign = if (s.changePercent >= 0) "+" else ""
-                text = if (s.changePercent != 0.0) "$sign${"%.2f".format(s.changePercent)}%" else "—"
-                textSize = 11f; gravity = Gravity.CENTER
-                setTextColor(if (s.changePercent >= 0) Color.parseColor("#E53935") else Color.parseColor("#43A047"))
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[2])
-            })
-            row.addView(TextView(ctx).apply {
-                text = if (s.turnoverRate > 0) "${"%.1f".format(s.turnoverRate)}%" else "—"
-                textSize = 11f; setTextColor(Color.parseColor("#666666")); gravity = Gravity.CENTER
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[3])
-            })
-            row.addView(TextView(ctx).apply {
-                val inflow = s.mainNetInflow
-                text = if (inflow != 0.0) "${if (inflow > 0) "+" else ""}${"%.1f".format(inflow)}亿" else "—"
-                textSize = 11f; gravity = Gravity.CENTER
-                setTextColor(if (inflow >= 0) Color.parseColor("#E53935") else Color.parseColor("#43A047"))
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[4])
-            })
-            row.addView(TextView(ctx).apply {
-                text = if (s.marketCap > 0) "${"%.0f".format(s.marketCap)}亿" else "—"
-                textSize = 10f; setTextColor(Color.parseColor("#666666")); gravity = Gravity.CENTER
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[5])
-            })
-            row.addView(TextView(ctx).apply {
-                val tags = mutableListOf<String>()
-                if (s.isBoard) tags.add("🔴涨停")
-                if (s.limitDays > 0) tags.add("连${s.limitDays}板")
-                if (s.threeDayInflow > 0.5) tags.add("3日流入${"%.1f".format(s.threeDayInflow)}亿")
-                text = tags.joinToString(" ")
-                textSize = 9f; setTextColor(Color.parseColor("#E65100")); gravity = Gravity.CENTER
-                layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[6])
-            })
-            card.addView(row)
         }
+
+        // 2026-11-19 用户Q3：表头点击排序（同列切升/降，换列默认降序）
+        fun buildHeader() {
+            header.removeAllViews()
+            for ((i, label) in hLabels.withIndex()) {
+                val key = hKeys[i]
+                header.addView(TextView(ctx).apply {
+                    text = if (key.isNotEmpty() && key == sortKey) "$label${if (sortAsc) "↑" else "↓"}" else label
+                    textSize = 10f; setTypeface(null, Typeface.BOLD)
+                    setTextColor(if (key == sortKey) Color.parseColor("#D32F2F") else Color.parseColor("#1565C0"))
+                    gravity = Gravity.CENTER
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, hWeights[i])
+                    if (key.isNotEmpty()) {
+                        isClickable = true
+                        setOnClickListener {
+                            if (sortKey == key) sortAsc = !sortAsc
+                            else { sortKey = key; sortAsc = false }
+                            buildHeader()   // 更新箭头
+                            renderRows()    // 重排数据行
+                        }
+                    }
+                })
+            }
+        }
+        buildHeader()
+        card.addView(header)
+        card.addView(rowsBox)
+        renderRows()
         return card
     }
 

@@ -1,0 +1,161 @@
+{
+ "generated_at": "2026-10-28 09:07:39",
+ "rules": {
+  "atr": 14,
+  "hard": "max(成本-8%, 现价-2.5ATR)",
+  "trail": "峰值20 - 3ATR",
+  "breakout": "20日高×1.005 且量比>1.2"
+ },
+ "rows": [
+  {
+   "code": "sh601398",
+   "name": "工商银行",
+   "qty": 200.0,
+   "cost": 8.17,
+   "price": 8.62,
+   "pnl_pct": 5.51,
+   "atr14": 0.19,
+   "stop_hard": 8.144,
+   "stop_hard_reason": "现价-2.5ATR",
+   "stop_trail": 8.049,
+   "peak20": 8.62,
+   "trail_armed": true,
+   "trigger_sell": 8.144,
+   "breakout": 8.703,
+   "vr5": 0.83,
+   "rsi6": 66.1,
+   "alert": [],
+   "note": ""
+  },
+  {
+   "code": "sh603986",
+   "name": "兆易创新",
+   "qty": 200.0,
+   "cost": 348.167,
+   "price": 268.98,
+   "pnl_pct": -22.74,
+   "atr14": 17.618,
+   "stop_hard": 320.314,
+   "stop_hard_reason": "成本-8%",
+   "stop_trail": 349.247,
+   "peak20": 402.1,
+   "trail_armed": true,
+   "trigger_sell": 349.247,
+   "breakout": 415.497,
+   "vr5": 0.73,
+   "rsi6": 27.8,
+   "alert": [
+    "🚨 已跌破触发价，执行卖出"
+   ],
+   "note": ""
+  },
+  {
+   "code": "sh600188",
+   "name": "兖矿能源",
+   "qty": 5200.0,
+   "cost": 19.855,
+   "price": 18.65,
+   "pnl_pct": -6.07,
+   "atr14": 0.742,
+   "stop_hard": 18.267,
+   "stop_hard_reason": "成本-8%",
+   "stop_trail": 18.255,
+   "peak20": 20.48,
+   "trail_armed": false,
+   "trigger_sell": 18.267,
+   "breakout": 20.984,
+   "vr5": 1.28,
+   "rsi6": 44.1,
+   "alert": [],
+   "note": ""
+  },
+  {
+   "code": "sz002156",
+   "name": "通富微电",
+   "qty": 100.0,
+   "cost": 29.595,
+   "price": 42.75,
+   "pnl_pct": 44.45,
+   "atr14": 2.996,
+   "stop_hard": 35.261,
+   "stop_hard_reason": "现价-2.5ATR",
+   "stop_trail": 54.533,
+   "peak20": 63.52,
+   "trail_armed": true,
+   "trigger_sell": 54.533,
+   "breakout": 66.4,
+   "vr5": 0.83,
+   "rsi6": 11.6,
+   "alert": [
+    "🚨 已跌破触发价，执行卖出"
+   ],
+   "note": ""
+  },
+  {
+   "code": "sz000977",
+   "name": "浪潮信息",
+   "qty": 100.0,
+   "cost": 67.468,
+   "price": 54.84,
+   "pnl_pct": -18.72,
+   "atr14": 2.696,
+   "stop_hard": 62.071,
+   "stop_hard_reason": "成本-8%",
+   "stop_trail": 64.061,
+   "peak20": 72.15,
+   "trail_armed": true,
+   "trigger_sell": 64.061,
+   "breakout": 73.827,
+   "vr5": 0.91,
+   "rsi6": 25.3,
+   "alert": [
+    "🚨 已跌破触发价，执行卖出"
+   ],
+   "note": ""
+  },
+  {
+   "code": "sh600460",
+   "name": "士兰微",
+   "qty": 200.0,
+   "cost": 46.826,
+   "price": 24.11,
+   "pnl_pct": -48.51,
+   "atr14": 1.358,
+   "stop_hard": 43.08,
+   "stop_hard_reason": "成本-8%",
+   "stop_trail": 29.595,
+   "peak20": 33.67,
+   "trail_armed": false,
+   "trigger_sell": 43.08,
+   "breakout": 34.642,
+   "vr5": 0.73,
+   "rsi6": 18.4,
+   "alert": [
+    "🚨 已跌破触发价，执行卖出"
+   ],
+   "note": ""
+  },
+  {
+   "code": "sz002837",
+   "name": "英维克",
+   "qty": 1360.0,
+   "cost": 71.846,
+   "price": 41.39,
+   "pnl_pct": -42.39,
+   "atr14": 2.651,
+   "stop_hard": 66.098,
+   "stop_hard_reason": "成本-8%",
+   "stop_trail": 53.566,
+   "peak20": 61.52,
+   "trail_armed": false,
+   "trigger_sell": 66.098,
+   "breakout": 63.817,
+   "vr5": 1.07,
+   "rsi6": 15.7,
+   "alert": [
+    "🚨 已跌破触发价，执行卖出"
+   ],
+   "note": ""
+  }
+ ]
+}

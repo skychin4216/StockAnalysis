@@ -1,0 +1,4141 @@
+{
+ "generated": "2026-12-04 01:22:05",
+ "total": 816,
+ "argparse": 405,
+ "no_cli": 411,
+ "help_ok": 396,
+ "fail": 9,
+ "elapsed_s": 57.6,
+ "fails": [
+  {
+   "file": "smalltools/ai/ml_3y.py",
+   "code": "TIMEOUT",
+   "ms": 7314,
+   "first": ""
+  },
+  {
+   "file": "smalltools/ai/ml_ensemble.py",
+   "code": "TIMEOUT",
+   "ms": 7513,
+   "first": ""
+  },
+  {
+   "file": "smalltools/bt/bt_failcases.py",
+   "code": "TIMEOUT",
+   "ms": 6362,
+   "first": ""
+  },
+  {
+   "file": "smalltools/flow/mf_focus_backtest.py",
+   "code": "TIMEOUT",
+   "ms": 6223,
+   "first": ""
+  },
+  {
+   "file": "smalltools/flow/mf_weight_backtest.py",
+   "code": "TIMEOUT",
+   "ms": 6235,
+   "first": ""
+  },
+  {
+   "file": "smalltools/screen/winrate_gate.py",
+   "code": "TIMEOUT",
+   "ms": 6068,
+   "first": ""
+  },
+  {
+   "file": "smalltools/signals/cost_ma.py",
+   "code": "TIMEOUT",
+   "ms": 6538,
+   "first": ""
+  },
+  {
+   "file": "smalltools/tools/cost_floor.py",
+   "code": "TIMEOUT",
+   "ms": 6314,
+   "first": ""
+  },
+  {
+   "file": "smalltools/workbench/workbench.py",
+   "code": "TIMEOUT",
+   "ms": 6361,
+   "first": ""
+  }
+ ],
+ "rows": [
+  {
+   "file": "smalltools/ai/agent_score_calib.py",
+   "code": 0,
+   "ms": 1955,
+   "first": "usage: agent_score_calib.py [-h] [--themes THEMES]"
+  },
+  {
+   "file": "smalltools/ai/agent_score_calib_nightly.py",
+   "code": 0,
+   "ms": 2090,
+   "first": "usage: agent_score_calib_nightly.py [-h] [--dry] [--no-notify]"
+  },
+  {
+   "file": "smalltools/ai/agent_score_layer.py",
+   "code": 0,
+   "ms": 2081,
+   "first": "usage: agent_score_layer.py [-h] [--theme THEME]"
+  },
+  {
+   "file": "smalltools/ai/factor_snap_log.py",
+   "code": 0,
+   "ms": 1773,
+   "first": "usage: factor_snap_log.py [-h] [--show SHOW] [--no-write]"
+  },
+  {
+   "file": "smalltools/ai/lgb_rank.py",
+   "code": 0,
+   "ms": 3532,
+   "first": "usage: lgb_rank.py [-h] [--sample SAMPLE] [--label LABEL] [--topk TOPK]"
+  },
+  {
+   "file": "smalltools/ai/ml_3y.py",
+   "code": "TIMEOUT",
+   "ms": 7314,
+   "first": ""
+  },
+  {
+   "file": "smalltools/ai/ml_ensemble.py",
+   "code": "TIMEOUT",
+   "ms": 7513,
+   "first": ""
+  },
+  {
+   "file": "smalltools/ai/ml_predict.py",
+   "code": 0,
+   "ms": 4843,
+   "first": "[ml_predict] 未找到 rank_factors，回退硬编码 IC_W"
+  },
+  {
+   "file": "smalltools/ai/postmortem_agents.py",
+   "code": 0,
+   "ms": 2109,
+   "first": "usage: postmortem_agents.py [-h] [--install-task] [--remove-task]"
+  },
+  {
+   "file": "smalltools/backtest/backtest_bottom_reversal.py",
+   "code": 0,
+   "ms": 2062,
+   "first": "usage: backtest_bottom_reversal.py [-h] [--start START]"
+  },
+  {
+   "file": "smalltools/backtest/backtest_dip_ab.py",
+   "code": 0,
+   "ms": 3526,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/backtest/backtest_dip_v3.py",
+   "code": 0,
+   "ms": 2144,
+   "first": "usage: backtest_dip_v3.py [-h] [--top TOP]"
+  },
+  {
+   "file": "smalltools/backtest/backtest_mainforce.py",
+   "code": 0,
+   "ms": 699,
+   "first": "usage: backtest_mainforce.py [-h] [--step STEP] [--start START]"
+  },
+  {
+   "file": "smalltools/backtest/backtest_pipeline.py",
+   "code": 0,
+   "ms": 795,
+   "first": "usage: backtest_pipeline.py [-h] [--step STEP] [--start START] [--jobs JOBS]"
+  },
+  {
+   "file": "smalltools/bt/ab/algo_ab_bt.py",
+   "code": 0,
+   "ms": 758,
+   "first": "usage: algo_ab_bt.py [-h] [--start START] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/ab/compare_fit_export.py",
+   "code": 0,
+   "ms": 695,
+   "first": "usage: compare_fit_export.py [-h] [--pc PC] [--merged MERGED]"
+  },
+  {
+   "file": "smalltools/bt/ab/long_node_ablation.py",
+   "code": 0,
+   "ms": 797,
+   "first": "usage: long_node_ablation.py [-h] [--run] [--report] [--groups GROUPS]"
+  },
+  {
+   "file": "smalltools/bt/ab/loss_vs_quality_bt.py",
+   "code": 0,
+   "ms": 1994,
+   "first": "usage: loss_vs_quality_bt.py [-h] [--start START] [--min-dd60 MIN_DD60]"
+  },
+  {
+   "file": "smalltools/bt/ab/mid_node_ablation.py",
+   "code": 0,
+   "ms": 738,
+   "first": "usage: mid_node_ablation.py [-h] [--run] [--report] [--groups GROUPS]"
+  },
+  {
+   "file": "smalltools/bt/ab/phase_ablation.py",
+   "code": 0,
+   "ms": 710,
+   "first": "usage: phase_ablation.py [-h] [--period {short,mid,long}] [--recent RECENT]"
+  },
+  {
+   "file": "smalltools/bt/ab/resonance_hold_vs_t.py",
+   "code": 0,
+   "ms": 570,
+   "first": "usage: resonance_hold_vs_t.py [-h] [--since SINCE] [--min-strong MIN_STRONG]"
+  },
+  {
+   "file": "smalltools/bt/agent_score_backtest.py",
+   "code": 0,
+   "ms": 1771,
+   "first": "usage: agent_score_backtest.py [-h] [--theme THEME] [--codes CODES]"
+  },
+  {
+   "file": "smalltools/bt/archetype_bt.py",
+   "code": 0,
+   "ms": 558,
+   "first": "usage: archetype_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/backtest5d.py",
+   "code": 0,
+   "ms": 535,
+   "first": "usage: backtest5d.py [-h] [--days DAYS] [--json JSON]"
+  },
+  {
+   "file": "smalltools/bt/bb_family_bt.py",
+   "code": 0,
+   "ms": 571,
+   "first": "usage: bb_family_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/board_pos_gate.py",
+   "code": 0,
+   "ms": 508,
+   "first": "usage: board_pos_gate.py [-h] [--codes CODES] [--report] [--refresh]"
+  },
+  {
+   "file": "smalltools/bt/bt_2020.py",
+   "code": 0,
+   "ms": 4008,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/bt/bt_failcases.py",
+   "code": "TIMEOUT",
+   "ms": 6362,
+   "first": ""
+  },
+  {
+   "file": "smalltools/bt/channel_weave_bt.py",
+   "code": 0,
+   "ms": 520,
+   "first": "usage: channel_weave_bt.py [-h] [--win WIN] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/core_pick_bt.py",
+   "code": 0,
+   "ms": 523,
+   "first": "usage: core_pick_bt.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/distribution_risk_bt.py",
+   "code": 0,
+   "ms": 544,
+   "first": "usage: distribution_risk_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/factor_ic.py",
+   "code": 0,
+   "ms": 1955,
+   "first": "usage: factor_ic.py [-h] [--sample SAMPLE] [--label LABEL] [--start START]"
+  },
+  {
+   "file": "smalltools/bt/fail_mine_short.py",
+   "code": 0,
+   "ms": 759,
+   "first": "usage: fail_mine_short.py [-h] [--period PERIOD] [--json]"
+  },
+  {
+   "file": "smalltools/bt/feature_gap.py",
+   "code": 0,
+   "ms": 1590,
+   "first": "usage: feature_gap.py [-h] [--start START] [--end END] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/bt/feature_mining.py",
+   "code": 0,
+   "ms": 1983,
+   "first": "usage: feature_mining.py [-h] [--period PERIOD] [--bins BINS] [--json]"
+  },
+  {
+   "file": "smalltools/bt/fit/merge_fit_export.py",
+   "code": 0,
+   "ms": 494,
+   "first": "usage: merge_fit_export.py [-h] --export EXPORT [--base BASE] [--out OUT]"
+  },
+  {
+   "file": "smalltools/bt/fit/national_flow_fit.py",
+   "code": 0,
+   "ms": 1581,
+   "first": "usage: national_flow_fit.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/fit/phase_gate_grid.py",
+   "code": 0,
+   "ms": 559,
+   "first": "usage: phase_gate_grid.py [-h] [--min-n MIN_N] [--horizon HORIZON] [--hit HIT]"
+  },
+  {
+   "file": "smalltools/bt/fit/recent3_fit.py",
+   "code": 0,
+   "ms": 560,
+   "first": "usage: recent3_fit.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/fit/response_fit.py",
+   "code": 0,
+   "ms": 4485,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/bt/fit/tech_signal_weight_fit.py",
+   "code": 0,
+   "ms": 536,
+   "first": "usage: tech_signal_weight_fit.py [-h] [--start START] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/fit/wave_group_fit.py",
+   "code": 0,
+   "ms": 554,
+   "first": "usage: wave_group_fit.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/forward/ambush_leader_fwd5_bt.py",
+   "code": 0,
+   "ms": 701,
+   "first": "usage: ambush_leader_fwd5_bt.py [-h] [--start START] [--end END] [--out OUT]"
+  },
+  {
+   "file": "smalltools/bt/forward/bear_rebound_bt.py",
+   "code": 0,
+   "ms": 794,
+   "first": "usage: bear_rebound_bt.py [-h] [--start START] [--json]"
+  },
+  {
+   "file": "smalltools/bt/forward/bt_d5.py",
+   "code": 0,
+   "ms": 2115,
+   "first": "usage: bt_d5.py [-h] [--mode {data,d5}] [--gate GATE] [--set SET] [--sweep]"
+  },
+  {
+   "file": "smalltools/bt/forward/dip_rebound_pick.py",
+   "code": 0,
+   "ms": 780,
+   "first": "usage: dip_rebound_pick.py [-h] [--drop5 DROP5] [--pos POS]"
+  },
+  {
+   "file": "smalltools/bt/forward/push_bt_d5.py",
+   "code": 0,
+   "ms": 2244,
+   "first": "usage: push_bt_d5.py [-h] [--d0 D0] [--d1 D1] [--sl SL] [--tp TP] [--no-push]"
+  },
+  {
+   "file": "smalltools/bt/forward/streak_rebound_bt.py",
+   "code": 0,
+   "ms": 534,
+   "first": "usage: streak_rebound_bt.py [-h] [--weak WEAK]"
+  },
+  {
+   "file": "smalltools/bt/forward/super_holder_backtest.py",
+   "code": 0,
+   "ms": 508,
+   "first": "usage: super_holder_backtest.py [-h] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/bt/forward/ttrade_walk_forward.py",
+   "code": 0,
+   "ms": 513,
+   "first": "usage: ttrade_walk_forward.py [-h] [--max-days MAX_DAYS]"
+  },
+  {
+   "file": "smalltools/bt/forward/walk_forward.py",
+   "code": 0,
+   "ms": 1660,
+   "first": "usage: walk_forward.py [-h] [--months MONTHS] [--verbose]"
+  },
+  {
+   "file": "smalltools/bt/forward/walk_forward_2020.py",
+   "code": 0,
+   "ms": 4315,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/bt/gap_t_study.py",
+   "code": 0,
+   "ms": 1783,
+   "first": "usage: gap_t_study.py [-h] [--start START] [--end END] [--cost COST]"
+  },
+  {
+   "file": "smalltools/bt/huabao_bb_bt.py",
+   "code": 0,
+   "ms": 548,
+   "first": "usage: huabao_bb_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/intraday_segment_stats.py",
+   "code": 0,
+   "ms": 1500,
+   "first": "usage: intraday_segment_stats.py [-h] [--codes CODES] [--beg BEG] [--end END]"
+  },
+  {
+   "file": "smalltools/bt/july2026_abc_bt.py",
+   "code": 0,
+   "ms": 594,
+   "first": "usage: july2026_abc_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/left_low_bt.py",
+   "code": 0,
+   "ms": 867,
+   "first": "usage: left_low_bt.py [-h] [--start START] [--json]"
+  },
+  {
+   "file": "smalltools/bt/long_full_bt.py",
+   "code": 0,
+   "ms": 4514,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/bt/ma_stack_bt.py",
+   "code": 0,
+   "ms": 594,
+   "first": "usage: ma_stack_bt.py [-h] [--step STEP] [--start START] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/bt/order_pos_gate_bt.py",
+   "code": 0,
+   "ms": 3136,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/bt/pattern/auction_leader_bt.py",
+   "code": 0,
+   "ms": 820,
+   "first": "usage: auction_leader_bt.py [-h] [--start START] [--end END] [--no-save]"
+  },
+  {
+   "file": "smalltools/bt/pattern/emotion_leader_bt.py",
+   "code": 0,
+   "ms": 808,
+   "first": "usage: emotion_leader_bt.py [-h] [--out OUT]"
+  },
+  {
+   "file": "smalltools/bt/pattern/first_limit_bt.py",
+   "code": 0,
+   "ms": 500,
+   "first": "usage: first_limit_bt.py [-h] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/bt/pattern/streak_board_bt.py",
+   "code": 0,
+   "ms": 553,
+   "first": "usage: streak_board_bt.py [-h] [--start START] [--end END]"
+  },
+  {
+   "file": "smalltools/bt/pattern/strong_pattern.py",
+   "code": 0,
+   "ms": 536,
+   "first": "usage: strong_pattern.py [-h] [--top TOP] [--main] [--json]"
+  },
+  {
+   "file": "smalltools/bt/payoff_winrate_pareto.py",
+   "code": 0,
+   "ms": 568,
+   "first": "usage: payoff_winrate_pareto.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/phase_attr.py",
+   "code": 0,
+   "ms": 4609,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/bt/phase_winrate_bt.py",
+   "code": 0,
+   "ms": 4557,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/bt/psy_pos_bt.py",
+   "code": 0,
+   "ms": 1735,
+   "first": "usage: psy_pos_bt.py [-h] [--start START] [--step STEP] [--period {短线,中线,长线}]"
+  },
+  {
+   "file": "smalltools/bt/psych_factor_bt.py",
+   "code": 0,
+   "ms": 3108,
+   "first": "usage: psych_factor_bt.py [-h] [--start START] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/regime/bear_sector_bt.py",
+   "code": 0,
+   "ms": 807,
+   "first": "usage: bear_sector_bt.py [-h] [--start START] [--min-n MIN_N] [--top TOP]"
+  },
+  {
+   "file": "smalltools/bt/regime/cycle_regime_bt.py",
+   "code": 0,
+   "ms": 820,
+   "first": "usage: cycle_regime_bt.py [-h] [--start START] [--step STEP] [--fwd FWD]"
+  },
+  {
+   "file": "smalltools/bt/regime/cycle_stats.py",
+   "code": 0,
+   "ms": 683,
+   "first": "usage: cycle_stats.py [-h] [--limit LIMIT] [--sleep SLEEP] [--json]"
+  },
+  {
+   "file": "smalltools/bt/regime/fed_cycle_bt.py",
+   "code": 0,
+   "ms": 599,
+   "first": "usage: fed_cycle_bt.py [-h] [--no-fetch]"
+  },
+  {
+   "file": "smalltools/bt/regime/fourier_cycle.py",
+   "code": 0,
+   "ms": 806,
+   "first": "usage: fourier_cycle.py [-h] [--step STEP] [--k K] [--h H] [--w W]"
+  },
+  {
+   "file": "smalltools/bt/regime/full_cycle_backtest.py",
+   "code": 0,
+   "ms": 1877,
+   "first": "usage: full_cycle_backtest.py [-h] [--periods PERIODS] [--capital CAPITAL]"
+  },
+  {
+   "file": "smalltools/bt/regime/sector_flow_bt.py",
+   "code": 0,
+   "ms": 1543,
+   "first": "usage: sector_flow_bt.py [-h] [--min-days MIN_DAYS] [--no-save]"
+  },
+  {
+   "file": "smalltools/bt/regime/sector_forecast.py",
+   "code": 0,
+   "ms": 621,
+   "first": "usage: sector_forecast.py [-h] [--bear] [--plot]"
+  },
+  {
+   "file": "smalltools/bt/regime/ssa_regime_bt.py",
+   "code": 0,
+   "ms": 829,
+   "first": "usage: ssa_regime_bt.py [-h] [--source {h1,day}] [--step STEP] [--w W] [--l L]"
+  },
+  {
+   "file": "smalltools/bt/report/etf_national_report.py",
+   "code": 0,
+   "ms": 583,
+   "first": "usage: etf_national_report.py [-h] [--push] [--top TOP]"
+  },
+  {
+   "file": "smalltools/bt/resonance_timing_bt.py",
+   "code": 0,
+   "ms": 530,
+   "first": "usage: resonance_timing_bt.py [-h] [--top TOP] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/bt/reversal_signal_bt.py",
+   "code": 0,
+   "ms": 556,
+   "first": "usage: reversal_signal_bt.py [-h] [--max-codes MAX_CODES] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/select_t_combo_bt.py",
+   "code": 0,
+   "ms": 614,
+   "first": "usage: select_t_combo_bt.py [-h] [--max-codes MAX_CODES] [--start START]"
+  },
+  {
+   "file": "smalltools/bt/selection_paradigm_bt.py",
+   "code": 0,
+   "ms": 626,
+   "first": "usage: selection_paradigm_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/slope_position_bt.py",
+   "code": 0,
+   "ms": 516,
+   "first": "usage: slope_position_bt.py [-h] [--start START] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/sort_policy_bt.py",
+   "code": 0,
+   "ms": 546,
+   "first": "usage: sort_policy_bt.py [-h] [--max-codes MAX_CODES] [--bonus BONUS]"
+  },
+  {
+   "file": "smalltools/bt/t_avg_pred.py",
+   "code": 0,
+   "ms": 545,
+   "first": "usage: t_avg_pred.py [-h] [--open OPEN] [--market-chg MARKET_CHG] [--batch]"
+  },
+  {
+   "file": "smalltools/bt/tail_ultra_backtest.py",
+   "code": 0,
+   "ms": 530,
+   "first": "usage: tail_ultra_backtest.py [-h] [--years YEARS] [--loose] [--compare]"
+  },
+  {
+   "file": "smalltools/bt/usecase_bt_accuracy.py",
+   "code": 0,
+   "ms": 577,
+   "first": "usage: usecase_bt_accuracy.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/bt/user_timing_combo_bt.py",
+   "code": 0,
+   "ms": 590,
+   "first": "usage: user_timing_combo_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/bt/wave_full_flow_bt.py",
+   "code": 0,
+   "ms": 630,
+   "first": "usage: wave_full_flow_bt.py [-h] [--max-codes MAX_CODES] [--all]"
+  },
+  {
+   "file": "smalltools/bt/wbo_managed_bt.py",
+   "code": 0,
+   "ms": 652,
+   "first": "usage: wbo_managed_bt.py [-h] [--start START]"
+  },
+  {
+   "file": "smalltools/cloud/apk_picks.py",
+   "code": 0,
+   "ms": 585,
+   "first": "usage: apk_picks.py [-h] [--days DAYS] [--limit LIMIT] [--json] [--push]"
+  },
+  {
+   "file": "smalltools/cloud/cloud_download.py",
+   "code": 0,
+   "ms": 764,
+   "first": "usage: cloud_download.py [-h] [--max MAX] [--all] [--merge] [--params]"
+  },
+  {
+   "file": "smalltools/cloud/cloud_upload_db.py",
+   "code": 0,
+   "ms": 719,
+   "first": "⛔ 2026-11-15 起 >1MB 大文件不再上传 COS（省钱）：行情库请改用 USB 直连 push："
+  },
+  {
+   "file": "smalltools/cloud/cloud_upload_params.py",
+   "code": 0,
+   "ms": 738,
+   "first": "usage: cloud_upload_params.py [-h] [--file FILE] [--params-key PARAMS_KEY]"
+  },
+  {
+   "file": "smalltools/cloud/sync_remote_picks.py",
+   "code": 0,
+   "ms": 1853,
+   "first": "usage: sync_remote_picks.py [-h] [--dry]"
+  },
+  {
+   "file": "smalltools/cloud/watchlist_sync.py",
+   "code": 0,
+   "ms": 560,
+   "first": "usage: watchlist_sync.py [-h] [--file FILE]"
+  },
+  {
+   "file": "smalltools/crash/crash_circuit_bt.py",
+   "code": 0,
+   "ms": 555,
+   "first": "usage: crash_circuit_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/crash/crash_dashboard.py",
+   "code": 0,
+   "ms": 818,
+   "first": "usage: crash_dashboard.py [-h] [--no-chart] [--print]"
+  },
+  {
+   "file": "smalltools/daemon/daemon_ctl.py",
+   "code": 0,
+   "ms": 551,
+   "first": "usage: daemon_ctl.py [-h] [--json] [--stale-min STALE_MIN]"
+  },
+  {
+   "file": "smalltools/daemon/holdings_flow_daemon.py",
+   "code": 0,
+   "ms": 1586,
+   "first": "usage: holdings_flow_daemon.py [-h] [--once] [--daemon] [--interval INTERVAL]"
+  },
+  {
+   "file": "smalltools/daemon/msg_responder.py",
+   "code": 0,
+   "ms": 559,
+   "first": "usage: msg_responder.py [-h] [--daemon] [--once] [--poll POLL]"
+  },
+  {
+   "file": "smalltools/dag/dag_backtest.py",
+   "code": 0,
+   "ms": 1973,
+   "first": "usage: dag_backtest.py [-h] [--period {all,,短线,中线,长线}]"
+  },
+  {
+   "file": "smalltools/dag/dag_selection.py",
+   "code": 0,
+   "ms": 1915,
+   "first": "usage: dag_selection.py [-h] [--date DATE] [--period {短线,中线,长线,all}]"
+  },
+  {
+   "file": "smalltools/dip/dip_confirm.py",
+   "code": 0,
+   "ms": 566,
+   "first": "usage: dip_confirm.py [-h] [--json]"
+  },
+  {
+   "file": "smalltools/dip/dip_right_side_bt.py",
+   "code": 0,
+   "ms": 513,
+   "first": "usage: dip_right_side_bt.py [-h] [--start START] [--step STEP]"
+  },
+  {
+   "file": "smalltools/dip/dip_scan.py",
+   "code": 0,
+   "ms": 537,
+   "first": "usage: dip_scan.py [-h] [--json] [--with-usecase]"
+  },
+  {
+   "file": "smalltools/dividend/dividend_cycle_bt.py",
+   "code": 0,
+   "ms": 539,
+   "first": "usage: dividend_cycle_bt.py [-h] [--md MD] [--now] [--json] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/dividend/dividend_drift.py",
+   "code": 0,
+   "ms": 549,
+   "first": "usage: dividend_drift.py [-h] [--study] [--ctx CODE ASOF] [--open OPEN]"
+  },
+  {
+   "file": "smalltools/dividend/dividend_hold.py",
+   "code": 0,
+   "ms": 588,
+   "first": "usage: dividend_hold.py [-h] [--code CODE] [--weak] [--json] [--upload]"
+  },
+  {
+   "file": "smalltools/dividend/dividend_long_bt.py",
+   "code": 0,
+   "ms": 618,
+   "first": "usage: dividend_long_bt.py [-h] [--start START] [--end END]"
+  },
+  {
+   "file": "smalltools/dividend/dividend_watch.py",
+   "code": 0,
+   "ms": 625,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/dragon/dragon_head.py",
+   "code": 0,
+   "ms": 872,
+   "first": "usage: dragon_head.py [-h] [--date DATE] [--json] [--save] [--no-quote]"
+  },
+  {
+   "file": "smalltools/dragon/dragon_head_bt.py",
+   "code": 0,
+   "ms": 869,
+   "first": "usage: dragon_head_bt.py [-h] [--start START] [--min-chg MIN_CHG] [--json]"
+  },
+  {
+   "file": "smalltools/first_limit/first_limit_combo_bt.py",
+   "code": 0,
+   "ms": 865,
+   "first": "usage: first_limit_combo_bt.py [-h] [--start START]"
+  },
+  {
+   "file": "smalltools/first_limit/first_limit_gate.py",
+   "code": 0,
+   "ms": 844,
+   "first": "usage: first_limit_gate.py [-h] [--asof ASOF] [--json] [--all]"
+  },
+  {
+   "file": "smalltools/first_limit/first_limit_open_bt.py",
+   "code": 0,
+   "ms": 534,
+   "first": "usage: first_limit_open_bt.py [-h] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/first_limit/limit_up_resonance_bt.py",
+   "code": 0,
+   "ms": 546,
+   "first": "usage: limit_up_resonance_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/flow/mf_dump_backtest.py",
+   "code": 0,
+   "ms": 536,
+   "first": "usage: mf_dump_backtest.py [-h] [--years YEARS] [--step STEP] [--stage STAGE]"
+  },
+  {
+   "file": "smalltools/flow/mf_focus_backtest.py",
+   "code": "TIMEOUT",
+   "ms": 6223,
+   "first": ""
+  },
+  {
+   "file": "smalltools/flow/mf_weight_backtest.py",
+   "code": "TIMEOUT",
+   "ms": 6235,
+   "first": ""
+  },
+  {
+   "file": "smalltools/fund_etf/dividend_stats.py",
+   "code": 0,
+   "ms": 657,
+   "first": "usage: dividend_stats.py [-h] [--per-cat PER_CAT] [--sleep SLEEP] [--json]"
+  },
+  {
+   "file": "smalltools/fund_etf/enrich_holdings_dividend.py",
+   "code": 0,
+   "ms": 501,
+   "first": "usage: enrich_holdings_dividend.py [-h] [--write]"
+  },
+  {
+   "file": "smalltools/fund_etf/etf_fund_stat.py",
+   "code": 0,
+   "ms": 561,
+   "first": "usage: etf_fund_stat.py [-h] [--only {,dip,fund}] [--rebal REBAL] [--doc]"
+  },
+  {
+   "file": "smalltools/fund_etf/etf_publish.py",
+   "code": 0,
+   "ms": 502,
+   "first": "usage: etf_publish.py [-h] [--fetch] [--push] [--all] [--serial SERIAL]"
+  },
+  {
+   "file": "smalltools/fund_etf/etf_share_flow.py",
+   "code": 0,
+   "ms": 1465,
+   "first": "usage: etf_share_flow.py [-h] [--codes CODES] [--snap] [--holder] [--no-pdf]"
+  },
+  {
+   "file": "smalltools/fund_etf/etf_strategy_lab.py",
+   "code": 0,
+   "ms": 1663,
+   "first": "usage: etf_strategy_lab.py [-h] [--live] [--fit] [--apply-best] [--reset]"
+  },
+  {
+   "file": "smalltools/fund_etf/etf_walk_forward.py",
+   "code": 0,
+   "ms": 1739,
+   "first": "usage: etf_walk_forward.py [-h] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/fund_etf/fund_gate_backtest.py",
+   "code": 0,
+   "ms": 3018,
+   "first": "[ml_predict] 未找到 rank_factors，回退硬编码 IC_W"
+  },
+  {
+   "file": "smalltools/fund_etf/fund_holder_top10.py",
+   "code": 0,
+   "ms": 1673,
+   "first": "usage: fund_holder_top10.py [-h] [--raw] [--json] [codes ...]"
+  },
+  {
+   "file": "smalltools/holding/holdings_daily_mail.py",
+   "code": 0,
+   "ms": 549,
+   "first": "usage: holdings_daily_mail.py [-h] [--dry] [--force] [--tag TAG]"
+  },
+  {
+   "file": "smalltools/holding/holdings_mgmt.py",
+   "code": 0,
+   "ms": 4207,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/holding/holdings_sync.py",
+   "code": 0,
+   "ms": 532,
+   "first": "usage: holdings_sync.py [-h] [--apply] [--no-backup] [--min-bars MIN_BARS]"
+  },
+  {
+   "file": "smalltools/holding/position_diag.py",
+   "code": 0,
+   "ms": 557,
+   "first": "usage: position_diag.py [-h] [--cost COST] [--qty QTY] [--asof ASOF]"
+  },
+  {
+   "file": "smalltools/holding/watchlist.py",
+   "code": 0,
+   "ms": 535,
+   "first": "usage: watchlist.py [-h] [--name NAME] [--note NOTE] [--low LOW] [--high HIGH]"
+  },
+  {
+   "file": "smalltools/ingest/apk_log_fetch.py",
+   "code": 0,
+   "ms": 584,
+   "first": "usage: apk_log_fetch.py [-h] [--list] [--key KEY] [--grep GREP] [--full]"
+  },
+  {
+   "file": "smalltools/ingest/ask_data.py",
+   "code": 0,
+   "ms": 648,
+   "first": "usage: ask_data.py [-h] {kline,realtime,fundamentals,screen} ..."
+  },
+  {
+   "file": "smalltools/ingest/baostock_import.py",
+   "code": 0,
+   "ms": 513,
+   "first": "usage: baostock_import.py [-h] [--codes CODES] [--from-store] [--limit LIMIT]"
+  },
+  {
+   "file": "smalltools/ingest/cybc_cache.py",
+   "code": 0,
+   "ms": 1431,
+   "first": "usage: cybc_cache.py [-h] [--update] [--workers WORKERS]"
+  },
+  {
+   "file": "smalltools/ingest/cybc_pool.py",
+   "code": 0,
+   "ms": 1476,
+   "first": "usage: cybc_pool.py [-h] [--verbose] [--history] [--codes CODES] [--force]"
+  },
+  {
+   "file": "smalltools/ingest/expand_kstore.py",
+   "code": 0,
+   "ms": 1579,
+   "first": "usage: expand_kstore.py [-h] [--store STORE]"
+  },
+  {
+   "file": "smalltools/ingest/overseas_fetch.py",
+   "code": 0,
+   "ms": 1417,
+   "first": "usage: overseas_fetch.py [-h] [--check]"
+  },
+  {
+   "file": "smalltools/ingest/sources.py",
+   "code": 0,
+   "ms": 1396,
+   "first": "usage: sources.py [-h] [--sync-apk] [--check [CHECK ...]]"
+  },
+  {
+   "file": "smalltools/ingest/update_cache_inc.py",
+   "code": 0,
+   "ms": 1743,
+   "first": "usage: update_cache_inc.py [-h] [--workers WORKERS] [--no-db] [--no-batch]"
+  },
+  {
+   "file": "smalltools/intraday/intraday_segment_backtest.py",
+   "code": 0,
+   "ms": 1640,
+   "first": "usage: intraday_segment_backtest.py [-h] [--codes CODES] [--beg BEG]"
+  },
+  {
+   "file": "smalltools/kline/kline_add_codes.py",
+   "code": 0,
+   "ms": 530,
+   "first": "usage: kline_add_codes.py [-h] [--file FILE] [--dry-run] [--beg BEG]"
+  },
+  {
+   "file": "smalltools/kline/kline_expand_highdiv.py",
+   "code": 0,
+   "ms": 532,
+   "first": "usage: kline_expand_highdiv.py [-h] [--list] [--fetch] [--build]"
+  },
+  {
+   "file": "smalltools/kline/kline_rebuild.py",
+   "code": 0,
+   "ms": 508,
+   "first": "usage: kline_rebuild.py [-h] [--audit] [--codes [CODES ...]] [--all-affected]"
+  },
+  {
+   "file": "smalltools/kline/kline_repair_adj.py",
+   "code": 0,
+   "ms": 511,
+   "first": "usage: kline_repair_adj.py [-h] [--dry] [--min-keep MIN_KEEP]"
+  },
+  {
+   "file": "smalltools/kline/minute_history_fetch.py",
+   "code": 0,
+   "ms": 487,
+   "first": "usage: minute_history_fetch.py [-h] [--days DAYS] [--codes CODES]"
+  },
+  {
+   "file": "smalltools/leader/leader_age.py",
+   "code": 0,
+   "ms": 468,
+   "first": "usage: leader_age.py [-h] --code CODE [--type TYPE] [--upgraded]"
+  },
+  {
+   "file": "smalltools/leader/leader_age_bt.py",
+   "code": 0,
+   "ms": 524,
+   "first": "usage: leader_age_bt.py [-h] [--period PERIOD] [--fwd FWD] [--start START]"
+  },
+  {
+   "file": "smalltools/leader/leader_diffusion_bt.py",
+   "code": 0,
+   "ms": 772,
+   "first": "usage: leader_diffusion_bt.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/leader/leader_priority_bt.py",
+   "code": 0,
+   "ms": 4213,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/live/live_trade_switch.py",
+   "code": 0,
+   "ms": 468,
+   "first": "usage: live_trade_switch.py [-h] [--set [SET ...]] [--off]"
+  },
+  {
+   "file": "smalltools/live/paper_sim.py",
+   "code": 0,
+   "ms": 541,
+   "first": "usage: paper_sim.py [-h] [--tp TP] [--sl SL] [--max-hold MAX_HOLD]"
+  },
+  {
+   "file": "smalltools/live/stop_order.py",
+   "code": 0,
+   "ms": 505,
+   "first": "usage: stop_order.py [-h] [--code CODE] [--push] [--json]"
+  },
+  {
+   "file": "smalltools/live/trading_api.py",
+   "code": 0,
+   "ms": 586,
+   "first": "usage: trading_api.py [-h] [--mode {virtual,paper,live}] [--live] [--describe]"
+  },
+  {
+   "file": "smalltools/loss/loss_diagnose.py",
+   "code": 0,
+   "ms": 1750,
+   "first": "usage: loss_diagnose.py [-h] [--start START] [--end END] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/macro/macro_env_score.py",
+   "code": 0,
+   "ms": 1449,
+   "first": "usage: macro_env_score.py [-h] [--line] [--force]"
+  },
+  {
+   "file": "smalltools/macro/macro_gold_chain.py",
+   "code": 0,
+   "ms": 1518,
+   "first": "usage: macro_gold_chain.py [-h] [--since SINCE] [--force]"
+  },
+  {
+   "file": "smalltools/market/board_ab.py",
+   "code": 0,
+   "ms": 500,
+   "first": "usage: board_ab.py [-h] [--sample SAMPLE] [--top TOP] [--json JSON]"
+  },
+  {
+   "file": "smalltools/market/board_peg_report.py",
+   "code": 0,
+   "ms": 1493,
+   "first": "usage: board_peg_report.py [-h] [--dry] [--kinds KINDS] [--top TOP]"
+  },
+  {
+   "file": "smalltools/market/board_pos_coef_bt.py",
+   "code": 0,
+   "ms": 4399,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/market/build_board_index.py",
+   "code": 0,
+   "ms": 530,
+   "first": "usage: build_board_index.py [-h] [--asof ASOF] [--json]"
+  },
+  {
+   "file": "smalltools/market/index_crash_streak_stats.py",
+   "code": 0,
+   "ms": 536,
+   "first": "usage: index_crash_streak_stats.py [-h] [--drop DROP] [--start START]"
+  },
+  {
+   "file": "smalltools/market/index_market_chart.py",
+   "code": 0,
+   "ms": 1491,
+   "first": "usage: index_market_chart.py [-h] [--days DAYS] [--text]"
+  },
+  {
+   "file": "smalltools/market/index_track.py",
+   "code": 0,
+   "ms": 564,
+   "first": "usage: index_track.py [-h] [--win WIN] [--no-chart]"
+  },
+  {
+   "file": "smalltools/market/market_context.py",
+   "code": 0,
+   "ms": 1464,
+   "first": "usage: market_context.py [-h] [--flow FLOW]"
+  },
+  {
+   "file": "smalltools/market/market_regime.py",
+   "code": 0,
+   "ms": 511,
+   "first": "usage: market_regime.py [-h] [--json]"
+  },
+  {
+   "file": "smalltools/market/market_reversal_live.py",
+   "code": 0,
+   "ms": 522,
+   "first": "usage: market_reversal_live.py [-h] [--asof ASOF] [--out OUT]"
+  },
+  {
+   "file": "smalltools/market/market_reversal_notify.py",
+   "code": 0,
+   "ms": 530,
+   "first": "usage: market_reversal_notify.py [-h] [--asof ASOF] [--check] [--push]"
+  },
+  {
+   "file": "smalltools/market/market_scan.py",
+   "code": 0,
+   "ms": 1537,
+   "first": "usage: market_scan.py [-h] [--once] [--daemon] [--interval INTERVAL] [--force]"
+  },
+  {
+   "file": "smalltools/market/market_snapshot.py",
+   "code": 0,
+   "ms": 1395,
+   "first": "usage: market_snapshot.py [-h] [--pages PAGES] [--skip-snapshot]"
+  },
+  {
+   "file": "smalltools/market/market_support.py",
+   "code": 0,
+   "ms": 514,
+   "first": "usage: market_support.py [-h] [--json]"
+  },
+  {
+   "file": "smalltools/market/national_flow_detail.py",
+   "code": 0,
+   "ms": 1746,
+   "first": "usage: national_flow_detail.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/market/regime_exit_monitor.py",
+   "code": 0,
+   "ms": 558,
+   "first": "usage: regime_exit_monitor.py [-h] [--once] [--json] [--push]"
+  },
+  {
+   "file": "smalltools/news/announce_fetch.py",
+   "code": 0,
+   "ms": 1588,
+   "first": "usage: announce_fetch.py [-h] [--code CODE] [--all] [--max-pages MAX_PAGES]"
+  },
+  {
+   "file": "smalltools/news/daily_intel.py",
+   "code": 0,
+   "ms": 1619,
+   "first": "usage: daily_intel.py [-h] [--slot {auto,pre8,pre9,review}] [--dry]"
+  },
+  {
+   "file": "smalltools/news/macro_sentinel.py",
+   "code": 0,
+   "ms": 1432,
+   "first": "usage: macro_sentinel.py [-h] [--check]"
+  },
+  {
+   "file": "smalltools/news/news_fetch.py",
+   "code": 0,
+   "ms": 1751,
+   "first": "usage: news_fetch.py [-h] [--pilot PILOT] [--all] [--max-pages MAX_PAGES]"
+  },
+  {
+   "file": "smalltools/news/premkt_brief.py",
+   "code": 0,
+   "ms": 508,
+   "first": "usage: premkt_brief.py [-h] [--dry] [--no-archive]"
+  },
+  {
+   "file": "smalltools/nine_turn/nine_turn.py",
+   "code": 0,
+   "ms": 524,
+   "first": "usage: nine_turn.py [-h] [--asof ASOF] [--gate] [--min-td MIN_TD] [--top TOP]"
+  },
+  {
+   "file": "smalltools/nine_turn/nine_turn_market_bt.py",
+   "code": 0,
+   "ms": 518,
+   "first": "usage: nine_turn_market_bt.py [-h] [--start START] [--min-n MIN_N] [--combo]"
+  },
+  {
+   "file": "smalltools/node/control_backtest.py",
+   "code": 0,
+   "ms": 573,
+   "first": "usage: control_backtest.py [-h] [--step STEP] [--start START]"
+  },
+  {
+   "file": "smalltools/node/node_score_weights.py",
+   "code": 0,
+   "ms": 553,
+   "first": "usage: node_score_weights.py [-h] [--src SRC] [--fwd FWD]"
+  },
+  {
+   "file": "smalltools/phase/phase4_bt.py",
+   "code": 0,
+   "ms": 617,
+   "first": "usage: phase4_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/phase/phase_c_tune.py",
+   "code": 0,
+   "ms": 595,
+   "first": "usage: phase_c_tune.py [-h] [--period {short,mid,long}] [--start START]"
+  },
+  {
+   "file": "smalltools/phase/phase_chain_bt.py",
+   "code": 0,
+   "ms": 4234,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/phase/phase_coef_bt.py",
+   "code": 0,
+   "ms": 4115,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/phase/phase_early_attr.py",
+   "code": 0,
+   "ms": 4238,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/phase/phase_factor_bt.py",
+   "code": 0,
+   "ms": 4176,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/phase/phase_gate_bt.py",
+   "code": 0,
+   "ms": 3985,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/phase/phase_loser_mine.py",
+   "code": 0,
+   "ms": 4139,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/phase/phase_tp_sl_bt.py",
+   "code": 0,
+   "ms": 4172,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/pick/pick_accuracy_real.py",
+   "code": 0,
+   "ms": 543,
+   "first": "usage: pick_accuracy_real.py [-h] [--start START] [--end END] [--all-history]"
+  },
+  {
+   "file": "smalltools/pick/pick_alpha_diag.py",
+   "code": 0,
+   "ms": 549,
+   "first": "usage: pick_alpha_diag.py [-h] [--start START] [--end END] [--all] [--out OUT]"
+  },
+  {
+   "file": "smalltools/pick/pick_archive.py",
+   "code": 0,
+   "ms": 1747,
+   "first": "usage: pick_archive.py [-h] {sync,fill,logs,show} ..."
+  },
+  {
+   "file": "smalltools/pick/pick_history.py",
+   "code": 0,
+   "ms": 1859,
+   "first": "usage: pick_history.py [-h] {auto,record,review} ..."
+  },
+  {
+   "file": "smalltools/pick/pick_hit_rate.py",
+   "code": 0,
+   "ms": 575,
+   "first": "usage: pick_hit_rate.py [-h] [--start START] [--end END] [--only ONLY]"
+  },
+  {
+   "file": "smalltools/pick/pick_journal.py",
+   "code": 0,
+   "ms": 529,
+   "first": "usage: pick_journal.py [-h] {add,list,review,quality,refine} ..."
+  },
+  {
+   "file": "smalltools/pick/pick_quality_gate.py",
+   "code": 0,
+   "ms": 577,
+   "first": "usage: pick_quality_gate.py [-h] [--start START] [--end END] [--split SPLIT]"
+  },
+  {
+   "file": "smalltools/pick/week_pick_bt.py",
+   "code": 0,
+   "ms": 519,
+   "first": "usage: week_pick_bt.py [-h] [--days DAYS] [--json]"
+  },
+  {
+   "file": "smalltools/publish_candidates.py",
+   "code": 0,
+   "ms": 2030,
+   "first": "usage: publish_candidates.py [-h] [--once] [--daemon] [--interval INTERVAL]"
+  },
+  {
+   "file": "smalltools/push/push_bundle.py",
+   "code": 0,
+   "ms": 527,
+   "first": "usage: push_bundle.py [-h] [--upload]"
+  },
+  {
+   "file": "smalltools/push/push_drill.py",
+   "code": 0,
+   "ms": 475,
+   "first": "usage: push_drill.py [-h] [--dry] [--push] [--no-round]"
+  },
+  {
+   "file": "smalltools/push/push_holdings.py",
+   "code": 0,
+   "ms": 2395,
+   "first": "usage: push_holdings.py [-h] [--dry]"
+  },
+  {
+   "file": "smalltools/push/push_qq.py",
+   "code": 0,
+   "ms": 1963,
+   "first": "usage: push_qq.py [-h] [--title TITLE] [--content CONTENT] [--file FILE]"
+  },
+  {
+   "file": "smalltools/push/push_replay.py",
+   "code": 0,
+   "ms": 1778,
+   "first": "usage: push_replay.py [-h] [--days DAYS] [--push] [--skip-chart]"
+  },
+  {
+   "file": "smalltools/push/push_text_cli.py",
+   "code": 0,
+   "ms": 1771,
+   "first": "usage: push_text_cli.py [-h] [--title TITLE] [--content CONTENT] [--file FILE]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_dat_import.py",
+   "code": 0,
+   "ms": 544,
+   "first": "usage: qmt_dat_import.py [-h] [--probe PROBE] [--codes CODES] [--all]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_demo_flow.py",
+   "code": 0,
+   "ms": 643,
+   "first": "usage: qmt_demo_flow.py [-h] [--wait WAIT] [--keep]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_fills_apply.py",
+   "code": 0,
+   "ms": 581,
+   "first": "usage: qmt_fills_apply.py [-h] [--dry] [--selftest]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_history_sync.py",
+   "code": 0,
+   "ms": 776,
+   "first": "usage: qmt_history_sync.py [-h] [--request] [--all] [--status] [--promote]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_import.py",
+   "code": 0,
+   "ms": 1172,
+   "first": "usage: qmt_import.py [-h] [--codes CODES] [--codes-file CODES_FILE]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_inner_config.py",
+   "code": 0,
+   "ms": 1382,
+   "first": "usage: qmt_inner_config.py [-h] [--set [SET ...]]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_live.py",
+   "code": 0,
+   "ms": 1486,
+   "first": "usage: qmt_live.py [-h] [--sync] [--merge] [--show] [--selftest]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_pool_export.py",
+   "code": 0,
+   "ms": 1457,
+   "first": "usage: qmt_pool_export.py [-h] [--include-midcap] [--include-all]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_sim_audit.py",
+   "code": 0,
+   "ms": 1445,
+   "first": "=== QMT 模拟盘对账 ==="
+  },
+  {
+   "file": "smalltools/qmt/qmt_sim_positions.py",
+   "code": 0,
+   "ms": 1753,
+   "first": "usage: qmt_sim_positions.py [-h] [--rebuild]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_sim_to_view.py",
+   "code": 0,
+   "ms": 1518,
+   "first": "usage: qmt_sim_to_view.py [-h] [--dry] [--no-push]"
+  },
+  {
+   "file": "smalltools/qmt/qmt_status.py",
+   "code": 0,
+   "ms": 1287,
+   "first": "usage: qmt_status.py [-h] [--json]"
+  },
+  {
+   "file": "smalltools/regime/regime_coef_bt.py",
+   "code": 0,
+   "ms": 5345,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/regime/regime_exit_board_exp.py",
+   "code": 0,
+   "ms": 1604,
+   "first": "usage: regime_exit_board_exp.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/regime/regime_exit_bt.py",
+   "code": 0,
+   "ms": 1304,
+   "first": "usage: regime_exit_bt.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/report/case_study.py",
+   "code": 0,
+   "ms": 3394,
+   "first": "usage: case_study.py [-h] [--limit LIMIT] [--min-n MIN_N] [--top TOP]"
+  },
+  {
+   "file": "smalltools/report/d5_isolation.py",
+   "code": 0,
+   "ms": 4232,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/report/hindsight_report.py",
+   "code": 0,
+   "ms": 2202,
+   "first": "usage: hindsight_report.py [-h] [--quarter QUARTER]"
+  },
+  {
+   "file": "smalltools/report/ledger_bucket_calib.py",
+   "code": 0,
+   "ms": 816,
+   "first": "usage: ledger_bucket_calib.py [-h] [--min-days MIN_DAYS] [--min-n MIN_N]"
+  },
+  {
+   "file": "smalltools/report/nodes_exec_report.py",
+   "code": 0,
+   "ms": 3649,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/report/refit_experiment.py",
+   "code": 0,
+   "ms": 1867,
+   "first": "usage: refit_experiment.py [-h] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/report/six_month_review.py",
+   "code": 0,
+   "ms": 2058,
+   "first": "usage: six_month_review.py [-h] [--start START] [--end END] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/report/weekly_refit.py",
+   "code": 0,
+   "ms": 677,
+   "first": "usage: weekly_refit.py [-h] [--dry] [--months MONTHS] [--no-notify]"
+  },
+  {
+   "file": "smalltools/report/wf_2008_report.py",
+   "code": 0,
+   "ms": 745,
+   "first": "usage: wf_2008_report.py [-h] [--wait] [--push] [--max-wait-min MAX_WAIT_MIN]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_ambush.py",
+   "code": 0,
+   "ms": 803,
+   "first": "usage: resonance_ambush.py [-h] [--max-codes MAX_CODES] [--quiet]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_config.py",
+   "code": 0,
+   "ms": 694,
+   "first": "usage: resonance_config.py [-h] [--set [SET ...]]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_dedupe_ab.py",
+   "code": 0,
+   "ms": 702,
+   "first": "usage: resonance_dedupe_ab.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_executor.py",
+   "code": 0,
+   "ms": 632,
+   "first": "usage: resonance_executor.py [-h] [--mode MODE] [--dry] [--check] [--sell]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_order.py",
+   "code": 0,
+   "ms": 523,
+   "first": "usage: resonance_order.py [-h] [--price PRICE] [--hm HM] [--strength STRENGTH]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_order_bt.py",
+   "code": 0,
+   "ms": 532,
+   "first": "usage: resonance_order_bt.py [-h] [--start START] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_pipeline_bt.py",
+   "code": 0,
+   "ms": 4339,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/resonance/resonance_pnl_method.py",
+   "code": 0,
+   "ms": 518,
+   "first": "usage: resonance_pnl_method.py [-h] [--max-hold MAX_HOLD] [code]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_pool.py",
+   "code": 0,
+   "ms": 499,
+   "first": "usage: resonance_pool.py [-h] [--limit LIMIT]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_quality.py",
+   "code": 0,
+   "ms": 500,
+   "first": "usage: resonance_quality.py [-h] [code]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_range.py",
+   "code": 0,
+   "ms": 492,
+   "first": "usage: resonance_range.py [-h] [--idx IDX] [--strength STRENGTH] [code]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_short_bt.py",
+   "code": 0,
+   "ms": 529,
+   "first": "usage: resonance_short_bt.py [-h] [--start START] [--max-hold MAX_HOLD]"
+  },
+  {
+   "file": "smalltools/resonance/resonance_trend_filter_ab.py",
+   "code": 0,
+   "ms": 546,
+   "first": "usage: resonance_trend_filter_ab.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/review/patrol_recent.py",
+   "code": 0,
+   "ms": 490,
+   "first": "usage: patrol_recent.py [-h] [--days DAYS] [--all] [--push] [--json JSON]"
+  },
+  {
+   "file": "smalltools/review/review_backtest.py",
+   "code": 0,
+   "ms": 609,
+   "first": "usage: review_backtest.py [-h] [--mode {turn,exempt,reverse}] [--limit LIMIT]"
+  },
+  {
+   "file": "smalltools/review/review_bundle.py",
+   "code": 0,
+   "ms": 587,
+   "first": "usage: review_bundle.py [-h] [--keys KEYS] [--days DAYS] [--with-ambush]"
+  },
+  {
+   "file": "smalltools/review/review_tools.py",
+   "code": 0,
+   "ms": 1595,
+   "first": "usage: review_tools.py [-h] [--days DAYS] [--universe {etf,hot_sector}]"
+  },
+  {
+   "file": "smalltools/screen/auction.py",
+   "code": 0,
+   "ms": 525,
+   "first": "usage: auction.py [-h] [--codes CODES] [--live] [--bt] [--probe] [--gate]"
+  },
+  {
+   "file": "smalltools/screen/auction_leader.py",
+   "code": 0,
+   "ms": 562,
+   "first": "usage: auction_leader.py [-h] [--preview] [--direct] [--offline] [--asof ASOF]"
+  },
+  {
+   "file": "smalltools/screen/big_yang_low_pos.py",
+   "code": 0,
+   "ms": 619,
+   "first": "usage: big_yang_low_pos.py [-h] [--start START] [--etf] [--scan] [--asof ASOF]"
+  },
+  {
+   "file": "smalltools/screen/candidate_resonance_filter.py",
+   "code": 0,
+   "ms": 489,
+   "first": "usage: candidate_resonance_filter.py [-h] [--file FILE]"
+  },
+  {
+   "file": "smalltools/screen/daily_active_pool.py",
+   "code": 0,
+   "ms": 1470,
+   "first": "usage: daily_active_pool.py [-h] [--fetch-candidates] [--json]"
+  },
+  {
+   "file": "smalltools/screen/etf_buy.py",
+   "code": 0,
+   "ms": 1510,
+   "first": "usage: etf_buy.py [-h] [--fetch-only] [--live] [--codes CODES] [--no-gate]"
+  },
+  {
+   "file": "smalltools/screen/etf_holdings.py",
+   "code": 0,
+   "ms": 1563,
+   "first": "usage: etf_holdings.py [-h] [--no-kline] [--low-buy LOW_BUY]"
+  },
+  {
+   "file": "smalltools/screen/hot_focus.py",
+   "code": 0,
+   "ms": 502,
+   "first": "usage: hot_focus.py [-h] [--theme THEME] [--reason REASON] [--until UNTIL]"
+  },
+  {
+   "file": "smalltools/screen/hot_stock_pool.py",
+   "code": 0,
+   "ms": 526,
+   "first": "usage: hot_stock_pool.py [-h] [--sync] [--recent N] [--stat] [--days DAYS]"
+  },
+  {
+   "file": "smalltools/screen/kc_dump_sector.py",
+   "code": 0,
+   "ms": 527,
+   "first": "usage: kc_dump_sector.py [-h] [--thr THR] [--dd DD] [--gap GAP]"
+  },
+  {
+   "file": "smalltools/screen/launch_signal.py",
+   "code": 0,
+   "ms": 648,
+   "first": "usage: launch_signal.py [-h] [--scan] [--backtest] [--sweep] [--top TOP]"
+  },
+  {
+   "file": "smalltools/screen/pool_maintain.py",
+   "code": 0,
+   "ms": 1534,
+   "first": "usage: pool_maintain.py [-h] [--purge] [--commit] [--fill] [--all]"
+  },
+  {
+   "file": "smalltools/screen/pullback_strategy.py",
+   "code": 0,
+   "ms": 1815,
+   "first": "usage: pullback_strategy.py [-h] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/screen/quant_positions.py",
+   "code": 0,
+   "ms": 551,
+   "first": "usage: quant_positions.py [-h] [--scan] [--settle] [--status]"
+  },
+  {
+   "file": "smalltools/screen/rotation_engine.py",
+   "code": 0,
+   "ms": 541,
+   "first": "usage: rotation_engine.py [-h] [--asof ASOF] [--window WINDOW]"
+  },
+  {
+   "file": "smalltools/screen/shrink_smallcap.py",
+   "code": 0,
+   "ms": 1758,
+   "first": "usage: shrink_smallcap.py [-h] [--asof ASOF] [--json] [--publish]"
+  },
+  {
+   "file": "smalltools/screen/small_pool_trim.py",
+   "code": 0,
+   "ms": 519,
+   "first": "usage: small_pool_trim.py [-h] [--top TOP] [--min-turnover MIN_TURNOVER]"
+  },
+  {
+   "file": "smalltools/screen/strategy_router.py",
+   "code": 0,
+   "ms": 523,
+   "first": "usage: strategy_router.py [-h] [codes ...]"
+  },
+  {
+   "file": "smalltools/screen/tail_ultra.py",
+   "code": 0,
+   "ms": 501,
+   "first": "usage: tail_ultra.py [-h] [--loose] [--scan SCAN] [--asof ASOF] [--json JSON]"
+  },
+  {
+   "file": "smalltools/screen/theme_scan.py",
+   "code": 0,
+   "ms": 557,
+   "first": "usage: theme_scan.py [-h] [--min-run MIN_RUN]"
+  },
+  {
+   "file": "smalltools/screen/winrate_gate.py",
+   "code": "TIMEOUT",
+   "ms": 6068,
+   "first": ""
+  },
+  {
+   "file": "smalltools/sector/sector_crash_rotation.py",
+   "code": 0,
+   "ms": 2331,
+   "first": "usage: sector_crash_rotation.py [-h] [--start START] [--thr THR]"
+  },
+  {
+   "file": "smalltools/sector/sector_cycle_probe.py",
+   "code": 0,
+   "ms": 799,
+   "first": "usage: sector_cycle_probe.py [-h] [--w W] [--min-bars MIN_BARS] [--step STEP]"
+  },
+  {
+   "file": "smalltools/sector/sector_flow_reverse.py",
+   "code": 0,
+   "ms": 1816,
+   "first": "usage: sector_flow_reverse.py [-h] [--fwd {1,5,10,20}] [--pct PCT]"
+  },
+  {
+   "file": "smalltools/sector/sector_flow_strength.py",
+   "code": 0,
+   "ms": 1534,
+   "first": "usage: sector_flow_strength.py [-h] [--fetch] [--kind {t2,t3,all}]"
+  },
+  {
+   "file": "smalltools/sector/sector_fundflow.py",
+   "code": 0,
+   "ms": 1472,
+   "first": "usage: sector_fundflow.py [-h] [--names NAMES]"
+  },
+  {
+   "file": "smalltools/sector/sector_quote.py",
+   "code": 0,
+   "ms": 1478,
+   "first": "usage: sector_quote.py [-h] [--codes CODES] [--kw KW]"
+  },
+  {
+   "file": "smalltools/sector/sector_season.py",
+   "code": 0,
+   "ms": 537,
+   "first": "usage: sector_season.py [-h] [--years YEARS] [--div] [--doc]"
+  },
+  {
+   "file": "smalltools/securities/national_flow.py",
+   "code": 0,
+   "ms": 1543,
+   "first": "usage: national_flow.py [-h] [--build] [--codes CODES] [--no-resume] [--show]"
+  },
+  {
+   "file": "smalltools/signals/atr_adaptive_tp.py",
+   "code": 0,
+   "ms": 603,
+   "first": "usage: atr_adaptive_tp.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/signals/chip_dist.py",
+   "code": 0,
+   "ms": 562,
+   "first": "usage: chip_dist.py [-h] [--code CODE] [--all] [--window WINDOW]"
+  },
+  {
+   "file": "smalltools/signals/cost_ma.py",
+   "code": "TIMEOUT",
+   "ms": 6538,
+   "first": ""
+  },
+  {
+   "file": "smalltools/signals/div_fin_ratio.py",
+   "code": 0,
+   "ms": 524,
+   "first": "usage: div_fin_ratio.py [-h] [--refresh] [--check] [--codes CODES]"
+  },
+  {
+   "file": "smalltools/signals/engulf_bull.py",
+   "code": 0,
+   "ms": 518,
+   "first": "usage: engulf_bull.py [-h] [--asof ASOF] [--vol-ratio VOL_RATIO] [--bt]"
+  },
+  {
+   "file": "smalltools/signals/gsp_diffusion.py",
+   "code": 0,
+   "ms": 528,
+   "first": "usage: gsp_diffusion.py [-h] [--all] [--board BOARD] [--save]"
+  },
+  {
+   "file": "smalltools/signals/main_force.py",
+   "code": 0,
+   "ms": 502,
+   "first": "usage: main_force.py [-h] [--top TOP] [codes ...]"
+  },
+  {
+   "file": "smalltools/signals/nshape_break.py",
+   "code": 0,
+   "ms": 802,
+   "first": "usage: nshape_break.py [-h] [--step STEP] [--min-bars MIN_BARS] [--look LOOK]"
+  },
+  {
+   "file": "smalltools/signals/oversold_alert.py",
+   "code": 0,
+   "ms": 547,
+   "first": "usage: oversold_alert.py [-h] [--asof ASOF] [--top TOP] [--json]"
+  },
+  {
+   "file": "smalltools/signals/reversal_patterns.py",
+   "code": 0,
+   "ms": 556,
+   "first": "usage: reversal_patterns.py [-h] [--asof ASOF] [--top TOP] [--json]"
+  },
+  {
+   "file": "smalltools/signals/signal_bonus_bt.py",
+   "code": 0,
+   "ms": 3944,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/signals/signal_ledger.py",
+   "code": 0,
+   "ms": 524,
+   "first": "usage: signal_ledger.py [-h] [--type TYPE] [--code CODE] [--name NAME]"
+  },
+  {
+   "file": "smalltools/signals/signal_list_bt.py",
+   "code": 0,
+   "ms": 563,
+   "first": "usage: signal_list_bt.py [-h] [--radar RADAR] [--tech TECH] [--topk TOPK]"
+  },
+  {
+   "file": "smalltools/signals/style_cluster.py",
+   "code": 0,
+   "ms": 557,
+   "first": "usage: style_cluster.py [-h] [--max-codes MAX_CODES] [--k K]"
+  },
+  {
+   "file": "smalltools/signals/style_profile.py",
+   "code": 0,
+   "ms": 646,
+   "first": "usage: style_profile.py [-h] [--fit FIT] [--show] [--match MATCH]"
+  },
+  {
+   "file": "smalltools/signals/vp_pipeline.py",
+   "code": 0,
+   "ms": 522,
+   "first": "usage: vp_pipeline.py [-h] --code CODE"
+  },
+  {
+   "file": "smalltools/stats/limit_stats.py",
+   "code": 0,
+   "ms": 522,
+   "first": "usage: limit_stats.py [-h] [--build] [--sweep]"
+  },
+  {
+   "file": "smalltools/stats/param_stats.py",
+   "code": 0,
+   "ms": 512,
+   "first": "usage: param_stats.py [-h] [--json] [--start START] [--end END] [--out OUT]"
+  },
+  {
+   "file": "smalltools/stats/state3_ab_bt.py",
+   "code": 0,
+   "ms": 4206,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/stats/state3_attr.py",
+   "code": 0,
+   "ms": 4119,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/stats/war_oil_rate_stats.py",
+   "code": 0,
+   "ms": 542,
+   "first": "usage: war_oil_rate_stats.py [-h] [--write]"
+  },
+  {
+   "file": "smalltools/stock/stock_archetype.py",
+   "code": 0,
+   "ms": 556,
+   "first": "usage: stock_archetype.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/stock/stock_fundflow.py",
+   "code": 0,
+   "ms": 1455,
+   "first": "usage: stock_fundflow.py [-h] [--top TOP] [codes ...]"
+  },
+  {
+   "file": "smalltools/swing/swing_signal_bt.py",
+   "code": 0,
+   "ms": 531,
+   "first": "usage: swing_signal_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/t/dynamic_sell.py",
+   "code": 0,
+   "ms": 494,
+   "first": "usage: dynamic_sell.py [-h] {plan,demo} ..."
+  },
+  {
+   "file": "smalltools/t/t_decision.py",
+   "code": 0,
+   "ms": 493,
+   "first": "usage: t_decision.py [-h] [--selftest] [--validate] [--start START]"
+  },
+  {
+   "file": "smalltools/t/t_intraday_bt.py",
+   "code": 0,
+   "ms": 508,
+   "first": "usage: t_intraday_bt.py [-h] [--batch] [--demo] [--k K] [codes ...]"
+  },
+  {
+   "file": "smalltools/t/t_intraday_stats.py",
+   "code": 0,
+   "ms": 1420,
+   "first": "usage: t_intraday_stats.py [-h] [--n N] [--recover RECOVER] [--market] code"
+  },
+  {
+   "file": "smalltools/t/t_ledger.py",
+   "code": 0,
+   "ms": 559,
+   "first": "usage: t_ledger.py [-h] [--date DATE] [--time TIME] [--note NOTE]"
+  },
+  {
+   "file": "smalltools/t/t_overlay_bt.py",
+   "code": 0,
+   "ms": 499,
+   "first": "usage: t_overlay_bt.py [-h] [--all] [codes ...]"
+  },
+  {
+   "file": "smalltools/t/t_plan_text.py",
+   "code": 0,
+   "ms": 544,
+   "first": "usage: t_plan_text.py [-h] [--next] [--file FILE] [--only-enough]"
+  },
+  {
+   "file": "smalltools/t/t_position.py",
+   "code": 0,
+   "ms": 593,
+   "first": "usage: t_position.py [-h] [--label LABEL] [codes ...]"
+  },
+  {
+   "file": "smalltools/t/t_position_gate_bt.py",
+   "code": 0,
+   "ms": 578,
+   "first": "usage: t_position_gate_bt.py [-h] [--step STEP] [--holds HOLDS]"
+  },
+  {
+   "file": "smalltools/t/t_range.py",
+   "code": 0,
+   "ms": 517,
+   "first": "usage: t_range.py [-h] [--lookback LOOKBACK] [--save] [--open OPEN]"
+  },
+  {
+   "file": "smalltools/t/t_range_audit.py",
+   "code": 0,
+   "ms": 482,
+   "first": "usage: t_range_audit.py [-h] [--step STEP] [--start START] [--limit LIMIT]"
+  },
+  {
+   "file": "smalltools/t/t_replay_bt.py",
+   "code": 0,
+   "ms": 516,
+   "first": "usage: t_replay_bt.py [-h] [--step STEP] [--holds HOLDS] [--min-bars MIN_BARS]"
+  },
+  {
+   "file": "smalltools/t/t_scale_grid.py",
+   "code": 0,
+   "ms": 3406,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/t/t_sim_bt.py",
+   "code": 0,
+   "ms": 514,
+   "first": "usage: t_sim_bt.py [-h] [--code CODE] [--start START] [--entry ENTRY]"
+  },
+  {
+   "file": "smalltools/t/t_trade_backtest.py",
+   "code": 0,
+   "ms": 3715,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/t/t_trade_usecase.py",
+   "code": 0,
+   "ms": 3614,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/tech/tech_lowpos_bt.py",
+   "code": 0,
+   "ms": 568,
+   "first": "usage: tech_lowpos_bt.py [-h] [--start START] [--step STEP]"
+  },
+  {
+   "file": "smalltools/tech/tech_signal_bt.py",
+   "code": 0,
+   "ms": 529,
+   "first": "usage: tech_signal_bt.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/tech/tech_signal_pos.py",
+   "code": 0,
+   "ms": 546,
+   "first": "usage: tech_signal_pos.py [-h] [--start START] [--step STEP] [--window WINDOW]"
+  },
+  {
+   "file": "smalltools/term/long_chain_ab.py",
+   "code": 0,
+   "ms": 504,
+   "first": "usage: long_chain_ab.py [-h] [--start START] [--end END] [--fwd FWD] [--k K]"
+  },
+  {
+   "file": "smalltools/term/long_cycle_pos_bt.py",
+   "code": 0,
+   "ms": 574,
+   "first": "usage: long_cycle_pos_bt.py [-h] [--start START] [--end END] [--step STEP]"
+  },
+  {
+   "file": "smalltools/term/mid_select_bt.py",
+   "code": 0,
+   "ms": 526,
+   "first": "usage: mid_select_bt.py [-h] [--start START] [--end END] [--step STEP] [--k K]"
+  },
+  {
+   "file": "smalltools/term/mid_six_screen_bt.py",
+   "code": 0,
+   "ms": 525,
+   "first": "usage: mid_six_screen_bt.py [-h] [--run] [--report] [--start START]"
+  },
+  {
+   "file": "smalltools/tools/agent_score_validate.py",
+   "code": 0,
+   "ms": 1929,
+   "first": "usage: agent_score_validate.py [-h] [--fwd FWD] [--min-n MIN_N]"
+  },
+  {
+   "file": "smalltools/tools/amp_regime_stats.py",
+   "code": 0,
+   "ms": 520,
+   "first": "usage: amp_regime_stats.py [-h] [--start START] [--step STEP] [--limit LIMIT]"
+  },
+  {
+   "file": "smalltools/tools/arch/dag_vs_phase_stats.py",
+   "code": 0,
+   "ms": 569,
+   "first": "usage: dag_vs_phase_stats.py [-h] [--fwd FWD]"
+  },
+  {
+   "file": "smalltools/tools/cost_floor.py",
+   "code": "TIMEOUT",
+   "ms": 6314,
+   "first": ""
+  },
+  {
+   "file": "smalltools/tools/data/add_kline_codes.py",
+   "code": 0,
+   "ms": 1934,
+   "first": "usage: add_kline_codes.py [-h] [--from-watch] [--from-holdings] [--dry]"
+  },
+  {
+   "file": "smalltools/tools/data/add_rotation_sectors.py",
+   "code": 0,
+   "ms": 1843,
+   "first": "usage: add_rotation_sectors.py [-h] [--dry-run]"
+  },
+  {
+   "file": "smalltools/tools/data/div_market.py",
+   "code": 0,
+   "ms": 562,
+   "first": "usage: div_market.py [-h] [--refresh] [--check] [--force]"
+  },
+  {
+   "file": "smalltools/tools/data/hot_sector_pool.py",
+   "code": 0,
+   "ms": 748,
+   "first": "usage: hot_sector_pool.py [-h] [--top TOP] [--no-activity]"
+  },
+  {
+   "file": "smalltools/tools/data/hot_universe.py",
+   "code": 0,
+   "ms": 1155,
+   "first": "usage: hot_universe.py [-h] [--days DAYS] [--include-pool] [--anchor ANCHOR]"
+  },
+  {
+   "file": "smalltools/tools/data/industry_leader_map.py",
+   "code": 0,
+   "ms": 1671,
+   "first": "usage: industry_leader_map.py [-h] [--top TOP]"
+  },
+  {
+   "file": "smalltools/tools/data/kline_sanitize.py",
+   "code": 0,
+   "ms": 1553,
+   "first": "usage: kline_sanitize.py [-h] [--check] [--fix] [--apply] [--top TOP]"
+  },
+  {
+   "file": "smalltools/tools/data/open_lock_leader.py",
+   "code": 0,
+   "ms": 1803,
+   "first": "usage: open_lock_leader.py [-h] [--date DATE] [--open-lock OPEN_LOCK]"
+  },
+  {
+   "file": "smalltools/tools/defensive_nav_batch.py",
+   "code": 0,
+   "ms": 1732,
+   "first": "usage: defensive_nav_batch.py [-h] [--index INDEX]"
+  },
+  {
+   "file": "smalltools/tools/exe_monkey.py",
+   "code": 0,
+   "ms": 1335,
+   "first": "usage: exe_monkey.py [-h] [--exe EXE] [--clicks CLICKS] [--seed SEED]"
+  },
+  {
+   "file": "smalltools/tools/idea_scan.py",
+   "code": 0,
+   "ms": 2824,
+   "first": "usage: idea_scan.py [-h] [--months MONTHS] [--periods PERIODS]"
+  },
+  {
+   "file": "smalltools/tools/market_regime_stats.py",
+   "code": 0,
+   "ms": 1317,
+   "first": "usage: market_regime_stats.py [-h] [--holiday] [--div]"
+  },
+  {
+   "file": "smalltools/tools/national_flow_event.py",
+   "code": 0,
+   "ms": 1324,
+   "first": "usage: national_flow_event.py [-h] [--gap GAP] [--tag TAG] [--pool POOL]"
+  },
+  {
+   "file": "smalltools/tools/national_team_cost.py",
+   "code": 0,
+   "ms": 1478,
+   "first": "usage: national_team_cost.py [-h] [--no-fetch] [--windows WINDOWS] [--json]"
+  },
+  {
+   "file": "smalltools/tools/params_by_stake.py",
+   "code": 0,
+   "ms": 775,
+   "first": "usage: params_by_stake.py [-h] [--build] [--merge-live] [--show]"
+  },
+  {
+   "file": "smalltools/tools/phase_migration_map.py",
+   "code": 0,
+   "ms": 666,
+   "first": "usage: phase_migration_map.py [-h] [--md MD] [--audit]"
+  },
+  {
+   "file": "smalltools/tools/pick_attribution.py",
+   "code": 0,
+   "ms": 595,
+   "first": "usage: pick_attribution.py [-h] [--days DAYS] [--top TOP] [--json JSON]"
+  },
+  {
+   "file": "smalltools/tools/publish_close_round.py",
+   "code": 0,
+   "ms": 1964,
+   "first": "usage: publish_close_round.py [-h] [--file FILE] [--dry] [--force] [--no-pos]"
+  },
+  {
+   "file": "smalltools/tools/refer_docs_watch.py",
+   "code": 0,
+   "ms": 595,
+   "first": "usage: refer_docs_watch.py [-h] [--mark FILE] [--list]"
+  },
+  {
+   "file": "smalltools/tools/sector_flow_stats.py",
+   "code": 0,
+   "ms": 597,
+   "first": "usage: sector_flow_stats.py [-h] [--min-days MIN_DAYS] [--sectors SECTORS]"
+  },
+  {
+   "file": "smalltools/tools/sync_board_index.py",
+   "code": 0,
+   "ms": 576,
+   "first": "usage: sync_board_index.py [-h] [--check]"
+  },
+  {
+   "file": "smalltools/tools/tdx_import.py",
+   "code": 0,
+   "ms": 563,
+   "first": "usage: tdx_import.py [-h] [--dir DIR] [--period {1,5,60}] [--codes CODES]"
+  },
+  {
+   "file": "smalltools/tools/two_engine_diff.py",
+   "code": 0,
+   "ms": 568,
+   "first": "usage: two_engine_diff.py [-h] [--dag DAG] [--st ST] [--json JSON] [--tech]"
+  },
+  {
+   "file": "smalltools/tools/verify/audit_leaders.py",
+   "code": 0,
+   "ms": 1603,
+   "first": "usage: audit_leaders.py [-h] [--apply]"
+  },
+  {
+   "file": "smalltools/tools/verify/inspect_market_db.py",
+   "code": 0,
+   "ms": 537,
+   "first": "usage: inspect_market_db.py [-h] [--path PATH] [--full]"
+  },
+  {
+   "file": "smalltools/tools/verify/run_all_scripts.py",
+   "code": 0,
+   "ms": 575,
+   "first": "usage: run_all_scripts.py [-h] [--workers WORKERS] [--timeout TIMEOUT]"
+  },
+  {
+   "file": "smalltools/tools/verify/verify_market_db.py",
+   "code": 0,
+   "ms": 575,
+   "first": "usage: verify_market_db.py [-h] [--db DB]"
+  },
+  {
+   "file": "smalltools/tools/verify/xml_sync_audit.py",
+   "code": 0,
+   "ms": 531,
+   "first": "usage: xml_sync_audit.py [-h] [--only-missing]"
+  },
+  {
+   "file": "smalltools/tools/vpaper.py",
+   "code": 0,
+   "ms": 633,
+   "first": "usage: vpaper.py [-h] [--list] [--contract] [--status] [--quote QUOTE]"
+  },
+  {
+   "file": "smalltools/tools/xml_node_doc.py",
+   "code": 0,
+   "ms": 538,
+   "first": "usage: xml_node_doc.py [-h] [--print]"
+  },
+  {
+   "file": "smalltools/trace/phase_trace.py",
+   "code": 0,
+   "ms": 2425,
+   "first": "usage: phase_trace.py [-h] [--phase] [--lock] [--traj] [--code CODE]"
+  },
+  {
+   "file": "smalltools/trade/trade_gateway.py",
+   "code": 0,
+   "ms": 505,
+   "first": "usage: trade_gateway.py [-h] [--check] [--paper-demo] [--positions]"
+  },
+  {
+   "file": "smalltools/trade/trade_guard.py",
+   "code": 0,
+   "ms": 515,
+   "first": "usage: trade_guard.py [-h] [--get] [--set [k=v ...]] [--reset]"
+  },
+  {
+   "file": "smalltools/trade/trade_workbench.py",
+   "code": 0,
+   "ms": 3456,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/trend/trend_pattern_signal_bt.py",
+   "code": 0,
+   "ms": 564,
+   "first": "usage: trend_pattern_signal_bt.py [-h] [--max-codes MAX_CODES] [--step STEP]"
+  },
+  {
+   "file": "smalltools/trend/wave_allow_ab.py",
+   "code": 0,
+   "ms": 582,
+   "first": "usage: wave_allow_ab.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/trend/wave_closed_loop_bt.py",
+   "code": 0,
+   "ms": 589,
+   "first": "usage: wave_closed_loop_bt.py [-h] [--all] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/trend/wave_combo_bt.py",
+   "code": 0,
+   "ms": 606,
+   "first": "usage: wave_combo_bt.py [-h] [--limit LIMIT] [--min-sig MIN_SIG]"
+  },
+  {
+   "file": "smalltools/trend/wave_e2e_bt.py",
+   "code": 0,
+   "ms": 599,
+   "first": "usage: wave_e2e_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/trend/wave_entry_mode_bt.py",
+   "code": 0,
+   "ms": 600,
+   "first": "usage: wave_entry_mode_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/trend/wave_fill_rate_bt.py",
+   "code": 0,
+   "ms": 620,
+   "first": "usage: wave_fill_rate_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/trend/wave_filter_multidim.py",
+   "code": 0,
+   "ms": 621,
+   "first": "usage: wave_filter_multidim.py [-h]"
+  },
+  {
+   "file": "smalltools/trend/wave_grid_opt.py",
+   "code": 0,
+   "ms": 618,
+   "first": "usage: wave_grid_opt.py [-h] [--max-codes MAX_CODES] [--min-n MIN_N]"
+  },
+  {
+   "file": "smalltools/trend/wave_history_stats.py",
+   "code": 0,
+   "ms": 599,
+   "first": "usage: wave_history_stats.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/trend/wave_priority_bt.py",
+   "code": 0,
+   "ms": 597,
+   "first": "usage: wave_priority_bt.py [-h] [--max-codes MAX_CODES]"
+  },
+  {
+   "file": "smalltools/unwind/unwind_sim_bt.py",
+   "code": 0,
+   "ms": 538,
+   "first": "usage: unwind_sim_bt.py [-h] [--code CODE] [--days DAYS] [--cap-adds CAP_ADDS]"
+  },
+  {
+   "file": "smalltools/util/calendar_season.py",
+   "code": 0,
+   "ms": 540,
+   "first": "usage: calendar_season.py [-h] [--backtest] [--years YEARS] [--dip DIP]"
+  },
+  {
+   "file": "smalltools/util/export_params.py",
+   "code": 0,
+   "ms": 1766,
+   "first": "usage: export_params.py [-h] [--out OUT] [--fit-cache]"
+  },
+  {
+   "file": "smalltools/util/filter_compare.py",
+   "code": 0,
+   "ms": 1715,
+   "first": "usage: filter_compare.py [-h] [--start START] [--end END] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/util/maintain_caliber.py",
+   "code": 0,
+   "ms": 511,
+   "first": "usage: maintain_caliber.py [-h] [--start START] [--limit LIMIT] [--stat]"
+  },
+  {
+   "file": "smalltools/util/secure_files.py",
+   "code": 0,
+   "ms": 524,
+   "first": "usage: secure_files.py [-h] [--lock] [--unlock] [--status]"
+  },
+  {
+   "file": "smalltools/util/useful_cols.py",
+   "code": 0,
+   "ms": 507,
+   "first": "usage: useful_cols.py [-h] [--demo]"
+  },
+  {
+   "file": "smalltools/util/user_vault.py",
+   "code": 0,
+   "ms": 538,
+   "first": "usage: user_vault.py [-h] {show,set,migrate} [section] [value]"
+  },
+  {
+   "file": "smalltools/wave/wave_fractal_bt.py",
+   "code": 0,
+   "ms": 585,
+   "first": "usage: wave_fractal_bt.py [-h] [--limit LIMIT] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/wave/wave_plan_bt.py",
+   "code": 0,
+   "ms": 644,
+   "first": "usage: wave_plan_bt.py [-h] [--limit LIMIT] [--since SINCE]"
+  },
+  {
+   "file": "smalltools/wave/wave_sector_atr_fit.py",
+   "code": 0,
+   "ms": 616,
+   "first": "usage: wave_sector_atr_fit.py [-h] [--min-trades MIN_TRADES]"
+  },
+  {
+   "file": "smalltools/wave/wave_sector_fit.py",
+   "code": 0,
+   "ms": 645,
+   "first": "usage: wave_sector_fit.py [-h] [--min-stocks MIN_STOCKS]"
+  },
+  {
+   "file": "smalltools/wave/wave_system_bt.py",
+   "code": 0,
+   "ms": 610,
+   "first": "usage: wave_system_bt.py [-h] [--limit LIMIT] [--min-sig MIN_SIG]"
+  },
+  {
+   "file": "smalltools/wave/wave_trough_bt.py",
+   "code": 0,
+   "ms": 599,
+   "first": "usage: wave_trough_bt.py [-h] [--limit LIMIT] [--min-sig MIN_SIG]"
+  },
+  {
+   "file": "smalltools/wbo/wbo_ddgate_grid.py",
+   "code": 0,
+   "ms": 748,
+   "first": "usage: wbo_ddgate_grid.py [-h] [--fresh] [--only ONLY]"
+  },
+  {
+   "file": "smalltools/wbo/wbo_short_bt2008.py",
+   "code": 0,
+   "ms": 640,
+   "first": "usage: wbo_short_bt2008.py [-h] [--anchor {month,week}] [--start START]"
+  },
+  {
+   "file": "smalltools/workbench/bypass_lab.py",
+   "code": 0,
+   "ms": 530,
+   "first": "usage: bypass_lab.py [-h] [--days DAYS]"
+  },
+  {
+   "file": "smalltools/workbench/eod_reflect.py",
+   "code": 0,
+   "ms": 541,
+   "first": "usage: eod_reflect.py [-h] [--date DATE] [--push] [--no-llm]"
+  },
+  {
+   "file": "smalltools/workbench/history_dag_run.py",
+   "code": 0,
+   "ms": 3438,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/workbench/morph_chart.py",
+   "code": 0,
+   "ms": 2009,
+   "first": "usage: morph_chart.py [-h] [--rule] [--label LABEL] [--out OUT] [--top TOP]"
+  },
+  {
+   "file": "smalltools/workbench/pipeline_visualizer.py",
+   "code": 0,
+   "ms": 800,
+   "first": "usage: pipeline_visualizer [-h] [-o OUTPUT] [--format FORMAT] [--title TITLE]"
+  },
+  {
+   "file": "smalltools/workbench/quad_refresh.py",
+   "code": 0,
+   "ms": 520,
+   "first": "usage: quad_refresh.py [-h] [--types TYPES] [--asof ASOF] [--common]"
+  },
+  {
+   "file": "smalltools/workbench/self_review.py",
+   "code": 0,
+   "ms": 3210,
+   "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
+  },
+  {
+   "file": "smalltools/workbench/tune2.py",
+   "code": 0,
+   "ms": 1684,
+   "first": "usage: tune2.py [-h] [--months MONTHS] [--min-n MIN_N] [--target-wr TARGET_WR]"
+  },
+  {
+   "file": "smalltools/workbench/tune_filters.py",
+   "code": 0,
+   "ms": 1525,
+   "first": "usage: tune_filters.py [-h] [--start START] [--end END] [--months MONTHS]"
+  },
+  {
+   "file": "smalltools/workbench/usecase_scan.py",
+   "code": 0,
+   "ms": 1622,
+   "first": "usage: usecase_scan.py [-h] [--months MONTHS] [--periods PERIODS] [--env ENV]"
+  },
+  {
+   "file": "smalltools/workbench/workbench.py",
+   "code": "TIMEOUT",
+   "ms": 6361,
+   "first": ""
+  },
+  {
+   "file": "smalltools/workbench/workbench_actions.py",
+   "code": 0,
+   "ms": 529,
+   "first": "usage: workbench_actions.py [-h]"
+  },
+  {
+   "file": "smalltools/_records/factor_score_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ai/ai_position_sizer.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ai/alpha158.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ai/export_ml_model.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/august/august_diag.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/august/august_fit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/august/august_report.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/august/august_rotation_fit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/august/august_selection.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/backtest/backtest_dip_rebound.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/backtest/backtest_guangmo.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/ab/ab_fit_vs_default.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/ab/ab_fit_vs_default_select.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/ab/bugfix_ab_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/ab/wave_turn_compare.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/ambush_real_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/atr_stop_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/bt_2020_llm_hook.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/bt_regression_select.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/capital_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/consensus_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/crash_bottom_accuracy.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/deep_final_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/dip_crossstar_stat.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/distribution_risk.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/exchange.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/exit_rules_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/factor_gate_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/fit/apply_fit_results.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/fit/drawdown_fit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/fit/fit_driver.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/fit/fit_select_v2.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/forward/ambush_forward_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/forward/ambush_forward_bt2.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/forward/bt_2015_rebound.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/forward/d5_system.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/forward/find_flat_friday_bounce.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/forward/rebound_chase_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/forward/rebound_since2008.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/gate_isolation_intraday.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/index_bottom_study.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/inst_buy_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/intraday_pull_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/keep_nodes_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/lowvol_obv_study.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/midlong_res_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/multi_algo_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/multiday_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/node_impact_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/obv_plus_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/pattern/first_limit_gap_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/period_bt_2008.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/portfolio_sim.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/profit_analyze.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/profit_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/pullback_gate_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/regime/amp_regime_env_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/regime/amp_regime_wf_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/regime/obv_sector_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/regime/sector_rotation_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/regime/sector_rotation_gate_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/report/bt_all.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/report/doc_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/report/midcore_history_report.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/report/midcore_report.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/score_layer_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/short_gate_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/swap_gate_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/turning_point_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/wave_with_turn.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/wave_with_turn2.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/wbo_t_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/with23_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/bt/year_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/cloud/cos_utils.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/cloud/remote_cmd.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/cloud/upload_params_cos.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/cloud/verify_cos_sign.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/crash/crash_auto_exit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/crash/crash_circuit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/crash/crash_guard.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/crash/crash_recovery.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/daemon/bridge_daemon.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/daemon/watchdog.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/dip/dip_rebound_stat.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/dip/dip_streak_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/dividend/dividend_defense_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/dividend/dividend_trend_timing.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/first_limit/first_limit_bins.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/first_limit/first_limit_gate_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/first_limit/limit_streak_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/first_limit/limit_streak_hint.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/fund_etf/adj_price.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/fund_etf/etf_five_condition_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/fund_etf/etf_flow.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/fund_etf/fund_klines.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/fund_etf/fund_plan_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/highyield_t/highyield_cycle_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/highyield_t/highyield_intraday_t.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/highyield_t/highyield_t_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/highyield_t/highyield_t_bt2.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/highyield_t/highyield_t_bt3.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/holding/holder_signals.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/holding/holdings_mirror_apply.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/holding/position_risk.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/holding/position_signal_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/data_mode.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/data_root.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/dynamic_kline.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/extend_cache.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/extend_history_2008.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/fetch_etf_history.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/fetch_leaders.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/multi_source.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/ingest/tv_dialectic.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/intraday/intraday.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/intraday/intraday_realtime_t.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/intraday/intraday_t_signal.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/kline/kline_clean.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/kline/kline_dual_source.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/kline/kline_rootcause_report.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/kline/kline_store.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/kline/minute_archive.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/kline/minute_sanitize.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/leader/leader_obv_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/leader/leader_pattern_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/leader/leader_score.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/leader/leader_start_features.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/leader/theme_leader_tag.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/live/auto_orders.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/live/auto_sell.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/live/broker_bank_lead.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/live/trading_selftest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/live/vnpy_broker.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/loss/loss_detail_export.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/loss/loss_filter_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/loss/loss_resonance_analysis.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/macro/macro_futures.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/macro/macro_oil_gold_review.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/index_chart.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/index_year_overlay.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/market_db.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/market_env.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/market_gate_prod.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/market_index_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/overseas_factor.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/market/rt_quote.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/news/event_kb.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/news/news_watch.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/news/offhour_watch.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/node/control_chart.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/node/control_identify.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/node/node_ablation_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/node/node_full_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/phase/phase4_detector.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/phase/phase4_indicators.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/phase/phase_core.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/phase/phase_factors.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/phase/phase_registry.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/pick/pick_card.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/pick/pick_codes.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/pick/pick_eval.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/pick/pick_grade.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/point6/point6_boost_test.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/point6/point6_by_market.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/push/push_bt_result.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/push/push_channel.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/push/push_clean.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_data_source.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_history_probe.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_minute_sync.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_preflight.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_probe.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_request.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_snapshot.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/qmt/qmt_store_sync.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/calib_yankuang.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/dd_analysis.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/huabao_bb.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/huagong_2026.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/huagong_check.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/low_win_recon.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/qingshan_case.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/short_bt2008_report.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/table_csv.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/table_img.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/table_xlsx.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/report/yankuang_points.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/resonance/resonance_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/resonance/resonance_engine_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/resonance/resonance_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/resonance/resonance_recent_retro.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/resonance/resonance_signals.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/resonance/resonance_trade.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/review/patrol_history_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/review/review_nodes.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/ambush_rank.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/bench_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/bull_bear_anchor.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/dual_strategy_by_board.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/gate_cut_analysis.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/hk_sectors.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/hold_age.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/inst_holdings.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/kechuang_gate_verify.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/momentum_chase.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/placement_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/pool_filters.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/pre_launch_scanner.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/quality_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/regime_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/regime_pick_rank.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/scan_week.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/sel_top3_check.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/strategy_router_v2.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/trend_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/trend_proto.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/screen/when_to_buy.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_entry.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_extra_map.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_filter_audit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_heatmap.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_momentum_backtest.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_rally_lifecycle.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/sector/sector_regime_study.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/channels.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/contract.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/feeds.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/interfaces.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/models.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/registry.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/tencent_q.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/securities/virtual_trading.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/abc_wave.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/archetype_signal.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/bb_pick_boost.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/divergence.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/fund_guard.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/indicators.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/lhb.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/main_force_profile.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/oversold_relax.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/pattern_winrate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/ruixinwei_obv.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/sentiment_factor.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/session_factor.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/session_profile.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/signal_lib.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/technicals.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/volume_confirm.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/vp.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/signals/yang_bao_yin.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/stats/final_method_stats.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/stats/stabilize_dip_stat.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/stock/stock_brief.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/stock/stock_chart.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/stock/stock_diag.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/swing/swing_bottom.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/swing/swing_indicators.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/swing/swing_signal.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/cmd_tplan_trim.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_batch_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_direction_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_fuse_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_manual_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_plan_signal.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_position_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_research_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/t_resonance.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/t/tt_gap.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tech/tech_signal.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/term/long_param_exp.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/term/long_value_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/term/long_value_table.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/term/mid_anchor_abc.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/term/mid_anchor_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/term/mid_leader_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/analysis_today.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/arch_map.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/archetype_fetch.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/dag_node_params.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/export_dag_params.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/gen_env_pipelines.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/generate_cs_architecture.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/generate_diagrams.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/generate_full_architecture.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/svg_info.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/arch/svg_to_png.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/automations_ctl.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/bb_family.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/cli_smoke.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/add_gold_pharma.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/add_leaders.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/add_mlcc.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/add_sector_cores.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/dilution_feed.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/factor_guard.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/gen_candidate_universe.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/idx_trend.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/init_pool_sectors.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/inject_channel_weave.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/kline_universe.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/limit_streak_coverage.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/limit_up_followup.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/longterm_universe.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/data/mainforce_defense.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/dead_cat.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/diag_long.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/diag_main_buy.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/diag_no_pick.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/encrypt_secrets.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/failure_mine.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/fix_cache_names.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/gen_dir_readmes.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/golden_pit_trigger.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/gui_tab_smoke.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/intraday_tencent.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/intraday_today.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/market_regime_boost.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/mcp_stock_server.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/merge_id1.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/microcap_today.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/midcore_detect.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/midcore_history_scan.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/midcore_index.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/midcore_profile.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/midlong_ceiling.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/name_filter.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/patch_sell_rules.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/position_signal.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/probe_indices.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/proc_lock.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/push_bigfile.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/recent_regime.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/refine_picks.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/sector_launch.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/sector_scan.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/smoke_exe_ui.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/ssa.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/step1_kstrength.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/step1_refs.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/step2_signal_strength.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/step3_minsignal.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/streak_gate.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/today_market.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/turning_d.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/audit_usecase_refs.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/crash_playbook_check.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/debug_verify.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/e2e_click_test.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/e2e_profile.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/rt_quote_check.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/script_usage_audit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/test_em_api.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/verify_9grid.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/verify_layers.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/verify_parity.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/verify_regex.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/verify_workbench.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/verify/xml_graph_audit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/wave_decay.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/wave_direction.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/tools/wave_sell_strict.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trace/find_july_aretrace.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trade/resonance_gate_run.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trade/trade_calendar.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trade/trade_params.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/cycle_match.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/trend_combo_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/wave_diag_buy.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/wave_peak_trough_core.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/wave_plan_fast.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/wave_point6_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/wave_raise_verify.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/trend/wave_trough_entry_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/unwind/unwind.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/unwind/unwind_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/account_labels.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/bootstrap.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/codeguard.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/commodity_chain.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/contract_scan.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/engine_compare.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/env_hint.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/industry_map.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/netdiag.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/params_compare.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/prod_paths.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/util/secrets_util.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_alert_export.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_atr_exit.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_boost.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_group_profile.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_main_battle.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_point6.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_regime_gate_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wave/wave_signal_grade.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wbo/leaders_wbo_bt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wbo/leaders_wbo_bt2.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wbo/wbo_exit_opt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wbo/wbo_managed_report.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wbo/wbo_pick_opt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wbo/wbo_short.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/wbo/wbo_t_opt.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/workbench/docsec.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/workbench/inbox_analyze.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/workbench/kotlin_feats.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/workbench/optimize_short.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/workbench/sl_tune.py",
+   "code": "no_cli"
+  },
+  {
+   "file": "smalltools/workbench/stats_workbench.py",
+   "code": "no_cli"
+  }
+ ]
+}

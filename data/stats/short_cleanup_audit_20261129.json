@@ -1,0 +1,178 @@
+{
+  "date": "2026-11-29",
+  "repo": "e:/Android/StockAnalysis",
+  "scope": "任务2只读盘点: 短线PC/APK无用node与pipeline;不改生产源码不commit",
+  "pc": {
+    "活跃短线pipeline": [
+      {
+        "file": "short_term_bullish_pipeline.xml",
+        "id": "short_term_dag_bullish",
+        "nodes": [
+          "wbo_load",
+          "wbo_scan",
+          "wbo_output"
+        ],
+        "links": 2,
+        "state": "活跃3节点WBO链"
+      },
+      {
+        "file": "short_term_oscillation_pipeline.xml",
+        "id": "short_term_dag_oscillation",
+        "nodes": [
+          "wbo_load",
+          "wbo_scan",
+          "wbo_output"
+        ],
+        "links": 2,
+        "state": "活跃3节点WBO链"
+      },
+      {
+        "file": "short_term_bearish_pipeline.xml",
+        "id": "short_term_dag_bearish",
+        "nodes": [
+          "wbo_load",
+          "wbo_scan",
+          "wbo_output"
+        ],
+        "links": 2,
+        "state": "活跃3节点WBO链"
+      },
+      {
+        "file": "wbo_short_pipeline.xml",
+        "id": "wbo_short_dag",
+        "nodes": [
+          "wbo_load",
+          "wbo_scan",
+          "wbo_output"
+        ],
+        "links": 2,
+        "state": "活跃,wbo_short_usecase.xml引用"
+      },
+      {
+        "file": "short_term_usecase.xml",
+        "state": "活跃,路由到三态三文件"
+      },
+      {
+        "file": "short_term_period_usecase.xml",
+        "state": "活跃,并行版路由同三文件"
+      }
+    ],
+    "活跃节点": [
+      "wbo_load",
+      "wbo_scan",
+      "wbo_output"
+    ],
+    "三态内容一致": "是,三文件仅id/name不同,均同一WBO链",
+    "今日已清理": [
+      "short_term_bullish_pipeline.xml.bak_resgate物理删除(commit c5a85437,原574行旧三态链)",
+      "9节点从短线链摘除(§120/§121消融确认无贡献/互斥)",
+      "_wbo_short.py与WboShort.kt删除_mid_ma_bull/_obv_not_down死代码(0引用)"
+    ],
+    "九节点注册函数去向": {
+      "idiom_kline_idiom": "注册函数仍在usecase_pipeline.py:2983,被mid_term_三文件+phase_c_score引用→保留(中长线用)",
+      "weave_channel_weave_filter": "注册函数仍在usecase_pipeline.py:2176,被mid_term_四文件+phase_c_score引用→保留(中长线用)",
+      "stabilize_ma_squeeze_flat_trough_rsi_lt30_wr_gt80_chg20_gentle": "非独立注册节点,仅为消融测试条件函数,散见_loss_filter_bt/_obv_plus_bt/_node_full_bt/_node_impact_bt/_launch_signal/_stabilize_dip_stat等回测脚本→验证工具保留,非生产死节点",
+      "mid_ma_bull": "已从WBO双端删除,全仓0引用→已清"
+    },
+    "死节点_注册但无XML引用_26个": [
+      "crash_recovery_compute",
+      "crash_recovery_load",
+      "crash_recovery_output",
+      "cyc_ambush",
+      "distribution_risk",
+      "green_strong_screen",
+      "leader_concept_boost",
+      "limit_stats",
+      "macro_event_bias",
+      "news_context",
+      "nine_turn_scan",
+      "oversold_relax",
+      "pre_launch_compute",
+      "pre_launch_load",
+      "pre_launch_output",
+      "resonance_gate",
+      "reversal_confirm",
+      "sector_ambush_cyclical",
+      "sector_ambush_hot",
+      "ssa_trend",
+      "streak_gate",
+      "t1_auto_sell",
+      "tech_signal_score",
+      "tv_dialectic",
+      "vp_quality_gate",
+      "wave_boost"
+    ],
+    "死节点说明": "26个为装饰器或NODE_IMPLS动态注册但XML无module引用;多数被Python代码直接调用(macro_event_bias/resonance_gate/limit_stats/nine_turn_scan/distribution_risk/streak_gate/t1_auto_sell等)或独立usecase工具链,不能一概删除;其中leader_concept_boost曾在短线链、现被WBO替换且中长线未用→短线相关死节点候选",
+    "可物理删": [
+      {
+        "file": "short_term_pipeline.xml",
+        "reason": "24节点旧三态链,0个usecase引用;仅FeatureFlagManager过时注释(129行)+PipelineFlowChart/TopologyEditorActivity/PipelineXmlParser UI枚举+generate_diagrams.py引用;其节点d5_gate/swap_weak/position_merge/strict_selection/generate_orders/ai_predict在中长线与phase链仍活跃,删的是闲置XML文件本身非节点实现",
+        "risk": "低-中,删前同步3处UI/工具引用"
+      }
+    ],
+    "保留但短线不用": [
+      "kline_idiom(idiom)-中长线用",
+      "channel_weave_filter(weave)-中长线用",
+      "d5_gate/swap_weak/position_merge/strict_selection/generate_orders/ai_predict-中长线/phase用"
+    ]
+  },
+  "apk": {
+    "NodeRegistry注册数": 153,
+    "短线XML实际引用节点": [
+      "wbo_load",
+      "wbo_scan",
+      "wbo_output"
+    ],
+    "WBO节点类": [
+      "WboLoadNode.kt",
+      "WboScanNode.kt",
+      "WboOutputNode.kt",
+      "WboCore.kt",
+      "WboShort.kt"
+    ],
+    "WBO死代码检查": "midMaBull/obvNotDown已删;chan3/fractal5/zigzag/turnMaps/shapes/isBuy/isSell/mark/ampGe3/kdjJ/regimeBonus/peak6/resStrongBuy/scan/sellCheck/Pick全部有引用,无死代码",
+    "旧链残留节点类": [
+      "KlineIdiomNode.kt(仍在NodeRegistry:233,中长线用)",
+      "ChannelWeaveNode.kt(仍在NodeRegistry:106,中长线用)",
+      "AncestralRulesNode.kt(仍在NodeRegistry:79,中长线用)",
+      "D5GateNode.kt(中长线/phase用)",
+      "SwapWeakNode/PositionMergeNode等(中长线用)"
+    ],
+    "APK孤儿节点类": [
+      "MarketMaCheckNode.kt(不在NodeRegistry且无外部调用,唯一孤儿,与短线无关,非本次范围)"
+    ],
+    "APK_REG_NO_XML_34个": "多为代码直接调用或APK专属节点(divergence/fitting_save/quant_/t1_auto_sell/t_ compute等),非短线清理范围",
+    "bak残留": {
+      "usecases目录": "0个",
+      "app_src_main其他": "backtest_params.json.bak_20260920、ChatTabFragment.kt.bak(均非短线相关,历史备份)"
+    },
+    "可物理删": [
+      "无(短线WBO链已干净,旧链节点类中长线仍用)"
+    ]
+  },
+  "保留但短线不用": [
+    "kline_idiom",
+    "channel_weave_filter",
+    "d5_gate",
+    "swap_weak",
+    "position_merge",
+    "strict_selection",
+    "generate_orders",
+    "ai_predict",
+    "APK的KlineIdiomNode/ChannelWeaveNode/AncestralRulesNode/D5GateNode等"
+  ],
+  "结论": "PC与APK活跃短线链均已收敛为wbo_load→wbo_scan→wbo_output三节点;今日9节点摘除+bak_resgate物理删除+midMaBull/obvNotDown死代码删除均已到位。两端唯一可安全物理删的短线遗留=PC的short_term_pipeline.xml(24节点闲置老链,0 usecase引用,删前同步3处UI/工具引用)。idiom/weave/d5_gate/swap_weak/position_merge/strict_selection等必须保留(中长线与phase_c_score仍用)。7个消融条件函数仅存于回测脚本属验证工具保留。APK端无短线可删节点。",
+  "可安全物理删": [
+    "PC: short_term_pipeline.xml(需同步UI引用)"
+  ],
+  "必须保留_中长线用": [
+    "kline_idiom",
+    "channel_weave_filter",
+    "d5_gate",
+    "swap_weak",
+    "position_merge",
+    "strict_selection",
+    "generate_orders",
+    "ai_predict"
+  ]
+}

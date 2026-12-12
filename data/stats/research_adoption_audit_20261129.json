@@ -1,0 +1,123 @@
+{
+  "as_of": "2026-11-29",
+  "task": "审计中长线分级操盘方案8条借鉴方法是否已接入选股/持仓管理/做T",
+  "source_doc": "docs/持仓管理/中长线分级操盘方案_20261129.md",
+  "method": "只读审计：逐条查PC smalltools与APK Kotlin实现+生产调用链，未改生产源码未commit",
+  "legend": {
+    "已接入": "生产链路有实现且有调用点",
+    "部分接入": "有实现但参数/口径/覆盖不全或仅孤岛代码",
+    "未接入": "代码中无对应实现"
+  },
+  "items": [
+    {
+      "id": 1,
+      "method": "同花顺波段雷达低点→高点5~15日兑现窗+14:30更新→高点警戒区时间窗",
+      "status": "部分接入",
+      "evidence": [
+        "PC smalltools/_wave_peak_trough_core.py:33-40 local_extreme 波谷/波峰局部极值配对；:76-87 峰拐卖优先否则ATR出场",
+        "APK AutoTradeExecutor.kt:961-999 autoWavePeakSell(2026-11-29 §128) 判 WboCore.isSell→清仓不留T，每票每日一次",
+        "APK WboCore.kt isSell 波峰形态+BB/OBV峰拐下 为PC/APK单一事实源"
+      ],
+      "gap": "全局搜5~15/兑现窗/14:30仅命中14:30-15:00交易时段名，无低点后5~15日进入高点警戒区的时间窗统计、无14:30定时更新警戒区逻辑；只接了峰拐卖硬信号"
+    },
+    {
+      "id": 2,
+      "method": "多因子共振≥3维同向、单指标不触发、RSI/KDJ超卖不单独加仓",
+      "status": "部分接入",
+      "evidence": [
+        "PC smalltools/_t_resonance.py:25-26 WIN=3/MIN_STRONG=3，:48-70 resonance_gate 强共振买卖闸，接 _t_decision.decide 做T侧",
+        "PC smalltools/_candidate_resonance_filter.py:24 MIN_RES=3，被 _publish_candidates.py:4574-4577 调用做选股二次过滤",
+        "APK AutoTradeExecutor.kt:405-416 ResonanceAlgo.resonance 强共振闸(≥3且无反向)才触发做T"
+      ],
+      "gap": "方案核心五维T/M/V/P/W打分+RSI/KDJ超卖须T维≥0才加分 在 smalltools/_position_signal.py:85-107 有实现(M=2需T>=0)，但该模块全仓零import(仅自身__main__调用)，且APK无PositionSignal.kt镜像；持仓分级侧共振闸=孤岛"
+    },
+    {
+      "id": 3,
+      "method": "正金字塔加仓(回撤-3%/-6%，40%/60%预留)",
+      "status": "部分接入(口径冲突)",
+      "evidence": [
+        "PC smalltools/_position_signal.py:118-122 grade() A4档：回撤-3%→40%预留、-6%→60%预留，需S>=+4(孤岛未接入)",
+        "APK PositionAdvice.kt:417-421 addPlan文案 正金字塔：首笔40%上限，浮盈+3%加30%，+6%加30%"
+      ],
+      "gap": "方向与方案相反：方案要越跌越买(回撤加仓)，实装是浮盈右侧加仓；APK AutoTradeExecutor.kt:743-744硬规则 已持有票一律不再自动买入(不加仓不摊薄)；PositionAdvice仅为文本建议不自动执行；无-3%/-6%左侧加仓的真实下单链"
+    },
+    {
+      "id": 4,
+      "method": "倒金字塔减仓(10%/15%止盈减半、峰值回撤5%减仓、每涨5%卖20%)",
+      "status": "部分接入",
+      "evidence": [
+        "APK AutoSellEngine.kt:29,106-107 阶梯止盈长线档 +10%卖1/3/+15%卖1/3/+20%清仓，被 QuantFragmentBase.kt:3270-3273 executeSells 生产调用",
+        "APK AutoTradeExecutor.kt:810-813 autoRiskExit 浮盈≥takeProfitPct(默认+3%)减半(自动链路)",
+        "PC smalltools/_dynamic_sell.py:192-206 peak回撤trailing_pct=3%兑现50%，被 _holdings_mgmt.py:39 生产调用",
+        "PC smalltools/_wave_atr_exit.py:86-96,139-152 到3×ATR按强度卖1/5~4/5"
+      ],
+      "gap": "参数与方案不一致：峰值回撤是3%非5%；止盈档是1/3或50%非减半+每涨5%卖20%；卖出比例按强度分档非按涨幅阶梯；无固定5%价格间隔递减"
+    },
+    {
+      "id": 5,
+      "method": "吊灯止损(最高价-2×ATR14中线/-3×ATR强趋势，只升不降)",
+      "status": "部分接入(双端已接基础版)",
+      "evidence": [
+        "PC smalltools/_wave_atr_exit.py:133-137 cur<=peak-trail_k×atr→清仓，trail_k默认2.0；被 _resonance_executor.py:721,735-741 生产调用(first_k=3/trail_k=2/sl_k=2)",
+        "PC smalltools/_position_signal.py:103-104 CHANDELIER_BREAK peak-2×ATR硬清仓(孤岛)",
+        "APK AutoSellEngine.kt:50,326-334 Chandelier Exit highestPrice-3.0×ATR，enableChandelierExit=true，生产链路 QuantFragmentBase/RiskRouter"
+      ],
+      "gap": "无周期分档(中线2/强趋势3)：PC固定2.0、APK固定3.0；PC peak取自持仓字段wave_peak非逐日只升不降更新；APK仅卖出评估/风控链路，全自动autoRiskExit未含吊灯"
+    },
+    {
+      "id": 6,
+      "method": "ATR反推仓位(单笔风险预算1.5%，止损宽则仓位等比缩)",
+      "status": "未接入",
+      "evidence": [
+        "PC smalltools/_ai_position_sizer.py:53-111 size_positions() 用科创50偏离度定总仓+信号强度加权分配，单票≤1/3；被 _resonance_executor.py 调用(生产)"
+      ],
+      "gap": "全仓搜单笔风险/risk_budget/每点价值/ATR反推无公式实现；现有仓位管理不含风险预算÷(止损距离×每点价值)反推，也无1.5%常量；宽吊灯时未压低单笔仓位"
+    },
+    {
+      "id": 7,
+      "method": "周线定方向/日线找进场、缩量突破是假、RSI强势下跌可长期<30",
+      "status": "未接入(仅碎片)",
+      "evidence": [
+        "APK SignalNodes.kt:308-355 SignalUnComputeNode 解套场景用周MACD柱(wkMacdHist)判周线改善，仅verdict文案",
+        "散件：_wave_atr_exit.strength_score 量能温和0.8~1.5、_candidate_resonance_filter._trend_ok(MA10站上)为日线趋势闸"
+      ],
+      "gap": "周线未成为选股/持仓/做T的方向准入闸(仅解套文案)；无缩量突破=假突破专门判据(只有放量滞涨反向判据)；无RSI长期<30强势下跌的豁免规则"
+    },
+    {
+      "id": 8,
+      "method": "分批卖出节奏(前高卖1/3、破均线卖1/3、余仓ATR止盈)",
+      "status": "部分接入",
+      "evidence": [
+        "PC smalltools/_t_position.py:292-298 advice() 破MA20且MA20下行→卖4成；被 _t_plan_text.py:155,177 生产调用",
+        "PC smalltools/_wave_atr_exit.py:133-137 余仓从峰值回撤2×ATR追踪止盈清仓(生产)",
+        "APK AutoSellEngine.kt:29阶梯止盈+:326-334吊灯；AutoTradeExecutor.kt:961-999 wave峰拐卖清仓"
+      ],
+      "gap": "前高阻力位卖1/3无独立实现(只有wave峰拐卖一次性清空)；破均线卖的是4成非1/3；三段节奏未在单笔持仓上串联执行"
+    }
+  ],
+  "unadopted": [
+    "方法1的5~15日兑现窗与14:30警戒区更新(代码完全无)",
+    "方法6 ATR反推仓位1.5%风险预算(代码完全无)",
+    "方法7 周线定方向作为决策闸(仅解套文案)",
+    "方法3 回撤-3%/-6%正金字塔加仓(孤岛代码+相反实装规则)",
+    "_position_signal.py 五维打分与A0~A5分级全模块零调用，APK PositionSignal.kt 镜像不存在(设计文档有代码无接线)"
+  ],
+  "top3_to_add": [
+    {
+      "rank": 1,
+      "id": 3,
+      "reason": "方案核心越跌越买完全没落地，且APK存在浮亏禁加仓相反硬规则直接阻止；需先定口径(左侧回撤加vs右侧突破加)再双端镜像实现"
+    },
+    {
+      "rank": 2,
+      "id": 2,
+      "reason": "_position_signal.py是方案的五维打分+分级档位单一事实源却零调用、APK无镜像，等于整份方案文档没接进生产；需接入持仓评估链并补Kotlin镜像"
+    },
+    {
+      "rank": 3,
+      "id": 5,
+      "reason": "双端已有吊灯基础实现且在生产链路内，改动性价比最高：补中线2/强趋势3乘数分档+peak逐日只升不降更新即可对齐方案"
+    }
+  ],
+  "note": "审计口径=代码存在且被生产链路调用才算已接入；仅定义/仅自测/仅文案均判部分接入或未接入。关键结论：8条中0条完全按方案参数接入，5条部分接入、3条未接入；2026-11-29新建的_position_signal.py与APK wave峰拐卖(autoWavePeakSell)是同日产物，前者未接线后者已接线。本次只读审计，未改生产源码、未commit。"
+}

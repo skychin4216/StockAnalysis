@@ -104,7 +104,7 @@ class InstitutionalIntentStrategy(
                             stockName = stock.name,
                             strategyId = id,
                             category = category,
-                            strength = strength,
+                            signalStrength = strength,
                             action = if (intent.intent == "建仓吸货" && strength >= 65) SignalAction.BUY else SignalAction.WATCH,
                             reason = "主力${intent.intent}: ${intent.volumeSignal}",
                             details = details,
@@ -120,7 +120,7 @@ class InstitutionalIntentStrategy(
                     strategyId = id,
                     strategyName = name,
                     category = category,
-                    signals = signals.sortedByDescending { it.strength },
+                    signals = signals.sortedByDescending { it.signalStrength },
                     totalScanned = candidates.size,
                     scanTimeMs = System.currentTimeMillis() - startTime
                 )

@@ -1,0 +1,24 @@
+{
+  "ts": "2026-11-03",
+  "name": "fail_mine_short",
+  "cmd": "python smalltools/_fail_mine_short.py --period 短线",
+  "source": "data/selection_records/engine_live/pick_history_ledger.jsonl 的 period=短线，7708 有效样本（2008-2026，无未来函数：特征只用选股月最后交易日及之前 K 线）",
+  "n": 7758,
+  "base_win": 49.5,
+  "base_mean": 0.57,
+  "key_findings": {
+    "above20": {"0": {"n": 1880, "win": 27.7, "mean": -6.82}, "1": {"n": 5878, "win": 56.4, "mean": 2.93}},
+    "bull": {"0": {"n": 3206, "win": 34.9, "mean": -3.47}, "1": {"n": 4552, "win": 59.8, "mean": 3.41}},
+    "ma20_up": {"0": {"n": 1129, "win": 34.6, "mean": -7.07}, "1": {"n": 6629, "win": 52.0, "mean": 1.87}},
+    "pos60": [{"bucket": "0~0.2", "n": 266, "win": 34.2, "mean": -29.85}, {"bucket": "0.9~1.01", "n": 2675, "win": 65.1, "mean": 4.29}],
+    "chg5": [{"bucket": "-100~-10", "n": 458, "win": 32.5, "mean": -14.41}, {"bucket": "8~100", "n": 1414, "win": 65.5, "mean": 6.34}],
+    "streak": [{"bucket": "<=-3", "n": 240, "win": 27.5, "mean": -6.49}, {"bucket": ">=3", "n": 929, "win": 55.7, "mean": 4.56}]
+  },
+  "drop_rule": {
+    "rule": "剔除 above20=0（收盘跌破 MA20）",
+    "dropped_n": 1880, "dropped_win": 27.7, "dropped_mean": -6.82,
+    "after_n": 5878, "after_win": 56.4, "after_mean": 2.93,
+    "win_lift_pp": 6.9, "mean_lift_pp": 2.36
+  },
+  "conclusion": "短线失败票的根源是「追跌」不是「追高」：跌破MA20(27.7%/-6.82%)、非多头排列(34.9%)、MA20下行(34.6%)、低位pos60<0.2(34.2%/-29.85%)、连跌>=3(27.5%) 全是失败集中档；而高位pos60>=0.9(65.1%/+4.29%)、近5日涨>=8%(65.5%/+6.34%)、连涨>=3(55.7%) 反而最强。→ 短线只有『右侧动量』有效，『跌透抄底』被数据证伪。剔除『跌破MA20』可把胜率从49.5%抬到56.4%、均值0.57%→2.93%。"
+}

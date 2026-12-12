@@ -1,0 +1,58 @@
+{
+  "meta": {
+    "stocks": 281,
+    "hold": 250,
+    "t_ratio": 0.3,
+    "cost_side": 0.1,
+    "lag": 2,
+    "since": "2015-01-01",
+    "caliber": "形态确认滞后2根才交易(无未来函数);次日开盘成交;日线代理分时"
+  },
+  "strategies": {
+    "T0_hold": {
+      "n": 5092,
+      "base_avg": 24.24,
+      "t_avg": 0.0,
+      "total_avg": 24.24,
+      "t_win": 0.0,
+      "t_cnt_avg": 0,
+      "total_win": 52.7
+    },
+    "T1_wbo": {
+      "n": 5092,
+      "base_avg": 24.24,
+      "t_avg": -6.56,
+      "total_avg": 17.68,
+      "t_win": 37.7,
+      "t_cnt_avg": 8.9,
+      "total_win": 50.0
+    },
+    "T2_atr": {
+      "n": 5092,
+      "base_avg": 24.24,
+      "t_avg": -3.57,
+      "total_avg": 20.68,
+      "t_win": 59.1,
+      "t_cnt_avg": 1.8,
+      "total_win": 57.8
+    },
+    "T3_wbo_strict": {
+      "n": 5092,
+      "base_avg": 24.24,
+      "t_avg": -6.1,
+      "total_avg": 18.14,
+      "t_win": 40.7,
+      "t_cnt_avg": 6.8,
+      "total_win": 51.5
+    },
+    "T4_grid2": {
+      "n": 5092,
+      "base_avg": 24.24,
+      "t_avg": -5.5,
+      "total_avg": 18.74,
+      "t_win": 60.3,
+      "t_cnt_avg": 4.7,
+      "total_win": 58.3
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-端侧AI",
+  "sector": "端侧AI",
+  "n": 5,
+  "win": 53.3,
+  "pl": 1.91,
+  "avg": 4.55,
+  "avg_win": 15.78,
+  "avg_loss": 8.28,
+  "signals": 45,
+  "days": 20.5,
+  "params": {
+    "wave_disc_pct": 3.5,
+    "wave_first_atr": 3,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

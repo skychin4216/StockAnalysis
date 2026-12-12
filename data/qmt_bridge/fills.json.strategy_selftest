@@ -1,0 +1,17 @@
+{
+  "fills": [
+    {
+      "id": "000823.SZ17.57100",
+      "status": "SENT",
+      "ret": 0,
+      "code": "000823.SZ",
+      "qty": 100,
+      "price": 17.57,
+      "side": "buy",
+      "tag": "STRATEGY_SELECT_TEST",
+      "token": "1795174875|910900002205|StockAnalysisResonance|78dc5f61f4d0f8d0edafa8aee251f939e1fab77b07d2c8e953e3d9962059f13f",
+      "ts_epoch": 1795174876.0122344,
+      "ts": "2026-11-20 19:41:16"
+    }
+  ]
+}

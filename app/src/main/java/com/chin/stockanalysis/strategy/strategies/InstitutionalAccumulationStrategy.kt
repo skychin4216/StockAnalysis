@@ -125,12 +125,12 @@ class InstitutionalAccumulationStrategy(
 
         // Step 3: 打分
         val scored = step2.map { calculateSignal(it) }
-            .filter { it.strength >= strengthThreshold }
+            .filter { it.signalStrength >= strengthThreshold }
         Log.i(id, "打分后 strength>=$strengthThreshold: ${scored.size}")
 
         // Step 4: 排序截取
         val signals = scored
-            .sortedByDescending { it.strength }
+            .sortedByDescending { it.signalStrength }
             .take(config.maxResults)
         return success(signals, pool.size, startTime)
     }
@@ -218,7 +218,7 @@ class InstitutionalAccumulationStrategy(
             stockName = stock.name,
             strategyId = id,
             category = category,
-            strength = strength,
+            signalStrength = strength,
             action = action,
             reason = "机构增持候选: ROE=${String.format("%.1f", stock.roeTTM)}%, " +
                     "负债率=${String.format("%.1f", stock.debtToAsset)}%, " +

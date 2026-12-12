@@ -26,11 +26,11 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * ## 对话历史列表（豆包 app2 风格）
+ * ## 对话历史列表（ app2 风格）
  *
  * 作为全屏 BottomSheetDialogFragment 展示：
- * - 顶部：⬜ 对话  🔍 ✏️
- * - 列表：彩色头像 + 会话标题 + 摘要
+ * - 顶部：✕ | 历史对话 …… 🔍（实心蓝胶囊） ＋（浅灰胶囊）
+ * - 列表：小号彩色圆底 + 标题 + 摘要 + 右侧时间
  * - 数据来源：Room 数据库（通过 [convRepo] 注入）
  *
  * 由 [ChatTabFragment] 的 ≡ 按钮触发显示。
@@ -56,7 +56,7 @@ class ConversationListFragment : BottomSheetDialogFragment() {
     private val convList: MutableList<ConversationEntity> = mutableListOf()
     private var adapter: ConversationAdapter? = null
 
-    // 参考豆包：三种头像颜色交替
+    // 参考：三种头像颜色交替
     private val avatarColors = listOf(
         "#4A90D9", "#E8734A", "#50B86C"
     )
@@ -178,6 +178,7 @@ class ConversationListFragment : BottomSheetDialogFragment() {
             val ivAvatarBg: ImageView = itemView.findViewById(R.id.ivAvatarBg)
             val tvTitle: TextView = itemView.findViewById(R.id.tvTitle)
             val tvSubtitle: TextView = itemView.findViewById(R.id.tvSubtitle)
+            val tvTime: TextView = itemView.findViewById(R.id.tvTime)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -188,10 +189,12 @@ class ConversationListFragment : BottomSheetDialogFragment() {
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = items[position]
-            // 标题格式：【时间】标题
+            // 2026-11-08：时间从标题前缀挪到右侧小字，标题只留正文（原来「[11-06 09:20] xxx」很挤）
             val sdf = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
-            holder.tvTitle.text = "[${sdf.format(java.util.Date(item.timestamp))}] ${item.title}"
+            holder.tvTitle.text = item.title
+            holder.tvTime.text = sdf.format(java.util.Date(item.timestamp))
             holder.tvSubtitle.text = item.subtitle
+            holder.tvSubtitle.visibility = if (item.subtitle.isBlank()) View.GONE else View.VISIBLE
 
             // 设置头像背景颜色
             val colorHex = colors[position % colors.size]

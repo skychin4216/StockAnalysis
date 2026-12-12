@@ -54,7 +54,7 @@ class MacroEventBiasNode(
             }
             if (add != 0.0) {
                 signal.copy(
-                    strength = (signal.strength + add)
+                    signalStrength = (signal.signalStrength + add)
                         .toInt().coerceIn(0, 100)
                 )
             } else signal
@@ -62,7 +62,7 @@ class MacroEventBiasNode(
         val out = pool.copy(boostedSignals = boosted)
         val changed = boosted.count { s ->
             pool.boostedSignals.find { it.stockCode == s.stockCode && it.strategyId == s.strategyId }
-                ?.strength != s.strength
+                ?.signalStrength != s.signalStrength
         }
         context.log(nodeId, "宏观事件加权: 事件=${EventLibrary.lastEventNames} 命中调整=${changed}只")
         return out

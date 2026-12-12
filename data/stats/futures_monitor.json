@@ -1,0 +1,103 @@
+{
+ "ts": "2026-12-04 12:17:12",
+ "index_fut": [
+  {
+   "code": "IF",
+   "last": 4003.6,
+   "spot": 4114.32,
+   "spot_name": "沪深300",
+   "basis_pct": -2.69,
+   "chg_pct": 10.27
+  },
+  {
+   "code": "IH",
+   "last": 2802.8,
+   "spot": 2850.91,
+   "spot_name": "上证50",
+   "basis_pct": -1.69,
+   "chg_pct": 10.91
+  },
+  {
+   "code": "IC",
+   "last": 6475.8,
+   "spot": 6572.73,
+   "spot_name": "中证500",
+   "basis_pct": -1.47,
+   "chg_pct": 9.76
+  },
+  {
+   "code": "IM",
+   "last": 6154.4,
+   "spot": null,
+   "spot_name": "中证1000",
+   "basis_pct": null,
+   "chg_pct": 8.8
+  }
+ ],
+ "us_fut": [
+  {
+   "code": "标普期货",
+   "last": 7348.25,
+   "chg_pct": null
+  },
+  {
+   "code": "纳指期货",
+   "last": 27145.0,
+   "chg_pct": null
+  },
+  {
+   "code": "道指期货",
+   "last": 51057.0,
+   "chg_pct": null
+  },
+  {
+   "code": "富时A50",
+   "last": 12787.0,
+   "chg_pct": null
+  }
+ ],
+ "commodity": [
+  {
+   "code": "铜",
+   "last": 92620.0,
+   "sector": "有色/电缆",
+   "chg_pct": -1.58
+  },
+  {
+   "code": "铝",
+   "last": 20525.0,
+   "sector": "电解铝/有色",
+   "chg_pct": -1.35
+  },
+  {
+   "code": "螺纹钢",
+   "last": 3053.0,
+   "sector": "钢铁/建材",
+   "chg_pct": 0.0
+  },
+  {
+   "code": "铁矿石",
+   "last": 654.0,
+   "sector": "钢铁/矿山",
+   "chg_pct": 0.0
+  },
+  {
+   "code": "原油",
+   "last": 598.0,
+   "sector": "石化/油服",
+   "chg_pct": -4.0
+  },
+  {
+   "code": "黄金",
+   "last": 794.08,
+   "sector": "黄金股",
+   "chg_pct": 1.09
+  },
+  {
+   "code": "白银",
+   "last": 10597.0,
+   "sector": "贵金属",
+   "chg_pct": -0.26
+  }
+ ]
+}

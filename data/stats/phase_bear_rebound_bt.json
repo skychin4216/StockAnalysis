@@ -1,0 +1,134 @@
+{
+ "generated_at": "2026-11-03",
+ "title": "四相链熊市超跌反弹 + 正确率口径",
+ "source": [
+  "smalltools/_bear_rebound_bt.py",
+  "smalltools/_phase_winrate_bt.py",
+  "smalltools/_phase_tp_sl_bt.py"
+ ],
+ "doc": "docs/选股思路/02_量化模型与系统/四相链熊市超跌反弹与正确率口径.md",
+ "bear_rebound": {
+  "scope": "708票/2015起，熊市=科创50空头或上证跌透，买入价=当日收盘，窗口D+1~D+5",
+  "buckets": {
+   "深跌超跌(5日跌>=8%且pos60<=20)": {
+    "n": 43899,
+    "peak_win": 94.2,
+    "peak_mean": 11.23,
+    "close_win": 58.5,
+    "close_mean": 3.44
+   },
+   "5日跌>=12%": {
+    "n": 33939,
+    "peak_win": 93.1,
+    "peak_mean": 13.37,
+    "close_win": 57.4,
+    "close_mean": 3.24
+   },
+   "5日跌>=8%": {
+    "n": 69361,
+    "peak_win": 93.6,
+    "peak_mean": 10.1,
+    "close_win": 54.7,
+    "close_mean": 2.03
+   },
+   "5日跌>=5%": {
+    "n": 119342,
+    "peak_win": 93.8,
+    "peak_mean": 8.37,
+    "close_win": 52.7,
+    "close_mean": 1.42
+   }
+  }
+ },
+ "winrate_mid_v12": {
+  "k1_phase": {
+   "peak_win": 100.0,
+   "peak_mean": 3.65,
+   "close_win": 57.1,
+   "close_mean": 0.85,
+   "pl_ratio": 1.2
+  },
+  "k1_legacy": {
+   "peak_win": 100.0,
+   "peak_mean": 5.99,
+   "close_win": 71.4,
+   "close_mean": 3.72,
+   "pl_ratio": 2.15
+  },
+  "k3_phase": {
+   "peak_win": 100.0,
+   "peak_mean": 5.17,
+   "close_win": 53.8,
+   "close_mean": 1.25,
+   "pl_ratio": 1.8
+  },
+  "k3_legacy": {
+   "peak_win": 100.0,
+   "peak_mean": 5.15,
+   "close_win": 66.7,
+   "close_mean": 2.76,
+   "pl_ratio": 2.15
+  }
+ },
+ "tp_sl_mid_v12": {
+  "k1_tp0.5_sl3": {
+   "phase": {
+    "win": 100.0,
+    "mean": 0.5,
+    "ratio": null
+   },
+   "state3": {
+    "win": 85.7,
+    "mean": 0.0,
+    "ratio": 0.17
+   }
+  },
+  "k1_tp1_sl3": {
+   "phase": {
+    "win": 100.0,
+    "mean": 0.94,
+    "ratio": null
+   },
+   "state3": {
+    "win": 71.4,
+    "mean": 0.06,
+    "ratio": 0.44
+   }
+  },
+  "k3_tp0.5_sl3": {
+   "phase": {
+    "win": 96.2,
+    "mean": 0.37,
+    "ratio": 0.17
+   },
+   "state3": {
+    "win": 88.9,
+    "mean": 0.11,
+    "ratio": 0.17
+   }
+  },
+  "k3_tp1_sl3": {
+   "phase": {
+    "win": 96.2,
+    "mean": 0.81,
+    "ratio": 0.32
+   },
+   "state3": {
+    "win": 77.8,
+    "mean": 0.27,
+    "ratio": 0.45
+   }
+  }
+ },
+ "key_conclusion": [
+  "熊市不能完全空仓：深跌超跌博β反弹 峰值94.2%/收盘5日+3.44%/胜58.5%，远优于熊市追动量(20日-7.6%/胜16.7%)",
+  "正确率>90%只在峰值口径(弹了就跑)成立=100%；死拿5日口径45~71%，90%物理不可达",
+  "弹了就跑(tp0.5~1%,sl3%)：四相k1胜率100%(零亏损/盈亏比∞)、k3胜率96.2%，双双>90%且期望为正，全面优于旧链",
+  "熊市超跌反弹=短跌长涨(fwd5常阴跌、fwd20转正)，弹了就跑是必须的退出纪律"
+ ],
+ "code_changes": {
+  "gate_of": "熊市(科创50空头/大盘跌透)从空仓改超跌反弹档(allow,capScale0.30)，开关PHASE_BEAR_REBOUND",
+  "phase_score": "熊市深跌票保底分35(豁免六项严选)+深跌+16/高位上涨-12，开关PHASE_BEAR_BIAS",
+  "generate_orders": "熊市跳过trend/pattern拦截(趋势下跌是超跌反弹要买的票)，复用PHASE_BEAR_REBOUND"
+ }
+}

@@ -1,0 +1,877 @@
+{
+ "name": "emotion_leader_20261128",
+ "created": "2026-11-29 00:56:22",
+ "source": "data/kline_store.json (sanitized) + sina fallback for sz002428",
+ "universe": 772,
+ "rows": 84807,
+ "hit_events": 3110,
+ "anchors": 225,
+ "first_anchor": "2008-05-19",
+ "last_anchor": "2026-11-27",
+ "elapsed_sec": 80.6,
+ "definition": {
+  "market_cap": "50~500亿(用户口径); 本地无股本字段 -> 用个股20日均成交额/板块中位成交额分层代理, 标注市值待补",
+  "slope_win": 60,
+  "higher_high_win": 20,
+  "recovery_lookback_days": 250,
+  "recovery_within_days": 10,
+  "min_down_episodes": 2,
+  "min_recovery_rate": 0.6,
+  "amount_floor_yuan": 50000000.0,
+  "sector_amount_ratio": [
+   0.3,
+   6.0
+  ],
+  "chg_rank_pct": [
+   0.5,
+   0.95
+  ],
+  "max_hot_days_20": 3,
+  "anchor_step_trading_days": 20,
+  "fwd_horizons": [
+   5,
+   10,
+   20
+  ]
+ },
+ "current_recognition": {
+  "asof": "2026-11-27",
+  "regime": "震荡",
+  "universe": 771,
+  "hit_n": 5,
+  "near_hit_n": 46,
+  "hits": [
+   {
+    "code": "sz002422",
+    "name": "科伦药业",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 12.2,
+    "slope60": 0.00122,
+    "recover_rate": 0.657,
+    "episodes": 35.0,
+    "amt20_yi": 6.19,
+    "amt_pct": 0.4953,
+    "chg_pct": 0.9408,
+    "chg_rank": 19,
+    "hot_days": 0.0,
+    "flags": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "score": 4,
+    "hit": true
+   },
+   {
+    "code": "sz301529",
+    "name": "福赛科技",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "汽车零部件",
+    "chg20": -1.44,
+    "slope60": 0.00692,
+    "recover_rate": 0.622,
+    "episodes": 37.0,
+    "amt20_yi": 7.95,
+    "amt_pct": 0.8,
+    "chg_pct": 0.6,
+    "chg_rank": 4,
+    "hot_days": 3.0,
+    "flags": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "score": 4,
+    "hit": true
+   },
+   {
+    "code": "sz000333",
+    "name": "美的集团",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 4.27,
+    "slope60": 0.00165,
+    "recover_rate": 0.636,
+    "episodes": 33.0,
+    "amt20_yi": 29.16,
+    "amt_pct": 0.9003,
+    "chg_pct": 0.7757,
+    "chg_rank": 72,
+    "hot_days": 0.0,
+    "flags": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "score": 4,
+    "hit": true
+   },
+   {
+    "code": "sz000001",
+    "name": "平安银行",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 5.07,
+    "slope60": 0.00107,
+    "recover_rate": 0.618,
+    "episodes": 34.0,
+    "amt20_yi": 19.73,
+    "amt_pct": 0.8069,
+    "chg_pct": 0.8131,
+    "chg_rank": 60,
+    "hot_days": 0.0,
+    "flags": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "score": 4,
+    "hit": true
+   },
+   {
+    "code": "sh601985",
+    "name": "中国核电",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 0.82,
+    "slope60": 0.00214,
+    "recover_rate": 0.613,
+    "episodes": 31.0,
+    "amt20_yi": 10.4,
+    "amt_pct": 0.6262,
+    "chg_pct": 0.6168,
+    "chg_rank": 123,
+    "hot_days": 0.0,
+    "flags": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "score": 4,
+    "hit": true
+   }
+  ],
+  "near_hits": [
+   {
+    "code": "sh601088",
+    "name": "中国神华",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": -2.17,
+    "slope60": 0.0016,
+    "recover_rate": 0.8,
+    "episodes": 25.0,
+    "amt20_yi": 17.16,
+    "amt_pct": 0.7757,
+    "chg_pct": 0.4735,
+    "chg_rank": 169,
+    "hot_days": 0.0,
+    "flags": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz301132",
+    "name": "满坤科技",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "元件",
+    "chg20": 4.81,
+    "slope60": 0.00114,
+    "recover_rate": 0.707,
+    "episodes": 41.0,
+    "amt20_yi": 8.61,
+    "amt_pct": 0.6667,
+    "chg_pct": 0.7778,
+    "chg_rank": 2,
+    "hot_days": 2.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz300473",
+    "name": "德尔股份",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "汽车零部件",
+    "chg20": 38.33,
+    "slope60": 0.01157,
+    "recover_rate": 0.697,
+    "episodes": 33.0,
+    "amt20_yi": 7.94,
+    "amt_pct": 0.7,
+    "chg_pct": 1.0,
+    "chg_rank": 0,
+    "hot_days": 5.0,
+    "flags": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz301265",
+    "name": "华新科技",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "环境治理",
+    "chg20": 25.55,
+    "slope60": 0.00296,
+    "recover_rate": 0.69,
+    "episodes": 29.0,
+    "amt20_yi": 2.48,
+    "amt_pct": 0.8889,
+    "chg_pct": 1.0,
+    "chg_rank": 0,
+    "hot_days": 1.0,
+    "flags": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sh601689",
+    "name": "拓普集团",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 16.3,
+    "slope60": 0.00153,
+    "recover_rate": 0.657,
+    "episodes": 35.0,
+    "amt20_yi": 18.86,
+    "amt_pct": 0.7944,
+    "chg_pct": 0.9533,
+    "chg_rank": 15,
+    "hot_days": 3.0,
+    "flags": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz002821",
+    "name": "凯莱英",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 10.37,
+    "slope60": -0.00451,
+    "recover_rate": 0.657,
+    "episodes": 35.0,
+    "amt20_yi": 10.31,
+    "amt_pct": 0.6199,
+    "chg_pct": 0.919,
+    "chg_rank": 26,
+    "hot_days": 1.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz300398",
+    "name": "飞凯材料",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "电子化学品Ⅱ",
+    "chg20": 11.66,
+    "slope60": -0.00534,
+    "recover_rate": 0.655,
+    "episodes": 29.0,
+    "amt20_yi": 9.6,
+    "amt_pct": 0.4,
+    "chg_pct": 0.6,
+    "chg_rank": 4,
+    "hot_days": 3.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sh600498",
+    "name": "烽火通信",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 4.16,
+    "slope60": -0.01021,
+    "recover_rate": 0.645,
+    "episodes": 31.0,
+    "amt20_yi": 15.01,
+    "amt_pct": 0.7477,
+    "chg_pct": 0.7695,
+    "chg_rank": 74,
+    "hot_days": 1.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz000895",
+    "name": "双汇发展",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 2.74,
+    "slope60": 0.00125,
+    "recover_rate": 0.641,
+    "episodes": 39.0,
+    "amt20_yi": 3.47,
+    "amt_pct": 0.3209,
+    "chg_pct": 0.704,
+    "chg_rank": 95,
+    "hot_days": 0.0,
+    "flags": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz300192",
+    "name": "科德教育",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "教育",
+    "chg20": 9.81,
+    "slope60": -0.00234,
+    "recover_rate": 0.621,
+    "episodes": 29.0,
+    "amt20_yi": 3.83,
+    "amt_pct": 0.4558,
+    "chg_pct": 0.8883,
+    "chg_rank": 86,
+    "hot_days": 1.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz002815",
+    "name": "崇达技术",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 7.97,
+    "slope60": -0.00511,
+    "recover_rate": 0.621,
+    "episodes": 29.0,
+    "amt20_yi": 14.46,
+    "amt_pct": 0.7383,
+    "chg_pct": 0.8879,
+    "chg_rank": 36,
+    "hot_days": 3.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz300487",
+    "name": "蓝晓科技",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "塑料",
+    "chg20": -5.08,
+    "slope60": -0.0024,
+    "recover_rate": 0.618,
+    "episodes": 34.0,
+    "amt20_yi": 2.57,
+    "amt_pct": 0.6,
+    "chg_pct": 0.5,
+    "chg_rank": 5,
+    "hot_days": 0.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sh603728",
+    "name": "鸣志电器",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": -11.63,
+    "slope60": 0.00183,
+    "recover_rate": 0.618,
+    "episodes": 34.0,
+    "amt20_yi": 5.27,
+    "amt_pct": 0.4424,
+    "chg_pct": 0.0997,
+    "chg_rank": 289,
+    "hot_days": 1.0,
+    "flags": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sh601398",
+    "name": "工商银行",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 4.0,
+    "slope60": 0.00237,
+    "recover_rate": 0.615,
+    "episodes": 26.0,
+    "amt20_yi": 38.03,
+    "amt_pct": 0.9315,
+    "chg_pct": 0.757,
+    "chg_rank": 78,
+    "hot_days": 0.0,
+    "flags": [
+     true,
+     true,
+     false,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   },
+   {
+    "code": "sz300236",
+    "name": "上海新阳",
+    "asof": "2026-11-27",
+    "regime": "震荡",
+    "industry": "",
+    "chg20": 10.79,
+    "slope60": -0.00413,
+    "recover_rate": 0.611,
+    "episodes": 36.0,
+    "amt20_yi": 5.59,
+    "amt_pct": 0.4579,
+    "chg_pct": 0.9283,
+    "chg_rank": 23,
+    "hot_days": 3.0,
+    "flags": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "score": 3,
+    "hit": false
+   }
+  ]
+ },
+ "backtest_2008": {
+  "all": {
+   "fwd5": {
+    "n": 3105,
+    "avg": 0.635,
+    "win": 49.98,
+    "pl": 1.227,
+    "median": 0.0
+   },
+   "base_fwd5": {
+    "n": 84036,
+    "avg": 0.869,
+    "win": 49.06,
+    "pl": 1.391,
+    "median": 0.0
+   },
+   "fwd10": {
+    "n": 3105,
+    "avg": 0.821,
+    "win": 49.44,
+    "pl": 1.231,
+    "median": -0.057
+   },
+   "base_fwd10": {
+    "n": 84036,
+    "avg": 1.434,
+    "win": 48.3,
+    "pl": 1.497,
+    "median": 0.0
+   },
+   "fwd20": {
+    "n": 3105,
+    "avg": 1.956,
+    "win": 50.24,
+    "pl": 1.342,
+    "median": 0.1
+   },
+   "base_fwd20": {
+    "n": 84036,
+    "avg": 3.506,
+    "win": 48.86,
+    "pl": 1.815,
+    "median": 0.0
+   }
+  },
+  "by_regime": {
+   "牛": {
+    "fwd5": {
+     "n": 1241,
+     "avg": 0.557,
+     "win": 48.51,
+     "pl": 1.258,
+     "median": -0.215
+    },
+    "base_fwd5": {
+     "n": 20564,
+     "avg": 0.228,
+     "win": 44.85,
+     "pl": 1.33,
+     "median": -0.259
+    },
+    "fwd10": {
+     "n": 1241,
+     "avg": 0.499,
+     "win": 48.67,
+     "pl": 1.171,
+     "median": -0.256
+    },
+    "base_fwd10": {
+     "n": 20564,
+     "avg": 0.606,
+     "win": 45.31,
+     "pl": 1.383,
+     "median": -0.35
+    },
+    "fwd20": {
+     "n": 1241,
+     "avg": 2.182,
+     "win": 51.65,
+     "pl": 1.293,
+     "median": 0.746
+    },
+    "base_fwd20": {
+     "n": 20564,
+     "avg": 2.483,
+     "win": 46.58,
+     "pl": 1.708,
+     "median": -0.207
+    }
+   },
+   "震荡": {
+    "fwd5": {
+     "n": 1482,
+     "avg": 1.124,
+     "win": 51.48,
+     "pl": 1.377,
+     "median": 0.29
+    },
+    "base_fwd5": {
+     "n": 43071,
+     "avg": 1.132,
+     "win": 50.33,
+     "pl": 1.45,
+     "median": 0.095
+    },
+    "fwd10": {
+     "n": 1482,
+     "avg": 1.421,
+     "win": 50.34,
+     "pl": 1.371,
+     "median": 0.125
+    },
+    "base_fwd10": {
+     "n": 43071,
+     "avg": 1.666,
+     "win": 49.8,
+     "pl": 1.511,
+     "median": 0.0
+    },
+    "fwd20": {
+     "n": 1482,
+     "avg": 2.548,
+     "win": 50.88,
+     "pl": 1.426,
+     "median": 0.202
+    },
+    "base_fwd20": {
+     "n": 43071,
+     "avg": 3.904,
+     "win": 49.72,
+     "pl": 1.847,
+     "median": 0.0
+    }
+   },
+   "熊": {
+    "fwd5": {
+     "n": 382,
+     "avg": -1.007,
+     "win": 48.95,
+     "pl": 0.753,
+     "median": -0.083
+    },
+    "base_fwd5": {
+     "n": 20401,
+     "avg": 0.961,
+     "win": 50.62,
+     "pl": 1.332,
+     "median": 0.137
+    },
+    "fwd10": {
+     "n": 382,
+     "avg": -0.465,
+     "win": 48.43,
+     "pl": 0.94,
+     "median": -0.236
+    },
+    "base_fwd10": {
+     "n": 20401,
+     "avg": 1.78,
+     "win": 48.16,
+     "pl": 1.613,
+     "median": 0.0
+    },
+    "fwd20": {
+     "n": 382,
+     "avg": -1.075,
+     "win": 43.19,
+     "pl": 1.057,
+     "median": -1.499
+    },
+    "base_fwd20": {
+     "n": 20401,
+     "avg": 3.698,
+     "win": 49.36,
+     "pl": 1.855,
+     "median": 0.0
+    }
+   }
+  }
+ },
+ "examples": {
+  "云南锗业_sz002428": {
+   "code": "sz002428",
+   "label": "用户点名(不在kline_store,走新浪兜底130根)",
+   "in_kline_store": false,
+   "checks": [
+    {
+     "code": "sz002428",
+     "name": "sz002428",
+     "asof": "2026-11-27",
+     "regime": "",
+     "industry": "",
+     "chg20": -1.56,
+     "slope60": -0.007,
+     "recover_rate": 0.6,
+     "episodes": 30.0,
+     "amt20_yi": 43.47,
+     "amt_pct": 0.8922,
+     "chg_pct": 0.5377,
+     "chg_rank": 357,
+     "hot_days": 2.0,
+     "flags": [
+      false,
+      true,
+      false,
+      true
+     ],
+     "score": 2,
+     "hit": false,
+     "tag": "current"
+    },
+    {
+     "code": "sz002428",
+     "name": "sz002428",
+     "asof": "2026-07-20",
+     "regime": "",
+     "industry": "",
+     "chg20": -38.86,
+     "slope60": 0.00444,
+     "recover_rate": 0.667,
+     "episodes": 27.0,
+     "amt20_yi": 79.36,
+     "amt_pct": 0.9221,
+     "chg_pct": 0.0013,
+     "chg_rank": 770,
+     "hot_days": 5.0,
+     "flags": [
+      true,
+      true,
+      false,
+      false
+     ],
+     "score": 2,
+     "hit": false,
+     "tag": "july_start"
+    }
+   ],
+   "source": "sina_fallback",
+   "bars": 300,
+   "exact_current_hit": false,
+   "result": "miss"
+  },
+  "克来机电_sh603960": {
+   "code": "sh603960",
+   "label": "用户点名(克莱机电, kline_store内)",
+   "in_kline_store": true,
+   "checks": [
+    {
+     "code": "sh603960",
+     "name": "sh603960",
+     "asof": "2026-11-27",
+     "regime": "",
+     "industry": "",
+     "chg20": 64.55,
+     "slope60": -0.00164,
+     "recover_rate": 0.552,
+     "episodes": 29.0,
+     "amt20_yi": 1.99,
+     "amt_pct": 0.313,
+     "chg_pct": 0.9948,
+     "chg_rank": 4,
+     "hot_days": 6.0,
+     "flags": [
+      false,
+      false,
+      true,
+      false
+     ],
+     "score": 1,
+     "hit": false,
+     "tag": "current"
+    },
+    {
+     "code": "sh603960",
+     "name": "sh603960",
+     "asof": "2026-07-20",
+     "regime": "",
+     "industry": "",
+     "chg20": -33.63,
+     "slope60": -0.00779,
+     "recover_rate": 0.657,
+     "episodes": 35.0,
+     "amt20_yi": 1.3,
+     "amt_pct": 0.2312,
+     "chg_pct": 0.0039,
+     "chg_rank": 768,
+     "hot_days": 0.0,
+     "flags": [
+      false,
+      true,
+      false,
+      false
+     ],
+     "score": 1,
+     "hit": false,
+     "tag": "july_start"
+    }
+   ],
+   "exact_current_hit": false,
+   "result": "miss"
+  }
+ },
+ "july_batch": {
+  "n_rows": 101,
+  "hits_at_start": [
+   {
+    "code": "sz300054",
+    "name": "鼎龙股份",
+    "asof": "2026-07-27",
+    "score": 4
+   }
+  ],
+  "hits_current": [],
+  "no_data": [],
+  "start_anchor": "2026-07-27",
+  "current_anchor": "2026-11-27"
+ },
+ "bear_market_conclusion": {
+  "bear_hit_events": 382,
+  "bear_hit_fwd5": {
+   "n": 382,
+   "avg": -1.007,
+   "win": 48.95,
+   "pl": 0.753,
+   "median": -0.083
+  },
+  "bear_hit_fwd10": {
+   "n": 382,
+   "avg": -0.465,
+   "win": 48.43,
+   "pl": 0.94,
+   "median": -0.236
+  },
+  "bear_hit_fwd20": {
+   "n": 382,
+   "avg": -1.075,
+   "win": 43.19,
+   "pl": 1.057,
+   "median": -1.499
+  },
+  "bear_current_hits": [],
+  "answer": "熊市存在此类票但显著稀缺：全部命中事件中熊市仅 382 次，命中后 fwd5 均值 -1.01%/胜率 49.0%；当前档 震荡 命中 0 只。修复性强不等于逆势上涨，熊市命中更多是超跌反弹后的修复窗口，须缩短持有期。"
+ },
+ "caveats": [
+  "市值字段缺失：用个股20日均成交额相对板块中位成交额分层代理，非真实总市值；需后续接 _stock_brief/腾讯市值补真值。",
+  "行业字段 382 只为空，空行业按全池排名；板块样本不足5也退化为全池排名。",
+  "云南锗业 sz002428 不在 kline_store，仅新浪130根兜底，250日修复率样本不足会被判 False（数据不足而非否定）。",
+  "前向收益按收盘到收盘，未计交易成本与涨停买不进。"
+ ]
+}

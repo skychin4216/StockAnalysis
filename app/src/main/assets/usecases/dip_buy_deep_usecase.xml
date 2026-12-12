@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 深跌档抄底 UseCase（dip_buy_deep，2026-10-14 用户实证规则）
+
+  用户规则：连跌9天、或连跌8天且第8天缩量 + 热门板块热门票 → 买入，
+  2~3 个工作日立即卖出（博超跌反弹，不留做T）。
+
+  与原 dip_buy（连跌≥3）并存：原档抓「连跌3-5天」的浅档反弹，
+  本档抓「连跌8/9天」的深档反弹，互补不覆盖。
+  同样受大盘恐慌门控约束：非恐慌日 gate 关闭 → 不出信号。
+-->
+<usecase id="dip_buy_deep" name="深跌档抄底(连跌8/9天·热门票)" category="埋伏类">
+  <description>大盘恐慌门控 → 前期热门 ∩ 自身连跌≥8且缩量（或连跌≥9免缩量）跌透龙头 → 持≤3工作日 tp+4%/sl-2.5%（用户实证高胜率规则）</description>
+  <steps>
+    <pipeline ref="usecases/dip_buy_deep_pipeline.xml" name="dip_buy_deep_dag" />
+  </steps>
+  <config>
+    <param name="orderType" value="DipBuyDeep" />
+    <param name="maxHoldings" value="5" />
+    <param name="holdingPeriod" value="short" />
+  </config>
+</usecase>

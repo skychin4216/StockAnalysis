@@ -13,7 +13,7 @@
 
   大盘分析结果存入 PipelineContext，所有后续 Pipeline 均可读取。
 -->
-<usecase id="real_holding" name="实仓分析">
+<usecase id="real_holding" name="实仓分析" category="风控类">
   <description>大盘K线六维分析→逐持仓评估→操作建议(持有/做T/减仓/清仓)</description>
   <steps>
     <!-- Step 1: 实仓 DAG Pipeline（大盘分析 + 持仓评估） -->

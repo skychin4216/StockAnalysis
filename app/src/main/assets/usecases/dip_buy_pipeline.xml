@@ -22,6 +22,17 @@
       </config>
     </Node>
 
+    <!-- 2026-11-01 四相公共闸门（抄底模式，只标记不拦截）：
+         抄底链已有自己的 dip_market_gate（上证/科创50 连跌≥3 且 5日≤-4%），
+         本节点不重复拦信号，只把 A 相的「大盘×科创」判定与 capScale 记进
+         stageOutputs["n_dip_pgate"]，供推送文案/仓位展示复用（dropAll=false）。 -->
+    <Node id="n_dip_pgate" name="四相轮次闸门(抄底模式·只标记)" module="phase_gate">
+      <config>
+        <param name="priorNode" value="n_prior" />
+        <param name="dropAll" value="false" />
+      </config>
+    </Node>
+
     <Node id="n_dip_signal" name="热门跌透龙头扫描" module="dip_stock_signal">
       <config>
         <param name="ret60Days" value="60" />
@@ -31,6 +42,18 @@
         <param name="volShrink" value="0.9" />
         <param name="minSnapshots" value="120" />
         <param name="topN" value="6" />
+        <!-- 2026-11-07 右侧结构确认：仅「收盘站上5日线且当日转涨」的右侧已启动标的进入观察；
+             左侧仍在创新低的票一律剔除并标注「禁止抄底」。恐慌日几乎不出候选，符合用户"千万不要抄底"。 -->
+        <param name="requireRightSide" value="true" />
+        <!-- 2026-10-14 超跌档：连跌≥4 且 段跌≥12% 且 RSI6≤25 且 WR10≥80 即可入选（不看缩量） -->
+        <param name="altStreak" value="4" />
+        <param name="altDrop" value="12.0" />
+        <param name="altRsiMax" value="25" />
+        <param name="altWrMin" value="80" />
+        <!-- 热门判据：activity=近20日成交额关注度（深跌票按定义不可能是高涨幅票） -->
+        <param name="hotMode" value="activity" />
+        <!-- 只扫「ETF持仓 ∪ 近一年热门板块」池（394只），不扩到全市场增加负担 -->
+        <param name="scanPool" value="hot" />
       </config>
     </Node>
 
@@ -39,8 +62,53 @@
         <param name="tp" value="4.0" />
         <param name="sl" value="-2.5" />
         <param name="hold" value="3" />
-        <param name="strategyText" value="恐慌日抄底 dip_buy: 上证/科创50 连跌≥3且5日跌≥4%或5日≤-6%或当日大跌(恐慌) 收盘后 → 买前期热门(前60日涨幅前35%)∩自身连跌≥3∩缩量的跌透龙头(只做热门不碰冷门)；持≤3日 tp+4%/sl-2.5%(2015-26回溯 H2/H3胜率58-61%·龙头60-68%)" />
+        <param name="strategyText" value="恐慌日抄底 dip_buy(仅观察·不可交易): 上证/科创50 恐慌门控后扫热门跌透龙头，但2026-11-07起加右侧结构确认——只保留「收盘站上5日线且当日转涨」的右侧已启动标的进入观察，左侧创新低一律剔除禁止抄底；持≤3日 tp+4%/sl-2.5%(2015-26回溯 H2/H3胜率58-61%·龙头60-68%)。胜率0%窗口已停止左侧抄底。" />
+      </config>
+    </Node>
+
+    <!-- 2026-10-14：直达生成订单（此前链尾只打包离场参数、不出单）。
+         directField=signal_today 走「保送」通道，跳过趋势/形态/口诀三重拦截
+         （抄底票天然是深回调+缩量，正是短线圈的否决项，不 bypass 会被全部拦掉）。 -->
+    <Node id="n_dip_orders" name="抄底买入订单生成" module="generate_orders">
+      <config>
+        <param name="sourceNode" value="n_dip_exit" />
+        <param name="directField" value="signal_today" />
+        <param name="maxHoldings" value="5" />
+        <param name="orderType" value="ShortTermQuant" />
+        <param name="totalCapRatio" value="10" />
+        <param name="singlePositionRatio" value="3" />
+        <!-- 2026-11-07 用户口径：恐慌日抄底胜率 0%（同窗口 10 只全灭、D+5 -10.08%、alpha -8.72%），
+             「不知道哪天是真恐慌，也不确定是否反弹，千万不要抄底」。
+             算法保留供研究，但选到的票一律 **observeOnly=仅观察不可交易**，不生成任何订单。 -->
+        <param name="observeOnly" value="true" />
       </config>
     </Node>
   </NodeList>
+
+  <!-- ══════════ Links ══════════ -->
+  <!-- 2026-09-29 接线（此前整条链是死的）：
+       原文件**完全没有 <Links> 段** → 三个节点均为孤儿，按 Kahn 入度分层
+       全部落在 Layer0 并行执行：n_dip_signal 拿不到 n_dip_gate 的门控结果、
+       n_dip_exit 也拿不到扫描出的标的 → 实际产出为空（"选了股但不出单"）。
+       现按设计意图串联：大盘恐慌门控 → 热门跌透龙头扫描 → 抄底离场打包。 -->
+  <Links>
+    <Link>
+      <SourceNodeId>n_dip_gate</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_signal</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_dip_signal</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_dip_exit</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_orders</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+  </Links>
 </DagPipeline>

@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-白酒",
+  "sector": "白酒",
+  "n": 4,
+  "win": 75.0,
+  "pl": 1.61,
+  "avg": 13.16,
+  "avg_win": 22.13,
+  "avg_loss": 13.74,
+  "signals": 32,
+  "days": 16.1,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_first_atr": 2,
+    "wave_trail_atr": 1.5,
+    "wave_stop_atr": 1.5,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

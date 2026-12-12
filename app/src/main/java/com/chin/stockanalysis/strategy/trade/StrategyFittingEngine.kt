@@ -119,7 +119,7 @@ class StrategyFittingEngine(private val context: Context) {
                 if (strategy.id == "ai_prediction") continue
                 val rawSignals = executeStrategy(strategy, stockList) ?: continue
                 if (rawSignals.isEmpty()) continue
-                val top15 = rawSignals.sortedByDescending { it.strength }.take(MAX_STOCKS_PER_STRATEGY)
+                val top15 = rawSignals.sortedByDescending { it.signalStrength }.take(MAX_STOCKS_PER_STRATEGY)
                 var hit = 0; var totalRet = 0.0
                 for (signal in top15) {
                     val nd = nextSnaps.find { it.code == signal.stockCode }
@@ -168,7 +168,7 @@ class StrategyFittingEngine(private val context: Context) {
             val newsScore = calculateNewsStrength(rawSignals, config.tradeDate)
             val rotationPenaltyScore = calculateRotationPenalty(rawSignals, config.tradeDate)
             val (filtered, filteredInfo) = filterByMainBoard(rawSignals, config.onlyMainBoard)
-            val top15 = filtered.sortedByDescending { it.strength }.take(MAX_STOCKS_PER_STRATEGY)
+            val top15 = filtered.sortedByDescending { it.signalStrength }.take(MAX_STOCKS_PER_STRATEGY)
             allPeriodResults.add(StrategyPeriodResult(strategyId=strategy.id, strategyName=strategy.name, periodDays=period,
                 tradeDate=config.tradeDate, rawStockSignals=rawSignals.take(MAX_STOCKS_PER_STRATEGY),
                 newsStrengthScore=newsScore, rotationPenalty=rotationPenaltyScore,
@@ -291,7 +291,7 @@ class StrategyFittingEngine(private val context: Context) {
 
     private suspend fun executeStrategy(strategy: Strategy, stockList: List<StockRealtime>): List<StrategySignal>? = try {
         strategy.screenWithData(stockList).getOrNull()?.signals?.filter {
-            it.action == SignalAction.BUY || it.action == SignalAction.WATCH }?.sortedByDescending{it.strength}
+            it.action == SignalAction.BUY || it.action == SignalAction.WATCH }?.sortedByDescending{it.signalStrength}
     } catch (e: Exception) { Log.w(TAG,"策略失败:${e.message}"); null }
 
     private suspend fun calculateNewsStrength(signals: List<StrategySignal>, tradeDate: String): Int = try {
@@ -348,7 +348,7 @@ class StrategyFittingEngine(private val context: Context) {
             stockCodesJson=JSONArray(rawSignals.map{it.stockCode}).toString(),stockCount=rawSignals.size,newsStrengthScore=news,rotationPenalty=rotation,
             mainBoardFilter=true,filteredCodesJson=JSONArray(codes).toString(),
             filteredReasonJson=JSONArray(info.map{JSONObject().apply{put("code",it.stockCode);put("name",it.stockName);put("reason",it.reason)}}).toString(),
-            finalTop3Json=JSONArray(top15.map{JSONObject().apply{put("code",it.stockCode);put("name",it.stockName);put("score",it.strength);put("reason",it.reason.take(100))}}).toString(),
+            finalTop3Json=JSONArray(top15.map{JSONObject().apply{put("code",it.stockCode);put("name",it.stockName);put("score",it.signalStrength);put("reason",it.reason.take(100))}}).toString(),
             aiSelectionReason="",createdAt=System.currentTimeMillis()))
         } catch (e: Exception) { Log.w(TAG,"保存失败:${e.message}") }
     }

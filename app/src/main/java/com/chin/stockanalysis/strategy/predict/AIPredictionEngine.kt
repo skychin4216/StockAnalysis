@@ -274,8 +274,8 @@ class AIPredictionEngine(private val context: Context) {
                 val entry = map.getOrPut(signal.stockCode) {
                     StockStrategyScore(signal.stockCode, signal.stockName, mutableListOf(), 0, 0.0)
                 }
-                entry.strategyScores.add(StrategyScore(result.strategyName, signal.strength))
-                entry.totalStrength += signal.strength
+                entry.strategyScores.add(StrategyScore(result.strategyName, signal.signalStrength))
+                entry.totalStrength += signal.signalStrength
                 entry.changePercent = signal.changePercent
             }
         }
@@ -557,7 +557,7 @@ class AIPredictionEngine(private val context: Context) {
         for (r in strategyResults) {
             sb.appendLine("### ${r.strategyName} (命中${r.hitCount}只)")
             for (s in r.signals.take(5)) {
-                sb.appendLine("- ${s.stockName}(${s.stockCode.takeLast(6)}) 强度:${s.strength}% 价格:${"%.2f".format(s.currentPrice)} 涨跌:${"%.2f".format(s.changePercent)}% [${s.action}]")
+                sb.appendLine("- ${s.stockName}(${s.stockCode.takeLast(6)}) 强度:${s.signalStrength}% 价格:${"%.2f".format(s.currentPrice)} 涨跌:${"%.2f".format(s.changePercent)}% [${s.action}]")
             }
             sb.appendLine()
         }

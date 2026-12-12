@@ -11,6 +11,7 @@ import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
 import com.chin.stockanalysis.strategy.analysis.TechTags
+import kotlin.math.sqrt
 
 /**
  * 一行「技术假设」选股结果（工作台·ETF 表与短/中/长三周期结果表共用）。
@@ -30,7 +31,12 @@ data class PickTechRow(
     val kline: String,     // 跌后K形态
     val trend: String,     // 趋势图：↑上涨·形态 / →中性 / ↓下跌·形态
     val inst: String = "—",  // 机构股：A·机构加仓 / B·机构参与 / C·散户票 / —（无季报数据）
-    val status: String     // 信号 / 观察 / 入选
+    val status: String,    // 信号 / 观察 / 入选
+    // ── 2026-09-26 扩展：与盘中推送统一表同口径的技术列（持仓区统一表使用；三周期/ETF 页仍只渲染原 11 列）──
+    val kdj: String = "-",     // KDJ(9,3,3)：Kxx/Dxx/Jxx
+    val boll: String = "-",    // BOLL(20,2)：%b（在布林带中的位置 %）
+    val maConv: String = "-",  // 均线粘合：MA5/10/20/60 离散度 %（<2.5% 标记「粘合」）
+    val dir: String = "→中性"  // 均线方向：↑上涨 / ↓下跌 / →中性
 )
 
 /**
@@ -149,8 +155,58 @@ object PickTechTable {
             inst = ctx?.let {
                 com.chin.stockanalysis.strategy.topology.nodes.InstHoldingsStore.gradeLabel(it, code)
             } ?: "—",
-            status = status
+            status = status,
+            kdj = kdjText(closes, highs.map { it.toDouble() }, lows.map { it.toDouble() }),
+            boll = bollText(closes),
+            maConv = maConvText(closes),
+            dir = dir
         )
+    }
+
+    // ── KDJ(9,3,3) / BOLL(20,2) / 均线粘合（与 PC 推送统一表同口径，纯 K 线计算，无网络）──
+
+    private fun kdjText(closes: List<Double>, highs: List<Double>, lows: List<Double>): String {
+        val n = 9
+        if (closes.size < n) return "-"
+        var k = 50.0
+        var d = 50.0
+        for (i in n - 1 until closes.size) {
+            val hh = highs.subList(i - n + 1, i + 1).maxOrNull() ?: closes[i]
+            val ll = lows.subList(i - n + 1, i + 1).minOrNull() ?: closes[i]
+            val rsv = if (hh == ll) 50.0 else (closes[i] - ll) / (hh - ll) * 100
+            k = 2.0 / 3 * k + 1.0 / 3 * rsv
+            d = 2.0 / 3 * d + 1.0 / 3 * k
+        }
+        val j = 3 * k - 2 * d
+        return "K%d/D%d/J%d".format(k.toInt(), d.toInt(), j.toInt())
+    }
+
+    private fun bollText(closes: List<Double>): String {
+        val n = 20
+        if (closes.size < n) return "-"
+        val mid = TechTags.sma(closes, n).lastOrNull() ?: return "-"
+        val window = closes.takeLast(n)
+        val sd = sqrt(window.map { (it - mid) * (it - mid) }.average())
+        val up = mid + 2 * sd
+        val lo = mid - 2 * sd
+        val close = closes.last()
+        val pct = if (up == lo) 50.0 else (close - lo) / (up - lo) * 100
+        return "%.0f%%".format(pct.coerceIn(0.0, 200.0))
+    }
+
+    private fun maConvText(closes: List<Double>): String {
+        if (closes.size < 60) return "-"
+        val ma5 = TechTags.sma(closes, 5).lastOrNull() ?: return "-"
+        val ma10 = TechTags.sma(closes, 10).lastOrNull() ?: return "-"
+        val ma20 = TechTags.sma(closes, 20).lastOrNull() ?: return "-"
+        val ma60 = TechTags.sma(closes, 60).lastOrNull() ?: return "-"
+        val mid = (ma5 + ma10 + ma20 + ma60) / 4
+        if (mid <= 0) return "-"
+        val maList = listOf(ma5, ma10, ma20, ma60)
+        val hi = maList.maxOrNull() ?: ma5
+        val lo = maList.minOrNull() ?: ma5
+        val spread = (hi - lo) / mid * 100
+        return if (spread < 2.5) "粘合" else "%.1f%%".format(spread)
     }
 
     /** 表头：深蓝底白字（与推送选股图 / ETF 页一致）。 */

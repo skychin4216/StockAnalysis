@@ -1,0 +1,20 @@
+{
+ "asof": "2026-11-03",
+ "state": "CRASH",
+ "engine_fp": "292e5ec3132fbec9",
+ "generated_at": "2026-11-03T15:36:53",
+ "types": {
+  "短线": [
+   {
+    "code": "sh600438",
+    "name": "",
+    "score": 4.95,
+    "price": null,
+    "reason": "pipeline"
+   }
+  ],
+  "中线": [],
+  "长线": []
+ },
+ "elapsed_s": 121.7
+}

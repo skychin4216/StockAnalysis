@@ -78,7 +78,12 @@ class SectorRotationEngine(private val context: Context) {
                     compositeScore = sector.compositeScore,
                     rank = index + 1,
                     isHot = isHot,
-                    consecutiveHotDays = consecutiveDays
+                    consecutiveHotDays = consecutiveDays,
+                    // 2026-09-22：热力图归一化用。市值（亿元，优先流通市值）+ 换手率。
+                    // 资金流强度 = mainNetInflow / marketCap，跨板块可比；
+                    // 老数据 marketCap=0 时上层自动退化为板块内 Z-score。
+                    marketCap = sector.marketCap,
+                    turnoverRate = sector.turnoverRate
                 )
             }
 
@@ -92,6 +97,82 @@ class SectorRotationEngine(private val context: Context) {
             Log.e(TAG, "板块数据保存失败: ${e.message}", e)
         }
     }
+
+    /**
+     * 2026-10-10：从已同步的 daily_snapshot 反推板块每日热度，写入 sector_daily_record。
+     *
+     * 为什么需要它：saveDailySectorData() 只在 App 打开当天从东财拉「当日」板块数据，
+     * App 不每日打开 / 东财接口异常 → sector_daily_record 断更 → 埋伏/ETF 读空表「不好用」。
+     * 而 daily_snapshot 本就随数据同步（adb refresh）落库，这里用它反推最近 maxDays 个交易日的
+     * 板块平均涨跌幅 / 主力净流入(万元→元) / 总市值 / 换手，直接喂饱埋伏的 20 日热度需求，
+     * 不依赖东财、且能立即得到多日历史。
+     */
+    suspend fun rebuildSectorDailyFromSnapshots(maxDays: Int = 60) = withContext(Dispatchers.IO) {
+        try {
+            val snapDao = db.dailySnapshotDao()
+            val dates = try { snapDao.getAvailableDates(maxDays) } catch (_: Exception) { emptyList() }
+                .sorted()
+            if (dates.isEmpty()) { Log.i(TAG, "rebuildSector: 无快照，跳过"); return@withContext }
+
+            val triples = try { db.sectorStockDao().getAllStockSectorTriples() } catch (_: Exception) { emptyList() }
+            val codeToSectors = HashMap<String, MutableList<Pair<String, String>>>()
+            for (t in triples) {
+                codeToSectors.getOrPut(t.stock_code) { mutableListOf() }.add(t.sector_key to t.sector_name)
+            }
+            if (codeToSectors.isEmpty()) { Log.i(TAG, "rebuildSector: sector_stocks 为空，跳过"); return@withContext }
+
+            var total = 0
+            for (date in dates) {
+                val snaps = try { snapDao.getByDate(date) } catch (_: Exception) { emptyList() }
+                if (snaps.isEmpty()) continue
+                val agg = HashMap<String, SectorAgg>()
+                for (s in snaps) {
+                    val secs = codeToSectors[s.code] ?: continue
+                    for ((key, name) in secs) {
+                        val a = agg.getOrPut(key) { SectorAgg(key, name) }
+                        a.chgSum += s.changePct
+                        a.chgN += 1
+                        a.inflowYuan += s.mainNetInflow * 1e4   // 万元 → 元（与节点 /1e8 取亿一致）
+                        a.mcapYuan += s.marketCap                 // 元
+                        a.turnSum += s.turnoverRate
+                        a.turnN += 1
+                    }
+                }
+                if (agg.isEmpty()) continue
+                val entities = agg.values.mapIndexed { idx, a ->
+                    val avgChg = if (a.chgN > 0) a.chgSum / a.chgN else 0.0
+                    val isHot = when {
+                        avgChg >= 3.0 -> "S"
+                        avgChg >= 2.0 -> "A"
+                        avgChg >= 1.0 -> "B"
+                        else -> "C"
+                    }
+                    SectorDailyRecordEntity(
+                        date = date, sectorCode = a.key, sectorName = a.name,
+                        changePct = avgChg, mainNetInflow = a.inflowYuan,
+                        hotScore = avgChg, compositeScore = avgChg,
+                        rank = idx + 1, isHot = isHot, consecutiveHotDays = 0,
+                        marketCap = a.mcapYuan,
+                        turnoverRate = if (a.turnN > 0) a.turnSum / a.turnN else 0.0
+                    )
+                }
+                dao.insertAll(entities)
+                total += entities.size
+            }
+            Log.i(TAG, "rebuildSector: 从快照反推 $total 条板块记录（${dates.size} 个交易日）")
+            val cutoff = LocalDate.now().minusDays(120).format(DATE_FMT)
+            dao.deleteOlderThan(cutoff)
+        } catch (e: Exception) {
+            Log.e(TAG, "rebuildSector 失败: ${e.message}", e)
+        }
+    }
+
+    private data class SectorAgg(
+        val key: String, val name: String,
+        var chgSum: Double = 0.0, var chgN: Int = 0,
+        var inflowYuan: Double = 0.0, var mcapYuan: Double = 0.0,
+        var turnSum: Double = 0.0, var turnN: Int = 0
+    )
 
     // ══════════════════════════════════════
     // 动量预测
@@ -251,7 +332,7 @@ class SectorRotationEngine(private val context: Context) {
             speed in 2.0..5.0 ->
                 "结构性轮动 — 中短线策略，跟随主力资金流向"
             speed > 5.0 ->
-                "快速轮动 — 超短线策略，严格止损止盈"
+                "快速轮动 — 短线策略，严格止损止盈"
             predictions.isEmpty() ->
                 "数据不足，无法诊断"
             else ->

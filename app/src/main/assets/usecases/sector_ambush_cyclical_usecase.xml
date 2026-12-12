@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 周期股埋伏 UseCase（资金流入榜，抄底页「周期埋伏」独立来源）
+  与 etf_dip_pipeline.xml 的 n_cyclical_ambush 同源；拆出供 markSources 单独打标。
+  双端共用：APK UseCaseLoader 直接加载；usecase_pipeline.py（同目录 Python 引擎）解析同一 XML。
+-->
+<usecase id="sector_ambush_cyclical" name="周期股埋伏" category="选股类">
+  <description>周期板块资金流入埋伏（sector_ambush_signal universe=cyclical）：低位+吸筹多信号共振</description>
+  <steps>
+    <pipeline ref="usecases/sector_ambush_cyclical_pipeline.xml" name="sector_ambush_cyclical_dag" />
+  </steps>
+</usecase>

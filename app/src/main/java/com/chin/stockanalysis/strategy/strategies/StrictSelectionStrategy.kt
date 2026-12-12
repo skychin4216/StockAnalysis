@@ -104,7 +104,7 @@ class StrictSelectionStrategy(
                             stockName = result.stockName,
                             strategyId = id,
                             category = category,
-                            strength = strength,
+                            signalStrength = strength,
                             action = if (result.passed) SignalAction.BUY else SignalAction.WATCH,
                             reason = "粘合${"%.1f".format(result.convergenceDegree)}% ${result.passCount}/${result.totalChecks}: ${result.summary}",
                             details = details,
@@ -120,7 +120,7 @@ class StrictSelectionStrategy(
                     strategyId = id,
                     strategyName = name,
                     category = category,
-                    signals = signals.sortedByDescending { it.strength },
+                    signals = signals.sortedByDescending { it.signalStrength },
                     totalScanned = candidates.size,
                     scanTimeMs = System.currentTimeMillis() - startTime
                 )

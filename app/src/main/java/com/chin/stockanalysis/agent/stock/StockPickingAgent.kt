@@ -203,10 +203,10 @@ class StrategyScanTool(private val ctx: Context) : AgentTool {
 
                     val result = strategy.screenWithData(stocks)
                     result.getOrNull()?.signals?.let { signals ->
-                        val top = signals.sortedByDescending { it.strength }.take(5)
+                        val top = signals.sortedByDescending { it.signalStrength }.take(5)
                         results.add(
                             "${strategy.name}: ${signals.size}只命中, " +
-                            "Top5: ${top.joinToString { "${it.stockCode}(${it.strength}分)" }}"
+                            "Top5: ${top.joinToString { "${it.stockCode}(${it.signalStrength}分)" }}"
                         )
                     }
                 }

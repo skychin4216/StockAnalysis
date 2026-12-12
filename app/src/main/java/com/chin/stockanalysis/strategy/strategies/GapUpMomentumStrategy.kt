@@ -82,9 +82,9 @@ class GapUpMomentumStrategy(
         }
         Log.i("GU_Strategy", "pool=${pool.size} → 基础过滤=${step1.size} → 高开高走(gap≥${dynamicGapMin}% & intra≥0.5%)=${step2.size}")
         val step3 = step2.map { calculateSignal(it) }
-        val step4 = step3.filter { it.strength >= dynamicStrengthThreshold }
+        val step4 = step3.filter { it.signalStrength >= dynamicStrengthThreshold }
         Log.i("GU_Strategy", "打分后 strength>=${dynamicStrengthThreshold}: ${step4.size}")
-        val signals = step4.sortedByDescending { it.strength }.take(config.maxResults)
+        val signals = step4.sortedByDescending { it.signalStrength }.take(config.maxResults)
         return Result.success(ScreeningResult(
             strategyId = id, strategyName = name, category = category,
             signals = signals, totalScanned = pool.size, scanTimeMs = System.currentTimeMillis() - startTime
@@ -106,7 +106,7 @@ class GapUpMomentumStrategy(
         val strength = minOf(rawStrength, 100)
         return StrategySignal(
             stockCode = stock.code, stockName = stock.name, strategyId = id, category = category,
-            strength = strength,
+            signalStrength = strength,
             action = when { strength >= 80 -> SignalAction.BUY; strength >= 60 -> SignalAction.WATCH; else -> SignalAction.HOLD },
             reason = "高开${String.format("%.2f", gapPct)}%, 盘中涨${String.format("%.2f", intraPct)}%",
             currentPrice = stock.price, changePercent = stock.changePercent

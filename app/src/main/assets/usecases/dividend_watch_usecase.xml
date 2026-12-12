@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<usecase id="dividend_watch" name="dividend-watch" category="signal">
+  <description>高股息+周期股低位埋伏：扫描「央企/龙头·不会退市」白名单（银行/煤炭/石油/钢铁/电力/高速/港口/建材/化工/保险/通信运营/铁路/水务燃气/白酒/有色/券商/出版传媒/医药商业/汽车零部件/消费）里的高股息标的。2026-11-07 起加码严苛筛选：股息率≥4% + 连续分红≥5年 + 资产负债率≤65%（银行保险豁免）+ 距52周高≤-15%（历史低位）+ 经营现金流为正；派息率30%~70%因缺EPS数据暂预留参数位。命中可经「💾 高股息池」按钮写入股票池中心（user_watchlist, source=highdiv）形成独立分区。exe/apk 共用同一 XML。</description>
+  <steps>
+    <!-- 2026-11-01 四相 A 相公共先验：高息也要看「大盘 × 科创50」——
+         科创空头/大盘跌透时高息是避风港（capScale 1.0），大盘强势时降权（0.6，资金去成长）。 -->
+    <pipeline ref="usecases/phase_a_prior_pipeline.xml" name="A相·先验(高息)"/>
+    <pipeline ref="usecases/dividend_watch_pipeline.xml" name="dividend_watch_dag"/>
+  </steps>
+  <config>
+    <!-- dividend = 永不空仓，只按大盘/科创调仓位权重 -->
+    <param name="gateMode" value="dividend"/>
+  </config>
+</usecase>

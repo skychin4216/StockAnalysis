@@ -1,0 +1,18 @@
+{
+ "cmd": "smalltools/term/long_cycle_pos_bt.py --start 2010-01-01 --step 12 --k 1 --fwd 60 --states BEARISH --out-tag beark1",
+ "anchors": 17,
+ "k": 1,
+ "fwd": [
+  60
+ ],
+ "picks": 0,
+ "by_state": {},
+ "overall": {},
+ "rows": [],
+ "topk_by_state": {},
+ "nav_top3_f60": {
+  "nav": 1.0,
+  "bench_nav": 1.0,
+  "rounds": 0
+ }
+}

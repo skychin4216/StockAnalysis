@@ -1,8 +1,20 @@
 package com.chin.stockanalysis.strategy.trade
 
+import android.graphics.Color
 import android.util.Log
+import android.view.Gravity
 import android.view.View
+import android.widget.TableLayout
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
+import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.HoldingPeriod
+import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
  * ## 长线量化 Tab — 持仓 6 月到 1 年+，价值投资
@@ -18,6 +30,8 @@ import com.chin.stockanalysis.strategy.HoldingPeriod
  * onCreateView / initEngine / DAG Pipeline / 回溯测试 已由基类 QuantFragmentBase 统一提供。
  */
 class LongTermQuantFragment : QuantFragmentBase() {
+    /** 周期独立账户：模拟买入落到「长线」账户，与持仓 tab(main/quant_auto/IDx) 隔离（2026-10-07 修复） */
+    override var accountId = "LongTermQuant"
 
     companion object {
         private const val TAG = "LongTermQuant"
@@ -61,9 +75,8 @@ class LongTermQuantFragment : QuantFragmentBase() {
     // ── buildUI ──
 
     override fun buildUI() {
-        addTitleRow(getString(com.chin.stockanalysis.R.string.title_long_system))
+        addTitleRowWithButtons("长线投资，持仓6月-1年+", createButtonRow())
         rootLayout.addView(createExecLogPanel())
-        rootLayout.addView(createButtonRow())
         addSeparator()
         rootLayout.addView(createContentScrollArea())
 
@@ -71,4 +84,5 @@ class LongTermQuantFragment : QuantFragmentBase() {
     }
 
     override fun getPeriodTipText(): String = "💎 持仓6月-1年+ | 最多${MAX_HOLDINGS}只 | 深度基本面"
+
 }

@@ -130,7 +130,7 @@ object SectorSubDivision {
             EnrichedStock("sz000807", "云铝股份", "水电铝龙头，绿电铝溢价明显")
         )),
         SubSector("稀土", "中国掌控全球 60% 稀土产量，新能源/军工/电子核心", listOf(
-            EnrichedStock("sz000831", "北方稀土", "全球最大稀土企业，轻稀土绝对龙头"),
+            EnrichedStock("sz000831", "中国稀土", "中国稀土集团旗下，中重稀土整合平台"),
             EnrichedStock("sz000970", "中科三环", "钕铁硼永磁材料龙头，供货特斯拉/比亚迪")
         )),
         SubSector("黄金", "全球央行持续增持黄金，金价突破历史高位", listOf(

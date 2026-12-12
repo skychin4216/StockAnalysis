@@ -43,8 +43,11 @@ class TopInstitutionNewsCollector(private val context: Context) {
 
         /** 全球 Top10 投资银行（东方财富研报中心 orgSName 匹配关键字） */
         private val TOP_INSTITUTIONS = listOf(
+            // 美国头部投行
             "高盛", "摩根士丹利", "摩根大通", "美银", "花旗",
-            "瑞银", "瑞信", "德意志银行", "巴克莱", "汇丰"
+            "瑞银", "瑞信", "德意志银行", "巴克莱", "汇丰",
+            // 中国头部券商（2026-11-08：用户要求覆盖「中美前三投研机构」）
+            "中金", "中信", "华泰"
         )
 
         private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -356,20 +359,7 @@ $lines
         )
     }
 
-    /** 6 位数字代码 → 带交易所前缀（sh/sz/bj），已有前缀原样返回 */
-    private fun normalizeStockCode(code: String): String {
-        val trimmed = code.trim()
-        if (trimmed.isEmpty()) return ""
-        if (trimmed.length > 6 &&
-            (trimmed.startsWith("sh") || trimmed.startsWith("sz") || trimmed.startsWith("bj"))
-        ) {
-            return trimmed
-        }
-        return when {
-            trimmed.startsWith("6") -> "sh$trimmed"
-            trimmed.startsWith("0") || trimmed.startsWith("3") -> "sz$trimmed"
-            trimmed.startsWith("4") || trimmed.startsWith("8") -> "bj$trimmed"
-            else -> trimmed
-        }
-    }
+    /** 6 位数字代码 → 带交易所前缀（2026-11-19 委托单一事实源） */
+    private fun normalizeStockCode(code: String): String =
+        com.chin.stockanalysis.util.SecurityCodeResolver.normalizeStockCode(code)
 }

@@ -1,0 +1,194 @@
+/* 统一深色主题（对齐 APK QuantUiKit.DARK）
+ * bg#0E1116 / card#141A24 / header#3B5B92 / cell#171E28 / 标题橙#FF8A50 / 文字#E0E0E0
+ * 红涨#FF8A80 蓝跌#64B5F6（A股盘面习惯，与 APK 一致）。
+ */
+QMainWindow {
+    background-color: #0E1116;
+}
+
+QTabWidget::pane {
+    border: 1px solid #232B36;
+    border-radius: 4px;
+    background: #0E1116;
+}
+QTabBar::tab {
+    background: #141A24;
+    color: #8A8F98;
+    padding: 6px 14px;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+}
+QTabBar::tab:selected {
+    background: #E65100;
+    color: #FFFFFF;
+}
+QTabBar::tab:hover:!selected {
+    background: #1B2430;
+    color: #E0E0E0;
+}
+
+QPushButton {
+    background: #2A3645;
+    color: #E0E0E0;
+    border: 1px solid #38465A;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 11px;
+}
+QPushButton:hover {
+    background: #33445A;
+}
+QPushButton:pressed {
+    background: #3D5170;
+}
+QPushButton:disabled {
+    background: #1A222C;
+    color: #5A6470;
+}
+
+QGroupBox {
+    background: #141A24;
+    border: 1px solid #232B36;
+    border-radius: 10px;
+    margin-top: 10px;
+    padding: 10px;
+    color: #FF8A50;
+    font-weight: bold;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 12px;
+    padding: 0 4px;
+}
+
+QScrollArea {
+    border: none;
+    background: transparent;
+}
+
+QTableWidget {
+    background: #141A24;
+    gridline-color: #232B36;
+    border: none;
+    color: #E0E0E0;
+}
+QHeaderView::section {
+    background: #3B5B92;
+    color: #FFFFFF;
+    font-weight: bold;
+    font-size: 11px;
+    padding: 5px 4px;
+    border: none;
+}
+QTableWidget::item {
+    color: #E0E0E0;
+    font-size: 11px;
+    padding: 4px;
+}
+QTableWidget::item:selected {
+    background: #23344A;
+}
+
+QTextEdit {
+    background: #141A24;
+    color: #9cdcfe;
+    border: 1px solid #232B36;
+    border-radius: 4px;
+    font-family: Consolas, Menlo, monospace;
+    font-size: 10pt;
+}
+
+QLineEdit {
+    background: #1B2430;
+    color: #E0E0E0;
+    border: 1px solid #2A3645;
+    border-radius: 4px;
+    padding: 5px 8px;
+    font-size: 12px;
+}
+
+QComboBox {
+    background: #1B2430;
+    color: #E0E0E0;
+    border: 1px solid #2A3645;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-size: 11px;
+}
+QComboBox QAbstractItemView {
+    background: #141A24;
+    color: #E0E0E0;
+    selection-background-color: #23344A;
+}
+
+QCheckBox {
+    color: #8A8F98;
+    font-size: 11px;
+    spacing: 4px;
+}
+QCheckBox::indicator {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid #38465A;
+    background: #1B2430;
+}
+QCheckBox::indicator:checked {
+    background: #1565C0;
+    border: 1px solid #1565C0;
+}
+
+QDateEdit {
+    background: #1B2430;
+    color: #E0E0E0;
+    border: 1px solid #2A3645;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 11px;
+}
+
+QTreeWidget {
+    background: #141A24;
+    border: none;
+    color: #E0E0E0;
+}
+QTreeWidget::item:selected {
+    background: #23344A;
+}
+QHeaderView::section {
+    background: #3B5B92;
+    color: #FFFFFF;
+    font-weight: bold;
+    padding: 5px 4px;
+    border: none;
+}
+
+QSplitter::handle {
+    background: #232B36;
+}
+
+QLabel {
+    color: #E0E0E0;
+}
+
+QProgressBar {
+    background: #1B2430;
+    border: 1px solid #2A3645;
+    border-radius: 4px;
+    color: #E0E0E0;
+    text-align: center;
+}
+QProgressBar::chunk {
+    background: #1565C0;
+    border-radius: 3px;
+}
+
+QDialog {
+    background: #0E1116;
+}
+
+/* 工作台圆形动作钮（覆盖上面通用 QPushButton，保持 APK 配色） */
+QPushButton#wbAction {
+    border-radius: 29px;
+    border: none;
+}

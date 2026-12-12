@@ -130,12 +130,12 @@ class MoatLeaderStrategy(
         // Step 3: BEARISH 时只保留有护城河的（已在 step2 确保）
         // Step 4: 打分
         val scored = step2.map { calculateSignal(it) }
-            .filter { it.strength >= strengthThreshold }
+            .filter { it.signalStrength >= strengthThreshold }
         Log.i(id, "打分后 strength>=$strengthThreshold: ${scored.size}")
 
         // Step 5: 排序截取
         val signals = scored
-            .sortedByDescending { it.strength }
+            .sortedByDescending { it.signalStrength }
             .take(config.maxResults)
         return success(signals, pool.size, startTime)
     }
@@ -217,7 +217,7 @@ class MoatLeaderStrategy(
             stockName = stock.name,
             strategyId = id,
             category = category,
-            strength = strength,
+            signalStrength = strength,
             action = action,
             reason = "护城河龙头: ${matchedKeywords.firstOrNull() ?: "N/A"}, " +
                     "市值${String.format("%.0f", stock.marketCap / 1e8)}亿, " +

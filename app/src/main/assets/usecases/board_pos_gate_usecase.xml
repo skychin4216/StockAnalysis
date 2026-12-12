@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  板块位置闸（2026-11-08）：独立分析型 usecase，不出单。
+
+  用在三个地方：
+    ① 策略列表手动跑一次 → 看当天「中位/高位」命中量（mode=report）
+    ② 想把加权接进选股链时，把 board_pos_gate_pipeline 当子链挂到 n_ai / n_merge 之后，
+       并把 mode 改 bonus（低位 +8 / 中位 −4 / 高位 −12 的独立因子加减分，不删票）
+    ③ PC 端三态链/四相链走的是 generate_orders 内联闸门（env BOARD_POS_GATE，默认 report）
+
+  见 docs/量化统计与算法手册.md §56.3 / §56.4
+-->
+<usecase id="board_pos_gate" version="1.0" env="all" name="板块位置闸(独立因子加减分·不删票)" category="分析类">
+  <description>按所属板块 120 日区间位置给候选做独立因子加减分：低位 +8 / 中位 −4 / 高位 −12，只改排序不删票。默认 report 只记命中量；股池（APK 备选池）开关打开时直接筛掉高位。</description>
+  <steps>
+    <pipeline ref="usecases/board_pos_gate_pipeline.xml" name="board_pos_gate_dag"/>
+  </steps>
+  <config>
+    <param name="orderType" value="BoardPosGate"/>
+    <param name="maxHoldings" value="0"/>
+  </config>
+</usecase>

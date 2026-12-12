@@ -71,7 +71,8 @@ object DailyRhythmScheduler {
         when {
             hm in 8 * 60 until 8 * 60 + 30 -> fire(context, today, "pre8")
             hm in 9 * 60 until 9 * 60 + 30 -> fire(context, today, "pre9")
-            hm in 15 * 60 + 20 until 16 * 60 -> fire(context, today, "review")
+            hm in 15 * 60 + 20 until 15 * 60 + 45 -> fire(context, today, "review")
+            hm in 15 * 60 + 45 until 16 * 60 -> fire(context, today, "sector")
         }
     }
 
@@ -84,6 +85,12 @@ object DailyRhythmScheduler {
             when (slot) {
                 "pre8", "pre9" -> DailyRhythmEngine.runSlot(context, slot)
                 "review" -> DailyRhythmEngine.runReview(context)
+                "sector" -> {
+                    // 每日收盘后累积板块热度（东财当日 + 快照反推历史），埋伏/ETF 才有数据
+                    val eng = com.chin.stockanalysis.strategy.backtest.SectorRotationEngine(context)
+                    eng.saveDailySectorData()
+                    eng.rebuildSectorDailyFromSnapshots(60)
+                }
             }
             markDone(context, date, slot)
             Log.i(TAG, "✅ $slot 完成，耗时 ${(System.currentTimeMillis() - started) / 1000}s")

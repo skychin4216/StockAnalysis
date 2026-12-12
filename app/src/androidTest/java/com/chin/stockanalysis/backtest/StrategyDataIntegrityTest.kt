@@ -228,7 +228,7 @@ class StrategyDataIntegrityTest {
 
                 // 信号验证
                 for (signal in result.signals) {
-                    assertTrue("${s.id} 信号强度应在 0-100: ${signal.strength}", signal.strength in 0..100)
+                    assertTrue("${s.id} 信号强度应在 0-100: ${signal.signalStrength}", signal.signalStrength in 0..100)
                     assertTrue("${s.id} stockCode 不应为空", signal.stockCode.isNotBlank())
                     assertTrue("${s.id} 信号原因不应为空: ${signal.reason}", signal.reason.isNotBlank())
                     assertTrue("${s.id} 价格应>0: ${signal.currentPrice}", signal.currentPrice > 0)
@@ -260,7 +260,7 @@ class StrategyDataIntegrityTest {
                     signal.stockName.contains("sh") || signal.stockName.contains("sz") || signal.stockName.endsWith("--")
                 )
                 // 强度 30+
-                assertTrue("${signal.stockCode} 强度应>=30: ${signal.strength}", signal.strength >= 30)
+                assertTrue("${signal.stockCode} 强度应>=30: ${signal.signalStrength}", signal.signalStrength >= 30)
                 // 价格>0
                 assertTrue("${signal.stockName} 价格应>0: ${signal.currentPrice}", signal.currentPrice > 0)
             }

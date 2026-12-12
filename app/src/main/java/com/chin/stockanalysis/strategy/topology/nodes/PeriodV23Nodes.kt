@@ -59,17 +59,17 @@ class DirectionLabelNode(
                 labels[signal.stockCode] = dir
                 if (dir.name in exclude) {
                     excludedCount++
-                    val newStrength = (signal.strength - penalty).coerceIn(0, 100)
+                    val newStrength = (signal.signalStrength - penalty).coerceIn(0, 100)
                     signal.copy(
-                        strength = newStrength,
-                        details = signal.details + ("direction" to "⛔${dir.cn}(${signal.strength}→$newStrength)")
+                        signalStrength = newStrength,
+                        details = signal.details + ("direction" to "⛔${dir.cn}(${signal.signalStrength}→$newStrength)")
                     )
                 } else {
                     signal.copy(
                         details = signal.details + ("direction" to "🧭${dir.cn}")
                     )
                 }
-            }.sortedByDescending { it.strength }
+            }.sortedByDescending { it.signalStrength }
 
             context.setStageOutput("direction_labels", labels)
             val dist = labels.values.groupingBy { it.name }.eachCount()
@@ -183,13 +183,13 @@ class SeasonalityBoostNode(
             } else {
                 boostedCount++
                 val bonus = (hit.sumOf { it.weight } * 10 * multiplier).toInt().coerceIn(1, 30)
-                val newStrength = (signal.strength + bonus).coerceIn(0, 100)
+                val newStrength = (signal.signalStrength + bonus).coerceIn(0, 100)
                 signal.copy(
-                    strength = newStrength,
+                    signalStrength = newStrength,
                     details = signal.details + ("seasonality" to "📅${hit.joinToString("+") { it.theme }}(+$bonus)")
                 )
             }
-        }.sortedByDescending { it.strength }
+        }.sortedByDescending { it.signalStrength }
 
         context.setStageOutput("seasonality_themes", active.map { it.entry.theme })
         context.log(nodeId, "📅 $nodeName: ${month}月生效 ${active.size} 个主题，" +
@@ -239,7 +239,7 @@ class LeaderTrackNode(
                 code = s.stockCode,
                 name = s.stockName,
                 score = LeaderTracker.leaderScore(
-                    strength = s.strength.toDouble(),
+                    strength = s.signalStrength.toDouble(),
                     changePct = s.changePercent,
                     volumeRatio = 1.0,
                     passCount = 1,
@@ -258,17 +258,17 @@ class LeaderTrackNode(
         val adjusted = pool.boostedSignals.map { s ->
             if (s.stockCode in leaderCodes) {
                 leaderCount++
-                val newStrength = (s.strength + bonus).coerceIn(0, 100)
+                val newStrength = (s.signalStrength + bonus).coerceIn(0, 100)
                 val status = LeaderTracker.statusOf(s.changePercent, 0.0, true).cn
                 s.copy(
-                    strength = newStrength,
+                    signalStrength = newStrength,
                     details = s.details + ("leader" to "🐲板块龙头(${sectorOfCode[s.stockCode]})(+$bonus)")
                         + ("leader_status" to status)
                 )
             } else {
                 s
             }
-        }.sortedByDescending { it.strength }
+        }.sortedByDescending { it.signalStrength }
 
         context.setStageOutput("leader_map", leaderMap)
         context.setStageOutput("leader_status", leaderMap.entries.joinToString(";") { (s, c) ->

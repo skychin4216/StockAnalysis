@@ -1,0 +1,485 @@
+# -*- coding: utf-8 -*-
+"""QMT 全景监控 Tab（2026-11-28）。
+
+把此前要靠命令行/翻日志才能看到的信息集中到 exe：
+  · 数据源 DATA_SOURCE 档位 / QMT 策略版本 banner / 日志心跳
+  · QMT 策略关键工作日志（KLINE_EXPORT/QMT_HIST/SUBMIT/PASSORDER/DEAL...）
+  · 全历史导出进度 qmt_kline_store.json（导出只数/日期范围）
+  · 桥接文件新鲜度 + 心跳状态
+  · 模拟盘对账（已报未成交 / 已成交）
+  · 一键操作：请求全历史 / 查状态 / 台账桥接到 PC 银泰账户
+
+数据全部来自 smalltools/qmt/qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
+"""
+import io
+import os
+import sys
+
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QTimer, QThread, pyqtSignal, Qt
+from PyQt5.QtGui import QBrush, QColor
+from PyQt5.QtWidgets import (QCheckBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout,
+                             QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+                             QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+
+def _find_repo():
+    """定位真实仓库根（frozen exe 时 __file__ 指向打包目录，必须多候选）。"""
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', '')]
+    here = os.path.dirname(os.path.abspath(__file__))
+    cands += [os.path.normpath(os.path.join(here, '..', '..', '..')),
+              os.path.dirname(os.path.abspath(sys.executable)),
+              r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
+    for root in cands:
+        if root and os.path.isfile(os.path.join(root, 'core', 'qmt', 'WBO.py')):
+            return root
+    # 找不到时退回源码推导路径（至少不崩）
+    return os.path.normpath(os.path.join(here, '..', '..', '..'))
+
+
+_REPO = _find_repo()
+_SMALL = os.path.join(_REPO, 'smalltools')
+_QMT = os.path.join(_SMALL, 'qmt')
+WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
+# 2026-11-28：worker 线程里 import _qmt_status/_qmt_sim_audit 依赖 smalltools 在 sys.path，
+# 必须在模块加载时就准备好（不能等 worker.run() 里才加，否则子线程首次 import 竞态失败）。
+if os.path.isdir(_SMALL) and _SMALL not in sys.path:
+    sys.path.insert(0, _SMALL)
+if os.path.isdir(_QMT) and _QMT not in sys.path:
+    sys.path.insert(0, _QMT)
+
+
+def _load_status():
+    if _SMALL not in sys.path:
+        sys.path.insert(0, _SMALL)
+    if _QMT not in sys.path:
+        sys.path.insert(0, _QMT)
+    from qmt import qmt_status as QS 
+    return QS
+
+
+def _fmt_money(v):
+    try:
+        v = float(v)
+    except Exception:  # noqa: BLE001
+        return '—'
+    if abs(v) >= 10000:
+        return '%.2f万' % (v / 10000.0)
+    return '%.2f' % v
+
+
+class _QmtWorker(QThread):
+    """后台取数：collect / request_history / bridge_sim，避免主线程加载大JSON+COS网络假死。"""
+    done = pyqtSignal(str, object)   # action, result
+
+    def __init__(self, action, parent=None):
+        super().__init__(parent)
+        self.action = action
+
+    def run(self):
+        try:
+            if self.action == 'refresh':
+                QS = _load_status()
+                self.done.emit('refresh', QS.collect())
+            elif self.action == 'request':
+                from qmt import qmt_history_sync as QH 
+                QH.request(all_=True)
+                self.done.emit('request', True)
+            elif self.action == 'bridge':
+                from qmt import qmt_sim_to_view as BR 
+                self.done.emit('bridge', BR.bridge(dry=False, push=True))
+            elif self.action == 'orders_preview':
+                # 2026-12-01：按今日候选预览 QMT 订单（不写盘、不下单）
+                from live import auto_orders as AO 
+                self.done.emit('orders_preview', AO.generate(dry=True, return_orders=True))
+            elif self.action == 'orders_write':
+                from live import auto_orders as AO 
+                self.done.emit('orders_write', AO.generate())
+        except Exception as e:
+            self.done.emit('error', str(e))
+
+
+class QmtMonitorTab(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._timer = QTimer(self)
+        self._timer.setInterval(15000)
+        self._timer.timeout.connect(self.refresh)
+        self._worker = None
+        self._init_ui()
+        QTimer.singleShot(1800, self.refresh)
+
+    def _init_ui(self):
+        lay = QVBoxLayout(self)
+
+        tip = QLabel(
+            "QMT 全景监控（与命令行 `qmt/qmt_status.py` 共用一个事实源）\n"
+            "· 数据源 DATA_SOURCE=QMT 走 QMT 全历史；OFFLINE/AUTO 走本地 kline_store（回测例外）\n"
+            "· QMT 策略 print 输出在 XtClient_FormulaOutput_YYYYMMDD.log（非 Formula.log）\n"
+            "· 「全历史导出」由 QMT 每轮拉 50 只写 qmt_kline_store.json（断点续传），勾选自动刷新可盯进度")
+        tip.setWordWrap(True)
+        tip.setStyleSheet("color:#9aa0a6;")
+        lay.addWidget(tip)
+
+        ctl = QHBoxLayout()
+        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn.clicked.connect(self.refresh)
+        ctl.addWidget(self.refresh_btn)
+        self.auto_chk = QCheckBox("自动刷新(15s)")
+        self.auto_chk.toggled.connect(self._on_auto)
+        ctl.addWidget(self.auto_chk)
+        ctl.addStretch()
+        b_prev = QPushButton("📝 预览订单")
+        b_prev.setToolTip("按今日候选生成 QMT 订单清单（只预览，不写盘不下单）")
+        b_prev.clicked.connect(lambda: self._start_action('orders_preview'))
+        ctl.addWidget(b_prev)
+        b_write = QPushButton("✅ 写入订单")
+        b_write.setToolTip("写入 orders.json 交给 QMT 执行（仅交易日 09:25~15:05 放行）")
+        b_write.clicked.connect(lambda: self._start_action('orders_write'))
+        ctl.addWidget(b_write)
+        b_req = QPushButton("📥 请求全历史")
+        b_req.setToolTip("生成 830 只 QMT 全历史请求（status=pending）")
+        b_req.clicked.connect(self.request_history)
+        ctl.addWidget(b_req)
+        b_bridge = QPushButton("🔗 台账→PC银泰")
+        b_bridge.setToolTip("把 sim_positions.json 模拟成交桥接到 PC qmt_live 账户 + 推 APK")
+        b_bridge.clicked.connect(self.bridge_sim)
+        ctl.addWidget(b_bridge)
+        lay.addLayout(ctl)
+
+        # 2026-12-01 用户口径：QMT 持仓/委托/成交直接上 exe UI（不再用命令行自查）。
+        #   布局改为 Tab：①持仓（默认）②概览 ③WBO.py 源码。
+        self.tabs = QTabWidget()
+
+        # ── Tab1：持仓 / 委托 / 成交（列对齐 QMT 交易终端的委托表）──
+        pos_w = QWidget()
+        pl = QVBoxLayout(pos_w)
+        pl.setContentsMargins(6, 6, 6, 6)
+        self.pos_summary = QLabel("持仓：—")
+        self.pos_summary.setStyleSheet(
+            "background:#1e2530;color:#d7dee8;border-radius:5px;padding:6px;")
+        pl.addWidget(self.pos_summary)
+        self.pos_tbl = self._mk_table(
+            ["证券代码", "证券名称", "持仓", "可用", "成本", "现价", "市值",
+             "浮动盈亏", "盈亏%", "今日涨跌", "来源"])
+        self.ord_tbl = self._mk_table(
+            ["委托时间", "证券代码", "证券名称", "买卖", "委托价", "委托量",
+             "已成交", "委托金额", "状态", "标记", "备注"])
+        self.fill_tbl = self._mk_table(
+            ["时间", "证券代码", "状态", "方向", "价格", "数量", "原因"])
+        inner = QTabWidget()
+        inner.setDocumentMode(True)
+        inner.addTab(self.pos_tbl, "📦 持仓")
+        inner.addTab(self.ord_tbl, "📋 委托")
+        inner.addTab(self.fill_tbl, "🧾 成交 / 执行回执")
+        pl.addWidget(inner, 1)
+        self.tabs.addTab(pos_w, "💰 持仓 / 委托 / 成交")
+
+        # ── Tab2：概览（状态文本 + 桥接文件 + 关键日志）──
+        ov = QWidget()
+        ol = QVBoxLayout(ov)
+        ol.setContentsMargins(6, 6, 6, 6)
+
+        self.info = QPlainTextEdit()
+        self.info.setReadOnly(True)
+        self.info.setMaximumBlockCount(120)
+        self.info.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+        ol.addWidget(self.info, 1)
+
+        # 桥接文件表
+        box = QGroupBox("📁 桥接文件新鲜度")
+        bl = QVBoxLayout(box)
+        self.tbl = QTableWidget(0, 4)
+        self.tbl.setHorizontalHeaderLabels(["文件", "大小", "更新时间", "距今(分)"])
+        self.tbl.verticalHeader().setVisible(False)
+        self.tbl.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tbl.horizontalHeader().setStretchLastSection(True)
+        bl.addWidget(self.tbl)
+        ol.addWidget(box, 1)
+
+        # 关键日志
+        logbox = QGroupBox("📝 QMT 关键工作日志（QMT_HIST/SUBMIT/PASSORDER/DEAL/BLOCKED）")
+        ll = QVBoxLayout(logbox)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMaximumBlockCount(500)
+        self.log.setStyleSheet("background:#0E1116; color:#FFB74D; font-family:Consolas; font-size:11px;")
+        ll.addWidget(self.log, 1)
+        ol.addWidget(logbox, 1)
+        self.tabs.addTab(ov, "📊 概览")
+
+        # WBO.py 源码查看/编辑/复制（2026-11-28：避免每次去 core/qmt 找文件）
+        wbo_box = QGroupBox("📄 WBO.py 源码（core/qmt/WBO.py · 可编辑后复制进 QMT 编辑器）")
+        wl = QVBoxLayout(wbo_box)
+        wrow = QHBoxLayout()
+        wrow.addWidget(QLabel("文件："))
+        self.wbo_path_label = QLabel(WBO_PATH)
+        self.wbo_path_label.setStyleSheet("color:#9aa0a6;")
+        wrow.addWidget(self.wbo_path_label, 1)
+        for text, slot, tip_ in (
+                ("📂 打开", self.wbo_open, "从磁盘重新加载 WBO.py"),
+                ("📋 复制全部", self.wbo_copy, "复制源码到剪贴板，粘贴进 QMT 策略编辑器"),
+                ("💾 保存", self.wbo_save, "保存编辑到 core/qmt/WBO.py（明文单一事实源）"),
+                ("💾 另存为", self.wbo_saveas, "另存到指定路径")):
+            b = QPushButton(text)
+            b.setToolTip(tip_)
+            b.clicked.connect(slot)
+            wrow.addWidget(b)
+        wl.addLayout(wrow)
+        self.wbo_edit = QPlainTextEdit()
+        self.wbo_edit.setStyleSheet(
+            "background:#0E1116; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+        wl.addWidget(self.wbo_edit, 2)
+        self.tabs.addTab(wbo_box, "📄 WBO.py 源码")
+
+        lay.addWidget(self.tabs, 1)
+
+        self.status = QLabel("就绪")
+        self.status.setStyleSheet("color:#9aa0a6;")
+        lay.addWidget(self.status)
+
+    def _mk_table(self, headers):
+        """QMT 终端风格表：只读、整行选中、按内容自适应列宽。"""
+        t = QTableWidget(0, len(headers))
+        t.setHorizontalHeaderLabels(headers)
+        t.verticalHeader().setVisible(False)
+        t.setEditTriggers(QTableWidget.NoEditTriggers)
+        t.setSelectionBehavior(QTableWidget.SelectRows)
+        t.setAlternatingRowColors(True)
+        hh = t.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(len(headers) - 1, QHeaderView.Stretch)
+        return t
+
+    def _fill_table(self, table, rows, color_of=None):
+        table.setRowCount(0)
+        for r in rows:
+            i = table.rowCount()
+            table.insertRow(i)
+            for j, v in enumerate(r):
+                it = QTableWidgetItem("" if v is None else str(v))
+                it.setTextAlignment(Qt.AlignCenter)
+                if color_of:
+                    c = color_of(j, v, r)
+                    if c:
+                        it.setForeground(QBrush(QColor(c)))
+                table.setItem(i, j, it)
+
+    # ── WBO.py 源码 ────────────────────────────────────────
+    def render_snapshot(self, d):
+        """公开入口：把 `_qmt_status.collect()` 的结果渲染到三表。
+
+        LazyTab 只代理非下划线属性，所以外部/冒烟脚本不能直接调 `_render`。
+        """
+        self._render(d)
+
+    def wbo_open(self):
+        try:
+            src = io.open(WBO_PATH, encoding='utf-8').read()
+            self.wbo_edit.setPlainText(src)
+            self.status.setText("已加载 WBO.py（%d 字符）" % len(src))
+        except Exception as e:
+            self.status.setText("加载失败：%s" % e)
+
+    def wbo_copy(self):
+        QApplication.clipboard().setText(self.wbo_edit.toPlainText())
+        self.status.setText("源码已复制到剪贴板（粘贴进 QMT 策略编辑器后重编译）")
+
+    def wbo_save(self):
+        try:
+            src = self.wbo_edit.toPlainText()
+            tmp = WBO_PATH + '.tmp'
+            io.open(tmp, 'w', encoding='utf-8', newline='').write(src)
+            os.replace(tmp, WBO_PATH)
+            # 同步明文留档
+            readable = os.path.join(_REPO, '_qmt_readonly', 'python', 'WBO_readable.py')
+            if os.path.isfile(readable):
+                io.open(readable, 'w', encoding='utf-8', newline='').write(src)
+            self.status.setText("已保存 WBO.py 到 core/qmt（%d 字符）" % len(src))
+        except Exception as e:
+            QMessageBox.warning(self, "保存失败", str(e))
+
+    def wbo_saveas(self):
+        path, _ = QFileDialog.getSaveFileName(self, "另存 WBO.py", WBO_PATH, "Python (*.py)")
+        if not path:
+            return
+        try:
+            io.open(path, 'w', encoding='utf-8', newline='').write(self.wbo_edit.toPlainText())
+            self.status.setText("已另存：%s" % path)
+        except Exception as e:
+            QMessageBox.warning(self, "另存失败", str(e))
+
+    def _on_auto(self, on):
+        if on:
+            self._timer.start()
+        else:
+            self._timer.stop()
+
+    def refresh(self):
+        if self._worker is not None and self._worker.isRunning():
+            return
+        self._worker = _QmtWorker('refresh', self)
+        self._worker.done.connect(self._on_worker_done)
+        self._worker.start()
+
+    def _on_worker_done(self, action, result):
+        if action == 'error':
+            self.status.setText("操作失败：%s" % result)
+            return
+        if action == 'request':
+            self.status.setText("已生成 830 只全历史请求（status=pending），QMT 下轮开始拉")
+            self.refresh()
+            return
+        if action == 'bridge':
+            self.status.setText("已桥接 %d 只模拟持仓到 PC 银泰账户" % len(result or []))
+            self.refresh()
+            return
+        if action == 'orders_preview':
+            rows = result if isinstance(result, list) else []
+            if not rows:
+                QMessageBox.information(
+                    self, "预览订单",
+                    "当前没有可下单候选。\n\n检查：push_latest.json 是否为今日、"
+                    "items.picks.rows 里是否有「短线」票、是否今日已下过同票。")
+                return
+            lines = ["%s %s  %s %d股 @ %.2f"
+                     % (o.get('code'), o.get('name') or '', o.get('side'), o.get('qty'), o.get('price'))
+                     for o in rows]
+            QMessageBox.information(self, "预览订单（未写盘、未下单）",
+                                    "共 %d 笔：\n\n%s" % (len(rows), "\n".join(lines)))
+            return
+        if action == 'orders_write':
+            self.status.setText("已写入 %s 笔订单到 orders.json，QMT 下轮轮询执行" % result)
+            self.refresh()
+            return
+        self._render(result)
+
+    def _render(self, d):
+        hb = d['heartbeat']
+        hs = d['history']
+        sm = d['sim']
+        lg = d['log']
+        info = (
+            "数据源 DATA_SOURCE = %s\n"
+            "策略版本 banner = %s\n"
+            "日志 %s 更新于 %s (%.1f 分钟前)\n"
+            "心跳 live=%s sim=%s account=%s age=%ss\n"
+            "全历史导出 status=%s  %d/%d 只  中位 %d 根  %s ~ %s  文件=%s\n"
+            "模拟盘 QMT日志 passorder %s 次 / 台账持仓 %s 只\n"
+            "关键计数 %s"
+        ) % (
+            d['data_source'], lg['banner'], lg['file'], lg['last_mtime'], lg['age_min'] or 0,
+            hb['live'], hb['sim'], hb['account'], hb['age_sec'],
+            hs['req_status'], hs['exported'], hs['req_total'], hs['bars_median'],
+            hs['first_date'], hs['last_date'], hs['exists'],
+            sm.get('passorder_total'), sm.get('sim_positions'),
+            ', '.join('%s=%d' % (k, v) for k, v in sorted(lg['counts'].items())))
+        self.info.setPlainText(info)
+
+        files = d['bridge_files']
+        self.tbl.setRowCount(len(files))
+        for i, (n, f) in enumerate(files.items()):
+            cells = [n, '%d B' % f['size'], f['mtime'] or '-',
+                     '%.1f' % f['age_min'] if f['age_min'] is not None else '-']
+            for j, t in enumerate(cells):
+                self.tbl.setItem(i, j, QTableWidgetItem(t))
+        self.tbl.resizeColumnsToContents()
+
+        self.log.setPlainText('\n'.join(lg['recent']) or '（暂无关键日志）')
+        self.status.setText("刷新于 %s" % lg['last_mtime'])
+        self._render_ledger(d)
+
+    def _render_ledger(self, d):
+        """持仓 / 委托 / 成交三表（2026-12-01：列对齐 QMT 交易终端）。"""
+        pos = d.get('positions') or []
+        od = d.get('orders') or {}
+        fl = d.get('fills') or {}
+        orows = od.get('rows') or []
+        frows = fl.get('rows') or []
+        cnt = fl.get('counts') or {}
+
+        tot_mv = sum(p['mkt_val'] for p in pos)
+        tot_pnl = sum(p['pnl'] for p in pos)
+        tot_cost = sum(p['avg'] * p['qty'] for p in pos)
+        pend = sum(1 for o in orows if o.get('status') == '待执行')
+        self.pos_summary.setText(
+            "持仓 %d 只 ｜ 总市值 %s ｜ 总浮盈 %s（%s） ｜ 委托 %d 笔（待执行 %d）"
+            " ｜ 成交回执 %d 条（DEAL %d / BLOCKED %d / EXPIRED %d）"
+            % (len(pos), _fmt_money(tot_mv), _fmt_money(tot_pnl),
+               ('%+.2f%%' % (tot_pnl / tot_cost * 100)) if tot_cost else '—',
+               len(orows), pend, fl.get('n') or 0,
+               cnt.get('DEAL', 0), cnt.get('BLOCKED', 0), cnt.get('EXPIRED', 0)))
+
+        def _pos_color(j, v, r):
+            if j in (7, 8, 9):
+                try:
+                    f = float(str(v).replace('%', '').replace('+', ''))
+                except Exception:  # noqa: BLE001
+                    return None
+                return '#ff5252' if f > 0 else ('#26a69a' if f < 0 else None)
+            return None
+
+        self._fill_table(
+            self.pos_tbl,
+            [[p['code'], p['name'], p['qty'], p['can_use'],
+              '%.3f' % p['avg'], '%.3f' % p['price'], '%.0f' % p['mkt_val'],
+              '%+.2f' % p['pnl'], '%+.2f%%' % p['pnl_pct'], '%+.2f%%' % p['chg_pct'],
+              p['source']] for p in pos],
+            _pos_color)
+
+        def _ord_color(j, v, r):
+            if j == 8:
+                return '#ffb74d' if v == '待执行' else '#9aa0a6'
+            if j == 3:
+                return '#ff5252' if v == '买入' else '#26a69a'
+            if j == 6:      # 已成交：0 = 委托没成交，标红提醒
+                try:
+                    return '#ff5252' if float(v) <= 0 else '#26a69a'
+                except Exception:  # noqa: BLE001
+                    return None
+            return None
+
+        # 已成交量按代码从 DEAL 回执汇总（BLOCKED/EXPIRED 不算成交）
+        dealt = {}
+        for f in frows:
+            if str(f.get('status') or '').startswith('DEAL') and f.get('code'):
+                dealt[f['code']] = dealt.get(f['code'], 0) + int(f.get('qty') or 0)
+
+        self._fill_table(
+            self.ord_tbl,
+            [[o['time'], o['code'], o['name'], o['side'], '%.3f' % o['price'],
+              o['qty'], dealt.get(o['code'], 0), '%.0f' % o['amount'],
+              o['status'], o['tag'], o['reason']]
+             for o in orows],
+            _ord_color)
+
+        def _fill_color(j, v, r):
+            if j == 2:
+                s = str(v)
+                if s.startswith('已成交'):
+                    return '#26a69a'
+                if s in ('已报（待成交）', '提示'):
+                    return '#ffb74d'
+                if s in ('已拦截', '跨日过期', '下单失败', '异常', '被拒'):
+                    return '#ff5252'
+            return None
+
+        self._fill_table(
+            self.fill_tbl,
+            [[f['time'], f['code'] or '—', f.get('status_cn') or f['status'], f['side'],
+              ('%.3f' % f['price']) if f['price'] else '—',
+              f['qty'] or '', f['reason']] for f in reversed(frows)],
+            _fill_color)
+
+    def _start_action(self, action):
+        if self._worker is not None and self._worker.isRunning():
+            self.status.setText("上一步仍在执行，请稍候")
+            return
+        self._worker = _QmtWorker(action, self)
+        self._worker.done.connect(self._on_worker_done)
+        self._worker.start()
+
+    def request_history(self):
+        self._start_action('request')
+
+    def bridge_sim(self):
+        self._start_action('bridge')

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 深跌档抄底 dip_buy_deep Pipeline（用户实证规则，2026-10-14）
+
+  用户规则（已自行验证胜率高）：
+    - **连续9天下跌** → 买入；或 **连续8天下跌 且 第8天缩量** → 买入
+    - 必须是**热门板块 + 热门票**（近期有资金关注，不是冷门阴跌）
+    - 买入后 **2~3 个工作日立即卖出，不留做T**（博超跌反弹，不做格局）
+
+  与原 dip_buy（连跌≥3）区别：本档是**更深**的一档（连跌≥8/9），
+  与原档互补，不互相覆盖；离场同为 持≤3日 tp+4% / sl-2.5%。
+
+  实现要点：`streakNoShrink=9` —— 连跌≥9 时**免除缩量要求**，
+  连跌=8 时仍需满足缩量（vr≤0.9），正好对应用户口径的「或」条件。
+
+  双端共用：APK UseCaseLoader / AutoQuant usecase_pipeline.py 解析同一份 XML。
+-->
+<DagPipeline id="dip_buy_deep_dag" name="dip_buy_deep_pipeline" description="深跌档抄底(超短线): 指数恐慌门控 → 连跌8/9天热门跌透龙头扫描 → 离场参数打包">
+
+  <NodeList>
+    <Node id="n_dip_gate" name="大盘恐慌门控" module="dip_market_gate">
+      <config>
+        <param name="indexCodes" value="sh000001,sh000688" />
+        <param name="streakDown" value="3" />
+        <param name="p5Drop" value="-6.0" />
+        <param name="dayDrop" value="-1.5" />
+      </config>
+    </Node>
+
+    <Node id="n_dip_signal" name="深跌热门龙头扫描" module="dip_stock_signal">
+      <config>
+        <param name="ret60Days" value="60" />
+        <param name="hotRatio" value="0.35" />
+        <!-- 连跌门槛：8 天（配合下面的缩量要求） -->
+        <param name="streakDown" value="8" />
+        <!-- 连跌≥9 天则不再要求缩量（用户规则：连跌9天直接买） -->
+        <param name="streakNoShrink" value="9" />
+        <param name="deepDrop" value="-6.0" />
+        <param name="volShrink" value="0.9" />
+        <param name="minSnapshots" value="120" />
+        <param name="topN" value="6" />
+        <!-- 2026-10-14 超跌档（不必死守连跌8/9天）：连跌≥4 且 段跌≥12% 且 RSI6≤25 且 WR10≥80
+             即可入选。用于抓「连跌4-6天但跌得深+已超卖」的热门票（如光迅科技/东山精密）。 -->
+        <param name="altStreak" value="4" />
+        <param name="altDrop" value="12.0" />
+        <param name="altRsiMax" value="25" />
+        <param name="altWrMin" value="80" />
+        <!-- 热门判据：activity=近20日成交额关注度（深跌票按定义不可能是高涨幅票，
+             用涨幅排名会把光迅科技/东山精密这类"跌深的热门票"永远排除） -->
+        <param name="hotMode" value="activity" />
+        <!-- 只扫「ETF持仓 ∪ 近一年热门板块」池（394只），不扩到全市场增加负担 -->
+        <param name="scanPool" value="hot" />
+        <!-- 2026-11-07 右侧结构确认：同 dip_buy_pipeline，仅右侧已启动标的进入观察，左侧剔除禁止抄底 -->
+        <param name="requireRightSide" value="true" />
+      </config>
+    </Node>
+
+    <Node id="n_dip_exit" name="抄底离场打包" module="dip_exit_policy">
+      <config>
+        <param name="tp" value="4.0" />
+        <param name="sl" value="-2.5" />
+        <!-- 用户口径：买入后 2~3 个工作日立即卖出，不留做T -->
+        <param name="hold" value="3" />
+        <param name="strategyText" value="深跌档抄底 dip_buy_deep: 大盘恐慌门控下 → 前期热门(前60日涨幅前35%)∩自身连跌≥8且缩量、或连跌≥9(免缩量) 的跌透龙头；持≤3工作日卖出 tp+4%/sl-2.5%（用户实证：连跌8/9天+热门 胜率高，博超跌反弹不留做T）" />
+      </config>
+    </Node>
+
+    <!-- 直达生成订单；directField=signal_today 走保送通道，跳过趋势/形态/口诀拦截
+         （抄底票=深回调+缩量，正是短线圈否决项，不 bypass 会被全拦） -->
+    <Node id="n_dip_orders" name="深跌抄底买入订单生成" module="generate_orders">
+      <config>
+        <param name="sourceNode" value="n_dip_exit" />
+        <param name="directField" value="signal_today" />
+        <param name="maxHoldings" value="5" />
+        <param name="orderType" value="ShortTermQuant" />
+        <param name="totalCapRatio" value="10" />
+        <param name="singlePositionRatio" value="3" />
+        <!-- 2026-11-07 用户口径：深跌抄底同样「仅观察不可交易」，见 dip_buy_pipeline.xml 注释。 -->
+        <param name="observeOnly" value="true" />
+      </config>
+    </Node>
+  </NodeList>
+
+  <Links>
+    <Link>
+      <SourceNodeId>n_dip_gate</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_signal</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_dip_signal</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_exit</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_dip_exit</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_dip_orders</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+  </Links>
+</DagPipeline>

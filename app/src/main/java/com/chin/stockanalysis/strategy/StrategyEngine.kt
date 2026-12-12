@@ -258,7 +258,6 @@ class StrategyEngine(
     private fun getMaxAgeForStrategy(strategyId: String): Long {
         val strategy = strategies[strategyId] ?: return StrategySignal.DEFAULT_MAX_AGE_MS
         return when (strategy.defaultPeriod) {
-            HoldingPeriod.ULTRA_SHORT -> StrategySignal.ULTRA_SHORT_MAX_AGE_MS
             HoldingPeriod.SHORT -> StrategySignal.SHORT_MAX_AGE_MS
             HoldingPeriod.MID -> StrategySignal.MID_MAX_AGE_MS
             HoldingPeriod.LONG -> StrategySignal.LONG_MAX_AGE_MS
@@ -328,7 +327,7 @@ class StrategyEngine(
                     val topSignals = result.signals.take(5)
                     Log.i(TAG, "  📊 [数据验证] ${strategy.id} Top5信号:")
                     topSignals.forEachIndexed { i, s ->
-                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} strength=${s.strength}% action=${s.action} price=${"%.2f".format(s.currentPrice)} reason=${s.reason.take(50)}")
+                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} signalStrength=${s.signalStrength}% action=${s.action} price=${"%.2f".format(s.currentPrice)} reason=${s.reason.take(50)}")
                     }
                 }
                 if (result.hitCount == 0 && result.totalScanned > 0) {
@@ -371,7 +370,7 @@ class StrategyEngine(
                 if (result.hitCount > 0) {
                     Log.i(TAG, "  📊 [预加载数据验证] ${strategy.id} 输入${preloadedStocks.size}只, Top3信号:")
                     result.signals.take(3).forEachIndexed { i, s ->
-                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} strength=${s.strength}% action=${s.action} price=${"%.2f".format(s.currentPrice)}")
+                        Log.i(TAG, "    [${i+1}] ${s.stockCode} ${s.stockName} signalStrength=${s.signalStrength}% action=${s.action} price=${"%.2f".format(s.currentPrice)}")
                     }
                 }
                 onProgress?.invoke(result)
@@ -422,7 +421,7 @@ class StrategyEngine(
                 stockName = name,
                 strategyId = strategy.id,
                 category = strategy.category,
-                strength = minOf(baseStrength + (i * 2), 100),
+                signalStrength = minOf(baseStrength + (i * 2), 100),
                 action = when {
                     baseStrength >= 80 -> SignalAction.BUY
                     baseStrength >= 60 -> SignalAction.WATCH

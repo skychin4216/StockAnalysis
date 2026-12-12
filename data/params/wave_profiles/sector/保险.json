@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-保险",
+  "sector": "保险",
+  "n": 5,
+  "win": 67.4,
+  "pl": 0.98,
+  "avg": 2.96,
+  "avg_win": 8.68,
+  "avg_loss": 8.9,
+  "signals": 43,
+  "days": 22.9,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_first_atr": 3,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

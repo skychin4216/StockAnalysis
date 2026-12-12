@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
  * ## 热门板块动态选股池 v2.0 — AI 驱动
  *
  * App启动时通过 AI 获取当前热门板块 → 展开到子版块 →
- * 每个子版块取前10只股票（5主板 + 5科创/创业），合并去重。
+ * 2026-12-06：每个子版块按「市值 × 活跃度」取 3大 + 3中 + 3小（每板块最多 9 只），合并去重。
  *
  * 覆盖板块由 AI 动态决定（不再硬编码）
  */
@@ -20,9 +20,11 @@ object HotSectorStockPool {
     private const val TAG = "HotSectorStockPool"
 
     /** 每个子版块选取的主板股票数量 */
-    private const val MAIN_BOARD_COUNT = 5
+    private const val PER_SIZE_COUNT = 3
     /** 每个子版块选取的科创/创业股票数量 */
-    private const val SCI_TECH_COUNT = 5
+    /** 市值分档（元）：>200亿 大盘，50~200亿 中盘，<50亿 小盘 */
+    private const val BIG_CAP = 200_0000_0000.0
+    private const val MID_CAP = 50_0000_0000.0
 
     /**
      * 构建热门板块选股池
@@ -63,23 +65,40 @@ object HotSectorStockPool {
             }
             Log.i(TAG, "展开后共 ${allSubSectors.size} 个(子)板块")
 
-            // 3. 对每个子版块，从DB取股票代码，筛选前10只
+            // 3. 快照缓存（避免每个板块重复查同一只票）
+            val snapCache = HashMap<String, com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity?>()
+            suspend fun latest(code: String): com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity? {
+                if (snapCache.containsKey(code)) return snapCache[code]
+                val v = runCatching { db.dailySnapshotDao().getByCode(code, 1).firstOrNull() }.getOrNull()
+                snapCache[code] = v
+                return v
+            }
+
+            // 4. 每个子版块按市值分档（大/中/小）+ 活跃度（成交额）排序，各取 3 只
             var totalPicked = 0
             for (subSector in allSubSectors) {
                 try {
                     val codes = db.sectorStockDao().getStockCodesBySector(subSector)
                     if (codes.isEmpty()) continue
-
-                    val mainBoard = mutableListOf<String>()
-                    val sciTech = mutableListOf<String>()
-
+                    val big = ArrayList<String>(); val mid = ArrayList<String>(); val small = ArrayList<String>()
                     for (code in codes) {
-                        if (isMainBoard(code)) mainBoard.add(code)
-                        else sciTech.add(code)
+                        val one = latest(code) ?: continue
+                        val cap = one.marketCap
+                        when {
+                            cap > 0.0 && cap >= BIG_CAP -> big.add(code)
+                            cap > 0.0 && cap >= MID_CAP -> mid.add(code)
+                            cap > 0.0 -> small.add(code)
+                            one.close >= 30.0 -> big.add(code)     // 市值缺失时以股价粗分档兜底
+                            one.close >= 10.0 -> mid.add(code)
+                            else -> small.add(code)
+                        }
                     }
-
-                    // 取前5主板 + 前5科创/创业
-                    val picked = mainBoard.take(MAIN_BOARD_COUNT) + sciTech.take(SCI_TECH_COUNT)
+                    val amt = HashMap<String, Double>()
+                    for (code in codes) amt[code] = latest(code)?.amount ?: 0.0
+                    fun byAmount(list: List<String>) = list.sortedByDescending { amt[it] ?: 0.0 }
+                    val picked = byAmount(big).take(PER_SIZE_COUNT) +
+                                 byAmount(mid).take(PER_SIZE_COUNT) +
+                                 byAmount(small).take(PER_SIZE_COUNT)
                     pool.addAll(picked)
                     totalPicked += picked.size
                 } catch (_: Exception) { /* skip individual sector errors */ }

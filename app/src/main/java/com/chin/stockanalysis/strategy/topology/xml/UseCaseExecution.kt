@@ -23,7 +23,7 @@ object UseCaseExecution {
 
     /** 周期专属/实仓专属 usecase：不进入「平台策略」分组 */
     private val PERIOD_AND_HOLDING_IDS = setOf(
-        "real_holding", "ultra_short", "short_term", "mid_term", "long_term"
+        "real_holding", "short_term", "mid_term", "long_term"
     )
 
     /** 初始化 UseCaseLoader：注入全周期启用策略（与一键建仓保持一致） */
@@ -35,24 +35,64 @@ object UseCaseExecution {
     }
 
     /**
-     * 平台策略分组：非周期、非实仓的独立选股方案（豆包完整闭环置顶）。
-     * 后续 deepseek / 元宝 等新方案只需在 assets/usecases/ 新增 _usecase.xml，即自动出现在该分组。
+     * 平台策略分组（2026-11-26 精简版）：按用途分类，隐藏无效益的旧方案。
+     * 用户要求：基金/做T 分开；43个旧策略精简；短线只保留 WBO。
      */
+    private val HIDDEN_PLATFORM_IDS = setOf(
+        // 2026-11-26 原11个旧短线策略(screening/signal_selection/green_strong/tech_signal/
+        // nine_turn/direction/quant_pick/main_force_focus/crash_recovery/pre_launch/tt_gap)
+        // 已物理删除其 usecase/pipeline XML（实测胜率30.6%/盈亏比1.31、raw负期望）。
+        // 四相短/中线（WBO 替代短线；中线三态仍工作但不在平台策略重复展示）
+        "phase_select", "phase_short_bullish", "phase_short_oscillation", "phase_short_bearish",
+        "phase_mid_bullish", "phase_mid_oscillation", "phase_mid_bearish",
+        // 已并入其它模块的孤儿/诊断链
+        "control_identify", "holdings_management", "stock_deep_analysis",
+        "sector_ambush_hot", "sector_ambush_cyclical", "swing_bottom",
+    )
+
+    /** 分类顺序：WBO主战场 → 基金/ETF → 做T/解套 → 四相长线 → 其它保留 */
+    private fun platformOrder(id: String): Int = when {
+        id.startsWith("wbo") -> 0
+        id.startsWith("etf") || id.startsWith("fund") || id == "national_etf_share" -> 1
+        id.startsWith("t_trade") || id.startsWith("signal_") || id == "signal_unwind" -> 2
+        id.startsWith("phase_long") -> 3
+        id == "dividend_watch" || id.startsWith("dip_buy") -> 4
+        else -> 5
+    }
+
+    /** 平台策略分类（供 UI 分组显示）。顺序：WBO → 基金/ETF → 做T/解套 → 四相长线 → 高息抄底 → 其它 */
+    val PLATFORM_GROUPS: List<Pair<String, String>> = listOf(
+        "wbo" to "🌊 WBO主战场（Wave+BB+OBV）",
+        "fund" to "💰 基金 / ETF",
+        "t_trade" to "🔄 做T / 解套",
+        "phase_long" to "🏔 四相长线",
+        "dividend" to "💎 高息 / 抄底",
+        "other" to "🛡 其它平台策略",
+    )
+
+    fun platformGroupOf(id: String): String = when {
+        id.startsWith("wbo") -> "wbo"
+        id.startsWith("etf") || id.startsWith("fund") || id == "national_etf_share" -> "fund"
+        id.startsWith("t_trade") || id.startsWith("signal_") || id == "signal_unwind" -> "t_trade"
+        id.startsWith("phase_long") -> "phase_long"
+        id == "dividend_watch" || id.startsWith("dip_buy") -> "dividend"
+        else -> "other"
+    }
+
     fun listPlatformUseCases(): List<UseCaseLoader.UseCaseInfo> =
         UseCaseLoader.listUseCases()
             .filter {
-                it.id != "common" &&
-                    !it.id.endsWith("_period") &&
-                    it.id !in PERIOD_AND_HOLDING_IDS
+                it.id != "common" && !it.id.endsWith("_period") &&
+                    it.id !in PERIOD_AND_HOLDING_IDS && it.id !in HIDDEN_PLATFORM_IDS
             }
-            .sortedBy { if (it.id == "complete_closed_loop") 0 else 1 }
+            .sortedBy { platformOrder(it.id) }
 
     /**
-     * 个股豆包深度分析（详情页「深度分析」/ AI 对话框 个股分析统一入口）。
-     * 运行 stock_deep_analysis useCase（市场研判 + 四周期深度打分），
+ * 个股深度分析（详情页「深度分析」/ AI 对话框 个股分析统一入口）。
+     * 运行 stock_deep_analysis useCase（市场研判 + 三周期深度打分），
      * 通过 seedStageOutputs 注入当前个股，须在 IO 协程中调用。
      */
-    suspend fun runStockDeepAnalysis(ctx: Context, stockCode: String): PeriodDeepAnalysisRunner.Result {
+    suspend fun runStockQuickAnalysis(ctx: Context, stockCode: String): PeriodDeepAnalysisRunner.Result {
         return try {
             initLoader(ctx)
             val tradeDate = TradingDayPickerView.recentTradingDay().format(dateFmt)

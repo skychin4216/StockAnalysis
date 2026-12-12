@@ -2,11 +2,13 @@ package com.chin.stockanalysis.stock.database
 
 import android.content.Context
 import android.util.Log
+import com.chin.stockanalysis.cloud.CloudSyncManager
+import com.chin.stockanalysis.daemon.AutoPickRhythm
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.StrategyEngineHolder
-import com.chin.stockanalysis.strategy.data.HistoricalDataFetcher
+import com.chin.stockanalysis.strategy.topology.nodes.PhaseAlgo
 import com.chin.stockanalysis.strategy.topology.xml.DagTradeExecutor
 import com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
 import com.chin.stockanalysis.ui.TradingDayPickerView
@@ -16,16 +18,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
- * 盘中自动四周期全市场选股调度器（交易时段每 15 分钟一轮）。
+ * 盘中自动四周期全市场选股调度器（交易时段每 10 分钟一轮，与 PC _publish_candidates.py 守护间隔一致）。
  *
  * 机制（与工作台「一键建仓」useCommon 模式一致）：
  *   1. 先跑公共研判 usecase "common"，拿到 n_market_direction / n_pool / n_adaptive 等 stageOutputs；
- *   2. 依次对 4 个周期专属 usecase（ultra_short_period / short_term_period / mid_term_period / long_term_period）
+ *   2. 依次对 3 个周期专属 usecase（short_term_period / mid_term_period / long_term_period）
  *      播种执行，saveAsAiOnly=true 只选股不建仓；
  *   3. DagTradeExecutor 落库：不写 user_watchlist（避免覆盖用户自选盯盘状态），AI 精选以 auto_ 前缀
  *      source 标记（监控/迁移自动跳过，调度器每轮开始清理上一轮残留）；
@@ -38,8 +42,8 @@ import java.time.format.DateTimeFormatter
 object AutoPickScheduler {
     private const val TAG = "AutoPickScheduler"
 
-    /** 调度周期 */
-    private const val ROUND_INTERVAL_MS = 15 * 60 * 1000L
+    /** 调度周期（与 PC _publish_candidates.py 守护一致：每 10 分钟一轮） */
+    private const val ROUND_INTERVAL_MS = 10 * 60 * 1000L
     private const val TICK_MS = 60 * 1000L
 
     /** 当日快照数量下限（不足说明当日数据未同步，放弃本轮） */
@@ -49,6 +53,12 @@ object AutoPickScheduler {
     private const val NOTIFY_TITLE = "🤖 盘中自动选股·四周期"
     private const val AUTO_PREFIX = "auto_"
 
+    /** 全部账户合计持仓上限（2026-10-31 用户口径：持仓总数 3~6 只；基金单账户最多 2 只） */
+    private const val TOTAL_HOLD_CAP = 6
+
+    /** 基金轮 usecase（与 FundQuantFragment 同一条链 etf_five_condition） */
+    private const val FUND_USECASE = "etf_five_condition"
+
     private data class PeriodPlan(
         val usecaseId: String,
         val shortKey: String,
@@ -56,13 +66,49 @@ object AutoPickScheduler {
         val holding: HoldingPeriod
     )
 
-    /** 与 AiSelectionQualityGate.EXPECTED_PERIODS 保持一致的全 id usecase（seed 播种后走周期专属 pipeline） */
-    private val PERIOD_PLANS = listOf(
-        PeriodPlan("ultra_short_period", "ultra_short", "超短", HoldingPeriod.ULTRA_SHORT),
+    /** 周期标签表（只用于通知文案；usecase id 随当日 regime 动态生成）。 */
+    private val PLAN_LABELS = listOf(
+        Plan("shortterm", "短线"),
+        Plan("midterm", "中线"),
+        Plan("longterm", "长线")
+    )
+
+    private data class Plan(val shortKey: String, val label: String)
+
+    /**
+     * 四相五层链的 usecase id（2026-11-01 切换，与 PC `usecase_screen.py` 同口径）：
+     * 结构由 period 决定（5 层 XML 唯一），环境由 stake 决定（bullish/oscillation/bearish）。
+     * stake 每天按实测大盘 regime 选，不写死 —— 避免「已经跌透还按 bullish 的 15% 仓位干」。
+     *
+     * 2026-11-04 用户口径（定稿）：**只有长线走四相**，短线/中线继续走三态链。
+     *   长线：四相净值 1.06 vs 三态 0.61（三态长线 18 年负收益、胜率 47.1%）→ 四相
+     *   短线：三态 20 日净值 4.27 vs 四相 2.85（5 日 7.70 vs 1.46）→ 三态
+     *   中线：两者打平（1.35 vs 1.24），沿用三态
+     * 原全局开关 prefs `strategy.phase_chain` 与选股页「四相/三态」胶囊已删除。
+     */
+    private fun periodPlans(stake: String): List<PeriodPlan> = listOf(
         PeriodPlan("short_term_period", "shortterm", "短线", HoldingPeriod.SHORT),
         PeriodPlan("mid_term_period", "midterm", "中线", HoldingPeriod.MID),
-        PeriodPlan("long_term_period", "longterm", "长线", HoldingPeriod.LONG)
+        PeriodPlan("phase_long_$stake", "longterm", "长线", HoldingPeriod.LONG)
     )
+
+    /** 当日大盘三态 → stake。口径 = `_market_env.state3`（Pro 版 PhaseAlgo.state3 一比一镜像）。 */
+    private suspend fun resolveStake(db: StockDatabase): String {
+        return try {
+            val dao = db.dailySnapshotDao()
+            var bars = PhaseAlgo.barsOf(dao.getByCode("sh000001", 120))
+            if (bars.size < 60) bars = PhaseAlgo.barsOf(dao.getByCode("sh000300", 120))
+            if (bars.size < 60) return "oscillation"
+            when (PhaseAlgo.state3(bars).label) {
+                "强势" -> "bullish"
+                "跌透" -> "bearish"
+                else -> "oscillation"
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "大盘三态判定失败，按震荡(oscillation)处理: ${e.message}")
+            "oscillation"
+        }
+    }
 
     @Volatile
     private var job: Job? = null
@@ -75,67 +121,126 @@ object AutoPickScheduler {
     @Volatile
     private var lastNotifiedSig = emptySet<String>()
 
-    /** 由 AppBackgroundRunner.start 调用一次 */
+    /** 轮询循环已由 AutoPickDaemon 接管：应用级 scope + 墙钟补跑 + 失败也标记轮时刻。 */
+    @Suppress("UNUSED_PARAMETER")
     fun start(context: Context, scope: CoroutineScope) {
-        if (job?.isActive == true) return
-        job = scope.launch(Dispatchers.IO) {
-            Log.i(TAG, "🚀 盘中自动四周期选股调度启动（交易时段每 15 分钟一轮）")
-            while (isActive) {
-                try {
-                    tick(context)
-                } catch (t: Throwable) {
-                    Log.w(TAG, "tick 异常: ${t.message}")
-                }
-                delay(TICK_MS)
-            }
-        }
+        Log.i(TAG, "自动选股由 AutoPickDaemon 按墙钟节奏驱动")
     }
 
-    private suspend fun tick(context: Context) {
-        // 非交易时段重置计时（下一交易时段进入即跑首轮）
-        if (!ChinaMarketTradingHours.a股是否交易中()) {
-            lastRoundStartAt = 0L
-            return
-        }
-        if (roundBusy) return
-        val now = System.currentTimeMillis()
-        if (now - lastRoundStartAt < ROUND_INTERVAL_MS) return
-        runRound(context.applicationContext)
+    /**
+     * 供 AutoPickDaemon / 悬浮窗【更新】调用：执行一轮，返回本轮候选数。
+     *
+     * `allowStale=true` 仅用于**用户手动点更新**：跳过「当日 daily_snapshot 数量」检查
+     * （非交易日 / 日线还没同步时守护会静默跳过本轮，手动点更新不应没反应）。
+     * 选股本身仍用 [TradingDayPickerView.recentTradingDay] 最近交易日口径，不用未来数据。
+     * 自动守护一律走默认 false，行为零变化。
+     */
+    suspend fun triggerRound(context: Context, allowStale: Boolean = false): Int {
+        runRound(context.applicationContext, allowStale)
+        return try {
+            // 2026-11-12 B1：与落库口径统一为「最近交易日」，不再用自然日
+            val day = TradingDayPickerView.recentTradingDay()
+                .format(DateTimeFormatter.ISO_LOCAL_DATE)
+            StockDatabase.getInstance(context).aiSelectedStockDao().getByDate(day)
+                .count { it.source.startsWith(AUTO_PREFIX) }
+        } catch (_: Exception) { 0 }
     }
 
-    private suspend fun runRound(context: Context) {
+    private suspend fun runRound(context: Context, allowStale: Boolean) {
         if (roundBusy) return
         roundBusy = true
         lastRoundStartAt = System.currentTimeMillis()
         val startedAt = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
         try {
             val db = StockDatabase.getInstance(context)
-            val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+            // 2026-11-12 B1：整轮只用**一个**交易日口径。旧代码 today=LocalDate.now()（自然日）
+            // 与 tradeDate=recentTradingDay()（数据日）并存：清理/统计/上行/通知/落库各用一套，
+            // 周末、节假日、9:30 盘前会出现「候选写进上一交易日、今天查不到、不上行 COS」。
+            val today = TradingDayPickerView.recentTradingDay()
+                .format(DateTimeFormatter.ISO_LOCAL_DATE)
 
-            // 1) 数据就绪检查：当日快照不足则本轮跳过（等后台同步完成后下一轮再跑）
+            // 1) 数据就绪检查：以「最近交易日」为准
             val snapCount = try { db.dailySnapshotDao().getByDate(today).size } catch (_: Exception) { 0 }
-            if (snapCount < MIN_SNAPS) {
-                Log.i(TAG, "⏭️ $startedAt 本轮跳过：当日快照仅 $snapCount 条（< $MIN_SNAPS），等待数据同步")
+            if (snapCount < MIN_SNAPS && !allowStale) {
+                Log.i(TAG, "⏭️ $startedAt 本轮跳过：$today 快照仅 $snapCount 条（< $MIN_SNAPS），等待数据同步")
                 return
             }
+            if (allowStale && snapCount < MIN_SNAPS)
+                Log.i(TAG, "▶ $startedAt 手动更新：$today 快照仅 $snapCount 条，按最近交易日口径强制跑一轮")
 
-            // 2) 刷新当日实时行情（复用一键建仓数据准备，保障技术面/打分用当日数据）
+            // 2) 刷新当日实时行情（全量 universe，严格绑定每次选股执行；
+            //    复用 refreshPriorityPool：实仓+AI精选+自选+板块龙头+ETF成分股，保障技术面/打分用当日数据）
             try {
-                val fetcher = HistoricalDataFetcher(context)
-                fetcher.refreshTodayRealtime(HistoricalDataFetcher.getTopStocks(context))
-            } catch (_: Exception) {}
+                AppBackgroundRunner.refreshRealtimeForUniverse(context)
+            } catch (e: Exception) { Log.w(TAG, "实时行情刷新失败(非致命): ${e.message}") }
+
+            // ── P2：PC 主算优先（AGENTS.md §3.2，2026-11-10 用户口径澄清）──
+            // PC = 主算（优先，714 只全历史 K 线 + 拟合 + 宏观情报 + COS，最主要算者）；
+            // APK = 同算法独立实现：push_latest 缺失 / 非当日 / 解析失败时用本机 daily_snapshot
+            // 跑完整同口径本地 DAG 兜底（含 5.6 首板三闸 Kotlin 镜像），具备独立运行能力。
+            // 两端结果用 source 前缀 auto_pc_* / auto_local_* 分开记账，避免污染胜率台账。
+            if (com.chin.stockanalysis.daemon.AutoPickDaemon.isFollowPcEnabled(context)) {
+                // 2026-11-09 用户需求⑥：独立 candidates.json 通道已删，PC 主算候选统一由
+                // push_latest.json（AutoPickDaemon 15s 轮询 PushBundleIngest 落盘）承载。
+                val pc = com.chin.stockanalysis.daemon.PcCandidateBridge.readToday(context)
+                if (pc != null) {
+                    try {
+                        db.aiSelectedStockDao().deleteByDateAndSourcePrefix(today, "$AUTO_PREFIX%")
+                        // 关联 PC 推送的 wave 分级（wave_alerts 顶层结构），按代码归一化取级别
+                        val waGrade = runCatching {
+                            com.chin.stockanalysis.daemon.PcCandidateBridge.readWaveAlerts(context)
+                                ?.let { w -> (w.alerts + w.watch).associate { it.code.takeLast(6) to it.grade } }
+                        }.getOrNull().orEmpty()
+                        db.aiSelectedStockDao().insertAll(pc.map { q ->
+                            com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
+                                stockCode = q.code, stockName = q.name,
+                                source = (if (q.auction) "auto_auction_" else "auto_pc_") + q.period,
+                                selectedDate = today, score = q.score,
+                                reason = "PC主算 push_latest.json", buyPrice = q.price,
+                                // 2026-12-07：用 PC pick_meta 的真实入选时刻落库（到秒/分钟），
+                                // 旧推包无该字段时沿用当前落库时刻。
+                                createdAt = if (q.pickedAtMs > 0) q.pickedAtMs else System.currentTimeMillis(),
+                                waveLevel = waGrade[q.code.takeLast(6)].orEmpty()
+                            )
+                        })
+                        Log.i(TAG, "☁ PC 主算候选 " + pc.size + " 只已落库（跳过本地 DAG）")
+                        // 2026-11-11 用户口径：选股（含跟随 PC 主算）与「APK 精选」账户解耦，
+                        // 只落 AI 精选候选池 + 上行 PC 台账，不再自动 refine 进账户。
+                        uploadApkPicksToCos(context, db, today)
+                        notifyIfChanged(context, db, today)
+                        return
+                    } catch (e: Exception) {
+                        Log.w(TAG, "PC 候选落库失败，回退本地 DAG: " + (e.message ?: ""))
+                    }
+                } else {
+                    Log.i(TAG, "PC 候选缺失/非当日 → 本地 DAG 兜底")
+                }
+            }
 
             // 3) 清理上一轮 auto_* AI 精选残留（本轮结果 = 全新一轮，避免堆积）
             try {
                 db.aiSelectedStockDao().deleteByDateAndSourcePrefix(today, "$AUTO_PREFIX%")
             } catch (_: Exception) {}
 
+            // 3.5) 短线 K 线按需补齐（PC `_dynamic_kline.prepare` / `screen_dag` 的 APK 镜像）
+            //   只在「PC 主算缺失 → APK 本地 DAG 独立兜底」这条路径执行（PC 分支上面已 return）。
+            //   主库 Room 已有 ≥20 根 → 零网络直接读；只有「龙头/行业/概念」三源里
+            //   真正缺 K 线的票才按需拉并落库（限量 10 只 / 8s / 失败冷却 24h / ST 清理）。
+            //   绝不读 PC 云端 JSON，符合 apk-pc-data-scope。
+            try {
+                val dk = com.chin.stockanalysis.strategy.data.DynamicKline
+                val st = dk.ensure(context, dk.localCandidates(context))
+                Log.i(TAG, "[短线K线] $st")
+            } catch (e: Exception) {
+                Log.w(TAG, "[短线K线] 按需补齐跳过(非致命): ${e.message}")
+            }
+
             // 4) 市场公共研判（大盘→风格→板块 + 选股公共数据准备），产出播种 stageOutputs
             StrategyEngineHolder.init(context)
             val engine = StrategyEngineHolder.get()
-            val commonStrategies = engine.getEnabledStrategiesByPeriod(HoldingPeriod.ULTRA_SHORT)
+            val commonStrategies = engine.getEnabledStrategiesByPeriod(HoldingPeriod.SHORT)
             UseCaseLoader.init(context, commonStrategies)
-            val tradeDate = TradingDayPickerView.recentTradingDay().format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val tradeDate = today   // B1：与清理/落库/统计/上行统一
             val seed: Map<String, Any?>
             try {
                 val common = UseCaseLoader.run("common", tradeDate)
@@ -146,9 +251,35 @@ object AutoPickScheduler {
                 return
             }
 
-            // 5) 四周期顺序执行（saveAsAiOnly + autoPick：不写自选，AI 精选用 auto_ 源标记）
-            for (plan in PERIOD_PLANS) {
+            // 5) 三周期顺序执行（saveAsAiOnly + autoPick：不写自选，AI 精选用 auto_ 源标记）
+            //    2026-11-26 用户定稿：短线→WBO主战场(波谷+BB/OBV谷拐上)，中线→三态，长线→四相
+            val stake = resolveStake(db)
+            Log.i(TAG, "短线→WBO主战场；中线→三态；长线→四相 stake=$stake（$startedAt）")
+            for (plan in periodPlans(stake)) {
                 try {
+                    if (plan.shortKey == "shortterm") {
+                        // WBO 短线：本机扫描主战场买点，直接落 AI 精选（跳过三态 DAG）
+                        val allCodes = try {
+                            db.dailySnapshotDao().getAllCodes().map {
+                                com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(it)
+                            }
+                        } catch (_: Exception) { emptyList() }
+                        val picks = com.chin.stockanalysis.strategy.techsignal.WboShort
+                            .scan(context, allCodes, asof = tradeDate, maxItems = 5)
+                        if (picks.isNotEmpty()) {
+                            db.aiSelectedStockDao().insertAll(picks.map { p ->
+                                com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
+                                    stockCode = p.code, stockName = p.name,
+                                    source = "${AUTO_PREFIX}wbo_short",
+                                    selectedDate = today, score = p.score,
+                                    reason = p.reason, buyPrice = 0.0,
+                                waveLevel = p.waveLevel, resonance = p.resonance,
+                                resonanceStrength = p.resonanceStrength)
+                            })
+                        }
+                        Log.i(TAG, "[WBO短线] 主战场候选 ${picks.size} 只（$startedAt）")
+                        continue
+                    }
                     val strategies = engine.getEnabledStrategiesByPeriod(plan.holding)
                     if (strategies.isEmpty()) {
                         Log.i(TAG, "[${plan.label}] 无启用策略，跳过")
@@ -171,7 +302,80 @@ object AutoPickScheduler {
                 }
             }
 
-            // 6) 读本轮候选并推送（仅系统通知栏；名单与上轮无变化不重复打扰）
+            // 5.5) 基金轮（2026-10-31 用户口径：要 → 把 etf_five_condition 挂进自动调度，
+            //      让 FundQuant 账户自动建仓；单账户最多 2 只）
+            try {
+                DagTradeExecutor.execute(
+                    context = context,
+                    useCaseId = FUND_USECASE,
+                    tradeDate = tradeDate,
+                    today = today,
+                    strategies = commonStrategies,
+                    orderType = "fund",
+                    importDays = 0,
+                    saveAsAiOnly = true,
+                    autoPick = true,
+                    seedStageOutputs = seed
+                )
+                val fundRows = db.aiSelectedStockDao().getByDate(today)
+                    .filter { it.source.startsWith("$AUTO_PREFIX$FUND_USECASE") }
+                    .sortedByDescending { it.score }
+                    .distinctBy { it.stockCode }
+                // 2026-11-11 用户口径：基金也与其他周期一致——只入 AI 精选候选池，
+                // 不再自动 refine 进 FundQuant 账户（推到账户由用户显式触发）。
+                Log.i(TAG, "📥 基金轮：${fundRows.size} 只候选（仅入 AI 精选候选池，不自动进 FundQuant 账户）")
+            } catch (e: Exception) {
+                Log.w(TAG, "基金自动轮失败(非致命): ${e.message}")
+            }
+
+            // 5.6) 首板三闸「二次启动」（§58.5，2026-11-10 用户口径：APK 要同算法、有独立性）。
+            //    PC 主算分支已在上面 return，能走到这里的只有「PC 推送缺失/非当日 → 本地 DAG 兜底」，
+            //    此时 APK 用 daily_snapshot 本机数据独立算与 PC `_first_limit_gate.py` 完全同式的三闸，
+            //    结果以 auto_local_first_limit 落库（与 auto_pc_* 分开，不污染胜率台账），
+            //    随后与本地 DAG 结果一起走 6) 的 APK 精选建仓 + 上行。绝不读 PC 云端 JSON。
+            try {
+                if (com.chin.stockanalysis.daemon.AutoPickDaemon.isFirstLimitGateEnabled(context)) {
+                    val fl = com.chin.stockanalysis.strategy.trade.FirstLimitGate.applyLocal(
+                        context, db, today
+                    )
+                    android.util.Log.i(
+                        TAG,
+                        "🎯 首板三闸(APK本机独立算) asof=${fl.asof} 冷期=${fl.cold}" +
+                            "(${((fl.rate ?: 0.0) * 100).toInt()}% n=${fl.thermoN})" +
+                            " 命中=${fl.hits} 溢价剔除=${fl.premiumBlocked} 落库=${fl.inserted}" +
+                            (if (fl.skipped.isNotEmpty()) "（${fl.skipped}）" else "")
+                    )
+                }
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "首板三闸本机扫描失败(非致命): ${e.message}")
+            }
+
+            // 5.7) 缩量低市值 + 超跌反包涨停（§60，2026-11-12 用户口径「资金缩量优先低市值」）
+            //      PC `smalltools/_shrink_smallcap.py` 的一比一镜像，只在本地 DAG 兜底路径跑；
+            //      source=auto_local_shrink_smallcap，与 PC 的 auto_pc_* 分开记账。
+            try {
+                if (com.chin.stockanalysis.daemon.AutoPickDaemon.isShrinkSmallCapEnabled(context)) {
+                    val sk = com.chin.stockanalysis.strategy.trade.ShrinkSmallCapGate.applyLocal(
+                        context, db, today
+                    )
+                    android.util.Log.i(
+                        TAG,
+                        "💰 缩量低市值(APK本机独立算) asof=${sk.asof} 量比=${sk.volRatio} " +
+                            "缩量=${sk.shrink} 命中=${sk.hits} 落库=${sk.inserted}" +
+                            (if (sk.skipped.isNotEmpty()) "（${sk.skipped}）" else "")
+                    )
+                }
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "缩量低市值本机扫描失败(非致命): ${e.message}")
+            }
+
+            // 6) 2026-11-11 用户口径：选股与「APK 精选 / PC 精选」账户解耦——
+            //    自动选股只产出候选（写 ai_selected_stock 候选池），不再自动 refine 进账户、不调腾龙换鸟。
+            //    候选→账户由用户在持仓页显式「推到账户」触发（pushApkPicks 等）。
+            //    （原 pushToApkPicks 自动建仓逻辑已移除。）
+            uploadApkPicksToCos(context, db, today)
+
+            // 7) 读本轮候选并推送（仅系统通知栏；名单与上轮无变化不重复打扰）
             val total = try {
                 db.aiSelectedStockDao().getByDate(today).count { it.source.startsWith(AUTO_PREFIX) }
             } catch (_: Exception) { 0 }
@@ -181,6 +385,56 @@ object AutoPickScheduler {
             Log.w(TAG, "⚠️ 自动选股本轮异常: ${e.message}", e)
         } finally {
             roundBusy = false
+        }
+    }
+
+
+
+    /** 本轮 APK 精选即时上行 COS；PC `sync_apk_picks_latest()` 每轮守护读取后归档。 */
+    private suspend fun uploadApkPicksToCos(context: Context, db: StockDatabase, today: String) {
+        try {
+            val rows = db.aiSelectedStockDao().getByDate(today)
+                .filter { it.source.startsWith(AUTO_PREFIX) }
+                .sortedByDescending { it.score }
+                .distinctBy { it.stockCode }
+            if (rows.isEmpty()) return
+            val nowMs = System.currentTimeMillis()
+            val sig = rows.map { "${it.stockCode}_${it.score.toInt()}_${it.source}" }
+                .sorted().joinToString("|")
+            if (!AutoPickRhythm.shouldUploadPicks(context, sig, nowMs)) return
+            val arr = JSONArray()
+            rows.forEach { r ->
+                val period = r.source.removePrefix(AUTO_PREFIX).ifBlank { "auto" }
+                arr.put(JSONObject()
+                    .put("stock_code", r.stockCode)
+                    .put("stock_name", r.stockName)
+                    .put("trade_date", r.selectedDate.ifBlank { today })
+                    .put("selected_date", r.selectedDate.ifBlank { today })
+                    .put("strategy_id", "apk_$period")
+                    .put("order_type", period)
+                    .put("account_id", "main")
+                    .put("source", r.source)
+                    .put("buy_price", r.buyPrice)
+                    .put("quantity", 100)
+                    .put("score_at_buy", r.score)
+                    .put("reason", r.reason)
+                    .put("_from", "apk_picks_latest"))
+            }
+            val doc = JSONObject()
+                .put("generated_at", nowMs)
+                .put("asof", today)
+                .put("device", android.os.Build.MODEL)
+                .put("source", "apk_auto_pick")
+                .put("item_count", rows.size)
+                .put("items", arr)
+            val cloud = CloudSyncManager(context)
+            val cfg = cloud.loadConfig()
+            if (!cloud.isConfigured(cfg)) return
+            val r = cloud.uploadApkPicksLatest(cfg, doc.toString())
+            if (r.isSuccess) Log.i(TAG, "☁ APK 精选即时上行 ${rows.size} 只 → ${cfg.apkPicksKey}")
+            else Log.w(TAG, "APK 精选上行失败: ${r.exceptionOrNull()?.message}")
+        } catch (e: Exception) {
+            Log.w(TAG, "APK 精选即时上行异常(非致命): ${e.message}")
         }
     }
 
@@ -213,7 +467,7 @@ object AutoPickScheduler {
             if (unchanged) append("（名单较上轮无变化）")
             append("\n")
             for ((source, list) in bySource) {
-                val label = PERIOD_PLANS.firstOrNull { "$AUTO_PREFIX${it.shortKey}" == source }?.label
+                val label = PLAN_LABELS.firstOrNull { "$AUTO_PREFIX${it.shortKey}" == source }?.label
                     ?: source.removePrefix(AUTO_PREFIX)
                 val top = list.sortedByDescending { it.score }.take(5)
                 append('「').append(label).append("」")
@@ -228,8 +482,15 @@ object AutoPickScheduler {
 
         try {
             // 用户要求：09:30 起每 15 分钟推送一次 → 不再因名单未变而静默
-            TradeNotifier.sendSystemOnly(context, NOTIFY_TITLE, body, tag = "AUTO_PICK_$today")
-            Log.i(TAG, "🔔 自动选股通知已推送（${rows.size} 只候选${if (unchanged) "，名单未变" else ""}）")
+            val sigStr = sig.sorted().joinToString("|")
+            val seg = com.chin.stockanalysis.daemon.AutoPickRhythm.sessionAt(java.time.LocalDateTime.now()) ?: "am"
+            if (com.chin.stockanalysis.daemon.AutoPickRhythm.shouldPush(context, sigStr, seg, System.currentTimeMillis(), rows.isEmpty())) {
+        TradeNotifier.sendSystemOnly(context, NOTIFY_TITLE, body, tag = "AUTO_PICK_$today")
+        Log.i(TAG, "🔔 自动选股通知已推送（${rows.size} 只候选${if (unchanged) "，名单未变" else ""}）")
+            } else {
+                Log.i(TAG, "名单未变且未到 2h 心跳，跳过推送（仍计算与落库）")
+            }
+
         } catch (e: Exception) {
             Log.w(TAG, "自动选股通知失败: ${e.message}")
         }

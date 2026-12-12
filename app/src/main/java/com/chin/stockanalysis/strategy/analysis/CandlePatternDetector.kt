@@ -23,7 +23,7 @@ object CandlePatternDetector {
         val patternName: String,      // 上升三法
         val direction: Direction,
         val description: String,      // 简要描述
-        val strength: Int             // 强度 1-5（越高越可靠）
+        val kStrength: Int             // 强度 1-5（越高越可靠）
     )
 
     /**
@@ -76,7 +76,7 @@ object CandlePatternDetector {
             detectBottomDoubleHeroes(c, n)?.let { results.add(it) }
         }
 
-        return results.sortedByDescending { it.strength }
+        return results.sortedByDescending { it.kStrength }
     }
 
     /**
@@ -126,7 +126,7 @@ object CandlePatternDetector {
             patternName = "上升三法",
             direction = Direction.BULLISH,
             description = "长阳后三根小阴回调未破低，第五根长阳突破——多头蓄力完成，趋势延续",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -161,7 +161,7 @@ object CandlePatternDetector {
             patternName = "下降三法",
             direction = Direction.BEARISH,
             description = "长阴后三根小阳反弹未破高，第五根长阴跌破——空头蓄力完成，跌势延续",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -195,7 +195,7 @@ object CandlePatternDetector {
             patternName = "早晨之星",
             direction = Direction.BULLISH,
             description = "长阴后出现小实体星线，第三根长阳收复失地——底部反转信号",
-            strength = 5
+            kStrength = 5
         )
     }
 
@@ -229,7 +229,7 @@ object CandlePatternDetector {
             patternName = "黄昏之星",
             direction = Direction.BEARISH,
             description = "长阳后出现小实体星线，第三根长阴吞噬涨幅——顶部反转信号",
-            strength = 5
+            kStrength = 5
         )
     }
 
@@ -259,7 +259,7 @@ object CandlePatternDetector {
             patternName = "红三兵",
             direction = Direction.BULLISH,
             description = "连续三根实体阳线逐步走高，无上影压力——多头强势推进",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -289,7 +289,7 @@ object CandlePatternDetector {
             patternName = "三乌鸦",
             direction = Direction.BEARISH,
             description = "连续三根实体阴线逐步走低，无下影支撑——空头强势打压",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -320,7 +320,7 @@ object CandlePatternDetector {
             patternName = "看涨吞没",
             direction = Direction.BULLISH,
             description = "阳线完全包裹前一根阴线实体——多头强势反转，买盘压制卖盘",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -346,7 +346,7 @@ object CandlePatternDetector {
             patternName = "看跌吞没",
             direction = Direction.BEARISH,
             description = "阴线完全包裹前一根阳线实体——空头强势反转，卖盘压制买盘",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -372,7 +372,7 @@ object CandlePatternDetector {
             patternName = "看涨孕线",
             direction = Direction.BULLISH,
             description = "大阴线后小阳线藏于其实体内——下跌动能减弱，可能反转",
-            strength = 2
+            kStrength = 2
         )
     }
 
@@ -398,7 +398,7 @@ object CandlePatternDetector {
             patternName = "看跌孕线",
             direction = Direction.BEARISH,
             description = "大阳线后小阴线藏于其实体内——上涨动能减弱，可能反转",
-            strength = 2
+            kStrength = 2
         )
     }
 
@@ -440,7 +440,7 @@ object CandlePatternDetector {
             patternName = "十字星",
             direction = direction,
             description = desc,
-            strength = 2
+            kStrength = 2
         )
     }
 
@@ -468,7 +468,7 @@ object CandlePatternDetector {
             patternName = "锤子线",
             direction = Direction.BULLISH,
             description = "下跌末端出现长下影线——下方有买盘承接，可能见底反转",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -496,7 +496,7 @@ object CandlePatternDetector {
             patternName = "射击之星",
             direction = Direction.BEARISH,
             description = "上升末端出现长上影线——上方抛压重，可能见顶反转",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -525,7 +525,7 @@ object CandlePatternDetector {
             patternName = "刺透形态",
             direction = Direction.BULLISH,
             description = "阴线后阳线低开高走，收复前日一半失地——底部反转信号",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -554,7 +554,7 @@ object CandlePatternDetector {
             patternName = "乌云盖顶",
             direction = Direction.BEARISH,
             description = "阳线后阴线高开低走，跌入前日实体一半以下——顶部反转信号",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -584,7 +584,7 @@ object CandlePatternDetector {
             patternName = "底部倒锤头",
             direction = Direction.BULLISH,
             description = "下跌末端出现长上影线——有资金尝试拉升，虽被打回但买盘进场意愿增强，可能见底",
-            strength = 2
+            kStrength = 2
         )
     }
 
@@ -618,7 +618,7 @@ object CandlePatternDetector {
             patternName = "调整倒垂线",
             direction = Direction.BULLISH,
             description = "上升趋势回调中出现长上影线——有资金尝试上攻，回调接近尾声，升势有望延续",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -728,7 +728,7 @@ object CandlePatternDetector {
             patternName = "W底（双重底）",
             direction = Direction.BULLISH,
             description = "两个低点大致持平，右侧放量突破颈线——主力洗盘结束，反转确认",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -765,7 +765,7 @@ object CandlePatternDetector {
             patternName = "双重顶（M头）",
             direction = Direction.BEARISH,
             description = "两次冲高到相近水平后回落，跌破颈线——顶部反转确认，注意止损",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -807,7 +807,7 @@ object CandlePatternDetector {
             patternName = "头肩顶",
             direction = Direction.BEARISH,
             description = "三高峰形态，头最高两肩等高，右肩缩量跌破颈线——经典逃顶信号",
-            strength = 5
+            kStrength = 5
         )
     }
 
@@ -847,7 +847,7 @@ object CandlePatternDetector {
             patternName = "头肩底",
             direction = Direction.BULLISH,
             description = "三低谷形态，头最低两肩等高，右肩放量突破颈线——底部反转确认",
-            strength = 5
+            kStrength = 5
         )
     }
 
@@ -899,7 +899,7 @@ object CandlePatternDetector {
             patternName = "圆弧底",
             direction = Direction.BULLISH,
             description = "U形圆弧底部，左侧缓跌缩量→底部盘整→右侧放量突破——主力吸筹完成",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -944,7 +944,7 @@ object CandlePatternDetector {
             patternName = "V形底",
             direction = Direction.BULLISH,
             description = "急跌后急涨形成V形反转，底部放量——恐慌盘被主力接纳，可能快速反弹",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -989,7 +989,7 @@ object CandlePatternDetector {
             patternName = "黄金坑",
             direction = Direction.BULLISH,
             description = "缩量急跌挖坑后放量突破前高——主力洗盘结束，黄金坑确认，最佳买点",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -1038,7 +1038,7 @@ object CandlePatternDetector {
             patternName = "岛形反转",
             direction = Direction.BULLISH,
             description = "向下跳空→岛屿盘整→向上跳空，双缺口夹岛——强烈反转信号，可靠性极高",
-            strength = 5
+            kStrength = 5
         )
     }
 
@@ -1092,7 +1092,7 @@ object CandlePatternDetector {
             patternName = "上升旗形",
             direction = Direction.BULLISH,
             description = "急涨后小幅回调整理，缩量旗面突破——多头蓄力完成，继续上涨",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -1133,7 +1133,7 @@ object CandlePatternDetector {
             patternName = "下降三角形",
             direction = Direction.BEARISH,
             description = "高点逐级降低、支撑多次测试后放量破位——空头蓄力完成，加速下跌",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -1174,7 +1174,7 @@ object CandlePatternDetector {
             patternName = "扩散三角形",
             direction = Direction.BEARISH,
             description = "高低点持续扩大、成交量混乱——多空分歧巨大，常见于顶部反转",
-            strength = 3
+            kStrength = 3
         )
     }
 
@@ -1234,7 +1234,7 @@ object CandlePatternDetector {
             patternName = "杯柄形态",
             direction = Direction.BULLISH,
             description = "U形杯身+小幅杯柄回调后放量突破——经典中长期底部形态",
-            strength = 4
+            kStrength = 4
         )
     }
 
@@ -1288,7 +1288,7 @@ object CandlePatternDetector {
             patternName = "底部双雄",
             direction = Direction.BULLISH,
             description = "底部两次涨停/大阳线，中间缩量洗盘——主力试盘后正式进场",
-            strength = 4
+            kStrength = 4
         )
     }
 }

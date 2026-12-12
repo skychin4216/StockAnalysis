@@ -21,9 +21,11 @@ import java.time.LocalDate
  * ## 中线量化面板 v3.0 — 继承 QuantFragmentBase
  *
  * 共用基类的：卖出评估/执行、数据管理、持仓刷新、交易历史、导出等功能。
- * 建仓逻辑走标准 runDagPipeline() 路径（与超短线/短线/长线一致）。
+ * 建仓逻辑走标准 runDagPipeline() 路径（与短线/长线一致）。
  */
 class MidTermQuantFragment : QuantFragmentBase() {
+    /** 周期独立账户：模拟买入落到「中线」账户，与持仓 tab(main/quant_auto/IDx) 隔离（2026-10-07 修复） */
+    override var accountId = "MidTermQuant"
 
     private var screener: StockScreener? = null
 
@@ -61,9 +63,8 @@ class MidTermQuantFragment : QuantFragmentBase() {
     }
 
     override fun buildUI() {
-        addTitleRow(getString(com.chin.stockanalysis.R.string.title_mid_system), textSize = 18f)
+        addTitleRowWithButtons("中线投资，持仓1-6个月", createButtonRow())
         rootLayout.addView(createExecLogPanel())
-        rootLayout.addView(createButtonRow())
         addSeparator()
         rootLayout.addView(createContentScrollArea())
         refreshPositions()
@@ -73,7 +74,8 @@ class MidTermQuantFragment : QuantFragmentBase() {
 
     override fun getPeriodRowLabel(): String = "📊 周期:"
 
-    override fun getPeriodOptions(): List<Pair<Int, String>> = PERIOD_LABELS.toList()
+    // 2026-10-10 周期窗口行已迁移到「回溯」页，周期页不再展示
+    override fun getPeriodOptions(): List<Pair<Int, String>> = emptyList()
 
     override fun getSelectedPeriod(): Int {
         val p = QuantWorkbenchState.selectedPeriodFor(STATE_KEY, 1)

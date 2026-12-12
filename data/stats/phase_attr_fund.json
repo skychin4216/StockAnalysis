@@ -1,0 +1,116 @@
+{
+ "short_fund_hold5": {
+  "牛": {
+   "phase": 1.029,
+   "state3": 1.48,
+   "bench_phase": 1.419,
+   "bench_legacy": 1.079,
+   "phase_rounds": 16,
+   "state3_rounds": 9,
+   "anchors": 37
+  },
+  "震荡": {
+   "phase": 1.274,
+   "state3": 1.836,
+   "bench_phase": 1.051,
+   "bench_legacy": 1.326,
+   "phase_rounds": 36,
+   "state3_rounds": 56,
+   "anchors": 146
+  },
+  "熊": {
+   "phase": 1.143,
+   "state3": 0.984,
+   "bench_phase": 1.03,
+   "bench_legacy": 1.178,
+   "phase_rounds": 3,
+   "state3_rounds": 19,
+   "anchors": 43
+  },
+  "ALL": {
+   "phase": 1.499,
+   "state3": 2.673,
+   "bench_phase": 1.536,
+   "bench_legacy": 1.686,
+   "phase_rounds": 55,
+   "state3_rounds": 84,
+   "anchors": 226
+  }
+ },
+ "mid_fund_hold20": {
+  "牛": {
+   "phase": 1.451,
+   "state3": 1.764,
+   "bench_phase": 1.479,
+   "bench_legacy": 0.984,
+   "phase_rounds": 16,
+   "state3_rounds": 8,
+   "anchors": 37
+  },
+  "震荡": {
+   "phase": 0.696,
+   "state3": 0.37,
+   "bench_phase": 0.615,
+   "bench_legacy": 0.916,
+   "phase_rounds": 48,
+   "state3_rounds": 57,
+   "anchors": 146
+  },
+  "熊": {
+   "phase": 1.128,
+   "state3": 0.996,
+   "bench_phase": 1.035,
+   "bench_legacy": 1.524,
+   "phase_rounds": 4,
+   "state3_rounds": 19,
+   "anchors": 43
+  },
+  "ALL": {
+   "phase": 1.19,
+   "state3": 0.948,
+   "bench_phase": 0.999,
+   "bench_legacy": 1.726,
+   "phase_rounds": 64,
+   "state3_rounds": 79,
+   "anchors": 226
+  }
+ },
+ "long_fund_hold60": {
+  "牛": {
+   "phase": 5.976,
+   "state3": 2.139,
+   "bench_phase": 1.558,
+   "bench_legacy": 1.373,
+   "phase_rounds": 12,
+   "state3_rounds": 10,
+   "anchors": 37
+  },
+  "震荡": {
+   "phase": 1.809,
+   "state3": 0.141,
+   "bench_phase": 0.583,
+   "bench_legacy": 0.628,
+   "phase_rounds": 32,
+   "state3_rounds": 38,
+   "anchors": 146
+  },
+  "熊": {
+   "phase": 0.566,
+   "state3": 1.104,
+   "bench_phase": 0.769,
+   "bench_legacy": 0.939,
+   "phase_rounds": 6,
+   "state3_rounds": 13,
+   "anchors": 43
+  },
+  "ALL": {
+   "phase": 12.041,
+   "state3": 0.465,
+   "bench_phase": 0.898,
+   "bench_legacy": 0.514,
+   "phase_rounds": 40,
+   "state3_rounds": 44,
+   "anchors": 226
+  }
+ }
+}

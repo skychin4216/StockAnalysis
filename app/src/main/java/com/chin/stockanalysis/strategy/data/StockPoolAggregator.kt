@@ -27,6 +27,9 @@ import kotlinx.coroutines.withContext
  */
 object StockPoolAggregator {
 
+    /** 2026-12-06：扫描池上限（用户口径：~500 只，且每只必须有真实 K 线） */
+    private const val MAX_POOL_SIZE = 500
+
     /** 收集结果：codes 为去重后的代码列表；countBySource 为各来源原始数量 */
     data class Result(
         val codes: List<String>,

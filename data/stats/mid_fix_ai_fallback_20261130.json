@@ -1,0 +1,210 @@
+{
+  "ts": 1795971094.145435,
+  "name": "mid_fix_ai_fallback_20261130",
+  "cmd": "python smalltools/_usecase_bt_accuracy.py --types 中线 --start 2008-01-01 --end 2026-11-27 --step 4 --partial <arm>.jsonl --no-save",
+  "window": {
+    "start": "2008-01-01",
+    "end": "2026-11-27",
+    "step": 4,
+    "anchors": 57
+  },
+  "caliber": "生产同源 XML；次开买入；sell_rule_for(中线,state)；固定本金逐笔求和；脏窗口剔除",
+  "arms": {
+    "A_基线_11-29": {
+      "summary": {
+        "n": 25,
+        "wr": 60.0,
+        "avg": 2.47,
+        "pf": 1.97,
+        "cum": 61.81,
+        "mdd": -21.14
+      },
+      "trades": 25,
+      "by_state": {
+        "BULLISH": {
+          "anchors": 22,
+          "anchors_with_trade": 0,
+          "n": 0,
+          "wr": 0,
+          "avg": 0,
+          "cum": 0
+        },
+        "OSCILLATION": {
+          "anchors": 16,
+          "anchors_with_trade": 8,
+          "n": 11,
+          "wr": 54.5,
+          "avg": 4.06,
+          "cum": 44.62
+        },
+        "BEARISH": {
+          "anchors": 13,
+          "anchors_with_trade": 7,
+          "n": 13,
+          "wr": 69.2,
+          "avg": 1.49,
+          "cum": 19.4
+        },
+        "CRASH": {
+          "anchors": 6,
+          "anchors_with_trade": 1,
+          "n": 1,
+          "wr": 0.0,
+          "avg": -2.21,
+          "cum": -2.21
+        }
+      }
+    },
+    "B_修n_ai兜底": {
+      "summary": {
+        "n": 22,
+        "wr": 72.7,
+        "avg": 4.65,
+        "pf": 3.53,
+        "cum": 102.3,
+        "mdd": -13.42
+      },
+      "trades": 22,
+      "by_state": {
+        "BULLISH": {
+          "anchors": 22,
+          "anchors_with_trade": 5,
+          "n": 6,
+          "wr": 83.3,
+          "avg": 8.92,
+          "cum": 53.49
+        },
+        "OSCILLATION": {
+          "anchors": 16,
+          "anchors_with_trade": 4,
+          "n": 5,
+          "wr": 80.0,
+          "avg": 8.72,
+          "cum": 43.59
+        },
+        "BEARISH": {
+          "anchors": 13,
+          "anchors_with_trade": 5,
+          "n": 11,
+          "wr": 63.6,
+          "avg": 0.47,
+          "cum": 5.22
+        },
+        "CRASH": {
+          "anchors": 6,
+          "anchors_with_trade": 0,
+          "n": 0,
+          "wr": 0,
+          "avg": 0,
+          "cum": 0
+        }
+      }
+    },
+    "D_防御先加关牛市闸_采用": {
+      "summary": {
+        "n": 45,
+        "wr": 68.9,
+        "avg": 3.89,
+        "pf": 2.99,
+        "cum": 175.13,
+        "mdd": -23.41
+      },
+      "trades": 45,
+      "by_state": {
+        "BULLISH": {
+          "anchors": 22,
+          "anchors_with_trade": 11,
+          "n": 20,
+          "wr": 80.0,
+          "avg": 5.67,
+          "cum": 113.32
+        },
+        "OSCILLATION": {
+          "anchors": 16,
+          "anchors_with_trade": 8,
+          "n": 11,
+          "wr": 54.5,
+          "avg": 4.06,
+          "cum": 44.62
+        },
+        "BEARISH": {
+          "anchors": 13,
+          "anchors_with_trade": 7,
+          "n": 13,
+          "wr": 69.2,
+          "avg": 1.49,
+          "cum": 19.4
+        },
+        "CRASH": {
+          "anchors": 6,
+          "anchors_with_trade": 1,
+          "n": 1,
+          "wr": 0.0,
+          "avg": -2.21,
+          "cum": -2.21
+        }
+      }
+    },
+    "C_再关牛市高位闸": {
+      "summary": {
+        "n": 36,
+        "wr": 75.0,
+        "avg": 4.5,
+        "pf": 3.64,
+        "cum": 162.13,
+        "mdd": -15.69
+      },
+      "trades": 36,
+      "by_state": {
+        "BULLISH": {
+          "anchors": 22,
+          "anchors_with_trade": 11,
+          "n": 20,
+          "wr": 80.0,
+          "avg": 5.67,
+          "cum": 113.32
+        },
+        "OSCILLATION": {
+          "anchors": 16,
+          "anchors_with_trade": 4,
+          "n": 5,
+          "wr": 80.0,
+          "avg": 8.72,
+          "cum": 43.59
+        },
+        "BEARISH": {
+          "anchors": 13,
+          "anchors_with_trade": 5,
+          "n": 11,
+          "wr": 63.6,
+          "avg": 0.47,
+          "cum": 5.22
+        },
+        "CRASH": {
+          "anchors": 6,
+          "anchors_with_trade": 0,
+          "n": 0,
+          "wr": 0,
+          "avg": 0,
+          "cum": 0
+        }
+      }
+    }
+  },
+  "changes": {
+    "pc": "app/src/main/assets/usecases/usecase_pipeline.py `_ai_predict` 兜底键 +n_finance/n_pe_peer/n_merge/n_base_guard",
+    "kotlin": "PipelineNodes.kt AIPredictNode 两处 stage 回退同步（n_finance/n_pe_peer/n_merge/n_base_guard），compileDebugKotlin 通过",
+    "xml": "mid_term_bullish_pipeline.xml n_orders.maxPos60 -8 → 0（仅看涨链；震荡/熊市仍 -8）"
+  },
+  "conclusion": {
+    "answer": "看涨链 0 成交已修复：主因是 n_ai 兜底缺 n_merge/n_pe_peer → n_ai 空转；次因是 -8 高位闸与「趋势跟随」上游自相矛盾",
+    "new_baseline": "中线 2008-2026：n45 / 胜率 68.9% / 均 +3.89% / PF2.99 / 累计 +175.13% / 回撤 -23.41%（engine_fp 7c7e8875）",
+    "significance": "BULLISH 20 笔 80% 胜率 +113.32% 累计，新增 14 笔分散在 2010~2022 十个锚点（非单波牛市）；mdd 从 -13.42 略放大到 -15.69",
+    "reproduced": "修兜底后连跑两次逐锚点完全一致（n22/72.7%/+102.30%）",
+    "caveats": "n=36 仍小；maxPos60 放开是单参数决策，未做 walk-forward；震荡/熊市链未动",
+    "supersedes": "§140.9 的 n25/60.0%/+2.47%/PF1.97 为修前基线；旧的看涨链「0 成交」结论作废"
+  },
+  "final_arm": "D_防御先加关牛市闸_采用",
+  "pure_additive": "D 与 A 逐笔比对：25 笔基线交易完全相同、0 丢失，仅新增 20 笔 BULLISH",
+  "engine_fp": "7c7e8875"
+}

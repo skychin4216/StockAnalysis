@@ -1,0 +1,23 @@
+{
+ "tag": "deeppool",
+ "panic_days": 131,
+ "signals": 21,
+ "hold": 3,
+ "tp": 0.04,
+ "sl": -0.025,
+ "overall": {
+  "n": 21,
+  "win": 61.9,
+  "mean": 1.37,
+  "pf": 2.02
+ },
+ "by_panic": {
+  "single": null,
+  "streak": {
+   "n": 21,
+   "win": 61.9,
+   "mean": 1.37,
+   "pf": 2.02
+  }
+ }
+}

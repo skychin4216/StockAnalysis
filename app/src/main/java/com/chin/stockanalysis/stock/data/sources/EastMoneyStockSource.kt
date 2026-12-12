@@ -31,7 +31,7 @@ class EastMoneyStockSource : StockDataSource {
     private val tag = "EastMoneySource"
 
     companion object {
-        private const val MAX_RETRIES = 2
+        private const val MAX_RETRIES = 0  // 2026-11-18: 只走 OkHttp RetryInterceptor 单层重试(原2层叠加最多9次请求)
         private const val RETRY_DELAY_MS = 300L
     }
 
@@ -121,7 +121,9 @@ class EastMoneyStockSource : StockDataSource {
                             high = item.optDoubleSafe("f15"),
                             low = item.optDoubleSafe("f16"),
                             volume = (item.optDoubleSafe("f5") * 100).toLong(), // 东方财富单位是手->股
-                            amount = item.optDoubleSafe("f6") * 10000, // 万元->元
+                            // 2026-11-18 审查修：f6 本身就是元（HistoricalDataFetcher.kt:243-245 已确认），
+                            // 旧版 *10000 把成交额放大 1 万倍（5 亿显示成 5 万亿）。
+                            amount = item.optDoubleSafe("f6"),
                             changePercent = changePercent,
                             changeAmount = if (changeAmount.isNaN() || changeAmount == 0.0) price - yestClose else changeAmount,
                             turnoverRate = item.optDoubleSafe("f8"),  // f8=换手率%

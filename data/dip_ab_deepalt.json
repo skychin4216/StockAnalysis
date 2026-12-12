@@ -1,0 +1,23 @@
+{
+ "tag": "deepalt",
+ "panic_days": 131,
+ "signals": 26,
+ "hold": 3,
+ "tp": 0.04,
+ "sl": -0.025,
+ "overall": {
+  "n": 26,
+  "win": 69.2,
+  "mean": 2.85,
+  "pf": 3.08
+ },
+ "by_panic": {
+  "single": null,
+  "streak": {
+   "n": 26,
+   "win": 69.2,
+   "mean": 2.85,
+   "pf": 3.08
+  }
+ }
+}

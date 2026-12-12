@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-水泥建材",
+  "sector": "水泥建材",
+  "n": 5,
+  "win": 61.8,
+  "pl": 1.27,
+  "avg": 5.36,
+  "avg_win": 16.93,
+  "avg_loss": 13.33,
+  "signals": 34,
+  "days": 20.6,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_first_atr": 4,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

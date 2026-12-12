@@ -1,0 +1,80 @@
+{
+  "note": "TrendPatternEngine.match复刻逐日扫描; pattern_buy=看多形态T+1开盘买; pattern_sell_after=空头状态下买入后的收益(验证是否该当卖点); 2022起",
+  "start": "2022-01-01",
+  "codes": 400,
+  "scanned": 79670,
+  "results": {
+    "pattern_buy": {
+      "5": {
+        "n": 20001,
+        "win_rate": 47.31,
+        "avg": 0.48,
+        "median": -0.303,
+        "pf": 1.3,
+        "clipped": 0.191
+      },
+      "10": {
+        "n": 20001,
+        "win_rate": 48.81,
+        "avg": 0.967,
+        "median": -0.196,
+        "pf": 1.33,
+        "clipped": 0.532
+      }
+    },
+    "pattern_buy_in_res": {
+      "5": {
+        "n": 3364,
+        "win_rate": 48.81,
+        "avg": 0.696,
+        "median": -0.113,
+        "pf": 1.31,
+        "clipped": 0.425
+      },
+      "10": {
+        "n": 3364,
+        "win_rate": 48.37,
+        "avg": 0.89,
+        "median": -0.311,
+        "pf": 1.32,
+        "clipped": 0.566
+      }
+    },
+    "res_baseline": {
+      "5": {
+        "n": 8488,
+        "win_rate": 49.59,
+        "avg": 0.73,
+        "median": 0.0,
+        "pf": 1.3,
+        "clipped": 0.426
+      },
+      "10": {
+        "n": 8488,
+        "win_rate": 49.14,
+        "avg": 0.925,
+        "median": -0.162,
+        "pf": 1.3,
+        "clipped": 0.577
+      }
+    },
+    "pattern_sell_after": {
+      "5": {
+        "n": 7715,
+        "win_rate": 47.34,
+        "avg": 0.408,
+        "median": -0.311,
+        "pf": 1.27,
+        "clipped": 0.05
+      },
+      "10": {
+        "n": 7715,
+        "win_rate": 48.37,
+        "avg": 0.79,
+        "median": -0.286,
+        "pf": 1.29,
+        "clipped": 0.337
+      }
+    }
+  }
+}

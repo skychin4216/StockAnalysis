@@ -34,21 +34,39 @@ object StockDetailNavigator {
         price: Double = 0.0,
         changePct: Double = 0.0,
         sectorName: String = "",
-        autoExpandAi: Boolean = true
+        autoExpandAi: Boolean = true,
+        // 2026-11-13：从「工作台→持仓」跳转时携带的「本仓分析」（原表格「参数/备注」两列整合而来）
+        holdOp: String? = null,
+        holdDisc: String? = null,
+        holdBuyDate: String? = null,
+        holdPnl: Double = 0.0,
+        holdMainCost: Double = 0.0,
+        holdTrapCost: Double = Double.NaN,
+        holdBand: String? = null,
+        holdQty: Int = 0,
+        holdCost: Double = 0.0,
+        holdParam: String? = null
     ) {
-        val detail = StockDetailFragment.newInstance(
+        val intent = StockDetailFragment.buildIntent(
+            fragment.requireContext(),
             stockCode = resolveAndNormalize(stockCode),
             stockName = stockName,
             price = price,
             changePct = changePct,
             sectorName = sectorName,
-            autoExpandAi = autoExpandAi
+            autoExpandAi = autoExpandAi,
+            holdOp = holdOp,
+            holdDisc = holdDisc,
+            holdBuyDate = holdBuyDate,
+            holdPnl = holdPnl,
+            holdMainCost = holdMainCost,
+            holdTrapCost = holdTrapCost,
+            holdBand = holdBand,
+            holdQty = holdQty,
+            holdCost = holdCost,
+            holdParam = holdParam
         )
-        fragment.activity?.supportFragmentManager
-            ?.beginTransaction()
-            ?.replace(android.R.id.content, detail)
-            ?.addToBackStack(null)
-            ?.commit()
+        fragment.startActivity(intent)
     }
 
     /**
@@ -63,7 +81,8 @@ object StockDetailNavigator {
         sectorName: String = "",
         autoExpandAi: Boolean = true
     ) {
-        val detail = StockDetailFragment.newInstance(
+        val intent = StockDetailFragment.buildIntent(
+            activity,
             stockCode = resolveAndNormalize(stockCode),
             stockName = stockName,
             price = price,
@@ -71,10 +90,6 @@ object StockDetailNavigator {
             sectorName = sectorName,
             autoExpandAi = autoExpandAi
         )
-        activity.supportFragmentManager
-            .beginTransaction()
-            .replace(android.R.id.content, detail)
-            .addToBackStack(null)
-            .commit()
+        activity.startActivity(intent)
     }
 }

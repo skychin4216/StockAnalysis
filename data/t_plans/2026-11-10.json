@@ -1,0 +1,257 @@
+{
+  "date": "2026-11-10",
+  "plans": {
+    "sz159928": {
+      "base": 0.703,
+      "pred_low": 0.698,
+      "pred_high": 0.711,
+      "amp_pct": 1.85,
+      "up_share": 0.606,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.15,
+        "a20": 1.87,
+        "zone": "高位",
+        "pos60": -1.3,
+        "t_ok": false,
+        "note": "高位+极静：无人问津易阴跌（60日 -5.14%%），做T空间也不足"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-09",
+      "buy_tiers": [
+        0.7,
+        0.701,
+        0.703
+      ],
+      "sell_tiers": [
+        0.706,
+        0.708,
+        0.709
+      ],
+      "code": "sz159928",
+      "name": "",
+      "created_at": "2026-11-10 00:00:03",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "接近 60 日高位"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 接近 60 日高位",
+        "label": "中线",
+        "mkt5": 0.63,
+        "weak_mkt": false,
+        "price": 0.703,
+        "trend": "上升",
+        "ma5": 0.7043999999999999,
+        "ma10": 0.6867,
+        "ma20": 0.6744,
+        "ma60": 0.6682,
+        "ma20_slope": 1.7885442608104984,
+        "chg5": 1.8840579710144967,
+        "chg20": 5.555555555555536,
+        "pos60": 0.921,
+        "from_high": -0.7062146892655385
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh510500": {
+      "base": 6.612,
+      "pred_low": 6.531,
+      "pred_high": 6.702,
+      "amp_pct": 2.6,
+      "up_share": 0.526,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.09,
+        "a20": 2.59,
+        "zone": "中位",
+        "pos60": -19.6,
+        "t_ok": true,
+        "note": "常态+中位：振幅 2.59%（自身常态 1.09 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-09",
+      "buy_tiers": [
+        6.552,
+        6.574,
+        6.595
+      ],
+      "sell_tiers": [
+        6.638,
+        6.659,
+        6.681
+      ],
+      "code": "sh510500",
+      "name": "",
+      "created_at": "2026-11-10 00:00:05",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "个股跌破 MA20 且 MA20 下行"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 个股跌破 MA20 且 MA20 下行",
+        "label": "中线",
+        "mkt5": 0.63,
+        "weak_mkt": false,
+        "price": 6.612,
+        "trend": "下跌",
+        "ma5": 6.613200000000001,
+        "ma10": 6.5526,
+        "ma20": 6.7063500000000005,
+        "ma60": 7.411183333333333,
+        "ma20_slope": -2.591234249609631,
+        "chg5": 2.4163568773234223,
+        "chg20": -7.199999999999996,
+        "pos60": 0.162,
+        "from_high": -19.336342564352805
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz159915": {
+      "base": 2.472,
+      "pred_low": 2.43,
+      "pred_high": 2.513,
+      "amp_pct": 3.34,
+      "up_share": 0.498,
+      "enough": true,
+      "amp_regime": {
+        "grp": "扩张启动",
+        "rel": 1.17,
+        "a20": 3.3,
+        "zone": "低位",
+        "pos60": -34.4,
+        "t_ok": true,
+        "note": "扩张启动+低位：主力进场概率高，优先做T（20日 +9.05%/胜率62.8%）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-09",
+      "buy_tiers": [
+        2.44,
+        2.451,
+        2.461
+      ],
+      "sell_tiers": [
+        2.482,
+        2.492,
+        2.503
+      ],
+      "code": "sz159915",
+      "name": "",
+      "created_at": "2026-11-10 00:00:14",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "个股跌破 MA20 且 MA20 下行"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 个股跌破 MA20 且 MA20 下行",
+        "label": "中线",
+        "mkt5": 0.63,
+        "weak_mkt": false,
+        "price": 2.472,
+        "trend": "下跌",
+        "ma5": 2.5,
+        "ma10": 2.5155000000000003,
+        "ma20": 2.63955,
+        "ma60": 3.1419166666666665,
+        "ma20_slope": -5.234530669395243,
+        "chg5": -0.04043671653861658,
+        "chg20": -17.13040563191418,
+        "pos60": 0.051,
+        "from_high": -34.185303514377
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz000001": {
+      "base": 11.89,
+      "pred_low": 11.768,
+      "pred_high": 12.039,
+      "amp_pct": 2.28,
+      "up_share": 0.549,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.5,
+        "a20": 2.3,
+        "zone": "高位",
+        "pos60": -1.6,
+        "t_ok": false,
+        "note": "常态+高位：多为派发/高潮，只做反T高抛不格局（20日 -0.68%/胜率41.1%）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-09",
+      "buy_tiers": [
+        11.802,
+        11.836,
+        11.87
+      ],
+      "sell_tiers": [
+        11.937,
+        11.971,
+        12.005
+      ],
+      "code": "sz000001",
+      "name": "",
+      "created_at": "2026-11-10 00:00:10",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "接近 60 日高位"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 接近 60 日高位",
+        "label": "中线",
+        "mkt5": 0.63,
+        "weak_mkt": false,
+        "price": 11.89,
+        "trend": "上升",
+        "ma5": 11.77,
+        "ma10": 11.635,
+        "ma20": 11.5315,
+        "ma60": 11.559500000000002,
+        "ma20_slope": 0.3611836379460387,
+        "chg5": 3.0329289428076445,
+        "chg20": 1.364023870417741,
+        "pos60": 0.966,
+        "from_high": -0.251677852348986
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    }
+  }
+}

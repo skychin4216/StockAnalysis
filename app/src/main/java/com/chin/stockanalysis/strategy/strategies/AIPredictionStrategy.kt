@@ -98,7 +98,7 @@ class AIPredictionStrategy(private val context: Context) : Strategy {
                     stockName = pick.stockName,
                     strategyId = id,
                     category = category,
-                    strength = pick.compositeScore,
+                    signalStrength = pick.compositeScore,
                     action = when { pick.rank <= 3 -> SignalAction.BUY; else -> SignalAction.WATCH },
                     reason = "AI综合推荐(${prediction.mode}): ${pick.reason.take(60)}",
                     details = mapOf(
@@ -148,7 +148,7 @@ class AIPredictionStrategy(private val context: Context) : Strategy {
                         stockName = pred.stockName,
                         strategyId = pred.strategyId,
                         category = StrategyCategory.CUSTOM,
-                        strength = pred.predictedScore,
+                        signalStrength = pred.predictedScore,
                         action = try { SignalAction.valueOf(pred.predictedAction) } catch (_: Exception) { SignalAction.WATCH },
                         reason = "${pred.strategyName}: 预测强度${pred.predictedScore}",
                         details = mapOf(

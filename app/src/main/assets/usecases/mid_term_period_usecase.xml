@@ -6,7 +6,7 @@
   直接按 n_adaptive 输出的大盘方向路由周期×环境专属 pipeline。
   依赖 seedStageOutputs 中的 n_adaptive / n_pool / n_params 等（缺失时回退完整 usecase）。
 -->
-<usecase id="mid_term_period" name="中线周期专属（并行）">
+<usecase id="mid_term_period" name="中线周期专属（并行）" category="周期类">
   <description>周期专属：牛市/震荡/熊市 DAG（公共研判由工作台统一执行）</description>
   <steps>
     <!-- 周期×环境矩阵路由：根据 n_adaptive（公共研判播种）输出的大盘方向选择环境专属 pipeline -->
@@ -16,7 +16,7 @@
   </steps>
   <config>
     <param name="orderType" value="MidTermQuant" />
-    <param name="maxHoldings" value="5" />
+    <param name="maxHoldings" value="6" />
     <param name="maxStocksPerStrategy" value="15" />
     <param name="holdingPeriod" value="mid" />
   </config>

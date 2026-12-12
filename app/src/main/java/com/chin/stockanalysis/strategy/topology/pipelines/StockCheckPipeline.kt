@@ -18,7 +18,7 @@ import kotlin.math.ceil
  *
  * | 周期   | 均线  | 粘合度 | 时长  | 量能       | 跌幅   | 特殊                   |
  * |--------|-------|--------|-------|-----------|--------|------------------------|
- * | 超短线 | 3线   | ≤3%   | ≥5天  | 爆量2.5x  | 非高位 | 涨幅>4%               |
+ * | 短线 | 3线   | ≤3%   | ≥5天  | 爆量2.5x  | 非高位 | 涨幅>4%               |
  * | 短线   | 4线   | ≤3%   | ≥10天 | 放量1.5x  | ≥20%  | 收盘站上所有均线        |
  * | 中线   | 4线   | ≤2.5% | ≥15天 | 温和1.2-1.8x | ≥30% | MA60上翘+站稳均线     |
  * | 长线   | 4线   | ≤2%   | ≥20天 | 地量<50%  | ≥40%  | MA60+MA250上翘+站稳年线 |
@@ -41,7 +41,7 @@ class StockCheckPipeline(
     val useMA60: Boolean = true,
     /** 粘合持续天数要求（在 lookback 窗口内） */
     val convergenceDurationDays: Int = 10,
-    /** 粘合时长通过比例（设计文档 COUNT(粘合<=X+0.5, N) >= N-1，即 80%：超短 4/5、短 8/10、中 12/15、长 16/20） */
+    /** 粘合时长通过比例（设计文档 COUNT(粘合<=X+0.5, N) >= N-1，即 80%： 4/5、短 8/10、中 12/15、长 16/20） */
     val convergenceDurationRatio: Double = 0.8,
     /** 放量倍数阈值（当日量 / 5日均量 ≥ 此值） */
     val volumeBreakoutRatio: Double = 1.5,
@@ -59,9 +59,9 @@ class StockCheckPipeline(
     val requireMA250Rising: Boolean = false,
     /** 多头排列是否包含 MA60>MA250（长线） */
     val useMA250InBullish: Boolean = false,
-    /** 是否要求收盘价远离粘合区上沿 >2%（超短线突破强度） */
+    /** 是否要求收盘价远离粘合区上沿 >2%（短线突破强度） */
     val requireCloseAboveConvergenceTop: Boolean = false,
-    /** 是否要求开盘价低于三线且收盘站上5日线（超短线开盘条件） */
+    /** 是否要求开盘价低于三线且收盘站上5日线（短线开盘条件） */
     val requireOpenBelowMAs: Boolean = false,
     /** 是否要求地量（10日均量 < 60日均量 × volumeShrinkRatio） */
     val requireVolumeShrink: Boolean = false,
@@ -88,15 +88,15 @@ class StockCheckPipeline(
     val swingRightN: Int = 2,
     /** 是否启用三日不新低确认 */
     val requireThreeDayConfirm: Boolean = false,
-    // ── v3: 趋势跟随模式（超短/短线在牛市启用，替代均线粘合） ──
-    /** 分析模式：CONVERGENCE=均线粘合（中/长线及熊市），TREND_FOLLOW=趋势跟随（超短/短牛市）
+    // ── v3: 趋势跟随模式（短线在牛市启用，替代均线粘合） ──
+    /** 分析模式：CONVERGENCE=均线粘合（中/长线及熊市），TREND_FOLLOW=趋势跟随（短牛市）
      *  var：允许工厂方法（PC 拟合参数）返回后再按牛熊覆盖模式 */
     var mode: AnalysisMode = AnalysisMode.CONVERGENCE,
     // ── v6: 趋势跟随参数（smalltools trend_follow 节，单一事实源 backtest_params.json） ──
-    /** 多头排列是否含 MA60（超短 false / 短线 true） */
+    /** 多头排列是否含 MA60（ false / 短线 true） */
     val trendUseMA60: Boolean = false,
     // ── v7: 周期标识（增强过滤用，对齐 smalltools/_pool_filters.py 周期差异化） ──
-    /** 周期名（"超短线"/"短线"/"中线"/"长线"），null=不启用增强过滤 */
+    /** 周期名（"短线"/"短线"/"中线"/"长线"），null=不启用增强过滤 */
     var period: String? = null,
     /** 贴近新高：收盘距20日高点最大回撤（%） */
     val trendNearHighDrawdownPct: Double = 8.0,
@@ -109,7 +109,7 @@ class StockCheckPipeline(
     // ── v9: 低位埋伏 + 量能放宽 + 宏观因子 ──
     /** 低位埋伏模式（中长线）：均线粘合+三日不新低即可通过（不强制放量/深跌/年线） */
     val allowLowAmbush: Boolean = false,
-    /** 缩量缓涨允许（超短/短线）：均线粘合+多头+三日不新低时，量能放宽到 quietVolumeRatio */
+    /** 缩量缓涨允许（短线）：均线粘合+多头+三日不新低时，量能放宽到 quietVolumeRatio */
     val allowQuietRise: Boolean = false,
     /** 缩量缓涨最低量比（默认 1.0：不缩量即可） */
     val quietVolumeRatio: Double = 1.0,
@@ -120,10 +120,10 @@ class StockCheckPipeline(
     var marketVolumeRatio: Double? = null,
     // ── v11: 企稳低吸旁路（2026-09-08 · 晋控能源型场景） ──
     /** 企稳低吸放行：出现「连跌后 3日不新低 + 低点逐日抬高」企稳形态 → 免均线粘合考核直接放行
-     *   （默认仅超短/短线开启，中线/长线走 allowLowAmbush 低位埋伏；依据 smalltools/_stabilize_dip_stat.py） */
+     *   （默认仅短线开启，中线/长线走 allowLowAmbush 低位埋伏；依据 smalltools/_stabilize_dip_stat.py） */
     val allowStableDip: Boolean = false,
     // ── v12: 强势延续旁路（2026-09-10 改进B · 与 Python `_strong_continuation` 同口径） ──
-    /** 强势延续放行：多头排列 + 贴近20日新高 + 放量 + RSI6 中强区 → 免粘合考核放行（仅超短/短线） */
+    /** 强势延续放行：多头排列 + 贴近20日新高 + 放量 + RSI6 中强区 → 免粘合考核放行（仅短线） */
     val allowStrongContinuation: Boolean = false,
     /** 距20日新高的最大回撤%（≤ 该值视为贴近新高） */
     val strongNearHigh: Double = 3.0,
@@ -234,43 +234,6 @@ class StockCheckPipeline(
             if (vr < vrMin) return false
             val r6 = com.chin.stockanalysis.strategy.analysis.TechTags.rsi(cs, 6).lastOrNull() ?: return false
             return r6 in rsiLo..rsiHi
-        }
-
-        /**
-         * 超短线 v3：BULLISH 趋势跟随模式（趋势向上、贴近新高、放量、当日上涨）；
-         * 不再死守"均线粘合+三日不新低"（上升趋势中会错误过滤强势股）。
-         * 有较大利润时配合做T/反T（见 AutoTradePortfolioEngine）。
-         */
-        fun ultraShortParams(marketTrend: String? = null): StockCheckPipeline {
-            val base = StockCheckPipeline(
-                convergenceThreshold = 3.0,
-                useMA60 = false,
-                convergenceDurationDays = 5,
-                volumeBreakoutRatio = 2.5,
-                // v9: 允许缩量缓涨（悄咪咪拉高），震荡期量比不足时靠粘合+多头+三日不新低放行
-                allowQuietRise = true,
-                quietVolumeRatio = 1.0,
-                // B13: 震荡市均线粘合不追高，4% 降至 2%（TREND_FOLLOW 模式走 analyzeTrendSnaps，不读此参数）
-                minChangePct = 2.0,
-                requireChangePct = true,
-                minDrawdownPct = 10.0,
-                requireCloseAboveConvergenceTop = true,
-                requireOpenBelowMAs = true,
-                lookbackDays = 30,
-                minPassCount = 7,
-                requireThreeDayConfirm = true,
-                // v11: 企稳低吸旁路开启（超短线，震荡/熊市均线粘合语境下免粘合放行企稳股）
-                allowStableDip = true,
-                // v12: 强势延续旁路开启（超短线，捕捉仍在强势上行的票，避免形态因子整体挡掉）
-                allowStrongContinuation = true,
-                mode = AnalysisMode.TREND_FOLLOW,
-                marketTrend = marketTrend
-            )
-            // 固化参数覆盖（smalltools 三年 walk-forward 拟合）+ 趋势跟随阈值（v6）
-            return BacktestParamsLoader.applyTrendFollowOverrides(
-                "超短",
-                BacktestParamsLoader.applySelectOverrides("超短", base, marketTrend)
-            ).also { it.period = "超短线" }
         }
 
         /**
@@ -397,9 +360,9 @@ class StockCheckPipeline(
         val ma60Rising: Boolean = false,
         /** MA250 是否上升（不要求时为 true，长线） */
         val ma250Rising: Boolean = true,
-        /** 收盘是否远离粘合区上沿 >2%（不要求时为 true，超短） */
+        /** 收盘是否远离粘合区上沿 >2%（不要求时为 true，） */
         val closeAboveConvergenceTop: Boolean = true,
-        /** 开盘是否低于三线且收盘站上5日线（不要求时为 true，超短） */
+        /** 开盘是否低于三线且收盘站上5日线（不要求时为 true，） */
         val openBelowMAs: Boolean = true,
         /** 价格是否在年线上方（不要求时为 true） */
         val aboveYearLine: Boolean = false,
@@ -456,6 +419,12 @@ class StockCheckPipeline(
 
     suspend fun analyze(context: Context, stockCode: String): StockCheckResult {
         val db = StockDatabase.getInstance(context)
+        // 2026-11-11 用户口径「主库有就直接读，缺的按需拉」：
+        // Room daily_snapshot 已有 ≥20 根 → 零网络直接读；缺的才补拉该票历史并落库。
+        // 走共享组件单一来源（DynamicKline），带限量/预算/失败冷却/ST 清理，不阻塞打分。
+        try {
+            com.chin.stockanalysis.strategy.data.DynamicKline.ensureOne(context, stockCode)
+        } catch (_: Exception) { }
         return analyze(db, stockCode)
     }
 
@@ -489,7 +458,7 @@ class StockCheckPipeline(
         val stockCode = latest.code
         val name = latest.name
 
-        // ── v3: 趋势跟随模式（超短/短线牛市） ──
+        // ── v3: 趋势跟随模式（短线牛市） ──
         if (mode == AnalysisMode.TREND_FOLLOW) {
             return analyzeTrendSnaps(snaps, marketMaResult)
         }
@@ -538,7 +507,7 @@ class StockCheckPipeline(
 
         // ═══ 3. 粘合持续天数 ═══
         // 使用宽松阈值（+0.5%）：允许临界附近微小波动，统计的是"近似粘合"天数
-        // 通过比例按设计文档 COUNT(粘合<=X+0.5, N) >= 0.8N（超短 4/5、短 8/10、中 12/15、长 16/20）
+        // 通过比例按设计文档 COUNT(粘合<=X+0.5, N) >= 0.8N（ 4/5、短 8/10、中 12/15、长 16/20）
         val durationWindow = convergenceDurationDays.coerceAtLeast(5)
         val requiredDays = ceil(durationWindow * convergenceDurationRatio).toInt().coerceAtLeast(1)
         val looseThreshold = effectiveConvergence + 0.5
@@ -602,7 +571,7 @@ class StockCheckPipeline(
                 val moderateRatio = if (maVol10Prev > 0) maVol5Incl / maVol10Prev else 0.0
                 moderateRatio >= moderateVolumeLower && moderateRatio <= moderateVolumeUpper
             }
-            // 放量突破模式（超短线/短线）：量比 ≥ ratio
+            // 放量突破模式（短线）：量比 ≥ ratio
             else -> {
                 // v10: 大盘量能调节——大盘缩量(marketVolumeRatio<1)时阈值动态下调，
                 // 个股相对大盘仍放量即可（避免大盘缩量误杀个股缩量缓涨股）
@@ -656,12 +625,12 @@ class StockCheckPipeline(
             }
         } else true
 
-        // ═══ 11. 收盘远离粘合区上沿 >2%（仅在要求时计算，超短线突破强度） ═══
+        // ═══ 11. 收盘远离粘合区上沿 >2%（仅在要求时计算，短线突破强度） ═══
         val closeAboveConvergenceTop = if (requireCloseAboveConvergenceTop) {
             latest.close > maMax * 1.02
         } else true
 
-        // ═══ 12. 开盘低于三线且收盘站上5日线（仅在要求时计算，超短线开盘条件） ═══
+        // ═══ 12. 开盘低于三线且收盘站上5日线（仅在要求时计算，短线开盘条件） ═══
         val openBelowMAs = if (requireOpenBelowMAs) {
             latest.open < ma5 && latest.open < ma10 && latest.open < ma20 && latest.close > ma5
         } else true
@@ -718,7 +687,7 @@ class StockCheckPipeline(
         if (p != null && EnhancedPoolFilter.enabled) {
             // ③ 粘合持续硬性：中线（STICKY_HARD，消灭"瞬间收敛"假粘合）
             if (p in EnhancedPoolFilter.stickyHardPeriods() && !convergenceDurationOk) passed = false
-            // ② 多头排列 + ⑬ 三日不新低 硬性：超短/短线（SHORT_HARD；牛市趋势跟随时不强制三日不新低）
+            // ② 多头排列 + ⑬ 三日不新低 硬性：短线（SHORT_HARD；牛市趋势跟随时不强制三日不新低）
             if (p in EnhancedPoolFilter.shortHardPeriods() &&
                 (!bullishAligned || !threeDayConfirmOk)) passed = false
             // minPassCount 周期门槛覆盖（PASS_COUNT，如 短线 7 / 中线 7）
@@ -809,15 +778,15 @@ class StockCheckPipeline(
     }
 
     /**
-     * ## v3 趋势跟随分析（超短/短线牛市模式）
+     * ## v3 趋势跟随分析（短线牛市模式）
      *
-     * 大盘向上(BULLISH)时，超短/短线不再用"均线多头粘合"（上升趋势中均线发散、粘合持续/三日不新低
+     * 大盘向上(BULLISH)时，短线不再用"均线多头粘合"（上升趋势中均线发散、粘合持续/三日不新低
      * 天然不满足，会错误过滤强势股）。改为**趋势跟随**：跟随大盘向上趋势，捕捉强势突破股。
      *
      * 检查项（6 项，通过 ≥5 且当日上涨）：
      * 1. 多头排列   MA5>MA10>MA20[>MA60]（趋势向上核心）
      * 2. 贴近新高   收盘距20日高点回撤 < 8%（强势不追高）
-     * 3. 放量       当日量/5日均量 ≥ threshold（超短1.2x/短1.0x）
+     * 3. 放量       当日量/5日均量 ≥ threshold（1.2x/短1.0x）
      * 4. 当日上涨   真实涨幅 > 0（突破强度）
      * 5. MA20上行   MA20 > 前日MA20（趋势持续）
      * 6. 站上5日线  收盘 > MA5（强势确认）
@@ -848,7 +817,7 @@ class StockCheckPipeline(
 
         val results = mutableMapOf<String, Pair<Boolean, String>>()
 
-        // ① 多头排列（趋势向上核心）：trendUseMA60=true 时 MA20>MA60 参与（短线），false 仅三均线（超短）
+        // ① 多头排列（趋势向上核心）：trendUseMA60=true 时 MA20>MA60 参与（短线），false 仅三均线（）
         val bullishAligned = if (trendUseMA60) {
             if (ma60 != null) ma5 > ma10 && ma10 > ma20 && ma20 > ma60
             else ma5 > ma10 && ma10 > ma20
@@ -863,7 +832,7 @@ class StockCheckPipeline(
         val nearHigh = drawdownPct < trendNearHighDrawdownPct
         results["贴近新高"] = nearHigh to "回撤${"%.1f".format(drawdownPct)}%"
 
-        // ③ 放量：当日量/5日均量 ≥ trendVolumeRatio（超短 1.2 / 短线 1.0，smalltools 拟合口径）
+        // ③ 放量：当日量/5日均量 ≥ trendVolumeRatio（ 1.2 / 短线 1.0，smalltools 拟合口径）
         val vol5 = if (vols.size >= 6) vols.takeLast(6).dropLast(1).average() else vols.last()
         val volumeRatio = if (vol5 > 0) latest.volume.toDouble() / vol5 else 1.0
         val volumeOk = volumeRatio >= trendVolumeRatio

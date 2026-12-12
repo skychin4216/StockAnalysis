@@ -208,7 +208,7 @@ class SectorRotationStrategy(
                     signals.add(StrategySignal(
                         strategyId = id, category = category,
                         stockCode = stock.code, stockName = stock.name,
-                        strength = strength,
+                        signalStrength = strength,
                         reason = "${sector}加速流入 板块内#${rankInSector} 量比${"%.1f".format(volumeRatio)} 涨${"%.1f".format(stock.changePercent)}%",
                         action = if (strength >= 65) SignalAction.BUY else SignalAction.WATCH,
                         currentPrice = stock.price, changePercent = stock.changePercent
@@ -217,7 +217,7 @@ class SectorRotationStrategy(
             }
         }
 
-        val result = signals.sortedByDescending { it.strength }.take(config.maxResults)
+        val result = signals.sortedByDescending { it.signalStrength }.take(config.maxResults)
         Log.i("SR_Strategy", "计算完成: ${candidates.size} 候选 → ${result.size} 信号")
         return Result.success(ScreeningResult(
             strategyId = id, strategyName = name, category = category,

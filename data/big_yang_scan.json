@@ -1,0 +1,36 @@
+{
+ "asof": "2026-10-23",
+ "params": {
+  "start": "2015-01-01",
+  "etf": false,
+  "scan": true,
+  "asof": null,
+  "min_pct": 7.0,
+  "max_pos": -15.0,
+  "max_vr": 1.8
+ },
+ "rows": [
+  {
+   "code": "sz301666",
+   "name": "大普微-UW",
+   "pct": 9.63,
+   "vr": 1.24,
+   "pos60": -27.32,
+   "dd250": -57.52,
+   "limit": false,
+   "close": 390.3,
+   "amp": 13.55
+  },
+  {
+   "code": "sh688775",
+   "name": "影石创新",
+   "pct": 8.85,
+   "vr": 1.61,
+   "pos60": -25.54,
+   "dd250": -66.77,
+   "limit": false,
+   "close": 105.89,
+   "amp": 12.98
+  }
+ ]
+}

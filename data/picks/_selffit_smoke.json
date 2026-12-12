@@ -1,0 +1,42 @@
+{
+ "short": {
+  "震荡": {
+   "strict": {
+    "convergenceThreshold": 3.5,
+    "volumeBreakoutRatio": 1.5,
+    "minChangePct": 0.5,
+    "minDrawdownPct": 10.0,
+    "minPassCount": 6,
+    "requireThreeDayConfirm": false,
+    "requireOpenBelowMAs": true,
+    "requireCloseAboveConvergenceTop": false,
+    "allowQuietRise": true,
+    "useMA60": true,
+    "requireAboveAllMAs": true,
+    "requireChangePct": true,
+    "convergenceDurationRatio": 0.8,
+    "convergenceDurationDays": 10,
+    "swingLeftN": 5,
+    "swingRightN": 2,
+    "quietVolumeRatio": 1.0,
+    "allowStableDip": true
+   },
+   "tf": {
+    "nearHighDrawdownPct": 8.0,
+    "volumeRatio": 1.2,
+    "minPassCount": 5,
+    "requireChangePct": true
+   },
+   "top_n": 3,
+   "res": {
+    "n": 59,
+    "n_sig": 66,
+    "wr": 18.64406779661017,
+    "avg": -0.8664934673370343,
+    "cum": -51.12311457288502
+   }
+  },
+  "牛市": null,
+  "熊市": null
+ }
+}

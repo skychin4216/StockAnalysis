@@ -1,0 +1,80 @@
+{
+  "asof": "2026-11-25",
+  "generated_at": "2026-11-26 10:03:53",
+  "emotion": {
+    "date": "2026-11-25",
+    "phase": "分歧",
+    "lu_pct": 0.52,
+    "dn_pct": 0.39,
+    "up_pct": 10.8,
+    "height": 5,
+    "amt_ratio": 0.91,
+    "prev_lu_perf": -1.5
+  },
+  "stance": "small",
+  "can_attack": false,
+  "attack_reason": "小仓试错（分歧期：只做均线粘合低吸 / 真龙头回踩，不追板；涨停 0.52% / 高度 5 板）",
+  "pos_advice": "2~3 成（只留核心，跟风先走）",
+  "main_sectors": [
+    {
+      "sector": "白酒Ⅱ",
+      "n": 5,
+      "up_ratio": 0.8,
+      "med_chg": 1.02,
+      "ret3": -0.18,
+      "ex3": 1.44,
+      "lu_cnt": 0,
+      "height": 0,
+      "main": false,
+      "score": 3
+    },
+    {
+      "sector": "酒ETF",
+      "n": 5,
+      "up_ratio": 0.8,
+      "med_chg": 1.02,
+      "ret3": -0.18,
+      "ex3": 1.44,
+      "lu_cnt": 0,
+      "height": 0,
+      "main": false,
+      "score": 3
+    },
+    {
+      "sector": "中药Ⅱ",
+      "n": 5,
+      "up_ratio": 0.8,
+      "med_chg": 0.47,
+      "ret3": -0.38,
+      "ex3": 1.25,
+      "lu_cnt": 0,
+      "height": 0,
+      "main": false,
+      "score": 3
+    }
+  ],
+  "leaders_by_sector": {},
+  "short_picks": [
+    {
+      "code": "sz002579",
+      "sector": "元件",
+      "chg": 10.0,
+      "streak": 5,
+      "amp": 8.59,
+      "total": 3,
+      "adj": 3,
+      "true_dragon": false,
+      "kind": "空间龙(高度板)",
+      "notes": "板块内第一 / 量能充分 / 领涨方向一致",
+      "mcap_yi": null,
+      "glue": 17.07,
+      "prio": 1.5,
+      "plan": "轻仓打板(只看主升期)",
+      "low_buy": 17.29,
+      "stop": 16.29,
+      "name": ""
+    }
+  ],
+  "universe": 771,
+  "sector_coverage": 756
+}
