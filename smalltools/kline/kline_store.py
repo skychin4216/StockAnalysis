@@ -255,7 +255,9 @@ def _return(data: dict, raw: bool) -> dict:
     key = id(data)
     if _CLEAN_MEMO.get("key") == key:
         return _CLEAN_MEMO["data"]
-    from kline import kline_clean as KC
+    KC = _kc()
+    up = getattr(KC, "EXTREME_UP", EXTREME_UP) if KC else EXTREME_UP
+    dn = getattr(KC, "EXTREME_DOWN", EXTREME_DOWN) if KC else EXTREME_DOWN
     # 第一遍：体检（找极端跳变/负收盘的票）
     dirty_codes = []
     for code, item in (data or {}).items():
@@ -276,7 +278,7 @@ def _return(data: dict, raw: bool) -> dict:
                 break
             if prev and prev > 0:
                 r = c / prev
-                if r > KC.EXTREME_UP or r < KC.EXTREME_DOWN:
+                if r > up or r < dn:
                     hit = True
                     break
             if c > 0:
@@ -293,7 +295,7 @@ def _return(data: dict, raw: bool) -> dict:
     for code in dirty_codes:
         item = data[code]
         snaps = item.get("snaps") or []
-        clean = KC.clean_snaps(sanitize_snaps(snaps))
+        clean = _clean_snaps(sanitize_snaps(snaps))
         if clean is not snaps:
             cp = dict(item)
             cp["snaps"] = clean
@@ -485,14 +487,25 @@ def _normalize_code(code: str) -> str:
     return _correct_key(digits[-6:]) or ("sh" + digits[-6:])
 
 
-def load_store_for(codes, bars: int = None, src: str = None) -> dict:
+def load_store_for(codes, bars: int = None, src: str = None,
+                   allow_full: bool = False) -> dict:
     """按票取 K 线（分片缓存优先）。
 
     返回 {secid: {"name","industry","src","snaps":[...]}}，与 `load_store()` 同构
     （snaps 仍按 `load_store` 的清洗口径处理，见 `_clean_one`）。
 
     · 分片命中 → 毫秒级、几 MB 内存（合并持仓/做T页只取 5~20 只）
-    · 分片缺失或与源文件不同步 → 回退全量 `load_store()` 再裁剪（慢但正确）
+    · 分片缺失或与源文件不同步 → **默认不���退全量**（`allow_full=False`）：
+      只返回分片里能给的票，缺的票直接没有。调用方（持仓/做T页）只关心
+      自己那几只票 + 指数，缺票应显示"—"而不是把 400MB 全库拖进内存。
+
+    ⚠ 2026-12-12 血泪：exe 启动卡 30 秒 + RSS 1.1GB 的真凶就是这里。
+    当时 exe 旁 `data/kline_shards/` 目录**不存在**（打包没同步过去），
+    → `open(shard_meta_path(src))` 抛 FileNotFoundError
+    → 被 `except Exception: pass` 静默吞掉
+    → 回退 `load_store()` 解析 413MB JSON（26~39s + 峰值 +1.5~2GB）。
+    现在：**分片不可用就返回空/部分，绝不自动付全量代价**。
+    真需要全量的调用方显式传 `allow_full=True`。
     """
     want = []
     for c in (codes or []):
@@ -504,33 +517,53 @@ def load_store_for(codes, bars: int = None, src: str = None) -> dict:
     src = src or store_path()
     # 1) 走分片
     fresh = False
+    meta = {}
     try:
         with open(shard_meta_path(src), encoding="utf-8") as f:
             meta = json.load(f) or {}
         fresh = (str(meta.get("src_sig") or "") == _src_sig(src))
-        if fresh:
-            avail = meta.get("codes") or {}
-            out = {}
-            for code in want:
-                if code not in avail:
-                    continue
-                try:
-                    with open(_shard_file(code, src), "rb") as fh:
-                        blob = pickle.load(fh)
-                except Exception:
-                    continue
-                item = {"name": blob.get("name") or "", "industry": blob.get("industry") or "",
-                        "src": blob.get("src") or "", "snaps": blob.get("snaps") or []}
-                if bars:
-                    item["snaps"] = item["snaps"][-int(bars):]
-                out[code] = item
-            # ⚠ 分片新鲜 = 该票确实不在库里（不是「缓存没建」）→ 直接返回，
-            #    绝不能回退全量（那会把 8.6s 又付一遍，等于分片白做）。
-            _shard_log("命中", want, out, src)
-            return {k: _clean_one(v) for k, v in out.items()}
-    except Exception:
-        pass
-    # 2) 回退：分片缺失/过期 → 全量加载再裁剪（慢但正确）
+    except Exception as _e:  # noqa: BLE001
+        # ⚠ 2026-12-12：原来这里是 `except Exception: pass` —— 静默吞异常后
+        # 直接回退全量 load_store()（413MB JSON → 26~39s + 2GB 峰值）。
+        # 实测 exe 启动就是这样卡住 30 秒（栈：
+        #   trade_params.load_store_slim → load_store_for → load_store → _read_cache）。
+        # 现在把异常打出来，便于定位；并且**不再自动回退全量**。
+        _shard_log("异常", want, {}, src)
+        try:
+            import traceback as _tb
+            print("[kline] 分片读取异常(%s): %s\n%s"
+                  % (src, _e, "".join(_tb.format_exc()[-1500:])))
+        except Exception:
+            pass
+        meta = {}
+    # 2) 读分片。指纹不匹配（保鲜线程改写了源 store）时**仍然用分片**：
+    #    分片最多差一天的数据，但省掉的是 413MB 全量解析（26~39s + 2GB）。
+    #    对「持仓做T/解套」这种看最近 350 根的用途，过期一天完全可接受。
+    avail = (meta.get("codes") or {}) if meta else {}
+    out = {}
+    for code in want:
+        if code not in avail:
+            continue
+        try:
+            with open(_shard_file(code, src), "rb") as fh:
+                blob = pickle.load(fh)
+        except Exception:
+            continue
+        item = {"name": blob.get("name") or "", "industry": blob.get("industry") or "",
+                "src": blob.get("src") or "", "snaps": blob.get("snaps") or []}
+        if bars:
+            item["snaps"] = item["snaps"][-int(bars):]
+        out[code] = item
+    if out or not want:
+        # ⚠ 分片里没有该票 = 该票确实不在库里（不是「缓存没建」）→ 直接返回，
+        #    绝不能回退全量（那会把 8.6s 又付一遍，等于分片白做）。
+        _shard_log("命中" if fresh else "命中(指纹过期·用旧分片)", want, out, src)
+        return {k: _clean_one(v) for k, v in out.items()}
+    # 3) 分片目录/元数据都没有 → 默认**不回退全量**（见 docstring）。
+    #    allow_full=True 仅供明确需要「这些票必须全都有」的调用方使用。
+    if not allow_full:
+        _shard_log("无分片(不回退全量)", want, {}, src)
+        return {}
     full = load_store() if src == store_path() else _load_raw_store(src)
     out = {}
     for code in want:
@@ -575,12 +608,115 @@ def _shard_log(mode, want, out, src):
 _SHARD_LOG_SEEN = set()
 
 
+# 冻结 exe 里 `from kline import kline_clean` 会失败（2026-12-12 实测）：
+#   cannot import name 'kline_clean' from 'kline'
+#   (…\dist\AutoQuant-GUI\_internal\smalltools\kline\__init__.pyc)
+# 原因：PyInstaller 打包后 PYZ 里同时有 `kline.kline_clean`（顶层包路径）
+# 与 `smalltools.kline.*`（仓库路径）**两份**，运行时 `kline` 解析到了
+# `smalltools/kline/__init__.py` 那份，而它没有 kline_clean 子模块。
+# → 统一用 `_kc()` 解析：依次尝试多个候选名，全失败则**优雅降级**
+#   （跳过清洗，不影响取数），绝不让清洗模块的 import 问题炸掉整个取数链。
+_KC_CACHE = []          # [module_or_None]
+_KC_CANDIDATES = ("kline.kline_clean", "smalltools.kline.kline_clean",
+                  "kline_clean")
+
+
+# ── 本地内联的清洗实现（2026-12-12）────────────────────────────────────
+# 为什么不直接依赖 `kline_clean`：
+#   冻结 exe 里 PyInstaller 会把 `smalltools/kline/` 收成**第二份** `smalltools.kline`
+#   （`--collect-submodules smalltools` 所致），而顶层 `kline` 包的
+#   submodule_search_locations 会被设成 `<_MEIPASS>/smalltools/kline`
+#   → `from kline import kline_clean` 实际去找 `smalltools.kline.kline_clean`
+#   → PYZ 里没这个条目 → ImportError
+#   （2026-12-12 exe 实测报错原文：
+#     cannot import name 'kline_clean' from 'kline'
+#      (…\dist\AutoQuant-GUI\_internal\smalltools\kline\__init__.pyc)）
+# → 这里内联一份等价的最小实现（判据与 kline_clean.clean_snaps 完全一致），
+#   外部模块可用时仍优先用外部实现（保持与 PC 端单一事实源）。
+EXTREME_UP = 5.0        # close/prev > 5 倍 → 口径错位
+EXTREME_DOWN = 0.2      # close/prev < 0.2 倍 → 口径错位
+REGRESSION_LOOKAHEAD = 2  # 往后看几根判断"是否回归正常量级"
+
+
+def _local_clean_snaps(snaps):
+    """剔除**真脏点**（复权口径交错），保留正常前复权与真实除权台阶。
+
+    判据：某根 close 相对前收是极端倍数（>5x 或 <0.2x），且**往后 2 根内就回到
+    正常量级**（口径错位插了一根，不是真实台阶）→ 剔除该根。
+    与 `kline_clean.clean_snaps` 同式同参（内联版，规避冻结包 import 问题）。
+    """
+    if not snaps:
+        return snaps
+    n = len(snaps)
+    closes = []
+    for s in snaps:
+        try:
+            closes.append(float(s.get("close") or 0))
+        except (TypeError, ValueError):
+            closes.append(0.0)
+    dirty = set()
+    for i in range(1, n):
+        prev = closes[i - 1]
+        c = closes[i]
+        if prev <= 0 or c <= 0:
+            continue
+        r = c / prev
+        if not (r > EXTREME_UP or r < EXTREME_DOWN):
+            continue
+        for k in range(i + 1, min(n, i + 1 + REGRESSION_LOOKAHEAD)):
+            ck = closes[k]
+            if ck <= 0:
+                continue
+            if prev * 0.5 <= ck <= prev * 2.0:
+                dirty.add(i)
+                break
+    if not dirty:
+        return snaps
+    return [s for i, s in enumerate(snaps) if i not in dirty]
+
+
+def _kc():
+    """取 kline_clean 模块；取不到返回 None（调用方用内联实现兜底）。"""
+    if _KC_CACHE:
+        return _KC_CACHE[0]
+    mod = None
+    for name in _KC_CANDIDATES:
+        try:
+            if "." in name:
+                import importlib
+                mod = importlib.import_module(name)
+            else:
+                mod = __import__(name)
+            break
+        except Exception:
+            mod = None
+    _KC_CACHE.append(mod)
+    return mod
+
+
+def _clean_snaps(snaps):
+    """清洗入口：优先外部 kline_clean，不可用则用内联实现。"""
+    if not snaps:
+        return snaps
+    if os.environ.get("KLINE_CLEAN", "1").strip().lower() in ("0", "false", "off", "no"):
+        return snaps
+    KC = _kc()
+    if KC is not None:
+        try:
+            return KC.clean_snaps(snaps)
+        except Exception:
+            pass
+    return _local_clean_snaps(snaps)
+
+
 def _dirty_one(item: dict) -> bool:
     """单票体检：是否有极端跳变/负收盘（与 `_return` 全池体检同判据）。"""
-    from kline import kline_clean as KC
+    KC = _kc()
     snaps = item.get("snaps") or []
     if len(snaps) < 60:
         return False
+    up = getattr(KC, "EXTREME_UP", EXTREME_UP) if KC else EXTREME_UP
+    dn = getattr(KC, "EXTREME_DOWN", EXTREME_DOWN) if KC else EXTREME_DOWN
     prev = None
     for s in snaps:
         try:
@@ -591,7 +727,7 @@ def _dirty_one(item: dict) -> bool:
             return True
         if prev and prev > 0:
             r = c / prev
-            if r > KC.EXTREME_UP or r < KC.EXTREME_DOWN:
+            if r > up or r < dn:
                 return True
         if c > 0:
             prev = c
@@ -604,9 +740,8 @@ def _clean_one(item: dict) -> dict:
         return item
     if not isinstance(item, dict) or not _dirty_one(item):
         return item
-    from kline import kline_clean as KC
     snaps = item.get("snaps") or []
-    clean = KC.clean_snaps(sanitize_snaps(snaps))
+    clean = _clean_snaps(sanitize_snaps(snaps))
     if clean is snaps:
         return item
     cp = dict(item)

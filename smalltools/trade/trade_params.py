@@ -100,14 +100,23 @@ def needed_codes(holdings=None) -> list:
 def load_store_slim(codes=None, bars: int = SHARD_BARS) -> dict:
     """按票读取（分片优先）——只需持仓那几只票 + 指数。
 
-    分片缺失/过期时 `kline_store.load_store_for` 自动回退全量加载（慢但正确）。
+    ⚠ 2026-12-12：原来这里是 `except Exception: return load_store()`，
+    即**任何异常都会退化成解析 413MB 全库**（26~39s + 峰值 +1.5~2GB）。
+    实测 exe 启动 7 秒后自动加载账户概览 → 分片目录缺失 → import/读文件异常
+    → 走这条兜底 → 事件循环阻塞 26~59 秒、工作集 1.1GB。
+    现在：**失败就返回空/部分**，绝不静默拖全库进内存；
+    真需要全库的调用方请显式调 `load_store()`。
     """
     want = list(codes or []) + [c for c in INDEX_CODES if c not in (codes or [])]
     try:
         from kline.kline_store import load_store_for  # type: ignore
         return load_store_for(want, bars=bars)
-    except Exception:
-        return load_store()
+    except Exception as _e:
+        try:
+            print("[trade] 按票分片读取失败(不回落全量，避免 400MB 全库): %s" % _e)
+        except Exception:
+            pass
+        return {}
 
 
 def full_code(code):

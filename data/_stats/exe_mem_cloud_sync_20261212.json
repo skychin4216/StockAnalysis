@@ -1,0 +1,101 @@
+{
+  "title": "exe 合并持仓页内存优化 + 云端同步改手动触发（2026-12-12）",
+  "ts": "2026-12-12 14:40:00",
+  "scope": "StockAnalysis / AutoQuant exe（onedir）",
+  "requests": [
+    "app.py 启动 2 秒后自动跑「下载 7 包 → 拟合 → 上传参数」闭环，拟合要构建信号缓存（加载 400MB 行情库）—— 放到自动交易面板，经用户手动点击之后再执行",
+    "合并持仓页 —— 看看为啥增加那么多内存使用"
+  ],
+
+  "issue_2_memory": {
+    "symptom": "exe 启动后工作集冲到 1,102,260 KB（~1.1GB），日志 alive 3s(13:27:21) → alive 10s(13:27:54) 间隔 33 秒（事件循环被阻塞）",
+    "root_cause_chain": [
+      "1. HoldingsMergedTab.__init__ 的 QTimer.singleShot(7000) 自动加载账户概览 → AccountOverviewTab.refresh → trade_params.load_store_slim → kline_store.load_store_for",
+      "2. load_store_for 走分片路径：exe 旁 data/kline_shards/ 缺失（旧包没同步）→ open(shard_meta_path(src)) 抛 FileNotFoundError",
+      "3. 该异常被 `except Exception: pass` 静默吞掉 → 直接回退全量 load_store()",
+      "4. load_store() 解析 413MB JSON（26~39 秒）+ pickle 二级缓存 262MB → 峰值 +1.5~2GB",
+      "5. 叠加第二处根因：kline_store._clean_one → `from kline import kline_clean` 在冻结包内 ImportError（PyInstaller 把 smalltools/kline/ 收成第二份 smalltools.kline，kline 包的 submodule_search_locations 指向 <_MEIPASS>/smalltools/kline → 去找 smalltools.kline.kline_clean → PYZ 里没有该条目）→ 整个 load_store_for 抛异常",
+      "6. trade_params.load_store_slim 的 `except Exception: return load_store()` 又把任何异常兜底成 413MB 全量 json.load"
+    ],
+    "evidence": {
+      "py_spy_dump": "load_store(trade_params.py:66) → load_store_slim(trade_params.py:110) → AccountOverviewTab.refresh(holdings_merged_tab.py:187)",
+      "py_spy_record_speedscope": "self 时间 54.55% json/decoder.py:361 raw_decode + 25.14% kline_store.py:184 _read_cache(pickle 262MB) + 16.92% json.load；调用链 run_gui.py:219 → app.py:2951 → holdings_merged_tab.py:664 → :697 → :145 → :187 → trade_params.py:108 → kline_store.py:534(load_store_for) → :226(load_store) → :184(_read_cache)",
+      "exe_repro_frozen_import": "cannot import name 'kline_clean' from 'kline' (…\\dist\\AutoQuant-GUI\\_internal\\smalltools\\kline\\__init__.pyc)",
+      "pyz_toc_before": "kline.kline_clean 与 smalltools.kline.kline_store 存在，但 smalltools.kline.kline_clean 缺失"
+    },
+    "fixes": [
+      "smalltools/kline/kline_store.py::load_store_for —— 新增 allow_full 参数（默认 False）：分片缺失/过期时**不再回退全量**，直接返回空/部分；分片指纹过期时仍可用旧分片（最多差一天，省掉 413MB 解析）",
+      "smalltools/kline/kline_store.py —— 新增 _kc() 统一解析器 + _local_clean_snaps() 内联清洗实现（与 kline_clean.clean_snaps 同式同参），彻底摆脱 kline_clean 的 import 依赖；_dirty_one/_clean_one/_return 三处改用统一入口",
+      "smalltools/trade/trade_params.py::load_store_slim —— except 分支不再 `return load_store()`（413MB 全量），改为打印并返回空",
+      "AutoQuant/build.py —— 补 --hidden-import kline.kline_clean / smalltools.kline.kline_store / smalltools.kline.kline_clean",
+      "AutoQuant/ui/data_freshness.py —— 保鲜线程刷新 kline_store 后调 refresh_shards() 增量刷新分片，把指纹对齐回去"
+    ],
+    "cleanup_equivalence_check": {
+      "method": "外部 kline_clean.clean_snaps vs 内联 _local_clean_snaps 逐根对比",
+      "cases": ["正常序列", "含脏点(隔根回归)", "真实除权台阶", "脏点+台阶混合"],
+      "case_result": "4/4 一致",
+      "random_fuzz": "随机 300 组（含 0~8 个随机脏点），不一致数 = 0"
+    }
+  },
+
+  "issue_1_cloud_sync": {
+    "requirement": "启动 2 秒后的自动『下载 7 包 → 拟合 → 上传参数』闭环，改到自动交易面板、经用户手动点击才执行（拟合要构建信号缓存、加载 400MB 行情库，峰值 4~6GB 虚拟内存）",
+    "changes": [
+      "AutoQuant/ui/gui/app.py::_cloud_sync_startup_check —— 移除 AQ_CLOUD_AUTO=1 / cloud_config.auto_on_launch=true 的自动执行分支，启动一律只做 dry 只读检查",
+      "AutoQuant/ui/gui/trade_ops_tab.py::TradeOpsTab —— 首屏「策略源码」下方新增「云端同步」区：按钮「☁ 下载 7 包 → 拟合 → 上传参数」+ 状态标签；_run_cloud_sync 调主窗口 _start_cloud_sync(dry=False)（业务逻辑仍单一事实源在 app.py），_cloud_poll 轮询 cloud_thread 状态恢复按钮",
+      "AutoQuant/ui/gui/app.py::sync_btn —— 文案/提示改为指向自动交易面板的入口"
+    ],
+    "exe_real_click_test": {
+      "tool": "pywinauto UIA（tmp/probe_exe_cloud_btn.py）",
+      "steps": [
+        "点一级页 TabItem「自动交易」@(L429,T111,R531,B144)",
+        "二级页出现「交易与运维 — 按场景操作」",
+        "找到按钮「☁ 下载 7 包 → 拟合 → 上传参数」[Button] @(L187,T376,R461,B417) 并点击",
+        "状态标签变为「⏳ 云端同步进行中：下载新数据 → 拟合 → 上传…」"
+      ],
+      "pipeline_ledger": [
+        {"ts": "2026-12-12 14:33:46", "step": "no_new_data", "downloaded": 0, "note": "启动 dry 检查：发现 7 个新包但不下载"},
+        {"ts": "2026-12-12 14:34:56", "step": "no_recommend", "downloaded": 7, "note": "手动点击后：下载 7 包 → 构建信号缓存(146 只) → 回测基线/消融 → 拟合三周期均因 IS 样本不足跳过 → 报告生成，维持默认参数"}
+      ],
+      "screenshots": [
+        "output/diagrams/exe_ops_page_20261212_143449.png",
+        "output/diagrams/exe_cloud_clicked_20261212_143455.png"
+      ]
+    }
+  },
+
+  "measurements": {
+    "exe_startup": {
+      "before": {"peak_ws_kb": 1102260, "peak_ws_mb": 1076.4, "alive_3s_to_10s_sec": 33, "kline_path": "回退全量 413MB JSON", "kline_clean_import": "ImportError"},
+      "after": {"peak_ws_kb": 27443, "peak_ws_mb": 26.8, "alive_3s_to_10s_sec": 7, "kline_path": "分片命中 11 只→7 只（0.045s）", "kline_clean_import": "无报错（内联实现）"},
+      "improvement": {"peak_ws_mb": "-97.5%", "alive_interval_sec": "-78.8%"},
+      "probe_artifacts": [
+        "output/exe_startup_mem_20261212_141817.json（29.0MB）",
+        "output/exe_startup_mem_20261212_143330.json（26.8MB）"
+      ],
+      "note": "after 为修复后新包实测；before 为修复前 py-spy + tasklist 实测（工作集 1,102,260 K ~ 1,113,080 K）"
+    },
+    "source_mode_shard": {
+      "fresh_hit": {"codes": 3, "elapsed_sec": 0.045, "snaps_len": 350},
+      "no_shard_dir": {"codes": 0, "elapsed_sec": 0.058, "note": "不再解析 413MB，秒回空"}
+    },
+    "exe_side_after_cloud_sync": {"working_set_kb": 174844, "note": "云端同步跑完后的常驻内存"}
+  },
+
+  "files_changed": [
+    "smalltools/kline/kline_store.py",
+    "smalltools/trade/trade_params.py",
+    "AutoQuant/ui/gui/app.py",
+    "AutoQuant/ui/gui/trade_ops_tab.py",
+    "AutoQuant/ui/data_freshness.py",
+    "AutoQuant/build.py"
+  ],
+  "probes": [
+    "tmp/probe_exe_mem.py（启动内存/耗时基线）",
+    "tmp/probe_exe_cloud_btn.py（pywinauto 实机点击验证）"
+  ],
+  "packaging": {
+    "cmd": "python AutoQuant/build.py --mode 1 --no-pause --kill",
+    "result": "43MB onedir，PyInstaller 参数 261 个，分片同步 856 只到 _internal/data/kline_shards 与 dist/<n>/data/kline_shards"
+  }
+}

@@ -26,7 +26,7 @@ import re
 import sys
 import time
 
-from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
+from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QScrollArea, QTabWidget, QToolButton,
@@ -474,6 +474,25 @@ class TradeOpsTab(QWidget):
         quick.addStretch(1)
         v.addLayout(quick)
 
+        # 2026-12-12 用户口径：「app.py 启动 2 秒后自动跑『下载 7 包 → 拟合 → 上传参数』
+        # 闭环，拟合要构建信号缓存（加载 400MB 行情库）」→ **放到自动交易面板，
+        # 经用户手动点击之后再执行**。
+        # 原因：拟合会加载 400MB 行情库构建信号缓存，峰值 4~6GB 虚拟内存；
+        # 启动 2s 即自动跑会抢占 CPU、触发系统「低虚拟内存」告警。
+        # 现在启动只做只读检查（发现 N 个新包 → 提示），真正执行由本面板按钮触发。
+        cloud = QHBoxLayout()
+        cloud.addWidget(QLabel("云端同步"))
+        self.cloud_btn = QPushButton("☁ 下载 7 包 → 拟合 → 上传参数")
+        self.cloud_btn.setToolTip(
+            "手动执行云端闭环：下载 COS 新数据包 → 构建信号缓存并拟合 → 新参数回流手机端。\n"
+            "会加载 400MB 行情库构建信号缓存（峰值数 GB 内存），建议空闲时执行。")
+        self.cloud_btn.clicked.connect(self._run_cloud_sync)
+        cloud.addWidget(self.cloud_btn)
+        self.cloud_status = QLabel("就绪")
+        self.cloud_status.setStyleSheet("color:#555;")
+        cloud.addWidget(self.cloud_status, 1)
+        v.addLayout(cloud)
+
         body = QHBoxLayout()
         self.step_area = QScrollArea()
         self.step_area.setWidgetResizable(True)
@@ -520,6 +539,43 @@ class TradeOpsTab(QWidget):
         self.main_tabs.addTab(work, "操作台")
         self.main_tabs.addTab(readme, "📖 README")
         outer.addWidget(self.main_tabs, 1)
+
+    def _run_cloud_sync(self):
+        """手动触发云端闭环：下载 7 包 → 拟合 → 上传参数（2026-12-12 用户口径）。
+
+        实现放在主窗口（`app.py::_start_cloud_sync`），本页只做入口，
+        保证「下载 → 拟合 → 上传」逻辑仍只有一处（单一事实源）。
+        """
+        win = self.window()
+        fn = getattr(win, "_start_cloud_sync", None)
+        if not callable(fn):
+            self.cloud_status.setText("❌ 当前窗口没有云端同步入口")
+            return
+        self.cloud_btn.setEnabled(False)
+        self.cloud_status.setText("⏳ 云端同步进行中：下载新数据 → 拟合 → 上传…")
+        try:
+            fn(dry=False)
+        except Exception as e:  # noqa: BLE001
+            self.cloud_btn.setEnabled(True)
+            self.cloud_status.setText("❌ 云端同步启动失败：%s" % e)
+            return
+        # 主窗口的 _on_cloud_finished 会把结果写进状态栏；这里轮询线程状态
+        # 恢复按钮可用（不重复实现业务逻辑）。
+        self._cloud_poll(0)
+
+    def _cloud_poll(self, n):
+        """轮询主窗口 cloud_thread 是否结束（最多 3 小时）。"""
+        if n > 10800:
+            self.cloud_btn.setEnabled(True)
+            self.cloud_status.setText("⏱ 云端同步仍在运行（超时未结束）")
+            return
+        win = self.window()
+        th = getattr(win, "cloud_thread", None)
+        if th is not None and th.isRunning():
+            QTimer.singleShot(1000, lambda: self._cloud_poll(n + 1))
+            return
+        self.cloud_btn.setEnabled(True)
+        self.cloud_status.setText("✅ 云端同步已结束（结果见主窗口状态栏）")
 
     def _quick_copy_strategy(self):
         """首屏直取三个 QMT 策略源码；不进子页、不起子进程。"""

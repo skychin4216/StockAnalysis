@@ -1558,7 +1558,10 @@ class MainWindow(QMainWindow):
             + " | 分段: " + ", ".join("%s=%.2fs" % (k, v) for k, v in _marks))
         self.statusBar().showMessage("就绪 | AutoQuant v1.0.0")
         self.sync_btn = QPushButton("云端同步")
-        self.sync_btn.setToolTip("检查 COS 新数据 → 自动拟合 → 参数回流手机端")
+        self.sync_btn.setToolTip(
+            "检查 COS 新数据 → 自动拟合 → 参数回流手机端\n"
+            "2026-12-12 起：拟合闭环改为**手动触发**（在「自动交易 → 交易与运维」面板\n"
+            "点「☁ 下载 7 包 → 拟合 → 上传参数」）。这里保留快速入口，等价于手动点击。")
         self.sync_btn.clicked.connect(self._sync_now)
         self.statusBar().addPermanentWidget(self.sync_btn)
 
@@ -1573,26 +1576,20 @@ class MainWindow(QMainWindow):
         # 2026-12-12：启动**不再自动**跑「下载→拟合→上传」闭环。
         # 原因：拟合要构建信号缓存（加载 400MB 行情库），实测峰值 4~6GB 虚拟内存，
         # 启动 2s 后即抢占 CPU，2026-12-11 上午两次触发系统「低虚拟内存」告警
-        # （python 6.2GB / AutoQuant-GUI 4.3GB）。现在启动只做**只读检查**，
-        # 真正执行由用户点状态栏「☁ 云端同步」触发（或显式打开 auto_on_launch）。
+        # （python 6.2GB / AutoQuant-GUI 4.3GB）。用户口径：**放到「自动交易」面板，
+        # 经手动点击之后再执行**（见 ui/gui/trade_ops_tab.py 的「☁ 下载 7 包 → 拟合 →
+        # 上传参数」按钮）。启动这里只做**只读检查**（发现新包只提示，不下载不拟合）。
         QTimer.singleShot(2000, self._cloud_sync_startup_check)
 
     # ── 云端自动闭环 ──────────────────────────────────────────────────────
     def _cloud_sync_startup_check(self):
-        """启动只检查（不下载、不拟合）：有新包也只提示，等用户点按钮再跑。"""
-        try:
-            import os as _os
-            if _os.environ.get('AQ_CLOUD_AUTO') == '1':
-                self._start_cloud_sync(dry=False)
-                return
-            from cloudsync import cos_utils as _cu
-            cfg = _cu.load_cloud_config() or {}
-            if (cfg.get('auto_on_launch') is True) or \
-                    (cfg.get('cloud_sync') or {}).get('auto_on_launch') is True:
-                self._start_cloud_sync(dry=False)
-                return
-        except Exception:
-            pass
+        """启动只检查（不下载、不拟合）：有新包也只提示，等用户手动点按钮再跑。
+
+        ⚠ 2026-12-12：原实现在这里会因 `AQ_CLOUD_AUTO=1` 或
+        `cloud_config.auto_on_launch=true` 直接执行完整闭环 —— 与用户「手动点击才执行」
+        的口径冲突，且拟合的内存峰值会把 GUI 拖垮。现已**移除自动执行分支**：
+        无论环境变量/配置怎么写，启动都只做只读检查。
+        """
         self._start_cloud_sync(dry=True)
 
     def _start_cloud_sync(self, dry=False):
