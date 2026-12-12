@@ -85,6 +85,30 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
 - 路径常量只用 `TOOLS`（smalltools 根）/ `ROOT`（仓库根），不要写 `os.path.dirname(__file__)`。
 
 
+## 🔒 凭据/密钥纪律（2026-12-13 阿里云 AccessKey 泄露后用户明确要求，最高优先级）
+
+**任何密码、AccessKey、Token、密钥、账户信息，必须先加密/外置，再提交 git。禁止明文进仓库。**
+
+- 明文凭据（AccessKeyId/Secret、密码、token）一律**不写进任何被 git 跟踪的文件**
+  （`.py`/`.json`/`.txt`/`.md`/`.properties`/`.kt`/`.xml`/`.bat`/`.ps1` 都不行）。
+- 正确做法（按优先级）：
+  1. **环境变量**：`ALIBABA_CLOUD_ACCESS_KEY_ID` / `COS_SECRET_KEY` 等，代码里只读 `os.environ`；
+  2. **仓库外凭据文件**：如 `~/.alibabacloud/credentials`、`AutoQuant/_secrets.py`（已被 git-crypt 或 ignore 保护）；
+  3. **git-crypt 加密**：仓库已有机制（`.gitattributes` + `git-crypt`，密钥在 `.git/git-crypt/keys/default`，
+     备份 `C:\Users\sky1c\git-crypt-key-stockanalysis`）。新增敏感文件必须：
+     - 在 `.gitattributes` 加 `<path> filter=git-crypt diff=git-crypt -text -merge`（末尾一行，避免被 `*.py eol=crlf` 覆盖）；
+     - 提交前用 `git check-attr filter -- <path>` 确认输出是 `git-crypt`；
+     - 用 `git crypt status` 确认该文件已加密。
+- **提交前自检**（每次 commit 都做，尤其是整合外部目录时）：
+  ```bash
+  git grep -n -iE "LTAI[A-Za-z0-9]{12,}|accessKeySecret[[:space:]]+[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}| sk-[A-Za-z0-9]{20,}|password[[:space:]]*[:=][[:space:]]*['\"][^'\"]{8,}"
+  ```
+  有命中就先移除/外置再提交。整合 `external/` 等第三方目录时**必须**先扫一遍。
+- **历史已泄露的处理顺序**：① 去服务商控制台**吊销/轮换**密钥（最紧急，删文件不等于吊销）
+  → ② 工作区移除明文 → ③ 再决定是否重写历史（破坏性，需用户确认）。
+- 2026-12-13 事故：`external/ai_backend/阿里云百炼.txt` 把阿里云 AK+Secret 明文提交进 git 并推两仓，
+  触发阿里云安全告警。根因是整合 external 时只排除了 `node_modules/密钥/日志` 却漏了这个 txt。
+
 ## 验证清单
 
 - **APK**：`gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL（0 error）。
