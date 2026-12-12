@@ -1,0 +1,43 @@
+{
+ "ts": "2026-09-27T09:29:00",
+ "source": "bt_2020_legacy",
+ "engine_fp": "-",
+ "window": {
+  "start": "2020-01-01",
+  "end": "2026-09-24",
+  "step": 1,
+  "anchor": "month"
+ },
+ "anchors": null,
+ "note": "smalltools/_bt_2020.py（legacy 粘合链 analyze_snaps，det 口径）全量 81 月度窗口；基金=ETF全景类型。来源 _records/bt_2020_run.log。",
+ "types": {
+  "短线": {
+   "n": 251,
+   "wr": 29.1,
+   "avg": 0.18,
+   "pf": 1.06,
+   "cum": 45.1
+  },
+  "中线": {
+   "n": 78,
+   "wr": 75.6,
+   "avg": 3.34,
+   "pf": 3.9,
+   "cum": 260.88
+  },
+  "长线": {
+   "n": 218,
+   "wr": 73.9,
+   "avg": 7.66,
+   "pf": 4.5,
+   "cum": 1669.57
+  },
+  "基金": {
+   "n": 56,
+   "wr": 60.7,
+   "avg": 2.97,
+   "pf": 2.42,
+   "cum": 166.29
+  }
+ }
+}

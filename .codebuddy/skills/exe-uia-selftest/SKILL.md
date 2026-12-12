@@ -155,6 +155,7 @@ K.load_store = spy
   全部改分片 + `QTimer.singleShot(0, reload)`，峰值 1.68GB → 194MB。
 
 ## 6. 与其它规范的关系
+- **内存纪律（申请-释放、禁止静默回退全量、缓存失效、原子写、kstore 共享内存评估）：见 `kline-memory-discipline` skill** —— 逐页内存抓到 GB 级跳升后，按那个 skill 修根因。
 - 打包纪律、safe-delete 坑：`AGENTS.md` §0/§2。
 - 「UI 改动必须实机点一遍」纪律：手册 §165.5 / §166.6。
 - 临时探针收尾：`tmp-file-hygiene` skill（可复用的采集能力必须转正 + 登记 README）。

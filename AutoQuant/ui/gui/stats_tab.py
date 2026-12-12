@@ -14,7 +14,7 @@ import os
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QHeaderView, QLabel,
+from PyQt5.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QHeaderView, QLabel,
                              QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -43,6 +43,7 @@ class StatsTab(QWidget):
         self.inner.addTab(self._build_mid(), "中线选股回测")
         self.inner.addTab(self._build_signal_eff(), "策略信号效率")
         self.inner.addTab(self._build_qmt_pos(), "QMT持仓统计")
+        self.inner.addTab(self._build_archive(), "统计档案")
         lay.addWidget(self.inner)
         self.st_dir = py_runner.smalltools_dir()
         self.py = py_runner.python_exe()
@@ -52,6 +53,7 @@ class StatsTab(QWidget):
         self.reload_mid()
         self.reload_signal_eff()
         self.reload_qmt_pos()
+        self.reload_archive()
 
     # ══════════════════════ 子页1：正确率基线 ══════════════════════
     def _build_bt(self):
@@ -74,7 +76,12 @@ class StatsTab(QWidget):
         # 2026-12-13：三周期+基金「最新基线摘要」——history.jsonl 流水表看趋势，
         # 这里一眼看清当前基线（用户要「回溯数据显示到 exe 上」）。
         s = QHBoxLayout()
-        s.addWidget(QLabel("最新基线"))
+        s.addWidget(QLabel("回溯基线"))
+        # 2026-12-13：按交易日下拉查历史（数据落 daily/YYYY-MM-DD.json，永不丢）
+        self.bt_day = QComboBox()
+        self.bt_day.setToolTip("按数据截止交易日选择历史基线快照；每个交易日独立归档")
+        self.bt_day.currentTextChanged.connect(self._on_bt_day_changed)
+        s.addWidget(self.bt_day)
         self.bt_summary = QTableWidget(0, 8)
         self.bt_summary.setHorizontalHeaderLabels(
             ["类型", "n", "正确率", "均收益", "盈亏比", "累计", "回撤", "均持日"])
@@ -173,15 +180,58 @@ class StatsTab(QWidget):
                 if c == 1 and str(v) != "usecase":
                     it.setForeground(QColor("#888"))
                 self.bt_table.setItem(i, c, it)
-        # 2026-12-13：读 latest.json 填「最新基线摘要」（三周期 + 基金）
-        latest = {}
-        lp = os.path.join(self.data or "", "backtest", "accuracy", "latest.json")
-        if os.path.isfile(lp):
-            try:
-                with open(lp, encoding="utf-8") as f:
-                    latest = json.load(f) or {}
-            except Exception:
-                latest = {}
+        # 2026-12-13：填「交易日下拉」——每个回测按数据截止日独立归档，历史可查
+        self._bt_daily_dir = os.path.join(self.data or "", "backtest", "accuracy", "daily")
+        days = sorted([x[:-5] for x in os.listdir(self._bt_daily_dir)
+                       if x.endswith(".json")], reverse=True) \
+               if os.path.isdir(self._bt_daily_dir) else []
+        old_day = self.bt_day.currentText() if hasattr(self, "bt_day") else ""
+        self.bt_day.blockSignals(True)
+        self.bt_day.clear()
+        self.bt_day.addItems(days)
+        if old_day in days:
+            self.bt_day.setCurrentText(old_day)
+        self.bt_day.blockSignals(False)
+        # 读选中交易日（无归档时回落 latest.json）
+        latest = self._load_bt_day(self.bt_day.currentText() if days else "")
+        self._fill_bt_summary(latest)
+        # 状态栏用 history.jsonl 的 entries（流水统计，与选中交易日无关）
+        last = entries[-1] if entries else {}
+        self.bt_status.setText("共 %d 次回测记录 · 最近 %s（%s）· 引擎 %s · 归档交易日 %d 天"
+                               % (len(entries), (last.get("ts") or "")[:16],
+                                  last.get("source") or "usecase", last.get("engine_fp"), len(days)))
+        if len(entries) > 1 and entries[-2].get("window") != last.get("window"):
+            self.bt_status.setText(self.bt_status.text() + "  窗口/口径与上次不同，Δ 只看方向")
+
+    def _load_bt_day(self, day):
+        """按交易日读基线快照；无归档回落 latest.json。"""
+        doc = {}
+        if day:
+            p = os.path.join(getattr(self, "_bt_daily_dir", ""), day + ".json")
+            if os.path.isfile(p):
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        doc = json.load(f) or {}
+                except Exception:
+                    doc = {}
+        if not doc:
+            lp = os.path.join(self.data or "", "backtest", "accuracy", "latest.json")
+            if os.path.isfile(lp):
+                try:
+                    with open(lp, encoding="utf-8") as f:
+                        doc = json.load(f) or {}
+                except Exception:
+                    pass
+        return doc
+
+    def _on_bt_day_changed(self, day):
+        """切换交易日 → 重填摘要表（不影响流水表）。"""
+        if not hasattr(self, "bt_summary"):
+            return
+        self._fill_bt_summary(self._load_bt_day(day))
+
+    def _fill_bt_summary(self, latest):
+        """把一份基线快照填进摘要表（三周期 + 基金）。"""
         self.bt_summary.setRowCount(0)
         for t, s in (latest.get("types") or {}).items():
             if not isinstance(s, dict):
@@ -222,14 +272,6 @@ class StatsTab(QWidget):
                 except Exception:
                     pass
 
-        last = entries[-1] if entries else {}
-        self.bt_status.setText("共 %d 次回测记录 · 最近 %s（%s）· 引擎 %s"
-                               % (len(entries), (last.get("ts") or "")[:16],
-                                  last.get("source") or "usecase", last.get("engine_fp")))
-        if len(entries) > 1 and entries[-2].get("window") != last.get("window"):
-            self.bt_status.setText(self.bt_status.text() +
-                                   "  窗口/口径与上次不同，Δ 只看方向")
-
     def run_bt(self):
         if not self.st_dir or not self.py:
             self.bt_status.setText("需要 smalltools 目录 + python 解释器")
@@ -256,6 +298,111 @@ class StatsTab(QWidget):
             if line.strip():
                 self.bt_log.appendPlainText(line.rstrip())
         self.bt_log.verticalScrollBar().setValue(self.bt_log.verticalScrollBar().maximum())
+
+    # ══════════════════════ 子页6：统计档案（8 项已落盘_stats）══════════════════════
+    # 2026-12-13：统一渲染各类回测 JSON 的 rows + conclusion/limits，
+    # 不为每项新建 Tab（页面太挤），用文件下拉切换。
+    ARCHIVE_FILES = [
+        ("基金专项 227 锚点", "_stats/usecase_fund_bt_20261206.json"),
+        ("三周期 19 锚点", "_stats/usecase_bt_20261206.json"),
+        ("长线放开行业 A/B", "stats/long_cycle_pos_bt_allind.json"),
+        ("做T出场 A/B", "_stats/t_exit_guard_bt.json"),
+        ("竞价龙头 53104 样本", "_stats/auction_leader_bt_20261206.json"),
+        ("订单动态风控闸", "_stats/order_dynamic_bt.json"),
+        ("四相 vs 三态（短）", "stats/phase_vs_3state_short.json"),
+        ("中线选股回测", "stats/mid_select_bt.json"),
+    ]
+
+    def _build_archive(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+
+        top = QHBoxLayout()
+        top.addWidget(QLabel("统计档案"))
+        self.ar_file = QComboBox()
+        self.ar_file.addItems([n for n, _ in self.ARCHIVE_FILES])
+        self.ar_file.currentIndexChanged.connect(self.reload_archive)
+        top.addWidget(self.ar_file, 1)
+        self.ar_reload = QPushButton("重载")
+        self.ar_reload.clicked.connect(self.reload_archive)
+        top.addWidget(self.ar_reload)
+        v.addLayout(top)
+
+        self.ar_status = QLabel("")
+        self.ar_status.setStyleSheet("color:#666;")
+        v.addWidget(self.ar_status)
+
+        self.ar_table = QTableWidget(0, 6)
+        self.ar_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.ar_table.setMinimumHeight(220)
+        v.addWidget(self.ar_table, 3)
+
+        self.ar_text = QPlainTextEdit()
+        self.ar_text.setReadOnly(True)
+        self.ar_text.setPlaceholderText("结论 / 口径限制 / 数据来源")
+        f = QFont("Consolas")
+        f.setPointSize(9)
+        self.ar_text.setFont(f)
+        v.addWidget(self.ar_text, 2)
+        return w
+
+    def reload_archive(self):
+        if not hasattr(self, "ar_table"):
+            return
+        idx = self.ar_file.currentIndex()
+        if idx < 0 or idx >= len(self.ARCHIVE_FILES):
+            return
+        name, rel = self.ARCHIVE_FILES[idx]
+        path = os.path.join(self.data or "", rel)
+        # 兼容 _stats / stats 两种落盘目录
+        if not os.path.isfile(path):
+            alt = path.replace(os.sep + "_stats" + os.sep, os.sep + "stats" + os.sep) \
+                      .replace(os.sep + "stats" + os.sep, os.sep + "_stats" + os.sep)
+            if os.path.isfile(alt):
+                path = alt
+        if not os.path.isfile(path):
+            self.ar_status.setText("未找到 %s（先跑对应回测脚本）" % path)
+            self.ar_table.setRowCount(0)
+            self.ar_text.setPlainText("")
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f) or {}
+        except Exception as e:  # noqa: BLE001
+            self.ar_status.setText("解析失败: %r" % e)
+            return
+
+        # rows → 表格（列取所有行 key 的并集，最多 12 列避免过宽）
+        rows = doc.get("rows") or []
+        if isinstance(rows, dict):
+            rows = list(rows.values())
+        cols = []
+        for r in rows if isinstance(rows, list) else []:
+            if isinstance(r, dict):
+                for k in r.keys():
+                    if k not in cols:
+                        cols.append(k)
+        cols = cols[:12]
+        self.ar_table.setColumnCount(max(1, len(cols)))
+        self.ar_table.setHorizontalHeaderLabels(cols or ["(无 rows)"])
+        self.ar_table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            vals = [r.get(c) if isinstance(r, dict) else r for c in cols]
+            for c, val in enumerate(vals):
+                it = QTableWidgetItem("" if val is None else str(val))
+                it.setTextAlignment(Qt.AlignCenter)
+                self.ar_table.setItem(i, c, it)
+
+        # conclusion / limits / note / window → 文本
+        parts = []
+        for k in ("window", "conclusion", "limits", "note", "cmd"):
+            val = doc.get(k)
+            if val:
+                parts.append("%s: %s" % (k, json.dumps(val, ensure_ascii=False)
+                                        if isinstance(val, (dict, list)) else val))
+        self.ar_text.setPlainText("\n\n".join(parts))
+        self.ar_status.setText("%s · %d 行 · %s" % (name, len(rows), os.path.basename(path)))
 
     # ══════════════════════ 子页2：低位大阳线扫描 ══════════════════════
     def _build_scan(self):

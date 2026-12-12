@@ -16,7 +16,14 @@ object StockNameFix {
         "sz000831" to "中国稀土",
         "000831" to "中国稀土",
         // 防止旧数据把深市 300 写成 sh 前缀时显示成代码
-        "sh300548" to "博创科技"
+        "sh300548" to "博创科技",
+        // 2026-12-13 与 PC smalltools/util/code_name.py 的 OVERRIDES 对齐。
+        // ⚠ 只放完整 secid：绝不能加裸码 "000001" / "000688"——
+        //   否则 nameOf 的 OVERRIDES[bare(c)] 会把 sh000001（上证指数）改成平安银行、
+        //   把 sh000688（科创50）改成国城矿业。PC 侧同款坑已实测踩过。
+        "sz000001" to "平安银行",
+        "sz000688" to "国城矿业",
+        "sh601328" to "交通银行"
     )
 
     fun bare(code: String): String {
@@ -37,12 +44,26 @@ object StockNameFix {
         }
     }
 
-    /** 已知更名优先；否则用 fallback；都为空则返回代码。 */
+    /**
+     * 名称有效性校验（2026-12-13 与 PC `code_name._valid()` 同口径）：
+     * 空 / 等于代码 / 等于裸码 / 纯数字 / 带后缀代码写法（600519.SH / 600519_SH）一律视为缺失。
+     */
+    private fun validName(name: String?, code: String): String? {
+        val n = name?.trim().orEmpty()
+        if (n.isEmpty()) return null
+        val c = code.trim().lowercase()
+        val b = bare(code)
+        if (n == c || n == b || n.all { it.isDigit() }) return null
+        val digits = n.filter { it.isDigit() }
+        if (digits.isNotEmpty() && digits == b && n.length <= 12) return null
+        return n
+    }
+
+    /** 已知更名优先；否则用校验过的 fallback；都无效则返回代码。 */
     fun nameOf(code: String, fallback: String? = null): String {
         val c = code.trim().lowercase()
         val hit = OVERRIDES[c] ?: OVERRIDES[bare(c)]
         if (!hit.isNullOrBlank()) return hit
-        val f = fallback?.trim().orEmpty()
-        return if (f.isBlank() || f == c || f == bare(c)) c else f
+        return validName(fallback, c) ?: c
     }
 }
