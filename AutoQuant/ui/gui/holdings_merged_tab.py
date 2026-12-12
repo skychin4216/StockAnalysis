@@ -678,9 +678,9 @@ class HoldingsMergedTab(QTabWidget):
         self.addTab(self.tt_tab, "做T")
         self.addTab(self.un_tab, "解套")
 
-        # 观察池（2026-11-14：看好但还没买，等时机；与持仓「锁定」配套）
-        self.watch_tab = WatchlistTab(auto_refresh=False)
-        self.addTab(self.watch_tab, "观察池")
+        # 2026-12-13 用户口径：APK 合并持仓只有 账户/做T/解套（HoldingsMergedFragment
+        # TITLES = 账户·做T·解套），没有「观察池」页 → PC 同步删除，保持两端一致。
+        # 观察池能力仍在 smalltools（盯盘用），只是不再作为持仓子页。
 
         # 账户管理
         self.manage = AccountManageTab()

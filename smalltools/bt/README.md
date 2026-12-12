@@ -22,6 +22,7 @@
 | `exchange.py` | 成交可行性 + 交易成本模型 —— 出处：qlib `qlib/backtest/exchange.py :: Exchange` | —（库模块） |
 | `factor_ic.py` | Alpha158 因子有效性体检（IC / RankIC / ICIR / 分层收益）——出处：Qlib | `python smalltools/bt/factor_ic.py` |
 | `feature_mining.py` | 选股特征挖掘 —— 从历史台账反算「入选当时」的技术特征，找两类规律。 | `python smalltools/bt/feature_mining.py` |
+| `four_index_stat.py` | 短线正确率 × 四大指数（上证/科创50/创业板/深证成指）状态分桶，2026-12-13 定 `four_index_gate` 阈值的依据。 | `python smalltools/bt/four_index_stat.py` |
 | `gap_t_study.py` | 开盘缺口 × 做T方向 实证（2026-09-25 新增，正式工具） | `python smalltools/bt/gap_t_study.py` |
 | `gate_isolation_intraday.py` | 闸门隔离回测：generate_orders 的「趋势=下跌直接拦截」是否误杀日内形态票？（2026-10-25） | `python smalltools/bt/gate_isolation_intraday.py` |
 | `intraday_pull_backtest.py` | 日内「低点被拉高 vs 一路拉低」超跌反弹概率回溯（2026-10-25） | `python smalltools/bt/intraday_pull_backtest.py` |

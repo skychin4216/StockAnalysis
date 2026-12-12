@@ -57,9 +57,25 @@ KEYWORDS = ('QMT_HIST', 'KLINE_EXPORT', 'MINUTE_EXPORT', 'POSITIONS_EXPORT',
             'META_FULL_EXPORT', 'CB_EXPORT', 'WBO_META_BUILD')
 
 
+_JLOAD_CACHE = {}    # 绝对路径 -> ((mtime, size), doc)
+
+
 def _jload(p, default=None):
+    """读 JSON（带 mtime/size 缓存）。
+
+    2026-12-13 性能修：一次 collect() 会重复读同一批桥接文件 **226 次**，
+    其中 kline_history_export.json 6MB，光重复 json.loads 就 10s（QMT 页刷新卡死主因）。
+    这里按 (mtime, size) 缓存，文件被 QMT 改写才重解析。
+    """
     try:
-        return json.load(io.open(p, encoding='utf-8'))
+        st = os.stat(p)
+        key = (st.st_mtime, st.st_size)
+        hit = _JLOAD_CACHE.get(p)
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        doc = json.load(io.open(p, encoding='utf-8'))
+        _JLOAD_CACHE[p] = (key, doc)
+        return doc
     except Exception:
         return {} if default is None else default
 
@@ -157,6 +173,20 @@ def positions_detail():
         rows[cc] = {'code': cc, 'source': '模拟台账', 'qty': qty, 'can_use': qty,
                     'avg': float((h or {}).get('cost') or 0)}
 
+    # 2026-12-13：第三路 = PC 持仓台账（data/_holdings.json，qmt_live/main 账户）。
+    # 起因：QMT 策略绑的是**模拟账号 910900002205**，它的 positions_export 里只有 1 只
+    # （拓维信息），网友在 UI「QMT 持仓」里只看到这一只，误以为丢仓；实际 588170/神州数码/
+    # 梦网科技 都在 PC 台账里。这里把台账并进来并用 source 标注来源，避免"看不见"。
+    for h in (_jload(os.path.join(ROOT, 'data', '_holdings.json'), {}) or []):
+        if not isinstance(h, dict):
+            continue
+        cc = _norm_code(h.get('code'))
+        qty = int(h.get('qty') or h.get('shares') or 0)
+        if not cc or qty <= 0 or cc in rows:
+            continue
+        rows[cc] = {'code': cc, 'source': 'PC台账', 'qty': qty, 'can_use': qty,
+                    'avg': float(h.get('cost') or 0), 'account': str(h.get('account') or '')}
+
     codes = list(rows)
     q = {}
     if codes:
@@ -187,6 +217,29 @@ def positions_detail():
                         chg_pct=float(d.get('chg_pct') or 0)))
     out.sort(key=lambda x: -x['mkt_val'])
     return out
+
+
+def _positions_meta(rows):
+    """持仓来源/新鲜度（2026-12-13）：解释「为什么只看到一只」。
+
+    QMT 策略绑的是模拟账号（默认 910900002205），positions_export.json 里常有
+    真实账号之外的极少持仓；PC 台账（data/_holdings.json）又是另一份。两者混在一张
+    表里必须标清楚：账号、快照时间、各来源条数。
+    """
+    doc = _jload(os.path.join(BR, 'positions_export.json'), {})
+    ts = float(doc.get('ts') or 0) if isinstance(doc, dict) else 0
+    hb = _jload(os.path.join(BR, 'live_heartbeat.json'), {}) or {}
+    by = {}
+    for r in rows or []:
+        s = str(r.get('source') or '?')
+        by[s] = by.get(s, 0) + 1
+    return {
+        'snapshot_ts': _fmt_time(ts) if ts else '-',
+        'snapshot_age_min': round((time.time() - ts) / 60, 1) if ts else None,
+        'account': str(hb.get('account') or '') if isinstance(hb, dict) else '',
+        'sim': bool(hb.get('sim')) if isinstance(hb, dict) else None,
+        'sources': by,
+    }
 
 
 def orders_detail():
@@ -393,6 +446,7 @@ def collect():
     # 6. 持仓/委托/成交明细（2026-12-01 用户口径：QMT 持仓信息上 exe UI，不再靠命令行自查）
     try:
         out['positions'] = positions_detail()
+        out['positions_meta'] = _positions_meta(out['positions'])
     except Exception as e:  # noqa: BLE001
         out['positions'] = []
         out['positions_error'] = str(e)

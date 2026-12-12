@@ -10,6 +10,8 @@
 """
 import os
 import sys
+import threading
+import time
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
@@ -18,6 +20,42 @@ import re
 
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+
+# 2026-12-13：连接复用 + 短 TTL 缓存（见 rt_quote() docstring）
+_SESSION = None
+_CACHE = {}          # 归一代码 -> (epoch, {字段})
+_LOCK = threading.Lock()
+
+
+def _ttl():
+    try:
+        return float(os.environ.get("RT_QUOTE_TTL") or 5.0)
+    except (TypeError, ValueError):
+        return 5.0
+
+
+def clear_cache():
+    """测试/强制刷新用：清空本进程实时价缓存。"""
+    with _LOCK:
+        _CACHE.clear()
+
+
+def warmup():
+    """后台预热：导入 requests 并建立 keep-alive 连接（约 1~2s，放线程里做）。
+
+    2026-12-13：GUI 启动时调一次，避免用户第一次点「持仓」时把这 2s 算进刷新。
+    """
+    try:
+        import requests
+        global _SESSION
+        if _SESSION is None:
+            _SESSION = requests.Session()
+            _SESSION.headers.update({
+                "User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+        _SESSION.get("https://qt.gtimg.cn/q=sh000001", timeout=8)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _norm(code):
@@ -62,7 +100,15 @@ def _parse_line(line):
 
 
 def rt_quote(codes):
-    """codes: 6 位或 sh/sz/bj 前缀。返回 {归一代码: {...实时字段...}}。"""
+    """codes: 6 位或 sh/sz/bj 前缀。返回 {归一代码: {...实时字段...}}。
+
+    2026-12-13 性能改造（持仓页「刷新很慢」根因）：
+      · requests.Session 复用 keep-alive —— 每次新建连接要重做 TLS+代理握手，
+        实测 1.05s/次（走 HTTP_PROXY 时更明显），复用后 0.02s/次；
+      · 进程内 TTL 缓存（默认 5s，可用 RT_QUOTE_TTL 调整）—— 同一轮页面刷新里
+        做T/解套/账户/委托多处取价不重复打网络。
+    返回值结构不变；失败时若仍有旧缓存则回旧价（UI 不至于空表）。
+    """
     import requests
     from ingest.data_mode import check_live
     check_live("tencent")
@@ -71,22 +117,59 @@ def rt_quote(codes):
     codes = [c for c in (codes or []) if c]
     if not codes:
         return {}
-    norm = [_norm(c) for c in codes]
-    url = "https://qt.gtimg.cn/q=" + ",".join(norm)
-    try:
-        r = requests.get(url, timeout=10, headers={
+
+    global _SESSION
+    if _SESSION is None:
+        _SESSION = requests.Session()
+        _SESSION.headers.update({
             "User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+    sess = _SESSION
+
+    now = time.time()
+    ttl = _ttl()
+    need, out = [], {}
+    with _LOCK:
+        for c in codes:
+            k = _norm(c)
+            hit = _CACHE.get(k)
+            if hit and (now - hit[0]) <= ttl:
+                out[k] = hit[1]
+            else:
+                need.append(k)
+    if not need:
+        return out
+
+    url = "https://qt.gtimg.cn/q=" + ",".join(need)
+    try:
+        r = sess.get(url, timeout=10)
         r.encoding = "gbk"
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
+        # 网络失败：能用旧价就先给旧价（附 _stale 计数），完全没缓存才报错
+        with _LOCK:
+            stale = {k: v[1] for k, v in _CACHE.items() if k in need}
+        if stale:
+            out.update(stale)
+            out["_stale"] = len(stale)
+            return out
         return {"_err": str(e)}
-    out = {}
+
+    parsed = {}
     for line in r.text.strip().split(";"):
         line = line.strip()
         if not line:
             continue
         code, d = _parse_line(line)
         if code and d:
-            out[code] = d
+            parsed[code] = d
+    with _LOCK:
+        for k, d in parsed.items():
+            _CACHE[k] = (now, d)
+        # 缓存裁剪，避免长跑进程无限增长
+        if len(_CACHE) > 4000:
+            keep = sorted(_CACHE.items(), key=lambda kv: -kv[1][0])[:2000]
+            _CACHE.clear()
+            _CACHE.update(dict(keep))
+    out.update(parsed)
     return out
 
 

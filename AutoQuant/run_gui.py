@@ -210,6 +210,27 @@ if os.environ.get('AQ_WARMUP', '0') == '1' and os.environ.get('AQ_NO_WARMUP') !=
     except Exception:
         pass
 
+# ── 后台预热实时行情连接（2026-12-13）：requests 首次导入 1.5s + TLS/代理握手 1s，
+#    放后台线程做掉，用户点「持仓/做T/QMT」时不把这 2s 算进刷新。失败无影响。──
+try:
+    def _warm_rt_quote():
+        import time as _t3
+        _t3.sleep(2.5)
+        try:
+            import sys as _s3, os as _o3
+            _st3 = _o3.path.normpath(_o3.path.join(
+                _o3.path.dirname(_o3.path.abspath(__file__)), '..', 'smalltools'))
+            if _st3 not in _s3.path:
+                _s3.path.insert(0, _st3)
+            from market.rt_quote import warmup
+            warmup()
+        except Exception:      # noqa: BLE001
+            pass
+    import threading as _th3
+    _th3.Thread(target=_warm_rt_quote, daemon=True).start()
+except Exception:
+    pass
+
 try:
     _mark('importing ui.gui.app ...')
     from ui.gui.app import main

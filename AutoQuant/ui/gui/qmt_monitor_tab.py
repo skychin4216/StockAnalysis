@@ -810,6 +810,21 @@ class QmtMonitorTab(QWidget):
         orows = od.get('rows') or []
         frows = fl.get('rows') or []
         cnt = fl.get('counts') or {}
+        # 2026-12-13：来源/新鲜度（解释「为什么只看到一只」）
+        pm = d.get('positions_meta') or {}
+        _src = pm.get('sources') or {}
+        _src_txt = ' · '.join('%s%d' % (k, v) for k, v in sorted(_src.items())) or '—'
+        _age_min = pm.get('snapshot_age_min')
+        _stale = _age_min is not None and float(_age_min) > 180
+        _meta_tip = ("QMT 账号 %s%s\n持仓快照 %s（%s）\n来源：%s"
+                     % (pm.get('account') or '—',
+                        '（模拟）' if pm.get('sim') else '',
+                        pm.get('snapshot_ts') or '-',
+                        ('%.0f 分钟前' % float(_age_min)) if _age_min is not None else '未知',
+                        _src_txt))
+        if _stale:
+            _meta_tip = ("⚠ 该快照已 %.1f 天未更新（QMT 客户端/策略没在跑），"
+                         "不是当前实盘持仓\n" % (float(_age_min) / 1440.0)) + _meta_tip
 
         tot_mv = sum(p['mkt_val'] for p in pos)
         tot_pnl = sum(p['pnl'] for p in pos)
@@ -837,7 +852,10 @@ class QmtMonitorTab(QWidget):
                        ('已拦截', '跨日过期', '下单失败', '异常', '被拒', '撤单失败'))
         pnl_color = "#FF8A80" if tot_pnl > 0 else ("#64B5F6" if tot_pnl < 0 else "#E6EDF3")
         self.kpi_mv_v.setText(_fmt_money(tot_mv))
-        self.kpi_mv_s.setText("%d 只持仓" % len(pos))
+        self.kpi_mv_s.setText("%d 只（%s）" % (len(pos), _src_txt) if pos else "0 只")
+        self.kpi_mv_s.setToolTip(_meta_tip)
+        if _stale:
+            self.kpi_mv_s.setStyleSheet("color:#ffb74d;font-size:10px;")
         self.kpi_pnl_v.setText(_fmt_money(tot_pnl))
         self.kpi_pnl_v.setStyleSheet("color:%s;font-size:18px;font-weight:bold;" % pnl_color)
         self.kpi_pnl_s.setStyleSheet("color:%s;font-size:10px;" % pnl_color)
@@ -848,6 +866,7 @@ class QmtMonitorTab(QWidget):
         self.kpi_fill_s.setText("累计成交 %d · 回执 %d" % (deals_n, receipts_n))
         self.kpi_fill_s.setToolTip(_diag + ("；异常回执 %d" % abnormal if abnormal else ""))
         self.seg_btns[0].setText("📦 持仓 %d" % len(pos))
+        self.seg_btns[0].setToolTip(_meta_tip)
         self.seg_btns[1].setText("📋 委托 %d" % len(orows))
         self.seg_btns[2].setText("✅ 成交 %d" % deals_n)
         self.seg_btns[3].setText("🧾 回执 %d" % receipts_n)
