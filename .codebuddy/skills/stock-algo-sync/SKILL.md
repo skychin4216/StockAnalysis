@@ -109,12 +109,45 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
 
 - 本环境对 `.py` 写入偶有「假成功 / 跨进程回滚」：改完必须**另起进程**读回验证
   （`python -m py_compile` 或 grep），不要只信工具返回 success。
-- 双仓库（**2026-10-29 改名**）：GitHub 仓库 = `skychin4216/AlphaQuantSystem`（私有；由 `alpha-system` 二次改名而来）。
-  - `E:\Android\StockAnalysis` = 运行环境 + 实际开发仓（branch `dev`，remote `alpha` → **AlphaQuantSystem.git**）。
-  - `E:\Android\AlphaQuantSystem`（原 `alpha-quant-trading-system`）= 另一 checkout，remote `origin` 也已指向新仓库。
-  - 改动落在 SA、推送 **`git push alpha dev`**（网络常重置，需重试；大 pack 常报 `RPC failed / 408`，可重试或在低峰推）。
-  - ⚠ **旧仓库 `alpha-quant-trading-system` 已废弃**：新代码一律推 AlphaQuantSystem，任何 remote/skill/文档都不要再指向旧名。
-  - 旧仓库的全量镜像备份在本机 `E:\Android\_aqs_mirror.git`（含 dev/main/agent2-score-20261005 三分支），
-    需要恢复某分支时从这里 `git push --mirror` 到 AlphaQuantSystem 即可。
+## 双仓推送策略（2026-12-13 用户明确口径，必须照做）
+
+`E:\Android\StockAnalysis`（branch `dev`）有两个 remote，分工不同：
+
+| remote | 仓库 | 角色 | 推什么 |
+|---|---|---|---|
+| **`alpha`** | `skychin4216/AlphaQuantSystem.git`（私有） | **主线仓** | 本地 dev **全部代码，含 `core/`** → `git push alpha dev` |
+| **`origin`** | `skychin4216/StockAnalysis.git` | 镜像仓 | 本地 dev **全部代码，但排除 `core/`**（core 是 alpha 独有） |
+
+**每次改完代码，两个仓都要推**（用户 2026-12-13：「肯定要推啊，一直都要推」）：
+
+1. **先推 alpha（主线）**：
+   ```bash
+   cd E:/Android/StockAnalysis
+   git push alpha dev
+   ```
+   网络常重置，失败就重试（大 pack 报 `RPC failed / 408` 可重试或低峰推）。
+
+2. **再推 origin（镜像，排除 core）**：因为一个 commit 里混着 core 变更，不能直接 `git push origin dev`
+   （pre-push hook 会拦）。用 `sync-origin` 分支构造「dev 全量代码 + origin/dev 的 core」：
+   ```bash
+   git stash push -u -m "sync-origin: $(date +%H%M%S)"   # 隔离运行时数据改动
+   git checkout -B sync-origin origin/dev
+   git checkout dev -- .                    # 用 dev 覆盖全部文件
+   git restore --source=HEAD --staged --worktree core/   # core 还原为 origin/dev 版本
+   # 检查：git diff --cached --name-only | grep '^core/' 必须为 0
+   git -c user.name="CodeBuddy" -c user.email="agent@local" commit -m "sync: 同步 dev 到 StockAnalysis（排除 core）"
+   git push origin sync-origin:dev
+   git checkout -f dev                      # 切回（core 常有 CRLF 假冲突，用 -f）
+   # 本次新建的 stash 若为纯 CRLF（增=删）可 drop；历史 stash 不要动
+   ```
+   GitHub 保护分支可能提示 `Bypassed rule violations`，实际推送成功。
+   `core/` 的 CRLF 假冲突（`.gitattributes` 固定 `eol=crlf`）用 `git reset HEAD -- core/` 从暂存区移除。
+
+3. **验证**：`git rev-parse dev alpha/dev` 应相同；`origin/dev` 最新 commit 是 sync 提交，
+   且 `git diff origin/dev..dev -- core/` 无输出（core 保持 StockAnalysis 自己版本）。
+
+⚠ **旧仓库 `alpha-quant-trading-system` 已废弃**：任何 remote/skill/文档都不要再指向旧名。
+⚠ `E:\Android\AlphaQuantSystem` 是另一个 checkout（remote `origin` 指向 AlphaQuantSystem.git），
+   **不是**本仓的 StockAnalysis 镜像，别在那里找 origin/dev。
 - exe 新增 smalltools 依赖时，记得同步 `build_exe.bat` 的 `--hidden-import` 与 `--add-data`，
   否则打包后运行报 `ModuleNotFoundError`（曾因 `_dip_confirm` / `_ssa` 漏加导致）。

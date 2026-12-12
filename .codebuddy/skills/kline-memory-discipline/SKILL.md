@@ -81,19 +81,24 @@ store = load_store_for(codes, bars=N)   # 缺票返回空，不回退
 
 ## 3. 关于「kline_store 引用能否设计成共享内存」（用户疑问）
 
-**结论：技术上可行，但当前不建议做；先靠分片 + 严格申请-释放把问题消掉。**
+**结论：OS 级共享内存技术上可行（2026-12-13 本机实测通过），但当前不建议为它重写存储格式；
+先靠分片 + 严格申请-释放把问题消掉。** 用户提到「Android 的 shared memory，不同进程/线程都能访问」
+—— 那个机制对应到 Windows 就是 `CreateFileMapping/MapViewOfFile`，Python 封装为
+`multiprocessing.shared_memory`，**可用**。
 
 ### 3.1 为什么现状不是共享内存
-- Python 进程间**不共享对象**：`load_store()` 每个进程各解析一份 413MB → 守护/exe/回测同时跑就是 3×2GB。
-- 进程内 `os.copy-on-write`：fork 后只读共享，但 Windows 无 fork；且 CPython 的引用计数会写内存 → 立刻 COW。
+- Python **对象**不跨进程共享：`load_store()` 每个进程各解析一份 413MB → 守护/exe/回测同时跑就是 3×2GB。
 - `_STORE_MEMO` 是**进程内**单例，跨进程无效。
+- 但 **OS 级共享内存块**可跨进程（实测 `SharedMemory(create=True)` → 另一进程 `SharedMemory(name=...)` attach 读成功）；
+  限制是里面放的是**字节**，仍需各进程自己 `json.loads`/反序列化成 dict —— 省的是「重复读盘 + 一份原始字节」，
+  省不了「每进程一份 Python 对象 + 解析 CPU」。
 
 ### 3.2 可选方案与推荐度
 
 | 方案 | 做法 | 收益 | 代价 / 风险 | 推荐 |
 |---|---|---|---|---|
 | **A. 按票分片（现状）** | 每票一个 pkl，按需 mmap/read | 单次几 MB，无共享复杂度 | 无 | ⭐⭐⭐⭐⭐ 已做 |
-| **B. mmap 只读全库** | `mmap` 413MB JSON/pkl，惰性缺页 | 虚拟地址共享、物理页按需 | JSON 仍需解析成 dict（规避不了 CPU/内存）；pkl 可 pickle.load 但仍是每进程一份对象 | ⭐⭐ |
+| **B. shared_memory / mmap 字节块** | `multiprocessing.shared_memory`（Windows=`CreateFileMapping`，等价 Android `ashmem`）放**序列化后的 bytes**，各进程 attach 后反序列化 | 省重复读盘 + 只一份原始字节；跨进程/线程可读 | 仍是每进程一份 Python dict + 解析 CPU（400MB JSON 解析 20~40s 省不掉）；需生命周期管理（create/attach/unlink）、大小上限、并发写锁 | ⭐⭐（仅当多进程同时全量读时才有意义） |
 | **C. 共享内存库** | `multiprocessing.shared_memory` / mmap 一个**列式二进制**（code→offset，snaps 打包成 struct/arrow） | 真共享、零解析 | 要重写存储格式 + 全部读端；索引/变长字符串复杂；跨进程同步/生命周期管理难 | ⭐⭐（长期选项） |
 | **D. 独立数据服务** | 一个常驻进程持有 store，其它进程走 IPC（项目已有 `data_service` HTTP） | 单一副本、统一失效 | IPC 延迟/序列化开销；服务可用性依赖 | ⭐⭐⭐（已有雏形，可评估） |
 
