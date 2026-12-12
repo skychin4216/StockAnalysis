@@ -297,7 +297,9 @@ object WboShort {
             ))
         }
         out.sortByDescending { it.score }
-        val trimmed = out.take(maxItems)
+        // 2026-12-13：四大指数闸（PC wbo_short.four_index_gate 同式）。
+        // 短线是低吸型，四大指数集体走强（UP>=阈值）＝位置高，本轮不新开。
+        val trimmed = FourIndexGate.apply(ctx, out.take(maxItems), asof)
         // 伪名称（快照无名 / 被写成代码）统一走三级解析补中文名，失败保留 code
         val needName = trimmed.filter { StockNameResolver.looksLikeCodeName(it.name, it.code) }
         if (needName.isEmpty()) return@withContext trimmed

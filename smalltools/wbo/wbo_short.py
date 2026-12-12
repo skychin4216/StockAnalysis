@@ -95,6 +95,78 @@ def _chase_mode():
     return str(os.environ.get('WBO_CHASE_GATE', 'report')).strip().lower()
 
 
+# ── 四大指数闸（2026-12-13 用户口径「选股一定要考虑四大指数」）────────────
+# 四大指数 = 上证 sh000001 / 科创50 sh000688 / 创业板 sz399006 / 深证成指 sz399001
+# 判据：指数 close>MA20 且 MA20(今)>MA20(5日前) 记「UP」。
+# 回测（48 锚点 2015-01~2026-12 step3，183 笔短线，明细
+# data/backtest/accuracy/_partial_2026-12-08_all-s3.jsonl）：
+#   UP 0 个 54.7%/+1.56% | 1 个 55.2%/+1.36% | 2 个 41.4%/-0.34%
+#   3 个 43.8%/-1.05% | 4 个 32.4%/-0.66%
+#   剔除 UP>=2 → 104 笔 54.8%/+1.50%（被剔除 79 笔 38.0%/-0.62%）
+# 结论：短线是低吸型，四大指数集体走强 = 位置高 = 追高失败率高。
+FOUR_IDX = (('sh000001', '上证'), ('sh000688', '科创50'),
+            ('sz399006', '创业板'), ('sz399001', '深证成指'))
+
+
+def _idx_mode():
+    return (os.environ.get('SHORT_IDX_GATE') or 'on').strip().lower()
+
+
+def _idx_up_threshold():
+    try:
+        return int(os.environ.get('SHORT_IDX_GATE_UP') or 2)
+    except (TypeError, ValueError):
+        return 2
+
+
+def four_index_state(store, asof=None):
+    """返回 (up_count, detail)；指数数据不足 2 个时返回 (None, detail) 由调用方 fail-open。"""
+    detail = {}
+    up = 0
+    got = 0
+    for code, label in FOUR_IDX:
+        snaps = [s for s in ((store.get(code) or {}).get('snaps') or [])
+                 if s.get('close') and (asof is None or str(s.get('date')) <= asof)]
+        if len(snaps) < 25:
+            continue
+        cl = [float(s['close']) for s in snaps]
+        i = len(cl) - 1
+        ma20 = sum(cl[i - 19:i + 1]) / 20.0
+        ma20_prev = sum(cl[i - 24:i - 4]) / 20.0
+        st = 'UP' if (cl[i] > ma20 and ma20 > ma20_prev) else (
+            'DOWN' if (cl[i] < ma20 and ma20 <= ma20_prev) else 'MID')
+        got += 1
+        up += 1 if st == 'UP' else 0
+        detail[label] = st
+    if got < 2:
+        return None, detail
+    return up, detail
+
+
+def four_index_gate(items, store, asof=None):
+    """四大指数闸：on=整轮不新开（默认）/ report=只标注 / off=不干预。"""
+    mode = _idx_mode()
+    if mode == 'off' or not items:
+        return items
+    up, detail = four_index_state(store, asof)
+    if up is None:
+        return items
+    thr = _idx_up_threshold()
+    tag = '四大指数UP %d/%d（%s）' % (
+        up, len(FOUR_IDX), ' '.join('%s%s' % (k, v) for k, v in detail.items()))
+    hot = up >= thr
+    for it in items:
+        ex = it.setdefault('extra', {})
+        ex['idx_up'] = up
+        ex['idx_state'] = dict(detail)
+        if hot:
+            ex['idx_gate'] = tag
+            it['reason'] = ('%s ｜⚠%s' % (it.get('reason') or '', tag)).strip()
+    if hot and mode == 'on':
+        return []
+    return items
+
+
 def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     """短线主战场扫描：从股池四页候选里挑近 lookback_days 日出现买点的票。
 
@@ -294,7 +366,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     if _leaders:
         _rest = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') != 'LEADER_L3']
         c = _leaders + _rest
-    return c[:max_items]
+    return four_index_gate(c[:max_items], store, asof)
 
 
 def sell_check(store, code, asof=None):
