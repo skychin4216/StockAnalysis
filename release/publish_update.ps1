@@ -30,7 +30,8 @@
 #
 # Requirements:
 #   - JDK + Android SDK (local.properties configured)
-#   - Release signing: place keystore.properties at project root (see keystore.properties.example).
+#   - Release signing: place keystore.properties at project root (local only, gitignored;
+#     template fields documented in skills/cloud-config-sync/README.md).
 #     Without it, the release build falls back to debug signing (internal testing only).
 # ═══════════════════════════════════════════════════════════════════
 
