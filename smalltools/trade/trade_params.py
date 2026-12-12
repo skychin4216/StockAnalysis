@@ -68,6 +68,48 @@ def load_store():
             return {}
 
 
+# 2026-12-12：合并持仓页/做T页只需要「持仓那几只票 + 指数」，
+# 原本走 load_store() 要解析 400MB JSON（8.6s + 峰值 +1.5GB）。
+# 改为按票分片读取（data/kline_shards/<code>.pkl）→ 毫秒级 + 几 MB。
+INDEX_CODES = ("sh000001", "sz399001", "sz399006", "sh000688", "sh000300", "sh000905")
+SHARD_BARS = 350      # 覆盖 250 日线 + 60 周线 + 120 筹码窗
+
+
+def needed_codes(holdings=None) -> list:
+    """本表需要的票码（持仓 + QMT 实盘 + 指数）。"""
+    out = []
+    try:
+        hs = holdings if holdings is not None else load_holdings()
+    except Exception:
+        hs = []
+    for h in hs or []:
+        c = str(h.get("code") or "").strip()
+        if c and c not in out:
+            out.append(c)
+    try:
+        from qmt.qmt_live import load as _qmt_load
+        for p in _qmt_load() or []:
+            c = str(p.get("code") or "")[-6:]
+            if c and c not in out:
+                out.append(c)
+    except Exception:
+        pass
+    return out
+
+
+def load_store_slim(codes=None, bars: int = SHARD_BARS) -> dict:
+    """按票读取（分片优先）——只需持仓那几只票 + 指数。
+
+    分片缺失/过期时 `kline_store.load_store_for` 自动回退全量加载（慢但正确）。
+    """
+    want = list(codes or []) + [c for c in INDEX_CODES if c not in (codes or [])]
+    try:
+        from kline.kline_store import load_store_for  # type: ignore
+        return load_store_for(want, bars=bars)
+    except Exception:
+        return load_store()
+
+
 def full_code(code):
     """裸代码 → sh/sz/bj 前缀（与 APK toPrefixedCode 同口径）。"""
     c = str(code).strip()
@@ -564,8 +606,12 @@ def build_rows(is_tt=True, store=None):
     """生成做T/解套表全部行（供 GUI 与自检共用）。
 
     返回 list[dict]：kind=account/row；account 行带 success_rate。
+
+    2026-12-12：store 为空时改为**按票分片读取**（持仓票 + 指数），
+    不再解析 400MB 全库（8.6s/+1.5GB → 毫秒级/几 MB）。
     """
-    store = store if store is not None else load_store()
+    if store is None:
+        store = load_store_slim(needed_codes())
     holdings = load_holdings()
     by_acc = {}
     for h in holdings:

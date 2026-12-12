@@ -28,14 +28,47 @@ from PyQt5.QtWidgets import (QCheckBox, QFrame, QHBoxLayout,
 
 # ── 委托单前向巡诊（2026-12-09）：D+1~D+5 最高盈利 / 1分钟维持 / 盈亏比 ──
 _KL_CACHE = {"key": None, "store": None, "ts": 0.0}
+_KL_CODE_CACHE = {}     # 2026-12-12：按票分片缓存（避免为 1 只票解析 400MB）
+
+
+def _load_kl_code(code):
+    """只取某一只票的日线（走分片缓存，毫秒级）。
+
+    2026-12-12：原实现为算一只票的前向统计就 `load_store()` 整库
+    （395MB / 8.6s / +1.5GB）→ 改为按票分片，内存与耗时都可忽略。
+    """
+    key = str(code or '').strip()
+    if not key:
+        return []
+    hit = _KL_CODE_CACHE.get(key)
+    if hit is not None:
+        return hit
+    bars = []
+    try:
+        from kline.kline_store import load_store_for  # noqa: E402
+        store = load_store_for([key], bars=350)
+        item = store.get(key) or {}
+        if not item:
+            for k, v in store.items():
+                if str(k)[-6:] == key[-6:]:
+                    item = v
+                    break
+        bars = item.get('snaps') or []
+    except Exception:  # noqa: BLE001
+        bars = []
+    _KL_CODE_CACHE[key] = bars
+    return bars
 
 
 def _load_kl_store():
+    """⚠ 全量加载（395MB / 8.6s / +1.5GB）——仅在确需整库时用。
+
+    2026-12-12：按票统计已改走 `_load_kl_code()`（分片，毫秒级），
+    本函数保留给将来需要整库的极少数场景，勿在刷新路径上调用。
+    """
     p = os.path.join(_REPO, 'data', 'kline_store.json')
     key = (os.path.getmtime(p), os.path.getsize(p)) if os.path.isfile(p) else None
     now = time.time()
-    # 2026-12-11：保鲜线程每次回写都会改 mtime，但内容未变；10 分钟内复用缓存，
-    # 避免 15s 自动刷新反复触发 395MB JSON 解析把 UI 抢死。
     if _KL_CACHE['key'] == key or (now - float(_KL_CACHE['ts'] or 0) < 600 and _KL_CACHE['store']):
         return _KL_CACHE['store'] or {}
     try:
@@ -76,7 +109,7 @@ def _forward_stats(code, price, entry_time, extended=False):
     if not code or not price or price <= 0:
         return ['—'] * (6 if extended else 4)
     try:
-        bars = (_load_kl_store().get(code) or {}).get('snaps') or []
+        bars = _load_kl_code(code)
         day = str(entry_time or '')[:10]
         idx = -1
         for i, b in enumerate(bars):
@@ -237,6 +270,16 @@ def _load_auto_orders():
         return mod
 
 
+# 2026-12-12：动作按钮的执行中反馈（文案 + 恢复时的原文）
+_ACTION_LABEL = {
+    "orders_preview": "预览订单",
+    "orders_write": "写入订单",
+    "request": "请求全历史",
+    "bridge": "台账→PC银泰",
+}
+_ACTION_ORIG_TEXT = {}
+
+
 class _QmtWorker(QThread):
     """后台取数：collect / request_history / bridge_sim，避免主线程加载大JSON+COS网络假死。"""
     done = pyqtSignal(str, object)   # action, result
@@ -362,6 +405,7 @@ class QmtMonitorTab(QWidget):
         self._timer.setInterval(15000)
         self._timer.timeout.connect(self.refresh)
         self._worker = None
+        self._action_status = ""      # 2026-12-12：动作结果文案（refresh 后补回状态栏）
         self._init_ui()
         QTimer.singleShot(1800, self.refresh)
 
@@ -517,6 +561,10 @@ class QmtMonitorTab(QWidget):
         self.btn_bridge.clicked.connect(self.bridge_sim)
         group("数据", [self.btn_req, self.btn_bridge])
 
+        # 2026-12-12：记录按钮原文，执行中改文案、结束后还原
+        for b in (self.btn_prev, self.btn_write, self.btn_req, self.btn_bridge):
+            _ACTION_ORIG_TEXT[id(b)] = b.text()
+
         h.addStretch(1)
         self.auto_chk = QCheckBox("自动刷新 15s")
         self.auto_chk.setStyleSheet("color:#8A8F98;font-size:10px;")
@@ -661,23 +709,57 @@ class QmtMonitorTab(QWidget):
 
     def _on_worker_done(self, action, result):
         if action == 'error':
-            self.status.setText("操作失败：%s" % result)
+            self._action_done(action)
+            self._set_action_status("操作失败：%s" % result)
             return
         if action == 'request':
-            self.status.setText("已生成 830 只全历史请求（status=pending），QMT 下轮开始拉")
+            dt = self._action_done(action)
+            # 2026-12-12：原来写死「830 只」（旧行情库票数），现在库是 856 只 →
+            # 改成读实际请求文件里的 n，避免文案与实际不符。
+            try:
+                import json as _json
+                _req = os.path.join(_REPO, 'data', 'qmt_bridge',
+                                    'kline_history_request.json')
+                with open(_req, encoding='utf-8') as _f:
+                    _n = (_json.load(_f) or {}).get('n')
+            except Exception:  # noqa: BLE001
+                _n = None
+            self._set_action_status(
+                "已生成 %s 只全历史请求（status=pending），"
+                "QMT 下轮开始拉（耗时 %.1fs）"
+                % (_n if _n else "全池", dt))
             self.refresh()
             return
         if action == 'bridge':
-            self.status.setText("已桥接 %d 只模拟持仓到 PC 银泰账户" % len(result or []))
+            dt = self._action_done(action)
+            self._set_action_status(
+                "已桥接 %d 只模拟持仓到 PC 银泰账户（耗时 %.1fs）"
+                % (len(result or []), dt))
             self.refresh()
             return
         if action == 'orders_preview':
+            self._action_done(action)
             rows = result if isinstance(result, list) else []
             if not rows:
-                QMessageBox.information(
-                    self, "预览订单",
-                    "当前没有可下单候选。\n\n检查：push_latest.json 是否为今日、"
-                    "items.picks.rows 里是否有「短线」票、是否今日已下过同票。")
+                # 2026-12-12：说清「为什么没有」——多半是非交易日/push 非今日，
+                # 而不是程序出错。
+                reasons = []
+                asof = ""
+                try:
+                    AO = _load_auto_orders()
+                    dg = AO.diagnose()
+                    reasons = dg.get("reasons") or []
+                    asof = dg.get("asof") or ""
+                except Exception as e:  # noqa: BLE001
+                    reasons = ["诊断失败：%s" % str(e)[:120]]
+                txt = "当前没有可下单候选。\n\n原因：\n%s" % "\n".join("· " + r for r in reasons)
+                if asof:
+                    # ⚠ 2026-12-12 修：'%' 格式化只能作用于**同一个**字符串字面量。
+                    #   原写法把 %s 放在上一行、% asof 放在下一行 → "not all arguments
+                    #   converted during string formatting"，弹窗直接崩。
+                    txt += ("\n\n（推送数据 asof=%s；非交易日不会产生当日候选，"
+                            "下一个交易日守护会自动刷新）" % asof)
+                QMessageBox.information(self, "预览订单", txt)
                 return
             lines = ["%s %s  %s %d股 @ %.2f"
                      % (o.get('code'), o.get('name') or '', o.get('side'), o.get('qty'), o.get('price'))
@@ -686,9 +768,12 @@ class QmtMonitorTab(QWidget):
                                     "共 %d 笔：\n\n%s" % (len(rows), "\n".join(lines)))
             return
         if action == 'orders_write':
-            self.status.setText("已写入 %s 笔订单到 orders.json，QMT 下轮轮询执行" % result)
+            dt = self._action_done(action)
+            self._set_action_status("已写入 %s 笔订单到 orders.json，"
+                                    "QMT 下轮轮询执行（耗时 %.1fs）" % (result, dt))
             self.refresh()
             return
+        self._action_done(action)
         self._render(result)
 
     def _render(self, d):
@@ -847,14 +932,55 @@ class QmtMonitorTab(QWidget):
         self.status.setText("刷新于 %s（%s）%s" % (
             self._refreshed_at, time.strftime('%H:%M:%S'),
             (" ｜ " + _diag) if _diag else ""))
+        # 2026-12-12：refresh 会覆盖状态栏 → 把「动作结果文案」补回去，
+        # 否则用户点完「请求全历史」只看到刷新时间，看不到结果。
+        if self._action_status:
+            self.status.setText("%s ｜ 刷新于 %s"
+                                % (self._action_status, time.strftime('%H:%M:%S')))
+
+    def _set_action_status(self, text):
+        """记录动作结果文案（refresh 完成后补回状态栏）。"""
+        self._action_status = text
+        self.status.setText(text)
 
     def _start_action(self, action):
         if self._worker is not None and self._worker.isRunning():
             self.status.setText("上一步仍在执行，请稍候")
             return
+        # 2026-12-12：按钮加「执行中…」反馈 + 耗时统计。
+        # 之前「请求全历史」「台账→PC银泰」点完毫无动静（可能跑几十秒），
+        # 用户不知道是死了还是在跑。
+        self._action_t0 = time.time()
+        self._action_name = action
+        self._set_action_buttons(True, action)
+        self.status.setText("正在执行「%s」…" % _ACTION_LABEL.get(action, action))
         self._worker = _QmtWorker(action, self)
         self._worker.done.connect(self._on_worker_done)
         self._worker.start()
+
+    def _set_action_buttons(self, busy, action=None):
+        """执行中禁用相关按钮并改文案，避免重复点击。"""
+        pairs = ((getattr(self, "btn_prev", None), "orders_preview"),
+                 (getattr(self, "btn_write", None), "orders_write"),
+                 (getattr(self, "btn_req", None), "request"),
+                 (getattr(self, "btn_bridge", None), "bridge"))
+        for btn, act in pairs:
+            if btn is None:
+                continue
+            btn.setEnabled(not busy)
+            if busy and act == action:
+                btn.setText("⏳ %s…" % _ACTION_LABEL.get(act, act))
+            else:
+                btn.setText(_ACTION_ORIG_TEXT.get(id(btn), btn.text()))
+
+    def _action_done(self, action):
+        """收尾：恢复按钮 + 回报耗时。"""
+        self._set_action_buttons(False)
+        try:
+            dt = time.time() - float(getattr(self, "_action_t0", 0) or 0)
+        except Exception:
+            dt = 0.0
+        return dt
 
     def _clear_target(self, kind):
         """清空委托（orders）或成交/回执（fills）；可只清 UI，或备份后连本地一起清。"""

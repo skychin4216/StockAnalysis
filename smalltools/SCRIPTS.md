@@ -2035,3 +2035,43 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 - `python smalltools/resonance/signal_combo_bt.py`：六维/共振/强势/D型四信号组合 D+1~D+5 胜率与幅度统计（输出 `data/stats/signal_combo_bt.json`）；`CODES_LIMIT=300` 可快速抽样。
 - `python smalltools/review/signal_review.py --asof YYYY-MM-DD`：选股/持仓信号逐笔复盘（当时K线OHLC + 共振/六维/D型/强势 + D+1~D+5 + 失误归因），已挂到 `self_review --record` 每日自检。
 - `python smalltools/review/daily_review.py --asof YYYY-MM-DD`：综合复盘（六指标+仓位上限、持仓做T/清仓/减仓、当日选股、股池埋伏、竞价龙头、行业概念20日统计、QMT执行归因），已挂 15:20 自检；输出 `output/review/daily_review_<asof>.md` + `data/_stats/daily_review_<asof>.json`。
+
+## 2026-12-12（周六）exe 分片取数 + 历史选股补名称/周期
+
+- **`python -m kline.kline_store --build-shards`**（新）：把 `data/kline_store.json` 切成**按票分片**
+  （`SHARD_BARS=350`，每票一个 pkl + `_meta.json`），落 `data/kline_shards/`（856 只 / 26.9MB / 16.3s）。
+  目的：exe「合并持仓 / 做T」页只读 5~20 只票，不必解析 395MB 全库
+  （`load_store()` 8.6s + 峰值 +1.5GB → `load_store_for()` **0.055s / +2MB**）。
+  · 新鲜度按**内容指纹**（`_src_sig` = size + 首尾各 64KB sha1），**不用 mtime**：
+    冻结 exe 会把 store 复制到 exe 旁（mtime 变、内容同），指纹才能让仓库建的分片在 exe 侧直接复用。
+  · **回退语义**：分片新鲜但票不在库里 → 直接返回（**不回退全量**）；只有分片缺失/过期才回退全量。
+  · 其它子命令：`--refresh-shards`（增量刷新，只重写末根变化的票）/ `--shard-bars N`。
+  · 写端自动同步：`update_cache_inc._write_cache` / `kline_store.save_store` / `qmt_store_sync` → `refresh_shards`。
+  · exe 打包同步：`AutoQuant/build.py::_sync_kline_assets()` → **两处**
+    （`_internal/data/kline_shards` 包内播种源 + `dist/<name>/data/kline_shards` exe 旁持久位，运行时真正读后者）。
+  · 可观测日志：`[kline] 分片命中：请求 N 只 → 命中 M 只（目录）` / `分片回退全量`（同一 src 只打一次）。
+- **`smalltools/trade/trade_params.py`**：`INDEX_CODES` / `needed_codes()` / `load_store_slim()` 新增，
+  exe `holdings_merged_tab.py` / `trade_tab.py` / `qmt_monitor_tab.py` 改走分片取数。
+- **`smalltools/review/review_tools.py`**：
+  · `cmd_pick` 表头增「周期分布」「选股名称」两列（原表只有「最差票」一个名字，导出/截图看不出选了什么）。
+  · 新增 `period_label()`：周期归一单一事实源（PC），与 APK `PickSignalReview.periodOf()` 同规则
+    （`短线/short/shortterm/ShortTermQuant → 短线` 等）；`cmd_pick`/`cmd_signal`/`cmd_holdings`、
+    exe `review_tab.py` 的周期列统一走它。
+- **APK 周期列**：`PickSignalReview.kt`（信号巡诊 HEADER 增「周期」）、`DailyRhythmEngine.kt`（15:20 收盘复盘
+  b 段增「周期」）、`QuantFragmentBase.kt:5915` 列宽同步（涨跌%列索引 i==5 → i==6）。
+  编译验证 `./gradlew.bat :app:compileDebugKotlin` BUILD SUCCESSFUL。
+- **exe 实机点击发现的 3 个真 bug（2026-12-12，已修）**：
+  ① `AutoQuant/ui/gui/qmt_monitor_tab.py` 预览订单空结果弹窗：把 `%s` 和 `% asof` 分在两行字符串字面量 →
+     `TypeError: not all arguments converted during string formatting`（弹窗直接崩，用户看到「点了没反应」）→
+     合并成 `txt += ("...%s..." % asof)`。
+  ② `smalltools/qmt/qmt_history_sync.py` 漏 `import io`（上一轮把 `json.load` 换成正则扫票码时漏的）→
+     「请求全历史」按钮直接报 `name 'io' is not defined`，请求发不出去 → 顶部补 `import io`。
+  ③ `AutoQuant/ui/auto_jobs.py` 漏 `import io`；`AutoQuant/ui/gui/trade_ops_tab.py` 漏 `import sys`。
+  · 全仓 AST 精确扫描（扫 `Attribute.value` 是模块名 + 该名未在任何层级 import）已跑：
+    17 个命中里 15 个是同名局部变量误报（`signal`/`warnings`/`calendar`），真 bug 3 处全修完。
+  · **纪律**：exe 的 UI 改动必须用 pywinauto 按坐标实机点一遍（本轮 3 个 bug 读码都看不出来）。
+  ④ `smalltools/qmt/qmt_history_sync.py` 冻结 exe 下 `_ROOT` 落到 exe 旁目录 → 「请求全历史」把请求文件
+     写到 **QMT 读不到的地方**（QMT 用 `STOCKANALYSIS_ROOT`/`RECORDED_REPO` 找 `data/qmt_bridge`），
+     且 `data/qmt_bridge` 目录不存在 → `[Errno 2] No such file or directory`。
+     修：`ROOT` 优先 `STOCKANALYSIS_ROOT`（与 `core/qmt/WBO.py::_bridge_dir` 同口径）+ `os.makedirs(BRIDGE)` 兜底。
+     同时 exe 状态栏「已生成 830 只全历史请求」写死旧票数 → 改为读请求文件实际 `n`。

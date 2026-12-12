@@ -246,7 +246,7 @@ def run_pipeline(cfg=None, start=None, end=None, max_packages=7,
     seen = load_seen()
     summary = {"skipped": None, "new_packages": [], "downloaded": 0,
                "fit_ran": False, "recommended": None, "params_updated": False,
-               "uploaded": False, "messages": msgs}
+               "uploaded": False, "messages": msgs, "dry_run": bool(dry_run)}
 
     # 1) 增量下载
     log("[云同步] 检查 COS 新数据包（prefix=%s, 已处理 %d 个）…"

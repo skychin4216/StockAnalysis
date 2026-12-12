@@ -399,12 +399,28 @@ class ReviewTab(QWidget):
             return
         # 价格视图统一走 smalltools/_review_tools._Bars（kline_store + 新浪兜底，两种 store 形态都吃）
         bars_view = None
+        period_label = None
         try:
             sys.path.insert(0, _SMALLTOOLS)
-            from review.review_tools import _Bars
+            from review.review_tools import _Bars, period_label
             bars_view = _Bars()
         except Exception:  # noqa: BLE001
             bars_view = None
+        if period_label is None:   # 兜底：模块不可用时至少不崩
+            def period_label(raw):  # noqa: ANN001
+                s = str(raw or "").strip()
+                if not s:
+                    return "—"
+                low = s.lower()
+                if "short" in low:
+                    return "短线"
+                if "mid" in low:
+                    return "中线"
+                if "long" in low:
+                    return "长线"
+                if "fund" in low or "etf" in low:
+                    return "基金"
+                return s
         try:
             from pick.pick_eval import max_high_window, reached_breakeven
         except Exception:  # noqa: BLE001
@@ -437,7 +453,7 @@ class ReviewTab(QWidget):
             rows.append([
                 o.get("stock_name") or "",
                 c0[2:] if c0[:2] in ("sh", "sz") else c0,
-                str(o.get("order_type") or "—"),
+                period_label(o.get("order_type")),
                 ("%.2f" % cur) if cur else "—",
                 ("%.2f" % cost) if cost else "—",
                 ("%+.2f%%" % pnl) if pnl is not None else "—",

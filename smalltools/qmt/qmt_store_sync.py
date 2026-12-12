@@ -107,6 +107,12 @@ def sync():
                 fcntl.flock(lk.fileno(), fcntl.LOCK_UN); lk.close()
             except Exception:
                 pass
+        # 2026-12-12：同步刷新按票分片（否则 exe 合并持仓页会退回全量加载 8.6s）
+        try:
+            from kline.kline_store import refresh_shards
+            refresh_shards(store, src=STORE, log=None)
+        except Exception:
+            pass
         print('[qmt_store_sync] 更新 %d 只 / 新增 %d 只 -> kline_store' % (updated, added))
     return updated, added
 

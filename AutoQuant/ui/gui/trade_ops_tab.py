@@ -23,6 +23,7 @@ import collections
 import json
 import os
 import re
+import sys
 import time
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt

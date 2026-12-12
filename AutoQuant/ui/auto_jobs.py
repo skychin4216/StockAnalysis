@@ -19,6 +19,7 @@
     t_grid      持仓 T+0 网格（区间分档低吸高抛，尾盘归位）
     pick_auto   选股方案自动执行（账本 Top N → 按金额买入，带大盘闸门）
 """
+import io
 import json
 import os
 import sys

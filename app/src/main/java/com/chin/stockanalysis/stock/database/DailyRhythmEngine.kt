@@ -775,12 +775,14 @@ object DailyRhythmEngine {
         val rowsB = mutableListOf<List<String>>()
         val entryB = linkedMapOf<String, Double?>()     // code -> 入选价（成本）
         val entryWhenB = linkedMapOf<String, String>()  // code -> MM-dd HH:mm（真实入选时刻）
+        val entrySrcB = linkedMapOf<String, String>()   // code -> 周期（2026-12-12：当日精选补周期列）
         val dayFmt = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
         runCatching {
             for (a in db.aiSelectedStockDao().getByDate(today)) {
                 if (a.stockCode.isBlank()) continue
                 entryB[a.stockCode] = if (a.buyPrice > 0) a.buyPrice else null
                 entryWhenB[a.stockCode] = dayFmt.format(java.util.Date(a.createdAt))
+                entrySrcB[a.stockCode] = a.source
             }
         }
         // 不再从历史情报回溯成本（只认当日入选价），保留空 map 兼容下方 base 取值
@@ -796,12 +798,13 @@ object DailyRhythmEngine {
                 val ret = if (base != null && base != 0.0 && cur != null) (cur / base - 1) * 100 else null
                 rowsB += listOf(q.name, code.removePrefix("sh").removePrefix("sz"),
                     entryWhenB[code] ?: "—",
-                    fmt(cur), fmt(base), fmtPct(ret), adviceOf(ret))
+                    fmt(cur), fmt(base), fmtPct(ret), adviceOf(ret),
+                    com.chin.stockanalysis.strategy.trade.PickSignalReview.periodOf(entrySrcB[code] ?: ""))
             }
         }
         if (rowsB.isNotEmpty()) {
-            sections += "b. APK 当日精选（仅 ai_selected_stock 当日入选 · 入选价→现价 · 含入选日时）" to
-                (listOf("名称", "代码", "入选日时", "现价", "成本", "盈亏", "应对/提示") to rowsB)
+            sections += "b. APK 当日精选（仅 ai_selected_stock 当日入选 · 入选价→现价 · 含入选日时 · 含周期）" to
+                (listOf("名称", "代码", "入选日时", "现价", "成本", "盈亏", "应对/提示", "周期") to rowsB)
         }
 
         // c. 实仓镜像

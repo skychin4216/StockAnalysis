@@ -101,7 +101,8 @@ class TradeWorkbenchTab(QWidget):
         self.btn_refresh.setText("刷新中…")
         QApplication.processEvents()
         try:
-            self.store = tp.load_store()
+            # 2026-12-12：按票分片读（持仓票 + 指数），不再解析 400MB 全库
+            self.store = tp.load_store_slim(tp.needed_codes())
             # 仓位建议用的大盘三态（2026-11-02）：跌透/中线/强势，决定"敢卖多狠"
             self._bench = ((self.store.get("sh000001") or {}).get("snaps") or [])
             try:

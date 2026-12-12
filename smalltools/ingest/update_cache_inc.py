@@ -167,11 +167,20 @@ def _maybe_restrict_codes(cache, codes, beg, end, workers):
 
 
 def _write_cache(cache):
-    """原子落盘 data/kline_store.json（tmp + replace）。"""
+    """原子落盘 data/kline_store.json（tmp + replace）。
+
+    2026-12-12：顺带增量刷新「按票分片缓存」（data/kline_shards/）。
+    分片是 exe「合并持仓/做T页」的取数源（毫秒级 vs 全库 8.6s/+1.5GB），
+    源 JSON 一变分片即失效 → 必须在此同步，否则页面会退回全量加载。
+    """
     tmp = CACHE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cache, f, ensure_ascii=False)
     os.replace(tmp, CACHE_FILE)
+    try:
+        _kline_store.refresh_shards(cache, src=CACHE_FILE)
+    except Exception as e:  # noqa: BLE001
+        print("  [warn] 分片缓存刷新失败(不影响主流程): %r" % (e,))
 
 
 def _stale_codes(cache, end_iso):

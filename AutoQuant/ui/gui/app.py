@@ -840,10 +840,12 @@ class CloudSyncWorker(QThread):
     finished_signal = pyqtSignal(object)
     error_signal = pyqtSignal(str)
 
-    def __init__(self, max_packages: int = 7, force_fit: bool = False, parent=None):
+    def __init__(self, max_packages: int = 7, force_fit: bool = False,
+                 dry_run: bool = False, parent=None):
         super().__init__(parent)
         self.max_packages = max_packages
         self.force_fit = force_fit
+        self.dry_run = dry_run
         self._cancel = False
 
     def cancel(self):
@@ -855,6 +857,7 @@ class CloudSyncWorker(QThread):
             summary = run_pipeline(
                 max_packages=self.max_packages,
                 force_fit=self.force_fit,
+                dry_run=self.dry_run,
                 capital=0,
                 progress_cb=self.progress_signal.emit,
                 cancel=lambda: self._cancel)
@@ -1567,16 +1570,38 @@ class MainWindow(QMainWindow):
             lambda on: getattr(self, "left_panel", None) and self.left_panel.setVisible(on))
         self.statusBar().addPermanentWidget(self.panel_btn)
         self.cloud_thread = None
-        # 启动后延迟数秒再开始后台云端检查，避免占用首屏加载
-        QTimer.singleShot(2000, self._start_cloud_sync)
-    
+        # 2026-12-12：启动**不再自动**跑「下载→拟合→上传」闭环。
+        # 原因：拟合要构建信号缓存（加载 400MB 行情库），实测峰值 4~6GB 虚拟内存，
+        # 启动 2s 后即抢占 CPU，2026-12-11 上午两次触发系统「低虚拟内存」告警
+        # （python 6.2GB / AutoQuant-GUI 4.3GB）。现在启动只做**只读检查**，
+        # 真正执行由用户点状态栏「☁ 云端同步」触发（或显式打开 auto_on_launch）。
+        QTimer.singleShot(2000, self._cloud_sync_startup_check)
+
     # ── 云端自动闭环 ──────────────────────────────────────────────────────
-    def _start_cloud_sync(self):
+    def _cloud_sync_startup_check(self):
+        """启动只检查（不下载、不拟合）：有新包也只提示，等用户点按钮再跑。"""
+        try:
+            import os as _os
+            if _os.environ.get('AQ_CLOUD_AUTO') == '1':
+                self._start_cloud_sync(dry=False)
+                return
+            from cloudsync import cos_utils as _cu
+            cfg = _cu.load_cloud_config() or {}
+            if (cfg.get('auto_on_launch') is True) or \
+                    (cfg.get('cloud_sync') or {}).get('auto_on_launch') is True:
+                self._start_cloud_sync(dry=False)
+                return
+        except Exception:
+            pass
+        self._start_cloud_sync(dry=True)
+
+    def _start_cloud_sync(self, dry=False):
         if self.cloud_thread is not None and self.cloud_thread.isRunning():
             return
-        self.statusBar().showMessage("云端同步：检查新数据…")
+        self.statusBar().showMessage(
+            "云端同步：检查新数据…" if dry else "云端同步：下载新数据 → 拟合 → 上传…")
         self.sync_btn.setEnabled(False)
-        self.cloud_thread = CloudSyncWorker(max_packages=7, parent=self)
+        self.cloud_thread = CloudSyncWorker(max_packages=7, dry_run=dry, parent=self)
         self.cloud_thread.progress_signal.connect(self._on_cloud_progress)
         self.cloud_thread.finished_signal.connect(self._on_cloud_finished)
         self.cloud_thread.error_signal.connect(self._on_cloud_error)
@@ -1605,6 +1630,19 @@ class MainWindow(QMainWindow):
     def _on_cloud_finished(self, summary: dict):
         self.sync_btn.setEnabled(True)
         msgs = summary.get("messages") or []
+        # 2026-12-12：启动只做 dry 检查（不下载/不拟合）→ 明确告知用户有待处理的新包，
+        # 否则状态栏只显示「无新数据」会让人以为云端已同步完。
+        if summary.get("dry_run"):
+            n = len(summary.get("new_packages") or [])
+            if n:
+                self.statusBar().showMessage(
+                    "云端同步：发现 %d 个新数据包（启动只做检查，未下载）→ 点「☁ 云端同步」执行" % n)
+                self.sync_btn.setToolTip(
+                    "云端有 %d 个新数据包待处理：\n%s\n\n点「☁ 云端同步」开始下载→拟合→上传。"
+                    % (n, "\n".join(summary.get("new_packages")[:10])))
+            else:
+                self.statusBar().showMessage("云端同步：检查完成，无新数据包")
+            return
         if summary.get("skipped") == "not_configured":
             self.statusBar().showMessage(
                 "云端同步：未配置密钥（在 exe 同级放 cloud_config.json，或设置 COS_* 环境变量）")
@@ -1750,9 +1788,9 @@ class MainWindow(QMainWindow):
         self.sel_tables = {}
         for p in self.sel_periods:
             table = QTableWidget()
-            table.setColumnCount(7)
+            table.setColumnCount(8)
             table.setHorizontalHeaderLabels(
-                ["代码", "名称", "强度", "20日动量", "通过项", "通过检查", "备注"])
+                ["代码", "名称", "周期", "强度", "20日动量", "通过项", "通过检查", "备注"])
             table.horizontalHeader().setStretchLastSection(True)
             self.sel_tables[p] = table
             self.sel_tabs.addTab(table, PERIOD_NAMES.get(p, p))
@@ -1907,11 +1945,13 @@ class MainWindow(QMainWindow):
                 p20 = f"{r.pre20:+.1%}" if r.pre20 == r.pre20 else "—"
                 table.setItem(row, 0, QTableWidgetItem(code))
                 table.setItem(row, 1, QTableWidgetItem(r.name))
-                table.setItem(row, 2, QTableWidgetItem(f"{r.strength:.0f}"))
-                table.setItem(row, 3, QTableWidgetItem(p20))
-                table.setItem(row, 4, QTableWidgetItem(f"{r.pass_count}/{r.total_checks}"))
-                table.setItem(row, 5, QTableWidgetItem(",".join(r.passed_checks)))
-                table.setItem(row, 6, QTableWidgetItem(
+                # 2026-12-12：补「周期」列（原来只有 Tab 标题带周期，导出/截图后看不出每只票属于哪个周期）
+                table.setItem(row, 2, QTableWidgetItem(PERIOD_NAMES.get(p, p)))
+                table.setItem(row, 3, QTableWidgetItem(f"{r.strength:.0f}"))
+                table.setItem(row, 4, QTableWidgetItem(p20))
+                table.setItem(row, 5, QTableWidgetItem(f"{r.pass_count}/{r.total_checks}"))
+                table.setItem(row, 6, QTableWidgetItem(",".join(r.passed_checks)))
+                table.setItem(row, 7, QTableWidgetItem(
                     "[试探仓] " + r.advice if r.is_probe else r.advice))
         self.sel_status_label.setText(" | ".join(headers) if headers else "无结果")
         self._sel_reports = reports

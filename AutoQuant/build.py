@@ -159,6 +159,39 @@ def _ensure_exe_closed(kill=False):
     return True
 
 
+def _sync_kline_assets(dist_dir):
+    """把「按票分片缓存」同步到 exe 产物（2026-12-12）。
+
+    exe 的合并持仓/做T页只读需要的几只票 + 指数，不再解析 395MB 全库
+    （8.6s/+1.5GB → 毫秒级/几 MB）。分片新鲜度按**内容指纹**判，
+    因此仓库建的分片可直接随 exe 复用（内容一致即有效）。
+
+    同步两处（都要）：
+      · `_internal/data/kline_shards` = **包内**，是首次运行的播种源；
+      · `dist/<name>/data/kline_shards` = **exe 旁持久位**，
+        这才是 `kline_store.store_path()` 旁边那个目录，运行时优先读它
+        （exe 旁 data/ 目录是持久数据位，首次运行才由 store_path() 创建）。
+    """
+    src_dir = os.path.join(HERE, "..", "data", "kline_shards")
+    if not os.path.isdir(src_dir):
+        print("  [skip] 仓库无 data/kline_shards（先跑 python -m kline.kline_store --build-shards）")
+        return
+    targets = [
+        os.path.join(HERE, dist_dir, "_internal", "data", "kline_shards"),
+        os.path.join(HERE, dist_dir, "data", "kline_shards"),
+    ]
+    for dst in targets:
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if os.path.isdir(dst):
+                shutil.rmtree(dst, ignore_errors=True)
+            shutil.copytree(src_dir, dst)
+            n = len([f for f in os.listdir(dst) if f.endswith(".pkl")])
+            print("  已同步分片缓存 %d 只 -> %s" % (n, os.path.relpath(dst, HERE)))
+        except Exception as e:  # noqa: BLE001
+            print("  [warn] 分片缓存同步失败(%s): %s" % (os.path.relpath(dst, HERE), e))
+
+
 def run(mode=1, kill=False):
     if not _ensure_exe_closed(kill=kill):
         return 2
@@ -192,6 +225,7 @@ def run(mode=1, kill=False):
             print("  [warn] pklcache 兜底复制失败: " + str(e))
     if mode == 1:
         _sync_usecases(os.path.join("dist", "AutoQuant-GUI"))
+        _sync_kline_assets(os.path.join("dist", "AutoQuant-GUI"))
         exe = os.path.join(HERE, "dist", "AutoQuant-GUI", "AutoQuant-GUI.exe")
     else:
         exe = os.path.join(HERE, "dist", "AutoQuant-GUI.exe")

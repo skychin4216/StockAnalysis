@@ -35,6 +35,54 @@ def _load(p, default):
     except Exception: return default
 
 
+def diagnose():
+    """「为什么没有可下单候选」诊断（2026-12-12，exe「预览订单」用）。
+
+    返回 {"ok": bool, "reasons": [str], "asof": str, "rows": int,
+          "allowed_periods": [...], "sent": int}
+    —— 之前 exe 弹「当前没有可下单候选」但不说原因，用户以为是 bug，
+    实际多数情况是「非交易日 / push 不是今日 / 候选里没有短线票」。
+    """
+    today = time.strftime('%Y-%m-%d')
+    reasons = []
+    push = _load(PUSH, {})
+    asof = str(push.get('asof') or '')
+    rows = ((push.get('items') or {}).get('picks') or {}).get('rows') or []
+    _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线').strip() or '短线'
+    allowed = {x.strip() for x in _periods.split(',') if x.strip()}
+    state = _load(STATE, {})
+    sent = set(state.get('sent') or []) if state.get('date') == today else set()
+    if not os.path.isfile(PUSH):
+        reasons.append("push_latest.json 不存在（PC 守护还没跑过推送）")
+    if not asof:
+        reasons.append("push_latest.json 缺 asof 字段")
+    elif asof != today:
+        reasons.append("push_latest.json 是 %s 的数据，不是今日（%s）；"
+                       "非交易日/盘后不会自动刷新为今日" % (asof, today))
+    if not rows:
+        reasons.append("push_latest.json 的 items.picks.rows 为空（本轮无候选）")
+    else:
+        hdr = ((push.get('items') or {}).get('picks') or {}).get('header') or []
+        _ci = lambda names, default: next(
+            (hdr.index(n) for n in names if n in hdr), default)
+        I_PERIOD = _ci(['周期'], 4)
+        periods = []
+        for r in rows:
+            if len(r) > I_PERIOD:
+                p = str(r[I_PERIOD]).strip()
+                periods.append({'short': '短线', 'mid': '中线', 'long': '长线'}.get(p, p))
+        hit = [p for p in periods if p in allowed]
+        if periods and not hit:
+            reasons.append("候选里没有「%s」周期的票（现有：%s）"
+                           % ("/".join(sorted(allowed)), "、".join(sorted(set(periods)))))
+        if sent and not hit:
+            reasons.append("今日已下过 %d 只同票（去重）" % len(sent))
+    if not reasons:
+        reasons.append("候选存在但都缺少有效价格（低吸档为空且 QMT 快照不新鲜）")
+    return {"ok": False, "reasons": reasons, "asof": asof, "rows": len(rows),
+            "allowed_periods": sorted(allowed), "sent": len(sent)}
+
+
 def configured_max_orders(default=5):
     """单轮最多推几笔：配置文件 > 环境变量 > 默认 5（2026-12-07）。
 

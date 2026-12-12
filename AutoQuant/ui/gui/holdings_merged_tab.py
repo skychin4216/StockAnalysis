@@ -183,7 +183,8 @@ class AccountOverviewTab(QWidget):
     def refresh(self):
         self._loaded = True
         try:
-            store = tp.load_store()
+            # 2026-12-12：按票分片读（持仓 5 只 + 指数），不再解析 400MB 全库
+            store = tp.load_store_slim(tp.needed_codes())
             rows = tp.build_rows(False, store)  # 解套侧即可拿到账户分组
         except Exception as e:  # noqa: BLE001
             # 2026-10-26：启动时会自动 refresh，失败不再弹模态框（会挡住主界面）
