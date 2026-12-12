@@ -35,6 +35,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
@@ -469,6 +470,37 @@ def save_entry(entry, write_separate=True):
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     with open(LATEST_JSON, "w", encoding="utf-8") as f:
         json.dump(entry, f, ensure_ascii=False, indent=1)
+    # 2026-12-13：按「数据截止交易日」归档一份不可变快照（用户口径：每个交易日都保留）。
+    # history.jsonl 是「每次回测一行」（同日多次会覆盖视角），latest.json 只有最新；
+    # 这里以 window.end 为键落 daily/YYYY-MM-DD.json，exe 可下拉查任意历史交易日。
+    # 同一天重复回测：保留 engine_fp 更新、更完整的那次（types 更多者优先），不丢历史。
+    try:
+        day = str((entry.get("window") or {}).get("end") or "")[:10]
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", day):
+            daily_dir = os.path.join(OUT_DIR, "daily")
+            os.makedirs(daily_dir, exist_ok=True)
+            path = os.path.join(daily_dir, day + ".json")
+            old = None
+            if os.path.isfile(path):
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        old = json.load(f)
+                except Exception:
+                    old = None
+            keep = entry
+            if old:
+                old_n = sum(1 for v in (old.get("types") or {}).values()
+                            if isinstance(v, dict) and v.get("n"))
+                new_n = sum(1 for v in (entry.get("types") or {}).values()
+                            if isinstance(v, dict) and v.get("n"))
+                if old_n > new_n or (old_n == new_n and (old.get("ts") or "") > (entry.get("ts") or "")):
+                    keep = old
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(keep, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, path)
+    except Exception as e:  # noqa: BLE001
+        print("  [warn] 按交易日归档失败（不影响主归档）: %r" % (e,))
     if write_separate:
         tag = entry["ts"][:10] + "_" + (entry.get("engine_fp") or "nofp")[:8]
         path = os.path.join(OUT_DIR, "%s.json" % tag)
@@ -502,7 +534,18 @@ def main():
                     help="只按已有 partial 复算实际持仓交易日（不重跑选股）")
     ap.add_argument("--json-out", default=None,
                     help="额外把本次结果写 JSON（供拟合脚本消费；--no-save 时仍写）")
+    ap.add_argument("--backfill-daily", action="store_true",
+                    help="从 history.jsonl 回填 daily/<交易日>.json（不重跑回测）")
     args = ap.parse_args()
+
+    if args.backfill_daily:
+        hist = load_history()
+        n = 0
+        for e in hist:
+            save_entry(e, write_separate=False)
+            n += 1
+        print("已回填 %d 条历史到 data/backtest/accuracy/daily/" % n)
+        return 0
 
     if args.no_agent:
         os.environ.setdefault("AGENT_ORDER_SCORE", "off")

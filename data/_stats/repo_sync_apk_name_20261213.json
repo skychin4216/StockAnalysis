@@ -1,0 +1,31 @@
+{
+  "title": "两仓同步/内存纪律/回溯按交易日留存/统计档案/APK名称同步（2026-12-13）",
+  "ts": "2026-12-12 22:40:18",
+  "repos": {
+    "alpha": "ece4fe59 已推（含 core）",
+    "origin": "63f63aab 已推（3158 文件，排除 core）"
+  },
+  "memory_skill": ".codebuddy/skills/kline-memory-discipline/SKILL.md",
+  "backfill_daily": {
+    "cli": "--backfill-daily",
+    "files": 7,
+    "dir": "data/backtest/accuracy/daily/"
+  },
+  "archive_page": {
+    "page": "StatsTab → 统计档案",
+    "files": 8
+  },
+  "apk_sync": {
+    "must_sync": [],
+    "recommended_done": [
+      "StockNameFix.kt: 3 个完整 secid OVERRIDES + validName() 校验",
+      "ids.xml: 补 tag_zoom_reset 既有编译 bug"
+    ],
+    "not_needed": [
+      "回测按交易日归档",
+      "统计档案8项",
+      "内存分片/原子写/申请-释放"
+    ],
+    "verify": "compileDebugKotlin BUILD SUCCESSFUL"
+  }
+}

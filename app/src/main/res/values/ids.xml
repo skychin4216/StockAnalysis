@@ -6,4 +6,6 @@
          TechChartKit 用它挂「缩放同步 apply」与「Y 轴动画」两个句柄。 -->
     <item name="tag_zoom_apply" type="id" />
     <item name="tag_y_axis_anim" type="id" />
+    <!-- 2026-12-13：TechChartKit.kt:1189 的缩放复位 tag 引用，资源定义此前漏加导致编译失败 -->
+    <item name="tag_zoom_reset" type="id" />
 </resources>
