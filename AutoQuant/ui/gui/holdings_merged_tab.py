@@ -34,6 +34,7 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
 
 from trade import trade_params as tp # noqa: E402
 from ui.paths import app_path  # noqa: E402
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 
 class PositionEditDialog(QDialog):
@@ -276,7 +277,7 @@ class AccountOverviewTab(QWidget):
 
     def _fill_stock(self, row, gi, r):
         code = str(r.get("code") or "")
-        name = str(r.get("name") or "")
+        name = resolve_name(r.get("code"), fallback=r.get("name"))
         amp = self._f(r.get("amp"))
         locked = code[-6:] in self._locked
         note = str(r.get("note") or "")
@@ -337,7 +338,7 @@ class AccountOverviewTab(QWidget):
             for r in g["rows"]:
                 if str(r.get("code") or "")[-6:] == str(
                         self.table.item(row, 0).text()).split("(")[-1].rstrip(")"):
-                    self._show_history("%s(%s)" % (r.get("name") or "", str(r.get("code"))[-6:]),
+                    self._show_history("%s(%s)" % (resolve_name(r.get("code"), fallback=r.get("name")), str(r.get("code"))[-6:]),
                                        [r.get("code")])
                     return
 
@@ -599,7 +600,7 @@ class WatchlistTab(QWidget):
         for i, r in enumerate(self.rows):
             def f(v):
                 return ("%.2f" % v) if isinstance(v, (int, float)) and v else "—"
-            cells = [r.get("code") or "", r.get("name") or "", f(r.get("price")),
+            cells = [r.get("code") or "", resolve_name(r.get("code"), fallback=r.get("name")), f(r.get("price")),
                      f(r.get("low")), f(r.get("high")),
                      ("%.2f" % r["amp_pct"]) if r.get("amp_pct") else "—",
                      r.get("advice") or "", r.get("note") or ""]

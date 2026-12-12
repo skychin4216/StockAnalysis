@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
 
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
 from ui import board_search as BS
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
@@ -129,7 +130,7 @@ class EtfTab(QWidget):
         for r in rows:
             i = table.rowCount()
             table.insertRow(i)
-            name = r.get("name") or r.get("code", "")
+            name = resolve_name(r.get("code") or "", fallback=r.get("name"))
             vals = [name, r.get("code", ""), r.get("date", ""),
                     f'{r.get("close", 0):.3f}', f'{r.get("dd60", 0):.1f}',
                     f'{r.get("rsi6", 0):.1f}']

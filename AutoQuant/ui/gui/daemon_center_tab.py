@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QGroupBox, QHBoxLayout,
                              QLabel, QLineEdit, QPlainTextEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 # smalltools 目录：gui -> ui -> AutoQuant -> StockAnalysis/smalltools
 _SMALLTOOLS_DIR = os.path.normpath(os.path.join(
@@ -159,14 +160,14 @@ class DaemonCenterTab(QWidget):
         if self.log_pick.count() != len(self._rows):
             self.log_pick.clear()
             for r in self._rows:
-                self.log_pick.addItem(r.get("name") or "?")
+                self.log_pick.addItem(resolve_name(r.get("code") or r.get("secid"), fallback=r.get("name")))
         self.table.setRowCount(len(self._rows))
         for i, r in enumerate(self._rows):
             st = r.get("state") or "stopped"
             age = r.get("log_age_min")
             hb = ("%.1f 分钟前（%s）" % (age, r.get("log_mtime") or "")
                   if isinstance(age, (int, float)) else "—")
-            cells = [r.get("name") or "?", _STATE_TEXT.get(st, st),
+            cells = [resolve_name(r.get("code") or r.get("secid"), fallback=r.get("name")), _STATE_TEXT.get(st, st),
                      str(r.get("pid") or "—"), hb, r.get("desc") or ""]
             for j, txt in enumerate(cells):
                 item = QTableWidgetItem(txt)

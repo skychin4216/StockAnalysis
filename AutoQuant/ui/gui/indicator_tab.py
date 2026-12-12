@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "smalltools"))
 if _SMALLTOOLS not in sys.path:
@@ -253,7 +254,7 @@ def compute_indicators(raw_code):
     nums = [s[1] for s in signals if s[1] is not None]
     summary = (sum(nums) / len(nums)) if nums else None
     return {
-        "name": ent.get("name") or "",
+        "name": resolve_name(bare, fallback=ent.get("name")),
         "code": bare,
         "as_of": snaps[-1].get("date", ""),
         "close": closes[-1],

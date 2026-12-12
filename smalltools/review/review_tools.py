@@ -43,6 +43,7 @@ if ROOT not in sys.path:
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from report.table_img import render_table  # noqa: E402
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 try:
     from core.trading.instrument import to_secid as _to_secid  # noqa: E402
 except ImportError:  # noqa: BLE001
@@ -545,7 +546,7 @@ def cmd_pick(days=6, push=False):
             if rn is not None:
                 to_now.append(rn)
                 if rn < worst[1]:
-                    worst = (p.get("name") or sid, rn)
+                    worst = (resolve_name(sid, fallback=p.get("name")), rn)
             # ── 5 日窗口：最高点（短线口径） + 保本判定（全周期判失败）──
             snaps = bars.snaps(sid)
             ds = [s.get("date") for s in snaps]
@@ -588,7 +589,7 @@ def cmd_pick(days=6, push=False):
             per_cnt[_k] = per_cnt.get(_k, 0) + 1
         per_txt = "/".join("%s%d" % (k, v) for k, v in
                            sorted(per_cnt.items(), key=lambda kv: kv[0]))
-        name_txt = "、".join("%s(%s)" % ((p.get("name") or p.get("secid")),
+        name_txt = "、".join("%s(%s)" % (resolve_name(p.get("secid"), fallback=p.get("name")),
                                        period_label(p.get("period")))
                              for p in picks.values())
         rows.append([
@@ -713,7 +714,7 @@ def cmd_signal(days=5, push=False, xlsx=False):
         # 2026-09-19 用户需求：1~5日记录「当日最低~最高价区间」，末列保留至今涨跌
         rngs = [bars.range_fwd(sid, d, n) for n in (1, 2, 3, 4, 5)]
         rt_now = bars.ret_fwd(sid, d, 999)
-        row = [p.get("name") or sid, sid[2:], _f2(_main_cost(snaps)),
+        row = [resolve_name(sid, fallback=p.get("name")), sid[2:], _f2(_main_cost(snaps)),
                _f1(fu.get("pe_static")), _f2(fu.get("pb")),
                _pct(fu.get("ystz")), _pct(fu.get("sjltz")), _f1(fu.get("roe")),
                _f2(fu.get("peg")), _pct1(dd), period_label(p.get("period")),

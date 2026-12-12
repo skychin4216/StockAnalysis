@@ -400,7 +400,7 @@ def tplan_section():
         adv = p.get("pos_advice") or {}
         c6 = str(secid)[-6:]
         rows.append([
-            str(p.get("name") or "").strip() or name_map.get(c6, "") or c6,
+            resolve_name(secid, fallback=p.get("name")),
             c6,
             _account_label(secid),
             str(p.get("base") or ""),
@@ -1069,6 +1069,8 @@ def _codes_to_picks(codes):
     picks = []
     # 2026-12-09：按传入顺序（dict 有序）而不是 sorted —— 档位优先级由调用方决定，
     # 排序会把「短线/中线」等强档打乱成按 secid 字典序。
+    # 2026-12-13：统一补名（原 `p.get("name") or secid` 把无 name 的票显示成代码）
+    from util.code_name import resolve_name
     for _, p in (codes or {}).items():
         if not isinstance(p, dict):
             continue
@@ -1077,7 +1079,7 @@ def _codes_to_picks(codes):
             continue
         picks.append({
             "secid": secid,
-            "name": str(p.get("name") or secid),
+            "name": resolve_name(secid, fallback=p.get("name")),
             "src": str(p.get("src") or "远程推送"),
             "period": str(p.get("period") or ""),
             "close": p.get("price") or 0,

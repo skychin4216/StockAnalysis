@@ -13,6 +13,7 @@ PC 数据来源：手机 CloudSyncManager 上传到 COS 的 phone_*.zip
 周期分组 canonicalSource 与 APK 完全同口径。
 """
 import os
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 import sys
 import json
 
@@ -182,11 +183,11 @@ class WatchlistTab(QWidget):
         self.table.setRowCount(len(rows))
         for i, r in enumerate(rows):
             if self.mode == "ai":
-                vals = [r.get("stock_code", ""), r.get("stock_name", ""),
+                vals = [r.get("stock_code", ""), resolve_name(r.get("stock_code"), fallback=r.get("stock_name")),
                         canonical_source(r.get("source", "")),
                         r.get("selected_date", ""), str(r.get("score", ""))]
             else:
-                vals = [r.get("stock_code", ""), r.get("stock_name", ""),
+                vals = [r.get("stock_code", ""), resolve_name(r.get("stock_code"), fallback=r.get("stock_name")),
                         r.get("source", ""), r.get("added_date", ""),
                         str(r.get("notes", ""))]
             for j, v in enumerate(vals):

@@ -36,13 +36,33 @@ def build(out=DEFAULT_OUT, store_path=None):
     with open(path, encoding="utf-8") as f:
         store = json.load(f)
     names = {}
+    # 2026-12-13 修裸码冲突（原 setdefault 先到先得导致 11 处错名）：
+    #   sh000001=上证指数 抢了裸码 000001 → 平安银行显示成「上证指数」；
+    #   sz000688=科创50  抢了裸码 000688 → 国城矿业显示成「科创50」；
+    #   还有 7 处存成「裸码→裸码」（300251→"300251"）等于没查。
+    # 口径：**裸码只给沪深个股（60/00/30/68 开头），指数/ETF 不占裸码**；
+    #      同裸码冲突时以个股覆盖指数（后写优先），且 name 等于码一律不写。
+    def _valid_nm(nm, code):
+        nm = str(nm or "").strip()
+        return (nm and nm != code and nm != code[-6:] and not nm.isdigit())
+
+    bare_rank = {}   # bare -> (rank, nm)  rank 越小越优先
     for code, ent in store.items():
         if not isinstance(ent, dict):
             continue
         nm = str(ent.get("name") or "").strip()
-        if nm:
-            names[code] = nm
-            names.setdefault(code[-6:], nm)
+        if not _valid_nm(nm, code):
+            continue
+        names[code] = nm
+        bare = code[-6:]
+        # 指数(sh000xxx/sz399xxx)、ETF(5/1 开头) 不占裸码
+        if code.startswith(("sh000", "sz399")) or bare[0] in ("5", "1"):
+            continue
+        rank = 0 if code.startswith(("sh60", "sz00", "sz30", "sh68")) else 1
+        if bare not in bare_rank or rank < bare_rank[bare][0]:
+            bare_rank[bare] = (rank, nm)
+    for bare, (_rank, nm) in bare_rank.items():
+        names[bare] = nm
     tmp = out + ".tmp"
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     with open(tmp, "w", encoding="utf-8") as f:

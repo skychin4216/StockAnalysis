@@ -278,7 +278,9 @@ def _holdings_block(store):
         pnl = (c / avg - 1) * 100 if avg else 0
         sig = _signals(snaps, i)
         action, why = _hold_action(ind, pnl, sig)
-        rows.append({"code": code, "name": h.get("name") or code, "qty": h.get("qty"),
+        # 2026-12-13：统一补名（原 `or code` 让无 name 的持仓显示代码）
+        from util.code_name import resolve_name
+        rows.append({"code": code, "name": resolve_name(code, fallback=h.get("name")), "qty": h.get("qty"),
                      "cost": round(avg, 3), "price": round(c, 3), "pnl": round(pnl, 2),
                      "stage": ind.get("stage"), "signals": sig, "action": action,
                      "why": why, "ind": {k: ind.get(k) for k in (
@@ -303,8 +305,10 @@ def _holdings_block(store):
             pnl = (c / avg - 1) * 100 if avg else 0
             sig = _signals(snaps, i)
             action, why = _hold_action(ind, pnl, sig)
-            bare = code[-6:]
-            rows.append({"code": code, "name": _names.get(bare) or bare,
+            # 2026-12-13：原按裸码查 _names 会命中 000001→上证指数 等 11 处冲突；
+            # 统一走 resolve_name（按完整 secid 优先、校验 name 非代码）
+            from util.code_name import resolve_name
+            rows.append({"code": code, "name": resolve_name(code, fallback=p.get("name")),
                          "qty": p.get("qty"), "cost": round(avg, 3),
                          "price": round(c, 3), "pnl": round(pnl, 2),
                          "stage": ind.get("stage"), "signals": sig,
@@ -388,7 +392,7 @@ def _ambush_block(store):
                 continue
             entry = _f(h.get("price")) or _f(snaps[i].get("close"))
             sig = _signals(snaps, i)
-            rows.append({"date": day, "code": code, "name": h.get("name") or code,
+            rows.append({"date": day, "code": code, "name": resolve_name(code, fallback=h.get("name")),
                          "entry": round(entry, 3), "signals": sig,
                          "fwd": _fwd(snaps, i, entry), "buy_count": h.get("buy_count")})
     return rows
@@ -407,7 +411,7 @@ def _auction_block(store):
         if i is None:
             continue
         entry = _f(x.get("auction_price")) or _f(snaps[i].get("close"))
-        rows.append({"code": code, "name": x.get("name") or code,
+        rows.append({"code": code, "name": resolve_name(code, fallback=x.get("name")),
                      "gap": x.get("gap_pct"), "entry": round(entry, 3),
                      "signals": _signals(snaps, i), "fwd": _fwd(snaps, i, entry)})
     return rows

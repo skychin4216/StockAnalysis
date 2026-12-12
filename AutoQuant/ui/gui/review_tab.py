@@ -13,6 +13,7 @@
 「🖼 打开图片」调系统看图，「推送企微」勾选后执行时同步推送。
 """
 import json
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 import os
 import subprocess
 import sys
@@ -347,7 +348,7 @@ class ReviewTab(QWidget):
                 c0 = str(x.get("secid") or "")
                 if not c0 or c0 in out:        # 同票取最早一次入选（成本更准）
                     continue
-                out[c0] = {"stock_code": c0, "stock_name": x.get("name") or "",
+                out[c0] = {"stock_code": c0, "stock_name": resolve_name(c0, fallback=x.get("name")),
                            "buy_price": x.get("close") or 0, "trade_date": d0,
                            "quantity": x.get("qty") or x.get("quantity") or 0,
                            "order_type": x.get("period") or "", "src": "pc_ledger"}

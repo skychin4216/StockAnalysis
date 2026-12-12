@@ -6,7 +6,7 @@
      三周期+基金 n/正确率/均收益/盈亏比/累计/回撤，并与上一次对比 Δ）
   ② 低位大阳线：`data/big_yang_scan.json`（`big_yang_low_pos.py --scan` 的当日扫描：
      涨≥7% + 量比<1.8 + pos60≤-15% = 历史胜率最高档）
-  ③ 中线选股回测：`data/_stats/mid_select_bt.json`（`mid_select_bt.py` 的产物：
+  ③ 中线选股回测：`data/stats/mid_select_bt.json`（`mid_select_bt.py` 的产物：
      按大盘牛/震荡/熊/崩跌分组，对比五种中线选股思路的 f20 胜率与均收益）
 """
 import json
@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QHeaderView, QLabel,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _UP = QColor("#C62828")
 _DN = QColor("#1B7A3D")
@@ -70,6 +71,18 @@ class StatsTab(QWidget):
         top.addWidget(self.bt_run)
         v.addLayout(top)
 
+        # 2026-12-13：三周期+基金「最新基线摘要」——history.jsonl 流水表看趋势，
+        # 这里一眼看清当前基线（用户要「回溯数据显示到 exe 上」）。
+        s = QHBoxLayout()
+        s.addWidget(QLabel("最新基线"))
+        self.bt_summary = QTableWidget(0, 8)
+        self.bt_summary.setHorizontalHeaderLabels(
+            ["类型", "n", "正确率", "均收益", "盈亏比", "累计", "回撤", "均持日"])
+        self.bt_summary.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.bt_summary.setMaximumHeight(110)
+        s.addWidget(self.bt_summary, 1)
+        v.addLayout(s)
+
         self.bt_table = QTableWidget(0, 11)
         self.bt_table.setHorizontalHeaderLabels(
             ["时间", "来源", "窗口", "类型", "n", "正确率", "Δ上次",
@@ -77,6 +90,28 @@ class StatsTab(QWidget):
         self.bt_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.bt_table.horizontalHeader().setStretchLastSection(True)
         v.addWidget(self.bt_table, 3)
+
+        # 持仓天数分布（holding_days_*.json）——折叠区，不占首屏
+        try:
+            from PyQt5.QtWidgets import QToolButton
+            self.hd_toggle = QToolButton()
+            self.hd_toggle.setText("▸ 持仓天数分布 / 离场原因")
+            self.hd_toggle.setCheckable(True)
+            self.hd_toggle.setStyleSheet("border:none; color:#555; text-align:left;")
+            v.addWidget(self.hd_toggle)
+            self.hd_panel = QWidget()
+            hd = QVBoxLayout(self.hd_panel)
+            hd.setContentsMargins(0, 0, 0, 0)
+            self.hd_table = QTableWidget(0, 7)
+            self.hd_table.setHorizontalHeaderLabels(
+                ["类型", "n", "均持日", "中位", "P90", "最长", "离场原因"])
+            self.hd_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+            hd.addWidget(self.hd_table)
+            self.hd_toggle.toggled.connect(self.hd_panel.setVisible)
+            self.hd_panel.setVisible(False)
+            v.addWidget(self.hd_panel)
+        except Exception:
+            self.hd_panel = None
 
         self.bt_log = QPlainTextEdit()
         f = QFont("Consolas")
@@ -138,6 +173,55 @@ class StatsTab(QWidget):
                 if c == 1 and str(v) != "usecase":
                     it.setForeground(QColor("#888"))
                 self.bt_table.setItem(i, c, it)
+        # 2026-12-13：读 latest.json 填「最新基线摘要」（三周期 + 基金）
+        latest = {}
+        lp = os.path.join(self.data or "", "backtest", "accuracy", "latest.json")
+        if os.path.isfile(lp):
+            try:
+                with open(lp, encoding="utf-8") as f:
+                    latest = json.load(f) or {}
+            except Exception:
+                latest = {}
+        self.bt_summary.setRowCount(0)
+        for t, s in (latest.get("types") or {}).items():
+            if not isinstance(s, dict):
+                continue
+            i = self.bt_summary.rowCount()
+            self.bt_summary.insertRow(i)
+            vals = [t, s.get("n"), s.get("wr"), s.get("avg"), s.get("pf"),
+                    s.get("cum"), s.get("mdd"), s.get("avg_days")]
+            for c, val in enumerate(vals):
+                txt = "" if val is None else str(val)
+                it = QTableWidgetItem(txt)
+                it.setTextAlignment(Qt.AlignCenter)
+                if c in (2, 3, 5, 6):
+                    x = _num(val)
+                    if x is not None:
+                        it.setForeground(_UP if x > 0 else (_DN if x < 0 else QColor("#333")))
+                self.bt_summary.setItem(i, c, it)
+        # 持仓天数（最新一份 holding_days_*.json）
+        if getattr(self, "hd_table", None) is not None:
+            self.hd_table.setRowCount(0)
+            acc = os.path.join(self.data or "", "backtest", "accuracy")
+            hds = sorted([x for x in os.listdir(acc) if x.startswith("holding_days_")
+                          and x.endswith(".json")]) if os.path.isdir(acc) else []
+            if hds:
+                try:
+                    hd_doc = json.load(open(os.path.join(acc, hds[-1]), encoding="utf-8"))
+                    for t, s in (hd_doc.get("by_type") or {}).items():
+                        i = self.hd_table.rowCount()
+                        self.hd_table.insertRow(i)
+                        reasons = s.get("reasons") or {}
+                        why = ", ".join("%s:%s" % (k, v) for k, v in
+                                        sorted(reasons.items(), key=lambda kv: -kv[1])[:3])
+                        vals = [t, s.get("n"), s.get("avg"), s.get("median"),
+                                s.get("p90"), s.get("max"), why]
+                        for c, val in enumerate(vals):
+                            self.hd_table.setItem(i, c, QTableWidgetItem(
+                                "" if val is None else str(val)))
+                except Exception:
+                    pass
+
         last = entries[-1] if entries else {}
         self.bt_status.setText("共 %d 次回测记录 · 最近 %s（%s）· 引擎 %s"
                                % (len(entries), (last.get("ts") or "")[:16],
@@ -285,7 +369,7 @@ class StatsTab(QWidget):
         v.setContentsMargins(4, 4, 4, 4)
 
         top = QHBoxLayout()
-        self.mid_status = QLabel("读 data/_stats/mid_select_bt.json")
+        self.mid_status = QLabel("读 data/stats/mid_select_bt.json")
         self.mid_status.setStyleSheet("color:#666;")
         top.addWidget(self.mid_status, 1)
         top.addWidget(QLabel("步长"))
@@ -441,7 +525,7 @@ class StatsTab(QWidget):
                                                         (s.get("pf") or 0) - 1))
 
         self.mid_status.setText(
-            "产物 data/_stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s"
+            "产物 data/stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s"
             % (obj.get("anchors") or 0, obj.get("k") or 0,
                "含分状态汇总" if by_state else "旧产物无分状态（点「▶ 跑回测」重出）"))
 
@@ -612,7 +696,7 @@ class StatsTab(QWidget):
             if not cost:
                 miss += 1
             note = "多账户持有" if cnt.get(c6, 0) > 1 else ""
-            vals = [c6, h.get("name") or "", h.get("account") or "", qty, can, mode,
+            vals = [c6, resolve_name(c6, fallback=h.get("name")), h.get("account") or "", qty, can, mode,
                     ("%.3f" % cost) if cost else "—",
                     "是" if (h.get("cost_missing") or not cost) else "否", note]
             for c, val in enumerate(vals):

@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (
 
 from ui.gui import py_runner
 from ui.gui.gui_kit import DARK, table
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "smalltools"))
@@ -181,7 +182,7 @@ class AuctionPatrolTab(QWidget):
             fwd = ld.get("fwd") or {}
             days = [fwd.get("d%d" % k) or {} for k in range(1, 6)]
             vals = [
-                str(i + 1), ld.get("name") or "", str(ld.get("code") or "")[-6:],
+                str(i + 1), resolve_name(ld.get("code"), fallback=ld.get("name")), str(ld.get("code") or "")[-6:],
                 _pct(_num(ld.get("gap_pct"))), ("%.2f" % _num(ld.get("auction_price"))
                                                if _num(ld.get("auction_price")) else "—"),
                 ld.get("sector") or "—", ld.get("source") or "—",

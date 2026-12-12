@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QHeaderView, QLabel,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _TYPES = ["短线", "中线", "长线", "基金"]
 
@@ -183,7 +184,7 @@ class RefreshTab(QWidget):
         rows = []
         for t, picks in (obj.get("types") or {}).items():
             for p in picks or []:
-                rows.append((t, p.get("code") or "", p.get("name") or "",
+                rows.append((t, p.get("code") or "", resolve_name(p.get("code"), fallback=p.get("name")),
                              p.get("score"), p.get("price"), p.get("reason") or ""))
         self.table.setRowCount(0)
         for r in rows:

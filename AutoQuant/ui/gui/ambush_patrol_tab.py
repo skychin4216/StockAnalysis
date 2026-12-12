@@ -27,6 +27,7 @@ from PyQt5.QtWidgets import (
 
 from ui.gui import py_runner
 from ui.gui.gui_kit import DARK, table
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "smalltools"))
@@ -192,7 +193,7 @@ class AmbushPatrolTab(QWidget):
                 if h.get("six_ok"):
                     tags.append("六维")
                 rows.append({
-                    "name": h.get("name") or "", "code": str(h.get("code") or "")[-6:],
+                    "name": resolve_name(h.get("code"), fallback=h.get("name")), "code": str(h.get("code") or "")[-6:],
                     "price": last, "sig_price": (dn or {}).get("base"),
                     "gain": h.get("signal_gain_pct"), "buy": int(h.get("buy_count") or 0),
                     "trend": h.get("trend_label") or "—", "six": "/".join(tags) or "—",
@@ -216,7 +217,7 @@ class AmbushPatrolTab(QWidget):
             gain = None
             if len(snaps) >= 2 and _f(snaps[-2].get("close")) > 0:
                 gain = round((price / _f(snaps[-2].get("close")) - 1.0) * 100, 2)
-            rows.append([w.get("name") or "", str(w.get("code") or "")[-6:],
+            rows.append([resolve_name(w.get("code"), fallback=w.get("name")), str(w.get("code") or "")[-6:],
                          ("%.2f" % price) if price else "—", _pct(gain),
                          (w.get("bench") or "").replace("本机无日线·可补数", "本机无日线（下拉可补）")])
         return rows

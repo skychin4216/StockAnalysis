@@ -25,6 +25,7 @@ from PyQt5.QtWidgets import (QCheckBox, QFrame, QHBoxLayout,
                              QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
                              QButtonGroup, QDialog, QStackedWidget, QTextBrowser)
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 # ── 委托单前向巡诊（2026-12-09）：D+1~D+5 最高盈利 / 1分钟维持 / 盈亏比 ──
 _KL_CACHE = {"key": None, "store": None, "ts": 0.0}
@@ -169,7 +170,7 @@ def _patrol_rows():
                 subject = ('可转债T+0' if tag.startswith('CB|') else
                            '远程命令' if 'FORCE' in tag else
                            '做T' if 'T_' in tag or '做T' in tag else '选股')
-                out.append([when[:10], code[-6:], o.get('name') or code[-6:],
+                out.append([when[:10], code[-6:], resolve_name(code, fallback=o.get('name')),
                             subject, ('%.3f' % px) if px else '—'] + stats)
     except Exception:  # noqa: BLE001
         return out
@@ -762,7 +763,7 @@ class QmtMonitorTab(QWidget):
                 QMessageBox.information(self, "预览订单", txt)
                 return
             lines = ["%s %s  %s %d股 @ %.2f"
-                     % (o.get('code'), o.get('name') or '', o.get('side'), o.get('qty'), o.get('price'))
+                     % (o.get('code'), resolve_name(o.get('code'), fallback=o.get('name')), o.get('side'), o.get('qty'), o.get('price'))
                      for o in rows]
             QMessageBox.information(self, "预览订单（未写盘、未下单）",
                                     "共 %d 笔：\n\n%s" % (len(rows), "\n".join(lines)))
@@ -904,7 +905,7 @@ class QmtMonitorTab(QWidget):
 
         self._fill_table(
             self.fill_tbl,
-            [[f['time'], f['code'] or '—', f.get('name') or '—', f['side'],
+            [[f['time'], f['code'] or '—', resolve_name(f.get('code'), fallback=f.get('name'), strict=False), f['side'],
               ('%.3f' % f['price']) if f['price'] else '—',
               f['qty'] or '', f.get('source') or '—']
              for f in reversed(deals)],
@@ -923,7 +924,7 @@ class QmtMonitorTab(QWidget):
 
         self._fill_table(
             self.receipt_tbl,
-            [[f['time'], f['code'] or '—', f.get('name') or '—',
+            [[f['time'], f['code'] or '—', resolve_name(f.get('code'), fallback=f.get('name'), strict=False),
               f.get('status_cn') or f['status'], f['side'],
               ('%.3f' % f['price']) if f['price'] else '—',
               f['qty'] or '', f['reason'], f.get('source') or '—']
