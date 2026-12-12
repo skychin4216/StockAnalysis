@@ -5,8 +5,8 @@
     <!-- Bottom Navigation -->
     <string name="nav_chat">Chat</string>
     <string name="nav_agent">Agent</string>
-    <string name="nav_stock">Stocks</string>
-    <string name="nav_strategy">Quant Picks</string>
+    <string name="nav_stock">StockPool</string>
+    <string name="nav_strategy">Workbench</string>
     <string name="nav_mine">Me</string>
 
     <!-- AI Chat -->
@@ -43,6 +43,8 @@
     <string name="tab_short">Short</string>
     <string name="tab_mid">Mid</string>
     <string name="tab_long">Long</string>
+    <string name="tab_etf">ETF</string>
+    <string name="tab_fund">Fund</string>
     <string name="tab_real">Real</string>
     <string name="tab_stock_picking">Quant</string>
     <string name="tab_strategy">Strategy</string>

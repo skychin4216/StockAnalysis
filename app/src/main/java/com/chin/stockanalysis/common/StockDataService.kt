@@ -16,6 +16,21 @@ import kotlinx.coroutines.withContext
  */
 object StockDataService {
 
+    /** 代码归一：600519 → sh600519（与 daily_snapshot / 实时行情键一致，避免价格查不到） */
+    private fun normalizeCode(raw: String): String {
+        val c = raw.trim()
+        if (c.length > 6 && (c.startsWith("sh") || c.startsWith("sz") || c.startsWith("bj"))) return c
+        if (c.length == 6 && c.all { it.isDigit() }) {
+            return when (c[0]) {
+                '6', '9' -> "sh$c"
+                '0', '3' -> "sz$c"
+                '4', '8' -> "bj$c"
+                else -> "sh$c"
+            }
+        }
+        return c
+    }
+
     /**
      * 批量填充股票显示数据
      * @param context Context
@@ -35,7 +50,13 @@ object StockDataService {
         val availableDates = try { db.dailySnapshotDao().getAvailableDates(5) } catch (_: Exception) { emptyList() }
         val targetDate = availableDates.filter { it <= today }.maxOrNull() ?: today
         val snaps = try { db.dailySnapshotDao().getByDate(targetDate) } catch (_: Exception) { emptyList() }
-        val snapMap = snaps.associateBy { it.code }.toMutableMap()
+        val snapMap = snaps.associateBy { normalizeCode(it.code) }.toMutableMap()
+
+        // ── 1b. ATR14%（2026-11-08，取代原「最高/最低」两列，做T 的振幅尺度）──
+        // 一次取最近 20 个交易日的全市场快照，本地算 TR 均值 / 现价，比逐只查询省上百次 IO。
+        val atrMap = try {
+            buildAtrMap(db.dailySnapshotDao().getRecentDays(20))
+        } catch (_: Exception) { emptyMap() }
 
         // ── 2. 从 stock_basics 获取名称 ──
         val basicsMap = try {
@@ -51,9 +72,10 @@ object StockDataService {
         }
         // 对于本地快照缺失的股票，用 API 数据补充
         rtMap.forEach { (code, rt) ->
-            if (snapMap[code] == null) {
-                snapMap[code] = com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity(
-                    code = rt.code, name = rt.name, date = today,
+            val nk = normalizeCode(code)
+            if (snapMap[nk] == null) {
+                snapMap[nk] = com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity(
+                    code = nk, name = rt.name, date = today,
                     open = rt.open, close = rt.price,
                     high = rt.high, low = rt.low,
                     volume = rt.volume, amount = rt.amount,
@@ -77,19 +99,24 @@ object StockDataService {
 
         // ── 5. 构建结果（API 数据优先用于填充 PE/市值/换手率） ──
         codes.map { code ->
-            val snap = snapMap[code]
-            val basic = basicsMap[code]
-            val rt = rtMap[code]
-            val (sector, subSector) = sectorCache[code] ?: ("其他" to "")
+            val key = normalizeCode(code)
+            // 离线兜底：目标日无快照时，取该股票任意最近一日快照（避免长假/非交易日整列空白）
+            val snap = snapMap[key] ?: try { db.dailySnapshotDao().getByCode(key, 1).firstOrNull() } catch (_: Exception) { null }
+            val basic = basicsMap[key]
+            val rt = rtMap[key]
+            val (sector, subSector) = sectorCache[key] ?: ("其他" to "")
 
             // 名称优先级：snap.name > basic.name > rt.name > code
-            val name = snap?.name?.takeIf { it.isNotBlank() && it != code }
+            // 2026-12-02：统一过 StockNameFix，否则快照/DB 的旧名会盖掉纠错
+            // （sz000831 实为「中国稀土」，旧数据写「北方稀土」→ 与 sh600111 重名）
+            val rawName = snap?.name?.takeIf { it.isNotBlank() && it != code }
                 ?: basic?.name?.takeIf { it.isNotBlank() }
                 ?: rt?.name?.takeIf { it.isNotBlank() }
                 ?: code
+            val name = com.chin.stockanalysis.util.StockNameFix.nameOf(code, rawName)
 
             StockTableHelper.StockDisplayItem(
-                code = code,
+                code = key,
                 name = name,
                 sector = sector,
                 subSector = subSector,
@@ -99,11 +126,12 @@ object StockDataService {
                 turnoverRate = rt?.turnoverRate ?: snap?.turnoverRate ?: 0.0,
                 marketCap = { val cap = rt?.marketCap ?: 0.0; if (cap > 0) cap / 1_0000_0000.0 else 0.0 }(),
                 changeAmount = rt?.changeAmount ?: if (snap != null) (snap.close - snap.open) else 0.0,
-                high = rt?.high ?: 0.0,
-                low = rt?.low ?: 0.0,
+                high = rt?.high ?: snap?.high ?: 0.0,
+                low = rt?.low ?: snap?.low ?: 0.0,
                 volume = rt?.volume ?: snap?.volume ?: 0,
-                amount = rt?.amount ?: 0.0,
+                amount = rt?.amount ?: snap?.amount ?: 0.0,
                 pb = rt?.pb ?: 0.0,
+                atrPct = atrMap[key] ?: 0.0,
                 hasSnapshot = snap != null || rt != null,
                 source = "",
                 score = 0
@@ -112,6 +140,32 @@ object StockDataService {
     }
 
     // ── 辅助 ──
+
+    /**
+     * ATR14%：按 code 分组，TR = max(H-L, |H-前收|, |L-前收|)，取最近 14 根均值 / 最新收盘 ×100。
+     * 历史不足 2 根的票直接缺席（保持 0，表格显示 "-"）。
+     */
+    private fun buildAtrMap(
+        rows: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>
+    ): Map<String, Double> {
+        if (rows.isEmpty()) return emptyMap()
+        val out = HashMap<String, Double>()
+        rows.groupBy { normalizeCode(it.code) }.forEach { (code, list) ->
+            val bars = list.filter { it.close > 0 && it.high > 0 && it.low > 0 }.sortedBy { it.date }
+            if (bars.size < 2) return@forEach
+            val trs = ArrayList<Double>(bars.size - 1)
+            for (i in 1 until bars.size) {
+                val b = bars[i]
+                val pc = bars[i - 1].close
+                trs.add(maxOf(b.high - b.low, kotlin.math.abs(b.high - pc), kotlin.math.abs(b.low - pc)))
+            }
+            val use = if (trs.size >= 14) trs.takeLast(14) else trs
+            val atr = use.average()
+            val last = bars.last().close
+            if (atr > 0 && last > 0) out[code] = atr / last * 100.0
+        }
+        return out
+    }
 
     /**
      * 查找股票所属板块（三级 fallback）

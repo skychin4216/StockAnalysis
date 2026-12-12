@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  四相五层 · 短线·上升期（2026-11-01）
+
+  **结构就是 5 个层文件**，本文件只声明「哪个周期 + 哪种行情」：
+    period -> _phase_core.PERIOD_TUNE 档位（截断数 / 追高阈值 / 经验因子强度）
+    stake  -> 仓位上限与止损档（留空 = 用 A 相实测 regime）
+
+  要加/换/删算法：改对应那一层的 pipeline XML，不要动这个文件。
+  层与层的输入输出见各层文件头部注释。
+-->
+<usecase id="phase_short_bullish" name="四相·短线·上升期" category="picking">
+  <description>四相五层（短线·上升期）：A 先验 -> B 粗筛 -> C 打分 -> D 否决 -> E 执行。</description>
+  <steps>
+    <pipeline ref="usecases/phase_a_prior_pipeline.xml" name="A相·先验" />
+    <pipeline ref="usecases/phase_b_screen_pipeline.xml" name="B相·粗筛" />
+    <pipeline ref="usecases/phase_c_score_pipeline.xml" name="C相·打分" />
+    <pipeline ref="usecases/phase_d_veto_pipeline.xml" name="D相·否决" />
+    <pipeline ref="usecases/phase_e_exec_pipeline.xml" name="E相·执行" />
+  </steps>
+  <config>
+    <param name="period" value="short" />
+    <param name="stake" value="bullish" />
+    <param name="orderType" value="ShortTermQuant" />
+    <param name="maxHoldings" value="1" />
+    <param name="maxStocksPerStrategy" value="15" />
+    <param name="holdingPeriod" value="short" />
+    <param name="positionCap" value="0.15" />
+    <param name="stopLossPct" value="-1.5" />
+    <param name="takeProfitPct" value="1.5" />
+  </config>
+</usecase>

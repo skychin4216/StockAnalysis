@@ -1,0 +1,36 @@
+{
+ "ts": "2026-11-30T01:11:36",
+ "source": "usecase",
+ "engine_fp": "7c7e8875d5ccce2a",
+ "window": {
+  "start": "2008-01-01",
+  "end": "2026-11-27",
+  "step": 4,
+  "anchor": "month"
+ },
+ "anchors": 57,
+ "with_common": false,
+ "agent_score": "off",
+ "fund_rule": "中线",
+ "fund_signal": "base",
+ "types": {
+  "短线": {
+   "n": 0
+  },
+  "中线": {
+   "n": 45,
+   "wr": 68.9,
+   "avg": 3.89,
+   "pf": 2.99,
+   "cum": 175.13,
+   "mdd": -23.41
+  },
+  "长线": {
+   "n": 0
+  },
+  "基金": {
+   "n": 0
+  }
+ },
+ "elapsed_s": 19.1
+}

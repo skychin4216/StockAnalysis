@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  豆包风格 对话列表页（app2）
-  顶部工具栏：⬜ | 对话 | 🔍 ✏️
-  列表：彩色头像 + 标题 + 摘要
+  对话历史列表（2026-11-08 重设计）
+
+  变更点：
+  - 删掉左上那枚系统 ic_dialog_alert（就是那颗「⚠ 感叹号」），换成轻量 ✕ 关闭
+  - 搜索 / 新建 不再用系统 ic_menu_search、ic_input_add 线框图标，
+    改成与「雷达」二级页一致的胶囊按钮：🔍 实心蓝块白字，＋ 浅灰块深灰字
+  - 标题左对齐（原来是居中，两侧图标把它挤在中间显得空）
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -13,57 +17,66 @@
     <!-- 顶部标题栏 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="48dp"
         android:background="#FFFFFF"
-        android:elevation="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingEnd="8dp"
-        android:paddingStart="12dp">
+        android:paddingStart="6dp">
 
-        <!-- 左侧：展开/切换图标 -->
-        <ImageButton
-            android:id="@+id/btnExpand"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="展开"
-            android:padding="8dp"
-            android:src="@android:drawable/ic_dialog_alert"
-            android:tint="#444444" />
-
-        <!-- 标题"对话" -->
+        <!-- 关闭（原来这里是 @android:drawable/ic_dialog_alert = ⚠ 感叹号） -->
         <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:id="@+id/btnExpand"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:contentDescription="关闭"
             android:gravity="center"
-            android:text="对话"
+            android:text="✕"
+            android:textColor="#90A4AE"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:text="历史对话"
             android:textColor="#111111"
-            android:textSize="18sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
-        <!-- 🔍 搜索 -->
-        <ImageButton
-            android:id="@+id/btnSearch"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="搜索"
-            android:padding="8dp"
-            android:src="@android:drawable/ic_menu_search"
-            android:tint="#444444" />
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
-        <!-- ✏️ 新建对话 -->
-        <ImageButton
+        <!-- 🔍 搜索（雷达同款：实心蓝胶囊 + 白字） -->
+        <TextView
+            android:id="@+id/btnSearch"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:background="@drawable/bg_pill_blue"
+            android:gravity="center"
+            android:minWidth="36dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="🔍"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+
+        <!-- ＋ 新建对话（浅灰胶囊） -->
+        <TextView
             android:id="@+id/btnNewChat"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="新建对话"
-            android:padding="8dp"
-            android:src="@android:drawable/ic_input_add"
-            android:tint="#444444" />
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_pill_gray"
+            android:gravity="center"
+            android:minWidth="36dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="＋"
+            android:textColor="#546E7A"
+            android:textSize="15sp" />
 
     </LinearLayout>
 

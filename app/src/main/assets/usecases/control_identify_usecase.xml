@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<usecase id="control_identify" version="1.0" env="all" name="控盘识别(四周期+ETF全行业+ETFtop5并集)" category="分析类">
+    <description>对四周期/三周期 prepared + DAG groups + ETF全行业/ETFtop5 选股并集逐只标注控盘性质（游资主导 / 单主力控盘 / 多机构·多主力共持 / 无控盘），输出 controlHits 供下游 generate_orders 加减分，不拦截。详见 docs/选股思路/如何识别高控盘.md。</description>
+    <steps>
+        <pipeline ref="usecases/control_identify_pipeline.xml" name="control_identify_dag"/>
+    </steps>
+    <config>
+        <param name="orderType" value="ControlIdentify"/>
+        <param name="maxHoldings" value="0"/>
+    </config>
+</usecase>

@@ -1,0 +1,5 @@
+# 行情数据源依赖
+-r requirements.txt
+akshare>=1.10.0
+tushare>=1.2.89
+yfinance>=0.2.31

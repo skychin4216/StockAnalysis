@@ -39,24 +39,13 @@ class StockAnalysisAgent(context: Context) : AgentBase(
         /**
          * 正规化股票代码：603986 → sh603986
          * Sina API、Tencent API、DB 都需要前缀格式
+         *
+         * 2026-11-19：委托单一事实源 SecurityCodeResolver（与 PC instrument 同口径）。
+         * 需要带 name 消歧时（如 000001+"上证指数"→sh000001），调用方直接用
+         * SecurityCodeResolver.fullCode(code, name)。
          */
-        fun normalizeStockCode(code: String): String {
-            val trimmed = code.trim()
-            // 已有前缀的格式直接返回
-            if (trimmed.length > 6 && (trimmed.startsWith("sh") || trimmed.startsWith("sz") || trimmed.startsWith("bj"))) {
-                return trimmed
-            }
-            // 6位纯数字代码，根据首字添加对应前缀
-            if (trimmed.length == 6 && trimmed.all { it.isDigit() }) {
-                return when (trimmed[0]) {
-                    '6', '9' -> "sh$trimmed"
-                    '0', '3' -> "sz$trimmed"
-                    '4', '8' -> "bj$trimmed"
-                    else -> "sh$trimmed" // fallback
-                }
-            }
-            return trimmed
-        }
+        fun normalizeStockCode(code: String): String =
+            com.chin.stockanalysis.util.SecurityCodeResolver.normalizeStockCode(code)
     }
 
     init {
@@ -130,7 +119,8 @@ class StockAnalysisAgent(context: Context) : AgentBase(
     suspend fun analyze(
         stockCode: String,
         stockName: String? = null,
-        onProgress: ((String) -> Unit)? = null
+        onProgress: ((String) -> Unit)? = null,
+        quantContext: String = ""
     ): StockAnalysisResult {
         val normalizedCode = normalizeStockCode(stockCode)
         onProgress?.invoke("🔍 正在收集 ${stockName ?: normalizedCode} 数据...")
@@ -163,7 +153,11 @@ class StockAnalysisAgent(context: Context) : AgentBase(
         } catch (_: Exception) { "" }
 
         val promptData = buildAnalysisPrompt(data, resolvedName, marketReportStr)
-        val systemPrompt = buildSystemPrompt() + "\n\n## 待分析股票数据\n\n" + promptData
+        val quantSection = if (quantContext.isNotBlank()) {
+            "\n\n## 量化闭环结论（来自深度 DAG，请结合研判，不要与下方数据矛盾）\n" +
+            quantContext.take(4000)
+        } else ""
+        val systemPrompt = buildSystemPrompt() + "\n\n## 待分析股票数据\n\n" + promptData + quantSection
         val prompt = "请分析股票 $resolvedName（$normalizedCode），严格按上方 JSON 格式输出。"
 
         // Step 3: 单次 LLM 调用，60s 超时

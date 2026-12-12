@@ -1,0 +1,174 @@
+# -*- coding: utf-8 -*-
+"""四周期刷新（exe 为主 · 2026-10-26 新增）
+
+等价 APK「我的工作台 → 选股 → ⟳ 刷新」：用**生产同一份** XML usecase 跑
+短线 / 中线 / 长线 / 基金 四条链，输出各自命中票，供 exe 的「⚡ 四周期刷新」页实时展示。
+
+    python smalltools/workbench/quad_refresh.py                    # 全部四页
+    python smalltools/workbench/quad_refresh.py --types 短线,中线   # 只跑部分
+    python smalltools/workbench/quad_refresh.py --asof 2026-10-23  # 指定锚点（默认=最新交易日）
+    python smalltools/workbench/quad_refresh.py --common           # 先跑 common 公共研判再播种（慢，但最贴生产）
+
+输出：
+  · 控制台实时进度（exe 用 QProcess 读）
+  · `data/quad_refresh/<asof>.json`：{asof, state, engine_fp, types: {类型: [命中票]}}
+"""
+import argparse
+import datetime
+import io
+import json
+import os
+import sys
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
+import time
+
+ROOT = os.path.dirname(HERE)
+USECASES = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
+for _p in (HERE, USECASES):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+OUT_DIR = os.path.join(ROOT, "data", "quad_refresh")
+INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
+
+# (类型, usecase id, period 参数) —— 与 APK PeriodTabAdapter 页序一致
+PERIODS = [
+    ("短线", "short_term_period", "short"),
+    ("中线", "mid_term_period", "mid"),
+    ("长线", "phase_long_oscillation", "long"),
+    ("基金", "etf_five_condition", "mid"),
+]
+
+
+def dir_of(state):
+    return "BEARISH" if state in ("CRASH", "CRSH", "BEARISH") else str(state)
+
+
+def fund_picks(stages, signal="base"):
+    """基金 usecase 没有 generate_orders 节点：取 n_pure_screen.rows 的 baseBuy（t=tBuy）。"""
+    ps = (stages or {}).get("n_pure_screen") or {}
+    rows = ps.get("rows") or []
+    flag = "tBuy" if signal == "t" else "baseBuy"
+    return [{"code": r.get("code"), "name": r.get("name")} for r in rows if r.get(flag)]
+
+
+def order_row(o):
+    code = o.get("secid") or o.get("code") or ""
+    return {
+        "code": code,
+        "name": o.get("name") or "",
+        "score": o.get("score"),
+        "price": o.get("price"),
+        "reason": o.get("reason") or "",
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--types", default="", help="逗号子集，如 短线,中线,长线,基金")
+    ap.add_argument("--asof", default=None, help="锚点交易日（默认=最新）")
+    ap.add_argument("--common", action="store_true", help="先跑 common 公共研判再播种")
+    ap.add_argument("--fund-signal", default="base", choices=["base", "t"])
+    ap.add_argument("--no-save", action="store_true")
+    args = ap.parse_args()
+
+    if not os.environ.get("AGENT_ORDER_SCORE"):
+        os.environ["AGENT_ORDER_SCORE"] = "off"      # 回测/刷新不需要 LLM 排序，省时
+    if not os.environ.get("AGENT_SCORE_LLM"):
+        os.environ["AGENT_SCORE_LLM"] = "false"
+
+    types = [t for t in (args.types.split(",") if args.types else []) if t]
+    t_all = time.time()
+
+    from kline.kline_store import load_store
+    from bt.regime.full_cycle_backtest import market_state
+    import usecase_pipeline as up
+    from usecase_pipeline import UseCaseRunner
+
+    cache = load_store()
+    all_dates = sorted({s["date"] for e in cache.values() for s in e.get("snaps", [])})
+    date_to_idx = {d: i for i, d in enumerate(all_dates)}
+    asof = args.asof or all_dates[-1]
+    if asof not in date_to_idx:
+        cands = [d for d in all_dates if d <= asof]
+        asof = cands[-1] if cands else all_dates[-1]
+
+    a_cache = {}
+    for code, ent in cache.items():
+        snaps = [s for s in (ent.get("snaps") or []) if s["date"] <= asof]
+        if len(snaps) >= 20:
+            a_cache[code] = {"name": ent.get("name") or code, "snaps": snaps}
+
+    idx_snaps = {s: cache.get(s, {}).get("snaps", []) for s in INDEXES}
+    idx_snaps = {k: v for k, v in idx_snaps.items() if v}
+    state = market_state(idx_snaps, asof, all_dates, date_to_idx)
+    fp = ""
+    try:
+        fp = up.engine_fingerprint()
+    except Exception:  # noqa: BLE001
+        pass
+
+    print("四周期刷新 | 池=%d | 锚点=%s | 大盘=%s | 引擎=%s"
+          % (len(a_cache), asof, state, fp), flush=True)
+
+    seed = {"n_market_direction": {"direction": dir_of(state), "state": state}}
+    if args.common:
+        print("[1/5] 公共研判 common …", flush=True)
+        t0 = time.time()
+        try:
+            res = UseCaseRunner("common", cache=a_cache, asof=asof, period="short").run(
+                with_stages=True)
+            cs = {k: v for k, v in (res.get("stages") or {}).items() if v is not None}
+            if cs:
+                seed = cs
+                seed.setdefault("n_market_direction",
+                                {"direction": dir_of(state), "state": state})
+            print("  common 完成 %.1fs（stage=%d）" % (time.time() - t0, len(cs)), flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("  ⚠ common 失败，回退逐页完整流程: %s" % str(e)[:120], flush=True)
+
+    out = {"asof": asof, "state": state, "engine_fp": fp,
+           "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
+           "types": {}}
+    for i, (name, uc, period) in enumerate(PERIODS, 1):
+        if types and name not in types:
+            continue
+        print("[%d/4] %s（%s）执行中 …" % (i, name, uc), flush=True)
+        t0 = time.time()
+        try:
+            r = UseCaseRunner(uc, cache=a_cache, asof=asof, period=period,
+                              seed_stage_outputs=seed).run(with_stages=(name == "基金"))
+            if name == "基金":
+                picks = fund_picks(r.get("stages") or {}, args.fund_signal)
+            else:
+                picks = [order_row(o) for o in (r.get("orders") or [])]
+        except Exception as e:  # noqa: BLE001
+            picks = []
+            print("  ⚠ %s 失败: %s" % (name, str(e)[:150]), flush=True)
+        out["types"][name] = picks
+        dt = time.time() - t0
+        if picks:
+            print("  ✓ %s %.1fs → %d 只: %s" % (
+                name, dt, len(picks),
+                "、".join("%s %s" % (p.get("name") or "", p.get("code") or "") for p in picks[:8])),
+                flush=True)
+        else:
+            print("  ○ %s %.1fs → 0 只（闸门全拦或无候选）" % (name, dt), flush=True)
+
+    total = time.time() - t_all
+    out["elapsed_s"] = round(total, 1)
+    print("全部完成 %.1fs" % total, flush=True)
+
+    if not args.no_save:
+        os.makedirs(OUT_DIR, exist_ok=True)
+        path = os.path.join(OUT_DIR, "%s.json" % asof)
+        with io.open(path, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+        print("已写 %s" % path, flush=True)
+
+
+if __name__ == "__main__":
+    main()

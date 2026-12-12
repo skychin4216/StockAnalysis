@@ -12,7 +12,7 @@ import org.json.JSONObject
 /**
  * ## AI 热门板块查询工具 v1.0
  *
- * 通过 DeepSeek/豆包 AI 直接查询当前年度、月度、周度、昨日热门板块，
+ * 通过 DeepSeek/ AI 直接查询当前年度、月度、周度、昨日热门板块，
  * 替代原来的 ETF 涨跌 + 东方财富 compositeScore 判断方式。
  *
  * AI 返回结构化 JSON，包含：

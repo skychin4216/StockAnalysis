@@ -14,14 +14,19 @@
   双端共用：APK UseCaseLoader 直接加载执行；usecase_pipeline.py 解析同一份 XML。
   参数全部在 pipeline XML（etf_pure_screen_pipeline.xml）。
 -->
-<usecase id="etf_pure_screen" name="纯ETF筛选">
+<usecase id="etf_pure_screen" name="纯ETF筛选" category="选股类">
   <description>ETF本体 RS绿转红+MACD+OBV+RSI6+250日回撤+流动性 → 底仓/正T/反T信号 + 离场参数（大盘三态自适应）</description>
   <steps>
+    <!-- 2026-11-01 四相 A 相作为公共先验：输出 regime / 科创50 趋势 / 轮次闸门 / 板块排名，
+         ETF 本体筛选与 n_phase_gate 都读同一份（不再各链自己拍门控） -->
+    <pipeline ref="usecases/phase_a_prior_pipeline.xml" name="A相·先验(ETF)" />
     <pipeline ref="usecases/etf_pure_screen_pipeline.xml" name="etf_pure_screen_dag" />
   </steps>
   <config>
     <param name="orderType" value="EtfPureScreen" />
     <param name="maxHoldings" value="5" />
     <param name="holdingPeriod" value="etf" />
+    <!-- 四相闸门模式：etf = 科创空头时只买红利/低波、大盘跌透时只 4 成仓 -->
+    <param name="gateMode" value="etf" />
   </config>
 </usecase>

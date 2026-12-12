@@ -29,7 +29,7 @@ import kotlin.math.abs
  * 4. PE > 0（非亏损）
  * 5. 板块关键词匹配（银行/保险/电力/高速公路/煤炭/石油/电信）
  *
- * 仅加入 mid_term / long_term pipeline（短线/超短线靠均值回归，不走防守）。
+ * 仅加入 mid_term / long_term pipeline（短线靠均值回归，不走防守）。
  */
 class DefensiveDividendNode(
     private val maxPb: Double = 1.5,

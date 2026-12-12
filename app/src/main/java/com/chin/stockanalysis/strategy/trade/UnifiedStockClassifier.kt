@@ -24,8 +24,8 @@ import java.time.format.DateTimeFormatter
 /**
  * ## 统一四周期分类引擎（选股 | pipeline | 买卖评估 | 持仓 | 报告）
  *
- * 将「全部候选股」扫描后**分类**到 超短/短/中/长 四个周期。
- * 同一只股票可同时进入多个周期（如趋势强势既适合超短也适合短线）。
+ * 将「全部候选股」扫描后**分类**到 短/中/长 四个周期。
+ * 同一只股票可同时进入多个周期（如趋势强势既适合也适合短线）。
  *
  * ### 候选来源（全量扫描）
  * 1. **龙头**      — LeaderStockPool 核心产业龙头（CandidatePool core）
@@ -36,7 +36,7 @@ import java.time.format.DateTimeFormatter
  * ### 周期分类
  * | 周期    | 分类策略                        | 逻辑                                     |
  * |---------|--------------------------------|------------------------------------------|
- * | 超短    | TREND_FOLLOW（牛市）/ CONVERGENCE | 趋势跟随：≥5/6 + 当日上涨；否则粘合    |
+ * |     | TREND_FOLLOW（牛市）/ CONVERGENCE | 趋势跟随：≥5/6 + 当日上涨；否则粘合    |
  * | 短      | TREND_FOLLOW（牛市）/ CONVERGENCE | 同上，参数略宽松                        |
  * | 中      | CONVERGENCE（均线粘合）         | 粘合+量能+MA60 上翘                    |
  * | 长      | CONVERGENCE（均线粘合）         | 粘合+年线+基本面                        |
@@ -48,14 +48,12 @@ class UnifiedStockClassifier(private val context: Context) {
         private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
         /** 周期标识（与 orderTypePeriod 归一化一致） */
-        const val PERIOD_ULTRA_SHORT = "ultra_short"
         const val PERIOD_SHORT = "short"
         const val PERIOD_MID = "mid"
         const val PERIOD_LONG = "long"
-        val ALL_PERIODS = listOf(PERIOD_ULTRA_SHORT, PERIOD_SHORT, PERIOD_MID, PERIOD_LONG)
+        val ALL_PERIODS = listOf(PERIOD_SHORT, PERIOD_MID, PERIOD_LONG)
 
         fun periodTitle(p: String): String = when (p) {
-            PERIOD_ULTRA_SHORT -> "超短线"
             PERIOD_SHORT -> "短线"
             PERIOD_MID -> "中线"
             PERIOD_LONG -> "长线"
@@ -222,7 +220,7 @@ class UnifiedStockClassifier(private val context: Context) {
 
         // 3. 自选（user_watchlist，排除 DAG 策略自动写入的来源）
         try {
-            val excludeSources = setOf("ultra_short", "shortterm", "midterm", "long_term", "short", "mid", "long")
+            val excludeSources = setOf("shortterm", "midterm", "long_term", "short", "mid", "long")
             val watchlist = db.userWatchlistDao().getAll()
                 .filter { it.source !in excludeSources }
             watchlist.map { it.stockCode to (it.stockName.ifBlank { nameMap[it.stockCode] ?: it.stockCode }) }
@@ -242,7 +240,7 @@ class UnifiedStockClassifier(private val context: Context) {
      * 对全部候选股执行四周期分类。同一股票可同时命中多周期。
      *
      * @param candidates 候选股列表（默认自动聚合全部来源）
-     * @param marketRegime 大盘状态（BULLISH/NEUTRAL/BEAR），用于决定超短/短线用趋势跟随还是粘合
+     * @param marketRegime 大盘状态（BULLISH/NEUTRAL/BEAR），用于决定短线用趋势跟随还是粘合
      * @return 分类结果
      */
     suspend fun classifyAll(
@@ -264,7 +262,7 @@ class UnifiedStockClassifier(private val context: Context) {
         val pipelines = buildPeriodPipelines(bullish).filter { it.first in scanPeriods }
 
         // 预取各指数风险状态（大盘转弱离场保护）：每只股票按板块归属指数判断。
-        // 趋势跟随（超短/短）是"跟随大盘向上动量"的策略，所属指数一旦转弱(RISK_OFF)即失效，
+        // 趋势跟随（短）是"跟随大盘向上动量"的策略，所属指数一旦转弱(RISK_OFF)即失效，
         // 应立即停止选入并让持仓离场；而中线/长线看产业逻辑 + 低位粘合埋伏，可继续保留。
         val indexRiskOff = mutableMapOf<String, Boolean>()
         try {
@@ -280,6 +278,14 @@ class UnifiedStockClassifier(private val context: Context) {
             Log.w(TAG, "大盘转弱状态读取失败: ${e.message}")
         }
 
+        // 全市场合成态（上证+深证成指+科创50+创业板 加权投票）：系统性急杀(CRASH)时，
+        // 所有趋势跟随周期封禁（即便单板块指数未触发 RISK_OFF，也不追高接飞刀）
+        var broadCrash = false
+        try {
+            broadCrash = com.chin.stockanalysis.strategy.trade.MarketComposite.compositeRegime(db) ==
+                com.chin.stockanalysis.strategy.trade.MarketRegime.CRASH
+        } catch (_: Exception) {}
+
         // ── 宏观环境动态分析：板块偏好矩阵（顺风重仓 / 逆风规避）──
         // 聚合 大盘转弱 + 指数偏离回调 + 事件场景(战争/加息/油价→化工) + 全球市场(美股/韩股)
         // 产出的 sectorBias（产业主题→净偏好分）用于动态调整中/长线产业过滤：
@@ -294,7 +300,7 @@ class UnifiedStockClassifier(private val context: Context) {
             Log.w(TAG, "宏观板块偏好读取失败: ${e.message}")
         }
 
-        // ── 板块指数偏离回调 → 趋势跟随风控（超短/短暂停追高）──
+        // ── 板块指数偏离回调 → 趋势跟随风控（短暂停追高）──
         // 科创50/创业板相对上证偏离到 HIGH/EXTREME，即使大盘未转弱，该板块高位趋势股也面临均值回归补跌。
         val riskControlTrend = mutableMapOf<String, Boolean>()
         try {
@@ -310,7 +316,7 @@ class UnifiedStockClassifier(private val context: Context) {
 
         // ── v7: 板块代理过滤（smalltools/_pool_filters.py SECTOR_FILTER 搬回，长线豁免） ──
         // 用池内同板块股票近20日平均涨幅近似行业强弱：弱板块(均值 < sectorThreshold)剔除
-        // 超短/短线/中线信号，只放行长线（长线看基本面拐点，不卡板块动量）。
+        // 短线/中线信号，只放行长线（长线看基本面拐点，不卡板块动量）。
         val sectorRet20 = try {
             val latestDate = db.dailySnapshotDao().getAvailableDates(1).firstOrNull()
             if (latestDate != null)
@@ -332,14 +338,16 @@ class UnifiedStockClassifier(private val context: Context) {
                 val riskOff = indexRiskOff[stockIdx] ?: false
                 val hit = mutableMapOf<String, ClassifiedStock>()
                 for ((period, pipe) in pipelines) {
-                    // 大盘转弱：趋势跟随周期（超短/短）禁止选入（离场保护）
+                    // 大盘转弱：趋势跟随周期（短）禁止选入（离场保护）
                     if (riskOff && pipe.mode == AnalysisMode.TREND_FOLLOW) continue
-                    // 板块指数偏离回调：板块涨幅远超大盘(均值回归风险) → 趋势跟随暂停追高（超短/短）
+                    // 全市场系统性急杀（合成态 CRASH）：同样封禁趋势跟随
+                    if (broadCrash && pipe.mode == AnalysisMode.TREND_FOLLOW) continue
+                    // 板块指数偏离回调：板块涨幅远超大盘(均值回归风险) → 趋势跟随暂停追高（短）
                     if (pipe.mode == AnalysisMode.TREND_FOLLOW &&
                         riskControlTrend[stockIdx] == true) continue
                     try {
                         var result = pipe.analyze(db, c.code)
-                        // ── v7: 板块代理过滤：弱板块信号剔除（超短/短线/中线，长线豁免） ──
+                        // ── v7: 板块代理过滤：弱板块信号剔除（短线/中线，长线豁免） ──
                         if (result.passed && pipe.period?.let { it in EnhancedPoolFilter.sectorPeriods() } == true) {
                             val ret = sectorRet20[EnhancedPoolFilter.sectorOf(c.code, c.name)]
                             if (ret != null && ret < EnhancedPoolFilter.sectorThreshold()) continue
@@ -347,7 +355,7 @@ class UnifiedStockClassifier(private val context: Context) {
                         if (result.passed) {
                             // ── 产业主线过滤（中线/长线）：只选属于受关注产业主线的股票 ──
                             // 中线/长线看产业逻辑（AI算力/存储/PCB/稀有金属/稀有气体/石油黄金/半导体国产替代），
-                            // 而非超短/短线的高弹性动量。未命中已知产业主线 → 不进中线/长线。
+                            // 而非短线的高弹性动量。未命中已知产业主线 → 不进中线/长线。
                             if (period == PERIOD_MID || period == PERIOD_LONG) {
                                 val ind = IndustryThemeClassifier.classify(context, c.code, c.name)
                                 result = result.copy(
@@ -375,12 +383,12 @@ class UnifiedStockClassifier(private val context: Context) {
                         Log.w(TAG, "分类异常 ${c.code} [$period]: ${e.message}")
                     }
                 }
-                // ── 逻辑互斥：超短/短线（趋势跟随/弹性选股）不应归入中线/长线（低位粘合埋伏） ──
-                // 超短/短线追求放量突破、贴近新高（回撤<8%）、趋势向上；
+                // ── 逻辑互斥：短线（趋势跟随/弹性选股）不应归入中线/长线（低位粘合埋伏） ──
+                // 短线追求放量突破、贴近新高（回撤<8%）、趋势向上；
                 // 而中/长线要求地量、均线粘合、回撤≥30%/40%、站稳年线。两者本质互斥：
                 // 一只弹性大、贴近新高的强势股不可能同时是"低位地量埋伏"标的。
-                // 因此一旦命中超短或短线，强制剔除同股的中线/长线，避免前后矛盾。
-                val hitShort = hit.containsKey(PERIOD_ULTRA_SHORT) || hit.containsKey(PERIOD_SHORT)
+                // 因此一旦命中或短线，强制剔除同股的中线/长线，避免前后矛盾。
+                val hitShort = hit.containsKey(PERIOD_SHORT)
                 if (hitShort) {
                     hit.remove(PERIOD_MID)
                     hit.remove(PERIOD_LONG)
@@ -436,7 +444,7 @@ class UnifiedStockClassifier(private val context: Context) {
             riskOffIndices = indexRiskOff
         )
         val scanName = if (scanPeriods.size == ALL_PERIODS.size) "全量" else scanPeriods.joinToString("/") { periodTitle(it) }
-        Log.i(TAG, "${scanName}扫描完成: 候选${cands.size}只, 命中${classified.size}条(超短${byPeriod[PERIOD_ULTRA_SHORT]!!.size}/短${byPeriod[PERIOD_SHORT]!!.size}/中${byPeriod[PERIOD_MID]!!.size}/长${byPeriod[PERIOD_LONG]!!.size}), ${scan.elapsedMs}ms, K线截止${dataDate ?: "无"}, 大盘转弱跳过${riskOffCount}只")
+        Log.i(TAG, "${scanName}扫描完成: 候选${cands.size}只, 命中${classified.size}条(短${byPeriod[PERIOD_SHORT]!!.size}/中${byPeriod[PERIOD_MID]!!.size}/长${byPeriod[PERIOD_LONG]!!.size}), ${scan.elapsedMs}ms, K线截止${dataDate ?: "无"}, 大盘转弱跳过${riskOffCount}只")
         scan
     }
 
@@ -446,18 +454,17 @@ class UnifiedStockClassifier(private val context: Context) {
     /**
      * 构建四周期 pipeline。
      *
-     * 超短/短线在牛市用**趋势跟随**；熊市/震荡用均线粘合。
+     * 短线在牛市用**趋势跟随**；熊市/震荡用均线粘合。
      * 中线/长线始终用均线粘合。
      */
     private fun buildPeriodPipelines(bullish: Boolean): List<Pair<String, StockCheckPipeline>> {
-        // 超短/短线在牛市用**趋势跟随**；熊市/震荡用均线粘合。
+        // 短线在牛市用**趋势跟随**；熊市/震荡用均线粘合。
         // 中线/长线始终用均线粘合。
         // 过滤阈值一律取 PC 端三年 walk-forward 拟合参数（StockCheckPipeline.*Params 工厂 → backtest_params.json select_params）
         val marketTrend = if (bullish) "BULLISH" else null
         val trendMode = if (bullish) AnalysisMode.TREND_FOLLOW else AnalysisMode.CONVERGENCE
 
         return listOf(
-            PERIOD_ULTRA_SHORT to StockCheckPipeline.ultraShortParams(marketTrend).also { it.mode = trendMode },
             PERIOD_SHORT to StockCheckPipeline.shortTermParams(marketTrend).also { it.mode = trendMode },
             PERIOD_MID to StockCheckPipeline.midTermParams(marketTrend).also { it.mode = AnalysisMode.CONVERGENCE },
             PERIOD_LONG to StockCheckPipeline.longTermParams(marketTrend).also { it.mode = AnalysisMode.CONVERGENCE }
@@ -468,7 +475,7 @@ class UnifiedStockClassifier(private val context: Context) {
      * 将四周期分类结果写入「精选股票」（ai_selected_stock 表）。
      *
      * 满足用户诉求：非交易时间扫描选到的股票也能记录到精选股票 tab。
-     * 分类命中（超短/短/中/长任一周期）的股票都会写入，score = 命中周期数×20 + 最高 passCount。
+     * 分类命中（短/中/长任一周期）的股票都会写入，score = 命中周期数×20 + 最高 passCount。
      *
      * @param scan 分类结果（可为空，空则自动执行一次 classifyAll）
      * @param source 写入的来源标识：默认 "unified"（选股），预选页传 "preselection"（预选）

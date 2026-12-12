@@ -1,0 +1,291 @@
+{
+ "date": "2026-09-08",
+ "n": 19,
+ "picks": [
+  {
+   "date": "2026-09-08",
+   "code": "sh600011",
+   "name": "华能国际",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 1.61,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=6.84"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh601138",
+   "name": "工业富联",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -6.1,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=64.75"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sz000823",
+   "name": "超声电子",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 39.44,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=17.14"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sz002579",
+   "name": "中京电子",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 9.03,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=17.06"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sz000823",
+   "name": "超声电子",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 39.44,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=17.14"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sz002579",
+   "name": "中京电子",
+   "period": "短线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 9.03,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=17.06"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh600011",
+   "name": "华能国际",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 1.61,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=6.84"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh600371",
+   "name": "万向德农",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -18.16,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=15.8"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh600893",
+   "name": "航发动力",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -0.3,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=39.7"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh600988",
+   "name": "赤峰黄金",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.91,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=44.39"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh601899",
+   "name": "紫金矿业",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -5.66,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=33.58"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sz000538",
+   "name": "云南白药",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.7,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=50.56"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sz300459",
+   "name": "汤姆猫",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -7.12,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=3.79"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh600089",
+   "name": "特变电工",
+   "period": "长线",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -4.23,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=18.91"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh600801",
+   "name": "华新建材",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 0.33,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=24.53"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh601985",
+   "name": "中国核电",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 1.01,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=8.93"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh603259",
+   "name": "药明康德",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 1.57,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=154.25"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sh688498",
+   "name": "源杰科技",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -0.31,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=1689.32"
+  },
+  {
+   "date": "2026-09-08",
+   "code": "sz300502",
+   "name": "新易盛",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -5.08,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=418.27"
+  }
+ ]
+}

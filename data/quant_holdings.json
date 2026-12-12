@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "account": "quant_auto",
+  "updated_at": "2026-11-27 14:31:08",
+  "virtual_capital": 50000.0,
+  "positions": [
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sh600026",
+      "stockName": "中远海能",
+      "quantity": 600,
+      "avgBuyPrice": 16.47,
+      "buyDate": "2026-11-27",
+      "periodType": "短线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    },
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sh600048",
+      "stockName": "保利发展",
+      "quantity": 1900,
+      "avgBuyPrice": 5.02,
+      "buyDate": "2026-11-27",
+      "periodType": "短线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    },
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sh600436",
+      "stockName": "片仔癀",
+      "quantity": 100,
+      "avgBuyPrice": 129.45,
+      "buyDate": "2026-11-27",
+      "periodType": "短线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    }
+  ]
+}

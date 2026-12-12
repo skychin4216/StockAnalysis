@@ -1,0 +1,3 @@
+# Qlib 研究环境依赖
+-r requirements.txt
+qlib>=0.10.0

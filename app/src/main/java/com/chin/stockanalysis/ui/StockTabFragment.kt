@@ -13,13 +13,18 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 
 /**
- * ## 股票栏目 — v12.0
+ * ## 选股栏目（2026-11-08 最终版：2 层）
  *
- * 顶部四 Tab 切换：
- * - Tab 0：精选股票（WatchlistUnifiedFragment — 自选 / AI精选 / 备选池 按钮切换）
- * - Tab 1：K线趋势（TrendChartTabFragment — 扫描股票池 / 趋势图谱 / 截图OCR / 输入跳转）
- * - Tab 2：热门行情（MarketHotFragment — 全球指数 + A 股热门板块）
- * - Tab 3：热点新闻（HotNewsFragment — 板块新闻分析）
+ * 单行 4 个「叶子 Tab」，无任何内层嵌套：
+ * - Tab 0：备选池（WatchlistUnifiedFragment，默认备选池视图）
+ * - Tab 1：龙头（SectorLeaderMapFragment，真龙头打分）
+ * - Tab 2：行业（SectorTabFragment type=2）
+ * - Tab 3：概念（SectorTabFragment type=3）
+ *
+ * 相对早期版本的删减：
+ * - 热门行情里的「指数 / 热力」删除（指数是看大盘不是选股；热力与行业/概念重叠）。
+ * - 「策略库 + 扫描股票池 + 趋势图」迁入「工作台」。
+ * - 「对照」（与雷达TOP10重复）与「热门新闻」移除。
  */
 class StockTabFragment : Fragment() {
 
@@ -38,7 +43,6 @@ class StockTabFragment : Fragment() {
             )
         }
 
-        // TabLayout
         val tabLayout = TabLayout(ctx).apply {
             setSelectedTabIndicatorColor(Color.parseColor("#E65100"))
             setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
@@ -49,22 +53,23 @@ class StockTabFragment : Fragment() {
         }
         root.addView(tabLayout)
 
-        // ViewPager2
         viewPager = ViewPager2(ctx).apply {
-            adapter = StockTabAdapter(this@StockTabFragment)
+            adapter = Adapter(this@StockTabFragment)
             offscreenPageLimit = 1
+            // 只点 Tab 切换，避免与内层列表的横滑/长按手势冲突
+            isUserInputEnabled = false
         }
         root.addView(viewPager, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0, 1f
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
+            // 2026-11-19 用户口径：备选池放第一
             tab.text = when (position) {
-                0 -> getString(com.chin.stockanalysis.R.string.stock_tab_picks)
-                1 -> getString(com.chin.stockanalysis.R.string.stock_tab_trend)
-                2 -> getString(com.chin.stockanalysis.R.string.stock_tab_hot)
-                3 -> getString(com.chin.stockanalysis.R.string.stock_tab_news)
+                0 -> "备选池"
+                1 -> "龙头"
+                2 -> "行业"
+                3 -> "概念"
                 else -> ""
             }
         }.attach()
@@ -72,62 +77,30 @@ class StockTabFragment : Fragment() {
         return root
     }
 
-    private class StockTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-
-        override fun getItemCount() = 4
-
-        override fun createFragment(position: Int): Fragment {
-            return when (position) {
-                0 -> WatchlistUnifiedFragment()
-                1 -> TrendChartTabFragment()
-                2 -> MarketHotFragment()
-                3 -> HotNewsFragment()
-                else -> throw IllegalArgumentException("Unknown position: $position")
-            }
-        }
-    }
-
-    /** 切换到精选股票 Tab（含其内部 AI精选 子模式） */
+    /** 切到「备选池」（2026-11-19 起为 Tab 0） */
     fun switchToWatchlist() {
         viewPager.setCurrentItem(0, false)
     }
 
-    /** 切换到精选股票 → 机构推荐模式 */
+    /** 切到「备选池」并落到 AI 精选并入的备选池视图 */
     fun switchToInstitutional() {
         viewPager.setCurrentItem(0, false)
-        viewPager.postDelayed({
-            getWatchlistFragment()?.switchToInstitutionalMode()
-        }, 300)
+        viewPager.postDelayed({ getWatchlistFragment()?.switchToInstitutionalMode() }, 300)
     }
 
-    /** 切换到 K线趋势 Tab */
-    fun switchToTrend() {
-        viewPager.setCurrentItem(1, false)
-    }
+    /** 获取候选池 Fragment（遍历 childFragmentManager，避免依赖 ViewPager2 内部 tag） */
+    fun getWatchlistFragment(): WatchlistUnifiedFragment? =
+        childFragmentManager.fragments.firstOrNull { it is WatchlistUnifiedFragment } as? WatchlistUnifiedFragment
 
-    /** 获取精选股票 Fragment（遍历 childFragmentManager，避免依赖 ViewPager2 内部 tag） */
-    fun getWatchlistFragment(): WatchlistUnifiedFragment? {
-        return childFragmentManager.fragments.firstOrNull { it is WatchlistUnifiedFragment } as? WatchlistUnifiedFragment
-    }
+    private class Adapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
+        override fun getItemCount() = 4
 
-    /** 获取 K线趋势 Fragment */
-    fun getTrendFragment(): TrendChartTabFragment? {
-        return childFragmentManager.fragments.firstOrNull { it is TrendChartTabFragment } as? TrendChartTabFragment
-    }
-
-    /** 切到「K线趋势」子页并把指定股票补数据/识别/注入/聚焦（详情页联动入口） */
-    fun openTrendPattern(stockCode: String, stockName: String) {
-        viewPager.setCurrentItem(1, false)
-        viewPager.postDelayed({
-            val tf = getTrendFragment()
-            if (tf != null) {
-                tf.focusStockOnTrend(stockCode, stockName)
-            } else {
-                // 子 Fragment 尚未重建完成，稍后再试一次
-                viewPager.postDelayed({
-                    getTrendFragment()?.focusStockOnTrend(stockCode, stockName)
-                }, 400)
-            }
-        }, 300)
+        override fun createFragment(position: Int): Fragment = when (position) {
+            0 -> WatchlistUnifiedFragment()                       // 备选池（2026-11-19 置顶）
+            1 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
+            2 -> SectorTabFragment.newInstance(2)                  // 行业
+            3 -> SectorTabFragment.newInstance(3)                  // 概念
+            else -> throw IllegalArgumentException("Unknown position: $position")
+        }
     }
 }

@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-11-07 13:19:33",
+  "status": "applied",
+  "applied_to_production": true,
+  "note": "2026-11-07 用户授权「有正向立即落盘」：low_pe train/valid 双正 → 默认 coef 软降权已接生产；不硬拦截、不删票。env QUALITY_GATE=off/report 可回退；仍需持续用 data/stats/pick_quality_gate.json 做样本外复验。",
+  "best_rule": "low_pe",
+  "train": {
+    "n": 119,
+    "alpha": 2.6,
+    "beat%": 72.3,
+    "abs_qual%": 37.8,
+    "pl": 2.03
+  },
+  "valid": {
+    "n": 29,
+    "alpha": 2.87,
+    "beat%": 69.0,
+    "abs_qual%": 65.5,
+    "pl": 1.62
+  },
+  "rules": {
+    "all": {
+      "train": {
+        "n": 264,
+        "alpha": -0.22,
+        "beat%": 47.0,
+        "abs_qual%": 32.6,
+        "pl": 1.18
+      },
+      "valid": {
+        "n": 49,
+        "alpha": 0.05,
+        "beat%": 55.1,
+        "abs_qual%": 44.9,
+        "pl": 0.92
+      }
+    },
+    "drop_bad_src": {
+      "train": {
+        "n": 257,
+        "alpha": -0.14,
+        "beat%": 47.5,
+        "abs_qual%": 33.1,
+        "pl": 1.19
+      },
+      "valid": {
+        "n": 44,
+        "alpha": 1.04,
+        "beat%": 61.4,
+        "abs_qual%": 50.0,
+        "pl": 1.02
+      }
+    },
+    "only_etf_scan": {
+      "train": {
+        "n": 94,
+        "alpha": 0.63,
+        "beat%": 56.4,
+        "abs_qual%": 39.4,
+        "pl": 1.11
+      },
+      "valid": {
+        "n": 37,
+        "alpha": 0.66,
+        "beat%": 62.2,
+        "abs_qual%": 45.9,
+        "pl": 0.84
+      }
+    },
+    "drop_top3": {
+      "train": {
+        "n": 83,
+        "alpha": 0.38,
+        "beat%": 56.6,
+        "abs_qual%": 27.7,
+        "pl": 1.02
+      },
+      "valid": {
+        "n": 28,
+        "alpha": 0.39,
+        "beat%": 60.7,
+        "abs_qual%": 50.0,
+        "pl": 0.82
+      }
+    },
+    "deep_dd60": {
+      "train": {
+        "n": 176,
+        "alpha": -0.96,
+        "beat%": 40.9,
+        "abs_qual%": 26.7,
+        "pl": 1.12
+      },
+      "valid": {
+        "n": 31,
+        "alpha": 0.51,
+        "beat%": 58.1,
+        "abs_qual%": 45.2,
+        "pl": 0.95
+      }
+    },
+    "bb_oversold": {
+      "train": null,
+      "valid": null
+    },
+    "low_pe": {
+      "train": {
+        "n": 119,
+        "alpha": 2.6,
+        "beat%": 72.3,
+        "abs_qual%": 37.8,
+        "pl": 2.03
+      },
+      "valid": {
+        "n": 29,
+        "alpha": 2.87,
+        "beat%": 69.0,
+        "abs_qual%": 65.5,
+        "pl": 1.62
+      }
+    }
+  },
+  "mode": "coef",
+  "applied_at": "2026-11-07 16:25:07",
+  "coef": {
+    "pe_ok": "1.10 (0<PE<=50)",
+    "pe_bad": "0.85 (PE>50或亏损)",
+    "pe_na": "1.00 (PE缺失不罚)"
+  },
+  "wiring": "usecase_pipeline._generate_orders 在 regime 闸门之后调用 _quality_gate.apply_quality_coef；关段在 _publish_candidates._build_candidate_sections"
+}

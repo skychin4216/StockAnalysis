@@ -1,0 +1,3 @@
+# GUI 依赖
+-r requirements-viz.txt
+PyQt5>=5.15.0

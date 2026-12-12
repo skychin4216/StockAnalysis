@@ -187,20 +187,20 @@ class StyleRotationNode : BaseNode<Any, StyleRotationResult>("n_style_rotation",
                 else -> {
                     styleLabel = "均衡震荡（结构性行情）"
                     riskLevel = "中"
-                    suggestedPeriod = "超短/短线快进快出"
+                    suggestedPeriod = "短线快进快出"
                 }
             }
         } else {
             styleLabel = "均衡震荡（结构性行情）"
             riskLevel = "中"
-            suggestedPeriod = "超短/短线快进快出"
+            suggestedPeriod = "短线快进快出"
         }
 
         // 宏观因子叠加：震荡期短线为主，同时中长线埋伏高股息（银行/煤炭/化工）
         val macroHint: String
         if (macroDivPref) {
             macroHint = "💡 宏观面：美债利率${"%.1f".format(usYield)}%(高) + 美元信用下调 + 中国10Y国债${"%.1f".format(cnYield)}%(低) → " +
-                "中长线应埋伏高股息(银行/煤炭/化工/电力/保险)；震荡期短线超短仍可快进快出"
+                "中长线应埋伏高股息(银行/煤炭/化工/电力/保险)；震荡期短线仍可快进快出"
         } else {
             macroHint = ""
         }

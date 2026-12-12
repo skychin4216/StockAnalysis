@@ -57,14 +57,15 @@ class PipelineBacktestEngine(private val context: Context) {
         val returnPct: Double,     // 净收益（扣除手续费）
         val isWin: Boolean,
         val holdDays: Int = 1,
-        val failReason: String = ""  // 如果失败，分析原因
+        val failReason: String = "",  // 如果失败，分析原因
+        val reachedBreakeven: Boolean? = null  // 买入后 5 交易日最高价是否触及买入价×(1+0.1%费)；null=数据不足
     )
 
     /**
      * 回溯报告
      */
     data class PipelineBacktestReport(
-        val period: String,           // "超短线" / "短线" / "中线" / "长线"
+        val period: String,           // "短线" / "短线" / "中线" / "长线"
         val tradingDays: Int,
         val totalChecked: Int,
         val totalPassed: Int,
@@ -75,6 +76,7 @@ class PipelineBacktestEngine(private val context: Context) {
         val grade: String,            // A/B/C/D
         val dailyResults: List<DailyBacktestResult>,
         val failureAnalysis: List<FailureCase>,
+        val pickFailureRate: Double = 0.0,  // 选股失败率：5 交易日最高价未触及买入价×(1+0.1%费) 的占比
         val bestParams: Map<String, Any>? = null  // 拟合后的最优参数
     )
 
@@ -157,6 +159,8 @@ class PipelineBacktestEngine(private val context: Context) {
                 val sellPrice = sellSnap.close
                 val rawReturn = (sellPrice - buyPrice) / buyPrice
                 val netReturn = rawReturn - TRANSACTION_COST
+                // 选股成败（2026-10-12）：买入后 5 交易日最高价未触及买入价×(1+0.1%费) → 选股失败
+                val reached = PickEval.reachedBreakeven(buyPrice, futureSnaps, 5)
 
                 val outcome = StockTradeOutcome(
                     stockCode = code,
@@ -166,7 +170,8 @@ class PipelineBacktestEngine(private val context: Context) {
                     sellPrice = sellPrice,
                     returnPct = netReturn * 100,
                     isWin = netReturn > 0,
-                    holdDays = holdDays
+                    holdDays = holdDays,
+                    reachedBreakeven = reached
                 )
                 passedStocks.add(outcome)
                 allOutcomes.add(outcome)
@@ -208,6 +213,10 @@ class PipelineBacktestEngine(private val context: Context) {
             else -> "D"
         }
 
+        val pickFailureRate = if (allOutcomes.isNotEmpty()) {
+            allOutcomes.count { it.reachedBreakeven == false }.toDouble() / allOutcomes.size
+        } else 0.0
+
         PipelineBacktestReport(
             period = periodLabel,
             tradingDays = tradingDays,
@@ -219,7 +228,8 @@ class PipelineBacktestEngine(private val context: Context) {
             maxLoss = maxLoss,
             grade = grade,
             dailyResults = dailyResults,
-            failureAnalysis = failureCases.take(20)  // 最多 20 个失败案例
+            failureAnalysis = failureCases.take(20),  // 最多 20 个失败案例
+            pickFailureRate = pickFailureRate
         )
     }
 

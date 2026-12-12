@@ -1,0 +1,4 @@
+# vn.py 交易接口依赖
+-r requirements.txt
+vnpy>=2.0.0
+vnpy_ctp>=6.5.0

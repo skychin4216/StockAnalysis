@@ -1,0 +1,26 @@
+{
+  "updated": "2026-11-27 12:41:33",
+  "meta": {
+    "source": "auto_orders",
+    "sim": true,
+    "live": true,
+    "token": "1795754493|910900002205|StockAnalysisResonance|95a514e55a6aa5ffc09f8e58e80ecbd91fc77d845cdeb9ee2da1f6f80b92b7b3"
+  },
+  "orders": [
+    {
+      "id": "AUTO|2026-11-27|600905",
+      "qmt_code": "600905.SH",
+      "code": "600905.SH",
+      "name": "三峡能源",
+      "side": "buy",
+      "qty": 100,
+      "price": 3.07,
+      "order_type": "limit",
+      "reason": "WBO短线候选自动模拟下单",
+      "ts": "2026-11-27 12:41:32",
+      "source": "auto_orders",
+      "tag": "WBO_AUTO",
+      "consumed": true
+    }
+  ]
+}

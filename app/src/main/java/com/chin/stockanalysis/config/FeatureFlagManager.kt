@@ -7,12 +7,10 @@ import com.chin.stockanalysis.strategy.HoldingPeriod
 
 /**
  * ## 全局模式
- * - LEGACY: 全部使用 Legacy 系统
- * - AGENT: 全部使用 Agent 框架
- * - HYBRID: 按模块混合配置
+ * 仅保留 AGENT（DAG Pipeline 框架）。Legacy / Hybrid 已废弃删除（2026-10-25）。
  */
 enum class GlobalMode {
-    LEGACY, AGENT, HYBRID
+    AGENT
 }
 
 /**
@@ -64,16 +62,12 @@ object FeatureFlagManager {
             Log.i(TAG, "全局模式切换: $value")
         }
 
-    /** 是否为「混合」模式（此时模块级开关才可操作） */
-    val isHybrid: Boolean
-        get() = globalMode == GlobalMode.HYBRID
-
     private fun loadGlobalMode(): GlobalMode {
-        val name = prefs.getString(KEY_GLOBAL_MODE, GlobalMode.LEGACY.name)
+        val name = prefs.getString(KEY_GLOBAL_MODE, GlobalMode.AGENT.name)
         return try {
-            GlobalMode.valueOf(name ?: GlobalMode.LEGACY.name)
+            GlobalMode.valueOf(name ?: GlobalMode.AGENT.name)
         } catch (_: IllegalArgumentException) {
-            GlobalMode.LEGACY
+            GlobalMode.AGENT
         }
     }
 
@@ -89,20 +83,6 @@ object FeatureFlagManager {
             putString(KEY_RISK_MANAGEMENT, AgentRoute.AGENT_FRAMEWORK.name)
         }.apply()
         Log.i(TAG, "已一键启用全部 Agent 路线")
-    }
-
-    /** 一键切换全部模块到 Legacy */
-    fun disableAllAgentFramework() {
-        globalMode = GlobalMode.LEGACY
-        prefs.edit().apply {
-            putString(KEY_STOCK_PICKING, AgentRoute.LEGACY.name)
-            putString(KEY_STOCK_ANALYSIS, AgentRoute.LEGACY.name)
-            putString(KEY_TRADE_EXECUTION, AgentRoute.LEGACY.name)
-            putString(KEY_CHAT, AgentRoute.LEGACY.name)
-            putString(KEY_NEWS_MONITOR, AgentRoute.LEGACY.name)
-            putString(KEY_RISK_MANAGEMENT, AgentRoute.LEGACY.name)
-        }.apply()
-        Log.i(TAG, "已一键切换全部到 Legacy 路线")
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -146,8 +126,7 @@ object FeatureFlagManager {
     /**
      * 是否使用 DAG Pipeline（高通风格拓扑引擎）动态链接，适用于所有选股方案。
      * true  → 各周期 Fragment 走 UseCaseLoader.run("<cycle>") → DagPipeline
-     *         - 超短线: ultra_short_pipeline.xml
-     *         - 短线:   short_term_pipeline.xml
+     *         - 短线:   short_term_{bullish,oscillation,bearish}_pipeline.xml（2026-11-26 起 WBO 三节点）
      *         - 中线:   mid_term_pipeline.xml
      *         - 长线:   long_term_pipeline.xml
      * false → 走各 Fragment 内 Hardcode 流程（SimulationTradeEngine / 内联逻辑）
@@ -161,11 +140,25 @@ object FeatureFlagManager {
             Log.i(TAG, "通用 DAG Pipeline 开关: $value")
         }
 
+    /**
+     * Agent 2（产业链卖水人）打分桥接开关（默认 false）。
+     * 开启后，DAG 在生成订单前对 finalCandidates 调用 Agent 2 打产业链分(0-100)，
+     * 归一化后按 0.25 权重并入 compositeScore 重排（见 QuantTradingPipeline）。
+     * 关闭则保持纯 DAG 排序（开关语义真实生效，不再偷偷重排）。
+     * 依据：smalltools/_score_layer_bt.py 校准显示该打分 20 日维度为负 alpha，
+     * 故默认关；开启需自担其排序影响（建议配合回测验证）。
+     */
+    var enableAgent2Explain: Boolean
+        get() = prefs.getBoolean("agent2_explain_enabled", false)
+        set(value) {
+            prefs.edit().putBoolean("agent2_explain_enabled", value).apply()
+            Log.i(TAG, "Agent2 产业链分标注开关: $value")
+        }
+
     // ═══════════════════════════════════════════════════════════════
     // 按周期的路线开关（Phase 8 新增）
     // ═══════════════════════════════════════════════════════════════
 
-    private const val KEY_ROUTE_ULTRA_SHORT = "route_ultra_short"
     private const val KEY_ROUTE_SHORT       = "route_short"
     private const val KEY_ROUTE_MID         = "route_mid"
     private const val KEY_ROUTE_LONG        = "route_long"
@@ -173,7 +166,6 @@ object FeatureFlagManager {
     /** 获取指定周期的执行路线 */
     fun getRoute(period: HoldingPeriod): AgentRoute {
         val key = when (period) {
-            HoldingPeriod.ULTRA_SHORT -> KEY_ROUTE_ULTRA_SHORT
             HoldingPeriod.SHORT       -> KEY_ROUTE_SHORT
             HoldingPeriod.MID         -> KEY_ROUTE_MID
             HoldingPeriod.LONG        -> KEY_ROUTE_LONG
@@ -184,7 +176,6 @@ object FeatureFlagManager {
     /** 设置指定周期的执行路线 */
     fun setRoute(period: HoldingPeriod, route: AgentRoute) {
         val key = when (period) {
-            HoldingPeriod.ULTRA_SHORT -> KEY_ROUTE_ULTRA_SHORT
             HoldingPeriod.SHORT       -> KEY_ROUTE_SHORT
             HoldingPeriod.MID         -> KEY_ROUTE_MID
             HoldingPeriod.LONG        -> KEY_ROUTE_LONG
@@ -195,7 +186,6 @@ object FeatureFlagManager {
     /** 获取指定周期推荐的 Agent 子模式 */
     fun getAgentMode(period: HoldingPeriod): String {
         return when (period) {
-            HoldingPeriod.ULTRA_SHORT -> "QUICK"
             HoldingPeriod.SHORT       -> "QUICK"
             HoldingPeriod.MID         -> "PIPELINE"
             HoldingPeriod.LONG        -> "V2"
@@ -210,7 +200,6 @@ object FeatureFlagManager {
     /** 一键切换全部周期到指定路线 */
     fun setAllPeriodRoutes(route: AgentRoute) {
         prefs.edit().apply {
-            putString(KEY_ROUTE_ULTRA_SHORT, route.name)
             putString(KEY_ROUTE_SHORT, route.name)
             putString(KEY_ROUTE_MID, route.name)
             putString(KEY_ROUTE_LONG, route.name)
@@ -222,17 +211,8 @@ object FeatureFlagManager {
     // 辅助方法
     // ═══════════════════════════════════════════════════════════════
 
-    /** 获取实际生效的路线（考虑全局模式） */
-    fun resolveRoute(moduleRoute: AgentRoute): AgentRoute {
-        return when (globalMode) {
-            GlobalMode.LEGACY -> AgentRoute.LEGACY
-            GlobalMode.AGENT -> AgentRoute.AGENT_FRAMEWORK
-            GlobalMode.HYBRID -> when (moduleRoute) {
-                AgentRoute.AUTO -> AgentRoute.AGENT_FRAMEWORK
-                else -> moduleRoute
-            }
-        }
-    }
+    /** 实际生效路线：统一 AGENT 框架（Legacy/Hybrid 已废弃删除，2026-10-25） */
+    fun resolveRoute(moduleRoute: AgentRoute): AgentRoute = AgentRoute.AGENT_FRAMEWORK
 
     /** 判断是否使用新 Agent 框架 */
     fun isAgentFramework(route: AgentRoute): Boolean {
@@ -250,7 +230,6 @@ object FeatureFlagManager {
         appendLine("新闻: ${newsMonitoringRoute} (实际: ${resolveRoute(newsMonitoringRoute)})")
         appendLine("风控: ${riskManagementRoute} (实际: ${resolveRoute(riskManagementRoute)})")
         appendLine("── 周期路线 ──")
-        appendLine("超短线: ${getRoute(HoldingPeriod.ULTRA_SHORT)} (${getAgentMode(HoldingPeriod.ULTRA_SHORT)})")
         appendLine("短线: ${getRoute(HoldingPeriod.SHORT)} (${getAgentMode(HoldingPeriod.SHORT)})")
         appendLine("中线: ${getRoute(HoldingPeriod.MID)} (${getAgentMode(HoldingPeriod.MID)})")
         appendLine("长线: ${getRoute(HoldingPeriod.LONG)} (${getAgentMode(HoldingPeriod.LONG)})")
@@ -259,11 +238,11 @@ object FeatureFlagManager {
     }
 
     private fun getRoute(key: String): AgentRoute {
-        val name = prefs.getString(key, AgentRoute.LEGACY.name)
+        val name = prefs.getString(key, AgentRoute.AGENT_FRAMEWORK.name)
         return try {
-            AgentRoute.valueOf(name ?: AgentRoute.LEGACY.name)
+            AgentRoute.valueOf(name ?: AgentRoute.AGENT_FRAMEWORK.name)
         } catch (_: IllegalArgumentException) {
-            AgentRoute.LEGACY
+            AgentRoute.AGENT_FRAMEWORK
         }
     }
 

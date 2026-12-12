@@ -148,7 +148,7 @@ object BacktestParamsLoader {
     // ───────────────────────── 选股参数覆盖 ─────────────────────────
 
     /**
-     * 用固化参数覆盖默认模板（period: 超短/短线/中线/长线）。
+     * 用固化参数覆盖默认模板（period: 短线/中线/长线）。
      * 未加载或 JSON 无该周期时原样返回 base，保证安全降级。
      */
     fun applySelectOverrides(
@@ -195,7 +195,7 @@ object BacktestParamsLoader {
     }
 
     /**
-     * 趋势跟随参数覆盖（v6，超短/短线 TREND_FOLLOW 模式）：
+     * 趋势跟随参数覆盖（v6，短线 TREND_FOLLOW 模式）：
      * 从 backtest_params.json 的 trend_follow.<周期> 读取阈值，
      * 与 smalltools/_trend_proto.py 的 _tf_cfg() 共用同一 JSON（单一事实源）。
      * JSON 无该节时原样返回 base（安全降级到代码默认）。
@@ -249,7 +249,7 @@ object BacktestParamsLoader {
     fun rankFactors(context: Context, period: String): Map<String, Double> {
         load(context)
         val pf = root?.optJSONObject("rank_factors") ?: return emptyMap()
-        // 兼容双键：代码用 ultra_short/short/mid/long，JSON 固化用 超短/短线/中线/长线
+        // 兼容双键：代码用 short_term/short/mid/long，JSON 固化用 短线/中线/长线
         var obj = pf.optJSONObject(period)
         if (obj == null) obj = pf.optJSONObject(periodCn(period))
         if (obj == null) return emptyMap()
@@ -263,9 +263,36 @@ object BacktestParamsLoader {
         return out
     }
 
+    /**
+     * 「指标」页 7 信号权重（2026-11-06）。
+     * 来源 backtest_params.json 的 tech_signal_weights 节，由
+     * smalltools/_tech_signal_weight_fit.py 三段防过拟合回测拟合；
+     * 随每周参数刷新 / APK「下载拟合参数」一起下发，importParams 后内存立即生效。
+     * 未配置返回空 Map → TechSignalEngine 回退等权 20×7。
+     */
+    fun techSignalWeights(context: Context): Map<String, Int> {
+        load(context)
+        val obj = root?.optJSONObject("tech_signal_weights") ?: return emptyMap()
+        val out = LinkedHashMap<String, Int>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            out[k] = obj.optInt(k, 20)
+        }
+        return out
+    }
+
+    /**
+     * 「指标」页**其它可拟合参数**集中通道（用户口径：还有能拟合的也放进来）。
+     * 目前键：max_shown（最多显示 N 只）/ window（回看 K 线根数）/ topk（回测取前 K）。
+     */
+    fun techIntExtra(context: Context, key: String, default: Int): Int {
+        load(context)
+        return root?.optJSONObject("tech_extras")?.optInt(key, default) ?: default
+    }
+
     /** 周期键 → JSON 中文键（与 select_params/sell_rules 保持一致） */
     private fun periodCn(period: String): String = when (period) {
-        "ultra_short" -> "超短"
         "short" -> "短线"
         "mid" -> "中线"
         "long" -> "长线"
@@ -324,7 +351,7 @@ object BacktestParamsLoader {
         rule: JSONObject
     ): FullCycleBacktestEngine.FittedParams? {
         val style = rule.optString("style", "hold")
-        // 超短/短线由 AutoSellEngine 的固定卖出风格执行，这里给出等价的持有天数/保护
+        // 短线由 AutoSellEngine 的固定卖出风格执行，这里给出等价的持有天数/保护
         val maxHold = rule.optInt("maxHold", 1).coerceAtLeast(1)
         return FullCycleBacktestEngine.FittedParams(
             period = period,

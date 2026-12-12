@@ -1,0 +1,501 @@
+{
+ "date": "2026-09-09",
+ "n": 33,
+ "picks": [
+  {
+   "date": "2026-09-09",
+   "code": "sh600801",
+   "name": "华新建材",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -2.79,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=25.1"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh601138",
+   "name": "工业富联",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -4.03,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=64.95"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh601869",
+   "name": "长飞光纤",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 4.29,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=442.03"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh603228",
+   "name": "景旺电子",
+   "period": "超短",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -2.9,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=109.59"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002281",
+   "name": "光迅科技",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -2.7,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=190.35"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002463",
+   "name": "沪电股份",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 0.45,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=127.23"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002579",
+   "name": "中京电子",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 15.32,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=17.04"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002815",
+   "name": "崇达技术",
+   "period": "超短",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 30.4,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=17.93"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh601869",
+   "name": "长飞光纤",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 4.29,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=442.03"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh603228",
+   "name": "景旺电子",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -2.9,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=109.59"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002491",
+   "name": "通鼎互联",
+   "period": "短线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 10.04,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=22.22"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh600160",
+   "name": "巨化股份",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -7.09,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=38.1"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh600746",
+   "name": "江苏索普",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -8.16,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=7.48"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh601869",
+   "name": "长飞光纤",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 4.29,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=442.03"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh601952",
+   "name": "苏垦农发",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -13.19,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=10.39"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh603228",
+   "name": "景旺电子",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -2.9,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=109.59"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz000538",
+   "name": "云南白药",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.58,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=50.6"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002041",
+   "name": "登海种业",
+   "period": "中线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -16.5,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=11.76"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002155",
+   "name": "湖南黄金",
+   "period": "中线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 4.62,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=25.96"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002491",
+   "name": "通鼎互联",
+   "period": "中线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 10.04,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=22.22"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh600160",
+   "name": "巨化股份",
+   "period": "长线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -7.09,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=38.1"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh600522",
+   "name": "中天科技",
+   "period": "长线",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 4.11,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=33.8"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh600746",
+   "name": "江苏索普",
+   "period": "长线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -8.16,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=7.48"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh601869",
+   "name": "长飞光纤",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 4.29,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=442.03"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh601985",
+   "name": "中国核电",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 2.13,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=8.91"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh603186",
+   "name": "华正新材",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 28.52,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=197.63"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sh603228",
+   "name": "景旺电子",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -2.9,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=109.59"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002155",
+   "name": "湖南黄金",
+   "period": "长线",
+   "usecase": "round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 4.62,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=25.96"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002384",
+   "name": "东山精密",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -1.11,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=194.15"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002491",
+   "name": "通鼎互联",
+   "period": "长线",
+   "usecase": "dag",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 10.04,
+   "verdict": "good",
+   "src": "live_pick",
+   "note": "entry=22.22"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002555",
+   "name": "三七互娱",
+   "period": "长线",
+   "usecase": "prepared+round",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -5.62,
+   "verdict": "bad",
+   "src": "live_pick",
+   "note": "entry=18.5"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz002916",
+   "name": "深南电路",
+   "period": "长线",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": 2.34,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=383.52"
+  },
+  {
+   "date": "2026-09-09",
+   "code": "sz300502",
+   "name": "新易盛",
+   "period": "长线",
+   "usecase": "prepared",
+   "params": "",
+   "market": {
+    "direction": "BEARISH"
+   },
+   "fwd5": -0.91,
+   "verdict": "unknown",
+   "src": "live_pick",
+   "note": "entry=427.56"
+  }
+ ]
+}

@@ -1,0 +1,272 @@
+[
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 2,
+  "n": 14,
+  "mean": 3.4,
+  "win": 57.1,
+  "pl": 1.35
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 3,
+  "n": 15,
+  "mean": 2.58,
+  "win": 53.3,
+  "pl": 1.33
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 5,
+  "n": 15,
+  "mean": 2.58,
+  "win": 53.3,
+  "pl": 1.33
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 8,
+  "n": 15,
+  "mean": 2.58,
+  "win": 53.3,
+  "pl": 1.33
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 1,
+  "n": 42,
+  "mean": 1.87,
+  "win": 50.0,
+  "pl": 1.26
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 8,
+  "n": 88,
+  "mean": 0.69,
+  "win": 50.0,
+  "pl": 1.02
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 5,
+  "n": 85,
+  "mean": 0.48,
+  "win": 48.2,
+  "pl": 1.06
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 1,
+  "n": 44,
+  "mean": 1.38,
+  "win": 47.7,
+  "pl": 1.28
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 1,
+  "n": 44,
+  "mean": 1.38,
+  "win": 47.7,
+  "pl": 1.28
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 2,
+  "n": 53,
+  "mean": -0.52,
+  "win": 47.2,
+  "pl": 1.0
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 2,
+  "n": 83,
+  "mean": 0.35,
+  "win": 47.0,
+  "pl": 1.09
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 5,
+  "n": 213,
+  "mean": -0.13,
+  "win": 46.5,
+  "pl": 1.03
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 5,
+  "n": 220,
+  "mean": 0.12,
+  "win": 46.4,
+  "pl": 1.08
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 3,
+  "n": 122,
+  "mean": 0.42,
+  "win": 45.9,
+  "pl": 1.12
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 25.0,
+  "topK": 1,
+  "n": 11,
+  "mean": 2.99,
+  "win": 45.5,
+  "pl": 1.81
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 2,
+  "n": 88,
+  "mean": -0.65,
+  "win": 45.5,
+  "pl": 0.99
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 2,
+  "n": 88,
+  "mean": -0.65,
+  "win": 45.5,
+  "pl": 0.99
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 3,
+  "n": 130,
+  "mean": -0.14,
+  "win": 45.4,
+  "pl": 1.04
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 8,
+  "n": 352,
+  "mean": -0.24,
+  "win": 45.2,
+  "pl": 1.06
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 10.0,
+  "topK": 8,
+  "n": 335,
+  "mean": -0.38,
+  "win": 45.1,
+  "pl": 1.03
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 5,
+  "n": 194,
+  "mean": -0.21,
+  "win": 44.8,
+  "pl": 1.08
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 0.0,
+  "topK": 3,
+  "n": 132,
+  "mean": -0.21,
+  "win": 44.7,
+  "pl": 1.06
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 15.0,
+  "topK": 8,
+  "n": 281,
+  "mean": -0.41,
+  "win": 44.5,
+  "pl": 1.04
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 3,
+  "n": 70,
+  "mean": -0.66,
+  "win": 44.3,
+  "pl": 1.01
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 20.0,
+  "topK": 1,
+  "n": 29,
+  "mean": 0.13,
+  "win": 41.4,
+  "pl": 1.36
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 30.0,
+  "topK": 1,
+  "n": 1,
+  "mean": -6.41,
+  "win": 0.0,
+  "pl": null
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 30.0,
+  "topK": 2,
+  "n": 1,
+  "mean": -6.41,
+  "win": 0.0,
+  "pl": null
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 30.0,
+  "topK": 3,
+  "n": 1,
+  "mean": -6.41,
+  "win": 0.0,
+  "pl": null
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 30.0,
+  "topK": 5,
+  "n": 1,
+  "mean": -6.41,
+  "win": 0.0,
+  "pl": null
+ },
+ {
+  "scorePct": 0.0,
+  "minScore": 30.0,
+  "topK": 8,
+  "n": 1,
+  "mean": -6.41,
+  "win": 0.0,
+  "pl": null
+ }
+]

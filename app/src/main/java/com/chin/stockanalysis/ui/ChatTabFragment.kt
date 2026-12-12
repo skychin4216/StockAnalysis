@@ -64,7 +64,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * ## 聊天 Tab（豆包风格 v9.0）
+ * ## 聊天 Tab（风格 v9.0）
  *
  * v9.0 新增:
  * - ➕ 菜单（相机/相册/文件）替代 📷
@@ -88,7 +88,18 @@ class ChatTabFragment : Fragment() {
         /** P1: 串流渲染节流阀值 (ms) — 避免频繁 UI 更新导致卡顿 */
         private const val STREAMING_THROTTLE_MS = 80L
 
-        private val BASE_SYSTEM_PROMPT = com.chin.stockanalysis.ai.StockAIPromptBuilder.buildBaseSystemPrompt()
+        /**
+         * 基础 system prompt —— 2026-11-05 改为**每次动态构建**：
+         * StockAIPromptBuilder 会把 🧠记忆体（用户手动录入的 板块/个股/方向）拼在末尾，
+         * 用 val 缓存会导致记忆体编辑后不生效，故不再缓存。
+         */
+        private fun basePromptText(): String =
+            com.chin.stockanalysis.ai.StockAIPromptBuilder.buildBaseSystemPrompt()
+        /** 📊 主线研究模式：true 时对话使用主线研究强框架提示词 */
+        private var mainLineMode = false
+        private fun activeBasePrompt(): String =
+            if (mainLineMode) com.chin.stockanalysis.ai.StockAIPromptBuilder.buildMainLineResearchPrompt()
+            else basePromptText()
     }
 
     private var _binding: FragmentChatBinding? = null
@@ -138,13 +149,9 @@ class ChatTabFragment : Fragment() {
     /** ⚡ AI 增强开关 — 开启时使用双 AI，关闭时仅用用户选择的 AI */
     private var aiBoostEnabled = false
 
-    /** 🎯 分析模式：QUICK=快速, DEEP=深度, EXPERT=专家 */
-    private var analysisMode = AnalysisMode.QUICK
-
-    // HotSectors 缓存 — 30s 内不重复查 DB
-    private var cachedHotSectorsText: String? = null
-    private var cachedHotSectorsTime: Long = 0L
-    private var hotSectorsHideJob: Job? = null
+    /** 🎯 分析模式：DEEP=深度（融合 专家+深度）, AGENT=智能体；MAINLINE 仅作「📎 文件」研报研究的隐藏入口 */
+    // 2026-10-24：控件收敛为两个 —— 🧠 深度（专家+深度融合，默认）/ 🤖 智能体（独立触发）
+    private var analysisMode = AnalysisMode.DEEP
 
     // ═══ 媒体与档案选择器 ═══
     private var photoUri: Uri? = null
@@ -177,8 +184,13 @@ class ChatTabFragment : Fragment() {
             result.data?.data?.let { uri ->
                 lifecycleScope.launch {
                     val fileName = getFileNameFromUri(uri) ?: "未知档案"
+                    val mimeType = requireContext().contentResolver.getType(uri) ?: ""
+                    val isPdfOrImage = mimeType == "application/pdf" || mimeType.startsWith("image/") || fileName.endsWith(".pdf", true)
                     val extractedText = extractTextFromFile(uri, fileName)
-                    if (extractedText.isNotBlank()) {
+                    if (extractedText.isNotBlank() && isPdfOrImage) {
+                        // 📊 主线研究：图片型 PDF / 图片 → OCR 文字直接喂入主线模式
+                        runMainLineFromFile(fileName, extractedText)
+                    } else if (extractedText.isNotBlank()) {
                         sendMessage("[文件: $fileName]\n$extractedText", skipStockContext = true)
                     } else {
                         sendMessage("📎 $fileName", skipStockContext = true)
@@ -209,17 +221,18 @@ class ChatTabFragment : Fragment() {
         setupTitleBar()
         initTts()
         showWelcomeMessage()
-        showHotSectors()
-        // 热门板块关闭按钮
-        binding.btnCloseHotSectors.setOnClickListener { binding.frameHotSectors.visibility = View.GONE }
         preloadMarketData()
         observeCrossTabBus()
+        // 🧠 记忆体：进入对话页即把本地记忆刷进缓存，供 StockAIPromptBuilder 拼进 system prompt
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            com.chin.stockanalysis.memory.MemoryBodyStore.refresh(requireContext())
+        }
     }
 
     override fun onResume() { super.onResume(); initProvider() }
     override fun onPause() { super.onPause(); saveCurrentConversation() }
     override fun onStop() { super.onStop(); saveCurrentConversation() }
-    override fun onDestroyView() { super.onDestroyView(); _binding = null; hotSectorsHideJob?.cancel() }
+    override fun onDestroyView() { super.onDestroyView(); _binding = null }
     override fun onDestroy() {
         super.onDestroy()
         cancelApiCall()
@@ -230,53 +243,80 @@ class ChatTabFragment : Fragment() {
     private fun cancelApiCall() { currentStreamingJob?.cancel(); currentStreamingJob = null; apiProvider?.cancel() }
 
     /** 设置分析模式并更新UI */
+    /** 长摁 深度/专家 控件：弹出模式功能说明（不切换；点"切换此模式"才切）。智能体长摁走组合视图，不在此处理。 */
+    private fun showModeInfo(mode: AnalysisMode) {
+        val (title, desc) = when (mode) {
+            AnalysisMode.DEEP -> "🧠 深度" to buildString {
+                appendLine("【做什么】量化闭环 + 专家 LLM 融合，一键出结论。")
+                appendLine("· 个股：本地三周期深度（秒出）；· 板块：闭环DAG→专家多周期研判。")
+                appendLine("【周期】由分析结论产出，不预设短/中/长。")
+                appendLine("【适合】想拿「量化信号 + 专家解读」合一结论时。")
+            }.toString()
+            AnalysisMode.MAINLINE -> "📊 主线研究模式" to buildString {
+                appendLine("【做什么】把研报 / 宏观路演 / 市场信息 结构化为主线条线研究。")
+                appendLine("主线提取（只留沪深主板）→ 轮动确认漏斗（板块/龙头/量价/资金流四级）→ 概率排序 → 卖出铁律 → 具体低吸价位区间 → 仓位分级。")
+                appendLine()
+                appendLine("【适合场景】")
+                appendLine("· 你贴了一份研报 / 宏观 PDF，想按「元宝那种深度」拆主线、给代码和价位；")
+                appendLine("· 想看当下哪些主线在动、该低吸哪些票、概率多大；")
+                appendLine("· 需要一份「有框架、有证据、有价位、有纪律」的研究，而不是泛泛而谈。")
+                appendLine()
+                appendLine("【输入】对话里直接贴研报文字 / 说「分析这份宏观思路」/ 问某条主线的买卖节奏。")
+                appendLine("【特点】会调用实时行情工具拉真实价量/主力流向，给具体低吸区间；数据缺失会明说。")
+            }.toString()
+            AnalysisMode.EXPERT -> "🧠 专家模式" to buildString {
+                appendLine("【做什么】板块「多周期全面深度分析」（专家级研判）。")
+                appendLine("优先用规则引擎解析你的输入（代码 / 名称 / 板块），解析不出时再用 LLM 兜底，最终给出四周期（日 / 周 / 月 / 季）全面评估。")
+                appendLine()
+                appendLine("【适合场景】")
+                appendLine("· 想快速拿到一个板块或个股的多周期定性结论；")
+                appendLine("· 不想自己拆解周期，让系统一次性把短 / 中 / 长逻辑讲清楚；")
+                appendLine("· 最省力：输入门槛低，一句话就能跑。")
+                appendLine()
+                appendLine("【特点】相对深度模式更轻量，侧重「周期视角」与「该不该现在动」。")
+            }.toString()
+            else -> "⚡ 快速模式" to buildString {
+                appendLine("【做什么】常规快速分析（默认模式）。")
+                appendLine("个股走本地三周期深度分析、板块走板块多周期分析，不额外消耗 LLM，响应最快。")
+                appendLine()
+                appendLine("【适合场景】日常看盘、批量初筛、临时查一只票的基础面。")
+            }.toString()
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle(title)
+            .setMessage(desc)
+            .setPositiveButton("切换到此模式") { _, _ -> setAnalysisMode(mode) }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     private fun setAnalysisMode(mode: AnalysisMode) {
         analysisMode = mode
-        val activeColor = "#1565C0"
+        mainLineMode = (mode == AnalysisMode.MAINLINE)
         val inactiveColor = "#666666"
         val activeBg = com.chin.stockanalysis.R.drawable.bg_mode_active
         val inactiveBg = com.chin.stockanalysis.R.drawable.bg_mode_inactive
 
+        // 仅两个可见控件：🧠 深度（融合） / 🤖 智能体
         binding.btnModeDeep.apply {
             setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.DEEP) "#FFFFFF" else inactiveColor))
             background = if (mode == AnalysisMode.DEEP) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
         }
-        binding.btnModeExpert.apply {
-            setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.EXPERT) "#FFFFFF" else inactiveColor))
-            background = if (mode == AnalysisMode.EXPERT) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
+        binding.btnAgent.apply {
+            setTextColor(android.graphics.Color.parseColor(if (mode == AnalysisMode.AGENT) "#FFFFFF" else inactiveColor))
+            background = if (mode == AnalysisMode.AGENT) requireContext().getDrawable(activeBg) else requireContext().getDrawable(inactiveBg)
         }
 
         val modeHint = when (mode) {
-            AnalysisMode.QUICK -> quickAnalysisLabel()
-            AnalysisMode.DEEP -> "🔍 多 agent 流水线深度分析"
-            AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
+            AnalysisMode.AGENT -> "🤖 智能体：输入个股/板块，多智能体共识/多面分析（跨周期，结论周期由分析产出）"
+            AnalysisMode.MAINLINE -> "📊 主线研究：研报/宏观→主线提取→主板代码+轮动确认+概率排序+卖出铁律+价位区间"
+            else -> "🧠 深度：量化闭环 + 专家融合，一键出结论（周期由分析产出）"
         }
         binding.etInput.hint = modeHint
     }
 
-    /** ⚡ 快速模式入口文案：纯本地豆包 useCase 分析，不调用 LLM */
+ /** ⚡ 快速模式入口文案：纯本地 useCase 分析，不调用 LLM */
     private fun quickAnalysisLabel(): String = "⚡ 本地快速分析"
-
-    /** 📈 深度模式尾段：多Agent分析 → 短线/中线 usecase pipeline → 适合买入则保存到 AI 精选 */
-    private fun maybeRunDeepTail(userText: String) {
-        if (analysisMode != AnalysisMode.DEEP) return
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val ctx = requireContext()
-                val tail = withContext(Dispatchers.IO) {
-                    com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(ctx, userText)
-                }
-                if (tail.isNotBlank() && isAdded) {
-                    requireActivity().runOnUiThread {
-                        addBotMessage(tail)
-                        onMessageComplete()
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "深度尾段失败: ${e.message}")
-            }
-        }
-    }
 
     // ════════════════════════════════════════
     // 初始化
@@ -330,7 +370,6 @@ class ChatTabFragment : Fragment() {
                 val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext())
                 val count = fetcher.fetchAllHistoricalData(days = 1)
                 Log.i(TAG, "📊 预取完成: $count 条")
-                cachedHotSectorsTime = 0L
             } catch (e: Exception) { Log.w(TAG, "预取失败: ${e.message}") }
         }
     }
@@ -351,20 +390,110 @@ class ChatTabFragment : Fragment() {
         binding.recyclerView.adapter = adapter
     }
 
+    // ═══════════ 2026-11-06：本地 FuzzySearch 股票联想 / 发送前解析 ═══════════
+    /**
+     * AI 对话框股票池（code, name, business）。启动时从 Room 异步加载一次，供：
+     * ① 输入时相关股票联想；② 发送前本地解析（简写 / 拼音 / 拼错 / 代码前缀）。
+     *
+     * 不调云端 LLM：输入即出 + 离线可用；本地命中后才省掉 `resolveFocusWithLlm`
+     * 那次网络请求。原有 `StockEntityExtractor` / `StockNameTrie` / LLM 兜底全部保留。
+     */
+    private var chatStockPool: List<Triple<String, String, String>> = emptyList()
+
+    private fun loadChatStockPool() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            chatStockPool = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.stock.database.StockDatabase
+                        .getInstance(requireContext()).stockBasicDao().getAll()
+                        .map { Triple(it.code, it.name, it.business) }
+                }
+            }.getOrDefault(emptyList())
+        }
+    }
+
+    /** 只采纳高相关（≥600：精确/前缀/包含/拼音/简写子序列），编辑距离容错不进对话链路。 */
+    private fun suggestStocks(query: String): List<Triple<String, String, String>> =
+        com.chin.stockanalysis.util.FuzzySearch.rank(query, chatStockPool) {
+            listOf(it.first, it.second, it.third)
+        }.filter {
+            com.chin.stockanalysis.util.FuzzySearch
+                .score(query, it.first, it.second, it.third) >= 600
+        }.take(6)
+
+    /** 输入时显示「相关股票」chip 条；点击只把代码带进输入框，不自动发送（误触代价高）。 */
+    private fun updateStockSuggest(query: String) {
+        val hsv = binding.hsvStockSuggest
+        val box = binding.llStockSuggest
+        val q = query.trim()
+        if (q.length < 2 || chatStockPool.isEmpty()) {
+            hsv.visibility = View.GONE
+            return
+        }
+        val hits = try { suggestStocks(q) } catch (_: Exception) { emptyList() }
+        box.removeAllViews()
+        if (hits.isEmpty()) {
+            hsv.visibility = View.GONE
+            return
+        }
+        for ((code, name, _) in hits) {
+            box.addView(android.widget.TextView(requireContext()).apply {
+                text = "$name ${code.takeLast(6)}"
+                textSize = 11f
+                setTextColor(android.graphics.Color.parseColor("#E0E0E0"))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.parseColor("#1B2430"))
+                    cornerRadius = 12f
+                }
+                setPadding(16, 8, 16, 8)
+                setOnClickListener {
+                    binding.etInput.setText(code)
+                    binding.etInput.setSelection(code.length)
+                    hsv.visibility = View.GONE
+                    Toast.makeText(requireContext(), "已选 $name，可继续输入问题", Toast.LENGTH_SHORT).show()
+                }
+            }, android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = 8 })
+        }
+        hsv.visibility = View.VISIBLE
+    }
+
     private fun setupInput() {
-        // 模式选择按钮（快速为默认，不显示按钮；再次点击深度/专家可切回快速）
+        loadChatStockPool()
+        // 2026-10-24：控件收敛为两个 —— 🧠 深度（融合 专家+深度）/ 🤖 智能体（独立触发）
         binding.btnModeDeep.setOnClickListener {
-            setAnalysisMode(if (analysisMode == AnalysisMode.DEEP) AnalysisMode.QUICK else AnalysisMode.DEEP)
+            setAnalysisMode(AnalysisMode.DEEP)
         }
-        binding.btnModeExpert.setOnClickListener {
-            setAnalysisMode(if (analysisMode == AnalysisMode.EXPERT) AnalysisMode.QUICK else AnalysisMode.EXPERT)
+        // 🤖 智能体：单击=切换到智能体功能；长摁=多智能体组合共识（AgentHostDialog）
+        binding.btnAgent.alpha = if (FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) 1.0f else 0.4f
+        binding.btnAgent.isLongClickable = true
+        binding.btnAgent.setOnLongClickListener {
+            AgentHostDialog.newInstance(startCombo = true).show(parentFragmentManager, "agent_host")
+            true
         }
-        // 2026-09-26 用户要求：删除对话页的「📡 远程」按钮 —— 底栏已有独立「远程」Tab
-        // （原按钮打开 RemoteControlDialog，与 Tab 内容重复）
-        // 🤖 智能体（2026-09-26）：底栏放不下（Material 上限 5 项，6 项直接 FATAL 打不开 App），
-        // 按用户方案移到「🧠 专家」旁边，点开 AgentHostDialog 全屏弹窗
         binding.btnAgent.setOnClickListener {
-            AgentHostDialog().show(parentFragmentManager, "agent_host")
+            if (!FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) {
+                android.widget.Toast.makeText(
+                    requireContext(),
+                    "智能体框架未开启（当前 LEGACY）。长摁本按钮可选择多智能体组合做共识分析",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
+            setAnalysisMode(AnalysisMode.AGENT)
+        }
+        // 长摁 深度 = 显示「融合 专家+深度」模式说明
+        binding.btnModeDeep.isLongClickable = true
+        binding.btnModeDeep.setOnLongClickListener { showModeInfo(AnalysisMode.DEEP); true }
+
+        // 🧠 记忆体（2026-11-05）：板块/个股/方向 → 本地记忆库 → 自动拼进 system prompt（前置上下文）
+        // 连点两下会重复 show 同一 tag（抛 IllegalStateException），先判存在
+        binding.btnMemory.setOnClickListener {
+            if (parentFragmentManager.findFragmentByTag("memory_body") == null) {
+                MemoryBodyDialog().show(parentFragmentManager, "memory_body")
+            }
         }
 
         // ⚡ AI增强按钮
@@ -394,9 +523,9 @@ class ChatTabFragment : Fragment() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) {
+                updateStockSuggest(s?.toString().orEmpty())
                 val hasText = !s.isNullOrBlank()
                 if (hasText) {
-                    binding.frameHotSectors.visibility = View.GONE
                     // 有输入：隐藏🎤，+变成↑发送箭头
                     binding.btnVoice.visibility = View.GONE
                     binding.btnSend.setImageResource(com.chin.stockanalysis.R.drawable.ic_send_arrow_up)
@@ -408,7 +537,6 @@ class ChatTabFragment : Fragment() {
                     binding.btnSend.setImageResource(android.R.drawable.ic_input_add)
                     binding.btnSend.setColorFilter(android.graphics.Color.parseColor("#FFFFFF"))
                     intentEngine.cancel()
-                    showHotSectors()
                 }
             }
         })
@@ -416,128 +544,79 @@ class ChatTabFragment : Fragment() {
 
     private fun setupTitleBar() {
         queryEngine.startPrefetch(viewLifecycleOwner.lifecycleScope)
-        binding.btnDrawer.setOnClickListener { showConversationHistory() }
-        binding.btnMenu.setOnClickListener { view ->
-            val popup = PopupMenu(requireContext(), view)
-            popup.menu.add("修改标题"); popup.menu.add("清空对话"); popup.menu.add("已记忆的偏好"); popup.menu.add("清除偏好记忆"); popup.menu.add("数据源诊断")
-            popup.setOnMenuItemClickListener { item ->
-                when (item.title) {
-                    "修改标题" -> { showEditTitleDialog(); true }
-                    "清空对话" -> { startNewConversation(); true }
-                    "已记忆的偏好" -> { AlertDialog.Builder(requireContext()).setTitle("📌 已记忆偏好").setMessage(queryEngine.userPrefManager.getPreferenceSummary()).setPositiveButton("确定", null).show(); true }
-                    "清除偏好记忆" -> { AlertDialog.Builder(requireContext()).setTitle("清除偏好记忆").setMessage("确定清除所有已记忆的过滤条件吗？").setNegativeButton("取消", null).setPositiveButton("确定清除") { _, _ -> queryEngine.userPrefManager.clearAllPreferences(); Toast.makeText(requireContext(), "✅ 已清除", Toast.LENGTH_SHORT).show() }.show(); true }
-                    "数据源诊断" -> { Log.d(TAG, queryEngine.getRepository().getDiagnostics()); Toast.makeText(requireContext(), "诊断信息已打印到日志", Toast.LENGTH_SHORT).show(); true }
-                    else -> false
-                }
+        // 2026-11-07 用户口径：右上角下拉菜单删除，只保留「修改标题 / 清空对话」并
+        // 并入左侧两条杠菜单。第二轮补充：数据源诊断入口放回左侧两条杠菜单（不再是纯 logcat），
+        // 点击后实时跑一次多源健康检查并以弹窗展示，便于现场排查行情拉取问题。
+        binding.btnDrawer.setOnClickListener { view ->
+            // 2026-11-08：原 PopupMenu 被系统预留的图标列撑得很宽（4 个 4 字菜单却占掉大半屏）。
+            // 改为自绘 wrap_content 弹层：宽度严格 = 文字宽度 + 左右各 16dp。
+            val ctx = requireContext()
+            val dens = resources.displayMetrics.density
+            val box = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setBackgroundColor(android.graphics.Color.WHITE)
+                setPadding(0, (4 * dens).toInt(), 0, (4 * dens).toInt())
             }
-            popup.show()
+            val popup = android.widget.PopupWindow(
+                box,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                true
+            ).apply {
+                elevation = 8 * dens
+                setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE))
+                isOutsideTouchable = true
+            }
+            fun addItem(label: String, action: () -> Unit) {
+                box.addView(android.widget.TextView(ctx).apply {
+                    text = label
+                    textSize = 13f
+                    setTextColor(android.graphics.Color.parseColor("#333333"))
+                    setPadding((16 * dens).toInt(), (9 * dens).toInt(), (16 * dens).toInt(), (9 * dens).toInt())
+                    isClickable = true
+                    setOnClickListener {
+                        popup.dismiss()
+                        action()
+                    }
+                })
+            }
+            addItem("历史对话") { showConversationHistory() }
+            addItem("修改标题") { showEditTitleDialog() }
+            addItem("清空对话") { startNewConversation() }
+            addItem("数据源诊断") { showDataSourceDiagnostics() }
+            popup.showAsDropDown(view, 0, (4 * dens).toInt())
         }
     }
 
-    fun toggleHotSectors(show: Boolean) {
-        if (show) showHotSectors() else { hotSectorsHideJob?.cancel(); binding.frameHotSectors.visibility = View.GONE }
-    }
-
-    private fun showHotSectors() {
-        hotSectorsHideJob?.cancel()
-        binding.frameHotSectors.visibility = View.VISIBLE
-        binding.tvHotSectors.text = "📊 正在加载热门板块数据..."
-        hotSectorsHideJob = lifecycleScope.launch {
-            delay(30_000L)
-            if (isAdded) requireActivity().runOnUiThread { binding.frameHotSectors.visibility = View.GONE }
-        }
-        val now = System.currentTimeMillis()
-        if (cachedHotSectorsText != null && (now - cachedHotSectorsTime) < 30_000L) { binding.tvHotSectors.text = cachedHotSectorsText; return }
-
+    /**
+     * 数据源诊断：先跑一次多源健康检查（新浪/腾讯/东方财富等并发探活），
+     * 再把仓储诊断文本（各源健康状态 / 平均响应 / 缓存命中）以弹窗展示。
+     * 与后台 30s 周期 healthCheck 互补，供用户手动触发排查。
+     */
+    private fun showDataSourceDiagnostics() {
+        val repo = queryEngine.getRepository()
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                // 第一步：获取10个东方财富概念板块涨幅
-                var hotSectors = com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.conceptSectors
-                    .sortedByDescending { it.changePercent }.take(10)
-                if (hotSectors.isEmpty()) {
-                    val source = com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource()
-                    hotSectors = source.fetchSectorsByTypeDirect(type = 3, topN = 10).sortedByDescending { it.changePercent }.take(10)
+                repo.healthCheck()
+            } catch (_: Exception) { }
+            val text = try { repo.getDiagnostics() } catch (e: Exception) { "诊断失败：${e.message}" }
+            if (isAdded) requireActivity().runOnUiThread {
+                val tv = android.widget.TextView(requireContext()).apply {
+                    this.text = text
+                    setTextIsSelectable(true)
+                    typeface = android.graphics.Typeface.MONOSPACE
+                    textSize = 12f
+                    setPadding(40, 32, 40, 32)
                 }
-
-                // 第二步：对每个板块获取涨幅前5的成分股
-                val eastSource = com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource()
-                val allLeaders = mutableMapOf<String, List<com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource.LeaderStock>>()
-                for (s in hotSectors) {
-                    try {
-                        allLeaders[s.name] = eastSource.fetchSectorLeaders(s.code, 5)
-                    } catch (_: Exception) { allLeaders[s.name] = emptyList() }
-                }
-
-                // 第三步：格式化输出
-                val sectorLines = if (hotSectors.isNotEmpty()) {
-                    val lines = mutableListOf<String>()
-                    for (s in hotSectors) {
-                        val emoji = if (s.changePercent > 0) "📈" else "📉"
-                        val sign = if (s.changePercent > 0) "+" else ""
-                        lines.add("$emoji ${s.name} $sign${"%.2f".format(s.changePercent)}%")
-                        val leaders = allLeaders[s.name] ?: emptyList()
-                        if (leaders.isNotEmpty()) {
-                            val stockStr = leaders.map { l ->
-                                val cpSign = if (l.changePercent > 0) "+" else ""
-                                "${l.name} $cpSign${"%.2f".format(l.changePercent)}%"
-                            }.joinToString(" ")
-                            lines.add("  ├─ $stockStr")
-                        }
-                    }
-                    // Top5 个股汇总
-                    val allStocks = allLeaders.values.flatten().sortedByDescending { it.changePercent }
-                    if (allStocks.isNotEmpty()) {
-                        lines.add("")
-                        lines.add("🔥 涨幅Top5个股:")
-                        allStocks.take(5).forEach { l ->
-                            val emoji2 = if (l.changePercent > 0) "📈" else "📉"
-                            val sign2 = if (l.changePercent > 0) "+" else ""
-                            lines.add("$emoji2 ${l.name}(${l.code}) $sign2${"%.2f".format(l.changePercent)}%")
-                        }
-                    }
-                    lines.joinToString("\n")
-                } else "暂无实时板块数据"
-
-                // 第五步仍需要 db
-                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(requireContext())
-
-                // 第五步：保持 Top5 个股行不变
-                val recentTradingDay = com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay().toString()
-                val allDates = db.dailySnapshotDao().getAvailableDates(5).sorted()
-                val effectiveDate = if (allDates.contains(recentTradingDay)) recentTradingDay else allDates.lastOrNull() ?: recentTradingDay
-                Log.i(TAG, "📊 showHotSectors: recentTradingDay=$recentTradingDay, effectiveDate=$effectiveDate, availableDates=${allDates.take(5)}")
-                val snapshots = db.dailySnapshotDao().getByDate(effectiveDate)
-                Log.i(TAG, "📊 showHotSectors: snapshots.size=${snapshots.size}, effectiveDate=$effectiveDate")
-                val checker = DataCompletenessChecker(db)
-                val hasEnoughData = snapshots.size >= 5
-                val stockLines = if (snapshots.isNotEmpty()) {
-                    val top5 = snapshots.sortedByDescending { it.changePct }.take(5)
-                    if (!hasEnoughData) {
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            try { com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext()).fetchAllHistoricalData(days = 1); cachedHotSectorsTime = 0L } catch (_: Exception) {}
-                        }
-                    }
-                    val sectorCache = mutableMapOf<String, String>()
-                    for (snap in top5) {
-                        sectorCache[snap.code] = lookupSectorLabel(snap.code, snap.name, db)
-                    }
-                    top5.joinToString("\n") { snap ->
-                        val emoji = if (snap.changePct > 0) "📈" else "📉"
-                        val sign = if (snap.changePct > 0) "+" else ""
-                        val sector = (sectorCache[snap.code] ?: "").replace("null", "").trim()
-                        val sectorSuffix = if (sector.isNotEmpty()) " [$sector]" else ""
-                        val codeShort = snap.code.takeLast(6)
-                        "$emoji ${snap.name}($codeShort) $sign${"%.2f".format(snap.changePct)}%$sectorSuffix"
-                    }
-                } else { lifecycleScope.launch(Dispatchers.IO) { try { com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(requireContext()).fetchAllHistoricalData(days = 1); cachedHotSectorsTime = 0L } catch (_: Exception) {} }; "暂无交易日数据（后台拉取中...）" }
-
-                val text = if (!hasEnoughData) "$sectorLines\n\n🔥 最近交易日($effectiveDate) 涨幅Top5:\n$stockLines\n\n📥 数据拉取中" else "$sectorLines\n\n🔥 最近交易日($effectiveDate) 涨幅Top5:\n$stockLines"
-                Log.i(TAG, "📊 showHotSectors: effectiveDate=$effectiveDate, top5Snapshot: $stockLines")
-                if (hasEnoughData) { cachedHotSectorsText = text; cachedHotSectorsTime = System.currentTimeMillis() }
-                if (isAdded) requireActivity().runOnUiThread { binding.tvHotSectors.text = text; binding.tvHotSectors.minHeight = dpToPx(160); binding.tvHotSectors.requestLayout() }
-            } catch (e: Exception) { Log.w(TAG, "热门板块获取失败: ${e.message}") }
+                android.app.AlertDialog.Builder(requireContext())
+                    .setTitle("🩺 数据源诊断")
+                    .setView(tv)
+                    .setPositiveButton("关闭", null)
+                    .show()
+            }
         }
     }
+
 
 
     private fun showWelcomeMessage() {
@@ -577,7 +656,7 @@ class ChatTabFragment : Fragment() {
         saveCurrentConversation(); messages.clear(); adapter.notifyItemRangeRemoved(0, messages.size.coerceAtLeast(0))
         hasAutoTitle = false; currentConvId = System.currentTimeMillis().toString(); sessionStartTime = System.currentTimeMillis()
         binding.tvChatTitle.text = getString(com.chin.stockanalysis.R.string.app_name)
-        showWelcomeMessage(); showHotSectors()
+        showWelcomeMessage()
     }
 
     // ════════════════════════════════════════
@@ -651,6 +730,15 @@ class ChatTabFragment : Fragment() {
             addBotMessage("✅ 指令已执行，正在分析...")
             return
         }
+        // 2026-11-14 用户口径：「对话」里说「复盘」→ 立即跑**本机**自动复盘（零 LLM 消耗），
+        //   结果回显在对话框，同时落盘（filesDir/postmortem_local.json）让统计页末尾同步。
+        if (!skipStockContext && isReviewIntent(userText)) {
+            addMessage(Message(content = userText, isUser = true))
+            binding.etInput.setText(""); hideKeyboard()
+            if (!hasAutoTitle) { hasAutoTitle = true; binding.tvChatTitle.text = "自动复盘" }
+            runLocalReview()
+            return
+        }
         addMessage(Message(content = userText, isUser = true))
         binding.etInput.setText(""); hideKeyboard()
         if (!hasAutoTitle) { hasAutoTitle = true; binding.tvChatTitle.text = extractSmartTitle(userText) }
@@ -695,80 +783,94 @@ class ChatTabFragment : Fragment() {
         // （Scout / Guardian / Analyst）。返回 false 时完全落回原有分流逻辑，不影响既有行为。
         if (dispatchByIntent(userText)) return
 
-        // ⚡ 快速模式：纯本地解析 + 本地分析（豆包 useCase / 板块多周期），不调用 LLM
-        if (analysisMode == AnalysisMode.QUICK) {
-            handleQuickModeInput(userText)
-            return
-        }
-
-        // 🧭 专家模式：常规解析优先（不花 token），解析不出再用 LLM 兜底解析用户输入
-        if (analysisMode == AnalysisMode.EXPERT) {
-            handleExpertModeInput(userText, provider)
-            return
-        }
-
-        // 🎯 Agent 模式：如果全局开启了 Agent，走 ChatRouter → ChatAgent
-        if (FeatureFlagManager.isAgentFramework(FeatureFlagManager.chatRoute)) {
+        // 🤖 智能体模式：单击「智能体」进入，用户输入后直接走 Agent 框架分析（多面推理，跨周期）
+        if (analysisMode == AnalysisMode.AGENT) {
             runAgentAnalysis(userText, provider, skipStockContext)
             return
         }
 
-        // 🎯 新引擎：尝试提取股票代码，走 UnifiedAgentRunner
-        val stockCode = extractStockCodeFromText(userText)
-        if (stockCode != null) {
-            runUnifiedAnalysis(userText, stockCode)
-        } else {
-            // 无股票代码 → 通用问答（非股票问题、生活/技术等）
-            runGeneralChat(userText, provider, skipStockContext)
+        // 📊 主线研究（隐藏入口，仅「📎 文件」走研报/宏观结构化研究时触发）
+        if (analysisMode == AnalysisMode.MAINLINE) {
+            runResolvedAnalysis(userText, provider, skipStockContext)
+            return
         }
+
+        // 🧠 深度（默认）：融合「量化闭环 DAG + 专家 LLM」——
+        // 个股走本地三周期深度分析（结论周期由 bestPeriod 给出）；
+        // 板块先跑完整闭环 DAG，再把量化结论作为上下文喂给专家 LLM（真融合）。
+        // 覆盖原 深度/专家/UNIFIED/QUICK 各档；周期不绑按钮，由分析结论产出。
+        runResolvedAnalysis(userText, provider, skipStockContext)
     }
 
     // ════════════════════════════════════════════════════════════
     //  ⚡ 快速模式（纯本地，无 LLM）
     // ════════════════════════════════════════════════════════════
 
-    /** ⚡ 快速模式：常规解析用户输入 → 个股走豆包本地深度分析，板块走板块多周期分析；解析不出给出格式提示 */
-    private fun handleQuickModeInput(userText: String) {
-        val stockCode = extractStockCodeFromText(userText)
-        if (stockCode != null) {
-            runQuickStockAnalysis(userText, stockCode)
-            return
-        }
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val ctx = requireContext()
-                val (sectors, codes) = withContext(Dispatchers.IO) {
-                    com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
-                }
-                if (isAdded) requireActivity().runOnUiThread {
-                    if (sectors.isNotEmpty() || codes.isNotEmpty()) {
-                        runSectorDeepAnalysis(userText)
-                    } else {
-                        addBotMessage("🔍 未识别到板块或个股，请输入：板块名称（如 半导体）/ 个股代码（如 300308）/ 个股名称（如 兆易创新）")
-                    }
-                }
-            } catch (e: Exception) {
-                if (isAdded) requireActivity().runOnUiThread {
-                    addBotMessage("⚠️ 快速分析异常：${e.message?.take(60)}")
-                }
-            }
+ /** ⚡ 快速模式：常规解析用户输入 → 个股走本地深度分析，板块走板块多周期分析；解析不出给出格式提示 */
+
+
+    /** 设备是否联网（离线时统一分析回退 QUICK 本地层，2026-10-23）。无权限/异常时保守返回 true（按在线走统一分析）。 */
+    @Suppress("DEPRECATION")
+    private fun isOnline(): Boolean {
+        val cm = requireContext().getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            ?: return true
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            cm.activeNetwork?.let { net ->
+                cm.getNetworkCapabilities(net)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            } ?: false
+        } else {
+            cm.activeNetworkInfo?.isConnectedOrConnecting == true
         }
     }
 
-    /** ⚡ 快速模式个股分析：豆包体系本地四周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
+    /** 离线层（QUICK）：本地三周期（短/中/长，超短已删）DAG 打分，不烧 token；返回 (均分, 首份报告) */
+    private suspend fun layerQuickScore(ctx: android.content.Context, codes: List<String>): Pair<Int?, String> =
+        withContext(Dispatchers.IO) {
+            var sum = 0; var n = 0; var rep = ""
+            for (c in codes) {
+                val r = runCatching {
+                    com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.runStockQuickAnalysis(ctx, c)
+                }.getOrNull() ?: continue
+                sum += r.overallScore; n++
+                if (rep.isBlank()) rep = r.report
+            }
+            (if (n > 0) sum / n else null) to rep
+        }
+
+    /** 专家/深度/智能体层：走统一打分层 AgentScoreLayer（与 PC _agent_score_layer 同义） */
+    private suspend fun layerAgentScore(ctx: android.content.Context, cand: List<Pair<String, String>>, mode: String): Int? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val m = com.chin.stockanalysis.agent.pipeline.AgentScoreLayer.scoreBatch(ctx, cand, mode)
+                val vs = m.values
+                if (vs.isEmpty()) null else vs.sum() / vs.size
+            }.getOrNull()
+        }
+
+    // 2026-10-13：原「简单 / 本地快速分析」独占档（handleQuickModeInput）已删除 ——
+    // 默认改为 UNIFIED 统一分析（QUICK 仅作为四层中的离线打分档参与融合，不再单独成模式）。
+
+ /** ⚡ 快速模式个股分析：体系本地三周期深度分析（不调用 LLM，与详情页「深度分析」一致） */
     private fun runQuickStockAnalysis(userText: String, stockCode: String) {
         val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
-            loadingStatus = "⚡ 豆包体系本地深度分析中（约5-10秒）..."
+            loadingStatus = "⚡ 三周期本地分析中（约5-10秒）..."
         )
         addMessage(loadingMsg)
         val loadingIndex = messages.size - 1
         currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    UseCaseExecution.runStockDeepAnalysis(requireContext().applicationContext, stockCode)
+                    UseCaseExecution.runStockQuickAnalysis(requireContext().applicationContext, stockCode)
                 }
                 if (isAdded) requireActivity().runOnUiThread {
-                    completeStreamingMessage(loadingIndex, result.report)
+                    val report = buildString {
+                        if (!result.bestPeriod.isNullOrBlank()) {
+                            appendLine("📌 结论周期：${result.bestPeriod}")
+                            appendLine()
+                        }
+                        append(result.report)
+                    }
+                    completeStreamingMessage(loadingIndex, report.toString())
                     onMessageComplete()
                 }
             } catch (e: Exception) {
@@ -781,51 +883,115 @@ class ChatTabFragment : Fragment() {
     }
 
     // ════════════════════════════════════════════════════════════
-    //  🧭 专家模式（常规解析优先，LLM 兜底解析输入）
+    //  🧭 统一输入解析 + 路由（深度/专家共用，满足"识别是不是股票，识别不出用大模型解析"）
     // ════════════════════════════════════════════════════════════
 
-    /** 🧭 专家模式：常规解析（代码/名称/板块）优先，解析不出才用 LLM 解析用户输入（省 token） */
-    private fun handleExpertModeInput(userText: String, provider: ApiProvider) {
+    /** 解析结果：个股 / 板块 / 通用 */
+    private sealed class ResolvedTarget {
+        data class Stock(val code: String) : ResolvedTarget()
+        data class Sector(val sectors: List<String>, val codes: List<String>) : ResolvedTarget()
+        object General : ResolvedTarget()
+    }
+
+    /**
+     * 统一输入解析：先常规（代码/名称/板块），识别不出再用 LLM 兜底解析（单次调用）。
+     * - 命中 6 位代码/已知名称 → 个股；命中板块 → 板块；都失败 → LLM 识别（股票/板块/无关）。
+     */
+    private suspend fun resolveTarget(userText: String, provider: ApiProvider): ResolvedTarget {
+        val stockCode = extractStockCodeFromText(userText)
+        if (stockCode != null) return ResolvedTarget.Stock(stockCode)
+
+        // 2026-11-07 体验修复：**本地名称解析优先于板块词解析和 LLM 兜底**。
+        // 以前「分析 瑞芯微 短线 中线 产线」会先被 parseFocus 当成板块词，
+        // 再落到 LLM，导致同名/近名输入时尔 0 分、时尔长篇通用问答、时尔环境研判。
+        // 现在简称、全称、带周期词的多词输入都稳定落到同一个股路径（零网络）。
+        val localName = withContext(Dispatchers.IO) {
+            com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(userText)
+        }
+        if (!localName.isNullOrBlank()) return ResolvedTarget.Stock(localName)
+
+        val parsed = withContext(Dispatchers.IO) {
+            com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(requireContext(), userText)
+        }
+        if (parsed.first.isNotEmpty() || parsed.second.isNotEmpty()) {
+            return ResolvedTarget.Sector(parsed.first, parsed.second)
+        }
+        val llm = withContext(Dispatchers.IO) { resolveFocusWithLlm(userText, provider) }
+        if (llm != null) {
+            if (llm.second.isNotEmpty()) return ResolvedTarget.Stock(llm.second.first())
+            if (llm.first.isNotEmpty()) return ResolvedTarget.Sector(llm.first, emptyList())
+        }
+        return ResolvedTarget.General
+    }
+
+    /** 按解析结果路由：个股→个股深度分析；板块→板块多周期（深度走闭环/专家走多周期）；通用→通用问答 */
+    private fun runResolvedAnalysis(userText: String, provider: ApiProvider, skipStockContext: Boolean = false) {
+        currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val target = withContext(Dispatchers.IO) { resolveTarget(userText, provider) }
+                if (!isAdded) return@launch
+                requireActivity().runOnUiThread {
+                    when (target) {
+                        is ResolvedTarget.Stock -> runQuickStockAnalysis(userText, target.code)
+                        is ResolvedTarget.Sector -> runFusedSectorDeepExpert(userText, target.sectors to target.codes)
+                        ResolvedTarget.General -> runGeneralChat(userText, provider, skipStockContext = skipStockContext)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "runResolvedAnalysis", e)
+                if (isAdded) requireActivity().runOnUiThread {
+                    addBotMessage("⚠️ 输入解析异常：${e.message?.take(60)}")
+                }
+            }
+        }
+    }
+
+    /**
+     * 🧠 深度（融合 专家+深度）：板块先跑完整闭环 DAG（零 LLM 量化结论），
+     * 再把该结论作为上下文喂给专家 LLM（analyzeSectorFocus），产出一份有数据支撑的统一报告。
+     */
+    private fun runFusedSectorDeepExpert(userText: String, preParsed: Pair<List<String>, List<String>>? = null) {
         val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
-            loadingStatus = "🔎 正在识别你的输入..."
+            loadingStatus = "🧠 深度融合：先量化闭环，再喂给专家 LLM..."
         )
         addMessage(loadingMsg)
         val loadingIndex = messages.size - 1
         currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val ctx = requireContext()
-                // 1. 常规解析（优先，不消耗 token）
-                var sectors = emptyList<String>()
-                var codes = emptyList<String>()
-                val stockCode = extractStockCodeFromText(userText)
-                if (stockCode != null) {
-                    codes = listOf(stockCode)
-                } else {
-                    val parsed = withContext(Dispatchers.IO) {
-                        com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
-                    }
-                    sectors = parsed.first; codes = parsed.second
+                val (sectors, codes) = preParsed ?: withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
                 }
-                // 2. 常规解析失败 → LLM 兜底解析（单次调用）
-                if (sectors.isEmpty() && codes.isEmpty()) {
-                    val llm = withContext(Dispatchers.IO) { resolveFocusWithLlm(userText, provider) }
-                    if (llm != null) { sectors = llm.first; codes = llm.second }
+                // ① 深度量化闭环（零 LLM）
+                updateLoadingStatus(loadingIndex, "📈 完整闭环量化中...")
+                val deepText = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
+                        ctx, userText, useClosedLoop = true, saveToAi = false
+                    )
+                }
+                // ② 专家 LLM，以量化结论为上下文（真融合）
+                val result = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.analyzeSectorFocus(
+                        ctx = ctx,
+                        focusSectors = sectors,
+                        focusStocks = codes,
+                        quantContext = deepText,
+                        onProgress = { status -> updateLoadingStatus(loadingIndex, "🧭 $status") }
+                    )
                 }
                 if (isAdded) requireActivity().runOnUiThread {
-                    messages.removeAt(loadingIndex)
-                    adapter.notifyItemRemoved(loadingIndex)
-                    if (sectors.isEmpty() && codes.isEmpty()) {
-                        addBotMessage("🔍 未识别到板块或个股，请输入：板块名称（如 半导体）/ 个股代码（如 300308）/ 个股名称（如 兆易创新）")
-                    } else {
-                        runSectorDeepAnalysis(userText, preParsed = sectors to codes)
-                    }
+                    val periodLine = if (result.periods.isNotEmpty())
+                        "📌 结论周期：${result.periods.joinToString(" / ") { it.periodName }}"
+                    else ""
+                    val body = if (periodLine.isNotBlank()) "$periodLine\n\n${result.message}" else result.message
+                    if (result.ok) completeStreamingMessage(loadingIndex, body)
+                    else completeStreamingMessage(loadingIndex, result.message)
+                    onMessageComplete()
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "handleExpertModeInput", e)
+                Log.e(TAG, "runFusedSectorDeepExpert", e)
                 if (isAdded) requireActivity().runOnUiThread {
-                    messages.removeAt(loadingIndex)
-                    adapter.notifyItemRemoved(loadingIndex)
-                    addBotMessage("⚠️ 专家分析异常：${e.message?.take(60)}")
+                    failStreamingMessage(loadingIndex, "深度融合分析异常：${e.message?.take(80)}")
                 }
             }
         }
@@ -918,8 +1084,6 @@ class ChatTabFragment : Fragment() {
                         val cleanedResponse = cleanAgentResponse(result.response)
                         completeStreamingMessage(loadingIndex, cleanedResponse)
                         onMessageComplete()
-                        // 📈 深度模式尾段：短线/中线 usecase → 保存 AI 精选
-                        maybeRunDeepTail(userText)
                     } else {
                         failStreamingMessage(loadingIndex, "Agent 分析失败: ${result.response}")
                     }
@@ -1006,72 +1170,47 @@ class ChatTabFragment : Fragment() {
         }
     }
 
-    /** 🚀 统一引擎分析：Chat 和详情页共用 UnifiedAgentRunner */
-    private fun runUnifiedAnalysis(userText: String, stockCode: String) {
-        val modeLabel = when (analysisMode) {
-            AnalysisMode.QUICK -> quickAnalysisLabel()
-            AnalysisMode.DEEP -> "🔍 多 agent 流水线深度分析"
-            AnalysisMode.EXPERT -> "🧭 板块多周期全面深度分析"
-        }
-        val coreMode = when (analysisMode) {
-            AnalysisMode.QUICK -> com.chin.stockanalysis.agent.core.AnalysisMode.QUICK
-            AnalysisMode.DEEP -> com.chin.stockanalysis.agent.core.AnalysisMode.DEEP
-            AnalysisMode.EXPERT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
-        }
-
-        val loadingMsg = Message(content = "", isUser = false, isStreaming = true,
-            loadingStatus = "$modeLabel 中..."
+    /**
+ * 📈 深度模式：完整闭环交易系统（体系）。
+     *
+     * 纯 XML DAG（大盘研判 → 公共准备 → 多策略严选 → AI 精选 → 周期×环境矩阵），
+     * 不消耗 LLM token、结果可复现、与 PC/APK 同源。命中标的保存进 AI 精选。
+     */
+    private fun runDeepClosedLoop(userText: String) {
+        val loadingMsg = Message(
+            content = "",
+            isUser = false,
+            isStreaming = true,
+            loadingStatus = "📈 深度分析 · 完整闭环交易系统（豆包体系）"
         )
         addMessage(loadingMsg)
         val loadingIndex = messages.size - 1
-
-        currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                // 在协程中解析股票名称
-                val stockName = resolveStockName(stockCode)
-
-                val result = withContext(Dispatchers.IO) {
-                    AgentOrchestrator(requireContext()).analyzeStock(
-                        stockCode = stockCode,
-                        stockName = stockName,
-                        mode = coreMode,
-                        useAgentFramework = false
+                val ctx = requireContext()
+                val text = withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
+                        ctx, userText, useClosedLoop = true, saveToAi = false
                     )
                 }
-
                 if (isAdded) requireActivity().runOnUiThread {
-                    if (result.success) {
-                        // 组合最终文本：用户问题 + 分析结果（清理可能残留的 JSON 碎片）
-                        val cleanedSummary = result.summaryText
-                            .replace(Regex("```json[\\s\\S]*?```"), "")
-                            .lines()
-                            .filter { line ->
-                                val t = line.trim()
-                                t.isNotBlank() && !t.matches(Regex("^[{}\\[\\],:]\\s*$"))
-                            }
-                            .joinToString("\n")
-                            .trim()
-                        val fullText = buildString {
-                            appendLine("**用户**：$userText")
-                            appendLine()
-                            append(cleanedSummary)
-                        }
-                        completeStreamingMessage(loadingIndex, fullText)
+                    if (text.isNotBlank()) {
+                        completeStreamingMessage(loadingIndex, text)
                     } else {
-                        failStreamingMessage(loadingIndex, "$modeLabel 失败: ${result.errorMessage}")
+                        completeStreamingMessage(
+                            loadingIndex,
+                            "📈 闭环未产出标的：未识别到关注板块，或当日无标的通过选股。"
+                        )
                     }
                     onMessageComplete()
-                    // 📈 深度模式尾段：短线/中线 usecase → 保存 AI 精选
-                    maybeRunDeepTail(userText)
                 }
             } catch (e: Exception) {
                 if (isAdded) requireActivity().runOnUiThread {
-                    failStreamingMessage(loadingIndex, "$modeLabel 异常: ${e.message}")
+                    failStreamingMessage(loadingIndex, "深度闭环异常: ${e.message?.take(80)}")
                 }
             }
         }
     }
-
 
     /** 💬 通用问答：非股票问题的简洁 LLM 对话 */
     private fun runGeneralChat(userText: String, provider: ApiProvider, skipStockContext: Boolean = false) {
@@ -1087,25 +1226,20 @@ class ChatTabFragment : Fragment() {
                 } else {
                     updateLoadingStatus(loadingIndex, "💬 正在搜索相关数据...")
                     withContext(Dispatchers.IO) {
-                        smartContext.getOrBuild(userText = userText, baseSystemPrompt = BASE_SYSTEM_PROMPT, onPreferenceLeaned = {})
+                        smartContext.getOrBuild(userText = userText, baseSystemPrompt = activeBasePrompt(), onPreferenceLeaned = {})
                     }
                 }
                 updateLoadingStatus(loadingIndex, "💬 正在回答...")
-                val memory = withContext(Dispatchers.IO) { memoryManager.buildMemorySuffix() }
+                // 🧠 记忆体：先把最新记忆刷进缓存，activeBasePrompt() 已自动带上（避免与旧 memory 段重复注入）
+                withContext(Dispatchers.IO) { com.chin.stockanalysis.memory.MemoryBodyStore.refresh(requireContext()) }
 
-                val prompt = """你是用户的 AI 投资助手，专业简洁。
-
-用户输入：$userText
-
-$contextInfo
-$memory
-
-回答要求：
-1. 直接回答用户问题，保持专业简洁
-2. 如果涉及股票/投资，使用结构化格式（bullet points、表格）
-3. 字数控制在 300-800 字
-4. 如果涉及投资建议，末尾加免责声明：「以上不构成投资建议」
-5. 以上数据来自实时行情，严禁使用训练数据中的旧价格或过时资讯"""
+                val systemPrompt = activeBasePrompt()
+                val prompt = buildString {
+                    append(systemPrompt)
+                    append("\n\n用户输入：$userText\n")
+                    if (contextInfo.isNotBlank()) append("$contextInfo\n")
+                    append("回答要求：直接、专业、结构化（要点/表格）；控制在 300 字以内、最多 5 个要点，只给结论+依据+风险，不要铺陈背景或复述常识。涉及投资建议末尾加「以上不构成投资建议」。严禁使用训练数据中的旧价格或过时资讯。")
+                }
 
                 val history = messages.toList().subList(0, loadingIndex)
                 sendWithRetry(provider, history, prompt, loadingIndex, 2)
@@ -1188,6 +1322,35 @@ $memory
     private fun addMessage(message: Message) { binding.tvNewTopicHint.visibility = View.GONE; messages.add(message); adapter.notifyItemInserted(messages.size - 1); binding.recyclerView.scrollToPosition(messages.size - 1) }
     private fun addBotMessage(text: String) = addMessage(Message(content = text, isUser = false))
     private fun addErrorMessage(text: String) = addMessage(Message(content = text, isUser = false, isError = true))
+
+    /**
+     * 2026-11-14：复盘意图识别（**本地关键词，不调 LLM**）。
+     * 命中即执行本机复盘（LocalPostmortem：选股/做T台账 → 前向收益 → 分桶/反事实/归因）。
+     */
+    private fun isReviewIntent(t: String): Boolean {
+        val s = t.replace(" ", "").replace("\n", "")
+        if (s.length > 30) return false
+        if (s.contains("复盘")) return true
+        return s.contains("我的") && (s.contains("胜率") || s.contains("表现") || s.contains("前向"))
+    }
+
+    /** 跑本机复盘并把摘要回显到对话框（与统计页共用同一份 filesDir/postmortem_local.json）。 */
+    private fun runLocalReview() {
+        val ctx = requireContext().applicationContext
+        currentStreamingJob = viewLifecycleOwner.lifecycleScope.launch {
+            addBotMessage("⏳ 正在读本机台账做复盘（选股/做T + 日线前向收益）…")
+            val txt = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.chin.stockanalysis.strategy.review.LocalPostmortem.run(ctx, days = 60)
+                }
+            }.getOrElse { "复盘失败：" + (it.message ?: "") }
+            if (messages.isNotEmpty() && !messages.last().isUser) {
+                messages.removeAt(messages.size - 1)
+                adapter.notifyItemRemoved(messages.size)
+            }
+            addBotMessage(txt + "\n\n—— 同一份结果已同步到「工作台 → 统计」第十段")
+        }
+    }
 
     // ════════════════════════════════════════════════════════════
     //  🧭 意图路由（Step 5：聊天意图 → Agent 群）
@@ -1447,6 +1610,18 @@ $memory
     private suspend fun extractTextFromFile(uri: Uri, fileName: String): String =
         FileContentExtractor.extract(requireContext(), uri, fileName).text
 
+    /** 📎 文件/图片 → 📊主线研究模式：OCR 文字 + 主线研究强框架提示词 */
+    private fun runMainLineFromFile(fileName: String, text: String) {
+        val provider = apiProvider
+        if (provider == null) {
+            Toast.makeText(requireContext(), "⏳ AI 尚未连接，请稍候重试", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (analysisMode != AnalysisMode.MAINLINE) setAnalysisMode(AnalysisMode.MAINLINE)
+        addMessage(Message(content = "📎 $fileName — 已 OCR，进入 📊主线研究", isUser = true))
+        runGeneralChat(text, provider, skipStockContext = true)
+    }
+
     private fun startVoiceInput() {
         val dialog = AlertDialog.Builder(requireContext())
             .setTitle("🎤 语音输入")
@@ -1567,7 +1742,7 @@ $memory
                     if (existing != null) {
                         // 已存在 → 更新 source 和 notes
                         dao.update(existing.copy(
-                            source = if (existing.source in listOf("manual", "midterm", "shortterm", "ultra_short", "long_term")) existing.source else "AI推荐",
+                            source = if (existing.source in listOf("manual", "midterm", "shortterm", "long_term")) existing.source else "AI推荐",
                             notes = if (existing.notes.isEmpty()) "AI 分析确认" else existing.notes
                         ))
                     } else {
@@ -1888,8 +2063,8 @@ $memory
         sendMessage(suggestion.text)
     }
 
-    /** 分析模式枚举 */
-    enum class AnalysisMode { QUICK, DEEP, EXPERT }
+    /** 分析模式枚举。UNIFIED = 默认统一分析（深度→专家→智能体 三档一起跑，2026-10-13） */
+    enum class AnalysisMode { QUICK, DEEP, EXPERT, AGENT, UNIFIED, MAINLINE }
 
     /**
      * 清理 Agent 回应中的原始推理过程、JSON 碎片、thinking 标签

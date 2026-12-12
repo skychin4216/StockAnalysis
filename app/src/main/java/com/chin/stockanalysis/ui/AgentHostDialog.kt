@@ -38,8 +38,15 @@ class AgentHostDialog : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         if (childFragmentManager.findFragmentById(view.id) == null) {
+            // 长摁智能体 → 直接进多组合选择模式（start_combo=true）
+            val f = AgentTabFragment()
+            if (arguments?.getBoolean(ARG_START_COMBO, false) == true) {
+                f.arguments = Bundle().apply { putBoolean(ARG_START_COMBO, true) }
+            } else if (arguments?.getBoolean(ARG_RUN_DEFAULT_COMBO, false) == true) {
+                f.arguments = Bundle().apply { putBoolean(ARG_RUN_DEFAULT_COMBO, true) }
+            }
             childFragmentManager.beginTransaction()
-                .replace(view.id, AgentTabFragment())
+                .replace(view.id, f)
                 .commit()
         }
     }
@@ -50,5 +57,19 @@ class AgentHostDialog : DialogFragment() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
+    }
+
+    companion object {
+        const val ARG_START_COMBO = "start_combo"
+        const val ARG_RUN_DEFAULT_COMBO = "run_default_combo"
+        /** @param startCombo true=打开即进入多组合选择模式（对应长摁智能体控件） */
+        fun newInstance(startCombo: Boolean = false, runDefaultCombo: Boolean = false): AgentHostDialog {
+            val d = AgentHostDialog()
+            val b = Bundle()
+            if (startCombo) b.putBoolean(ARG_START_COMBO, true)
+            if (runDefaultCombo) b.putBoolean(ARG_RUN_DEFAULT_COMBO, true)
+            if (!b.isEmpty()) d.arguments = b
+            return d
+        }
     }
 }

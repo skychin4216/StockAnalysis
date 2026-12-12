@@ -1,0 +1,185 @@
+{
+ "period": "short",
+ "board": "main",
+ "anchors": [
+  "2026-10-19",
+  "2026-11-03"
+ ],
+ "summary": {
+  "short_k1_fwd5": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "short_k1_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "short_k2_fwd5": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  },
+  "short_k2_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "legacy_mean": null,
+   "legacy_win": null,
+   "legacy_n": 0,
+   "diff": null
+  }
+ },
+ "by_state": {},
+ "rows": [
+  {
+   "asof": "2026-10-19",
+   "state": "CRASH",
+   "stake": "bearish",
+   "phase_n": 0,
+   "legacy_n": 0,
+   "phase": {
+    "1": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "2": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "legacy": {
+    "1": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "2": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "2": null
+   },
+   "phase_ms": 11788,
+   "legacy_ms": 0,
+   "phase_codes": [],
+   "legacy_codes": []
+  },
+  {
+   "asof": "2026-11-03",
+   "state": "BEARISH",
+   "stake": "bearish",
+   "phase_n": 1,
+   "legacy_n": 0,
+   "phase": {
+    "1": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "2": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "legacy": {
+    "1": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    },
+    "2": {
+     "5": [
+      null,
+      null,
+      0
+     ],
+     "20": [
+      null,
+      null,
+      0
+     ]
+    }
+   },
+   "overlap": {
+    "1": null,
+    "2": null
+   },
+   "phase_ms": 10716,
+   "legacy_ms": 0,
+   "phase_codes": [
+    "sz002185"
+   ],
+   "legacy_codes": []
+  }
+ ]
+}

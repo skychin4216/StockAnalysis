@@ -136,7 +136,7 @@ cd <repo root> && gradlew.bat :app:compileDebugKotlin --console=plain
 | `AutoQuant/cloudsync/` | exe 云同步包（COS 闭环，原 `AutoQuant/smalltools`，2026-08-23 重命名）。**与选股引擎无关，勿删勿混淆** |
 
 > **两套 smalltools 命名区分**（避免混淆）：
-> - 根 `smalltools/` = **选股引擎**（无 `__init__.py`，顶层模块，经 `sys.path` 桥接）——同步对象。
+> - 根 `smalltools/` = **选股引擎**（无 `_init__.py`，顶层模块，经 `sys.path` 桥接）——同步对象。
 > - `AutoQuant/cloudsync/` = **exe 云同步包**（腾讯云 COS：下载手机数据→自动拟合→App 参数回流），原 `AutoQuant/smalltools`，已重命名。仅 exe 打包使用（`AutoQuant-GUI.spec` hiddenimports 的 `cloudsync.*`），不参与选股。删除会致 exe 启动时云同步后台崩溃。
 
 ---
@@ -151,7 +151,7 @@ XML DAG 为选股主线：规则/参数**只写一份 XML**（`assets/usecases/`
 | `app/src/main/assets/usecases/etf_dip_pipeline.xml` | ★ 三阶段 DAG：门控 `etf_gate` → 信号 `etf_dip_signal` → 离场 `etf_exit_policy`（参数全在此） |
 | `app/.../topology/nodes/EtfDipNodes.kt` | APK 执行端（与 Python `_etf_*` 模块同构） |
 | `app/src/main/assets/usecases/usecase_pipeline.py` | Python 引擎端（XML DAG = 主线引擎，与 usecase XML 单一事实源同居 `assets/usecases/` 主仓库管理；`etf_gate/etf_dip_signal/etf_exit_policy` 注册 + `run(with_stages=True)`；exe/usecase_screen.py 与 smalltools/_etf_publish.py 均 sys.path 指向该目录 import，不复制不漂移） |
-| `smalltools/_etf_publish.py` | PC 发布/推送入口：XML 执行 → `data/_etf_live_picks.json` → adb 推 `_etf_cache.json` 到手机 |
+| `smalltools/_etf_publish.py` | PC 发布/推送入口：XML 执行 → `data/picks/_etf_live_picks.json` → adb 推 `_etf_cache.json` 到手机 |
 | `smalltools/_etf_buy.py` | 规则出处与行情抓取（`ensure_data`），v0.3 口径未变 |
 
 **改动纪律**：以后调 ETF 低吸参数/池，只改 `etf_dip_pipeline.xml`（双端零代码同步）。`_etf_buy.py` 内的 `--live` 不再作为发布口径（保留数据抓取），发布走 `_etf_publish.py`（盘段守护 15:12 自动跑）。

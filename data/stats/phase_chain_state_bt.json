@@ -1,0 +1,957 @@
+{
+ "generated": "2026-11-01",
+ "period": "short",
+ "anchors": 70,
+ "main": {
+  "summary": {
+   "short_k1_fwd5": {
+    "phase_mean": -1.4183002671526233,
+    "phase_win": 35.294117647058826,
+    "phase_n": 17,
+    "state3_mean": -1.3685839386393472,
+    "state3_win": 40.0,
+    "state3_n": 30,
+    "diff": -0.04971632851327601
+   },
+   "short_k1_fwd10": {
+    "phase_mean": -0.10292669367807761,
+    "phase_win": 41.1764705882353,
+    "phase_n": 17,
+    "state3_mean": 1.1714341054195616,
+    "state3_win": 60.0,
+    "state3_n": 30,
+    "diff": -1.2743607990976393
+   },
+   "short_k1_fwd20": {
+    "phase_mean": 0.7254438440360098,
+    "phase_win": 41.1764705882353,
+    "phase_n": 17,
+    "state3_mean": 1.2377059553299026,
+    "state3_win": 60.0,
+    "state3_n": 30,
+    "diff": -0.5122621112938928
+   },
+   "short_k2_fwd5": {
+    "phase_mean": -0.5124721612204416,
+    "phase_win": 41.1764705882353,
+    "phase_n": 17,
+    "state3_mean": -1.2218988113704894,
+    "state3_win": 36.666666666666664,
+    "state3_n": 30,
+    "diff": 0.7094266501500478
+   },
+   "short_k2_fwd10": {
+    "phase_mean": 0.8685359020056738,
+    "phase_win": 44.11764705882353,
+    "phase_n": 17,
+    "state3_mean": 1.3749463891179916,
+    "state3_win": 58.333333333333336,
+    "state3_n": 30,
+    "diff": -0.5064104871123178
+   },
+   "short_k2_fwd20": {
+    "phase_mean": 1.357692096525913,
+    "phase_win": 47.05882352941177,
+    "phase_n": 17,
+    "state3_mean": 0.8149925095423952,
+    "state3_win": 53.333333333333336,
+    "state3_n": 30,
+    "diff": 0.5426995869835177
+   },
+   "short_k3_fwd5": {
+    "phase_mean": -0.5124721612204416,
+    "phase_win": 41.1764705882353,
+    "phase_n": 17,
+    "state3_mean": -1.0517592613340379,
+    "state3_win": 38.333333333333336,
+    "state3_n": 30,
+    "diff": 0.5392871001135963
+   },
+   "short_k3_fwd10": {
+    "phase_mean": 0.8685359020056738,
+    "phase_win": 44.11764705882353,
+    "phase_n": 17,
+    "state3_mean": 1.7462661336642562,
+    "state3_win": 60.0,
+    "state3_n": 30,
+    "diff": -0.8777302316585824
+   },
+   "short_k3_fwd20": {
+    "phase_mean": 1.357692096525913,
+    "phase_win": 47.05882352941177,
+    "phase_n": 17,
+    "state3_mean": 1.133826138728084,
+    "state3_win": 55.55555555555556,
+    "state3_n": 30,
+    "diff": 0.22386595779782903
+   },
+   "short_k5_fwd5": {
+    "phase_mean": -0.5124721612204416,
+    "phase_win": 41.1764705882353,
+    "phase_n": 17,
+    "state3_mean": -1.0107293753414124,
+    "state3_win": 38.61111111111111,
+    "state3_n": 30,
+    "diff": 0.4982572141209708
+   },
+   "short_k5_fwd10": {
+    "phase_mean": 0.8685359020056738,
+    "phase_win": 44.11764705882353,
+    "phase_n": 17,
+    "state3_mean": 1.7072728962622723,
+    "state3_win": 59.44444444444444,
+    "state3_n": 30,
+    "diff": -0.8387369942565985
+   },
+   "short_k5_fwd20": {
+    "phase_mean": 1.357692096525913,
+    "phase_win": 47.05882352941177,
+    "phase_n": 17,
+    "state3_mean": 1.2244945373510403,
+    "state3_win": 56.38888888888889,
+    "state3_n": 30,
+    "diff": 0.13319755917487264
+   }
+  },
+  "by_state": {
+   "牛市_k1_fwd5": {
+    "anchors": 21,
+    "phase_mean": -2.17975162465571,
+    "phase_win": 37.5,
+    "phase_n": 8,
+    "state3_mean": -0.5616397247861226,
+    "state3_win": 50.0,
+    "state3_n": 10,
+    "diff": -1.6181118998695871
+   },
+   "牛市_k1_fwd10": {
+    "anchors": 21,
+    "phase_mean": 0.5645105078243284,
+    "phase_win": 37.5,
+    "phase_n": 8,
+    "state3_mean": 0.7092775033171514,
+    "state3_win": 60.0,
+    "state3_n": 10,
+    "diff": -0.14476699549282301
+   },
+   "牛市_k1_fwd20": {
+    "anchors": 21,
+    "phase_mean": 1.7300709019520646,
+    "phase_win": 25.0,
+    "phase_n": 8,
+    "state3_mean": 3.8765332972100763,
+    "state3_win": 60.0,
+    "state3_n": 10,
+    "diff": -2.1464623952580117
+   },
+   "牛市_k2_fwd5": {
+    "anchors": 21,
+    "phase_mean": -0.6544847835228413,
+    "phase_win": 50.0,
+    "phase_n": 8,
+    "state3_mean": -0.6489295490580599,
+    "state3_win": 40.0,
+    "state3_n": 10,
+    "diff": -0.0055552344647814556
+   },
+   "牛市_k2_fwd10": {
+    "anchors": 21,
+    "phase_mean": 1.9321225581752186,
+    "phase_win": 43.75,
+    "phase_n": 8,
+    "state3_mean": 0.8100349410400781,
+    "state3_win": 55.0,
+    "state3_n": 10,
+    "diff": 1.1220876171351404
+   },
+   "牛市_k2_fwd20": {
+    "anchors": 21,
+    "phase_mean": 2.8008676484051485,
+    "phase_win": 37.5,
+    "phase_n": 8,
+    "state3_mean": 1.595640840299994,
+    "state3_win": 45.0,
+    "state3_n": 10,
+    "diff": 1.2052268081051545
+   },
+   "牛市_k3_fwd5": {
+    "anchors": 21,
+    "phase_mean": -0.6544847835228413,
+    "phase_win": 50.0,
+    "phase_n": 8,
+    "state3_mean": -0.2354243882909362,
+    "state3_win": 41.66666666666667,
+    "state3_n": 10,
+    "diff": -0.41906039523190514
+   },
+   "牛市_k3_fwd10": {
+    "anchors": 21,
+    "phase_mean": 1.9321225581752186,
+    "phase_win": 43.75,
+    "phase_n": 8,
+    "state3_mean": 1.5689031274342453,
+    "state3_win": 60.0,
+    "state3_n": 10,
+    "diff": 0.3632194307409733
+   },
+   "牛市_k3_fwd20": {
+    "anchors": 21,
+    "phase_mean": 2.8008676484051485,
+    "phase_win": 37.5,
+    "phase_n": 8,
+    "state3_mean": 1.9437783610942216,
+    "state3_win": 50.0,
+    "state3_n": 10,
+    "diff": 0.8570892873109268
+   },
+   "牛市_k5_fwd5": {
+    "anchors": 21,
+    "phase_mean": -0.6544847835228413,
+    "phase_win": 50.0,
+    "phase_n": 8,
+    "state3_mean": -0.2517160195071062,
+    "state3_win": 41.66666666666667,
+    "state3_n": 10,
+    "diff": -0.40276876401573514
+   },
+   "牛市_k5_fwd10": {
+    "anchors": 21,
+    "phase_mean": 1.9321225581752186,
+    "phase_win": 43.75,
+    "phase_n": 8,
+    "state3_mean": 1.540897741766478,
+    "state3_win": 59.166666666666664,
+    "state3_n": 10,
+    "diff": 0.3912248164087406
+   },
+   "牛市_k5_fwd20": {
+    "anchors": 21,
+    "phase_mean": 2.8008676484051485,
+    "phase_win": 37.5,
+    "phase_n": 8,
+    "state3_mean": 2.0856281486904553,
+    "state3_win": 51.666666666666664,
+    "state3_n": 10,
+    "diff": 0.7152394997146931
+   },
+   "震荡市_k1_fwd5": {
+    "anchors": 22,
+    "phase_mean": -0.7986233493980555,
+    "phase_win": 20.0,
+    "phase_n": 5,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 3.5439902249993738
+   },
+   "震荡市_k1_fwd10": {
+    "anchors": 22,
+    "phase_mean": -1.6156450984125148,
+    "phase_win": 40.0,
+    "phase_n": 5,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 1.2567882261104524
+   },
+   "震荡市_k1_fwd20": {
+    "anchors": 22,
+    "phase_mean": -0.5289724689602693,
+    "phase_win": 60.0,
+    "phase_n": 5,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 6.052306858038383
+   },
+   "震荡市_k2_fwd5": {
+    "anchors": 22,
+    "phase_mean": -0.7986233493980555,
+    "phase_win": 20.0,
+    "phase_n": 5,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 3.5439902249993738
+   },
+   "震荡市_k2_fwd10": {
+    "anchors": 22,
+    "phase_mean": -1.6156450984125148,
+    "phase_win": 40.0,
+    "phase_n": 5,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 1.2567882261104524
+   },
+   "震荡市_k2_fwd20": {
+    "anchors": 22,
+    "phase_mean": -0.5289724689602693,
+    "phase_win": 60.0,
+    "phase_n": 5,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 6.052306858038383
+   },
+   "震荡市_k3_fwd5": {
+    "anchors": 22,
+    "phase_mean": -0.7986233493980555,
+    "phase_win": 20.0,
+    "phase_n": 5,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 3.5439902249993738
+   },
+   "震荡市_k3_fwd10": {
+    "anchors": 22,
+    "phase_mean": -1.6156450984125148,
+    "phase_win": 40.0,
+    "phase_n": 5,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 1.2567882261104524
+   },
+   "震荡市_k3_fwd20": {
+    "anchors": 22,
+    "phase_mean": -0.5289724689602693,
+    "phase_win": 60.0,
+    "phase_n": 5,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 6.052306858038383
+   },
+   "震荡市_k5_fwd5": {
+    "anchors": 22,
+    "phase_mean": -0.7986233493980555,
+    "phase_win": 20.0,
+    "phase_n": 5,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 3.5439902249993738
+   },
+   "震荡市_k5_fwd10": {
+    "anchors": 22,
+    "phase_mean": -1.6156450984125148,
+    "phase_win": 40.0,
+    "phase_n": 5,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 1.2567882261104524
+   },
+   "震荡市_k5_fwd20": {
+    "anchors": 22,
+    "phase_mean": -0.5289724689602693,
+    "phase_win": 60.0,
+    "phase_n": 5,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 6.052306858038383
+   },
+   "熊市_k1_fwd5": {
+    "anchors": 27,
+    "phase_mean": -0.6699936993396605,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": -0.9152035359554698,
+    "state3_win": 40.0,
+    "state3_n": 15,
+    "diff": 0.2452098366158093
+   },
+   "熊市_k1_fwd10": {
+    "anchors": 27,
+    "phase_mean": 0.45309690923515644,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 2.8274943168020115,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -2.374397407566855
+   },
+   "熊市_k1_fwd20": {
+    "anchors": 27,
+    "phase_mean": 0.2842101194492489,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 2.0848161548526383,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -1.8006060354033893
+   },
+   "熊市_k2_fwd5": {
+    "anchors": 27,
+    "phase_mean": 0.12924206860637488,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": -0.5636400652364624,
+    "state3_win": 40.0,
+    "state3_n": 15,
+    "diff": 0.6928821338428373
+   },
+   "熊市_k2_fwd10": {
+    "anchors": 27,
+    "phase_mean": 1.8465888401893196,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 3.1673472590502536,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -1.320758418860934
+   },
+   "熊市_k2_fwd20": {
+    "anchors": 27,
+    "phase_mean": 0.82967169962517,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 2.759984234551012,
+    "state3_win": 63.333333333333336,
+    "state3_n": 15,
+    "diff": -1.930312534925842
+   },
+   "熊市_k3_fwd5": {
+    "anchors": 27,
+    "phase_mean": 0.12924206860637488,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": -0.4990310723416419,
+    "state3_win": 42.22222222222222,
+    "state3_n": 15,
+    "diff": 0.6282731409480168
+   },
+   "熊市_k3_fwd10": {
+    "anchors": 27,
+    "phase_mean": 1.8465888401893196,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 3.4040746238800046,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -1.557485783690685
+   },
+   "熊市_k3_fwd20": {
+    "anchors": 27,
+    "phase_mean": 0.82967169962517,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 3.1655598123929045,
+    "state3_win": 64.44444444444444,
+    "state3_n": 15,
+    "diff": -2.3358881127677344
+   },
+   "熊市_k5_fwd5": {
+    "anchors": 27,
+    "phase_mean": 0.12924206860637488,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": -0.4061102128789445,
+    "state3_win": 42.77777777777778,
+    "state3_n": 15,
+    "diff": 0.5353522814853193
+   },
+   "熊市_k5_fwd10": {
+    "anchors": 27,
+    "phase_mean": 1.8465888401893196,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 3.3447584061878812,
+    "state3_win": 66.11111111111111,
+    "state3_n": 15,
+    "diff": -1.4981695659985617
+   },
+   "熊市_k5_fwd20": {
+    "anchors": 27,
+    "phase_mean": 0.82967169962517,
+    "phase_win": 50.0,
+    "phase_n": 4,
+    "state3_mean": 3.2523300845746608,
+    "state3_win": 65.0,
+    "state3_n": 15,
+    "diff": -2.4226583849494907
+   }
+  },
+  "phase_open_anchors": 17,
+  "state3_open_anchors": 30
+ },
+ "all": {
+  "summary": {
+   "short_k1_fwd5": {
+    "phase_mean": -1.936573749790303,
+    "phase_win": 37.2093023255814,
+    "phase_n": 43,
+    "state3_mean": -1.3685839386393472,
+    "state3_win": 40.0,
+    "state3_n": 30,
+    "diff": -0.5679898111509558
+   },
+   "short_k1_fwd10": {
+    "phase_mean": -0.9338270503029444,
+    "phase_win": 41.86046511627907,
+    "phase_n": 43,
+    "state3_mean": 1.1714341054195616,
+    "state3_win": 60.0,
+    "state3_n": 30,
+    "diff": -2.105261155722506
+   },
+   "short_k1_fwd20": {
+    "phase_mean": -1.7191761402353147,
+    "phase_win": 48.83720930232558,
+    "phase_n": 43,
+    "state3_mean": 1.2377059553299026,
+    "state3_win": 60.0,
+    "state3_n": 30,
+    "diff": -2.9568820955652173
+   },
+   "short_k2_fwd5": {
+    "phase_mean": -0.5513243712957885,
+    "phase_win": 43.02325581395349,
+    "phase_n": 43,
+    "state3_mean": -1.2218988113704894,
+    "state3_win": 36.666666666666664,
+    "state3_n": 30,
+    "diff": 0.6705744400747009
+   },
+   "short_k2_fwd10": {
+    "phase_mean": 0.21956245234885083,
+    "phase_win": 46.51162790697674,
+    "phase_n": 43,
+    "state3_mean": 1.3749463891179916,
+    "state3_win": 58.333333333333336,
+    "state3_n": 30,
+    "diff": -1.1553839367691408
+   },
+   "short_k2_fwd20": {
+    "phase_mean": -0.5525539685384474,
+    "phase_win": 47.674418604651166,
+    "phase_n": 43,
+    "state3_mean": 0.8149925095423952,
+    "state3_win": 53.333333333333336,
+    "state3_n": 30,
+    "diff": -1.3675464780808426
+   },
+   "short_k3_fwd5": {
+    "phase_mean": -0.48247296192323935,
+    "phase_win": 42.63565891472869,
+    "phase_n": 43,
+    "state3_mean": -1.0517592613340379,
+    "state3_win": 38.333333333333336,
+    "state3_n": 30,
+    "diff": 0.5692862994107986
+   },
+   "short_k3_fwd10": {
+    "phase_mean": 0.4948736263071151,
+    "phase_win": 45.736434108527135,
+    "phase_n": 43,
+    "state3_mean": 1.7462661336642562,
+    "state3_win": 60.0,
+    "state3_n": 30,
+    "diff": -1.251392507357141
+   },
+   "short_k3_fwd20": {
+    "phase_mean": 0.8536488652947711,
+    "phase_win": 45.348837209302324,
+    "phase_n": 43,
+    "state3_mean": 1.133826138728084,
+    "state3_win": 55.55555555555556,
+    "state3_n": 30,
+    "diff": -0.2801772734333128
+   },
+   "short_k5_fwd5": {
+    "phase_mean": -0.5262221177832846,
+    "phase_win": 43.64341085271318,
+    "phase_n": 43,
+    "state3_mean": -1.0107293753414124,
+    "state3_win": 38.61111111111111,
+    "state3_n": 30,
+    "diff": 0.48450725755812774
+   },
+   "short_k5_fwd10": {
+    "phase_mean": 0.044928485817621815,
+    "phase_win": 45.89147286821705,
+    "phase_n": 43,
+    "state3_mean": 1.7072728962622723,
+    "state3_win": 59.44444444444444,
+    "state3_n": 30,
+    "diff": -1.6623444104446505
+   },
+   "short_k5_fwd20": {
+    "phase_mean": -0.42886921535251454,
+    "phase_win": 43.7984496124031,
+    "phase_n": 43,
+    "state3_mean": 1.2244945373510403,
+    "state3_win": 56.38888888888889,
+    "state3_n": 30,
+    "diff": -1.6533637527035547
+   }
+  },
+  "by_state": {
+   "牛市_k1_fwd5": {
+    "anchors": 21,
+    "phase_mean": -2.6120914090864384,
+    "phase_win": 36.8421052631579,
+    "phase_n": 19,
+    "state3_mean": -0.5616397247861226,
+    "state3_win": 50.0,
+    "state3_n": 10,
+    "diff": -2.0504516843003158
+   },
+   "牛市_k1_fwd10": {
+    "anchors": 21,
+    "phase_mean": 0.8916559461192842,
+    "phase_win": 47.36842105263158,
+    "phase_n": 19,
+    "state3_mean": 0.7092775033171514,
+    "state3_win": 60.0,
+    "state3_n": 10,
+    "diff": 0.18237844280213278
+   },
+   "牛市_k1_fwd20": {
+    "anchors": 21,
+    "phase_mean": -0.4382174144780116,
+    "phase_win": 57.89473684210526,
+    "phase_n": 19,
+    "state3_mean": 3.8765332972100763,
+    "state3_win": 60.0,
+    "state3_n": 10,
+    "diff": -4.314750711688088
+   },
+   "牛市_k2_fwd5": {
+    "anchors": 21,
+    "phase_mean": -1.1821016079781272,
+    "phase_win": 36.8421052631579,
+    "phase_n": 19,
+    "state3_mean": -0.6489295490580599,
+    "state3_win": 40.0,
+    "state3_n": 10,
+    "diff": -0.5331720589200674
+   },
+   "牛市_k2_fwd10": {
+    "anchors": 21,
+    "phase_mean": 1.2206597946278166,
+    "phase_win": 52.63157894736842,
+    "phase_n": 19,
+    "state3_mean": 0.8100349410400781,
+    "state3_win": 55.0,
+    "state3_n": 10,
+    "diff": 0.4106248535877385
+   },
+   "牛市_k2_fwd20": {
+    "anchors": 21,
+    "phase_mean": -0.5399908779304442,
+    "phase_win": 52.63157894736842,
+    "phase_n": 19,
+    "state3_mean": 1.595640840299994,
+    "state3_win": 45.0,
+    "state3_n": 10,
+    "diff": -2.1356317182304383
+   },
+   "牛市_k3_fwd5": {
+    "anchors": 21,
+    "phase_mean": -0.5015268264794802,
+    "phase_win": 42.10526315789474,
+    "phase_n": 19,
+    "state3_mean": -0.2354243882909362,
+    "state3_win": 41.66666666666667,
+    "state3_n": 10,
+    "diff": -0.266102438188544
+   },
+   "牛市_k3_fwd10": {
+    "anchors": 21,
+    "phase_mean": 2.3673614455824024,
+    "phase_win": 54.38596491228071,
+    "phase_n": 19,
+    "state3_mean": 1.5689031274342453,
+    "state3_win": 60.0,
+    "state3_n": 10,
+    "diff": 0.798458318148157
+   },
+   "牛市_k3_fwd20": {
+    "anchors": 21,
+    "phase_mean": 0.7138627167321486,
+    "phase_win": 48.245614035087726,
+    "phase_n": 19,
+    "state3_mean": 1.9437783610942216,
+    "state3_win": 50.0,
+    "state3_n": 10,
+    "diff": -1.2299156443620731
+   },
+   "牛市_k5_fwd5": {
+    "anchors": 21,
+    "phase_mean": -0.6580811150752247,
+    "phase_win": 44.21052631578947,
+    "phase_n": 19,
+    "state3_mean": -0.2517160195071062,
+    "state3_win": 41.66666666666667,
+    "state3_n": 10,
+    "diff": -0.4063650955681185
+   },
+   "牛市_k5_fwd10": {
+    "anchors": 21,
+    "phase_mean": 1.2364532692942607,
+    "phase_win": 53.68421052631579,
+    "phase_n": 19,
+    "state3_mean": 1.540897741766478,
+    "state3_win": 59.166666666666664,
+    "state3_n": 10,
+    "diff": -0.3044444724722173
+   },
+   "牛市_k5_fwd20": {
+    "anchors": 21,
+    "phase_mean": -0.5754300230770116,
+    "phase_win": 44.73684210526316,
+    "phase_n": 19,
+    "state3_mean": 2.0856281486904553,
+    "state3_win": 51.666666666666664,
+    "state3_n": 10,
+    "diff": -2.661058171767467
+   },
+   "震荡市_k1_fwd5": {
+    "anchors": 22,
+    "phase_mean": -1.517232961072313,
+    "phase_win": 40.0,
+    "phase_n": 15,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 2.825380613325116
+   },
+   "震荡市_k1_fwd10": {
+    "anchors": 22,
+    "phase_mean": -4.4649622970772205,
+    "phase_win": 26.666666666666668,
+    "phase_n": 15,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": -1.5925289725542533
+   },
+   "震荡市_k1_fwd20": {
+    "anchors": 22,
+    "phase_mean": -5.095150184256503,
+    "phase_win": 33.333333333333336,
+    "phase_n": 15,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 1.4861291427421497
+   },
+   "震荡市_k2_fwd5": {
+    "anchors": 22,
+    "phase_mean": -0.28107650670237344,
+    "phase_win": 50.0,
+    "phase_n": 15,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 4.061537067695056
+   },
+   "震荡市_k2_fwd10": {
+    "anchors": 22,
+    "phase_mean": -2.6499542731368524,
+    "phase_win": 30.0,
+    "phase_n": 15,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 0.2224790513861148
+   },
+   "震荡市_k2_fwd20": {
+    "anchors": 22,
+    "phase_mean": -2.7386581666821104,
+    "phase_win": 36.666666666666664,
+    "phase_n": 15,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 3.842621160316542
+   },
+   "震荡市_k3_fwd5": {
+    "anchors": 22,
+    "phase_mean": -0.9137757751428325,
+    "phase_win": 42.22222222222222,
+    "phase_n": 15,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 3.428837799254597
+   },
+   "震荡市_k3_fwd10": {
+    "anchors": 22,
+    "phase_mean": -2.7972240636017522,
+    "phase_win": 28.888888888888893,
+    "phase_n": 15,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 0.07520926092121494
+   },
+   "震荡市_k3_fwd20": {
+    "anchors": 22,
+    "phase_mean": -1.3596251235593602,
+    "phase_win": 37.777777777777786,
+    "phase_n": 15,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 5.221654203439292
+   },
+   "震荡市_k5_fwd5": {
+    "anchors": 22,
+    "phase_mean": -0.6654184579627341,
+    "phase_win": 42.44444444444444,
+    "phase_n": 15,
+    "state3_mean": -4.342613574397429,
+    "state3_win": 20.0,
+    "state3_n": 5,
+    "diff": 3.677195116434695
+   },
+   "震荡市_k5_fwd10": {
+    "anchors": 22,
+    "phase_mean": -1.8867451852650974,
+    "phase_win": 32.888888888888886,
+    "phase_n": 15,
+    "state3_mean": -2.872433324522967,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 0.9856881392578698
+   },
+   "震荡市_k5_fwd20": {
+    "anchors": 22,
+    "phase_mean": -1.9492622139939983,
+    "phase_win": 38.22222222222222,
+    "phase_n": 15,
+    "state3_mean": -6.5812793269986525,
+    "state3_win": 40.0,
+    "state3_n": 5,
+    "diff": 4.632017113004654
+   },
+   "熊市_k1_fwd5": {
+    "anchors": 27,
+    "phase_mean": -1.209382228028444,
+    "phase_win": 33.333333333333336,
+    "phase_n": 9,
+    "state3_mean": -0.9152035359554698,
+    "state3_win": 40.0,
+    "state3_n": 15,
+    "diff": -0.2941786920729743
+   },
+   "熊市_k1_fwd10": {
+    "anchors": 27,
+    "phase_mean": 1.0976009240961442,
+    "phase_win": 55.55555555555556,
+    "phase_n": 9,
+    "state3_mean": 2.8274943168020115,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -1.7298933927058673
+   },
+   "熊市_k1_fwd20": {
+    "anchors": 27,
+    "phase_mean": 1.203201067645693,
+    "phase_win": 55.55555555555556,
+    "phase_n": 9,
+    "state3_mean": 2.0848161548526383,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -0.8816150872069453
+   },
+   "熊市_k2_fwd5": {
+    "anchors": 27,
+    "phase_mean": 0.32990335404456833,
+    "phase_win": 44.44444444444444,
+    "phase_n": 9,
+    "state3_mean": -0.5636400652364624,
+    "state3_win": 40.0,
+    "state3_n": 15,
+    "diff": 0.8935434192810308
+   },
+   "熊市_k2_fwd10": {
+    "anchors": 27,
+    "phase_mean": 2.888662605569429,
+    "phase_win": 61.111111111111114,
+    "phase_n": 9,
+    "state3_mean": 3.1673472590502536,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -0.2786846534808247
+   },
+   "熊市_k2_fwd20": {
+    "anchors": 27,
+    "phase_mean": 3.064430948195207,
+    "phase_win": 55.55555555555556,
+    "phase_n": 9,
+    "state3_mean": 2.759984234551012,
+    "state3_win": 63.333333333333336,
+    "state3_n": 15,
+    "diff": 0.30444671364419484
+   },
+   "熊市_k3_fwd5": {
+    "anchors": 27,
+    "phase_mean": 0.27658988528370176,
+    "phase_win": 44.44444444444444,
+    "phase_n": 9,
+    "state3_mean": -0.4990310723416419,
+    "state3_win": 42.22222222222222,
+    "state3_n": 15,
+    "diff": 0.7756209576253437
+   },
+   "熊市_k3_fwd10": {
+    "anchors": 27,
+    "phase_mean": 2.0286732687962874,
+    "phase_win": 55.55555555555556,
+    "phase_n": 9,
+    "state3_mean": 3.4040746238800046,
+    "state3_win": 66.66666666666667,
+    "state3_n": 15,
+    "diff": -1.3754013550837172
+   },
+   "熊市_k3_fwd20": {
+    "anchors": 27,
+    "phase_mean": 4.837542938128304,
+    "phase_win": 51.851851851851855,
+    "phase_n": 9,
+    "state3_mean": 3.1655598123929045,
+    "state3_win": 64.44444444444444,
+    "state3_n": 15,
+    "diff": 1.6719831257353994
+   },
+   "熊市_k5_fwd5": {
+    "anchors": 27,
+    "phase_mean": -0.015859223201217035,
+    "phase_win": 44.44444444444444,
+    "phase_n": 9,
+    "state3_mean": -0.4061102128789445,
+    "state3_win": 42.77777777777778,
+    "state3_n": 15,
+    "diff": 0.3902509896777275
+   },
+   "熊市_k5_fwd10": {
+    "anchors": 27,
+    "phase_mean": 0.7489433947270273,
+    "phase_win": 51.111111111111114,
+    "phase_n": 9,
+    "state3_mean": 3.3447584061878812,
+    "state3_win": 66.11111111111111,
+    "state3_n": 15,
+    "diff": -2.595815011460854
+   },
+   "熊市_k5_fwd20": {
+    "anchors": 27,
+    "phase_mean": 2.41452526535723,
+    "phase_win": 51.111111111111114,
+    "phase_n": 9,
+    "state3_mean": 3.2523300845746608,
+    "state3_win": 65.0,
+    "state3_n": 15,
+    "diff": -0.8378048192174306
+   }
+  },
+  "phase_open_anchors": 43,
+  "state3_open_anchors": 30
+ }
+}

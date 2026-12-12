@@ -7,4 +7,4 @@ rem ============================================================
 cd /d "%~dp0\.."
 set WF_START=2020-01-15
 set WF_END=2026-09-15
-python -u _walk_forward.py > _wf_2020.log 2>&1
+python -u walk_forward.py > _wf_2020.log 2>&1

@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-07",
+  "recommendations": [
+    {
+      "code": "159928",
+      "name": "消费ETF汇添富",
+      "qty": 100,
+      "action": "反T(高抛低吸·先卖后买)",
+      "signalType": "RT_SELL",
+      "intent": "NEUTRAL",
+      "strong": false,
+      "score": 34,
+      "confidence": 0.31,
+      "priority": "LOW",
+      "signal_cn": "反T",
+      "intent_cn": "无法判断",
+      "priority_cn": "低",
+      "klinePattern": "红三兵",
+      "newsScore": 56,
+      "range_low": 0.71,
+      "range_high": 0.72,
+      "amp_pct": 1.7,
+      "range_pos": 100.0,
+      "range_10d_lo": 0.68,
+      "range_10d_hi": 0.71,
+      "range_trend": "上升",
+      "range_timing": "探底回升→正T宜14:30后买",
+      "buy_tiers": [
+        0.71,
+        0.71
+      ],
+      "sell_tiers": [
+        0.72,
+        0.72
+      ],
+      "note": "机构意图:无法判断(RSI 55.3; 价紧贴MA5/10; 末K下影线占优); K线:红三兵; 大盘连跌7天→买区下移抓反弹; 打分:区间+0(上升趋势高位超买→反T), 机构0(意图不明), K线-10(看多形态), 手册闸-6(未达做T门槛,不动手), 实时: 方向闸: 日线不足; 区间位置100.0%(上升,10日0.68~0.71); 探底回升→正T宜14:30后买",
+      "regime": "大盘连跌7天→买区下移抓反弹",
+      "swing_signal": {
+        "action": "HOLD",
+        "score": 0,
+        "parts": []
+      },
+      "intraday": null,
+      "t_realtime": {
+        "action": "HOLD",
+        "reason": "方向闸: 日线不足",
+        "confidence": 0,
+        "seg": null,
+        "vwap": null,
+        "dev": null,
+        "vol_ratio": null,
+        "trend": null,
+        "session_hint": null,
+        "buy_px": null,
+        "sell_px": null
+      }
+    }
+  ]
+}

@@ -81,6 +81,12 @@ class CommandReceiver : BroadcastReceiver() {
                     "download" -> runDownload(appContext)
                     "news" -> runNewsUpdate(appContext)
                     "backtest", "fit" -> runBacktest(appContext, force)
+                    // 2026-11-11：短线 K 线按需补齐（PC `_dynamic_kline.prepare` 的 APK 镜像）
+                    // 用法：adb shell am broadcast -a com.chin.stockanalysis.CMD --es command kline
+                    //       可加 --es code sh605488 指定单票验证「缺的按需拉」
+                    "kline" -> runKlineEnsure(appContext, intent.getStringExtra("code"))
+                    // 2026-11-15：诊断做T成功率为什么是 100%（t_trade_records 分布）
+                    "diagtt" -> runDiagTt(appContext)
                     else -> runFullRefresh(appContext, force) // refresh / 未知命令默认走完整闭环
                 }
             } catch (e: Exception) {
@@ -94,6 +100,46 @@ class CommandReceiver : BroadcastReceiver() {
     // ══════════════════════════════════════
     // 命令实现
     // ══════════════════════════════════════
+
+    /**
+     * 短线 K 线按需补齐：主库 Room 有 ≥20 根直接读（零网络），缺的才补拉并落库。
+     * 不指定 code 时用「龙头/行业/概念」三源候选；指定 code 时对单票验证。
+     */
+    private suspend fun runKlineEnsure(context: Context, code: String?) {
+        val dk = com.chin.stockanalysis.strategy.data.DynamicKline
+        val codes = if (code.isNullOrBlank()) dk.localCandidates(context) else listOf(code)
+        val st = dk.ensure(context, codes)
+        Log.i(TAG, "📊 [kline] code=${code ?: "三源候选"} -> $st")
+    }
+
+    /**
+     * 诊断做T成功率：打印 t_trade_records 的状态/来源/盈亏分布，定位「为什么是 100%」。
+     * 用法：adb shell am broadcast -a com.chin.stockanalysis.CMD --es command diagtt
+     */
+    private suspend fun runDiagTt(context: Context) {
+        val dao = StockDatabase.getInstance(context).tTradeRecordDao()
+        val closed = dao.getClosedSince("2000-01-01")
+        var win = 0
+        val bySrc = mutableMapOf<String, Pair<Int, Int>>() // source -> (win, total)
+        val byType = mutableMapOf<String, Pair<Int, Int>>()
+        for (r in closed) {
+            val isWin = r.profit > 0
+            if (isWin) win++
+            val p = bySrc.getOrDefault(r.source, 0 to 0)
+            bySrc[r.source] = (p.first + if (isWin) 1 else 0) to (p.second + 1)
+            val t = byType.getOrDefault(r.tradeType, 0 to 0)
+            byType[r.tradeType] = (t.first + if (isWin) 1 else 0) to (t.second + 1)
+        }
+        val total = closed.size
+        Log.i(TAG, "🔎 [diagtt] CLOSED 总=${total} 盈利(profit>0)=${win} 胜率=${if (total > 0) "%.1f".format(win * 100.0 / total) else "—"}")
+        bySrc.forEach { (s, p) -> Log.i(TAG, "   来源=$s  总=${p.second} 盈利=${p.first} 胜率=${if (p.second > 0) "%.1f".format(p.first * 100.0 / p.second) else "—"}") }
+        byType.forEach { (s, p) -> Log.i(TAG, "   类型=$s  总=${p.second} 盈利=${p.first} 胜率=${if (p.second > 0) "%.1f".format(p.first * 100.0 / p.second) else "—"}") }
+        val simOpen = dao.getOpenSimTrades().size
+        Log.i(TAG, "🔎 [diagtt] 未配对 OPEN(SIM)=${simOpen}（只统计 CLOSED → 幸存者偏差：亏损开仓腿一直 OPEN 不进分母）")
+        closed.take(6).forEach { r ->
+            Log.i(TAG, "   样本 ${r.stockCode} ${r.tradeType} profit=${"%.2f".format(r.profit)} pct=${"%.2f".format(r.profitPct)} src=${r.source} date=${r.tradeDate}")
+        }
+    }
 
     /** 完整闭环：检查数据新鲜度 → 增量下载 → 同步 COS */
     private suspend fun runFullRefresh(context: Context, force: Boolean) {
@@ -111,6 +157,9 @@ class CommandReceiver : BroadcastReceiver() {
         } else {
             Log.i(TAG, "✅ 数据已是最新，跳过下载")
         }
+
+        // 2.5 板块数据同步（快照反推多日历史 + 东财当日），埋伏/ETF 才能读到 sector_daily_record
+        runSectorSync(context)
 
         // 3. 同步 COS
         runUpload(context, force)
@@ -155,6 +204,20 @@ class CommandReceiver : BroadcastReceiver() {
             }
         )
         Log.i(TAG, "📥 增量下载完成，写入 $count 条记录")
+        // 板块数据同步（快照反推多日历史 + 东财当日），让埋伏/ETF 读到 sector_daily_record
+        runSectorSync(context)
+    }
+
+    /** 板块数据同步：从已同步快照反推 sector_daily_record 多日历史 + 东财当日板块数据（埋伏/ETF 依赖） */
+    private suspend fun runSectorSync(context: Context) {
+        try {
+            val engine = com.chin.stockanalysis.strategy.backtest.SectorRotationEngine(context.applicationContext)
+            engine.rebuildSectorDailyFromSnapshots(60)
+            engine.saveDailySectorData()
+            Log.i(TAG, "🔄 板块数据已同步（快照反推 + 东财当日）")
+        } catch (e: Exception) {
+            Log.w(TAG, "板块数据同步失败: ${e.message}")
+        }
     }
 
     /** 上传数据包到 COS（顺带同步用户关注板块 user_focus_sectors.json） */
@@ -229,7 +292,7 @@ class CommandReceiver : BroadcastReceiver() {
         runDownload(context)
 
         // 2. 四周期回溯（增量）
-        Log.i(TAG, "📊 开始四周期回溯（超短/短线/中线/长线，增量模式）…")
+        Log.i(TAG, "📊 开始四周期回溯（短线/中线/长线，增量模式）…")
         val stats = FullCycleBacktestEngine.runAll(context) { msg ->
             msg.lines().forEach { Log.i(TAG, "📊 $it") }
         }

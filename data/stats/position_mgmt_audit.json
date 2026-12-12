@@ -1,0 +1,131 @@
+{
+  "as_of": "2026-11-29",
+  "scope": "按选股周期的持仓管理现状能力矩阵 + 缺口审计（只读分析，未改生产源码）",
+  "sources_reviewed": {
+    "pc_t_trade": [
+      "smalltools/_dynamic_sell.py",
+      "smalltools/_t_trade_usecase.py",
+      "smalltools/_t_trade_backtest.py",
+      "smalltools/_t_plan_text.py",
+      "smalltools/_t_position.py",
+      "smalltools/_position_diag.py"
+    ],
+    "apk_t_trade": [
+      "app/src/main/java/com/chin/stockanalysis/strategy/trade/TTradeEngine.kt",
+      "app/src/main/java/com/chin/stockanalysis/strategy/trade/TTradeModels.kt",
+      "app/src/main/java/com/chin/stockanalysis/strategy/topology/pipelines/TTradePipelineNodes.kt",
+      "app/src/main/java/com/chin/stockanalysis/strategy/trade/trading/AutoTradeExecutor.kt"
+    ],
+    "wave": [
+      "smalltools/_wave_main_battle.py",
+      "smalltools/_wave_system_bt.py",
+      "smalltools/_wave_atr_exit.py",
+      "docs/持仓管理/wave完整交易流程.md",
+      "data/stats/wave_peak_trough_core.json"
+    ],
+    "dividend": [
+      "smalltools/_dividend_watch.py",
+      "data/picks/_dividend_selection.json",
+      "data/stats/dividend_long_bt.json",
+      "data/_holdings.json"
+    ],
+    "docs": [
+      "docs/持仓管理/波段高低点识别手册.md",
+      "docs/持仓管理/短线分时做T完整实战手册.md",
+      "docs/持仓管理/解套作战手册.md",
+      "docs/持仓管理/日内做T策略_BB_OBV_WR_KDJ.md",
+      "docs/持仓管理/主力四阶段研判手册.md",
+      "docs/持仓管理/做T作战手册.md",
+      "docs/持仓管理/wave完整交易流程.md"
+    ]
+  },
+  "capability_matrix": {
+    "短线做T": {
+      "capabilities": [
+        {"id": "T1", "name": "T-1次日区间预测", "file": "smalltools/_t_range.py", "fn": "predict_range()", "status": "已上线", "note": "近20日振幅中位数+up_share非对称分配，无未来函数"},
+        {"id": "T2", "name": "当日盘面修正", "file": "smalltools/_t_range.py", "fn": "live_levels()", "status": "已上线", "note": "实时价中枢+缺口+三态偏置，T-1区间±3%护栏"},
+        {"id": "T3", "name": "做T仓位建议", "file": "smalltools/_t_position.py", "fn": "advice()", "status": "已上线", "note": "§64校准：趋势×pos60×板块基准指数三态，走平前兆卖7成/破位不砍光"},
+        {"id": "T4", "name": "正T/反T定性", "file": "smalltools/_t_trade_usecase.py", "fn": "_tt_swing()", "status": "已上线", "note": "基准分50+8项加减，INST_SCALE=0.4（实测无方向预测力已降权）"},
+        {"id": "T5", "name": "三轨止盈/峰值回落", "file": "smalltools/_dynamic_sell.py", "fn": "build_plan()", "status": "已上线", "note": "反弹了结+回落止盈trail_tp(峰值回撤3%兑现50%)+破前低止损"},
+        {"id": "T6", "name": "强共振闸/MA20趋势闸", "file": "smalltools/_t_decision.py + APK AutoTradeExecutor.kt", "fn": "decide()/runOnce()", "status": "已上线", "note": "双端镜像"},
+        {"id": "T7", "name": "成本占比提醒", "file": "smalltools/_t_plan_text.py", "fn": "render()", "status": "已上线-仅提示", "note": "双边0.2%，振幅<2%标⚠但不硬禁"}
+      ],
+      "gaps": [
+        {"id": "TG1", "severity": "高", "gap": "periodType 只用于筛持仓，不驱动做T策略", "evidence": "TTradePipelineNodes.kt::THoldingsLoadNode L137-159：holdingPeriod→shortterm/midterm/long_term 仅 filter orderType"},
+        {"id": "TG2", "severity": "高", "gap": "无「底仓/机动仓」显式分离", "evidence": "TTradeModels.kt::THolding 仅有 quantity/avgCost，无 baseQty/tQty"},
+        {"id": "TG3", "severity": "中", "gap": "趋势只决定卖出比例，不限制做T方向（下跌应只反T、上升应只正T）", "evidence": "_t_position.advice() 全分支无 direction 闸"},
+        {"id": "TG4", "severity": "中", "gap": "振幅<2%只提示不硬禁；尾盘T仓无强制了结", "evidence": "_t_plan_text.render() L236-247 只加文案"}
+      ]
+    },
+    "中长线持仓": {
+      "capabilities": [
+        {"id": "M1", "name": "宽松止损基线", "file": "smalltools/_dynamic_sell.py", "fn": "BASE_STOP/DAY_TABLE_LONG", "status": "已上线", "note": "MID/LONG -12%兜底，对齐 _sl_tune 实测中长线最优-12"},
+        {"id": "M2", "name": "持仓全维度诊断", "file": "smalltools/_position_diag.py", "fn": "diag()/_solutions()", "status": "已上线", "note": "均线/pos60/动量/量能/主力阶段/大盘三态/加息宏观→verdict+具体价位"},
+        {"id": "M3", "name": "MA20斜率分档仓位", "file": "smalltools/_t_position.py", "fn": "slope_stage()/advice()", "status": "已上线", "note": "§64实测走平前兆MAE-3.43%全样本最差→卖7成；破位不砍光"},
+        {"id": "M4", "name": "Wave ATR动态仓位", "file": "smalltools/_wave_atr_exit.py", "fn": "exit_signal()", "status": "已上线", "note": "3×ATR按强度卖1/5~4/5 + 2×ATR追踪 + 2×ATR止损 + 25日到期"},
+        {"id": "M5", "name": "峰值回落止盈", "file": "smalltools/_dynamic_sell.py", "fn": "build_plan(peak=)", "status": "已上线", "note": "从峰值回撤trailing_pct兑现50%"}
+      ],
+      "gaps": [
+        {"id": "MG1", "severity": "高", "gap": "APK autoRiskExit 统一 -3% 止损，与中长线 -12% 口径冲突", "evidence": "AutoTradeExecutor.kt::autoRiskExit() stopLossPct默认-3%，不读 periodType"},
+        {"id": "MG2", "severity": "中", "gap": "通用持仓无吊灯移动止盈（只升不降），wave 有但未推广", "evidence": "_wave_atr_exit.exit_signal() 有 trail_k，_dynamic_sell 只有固定 trailing_pct"},
+        {"id": "MG3", "severity": "中", "gap": "无时间衰减/到期规则（wave 25日有，通用中长线无）", "evidence": "build_plan() last_day 仅 day>=4（短线5日窗）"},
+        {"id": "MG4", "severity": "中", "gap": "无金字塔加仓规则", "evidence": "_t_position.advice() BUY_BACK 固定0.4，无分批/回撤加仓"}
+      ]
+    },
+    "长线吃息": {
+      "capabilities": [
+        {"id": "D1", "name": "高息精选/跟踪/换仓三件套", "file": "smalltools/_dividend_watch.py", "fn": "scan()/run_daily()", "status": "已上线", "note": "≤5只精选+10日快照+换仓记录，挂守护15:20"},
+        {"id": "D2", "name": "股息率/派息率/评级字段", "file": "data/picks/_dividend_selection.json", "fn": "-", "status": "已上线", "note": "div_yield 3.53~7.45% / payout 28~164% / grade S/A/B / flag"},
+        {"id": "D3", "name": "定增稀释/银行标记+限仓", "file": "smalltools/_dividend_watch.py", "fn": "scan()", "status": "已上线", "note": "命中×0.6仓位，EXCLUDE_DILUTION=False只标记"},
+        {"id": "D4", "name": "1年持有回测结论", "file": "data/stats/dividend_long_bt.json", "fn": "conclusion", "status": "已验证", "note": "n=125 均值+16.06% 胜65.6% 超额+0.82%；明确应脱离5日命中率考核"}
+      ],
+      "gaps": [
+        {"id": "DG1", "severity": "高", "gap": "持仓表(_holdings.json)无股息率/派息率/除息日，无法算「今年预计收息」", "evidence": "_holdings.json 仅 code/name/qty/cost"},
+        {"id": "DG2", "severity": "高", "gap": "吃息票被 APK 统一 -3% 止损误清，拿不到分红就出局", "evidence": "AutoTradeExecutor.kt::autoRiskExit() 无吃息豁免分支"},
+        {"id": "DG3", "severity": "高", "gap": "无分红恶化退出信号（股息率<3%/派息率下滑/连续不分红）", "evidence": "_dividend_watch.scan() flag 只标银行/定增，无 payout_yoy"},
+        {"id": "DG4", "severity": "中", "gap": "无分红再投资(DRIP)规则；无除息日前后做T禁用", "evidence": "仅 _t_plan_text 有 XD/XR/DR 提示，无操作规则"}
+      ]
+    },
+    "wave波谷波峰": {
+      "capabilities": [
+        {"id": "W1", "name": "波谷买三方案", "file": "smalltools/_wave_main_battle.py", "fn": "is_buy()", "status": "已上线", "note": "A缠论底分型/B分形突破/C ZigZag+dyn70+slope"},
+        {"id": "W2", "name": "波峰卖(清仓不留T)", "file": "smalltools/_wave_main_battle.py", "fn": "is_sell()", "status": "已上线-仅标记", "note": "波峰形态+BB/OBV峰拐下；mark()给APK卡片标签"},
+        {"id": "W3", "name": "BB/OBV拐点映射", "file": "smalltools/_wave_system_bt.py", "fn": "build_turn_maps()", "status": "已上线", "note": "%B谷拐上/峰拐下 + OBV同向，无未来函数"},
+        {"id": "W4", "name": "峰拐卖实测增益", "file": "data/stats/wave_peak_trough_core.json", "fn": "-", "status": "已验证", "note": "加峰拐卖 胜59.1%/+4.16% vs 仅买点ATR出场 胜51.2%/+2.45%"},
+        {"id": "W5", "name": "留仓做T开关", "file": "smalltools/_wave_atr_exit.py", "fn": "exit_signal(t_keep=True)", "status": "已上线", "note": "跳过追踪/保本清仓，保留止损与到期"},
+        {"id": "W6", "name": "完整交易流程文档", "file": "docs/持仓管理/wave完整交易流程.md", "fn": "-", "status": "已沉淀", "note": "胜63.9%/期望+5.62%/持有21.3日"}
+      ],
+      "gaps": [
+        {"id": "WG1", "severity": "高", "gap": "is_sell 未接实仓减仓通道（只在APK精选卡片标记）", "evidence": "_wave_main_battle.mark() 仅返回 flag/color；无调用方产出 sell 订单"},
+        {"id": "WG2", "severity": "高", "gap": "APK 无 is_sell 镜像（只有 waveTop 历史加权），违反双端镜像约定", "evidence": "AutoTradeExecutor.kt L45-46 waveTop set；grep 无 isSell/buildTurnMaps"},
+        {"id": "WG3", "severity": "中", "gap": "t_keep bool 全有全无，不能只留3成", "evidence": "_wave_atr_exit.exit_signal() t_keep 直接跳过清仓分支"},
+        {"id": "WG4", "severity": "中", "gap": "除息日(XD/XR/DR)未排除，可能把除权缺口当峰拐卖", "evidence": "is_sell() 无 ex_div 判据"}
+      ]
+    }
+  },
+  "cross_period_conflicts": [
+    {"id": "C1", "desc": "止损口径冲突：短线-3 / 中长线-12 / 吃息豁免，现APK统一-3", "blocks": ["MG1", "DG2"]},
+    {"id": "C2", "desc": "wave峰拐卖「清仓不留T」 vs 长线吃息「底仓不动」", "blocks": ["WG3", "DG3"]},
+    {"id": "C3", "desc": "做T高抛 vs 除息日缺口，需要统一 ex_div 门控", "blocks": ["TG4", "WG4"]}
+  ],
+  "recommended_next_3": [
+    {"rank": 1, "action": "APK autoRiskExit 按 periodType 取止损档并加吃息豁免", "files": ["AutoTradeExecutor.kt"], "effort": "小", "gap_ids": ["MG1", "DG2"]},
+    {"rank": 2, "action": "持仓表补 period/div_yield/payout/除息日 + 预计年收息，接高息页", "files": ["_holdings.json", "_dividend_watch.py", "StrategyImportFragment.kt"], "effort": "中", "gap_ids": ["DG1", "TG1"]},
+    {"rank": 3, "action": "wave is_sell 接实仓减仓通道 + APK 镜像 isSell", "files": ["_wave_main_battle.py", "_position_router.py(新)", "AutoTradeExecutor.kt"], "effort": "中", "gap_ids": ["WG1", "WG2"]}
+  ],
+  "deliverables": [
+    "docs/持仓管理/分周期持仓管理方案_20261129.md",
+    "data/stats/position_mgmt_audit.json"
+  ],
+  "web_references": [
+    "https://www.9fzt.com/common/edc61a6a741655259c4ac95e8ec8b37d.html",
+    "https://m.toutiao.com/article/7648299488969097728",
+    "https://www.toutiao.com/article/7709279273218998818/",
+    "https://xueqiu.com/2195315272/376291771",
+    "https://news.qq.com/rain/a/20261125A0BFAR00",
+    "https://www.xueqiu.com/1257903768/417704797",
+    "https://finance.sina.com.cn/money/fund/jjzl/2026-11-20/doc-inizkqii0334320.shtml",
+    "https://algolabhk.com/zh-TW/blogs/stop-loss-take-profit-guide",
+    "https://www.zpyztech.com/?p=3543"
+  ]
+}

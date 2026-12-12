@@ -1,0 +1,451 @@
+# -*- coding: utf-8 -*-
+"""QMT 全景状态汇总（2026-11-28）：CLI + exe UI 单一事实源。
+
+把此前要靠多条命令/翻日志才能看到的信息收敛成一个 status dict：
+  · QMT 策略版本 banner / 日志心跳 / 最近关键工作（KLINE_EXPORT / MINUTE_EXPORT /
+    POSITIONS_EXPORT / QMT_HIST / SUBMIT / PASSORDER / DEAL）
+  · 历史全历史导出进度 qmt_kline_store.json（只数/日期范围/根数）
+  · 桥接文件新鲜度（orders/fills/kline_export/heartbeat/sim_positions）
+  · 模拟盘对账（已报未成交 / 已成交）
+  · 数据源开关 DATA_SOURCE 当前档位
+
+用法：
+  python smalltools/qmt/qmt_status.py            # 终端表格
+  python smalltools/qmt/qmt_status.py --json     # 机器可读（exe UI 调用）
+"""
+from __future__ import print_function
+import argparse, datetime, glob, io, json, os, sys, time
+
+# 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_TOOLS = os.path.dirname(_HERE)
+_SRC_ROOT = os.path.dirname(_TOOLS)
+
+
+def _find_root():
+    """冻结 exe 时 __file__ 在 _internal/smalltools，ROOT 会错指 _internal。
+
+    优先找真实仓库根（含 core/qmt/WBO.py + data/qmt_bridge），否则回退源码根。
+    """
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), _SRC_ROOT]
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    cands += [os.path.abspath(os.path.join(exe_dir, '..', '..', '..')),
+              os.path.abspath(os.path.join(exe_dir, '..', '..', '..', '..')),
+              r'E://Android//StockAnalysis', r'D://StockAnalysis']
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, 'core', 'qmt', 'WBO.py')) \
+                and os.path.isdir(os.path.join(c, 'data', 'qmt_bridge')):
+            return c
+    return _SRC_ROOT
+
+
+ROOT = _find_root()
+# 2026-12-12：冻结包不把源码路径塞进 sys.path（PYZ 已含全部模块；
+# 混载仓库 .py 会让 exe 首帧渲染 Qt5Core 0xc0000409）。
+if not getattr(sys, 'frozen', False):
+    for _p in (_TOOLS, ROOT):
+        if _p not in sys.path:
+            sys.path.insert(0, _p)
+HERE = _TOOLS
+BR = os.path.join(ROOT, 'data', 'qmt_bridge')
+QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
+
+KEYWORDS = ('QMT_HIST', 'KLINE_EXPORT', 'MINUTE_EXPORT', 'POSITIONS_EXPORT',
+            'HISTORY_EXPORT', 'WBO_BUILD', 'SUBMIT', 'SUBMIT_RESULT',
+            'PASSORDER', 'DEAL', 'BLOCKED', 'FINANCIAL_EXPORT', 'EXTENDED_EXPORT',
+            'AUCTION_EXPORT', 'META_EXPORT', 'META_EXPORT_FAIL',
+            'META_FULL_EXPORT', 'CB_EXPORT', 'WBO_META_BUILD')
+
+
+def _jload(p, default=None):
+    try:
+        return json.load(io.open(p, encoding='utf-8'))
+    except Exception:
+        return {} if default is None else default
+
+
+def _age(ts):
+    try:
+        return round(time.time() - float(ts), 1)
+    except Exception:
+        return None
+
+
+def _fmt_time(ts):
+    try:
+        return datetime.datetime.fromtimestamp(float(ts)).strftime('%Y-%m-%d %H:%M:%S')
+    except Exception:
+        return '-'
+
+
+def _norm_code(c):
+    """统一成 sh600905 / sz000001 形式（取价与去重用）。
+
+    兼容三种写法：`sh600905`（WBO 持仓导出）/ `600905.SH`（orders.json）/ `600905`。
+    """
+    s = str(c or '').strip().lower().replace(' ', '')
+    if not s:
+        return ''
+    if '.' in s:
+        a, b = s.split('.', 1)
+        if a.isdigit() and b in ('sh', 'sz', 'bj'):
+            return b + a
+        s = s.replace('.', '')
+    if len(s) == 8 and s[:6].isdigit() and s[6:] in ('sh', 'sz', 'bj'):
+        return s[6:] + s[:6]
+    if s.startswith(('sh', 'sz', 'bj')):
+        return s
+    if len(s) == 6 and s.isdigit():
+        return ('sh' if s[0] in '659' else 'bj' if s[0] == '8' else 'sz') + s
+    return s
+
+
+def _code_name(code):
+    """裸码 → 中文名（data/_code_names.json，PC 单一事实源）。"""
+    s = _norm_code(code)
+    bare = s[2:] if s[:2] in ('sh', 'sz', 'bj') else s
+    try:
+        d = _jload(os.path.join(ROOT, 'data', '_code_names.json'), {}) or {}
+        return str(d.get(bare) or '')
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+def _order_source(o):
+    """执行主体：选股 / 做T / 远程命令 / 可转债T+0 / 未标注。"""
+    tag = str((o or {}).get('tag') or '')
+    oid = str((o or {}).get('id') or '')
+    remark = str((o or {}).get('remark') or '')
+    if tag.startswith('CB|') or oid.startswith('CB|'):
+        return '可转债T+0'
+    if 'FORCE' in tag or oid.startswith('FORCE|') or remark.startswith('FORCE|'):
+        return '远程命令'
+    if 'T' in tag.split('|')[:1] or 'T_' in tag or '做T' in tag or oid.startswith('T|'):
+        return '做T'
+    if oid.startswith('AUTO|') or tag in ('WBO主循环', 'dag', '选股'):
+        return '选股'
+    if tag.startswith('BS|') or tag.startswith('SS|') or tag.startswith('B|') or tag.startswith('S|'):
+        return '选股'
+    return '未标注'
+
+
+def positions_detail():
+    """持仓明细（2026-12-01 用户口径：QMT 持仓信息上 exe UI）。
+
+    合并两路：
+      · positions_export.json = QMT 真实账户（WBO._export_positions 每 60s 导出）
+      · sim_positions.json    = 模拟成交累计（deal_callback 写的持久台账）
+    真实账户优先，模拟只补它没有的票。现价走腾讯实时（rt_quote 一次批量），
+    取不到就用成本价（市值=成本，浮亏 0），绝不显示 0 元假装有价。
+    """
+    rows = {}
+    real = (_jload(os.path.join(BR, 'positions_export.json'), {}).get('positions') or [])
+    for p in real:
+        c = _norm_code(p.get('code'))
+        qty = int(p.get('qty') or 0)
+        if not c or qty <= 0:
+            continue
+        rows[c] = {'code': c, 'source': 'QMT账户', 'qty': qty,
+                   'can_use': int(p.get('can_use') if p.get('can_use') is not None else qty),
+                   'avg': float(p.get('avg') or 0)}
+    sim = (_jload(os.path.join(BR, 'sim_positions.json'), {}).get('positions') or {})
+    for c, h in (sim or {}).items():
+        cc = _norm_code(c)
+        qty = int((h or {}).get('qty') or 0)
+        if not cc or qty <= 0 or cc in rows:
+            continue
+        rows[cc] = {'code': cc, 'source': '模拟台账', 'qty': qty, 'can_use': qty,
+                    'avg': float((h or {}).get('cost') or 0)}
+
+    codes = list(rows)
+    q = {}
+    if codes:
+        try:
+            from market.rt_quote import rt_quote
+            q = rt_quote(codes) or {}
+        except Exception:  # noqa: BLE001
+            q = {}
+    # 名称兜底：委托/成交里带的 name（避免只显示裸代码）
+    names = {}
+    for o in (_jload(os.path.join(BR, 'orders.json'), {}).get('orders') or []):
+        if o.get('name'):
+            names[_norm_code(o.get('qmt_code') or o.get('code'))] = o['name']
+    for f in (_jload(os.path.join(BR, 'fills.json'), {}).get('fills') or []):
+        if f.get('name'):
+            names[_norm_code(f.get('code'))] = f['name']
+
+    out = []
+    for c, r in rows.items():
+        d = q.get(c) or {}
+        px = float(d.get('price') or 0) or r['avg']
+        mv = r['qty'] * px
+        pnl = (px - r['avg']) * r['qty'] if r['avg'] else 0.0
+        out.append(dict(r, name=d.get('name') or names.get(c) or _code_name(c) or c,
+                        price=round(px, 3), mkt_val=round(mv, 2),
+                        pnl=round(pnl, 2),
+                        pnl_pct=round((px / r['avg'] - 1) * 100, 2) if r['avg'] else 0.0,
+                        chg_pct=float(d.get('chg_pct') or 0)))
+    out.sort(key=lambda x: -x['mkt_val'])
+    return out
+
+
+def orders_detail():
+    """委托明细（orders.json 全量，含 QMT 是否已消费）。"""
+    doc = _jload(os.path.join(BR, 'orders.json'), {})
+    meta = doc.get('meta') or {}
+    rows = []
+    for o in (doc.get('orders') or []):
+        qty = int(o.get('qty') or 0)
+        px = float(o.get('price') or 0)
+        rows.append({
+            'code': _norm_code(o.get('qmt_code') or o.get('code')),
+            'name': o.get('name') or _code_name(o.get('qmt_code') or o.get('code')),
+            'source': _order_source(o),
+            'side': '买入' if str(o.get('side') or 'buy').lower() == 'buy' else '卖出',
+            'price': px, 'qty': qty, 'amount': round(qty * px, 2),
+            'status': '已消费' if o.get('consumed') else '待执行',
+            'time': o.get('ts') or '', 'tag': o.get('tag') or '',
+            'reason': o.get('reason') or ''})
+    return {'updated': doc.get('updated') or '-', 'sim': bool(meta.get('sim')),
+            'live': bool(meta.get('live')), 'rows': rows}
+
+
+_FILL_STATUS_CN = {
+    'DEAL': '已成交',
+    'SENT': '已报（待成交）',
+    'BLOCKED': '已拦截',
+    'EXPIRED': '跨日过期',
+    'FAILED': '下单失败',
+    'ERROR': '异常',
+    'REJECTED': '被拒',
+    'WARN': '提示',
+    'CANCELLED': '已撤',
+    'CANCEL_FAILED': '撤单失败',
+}
+
+_FILL_REASON_CN = {
+    'BLOCKED': 'PC 未在 30s 内刷新授权心跳/令牌，QMT fail-closed，未下单',
+    'EXPIRED': '订单日期不是今天，QMT 判跨日过期，未执行',
+}
+
+
+def fills_detail(limit=200):
+    """成交/执行回执（fills.json）：DEAL 才是真成交，BLOCKED/EXPIRED 是没执行。
+
+    QMT 端 reason 是乱码（WBO.py 中文在导入时被破坏），这里按状态给可读中文说明，
+    让 exe UI 能直接回答「委托了为什么没成交」。
+    """
+    doc = _jload(os.path.join(BR, 'fills.json'), {})
+    fills = doc.get('fills') or []
+    counts = {}
+    for f in fills:
+        k = f.get('status') or '?'
+        counts[k] = counts.get(k, 0) + 1
+    rows = []
+    for f in fills[-limit:]:
+        k = f.get('status') or ''
+        raw_code = f.get('code') or f.get('id') or ''
+        if not raw_code:
+            # CANCEL_FAILED 等回执只在 remark 里留 FORCE|日期|裸码|时间
+            for seg in str(f.get('remark') or '').split('|'):
+                if len(seg) == 6 and seg.isdigit():
+                    raw_code = seg
+                    break
+        rows.append({'time': f.get('ts') or '',
+                     'code': _norm_code(raw_code),
+                     'name': f.get('name') or _code_name(raw_code),
+                     'source': _order_source(f),
+                     'status': k,
+                     'status_cn': _FILL_STATUS_CN.get(k, k or '?'),
+                     'side': f.get('side') or '',
+                     'price': float(f.get('price') or 0),
+                     'qty': int(f.get('qty') or 0),
+                     'reason': _FILL_REASON_CN.get(k) or (f.get('reason') or '')[:40]})
+    return {'rows': rows, 'counts': counts, 'n': len(fills)}
+
+
+def collect():
+    out = {}
+
+    # 1. DATA_SOURCE 档位（2026-11-29：周末backup显式标注，避免误判为QMT在线）
+    out['data_source'] = os.environ.get('DATA_SOURCE', 'AUTO').upper()
+    out['weekend_backup'] = os.environ.get('QMT_WEEKEND_BACKUP', '0').strip().lower() in ('1','true','yes','on')
+
+    # 2. 桥接文件新鲜度
+    files = {}
+    for name in ('live_heartbeat.json', 'orders.json', 'fills.json', 'kline_export.json',
+                 'minute_export.json', 'positions_export.json', 'sim_positions.json',
+                 'kline_history_request.json', 'qmt_kline_store.json',
+                 'meta_full_export.json', 'cb_export.json'):
+        p = os.path.join(BR, name)
+        if not os.path.isfile(p):
+            files[name] = {'exists': False, 'size': 0, 'mtime': '-', 'age_min': None}
+            continue
+        doc = _jload(p, {})
+        ts = doc.get('ts') if isinstance(doc, dict) else None
+        if ts is None:
+            ts = os.path.getmtime(p)
+        age = _age(ts)
+        files[name] = {'exists': True, 'size': os.path.getsize(p),
+                       'mtime': _fmt_time(os.path.getmtime(p)),
+                       'age_min': round(age / 60, 1) if age is not None else None}
+    out['bridge_files'] = files
+
+    # 2a. QMT 策略是否真的在跑：看 QMT 自己写的导出文件，而不是 PC 心跳。
+    # 2026-12-10：用户 QMT 实际在跑，但 PC 守护停了 → heartbeat 9 小时没刷新，
+    # exe 就报「心脏停止」。两者必须分开：QMT alive != PC 授权心跳新鲜。
+    alive = []
+    for name in ('kline_export.json', 'positions_export.json',
+                 'minute_export.json', 'market_snapshot.json'):
+        p = os.path.join(BR, name)
+        if not os.path.isfile(p):
+            p = os.path.join(os.path.dirname(BR), name)
+        if os.path.isfile(p):
+            alive.append((os.path.getmtime(p), name))
+    if alive:
+        ts_alive, src_alive = max(alive)
+        out['qmt_alive'] = {'age_sec': round(time.time() - ts_alive, 1),
+                            'source': src_alive,
+                            'time': _fmt_time(ts_alive)}
+    else:
+        out['qmt_alive'] = {'age_sec': None, 'source': '-', 'time': '-'}
+
+    hb = _jload(os.path.join(BR, 'live_heartbeat.json'), {})
+    out['heartbeat'] = {'live': bool(hb.get('live')), 'sim': bool(hb.get('sim')),
+                        'account': hb.get('account'), 'age_sec': _age(hb.get('ts')),
+                        'time': _fmt_time(hb.get('ts'))}
+
+    # 2b. WBO_Meta 元数据导出新鲜度（续导出方案的可观测入口，2026-12-07）
+    # 本机第二个独立模型的 handlebar 实测不触发，只有 init 首导出可靠；
+    # 一旦超过 60 分钟没新导出，就说明续跑驱动失效，需要人工重跑模型。
+    meta = _jload(os.path.join(BR, 'meta_full_export.json'), {})
+    cb = _jload(os.path.join(BR, 'cb_export.json'), {})
+    mage = _age(meta.get('ts'))
+    mage_min = round(mage / 60, 1) if mage is not None else None
+    stale = mage_min is None or mage_min > 60
+    out['meta_export'] = {
+        'asof': meta.get('asof') or '-',
+        'age_min': mage_min,
+        'probes': meta.get('probes') or 0,
+        'counts': meta.get('counts') or {},
+        'cb_count': cb.get('count') or 0,
+        'stale': stale,
+        'recommend': (
+            '导出已陈旧：① QMT 编辑器重新粘贴 core/qmt/WBO_Meta.py v20261207a、重编译并在'
+            '「模型交易」运行（init 首导出是本机唯一稳定来源）；② PC 侧 '
+            '`python smalltools/qmt/qmt_meta_sim.py --runs 2 --cb-codes 113050.SH` '
+            '只验证逻辑、不刷新真实桥接数据；③ `python smalltools/qmt/qmt_contract_meta.py '
+            '--full` 复算已导出的探测结果' if stale else
+            '元数据导出新鲜（init 首导出已生效）'),
+    }
+
+    # 3. 历史导出进度
+    req = _jload(os.path.join(BR, 'kline_history_request.json'), {})
+    qp = os.path.join(BR, 'qmt_kline_store.json')
+    qdoc = _jload(qp, {}) if os.path.isfile(qp) else {}
+    qbars = qdoc.get('bars') or {}
+    good = [(c, len(v)) for c, v in qbars.items() if len(v) >= 20]
+    out['history'] = {
+        'req_status': req.get('status'), 'req_total': len(req.get('codes') or []) or req.get('n'),
+        'exported': len(good), 'bars_median': sorted(v for _, v in good)[len(good)//2] if good else 0,
+        'first_date': min((v[0].get('date', '') for v in qbars.values() if v), default='-'),
+        'last_date': max((v[-1].get('date', '') for v in qbars.values() if v), default='-'),
+        'exists': os.path.isfile(qp),
+    }
+
+    # 4. 模拟盘对账
+    try:
+        from qmt import qmt_sim_audit as QA 
+        audit_doc = QA.parse_qmt_logs()  # 只取 QMT 日志 passorder，避免写文件
+        out['sim'] = {'passorder_total': len(audit_doc),
+                      'sim_positions': len((_jload(os.path.join(BR, 'sim_positions.json'), {}).get('positions') or {}))}
+        out['sim']['last_orders'] = [
+            {'time': e['time'], 'code': e['code'], 'price': e['price'], 'qty': e['qty']}
+            for e in audit_doc[-5:]]
+    except Exception as e:
+        out['sim'] = {'error': str(e)}
+
+    # 5. QMT 日志关键工作（当天 + 昨天兜底）
+    logs = sorted(glob.glob(QMT_LOG_GLOB))[-2:]
+    counts = {}
+    recent = []
+    last_mtime = 0
+    banner = '-'
+    for p in logs:
+        try:
+            last_mtime = max(last_mtime, os.path.getmtime(p))
+            lines = io.open(p, encoding='utf-8', errors='ignore').read().splitlines()
+        except Exception:
+            continue
+        for ln in lines:
+            if 'output = [StockAnalysis]' in ln or '[StockAnalysis]' in ln:
+                for kw in KEYWORDS:
+                    if '[' + kw + ']' in ln:
+                        counts[kw] = counts.get(kw, 0) + 1
+                if 'WBO_BUILD' in ln:
+                    banner = ln.split('WBO_BUILD]', 1)[-1].strip()
+                if any('[' + kw + ']' in ln for kw in ('QMT_HIST', 'DEAL', 'SUBMIT', 'PASSORDER', 'BLOCKED')):
+                    recent.append(ln.split('output = ', 1)[-1][:160])
+    out['log'] = {'file': os.path.basename(logs[-1]) if logs else '-',
+                  'last_mtime': _fmt_time(last_mtime), 'age_min': round((time.time()-last_mtime)/60, 1) if last_mtime else None,
+                  'banner': banner, 'counts': counts, 'recent': recent[-12:]}
+
+    # 6. 持仓/委托/成交明细（2026-12-01 用户口径：QMT 持仓信息上 exe UI，不再靠命令行自查）
+    try:
+        out['positions'] = positions_detail()
+    except Exception as e:  # noqa: BLE001
+        out['positions'] = []
+        out['positions_error'] = str(e)
+    try:
+        out['orders'] = orders_detail()
+    except Exception as e:  # noqa: BLE001
+        out['orders'] = {'rows': [], 'error': str(e)}
+    try:
+        out['fills'] = fills_detail()
+    except Exception as e:  # noqa: BLE001
+        out['fills'] = {'rows': [], 'counts': {}, 'n': 0, 'error': str(e)}
+    return out
+
+
+def show(d):
+    print('=== QMT 全景状态 ===')
+    print('数据源 DATA_SOURCE = %s' % d['data_source'])
+    hb = d['heartbeat']
+    print('心跳: live=%s sim=%s account=%s age=%ss @%s' % (
+        hb['live'], hb['sim'], hb['account'], hb['age_sec'], hb['time']))
+    lg = d['log']
+    print('策略版本: %s' % lg['banner'])
+    print('日志: %s 最后更新 %s (%.1f分钟前)' % (lg['file'], lg['last_mtime'], lg['age_min'] or 0))
+    print('关键工作计数: %s' % ', '.join('%s=%d' % (k, v) for k, v in sorted(lg['counts'].items())))
+    me = d.get('meta_export') or {}
+    print('WBO_Meta 元数据导出: asof=%s (%.1f分钟前) probes=%s counts=%s cb=%s | %s' % (
+        me.get('asof', '-'), me.get('age_min') or 0, me.get('probes', 0),
+        me.get('counts', {}), me.get('cb_count', 0),
+        '陈旧' if me.get('stale') else '新鲜'))
+    if me.get('stale'):
+        print('  ↳ 建议: %s' % me.get('recommend', ''))
+    hs = d['history']
+    print('全历史导出: status=%s %d/%d 只 | 中位%d根 | %s~%s | 文件=%s' % (
+        hs['req_status'], hs['exported'], hs['req_total'], hs['bars_median'],
+        hs['first_date'], hs['last_date'], hs['exists']))
+    sm = d['sim']
+    print('模拟盘: QMT日志passorder %s 次 | 台账持仓 %s 只' % (sm.get('passorder_total'), sm.get('sim_positions')))
+    print('--- 桥接文件 ---')
+    for n, info in d['bridge_files'].items():
+        print('  %-28s %8d B  %s (%.1f分钟前)' % (
+            n, info['size'], info['mtime'] or '-', info['age_min'] or 0))
+    if lg['recent']:
+        print('--- 最近关键日志 ---')
+        for ln in lg['recent']:
+            print('  ' + ln[:150])
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--json', action='store_true')
+    a = ap.parse_args()
+    d = collect()
+    if a.json:
+        print(json.dumps(d, ensure_ascii=False, indent=1))
+    else:
+        show(d)

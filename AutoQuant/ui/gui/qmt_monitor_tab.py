@@ -1,0 +1,1051 @@
+# -*- coding: utf-8 -*-
+"""QMT 全景监控 Tab（2026-11-28）。
+
+把此前要靠命令行/翻日志才能看到的信息集中到 exe：
+  · 数据源 DATA_SOURCE 档位 / QMT 策略版本 banner / 日志心跳
+  · QMT 策略关键工作日志（KLINE_EXPORT/QMT_HIST/SUBMIT/PASSORDER/DEAL...）
+  · 全历史导出进度 qmt_kline_store.json（导出只数/日期范围）
+  · 桥接文件新鲜度 + 心跳状态
+  · 模拟盘对账（已报未成交 / 已成交）
+  · 一键操作：请求全历史 / 查状态 / 台账桥接到 PC 银泰账户
+
+数据全部来自 smalltools/qmt/qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
+"""
+import importlib.util
+import io
+import json
+import os
+import sys
+import time
+
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QTimer, QThread, pyqtSignal, Qt
+from PyQt5.QtGui import QBrush, QColor
+from PyQt5.QtWidgets import (QCheckBox, QFrame, QHBoxLayout,
+                             QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+                             QButtonGroup, QDialog, QStackedWidget, QTextBrowser)
+from util.code_name import resolve_name  # 2026-12-13 统一补名
+
+# ── 委托单前向巡诊（2026-12-09）：D+1~D+5 最高盈利 / 1分钟维持 / 盈亏比 ──
+_KL_CACHE = {"key": None, "store": None, "ts": 0.0}
+_KL_CODE_CACHE = {}     # 2026-12-12：按票分片缓存（避免为 1 只票解析 400MB）
+
+
+def _load_kl_code(code):
+    """只取某一只票的日线（走分片缓存，毫秒级）。
+
+    2026-12-12：原实现为算一只票的前向统计就 `load_store()` 整库
+    （395MB / 8.6s / +1.5GB）→ 改为按票分片，内存与耗时都可忽略。
+    """
+    key = str(code or '').strip()
+    if not key:
+        return []
+    hit = _KL_CODE_CACHE.get(key)
+    if hit is not None:
+        return hit
+    bars = []
+    try:
+        from kline.kline_store import load_store_for  # noqa: E402
+        store = load_store_for([key], bars=350)
+        item = store.get(key) or {}
+        if not item:
+            for k, v in store.items():
+                if str(k)[-6:] == key[-6:]:
+                    item = v
+                    break
+        bars = item.get('snaps') or []
+    except Exception:  # noqa: BLE001
+        bars = []
+    _KL_CODE_CACHE[key] = bars
+    return bars
+
+
+def _load_kl_store():
+    """⚠ 全量加载（395MB / 8.6s / +1.5GB）——仅在确需整库时用。
+
+    2026-12-12：按票统计已改走 `_load_kl_code()`（分片，毫秒级），
+    本函数保留给将来需要整库的极少数场景，勿在刷新路径上调用。
+    """
+    p = os.path.join(_REPO, 'data', 'kline_store.json')
+    key = (os.path.getmtime(p), os.path.getsize(p)) if os.path.isfile(p) else None
+    now = time.time()
+    if _KL_CACHE['key'] == key or (now - float(_KL_CACHE['ts'] or 0) < 600 and _KL_CACHE['store']):
+        return _KL_CACHE['store'] or {}
+    try:
+        from kline.kline_store import load_store  # noqa: E402
+        _KL_CACHE['store'] = load_store()
+    except Exception:  # noqa: BLE001
+        _KL_CACHE['store'] = {}
+    _KL_CACHE['key'] = key
+    _KL_CACHE['ts'] = time.time()
+    return _KL_CACHE['store'] or {}
+
+
+def _minute_confirm(code, day, target):
+    """最高价能否维持 1 分钟：分钟收盘连续 2 根 >= 最高价×0.995。"""
+    p = os.path.join(_REPO, 'data', 'minute_history', str(day).replace('-', '') + '.json')
+    if not os.path.isfile(p):
+        return '无分钟数据'
+    try:
+        with open(p, encoding='utf-8') as f:
+            bars = ((json.load(f) or {}).get('bars') or {}).get(code) or []
+    except Exception:  # noqa: BLE001
+        return '无分钟数据'
+    if not bars:
+        return '无分钟数据'
+    floor = float(target or 0) * 0.995
+    streak = 0
+    for b in bars:
+        try:
+            streak = streak + 1 if float(b.get('c') or 0) >= floor else 0
+        except Exception:  # noqa: BLE001
+            streak = 0
+        if streak >= 2:
+            return '是'
+    return '否'
+
+
+def _forward_stats(code, price, entry_time, extended=False):
+    if not code or not price or price <= 0:
+        return ['—'] * (6 if extended else 4)
+    try:
+        bars = _load_kl_code(code)
+        day = str(entry_time or '')[:10]
+        idx = -1
+        for i, b in enumerate(bars):
+            if str(b.get('date') or '') < day:
+                idx = i
+        fut = bars[idx + 1: idx + 6]
+        if not fut:
+            return ['—'] * 4
+        d1 = (float(fut[0].get('high') or 0) / price - 1) * 100
+        best = max(fut, key=lambda b: float(b.get('high') or 0))
+        hi = float(best.get('high') or 0)
+        lo = min(float(b.get('low') or 0) for b in fut)
+        d5 = (hi / price - 1) * 100
+        loss = (lo / price - 1) * 100
+        ratio = d5 / abs(loss) if loss < 0 else (99.99 if d5 > 0 else 0)
+        out = ['%+.2f%%' % d1, '%+.2f%%' % d5,
+               _minute_confirm(code, best.get('date'), hi), '%.2f' % ratio]
+        if extended:
+            close5 = float(fut[-1].get('close') or 0)
+            out += ['%+.2f%%' % ((close5 / price - 1) * 100) if close5 else '—',
+                    '%+.2f%%' % loss]
+        return out
+    except Exception:  # noqa: BLE001
+        return ['—'] * (6 if extended else 4)
+
+
+def _norm_kl_code(code):
+    s = str(code or '').strip().lower()
+    digits = ''.join(ch for ch in s if ch.isdigit())
+    if len(digits) == 6:
+        return ('sh' if digits[0] in '659' else 'bj' if digits[0] == '8' else 'sz') + digits
+    return s
+
+
+def _patrol_rows():
+    """历史委托巡诊：读 orders_history.jsonl，逐笔算 D+1~D+5 最高/收盘/回撤/盈亏比。"""
+    p = os.path.join(_REPO, 'data', 'qmt_bridge', 'orders_history.jsonl')
+    if not os.path.isfile(p):
+        return []
+    out = []
+    try:
+        with open(p, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                raw = o.get('qmt_code') or o.get('secid') or o.get('code') or o.get('id') or ''
+                code = _norm_kl_code(raw)
+                px = float(o.get('price') or 0)
+                when = str(o.get('ts') or o.get('archived_at') or '')[:19]
+                stats = _forward_stats(code, px, when, extended=True)
+                tag = str(o.get('tag') or o.get('id') or '')
+                subject = ('可转债T+0' if tag.startswith('CB|') else
+                           '远程命令' if 'FORCE' in tag else
+                           '做T' if 'T_' in tag or '做T' in tag else '选股')
+                out.append([when[:10], code[-6:], resolve_name(code, fallback=o.get('name')),
+                            subject, ('%.3f' % px) if px else '—'] + stats)
+    except Exception:  # noqa: BLE001
+        return out
+    return out
+
+
+def _find_repo():
+    """定位真实仓库根（frozen exe 时 __file__ 指向打包目录，必须多候选）。"""
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', '')]
+    here = os.path.dirname(os.path.abspath(__file__))
+    cands += [os.path.normpath(os.path.join(here, '..', '..', '..')),
+              os.path.dirname(os.path.abspath(sys.executable)),
+              r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
+    for root in cands:
+        if root and os.path.isfile(os.path.join(root, 'core', 'qmt', 'WBO.py')):
+            return root
+    # 找不到时退回源码推导路径（至少不崩）
+    return os.path.normpath(os.path.join(here, '..', '..', '..'))
+
+
+_REPO = _find_repo()
+_SMALL = os.path.join(_REPO, 'smalltools')
+_QMT = os.path.join(_SMALL, 'qmt')
+WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
+_README_PATH = os.path.join(_REPO, 'docs', 'QMT监控页说明.md')
+_README_FALLBACK = """QMT 交易监控 · 使用说明
+
+数据源：smalltools/qmt/qmt_status.py（与命令行 qmt_status 同一事实源）；
+QMT 策略 print 在 XtClient_FormulaOutput_*.log（不是 Formula.log）。
+
+按钮：
+· 刷新：重取持仓/委托/成交/回执。
+· 预览订单：按今日候选生成订单清单，只预览，不写盘不下单。
+· 写入订单：写 data/qmt_bridge/orders.json 交给 QMT；仅交易日 09:25~15:05 放行。
+· 清空委托 / 清空回执：只清界面对应列表；选择「连本地记录一起清」会先备份到
+  tmp/qmt_clear_<时间>/，再清 orders.json / fills.json。
+· 请求全历史：生成 830 只 QMT 全历史请求（status=pending）。
+· 台账→PC银泰：把 sim_positions.json 模拟成交桥接到 PC qmt_live 账户并推 APK。
+
+五个视图：
+持仓（真实+模拟合并，成本/现价/浮盈/今日涨跌）
+委托（orders.json，含 D+1~D+5 巡诊列）
+成交（只列 DEAL 真成交；模拟盘为空正常）
+回执（SENT/BLOCKED/EXPIRED/CANCEL_FAILED + 执行主体）
+巡诊（orders_history.jsonl 逐笔 D+1~D+5 最高/收盘/1分钟确认/盈亏比/回撤）
+
+重要区分：
+· QMT 策略在运行 ≠ PC 授权心跳新鲜；心跳停了新单会 BLOCKED。
+· SENT ≠ 成交；成交页为空可能只是已报未成交，回执页看 SENT/BLOCKED。
+· 清空默认只清界面；动磁盘前一定备份。
+
+完整说明见 docs/QMT监控页说明.md。
+"""
+# 2026-11-28：worker 线程里 import _qmt_status/_qmt_sim_audit 依赖 smalltools 在 sys.path，
+# 必须在模块加载时就准备好（不能等 worker.run() 里才加，否则子线程首次 import 竞态失败）。
+# ⚠ 2026-12-12：冻结包**不能**把仓库 smalltools 加进 sys.path —— 会和 PYZ 里的
+# 同名模块混载，实测 exe 首帧渲染 Qt5Core 0xc0000409。冻结包模块全在 PYZ，直接 import。
+_FROZEN = bool(getattr(sys, 'frozen', False))
+if not _FROZEN:
+    if os.path.isdir(_SMALL) and _SMALL not in sys.path:
+        sys.path.insert(0, _SMALL)
+    if os.path.isdir(_QMT) and _QMT not in sys.path:
+        sys.path.insert(0, _QMT)
+
+
+def _load_status():
+    if not _FROZEN:
+        if _SMALL not in sys.path:
+            sys.path.insert(0, _SMALL)
+        if _QMT not in sys.path:
+            sys.path.insert(0, _QMT)
+    from qmt import qmt_status as QS 
+    return QS
+
+
+def _fmt_money(v):
+    try:
+        v = float(v)
+    except Exception:  # noqa: BLE001
+        return '—'
+    if abs(v) >= 10000:
+        return '%.2f万' % (v / 10000.0)
+    return '%.2f' % v
+
+
+def _load_auto_orders():
+    """冻结 exe 里 `from live import auto_orders` 偶发解析失败时的直接文件兜底。"""
+    try:
+        from live import auto_orders as AO  # noqa: E402
+        return AO
+    except Exception:
+        p = os.path.join(_REPO, "smalltools", "live", "auto_orders.py")
+        if not os.path.isfile(p):
+            raise ImportError("找不到 smalltools/live/auto_orders.py: %s" % p)
+        spec = importlib.util.spec_from_file_location("sa_auto_orders_fallback", p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
+# 2026-12-12：动作按钮的执行中反馈（文案 + 恢复时的原文）
+_ACTION_LABEL = {
+    "orders_preview": "预览订单",
+    "orders_write": "写入订单",
+    "request": "请求全历史",
+    "bridge": "台账→PC银泰",
+}
+_ACTION_ORIG_TEXT = {}
+
+
+class _QmtWorker(QThread):
+    """后台取数：collect / request_history / bridge_sim，避免主线程加载大JSON+COS网络假死。"""
+    done = pyqtSignal(str, object)   # action, result
+
+    def __init__(self, action, parent=None):
+        super().__init__(parent)
+        self.action = action
+
+    def run(self):
+        try:
+            if self.action == 'refresh':
+                QS = _load_status()
+                d = QS.collect()
+                d['_forward'] = {
+                    o.get('code'): _forward_stats(o.get('code'), o.get('price'), o.get('time'))
+                    for o in (d.get('orders') or {}).get('rows') or []
+                }
+                d['_patrol'] = _patrol_rows()
+                self.done.emit('refresh', d)
+            elif self.action == 'request':
+                from qmt import qmt_history_sync as QH 
+                QH.request(all_=True)
+                self.done.emit('request', True)
+            elif self.action == 'bridge':
+                from qmt import qmt_sim_to_view as BR 
+                self.done.emit('bridge', BR.bridge(dry=False, push=True))
+            elif self.action == 'orders_preview':
+                # 2026-12-01：按今日候选预览 QMT 订单（不写盘、不下单）
+                AO = _load_auto_orders()
+                self.done.emit('orders_preview', AO.generate(dry=True, return_orders=True))
+            elif self.action == 'orders_write':
+                AO = _load_auto_orders()
+                self.done.emit('orders_write', AO.generate())
+        except Exception as e:
+            self.done.emit('error', str(e))
+
+
+class QmtStatusDialog(QDialog):
+    """系统状态：数据源/心跳/导出进度/桥接文件/关键日志（从主界面移到单独窗口）。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("QMT 系统状态")
+        self.resize(960, 660)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setSpacing(6)
+
+        self.info = QPlainTextEdit()
+        self.info.setReadOnly(True)
+        self.info.setMaximumBlockCount(120)
+        self.info.setStyleSheet(
+            "background:#121A24;color:#CFD8E3;font-family:Consolas;font-size:11px;")
+        lay.addWidget(self.info, 2)
+
+        cap = QLabel("📁 桥接文件新鲜度")
+        cap.setStyleSheet("color:#4FC3F7;font-size:11px;")
+        lay.addWidget(cap)
+        self.tbl = QTableWidget(0, 4)
+        self.tbl.setHorizontalHeaderLabels(["文件", "大小", "更新时间", "距今(分)"])
+        self.tbl.verticalHeader().setVisible(False)
+        self.tbl.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tbl.horizontalHeader().setStretchLastSection(True)
+        lay.addWidget(self.tbl, 1)
+
+        cap2 = QLabel("📝 QMT 关键工作日志（KLINE_EXPORT / QMT_HIST / SUBMIT / PASSORDER / DEAL / BLOCKED）")
+        cap2.setStyleSheet("color:#4FC3F7;font-size:11px;")
+        lay.addWidget(cap2)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMaximumBlockCount(500)
+        self.log.setStyleSheet(
+            "background:#0E1116;color:#FFB74D;font-family:Consolas;font-size:11px;")
+        lay.addWidget(self.log, 2)
+
+        row = QHBoxLayout()
+        row.addStretch(1)
+        b = QPushButton("关闭")
+        b.clicked.connect(self.close)
+        row.addWidget(b)
+        lay.addLayout(row)
+
+    def update_data(self, d):
+        hb = d.get('heartbeat') or {}
+        hs = d.get('history') or {}
+        sm = d.get('sim') or {}
+        lg = d.get('log') or {}
+        self.info.setPlainText(
+            "数据源 DATA_SOURCE = %s\n"
+            "策略版本 banner = %s\n"
+            "日志 %s 更新于 %s (%.1f 分钟前)\n"
+            "QMT 存活 %s：%s（age=%ss）\n"
+            "PC 授权心跳 live=%s sim=%s account=%s age=%ss\n"
+            "全历史导出 status=%s  %d/%d 只  中位 %d 根  %s ~ %s  文件=%s\n"
+            "模拟盘 QMT日志 passorder %s 次 / 台账持仓 %s 只\n"
+            "关键计数 %s"
+            % (d.get('data_source'), lg.get('banner'), lg.get('file'), lg.get('last_mtime'),
+               lg.get('age_min') or 0,
+               (d.get('qmt_alive') or {}).get('source') or '-',
+               (d.get('qmt_alive') or {}).get('time') or '-',
+               (d.get('qmt_alive') or {}).get('age_sec'),
+               hb.get('live'), hb.get('sim'), hb.get('account'), hb.get('age_sec'),
+               hs.get('req_status') or '-', hs.get('exported') or 0,
+               hs.get('req_total') or 0, hs.get('bars_median') or 0,
+               hs.get('first_date') or '-', hs.get('last_date') or '-', hs.get('exists'),
+               sm.get('passorder_total'), sm.get('sim_positions'),
+               ', '.join('%s=%d' % (k, v) for k, v in sorted((lg.get('counts') or {}).items()))))
+        files = d.get('bridge_files') or {}
+        self.tbl.setRowCount(len(files))
+        for i, (n, f) in enumerate(files.items()):
+            cells = [n, '%d B' % f['size'], f['mtime'] or '-',
+                     '%.1f' % f['age_min'] if f['age_min'] is not None else '-']
+            for j, t in enumerate(cells):
+                self.tbl.setItem(i, j, QTableWidgetItem(t))
+        self.tbl.resizeColumnsToContents()
+        self.log.setPlainText('\n'.join(lg.get('recent') or []) or '（暂无关键日志）')
+
+
+class QmtMonitorTab(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._timer = QTimer(self)
+        self._timer.setInterval(15000)
+        self._timer.timeout.connect(self.refresh)
+        self._worker = None
+        self._action_status = ""      # 2026-12-12：动作结果文案（refresh 后补回状态栏）
+        self._init_ui()
+        QTimer.singleShot(1800, self.refresh)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        # 只在页面可见时 15s 自动刷新，避免隐藏页抢 GIL/IO 拖慢页面切换。
+        if getattr(self, "auto_chk", None) and self.auto_chk.isChecked():
+            self._timer.start()
+
+    def hideEvent(self, e):
+        self._timer.stop()
+        super().hideEvent(e)
+
+    # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
+    def _init_ui(self):
+        self._status_dlg = None
+        self._last = None
+        self._refreshed_at = '—'
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setSpacing(8)
+
+        lay.addLayout(self._build_header())
+        lay.addLayout(self._build_kpis())
+        lay.addWidget(self._build_actions())
+        lay.addWidget(self._build_segments())
+        self._build_views(lay)
+
+        self.status = QLabel("就绪")
+        self.status.setStyleSheet("color:#8A8F98; font-size:10px;")
+        lay.addWidget(self.status)
+
+    def _build_header(self):
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        title = QLabel("QMT 交易监控")
+        title.setStyleSheet("font-weight:bold; font-size:15px; color:#FF8A50;")
+        row.addWidget(title)
+        self.chip_src = self._chip("数据源 —")
+        self.chip_hb = self._chip("心跳 —")
+        self.chip_log = self._chip("日志 —")
+        for c in (self.chip_src, self.chip_hb, self.chip_log):
+            row.addWidget(c)
+        row.addStretch(1)
+        self.btn_readme = self._btn("📖 使用说明", "ghost")
+        self.btn_readme.clicked.connect(self._show_readme)
+        row.addWidget(self.btn_readme)
+        self.btn_status = self._btn("⚙ 系统状态", "ghost")
+        self.btn_status.clicked.connect(self._show_status)
+        row.addWidget(self.btn_status)
+        self.btn_refresh = self._btn("🔄 刷新", "primary")
+        self.btn_refresh.clicked.connect(lambda: self.refresh(manual=True))
+        row.addWidget(self.btn_refresh)
+        return row
+
+    def _chip(self, text):
+        lab = QLabel(text)
+        lab.setStyleSheet(self._chip_style(True))
+        return lab
+
+    def _chip_style(self, ok):
+        color = "#69F0AE" if ok else "#FF8A80"
+        return ("color:%s; background:#141A24; border:1px solid #232B36;"
+                "border-radius:10px; padding:2px 9px; font-size:10px;" % color)
+
+    def _btn(self, text, kind="ghost"):
+        colors = {
+            "primary": ("#1565C0", "#1976D2"),
+            "success": ("#2E7D32", "#388E3C"),
+            "warn": ("#EF6C00", "#FB8C00"),
+            "danger": ("#B71C1C", "#C62828"),
+            "ghost": ("#1F2A33", "#2A3742"),
+        }
+        bg, hover = colors.get(kind, colors["ghost"])
+        b = QPushButton(text)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setStyleSheet(
+            "QPushButton{background:%s;color:#E6EDF3;border:1px solid #2E3B46;"
+            "border-radius:6px;padding:4px 12px;font-size:11px;}"
+            "QPushButton:hover{background:%s;border-color:#3C4C5A;}"
+            "QPushButton:disabled{background:#151A21;color:#5A636D;border-color:#232B36;}"
+            % (bg, hover))
+        b.setMaximumHeight(28)
+        return b
+
+    def _build_kpis(self):
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.kpi_mv, self.kpi_mv_v, self.kpi_mv_s = self._kpi("持仓市值")
+        self.kpi_pnl, self.kpi_pnl_v, self.kpi_pnl_s = self._kpi("浮动盈亏")
+        self.kpi_ord, self.kpi_ord_v, self.kpi_ord_s = self._kpi("委托")
+        self.kpi_fill, self.kpi_fill_v, self.kpi_fill_s = self._kpi("今日成交")
+        for w in (self.kpi_mv, self.kpi_pnl, self.kpi_ord, self.kpi_fill):
+            row.addWidget(w, 1)
+        return row
+
+    def _kpi(self, title):
+        f = QFrame()
+        f.setObjectName("kpiCard")
+        f.setStyleSheet("QFrame#kpiCard{background:#141A24;border:1px solid #232B36;"
+                        "border-radius:8px;}")
+        v = QVBoxLayout(f)
+        v.setContentsMargins(10, 7, 10, 7)
+        v.setSpacing(1)
+        t = QLabel(title)
+        t.setStyleSheet("color:#8A8F98;font-size:10px;")
+        val = QLabel("—")
+        val.setStyleSheet("color:#E6EDF3;font-size:18px;font-weight:bold;")
+        sub = QLabel("")
+        sub.setStyleSheet("color:#6E7683;font-size:10px;")
+        v.addWidget(t)
+        v.addWidget(val)
+        v.addWidget(sub)
+        return f, val, sub
+
+    def _build_actions(self):
+        bar = QFrame()
+        bar.setObjectName("toolBar")
+        bar.setStyleSheet("QFrame#toolBar{background:#101720;border:1px solid #232B36;"
+                          "border-radius:8px;}")
+        h = QHBoxLayout(bar)
+        h.setContentsMargins(10, 6, 10, 6)
+        h.setSpacing(6)
+
+        def group(label, buttons):
+            lab = QLabel(label)
+            lab.setStyleSheet("color:#5F6B7A;font-size:10px;")
+            h.addWidget(lab)
+            for b in buttons:
+                h.addWidget(b)
+
+        self.btn_prev = self._btn("👁 预览订单", "success")
+        self.btn_prev.setToolTip("按今日候选生成 QMT 订单清单（只预览，不写盘不下单）")
+        self.btn_prev.clicked.connect(lambda: self._start_action('orders_preview'))
+        self.btn_write = self._btn("✅ 写入订单", "warn")
+        self.btn_write.setToolTip("写入 orders.json 交给 QMT 执行（仅交易日 09:25~15:05 放行）")
+        self.btn_write.clicked.connect(lambda: self._start_action('orders_write'))
+        group("订单", [self.btn_prev, self.btn_write])
+
+        self.btn_clear_ord = self._btn("🧹 清空委托", "ghost")
+        self.btn_clear_ord.setToolTip("清空委托列表；可选择连 orders.json 一起清（自动备份）")
+        self.btn_clear_ord.clicked.connect(lambda: self._clear_target("orders"))
+        self.btn_clear_fill = self._btn("🧾 清空回执", "ghost")
+        self.btn_clear_fill.setToolTip("清空成交/回执列表；可选择连 fills.json 一起清（自动备份）")
+        self.btn_clear_fill.clicked.connect(lambda: self._clear_target("fills"))
+        group("记录", [self.btn_clear_ord, self.btn_clear_fill])
+
+        self.btn_req = self._btn("📥 请求全历史", "ghost")
+        self.btn_req.setToolTip("生成 830 只 QMT 全历史请求（status=pending）")
+        self.btn_req.clicked.connect(self.request_history)
+        self.btn_bridge = self._btn("🔗 台账→PC银泰", "ghost")
+        self.btn_bridge.setToolTip("把 sim_positions.json 模拟成交桥接到 PC qmt_live 账户 + 推 APK")
+        self.btn_bridge.clicked.connect(self.bridge_sim)
+        group("数据", [self.btn_req, self.btn_bridge])
+
+        # 2026-12-12：记录按钮原文，执行中改文案、结束后还原
+        for b in (self.btn_prev, self.btn_write, self.btn_req, self.btn_bridge):
+            _ACTION_ORIG_TEXT[id(b)] = b.text()
+
+        h.addStretch(1)
+        self.auto_chk = QCheckBox("自动刷新 15s")
+        self.auto_chk.setStyleSheet("color:#8A8F98;font-size:10px;")
+        self.auto_chk.toggled.connect(self._on_auto)
+        h.addWidget(self.auto_chk)
+        return bar
+
+    def _build_segments(self):
+        bar = QFrame()
+        bar.setObjectName("segBar")
+        bar.setStyleSheet("QFrame#segBar{background:transparent;border-bottom:1px solid #232B36;}")
+        h = QHBoxLayout(bar)
+        h.setContentsMargins(2, 0, 2, 0)
+        h.setSpacing(2)
+        self.seg_group = QButtonGroup(self)
+        self.seg_group.setExclusive(True)
+        self.seg_btns = []
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊")):
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setObjectName("segBtn")
+            b.setStyleSheet(
+                "QPushButton#segBtn{background:transparent;color:#8A8F98;border:none;"
+                "border-bottom:2px solid transparent;padding:6px 16px;font-size:12px;}"
+                "QPushButton#segBtn:hover{color:#CFD8E3;}"
+                "QPushButton#segBtn:checked{color:#4FC3F7;border-bottom:2px solid #4FC3F7;"
+                "font-weight:bold;}")
+            b.clicked.connect(lambda _=False, i=i: self.stack.setCurrentIndex(i))
+            self.seg_group.addButton(b, i)
+            self.seg_btns.append(b)
+            h.addWidget(b)
+        h.addStretch(1)
+        self.seg_btns[0].setChecked(True)
+        return bar
+
+    def _build_views(self, lay):
+        self.stack = QStackedWidget()
+        self.pos_tbl = self._mk_table(
+            ["证券代码", "股票名称", "持仓", "可用", "成本", "现价", "市值",
+             "浮动盈亏", "盈亏%", "今日涨跌", "来源"])
+        self.ord_tbl = self._mk_table(
+            ["委托时间", "证券代码", "股票名称", "买卖", "委托价", "委托量",
+             "已成交", "委托金额", "状态", "标记", "备注",
+             "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比"])
+        self.fill_tbl = self._mk_table(
+            ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "执行主体"])
+        self.receipt_tbl = self._mk_table(
+            ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
+        self.patrol_tbl = self._mk_table(
+            ["委托日", "代码", "股票名称", "执行主体", "买入价",
+             "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
+        for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl, self.patrol_tbl):
+            page = QWidget()
+            v = QVBoxLayout(page)
+            v.setContentsMargins(0, 4, 0, 0)
+            v.addWidget(t)
+            self.stack.addWidget(page)
+        lay.addWidget(self.stack, 1)
+
+    def _readme_text(self):
+        try:
+            return io.open(_README_PATH, encoding="utf-8").read()
+        except Exception:  # noqa: BLE001
+            return _README_FALLBACK
+
+    def _show_readme(self):
+        dlg = QDialog(self)
+        dlg.setWindowTitle("QMT 交易监控 · 使用说明")
+        dlg.resize(880, 640)
+        v = QVBoxLayout(dlg)
+        tb = QTextBrowser(dlg)
+        tb.setOpenExternalLinks(True)
+        text = self._readme_text()
+        if hasattr(tb, "setMarkdown"):
+            tb.setMarkdown(text)
+        else:
+            tb.setPlainText(text)
+        tb.setStyleSheet("QTextBrowser{background:#0E1116;color:#CFD8E3;border:none;"
+                         "font-size:12px;padding:6px;}")
+        v.addWidget(tb, 1)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        b = self._btn("关闭", "ghost")
+        b.clicked.connect(dlg.accept)
+        row.addWidget(b)
+        v.addLayout(row)
+        dlg.exec_()
+
+    def _show_status(self):
+        if self._status_dlg is None:
+            self._status_dlg = QmtStatusDialog(self)
+        if self._last:
+            self._status_dlg.update_data(self._last)
+        self._status_dlg.show()
+        self._status_dlg.raise_()
+        self._status_dlg.activateWindow()
+
+    def _mk_table(self, headers):
+        """QMT 终端风格表：只读、整行选中、按内容自适应列宽。"""
+        t = QTableWidget(0, len(headers))
+        t.setHorizontalHeaderLabels(headers)
+        t.verticalHeader().setVisible(False)
+        t.setEditTriggers(QTableWidget.NoEditTriggers)
+        t.setSelectionBehavior(QTableWidget.SelectRows)
+        t.setAlternatingRowColors(True)
+        hh = t.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(len(headers) - 1, QHeaderView.Stretch)
+        return t
+
+    def _fill_table(self, table, rows, color_of=None):
+        table.setRowCount(0)
+        for r in rows:
+            i = table.rowCount()
+            table.insertRow(i)
+            for j, v in enumerate(r):
+                it = QTableWidgetItem("" if v is None else str(v))
+                it.setTextAlignment(Qt.AlignCenter)
+                if color_of:
+                    c = color_of(j, v, r)
+                    if c:
+                        it.setForeground(QBrush(QColor(c)))
+                table.setItem(i, j, it)
+
+    def _on_auto(self, on):
+        if on:
+            self._timer.start()
+        else:
+            self._timer.stop()
+
+    def refresh(self, manual=False):
+        if self._worker is not None and self._worker.isRunning():
+            self.status.setText("刷新中…（上一轮尚未完成）")
+            return
+        self.status.setText("正在刷新持仓/委托/成交…")
+        if manual:
+            QApplication.processEvents()
+        self._worker = _QmtWorker('refresh', self)
+        self._worker.done.connect(self._on_worker_done)
+        self._worker.start()
+
+    def _on_worker_done(self, action, result):
+        if action == 'error':
+            self._action_done(action)
+            self._set_action_status("操作失败：%s" % result)
+            return
+        if action == 'request':
+            dt = self._action_done(action)
+            # 2026-12-12：原来写死「830 只」（旧行情库票数），现在库是 856 只 →
+            # 改成读实际请求文件里的 n，避免文案与实际不符。
+            try:
+                import json as _json
+                _req = os.path.join(_REPO, 'data', 'qmt_bridge',
+                                    'kline_history_request.json')
+                with open(_req, encoding='utf-8') as _f:
+                    _n = (_json.load(_f) or {}).get('n')
+            except Exception:  # noqa: BLE001
+                _n = None
+            self._set_action_status(
+                "已生成 %s 只全历史请求（status=pending），"
+                "QMT 下轮开始拉（耗时 %.1fs）"
+                % (_n if _n else "全池", dt))
+            self.refresh()
+            return
+        if action == 'bridge':
+            dt = self._action_done(action)
+            self._set_action_status(
+                "已桥接 %d 只模拟持仓到 PC 银泰账户（耗时 %.1fs）"
+                % (len(result or []), dt))
+            self.refresh()
+            return
+        if action == 'orders_preview':
+            self._action_done(action)
+            rows = result if isinstance(result, list) else []
+            if not rows:
+                # 2026-12-12：说清「为什么没有」——多半是非交易日/push 非今日，
+                # 而不是程序出错。
+                reasons = []
+                asof = ""
+                try:
+                    AO = _load_auto_orders()
+                    dg = AO.diagnose()
+                    reasons = dg.get("reasons") or []
+                    asof = dg.get("asof") or ""
+                except Exception as e:  # noqa: BLE001
+                    reasons = ["诊断失败：%s" % str(e)[:120]]
+                txt = "当前没有可下单候选。\n\n原因：\n%s" % "\n".join("· " + r for r in reasons)
+                if asof:
+                    # ⚠ 2026-12-12 修：'%' 格式化只能作用于**同一个**字符串字面量。
+                    #   原写法把 %s 放在上一行、% asof 放在下一行 → "not all arguments
+                    #   converted during string formatting"，弹窗直接崩。
+                    txt += ("\n\n（推送数据 asof=%s；非交易日不会产生当日候选，"
+                            "下一个交易日守护会自动刷新）" % asof)
+                QMessageBox.information(self, "预览订单", txt)
+                return
+            lines = ["%s %s  %s %d股 @ %.2f"
+                     % (o.get('code'), resolve_name(o.get('code'), fallback=o.get('name')), o.get('side'), o.get('qty'), o.get('price'))
+                     for o in rows]
+            QMessageBox.information(self, "预览订单（未写盘、未下单）",
+                                    "共 %d 笔：\n\n%s" % (len(rows), "\n".join(lines)))
+            return
+        if action == 'orders_write':
+            dt = self._action_done(action)
+            self._set_action_status("已写入 %s 笔订单到 orders.json，"
+                                    "QMT 下轮轮询执行（耗时 %.1fs）" % (result, dt))
+            self.refresh()
+            return
+        self._action_done(action)
+        self._render(result)
+
+    def _render(self, d):
+        hb = d.get('heartbeat') or {}
+        lg = d.get('log') or {}
+        self._last = d
+        self.chip_src.setText("数据源 %s" % (d.get('data_source') or '—'))
+        age = hb.get('age_sec')
+        try:
+            fresh = age is not None and float(age) <= 90
+        except (TypeError, ValueError):
+            fresh = False
+        self.chip_hb.setText("心跳 %ss" % age if age is not None else "心跳 —")
+        self.chip_hb.setStyleSheet(self._chip_style(fresh))
+        self.chip_log.setText("日志 %s" % (lg.get('last_mtime') or '—'))
+        log_age = lg.get('age_min')
+        self.chip_log.setStyleSheet(self._chip_style(
+            log_age is not None and float(log_age) <= 10))
+
+        patrol = d.get('_patrol') or []
+        self._fill_table(self.patrol_tbl, patrol)
+        self.seg_btns[4].setText("📈 巡诊 %d" % len(patrol))
+        self._refreshed_at = lg.get('last_mtime') or '—'
+        self._render_ledger(d)
+        if self._status_dlg is not None:
+            self._status_dlg.update_data(d)
+
+    def _render_ledger(self, d):
+        """持仓 / 委托 / 成交三表（2026-12-01：列对齐 QMT 交易终端）。"""
+        pos = d.get('positions') or []
+        od = d.get('orders') or {}
+        fl = d.get('fills') or {}
+        orows = od.get('rows') or []
+        frows = fl.get('rows') or []
+        cnt = fl.get('counts') or {}
+
+        tot_mv = sum(p['mkt_val'] for p in pos)
+        tot_pnl = sum(p['pnl'] for p in pos)
+        tot_cost = sum(p['avg'] * p['qty'] for p in pos)
+        pend = sum(1 for o in orows if o.get('status') == '待执行')
+        # 2026-12-11：明确区分「没发信号」和「发了但未成交」。
+        _today = time.strftime("%Y-%m-%d")
+        _today_sent = sum(1 for f in frows
+                          if str(f.get('status') or '') == 'SENT'
+                          and str(f.get('time') or '')[:10] == _today)
+        _today_deal = sum(1 for f in frows
+                          if str(f.get('status') or '').startswith('DEAL')
+                          and str(f.get('time') or '')[:10] == _today)
+        _diag = ""
+        if _today_sent and not _today_deal:
+            _diag = ("今日诊断：已发出 %d 笔、DEAL 成交 0 笔（成交页为空是正常的：SENT=已报未成交，不是没发信号）"
+                     % _today_sent)
+        elif _today_deal:
+            _diag = "今日诊断：已报 %d 笔，成交 %d 笔" % (_today_sent, _today_deal)
+
+        deals_n = sum(1 for f in frows if str(f.get('status') or '').startswith('DEAL'))
+        receipts_n = len(frows) - deals_n
+        abnormal = sum(1 for f in frows
+                       if str(f.get('status_cn') or f.get('status') or '') in
+                       ('已拦截', '跨日过期', '下单失败', '异常', '被拒', '撤单失败'))
+        pnl_color = "#FF8A80" if tot_pnl > 0 else ("#64B5F6" if tot_pnl < 0 else "#E6EDF3")
+        self.kpi_mv_v.setText(_fmt_money(tot_mv))
+        self.kpi_mv_s.setText("%d 只持仓" % len(pos))
+        self.kpi_pnl_v.setText(_fmt_money(tot_pnl))
+        self.kpi_pnl_v.setStyleSheet("color:%s;font-size:18px;font-weight:bold;" % pnl_color)
+        self.kpi_pnl_s.setStyleSheet("color:%s;font-size:10px;" % pnl_color)
+        self.kpi_pnl_s.setText(("%+.2f%%" % (tot_pnl / tot_cost * 100)) if tot_cost else "—")
+        self.kpi_ord_v.setText(str(len(orows)))
+        self.kpi_ord_s.setText("待执行 %d" % pend)
+        self.kpi_fill_v.setText(str(_today_deal))
+        self.kpi_fill_s.setText("累计成交 %d · 回执 %d" % (deals_n, receipts_n))
+        self.kpi_fill_s.setToolTip(_diag + ("；异常回执 %d" % abnormal if abnormal else ""))
+        self.seg_btns[0].setText("📦 持仓 %d" % len(pos))
+        self.seg_btns[1].setText("📋 委托 %d" % len(orows))
+        self.seg_btns[2].setText("✅ 成交 %d" % deals_n)
+        self.seg_btns[3].setText("🧾 回执 %d" % receipts_n)
+
+        def _pos_color(j, v, r):
+            if j in (7, 8, 9):
+                try:
+                    f = float(str(v).replace('%', '').replace('+', ''))
+                except Exception:  # noqa: BLE001
+                    return None
+                return '#ff5252' if f > 0 else ('#26a69a' if f < 0 else None)
+            return None
+
+        self._fill_table(
+            self.pos_tbl,
+            [[p['code'], p['name'], p['qty'], p['can_use'],
+              '%.3f' % p['avg'], '%.3f' % p['price'], '%.0f' % p['mkt_val'],
+              '%+.2f' % p['pnl'], '%+.2f%%' % p['pnl_pct'], '%+.2f%%' % p['chg_pct'],
+              p['source']] for p in pos],
+            _pos_color)
+
+        def _ord_color(j, v, r):
+            if j == 8:
+                return '#ffb74d' if v == '待执行' else '#9aa0a6'
+            if j == 3:
+                return '#ff5252' if v == '买入' else '#26a69a'
+            if j == 6:      # 已成交：0 = 委托没成交，标红提醒
+                try:
+                    return '#ff5252' if float(v) <= 0 else '#26a69a'
+                except Exception:  # noqa: BLE001
+                    return None
+            return None
+
+        # 已成交量按代码从 DEAL 回执汇总（BLOCKED/EXPIRED 不算成交）
+        dealt = {}
+        for f in frows:
+            if str(f.get('status') or '').startswith('DEAL') and f.get('code'):
+                dealt[f['code']] = dealt.get(f['code'], 0) + int(f.get('qty') or 0)
+
+        self._fill_table(
+            self.ord_tbl,
+            [[o['time'], o['code'], o['name'], o['side'], '%.3f' % o['price'],
+              o['qty'], dealt.get(o['code'], 0), '%.0f' % o['amount'],
+              o['status'], o['tag'], o['reason']]
+             + (d.get('_forward') or {}).get(o['code'], ['—'] * 4)
+             for o in orows],
+            _ord_color)
+
+        deals = [f for f in frows if str(f.get('status') or '').startswith('DEAL')]
+        receipts = [f for f in frows if not str(f.get('status') or '').startswith('DEAL')]
+
+        def _deal_color(j, v, r):
+            return '#ff5252' if j == 3 and v == 'buy' else (
+                '#26a69a' if j == 3 and v == 'sell' else None)
+
+        self._fill_table(
+            self.fill_tbl,
+            [[f['time'], f['code'] or '—', resolve_name(f.get('code'), fallback=f.get('name'), strict=False), f['side'],
+              ('%.3f' % f['price']) if f['price'] else '—',
+              f['qty'] or '', f.get('source') or '—']
+             for f in reversed(deals)],
+            _deal_color)
+
+        def _fill_color(j, v, r):
+            if j == 3:
+                s = str(v)
+                if s.startswith('已成交'):
+                    return '#26a69a'
+                if s in ('已报（待成交）', '提示'):
+                    return '#ffb74d'
+                if s in ('已拦截', '跨日过期', '下单失败', '异常', '被拒', '撤单失败'):
+                    return '#ff5252'
+            return None
+
+        self._fill_table(
+            self.receipt_tbl,
+            [[f['time'], f['code'] or '—', resolve_name(f.get('code'), fallback=f.get('name'), strict=False),
+              f.get('status_cn') or f['status'], f['side'],
+              ('%.3f' % f['price']) if f['price'] else '—',
+              f['qty'] or '', f['reason'], f.get('source') or '—']
+             for f in reversed(receipts)],
+            _fill_color)
+        self.status.setText("刷新于 %s（%s）%s" % (
+            self._refreshed_at, time.strftime('%H:%M:%S'),
+            (" ｜ " + _diag) if _diag else ""))
+        # 2026-12-12：refresh 会覆盖状态栏 → 把「动作结果文案」补回去，
+        # 否则用户点完「请求全历史」只看到刷新时间，看不到结果。
+        if self._action_status:
+            self.status.setText("%s ｜ 刷新于 %s"
+                                % (self._action_status, time.strftime('%H:%M:%S')))
+
+    def _set_action_status(self, text):
+        """记录动作结果文案（refresh 完成后补回状态栏）。"""
+        self._action_status = text
+        self.status.setText(text)
+
+    def _start_action(self, action):
+        if self._worker is not None and self._worker.isRunning():
+            self.status.setText("上一步仍在执行，请稍候")
+            return
+        # 2026-12-12：按钮加「执行中…」反馈 + 耗时统计。
+        # 之前「请求全历史」「台账→PC银泰」点完毫无动静（可能跑几十秒），
+        # 用户不知道是死了还是在跑。
+        self._action_t0 = time.time()
+        self._action_name = action
+        self._set_action_buttons(True, action)
+        self.status.setText("正在执行「%s」…" % _ACTION_LABEL.get(action, action))
+        self._worker = _QmtWorker(action, self)
+        self._worker.done.connect(self._on_worker_done)
+        self._worker.start()
+
+    def _set_action_buttons(self, busy, action=None):
+        """执行中禁用相关按钮并改文案，避免重复点击。"""
+        pairs = ((getattr(self, "btn_prev", None), "orders_preview"),
+                 (getattr(self, "btn_write", None), "orders_write"),
+                 (getattr(self, "btn_req", None), "request"),
+                 (getattr(self, "btn_bridge", None), "bridge"))
+        for btn, act in pairs:
+            if btn is None:
+                continue
+            btn.setEnabled(not busy)
+            if busy and act == action:
+                btn.setText("⏳ %s…" % _ACTION_LABEL.get(act, act))
+            else:
+                btn.setText(_ACTION_ORIG_TEXT.get(id(btn), btn.text()))
+
+    def _action_done(self, action):
+        """收尾：恢复按钮 + 回报耗时。"""
+        self._set_action_buttons(False)
+        try:
+            dt = time.time() - float(getattr(self, "_action_t0", 0) or 0)
+        except Exception:
+            dt = 0.0
+        return dt
+
+    def _clear_target(self, kind):
+        """清空委托（orders）或成交/回执（fills）；可只清 UI，或备份后连本地一起清。"""
+        is_orders = kind == "orders"
+        target = "orders.json" if is_orders else "fills.json"
+        title = "清空委托" if is_orders else "清空成交/回执"
+        box = QMessageBox(self)
+        box.setWindowTitle(title)
+        box.setText("只清空当前界面，还是连本地 %s 一起清？" % target)
+        box.setInformativeText("清本地记录会先备份到 tmp/qmt_clear_<时间>/。")
+        b_ui = box.addButton("仅清空界面", QMessageBox.AcceptRole)
+        b_all = box.addButton("连 %s 一起清" % target, QMessageBox.DestructiveRole)
+        box.addButton("取消", QMessageBox.RejectRole)
+        box.exec_()
+        clicked = box.clickedButton()
+        if clicked is b_ui:
+            if is_orders:
+                self.ord_tbl.setRowCount(0)
+                self.seg_btns[1].setText("📋 委托 0")
+            else:
+                self.fill_tbl.setRowCount(0)
+                self.receipt_tbl.setRowCount(0)
+                self.seg_btns[2].setText("✅ 成交 0")
+                self.seg_btns[3].setText("🧾 回执 0")
+            self.status.setText("已清空当前界面（磁盘记录未动）")
+            return
+        if clicked is not b_all:
+            return
+        try:
+            import shutil
+            br = os.path.join(_REPO, "data", "qmt_bridge")
+            bak = os.path.join(_REPO, "tmp", "qmt_clear_%s_%s"
+                               % (time.strftime("%Y%m%d_%H%M%S"), kind))
+            os.makedirs(bak, exist_ok=True)
+            p = os.path.join(br, target)
+            if os.path.isfile(p):
+                shutil.copy2(p, os.path.join(bak, target))
+            if is_orders:
+                old = {}
+                if os.path.isfile(p):
+                    try:
+                        old = json.load(open(p, encoding="utf-8")) or {}
+                    except Exception:  # noqa: BLE001
+                        old = {}
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+                               "meta": old.get("meta") or {},
+                               "orders": []}, f, ensure_ascii=False, indent=1)
+                self.ord_tbl.setRowCount(0)
+                self.seg_btns[1].setText("📋 委托 0")
+            else:
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"fills": []}, f, ensure_ascii=False, indent=1)
+                self.fill_tbl.setRowCount(0)
+                self.receipt_tbl.setRowCount(0)
+                self.seg_btns[2].setText("✅ 成交 0")
+                self.seg_btns[3].setText("🧾 回执 0")
+            self.status.setText("已清空本地 %s；备份：%s" % (target, bak))
+            self.refresh(manual=True)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "清空失败", str(e))
+
+    def request_history(self):
+        self._start_action('request')
+
+    def bridge_sim(self):
+        self._start_action('bridge')

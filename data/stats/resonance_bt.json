@@ -1,0 +1,24 @@
+{
+  "desc": "全市场买点共振→前向收益（与 APK 共振卡同口径：两信号买卖点 ±2 日重合；指标 RSI6/WR/SKDJ/BIAS/MACD/BOLL，阈值对齐 APK）",
+  "tol_days": 2,
+  "buy_resonance": {
+    "events": 167970,
+    "win3": 49,
+    "mean3": 1.33,
+    "win5": 50,
+    "mean5": 1.82,
+    "win10": 49,
+    "mean10": 2.69,
+    "stocks": 720
+  },
+  "sell_resonance": {
+    "events": 174972,
+    "win3": 46,
+    "mean3": 0.6,
+    "win5": 46,
+    "mean5": 0.81,
+    "win10": 47,
+    "mean10": 1.44,
+    "stocks": 720
+  }
+}

@@ -1,0 +1,112 @@
+{
+ "generated": "2026-11-04 00:40:15",
+ "fwd": 5,
+ "periods": {
+  "short": {
+   "phase": {
+    "chain": "phase",
+    "fwd": 5,
+    "rounds": 226,
+    "opened": 55,
+    "open_rate": 24.3,
+    "n": 68,
+    "win_rate": 55.9,
+    "mean": 1.24,
+    "median": 1.12,
+    "avg_win": 6.37,
+    "avg_loss": -5.25,
+    "pl_ratio": 1.21,
+    "nav": 1.46,
+    "round_mean": 0.97
+   },
+   "state3": {
+    "chain": "legacy",
+    "fwd": 5,
+    "rounds": 226,
+    "opened": 87,
+    "open_rate": 38.5,
+    "n": 178,
+    "win_rate": 55.6,
+    "mean": 1.66,
+    "median": 0.41,
+    "avg_win": 6.54,
+    "avg_loss": -4.46,
+    "pl_ratio": 1.47,
+    "nav": 7.7,
+    "round_mean": 3.0
+   }
+  },
+  "mid": {
+   "phase": {
+    "chain": "phase",
+    "fwd": 5,
+    "rounds": 226,
+    "opened": 78,
+    "open_rate": 34.5,
+    "n": 108,
+    "win_rate": 50.9,
+    "mean": 0.42,
+    "median": 0.56,
+    "avg_win": 7.03,
+    "avg_loss": -6.44,
+    "pl_ratio": 1.09,
+    "nav": 1.44,
+    "round_mean": 0.9
+   },
+   "state3": {
+    "chain": "legacy",
+    "fwd": 5,
+    "rounds": 226,
+    "opened": 100,
+    "open_rate": 44.2,
+    "n": 138,
+    "win_rate": 64.5,
+    "mean": 1.62,
+    "median": 1.7,
+    "avg_win": 6.18,
+    "avg_loss": -6.67,
+    "pl_ratio": 0.93,
+    "nav": 2.8,
+    "round_mean": 1.37
+   }
+  },
+  "long": {
+   "phase": {
+    "chain": "phase",
+    "fwd": 5,
+    "rounds": 226,
+    "opened": 82,
+    "open_rate": 36.3,
+    "n": 116,
+    "win_rate": 52.6,
+    "mean": 0.55,
+    "median": 0.6,
+    "avg_win": 6.89,
+    "avg_loss": -6.47,
+    "pl_ratio": 1.06,
+    "nav": 1.52,
+    "round_mean": 0.92
+   },
+   "state3": {
+    "chain": "legacy",
+    "fwd": 5,
+    "rounds": 226,
+    "opened": 105,
+    "open_rate": 46.5,
+    "n": 138,
+    "win_rate": 64.5,
+    "mean": 1.99,
+    "median": 1.69,
+    "avg_win": 5.91,
+    "avg_loss": -5.13,
+    "pl_ratio": 1.15,
+    "nav": 6.47,
+    "round_mean": 2.04
+   }
+  }
+ },
+ "range": [
+  "2008-01-31",
+  "2026-10-30"
+ ]
+}

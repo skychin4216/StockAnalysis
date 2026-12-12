@@ -1,6 +1,7 @@
 package com.chin.stockanalysis.ui
 
 import android.content.Context
+import android.util.Log
 import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
@@ -21,9 +22,9 @@ import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.ApiConfigManager
 import com.chin.stockanalysis.ApiProviderConfig
 import com.chin.stockanalysis.cloud.CloudSyncManager
-import com.chin.stockanalysis.config.AgentRoute
+
 import com.chin.stockanalysis.config.FeatureFlagManager
-import com.chin.stockanalysis.config.GlobalMode
+
 import com.chin.stockanalysis.config.LanguageManager
 import com.chin.stockanalysis.databinding.FragmentSettingsBinding
 import com.chin.stockanalysis.notification.TradeNotifier
@@ -31,6 +32,17 @@ import com.chin.stockanalysis.stock.StockService
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.update.AppUpdateManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Button
+import android.widget.ScrollView
+import android.widget.Switch
+import com.chin.stockanalysis.daemon.AutoPickDaemon
+import com.chin.stockanalysis.daemon.AutoPickRhythm
+import com.chin.stockanalysis.stock.database.AutoPickScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 class SettingsFragment : Fragment() {
@@ -66,49 +78,17 @@ class SettingsFragment : Fragment() {
             btnLanguage.setOnClickListener { showLanguageDialog() }
             tvAbout.text = buildAboutText()
         }
-        setupAgentFramework()
         setupWechatNotification()
-        setupNotificationCenterEntry()
         setupAppUpdate()
         setupCloudSync()
-    }
-
-    /**
-     * 通知中心入口（2026-09-25 用户需求）：
-     * 此前系统通知点击只回主界面、看不到详情也没有历史；现在所有发出的通知都会落库，
-     * 这里给一个常驻入口翻历史（点击通知会直达对应那条）。
-     */
-    private fun setupNotificationCenterEntry() {
-        val ctx = requireContext()
-        val btn = TextView(ctx).apply {
-            text = "📬 通知中心：查看历史通知与详情"
-            textSize = 14f
-            setTextColor(Color.parseColor("#1B7A3D"))
-            setPadding(0, 4, 0, 12)
-            setOnClickListener {
-                startActivity(
-                    android.content.Intent(
-                        ctx,
-                        com.chin.stockanalysis.notification.NotificationCenterActivity::class.java
-                    )
-                )
-            }
-        }
-        binding.layoutWechatContent.addView(btn, 0)
-        lifecycleScope.launch {
-            val unread = runCatching {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.chin.stockanalysis.stock.database.StockDatabase
-                        .getInstance(ctx).notifDao().unreadCount()
-                }
-            }.getOrDefault(0)
-            if (unread > 0) btn.text = "📬 通知中心：未读 $unread 条（点击查看）"
-        }
+        setupAgent2Explain()
+        setupDaemonControls()
     }
 
     /** 绑定做T 微信通知 & 自动执行 配置（Phase 11，可折叠） */
     private fun setupWechatNotification() {
-        setupCollapsible(binding.tvWechatSectionHeader, binding.layoutWechatContent)
+        // 2026-10-28：标题即折叠开关，不带三角（原来下一行另有一颗「▶ 做T 微信通知 & 自动执行」已删除）
+        setupCollapsible(binding.tvWechatSectionHeader, binding.layoutWechatContent, withArrow = false)
         binding.apply {
             swWechatEnabled.isChecked = TradeNotifier.isWechatEnabled(requireContext())
             swWechatEnabled.setOnCheckedChangeListener { _, isChecked ->
@@ -183,102 +163,76 @@ class SettingsFragment : Fragment() {
     }
 
     /** 云端数据同步（腾讯云 COS，可折叠）：显示状态、上传今日数据、下载最新拟合参数 */
-    private fun setupCloudSync() {
-        setupCollapsible(binding.tvCloudSectionHeader, binding.layoutCloudContent)
-        refreshCloudStatus()
-        binding.btnCloudUpload.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                binding.btnCloudUpload.isEnabled = false
-                setCloudStatus("正在打包并上传…", Color.parseColor("#FF9800"))
-                val manager = CloudSyncManager(requireContext())
-                val cfg = manager.loadConfig()
-                manager.uploadData(cfg) { status ->
-                    requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                }.onSuccess { msg ->
-                    // 顺带同步用户关注板块（focus_sectors.json，供 PC 三段推送使用）
-                    manager.uploadFocusSectors(cfg) { status ->
-                        requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                    }.onSuccess { _ ->
-                        setCloudStatus(msg, Color.parseColor("#2E7D32"))
-                        Toast.makeText(requireContext(), "$msg；关注板块已同步", Toast.LENGTH_LONG).show()
-                    }.onFailure { e ->
-                        setCloudStatus("数据包上传成功，但关注板块同步失败: ${e.message}", Color.parseColor("#C62828"))
-                        Toast.makeText(requireContext(), "$msg；关注板块同步失败: ${e.message}", Toast.LENGTH_LONG).show()
+    private fun maybeAutoPullParams() {
+        val ctx = requireContext()
+        val prefs = ctx.getSharedPreferences("autoquant", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_param_autopull", 0L) < 12 * 3600_000L) return
+        lifecycleScope.launch {
+            try {
+                val mgr = CloudSyncManager(ctx)
+                val cfg = mgr.loadConfig()
+                if (cfg.bucket.isBlank() || cfg.paramsKey.isBlank()) return@launch
+                mgr.downloadParams(cfg) { /* 静默：不弹 toast */ }
+                    .onSuccess {
+                        prefs.edit().putLong("last_param_autopull", System.currentTimeMillis()).apply()
+                        Log.i("SettingsFragment", "静默自动拉取 PC 拟合参数成功")
                     }
-                }.onFailure { e ->
-                    setCloudStatus(e.message ?: "上传失败", Color.parseColor("#C62828"))
-                    Toast.makeText(requireContext(), "上传失败: ${e.message}", Toast.LENGTH_LONG).show()
+                    .onFailure { Log.w("SettingsFragment", "静默自动拉取参数失败: ${it.message}") }
+                // 2026-10-31：顺带静默刷新「事件拦截表」（定增/减持/问询/立案），
+                // 让 PlacementGate 始终用最新规则拦单；失败不影响参数拉取。
+                try {
+                    mgr.downloadPlacement(cfg) { }
+                } catch (e: Exception) {
+                    Log.w("SettingsFragment", "静默拉取事件拦截表失败: ${e.message}")
                 }
-                binding.btnCloudUpload.isEnabled = true
+            } catch (e: Exception) {
+                Log.w("SettingsFragment", "静默自动拉取参数异常: ${e.message}")
             }
         }
-        binding.btnCloudDownloadParams.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                binding.btnCloudDownloadParams.isEnabled = false
-                setCloudStatus("正在下载最新参数…", Color.parseColor("#FF9800"))
-                val manager = CloudSyncManager(requireContext())
-                val result = manager.downloadParams(manager.loadConfig()) { status ->
-                    requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                }
-                binding.btnCloudDownloadParams.isEnabled = true
-                result.onSuccess { msg ->
-                    setCloudStatus(msg, Color.parseColor("#2E7D32"))
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
-                }.onFailure { e ->
-                    setCloudStatus(e.message ?: "下载失败", Color.parseColor("#C62828"))
-                    Toast.makeText(requireContext(), "下载失败: ${e.message}", Toast.LENGTH_LONG).show()
-                }
+    }
+
+    private fun setupCloudSync() {
+        // 2026-10-28 用户口径：上传/下载入口全部迁到「远程 → 📥 上传 / 📥 下载」两页，
+        // 「我的」页只保留「进入设置时静默拉取一次最新拟合参数」这个无感行为。
+        maybeAutoPullParams()
+    }
+
+    /**
+     * Agent 2（产业链卖水人）打分标注开关（2026-10-05）：
+     * 绑定 FeatureFlagManager.enableAgent2Explain，仅做订单 reason 可解释性标注，
+     * 不修改 compositeScore 排序。默认关，开启会消耗 LLM 配额。
+     */
+    private fun setupAgent2Explain() {
+        // 2026-10-28 用户口径：去掉三角，点标题即展开/折叠（与「微信通知和自动执行」一致）
+        setupCollapsible(binding.tvAgent2SectionHeader, binding.layoutAgent2Content, withArrow = false)
+        binding.swAgent2Explain.isChecked = FeatureFlagManager.enableAgent2Explain
+        binding.swAgent2Explain.setOnCheckedChangeListener { _, isChecked ->
+            FeatureFlagManager.enableAgent2Explain = isChecked
+            val msg = if (isChecked) {
+                "已启用：订单 reason 将带「｜产业链分=X」（不修改排序，仅标注）"
+            } else {
+                "已关闭 Agent 2 产业链分标注"
             }
-        }
-        binding.btnCloudDownloadDb.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                binding.btnCloudDownloadDb.isEnabled = false
-                setCloudStatus("正在下载并导入行情库…", Color.parseColor("#FF9800"))
-                val manager = CloudSyncManager(requireContext())
-                val result = manager.downloadMarketDb(manager.loadConfig()) { status ->
-                    requireActivity().runOnUiThread { setCloudStatus(status, Color.parseColor("#FF9800")) }
-                }
-                binding.btnCloudDownloadDb.isEnabled = true
-                result.onSuccess { msg ->
-                    setCloudStatus(msg, Color.parseColor("#2E7D32"))
-                    Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
-                }.onFailure { e ->
-                    setCloudStatus(e.message ?: "下载失败", Color.parseColor("#C62828"))
-                    Toast.makeText(requireContext(), "下载失败: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
+            Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
         }
     }
 
     /** 通用折叠效果：点击 header 展开/收起 content（▶/▼ 图标切换） */
-    private fun setupCollapsible(header: TextView, content: View) {
+    /**
+     * 折叠区：点标题切换内容显隐。
+     * 2026-10-28 用户口径：withArrow=false 时标题不加 ▶/▼ 三角（"我的"页直接点标题展开即可）。
+     */
+    private fun setupCollapsible(header: TextView, content: View, withArrow: Boolean = true) {
         header.setOnClickListener {
             val isExpanded = content.visibility == View.VISIBLE
             content.visibility = if (isExpanded) View.GONE else View.VISIBLE
-            val arrow = if (isExpanded) "▶" else "▼"
-            val text = header.text.toString()
-            header.text = (if (text.startsWith("▶") || text.startsWith("▼")) text.drop(1) else text).let { arrow + it }
+            if (withArrow) {
+                val arrow = if (isExpanded) "▶" else "▼"
+                val text = header.text.toString()
+                header.text = (if (text.startsWith("▶") || text.startsWith("▼")) text.drop(1) else text).let { arrow + it }
+            }
         }
-    }
-
-    private fun refreshCloudStatus() {
-        val cfg = CloudSyncManager(requireContext()).loadConfig()
-        if (!cfg.enabled) {
-            setCloudStatus("云端同步未配置（app_config.json 中 cloud_sync.enabled=false）", Color.parseColor("#757575"))
-            return
-        }
-        val maskedId = cfg.secretId.take(4) + "****"
-        val lastUpload = CloudSyncManager(requireContext()).lastUploadDate()
-        val lastUploadText = if (lastUpload != null) "\n上次上传: $lastUpload（同日不重复上传）" else ""
-        setCloudStatus(
-            "已配置: bucket=${cfg.bucket}  region=${cfg.region}\nSecretId=$maskedId  prefix=${cfg.prefix}$lastUploadText",
-            Color.parseColor("#2E7D32")
-        )
-    }
-
-    private fun setCloudStatus(text: String, color: Int) {
-        binding.tvCloudStatus.text = text
-        binding.tvCloudStatus.setTextColor(color)
     }
 
     private fun refreshLanguageInfo() {
@@ -525,144 +479,6 @@ class SettingsFragment : Fragment() {
         Toast.makeText(requireContext(), "股票行情缓存已清除", Toast.LENGTH_SHORT).show()
     }
 
-    private fun setupAgentFramework() {
-        binding.apply {
-            when (FeatureFlagManager.globalMode) {
-                GlobalMode.LEGACY -> rbOldSystem.isChecked = true
-                GlobalMode.AGENT -> rbNewAgent.isChecked = true
-                GlobalMode.HYBRID -> rbPerModule.isChecked = true
-            }
-
-            rgGlobalMode.setOnCheckedChangeListener { _, checkedId ->
-                val mode = when (checkedId) {
-                    rbOldSystem.id -> GlobalMode.LEGACY
-                    rbNewAgent.id -> GlobalMode.AGENT
-                    rbPerModule.id -> GlobalMode.HYBRID
-                    else -> GlobalMode.LEGACY
-                }
-                FeatureFlagManager.globalMode = mode
-                updateModuleSwitchesEnabled(mode)
-                when (mode) {
-                    GlobalMode.LEGACY -> {
-                        setAllModuleRoutes(AgentRoute.LEGACY)
-                        FeatureFlagManager.setAllPeriodRoutes(AgentRoute.LEGACY)
-                    }
-                    GlobalMode.AGENT -> {
-                        setAllModuleRoutes(AgentRoute.AGENT_FRAMEWORK)
-                        FeatureFlagManager.setAllPeriodRoutes(AgentRoute.AGENT_FRAMEWORK)
-                    }
-                    GlobalMode.HYBRID -> {}
-                }
-                refreshModuleSwitches()
-            }
-
-            refreshModuleSwitches()
-            updateModuleSwitchesEnabled(FeatureFlagManager.globalMode)
-
-            swStockPicking.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.stockPickingRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swStockAnalysis.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.stockAnalysisRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swTradeExecution.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.tradeExecutionRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swChat.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.chatRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swNewsMonitor.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.newsMonitoringRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-            swRiskManagement.setOnCheckedChangeListener { _, isChecked ->
-                if (FeatureFlagManager.isHybrid) {
-                    FeatureFlagManager.riskManagementRoute =
-                        if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                }
-            }
-
-            // ── 周期级别路线开关（Phase 10） ──
-            setupPeriodRouteSwitch(swRouteUltraShort, HoldingPeriod.ULTRA_SHORT)
-            setupPeriodRouteSwitch(swRouteShort, HoldingPeriod.SHORT)
-            setupPeriodRouteSwitch(swRouteMid, HoldingPeriod.MID)
-            setupPeriodRouteSwitch(swRouteLong, HoldingPeriod.LONG)
-
-            // 通用 DAG 开关已移除（pipeline 已全面启用）
-        }
-    }
-
-    /** 设置单个周期路线开关的初始状态和监听器（Phase 10） */
-    private fun setupPeriodRouteSwitch(switch: android.widget.Switch, period: HoldingPeriod) {
-        switch.isChecked = FeatureFlagManager.getRoute(period) == AgentRoute.AGENT_FRAMEWORK
-        switch.setOnCheckedChangeListener { _, isChecked ->
-            if (FeatureFlagManager.isHybrid) {
-                FeatureFlagManager.setRoute(
-                    period,
-                    if (isChecked) AgentRoute.AGENT_FRAMEWORK else AgentRoute.LEGACY
-                )
-            }
-        }
-    }
-
-    private fun refreshModuleSwitches() {
-        binding.apply {
-            swStockPicking.isChecked = FeatureFlagManager.stockPickingRoute == AgentRoute.AGENT_FRAMEWORK
-            swStockAnalysis.isChecked = FeatureFlagManager.stockAnalysisRoute == AgentRoute.AGENT_FRAMEWORK
-            swTradeExecution.isChecked = FeatureFlagManager.tradeExecutionRoute == AgentRoute.AGENT_FRAMEWORK
-            swChat.isChecked = FeatureFlagManager.chatRoute == AgentRoute.AGENT_FRAMEWORK
-            swNewsMonitor.isChecked = FeatureFlagManager.newsMonitoringRoute == AgentRoute.AGENT_FRAMEWORK
-            swRiskManagement.isChecked = FeatureFlagManager.riskManagementRoute == AgentRoute.AGENT_FRAMEWORK
-            // 周期路线开关
-            swRouteUltraShort.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.ULTRA_SHORT) == AgentRoute.AGENT_FRAMEWORK
-            swRouteShort.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.SHORT) == AgentRoute.AGENT_FRAMEWORK
-            swRouteMid.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.MID) == AgentRoute.AGENT_FRAMEWORK
-            swRouteLong.isChecked = FeatureFlagManager.getRoute(HoldingPeriod.LONG) == AgentRoute.AGENT_FRAMEWORK
-        }
-    }
-
-    private fun setAllModuleRoutes(route: AgentRoute) {
-        FeatureFlagManager.stockPickingRoute = route
-        FeatureFlagManager.stockAnalysisRoute = route
-        FeatureFlagManager.tradeExecutionRoute = route
-        FeatureFlagManager.chatRoute = route
-        FeatureFlagManager.newsMonitoringRoute = route
-        FeatureFlagManager.riskManagementRoute = route
-    }
-
-    private fun updateModuleSwitchesEnabled(mode: GlobalMode) {
-        // 模块级别配置 + 周期级别路线：仅在 Hybrid 模式下显示，否则隐藏，避免占用 UI
-        val visibility = if (mode == GlobalMode.HYBRID) View.VISIBLE else View.GONE
-        binding.apply {
-            tvModuleConfigTitle.visibility = visibility
-            swStockPicking.visibility = visibility
-            swStockAnalysis.visibility = visibility
-            swTradeExecution.visibility = visibility
-            swChat.visibility = visibility
-            swNewsMonitor.visibility = visibility
-            swRiskManagement.visibility = visibility
-            tvPeriodRouteTitle.visibility = visibility
-            swRouteUltraShort.visibility = visibility
-            swRouteShort.visibility = visibility
-            swRouteMid.visibility = visibility
-            swRouteLong.visibility = visibility
-        }
-    }
-
     private fun buildAboutText(): String = """
         StockAnalysis v2.0
         
@@ -686,5 +502,115 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    /** P1：后台守护开关 / 运行状态（程序化挂载，避免改动 XML 布局）。 */
+    private fun setupDaemonControls() {
+        val ctx = requireContext()
+        val scroll = binding.root as? ScrollView ?: return
+        val box = scroll.getChildAt(0) as? LinearLayout ?: return
+        if (box.findViewWithTag<View>("daemon_panel") != null) return
+
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "daemon_panel"
+            setPadding(0, 0, 0, 12)
+        }
+        panel.addView(TextView(ctx).apply {
+            text = "⚙ 后台盘段守护（PC 守护等价物）"
+            textSize = 13f
+            setTextColor(Color.rgb(0x1B, 0x5E, 0x20))
+        })
+        val status = TextView(ctx).apply { textSize = 11f; setTextColor(Color.GRAY) }
+        fun refresh() { status.text = AutoPickRhythm.status(ctx) }
+        refresh()
+
+        fun sw(label: String, checked: Boolean, onChange: (Boolean) -> Unit): Switch =
+            Switch(ctx).apply {
+                text = label
+                textSize = 12f
+                isChecked = checked
+                setPadding(0, 4, 0, 4)
+                setOnCheckedChangeListener { _, v -> onChange(v); refresh() }
+            }
+        panel.addView(sw("后台自动选股（前台服务 + 开机自启）", AutoPickDaemon.isEnabled(ctx)) { v ->
+            AutoPickDaemon.setEnabled(ctx, v)
+        })
+        panel.addView(sw("PC 主算优先（断网才本地兜底）", AutoPickDaemon.isFollowPcEnabled(ctx)) { v ->
+            AutoPickDaemon.setFollowPcEnabled(ctx, v)
+        })
+        panel.addView(sw("自动做T / 自动买新（虚拟盘）", AutoPickDaemon.isAutoTradeEnabled(ctx)) { v ->
+            AutoPickDaemon.setAutoTradeEnabled(ctx, v)
+        })
+        // 2026-11-10 §58.5：PC 主算结果默认优先消费；push_latest 缺失 / 非当日走本地 DAG 兜底时，
+        // APK 用 daily_snapshot 本机数据独立算同口径首板三闸（Kotlin 镜像 PC _first_limit_gate.py，
+        // AGENTS.md §3.2：PC 主算优先、APK 同算法独立实现）。
+        panel.addView(sw("本地兜底启用首板三闸（§58.5）",
+            AutoPickDaemon.isFirstLimitGateEnabled(ctx)) { v ->
+            AutoPickDaemon.setFirstLimitGateEnabled(ctx, v)
+        })
+        // 2026-12-09：缩量低市值（§60）此前只有开关函数、设置页没有入口（默认 true 用户关不掉）。
+        // 它会把命中票直接写进候选池（独立候选腿，source=auto_local_shrink_smallcap），
+        // 只在本地 DAG 兜底路径跑，故归到「本地兜底」分组。
+        panel.addView(sw("本地兜底启用缩量低市值（§60）",
+            AutoPickDaemon.isShrinkSmallCapEnabled(ctx)) { v ->
+            AutoPickDaemon.setShrinkSmallCapEnabled(ctx, v)
+        })
+        // 2026-11-07：参考 origin/maosheng 的悬浮预警设计，退到后台显示 PC 精选/做T。
+        panel.addView(sw("后台悬浮提醒（PC 精选 / 做T）",
+            com.chin.stockanalysis.service.PickAlertStore.isEnabled(ctx)) { v ->
+            com.chin.stockanalysis.service.PickAlertStore.setEnabled(ctx, v)
+            if (!v) com.chin.stockanalysis.service.PickAlertOverlayService.stop(ctx)
+        })
+
+        fun btn(label: String, onClick: () -> Unit): Button = Button(ctx).apply {
+            text = label
+            textSize = 11f
+            isAllCaps = false
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(10, 4, 10, 4)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener { onClick() }
+        }
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val intervalBtn = btn("轮间隔 " + (AutoPickDaemon.intervalMs(ctx) / 60000L) + " 分钟") {}
+        intervalBtn.setOnClickListener {
+            val cur = (AutoPickDaemon.intervalMs(ctx) / 60000L).toInt()
+            val next = when (cur) { 5 -> 10; 10 -> 15; 15 -> 30; else -> 5 }
+            AutoPickDaemon.setIntervalMinutes(ctx, next)
+            intervalBtn.text = "轮间隔 " + next + " 分钟"
+            refresh()
+        }
+        row.addView(intervalBtn)
+        row.addView(btn("忽略电池优化") {
+            runCatching {
+                val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                i.data = Uri.parse("package:" + ctx.packageName)
+                startActivity(i)
+            }
+        })
+        row.addView(btn("悬浮窗授权") {
+            runCatching {
+                val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + ctx.packageName))
+                startActivity(i)
+            }
+        })
+        row.addView(btn("立即跑一轮") {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val n = AutoPickScheduler.triggerRound(ctx)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ctx, "本轮候选 " + n + " 只", Toast.LENGTH_SHORT).show()
+                    refresh()
+                }
+            }
+        })
+        panel.addView(row)
+        panel.addView(status)
+        box.addView(panel, 1)
     }
 }

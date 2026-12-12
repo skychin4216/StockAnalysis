@@ -1,0 +1,23 @@
+{
+ "tag": "deepact",
+ "panic_days": 131,
+ "signals": 79,
+ "hold": 3,
+ "tp": 0.04,
+ "sl": -0.025,
+ "overall": {
+  "n": 79,
+  "win": 68.4,
+  "mean": 1.93,
+  "pf": 2.62
+ },
+ "by_panic": {
+  "single": null,
+  "streak": {
+   "n": 79,
+   "win": 68.4,
+   "mean": 1.93,
+   "pf": 2.62
+  }
+ }
+}

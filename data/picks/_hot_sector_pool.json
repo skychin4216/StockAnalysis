@@ -1,0 +1,3295 @@
+{
+ "ts": "2026-10-14 12:40:41",
+ "stocks": {
+  "603986": {
+   "name": "兆易创新",
+   "etf_funds": [
+    "512480",
+    "159995",
+    "510050",
+    "510300"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF",
+    "上证50ETF",
+    "沪深300ETF"
+   ],
+   "hot": true
+  },
+  "688256": {
+   "name": "寒武纪",
+   "etf_funds": [
+    "512480",
+    "159995",
+    "515070",
+    "510050",
+    "510300",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF",
+    "人工智能ETF",
+    "上证50ETF",
+    "沪深300ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "002371": {
+   "name": "北方华创",
+   "etf_funds": [
+    "512480",
+    "159995"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF"
+   ],
+   "hot": true
+  },
+  "688008": {
+   "name": "澜起科技",
+   "etf_funds": [
+    "512480",
+    "159995",
+    "515070",
+    "510050",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF",
+    "人工智能ETF",
+    "上证50ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "688012": {
+   "name": "中微公司",
+   "etf_funds": [
+    "512480",
+    "159995",
+    "510050",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF",
+    "上证50ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "688041": {
+   "name": "海光信息",
+   "etf_funds": [
+    "512480",
+    "159995",
+    "515070",
+    "510050",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF",
+    "人工智能ETF",
+    "上证50ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "688981": {
+   "name": "中芯国际",
+   "etf_funds": [
+    "512480",
+    "159995",
+    "510050",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF",
+    "上证50ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "688525": {
+   "name": "佰维存储",
+   "etf_funds": [
+    "512480",
+    "159995",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "芯片ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "688072": {
+   "name": "拓荆科技",
+   "etf_funds": [
+    "512480",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "688521": {
+   "name": "芯原股份",
+   "etf_funds": [
+    "512480",
+    "515070",
+    "588000"
+   ],
+   "sectors": [
+    "半导体ETF",
+    "人工智能ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "688498": {
+   "name": "源杰科技",
+   "etf_funds": [
+    "159995",
+    "588000"
+   ],
+   "sectors": [
+    "芯片ETF",
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "300604": {
+   "name": "长川科技",
+   "etf_funds": [
+    "159995",
+    "159915"
+   ],
+   "sectors": [
+    "芯片ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "600030": {
+   "name": "中信证券",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "300059": {
+   "name": "东方财富",
+   "etf_funds": [
+    "512880",
+    "159915"
+   ],
+   "sectors": [
+    "证券ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "601211": {
+   "name": "国泰海通",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "601688": {
+   "name": "华泰证券",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "600999": {
+   "name": "招商证券",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "000776": {
+   "name": "广发证券",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "600958": {
+   "name": "东方证券",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "601995": {
+   "name": "中金公司",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "601377": {
+   "name": "兴业证券",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "000166": {
+   "name": "申万宏源",
+   "etf_funds": [
+    "512880"
+   ],
+   "sectors": [
+    "证券ETF"
+   ],
+   "hot": true
+  },
+  "600036": {
+   "name": "招商银行",
+   "etf_funds": [
+    "512800",
+    "510050",
+    "510300"
+   ],
+   "sectors": [
+    "银行ETF",
+    "上证50ETF",
+    "沪深300ETF"
+   ],
+   "hot": true
+  },
+  "601166": {
+   "name": "兴业银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "601398": {
+   "name": "工商银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "601288": {
+   "name": "农业银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "601328": {
+   "name": "交通银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "600919": {
+   "name": "江苏银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "600000": {
+   "name": "浦发银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "002142": {
+   "name": "宁波银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "000001": {
+   "name": "平安银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "601229": {
+   "name": "上海银行",
+   "etf_funds": [
+    "512800"
+   ],
+   "sectors": [
+    "银行ETF"
+   ],
+   "hot": true
+  },
+  "600519": {
+   "name": "贵州茅台",
+   "etf_funds": [
+    "512690",
+    "510050",
+    "510300"
+   ],
+   "sectors": [
+    "酒ETF",
+    "上证50ETF",
+    "沪深300ETF"
+   ],
+   "hot": true
+  },
+  "000858": {
+   "name": "五粮液",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "000568": {
+   "name": "泸州老窖",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "600809": {
+   "name": "山西汾酒",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "002304": {
+   "name": "洋河股份",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "600600": {
+   "name": "青岛啤酒",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "603369": {
+   "name": "今世缘",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "000729": {
+   "name": "燕京啤酒",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "000596": {
+   "name": "古井贡酒",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "600132": {
+   "name": "重庆啤酒",
+   "etf_funds": [
+    "512690"
+   ],
+   "sectors": [
+    "酒ETF"
+   ],
+   "hot": true
+  },
+  "603259": {
+   "name": "药明康德",
+   "etf_funds": [
+    "159992",
+    "512170",
+    "512010"
+   ],
+   "sectors": [
+    "创新药ETF",
+    "医疗ETF",
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "600276": {
+   "name": "恒瑞医药",
+   "etf_funds": [
+    "159992",
+    "512010"
+   ],
+   "sectors": [
+    "创新药ETF",
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "002422": {
+   "name": "科伦药业",
+   "etf_funds": [
+    "159992",
+    "512010"
+   ],
+   "sectors": [
+    "创新药ETF",
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "002821": {
+   "name": "凯莱英",
+   "etf_funds": [
+    "159992",
+    "512170"
+   ],
+   "sectors": [
+    "创新药ETF",
+    "医疗ETF"
+   ],
+   "hot": true
+  },
+  "300759": {
+   "name": "康龙化成",
+   "etf_funds": [
+    "159992",
+    "512170"
+   ],
+   "sectors": [
+    "创新药ETF",
+    "医疗ETF"
+   ],
+   "hot": true
+  },
+  "688578": {
+   "name": "艾力斯",
+   "etf_funds": [
+    "159992"
+   ],
+   "sectors": [
+    "创新药ETF"
+   ],
+   "hot": true
+  },
+  "688235": {
+   "name": "百济神州",
+   "etf_funds": [
+    "159992"
+   ],
+   "sectors": [
+    "创新药ETF"
+   ],
+   "hot": true
+  },
+  "600196": {
+   "name": "复星医药",
+   "etf_funds": [
+    "159992",
+    "512010"
+   ],
+   "sectors": [
+    "创新药ETF",
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "300347": {
+   "name": "泰格医药",
+   "etf_funds": [
+    "159992",
+    "512170"
+   ],
+   "sectors": [
+    "创新药ETF",
+    "医疗ETF"
+   ],
+   "hot": true
+  },
+  "000963": {
+   "name": "华东医药",
+   "etf_funds": [
+    "159992"
+   ],
+   "sectors": [
+    "创新药ETF"
+   ],
+   "hot": true
+  },
+  "300760": {
+   "name": "迈瑞医疗",
+   "etf_funds": [
+    "512170",
+    "512010"
+   ],
+   "sectors": [
+    "医疗ETF",
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "688271": {
+   "name": "联影医疗",
+   "etf_funds": [
+    "512170",
+    "512010"
+   ],
+   "sectors": [
+    "医疗ETF",
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "300015": {
+   "name": "爱尔眼科",
+   "etf_funds": [
+    "512170",
+    "512010"
+   ],
+   "sectors": [
+    "医疗ETF",
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "688301": {
+   "name": "奕瑞科技",
+   "etf_funds": [
+    "512170"
+   ],
+   "sectors": [
+    "医疗ETF"
+   ],
+   "hot": true
+  },
+  "002432": {
+   "name": "九安医疗",
+   "etf_funds": [
+    "512170"
+   ],
+   "sectors": [
+    "医疗ETF"
+   ],
+   "hot": true
+  },
+  "300677": {
+   "name": "英科医疗",
+   "etf_funds": [
+    "512170"
+   ],
+   "sectors": [
+    "医疗ETF"
+   ],
+   "hot": true
+  },
+  "002001": {
+   "name": "新和成",
+   "etf_funds": [
+    "512010"
+   ],
+   "sectors": [
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "000538": {
+   "name": "云南白药",
+   "etf_funds": [
+    "512010"
+   ],
+   "sectors": [
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "600436": {
+   "name": "片仔癀",
+   "etf_funds": [
+    "512010"
+   ],
+   "sectors": [
+    "医药ETF"
+   ],
+   "hot": true
+  },
+  "300274": {
+   "name": "阳光电源",
+   "etf_funds": [
+    "515790",
+    "159915"
+   ],
+   "sectors": [
+    "光伏ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "600089": {
+   "name": "特变电工",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "601012": {
+   "name": "隆基绿能",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "300757": {
+   "name": "罗博特科",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "600905": {
+   "name": "三峡能源",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "300751": {
+   "name": "迈为股份",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "300316": {
+   "name": "晶盛机电",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "002129": {
+   "name": "TCL中环",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "600438": {
+   "name": "通威股份",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "300776": {
+   "name": "帝尔激光",
+   "etf_funds": [
+    "515790"
+   ],
+   "sectors": [
+    "光伏ETF"
+   ],
+   "hot": true
+  },
+  "300750": {
+   "name": "宁德时代",
+   "etf_funds": [
+    "159755",
+    "510300",
+    "159915"
+   ],
+   "sectors": [
+    "电池ETF",
+    "沪深300ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "002594": {
+   "name": "比亚迪",
+   "etf_funds": [
+    "159755",
+    "516110"
+   ],
+   "sectors": [
+    "电池ETF",
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "002050": {
+   "name": "三花智控",
+   "etf_funds": [
+    "159755",
+    "159996",
+    "562500"
+   ],
+   "sectors": [
+    "电池ETF",
+    "家电ETF",
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "300014": {
+   "name": "亿纬锂能",
+   "etf_funds": [
+    "159755"
+   ],
+   "sectors": [
+    "电池ETF"
+   ],
+   "hot": true
+  },
+  "600549": {
+   "name": "厦门钨业",
+   "etf_funds": [
+    "159755",
+    "512400"
+   ],
+   "sectors": [
+    "电池ETF",
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "603799": {
+   "name": "华友钴业",
+   "etf_funds": [
+    "159755",
+    "512400"
+   ],
+   "sectors": [
+    "电池ETF",
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "002460": {
+   "name": "赣锋锂业",
+   "etf_funds": [
+    "159755",
+    "512400"
+   ],
+   "sectors": [
+    "电池ETF",
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "002709": {
+   "name": "天赐材料",
+   "etf_funds": [
+    "159755"
+   ],
+   "sectors": [
+    "电池ETF"
+   ],
+   "hot": true
+  },
+  "002080": {
+   "name": "中材科技",
+   "etf_funds": [
+    "159755"
+   ],
+   "sectors": [
+    "电池ETF"
+   ],
+   "hot": true
+  },
+  "300390": {
+   "name": "天华新能",
+   "etf_funds": [
+    "159755"
+   ],
+   "sectors": [
+    "电池ETF"
+   ],
+   "hot": true
+  },
+  "600150": {
+   "name": "中国船舶",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "002179": {
+   "name": "中航光电",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "688002": {
+   "name": "睿创微纳",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "600879": {
+   "name": "航天电子",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "300395": {
+   "name": "菲利华",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "002625": {
+   "name": "光启技术",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "600893": {
+   "name": "航发动力",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "600118": {
+   "name": "中国卫星",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "600760": {
+   "name": "中航沈飞",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "601698": {
+   "name": "中国卫通",
+   "etf_funds": [
+    "512660"
+   ],
+   "sectors": [
+    "军工ETF"
+   ],
+   "hot": true
+  },
+  "601899": {
+   "name": "紫金矿业",
+   "etf_funds": [
+    "512400",
+    "510050",
+    "510300"
+   ],
+   "sectors": [
+    "有色金属ETF",
+    "上证50ETF",
+    "沪深300ETF"
+   ],
+   "hot": true
+  },
+  "603993": {
+   "name": "洛阳钼业",
+   "etf_funds": [
+    "512400"
+   ],
+   "sectors": [
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "600111": {
+   "name": "北方稀土",
+   "etf_funds": [
+    "512400"
+   ],
+   "sectors": [
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "000657": {
+   "name": "中钨高新",
+   "etf_funds": [
+    "512400"
+   ],
+   "sectors": [
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "601600": {
+   "name": "中国铝业",
+   "etf_funds": [
+    "512400"
+   ],
+   "sectors": [
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "002466": {
+   "name": "天齐锂业",
+   "etf_funds": [
+    "512400"
+   ],
+   "sectors": [
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "000408": {
+   "name": "藏格矿业",
+   "etf_funds": [
+    "512400"
+   ],
+   "sectors": [
+    "有色金属ETF"
+   ],
+   "hot": true
+  },
+  "601088": {
+   "name": "中国神华",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "601225": {
+   "name": "陕西煤业",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "600188": {
+   "name": "兖矿能源",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "601898": {
+   "name": "中煤能源",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "600256": {
+   "name": "广汇能源",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "601699": {
+   "name": "潞安环能",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "000983": {
+   "name": "山西焦煤",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "600985": {
+   "name": "淮北矿业",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "601001": {
+   "name": "晋控煤业",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "600348": {
+   "name": "华阳股份",
+   "etf_funds": [
+    "515220"
+   ],
+   "sectors": [
+    "煤炭ETF"
+   ],
+   "hot": true
+  },
+  "600895": {
+   "name": "张江高科",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "600048": {
+   "name": "保利发展",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "600246": {
+   "name": "万通发展",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "001979": {
+   "name": "招商蛇口",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "000002": {
+   "name": "万科A",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "000620": {
+   "name": "盈新发展",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "600208": {
+   "name": "衢州发展",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "002244": {
+   "name": "滨江集团",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "601155": {
+   "name": "新城控股",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "600064": {
+   "name": "南京高科",
+   "etf_funds": [
+    "512200"
+   ],
+   "sectors": [
+    "房地产ETF"
+   ],
+   "hot": true
+  },
+  "300502": {
+   "name": "新易盛",
+   "etf_funds": [
+    "515880",
+    "515070",
+    "510300",
+    "159915"
+   ],
+   "sectors": [
+    "通信ETF",
+    "人工智能ETF",
+    "沪深300ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "300308": {
+   "name": "中际旭创",
+   "etf_funds": [
+    "515880",
+    "515070",
+    "510300",
+    "159915"
+   ],
+   "sectors": [
+    "通信ETF",
+    "人工智能ETF",
+    "沪深300ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "601138": {
+   "name": "工业富联",
+   "etf_funds": [
+    "515880"
+   ],
+   "sectors": [
+    "通信ETF"
+   ],
+   "hot": true
+  },
+  "600487": {
+   "name": "亨通光电",
+   "etf_funds": [
+    "515880"
+   ],
+   "sectors": [
+    "通信ETF"
+   ],
+   "hot": true
+  },
+  "300394": {
+   "name": "天孚通信",
+   "etf_funds": [
+    "515880",
+    "159915"
+   ],
+   "sectors": [
+    "通信ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "600522": {
+   "name": "中天科技",
+   "etf_funds": [
+    "515880"
+   ],
+   "sectors": [
+    "通信ETF"
+   ],
+   "hot": true
+  },
+  "002281": {
+   "name": "光迅科技",
+   "etf_funds": [
+    "515880",
+    "515070"
+   ],
+   "sectors": [
+    "通信ETF",
+    "人工智能ETF"
+   ],
+   "hot": true
+  },
+  "000063": {
+   "name": "中兴通讯",
+   "etf_funds": [
+    "515880"
+   ],
+   "sectors": [
+    "通信ETF"
+   ],
+   "hot": true
+  },
+  "300136": {
+   "name": "信维通信",
+   "etf_funds": [
+    "515880"
+   ],
+   "sectors": [
+    "通信ETF"
+   ],
+   "hot": true
+  },
+  "600105": {
+   "name": "永鼎股份",
+   "etf_funds": [
+    "515880"
+   ],
+   "sectors": [
+    "通信ETF"
+   ],
+   "hot": true
+  },
+  "301308": {
+   "name": "江波龙",
+   "etf_funds": [
+    "512720",
+    "159915"
+   ],
+   "sectors": [
+    "计算机ETF",
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "603019": {
+   "name": "中科曙光",
+   "etf_funds": [
+    "512720",
+    "515070"
+   ],
+   "sectors": [
+    "计算机ETF",
+    "人工智能ETF"
+   ],
+   "hot": true
+  },
+  "002415": {
+   "name": "海康威视",
+   "etf_funds": [
+    "512720",
+    "515070"
+   ],
+   "sectors": [
+    "计算机ETF",
+    "人工智能ETF"
+   ],
+   "hot": true
+  },
+  "300857": {
+   "name": "协创数据",
+   "etf_funds": [
+    "512720",
+    "515070"
+   ],
+   "sectors": [
+    "计算机ETF",
+    "人工智能ETF"
+   ],
+   "hot": true
+  },
+  "002230": {
+   "name": "科大讯飞",
+   "etf_funds": [
+    "512720",
+    "562500"
+   ],
+   "sectors": [
+    "计算机ETF",
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "300033": {
+   "name": "同花顺",
+   "etf_funds": [
+    "512720"
+   ],
+   "sectors": [
+    "计算机ETF"
+   ],
+   "hot": true
+  },
+  "000977": {
+   "name": "浪潮信息",
+   "etf_funds": [
+    "512720"
+   ],
+   "sectors": [
+    "计算机ETF"
+   ],
+   "hot": true
+  },
+  "000021": {
+   "name": "深科技",
+   "etf_funds": [
+    "512720"
+   ],
+   "sectors": [
+    "计算机ETF"
+   ],
+   "hot": true
+  },
+  "300442": {
+   "name": "润泽科技",
+   "etf_funds": [
+    "512720"
+   ],
+   "sectors": [
+    "计算机ETF"
+   ],
+   "hot": true
+  },
+  "000938": {
+   "name": "紫光股份",
+   "etf_funds": [
+    "512720"
+   ],
+   "sectors": [
+    "计算机ETF"
+   ],
+   "hot": true
+  },
+  "002602": {
+   "name": "世纪华通",
+   "etf_funds": [
+    "516010",
+    "512980"
+   ],
+   "sectors": [
+    "游戏ETF",
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "002558": {
+   "name": "巨人网络",
+   "etf_funds": [
+    "516010",
+    "512980"
+   ],
+   "sectors": [
+    "游戏ETF",
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "002555": {
+   "name": "三七互娱",
+   "etf_funds": [
+    "516010",
+    "512980"
+   ],
+   "sectors": [
+    "游戏ETF",
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "002517": {
+   "name": "恺英网络",
+   "etf_funds": [
+    "516010",
+    "512980"
+   ],
+   "sectors": [
+    "游戏ETF",
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "002624": {
+   "name": "完美世界",
+   "etf_funds": [
+    "516010"
+   ],
+   "sectors": [
+    "游戏ETF"
+   ],
+   "hot": true
+  },
+  "300251": {
+   "name": "光线传媒",
+   "etf_funds": [
+    "516010"
+   ],
+   "sectors": [
+    "游戏ETF"
+   ],
+   "hot": true
+  },
+  "603444": {
+   "name": "吉比特",
+   "etf_funds": [
+    "516010"
+   ],
+   "sectors": [
+    "游戏ETF"
+   ],
+   "hot": true
+  },
+  "300002": {
+   "name": "神州泰岳",
+   "etf_funds": [
+    "516010"
+   ],
+   "sectors": [
+    "游戏ETF"
+   ],
+   "hot": true
+  },
+  "002174": {
+   "name": "游族网络",
+   "etf_funds": [
+    "516010"
+   ],
+   "sectors": [
+    "游戏ETF"
+   ],
+   "hot": true
+  },
+  "300315": {
+   "name": "掌趣科技",
+   "etf_funds": [
+    "516010"
+   ],
+   "sectors": [
+    "游戏ETF"
+   ],
+   "hot": true
+  },
+  "300058": {
+   "name": "蓝色光标",
+   "etf_funds": [
+    "512980"
+   ],
+   "sectors": [
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "002027": {
+   "name": "分众传媒",
+   "etf_funds": [
+    "512980"
+   ],
+   "sectors": [
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "002195": {
+   "name": "岩山科技",
+   "etf_funds": [
+    "512980"
+   ],
+   "sectors": [
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "300418": {
+   "name": "昆仑万维",
+   "etf_funds": [
+    "512980"
+   ],
+   "sectors": [
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "002131": {
+   "name": "利欧股份",
+   "etf_funds": [
+    "512980"
+   ],
+   "sectors": [
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "300364": {
+   "name": "中文在线",
+   "etf_funds": [
+    "512980"
+   ],
+   "sectors": [
+    "传媒ETF"
+   ],
+   "hot": true
+  },
+  "000651": {
+   "name": "格力电器",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "000333": {
+   "name": "美的集团",
+   "etf_funds": [
+    "159996",
+    "510300"
+   ],
+   "sectors": [
+    "家电ETF",
+    "沪深300ETF"
+   ],
+   "hot": true
+  },
+  "600690": {
+   "name": "海尔智家",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "002851": {
+   "name": "麦格米特",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "600839": {
+   "name": "四川长虹",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "002429": {
+   "name": "兆驰股份",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "600060": {
+   "name": "海信视像",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "688169": {
+   "name": "石头科技",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "300342": {
+   "name": "天银机电",
+   "etf_funds": [
+    "159996"
+   ],
+   "sectors": [
+    "家电ETF"
+   ],
+   "hot": true
+  },
+  "600660": {
+   "name": "福耀玻璃",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "601127": {
+   "name": "赛力斯",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "601689": {
+   "name": "拓普集团",
+   "etf_funds": [
+    "516110",
+    "562500"
+   ],
+   "sectors": [
+    "汽车ETF",
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "600104": {
+   "name": "上汽集团",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "002126": {
+   "name": "银轮股份",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "600066": {
+   "name": "宇通客车",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "000625": {
+   "name": "长安汽车",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "601058": {
+   "name": "赛轮轮胎",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "603129": {
+   "name": "春风动力",
+   "etf_funds": [
+    "516110"
+   ],
+   "sectors": [
+    "汽车ETF"
+   ],
+   "hot": true
+  },
+  "002008": {
+   "name": "大族激光",
+   "etf_funds": [
+    "562500"
+   ],
+   "sectors": [
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "300124": {
+   "name": "汇川技术",
+   "etf_funds": [
+    "562500"
+   ],
+   "sectors": [
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "688777": {
+   "name": "中控技术",
+   "etf_funds": [
+    "562500"
+   ],
+   "sectors": [
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "601100": {
+   "name": "恒立液压",
+   "etf_funds": [
+    "562500"
+   ],
+   "sectors": [
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "688017": {
+   "name": "绿的谐波",
+   "etf_funds": [
+    "562500"
+   ],
+   "sectors": [
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "002236": {
+   "name": "大华股份",
+   "etf_funds": [
+    "562500"
+   ],
+   "sectors": [
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "002472": {
+   "name": "双环传动",
+   "etf_funds": [
+    "562500"
+   ],
+   "sectors": [
+    "机器人ETF"
+   ],
+   "hot": true
+  },
+  "00700": {
+   "name": "腾讯控股",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "09988": {
+   "name": "阿里巴巴-W",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "PDD": {
+   "name": "拼多多",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "03690": {
+   "name": "美团-W",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "01810": {
+   "name": "小米集团-W",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "09999": {
+   "name": "网易",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "09618": {
+   "name": "京东集团-SW",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "09888": {
+   "name": "百度集团-SW",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "09961": {
+   "name": "携程集团-S",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "01024": {
+   "name": "快手-W",
+   "etf_funds": [
+    "513050"
+   ],
+   "sectors": [
+    "中概互联网ETF"
+   ],
+   "hot": true
+  },
+  "601318": {
+   "name": "中国平安",
+   "etf_funds": [
+    "510050",
+    "510300"
+   ],
+   "sectors": [
+    "上证50ETF",
+    "沪深300ETF"
+   ],
+   "hot": true
+  },
+  "300476": {
+   "name": "胜宏科技",
+   "etf_funds": [
+    "159915"
+   ],
+   "sectors": [
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "300408": {
+   "name": "三环集团",
+   "etf_funds": [
+    "159915"
+   ],
+   "sectors": [
+    "创业板ETF"
+   ],
+   "hot": true
+  },
+  "688347": {
+   "name": "华虹宏力",
+   "etf_funds": [
+    "588000"
+   ],
+   "sectors": [
+    "科创50ETF"
+   ],
+   "hot": true
+  },
+  "399001": {
+   "name": "深证成指",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "399006": {
+   "name": "创业板指",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000688": {
+   "name": "科创50",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688313": {
+   "name": "仕佳光子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688048": {
+   "name": "长光华芯",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688629": {
+   "name": "华丰科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688111": {
+   "name": "金山办公",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688183": {
+   "name": "生益电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688205": {
+   "name": "德科立",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688195": {
+   "name": "腾景科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688123": {
+   "name": "聚辰股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688630": {
+   "name": "芯碁微装",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688676": {
+   "name": "金盘科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688396": {
+   "name": "华润微",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688808": {
+   "name": "联讯仪器",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688122": {
+   "name": "西部超导",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688019": {
+   "name": "安集科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688333": {
+   "name": "铂力特",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688411": {
+   "name": "海博思创",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688322": {
+   "name": "奥比中光-W",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688300": {
+   "name": "联瑞新材",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688025": {
+   "name": "杰普特",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688143": {
+   "name": "长盈通",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688102": {
+   "name": "斯瑞新材",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688331": {
+   "name": "荣昌生物",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688036": {
+   "name": "传音控股",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688432": {
+   "name": "有研硅",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688809": {
+   "name": "强一股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688818": {
+   "name": "电科蓝天",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688028": {
+   "name": "沃尔德",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688800": {
+   "name": "瑞可达",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688700": {
+   "name": "东威科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688375": {
+   "name": "国博电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688603": {
+   "name": "天承科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688222": {
+   "name": "成都先导",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688807": {
+   "name": "优迅股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688523": {
+   "name": "航天环宇",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688778": {
+   "name": "厦钨新能",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "689009": {
+   "name": "九号公司-WD",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688295": {
+   "name": "中复神鹰",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688297": {
+   "name": "中无人机",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688001": {
+   "name": "华兴源创",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688150": {
+   "name": "莱特光电",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688187": {
+   "name": "时代电气",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688318": {
+   "name": "财富趋势",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688131": {
+   "name": "皓元医药",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688336": {
+   "name": "三生国健",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688208": {
+   "name": "道通科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688787": {
+   "name": "海天瑞声",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688543": {
+   "name": "国科军工",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688170": {
+   "name": "德龙激光",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688378": {
+   "name": "奥来德",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688813": {
+   "name": "泰金新能",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688090": {
+   "name": "瑞松科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688690": {
+   "name": "纳微科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688678": {
+   "name": "福立旺",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688617": {
+   "name": "惠泰医疗",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688248": {
+   "name": "南网科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688428": {
+   "name": "诺诚健华",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688181": {
+   "name": "八亿时空",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688065": {
+   "name": "凯赛生物",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688188": {
+   "name": "柏楚电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688785": {
+   "name": "恒运昌",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688625": {
+   "name": "呈和科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688796": {
+   "name": "百奥赛图",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688376": {
+   "name": "美埃科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688757": {
+   "name": "胜科纳米",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688563": {
+   "name": "航材股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688186": {
+   "name": "广大特材",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688185": {
+   "name": "康希诺",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688811": {
+   "name": "有研复材",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688278": {
+   "name": "特宝生物",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688009": {
+   "name": "中国通号",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688799": {
+   "name": "华纳药厂",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688621": {
+   "name": "阳光诺和",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688125": {
+   "name": "安达智能",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688029": {
+   "name": "南微医学",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688612": {
+   "name": "威迈斯",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688231": {
+   "name": "隆达股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688363": {
+   "name": "华熙生物",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688758": {
+   "name": "赛分科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688475": {
+   "name": "萤石网络",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688293": {
+   "name": "奥浦迈",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688136": {
+   "name": "科兴制药",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688349": {
+   "name": "三一重能",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688425": {
+   "name": "铁建重工",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688309": {
+   "name": "恒誉科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688330": {
+   "name": "宏力达",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002384": {
+   "name": "东山精密",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688087": {
+   "name": "英科再生",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688750": {
+   "name": "金天钛业",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688696": {
+   "name": "极米科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002475": {
+   "name": "立讯精密",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688128": {
+   "name": "中国电研",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688722": {
+   "name": "同益中",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000988": {
+   "name": "华工科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600584": {
+   "name": "长电科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002463": {
+   "name": "沪电股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300475": {
+   "name": "香农芯创",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002156": {
+   "name": "通富微电",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600183": {
+   "name": "生益科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600176": {
+   "name": "中国巨石",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002202": {
+   "name": "金风科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300223": {
+   "name": "君正股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600498": {
+   "name": "烽火通信",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "601869": {
+   "name": "长飞光纤",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "603083": {
+   "name": "剑桥科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688581": {
+   "name": "安杰思",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002185": {
+   "name": "华天科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300433": {
+   "name": "蓝思科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000636": {
+   "name": "风华高科",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300548": {
+   "name": "sh300548",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300285": {
+   "name": "国瓷材料",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002837": {
+   "name": "英维克",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300450": {
+   "name": "先导智能",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002916": {
+   "name": "深南电路",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300570": {
+   "name": "太辰光",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688526": {
+   "name": "科前生物",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "301526": {
+   "name": "国际复材",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600667": {
+   "name": "太极实业",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300346": {
+   "name": "南大光电",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300017": {
+   "name": "网宿科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "601179": {
+   "name": "中国西电",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600703": {
+   "name": "三安光电",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "301217": {
+   "name": "铜冠铜箔",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600362": {
+   "name": "江西铜业",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600900": {
+   "name": "长江电力",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000338": {
+   "name": "潍柴动力",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "603228": {
+   "name": "景旺电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600330": {
+   "name": "天通股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300456": {
+   "name": "赛微电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002149": {
+   "name": "西部材料",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600460": {
+   "name": "士兰微",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000630": {
+   "name": "铜陵有色",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "301511": {
+   "name": "德福科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002491": {
+   "name": "通鼎互联",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600547": {
+   "name": "山东黄金",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600988": {
+   "name": "赤峰黄金",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "688569": {
+   "name": "铁科轨道",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "603501": {
+   "name": "豪威集团",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600875": {
+   "name": "东方电气",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000831": {
+   "name": "中国稀土",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600489": {
+   "name": "中金黄金",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000960": {
+   "name": "锡业股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "601872": {
+   "name": "招商轮船",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "601857": {
+   "name": "中国石油",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002049": {
+   "name": "紫光国微",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "301171": {
+   "name": "易点天下",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600392": {
+   "name": "盛和资源",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300054": {
+   "name": "鼎龙股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000807": {
+   "name": "云铝股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002028": {
+   "name": "思源电气",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "603618": {
+   "name": "杭电股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600938": {
+   "name": "中国海油",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "301396": {
+   "name": "宏景科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002155": {
+   "name": "湖南黄金",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600406": {
+   "name": "国电南瑞",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "601168": {
+   "name": "西部矿业",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300661": {
+   "name": "圣邦股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300803": {
+   "name": "指南针",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300207": {
+   "name": "欣旺达",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300139": {
+   "name": "晓程科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "603186": {
+   "name": "华正新材",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002378": {
+   "name": "章源钨业",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002074": {
+   "name": "国轩高科",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300724": {
+   "name": "捷佳伟创",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600160": {
+   "name": "巨化股份",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "603920": {
+   "name": "世运电路",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300170": {
+   "name": "汉得信息",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300454": {
+   "name": "深信服",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300179": {
+   "name": "四方达",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600378": {
+   "name": "昊华科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300567": {
+   "name": "精测电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300037": {
+   "name": "新宙邦",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300782": {
+   "name": "卓胜微",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300398": {
+   "name": "飞凯材料",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600497": {
+   "name": "驰宏锌锗",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300065": {
+   "name": "海兰信",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002340": {
+   "name": "格林美",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600028": {
+   "name": "中国石化",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600219": {
+   "name": "南山铝业",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300763": {
+   "name": "锦浪科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300738": {
+   "name": "奥飞数据",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300748": {
+   "name": "金力永磁",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600026": {
+   "name": "中远海能",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "301377": {
+   "name": "鼎泰高科",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000878": {
+   "name": "云南铜业",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "301183": {
+   "name": "东田微",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "601919": {
+   "name": "中远海控",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600699": {
+   "name": "均胜电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300568": {
+   "name": "星源材质",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300975": {
+   "name": "商络电子",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "002747": {
+   "name": "埃斯顿",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300319": {
+   "name": "麦捷科技",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "603650": {
+   "name": "彤程新材",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300300": {
+   "name": "海峡创新",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300870": {
+   "name": "欧陆通",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "601615": {
+   "name": "明阳智能",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "300118": {
+   "name": "东方日升",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "000975": {
+   "name": "山金国际",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  },
+  "600141": {
+   "name": "兴发集团",
+   "etf_funds": [],
+   "sectors": [],
+   "hot": true
+  }
+ }
+}

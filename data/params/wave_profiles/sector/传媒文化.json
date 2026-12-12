@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-传媒文化",
+  "sector": "传媒文化",
+  "n": 3,
+  "win": 52.4,
+  "pl": 2.27,
+  "avg": 6.65,
+  "avg_win": 21.16,
+  "avg_loss": 9.31,
+  "signals": 42,
+  "days": 21.4,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_first_atr": 4,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

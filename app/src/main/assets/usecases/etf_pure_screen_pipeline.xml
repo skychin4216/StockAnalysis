@@ -56,7 +56,9 @@
         <param name="requireRas" value="true" />
         <param name="requireMacd" value="true" />
         <param name="requireObv" value="true" />
-        <param name="topN" value="5" />
+        <!-- 2026-10-27：基金只留最好的 3 只（原 5 只太多；持仓上限/换仓滞回见
+             SimulatedPickEngine FUND_MAX_HOLD / FUND_REPLACE_MARGIN） -->
+        <param name="topN" value="3" />
         <param name="minBars" value="250" />
         <!-- 大盘三态自适应 -->
         <param name="marketAdapt" value="true" />
@@ -81,11 +83,32 @@
         <param name="trailUp" value="true" />
       </config>
     </Node>
+
+    <!-- 2026-11-01 四相公共闸门（任务2/3）：ETF 也要看「大盘 × 科创50」。
+         插在沪深300结构门控之后、本体筛选之前：
+           · 不通过时返回 {ok:false}（emptyAs=json），与 n_etf_gate 的输出同类型，
+             n_pure_screen 走它原有的「门控不通过」分支，不会被喂成 list 而崩掉；
+           · mode 走 usecase 的 gateMode=etf（见 etf_pure_screen_usecase.xml）。
+         规则见 smalltools/_phase_core.gate_of：
+           科创空头+大盘跌透 → 空仓；大盘跌透 → 只 4 成仓；科创空头 → 只买红利/低波。 -->
+    <Node id="n_phase_gate" name="四相轮次闸门(大盘×科创50)" module="phase_gate">
+      <config>
+        <param name="priorNode" value="n_prior" />
+        <param name="dropAll" value="true" />
+        <param name="emptyAs" value="json" />
+      </config>
+    </Node>
   </NodeList>
 
   <Links>
     <Link>
       <SourceNodeId>n_etf_gate</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_phase_gate</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_phase_gate</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_pure_screen</TargetNodeId>
       <TargetPortId>0</TargetPortId>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 热门板块埋伏 Pipeline（动量榜，universe=hot_sector）
+  与 etf_dip_pipeline.xml 的 n_sector_ambush 同参；拆为独立 usecase 供抄底页「热门埋伏」单独打标。
+  双端同源：APK UseCaseLoader 与 usecase_pipeline.py 均解析本 XML。
+-->
+<DagPipeline id="sector_ambush_hot_dag" name="热门板块埋伏Pipeline"
+    description="板块动量榜 → 2~3连阳+多头+主力埋伏(梯量/OBV/洗盘)">
+
+  <NodeList>
+    <Node id="n_sector_ambush" name="热门板块埋伏扫描" module="sector_ambush_signal">
+      <config>
+        <param name="lookbackDays" value="20" />
+        <param name="topSectors" value="10" />
+        <param name="inflowSectors" value="10" />
+        <param name="bullMin" value="2" />
+        <param name="bullMax" value="3" />
+        <param name="maShort" value="5" />
+        <param name="maMid" value="10" />
+        <param name="maLong" value="20" />
+        <param name="volExpand" value="1.2" />
+        <param name="volExpandMax" value="3.0" />
+        <param name="requireObvUp" value="true" />
+        <param name="requireWash" value="true" />
+        <param name="ddWin" value="60" />
+        <param name="dd60Lo" value="-25" />
+        <param name="dd60Hi" value="-1" />
+        <param name="minSnapshots" value="60" />
+        <param name="scanCap" value="400" />
+        <param name="topN" value="10" />
+        <param name="universe" value="hot_sector" />
+      </config>
+    </Node>
+  </NodeList>
+</DagPipeline>

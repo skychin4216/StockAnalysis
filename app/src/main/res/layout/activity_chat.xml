@@ -87,15 +87,8 @@
                     android:src="@android:drawable/ic_input_add"
                     app:tint="#FFFFFF" />
 
-                <!-- 更多菜单按钮 (⋮) -->
-                <ImageView
-                    android:id="@+id/btnMenu"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:padding="8dp"
-                    android:src="@android:drawable/ic_menu_more"
-                    android:contentDescription="更多"
-                    app:tint="#FFFFFF" />
+                <!-- 2026-11-07 用户口径：右上角「更多」下拉菜单已删除，
+                     修改标题 / 清空对话 并入左侧 btnDrawer 两条杠菜单。 -->
 
             </LinearLayout>
 

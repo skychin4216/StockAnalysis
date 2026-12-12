@@ -1,0 +1,273 @@
+{
+  "global": {
+    "wave_disc_pct": 4.5,
+    "wave_first_atr": 3.0,
+    "wave_trail_atr": 2.0,
+    "wave_stop_atr": 2.0,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "style": {
+    "LOW_VOL": {
+      "file": "style/LOW_VOL.json",
+      "name": "走势-LOW_VOL",
+      "n": 46,
+      "win": 93.7,
+      "pl": null
+    },
+    "MID_VOL": {
+      "file": "style/MID_VOL.json",
+      "name": "走势-MID_VOL",
+      "n": 81,
+      "win": 95.2,
+      "pl": null
+    },
+    "VOLATILE": {
+      "file": "style/VOLATILE.json",
+      "name": "走势-VOLATILE",
+      "n": 154,
+      "win": 93.0,
+      "pl": null
+    },
+    "WEAVE": {
+      "file": "style/WEAVE.json",
+      "name": "走势-WEAVE",
+      "n": 19,
+      "win": 91.1,
+      "pl": null
+    }
+  },
+  "sector": {
+    "中药": {
+      "file": "sector/中药.json",
+      "name": "板块-ATR-中药",
+      "n": 2,
+      "win": 55.4,
+      "pl": 1.26
+    },
+    "乘用车": {
+      "file": "sector/乘用车.json",
+      "name": "板块-ATR-汽车整车",
+      "n": 2,
+      "win": 60.5,
+      "pl": 1.76
+    },
+    "传媒": {
+      "file": "sector/传媒.json",
+      "name": "板块-ATR-传媒文化",
+      "n": 3,
+      "win": 52.4,
+      "pl": 2.27
+    },
+    "传媒文化": {
+      "file": "sector/传媒文化.json",
+      "name": "板块-ATR-传媒文化",
+      "n": 3,
+      "win": 52.4,
+      "pl": 2.27
+    },
+    "保险": {
+      "file": "sector/保险.json",
+      "name": "板块-ATR-保险",
+      "n": 5,
+      "win": 67.4,
+      "pl": 0.98
+    },
+    "光通信": {
+      "file": "sector/光通信.json",
+      "name": "板块-ATR-光通信",
+      "n": 5,
+      "win": 58.8,
+      "pl": 2.01
+    },
+    "军工": {
+      "file": "sector/军工.json",
+      "name": "板块-ATR-军工",
+      "n": 3,
+      "win": 71.0,
+      "pl": 1.14
+    },
+    "农业种植": {
+      "file": "sector/农业种植.json",
+      "name": "板块-ATR-农业种植",
+      "n": 3,
+      "win": 59.0,
+      "pl": 1.53
+    },
+    "创新药": {
+      "file": "sector/创新药.json",
+      "name": "板块-ATR-创新药",
+      "n": 4,
+      "win": 54.3,
+      "pl": 1.76
+    },
+    "券商": {
+      "file": "sector/券商.json",
+      "name": "板块-ATR-券商",
+      "n": 4,
+      "win": 62.5,
+      "pl": 1.0
+    },
+    "化学制药": {
+      "file": "sector/化学制药.json",
+      "name": "板块-ATR-化学制药",
+      "n": 5,
+      "win": 63.3,
+      "pl": 1.48
+    },
+    "化工": {
+      "file": "sector/化工.json",
+      "name": "板块-ATR-化工",
+      "n": 5,
+      "win": 42.9,
+      "pl": 1.43
+    },
+    "医疗器械": {
+      "file": "sector/医疗器械.json",
+      "name": "板块-ATR-医疗器械",
+      "n": 3,
+      "win": 61.1,
+      "pl": 1.35
+    },
+    "半导体": {
+      "file": "sector/半导体.json",
+      "name": "板块-ATR-半导体",
+      "n": 5,
+      "win": 56.0,
+      "pl": 1.87
+    },
+    "家电": {
+      "file": "sector/家电.json",
+      "name": "板块-ATR-家电",
+      "n": 3,
+      "win": 50.8,
+      "pl": 2.37
+    },
+    "房地产": {
+      "file": "sector/房地产.json",
+      "name": "板块-ATR-房地产",
+      "n": 3,
+      "win": 56.4,
+      "pl": 2.26
+    },
+    "有色金属": {
+      "file": "sector/有色金属.json",
+      "name": "板块-ATR-有色金属",
+      "n": 5,
+      "win": 63.3,
+      "pl": 1.4
+    },
+    "机器人": {
+      "file": "sector/机器人.json",
+      "name": "板块-ATR-机器人",
+      "n": 3,
+      "win": 54.8,
+      "pl": 1.28
+    },
+    "林业": {
+      "file": "sector/林业.json",
+      "name": "板块-ATR-林业",
+      "n": 5,
+      "win": 60.6,
+      "pl": 1.27
+    },
+    "水泥建材": {
+      "file": "sector/水泥建材.json",
+      "name": "板块-ATR-水泥建材",
+      "n": 5,
+      "win": 61.8,
+      "pl": 1.27
+    },
+    "汽车整车": {
+      "file": "sector/汽车整车.json",
+      "name": "板块-ATR-汽车整车",
+      "n": 2,
+      "win": 60.5,
+      "pl": 1.76
+    },
+    "渔业": {
+      "file": "sector/渔业.json",
+      "name": "板块-ATR-渔业",
+      "n": 5,
+      "win": 33.3,
+      "pl": 1.56
+    },
+    "煤炭": {
+      "file": "sector/煤炭.json",
+      "name": "板块-ATR-煤炭",
+      "n": 4,
+      "win": 70.0,
+      "pl": 1.45
+    },
+    "生猪养殖": {
+      "file": "sector/生猪养殖.json",
+      "name": "板块-ATR-生猪养殖",
+      "n": 5,
+      "win": 48.5,
+      "pl": 1.6
+    },
+    "电力": {
+      "file": "sector/电力.json",
+      "name": "板块-ATR-电力",
+      "n": 3,
+      "win": 71.0,
+      "pl": 1.41
+    },
+    "电网设备": {
+      "file": "sector/电网设备.json",
+      "name": "板块-ATR-电网设备",
+      "n": 4,
+      "win": 63.2,
+      "pl": 1.64
+    },
+    "白色家电": {
+      "file": "sector/白色家电.json",
+      "name": "板块-ATR-家电",
+      "n": 3,
+      "win": 50.8,
+      "pl": 2.37
+    },
+    "白酒": {
+      "file": "sector/白酒.json",
+      "name": "板块-ATR-白酒",
+      "n": 4,
+      "win": 75.0,
+      "pl": 1.61
+    },
+    "端侧AI": {
+      "file": "sector/端侧AI.json",
+      "name": "板块-ATR-端侧AI",
+      "n": 5,
+      "win": 53.3,
+      "pl": 1.91
+    },
+    "证券": {
+      "file": "sector/证券.json",
+      "name": "板块-ATR-券商",
+      "n": 4,
+      "win": 62.5,
+      "pl": 1.0
+    },
+    "贵金属": {
+      "file": "sector/贵金属.json",
+      "name": "板块-ATR-贵金属",
+      "n": 5,
+      "win": 64.8,
+      "pl": 1.32
+    },
+    "银行": {
+      "file": "sector/银行.json",
+      "name": "板块-ATR-银行",
+      "n": 4,
+      "win": 65.6,
+      "pl": 1.48
+    },
+    "锂电池": {
+      "file": "sector/锂电池.json",
+      "name": "板块-ATR-锂电池",
+      "n": 3,
+      "win": 46.3,
+      "pl": 1.56
+    }
+  }
+}

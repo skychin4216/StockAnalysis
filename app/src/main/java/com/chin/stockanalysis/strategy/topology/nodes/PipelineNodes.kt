@@ -404,7 +404,12 @@ class SectorBoostNode : BaseNode<Any, MergedSignalPool>("sector_boost", "板块�
  * @property minScore 最低通过分数（默认 55）
  */
 class SmartMoneyFilterNode(
-    private val minSignalStrength: Int = 55
+    private val minSignalStrength: Int = 55,
+    // 2026-09-29 新增：veto=false → 软模式。资金分低于阈值者**不剔除**，只 -penalty 降权保留。
+    // 依据：与 d5_gate / financial_health 同一类问题——紧贴 n_ai 的硬过滤会误杀
+    // （干净隔离已证明硬否决丢掉的票前向收益反而更好）。
+    private val penalty: Double = 0.0,
+    private val veto: Boolean = true
 ) : BaseNode<Any, MergedSignalPool>("smart_money_filter", "主力资金过滤", NodeType.FILTER) {
 
     override suspend fun execute(context: PipelineContext, input: Any): MergedSignalPool {
@@ -447,6 +452,7 @@ class SmartMoneyFilterNode(
 
             val passed = mutableListOf<StrategySignal>()
             var rejectCount = 0
+            var softLow = 0       // 软模式：低于阈值但降权保留的只数
 
             // 读取板块轮动惩罚结果（v2）：命中受罚板块的股票在主力资金评分上降分，
             // 使轮动惩罚真正影响选股（闭环），而非仅写入报表字段
@@ -475,6 +481,14 @@ class SmartMoneyFilterNode(
                 // 资金面差的票同样影响防御表现，防守候选也按正常 minSignalStrength 过滤
                 if (score >= minSignalStrength) {
                     passed.add(signal)
+                } else if (!veto) {
+                    // 软模式：不剔除，只降权保留，交给下游 n_ai 排序
+                    passed.add(
+                        signal.copy(
+                            signalStrength = (signal.signalStrength - penalty).coerceIn(0.0, 100.0).toInt()
+                        )
+                    )
+                    softLow++
                 } else {
                     rejectCount++
                 }
@@ -513,6 +527,7 @@ class SmartMoneyFilterNode(
                 nodeId,
                 "主力资金过滤完成: 通过 ${passed.size} 只, " +
                     "淘汰 $rejectCount 只, 通过率 ${"%.1f".format(if (pool.boostedSignals.isEmpty()) 100.0 else passed.size * 100.0 / pool.boostedSignals.size)}%" +
+                    (if (softLow > 0) ", 软保留降权 $softLow 只(-${penalty.toInt()})" else "") +
                     rotationInfo
             )
             result
@@ -545,7 +560,13 @@ class CandlePatternNode : BaseNode<Any, Any>("candle_pattern", "K线形态侦测
             is MergedSignalPool -> input.boostedSignals.map { it.stockCode }.distinct()
             is Set<*> -> input.filterIsInstance<String>()
             is List<*> -> input.filterIsInstance<String>()
-            else -> emptyList()
+            else -> {
+                // 2026-10-07：做T链 t_hold 输出的是 THoldingsData，此前不匹配任何分支
+                // -> codes 为空 -> 本节点空转，从不调用 CandlePatternDetector（形态恒为无）。
+                // 这里按 stockCodes 取值；用反射避免 nodes 包反向依赖 pipelines 包。
+                val v = try { input.javaClass.getMethod("getStockCodes").invoke(input) } catch (_: Exception) { null }
+                (v as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+            }
         }
 
         if (codes.isEmpty()) {
@@ -607,8 +628,76 @@ class CandlePatternNode : BaseNode<Any, Any>("candle_pattern", "K线形态侦测
  * @property useEnhancedAi 是否使用增强型 AI（默认 true）
  */
 class AIPredictNode(
-    private val useEnhancedAi: Boolean = true
+    private val useEnhancedAi: Boolean = true,
+    /** 2026-11-30 中线四臂：兜底顺序档位（def_first / merge_first / legacy），与 PC
+     *  `usecase_pipeline._AI_FALLBACK_ORDERS` 逐项一致。默认 def_first = 生产口径。 */
+    private val fallbackOrder: String = "def_first"
 ) : BaseNode<Any, AIPredictionEngine.AIPrediction>("ai_predict", "AI 综合预测", NodeType.AI_PREDICTION) {
+
+    companion object {
+        // 2026-11-30：四臂兜底顺序表（与 PC 同源，改一处必须改两处）
+        //   def_first  = n_defensive 在 n_merge 之前（生产口径 D/E 臂）
+        //   merge_first= n_merge 在前（B/C 臂）
+        //   legacy     = 旧基线只认智能资金/口诀/祖传（A 臂，牛市链会空转）
+        private val ORDER_DEF_FIRST = listOf(
+            "smart_money_filter", "n_smart", "n_finance", "n_pe_peer",
+            "n_defensive", "defensive_dividend", "n_heat", "heat_score",
+            "n_merge", "n_base_guard", "sector_boost", "n_boost"
+        )
+        private val ORDER_MERGE_FIRST = listOf(
+            "smart_money_filter", "n_smart", "n_finance", "n_pe_peer",
+            "n_merge", "n_base_guard", "n_defensive", "defensive_dividend",
+            "n_heat", "heat_score", "sector_boost", "n_boost"
+        )
+        private val ORDER_LEGACY = listOf(
+            "smart_money_filter", "n_smart", "n_idiom", "n_ancestral", "n_boost"
+        )
+
+        fun orderOf(name: String): List<String> = when (name.lowercase()) {
+            "merge_first" -> ORDER_MERGE_FIRST
+            "legacy" -> ORDER_LEGACY
+            else -> ORDER_DEF_FIRST
+        }
+
+        // 2026-12-01：按行情状态选臂（与 PC `usecase_pipeline.MID_STATE_ARMS` 同表，改一处必须改两处）
+        //   BULLISH→B / OSCILLATION→C / BEARISH→D / CRASH→D，未知 → D
+        //   依据：候选级 §140.13.2（牛市高位闸有效、震荡 B≡C、熊市逐笔靠防御池）。
+        private val MID_STATE_ARMS = mapOf(
+            "BULLISH" to "B",
+            "OSCILLATION" to "C",
+            "BEARISH" to "D",
+            "CRASH" to "D"
+        )
+
+        // 臂 → (兜底顺序, 牛市高位闸 maxPos60)，与 PC `MID_ARMS` 逐项一致
+        private val MID_ARM_PARAMS = mapOf(
+            "A" to ("legacy" to -8),
+            "B" to ("merge_first" to -8),
+            "C" to ("merge_first" to 0),
+            "D" to ("def_first" to 0),
+            "E" to ("def_first" to -3)
+        )
+
+        /** 按行情状态返回该用的臂（BULLISH/OSCILLATION/BEARISH/CRASH，未知 → D）。 */
+        fun armForState(state: String?): String =
+            MID_STATE_ARMS[state?.trim()?.uppercase() ?: ""] ?: "D"
+
+        /** 按行情状态返回兜底顺序名，可直接喂 [AIPredictNode] 的 fallbackOrder。 */
+        fun fallbackForState(state: String?): String =
+            MID_ARM_PARAMS[armForState(state)]?.first ?: "def_first"
+
+        /** 按行情状态返回牛市高位闸 maxPos60（非牛市链不切，仍用 XML 默认 -8）。 */
+        fun maxPos60ForState(state: String?): Int =
+            MID_ARM_PARAMS[armForState(state)]?.second ?: 0
+    }
+
+    private fun fallbackPool(context: PipelineContext): MergedSignalPool {
+        for (key in orderOf(fallbackOrder)) {
+            val p = context.getStageOutput<MergedSignalPool>(key)
+            if (p != null) return p
+        }
+        return MergedSignalPool(emptyMap(), emptyMap(), emptyList())
+    }
 
     override suspend fun execute(
         context: PipelineContext,
@@ -616,15 +705,14 @@ class AIPredictNode(
     ): AIPredictionEngine.AIPrediction {
         // AI 精选是最终选股步骤（在主力过滤 + 新闻拦截之后），负责从已过滤候选中挑出 top 5
         // 兼容多种上游：
-        // - MergedSignalPool（超短线，无 n_newsguard）：直接使用
+        // - MergedSignalPool（短线，无 n_newsguard）：直接使用
         // - NewsGuardResult（短/中/长线）：从 context 读取 smart_money_filter 输出，按 passedCodes 过滤
         var signalPool: MergedSignalPool = when (input) {
             is MergedSignalPool -> input
             is NewsGuardResult -> {
                 // 从 context 读取主力资金过滤后的信号池，按新闻拦截通过的代码过滤
-                val pool = context.getStageOutput<MergedSignalPool>("smart_money_filter")
-                    ?: context.getStageOutput<MergedSignalPool>("n_smart")
-                    ?: MergedSignalPool(emptyMap(), emptyMap(), emptyList())
+                // 2026-11-30：兜底顺序由 fallbackOrder 决定（四臂），与 PC `_ai_predict` 同表。
+                val pool = fallbackPool(context)
                 if (input.passedCodes.isEmpty()) {
                     pool
                 } else {
@@ -637,11 +725,7 @@ class AIPredictNode(
             }
             else -> {
                 context.log(nodeId, "⚠ 输入类型=${input::class.simpleName}，从 context 读取 smart_money_filter 输出")
-                context.getStageOutput<MergedSignalPool>("smart_money_filter")
-                    ?: context.getStageOutput<MergedSignalPool>("n_smart")
-                    ?: context.getStageOutput<MergedSignalPool>("sector_boost")
-                    ?: context.getStageOutput<MergedSignalPool>("n_boost")
-                    ?: MergedSignalPool(emptyMap(), emptyMap(), emptyList())
+                fallbackPool(context)
             }
         }
 

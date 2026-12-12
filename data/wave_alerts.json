@@ -1,0 +1,29 @@
+{
+  "updated": "2026-11-30 08:03",
+  "kc_dev": 8.0,
+  "alerts": [],
+  "watch": [
+    {
+      "code": "sh603799",
+      "name": "华友钴业",
+      "grade": "C",
+      "label": "○ 普通",
+      "disc": -5.65,
+      "win": 55.0,
+      "avg": 4.1,
+      "action": "小仓观察",
+      "reason": "折价-5.7%，上证指数0.0%（非最有利区间）",
+      "price": 32.68,
+      "wave_dir": "FLAT",
+      "wave_action": "HOLD",
+      "wave_why": "FLAT·无拐头确认",
+      "wave_keep_ratio": 0.0,
+      "buy_type": "S级·OBV谷拐上(胜75%)",
+      "main_flag": null,
+      "main_scheme": null,
+      "main_color": null,
+      "theme_tag": "",
+      "theme_buyable": false
+    }
+  ]
+}

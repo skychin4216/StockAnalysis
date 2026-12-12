@@ -33,7 +33,7 @@ import kotlin.coroutines.resumeWithException
  * 相比旧 AnalystTask（1 次 LLM），分析深度追平 V1.0。
  *
  * @param maxSteps 子 Agent 数量上限（来自 AgentClusterConfig.analystSteps）：
- *   ≤3 → 仅技术+舆情+风控（超短线快分析）
+ *   ≤3 → 仅技术+舆情+风控（短线快分析）
  *   ≤5 → +基本面+赛道（短线）
  *   ≥6 → 全量（中长线深度分析）
  */
@@ -228,7 +228,7 @@ class DeepAnalystEngine(
         val riskFactors = riskResult?.deductions?.map { "${it.item}: ${it.description} (-${it.score})" }
             ?: emptyList()
 
-        // ══ 5. 组装报告（豆包风格 Markdown） ══
+        // ══ 5. 组装报告（风格 Markdown） ══
         val summary = buildReport(target, resolvedName, stockData, analyses, agents,
             chainScore, riskResult, sentiment, tradePlan, finalScore, recommendation)
 
@@ -296,7 +296,7 @@ class DeepAnalystEngine(
 
                 // Phase E：相同「股票 + 分析维度 + 周期 + 模型层级」在 TTL(30min) 内直接复用，
                 // 跳过 LLM 调用（用户反复点深度分析 / 同一票多链路分析时命中率最高）。
-                // maxSteps 是周期的代理（≤3 超短线 / ≤5 短线 / ≥6 中长线），必须进 key。
+                // maxSteps 是周期的代理（≤3 短线 / ≤5 短线 / ≥6 中长线），必须进 key。
                 val cacheKey = AnalysisCache.global.makeKey(
                     stockCode = stockCode,
                     analysisType = def.agentId,

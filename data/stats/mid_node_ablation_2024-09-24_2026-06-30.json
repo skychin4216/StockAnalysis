@@ -1,0 +1,743 @@
+{
+  "ts": 1795938235.832406,
+  "name": "mid_node_ablation",
+  "cmd": "python smalltools/_mid_node_ablation.py --run/--report",
+  "window": {
+    "start": "2024-09-24",
+    "end": "2026-06-30",
+    "step": 1,
+    "anchor": "month",
+    "board": "main"
+  },
+  "base_drop": "n_crossday,n_mf_cont",
+  "top_k": "3",
+  "fwd_days": "20",
+  "method": "PHASE_DROP 在 DAG 层透传上游，等价删节点；无未来函数",
+  "n_metric_note": "n=锚点×top-k 的个笔数；同锚点可比，勿与台账合格率横减",
+  "rows": {
+    "baseline": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "全开底座（对照）",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_strict": {
+      "n": 50,
+      "wr": 62.0,
+      "avg": 2.73,
+      "pf": 1.92,
+      "desc": "六项严选 strict_selection",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 58.3,
+          "avg": 3.02,
+          "pf": 3.97
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 14,
+          "wr": 64.3,
+          "avg": 0.87,
+          "pf": 0.75
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_smart": {
+      "n": 0,
+      "wr": null,
+      "avg": null,
+      "pf": null,
+      "desc": "智能资金闸 smart_money_filter(minScore)",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "CRASH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BEARISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        }
+      }
+    },
+    "no_vp": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "量价因子 volume_price_factor",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_boost": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "板块加权 sector_boost",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_bounce": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "跌后反弹 bounce_reversal",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_idiom": {
+      "n": 0,
+      "wr": null,
+      "avg": null,
+      "pf": null,
+      "desc": "K线口诀 kline_idiom",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "CRASH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BEARISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        }
+      }
+    },
+    "no_ancestral": {
+      "n": 0,
+      "wr": null,
+      "avg": null,
+      "pf": null,
+      "desc": "大A祖训 ancestral_rules",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "CRASH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BEARISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        }
+      }
+    },
+    "no_direction": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "方向剔除 direction_label",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_rotpen": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "板块轮动惩罚 rotation_penalty",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_defensive": {
+      "n": 8,
+      "wr": 50.0,
+      "avg": -2.2,
+      "pf": 0.47,
+      "desc": "防守高息 defensive_dividend",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "CRASH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 2,
+          "wr": 50.0,
+          "avg": -0.71,
+          "pf": 0.6
+        }
+      }
+    },
+    "no_channel": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "通道织布机 channel_weave_filter",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_leader": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "龙头优先 leader_track",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_season": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "季节加成 seasonality_boost",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_passthru9": {
+      "n": 42,
+      "wr": 57.1,
+      "avg": 1.76,
+      "pf": 1.7,
+      "desc": "PC侧9个passthrough节点整段",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 24,
+          "wr": 54.2,
+          "avg": 1.6,
+          "pf": 2.9
+        },
+        "CRASH": {
+          "n": 6,
+          "wr": 100.0,
+          "avg": 9.83,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 6,
+          "wr": 50.0,
+          "avg": -2.7,
+          "pf": 0.45
+        },
+        "BEARISH": {
+          "n": 6,
+          "wr": 33.3,
+          "avg": -1.23,
+          "pf": 0.86
+        }
+      }
+    },
+    "no_softall": {
+      "n": 0,
+      "wr": null,
+      "avg": null,
+      "pf": null,
+      "desc": "全部软加权节点一起关",
+      "anchors": 21,
+      "by_state": {
+        "OSCILLATION": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "CRASH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BULLISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        },
+        "BEARISH": {
+          "n": 0,
+          "wr": null,
+          "avg": null,
+          "pf": null
+        }
+      }
+    }
+  },
+  "conclusion": {
+    "main": "n_strict(六项严选)是唯一明确负贡献：关掉后 top3/fwd20 n42→50、胜率57.1→62.0%、均收益+1.76→+2.73%、PF1.70→1.92，建议中线档改软模式（双端镜像+全窗口复验后再上）。",
+    "inert_9": "n_vp/n_boost/n_bounce/n_direction/n_rot_pen/n_channel_weave/n_leader/n_season + PC侧passthrough9：逐锚点选票差异0/21，PC回测链里不改候选排序；APK端是否生效需分别评估。",
+    "candidate_source": "n_defensive是本窗口候选主来源：关掉后n42→8、均收益-2.20%、PF0.47；n=8仅参考。",
+    "unsafe_drop": "no_smart/no_idiom/no_ancestral/no_softall 关掉后 n_season ValueError + n_smart TypeError → n=0，下游强依赖，真删必须重连边/改入参格式并双端同步。",
+    "dead_weight": "n_crossday(~20s/锚点,死端且signal_merge不读) + n_mf_cont(~4s,veto=false penalty=0) 全组统一关掉提速；空转判断来自源码审计+耗时日志，非消融A/B。",
+    "value_invest_gap": "成长型价值判据(PE/PB/PEG/ROE/净利增速)：APK端PE/PB/ROE真生效，PC回测端sector_relative_pe纯passthrough/financial_health缺快照/defensive走降级口径，PEG与净利增速两端都未进判据。",
+    "limits": "21锚点/top3 42笔；取样=n_smart候选而非终局orders，禁止与backtest_accuracy正确率横减；sh600486扬农化工无K线。",
+    "production_change": "本次不改生产XML（需双端镜像+全窗口复验），仅沉淀结论。",
+    "doc_section": "docs/量化统计与算法手册.md §140"
+  },
+  "full_window_revalidation": {
+    "window": {
+      "start": "2008-01-01",
+      "end": "2026-06-30",
+      "step": 4,
+      "anchors": 56
+    },
+    "data_hygiene": "fwd_ret 过滤 close<=0 与单日|涨跌|>21%（复权坏点，如 sh601288 2013 收0.004 产生+528%假收益）",
+    "results": {
+      "baseline_clean": {
+        "anchors": 56,
+        "metrics": {
+          "top1_f20": {
+            "n": 35,
+            "wr": 28.6,
+            "avg": 1.26,
+            "pf": 3.66
+          },
+          "top3_f20": {
+            "n": 103,
+            "wr": 39.8,
+            "avg": 1.17,
+            "pf": 2.11
+          },
+          "top3_f60": {
+            "n": 99,
+            "wr": 37.4,
+            "avg": 2.84,
+            "pf": 3.01
+          }
+        }
+      },
+      "no_strict_clean": {
+        "anchors": 56,
+        "metrics": {
+          "top1_f20": {
+            "n": 41,
+            "wr": 34.1,
+            "avg": 0.95,
+            "pf": 2.57
+          },
+          "top3_f20": {
+            "n": 117,
+            "wr": 41.9,
+            "avg": 3.4,
+            "pf": 2.98
+          },
+          "top3_f60": {
+            "n": 113,
+            "wr": 39.8,
+            "avg": 7.45,
+            "pf": 4.6
+          }
+        }
+      }
+    },
+    "verdict": "top3 全窗口确认 no_strict 改善：f20 PF2.11→2.98 胜率39.8→41.9；f60 PF3.01→4.60。top1 均收益/PF 微降，不做决策依据。"
+  },
+  "followups": {
+    "pf_improved": "是：短窗 top3 f20 PF1.70→1.92；f60 PF2.81→2.71 微降",
+    "nine_nodes_deletable": "否：4个PC透传但APK真实现（multi_period_hot/heat_score/crosstab_publish/sector_relative_pe），删=砍APK功能；5个PC缺数据空转（inst_tips/financial_health/news_strength/candle_pattern/news_guard，其中news_guard技术闸真生效）",
+    "defensive_effective": "是：baseline top1 18笔中12笔防守票 胜91.7% 均+5.33%，其余6笔 胜33.3% 均-4.19%；删后候选65→8 PF0.47",
+    "phase_drop_failure": "PHASE_DROP=透传上游不重连边；n_idiom/n_ancestral/n_smart 被下游按结构消费，透传后类型不匹配→ValueError/TypeError，n=0。是工具局限非节点必需证据。",
+    "two_nodes_deleted": "已从4个中线XML删除 n_crossday(无下游边,~20s) 与 n_mf_cont(veto=false penalty=0,~4s)，重连 n_channel_weave→n_newsguard；32→30节点无悬空边，_arch_map刷新，APK compileDebugKotlin 通过；回测选票与收益完全等价（top1 2.16%/72.2%, top3 1.76%/57.1%）。",
+    "strict_decision": {
+      "note": "当前 K 线库重跑；旧 *_clean 文件跑在 kline_store.json 21:48 刷新之前，已被 current 文件取代",
+      "current_baseline": {
+        "top3_f20": {
+          "n": 111,
+          "win": 33.3,
+          "avg": 1.01,
+          "pf": 2.88
+        },
+        "top3_f60": {
+          "n": 106,
+          "win": 34.0,
+          "avg": 1.99,
+          "pf": 3.17
+        }
+      },
+      "current_no_strict": {
+        "top3_f20": {
+          "n": 126,
+          "win": 35.7,
+          "avg": 3.1,
+          "pf": 4.08
+        },
+        "top3_f60": {
+          "n": 121,
+          "win": 36.4,
+          "avg": 6.08,
+          "pf": 4.77
+        }
+      },
+      "grid": {
+        "strict_relax_equals_baseline": true,
+        "minPassCount5_equals_baseline": true,
+        "files": [
+          "data/_mid_strict_relax.json",
+          "data/_mid_strict_pass5.json"
+        ]
+      },
+      "decision": "删除 n_strict（用户口径：没用就删除；无可用调参档位）",
+      "artifacts": [
+        "data/_mid_full_baseline_current.json",
+        "data/_mid_full_no_strict_current.json"
+      ]
+    },
+    "four_groups_deleted": {
+      "groups": [
+        "no_smart",
+        "no_idiom",
+        "no_ancestral",
+        "no_softall"
+      ],
+      "excluded_from_no_softall": [
+        "n_defensive"
+      ],
+      "deleted_nodes": [
+        "n_strict",
+        "n_smart",
+        "n_idiom",
+        "n_ancestral",
+        "n_vp",
+        "n_boost",
+        "n_bounce",
+        "n_direction",
+        "n_rot_pen",
+        "n_channel_weave",
+        "n_leader",
+        "n_season"
+      ],
+      "xml_files": [
+        "mid_term_bullish_pipeline.xml",
+        "mid_term_oscillation_pipeline.xml",
+        "mid_term_bearish_pipeline.xml",
+        "mid_term_pipeline.xml"
+      ],
+      "topology": "每文件 18 节点 / 16 边，无悬空边",
+      "rewire": [
+        "n_merge->n_base_guard->n_inst_tips->n_pe_peer",
+        "n_heat->{n_news_str,n_candle,n_newsguard}->n_finance->n_ai",
+        "n_defensive->n_merge 保留"
+      ],
+      "dual_end_sync": [
+        "PC _as_score_pairs_loose 兼容 list[str]",
+        "PC _ai_predict/_financial_health/_news_guard 兜底扩到 n_heat/n_defensive",
+        "APK AIPredictNode/FinancialHealthNode 同步补 heat_score/n_heat/defensive_dividend/n_defensive",
+        "compileDebugKotlin OK"
+      ],
+      "regression_non_paired": {
+        "cand_node": "n_ai",
+        "top3_f20": {
+          "n": 95,
+          "win": 28.4,
+          "avg": -0.12,
+          "pf": 2.4
+        },
+        "top3_f60": {
+          "n": 90,
+          "win": 31.1,
+          "avg": 1.1,
+          "pf": 2.98
+        },
+        "caveat": "样本节点从 n_smart 改为 n_ai，禁止与 n_smart 口径相减"
+      },
+      "artifact": "data/_mid_after_delete_full.json"
+    }
+  }
+}

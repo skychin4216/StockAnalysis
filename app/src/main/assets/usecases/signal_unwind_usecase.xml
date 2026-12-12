@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<usecase id="signal_unwind" name="signal-unwind" category="signal">
+  <description>holdings unwind signal</description>
+  <steps>
+    <pipeline ref="usecases/signal_unwind_pipeline.xml" name="signal_unwind_dag"/>
+  </steps>
+  <config/>
+</usecase>

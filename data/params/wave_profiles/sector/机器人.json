@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-机器人",
+  "sector": "机器人",
+  "n": 3,
+  "win": 54.8,
+  "pl": 1.28,
+  "avg": 2.33,
+  "avg_win": 11.99,
+  "avg_loss": 9.37,
+  "signals": 42,
+  "days": 17.5,
+  "params": {
+    "wave_disc_pct": 4.0,
+    "wave_first_atr": 2,
+    "wave_trail_atr": 1.5,
+    "wave_stop_atr": 1.5,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

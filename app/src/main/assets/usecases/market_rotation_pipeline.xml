@@ -30,6 +30,16 @@
     <Node id="n_market_direction" name="大盘方向研判" module="market_direction" />
     <!-- 4. 风格轮动判断（大盘环境 + 板块强弱 → 风格标签/建议周期/风险） -->
     <Node id="n_style_rotation" name="风格轮动判断" module="style_rotation" />
+    <!-- 5. 四指数归一化偏离检测（科创50/创业板 相对上证累计偏离 → 科技仓位倾斜信号） -->
+    <Node id="n_idx_dev" name="指数偏离检测" module="index_deviation">
+      <config>
+        <param name="base" value="sh000001" />
+        <param name="tech" value="sh000688,sz399006,sh000300" />
+        <param name="thrHot" value="10.0" />
+        <param name="thrCold" value="-8.0" />
+        <param name="slopeDays" value="20" />
+      </config>
+    </Node>
   </NodeList>
 
   <Links>
@@ -61,6 +71,12 @@
       <SourceNodeId>n_sector_strength</SourceNodeId>
       <SourcePortId>0</SourcePortId>
       <TargetNodeId>n_style_rotation</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>n_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>n_idx_dev</TargetNodeId>
       <TargetPortId>0</TargetPortId>
     </Link>
   </Links>

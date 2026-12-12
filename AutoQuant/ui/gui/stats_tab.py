@@ -1,0 +1,715 @@
+# -*- coding: utf-8 -*-
+"""统计与信号（2026-10-26 新增，exe 为主）
+
+三个子页，全部读 smalltools 落的文件 / 用 smalltools 跑，exe 只做展示：
+  ① 正确率基线：`data/backtest/accuracy/history.jsonl`（每次 usecase 回测一行，
+     三周期+基金 n/正确率/均收益/盈亏比/累计/回撤，并与上一次对比 Δ）
+  ② 低位大阳线：`data/big_yang_scan.json`（`big_yang_low_pos.py --scan` 的当日扫描：
+     涨≥7% + 量比<1.8 + pos60≤-15% = 历史胜率最高档）
+  ③ 中线选股回测：`data/stats/mid_select_bt.json`（`mid_select_bt.py` 的产物：
+     按大盘牛/震荡/熊/崩跌分组，对比五种中线选股思路的 f20 胜率与均收益）
+"""
+import json
+import os
+
+from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
+from PyQt5.QtGui import QColor, QFont
+from PyQt5.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QHeaderView, QLabel,
+                             QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
+                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from ui.gui import py_runner
+from util.code_name import resolve_name  # 2026-12-13 统一补名
+
+_UP = QColor("#C62828")
+_DN = QColor("#1B7A3D")
+
+
+def _num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+class StatsTab(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(4, 4, 4, 4)
+        self.inner = QTabWidget()
+        self.inner.addTab(self._build_bt(), "正确率基线")
+        self.inner.addTab(self._build_scan(), "低位大阳线")
+        self.inner.addTab(self._build_mid(), "中线选股回测")
+        self.inner.addTab(self._build_signal_eff(), "策略信号效率")
+        self.inner.addTab(self._build_qmt_pos(), "QMT持仓统计")
+        lay.addWidget(self.inner)
+        self.st_dir = py_runner.smalltools_dir()
+        self.py = py_runner.python_exe()
+        self.data = py_runner.data_dir()
+        self.reload_bt()
+        self.reload_scan()
+        self.reload_mid()
+        self.reload_signal_eff()
+        self.reload_qmt_pos()
+
+    # ══════════════════════ 子页1：正确率基线 ══════════════════════
+    def _build_bt(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+
+        top = QHBoxLayout()
+        self.bt_status = QLabel("读 data/backtest/accuracy/history.jsonl")
+        self.bt_status.setStyleSheet("color:#666;")
+        top.addWidget(self.bt_status, 1)
+        self.bt_reload = QPushButton("重载")
+        self.bt_reload.clicked.connect(self.reload_bt)
+        top.addWidget(self.bt_reload)
+        self.bt_run = QPushButton("▶ 跑一次回测（2020→今 / step=2）")
+        self.bt_run.clicked.connect(self.run_bt)
+        top.addWidget(self.bt_run)
+        v.addLayout(top)
+
+        # 2026-12-13：三周期+基金「最新基线摘要」——history.jsonl 流水表看趋势，
+        # 这里一眼看清当前基线（用户要「回溯数据显示到 exe 上」）。
+        s = QHBoxLayout()
+        s.addWidget(QLabel("最新基线"))
+        self.bt_summary = QTableWidget(0, 8)
+        self.bt_summary.setHorizontalHeaderLabels(
+            ["类型", "n", "正确率", "均收益", "盈亏比", "累计", "回撤", "均持日"])
+        self.bt_summary.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.bt_summary.setMaximumHeight(110)
+        s.addWidget(self.bt_summary, 1)
+        v.addLayout(s)
+
+        self.bt_table = QTableWidget(0, 11)
+        self.bt_table.setHorizontalHeaderLabels(
+            ["时间", "来源", "窗口", "类型", "n", "正确率", "Δ上次",
+             "均收益", "盈亏比", "累计", "回撤"])
+        self.bt_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.bt_table.horizontalHeader().setStretchLastSection(True)
+        v.addWidget(self.bt_table, 3)
+
+        # 持仓天数分布（holding_days_*.json）——折叠区，不占首屏
+        try:
+            from PyQt5.QtWidgets import QToolButton
+            self.hd_toggle = QToolButton()
+            self.hd_toggle.setText("▸ 持仓天数分布 / 离场原因")
+            self.hd_toggle.setCheckable(True)
+            self.hd_toggle.setStyleSheet("border:none; color:#555; text-align:left;")
+            v.addWidget(self.hd_toggle)
+            self.hd_panel = QWidget()
+            hd = QVBoxLayout(self.hd_panel)
+            hd.setContentsMargins(0, 0, 0, 0)
+            self.hd_table = QTableWidget(0, 7)
+            self.hd_table.setHorizontalHeaderLabels(
+                ["类型", "n", "均持日", "中位", "P90", "最长", "离场原因"])
+            self.hd_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+            hd.addWidget(self.hd_table)
+            self.hd_toggle.toggled.connect(self.hd_panel.setVisible)
+            self.hd_panel.setVisible(False)
+            v.addWidget(self.hd_panel)
+        except Exception:
+            self.hd_panel = None
+
+        self.bt_log = QPlainTextEdit()
+        f = QFont("Consolas")
+        f.setPointSize(9)
+        self.bt_log.setFont(f)
+        self.bt_log.setReadOnly(True)
+        self.bt_log.setMaximumBlockCount(2000)
+        self.bt_log.setPlaceholderText("跑回测时的输出会显示在这里（约 25~40 分钟，可后台跑）")
+        v.addWidget(self.bt_log, 1)
+        self.bt_proc = None
+        return w
+
+    def reload_bt(self):
+        path = os.path.join(self.data or "", "backtest", "accuracy", "history.jsonl")
+        if not os.path.isfile(path):
+            self.bt_status.setText("未找到 %s（先跑 usecase_bt_accuracy.py）" % path)
+            return
+        entries = []
+        try:
+            with open(path, encoding="utf-8") as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if ln:
+                        entries.append(json.loads(ln))
+        except Exception as e:  # noqa: BLE001
+            self.bt_status.setText("解析失败: %r" % (e,))
+            return
+
+        # 每个类型上一次的 wr（按时间顺序扫，用于算 Δ）
+        prev_wr = {}
+        rows = []
+        for e in entries:
+            win = e.get("window") or {}
+            wintxt = "%s→%s step=%s" % (win.get("start"), win.get("end"), win.get("step"))
+            for t, s in (e.get("types") or {}).items():
+                if not s or not s.get("n"):
+                    continue
+                wr = s.get("wr")
+                delta = None
+                if wr is not None and t in prev_wr and prev_wr[t] is not None:
+                    delta = wr - prev_wr[t]
+                if wr is not None:
+                    prev_wr[t] = wr
+                rows.append((e.get("ts", "")[:16], e.get("source") or "usecase", wintxt, t,
+                             s.get("n"), wr, delta, s.get("avg"), s.get("pf"),
+                             s.get("cum"), s.get("mdd")))
+        self.bt_table.setRowCount(0)
+        for r in rows:
+            i = self.bt_table.rowCount()
+            self.bt_table.insertRow(i)
+            for c, v in enumerate(r):
+                txt = "" if v is None else (("%+.1fpp" % v) if c == 6 else str(v))
+                it = QTableWidgetItem(txt)
+                it.setTextAlignment(Qt.AlignCenter)
+                if c in (5, 6, 7, 9):
+                    x = _num(v)
+                    if x is not None:
+                        it.setForeground(_UP if x > 0 else (_DN if x < 0 else QColor("#333")))
+                if c == 1 and str(v) != "usecase":
+                    it.setForeground(QColor("#888"))
+                self.bt_table.setItem(i, c, it)
+        # 2026-12-13：读 latest.json 填「最新基线摘要」（三周期 + 基金）
+        latest = {}
+        lp = os.path.join(self.data or "", "backtest", "accuracy", "latest.json")
+        if os.path.isfile(lp):
+            try:
+                with open(lp, encoding="utf-8") as f:
+                    latest = json.load(f) or {}
+            except Exception:
+                latest = {}
+        self.bt_summary.setRowCount(0)
+        for t, s in (latest.get("types") or {}).items():
+            if not isinstance(s, dict):
+                continue
+            i = self.bt_summary.rowCount()
+            self.bt_summary.insertRow(i)
+            vals = [t, s.get("n"), s.get("wr"), s.get("avg"), s.get("pf"),
+                    s.get("cum"), s.get("mdd"), s.get("avg_days")]
+            for c, val in enumerate(vals):
+                txt = "" if val is None else str(val)
+                it = QTableWidgetItem(txt)
+                it.setTextAlignment(Qt.AlignCenter)
+                if c in (2, 3, 5, 6):
+                    x = _num(val)
+                    if x is not None:
+                        it.setForeground(_UP if x > 0 else (_DN if x < 0 else QColor("#333")))
+                self.bt_summary.setItem(i, c, it)
+        # 持仓天数（最新一份 holding_days_*.json）
+        if getattr(self, "hd_table", None) is not None:
+            self.hd_table.setRowCount(0)
+            acc = os.path.join(self.data or "", "backtest", "accuracy")
+            hds = sorted([x for x in os.listdir(acc) if x.startswith("holding_days_")
+                          and x.endswith(".json")]) if os.path.isdir(acc) else []
+            if hds:
+                try:
+                    hd_doc = json.load(open(os.path.join(acc, hds[-1]), encoding="utf-8"))
+                    for t, s in (hd_doc.get("by_type") or {}).items():
+                        i = self.hd_table.rowCount()
+                        self.hd_table.insertRow(i)
+                        reasons = s.get("reasons") or {}
+                        why = ", ".join("%s:%s" % (k, v) for k, v in
+                                        sorted(reasons.items(), key=lambda kv: -kv[1])[:3])
+                        vals = [t, s.get("n"), s.get("avg"), s.get("median"),
+                                s.get("p90"), s.get("max"), why]
+                        for c, val in enumerate(vals):
+                            self.hd_table.setItem(i, c, QTableWidgetItem(
+                                "" if val is None else str(val)))
+                except Exception:
+                    pass
+
+        last = entries[-1] if entries else {}
+        self.bt_status.setText("共 %d 次回测记录 · 最近 %s（%s）· 引擎 %s"
+                               % (len(entries), (last.get("ts") or "")[:16],
+                                  last.get("source") or "usecase", last.get("engine_fp")))
+        if len(entries) > 1 and entries[-2].get("window") != last.get("window"):
+            self.bt_status.setText(self.bt_status.text() +
+                                   "  窗口/口径与上次不同，Δ 只看方向")
+
+    def run_bt(self):
+        if not self.st_dir or not self.py:
+            self.bt_status.setText("需要 smalltools 目录 + python 解释器")
+            return
+        script = os.path.join(self.st_dir, "bt/usecase_bt_accuracy.py")
+        self.bt_log.clear()
+        self.bt_status.setText("⏳ 回测中（41 个锚点，约 25~40 分钟）…")
+        self.bt_proc = QProcess(self)
+        self.bt_proc.setWorkingDirectory(self.st_dir)
+        self.bt_proc.setProcessChannelMode(QProcess.MergedChannels)
+        py_runner.hide_qprocess_window(self.bt_proc)
+        _penv = QProcessEnvironment.systemEnvironment()
+        for k, v in py_runner.make_env().items():
+            _penv.insert(k, v)
+        self.bt_proc.setProcessEnvironment(_penv)
+        self.bt_proc.readyReadStandardOutput.connect(self._bt_out)
+        self.bt_proc.finished.connect(lambda c, s: (self.bt_status.setText(
+            "回测结束 exit=%s" % c), self.reload_bt()))
+        self.bt_proc.start(self.py, [script, "--start", "2020-01-01", "--step", "2"])
+
+    def _bt_out(self):
+        raw = bytes(self.bt_proc.readAllStandardOutput()).decode("utf-8", "replace")
+        for line in raw.splitlines():
+            if line.strip():
+                self.bt_log.appendPlainText(line.rstrip())
+        self.bt_log.verticalScrollBar().setValue(self.bt_log.verticalScrollBar().maximum())
+
+    # ══════════════════════ 子页2：低位大阳线扫描 ══════════════════════
+    def _build_scan(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+
+        top = QHBoxLayout()
+        top.addWidget(QLabel("涨幅≥"))
+        self.sp_pct = QDoubleSpinBox()
+        self.sp_pct.setRange(3, 20)
+        self.sp_pct.setValue(7.0)
+        self.sp_pct.setSuffix(" %")
+        top.addWidget(self.sp_pct)
+        top.addWidget(QLabel("量比<"))
+        self.sp_vr = QDoubleSpinBox()
+        self.sp_vr.setRange(0.5, 5.0)
+        self.sp_vr.setSingleStep(0.1)
+        self.sp_vr.setValue(1.8)
+        top.addWidget(self.sp_vr)
+        top.addWidget(QLabel("距60日高≤"))
+        self.sp_pos = QDoubleSpinBox()
+        self.sp_pos.setRange(-80, 0)
+        self.sp_pos.setValue(-15)
+        self.sp_pos.setSuffix(" %")
+        top.addWidget(self.sp_pos)
+        self.scan_btn = QPushButton("🔍 扫描当日")
+        self.scan_btn.clicked.connect(self.run_scan)
+        top.addWidget(self.scan_btn)
+        top.addStretch(1)
+        self.scan_reload = QPushButton("重载结果")
+        self.scan_reload.clicked.connect(self.reload_scan)
+        top.addWidget(self.scan_reload)
+        v.addLayout(top)
+
+        self.scan_status = QLabel("历史口径：低位(≤-15%)+缩量+非涨停 f5 涨率 57.8%；"
+                                 "深跌(≤-30%) 60.6%、盈亏比 1.79；放量≥1.8 降到 49%")
+        self.scan_status.setStyleSheet("color:#666;")
+        v.addWidget(self.scan_status)
+
+        self.scan_table = QTableWidget(0, 8)
+        self.scan_table.setHorizontalHeaderLabels(
+            ["代码", "名称", "涨幅", "量比", "距60高", "距250高", "振幅", "备注"])
+        self.scan_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        v.addWidget(self.scan_table, 1)
+        self.scan_proc = None
+        return w
+
+    def run_scan(self):
+        if not self.st_dir or not self.py:
+            self.scan_status.setText("需要 smalltools 目录 + python 解释器")
+            return
+        script = os.path.join(self.st_dir, "select/big_yang_low_pos.py")
+        self.scan_status.setText("⏳ 扫描中（加载 kline_store 约 20s）…")
+        self.scan_proc = QProcess(self)
+        self.scan_proc.setWorkingDirectory(self.st_dir)
+        self.scan_proc.setProcessChannelMode(QProcess.MergedChannels)
+        py_runner.hide_qprocess_window(self.scan_proc)
+        _penv = QProcessEnvironment.systemEnvironment()
+        for k, v in py_runner.make_env().items():
+            _penv.insert(k, v)
+        self.scan_proc.setProcessEnvironment(_penv)
+        self.scan_proc.finished.connect(lambda c, s: self.reload_scan())
+        self.scan_proc.start(self.py, [script, "--scan",
+                                       "--min-pct", str(self.sp_pct.value()),
+                                       "--max-vr", str(self.sp_vr.value()),
+                                       "--max-pos", str(self.sp_pos.value())])
+
+    def reload_scan(self):
+        path = os.path.join(self.data or "", "big_yang_scan.json")
+        if not os.path.isfile(path):
+            self.scan_status.setText("未找到 %s（点「🔍 扫描当日」）" % path)
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                obj = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            self.scan_status.setText("解析失败: %r" % (e,))
+            return
+        rows = obj.get("rows") or []
+        p = obj.get("params") or {}
+        self.scan_table.setRowCount(0)
+        for r in rows:
+            deep = (r.get("dd250") or 0) <= -30
+            note = "深跌档(60.6%)" if deep else "低位档(57.8%)"
+            vals = [r.get("code"), r.get("name"), "%.2f%%" % (r.get("pct") or 0),
+                    "%.2f" % (r.get("vr") or 0), "%.1f%%" % (r.get("pos60") or 0),
+                    "%.1f%%" % (r.get("dd250") or 0), "%.2f%%" % (r.get("amp") or 0), note]
+            i = self.scan_table.rowCount()
+            self.scan_table.insertRow(i)
+            for c, v in enumerate(vals):
+                it = QTableWidgetItem("" if v is None else str(v))
+                it.setTextAlignment(Qt.AlignCenter)
+                if c == 2:
+                    it.setForeground(_UP)
+                if c == 7 and "深跌" in str(v):
+                    it.setForeground(QColor("#E53935"))
+                self.scan_table.setItem(i, c, it)
+        self.scan_status.setText(
+            "锚点 %s · 命中 %d 只 · 参数 涨≥%.0f%% / 量比<%.1f / pos60≤%.0f%%"
+            % (obj.get("asof"), len(rows), p.get("min_pct") or 0,
+               p.get("max_vr") or 0, p.get("max_pos") or 0))
+
+    # ══════════════════ 子页3：中线选股回测 ══════════════════
+    _STATE_CN = {"BULLISH": "牛市", "OSCILLATION": "震荡",
+                 "BEARISH": "熊市", "CRASH": "崩跌"}
+
+    def _build_mid(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+
+        top = QHBoxLayout()
+        self.mid_status = QLabel("读 data/stats/mid_select_bt.json")
+        self.mid_status.setStyleSheet("color:#666;")
+        top.addWidget(self.mid_status, 1)
+        top.addWidget(QLabel("步长"))
+        self.mid_step = QSpinBox()
+        self.mid_step.setRange(1, 12)
+        self.mid_step.setValue(4)
+        self.mid_step.setSuffix(" 月")
+        top.addWidget(self.mid_step)
+        top.addWidget(QLabel("每种思路取"))
+        self.mid_k = QSpinBox()
+        self.mid_k.setRange(1, 10)
+        self.mid_k.setValue(3)
+        self.mid_k.setSuffix(" 只")
+        top.addWidget(self.mid_k)
+        self.mid_run = QPushButton("▶ 跑回测（2008→今）")
+        self.mid_run.clicked.connect(self.run_mid)
+        top.addWidget(self.mid_run)
+        self.mid_reload = QPushButton("重载")
+        self.mid_reload.clicked.connect(self.reload_mid)
+        top.addWidget(self.mid_reload)
+        v.addLayout(top)
+
+        self.mid_note = QLabel(
+            "口径：候选级 收盘→收盘 f5/f20/f60，每锚点只跑一次 DAG 再重算五种思路；"
+            "持仓窗口含脏 K 线的样本整笔剔除。不可与 §140.12「次开买入+做T」逐笔口径横减。")
+        self.mid_note.setStyleSheet("color:#888;")
+        self.mid_note.setWordWrap(True)
+        v.addWidget(self.mid_note)
+
+        v.addWidget(QLabel("① 五种思路总表（f20 为主口径）"))
+        self.mid_table = QTableWidget(0, 8)
+        self.mid_table.setHorizontalHeaderLabels(
+            ["思路", "说明", "n", "f20 胜率", "f20 均收益", "f20 盈亏比",
+             "f5 均收益", "f60 均收益"])
+        self.mid_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.mid_table.horizontalHeader().setStretchLastSection(True)
+        v.addWidget(self.mid_table, 2)
+
+        v.addWidget(QLabel("② 按行情状态分组（牛市/震荡/熊市/崩跌 × 五种思路）"))
+        self.mid_state_table = QTableWidget(0, 6)
+        self.mid_state_table.setHorizontalHeaderLabels(
+            ["行情", "思路", "n", "胜率", "均收益", "盈亏比"])
+        self.mid_state_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        v.addWidget(self.mid_state_table, 3)
+
+        self.mid_log = QPlainTextEdit()
+        f = QFont("Consolas")
+        f.setPointSize(9)
+        self.mid_log.setFont(f)
+        self.mid_log.setReadOnly(True)
+        self.mid_log.setMaximumBlockCount(2000)
+        self.mid_log.setPlaceholderText("跑回测时的输出会显示在这里（每锚点要跑完整 DAG + 联网取数，"
+                                        "全量很慢；建议缩步长或后台跑）")
+        v.addWidget(self.mid_log, 1)
+        self.mid_proc = None
+        return w
+
+    def run_mid(self):
+        if not self.st_dir or not self.py:
+            self.mid_status.setText("需要 smalltools 目录 + python 解释器")
+            return
+        script = os.path.join(self.st_dir, "term/mid_select_bt.py")
+        self.mid_log.clear()
+        self.mid_status.setText("⏳ 回测中（step=%d 月 / 每种思路取 %d 只）…"
+                                % (self.mid_step.value(), self.mid_k.value()))
+        self.mid_proc = QProcess(self)
+        self.mid_proc.setWorkingDirectory(self.st_dir)
+        self.mid_proc.setProcessChannelMode(QProcess.MergedChannels)
+        py_runner.hide_qprocess_window(self.mid_proc)
+        _penv = QProcessEnvironment.systemEnvironment()
+        for k, v in py_runner.make_env().items():
+            _penv.insert(k, v)
+        self.mid_proc.setProcessEnvironment(_penv)
+        self.mid_proc.readyReadStandardOutput.connect(self._mid_out)
+        self.mid_proc.finished.connect(lambda c, s: (self.mid_status.setText(
+            "回测结束 exit=%s" % c), self.reload_mid()))
+        self.mid_proc.start(self.py, [script,
+                                      "--start", "2008-01-01",
+                                      "--step", str(self.mid_step.value()),
+                                      "--k", str(self.mid_k.value())])
+
+    def _mid_out(self):
+        raw = bytes(self.mid_proc.readAllStandardOutput()).decode("utf-8", "replace")
+        for line in raw.splitlines():
+            if line.strip():
+                self.mid_log.appendPlainText(line.rstrip())
+        self.mid_log.verticalScrollBar().setValue(self.mid_log.verticalScrollBar().maximum())
+
+    def reload_mid(self):
+        path = os.path.join(self.data or "", "_stats", "mid_select_bt.json")
+        if not os.path.isfile(path):
+            self.mid_status.setText("未找到 %s（点「▶ 跑回测」）" % path)
+            self.mid_table.setRowCount(0)
+            self.mid_state_table.setRowCount(0)
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                obj = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            self.mid_status.setText("解析失败: %r" % (e,))
+            return
+        arms = obj.get("arms") or {}
+        by_state = obj.get("by_state") or {}
+
+        def _cell(txt, val=None, center=True):
+            it = QTableWidgetItem("" if txt is None else str(txt))
+            if center:
+                it.setTextAlignment(Qt.AlignCenter)
+            if val is not None:
+                it.setForeground(_UP if val > 0 else (_DN if val < 0 else QColor("#333")))
+            return it
+
+        # ① 总表
+        self.mid_table.setRowCount(0)
+        order = sorted(arms.keys())
+        for arm in order:
+            st = (arms[arm].get("stat") or {})
+            s5, s20, s60 = st.get("f5") or {}, st.get("f20") or {}, st.get("f60") or {}
+            i = self.mid_table.rowCount()
+            self.mid_table.insertRow(i)
+            self.mid_table.setItem(i, 0, _cell(arm, None, False))
+            self.mid_table.setItem(i, 1, _cell(arms[arm].get("desc") or "", None, False))
+            self.mid_table.setItem(i, 2, _cell(s20.get("n") or 0))
+            self.mid_table.setItem(i, 3, _cell("%.1f%%" % ((s20.get("win") or 0) * 100),
+                                               (s20.get("win") or 0) - 0.5))
+            self.mid_table.setItem(i, 4, _cell("%+.2f%%" % (s20.get("avg") or 0),
+                                               s20.get("avg") or 0))
+            self.mid_table.setItem(i, 5, _cell("%.2f" % (s20.get("pf") or 0),
+                                               (s20.get("pf") or 0) - 1))
+            self.mid_table.setItem(i, 6, _cell("%+.2f%%" % (s5.get("avg") or 0),
+                                               s5.get("avg") or 0))
+            self.mid_table.setItem(i, 7, _cell("%+.2f%%" % (s60.get("avg") or 0),
+                                               s60.get("avg") or 0))
+
+        # ② 分状态表
+        self.mid_state_table.setRowCount(0)
+        for state in ("BULLISH", "OSCILLATION", "BEARISH", "CRASH"):
+            sub = by_state.get(state) or {}
+            for arm in order:
+                s = sub.get(arm)
+                if not s or not s.get("n"):
+                    continue
+                i = self.mid_state_table.rowCount()
+                self.mid_state_table.insertRow(i)
+                self.mid_state_table.setItem(i, 0, _cell(self._STATE_CN.get(state, state)))
+                self.mid_state_table.setItem(i, 1, _cell(arm))
+                self.mid_state_table.setItem(i, 2, _cell(s.get("n")))
+                self.mid_state_table.setItem(i, 3, _cell("%.1f%%" % ((s.get("win") or 0) * 100),
+                                                        (s.get("win") or 0) - 0.5))
+                self.mid_state_table.setItem(i, 4, _cell("%+.2f%%" % (s.get("avg") or 0),
+                                                        s.get("avg") or 0))
+                self.mid_state_table.setItem(i, 5, _cell("%.2f" % (s.get("pf") or 0),
+                                                        (s.get("pf") or 0) - 1))
+
+        self.mid_status.setText(
+            "产物 data/stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s"
+            % (obj.get("anchors") or 0, obj.get("k") or 0,
+               "含分状态汇总" if by_state else "旧产物无分状态（点「▶ 跑回测」重出）"))
+
+    # ══════════════════════ 子页4：策略信号效率（2026-12-07 用户需求） ══════════════════════
+    def _build_signal_eff(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+        top = QHBoxLayout()
+        self.se_status = QLabel("读 data/stats/pick_accuracy_real.json")
+        self.se_status.setStyleSheet("color:#666;")
+        top.addWidget(self.se_status, 1)
+        self.se_reload = QPushButton("重载")
+        self.se_reload.clicked.connect(self.reload_signal_eff)
+        top.addWidget(self.se_reload)
+        self.se_run = QPushButton("▶ 重新计算（实际推送票）")
+        self.se_run.clicked.connect(self.run_signal_eff)
+        top.addWidget(self.se_run)
+        v.addLayout(top)
+        self.se_table = QTableWidget(0, 6)
+        self.se_table.setHorizontalHeaderLabels(
+            ["周期", "n", "合格率%", "胜率%", "盈亏比", "均值%"])
+        self.se_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        v.addWidget(self.se_table, 3)
+        self.se_month = QTableWidget(0, 6)
+        self.se_month.setHorizontalHeaderLabels(
+            ["周期", "月份", "n", "合格率%", "盈亏比", "均值%"])
+        self.se_month.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        v.addWidget(self.se_month, 2)
+        self.se_log = QPlainTextEdit()
+        _f = QFont("Consolas")
+        _f.setPointSize(9)
+        self.se_log.setFont(_f)
+        self.se_log.setReadOnly(True)
+        self.se_log.setMaximumBlockCount(2000)
+        self.se_log.setPlaceholderText("重新计算的输出会显示在这里")
+        v.addWidget(self.se_log, 1)
+        self.se_proc = None
+        return w
+
+    def _se_cell(self, val, pct=False):
+        if val is None:
+            return QTableWidgetItem("")
+        if isinstance(val, float) and pct:
+            it = QTableWidgetItem("%+.2f" % val)
+            it.setForeground(_UP if val > 0 else (_DN if val < 0 else QColor("#333")))
+            return it
+        return QTableWidgetItem(str(val))
+
+    def reload_signal_eff(self):
+        path = os.path.join(self.data or "", "stats", "pick_accuracy_real.json")
+        if not os.path.isfile(path):
+            self.se_status.setText("未找到 %s（点「▶ 重新计算」生成）" % path)
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f) or {}
+        except Exception as e:  # noqa: BLE001
+            self.se_status.setText("解析失败: %r" % (e,))
+            return
+        p = d.get("pushed") or {}
+        win = d.get("window") or {}
+        self.se_status.setText(
+            "生成 %s｜窗口 %s ~ %s｜去重 %s 只｜口径 %s"
+            % (d.get("generated_at"), win.get("start"), win.get("end"),
+               p.get("unique_picks"), d.get("caliber")))
+        rows = []
+        for k, s in sorted((p.get("by_horizon") or {}).items()):
+            rows.append((k, s.get("n"), s.get("qual%"), s.get("win%"),
+                         s.get("pl"), s.get("avg")))
+        # 2026-12-07 用户口径：D+1~D+5 区间最高/最低（不只看持有期末尾）
+        sp = p.get("span_d1_d5") or {}
+        if sp:
+            rows.append(("D+1~5最高", sp.get("n"),
+                         "≥1%%:%.1f" % (sp.get("hi_ge1") or 0),
+                         "≥3%%:%.1f" % (sp.get("hi_ge3") or 0),
+                         None, sp.get("hi_avg")))
+            rows.append(("D+1~5最低", sp.get("n"),
+                         "≤-3%%:%.1f" % (sp.get("lo_le_m3") or 0),
+                         "≤-5%%:%.1f" % (sp.get("lo_le_m5") or 0),
+                         None, sp.get("lo_avg")))
+        at = d.get("apk_orders") or {}
+        for k, s in sorted((at.get("by_horizon") or {}).items()):
+            rows.append(("APK " + k, s.get("n"), s.get("qual%"), s.get("win%"),
+                         s.get("pl"), s.get("avg")))
+        self.se_table.setRowCount(len(rows))
+        for r, tup in enumerate(rows):
+            for c, val in enumerate(tup):
+                self.se_table.setItem(r, c, self._se_cell(val, pct=(c == 5)))
+        mrows = []
+        for h in ("D+3", "D+5"):
+            for mon, s in sorted(((p.get("by_month") or {}).get(h) or {}).items()):
+                mrows.append((h, mon, s.get("n"), s.get("qual%"), s.get("pl"), s.get("avg")))
+        self.se_month.setRowCount(len(mrows))
+        for r, tup in enumerate(mrows):
+            for c, val in enumerate(tup):
+                self.se_month.setItem(r, c, self._se_cell(val, pct=(c == 5)))
+
+    def run_signal_eff(self):
+        if getattr(self, "se_proc", None) and self.se_proc.state() != QProcess.NotRunning:
+            self.se_log.appendPlainText("已有计算在跑，等它结束")
+            return
+        script = os.path.join(self.st_dir or "", "pick", "pick_accuracy_real.py")
+        self.se_proc = QProcess(self)
+        self.se_proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.se_proc.readyReadStandardOutput.connect(
+            lambda: self.se_log.appendPlainText(
+                bytes(self.se_proc.readAllStandardOutput()).decode("utf-8", "replace").strip()))
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert("PYTHONIOENCODING", "utf-8")
+        self.se_proc.setProcessEnvironment(env)
+        self.se_proc.finished.connect(self.reload_signal_eff)
+        self.se_proc.start(self.py or "python", [script])
+        self.se_status.setText("正在计算实际推送票的合格率/盈亏比…")
+
+    # ══════════════════════ 子页5：QMT 持仓统计（2026-12-07 用户需求） ══════════════════════
+    def _build_qmt_pos(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(4, 4, 4, 4)
+        top = QHBoxLayout()
+        self.qm_status = QLabel("读 data/_holdings.json（含 QMT 真实持仓）")
+        self.qm_status.setStyleSheet("color:#666;")
+        top.addWidget(self.qm_status, 1)
+        self.qm_reload = QPushButton("重载")
+        self.qm_reload.clicked.connect(self.reload_qmt_pos)
+        top.addWidget(self.qm_reload)
+        v.addLayout(top)
+        self.qm_table = QTableWidget(0, 9)
+        self.qm_table.setHorizontalHeaderLabels(
+            ["代码", "名称", "账户", "数量", "可用", "可用口径", "成本", "成本缺失", "备注"])
+        self.qm_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.qm_table.horizontalHeader().setStretchLastSection(True)
+        v.addWidget(self.qm_table, 3)
+        self.qm_log = QPlainTextEdit()
+        _f2 = QFont("Consolas")
+        _f2.setPointSize(9)
+        self.qm_log.setFont(_f2)
+        self.qm_log.setReadOnly(True)
+        self.qm_log.setMaximumBlockCount(2000)
+        self.qm_log.setPlaceholderText("按 code 去重的组合汇总；同码多账户在这里核对")
+        v.addWidget(self.qm_log, 2)
+        return w
+
+    def reload_qmt_pos(self):
+        hp = os.path.join(self.data or "", "_holdings.json")
+        try:
+            with open(hp, encoding="utf-8") as f:
+                arr = json.load(f) or []
+        except Exception as e:  # noqa: BLE001
+            self.qm_status.setText("读持仓失败: %r" % (e,))
+            return
+        if not isinstance(arr, list):
+            arr = []
+        cnt = {}
+        for h in arr:
+            c6 = str(h.get("code") or "")[-6:]
+            cnt[c6] = cnt.get(c6, 0) + 1
+        self.qm_table.setRowCount(len(arr))
+        total, miss = {}, 0
+        for i, h in enumerate(arr):
+            c6 = str(h.get("code") or "")[-6:]
+            qty = int(h.get("qty") or 0)
+            cost = h.get("cost") or h.get("avg") or 0
+            can = int(h.get("can_use") or 0)
+            mode = h.get("available_mode") or ("T+0" if h.get("t0_ready") else "T+1")
+            total[c6] = total.get(c6, 0) + qty
+            if not cost:
+                miss += 1
+            note = "多账户持有" if cnt.get(c6, 0) > 1 else ""
+            vals = [c6, resolve_name(c6, fallback=h.get("name")), h.get("account") or "", qty, can, mode,
+                    ("%.3f" % cost) if cost else "—",
+                    "是" if (h.get("cost_missing") or not cost) else "否", note]
+            for c, val in enumerate(vals):
+                it = QTableWidgetItem(str(val))
+                if c in (3, 4):
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                self.qm_table.setItem(i, c, it)
+        dup = [c for c, n in cnt.items() if n > 1]
+        self.qm_status.setText(
+            "持仓 %d 行｜去重后 %d 只｜成本缺失 %d 行｜同码多账户 %d 个%s"
+            % (len(arr), len(total), miss, len(dup),
+               ("（" + "、".join(dup[:6]) + "）") if dup else ""))
+        self.qm_log.setPlainText(
+            "组合汇总（按 code 去重合计，避免跨账户重复计算）：\n"
+            + "\n".join("%s 合计 %d 股" % (c, q) for c, q in sorted(total.items()))
+            + ("\n\n⚠ 成本缺失行盈亏按「不可用」处理，不是 0。" if miss else ""))

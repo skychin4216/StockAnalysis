@@ -1,0 +1,468 @@
+{
+  "baseline": {
+    "A_三轨止盈": {
+      "fwd5": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.88,
+        "payoff": 1.396,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.82,
+        "mdd_worst5pct": -10.49
+      },
+      "fwd10": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.88,
+        "payoff": 1.396,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.82,
+        "mdd_worst5pct": -10.49
+      },
+      "fwd20": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.88,
+        "payoff": 1.396,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.82,
+        "mdd_worst5pct": -10.49
+      },
+      "fwd60": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.88,
+        "payoff": 1.396,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.82,
+        "mdd_worst5pct": -10.49
+      }
+    }
+  },
+  "variants": {
+    "B_五维分档": {
+      "fwd5": {
+        "n": 169752,
+        "mean": 0.474,
+        "win": 49.2,
+        "payoff": 1.369,
+        "mdd_median": -1.82,
+        "mdd_mean": -2.55,
+        "mdd_worst5pct": -7.36
+      },
+      "fwd10": {
+        "n": 169752,
+        "mean": 0.671,
+        "win": 49.46,
+        "payoff": 1.383,
+        "mdd_median": -3.1,
+        "mdd_mean": -3.81,
+        "mdd_worst5pct": -9.19
+      },
+      "fwd20": {
+        "n": 169752,
+        "mean": 1.052,
+        "win": 47.6,
+        "payoff": 1.607,
+        "mdd_median": -4.41,
+        "mdd_mean": -5.13,
+        "mdd_worst5pct": -11.05
+      },
+      "fwd60": {
+        "n": 169752,
+        "mean": 2.062,
+        "win": 46.8,
+        "payoff": 1.942,
+        "mdd_median": -6.69,
+        "mdd_mean": -7.51,
+        "mdd_worst5pct": -15.09
+      }
+    },
+    "C_硬信号only": {
+      "fwd5": {
+        "n": 169752,
+        "mean": 0.81,
+        "win": 48.66,
+        "payoff": 1.432,
+        "mdd_median": -2.85,
+        "mdd_mean": -3.96,
+        "mdd_worst5pct": -11.4
+      },
+      "fwd10": {
+        "n": 169752,
+        "mean": 1.111,
+        "win": 49.19,
+        "payoff": 1.41,
+        "mdd_median": -4.93,
+        "mdd_mean": -6.07,
+        "mdd_worst5pct": -14.57
+      },
+      "fwd20": {
+        "n": 169752,
+        "mean": 1.761,
+        "win": 47.03,
+        "payoff": 1.655,
+        "mdd_median": -7.21,
+        "mdd_mean": -8.32,
+        "mdd_worst5pct": -17.81
+      },
+      "fwd60": {
+        "n": 169752,
+        "mean": 3.516,
+        "win": 45.88,
+        "payoff": 2.034,
+        "mdd_median": -11.07,
+        "mdd_mean": -12.3,
+        "mdd_worst5pct": -24.51
+      }
+    },
+    "D_三轨+吊灯ATR": {
+      "fwd5": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.84,
+        "payoff": 1.398,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.8,
+        "mdd_worst5pct": -10.33
+      },
+      "fwd10": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.84,
+        "payoff": 1.398,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.8,
+        "mdd_worst5pct": -10.33
+      },
+      "fwd20": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.84,
+        "payoff": 1.398,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.8,
+        "mdd_worst5pct": -10.33
+      },
+      "fwd60": {
+        "n": 169752,
+        "mean": 0.759,
+        "win": 48.84,
+        "payoff": 1.398,
+        "mdd_median": -2.92,
+        "mdd_mean": -3.8,
+        "mdd_worst5pct": -10.33
+      }
+    }
+  },
+  "sensitivity": {
+    "grid": {
+      "cap1.0_trailNone_rebal1": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 0.981,
+          "win": 47.66,
+          "payoff": 1.536,
+          "mdd_median": -4.69,
+          "mdd_mean": -5.48,
+          "mdd_worst5pct": -12.01
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.072,
+          "win": 46.41,
+          "payoff": 1.903,
+          "mdd_median": -7.3,
+          "mdd_mean": -8.25,
+          "mdd_worst5pct": -16.85
+        }
+      },
+      "cap1.0_trailNone_rebal5": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 1.298,
+          "win": 47.48,
+          "payoff": 1.662,
+          "mdd_median": -4.86,
+          "mdd_mean": -5.82,
+          "mdd_worst5pct": -13.67
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.162,
+          "win": 45.13,
+          "payoff": 1.978,
+          "mdd_median": -7.7,
+          "mdd_mean": -8.74,
+          "mdd_worst5pct": -18.5
+        }
+      },
+      "cap1.0_trail3.0_rebal1": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 0.948,
+          "win": 47.68,
+          "payoff": 1.552,
+          "mdd_median": -4.4,
+          "mdd_mean": -5.13,
+          "mdd_worst5pct": -11.08
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 1.963,
+          "win": 46.76,
+          "payoff": 1.905,
+          "mdd_median": -6.69,
+          "mdd_mean": -7.52,
+          "mdd_worst5pct": -15.17
+        }
+      },
+      "cap1.0_trail3.0_rebal5": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 1.258,
+          "win": 47.43,
+          "payoff": 1.68,
+          "mdd_median": -4.65,
+          "mdd_mean": -5.54,
+          "mdd_worst5pct": -12.96
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.014,
+          "win": 45.61,
+          "payoff": 1.949,
+          "mdd_median": -7.08,
+          "mdd_mean": -8.06,
+          "mdd_worst5pct": -17.01
+        }
+      },
+      "cap1.0_trail6.0_rebal1": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 0.961,
+          "win": 47.64,
+          "payoff": 1.541,
+          "mdd_median": -4.61,
+          "mdd_mean": -5.33,
+          "mdd_worst5pct": -11.42
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.015,
+          "win": 46.57,
+          "payoff": 1.9,
+          "mdd_median": -7.08,
+          "mdd_mean": -7.9,
+          "mdd_worst5pct": -15.79
+        }
+      },
+      "cap1.0_trail6.0_rebal5": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 1.273,
+          "win": 47.41,
+          "payoff": 1.669,
+          "mdd_median": -4.81,
+          "mdd_mean": -5.7,
+          "mdd_worst5pct": -13.24
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.078,
+          "win": 45.32,
+          "payoff": 1.96,
+          "mdd_median": -7.47,
+          "mdd_mean": -8.42,
+          "mdd_worst5pct": -17.6
+        }
+      },
+      "cap1.5_trailNone_rebal1": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 0.982,
+          "win": 47.67,
+          "payoff": 1.532,
+          "mdd_median": -4.71,
+          "mdd_mean": -5.51,
+          "mdd_worst5pct": -12.14
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.08,
+          "win": 46.34,
+          "payoff": 1.9,
+          "mdd_median": -7.36,
+          "mdd_mean": -8.33,
+          "mdd_worst5pct": -17.13
+        }
+      },
+      "cap1.5_trailNone_rebal5": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 1.301,
+          "win": 47.48,
+          "payoff": 1.661,
+          "mdd_median": -4.87,
+          "mdd_mean": -5.85,
+          "mdd_worst5pct": -13.77
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.201,
+          "win": 45.09,
+          "payoff": 1.988,
+          "mdd_median": -7.75,
+          "mdd_mean": -8.8,
+          "mdd_worst5pct": -18.72
+        }
+      },
+      "cap1.5_trail3.0_rebal1": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 0.95,
+          "win": 47.7,
+          "payoff": 1.549,
+          "mdd_median": -4.41,
+          "mdd_mean": -5.15,
+          "mdd_worst5pct": -11.14
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 1.968,
+          "win": 46.8,
+          "payoff": 1.9,
+          "mdd_median": -6.7,
+          "mdd_mean": -7.55,
+          "mdd_worst5pct": -15.26
+        }
+      },
+      "cap1.5_trail3.0_rebal5": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 1.26,
+          "win": 47.43,
+          "payoff": 1.68,
+          "mdd_median": -4.66,
+          "mdd_mean": -5.55,
+          "mdd_worst5pct": -13.0
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.021,
+          "win": 45.62,
+          "payoff": 1.949,
+          "mdd_median": -7.09,
+          "mdd_mean": -8.07,
+          "mdd_worst5pct": -17.07
+        }
+      },
+      "cap1.5_trail6.0_rebal1": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 0.962,
+          "win": 47.66,
+          "payoff": 1.537,
+          "mdd_median": -4.63,
+          "mdd_mean": -5.36,
+          "mdd_worst5pct": -11.53
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.022,
+          "win": 46.56,
+          "payoff": 1.895,
+          "mdd_median": -7.12,
+          "mdd_mean": -7.96,
+          "mdd_worst5pct": -16.01
+        }
+      },
+      "cap1.5_trail6.0_rebal5": {
+        "fwd20": {
+          "n": 85090,
+          "mean": 1.276,
+          "win": 47.41,
+          "payoff": 1.668,
+          "mdd_median": -4.82,
+          "mdd_mean": -5.72,
+          "mdd_worst5pct": -13.32
+        },
+        "fwd60": {
+          "n": 85090,
+          "mean": 2.088,
+          "win": 45.29,
+          "payoff": 1.96,
+          "mdd_median": -7.5,
+          "mdd_mean": -8.47,
+          "mdd_worst5pct": -17.73
+        }
+      }
+    },
+    "best_key": "cap1.5_trailNone_rebal5",
+    "best": {
+      "fwd20": {
+        "n": 85090,
+        "mean": 1.301,
+        "win": 47.48,
+        "payoff": 1.661,
+        "mdd_median": -4.87,
+        "mdd_mean": -5.85,
+        "mdd_worst5pct": -13.77
+      },
+      "fwd60": {
+        "n": 85090,
+        "mean": 2.201,
+        "win": 45.09,
+        "payoff": 1.988,
+        "mdd_median": -7.75,
+        "mdd_mean": -8.8,
+        "mdd_worst5pct": -18.72
+      }
+    }
+  },
+  "meta": {
+    "n_codes": 782,
+    "n_anchors": 169752,
+    "step": 10,
+    "horizons": [
+      5,
+      10,
+      20,
+      60
+    ],
+    "freq": "日频收盘口径, 无日内路径, 无未来函数",
+    "start_year_anchor_dist": {
+      "2008": 54812,
+      "2009": 6140,
+      "2010": 20722,
+      "2011": 11937,
+      "2012": 6238,
+      "2013": 2477,
+      "2014": 3364,
+      "2015": 9473,
+      "2016": 4932,
+      "2017": 8174,
+      "2018": 3068,
+      "2019": 6654,
+      "2020": 9357,
+      "2021": 8578,
+      "2022": 7046,
+      "2023": 2953,
+      "2024": 3262,
+      "2025": 517,
+      "2026": 48
+    },
+    "elapsed_sec": 515.9
+  },
+  "conclusion": "A_三轨止盈是5日短线工具(第4日强制清仓), 其fwd10/20/60恒等于fwd5, 不适合中长线; 五维分档B vs 三轨A(仅fwd5同口径可比): fwd5 +0.47% vs +0.76%. 中长线fwd60四策略均值: A +0.76% / B +2.06% / C硬信号 +3.52% / D三轨+吊灯 +0.76%; 最优=C_硬信号only. B相对A在fwd20差+0.29%/fwd60差+1.30%(但A非同级工具). B优于基线",
+  "top_fwd60": {
+    "strategy": "C_硬信号only",
+    "mean": 3.516
+  },
+  "recommended_params": {
+    "best_sensitivity_key": "cap1.5_trailNone_rebal5",
+    "fwd20_mean": 1.301,
+    "fwd60_mean": 2.201,
+    "note": "若B不优于A, 保留三轨止盈为主线, 五维分档仅作辅助调仓参考"
+  }
+}

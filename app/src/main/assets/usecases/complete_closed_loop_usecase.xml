@@ -19,28 +19,25 @@
 
   已在工作台“选股系统”Tab 中提供；也可用 UseCaseSelectorDialog 直接运行。
 -->
-<usecase id="complete_closed_loop" name="完整闭环交易系统（豆包体系）">
+<usecase id="complete_closed_loop" name="完整闭环交易系统（豆包体系）" category="选股类">
   <description>豆包全套系统化交易体系：大环境研判→板块轮动→财务量价AI严选→四大周期流水线闭环</description>
   <steps>
     <!-- 第一层 + 第二层：大盘环境研判 + 板块风格轮动 -->
     <pipeline ref="usecases/market_rotation_pipeline.xml" name="第一层·大盘环境研判（多头/震荡/空头）" />
     <pipeline ref="usecases/stock_picking_common_pipeline.xml" name="第二层·选股公共准备（股票池/自适应参数/风控）" />
     <!-- 第三层：财务+量价多策略严选 → AI 产业链精选 + 主力资金过滤 -->
-    <pipeline ref="usecases/screening_pipeline.xml" name="第三层·财务量价多策略严选（营收/利润/毛利率/主力资金/量价）" />
+    <!-- 2026-11-26：原screening_pipeline已删(旧短线胜率30.6%)，改为WBO主战场 -->
+    <pipeline ref="usecases/wbo_short_pipeline.xml" name="第三层·WBO主战场（波谷+BB/OBV谷拐上）" />
     <pipeline ref="usecases/ai_filter_pipeline.xml" name="第三层·AI产业链精选 + 主力资金过滤" />
-    <!-- 第四层：周期×环境矩阵路由（四大流水线闭环，按大盘方向命中唯一流水线） -->
-    <pipeline ref="usecases/ultra_short_bullish_pipeline.xml" name="超短·牛市流水线（首板+连板基因）" if="${n_market_direction}.direction == 'BULLISH'" />
-    <pipeline ref="usecases/ultra_short_oscillation_pipeline.xml" name="超短·震荡流水线（低吸）" if="${n_market_direction}.direction == 'OSCILLATION'" />
-    <pipeline ref="usecases/ultra_short_bearish_pipeline.xml" name="超短·熊市流水线（深跌反弹）" if="${n_market_direction}.direction == 'BEARISH'" />
+    <!-- 第四层：周期×环境矩阵路由（2026-10-10 超短 usecase 已删除，仅剩 短/中/长 三周期闭环） -->
     <pipeline ref="usecases/short_term_bullish_pipeline.xml" name="短线·牛市流水线（S1严选+涨停基因）" if="${n_market_direction}.direction == 'BULLISH'" />
     <pipeline ref="usecases/short_term_oscillation_pipeline.xml" name="短线·震荡流水线（S4K线反转）" if="${n_market_direction}.direction == 'OSCILLATION'" />
     <pipeline ref="usecases/short_term_bearish_pipeline.xml" name="短线·熊市流水线（S3深跌低吸）" if="${n_market_direction}.direction == 'BEARISH'" />
     <pipeline ref="usecases/mid_term_bullish_pipeline.xml" name="中线·牛市流水线" if="${n_market_direction}.direction == 'BULLISH'" />
     <pipeline ref="usecases/mid_term_oscillation_pipeline.xml" name="中线·震荡流水线" if="${n_market_direction}.direction == 'OSCILLATION'" />
     <pipeline ref="usecases/mid_term_bearish_pipeline.xml" name="中线·熊市流水线" if="${n_market_direction}.direction == 'BEARISH'" />
-    <pipeline ref="usecases/long_term_bullish_pipeline.xml" name="长线·牛市流水线" if="${n_market_direction}.direction == 'BULLISH'" />
-    <pipeline ref="usecases/long_term_oscillation_pipeline.xml" name="长线·震荡流水线" if="${n_market_direction}.direction == 'OSCILLATION'" />
-    <pipeline ref="usecases/long_term_bearish_pipeline.xml" name="长线·熊市流水线" if="${n_market_direction}.direction == 'BEARISH'" />
+    <!-- 2026-11-04 用户口径：长线已整体迁到四相五层链（phase_long_{bullish,oscillation,bearish}），
+         三态长线 pipeline 已删除，此处不再挂长线步骤。三周期闭环 → 短/中两周期闭环。 -->
   </steps>
   <config>
     <param name="orderType" value="ClosedLoopQuant" />

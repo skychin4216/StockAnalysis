@@ -1,0 +1,208 @@
+{
+  "date": "2026-10-12",
+  "plans": {
+    "sh601398": {
+      "base": 8.22,
+      "pred_low": 8.163,
+      "pred_high": 8.307,
+      "amp_pct": 1.74,
+      "up_share": 0.604,
+      "enough": true,
+      "market_shift": 0.0,
+      "asof": "2026-10-09",
+      "buy_tiers": [
+        8.181,
+        8.199,
+        8.217
+      ],
+      "sell_tiers": [
+        8.253,
+        8.271,
+        8.289
+      ],
+      "code": "sh601398",
+      "name": "",
+      "created_at": "2026-10-12 15:21:39",
+      "regime": {
+        "down_streak": 0,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh603986": {
+      "base": 326.46,
+      "pred_low": 320.056,
+      "pred_high": 331.676,
+      "amp_pct": 3.56,
+      "up_share": 0.449,
+      "enough": true,
+      "market_shift": 0.0,
+      "asof": "2026-10-09",
+      "buy_tiers": [
+        321.508,
+        322.961,
+        324.413
+      ],
+      "sell_tiers": [
+        327.318,
+        328.771,
+        330.224
+      ],
+      "code": "sh603986",
+      "name": "",
+      "created_at": "2026-10-12 15:21:40",
+      "regime": {
+        "down_streak": 0,
+        "up_streak": 3,
+        "label": "震荡"
+      },
+      "ex_div": {
+        "gap_pct": -1.67,
+        "env": "OSC",
+        "holiday_tight": false,
+        "holiday": ""
+      },
+      "ex_div_note": "⚠️ 今日除权除息(XD)：机械下杀 -1.67%（昨收已被交易所下调，非真跌）—不恐慌止损/反T；做T以高抛低吸摊成本为主（填权率≈43%非稳赚），大盘转强可低吸等填权"
+    },
+    "sh600188": {
+      "base": 20.48,
+      "pred_low": 20.134,
+      "pred_high": 20.833,
+      "amp_pct": 3.42,
+      "up_share": 0.505,
+      "enough": true,
+      "market_shift": 0.0,
+      "asof": "2026-10-09",
+      "buy_tiers": [
+        20.221,
+        20.309,
+        20.396
+      ],
+      "sell_tiers": [
+        20.571,
+        20.658,
+        20.746
+      ],
+      "code": "sh600188",
+      "name": "",
+      "created_at": "2026-10-12 15:21:41",
+      "regime": {
+        "down_streak": 0,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz002156": {
+      "base": 55.55,
+      "pred_low": 54.451,
+      "pred_high": 56.582,
+      "amp_pct": 3.84,
+      "up_share": 0.484,
+      "enough": true,
+      "market_shift": 0.0,
+      "asof": "2026-10-09",
+      "buy_tiers": [
+        54.717,
+        54.984,
+        55.25
+      ],
+      "sell_tiers": [
+        55.783,
+        56.049,
+        56.316
+      ],
+      "code": "sz002156",
+      "name": "",
+      "created_at": "2026-10-12 15:21:42",
+      "regime": {
+        "down_streak": 0,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz000977": {
+      "base": 64.69,
+      "pred_low": 63.477,
+      "pred_high": 65.472,
+      "amp_pct": 3.08,
+      "up_share": 0.392,
+      "enough": true,
+      "market_shift": 0.0,
+      "asof": "2026-10-09",
+      "buy_tiers": [
+        63.726,
+        63.976,
+        64.225
+      ],
+      "sell_tiers": [
+        64.724,
+        64.973,
+        65.223
+      ],
+      "code": "sz000977",
+      "name": "",
+      "created_at": "2026-10-12 15:21:43",
+      "regime": {
+        "down_streak": 0,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh600460": {
+      "base": 29.09,
+      "pred_low": 28.533,
+      "pred_high": 29.646,
+      "amp_pct": 3.83,
+      "up_share": 0.5,
+      "enough": true,
+      "market_shift": 0.0,
+      "asof": "2026-10-09",
+      "buy_tiers": [
+        28.672,
+        28.811,
+        28.95
+      ],
+      "sell_tiers": [
+        29.229,
+        29.368,
+        29.507
+      ],
+      "code": "sh600460",
+      "name": "",
+      "created_at": "2026-10-12 15:21:44",
+      "regime": {
+        "down_streak": 0,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz002837": {
+      "base": 50.89,
+      "pred_low": 49.683,
+      "pred_high": 51.746,
+      "amp_pct": 4.05,
+      "up_share": 0.415,
+      "enough": true,
+      "market_shift": 0.0,
+      "asof": "2026-10-09",
+      "buy_tiers": [
+        49.941,
+        50.199,
+        50.457
+      ],
+      "sell_tiers": [
+        50.972,
+        51.23,
+        51.488
+      ],
+      "code": "sz002837",
+      "name": "",
+      "created_at": "2026-10-12 15:21:45",
+      "regime": {
+        "down_streak": 0,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    }
+  }
+}

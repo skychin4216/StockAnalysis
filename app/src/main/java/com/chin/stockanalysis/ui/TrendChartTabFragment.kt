@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.ui
 
+import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -13,6 +14,7 @@ import android.app.AlertDialog
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.github.mikephil.charting.charts.CombinedChart
+import com.chin.stockanalysis.ui.SafeCombinedChart
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.listener.OnChartGestureListener
 import com.github.mikephil.charting.data.CandleData
@@ -35,6 +38,7 @@ import com.chin.stockanalysis.ai.AiProviderPool
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.analysis.TrendPatternEngine
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.trade.TechIndicatorQuantFragment
 import com.chin.stockanalysis.strategy.data.HistoricalDataFetcher
 import com.chin.stockanalysis.strategy.data.StockPoolAggregator
 import com.google.mlkit.vision.common.InputImage
@@ -72,15 +76,18 @@ class TrendChartTabFragment : Fragment() {
     private lateinit var scanToggle: TextView
     private lateinit var trendToggle: TextView
     private lateinit var pager: ViewPager2
+
     private var scanToolRow: LinearLayout? = null   // 仅「扫描股票池」子页显示的扫描/截图/搜索工具行
 
-    // 2026-09-24 重构：顶部子页切换 = 扫描股票池 / 趋势图 / ETF池 / 轮动（纯文本标签，无 emoji）。
-    // 热力图已迁至「热门行情」页（与龙头图谱并列），本页不再保留。
-    // rotation 仍是 Fragment，用 featureHost + featureShown 挂载显隐切换（WebView 重建代价高）。
+    // 2026-10-25 用户需求：热力图从「热门行情」移回本页，与「趋势图 / 轮动」并列。
+    // 顶部子页切换 = 扫描股票池 / 趋势图 / 轮动 / 热力图（纯文本标签，无 emoji）。
+    // rotation / heatmap 都是 Fragment，用 featureHost + featureShown 挂载显隐切换（WebView 重建代价高）。
     private var rotationToggle: TextView? = null
-    private var etfToggle: TextView? = null
+    private var heatmapToggle: TextView? = null
+    /** 2026-11-08：「指标」由雷达迁入技术扫描，作为第三个子页。 */
+    private var indicatorToggle: TextView? = null
     private var featureHost: FrameLayout? = null
-    private var featureShown: String? = null      // null / "rotation"
+    private var featureShown: String? = null      // null / "rotation" / "heatmap" / "indicator"
 
     private var webView: WebView? = null
     private var webReady = false
@@ -88,8 +95,88 @@ class TrendChartTabFragment : Fragment() {
     private var scanListBox: LinearLayout? = null
     private var scanScroll: ScrollView? = null
     private var scanSerial = 0
+    // 下拉刷新 5 分钟节流（手动点「扫描」不受限）
+    private var lastPullRefreshAt = 0L
+    // 2026-11-25：固定在排序栏下方的表头（不随列表滚动）
+    private var fixedHeadRow: android.view.View? = null
+    // 2026-11-24 用户要求：所有扫描入口统一 5 分钟节流（自动/按钮/下拉），避免一进页面就重扫
+    private var lastAnyScanAt = 0L
+    // 排序模式：0=波段低吸/高抛 1=上升优先 2=下降优先
+    private var scanSortMode = 0
+    // 2026-11-24：波段低吸/高抛 toggle 状态
+    private var buyModeOn = false
+    private var sellModeOn = false
+    private var upModeOn = false
+    private var downModeOn = false
+    private fun updateToggleStyle(btn: TextView?, on: Boolean, label: String) {
+        btn ?: return
+        btn.text = (if (on) "☑ " else "☐ ") + label
+        btn.setTextColor(Color.parseColor(if (on) "#FFFFFF" else "#607D8B"))
+        (btn.background as? GradientDrawable)?.setColor(
+            Color.parseColor(if (on) "#E65100" else "#EEEEEE"))
+    }
+    private var sortBtns = arrayOfNulls<TextView>(4)
+    /** 每行携带的排序元数据（放在 cell.tag 上） */
+    private data class RowMeta(val bull: Boolean, val score: Int, val wave: Boolean = false,
+                               val buyPoint: Int = 0, val sellPoint: Int = 0)
 
     private val trendScanMemory = ConcurrentHashMap<String, Long>()
+
+    // ── 扫描结果落盘缓存 ──
+    private fun scanCacheFile() = java.io.File(requireContext().filesDir, "trend_scan_cache.json")
+
+    /** BB/OBV 拐头状态：+1=波谷拐头向上，-1=波峰拐头向下，0=无拐头 */
+    data class TurnInfo(val bbPct: Double?, val obvAbove: Boolean?, val obvUp: Boolean?,
+                        val bbTurn: Int, val obvTurn: Int)
+
+    /** 计算 BB(%B 20,2) 与 OBV(相对MA10 + 方向) + 六维拐头判定（2026-11-24） */
+    private fun calcBbObv(asc: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>):
+        TurnInfo {
+        // 2026-11-26 P1修：pctAt(n-3) 需 idx>=19 → n>=22，原来 n=20/21 越界崩溃
+        if (asc.size < 22) return TurnInfo(null, null, null, 0, 0)
+        // BB %B（近3日序列，用于拐头）
+        fun pctAt(idx: Int): Double {
+            val w = asc.subList(idx - 19, idx + 1).map { it.close }
+            val ma = w.average()
+            val sd = Math.sqrt(w.sumOf { (it - ma) * (it - ma) } / w.size)
+            val up = ma + 2 * sd; val dn = ma - 2 * sd
+            return if (up - dn > 1e-9) (asc[idx].close - dn) / (up - dn) * 100.0 else 50.0
+        }
+        val n = asc.size
+        val bbPct = pctAt(n - 1)
+        // 拐头：前2日下降+今日上升=波谷拐头向上；前2日上升+今日下降=波峰拐头向下
+        val bbTurn = if (n >= 3) {
+            val b0 = pctAt(n - 3); val b1 = pctAt(n - 2); val b2 = pctAt(n - 1)
+            when {
+                b1 <= b0 && b2 > b1 -> 1
+                b1 >= b0 && b2 < b1 -> -1
+                else -> 0
+            }
+        } else 0
+        // OBV
+        val obv = DoubleArray(n)
+        for (k in 1 until n) {
+            val v = (asc[k].volume ?: 0).toDouble()
+            obv[k] = obv[k - 1] + when {
+                asc[k].close > asc[k - 1].close -> v
+                asc[k].close < asc[k - 1].close -> -v
+                else -> 0.0
+            }
+        }
+        val obvMa10 = obv.takeLast(minOf(10, n)).average()
+        val obvAbove = obv[n - 1] > obvMa10
+        val obvUp = if (n >= 3) obv[n - 1] > obv[n - 2] && obv[n - 2] > obv[n - 3] else null
+        val obvTurn = if (n >= 3) {
+            when {
+                obv[n-2] <= obv[n-3] && obv[n-1] > obv[n-2] -> 1
+                obv[n-2] >= obv[n-3] && obv[n-1] < obv[n-2] -> -1
+                else -> 0
+            }
+        } else 0
+        return TurnInfo(bbPct, obvAbove, obvUp, bbTurn, obvTurn)
+    }
+    /** 本轮扫描命中（供保存缓存 / 排序），仅在内存里用。 */
+    private var lastScanHits: List<ScanHit> = emptyList()
 
     /** 大盘4指数叠加折叠卡（子页1“趋势图”顶部），2026-09-06 */
     private var indexCardHeader: TextView? = null
@@ -105,13 +192,58 @@ class TrendChartTabFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
+        // 2026-11-23 用户需求：back 键在趋势图页(pager第1页)→返回扫描结果页(第0页)，不直接退出App
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (pager.currentItem != 0) {
+                        pager.setCurrentItem(0, true)
+                    } else {
+                        isEnabled = false
+                        requireActivity().onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            })
+
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.WHITE)
         }
 
-        // ── 顶部子页切换：扫描股票池 | 趋势图 | ETF池 | 轮动 ──
+        // ── 工具行：扫描 | 拍照 | 搜索（带文字的小胶囊，尺寸只包文字）──
+        val toolRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            setBackgroundColor(Color.WHITE)
+        }
+        fun toolBtn(label: String, color: String, onClick: () -> Unit): View = TextView(ctx).apply {
+            text = label
+            textSize = 12f
+            setTextColor(Color.parseColor(color))
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            isClickable = true
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#F5F5F5"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(6) }
+            setOnClickListener { onClick() }
+        }
+        toolRow.addView(toolBtn("扫描", "#E65100") { scanPoolsAndUpdateTrends() })
+        toolRow.addView(toolBtn("拍照", "#6200EA") { ocrPicker.launch("image/*") })
+        toolRow.addView(toolBtn("搜索", "#1976D2") { openSearchDialog() })
+        scanToolRow = toolRow
+        // index=0 → 插在整页最上方，位于「扫描股票池」等子页控件之上
+        root.addView(toolRow, 0)
+
+        // ── 2026-11-23 用户要求：指标列开关行（BB / OBV / 组合）──
+
+
+        // ── 子页切换：扫描股票池 | 趋势图 | 指标 ──
         val toggleRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -120,41 +252,25 @@ class TrendChartTabFragment : Fragment() {
         }
         scanToggle = createToggle("扫描股票池", selected = true) { showPage(0) }
         trendToggle = createToggle("趋势图", selected = false) { showPage(1) }
-        etfToggle = createToggle("ETF池", selected = false) { openEtfPool() }
+        // 2026-11-08 用户口径：「指标」由雷达迁入技术扫描，作为第三个子页。
+        indicatorToggle = createToggle("指标", selected = false) {
+            showFeature("indicator") { TechIndicatorQuantFragment() }
+        }
         rotationToggle = createToggle("轮动", selected = false) { showFeature("rotation") { SectorRotationChartFragment() } }
+        heatmapToggle = createToggle("热力图", selected = false) { showFeature("heatmap") { SectorFlowHeatmapFragment() } }
         toggleRow.addView(scanToggle)
         toggleRow.addView(trendToggle)
-        toggleRow.addView(etfToggle)
-        toggleRow.addView(rotationToggle)
+        toggleRow.addView(indicatorToggle)
         root.addView(toggleRow)
 
-        // ── 工具行：扫描 | 截图 | 搜索（仅「扫描股票池」子页显示；🔍 改为点击弹出输入框） ──
-        val toolRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 4, 8, 4)
-            setBackgroundColor(Color.WHITE)
-        }
-        // 2026-09-26 用户需求：「扫描 / 截图 / 搜索」三个文字按钮 → 三个小圆形控件
-        // （📡 扫描股票池 · 📷 截图识别 · 🔍 搜索个股；直径与持仓表操作列的圆钮同款）
-        fun toolCircle(glyph: String, color: String, tip: String, onClick: () -> Unit): View =
-            CircleIconButton.create(ctx, glyph, color, 16, 9f, 30, onClick).apply {
-                contentDescription = tip
-                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(4)
-            }
-        toolRow.addView(toolCircle("📡", "#E65100", "扫描股票池") { scanPoolsAndUpdateTrends() })
-        toolRow.addView(toolCircle("📷", "#6200EA", "截图识别 K 线形态") { ocrPicker.launch("image/*") })
-        toolRow.addView(toolCircle("🔍", "#1976D2", "搜索股票（名称/代码）") { openSearchDialog() })
-        scanToolRow = toolRow
-        root.addView(toolRow)
-
-        // ── 状态栏（单行小字，兼作操作引导） ──
+        // ── 状态栏（单行小字，过长省略） ──
         statusTv = TextView(ctx).apply {
             textSize = 11f
             setTextColor(Color.parseColor("#888888"))
-            setPadding(12, 1, 12, 2)
-            visibility = View.VISIBLE
-            text = "🖱 点左侧名称=行内展开K线/匹配图谱；扫描结果仅本地展示，不再写入趋势图库"
+            setPadding(dp(12), dp(2), dp(12), dp(3))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            text = "点股票名看详情 · 波段低吸/高抛开关筛选 · 点「扫描」重算"
         }
         root.addView(statusTv)
 
@@ -174,7 +290,7 @@ class TrendChartTabFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
-        // 功能页容器（轮动 / 热力图）：与 pager 同占内容区，互斥显隐
+        // 功能页容器（指标 / 轮动 / 热力图）：与 pager 同占内容区，互斥显隐
         featureHost = FrameLayout(ctx).apply {
             id = View.generateViewId()
             visibility = View.GONE
@@ -183,6 +299,8 @@ class TrendChartTabFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
+        // 2026-11-08：切进页面默认显示上一次的缓存，不自动重扫（用户口径）
+        restoreScanCache()
         return root
     }
 
@@ -192,6 +310,8 @@ class TrendChartTabFragment : Fragment() {
         pager.visibility = View.VISIBLE
         pager.setCurrentItem(pos, true)
         syncToggle(pos == 0, pos == 1)
+        // 切回扫描页：若结果区是空的（页面重建过），直接铺上次缓存，不自动重扫
+        if (pos == 0 && (scanListBox?.childCount ?: 0) == 0) restoreScanCache()
     }
 
     /**
@@ -215,15 +335,89 @@ class TrendChartTabFragment : Fragment() {
 
     // ═══════════════════════════ 子页构建 ═══════════════════════════
 
-    /** 子页 0：扫描股票池（纯结果列表，扫描按钮已上移到顶部工具行） */
+    /** 子页 0：扫描股票池（2026-11-08 用户口径：左右 + 上下都能滚） */
     private fun buildScanPage(): View {
         val ctx = requireContext()
+        // 外层横滚套内层竖滚：内容盒最小宽 = 屏宽 - padding，默认正好贴满整屏，
+        // 只有结果行内容超宽才横向溢出（apk-ui-style §3 例外写法）。
+        val outerRoot = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val hsv = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+        }
         val scroll = ScrollView(ctx).apply { isFillViewport = true }
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(8, 2, 8, 12)
+            minimumWidth = resources.displayMetrics.widthPixels - dp(16)
         }
         scroll.addView(box)
+
+        // 趋势排序栏：组合分 / 上升优先 / 下降优先（只重排当前结果，不重扫）
+        val sortRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(4))
+        }
+        sortRow.addView(TextView(ctx).apply {
+            text = "排序"; textSize = 11f
+            setTextColor(Color.parseColor("#90A4AE"))
+            setPadding(0, 0, dp(6), 0)
+        })
+        // 2026-11-24 用户要求：两个独立 toggle（波段低吸/波段高抛），带 enable/disable 视觉效果
+        fun toggleBtn(label: String, isOn: () -> Boolean, setOn: (Boolean) -> Unit): TextView =
+            TextView(ctx).apply {
+                text = "☐ $label"; textSize = 11f
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                isClickable = true
+                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat() }
+                setOnClickListener { v ->
+                    val now = !isOn()
+                    setOn(now)
+                    updateSortBtnStyle()
+                    applyScanSort()
+                }
+            }
+        val lowBtn = toggleBtn("波段低吸", { buyModeOn }, { buyModeOn = it })
+        val highBtn = toggleBtn("波段高抛", { sellModeOn }, { sellModeOn = it })
+        sortBtns[0] = lowBtn
+        sortBtns[1] = highBtn
+        sortRow.addView(lowBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        sortRow.addView(highBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        // 上升优先/下降优先也做成同款 toggle（用户要求4个控件样式一致）
+        val upBtn = toggleBtn("上升优先", { upModeOn }, { upModeOn = it; if (it) downModeOn = false })
+        val downBtn = toggleBtn("下降优先", { downModeOn }, { downModeOn = it; if (it) upModeOn = false })
+        sortBtns[2] = upBtn; sortBtns[3] = downBtn
+        sortRow.addView(upBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        sortRow.addView(downBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        box.addView(sortRow)
+        updateSortBtnStyle()
+
+        // 2026-11-24 用户要求：扫描股票池加表头（股票名称/BB/OBV/趋势）
+        val headRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setBackgroundColor(Color.parseColor("#ECEFF1"))
+        }
+        fun th(txt: String, w: Int) {
+            headRow.addView(TextView(ctx).apply {
+                text = txt; textSize = 9.5f
+                setTextColor(Color.parseColor("#546E7A"))
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(dp(w), ViewGroup.LayoutParams.WRAP_CONTENT)
+            })
+        }
+        th("股票名称", 84); th("BB", 66); th("OBV", 72); th("趋势", 140)
+        fixedHeadRow = headRow
+        outerRoot.addView(headRow)
 
         val listBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -232,7 +426,18 @@ class TrendChartTabFragment : Fragment() {
         box.addView(listBox)
         scanListBox = listBox
         scanScroll = scroll
-        return scroll
+        hsv.addView(scroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        // 2026-12-06：扫描股票池取消下拉刷新（下拉太敏感，手势误触就会重扫）。
+        // 只保留上方「📡 扫描」按钮作为唯一刷新入口。
+        val swipe = QuantUiKit.swipeWrap(requireContext(), hsv, onRefresh = {
+            toast("下拉已停用，请点上方「📡 扫描」按钮刷新")
+        })
+        // 2026-11-25：表头固定在 swipe 上方，永远可见（用户不用下拉找标题）
+        outerRoot.addView(swipe, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return outerRoot
     }
 
     /** 子页 1：大盘4指数叠加折叠卡 + 趋势图谱 WebView（2026-09-06） */
@@ -297,10 +502,21 @@ class TrendChartTabFragment : Fragment() {
             status("⚠️ 趋势图谱加载失败: ${e.message}")
         }
         webView = wv
-        page.addView(wv, LinearLayout.LayoutParams(
+        // 2026-11-08 用户口径：趋势图也要左右 + 上下滚动。
+        // 横向 = 外层 HorizontalScrollView（图谱画布给 1.6 倍屏宽），纵向 = WebView 自身滚动。
+        val wvHost = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            isFillViewport = true
+        }
+        wv.minimumWidth = (resources.displayMetrics.widthPixels * 1.6f).toInt()
+        wvHost.addView(wv, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        page.addView(wvHost, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        return page
+        return QuantUiKit.swipeWrap(requireContext(), page, onRefresh = { webView?.reload() })
     }
 
     /** 极简 ViewPager2 适配器（两个预构建 View 页面） */
@@ -375,23 +591,38 @@ class TrendChartTabFragment : Fragment() {
         val trendBg = trendToggle.background as GradientDrawable
         updateToggleStyle(scanToggle, scanBg, scanSel)
         updateToggleStyle(trendToggle, trendBg, trendSel)
+        indicatorToggle?.let {
+            updateToggleStyle(it, it.background as GradientDrawable, feature == "indicator")
+        }
         rotationToggle?.let {
             updateToggleStyle(it, it.background as GradientDrawable, feature == "rotation")
         }
-        // 工具行（扫描/截图/搜索）仅「扫描股票池」子页可见
+        heatmapToggle?.let {
+            updateToggleStyle(it, it.background as GradientDrawable, feature == "heatmap")
+        }
+        // 工具行只属于「扫描股票池」子页
         scanToolRow?.visibility = if (scanSel) View.VISIBLE else View.GONE
     }
 
     private fun status(s: String) {
-        requireActivity().runOnUiThread {
-            if (!isAdded) return@runOnUiThread
-            statusTv.apply { text = s; visibility = View.VISIBLE }
+        val a = activity ?: return
+        a.runOnUiThread {
+            if (!isAdded || view == null) return@runOnUiThread
+            statusTv.apply {
+                // 单行显示：过长省略，禁止堆成一坨
+                text = s
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                visibility = View.VISIBLE
+            }
         }
     }
 
     private fun toast(s: String) {
-        requireActivity().runOnUiThread {
-            if (isAdded) Toast.makeText(requireContext(), s, Toast.LENGTH_SHORT).show()
+        val a = activity ?: return
+        a.runOnUiThread {
+            if (!isAdded) return@runOnUiThread
+            Toast.makeText(a, s, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -407,15 +638,24 @@ class TrendChartTabFragment : Fragment() {
         tag: String,
         stateLabel: String? = null,
         stateBull: Boolean = false,
-        jumpable: Boolean = true
+        jumpable: Boolean = true,
+        score: Int = 0,
+        extra: String = "",
+        // 2026-11-23 用户要求：三列显示 名称 | BB | OBV
+        bbPct: Double? = null,
+        obvAbove: Boolean? = null,
+        obvUp: Boolean? = null,
+        bbTurn: Int = 0,
+        obvTurn: Int = 0
     ) {
         val ctx = requireContext()
         requireActivity().runOnUiThread {
             if (!isAdded) return@runOnUiThread
             val listBox = scanListBox ?: return@runOnUiThread
             scanSerial++
-            val idx = scanSerial
-            val displayName = name.ifBlank { code }
+            // 2026-11-08 用户反馈「结果只有代码、没有股票名称」：
+            // 名称为空时明确写「名称待补」，不再把代码塞进名称列造成「两列都是代码」的错觉。
+            val displayName = name.ifBlank { "名称待补" }
 
             // cell = 卡片行 + 行内展开区（默认隐藏）
             val cell = LinearLayout(ctx).apply {
@@ -440,29 +680,49 @@ class TrendChartTabFragment : Fragment() {
                 background = bg
             }
 
-            // ── 左侧可点击区：序号 + 名称 + 展开箭头（weight=1 占满剩余，右侧标签不被遮挡） ──
+            // ── 左侧可点击区：方向曲线 + 名称/代码（上下两行）+ 展开箭头 ──
             val left = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
                 isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+            // 2026-11-20 用户口径：去掉左侧小曲线图标（太难看），趋势改为独立一行展示
+            // 名称与代码上下两行：窄屏也能同时看见，不会被右侧标签挤没。
+            val nameCol = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
-            left.addView(TextView(ctx).apply {
-                text = "$idx"
-                textSize = 11f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setBackgroundColor(Color.parseColor("#E65100"))
-                setPadding(dp(6), dp(2), dp(6), dp(2))
-            })
-            left.addView(TextView(ctx).apply {
-                text = "  $displayName($code)  "
+            nameCol.addView(TextView(ctx).apply {
+                text = displayName
                 textSize = 13f
                 setTextColor(Color.parseColor("#333333"))
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
             })
+            nameCol.addView(TextView(ctx).apply {
+                text = code
+                textSize = 10f
+                setTextColor(Color.parseColor("#888888"))
+                maxLines = 1
+            })
+            // 2026-11-26 用户要求：周期性 wave 票 + 买入信号 → 突出标记。
+            // BB/OBV 双谷拐上 = 波谷确认；叠加下方 toggle 的 buyPoint 视为有效买点。
+            val _buyScoreNow = (if (obvTurn == 1) 2 else 0) + (if (bbTurn == 1) 1 else 0) +
+                               (if (obvAbove == true) 1 else 0)
+            if (bbTurn == 1 && obvTurn == 1 && _buyScoreNow >= 3) {
+                nameCol.addView(TextView(ctx).apply {
+                    text = "🌊 wave谷·双拐买"
+                    textSize = 9f
+                    setTextColor(Color.parseColor("#FF1744"))
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setBackgroundColor(Color.parseColor("#3A0008"))
+                    setPadding(dp(3), dp(1), dp(3), dp(1))
+                })
+            }
+            left.addView(nameCol)
             val chev = TextView(ctx).apply {
                 text = "▾"
                 textSize = 12f
@@ -471,31 +731,123 @@ class TrendChartTabFragment : Fragment() {
             }
             left.addView(chev)
             val info = ExpandInfo(code, displayName, en, tag, stateLabel, stateBull, jumpable)
+            // 2026-11-11 用户需求：扫描池点股票 → 直接打开股票详情页（不再行内展开K线/趋势）
             left.setOnClickListener {
-                toggleRowExpand(cell, chev, info)
+                openStockDetail(info.code, info.name)
             }
             row.addView(left)
 
-            // SAR 趋势状态标签（仅展示；已注入 WebView 的行保留跳转定位）
-            if (!stateLabel.isNullOrBlank()) {
+            // 2026-11-22 用户口径：两列 = 名称(左) | 详情(右，趋势/形态/依据如实并列，用户自行排除矛盾)
+            val bull = when (stateLabel) {
+                "绿翻红", "多头" -> true
+                "红翻绿", "空头" -> false
+                else -> stateBull
+            }
+            // Wave近似：下降趋势 + 看涨形态（下跌中的买点）
+            val waveLike = !bull && tag in setOf("看涨吞没", "锤子线", "早晨之星", "红三兵", "穿刺线", "阳包阴")
+            cell.tag = RowMeta(bull = bull, score = score, wave = waveLike)
+
+
+            // 第二列(右)：趋势 + 形态 + 依据如实显示
+            val prob = com.chin.stockanalysis.strategy.analysis.PatternProbability.of(tag, stateLabel)
+            val rightCol = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END
+                layoutParams = LinearLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+            // 2026-11-23 用户要求：原「形态标签」并入第三列，改成 BB 列 + OBV 列
+            // 第一列(名称/代码) 已有；这里放 BB 与 OBV 两列
+            val tagView = TextView(ctx).apply {
+                text = tag + (if (score != 0) " · 分$score" else "")
+                textSize = 10.5f
+                setTextColor(Color.parseColor("#E65100"))
+                gravity = Gravity.END
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+                setOnClickListener { openStockDetail(code, displayName) }
+            }
+            // 2026-11-24：买卖点评分写入 RowMeta（不再单独占一列）
+            val buyScore = (if (obvTurn == 1) 2 else 0) + (if (bbTurn == 1) 1 else 0) +
+                           (if (obvAbove == true) 1 else 0)
+            val sellScore = (if (obvTurn == -1) 2 else 0) + (if (bbTurn == -1) 1 else 0) +
+                            (if (obvAbove == false) 1 else 0)
+            cell.tag = RowMeta(bull = bull, score = score, wave = waveLike,
+                               buyPoint = buyScore, sellPoint = sellScore)
+
+            // ── BB 列（%B + 六维拐头）──
+            if (bbPct != null) {
+                val (bbTxt, bbColor) = when {
+                    bbPct >= 90 -> "BB:%.0f 上轨".format(bbPct) to "#D32F2F"
+                    bbPct >= 70 -> "BB:%.0f 偏上".format(bbPct) to "#F57C00"
+                    bbPct >= 30 -> "BB:%.0f 中轨".format(bbPct) to "#616161"
+                    bbPct >= 10 -> "BB:%.0f 偏下".format(bbPct) to "#1976D2"
+                    else -> "BB:%.0f 下轨".format(bbPct) to "#2E7D32"
+                }
+                val bbTurnTxt = when (bbTurn) {
+                    1 -> "\n谷↑拐头"
+                    -1 -> "\n峰↓拐头"
+                    else -> ""
+                }
                 row.addView(TextView(ctx).apply {
-                    text = "SAR·$stateLabel"
-                    textSize = 10f
-                    setTextColor(if (stateBull) Color.parseColor("#E53935") else Color.parseColor("#43A047"))
-                    setPadding(dp(4), dp(2), dp(4), dp(2))
-                    if (jumpable) setOnClickListener { jumpToTrendAndFocus(displayName, code, en, tag) }
+                    text = bbTxt + bbTurnTxt
+                    textSize = 9f
+                    setTextColor(Color.parseColor(bbColor))
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    layoutParams = LinearLayout.LayoutParams(dp(66),
+                        ViewGroup.LayoutParams.WRAP_CONTENT)
                 })
             }
 
-            // 右侧形态标签（展示形态；手动注入的行可点跳趋势图定位，扫描命中行为纯标注）
-            row.addView(TextView(ctx).apply {
-                text = "📈 $tag"
-                textSize = 11f
-                setTextColor(Color.parseColor("#E65100"))
-                setPadding(dp(6), dp(2), dp(6), dp(2))
-                if (jumpable) setOnClickListener { jumpToTrendAndFocus(displayName, code, en, tag) }
+            // ── OBV 列（方向 + 均线位置）──
+            if (obvAbove != null) {
+                val arrow = when {
+                    obvUp == true -> "↑"
+                    obvUp == false -> "↓"
+                    else -> "→"
+                }
+                val pos = if (obvAbove) "线上" else "线下"
+                val color = if (obvAbove && obvUp == true) "#2E7D32"
+                            else if (obvAbove) "#558B2F"
+                            else if (obvUp == true) "#F57C00" else "#C62828"
+                val obvTurnTxt = when (obvTurn) {
+                    1 -> "\n谷↑拐头"
+                    -1 -> "\n峰↓拐头"
+                    else -> ""
+                }
+                row.addView(TextView(ctx).apply {
+                    text = "OBV$arrow$pos" + obvTurnTxt
+                    textSize = 9f
+                    setTextColor(Color.parseColor(color))
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    layoutParams = LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT)
+                })
+            }
+            rightCol.addView(TextView(ctx).apply {
+                val dirTxt = if (stateLabel.isNullOrBlank()) "" else "${if (bull) "上升" else "下降"}·BB${if (bull) "上" else "下"}方 "
+                val basis = if (stateLabel.isNullOrBlank()) patternTip(tag)
+                    else dirTxt + stateLabel
+                text = basis + (prob?.let { " · " + com.chin.stockanalysis.strategy.analysis.PatternProbability.format(it) } ?: "")
+                textSize = 9f
+                setTextColor(Color.parseColor("#78909C"))
+                gravity = Gravity.END
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(dp(4), 0, dp(4), dp(2))
             })
+            row.addView(rightCol)
             cell.addView(row)
+
+            // 2026-11-12：结果行补关键信息，不必点进详情页才知道数据是否新鲜/是否真在涨
+            // （旧行只有 SAR 标签 + 形态名，保利发展「绿翻红」误导就是这样被放大的）
+            if (extra.isNotBlank()) {
+                cell.addView(TextView(ctx).apply {
+                    text = extra
+                    textSize = 9.5f
+                    setTextColor(Color.parseColor("#546E7A"))
+                    setPadding(dp(10), dp(1), dp(8), dp(3))
+                })
+            }
 
             // 行内展开区：该股K线图 + 匹配的图谱（懒加载）
             val expand = LinearLayout(ctx).apply {
@@ -522,35 +874,113 @@ class TrendChartTabFragment : Fragment() {
         val jumpable: Boolean
     )
 
-    /** 扫描命中记录（用于扫描结束后按上涨概率重排结果行） */
+    /** 扫描命中记录（用于组合打分排序 + 落盘缓存） */
     private data class ScanHit(
         val code: String,
         val name: String,
         val candles: List<DailySnapshotEntity>,
         val weight: Int,
-        val bull: Boolean
-    )
+        val bull: Boolean,
+        val tag: String = "",
+        val stateLabel: String? = null
+    ) {
+        /**
+         * 2026-11-08 用户口径的组合分（分数越高越靠前）：
+         *   SAR 绿翻红(100) > SAR 多头(60) > 上升趋势(30) > 其它形态权重；
+         *   空头/红翻绿为负分，「SAR 空头 + 非上升趋势」再扣 30 → 全池最低。
+         * 方向完全由 SAR 实际状态决定，形态名只作次级权重（三白兵在空头下照样排后面）。
+         */
+        fun score(): Int {
+            var s = when (stateLabel) {
+                "绿翻红" -> 100
+                "多头" -> 60
+                "红翻绿" -> -60
+                "空头" -> -40
+                else -> if (bull) 20 else -20
+            }
+            s += when (tag) {
+                "上升趋势" -> 30
+                "三白兵" -> 12
+                "看涨吞没" -> 8
+                "锤子线(反转)" -> 4
+                else -> 0
+            }
+            s += weight
+            if ((stateLabel == "空头" || stateLabel == "红翻绿") && tag != "上升趋势") s -= 30
 
-    /** 扫描结束后按上涨概率重排结果行（若某行正展开则不打扰，直接跳过重排） */
-    private fun resortScanRows(hits: List<ScanHit>) {
-        if (hits.size < 2) return
+            // 2026-11-12：不能让「旧数据 + 误标绿翻红 + 最新一根下跌」顶到第一名。
+            // 旧 score() 完全不读 candles，只看状态标签；本次补两道硬约束：
+            // ① 单票日线未到最近交易日 → 直接压到最后（不再参与置顶）
+            // ② 最新一根相对前一根下跌 → 按跌幅扣分
+            val asc = candles.sortedBy { it.date }
+            val lastBar = asc.lastOrNull() ?: return s - 150
+            val prevBar = asc.getOrNull(asc.size - 2)
+            val expected = runCatching {
+                com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay()
+                    .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+            }.getOrDefault("")
+            if (expected.isNotBlank() && lastBar.date < expected) return s - 150
+            if (prevBar != null && prevBar.close > 0) {
+                val chg = (lastBar.close / prevBar.close - 1.0) * 100
+                if (chg <= -1.0) s -= 60 else if (chg < 0) s -= 25
+            }
+            return s
+        }
+    }
+
+    /** 一句话形态口径（用户问「锤子线(反转)是什么意思」→ 直接写在结果行里）。 */
+    private fun patternTip(tag: String): String = when (tag) {
+        "锤子线(反转)" -> "下影线≥2倍实体、收盘偏强，低位可能止跌；空头趋势下不采信"
+        "三白兵" -> "连续3根阳线且收盘依次抬高，多头推进（方向仍以 SAR 为准）"
+        "看涨吞没" -> "阳线实体包住前一根阴线实体，短线转强"
+        "上升趋势" -> "MA5>MA20 且收盘站上 MA5"
+        else -> "形态识别结果，方向以 SAR 实际状态为准"
+    }
+
+    /** 扫描结束后按组合分重排结果行（若某行正展开则不打扰，直接跳过重排） */
+    /** 按当前排序模式重排结果行（依据 cell.tag 的 RowMeta，不依赖 hits 列表）。 */
+    private fun resortScanRows(@Suppress("UNUSED_PARAMETER") hits: List<ScanHit>) {
+        applyScanSort()
+    }
+
+    /** 设置排序模式并立即重排当前结果（不重新扫描）。 */
+    private fun setScanSortMode(mode: Int) {
+        scanSortMode = mode.coerceIn(0, 3)
+        updateSortBtnStyle()
+        applyScanSort()
+    }
+
+    private fun updateSortBtnStyle() {
+        // 4 个控件统一 toggle 样式（用户要求一致）
+        updateToggleStyle(sortBtns[0], buyModeOn, "波段低吸")
+        updateToggleStyle(sortBtns[1], sellModeOn, "波段高抛")
+        updateToggleStyle(sortBtns[2], upModeOn, "上升优先")
+        updateToggleStyle(sortBtns[3], downModeOn, "下降优先")
+    }
+
+    /** 按 scanSortMode 重排 scanListBox 现有行；0=组合分 1=上升优先 2=下降优先。 */
+    private fun applyScanSort() {
         val box = scanListBox ?: return
+        val cells = (0 until box.childCount).map { box.getChildAt(it) }
+        if (cells.size < 2) return
         requireActivity().runOnUiThread {
             if (!isAdded) return@runOnUiThread
-            if (box.childCount != hits.size) return@runOnUiThread
-            for (i in 0 until box.childCount) {
-                val cell = box.getChildAt(i) as? LinearLayout ?: continue
-                if (cell.childCount > 1 && cell.getChildAt(1).visibility == View.VISIBLE) return@runOnUiThread
+            val key: (View) -> Int = { v ->
+                val meta = v.tag as? RowMeta
+                // 2026-11-24：4个 toggle 决定排序权重（低吸=买点票优先，高抛=卖点票优先）
+                var k = meta?.score ?: 0
+                if (buyModeOn && (meta?.buyPoint ?: 0) >= 2) k += 1000
+                if (sellModeOn && (meta?.sellPoint ?: 0) >= 2) k += 1000
+                if (upModeOn && meta?.bull == true) k += 500
+                if (downModeOn && meta?.bull == false) k += 500
+                k
             }
-            val cells = (0 until box.childCount).map { box.getChildAt(it) }
-            val sorted = hits.withIndex()
-                .sortedWith(
-                    compareByDescending<IndexedValue<ScanHit>> { it.value.weight }
-                        .thenByDescending { if (it.value.bull) 1 else 0 }
-                        .thenBy { it.value.code }
-                )
+            val sorted = cells.sortedWith(
+                compareByDescending<View> { key(it) }
+                    .thenByDescending { (it.tag as? RowMeta)?.score ?: 0 }
+            )
             box.removeAllViews()
-            for (si in sorted) box.addView(cells[si.index])
+            for (c in sorted) box.addView(c)
         }
     }
 
@@ -678,7 +1108,7 @@ class TrendChartTabFragment : Fragment() {
         snaps: List<DailySnapshotEntity>, heightDp: Int, lines: List<Int>
     ): CombinedChart {
         val ctx = requireContext()
-        val chart = CombinedChart(ctx)
+        val chart = SafeCombinedChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp)
         )
@@ -829,7 +1259,15 @@ class TrendChartTabFragment : Fragment() {
     /** 行内「匹配趋势图」：真实40根K线 + 形态识别说明 + 未来5日情景虚线（2026-09-06） */
     private fun buildTrendMatchBox(real: List<DailySnapshotEntity>, info: ExpandInfo): LinearLayout {
         val ctx = requireContext()
+        com.chin.stockanalysis.strategy.analysis.PatternProbability.load(ctx)
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val lastDate = real.lastOrNull()?.date ?: "—"
+        box.addView(TextView(ctx).apply {
+            text = "📅 数据截至 $lastDate"
+            textSize = 9f
+            setTextColor(Color.parseColor("#757575"))
+            setPadding(0, dp(2), 0, dp(2))
+        })
         var tag = info.tag
         var state = info.stateLabel
         var bullish = !(info.stateLabel == "红翻绿")
@@ -842,8 +1280,12 @@ class TrendChartTabFragment : Fragment() {
             }
         } catch (_: Exception) {}
         box.addView(TextView(ctx).apply {
-            text = "匹配趋势：$tag" + (if (!state.isNullOrBlank()) " · SAR·$state" else "") +
-                (if (bullish) " · 方向:偏多" else " · 方向:震荡/谨慎")
+            // 2026-11-20：SAR→BB 口径统一
+            text = "匹配趋势：$tag" +
+                (if (!state.isNullOrBlank()) " · BB·${if (bullish) "中轨上方" else "中轨下方"}" else "") +
+                (if (bullish) " · 方向:偏多" else " · 方向:震荡/谨慎") +
+                (com.chin.stockanalysis.strategy.analysis.PatternProbability.of(tag, state)
+                    ?.let { " · " + com.chin.stockanalysis.strategy.analysis.PatternProbability.format(it) } ?: "")
             textSize = 10f
             setTextColor(Color.parseColor("#E65100"))
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -893,7 +1335,7 @@ class TrendChartTabFragment : Fragment() {
     ): CombinedChart {
         val ctx = requireContext()
         val future = 5
-        val chart = CombinedChart(ctx)
+        val chart = SafeCombinedChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp)
         )
@@ -1115,6 +1557,14 @@ class TrendChartTabFragment : Fragment() {
     // ═══════════════════════════ 扫描主流程 ═══════════════════════════
 
     private fun scanPoolsAndUpdateTrends() {
+        // 2026-11-24：统一 5 分钟节流（覆盖自动扫描/按钮/下拉全部入口）
+        val _nowScan = System.currentTimeMillis()
+        if (_nowScan - lastAnyScanAt < 5 * 60 * 1000L) {
+            val _left = (5 * 60 * 1000L - (_nowScan - lastAnyScanAt)) / 1000
+            runCatching { Toast.makeText(requireContext(), "扫描间隔 5 分钟，请 ${_left} 秒后再试", Toast.LENGTH_SHORT).show() }
+            return
+        }
+        lastAnyScanAt = _nowScan
         val ctx = requireContext()
         status("📡 正在整合 7 类股票池…")
         lifecycleScope.launch(Dispatchers.IO) {
@@ -1170,15 +1620,19 @@ class TrendChartTabFragment : Fragment() {
             } catch (e: Exception) {}
             val recentDay = com.chin.stockanalysis.ui.TradingDayPickerView
                 .recentTradingDay().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-            var updated = 0; var skipped = 0; var failed = 0; var injected = 0
+            var updated = 0; var skipped = 0; var failed = 0
             val hits = ArrayList<ScanHit>()
             // 新一轮扫描：先清空上次结果列表，随后逐行实时追加
+            com.chin.stockanalysis.strategy.analysis.PatternProbability.load(requireContext())
             val box0 = scanListBox
             if (box0 != null) requireActivity().runOnUiThread { if (isAdded) box0.removeAllViews() }
             for ((i, code) in targets.withIndex()) {
                 val nm = nameMap[code] ?: code
                 status("📡 扫描 ${i + 1}/${targets.size}：$nm ($code)")
-                if (trendScanMemory.containsKey(code)) {
+                // 2026-11-12：内存池加 10 分钟 TTL。旧逻辑无 TTL、命中即跳过补线，
+                // 导致单票日线停在旧日期也永远不再更新（保利发展陈旧数据的固化路径之一）。
+                val memAt = trendScanMemory[code]
+                if (memAt != null && System.currentTimeMillis() - memAt < 10 * 60 * 1000L) {
                     skipped++
                 } else {
                     val have = try {
@@ -1195,26 +1649,58 @@ class TrendChartTabFragment : Fragment() {
                 // —— 趋势图库只保留模板/手动搜索注入的图谱，避免扫描结果刷屏污染模板区
                 val candles = try { db.dailySnapshotDao().getByCode(code, 40) } catch (e: Exception) { emptyList() }
                 if (candles.size < 20) continue
+                // 2026-11-08 补名称：stock_basics 缺行时，daily_snapshot 自身带 name 字段，
+                // 用它做最后一道兜底，避免结果行「只有代码没有股票名称」。
+                val showName = when {
+                    nm.isNotBlank() && nm != code -> nm
+                    else -> candles.lastOrNull()?.name
+                        ?.takeIf { it.isNotBlank() && it != code } ?: ""
+                }
                 val match = TrendPatternEngine.match(candles.take(40).reversed()) ?: continue
-                hits.add(ScanHit(code, nm, candles, match.weight, match.stateBull))
+                val hit = ScanHit(code, showName, candles, match.weight, match.stateBull,
+                    match.tag, match.stateLabel)
+                hits.add(hit)
+                // 2026-11-12：行内关键信息（数据截至 / 最新涨跌 / 均线 / 量能 / 状态判据）
+                val asc = candles.sortedBy { it.date }
+                val lb = asc.lastOrNull()
+                val pb = asc.getOrNull(asc.size - 2)
+                val chg = if (lb != null && pb != null && pb.close > 0)
+                    (lb.close / pb.close - 1.0) * 100 else 0.0
+                val ma5 = asc.takeLast(5).map { it.close }.average()
+                val ma20 = asc.takeLast(20).map { it.close }.average()
+                val volWan = (lb?.volume?.toDouble() ?: 0.0) / 10000.0
+                // 数据日期 + 涨跌 + 均线 + 量：只放该股独有的关键信息，全局新鲜度已并入状态行
+                val extra = "数据 ${lb?.date ?: "—"} · 涨跌 ${"%+.2f".format(chg)}% · " +
+                    "MA5 ${"%.2f".format(ma5)}/MA20 ${"%.2f".format(ma20)} · " +
+                    "量 ${"%.0f".format(volWan)}万手"
+                val _ti = calcBbObv(asc)
                 addScanRow(
                     code = code,
-                    name = nm,
+                    name = showName,
                     en = "",
                     tag = match.tag,
                     stateLabel = match.stateLabel,
                     stateBull = match.stateBull,
-                    jumpable = false
+                    jumpable = false,
+                    score = hit.score(),
+                    extra = extra,
+                    bbPct = _ti.bbPct,
+                    obvAbove = _ti.obvAbove,
+                    obvUp = _ti.obvUp,
+                    bbTurn = _ti.bbTurn,
+                    obvTurn = _ti.obvTurn
                 )
-                injected++
             }
-            // 全部扫完 → 按上涨概率重排结果行（形态权重 + SAR 偏多优先；展开中的行不打扰）
+            // 全部扫完 → 按组合分重排（SAR 绿翻红 > 多头 > 上升趋势）
             resortScanRows(hits)
-            val indexLine = indexTrendText(db)
-            val stNote = if (stCount > 0) " 剔除ST/退市$stCount 只" else ""
-            val marketNote = if (indexLine.isNotBlank())
-                "\n$indexLine（形态识别仅针对个股，反映个股相对强弱）" else ""
-            status("✅ 扫描完成：共 ${codes.size} 只（$countText）→ 更新 $updated/复用 $skipped/失败 $failed$stNote，识别看多形态 $injected 个（仅本地列表，未写入趋势图库）$marketNote")
+            lastScanHits = hits.sortedByDescending { it.score() }
+            saveScanCache(lastScanHits)
+            val top3 = lastScanHits.take(3).joinToString(" / ") {
+                "${it.name.ifBlank { it.code }} ${it.tag} 分${it.score()}"
+            }
+            val stNote = if (stCount > 0) " · 剔除ST $stCount" else ""
+            status("扫描完成 ${hits.size} 只命中$stNote · 更新 $updated/复用 $skipped/失败 $failed" +
+                if (top3.isBlank()) "" else " · 前三：$top3")
         }
     }
 
@@ -1260,18 +1746,10 @@ class TrendChartTabFragment : Fragment() {
                     pager.setCurrentItem(1, true)
                     lastFocusEn = enPat.first
                     if (webReady) focusPattern(enPat.first)
+        
                     status("✅ ${name}($code)：${enPat.second} 已注入，正在定位图谱…")
                 }
             }
-        }
-    }
-
-    /** ETF 池：点击顶部「ETF池」切换 → 弹出 ETF 重仓对话框 */
-    private fun openEtfPool() {
-        try {
-            EtfHoldingsDialog(requireContext()).show()
-        } catch (_: Exception) {
-            toast("ETF 池打开失败")
         }
     }
 
@@ -1348,6 +1826,7 @@ class TrendChartTabFragment : Fragment() {
                                     lastFocusEn = en
                                     if (webReady) focusPattern(en)
                                 }
+                
                                 status("✅ 已添加形态：${patternJson.optString("name")}（$en）")
                             } else {
                                 status("⚠️ 未能识别K线形态，请确保截图包含清晰的K线图表")
@@ -1469,7 +1948,7 @@ class TrendChartTabFragment : Fragment() {
         val ctx = requireContext()
         indexChartArea?.removeAllViews()
         indexChartArea?.addView(TextView(ctx).apply {
-            text = "⏳ 加载 上证/深证/科创50/创业板 K线（本地优先，不足自动联网补充）…"
+            text = "⏳ 加载 上证/中证A500/科创50/创业板/沪深300 K线（本地优先，不足自动联网补充）…"
             textSize = 11f
             setTextColor(Color.parseColor("#999999"))
             setPadding(0, dp(4), 0, dp(4))
@@ -1479,9 +1958,10 @@ class TrendChartTabFragment : Fragment() {
             val fetcher = HistoricalDataFetcher(ctx)
             val defs = listOf(
                 "sh000001" to "上证指数",
-                "sz399001" to "深证成指",
+                "sh000510" to "中证A500",
                 "sh000688" to "科创50",
-                "sz399006" to "创业板指"
+                "sz399006" to "创业板指",
+                "sh000300" to "沪深300"
             )
             val series = mutableListOf<Pair<String, List<DailySnapshotEntity>>>()
             for ((code, label) in defs) {
@@ -1516,7 +1996,7 @@ class TrendChartTabFragment : Fragment() {
         val usable = series.filter { it.second.isNotEmpty() }
         if (usable.isEmpty()) {
             indexChartArea?.addView(TextView(ctx).apply {
-                text = "⚠️ 本地无指数K线，且联网补充失败。\n请在 PC 端运行选股推送（小工具/云同步）后再刷新，或稍后重试。"
+                text = "⚠️ 本地无指数K线，且联网补充失败。\n请先同步数据（远程 → 📥 下载）后再刷新，或稍后重试。"
                 textSize = 11f
                 setTextColor(Color.parseColor("#E65100"))
                 setPadding(0, dp(4), 0, dp(4))
@@ -1536,9 +2016,10 @@ class TrendChartTabFragment : Fragment() {
         }
         val colors = mapOf(
             "上证指数" to Color.parseColor("#E53935"),
-            "深证成指" to Color.parseColor("#FB8C00"),
+            "中证A500" to Color.parseColor("#1565C0"),
             "科创50" to Color.parseColor("#7E57C2"),
-            "创业板指" to Color.parseColor("#43A047")
+            "创业板指" to Color.parseColor("#43A047"),
+            "沪深300" to Color.parseColor("#FB8C00")
         )
         val chart = LineChart(ctx)
         chart.layoutParams = LinearLayout.LayoutParams(
@@ -1688,6 +2169,101 @@ class TrendChartTabFragment : Fragment() {
         val _cy = cyUp
         sb.append("（深成5日${if (_sz >= 0) "+" else ""}${"%.2f".format(_sz)}%，创业板5日${if (_cy >= 0) "+" else ""}${"%.2f".format(_cy)}% 佐证）")
         return sb.toString()
+    }
+
+    /** 扫描结果按最终排序落盘，下次进「扫描股票池」直接铺出来（用户口径：默认显示上次缓存）。 */
+    private fun saveScanCache(hits: List<ScanHit>) {
+        runCatching {
+            val arr = JSONArray()
+            for (h in hits) {
+                // 2026-11-23：连带存 BB/OBV，供开关切换后重绘
+                val _asc = h.candles.sortedBy { it.date }
+                val (bbP, obvA, obvU) = calcBbObv(_asc)
+                arr.put(JSONObject()
+                    .put("code", h.code)
+                    .put("name", h.name)
+                    .put("tag", h.tag)
+                    .put("state", h.stateLabel ?: "")
+                    .put("bull", h.bull)
+                    .put("score", h.score())
+                    .put("asof_date", h.candles.maxOfOrNull { it.date } ?: "")
+                    .put("bb_pct", bbP ?: JSONObject.NULL)
+                    .put("obv_above", obvA ?: JSONObject.NULL)
+                    .put("obv_up", obvU ?: JSONObject.NULL))
+            }
+            val stamp = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm", java.util.Locale.CHINA
+            ).format(java.util.Date())
+            scanCacheFile().writeText(
+                JSONObject().put("as_of", stamp).put("hits", arr).toString()
+            )
+        }
+    }
+
+    private fun restoreScanCache() {
+        val appCtx = requireContext().applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            // 2026-11-12：缓存日期之外再校验本机日线日期。
+            // 旧逻辑只看 as_of 是不是今天 → 「今天早些时候扫过 + 日线停在昨天」会一直铺旧结果。
+            val fresh = com.chin.stockanalysis.strategy.data.DataFreshness.check(appCtx)
+            val text = runCatching { scanCacheFile().readText() }.getOrNull()
+            if (text == null) {
+                withContext(Dispatchers.Main) {
+                    if (isAdded) status("${fresh.label} · 暂无扫描缓存，点最上方「扫」开始")
+                }
+                return@launch
+            }
+            val o = runCatching { JSONObject(text) }.getOrNull() ?: return@launch
+            val arr = o.optJSONArray("hits") ?: return@launch
+            val stamp = o.optString("as_of", "")
+            val cached = ArrayList<JSONObject>()
+            for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { cached.add(it) }
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                val box = scanListBox ?: return@withContext
+                if (box.childCount > 0) return@withContext    // 已有本轮结果，不覆盖
+                if (cached.isEmpty()) {
+                    status("暂无上次扫描缓存，点最上方「扫」开始扫描")
+                    return@withContext
+                }
+                // 2026-11-12：双闸门 = 缓存非今日 OR 本机日线落后于最近交易日。
+                // 旧逻辑先铺旧 tag/state/score 再判重扫 → 用户第一眼就是「保利发展绿翻红排第一」，
+                // 即使后台随后重扫也已造成误导。现在需要重扫就完全不展示旧行。
+                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+                    .format(java.util.Date())
+                val cacheDate = stamp.take(10)
+                val needRescan = cacheDate != today || !fresh.fresh
+                if (needRescan) {
+                    box.removeAllViews()
+                    val why = when {
+                        cacheDate != today && !fresh.fresh -> "缓存来自 $stamp（非今日）且 ${fresh.label}"
+                        cacheDate != today -> "缓存来自 $stamp（非今日）"
+                        else -> fresh.label
+                    }
+                    status("⚠️ $why，正在按最新日线重新扫描…（不展示旧状态）")
+                    scanPoolsAndUpdateTrends()
+                    return@withContext
+                }
+                for (c in cached) {
+                    val asofDate = c.optString("asof_date").ifBlank { "—" }
+                    addScanRow(
+                        code = c.optString("code"),
+                        name = c.optString("name"),
+                        en = "",
+                        tag = c.optString("tag"),
+                        stateLabel = c.optString("state").ifBlank { null },
+                        stateBull = c.optBoolean("bull"),
+                        jumpable = false,
+                        score = c.optInt("score"),
+                        extra = "数据 $asofDate",
+                        bbPct = if (c.isNull("bb_pct")) null else c.optDouble("bb_pct"),
+                        obvAbove = if (c.isNull("obv_above")) null else c.optBoolean("obv_above"),
+                        obvUp = if (c.isNull("obv_up")) null else c.optBoolean("obv_up")
+                    )
+                }
+                status("已载入上次扫描 ${cached.size} 只 · $stamp · 点「扫描」重算")
+            }
+        }
     }
 
     override fun onDestroyView() {

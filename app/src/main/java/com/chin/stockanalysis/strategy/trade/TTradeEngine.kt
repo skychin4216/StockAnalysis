@@ -3,18 +3,30 @@ package com.chin.stockanalysis.strategy.trade
 import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.StockRealtime
+import com.chin.stockanalysis.stock.data.StockDataSourceFactory
+import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.trade.trading.PositionSync
+import com.chin.stockanalysis.config.DataModes
 import kotlin.math.abs
+import java.time.LocalDate
+import com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
+
+/** 做T板块闸：板块当日跌幅≤此值(%)时禁止正T低吸（避免接飞刀） */
+private const val TT_SECTOR_WEAK_PCT = -2.0
+
+/** 做T强共振阈值：末根 ±2 日内 ≥3 个指标同向 = 强共振（回测胜率 55~59%、盈亏比 1.5~1.6，强于单信号） */
+private const val RESONANCE_MIN_SIGNALS = 3
 
 /**
- * 开盘缺口做T决策（2026-09-25 新增）
+ * 开盘跳空缺口做T决策（2026-09-25 新增）
  *
  * 规则表与 Python `smalltools/_t_decision.py` **完全一致**（同一份实证依据：
  * `smalltools/_gap_t_study.py`，2020-01-01 起 688 只全池，无未来函数）。
  *
- * 实证要点（详见 docs/做T与自动买卖完整方案.md）：
+ * 实证要点（详见 docs/选股思路/03_技术形态与量价/做T与自动买卖完整方案.md）：
  *  - 低开 -1~-5%：收阳率 53.5~54.3% → **正T 方向对**；但下影 1.08~1.58%
  *    ⇒ 开盘后还要再探约 1%，**必须等回踩企稳再买，不是开盘无脑接**。
  *  - 高开 +0.5~3%：open→close 仍为正(+0.06~0.16%) ⇒ 开盘直接卖会卖飞，
@@ -44,29 +56,35 @@ fun gapPctOf(prevClose: Double, openPrice: Double): Double =
  * @param marketCrash 大盘是否暴跌（CRASH）。APP 侧代理：上证实时跌幅 ≤ -3%；
  *                    Python 侧用三指数近 6 日跌幅 ≤ -4%（_full_cycle_backtest.market_state）。
  */
-fun gapTDecision(gap: Double, marketCrash: Boolean): GapTDecision = when {
-    marketCrash -> GapTDecision(
-        "RT_SELL", 0,
-        "大盘暴跌：收阳率仅30~42%、open→close全负，一律先卖后买，不接低开", "开盘附近直接卖")
-    gap >= 5.0 -> GapTDecision(
-        "RT_SELL", 0,
-        "≥+5%大幅高开：收阳率仅35.9%、下影>上影，高开即最高，开盘就卖", "开盘附近直接卖")
-    gap >= 3.0 -> GapTDecision(
-        "RT_SELL", 0,
-        "+3~5%高开：open→close仍+0.24%，开盘卖会卖飞，等冲高(上影2.0%)卖", "等冲高再卖")
-    gap >= 0.5 -> GapTDecision(
-        "RT_SELL", 0,
-        "+0.5~3%高开：收阳率46%、open→close仍为正，等早盘冲高(上影1.1~1.7%)卖", "等早盘冲高再卖")
-    gap >= -0.5 -> GapTDecision(
-        "HOLD", 0, "平开：收阳率48.4%，正反T都无边际，按支撑/阻力与时段决定", "观察")
-    gap >= -1.0 -> GapTDecision(
-        "HOLD", 0, "-0.5~-1%微低开：open→close仅+0.25%，扣成本0.3%后不划算", "观察")
-    gap >= -5.0 -> GapTDecision(
-        "T_BUY", 0,
-        "-1~-5%低开：收阳率53.5~54.3%方向对；下影1.08~1.58%说明开盘后还要再探约1%", "等回踩企稳再买")
-    else -> GapTDecision(
-        "T_BUY", 0,
-        "≤-5%深低开：正T空间最大(6.39%)但收阳率仅48.7%，快进快出，冲高必走", "等回踩买+冲高必走")
+fun gapTDecision(gap: Double, marketCrash: Boolean, launchCoef: Double = 1.0): GapTDecision {
+    val d = when {
+        marketCrash -> GapTDecision(
+            "RT_SELL", 0,
+            "大盘暴跌：收阳率仅30~42%、open→close全负，一律先卖后买，不接低开", "开盘附近直接卖")
+        gap >= 5.0 -> GapTDecision(
+            "RT_SELL", 0,
+            "≥+5%大幅高开：收阳率仅35.9%、下影>上影，高开即最高，开盘就卖", "开盘附近直接卖")
+        gap >= 3.0 -> GapTDecision(
+            "RT_SELL", 0,
+            "+3~5%高开：open→close仍+0.24%，开盘卖会卖飞，等冲高(上影2.0%)卖", "等冲高再卖")
+        gap >= 0.5 -> GapTDecision(
+            "RT_SELL", 0,
+            "+0.5~3%高开：收阳率46%、open→close仍为正，等早盘冲高(上影1.1~1.7%)卖", "等早盘冲高再卖")
+        gap >= -0.5 -> GapTDecision(
+            "HOLD", 0, "平开：收阳率48.4%，正反T都无边际，按支撑/阻力与时段决定", "观察")
+        gap >= -1.0 -> GapTDecision(
+            "HOLD", 0, "-0.5~-1%微低开：open→close仅+0.25%，扣成本0.3%后不划算", "观察")
+        gap >= -5.0 -> GapTDecision(
+            "T_BUY", 0,
+            "-1~-5%低开：收阳率53.5~54.3%方向对；下影1.08~1.58%说明开盘后还要再探约1%", "等回踩企稳再买")
+        else -> GapTDecision(
+            "T_BUY", 0,
+            "≤-5%深低开：正T空间最大(6.39%)但收阳率仅48.7%，快进快出，冲高必走", "等回踩买+冲高必走")
+    }
+    // 龙头启动软提示（2026-11-13 落地）：仅标注，绝不翻转 action。
+    // launchCoef<1 → 板块已启动/已透支，谨慎；=1 中性。
+    return if (launchCoef == 1.0) d
+    else d.copy(note = d.note + " · 龙头启动软提示(×%.2f)".format(launchCoef))
 }
 
 /**
@@ -133,7 +151,14 @@ data class TTradeStats(
     val openCount: Int,
     val totalProfit: Double,
     val winRate: Double,
-    val totalTrades: Int
+    val totalTrades: Int,
+    // 2026-11-12：做T/反T 分拆
+    val tCount: Int = 0,          // 正T 完成笔数（开仓腿 T_BUY）
+    val tWin: Int = 0,            // 正T 盈利笔数
+    val tProfit: Double = 0.0,    // 正T 累计盈亏
+    val rtCount: Int = 0,         // 反T 完成笔数（开仓腿 RT_SELL）
+    val rtWin: Int = 0,           // 反T 盈利笔数
+    val rtProfit: Double = 0.0    // 反T 累计盈亏
 )
 
 /**
@@ -154,16 +179,69 @@ class TTradeEngine(private val context: Context) {
      * @param periodType 周期类型
      * @return 做T信号列表
      */
+    /**
+     * 板块闸：取该票所属板块当日涨跌幅最差者（实时板块涨跌，非日K）。
+     * 板块弱势时做T 禁止正T低吸（避免接飞刀）。
+     */
+    private suspend fun getSectorChangePctFor(code: String): Double? = try {
+        val db = StockDatabase.getInstance(context)
+        val date = LocalDate.now().toString()
+        val nameToChg = db.sectorDailyRecordDao().getByDate(date)
+            .associate { it.sectorName to it.changePct }
+        if (nameToChg.isEmpty()) null
+        else {
+            val chgs = db.sectorStockDao().getSectorNamesByStockCode(code).mapNotNull { nameToChg[it] }
+            if (chgs.isEmpty()) null else chgs.minOrNull()
+        }
+    } catch (_: Exception) { null }
+
+    /**
+     * T+1 可卖底仓数量（2026-11-19 修「刚买入就被提示反T卖出」）。
+     *
+     * A股 T+1：当日买入的股份当日不可卖出。传入的 basePositionQty 是 total（含当日新建仓/加仓），
+     * 反T卖出(RT_SELL)只能基于昨日及以前的可卖持仓。这里汇总两类「当日买入且尚未卖出」的数量并扣除：
+     *  ① strategy_trade_orders 当日 trade_date 且 status ∈ {BUYING,PENDING,HOLDING}（当日建仓单）；
+     *  ② t_trade_records 当日 trade_date 且 tradeType ∈ {T_BUY,RT_BUY}（当日做T买入配对腿）。
+     * 余量不足一手返回 0（不产生任何卖出信号）。查询异常时保守返回 total（不影响正常老仓做T）。
+     */
+    private suspend fun sellableBaseQty(stockCode: String, totalQty: Int): Int {
+        if (totalQty <= 0) return 0
+        return try {
+            val db = StockDatabase.getInstance(context)
+            val today = LocalDate.now().toString()
+            val bare = stockCode.takeLast(6)
+            var todayBuy = 0
+            // ① 当日建仓单（未卖出）
+            try {
+                todayBuy += db.strategyTradeOrderDao().getByDate(today)
+                    .filter { it.stockCode.takeLast(6) == bare && it.status in setOf("BUYING", "PENDING", "HOLDING") }
+                    .sumOf { it.quantity }
+            } catch (_: Exception) {}
+            // ② 当日做T买入配对腿（T+1：当日买入不可当日卖出）
+            try {
+                todayBuy += db.tTradeRecordDao().getByCode(stockCode, 30)
+                    .filter { it.tradeDate == today && it.tradeType in setOf("T_BUY", "RT_BUY") && it.status == "OPEN" }
+                    .sumOf { it.quantity }
+            } catch (_: Exception) {}
+            (totalQty - todayBuy).coerceAtLeast(0)
+        } catch (_: Exception) {
+            totalQty
+        }
+    }
+
     suspend fun generateSignals(
         stockCode: String,
         basePositionQty: Int,
-        periodType: String
+        periodType: String,
+        realtime: StockRealtime? = null
     ): List<TTradeSignal> {
         // 做T阈值参数（PC 端 walk-forward 拟合，见 backtest_params.json t_trade 区块）
         val p = com.chin.stockanalysis.strategy.backtest.BacktestParamsLoader
             .tTradeParams(context)
         val db = StockDatabase.getInstance(context)
-        val snaps = db.dailySnapshotDao().getByCode(stockCode, 30).sortedBy { it.date }
+        // 2026-11-20：统一消毒（脏 high 会让振幅/做T区间/模拟结算失真）
+        val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+            db.dailySnapshotDao().getByCode(stockCode, 60).sortedBy { it.date })
         if (snaps.size < 10) return emptyList()
 
         // ── v3 弹性识别：低波动股票（如银行/中字头）波动太小无做T差价，直接跳过 ──
@@ -177,6 +255,16 @@ class TTradeEngine(private val context: Context) {
         val signals = mutableListOf<TTradeSignal>()
         val latest = snaps.last()
         val stockName = latest.name
+
+        // ── v6 模式驱动实时价（2026-10-09）：realtime 由调用方传入(日内流水线已持有)时优先；
+        //    否则按全局模式自取——LIVE→券商api(禁止回退)，BACKTEST→离线快照（模拟回溯接离线接口）──
+        val rt = realtime ?: DataModes.resolveRealtime(stockCode, latest.close, latest.volume)
+        val curPrice = rt.price
+        val curVol = rt.volume
+        val sectorChg = getSectorChangePctFor(stockCode)
+        val sectorWeak = sectorChg != null && sectorChg <= TT_SECTOR_WEAK_PCT
+        if (DataModes.isLive()) Log.i("TTradeEngine", "做T实时价(券商) ${stockCode}: price=${"%.2f".format(curPrice)} 板块闸=${"%.2f".format(sectorChg ?: 999.0)}%")
+        else Log.i("TTradeEngine", "做T实时价(离线快照) ${stockCode}: price=${"%.2f".format(curPrice)}")
 
         // ── 基础均线和价位 ──
         val ma5 = snaps.takeLast(5).map { it.close }.average()
@@ -200,8 +288,8 @@ class TTradeEngine(private val context: Context) {
         val highZoneLow = zoneHighAvg
         val highZoneHigh = zoneHighMax
         // 当前价是否落入区间（含约 0.5% 缓冲）
-        val inLowZone = latest.close in lowZoneLow..(lowZoneHigh * 1.01)
-        val inHighZone = latest.close in (highZoneLow * 0.99)..highZoneHigh
+        val inLowZone = curPrice in lowZoneLow..(lowZoneHigh * 1.01)
+        val inHighZone = curPrice in (highZoneLow * 0.99)..highZoneHigh
 
         // 支撑位和阻力位（系数来自 PC 拟合参数）
         val supportPrice = listOf(recentLow, ma5 * p.supportMa5Factor, ma10 * p.supportMa10Factor).maxOrNull() ?: latest.close
@@ -211,7 +299,7 @@ class TTradeEngine(private val context: Context) {
         val closes = snaps.map { it.close }
         val rsi = com.chin.stockanalysis.strategy.analysis.RsiCalculator.compute(closes)
         val vol5 = snaps.takeLast(5).map { it.volume }.average()
-        val volumeRatio = if (vol5 > 0) latest.volume / vol5 else 1.0
+        val volumeRatio = if (vol5 > 0) curVol / vol5 else 1.0
 
         // K线形态检测
         val patterns = com.chin.stockanalysis.strategy.analysis.CandlePatternDetector.detect(snaps)
@@ -225,6 +313,15 @@ class TTradeEngine(private val context: Context) {
         // 做T数量：底仓的 tQtyRatio（默认 40%），四舍五入到整手；不足一手或底仓不足一手时不触发
         val tQty = if (basePositionQty >= 100) {
             minOf((basePositionQty * p.tQtyRatio).toInt() / 100 * 100, basePositionQty / 100 * 100)
+        } else 0
+
+        // ── T+1 风控（2026-11-19 修「刚买入就反T卖出」）：反T卖出只能用【可卖底仓】 ──
+        // 当日买入的股份 T+1 不可卖。basePositionQty 是总持仓（含当日买入），直接拿来算 RT_SELL
+        // 会对当日新建仓/当日加仓部分发出卖出信号（海尔智家当天买入即被提示反T卖出）。
+        // sellableBaseQty 扣除当日买入量；T_BUY（买入）不受 T+1 限制，仍用总仓背景。
+        val sellableQty = sellableBaseQty(stockCode, basePositionQty)
+        val rtSellQty = if (sellableQty >= 100) {
+            minOf((sellableQty * p.tQtyRatio).toInt() / 100 * 100, sellableQty / 100 * 100)
         } else 0
 
         // ── 做T买入信号 ──
@@ -246,6 +343,23 @@ class TTradeEngine(private val context: Context) {
                     if (rsi < p.rsiOversold) { conf += p.confRsiOversold; reasons.add("RSI超卖${"%.0f".format(rsi)}") }
                     else if (rsi < p.rsiLow) { conf += p.confRsiLow; reasons.add("RSI偏低${"%.0f".format(rsi)}") }
                     else if (rsi > p.rsiOverbought) { conf += p.confRsiOverbought; reasons.add("⚠️RSI超买${"%.0f".format(rsi)}") }
+
+                    // 位置拐点闸（2026-12-01，镜像 PC _t_position_gate；默认 report 软提示，不硬拦截）
+                    val posReadings = PositionGate.evaluate(snaps)
+                    if (posReadings != null) {
+                        val posTag = buildString {
+                            if (posReadings.percentB != null) append("%%b%.2f".format(posReadings.percentB))
+                            if (posReadings.j != null) append(if (isNotEmpty()) "/" else "").append("J%.0f".format(posReadings.j))
+                            if (posReadings.rsi6 != null) append(if (isNotEmpty()) "/" else "").append("RSI6%.0f".format(posReadings.rsi6))
+                        }
+                        if (posReadings.overbought) {
+                            conf -= 10
+                            reasons.add("⚠️位置超买($posTag)不宜低吸")
+                        } else if (posReadings.valley) {
+                            conf += 8
+                            reasons.add("✔波谷低吸区($posTag)")
+                        }
+                    }
 
                     if (volumeRatio < p.volumeShrink) { conf += p.confVolumeShrink; reasons.add("缩量回调") }
                     if (volumeRatio > p.volumeSurge) { conf += p.confVolumeSurge; reasons.add("⚠️放量异常") }
@@ -294,7 +408,7 @@ class TTradeEngine(private val context: Context) {
         // ── 反T卖出信号 ──
         if (resistancePrice > 0) {
             val priceToResistance = (resistancePrice - latest.close) / resistancePrice
-            if (priceToResistance < p.nearResistanceThreshold && tQty > 0) {
+            if (priceToResistance < p.nearResistanceThreshold && rtSellQty > 0) {
                 val targetPrice = ma5
                 val expectedPct = (latest.close - targetPrice) / latest.close * 100
                 if (expectedPct > p.minExpectedProfitPct) {
@@ -337,7 +451,7 @@ class TTradeEngine(private val context: Context) {
                             stockCode = stockCode, stockName = stockName,
                             signalType = TTradeType.RT_SELL,
                             suggestedPrice = latest.close, targetPrice = targetPrice,
-                            quantity = tQty,
+                            quantity = rtSellQty,
                             reason = reasons.joinToString("；"),
                             expectedProfitPct = expectedPct, periodType = periodType,
                             trendDirection = trendDir, rsi = rsi,
@@ -399,7 +513,107 @@ class TTradeEngine(private val context: Context) {
             }
         }
 
+        // ── ≥3 强共振做T触发（2026-11-15）：末根 ±2 日内 ≥3 指标同向给买/卖点 = 强共振（胜率55~59%、盈亏比1.5~1.6，强于单信号）──
+        // 作独立做T触发：即使不在严格支撑/阻力位，强共振也触发正T低吸(T_BUY)/反T高抛(RT_SELL)。复用 TechSignalEngine 7 信号（与共振卡/PC 同口径）。
+        val (resBuyN, resSellN) = resonanceAtLast(snaps)
+        if (tQty > 0) {
+            val alreadyTBuy = signals.any { it.signalType == TTradeType.T_BUY }
+            val alreadyRTSell = signals.any { it.signalType == TTradeType.RT_SELL }
+            if (resBuyN >= RESONANCE_MIN_SIGNALS && !alreadyTBuy) {
+                val conf = (60 + (resBuyN - RESONANCE_MIN_SIGNALS) * 8).coerceIn(0, 95)
+                val ePct = if (ma5 > 0) (ma5 - latest.close) / latest.close * 100 else p.minExpectedProfitPct
+                if (ePct > p.minExpectedProfitPct) {
+                    signals.add(TTradeSignal(
+                        stockCode = stockCode, stockName = stockName,
+                        signalType = TTradeType.T_BUY, suggestedPrice = latest.close, targetPrice = ma5,
+                        quantity = tQty,
+                        reason = "≥${resBuyN} 指标共振买点(强共振)→正T低吸；趋势:$trendDir",
+                        expectedProfitPct = ePct, periodType = periodType,
+                        trendDirection = trendDir, rsi = rsi, volumeRatio = volumeRatio,
+                        confidence = conf, inLowZone = inLowZone, inHighZone = inHighZone, zoneDays = zoneDays
+                    ))
+                }
+            }
+            if (resSellN >= RESONANCE_MIN_SIGNALS && !alreadyRTSell) {
+                val conf = (60 + (resSellN - RESONANCE_MIN_SIGNALS) * 8).coerceIn(0, 95)
+                val ePct = if (ma5 > 0) (latest.close - ma5) / latest.close * 100 else p.minExpectedProfitPct
+                if (ePct > p.minExpectedProfitPct) {
+                    signals.add(TTradeSignal(
+                        stockCode = stockCode, stockName = stockName,
+                        signalType = TTradeType.RT_SELL, suggestedPrice = latest.close, targetPrice = ma5,
+                        quantity = tQty,
+                        reason = "≥${resSellN} 指标共振卖点(强共振)→反T高抛；趋势:$trendDir",
+                        expectedProfitPct = ePct, periodType = periodType,
+                        trendDirection = trendDir, rsi = rsi, volumeRatio = volumeRatio,
+                        confidence = conf, inLowZone = inLowZone, inHighZone = inHighZone, zoneDays = zoneDays
+                    ))
+                }
+            }
+        }
+
+        // 板块弱势时禁止正T（低吸接刀），反T/高抛不受影响
+        if (sectorWeak) {
+            val removed = signals.filter { it.signalType == TTradeType.T_BUY }
+            signals.removeAll(removed)
+            if (removed.isNotEmpty())
+                Log.i("TTradeEngine", "板块弱势(${"%.2f".format(sectorChg)}%)→抑制 ${removed.size} 个正T信号 ${stockCode}")
+        }
+
         return signals
+    }
+
+    /**
+     * 末根 ±2 日内有多少不同指标给买/卖点（= 强共振强度）。
+     * 复用 TechSignalEngine 7 信号（与 APK 指标共振卡 / PC smalltools/_resonance_engine_bt.py 同口径），
+     * 用于做T触发：末根附近 ≥3 信号同向 = 强共振（回测胜率 55~59%）。
+     */
+    private fun resonanceAtLast(snaps: List<DailySnapshotEntity>): Pair<Int, Int> {
+        if (snaps.size < 35) return 0 to 0
+        val bars = snaps.map {
+            TechSignalEngine.TechBar(date = it.date, open = it.open, high = it.high,
+                low = it.low, close = it.close, volume = it.volume.toDouble())
+        }
+        val outcome = TechSignalEngine.evaluate(bars, TechSignalEngine.Sig.values().toSet(), null) ?: return 0 to 0
+        val n = bars.size; val tol = 2
+        fun pivotStrength(sel: (TechSignalEngine.Plot) -> List<Int>): Int {
+            val set = HashSet<TechSignalEngine.Sig>()
+            outcome.plots.forEach { (sig, pl) ->
+                if (sel(pl).any { idx -> idx in maxOf(0, n - 1 - tol)..(n - 1) }) set.add(sig)
+            }
+            return set.size
+        }
+        return pivotStrength { it.buys } to pivotStrength { it.sells }
+    }
+
+    /**
+     * 做T vs 全卖 统一裁决（2026-10-09）：AutoSellEngine 卖出前应先用此方法判断。
+     * 原则：安全优先——破位/硬止损强制 FullSell；否则高位反T(RT_SELL)走 DoTSell（部分高抛回落买回，非清仓），
+     * 低位正T(T_BUY)走 DoTBuy（部分低吸反弹卖回）；都不是则 Hold。
+     */
+    sealed interface TradeDecision {
+        object DoTSell : TradeDecision   // 反T：部分高抛，待回落买回（不是清仓）
+        object DoTBuy : TradeDecision    // 正T：部分低吸，待反弹卖回
+        object FullSell : TradeDecision  // 破位/硬止损 → 全卖退出
+        object Hold : TradeDecision      // 不做T也不卖
+    }
+
+    suspend fun decide(
+        stockCode: String,
+        basePositionQty: Int,
+        periodType: String,
+        realtime: StockRealtime?,
+        hardStop: Boolean = false
+    ): TradeDecision {
+        if (realtime == null) return TradeDecision.Hold
+        if (hardStop) return TradeDecision.FullSell
+        val sigs = generateSignals(stockCode, basePositionQty, periodType, realtime)
+        val hasTSell = sigs.any { it.signalType == TTradeType.RT_SELL }
+        val hasTBuy = sigs.any { it.signalType == TTradeType.T_BUY }
+        return when {
+            hasTSell -> TradeDecision.DoTSell
+            hasTBuy -> TradeDecision.DoTBuy
+            else -> TradeDecision.Hold
+        }
     }
 
     /**
@@ -432,7 +646,8 @@ class TTradeEngine(private val context: Context) {
         if (realtime == null || realtime.price <= 0) return emptyList()
         val p = BacktestParamsLoader.tTradeParams(context)
         val db = StockDatabase.getInstance(context)
-        val snaps = db.dailySnapshotDao().getByCode(stockCode, 30).sortedBy { it.date }
+        val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+            db.dailySnapshotDao().getByCode(stockCode, 30).sortedBy { it.date })
         if (snaps.size < 10) return emptyList()
 
         // 弹性识别：低波动股票无做T差价
@@ -448,6 +663,11 @@ class TTradeEngine(private val context: Context) {
             minOf((basePositionQty * p.tQtyRatio).toInt() / 100 * 100, basePositionQty / 100 * 100)
         } else 0
         if (tQty <= 0) return emptyList()
+        // T+1（2026-11-19）：盘中反T卖出只能用可卖底仓，禁止对当日新建仓/加仓发卖出信号。
+        val sellableQty = sellableBaseQty(stockCode, basePositionQty)
+        val rtSellQty = if (sellableQty >= 100) {
+            minOf((sellableQty * p.tQtyRatio).toInt() / 100 * 100, sellableQty / 100 * 100)
+        } else 0
 
         // ── 大盘震荡市判断 ──
         var isOscillation = abs(indexChgPct) <= p.indexOscillationTrendPct
@@ -480,8 +700,8 @@ class TTradeEngine(private val context: Context) {
 
         val signals = mutableListOf<TTradeSignal>()
 
-        // ── 拉升 ≥3% → 反T卖出（高抛）──
-        if (chgPct >= p.intradayRallySellPct) {
+        // ── 拉升 ≥3% → 反T卖出（高抛）── T+1：rtSellQty<=0（当日买入无可卖底仓）则跳过
+        if (chgPct >= p.intradayRallySellPct && rtSellQty > 0) {
             var conf = p.baseConfidence
             val reasons = mutableListOf<String>()
             reasons.add("盘中拉升${"%.1f".format(chgPct)}%≥${p.intradayRallySellPct}%，高抛反T卖出")
@@ -502,7 +722,7 @@ class TTradeEngine(private val context: Context) {
                     stockCode = stockCode, stockName = stockName,
                     signalType = TTradeType.RT_SELL,
                     suggestedPrice = realtime.price, targetPrice = targetPrice,
-                    quantity = tQty,
+                    quantity = rtSellQty,
                     reason = reasons.joinToString("；"),
                     expectedProfitPct = p.pairProfitPct, periodType = periodType,
                     trendDirection = "盘中拉升", rsi = 50.0, volumeRatio = 1.0,
@@ -540,6 +760,15 @@ class TTradeEngine(private val context: Context) {
                     confidence = conf
                 )
             )
+        }
+
+        // 板块闸：板块弱势时禁止正T低吸（避免接飞刀），反T/高抛不受影响
+        val sChg = getSectorChangePctFor(stockCode)
+        if (sChg != null && sChg <= TT_SECTOR_WEAK_PCT) {
+            val removed = signals.filter { it.signalType == TTradeType.T_BUY }
+            signals.removeAll(removed)
+            if (removed.isNotEmpty())
+                Log.i("TTradeEngine", "盘中板块弱势(${"%.2f".format(sChg)}%)→抑制 ${removed.size} 个正T信号 ${stockCode}")
         }
 
         return signals
@@ -663,6 +892,14 @@ class TTradeEngine(private val context: Context) {
                     (openTrade.price - pairedPrice) / openTrade.price * 100
                 }
                 db.tTradeRecordDao().closeTrade(openTrade.id, pairedPrice, profit, profitPct)
+                // 2026-10-31 用户口径：做T成交即回写 real_positions（无开关，全自动）
+                // T_SELL 平掉 T_BUY 低吸份额 → 持仓减少；RT_BUY 买回 RT_SELL 高抛份额 → 持仓增加
+                if (targetType == "T_BUY") {
+                    PositionSync.applySell(context, signal.stockCode, openTrade.quantity, pairedPrice)
+                } else {
+                    PositionSync.applyBuy(context, signal.stockCode, signal.stockName,
+                        openTrade.quantity, pairedPrice)
+                }
                 return openTrade.id
             }
             // 找不到对应开仓腿（或受T+1限制当日不可配对）：配对腿不能作为开仓腿落库
@@ -693,7 +930,125 @@ class TTradeEngine(private val context: Context) {
             periodType = periodType,
             basePositionQty = 0
         )
+        val newId = db.tTradeRecordDao().insert(record)
+        // 2026-10-31：开仓腿同样回写真实持仓（T_BUY=低吸买入，RT_SELL=先卖后买的高抛腿）
+        if (newId > 0) {
+            if (tradeType == "T_BUY") {
+                PositionSync.applyBuy(context, signal.stockCode, signal.stockName,
+                    signal.quantity, signal.suggestedPrice)
+            } else {
+                PositionSync.applySell(context, signal.stockCode, signal.quantity,
+                    signal.suggestedPrice)
+            }
+        }
+        return newId
+    }
+
+    /**
+     * 自动执行：当「自动执行」开关打开且信号置信度 ≥ 阈值时，自动落库到本地做T台账并推送通知。
+     * 项目无券商下单接口，故为「自动化记账」（非真实委托）。
+     *
+     * @return 是否实际写入台账（true=已执行；false=开关关/未达阈值/去重跳过）
+     */
+    /**
+     * 2026-10-11 模拟跟随：不改变真实持仓，按做T信号记录一条 SIM 开仓腿（source=SIM）。
+     * 仅记账，不委托，不影响真实底仓。返回记录 id（>0=已记录）。
+     */
+    suspend fun simulateFollowTTrade(signal: TTradeSignal, simBaseQty: Int = 100): Long {
+        val db = StockDatabase.getInstance(context)
+        val today = java.time.LocalDate.now().toString()
+        // 模拟跟随只记录开仓腿：正T低吸(T_BUY) / 反T高抛(RT_SELL)；配对腿信号归为正T开仓
+        val tradeType = when (signal.signalType) {
+            TTradeType.T_BUY -> "T_BUY"
+            TTradeType.RT_SELL -> "RT_SELL"
+            else -> "T_BUY"
+        }
+        val record = TTradeRecordEntity(
+            stockCode = signal.stockCode,
+            stockName = signal.stockName,
+            tradeDate = today,
+            tradeType = tradeType,
+            quantity = signal.quantity.coerceAtLeast(simBaseQty),
+            price = signal.suggestedPrice,
+            pairedPrice = signal.targetPrice,
+            status = "OPEN",
+            periodType = signal.periodType.ifEmpty { "ShortTermQuant" },
+            basePositionQty = simBaseQty,
+            source = "SIM"
+        )
         return db.tTradeRecordDao().insert(record)
+    }
+
+    /**
+     * 2026-10-11 结算模拟跟随：对 OPEN 的 SIM 腿，用「次日」收盘（触及目标价则按目标价）计算盈亏并 CLOSED。
+     * 日T 也等次日（即下一根有数据的交易日）统计。返回 (结算笔数, 总虚拟盈亏%)。
+     */
+    suspend fun settleSimFollows(): Pair<Int, Double> {
+        val db = StockDatabase.getInstance(context)
+        val opens = db.tTradeRecordDao().getOpenSimTrades()
+        var settled = 0
+        var totalProfitPct = 0.0
+        for (rec in opens) {
+            // 2026-11-20：消毒——脏 high 会误触发止盈，污染模拟收益入账
+            val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
+                db.dailySnapshotDao().getByCode(rec.stockCode, 120).sortedBy { it.date })
+            val next = snaps.firstOrNull { it.date > rec.tradeDate } ?: snaps.lastOrNull() ?: continue
+            val high = next.high
+            val close = next.close
+            val hit = rec.pairedPrice > 0 && high >= rec.pairedPrice
+            val exit = if (hit) rec.pairedPrice else close
+            val profitPct = if (rec.tradeType == "RT_SELL") {
+                (rec.price - exit) / rec.price * 100
+            } else {
+                (exit - rec.price) / rec.price * 100
+            }
+            // 2026-11-15 修复：此前 profit 硬编码 0.0 → SIM 胜率永远算成 0/亏损；改为存真实盈亏额
+            val profit = profitPct / 100.0 * rec.price * rec.quantity
+            db.tTradeRecordDao().closeTrade(rec.id, exit, profit, profitPct)
+            settled++
+            totalProfitPct += profitPct
+        }
+        return settled to totalProfitPct
+    }
+
+    /** 2026-10-11 模拟跟随统计摘要（用于做T tab 展示） */
+    suspend fun getSimSummary(): String {
+        val db = StockDatabase.getInstance(context)
+        val total = db.tTradeRecordDao().getSimClosedCount()
+        val win = db.tTradeRecordDao().getSimWinCount()
+        val profit = db.tTradeRecordDao().getSimTotalProfit() ?: 0.0
+        val open = db.tTradeRecordDao().getOpenSimTrades().size
+        val wr = if (total > 0) win * 100.0 / total else 0.0
+        return "模拟跟随：已结算 $total 笔（胜率 ${"%.1f".format(wr)}%，累计 ${"%.2f".format(profit)}%）｜待结算 $open 笔"
+    }
+
+    suspend fun autoExecuteIfEnabled(
+        ctx: Context,
+        signal: TTradeSignal,
+        periodType: String
+    ): Boolean {
+        if (!TradeNotifier.isAutoExecuteEnabled(ctx)) return false
+        val threshold = TradeNotifier.getAutoExecuteThreshold(ctx)
+        if (signal.confidence < (threshold * 100).toInt()) return false
+        val id = executeTTrade(signal, periodType)
+        if (id > 0) {
+            val periodLabel = when (periodType) {
+                "ShortTermQuant" -> "短线"
+                "MidTermQuant" -> "中线"
+                "LongTermQuant" -> "长线"
+                "RealPosition" -> "真实持仓"
+                else -> periodType
+            }
+            val body = TTradeNotifyCard.build(ctx, signal, periodLabel)
+            TradeNotifier.send(
+                ctx,
+                "✅ 自动执行做T: ${signal.stockName}(${signal.stockCode.takeLast(6)})",
+                body,
+                "AUTOEXEC_${signal.stockCode}_${System.currentTimeMillis()}",
+                TradeNotifier.KIND_T_TRADE
+            )
+        }
+        return id > 0
     }
 
     /**
@@ -738,12 +1093,21 @@ class TTradeEngine(private val context: Context) {
         val winCount = db.tTradeRecordDao().getWinCount(periodType)
         val totalClosed = db.tTradeRecordDao().getTotalClosedCount(periodType)
         val winRate = if (totalClosed > 0) winCount.toDouble() / totalClosed * 100 else 0.0
+        // 2026-11-12：做T/反T 分拆（开仓腿 T_BUY=正T、RT_SELL=反T）
+        val tClose = db.tTradeRecordDao().getTCloseCount(periodType)
+        val tWin = db.tTradeRecordDao().getTWinCount(periodType)
+        val tProfit = db.tTradeRecordDao().getTTotalProfit(periodType) ?: 0.0
+        val rtClose = db.tTradeRecordDao().getRtCloseCount(periodType)
+        val rtWin = db.tTradeRecordDao().getRtWinCount(periodType)
+        val rtProfit = db.tTradeRecordDao().getRtTotalProfit(periodType) ?: 0.0
 
         return TTradeStats(
             openCount = openCount,
             totalProfit = totalProfit,
             winRate = winRate,
-            totalTrades = totalClosed
+            totalTrades = totalClosed,
+            tCount = tClose, tWin = tWin, tProfit = tProfit,
+            rtCount = rtClose, rtWin = rtWin, rtProfit = rtProfit
         )
     }
 
@@ -783,6 +1147,16 @@ class TTradeEngine(private val context: Context) {
             val exists = db.tTradeRecommendationDao().existsPending(today, signal.stockCode, signalTypeStr)
             if (exists > 0) continue
 
+            // 区间位置 + 做T时机（复刻 PC range_context，本地 10 日 K + 实时价 现算）
+            val snaps10 = runCatching { db.dailySnapshotDao().getByCode(signal.stockCode, 10) }
+                .getOrDefault(emptyList()).sortedBy { it.date }
+            val latestSnap = snaps10.lastOrNull()
+            // 2026-10-10 统一走 DataModes.resolveRealtime（LIVE=券商实时价, BACKTEST=最新K收盘）
+            val rtPrice = DataModes.resolveRealtime(
+                signal.stockCode, latestSnap?.close ?: 0.0, latestSnap?.volume ?: 0L
+            ).price
+            val (rangePos, rangeTiming) = rangeContext(snaps10, rtPrice)
+
             val recommendation = TTradeRecommendationEntity(
                 stockCode = signal.stockCode,
                 stockName = signal.stockName,
@@ -792,6 +1166,8 @@ class TTradeEngine(private val context: Context) {
                 targetPrice = signal.targetPrice,
                 quantity = signal.quantity,
                 expectedProfitPct = signal.expectedProfitPct,
+                rangePos = rangePos,
+                rangeTiming = rangeTiming,
                 reason = signal.reason,
                 status = "PENDING",
                 source = source,
@@ -805,6 +1181,38 @@ class TTradeEngine(private val context: Context) {
             android.util.Log.i("TTradeEngine", "保存 $saved 条做T推荐 (source=$source, period=$periodType)")
         }
         return saved
+    }
+
+    /**
+     * 区间位置 + 做T时机（复刻 PC `_t_trade_usecase.range_context`）：
+     * 近10日真实高低区间位置 pos=(close-lo)/(hi-lo)*100；
+     * 时机按上/下影主导：上影>1.3×下影→早盘冲高回落(反T宜早卖)；反之探底回升(正T宜尾盘买)；均衡→按缺口/意图。
+     * 数据不足(<10根)或高低异常时返回 (null, null)，调用方按缺省处理。
+     */
+    private fun rangeContext(
+        snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
+        realtimePrice: Double? = null
+    ): Pair<Double?, String?> {
+        if (snaps.size < 10) return null to null
+        val w = snaps.takeLast(10)
+        val hi = w.maxOfOrNull { it.high } ?: return null to null
+        val lo = w.minOfOrNull { it.low } ?: return null to null
+        // 实时价优先（复刻 PC range_context current=实时价，避免昨收滞后导致破位误判）
+        val last = realtimePrice ?: w.last().close
+        if (hi <= 0 || lo <= 0 || hi <= lo) return null to null
+        val pos = (last - lo) / (hi - lo) * 100.0
+        var upW = 0.0; var loW = 0.0
+        for (b in w) {
+            val mid = maxOf(b.open, b.close)
+            upW += (b.high - mid).coerceAtLeast(0.0)
+            loW += (mid - b.low).coerceAtLeast(0.0)
+        }
+        val timing = when {
+            upW > loW * 1.3 -> "早盘冲高回落→反T宜9:30-10:00卖"
+            loW > upW * 1.3 -> "探底回升→正T宜14:30后买"
+            else -> "上下影均衡→按缺口/意图决策"
+        }
+        return pos to timing
     }
 
     /**
@@ -856,8 +1264,21 @@ class TTradeEngine(private val context: Context) {
      */
     suspend fun expireOldRecommendations(): Int {
         val db = StockDatabase.getInstance(context)
-        val today = java.time.LocalDate.now().toString()
-        val expired = db.tTradeRecommendationDao().expireOld(today)
+        val today = java.time.LocalDate.now()
+        val todayStr = today.toString()
+        // 只过期“真实过去交易日”的推荐；假期/未来日期不失效，避免国庆等长假日均被判已过期。
+        // （假期单会保持 PENDING，由 recommendationVerdict 显示“⏳ 假期未开盘(待评估)”）
+        val pending = db.tTradeRecommendationDao().getPendingBefore(todayStr)
+        var expired = 0
+        for (rec in pending) {
+            val td = runCatching { java.time.LocalDate.parse(rec.tradeDate) }.getOrNull() ?: continue
+            // 过去日期（含长假休市日）一律过期 → 由 recommendationVerdict 显示“⏳假期未开盘(待评估)”，
+            // 不再因“非交易日”而长期滞留 PENDING（修复 10.07 与 10.06 表现不一致）。
+            if (td.isBefore(today)) {
+                db.tTradeRecommendationDao().markExpired(rec.id)
+                expired++
+            }
+        }
         if (expired > 0) {
             android.util.Log.i("TTradeEngine", "⏰ $expired 条做T推荐已过期")
         }
@@ -937,6 +1358,12 @@ class TTradeEngine(private val context: Context) {
      * 并计算虚拟盈亏（基于收盘价 vs 推荐价）
      */
     suspend fun markDayEnd(date: String) {
+        // ★ 2026-10-07 修复：假期（如国庆 10.01-10.07 休市）市场未开，当日推荐不应判“目标未达”，
+        // 须等真正开盘的交易日（10.08）收盘后再评估，否则会出现“10.07 目标未达”这类误判。
+        runCatching {
+            val d = java.time.LocalDate.parse(date)
+            if (!com.chin.stockanalysis.ui.TradingDayPickerView.isTradingDay(d)) return
+        }
         val db = StockDatabase.getInstance(context)
         // 先计算所有 PENDING 推荐的虚拟盈亏
         val pending = db.tTradeRecommendationDao().getPendingByDate(date)

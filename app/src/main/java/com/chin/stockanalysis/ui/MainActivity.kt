@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -30,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 主 Activity — 豆包风格五 Tab 布局
+ * 主 Activity — 风格五 Tab 布局
  *
  * 对话(0) | 智能体(1) | 股票(2) | 量化选股(3) | 我的(4)
  */
@@ -42,16 +43,18 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_BACKUP_FOLDER = 9001
+        /** 通知点击携带：希望切换到的「工作台」顶部视图模式（0选股/1做T/2解套/3回测/4SSA/5统计） */
+        const val EXTRA_TRADE_MODE = "trade_mode"
     }
 
     // 2026-09-26：Material BottomNavigationView **硬上限 5 项**（6 项 → FATAL 打不开 App）。
     // 因此「智能体」不进底栏，改为对话页「🧠 专家」旁的 🤖 按钮（AgentHostDialog 全屏弹窗）。
     private val tabFragments: List<Fragment> by lazy {
         listOf(
-            ChatTabFragment(),     // 0 - 对话
-            RemoteTabFragment(),   // 1 - 远程
-            StockTabFragment(),    // 2 - 股票
-            StrategyFragment(),    // 3 - 策略
+            StrategyFragment(),    // 0 - 工作台
+            StockTabFragment(),    // 1 - 股池
+            ChatTabFragment(),     // 2 - 对话
+            RemoteTabFragment(),   // 3 - 远程
             SettingsFragment()     // 4 - 我的
         )
     }
@@ -62,16 +65,27 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 2026-10-24：每次构建 versionCode 递增，启动打印版本便于通过 logcat 确认装的是哪一版
+        Log.i(
+            "AppVersion",
+            "StockAnalysis 启动 | versionName=v${AppUpdateManager.currentVersionName(this)} | versionCode=${AppUpdateManager.currentVersionCode(this)}"
+        )
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         initGlobalServices()
         // 加载三年 walk-forward 固化参数（assets/backtest_params.json），失败时静默降级到代码默认
         BacktestParamsLoader.load(applicationContext)
         setupSystemBars()
+        // 2026-11-12：大盘突发异动走系统通知；Android 13+ 首次进入补运行时通知权限申请。
+        com.chin.stockanalysis.service.MarketShockStore.requestNotificationPermissionIfNeeded(this)
         setupViewPager()
         setupBottomNavigation()
         // 处理启动时的分享意图
         handleShareIntent(intent)
+        // 处理通知点击：直接切到对应工作台 tab（不再打开全屏通知中心）
+        handleTradeModeIntent(intent)
+        // 2026-11-14：点「盘段守护」通知 → 弹出守护状态框
+        handleDaemonStatusIntent(intent)
         // 返回键：智能体对话页返回时应回到智能体列表，而非退出 App
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -94,6 +108,40 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShareIntent(intent)
+        handleTradeModeIntent(intent)
+        handleDaemonStatusIntent(intent)
+    }
+
+    /** 2026-11-14：点「盘段守护」通知后的状态框（原先通知没有 contentIntent，点了没反应）。 */
+    private fun handleDaemonStatusIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        if (!intent.getBooleanExtra("open_daemon_status", false)) return
+        intent.removeExtra("open_daemon_status")
+        // 2026-11-26 用户要求：不只显示文字，直接列出候选股票，点击进详情页
+        DaemonStatusDialog.show(this, lifecycleScope) { code, name ->
+            runCatching {
+            val detailIntent = StockDetailFragment.buildIntent(this, code, name)
+            startActivity(detailIntent)
+            }
+        }
+    }
+
+    /**
+     * 通知点击：在当前 UI 内直接切换工作台对应子视图（0选股/1做T/2解套/3回测/4SSA/5统计），
+     * 行为同「统计/回溯」圆形按钮 —— 只切 inner 模式（左右切换），不切底栏、不开全屏通知中心。
+     * 若用户当前不在工作台 tab，模式会由 CrossTabBus.pendingTradeMode 兜底，回到工作台即生效。
+     */
+    private fun handleTradeModeIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        val mode = intent.getIntExtra(EXTRA_TRADE_MODE, -1)
+        if (mode !in 0..6) return
+        com.chin.stockanalysis.ui.CrossTabBus.pendingTradeMode = mode
+        // 不切底栏：像「统计」按钮一样只切工作台 inner 圆形按钮（setViewMode）
+        lifecycleScope.launch {
+            com.chin.stockanalysis.ui.CrossTabBus.postCommand(
+                com.chin.stockanalysis.ui.CrossTabCommand("SWITCH_TRADE_MODE", extraParams = mapOf("mode" to mode.toString()))
+            )
+        }
     }
 
     /**
@@ -111,7 +159,7 @@ class MainActivity : AppCompatActivity() {
 
         // 切换到 AI 对话 Tab
         viewPager.postDelayed({
-            viewPager.setCurrentItem(0, false) // Chat tab
+            viewPager.setCurrentItem(2, false) // Chat tab
             bottomNav.selectedItemId = R.id.nav_chat
 
             viewPager.postDelayed({
@@ -127,10 +175,12 @@ class MainActivity : AppCompatActivity() {
         ApiConfigManager.getInstance(applicationContext)
         // 统一数据源配置
         com.chin.stockanalysis.config.DataConfig.load(applicationContext)
+        // 事件拦截闸（2026-10-31：定增/减持/问询/立案 → 下单前直接拦截）
+        com.chin.stockanalysis.strategy.trade.trading.PlacementGate.init(applicationContext)
         // 数据备份初始化
         initBackupSystem()
         // 统一后台调度器
-        com.chin.stockanalysis.stock.database.AppBackgroundRunner.start(applicationContext, lifecycleScope)
+        com.chin.stockanalysis.stock.database.AppBackgroundRunner.start(applicationContext, com.chin.stockanalysis.daemon.AutoPickDaemon.scope(applicationContext))
         // OS 级兜底：每交易日 11:35/15:05 自动补齐实仓日K（WorkManager，App 后台/被杀也会到点执行）
         com.chin.stockanalysis.sync.RealPositionDailySyncScheduler.schedule(applicationContext)
         // logcat 自动落盘（供「上传今日数据」同步日志到 COS）
@@ -165,6 +215,24 @@ class MainActivity : AppCompatActivity() {
             AppUpdateManager.checkForUpdate(applicationContext) { info ->
                 if (info != null) {
                     runOnUiThread { AppUpdateManager.showUpdateDialog(this@MainActivity, info) }
+                }
+            }
+        }
+        // 首次启动（按安装）发一条欢迎通知，避免「通知中心」为空
+        lifecycleScope.launch(Dispatchers.IO) {
+            val firstRun = getSharedPreferences("app_first_run", MODE_PRIVATE)
+            if (!firstRun.getBoolean("notif_seeded", false)) {
+                firstRun.edit().putBoolean("notif_seeded", true).apply()
+                try {
+                    com.chin.stockanalysis.notification.TradeNotifier.sendSystemOnly(
+                        this@MainActivity,
+                        "📊 StockAnalysis 已就绪",
+                        "欢迎使用。交易信号 / 复盘 / 云端推送等通知都会汇总到「工作台 → 通知」。",
+                        "welcome_seed",
+                        com.chin.stockanalysis.notification.TradeNotifier.KIND_NOTICE
+                    )
+                } catch (e: Exception) {
+                    android.util.Log.w("MainActivity", "首次欢迎通知失败: ${e.message}")
                 }
             }
         }
@@ -242,6 +310,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     android.util.Log.w("MainActivity", "预热板块[$kw]失败: ${e.message}")
                 }
+                runCatching { Thread.sleep(350L) }   // 节流：避免一次性猛拉 45 个板块触发东财限流
             }
             // 一次性清理历史"别名键"脏数据（旧版把板块别名当 key 落库，
             // BK 代码漂移时污染了 稀土/钢铁/AI 等键；官方名入库后别名键已无意义）
@@ -273,11 +342,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** App 进入后台时自动备份 */
+    /** App 回到前台：清扫 Provider + 收起后台悬浮提醒（maosheng 浮窗同款前后台语义）。 */
     override fun onStart() {
         super.onStart()
         // App 回到前台时清扫过期 AI Provider 占用（应对系统冻结导致的释放遗漏）
         com.chin.stockanalysis.ai.AiProviderPool.sweepExpired()
+        com.chin.stockanalysis.service.PickAlertOverlayService.stop(this)
     }
 
     override fun onResume() {
@@ -293,6 +363,8 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             BackupManager.backupNow(this@MainActivity)
         }
+        // 2026-11-07：退到后台才挂浮窗（授权 + 开关自检在 start() 内，未开启不会启动）。
+        com.chin.stockanalysis.service.PickAlertOverlayService.start(this)
     }
 
     private fun migrateLegacyConversations() {
@@ -325,21 +397,21 @@ class MainActivity : AppCompatActivity() {
         viewPager.adapter = MainTabAdapter(this, tabFragments)
         viewPager.isUserInputEnabled = true   // 允许左右滑动切换 Tab
         viewPager.offscreenPageLimit = tabFragments.size - 1
-        viewPager.setCurrentItem(0, false)   // 默认「对话」tab
+        viewPager.setCurrentItem(0, false)   // 默认「工作台」tab
     }
 
     private fun setupBottomNavigation() {
         bottomNav = binding.bottomNav
         // 服务端/布局已用 app:menu 注入菜单；Material 底栏**硬上限 5 项**，
         // 故菜单里不放「智能体」（它已移到对话页 🤖 按钮 → AgentHostDialog）
-        bottomNav.selectedItemId = R.id.nav_chat
+        bottomNav.selectedItemId = R.id.nav_strategy
 
         bottomNav.setOnItemSelectedListener { item ->
             val pageIndex = when (item.itemId) {
-                R.id.nav_chat     -> 0
-                R.id.nav_remote   -> 1
-                R.id.nav_stock    -> 2
-                R.id.nav_strategy -> 3
+                R.id.nav_strategy -> 0
+                R.id.nav_stock    -> 1
+                R.id.nav_chat     -> 2
+                R.id.nav_remote   -> 3
                 R.id.nav_mine     -> 4
                 else -> -1
             }
@@ -352,12 +424,12 @@ class MainActivity : AppCompatActivity() {
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 val itemId = when (position) {
-                    0 -> R.id.nav_chat
-                    1 -> R.id.nav_remote
-                    2 -> R.id.nav_stock
-                    3 -> R.id.nav_strategy
+                    0 -> R.id.nav_strategy
+                    1 -> R.id.nav_stock
+                    2 -> R.id.nav_chat
+                    3 -> R.id.nav_remote
                     4 -> R.id.nav_mine
-                    else -> R.id.nav_chat
+                    else -> R.id.nav_strategy
                 }
                 if (bottomNav.selectedItemId != itemId) {
                     bottomNav.selectedItemId = itemId
@@ -367,12 +439,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun switchToStrategyTab() {
-        viewPager.setCurrentItem(4, false)     // 2026-09-26：插入「远程」tab 后索引整体 +1
+        viewPager.setCurrentItem(0, false)     // 工作台
         bottomNav.selectedItemId = R.id.nav_strategy
     }
 
     fun switchToStockTab() {
-        viewPager.setCurrentItem(3, false)     // 2026-09-26：插入「远程」tab 后索引 +1
+        viewPager.setCurrentItem(1, false)     // 股池
         bottomNav.selectedItemId = R.id.nav_stock
     }
 
@@ -386,18 +458,18 @@ class MainActivity : AppCompatActivity() {
         }, 300)
     }
 
-    /** 导航到「股票 → K线趋势」页并聚焦某只股票的形态图谱（个股详情页等联动入口） */
+    /** 导航到「工作台 → 技术扫描」页并聚焦某只股票的形态图谱（个股详情页等联动入口） */
     fun navigateToTrendPattern(stockCode: String, stockName: String) {
-        switchToStockTab()
+        switchToStrategyTab()
         viewPager.postDelayed({
-            val stockTab = supportFragmentManager.fragments
-                .firstOrNull { it is StockTabFragment } as? StockTabFragment
-            stockTab?.openTrendPattern(stockCode, stockName)
+            val strat = supportFragmentManager.fragments
+                .firstOrNull { it is StrategyFragment } as? StrategyFragment
+            strat?.openTrendPattern(stockCode, stockName)
         }, 350)
     }
 
     fun switchToChatAndSend(message: String) {
-        viewPager.setCurrentItem(0, false)
+        viewPager.setCurrentItem(2, false)
         bottomNav.selectedItemId = R.id.nav_chat
         viewPager.postDelayed({
             val chatFragment = supportFragmentManager.fragments

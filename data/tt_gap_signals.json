@@ -1,0 +1,68 @@
+{
+  "date": "",
+  "signals": [
+    {
+      "code": "sh601398",
+      "name": "工商银行",
+      "action": "震荡",
+      "buy_zone": 8.673,
+      "sell_zone": 8.847,
+      "conf": 0.4,
+      "source": "C+A-veto"
+    },
+    {
+      "code": "sh603986",
+      "name": "兆易创新",
+      "action": "正T",
+      "buy_zone": 258.685,
+      "sell_zone": 265.247,
+      "conf": 0.58,
+      "source": "C+A-veto"
+    },
+    {
+      "code": "sh600188",
+      "name": "兖矿能源",
+      "action": "震荡",
+      "buy_zone": 19.063,
+      "sell_zone": 19.727,
+      "conf": 0.4,
+      "source": "C+A-veto"
+    },
+    {
+      "code": "sz002156",
+      "name": "通富微电",
+      "action": "正T",
+      "buy_zone": 40.13,
+      "sell_zone": 40.929,
+      "conf": 0.66,
+      "source": "C+A-veto"
+    },
+    {
+      "code": "sz000977",
+      "name": "浪潮信息",
+      "action": "正T",
+      "buy_zone": 54.631,
+      "sell_zone": 55.544,
+      "conf": 0.66,
+      "source": "C+A-veto"
+    },
+    {
+      "code": "sh600460",
+      "name": "士兰微",
+      "action": "正T",
+      "buy_zone": 23.343,
+      "sell_zone": 23.733,
+      "conf": 0.66,
+      "source": "C+A-veto"
+    },
+    {
+      "code": "sz002837",
+      "name": "英维克",
+      "action": "正T",
+      "buy_zone": 38.95,
+      "sell_zone": 39.725,
+      "conf": 0.66,
+      "source": "C+A-veto"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-家电",
+  "sector": "家电",
+  "n": 3,
+  "win": 50.8,
+  "pl": 2.37,
+  "avg": 5.66,
+  "avg_win": 18.9,
+  "avg_loss": 7.99,
+  "signals": 65,
+  "days": 20.9,
+  "params": {
+    "wave_disc_pct": 2.5,
+    "wave_first_atr": 4,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

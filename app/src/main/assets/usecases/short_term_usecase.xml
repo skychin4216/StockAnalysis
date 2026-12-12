@@ -5,7 +5,7 @@
   持仓 1 天~2 周，技术面为主，资金情绪脉冲。
   流程：市场上下文→多周期热门→股票池→策略筛选+热度→板块加权→AI精选→主力过滤→新闻拦截→订单生成→持仓合并/腾龙换鸟/拟合保存
 -->
-<usecase id="short_term" name="短线量化">
+<usecase id="short_term" name="短线量化" category="周期类">
   <description>市场上下文→多周期热门→股票池→策略筛选+热度→板块加权→AI精选→主力过滤→新闻拦截→订单生成→持仓合并/腾龙换鸟/拟合保存</description>
   <steps>
     <pipeline ref="usecases/market_rotation_pipeline.xml" name="市场公共研判（大盘→风格→板块）" />
@@ -17,7 +17,7 @@
   </steps>
   <config>
     <param name="orderType" value="ShortTermQuant" />
-    <param name="maxHoldings" value="5" />
+    <param name="maxHoldings" value="6" />
     <param name="maxStocksPerStrategy" value="15" />
     <param name="holdingPeriod" value="short" />
   </config>

@@ -1,0 +1,1340 @@
+{
+ "ts": 1795883682.8578854,
+ "asof": "2026-11-27",
+ "识别的中军列表": [
+  {
+   "code": "sz002124",
+   "name": "天邦食品",
+   "sector": "消费",
+   "chg20": 21.23,
+   "slope": 0.767,
+   "amount_rank": 1,
+   "r2": 0.43,
+   "up_days": 10,
+   "chg20_rank": 1,
+   "n": 8,
+   "破位后板块5日跌幅": 0.02,
+   "板块下跌概率": 50.0,
+   "中军自身5日": -0.09
+  },
+  {
+   "code": "sh688981",
+   "name": "中芯国际",
+   "sector": "国产半导体",
+   "chg20": 38.88,
+   "slope": 1.148,
+   "amount_rank": 2,
+   "r2": 0.77,
+   "up_days": 12,
+   "chg20_rank": 1,
+   "n": 15,
+   "破位后板块5日跌幅": 1.8,
+   "板块下跌概率": 46.7,
+   "中军自身5日": 2.46
+  },
+  {
+   "code": "sh688256",
+   "name": "寒武纪",
+   "sector": "国产半导体",
+   "chg20": 27.16,
+   "slope": 0.953,
+   "amount_rank": 1,
+   "r2": 0.54,
+   "up_days": 10,
+   "chg20_rank": 2,
+   "n": 26,
+   "破位后板块5日跌幅": 0.34,
+   "板块下跌概率": 46.2,
+   "中军自身5日": 2.21
+  },
+  {
+   "code": "sz002579",
+   "name": "中京电子",
+   "sector": "电子元件",
+   "chg20": 80.96,
+   "slope": 2.155,
+   "amount_rank": 2,
+   "r2": 0.5,
+   "up_days": 14,
+   "chg20_rank": 1,
+   "n": 19,
+   "破位后板块5日跌幅": -0.33,
+   "板块下跌概率": 42.1,
+   "中军自身5日": -0.95
+  },
+  {
+   "code": "sz000823",
+   "name": "超声电子",
+   "sector": "电子元件",
+   "chg20": 31.16,
+   "slope": 0.868,
+   "amount_rank": 1,
+   "r2": 0.45,
+   "up_days": 12,
+   "chg20_rank": 2,
+   "n": 20,
+   "破位后板块5日跌幅": 0.67,
+   "板块下跌概率": 30.0,
+   "中军自身5日": -0.85
+  },
+  {
+   "code": "sh601689",
+   "name": "拓普集团",
+   "sector": "机器人",
+   "chg20": 16.3,
+   "slope": 0.693,
+   "amount_rank": 1,
+   "r2": 0.46,
+   "up_days": 10,
+   "chg20_rank": 1,
+   "n": 17,
+   "破位后板块5日跌幅": 1.4,
+   "板块下跌概率": 47.1,
+   "中军自身5日": 1.26
+  },
+  {
+   "code": "sh688183",
+   "name": "生益电子",
+   "sector": "PCB",
+   "chg20": 46.41,
+   "slope": 1.246,
+   "amount_rank": 1,
+   "r2": 0.5,
+   "up_days": 12,
+   "chg20_rank": 1,
+   "n": 28,
+   "破位后板块5日跌幅": 0.93,
+   "板块下跌概率": 57.1,
+   "中军自身5日": 1.48
+  }
+ ],
+ "ABC反验证": [
+  {
+   "label": "科创50 B反(首波)",
+   "wave": "B",
+   "start": "2025-04-09",
+   "end": "2025-05-07",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2025-04-09",
+   "anchor_n": 4,
+   "avg_excess": -5.21,
+   "win_rate": 25.0,
+   "detail": [
+    {
+     "code": "sh603477",
+     "name": "巨星农牧",
+     "sector": "消费",
+     "anchor_ret": -14.76,
+     "sector_ret": -1.39,
+     "excess": -13.37,
+     "rank": 11
+    },
+    {
+     "code": "sz300871",
+     "name": "回盛生物",
+     "sector": "医药生物",
+     "anchor_ret": -14.51,
+     "sector_ret": 5.22,
+     "excess": -19.73,
+     "rank": 38
+    },
+    {
+     "code": "sh688331",
+     "name": "荣昌生物",
+     "sector": "医药生物",
+     "anchor_ret": 5.18,
+     "sector_ret": 5.22,
+     "excess": -0.04,
+     "rank": 13
+    },
+    {
+     "code": "sh600988",
+     "name": "赤峰黄金",
+     "sector": "有色金属",
+     "anchor_ret": 24.58,
+     "sector_ret": 12.28,
+     "excess": 12.3,
+     "rank": 2
+    }
+   ]
+  },
+  {
+   "label": "科创50 B反(首波)",
+   "wave": "B",
+   "start": "2026-04-08",
+   "end": "2026-05-27",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-04-08",
+   "anchor_n": 5,
+   "avg_excess": -5.41,
+   "win_rate": 20.0,
+   "detail": [
+    {
+     "code": "sh688799",
+     "name": "华纳药厂",
+     "sector": "医药生物",
+     "anchor_ret": -15.88,
+     "sector_ret": -10.61,
+     "excess": -5.26,
+     "rank": 28
+    },
+    {
+     "code": "sh688331",
+     "name": "荣昌生物",
+     "sector": "医药生物",
+     "anchor_ret": -20.35,
+     "sector_ret": -10.61,
+     "excess": -9.74,
+     "rank": 35
+    },
+    {
+     "code": "sz300502",
+     "name": "新易盛",
+     "sector": "CPO光模块",
+     "anchor_ret": 38.66,
+     "sector_ret": 54.1,
+     "excess": -15.44,
+     "rank": 5
+    },
+    {
+     "code": "sz300308",
+     "name": "中际旭创",
+     "sector": "CPO光模块",
+     "anchor_ret": 61.74,
+     "sector_ret": 54.1,
+     "excess": 7.63,
+     "rank": 3
+    },
+    {
+     "code": "sz002460",
+     "name": "赣锋锂业",
+     "sector": "有色金属",
+     "anchor_ret": -10.64,
+     "sector_ret": -6.4,
+     "excess": -4.24,
+     "rank": 10
+    }
+   ]
+  },
+  {
+   "label": "科创50 A反(次波)",
+   "wave": "A",
+   "start": "2026-06-08",
+   "end": "2026-07-01",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-04-08",
+   "anchor_n": 12,
+   "avg_excess": 3.81,
+   "win_rate": 58.3,
+   "detail": [
+    {
+     "code": "sh603986",
+     "name": "兆易创新",
+     "sector": "国产半导体",
+     "anchor_ret": 62.87,
+     "sector_ret": 34.9,
+     "excess": 27.97,
+     "rank": 1
+    },
+    {
+     "code": "sh600584",
+     "name": "长电科技",
+     "sector": "国产半导体",
+     "anchor_ret": 51.91,
+     "sector_ret": 34.9,
+     "excess": 17.01,
+     "rank": 4
+    },
+    {
+     "code": "sz300975",
+     "name": "商络电子",
+     "sector": "电子元件",
+     "anchor_ret": 21.66,
+     "sector_ret": 13.47,
+     "excess": 8.19,
+     "rank": 7
+    },
+    {
+     "code": "sz002579",
+     "name": "中京电子",
+     "sector": "电子元件",
+     "anchor_ret": 27.29,
+     "sector_ret": 13.47,
+     "excess": 13.82,
+     "rank": 5
+    },
+    {
+     "code": "sz300394",
+     "name": "天孚通信",
+     "sector": "CPO光模块",
+     "anchor_ret": -6.0,
+     "sector_ret": 21.31,
+     "excess": -27.31,
+     "rank": 7
+    },
+    {
+     "code": "sz300308",
+     "name": "中际旭创",
+     "sector": "CPO光模块",
+     "anchor_ret": 5.9,
+     "sector_ret": 21.31,
+     "excess": -15.41,
+     "rank": 6
+    },
+    {
+     "code": "sh688017",
+     "name": "绿的谐波",
+     "sector": "机器人",
+     "anchor_ret": -1.0,
+     "sector_ret": -0.13,
+     "excess": -0.86,
+     "rank": 3
+    },
+    {
+     "code": "sz002747",
+     "name": "埃斯顿",
+     "sector": "机器人",
+     "anchor_ret": 20.34,
+     "sector_ret": -0.13,
+     "excess": 20.47,
+     "rank": 1
+    },
+    {
+     "code": "sh600183",
+     "name": "生益科技",
+     "sector": "PCB",
+     "anchor_ret": 22.93,
+     "sector_ret": 11.28,
+     "excess": 11.65,
+     "rank": 1
+    },
+    {
+     "code": "sz002463",
+     "name": "沪电股份",
+     "sector": "PCB",
+     "anchor_ret": 5.85,
+     "sector_ret": 11.28,
+     "excess": -5.43,
+     "rank": 5
+    },
+    {
+     "code": "sh601001",
+     "name": "晋控煤业",
+     "sector": "煤炭能源",
+     "anchor_ret": -18.08,
+     "sector_ret": -21.27,
+     "excess": 3.19,
+     "rank": 2
+    },
+    {
+     "code": "sh600188",
+     "name": "兖矿能源",
+     "sector": "煤炭能源",
+     "anchor_ret": -28.82,
+     "sector_ret": -21.27,
+     "excess": -7.55,
+     "rank": 8
+    }
+   ]
+  },
+  {
+   "label": "科创50 C反(三波)",
+   "wave": "C",
+   "start": "2026-07-06",
+   "end": "2026-07-10",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-04-08",
+   "anchor_n": 11,
+   "avg_excess": -4.58,
+   "win_rate": 18.2,
+   "detail": [
+    {
+     "code": "sz300401",
+     "name": "花园生物",
+     "sector": "医药生物",
+     "anchor_ret": -19.02,
+     "sector_ret": -2.26,
+     "excess": -16.76,
+     "rank": 38
+    },
+    {
+     "code": "sh688331",
+     "name": "荣昌生物",
+     "sector": "医药生物",
+     "anchor_ret": -6.29,
+     "sector_ret": -2.26,
+     "excess": -4.02,
+     "rank": 31
+    },
+    {
+     "code": "sh603986",
+     "name": "兆易创新",
+     "sector": "国产半导体",
+     "anchor_ret": -6.46,
+     "sector_ret": 2.36,
+     "excess": -8.82,
+     "rank": 11
+    },
+    {
+     "code": "sh688521",
+     "name": "芯原股份",
+     "sector": "国产半导体",
+     "anchor_ret": -2.47,
+     "sector_ret": 2.36,
+     "excess": -4.83,
+     "rank": 10
+    },
+    {
+     "code": "sz300567",
+     "name": "精测电子",
+     "sector": "电子元件",
+     "anchor_ret": 11.45,
+     "sector_ret": -1.71,
+     "excess": 13.17,
+     "rank": 1
+    },
+    {
+     "code": "sz300570",
+     "name": "太辰光",
+     "sector": "CPO光模块",
+     "anchor_ret": -2.27,
+     "sector_ret": 3.71,
+     "excess": -5.98,
+     "rank": 7
+    },
+    {
+     "code": "sh688498",
+     "name": "源杰科技",
+     "sector": "CPO光模块",
+     "anchor_ret": -1.89,
+     "sector_ret": 3.71,
+     "excess": -5.6,
+     "rank": 6
+    },
+    {
+     "code": "sz000938",
+     "name": "紫光股份",
+     "sector": "算力",
+     "anchor_ret": 15.31,
+     "sector_ret": 11.13,
+     "excess": 4.18,
+     "rank": 2
+    },
+    {
+     "code": "sz002747",
+     "name": "埃斯顿",
+     "sector": "机器人",
+     "anchor_ret": -7.06,
+     "sector_ret": -6.87,
+     "excess": -0.19,
+     "rank": 4
+    },
+    {
+     "code": "sz002916",
+     "name": "深南电路",
+     "sector": "PCB",
+     "anchor_ret": -3.23,
+     "sector_ret": 0.03,
+     "excess": -3.26,
+     "rank": 6
+    },
+    {
+     "code": "sh603399",
+     "name": "永杉锂业",
+     "sector": "有色金属",
+     "anchor_ret": -22.21,
+     "sector_ret": -3.89,
+     "excess": -18.31,
+     "rank": 17
+    }
+   ]
+  },
+  {
+   "label": "科创50 B反(首波)",
+   "wave": "B",
+   "start": "2026-07-21",
+   "end": "2026-07-22",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-07-21",
+   "anchor_n": 8,
+   "avg_excess": 2.33,
+   "win_rate": 62.5,
+   "detail": [
+    {
+     "code": "sz002714",
+     "name": "牧原股份",
+     "sector": "消费",
+     "anchor_ret": 0.05,
+     "sector_ret": -0.59,
+     "excess": 0.64,
+     "rank": 5
+    },
+    {
+     "code": "sh600887",
+     "name": "伊利股份",
+     "sector": "消费",
+     "anchor_ret": 1.15,
+     "sector_ret": -0.59,
+     "excess": 1.74,
+     "rank": 4
+    },
+    {
+     "code": "sz301520",
+     "name": "万邦医药",
+     "sector": "医药生物",
+     "anchor_ret": 12.99,
+     "sector_ret": -0.29,
+     "excess": 13.27,
+     "rank": 1
+    },
+    {
+     "code": "sz300765",
+     "name": "石药创新",
+     "sector": "医药生物",
+     "anchor_ret": -4.13,
+     "sector_ret": -0.29,
+     "excess": -3.84,
+     "rank": 38
+    },
+    {
+     "code": "sz000938",
+     "name": "紫光股份",
+     "sector": "算力",
+     "anchor_ret": 8.3,
+     "sector_ret": 2.59,
+     "excess": 5.71,
+     "rank": 1
+    },
+    {
+     "code": "sz000977",
+     "name": "浪潮信息",
+     "sector": "算力",
+     "anchor_ret": 2.04,
+     "sector_ret": 2.59,
+     "excess": -0.55,
+     "rank": 3
+    },
+    {
+     "code": "sh600988",
+     "name": "赤峰黄金",
+     "sector": "有色金属",
+     "anchor_ret": 7.72,
+     "sector_ret": 4.18,
+     "excess": 3.54,
+     "rank": 3
+    },
+    {
+     "code": "sh601088",
+     "name": "中国神华",
+     "sector": "煤炭能源",
+     "anchor_ret": 0.75,
+     "sector_ret": 2.61,
+     "excess": -1.86,
+     "rank": 6
+    }
+   ]
+  },
+  {
+   "label": "科创50 A反(次波)",
+   "wave": "A",
+   "start": "2026-08-03",
+   "end": "2026-08-18",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-07-21",
+   "anchor_n": 8,
+   "avg_excess": -7.72,
+   "win_rate": 12.5,
+   "detail": [
+    {
+     "code": "sh600809",
+     "name": "山西汾酒",
+     "sector": "消费",
+     "anchor_ret": -2.61,
+     "sector_ret": 3.42,
+     "excess": -6.03,
+     "rank": 8
+    },
+    {
+     "code": "sh600519",
+     "name": "贵州茅台",
+     "sector": "消费",
+     "anchor_ret": -4.49,
+     "sector_ret": 3.42,
+     "excess": -7.91,
+     "rank": 10
+    },
+    {
+     "code": "sz300138",
+     "name": "晨光生物",
+     "sector": "医药生物",
+     "anchor_ret": -3.18,
+     "sector_ret": 10.09,
+     "excess": -13.26,
+     "rank": 31
+    },
+    {
+     "code": "sz300760",
+     "name": "迈瑞医疗",
+     "sector": "医药生物",
+     "anchor_ret": -4.08,
+     "sector_ret": 10.09,
+     "excess": -14.16,
+     "rank": 32
+    },
+    {
+     "code": "sh600354",
+     "name": "敦煌种业",
+     "sector": "农业种业",
+     "anchor_ret": 14.4,
+     "sector_ret": 14.74,
+     "excess": -0.34,
+     "rank": 3
+    },
+    {
+     "code": "sh601288",
+     "name": "农业银行",
+     "sector": "农业种业",
+     "anchor_ret": -4.21,
+     "sector_ret": 14.74,
+     "excess": -18.95,
+     "rank": 6
+    },
+    {
+     "code": "sh601168",
+     "name": "西部矿业",
+     "sector": "有色金属",
+     "anchor_ret": 3.87,
+     "sector_ret": 6.82,
+     "excess": -2.95,
+     "rank": 12
+    },
+    {
+     "code": "sh600988",
+     "name": "赤峰黄金",
+     "sector": "有色金属",
+     "anchor_ret": 8.62,
+     "sector_ret": 6.82,
+     "excess": 1.8,
+     "rank": 5
+    }
+   ]
+  },
+  {
+   "label": "科创50 C反(三波)",
+   "wave": "C",
+   "start": "2026-08-25",
+   "end": "2026-08-28",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-07-21",
+   "anchor_n": 15,
+   "avg_excess": -0.97,
+   "win_rate": 33.3,
+   "detail": [
+    {
+     "code": "sz300106",
+     "name": "西部牧业",
+     "sector": "消费",
+     "anchor_ret": 4.91,
+     "sector_ret": 3.13,
+     "excess": 1.78,
+     "rank": 2
+    },
+    {
+     "code": "sh688131",
+     "name": "皓元医药",
+     "sector": "医药生物",
+     "anchor_ret": -4.53,
+     "sector_ret": 0.35,
+     "excess": -4.89,
+     "rank": 35
+    },
+    {
+     "code": "sz301520",
+     "name": "万邦医药",
+     "sector": "医药生物",
+     "anchor_ret": -13.63,
+     "sector_ret": 0.35,
+     "excess": -13.98,
+     "rank": 38
+    },
+    {
+     "code": "sz301025",
+     "name": "读客文化",
+     "sector": "传媒文化",
+     "anchor_ret": -3.81,
+     "sector_ret": -0.71,
+     "excess": -3.1,
+     "rank": 6
+    },
+    {
+     "code": "sh600127",
+     "name": "金健米业",
+     "sector": "农业种业",
+     "anchor_ret": 26.42,
+     "sector_ret": 8.54,
+     "excess": 17.89,
+     "rank": 1
+    },
+    {
+     "code": "sz300189",
+     "name": "神农种业",
+     "sector": "农业种业",
+     "anchor_ret": 6.26,
+     "sector_ret": 8.54,
+     "excess": -2.28,
+     "rank": 3
+    },
+    {
+     "code": "sz002579",
+     "name": "中京电子",
+     "sector": "电子元件",
+     "anchor_ret": 3.3,
+     "sector_ret": 2.02,
+     "excess": 1.29,
+     "rank": 5
+    },
+    {
+     "code": "sz301628",
+     "name": "强达电路",
+     "sector": "电子元件",
+     "anchor_ret": 0.36,
+     "sector_ret": 2.02,
+     "excess": -1.65,
+     "rank": 8
+    },
+    {
+     "code": "sz300570",
+     "name": "太辰光",
+     "sector": "CPO光模块",
+     "anchor_ret": 0.79,
+     "sector_ret": 2.57,
+     "excess": -1.78,
+     "rank": 5
+    },
+    {
+     "code": "sz300394",
+     "name": "天孚通信",
+     "sector": "CPO光模块",
+     "anchor_ret": 2.53,
+     "sector_ret": 2.57,
+     "excess": -0.04,
+     "rank": 3
+    },
+    {
+     "code": "sh603228",
+     "name": "景旺电子",
+     "sector": "PCB",
+     "anchor_ret": 3.15,
+     "sector_ret": 8.19,
+     "excess": -5.04,
+     "rank": 5
+    },
+    {
+     "code": "sz000506",
+     "name": "招金黄金",
+     "sector": "有色金属",
+     "anchor_ret": 3.98,
+     "sector_ret": 5.52,
+     "excess": -1.54,
+     "rank": 10
+    },
+    {
+     "code": "sh600547",
+     "name": "山东黄金",
+     "sector": "有色金属",
+     "anchor_ret": 1.49,
+     "sector_ret": 5.52,
+     "excess": -4.03,
+     "rank": 16
+    },
+    {
+     "code": "sh601666",
+     "name": "平煤股份",
+     "sector": "煤炭能源",
+     "anchor_ret": 3.24,
+     "sector_ret": 3.2,
+     "excess": 0.05,
+     "rank": 5
+    },
+    {
+     "code": "sh600256",
+     "name": "广汇能源",
+     "sector": "煤炭能源",
+     "anchor_ret": 6.0,
+     "sector_ret": 3.2,
+     "excess": 2.8,
+     "rank": 2
+    }
+   ]
+  },
+  {
+   "label": "科创50 B反(首波)",
+   "wave": "B",
+   "start": "2026-08-27",
+   "end": "2026-08-28",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-08-27",
+   "anchor_n": 17,
+   "avg_excess": -0.47,
+   "win_rate": 52.9,
+   "detail": [
+    {
+     "code": "sz300106",
+     "name": "西部牧业",
+     "sector": "消费",
+     "anchor_ret": 3.73,
+     "sector_ret": 1.85,
+     "excess": 1.88,
+     "rank": 1
+    },
+    {
+     "code": "sz301520",
+     "name": "万邦医药",
+     "sector": "医药生物",
+     "anchor_ret": -17.55,
+     "sector_ret": -1.42,
+     "excess": -16.13,
+     "rank": 38
+    },
+    {
+     "code": "sh688136",
+     "name": "科兴制药",
+     "sector": "医药生物",
+     "anchor_ret": -4.47,
+     "sector_ret": -1.42,
+     "excess": -3.05,
+     "rank": 34
+    },
+    {
+     "code": "sh600584",
+     "name": "长电科技",
+     "sector": "国产半导体",
+     "anchor_ret": -2.1,
+     "sector_ret": -0.92,
+     "excess": -1.19,
+     "rank": 6
+    },
+    {
+     "code": "sz300456",
+     "name": "赛微电子",
+     "sector": "国产半导体",
+     "anchor_ret": 9.01,
+     "sector_ret": -0.92,
+     "excess": 9.93,
+     "rank": 1
+    },
+    {
+     "code": "sh600127",
+     "name": "金健米业",
+     "sector": "农业种业",
+     "anchor_ret": 9.18,
+     "sector_ret": 3.41,
+     "excess": 5.77,
+     "rank": 2
+    },
+    {
+     "code": "sz300189",
+     "name": "神农种业",
+     "sector": "农业种业",
+     "anchor_ret": -0.15,
+     "sector_ret": 3.41,
+     "excess": -3.56,
+     "rank": 5
+    },
+    {
+     "code": "sz002579",
+     "name": "中京电子",
+     "sector": "电子元件",
+     "anchor_ret": -0.96,
+     "sector_ret": -1.36,
+     "excess": 0.4,
+     "rank": 8
+    },
+    {
+     "code": "sz301389",
+     "name": "隆扬电子",
+     "sector": "电子元件",
+     "anchor_ret": 3.25,
+     "sector_ret": -1.36,
+     "excess": 4.61,
+     "rank": 1
+    },
+    {
+     "code": "sz300570",
+     "name": "太辰光",
+     "sector": "CPO光模块",
+     "anchor_ret": -2.43,
+     "sector_ret": -2.48,
+     "excess": 0.05,
+     "rank": 4
+    },
+    {
+     "code": "sz300394",
+     "name": "天孚通信",
+     "sector": "CPO光模块",
+     "anchor_ret": -1.34,
+     "sector_ret": -2.48,
+     "excess": 1.14,
+     "rank": 2
+    },
+    {
+     "code": "sh603228",
+     "name": "景旺电子",
+     "sector": "PCB",
+     "anchor_ret": -2.94,
+     "sector_ret": -0.49,
+     "excess": -2.44,
+     "rank": 6
+    },
+    {
+     "code": "sz002384",
+     "name": "东山精密",
+     "sector": "PCB",
+     "anchor_ret": -2.48,
+     "sector_ret": -0.49,
+     "excess": -1.99,
+     "rank": 5
+    },
+    {
+     "code": "sz000506",
+     "name": "招金黄金",
+     "sector": "有色金属",
+     "anchor_ret": -2.94,
+     "sector_ret": 1.49,
+     "excess": -4.44,
+     "rank": 17
+    },
+    {
+     "code": "sh600988",
+     "name": "赤峰黄金",
+     "sector": "有色金属",
+     "anchor_ret": 1.8,
+     "sector_ret": 1.49,
+     "excess": 0.31,
+     "rank": 4
+    },
+    {
+     "code": "sh601666",
+     "name": "平煤股份",
+     "sector": "煤炭能源",
+     "anchor_ret": -0.4,
+     "sector_ret": 0.47,
+     "excess": -0.87,
+     "rank": 7
+    },
+    {
+     "code": "sh600256",
+     "name": "广汇能源",
+     "sector": "煤炭能源",
+     "anchor_ret": 2.03,
+     "sector_ret": 0.47,
+     "excess": 1.56,
+     "rank": 2
+    }
+   ]
+  },
+  {
+   "label": "科创50 A反(次波)",
+   "wave": "A",
+   "start": "2026-09-11",
+   "end": "2026-09-22",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-08-27",
+   "anchor_n": 8,
+   "avg_excess": -1.17,
+   "win_rate": 37.5,
+   "detail": [
+    {
+     "code": "sz300677",
+     "name": "英科医疗",
+     "sector": "医药生物",
+     "anchor_ret": -7.45,
+     "sector_ret": 7.16,
+     "excess": -14.62,
+     "rank": 38
+    },
+    {
+     "code": "sh600127",
+     "name": "金健米业",
+     "sector": "农业种业",
+     "anchor_ret": 21.55,
+     "sector_ret": 0.18,
+     "excess": 21.37,
+     "rank": 1
+    },
+    {
+     "code": "sh600354",
+     "name": "敦煌种业",
+     "sector": "农业种业",
+     "anchor_ret": -7.75,
+     "sector_ret": 0.18,
+     "excess": -7.93,
+     "rank": 6
+    },
+    {
+     "code": "sz301628",
+     "name": "强达电路",
+     "sector": "电子元件",
+     "anchor_ret": -1.93,
+     "sector_ret": 7.18,
+     "excess": -9.11,
+     "rank": 17
+    },
+    {
+     "code": "sz000823",
+     "name": "超声电子",
+     "sector": "电子元件",
+     "anchor_ret": 22.61,
+     "sector_ret": 7.18,
+     "excess": 15.43,
+     "rank": 1
+    },
+    {
+     "code": "sh603083",
+     "name": "剑桥科技",
+     "sector": "CPO光模块",
+     "anchor_ret": -2.43,
+     "sector_ret": 4.92,
+     "excess": -7.36,
+     "rank": 7
+    },
+    {
+     "code": "sh600547",
+     "name": "山东黄金",
+     "sector": "有色金属",
+     "anchor_ret": -9.29,
+     "sector_ret": -2.12,
+     "excess": -7.17,
+     "rank": 17
+    },
+    {
+     "code": "sh600256",
+     "name": "广汇能源",
+     "sector": "煤炭能源",
+     "anchor_ret": -0.28,
+     "sector_ret": -0.3,
+     "excess": 0.01,
+     "rank": 4
+    }
+   ]
+  },
+  {
+   "label": "科创50 C反(三波)",
+   "wave": "C",
+   "start": "2026-11-03",
+   "end": "2026-11-12",
+   "index": "科创50",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-08-27",
+   "anchor_n": 5,
+   "avg_excess": -6.15,
+   "win_rate": 0.0,
+   "detail": [
+    {
+     "code": "sh600519",
+     "name": "贵州茅台",
+     "sector": "消费",
+     "anchor_ret": -4.71,
+     "sector_ret": -0.25,
+     "excess": -4.47,
+     "rank": 10
+    },
+    {
+     "code": "sh600887",
+     "name": "伊利股份",
+     "sector": "消费",
+     "anchor_ret": -1.49,
+     "sector_ret": -0.25,
+     "excess": -1.25,
+     "rank": 6
+    },
+    {
+     "code": "sh688617",
+     "name": "惠泰医疗",
+     "sector": "医药生物",
+     "anchor_ret": -1.65,
+     "sector_ret": 2.33,
+     "excess": -3.97,
+     "rank": 26
+    },
+    {
+     "code": "sz300760",
+     "name": "迈瑞医疗",
+     "sector": "医药生物",
+     "anchor_ret": -3.82,
+     "sector_ret": 2.33,
+     "excess": -6.15,
+     "rank": 36
+    },
+    {
+     "code": "sz002027",
+     "name": "分众传媒",
+     "sector": "传媒文化",
+     "anchor_ret": -3.96,
+     "sector_ret": 10.95,
+     "excess": -14.91,
+     "rank": 6
+    }
+   ]
+  },
+  {
+   "label": "上证 B反(首波)",
+   "wave": "B",
+   "start": "2026-11-04",
+   "end": "2026-11-05",
+   "index": "上证",
+   "vol_tier": "fallback_1.2",
+   "trigger": "连跌10个百分点后放量长阳 2026-11-04",
+   "anchor_n": 7,
+   "avg_excess": 0.1,
+   "win_rate": 28.6,
+   "detail": [
+    {
+     "code": "sh600519",
+     "name": "贵州茅台",
+     "sector": "消费",
+     "anchor_ret": 0.38,
+     "sector_ret": 2.49,
+     "excess": -2.11,
+     "rank": 11
+    },
+    {
+     "code": "sh600887",
+     "name": "伊利股份",
+     "sector": "消费",
+     "anchor_ret": 1.11,
+     "sector_ret": 2.49,
+     "excess": -1.39,
+     "rank": 8
+    },
+    {
+     "code": "sz300138",
+     "name": "晨光生物",
+     "sector": "医药生物",
+     "anchor_ret": 4.21,
+     "sector_ret": 1.97,
+     "excess": 2.23,
+     "rank": 3
+    },
+    {
+     "code": "sh688617",
+     "name": "惠泰医疗",
+     "sector": "医药生物",
+     "anchor_ret": 1.68,
+     "sector_ret": 1.97,
+     "excess": -0.29,
+     "rank": 19
+    },
+    {
+     "code": "sz300413",
+     "name": "芒果超媒",
+     "sector": "传媒文化",
+     "anchor_ret": 9.27,
+     "sector_ret": 3.31,
+     "excess": 5.95,
+     "rank": 1
+    },
+    {
+     "code": "sz002027",
+     "name": "分众传媒",
+     "sector": "传媒文化",
+     "anchor_ret": 0.92,
+     "sector_ret": 3.31,
+     "excess": -2.4,
+     "rank": 5
+    },
+    {
+     "code": "sh603728",
+     "name": "鸣志电器",
+     "sector": "机器人",
+     "anchor_ret": -0.53,
+     "sector_ret": 0.73,
+     "excess": -1.26,
+     "rank": 7
+    }
+   ]
+  }
+ ],
+ "龙头画像": [
+  {
+   "code": "sh600410",
+   "name": "华胜天成",
+   "status": "待补（kline_store 无此票）",
+   "市值": "待补",
+   "所在板块": "信创国产"
+  },
+  {
+   "code": "sz300413",
+   "name": "芒果超媒",
+   "市值": "待补",
+   "所在板块": "传媒文化",
+   "chg20": 36.32,
+   "板块内涨幅排名": "未入锚",
+   "成交额排名": "未入锚",
+   "符合板块锚": false,
+   "判据": [
+    "20日涨幅达标",
+    "连续上行"
+   ]
+  },
+  {
+   "code": "sh600825",
+   "name": "新华传媒",
+   "status": "待补（kline_store 无此票）",
+   "市值": "待补",
+   "所在板块": "传媒文化"
+  },
+  {
+   "code": "sz002579",
+   "name": "中京电子",
+   "市值": "待补",
+   "所在板块": "电子元件",
+   "chg20": 80.96,
+   "板块内涨幅排名": 1,
+   "成交额排名": 2,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  },
+  {
+   "code": "sh600127",
+   "name": "金健米业",
+   "市值": "待补",
+   "所在板块": "农业种业",
+   "chg20": -4.19,
+   "板块内涨幅排名": "未入锚",
+   "成交额排名": "未入锚",
+   "符合板块锚": false,
+   "判据": [
+    "连续上行",
+    "单日脉冲占比过高"
+   ]
+  },
+  {
+   "code": "sz002124",
+   "name": "天邦食品",
+   "市值": "待补",
+   "所在板块": "消费",
+   "chg20": 21.23,
+   "板块内涨幅排名": 1,
+   "成交额排名": 1,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  },
+  {
+   "code": "sh688981",
+   "name": "中芯国际",
+   "市值": "待补",
+   "所在板块": "国产半导体",
+   "chg20": 38.88,
+   "板块内涨幅排名": 1,
+   "成交额排名": 2,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  },
+  {
+   "code": "sh688256",
+   "name": "寒武纪",
+   "市值": "待补",
+   "所在板块": "国产半导体",
+   "chg20": 27.16,
+   "板块内涨幅排名": 2,
+   "成交额排名": 1,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  },
+  {
+   "code": "sz002579",
+   "name": "中京电子",
+   "市值": "待补",
+   "所在板块": "电子元件",
+   "chg20": 80.96,
+   "板块内涨幅排名": 1,
+   "成交额排名": 2,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  },
+  {
+   "code": "sz000823",
+   "name": "超声电子",
+   "市值": "待补",
+   "所在板块": "电子元件",
+   "chg20": 31.16,
+   "板块内涨幅排名": 2,
+   "成交额排名": 1,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  },
+  {
+   "code": "sh601689",
+   "name": "拓普集团",
+   "市值": "待补",
+   "所在板块": "机器人",
+   "chg20": 16.3,
+   "板块内涨幅排名": 1,
+   "成交额排名": 1,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  },
+  {
+   "code": "sh688183",
+   "name": "生益电子",
+   "市值": "待补",
+   "所在板块": "PCB",
+   "chg20": 46.41,
+   "板块内涨幅排名": 1,
+   "成交额排名": 1,
+   "符合板块锚": true,
+   "判据": [
+    "20日涨幅达标",
+    "斜率稳定",
+    "连续上行",
+    "成交额前列"
+   ]
+  }
+ ],
+ "note": "中军=板块锚：20日持续上行(涨幅/斜率/R2/上涨天数)+成交额前列，不用市值PE；破位=跌破MA10或单日跌5个百分点，破位后板块5日跌幅为负代表板块跟跌。ABC节点全数据驱动：近2年上证/科创50连跌10个百分点后首根放量长阳(涨2个百分点+量比阈值+站回MA5+三天不新低)=B反起点，量比先试1.5倍，指数量能平滑近2年零命中则自动降级1.2倍(节点vol_tier标注)；其后第1/2/3波反弹高点分别记B反/A反/C反；每节点起点重识别锚并比较区间涨幅对板块等权均值的超额；市值本地 kline_store/holder/em_perf 均无字段，统一标注待补。示例票华胜天成sh600410、新华传媒sh600825不在 kline_store。"
+}

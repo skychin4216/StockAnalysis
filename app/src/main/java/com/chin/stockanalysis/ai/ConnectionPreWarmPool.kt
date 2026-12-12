@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * ## 连接预热池（参考豆包AI 架构）
+ * ## 连接预热池（参考AI 架构）
  *
  * 在 App 启动或对话开始前预建立 HTTP/2 连接，消除首次 TCP/TLS 握手延迟（~200-300ms）。
  *

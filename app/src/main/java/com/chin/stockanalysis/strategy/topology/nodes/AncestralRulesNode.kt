@@ -14,7 +14,7 @@ import com.chin.stockanalysis.strategy.topology.core.*
  * ### 五条祖训量化规则
  *
  * 1. **高开要跑**：当日高开 >2% 且收阴（close < open）→ 减分
- *    - 超短线：高开即跑，重罚
+ *    - 短线：高开即跑，重罚
  *    - 短线：高开看承接，破均线才跑
  *    - 中长线：高开不敏感，除非估值过高
  *
@@ -142,7 +142,6 @@ class AncestralRulesNode(
         if (gapPct > GAP_UP_THRESHOLD && today.close < today.open) {
             // 高开 + 收阴 = 跑路信号
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -15
                 "SHORT" -> -10
                 "MID" -> -5
                 else -> -3  // LONG
@@ -162,7 +161,7 @@ class AncestralRulesNode(
                 "LONG" -> 15   // 长线主场
                 "MID" -> 12
                 "SHORT" -> 5
-                else -> 3      // 超短线不太适用
+                else -> 3      // 短线不太适用
             }
             totalAdj += bonus
             tags.add("买无人问津(低位+低量+$bonus)")
@@ -175,7 +174,6 @@ class AncestralRulesNode(
 
         if (isHighPosition && (highTurnover || volumeSurgeStagnant)) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -12
                 "SHORT" -> -15
                 "MID" -> -10
                 else -> -8  // LONG
@@ -193,7 +191,7 @@ class AncestralRulesNode(
                 "LONG" -> 18   // 长线暴富开关
                 "MID" -> 15
                 "SHORT" -> 8
-                else -> 5      // 超短线轻仓博反抽
+                else -> 5      // 短线轻仓博反抽
             }
             totalAdj += bonus
             val reason = if (bigDrop) "大跌${"%.1f".format(todayChangePct)}%" else "长下影线"
@@ -206,7 +204,6 @@ class AncestralRulesNode(
 
         if (isHighPosition && (bigGain || hasLongUpperShadow)) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -10
                 "SHORT" -> -12
                 "MID" -> -15
                 else -> -18  // 长线清仓号角
@@ -232,7 +229,6 @@ class AncestralRulesNode(
         val hasPit = dd60 <= -12.0 && positionPct < 0.35
         if (isVertical) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -12
                 "SHORT" -> -10
                 "MID" -> -8
                 else -> -5
@@ -241,7 +237,6 @@ class AncestralRulesNode(
             tags.add("不买竖(5日${"%.1f".format(gain5)}%$penalty)")
         } else if (isHorizontal || hasPit) {
             val bonus = when (holdingPeriod) {
-                "ULTRA_SHORT" -> 5
                 "SHORT" -> 6
                 "MID" -> 8
                 else -> 10
@@ -260,7 +255,6 @@ class AncestralRulesNode(
         val cum3 = ((1 + c1 / 100) * (1 + c2 / 100) * (1 + c3 / 100) - 1) * 100
         if (listOf(c1, c2, c3).all { it in 0.3..3.0 } && cum3 <= 6.0) {
             val bonus = when (holdingPeriod) {
-                "ULTRA_SHORT" -> 8
                 "SHORT" -> 8
                 "MID" -> 6
                 else -> 5
@@ -273,7 +267,6 @@ class AncestralRulesNode(
         val bigUpDays = listOf(c1, c2, c3).count { it >= 6.0 }
         if (cum3 >= 12.0 || bigUpDays >= 2) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -15
                 "SHORT" -> -12
                 "MID" -> -10
                 else -> -8
@@ -288,7 +281,6 @@ class AncestralRulesNode(
         val rangeToday = if (today.low > 0) (today.high / today.low - 1) * 100 else 0.0
         if (rangeToday >= 7.0 && upShadow > 2 * bodyToday) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -10
                 "SHORT" -> -8
                 "MID" -> -6
                 else -> -5
@@ -300,7 +292,6 @@ class AncestralRulesNode(
         // ═══ 规则 10：急跌无量是洗盘（不扣分，反给正分：勿被洗出）═══
         if (todayChangePct <= -3.0 && volRatio < 0.8) {
             val bonus = when (holdingPeriod) {
-                "ULTRA_SHORT" -> 8
                 "SHORT" -> 6
                 "MID" -> 4
                 else -> 3
@@ -312,7 +303,6 @@ class AncestralRulesNode(
         // ═══ 规则 11：缓跌放量立马撤（连续 2 日小阴 + 量比 >1.5）═══
         if (c1 in -3.0..-0.1 && c2 in -3.0..-0.1 && volRatio > 1.5) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -12
                 "SHORT" -> -12
                 "MID" -> -10
                 else -> -8
@@ -324,7 +314,6 @@ class AncestralRulesNode(
         // ═══ 规则 12：不挖深坑不大买（60日回撤 ≤-20% = 重仓机会，正分）═══
         if (dd60 <= -20.0) {
             val bonus = when (holdingPeriod) {
-                "ULTRA_SHORT" -> 4
                 "SHORT" -> 5
                 "MID" -> 6
                 else -> 8
@@ -342,7 +331,6 @@ class AncestralRulesNode(
         // 规则 13：突破不放量，十次九次诓 —— 触及/突破近20日高点却未放量(量比<1.0)=假突破
         if (hi20 > 0 && cNow >= hi20 * 0.995 && volRatio < 1.0) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -14
                 "SHORT" -> -12
                 "MID" -> -9
                 else -> -7
@@ -356,7 +344,6 @@ class AncestralRulesNode(
             (cNow / closes[closes.size - 6] - 1) * 100 else 0.0
         if (chg5 >= 8.0 && volRatio < 0.85) {
             val penalty = when (holdingPeriod) {
-                "ULTRA_SHORT" -> -10
                 "SHORT" -> -10
                 "MID" -> -8
                 else -> -6

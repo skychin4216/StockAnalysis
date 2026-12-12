@@ -1,0 +1,94 @@
+{
+ "ts": 1795933254.0344045,
+ "marks": [
+  [
+   "QApplication 就绪",
+   0.0
+  ],
+  [
+   "MainWindow.__init__",
+   9.3
+  ],
+  [
+   "MainWindow show 完成",
+   1741.1
+  ],
+  [
+   "_build_ui_phase2 总",
+   2401.7
+  ],
+  [
+   "QThread.start:CloudSyncWorker",
+   0
+  ],
+  [
+   "pump 12s 后（后台DAG跑完）",
+   12063.0
+  ],
+  [
+   "逐Tab切换完成",
+   2051.8
+  ]
+ ],
+ "slow_imports": [
+  [
+   "autoquant.gui.agent_tab",
+   1442.3
+  ],
+  [
+   "autoquant",
+   973.7
+  ],
+  [
+   "autoquant.agent_tools",
+   971.5
+  ],
+  [
+   "pandas",
+   968.8
+  ],
+  [
+   "pandas.core.api",
+   544.6
+  ],
+  [
+   "autoquant",
+   465.6
+  ],
+  [
+   "_sources",
+   457.1
+  ],
+  [
+   "requests",
+   449.0
+  ]
+ ],
+ "tab_switch_ms": [
+  [
+   "对话",
+   489.3
+  ],
+  [
+   "远程",
+   203.5
+  ],
+  [
+   "股票",
+   207.7
+  ],
+  [
+   "量化选股",
+   202.8
+  ],
+  [
+   "自动交易",
+   203.9
+  ],
+  [
+   "我的",
+   204.4
+  ]
+ ],
+ "total_ms": 18266900.0
+}

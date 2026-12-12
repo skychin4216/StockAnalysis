@@ -44,9 +44,12 @@ release/cos_config.json
 # AI 工具工作区（记忆等，不入库）
 .workbuddy/
 
-# AutoQuant 独立仓库（内含 .git，需删除其 .git 后才可并入主仓库；待批准合并）
+# AutoQuant 2026-09-28 用户决定：并入主仓库（不再作为独立仓库）。
+# 已把 AutoQuant/.git 备份为 AutoQuant/.git_bak_20260928（可随时恢复），
+# 大件（build/ dist/ data/ backtest_logs/）与明文凭证由 AutoQuant/.gitignore 自行排除。
+# 独立仓库历史备份（恢复时改回 .git 即可）不入库：
+AutoQuant/.git_bak*/
 # 注意：必须锚定根目录，否则会误伤 skills/autoquant 架构 skill（Windows core.ignorecase=true）
-/AutoQuant/
 
 # 公共市场数据库（SQLite 生成物，由 smalltools/_market_db.py 建库/增量维护）
 data/market_data.db
@@ -181,7 +184,7 @@ data/intraday_tdx/
 data/intraday_qmt/
 
 # 回溯报告产物（xlsx/png，可由 _wf_2008_report.py 重出）
-data/wf_2008/
+data/backtest/wf_2008/
 
 # 守护 inbox 运行目录
 data/_inbox/
@@ -227,3 +230,121 @@ smalltools/_records/_news_accum_*.jsonl
 smalltools/_daemon_*.meta.json
 smalltools/_daemon_*.deps.json
 smalltools/_records/_relay_status.json
+
+# 2026-10-07 外部目录 junction 集成（ai_backend/codebuddy_backend/codebuddy_bridge），含 API key，不入库
+_integration/
+
+
+# external third-party backends/bridges (source only, exclude deps/secrets/logs)
+external/**/node_modules/
+external/**/.env
+external/**/*.env
+external/**/*apiKey*.csv
+external/**/*.log
+external/**/bridge.err
+external/**/__pycache__/
+external/**/*.tsbuildinfo
+external/**/dist/
+external/**/build/
+external/**/.git/
+# 运行时 SQLite 数据库（chat.db / -shm / -wal），运行时产物且可能含会话记录，不入库
+external/**/data/
+
+# temp/scratch (e.g. data/kline_store.json.tmp ~213MB)
+*.tmp
+# 2026-12-02 用户口径：临时脚本/截图/日志统一放 tmp/，不再散落根目录
+/tmp/
+
+# runtime logs / push state / backtest scratch (not committed)
+data/_t_push*.txt
+data/_t_trade_push.txt
+data/_factor_snap.jsonl
+smalltools/_records/_bt_*.txt
+smalltools/_records/_daemon_log_relay.json
+smalltools/_records/_t_trade_push_state.json
+
+smalltools/_last_scan.json
+smalltools/_macro_sentinel_cache.json
+
+# ── 2026-10-11：编译/构建日志统一放 output/ 目录 ──
+# 约定：gradle/构建输出一律重定向到 output/（该目录已被 /output/ 忽略）。
+# 根目录若仍散落这些副本，一并忽略，避免误入库。
+/build_log*.txt
+/build_apk_log.txt
+/build_apk.txt
+/build_gui.txt
+
+# 2026-10-30: pickle 二级缓存（155MB x2，本地生成物，不入库）
+data/kline_store.json.pkl
+data/kline_store.json.pklcache
+# 2026-12-12: 按票分片缓存（data/kline_shards/，27MB，可由 kline_store 重建，不入库）
+data/kline_shards/
+data/qmt_bridge/kline_shards/
+# 2026-12-01 大件派生缓存（可由脚本重建，体积 5~253MB，不入库）
+data/_kline_raw_cache.json
+data/_midcore_board_index.json
+data/_qmt_bridge/qmt_kline_store.json
+data/_qmt_bridge/qmt_kline_store.json.pklcache
+data/_qmt_bridge/kline_history_export.json
+# 2026-11-01 分相运行日志（生成物，一天一相一个文件，天天增长不入库）。
+# 参数不另存：XML 仍是唯一参数源，不落 data/_params/ 之类派生物。
+data/_logs/
+
+# 用户加密保险箱（绝不入库）
+data/.user_vault.enc
+AutoQuant/.secret_pass
+
+# QMT 文件桥接运行态：订单/成交/心跳/快照/HMAC 密钥/模拟态均为本地生成物，不入库
+data/_qmt_bridge/
+
+# QMT 安装目录只读软链（本地引用，不入库）
+_qmt_readonly/
+
+# 远程会话令牌/任务（本地运行态，敏感，不入库）
+data/remote_token.txt
+data/remote_tasks.json
+
+# 统一临时目录：纯可重建产物（临时日志/缓存/导出），不入库；仓库仅此一个 tmp/
+/tmp/
+
+# ===== 2026-12-02 临时调试物不入库（截图/一次性输出/锁/备份） =====
+# 调试截图与 E2E 截图
+data/_*.png
+data/_stats/e2e_shots/
+data/shot*.png
+smalltools/_jumpdetail.png
+# 一次性运行报告/输出日志（脚本重跑会重建）
+data/_*.txt
+smalltools/_tmp*.txt
+smalltools/backtest_result.txt
+smalltools/_verify_out.txt
+smalltools/_ambush_bt_out.txt
+AutoQuant/test_output.txt
+# 运行时锁、历史备份、错误输出
+*.lock
+*.bak
+*.err
+
+# ── 2026-12-03 数据目录整洁化 ─────────────────────────────
+# 运行期备份/临时件不要入库（data/ 只放生产数据；临时产物请写 output/）
+data/*.bak_*
+data/*.tmp
+data/*.bak
+data/kline_store.json.bak_*
+data/_records/*.flag
+output/*
+!output/README.md
+!output/diagrams/
+
+# 运行期大文件（不入库）
+smalltools/daemon/run/_daemon_ops.jsonl
+smalltools/daemon/run/*.log
+data/qmt_bridge/*.json
+data/qmt_bridge/*.csv
+data/qmt_bridge/data_source.flag
+
+# 缓存目录：可再生成，不入库（大文件会被 GitHub 拒收）
+data/cache/*.json
+data/cache/*.jsonl
+# ── 2026-12-06 回测逐锚点中间产物（可复现，不入库）──────────
+data/backtest/accuracy/_partial_*.jsonl

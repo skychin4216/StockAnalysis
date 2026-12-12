@@ -6,6 +6,7 @@ import com.chin.stockanalysis.stock.StockRealtime
 import com.chin.stockanalysis.stock.data.HttpClientProvider
 import com.chin.stockanalysis.stock.data.StockDataSource
 import okhttp3.Request
+import java.nio.charset.Charset
 
 /**
  * 腾讯财经实时行情备用数据源。
@@ -26,7 +27,7 @@ class TencentStockSource : StockDataSource {
     private val tag = "TencentSource"
 
     companion object {
-        private const val MAX_RETRIES = 2
+        private const val MAX_RETRIES = 0  // 2026-11-18: 只走 OkHttp RetryInterceptor 单层重试(原2层叠加最多9次请求)
         private const val RETRY_DELAY_MS = 300L
     }
 
@@ -69,7 +70,15 @@ class TencentStockSource : StockDataSource {
                     continue
                 }
 
-                val body = response.body?.string()
+                // 2026-11-18 审查修：腾讯行情中文名是 GBK 编码，response.body.string() 依赖
+                // Content-Type charset（实际不可靠）→ 名称乱码。与 SinaStockSource / 所有 Python
+                // 实现一致，手动按 GBK 解码，UTF-8 作为 fallback。
+                val bytes = response.body?.bytes()
+                val body = when {
+                    bytes == null -> null
+                    else -> runCatching { String(bytes, Charset.forName("GBK")) }
+                        .getOrDefault(String(bytes, Charsets.UTF_8))
+                }
                 if (body.isNullOrBlank()) {
                     Log.w(tag, "  attempt#$attempt empty body")
                     continue
@@ -115,6 +124,12 @@ class TencentStockSource : StockDataSource {
             amount = amount,
             changePercent = changePercent,
             changeAmount = changeAmount,
+            // 2026-11-16：补市值/PE/PB/换手（详情页属性速览要显示市值）。
+            // 腾讯字段：38=换手率% 39=PE(TTM) 45=总市值(亿) 46=PB
+            turnoverRate = doubleAt(fields, 38) ?: 0.0,
+            pe = doubleAt(fields, 39) ?: 0.0,
+            pb = doubleAt(fields, 46) ?: 0.0,
+            marketCap = (doubleAt(fields, 45) ?: 0.0) * 1e8,   // 亿 → 元（与其他数据源一致）
             timestamp = System.currentTimeMillis()
         )
     }

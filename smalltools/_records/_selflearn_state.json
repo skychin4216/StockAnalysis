@@ -10,16 +10,16 @@
  },
  "gate": {
   "超短": {
-   "extra_pass": 0,
-   "state": "",
-   "since": "",
-   "why": ""
-  },
-  "短线": {
    "extra_pass": 2,
    "state": "BEARISH",
-   "since": "2026-09-21",
-   "why": "近26笔wr=42.3% vs 基线BEARISH 63.6%"
+   "since": "2026-09-29",
+   "why": "近30笔wr=30.0% vs 基线BEARISH 52.2%"
+  },
+  "短线": {
+   "extra_pass": 1,
+   "state": "BEARISH",
+   "since": "2026-11-27",
+   "why": "近30笔wr=46.7% vs 基线BEARISH 63.6%"
   },
   "中线": {
    "extra_pass": 0,
@@ -64,6 +64,91 @@
      "base_wr": 63.6,
      "gap_pp": -21.3,
      "extra_pass": 2,
+     "action": "收紧+1",
+     "mode": "dry"
+    }
+   ]
+  },
+  {
+   "ts": "2026-09-28 15:04:00",
+   "events": [
+    {
+     "period": "超短",
+     "n_recent": 30,
+     "wr_recent": 30.0,
+     "avg_recent": -2.43,
+     "dom_state": "BEARISH",
+     "base_wr": 52.2,
+     "gap_pp": -22.2,
+     "extra_pass": 1,
+     "action": "收紧+1",
+     "mode": "dry"
+    }
+   ]
+  },
+  {
+   "ts": "2026-09-29 15:00:17",
+   "events": [
+    {
+     "period": "超短",
+     "n_recent": 30,
+     "wr_recent": 30.0,
+     "avg_recent": -2.43,
+     "dom_state": "BEARISH",
+     "base_wr": 52.2,
+     "gap_pp": -22.2,
+     "extra_pass": 2,
+     "action": "收紧+1",
+     "mode": "dry"
+    }
+   ]
+  },
+  {
+   "ts": "2026-09-30 15:04:36",
+   "events": [
+    {
+     "period": "短线",
+     "n_recent": 30,
+     "wr_recent": 76.7,
+     "avg_recent": 0.67,
+     "dom_state": "BEARISH",
+     "base_wr": 63.6,
+     "gap_pp": 13.0,
+     "extra_pass": 1,
+     "action": "放松-1",
+     "mode": "dry"
+    }
+   ]
+  },
+  {
+   "ts": "2026-10-08 15:03:30",
+   "events": [
+    {
+     "period": "短线",
+     "n_recent": 30,
+     "wr_recent": 76.7,
+     "avg_recent": 0.67,
+     "dom_state": "BEARISH",
+     "base_wr": 63.6,
+     "gap_pp": 13.0,
+     "extra_pass": 0,
+     "action": "放松-1",
+     "mode": "dry"
+    }
+   ]
+  },
+  {
+   "ts": "2026-11-27 15:00:28",
+   "events": [
+    {
+     "period": "短线",
+     "n_recent": 30,
+     "wr_recent": 46.7,
+     "avg_recent": -1.33,
+     "dom_state": "BEARISH",
+     "base_wr": 63.6,
+     "gap_pp": -17.0,
+     "extra_pass": 1,
      "action": "收紧+1",
      "mode": "dry"
     }
@@ -140,5 +225,5 @@
    }
   }
  },
- "updated_at": "2026-09-24 01:28:34"
+ "updated_at": "2026-11-27 15:00:28"
 }

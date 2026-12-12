@@ -1,0 +1,126 @@
+# -*- coding: utf-8 -*-
+"""主战场判定（单一事实源，2026-11-25）：波谷+谷拐上买 / 波峰+峰拐下卖。
+
+数据依据 data/stats/wave_peak_trough_core.json（754只/2018起）：
+  仅买点 ATR 出场 胜51.2%/+2.45%；加峰拐卖 胜59.1%/+4.16%。
+  共振叠加几乎无增益，六维是精选档（盈亏比1.65→1.83）。
+
+三方案（回测 wave_plan_bt.py 对比后按此配置）：
+  A=缠论底分型3根（默认，滞后1根）
+  B=分形5根突破（中长线用：不买最低点，突破分形高点买）
+  C=ZigZag5%+动态连跌70%分位+陡斜率（短线特殊标记档，笔数少但强）
+
+函数入口：
+  is_buy(snaps, i=None, scheme='A', require_turn=True, down_mode='off', slope=False)
+  is_sell(snaps, i=None, scheme='A', require_turn=True)
+  mark(snaps, i=None) -> dict 给 APK 显示的特殊标记
+"""
+from __future__ import print_function
+import os, sys
+
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+HERE = TOOLS
+sys.path.insert(0, TOOLS)
+sys.path.insert(0, HERE)
+from wave.wave_system_bt import build_turn_maps, ma_of, IDX_OF, index_dev, index_gate
+from wave.wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
+
+
+def _prep(snaps):
+    h = [float(s.get('high') or 0) for s in snaps]
+    l = [float(s.get('low') or 0) for s in snaps]
+    c = [float(s.get('close') or 0) for s in snaps]
+    return h, l, c
+
+
+def shapes(snaps, scheme='A'):
+    h, l, c = _prep(snaps)
+    if scheme == 'B':
+        return fractal5(h, l)
+    if scheme == 'C':
+        return zigzag(h, l, 5.0)
+    return chan3(h, l)
+
+
+def down_days(snaps, i):
+    c = [float(s.get('close') or 0) for s in snaps]
+    d = 0
+    for k in range(min(i, len(c) - 1), 0, -1):
+        if c[k] < c[k - 1]:
+            d += 1
+        else:
+            break
+    return d
+
+
+def dyn_threshold(snaps, tr, i):
+    """该股历史波谷前连跌天数70%分位（只用 i 之前，无未来函数）。"""
+    vals = sorted(down_days(snaps, t) for t in tr if t < i)
+    vals = [v for v in vals if v > 0]
+    return vals[int(len(vals) * 0.7)] if vals else None
+
+
+def is_buy(snaps, i=None, scheme='A', require_turn=True, down_mode='off', slope=False):
+    """主战场买：波谷形态 + BB/OBV谷拐上（+可选连跌/斜率约束）。"""
+    if not snaps:
+        return False
+    i = len(snaps) - 1 if i is None else i
+    if i < 30 or i >= len(snaps):
+        return False
+    tr, _ = shapes(snaps, scheme)
+    # B方案：分形确认点滞后2根，允许 0~2 根前
+    # 2026-11-26 修：分型确认日与谷拐上常不同日（分型要低价、拐头要回升），
+    # 统一放宽到近2日内出现过底分型（与回测 B 方案同口径），否则主战场永远0笔。
+    hit = any(t in tr for t in range(max(0, i - 2), i + 1))
+    if not hit:
+        return False
+    buy_t, sell_t = build_turn_maps(snaps)
+    if require_turn and i not in buy_t:
+        return False
+    if down_mode == 'fix3' and down_days(snaps, i) < 3:
+        return False
+    if down_mode == 'dyn70':
+        thr = dyn_threshold(snaps, tr, i)
+        if thr is None or down_days(snaps, i) < thr:
+            return False
+    if slope:
+        sb, _ = slope_maps(snaps, buy_t, sell_t)
+        if i not in sb:
+            return False
+    return True
+
+
+def is_sell(snaps, i=None, scheme='A', require_turn=True):
+    """主战场卖：波峰形态 + BB/OBV峰拐下（清仓，不留T）。"""
+    if not snaps:
+        return False
+    i = len(snaps) - 1 if i is None else i
+    if i < 30 or i >= len(snaps):
+        return False
+    _, pk = shapes(snaps, scheme)
+    hit = any(t in pk for t in range(max(0, i - 2), i + 1))
+    if not hit:
+        return False
+    _, sell_t = build_turn_maps(snaps)
+    if require_turn:
+        return any(k in sell_t for k in range(max(0, i - 2), i + 1))
+    return True
+
+
+def mark(snaps, i=None):
+    """APK 精选卡片特殊标记。"""
+    i = len(snaps) - 1 if i is None else i
+    b_c = is_buy(snaps, i, 'C', down_mode='dyn70', slope=True)
+    b_b = is_buy(snaps, i, 'B')
+    b_a = is_buy(snaps, i, 'A')
+    s_any = is_sell(snaps, i, 'A')
+    if s_any:
+        return {'flag': '🔻主战场卖', 'scheme': 'A', 'color': '#26C6DA'}
+    if b_c:
+        return {'flag': '⚡C·ZigZag陡拐', 'scheme': 'C', 'color': '#FF5252'}
+    if b_b:
+        return {'flag': '📈B·分形突破', 'scheme': 'B', 'color': '#FFB74D'}
+    if b_a:
+        return {'flag': '▲A·缠论谷拐', 'scheme': 'A', 'color': '#4DD0E1'}
+    return {'flag': '', 'scheme': '', 'color': '#90A4AE'}

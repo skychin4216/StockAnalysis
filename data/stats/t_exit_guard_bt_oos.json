@@ -1,0 +1,337 @@
+{
+ "ts": "2026-12-08 02:34:48",
+ "window": {
+  "from": "2022-10-24",
+  "to": "2024-11-14",
+  "days": 500,
+  "stocks": 352,
+  "offset": 500
+ },
+ "entry": "WBO主战场买点(_mb_buy 严格切片) + 振幅≥3% + 信号次日开盘入场（涨停开盘跳过）",
+ "rules": {
+  "stop": -0.03,
+  "take1": 0.01,
+  "take2": 0.03,
+  "trail_base": 0.015,
+  "max_hold": 15
+ },
+ "n_signals": 3069,
+ "arms": {
+  "A0_baseline": {
+   "guard": null
+  },
+  "A1_trend_up": {
+   "guard": "trend_up"
+  },
+  "A2_wave_start": {
+   "guard": "wave_start"
+  },
+  "A3_leader": {
+   "guard": "leader"
+  },
+  "A4_any": {
+   "guard": "any"
+  },
+  "A5_trend_t2": {
+   "guard": "trend_up",
+   "take1": false
+  },
+  "A6_hold_all": {
+   "guard": "all"
+  },
+  "A7_hold5": {
+   "hold_only": 5
+  },
+  "A8_hold10": {
+   "hold_only": 10
+  },
+  "A9_hold15": {
+   "hold_only": 15
+  },
+  "A10_hold5_s6": {
+   "hold_only": 5,
+   "hold_stop": -0.06
+  },
+  "A11_hold10_s6": {
+   "hold_only": 10,
+   "hold_stop": -0.06
+  }
+ },
+ "summary": {
+  "A0_baseline": {
+   "n": 3069,
+   "avg": 0.218,
+   "median": 0.195,
+   "win": 54.4,
+   "pf": 1.21,
+   "avg_days": 2.2,
+   "avg_max_gain": 2.99,
+   "miss5_mean": 5.67,
+   "miss5_rate": 44.2,
+   "stop_rate": 38.8,
+   "trail_rate": 61.2,
+   "forced_rate": 0.0,
+   "capture": 68.7
+  },
+  "A1_trend_up": {
+   "n": 3069,
+   "avg": 0.255,
+   "median": 0.154,
+   "win": 53.3,
+   "pf": 1.23,
+   "avg_days": 2.4,
+   "avg_max_gain": 3.19,
+   "miss5_mean": 5.61,
+   "miss5_rate": 43.8,
+   "stop_rate": 40.4,
+   "trail_rate": 59.6,
+   "forced_rate": 0.0,
+   "capture": 66.2,
+   "delta_avg": 0.037,
+   "delta_win": -1.1,
+   "delta_miss5": -0.06
+  },
+  "A2_wave_start": {
+   "n": 3069,
+   "avg": 0.228,
+   "median": -0.005,
+   "win": 50.0,
+   "pf": 1.18,
+   "avg_days": 2.8,
+   "avg_max_gain": 3.48,
+   "miss5_mean": 5.73,
+   "miss5_rate": 45.1,
+   "stop_rate": 45.9,
+   "trail_rate": 53.9,
+   "forced_rate": 0.2,
+   "capture": 60.2,
+   "delta_avg": 0.01,
+   "delta_win": -4.4,
+   "delta_miss5": 0.06
+  },
+  "A3_leader": {
+   "n": 3069,
+   "avg": 0.309,
+   "median": 0.189,
+   "win": 54.2,
+   "pf": 1.29,
+   "avg_days": 2.3,
+   "avg_max_gain": 3.16,
+   "miss5_mean": 5.58,
+   "miss5_rate": 43.5,
+   "stop_rate": 39.5,
+   "trail_rate": 60.5,
+   "forced_rate": 0.0,
+   "capture": 68.0,
+   "delta_avg": 0.091,
+   "delta_win": -0.2,
+   "delta_miss5": -0.09
+  },
+  "A4_any": {
+   "n": 3069,
+   "avg": 0.336,
+   "median": -0.295,
+   "win": 48.6,
+   "pf": 1.25,
+   "avg_days": 3.0,
+   "avg_max_gain": 3.78,
+   "miss5_mean": 5.63,
+   "miss5_rate": 44.1,
+   "stop_rate": 47.8,
+   "trail_rate": 52.0,
+   "forced_rate": 0.3,
+   "capture": 57.2,
+   "delta_avg": 0.118,
+   "delta_win": -5.8,
+   "delta_miss5": -0.04
+  },
+  "A5_trend_t2": {
+   "n": 3069,
+   "avg": 0.28,
+   "median": -1.0,
+   "win": 48.3,
+   "pf": 1.18,
+   "avg_days": 3.1,
+   "avg_max_gain": 3.78,
+   "miss5_mean": 5.61,
+   "miss5_rate": 44.2,
+   "stop_rate": 51.5,
+   "trail_rate": 48.3,
+   "forced_rate": 0.2,
+   "capture": 53.6,
+   "delta_avg": 0.062,
+   "delta_win": -6.1,
+   "delta_miss5": -0.06
+  },
+  "A6_hold_all": {
+   "n": 3069,
+   "avg": 0.481,
+   "median": -3.0,
+   "win": 40.3,
+   "pf": 1.27,
+   "avg_days": 4.0,
+   "avg_max_gain": 4.76,
+   "miss5_mean": 5.53,
+   "miss5_rate": 42.3,
+   "stop_rate": 59.0,
+   "trail_rate": 40.0,
+   "forced_rate": 0.9,
+   "capture": 41.6,
+   "delta_avg": 0.263,
+   "delta_win": -14.1,
+   "delta_miss5": -0.14
+  },
+  "A7_hold5": {
+   "n": 3069,
+   "avg": 1.082,
+   "median": 0.255,
+   "win": 51.7,
+   "pf": 1.57,
+   "avg_days": 5,
+   "avg_max_gain": 5.67,
+   "miss5_mean": 5.08,
+   "miss5_rate": 36.8,
+   "stop_rate": 0.0,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 36.7,
+   "delta_avg": 0.864,
+   "delta_win": -2.7,
+   "delta_miss5": -0.59
+  },
+  "A8_hold10": {
+   "n": 3069,
+   "avg": 1.232,
+   "median": 0.144,
+   "win": 50.6,
+   "pf": 1.44,
+   "avg_days": 10,
+   "avg_max_gain": 8.27,
+   "miss5_mean": 4.96,
+   "miss5_rate": 36.6,
+   "stop_rate": 0.0,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 9.1,
+   "delta_avg": 1.014,
+   "delta_win": -3.8,
+   "delta_miss5": -0.71
+  },
+  "A9_hold15": {
+   "n": 3069,
+   "avg": 1.349,
+   "median": -0.097,
+   "win": 49.2,
+   "pf": 1.4,
+   "avg_days": 15,
+   "avg_max_gain": 10.04,
+   "miss5_mean": 4.88,
+   "miss5_rate": 35.5,
+   "stop_rate": 0.0,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": -5.6,
+   "delta_avg": 1.131,
+   "delta_win": -5.2,
+   "delta_miss5": -0.79
+  },
+  "A10_hold5_s6": {
+   "n": 3069,
+   "avg": 0.871,
+   "median": 0.0,
+   "win": 49.7,
+   "pf": 1.43,
+   "avg_days": 4.6,
+   "avg_max_gain": 5.54,
+   "miss5_mean": 5.24,
+   "miss5_rate": 38.2,
+   "stop_rate": 23.3,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 36.5,
+   "delta_avg": 0.653,
+   "delta_win": -4.7,
+   "delta_miss5": -0.43
+  },
+  "A11_hold10_s6": {
+   "n": 3069,
+   "avg": 0.858,
+   "median": -1.59,
+   "win": 44.1,
+   "pf": 1.31,
+   "avg_days": 8.1,
+   "avg_max_gain": 7.76,
+   "miss5_mean": 5.04,
+   "miss5_rate": 37.5,
+   "stop_rate": 39.6,
+   "trail_rate": 0.0,
+   "forced_rate": 0.0,
+   "capture": 13.2,
+   "delta_avg": 0.64,
+   "delta_win": -10.3,
+   "delta_miss5": -0.63
+  }
+ },
+ "paired": {
+  "A1_trend_up": {
+   "guard": "trend_up",
+   "n": 262,
+   "share": 8.5,
+   "base_avg": 1.152,
+   "arm_avg": 1.422,
+   "delta_avg": 0.27,
+   "delta_median": 0.0,
+   "improve_rate": 36.6
+  },
+  "A2_wave_start": {
+   "guard": "wave_start",
+   "n": 1036,
+   "share": 33.8,
+   "base_avg": -0.656,
+   "arm_avg": -0.551,
+   "delta_avg": 0.104,
+   "delta_median": 0.0,
+   "improve_rate": 27.2
+  },
+  "A3_leader": {
+   "guard": "leader",
+   "n": 223,
+   "share": 7.3,
+   "base_avg": 2.482,
+   "arm_avg": 3.479,
+   "delta_avg": 0.997,
+   "delta_median": 0.0,
+   "improve_rate": 48.4
+  },
+  "A4_any": {
+   "guard": "any",
+   "n": 1445,
+   "share": 47.1,
+   "base_avg": 0.072,
+   "arm_avg": 0.334,
+   "delta_avg": 0.262,
+   "delta_median": 0.0,
+   "improve_rate": 31.8
+  },
+  "A5_trend_t2": {
+   "guard": "trend_up",
+   "n": 262,
+   "share": 8.5,
+   "base_avg": 1.152,
+   "arm_avg": 1.373,
+   "delta_avg": 0.221,
+   "delta_median": 0.0,
+   "improve_rate": 38.5
+  },
+  "A6_hold_all": {
+   "guard": "all",
+   "n": 3069,
+   "share": 100.0,
+   "base_avg": 0.218,
+   "arm_avg": 0.481,
+   "delta_avg": 0.263,
+   "delta_median": 0.0,
+   "improve_rate": 32.3
+  }
+ }
+}

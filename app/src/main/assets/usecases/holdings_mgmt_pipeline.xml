@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ## 持仓管理闭环 Pipeline（holdings_management usecase 第 2 步）
+
+  第 1 步 t_trade_pipeline.xml 已产出做T建议（ctx.stage t_save / _TT_LAST）。
+  本 pipeline 负责持仓侧全部闭环：
+    持仓载入 → 解套/减仓/加仓/板块监控/主力监控/加息闸/变盘闸/出口管制闸
+            → 短线10日清仓闸 → 双端同步(写回 _holdings.json + 云同步) → 推送
+
+  所有分析函数复用既有实现（_t_trade_usecase / _holdings_flow_daemon /
+  _dynamic_sell / _t_decision / _t_range / _regime_exit_monitor / _event_kb），
+  本文件只做 DAG 编排，不重写算法。
+-->
+<DagPipeline id="holdings_mgmt_dag" name="持仓管理闭环Pipeline"
+    description="持仓解套/加减仓/板块主力监控/10日清仓闸/双端同步/推送">
+  <NodeList>
+    <Node id="hm_load" name="统一持仓载入(行情/业绩/MACD/状态)" module="hm_load_holdings" />
+    <Node id="hm_market" name="板块/大盘上下文" module="market_context" />
+    <Node id="hm_holding" name="持仓阈值监控(PB/ROE/MACD/分红)" module="hm_holding_check" />
+    <Node id="hm_mainforce" name="主力进离场/机构监控" module="hm_mainforce_check" />
+    <Node id="hm_trim" name="亏本持仓减仓决策" module="hm_trim_check" />
+    <Node id="hm_unwind" name="被套持仓解套分析" module="hm_unwind_check" />
+    <Node id="hm_add" name="盈利持仓加仓信号" module="hm_add_signal" />
+    <Node id="hm_sector" name="板块资金流监控" module="hm_sector_check" />
+    <Node id="hm_fedhike" name="加息杀估值闸" module="hm_fedhike_gate" />
+    <Node id="hm_regime" name="大盘变盘提前止损闸" module="hm_regime_gate" />
+    <Node id="hm_export" name="出口管制风险闸" module="hm_export_gate" />
+    <Node id="hm_clear" name="短线10日清仓闸" module="hm_force_clear" />
+    <Node id="hm_sync" name="双端同步(写回_holdings.json+云同步)" module="hm_sync" />
+    <Node id="hm_publish" name="推送(做T定性建议+持仓/板块监控)" module="hm_publish" />
+  </NodeList>
+  <Links>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_holding</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_mainforce</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_trim</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_unwind</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_add</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_sector</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_fedhike</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_regime</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_export</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_load</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_clear</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_holding</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_mainforce</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_trim</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_unwind</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_add</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_sector</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_fedhike</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_regime</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_export</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_clear</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_clear</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_sync</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>hm_sync</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>hm_publish</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+  </Links>
+</DagPipeline>

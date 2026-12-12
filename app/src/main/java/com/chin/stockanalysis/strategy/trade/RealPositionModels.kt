@@ -2,6 +2,7 @@ package com.chin.stockanalysis.strategy.trade
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
@@ -36,12 +37,20 @@ data class RealPositionEntity(
     val pe: Double = 0.0,             // 市盈率（PE-TTM，实时行情 f9）
     // 2026-09-22 补：此前**实体里根本没有 pb 列**，所以市净率无论数据源有没有都写不进来
     // （用户反馈"实仓 PE/PB 是空的"）。与 pe 同源（东财 f23）。
+    @ColumnInfo(defaultValue = "0")
     val pb: Double = 0.0,             // 市净率
     val turnoverRate: Double = 0.0,   // 换手率
     // 2026-09-24 多账号持仓：main=量化持仓（主账户）；其余为其他券商/账号（华宝/同花顺…）
+    @ColumnInfo(defaultValue = "main")
     val accountId: String = "main",
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    // 2026-10-06：核心仓标记。组合纪律卡片据此放宽单票上限（核心仓允许到硬上限 50%，
+    // 其余按 healthScore 个性化 30%~50%）。默认 false，迁移列 is_core 默认 0。
+    // ⚠️ 必须显式指定 name="is_core"：Room 不会自动把 isCore 转成 is_core，
+    //    否则期望列名(isCore) 与磁盘实际列名(is_core) 不符 → 架构校验崩溃。
+    @ColumnInfo(name = "is_core", defaultValue = "0")
+    val isCore: Boolean = false
 )
 
 @Dao
@@ -54,6 +63,13 @@ interface RealPositionDao {
 
     @Delete
     suspend fun delete(position: RealPositionEntity)
+
+    /** 2026-12-05：模拟建仓时本机还没有该票日线 → 成本价 0；导入 K 线后回填。 */
+    @Query("UPDATE real_positions SET avgBuyPrice = :px, currentPrice = :px, updatedAt = :ts WHERE id = :id AND avgBuyPrice <= 0")
+    suspend fun fixZeroCost(id: Long, px: Double, ts: Long = System.currentTimeMillis())
+
+    @Query("SELECT * FROM real_positions WHERE isActive = 1")
+    suspend fun activePositions(): List<RealPositionEntity>
 
     @Query("DELETE FROM real_positions WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -73,8 +89,12 @@ interface RealPositionDao {
     @Query("UPDATE real_positions SET stockName = :name, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateStockName(id: Long, name: String, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("UPDATE real_positions SET quantity = :quantity, avgBuyPrice = :avgBuyPrice, stockName = :name, sector = :sector, notes = :notes, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updatePosition(id: Long, quantity: Int, avgBuyPrice: Double, name: String, sector: String, notes: String, updatedAt: Long = System.currentTimeMillis())
+    @Query("UPDATE real_positions SET quantity = :quantity, avgBuyPrice = :avgBuyPrice, stockName = :name, sector = :sector, notes = :notes, is_core = :isCore, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updatePosition(id: Long, quantity: Int, avgBuyPrice: Double, name: String, sector: String, notes: String, isCore: Boolean, updatedAt: Long = System.currentTimeMillis())
+
+    /** 仅更新股票代码（编辑持仓允许修正误填的代码，如把名称改成正确代码） */
+    @Query("UPDATE real_positions SET stockCode = :stockCode, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updatePositionCode(id: Long, stockCode: String, updatedAt: Long = System.currentTimeMillis())
 
     @Query("SELECT * FROM real_positions WHERE isActive = 1 ORDER BY updatedAt DESC")
     suspend fun getAllActive(): List<RealPositionEntity>

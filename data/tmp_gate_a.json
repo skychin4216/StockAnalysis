@@ -1,0 +1,526 @@
+{
+ "asof": "2026-10-20",
+ "engine": "xml_dag",
+ "source": "assets/usecases/*.xml via usecase_pipeline.py",
+ "result": {
+  "短线": [],
+  "中线": [
+   {
+    "code": "sh601857",
+    "name": "中国石油",
+    "score": 0.25,
+    "reason": "pipeline",
+    "extra": {},
+    "limit_up": false
+   }
+  ],
+  "长线": [
+   {
+    "code": "sz000983",
+    "name": "山西焦煤",
+    "score": 0.25,
+    "reason": "pipeline",
+    "extra": {},
+    "limit_up": false
+   }
+  ]
+ },
+ "built_at": "2026-11-16 11:59:00",
+ "cache_last": "2026-11-13",
+ "engine_fingerprint": "5836f7935a25539d",
+ "engine_modules": 130,
+ "nat_etf": {
+  "as_of": "2026-10-20",
+  "available": true,
+  "updated": "2026-11-12 15:21",
+  "verdict": "卖出/派发",
+  "level": "中",
+  "lines": [
+   "宽基合计 净赎回（2026-06-30）净 -1263.77 亿份，份额变化中位 -57.8%",
+   "最近拐点：购→赎 @ 2026-03-31 → 当前净赎回",
+   "机构归因（510300）：机构持有 801.87→116.61 亿份（-685.26），占净流动 98%，机构占比 -28.62pp",
+   "前十名持有人（510300，年报）：汇金双主体合计 82.76%（中央汇金资产管理有限责任公司、中央汇金投资有限责任公司）",
+   "日频：日频3日（32 个快照），近端 +57.85%",
+   "日频净申购领先：588000 科创50ETF华夏 +48.39 亿份（+5.68%）@ 2026-11-06",
+   "★ 日频与季度方向背离：近端已转为净申购（+57.85%，领先 588000），可能是新一轮承接，季度派发结论需打折看待"
+  ],
+  "lastTurn": {
+   "at": "2026-03-31",
+   "dir": "购→赎",
+   "netSub": -2068.24
+  },
+  "huijin": {
+   "code": "510300",
+   "pct": 82.76,
+   "names": [
+    "中央汇金资产管理有限责任公司",
+    "中央汇金投资有限责任公司"
+   ]
+  },
+  "attr": {
+   "seq": [
+    {
+     "date": "2012-12-31",
+     "shares": 93.8,
+     "org_pct": 84.57,
+     "per_pct": 14.77,
+     "org_fen": 79.32665999999999,
+     "per_fen": 13.85426
+    },
+    {
+     "date": "2013-06-30",
+     "shares": 71.47,
+     "org_pct": 86.21,
+     "per_pct": 13.31,
+     "org_fen": 61.614287,
+     "per_fen": 9.512657
+    },
+    {
+     "date": "2013-12-31",
+     "shares": 60.48,
+     "org_pct": 84.35,
+     "per_pct": 14.89,
+     "org_fen": 51.01487999999999,
+     "per_fen": 9.005472
+    },
+    {
+     "date": "2014-06-30",
+     "shares": 80.87,
+     "org_pct": 87.42,
+     "per_pct": 12.18,
+     "org_fen": 70.696554,
+     "per_fen": 9.849966
+    },
+    {
+     "date": "2014-12-31",
+     "shares": 94.95,
+     "org_pct": 88.81,
+     "per_pct": 10.9,
+     "org_fen": 84.325095,
+     "per_fen": 10.34955
+    },
+    {
+     "date": "2015-06-30",
+     "shares": 58.46,
+     "org_pct": 88.73,
+     "per_pct": 11.02,
+     "org_fen": 51.87155800000001,
+     "per_fen": 6.442292
+    },
+    {
+     "date": "2015-12-31",
+     "shares": 57.78,
+     "org_pct": 84.72,
+     "per_pct": 8.26,
+     "org_fen": 48.951216,
+     "per_fen": 4.772628
+    },
+    {
+     "date": "2016-06-30",
+     "shares": 66.06,
+     "org_pct": 85.98,
+     "per_pct": 10.7,
+     "org_fen": 56.798388,
+     "per_fen": 7.06842
+    },
+    {
+     "date": "2016-12-31",
+     "shares": 53.16,
+     "org_pct": 84.11,
+     "per_pct": 13.78,
+     "org_fen": 44.712875999999994,
+     "per_fen": 7.325447999999999
+    },
+    {
+     "date": "2017-06-30",
+     "shares": 52.08,
+     "org_pct": 86.1,
+     "per_pct": 12.28,
+     "org_fen": 44.84088,
+     "per_fen": 6.395423999999999
+    },
+    {
+     "date": "2017-12-31",
+     "shares": 49.84,
+     "org_pct": 83.53,
+     "per_pct": 16.47,
+     "org_fen": 41.63135200000001,
+     "per_fen": 8.208648
+    },
+    {
+     "date": "2018-06-30",
+     "shares": 63.25,
+     "org_pct": 80.7,
+     "per_pct": 19.3,
+     "org_fen": 51.042750000000005,
+     "per_fen": 12.207250000000002
+    },
+    {
+     "date": "2018-12-31",
+     "shares": 108.47,
+     "org_pct": 73.34,
+     "per_pct": 26.66,
+     "org_fen": 79.551898,
+     "per_fen": 28.918101999999998
+    },
+    {
+     "date": "2019-06-30",
+     "shares": 94.62,
+     "org_pct": 73.1,
+     "per_pct": 26.9,
+     "org_fen": 69.16722,
+     "per_fen": 25.452779999999997
+    },
+    {
+     "date": "2019-12-31",
+     "shares": 98.5,
+     "org_pct": 77.32,
+     "per_pct": 22.68,
+     "org_fen": 76.16019999999999,
+     "per_fen": 22.3398
+    },
+    {
+     "date": "2020-06-30",
+     "shares": 81.7,
+     "org_pct": 74.88,
+     "per_pct": 25.12,
+     "org_fen": 61.17696,
+     "per_fen": 20.52304
+    },
+    {
+     "date": "2020-12-31",
+     "shares": 86.58,
+     "org_pct": 72.04,
+     "per_pct": 27.96,
+     "org_fen": 62.372232000000004,
+     "per_fen": 24.207768
+    },
+    {
+     "date": "2021-06-30",
+     "shares": 91.87,
+     "org_pct": 66.22,
+     "per_pct": 33.78,
+     "org_fen": 60.836314,
+     "per_fen": 31.033686000000003
+    },
+    {
+     "date": "2021-12-31",
+     "shares": 113.4,
+     "org_pct": 73.42,
+     "per_pct": 26.58,
+     "org_fen": 83.25828000000001,
+     "per_fen": 30.14172
+    },
+    {
+     "date": "2022-06-30",
+     "shares": 107.98,
+     "org_pct": 64.26,
+     "per_pct": 35.74,
+     "org_fen": 69.38794800000001,
+     "per_fen": 38.592052
+    },
+    {
+     "date": "2022-12-31",
+     "shares": 196.92,
+     "org_pct": 65.13,
+     "per_pct": 29.05,
+     "org_fen": 128.253996,
+     "per_fen": 57.205259999999996
+    },
+    {
+     "date": "2023-06-30",
+     "shares": 185.22,
+     "org_pct": 62.11,
+     "per_pct": 34.64,
+     "org_fen": 115.040142,
+     "per_fen": 64.160208
+    },
+    {
+     "date": "2023-12-31",
+     "shares": 374.44,
+     "org_pct": 64.74,
+     "per_pct": 33.3,
+     "org_fen": 242.412456,
+     "per_fen": 124.68851999999998
+    },
+    {
+     "date": "2024-06-30",
+     "shares": 607.4,
+     "org_pct": 79.4,
+     "per_pct": 19.54,
+     "org_fen": 482.27560000000005,
+     "per_fen": 118.68596
+    },
+    {
+     "date": "2024-12-31",
+     "shares": 893.87,
+     "org_pct": 83.06,
+     "per_pct": 16.32,
+     "org_fen": 742.4484219999999,
+     "per_fen": 145.879584
+    },
+    {
+     "date": "2025-06-30",
+     "shares": 940.42,
+     "org_pct": 87.1,
+     "per_pct": 12.2,
+     "org_fen": 819.10582,
+     "per_fen": 114.73123999999999
+    },
+    {
+     "date": "2025-12-31",
+     "shares": 888.3,
+     "org_pct": 90.27,
+     "per_pct": 8.98,
+     "org_fen": 801.8684099999998,
+     "per_fen": 79.76934
+    },
+    {
+     "date": "2026-06-30",
+     "shares": 189.15,
+     "org_pct": 61.65,
+     "per_pct": 32.95,
+     "org_fen": 116.610975,
+     "per_fen": 62.324925
+    }
+   ],
+   "prev": {
+    "date": "2025-12-31",
+    "shares": 888.3,
+    "org_pct": 90.27,
+    "per_pct": 8.98,
+    "org_fen": 801.8684099999998,
+    "per_fen": 79.76934
+   },
+   "now": {
+    "date": "2026-06-30",
+    "shares": 189.15,
+    "org_pct": 61.65,
+    "per_pct": 32.95,
+    "org_fen": 116.610975,
+    "per_fen": 62.324925
+   },
+   "d_org_fen": -685.26,
+   "d_per_fen": -17.44,
+   "org_share_of_flow": 0.9752,
+   "d_org_pct_pts": -28.62
+  },
+  "push": true,
+  "why": [
+   "机构占净流动 98%（机构主导）"
+  ],
+  "funds": [
+   {
+    "code": "588000",
+    "name": "科创50ETF华夏",
+    "last": "2026-06-30",
+    "dSharesPct": -42.3970341192145,
+    "dNavPct": 75.81816534617552,
+    "netSub": -219.56999999999994,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "512500",
+    "name": "中证500ETF华夏",
+    "last": "2026-06-30",
+    "dSharesPct": -51.688875116207015,
+    "dNavPct": 19.909498858268627,
+    "netSub": -16.68,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "512100",
+    "name": "中证1000ETF南方",
+    "last": "2026-06-30",
+    "dSharesPct": -59.325842696629216,
+    "dNavPct": 16.750346231379744,
+    "netSub": -44.88000000000001,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "510500",
+    "name": "中证500ETF南方",
+    "last": "2026-06-30",
+    "dSharesPct": -56.03475680830772,
+    "dNavPct": 19.52729126527728,
+    "netSub": -52.88000000000001,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "510330",
+    "name": "沪深300ETF华夏",
+    "last": "2026-06-30",
+    "dSharesPct": -61.47237370099805,
+    "dNavPct": 12.650434674632915,
+    "netSub": -119.49000000000001,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "510310",
+    "name": "沪深300ETF易方达",
+    "last": "2026-06-30",
+    "dSharesPct": -63.36667925003145,
+    "dNavPct": 12.763046783473309,
+    "netSub": -201.44,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "510300",
+    "name": "沪深300ETF华泰柏瑞",
+    "last": "2026-06-30",
+    "dSharesPct": -57.80633072341564,
+    "dNavPct": 12.47281184200244,
+    "netSub": -259.14000000000004,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "510050",
+    "name": "上证50ETF华夏",
+    "last": "2026-06-30",
+    "dSharesPct": -72.23645919298093,
+    "dNavPct": 6.321145557615737,
+    "netSub": -166.29999999999998,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "159919",
+    "name": "沪深300ETF嘉实",
+    "last": "2026-06-30",
+    "dSharesPct": -65.24417731029301,
+    "dNavPct": 12.586028768925871,
+    "netSub": -130.26,
+    "quadrant": "高位派发★"
+   },
+   {
+    "code": "159915",
+    "name": "创业板ETF易方达",
+    "last": "2026-06-30",
+    "dSharesPct": -33.07601319803274,
+    "dNavPct": 37.2363149811556,
+    "netSub": -53.129999999999995,
+    "quadrant": "高位派发★"
+   }
+  ],
+  "rule": "宽基ETF份额(申赎)四象限：份额↑&价↓=低位承接(买) / 份额↓&价↑=高位派发(卖)；汇金身份取年报§9.2前十名持有人（法定披露，滞后；半年报无此子项）；日频快照每交易日追加，季度披露给方向、日频给拐点时点",
+  "note": null
+ },
+ "notes": [
+  "[n_sector_strength] 📊 板块强弱：石油石化、低空经济、传媒游戏、油运航运、电网设备 | 共 20 个板块",
+  "[n_style_rotation] 🎨 风格轮动：弱势防守（价值防御）（偏价值/高股息防守） | 强势板块 石油石化、低空经济、传媒游戏",
+  "[n_idx_dev] 📐 指数偏离 REDUCE：四指数归一化偏离：科创50 +18.7%(20日斜率-5.3)→降仓科技；创业板指 +3.1%(20日斜率-13.3)→中性；沪深300 -6.0%(20日斜率-1.5)→中性",
+  "[n_bg] bg_manager 无回测数据，已降级为透传",
+  "[n_sector_leaders] market_sector_leaders 无回测数据，已降级为透传",
+  "[n_inst_buy] 月内机构买入检测: 0 命中（检测 0 只，noticeDays=35）",
+  "[n_super] 超级权限(level0)：0 命中（检查 0 只，noticeDays=7，requireBoth=True）",
+  "[n_ff_sector] ⚠️ 板块资金流为空（接口不可达），跳过板块榜",
+  "[n_ff_screen] 资金流选股：扫描596只 → ≥4.0分 20只（STRONG_BUY20）｜板块净流入Top：—",
+  "[n_ff_level] 💰 资金流级别 level=4(direct)：放行 ≥8.0 分 → 20 只，其中 20 只直达订单",
+  "[n_etf_flow] ⚠ board_index 反查表不可用：[Errno 2] No such file or directory: 'E:\\\\Android\\\\StockAnalysis\\\\smalltools\\\\..\\\\data\\\\data\\\\board_index.json'",
+  "[n_etf_flow] 💰 ETF资金流共振命中 2 只（level1 直达订单）：嘉益股份(涨+13.5% 量比3.4 距60高-13%)、软通动力(涨+7.3% 量比3.2 距60高-15%)",
+  "[n_etf_flow] 钱进方向：ETF — ｜ 板块 —",
+  "[n_multihot] multi_period_hot 无回测数据，已降级为透传",
+  "[n_zipline] zipline_factor 无回测数据，已降级为透传",
+  "[n_intraday] intraday_analysis 无回测数据，已降级为透传",
+  "[n_heat] heat_score 无回测数据，已降级为透传",
+  "[n_ancestral] 📜 大A祖训: 0/0 只触发",
+  "[n_idiom] 🕯 K线口诀: 看涨0 看跌0 否决0 / 0 只",
+  "[n_news_str] 📰 新闻力度 40/100（15 条新闻）",
+  "[n_candle] 🕯 未侦测到经典形态（0 只候选）",
+  "[n_orders] 🧭 板块位置闸(report)：[report] 加减分（不删票）低位+8 0 只 / 中位-4 0 只 / 高位-12 0 只 / 无映射 0 只",
+  "[n_orders] 🌐 环境层：BEAR / A-DBOTTOM / 冬藏（MFI=50.8 CMF=10.647）→ 闸门 pos60 -5.0→-8.0，bypass ['idiom']→[]",
+  "[n_orders] 🔒 regime系数(coef)：regime系数(coef) 大盘=中线 5日-0.4% 20日-2.2% | 跌透×0.75非超跌/×0.80高PE",
+  "[n_orders] 💡 已为 0 只订单附动态卖出计划（sellPlan）",
+  "[n_crosstab] crosstab_publish 无回测数据，已降级为透传",
+  "[n_sector_strength] 📊 板块强弱：石油石化、低空经济、传媒游戏、油运航运、电网设备 | 共 20 个板块",
+  "[n_style_rotation] 🎨 风格轮动：弱势防守（价值防御）（偏价值/高股息防守） | 强势板块 石油石化、低空经济、传媒游戏",
+  "[n_idx_dev] 📐 指数偏离 REDUCE：四指数归一化偏离：科创50 +15.5%(20日斜率-5.2)→降仓科技；创业板指 +1.0%(20日斜率-13.8)→中性；沪深300 -6.2%(20日斜率-1.3)→中性",
+  "[n_bg] bg_manager 无回测数据，已降级为透传",
+  "[n_sector_leaders] market_sector_leaders 无回测数据，已降级为透传",
+  "[n_inst_buy] 月内机构买入检测: 0 命中（检测 0 只，noticeDays=35）",
+  "[n_super] 超级权限(level0)：0 命中（检查 0 只，noticeDays=7，requireBoth=True）",
+  "[n_ff_sector] ⚠️ 板块资金流为空（接口不可达），跳过板块榜",
+  "[n_ff_screen] 资金流选股：扫描598只 → ≥4.0分 20只（STRONG_BUY20）｜板块净流入Top：—",
+  "[n_ff_level] 💰 资金流级别 level=4(direct)：放行 ≥8.0 分 → 20 只，其中 20 只直达订单",
+  "[n_etf_flow] ⚠ board_index 反查表不可用：[Errno 2] No such file or directory: 'E:\\\\Android\\\\StockAnalysis\\\\smalltools\\\\..\\\\data\\\\data\\\\board_index.json'",
+  "[n_etf_flow] 💰 ETF资金流共振命中 2 只（level1 直达订单）：嘉益股份(涨+13.5% 量比3.4 距60高-13%)、软通动力(涨+7.3% 量比3.2 距60高-15%)",
+  "[n_etf_flow] 钱进方向：ETF — ｜ 板块 —",
+  "[n_multihot] multi_period_hot 无回测数据，已降级为透传",
+  "[n_sector_pool] 🧺 板块精选池：86 只（维度 today,weekly,rotation，覆盖板块 石油石化、低空经济、传媒游戏、油运航运、电网设备、半导体、军工国防、AI算力）",
+  "[n_heat] heat_score 无回测数据，已降级为透传",
+  "[n_crossday] 🔁 跨日聚合：回溯 5 天 / 10 只股票，0 只入围 Top20",
+  "[n_defensive] 🛡 防守高息：5 只候选（农业银行(银行), 中国石油(石油), 工商银行(银行), 平煤股份(煤炭), 中国神华(煤炭)）｜⚠️ 缺基本面字段，走降级口径(25 只)",
+  "[n_ancestral] 📜 大A祖训: 0/0 只触发",
+  "[n_idiom] 🕯 K线口诀: 看涨0 看跌0 否决0 / 0 只",
+  "[n_pe_peer] sector_relative_pe 无回测数据，已降级为透传",
+  "[n_news_str] 📰 新闻力度 40/100（15 条新闻）",
+  "[n_smart] 🛡 防守高息保留 5 只",
+  "[n_candle] 🕯 未侦测到经典形态（0 只候选）",
+  "[n_channel_weave] 📐 通道/织布机过滤: buy_dip=False 周期=short 罚分 0 只",
+  "[n_orders] 🧭 板块位置闸(report)：[report] 加减分（不删票）低位+8 0 只 / 中位-4 2 只 / 高位-12 3 只 / 无映射 0 只",
+  "[n_orders] 🌐 环境层：BEAR / A-DBOTTOM / 冬藏（MFI=50.8 CMF=10.647）→ 闸门 pos60 -8.0→-11.0，bypass []→[]",
+  "[n_orders] 🔒 regime系数(coef)：regime系数(coef) 大盘=中线 5日-0.4% 20日-2.2% | 跌透×0.75非超跌/×0.80高PE",
+  "[n_orders] 🧪 质量闸门(coef) PE≤50×1.10 / 高PE亏损×0.85 | 命中 ok=2 bad=0 na=3；601398:PE9×1.10；601088:PE20×1.10",
+  "[n_orders] 🤖 Agent打分明细(mode=fused, 题材=当前热点题材, n=2)：sh601857/中国石油=7.8[卖水0冠军0壁垒0兑现0控盘0周期0] | sh601288/农业银行=6.0[卖水0冠军0壁垒0兑现0控盘0周期0]",
+  "[n_orders] 🤖 Agent打分已并入下单排序(blend=0.25, 打分2/5)",
+  "[n_orders] ❌ 工商银行(sh601398) 距60日高 -0.3% > -11%（高位追高闸：实验高位组T+3胜率17%/均-3.2%）",
+  "[n_orders] ❌ 中国神华(sh601088) 距60日高 +0.0% > -11%（高位追高闸：实验高位组T+3胜率17%/均-3.2%）",
+  "[n_orders] ❌ 平煤股份(sh601666) 距60日高 +0.0% > -11%（高位追高闸：实验高位组T+3胜率17%/均-3.2%）",
+  "[n_orders] ❌ 农业银行(sh601288) 距60日高 +0.0% > -11%（高位追高闸：实验高位组T+3胜率17%/均-3.2%）",
+  "[n_orders] 💡 已为 1 只订单附动态卖出计划（sellPlan）",
+  "[n_crosstab] crosstab_publish 无回测数据，已降级为透传",
+  "phase_screen 防守高息并入 11 只",
+  "phase_screen 720->220 {'st': 0, 'price': 31, 'bars': 0, 'drop': 0, 'halt': 0, 'board': 480}",
+  "phase_score[c1] 15 只（minScore=0 砍 0；经验因子=off，硬剔除候选=0，截断到 100）",
+  "phase_score[c2] 4 只（minScore=0 砍 11；经验因子=on，硬剔除候选=0）",
+  "[n_ancestral] 📜 大A祖训: 2/4 只触发",
+  "[n_idiom] 🕯 K线口诀: 看涨4 看跌0 否决0 / 4 只",
+  "[n_direction] 🧭 方向标签 4 只(OSCILLATION:4)，剔除[DOWNTREND] 0 只",
+  "[n_news_str] 📰 新闻力度 40/100（15 条新闻）",
+  "[n_rot_pen] ⚠️ 轮动惩罚v3：无惩罚（板块分散度正常）",
+  "[n_d5gate] 🚦 短线买点质量闸门[只加分(软)] 4/4（否决 0 只）",
+  "[n_smart] 🧊 主力资金过滤：剔除 4 只 < 55 分",
+  "[n_smart] 🛡 防守高息保留 15 只",
+  "[n_candle] 🕯 未侦测到经典形态（0 只候选）",
+  "[n_cyc_tag] 周期股打标 2 只（低位 2 / 亏损 0），分数一律不动",
+  "[n_mf_score] 无 main_force_stage 数据，透传不调分",
+  "[n_channel_weave] 📐 通道/织布机过滤: buy_dip=False 周期=long 罚分 1 只",
+  "phase_veto 保留 4 剔除 0",
+  "[n_orders] 🧭 板块位置闸(report)：[report] 加减分（不删票）低位+8 0 只 / 中位-4 3 只 / 高位-12 1 只 / 无映射 0 只",
+  "[n_orders] 🌐 环境层：BEAR / A-DBOTTOM / 冬藏（MFI=50.8 CMF=10.647）→ 闸门 pos60 None→-8.0，bypass []→[]",
+  "[n_orders] 🔒 regime系数(coef)：regime系数(coef) 大盘=中线 5日-0.4% 20日-2.2% | 跌透×0.75非超跌/×0.80高PE",
+  "[n_orders] 🧪 质量闸门(coef) PE≤50×1.10 / 高PE亏损×0.85 | 命中 ok=0 bad=0 na=4",
+  "[n_orders] 🤖 Agent打分明细(mode=fused, 题材=当前热点题材, n=4)：sz000983/山西焦煤=6.9[卖水0冠军0壁垒0兑现0控盘0周期0] | sh601666/平煤股份=6.7[卖水0冠军0壁垒0兑现0控盘0周期0] | sh600256/广汇能源=6.3[卖水0冠军0壁垒0兑现0控盘0周期0] | sz000001/平安银行=4.3[卖水0冠军0壁垒0兑现0控盘0周期0]",
+  "[n_orders] 🤖 Agent打分已并入下单排序(blend=0.25, 打分4/4)",
+  "[n_orders] ❌ 平煤股份(sh601666) 距60日高 +0.0% > -8%（高位追高闸：实验高位组T+3胜率17%/均-3.2%）",
+  "[n_orders] ❌ 广汇能源(sh600256) 距60日高 +0.0% > -8%（高位追高闸：实验高位组T+3胜率17%/均-3.2%）",
+  "[n_orders] ❌ 平安银行(sz000001) 距60日高 +0.0% > -8%（高位追高闸：实验高位组T+3胜率17%/均-3.2%）",
+  "[n_orders] 💡 已为 1 只订单附动态卖出计划（sellPlan）",
+  "[n_publish] crosstab_publish 无回测数据，已降级为透传",
+  "[national_etf_share] 🏛️ 卖出/派发（置信 中）｜宽基合计 净赎回（2026-06-30）净 -1263.77 亿份，份额变化中位 -57.8%"
+ ],
+ "bypassed": [
+  "n_bg",
+  "n_crosstab",
+  "n_heat",
+  "n_intraday",
+  "n_multihot",
+  "n_pe_peer",
+  "n_publish",
+  "n_sector_leaders",
+  "n_zipline"
+ ],
+ "bypass_missing": [],
+ "bypass_passthrough": [
+  "n_bg",
+  "n_crosstab",
+  "n_heat",
+  "n_intraday",
+  "n_multihot",
+  "n_pe_peer",
+  "n_publish",
+  "n_sector_leaders",
+  "n_zipline"
+ ],
+ "degraded": false,
+ "notes_count": 92
+}

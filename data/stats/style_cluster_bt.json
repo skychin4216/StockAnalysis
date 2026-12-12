@@ -1,0 +1,54 @@
+{
+  "clusters": {
+    "cluster_0": {
+      "name": "高波动急拉急跌型(类0)",
+      "rep": "s",
+      "score": 0.484,
+      "n_stocks": 8
+    },
+    "cluster_1": {
+      "name": "低波动稳健型(类1)",
+      "rep": "s",
+      "score": 0.389,
+      "n_stocks": 13
+    },
+    "cluster_2": {
+      "name": "上升趋势型(类2)",
+      "rep": "s",
+      "score": 1.361,
+      "n_stocks": 12
+    },
+    "cluster_3": {
+      "name": "下降趋势型(类3)",
+      "rep": "s",
+      "score": 0.007,
+      "n_stocks": 16
+    }
+  },
+  "compare": {
+    "cluster_0": {
+      "n_signals_cls": 1439,
+      "n_signals_def": 1434,
+      "cls_avg": 0.525,
+      "def_avg": 0.601
+    },
+    "cluster_1": {
+      "n_signals_cls": 2205,
+      "n_signals_def": 2241,
+      "cls_avg": 0.161,
+      "def_avg": 0.144
+    },
+    "cluster_2": {
+      "n_signals_cls": 1874,
+      "n_signals_def": 1901,
+      "cls_avg": 0.053,
+      "def_avg": 0.052
+    },
+    "cluster_3": {
+      "n_signals_cls": 5274,
+      "n_signals_def": 2403,
+      "cls_avg": -0.127,
+      "def_avg": 0.031
+    }
+  }
+}

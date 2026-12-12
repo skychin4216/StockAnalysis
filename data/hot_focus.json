@@ -1,0 +1,32 @@
+{
+ "updated": "2026-10-25",
+ "items": [
+  {
+   "code": "sh688775",
+   "name": "影石创新",
+   "theme": "物理AI/SoC/端侧AI·AI应用",
+   "reason": "用户 2026-10-25 点名：近期重点是物理AI和soc及端侧AI，影石/鼎捷数智/税友股份",
+   "added": "2026-10-25",
+   "until": "2026-12-31",
+   "in_kline_store": true
+  },
+  {
+   "code": "sh603171",
+   "name": "税友股份",
+   "theme": "物理AI/SoC/端侧AI·AI应用",
+   "reason": "用户 2026-10-25 点名：近期重点是物理AI和soc及端侧AI，影石/鼎捷数智/税友股份",
+   "added": "2026-10-25",
+   "until": "2026-12-31",
+   "in_kline_store": true
+  },
+  {
+   "code": "sz300378",
+   "name": "鼎捷数智",
+   "theme": "物理AI/SoC/端侧AI·AI应用",
+   "reason": "用户 2026-10-25 点名：近期重点是物理AI和soc及端侧AI，影石/鼎捷数智/税友股份",
+   "added": "2026-10-25",
+   "until": "2026-12-31",
+   "in_kline_store": true
+  }
+ ]
+}

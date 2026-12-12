@@ -15,7 +15,7 @@ import com.chin.stockanalysis.strategy.topology.core.*
  * - details 标记 "inst_tip" = 摘要
  *
  * ### 位置
- * 短线 / 超短线 XML：与 n_bounce 同层（n_boost → n_bounce → n_inst_tips → n_ai）
+ * 短线 / 短线 XML：与 n_bounce 同层（n_boost → n_bounce → n_inst_tips → n_ai）
  * 或并入 n_bounce 之后。
  */
 class InstitutionalTipsNode : BaseNode<Any, MergedSignalPool>("inst_tips", "机构线索加分", NodeType.ENRICHMENT) {

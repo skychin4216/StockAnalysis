@@ -1,0 +1,1 @@
+{"tag": "msg_responder", "pid": 7120, "started_at": 1796492670.4398115, "started_str": "2026-12-06 01:44:30", "deps": {"E:\\Android\\StockAnalysis\\smalltools\\daemon\\msg_responder.py": 1796317225.7203581, "E:\\Android\\StockAnalysis\\smalltools\\util\\__init__.py": 1796317231.1322186, "E:\\Android\\StockAnalysis\\smalltools\\util\\codeguard.py": 1796317231.140631}}

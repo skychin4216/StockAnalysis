@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-生猪养殖",
+  "sector": "生猪养殖",
+  "n": 5,
+  "win": 48.5,
+  "pl": 1.6,
+  "avg": 1.7,
+  "avg_win": 10.47,
+  "avg_loss": 6.56,
+  "signals": 33,
+  "days": 19.9,
+  "params": {
+    "wave_disc_pct": 2.0,
+    "wave_first_atr": 3,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

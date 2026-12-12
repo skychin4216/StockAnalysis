@@ -1,0 +1,164 @@
+{
+ "generated_at": "2026-12-04 01:23:00",
+ "note": "四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与",
+ "inputs": {
+  "_dip_rebound_pick.json": "12-04 01:00",
+  "_etf_holdings.json": "09-06 03:26",
+  "_dividend_watch.json": "12-04 01:00",
+  "_etf_live_picks.json": "12-04 01:00"
+ },
+ "total": 10,
+ "items": [
+  {
+   "code": "sh688521",
+   "name": "芯原股份",
+   "score": 99.0,
+   "price": 98.19,
+   "zone": "96.23~100.15",
+   "reason": "抄底(5日-21.3% 20日-52.7%) · ETF持仓(距60高-50.5% 3只ETF共持)",
+   "sources": [
+    "抄底",
+    "ETF持仓"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh601336",
+   "name": "新华保险",
+   "score": 88.0,
+   "price": 52.97,
+   "zone": "51.91~54.03",
+   "reason": "高息(股息6.53% 🟡 可小仓) · 趋势+8(均线向上)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz300757",
+   "name": "罗博特科",
+   "score": 83.0,
+   "price": 296.0,
+   "zone": "290.08~301.92",
+   "reason": "抄底(5日-21.1% 20日-44.8% RSI6=9)",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz301207",
+   "name": "华兰疫苗",
+   "score": 83.0,
+   "price": 13.95,
+   "zone": "13.67~14.23",
+   "reason": "抄底(5日-22.5% 20日-28.8% 连跌6)",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "601689",
+   "name": "拓普集团",
+   "score": 82.0,
+   "price": 54.98,
+   "zone": "53.88~56.08",
+   "reason": "ETF持仓(距60高-32.7% 2只ETF共持) · 趋势+12(趋势多头)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 12.0,
+   "trend_label": "趋势多头",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "688981",
+   "name": "中芯国际",
+   "score": 82.0,
+   "price": 135.68,
+   "zone": "132.97~138.39",
+   "reason": "ETF持仓(距60高-30.0% 4只ETF共持) · 趋势+12(趋势多头)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 12.0,
+   "trend_label": "趋势多头",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "300274",
+   "name": "阳光电源",
+   "score": 81.0,
+   "price": 77.77,
+   "zone": "76.21~79.33",
+   "reason": "ETF持仓(距60高-45.9% 2只ETF共持) · 趋势+5(站上MA20)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 5.0,
+   "trend_label": "站上MA20",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh600096",
+   "name": "云天化",
+   "score": 80.0,
+   "price": 25.33,
+   "zone": "24.82~25.84",
+   "reason": "高息(股息5.53% 🟢 埋伏区)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh601229",
+   "name": "上海银行",
+   "score": 80.0,
+   "price": 8.33,
+   "zone": "8.16~8.50",
+   "reason": "高息(股息6.24% 🟢 埋伏区)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh601600",
+   "name": "中国铝业",
+   "score": 80.0,
+   "price": 7.83,
+   "zone": "7.67~7.99",
+   "reason": "高息(股息5.40% 🟢 深度埋伏)",
+   "sources": [
+    "高息"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+# AutoQuant 最小核心依赖
+# 安装后可运行：本地 CSV 数据、策略引擎、回测、风险指标、命令行基础功能。
+click>=8.0.0
+numpy>=1.24.0
+pandas>=1.5.0
+
+# 密钥加密解密（secrets_util，AES-256-GCM；云同步/agent 功能需要）
+cryptography>=42.0.0
+
+# 自动交易 / QMT 实盘（可选）。模拟盘 paper 不需要。
+# 装 xtquant 只解决 Python 接口；**真报单还需本机 QMT 客户端登录**（仅 Windows）。
+xtquant>=250807.1.2 ; sys_platform == "win32"

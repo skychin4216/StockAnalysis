@@ -7,7 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * ## 意图预判引擎（参考豆包AI 打字时预判）
+ * ## 意图预判引擎（参考AI 打字时预判）
  *
  * 当用户输入 ≥3 字符时，在后台并行识别用户意图（查股票/问策略/闲聊），
  * 提前准备相关上下文数据，不等用户发送。

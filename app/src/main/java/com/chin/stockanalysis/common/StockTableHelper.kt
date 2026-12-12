@@ -31,7 +31,9 @@ object StockTableHelper {
         val gravity: Int = Gravity.CENTER,
         val fontSize: Float = 10f,
         val bold: Boolean = false,
-        val colorHex: String = "#666666"
+        val colorHex: String = "#666666",
+        /** 2026-11-08：是否可点击表头排序（↑ 递增 / ↓ 递减，再点取消） */
+        val sortable: Boolean = false
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -56,7 +58,9 @@ object StockTableHelper {
         val low: Double = 0.0,
         val volume: Long = 0,
         val amount: Double = 0.0,
-        val pb: Double = 0.0
+        val pb: Double = 0.0,
+        /** 2026-11-08：ATR14 / 现价 ×100（做T 振幅参考，%）。0 = 无足够历史 */
+        val atrPct: Double = 0.0
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -75,23 +79,53 @@ object StockTableHelper {
         ColumnDef("delete", "清空", 26, Gravity.CENTER, 14f, true, "#E53935")
     )
 
-    /** 扩展列配置（新增更多东方财富字段） */
+    /**
+     * 扩展列配置（备选池 / 自选 / AI精选 共用）
+     *
+     * 2026-11-08 调整：
+     * - 去掉「最高 / 最低」两列（日内高低点对决策帮助有限）
+     * - 换成「ATR%」= ATR14 / 现价 ×100，做T 的振幅尺度参考
+     * - 数值列全部可点表头排序（↑ 递增 / ↓ 递减 / 再点取消）
+     */
     fun extendedColumns(): List<ColumnDef> = listOf(
         ColumnDef("name", "股票名称", 72, Gravity.START, 13f, true, "#1A1A2E"),
         ColumnDef("sector", "板块", 44, Gravity.START, 10f),
-        ColumnDef("change_pct", "涨幅", 50, Gravity.CENTER, 11f, true),
-        ColumnDef("price", "现价", 44, Gravity.CENTER, 12f, true, "#333333"),
-        ColumnDef("change_amount", "涨跌", 40, Gravity.CENTER, 10f),
-        ColumnDef("high", "最高", 44, Gravity.CENTER, 10f),
-        ColumnDef("low", "最低", 44, Gravity.CENTER, 10f),
-        ColumnDef("volume", "成交量", 50, Gravity.CENTER, 10f),
-        ColumnDef("amount", "成交额", 50, Gravity.CENTER, 10f),
-        ColumnDef("turnover", "换手率", 44, Gravity.CENTER, 10f),
-        ColumnDef("pe", "市盈", 36, Gravity.CENTER, 10f),
-        ColumnDef("pb", "市净", 36, Gravity.CENTER, 10f),
-        ColumnDef("market_cap", "市值", 50, Gravity.CENTER, 10f),
+        ColumnDef("change_pct", "涨幅", 50, Gravity.CENTER, 11f, true, sortable = true),
+        ColumnDef("price", "现价", 44, Gravity.CENTER, 12f, true, "#333333", sortable = true),
+        ColumnDef("change_amount", "涨跌", 40, Gravity.CENTER, 10f, sortable = true),
+        ColumnDef("atr", "ATR%", 46, Gravity.CENTER, 10f, sortable = true),
+        ColumnDef("volume", "成交量", 50, Gravity.CENTER, 10f, sortable = true),
+        ColumnDef("amount", "成交额", 50, Gravity.CENTER, 10f, sortable = true),
+        ColumnDef("turnover", "换手率", 44, Gravity.CENTER, 10f, sortable = true),
+        ColumnDef("pe", "市盈", 36, Gravity.CENTER, 10f, sortable = true),
+        ColumnDef("pb", "市净", 36, Gravity.CENTER, 10f, sortable = true),
+        ColumnDef("market_cap", "市值", 50, Gravity.CENTER, 10f, sortable = true),
         ColumnDef("delete", "清空", 26, Gravity.CENTER, 14f, true, "#E53935")
     )
+
+    /** 排序取值（与列 key 对应；无数据统一返回 null，排序时排到最后） */
+    fun sortValue(item: StockDisplayItem, key: String): Double? = when (key) {
+        "change_pct" -> if (item.hasSnapshot) item.changePct else null
+        "price" -> item.price.takeIf { it > 0 }
+        "change_amount" -> if (item.hasSnapshot) item.changeAmount else null
+        "atr" -> item.atrPct.takeIf { it > 0 }
+        "volume" -> item.volume.takeIf { it > 0 }?.toDouble()
+        "amount" -> item.amount.takeIf { it > 0 }
+        "turnover" -> item.turnoverRate.takeIf { it > 0 }
+        "pe" -> item.peRatio.takeIf { it > 0 }
+        "pb" -> item.pb.takeIf { it > 0 }
+        "market_cap" -> item.marketCap.takeIf { it > 0 }
+        "score" -> item.score.toDouble()
+        else -> null
+    }
+
+    /** 按列 key 排序；asc=true 递增，false 递减。无值（null）恒排末尾 */
+    fun sortItems(items: List<StockDisplayItem>, key: String, asc: Boolean): List<StockDisplayItem> {
+        if (key.isBlank()) return items
+        val (withVal, without) = items.partition { sortValue(it, key) != null }
+        val sorted = withVal.sortedBy { sortValue(it, key)!! }
+        return (if (asc) sorted else sorted.reversed()) + without
+    }
 
     // ═══════════════════════════════════════════════════════════════
     //  DynamicStockTable — 动态列表格构建器
@@ -128,7 +162,12 @@ object StockTableHelper {
         fun totalWidthDp(): Int = columns.sumOf { it.widthDp }
 
         // ── 表头 ──
-        fun createHeaderRow(onClearAll: (() -> Unit)? = null): LinearLayout {
+        fun createHeaderRow(
+            onClearAll: (() -> Unit)? = null,
+            sortKey: String = "",
+            sortAsc: Boolean = true,
+            onSortClick: ((String) -> Unit)? = null
+        ): LinearLayout {
             val dp = context.resources.displayMetrics.density
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -137,10 +176,16 @@ object StockTableHelper {
                 setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt())
             }
             for (col in columns) {
+                val active = col.sortable && col.key == sortKey
                 val tv = TextView(context).apply {
-                    text = col.title
+                    // 2026-11-08：可排序列显示 ▲/▼ 指示，点击切换 递增 → 递减 → 取消
+                    text = when {
+                        !col.sortable -> col.title
+                        active -> col.title + if (sortAsc) " ▲" else " ▼"
+                        else -> col.title + " ⇅"
+                    }
                     textSize = 10f
-                    setTextColor(Color.parseColor("#888888"))
+                    setTextColor(Color.parseColor(if (active) "#1565C0" else "#888888"))
                     setTypeface(null, Typeface.BOLD)
                     maxLines = 1
                     gravity = col.gravity
@@ -152,6 +197,11 @@ object StockTableHelper {
                 if (col.key == "delete" && onClearAll != null) {
                     tv.setTextColor(Color.parseColor("#E53935"))
                     tv.setOnClickListener { onClearAll() }
+                }
+                if (col.sortable && onSortClick != null) {
+                    tv.isClickable = true
+                    tv.setBackgroundColor(if (active) Color.parseColor("#DDE7F5") else Color.TRANSPARENT)
+                    tv.setOnClickListener { onSortClick(col.key) }
                 }
                 row.addView(tv)
             }
@@ -248,10 +298,14 @@ object StockTableHelper {
                             orientation = LinearLayout.HORIZONTAL
                             gravity = Gravity.CENTER_VERTICAL
                         }
+                        // 2026-12-08：异动票名称黄色 + ❗（与埋伏页/PC 推送表同口径）
+                        val _ab = com.chin.stockanalysis.strategy.data.AbnormalFlag.isAbnormal(item.code)
                         nameRow.addView(TextView(context).apply {
-                            text = item.name.take(8)
+                            text = item.name.take(8) + if (_ab) "❗" else ""
                             textSize = col.fontSize
-                            setTextColor(Color.parseColor(col.colorHex))
+                            setTextColor(
+                                if (_ab) com.chin.stockanalysis.strategy.data.AbnormalFlag.COLOR_AMBER
+                                else Color.parseColor(col.colorHex))
                             setTypeface(null, Typeface.BOLD)
                             maxLines = 1
                             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -342,6 +396,24 @@ object StockTableHelper {
                         text = amountText
                         textSize = col.fontSize
                         setTextColor(priceColor)
+                        gravity = col.gravity
+                        layoutParams = LinearLayout.LayoutParams(widthPx, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    }
+                }
+
+                // ── ATR%（ATR14 / 现价，做T 振幅尺度） ──
+                "atr" -> {
+                    TextView(context).apply {
+                        text = if (item.atrPct > 0) String.format("%.1f%%", item.atrPct) else "-"
+                        textSize = col.fontSize
+                        setTextColor(Color.parseColor(
+                            when {
+                                item.atrPct >= 5.0 -> "#C62828"   // 振幅大，适合做T
+                                item.atrPct >= 3.0 -> "#EF6C00"
+                                item.atrPct > 0 -> "#666666"
+                                else -> "#AAAAAA"
+                            }
+                        ))
                         gravity = col.gravity
                         layoutParams = LinearLayout.LayoutParams(widthPx, LinearLayout.LayoutParams.WRAP_CONTENT)
                     }
@@ -519,10 +591,13 @@ object StockTableHelper {
     fun createDynamicHeaderRow(
         context: Context,
         columns: List<ColumnDef>,
-        onClearAll: (() -> Unit)? = null
+        onClearAll: (() -> Unit)? = null,
+        sortKey: String = "",
+        sortAsc: Boolean = true,
+        onSortClick: ((String) -> Unit)? = null
     ): HorizontalScrollView {
         val table = DynamicStockTable(context).apply { setColumns(columns) }
-        val headerRow = table.createHeaderRow(onClearAll)
+        val headerRow = table.createHeaderRow(onClearAll, sortKey, sortAsc, onSortClick)
         return wrapInScrollView(context, headerRow)
     }
 
@@ -567,13 +642,16 @@ object StockTableHelper {
         items: List<StockDisplayItem>,
         onClearAll: (() -> Unit)? = null,
         onItemClick: ((StockDisplayItem) -> Unit)? = null,
-        onDelete: ((StockDisplayItem) -> Unit)? = null
+        onDelete: ((StockDisplayItem) -> Unit)? = null,
+        sortKey: String = "",
+        sortAsc: Boolean = true,
+        onSortClick: ((String) -> Unit)? = null
     ): HorizontalScrollView {
         val table = DynamicStockTable(context).apply { setColumns(columns) }
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
-        container.addView(table.createHeaderRow(onClearAll))
+        container.addView(table.createHeaderRow(onClearAll, sortKey, sortAsc, onSortClick))
         for ((index, item) in items.withIndex()) {
             container.addView(table.createDataRow(item, isLast = index == items.lastIndex, onItemClick, onDelete))
         }

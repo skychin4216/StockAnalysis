@@ -1,0 +1,512 @@
+# -*- coding: utf-8 -*-
+"""短线分批兑现 + 浮动止盈 + 硬止损（2026-12-07 用户口径，真正执行层）。
+
+## 规则（用户原话）
+「到 +1% 没卖、跌 3% 没止损」是收益被吃掉的主因 → 对短线持仓：
+  1. 浮盈 ≥ +1%  → 卖 1/3
+  2. 浮盈 ≥ +3%  → 再卖 1/3
+  3. 浮亏 ≤ -3%  → 清仓（硬止损）
+  4. 已卖过之后，自持有期高点回撤 ≥ 1.5% → 清剩余
+豁免：龙头（`LEADER_L3`）与锁仓个股（`note` 含「锁仓/核心」或 `core=True`）不动。
+防误卖（2026-12-08，`T_EXIT_GUARD=report|on|off`，默认 report）：命中「强趋势(MA20 多头排列且站上 MA60)/
+龙头代理(近10日涨停或近20日涨幅>15%且贴60日高)」时**不做分档兑现**，改为浮盈≥5% 才启动 3% 回撤清，
+硬止损 -3% 保留。依据 `smalltools/bt/t_exit_guard_bt.py` 两窗口 A/B（见手册 §156）。
+
+出场模式（2026-12-08，`T_EXIT_MODE=hold5|partial|off`，默认 hold5，见手册 §156.1）：
+  hold5   = 持满 5 个交易日到点清仓 + -6% 灾难止损（两窗口 PF 1.25/1.57，优于分档的 0.98/1.21）
+  partial = 旧规则（+1%/+3% 分档 + -3% 止损 + 1.5% 回撤），保留作对照
+ETF/LOF/可转债（代码 5/1/9 开头）一律跳过：不做短T分档与止损，趋势持有。
+
+## 状态
+复用 `_holdings.json` 的 `wave_sold_ratio`（0 / 0.333 / 0.667）与 `wave_peak`，
+`qmt_live.merge_into_view` 会保留这两个字段，所以 QMT 回写持仓时不会把状态抹掉。
+qty 不在本地改动——卖出成交后由 QMT `positions_export` 回写。
+
+## 用法
+  python smalltools/live/short_t_exit.py                 # 只算计划（dry，不下单）
+  python smalltools/live/short_t_exit.py --apply         # 走 trade_gateway（默认 dry_run）
+  python smalltools/live/short_t_exit.py --apply --live  # TRADE_LIVE=1 才真正卖出
+"""
+from __future__ import print_function
+
+import json
+import os
+import re
+import sys
+import time
+
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(TOOLS)
+sys.path.insert(0, TOOLS)
+
+HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+try:
+    from core.trading.instrument import to_secid as _to_secid
+except Exception:  # noqa: BLE001
+    _to_secid = None
+
+
+def _secid_of(c6, given=""):
+    if given:
+        return given
+    if _to_secid:
+        try:
+            return _to_secid(c6)
+        except Exception:  # noqa: BLE001
+            pass
+    return ("sh" if c6[0] in "569" else "sz") + c6
+PLAN = os.path.join(ROOT, "data", "_short_t_plan.json")
+
+TAKE1 = 0.01      # 第一档兑现
+TAKE2 = 0.03      # 第二档兑现
+STOP = -0.03      # 硬止损
+TRAIL = 0.015     # 自高点回撤清剩余
+STEP = 1.0 / 3.0
+# 2026-12-08 「防误卖」豁免（回测见 smalltools/bt/t_exit_guard_bt.py）
+#   命中「强趋势 / 龙头代理」时不分档兑现，改为浮盈≥GUARD_ACT 才启动 GUARD_TRAIL 回撤清。
+#   两窗口（2024-11~2026-12 与 2022-10~2024-11）一致正增量，命中率 8~12%。
+GUARD_ACT = 0.05
+GUARD_TRAIL = 0.03
+
+
+def _guard_mode():
+    """T_EXIT_GUARD：report=只标注（默认，不动实际卖出）/ on=真正豁免 / off=关。"""
+    return str(os.environ.get("T_EXIT_GUARD", "report")).strip().lower()
+
+
+def _exit_mode():
+    """T_EXIT_MODE：hold5=持满 5 交易日到点卖 + -6% 灾难止损（2026-12-08 回测最优，默认）/
+    partial=旧的 +1%/+3% 分档 + -3% 止损 + 1.5% 回撤 / off=只算不动。
+
+    依据 smalltools/bt/t_exit_guard_bt.py 两窗口 A/B（见手册 §156）：
+    分档臂 -0.020%/PF0.98，「持有到 5 日」+0.627%/PF1.25，「持有到 10 日」+0.676%/PF1.19。
+    """
+    return str(os.environ.get("T_EXIT_MODE", "hold5")).strip().lower()
+
+
+HOLD_STOP = -0.06      # hold 模式只保留灾难止损（-3% 会把正常波动打掉）
+
+
+SHADOW = os.path.join(ROOT, "data", "_records", "_short_t_shadow.jsonl")
+
+
+def _shadow_append(rows):
+    """双轨决策台账：hold5 与 partial 对同一持仓的决策并排落盘（模拟期比优劣用）。
+
+    只追加、不去重；每 10 分钟一轮时同一天会有多行，`--shadow` 用「每个代码每天最后一行」。
+    """
+    if not rows:
+        return
+    try:
+        os.makedirs(os.path.dirname(SHADOW), exist_ok=True)
+        with open(SHADOW, "a", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _sim_breaks(snaps, start_idx, mode, target=5):
+    """从 start_idx 起按日收盘模拟一条臂 → (ret, days, kind)。
+
+    与实盘同规则（daily close 近似）：
+      hold5    ：-6% 灾难止损；持满 target 日收盘卖
+      partial  ：+1% 卖⅓ → +3% 再卖⅓ → -3% 清 → 卖过之后自高点回撤 1.5% 清
+    """
+    c = [float(x["close"]) for x in snaps]
+    if start_idx >= len(c) or c[start_idx] <= 0:
+        return None
+    cost = c[start_idx]
+    last = min(len(c) - 1, start_idx + max(10, target))
+    if mode == "hold5":
+        stop = cost * (1 + HOLD_STOP)
+        for k in range(start_idx, last + 1):
+            if c[k] <= stop:
+                return (c[k] / cost - 1, k - start_idx, "stop")
+            if k - start_idx >= target:
+                return (c[k] / cost - 1, k - start_idx, "expire")
+        return (c[last] / cost - 1, last - start_idx, "open")
+    # partial
+    stage, left, realized = 0, 1.0, 0.0
+    peak = cost
+    for k in range(start_idx, last + 1):
+        px = c[k]
+        chg = px / cost - 1
+        if chg <= STOP:
+            realized += left * px
+            return (realized / cost - 1, k - start_idx, "stop")
+        peak = max(peak, px)
+        if stage >= 1 and peak and px / peak - 1 <= -TRAIL:
+            realized += left * px
+            return (realized / cost - 1, k - start_idx, "trail")
+        if chg >= TAKE2 and stage < 2:
+            realized += left * STEP * px
+            left -= left * STEP
+            stage = 2
+        elif chg >= TAKE1 and stage < 1:
+            realized += left * STEP * px
+            left -= left * STEP
+            stage = 1
+    realized += left * c[last]
+    return (realized / cost - 1, last - start_idx, "open")
+
+
+def shadow_report(days=10, log=print):
+    """模拟期对比：hold5 vs partial 在同一持仓上的纸面收益（用本地日K复算）。"""
+    if not os.path.isfile(SHADOW):
+        log("暂无影子台账（%s）；先让守护跑几轮" % SHADOW)
+        return {}
+    rows = []
+    for ln in open(SHADOW, encoding="utf-8"):
+        ln = ln.strip()
+        if ln:
+            try:
+                rows.append(json.loads(ln))
+            except ValueError:
+                pass
+    # 每个代码取最早一次观察作为起点（cost 不变）
+    first = {}
+    for r in rows:
+        c = r.get("code")
+        if c and c not in first:
+            first[c] = r
+    try:
+        from kline.kline_store import load_store
+        store = load_store() or {}
+    except Exception:  # noqa: BLE001
+        store = {}
+    out = {"n": 0, "hold5": [], "partial": []}
+    for code, r in first.items():
+        sec = _secid_of(code)
+        snaps = [x for x in ((store.get(sec) or {}).get("snaps") or [])
+                 if float(x.get("close") or 0) > 0]
+        if len(snaps) < 20:
+            continue
+        # 起点 = 台账里该代码最早出现日（按日期匹配）
+        d0 = str(r.get("ts") or "")[:10]
+        idx = None
+        for i, x in enumerate(snaps):
+            if str(x.get("date")) >= d0:
+                idx = i
+                break
+        if idx is None or idx >= len(snaps) - 1:
+            continue
+        h = _sim_breaks(snaps, idx, "hold5", 5)
+        p = _sim_breaks(snaps, idx, "partial", 5)
+        if not h or not p:
+            continue
+        out["n"] += 1
+        out["hold5"].append(h[0])
+        out["partial"].append(p[0])
+    for k in ("hold5", "partial"):
+        v = out[k]
+        if v:
+            out[k + "_avg"] = round(sum(v) / len(v) * 100, 3)
+            out[k + "_win"] = round(len([x for x in v if x > 0]) / len(v) * 100, 1)
+            out.pop(k)
+    log("=== 短T双轨模拟对比（n=%d，按本地日K复算，均持<=%d日）===" % (out.get("n", 0), days))
+    if out.get("hold5_avg") is not None:
+        log("  hold5   : 均值 %+.3f%%  胜率 %.1f%%" % (out["hold5_avg"], out["hold5_win"]))
+        log("  partial : 均值 %+.3f%%  胜率 %.1f%%" % (out["partial_avg"], out["partial_win"]))
+        log("  结论：%s" % ("hold5 更好" if out["hold5_avg"] > out["partial_avg"] else "partial 更好"))
+    return out
+
+
+def _entered_days(note, entered):
+    """持有交易日数（优先显式 entered_date，其次 note 里的日期）。"""
+    d1 = entered or ''
+    if not d1:
+        m = re.search(r'(\d{4})-(\d{2})-(\d{2})', str(note or ''))
+        if m:
+            d1 = m.group(0)
+    if not d1:
+        return None
+    try:
+        from holding import holdings_mgmt as _HM
+        return int(_HM._trading_days_between(str(d1), time.strftime('%Y-%m-%d')))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def decide_hold(px, cost, days, target, guard=False):
+    """持满 N 交易日到点卖 + 灾难止损（hold5 模式）。days/target 缺省时退回分档。"""
+    if not px or not cost:
+        return "HOLD", 0.0, "缺价或缺成本"
+    chg = px / cost - 1
+    if chg <= HOLD_STOP:
+        return "SELL_ALL", 1.0, "灾难止损 %.1f%%≤%.0f%%" % (chg * 100, HOLD_STOP * 100)
+    if days is not None and target and days >= target:
+        return "SELL_ALL", 1.0, "持满%d日到期(第%d日, %+.2f%%)" % (target, days, chg * 100)
+    tag = "豁免仓→目标%d日" % target if guard else ""
+    return "HOLD", 0.0, "持有第%s日/%s日 %+.2f%% %s" % (
+        "?" if days is None else days, target or "?", chg * 100, tag)
+
+
+def _load(p, default):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _dump(p, obj):
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, p)
+
+
+def _locked(h):
+    note = str(h.get("note") or "")
+    return bool(h.get("core")) or ("锁仓" in note) or ("核心" in note)
+
+
+def _stage(h):
+    try:
+        r = float(h.get("wave_sold_ratio") or 0)
+    except (TypeError, ValueError):
+        r = 0.0
+    if r >= 0.6:
+        return 2
+    if r >= 0.3:
+        return 1
+    return 0
+
+
+def _price_map(secids):
+    try:
+        from market.rt_quote import rt_quote
+        q = rt_quote(list(secids)) or {}
+        return {k: float(v.get("price") or 0) for k, v in q.items()
+                if isinstance(v, dict) and float(v.get("price") or 0) > 0}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _last_close(secids):
+    """实时接口不可用（深夜/断网）时回落 K 线最后一根收盘，并标注来源。"""
+    try:
+        from kline.kline_store import load_store
+        st = load_store() or {}
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for s in secids:
+        snaps = [x for x in ((st.get(s) or {}).get("snaps") or [])
+                 if isinstance(x, dict) and float(x.get("close") or 0) > 0]
+        if snaps:
+            out[s] = float(snaps[-1]["close"])
+    return out
+
+
+def decide(px, cost, stage, peak, guard=False):
+    """→ (action, ratio, why)。action ∈ HOLD / SELL_PARTIAL / SELL_ALL。
+
+    guard=True（防误卖豁免）：不做 +1%/+3% 分档，改成浮盈≥5% 后 3% 回撤清；
+    硬止损 -3% 一律保留（豁免 ≠ 不设止损）。
+    """
+    if not px or not cost:
+        return "HOLD", 0.0, "缺价或缺成本"
+    chg = px / cost - 1
+    if chg <= STOP:
+        return "SELL_ALL", 1.0, "硬止损 %.1f%%≤%.1f%%" % (chg * 100, STOP * 100)
+    if guard:
+        if chg >= GUARD_ACT and peak and px / peak - 1 <= -GUARD_TRAIL:
+            return "SELL_ALL", 1.0, "回撤 %.2f%%≥%.1f%%（豁免仓）" % (
+                (px / peak - 1) * 100, GUARD_TRAIL * 100)
+        return "HOLD", 0.0, "豁免卖(强趋势/龙头) 持有 %.2f%%" % (chg * 100)
+    if stage >= 1 and peak and px / peak - 1 <= -TRAIL:
+        return "SELL_ALL", 1.0, "回撤 %.2f%%≥%.1f%%" % ((px / peak - 1) * 100, TRAIL * 100)
+    if chg >= TAKE2 and stage < 2:
+        return "SELL_PARTIAL", STEP, "第二档兑现 %.2f%%≥%.0f%%" % (chg * 100, TAKE2 * 100)
+    if chg >= TAKE1 and stage < 1:
+        return "SELL_PARTIAL", STEP, "第一档兑现 %.2f%%≥%.0f%%" % (chg * 100, TAKE1 * 100)
+    return "HOLD", 0.0, "持有 %.2f%%" % (chg * 100)
+
+
+def _ma(vals, n):
+    return (sum(vals[-n:]) / float(n)) if len(vals) >= n else None
+
+
+def guard_of(store, secid, px):
+    """防误卖判据（与 smalltools/bt/t_exit_guard_bt.py 同式，因果）：
+
+    - trend_up：收盘>MA20 且 MA20>MA60 且 MA20 高于 5 日前
+    - leader  ：近10日曾涨停，或近20日涨幅>15% 且距 60 日高 ≤5%
+    """
+    snaps = [s for s in ((store.get(secid) or {}).get("snaps") or [])
+             if float(s.get("close") or 0) > 0]
+    if len(snaps) < 65:
+        return {"hit": False, "tag": "", "why": "K线不足"}
+    closes = [float(s["close"]) for s in snaps]
+    highs = [float(s.get("high") or s["close"]) for s in snaps]
+    if px and px > 0:
+        closes = closes + [float(px)]      # 盘中现价视为今日收盘
+        highs = highs + [max(highs[-1], float(px))]
+    ma20, ma60 = _ma(closes, 20), _ma(closes, 60)
+    ma20_prev = _ma(closes[:-5], 20) if len(closes) > 25 else None
+    trend = bool(ma20 and ma60 and ma20_prev and closes[-1] > ma20 > ma60 > ma20_prev)
+    lim = any(closes[i - 1] > 0 and closes[i] / closes[i - 1] - 1 >= 0.095
+              for i in range(max(1, len(closes) - 10), len(closes)))
+    ret20 = (closes[-1] / closes[-21] - 1) if len(closes) > 21 else 0.0
+    hi60 = max(highs[-60:]) if highs else 0.0
+    pos60 = (closes[-1] / hi60 - 1) if hi60 else 0.0
+    leader = bool(lim or (ret20 > 0.15 and pos60 >= -0.05))
+    tags = []
+    if trend:
+        tags.append("强趋势")
+    if leader:
+        tags.append("龙头")
+    return {"hit": bool(trend or leader), "tag": "+".join(tags),
+            "why": "MA20多头排列MA60上方" if trend else ("近10日涨停/20日强于15%贴60日高" if leader else "")}
+
+
+def _is_etf(c6):
+    """ETF/LOF/基金/债券：用户口径「ETF 不做超短线」→ 不做分档兑现/短T止损，趋势持有。
+
+    2026-12-08 用户原话：「科创半导体ETF华夏，我感觉没有必要卖出，因为 ETF 我们不是做超短线的，
+    我感觉趋势还在」。A 股 ETF 代码：sh 51x/56x/58x/588、sz 15x/16x/18x；可转债 11x/12x。
+    """
+    if len(c6) != 6:
+        return True
+    return c6[0] in ("5", "1", "9")
+
+
+def run(apply=False, live=False, log=print):
+    holds = _load(HOLDINGS, [])
+    if not isinstance(holds, list):
+        holds = []
+    secids, costs = [], {}
+    for h in holds:
+        c6 = str(h.get("code") or "")[-6:]
+        if len(c6) != 6:
+            continue
+        secids.append(_secid_of(c6, h.get("secid") or ""))
+    quotes = _price_map(secids)
+    px_src = "rt"
+    if not quotes:
+        quotes = _last_close(secids)
+        px_src = "last_close"
+    plan, dirty, shadow = [], False, []
+    gmode = _guard_mode()
+    emode = _exit_mode()
+    store = {}
+    if gmode != "off":
+        try:
+            from kline.kline_store import load_store
+            store = load_store() or {}
+        except Exception:  # noqa: BLE001
+            store = {}
+    for h in holds:
+        c6 = str(h.get("code") or "")[-6:]
+        if len(c6) != 6:
+            continue
+        if _locked(h):
+            continue
+        sec = _secid_of(c6, h.get("secid") or "")
+        px = quotes.get(sec) or 0.0
+        cost = float(h.get("cost") or h.get("avg") or 0)
+        if _is_etf(c6):
+            # ETF 不做超短：不执行分档兑现、不触发短T止损，只记录（趋势持有）
+            plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                         "action": "SKIP_ETF", "sell_ratio": 0.0, "sell_qty": 0,
+                         "guard": "", "guard_mode": _guard_mode(),
+                         "why": "ETF 趋势持有（不做短T分档/止损）"})
+            continue
+        if px <= 0 or cost <= 0:
+            plan.append({"code": c6, "name": h.get("name"), "action": "HOLD",
+                         "why": "缺实时价" if px <= 0 else "成本缺失"})
+            continue
+        stage = _stage(h)
+        peak = float(h.get("wave_peak") or 0) or px
+        new_peak = max(peak, px)
+        if new_peak != peak:
+            h["wave_peak"] = new_peak
+            dirty = True
+        if emode == "hold5" and not (h.get("entered_date") or _entered_days(h.get("note"), "")):
+            # 入场日缺失（QMT positions_export 不带开仓日）→ 以首次见到该持仓的日期起算，
+            # 写回 _holdings.json，之后每轮都按真实持有交易日推进。
+            h["entered_date"] = time.strftime("%Y-%m-%d")
+            dirty = True
+        g = guard_of(store, sec, px) if (gmode != "off" and store) else {"hit": False, "tag": ""}
+        use_guard = bool(g.get("hit")) and gmode == "on"
+        _days = _entered_days(h.get("note"), h.get("entered_date"))
+        _target = 10 if use_guard else 5
+        _act_h, _why_h = ("", "")
+        if _days is not None:
+            _act_h, _r_h, _why_h = decide_hold(px, cost, _days, _target, guard=use_guard)
+        _act_p, _r_p, _why_p = decide(px, cost, stage, new_peak, guard=use_guard)
+        if emode == "hold5":
+            if _days is None:                       # 没有入场日 → 退回分档，避免永不卖出
+                act, ratio, why = _act_p, _r_p, _why_p
+            else:
+                act, ratio, why = _act_h, _r_h, _why_h
+        else:
+            act, ratio, why = _act_p, _r_p, _why_p
+        # 模拟期双轨记录：同一只持仓同时算 hold5 与 partial 的决策，落影子台账供事后比优劣
+        shadow.append({"code": c6, "name": h.get("name"), "px": px, "cost": cost,
+                       "days": _days, "guard": g.get("tag") if g.get("hit") else "",
+                       "hold5": _act_h or "NA", "hold5_why": _why_h,
+                       "partial": _act_p, "partial_why": _why_p,
+                       "used": emode, "ts": time.strftime("%Y-%m-%d %H:%M:%S")})
+        qty = int(h.get("qty") or 0)
+        plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                     "qty": qty, "stage": stage, "action": act,
+                     "sell_ratio": round(ratio, 3),
+                     "sell_qty": (int(qty * ratio // 100) * 100 if act != "HOLD" else 0),
+                     "guard": g.get("tag") if g.get("hit") else "",
+                     "guard_mode": gmode, "exit_mode": emode,
+                     "why": why})
+        if act != "HOLD":
+            new_stage = 2 if act == "SELL_ALL" else stage + 1
+            h["wave_sold_ratio"] = min(1.0, round((2 if new_stage >= 2 else new_stage) * STEP, 3))
+            if act == "SELL_ALL":
+                h["wave_sold_ratio"] = 1.0
+            dirty = True
+    _shadow_append(shadow)
+    _dump(PLAN, {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "price_src": px_src,
+                 "guard_mode": gmode,
+                 "rules": {"take1": TAKE1, "take2": TAKE2, "stop": STOP, "trail": TRAIL,
+                           "guard_act": GUARD_ACT, "guard_trail": GUARD_TRAIL},
+                 "rows": plan})
+    log("=== 短T出场计划（%s，价格源=%s，模式=%s，防误卖=%s）===" % (
+        time.strftime("%H:%M:%S"), px_src, emode, gmode))
+    for r in plan:
+        tail = ("  🐲%s%s" % (r["guard"], "" if r.get("guard_mode") == "on" else "(report)")
+                ) if r.get("guard") else ""
+        log("  %-8s %-6s %s%s%s" % (r["code"], r.get("name") or "",
+                                    r["action"], (" " + r["why"]) if r.get("why") else "", tail))
+    todo = [r for r in plan if r["action"] != "HOLD" and r.get("sell_qty", 0) > 0]
+    if not todo:
+        log("  无触发；仅更新 wave_peak")
+    if dirty:
+        _dump(HOLDINGS, holds)
+    if not apply:
+        log("  DRY：计划已写 %s，未下单（加 --apply 才走网关）" % PLAN)
+        return plan
+    if todo:
+        try:
+            from trade.trade_gateway import Order, build as build_gateway
+            gw = build_gateway("qmt", dry_run=not live)
+            orders = [Order("sh" + r["code"] if r["code"][0] in "69" else "sz" + r["code"],
+                            "sell", r["sell_qty"], r["price"],
+                            reason="短T出场:" + r["why"][:20]) for r in todo]
+            gw.place(orders, reason="短T分批兑现/止损")
+            log("  已提交 %d 笔卖出（live=%s）" % (len(orders), live))
+        except Exception as e:  # noqa: BLE001
+            log("  下单失败：%s" % str(e)[:160])
+    return plan
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description="短线分批兑现+浮动止盈+硬止损")
+    ap.add_argument("--apply", action="store_true", help="走 trade_gateway 下单")
+    ap.add_argument("--live", action="store_true", help="TRADE_LIVE=1 时真实卖出")
+    ap.add_argument("--shadow", action="store_true", help="只看 hold5 vs partial 双轨模拟对比")
+    a = ap.parse_args()
+    if a.shadow:
+        shadow_report()
+    else:
+        run(apply=a.apply, live=a.live)

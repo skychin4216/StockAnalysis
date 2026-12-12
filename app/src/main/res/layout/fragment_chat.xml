@@ -68,79 +68,14 @@
                 android:textSize="10sp" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/btnMenu"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:contentDescription="更多"
-            android:padding="6dp"
-            android:src="@android:drawable/ic_menu_more"
-            app:tint="#666666" />
+        <!-- 2026-11-07 用户口径：右上角「更多」下拉菜单已删除，
+             修改标题 / 清空对话 并入左侧 btnDrawer 两条杠菜单。 -->
     </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="0.5dp"
         android:background="#EEEEEE" />
-
-    <!-- ── 热门板块提示卡片 (顶部左上角) ── -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="8dp"
-        android:visibility="gone"
-        android:id="@+id/frameHotSectors"
-        android:elevation="4dp">
-
-        <LinearLayout
-            android:id="@+id/layoutHotSectors"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_hot_sector_card"
-            android:orientation="vertical"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="6dp">
-
-            <!-- 標題行: 左邊標題 + 右邊關閉按鈕 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/tvHotSectorsTitle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="🔥 今日热门"
-                    android:textColor="#333333"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/btnCloseHotSectors"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:gravity="center"
-                    android:text="✕"
-                    android:textColor="#999999"
-                    android:textSize="12sp"
-                    android:background="?android:attr/selectableItemBackgroundBorderless" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvHotSectors"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="15"
-                android:minHeight="120dp"
-                android:textColor="#666666"
-                android:textSize="11sp"
-                android:lineSpacingExtra="2dp" />
-        </LinearLayout>
-    </FrameLayout>
 
     <!-- ── 消息列表 ── -->
     <androidx.recyclerview.widget.RecyclerView
@@ -194,19 +129,7 @@
                 android:layout_height="26dp"
                 android:gravity="center"
                 android:paddingHorizontal="10dp"
-                android:text="🔍 深度"
-                android:textSize="11sp"
-                android:textColor="#666666"
-                android:background="@drawable/bg_mode_inactive"
-                android:layout_marginEnd="6dp" />
-
-            <TextView
-                android:id="@+id/btnModeExpert"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:gravity="center"
-                android:paddingHorizontal="10dp"
-                android:text="🧠 专家"
+                android:text="🧠 深度"
                 android:textSize="11sp"
                 android:textColor="#666666"
                 android:background="@drawable/bg_mode_inactive"
@@ -226,9 +149,43 @@
                 android:background="@drawable/bg_mode_inactive"
                 android:layout_marginEnd="6dp" />
 
+            <!-- 2026-11-05：🧠 记忆体 —— 输入 板块/个股/方向 落本地记忆库，
+                 由 StockAIPromptBuilder 自动拼进 system prompt，作为 AI 分析的前置上下文 -->
+            <TextView
+                android:id="@+id/btnMemory"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_mode_inactive"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:text="🧠 记忆体"
+                android:textColor="#666666"
+                android:textSize="11sp" />
+
             <!-- 2026-09-26：删除「📡 远程」按钮 —— 底栏已有独立「远程」Tab，
                  对话页再放一个是重复入口（用户要求）。 -->
         </LinearLayout>
+
+        <!-- 2026-11-06：本地 FuzzySearch 股票联想条。
+             输入「长电 / xw / 60018 / 煤碳」时按相关度给候选，点击把代码带进输入框，
+             不自动发送（避免误触直接跑深度分析）。只在有高相关候选时显示。 -->
+        <HorizontalScrollView
+            android:id="@+id/hsvStockSuggest"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_marginStart="10dp"
+            android:paddingBottom="3dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/llStockSuggest"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <!-- 输入行：⚡ | 输入框 | 🎤 | +/↑ -->
         <LinearLayout

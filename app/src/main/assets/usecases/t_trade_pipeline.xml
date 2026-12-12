@@ -4,6 +4,12 @@
 
   核心: 日K读机构意图 + 外盘情绪 + 板块实时新闻 + 龙头状态
 
+  调用链（**不是孤儿节点**，2026-10-07 澄清，详见 docs/topology/做T系统.md 第 0 节）:
+    APK: AppBackgroundRunner.monitorTTradeOpportunities（开机 + 每 5 分钟）
+         → UseCaseLoader.run("t_trade") → t_trade_usecase.xml → 本文件
+    PC : smalltools/_t_trade_usecase.py（守护 15:20 复盘 / 盘中选股轮 / 非交易日 20:00）
+         → UseCaseRunner("t_trade") → 本文件（与 APK 同一份 XML）
+
   共 13 个 Node（7 复用 + 5 新建 + 1 龙头分析）:
     Layer 0 (并行): bg_manager[复用], adaptive_params[复用], t_trade_import[新]
     Layer 1 (并行): t_holdings_load[新], market_context[复用], zipline_factor[复用], leader_analysis[新]
@@ -41,27 +47,107 @@
 
   <Links>
     <!-- Layer 0 → 1 -->
-    <Link source="t_import" target="t_hold" />
-    <Link source="t_adaptive" target="t_mctx" />
-    <Link source="t_import" target="t_zf" />
-    <Link source="t_import" target="t_leader" />
+    <Link>
+      <SourceNodeId>t_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_hold</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_adaptive</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_mctx</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_zf</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_import</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_leader</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
 
     <!-- Layer 1 → 2: 三大核心分析 -->
-    <Link source="t_hold" target="t_inst" />
-    <Link source="t_zf" target="t_inst" />
-    <Link source="t_hold" target="t_kline" />
-    <Link source="t_mctx" target="t_news" />
-    <Link source="t_mctx" target="t_nguard" />
+    <Link>
+      <SourceNodeId>t_hold</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_inst</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_zf</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_inst</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_hold</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_kline</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_mctx</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_news</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_mctx</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_nguard</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
 
     <!-- Layer 2 → 3: 信号合成（聚合所有上游） -->
-    <Link source="t_inst" target="t_synth" />
-    <Link source="t_kline" target="t_synth" />
-    <Link source="t_news" target="t_synth" />
-    <Link source="t_nguard" target="t_synth" />
-    <Link source="t_adaptive" target="t_synth" />
-    <Link source="t_hold" target="t_synth" />
+    <Link>
+      <SourceNodeId>t_inst</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_kline</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_news</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_nguard</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_adaptive</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
+    <Link>
+      <SourceNodeId>t_hold</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_synth</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
 
     <!-- Layer 3 → 4: 保存 -->
-    <Link source="t_synth" target="t_save" />
+    <Link>
+      <SourceNodeId>t_synth</SourceNodeId>
+      <SourcePortId>0</SourcePortId>
+      <TargetNodeId>t_save</TargetNodeId>
+      <TargetPortId>0</TargetPortId>
+    </Link>
   </Links>
 </DagPipeline>

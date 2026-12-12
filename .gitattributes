@@ -19,3 +19,20 @@ data/_pick_codes.json filter=git-crypt diff=git-crypt
 
 # ★ 刻意不加密、且永不入库：data/_holdings.json（个人实仓）
 #   它属于「真敏感」——即便加密也不应进公开仓库，保持 .gitignore 即可。
+
+# 2026-11-22：换行符归一化（防止 here-string 写入把 CRLF 转 LF 导致整文件 diff）
+*.py text eol=crlf
+*.kt text eol=lf
+*.xml text eol=lf
+*.md text eol=lf
+
+# ── 2026-12-04：加密文件必须按二进制处理 ────────────────────────────────
+# 原因：上面 `*.py text eol=crlf` / `*.jsonl` 等文本归一化会作用到密文，
+#       clean/smudge 之后 git 永远认为「有本地修改」→ 切分支/合并报
+#       「Your local changes ... would be overwritten」。
+# 规则：git-crypt 文件一律 -text -merge -diff（最后匹配者生效，故放文件末尾）。
+data/_trade_orders.jsonl -text -merge -diff filter=git-crypt diff=git-crypt
+data/_trade_orders.json -text -merge -diff filter=git-crypt diff=git-crypt
+data/_auto_positions.json -text -merge -diff filter=git-crypt diff=git-crypt
+data/_paper_account.json -text -merge -diff filter=git-crypt diff=git-crypt
+data/_pick_codes.json -text -merge -diff filter=git-crypt diff=git-crypt

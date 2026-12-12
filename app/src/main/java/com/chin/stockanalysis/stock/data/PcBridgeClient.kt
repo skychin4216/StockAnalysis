@@ -82,6 +82,7 @@ object PcBridgeClient {
             .put("task_type", taskType)
             .put("params", params)
             .put("requester", "apk")
+            .put("device_id", CosRelayClient.deviceId(ctx()))
         return cmd("task.submit", body).toString()
     }
 
@@ -162,6 +163,13 @@ object PcBridgeClient {
 
     /** 局部更新风控闸门（只传要改的键），返回更新后的完整配置。 */
     suspend fun guardSet(patch: JSONObject): String = cmd("guard.set", patch).toString()
+
+    // 2026-11-20：实盘三闸（手机远程页紧急停手，PC data/_live_trade_flags.json 单一事实源）
+    /** 读实盘三闸状态，返回 `{ok, gates:{TRADE_LIVE,sub:{...},effective:{...}}}`。 */
+    suspend fun gateGet(): String = cmd("gate.get").toString()
+
+    /** 写实盘闸（紧急停手传全 False），返回更新后的状态。 */
+    suspend fun gateSet(patch: JSONObject): String = cmd("gate.set", patch).toString()
 
     /** 拉取板块轮动清单，返回 JSON 文本；失败抛异常。 */
     suspend fun fetchRotation(): String = cmd("rotation.fetch").toString()

@@ -1,0 +1,61 @@
+{
+  "note": "排序策略ABC: 每日共振候选各选top1,对比前向5/10日; wave=下跌+折价+共振>=3; bonus=12; 2022起",
+  "bonus": 15.0,
+  "groups": {
+    "A_质量": {
+      "5d": {
+        "n": 1075,
+        "win_rate": 45.95,
+        "avg_ret": 0.206,
+        "median": -0.635,
+        "pl_ratio": 1.25,
+        "avg_clipped": -0.09
+      },
+      "10d": {
+        "n": 1075,
+        "win_rate": 45.95,
+        "avg_ret": 0.431,
+        "median": -0.973,
+        "pl_ratio": 1.3,
+        "avg_clipped": -0.061
+      }
+    },
+    "B_质量加wave": {
+      "5d": {
+        "n": 1075,
+        "win_rate": 47.16,
+        "avg_ret": 0.377,
+        "median": -0.444,
+        "pl_ratio": 1.27,
+        "avg_clipped": 0.101
+      },
+      "10d": {
+        "n": 1075,
+        "win_rate": 47.91,
+        "avg_ret": 0.577,
+        "median": -0.524,
+        "pl_ratio": 1.25,
+        "avg_clipped": 0.148
+      }
+    },
+    "C_wave优先": {
+      "5d": {
+        "n": 1075,
+        "win_rate": 45.3,
+        "avg_ret": 0.149,
+        "median": -0.691,
+        "pl_ratio": 1.27,
+        "avg_clipped": -0.095
+      },
+      "10d": {
+        "n": 1075,
+        "win_rate": 45.3,
+        "avg_ret": 0.079,
+        "median": -0.996,
+        "pl_ratio": 1.23,
+        "avg_clipped": -0.389
+      }
+    }
+  },
+  "days": 1075
+}

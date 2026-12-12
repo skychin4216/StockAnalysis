@@ -1,0 +1,39 @@
+{
+  "note": "共振买点下跌趋势过滤A/B; T+1开盘买/卖共振或10日到期; winsorize5/95; 2024起; MA30未额外限制",
+  "wave_allow_root": "_resonance_executor.py:227-237 wave_allow=True时下跌趋势+折价≥1.5%放行",
+  "variants": [
+    {
+      "mode": "all",
+      "n": 31976,
+      "down_trend_n": 14005,
+      "down_trend_pct": 43.8,
+      "win_rate": 46.06,
+      "avg_ret": 0.982,
+      "median_ret": -0.421,
+      "pl_ratio": 1.61,
+      "avg_ret_clipped": 0.654
+    },
+    {
+      "mode": "not_downtrend",
+      "n": 19447,
+      "down_trend_n": 0,
+      "down_trend_pct": 0.0,
+      "win_rate": 43.5,
+      "avg_ret": 0.894,
+      "median_ret": -0.667,
+      "pl_ratio": 1.77,
+      "avg_ret_clipped": 0.543
+    },
+    {
+      "mode": "uptrend_only",
+      "n": 13241,
+      "down_trend_n": 0,
+      "down_trend_pct": 0.0,
+      "win_rate": 43.88,
+      "avg_ret": 1.017,
+      "median_ret": -0.643,
+      "pl_ratio": 1.84,
+      "avg_ret_clipped": 0.596
+    }
+  ]
+}
