@@ -110,8 +110,37 @@ store = load_store_for(codes, bars=N)   # 缺票返回空，不回退
 3. **C 作为终态**：若将来确实要多进程高频全池访问，用 pyarrow/parquet 列式存储 + mmap，
    按 code 建索引，读端零解析。先做技术验证（A/B 内存与延迟），不要直接重写 400MB 格式。
 
-**当前纪律**：除非用户明确立项，禁止为了「共享内存」重写 kline_store 格式 ——
+**当前纪律**：除非用户明确立项，禁止为了「共享内存」重写整个 kline_store 格式 ——
 分片 + 申请-释放已把 exe 峰值从 1.68GB 压到 194MB，收益已拿到，重写风险不划算。
+
+### 3.4 QMT 实时回写与共享内存的正确切分（2026-12-13 补充）
+
+用户问「QMT 实时拉的数据能否更新到 kstore？取数和更新都访问同一块内存、不用重新打开」。
+实测数据量决定了**不该把整个 400MB 库放共享内存**，而应只共享「当日增量」：
+
+| 数据 | 实测大小 | 角色 | 适不适合共享内存 |
+|---|---|---|---|
+| `data/qmt_bridge/kline_export.json` | **0.4MB / 851 只** | QMT 每 10 秒导出的**当日增量**（WBO.py `_export_market_data`） | ✅ **适合**：小、高频、多进程都要读 |
+| `data/kline_store.json` | 395MB | 历史全库，15:25/启动才写一次 | ❌ 不适合：整份序列化/反序列化才是瓶颈，共享字节省不了解析 |
+| `data/qmt_bridge/qmt_kline_store.json` | 88MB | QMT 进程独占写的**另一份整库**（DATA_SOURCE=QMT 分流） | ❌ 首期排除：跨 QMT 内置 Python 运行时 |
+
+**现状的三个写端**（都要继续落盘持久化）：
+- `update_cache_inc._write_cache()`（15:25 + exe 启动保鲜，无缺口时不写）
+- `qmt_store_sync.sync()`（**每 10 分钟**，整份 `json.load`+`json.dump` 400MB，
+  `fcntl.flock` 在 Windows 上是死代码——`import fcntl` 失败被 `except` 吞掉 → 实际无锁）
+- `kline_store.save_store()`（维护脚本）
+- 三者都内联 `refresh_shards()` 同步分片。
+
+**Windows 互斥可用**：`ctypes.windll.kernel32.CreateMutexW(None, True, "Local\\name")` 实测 OK，
+可替代失效的 fcntl，解决多进程写冲突。
+
+**如果做「当日增量共享内存」**，正确边界：
+- 共享内存只放 `kline_export.json` 的 `{ts, bars}`（0.4MB）→ 各进程 attach 即读，不必每轮读盘；
+- 读取端 `qmt_data_source._bars_qmt()` 改为「先读共享内存，未命中再读文件」；
+- 写端仍是 QMT 进程写 `kline_export.json`（不跨运行时），由一个 bridge 进程负责把文件同步进共享内存；
+- **不要**让多个进程直接往共享内存写整库（撕裂读 + 持久化语义 + 孤儿句柄）。
+
+「整库共享内存 + 原地更新」在 Windows/CPython 下风险过高，不在首期范围。
 
 ## 4. 与其它 skill 的关系
 - exe UI 实机验证：`exe-uia-selftest` skill。
