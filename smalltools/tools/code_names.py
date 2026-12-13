@@ -9,7 +9,7 @@ exe「技术扫描 → 扫描股票池」的数据来自 `AutoQuant/data/cache/*
 本脚本从 kline_store 抽一份 `{secid: name}` 的小表（~30KB），exe / APK 侧都按这个读。
 
 ## 用法
-  python smalltools/tools/code_names.py                  # 重建 data/_code_names.json
+  python smalltools/tools/code_names.py                  # 重建 data/code_names.json
   python smalltools/tools/code_names.py --out X.json     # 指定输出
 """
 from __future__ import print_function
@@ -27,7 +27,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-DEFAULT_OUT = os.path.join(_ROOT, "data", "_code_names.json")
+DEFAULT_OUT = os.path.join(_ROOT, "data", "code_names.json")
 
 
 def build(out=DEFAULT_OUT, store_path=None):

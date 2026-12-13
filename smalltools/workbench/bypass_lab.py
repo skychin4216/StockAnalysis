@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """选股胜率归因实验（2026-09-19 用户需求：成功率仅 ~32%，立刻优化）。
 
-思路：不重跑历史 DAG（太慢），而是对**已入选台账**（_pick_ledger.jsonl）按可历史复现的
+思路：不重跑历史 DAG（太慢），而是对**已入选台账**（pick_ledger.jsonl）按可历史复现的
 维度分组，算 T+1/T+3/T+5 胜率与均值 → 找出显著拖累胜率的分组 → 据此决定
 「bypass 哪些 node / 加哪道闸」，并模拟「剔除该分组后」的胜率改善。
 
@@ -29,7 +29,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "assets", "usecases"))
 
-LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 
 
 def _load_ledger(days):

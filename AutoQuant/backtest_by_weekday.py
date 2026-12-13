@@ -67,7 +67,7 @@ def _fetch_signals(data, days, periods, use_macro, use_cache=True):
     return picks
 
 
-def _stats(trades):
+def stats_archive(trades):
     if not trades:
         return {"n": 0, "win_rate": 0.0, "avg": 0.0, "median": 0.0,
                 "total": 0.0, "excess": 0.0}
@@ -142,11 +142,11 @@ def main():
     print("%-4s %6s %8s %8s %8s %10s %10s" % ("星期", "笔数", "胜率%", "平均%", "中位%", "累计%", "超额%"))
     total_by_wd = group_by_weekday(all_trades)
     for wd in range(5):  # 周一~周五
-        s = _stats(total_by_wd[wd])
+        s = stats_archive(total_by_wd[wd])
         print("%-4s %6d %7.1f%% %7.2f %7.2f %9.2f %9.2f"
               % (WEEKDAYS[wd], s["n"], s["win_rate"], s["avg"],
                  s["median"], s["total"], s["excess"]))
-    s_all = _stats(all_trades)
+    s_all = stats_archive(all_trades)
     print("%-4s %6d %7.1f%% %7.2f %7.2f %9.2f %9.2f"
           % ("全部", s_all["n"], s_all["win_rate"], s_all["avg"],
              s_all["median"], s_all["total"], s_all["excess"]))
@@ -161,7 +161,7 @@ def main():
         g = group_by_weekday(pt)
         row = "%-4s  " % pnames.get(p, p)
         for wd in range(5):
-            s = _stats(g[wd])
+            s = stats_archive(g[wd])
             row += "%6.1f%%(%d)" % (s["win_rate"], s["n"]) if s["n"] else "%8s" % "-"
         row += "%8d" % len(pt)
         print(row)
@@ -174,7 +174,7 @@ def main():
         day_trades = [t for t in all_trades if str(t["entry"]) == d]
         if not day_trades:
             continue
-        s = _stats(day_trades)
+        s = stats_archive(day_trades)
         print("\n[%s %s] 买入 %d 笔 胜率%.1f%% 平均%+.2f%% 超额%+.2f%%"
               % (d, WEEKDAYS[pd.Timestamp(d).weekday()], s["n"],
                  s["win_rate"], s["avg"], s["excess"]))

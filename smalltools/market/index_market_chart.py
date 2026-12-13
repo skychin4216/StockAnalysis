@@ -10,7 +10,7 @@
     那样带 MA5/MA20 均线，能看清近期形态；
   - 曲线末端标注『名称 + 最新实际点位 + 5日涨跌%』，图底附 5/10 日强弱清单。
 K线默认 3 个月（60 个交易日），--days 可在 55~250 间调整；数据源东财日K优先、
-腾讯回退，失败自动回退本地缓存 data/_index_market.json。
+腾讯回退，失败自动回退本地缓存 data/index_market.json。
 
 用法：
   python index_market_chart.py --days 60          # 默认3个月 K 线（60 根交易日）
@@ -51,7 +51,7 @@ COLORS = {
 PNG_PATH = os.path.join(ROOT, "data", "大盘指数图_真实点位日K蜡烛.png")
 PCT_PNG_PATH = os.path.join(ROOT, "data", "大盘指数图_归一化涨跌幅.png")
 DEV_PNG_PATH = os.path.join(ROOT, "data", "大盘指数图_相对偏离.png")
-CACHE_PATH = os.path.join(ROOT, "data", "_index_market.json")
+CACHE_PATH = os.path.join(ROOT, "data", "index_market.json")
 MAX_KEEP = 600           # 本地缓存每指数最多保留根数（支持 1 年 K 线 250 根）
 RET_NATURAL_DAYS = 620   # 每次在线拉取的自然日跨度（≈250+ 个交易日，满足 --days 250）
 
@@ -221,7 +221,7 @@ def refresh(force_online=True):
     cache["codes"] = out
     _save_cache(cache)
     _patch_realtime(out)   # 当日实时末端补丁（不落盘：OHLC 为近似值，避免污染缓存）
-    # 黄金在 _save_cache 之后才并入：不写进 _index_market.json（保持五指数缓存纯净），
+    # 黄金在 _save_cache 之后才并入：不写进 index_market.json（保持五指数缓存纯净），
     # 但 refresh() 的返回值带黄金，两张图与文本共用同一份快照。
     try:
         gs = load_gold_snaps()

@@ -25,7 +25,7 @@
     available=false 时（缺资产）仅含 {available,note}，透传上游不阻断。
 
   ★ 判定算法**单一事实源** = smalltools/_etf_share_flow.py（份额拐点 + 四象限 + 持有人点名），
-    产出 data/_etf_share_signal.json（当日信号）与 data/_etf_share_hist.json（逐只份额四象限）；
+    产出 data/etf_share_signal.json（当日信号）与 data/etf_share_hist.json（逐只份额四象限）；
     本节点双端**只读不算**，避免 Python / Kotlin / 推送表三处口径漂移。
     四象限（份额 vs 单位净值）：
       份额↑ & 价格↓ → 低位承接★（国家队低吸，买点信号）

@@ -534,7 +534,7 @@ class WatchlistTab(QWidget):
     因为有时候拿到比较准的信息，需要 exe/apk 观察合适的时机买入。」
 
     与持仓的区别：持仓=已买（做T/解套/削仓），观察池=**还没买**，只回答「现在能不能买」。
-    数据 `data/picks/_watchlist.json`，逻辑与 CLI 共用 `smalltools/holding/watchlist.py`（不复制一份算法）。
+    数据 `data/picks/watchlist.json`，逻辑与 CLI 共用 `smalltools/holding/watchlist.py`（不复制一份算法）。
     档位与做T计划**同源**：`_t_range.predict_range`（20日振幅中位 + 上行占比，无未来函数），
     所以这里显示的低吸区 = 做T计划里的低吸区。
     """

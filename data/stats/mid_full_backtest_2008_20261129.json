@@ -1,7 +1,7 @@
 {
   "ts": 1795969096.1387355,
   "name": "mid_full_backtest_2008",
-  "cmd": "python smalltools/_usecase_bt_accuracy.py --types 中线 --start 2008-01-01 --end 2026-11-27 --step 4 --partial data/backtest_accuracy/_partial_mid_2008_20261129.jsonl --json-out data/backtest_accuracy/mid_2008_20261129.json",
+  "cmd": "python smalltools/_usecase_bt_accuracy.py --types 中线 --start 2008-01-01 --end 2026-11-27 --step 4 --partial data/backtest_accuracy/partial_mid_2008_20261129.jsonl --json-out data/backtest_accuracy/mid_2008_20261129.json",
   "window": {
     "start": "2008-01-01",
     "end": "2026-11-27",

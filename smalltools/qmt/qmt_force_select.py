@@ -69,7 +69,7 @@ AUCTION_REQ = os.path.join(BR, 'auction_request.json')
 AUCTION_SNAP = os.path.join(BR, 'auction_snapshot.json')
 LEADERS = os.path.join(BR, 'auction_leaders.json')
 HEARTBEAT = os.path.join(BR, 'live_heartbeat.json')
-CODE_NAMES = os.path.join(ROOT, 'data', '_code_names.json')
+CODE_NAMES = os.path.join(ROOT, 'data', 'code_names.json')
 QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
 # 真实 `PYTHON PASSORDER` 写在另一份日志里，只看 FormulaOutput 会误报「报单 0 次」。
 QMT_TRADE_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_Formula_*.log'
@@ -388,7 +388,7 @@ def attach_names(rows):
     """给竞价榜补股票名称（2026-12-09）。
 
     `auction_leader.score_quotes(..., enrich=False)` 为了快不带 name，导致 QMT 强制选择页
-    显示成 `300300 sz300300 gap...`。这里只用 data/_code_names.json（1713 只）查表，
+    显示成 `300300 sz300300 gap...`。这里只用 data/code_names.json（1713 只）查表，
     缺的再走一次实时行情补；名称仅用于展示/订单备注，不参与任何打分与闸门。
     """
     try:

@@ -26,7 +26,7 @@ _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸�
 PUSH = os.path.join(ROOT, 'data', 'push_latest.json')
 ORDERS = os.path.join(ROOT, 'data', 'qmt_bridge', 'orders.json')
 FILLS = os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
-STATE = os.path.join(ROOT, 'data', '_records', '_auto_orders_state.json')
+STATE = os.path.join(ROOT, 'data', 'records', 'auto_orders_state.json')
 AUTO_ORDERS_CONFIG = os.path.join(ROOT, 'data', 'qmt_bridge', 'auto_orders_config.json')
 
 
@@ -204,11 +204,11 @@ def _in_trade_window():
 # 本闸只做「少买 / 暂停新开仓 / 撤未消费指令」，**不自动减仓**
 #（自动减仓属跨 PC Python + APK Kotlin 的镜像改动，必须开关 A/B 后才能上生产）。
 # ⚠ 默认 off；2026-12-06 A/B（smalltools/live/order_dynamic_bt.py，
-# data/_stats/order_dynamic_bt.json，4595 个交易日）已证伪这三条指数阈值：
+# data/stats_archive/order_dynamic_bt.json，4595 个交易日）已证伪这三条指数阈值：
 # 全样本 fwd5 +0.17%，急跌日 +0.25% / 走弱日 +0.31% / 急涨日 +0.44%，
 # 即「跌了停买、涨了不追」在指数口径下都是负增量 → **暂不切 on**。
 # 真要做动态风控，应改用「真实推送持仓的前向收益」逐日对齐，而不是拍指数阈值。
-NEWS_POOL = os.path.join(ROOT, 'smalltools', '_records', '_offhour_news_pool.jsonl')
+NEWS_POOL = os.path.join(ROOT, 'smalltools', 'records', '_offhour_news_pool.jsonl')
 SNAPSHOT = os.path.join(ROOT, 'data', 'qmt_bridge', 'market_snapshot.json')
 
 

@@ -20,7 +20,7 @@
       </node>
       <node TEXT="推送层">
         <node TEXT="push_channel.py — 企微/pushplus/serverchan/QQ邮箱 + 并联中继箱"/>
-        <node TEXT="  [已修] relay失败落盘 _records/_relay_status.json"/>
+        <node TEXT="  [已修] relay失败落盘 records/_relay_status.json"/>
         <node TEXT="relay_push.py — COS中继 PC→APK（[BUG] 静默失败返回0）"/>
         <node TEXT="_msg_responder.py — APK消息常驻应答(秒级ACK)"/>
         <node TEXT="  [已修] 新增复盘指令路由 _is_review_cmd/_handle_review"/>

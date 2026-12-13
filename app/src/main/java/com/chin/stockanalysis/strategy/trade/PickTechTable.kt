@@ -150,7 +150,7 @@ object PickTechTable {
             obv = TechTags.obvText(closes, vols) ?: "-",
             kline = TechTags.klineDesc(closes, closes.size - 1),
             trend = if (pat.isBlank()) dir else "$dir·$pat",
-            // 机构股列：读 data/_inst_holdings.json（与 PC 推送表 _inst_cell 同口径）；
+            // 机构股列：读 data/inst_holdings.json（与 PC 推送表 _inst_cell 同口径）；
             // 无 ctx（旧调用）或无季报数据 → "—"，不影响其余技术列。
             inst = ctx?.let {
                 com.chin.stockanalysis.strategy.topology.nodes.InstHoldingsStore.gradeLabel(it, code)

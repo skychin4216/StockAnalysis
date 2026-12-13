@@ -5,7 +5,7 @@ import com.chin.stockanalysis.strategy.techsignal.HuabaoBB
 
 /**
  * 暴跌熔断清仓（2026-11-20，2026-11-21 加BB闸）—— APK 镜像 smalltools/_crash_circuit.py。
- * 统计：data/_stats/crash_circuit_bt.json（现状回撤-20.8% → 熔断清仓-2.3%）。
+ * 统计：data/stats_archive/crash_circuit_bt.json（现状回撤-20.8% → 熔断清仓-2.3%）。
  * 规则 R2：科创50/创业板 单日<=-3% 或 3日累计<=-6% → 清仓/停买；
  *          恢复=科创50站上MA5 且 有买共振信号 → 半仓。
  * BB闸（BB乖离率(BIAS6)=BIAS6）：BB SELL→常态清仓；BB BUY→买点放行（crash暴跌优先，不被覆盖）。

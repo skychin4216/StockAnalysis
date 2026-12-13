@@ -543,13 +543,13 @@ def _auto_candidates(store, k=12):
 CACHE_FILE = os.path.join(ROOT,
                           "data", "cache", "_score_layer_cache.json")
 DEFAULT_LEDGER = os.path.join(ROOT,
-                              "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+                              "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 # 线上实时打分账本（供主题感知 alpha 前向验证）：每行一条 LLM 打分 + 日期 + 题材
 LIVE_LEDGER = os.path.join(ROOT,
                            "data", "agent2_live_scores.jsonl")
 # 守护常驻开关：存在即启用（比环境变量 SCORE_LAYER=on 更易免重启切换）
 SCORE_LAYER_FLAG = os.path.join(ROOT,
-                                "data", "_score_layer_on.flag")
+                                "data", "score_layer_on.flag")
 _TTL_DAYS = 3  # 同 (code, theme) 评分缓存 3 天，避免每轮重复烧 LLM
 
 
@@ -627,7 +627,7 @@ def score_batch(theme, candidates, use_llm="auto", top_k=10, asof=None, mode="ex
 
 
 def _ledger_picks(ledger_path, days=3):
-    """读 _pick_ledger.jsonl，取最近 days 个交易日的 picks（按 secid 去重）。"""
+    """读 pick_ledger.jsonl，取最近 days 个交易日的 picks（按 secid 去重）。"""
     if not os.path.exists(ledger_path):
         return [], None
     entries = []
@@ -662,7 +662,7 @@ def _ledger_picks(ledger_path, days=3):
 
 
 def from_ledger(theme, ledger_path, days=3, top_k=10, use_llm="auto", weights=None):
-    """接 DAG 实盘账本：读 _pick_ledger.jsonl 最近候选并打分（证明「接 DAG 候选」可用）。"""
+    """接 DAG 实盘账本：读 pick_ledger.jsonl 最近候选并打分（证明「接 DAG 候选」可用）。"""
     picks, latest = _ledger_picks(ledger_path, days)
     if not picks:
         print("账本无候选。"); return []
@@ -810,7 +810,7 @@ def main():
                     help="候选来源：ledger=DAG 账本(默认) / codes=指定代码 / auto=扫描材料锂电票")
     ap.add_argument("--codes", default="", help="--source codes 时指定，逗号分隔 6 位代码")
     ap.add_argument("--ledger", nargs="?", const=DEFAULT_LEDGER, default=None,
-                    help="DAG 账本路径（默认 selection_records/engine_live/_pick_ledger.jsonl）")
+                    help="DAG 账本路径（默认 selection_records/engine_live/pick_ledger.jsonl）")
     ap.add_argument("--top-k", type=int, default=15, help="仅对 Top-K 候选打分（控 LLM 成本）")
     ap.add_argument("--use-llm", default="auto", choices=["auto", "true", "false"])
     ap.add_argument("--no-persist", action="store_true", help="不落库 data/combo_picks")

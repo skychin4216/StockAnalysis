@@ -707,12 +707,12 @@ class DataService:
                         return {'error': f'读取候选文件失败: {str(e)}'}
 
                 def _handle_etf_live(self, params: Dict) -> Dict:
-                    """返回 ETF 低位选股名单(smalltools/data/picks/_etf_live_picks.json, etf_buy.py --live 生成)。"""
+                    """返回 ETF 低位选股名单(smalltools/data/picks/etf_live_picks.json, etf_buy.py --live 生成)。"""
                     try:
                         p = os.path.abspath(os.path.join(
                             os.path.dirname(os.path.dirname(os.path.dirname(
                                 os.path.abspath(__file__)))),  # AutoQuant/ui/__file__ → 仓库根
-                            'smalltools', 'data', 'picks', '_etf_live_picks.json'))
+                            'smalltools', 'data', 'picks', 'etf_live_picks.json'))
                         if not os.path.exists(p):
                             return {'error': 'ETF 名单未生成',
                                     'hint': '请在 PC 端运行: python smalltools/screen/etf_buy.py --live'}

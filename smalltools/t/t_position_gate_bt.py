@@ -162,7 +162,7 @@ def main():
         "naive_all": {"n": naive_all["n"], "tpnl_mean": naive_all["tpnl"] / naive_all["n"] if naive_all["n"] else None},
         "naive_gated": {"n": naive_gated["n"], "tpnl_mean": naive_gated["tpnl"] / naive_gated["n"] if naive_gated["n"] else None},
     }
-    out = os.path.join(HERE, "_records", "t_position_gate_bt.json")
+    out = os.path.join(HERE, "records", "t_position_gate_bt.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as fp:
         json.dump(summary, fp, ensure_ascii=False, indent=1)

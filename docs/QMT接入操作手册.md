@@ -411,7 +411,7 @@ PC ← fills.json ← QMT策略(passorder结果/成交回调)
 - 好处：解耦、跨进程、fail-closed；代价：10秒轮询非推送。
 
 ### 12.2 股池导出改造（硬编码10只 → 我们的备选池）
-- PC：`smalltools/qmt/_qmt_pool_export.py` 把 `candidate_universe.json` 的 watch(备选7) + leaders(龙头20组) + holdings + `_watchlist.json` 导出到 `data/qmt_bridge/pool_export.json`（QMT格式 600000.SH）。实测 **66只**。
+- PC：`smalltools/qmt/_qmt_pool_export.py` 把 `candidate_universe.json` 的 watch(备选7) + leaders(龙头20组) + holdings + `watchlist.json` 导出到 `data/qmt_bridge/pool_export.json`（QMT格式 600000.SH）。实测 **66只**。
 - 已挂进 `_publish_candidates._do_round()` 每轮导出（调 `export()` 无 argparse 副作用），保证 QMT 读到最新备选池。
 - QMT 策略：`_export_market_data` 改为读 `pool_export.json`，**分批遍历**（每轮8只，`_kline_cursor` 轮询覆盖全池，避免66只×120根卡住QMT），结果**累积合并**到 `kline_export.json`（不再每轮覆盖只留一批）。日志打 `KLINE_EXPORT batch=N total=M cursor=K`。
 - smalltools 读端 `qmt/_qmt_data_source.py` 不变（优先 QMT 新鲜K线，回退 kline_store）。

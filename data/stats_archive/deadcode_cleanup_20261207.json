@@ -1,0 +1,112 @@
+{
+ "ts": "2026-12-07 01:09:10",
+ "name": "smalltools 不可达脚本清理（静态可达性 + 悬挂回补两阶段）",
+ "cmd": "python smalltools/tools/verify/script_usage_audit.py && python smalltools/tools/verify/deadcode_cleanup.py --check && python smalltools/tools/verify/deadcode_cleanup.py --apply && python smalltools/tools/verify/deadcode_cleanup.py --verify",
+ "n": 553,
+ "window": "审计基线 2026-12-07 00:11；近期口径 2026-12-05 起提交",
+ "rows": [
+  {
+   "stage": "审计基线",
+   "total_modules": 844,
+   "reachable": 291,
+   "unreachable": 553,
+   "deleted": 0
+  },
+  {
+   "stage": "check 二次过滤",
+   "total_modules": 844,
+   "reachable": 291,
+   "unreachable": 553,
+   "delete_candidate": 394,
+   "keep": 159,
+   "ref_source_files": 1988,
+   "ref_tokens": 53963
+  },
+  {
+   "stage": "apply 删除",
+   "deleted": 394,
+   "backup": "output/deadcode_backup_20261207.zip"
+  },
+  {
+   "stage": "verify 悬挂回补",
+   "restored": 3,
+   "dangling_after": 0
+  },
+  {
+   "stage": "最终",
+   "total_modules": 466,
+   "reachable": 291,
+   "unreachable": 175,
+   "deleted": 380,
+   "ast_broken_imports": 0,
+   "compileall": "OK",
+   "diff_check": "OK"
+  }
+ ],
+ "conclusion": "553 个不可达脚本不能整批删；二次过滤后删 380、回补 14，生产可达 291 全程不变，AST 断链 0。",
+ "counter_intuitive": "按「11-25 后改动」过滤只删 3 个（541 被误判近期资产）；改近 2 日后删 394 但暴露 14 个悬挂引用，必须两阶段回补。",
+ "limits": "静态可达性不等于运行时证据；未登记的一次性 CLI 可能被误删，完整备份在 output/deadcode_backup_20261207.zip，单文件还原 git checkout HEAD -- <path>。",
+ "keep_reasons": {
+  "records 历史资产": 1,
+  "外部真实引用": 131,
+  "近期资产(近2日改动x1)": 14,
+  "审计/清理工具链本身": 1,
+  "被保留模块 bt.forward.ambush_leader_fwd5_bt 依赖": 1,
+  "被保留模块 bt.forward.bt_d5 依赖": 1,
+  "被保留模块 bt.keep_nodes_bt 依赖": 1,
+  "被保留模块 loss.loss_detail_export 依赖": 1,
+  "被保留模块 loss.loss_filter_bt 依赖": 1,
+  "被保留模块 pick.pick_quality_gate 依赖": 1,
+  "被保留模块 securities.national_flow 依赖": 1,
+  "被保留模块 t.t_intraday_bt 依赖": 1,
+  "被保留模块 t.t_position_gate_bt 依赖": 1,
+  "被保留模块 term.long_cycle_pos_bt 依赖": 1,
+  "被保留模块 tools.mcp_stock_server 依赖": 1,
+  "被保留模块 bt.obv_plus_bt 依赖": 1
+ },
+ "delete_by_dir": {
+  "bt": 95,
+  "tools": 74,
+  "trend": 19,
+  "screen": 17,
+  "report": 12,
+  "t": 11,
+  "fund_etf": 10,
+  "market": 10,
+  "signals": 10,
+  "wbo": 8,
+  "resonance": 7,
+  "sector": 7
+ },
+ "restored": [
+  {
+   "module": "tools.data.add_leaders",
+   "referenced_by": [
+    "smalltools/screen/daily_active_pool.py",
+    "smalltools/tools/data/add_leaders.py",
+    "smalltools/tools/data/add_rotation_sectors.py"
+   ]
+  },
+  {
+   "module": "tools.data.add_rotation_sectors",
+   "referenced_by": [
+    "smalltools/tools/data/add_leaders.py",
+    "smalltools/tools/data/add_rotation_sectors.py"
+   ]
+  },
+  {
+   "module": "ingest.extend_cache",
+   "referenced_by": [
+    "smalltools/tools/data/add_leaders.py"
+   ]
+  }
+ ],
+ "post_commit_findings": {
+  "doc_cited_deleted_modules": 199,
+  "method": "扫描 docs/**/*.md + smalltools/SCRIPTS.md + AGENTS.md 的反引号行内代码里的脚本名（去掉前导下划线）",
+  "impact": "这些复现命令多为 2026-12 目录重构前的扁平路径（如 smalltools/_sort_policy_bt.py），重构后本已失效；统计结论已落手册与 data/stats_archive，脚本可从 b18a29dd^ 或 output/deadcode_backup_20261207.zip 取回",
+  "preventive_fix": "deadcode_cleanup.py 新增 doc_cited_stems()，后续 --check 把手册/台账裸名引用判为保留（实测保住 199/380，刻意偏保守）",
+  "restore_cmd": "git checkout b18a29dd^ -- smalltools/<功能>/<脚本>.py",
+  "note": "git checkout HEAD -- <path> 在清理提交后不可用"
+ }
+}

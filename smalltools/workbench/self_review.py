@@ -15,11 +15,11 @@
 到期判定（防尾部截断偏差）：缓存需覆盖到 buy_idx + maxHold（最大持仓窗口）之后，
 否则视为 pending 不下结论（长线需约 40 交易日才能结算，属正常记忆周期）。
 
-产出（smalltools/_records/ 下）：
-  _pick_ledger.jsonl      只增账本：每交易日一条 {asof,state,rules,picks,recorded_at}
-  _pick_reviews.json      结算库：{key: outcome}，key=(asof,period,secid)
-  _selfreview_report.json 最近一次复盘摘要（JSON + 可读文本，供 15:10 总结追加）
-  _selflearn_state.json   自学习状态：mode(off/dry/live)/policy/baseline/gate/feedback_log
+产出（smalltools/records/ 下）：
+  pick_ledger.jsonl      只增账本：每交易日一条 {asof,state,rules,picks,recorded_at}
+  pick_reviews.json      结算库：{key: outcome}，key=(asof,period,secid)
+  selfreview_report.json 最近一次复盘摘要（JSON + 可读文本，供 15:10 总结追加）
+  selflearn_state.json   自学习状态：mode(off/dry/live)/policy/baseline/gate/feedback_log
 
 用法：
   python self_review.py --record            # 收盘后快照当日选股（幂等，需缓存覆盖 asof）
@@ -55,11 +55,11 @@ from bt.regime.full_cycle_backtest import (  # noqa: E402
 from push import push_channel # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-RECORDS = os.path.join(HERE, "_records")
-LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
-REVIEW_DB = os.path.join(RECORDS, "_pick_reviews.json")
-REPORT_FILE = os.path.join(RECORDS, "_selfreview_report.json")
-STATE_FILE = os.path.join(RECORDS, "_selflearn_state.json")
+RECORDS = os.path.join(HERE, "records")
+LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "pick_ledger.jsonl")
+REVIEW_DB = os.path.join(RECORDS, "pick_reviews.json")
+REPORT_FILE = os.path.join(RECORDS, "selfreview_report.json")
+STATE_FILE = os.path.join(RECORDS, "selflearn_state.json")
 LOG_FILE = os.path.join(RECORDS, "_self_review.log")
 
 DAG_FILE = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json"))

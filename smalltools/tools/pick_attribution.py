@@ -3,7 +3,7 @@
 
 数据源（与 `patrol_recent.py` 不同，注意区分）
 ------------------------------------------------
-- `patrol_recent.py` 读 `_records/_pick_reviews.json`（`self_review.py` 的**结算账本**），
+- `patrol_recent.py` 读 `records/pick_reviews.json`（`self_review.py` 的**结算账本**），
   只覆盖**回溯/自动结算**过的选股。
 - 本脚本读 `data/market_data.db`：
   - `push_record`  实盘推送账本，`title` 形如「盘中选股 10:42 | 2026-09-21」，

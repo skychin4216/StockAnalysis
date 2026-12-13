@@ -17,7 +17,7 @@
 
   · 收益一律用 **close 对数收益**。⚠️ 不用 changePct：kline_store 的 changePct
     只有最近几个交易日有效，历史大面积为 0，用它回测等于把大半样本当停牌。
-  · 板块 = data/picks/_hot_sector_pool.json 的 ETF 主题（成员数 >= 8 且有日线）
+  · 板块 = data/picks/hot_sector_pool.json 的 ETF 主题（成员数 >= 8 且有日线）
   · 领涨龙头组 = 板块内 20 日涨幅 Top 15%（最少 2 只）
   · 板块启动 = 龙头组 20 日均涨幅 >= +8% 且 板块等权 20 日涨幅 − 沪深300 >= +3pp
   · 板块内剩余成员按 20 日涨幅排名分三档：已扩散(上1/3) / 中间 / 滞涨(下1/3)
@@ -153,7 +153,7 @@ def build_frames(store, pos, N):
 
 
 def load_groups(store):
-    hs = json.load(open(os.path.join(DATA, "picks", "_hot_sector_pool.json"), encoding="utf-8"))["stocks"]
+    hs = json.load(open(os.path.join(DATA, "picks", "hot_sector_pool.json"), encoding="utf-8"))["stocks"]
     bare2full = {}
     for k in store:
         if k.startswith(("sh", "sz", "bj")):

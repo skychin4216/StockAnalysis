@@ -1,6 +1,6 @@
 {
- "new": "E:\\Android\\StockAnalysis\\data\\_phase_chain_bt_long_value_gate__smoke.json",
- "old": "E:\\Android\\StockAnalysis\\data\\_phase_chain_bt_long_oldbase__smoke.json",
+ "new": "E:\\Android\\StockAnalysis\\data\\phase_chain_bt_long_value_gate__smoke.json",
+ "old": "E:\\Android\\StockAnalysis\\data\\phase_chain_bt_long_oldbase__smoke.json",
  "anchors_new": 2,
  "anchors_old": 2,
  "paired": []

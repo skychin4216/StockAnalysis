@@ -1301,7 +1301,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     /**
      * 2026-11-20：实盘三闸（手机远程紧急停手）。
-     * 单一事实源在 PC data/_live_trade_flags.json；这里只读状态 + 一键停/开，
+     * 单一事实源在 PC data/live_trade_flags.json；这里只读状态 + 一键停/开，
      * 与「交易风控闸门」(trade_guard.json) 是两套独立配置，不可混淆。
      */
     private fun buildGateBox(): LinearLayout {

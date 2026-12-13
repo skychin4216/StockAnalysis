@@ -8,7 +8,7 @@
    "_ambush_rank.py",
    "_apk_picks.py",
    "_archetype_signal.py",
-   "_auction.py",
+   "auction.py",
    "_auction_leader.py",
    "_bb_family.py",
    "_bb_pick_boost.py",

@@ -121,7 +121,7 @@
    "type": "AmbushTab",
    "init_ms": 0,
    "error": "",
-   "status": "暂无雷达名单（点「重算」生成 e:\\Android\\StockAnalysis\\data\\_ambush_top5.json）",
+   "status": "暂无雷达名单（点「重算」生成 e:\\Android\\StockAnalysis\\data\\ambush_top5.json）",
    "leaf": true
   },
   {
@@ -131,7 +131,7 @@
    "type": "ResonanceAmbushTab",
    "init_ms": 0,
    "error": "",
-   "status": "暂无共振埋伏数据（点「重算」生成 e:\\Android\\StockAnalysis\\data\\_resonance_ambush.json）",
+   "status": "暂无共振埋伏数据（点「重算」生成 e:\\Android\\StockAnalysis\\data\\resonance_ambush.json）",
    "leaf": true
   },
   {
@@ -839,14 +839,14 @@
    "path": "量化选股/雷达TOP10",
    "button": "刷新",
    "ms": 1501,
-   "status": "暂无雷达名单（点「重算」生成 e:\\Android\\StockAnalysis\\data\\_ambush_top5.json）",
+   "status": "暂无雷达名单（点「重算」生成 e:\\Android\\StockAnalysis\\data\\ambush_top5.json）",
    "error": ""
   },
   {
    "path": "量化选股/共振埋伏",
    "button": "刷新",
    "ms": 1502,
-   "status": "暂无共振埋伏数据（点「重算」生成 e:\\Android\\StockAnalysis\\data\\_resonance_ambush.json）",
+   "status": "暂无共振埋伏数据（点「重算」生成 e:\\Android\\StockAnalysis\\data\\resonance_ambush.json）",
    "error": ""
   },
   {

@@ -7,7 +7,7 @@
 |---|---|---|---|---|
 | `virtual`（默认） | `VirtualChannel` | 实时价撮合：涨跌停拒单 / T+1 / 佣金+印花税+过户费 / 滑点 | `data/_vpaper_state.json` | 模拟盘、策略回放、做T演练 |
 | `paper` | `securities.channels.PaperChannel` | 纯记账（现金+加权成本，无撮合） | `data/_paper_account.json` | 历史兼容、极简账本 |
-| `live` | `core.trading.live_channel.LiveTradeChannel` | 券商适配层（QMT/券商 API） | `data/_trade_orders.jsonl` + 券商柜台 | 真实交易（**只在 alpha 维护**） |
+| `live` | `core.trading.live_channel.LiveTradeChannel` | 券商适配层（QMT/券商 API） | `data/trade_orders.jsonl` + 券商柜台 | 真实交易（**只在 alpha 维护**） |
 
 三条路径返回**同一套模型**：`securities.models.Order / Fill / Position / Account`，
 所以 exe / 守护 / 脚本都不需要知道底层是虚拟还是实盘。

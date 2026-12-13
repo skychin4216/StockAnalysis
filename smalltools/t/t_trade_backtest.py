@@ -46,7 +46,7 @@ def _load():
                              encoding="utf-8"))
 
 
-def _stats(rets):
+def stats_archive(rets):
     if not rets:
         return {"n": 0, "win": 0.0, "mean": 0.0, "pf": 0.0}
     n = float(len(rets))
@@ -156,14 +156,14 @@ def main():
     _ln("{:<6}".format("建议"), "{:>10}".format("成交数"), "{:>8}".format("胜率"),
         "{:>12}".format("单笔均值"), "{:>8}".format("盈亏比"))
     for sig in ("正T", "反T"):
-        st = _stats(acc.get(sig) or [])
+        st = stats_archive(acc.get(sig) or [])
         _ln("{:<6}".format(sig), "{:>10}".format(st["n"]),
             "{:>8}".format(str(st["win"])), "{:>12}".format(str(st["mean"])),
             "{:>8}".format(str(st["pf"])))
     print("")
     print("基线对照（不挑信号、每天都做，同样限价单口径）")
     for nm in ("正T", "反T"):
-        st = _stats(base.get(nm) or [])
+        st = stats_archive(base.get(nm) or [])
         _ln("  无脑" + "{:<6}".format(nm), "成交" + str(st["n"]),
             "胜率" + str(st["win"]), "单笔" + str(st["mean"]),
             "盈亏比" + str(st["pf"]))
@@ -174,7 +174,7 @@ def main():
         print("按 K线形态分层（样本前 15）")
         for kk, arr in sorted(pat.items(), key=lambda kv: -len(kv[1]))[:15]:
             sig, pn = kk
-            st = _stats(arr)
+            st = stats_archive(arr)
             _ln("  " + "{:<4}".format(sig), "{:<14}".format(pn),
                 "成交" + "{:<8}".format(str(st["n"])),
                 "胜率" + str(st["win"]), "单笔" + str(st["mean"]),

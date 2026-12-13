@@ -5,7 +5,7 @@
 
 口径（无未来函数）：
   · 样本：每半年一个锚点（2016~2026），锚点日全池扫「近 10 日内有涨停且站上 MA5」的龙头态个股
-  · 板块强度：用 `data/_board_members.json`（板块→成分）算该板块 20 日等权涨幅，
+  · 板块强度：用 `data/board_members.json`（板块→成分）算该板块 20 日等权涨幅，
     锚点日全板块横截面取中位数：高于中位 = 强势(ST)，否则弱势(WK)
   · AGE：`leader/leader_age.py`（LIFE_h 默认 C=60）
   · 前向：fwd60 收盘收益
@@ -47,7 +47,7 @@ def main():
     a = ap.parse_args()
 
     store = K.load_store_sanitized()[0] if hasattr(K, 'load_store_sanitized') else K.load_store()
-    members = json.load(open(os.path.join(ROOT, 'data', '_board_members.json'), encoding='utf-8'))
+    members = json.load(open(os.path.join(ROOT, 'data', 'board_members.json'), encoding='utf-8'))
     # 日期索引
     all_dates = sorted({str(s.get('date'))[:10] for v in store.values()
                         for s in (v.get('snaps') or [])})

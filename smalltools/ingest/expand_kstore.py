@@ -197,7 +197,7 @@ def main():
     elif args.universe == 'small_pool':
         # 可选：给清理后的 800 只中小市值票全量做 K 线（用户问「要不要做一个 K 线给它」）。
         # 默认不走这条路：热门票 99/101 主库已有 K 线，全量拉 800 只既慢又受外网限制。
-        sp = os.path.join(os.path.dirname(CAND), '_small_pool.json')
+        sp = os.path.join(os.path.dirname(CAND), 'small_pool.json')
         for e in (json.load(open(sp, encoding='utf-8')).get('pool') or []):
             c = e.get('secid')
             if c and A_RE.match(c):

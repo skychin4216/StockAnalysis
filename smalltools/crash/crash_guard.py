@@ -84,7 +84,7 @@ def _extract_closes(node):
 
 def overnight_gap():
     try:
-        p = os.path.join(ROOT, "data", "cache", "_overseas_cache.json")
+        p = os.path.join(ROOT, "data", "cache", "overseas_cache.json")
         if not os.path.isfile(p):
             return (False, [])
         d = json.load(open(p, encoding="utf-8"))

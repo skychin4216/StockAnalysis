@@ -134,7 +134,7 @@ def run(date_str=None, open_lock="09:30:59", min_limit=3, min_boards=1,
         return {}
     etf_doc = None
     try:
-        with open(os.path.join(ROOT, "data", "_etf_holdings.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "etf_holdings.json"), encoding="utf-8") as f:
             etf_doc = json.load(f)
     except Exception:  # noqa: BLE001
         pass
@@ -177,7 +177,7 @@ def run(date_str=None, open_lock="09:30:59", min_limit=3, min_boards=1,
     if not real:
         print("\n今日无「开盘即封 + 梯队完整」的板块 → 短线不追首板，等回踩/均线粘合低吸。")
 
-    out = os.path.join(ROOT, "data", "_open_lock_leader.json")
+    out = os.path.join(ROOT, "data", "open_lock_leader.json")
     try:
         with open(out, "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False, indent=1)

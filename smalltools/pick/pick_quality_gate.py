@@ -13,7 +13,7 @@
 切分：train = 2026-09-01~09-30，valid = 2026-10-01 起（严格时间外）。
 输出：
   data/stats/pick_quality_gate.json   分桶 + 规则增益（机器可读）
-  data/_pick_quality_gate.json         候选闸门配置，applied_to_production=false
+  data/pick_quality_gate.json         候选闸门配置，applied_to_production=false
 """
 import argparse
 import csv
@@ -38,7 +38,7 @@ from pick import pick_alpha_diag as AD # noqa: E402
 
 ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
 OUT = os.path.join(ROOT, "data", "stats", "pick_quality_gate.json")
-GATE_OUT = os.path.join(ROOT, "data", "_pick_quality_gate.json")
+GATE_OUT = os.path.join(ROOT, "data", "pick_quality_gate.json")
 SELECT_KW = ("当日选股", "抄底", "精选")
 EXCLUDE_KW = ("实仓镜像", "持仓", "账户", "做T", "监控", "风险")
 RE_DATE8 = re.compile(r"(\d{8})")

@@ -54,7 +54,7 @@ sys.path.insert(0, TOOLS)
 from kline import kline_store as K # noqa: E402
 
 DATA_DIR = os.path.join(_ROOT, "data")
-OUT_JSON = os.path.join(DATA_DIR, "stats", "_left_low_bt.json")
+OUT_JSON = os.path.join(DATA_DIR, "stats", "left_low_bt.json")
 
 WINDOWS = (1, 2, 3, 5)
 THRESHOLDS = (0.5, 1.0, 2.0, 3.0)

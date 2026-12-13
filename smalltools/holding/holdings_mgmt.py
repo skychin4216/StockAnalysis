@@ -387,7 +387,7 @@ def hm_sync(ctx, node, inputs):
         _write_full_holdings(_load_full_holdings())
     except Exception:
         pass
-    flag = os.path.join(ROOT, "data", "_records", "_holdings_synced.flag")
+    flag = os.path.join(ROOT, "data", "records", "holdings_synced.flag")
     try:
         os.makedirs(os.path.dirname(flag), exist_ok=True)
         open(flag, "w").write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))

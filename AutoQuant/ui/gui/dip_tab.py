@@ -49,11 +49,11 @@ from dip import dip_scan as _dip_scan # noqa: E402
 HEAD = ["来源", "确认", "ETF", "名称", "代码", "连跌", "段跌%", "RSI6", "WR10",
         "成交额(亿)", "低吸", "高抛", "振幅%", "板块", "建议"]
 
-_STAT_JSON = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "stats", "_left_low_bt.json"))
+_STAT_JSON = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "stats", "left_low_bt.json"))
 
 
 def _stat_text():
-    """左侧低吸统计结论（数据源 smalltools/left_low_bt.py → data/stats/_left_low_bt.json）。
+    """左侧低吸统计结论（数据源 smalltools/left_low_bt.py → data/stats/left_low_bt.json）。
 
     2026-10-29 用户需求：「今天的低点买入，未来几个工作日上涨 0.5% 的概率」——
     结论放抄底页顶部，避免每次口头重复。数值随脚本重跑自动刷新。
@@ -124,7 +124,7 @@ class DipTab(QWidget):
         self.market_label = QLabel("大盘定档：计算中…")
         root.addWidget(self.market_label)
 
-        # 2026-10-29：左侧低吸统计结论（smalltools/left_low_bt.py 落 data/stats/_left_low_bt.json）
+        # 2026-10-29：左侧低吸统计结论（smalltools/left_low_bt.py 落 data/stats/left_low_bt.json）
         self.stat_label = QLabel(_stat_text())
         self.stat_label.setWordWrap(True)
         self.stat_label.setStyleSheet("color:#8A9BA8;font-size:11px;")

@@ -267,7 +267,7 @@
     },
     {
       "title": "本地缓存：稳市政策与算力共振 科创50ETF易方达涨14.41%",
-      "source": "smalltools/_records/_news_accum_20261127.jsonl",
+      "source": "smalltools/records/_news_accum_20261127.jsonl",
       "url": "",
       "kind": "本地缓存",
       "summary": "14:26抓取，同日含国常会、中长期资金入市条目。"

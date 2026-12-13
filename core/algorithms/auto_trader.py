@@ -432,7 +432,7 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")
     from core.algorithms.quant_pick import pick as _quant_pick, print_diagnosis
-    # 2026-11-27 回测定稿(data/_stats/short_gate_bt.json, 250只2018起)：
+    # 2026-11-27 回测定稿(data/stats_archive/short_gate_bt.json, 250只2018起)：
     #   G1 pass>=5 → 0笔全否(WBO链pass恒1)，已删；
     #   G2 放量确认 → +2.84%/盈亏1.57 优于无闸 +1.74%/1.42，保留为【软加分】；
     #   G3 OBV资金流 → +1.70%/1.43 无增益，删除硬闸。

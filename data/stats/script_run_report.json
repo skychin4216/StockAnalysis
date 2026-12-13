@@ -2494,7 +2494,7 @@
    "first": "usage: workbench_actions.py [-h]"
   },
   {
-   "file": "smalltools/_records/factor_score_bt.py",
+   "file": "smalltools/records/factor_score_bt.py",
    "code": "no_cli"
   },
   {

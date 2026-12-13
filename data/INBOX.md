@@ -65,7 +65,7 @@ PC 后台 daemon **每 60 秒**扫一次 `_inbox/`，自动：
 
 | 现象 | 排查 |
 |---|---|
-| 微信没收到 inbox 推送 | 查 `data/inbox/` 是否有文件 + `_daemon_publish.log` 最后几行 + `smalltools/_records/_push_queue.jsonl` 队列 |
+| 微信没收到 inbox 推送 | 查 `data/inbox/` 是否有文件 + `_daemon_publish.log` 最后几行 + `smalltools/records/_push_queue.jsonl` 队列 |
 | agent 找不到 outbox 报告 | `_inbox` 还没处理（daemon 还没扫到）；agent 应等待或主动 `python _inbox_analyze.py` 手动触发 |
 | 文件一直留在 `_inbox` | 看 daemon 进程是否在跑（`daemon_status.ps1`）；文件名以 `.` 开头或 `.tmp` 结尾会被跳过 |
 | 想重新分析某个文件 | `python smalltools\_inbox_analyze.py 选股问题.txt`（手动触发，无需等守护） |

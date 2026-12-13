@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""exe C/S + 消息桥端到端冒烟验证（由 _test_exe_bridge.py 转正）
+"""exe C/S + 消息桥端到端冒烟验证（由 test_exe_bridge.py 转正）
 
 前置: 本机已启动 AutoQuant exe（默认监听 127.0.0.1:8888）。首次探测 403 时
       exe 会在 dist/data/remote_token.txt 生成握手 token（本脚本自动读取）。

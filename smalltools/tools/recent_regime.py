@@ -14,7 +14,7 @@ for _p in (_TOOLS, _ROOT):
 
 from kline import kline_store as _kline_store # noqa: E402
 
-HERE = _TOOLS  # _records 目录仍在 smalltools 根（不是本文件所在子目录）
+HERE = _TOOLS  # records 目录仍在 smalltools 根（不是本文件所在子目录）
 
 
 def main():
@@ -35,7 +35,7 @@ def main():
 
     # 2) 月度市场状态分布
     print("\n===== 近14个月市场状态分布（口径）=====")
-    fs = sorted(glob.glob(os.path.join(HERE, "_records", "selected_*.json")))
+    fs = sorted(glob.glob(os.path.join(HERE, "records", "selected_*.json")))
     for f in fs[-14:]:
         d = json.load(open(f, encoding="utf-8"))
         sd = (d.get("state_dist") or {}).get("") or {}

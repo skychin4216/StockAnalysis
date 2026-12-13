@@ -412,14 +412,14 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     }
 
     /**
-     * 国家队(汇金)ETF 持仓成本参考卡：读 assets/_national_team_cost.json（PC 端
+     * 国家队(汇金)ETF 持仓成本参考卡：读 assets/national_team_cost.json（PC 端
      * smalltools/_national_team_cost.py --json 生成并打包进 assets）。
      * 展示各宽基 ETF 的主仓成本 / 近期成本 / 当前净值 / 主仓盈亏%，以及各买入批次结论。
      * 读取失败（无该 asset 或解析异常）时返回 null，调用方自动跳过，不影响持仓页其余功能。
      */
     private fun buildNationalTeamBanner(ctx: android.content.Context): LinearLayout? {
         return try {
-            val rawText = ctx.assets.open("_national_team_cost.json").bufferedReader().use { it.readText() }
+            val rawText = ctx.assets.open("national_team_cost.json").bufferedReader().use { it.readText() }
             val j = org.json.JSONObject(rawText)
             val gen = j.optString("generated", "")
             val etfs = j.optJSONArray("etfs") ?: org.json.JSONArray()
@@ -960,7 +960,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         return if (base > 0) today / base else 0.0
     }
 
-    /** 个股「所属 ETF」：读 assets/data/_etf_holdings.json 反查基金名（口径同 TTradeNotifyCard）。 */
+    /** 个股「所属 ETF」：读 assets/data/etf_holdings.json 反查基金名（口径同 TTradeNotifyCard）。 */
     fun etfNamesOf(ctx: android.content.Context, code6: String, max: Int = 3): String {
         return try {
             val j = EtfHoldingsStore.load(ctx)
@@ -1041,7 +1041,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 if (pe > 0 && rev > 0) "%.2f".format(pe / rev.coerceAtLeast(1.0)) else "—", // PEG = PE/营收增速
                 "%.1f".format(tech?.dd60 ?: 0.0),                           // 距60高
                 if (cur > 0) "%.3f".format(cur) else "%.3f".format(tech?.close ?: 0.0),  // 今日
-                etfNamesOf(ctx, bare),                                    // 所属ETF（读 _etf_holdings.json 反查基金名）
+                etfNamesOf(ctx, bare),                                    // 所属ETF（读 etf_holdings.json 反查基金名）
                 TPlanCache.rangeFor(r.code) ?: "—",                       // 今日做T计划区间（PC _t_range 推，TPlanCache 缓存，覆盖全部持仓含微利票）
                 tech?.trend ?: "—",
                 tech?.kline ?: "—",

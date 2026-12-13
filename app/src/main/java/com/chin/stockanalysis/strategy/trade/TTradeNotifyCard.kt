@@ -18,7 +18,7 @@ import com.chin.stockanalysis.stock.database.StockDatabase
  * |---|---|---|
  * | 趋势图(↑上涨·形态) / RSI6 / SAR / MACD / OBV / 跌后K / 距60日高 | [PickTechTable.buildRow] | **盘中选股推送表**同一套 TechTags |
  * | 机构股(A·机构加仓/B·机构参与/C·散户票) | [InstHoldingsStore.gradeLabel] | PC `_publish_candidates._inst_cell` |
- * | 所属 ETF | `data/_etf_holdings.json`（[EtfHoldingsStore]） | PC `_etf_holdings.py` 生成的前五重仓覆盖 |
+ * | 所属 ETF | `data/etf_holdings.json`（[EtfHoldingsStore]） | PC `_etf_holdings.py` 生成的前五重仓覆盖 |
  * | VOL 量比 / 成交额 | `TechTags.volumeRatio` + `daily_snapshot.amount` | — |
  * | 主力成本 | **20 日成交量加权均价 VWAP20**（本地 K 线估算，标注口径） | PC 精确口径见 `smalltools/_vp.py` |
  * | 主力净流入 | `daily_snapshot.main_net_inflow`（万元） | 东财口径 |
@@ -148,7 +148,7 @@ object TTradeNotifyCard {
     }
 
     /**
-     * 个股「所属 ETF」：读 `data/_etf_holdings.json`（PC `_etf_holdings.py` 生成）
+     * 个股「所属 ETF」：读 `data/etf_holdings.json`（PC `_etf_holdings.py` 生成）
      * 的 `stocks[code].funds` 反查基金名称，最多列 [max] 只。
      */
     private fun etfNamesOf(ctx: Context, code6: String, max: Int = 3): String = try {

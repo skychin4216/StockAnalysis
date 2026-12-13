@@ -1,12 +1,12 @@
 {
   "summary": [
     {
-      "dir": "_stats",
+      "dir": "stats_archive",
       "files": 191,
       "refs": 210
     },
     {
-      "dir": "_records",
+      "dir": "records",
       "files": 71,
       "refs": 83
     },
@@ -81,7 +81,7 @@
       "refs": 10
     },
     {
-      "dir": "_auction_leaders",
+      "dir": "auction_leaders",
       "files": 5,
       "refs": 5
     },
@@ -91,7 +91,7 @@
       "refs": 4
     },
     {
-      "dir": "_postmortem",
+      "dir": "postmortem",
       "files": 3,
       "refs": 3
     },
@@ -151,7 +151,7 @@
       "refs": 1
     },
     {
-      "dir": "_auction",
+      "dir": "auction",
       "files": 1,
       "refs": 1
     },
@@ -196,7 +196,7 @@
       "smalltools\\_phase_registry.py"
     ],
     "logs": [
-      "AutoQuant\\_test_remote_http.py",
+      "AutoQuant\\test_remote_http.py",
       "AutoQuant\\autoquant\\logger.py",
       "AutoQuant\\autoquant\\remote_control.py",
       "AutoQuant\\verify_exe.py",
@@ -207,8 +207,8 @@
       "smalltools\\_apk_log_fetch.py"
     ],
     "cache": [
-      "AutoQuant\\_self_fit_pipeline.py",
-      "AutoQuant\\_wf_vp_hist.py",
+      "AutoQuant\\self_fit_pipeline.py",
+      "AutoQuant\\wf_vp_hist.py",
       "AutoQuant\\autoquant\\gui\\dividend_tab.py",
       "AutoQuant\\autoquant\\gui\\market_hot_tab.py",
       "AutoQuant\\autoquant\\gui\\stock_tab.py",
@@ -260,10 +260,10 @@
     "_intraday_minute": [
       "smalltools\\_intraday_segment_backtest.py"
     ],
-    "_auction": [
-      "smalltools\\_auction.py"
+    "auction": [
+      "smalltools\\auction.py"
     ],
-    "_auction_leaders": [
+    "auction_leaders": [
       "smalltools\\_auction_leader.py",
       "smalltools\\_auction_leader_bt.py",
       "smalltools\\_hot_stock_pool.py",
@@ -274,8 +274,8 @@
       "smalltools\\_board_peg_report.py"
     ],
     "params": [
-      "AutoQuant\\_test_exe_bridge.py",
-      "AutoQuant\\_test_remote_http.py",
+      "AutoQuant\\test_exe_bridge.py",
+      "AutoQuant\\test_remote_http.py",
       "AutoQuant\\autoquant\\auto_jobs.py",
       "AutoQuant\\autoquant\\cos_relay.py",
       "AutoQuant\\autoquant\\data_service.py",
@@ -333,7 +333,7 @@
       "AutoQuant\\autoquant\\gui\\refresh_tab.py",
       "smalltools\\_quad_refresh.py"
     ],
-    "_postmortem": [
+    "postmortem": [
       "AutoQuant\\autoquant\\gui\\review_tab.py",
       "smalltools\\_postmortem_agents.py",
       "smalltools\\cloud_download.py"
@@ -398,7 +398,7 @@
       "smalltools\\_failure_mine.py",
       "smalltools\\_morph_chart.py"
     ],
-    "_records": [
+    "records": [
       "AutoQuant\\autoquant\\gui\\watchlist_tab.py",
       "AutoQuant\\ml_predict.py",
       "core\\records\\_init__.py",
@@ -499,7 +499,7 @@
       "smalltools\\_signal_list_bt.py",
       "smalltools\\_stats_workbench.py"
     ],
-    "_stats": [
+    "stats_archive": [
       "AutoQuant\\autoquant\\gui\\stats_tab.py",
       "smalltools\\_algo_ab_bt.py",
       "smalltools\\_ambush_forward_bt.py",
@@ -724,7 +724,7 @@
       "smalltools\\_control_chart.py"
     ],
     "backtest_logs": [
-      "AutoQuant\\_wf_vp_hist.py",
+      "AutoQuant\\wf_vp_hist.py",
       "AutoQuant\\analyze_selection.py",
       "AutoQuant\\auto_fit_backtest.py",
       "AutoQuant\\export_params.py",

@@ -376,7 +376,7 @@ def _label(f):
     return "·"
 
 
-MAP_OUT = os.path.join(D, "_board_pos_map.json")
+MAP_OUT = os.path.join(D, "board_pos_map.json")
 BOARD_INDEX = os.path.join(D, "board_index.json")
 MAX_POS = 0.50          # 板块位置闸阈值：pos120 > 0.5 视为不合格（手册 §56.3）
 AMBUSH_POS = 0.20       # 埋伏档：pos120 <= 0.2 且资金强
@@ -384,7 +384,7 @@ STRONG_RANK = 50.0
 
 
 def export_map(strength=None):
-    """导出**个股级**板块位置映射 `data/_board_pos_map.json`（给 APK/选股做板块位置闸）。
+    """导出**个股级**板块位置映射 `data/board_pos_map.json`（给 APK/选股做板块位置闸）。
 
     结构：{asof, threshold, ambush_boards[], avoid_boards[], codes{code: {...}}}
       · codes[code].boards    该票所属板块（可能多个）
@@ -400,8 +400,8 @@ def export_map(strength=None):
         with open(BOARD_INDEX, encoding="utf-8") as f:
             bi = json.load(f)
     except Exception:                   # noqa: BLE001
-        bi = {}                         # 有 _board_members.json 时不需要它
-    # 板块成分优先用东财实时成分（_board_members.json，覆盖率≈全市场）；
+        bi = {}                         # 有 board_members.json 时不需要它
+    # 板块成分优先用东财实时成分（board_members.json，覆盖率≈全市场）；
     # 缺省时回退 board_index.json（老快照，仅 505/725 只）。
     mem = load_members()
     if mem:
@@ -468,7 +468,7 @@ def upload(files=None):
     jobs = files or [
         (os.path.join(D, "sector_flow_strength.json"),
          "stockanalysis/quant/sector_flow_strength.json"),
-        (os.path.join(D, "_board_pos_map.json"),
+        (os.path.join(D, "board_pos_map.json"),
          "stockanalysis/quant/board_pos_map.json"),
     ]
     ok = True
@@ -489,7 +489,7 @@ def upload(files=None):
     return ok
 
 
-MEMBERS = os.path.join(D, "_board_members.json")
+MEMBERS = os.path.join(D, "board_members.json")
 
 
 def _full_code(raw):
@@ -554,7 +554,7 @@ def save_members(m):
 
 
 def do_fetch_members(uni, workers=8):
-    """并发抓全部板块成分 → data/_board_members.json（覆盖全市场，含涨停/新股）。"""
+    """并发抓全部板块成分 → data/board_members.json（覆盖全市场，含涨停/新股）。"""
     from concurrent.futures import ThreadPoolExecutor, as_completed
     sess = _session()
     old = load_members()

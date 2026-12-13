@@ -179,7 +179,7 @@ def main():
         "naive_all": {h: {"n": naive_all["n"], "fwd": mean(naive_all, h)} for h in HOLDS},
         "naive_gated": {h: {"n": naive_gated["n"], "fwd": mean(naive_gated, h)} for h in HOLDS},
     }
-    out = os.path.join(HERE, "_records", "order_pos_gate_bt.json")
+    out = os.path.join(HERE, "records", "order_pos_gate_bt.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as fp:
         json.dump(summary, fp, ensure_ascii=False, indent=1)

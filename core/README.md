@@ -26,8 +26,8 @@ core/
 - `paper` / `qmt` / `xtquant` 真实实现就位后，在 `core.broker_api` 里 `@register` 即被上层无感使用。
 
 ### `core.records`（记录）
-- 实盘交易流水：`data/_trade_orders.jsonl(.enc)`（加密落盘，密钥在本地）。
-- 选股记忆/复盘账本：`smalltools/_records/`（`_pick_reviews.json` / `_selfreview_report.json`）；`_pick_ledger.jsonl` 已迁移至 `data/selection_records/engine_live/`。
+- 实盘交易流水：`data/trade_orders.jsonl(.enc)`（加密落盘，密钥在本地）。
+- 选股记忆/复盘账本：`smalltools/records/`（`pick_reviews.json` / `selfreview_report.json`）；`pick_ledger.jsonl` 已迁移至 `data/selection_records/engine_live/`。
 - 本层给统一读取入口，供 `core.review` 与 `exe` 直接调用。
 
 ### `core.algorithms`（算法）
@@ -52,7 +52,7 @@ from core.records import read_trade_ledger
 rows, status = read_trade_ledger()      # 读实盘流水
 
 from core.review import run_daily_review
-run_daily_review()                      # 刷新 _selfreview_report.json
+run_daily_review()                      # 刷新 selfreview_report.json
 ```
 
 ## 后续

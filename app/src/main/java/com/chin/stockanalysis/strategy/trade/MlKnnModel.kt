@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * 模型由 PC 端 smalltools/_export_ml_model.py 训练并导出到 assets/ml_knn_long.json：
  * - 特征：Kotlin 端口径（_kotlin_feats.py，与 StockCheckPipeline 同口径），10 维
  * - 标签：未来 30 日收益 > 0
- * - 样本：长线信号（_records/selected_*.json）最近 2 年，z-score 标准化
+ * - 样本：长线信号（records/selected_*.json）最近 2 年，z-score 标准化
  * - 模型：KNeighborsClassifier(k=5, weights=distance, metric=euclidean)
  *
  * 推理与 sklearn 完全一致：特征 z-score 缩放 → 欧氏距离 → k 近邻 → 距离加权投票

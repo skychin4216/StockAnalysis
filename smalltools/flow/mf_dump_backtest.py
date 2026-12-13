@@ -21,7 +21,7 @@ BUILD→PULL→WASH→DUMP 四阶段，其中 **DUMP 一票否决**（APK 侧 `m
   python smalltools/flow/mf_dump_backtest.py                 # 默认近5年、步长2个交易日
   python smalltools/flow/mf_dump_backtest.py --years 10 --step 3
   python smalltools/flow/mf_dump_backtest.py --stage DUMP --by-year
-输出：控制台分组表 + JSON 落 data/stats/_mf_dump_bt.json
+输出：控制台分组表 + JSON 落 data/stats/mf_dump_bt.json
 """
 import os
 import sys
@@ -39,7 +39,7 @@ from signals import main_force as mf # noqa: E402
 from kline.kline_store import load_store  # noqa: E402
 
 ROOT = ROOT
-OUT_JSON = os.path.join(ROOT, "data", "stats", "_mf_dump_bt.json")
+OUT_JSON = os.path.join(ROOT, "data", "stats", "mf_dump_bt.json")
 FWDS = (1, 3, 5, 10, 20)
 # 除权/复权断裂阈值：单日涨跌超过它，前向窗口判为不可信
 JUMP_PCT = 11.0

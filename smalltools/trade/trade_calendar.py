@@ -2,7 +2,7 @@
 """A 股交易日历（周末 + 节假日），守护据此实现「非交易日全天睡眠」。
 
 数据源：akshare.tool_trade_date_hist_sina（新浪，覆盖 1990-12-19 ~ 当年 12-31）。
-本地缓存 _records/_trade_calendar.json：
+本地缓存 records/trade_calendar.json：
   {"updated": "...", "end": "2026-12-31", "days": ["1990-12-19", ...]}
 
 判定原则：
@@ -21,7 +21,7 @@ sys.path.insert(0, TOOLS)
 import threading
 
 _DIR = HERE
-CAL_FILE = os.path.join(_DIR, "_records", "_trade_calendar.json")
+CAL_FILE = os.path.join(_DIR, "records", "trade_calendar.json")
 _lock = threading.Lock()
 _cache = None  # {"end": date, "days": set}
 _refresh_day = None  # 节流：同一天最多刷新一次（跨年时防反复打网络）

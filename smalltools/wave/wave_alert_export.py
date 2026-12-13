@@ -38,7 +38,7 @@ def export(store=None):
     # 2026-11-26 题材龙头标记（🔥龙头/🎯游资龙头/🔄反包龙头/📈趋势龙头）
     theme_map = {}
     try:
-        _yp = os.path.join(ROOT, 'data', '_records', '_theme_tags.json')
+        _yp = os.path.join(ROOT, 'data', 'records', 'theme_tags.json')
         _yd = json.load(open(_yp, encoding='utf-8'))
         for _r in (_yd.get('tags') or []):
             theme_map[_r.get('code')] = _r

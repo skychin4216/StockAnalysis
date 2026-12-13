@@ -35,7 +35,7 @@ import java.util.Locale
  * | 打分 | 股息率 35 + 位置 40 + 深跌 15 + 分红年限 10 | 同权重 |
  * | 分级 | ≥70 S / ≥55 A / ≥42 B / 其余观察 | 同 |
  *
- * 输出 JSON 与 PC 的 `_dividend_watch.json` **字段一致**（generated_at/capital/n_pool/n_hit/rows），
+ * 输出 JSON 与 PC 的 `dividend_watch.json` **字段一致**（generated_at/capital/n_pool/n_hit/rows），
  * 因此：
  * - 手机「⟳ 刷新」= 本文件现算 → 落盘 `filesDir/dividend_local.json` 展示；
  * - 手机「☁ 云同步」= 把该 JSON 传 COS（`cloud_sync.dividend_apk_key`）→ PC `_dividend_watch.pull_apk()` 可取。

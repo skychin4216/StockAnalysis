@@ -509,7 +509,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
 
     # ── 9:25 竞价直达订单（2026-11-05）────────────────────────────────
     # 数据：core.auction_feed（统一 wrapper：券商 L2 / 东财 / 腾讯 L1 / 离线）→
-    #       smalltools/_auction_leader 打分 → data/_auction_leaders/YYYY-MM-DD.jsonl 台账。
+    #       smalltools/_auction_leader 打分 → data/auction_leaders/YYYY-MM-DD.jsonl 台账。
     # 合并到 result["短线"] 的**最前面**，下游 build_candidates / 推送 / APK 精选
     # 全都消费同一份 dag_screen_latest.json，所以这里并入 = 真正进入当日生成订单。
     # 开关：AUCTION_DIRECT=on(默认，只放 stable 层) / report(只记录不并入) / off

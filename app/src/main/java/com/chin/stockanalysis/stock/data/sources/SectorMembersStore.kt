@@ -10,7 +10,7 @@ import org.json.JSONObject
  *
  * 背景：龙头页 / 股池「行业 / 概念」点击后要向东财 push2 取板块成分，经常超时或限流
  * （用户反馈「正在取成分…」卡住、化工等板块取不到）。PC 侧 `push_bundle` 已把
- * `data/_board_members.json`（496 板块）精简成 `board_members` 挂到 `push_latest.json`，
+ * `data/board_members.json`（496 板块）精简成 `board_members` 挂到 `push_latest.json`，
  * APK 消费后落 `filesDir/board_members.json`（见 [PushBundleIngest.consumeBoardMembers]）。
  *
  * 本对象负责读取并用它兜底：

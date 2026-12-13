@@ -14,7 +14,7 @@
 安全约束（硬编码，不可用配置绕开）：
 1. `dry_run=True` 时**永远不会**调用券商接口，只走 FakeBrokerAdapter；
 2. 真实报单必须同时满足 `TRADE_LIVE=1` 且 adapter.ready()，否则抛 NotReadyError；
-3. 所有报单无论真假都写 `data/_trade_orders.jsonl`（与 _trade_gateway 同一份日志）。
+3. 所有报单无论真假都写 `data/trade_orders.jsonl`（与 _trade_gateway 同一份日志）。
 """
 from .broker_adapter import (
     BrokerAdapter,

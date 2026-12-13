@@ -22,7 +22,7 @@ ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS); sys.path.insert(0, ROOT)
 from kline import kline_store as K
 
-HIST = os.path.join(ROOT, 'data', 'picks', '_radar_top10_hist.jsonl')
+HIST = os.path.join(ROOT, 'data', 'picks', 'radar_top10_hist.jsonl')
 
 
 def ind(c, v):

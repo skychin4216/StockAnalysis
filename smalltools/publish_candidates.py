@@ -121,7 +121,7 @@ DIGEST_FILE = os.path.join(ROOT, "data", "_push_digest.json")
 OUT_DEFAULT = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
 
 # APK 扫描结果（外部板块信号源）+ APK 上传的全量 K 线库（动态补池数据源）
-APK_SCAN_FILE = os.path.join(ROOT, "data", "_last_scan.json")
+APK_SCAN_FILE = os.path.join(ROOT, "data", "last_scan.json")
 # 每日节奏情报（daily_intel.py 产出：08:00 宏观/美股、09:00 亚太 → 利好利空板块 + 候选）
 DAILY_INTEL_FILE = os.path.join(ROOT, "data", "daily_intel.json")
 MARKET_DB = os.path.join(ROOT, "data", "market_data.db")
@@ -235,7 +235,7 @@ def hot_sectors(cache, industry, asof, top=8, window=20):
 
 # ── 1.5 APK 外部板块信号：动态补池 + 轮动合并 ───────────────────────────
 def load_apk_rotation():
-    """读取 APK 扫描结果(_last_scan.json)的 rotation，作为外部板块信号源。
+    """读取 APK 扫描结果(last_scan.json)的 rotation，作为外部板块信号源。
 
     APK 扫描覆盖全市场板块（PC 池只有 218 只核心股，可能漏掉池外强势板块，
     如农业种植）。返回 [{industry, sec_mom, catalyst, leaders:[{name,secid}], asof}]。
@@ -299,7 +299,7 @@ def _load_mainforce_maps():
     """加载主力画像相关产物（缺失则降级，不阻塞选股）。"""
     base = os.path.join(ROOT, "data")
     maps = {"profile": {}, "control": {}, "holder": None, "lhb": {}}
-    pj = os.path.join(base, "_main_force_profile.jsonl")
+    pj = os.path.join(base, "main_force_profile.jsonl")
     if os.path.exists(pj):
         try:
             for ln in open(pj, encoding="utf-8"):
@@ -310,7 +310,7 @@ def _load_mainforce_maps():
                 maps["profile"][r["code"]] = r
         except Exception:
             pass
-    cj = os.path.join(base, "_control_identify.jsonl")
+    cj = os.path.join(base, "control_identify.jsonl")
     if os.path.exists(cj):
         try:
             for ln in open(cj, encoding="utf-8"):
@@ -411,7 +411,7 @@ def ensure_mainforce_data(asof, max_age_h=6):
     if os.environ.get("MF_AUTO") == "0":
         return
     base = os.path.join(ROOT, "data")
-    prof = os.path.join(base, "_main_force_profile.jsonl")
+    prof = os.path.join(base, "main_force_profile.jsonl")
     lhb = os.path.join(base, "lhb.json")
 
     def fresh(p):
@@ -729,7 +729,7 @@ COLD_SECTORS_DEFAULT = [
     "水务", "燃气", "水泥", "钢铁", "基建", "工程设计", "铁路公路",
 ]
 COLD_PENALTY = 0.55          # soft 模式：短线 ratio × 该系数（排名后移但保留）
-COLD_IND_CACHE = os.path.join(ROOT, "data", "_records", "_industry_em.json")
+COLD_IND_CACHE = os.path.join(ROOT, "data", "records", "industry_em.json")
 
 
 def _em_industry_map(secids):
@@ -963,7 +963,7 @@ def apply_auction_gate(data, cache=None):
 
 # ─────────── 9:25 竞价龙头直达（2026-11-05）───────────
 # 数据流：core.auction_feed（券商 L2 / 东财 / 腾讯 L1 / 离线 统一 wrapper）
-#   → smalltools/_auction_leader 打分 → data/_auction_leaders/YYYY-MM-DD.jsonl 台账
+#   → smalltools/_auction_leader 打分 → data/auction_leaders/YYYY-MM-DD.jsonl 台账
 #   → 本函数把「跨期稳定层」并入 groups["短线"]（进入推送 + COS + APK「PC候选」）
 #   → AutoQuant/usecase_screen.py 同时把同一份 hits 并入 dag_screen_latest.json 订单。
 # 开关：AUCTION_DIRECT=on(默认，只放 stable 层) / report(只记录) / off
@@ -975,7 +975,7 @@ _AUCTION_LEDGER_TRIED = set()
 # 此前 9:25 台账只在 apply_auction_direct() 里被动触发，而守护 09:00~09:29 的
 # pre 段末尾直接 _sleep_until(9:30)，am 段又要先跑 1~7 分钟 run_prep；
 # 结果 9:25~9:45 这个窗口内**没有任何代码执行**（今天 rounds={}、
-# data/_auction_leaders/ 停在 11-25，竞价快照只剩中午 FORCED 演练）。
+# data/auction_leaders/ 停在 11-25，竞价快照只剩中午 FORCED 演练）。
 # 现在由守护在 09:15 / 09:25 显式驱动，且 am 首轮抢在 prep 之前跑。
 AUCTION_REQUEST_FILE = os.path.join(ROOT, "data", "qmt_bridge", "auction_request.json")
 AUCTION_SNAPSHOT_FILE = os.path.join(ROOT, "data", "qmt_bridge", "auction_snapshot.json")
@@ -1076,7 +1076,7 @@ def build_auction_925_ledger(log=print):
             _names = {}
             try:
                 _np = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                   "data", "_code_names.json")
+                                   "data", "code_names.json")
                 _names = json.load(open(_np, encoding="utf-8")) or {}
             except Exception:
                 _names = {}
@@ -1112,7 +1112,7 @@ def _ensure_auction_ledger():
     _AUCTION_LEDGER_TRIED.add(day)
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        ledger = os.path.join(root, "data", "_auction_leaders", day + ".jsonl")
+        ledger = os.path.join(root, "data", "auction_leaders", day + ".jsonl")
         if os.path.exists(ledger):
             return
         if root not in sys.path:
@@ -2023,10 +2023,10 @@ def _find_item_by_secid(data, secid):
 # 2026-09-12 四次定稿（用户确认）：再增 1 列「机构股」→ **17 列**，与 APK/exe 的
 #   「技术假设(PickTechTable)」同口径；盘中选股与收盘复盘全部用这一套 UI 模板。
 #   机构股取值 = A·机构加仓 / B·机构参与 / C·散户票 / —（无季报数据），
-#   来源 data/_inst_holdings.json（smalltools/screen/inst_holdings.py 每周 --update-pool 刷新，
+#   来源 data/inst_holdings.json（smalltools/screen/inst_holdings.py 每周 --update-pool 刷新，
 #   usecase inst_holding）；口径见《机构持续加仓自动选股池.txt》与 _inst_holdings 模块。
 # 2026-09-13 五次定稿（用户要求）：再增 1 列「国家队」→ **18 列**（与 APK/exe 的
-#   national_flow 节点同一份资产 data/_national_flow_hist.json，推送侧只读不算）。
+#   national_flow 节点同一份资产 data/national_flow_hist.json，推送侧只读不算）。
 #   国家队取值 = ▲国 06-30（国家队流入+披露日）/ ▼基 03-31（大基金流出）/ 退社 12-31（社保退出）
 #   / =国·基·社（有披露但持稳）/ —（无披露记录）；最多并列 2 条，均带季报披露日。
 #   用户诉求原话：「要能看到是否有国家队/大基金/机构买入或者卖出，以及买入卖出的时间点」。
@@ -2475,7 +2475,7 @@ def _etf_tags(codes, industries=None, strict=False):
     """6位代码集合 → {code: 所属ETF}。
 
     两级口径（2026-09-12 用户确认「按板块关键词回填」）：
-      ① 命中核心 ETF 前十大重仓矩阵（data/_etf_holdings.json）→ 直接用它；
+      ① 命中核心 ETF 前十大重仓矩阵（data/etf_holdings.json）→ 直接用它；
       ② 未覆盖 → 用该票的东财行业名去 THEME_RULES 关键词匹配，回填对应行业 ETF 简称；
       ③ 仍空 → ""（渲染为 —）。
     `industries` = {code: 行业名}；`strict=True` 时只认 ①（实仓镜像核对用）。
@@ -2502,7 +2502,7 @@ _INST_MAP = {"key": None, "data": {}}
 
 
 def _inst_map():
-    """机构判定映射 {code: (grade, label, score, verdict)}（按 data/_inst_holdings.json mtime 缓存）。
+    """机构判定映射 {code: (grade, label, score, verdict)}（按 data/inst_holdings.json mtime 缓存）。
 
     数据资产由 smalltools/screen/inst_holdings.py 每周 --update-pool 刷新（东财机构持股一览表 +
     股东户数）；缺失或解析失败时返回 {}，调用方降级为「—」，不阻塞推送。
@@ -2548,7 +2548,7 @@ def _inst_cell(code):
 #          —— 并且要回答「它们会不会**直接买某只股票**（而不是只买 ETF）」。
 # 答：会。ETF 只是汇金 2015 后的主通道；社保（委托组合）、大基金（定增/战投）、
 #     证金（2015 救市资管计划）基本都是**直接持股个股**。因此本列合流三类证据，
-#     数据源 = data/_national_flow_hist.json 的 snap 字段（_national_flow.build_snapshot
+#     数据源 = data/national_flow_hist.json 的 snap 字段（_national_flow.build_snapshot
 #     预计算，与 APK/exe 的 national_flow 节点同一份资产、同一口径，推送侧只读不算）。
 #
 #   ① 告▲基 04-24  公告级：股东增减持 / 定增获配公告（**T+1**，比季报快 1-3 个月）
@@ -2563,7 +2563,7 @@ _NAT_SYM = {"流入": "▲", "流出": "▼", "退出": "退", "持稳": "="}
 _ANN_SYM = {"增持": "▲", "减持": "▼"}
 _NAT_KIND = {"nat": "国", "big": "基", "ss": "社", "nb": "北", "": ""}
 _NAT_LAB = (("nat", "国"), ("big", "基"), ("ss", "社"))
-_NAT_ASSET = os.path.join(ROOT, "data", "_national_flow_hist.json")
+_NAT_ASSET = os.path.join(ROOT, "data", "national_flow_hist.json")
 
 
 def _nat_map():
@@ -2680,7 +2680,7 @@ def _nat_cell(code):
 
 
 def _national_etf_lines(max_lines=4):
-    """🏛 国家队（汇金）ETF 份额摘要 —— 直接读 _etf_share_signal.json 的 judge 段。
+    """🏛 国家队（汇金）ETF 份额摘要 —— 直接读 etf_share_signal.json 的 judge 段。
 
     2026-09-13 新增（用户要求：ETF 页要能看到国家队在买还是在卖 + 时间点 + 判断）。
     资产由 smalltools/_etf_share_flow.py 维护：
@@ -2688,7 +2688,7 @@ def _national_etf_lines(max_lines=4):
     缺失时返回 []，不影响推送。
     """
     try:
-        with open(os.path.join(ROOT, "data", "_etf_share_signal.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "etf_share_signal.json"), encoding="utf-8") as f:
             sig = json.load(f) or {}
     except Exception:  # noqa: BLE001
         return []
@@ -2715,14 +2715,14 @@ def _national_etf_lines(max_lines=4):
     return out
 
 
-_INST_POOL_OUT = os.path.join(ROOT, "data", "picks", "_inst_pool.json")
-_INST_POOL_ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "data", "picks", "_inst_pool.json")
+_INST_POOL_OUT = os.path.join(ROOT, "data", "picks", "inst_pool.json")
+_INST_POOL_ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "data", "picks", "inst_pool.json")
 
 
 def _write_inst_pool(secs, asof=""):
-    """把本轮全部表（五段选股 + 实仓镜像）的股票汇总落盘 data/picks/_inst_pool.json。
+    """把本轮全部表（五段选股 + 实仓镜像）的股票汇总落盘 data/picks/inst_pool.json。
 
-    与 data/_inst_holdings.json 同目录，供 usecase `inst_holding` 的 `inst_pool_build` 节点读取
+    与 data/inst_holdings.json 同目录，供 usecase `inst_holding` 的 `inst_pool_build` 节点读取
     （APK / exe 双端），实现「推送选股池 → 机构判定 → 多理论止损」离线闭环。同时镜像到
     assets/data 供 APK 内置读取。失败静默（不阻塞推送）。
     """
@@ -3604,7 +3604,7 @@ def _append_pos_block(lines, data):
 
 
 def _intel_lines(max_age_min=150):
-    """盘中轮正文·最新情报前导：读 _last_scan.json（情报扫描每 10 分钟刷新）。
+    """盘中轮正文·最新情报前导：读 last_scan.json（情报扫描每 10 分钟刷新）。
 
     快照缺失/过旧(>max_age_min)/时钟超前时返回空（盘外或未启动不误报）。
     只做「展示参考」，不改动选股结果。返回页面行列表(含空行分隔)。
@@ -3778,13 +3778,13 @@ def _etf_index_cache():
 
 
 # ETF 低位 usecase 当日发布物（_etf_publish.py 产出，含 gate + signal_today + approach）
-ETF_LIVE_FILE = os.path.join(ROOT, "data", "picks", "_etf_live_picks.json")
+ETF_LIVE_FILE = os.path.join(ROOT, "data", "picks", "etf_live_picks.json")
 
 
 def _etf_table_rows():
     """ETF 低位低吸当日命中 → 并入推送候选表（2026-09-10）。
 
-    数据源 data/picks/_etf_live_picks.json = _etf_publish.py 跑 etf_dip usecase 产出，
+    数据源 data/picks/etf_live_picks.json = _etf_publish.py 跑 etf_dip usecase 产出，
     与 APK ETF 页同源；signal_today 为空 → ([], "")，调用方不建段。
     统一 17 列（2026-09-12 四次定稿）单元格映射（ETF 无「均线粘合/所属ETF」口径，置空）：
       距60日高/今日/趋势图谱/星后形态/趋势图←由日K现算（与股票段同口径）；趋势图谱若未命中
@@ -4093,12 +4093,12 @@ def _new_strategy_section(asof):
     本段按 `_useful_cols.COLS` **19 列统一口径**出表，作为新增战法接入主链的
     展示出口；不自动生成订单（自动下单仍走 PC 主算主链，避免双端口径漂移）。
 
-    数据源优先当日 `data/_dragon_head.json`；非当日才离线重放一次
+    数据源优先当日 `data/dragon_head.json`；非当日才离线重放一次
     `_dragon_head.pick(with_quote=False)` 并落盘（同日内存缓存，零网络、零重复算）。
     """
     import json
     from util import useful_cols as uc 
-    path = os.path.join(os.path.dirname(HERE), "data", "_dragon_head.json")
+    path = os.path.join(os.path.dirname(HERE), "data", "dragon_head.json")
     day = str(asof or "")[:10]
     res = None
     try:
@@ -4669,9 +4669,9 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         if not pos_in_img:
             _append_pos_block(p3, data)
 
-    # ── 机构判定池落盘（data/picks/_inst_pool.json + assets 镜像）──
+    # ── 机构判定池落盘（data/picks/inst_pool.json + assets 镜像）──
     #  供 usecase inst_holding 的 inst_pool_build 读取（APK/exe 双端离线跑机构季报判定），
-    #  与 data/_inst_holdings.json 同目录；失败静默，不影响本轮推送。
+    #  与 data/inst_holdings.json 同目录；失败静默，不影响本轮推送。
     if img_secs:
         _write_inst_pool(img_secs, asof)
 
@@ -4963,7 +4963,7 @@ def _push_etf_scan_quant(cfg, log=print):
     rows = [r for r in (_LAST_ETF_SCAN or []) if str(r.get("code") or "").isdigit()]
     if not rows:
         return False
-    flag = os.path.join(HERE, "_records",
+    flag = os.path.join(HERE, "records",
                         "_etf_scan_quant_%s.flag" % datetime.date.today().strftime("%Y%m%d"))
     if os.path.exists(flag):
         return False
@@ -5138,7 +5138,7 @@ def _round_codes(data):
     """把本轮实际候选（`data.groups` 各档 + `prepared`）转成 `push_bundle._codes_to_picks`
     需要的 `{secid: {...}}`。
 
-    2026-12-09 修「PC 精选没票」：`items.picks` 此前只由 `_pick_ledger.jsonl`（收盘 15:20
+    2026-12-09 修「PC 精选没票」：`items.picks` 此前只由 `pick_ledger.jsonl`（收盘 15:20
     自检才写一条）生成，所以盘中每轮推送的 picks 段恒为空 —— 用户看到的就是「PC 选股了但
     手机 PC 精选一只都没有」。档位顺序按 groups 插入顺序（短线→中线→长线）保留优先级。
     """
@@ -5242,7 +5242,7 @@ def _push_skip_label(data, cfg, last_push_at=None):
 #   上午段 09:30-11:30：段首跑一次 prep（下载 data/kline_store.json 增量 → XML DAG 当日选股）
 #   下午段 13:00-15:00：段首再跑一次 prep（数据更新到当日最新后再跑 XML DAG）
 # prep 完成后本段立即选股一次，之后每 interval 秒一轮；非交易时段挂起。
-# 状态（当天哪段已 prep / 各段上次选股时间）持久化 daemon/run/_daemon_rhythm.json，
+# 状态（当天哪段已 prep / 各段上次选股时间）持久化 daemon/run/daemon_rhythm.json，
 # 守护重启或换日期不会重复 prep。
 #
 # 2026-09-04 用户决策：codebuddy 不再调用 smalltools 的回溯+拟合
@@ -5252,7 +5252,7 @@ def _push_skip_label(data, cfg, last_push_at=None):
 #   下载 _update_cache_inc：有缺口约 6.2 分钟(218 只并发10)，无缺口秒回
 #   XML DAG 当日选股 usecase_screen：约 1 分钟内
 #   单轮选股+推送 run_once：约 1 分钟
-RHYTHM_FILE = os.path.join(HERE, "daemon", "run", "_daemon_rhythm.json")
+RHYTHM_FILE = os.path.join(HERE, "daemon", "run", "daemon_rhythm.json")
 PREP_DOWNLOAD = os.path.join(HERE, "ingest/update_cache_inc.py")
 # 手机 COS 镜像同步（2026-09-11）：拉 APK 上传的实仓 real_positions + 用户关注板块
 # 到本地镜像，供 PC/exe 持仓评估与推送「📌 关注板块」消费。此前守护从不自动拉取。
@@ -5973,7 +5973,7 @@ def _morning_digest_pre9(dry, log=print):
 
 
 def _prefetch_indexes(log=print):
-    """09:00 预热先行刷新四大指数缓存（data/_index_market.json 在线拉取）。
+    """09:00 预热先行刷新四大指数缓存（data/index_market.json 在线拉取）。
 
     保证 09:20 开盘速览（结论文本 + XY 轴蜡烛图）用的必然是最新收盘数据；
     在线失败自动回退本地缓存，且失败不阻塞预热主流程（09:20 速览还会再在线重试）。
@@ -6093,7 +6093,7 @@ def _commit_headroom_mb():
         return None
 
 
-_SNAP_LOCK = os.path.join(ROOT, "data", "_records", "_snap_running.lock")
+_SNAP_LOCK = os.path.join(ROOT, "data", "records", "_snap_running.lock")
 _DAG_OOM_UNTIL = 0.0     # 子进程因内存失败后的冷却截止（epoch）
 
 
@@ -6267,7 +6267,7 @@ def run_etf_publish(log=print):
     """15:12 ETF 低位 usecase 当日发布（XML 单一源选股）+ 推送行情到手机（每日一次）。
 
     与三周期同源：smalltools/_etf_publish.py 读 assets/usecases/etf_dip_usecase.xml
-    （APK 与 Python 引擎共用），刷新 ETF 行情(腾讯 qfq) → 发布 data/picks/_etf_live_picks.json
+    （APK 与 Python 引擎共用），刷新 ETF 行情(腾讯 qfq) → 发布 data/picks/etf_live_picks.json
     → 尝试 adb 推送 etf_cache.json 到手机（无设备在线则跳过，不阻塞）。
     失败仅留痕，不影响守护流程。
     2026-09-13：顺带跑一次宽基 ETF 份额快照（见 _etf_share_snap），用于日频跟踪国家队。
@@ -6339,13 +6339,13 @@ _ETFSIG_SENT = os.path.join(ROOT, "data", "etf_share_alert.json")
 
 
 def _etf_share_alert(log=print):
-    """读 _etf_share_signal.json：出现份额拐点 / 机构主导赎回 → 单独推一条微信。
+    """读 etf_share_signal.json：出现份额拐点 / 机构主导赎回 → 单独推一条微信。
 
     ★ 幂等：以 data/etf_share_alert.json 记账「已推送的日期」，同一交易日只推一次
       （守护可能重启，故不能只用内存标记）。
     """
     try:
-        with open(os.path.join(ROOT, "data", "_etf_share_signal.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "etf_share_signal.json"), encoding="utf-8") as f:
             sig = json.load(f) or {}
     except Exception as e:  # noqa: BLE001
         log("  份额拐点信号读取失败：%s" % e)
@@ -6416,7 +6416,7 @@ def _mark_round_count(slot):
     _save_rhythm(d)
 
 
-T_TRADE_STATE = os.path.join(HERE, "_records", "_t_trade_push_state.json")
+T_TRADE_STATE = os.path.join(HERE, "records", "_t_trade_push_state.json")
 
 
 def _t_trade_sig(recs):
@@ -6523,13 +6523,13 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
 
 
 # 2026-10-22 用户需求：每轮选股顺带跑持仓做T/解套分析，推 QQ邮箱 + push+（relay=False 不写 COS）。
-_T_UNWIND_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "_t_unwind_state.json")
+_T_UNWIND_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "t_unwind_state.json")
 # 2026-10-31：做T/解套随轮推送的最小间隔（秒）。此前只判「60 分钟内且内容一致」，
 # 盘中价格每轮都变 → 内容必然变 → 每轮都推（10-30 下午连推 6 次）。改为一律 ≥120 分钟。
 _T_UNWIND_MIN_SEC = int(os.environ.get("T_UNWIND_MIN_SEC") or 7200)
 
 # 2026-10-31：做T计划正文渲染状态（用户指定 2026-10-07 02:05 那条的排版）
-T_PLAN_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "_t_plan_push_state.json")
+T_PLAN_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "t_plan_push_state.json")
 _T_PLAN_MIN_SEC = int(os.environ.get("T_PLAN_MIN_SEC") or 7200)
 
 
@@ -6803,7 +6803,7 @@ def _do_round(slot, dry, use_ctx, log):
         from resonance import resonance_ambush as _RA 
         _rr = _RA.scan_and_save(quiet=True)
         if _rr:
-            log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/picks/_resonance_ambush.json"
+            log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/picks/resonance_ambush.json"
                 % (_rr.get("hit_count", 0), len(_rr.get("groups", []))))
     except Exception as e:  # noqa: BLE001
         log("共振埋伏扫描异常（不阻塞）：%s" % e)
@@ -6962,7 +6962,7 @@ def _push_eod_summary(dry, use_ctx, log):
         log("收盘市场观点追加失败: %s" % e)
     # ②.5 自检复盘摘要（尾盘已入账本/结算，asof 一致才追加；失败不影响总结）
     try:
-        with open(os.path.join(HERE, "_records", "_selfreview_report.json"),
+        with open(os.path.join(HERE, "records", "selfreview_report.json"),
                   encoding="utf-8") as f:
             sr = json.load(f)
         if sr and sr.get("asof") == asof and sr.get("text"):
@@ -7232,7 +7232,7 @@ def run_prep(session, interval=600, log=print, stop_check=None):
         if not ok:
             break
     # 2026-09-11：同步手机 COS 镜像（实仓 real_positions + 用户关注板块）。PC 侧 exe 与
-    # 推送的页3 实仓、📌关注板块都读本地镜像 `_records/cloud`/`user_focus_sectors.json`，
+    # 推送的页3 实仓、📌关注板块都读本地镜像 `records/cloud`/`user_focus_sectors.json`，
     # 而此前守护从不自动拉取 → 镜像长期陈旧（实测停在 09-05，实仓评估失真）。
     # 纯拉取，失败只留痕、不阻塞首刷（离线/无配置时沿用上一份镜像）。
     if not (stop_check is not None and stop_check()):
@@ -7296,15 +7296,15 @@ def _monthly_pool_refresh(dry, log):
     """月度双创核心池刷新（用户 2026-09-16 需求：每月 1 日更新股票池和个股板块，
     剔除 ST/亏损）。
 
-    动作：重算 data/picks/_cybc_pool.json（东财行业/PE/市值综合评分，剔新 ST/亏损、
+    动作：重算 data/picks/cybc_pool.json（东财行业/PE/市值综合评分，剔新 ST/亏损、
     纳入次新）→ 新入池股补 2008 起全历史（cybc_pool.py --history）→ 微信概要。
-    幂等：月度 flag（data/picks/_cybc_pool_month.json 记已执行月份），
+    幂等：月度 flag（data/picks/cybc_pool_month.json 记已执行月份），
     月 1 日守护未开则当月首个守护日自动补跑。返回 True=已执行。
     """
     import subprocess
     ym = datetime.date.today().strftime("%Y-%m")
     here = os.path.dirname(os.path.abspath(__file__))
-    flag = os.path.join(here, "data", "picks", "_cybc_pool_month.json")
+    flag = os.path.join(here, "data", "picks", "cybc_pool_month.json")
     try:
         with open(flag, encoding="utf-8") as f:
             if json.load(f).get("ym") == ym:
@@ -7320,7 +7320,7 @@ def _monthly_pool_refresh(dry, log):
         n_new = ""
         try:
             with open(os.path.join(os.path.dirname(here), "data",
-                                   "_cybc_pool.json"), encoding="utf-8") as f:
+                                   "cybc_pool.json"), encoding="utf-8") as f:
                 n_new = json.load(f).get("n")
         except (OSError, ValueError):
             pass
@@ -7356,7 +7356,7 @@ def _offhour_watch_until(target, dry, log, stop_check):
     """非交易时间哨兵（2026-09-17 用户口径修正）：每小时**只采集去重存池**。
 
     昨晚（09-17 凌晨 02:39）实测每小时推送太频繁，用户要求删除非交易时间的即时推送，
-    改为「采集 + 去重 + 写新闻池」（_records/_offhour_news_pool.jsonl），
+    改为「采集 + 去重 + 写新闻池」（records/_offhour_news_pool.jsonl），
     推送统一交给 08:00 pre8 与盘中 1h 节奏消费（push=False）。
     到 target 时刻返回，交回正常盘段节奏。详见 smalltools/news.offhour_watch.py。
     """
@@ -7630,7 +7630,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             try:
                 from workbench.workbench import eod_reflect as _er 
                 rep, _llm = _er.reflect(log=log)
-                log("✓ 收盘自我反思完成（写 data/_records/_eod_reflect_%s.md，llm=%s）" % (_er._today(), _llm))
+                log("✓ 收盘自我反思完成（写 data/records/_eod_reflect_%s.md，llm=%s）" % (_er._today(), _llm))
                 try:
                     from push import push_text_cli as P 
                     P.push_text_cli(rep[:1500], title="收盘自我反思 %s" % _er._today())
@@ -7716,7 +7716,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         except Exception as _es:  # noqa: BLE001
                             log("板块资金流刷新失败（不阻塞）：" + str(_es))
                         # 2026-12-06：板块成分收盘补拉（APK 龙头页/股池兜底数据源）。
-                        #   data/_board_members.json 由 push_bundle 随包下发，原先只有手工
+                        #   data/board_members.json 由 push_bundle 随包下发，原先只有手工
                         #   `--members` 才更新；当日已刷新则跳过，失败不阻塞收盘任务。
                         try:
                             import datetime as _dt
@@ -7729,7 +7729,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             else:
                                 _uni = _sfs.board_universe(_sfs._session(), kind="t2")
                                 _bm = _sfs.do_fetch_members(_uni, workers=8)
-                                log("✓ 板块成分收盘补拉 %d 个板块 → data/_board_members.json" % len(_bm))
+                                log("✓ 板块成分收盘补拉 %d 个板块 → data/board_members.json" % len(_bm))
                         except Exception as _eb:  # noqa: BLE001
                             log("板块成分补拉失败（不阻塞）：" + str(_eb))
                         # 2026-10-07：收盘复盘必推次日做T计划（T-1）
@@ -7805,7 +7805,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         #   + 行业/概念每日上涨规律，后台跑（共用一次 kline_store，约 1~2 分钟）。
                         try:
                             import subprocess as _sp2
-                            _dflag = os.path.join(ROOT, "data", "_records", "_daily_patrol_%s.done"
+                            _dflag = os.path.join(ROOT, "data", "records", "_daily_patrol_%s.done"
                                                   % datetime.date.today().strftime("%Y%m%d"))
                             if dry:
                                 log("收盘巡诊/板块规律：dry 模式跳过")
@@ -7831,7 +7831,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(
-                            HERE, "_records",
+                            HERE, "records",
                             "_review_retry_%s.count" % datetime.date.today().strftime("%Y%m%d"))
                         _rc = 0
                         try:

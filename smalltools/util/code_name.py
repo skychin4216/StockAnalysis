@@ -5,7 +5,7 @@
 
 数据源头 `data/kline_store.json` 是干净的（856 只 name 全部非空、无一个等于代码），
 但下游 21 处各自写 `"name": x.get("name") or code` 兜底，一旦上游数据不带 name，
-就把代码当名字显示；`data/_code_names.json` 旧版还有 11 处裸码冲突
+就把代码当名字显示；`data/code_names.json` 旧版还有 11 处裸码冲突
 （`000001` 被上证指数抢占 → 平安银行显示成「上证指数」）。
 
 本模块提供统一入口 `resolve_name()`：
@@ -40,7 +40,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-NAMES_JSON = os.path.join(_ROOT, "data", "_code_names.json")
+NAMES_JSON = os.path.join(_ROOT, "data", "code_names.json")
 
 # 已知更名/歧义覆盖（移植自 APK StockNameFix.OVERRIDES 的关键项）
 # 优先级最高，防止上游数据错名。
@@ -87,7 +87,7 @@ def to_secid(code):
 
 @lru_cache(maxsize=1)
 def _table():
-    """轻量名表（data/_code_names.json，_lru 一次加载）。"""
+    """轻量名表（data/code_names.json，_lru 一次加载）。"""
     try:
         with open(NAMES_JSON, encoding="utf-8") as f:
             return json.load(f) or {}

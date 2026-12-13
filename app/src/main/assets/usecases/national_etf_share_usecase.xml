@@ -14,7 +14,7 @@
   双端共用：APK UseCaseLoader 直接加载执行；usecase_pipeline.py（与本 XML 同居
   assets/usecases 的 Python 引擎）解析同一份 XML —— 任何一端只改 XML，双端行为自动同源。
   参数全部在 pipeline XML（national_etf_share_pipeline.xml），改参数只改那一处。
-  数据资产：data/_etf_share_signal.json + data/_etf_share_hist.json
+  数据资产：data/etf_share_signal.json + data/etf_share_hist.json
   产出算法：smalltools/_etf_share_flow.py（唯一事实源；探针 smalltools/_probe_fund_holders.py 已转正）
   规则出处：E:\Android\work\dev\选股思路\国家队资金研究.md、
              机构突破指南.md（§8 FundFlowAnalyzer）

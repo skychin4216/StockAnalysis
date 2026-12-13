@@ -257,7 +257,7 @@ object NodeRegistry {
         }
         // ══════════ 机构持续加仓 usecase（2026-09-12；《机构持续加仓自动选股池.txt》） ══════════
         // 链：inst_pool_build（三大周期选股+ETF全行业扫描+ETF top5+实仓汇总）→ inst_holding_judge
-        //     （贴 A 精选/B 观察/C 散户票，读 data/_inst_holdings.json）→ stop_loss_vote（多理论止损）。
+        //     （贴 A 精选/B 观察/C 散户票，读 data/inst_holdings.json）→ stop_loss_vote（多理论止损）。
         // 参数全部在 inst_holding_pipeline.xml（双端同源）；判定算法单一事实源 = smalltools/_inst_holdings.py。
         register("inst_pool_build") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.InstPoolBuildNode(
@@ -275,7 +275,7 @@ object NodeRegistry {
             )
         }
         // ══════════ 国家队 / 大基金持有进出（2026-09-13；国家队资金研究.md + 机构突破指南.md） ══════════
-        // 数据资产 data/_national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
+        // 数据资产 data/national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
         // 判定算法单一事实源 = smalltools/_national_flow.py；资产内 snap 已含结果，双端只读不算，避免口径漂移。
         // 已挂入：etf_holdings_top5_pipeline.xml（阶段2）/ etf_industry_scan_pipeline.xml（阶段3）/
         //         inst_holding_pipeline.xml（filter：三周期选股 + 两条 ETF 链 + 实仓汇总池）。
@@ -299,7 +299,7 @@ object NodeRegistry {
             )
         }
         // ══════════ 国家队（汇金）宽基 ETF 份额动向（2026-09-13；national_etf_share） ══════════
-        // 数据资产 data/_etf_share_signal.json（当日信号）+ data/_etf_share_hist.json（逐只份额四象限）。
+        // 数据资产 data/etf_share_signal.json（当日信号）+ data/etf_share_hist.json（逐只份额四象限）。
         // 与 national_flow 的分工：national_flow 读「十大流通股东」=个股级、季报滞后；
         // 本节点读「宽基 ETF 份额(申赎)」=市场/宽基级、每日可观测（汇金 2015 后主要借道宽基 ETF）。
         // 判定算法单一事实源 = smalltools/_etf_share_flow.py；资产内 judge 已含结论，双端只读不算。
@@ -949,7 +949,7 @@ object NodeRegistry {
                 enabled = (config["enabled"] ?: "true").lowercase() != "false"
             )
         }
-    // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/_dividend_watch.json 缓存展示
+    // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/dividend_watch.json 缓存展示
     register("dividend_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendScanNode() }
     register("dividend_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendOutputNode() }
     // 长线价值闸（2026-11-29）：PC _long_value_gate.py 的 Kotlin 镜像，phase_c_score_long_pipeline.xml 使用

@@ -470,7 +470,7 @@ class PickAutoForm(_FormBase):
 
     def __init__(self, tab, parent=None):
         super().__init__(tab, parent)
-        self.hint("读当日选股账本（data/selection_records/engine_live/_pick_ledger.jsonl），"
+        self.hint("读当日选股账本（data/selection_records/engine_live/pick_ledger.jsonl），"
                   "按评分排序取 Top N，跳过已持仓，按单票金额买入；可加大盘闸门与时间窗。")
         form = QFormLayout()
 

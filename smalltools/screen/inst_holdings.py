@@ -17,7 +17,7 @@
   data/institutional_cache.csv   格式与参考方案「方式1」完全一致（人工/同花顺导出可覆盖）：
       code,name,period,hold_ratio,hold_ratio_change,n_funds
       一只股票多期多行（「连续加仓期数」需要多期）。
-  data/_inst_holdings.json       全市场判定明细（各机构类型分档 + 股东户数 + 分级），
+  data/inst_holdings.json       全市场判定明细（各机构类型分档 + 股东户数 + 分级），
                                  供 usecase / 推送 17 列表 / 决策工作台 Excel 复用。
 
 三档降级（与参考方案一致，算法与数据源完全解耦）：
@@ -63,9 +63,9 @@ ROOT = os.path.dirname(HERE)
 DATA_DIR = os.path.join(ROOT, "data")
 ASSET_DATA = os.path.join(ROOT, "app", "src", "main", "assets", "data")
 CSV_FILE = os.path.join(DATA_DIR, "institutional_cache.csv")
-OUT_FILE = os.path.join(DATA_DIR, "_inst_holdings.json")
+OUT_FILE = os.path.join(DATA_DIR, "inst_holdings.json")
 RAW_FILE = os.path.join(DATA_DIR, "_inst_raw.json.gz")
-ASSET_OUT = os.path.join(ASSET_DATA, "_inst_holdings.json")
+ASSET_OUT = os.path.join(ASSET_DATA, "inst_holdings.json")
 
 CSV_HEAD = ["code", "name", "period", "hold_ratio", "hold_ratio_change", "n_funds"]
 
@@ -517,7 +517,7 @@ def mock_snapshot():
 # ═══════════════════════ 对外 API ═══════════════════════
 
 def load_cache():
-    """读 data/_inst_holdings.json（缺失回退 CSV → mock）。返回完整快照 dict。"""
+    """读 data/inst_holdings.json（缺失回退 CSV → mock）。返回完整快照 dict。"""
     if os.path.exists(OUT_FILE):
         try:
             with open(OUT_FILE, encoding="utf-8") as f:

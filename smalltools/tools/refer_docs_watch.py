@@ -27,7 +27,7 @@ import sys
 
 REF_DIR = r"E:\Android\refer_docs"
 MARKER = os.path.join(_ROOT,
-                      "data", "refer_docs", "_analyzed.json")
+                      "data", "refer_docs", "analyzed.json")
 EXTS = {".pdf", ".docx", ".doc", ".md", ".txt", ".xlsx", ".pptx"}
 
 

@@ -59,7 +59,7 @@ def capabilities() -> dict:
 def get_trade_channel(name: str = "paper", **kw):
     """交易通道工厂。
 
-    - paper：模拟盘（_trade_gateway.PaperGateway，立即可用，含风控+落盘 _trade_orders.jsonl）
+    - paper：模拟盘（_trade_gateway.PaperGateway，立即可用，含风控+落盘 trade_orders.jsonl）
     - qmt / live_broker：真实券商（场景2），需开户 + TRADE_LIVE=1，未接入→NotReadyError
     """
     try:

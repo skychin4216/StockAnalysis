@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """🔍 ETF 搜索（2026-10-29 用户口径：APK ETF 页有「搜某票被哪些基金持有」，PC 也要有）。
 
-数据源：`data/_etf_holdings.json`（PC 守护生成，APK ETF 页同源）
+数据源：`data/etf_holdings.json`（PC 守护生成，APK ETF 页同源）
 结构：
   funds  = [{code, name, theme, top:[{code,name,ratio,chg_type,chg_pct}]}]
   stocks = {股票代码: {name, funds:[ETF代码...], sum_ratio, pos60, n}}
@@ -73,7 +73,7 @@ class EtfSearchDialog(QDialog):
 
     # ── 数据 ──
     def _load(self):
-        path = os.path.join(_data_dir(), "_etf_holdings.json")
+        path = os.path.join(_data_dir(), "etf_holdings.json")
         if not os.path.isfile(path):
             self.status.setText("状态: 没有 ETF 持仓数据（先跑 smalltools/screen/etf_holdings.py）\n%s" % path)
             return

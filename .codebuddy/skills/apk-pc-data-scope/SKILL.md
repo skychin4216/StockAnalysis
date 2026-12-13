@@ -31,7 +31,7 @@ description: StockAnalysis APK 端 PC/远程数据引用范围约定。当新增
 - `etf_live_picks.json`（ETF 低吸）
 - `dividend_watch.json`（高息扫描）
 - `factor_universe.json`（因子宇宙）
-- `filesDir/_etf_holdings.json` 等 PC 覆盖副本（ETF 持仓只读 APK `assets/data/_etf_holdings.json`，走 `EtfHoldingsStore.loadBuiltIn()`）
+- `filesDir/etf_holdings.json` 等 PC 覆盖副本（ETF 持仓只读 APK `assets/data/etf_holdings.json`，走 `EtfHoldingsStore.loadBuiltIn()`）
 - 已删除的复盘链路：`reviewKey` / `reviewHistoryKey` / `downloadReview*` / `ReviewFragment` / `RemoteControlDialog`
 
 雷达 TOP10（`AmbushRank.rank()`）四路输入必须是 APK 本机：

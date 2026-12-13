@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """最近选股巡诊（口径B：T+5 内 ≥买入价×1.05 且维持 30 分钟）—— 2026-09-20 用户需求。
 
-数据源：`_records/_pick_reviews.json`（`self_review.py` 的结算账本）
+数据源：`records/pick_reviews.json`（`self_review.py` 的结算账本）
     键 = "asof|period|secid"，值含 `entry`（买入价）、`name`、`period`、`state`、`ret` …
     本脚本**只关心一件事**：这些票在 T+1~T+5 内有没有给出可兑现的 5% 空间。
 
@@ -34,7 +34,7 @@ sys.path.insert(0, HERE)
 
 from util.maintain_caliber import _bs_sid, _shift, check  # noqa: E402  复用同口径判定
 
-RECORDS = os.path.join(HERE, "_records", "_pick_reviews.json")
+RECORDS = os.path.join(HERE, "records", "pick_reviews.json")
 OUT_JSON = os.path.join(ROOT, "data", "patrol_recent.json")
 RUN_LEN = 6
 

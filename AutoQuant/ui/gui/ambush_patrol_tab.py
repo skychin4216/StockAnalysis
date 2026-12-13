@@ -3,7 +3,7 @@
 
 补齐 exe 对 APK「股池 → 备选池 → 埋伏」的巡诊统计 UI。本页只做展示：
 
-  ① 读 `data/picks/_resonance_ambush.json`（PC 每轮 publish 产出，算法
+  ① 读 `data/picks/resonance_ambush.json`（PC 每轮 publish 产出，算法
      `smalltools/resonance/resonance_ambush.py`，与 APK `ResonanceAmbushKit` 同口径：
      近5日 ≥3 买共振、买日后无 ≥2 卖共振、趋势闸、共振有效性过滤）；
   ② 逐只补 D+1~D+5（信号日收盘为基准，取 kline_store），给「高/低 + 后5最高/最低 + 结论」；
@@ -147,7 +147,7 @@ class AmbushPatrolTab(QWidget):
 
     # ── 数据 ────────────────────────────────────────────────────────
     def reload(self):
-        p = os.path.join(_data_dir(), "picks", "_resonance_ambush.json")
+        p = os.path.join(_data_dir(), "picks", "resonance_ambush.json")
         if not os.path.isfile(p):
             self.meta.setText("未找到 %s" % p)
             self.sum.setText("🕘 暂无埋伏名单：点「重算全池」生成（守护每轮也会自动刷新）")

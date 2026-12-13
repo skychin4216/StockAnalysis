@@ -34,7 +34,7 @@ description: 核心龙头识别与 B 反/主线节点判断。当用户说「找
 - **机器人/高端制造**：产业趋势型，看是否有订单/业绩兑现（如克来机电）
 - **可转债**：T+0、无涨跌停限制，适合日内但风险高，正股强才跟
 
-判断工具：`python smalltools/_sector_quote.py` 板块涨跌榜、`_etf_holdings.json` 主题动量。
+判断工具：`python smalltools/_sector_quote.py` 板块涨跌榜、`etf_holdings.json` 主题动量。
 
 ### 第 3 层：板块（决定主线还是支线）
 - **主线**：资金持续流入、梯队完整（龙头+中军+补涨）、有政策/事件催化
@@ -71,9 +71,9 @@ python smalltools._yang_bao_yin.py --asof 2026-11-27   # 阳包阴形态（B反�
 - 阳包阴整体跑输基线（f5 +0.48% vs 全样本 +1.12%），**单独用无效**；
   只有「低位+涨停」子集有超额（f20 +22.3%/胜58.3%，n=784）但涨停买不到 →
   实操取「低位+大涨未涨停(3~9.5%)+缩量(vr<1.5)」（f5 +1.04%/胜52.8%，n=6484）。
-- 控盘实证：游资+低位最优，机构票前向最弱（详见 _control_backtest.json）。
+- 控盘实证：游资+低位最优，机构票前向最弱（详见 control_backtest.json）。
 - 首板统计：首板买入=关注信号非买入信号，连板≈1/8 小概率（见手册§58）。
-- 所有结论必须落 `docs/量化统计与算法手册.md` + `data/_stats/*.json`（stats-knowledge-base skill）。
+- 所有结论必须落 `docs/量化统计与算法手册.md` + `data/stats_archive/*.json`（stats-knowledge-base skill）。
 
 ## 输出格式（固定四段）
 

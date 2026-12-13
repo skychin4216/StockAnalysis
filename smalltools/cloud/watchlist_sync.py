@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""APK 用户备选池 → PC 备选池 `data/picks/_watchlist.json` 单向同步（2026-11-19）。
+"""APK 用户备选池 → PC 备选池 `data/picks/watchlist.json` 单向同步（2026-11-19）。
 
 链路：
   APK 用户新增股票 → CloudSyncManager.autoSyncWatchlistFromUi()
     → COS 固定键 stockanalysis/quant/watchlist_latest.json
     → cloud_download.sync_holdings_if_changed() 每轮守护读固定键
-    → 本模块 apply() 合并进 data/picks/_watchlist.json
+    → 本模块 apply() 合并进 data/picks/watchlist.json
 
 设计要点（防污染、防环路）：
   - 单向：只 APK→PC。绝不把 PC 备选池回写 APK（避免和用户要求的「pc精选不回推」环路冲突）。
@@ -63,7 +63,7 @@ def _load_cos_fixkey(cfg, log):
 
 
 def apply(doc, log=None):
-    """把固定键 doc 里用户主动新增的票合并进 data/picks/_watchlist.json。
+    """把固定键 doc 里用户主动新增的票合并进 data/picks/watchlist.json。
 
     doc = {"asof": ..., "items": [{stock_code, stock_name, source, ...}, ...]}
     返回 {"added": n, "updated": n, "skipped": n, "asof": ...}

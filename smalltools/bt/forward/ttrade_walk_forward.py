@@ -18,7 +18,7 @@
 
 产出：
 - stdout 打印最优 t_trade 区块 JSON（可直接合并进 app/src/main/assets/backtest_params.json）
-- _records/ttrade_params.json 持久化扫描结果
+- records/ttrade_params.json 持久化扫描结果
 
 用法：
   python ttrade_walk_forward.py            # 全量
@@ -36,7 +36,7 @@ from datetime import date
 from kline import kline_store as _kline_store 
 
 CACHE = _kline_store.store_path()
-RECORD_DIR = os.path.join(TOOLS, "_records")
+RECORD_DIR = os.path.join(TOOLS, "records")
 
 TRAIN_START = date(2023, 8, 15)
 SPLIT = date(2025, 8, 15)      # 训练/验证切分

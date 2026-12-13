@@ -47,7 +47,7 @@ if HERE not in sys.path:
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
-OUT = os.path.join(ROOT, "data", "stats", "_nine_turn_market_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "nine_turn_market_bt.json")
 FWD = (1, 3, 5)
 COOL = 5
 

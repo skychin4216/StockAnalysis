@@ -9,7 +9,7 @@
 2. `dry_run=False` 但 `TRADE_LIVE != "1"` → 抛 NotReadyError（不静默降级成假成交）；
 3. `dry_run=False` 且 `TRADE_LIVE=1` 但 adapter 未就绪（客户端没登录/依赖没装）→ 抛 NotReadyError。
 
-无论真假，每笔都会追加到 `data/_trade_orders.jsonl`（与 `_trade_gateway` 共用一个日志），
+无论真假，每笔都会追加到 `data/trade_orders.jsonl`（与 `_trade_gateway` 共用一个日志），
 便于事后核对"到底有没有下过真单"。
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ from securities.models import Account, Fill, Order, Position  # noqa: E402
 
 from .broker_adapter import BrokerAdapter, build_broker  # noqa: E402
 
-ORDER_LOG = os.path.join(_ROOT, "data", "_trade_orders.jsonl")
+ORDER_LOG = os.path.join(_ROOT, "data", "trade_orders.jsonl")
 
 
 class LiveTradeChannel(TradeChannel):

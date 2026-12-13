@@ -55,7 +55,7 @@ def strong_at(snaps, i):
     return bool(ma5 > ma10 > ma20 and pos >= 0.5 and w[-1] > w[-11])
 
 
-def _stats(rets, highs):
+def stats_archive(rets, highs):
     if not rets:
         return {"n": 0, "win5": 0.0, "avg_close5": 0.0, "avg_maxhi5": 0.0, "pl": 0.0}
     wins = [x for x in rets if x > 0]
@@ -121,8 +121,8 @@ def main():
         if (ci + 1) % 200 == 0:
             print("scan %d/%d anchors=%d" % (ci + 1, len(codes), n_anchor), flush=True)
 
-    count_rows = [{"flags": k, **_stats(*by_count[k])} for k in sorted(by_count, reverse=True)]
-    combo_rows = [{"combo": k, **_stats(*v)} for k, v in by_combo.items()
+    count_rows = [{"flags": k, **stats_archive(*by_count[k])} for k in sorted(by_count, reverse=True)]
+    combo_rows = [{"combo": k, **stats_archive(*v)} for k, v in by_combo.items()
                   if v[0] and len(v[0]) >= 8]
     combo_rows.sort(key=lambda x: (x["n"], x["avg_close5"]), reverse=True)
     conclusion = ("四信号全满足 n=%s；按满足个数比较，优先看 win5/avg_close5；"

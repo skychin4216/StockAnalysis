@@ -2,7 +2,7 @@
 """exe 数据保鲜（2026-09-15）：打开 exe 自动把 K线缓存/公共库补到最新交易日。
 
 背景（用户 2026-09-15 反馈）：
-  exe 打包时把 data/kline_store.json、_records 等静态附进包
+  exe 打包时把 data/kline_store.json、records 等静态附进包
   （--add-data），运行期从不更新 → exe 里跑选股时 SAR/均线等指标
   基于打包日旧数据计算，与实时行情完全对不上（SAR 完全匹配不上）。
 

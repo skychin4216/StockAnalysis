@@ -17,7 +17,7 @@
 每窗口输出 before(默认卖出参数)/after(上窗口拟合参数) 对比，结构兼容 GUI：
   meta / windows[{window, fitted_hold, before{summary,trades,picks}, after{...}}] / aggregate
 
-注意：本模块只在内存中累积历史信号，不写入 smalltools/_records，不污染 codebuddy 基准。
+注意：本模块只在内存中累积历史信号，不写入 smalltools/records，不污染 codebuddy 基准。
 
 用法:
   python walk_forward.py --step month                          # 全量月度（等价 codebuddy 全量）

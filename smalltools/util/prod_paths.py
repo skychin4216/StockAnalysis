@@ -5,8 +5,8 @@
 **本轮只收口路径解析，不移动现有目录**；将来归集/搬迁时只改本模块映射。
 
 分类与落点（2026-12-02 定稿）：
-  persistent 持久台账：留 data/（selection_records/apk_picks/t_plans/_records 等）
-  backtest  回测/统计基线：留 data/（backtest/_stats/cycle/reports 等）
+  persistent 持久台账：留 data/（selection_records/apk_picks/t_plans/records 等）
+  backtest  回测/统计基线：留 data/（backtest/stats_archive/cycle/reports 等）
   runtime   QMT 桥接运行态：留 data/qmt_bridge（gitignore，不入库）
   review    复盘/选股图表产物：可再生，落 tmp/（review_tables/pick_charts）
   log       跑批/运行日志：可再生，落 tmp/（_logs/_apk_logs）
@@ -18,7 +18,7 @@
 
 用法（smalltools 内裸名 import，与 _data_root 同机制）：
     from util.prod_paths import records_dir, stats_dir, review_dir, logs_dir, cache_dir
-    ledger = os.path.join(records_dir(), "engine_live", "_pick_ledger.jsonl")
+    ledger = os.path.join(records_dir(), "engine_live", "pick_ledger.jsonl")
 """
 from __future__ import print_function
 import os
@@ -42,7 +42,7 @@ DIR_COMBO_PICKS = "combo_picks"
 DIR_SIM_PICKS = "sim_picks"
 DIR_T_PLANS = "t_plans"
 DIR_MORPH = "morph"
-DIR_RECORDS = "_records"
+DIR_RECORDS = "records"
 
 DIR_BACKTEST = "backtest"
 DIR_BT_ACC = "accuracy"
@@ -54,7 +54,7 @@ DIR_BACKTEST_ACC = "backtest_accuracy"
 DIR_WF_2008 = "wf_2008"
 DIR_CYCLE = "cycle"
 DIR_STATS = "stats"
-DIR_STATS_MAIN = "_stats"
+DIR_STATS_MAIN = "stats_archive"
 DIR_REPORTS = "reports"
 DIR_REVIEW_HIST = "review_history"
 
@@ -71,17 +71,17 @@ DIR_CACHE = "cache"
 DIR_LOCKS = "_locks"
 DIR_INBOX = "_inbox"
 DIR_OUTBOX = "_outbox"
-DIR_PROCESSED = "_processed"
+DIR_PROCESSED = "processed"
 DIR_INTRADAY = "intraday"
 DIR_MINUTE_HIST = "minute_history"
 DIR_INTRADAY_MIN = "_intraday_minute"
-DIR_AUCTION = "_auction"
-DIR_AUCTION_LEAD = "_auction_leaders"
+DIR_AUCTION = "auction"
+DIR_AUCTION_LEAD = "auction_leaders"
 DIR_BOARD_PEG = "board_peg"
 DIR_PARAMS = "params"
 DIR_REFER_DOCS = "refer_docs"
 DIR_QUAD_REFRESH = "quad_refresh"
-DIR_POSTMORTEM = "_postmortem"
+DIR_POSTMORTEM = "postmortem"
 DIR_DELETED = "_deleted_20261104"
 
 DIR_BRIDGE = "qmt_bridge"
@@ -157,7 +157,7 @@ def t_plans_dir(*parts):
 
 
 def stats_dir(*parts):
-    """回测/统计基线（主 _stats）。"""
+    """回测/统计基线（主 stats_archive）。"""
     return _data_sub(DIR_STATS_MAIN, *parts)
 
 

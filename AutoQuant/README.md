@@ -31,7 +31,7 @@ pip install -r requirements.txt
 | `requirements.txt` + `requirements-*.txt` | 依賴分層 | **不是重複**：`requirements.txt` 為最小集，`-gui/-data/-dev/-ai/-viz/-vnpy/-qlib` 是按用途的 extras，按需 `pip install -r` |
 | `build/` | PyInstaller 中間緩存 | 146MB，**保留可加速下次打包**；可隨時刪除（下次重建） |
 | `dist/AutoQuant-GUI/` | onedir 打包產物 | 1.2GB（含 data 副本）；`dist/data` 舊副本已刪（386MB） |
-| `_secrets.py` | **例外保留** | 被 `smalltools/push/push_channel.py` `import _secrets` 調用，禁止改名/移動 |
+| `quant_secrets.py` | **例外保留** | 被 `smalltools/push/push_channel.py` `import quant_secrets` 調用，禁止改名/移動 |
 
 | 行情資料源 | `pip install -r requirements-data.txt` | 使用 `yfinance`、`tushare`、`akshare` 獲取行情 |
 | 可視化報告 | `pip install -r requirements-viz.txt` | 使用 Plotly、Matplotlib、Seaborn |
@@ -177,7 +177,7 @@ APK 修改 XML 後 exe 無需改代碼即可同步。
 
 ```bash
 python -X utf8 ..\app\src\main\assets\usecases\usecase_pipeline.py   # 单日用例（读 APK XML，引擎與 XML 同居單一事實源）
-python -X utf8 archive\legacy_scripts_20261209\_wf_pipeline_vs_smalltools.py   # 窗口回溯对比（历史实验脚本，已归档）
+python -X utf8 archive\legacy_scripts_20261209\wf_pipeline_vs_smalltools.py   # 窗口回溯对比（历史实验脚本，已归档）
 ```
 
 ### 回溯对比结论（2026-06-01 ~ 2026-08-20，58 交易日）
@@ -611,13 +611,13 @@ pyinstaller run_vnpy.py --name AutoQuant-量化分析系统 --distpath dist --ad
 | `ai_keys.properties` | `ai_keys.properties.enc` |
 | `cloud_config.json` | `cloud_config.json.enc` |
 
-密文为 AES-256-GCM（带完整性校验），密钥由 scrypt 从口令派生，工具为 `_secrets.py`：
+密文为 AES-256-GCM（带完整性校验），密钥由 scrypt 从口令派生，工具为 `quant_secrets.py`：
 
 ```bash
-python _secrets.py status     # 明文/密文状态一览
-python _secrets.py decrypt    # 换机器/重装后：密文 -> 明文（还原后程序照常读取）
-python _secrets.py encrypt    # 改过凭证后：明文 -> 密文，再 git add *.enc 提交
-python _secrets.py check      # 校验密文与当前明文是否一致
+python quant_secrets.py status     # 明文/密文状态一览
+python quant_secrets.py decrypt    # 换机器/重装后：密文 -> 明文（还原后程序照常读取）
+python quant_secrets.py encrypt    # 改过凭证后：明文 -> 密文，再 git add *.enc 提交
+python quant_secrets.py check      # 校验密文与当前明文是否一致
 ```
 
 口令保存在 `.secret_pass`（已 gitignore，**必须离线备份**，丢失后密文不可恢复，

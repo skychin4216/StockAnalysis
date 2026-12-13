@@ -7,7 +7,7 @@
     「这类信号到底值不值得在选股里加分？该乘多少系数？」
 
 为什么需要它：
-  · 统计页那行「板块埋伏 N/赚率」读的 `_ambush_live_picks.json` 只有 1 条旧记录，
+  · 统计页那行「板块埋伏 N/赚率」读的 `ambush_live_picks.json` 只有 1 条旧记录，
     且全仓库没有任何脚本再写它 → 恒无数据；
   · 「加分能不能提准确率」不能拍脑袋，必须有按类分组的实测前向表现。
 
@@ -18,10 +18,10 @@
   python smalltools/signals/signal_ledger.py append --type 抄底 --code sh600101 --date 2026-10-31
 
 数据源（sync）：
-  data/picks/_etf_live_picks.json   → ETF低吸
-  data/picks/_ambush_live_picks.json→ 热门埋伏
+  data/picks/etf_live_picks.json   → ETF低吸
+  data/picks/ambush_live_picks.json→ 热门埋伏
   data/dip_rebound_pick.json           → 抄底（若含 signals/rows）
-  data/picks/_dividend_watch.json              → 高息（A/S 级）
+  data/picks/dividend_watch.json              → 高息（A/S 级）
   data/cache/_score_layer_cache.json           → 因子Top（LLM 打分层的 Top）
 """
 import argparse
@@ -39,7 +39,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-LEDGER = os.path.join(ROOT, "data", "_signal_ledger.jsonl")
+LEDGER = os.path.join(ROOT, "data", "signal_ledger.jsonl")
 OUT_JSON = os.path.join(ROOT, "data", "stats", "signal_ledger.json")
 HORIZONS = (3, 5, 10, 20)
 WIN_T = 1.0      # 赚：≥ +1%
@@ -154,17 +154,17 @@ def sync_from_sources(today, verbose=True):
         return None
 
     # ① ETF 低吸
-    o = _load_json(os.path.join(ROOT, "data", "picks", "_etf_live_picks.json"))
+    o = _load_json(os.path.join(ROOT, "data", "picks", "etf_live_picks.json"))
     td = _top_date(o)
     for code, name, score, r in _rows_of(o):
-        _add("ETF低吸", code, name, score, "_etf_live_picks.json",
+        _add("ETF低吸", code, name, score, "etf_live_picks.json",
              date=(r.get("date") or td))
 
     # ② 热门埋伏 / 周期埋伏
-    o = _load_json(os.path.join(ROOT, "data", "picks", "_ambush_live_picks.json"))
+    o = _load_json(os.path.join(ROOT, "data", "picks", "ambush_live_picks.json"))
     td = _top_date(o)
     for code, name, score, r in _rows_of(o):
-        _add("热门埋伏", code, name, score, "_ambush_live_picks.json",
+        _add("热门埋伏", code, name, score, "ambush_live_picks.json",
              date=(r.get("date") or td))
 
     # ③ 抄底（跌透候选（四大指数闸门））
@@ -175,13 +175,13 @@ def sync_from_sources(today, verbose=True):
              date=(r.get("date") or td))
 
     # ④ 高息（A/S 级）
-    o = _load_json(_p("data", "picks", "_dividend_watch.json"))
+    o = _load_json(_p("data", "picks", "dividend_watch.json"))
     td = _top_date(o)
     for code, name, score, r in _rows_of(o):
         g = str(r.get("grade") or r.get("level") or "").upper()
         if g and g not in ("A", "S"):
             continue
-        _add("高息", code, name, score, "_dividend_watch.json",
+        _add("高息", code, name, score, "dividend_watch.json",
              date=(r.get("date") or td))
 
     # ⑤ 因子打分 Top（LLM 打分层的缓存）

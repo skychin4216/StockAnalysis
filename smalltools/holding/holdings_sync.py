@@ -11,7 +11,7 @@
 
 ### 单一事实源
 **APK 上用户自己维护的 `real_positions`**（经 CloudSyncManager 上传到 COS，
-PC 侧由 `cloud_download` 镜像到 `smalltools/_records/cloud/phone_*/data.json`）。
+PC 侧由 `cloud_download` 镜像到 `smalltools/records/cloud/phone_*/data.json`）。
 本脚本以最新镜像为准重建 `_holdings.json`：
 - 数量/成本 **以镜像覆盖**（真实）；
 - 原有的 `note` / `thresholds` / `path` / `sector` **按代码保留**（人工沉淀，不丢）；
@@ -70,7 +70,7 @@ def acct_key(account_id, account_name=""):
             str(account_id or "").encode("utf-8")).hexdigest()[:6].upper()
     except Exception:  # noqa: BLE001
         return str(account_id or "main")
-CLOUD_DIR = os.path.join(ROOT, "smalltools", "_records", "cloud")
+CLOUD_DIR = os.path.join(ROOT, "smalltools", "records", "cloud")
 # 本地排除清单：已在 APK 卖出、但云端镜像还是旧快照时，避免被同步"复活"
 EXCLUDE = os.path.join(ROOT, "data", "holdings_exclude.json")
 
@@ -223,7 +223,7 @@ def main():
 
     mir = latest_mirror()
     if not mir:
-        print("❌ 没有找到 APK 云端镜像（smalltools/_records/cloud/phone_*/data.json）")
+        print("❌ 没有找到 APK 云端镜像（smalltools/records/cloud/phone_*/data.json）")
         return 2
     print("镜像: %s" % os.path.relpath(mir, ROOT))
 

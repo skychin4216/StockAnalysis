@@ -41,7 +41,7 @@ for _p in (_TOOLS, _ROOT):
 from kline import kline_store as K  # noqa: E402
 from wave import wave_main_battle as MB  # noqa: E402
 
-OUT = os.path.join(_ROOT, 'data', '_stats', 'breakout_launch_bt.json')
+OUT = os.path.join(_ROOT, 'data', 'stats_archive', 'breakout_launch_bt.json')
 DIRTY_CHG = 0.21
 
 

@@ -4,9 +4,9 @@
 > `app/src/main/assets/usecases/*.xml`（usecase + pipeline），Python 引擎同目录
 > `usecase_pipeline.py`（与 XML 同居单一事实源），APK(Kotlin) 与 exe 读同一份 XML。
 > 本 skill 前半段的 backtest_params.json 链属**对照参考层**（三周期参数化对照），同时
-> 承接 `AutoQuant/_self_fit_pipeline.py` 的牛市 trend_follow 写回（trend_follow 节）；
+> 承接 `AutoQuant/self_fit_pipeline.py` 的牛市 trend_follow 写回（trend_follow 节）；
 > 震荡/熊市 strict 参数由该工具直接写回 XML pipeline（`<period>_{oscillation|bearish}_pipeline.xml`）。
-> 改选股参数前先分清：改 XML DAG 主线 → 走 `_self_fit_pipeline.py --write` 或改 XML；
+> 改选股参数前先分清：改 XML DAG 主线 → 走 `self_fit_pipeline.py --write` 或改 XML；
 > 对照参考层改动不影响主线当日选股。
 
 ## 触发条件
@@ -151,7 +151,7 @@ XML DAG 为选股主线：规则/参数**只写一份 XML**（`assets/usecases/`
 | `app/src/main/assets/usecases/etf_dip_pipeline.xml` | ★ 三阶段 DAG：门控 `etf_gate` → 信号 `etf_dip_signal` → 离场 `etf_exit_policy`（参数全在此） |
 | `app/.../topology/nodes/EtfDipNodes.kt` | APK 执行端（与 Python `_etf_*` 模块同构） |
 | `app/src/main/assets/usecases/usecase_pipeline.py` | Python 引擎端（XML DAG = 主线引擎，与 usecase XML 单一事实源同居 `assets/usecases/` 主仓库管理；`etf_gate/etf_dip_signal/etf_exit_policy` 注册 + `run(with_stages=True)`；exe/usecase_screen.py 与 smalltools/_etf_publish.py 均 sys.path 指向该目录 import，不复制不漂移） |
-| `smalltools/_etf_publish.py` | PC 发布/推送入口：XML 执行 → `data/picks/_etf_live_picks.json` → adb 推 `_etf_cache.json` 到手机 |
+| `smalltools/_etf_publish.py` | PC 发布/推送入口：XML 执行 → `data/picks/etf_live_picks.json` → adb 推 `_etf_cache.json` 到手机 |
 | `smalltools/_etf_buy.py` | 规则出处与行情抓取（`ensure_data`），v0.3 口径未变 |
 
 **改动纪律**：以后调 ETF 低吸参数/池，只改 `etf_dip_pipeline.xml`（双端零代码同步）。`_etf_buy.py` 内的 `--live` 不再作为发布口径（保留数据抓取），发布走 `_etf_publish.py`（盘段守护 15:12 自动跑）。

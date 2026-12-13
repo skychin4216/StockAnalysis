@@ -4,7 +4,7 @@
 QMT 策略内硬编码10只票不够用 → 改为 PC 把我们的股池（备选池 watch 为主 + 龙头 leaders + 持仓 holdings）
 写到 data/qmt_bridge/pool_export.json，QMT 策略读它遍历调 get_market_data_ex 取全量K线导出。
 
-源：data/picks/candidate_universe.json（watch/leaders/holdings/midcap）+ data/picks/_watchlist.json（手工备选）
+源：data/picks/candidate_universe.json（watch/leaders/holdings/midcap）+ data/picks/watchlist.json（手工备选）
 输出：data/qmt_bridge/pool_export.json = {ts, codes:[QMT格式 600000.SH...], meta}
 用法：python smalltools/qmt/qmt_pool_export.py [--include-midcap]
 """
@@ -21,7 +21,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 UNIV = os.path.join(ROOT, 'data', 'picks', 'candidate_universe.json')
-WATCH = os.path.join(ROOT, 'data', 'picks', '_watchlist.json')
+WATCH = os.path.join(ROOT, 'data', 'picks', 'watchlist.json')
 OUT = os.path.join(ROOT, 'data', 'qmt_bridge', 'pool_export.json')
 
 

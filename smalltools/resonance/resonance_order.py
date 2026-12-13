@@ -34,7 +34,7 @@ ROOT = os.path.dirname(HERE)
 from resonance.resonance_range import predict_resonance_range    # noqa: E402
 
 # 尾盘低点偏好统计落盘（若存在则读，无则按 0 处理）
-SEG_STAT = os.path.join(ROOT, "data", "stats", "_intraday_segment_backtest.json")
+SEG_STAT = os.path.join(ROOT, "data", "stats", "intraday_segment_backtest.json")
 
 
 def _tail_low_bias(code):

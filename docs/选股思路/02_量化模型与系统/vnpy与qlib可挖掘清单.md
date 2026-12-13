@@ -18,7 +18,7 @@
 | qlib `contrib/strategy/signal_strategy.py::TopkDropoutStrategy` | TopK + 掉出榜单才换 + buffer 滞回 | `SimulatedPickEngine`（基金：Top3/20日/换仓需高出 30%）、`usecase_pipeline._hold_aware_trim`（选股落单） | ✅ |
 | qlib `contrib/model/gbdt.py::LGBModel` | LightGBM 回归前向收益当打分器 | `smalltools/_lgb_rank.py` | 🟡 仅研究，未进选股 |
 | qlib `Alpha158DL` | 158 因子特征工程 | `smalltools/_alpha158.py` | 🟡 仅研究 |
-| qlib IC/ICIR 因子评价 | 月度 RankIC、ICIR、IC>0 占比 | `_factor_ic.py` → `_records/factor_ic.json` → `_export_params.load_rank_factors()` → `backtest_params.json.rank_factors` | ✅ APK `UnifiedStockClassifier.icRank` 消费 |
+| qlib IC/ICIR 因子评价 | 月度 RankIC、ICIR、IC>0 占比 | `_factor_ic.py` → `records/factor_ic.json` → `_export_params.load_rank_factors()` → `backtest_params.json.rank_factors` | ✅ APK `UnifiedStockClassifier.icRank` 消费 |
 | vnpy `MainEngine` + Gateway 抽象 | 网关生命周期、连接/断开、快照 | `smalltools/_vnpy_broker.py` + exe「📡 实盘监控」 | ✅ |
 | vnpy 事件解耦思想 | 采集/分析/推送分离 | 守护多进程结构（publish/scan/holdings_flow/bridge/responder） | ✅ 自然演化 |
 
@@ -72,5 +72,5 @@ generate_orders 排序分 = w_dag*sc + w_agent*agent + w_ml*mlScore
 ## 五、2026-11-07 拟合链路落地与修复
 - smalltools/_recent3_fit.py：三个月回测/拟合正式脚本；输出 data/stats/recent3_fit_20261107.json 与 data/recent3_gate.json。
 - smalltools/_usecase_bt_accuracy.py：新增 --json-out，供程序化统计；_param_stats.py 支持 --start/--end/--out。
-- AutoQuant/_self_fit_pipeline.py：修复牛市阶段无提升时 tf=None 导致联合验证崩溃，strict/tf 参数按阶段语义保存。
+- AutoQuant/self_fit_pipeline.py：修复牛市阶段无提升时 tf=None 导致联合验证崩溃，strict/tf 参数按阶段语义保存。
 - 阶段拟合与候选门槛均为样本内候选，未写 backtest_params.json；P1 LGBM/BM 上生产仍需样本外复验。

@@ -12,7 +12,7 @@
 
 买点标记：
   🔥题材龙头(可入手) / 🎯游资龙头(高风险) / 🔄反包龙头(低吸) / 📈趋势龙头(回踩)
-输出 data/_records/_theme_tags.json（供APK精选卡片图标显示）
+输出 data/records/theme_tags.json（供APK精选卡片图标显示）
 """
 from __future__ import print_function
 import os
@@ -34,7 +34,7 @@ ROOT = _ROOT
 ROOT = _ROOT
 from kline import kline_store as K 
 
-OUT = os.path.join(ROOT, 'data', '_records', '_theme_tags.json')
+OUT = os.path.join(ROOT, 'data', 'records', 'theme_tags.json')
 
 
 def limitup(c, i):

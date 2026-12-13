@@ -137,7 +137,7 @@ fun swingBottomSupportFor(snaps: List<DailySnapshotEntity>): SwingBottomSupport?
 
 private fun sbCashCowMap(ctx: android.content.Context): Map<String, String> {
     return try {
-        val txt = ctx.assets.open("data/_cash_cows.json").bufferedReader().use { it.readText() }
+        val txt = ctx.assets.open("data/cash_cows.json").bufferedReader().use { it.readText() }
         val arr = JSONObject(txt).optJSONArray("stocks") ?: return emptyMap()
         val m = mutableMapOf<String, String>()
         for (i in 0 until arr.length()) {

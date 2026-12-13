@@ -3,7 +3,7 @@
 
 对齐 APK「策略 → 📡 雷达」页（`AmbushFragment`，`buildTop5View()` 读 `filesDir/ambush_top5.json`）：
 把已经落盘的几路结果 —— **抄底 / ETF 持仓低位 / 高息 / ETF 低吸** —— 去重合并、统一打分、取前 5，
-输出 `data/picks/_ambush_top5.json`。PC GUI「📡 雷达」页读它展示；守护经 COS 下发到手机
+输出 `data/picks/ambush_top5.json`。PC GUI「📡 雷达」页读它展示；守护经 COS 下发到手机
 `filesDir/ambush_top5.json` 后，APK 雷达页自动显示（APK 只展示不自算，保证两端同口径）。
 
 ⚠ 本模块是**纯展示层排序**：不参与、也不改动任何选股链路（四相 / 三态 DAG 完全不受影响），
@@ -14,7 +14,7 @@
 
 用法:
     python smalltools/screen/ambush_rank.py              # 打印前 5
-    python smalltools/screen/ambush_rank.py --save       # 落盘 data/picks/_ambush_top5.json
+    python smalltools/screen/ambush_rank.py --save       # 落盘 data/picks/ambush_top5.json
     python smalltools/screen/ambush_rank.py --save --top 8
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ import time
 
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
-OUT = os.path.join(DATA, "picks", "_ambush_top5.json")
+OUT = os.path.join(DATA, "picks", "ambush_top5.json")
 
 
 def _read(name):
@@ -160,8 +160,8 @@ def collect():
             why += " RSI6=%.0f" % rsi6
         add(r.get("code"), r.get("name"), "抄底", why, bonus, r.get("price") or r.get("close"))
 
-    # ② ETF 持仓低位（_etf_holdings.json → stocks[code] = {name,pos60,n,sum_ratio}）
-    j = _read("_etf_holdings.json") or {}
+    # ② ETF 持仓低位（etf_holdings.json → stocks[code] = {name,pos60,n,sum_ratio}）
+    j = _read("etf_holdings.json") or {}
     for code, v in (j.get("stocks") or {}).items():
         pos60 = _f(v.get("pos60"))
         if pos60 > -25:
@@ -173,8 +173,8 @@ def collect():
             why += " %d只ETF共持" % n
         add(code, v.get("name"), "ETF持仓", why, bonus)
 
-    # ③ 高息（_dividend_watch.json，S/A 或入场区）
-    j = _read("_dividend_watch.json") or {}
+    # ③ 高息（dividend_watch.json，S/A 或入场区）
+    j = _read("dividend_watch.json") or {}
     for r in (j.get("rows") or []):
         g, st = str(r.get("grade") or ""), str(r.get("state") or "")
         if g not in ("S", "A") and "入场" not in st:
@@ -186,8 +186,8 @@ def collect():
             bonus += 5
         add(r.get("code"), r.get("name"), "高息", why, bonus, r.get("price"))
 
-    # ④ ETF 低吸（_etf_live_picks.json，缺失则跳过）
-    j = _read("_etf_live_picks.json") or {}
+    # ④ ETF 低吸（etf_live_picks.json，缺失则跳过）
+    j = _read("etf_live_picks.json") or {}
     for r in (j.get("signal_today") or []):
         add(r.get("code"), r.get("name"), "ETF低吸",
             "回撤60日%.1f%% RSI6=%.1f" % (_f(r.get("dd60")), _f(r.get("rsi6"))), 22.0,
@@ -331,7 +331,7 @@ def _inputs_meta():
     排序每次都会重算，但输入若是几天前的文件，结果当然一样。把时间摊开给用户看。"""
     out = {}
     for n in ("dip_rebound_pick.json",
-              "_etf_holdings.json", "_dividend_watch.json", "_etf_live_picks.json"):
+              "etf_holdings.json", "dividend_watch.json", "etf_live_picks.json"):
         p = os.path.join(DATA, n)
         out[n] = (time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(p)))
                   if os.path.isfile(p) else "")
@@ -354,7 +354,7 @@ UPLOAD_KEY = "stockanalysis/quant/ambush_top5.json"
 # ── 雷达 TOP10 历史 + 入榜后走势（2026-11-09 用户需求 #2）──────────────
 # 统计页要「雷达 TOP10 5 个交易日内的走势」：每天收盘后记一条 TOP10 快照（同日覆盖），
 # 再对当前 TOP10 逐票给出 首次入榜日/入榜价/现价/入榜后 D+1~D+5 收盘。
-HIST = os.path.join(DATA, "_radar_top10_hist.jsonl")
+HIST = os.path.join(DATA, "radar_top10_hist.jsonl")
 
 
 
@@ -541,7 +541,7 @@ def track_stats(items=None):
 
 
 def upload(log=print):
-    """把 data/picks/_ambush_top5.json PUT 到 COS，供手机「📡 远程 → 下载 → 雷达TOP10」拉取。
+    """把 data/picks/ambush_top5.json PUT 到 COS，供手机「📡 远程 → 下载 → 雷达TOP10」拉取。
 
     与 `_dividend_watch.upload()` 同套路：先用 configured() 判，避免 require_config()
     的 sys.exit(2) 把调用方（守护/GUI）打死。

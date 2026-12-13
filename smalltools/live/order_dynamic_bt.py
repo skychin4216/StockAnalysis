@@ -16,7 +16,7 @@
 用法：
     python smalltools/live/order_dynamic_bt.py
     python smalltools/live/order_dynamic_bt.py --start 2019-01-01
-落盘：data/_stats/order_dynamic_bt.json
+落盘：data/stats_archive/order_dynamic_bt.json
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "smalltools"))
-OUT = os.path.join(ROOT, "data", "_stats", "order_dynamic_bt.json")
+OUT = os.path.join(ROOT, "data", "stats_archive", "order_dynamic_bt.json")
 
 BUCKETS = [
     ("全样本", None),

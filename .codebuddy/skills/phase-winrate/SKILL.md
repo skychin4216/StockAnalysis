@@ -47,11 +47,11 @@ description: 四相链「正确率/盈亏比」测量与「熊市超跌反弹」
 python smalltools/_bear_rebound_bt.py
 
 # ② 正确率两套口径（吃已有 _phase_chain_bt_*.json，秒级，不重跑慢链）
-python smalltools/_phase_winrate_bt.py --in data/_phase_chain_bt_mid_main_v12.json --k 1,3,5
+python smalltools/_phase_winrate_bt.py --in data/phase_chain_bt_mid_main_v12.json --k 1,3,5
 
 # ③ 四相 vs 三态 完整回测（慢，~6 分钟/周期）
 python smalltools/_phase_chain_bt.py --period mid --recent 24 --k 1,3,5 --fwd 5,10,20,60 \
-  --out data/_phase_chain_bt_mid_main_v12.json
+  --out data/phase_chain_bt_mid_main_v12.json
 
 # ④ A/B 回退「熊市空仓」旧口径
 PHASE_BEAR_REBOUND=0 PHASE_BEAR_BIAS=0 python smalltools/_phase_chain_bt.py --period mid --recent 24 ...

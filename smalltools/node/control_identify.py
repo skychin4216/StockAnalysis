@@ -12,11 +12,11 @@
       并给出**加减分（不拦截）**，供下游 generate_orders 在总分上微调。
 
 数据来源：
-  - 候选并集：data/picks/_inst_pool.json（五段选股产物，含三周期/ETF全行业/ETFtop5）
+  - 候选并集：data/picks/inst_pool.json（五段选股产物，含三周期/ETF全行业/ETFtop5）
               + smalltools/last_publish.json（prepared/groups/etf_holdings.top）
   - K线/量价：data/kline_store.json
   - 实时市值/换手：data/market_snapshot.json
-  - 机构持仓：data/_inst_holdings.json（pool[].n_funds，机构类股东数）
+  - 机构持仓：data/inst_holdings.json（pool[].n_funds，机构类股东数）
   - 筹码分布：smalltools/_chip_dist.compute（获利盘/套牢盘/主力成本）
 
 识别逻辑（见 docs/选股思路/如何识别高控盘.md）：
@@ -24,7 +24,7 @@
   机构票 = 市值≥1000亿 → 多家资金各自为战，非单一主力，按 txt 不算"控盘"
   游资   = 小市值(<150亿) + 高换手(>5%)/近60日≥2涨停/宽振幅(>12%) → 快进快出
   两主力互掐 = 高换手(>4%)但对峙(近5日|涨|<3%) + 套牢重(>40%) → 非控盘
-输出：data/_control_identify.jsonl（code,name,label,score_delta,features,reasons）
+输出：data/control_identify.jsonl（code,name,label,score_delta,features,reasons）
 """
 import json
 import os
@@ -40,15 +40,15 @@ from signals import chip_dist as _chip_dist # noqa: E402
 
 INST_TYPES = {"基金", "公募", "社保", "险资", "QFII", "北向", "国家队", "养老金", "信托", "私募", "外资"}
 
-# 机构数映射：bare_code -> n_funds（来自 data/_inst_holdings.json 的 pool）
+# 机构数映射：bare_code -> n_funds（来自 data/inst_holdings.json 的 pool）
 INST_NFUND = {}
 
 
 def _load():
     store = json.load(open(os.path.join(ROOT, "data", "kline_store.json"), encoding="utf-8"))
     snap = json.load(open(os.path.join(ROOT, "data", "market_snapshot.json"), encoding="utf-8"))
-    inst = json.load(open(os.path.join(ROOT, "data", "_inst_holdings.json"), encoding="utf-8"))
-    pool = json.load(open(os.path.join(ROOT, "data", "picks", "_inst_pool.json"), encoding="utf-8"))
+    inst = json.load(open(os.path.join(ROOT, "data", "inst_holdings.json"), encoding="utf-8"))
+    pool = json.load(open(os.path.join(ROOT, "data", "picks", "inst_pool.json"), encoding="utf-8"))
     # 机构数映射
     INST_NFUND.clear()
     for rec in (inst.get("pool", []) or []):
@@ -199,7 +199,7 @@ def _union_codes():
                 add(r.get("code"))
         except Exception as e:
             print("read _last_publish err", e)
-    pool = json.load(open(os.path.join(ROOT, "data", "picks", "_inst_pool.json"), encoding="utf-8"))
+    pool = json.load(open(os.path.join(ROOT, "data", "picks", "inst_pool.json"), encoding="utf-8"))
     for rec in (pool.get("rows", []) or []):
         add(rec.get("code"))
     return codes
@@ -222,7 +222,7 @@ def main():
             rows.append(r)
     rows.sort(key=lambda r: (-r["score_delta"], r["label"]))
     # 输出
-    out = os.path.join(ROOT, "data", "_control_identify.jsonl")
+    out = os.path.join(ROOT, "data", "control_identify.jsonl")
     with open(out, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")

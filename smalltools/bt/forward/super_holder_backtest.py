@@ -14,7 +14,7 @@
 
 ## 数据与口径
 
-- 持仓：`data/_national_flow_hist.json`（88 票；国家队 3998 / 社保 1832 条，
+- 持仓：`data/national_flow_hist.json`（88 票；国家队 3998 / 社保 1832 条，
   每条含 end(报告期) / notice(披露日) / state(新进·加仓·不变·减持)）。
   **全部要求 notice ≤ 信号日**（无未来函数）。
 - 价格：`data/kline_store.json`（全历史日K）。买入价 = 信号日之后**第一个交易日收盘**。
@@ -56,7 +56,7 @@ BUY_STATES = ("新进", "加仓", "增持")
 
 
 def load_flow():
-    with open(os.path.join(DATA, "_national_flow_hist.json"), encoding="utf-8") as f:
+    with open(os.path.join(DATA, "national_flow_hist.json"), encoding="utf-8") as f:
         return (json.load(f).get("stocks") or {})
 
 

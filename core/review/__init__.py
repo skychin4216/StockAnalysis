@@ -16,7 +16,7 @@ def _smalltools() -> str:
 
 
 def run_daily_review(asof=None):
-    """跑当日复盘并刷新 _selfreview_report.json（委托 _self_review）。"""
+    """跑当日复盘并刷新 selfreview_report.json（委托 _self_review）。"""
     import subprocess
     import sys
 

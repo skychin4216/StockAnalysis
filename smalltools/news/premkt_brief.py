@@ -4,7 +4,7 @@
 
 ## 为什么要有它
 
-原先「早盘简报」是我手工写的一篇 markdown（`data/_premkt_brief_2026-09-22.md`），
+原先「早盘简报」是我手工写的一篇 markdown（`data/premkt_brief_2026-09-22.md`），
 **计划任务没法复用**。本脚本把它变成可重复执行的一条命令：
 
     python smalltools/news.premkt_brief.py            # 生成 + 推送
@@ -15,8 +15,8 @@
 
 - 宏观哨兵    `_macro_sentinel.render_sentinel_lines()` → 美债10Y/30Y、USDJPY、WTI、费半
 - WTI 日线    `_macro_sentinel_cache.json` 的 `wti_daily`（算多日涨跌幅）
-- 隔夜美股    `_last_scan.json` 的 `us`（按涨幅排序取前若干）
-- 板块资金    `_records/_holdings_flow_last.json`（有则带上，没有就略）
+- 隔夜美股    `last_scan.json` 的 `us`（按涨幅排序取前若干）
+- 板块资金    `records/_holdings_flow_last.json`（有则带上，没有就略）
 
 ## 利好/利空映射（规则式，可审计，非 LLM 生成）
 
@@ -45,7 +45,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS)
 
 CACHE = os.path.join(ROOT, "data", "cache", "_macro_sentinel_cache.json")
-SCAN = os.path.join(ROOT, "data", "_last_scan.json")
+SCAN = os.path.join(ROOT, "data", "last_scan.json")
 ARCHIVE_DIR = os.path.join(ROOT, "docs", "premkt")
 
 

@@ -358,14 +358,14 @@ def build_sector_momentum(cache, all_dates):
 def build_theme_momentum(cache, all_dates):
     """构建 {ETF: {日期: 近20日动量%中位数}} 主题动量时序与 {个股: [ETF]} 反查表（按 asof 变化）。
 
-    用本地 data/_etf_holdings.json（ETF→前十大重仓）把每只主题 ETF 的成分股近20日收益聚合，
+    用本地 data/etf_holdings.json（ETF→前十大重仓）把每只主题 ETF 的成分股近20日收益聚合，
     取中位数作为「主题 ETF 动量」——覆盖比东财行业更广（所有 ETF 成分股都能吃到板块热度，
     无需联网）。无持仓文件/无缓存时安全降级返回 (空表, 空表)。"""
     try:
         ROOT = os.path.dirname(HERE)
-        p = os.path.join(ROOT, "data", "_etf_holdings.json")
+        p = os.path.join(ROOT, "data", "etf_holdings.json")
         if not os.path.exists(p):
-            p = os.path.join(ROOT, "app", "src", "main", "assets", "data", "_etf_holdings.json")
+            p = os.path.join(ROOT, "app", "src", "main", "assets", "data", "etf_holdings.json")
         with open(p, "r", encoding="utf-8") as f:
             data = json.load(f)
         funds = data.get("funds") or []

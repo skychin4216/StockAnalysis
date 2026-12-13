@@ -45,7 +45,7 @@ import java.util.Locale
  *    logcat 里直接点名。
  *
  * 布局：ScrollView └ 栏（控制条 / Tab行 / 搜索行 / 内容区）
- * 数据源：assets/data/_etf_holdings.json（[EtfHoldingsStore]）。
+ * 数据源：assets/data/etf_holdings.json（[EtfHoldingsStore]）。
  * 点搜索键 → [MainActivity.switchToChatAndSend] 跳聊天 Tab 发问。
  */
 class EtfHoldingsFragment : Fragment() {
@@ -416,7 +416,7 @@ class EtfHoldingsFragment : Fragment() {
             }
             val bare = if (r.code.length >= 6) r.code.takeLast(6) else r.code
             // 2026-11-05：港股(00700)/美股(PDD) 没有腾讯 A 股行情，直接标市场名，
-            // 否则这两个格永远是空/“—”，看着像 bug（_etf_holdings.json 里这类共 10 只）。
+            // 否则这两个格永远是空/“—”，看着像 bug（etf_holdings.json 里这类共 10 只）。
             val isA = bare.length == 6 && bare.all { it.isDigit() }
             val gateTag = if (gateOn)
                 com.chin.stockanalysis.strategy.gate.BoardPosGate.tagOf(ctx, r.code) else ""

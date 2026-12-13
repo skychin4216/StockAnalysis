@@ -276,13 +276,13 @@ class EastMoneyAuctionSource(AuctionSource):
 # ══════════════════════════ 源 3：腾讯 L1（逐票，复用既有实现） ══════════════════════════
 
 class TencentL1Source(AuctionSource):
-    """复用 `smalltools/_auction.live()`：gap + 竞价量上界近似 + 分时首行金额。"""
+    """复用 `smalltools/auction.live()`：gap + 竞价量上界近似 + 分时首行金额。"""
 
     name = "tencent_l1"
 
     def available(self) -> bool:
         try:
-            from screen import auction as _auction # noqa: F401
+            from screen import auction as auction # noqa: F401
             return True
         except Exception:
             return False

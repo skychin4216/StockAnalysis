@@ -68,9 +68,9 @@ ST_REMOVED = {
 
 
 def _merge_etf_holdings(industry):
-    """把 data/_etf_holdings.json 里每个板块 ETF 的 top10 重仓并入 代码->行业 映射。
+    """把 data/etf_holdings.json 里每个板块 ETF 的 top10 重仓并入 代码->行业 映射。
     2026-10-22 用户需求：kline_store 行业映射仅 143 条，补全 ETF 各板块 top10（去重，不覆盖既有）。"""
-    p = os.path.join(os.path.dirname(HERE), "data", "_etf_holdings.json")
+    p = os.path.join(os.path.dirname(HERE), "data", "etf_holdings.json")
     if not os.path.exists(p):
         return
     try:

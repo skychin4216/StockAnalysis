@@ -210,7 +210,7 @@ def summarize_fwd(items, key="fwd"):
 
 
 def auction_history(path, by_year=True):
-    """竞价龙头历史台账（data/_auction_leaders/leaders_history.jsonl，收盘口径 r1/r3/r5）。
+    """竞价龙头历史台账（data/auction_leaders/leaders_history.jsonl，收盘口径 r1/r3/r5）。
 
     返回 [{bucket, n, r1_win%, r1_avg%, r3_win%, r3_avg%, r5_win%, r5_avg%}]，
     按年份倒序；末尾追加 bucket='合计'。

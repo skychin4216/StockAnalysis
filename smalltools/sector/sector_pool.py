@@ -8,8 +8,8 @@
   · 其余（热门成长）→ 3 大 + 3 中 + 3 小
 
 数据：`data/market_data.db` 的 kline（secid/date/close/volume/turnover）
-     + `data/_board_members.json`（496 板块成分）
-     + `data/_code_names.json`（裸码→名称，ST 过滤用）
+     + `data/board_members.json`（496 板块成分）
+     + `data/code_names.json`（裸码→名称，ST 过滤用）
 市值：kline 无 market_cap → 用 **成交额/换手率** 作代理（与 APK 端实测一致：
       中国神华 ~8387 亿、工商银行 ~23592 亿、茅台 ~19247 亿），缺失按股价 30/10 元兜底。
 
@@ -31,8 +31,8 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DB = os.path.join(ROOT, "data", "market_data.db")
-BM = os.path.join(ROOT, "data", "_board_members.json")
-NAMES = os.path.join(ROOT, "data", "_code_names.json")
+BM = os.path.join(ROOT, "data", "board_members.json")
+NAMES = os.path.join(ROOT, "data", "code_names.json")
 OUT = os.path.join(ROOT, "data", "sector_pool.json")
 
 # ── 与 Kotlin `HotSectorStockPool` 的 TRADITIONAL_KEYWORDS 一字不差 ──────────
@@ -133,7 +133,7 @@ def build_doc(asof: str | None = None, hot_mode: str = "keep", out: str = OUT):
     try:
         bm = json.load(open(BM, encoding="utf-8"))
     except (OSError, ValueError):
-        raise SystemExit("缺少板块成分 data/_board_members.json")
+        raise SystemExit("缺少板块成分 data/board_members.json")
 
     d0, latest = load_market(asof)
     sectors = {}

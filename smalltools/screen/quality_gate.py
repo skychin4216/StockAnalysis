@@ -15,7 +15,7 @@
   **只乘系数改排序，绝不硬拦截、绝不删票** —— D5 硬否决的历史教训是「丢好票」。
   PE 取不到（数据未拉到）时系数 1.0，不误伤。
   `mode` = off / report（只记录）/ coef（默认，实际改分）；
-  由 `data/_pick_quality_gate.json` 的 `applied_to_production` + `mode` 控制，
+  由 `data/pick_quality_gate.json` 的 `applied_to_production` + `mode` 控制，
   env `QUALITY_GATE` 可覆盖。本模块目前只挂 PC 主算钩子（§3.2：PC 主算优先）；
   APK 本地 DAG 兜底尚未镜像该系数闸门（历史遗留，并非「APK 不该独立算」）。
 """
@@ -30,7 +30,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 ROOT = os.path.dirname(HERE)
-CFG_PATH = os.path.join(ROOT, "data", "_pick_quality_gate.json")
+CFG_PATH = os.path.join(ROOT, "data", "pick_quality_gate.json")
 
 COEF_PE_OK = 1.10        # 0 < PE <= 50：样本外正向，轻度加权
 COEF_PE_BAD = 0.85       # PE > 50 或亏损：样本外负向，软降权

@@ -164,7 +164,7 @@ object PcBridgeClient {
     /** 局部更新风控闸门（只传要改的键），返回更新后的完整配置。 */
     suspend fun guardSet(patch: JSONObject): String = cmd("guard.set", patch).toString()
 
-    // 2026-11-20：实盘三闸（手机远程页紧急停手，PC data/_live_trade_flags.json 单一事实源）
+    // 2026-11-20：实盘三闸（手机远程页紧急停手，PC data/live_trade_flags.json 单一事实源）
     /** 读实盘三闸状态，返回 `{ok, gates:{TRADE_LIVE,sub:{...},effective:{...}}}`。 */
     suspend fun gateGet(): String = cmd("gate.get").toString()
 

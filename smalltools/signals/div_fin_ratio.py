@@ -58,7 +58,7 @@ def target_codes(extra=None):
             out.update(x[-6:] for x in str(names).split() if len(str(x)) >= 6)
     except Exception:
         pass
-    for fp in ("data/picks/_dividend_watch.json", "data/picks/_dividend_selection.json"):
+    for fp in ("data/picks/dividend_watch.json", "data/picks/dividend_selection.json"):
         p = os.path.join(ROOT, fp)
         if not os.path.exists(p):
             continue
@@ -98,7 +98,7 @@ def fetch_all(report):
     return rows
 
 
-def _records(rows, codes):
+def records(rows, codes):
     """{bare6: {'div':[(date,yuan)], 'fin':[(date,yuan,kind)]}}"""
     out = {c: {"div": [], "fin": [], "div_unknown": 0} for c in codes}
     for r in rows:
@@ -208,7 +208,7 @@ def main():
             print("  %-22s %d 行" % (rep, len(rows)), flush=True)
         except Exception as e:  # noqa: BLE001
             print("  %-22s 失败: %s" % (rep, str(e)[:120]), flush=True)
-    recs = _records(allrows, codes)
+    recs = records(allrows, codes)
     asof = a.asof or dt.date.today().isoformat()
     doc = {
         "ts": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),

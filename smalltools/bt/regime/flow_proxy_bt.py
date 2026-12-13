@@ -12,7 +12,7 @@
   · 胜率 = fwd5 >= +1%；合格 = >= +0.1%；盈亏比 = 正收益均值 / |负收益均值|
   · 剔除 close<=0、单日 |涨跌|>21% 的坏点
 
-输出：`data/_stats/flow_proxy_bt.json` + 控制台分桶表。
+输出：`data/stats_archive/flow_proxy_bt.json` + 控制台分桶表。
 """
 from __future__ import print_function
 
@@ -25,7 +25,7 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 
-OUT = os.path.join(ROOT, "data", "_stats", "flow_proxy_bt.json")
+OUT = os.path.join(ROOT, "data", "stats_archive", "flow_proxy_bt.json")
 
 VR_BUCKETS = [(0.0, 0.7, "<0.7 缩量"), (0.7, 1.0, "0.7~1.0"),
               (1.0, 1.5, "1.0~1.5"), (1.5, 2.5, "1.5~2.5"), (2.5, 99, ">2.5 放量")]

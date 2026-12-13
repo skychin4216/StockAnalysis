@@ -220,7 +220,7 @@ INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 _START = date(2020, 1, 1)
 _END = date(2026, 9, 27)
 MONTH_DAY = 15
-RECORD_DIR = os.path.join(_HERE, "_records")
+RECORD_DIR = os.path.join(_HERE, "records")
 OUT_JSON = os.path.join(RECORD_DIR, "bt_2020_summary.json")
 
 

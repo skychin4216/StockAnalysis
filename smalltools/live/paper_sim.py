@@ -45,7 +45,7 @@ STAMP_TAX = 0.001          # 千 1，卖出单边
 TRANSFER_FEE = 0.00002     # 万 0.2，双边
 SLIPPAGE = 0.001           # 0.1%，双边
 
-RECORD_DIR = os.path.join(TOOLS, "_records")
+RECORD_DIR = os.path.join(TOOLS, "records")
 
 
 # ══════════════════════════════════════════════════════════

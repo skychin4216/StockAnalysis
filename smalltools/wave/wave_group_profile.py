@@ -89,7 +89,7 @@ def _build_sector_map():
     m={}
     try:
         import json as _j
-        d=_j.load(open(os.path.join(ROOT,'data','_industry_leader_map.json'),encoding='utf-8'))
+        d=_j.load(open(os.path.join(ROOT,'data','industry_leader_map.json'),encoding='utf-8'))
         for s in (d.get('sectors') or []):
             board=s.get('board') or s.get('track')
             if not board: continue

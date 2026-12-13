@@ -20,7 +20,7 @@
   所以本脚本只给「技术 + 板块」维度概率，业绩只能做**事后过滤**（见文档结论）。
 
 ## 用法
-    python smalltools/screen/big_yang_low_pos.py            # 跑全样本（2015 起），落 data/_big_yang_low_pos.json
+    python smalltools/screen/big_yang_low_pos.py            # 跑全样本（2015 起），落 data/big_yang_low_pos.json
     python smalltools/screen/big_yang_low_pos.py --start 2019-01-01
     python smalltools/screen/big_yang_low_pos.py --etf      # 追加 ETF(板块代理) 层统计
 """
@@ -39,7 +39,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-OUT_JSON = os.path.join(ROOT, "data", "_big_yang_low_pos.json")
+OUT_JSON = os.path.join(ROOT, "data", "big_yang_low_pos.json")
 BOARD_JSON = os.path.join(ROOT, "data", "board_index.json")
 ETF_KL = os.path.join(ROOT, "data", "etf_kline.json")
 

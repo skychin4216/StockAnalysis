@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """PC 侧熔断自动清仓（2026-11-20）——受开关控制，默认关闭。
 
-启用：CRASH_AUTO_EXIT=1。执行前备份 data/holdings.json，日志落 data/_crash_exit_log.jsonl。
+启用：CRASH_AUTO_EXIT=1。执行前备份 data/holdings.json，日志落 data/crash_exit_log.jsonl。
 触发：_crash_circuit.state() 返回 clear/halted。当日只清一次（flag 文件）。
 """
 from __future__ import print_function
@@ -17,8 +17,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
-LOG = os.path.join(ROOT, "data", "_crash_exit_log.jsonl")
-REC = os.path.join(ROOT, "data", "_records")
+LOG = os.path.join(ROOT, "data", "crash_exit_log.jsonl")
+REC = os.path.join(ROOT, "data", "records")
 
 
 def enabled():

@@ -11,7 +11,7 @@
 | 生产脚本（守护/选股/信号/交易） | `smalltools/<功能>/` | 按功能分层，每个目录有 `README.md`，总览见 `smalltools/README.md`、`smalltools/ARCHITECTURE.md` |
 | **临时脚本 / 探针** | 仓库根 **`tmp/`** | 禁止再放 `smalltools/tmp/`（已删除）；用完转正进 `smalltools/<功能>/` 或删除 |
 | **测试输出 / 跑批日志 / 图表** | 仓库根 **`output/`** | 图表落 `output/diagrams/`；禁止再写 `smalltools/output/`、`smalltools/test_output/` |
-| 运行期记录（推送/扫描中间产物） | `smalltools/_records/` | 历史资产，**保留参考不要删**；新代码不要再往这里加文件 |
+| 运行期记录（推送/扫描中间产物） | `smalltools/records/` | 历史资产，**保留参考不要删**；新代码不要再往这里加文件 |
 | 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 
 **一次性调试产物（2026-12-07 用户要求）**：`*.err`、`*_run.log`、`*.bak_YYYYMMDD*`
@@ -23,10 +23,10 @@
 
 **data/ 整洁规则（2026-12-03）**：`data/` 只放**生产数据**（行情库、推送包、台账、统计结论）。
 一次性实验产物 / 备份 / 临时 json 一律写 `output/`，不要堆在 `data/` 根；
-`*.bak_*`、`*.tmp`、`data/_records/*.flag` 已加入 `.gitignore`。备份最多保留 1 份（kline_store 大文件尤其）。
+`*.bak_*`、`*.tmp`、`data/records/*.flag` 已加入 `.gitignore`。备份最多保留 1 份（kline_store 大文件尤其）。
 
 **切分支/合并前的假冲突（2026-12-04）**：`secrets_util.py` 这类 `*.py` 被 `.gitattributes`
-固定 `eol=crlf`，工具以 LF 重写后 git 恒判「有本地修改」；`data/_trade_orders.jsonl` 等
+固定 `eol=crlf`，工具以 LF 重写后 git 恒判「有本地修改」；`data/trade_orders.jsonl` 等
 git-crypt 文件则是明文/密文差异。统一处理：先跑
 `python smalltools/tools/verify/git_prep_switch.py`（自动对齐索引，工作区内容不变），
 再 checkout/merge。`.gitattributes` 已给加密文件加 `-text -merge -diff`，
@@ -35,10 +35,10 @@ git-crypt 文件则是明文/密文差异。统一处理：先跑
 **命名铁律（2026-12-03 用户要求）**：后期**新增的文件、文件夹一律不得以下划线 `_` 开头**。
 2026-12-09 存量清理：`AutoQuant/` 根目录 25 个 `_*.py` + 6 个 `_wf_*.py` + 6 个 `_*.json` + `_legacy/`
 已整体移入 `AutoQuant/archive/legacy_scripts_20261209/`（彼此 import 关系保留，不再维护）；
-根目录**只保留 `AutoQuant/_secrets.py`**——它被 `smalltools/push/push_channel.py` `import _secrets`，
+根目录**只保留 `AutoQuant/quant_secrets.py`**——它被 `smalltools/push/push_channel.py` `import quant_secrets`，
 禁止改名/移动。同期删除 `AutoQuant/build_new/`（145MB 遗留）与 `AutoQuant/dist/data/`（386MB 冗余副本），
 `build/`（146MB PyInstaller 缓存）保留以加速下次打包。
-`_records/`、`_stats/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
+`records/`、`stats_archive/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
 新脚本用 `probe_xxx.py` / `try_xxx.py` / 正式功能名，不要再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。
 
 ## 1. 项目一句话
@@ -56,11 +56,11 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 | 后台进程有没有在跑 | `powershell -File .codebuddy/skills/stock-daemon/daemon_status.ps1` |
 | 守护日志尾巴 | `Get-Content smalltools\_daemon_publish.log -Tail 80` |
 | 收件箱/outbox 清单 | `Get-ChildItem data\inbox, data\outbox` |
-| 当日推送记录 | `Get-Content data\selection_records\引擎实盘\_pick_ledger.jsonl -Tail 20` |
+| 当日推送记录 | `Get-Content data\selection_records\引擎实盘\pick_ledger.jsonl -Tail 20` |
 | 事件库活跃实例 | `python smalltools\event_kb.py 2026-09-17` |
 | 非交易时段新闻池 | `python smalltools\offhour_watch.py --drain` |
 | 六类权威新闻 | `Get-Content smalltools\news_authoritative.json \| ConvertFrom-Json` |
-| 归档新闻网址清单 | `python smalltools\news_watch.py --links 20`（全源留档 `smalltools/_records/_news_links.jsonl`） |
+| 归档新闻网址清单 | `python smalltools\news_watch.py --links 20`（全源留档 `smalltools/records/_news_links.jsonl`） |
 | 看看某只票（**永远实时**） | `python -c "from smalltools._rt_quote import rt_quote; import json; print(json.dumps(rt_quote(['sz002281']),ensure_ascii=False,indent=2))"`（腾讯 qt.gtimg 实时价，**禁止用 kline_store 昨收当现价**） |
 
 对**已读取过的文件**（见 §4），用记忆中已有的摘要复用，不要重复 read_file。
@@ -198,9 +198,9 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   2015 年 −12.88%→+0.25%、2024 年 −7.98%→−2.00%。`maxHoldings` 仍 3/1/5（per-trade 均值 k1 最优、
   但复利净值 k3 最优 + 回撤更小，改它需仓位-回撤联合 A/B）。
   产物 `data/stats/long_cycle_pos_bt_allind.json` / `..._allind_dy35.json`、
-  `data/stats/_long_full_bt_20261201_allind.json|.md`。
+  `data/stats/long_full_bt_20261201_allind.json|.md`。
 - **推送表 picks 段 = 本轮候选（2026-12-09 修「PC 精选没票」）**：`items.picks` 此前只由
-  `push_bundle.pick_section()` 读 `_pick_ledger.jsonl`（收盘 15:20 `self_review --record` 才写一条）
+  `push_bundle.pick_section()` 读 `pick_ledger.jsonl`（收盘 15:20 `self_review --record` 才写一条）
   → 盘中每轮 `publish_push_bundle("round_refresh")` 的 picks 段**恒为空**，APK「持仓→PC 精选
   (quant_auto)」一只都看不到；叠加 12-08 台账清空 + 15:20 自检漏跑，表现为「PC 选股了但手机没票」。
   现改为 `publish_candidates._push_latest_now(data=data)` → `_round_codes(data)` 把本轮
@@ -289,8 +289,8 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **推送节奏**（2026-09-17 用户口径，降频省上下文）：
   - 盘前 **08:00（pre8）** 一次完整情报推送。
   - **交易时段**：`_market_scan` 每 **1 小时**（`DEFAULT_INTERVAL=3600`）采集+推送一次。
-  - **非交易时段**：**不推送**，只采集 + 去重 + 存库（`_offhour_watch` 写 `_records/_offhour_news_pool.jsonl`；
-    `_market_scan` 走 `run_once(dry=True, push=False)` 30 分钟采集一次写 `_last_scan.json` 去重基线）。
+  - **非交易时段**：**不推送**，只采集 + 去重 + 存库（`_offhour_watch` 写 `records/_offhour_news_pool.jsonl`；
+    `_market_scan` 走 `run_once(dry=True, push=False)` 30 分钟采集一次写 `last_scan.json` 去重基线）。
   - 非交易时段的新闻池由次日 08:00 pre8 / 盘中消费（消费即清空）。
 - **新闻源收敛**（2026-09-17 用户口径）：只分析 **美国 1财经+1政治+1机构 / 中国 1财经+1政治+1机构**，
   实现见 `_news_watch.collect_authoritative()`（≤18 条，5 分钟复用缓存，定向源华尔街见闻/美联储RSS，
@@ -341,7 +341,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   **⚠ 订单层（建仓 `generate_orders`）超买否决已证伪，不要再接**：`order_pos_gate_bt.py` 全量
   126453 候选，超买组 fwd5 +0.52% 反而高于放行 +0.38%，剔超买整体 fwd5 0.42%→0.38%（负增量）。
   位置拐点闸只用于做T低吸腿；建仓择时仍由大盘闸/pos60/趋势/形态/口诀把关，APK `GenerateOrdersNode`
-  不镜像此闸。汇总 `smalltools/_records/order_pos_gate_bt.json`。
+  不镜像此闸。汇总 `smalltools/records/order_pos_gate_bt.json`。
 - **强势追涨/打板规则**（2026-12-01 骨架，默认 off）：`smalltools/screen/momentum_chase.py`，与低吸型
   首板闸 `first_limit_gate.py` 并列不混用；前置=大盘非 CRASH+板块净流入>0 且站上 MA20；否决=
   连板≥3 / %b>0.90 / J>100 / RSI6>80 / MA20下行 / 放量长上影；分 auction(高开2~5%回踩不破)/
@@ -391,7 +391,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 |------|------|----------|
 | `smalltools/offhour_watch.py` | 12KB | fed/cn/eu 分类 + ≥3 命中才 MAJOR；push=False 只采集存池；append/drain_news_pool |
 | `smalltools/news/daily_intel.py` | 62KB | snapshot/run_slot 加 prefetched；collect_news 走权威源 + drain_pool；其余未读 |
-| `smalltools/news_watch.py` | 14KB | collect_ext（气候/外媒/名人/研报）+ collect_authoritative（六类权威源）；源级 5min 缓存共享（同轮不重复抓同源）；全源留档 `_records/_news_links.jsonl`（url/标题去重，上限 20000），`--links N` 查看 |
+| `smalltools/news_watch.py` | 14KB | collect_ext（气候/外媒/名人/研报）+ collect_authoritative（六类权威源）；源级 5min 缓存共享（同轮不重复抓同源）；全源留档 `records/_news_links.jsonl`（url/标题去重，上限 20000），`--links N` 查看 |
 | `smalltools/market/market_scan.py` | 30KB | DEFAULT_INTERVAL=3600；run_once(push=)；非交易时段只采集 |
 | `smalltools/event_kb.py` | 3KB | mtime cache 已实现；EVENT_JSON=app/.../event_library.json |
 | `smalltools/publish_candidates.py` | ~400KB（分段读） | 2640 行 `_macro_events_lines`；4676 行 `_offhour_watch_until`；其余分段 |
@@ -411,7 +411,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   `push_bundle.publish_push_bundle()` 统一出口写
   `data/selection_records/engine_live/pick_round_ledger.jsonl`（ts/minute/picks[].price），
   并挂 `push_latest.json` 顶层 `pick_meta`；APK `PcCandidateBridge` 读它落
-  `ai_selected_stock.created_at/buy_price`。旧的 `_pick_ledger.jsonl` 仍是 15:00 自检日账本，
+  `ai_selected_stock.created_at/buy_price`。旧的 `pick_ledger.jsonl` 仍是 15:00 自检日账本，
   两者不互相替代。
 
 ## 6. 用户工作习惯（用以判断响应方式）

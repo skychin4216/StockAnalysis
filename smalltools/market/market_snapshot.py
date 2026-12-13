@@ -9,13 +9,13 @@
    每日轻量流程请用 daily_active_pool.py（榜单 Top 发现，6 个 1 页请求）。
    本脚本只在以下时机运行：
      - 每周校准：板块分层清单 refresh
-     - 需要重建小票池 / 轮动统计报告时（_small_pool.json 导出）
+     - 需要重建小票池 / 轮动统计报告时（small_pool.json 导出）
    典型用法：python smalltools/market/market_snapshot.py --skip-snapshot --export-small <out>
 
 产出：
   1. StockAnalysis/data/market_snapshot.json    -- 全市场当日快照
-  2. StockAnalysis/data/picks/_pool_layers.json        -- 板块分层清单
-  3. StockAnalysis/data/picks/_small_pool.json         -- 低价小市值分析池(--export-small)
+  2. StockAnalysis/data/picks/pool_layers.json        -- 板块分层清单
+  3. StockAnalysis/data/picks/small_pool.json         -- 低价小市值分析池(--export-small)
 
 用途：为轮动规律统计 / 牛熊统计提供"分析层股票池"候选；
 选股 usecase pipeline 仍由 extra_filter(MAIN_BOARD) 独立过滤，不受本清单影响。
@@ -54,7 +54,7 @@ FS = "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23"
 FIELDS = "f2,f3,f8,f12,f14,f20,f21,f100"
 PAGE_SIZE = 100
 SNAPSHOT_FILE = os.path.join(_ROOT, "data", "market_snapshot.json")
-LAYERS_FILE = os.path.join(_ROOT, "data", "picks", "_pool_layers.json")
+LAYERS_FILE = os.path.join(_ROOT, "data", "picks", "pool_layers.json")
 
 SECTOR_CODE_MAP = {
     "有色金属": "BK0478", "钢铁": "BK0470", "煤炭": "BK0421", "银行": "BK0475",

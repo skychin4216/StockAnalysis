@@ -31,6 +31,6 @@
 
 | 文件 | 引入的 _模块 |
 |---|---|
-| _fit_tier_matrix.py | _ab_validation, _fit_tier_proto |
-| _fit_tier_proto.py | _ab_validation |
-| _tier_wf_shrink.py | _fit_tier_matrix, _fit_tier_proto |
+| fit_tier_matrix.py | _ab_validation, _fit_tier_proto |
+| fit_tier_proto.py | _ab_validation |
+| tier_wf_shrink.py | _fit_tier_matrix, _fit_tier_proto |

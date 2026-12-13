@@ -3,7 +3,7 @@
 
 用户口径：
 1. 候选票**必须从股池页签获取**：龙头/行业/概念（data/picks/hot_stock_pool.json + candidate_universe.json.leaders）
-   和备选池（data/picks/_watchlist.json + APK 云镜像 user_watchlist）。不是全池乱扫。
+   和备选池（data/picks/watchlist.json + APK 云镜像 user_watchlist）。不是全池乱扫。
 2. 趋势优先：回测对比 none / MA10 / MA20 / MA30 / MA60（已按用户口径去掉 MA5——
    要求太高、对下跌趋势选股不友好）。
 3. 只用共振信号买卖（2026-11-18 可执行算法 _resonance_trade）：
@@ -78,13 +78,13 @@ def pool_codes():
     for c in cu.get("etf_top10") or []:
         out.setdefault(_full_code(c if isinstance(c, str) else c.get("code", "")), "行业/概念")
     # 备选池（PC 手工观察池 + APK 云镜像 user_watchlist）
-    wl = _load(os.path.join(ROOT, "data", "picks", "_watchlist.json")) or []
+    wl = _load(os.path.join(ROOT, "data", "picks", "watchlist.json")) or []
     if isinstance(wl, dict):
         wl = list(wl.values())
     for r in wl if isinstance(wl, list) else []:
         if isinstance(r, dict):
             out.setdefault(_full_code(r.get("code") or r.get("stock_code")), "备选池")
-    for d in sorted(glob.glob(os.path.join(HERE, "_records", "cloud", "phone_*", "data.json")))[-3:]:
+    for d in sorted(glob.glob(os.path.join(HERE, "records", "cloud", "phone_*", "data.json")))[-3:]:
         ph = _load(d) or {}
         for r in ph.get("user_watchlist") or []:
             if isinstance(r, dict):

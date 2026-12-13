@@ -3,7 +3,7 @@
 
 目标：exe GUI / smalltools / QMT 访问的**同一份**用户信息，且敏感项加密落盘。
 
-设计（全部复用仓库已有的 cryptography AES-256-GCM + scrypt 机制，见 AutoQuant/_secrets.py）：
+设计（全部复用仓库已有的 cryptography AES-256-GCM + scrypt 机制，见 AutoQuant/quant_secrets.py）：
   - 单一加密文件 data/.user_vault.enc（AES-256-GCM 自带完整性校验，篡改即报错）
   - 口令：环境变量 AQ_SECRET_PASSPHRASE > AutoQuant/.secret_pass（gitignore）
   - 分区（sections）：
@@ -66,7 +66,7 @@ def _passphrase():
     if os.path.exists(PASS_FILE):
         with open(PASS_FILE, "r", encoding="utf-8") as f:
             return f.read().strip().encode("utf-8")
-    # 首次自动生成（与 _secrets.py 同策略）
+    # 首次自动生成（与 quant_secrets.py 同策略）
     pw = base64.b64encode(os.urandom(32)).decode("ascii")
     os.makedirs(os.path.dirname(PASS_FILE), exist_ok=True)
     with open(PASS_FILE, "w", encoding="utf-8") as f:

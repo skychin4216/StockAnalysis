@@ -2,7 +2,7 @@
 <!--
   板块位置闸（2026-11-08）
   算法单一事实源：smalltools/_board_pos_gate.py（PC）/ strategy/gate/BoardPosGate.kt（APK 镜像）
-  数据：data/_board_pos_map.json（由 _sector_flow_strength.py 的 export 参数产出；
+  数据：data/board_pos_map.json（由 _sector_flow_strength.py 的 export 参数产出；
         APK 侧走 COS 键 board_pos_map.json，落 filesDir/board_pos_map.json）
 
   mode：

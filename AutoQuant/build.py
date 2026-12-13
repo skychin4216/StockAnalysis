@@ -42,7 +42,7 @@ FULL = r"""--onedir --noconfirm --noconsole --exclude-module PySide6 --exclude-m
 
 
 # 精简参数（= 旧 build_gui_only.bat，缺模块风险高，仅保留作对照）
-MINIMAL = r"""--onefile --noconfirm --noconsole --exclude-module PySide6 --paths "..\smalltools" --hidden-import backtest_selection --hidden-import charset_normalizer --hidden-import screen_smalltools --hidden-import publish_candidates --hidden-import walk_forward --hidden-import recent_regime --hidden-import update_cache_inc --hidden-import auto_fit_backtest --collect-data akshare --add-data "data;data" --add-data "..\data\kline_store.json;data" --add-data "..\smalltools\_records;_records" --add-data "cloud_config.json;." --add-data "ai_keys.properties;." """
+MINIMAL = r"""--onefile --noconfirm --noconsole --exclude-module PySide6 --paths "..\smalltools" --hidden-import backtest_selection --hidden-import charset_normalizer --hidden-import screen_smalltools --hidden-import publish_candidates --hidden-import walk_forward --hidden-import recent_regime --hidden-import update_cache_inc --hidden-import auto_fit_backtest --collect-data akshare --add-data "data;data" --add-data "..\data\kline_store.json;data" --add-data "..\smalltools\records;records" --add-data "cloud_config.json;." --add-data "ai_keys.properties;." """
 
 
 

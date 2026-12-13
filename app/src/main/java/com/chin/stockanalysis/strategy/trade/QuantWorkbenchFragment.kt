@@ -140,7 +140,7 @@ class QuantWorkbenchFragment : Fragment() {
     private var etfHoldBtn: TextView? = null
     private lateinit var etfHoldingsContainer: FrameLayout
 
-    /** 2026-10-27 高息页（mode 10；10-29 更名）—— 与 exe「💰 高息」对齐，读 PC 同步的 _dividend_watch.json */
+    /** 2026-10-27 高息页（mode 10；10-29 更名）—— 与 exe「💰 高息」对齐，读 PC 同步的 dividend_watch.json */
     private var dividendBtn: TextView? = null
     private lateinit var dividendContainer: FrameLayout
 
@@ -1384,7 +1384,7 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00695C")) }
                 isClickable = true; setOnClickListener { setViewMode(9) }
             }.also { etfHoldBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
-            // 高息（圆形，2026-10-27；2026-10-29 由「股息」更名「高息」与 exe 同步，读 PC 同步的 _dividend_watch.json）
+            // 高息（圆形，2026-10-27；2026-10-29 由「股息」更名「高息」与 exe 同步，读 PC 同步的 dividend_watch.json）
             addView(TextView(requireContext()).apply {
                 text = "高息"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#B8860B")) }
@@ -1543,7 +1543,7 @@ class QuantWorkbenchFragment : Fragment() {
         rootLayout.addView(etfHoldingsContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        // 2026-10-27 高股息 视图容器（默认隐藏，点「股息」切换显示，读 PC 同步的 _dividend_watch.json）
+        // 2026-10-27 高股息 视图容器（默认隐藏，点「股息」切换显示，读 PC 同步的 dividend_watch.json）
         dividendContainer = FrameLayout(requireContext()).apply {
             id = View.generateViewId(); visibility = View.GONE
             setBackgroundColor(Color.parseColor("#0E1116"))

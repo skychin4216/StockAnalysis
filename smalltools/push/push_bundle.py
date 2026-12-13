@@ -38,10 +38,10 @@ OUT = os.path.join(ROOT, "data", "push_latest.json")
 # 2026-12-09：静态大块（长线价值表/板块成分/周更宇宙）拆到独立包，主包只留动态段
 STATIC_OUT = os.path.join(ROOT, "data", "push_static.json")
 PUSH_KEY = "stockanalysis/quant/push_latest.json"
-LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 PRE8_LIGHT = os.path.join(ROOT, "data", "pre8_light_parts.json")
-PUSH_STATE = os.path.join(ROOT, "data", "_records", "_push_latest_upload.json")
+PUSH_STATE = os.path.join(ROOT, "data", "records", "push_latest_upload.json")
 FALLBACK_PICK_HEADER = ["名称", "代码", "板块", "周期", "来源", "评分", "入选价",
                         "低吸", "高抛", "入选日", "入选理由", "账户", "大盘"]
 _LAST_PUSH_UPLOAD = [0.0]
@@ -272,7 +272,7 @@ def pick_section():
         ])
     return {"title": "当日选股推送(结构化,含板块/买卖区间/入选理由)",
             "header": header, "rows": rows,
-            "note": "源:_pick_ledger.jsonl 最近一轮; 账户与 PC 持仓同步; 买卖区间来自 t_plans/订单计划(无则空)。"}
+            "note": "源:pick_ledger.jsonl 最近一轮; 账户与 PC 持仓同步; 买卖区间来自 t_plans/订单计划(无则空)。"}
 
 
 def monitor_section():
@@ -602,7 +602,7 @@ def build(skip_picks=False):
         pass
     # 板块成分（APK 兜底）：build 与守护推送两条路径都带上
     try:
-        _bm = os.path.join(os.path.dirname(OUT), "_board_members.json")
+        _bm = os.path.join(os.path.dirname(OUT), "board_members.json")
         if os.path.isfile(_bm):
             with open(_bm, encoding="utf-8") as _f:
                 _bd = json.load(_f)
@@ -949,9 +949,9 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=
     except Exception:  # noqa: BLE001
         pass
     # 2026-11-29 §128：共振埋伏候选下发 APK（PC scan_short 的 +20 加分APK无本地数据源）
-    # 直接拷 _resonance_ambush.json 的 groups，APK 读同名顶层字段加分。
+    # 直接拷 resonance_ambush.json 的 groups，APK 读同名顶层字段加分。
     try:
-        _ra = os.path.join(os.path.dirname(OUT), "_resonance_ambush.json")
+        _ra = os.path.join(os.path.dirname(OUT), "resonance_ambush.json")
         if os.path.isfile(_ra):
             with open(_ra, encoding="utf-8") as _f:
                 _rd = json.load(_f)
@@ -969,7 +969,7 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=
     # TTM每股派息 / 分红融资比 / 行业 / ST 标记（约 300KB）。APK 端 LongValueGateNode.kt
     # 用当日收盘价算 TTM 股息率再与阈值比较，两端同口径。
     try:
-        _lvt = os.path.join(os.path.dirname(OUT), "_long_value_table.json")
+        _lvt = os.path.join(os.path.dirname(OUT), "long_value_table.json")
         if os.path.isfile(_lvt):
             with open(_lvt, encoding="utf-8") as _f:
                 _ld = json.load(_f)
@@ -984,10 +984,10 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=
     except Exception:  # noqa: BLE001
         pass
     # 2026-12-04：板块成分随包下发（APK 取不到东财成分时的兜底；用户反馈龙头页/股池
-    # 经常「正在取成分→限流」）。源 data/_board_members.json（496 板块，PC 每日补拉），
+    # 经常「正在取成分→限流」）。源 data/board_members.json（496 板块，PC 每日补拉），
     # 只带 3~120 只成员、代码带 sh/sz 前缀，整体约 150~300KB。
     try:
-        _bm = os.path.join(os.path.dirname(OUT), "_board_members.json")
+        _bm = os.path.join(os.path.dirname(OUT), "board_members.json")
         if os.path.isfile(_bm):
             with open(_bm, encoding="utf-8") as _f:
                 _bd = json.load(_f)

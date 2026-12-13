@@ -12,7 +12,7 @@
 
 约定：
 - **绝不写生产状态、绝不生成订单、绝不报单**。只是「看一眼」。
-- `save=True` 只写 `data/_auction_leaders/*.jsonl` 台账（审计/复盘用），
+- `save=True` 只写 `data/auction_leaders/*.jsonl` 台账（审计/复盘用），
   不影响 `dag_screen_latest.json` / 选股结果 / 持仓。
 - 真要进订单，走 `smalltools/_auction_leader.direct_hits()` + `AutoQuant/usecase_screen.py`
   的合并分支（由环境变量 AUCTION_DIRECT 控制），与本预览接口解耦。
@@ -64,7 +64,7 @@ def preview_auction_leaders(
     top       返回前 N 只
     asof      离线回放日期 YYYY-MM-DD（offline=True 时生效）
     offline   强制离线（用 kline_store 的 open 回放 9:25 撮合价），任何时刻可跑
-    save      落当日台账 data/_auction_leaders/YYYY-MM-DD.jsonl
+    save      落当日台账 data/auction_leaders/YYYY-MM-DD.jsonl
     min_gap   只看竞价涨幅 ≥ 此值的票（None=不额外过滤）
     include_direct  附带「若开启直达会进订单」的名单（仍不真的生成订单）
 

@@ -37,7 +37,7 @@ from datetime import datetime
 sys.path.insert(0, HERE)
 
 from util.prod_paths import apk_picks_dir, review_dir  # noqa: E402
-RECORD_DIR = os.path.join(HERE, "_records", "cloud")
+RECORD_DIR = os.path.join(HERE, "records", "cloud")
 OUT_DIR = apk_picks_dir()
 
 # 镜像表名 → 台账文件名
@@ -117,7 +117,7 @@ def sync(log=print):
     try:
         ms = mirrors()
         if not ms:
-            return {"error": "无本地镜像（smalltools/_records/cloud/phone_*）"}
+            return {"error": "无本地镜像（smalltools/records/cloud/phone_*）"}
         for table, fname in TABLES.items():
             keys = DEDUP_KEYS[fname]
             seen = {tuple(str(r.get(k) or "") for k in keys)

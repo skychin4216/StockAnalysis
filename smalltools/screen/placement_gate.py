@@ -6,7 +6,7 @@
 定增 / 减持 / 问询函 / 立案调查 / 退市风险 / 商誉爆雷 … 都只是 `type` 的不同取值。
 
 ## 数据文件（唯一事实源，可被脚本/人工/外部接口刷新）
-`data/_placement_plan.json`
+`data/placement_plan.json`
 ```json
 {
   "updated": "2026-10-31",
@@ -41,7 +41,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 ROOT = os.path.dirname(HERE)
-PLAN_JSON = os.path.join(ROOT, "data", "_placement_plan.json")
+PLAN_JSON = os.path.join(ROOT, "data", "placement_plan.json")
 # PC→APK 通道（2026-10-31）：上传后手机「远程控制 → 事件拦截表」拉取，
 # 落 filesDir/placement_plan.json 供 PlacementGate.kt 下单前拦截。可用 cloud_sync.placement_key 覆盖。
 UPLOAD_KEY = "stockanalysis/quant/placement_plan.json"
@@ -143,14 +143,14 @@ def all_hits(asof=None):
 
 
 def upload(log=None):
-    """把 data/_placement_plan.json PUT 到 COS（PC → APK `PlacementGate`，2026-10-31）。
+    """把 data/placement_plan.json PUT 到 COS（PC → APK `PlacementGate`，2026-10-31）。
 
     手机端「远程控制 → PC→APK 下载 → 事件拦截表」拉取后落
     `filesDir/placement_plan.json`，下单前据此拦单。
     """
     log = log or (lambda s: None)
     if not os.path.exists(PLAN_JSON):
-        log("  事件表不存在（先写 data/_placement_plan.json）")
+        log("  事件表不存在（先写 data/placement_plan.json）")
         return False
     try:
         from cloud.cos_utils import load_cloud_config, request, configured

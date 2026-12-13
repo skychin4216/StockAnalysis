@@ -3,7 +3,7 @@
 
 用户口径：找近 1~3 个交易日出现**强共振买入信号、但信号日股价没怎么涨**（≤3%，
 含随大盘下跌）的票；当日刚出强共振信号的票无论涨幅都收。按信号交易日分组，
-最新在前；供 PC 后台（publish）每轮产出 data/picks/_resonance_ambush.json，
+最新在前；供 PC 后台（publish）每轮产出 data/picks/resonance_ambush.json，
 与股池/雷达 APK 埋伏页同一份算法（单一事实源 = smalltools/t/t_resonance.py）。
 
 用法：
@@ -38,7 +38,7 @@ from wave import wave_point6 as _P6                    # noqa: E402 四信号排
 from tools.turning_d import turning_d_signal as _turn_d  # noqa: E402
 from phase import phase4_indicators as _PI             # noqa: E402
 
-OUT = os.path.join(ROOT, "data", "picks", "_resonance_ambush.json")
+OUT = os.path.join(ROOT, "data", "picks", "resonance_ambush.json")
 # 2026-11-18 同步 APK：埋伏从"只看当天"改为近5日持续展示（APK ResonanceAmbushKit.LOOKBACK_DAYS=5），
 # 按日期分组展示；强共振票不再隔天消失。
 LOOKBACK_DAYS = 5
@@ -179,7 +179,7 @@ def scan(store=None, max_codes=0):
             + (5 if x.get("strong") else 0)
             - float(x.get("signal_gain_pct") or 0) / 100.0), reverse=True)
         groups.append({"date": date, "count": len(rows), "hits": rows})
-    # 2026-11-17 方案A：PC「观察中」区——观察池(_watchlist.json)+持仓(_holdings.json)里
+    # 2026-11-17 方案A：PC「观察中」区——观察池(watchlist.json)+持仓(_holdings.json)里
     # 当日无 ≥3 共振的票，单列展示（与 APK ResonanceAmbushKit.watching 一致）。已命中共振的不重复列。
     watching = _build_watching(store, {h["code"] for h in hits})
     return {
@@ -222,7 +222,7 @@ def _build_watching(store, hit_codes):
     root_dir = os.path.join(ROOT, "data")
     items = []
     seen = set()
-    for fn in ("_watchlist.json", "holdings.json"):
+    for fn in ("watchlist.json", "holdings.json"):
         raw = _load_json(os.path.join(root_dir, fn))
         if isinstance(raw, dict):
             raw = list(raw.values())

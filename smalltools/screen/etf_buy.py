@@ -569,7 +569,7 @@ def dip_score(r):
 
 
 def scan_live(cache, idx_ent):
-    """基于缓存最新收盘做「今日可低吸名单」。返回 dict 供 data/picks/_etf_live_picks.json。
+    """基于缓存最新收盘做「今日可低吸名单」。返回 dict 供 data/picks/etf_live_picks.json。
     规则与 v0.3 dip_buy 完全一致：在最新交易日收盘判定，次日开盘可买。
     """
     # 大盘门控（沪深300 最新交易日：close>MA20>MA60）。
@@ -681,7 +681,7 @@ def main():
                 cache[IDX_300[0]] = {"name": name or IDX_300[1], "src": "tencent", "snaps": snaps}
                 save_cache(cache)
         live = scan_live(cache, cache.get(IDX_300[0]))
-        out = os.path.join(ROOT, "data", "picks", "_etf_live_picks.json")
+        out = os.path.join(ROOT, "data", "picks", "etf_live_picks.json")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "w", encoding="utf-8") as f:
             json.dump(live, f, ensure_ascii=False, indent=2)

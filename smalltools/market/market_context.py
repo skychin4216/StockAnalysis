@@ -38,7 +38,7 @@ ROOT = os.path.dirname(HERE)
 DAILY_HOT_FILE = os.path.join(ROOT, "data", "daily_hot.json")          # 日热门榜单快照
 HIST_FILE = os.path.join(ROOT, "data", "daily_hot_history.json")        # 多日上榜累计(=周级焦点)
 EXE_REPORT = os.path.join(ROOT, "AutoQuant", "data", "screen_report_latest.json")
-CLOUD_DIR = os.path.join(HERE, "_records", "cloud")                     # COS phone zip 镜像
+CLOUD_DIR = os.path.join(HERE, "records", "cloud")                     # COS phone zip 镜像
 
 # TTL 秒
 FLOW_TTL = 120.0

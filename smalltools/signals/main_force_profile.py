@@ -11,7 +11,7 @@
   · 游资席位级     ← `data/lhb.json`（机构净买/游资上榜，补足量价代理）
   · 主力资金       ← `_stock_fflow_*.json`（最新主力净额）
 
-输出：data/_main_force_profile.jsonl
+输出：data/main_force_profile.jsonl
   {code,name,control,main_force,holder,lhb,fflow_main,score_delta(oscillation参考),reasons}
 用法：
   python main_force_profile.py                  # 候选并集全量合成
@@ -159,7 +159,7 @@ def main():
             continue
         if p:
             rows.append(p)
-    out = os.path.join(ROOT, "data", "_main_force_profile.jsonl")
+    out = os.path.join(ROOT, "data", "main_force_profile.jsonl")
     with open(out, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")

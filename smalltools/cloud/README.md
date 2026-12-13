@@ -16,4 +16,4 @@ COS 上传下载、手机上行包、远程指令、APK 精选同步
 | `cloud_upload_params.py` | PC 拟合参数回流：把 backtest_params.json 上传到腾讯云 COS | `python smalltools/cloud/cloud_upload_params.py` |
 | `cos_utils.py` | 腾讯云 COS 签名 V5 + 上传/下载 工具（纯标准库，无第三方依赖） | —（库模块） |
 | `remote_cmd.py` | APK 指令消费（2026-09-21 用户需求 · Q1/Q2） | `python smalltools/cloud/remote_cmd.py` |
-| `watchlist_sync.py` | APK 用户备选池 → PC 备选池 `data/picks/_watchlist.json` 单向同步（2026-11-19）。 | `python smalltools/cloud/watchlist_sync.py` |
+| `watchlist_sync.py` | APK 用户备选池 → PC 备选池 `data/picks/watchlist.json` 单向同步（2026-11-19）。 | `python smalltools/cloud/watchlist_sync.py` |

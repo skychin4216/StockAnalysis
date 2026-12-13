@@ -36,7 +36,7 @@ import news.news_watch as _news_watch  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 APP_CONFIG = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_config.json")
-LAST_SNAP = os.path.join(ROOT, "data", "_last_scan.json")
+LAST_SNAP = os.path.join(ROOT, "data", "last_scan.json")
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
@@ -395,7 +395,7 @@ def diff_snap(prev, cur):
         if fresh:
             changes.append((head, [t[:55] for t in fresh[:3]]))
     # 权威源六类（2026-09-17 用户口径：美/中各 1财经+1政治+1机构）
-    # 条目为 {title,url,time,src}，比较/展示只取标题；原文 URL 已归档 _records/_news_links.jsonl
+    # 条目为 {title,url,time,src}，比较/展示只取标题；原文 URL 已归档 records/_news_links.jsonl
     pa, ca = (prev or {}).get("auth") or {}, cur.get("auth") or {}
     for key in ("us_finance", "us_politics", "us_agency",
                 "cn_finance", "cn_politics", "cn_agency"):
@@ -420,7 +420,7 @@ _MAJOR_KW = ("降准", "降息", "加息", "央行", "美联储", "议息", "国
 
 
 def _accum_path(day):
-    return os.path.join(HERE, "_records", "_news_accum_%s.jsonl" % day)
+    return os.path.join(HERE, "records", "_news_accum_%s.jsonl" % day)
 
 
 def accum_summary(day, max_lines=12, as_table=True):
@@ -594,7 +594,7 @@ def run_once(force=False, dry=False, push=True):
     cur["ext"] = _news_watch.collect_ext()  # 外媒/宏观/名人/券商宏观策略
     # 2026-09-17 用户口径：权威源收敛为「美/中各 1财经+1政治+1机构」（≤18 条，5 分钟复用缓存）
     cur["auth"] = _news_watch.collect_authoritative()
-    # 东财 7x24 快讯同样保留原文网页 URL（归档 → _records/_news_links.jsonl）
+    # 东财 7x24 快讯同样保留原文网页 URL（归档 → records/_news_links.jsonl）
     try:
         _news_watch.archive_links({"east_724": cur.get("news") or []})
     except Exception:  # noqa: BLE001

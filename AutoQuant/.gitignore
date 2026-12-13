@@ -43,7 +43,7 @@ logs/
 data/
 backtest_logs/
 
-# Secrets —— 明文永不入库；加密副本 *.enc 才入库（见 _secrets.py）
+# Secrets —— 明文永不入库；加密副本 *.enc 才入库（见 quant_secrets.py）
 .env
 *.env
 secrets.json

@@ -12,8 +12,8 @@ description: 板块分析思路（板块猎手）。每日早盘前/午盘休/�
 - "今天哪些板块可能启动/延续"“除了已涨的还有什么可埋伏”
 
 ## 执行 SOP（一页纸）
-1. **定大盘**：读四指数 MA 结构（`data/_index_market.json` / `qt.gtimg.cn/q=sh000001,sz399001,sz399006,sh000688,sh000300`）→ 定仓位档（§4）；
-2. **采情报**：web_search 当日催化（政策/涨价/订单/天气/机构报告/涨停梯队）；网络断则读 `data/_last_scan.json` + 本地行情；每条记录 = 事实+日期+来源+受益环节+预期强度；
+1. **定大盘**：读四指数 MA 结构（`data/index_market.json` / `qt.gtimg.cn/q=sh000001,sz399001,sz399006,sh000688,sh000300`）→ 定仓位档（§4）；
+2. **采情报**：web_search 当日催化（政策/涨价/订单/天气/机构报告/涨停梯队）；网络断则读 `data/last_scan.json` + 本地行情；每条记录 = 事实+日期+来源+受益环节+预期强度；
 3. **双轨筛板块**：
    - 轨 A 已启动主线（煤炭/磷化工类）：验证催化真伪、龙头业绩基础、是否鱼尾；
    - 轨 B 前瞻潜伏：低位三问（相对历史顶几折/相对近期底/贴不贴成本线）+ 未兑现催化时点（冬储/去产能节点/出口集港等）；
@@ -28,7 +28,7 @@ description: 板块分析思路（板块猎手）。每日早盘前/午盘休/�
 - 年线验证：`web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=<secid>,day,YYYY-MM-DD,YYYY-MM-DD,400,qfq` → 250 日涨幅/距 250 日高
 - `qt.gtimg.cn/q=`：实时 f32涨跌/f38换手/f44流通/f45总市值/f46 PB/f49量比/f53静态PE
 - 东财可达时：`_sector_fundflow.py`（行业 m:90+t:2 / 概念 m:90+t:3，f62 主力净流入）
-- 情报缓存：`data/_last_scan.json`、`data/_index_market.json`（`_index_market_chart.py` 可出 verdict）
+- 情报缓存：`data/last_scan.json`、`data/index_market.json`（`_index_market_chart.py` 可出 verdict）
 
 ## 关键红线
 - **先判大盘再谈板块**：存量博弈/空头 → 只做低位刚启动+资金共识主线，3 成内；沪深300 空头=低吸门控关闭；

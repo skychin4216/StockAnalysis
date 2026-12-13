@@ -24,7 +24,7 @@ docs/选股思路/
 | `国家队资金.md` | 国家队/汇金动向 | `national_etf_share`（国家队 ETF 份额节点） |
 | `机构持续加仓自动选股池.md` | 机构增持保送 | `inst_buy_recent`（`InstBuyRecentNode` + `_inst_buy_recent.py`） |
 | `资金流选股策略_优化设计方案_v2.1.md` | 个股资金流双层评分 | `fund_flow_pipeline.xml` / `_stock_fundflow.py` |
-| `国家队资金研究.md` | 北向/国家队资金研究 | 同上 + `data/picks/_inst_pool.json` |
+| `国家队资金研究.md` | 北向/国家队资金研究 | 同上 + `data/picks/inst_pool.json` |
 | `deepseek_ETF_选股思路.md` / `ETF选股思路.md` | ETF/行业主题选股 | `etf_ambush_pipeline.xml`（`_etf_ambush_scan`） |
 
 **整合要点**：资金流类思路高度重叠，统一收敛到两条已落地管线——
@@ -40,7 +40,7 @@ docs/选股思路/
 | `五智能体协作完整版.md` | 多智能体协作 | `usecase_pipeline` DAG 节点编排 |
 | `策略体系完整分析.md` | 系统架构/引擎实现剖析（唯一维护文件） | `QuantFragmentBase`/`StockCheckPipeline`/`AutoSellEngine`/`TTradeEngine` + `usecases/*.xml` |
 | `全流程闭环 周期性规律和趋势图判断.md` | 周期规律/趋势图 | `_market_context` / `_session_factor` |
-| `核心股池和龍頭股更新方案.md` | 股池/龙头维护 | `data/picks/_inst_pool.json` + `_cybc_pool.py` |
+| `核心股池和龍頭股更新方案.md` | 股池/龙头维护 | `data/picks/inst_pool.json` + `_cybc_pool.py` |
 | `选股思路.md` §2/§3.2/§6 | 精选/提纯方法论（财务排雷·PE失真拆解·顶背离规避·仓位纪律） | `signal_merge` / `_pick_archive` |
 | `docs/选股思路/选股口诀.md` | 经验口诀（硬否决/加分） | `d5_gate`（`veto=false` 软模式）、`idiom` 节点 |
 | `02_量化模型与系统/vnpy_qlib算法手册.md` | **vnpy/qlib 算法口径**：BM+LGB Topk20 三段式（LGB 打分→Top20 滞回→Black-Litterman 分权重）、`_bt_2020` 命令参数逐项解释、vnpy 条件单规则表 | `_lgb_rank.py`（`--topk 20`）、`_alpha158.py`、`_stop_order.py`、`_bt_2020.py` |

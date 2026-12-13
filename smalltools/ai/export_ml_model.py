@@ -2,7 +2,7 @@
 """导出长线 KNN 模型 → app/assets/ml_knn_long.json
 ========================================================================
 - 特征：Kotlin 端口径（kotlin_feats.py，与 StockCheckPipeline 同口径）
-- 样本：长线信号（_records/selected_*.json）最近 2 年（实验证明 1-2 年最优，
+- 样本：长线信号（records/selected_*.json）最近 2 年（实验证明 1-2 年最优，
   更早样本是 regime 噪声，见 ml_3y.py）
 - 模型：KNeighborsClassifier(weights=distance, euclidean)，k 在验证集选最优
 - 导出：z-score 缩放参数(mean/std) + 标准化后的支撑样本，Kotlin 端用
@@ -30,7 +30,7 @@ from ui.kotlin_feats import build_kotlin_feats, FEATS
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.metrics import roc_auc_score
 
-RECORD_DIR = os.path.join(TOOLS, "_records")
+RECORD_DIR = os.path.join(TOOLS, "records")
 ASSETS = os.path.normpath(os.path.join(
     TOOLS,
     "..", "app", "src", "main", "assets"))
