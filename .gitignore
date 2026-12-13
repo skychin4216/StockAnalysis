@@ -366,3 +366,9 @@ data/qmt_bridge/*.pklcache
 data/qmt_bridge/*.probe_archive
 data/qmt_bridge/*.simtest_*
 data/qmt_bridge/*.strategy_selftest
+
+data/em_perf_*.json
+data/em_perf_hist.json
+data/factor_snap.jsonl
+data/inst_raw.json.gz
+data/backtest/accuracy/partial_*.jsonl
