@@ -276,6 +276,22 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 _r20 = _c / _cls[-21] - 1.0 if _cls[-21] > 0 else 0.0
                 if _r20 <= -0.15 and _c < _ma60:
                     continue
+        # 2026-12-13 A/B（240 只 ×100 根，1232 个 WBO 买点）：
+        #   放量(当日量 ≥1.5×前5日均量) → 兑现≥3% 从 62.8% 提到 67.5%、均值 +6.87→+7.24
+        #   斜率(MA5 抬升) 只有 +2pp；低位对 WBO 无增量（买点本身就在低位）；三者叠加仅 5 笔。
+        # 因此只把「放量」做成**加分软条件**（WBO_VOL_BONUS=0 可关），不删票、不叠低位。
+        _vol_bonus, _vol_note = 0, ''
+        try:
+            if str(os.environ.get('WBO_VOL_BONUS', '1')).strip().lower() \
+                    not in ('0', 'off', 'false', 'no'):
+                _vs = [float(x.get('volume') or 0) for x in snaps[max(0, hit - 5):hit + 1]]
+                if len(_vs) >= 6 and _vs[-1] > 0:
+                    _vma = sum(_vs[:-1]) / 5.0
+                    if _vma > 0 and _vs[-1] >= 1.5 * _vma:
+                        _vol_bonus = 8
+                        _vol_note = ' +放量%.1f×' % (_vs[-1] / _vma)
+        except Exception:  # noqa: BLE001
+            _vol_bonus, _vol_note = 0, ''
         # 2026-11-29 §126：市场分档补充（熊市KDJ超卖/已涨缩量，震荡已涨缩量+波峰，牛市不加）
         # WBO_REGIME_BOOST=0 可关闭
         _rg_bonus, _rg_note, _rg = 0, '', ''
@@ -292,16 +308,18 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         c.append({
             'code': code, 'name': item.get('name') or code,
             'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
-                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus
+                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus
                      - _report_penalty,
             'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
-                ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note, _reason_note),
+                ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
+                _vol_note, _reason_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
+                'vol_bonus': _vol_bonus,
                 'regime': _rg, 'regime_bonus': _rg_bonus,
                 'sell_conflict': _sell_hit, 'sell_signal_date': _sell_date,
                 'chase_up': _up_days, 'chase_hit': _chase_hit,

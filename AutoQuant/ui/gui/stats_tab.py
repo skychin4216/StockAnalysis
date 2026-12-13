@@ -272,7 +272,7 @@ class StatsTab(QWidget):
                 self.bt_summary.setItem(i, c, it)
         # 按 pipeline 分桶
         try:
-            bs = (latest.get("types") or {}).get("_by_scheme") or {}
+            bs = latest.get("by_scheme") or {}
             self.pl_table.setRowCount(0)
             for k, v in sorted(bs.items(), key=lambda kv: -(kv[1].get("n") or 0)):
                 i = self.pl_table.rowCount()

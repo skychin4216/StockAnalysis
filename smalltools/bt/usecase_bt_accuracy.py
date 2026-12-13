@@ -725,6 +725,7 @@ def main():
     except Exception as _e:  # noqa: BLE001
         print("峰值合格率跳过（K 线加载失败）: %s" % str(_e)[:120])
     summary = aggregate(partial_rows, store=_pstore)
+    _by_scheme = summary.pop('_by_scheme', {}) or {}
     hist = load_history()
     prev = hist[-1] if hist else None
     cur_win = {"start": args.start, "end": end, "step": args.step, "anchor": "month"}
@@ -743,6 +744,7 @@ def main():
         "fund_rule": args.fund_rule,
         "fund_signal": args.fund_signal,
         "types": summary,
+        "by_scheme": _by_scheme,
         "elapsed_s": round(time.time() - t_all, 1),
     }
     if args.json_out:
