@@ -370,7 +370,6 @@ def radar_eff(horizons=(1, 2, 3, 5)):
     p = HIST
     if not os.path.isfile(p):
         return {}
-    store = K.load_store_sanitized()[0] if hasattr(K, 'load_store_sanitized') else K.load_store()
     recs = []
     with open(p, encoding='utf-8') as f:
         for ln in f:
@@ -381,6 +380,19 @@ def radar_eff(horizons=(1, 2, 3, 5)):
                 recs.append(json.loads(ln))
             except Exception:  # noqa: BLE001
                 continue
+    # 2026-12-13 性能修：原来为算这几十笔历史信号，无条件整库 `load_store()`
+    # （395MB，雷达页首次打开实测 14.7s）。改为只按 HIST 里出现过的代码分片读（约 0.2s）。
+    _codes = set()
+    for r in recs:
+        for it in (r.get('items') or []):
+            c = str(it.get('code') or '').strip()
+            if c:
+                _codes.add(c if len(c) > 6 else _bare(c))
+    try:
+        store = (K.load_store_for(sorted(_codes)) or {}) if hasattr(K, 'load_store_for') \
+            else (K.load_store_sanitized()[0] if hasattr(K, 'load_store_sanitized') else K.load_store())
+    except Exception:  # noqa: BLE001
+        store = {}
     out = {}
     for h in horizons:
         hi, cl = [], []

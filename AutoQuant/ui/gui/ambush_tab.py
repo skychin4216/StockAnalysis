@@ -155,15 +155,20 @@ class AmbushTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.status.setText("跳转失败：%s" % e)
 
-    def _strong_map(self):
+    def _strong_map(self, codes=None):
         """强势标记（APK `WboShort.kt` 趋势标签同判据）：c>MA20>MA60 且 20 日涨幅≥3%。
 
         2026-12-08 用户口径：APK 把「强势」放在埋伏结果页当一列，exe 不再单开一页。
-        K 线走 `kline_store`（pklcache 秒级），失败返回空 → 该列显示 "—"。
+        2026-12-13 性能修：原来无条件 `load_store()` 整库（395MB，实测雷达页首次打开
+        **15.6s**）。现在只按当前表里的代码走分片读（`load_store_for`，约 0.1s）。
         """
         try:
-            from kline.kline_store import load_store
-            st = load_store() or {}
+            if codes:
+                from kline.kline_store import load_store_for
+                st = load_store_for(list(codes)) or {}
+            else:
+                from kline.kline_store import load_store
+                st = load_store() or {}
         except Exception:  # noqa: BLE001
             return {}
         out = {}
@@ -234,7 +239,7 @@ class AmbushTab(QWidget):
         if q:
             items = BS.rank(q, items,
                             lambda r: [str(r.get("code", "")), str(r.get("name", ""))])
-        _smap = self._strong_map()
+        _smap = self._strong_map({r.get('code') for r in items if r.get('code')})
         self.table.setRowCount(len(items))
         for i, r in enumerate(items):
             _tb = float(r.get("trend_bonus") or 0)
