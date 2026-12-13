@@ -34,13 +34,19 @@ def _prep(snaps):
     return h, l, c
 
 
-def shapes(snaps, scheme='A'):
+def shapes(snaps, scheme='B'):
+    """形态集合。
+
+    · **B（默认）** = fractal5：5 根底分型确认（允许滞后 0~2 根）—— 唯一正期望档
+      （2026-12-13 回测 126 笔 50.0%/+0.69%/PF1.46/兑现75.4%）
+    · C = zigzag 5%：只有 1 笔样本，保留但默认不用
+    · A = chan3（缠论三笔）**已于 2026-12-13 删除**：61 笔 36.1%/-0.60% 负期望；
+      scheme='A' 现在按 B 处理，防止旧配置静默走回负期望路径。
+    """
     h, l, c = _prep(snaps)
-    if scheme == 'B':
-        return fractal5(h, l)
     if scheme == 'C':
         return zigzag(h, l, 5.0)
-    return chan3(h, l)
+    return fractal5(h, l)
 
 
 def down_days(snaps, i):
@@ -61,7 +67,7 @@ def dyn_threshold(snaps, tr, i):
     return vals[int(len(vals) * 0.7)] if vals else None
 
 
-def is_buy(snaps, i=None, scheme='A', require_turn=True, down_mode='off', slope=False):
+def is_buy(snaps, i=None, scheme='B', require_turn=True, down_mode='off', slope=False):
     """主战场买：波谷形态 + BB/OBV谷拐上（+可选连跌/斜率约束）。"""
     if not snaps:
         return False

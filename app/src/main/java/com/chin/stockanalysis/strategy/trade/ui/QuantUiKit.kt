@@ -142,7 +142,17 @@ object QuantUiKit {
      */
     private val autoDone = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
-    fun shouldAutoRefresh(key: String): Boolean = autoDone.add(key)
+    /**
+     * 2026-12-13 用户口径：**没有数据才自动跑一次**；有上次结果就直接显示，等用户下拉。
+     * 返回 true 表示「这次应该自动加载」。
+     */
+    fun shouldAutoRefresh(key: String, hasData: Boolean): Boolean {
+        if (hasData) { autoDone.add(key); return false }
+        return autoDone.add(key)
+    }
+
+    /** 兼容旧调用（等价于 hasData=false）。 */
+    fun shouldAutoRefresh(key: String): Boolean = shouldAutoRefresh(key, false)
 
     fun resetAutoRefresh(key: String) { autoDone.remove(key) }
 
