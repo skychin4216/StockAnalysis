@@ -35,6 +35,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -191,16 +192,32 @@ class WatchlistUnifiedFragment : Fragment() {
                     }
                 }
                 renderList()
+                // ② 解析（2026-12-14 效率增强）：防抖 300ms + 同词缓存 + 只解析 2 字以上，
+                //    避免每敲一个字符就联网一次、且旧结果回来还要重排整表。
+                searchResolveJob?.cancel()
                 if (qq.length >= 2) {
-                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                        val r = com.chin.stockanalysis.util.StockSearchResolver.resolve(qq, requireContext())
+                    searchResolveJob = viewLifecycleOwner.lifecycleScope.launch {
+                        delay(300)
+                        if (!isActive) return@launch
+                        // containsKey 区分「缓存了 null（查无）」与「未查过」
+                        val r = if (searchResolveCache.containsKey(qq)) {
+                            searchResolveCache[qq]
+                        } else {
+                            val x = com.chin.stockanalysis.util.StockSearchResolver.resolve(qq, requireContext())
+                            searchResolveCache[qq] = x
+                            // 缓存上限，避免长时间停留时无限增长
+                            if (searchResolveCache.size > 200) searchResolveCache.clear()
+                            x
+                        }
                         if (r != null) {
-                            // 2026-12-14：解析成功后补一次实时价 —— 池外票（如 000521 不在 PC 860 只里）
+                            // 解析成功后补一次实时价 —— 池外票（如 000521 不在 PC 860 只里）
                             // 否则只有代码没有行情，看起来像「没搜到」。
-                            val rt = runCatching {
-                                com.chin.stockanalysis.stock.data.StockDataFacade
-                                    .getInstance(requireContext()).getRealtimeQuote(r.code)
-                            }.getOrNull()
+                            val rt = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    com.chin.stockanalysis.stock.data.StockDataFacade
+                                        .getInstance(requireContext()).getRealtimeQuote(r.code)
+                                }.getOrNull()
+                            }
                             withContext(Dispatchers.Main) {
                                 // 2026-11-26 P1修：旧搜索结果晚返回时不得污染共享列表
                                 if (filterQuery != q) return@withContext
@@ -256,6 +273,10 @@ class WatchlistUnifiedFragment : Fragment() {
     private var holdOnly = false
     /** 搜索词（代码/名称/拼音/板块名）。 */
     private var filterQuery = ""
+    /** 2026-12-14 搜索效率：解析防抖 + 同词缓存（避免每敲一个字符联网一次）。 */
+    private var searchResolveJob: Job? = null
+    private val searchResolveCache =
+        HashMap<String, com.chin.stockanalysis.util.StockSearchResolver.Result?>()
     /** 实仓持仓裸码集合（holdOnly 用） */
     private var holdCodes: Set<String> = emptySet()
     private var bar: QuantUiKit.RadarBar? = null
