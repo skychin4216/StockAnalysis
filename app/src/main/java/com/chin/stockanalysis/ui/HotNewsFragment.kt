@@ -539,12 +539,28 @@ class HotNewsFragment : Fragment() {
                     setPadding(dp(12), dp(11), dp(12), dp(11))
                     layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
                 }
-                body.addView(TextView(ctx).apply {
+                // 2026-12-13：消息等级徽标（S/A/B/C）放标题前，一眼看出该不该细看
+                val grade = com.chin.stockanalysis.news.NewsGrade.of(news)
+                val titleRow = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                titleRow.addView(TextView(ctx).apply {
+                    text = grade.level; textSize = 11f; setTextColor(Color.WHITE)
+                    setTypeface(null, Typeface.BOLD)
+                    setBackground(rounded(grade.color, 4))
+                    setPadding(dp(6), dp(1), dp(6), dp(1))
+                    layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+                        .apply { marginEnd = dp(6) }
+                })
+                titleRow.addView(TextView(ctx).apply {
                     text = news.title; textSize = 14f
                     setTypeface(null, Typeface.BOLD); setTextColor(C_TXT)
                     maxLines = 2; ellipsize = TextUtils.TruncateAt.END
                     setLineSpacing(0f, 1.25f)
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
                 })
+                body.addView(titleRow)
                 if (news.content.isNotBlank() && news.content != news.title) {
                     body.addView(TextView(ctx).apply {
                         text = news.content; textSize = 12f; setTextColor(C_SUB)
