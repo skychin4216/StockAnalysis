@@ -294,7 +294,7 @@ class Responder:
 
     # ── 实仓一键推送（2026-09-23 用户需求 ③）──
     def _handle_push_holdings(self, msg_id: str) -> None:
-        """读 data/_holdings.json → 与选股**同一套列**推送到 APK「股票」Tab。
+        """读 data/holdings.json → 与选股**同一套列**推送到 APK「股票」Tab。
 
         为什么走确定性逻辑而不是 LLM：结果必须可预期（模型可能编造路径/结果）。
         列口径完全复用 `push_holdings.py`（内部复用 _publish_candidates 的统一表）。

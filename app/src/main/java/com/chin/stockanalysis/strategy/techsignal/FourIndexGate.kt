@@ -36,7 +36,7 @@ object FourIndexGate {
     }
 
     fun mode(c: Context): String =
-        (c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(K_MODE, "on") ?: "on").lowercase()
+        (c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(K_MODE, "report") ?: "report").lowercase()
 
     fun setMode(c: Context, m: String) {
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(K_MODE, m.lowercase()).apply()
@@ -77,7 +77,7 @@ object FourIndexGate {
         State(up, detail)
     }
 
-    /** 按四大指数状态裁剪短线候选：on=整轮不新开 / report=只标注 / off=不干预。 */
+    /** 按四大指数状态裁剪短线候选：report=只标注（默认）/ on=整轮不新开 / off=不干预。 */
     suspend fun apply(ctx: Context, picks: List<WboShort.Pick>, asof: String? = null): List<WboShort.Pick> {
         val m = mode(ctx)
         if (m == "off" || picks.isEmpty()) return picks

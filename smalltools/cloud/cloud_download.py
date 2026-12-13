@@ -378,7 +378,7 @@ def sync_holdings_if_changed(log=print):
         save_one(cfg, objs[0], None)          # 下载最新包 → _records/cloud/<remote>/
         # 2026-11-06：新包落镜像后立即重建 PC 持仓（含账户分组/删除墓碑）。
         # 此前 sync_holdings_if_changed 只解包镜像，_holdings_sync --apply 无自动调用点，
-        # 导致用户在 APK 清空 ID1/ID2 后 PC 的 data/_holdings.json 仍停留在旧包。
+        # 导致用户在 APK 清空 ID1/ID2 后 PC 的 data/holdings.json 仍停留在旧包。
         rebuild_msg = ""
         try:
             from holding.holdings_mirror_apply import apply as _apply_mirror

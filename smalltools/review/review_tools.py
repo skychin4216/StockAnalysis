@@ -33,7 +33,7 @@ import requests
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
-HOLDINGS = os.path.join(DATA, "_holdings.json")
+HOLDINGS = os.path.join(DATA, "holdings.json")
 
 sys.path.insert(0, HERE)
 from util.prod_paths import review_dir  # noqa: E402
@@ -757,7 +757,7 @@ def cmd_signal(days=5, push=False, xlsx=False):
 def cmd_holdings(push=False):
     """实仓：统一表基本面8列 + 主力成本 + 距60高 + 浮盈 + 风险级（A2 杀估值口径）。"""
     if not os.path.isfile(HOLDINGS):
-        return {"ok": False, "error": "无 data/_holdings.json"}
+        return {"ok": False, "error": "无 data/holdings.json"}
     with open(HOLDINGS, encoding="utf-8") as f:
         hs = json.load(f)
     _LP = {}

@@ -109,7 +109,7 @@ FOUR_IDX = (('sh000001', '上证'), ('sh000688', '科创50'),
 
 
 def _idx_mode():
-    return (os.environ.get('SHORT_IDX_GATE') or 'on').strip().lower()
+    return (os.environ.get('SHORT_IDX_GATE') or 'report').strip().lower()
 
 
 def _idx_up_threshold():
@@ -144,7 +144,7 @@ def four_index_state(store, asof=None):
 
 
 def four_index_gate(items, store, asof=None):
-    """四大指数闸：on=整轮不新开（默认）/ report=只标注 / off=不干预。"""
+    """四大指数闸：report=只标注（默认）/ on=整轮不新开 / off=不干预。"""
     mode = _idx_mode()
     if mode == 'off' or not items:
         return items

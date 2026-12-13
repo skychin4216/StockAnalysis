@@ -79,7 +79,7 @@ _TT_ENV = {'asof': None, 'overseas': 'NEUTRAL', 'trend': 'NEUTRAL',
 def _tt_repo_root():
     d = TOOLS
     while d and d != os.path.dirname(d):
-        if os.path.isdir(os.path.join(d, 'data')) and os.path.exists(os.path.join(d, 'data', '_holdings.json')):
+        if os.path.isdir(os.path.join(d, 'data')) and os.path.exists(os.path.join(d, 'data', 'holdings.json')):
             return d
         if os.path.isdir(os.path.join(d, 'smalltools')):
             return d
@@ -116,7 +116,7 @@ def _tt_snaps(code):
 
 
 def _tt_load_holdings():
-    p = os.path.join(ROOT, 'data', '_holdings.json')
+    p = os.path.join(ROOT, 'data', 'holdings.json')
     try:
         arr = json.load(open(p, encoding='utf-8'))
     except Exception:

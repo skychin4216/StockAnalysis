@@ -8,7 +8,7 @@
 
 数据源：
   - data/selection_records/engine_live/pick_round_ledger.jsonl（每轮真实候选，含 ts/minute/price/source）
-  - data/_holdings.json（持仓做T模拟的票）
+  - data/holdings.json（持仓做T模拟的票）
   - data/kline_store.json（消毒后日线，单一事实源）
 
 产出：
@@ -37,7 +37,7 @@ from phase import phase4_indicators as PI  # noqa: E402
 
 ROUND_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                             "pick_round_ledger.jsonl")
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 
 
 def _f(v, default=0.0):

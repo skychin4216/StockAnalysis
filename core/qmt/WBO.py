@@ -826,6 +826,54 @@ def _export_positions(ContextInfo):
         _log('POSITIONS_SKIP', err=str(e)[:80])
 
 
+def _export_deals(ContextInfo):
+    """真实成交明细导出（2026-12-13，持仓归因/巡诊用）。
+
+    写 `deals_export.json`：{ts, deals:[{code,time,price,qty,side,order_id}]}，
+    只读 QMT（get_trade_detail_data(..., 'deal')）+ 写桥接文件，不下单、不改持仓。
+    用途：回答「这笔仓是什么时候/什么价买的、是哪个周期选股/信号触发的、现在盈亏」。
+    """
+    now=time.time()
+    if getattr(ContextInfo,"_last_deal",0) and now-ContextInfo._last_deal<60: return
+    ContextInfo._last_deal=now
+    rows=[]
+    try:
+        _fn=globals().get('get_trade_detail_data')
+        if _fn is None:
+            _log('DEALS_SKIP', reason='no get_trade_detail_data in globals')
+            return
+        data=_fn(ACCOUNT_ID, 'stock', 'deal')
+        for d in (data or []):
+            try:
+                code=getattr(d,'m_strInstrumentID','') or ''
+                mkt=getattr(d,'m_strExchangeID','') or ''
+                vol=int(getattr(d,'m_nVolume',0) or 0)
+                px=float(getattr(d,'m_dPrice',0) or 0)
+                raw=getattr(d,'m_nOffsetFlag',0)
+                try:
+                    raw=int(raw)
+                except Exception:
+                    raw=-1
+                # QMT 股票买卖标志：'0'/48=买入，'1'/49=卖出（不同版本其一）
+                side='buy' if raw in (0,48) else ('sell' if raw in (1,49) else str(raw))
+                t=getattr(d,'m_strTradeTime','') or ''
+                oid=(getattr(d,'m_strOrderSysID','') or getattr(d,'m_strOrderRef','') or '')
+                if code and vol>0:
+                    rows.append({'code':(mkt.lower() if mkt else '')+code,
+                                 'time':str(t),'price':round(px,3),'qty':vol,
+                                 'side':side,'order_id':str(oid)})
+            except Exception:
+                pass
+        p=os.path.join(_bridge_dir(),"deals_export.json")
+        tmp=p+".tmp"
+        with open(tmp,"w",encoding="utf-8") as f:
+            json.dump({'ts':now,'deals':rows},f,ensure_ascii=False)
+        os.replace(tmp,p)
+        _log('DEALS_EXPORT', n=len(rows))
+    except Exception as e:
+        _log('DEALS_SKIP', err=str(e)[:80])
+
+
 def _export_extended(ContextInfo):
     """2026-11-22 WBO/WBO/WBO120WBO"""
     now=time.time()
@@ -1187,6 +1235,7 @@ def resonance_poll(ContextInfo):
     _export_extended(ContextInfo)
     _export_contract_meta(ContextInfo)  # 2026-12-06：合约/状态/股东/板块元数据（10 分钟节流）
     _export_positions(ContextInfo)
+    _export_deals(ContextInfo)         # 2026-12-13：真实成交明细（持仓归因/巡诊用）
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
     try:
         with open(path, 'r', encoding='utf-8') as f:

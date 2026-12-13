@@ -31,7 +31,7 @@ ROOT = os.path.dirname(HERE)
 
 import publish_candidates as P  # noqa: E402
 
-HOLDINGS_JSON = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS_JSON = os.path.join(ROOT, "data", "holdings.json")
 
 
 def _relay_rows_payload(sections, files=None):
@@ -78,7 +78,7 @@ def _snaps_of(store, code6):
 
 
 def build_sections():
-    """读 data/_holdings.json → 与选股统一口径的一段表。无持仓返回 []。"""
+    """读 data/holdings.json → 与选股统一口径的一段表。无持仓返回 []。"""
     if not os.path.isfile(HOLDINGS_JSON):
         return []
     try:

@@ -40,7 +40,7 @@ from phase import phase4_indicators as PI  # noqa: E402
 
 PUSH = os.path.join(ROOT, "data", "push_latest.json")
 AMBUSH = os.path.join(ROOT, "data", "picks", "_resonance_ambush.json")
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 ORDERS = os.path.join(ROOT, "data", "qmt_bridge", "orders.json")
 FILLS = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
 AUCTION = os.path.join(ROOT, "data", "qmt_bridge", "auction_leaders.json")

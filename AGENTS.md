@@ -95,8 +95,9 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   用户说「四大指数」一律指这四个；选股/闸门必须四个一起看，不得只取上证。
   短线闸门已接：`smalltools/wbo/wbo_short.py::four_index_gate`（PC 单一事实源）
   ↔ `FourIndexGate.kt`（APK 镜像），开关 `SHORT_IDX_GATE=on|report|off`、`SHORT_IDX_GATE_UP=2`。
-  实测 183 笔短线：四大指数 UP 0/1 个 → 54~55% 胜率、UP≥2 → 38%（详情见 skill `four-index-gate`）。
-  **方向是反的**：短线是低吸型，四大指数集体走强 = 位置高 = 追高失败率高，不是加仓信号。
+  实测 183 笔短线：**合格率（D+1~D+5 峰值 ≥ 买入+0.2%）96.2%**，四大指数走强只影响
+  「峰值≥3% 兑现率」（UP4 55.9% vs UP0 69.3%），**不影响合格率** →
+  闸门默认 **`report` 只标注不拦截**（短线含龙头竞价追涨，不能一刀切空仓）。
 
 - **选股主链**：XML DAG = 单一事实源；Kotlin/PC 双端读同一份 XML。
 - **短线统一入口（2026-12-08，用户要求「APK 和 PC 才能更好地同步」）**：PC `AutoQuant/usecase_screen.py`

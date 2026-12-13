@@ -82,9 +82,14 @@ class StatsTab(QWidget):
         self.bt_day.setToolTip("按数据截止交易日选择历史基线快照；每个交易日独立归档")
         self.bt_day.currentTextChanged.connect(self._on_bt_day_changed)
         s.addWidget(self.bt_day)
-        self.bt_summary = QTableWidget(0, 8)
+        self.bt_summary = QTableWidget(0, 10)
         self.bt_summary.setHorizontalHeaderLabels(
-            ["类型", "n", "正确率", "均收益", "盈亏比", "累计", "回撤", "均持日"])
+            ["类型", "n", "正确率(收盘)", "合格率(峰值)", "峰值≥3%", "均收益",
+             "盈亏比", "累计", "回撤", "均持日"])
+        self.bt_summary.setToolTip(
+            "正确率(收盘)=持有到期/破5日线卖出的盈亏>0 占比（旧口径）；\n"
+            "合格率(峰值)=买入后 D+1~D+5 任一日最高价 ≥ 买入+0.2%（用户口径，合格率看这列）；\n"
+            "峰值≥3%=同期最高价能摸到 +3% 的占比（有没有兑现机会）。")
         self.bt_summary.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.bt_summary.setMaximumHeight(110)
         s.addWidget(self.bt_summary, 1)
@@ -92,7 +97,7 @@ class StatsTab(QWidget):
 
         self.bt_table = QTableWidget(0, 11)
         self.bt_table.setHorizontalHeaderLabels(
-            ["时间", "来源", "窗口", "类型", "n", "正确率", "Δ上次",
+            ["时间", "来源", "窗口", "类型", "n", "正确率(收盘)", "Δ上次",
              "均收益", "盈亏比", "累计", "回撤"])
         self.bt_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.bt_table.horizontalHeader().setStretchLastSection(True)
@@ -238,13 +243,19 @@ class StatsTab(QWidget):
                 continue
             i = self.bt_summary.rowCount()
             self.bt_summary.insertRow(i)
-            vals = [t, s.get("n"), s.get("wr"), s.get("avg"), s.get("pf"),
-                    s.get("cum"), s.get("mdd"), s.get("avg_days")]
+            vals = [t, s.get("n"), s.get("wr"), s.get("qual_peak"), s.get("peak3"),
+                    s.get("avg"), s.get("pf"), s.get("cum"), s.get("mdd"),
+                    s.get("avg_days")]
             for c, val in enumerate(vals):
                 txt = "" if val is None else str(val)
                 it = QTableWidgetItem(txt)
                 it.setTextAlignment(Qt.AlignCenter)
-                if c in (2, 3, 5, 6):
+                if c == 3 and val is not None:
+                    # 合格率(峰值) <60% 才标红（用户口径：短线合格率不应低于 60%）
+                    x = _num(val)
+                    if x is not None:
+                        it.setForeground(_DN if x < 60 else _UP)
+                elif c in (5, 6, 7, 8):
                     x = _num(val)
                     if x is not None:
                         it.setForeground(_UP if x > 0 else (_DN if x < 0 else QColor("#333")))
@@ -794,7 +805,7 @@ class StatsTab(QWidget):
         v = QVBoxLayout(w)
         v.setContentsMargins(4, 4, 4, 4)
         top = QHBoxLayout()
-        self.qm_status = QLabel("读 data/_holdings.json（含 QMT 真实持仓）")
+        self.qm_status = QLabel("读 data/holdings.json（含 QMT 真实持仓）")
         self.qm_status.setStyleSheet("color:#666;")
         top.addWidget(self.qm_status, 1)
         self.qm_reload = QPushButton("重载")
@@ -818,7 +829,7 @@ class StatsTab(QWidget):
         return w
 
     def reload_qmt_pos(self):
-        hp = os.path.join(self.data or "", "_holdings.json")
+        hp = os.path.join(self.data or "", "holdings.json")
         try:
             with open(hp, encoding="utf-8") as f:
                 arr = json.load(f) or []

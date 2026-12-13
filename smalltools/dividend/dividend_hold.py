@@ -16,7 +16,7 @@
    与 `t_range.py`（T-1 预测区间）配合使用。
 
 CLI:
-    python smalltools/dividend/dividend_hold.py                 # 扫 data/_holdings.json 出卡片
+    python smalltools/dividend/dividend_hold.py                 # 扫 data/holdings.json 出卡片
     python smalltools/dividend/dividend_hold.py --code 600188   # 只看一只
     python smalltools/dividend/dividend_hold.py --upload        # 上传 COS 给 APK「🧧 分红操盘」看
 """
@@ -35,7 +35,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 OUT = os.path.join(ROOT, "data", "dividend_hold.json")
 KEY = "stockanalysis/quant/dividend_hold.json"
 
@@ -301,7 +301,7 @@ def run(code=None, market_weak=None, holdings_path=None):
             {"code": code, "name": code, "qty": 0, "avg": 0}
         ]
     if not hs:
-        print("无持仓（data/_holdings.json 为空）")
+        print("无持仓（data/holdings.json 为空）")
         return {"generated_at": datetime.now().isoformat(), "cards": []}
     divs = fetch_dividends([h["code"] for h in hs])
     cards = [build_card(h, divs, market_weak=market_weak) for h in hs]

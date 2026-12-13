@@ -189,7 +189,7 @@ class EtfTab(QWidget):
         try:
             with open(os.path.normpath(os.path.join(
                     os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
-                    "data", "_holdings.json")), encoding="utf-8") as f:
+                    "data", "holdings.json")), encoding="utf-8") as f:
                 d = json.load(f)
             return set(str(r.get("code", "")) for r in d if isinstance(r, dict))
         except Exception:  # noqa: BLE001

@@ -29,7 +29,7 @@ solutions 里给出具体价位（止损位、减仓档、回本所需涨幅与�
 ----
     python smalltools/_position_diag.py sh603986 --cost 268
     python smalltools/_position_diag.py sz002281 --cost 104 --qty 500
-    python smalltools/_position_diag.py --holdings          # 读 data/_holdings.json 全量
+    python smalltools/_position_diag.py --holdings          # 读 data/holdings.json 全量
 """
 
 import argparse
@@ -344,11 +344,11 @@ def main():
     ap.add_argument("--cost", type=float)
     ap.add_argument("--qty", type=float)
     ap.add_argument("--asof")
-    ap.add_argument("--holdings", action="store_true", help="读 data/_holdings.json 全量诊断")
+    ap.add_argument("--holdings", action="store_true", help="读 data/holdings.json 全量诊断")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     if args.holdings:
-        p = os.path.join(DATA, "_holdings.json")
+        p = os.path.join(DATA, "holdings.json")
         with open(p, encoding="utf-8") as f:
             hs = json.load(f)
         items = hs if isinstance(hs, list) else (hs.get("holdings") or [])

@@ -39,7 +39,7 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 OUT = os.path.join(ROOT, "data", "stop_orders.json")
 
 ATR_N = 14

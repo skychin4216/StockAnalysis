@@ -78,7 +78,7 @@ def main():
         return out_c
 
     watch = _codes_from('_watch_pool.json', 'items')
-    holding = _codes_from('_holdings.json', 'holdings')
+    holding = _codes_from('holdings.json', 'holdings')
 
     def _norm(c):
         c = str(c or '').strip().lower()

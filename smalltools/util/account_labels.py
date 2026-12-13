@@ -4,7 +4,7 @@
 （apk 精选=main / pc 精选=quant_auto / ID1、ID2…），PC 端新增账户也要同步。
 
 数据来自 `cloud_download` 每轮拉到新镜像后由 `_holdings_mirror_apply.apply()` 重建的：
-  - `data/_holdings.json`           每条持仓带 `account`
+  - `data/holdings.json`           每条持仓带 `account`
   - `data/holdings_accounts.json`  `accounts[id].label`（APK 上行的账户清单）
   - APK 已删除的账户在该表里带 `deleted: true`（墓碑），PC 不再为它出建议
 
@@ -21,7 +21,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 ROOT = ROOT
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 ACCOUNTS = os.path.join(ROOT, "data", "holdings_accounts.json")
 
 FALLBACK = {

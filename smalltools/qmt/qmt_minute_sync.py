@@ -46,7 +46,7 @@ def _priority_codes():
             codes.append(c)
 
     try:
-        for x in json.load(open(os.path.join(ROOT, 'data', '_holdings.json'), encoding='utf-8')):
+        for x in json.load(open(os.path.join(ROOT, 'data', 'holdings.json'), encoding='utf-8')):
             add(x.get('code'))
     except Exception:
         pass

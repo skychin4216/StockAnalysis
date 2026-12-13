@@ -319,16 +319,51 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
 
 
 # ────────────────────────────── 聚合 / 归档 ──────────────────────────────
-def aggregate(partial_rows):
+def _peak_qual(store, code, anchor, n=5, ok_pct=0.2, hit_pct=3.0):
+    """用户口径「合格」：锚点次日开盘买入后 **D+1~D+5 任一日最高价** ≥ 买入×(1+ok_pct%)。
+
+    2026-12-13 澄清：统计页的「正确率」是**收盘/出场口径**（持有到期或跌破5日线卖出），
+    不是用户说的合格率。两者必须分开输出（合格率 = 峰值口径）。
+    """
+    ent = (store or {}).get(code) or {}
+    sn = [s for s in (ent.get("snaps") or []) if s.get("close")]
+    if not sn:
+        return None
+    dates = [str(s.get("date"))[:10] for s in sn]
+    nxt = [i for i, d in enumerate(dates) if d > anchor]
+    if not nxt:
+        return None
+    i = nxt[0]
+    entry = float(sn[i].get("open") or 0) or float(sn[i].get("close") or 0)
+    if entry <= 0:
+        return None
+    hi = None
+    for s in sn[i:i + n]:
+        h = float(s.get("high") or 0)
+        if h > 0:
+            v = (h / entry - 1) * 100
+            hi = v if hi is None else max(hi, v)
+    if hi is None:
+        return None
+    return {"hi": hi, "ok": hi >= ok_pct, "hit": hi >= hit_pct}
+
+
+def aggregate(partial_rows, store=None):
     """partial_rows: [{anchor, state, types:{type:[{ret}]}}] → {type:{n,wr,...}}"""
     from bt.regime.full_cycle_backtest import stats
     bag = {t: [] for t in TYPE_ORDER}
     db = {}
+    peak = {t: [] for t in TYPE_ORDER}
     for row in partial_rows:
         for t, lst in (row.get("types") or {}).items():
             bag.setdefault(t, []).extend([float(x["ret"]) for x in lst])
             db.setdefault(t, []).extend([int(x["days"]) for x in lst
                                          if isinstance(x.get("days"), int)])
+            if store:
+                for x in lst:
+                    p = _peak_qual(store, x.get("code"), row.get("anchor"))
+                    if p:
+                        peak.setdefault(t, []).append(p)
     out = {}
     for t, rets in bag.items():
         if not rets:
@@ -341,6 +376,13 @@ def aggregate(partial_rows):
                       cum=round(cum, 2), mdd=round(mdd, 2),
                       avg_days=(round(sum(ds) / len(ds), 1) if ds else None),
                       median_days=(sorted(ds)[len(ds) // 2] if ds else None))
+        ps = peak.get(t) or []
+        if ps:
+            out[t].update(
+                qual_peak=round(100.0 * sum(1 for p in ps if p["ok"]) / len(ps), 1),
+                peak3=round(100.0 * sum(1 for p in ps if p["hit"]) / len(ps), 1),
+                avg_hi=round(sum(p["hi"] for p in ps) / len(ps), 2),
+                peak_n=len(ps))
     return out
 
 
@@ -633,7 +675,16 @@ def main():
                   % (i + 1, len(anchors), asof, state, hit, time.time() - t0), flush=True)
         fh.close()
 
-    summary = aggregate(partial_rows)
+    # 2026-12-13：峰值合格率（D+1~D+5 最高价 ≥ 买入+0.2%）与收盘口径并行输出，
+    # 避免「统计页 47.5% 被当成合格率」的误读（用户口径：合格率应 >60%）。
+    _pstore = None
+    try:
+        from kline.kline_store import load_store as _ls
+        _pstore = _ls()
+        print("峰值合格率：已加载 K 线用于区间最高价复算")
+    except Exception as _e:  # noqa: BLE001
+        print("峰值合格率跳过（K 线加载失败）: %s" % str(_e)[:120])
+    summary = aggregate(partial_rows, store=_pstore)
     hist = load_history()
     prev = hist[-1] if hist else None
     cur_win = {"start": args.start, "end": end, "step": args.step, "anchor": "month"}

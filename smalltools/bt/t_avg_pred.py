@@ -644,7 +644,7 @@ def build_plan(code, open_price=None, market_chg=0.0, live=None):
 
 
 def holdings_codes():
-    p = os.path.join(_ROOT, "data", "_holdings.json")
+    p = os.path.join(_ROOT, "data", "holdings.json")
     if not os.path.exists(p):
         return []
     try:

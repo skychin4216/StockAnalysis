@@ -98,7 +98,7 @@ class CostAnalysisTab(QWidget):
 
     def _default_codes(self):
         try:
-            p = os.path.join(_ROOT, "data", "_holdings.json")
+            p = os.path.join(_ROOT, "data", "holdings.json")
             with open(p, encoding="utf-8") as fh:
                 d = json.load(fh)
             return ",".join(d.keys())

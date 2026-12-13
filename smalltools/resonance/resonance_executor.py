@@ -526,7 +526,7 @@ def candidates(store, max_items=5, min_strong=None):
 
 # ── 2026-11-23 P0修：统一持仓事实源 ──────────────────────────
 _HOLD_FILES = [
-    os.path.join(ROOT, "data", "_holdings.json"),          # QMT成交回写/实仓
+    os.path.join(ROOT, "data", "holdings.json"),          # QMT成交回写/实仓
     os.path.join(ROOT, "data", "quant_holdings.json"),    # auto_trader 旧文件
 ]
 

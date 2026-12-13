@@ -74,6 +74,7 @@ def ensure_path():
     （两套类/单例并存），实测 exe 首帧渲染即 Qt5Core 0xc0000409。
     """
     root = repo_root()
+    _migrate_legacy_data(root)
     if getattr(sys, "frozen", False):
         return root
     candidates = [_SMALLTOOLS_ROOT, os.path.join(root, "smalltools")]
@@ -88,6 +89,22 @@ def ensure_path():
         if p and p not in sys.path:
             sys.path.insert(0, p)
     return root
+
+
+def _migrate_legacy_data(root):
+    """一次性兼容迁移（2026-12-13）：`data/_holdings.json` → `data/holdings.json`。
+
+    命名铁律：新增文件/文件夹不得以下划线开头。老 checkout / 老备份里如果只有
+    旧名文件，这里在首次引导时**改名**（同一份内容，不复制），避免各处再写兜底。
+    失败静默（只读盘/权限问题不影响主流程）。
+    """
+    try:
+        old = os.path.join(root, 'data', '_holdings.json')
+        new = os.path.join(root, 'data', 'holdings.json')
+        if os.path.isfile(old) and not os.path.exists(new):
+            os.replace(old, new)
+    except OSError:
+        pass
 
 
 def setup():

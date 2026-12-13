@@ -114,12 +114,12 @@ def _full_code(code):
 
 
 def _load_holdings():
-    """PC 端持仓股票（data/_holdings.json，qty>0）。
+    """PC 端持仓股票（data/holdings.json，qty>0）。
 
     兼容两种顶层结构：① list（本仓实际格式，字段 code/name/qty/avg/secid）；
     ② {"holdings":[...]}（兼容旧格式，字段 stockCode/avgBuyPrice/quantity 等）。
     """
-    path = os.path.join(ROOT, "data", "_holdings.json")
+    path = os.path.join(ROOT, "data", "holdings.json")
     if not os.path.exists(path):
         return []
     try:

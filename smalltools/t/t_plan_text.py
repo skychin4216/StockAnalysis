@@ -32,7 +32,7 @@ sys.path.insert(0, TOOLS)
 
 ROOT = os.path.dirname(HERE)
 PLAN_DIR = os.path.join(ROOT, "data", "t_plans")
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 CLOUD_DIR = os.path.join(HERE, "_records", "cloud")
 
 
