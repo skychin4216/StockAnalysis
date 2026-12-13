@@ -28,12 +28,24 @@ def is_main_board(code):
         return False
     if c.startswith("bj"):
         return False
-    # 带前缀的指数 / B 股先剔掉（裸码 000001 是平安银行，不能误杀）
-    if c.startswith(("sh000", "sz399", "sh900", "sz200")):
-        return False
-    bare = c[-6:] if len(c) >= 6 else c
+    if "." in c:
+        # QMT 格式 600519.SH / 000001.SH(指数) / 900901.SH(沪B) / 399006.SZ(指数) / 200011.SZ(深B)
+        num, mkt = c.split(".", 1)
+        if mkt == "sh" and num[:3] in ("000", "900"):
+            return False
+        if mkt == "sz" and num[:3] in ("399", "200"):
+            return False
+        bare = num[-6:]
+    else:
+        # 带前缀的指数 / B 股先剔掉（裸码 000001 是平安银行，不能误杀）
+        if c.startswith(("sh000", "sz399", "sh900", "sz200")):
+            return False
+        bare = c[-6:] if len(c) >= 6 else c
     if len(bare) < 6:
         return True
+    # ETF/LOF/基金（沪 51/56/58，深 15/16/18）不是可下单的个股
+    if bare[:2] in ("51", "56", "58", "15", "16", "18"):
+        return False
     return not (bare.startswith("300") or bare.startswith("301") or bare.startswith("688")
                 or bare.startswith("43") or bare.startswith("83")
                 or bare.startswith("87") or bare.startswith("92"))

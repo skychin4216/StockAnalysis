@@ -381,10 +381,45 @@ def build(force: bool = False) -> dict:
     return res
 
 
+def upload(log=print) -> bool:
+    """把 data/macro_kondratieff.json PUT 到 COS（供手机统计页「康波周期」按需下载）。
+
+    2026-12-14 用户口径：**不每日推送**，只在用户点下载时拉，所以这里也不挂守护。
+    """
+    if not os.path.exists(OUT):
+        log("  康波数据不存在（先跑一次不带 --upload）")
+        return False
+    try:
+        from cloud.cos_utils import load_cloud_config, request, configured
+    except Exception as e:  # noqa: BLE001
+        log("  cos_utils 不可用: %s" % e)
+        return False
+    cfg = load_cloud_config()
+    if not configured(cfg):
+        log("  云端未配置（跳过上传，本地文件已保留）")
+        return False
+    key = (cfg.get("kondratieff_key") or "stockanalysis/quant/kondratieff.json").lstrip("/")
+    try:
+        body = open(OUT, "rb").read()
+        status, _, resp = request(
+            cfg["secret_id"], cfg["secret_key"], cfg["bucket"], cfg["region"],
+            "put", "/" + key,
+            http_headers={"content-type": "application/json"}, body=body)
+        ok = 200 <= int(status) < 300
+        log("  %s %s（%d 字节）" % ("已上传" if ok else "上传失败", key, len(body)))
+        if not ok:
+            log("  响应: %s" % str(resp)[:200])
+        return ok
+    except Exception as e:  # noqa: BLE001
+        log("  上传异常: %s %s" % (type(e).__name__, e))
+        return False
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-chart", action="store_true")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--upload", action="store_true", help="算完上传 COS（手机按需下载用）")
     args = ap.parse_args()
     res = build(force=args.force)
     if not args.no_chart:
@@ -398,6 +433,9 @@ def main() -> None:
     os.makedirs(DATA, exist_ok=True)
     json.dump(res, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("落盘：%s" % os.path.relpath(OUT, ROOT))
+    if args.upload:
+        print("[upload]")
+        upload()
 
 
 if __name__ == "__main__":

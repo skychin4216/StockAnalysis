@@ -1106,6 +1106,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = cfg.ambushTop5Key) {
             cloud.downloadAmbushTop5(cfg)
         }
+        // 2026-12-14 用户口径：康波周期**按需下载**（不随每日推送；PC kondratieff.py --upload）
+        row("康波周期", "kondratieff → 统计页「十一、🌊 康波周期」+ 波形页（约 30KB，点了才拉）",
+            "下载", "kondratieff.json",
+            cosKey = cfg.kondratieffKey) {
+            cloud.downloadKondratieff(cfg)
+        }
         // 2026-11-08：板块位置闸两个包（PC smalltools/_sector_flow_strength.py --upload）
         //   board_pos_map → 「板块位置」胶囊的档位/加减分；sector_flow_strength → 板块强度快照
         row("板块位置映射", "board_pos_map → 板块位置（低位 +8 / 中位 −4 / 高位 −12）",
