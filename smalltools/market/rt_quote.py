@@ -99,6 +99,32 @@ def _parse_line(line):
         return code, None
 
 
+_TICK_JSON = None
+
+
+def _qmt_ticks(max_age=20.0):
+    """读 QMT 全池快照 tick_export.json（2026-12-13）。过期返空，由腾讯兜底。"""
+    global _TICK_JSON
+    import json as _json
+    p = os.path.join(ROOT, 'data', 'qmt_bridge', 'tick_export.json')
+    try:
+        mt = os.path.getmtime(p)
+    except OSError:
+        return {}
+    now = time.time()
+    if now - mt > max_age:
+        return {}
+    if _TICK_JSON and _TICK_JSON[0] == mt:
+        return _TICK_JSON[1]
+    try:
+        doc = _json.load(io.open(p, encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return {}
+    ticks = doc.get('ticks') or {}
+    _TICK_JSON = (mt, ticks)
+    return ticks
+
+
 def rt_quote(codes):
     """codes: 6 位或 sh/sz/bj 前缀。返回 {归一代码: {...实时字段...}}。
 
@@ -128,9 +154,33 @@ def rt_quote(codes):
     now = time.time()
     ttl = _ttl()
     need, out = [], {}
+    # 0) QMT 源优先（有 QMT 且快照新鲜时不再打外网；缺的票仍走腾讯）
+    if str(os.environ.get('QMT_TICK_FIRST', 'on')).strip().lower() not in ('0', 'off', 'false', 'no'):
+        qm = _qmt_ticks()
+        if qm:
+            for c in codes:
+                k = _norm(c)
+                t = qm.get(k) or qm.get(k[-6:])
+                if not t:
+                    continue
+                px = float(t.get('price') or 0)
+                if px <= 0:
+                    continue
+                out[k] = {'name': '', 'price': px,
+                          'pre_close': float(t.get('pre_close') or 0),
+                          'open': float(t.get('open') or 0),
+                          'high': float(t.get('high') or px),
+                          'low': float(t.get('low') or px),
+                          'volume': float(t.get('volume') or 0),
+                          'amount': float(t.get('amount') or 0),
+                          'chg_pct': ((px / float(t.get('pre_close') or px) - 1) * 100)
+                          if float(t.get('pre_close') or 0) > 0 else 0.0,
+                          'time': str(t.get('time') or ''), 'src': 'qmt'}
     with _LOCK:
         for c in codes:
             k = _norm(c)
+            if k in out:            # QMT 已命中
+                continue
             hit = _CACHE.get(k)
             if hit and (now - hit[0]) <= ttl:
                 out[k] = hit[1]

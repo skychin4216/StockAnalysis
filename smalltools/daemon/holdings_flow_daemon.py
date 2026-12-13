@@ -1599,6 +1599,11 @@ def main():
             except Exception as e:
                 print("轮询异常:", type(e).__name__, e)
             _ensure_daily_kline_once()
+            try:
+                from qmt import tick_push
+                tick_push.sync_request()
+            except Exception:  # noqa: BLE001
+                pass
             # 短T出场：交易时段内每 ST_INTERVAL（默认10分钟）一次
             _short_t_exit_once(dry=args.dry)
             _trail_alert_once(dry=args.dry)
