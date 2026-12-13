@@ -372,3 +372,5 @@ data/em_perf_hist.json
 data/factor_snap.jsonl
 data/inst_raw.json.gz
 data/backtest/accuracy/partial_*.jsonl
+# 2026-12-13：个股资金流当日缓存（stock_fundflow.py 运行产物，可重算）
+data/_stock_fflow_*.json
