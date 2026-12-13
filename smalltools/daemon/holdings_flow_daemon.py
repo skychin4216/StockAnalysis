@@ -1457,6 +1457,22 @@ HB_INTERVAL = 300
 ST_INTERVAL = int(os.environ.get("SHORT_T_EXIT_INTERVAL", "600") or 600)
 
 
+def _trail_alert_once(dry=False):
+    """持仓冲高回落提醒（2026-12-13）。
+
+    `short_t_exit` 只做个股短T（ETF/LOF/可转债显式跳过），像 588170 这类 ETF 冲高
+    没有任何信号；这里用实时价 + 跨日累积的持仓峰值补一个提醒，只提醒不下单。
+    开关 `TRAIL_ALERT=off` 可关。
+    """
+    if str(os.environ.get("TRAIL_ALERT", "on")).strip().lower() in ("0", "off", "false", "no"):
+        return
+    try:
+        from live import position_trail_alert as P
+        P.run(push=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[trail] 提醒失败:", type(e).__name__, str(e)[:120])
+
+
 def _short_t_exit_once(dry=False):
     """短T出场（分批兑现/止损/防误卖豁免）。交易时段外不动；ETF 由 short_t_exit 内部跳过。
 
@@ -1546,12 +1562,14 @@ def main():
                 print("轮询异常:", type(e).__name__, e)
             # 短T出场：交易时段内每 ST_INTERVAL（默认10分钟）一次
             _short_t_exit_once(dry=args.dry)
+            _trail_alert_once(dry=args.dry)
             left = args.interval
             while left > 0:
                 step = min(ST_INTERVAL, left)
                 _sleep_with_heartbeat(step)
                 left -= step
                 _short_t_exit_once(dry=args.dry)
+                _trail_alert_once(dry=args.dry)
     else:
         return run_once(force_push=args.force, dry=args.dry)
 

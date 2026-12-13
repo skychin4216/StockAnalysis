@@ -20,7 +20,7 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 | QMT 开着但模拟盘没票 / 导出全 `No such file or directory` | **本 skill §10**（12-04 目录改名遗留，旧 WBO 写 `data/_qmt_bridge`） |
 | 强制把选出的票推模拟盘 / 9:25 竞价找龙头 | `python smalltools/qmt/qmt_force_select.py --push` / `--leaders`（§10） |
 | 模型交易里僵死实例 UI 停不掉 / 两个模型周期怎么设 | `python smalltools/qmt/qmt_instance_ctl.py --status` / `--show-period`（§13） |
-| WBO_Meta 在跑但没有 `META_FULL_EXPORT` | §13：重粘贴 `core/qmt/WBO_Meta.py` `v20261207a`（init 内同步首导出 + 中文日志） |
+| WBO_Meta 在跑但没有 `META_FULL_EXPORT` | 直接覆盖 `D://QMT//python//WBO_Meta.py`（明文，见上条部署方式）后重载策略 |
 | 想跑 2008 起全池回测 | `DATA_SOURCE=OFFLINE` 用 `data/kline_store.json`（839 只）；QMT 档只有 140 只且断链即抛 |
 
 ## 1. 两套通道（最重要，别混）
@@ -31,7 +31,11 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 | **外部 xtquant 直连** | 独立 Python 进程 | `from xtquant import xtdata, trader` | ❌ 当前不通（见 §3.3） |
 
 - 客户端：`D:\QMT\bin.x64\XtItClient.exe`（**极简版**）。仓库有符号链接 `qmt_readonly -> /d/QMT`。
-- 仓库内策略单一事实源：`core/qmt/WBO.py`（1104 行）。QMT 编辑器必须 Ctrl+A 粘贴重编译；`init()` 打 banner `[StockAnalysis][WBO_BUILD] v20261128a`，日志里没有 = 跑的是旧代码。
+- 仓库内策略单一事实源：`core/qmt/WBO.py`。`init()` 打 banner `[StockAnalysis][WBO_BUILD] vYYYYMMDDx`，日志里没有 = 跑的是旧代码。
+- **部署方式（2026-12-13 用户实测确认）：直接覆盖 `D://QMT//python//WBO.py` 即可，不用在 QMT 编辑器里粘贴。**
+  QMT 编辑器「加密保存」会把文件写成单行 base64 密文，往那里面粘贴中文会乱码；
+  直接写明文反而正常，重新加载策略后日志出现 `[WBO_BUILD] v…` 即生效。
+  覆盖前先备份密文（本次备份在 `tmp/qmt_WBO_encrypted_backup_20261213.py`），万一 QMT 不认再放回。
 - **WBO 是下单执行器 + 数据导出器，不是选股策略**（选股在 PC 侧 XML DAG）。
 - ⚠ 策略内 **禁用** `get_market_data_ex`（该 QMT build 的 `field_list=` 有 bug，`WBO.py:114`）；只能用 `get_market_data2`。
 
