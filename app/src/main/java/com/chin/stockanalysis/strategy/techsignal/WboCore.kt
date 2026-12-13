@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * 买 = 底分型(分形5根 A 档 / ZigZag5% B 档) + BB/OBV 谷拐上（近2日内）
  * 卖 = 顶分型 + BB/OBV 峰拐下（近2日内）
  *
- * 2026-12-13 用户要求删掉缠论档并把原 B/C 改名为 A/B：chan3() 已移除。
+ * 2026-12-13 用户要求删掉缠论档并把原 B/C 改名为 A/B（缠论三笔实现已移除）。
  */
 object WboCore {
 
@@ -84,7 +84,7 @@ object WboCore {
     }
 
     /** 形态判定（2026-12-13 改名）：A=分形5（默认）/ B=ZigZag5；旧别名 C 按 B 处理。
-     *  缠论3根（chan3）已删除（负期望），不再参与任何分支。 */
+     *  缠论3根档已删除（负期望，见 skill wbo-scheme-history），不再参与任何分支。 */
     private fun shapes(bars: List<DailySnapshotEntity>, scheme: String): Pair<Set<Int>, Set<Int>> {
         val h = bars.map { if (it.high > 0) it.high.toDouble() else it.close.toDouble() }
         val l = bars.map { if (it.low > 0) it.low.toDouble() else it.close.toDouble() }

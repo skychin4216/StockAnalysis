@@ -1558,12 +1558,10 @@ class TrendChartTabFragment : Fragment() {
 
     private fun scanPoolsAndUpdateTrends() {
         // 2026-11-24：统一 5 分钟节流（覆盖自动扫描/按钮/下拉全部入口）
+        // 2026-12-14 用户口径：**不要弹「扫描间隔 5 分钟」提示**（下拉时本来就在扫描，弹窗只会打扰）——
+        //   节流本身保留（防连点重扫），命中时静默返回。
         val _nowScan = System.currentTimeMillis()
-        if (_nowScan - lastAnyScanAt < 5 * 60 * 1000L) {
-            val _left = (5 * 60 * 1000L - (_nowScan - lastAnyScanAt)) / 1000
-            runCatching { Toast.makeText(requireContext(), "扫描间隔 5 分钟，请 ${_left} 秒后再试", Toast.LENGTH_SHORT).show() }
-            return
-        }
+        if (_nowScan - lastAnyScanAt < 5 * 60 * 1000L) return
         lastAnyScanAt = _nowScan
         val ctx = requireContext()
         status("📡 正在整合 7 类股票池…")

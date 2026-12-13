@@ -35,7 +35,7 @@ from kline import kline_store as K
 from wave import wave_trough_bt as WT 
 from wave.wave_point6 import compute_all as P6_compute, buy_point as P6_buy
 from wave.wave_system_bt import build_turn_maps
-from wave.wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
+from wave.wave_fractal_bt import fractal5, zigzag, slope_maps
 
 OUT = os.path.join(ROOT, 'data', 'stats', 'wave_plan_bt.json')
 COST = 0.3
@@ -167,7 +167,8 @@ def main():
         done += 1
         h = [float(s.get('high') or 0) for s in snaps]
         l = [float(s.get('low') or 0) for s in snaps]
-        trA, pkA = chan3(h, l)
+        # 2026-12-14：旧缠论档已彻底删除；A 改为分形5（确认日入场，与 B 的突破入场对照）
+        trA, pkA = fractal5(h, l)
         trB, pkB = fractal5(h, l)
         trC, pkC = zigzag(h, l, 5.0)
         buy_t, sell_t = build_turn_maps(snaps)

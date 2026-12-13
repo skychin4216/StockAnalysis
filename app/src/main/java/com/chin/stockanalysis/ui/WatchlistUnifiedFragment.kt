@@ -177,18 +177,34 @@ class WatchlistUnifiedFragment : Fragment() {
             onHold = { ambushCtl?.hide(); setHoldOnly(true) },
             onAmbush = { ambushCtl?.show() ?: setHoldOnly(false) },
             // 2026-11-26：搜索即时显示——输入即联网解析，命中就临时加入列表，无需再点🔍
+            // 2026-12-14 用户反馈「输入 000521 后不立刻显示」：六位数字先本地占一行（不等网络），
+            //   网络解析回来再补名称/纠正交易所前缀；另见 renderList 里「搜索态不剔除高位票」。
             onSearchText = { q ->
                 filterQuery = q
+                val qq = q.trim()
+                fun bareOf(c: String) = com.chin.stockanalysis.strategy.gate.SectorHoldIndex.bare(c)
+                if (qq.length == 6 && qq.all { it.isDigit() }) {
+                    val full = com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(qq)
+                    if (manualAddedStocks.none { bareOf(it.code) == bareOf(full) }) {
+                        manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
+                            code = full, name = qq, source = "search_live"))
+                    }
+                }
                 renderList()
-                if (q.length >= 2) {
+                if (qq.length >= 2) {
                     viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                        val r = com.chin.stockanalysis.util.StockSearchResolver.resolve(q, requireContext())
-                        if (r != null && r.code !in manualAddedStocks.map { it.code }) {
+                        val r = com.chin.stockanalysis.util.StockSearchResolver.resolve(qq, requireContext())
+                        if (r != null) {
                             withContext(Dispatchers.Main) {
                                 // 2026-11-26 P1修：旧搜索结果晚返回时不得污染共享列表
                                 if (filterQuery != q) return@withContext
-                                manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
-                                    code = r.code, name = r.name, source = "search_live"))
+                                val idx = manualAddedStocks.indexOfFirst { bareOf(it.code) == bareOf(r.code) }
+                                if (idx >= 0) {
+                                    manualAddedStocks[idx] = manualAddedStocks[idx].copy(name = r.name)
+                                } else {
+                                    manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
+                                        code = r.code, name = r.name, source = "search_live"))
+                                }
                                 if (filterQuery == q) renderList()
                             }
                         }
@@ -1233,10 +1249,13 @@ class WatchlistUnifiedFragment : Fragment() {
             return
         }
         val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
-        val pool = if (gateOn) {
+        // 2026-12-14 用户反馈「搜索 000521 不显示」：搜索态**不剔除**高位票 ——
+        //   filterOutHigh 会把 pos120>0.50 的票藏起来，用户明确在找某只票时不该被位置规则吞掉。
+        val searching = filterQuery.isNotBlank()
+        val pool = if (gateOn && !searching) {
             com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(ctx, list, { it.code })
         } else list
-        val rows = if (!gateOn) {
+        val rows = if (!gateOn || searching) {
             applySort(list)
         } else {
             com.chin.stockanalysis.strategy.gate.BoardPosGate
