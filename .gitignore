@@ -360,3 +360,9 @@ data/t_*.txt
 smalltools/records/*.jsonl
 smalltools/records/*.json
 smalltools/daemon/run/
+data/qmt_bridge/*.key
+data/qmt_bridge/*.flag
+data/qmt_bridge/*.pklcache
+data/qmt_bridge/*.probe_archive
+data/qmt_bridge/*.simtest_*
+data/qmt_bridge/*.strategy_selftest
