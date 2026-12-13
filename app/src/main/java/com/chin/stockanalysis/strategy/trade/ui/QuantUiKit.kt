@@ -132,6 +132,20 @@ object QuantUiKit {
         return sw
     }
 
+    /**
+     * 通用「本次进程内只自动跑一次」判据（2026-12-13 用户口径）。
+     *
+     * 用法：页面里把开屏的自动加载改成
+     *   if (QuantUiKit.shouldAutoRefresh("ambush")) refresh()
+     * 效果：第一次进入自动跑（或页面本来就没数据）；之后切回来**直接显示上次结果**，
+     *       只有用户下拉（attachLazyRefresh 的 onRefresh）才重算。
+     */
+    private val autoDone = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    fun shouldAutoRefresh(key: String): Boolean = autoDone.add(key)
+
+    fun resetAutoRefresh(key: String) { autoDone.remove(key) }
+
     /** 与 attachLazyRefresh 等价的显式停止刷新（长任务结束时调）。 */
     fun stopRefresh(sw: androidx.swiperefreshlayout.widget.SwipeRefreshLayout?) {
         sw?.post { sw.isRefreshing = false }

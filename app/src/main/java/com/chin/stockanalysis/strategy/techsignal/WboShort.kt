@@ -18,6 +18,14 @@ import kotlinx.coroutines.withContext
  */
 object WboShort {
 
+    /** 允许的形态集合（prefs: wbo_schemes，默认 "B"）。 */
+    private fun wboSchemes(ctx: android.content.Context): Set<String> {
+        val raw = ctx.getSharedPreferences("quant_strategy", android.content.Context.MODE_PRIVATE)
+            .getString("wbo_schemes", "B") ?: "B"
+        return raw.replace(" ", "").split(",").filter { it.isNotBlank() }.map { it.uppercase() }.toSet()
+    }
+
+
     /**
      * 2026-12-06 用户口径「12.02 有卖出信号、12.04 却还选中连涨四天的票」。
      * 镜像 PC `_wbo_short._sell_conflict / _chase_risk` + WBO_SELL_COOLDOWN / WBO_CHASE_GATE：
@@ -244,6 +252,9 @@ object WboShort {
             // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
             if (!ampGe3(bars, hit)) continue
             val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
+            // 2026-12-13 用户口径：默认**只 B 档**（A/B 回测：只 B 正确率 50.0%、兑现 75.4%、
+            // 均值 +0.69%、PF1.46，全面优于 A+B）。A 彻底不进；需要时改 prefs wbo_schemes=A,B,C。
+            if (scheme !in wboSchemes(ctx)) continue
             // 2026-11-28 §122 深跌加分（pos60<=-30% +12；-30~-15% 半吊子 -5）
             val hi60 = bars.subList(maxOf(0, hit - 59), hit + 1).maxOfOrNull { it.high.toDouble() } ?: 0.0
             val pos = if (hi60 > 0) bars[hit].close.toDouble() / hi60 - 1 else 0.0
