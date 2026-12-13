@@ -54,10 +54,11 @@ def _conn():
 
 
 def _load(p, default=None):
+    """读 JSON；解析失败返回 None（调用方必须**跳过替换**，不能把表清空）。"""
     try:
         return json.load(io.open(p, encoding='utf-8'))
     except Exception:
-        return {} if default is None else default
+        return default
 
 
 def _changed(conn, name, p):
@@ -71,8 +72,11 @@ def _changed(conn, name, p):
     return st
 
 
-def sync():
-    """把变化的桥接 JSON 增量导入（返回导入的文件名列表）。"""
+def sync(_retry=True):
+    """把变化的桥接 JSON 增量导入（返回导入的文件名列表）。
+
+    并发（守护 + exe UI 同时 collect）抢锁时退避重试一次，仍失败则放弃（下次 mtime 仍会触发）。
+    """
     out = []
     try:
         conn = _conn()
@@ -84,7 +88,10 @@ def sync():
         p = os.path.join(BR, 'positions_export.json')
         st = _changed(conn, 'positions', p)
         if st:
-            doc = _load(p, {})
+            doc = _load(p)
+            if doc is None:
+                st = None          # 解析失败：保留旧数据，下次 mtime 变了再试
+        if st:
             rows = doc.get('positions') or []
             conn.execute('DELETE FROM positions')
             conn.executemany(
@@ -99,7 +106,10 @@ def sync():
         p = os.path.join(BR, 'deals_export.json')
         st = _changed(conn, 'deals', p)
         if st:
-            doc = _load(p, {})
+            doc = _load(p)
+            if doc is None:
+                st = None
+        if st:
             rows = doc.get('deals') or []
             conn.execute('DELETE FROM deals')
             conn.executemany(
@@ -114,7 +124,10 @@ def sync():
         p = os.path.join(BR, 'orders.json')
         st = _changed(conn, 'orders', p)
         if st:
-            doc = _load(p, {})
+            doc = _load(p)
+            if doc is None:
+                st = None
+        if st:
             rows = doc.get('orders') or []
             conn.execute('DELETE FROM orders')
             conn.executemany(
@@ -132,7 +145,10 @@ def sync():
         p = os.path.join(BR, 'fills.json')
         st = _changed(conn, 'fills', p)
         if st:
-            doc = _load(p, {})
+            doc = _load(p)
+            if doc is None:
+                st = None
+        if st:
             rows = doc.get('fills') or doc.get('rows') or []
             conn.execute('DELETE FROM fills')
             conn.executemany(
@@ -146,6 +162,10 @@ def sync():
                          ('fills', st.st_mtime, st.st_size, time.time()))
             out.append('fills')
         conn.commit()
+    except sqlite3.OperationalError:
+        if _retry:
+            time.sleep(0.25)
+            return sync(_retry=False)
     finally:
         conn.close()
     return out

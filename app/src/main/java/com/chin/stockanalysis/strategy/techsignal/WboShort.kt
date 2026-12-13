@@ -283,14 +283,29 @@ object WboShort {
                 val r20 = if (cls[cls.size - 21] > 0) c / cls[cls.size - 21] - 1 else 0.0
                 if (r20 <= -0.15 && c < ma60) continue
             }
+            // 2026-12-13 A/B（PC 240 只×100 根，1232 买点）：放量(≥1.5×前5日均量)
+            // 把「兑现≥3%」从 62.8% 提到 67.5%、均值 +6.87→+7.24；斜率只有 +2pp、
+            // 低位无增量、三者叠加只剩 5 笔 → 只做**加分软条件**（同 PC WBO_VOL_BONUS）。
+            var volBonus = 0
+            var volNote = ""
+            run {
+                val vs = (maxOf(0, hit - 5)..hit).map { bars[it].volume.toDouble() }
+                if (vs.size >= 6 && vs.last() > 0) {
+                    val vma = vs.dropLast(1).average()
+                    if (vma > 0 && vs.last() >= 1.5 * vma) {
+                        volBonus = 8
+                        volNote = " +放量%.1f×".format(vs.last() / vma)
+                    }
+                }
+            }
             // 名称优先取本机快照里的中文名；快照无名时先占位 code，收尾统一解析补全
             val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
             out.add(Pick(
                 code = code, name = snapName.ifBlank { code },
                 score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60)
-                        + deepBonus + resBonus + rgBonus + ambushBonus
+                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus
                         - (if (reportNote.isNotEmpty()) 15 else 0),
-                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$ambushNote$reportNote",
+                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date,
                 waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength,
                 price = try { bars.last().close.toDouble() } catch (_: Exception) { 0.0 }
