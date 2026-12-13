@@ -97,6 +97,117 @@ object LocalPostmortem {
             }
         }
 
+    // ───────────────────── 三期：持仓管理复盘（收盘 + 次日行情） ─────────────────────
+
+    /**
+     * 2026-12-13 用户口径：统计页要复盘**本机持仓管理**在「收盘」和「次日行情」里的表现。
+     *
+     * 全部本机口径，不依赖 PC / 不调 LLM：
+     *  · 收盘：最新一根日线收盘 vs 成本 → 浮盈%；当日涨跌 = 最后一根 / 前一根 − 1
+     *  · 次日：只有本机日线真的到了「持仓基准日之后」才给次日涨跌，否则明确写「次日未到」
+     *          （绝不拿未来数据凑，与回测同一条纪律）
+     *  · 做T复盘：把该票已配对做T记录并进来，看「做T有没有把好票做飞」
+     */
+    suspend fun pmHoldings(ctx: Context, trades: List<TTradeRecordEntity> = emptyList()): JSONObject =
+        withContext(Dispatchers.IO) {
+            val out = JSONObject()
+            val db = runCatching { StockDatabase.getInstance(ctx) }.getOrNull()
+            if (db == null) { out.put("n", 0); out.put("text", "持仓复盘：本机库不可用"); return@withContext out }
+            val pos = runCatching { db.realPositionDao().getAllActive() }.getOrDefault(emptyList())
+            if (pos.isEmpty()) {
+                out.put("n", 0)
+                out.put("text", "持仓复盘：本机当前无持仓（先在「持仓」页录入或同步）")
+                return@withContext out
+            }
+            val rows = JSONArray()
+            val lines = StringBuilder()
+            var mv = 0.0
+            var costSum = 0.0
+            var wins = 0
+            var belowMa20 = 0
+            for (p in pos) {
+                if (p.quantity <= 0) continue
+                val code = p.stockCode
+                var bars = runCatching { db.dailySnapshotDao().getByCode(code, 250) }.getOrDefault(emptyList())
+                if (bars.isEmpty()) bars = runCatching { db.dailySnapshotDao().getByCode("sh${code.takeLast(6)}", 250) }.getOrDefault(emptyList())
+                if (bars.isEmpty()) bars = runCatching { db.dailySnapshotDao().getByCode("sz${code.takeLast(6)}", 250) }.getOrDefault(emptyList())
+                bars = bars.sortedBy { it.date }
+                if (bars.size < 2) {
+                    lines.append("  · ").append(p.stockName).append(" ").append(code)
+                        .append("：本机无日线（去「远程→下载→行情库」补齐）\n")
+                    continue
+                }
+                val last = bars.last()
+                val prev = bars[bars.size - 2]
+                val close = last.close
+                if (close <= 0) continue
+                val cost = if (p.avgBuyPrice > 0) p.avgBuyPrice else close
+                val pnl = (close / cost - 1.0) * 100.0
+                val dayChg = if (prev.close > 0) (close / prev.close - 1.0) * 100.0 else 0.0
+                // 持仓基准日之后是否已有新日线（= 真的拿到了「次日行情」）；buyDate 缺失就不猜
+                val baseIdx = if (p.buyDate.isBlank()) -1 else bars.indexOfFirst { it.date >= p.buyDate }
+                val nextBar = if (baseIdx >= 0 && baseIdx + 1 < bars.size) bars[baseIdx + 1] else null
+                val nextChg = if (nextBar != null && prev.close > 0) (nextBar.close / prev.close - 1.0) * 100.0 else null
+                val closes = bars.map { it.close }
+                val ma20 = if (closes.size >= 20) closes.takeLast(20).average() else 0.0
+                val w60 = closes.takeLast(60)
+                val pos60 = if (w60.size >= 20) {
+                    val hi = w60.max(); val lo = w60.min()
+                    if (hi > lo) ((close - lo) / (hi - lo)).coerceIn(0.0, 1.0) else 0.5
+                } else 0.5
+                val below = ma20 > 0 && close < ma20
+                if (below) belowMa20++
+                if (pnl > 0) wins++
+                mv += close * p.quantity
+                costSum += cost * p.quantity
+                val tOf = trades.filter { it.stockCode.takeLast(6) == code.takeLast(6) }
+                val advice = when {
+                    pnl <= -8.0 -> "⚠ 深亏·查止损"
+                    below && pos60 <= 0.35 -> "跌破MA20·低位可留"
+                    below -> "跌破MA20·减仓"
+                    pnl >= 15.0 && pos60 >= 0.8 -> "高位·分批兑现"
+                    else -> "持有"
+                }
+                rows.put(JSONObject().apply {
+                    put("code", code); put("name", p.stockName); put("qty", p.quantity)
+                    put("cost", Math.round(cost * 1000.0) / 1000.0)
+                    put("close", Math.round(close * 1000.0) / 1000.0)
+                    put("pnlPct", Math.round(pnl * 100.0) / 100.0)
+                    put("dayChg", Math.round(dayChg * 100.0) / 100.0)
+                    put("nextChg", if (nextChg == null) JSONObject.NULL else Math.round(nextChg * 100.0) / 100.0)
+                    put("ma20", Math.round(ma20 * 1000.0) / 1000.0)
+                    put("pos60", Math.round(pos60 * 100.0) / 100.0)
+                    put("advice", advice)
+                    put("tN", tOf.size)
+                    put("tMean", if (tOf.isEmpty()) 0.0 else Math.round(tOf.map { it.profitPct }.average() * 100.0) / 100.0)
+                })
+                lines.append("  · ").append(p.stockName).append(" ").append(code.takeLast(6))
+                    .append(" ").append(p.quantity).append("股 成本").append(fmt(cost))
+                    .append(" 收盘").append(fmt(close))
+                    .append(" ｜ 浮盈").append(fmt(pnl)).append("%")
+                    .append(" ｜ 当日").append(fmt(dayChg)).append("%")
+                    .append(" ｜ ")
+                    .append(if (below) "MA20下" else "MA20上")
+                if (nextChg != null) lines.append(" ｜ 次日").append(fmt(nextChg)).append("%")
+                else lines.append(" ｜ 次日未到")
+                if (tOf.isNotEmpty()) lines.append(" ｜ 做T").append(tOf.size).append("笔")
+                lines.append(" ｜ ").append(advice).append("\n")
+            }
+            val totalPnl = if (costSum > 0) (mv / costSum - 1.0) * 100.0 else 0.0
+            val head = "持仓复盘（" + rows.length() + " 只 · 市值 " + fmt(mv / 10000.0) + " 万 · 浮盈 " +
+                fmt(totalPnl) + "%）\n"
+            val tail = "汇总：盈利 " + wins + " / 亏损 " + (rows.length() - wins) +
+                " ｜ 跌破MA20 " + belowMa20 + " 只\n"
+            out.put("n", rows.length())
+            out.put("mv", Math.round(mv * 100.0) / 100.0)
+            out.put("pnlPct", Math.round(totalPnl * 100.0) / 100.0)
+            out.put("win", wins)
+            out.put("belowMa20", belowMa20)
+            out.put("rows", rows)
+            out.put("text", head + lines.toString() + tail)
+            return@withContext out
+        }
+
     // ───────────────────────────── 一期：pmSnaps ─────────────────────────────
 
     /** 用本机日线补前向收益 + 止损路径 + 入选时位置/趋势/振幅（无未来函数：只用 asof 当日及之前做特征）。 */
@@ -363,6 +474,9 @@ object LocalPostmortem {
                 .append(" ｜ 均值 ").append(fmt(t.optDouble("mean"))).append("%")
                 .append(" ｜ 盈亏比 ").append(t.optDouble("pl")).append("\n")
         }
+        // 2026-12-13 用户口径：持仓管理复盘（收盘 + 次日行情）
+        val hdTxt = state.optJSONObject("holdings")?.optString("text", "").orEmpty()
+        if (hdTxt.isNotBlank()) sb.append("\n").append(hdTxt).append("\n")
         val hy = state.optJSONArray("hypotheses") ?: JSONArray()
         if (hy.length() > 0) {
             sb.append("\n归因：\n")
@@ -398,12 +512,14 @@ object LocalPostmortem {
         if (!f.exists() || f.length() == 0L) null else f.readText()
     }.getOrNull()
 
-    /** 全流程：读台账 → 补前向 → 统计 → 落盘。返回文本摘要。 */
+    /** 全流程：读台账 → 补前向 → 统计 → 持仓复盘 → 落盘。返回文本摘要。 */
     suspend fun run(ctx: Context, days: Int = 60): String {
         val picks = pmLoad(ctx, days)
         val samples = pmSnaps(ctx, picks)
         val trades = pmLoadTrades(ctx, days)
         val state = pmState(samples, trades, days)
+        // 2026-12-13：持仓管理复盘（收盘 + 次日行情）并进同一份结果，统计页/对话框一起读
+        state.put("holdings", pmHoldings(ctx, trades))
         return pmOut(ctx, state)
     }
 }

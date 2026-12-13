@@ -374,3 +374,5 @@ data/inst_raw.json.gz
 data/backtest/accuracy/partial_*.jsonl
 # 2026-12-13：个股资金流当日缓存（stock_fundflow.py 运行产物，可重算）
 data/_stock_fflow_*.json
+# 2026-12-13：康波模块的原始抓取缓存（世界银行年度序列，可重抓；结论见 macro_kondratieff.json）
+data/macro_kondratieff_src.json
