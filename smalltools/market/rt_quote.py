@@ -102,8 +102,12 @@ def _parse_line(line):
 _TICK_JSON = None
 
 
-def _qmt_ticks(max_age=20.0):
-    """读 QMT 全池快照 tick_export.json（2026-12-13）。过期返空，由腾讯兜底。"""
+def _qmt_ticks(max_age=180.0):
+    """读 QMT 全池快照 tick_export.json（2026-12-13）。
+
+    用户口径：**有 QMT 就用 QMT**，腾讯只在「QMT 没有这只票 / 快照根本不存在」时兜底。
+    故新鲜窗口放到 180 秒（盘中 WBO 每 5 秒刷新，正常远小于它；收盘后仍可用最后一份）。
+    """
     global _TICK_JSON
     import json as _json
     p = os.path.join(ROOT, 'data', 'qmt_bridge', 'tick_export.json')

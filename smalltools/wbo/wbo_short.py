@@ -168,8 +168,11 @@ def four_index_gate(items, store, asof=None):
 
 
 def _schemes_allow():
-    """WBO_SCHEMES=A,B（默认全开）—— 用于「砍 A 档」A/B。"""
-    raw = (os.environ.get('WBO_SCHEMES') or 'A,B,C').replace(' ', '')
+    """WBO_SCHEMES 默认只 B（2026-12-13 A/B：只 B 四项全优，A 档 -0.60% 负期望）。
+
+    想回退全形态用 WBO_SCHEMES=A,B,C。
+    """
+    raw = (os.environ.get('WBO_SCHEMES') or 'B').replace(' ', '')
     return {x.upper() for x in raw.split(',') if x}
 
 
