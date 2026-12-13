@@ -103,6 +103,33 @@ def collect_codes():
     return codes
 
 
+_AUCTION_CACHE = {'mtime': None, 'codes': set()}
+
+
+def _auction_codes():
+    """当日竞价龙头代码集合（QMT auction_leaders.json 的 leaders）。2026-12-13 豁免用。
+
+    按 mtime 缓存 —— 这个函数在遍历 800+ 只票时每只都调，不缓存会反复读文件。
+    """
+    try:
+        import json as _j
+        p = os.path.join(ROOT, 'data', 'qmt_bridge', 'auction_leaders.json')
+        mt = os.path.getmtime(p)
+        if _AUCTION_CACHE['mtime'] == mt:
+            return _AUCTION_CACHE['codes']
+        d = _j.load(open(p, encoding='utf-8'))
+        out = set()
+        for it in (d.get('leaders') or []):
+            c = str(it.get('code') or '')
+            if c:
+                out.add(c if len(c) > 6 else
+                        ('sh' if c[0] in '569' else ('sz' if c[0] in '031' else 'bj')) + c)
+        _AUCTION_CACHE.update(mtime=mt, codes=out)
+        return out
+    except Exception:  # noqa: BLE001
+        return set()
+
+
 def _is_leader(snaps, code=''):
     """龙头豁免：近 3 日有涨停（连板/首板）→ 不要求共振。"""
     try:
@@ -127,14 +154,15 @@ def _n_ambush_pool(ctx, node, inputs):
     sub = {k: v for k, v in store.items() if k in codes}
     # 2026-12-05 用户口径：只保留「共振>=3」的票（龙头豁免），保证选出来的票永远有共振买点
     if str(cfg.get('requireResonance', 'true')).lower() != 'false':
-        # 2026-12-13 用户口径：共振≥3 是**必要条件**，不设龙头豁免。
-        # 旧实现「近3日涨停 → 免共振」会把没共振的票放进埋伏池（如 000521 类），
-        # 与「有此才能进入下一层筛选」冲突。需要旧行为时显式 cfg leaderExempt=true。
-        _exempt = str(cfg.get('leaderExempt', 'false')).lower() == 'true'
+        # 2026-12-13 用户口径（最终）：共振≥3 仍是必要条件，但**两类票豁免**：
+        #   ① 竞价龙头（当日 9:25 竞价榜 leaders）；② 近 3 日有涨停（连板/首板）。
+        # 原因：这两类本来就是情绪/资金最强的一档，卡共振会丢掉最好的票。
+        _exempt = str(cfg.get('leaderExempt', 'true')).lower() != 'false'
         _kept, _drop = {}, 0
         for _c, _v in sub.items():
             _sn = (_v or {}).get('snaps') or []
-            if (reso_score(_sn, _c) >= 3) or (_exempt and _is_leader(_sn, _c)):
+            if (reso_score(_sn, _c) >= 3) or (
+                    _exempt and (_is_leader(_sn, _c) or _c in _auction_codes())):
                 _kept[_c] = _v
             else:
                 _drop += 1

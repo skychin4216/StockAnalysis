@@ -1503,6 +1503,12 @@ def _trail_alert_once(dry=False):
         P.run(push=not dry)
     except Exception as e:  # noqa: BLE001
         print("[trail] 提醒失败:", type(e).__name__, str(e)[:120])
+    # ETF/LOF 专用做T信号（2026-12-13 用户口径：不再一律跳过，模拟盘可直接执行）
+    try:
+        from live import etf_t_signal as ETF
+        ETF.run(push=not dry, exec_orders=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[etf_t] 信号失败:", type(e).__name__, str(e)[:120])
 
 
 def _short_t_exit_once(dry=False):

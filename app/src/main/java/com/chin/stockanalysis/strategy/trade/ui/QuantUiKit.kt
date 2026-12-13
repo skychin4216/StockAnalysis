@@ -109,6 +109,34 @@ object QuantUiKit {
             }
         }
 
+    /**
+     * 2026-12-13 用户口径：埋伏类页面统一「先显示上次结果，用户用力下拉才重算」。
+     *
+     * 各页只需一行：
+     *   root = QuantUiKit.attachLazyRefresh(ctx, content, onRefresh = { reload() })
+     * 行为：
+     *   ① 首次进入**不自动重算**（页面各自先渲染本地缓存/上次结果）；
+     *   ② 下拉才算一次刷新，调用 onRefresh，并在结束后收起指示器；
+     *   ③ 若页面确实没有缓存（firstRun=true），才自动跑一次。
+     */
+    fun attachLazyRefresh(
+        ctx: android.content.Context,
+        content: android.view.View,
+        firstRun: Boolean = false,
+        onRefresh: () -> Unit
+    ): androidx.swiperefreshlayout.widget.SwipeRefreshLayout {
+        val sw = swipeWrap(ctx, content) { onRefresh() }
+        if (firstRun) {
+            sw.post { if (!sw.isRefreshing) { sw.isRefreshing = true; onRefresh() } }
+        }
+        return sw
+    }
+
+    /** 与 attachLazyRefresh 等价的显式停止刷新（长任务结束时调）。 */
+    fun stopRefresh(sw: androidx.swiperefreshlayout.widget.SwipeRefreshLayout?) {
+        sw?.post { sw.isRefreshing = false }
+    }
+
     /** ETF 页：深色底（#0E1116），红涨绿跌沿用 A 股盘面习惯。 */
     val DARK = QuantPalette(
         dark = true,
