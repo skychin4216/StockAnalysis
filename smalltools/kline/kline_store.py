@@ -306,7 +306,7 @@ def _return(data: dict, raw: bool) -> dict:
 
 
 SHARD_DIR_NAME = "kline_shards"
-SHARD_META_NAME = "_meta.json"
+SHARD_META_NAME = "meta.json"      # 2026-12-13 命名铁律：不再以 _ 开头
 SHARD_BARS = 350          # 每票保留的尾部根数（覆盖 250 日线 + 60 周线 + 120 筹码窗）
 
 
@@ -454,7 +454,12 @@ def refresh_shards(store: dict, bars: int = SHARD_BARS, src: str = None,
     src = src or store_path()
     meta = {}
     try:
-        with open(shard_meta_path(src), encoding="utf-8") as f:
+        _mp = shard_meta_path(src)
+        if not os.path.isfile(_mp):
+            _old = os.path.join(os.path.dirname(_mp), "_meta.json")
+            if os.path.isfile(_old):
+                _mp = _old
+        with open(_mp, encoding="utf-8") as f:
             meta = json.load(f) or {}
     except Exception:
         meta = {}
@@ -538,7 +543,12 @@ def load_store_for(codes, bars: int = None, src: str = None,
     fresh = False
     meta = {}
     try:
-        with open(shard_meta_path(src), encoding="utf-8") as f:
+        _mp = shard_meta_path(src)
+        if not os.path.isfile(_mp):
+            _old = os.path.join(os.path.dirname(_mp), "_meta.json")
+            if os.path.isfile(_old):
+                _mp = _old
+        with open(_mp, encoding="utf-8") as f:
             meta = json.load(f) or {}
         fresh = (str(meta.get("src_sig") or "") == _src_sig(src))
     except Exception as _e:  # noqa: BLE001

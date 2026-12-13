@@ -28,10 +28,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 KNOWN = [
     'smalltools/util/secrets_util.py',
     'data/trade_orders.jsonl',
-    'data/_trade_orders.json',
-    'data/_auto_positions.json',
-    'data/_paper_account.json',
-    'data/_pick_codes.json',
+    'data/trade_orders.json',
+    'data/auto_positions.json',
+    'data/paper_account.json',
+    'data/pick_codes.json',
 ]
 
 
