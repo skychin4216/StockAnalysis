@@ -312,8 +312,14 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
             _b, _s = tr.get("buy"), tr.get("sell")
             _days = (date_to_idx.get(_s, buy_idx) - date_to_idx.get(_b, buy_idx)) \
                 if (_b and _s) else None
+            # 2026-12-13：记录入场 pipeline（scheme），供「按 pipeline 分桶」统计。
+            # 老 partial 只有出场 reason，没有这个字段 → 会落「其他」桶，重新回测才分得开。
+            _ex = o.get("extra") or {}
+            _scheme = (_ex.get("wbo_scheme") or _ex.get("arm")
+                       or scheme_of(o.get("reason"), name))
             rows.append(dict(code=code, name=nm, ret=round(tr["ret"], 2),
-                             days=_days, reason=tr.get("reason", "")))
+                             days=_days, reason=tr.get("reason", ""),
+                             scheme=_scheme, entry_reason=str(o.get("reason") or "")[:80]))
         out[name] = rows
     return out, state, notes
 
@@ -348,17 +354,41 @@ def _peak_qual(store, code, anchor, n=5, ok_pct=0.2, hit_pct=3.0):
     return {"hi": hi, "ok": hi >= ok_pct, "hit": hi >= hit_pct}
 
 
+def scheme_of(reason, period=None):
+    """从 reason 文本解析选股 pipeline（2026-12-13 用户口径：分 pipeline 统计）。
+
+    短线：`🐲龙头·WBO+六维` → LEADER_L3；`WBO主战场买(A/B/C)` → WBO_A/B/C。
+    中线：`arm` 标签由 merge_arm_orders 写进 reason（如 `｜臂B`）→ MID_B。
+    """
+    r = str(reason or '')
+    m = re.search(r'WBO主战场买\(([ABC])\)', r)
+    if m:
+        return 'WBO_' + m.group(1)
+    if '龙头' in r and ('WBO' in r or '六维' in r):
+        return 'LEADER_L3'
+    m = re.search(r'臂([A-E])', r)
+    if m:
+        return 'MID_' + m.group(1)
+    if 'phase' in r.lower():
+        return 'PHASE'
+    return (period or '') + '_其他' if period else '其他'
+
+
 def aggregate(partial_rows, store=None):
     """partial_rows: [{anchor, state, types:{type:[{ret}]}}] → {type:{n,wr,...}}"""
     from bt.regime.full_cycle_backtest import stats
     bag = {t: [] for t in TYPE_ORDER}
     db = {}
     peak = {t: [] for t in TYPE_ORDER}
+    by_scheme = {}     # scheme -> [ret]
     for row in partial_rows:
         for t, lst in (row.get("types") or {}).items():
             bag.setdefault(t, []).extend([float(x["ret"]) for x in lst])
             db.setdefault(t, []).extend([int(x["days"]) for x in lst
                                          if isinstance(x.get("days"), int)])
+            for x in lst:
+                sc = x.get('scheme') or scheme_of(x.get('entry_reason') or x.get('reason'), t)
+                by_scheme.setdefault(sc, []).append(float(x.get('ret') or 0))
             if store:
                 for x in lst:
                     p = _peak_qual(store, x.get("code"), row.get("anchor"))
@@ -383,6 +413,16 @@ def aggregate(partial_rows, store=None):
                 peak3=round(100.0 * sum(1 for p in ps if p["hit"]) / len(ps), 1),
                 avg_hi=round(sum(p["hi"] for p in ps) / len(ps), 2),
                 peak_n=len(ps))
+    # 按 pipeline 分桶（所有周期混合，靠 scheme 前缀区分）
+    if by_scheme:
+        from bt.regime.full_cycle_backtest import stats as _st
+        out['_by_scheme'] = {}
+        for sc, rets in by_scheme.items():
+            if not rets:
+                continue
+            n, avg, wr, cum, pf, mdd = _st(rets)
+            out['_by_scheme'][sc] = dict(n=n, wr=round(wr, 1), avg=round(avg, 2),
+                                         pf=(None if pf == float('inf') else round(pf, 2)))
     return out
 
 

@@ -95,6 +95,16 @@ class StatsTab(QWidget):
         s.addWidget(self.bt_summary, 1)
         v.addLayout(s)
 
+        # 2026-12-13 用户口径：按 pipeline（WBO_A/B/C、LEADER_L3、MID_B..E）分桶
+        self.pl_lbl = QLabel("按 pipeline 分桶（新回测才带入场 scheme；老基线落「其他」）")
+        self.pl_lbl.setStyleSheet("color:#555;font-size:11px;")
+        s.addWidget(self.pl_lbl)
+        self.pl_table = QTableWidget(0, 5)
+        self.pl_table.setHorizontalHeaderLabels(["pipeline", "n", "胜率%", "均收益%", "盈亏比"])
+        self.pl_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.pl_table.setMaximumHeight(120)
+        s.addWidget(self.pl_table, 1)
+
         self.bt_table = QTableWidget(0, 11)
         self.bt_table.setHorizontalHeaderLabels(
             ["时间", "来源", "窗口", "类型", "n", "正确率(收盘)", "Δ上次",
@@ -260,6 +270,20 @@ class StatsTab(QWidget):
                     if x is not None:
                         it.setForeground(_UP if x > 0 else (_DN if x < 0 else QColor("#333")))
                 self.bt_summary.setItem(i, c, it)
+        # 按 pipeline 分桶
+        try:
+            bs = (latest.get("types") or {}).get("_by_scheme") or {}
+            self.pl_table.setRowCount(0)
+            for k, v in sorted(bs.items(), key=lambda kv: -(kv[1].get("n") or 0)):
+                i = self.pl_table.rowCount()
+                self.pl_table.insertRow(i)
+                for j, val in enumerate([k, v.get("n"), v.get("wr"),
+                                         v.get("avg"), v.get("pf")]):
+                    it = QTableWidgetItem("" if val is None else str(val))
+                    it.setTextAlignment(Qt.AlignCenter)
+                    self.pl_table.setItem(i, j, it)
+        except Exception:  # noqa: BLE001
+            pass
         # 持仓天数（最新一份 holding_days_*.json）
         if getattr(self, "hd_table", None) is not None:
             self.hd_table.setRowCount(0)

@@ -155,7 +155,16 @@ def positions_detail():
     取不到就用成本价（市值=成本，浮亏 0），绝不显示 0 元假装有价。
     """
     rows = {}
-    real = (_jload(os.path.join(BR, 'positions_export.json'), {}).get('positions') or [])
+    # 2026-12-13：优先读 SQLite 镜像（bridge_db 按 mtime 增量导入，读单表比反复 json.load 快一个量级）
+    real = []
+    try:
+        from qmt import bridge_db as _bdb
+        _bdb.sync()
+        real = _bdb.positions()
+    except Exception:  # noqa: BLE001
+        real = []
+    if not real:
+        real = (_jload(os.path.join(BR, 'positions_export.json'), {}).get('positions') or [])
     for p in real:
         c = _norm_code(p.get('code'))
         qty = int(p.get('qty') or 0)
@@ -340,7 +349,13 @@ def orders_detail():
     doc = _jload(os.path.join(BR, 'orders.json'), {})
     meta = doc.get('meta') or {}
     rows = []
-    for o in (doc.get('orders') or []):
+    _rows_src = None
+    try:
+        from qmt import bridge_db as _bdb
+        _rows_src = _bdb.orders()
+    except Exception:  # noqa: BLE001
+        _rows_src = None
+    for o in (_rows_src if _rows_src else (doc.get('orders') or [])):
         qty = int(o.get('qty') or 0)
         px = float(o.get('price') or 0)
         rows.append({
