@@ -166,7 +166,7 @@ def _reason_of(p):
 
 def pick_detail_section(days=6):
     import datetime as _dt
-    led = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+    led = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
     pct = chr(37)
     header = ["日期", "选入时间", "名称", "代码", "周期", "入选价", "短5高均" + pct, "T+1超额" + pct, "来源", "入选理由"]
     rows = []

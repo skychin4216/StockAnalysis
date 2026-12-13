@@ -42,7 +42,7 @@ from market import market_env as ME # noqa: E402
 
 
 def _idx_snaps(code):
-    """指数日K：优先 data/_index_market.json（四指数齐全且带实时补丁），
+    """指数日K：优先 data/index_market.json（四指数齐全且带实时补丁），
     fallback kline_store（无 sh000300）。"""
     try:
         from market import index_market_chart as imc 

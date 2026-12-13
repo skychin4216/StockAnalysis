@@ -199,7 +199,7 @@ object WboShort {
         } catch (_: Exception) { emptyList() }
         // 2026-11-29 §128：PC 下发的共振埋伏+20（与 _wbo_short.resonance_bonus 同口径）
         val ambushCodes = try {
-            val f = java.io.File(ctx.filesDir, "_resonance_ambush.json")
+            val f = java.io.File(ctx.filesDir, "resonance_ambush.json")
             if (f.exists()) {
                 val arr = org.json.JSONObject(f.readText()).optJSONArray("codes")
                 (0 until (arr?.length() ?: 0)).mapNotNull { arr?.optString(it) }.toSet()

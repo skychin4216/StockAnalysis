@@ -7,7 +7,7 @@
   - 行情源：腾讯 qt.gtimg 批量行情（东财 push2 直连被断）+ _overseas_fetch.fetch_kline 日K
   - 披露口径：ETF 前十大重仓为「最新披露(季报级)」，低频更新；盘中行情/位置实时算
 
-产出：data/_etf_holdings.json
+产出：data/etf_holdings.json
   {
     "updated": "2026-09-06 15:20",
     "report_note": "前十大重仓为最新定期披露(季报级)口径",
@@ -46,10 +46,10 @@ import time
 import requests
 
 DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
-OUT_FILE = os.path.join(DATA_DIR, "_etf_holdings.json")
+OUT_FILE = os.path.join(DATA_DIR, "etf_holdings.json")
 MARKET_DB_PATH = os.path.join(DATA_DIR, "market_data.db")
 # 行业ETF前五重仓的全史日K（供逐日回放/回溯拟合离线评估；db 优先、腾讯补缺）
-TOP5_HIST_FILE = os.path.join(DATA_DIR, "_etf_top5_hist.json")
+TOP5_HIST_FILE = os.path.join(DATA_DIR, "etf_top5_hist.json")
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 MOBILE_UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 12; Pixel) AppleWebKit/537.36"}
@@ -541,7 +541,7 @@ def _slice_fresh(snaps, asof):
     """按 asof 截断 → (sliced, last_date, fresh)。
 
     ★ 2026-09-13 严重事故修复：
-    旧口径只做 `date <= asof` 截断、**从不校验末日**。`data/_etf_top5_hist.json`
+    旧口径只做 `date <= asof` 截断、**从不校验末日**。`data/etf_top5_hist.json`
     冻结在 2026-09-04（`build_top5_hist` 只补「缺失 code」，从不刷新「已存在但
     陈旧」的 code），而回放/复盘把 09-04 的切片当成「2026-09-11 收盘K线口径」
     推送 —— 09-04 是普涨日，于是茅台(600519)/五粮液(000858)/洋河(002304)/
@@ -1040,7 +1040,7 @@ def build_top5_hist(refresh_missing=True, print_log=None):
     log = print_log or print
     hold = load_holdings()
     if not hold:
-        log("[top5hist] 无 _etf_holdings.json，先运行 python etf_holdings.py")
+        log("[top5hist] 无 etf_holdings.json，先运行 python etf_holdings.py")
         return {}
     need = {}
     for f in hold.get("funds") or []:
@@ -1102,7 +1102,7 @@ def screen_picks_asof(asof, hist=None, industry_only=True, dag_codes=None):
     返回 {fcode: {"name","theme","picks":[dict]}}；picks 按距60日高优先深伏排序。
     每个 pick 含 _screen_meta 明细字段(SAR方向/绿转红/企稳note/MACD/OBV/均线等)，
     dag_codes 传当日主线DAG命中代码集合时附加 dag_hit。
-    hist: {code:{"name","snaps"}}（全史）；缺省用 data/_etf_top5_hist.json。"""
+    hist: {code:{"name","snaps"}}（全史）；缺省用 data/etf_top5_hist.json。"""
     hist = hist or (load_top5_hist().get("codes") or {})
     dag_codes = dag_codes or set()
     hold = load_holdings()
@@ -1471,7 +1471,7 @@ def fresh_up_lines(etf_flow=None, dag_codes=None, max_rows=6, themes=None, ttl=9
     col = _lowbuy_collect(th, etf_flow, dag_codes)
     if col is None:
         return []
-    seq, groups, _stats, _rejected = col
+    seq, groups, stats_archive, _rejected = col
     fresh = [(sc, gi, pk) for sc, gi, pk in seq if pk.get("fresh_up")]
     if not fresh:
         return []
@@ -1604,7 +1604,7 @@ def fresh_up_picks(etf_flow=None, dag_codes=None, max_rows=6, themes=None, ttl=9
     col = _lowbuy_collect(th, etf_flow, dag_codes)
     if col is None:
         return []
-    seq, groups, _stats, _rejected = col
+    seq, groups, stats_archive, _rejected = col
     fresh = [(sc, gi, pk) for sc, gi, pk in seq if pk.get("fresh_up")]
     fresh.sort(key=lambda r: -r[0])
     picks, seen = [], set()
@@ -1774,7 +1774,7 @@ def low_buy_picks(hot_themes, etf_flow=None, dag_codes=None, max_rows=5):
     col = _lowbuy_collect(hot_themes, etf_flow, dag_codes)
     if col is None:
         return []
-    seq, groups, _stats, rejected = col
+    seq, groups, stats_archive, rejected = col
     keep, fresh_extra, _pending = _lowbuy_split(seq, max_rows, rejected)
     single = len(groups) <= 1
 
@@ -1800,7 +1800,7 @@ def etf_tag_map(ttl=1800, max_names=2):
     都能一眼看出「这票是被哪只核心 ETF 的重仓带出来的」，便于横向判断 ETF 主线归属。
     2026-09-16：输出从简称（'风电'）改为 '编码+简称'（'516180风电'）——用户要求
     写具体 ETF 编码，能直接看出被哪只 ETF 选中。
-    数据源 data/_etf_holdings.json（季报级低频），进程内 ttl 缓存；未被覆盖的代码不在
+    数据源 data/etf_holdings.json（季报级低频），进程内 ttl 缓存；未被覆盖的代码不在
     返回字典里（调用方按 "" 降级为 —）。
     """
     global _TAG_MAP_CACHE

@@ -8,12 +8,12 @@
   3. **短线只用近 N 天热门**：池里每条带 first_seen / last_seen / hit_days，
      按 last_seen 过滤近 N 天；全池永不参与短线扫描。
   4. **中线 / 长线仍从 kline_store + 基金获取**，本模块完全不碰。
-  5. **映射到 _small_pool.json**：热门代码拿到池里后，回查 small_pool 补
+  5. **映射到 small_pool.json**：热门代码拿到池里后，回查 small_pool 补
      industry / mv_total_yi / price / board（small_pool 只有元数据，**没有 K 线**），
      K 线再由 _dynamic_kline / _expand_kstore 按需拉取。
 
 三个源的定义（只此三源）：
-  · 龙头 = candidate_universe.leaders 各板块成分 + _auction_leaders 当日/近日竞价龙头
+  · 龙头 = candidate_universe.leaders 各板块成分 + auction_leaders 当日/近日竞价龙头
   · 行业 = candidate_universe.etf_top10 各主题 ETF 重仓成分（板块名即行业）
   · 概念 = _sector_flow_strength 的 top/ambush 板块名 + _daily_intel 的 boards，
            板块名映射到成分（来源：_hot_sector_pool.stocks[].sectors 反查 +
@@ -42,12 +42,12 @@ _ROOT = os.path.normpath(os.path.join(_HERE, ".."))
 DATA = os.path.join(_ROOT, "data")
 
 POOL = os.path.join(DATA, "picks", "hot_stock_pool.json")
-SMALL_POOL = os.path.join(DATA, "picks", "_small_pool.json")
+SMALL_POOL = os.path.join(DATA, "picks", "small_pool.json")
 CANDIDATE = os.path.join(DATA, "picks", "candidate_universe.json")
-AUCTION_DIR = os.path.join(DATA, "_auction_leaders")
+AUCTION_DIR = os.path.join(DATA, "auction_leaders")
 SECTOR_STRENGTH = os.path.join(DATA, "sector_flow_strength.json")
 DAILY_INTEL = os.path.join(DATA, "daily_intel.json")
-HOT_SECTOR = os.path.join(DATA, "picks", "_hot_sector_pool.json")
+HOT_SECTOR = os.path.join(DATA, "picks", "hot_sector_pool.json")
 
 A_RE = re.compile(r"^(sh|sz)\d{6}$")
 
@@ -96,7 +96,7 @@ def save_pool(stocks):
 def _small_pool_map():
     """热门代码 → 中小市值元数据（industry/mv/price/board）。
 
-    ⚠️ 2026-11-11 修断路：`data/picks/_small_pool.json` 是清理后的 800 只「池外待补清单」
+    ⚠️ 2026-11-11 修断路：`data/picks/small_pool.json` 是清理后的 800 只「池外待补清单」
     （生成时剔除了已在 kline_store 的票），而近 N 天热门 99/101 只在主库里 →
     直接拿它做映射会全部落空。故映射层改为**只按市值的全集**：
       ① 全市场快照 `market_snapshot.json` 里 20~120 亿且非 ST 的票（主来源）

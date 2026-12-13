@@ -2,8 +2,8 @@
 
 组成：
   1) leaders    : PC 权威产业主线龙头（usecase_pipeline._leader_mainline_configs，20 板块×3）
-  2) midcap     : 中等市值池（data/picks/_small_pool.json，20~120 亿、≤40 元，剔除核心池）
-  3) etf_top10  : ETF 每板块(主题) top10 重仓（data/_etf_holdings.json）
+  2) midcap     : 中等市值池（data/picks/small_pool.json，20~120 亿、≤40 元，剔除核心池）
+  3) etf_top10  : ETF 每板块(主题) top10 重仓（data/etf_holdings.json）
 
 输出 data/picks/candidate_universe.json，复制到 APK assets/data/ 后由 CandidatePool/LeaderStockPool 加载。
 APK 端会限量并入（核心+ETF 优先，中市值截断），整机扫描规模可控。
@@ -37,13 +37,13 @@ def main():
     n_lead = sum(len(x['codes']) for x in leaders)
 
     # 2) 中市值
-    mp = json.load(open(os.path.join(ROOT, 'data', 'picks', '_small_pool.json'), encoding='utf-8'))['pool']
+    mp = json.load(open(os.path.join(ROOT, 'data', 'picks', 'small_pool.json'), encoding='utf-8'))['pool']
     midcap = [x['secid'] for x in mp]
     lead_set = set(c for x in leaders for c in x['codes'])
     midcap = [c for c in midcap if c not in lead_set]
 
     # 3) ETF 每板块 top10
-    eh = json.load(open(os.path.join(ROOT, 'data', '_etf_holdings.json'), encoding='utf-8'))['funds']
+    eh = json.load(open(os.path.join(ROOT, 'data', 'etf_holdings.json'), encoding='utf-8'))['funds']
     theme_scores = defaultdict(list)
     for f in eh:
         theme = f.get('theme') or f.get('name')
@@ -77,7 +77,7 @@ def main():
                 out_c.append(str(c))
         return out_c
 
-    watch = _codes_from('_watch_pool.json', 'items')
+    watch = _codes_from('watch_pool.json', 'items')
     holding = _codes_from('holdings.json', 'holdings')
 
     def _norm(c):

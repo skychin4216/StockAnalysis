@@ -6,7 +6,7 @@
 > exe 端模块地图见 [skills/autoquant/README.md](autoquant/README.md)；双端 mermaid 拓扑见 [docs/architecture/双端总览.md](../docs/architecture/双端总览.md)。
 > 修改 exe 端文件要在 `AutoQuant/.git` 单独 commit；主仓管理 `smalltools/`（对照参考层）与 `app/src/main/assets/usecases/`（XML DAG 主线事实源）。
 >
-> ⚡ **选股架构主线（2026-09-07 定，勿再混淆）**：**XML DAG = 选股主线**——事实源 = `app/src/main/assets/usecases/*.xml`（usecase + 各周期/环境 pipeline XML，单一事实源）；APK(Kotlin UseCaseLoader) 与 Python 引擎（同目录 `usecase_pipeline.py`，exe/smalltools 经 sys.path 指向该目录 import）读**同一份 XML**；exe 当日选股 = `AutoQuant/usecase_screen.py`。**smalltools/ 旧选股引擎（backtest_guangmo 粘合链等）与 backtest_params.json 链 = 对照参考，非主线**；三状态回溯自拟合生产工具 = `AutoQuant/_self_fit_pipeline.py`（震荡/熊市 strict 写回 XML pipeline、牛市 tf 写回 backtest_params.json `trend_follow`）。
+> ⚡ **选股架构主线（2026-09-07 定，勿再混淆）**：**XML DAG = 选股主线**——事实源 = `app/src/main/assets/usecases/*.xml`（usecase + 各周期/环境 pipeline XML，单一事实源）；APK(Kotlin UseCaseLoader) 与 Python 引擎（同目录 `usecase_pipeline.py`，exe/smalltools 经 sys.path 指向该目录 import）读**同一份 XML**；exe 当日选股 = `AutoQuant/usecase_screen.py`。**smalltools/ 旧选股引擎（backtest_guangmo 粘合链等）与 backtest_params.json 链 = 对照参考，非主线**；三状态回溯自拟合生产工具 = `AutoQuant/self_fit_pipeline.py`（震荡/熊市 strict 写回 XML pipeline、牛市 tf 写回 backtest_params.json `trend_follow`）。
 
 > ⚡ **全局约定**：任务执行中遇到网络问题必须自动重试（见 [NETWORK_RETRY.md](NETWORK_RETRY.md)）——行情/新闻/研报/F10/数据中心/COS/微信推送等所有外部请求，失败默认重试 3 次（指数退避）+ 多源回退，重试后仍失败才报告。
 

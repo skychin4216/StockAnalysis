@@ -20,7 +20,7 @@
 ## 落盘
 - `data/stats/auction_leader_bt.json`          分桶统计
 - `data/stats/auction_leader_reference.json`  推荐阈值/权重（生产 `_auction_leader.reference()` 读它）
-- `data/_auction_leaders/leaders_history.jsonl` 历史每日 Top3 + 前向收益（后续选股/复盘参考）
+- `data/auction_leaders/leaders_history.jsonl` 历史每日 Top3 + 前向收益（后续选股/复盘参考）
 
 用法：
     python smalltools/bt/pattern/auction_leader_bt.py
@@ -52,7 +52,7 @@ from dragon import dragon_head as D # noqa: E402
 DATA = os.path.join(ROOT, "data")
 BT_JSON = os.path.join(DATA, "stats", "auction_leader_bt.json")
 REF_JSON = os.path.join(DATA, "stats", "auction_leader_reference.json")
-HIST_JSONL = os.path.join(DATA, "_auction_leaders", "leaders_history.jsonl")
+HIST_JSONL = os.path.join(DATA, "auction_leaders", "leaders_history.jsonl")
 
 
 def stat(vals) -> dict:

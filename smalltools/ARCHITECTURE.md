@@ -144,9 +144,9 @@ daemon/daemon_ctl.py  （状态机：start/stop/restart/status/logs/send）
 | 全历史 K 线 | `data/kline_store.json` | 唯一行情事实源，`kline/kline_store.py` 读写 |
 | 行情 Room 库 | `data/market_data.db` | APK 端导入用 |
 | 推送包 | `data/push_latest.json` | PC 主算 → APK 消费 |
-| 选股台账 | `data/selection_records/` | `_pick_ledger.jsonl` 等 |
+| 选股台账 | `data/selection_records/` | `pick_ledger.jsonl` 等 |
 | 统计结论 | `data/stats/*.json` | 与 `docs/量化统计与算法手册.md` 一一对应 |
-| 运行期记录 | `smalltools/_records/` | 推送/扫描中间产物，可清 |
+| 运行期记录 | `smalltools/records/` | 推送/扫描中间产物，可清 |
 | 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 | 临时脚本 / 测试输出 | 仓库根 `tmp/`、`output/` | 不允许再落 smalltools 下 |
 | 快照缓存 | `data/`（仓库根） | `_etf_cache.json` 等中间缓存，与业务数据同目录，统一由 `ingest/data_root.py` 解析 |
@@ -179,7 +179,7 @@ daemon/daemon_ctl.py  （状态机：start/stop/restart/status/logs/send）
 |---|---|---|
 | `NameError: name 'os' is not defined` | 头部只 `import os as _os` 却直接写 `os.path` | 统一写成 `import os, sys` + 引导块 |
 | `SyntaxError: from __future__ imports must occur at the beginning` | 引导块插到了 `from __future__` 之前 | 引导块放 docstring / future / os,sys 之后 |
-| `_records/` 或 `data/` 指到子目录里 | 用了 `os.path.dirname(__file__)`（下沉一层） | 改用 `TOOLS` / `ROOT` |
+| `records/` 或 `data/` 指到子目录里 | 用了 `os.path.dirname(__file__)`（下沉一层） | 改用 `TOOLS` / `ROOT` |
 | `'select' is not a package` | 目录名撞标准库 `select` | 组名避开标准库（已改 `screen/`） |
 | exe 报 `ModuleNotFoundError` | hiddenimports 还是裸名 | 改成 `kline.kline_store` 这种包限定名 |
 | 守护日志「t_trade modules register skipped」 | import 顺序成环 | 先 import `usecase_pipeline`，或按注释把仓库根加入 `sys.path` |

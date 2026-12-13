@@ -12,7 +12,7 @@
     python review_tools.py fedhike [--push]            # 美联储加息影响表
     python review_tools.py ambush [--universe etf]     # 埋伏扫描：ETF全景(默认)/热门板块
 
-数据：picks = _records/_pick_ledger.jsonl；行情 = data/kline_store.json +
+数据：picks = records/pick_ledger.jsonl；行情 = data/kline_store.json +
 新浪日K兜底合并（_Bars 新鲜度检查）；PE静/PB/换手/量比 = _sector_quote（腾讯）；
 营收/净利/ROE = 东财 em_perf_map（当日缓存）；主力成本 = _chip_dist 移动筹码。
 表格 PNG 落 data/review_tables/（涨红 #C62828 / 跌绿 #1B7A3D）。
@@ -32,7 +32,7 @@ import requests
 
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
-LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 HOLDINGS = os.path.join(DATA, "holdings.json")
 
 sys.path.insert(0, HERE)
@@ -493,7 +493,7 @@ def _pct_color(val):
 def cmd_pick(days=6, push=False):
     """近 N 日选股复盘：每日 T+1/T+3 胜率/均收益/超额 vs 上证 + 高PE/亏损占比。"""
     if not os.path.isfile(LEDGER):
-        return {"ok": False, "error": "无推送台账 _pick_ledger.jsonl"}
+        return {"ok": False, "error": "无推送台账 pick_ledger.jsonl"}
     recs = []
     with open(LEDGER, encoding="utf-8") as f:
         for line in f:
@@ -762,7 +762,7 @@ def cmd_holdings(push=False):
         hs = json.load(f)
     _LP = {}
     try:
-        with open(os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl"), encoding="utf-8") as _lf:
+        with open(os.path.join(HERE, "..", "data", "selection_records", "engine_live", "pick_ledger.jsonl"), encoding="utf-8") as _lf:
             for _line in _lf:
                 _line = _line.strip()
                 if not _line: continue

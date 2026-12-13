@@ -23,13 +23,13 @@ sys.path.insert(0, ROOT)
 
 # 注意：data/picks 下保留历史下划线命名（根目录那批已去前缀，picks 目录未动）
 CAND_FILES = [
-    os.path.join(ROOT, 'data', 'picks', '_ambush_top5.json'),
-    os.path.join(ROOT, 'data', 'picks', '_ambush_live_picks.json'),
-    os.path.join(ROOT, 'data', 'picks', '_resonance_ambush.json'),
+    os.path.join(ROOT, 'data', 'picks', 'ambush_top5.json'),
+    os.path.join(ROOT, 'data', 'picks', 'ambush_live_picks.json'),
+    os.path.join(ROOT, 'data', 'picks', 'resonance_ambush.json'),
     os.path.join(ROOT, 'data', 'picks', '_dip_universe_cache.json'),
-    os.path.join(ROOT, 'data', 'picks', '_dividend_selection.json'),
-    os.path.join(ROOT, 'data', 'picks', '_etf_ds_picks.json'),
-    os.path.join(ROOT, 'data', 'picks', '_etf_live_picks.json'),
+    os.path.join(ROOT, 'data', 'picks', 'dividend_selection.json'),
+    os.path.join(ROOT, 'data', 'picks', 'etf_ds_picks.json'),
+    os.path.join(ROOT, 'data', 'picks', 'etf_live_picks.json'),
 ]
 
 

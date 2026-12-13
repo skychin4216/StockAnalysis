@@ -283,7 +283,7 @@ object PositionAdvice {
     )
 
     /**
-     * §66 算法级 A/B 实测（`smalltools/_algo_ab_bt.py`，`data/_stats/algo_ab_bt.json`）——
+     * §66 算法级 A/B 实测（`smalltools/_algo_ab_bt.py`，`data/stats_archive/algo_ab_bt.json`）——
      * 717 只 × 2018 起 × 每 3 日采样，5 日前向，扣 0.16% 双边成本。
      * 值为**本金收益率 mean%**，与 PC `_strategy_router.EXPECT` 逐格一致，改一处必须改两处。
      */

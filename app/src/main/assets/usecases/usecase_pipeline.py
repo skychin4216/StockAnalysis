@@ -571,7 +571,7 @@ def _limit_stats_node(ctx, node, inputs):
     """涨停/跌停密度 + 变盘信号（2026-09-28 新增）：运行期从 ctx.cache 算 asof 当日密度。
 
     写入 ctx.market['limit_stats'] 与 stage 'n_limit_stats'，所有下游节点 / usecase 可读。
-    不依赖 _limit_stats.json；limitStats=false 可关闭主动选股参与。
+    不依赖 limit_stats.json；limitStats=false 可关闭主动选股参与。
     """
     sig = _st("stats.limit_stats").signal_from_cache(ctx.cache, ctx.asof)
     if sig:
@@ -650,9 +650,9 @@ def _index_deviation(ctx, node, inputs):
     tech_idx = [c.strip() for c in
                 (cfg.get("tech") or "sh000688,sz399006,sh000300").split(",") if c.strip()]
     cache = ctx.cache or {}
-    # 数据源优先级：① data/_index_market.json（四指数在线缓存，与「大盘4指数图」同源，
+    # 数据源优先级：① data/index_market.json（四指数在线缓存，与「大盘4指数图」同源，
     #   含 sh000300 沪深300）② ctx.cache（kline_store）——kline_store 无 sh000300，
-    #   故必须走 ① 才能凑齐四指数（2026-09-29：沪深300 已在 _index_market.json，无需补库）。
+    #   故必须走 ① 才能凑齐四指数（2026-09-29：沪深300 已在 index_market.json，无需补库）。
     imc_cache = {}
     try:
         from market import index_market_chart as _imc 
@@ -997,7 +997,7 @@ def _sector_boost(ctx, node, inputs):
         _hp = str((getattr(getattr(ctx,"node",None),"config",{}) or {}).get("holdingPeriod") or "").upper()
         if _en or _hp == "SHORT":
             import json as _j, wave_decay as _WD
-            _wp = _os.path.join(HERE, "..", "..", "..", "..", "data", "_stats", "wave_history_stats.json")
+            _wp = _os.path.join(HERE, "..", "..", "..", "..", "data", "stats_archive", "wave_history_stats.json")
             _sc = {}
             try:
                 for _r in (_j.load(open(_wp, encoding="utf-8")).get("top") or []):
@@ -2528,11 +2528,11 @@ def _seasonality_boost(ctx, node, inputs):
 
 # ── ② 龙头股跟踪（与 APK LeaderTracker 同分 / LeaderTrackNode 同序）──
 def _leader_mainline_configs():
-    """产业主线板块 → 龙头 secid 列表（PC 侧 data/_industry_leader_map.json）。
+    """产业主线板块 → 龙头 secid 列表（PC 侧 data/industry_leader_map.json）。
 
     对齐 APK LeaderStockPool.getMainlineConfigs（cfg.name + subSectors[].stocks）。
     """
-    out, path = [], os.path.join(_REPO_ROOT, "data", "_industry_leader_map.json")
+    out, path = [], os.path.join(_REPO_ROOT, "data", "industry_leader_map.json")
     try:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
@@ -2571,7 +2571,7 @@ def _leader_track(ctx, node, inputs):
         for c in codes:
             sector_of.setdefault(c, tname)
     if not sector_of:
-        ctx.notes.append("[%s] 🐲 未找到产业主线板块映射（_industry_leader_map.json），跳过"
+        ctx.notes.append("[%s] 🐲 未找到产业主线板块映射（industry_leader_map.json），跳过"
                          % node.id)
         ctx.stage(node.id, pool)
         return pool
@@ -2875,7 +2875,7 @@ def _load_leader_map_raw():
     global _LEADER_RAW
     if _LEADER_RAW is None:
         try:
-            with open(os.path.join(_REPO_ROOT, "data", "_industry_leader_map.json"),
+            with open(os.path.join(_REPO_ROOT, "data", "industry_leader_map.json"),
                       encoding="utf-8") as f:
                 _LEADER_RAW = json.load(f) or {}
         except Exception:
@@ -3294,7 +3294,7 @@ def _smart_money_filter(ctx, node, inputs):
 #   实现：对上游 (cid, score) 列表命中风口标签者 +bonus 后重排，交 n_ai 裁切。
 #   中长线不接本节点 → 保持全量广选（即「优先备选池」，不偏向动量热点）。
 #   标签来源：① ctx.cache 内 20 日动量（无未来函数，可历史回测）；
-#            ② 可选 data/_dragon_head.json true_dragon（useFileEnrich=true，生产日更增强）。
+#            ② 可选 data/dragon_head.json true_dragon（useFileEnrich=true，生产日更增强）。
 #   开关：enabled(默认 on) / env LEADER_CONCEPT_BONUS=off（回测 A/B）/ bonus / topSectors /
 #        leaderPerSector / minSectorMom / useFileEnrich。
 # ──────────────────────────────────────────────────────────────────────────
@@ -3349,7 +3349,7 @@ def _leader_concept_tags(ctx, node):
     # 可选文件增强（生产日更；回测关闭避免未来函数）
     if str(cfg.get("useFileEnrich", "false")).lower() in ("1", "true", "yes", "on"):
         try:
-            p = os.path.join(os.getcwd(), "data", "_dragon_head.json")
+            p = os.path.join(os.getcwd(), "data", "dragon_head.json")
             if os.path.exists(p):
                 dh = json.load(open(p, encoding="utf-8")) or {}
                 for row in (dh.get("true_dragon") or []):
@@ -3387,12 +3387,12 @@ def _leader_concept_boost(ctx, node, inputs):
     bonus = float(cfg.get("bonus", 8) or 8)
     tags = _leader_concept_tags(ctx, node)
     # 2026-11-16 用户口径：短线优先「当天 9:30 就封板」的龙头板块。
-    # 数据源 smalltools/data/open_lock_leader.py → data/_open_lock_leader.json（当日有效），
+    # 数据源 smalltools/data/open_lock_leader.py → data/open_lock_leader.json（当日有效），
     # 命中「真龙头板块」的成员直接进 tags（软优先，不改硬规则/不硬剔）。
     if str(os.environ.get("OPEN_LOCK_BOOST", "on")).lower() != "off":
         try:
             import json as _json2
-            _p = os.path.join(_REPO_ROOT, "data", "_open_lock_leader.json")
+            _p = os.path.join(_REPO_ROOT, "data", "open_lock_leader.json")
             with open(_p, encoding="utf-8") as _f:
                 _ol = _json2.load(_f)
             if str(_ol.get("date") or "") == time.strftime("%Y%m%d"):
@@ -4735,7 +4735,7 @@ def _generate_orders(ctx, node, inputs):
             ctx.notes.append("[%s] regime闸门不可用（按原配置执行）：%s" % (node.id, e))
     # 2026-11-07 选股质量闸门（样本外正向规则落地，用户授权「有正向立即落盘」）。
     #   low_pe: train alpha +2.60% / valid +2.87%、合格率 65.5%（docs §51.2）。
-    #   只乘系数改排序、不删票；PE 缺失不罚。开关在 data/_pick_quality_gate.json，
+    #   只乘系数改排序、不删票；PE 缺失不罚。开关在 data/pick_quality_gate.json，
     #   env QUALITY_GATE=off/report/coef 可覆盖。当前只挂 PC 主算钩子（§3.2：PC 主算优先）；
     #   APK 本地兜底尚未镜像该系数闸门（历史遗留，非「APK 不该算」）。
     try:
@@ -4804,7 +4804,7 @@ def _generate_orders(ctx, node, inputs):
     #     扫描日的 gap ≠ 买入日的 gap（用它会变相引入未来函数）；只有「**当日盘中即买**」
     #     （盘中轮次 10 分钟一轮）时两者才是同一个 gap。
     #   → 故 XML 默认 auctionGap=report（只标注不改分）；确认改走盘中即买口径后再切 on。
-    #     次日开盘买的场景应由执行层在 09:25 后用 `_auction.gap_decision()` 判定，不在 DAG 里做。
+    #     次日开盘买的场景应由执行层在 09:25 后用 `auction.gap_decision()` 判定，不在 DAG 里做。
     _ag = str(node.config.get("auctionGap", "report")).lower()
     if _ag in ("on", "report"):
         try:
@@ -5013,7 +5013,7 @@ def _generate_orders(ctx, node, inputs):
                              % (node.id, name, cid, _excluded(name)))
             continue
         # 2026-10-31 用户需求：「有定增计划就直接拦截，后续可扩展」——
-        # 做成通用事件闸（定增/减持/问询/立案…），数据源 data/_placement_plan.json。
+        # 做成通用事件闸（定增/减持/问询/立案…），数据源 data/placement_plan.json。
         # 放在 ST 剔除之后、三重拦截之前：全部 usecase（三周期/ETF/资金流）一处生效。
         try:
             from screen import placement_gate as _PG 
@@ -5527,7 +5527,7 @@ def _news_context(ctx, node, inputs):
     用户原话：「虽然是累积到缓存，你在盘中选股时候也需要参考（usecase 都有参考
     新闻因子等，把这些信息整理后分析）」。
 
-    数据：`smalltools/_records/_news_accum_YYYYMMDD.jsonl`（`_market_scan` 盘中写入，
+    数据：`smalltools/records/_news_accum_YYYYMMDD.jsonl`（`_market_scan` 盘中写入，
           普通快讯；重大快讯不落此处，已即时推）
     出参：{day, n, keywords:[{kw,n,sample}], hotSectors[], sentiment:{pos,neg}}
     下游可用：`ctx.get("n_news")` 读 keywords/hotSectors 做选股加分或过滤，
@@ -5657,7 +5657,7 @@ def _etf_flow_leader(ctx, node, inputs):
     try:
         import os as _os
         from news import daily_intel as _di 
-        # _di.LEDGER = data/selection_records/engine_live/_pick_ledger.jsonl → 上溯到项目根 data/
+        # _di.LEDGER = data/selection_records/engine_live/pick_ledger.jsonl → 上溯到项目根 data/
         _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_di.LEDGER)))
         with open(_os.path.join(_root, "data", "board_index.json"),
                   encoding="utf-8") as _f:
@@ -6973,7 +6973,7 @@ def _etf_exit_policy(ctx, node, inputs):
             if sec:
                 ambush_sectors.add(sec)
 
-    # ── ETF code → 重仓代码（data/_etf_holdings.json）──
+    # ── ETF code → 重仓代码（data/etf_holdings.json）──
     etf_holds = {}
     d = _etf_holdings_data()
     if d:
@@ -7109,7 +7109,7 @@ def _dip_stock_signal(ctx, node, inputs):
     hot_mode = cfg.get("hotMode", "momentum")
     hot_sectors = cfg.get("hotSectorNodes", "") or ""
     # 2026-10-14 扫描池：all=全池；hot=只扫「ETF持仓 ∪ 近一年热门板块」池
-    # （data/_hot_sector_pool.json，见 smalltools/data/hot_sector_pool.py）。
+    # （data/hot_sector_pool.json，见 smalltools/data/hot_sector_pool.py）。
     # 目的：既不错过东山精密这类"无ETF持有的热门板块超跌票"，又不扩到全市场增加负担。
     scan_pool = cfg.get("scanPool", "all")
     hot_pool = None
@@ -7637,10 +7637,10 @@ def _amb_eval_stock(code, name, sector, snaps, i, p):
 def _etf_ambush_scan(ctx, node, p, cfg, cache, top_sectors, scan_cap, top_n, lookback):
     """universe=etf：全部行业/主题 ETF 前五重仓 → 埋伏信号扫描（2026-09-17）。
 
-    候选池与 etf_industry_scan 同源（data/_etf_holdings.json，剔除宽基/科创板可选）；
+    候选池与 etf_industry_scan 同源（data/etf_holdings.json，剔除宽基/科创板可选）；
     主题动量 = 成分股近 10/20/5 日均值收益加权（与 hot_sector 模式同一公式），
     前 topSectors 个主题的成分股享受热度加分，但**扫描范围 = 全部主题的全部候选**。
-    行情取数：ctx.cache → data/_etf_top5_hist.json 兜底（_etf_snaps_for）。
+    行情取数：ctx.cache → data/etf_top5_hist.json 兜底（_etf_snaps_for）。
     """
     ind_only = _bool_cfg(cfg.get("industryOnly"), True)
     base_themes = set(x.strip() for x in str(cfg.get("baseThemes", "宽基")).split(",")
@@ -7650,7 +7650,7 @@ def _etf_ambush_scan(ctx, node, p, cfg, cache, top_sectors, scan_cap, top_n, loo
 
     d = _etf_holdings_data()
     if not d:
-        ctx.notes.append("[%s] ⚠️ 缺 data/_etf_holdings.json（ETF 全景埋伏数据资产），"
+        ctx.notes.append("[%s] ⚠️ 缺 data/etf_holdings.json（ETF 全景埋伏数据资产），"
                          "请先跑 smalltools/screen/etf_holdings.py update" % node.id)
         return {"as_of": "", "rows": [], "scanned": 0, "hotSectors": []}
 
@@ -8166,7 +8166,7 @@ def _sector_ambush_signal(ctx, node, inputs):
     """「2~3连阳 + 多头趋势 + 主力埋伏」扫描（universe=hot_sector|etf|cyclical，2026-09-17）。
 
     hot_sector（默认）：hot_sector_config 板块热度 Top5 → 成分股；
-    etf：全部行业/主题 ETF 前五重仓股（data/_etf_holdings.json，与 etf_industry_scan
+    etf：全部行业/主题 ETF 前五重仓股（data/etf_holdings.json，与 etf_industry_scan
     同源），主题动量排序取前 topSectors 个给加分，但**扫描范围 = 全部主题**。
     """
     cfg = node.config
@@ -8344,13 +8344,13 @@ def _sector_ambush_cyclical(ctx, node, inputs):
 #    §2 日线底仓 base_buy = RS绿转红 & DIF>DEA & OBV>OBV_MA20 & RSI6∈[30,55]
 #              & drawdown∈[0.4,0.6]
 #    §3 做T t_buy/t_sell = RSI6≤30/≥70 且 MACD 柱收窄/扩张
-#  数据资产：data/_etf_holdings.json（ETF→前五重仓矩阵，APK 内置同名资产）
-#           ctx.cache / data/_etf_top5_hist.json（个股日K）
+#  数据资产：data/etf_holdings.json（ETF→前五重仓矩阵，APK 内置同名资产）
+#           ctx.cache / data/etf_top5_hist.json（个股日K）
 #           ctx.cache ETF 日K + sh000300（纯 ETF 筛选的基准）
 # ══════════════════════════════════════════════════════════════════════════
 
-_ETF_HOLDINGS_FILE = os.path.join(_REPO_ROOT, "data", "_etf_holdings.json")
-_ETF_TOP5_HIST_FILE = os.path.join(_REPO_ROOT, "data", "_etf_top5_hist.json")
+_ETF_HOLDINGS_FILE = os.path.join(_REPO_ROOT, "data", "etf_holdings.json")
+_ETF_TOP5_HIST_FILE = os.path.join(_REPO_ROOT, "data", "etf_top5_hist.json")
 _ETF_HOLD_MEM = {"key": None, "data": None}
 _ETF_TOP5_MEM = {"key": None, "data": None}
 
@@ -8380,12 +8380,12 @@ def _load_json_lazy(path, mem):
 
 
 def _etf_holdings_data():
-    """ETF→前五重仓矩阵（data/_etf_holdings.json）。缺失返回 None。"""
+    """ETF→前五重仓矩阵（data/etf_holdings.json）。缺失返回 None。"""
     return _load_json_lazy(_ETF_HOLDINGS_FILE, _ETF_HOLD_MEM)
 
 
 def _etf_top5_hist():
-    """行业ETF前五重仓个股的全史日K（data/_etf_top5_hist.json），仅作行情兜底。"""
+    """行业ETF前五重仓个股的全史日K（data/etf_top5_hist.json），仅作行情兜底。"""
     return _load_json_lazy(_ETF_TOP5_HIST_FILE, _ETF_TOP5_MEM)
 
 
@@ -8410,7 +8410,7 @@ def _upstream_rows(inputs, preferred=()):
 
 
 def _etf_hist_snaps(code6):
-    """从 data/_etf_top5_hist.json 取某只个股的全史日K（兜底行情源）。"""
+    """从 data/etf_top5_hist.json 取某只个股的全史日K（兜底行情源）。"""
     h = _etf_top5_hist() or {}
     codes = h.get("codes") or {}
     v = codes.get(code6) or codes.get(_etf_prefixed(code6))
@@ -8418,7 +8418,7 @@ def _etf_hist_snaps(code6):
 
 
 def _etf_snaps_for(cache, code6, min_bars=25):
-    """个股行情：ctx.cache 优先 → _etf_top5_hist.json 兜底；不足 min_bars 返回 []。"""
+    """个股行情：ctx.cache 优先 → etf_top5_hist.json 兜底；不足 min_bars 返回 []。"""
     ent = (cache or {}).get(_etf_prefixed(code6)) or (cache or {}).get(code6) or {}
     snaps = ent.get("snaps") or []
     if len(snaps) < min_bars:
@@ -8761,15 +8761,15 @@ def _etf_pick_score(closes, opens, highs, lows, vols, pos60):
 
 # ══════════════════════════════════════════════════════════════════════════
 # 机构持续加仓（2026-09-12 新增；规则出处《机构持续加仓自动选股池.txt》）
-#   数据资产：data/_inst_holdings.json（每周由 smalltools/screen/inst_holdings.py --update-pool 刷新）
-#             data/_inst_pool.json（推送时由 smalltools/publish_candidates.py 写出的选股池清单）
+#   数据资产：data/inst_holdings.json（每周由 smalltools/screen/inst_holdings.py --update-pool 刷新）
+#             data/inst_pool.json（推送时由 smalltools/publish_candidates.py 写出的选股池清单）
 #   链：inst_pool_build（汇总选股池+实仓）→ inst_holding_judge（A/B/C）→ stop_loss_vote
 #   ★ 判定算法单一事实源 = smalltools/screen/inst_holdings.py；资产里已含 grade，双端只读不算，
 #     避免 Python 节点 / Kotlin 节点 / 推送表三处口径漂移。机构季报滞后 1-3 月，非实时信号。
 # ══════════════════════════════════════════════════════════════════════════
 
-_INST_HOLDINGS_FILE = os.path.join(_REPO_ROOT, "data", "_inst_holdings.json")
-_INST_POOL_FILE = os.path.join(_REPO_ROOT, "data", "picks", "_inst_pool.json")
+_INST_HOLDINGS_FILE = os.path.join(_REPO_ROOT, "data", "inst_holdings.json")
+_INST_POOL_FILE = os.path.join(_REPO_ROOT, "data", "picks", "inst_pool.json")
 _INST_HOLD_MEM = {"key": None, "data": None}
 _INST_POOL_MEM = {"key": None, "data": None}
 _INST_POOL_SRC = (("n_industry_scan", "ETF全行业扫描"), ("n_holdings_top5", "ETFtop5"),
@@ -8780,12 +8780,12 @@ _INST_GRADE_VERDICT = {"A": "机构真加仓·强趋势", "B": "机构温和参�
 
 
 def _inst_holdings_data():
-    """机构持仓判定快照（data/_inst_holdings.json）。缺失返回 None。"""
+    """机构持仓判定快照（data/inst_holdings.json）。缺失返回 None。"""
     return _load_json_lazy(_INST_HOLDINGS_FILE, _INST_HOLD_MEM)
 
 
 def _inst_pool_data():
-    """落盘选股池（data/_inst_pool.json，推送时写出）。缺失返回 None。"""
+    """落盘选股池（data/inst_pool.json，推送时写出）。缺失返回 None。"""
     return _load_json_lazy(_INST_POOL_FILE, _INST_POOL_MEM)
 
 
@@ -8813,7 +8813,7 @@ def _inst_pool_rows(ctx, cfg):
     """汇总「三大周期选股 + ETF全行业扫描 + ETF top5 + 实仓」全部股票（6 位码去重，from 合并）。
 
     来源优先级（可多来源叠加到同一行的 from）：
-      ① data/_inst_pool.json —— 推送时由 _publish_candidates 写出的当日真实选股池（最完整）；
+      ① data/inst_pool.json —— 推送时由 _publish_candidates 写出的当日真实选股池（最完整）；
       ② 本次会话已 stage 的各链输出（ETF 扫描 / top5 / ETF 信号 / 三周期打分链）；
       ③ real_holdings（实仓）。
     """
@@ -8842,7 +8842,7 @@ def _inst_pool_rows(ctx, cfg):
         _add(r.get("code"), r.get("name"), r.get("from") or "选股池", r.get("entry") or 0)
     # ①b PC 离线兜底（无推送落盘时，直接读 exe 侧当日产出的选股文件）——
     #     AutoQuant/data/dag_screen_latest.json（三周期 DAG 选股）+
-    #     data/_etf_ds_picks.json（ETF top5 选股）。文件不存在则静默跳过。
+    #     data/etf_ds_picks.json（ETF top5 选股）。文件不存在则静默跳过。
     try:
         _ds = _load_json_lazy(os.path.join(_REPO_ROOT, "AutoQuant", "data",
                                            "dag_screen_latest.json"),
@@ -8855,7 +8855,7 @@ def _inst_pool_rows(ctx, cfg):
     except Exception:  # noqa: BLE001
         pass
     try:
-        _ds = _load_json_lazy(os.path.join(_REPO_ROOT, "data", "picks", "_etf_ds_picks.json"),
+        _ds = _load_json_lazy(os.path.join(_REPO_ROOT, "data", "picks", "etf_ds_picks.json"),
                               _INST_POOL_MEM.setdefault("_ds5", {"key": None, "data": None}))
         for it in ((_ds or {}).get("picks") or []):
             if isinstance(it, dict):
@@ -8887,7 +8887,7 @@ def _inst_pool_rows(ctx, cfg):
 def _inst_pool_build_node(ctx, node, inputs):
     """选股池 + 实仓汇总（机构判定链入口）。
 
-    汇总口径见 `_inst_pool_rows`：data/_inst_pool.json（推送落盘）→ 本次会话各链 stage 输出
+    汇总口径见 `_inst_pool_rows`：data/inst_pool.json（推送落盘）→ 本次会话各链 stage 输出
     → real_holdings。按 6 位代码去重，`from` 记录命中来源（多来源用 + 连接）。
     config：includeHoldings=true、maxRows=200、embedBars=true、barsLimit=140。
     输出：{as_of, n, rows:[{code,name,from,entry,bars?}], source}
@@ -8919,7 +8919,7 @@ def _inst_pool_build_node(ctx, node, inputs):
 def _inst_holding_judge_node(ctx, node, inputs):
     """机构持仓判定（A 精选 / B 观察 / C 散户票）。
 
-    数据源：data/_inst_holdings.json（东财 RPT_MAIN_ORGHOLD 机构持股一览表 +
+    数据源：data/inst_holdings.json（东财 RPT_MAIN_ORGHOLD 机构持股一览表 +
       RPT_HOLDERNUMLATEST 股东户数；每周 smalltools/screen/inst_holdings.py --update-pool 刷新）。
     判定口径（与 smalltools/_inst_holdings.judge_series 完全一致，资产内已含 grade）：
       口径A 连续 ≥2 期持股比例环比增持 >0.5pp；口径B 全程净增持 >1pp；
@@ -8936,10 +8936,10 @@ def _inst_holding_judge_node(ctx, node, inputs):
     src = src if isinstance(src, dict) else {"rows": []}
     d = _inst_holdings_data()
     if not d or not d.get("stocks"):
-        ctx.notes.append("[%s] ✗ 缺 data/_inst_holdings.json（机构持仓数据资产）" % node.id)
+        ctx.notes.append("[%s] ✗ 缺 data/inst_holdings.json（机构持仓数据资产）" % node.id)
         out = dict(src)
         out.update({"available": False, "rows": src.get("rows") or [],
-                    "note": "缺 data/_inst_holdings.json；先跑 smalltools/screen/inst_holdings.py"})
+                    "note": "缺 data/inst_holdings.json；先跑 smalltools/screen/inst_holdings.py"})
         ctx.stage(node.id, out)
         return out
     stocks = d.get("stocks") or {}
@@ -8983,19 +8983,19 @@ def _inst_holding_judge_node(ctx, node, inputs):
 # 国家队 / 大基金持有进出（national_flow，2026-09-13 新增；同日 v2 扩直接持股通道）
 #   规则出处：E:\Android\work\dev\选股思路\国家队资金研究.md
 #             E:\Android\work\dev\选股思路\机构突破指南.md（§8 FundFlowAnalyzer）
-#   数据资产：data/_national_flow_hist.json（smalltools/national_flow.py --build）
+#   数据资产：data/national_flow_hist.json（smalltools/national_flow.py --build）
 #   三条通道 —— ①free 十大流通股东（季报）②lock 十大股东锁定部分（限售=定增锁定，季报）
 #             ③ann 股东增减持+定增获配公告（T+1）
 #   ★ 判定算法单一事实源 = smalltools/national_flow.py；资产内 snap 已含判定结果，
 #     Python 节点 / Kotlin 节点 / 推送表三处只读不算，避免口径漂移。
 # ══════════════════════════════════════════════════════════════════════════
 
-_NF_FILE = os.path.join(_REPO_ROOT, "data", "_national_flow_hist.json")
+_NF_FILE = os.path.join(_REPO_ROOT, "data", "national_flow_hist.json")
 _NF_MEM = {"key": None, "data": None}
 
 
 def _national_flow_data():
-    """国家队/大基金持有进出资产（data/_national_flow_hist.json）。缺失返回 None。"""
+    """国家队/大基金持有进出资产（data/national_flow_hist.json）。缺失返回 None。"""
     return _load_json_lazy(_NF_FILE, _NF_MEM)
 
 
@@ -9049,7 +9049,7 @@ def _national_flow_node(ctx, node, inputs):
     rows = [dict(r) for r in (src.get("rows") or [])]
     d = _national_flow_data()
     if not d or not d.get("snap"):
-        ctx.notes.append("[%s] ✗ 缺 data/_national_flow_hist.json（国家队/大基金数据资产）" % node.id)
+        ctx.notes.append("[%s] ✗ 缺 data/national_flow_hist.json（国家队/大基金数据资产）" % node.id)
         out = dict(src)
         out.update({"available": False, "rows": rows,
                     "note": "缺数据资产：先跑 smalltools/national_flow.py --build"})
@@ -9143,8 +9143,8 @@ def _national_flow_node(ctx, node, inputs):
 # 国家队（汇金）宽基 ETF 份额动向（national_etf_share，2026-09-13 新增）
 #   规则出处：E:\Android\work\dev\选股思路\国家队资金研究.md、
 #             机构突破指南.md（§8 FundFlowAnalyzer 流入/流出扫描）
-#   数据资产：data/_etf_share_signal.json（当日拐点信号，smalltools/_etf_share_flow.py）
-#             data/_etf_share_hist.json（逐只宽基 ETF 份额四象限 + 持有人结构）
+#   数据资产：data/etf_share_signal.json（当日拐点信号，smalltools/_etf_share_flow.py）
+#             data/etf_share_hist.json（逐只宽基 ETF 份额四象限 + 持有人结构）
 #   ★ 与 national_flow 的分工（互补，勿合并）：
 #     national_flow 读「十大流通股东」——**个股**级、季报滞后、汇金 2015 后披露稀少；
 #     national_etf_share 读「宽基 ETF 份额」——**市场/宽基**级、每日可观测；
@@ -9156,19 +9156,19 @@ def _national_flow_node(ctx, node, inputs):
 #   ★ 本节点是**市场级横幅**：只贴标签、不改上游顺序、不筛行。
 # ══════════════════════════════════════════════════════════════════════════
 
-_ETF_SHARE_SIGNAL_FILE = os.path.join(_REPO_ROOT, "data", "_etf_share_signal.json")
-_ETF_SHARE_HIST_FILE = os.path.join(_REPO_ROOT, "data", "_etf_share_hist.json")
+_ETF_SHARE_SIGNAL_FILE = os.path.join(_REPO_ROOT, "data", "etf_share_signal.json")
+_ETF_SHARE_HIST_FILE = os.path.join(_REPO_ROOT, "data", "etf_share_hist.json")
 _ETF_SHARE_SIGNAL_MEM = {"key": None, "data": None}
 _ETF_SHARE_HIST_MEM = {"key": None, "data": None}
 
 
 def _etf_share_signal():
-    """当日 ETF 份额拐点信号（data/_etf_share_signal.json）。缺失返回 None。"""
+    """当日 ETF 份额拐点信号（data/etf_share_signal.json）。缺失返回 None。"""
     return _load_json_lazy(_ETF_SHARE_SIGNAL_FILE, _ETF_SHARE_SIGNAL_MEM)
 
 
 def _etf_share_hist():
-    """宽基 ETF 份额历史 + 持有人（data/_etf_share_hist.json）。缺失返回 None。"""
+    """宽基 ETF 份额历史 + 持有人（data/etf_share_hist.json）。缺失返回 None。"""
     return _load_json_lazy(_ETF_SHARE_HIST_FILE, _ETF_SHARE_HIST_MEM)
 
 
@@ -9198,7 +9198,7 @@ def _national_etf_share_node(ctx, node, inputs):
     sig = _etf_share_signal()
     j = (sig or {}).get("judge") or {}
     if not sig or not j.get("lines"):
-        ctx.notes.append("[%s] ✗ 缺 data/_etf_share_signal.json（国家队ETF份额资产）" % node.id)
+        ctx.notes.append("[%s] ✗ 缺 data/etf_share_signal.json（国家队ETF份额资产）" % node.id)
         out = dict(src)
         out.update({"available": False,
                     "note": "缺数据资产：先跑 smalltools/_etf_share_flow.py（或 --snap）"})
@@ -9260,7 +9260,7 @@ def _national_etf_share_node(ctx, node, inputs):
 def _etf_holdings_rank_node(ctx, node, inputs):
     """ETF 持股 top5：被多只核心（行业/主题）ETF 前五重仓覆盖的个股排行。
 
-    输入：`data/_etf_holdings.json` 的 `stocks` 覆盖矩阵（排行本身无需行情）。
+    输入：`data/etf_holdings.json` 的 `stocks` 覆盖矩阵（排行本身无需行情）。
     config：topN=10、minCoverage=2、industryOnly=true、baseThemes=宽基、
       embedBars=true、barsLimit=140、minBars=60（内嵌行情供下游止损定价）、
       strategyText=""（发布口径文案）。
@@ -9274,9 +9274,9 @@ def _etf_holdings_rank_node(ctx, node, inputs):
     base_themes = set(x.strip() for x in str(cfg.get("baseThemes", "宽基")).split(",") if x.strip())
     d = _etf_holdings_data()
     if not d:
-        ctx.notes.append("[%s] ✗ 缺 data/_etf_holdings.json（ETF 持股 top5 数据资产）" % node.id)
+        ctx.notes.append("[%s] ✗ 缺 data/etf_holdings.json（ETF 持股 top5 数据资产）" % node.id)
         out = {"as_of": ctx.asof, "available": False, "rows": [],
-               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/screen/etf_holdings.py update"}
+               "note": "缺 data/etf_holdings.json：请先跑 smalltools/screen/etf_holdings.py update"}
         ctx.stage(node.id, out)
         return out
     funds = {}
@@ -9365,7 +9365,7 @@ def _control_identify_node(ctx, node, inputs):
 def _etf_industry_scan_node(ctx, node, inputs):
     """ETF 全行业扫描：行业/主题 ETF → 前五重仓 → 逐股低吸打分 → topN。
 
-    行情的取数顺序：ctx.cache[code].snaps → data/_etf_top5_hist.json 全史日K。
+    行情的取数顺序：ctx.cache[code].snaps → data/etf_top5_hist.json 全史日K。
     输出行内嵌 `bars`（近 barsLimit 根），供下游 `stop_loss_vote target=picks` 直接定价。
 
     config：topN=10、minScore=5.0、minBars=60、ddWin=60、industryOnly=true、
@@ -9395,9 +9395,9 @@ def _etf_industry_scan_node(ctx, node, inputs):
     bear_pause = bool(_bool_cfg(cfg.get("bearishPause"), True) and mkt == "BEARISH")
     d = _etf_holdings_data()
     if not d:
-        ctx.notes.append("[%s] ✗ 缺 data/_etf_holdings.json（ETF 全行业扫描数据资产）" % node.id)
+        ctx.notes.append("[%s] ✗ 缺 data/etf_holdings.json（ETF 全行业扫描数据资产）" % node.id)
         out = {"as_of": ctx.asof, "available": False, "rows": [],
-               "note": "缺 data/_etf_holdings.json：请先跑 smalltools/screen/etf_holdings.py update"}
+               "note": "缺 data/etf_holdings.json：请先跑 smalltools/screen/etf_holdings.py update"}
         ctx.stage(node.id, out)
         return out
 
@@ -10059,7 +10059,7 @@ def _register_dividend_watch():
     """高股息周期股埋伏（2026-10-27）：算法见 smalltools/dividend/dividend_watch.py。
 
     XML = usecases/dividend_watch_pipeline.xml（exe/PC 端跑 scan 打分；
-    APK 端 DividendWatchNode 读 PC 同步的 data/_dividend_watch.json 缓存展示，
+    APK 端 DividendWatchNode 读 PC 同步的 data/dividend_watch.json 缓存展示，
     两端共用同一份 usecase XML）。
     """
     try:
@@ -10421,7 +10421,7 @@ def _repo_root():
 
 
 def _news_items():
-    """本机新闻条目：`smalltools/_last_scan.json` + 非交易时段新闻池（5 分钟缓存）。
+    """本机新闻条目：`smalltools/last_scan.json` + 非交易时段新闻池（5 分钟缓存）。
 
     与做T链 `_t_trade_usecase._tt_news_items` 同源同口径；无数据时返回 []。
     """
@@ -10431,7 +10431,7 @@ def _news_items():
     items = []
     st = os.path.join(_repo_root(), "smalltools")
     try:
-        with open(os.path.join(st, "_last_scan.json"), encoding="utf-8") as f:
+        with open(os.path.join(st, "last_scan.json"), encoding="utf-8") as f:
             d = json.load(f)
         for k in ("news", "flash", "alerts", "headlines"):
             v = d.get(k)
@@ -10447,7 +10447,7 @@ def _news_items():
     except Exception:
         pass
     try:
-        p = os.path.join(st, "_records", "_offhour_news_pool.jsonl")
+        p = os.path.join(st, "records", "_offhour_news_pool.jsonl")
         if os.path.exists(p):
             with open(p, encoding="utf-8") as f:
                 for ln in f.read().splitlines()[-60:]:
@@ -11010,7 +11010,7 @@ DISTRIBUTION_RISK_REGISTERED = _register_distribution_risk()
 
 def _register_wave_boost():
     """2026-11-22 短线wave化：历史wave强票+未退潮 → 加分，让短线优先选wave票。
-    数据源 data/_stats/wave_history_stats.json + _wave_decay 退潮过滤。
+    数据源 data/stats_archive/wave_history_stats.json + _wave_decay 退潮过滤。
     config: sourceNode(默认n_boost), bonus(默认8), cut(退潮判定阈值)。
     """
     try:
@@ -11028,7 +11028,7 @@ def _register_wave_boost():
                 items = []
             import json as _j, os as _os
             _root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
-            _wp = _os.path.join(_root, 'data', '_stats', 'wave_history_stats.json')
+            _wp = _os.path.join(_root, 'data', 'stats_archive', 'wave_history_stats.json')
             scores = {}
             try:
                 _d = _j.load(open(_wp, encoding='utf-8'))

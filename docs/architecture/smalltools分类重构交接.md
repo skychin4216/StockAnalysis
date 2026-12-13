@@ -86,21 +86,21 @@
 | 第十二批 B-root | `846bc4b0` | 4 | `_obv_plus_bt`/`_multi_algo_bt`/`_sector_rotation_gate_bt`/`_first_limit_gap_bt`→bt；5 个宿主补 ensure_path |
 | 第十三批 B-root | `b49bbfc5` | 4 | `_factor_ic`/`_wave_full_flow_bt`/`_national_flow_fit`/`_tech_signal_weight_fit`→bt；4 个宿主补 ensure_path |
 | 第十四批 B-root | `60a713f6` | 5 | `_long_full_bt`/`_wbo_managed_bt`/`_board_pos_gate`→bt；`_adj_price`→fund；`_national_flow`→securities；5 个宿主 + `usecase_pipeline` 启动段补 ensure_path（顺带修复 `_dead_cat` 迁 tools 后裸名静默失效） |
-| 第十五批 HERE-join | `11f56943` | 5 | `_dilution_feed`/`_hot_sector_pool`/`_cost_floor`/`publish_close_round`/`_recent_regime`→tools；`HERE/..` 改 `_ROOT`；`_records` 与 `last_publish.json` 固定 `smalltools/` 根；宿主 4 个补 ensure_path；`remote_control` 命令路径同步 |
+| 第十五批 HERE-join | `11f56943` | 5 | `_dilution_feed`/`_hot_sector_pool`/`_cost_floor`/`publish_close_round`/`_recent_regime`→tools；`HERE/..` 改 `_ROOT`；`records` 与 `last_publish.json` 固定 `smalltools/` 根；宿主 4 个补 ensure_path；`remote_control` 命令路径同步 |
 | 第十六批 qmt/tmp | `b1510eee` | 5 | 按用户口径 QMT 单列：`trade/_qmt_dat_import`、`_qmt_history_probe`、`_qmt_request`→`qmt/`（两级引导块不变，产物仍仓库根 `data/`）；无引用探针 `_probe_dip_rebound`、`_probe_last_week_funnel`→`tmp/`（暂不删除）；skill/手册命令路径同步 |
-| 第十七批 daemon | `2bec326e` | 3 | `_daemon_ctl`/`_bridge_daemon`/`_holdings_flow_daemon`→`daemon/`；`_daemon_ctl` 的 HERE 固定 `smalltools/` 根保 pid/log/state 不变，启动清单补 `daemon/` 前缀；`holdings_flow` 的 `_records` 固定 `smalltools/` 根、三处 `../data` 改仓库根；6 个 smalltools 宿主 + 2 个 exe Tab 补 ensure_path；AGENTS/TOOLS/skill/ps1/手册命令路径同步 |
-| 第十八批 dividend | `6d2b2d1a` | 3 | `_dividend_cycle_bt`/`_dividend_defense_bt`/`_dividend_trend_timing`→`dividend/`；两层根定位改 `_TOOLS`/`_ROOT`，产物仍落仓库根 `data/stats`；手册与 `_stats` 产物 cmd 路径同步 |
+| 第十七批 daemon | `2bec326e` | 3 | `_daemon_ctl`/`_bridge_daemon`/`_holdings_flow_daemon`→`daemon/`；`_daemon_ctl` 的 HERE 固定 `smalltools/` 根保 pid/log/state 不变，启动清单补 `daemon/` 前缀；`holdings_flow` 的 `records` 固定 `smalltools/` 根、三处 `../data` 改仓库根；6 个 smalltools 宿主 + 2 个 exe Tab 补 ensure_path；AGENTS/TOOLS/skill/ps1/手册命令路径同步 |
+| 第十八批 dividend | `6d2b2d1a` | 3 | `_dividend_cycle_bt`/`_dividend_defense_bt`/`_dividend_trend_timing`→`dividend/`；两层根定位改 `_TOOLS`/`_ROOT`，产物仍落仓库根 `data/stats`；手册与 `stats_archive` 产物 cmd 路径同步 |
 | 第十九批 QMT 主线首批 | `7a87bd18` | 6 | `_qmt_demo_flow`/`_qmt_import`/`_qmt_minute_sync`/`_qmt_preflight`/`_qmt_probe`/`_qmt_sim_positions`→`qmt/`；`HERE` 固定 `smalltools/` 根解析裸名依赖、`ROOT` 固定仓库根；demo_flow/probe 裸 `data/` 改根拼接；build_exe.bat 与两份 spec 增加 `smalltools/qmt` pathex；skill/SCRIPTS/QMT手册命令路径同步 |
 | 第二十批 QMT 核心桥接 | `f920a764` | 11 | `_qmt_data_source`/`_qmt_snapshot`/`_qmt_status`/`_qmt_sim_audit`/`_qmt_sim_to_view`/`_qmt_history_sync`/`_qmt_inner_config`/`_qmt_live`/`_qmt_fills_apply`/`_qmt_pool_export`/`_qmt_store_sync`→`qmt/`；统一 `_TOOLS`/`_ROOT` 保产物落仓库根；8 个 smalltools 宿主补 `ensure_path`、2 个 exe Tab 补 `qmt` pathex；`_qmt_status --json` 与宿主导入冒烟通过；根目录 `_qmt*.py` 清零 |
 | 第二十一批主题族首批 | `95122e26` | 8 | `_yao_*`→`yao/`、`_point6_*`→`point6/`、`_leader_*`→`leader/`；零宿主引用，标准 `_TOOLS`/`_ROOT` 引导块；docstring/手册路径同步；编译+导入+ROOT 断言通过 |
 | 第二十二批主题族第二批 | `4c4d94c6` | 11 | `_regime_*`→`regime/`、`_phase_trace`/`_find_july_aretrace`→`trace/`、`_state3_*`→`stat3/`、`_market_*`→`market/`；三个无标记文件补标准引导块，`_market_snapshot` 产物改 `_ROOT/data`，`_state3_attr` 的 `legacy_usecase` 改 `state3_usecase`；3 个 `trace` 宿主补 `ensure_path`；手册/SCRIPTS/skill 路径同步；编译+11 模块导入+ROOT/产物断言通过 |
-| 第二十三批做T组 | `af7e04e6` | 13 | `_t_batch_bt`/`_t_fuse_bt`/`_t_intraday_bt`/`_t_intraday_stats`/`_t_ledger`/`_t_manual_gate`/`_t_overlay_bt`/`_t_plan_signal`/`_t_position_gate_bt`/`_t_range_audit`/`_t_research_bt`/`_t_scale_grid`/`_t_sim_bt`→`t/`；零宿主引用，13 只全补标准引导块；`_t_ledger` 仓库根固定 `_ROOT`，`_t_position_gate_bt` 的 `HERE/_records` 保持 smalltools 根；手册/SCRIPTS/core 注释路径同步；编译+13 模块导入+ROOT/产物断言通过 |
+| 第二十三批做T组 | `af7e04e6` | 13 | `_t_batch_bt`/`_t_fuse_bt`/`_t_intraday_bt`/`_t_intraday_stats`/`_t_ledger`/`_t_manual_gate`/`_t_overlay_bt`/`_t_plan_signal`/`_t_position_gate_bt`/`_t_range_audit`/`_t_research_bt`/`_t_scale_grid`/`_t_sim_bt`→`t/`；零宿主引用，13 只全补标准引导块；`_t_ledger` 仓库根固定 `_ROOT`，`_t_position_gate_bt` 的 `HERE/records` 保持 smalltools 根；手册/SCRIPTS/core 注释路径同步；编译+13 模块导入+ROOT/产物断言通过 |
 | 第二十四批龙头归并 | `3cd36fef` | 4 | `yao/` 三脚本归并 `leader/` 并去下划线：`leader_start_features.py`/`leader_pattern_bt.py`/`theme_leader_tag.py`；新增 `leader_score.py`（v2.4 日线代理：T/LK/FE/L/H/M）；PC `_wave_alert_export` 输出 `leader_tag`，APK `PcCandidateBridge` + `ResonanceAmbushKit` 把龙头合并进「强势」列（不新增列）；编译+导入通过 |
 | 第二十五批新分组 | `8eb897a2` | 25 | 新增 `loss/`（4）、`fund_etf/`（旧 `fund/` 5 个并入 + 10 个 ETF 根脚本）、`kline/`（7）；迁入脚本全部去 `_` 前缀；`_kline_store` 改 `from kline import kline_clean`；`_publish_candidates`/长线价值/ETF 回测/ops_tab/etf_lab_dialog 调用点同步；25 模块真实导入 + STORE/OUT 路径断言 + 全量编译通过 |
 | 第二十六批 trend | `f1ca247a` | 19 | 零/单宿主引用纯回测脚本入 `trend/` 并去前缀；`cycle_match`/`trend_*`/`wave_*` 19 模块；高入度 wave 核心留根；真实导入 + OUT 路径断言通过 |
 | 第二十七批 holding | `ba98a820` | 6 | `holder_signals`/`holdings_daily_mail`/`holdings_mgmt`/`position_diag`/`position_risk`/`position_signal_bt` 入 `holding/` 并去前缀；daemon、publish、national_flow、t_plan_text、resonance_executor、workbench_actions 调用点同步；`_hold_age`/`_holdings_sync`/`_holdings_mirror_apply` 暂留根 |
-| 第二十八批 cloud | `83fc4171` | 9 | `cos_utils`/`cloud_download`/`cloud_upload_params`/`cloud_upload_db` + 去前缀 `remote_cmd`/`sync_remote_picks`/`upload_params_cos`/`watchlist_sync`/`verify_cos_sign` 入 `cloud/`；`_records/cloud` 仍固定 smalltools 根；AutoQuant/core/15 个 smalltools 宿主同步；9 模块真实导入 + 关键宿主导入 + 全量编译通过 |
-| 第二十九批全量去前缀 | `75a8c313` | 719 | 719 个已跟踪 `_*.py` 全部 `git mv` 为无前缀名；同步 900 个文件的 import（保留 alias）、`.py` 路径、hiddenimports、importlib/`__import__`/find_spec 字符串；809 个模块 `find_spec` 全可解析，16 个关键模块真实导入 + 全量 compileall 通过；`_records` 与未跟踪 `_ambush_leader_fwd5_bt.py` 除外 |
+| 第二十八批 cloud | `83fc4171` | 9 | `cos_utils`/`cloud_download`/`cloud_upload_params`/`cloud_upload_db` + 去前缀 `remote_cmd`/`sync_remote_picks`/`upload_params_cos`/`watchlist_sync`/`verify_cos_sign` 入 `cloud/`；`records/cloud` 仍固定 smalltools 根；AutoQuant/core/15 个 smalltools 宿主同步；9 模块真实导入 + 关键宿主导入 + 全量编译通过 |
+| 第二十九批全量去前缀 | `75a8c313` | 719 | 719 个已跟踪 `_*.py` 全部 `git mv` 为无前缀名；同步 900 个文件的 import（保留 alias）、`.py` 路径、hiddenimports、importlib/`__import__`/find_spec 字符串；809 个模块 `find_spec` 全可解析，16 个关键模块真实导入 + 全量 compileall 通过；`records` 与未跟踪 `_ambush_leader_fwd5_bt.py` 除外 |
 | 第三十批前缀整理 | `f028411e` | 20 | `august/`（5）、`highyield_t/`（5）、`wbo/`（5）、`crash/`（1）、`dip/`（1）、`bt/`（3）；补 TOOLS/ROOT 引导，统计 JSON 仍落仓库根 `data/` |
 | 第三十一批 news/dag | `9417a6b8` | 11 | `news/`（7）、`dag/`（2）、`nine_turn/`（2）；宿主 import 改 package-qualified 并保留 alias；`publish_candidates`/`market_scan` 导入通过 |
 | 第三十二批 limit/intraday | `30037d10` | 12 | `first_limit/`（8）、`intraday/`（4）；`first_limit_gate`/`limit_streak_hint`/`intraday_*` 宿主改包限定 import；`t_trade_usecase`/`publish_candidates` 导入通过 |
@@ -163,10 +163,10 @@
 
 | 类别 | 目录 |
 |---|---|
-| 持久台账 | `selection_records/` `apk_picks/` `combo_picks/` `sim_picks/` `t_plans/` `morph/` `_records/` `_auction_leaders/` |
-| 回测基线 | `backtest/` `_stats/` `cycle/` `reports/` `minute_history/` `intraday/` |
+| 持久台账 | `selection_records/` `apk_picks/` `combo_picks/` `sim_picks/` `t_plans/` `morph/` `records/` `auction_leaders/` |
+| 回测基线 | `backtest/` `stats_archive/` `cycle/` `reports/` `minute_history/` `intraday/` |
 | 交易运行态 | `_qmt_bridge/`（订单/成交/心跳/密钥） |
-| 已入库缓存/参数 | `cache/`（156 个股 K 线 csv，14 脚本耦合读取）`params/`（原型/选股宇宙）`charts/` `control_charts/` `quad_refresh/` `refer_docs/` `_postmortem/` `_deleted_20261104/` `_auction/` |
+| 已入库缓存/参数 | `cache/`（156 个股 K 线 csv，14 脚本耦合读取）`params/`（原型/选股宇宙）`charts/` `control_charts/` `quad_refresh/` `refer_docs/` `postmortem/` `_deleted_20261104/` `auction/` |
 | 核心 DAG 日志 | `data/_logs/dag/`（核心模块 `_phase_registry.log_dir` 现行读写，待核心批次统一处理） |
 | inbox 工作流 | `_inbox/` `_outbox/` `_processed/`（CS 网页↔PC 通道；`_processed` 永不删归档） |
 | 远程会话 | `data/remote_logs/`（有入库记录） |
@@ -302,7 +302,7 @@ for _p in (_TOOLS, _ROOT):
 ### 7.4 遗留不并入架构主线（提交时排除）
 > 2026-12-02 更新：Kotlin 组已在 `:app:compileDebugKotlin` / `:app:assembleDebug` 通过后**单独成组提交**（`fae278f`，含 `strong_leaders_since2008.json`、`LimitLeaderRank.kt`、`LongValueTable.kt`、`StockNameFix.kt` 与强票统计 JSON）；本节仅保留"不要混进 smalltools 重构提交"的含义。
 - **Kotlin 伏击/龙头/安全加固组**（`CommandReceiver.kt`/`CosSigner.kt`/`StockDataService.kt`/`SectorSubDivision.kt`/`StockNameHandler.kt`/`ThemeStockLibrary.kt`/`CandidatePool.kt`/`AmbushFragment.kt`/`AmbushRank.kt`/`DividendWatchFragment.kt`/`ResonanceAmbushKit.kt`/`StockDetailFragment.kt`/`StockSearchResolver.kt`/`AndroidManifest.xml`/`backup_rules.xml`/`data_extraction_rules.xml`/`version_meta.json` 等）：**已单独提交（fae278f）**，后续重构提交不要再带上它们。
-- **运行态 json 不入库**：`data/_live_trade_flags.json`、`data/stock_fflow_20261201.json`、`data/stats/_wbo_short_bt2008.jsonl`、`data/stats/ambush_leader_fwd5_bt.json` 等。
+- **运行态 json 不入库**：`data/live_trade_flags.json`、`data/stock_fflow_20261201.json`、`data/stats/wbo_short_bt2008.jsonl`、`data/stats/ambush_leader_fwd5_bt.json` 等。
 - 未跟踪 Kotlin/资源：`network_security_config.xml`、`smalltools/_ambush_leader_fwd5_bt.py`。
 - EOL 噪声：`_winrate_gate.py`、`dip_rebound_stat.py`。
 

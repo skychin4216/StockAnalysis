@@ -17,7 +17,7 @@
 任一条命中 → `abnormal=True`，`tags` 列出命中项。
 
 ## 产物
-`data/picks/_abnormal_flags.json`：{code: {abnormal, tags, date}}，供 PC 推送表/APK 股池与埋伏页读。
+`data/picks/abnormal_flags.json`：{code: {abnormal, tags, date}}，供 PC 推送表/APK 股池与埋伏页读。
 
 用法：
   python smalltools/screen/abnormal_flag.py            # 重算并落盘
@@ -36,7 +36,7 @@ for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-OUT = os.path.join(_ROOT, "data", "picks", "_abnormal_flags.json")
+OUT = os.path.join(_ROOT, "data", "picks", "abnormal_flags.json")
 
 LIMIT_MAIN = 9.8
 LIMIT_GEM = 19.8

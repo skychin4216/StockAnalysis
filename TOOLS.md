@@ -71,7 +71,7 @@ gradlew.bat :app:compileDebugKotlin    # Windows
 
 - 守护进程在 `E:\Android\StockAnalysis`（运行环境）启动：`python smalltools/daemon/daemon_ctl.py restart all`
 - 推送通道：`smalltools/push/push_channel.py`（企业微信 / PushPlus / **QQ 邮箱 SMTP** 均已实现）
-- 数据单一事实源：`data/kline_store.json`（688 只全历史）；ETF 持仓 `data/_etf_holdings.json`
+- 数据单一事实源：`data/kline_store.json`（688 只全历史）；ETF 持仓 `data/etf_holdings.json`
 - 选股主线：`app/src/main/assets/usecases/*.xml` + `usecase_pipeline.py`（PC / APK 双端共用）
 
 ---

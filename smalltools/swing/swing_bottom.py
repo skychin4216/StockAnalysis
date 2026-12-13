@@ -78,7 +78,7 @@ def backtest(c, h, l, N):
 def load_cash_cows(root=None):
     if root is None:
         root = ROOT
-    p = os.path.join(root, "data", "_cash_cows.json")
+    p = os.path.join(root, "data", "cash_cows.json")
     try:
         d = json.load(open(p, encoding="utf-8"))
         m = {}

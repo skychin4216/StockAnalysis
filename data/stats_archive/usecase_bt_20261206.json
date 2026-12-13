@@ -1,0 +1,16 @@
+{
+  "ts": "2026-12-06 21:20:00",
+  "name": "三周期+基金 usecase 口径回测（2008-2026，step=12）",
+  "cmd": "DATA_SOURCE=OFFLINE python smalltools/bt/usecase_bt_accuracy.py --start 2008-01-01 --step 12 --types 短线,中线,长线,基金 --no-save",
+  "n": 19,
+  "window": {"start": "2008-02-14", "end": "2026-02-13", "step": 12, "anchors": 19},
+  "rows": [
+    {"type": "短线", "n": 73, "wr": 57.5, "avg": 2.79, "pf": 2.98, "cum": 203.78, "mdd": -21.10},
+    {"type": "中线", "n": 10, "wr": 50.0, "avg": 3.15, "pf": 1.65, "cum": 31.47, "mdd": -45.08},
+    {"type": "长线", "n": 9, "wr": 100.0, "avg": 27.27, "pf": null, "cum": 245.43, "mdd": 0.00},
+    {"type": "基金", "n": 2, "wr": 50.0, "avg": 0.44, "pf": 1.12, "cum": 0.88, "mdd": -7.60}
+  ],
+  "conclusion": "step=12 只有 19 个锚点：短线 73 笔是唯一样本量尚可的一档（正确率 57.5% / 均收益 +2.79% / 盈亏比 2.98）。中线 10 笔、长线 9 笔、基金 2 笔都属小样本，不能据此调整参数；尤其基金 n=2 完全不足以评价，故另跑 227 锚点专项。长线这一轮仍是「所有锚点写死 phase_long_oscillation」的旧回测口径，已修为按 state3 三态路由，需重跑后才可与生产对齐。",
+  "limits": "① --no-save 未写 data/backtest_accuracy/history.jsonl，不与历史基线直接比；② 日志里「vs 上次(2026-12-04)」窗口/step 不同，只能看方向不能比 pp；③ 正确率=单笔收益>0 占比，不是跑赢指数；④ 长线 100% 正确率由 9 笔样本 + 旧口径共同造成，不是可采信结论。",
+  "source_log": "output/usecase_bt_four_20261206.log"
+}

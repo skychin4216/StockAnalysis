@@ -35,7 +35,7 @@ import time
 
 import requests
 
-# 2026-12-02：搬到 daemon/ 后 _records 仍落 smalltools 根，数据/资产仍按仓库根。
+# 2026-12-02：搬到 daemon/ 后 records 仍落 smalltools 根，数据/资产仍按仓库根。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
@@ -53,13 +53,13 @@ from push import push_channel # noqa: E402
 
 # 数据资产
 HOLDINGS_JSON = os.path.join(ROOT, "data", "holdings.json")
-STATE_FILE = os.path.join(HERE, "_records", "_holdings_flow_state.json")
-LAST_REPORT = os.path.join(HERE, "_records", "_holdings_flow_last.json")
+STATE_FILE = os.path.join(HERE, "records", "_holdings_flow_state.json")
+LAST_REPORT = os.path.join(HERE, "records", "_holdings_flow_last.json")
 EVENT_LIBRARY = os.path.normpath(os.path.join(
     ROOT, "app", "src", "main", "assets", "macro_events", "event_library.json"))
 # 国家队/社保历史（本地 JSON，零网络）：snap[code].{natState,ssState,ssNames,flowLabel}
 NAT_FLOW_JSON = os.path.normpath(os.path.join(
-    ROOT, "app", "src", "main", "assets", "data", "_national_flow_hist.json"))
+    ROOT, "app", "src", "main", "assets", "data", "national_flow_hist.json"))
 
 # 默认阈值
 DEFAULT_INTERVAL = 3600              # 守护间隔（1h，与 _market_scan 对齐）
@@ -192,7 +192,7 @@ def _mark_pushed(state_dict, key):
 # ── 推送时间窗（2026-11-15 用户口径）──────────────────────────────────
 # 持仓/板块监控：每天仅「早盘 09:30 前」「午盘 13:00 前」各推一次；13:00 后当天不再推。
 # 与原来的「每 1h 循环 + 24h/4h 去重」叠加：窗口内只放行 1 次，信号被节流时保留下个窗口再发。
-PUSH_WINDOW_FILE = os.path.join(HERE, "_records", "_holdings_flow_pushwin.json")
+PUSH_WINDOW_FILE = os.path.join(HERE, "records", "_holdings_flow_pushwin.json")
 
 
 def _window_key(now=None):

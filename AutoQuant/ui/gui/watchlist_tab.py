@@ -6,7 +6,7 @@ APK 对应实现：com.chin.stockanalysis.ui.WatchlistUnifiedFragment
   AI精选 = 按周期分组（全部/短线/中线/长线）展示机器选股结果。
 
 PC 数据来源：手机 CloudSyncManager 上传到 COS 的 phone_*.zip
-  → cloud_download 解压到 smalltools/_records/cloud/<zip>/data.json；
+  → cloud_download 解压到 smalltools/records/cloud/<zip>/data.json；
   本页读最新一份镜像的 ai_selected_stock / user_watchlist。
   （若尚未同步：点「刷新」前请先运行 cloud_download 拉取最新手机包）
 
@@ -143,7 +143,7 @@ class WatchlistTab(QWidget):
 
     def _load_cloud_data(self):
         base = os.path.normpath(os.path.join(
-            _HERE, "..", "..", "..", "smalltools", "_records", "cloud"))
+            _HERE, "..", "..", "..", "smalltools", "records", "cloud"))
         if not os.path.isdir(base):
             return [], []
         mirrors = sorted(d for d in os.listdir(base)

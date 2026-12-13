@@ -1322,7 +1322,7 @@ class MainWindow(QMainWindow):
             print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
 
         # 雷达（2026-11-05，镜像 APK 新页 AmbushFragment）：
-        # 顶部 TOP5（data/picks/_ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
+        # 顶部 TOP5（data/picks/ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
         try:
             from ui.gui.ambush_tab import AmbushTab
             # 2026-12-11：AmbushTab.__init__ 会同步 load_store()（395MB），改 LazyTab 后只在点开时付一次。
@@ -2077,7 +2077,7 @@ class MainWindow(QMainWindow):
             self.bt4_pool_combo.addItem(v, k)        # userData = source key
         self.bt4_pool_combo.setToolTip("股票池来源（2026-09-16 新增）\n"
                                        "• 旧池：ETF 重仓+机构池，~291 只主板龙头\n"
-                                       "• 新池：_cybc_pool.json 双创核心，~433 只\n"
+                                       "• 新池：cybc_pool.json 双创核心，~433 只\n"
                                        "• 并集：去重合并")
         controls.addWidget(self.bt4_pool_combo)
         self.bt4_run_btn = QPushButton("▶ 开始回测")

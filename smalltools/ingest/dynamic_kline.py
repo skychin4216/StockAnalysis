@@ -87,7 +87,7 @@ def secid_of(bare):
     return ("sh" if bare.startswith("6") else "sz") + bare
 
 
-HOT_POOL = os.path.join(_ROOT, "data", "picks", "_hot_sector_pool.json")
+HOT_POOL = os.path.join(_ROOT, "data", "picks", "hot_sector_pool.json")
 
 
 def dynamic_codes(days=None):

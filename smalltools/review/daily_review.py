@@ -16,7 +16,7 @@
 
 产出：
   output/review/daily_review_<asof>.md
-  data/_stats/daily_review_<asof>.json
+  data/stats_archive/daily_review_<asof>.json
 """
 from __future__ import print_function
 
@@ -39,14 +39,14 @@ from tools.turning_d import turning_d_signal  # noqa: E402
 from phase import phase4_indicators as PI  # noqa: E402
 
 PUSH = os.path.join(ROOT, "data", "push_latest.json")
-AMBUSH = os.path.join(ROOT, "data", "picks", "_resonance_ambush.json")
+AMBUSH = os.path.join(ROOT, "data", "picks", "resonance_ambush.json")
 HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 ORDERS = os.path.join(ROOT, "data", "qmt_bridge", "orders.json")
 FILLS = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
 AUCTION = os.path.join(ROOT, "data", "qmt_bridge", "auction_leaders.json")
 SECTOR_HIST = os.path.join(ROOT, "data", "sector_flow_hist.json")
 OUT_MD = os.path.join(ROOT, "output", "review")
-OUT_JSON = os.path.join(ROOT, "data", "_stats")
+OUT_JSON = os.path.join(ROOT, "data", "stats_archive")
 
 
 def _f(v, d=0.0):
@@ -289,7 +289,7 @@ def _holdings_block(store):
     # 2026-12-11：QMT 实盘持仓也纳入持仓复盘（PC _holdings.json 只是手工/量化台账）。
     try:
         _qp = _load(os.path.join(ROOT, "data", "qmt_bridge", "positions_export.json"), {})
-        _names = _load(os.path.join(ROOT, "data", "_code_names.json"), {})
+        _names = _load(os.path.join(ROOT, "data", "code_names.json"), {})
         _seen = {r["code"] for r in rows}
         for p in _qp.get("positions") or []:
             code = _norm(p.get("code"))
@@ -422,7 +422,7 @@ def _sector_block(store):
 
     每个板块取最多 30 只成分，等权：20 日涨幅=成分 20 日涨幅均值；上涨天数=成分红 K 天数均值。
     """
-    members = _load(os.path.join(ROOT, "data", "_board_members.json"), {})
+    members = _load(os.path.join(ROOT, "data", "board_members.json"), {})
     rows = []
     if members:
         for name, codes in members.items():

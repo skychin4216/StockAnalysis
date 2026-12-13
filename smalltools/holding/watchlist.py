@@ -6,7 +6,7 @@
 
 与持仓的区别（不要混）：
   · 持仓 `data/holdings.json` = 已经买了 → 做T / 解套 / 削仓都在这里；
-  · 观察池 `data/picks/_watchlist.json` = **还没买** → 只回答「现在能不能买 / 到低吸区没有」。
+  · 观察池 `data/picks/watchlist.json` = **还没买** → 只回答「现在能不能买 / 到低吸区没有」。
 锁定（`locked`/`core` 字段）只在持仓里生效，表示「这只不许程序动」。
 
 档位口径与持仓做T完全一致：直接调 `_t_range.predict_range`
@@ -34,7 +34,7 @@ sys.path.insert(0, TOOLS)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
-PATH = os.path.join(ROOT, "data", "picks", "_watchlist.json")
+PATH = os.path.join(ROOT, "data", "picks", "watchlist.json")
 
 # 距离低吸区多近算「接近」(%)
 NEAR_PCT = 2.0

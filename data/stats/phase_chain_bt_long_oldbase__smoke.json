@@ -1,0 +1,373 @@
+{
+ "period": "long",
+ "board": "main",
+ "anchors": [
+  "2026-11-19",
+  "2026-11-27"
+ ],
+ "summary": {
+  "long_k1_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "long_k1_fwd60": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "long_k3_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "long_k3_fwd60": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "long_k5_fwd20": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  },
+  "long_k5_fwd60": {
+   "phase_mean": null,
+   "phase_win": null,
+   "phase_n": 0,
+   "state3_mean": null,
+   "state3_win": null,
+   "state3_n": 0,
+   "diff": null
+  }
+ },
+ "by_state": {},
+ "rows": [
+  {
+   "asof": "2026-11-19",
+   "state": "CRASH",
+   "stake": "bearish",
+   "phase_n": 4,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "_raw": {
+     "1": {
+      "20": [],
+      "60": []
+     },
+     "3": {
+      "20": [],
+      "60": []
+     },
+     "5": {
+      "20": [],
+      "60": []
+     }
+    }
+   },
+   "state3": {
+    "1": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "_raw": {
+     "1": {
+      "20": [],
+      "60": []
+     },
+     "3": {
+      "20": [],
+      "60": []
+     },
+     "5": {
+      "20": [],
+      "60": []
+     }
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 6055,
+   "state3_ms": 0,
+   "phase_codes": [
+    "sz000983",
+    "sh600089",
+    "sh601866",
+    "sz003816"
+   ],
+   "state3_codes": [],
+   "phase_rets_raw": {
+    "1": {
+     "20": [],
+     "60": []
+    },
+    "3": {
+     "20": [],
+     "60": []
+    },
+    "5": {
+     "20": [],
+     "60": []
+    }
+   },
+   "state3_rets_raw": {
+    "1": {
+     "20": [],
+     "60": []
+    },
+    "3": {
+     "20": [],
+     "60": []
+    },
+    "5": {
+     "20": [],
+     "60": []
+    }
+   }
+  },
+  {
+   "asof": "2026-11-27",
+   "state": "BEARISH",
+   "stake": "bearish",
+   "phase_n": 4,
+   "state3_n": 0,
+   "phase": {
+    "1": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "_raw": {
+     "1": {
+      "20": [],
+      "60": []
+     },
+     "3": {
+      "20": [],
+      "60": []
+     },
+     "5": {
+      "20": [],
+      "60": []
+     }
+    }
+   },
+   "state3": {
+    "1": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "3": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "5": {
+     "20": [
+      null,
+      null,
+      0
+     ],
+     "60": [
+      null,
+      null,
+      0
+     ]
+    },
+    "_raw": {
+     "1": {
+      "20": [],
+      "60": []
+     },
+     "3": {
+      "20": [],
+      "60": []
+     },
+     "5": {
+      "20": [],
+      "60": []
+     }
+    }
+   },
+   "overlap": {
+    "1": null,
+    "3": null,
+    "5": null
+   },
+   "phase_ms": 6108,
+   "state3_ms": 0,
+   "phase_codes": [
+    "sh601866",
+    "sh601985",
+    "sh600198",
+    "sh601139"
+   ],
+   "state3_codes": [],
+   "phase_rets_raw": {
+    "1": {
+     "20": [],
+     "60": []
+    },
+    "3": {
+     "20": [],
+     "60": []
+    },
+    "5": {
+     "20": [],
+     "60": []
+    }
+   },
+   "state3_rets_raw": {
+    "1": {
+     "20": [],
+     "60": []
+    },
+    "3": {
+     "20": [],
+     "60": []
+    },
+    "5": {
+     "20": [],
+     "60": []
+    }
+   }
+  }
+ ]
+}

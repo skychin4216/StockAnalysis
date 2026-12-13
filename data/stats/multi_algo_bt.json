@@ -96,5 +96,5 @@
   }
  },
  "losers_count": 30052,
- "losers_file": "E:\\Android\\StockAnalysis\\data\\_stats\\multi_algo_losers.jsonl"
+ "losers_file": "E:\\Android\\StockAnalysis\\data\\stats_archive\\multi_algo_losers.jsonl"
 }

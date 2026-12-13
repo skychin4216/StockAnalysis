@@ -15,7 +15,7 @@
     5. `data/qmt_bridge/fills.json` 删今日 SENT/DEAL/FAILED/ERROR/REJECTED
        （BLOCKED 默认保留：它是诊断信息、不是有效信号；--all-fills 才清）
     6. `data/qmt_bridge/sim_positions.json` positions → {}
-    7. `data/_records/_auto_orders_state.json` sent → []（允许同日重新推）
+    7. `data/records/auto_orders_state.json` sent → []（允许同日重新推）
     8. `data/qmt_bridge/cancel_orders.json` → 空
 
 用法：
@@ -43,7 +43,7 @@ PUSH = os.path.join(ROOT, "data", "push_latest.json")
 LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                       "pick_round_ledger.jsonl")
 ROUND_TABLES = os.path.join(ROOT, "data", "round_tables")
-STATE = os.path.join(ROOT, "data", "_records", "_auto_orders_state.json")
+STATE = os.path.join(ROOT, "data", "records", "auto_orders_state.json")
 TODAY = time.strftime("%Y-%m-%d")
 STAMP = time.strftime("%Y%m%d_%H%M%S")
 BACKUP = os.path.join(ROOT, "tmp", "pick_reset_" + STAMP)

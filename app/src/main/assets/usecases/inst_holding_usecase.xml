@@ -9,9 +9,9 @@
       C 排除 = 机构撤退 / 散户票（参考方案里的「散户票」）
     下游：机构列进推送 17 列表（`机构股` 列）+ 《交易决策工作台》Excel。
 
-  数据资产：data/_inst_holdings.json（东财 RPT_MAIN_ORGHOLD 机构持股一览表 +
+  数据资产：data/inst_holdings.json（东财 RPT_MAIN_ORGHOLD 机构持股一览表 +
     RPT_HOLDERNUMLATEST 股东户数；每周由 smalltools/_inst_holdings.py 的 update-pool 模式刷新，
-    APK 内置同名资产 app/src/main/assets/data/_inst_holdings.json）
+    APK 内置同名资产 app/src/main/assets/data/inst_holdings.json）
   双端共用：APK UseCaseLoader 直接加载执行；usecase_pipeline.py 解析同一份 XML。
   参数全部在 pipeline XML（inst_holding_pipeline.xml）。
 

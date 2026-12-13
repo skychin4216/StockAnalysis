@@ -7,7 +7,7 @@
      —— 复用 `push.push_bundle._auction_fwd()` 补 D+1~D+5（与 APK「远程→下载→竞价龙头」
      同一份 fwd，PC 只算一次，两边同口径），逐只显示当日高/低 + 后5最高/最低 + 结论。
   ② 汇总：最高价胜率 / ≥1% / ≥3% / ≥5% / 均最高 / 均最低 / 期末收盘。
-  ③ 历史台账（`data/_auction_leaders/leaders_history.jsonl`）：按年份 r1/r3/r5 收盘口径
+  ③ 历史台账（`data/auction_leaders/leaders_history.jsonl`）：按年份 r1/r3/r5 收盘口径
      的胜率与均值，回答「竞价龙头长期到底有没有效」。
 
 不重算竞价榜（榜单由 9:25 `qmt/qmt_force_select.py` 生成），不改任何算法。
@@ -200,7 +200,7 @@ class AuctionPatrolTab(QWidget):
         self._render(self.cur, _W_CUR, rows, day_col0=7)
 
     def _load_history(self):
-        p = os.path.join(_data_dir(), "_auction_leaders", "leaders_history.jsonl")
+        p = os.path.join(_data_dir(), "auction_leaders", "leaders_history.jsonl")
         if not os.path.isfile(p):
             self.his_title.setText("📚 历史台账：未找到 %s" % p)
             self.his.setRowCount(0)

@@ -177,7 +177,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     # 近期回溯 n=9 D+1~D+5 胜率100%/均+14.85%（样本小，仅作加分不当硬门槛）
     resonance_bonus = {}
     try:
-        _rp = os.path.join(ROOT, 'data', 'picks', '_resonance_ambush.json')
+        _rp = os.path.join(ROOT, 'data', 'picks', 'resonance_ambush.json')
         _rd = json.load(open(_rp, encoding='utf-8'))
         for _grp in (_rd.get('groups') or []):
             for _it in (_grp.get('items') or _grp.get('hits') or []):

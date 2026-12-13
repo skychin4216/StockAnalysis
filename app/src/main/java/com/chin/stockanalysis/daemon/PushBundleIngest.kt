@@ -169,7 +169,7 @@ object PushBundleIngest {
             val codes = ra.optJSONArray("codes") ?: return
             val arr = org.json.JSONArray()
             for (i in 0 until codes.length()) arr.put(codes.optString(i))
-            ctx.openFileOutput("_resonance_ambush.json", Context.MODE_PRIVATE).use {
+            ctx.openFileOutput("resonance_ambush.json", Context.MODE_PRIVATE).use {
                 it.write(org.json.JSONObject().put("codes", arr).toString().toByteArray())
             }
             Log.i(TAG, "共振埋伏候选已落盘 ${codes.length()} 只")

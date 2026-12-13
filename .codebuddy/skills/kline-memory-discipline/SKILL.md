@@ -30,7 +30,7 @@ description: StockAnalysis 行情库（kline_store，400MB+）的内存纪律。
 ### 1.1 取数优先级
 1. **按票分片**：`kline_store.load_store_for(codes, bars=N)` —— 毫秒级 / 几 MB。
 2. **调用方已加载的 store**：传进来复用（`fallback_store`），零成本。
-3. **轻量名表**：`data/_code_names.json`（47KB），不要为取名字 load_store。
+3. **轻量名表**：`data/code_names.json`（47KB），不要为取名字 load_store。
 4. **全量 `load_store()`**：**仅**在确实需要全池扫描时用（股票池/回测/拟合），且必须在后台线程/不阻塞首绘。
 
 ### 1.2 禁止模式（grep 自查）

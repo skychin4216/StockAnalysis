@@ -298,7 +298,7 @@ def _ledger_picks(periods=None, limit=50):
 
     取数优先级（2026-12-09 修正）：
       1. pick_round_ledger.jsonl 最后一行（asof=今天，随手选书每轮刷新）
-      2. _pick_ledger.jsonl 最后一行（asof=今天，15:00 自检日账本）
+      2. pick_ledger.jsonl 最后一行（asof=今天，15:00 自检日账本）
       3. data/push_latest.json（asof=今天，PC 刚推送的候选）
       4. 都没有 → 返回空并记日志，自动买入本轮 noop。
 
@@ -309,7 +309,7 @@ def _ledger_picks(periods=None, limit=50):
         base = app_path(os.path.join("data", "selection_records", "engine_live"))
     today = datetime.now().strftime("%Y-%m-%d")
     round_path, day_path = (os.path.join(base, "pick_round_ledger.jsonl"),
-                            os.path.join(base, "_pick_ledger.jsonl"))
+                            os.path.join(base, "pick_ledger.jsonl"))
     last, source = None, ""
 
     rows = _read_jsonl(round_path) if os.path.isfile(round_path) else []

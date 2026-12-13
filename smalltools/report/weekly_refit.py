@@ -9,12 +9,12 @@
 
 ## 为什么每周跑也很快（关键）
 
-`walk_forward.py` **天然增量**：`_records/selected_YYYY-MM.json` 已存在就跳过该窗口。
+`walk_forward.py` **天然增量**：`records/selected_YYYY-MM.json` 已存在就跳过该窗口。
 所以第一次全量（216 窗口，数小时）之后，每周只补**新增的 1 个窗口** → **几分钟**。
 
 ## 四步流水线
 
-    1. `walk_forward.py`（WF_START=2008-08-15，增量）→ _records/selected_*.json
+    1. `walk_forward.py`（WF_START=2008-08-15，增量）→ records/selected_*.json
     2. `export_params.py --fit-cache`            → assets/backtest_params.json
     3. `cloud_upload_params.py`                   → COS params_key（供 APK 参数回流下载）
     4. `push_channel` 简报                        → 微信群（成功/失败如实报告）
@@ -48,7 +48,7 @@ TASK_NAME = "StockAnalysis_WeeklyRefit"
 WF_START = "2008-08-15"      # 与 2026-09-19 那次全量回溯保持同一窗口起点
 PY = sys.executable
 CATCHUP_MAX_AGE_DAYS = 7     # 登录补跑阈值：距上次拟合超过该天数则立即补跑
-LAST_REFIT_MARKER = os.path.join(ROOT, "data", "_records", "_last_refit.json")
+LAST_REFIT_MARKER = os.path.join(ROOT, "data", "records", "last_refit.json")
 
 
 def _run(tag, args, env_extra=None, timeout=7200):

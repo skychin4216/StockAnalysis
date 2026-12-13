@@ -7,7 +7,7 @@
     T+0 实时跟踪外围，日线涨跌即「隔夜外围 + 当日盘中」的联动代理
   - 腾讯 fqkline 接口对 A 股标的稳定返回 800 根历史
 
-产出：smalltools/_overseas_cache.json
+产出：smalltools/overseas_cache.json
   {"sh513100": {"name": "纳指100ETF", "snaps": [{"date":..,"open":..,"high":..,"low":..,"close":..}, ...]}, ...}
 
 用法：
@@ -26,7 +26,7 @@ sys.path.insert(0, TOOLS)
 import requests
 
 # 2026-09-19：统一数据根（exe/smalltools/PC 共用一份，见 data_root.py）
-CACHE_FILE = __import__("data_root").data_path("_overseas_cache.json")
+CACHE_FILE = __import__("data_root").data_path("overseas_cache.json")
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}  # 直连，不读系统代理

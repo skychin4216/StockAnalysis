@@ -5,7 +5,7 @@
 抄底 / ETF / 高息 / 因子 / 指标 收拢成一页，并在最前面加「雷达 TOP10」。
 
 PC 端在本就是多 Tab，不需要隐藏旧入口，本页做两件事：
-1. **展示雷达 TOP10** —— 读 `data/picks/_ambush_top5.json`（`smalltools/screen/ambush_rank.py` 产出，
+1. **展示雷达 TOP10** —— 读 `data/picks/ambush_top5.json`（`smalltools/screen/ambush_rank.py` 产出，
    守护经 COS 下发到手机 `filesDir/ambush_top5.json`，两端同一份数据、同一套打分）；
 2. **五路入口跳转** —— 抄底 / ETF / 高息 / 因子 / K线趋势（技术指标），
    等价于 APK 雷达页的二级页签。
@@ -89,7 +89,7 @@ class AmbushTab(QWidget):
         top.addWidget(title)
         top.addStretch(1)
         self.btn_rank = QPushButton("重算")
-        self.btn_rank.setToolTip("跑 smalltools/screen/ambush_rank.py 重新聚合打分并落盘 data/picks/_ambush_top5.json")
+        self.btn_rank.setToolTip("跑 smalltools/screen/ambush_rank.py 重新聚合打分并落盘 data/picks/ambush_top5.json")
         self.btn_rank.clicked.connect(self.rebuild)
         top.addWidget(self.btn_rank)
         lay.addLayout(top)
@@ -186,7 +186,7 @@ class AmbushTab(QWidget):
         return out
 
     def reload(self):
-        path = os.path.join(_data_dir(), "picks", "_ambush_top5.json")  # 2026-12-09：与 ambush_rank.OUT 对齐
+        path = os.path.join(_data_dir(), "picks", "ambush_top5.json")  # 2026-12-09：与 ambush_rank.OUT 对齐
         if not os.path.isfile(path):
             self.table.setRowCount(0)
             self.status.setText("暂无雷达名单（点「重算」生成 %s）" % path)

@@ -30,7 +30,7 @@ COST = 0.3
 # 名称表
 NAMES = {}
 try:
-    m = json.load(open(os.path.join(ROOT, 'data', '_industry_leader_map.json'), encoding='utf-8'))
+    m = json.load(open(os.path.join(ROOT, 'data', 'industry_leader_map.json'), encoding='utf-8'))
     for s in m.get('sectors', []):
         for l in (s.get('core_leaders') or []):
             NAMES[str(l.get('code'))] = l.get('name')

@@ -90,7 +90,7 @@
       "type": "已知遗留差异",
       "severity": "低",
       "status": "pending",
-      "detail": "PC scan_short 从 data/picks/_resonance_ambush.json 读共振埋伏 +20，APK 无该本地数据源，未实现。属数据可得性差异，不在本次双端口径清单。",
+      "detail": "PC scan_short 从 data/picks/resonance_ambush.json 读共振埋伏 +20，APK 无该本地数据源，未实现。属数据可得性差异，不在本次双端口径清单。",
       "fix": "待定：若需一致，需 PC 把共振埋伏候选随 push_latest.json 下发 APK。"
     }
   ],

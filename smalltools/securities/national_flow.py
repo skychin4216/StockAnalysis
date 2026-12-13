@@ -46,8 +46,8 @@
   ss  0.9（配置型：连续 ≥2 期即确认）
 
 产物：
-  data/_national_flow_hist.json                     （PC 侧，拟合/推送复用）
-  app/src/main/assets/data/_national_flow_hist.json （APK 内置，双端只读不算）
+  data/national_flow_hist.json                     （PC 侧，拟合/推送复用）
+  app/src/main/assets/data/national_flow_hist.json （APK 内置，双端只读不算）
   结构：{schema, asof, codes, built, judge_day, snap:{code:{...}}, stocks:{code:{name, theme,
           nat:[{end,notice,name,ratio,state}], big:[...], ss:[...],
           blk:[{end,notice,name,ratio,state,kind,type}],
@@ -89,8 +89,8 @@ _HEAD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
 
 DATA_DIR = os.path.join(ROOT, "data")
 ASSET_DATA = os.path.join(ROOT, "app", "src", "main", "assets", "data")
-OUT_FILE = os.path.join(DATA_DIR, "_national_flow_hist.json")
-ASSET_OUT = os.path.join(ASSET_DATA, "_national_flow_hist.json")
+OUT_FILE = os.path.join(DATA_DIR, "national_flow_hist.json")
+ASSET_OUT = os.path.join(ASSET_DATA, "national_flow_hist.json")
 PROG_FILE = os.path.join(DATA_DIR, "_national_flow_progress.json")
 
 # 资产 schema 版本：结构变更时 +1，使断点续跑自动失效
@@ -563,7 +563,7 @@ def flow_bundle(stock, day):
 def build_snapshot(stocks, day):
     """当前时点状态快照 —— 供 pipeline 节点 / APK / 推送表**只读**，避免 Python/Kotlin/推送三处重算口径。
 
-    与 _inst_holdings.json 内嵌 grade 同一模式：算法只在 smalltools，资产内预计算。
+    与 inst_holdings.json 内嵌 grade 同一模式：算法只在 smalltools，资产内预计算。
     （回溯拟合不读快照，直接逐日调 flow_bundle —— 状态随时点变化，必须逐日算。）
     """
     snap = {}
@@ -609,7 +609,7 @@ def build_snapshot(stocks, day):
 # ═══════════════════════ 数据采集 ═══════════════════════
 
 def load_national_hist():
-    """读 data/_national_flow_hist.json（PC 侧）。"""
+    """读 data/national_flow_hist.json（PC 侧）。"""
     try:
         with open(OUT_FILE, encoding="utf-8") as f:
             return json.load(f) or {}
@@ -643,7 +643,7 @@ def target_codes(explicit=None):
     except (OSError, ValueError):
         pass
     try:
-        with open(os.path.join(DATA_DIR, "_etf_top5_hist.json"), encoding="utf-8") as f:
+        with open(os.path.join(DATA_DIR, "etf_top5_hist.json"), encoding="utf-8") as f:
             return sorted(((json.load(f) or {}).get("codes") or {}).keys())
     except (OSError, ValueError):
         return []

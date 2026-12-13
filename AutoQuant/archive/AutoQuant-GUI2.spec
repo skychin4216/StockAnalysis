@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_data_files
 
-datas = [('data', 'data'), ('..\\smalltools\\_kline_cache.json', '.'), ('..\\smalltools\\_records', '_records'), ('cloud_config.json', '.'), ('ai_keys.properties', '.')]
+datas = [('data', 'data'), ('..\\smalltools\\_kline_cache.json', '.'), ('..\\smalltools\\records', 'records'), ('cloud_config.json', '.'), ('ai_keys.properties', '.')]
 datas += collect_data_files('akshare')
 
 

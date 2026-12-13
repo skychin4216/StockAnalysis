@@ -87,7 +87,7 @@ def _exit_mode():
 HOLD_STOP = -0.06      # hold 模式只保留灾难止损（-3% 会把正常波动打掉）
 
 
-SHADOW = os.path.join(ROOT, "data", "_records", "_short_t_shadow.jsonl")
+SHADOW = os.path.join(ROOT, "data", "records", "short_t_shadow.jsonl")
 
 
 def _shadow_append(rows):

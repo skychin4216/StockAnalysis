@@ -23,7 +23,7 @@
 
   python smalltools/phase/phase_factor_bt.py --types 短线 --sample 2 --k 1,2,3
   python smalltools/phase/phase_factor_bt.py --types 短线,中线,长线 --sample 3 --start 2021-01-01
-结果落 `smalltools/_records/phase_factor_bt.json`。
+结果落 `smalltools/records/phase_factor_bt.json`。
 """
 import argparse
 import json
@@ -49,7 +49,7 @@ from tools import sector_launch as SL # noqa: E402
 from util.industry_map import build_industry   # noqa: E402
 from phase.phase_coef_bt import fwd_ret, board_stocks   # noqa: E402
 
-OUT = os.path.join(HERE, "_records", "phase_factor_bt.json")
+OUT = os.path.join(HERE, "records", "phase_factor_bt.json")
 HORIZONS = (5, 10, 20)
 SIDES = ("tech", "exp", "launch", "launchI", "both", "bothI")
 

@@ -519,7 +519,7 @@ class Responder:
         return ("（详情见 PC 日志）\n" + "\n".join(tail)) if tail else "（无输出）"
 
     def _handle_selffit(self, msg_id: str, content: str) -> None:
-        """回溯拟合（长任务）：跑 _self_fit_pipeline.py --write，结果写回 XML 并推 APK。"""
+        """回溯拟合（长任务）：跑 self_fit_pipeline.py --write，结果写回 XML 并推 APK。"""
         import re as _re
         import subprocess
         months = None
@@ -540,7 +540,7 @@ class Responder:
             pass
         try:
             proc = subprocess.run(
-                [sys.executable, "-X", "utf8", "_self_fit_pipeline.py",
+                [sys.executable, "-X", "utf8", "self_fit_pipeline.py",
                  "--write", "--recent-bars", str(bars), "--save", save, "--iters", str(iters)],
                 cwd=aq, capture_output=True, text=True, timeout=3600,
                 encoding="utf-8", errors="replace")

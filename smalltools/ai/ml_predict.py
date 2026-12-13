@@ -7,7 +7,7 @@ PC 端 ML 选股模型：KNN + XGBoost
 
 两种模式（--mode）：
   all     全市场快照样本（每股票每交易日）：预测力普查（任务极难，AUC≈0.5 属正常）
-  signals 已选中信号样本（_records/selected_*.json）：与 IC 排序器同一场景，
+  signals 已选中信号样本（records/selected_*.json）：与 IC 排序器同一场景，
           看 ML 排序 vs IC 排序谁选出的 Top 组合收益更高（本项目的主用途）
 
 方法（严格无未来函数）：
@@ -18,7 +18,7 @@ PC 端 ML 选股模型：KNN + XGBoost
 - 模型：KNeighborsClassifier(5/10/20 取最优) + XGBClassifier
 - 评估：AUC / 准确率(对比多数类基线) / 验证集 Top-K 组合平均收益
         vs IC 排序 Top-K vs 全体平均
-产出：_records/ml_models.json + 控制台对比表
+产出：records/ml_models.json + 控制台对比表
 用法：
   python ml_predict.py                  # 默认 signals（主用途）
   python ml_predict.py --mode all       # 全市场普查
@@ -45,7 +45,7 @@ from bt.regime.full_cycle_backtest import load_cache
 
 warnings.filterwarnings("ignore")
 
-RECORD_DIR = os.path.join(TOOLS, "_records")
+RECORD_DIR = os.path.join(TOOLS, "records")
 PERIODS = ["短线", "中线", "长线"]
 HORIZON = {"": 5, "短线": 10, "中线": 20, "长线": 30}
 DIR_CODE = {"DOWNTREND": -2, "OSCILLATION": 0, "ACCUMULATION": 2,
@@ -61,7 +61,7 @@ _ROOT = os.path.dirname(_HERE)
 _PARAM_CANDIDATES = [
     os.path.join(_ROOT, "app", "src", "main", "assets", "backtest_params.json"),
     os.path.join(_ROOT, "data", "backtest_params.json"),
-    os.path.join(_HERE, "_records", "backtest_params.json"),
+    os.path.join(_HERE, "records", "backtest_params.json"),
 ]
 
 
@@ -164,7 +164,7 @@ def build_stock_features(snaps):
 
 
 def load_signal_rows(cache, period):
-    """从 _records/selected_*.json 加载信号样本。
+    """从 records/selected_*.json 加载信号样本。
     返回: DataFrame(date=asof, code, 特征..., y_h/fwd_h)
     """
     h = HORIZON[period]
@@ -303,7 +303,7 @@ def main():
     if args.mode == "all":
         print(f"全市场快照采样（step={args.step}）")
     else:
-        print("已选中信号样本（_records/selected_*.json）")
+        print("已选中信号样本（records/selected_*.json）")
 
     result = {}
     for period in PERIODS:
@@ -345,7 +345,7 @@ def main():
 
     with open(os.path.join(RECORD_DIR, "ml_models.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=1, default=float)
-    print(f"\n耗时 {time.time() - t0:.1f}s | 结果已保存 _records/ml_models.json")
+    print(f"\n耗时 {time.time() - t0:.1f}s | 结果已保存 records/ml_models.json")
 
 
 if __name__ == "__main__":

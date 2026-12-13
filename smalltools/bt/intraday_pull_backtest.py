@@ -41,7 +41,7 @@ import json
 ROOT = _ROOT
 sys.path.insert(0, os.path.join(ROOT, 'smalltools'))
 sys.path.insert(0, os.path.join(ROOT, 'app', 'src', 'main', 'assets', 'usecases'))
-OUT_JSON = os.path.join(ROOT, 'data', 'stats', '_intraday_pull_stats.json')
+OUT_JSON = os.path.join(ROOT, 'data', 'stats', 'intraday_pull_stats.json')
 
 SHAPES = ['PULL_BACK', 'SELL_OFF', 'NEUTRAL']
 BUCKETS = ['A_pos60<=-35', 'B_-35<pos60<=-20', 'C_ret5<=-8']

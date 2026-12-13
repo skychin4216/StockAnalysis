@@ -14,7 +14,7 @@
   - 2026-12-01：移除独立的 QMT_SIM_BRIDGE「模拟桥开关」。文件桥接只是通道，通道不标模拟、
     不作为放行开关；真/模拟由登录账号类型/QMT 客户端模式决定，sim 标记由桥接配置账号属性给出。
   - 所有真单打 source 标签（periodic_short/mid/long、fund、resonance_buy/sell），
-    落 data/_trade_orders.jsonl 的 reason 字段，便于事后归因。
+    落 data/trade_orders.jsonl 的 reason 字段，便于事后归因。
 
 与 PC `_trade_gateway.build()` / APK `TradingApi.get(VIRTUAL)` 的关系：
   - PC：调用方先问 `should_live("stock")`，True 才 `tg.build("qmt", dry_run=False)`；
@@ -35,7 +35,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 FLAGS_PATH = os.path.join(ROOT,
-                          "data", "_live_trade_flags.json")
+                          "data", "live_trade_flags.json")
 
 # 策略来源枚举
 STRATEGIES = ("stock", "fund", "resonance", "dividend", "dip")
@@ -142,7 +142,7 @@ def status():
                           (ENV_TRADE_LIVE,) + tuple(ENV_SUB.values())
                           if os.environ.get(n)},
         "note": "总闸 TRADE_LIVE AND 策略子闸(LIVE_RESONANCE/LIVE_STOCK/LIVE_FUND…) 才真下单；"
-                "LIVE_TRADING 已删除；环境变量优先于 data/_live_trade_flags.json；"
+                "LIVE_TRADING 已删除；环境变量优先于 data/live_trade_flags.json；"
                 "APK 永远 VIRTUAL，真单经 COS 中继回 PC 落地。",
     }
 

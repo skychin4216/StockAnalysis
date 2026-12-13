@@ -1,0 +1,30 @@
+{
+ "baseline": {
+  "samples": 52,
+  "top": 52,
+  "win_rate": 59.6,
+  "fail5_rate": 98.1,
+  "avg_fwd": 1.14
+ },
+ "expert": {
+  "samples": 52,
+  "top": 52,
+  "win_rate": 65.4,
+  "fail5_rate": 98.1,
+  "avg_fwd": 1.41
+ },
+ "deep": {
+  "samples": 52,
+  "top": 52,
+  "win_rate": 63.5,
+  "fail5_rate": 100.0,
+  "avg_fwd": 1.47
+ },
+ "agent": {
+  "samples": 52,
+  "top": 52,
+  "win_rate": 57.7,
+  "fail5_rate": 98.1,
+  "avg_fwd": 1.16
+ }
+}

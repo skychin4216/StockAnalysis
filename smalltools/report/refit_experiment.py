@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-拟合窗口对比实验（不重跑回溯扫描，直接复用 _records 已持久化信号）
+拟合窗口对比实验（不重跑回溯扫描，直接复用 records 已持久化信号）
 ========================================================================
 背景：短线只用最近 1/3 个月拟合，样本少、参数抖动大。
 本脚本对同一批信号，用不同拟合窗口（当前 1/3 月 / 扩展 3/6 月 / 全量三年）
 分别重算每月的拟合矩阵，并逐窗口重放样本外交易，对比：
   - 样本外收益（平均收益/胜率/累计/盈亏因子/最大回撤）
   - 参数抖动率（相邻月拟合规则不一致的比例，越低越稳）
-输出：_records/refit_experiment.json
+输出：records/refit_experiment.json
 
 用法：
   python refit_experiment.py                 # 三组全量对比
@@ -30,7 +30,7 @@ from backtest.backtest_guangmo import PARAMS
 from bt.regime.full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES
 from bt.forward.walk_forward import month_windows, fit_sell, RULES_KEY
 
-RECORD_DIR = os.path.join(TOOLS, "_records")
+RECORD_DIR = os.path.join(TOOLS, "records")
 PERIODS = ["短线", "中线", "长线"]
 STATES = ["BULLISH", "OSCILLATION", "BEARISH", "CRASH"]
 
@@ -196,7 +196,7 @@ def main():
     with open(os.path.join(RECORD_DIR, "refit_experiment.json"), "w", encoding="utf-8") as f:
         json.dump({"groups": GROUPS, "windows": len(tags), "result": out},
                   f, ensure_ascii=False, indent=1)
-    print("\n结果已保存 _records/refit_experiment.json")
+    print("\n结果已保存 records/refit_experiment.json")
 
 
 if __name__ == "__main__":

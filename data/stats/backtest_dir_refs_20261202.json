@@ -23,19 +23,19 @@
   "cycle": {
    "files": 128,
    "read_files": [
-    "AutoQuant\\_ab_validation.py",
-    "AutoQuant\\_check_cache_day.py",
-    "AutoQuant\\_check_ret_meaning.py",
-    "AutoQuant\\_fit_tier_proto.py",
-    "AutoQuant\\_fix_cache_order.py",
-    "AutoQuant\\_holdout_analysis.py",
-    "AutoQuant\\_market_deja_vu.py",
-    "AutoQuant\\_self_fit_pipeline.py",
-    "AutoQuant\\_stop_profiling.py",
-    "AutoQuant\\_wf_half_year_compare.py",
-    "AutoQuant\\_wf_longbacktest.py",
-    "AutoQuant\\_wf_pipeline_vs_smalltools.py",
-    "AutoQuant\\_wf_vp_hist.py",
+    "AutoQuant\\ab_validation.py",
+    "AutoQuant\\check_cache_day.py",
+    "AutoQuant\\check_ret_meaning.py",
+    "AutoQuant\\fit_tier_proto.py",
+    "AutoQuant\\fix_cache_order.py",
+    "AutoQuant\\holdout_analysis.py",
+    "AutoQuant\\market_deja_vu.py",
+    "AutoQuant\\self_fit_pipeline.py",
+    "AutoQuant\\stop_profiling.py",
+    "AutoQuant\\wf_half_year_compare.py",
+    "AutoQuant\\wf_longbacktest.py",
+    "AutoQuant\\wf_pipeline_vs_smalltools.py",
+    "AutoQuant\\wf_vp_hist.py",
     "AutoQuant\\autoquant\\gui\\dividend_tab.py",
     "AutoQuant\\dist\\AutoQuant-GUI\\_internal\\IPython\\extensions\\deduperreload\\deduperreload.py",
     "AutoQuant\\dist\\AutoQuant-GUI\\_internal\\app\\src\\main\\assets\\usecases\\usecase_pipeline.py",
@@ -193,16 +193,16 @@
     "smalltools\\_sector_crash_rotation.py"
    ]
   },
-  "_stats": {
+  "stats_archive": {
    "files": 275,
    "read_files": [
     "AutoQuant\\_legacy\\run_screen_simple.py",
-    "AutoQuant\\_wf_half_year_compare.py",
-    "AutoQuant\\_wf_longbacktest.py",
+    "AutoQuant\\wf_half_year_compare.py",
+    "AutoQuant\\wf_longbacktest.py",
     "AutoQuant\\autoquant\\gui\\review_tab.py",
     "AutoQuant\\autoquant\\gui\\stats_tab.py",
     "AutoQuant\\backtest_by_weekday.py",
-    "AutoQuant\\cloudsync\\_compare_simulate.py",
+    "AutoQuant\\cloudsync\\compare_simulate.py",
     "AutoQuant\\dist\\AutoQuant-GUI\\_internal\\app\\src\\main\\assets\\usecases\\usecase_pipeline.py",
     "core\\algorithms\\auto_trader.py",
     "smalltools\\_add_leaders.py",
@@ -500,12 +500,12 @@
   "stats": {
    "files": 341,
    "read_files": [
-    "AutoQuant\\_ana_trades.py",
+    "AutoQuant\\ana_trades.py",
     "AutoQuant\\_legacy\\run_screen.py",
     "AutoQuant\\_legacy\\run_screen_simple.py",
-    "AutoQuant\\_wf_half_year_compare.py",
-    "AutoQuant\\_wf_longbacktest.py",
-    "AutoQuant\\_wf_vp_hist.py",
+    "AutoQuant\\wf_half_year_compare.py",
+    "AutoQuant\\wf_longbacktest.py",
+    "AutoQuant\\wf_vp_hist.py",
     "AutoQuant\\autoquant\\agent_tools.py",
     "AutoQuant\\autoquant\\auto_jobs.py",
     "AutoQuant\\autoquant\\board_search.py",
@@ -518,7 +518,7 @@
     "AutoQuant\\autoquant\\gui\\stats_tab.py",
     "AutoQuant\\autoquant\\hot_sector_config.py",
     "AutoQuant\\backtest_by_weekday.py",
-    "AutoQuant\\cloudsync\\_compare_simulate.py",
+    "AutoQuant\\cloudsync\\compare_simulate.py",
     "AutoQuant\\dist\\AutoQuant-GUI\\_internal\\app\\src\\main\\assets\\usecases\\usecase_pipeline.py",
     "AutoQuant\\test_dragon_filter.py",
     "AutoQuant\\test_filter_v2.py",
@@ -1113,8 +1113,8 @@
     "read": [
      "19:python smalltools/_cycle_regime_bt.py",
      "20:python smalltools/_cycle_regime_bt.py --start 2021-01-01 --step 10",
-     "21:输出：控制台表格 + data/stats/_cycle_regime_bt.json",
-     "37:\"data\", \"_cycle_regime_bt.json\")",
+     "21:输出：控制台表格 + data/stats/cycle_regime_bt.json",
+     "37:\"data\", \"cycle_regime_bt.json\")",
      "41:def _fft_cycle(closes, lo=20, hi=120):",
      "120:cache[t] = _fft_cycle(closes[t - 249: t + 1])",
      "219:\"cycle\": a_out, \"regime\": b_out}"
@@ -1237,7 +1237,7 @@
      "105:def fed_cycles(rate):",
      "326:segs = fed_cycles(rate) + flat_windows(fed_cycles(rate), rate)",
      "345:\"cycles\": rows, \"phase_agg\": agg, \"first_hike\": fh}",
-     "346:p = os.path.join(DATA, \"_stats\", \"fed_cycle_bt.json\")",
+     "346:p = os.path.join(DATA, \"stats_archive\", \"fed_cycle_bt.json\")",
      "386:os.path.join(OUT_TABLE, \"fed_cycle_%s.png\" % ts))"
     ]
    },
@@ -1271,7 +1271,7 @@
      "72:cycles.append(round(n / k, 1) if k else None)",
      "75:return float(pred_ret), cycles",
      "150:out = dict(ts=TODAY, cmd=\"python smalltools/_fourier_cycle.py\", k=a.k,",
-     "314:p = os.path.join(ROOT, \"data\", \"_stats\", \"fourier_cycle.json\")"
+     "314:p = os.path.join(ROOT, \"data\", \"stats_archive\", \"fourier_cycle.json\")"
     ]
    },
    "smalltools\\_fund_gate_backtest.py": {
@@ -1342,7 +1342,7 @@
      "24:python smalltools/_long_cycle_pos_bt.py --step 2         # 隔月，快一倍",
      "25:python smalltools/_long_cycle_pos_bt.py --states OSCILLATION",
      "27:产物：`data/stats/long_cycle_pos_bt.json`（逐票明细 + 分状态×分档汇总）",
-     "46:OUT_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"long_cycle_pos_bt.json\")",
+     "46:OUT_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"long_cycle_pos_bt.json\")",
      "139:from _full_cycle_backtest import market_state"
     ]
    },
@@ -1463,7 +1463,7 @@
     "write": [],
     "read": [
      "20:- 宏观阶段：加息周期（`_fed_cycle_bt` 的 current，加息初期 = 杀估值窗口）",
-     "149:p = os.path.join(DATA, \"_stats\", \"fed_cycle_bt.json\")"
+     "149:p = os.path.join(DATA, \"stats_archive\", \"fed_cycle_bt.json\")"
     ]
    },
    "smalltools\\_prod_paths.py": {
@@ -1564,7 +1564,7 @@
     "read": [
      "23:输出：data/stats/sector_cycle_probe.json",
      "24:用法： python smalltools/_sector_cycle_probe.py [--w 400] [--min-bars 500] [--step 20]",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"sector_cycle_probe.json\")",
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"sector_cycle_probe.json\")",
      "189:out = dict(ts=TODAY, cmd=\"python smalltools/_sector_cycle_probe.py\","
     ]
    },
@@ -1572,7 +1572,7 @@
     "write": [],
     "read": [
      "8:输出：data/stats/sector_rally_lifecycle.json",
-     "18:OUT=os.path.join(ROOT,'data','_stats','sector_rally_lifecycle.json')"
+     "18:OUT=os.path.join(ROOT,'data','stats_archive','sector_rally_lifecycle.json')"
     ]
    },
    "smalltools\\_self_review.py": {
@@ -1740,7 +1740,7 @@
      "49:from smalltools._full_cycle_backtest import load_cache, simulate_trade, stats, SELL_RULES  # noqa: E"
     ]
    },
-   "AutoQuant\\_ab_validation.py": {
+   "AutoQuant\\ab_validation.py": {
     "write": [],
     "read": [
      "8:模拟器：等价 _full_cycle_backtest.simulate_trade 的 hold 分支（做T模型同款），",
@@ -1748,73 +1748,73 @@
      "25:# all_dates 与 _full_cycle_backtest 同口径：全部股票 snaps 日期并集"
     ]
    },
-   "AutoQuant\\_check_cache_day.py": {
+   "AutoQuant\\check_cache_day.py": {
     "write": [],
     "read": [
      "9:from _full_cycle_backtest import load_cache  # noqa: E402"
     ]
    },
-   "AutoQuant\\_check_ret_meaning.py": {
+   "AutoQuant\\check_ret_meaning.py": {
     "write": [],
     "read": [
      "31:from _full_cycle_backtest import load_cache"
     ]
    },
-   "AutoQuant\\_fit_tier_proto.py": {
+   "AutoQuant\\fit_tier_proto.py": {
     "write": [],
     "read": [
      "29:from _full_cycle_backtest import sell_rule_for, sell_rule_auto, vol20_at"
     ]
    },
-   "AutoQuant\\_fix_cache_order.py": {
+   "AutoQuant\\fix_cache_order.py": {
     "write": [],
     "read": [
      "13:from _full_cycle_backtest import CACHE  # noqa: E402"
     ]
    },
-   "AutoQuant\\_holdout_analysis.py": {
+   "AutoQuant\\holdout_analysis.py": {
     "write": [],
     "read": [
      "22:from _full_cycle_backtest import load_cache  # noqa: E402"
     ]
    },
-   "AutoQuant\\_market_deja_vu.py": {
+   "AutoQuant\\market_deja_vu.py": {
     "write": [],
     "read": [
      "18:from _full_cycle_backtest import load_cache  # noqa: E402"
     ]
    },
-   "AutoQuant\\_self_fit_pipeline.py": {
+   "AutoQuant\\self_fit_pipeline.py": {
     "write": [],
     "read": [
      "45:from _full_cycle_backtest import load_cache, market_state, simulate_trade, sell_rule_for"
     ]
    },
-   "AutoQuant\\_stop_profiling.py": {
+   "AutoQuant\\stop_profiling.py": {
     "write": [],
     "read": [
      "17:from _full_cycle_backtest import load_cache  # noqa: E402"
     ]
    },
-   "AutoQuant\\_wf_half_year_compare.py": {
+   "AutoQuant\\wf_half_year_compare.py": {
     "write": [],
     "read": [
      "37:from _full_cycle_backtest import load_cache, market_state, simulate_trade, sell_rule_for"
     ]
    },
-   "AutoQuant\\_wf_longbacktest.py": {
+   "AutoQuant\\wf_longbacktest.py": {
     "write": [],
     "read": [
      "29:from _full_cycle_backtest import (  # noqa: E402"
     ]
    },
-   "AutoQuant\\_wf_pipeline_vs_smalltools.py": {
+   "AutoQuant\\wf_pipeline_vs_smalltools.py": {
     "write": [],
     "read": [
      "19:from _full_cycle_backtest import load_cache, market_state, simulate_trade, sell_rule_for"
     ]
    },
-   "AutoQuant\\_wf_vp_hist.py": {
+   "AutoQuant\\wf_vp_hist.py": {
     "write": [],
     "read": [
      "11:复用 smalltools/_full_cycle_backtest 的 simulate_trade/sell_rule_for/stats 口径，",
@@ -2046,7 +2046,7 @@
     ]
    }
   },
-  "_stats": {
+  "stats_archive": {
    "smalltools\\dip_crossstar_stat.py": {
     "write": [],
     "read": [
@@ -2081,7 +2081,7 @@
     "write": [],
     "read": [
      "31:产出：data/stats/algo_ab_bt.json",
-     "43:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"algo_ab_bt.json\")"
+     "43:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"algo_ab_bt.json\")"
     ]
    },
    "smalltools\\_ambush_forward_bt.py": {
@@ -2112,18 +2112,18 @@
    },
    "smalltools\\_amp_regime_stats.py": {
     "write": [
-     "266:open(os.path.join(ROOT, \"data\", \"_amp_regime_stats.json\"), \"w\", encoding=\"utf-8\"),"
+     "266:open(os.path.join(ROOT, \"data\", \"amp_regime_stats.json\"), \"w\", encoding=\"utf-8\"),"
     ],
     "read": [
      "22:用法：python smalltools/_amp_regime_stats.py --start 2020-01-01 --step 5 [--limit N]",
-     "23:输出：控制台 + data/stats/_amp_regime_stats.json + data/_amp_regime_report.txt"
+     "23:输出：控制台 + data/stats/amp_regime_stats.json + data/_amp_regime_report.txt"
     ]
    },
    "smalltools\\_archetype_bt.py": {
     "write": [],
     "read": [
      "6:输出：data/stats/archetype_bt.json",
-     "18:OUT=os.path.join(ROOT,'data','_stats','archetype_bt.json')"
+     "18:OUT=os.path.join(ROOT,'data','stats_archive','archetype_bt.json')"
     ]
    },
    "smalltools\\_archetype_signal.py": {
@@ -2136,7 +2136,7 @@
     "write": [],
     "read": [
      "12:输出：data/stats/atr_adaptive_tp.json",
-     "23:OUT=os.path.join(ROOT,'data','_stats','atr_adaptive_tp.json')"
+     "23:OUT=os.path.join(ROOT,'data','stats_archive','atr_adaptive_tp.json')"
     ]
    },
    "smalltools\\_auction_leader.py": {
@@ -2144,8 +2144,8 @@
     "read": [
      "23:- `data/stats/auction_leader_bt.json`          分桶回测明细",
      "24:- `data/stats/auction_leader_reference.json`   **推荐阈值/权重**（选股读取这一份）",
-     "49:BT_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_bt.json\")",
-     "50:REF_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_reference.json\")"
+     "49:BT_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_bt.json\")",
+     "50:REF_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_reference.json\")"
     ]
    },
    "smalltools\\_auction_leader_bt.py": {
@@ -2153,8 +2153,8 @@
     "read": [
      "21:- `data/stats/auction_leader_bt.json`          分桶统计",
      "22:- `data/stats/auction_leader_reference.json`  推荐阈值/权重（生产 `_auction_leader.reference()` 读它）",
-     "50:BT_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_bt.json\")",
-     "51:REF_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_reference.json\")"
+     "50:BT_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_bt.json\")",
+     "51:REF_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_reference.json\")"
     ]
    },
    "smalltools\\_august_diag.py": {
@@ -2167,30 +2167,30 @@
    "smalltools\\_backtest_bottom_reversal.py": {
     "write": [],
     "read": [
-     "53:def _stats(vals: List[float]) -> Dict:",
-     "157:\"groups\": {k: {str(h): _stats(v.get(h, [])) for h in HOLDS}",
-     "165:cell[k] = _stats(v)"
+     "53:def stats_archive(vals: List[float]) -> Dict:",
+     "157:\"groups\": {k: {str(h): stats_archive(v.get(h, [])) for h in HOLDS}",
+     "165:cell[k] = stats_archive(v)"
     ]
    },
    "smalltools\\_backtest_mainforce.py": {
     "write": [],
     "read": [
-     "99:def _stats(vals: List[float]) -> Dict:",
-     "152:res[\"states\"][s] = {str(h): _stats(by_state[s].get(h, [])) for h in HOLDS}",
-     "153:res[\"baseline\"] = {str(h): _stats(allr[h]) for h in HOLDS}",
-     "166:cell[s] = _stats(v)",
-     "168:cell[\"【基准】\"] = _stats(allv)",
-     "232:\"bins\": {str(k): _stats(v) for k, v in sorted(bins.items())}}"
+     "99:def stats_archive(vals: List[float]) -> Dict:",
+     "152:res[\"states\"][s] = {str(h): stats_archive(by_state[s].get(h, [])) for h in HOLDS}",
+     "153:res[\"baseline\"] = {str(h): stats_archive(allr[h]) for h in HOLDS}",
+     "166:cell[s] = stats_archive(v)",
+     "168:cell[\"【基准】\"] = stats_archive(allv)",
+     "232:\"bins\": {str(k): stats_archive(v) for k, v in sorted(bins.items())}}"
     ]
    },
    "smalltools\\_backtest_pipeline.py": {
     "write": [],
     "read": [
-     "48:def _stats(vals: List[float]) -> Dict:",
-     "139:\"verdicts\": {k: {str(h): _stats(v.get(h, [])) for h in HOLDS}",
-     "141:\"bins\": {str(k): {str(h): _stats(v.get(h, [])) for h in HOLDS}",
-     "143:\"baseline\": {str(h): _stats(allr[h]) for h in HOLDS},",
-     "152:sweep[str(s)] = {\"t5\": _stats(v5), \"t10\": _stats(v10)}"
+     "48:def stats_archive(vals: List[float]) -> Dict:",
+     "139:\"verdicts\": {k: {str(h): stats_archive(v.get(h, [])) for h in HOLDS}",
+     "141:\"bins\": {str(k): {str(h): stats_archive(v.get(h, [])) for h in HOLDS}",
+     "143:\"baseline\": {str(h): stats_archive(allr[h]) for h in HOLDS},",
+     "152:sweep[str(s)] = {\"t5\": stats_archive(v5), \"t10\": stats_archive(v10)}"
     ]
    },
    "smalltools\\_bb_family_bt.py": {
@@ -2209,7 +2209,7 @@
    "smalltools\\_bear_sector_bt.py": {
     "write": [],
     "read": [
-     "36:OUT_JSON = os.path.join(DATA, \"_stats\", \"bear_sector_bt.json\")"
+     "36:OUT_JSON = os.path.join(DATA, \"stats_archive\", \"bear_sector_bt.json\")"
     ]
    },
    "smalltools\\_board_ab.py": {
@@ -2225,21 +2225,21 @@
     "write": [],
     "read": [
      "25:结果落 `data/stats/board_pos_coef_bt.json`。",
-     "42:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"board_pos_coef_bt.json\")"
+     "42:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"board_pos_coef_bt.json\")"
     ]
    },
    "smalltools\\_broker_bank_lead.py": {
     "write": [],
     "read": [
      "18:输出：data/stats/broker_bank_lead.json",
-     "30:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"broker_bank_lead.json\")"
+     "30:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"broker_bank_lead.json\")"
     ]
    },
    "smalltools\\_bugfix_ab_bt.py": {
     "write": [],
     "read": [
      "16:输出：data/stats/bugfix_ab_bt.json",
-     "33:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"bugfix_ab_bt.json\")"
+     "33:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"bugfix_ab_bt.json\")"
     ]
    },
    "smalltools\\_bull_bear_anchor.py": {
@@ -2272,7 +2272,7 @@
     "write": [],
     "read": [
      "12:输出：data/stats/crash_circuit_bt.json",
-     "21:OUT=os.path.join(ROOT,'data','_stats','crash_circuit_bt.json')"
+     "21:OUT=os.path.join(ROOT,'data','stats_archive','crash_circuit_bt.json')"
     ]
    },
    "smalltools\\_cycle_stats.py": {
@@ -2291,7 +2291,7 @@
     "read": [
      "20:python smalltools/_dag_vs_phase_stats.py            # 出表 + 出图",
      "21:python smalltools/_dag_vs_phase_stats.py --fwd 20   # 只看 20 日口径",
-     "169:p = os.path.join(DATA, \"_stats\", \"dag_vs_phase_bt.json\")"
+     "169:p = os.path.join(DATA, \"stats_archive\", \"dag_vs_phase_bt.json\")"
     ]
    },
    "smalltools\\_daily_intel.py": {
@@ -2313,7 +2313,7 @@
     "write": [],
     "read": [
      "20:输出： 控制台表格 + data/stats/dip_right_side_bt.json",
-     "31:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dip_right_side_bt.json\")"
+     "31:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dip_right_side_bt.json\")"
     ]
    },
    "smalltools\\_distribution_risk.py": {
@@ -2326,7 +2326,7 @@
     "write": [],
     "read": [
      "7:输出：data/stats/distribution_risk_bt.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','distribution_risk_bt.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','distribution_risk_bt.json')"
     ]
    },
    "smalltools\\_dividend_cycle_bt.py": {
@@ -2342,13 +2342,13 @@
     "write": [],
     "read": [
      "15:输出：data/stats/dividend_defense.json",
-     "27:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dividend_defense.json\")"
+     "27:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dividend_defense.json\")"
     ]
    },
    "smalltools\\_dividend_long_bt.py": {
     "write": [],
     "read": [
-     "49:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dividend_long_bt.json\")"
+     "49:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dividend_long_bt.json\")"
     ]
    },
    "smalltools\\_dividend_stats.py": {
@@ -2364,7 +2364,7 @@
     "write": [],
     "read": [
      "22:输出：data/stats/dividend_trend_timing.json",
-     "34:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dividend_trend_timing.json\")",
+     "34:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dividend_trend_timing.json\")",
      "86:def fwd_stats(rets, cal, i, h):",
      "187:r, mdd = fwd_stats(rets, cal, i, h)",
      "211:row[label] = stats([fwd_stats(rets, cal, i, 60)[0] for i in ii])",
@@ -2374,7 +2374,7 @@
    "smalltools\\_dragon_head_bt.py": {
     "write": [],
     "read": [
-     "36:OUT_JSON = os.path.join(DATA, \"_stats\", \"dragon_head_bt.json\")"
+     "36:OUT_JSON = os.path.join(DATA, \"stats_archive\", \"dragon_head_bt.json\")"
     ]
    },
    "smalltools\\_dual_strategy_by_board.py": {
@@ -2400,10 +2400,10 @@
    },
    "smalltools\\_emotion_leader_bt.py": {
     "write": [
-     "393:jd = json.load(open(os.path.join(DATA, \"_stats\", \"july_aretrace_20261128.json\"), \"r\", encoding=\"utf-"
+     "393:jd = json.load(open(os.path.join(DATA, \"stats_archive\", \"july_aretrace_20261128.json\"), \"r\", encoding=\"utf-"
     ],
     "read": [
-     "33:DEFAULT_OUT = os.path.join(DATA, \"_stats\", \"emotion_leader_20261128.json\")"
+     "33:DEFAULT_OUT = os.path.join(DATA, \"stats_archive\", \"emotion_leader_20261128.json\")"
     ]
    },
    "smalltools\\_engine_compare.py": {
@@ -2428,9 +2428,9 @@
    "smalltools\\_etf_holdings.py": {
     "write": [],
     "read": [
-     "1471:seq, groups, _stats, _rejected = col",
-     "1520:seq, groups, _stats, _rejected = col",
-     "1690:seq, groups, _stats, rejected = col"
+     "1471:seq, groups, stats_archive, _rejected = col",
+     "1520:seq, groups, stats_archive, _rejected = col",
+     "1690:seq, groups, stats_archive, rejected = col"
     ]
    },
    "smalltools\\_exit_rules_bt.py": {
@@ -2468,9 +2468,9 @@
     "write": [],
     "read": [
      "14:- 美股：新浪美股日 K（.INX 标普500 / .IXIC 纳指 / .DJI 道指），缓存 `data/stats/us_index.json`",
-     "35:US_CACHE = os.path.join(DATA, \"_stats\", \"us_index.json\")",
+     "35:US_CACHE = os.path.join(DATA, \"stats_archive\", \"us_index.json\")",
      "56:\"\"\"新浪美股日 K → {symbol: {date: close}}，缓存到 data/stats/us_index.json。\"\"\"",
-     "346:p = os.path.join(DATA, \"_stats\", \"fed_cycle_bt.json\")"
+     "346:p = os.path.join(DATA, \"stats_archive\", \"fed_cycle_bt.json\")"
     ]
    },
    "smalltools\\_final_method_stats.py": {
@@ -2500,7 +2500,7 @@
    "smalltools\\_first_limit_bins.py": {
     "write": [],
     "read": [
-     "29:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"first_limit_bins.json\")",
+     "29:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"first_limit_bins.json\")",
      "47:def _bin_stats(trigs):",
      "125:st = _bin_stats(trigs)"
     ]
@@ -2509,26 +2509,26 @@
     "write": [],
     "read": [
      "19:python smalltools/_first_limit_bt.py            # 打印表 + 落盘 data/stats/first_limit_bt.json",
-     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"first_limit_bt.json\")",
-     "41:def _stats(entries):",
-     "157:out[\"rows\"][f\"W{W}\"] = {\"E1_涨停价买入\": _stats(d[\"e1\"]), \"E2_次日开盘买入\": _stats(d[\"e2\"])}",
-     "159:out[\"rows_by_year_W5\"] = {y: {\"E1\": _stats(v[\"e1\"]), \"E2\": _stats(v[\"e2\"])}",
-     "165:s = _stats(d[k])",
-     "173:s1 = _stats(v[\"e1\"])"
+     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"first_limit_bt.json\")",
+     "41:def stats_archive(entries):",
+     "157:out[\"rows\"][f\"W{W}\"] = {\"E1_涨停价买入\": stats_archive(d[\"e1\"]), \"E2_次日开盘买入\": stats_archive(d[\"e2\"])}",
+     "159:out[\"rows_by_year_W5\"] = {y: {\"E1\": stats_archive(v[\"e1\"]), \"E2\": stats_archive(v[\"e2\"])}",
+     "165:s = stats_archive(d[k])",
+     "173:s1 = stats_archive(v[\"e1\"])"
     ]
    },
    "smalltools\\_first_limit_combo_bt.py": {
     "write": [],
     "read": [
      "14:输出 `data/stats/first_limit_combo_bt.json`（窗口 2008~今 + 2021~今 各一组对照）。",
-     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"first_limit_combo_bt.json\")"
+     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"first_limit_combo_bt.json\")"
     ]
    },
    "smalltools\\_first_limit_gap_bt.py": {
     "write": [],
     "read": [
      "18:输出 data/stats/first_limit_gap_bt.json。用法：python smalltools/_first_limit_gap_bt.py",
-     "30:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_gap_bt.json\")"
+     "30:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_gap_bt.json\")"
     ]
    },
    "smalltools\\_first_limit_gate.py": {
@@ -2541,7 +2541,7 @@
     "write": [],
     "read": [
      "10:不重复实现判据。输出 data/stats/first_limit_gate_bt.json。",
-     "22:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_gate_bt.json\")"
+     "22:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_gate_bt.json\")"
     ]
    },
    "smalltools\\_first_limit_open_bt.py": {
@@ -2549,18 +2549,18 @@
     "read": [
      "9:取代旧的 `_stats_workbench.WIN_T=1.0%`（投 1 万要赚 100 元）。保本线仍是 `QUA=0.1%`",
      "12:报表中保留 `WIN_OLD=1.0%` 一列作新旧口径对照；**全局 `_stats_workbench.WIN_T` 未改**，",
-     "44:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_open_bt.json\")",
+     "44:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_open_bt.json\")",
      "48:WIN_OLD = 1.0      # 旧口径 _stats_workbench.WIN_T，留一列作对照",
      "298:\"另给 >0 裸胜率。全局 _stats_workbench.WIN_T 未改，只改本统计脚本\","
     ]
    },
    "smalltools\\_fourier_cycle.py": {
     "write": [
-     "313:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "313:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "20:结论落：data/stats/fourier_cycle.json（供 docs 引用）",
-     "314:p = os.path.join(ROOT, \"data\", \"_stats\", \"fourier_cycle.json\")"
+     "314:p = os.path.join(ROOT, \"data\", \"stats_archive\", \"fourier_cycle.json\")"
     ]
    },
    "smalltools\\_gate_cut_analysis.py": {
@@ -2615,7 +2615,7 @@
     "write": [],
     "read": [
      "9:输出：data/stats/huabao_bb_bias6_bt.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','huabao_bb_bias6_bt.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','huabao_bb_bias6_bt.json')"
     ]
    },
    "smalltools\\_inbox_analyze.py": {
@@ -2635,13 +2635,13 @@
    "smalltools\\_index_year_overlay.py": {
     "write": [],
     "read": [
-     "37:STATS_DIR = os.path.join(ROOT, \"data\", \"_stats\")"
+     "37:STATS_DIR = os.path.join(ROOT, \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_intraday_pull_backtest.py": {
     "write": [],
     "read": [
-     "29:OUT_JSON = os.path.join(ROOT, 'data', 'stats', '_intraday_pull_stats.json')"
+     "29:OUT_JSON = os.path.join(ROOT, 'data', 'stats', 'intraday_pull_stats.json')"
     ]
    },
    "smalltools\\_intraday_segment_backtest.py": {
@@ -2663,14 +2663,14 @@
     "write": [],
     "read": [
      "15:输出：data/stats/july2026_abc_bt.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','july2026_abc_bt.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','july2026_abc_bt.json')"
     ]
    },
    "smalltools\\_kc_dump_sector.py": {
     "write": [
      "15:data/stats/kc_dump_sector.json",
-     "220:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)",
-     "221:open(os.path.join(ROOT, \"data\", \"_stats\", \"kc_dump_sector.json\"), \"w\", encoding=\"utf-8\").write(",
+     "220:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)",
+     "221:open(os.path.join(ROOT, \"data\", \"stats_archive\", \"kc_dump_sector.json\"), \"w\", encoding=\"utf-8\").write(",
      "224:print(\"stats json: data/stats/kc_dump_sector.json\")"
     ],
     "read": []
@@ -2693,7 +2693,7 @@
    "smalltools\\_kline_rootcause_report.py": {
     "write": [],
     "read": [
-     "21:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"kline_rootcause.json\")",
+     "21:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"kline_rootcause.json\")",
      "145:| `data/stats/*.json`（重建前生成） | **243 个** | 结论若涉及收益率/胜率/盈亏比，**需重跑复核**；纯形态/规则类统计（不读 close）影响小 |",
      "162:机器可读：`data/stats/kline_rootcause.json`、`data/cache/_kline_raw_cache.json`（raw 事实源缓存）、",
      "192:- 结论落盘：手册 §146；机器可读 `data/stats/kline_rootcause.json`。"
@@ -2716,7 +2716,7 @@
     "write": [],
     "read": [
      "35:产出：data/stats/leader_diffusion_bt.json",
-     "55:OUT_DIR = os.path.join(DATA, \"_stats\")"
+     "55:OUT_DIR = os.path.join(DATA, \"stats_archive\")"
     ]
    },
    "smalltools\\_leader_obv_bt.py": {
@@ -2729,14 +2729,14 @@
     "write": [],
     "read": [
      "15:输出：控制台对照表 + data/stats/leader_priority_bt.json",
-     "225:od = os.path.join(ROOT, \"data\", \"_stats\")"
+     "225:od = os.path.join(ROOT, \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_ledger_bucket_calib.py": {
     "write": [],
     "read": [
      "26:结果：`data/stats/ledger_bucket_calib.json`（含进度、桶表、权重）。",
-     "42:OUT_STATS = os.path.join(ROOT, \"data\", \"_stats\", \"ledger_bucket_calib.json\")"
+     "42:OUT_STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"ledger_bucket_calib.json\")"
     ]
    },
    "smalltools\\_lgb_rank.py": {
@@ -2750,10 +2750,10 @@
    "smalltools\\_limit_stats.py": {
     "write": [],
     "read": [
-     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/_limit_stats.json",
+     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/limit_stats.json",
      "23:python _limit_stats.py --sweep      # 分档回测（变盘阈值）",
-     "35:OUT_JSON = os.path.join(ROOT, \"data\", \"_limit_stats.json\")",
-     "168:不依赖 _limit_stats.json，永远用最新行情；O(池) 遍历，成本低。"
+     "35:OUT_JSON = os.path.join(ROOT, \"data\", \"limit_stats.json\")",
+     "168:不依赖 limit_stats.json，永远用最新行情；O(池) 遍历，成本低。"
     ]
    },
    "smalltools\\_limit_streak_bt.py": {
@@ -2772,20 +2772,20 @@
     "write": [],
     "read": [
      "11:输出：data/stats/limit_up_resonance_bt.json",
-     "22:OUT=os.path.join(ROOT,'data','_stats','limit_up_resonance_bt.json')"
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','limit_up_resonance_bt.json')"
     ]
    },
    "smalltools\\_long_cycle_pos_bt.py": {
     "write": [],
     "read": [
      "27:产物：`data/stats/long_cycle_pos_bt.json`（逐票明细 + 分状态×分档汇总）",
-     "46:OUT_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"long_cycle_pos_bt.json\")"
+     "46:OUT_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"long_cycle_pos_bt.json\")"
     ]
    },
    "smalltools\\_long_node_ablation.py": {
     "write": [],
     "read": [
-     "29:STATS = os.path.join(DATA, \"_stats\")"
+     "29:STATS = os.path.join(DATA, \"stats_archive\")"
     ]
    },
    "smalltools\\_loss_detail_export.py": {
@@ -2834,27 +2834,27 @@
     "write": [],
     "read": [
      "2:\"\"\"market_reversal_live.py - 放量反转实时检测（只读；只写 data/stats/*.json）\"\"\"",
-     "199:out = args.out or os.path.join(ROOT, \"data\", \"_stats\", \"market_reversal_\" + asof.replace(\"-\", \"\") + "
+     "199:out = args.out or os.path.join(ROOT, \"data\", \"stats_archive\", \"market_reversal_\" + asof.replace(\"-\", \"\") + "
     ]
    },
    "smalltools\\_market_reversal_notify.py": {
     "write": [],
     "read": [
-     "22:OUT=os.path.join(ROOT,'data','_stats','market_reversal_notify.json')"
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','market_reversal_notify.json')"
     ]
    },
    "smalltools\\_ma_stack_bt.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/ma_stack_bt.json（机器可读）+ 控制台摘要。",
-     "30:OUT = os.path.join(BASE, \"data\", \"_stats\", \"ma_stack_bt.json\")"
+     "30:OUT = os.path.join(BASE, \"data\", \"stats_archive\", \"ma_stack_bt.json\")"
     ]
    },
    "smalltools\\_midcore_history_report.py": {
     "write": [],
     "read": [
-     "13:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_history_bt.json\")",
-     "131:机器可读：`data/_midcore_history.jsonl`（逐段）、`data/stats/midcore_history_bt.json`（分桶 + 强子集）。",
+     "13:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_history_bt.json\")",
+     "131:机器可读：`data/midcore_history.jsonl`（逐段）、`data/stats/midcore_history_bt.json`（分桶 + 强子集）。",
      "149:- `_midcore_history_scan.py`：2008 起全市场扫描\"持续上涨段\"（60日≥50% + 上涨天数≥60% + 回撤<20% + 单日脉冲≤45% + 段末新高），段后收益只"
     ]
    },
@@ -2862,22 +2862,22 @@
     "write": [],
     "read": [
      "23:`data/stats/midcore_history_bt.json` 归因统计（特征分桶 → fwd20/60）",
-     "37:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_history_bt.json\")"
+     "37:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_history_bt.json\")"
     ]
    },
    "smalltools\\_midcore_profile.py": {
     "write": [],
     "read": [
      "13:`data/stats/midcore_attribution.json`  机器可读归因统计",
-     "28:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_attribution.json\")"
+     "28:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_attribution.json\")"
     ]
    },
    "smalltools\\_midcore_report.py": {
     "write": [],
     "read": [
-     "12:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_attribution.json\")",
+     "12:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_attribution.json\")",
      "123:机器可读：`data/stats/midcore_attribution.json`；逐样本：`data/_midcore_board_index.json`、`data/_midcore_lead",
-     "140:- 产出：`data/_midcore_board_index.json` / `data/_midcore_leaders.jsonl` / `data/_midcore_features.json"
+     "140:- 产出：`data/_midcore_board_index.json` / `data/midcore_leaders.jsonl` / `data/_midcore_features.json"
     ]
    },
    "smalltools\\_midlong_ceiling.py": {
@@ -2899,7 +2899,7 @@
     "write": [],
     "read": [
      "9:输出 data/stats/mid_anchor_abc_20261128.json",
-     "19:OUT=os.path.join(ROOT,'data','_stats','mid_anchor_abc_20261128.json')"
+     "19:OUT=os.path.join(ROOT,'data','stats_archive','mid_anchor_abc_20261128.json')"
     ]
    },
    "smalltools\\_mid_anchor_bt.py": {
@@ -2919,26 +2919,26 @@
    "smalltools\\_mid_node_ablation.py": {
     "write": [],
     "read": [
-     "31:STATS = os.path.join(DATA, \"_stats\")"
+     "31:STATS = os.path.join(DATA, \"stats_archive\")"
     ]
    },
    "smalltools\\_mid_select_bt.py": {
     "write": [],
     "read": [
-     "38:OUT_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"mid_select_bt.json\")",
-     "39:LEGACY_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"mid_arms_bt.json\")",
+     "38:OUT_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"mid_select_bt.json\")",
+     "39:LEGACY_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"mid_arms_bt.json\")",
      "87:help=\"产物路径（默认 data/stats/mid_select_bt.json；\""
     ]
    },
    "smalltools\\_mid_six_screen_bt.py": {
     "write": [],
     "read": [
-     "27:结果：`data/_mid_six_screen.jsonl`（逐锚点逐票）+ `data/stats/mid_six_screen_paramset.json`",
-     "43:OUT_STATS = os.path.join(ROOT, \"data\", \"_stats\", \"mid_six_screen_paramset.json\")",
-     "46:def _stats(vals):",
-     "152:per_h[\"f%d\" % n] = _stats(vals)",
-     "158:per_h_all[\"f%d\" % n] = _stats(vals)",
-     "173:d[\"f%d\" % n] = _stats(vals)"
+     "27:结果：`data/mid_six_screen.jsonl`（逐锚点逐票）+ `data/stats/mid_six_screen_paramset.json`",
+     "43:OUT_STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"mid_six_screen_paramset.json\")",
+     "46:def stats_archive(vals):",
+     "152:per_h[\"f%d\" % n] = stats_archive(vals)",
+     "158:per_h_all[\"f%d\" % n] = stats_archive(vals)",
+     "173:d[\"f%d\" % n] = stats_archive(vals)"
     ]
    },
    "smalltools\\_multi_algo_bt.py": {
@@ -2981,7 +2981,7 @@
     "write": [],
     "read": [
      "23:输出：data/stats/nshape_break.json",
-     "36:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"nshape_break.json\")"
+     "36:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"nshape_break.json\")"
     ]
    },
    "smalltools\\_obv_plus_bt.py": {
@@ -3015,24 +3015,24 @@
      "22:python smalltools/_param_stats.py --json     # 写 data/stats/param_stats.json",
      "23:python smalltools/_param_stats.py --start 2026-08-07 --end 2026-11-07 --json \\",
      "24:--out data/stats/param_stats_recent3_20261107.json   # 窗口化统计",
-     "41:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"param_stats.json\")",
+     "41:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"param_stats.json\")",
      "138:ap.add_argument(\"--out\", default=OUT, help=\"--json 输出路径（默认 data/stats/param_stats.json）\")"
     ]
    },
    "smalltools\\_patrol_history_bt.py": {
     "write": [],
     "read": [
-     "4:问题：现有 `workbench_stats.json.patrol` 只收录 `_pick_reviews.json`（2026-09 起、上限 80 行、",
+     "4:问题：现有 `workbench_stats.json.patrol` 只收录 `pick_reviews.json`（2026-09 起、上限 80 行、",
      "16:`_stats_workbench._patrol_rows` 口径复算 D+1~D+5；窗口内 `close<=0` 或任一日",
      "25:输出 `data/stats/patrol_history_bt.json`：全历史总表、分年表、分周期表、",
-     "39:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"patrol_history_bt.json\")"
+     "39:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"patrol_history_bt.json\")"
     ]
    },
    "smalltools\\_payoff_winrate_pareto.py": {
     "write": [],
     "read": [
      "16:输出：data/stats/payoff_winrate_pareto.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','payoff_winrate_pareto.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','payoff_winrate_pareto.json')"
     ]
    },
    "smalltools\\_period_bt_2008.py": {
@@ -3046,37 +3046,37 @@
     "write": [],
     "read": [
      "7:输出：data/stats/phase4_bt.json",
-     "18:OUT=os.path.join(ROOT,'data','_stats','phase4_bt.json')"
+     "18:OUT=os.path.join(ROOT,'data','stats_archive','phase4_bt.json')"
     ]
    },
    "smalltools\\_phase_attr.py": {
     "write": [],
     "read": [
-     "473:outp = os.path.join(DATA, \"_stats\", \"phase_attr_bt.json\")",
+     "473:outp = os.path.join(DATA, \"stats_archive\", \"phase_attr_bt.json\")",
      "485:\"\"\"把一批锚点记录压成可落盘的统计字典（供 data/stats 沉淀）。\"\"\"",
-     "656:p = os.path.join(DATA, \"_stats\", \"phase_attr_fund.json\")"
+     "656:p = os.path.join(DATA, \"stats_archive\", \"phase_attr_fund.json\")"
     ]
    },
    "smalltools\\_phase_c_tune.py": {
     "write": [],
     "read": [
      "9:每只票的前向 5/20 日收益存盘 -> data/stats/phase_c_pool_<period>.json",
-     "43:DATA = os.path.join(ROOT, \"data\", \"_stats\")"
+     "43:DATA = os.path.join(ROOT, \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_phase_gate_bt.py": {
     "write": [],
     "read": [
      "30:结果落 `data/stats/phase_gate_bt.json`。",
-     "49:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"phase_gate_bt.json\")"
+     "49:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"phase_gate_bt.json\")"
     ]
    },
    "smalltools\\_phase_gate_grid.py": {
     "write": [],
     "read": [
      "4:读 `data/stats/phase_gate_bt.json` 里逐锚点的 picks（已含 score / relRank / 前向收益），",
-     "20:SRC = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"phase_gate_bt.json\")",
-     "134:out = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"phase_gate_grid.json\")"
+     "20:SRC = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"phase_gate_bt.json\")",
+     "134:out = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"phase_gate_grid.json\")"
     ]
    },
    "smalltools\\_phase_registry.py": {
@@ -3090,7 +3090,7 @@
     "read": [
      "15:统计口径（与 `_param_stats.py` 保持一致，便于横向对照）：",
      "30:python smalltools/_pick_accuracy_real.py --out data/stats/pick_accuracy_real.json",
-     "52:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_accuracy_real.json\")",
+     "52:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_accuracy_real.json\")",
      "237:def _group_stats(items, keyfn, valuefn):",
      "270:\"by_period\": {(\"D+%d\" % h): _group_stats(",
      "273:\"by_month\": {(\"D+%d\" % h): _group_stats(",
@@ -3104,7 +3104,7 @@
     "write": [],
     "read": [
      "19:python smalltools/_pick_alpha_diag.py --all --out data/stats/pick_alpha_diag.json",
-     "39:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_alpha_diag.json\")"
+     "39:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_alpha_diag.json\")"
     ]
    },
    "smalltools\\_pick_grade.py": {
@@ -3117,14 +3117,14 @@
    "smalltools\\_pick_hit_rate.py": {
     "write": [],
     "read": [
-     "52:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_hit_rate.json\")"
+     "52:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_hit_rate.json\")"
     ]
    },
    "smalltools\\_pick_quality_gate.py": {
     "write": [],
     "read": [
      "15:data/stats/pick_quality_gate.json   分桶 + 规则增益（机器可读）",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_quality_gate.json\")"
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_quality_gate.json\")"
     ]
    },
    "smalltools\\_point6_boost_test.py": {
@@ -3144,7 +3144,7 @@
    "smalltools\\_position_diag.py": {
     "write": [],
     "read": [
-     "149:p = os.path.join(DATA, \"_stats\", \"fed_cycle_bt.json\")"
+     "149:p = os.path.join(DATA, \"stats_archive\", \"fed_cycle_bt.json\")"
     ]
    },
    "smalltools\\_position_signal_bt.py": {
@@ -3158,22 +3158,22 @@
     "write": [],
     "read": [
      "7:分类（与 `data/stats/data_dir_classify_20261201.json` 对齐）：",
-     "42:DIR_STATS_MAIN = \"_stats\"",
-     "144:\"\"\"回测/统计基线（主 _stats）。\"\"\""
+     "42:DIR_STATS_MAIN = \"stats_archive\"",
+     "144:\"\"\"回测/统计基线（主 stats_archive）。\"\"\""
     ]
    },
    "smalltools\\_psych_factor_bt.py": {
     "write": [],
     "read": [
      "29:输出：控制台 A/B 表 + data/stats/psych_factor_bt.json",
-     "418:dst = args.out or os.path.join(ROOT, \"data\", \"_stats\", \"psych_factor_bt.json\")"
+     "418:dst = args.out or os.path.join(ROOT, \"data\", \"stats_archive\", \"psych_factor_bt.json\")"
     ]
    },
    "smalltools\\_psy_pos_bt.py": {
     "write": [],
     "read": [
      "15:输出：控制台按 regime 分档的 A/B 表 + data/stats/psy_pos_bt.json",
-     "213:dst = args.out or os.path.join(ROOT, \"data\", \"_stats\", \"psy_pos_bt.json\")"
+     "213:dst = args.out or os.path.join(ROOT, \"data\", \"stats_archive\", \"psy_pos_bt.json\")"
     ]
    },
    "smalltools\\_publish_candidates.py": {
@@ -3199,19 +3199,19 @@
     "write": [],
     "read": [
      "13:结果写 `data/stats/push_drill_YYYYMMDD.json`。",
-     "90:out = os.path.join(ROOT, \"data\", \"_stats\","
+     "90:out = os.path.join(ROOT, \"data\", \"stats_archive\","
     ]
    },
    "smalltools\\_push_replay.py": {
     "write": [],
     "read": [
-     "287:def _stats(trades):",
-     "522:stats_all = {k: _stats(trades[k]) for k in keys}",
-     "559:s = _stats(cf_trades[h])",
-     "567:s = _stats(cf_trades[h])",
-     "575:s = _stats(cf_trades[h])",
-     "582:report[\"buckets\"][\"cf-H%d\" % h] = _stats(cf_trades[h])",
-     "601:s = _stats(by_reg.get(k, []))"
+     "287:def stats_archive(trades):",
+     "522:stats_all = {k: stats_archive(trades[k]) for k in keys}",
+     "559:s = stats_archive(cf_trades[h])",
+     "567:s = stats_archive(cf_trades[h])",
+     "575:s = stats_archive(cf_trades[h])",
+     "582:report[\"buckets\"][\"cf-H%d\" % h] = stats_archive(cf_trades[h])",
+     "601:s = stats_archive(by_reg.get(k, []))"
     ]
    },
    "smalltools\\_quality_gate.py": {
@@ -3230,7 +3230,7 @@
     "write": [],
     "read": [
      "7:输出 data/stats/rebound_since2008.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','rebound_since2008.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','rebound_since2008.json')"
     ]
    },
    "smalltools\\_recent3_fit.py": {
@@ -3238,7 +3238,7 @@
     "read": [
      "6:2. 台账口径合格率/盈亏比：调用 `_param_stats.py --start/--end --json`；",
      "10:拟合结果默认只落 `data/stats/recent3_fit_*.json` 与 `data/_recent3_gate.json`，",
-     "28:STATS_DIR = os.path.join(ROOT, \"data\", \"_stats\")",
+     "28:STATS_DIR = os.path.join(ROOT, \"data\", \"stats_archive\")",
      "91:def run_param_stats(start, end, work_dir):",
      "92:out = os.path.join(work_dir, \"param_stats_recent3.json\")",
      "93:cmd = _cmd([os.path.join(HERE, \"_param_stats.py\"),",
@@ -3269,21 +3269,21 @@
     "write": [],
     "read": [
      "5:落盘 data/stats/resonance_bt.json 供后续参考（APK 卡片本身也按同样口径做单票实时统计）。",
-     "260:out_dir = os.path.join(os.path.dirname(__file__), \"..\", \"data\", \"_stats\")"
+     "260:out_dir = os.path.join(os.path.dirname(__file__), \"..\", \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_resonance_dedupe_ab.py": {
     "write": [],
     "read": [
      "14:输出：data/stats/resonance_dedupe_ab.json",
-     "34:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_dedupe_ab.json\")"
+     "34:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_dedupe_ab.json\")"
     ]
    },
    "smalltools\\_resonance_engine_bt.py": {
     "write": [],
     "read": [
      "14:输出：data/stats/resonance_engine_bt.json",
-     "350:out = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"..\", \"data\", \"_stats\", \"resonance_en"
+     "350:out = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"..\", \"data\", \"stats_archive\", \"resonance_en"
     ]
    },
    "smalltools\\_resonance_executor.py": {
@@ -3299,7 +3299,7 @@
     "write": [],
     "read": [
      "21:输出：data/stats/resonance_hold_vs_t.json + 控制台表格。",
-     "44:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_hold_vs_t.json\")"
+     "44:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_hold_vs_t.json\")"
     ]
    },
    "smalltools\\_resonance_order.py": {
@@ -3310,72 +3310,72 @@
    },
    "smalltools\\_resonance_order_bt.py": {
     "write": [
-     "107:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "107:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "10:落盘 data/stats/resonance_order_bt.json。",
-     "108:path = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_order_bt.json\")"
+     "108:path = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_order_bt.json\")"
     ]
    },
    "smalltools\\_resonance_pipeline_bt.py": {
     "write": [
-     "280:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "280:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "12:输出：data/stats/resonance_pipeline_bt.json",
-     "281:path = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_pipeline_bt.json\")"
+     "281:path = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_pipeline_bt.json\")"
     ]
    },
    "smalltools\\_resonance_pnl_method.py": {
     "write": [
-     "134:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "134:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "16:落盘 data/stats/resonance_pnl_method.json。",
-     "135:path = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_pnl_method.json\")"
+     "135:path = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_pnl_method.json\")"
     ]
    },
    "smalltools\\_resonance_short_bt.py": {
     "write": [],
     "read": [
      "12:4. 逐信号入账（同日多票各算一笔），统计胜率/均值/盈亏比/累计净值，落盘 data/stats/resonance_short_bt.json。",
-     "38:STATS_DIR = os.path.join(ROOT, \"data\", \"_stats\")"
+     "38:STATS_DIR = os.path.join(ROOT, \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_resonance_timing_bt.py": {
     "write": [
-     "139:os.makedirs(os.path.join(_root, \"data\", \"_stats\"), exist_ok=True)"
+     "139:os.makedirs(os.path.join(_root, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "13:输出：data/stats/resonance_timing.json",
-     "140:path = os.path.join(_root, \"data\", \"_stats\", \"resonance_timing.json\")"
+     "140:path = os.path.join(_root, \"data\", \"stats_archive\", \"resonance_timing.json\")"
     ]
    },
    "smalltools\\_resonance_trend_filter_ab.py": {
     "write": [],
     "read": [
      "15:输出：data/stats/resonance_trend_filter_ab.json",
-     "35:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_trend_filter_ab.json\")"
+     "35:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_trend_filter_ab.json\")"
     ]
    },
    "smalltools\\_response_fit.py": {
     "write": [],
     "read": [
-     "50:def _stats(rets):",
-     "363:n, avg, wr, cum, pf = _stats(rs2)",
-     "372:n, avg, wr, _, _ = _stats(res[p][\"state\"][st])",
-     "382:no, ao, wo, _, _ = _stats(o)",
-     "383:nf, af, wf, _, _ = _stats(f)",
-     "388:nc, ac, wc, _, _ = _stats(cc[\"crash\"])",
-     "389:nm, am, wm, _, _ = _stats(cc[\"calm\"])",
-     "430:n, avg, wr, cum, pf = _stats(rs_)"
+     "50:def stats_archive(rets):",
+     "363:n, avg, wr, cum, pf = stats_archive(rs2)",
+     "372:n, avg, wr, _, _ = stats_archive(res[p][\"state\"][st])",
+     "382:no, ao, wo, _, _ = stats_archive(o)",
+     "383:nf, af, wf, _, _ = stats_archive(f)",
+     "388:nc, ac, wc, _, _ = stats_archive(cc[\"crash\"])",
+     "389:nm, am, wm, _, _ = stats_archive(cc[\"calm\"])",
+     "430:n, avg, wr, cum, pf = stats_archive(rs_)"
     ]
    },
    "smalltools\\_reversal_signal_bt.py": {
     "write": [],
     "read": [
      "15:输出：data/stats/reversal_signal_bt.json",
-     "34:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"reversal_signal_bt.json\")"
+     "34:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"reversal_signal_bt.json\")"
     ]
    },
    "smalltools\\_review_backtest.py": {
@@ -3399,7 +3399,7 @@
     "write": [],
     "read": [
      "23:输出：data/stats/sector_cycle_probe.json",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"sector_cycle_probe.json\")"
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"sector_cycle_probe.json\")"
     ]
    },
    "smalltools\\_sector_entry.py": {
@@ -3412,7 +3412,7 @@
     "write": [],
     "read": [
      "26:python _sector_flow_bt.py                # 全量回测 + 落 data/stats/sector_flow_bt.json",
-     "48:STATS_D = os.path.join(D, \"_stats\")",
+     "48:STATS_D = os.path.join(D, \"stats_archive\")",
      "171:def diverge_stats(recs, fwd):",
      "415:result[\"diverge\"][f\"fwd{fwd}\"] = diverge_stats(recs, fwd)"
     ]
@@ -3420,7 +3420,7 @@
    "smalltools\\_sector_flow_reverse.py": {
     "write": [],
     "read": [
-     "40:STATS_D = os.path.join(D, \"_stats\")"
+     "40:STATS_D = os.path.join(D, \"stats_archive\")"
     ]
    },
    "smalltools\\_sector_flow_stats.py": {
@@ -3434,7 +3434,7 @@
    "smalltools\\_sector_forecast.py": {
     "write": [],
     "read": [
-     "220:p = os.path.join(DATA, \"_stats\", \"sector_forecast.json\")"
+     "220:p = os.path.join(DATA, \"stats_archive\", \"sector_forecast.json\")"
     ]
    },
    "smalltools\\_sector_quote.py": {
@@ -3448,14 +3448,14 @@
     "write": [],
     "read": [
      "8:输出：data/stats/sector_rally_lifecycle.json",
-     "18:OUT=os.path.join(ROOT,'data','_stats','sector_rally_lifecycle.json')"
+     "18:OUT=os.path.join(ROOT,'data','stats_archive','sector_rally_lifecycle.json')"
     ]
    },
    "smalltools\\_sector_regime_study.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/sector_regime_study.json",
-     "21:OUT=os.path.join(ROOT,'data','_stats','sector_regime_study.json')"
+     "21:OUT=os.path.join(ROOT,'data','stats_archive','sector_regime_study.json')"
     ]
    },
    "smalltools\\_sector_rotation_bt.py": {
@@ -3476,21 +3476,21 @@
     "write": [],
     "read": [
      "10:输出：data/stats/selection_paradigm_bt.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','selection_paradigm_bt.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','selection_paradigm_bt.json')"
     ]
    },
    "smalltools\\_select_t_combo_bt.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/select_t_combo_bt.json",
-     "25:OUT=os.path.join(ROOT,'data','_stats','select_t_combo_bt.json')"
+     "25:OUT=os.path.join(ROOT,'data','stats_archive','select_t_combo_bt.json')"
     ]
    },
    "smalltools\\_short_bt2008_report.py": {
     "write": [],
     "read": [
-     "20:OLD = os.path.join(ROOT, \"data\", \"_stats\", \"dag_vs_phase_bt.json\")",
-     "23:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"short_bt2008_summary.json\")",
+     "20:OLD = os.path.join(ROOT, \"data\", \"stats_archive\", \"dag_vs_phase_bt.json\")",
+     "23:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"short_bt2008_summary.json\")",
      "153:`data/stats/dag_vs_phase_bt.json`（2008-01~2026-10，226 锚点，fwd5，无成本口径）：",
      "174:# 历史三态/四相对照见 data/stats/dag_vs_phase_bt.json（§32 底座，勿用 _phase_chain_bt --only state3 重跑，现已同源 WBO）",
      "177:`data/stats/short_bt2008_summary.json`（汇总）。"
@@ -3500,65 +3500,65 @@
     "write": [],
     "read": [
      "12:输出 data/stats/short_gate_bt.json",
-     "20:OUT=os.path.join(ROOT,'data','_stats','short_gate_bt.json')"
+     "20:OUT=os.path.join(ROOT,'data','stats_archive','short_gate_bt.json')"
     ]
    },
    "smalltools\\_signal_bonus_bt.py": {
     "write": [],
     "read": [
      "24:结果落 `data/stats/signal_bonus_bt.json`（并同步打印）。",
-     "41:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"signal_bonus_bt.json\")"
+     "41:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"signal_bonus_bt.json\")"
     ]
    },
    "smalltools\\_signal_ledger.py": {
     "write": [],
     "read": [
      "17:python smalltools/_signal_ledger.py stat --json    # 机器可读（写 data/stats/signal_ledger.json）",
-     "40:OUT_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"signal_ledger.json\")"
+     "40:OUT_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"signal_ledger.json\")"
     ]
    },
    "smalltools\\_signal_list_bt.py": {
     "write": [],
     "read": [
      "25:输出：data/stats/signal_list_bt.json",
-     "47:OUT = os.path.join(DATA, \"_stats\", \"signal_list_bt.json\")",
+     "47:OUT = os.path.join(DATA, \"stats_archive\", \"signal_list_bt.json\")",
      "282:\"\"\"引用已有 data/stats/tech_signal_bt.json 的单信号 bull 组，不重跑全池。\"\"\"",
-     "283:p = os.path.join(DATA, \"_stats\", \"tech_signal_bt.json\")"
+     "283:p = os.path.join(DATA, \"stats_archive\", \"tech_signal_bt.json\")"
     ]
    },
    "smalltools\\_slope_position_bt.py": {
     "write": [],
     "read": [
      "16:产出：data/stats/slope_position_bt.json",
-     "28:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"slope_position_bt.json\")"
+     "28:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"slope_position_bt.json\")"
     ]
    },
    "smalltools\\_sort_policy_bt.py": {
     "write": [],
     "read": [
      "12:输出：data/stats/sort_policy_bt.json",
-     "25:OUT=os.path.join(ROOT,'data','_stats','sort_policy_bt.json')"
+     "25:OUT=os.path.join(ROOT,'data','stats_archive','sort_policy_bt.json')"
     ]
    },
    "smalltools\\_ssa_regime_bt.py": {
     "write": [],
     "read": [
      "25:输出：data/stats/ssa_regime_bt_{source}.json",
-     "320:fp = os.path.join(ROOT, \"data\", \"_stats\", \"ssa_regime_bt_%s.json\" % a.source)"
+     "320:fp = os.path.join(ROOT, \"data\", \"stats_archive\", \"ssa_regime_bt_%s.json\" % a.source)"
     ]
    },
    "smalltools\\_state3_ab_bt.py": {
     "write": [],
     "read": [
      "10:data/stats/state3_ab_<period>.json",
-     "160:outp = args.out or os.path.join(ROOT, \"data\", \"_stats\","
+     "160:outp = args.out or os.path.join(ROOT, \"data\", \"stats_archive\","
     ]
    },
    "smalltools\\_state3_attr.py": {
     "write": [],
     "read": [
      "14:data/stats/state3_attr_<period>.json",
-     "197:outp = args.out or os.path.join(ROOT, \"data\", \"_stats\","
+     "197:outp = args.out or os.path.join(ROOT, \"data\", \"stats_archive\","
     ]
    },
    "smalltools\\_stats_workbench.py": {
@@ -3566,18 +3566,18 @@
     "read": [
      "4:输出 data/stats/workbench_stats.json 供 APK 新 Tab 拉取。",
      "18:OUT = os.path.join(ROOT, \"data\", \"stats\", \"workbench_stats.json\")",
-     "31:def _stats(rets):",
+     "31:def stats_archive(rets):",
      "68:\"\"\"将统计结果上传到 COS（key=workbench_stats.json），供 APK 统计 Tab 拉取。\"\"\"",
      "79:\"put\", \"/workbench_stats.json\",",
      "82:print(\"COS 上传 workbench_stats.json -> HTTP\", st)",
-     "174:`track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 _radar_top10_hist.jsonl 快照）。",
+     "174:`track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 radar_top10_hist.jsonl 快照）。",
      "199:track = AR.track_stats(items)",
      "212:数据源 `data/stats/first_limit_bt.json`（_first_limit_bt.py 产物）；",
-     "215:p = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_bt.json\")",
-     "378:s = _stats(rets)",
-     "427:s = _stats(rets)",
-     "451:\"etf\": _stats(_ambush_rets(bars, ETF_FILE)),",
-     "452:\"sector\": _stats(_ambush_rets(bars, AMBUSH)),"
+     "215:p = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_bt.json\")",
+     "378:s = stats_archive(rets)",
+     "427:s = stats_archive(rets)",
+     "451:\"etf\": stats_archive(_ambush_rets(bars, ETF_FILE)),",
+     "452:\"sector\": stats_archive(_ambush_rets(bars, AMBUSH)),"
     ]
    },
    "smalltools\\_strategy_router.py": {
@@ -3589,27 +3589,27 @@
    "smalltools\\_streak_board_bt.py": {
     "write": [],
     "read": [
-     "40:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"streak_board_bt.json\")"
+     "40:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"streak_board_bt.json\")"
     ]
    },
    "smalltools\\_style_cluster.py": {
     "write": [],
     "read": [
      "11:data/stats/style_cluster_bt.json（回测）",
-     "24:OUT_BT=os.path.join(ROOT,'data','_stats','style_cluster_bt.json')"
+     "24:OUT_BT=os.path.join(ROOT,'data','stats_archive','style_cluster_bt.json')"
     ]
    },
    "smalltools\\_swap_gate_bt.py": {
     "write": [],
     "read": [
-     "31:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"swap_gate_bt.json\")"
+     "31:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"swap_gate_bt.json\")"
     ]
    },
    "smalltools\\_swing_signal_bt.py": {
     "write": [],
     "read": [
      "6:输出：data/stats/swing_signal_bt.json",
-     "16:OUT=os.path.join(ROOT,'data','_stats','swing_signal_bt.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','swing_signal_bt.json')"
     ]
    },
    "smalltools\\_tech_lowpos_bt.py": {
@@ -3617,40 +3617,40 @@
     "read": [
      "29:data/stats/tech_lowpos_events.jsonl   逐事件特征（可复用做后续网格，不重跑）",
      "30:data/stats/tech_lowpos_bt.json       规则网格 + 三段结论",
-     "56:EVENTS = os.path.join(ROOT, \"data\", \"_stats\", \"tech_lowpos_events.jsonl\")",
-     "57:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"tech_lowpos_bt.json\")"
+     "56:EVENTS = os.path.join(ROOT, \"data\", \"stats_archive\", \"tech_lowpos_events.jsonl\")",
+     "57:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"tech_lowpos_bt.json\")"
     ]
    },
    "smalltools\\_tech_signal_bt.py": {
     "write": [],
     "read": [
-     "37:def _stats(vals):",
-     "137:return {str(k): {str(N): _stats(v[N]) for N in FORWARDS} for k, v in sorted(d.items())}",
-     "153:\"baseline\": {str(N): _stats(all_fwd[N]) for N in FORWARDS},",
-     "158:\"full_vs_zero\": {k: {str(N): _stats(v[N]) for N in FORWARDS} for k, v in pair.items()},"
+     "37:def stats_archive(vals):",
+     "137:return {str(k): {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in sorted(d.items())}",
+     "153:\"baseline\": {str(N): stats_archive(all_fwd[N]) for N in FORWARDS},",
+     "158:\"full_vs_zero\": {k: {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in pair.items()},"
     ]
    },
    "smalltools\\_tech_signal_pos.py": {
     "write": [],
     "read": [
-     "35:def _stats(vals):",
-     "142:\"baseline\": {str(N): _stats(allv[N]) for N in FORWARDS},",
-     "143:\"grid\": {\"%s|%s\" % k: {str(N): _stats(v[N]) for N in FORWARDS} for k, v in sorted(grid.items())},",
-     "144:\"by_year\": {\"%s|%s\" % k: {str(N): _stats(v[N]) for N in FORWARDS} for k, v in sorted(by_year.items()"
+     "35:def stats_archive(vals):",
+     "142:\"baseline\": {str(N): stats_archive(allv[N]) for N in FORWARDS},",
+     "143:\"grid\": {\"%s|%s\" % k: {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in sorted(grid.items())},",
+     "144:\"by_year\": {\"%s|%s\" % k: {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in sorted(by_year.items()"
     ]
    },
    "smalltools\\_tech_signal_weight_fit.py": {
     "write": [],
     "read": [
      "22:data/stats/tech_signal_weights.json      机器可读（rows / ic / chosen / conclusion）",
-     "48:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"tech_signal_weights.json\")"
+     "48:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"tech_signal_weights.json\")"
     ]
    },
    "smalltools\\_theme_scan.py": {
     "write": [],
     "read": [
      "7:输出：data/stats/theme_scan.json",
-     "16:OUT=os.path.join(ROOT,'data','_stats','theme_scan.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','theme_scan.json')"
     ]
    },
    "smalltools\\_trend_combo_bt.py": {
@@ -3664,7 +3664,7 @@
     "write": [],
     "read": [
      "19:输出：data/stats/trend_pattern_signal_bt.json",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"trend_pattern_signal_bt.json\")"
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"trend_pattern_signal_bt.json\")"
     ]
    },
    "smalltools\\_turning_point_bt.py": {
@@ -3706,16 +3706,16 @@
    "smalltools\\_t_scale_grid.py": {
     "write": [],
     "read": [
-     "106:st = bt._stats(rets)"
+     "106:st = bt.stats_archive(rets)"
     ]
    },
    "smalltools\\_t_trade_backtest.py": {
     "write": [],
     "read": [
-     "46:def _stats(rets):",
-     "156:st = _stats(acc.get(sig) or [])",
-     "163:st = _stats(base.get(nm) or [])",
-     "174:st = _stats(arr)"
+     "46:def stats_archive(rets):",
+     "156:st = stats_archive(acc.get(sig) or [])",
+     "163:st = stats_archive(base.get(nm) or [])",
+     "174:st = stats_archive(arr)"
     ]
    },
    "smalltools\\_t_trade_usecase.py": {
@@ -3741,7 +3741,7 @@
     "write": [],
     "read": [
      "8:输出：data/stats/user_timing_combo_bt.json",
-     "16:OUT=os.path.join(ROOT,'data','_stats','user_timing_combo_bt.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','user_timing_combo_bt.json')"
     ]
    },
    "smalltools\\_vp.py": {
@@ -3766,7 +3766,7 @@
     "write": [],
     "read": [
      "16:输出：data/stats/wave_allow_ab.json",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"wave_allow_ab.json\")"
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"wave_allow_ab.json\")"
     ]
    },
    "smalltools\\_wave_atr_exit.py": {
@@ -3781,14 +3781,14 @@
     "read": [
      "2:\"\"\"Wave历史高分票加权（2026-11-22 任务4）—— 用 wave_history_stats.json 给选股打分。",
      "5:bonus 来源：data/stats/wave_history_stats.json（396只，按有效wave比例排名）。",
-     "13:STATS=os.path.join(ROOT,'data','_stats','wave_history_stats.json')"
+     "13:STATS=os.path.join(ROOT,'data','stats_archive','wave_history_stats.json')"
     ]
    },
    "smalltools\\_wave_closed_loop_bt.py": {
     "write": [],
     "read": [
      "17:输出：data/stats/wave_closed_loop_bt.json",
-     "30:OUT=os.path.join(ROOT,'data','_stats','wave_closed_loop_bt.json')"
+     "30:OUT=os.path.join(ROOT,'data','stats_archive','wave_closed_loop_bt.json')"
     ]
    },
    "smalltools\\_wave_combo_bt.py": {
@@ -3809,28 +3809,28 @@
     "write": [],
     "read": [
      "13:输出：data/stats/wave_e2e_bt.json",
-     "24:OUT=os.path.join(ROOT,'data','_stats','wave_e2e_bt.json')"
+     "24:OUT=os.path.join(ROOT,'data','stats_archive','wave_e2e_bt.json')"
     ]
    },
    "smalltools\\_wave_entry_mode_bt.py": {
     "write": [],
     "read": [
      "12:输出：data/stats/wave_entry_mode_bt.json",
-     "23:OUT=os.path.join(ROOT,'data','_stats','wave_entry_mode_bt.json')"
+     "23:OUT=os.path.join(ROOT,'data','stats_archive','wave_entry_mode_bt.json')"
     ]
    },
    "smalltools\\_wave_fill_rate_bt.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/wave_fill_rate_bt.json",
-     "22:OUT=os.path.join(ROOT,'data','_stats','wave_fill_rate_bt.json')"
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','wave_fill_rate_bt.json')"
     ]
    },
    "smalltools\\_wave_filter_multidim.py": {
     "write": [],
     "read": [
      "13:输出：data/stats/wave_filter_multidim.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','wave_filter_multidim.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','wave_filter_multidim.json')"
     ]
    },
    "smalltools\\_wave_fractal_bt.py": {
@@ -3844,21 +3844,21 @@
     "write": [],
     "read": [
      "17:输出：data/stats/wave_full_flow_bt.json",
-     "30:OUT=os.path.join(ROOT,'data','_stats','wave_full_flow_bt.json')"
+     "30:OUT=os.path.join(ROOT,'data','stats_archive','wave_full_flow_bt.json')"
     ]
    },
    "smalltools\\_wave_grid_opt.py": {
     "write": [],
     "read": [
      "6:输出：data/stats/wave_grid_opt.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','wave_grid_opt.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','wave_grid_opt.json')"
     ]
    },
    "smalltools\\_wave_history_stats.py": {
     "write": [],
     "read": [
      "9:输出：data/stats/wave_history_stats.json",
-     "19:OUT=os.path.join(ROOT,'data','_stats','wave_history_stats.json')"
+     "19:OUT=os.path.join(ROOT,'data','stats_archive','wave_history_stats.json')"
     ]
    },
    "smalltools\\_wave_main_battle.py": {
@@ -3899,7 +3899,7 @@
     "write": [],
     "read": [
      "9:输出：data/stats/wave_priority_bt.json",
-     "21:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"wave_priority_bt.json\")"
+     "21:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"wave_priority_bt.json\")"
     ]
    },
    "smalltools\\_wave_raise_verify.py": {
@@ -3913,20 +3913,20 @@
     "write": [],
     "read": [
      "15:输出：data/stats/wave_regime_gate_bt.json",
-     "27:OUT=os.path.join(ROOT,'data','_stats','wave_regime_gate_bt.json')"
+     "27:OUT=os.path.join(ROOT,'data','stats_archive','wave_regime_gate_bt.json')"
     ]
    },
    "smalltools\\_wave_sector_atr_fit.py": {
     "write": [],
     "read": [
      "12:输出：data/stats/wave_sector_atr_fit.json",
-     "24:OUT=os.path.join(ROOT,'data','_stats','wave_sector_atr_fit.json')"
+     "24:OUT=os.path.join(ROOT,'data','stats_archive','wave_sector_atr_fit.json')"
     ]
    },
    "smalltools\\_wave_sector_fit.py": {
     "write": [],
     "read": [
-     "16:OUT=os.path.join(ROOT,'data','_stats','wave_sector_fit.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','wave_sector_fit.json')"
     ]
    },
    "smalltools\\_wave_sell_strict.py": {
@@ -3972,23 +3972,23 @@
     "write": [],
     "read": [
      "16:输出：data/stats/wbo_ddgate_grid.json（逐变体增量落盘，可断点续跑）",
-     "31:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"wbo_ddgate_grid.json\")"
+     "31:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"wbo_ddgate_grid.json\")"
     ]
    },
    "smalltools\\_wbo_exit_opt.py": {
     "write": [],
     "read": [
      "12:输出 data/stats/wbo_exit_opt.json",
-     "21:OUT=os.path.join(ROOT,'data','_stats','wbo_exit_opt.json')"
+     "21:OUT=os.path.join(ROOT,'data','stats_archive','wbo_exit_opt.json')"
     ]
    },
    "smalltools\\_wbo_managed_report.py": {
     "write": [],
     "read": [
-     "22:GRID = os.path.join(ROOT, \"data\", \"_stats\", \"wbo_ddgate_grid.json\")",
-     "25:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"short_managed_bt.json\")",
+     "22:GRID = os.path.join(ROOT, \"data\", \"stats_archive\", \"wbo_ddgate_grid.json\")",
+     "25:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"short_managed_bt.json\")",
      "541:`data/stats/wbo_ddgate_grid.json`（消融/网格）、`data/stats/short_managed_bt.json`；",
-     "609:- 输出 `data/stats/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
+     "609:- 输出 `data/stats/wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
      "612:输出 `data/stats/wbo_ddgate_grid.json`，结论见 §145.8。"
     ]
    },
@@ -3996,7 +3996,7 @@
     "write": [],
     "read": [
      "13:输出 data/stats/wbo_pick_opt.json",
-     "22:OUT=os.path.join(ROOT,'data','_stats','wbo_pick_opt.json')"
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','wbo_pick_opt.json')"
     ]
    },
    "smalltools\\_wbo_short_bt2008.py": {
@@ -4018,7 +4018,7 @@
     "write": [],
     "read": [
      "11:输出 data/stats/wbo_t_opt.json",
-     "20:OUT=os.path.join(ROOT,'data','_stats','wbo_t_opt.json')"
+     "20:OUT=os.path.join(ROOT,'data','stats_archive','wbo_t_opt.json')"
     ]
    },
    "smalltools\\_yao_features.py": {
@@ -4036,24 +4036,24 @@
    "AutoQuant\\backtest_by_weekday.py": {
     "write": [],
     "read": [
-     "70:def _stats(trades):",
-     "145:s = _stats(total_by_wd[wd])",
-     "149:s_all = _stats(all_trades)",
-     "164:s = _stats(g[wd])",
-     "177:s = _stats(day_trades)"
+     "70:def stats_archive(trades):",
+     "145:s = stats_archive(total_by_wd[wd])",
+     "149:s_all = stats_archive(all_trades)",
+     "164:s = stats_archive(g[wd])",
+     "177:s = stats_archive(day_trades)"
     ]
    },
-   "AutoQuant\\_wf_half_year_compare.py": {
+   "AutoQuant\\wf_half_year_compare.py": {
     "write": [],
     "read": [
-     "67:def _stats(trades, label, out):",
-     "154:_stats([t for _, t in acc[pkey][\"xml\"]], \"XML pipeline\", lines)",
-     "155:_stats([t for _, t in acc[pkey][\"small\"]], \"smalltools\", lines)",
-     "163:_stats(x, \"XML\", lines)",
-     "164:_stats(s, \"small\", lines)"
+     "67:def stats_archive(trades, label, out):",
+     "154:stats_archive([t for _, t in acc[pkey][\"xml\"]], \"XML pipeline\", lines)",
+     "155:stats_archive([t for _, t in acc[pkey][\"small\"]], \"smalltools\", lines)",
+     "163:stats_archive(x, \"XML\", lines)",
+     "164:stats_archive(s, \"small\", lines)"
     ]
    },
-   "AutoQuant\\_wf_longbacktest.py": {
+   "AutoQuant\\wf_longbacktest.py": {
     "write": [],
     "read": [
      "62:def _group_stats(trades):",
@@ -4075,11 +4075,11 @@
     "read": [
      "9:③ 中线选股回测：`data/stats/mid_select_bt.json`（`_mid_select_bt.py` 的产物：",
      "284:self.mid_status = QLabel(\"读 data/stats/mid_select_bt.json\")",
-     "374:path = os.path.join(self.data or \"\", \"_stats\", \"mid_select_bt.json\")",
+     "374:path = os.path.join(self.data or \"\", \"stats_archive\", \"mid_select_bt.json\")",
      "440:\"产物 data/stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s\""
     ]
    },
-   "AutoQuant\\cloudsync\\_compare_simulate.py": {
+   "AutoQuant\\cloudsync\\compare_simulate.py": {
     "write": [],
     "read": [
      "38:same_stats = (sa is None and sb is None) or (",
@@ -4094,12 +4094,12 @@
      "561:@register(\"limit_stats\")",
      "562:def _limit_stats_node(ctx, node, inputs):",
      "565:写入 ctx.market['limit_stats'] 与 stage 'n_limit_stats'，所有下游节点 / usecase 可读。",
-     "566:不依赖 _limit_stats.json；limitStats=false 可关闭主动选股参与。",
+     "566:不依赖 limit_stats.json；limitStats=false 可关闭主动选股参与。",
      "568:sig = _st(\"_limit_stats\").signal_from_cache(ctx.cache, ctx.asof)",
      "570:ctx.limit_stats = sig",
      "571:ctx.market[\"limit_stats\"] = sig",
      "572:ctx.stage(\"n_limit_stats\", sig)",
-     "992:_wp = _os.path.join(HERE, \"..\", \"..\", \"..\", \"..\", \"data\", \"_stats\", \"wave_history_stats.json\")",
+     "992:_wp = _os.path.join(HERE, \"..\", \"..\", \"..\", \"..\", \"data\", \"stats_archive\", \"wave_history_stats.json\")",
      "2192:regime: buy_dip = limit_stats.panic OR 科创50 index_deviation.ADD(超卖)",
      "2211:ls = ctx.limit_stats or (ctx.market or {}).get(\"limit_stats\") or {}",
      "4857:#   数据来自 smalltools/_limit_stats.py --sweep 分档回测（4555 交易日）：",
@@ -4117,7 +4117,7 @@
    "AutoQuant\\_legacy\\run_screen_simple.py": {
     "write": [],
     "read": [
-     "31:filtered, _stats = dragon_filter.run_full_filter()"
+     "31:filtered, stats_archive = dragon_filter.run_full_filter()"
     ]
    },
    "core\\algorithms\\auto_trader.py": {
@@ -4186,7 +4186,7 @@
     "write": [],
     "read": [
      "31:产出：data/stats/algo_ab_bt.json",
-     "43:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"algo_ab_bt.json\")"
+     "43:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"algo_ab_bt.json\")"
     ]
    },
    "smalltools\\_ambush_forward_bt.py": {
@@ -4226,18 +4226,18 @@
    },
    "smalltools\\_amp_regime_stats.py": {
     "write": [
-     "266:open(os.path.join(ROOT, \"data\", \"_amp_regime_stats.json\"), \"w\", encoding=\"utf-8\"),"
+     "266:open(os.path.join(ROOT, \"data\", \"amp_regime_stats.json\"), \"w\", encoding=\"utf-8\"),"
     ],
     "read": [
      "22:用法：python smalltools/_amp_regime_stats.py --start 2020-01-01 --step 5 [--limit N]",
-     "23:输出：控制台 + data/stats/_amp_regime_stats.json + data/_amp_regime_report.txt"
+     "23:输出：控制台 + data/stats/amp_regime_stats.json + data/_amp_regime_report.txt"
     ]
    },
    "smalltools\\_archetype_bt.py": {
     "write": [],
     "read": [
      "6:输出：data/stats/archetype_bt.json",
-     "18:OUT=os.path.join(ROOT,'data','_stats','archetype_bt.json')"
+     "18:OUT=os.path.join(ROOT,'data','stats_archive','archetype_bt.json')"
     ]
    },
    "smalltools\\_archetype_signal.py": {
@@ -4250,7 +4250,7 @@
     "write": [],
     "read": [
      "12:输出：data/stats/atr_adaptive_tp.json",
-     "23:OUT=os.path.join(ROOT,'data','_stats','atr_adaptive_tp.json')"
+     "23:OUT=os.path.join(ROOT,'data','stats_archive','atr_adaptive_tp.json')"
     ]
    },
    "smalltools\\_auction_leader.py": {
@@ -4258,8 +4258,8 @@
     "read": [
      "23:- `data/stats/auction_leader_bt.json`          分桶回测明细",
      "24:- `data/stats/auction_leader_reference.json`   **推荐阈值/权重**（选股读取这一份）",
-     "49:BT_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_bt.json\")",
-     "50:REF_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_reference.json\")"
+     "49:BT_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_bt.json\")",
+     "50:REF_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_reference.json\")"
     ]
    },
    "smalltools\\_auction_leader_bt.py": {
@@ -4267,8 +4267,8 @@
     "read": [
      "21:- `data/stats/auction_leader_bt.json`          分桶统计",
      "22:- `data/stats/auction_leader_reference.json`  推荐阈值/权重（生产 `_auction_leader.reference()` 读它）",
-     "50:BT_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_bt.json\")",
-     "51:REF_JSON = os.path.join(DATA, \"_stats\", \"auction_leader_reference.json\")"
+     "50:BT_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_bt.json\")",
+     "51:REF_JSON = os.path.join(DATA, \"stats_archive\", \"auction_leader_reference.json\")"
     ]
    },
    "smalltools\\_audit_leaders.py": {
@@ -4306,9 +4306,9 @@
    "smalltools\\_backtest_bottom_reversal.py": {
     "write": [],
     "read": [
-     "53:def _stats(vals: List[float]) -> Dict:",
-     "157:\"groups\": {k: {str(h): _stats(v.get(h, [])) for h in HOLDS}",
-     "165:cell[k] = _stats(v)"
+     "53:def stats_archive(vals: List[float]) -> Dict:",
+     "157:\"groups\": {k: {str(h): stats_archive(v.get(h, [])) for h in HOLDS}",
+     "165:cell[k] = stats_archive(v)"
     ]
    },
    "smalltools\\_backtest_dip_rebound.py": {
@@ -4332,22 +4332,22 @@
    "smalltools\\_backtest_mainforce.py": {
     "write": [],
     "read": [
-     "99:def _stats(vals: List[float]) -> Dict:",
-     "152:res[\"states\"][s] = {str(h): _stats(by_state[s].get(h, [])) for h in HOLDS}",
-     "153:res[\"baseline\"] = {str(h): _stats(allr[h]) for h in HOLDS}",
-     "166:cell[s] = _stats(v)",
-     "168:cell[\"【基准】\"] = _stats(allv)",
-     "232:\"bins\": {str(k): _stats(v) for k, v in sorted(bins.items())}}"
+     "99:def stats_archive(vals: List[float]) -> Dict:",
+     "152:res[\"states\"][s] = {str(h): stats_archive(by_state[s].get(h, [])) for h in HOLDS}",
+     "153:res[\"baseline\"] = {str(h): stats_archive(allr[h]) for h in HOLDS}",
+     "166:cell[s] = stats_archive(v)",
+     "168:cell[\"【基准】\"] = stats_archive(allv)",
+     "232:\"bins\": {str(k): stats_archive(v) for k, v in sorted(bins.items())}}"
     ]
    },
    "smalltools\\_backtest_pipeline.py": {
     "write": [],
     "read": [
-     "48:def _stats(vals: List[float]) -> Dict:",
-     "139:\"verdicts\": {k: {str(h): _stats(v.get(h, [])) for h in HOLDS}",
-     "141:\"bins\": {str(k): {str(h): _stats(v.get(h, [])) for h in HOLDS}",
-     "143:\"baseline\": {str(h): _stats(allr[h]) for h in HOLDS},",
-     "152:sweep[str(s)] = {\"t5\": _stats(v5), \"t10\": _stats(v10)}"
+     "48:def stats_archive(vals: List[float]) -> Dict:",
+     "139:\"verdicts\": {k: {str(h): stats_archive(v.get(h, [])) for h in HOLDS}",
+     "141:\"bins\": {str(k): {str(h): stats_archive(v.get(h, [])) for h in HOLDS}",
+     "143:\"baseline\": {str(h): stats_archive(allr[h]) for h in HOLDS},",
+     "152:sweep[str(s)] = {\"t5\": stats_archive(v5), \"t10\": stats_archive(v10)}"
     ]
    },
    "smalltools\\_bb_family_bt.py": {
@@ -4366,7 +4366,7 @@
    "smalltools\\_bear_sector_bt.py": {
     "write": [],
     "read": [
-     "36:OUT_JSON = os.path.join(DATA, \"_stats\", \"bear_sector_bt.json\")"
+     "36:OUT_JSON = os.path.join(DATA, \"stats_archive\", \"bear_sector_bt.json\")"
     ]
    },
    "smalltools\\_board_ab.py": {
@@ -4382,14 +4382,14 @@
     "write": [],
     "read": [
      "25:结果落 `data/stats/board_pos_coef_bt.json`。",
-     "42:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"board_pos_coef_bt.json\")"
+     "42:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"board_pos_coef_bt.json\")"
     ]
    },
    "smalltools\\_broker_bank_lead.py": {
     "write": [],
     "read": [
      "18:输出：data/stats/broker_bank_lead.json",
-     "30:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"broker_bank_lead.json\")"
+     "30:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"broker_bank_lead.json\")"
     ]
    },
    "smalltools\\_bt_2020.py": {
@@ -4413,7 +4413,7 @@
     "write": [],
     "read": [
      "16:输出：data/stats/bugfix_ab_bt.json",
-     "33:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"bugfix_ab_bt.json\")"
+     "33:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"bugfix_ab_bt.json\")"
     ]
    },
    "smalltools\\_build_board_index.py": {
@@ -4463,7 +4463,7 @@
     "write": [],
     "read": [
      "12:输出：data/stats/crash_circuit_bt.json",
-     "21:OUT=os.path.join(ROOT,'data','_stats','crash_circuit_bt.json')"
+     "21:OUT=os.path.join(ROOT,'data','stats_archive','crash_circuit_bt.json')"
     ]
    },
    "smalltools\\_cybc_pool.py": {
@@ -4502,7 +4502,7 @@
      "21:python smalltools/_dag_vs_phase_stats.py --fwd 20   # 只看 20 日口径",
      "71:def stats(rows, chain, fwd):",
      "158:s = stats(rows, chain, args.fwd)",
-     "169:p = os.path.join(DATA, \"_stats\", \"dag_vs_phase_bt.json\")"
+     "169:p = os.path.join(DATA, \"stats_archive\", \"dag_vs_phase_bt.json\")"
     ]
    },
    "smalltools\\_daily_intel.py": {
@@ -4524,7 +4524,7 @@
     "write": [],
     "read": [
      "20:输出： 控制台表格 + data/stats/dip_right_side_bt.json",
-     "31:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dip_right_side_bt.json\")"
+     "31:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dip_right_side_bt.json\")"
     ]
    },
    "smalltools\\_dip_streak_bt.py": {
@@ -4545,7 +4545,7 @@
     "write": [],
     "read": [
      "7:输出：data/stats/distribution_risk_bt.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','distribution_risk_bt.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','distribution_risk_bt.json')"
     ]
    },
    "smalltools\\_dividend_cycle_bt.py": {
@@ -4561,13 +4561,13 @@
     "write": [],
     "read": [
      "15:输出：data/stats/dividend_defense.json",
-     "27:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dividend_defense.json\")"
+     "27:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dividend_defense.json\")"
     ]
    },
    "smalltools\\_dividend_long_bt.py": {
     "write": [],
     "read": [
-     "49:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dividend_long_bt.json\")"
+     "49:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dividend_long_bt.json\")"
     ]
    },
    "smalltools\\_dividend_stats.py": {
@@ -4586,7 +4586,7 @@
     ],
     "read": [
      "22:输出：data/stats/dividend_trend_timing.json",
-     "34:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"dividend_trend_timing.json\")",
+     "34:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"dividend_trend_timing.json\")",
      "86:def fwd_stats(rets, cal, i, h):",
      "102:def stats(vals):",
      "187:r, mdd = fwd_stats(rets, cal, i, h)",
@@ -4600,7 +4600,7 @@
    "smalltools\\_dragon_head_bt.py": {
     "write": [],
     "read": [
-     "36:OUT_JSON = os.path.join(DATA, \"_stats\", \"dragon_head_bt.json\")"
+     "36:OUT_JSON = os.path.join(DATA, \"stats_archive\", \"dragon_head_bt.json\")"
     ]
    },
    "smalltools\\_dual_strategy_by_board.py": {
@@ -4626,10 +4626,10 @@
    },
    "smalltools\\_emotion_leader_bt.py": {
     "write": [
-     "393:jd = json.load(open(os.path.join(DATA, \"_stats\", \"july_aretrace_20261128.json\"), \"r\", encoding=\"utf-"
+     "393:jd = json.load(open(os.path.join(DATA, \"stats_archive\", \"july_aretrace_20261128.json\"), \"r\", encoding=\"utf-"
     ],
     "read": [
-     "33:DEFAULT_OUT = os.path.join(DATA, \"_stats\", \"emotion_leader_20261128.json\")",
+     "33:DEFAULT_OUT = os.path.join(DATA, \"stats_archive\", \"emotion_leader_20261128.json\")",
      "251:def stats(vals):",
      "315:bt[\"all\"][key] = stats([r[key] for r in hits])",
      "316:bt[\"all\"][\"base_\" + key] = stats([r[key] for r in rows])",
@@ -4695,9 +4695,9 @@
      "1425:return _assemble_lowbuy(seq, groups, stats, max_rows, rejected)",
      "1437:seq, groups, stats, rejected = col",
      "1438:return _assemble_lowbuy_table(seq, groups, stats, max_rows, rejected)",
-     "1471:seq, groups, _stats, _rejected = col",
-     "1520:seq, groups, _stats, _rejected = col",
-     "1690:seq, groups, _stats, rejected = col",
+     "1471:seq, groups, stats_archive, _rejected = col",
+     "1520:seq, groups, stats_archive, _rejected = col",
+     "1690:seq, groups, stats_archive, rejected = col",
      "1741:def _assemble_lowbuy_table(seq, groups, stats, max_rows, rejected=None):",
      "1747:sar_ok = max(stats.get(\"cand\", 0) - stats.get(\"sar_dn\", 0), 0)",
      "1748:tail = \"；其中绿转红%d只(可留意)\" % stats[\"fresh\"] if stats.get(\"fresh\") else \"\"",
@@ -4781,9 +4781,9 @@
     "write": [],
     "read": [
      "14:- 美股：新浪美股日 K（.INX 标普500 / .IXIC 纳指 / .DJI 道指），缓存 `data/stats/us_index.json`",
-     "35:US_CACHE = os.path.join(DATA, \"_stats\", \"us_index.json\")",
+     "35:US_CACHE = os.path.join(DATA, \"stats_archive\", \"us_index.json\")",
      "56:\"\"\"新浪美股日 K → {symbol: {date: close}}，缓存到 data/stats/us_index.json。\"\"\"",
-     "346:p = os.path.join(DATA, \"_stats\", \"fed_cycle_bt.json\")"
+     "346:p = os.path.join(DATA, \"stats_archive\", \"fed_cycle_bt.json\")"
     ]
    },
    "smalltools\\_filter_compare.py": {
@@ -4820,7 +4820,7 @@
    "smalltools\\_first_limit_bins.py": {
     "write": [],
     "read": [
-     "29:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"first_limit_bins.json\")",
+     "29:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"first_limit_bins.json\")",
      "47:def _bin_stats(trigs):",
      "125:st = _bin_stats(trigs)"
     ]
@@ -4829,19 +4829,19 @@
     "write": [],
     "read": [
      "19:python smalltools/_first_limit_bt.py            # 打印表 + 落盘 data/stats/first_limit_bt.json",
-     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"first_limit_bt.json\")",
-     "41:def _stats(entries):",
-     "157:out[\"rows\"][f\"W{W}\"] = {\"E1_涨停价买入\": _stats(d[\"e1\"]), \"E2_次日开盘买入\": _stats(d[\"e2\"])}",
-     "159:out[\"rows_by_year_W5\"] = {y: {\"E1\": _stats(v[\"e1\"]), \"E2\": _stats(v[\"e2\"])}",
-     "165:s = _stats(d[k])",
-     "173:s1 = _stats(v[\"e1\"])"
+     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"first_limit_bt.json\")",
+     "41:def stats_archive(entries):",
+     "157:out[\"rows\"][f\"W{W}\"] = {\"E1_涨停价买入\": stats_archive(d[\"e1\"]), \"E2_次日开盘买入\": stats_archive(d[\"e2\"])}",
+     "159:out[\"rows_by_year_W5\"] = {y: {\"E1\": stats_archive(v[\"e1\"]), \"E2\": stats_archive(v[\"e2\"])}",
+     "165:s = stats_archive(d[k])",
+     "173:s1 = stats_archive(v[\"e1\"])"
     ]
    },
    "smalltools\\_first_limit_combo_bt.py": {
     "write": [],
     "read": [
      "14:输出 `data/stats/first_limit_combo_bt.json`（窗口 2008~今 + 2021~今 各一组对照）。",
-     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"first_limit_combo_bt.json\")"
+     "28:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"first_limit_combo_bt.json\")"
     ]
    },
    "smalltools\\_first_limit_gap_bt.py": {
@@ -4849,7 +4849,7 @@
     "read": [
      "16:pf = profit factor = 总盈利/|总亏损|（生产 usecase 回测口径，见 _full_cycle_backtest.stats）",
      "18:输出 data/stats/first_limit_gap_bt.json。用法：python smalltools/_first_limit_gap_bt.py",
-     "30:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_gap_bt.json\")",
+     "30:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_gap_bt.json\")",
      "216:\"pf_口径\": \"profit factor = 总盈利/|总亏损|（_full_cycle_backtest.stats）\","
     ]
    },
@@ -4863,7 +4863,7 @@
     "write": [],
     "read": [
      "10:不重复实现判据。输出 data/stats/first_limit_gate_bt.json。",
-     "22:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_gate_bt.json\")"
+     "22:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_gate_bt.json\")"
     ]
    },
    "smalltools\\_first_limit_open_bt.py": {
@@ -4871,7 +4871,7 @@
     "read": [
      "9:取代旧的 `_stats_workbench.WIN_T=1.0%`（投 1 万要赚 100 元）。保本线仍是 `QUA=0.1%`",
      "12:报表中保留 `WIN_OLD=1.0%` 一列作新旧口径对照；**全局 `_stats_workbench.WIN_T` 未改**，",
-     "44:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_open_bt.json\")",
+     "44:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_open_bt.json\")",
      "48:WIN_OLD = 1.0      # 旧口径 _stats_workbench.WIN_T，留一列作对照",
      "298:\"另给 >0 裸胜率。全局 _stats_workbench.WIN_T 未改，只改本统计脚本\","
     ]
@@ -4885,11 +4885,11 @@
    },
    "smalltools\\_fourier_cycle.py": {
     "write": [
-     "313:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "313:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "20:结论落：data/stats/fourier_cycle.json（供 docs 引用）",
-     "314:p = os.path.join(ROOT, \"data\", \"_stats\", \"fourier_cycle.json\")"
+     "314:p = os.path.join(ROOT, \"data\", \"stats_archive\", \"fourier_cycle.json\")"
     ]
    },
    "smalltools\\_full_cycle_backtest.py": {
@@ -4976,7 +4976,7 @@
     "write": [],
     "read": [
      "9:输出：data/stats/huabao_bb_bias6_bt.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','huabao_bb_bias6_bt.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','huabao_bb_bias6_bt.json')"
     ]
    },
    "smalltools\\_inbox_analyze.py": {
@@ -4996,7 +4996,7 @@
    "smalltools\\_index_year_overlay.py": {
     "write": [],
     "read": [
-     "37:STATS_DIR = os.path.join(ROOT, \"data\", \"_stats\")",
+     "37:STATS_DIR = os.path.join(ROOT, \"data\", \"stats_archive\")",
      "322:# ── 机器可读副本（stats-knowledge-base 规范）──",
      "331:print(\"stats json 写入失败:\", e)"
     ]
@@ -5004,7 +5004,7 @@
    "smalltools\\_intraday_pull_backtest.py": {
     "write": [],
     "read": [
-     "29:OUT_JSON = os.path.join(ROOT, 'data', 'stats', '_intraday_pull_stats.json')"
+     "29:OUT_JSON = os.path.join(ROOT, 'data', 'stats', 'intraday_pull_stats.json')"
     ]
    },
    "smalltools\\_intraday_segment_backtest.py": {
@@ -5026,14 +5026,14 @@
     "write": [],
     "read": [
      "15:输出：data/stats/july2026_abc_bt.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','july2026_abc_bt.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','july2026_abc_bt.json')"
     ]
    },
    "smalltools\\_kc_dump_sector.py": {
     "write": [
      "15:data/stats/kc_dump_sector.json",
-     "220:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)",
-     "221:open(os.path.join(ROOT, \"data\", \"_stats\", \"kc_dump_sector.json\"), \"w\", encoding=\"utf-8\").write(",
+     "220:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)",
+     "221:open(os.path.join(ROOT, \"data\", \"stats_archive\", \"kc_dump_sector.json\"), \"w\", encoding=\"utf-8\").write(",
      "224:print(\"stats json: data/stats/kc_dump_sector.json\")"
     ],
     "read": []
@@ -5085,7 +5085,7 @@
    "smalltools\\_kline_rootcause_report.py": {
     "write": [],
     "read": [
-     "21:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"kline_rootcause.json\")",
+     "21:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"kline_rootcause.json\")",
      "145:| `data/stats/*.json`（重建前生成） | **243 个** | 结论若涉及收益率/胜率/盈亏比，**需重跑复核**；纯形态/规则类统计（不读 close）影响小 |",
      "162:机器可读：`data/stats/kline_rootcause.json`、`data/cache/_kline_raw_cache.json`（raw 事实源缓存）、",
      "192:- 结论落盘：手册 §146；机器可读 `data/stats/kline_rootcause.json`。"
@@ -5108,7 +5108,7 @@
     "write": [],
     "read": [
      "35:产出：data/stats/leader_diffusion_bt.json",
-     "55:OUT_DIR = os.path.join(DATA, \"_stats\")"
+     "55:OUT_DIR = os.path.join(DATA, \"stats_archive\")"
     ]
    },
    "smalltools\\_leader_obv_bt.py": {
@@ -5121,14 +5121,14 @@
     "write": [],
     "read": [
      "15:输出：控制台对照表 + data/stats/leader_priority_bt.json",
-     "225:od = os.path.join(ROOT, \"data\", \"_stats\")"
+     "225:od = os.path.join(ROOT, \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_ledger_bucket_calib.py": {
     "write": [],
     "read": [
      "26:结果：`data/stats/ledger_bucket_calib.json`（含进度、桶表、权重）。",
-     "42:OUT_STATS = os.path.join(ROOT, \"data\", \"_stats\", \"ledger_bucket_calib.json\")"
+     "42:OUT_STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"ledger_bucket_calib.json\")"
     ]
    },
    "smalltools\\_lgb_rank.py": {
@@ -5151,10 +5151,10 @@
    "smalltools\\_limit_stats.py": {
     "write": [],
     "read": [
-     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/_limit_stats.json",
+     "22:python _limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/limit_stats.json",
      "23:python _limit_stats.py --sweep      # 分档回测（变盘阈值）",
-     "35:OUT_JSON = os.path.join(ROOT, \"data\", \"_limit_stats.json\")",
-     "168:不依赖 _limit_stats.json，永远用最新行情；O(池) 遍历，成本低。"
+     "35:OUT_JSON = os.path.join(ROOT, \"data\", \"limit_stats.json\")",
+     "168:不依赖 limit_stats.json，永远用最新行情；O(池) 遍历，成本低。"
     ]
    },
    "smalltools\\_limit_streak_bt.py": {
@@ -5173,7 +5173,7 @@
     "write": [],
     "read": [
      "11:输出：data/stats/limit_up_resonance_bt.json",
-     "22:OUT=os.path.join(ROOT,'data','_stats','limit_up_resonance_bt.json')",
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','limit_up_resonance_bt.json')",
      "47:def stats(rets):",
      "102:'持有收益':{str(h):stats(v) for h,v in r['hold'].items()}}"
     ]
@@ -5182,13 +5182,13 @@
     "write": [],
     "read": [
      "27:产物：`data/stats/long_cycle_pos_bt.json`（逐票明细 + 分状态×分档汇总）",
-     "46:OUT_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"long_cycle_pos_bt.json\")"
+     "46:OUT_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"long_cycle_pos_bt.json\")"
     ]
    },
    "smalltools\\_long_node_ablation.py": {
     "write": [],
     "read": [
-     "29:STATS = os.path.join(DATA, \"_stats\")",
+     "29:STATS = os.path.join(DATA, \"stats_archive\")",
      "179:# 机器可读副本（stats-knowledge-base 强制）"
     ]
    },
@@ -5273,20 +5273,20 @@
     "write": [],
     "read": [
      "2:\"\"\"market_reversal_live.py - 放量反转实时检测（只读；只写 data/stats/*.json）\"\"\"",
-     "199:out = args.out or os.path.join(ROOT, \"data\", \"_stats\", \"market_reversal_\" + asof.replace(\"-\", \"\") + "
+     "199:out = args.out or os.path.join(ROOT, \"data\", \"stats_archive\", \"market_reversal_\" + asof.replace(\"-\", \"\") + "
     ]
    },
    "smalltools\\_market_reversal_notify.py": {
     "write": [],
     "read": [
-     "22:OUT=os.path.join(ROOT,'data','_stats','market_reversal_notify.json')"
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','market_reversal_notify.json')"
     ]
    },
    "smalltools\\_ma_stack_bt.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/ma_stack_bt.json（机器可读）+ 控制台摘要。",
-     "30:OUT = os.path.join(BASE, \"data\", \"_stats\", \"ma_stack_bt.json\")"
+     "30:OUT = os.path.join(BASE, \"data\", \"stats_archive\", \"ma_stack_bt.json\")"
     ]
    },
    "smalltools\\_mf_dump_backtest.py": {
@@ -5302,8 +5302,8 @@
    "smalltools\\_midcore_history_report.py": {
     "write": [],
     "read": [
-     "13:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_history_bt.json\")",
-     "131:机器可读：`data/_midcore_history.jsonl`（逐段）、`data/stats/midcore_history_bt.json`（分桶 + 强子集）。",
+     "13:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_history_bt.json\")",
+     "131:机器可读：`data/midcore_history.jsonl`（逐段）、`data/stats/midcore_history_bt.json`（分桶 + 强子集）。",
      "149:- `_midcore_history_scan.py`：2008 起全市场扫描\"持续上涨段\"（60日≥50% + 上涨天数≥60% + 回撤<20% + 单日脉冲≤45% + 段末新高），段后收益只"
     ]
    },
@@ -5311,22 +5311,22 @@
     "write": [],
     "read": [
      "23:`data/stats/midcore_history_bt.json` 归因统计（特征分桶 → fwd20/60）",
-     "37:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_history_bt.json\")"
+     "37:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_history_bt.json\")"
     ]
    },
    "smalltools\\_midcore_profile.py": {
     "write": [],
     "read": [
      "13:`data/stats/midcore_attribution.json`  机器可读归因统计",
-     "28:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_attribution.json\")"
+     "28:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_attribution.json\")"
     ]
    },
    "smalltools\\_midcore_report.py": {
     "write": [],
     "read": [
-     "12:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"midcore_attribution.json\")",
+     "12:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"midcore_attribution.json\")",
      "123:机器可读：`data/stats/midcore_attribution.json`；逐样本：`data/_midcore_board_index.json`、`data/_midcore_lead",
-     "140:- 产出：`data/_midcore_board_index.json` / `data/_midcore_leaders.jsonl` / `data/_midcore_features.json"
+     "140:- 产出：`data/_midcore_board_index.json` / `data/midcore_leaders.jsonl` / `data/_midcore_features.json"
     ]
    },
    "smalltools\\_midlong_ceiling.py": {
@@ -5348,7 +5348,7 @@
     "write": [],
     "read": [
      "9:输出 data/stats/mid_anchor_abc_20261128.json",
-     "19:OUT=os.path.join(ROOT,'data','_stats','mid_anchor_abc_20261128.json')"
+     "19:OUT=os.path.join(ROOT,'data','stats_archive','mid_anchor_abc_20261128.json')"
     ]
    },
    "smalltools\\_mid_anchor_bt.py": {
@@ -5370,27 +5370,27 @@
    "smalltools\\_mid_node_ablation.py": {
     "write": [],
     "read": [
-     "31:STATS = os.path.join(DATA, \"_stats\")",
+     "31:STATS = os.path.join(DATA, \"stats_archive\")",
      "179:# 落盘（stats-knowledge-base 强制：机器可读副本）"
     ]
    },
    "smalltools\\_mid_select_bt.py": {
     "write": [],
     "read": [
-     "38:OUT_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"mid_select_bt.json\")",
-     "39:LEGACY_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"mid_arms_bt.json\")",
+     "38:OUT_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"mid_select_bt.json\")",
+     "39:LEGACY_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"mid_arms_bt.json\")",
      "87:help=\"产物路径（默认 data/stats/mid_select_bt.json；\""
     ]
    },
    "smalltools\\_mid_six_screen_bt.py": {
     "write": [],
     "read": [
-     "27:结果：`data/_mid_six_screen.jsonl`（逐锚点逐票）+ `data/stats/mid_six_screen_paramset.json`",
-     "43:OUT_STATS = os.path.join(ROOT, \"data\", \"_stats\", \"mid_six_screen_paramset.json\")",
-     "46:def _stats(vals):",
-     "152:per_h[\"f%d\" % n] = _stats(vals)",
-     "158:per_h_all[\"f%d\" % n] = _stats(vals)",
-     "173:d[\"f%d\" % n] = _stats(vals)"
+     "27:结果：`data/mid_six_screen.jsonl`（逐锚点逐票）+ `data/stats/mid_six_screen_paramset.json`",
+     "43:OUT_STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"mid_six_screen_paramset.json\")",
+     "46:def stats_archive(vals):",
+     "152:per_h[\"f%d\" % n] = stats_archive(vals)",
+     "158:per_h_all[\"f%d\" % n] = stats_archive(vals)",
+     "173:d[\"f%d\" % n] = stats_archive(vals)"
     ]
    },
    "smalltools\\_ml_ensemble.py": {
@@ -5453,7 +5453,7 @@
     "write": [],
     "read": [
      "23:输出：data/stats/nshape_break.json",
-     "36:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"nshape_break.json\")"
+     "36:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"nshape_break.json\")"
     ]
    },
    "smalltools\\_obv_plus_bt.py": {
@@ -5503,17 +5503,17 @@
      "22:python smalltools/_param_stats.py --json     # 写 data/stats/param_stats.json",
      "23:python smalltools/_param_stats.py --start 2026-08-07 --end 2026-11-07 --json \\",
      "24:--out data/stats/param_stats_recent3_20261107.json   # 窗口化统计",
-     "41:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"param_stats.json\")",
+     "41:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"param_stats.json\")",
      "138:ap.add_argument(\"--out\", default=OUT, help=\"--json 输出路径（默认 data/stats/param_stats.json）\")"
     ]
    },
    "smalltools\\_patrol_history_bt.py": {
     "write": [],
     "read": [
-     "4:问题：现有 `workbench_stats.json.patrol` 只收录 `_pick_reviews.json`（2026-09 起、上限 80 行、",
+     "4:问题：现有 `workbench_stats.json.patrol` 只收录 `pick_reviews.json`（2026-09 起、上限 80 行、",
      "16:`_stats_workbench._patrol_rows` 口径复算 D+1~D+5；窗口内 `close<=0` 或任一日",
      "25:输出 `data/stats/patrol_history_bt.json`：全历史总表、分年表、分周期表、",
-     "39:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"patrol_history_bt.json\")"
+     "39:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"patrol_history_bt.json\")"
     ]
    },
    "smalltools\\_pattern_winrate.py": {
@@ -5528,7 +5528,7 @@
     "write": [],
     "read": [
      "16:输出：data/stats/payoff_winrate_pareto.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','payoff_winrate_pareto.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','payoff_winrate_pareto.json')"
     ]
    },
    "smalltools\\_period_bt_2008.py": {
@@ -5542,31 +5542,31 @@
     "write": [],
     "read": [
      "7:输出：data/stats/phase4_bt.json",
-     "18:OUT=os.path.join(ROOT,'data','_stats','phase4_bt.json')"
+     "18:OUT=os.path.join(ROOT,'data','stats_archive','phase4_bt.json')"
     ]
    },
    "smalltools\\_phase_attr.py": {
     "write": [],
     "read": [
      "471:bundle[period] = stats_of(_load_recs(period))",
-     "473:outp = os.path.join(DATA, \"_stats\", \"phase_attr_bt.json\")",
+     "473:outp = os.path.join(DATA, \"stats_archive\", \"phase_attr_bt.json\")",
      "484:def stats_of(recs):",
      "485:\"\"\"把一批锚点记录压成可落盘的统计字典（供 data/stats 沉淀）。\"\"\"",
-     "656:p = os.path.join(DATA, \"_stats\", \"phase_attr_fund.json\")"
+     "656:p = os.path.join(DATA, \"stats_archive\", \"phase_attr_fund.json\")"
     ]
    },
    "smalltools\\_phase_c_tune.py": {
     "write": [],
     "read": [
      "9:每只票的前向 5/20 日收益存盘 -> data/stats/phase_c_pool_<period>.json",
-     "43:DATA = os.path.join(ROOT, \"data\", \"_stats\")"
+     "43:DATA = os.path.join(ROOT, \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_phase_gate_bt.py": {
     "write": [],
     "read": [
      "30:结果落 `data/stats/phase_gate_bt.json`。",
-     "49:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"phase_gate_bt.json\")",
+     "49:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"phase_gate_bt.json\")",
      "118:def stats(xs):",
      "308:per_k[\"k%d\" % k] = dict(rounds=n_rounds, **{(\"h%d\" % h): stats(vals[h]) for h in HORIZONS})",
      "317:\"buckets\": {\"|\".join(k): {(\"h%d\" % h): stats(v) for h, v in d.items()}"
@@ -5576,10 +5576,10 @@
     "write": [],
     "read": [
      "4:读 `data/stats/phase_gate_bt.json` 里逐锚点的 picks（已含 score / relRank / 前向收益），",
-     "20:SRC = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"phase_gate_bt.json\")",
+     "20:SRC = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"phase_gate_bt.json\")",
      "23:def stats(xs, hit_thr=None):",
      "96:st = stats(vals, hit_thr=args.hit)",
-     "134:out = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"phase_gate_grid.json\")"
+     "134:out = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"phase_gate_grid.json\")"
     ]
    },
    "smalltools\\_phase_registry.py": {
@@ -5593,7 +5593,7 @@
     "read": [
      "15:统计口径（与 `_param_stats.py` 保持一致，便于横向对照）：",
      "30:python smalltools/_pick_accuracy_real.py --out data/stats/pick_accuracy_real.json",
-     "52:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_accuracy_real.json\")",
+     "52:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_accuracy_real.json\")",
      "237:def _group_stats(items, keyfn, valuefn):",
      "270:\"by_period\": {(\"D+%d\" % h): _group_stats(",
      "273:\"by_month\": {(\"D+%d\" % h): _group_stats(",
@@ -5607,7 +5607,7 @@
     "write": [],
     "read": [
      "19:python smalltools/_pick_alpha_diag.py --all --out data/stats/pick_alpha_diag.json",
-     "39:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_alpha_diag.json\")"
+     "39:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_alpha_diag.json\")"
     ]
    },
    "smalltools\\_pick_attribution.py": {
@@ -5628,14 +5628,14 @@
    "smalltools\\_pick_hit_rate.py": {
     "write": [],
     "read": [
-     "52:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_hit_rate.json\")"
+     "52:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_hit_rate.json\")"
     ]
    },
    "smalltools\\_pick_quality_gate.py": {
     "write": [],
     "read": [
      "15:data/stats/pick_quality_gate.json   分桶 + 规则增益（机器可读）",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"pick_quality_gate.json\")",
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"pick_quality_gate.json\")",
      "126:def stats(rows):",
      "216:s = stats(v)",
      "224:k: stats(v) for k, v in gv.items() if stats(v) and stats(v)[\"n\"] >= 5}",
@@ -5659,7 +5659,7 @@
    "smalltools\\_position_diag.py": {
     "write": [],
     "read": [
-     "149:p = os.path.join(DATA, \"_stats\", \"fed_cycle_bt.json\")"
+     "149:p = os.path.join(DATA, \"stats_archive\", \"fed_cycle_bt.json\")"
     ]
    },
    "smalltools\\_position_signal_bt.py": {
@@ -5675,9 +5675,9 @@
      "7:分类（与 `data/stats/data_dir_classify_20261201.json` 对齐）：",
      "16:from _prod_paths import records_dir, stats_dir, review_dir, logs_dir, cache_dir",
      "41:DIR_STATS = \"stats\"",
-     "42:DIR_STATS_MAIN = \"_stats\"",
+     "42:DIR_STATS_MAIN = \"stats_archive\"",
      "143:def stats_dir(*parts):",
-     "144:\"\"\"回测/统计基线（主 _stats）。\"\"\"",
+     "144:\"\"\"回测/统计基线（主 stats_archive）。\"\"\"",
      "188:\"stats\": stats_dir(),"
     ]
    },
@@ -5689,14 +5689,14 @@
      "234:base = stats(rs)",
      "243:s2 = stats(rs, k)",
      "267:base = stats(rs)",
-     "418:dst = args.out or os.path.join(ROOT, \"data\", \"_stats\", \"psych_factor_bt.json\")"
+     "418:dst = args.out or os.path.join(ROOT, \"data\", \"stats_archive\", \"psych_factor_bt.json\")"
     ]
    },
    "smalltools\\_psy_pos_bt.py": {
     "write": [],
     "read": [
      "15:输出：控制台按 regime 分档的 A/B 表 + data/stats/psy_pos_bt.json",
-     "213:dst = args.out or os.path.join(ROOT, \"data\", \"_stats\", \"psy_pos_bt.json\")"
+     "213:dst = args.out or os.path.join(ROOT, \"data\", \"stats_archive\", \"psy_pos_bt.json\")"
     ]
    },
    "smalltools\\_publish_candidates.py": {
@@ -5731,23 +5731,23 @@
     "write": [],
     "read": [
      "13:结果写 `data/stats/push_drill_YYYYMMDD.json`。",
-     "90:out = os.path.join(ROOT, \"data\", \"_stats\","
+     "90:out = os.path.join(ROOT, \"data\", \"stats_archive\","
     ]
    },
    "smalltools\\_push_replay.py": {
     "write": [],
     "read": [
-     "287:def _stats(trades):",
-     "522:stats_all = {k: _stats(trades[k]) for k in keys}",
+     "287:def stats_archive(trades):",
+     "522:stats_all = {k: stats_archive(trades[k]) for k in keys}",
      "523:for k, s in stats_all.items():",
      "534:s = stats_all[(t, h, 0, 0)]",
      "547:s = stats_all[(-5, 5, tp, sl)]",
-     "559:s = _stats(cf_trades[h])",
-     "567:s = _stats(cf_trades[h])",
-     "575:s = _stats(cf_trades[h])",
-     "582:report[\"buckets\"][\"cf-H%d\" % h] = _stats(cf_trades[h])",
+     "559:s = stats_archive(cf_trades[h])",
+     "567:s = stats_archive(cf_trades[h])",
+     "575:s = stats_archive(cf_trades[h])",
+     "582:report[\"buckets\"][\"cf-H%d\" % h] = stats_archive(cf_trades[h])",
      "585:cand = [(k, s) for k, s in stats_all.items() if s.get(\"n\", 0) >= min_n]",
-     "601:s = _stats(by_reg.get(k, []))"
+     "601:s = stats_archive(by_reg.get(k, []))"
     ]
    },
    "smalltools\\_quality_gate.py": {
@@ -5766,7 +5766,7 @@
     "write": [],
     "read": [
      "7:输出 data/stats/rebound_since2008.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','rebound_since2008.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','rebound_since2008.json')"
     ]
    },
    "smalltools\\_recent3_fit.py": {
@@ -5774,7 +5774,7 @@
     "read": [
      "6:2. 台账口径合格率/盈亏比：调用 `_param_stats.py --start/--end --json`；",
      "10:拟合结果默认只落 `data/stats/recent3_fit_*.json` 与 `data/_recent3_gate.json`，",
-     "28:STATS_DIR = os.path.join(ROOT, \"data\", \"_stats\")",
+     "28:STATS_DIR = os.path.join(ROOT, \"data\", \"stats_archive\")",
      "91:def run_param_stats(start, end, work_dir):",
      "92:out = os.path.join(work_dir, \"param_stats_recent3.json\")",
      "93:cmd = _cmd([os.path.join(HERE, \"_param_stats.py\"),",
@@ -5817,21 +5817,21 @@
     "write": [],
     "read": [
      "5:落盘 data/stats/resonance_bt.json 供后续参考（APK 卡片本身也按同样口径做单票实时统计）。",
-     "260:out_dir = os.path.join(os.path.dirname(__file__), \"..\", \"data\", \"_stats\")"
+     "260:out_dir = os.path.join(os.path.dirname(__file__), \"..\", \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_resonance_dedupe_ab.py": {
     "write": [],
     "read": [
      "14:输出：data/stats/resonance_dedupe_ab.json",
-     "34:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_dedupe_ab.json\")"
+     "34:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_dedupe_ab.json\")"
     ]
    },
    "smalltools\\_resonance_engine_bt.py": {
     "write": [],
     "read": [
      "14:输出：data/stats/resonance_engine_bt.json",
-     "350:out = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"..\", \"data\", \"_stats\", \"resonance_en"
+     "350:out = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"..\", \"data\", \"stats_archive\", \"resonance_en"
     ]
    },
    "smalltools\\_resonance_executor.py": {
@@ -5847,7 +5847,7 @@
     "write": [],
     "read": [
      "21:输出：data/stats/resonance_hold_vs_t.json + 控制台表格。",
-     "44:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_hold_vs_t.json\")"
+     "44:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_hold_vs_t.json\")"
     ]
    },
    "smalltools\\_resonance_order.py": {
@@ -5858,72 +5858,72 @@
    },
    "smalltools\\_resonance_order_bt.py": {
     "write": [
-     "107:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "107:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "10:落盘 data/stats/resonance_order_bt.json。",
-     "108:path = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_order_bt.json\")"
+     "108:path = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_order_bt.json\")"
     ]
    },
    "smalltools\\_resonance_pipeline_bt.py": {
     "write": [
-     "280:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "280:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "12:输出：data/stats/resonance_pipeline_bt.json",
-     "281:path = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_pipeline_bt.json\")"
+     "281:path = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_pipeline_bt.json\")"
     ]
    },
    "smalltools\\_resonance_pnl_method.py": {
     "write": [
-     "134:os.makedirs(os.path.join(ROOT, \"data\", \"_stats\"), exist_ok=True)"
+     "134:os.makedirs(os.path.join(ROOT, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "16:落盘 data/stats/resonance_pnl_method.json。",
-     "135:path = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_pnl_method.json\")"
+     "135:path = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_pnl_method.json\")"
     ]
    },
    "smalltools\\_resonance_short_bt.py": {
     "write": [],
     "read": [
      "12:4. 逐信号入账（同日多票各算一笔），统计胜率/均值/盈亏比/累计净值，落盘 data/stats/resonance_short_bt.json。",
-     "38:STATS_DIR = os.path.join(ROOT, \"data\", \"_stats\")"
+     "38:STATS_DIR = os.path.join(ROOT, \"data\", \"stats_archive\")"
     ]
    },
    "smalltools\\_resonance_timing_bt.py": {
     "write": [
-     "139:os.makedirs(os.path.join(_root, \"data\", \"_stats\"), exist_ok=True)"
+     "139:os.makedirs(os.path.join(_root, \"data\", \"stats_archive\"), exist_ok=True)"
     ],
     "read": [
      "13:输出：data/stats/resonance_timing.json",
-     "140:path = os.path.join(_root, \"data\", \"_stats\", \"resonance_timing.json\")"
+     "140:path = os.path.join(_root, \"data\", \"stats_archive\", \"resonance_timing.json\")"
     ]
    },
    "smalltools\\_resonance_trend_filter_ab.py": {
     "write": [],
     "read": [
      "15:输出：data/stats/resonance_trend_filter_ab.json",
-     "35:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"resonance_trend_filter_ab.json\")"
+     "35:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"resonance_trend_filter_ab.json\")"
     ]
    },
    "smalltools\\_response_fit.py": {
     "write": [],
     "read": [
-     "50:def _stats(rets):",
-     "363:n, avg, wr, cum, pf = _stats(rs2)",
-     "372:n, avg, wr, _, _ = _stats(res[p][\"state\"][st])",
-     "382:no, ao, wo, _, _ = _stats(o)",
-     "383:nf, af, wf, _, _ = _stats(f)",
-     "388:nc, ac, wc, _, _ = _stats(cc[\"crash\"])",
-     "389:nm, am, wm, _, _ = _stats(cc[\"calm\"])",
-     "430:n, avg, wr, cum, pf = _stats(rs_)"
+     "50:def stats_archive(rets):",
+     "363:n, avg, wr, cum, pf = stats_archive(rs2)",
+     "372:n, avg, wr, _, _ = stats_archive(res[p][\"state\"][st])",
+     "382:no, ao, wo, _, _ = stats_archive(o)",
+     "383:nf, af, wf, _, _ = stats_archive(f)",
+     "388:nc, ac, wc, _, _ = stats_archive(cc[\"crash\"])",
+     "389:nm, am, wm, _, _ = stats_archive(cc[\"calm\"])",
+     "430:n, avg, wr, cum, pf = stats_archive(rs_)"
     ]
    },
    "smalltools\\_reversal_signal_bt.py": {
     "write": [],
     "read": [
      "15:输出：data/stats/reversal_signal_bt.json",
-     "34:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"reversal_signal_bt.json\")"
+     "34:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"reversal_signal_bt.json\")"
     ]
    },
    "smalltools\\_review_backtest.py": {
@@ -5947,7 +5947,7 @@
     "write": [],
     "read": [
      "23:输出：data/stats/sector_cycle_probe.json",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"sector_cycle_probe.json\")"
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"sector_cycle_probe.json\")"
     ]
    },
    "smalltools\\_sector_entry.py": {
@@ -5970,7 +5970,7 @@
     "write": [],
     "read": [
      "26:python _sector_flow_bt.py                # 全量回测 + 落 data/stats/sector_flow_bt.json",
-     "48:STATS_D = os.path.join(D, \"_stats\")",
+     "48:STATS_D = os.path.join(D, \"stats_archive\")",
      "171:def diverge_stats(recs, fwd):",
      "415:result[\"diverge\"][f\"fwd{fwd}\"] = diverge_stats(recs, fwd)"
     ]
@@ -5978,7 +5978,7 @@
    "smalltools\\_sector_flow_reverse.py": {
     "write": [],
     "read": [
-     "40:STATS_D = os.path.join(D, \"_stats\")"
+     "40:STATS_D = os.path.join(D, \"stats_archive\")"
     ]
    },
    "smalltools\\_sector_flow_stats.py": {
@@ -5994,7 +5994,7 @@
     "read": [
      "92:def stats(nav):",
      "204:dates, vals, rows = stats(nav)",
-     "220:p = os.path.join(DATA, \"_stats\", \"sector_forecast.json\")"
+     "220:p = os.path.join(DATA, \"stats_archive\", \"sector_forecast.json\")"
     ]
    },
    "smalltools\\_sector_quote.py": {
@@ -6008,14 +6008,14 @@
     "write": [],
     "read": [
      "8:输出：data/stats/sector_rally_lifecycle.json",
-     "18:OUT=os.path.join(ROOT,'data','_stats','sector_rally_lifecycle.json')"
+     "18:OUT=os.path.join(ROOT,'data','stats_archive','sector_rally_lifecycle.json')"
     ]
    },
    "smalltools\\_sector_regime_study.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/sector_regime_study.json",
-     "21:OUT=os.path.join(ROOT,'data','_stats','sector_regime_study.json')"
+     "21:OUT=os.path.join(ROOT,'data','stats_archive','sector_regime_study.json')"
     ]
    },
    "smalltools\\_sector_rotation_bt.py": {
@@ -6036,14 +6036,14 @@
     "write": [],
     "read": [
      "10:输出：data/stats/selection_paradigm_bt.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','selection_paradigm_bt.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','selection_paradigm_bt.json')"
     ]
    },
    "smalltools\\_select_t_combo_bt.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/select_t_combo_bt.json",
-     "25:OUT=os.path.join(ROOT,'data','_stats','select_t_combo_bt.json')"
+     "25:OUT=os.path.join(ROOT,'data','stats_archive','select_t_combo_bt.json')"
     ]
    },
    "smalltools\\_sel_top3_check.py": {
@@ -6056,8 +6056,8 @@
    "smalltools\\_short_bt2008_report.py": {
     "write": [],
     "read": [
-     "20:OLD = os.path.join(ROOT, \"data\", \"_stats\", \"dag_vs_phase_bt.json\")",
-     "23:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"short_bt2008_summary.json\")",
+     "20:OLD = os.path.join(ROOT, \"data\", \"stats_archive\", \"dag_vs_phase_bt.json\")",
+     "23:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"short_bt2008_summary.json\")",
      "153:`data/stats/dag_vs_phase_bt.json`（2008-01~2026-10，226 锚点，fwd5，无成本口径）：",
      "174:# 历史三态/四相对照见 data/stats/dag_vs_phase_bt.json（§32 底座，勿用 _phase_chain_bt --only state3 重跑，现已同源 WBO）",
      "177:`data/stats/short_bt2008_summary.json`（汇总）。"
@@ -6067,31 +6067,31 @@
     "write": [],
     "read": [
      "12:输出 data/stats/short_gate_bt.json",
-     "20:OUT=os.path.join(ROOT,'data','_stats','short_gate_bt.json')"
+     "20:OUT=os.path.join(ROOT,'data','stats_archive','short_gate_bt.json')"
     ]
    },
    "smalltools\\_signal_bonus_bt.py": {
     "write": [],
     "read": [
      "24:结果落 `data/stats/signal_bonus_bt.json`（并同步打印）。",
-     "41:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"_stats\", \"signal_bonus_bt.json\")"
+     "41:OUT = os.path.join(os.path.dirname(HERE), \"data\", \"stats_archive\", \"signal_bonus_bt.json\")"
     ]
    },
    "smalltools\\_signal_ledger.py": {
     "write": [],
     "read": [
      "17:python smalltools/_signal_ledger.py stat --json    # 机器可读（写 data/stats/signal_ledger.json）",
-     "40:OUT_JSON = os.path.join(ROOT, \"data\", \"_stats\", \"signal_ledger.json\")"
+     "40:OUT_JSON = os.path.join(ROOT, \"data\", \"stats_archive\", \"signal_ledger.json\")"
     ]
    },
    "smalltools\\_signal_list_bt.py": {
     "write": [],
     "read": [
      "25:输出：data/stats/signal_list_bt.json",
-     "47:OUT = os.path.join(DATA, \"_stats\", \"signal_list_bt.json\")",
+     "47:OUT = os.path.join(DATA, \"stats_archive\", \"signal_list_bt.json\")",
      "54:def stats(vals):",
      "282:\"\"\"引用已有 data/stats/tech_signal_bt.json 的单信号 bull 组，不重跑全池。\"\"\"",
-     "283:p = os.path.join(DATA, \"_stats\", \"tech_signal_bt.json\")",
+     "283:p = os.path.join(DATA, \"stats_archive\", \"tech_signal_bt.json\")",
      "379:\"stats\": {n: stats(v) for n, v in bucket.items()},",
      "390:s = result_groups[\"radar_top10\"][\"stats\"][str(n)]",
      "394:real_vals = result_groups[\"radar_top10\"][\"stats\"][str(horizon)] if horizon else None",
@@ -6115,7 +6115,7 @@
     "write": [],
     "read": [
      "16:产出：data/stats/slope_position_bt.json",
-     "28:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"slope_position_bt.json\")"
+     "28:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"slope_position_bt.json\")"
     ]
    },
    "smalltools\\_sl_tune.py": {
@@ -6142,7 +6142,7 @@
     "write": [],
     "read": [
      "12:输出：data/stats/sort_policy_bt.json",
-     "25:OUT=os.path.join(ROOT,'data','_stats','sort_policy_bt.json')",
+     "25:OUT=os.path.join(ROOT,'data','stats_archive','sort_policy_bt.json')",
      "41:def stats(rets):",
      "90:out={k:{p:stats(v) for p,v in d.items()} for k,d in res.items()}"
     ]
@@ -6151,21 +6151,21 @@
     "write": [],
     "read": [
      "25:输出：data/stats/ssa_regime_bt_{source}.json",
-     "320:fp = os.path.join(ROOT, \"data\", \"_stats\", \"ssa_regime_bt_%s.json\" % a.source)"
+     "320:fp = os.path.join(ROOT, \"data\", \"stats_archive\", \"ssa_regime_bt_%s.json\" % a.source)"
     ]
    },
    "smalltools\\_state3_ab_bt.py": {
     "write": [],
     "read": [
      "10:data/stats/state3_ab_<period>.json",
-     "160:outp = args.out or os.path.join(ROOT, \"data\", \"_stats\","
+     "160:outp = args.out or os.path.join(ROOT, \"data\", \"stats_archive\","
     ]
    },
    "smalltools\\_state3_attr.py": {
     "write": [],
     "read": [
      "14:data/stats/state3_attr_<period>.json",
-     "197:outp = args.out or os.path.join(ROOT, \"data\", \"_stats\","
+     "197:outp = args.out or os.path.join(ROOT, \"data\", \"stats_archive\","
     ]
    },
    "smalltools\\_stats_workbench.py": {
@@ -6173,18 +6173,18 @@
     "read": [
      "4:输出 data/stats/workbench_stats.json 供 APK 新 Tab 拉取。",
      "18:OUT = os.path.join(ROOT, \"data\", \"stats\", \"workbench_stats.json\")",
-     "31:def _stats(rets):",
+     "31:def stats_archive(rets):",
      "68:\"\"\"将统计结果上传到 COS（key=workbench_stats.json），供 APK 统计 Tab 拉取。\"\"\"",
      "79:\"put\", \"/workbench_stats.json\",",
      "82:print(\"COS 上传 workbench_stats.json -> HTTP\", st)",
-     "174:`track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 _radar_top10_hist.jsonl 快照）。",
+     "174:`track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 radar_top10_hist.jsonl 快照）。",
      "199:track = AR.track_stats(items)",
      "212:数据源 `data/stats/first_limit_bt.json`（_first_limit_bt.py 产物）；",
-     "215:p = os.path.join(ROOT, \"data\", \"_stats\", \"first_limit_bt.json\")",
-     "378:s = _stats(rets)",
-     "427:s = _stats(rets)",
-     "451:\"etf\": _stats(_ambush_rets(bars, ETF_FILE)),",
-     "452:\"sector\": _stats(_ambush_rets(bars, AMBUSH)),"
+     "215:p = os.path.join(ROOT, \"data\", \"stats_archive\", \"first_limit_bt.json\")",
+     "378:s = stats_archive(rets)",
+     "427:s = stats_archive(rets)",
+     "451:\"etf\": stats_archive(_ambush_rets(bars, ETF_FILE)),",
+     "452:\"sector\": stats_archive(_ambush_rets(bars, AMBUSH)),"
     ]
    },
    "smalltools\\_strategy_router.py": {
@@ -6196,27 +6196,27 @@
    "smalltools\\_streak_board_bt.py": {
     "write": [],
     "read": [
-     "40:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"streak_board_bt.json\")"
+     "40:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"streak_board_bt.json\")"
     ]
    },
    "smalltools\\_style_cluster.py": {
     "write": [],
     "read": [
      "11:data/stats/style_cluster_bt.json（回测）",
-     "24:OUT_BT=os.path.join(ROOT,'data','_stats','style_cluster_bt.json')"
+     "24:OUT_BT=os.path.join(ROOT,'data','stats_archive','style_cluster_bt.json')"
     ]
    },
    "smalltools\\_swap_gate_bt.py": {
     "write": [],
     "read": [
-     "31:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"swap_gate_bt.json\")"
+     "31:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"swap_gate_bt.json\")"
     ]
    },
    "smalltools\\_swing_signal_bt.py": {
     "write": [],
     "read": [
      "6:输出：data/stats/swing_signal_bt.json",
-     "16:OUT=os.path.join(ROOT,'data','_stats','swing_signal_bt.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','swing_signal_bt.json')"
     ]
    },
    "smalltools\\_tech_lowpos_bt.py": {
@@ -6224,40 +6224,40 @@
     "read": [
      "29:data/stats/tech_lowpos_events.jsonl   逐事件特征（可复用做后续网格，不重跑）",
      "30:data/stats/tech_lowpos_bt.json       规则网格 + 三段结论",
-     "56:EVENTS = os.path.join(ROOT, \"data\", \"_stats\", \"tech_lowpos_events.jsonl\")",
-     "57:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"tech_lowpos_bt.json\")"
+     "56:EVENTS = os.path.join(ROOT, \"data\", \"stats_archive\", \"tech_lowpos_events.jsonl\")",
+     "57:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"tech_lowpos_bt.json\")"
     ]
    },
    "smalltools\\_tech_signal_bt.py": {
     "write": [],
     "read": [
-     "37:def _stats(vals):",
-     "137:return {str(k): {str(N): _stats(v[N]) for N in FORWARDS} for k, v in sorted(d.items())}",
-     "153:\"baseline\": {str(N): _stats(all_fwd[N]) for N in FORWARDS},",
-     "158:\"full_vs_zero\": {k: {str(N): _stats(v[N]) for N in FORWARDS} for k, v in pair.items()},"
+     "37:def stats_archive(vals):",
+     "137:return {str(k): {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in sorted(d.items())}",
+     "153:\"baseline\": {str(N): stats_archive(all_fwd[N]) for N in FORWARDS},",
+     "158:\"full_vs_zero\": {k: {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in pair.items()},"
     ]
    },
    "smalltools\\_tech_signal_pos.py": {
     "write": [],
     "read": [
-     "35:def _stats(vals):",
-     "142:\"baseline\": {str(N): _stats(allv[N]) for N in FORWARDS},",
-     "143:\"grid\": {\"%s|%s\" % k: {str(N): _stats(v[N]) for N in FORWARDS} for k, v in sorted(grid.items())},",
-     "144:\"by_year\": {\"%s|%s\" % k: {str(N): _stats(v[N]) for N in FORWARDS} for k, v in sorted(by_year.items()"
+     "35:def stats_archive(vals):",
+     "142:\"baseline\": {str(N): stats_archive(allv[N]) for N in FORWARDS},",
+     "143:\"grid\": {\"%s|%s\" % k: {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in sorted(grid.items())},",
+     "144:\"by_year\": {\"%s|%s\" % k: {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in sorted(by_year.items()"
     ]
    },
    "smalltools\\_tech_signal_weight_fit.py": {
     "write": [],
     "read": [
      "22:data/stats/tech_signal_weights.json      机器可读（rows / ic / chosen / conclusion）",
-     "48:STATS = os.path.join(ROOT, \"data\", \"_stats\", \"tech_signal_weights.json\")"
+     "48:STATS = os.path.join(ROOT, \"data\", \"stats_archive\", \"tech_signal_weights.json\")"
     ]
    },
    "smalltools\\_theme_scan.py": {
     "write": [],
     "read": [
      "7:输出：data/stats/theme_scan.json",
-     "16:OUT=os.path.join(ROOT,'data','_stats','theme_scan.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','theme_scan.json')"
     ]
    },
    "smalltools\\_trade_workbench.py": {
@@ -6278,7 +6278,7 @@
     "write": [],
     "read": [
      "19:输出：data/stats/trend_pattern_signal_bt.json",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"trend_pattern_signal_bt.json\")"
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"trend_pattern_signal_bt.json\")"
     ]
    },
    "smalltools\\_tune2.py": {
@@ -6333,16 +6333,16 @@
    "smalltools\\_t_scale_grid.py": {
     "write": [],
     "read": [
-     "106:st = bt._stats(rets)"
+     "106:st = bt.stats_archive(rets)"
     ]
    },
    "smalltools\\_t_trade_backtest.py": {
     "write": [],
     "read": [
-     "46:def _stats(rets):",
-     "156:st = _stats(acc.get(sig) or [])",
-     "163:st = _stats(base.get(nm) or [])",
-     "174:st = _stats(arr)"
+     "46:def stats_archive(rets):",
+     "156:st = stats_archive(acc.get(sig) or [])",
+     "163:st = stats_archive(base.get(nm) or [])",
+     "174:st = stats_archive(arr)"
     ]
    },
    "smalltools\\_t_trade_usecase.py": {
@@ -6375,7 +6375,7 @@
     "write": [],
     "read": [
      "8:输出：data/stats/user_timing_combo_bt.json",
-     "16:OUT=os.path.join(ROOT,'data','_stats','user_timing_combo_bt.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','user_timing_combo_bt.json')"
     ]
    },
    "smalltools\\_vp.py": {
@@ -6420,7 +6420,7 @@
     "write": [],
     "read": [
      "16:输出：data/stats/wave_allow_ab.json",
-     "37:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"wave_allow_ab.json\")"
+     "37:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"wave_allow_ab.json\")"
     ]
    },
    "smalltools\\_wave_atr_exit.py": {
@@ -6435,14 +6435,14 @@
     "read": [
      "2:\"\"\"Wave历史高分票加权（2026-11-22 任务4）—— 用 wave_history_stats.json 给选股打分。",
      "5:bonus 来源：data/stats/wave_history_stats.json（396只，按有效wave比例排名）。",
-     "13:STATS=os.path.join(ROOT,'data','_stats','wave_history_stats.json')"
+     "13:STATS=os.path.join(ROOT,'data','stats_archive','wave_history_stats.json')"
     ]
    },
    "smalltools\\_wave_closed_loop_bt.py": {
     "write": [],
     "read": [
      "17:输出：data/stats/wave_closed_loop_bt.json",
-     "30:OUT=os.path.join(ROOT,'data','_stats','wave_closed_loop_bt.json')"
+     "30:OUT=os.path.join(ROOT,'data','stats_archive','wave_closed_loop_bt.json')"
     ]
    },
    "smalltools\\_wave_combo_bt.py": {
@@ -6463,28 +6463,28 @@
     "write": [],
     "read": [
      "13:输出：data/stats/wave_e2e_bt.json",
-     "24:OUT=os.path.join(ROOT,'data','_stats','wave_e2e_bt.json')"
+     "24:OUT=os.path.join(ROOT,'data','stats_archive','wave_e2e_bt.json')"
     ]
    },
    "smalltools\\_wave_entry_mode_bt.py": {
     "write": [],
     "read": [
      "12:输出：data/stats/wave_entry_mode_bt.json",
-     "23:OUT=os.path.join(ROOT,'data','_stats','wave_entry_mode_bt.json')"
+     "23:OUT=os.path.join(ROOT,'data','stats_archive','wave_entry_mode_bt.json')"
     ]
    },
    "smalltools\\_wave_fill_rate_bt.py": {
     "write": [],
     "read": [
      "11:输出：data/stats/wave_fill_rate_bt.json",
-     "22:OUT=os.path.join(ROOT,'data','_stats','wave_fill_rate_bt.json')"
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','wave_fill_rate_bt.json')"
     ]
    },
    "smalltools\\_wave_filter_multidim.py": {
     "write": [],
     "read": [
      "13:输出：data/stats/wave_filter_multidim.json",
-     "26:OUT=os.path.join(ROOT,'data','_stats','wave_filter_multidim.json')"
+     "26:OUT=os.path.join(ROOT,'data','stats_archive','wave_filter_multidim.json')"
     ]
    },
    "smalltools\\_wave_fractal_bt.py": {
@@ -6498,21 +6498,21 @@
     "write": [],
     "read": [
      "17:输出：data/stats/wave_full_flow_bt.json",
-     "30:OUT=os.path.join(ROOT,'data','_stats','wave_full_flow_bt.json')"
+     "30:OUT=os.path.join(ROOT,'data','stats_archive','wave_full_flow_bt.json')"
     ]
    },
    "smalltools\\_wave_grid_opt.py": {
     "write": [],
     "read": [
      "6:输出：data/stats/wave_grid_opt.json",
-     "17:OUT=os.path.join(ROOT,'data','_stats','wave_grid_opt.json')"
+     "17:OUT=os.path.join(ROOT,'data','stats_archive','wave_grid_opt.json')"
     ]
    },
    "smalltools\\_wave_history_stats.py": {
     "write": [],
     "read": [
      "9:输出：data/stats/wave_history_stats.json",
-     "19:OUT=os.path.join(ROOT,'data','_stats','wave_history_stats.json')"
+     "19:OUT=os.path.join(ROOT,'data','stats_archive','wave_history_stats.json')"
     ]
    },
    "smalltools\\_wave_main_battle.py": {
@@ -6553,7 +6553,7 @@
     "write": [],
     "read": [
      "9:输出：data/stats/wave_priority_bt.json",
-     "21:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"wave_priority_bt.json\")",
+     "21:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"wave_priority_bt.json\")",
      "34:def stats(trades):",
      "97:result = {g: stats(v) for g, v in groups.items()}"
     ]
@@ -6569,20 +6569,20 @@
     "write": [],
     "read": [
      "15:输出：data/stats/wave_regime_gate_bt.json",
-     "27:OUT=os.path.join(ROOT,'data','_stats','wave_regime_gate_bt.json')"
+     "27:OUT=os.path.join(ROOT,'data','stats_archive','wave_regime_gate_bt.json')"
     ]
    },
    "smalltools\\_wave_sector_atr_fit.py": {
     "write": [],
     "read": [
      "12:输出：data/stats/wave_sector_atr_fit.json",
-     "24:OUT=os.path.join(ROOT,'data','_stats','wave_sector_atr_fit.json')"
+     "24:OUT=os.path.join(ROOT,'data','stats_archive','wave_sector_atr_fit.json')"
     ]
    },
    "smalltools\\_wave_sector_fit.py": {
     "write": [],
     "read": [
-     "16:OUT=os.path.join(ROOT,'data','_stats','wave_sector_fit.json')"
+     "16:OUT=os.path.join(ROOT,'data','stats_archive','wave_sector_fit.json')"
     ]
    },
    "smalltools\\_wave_sell_strict.py": {
@@ -6628,7 +6628,7 @@
     "write": [],
     "read": [
      "16:输出：data/stats/wbo_ddgate_grid.json（逐变体增量落盘，可断点续跑）",
-     "31:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"wbo_ddgate_grid.json\")",
+     "31:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"wbo_ddgate_grid.json\")",
      "95:st = M.stats_of([x[\"ret\"] for x in tr])",
      "103:st[\"by_reason\"] = {k: M.stats_of(v) for k, v in by_reason.items()}"
     ]
@@ -6637,7 +6637,7 @@
     "write": [],
     "read": [
      "12:输出 data/stats/wbo_exit_opt.json",
-     "21:OUT=os.path.join(ROOT,'data','_stats','wbo_exit_opt.json')"
+     "21:OUT=os.path.join(ROOT,'data','stats_archive','wbo_exit_opt.json')"
     ]
    },
    "smalltools\\_wbo_managed_bt.py": {
@@ -6652,10 +6652,10 @@
    "smalltools\\_wbo_managed_report.py": {
     "write": [],
     "read": [
-     "22:GRID = os.path.join(ROOT, \"data\", \"_stats\", \"wbo_ddgate_grid.json\")",
-     "25:OUT = os.path.join(ROOT, \"data\", \"_stats\", \"short_managed_bt.json\")",
+     "22:GRID = os.path.join(ROOT, \"data\", \"stats_archive\", \"wbo_ddgate_grid.json\")",
+     "25:OUT = os.path.join(ROOT, \"data\", \"stats_archive\", \"short_managed_bt.json\")",
      "541:`data/stats/wbo_ddgate_grid.json`（消融/网格）、`data/stats/short_managed_bt.json`；",
-     "609:- 输出 `data/stats/_wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
+     "609:- 输出 `data/stats/wbo_managed_bt.json/.jsonl` + `data/stats/short_managed_bt.json`；结论见手册 §145。",
      "612:输出 `data/stats/wbo_ddgate_grid.json`，结论见 §145.8。"
     ]
    },
@@ -6663,7 +6663,7 @@
     "write": [],
     "read": [
      "13:输出 data/stats/wbo_pick_opt.json",
-     "22:OUT=os.path.join(ROOT,'data','_stats','wbo_pick_opt.json')"
+     "22:OUT=os.path.join(ROOT,'data','stats_archive','wbo_pick_opt.json')"
     ]
    },
    "smalltools\\_wbo_short_bt2008.py": {
@@ -6688,7 +6688,7 @@
     "write": [],
     "read": [
      "11:输出 data/stats/wbo_t_opt.json",
-     "20:OUT=os.path.join(ROOT,'data','_stats','wbo_t_opt.json')"
+     "20:OUT=os.path.join(ROOT,'data','stats_archive','wbo_t_opt.json')"
     ]
    },
    "smalltools\\_with23_backtest.py": {
@@ -6721,11 +6721,11 @@
    "AutoQuant\\backtest_by_weekday.py": {
     "write": [],
     "read": [
-     "70:def _stats(trades):",
-     "145:s = _stats(total_by_wd[wd])",
-     "149:s_all = _stats(all_trades)",
-     "164:s = _stats(g[wd])",
-     "177:s = _stats(day_trades)"
+     "70:def stats_archive(trades):",
+     "145:s = stats_archive(total_by_wd[wd])",
+     "149:s_all = stats_archive(all_trades)",
+     "164:s = stats_archive(g[wd])",
+     "177:s = stats_archive(day_trades)"
     ]
    },
    "AutoQuant\\test_dragon_filter.py": {
@@ -6763,7 +6763,7 @@
      "113:n, avg, wr, cum, pf, mdd = stats(rets)"
     ]
    },
-   "AutoQuant\\_ana_trades.py": {
+   "AutoQuant\\ana_trades.py": {
     "write": [],
     "read": [
      "8:def stats(rs):",
@@ -6772,17 +6772,17 @@
      "52:n, wr, avg = stats(rs)"
     ]
    },
-   "AutoQuant\\_wf_half_year_compare.py": {
+   "AutoQuant\\wf_half_year_compare.py": {
     "write": [],
     "read": [
-     "67:def _stats(trades, label, out):",
-     "154:_stats([t for _, t in acc[pkey][\"xml\"]], \"XML pipeline\", lines)",
-     "155:_stats([t for _, t in acc[pkey][\"small\"]], \"smalltools\", lines)",
-     "163:_stats(x, \"XML\", lines)",
-     "164:_stats(s, \"small\", lines)"
+     "67:def stats_archive(trades, label, out):",
+     "154:stats_archive([t for _, t in acc[pkey][\"xml\"]], \"XML pipeline\", lines)",
+     "155:stats_archive([t for _, t in acc[pkey][\"small\"]], \"smalltools\", lines)",
+     "163:stats_archive(x, \"XML\", lines)",
+     "164:stats_archive(s, \"small\", lines)"
     ]
    },
-   "AutoQuant\\_wf_longbacktest.py": {
+   "AutoQuant\\wf_longbacktest.py": {
     "write": [],
     "read": [
      "62:def _group_stats(trades):",
@@ -6793,7 +6793,7 @@
      "110:parts = [\"%s: n=%d 胜率%.0f%%\" % (s, *(_basic_stats(r)[0], _basic_stats(r)[1]))"
     ]
    },
-   "AutoQuant\\_wf_vp_hist.py": {
+   "AutoQuant\\wf_vp_hist.py": {
     "write": [],
     "read": [
      "11:复用 smalltools/_full_cycle_backtest 的 simulate_trade/sell_rule_for/stats 口径，",
@@ -6891,11 +6891,11 @@
     "read": [
      "9:③ 中线选股回测：`data/stats/mid_select_bt.json`（`_mid_select_bt.py` 的产物：",
      "284:self.mid_status = QLabel(\"读 data/stats/mid_select_bt.json\")",
-     "374:path = os.path.join(self.data or \"\", \"_stats\", \"mid_select_bt.json\")",
+     "374:path = os.path.join(self.data or \"\", \"stats_archive\", \"mid_select_bt.json\")",
      "440:\"产物 data/stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s\""
     ]
    },
-   "AutoQuant\\cloudsync\\_compare_simulate.py": {
+   "AutoQuant\\cloudsync\\compare_simulate.py": {
     "write": [],
     "read": [
      "38:same_stats = (sa is None and sb is None) or (",
@@ -6910,12 +6910,12 @@
      "561:@register(\"limit_stats\")",
      "562:def _limit_stats_node(ctx, node, inputs):",
      "565:写入 ctx.market['limit_stats'] 与 stage 'n_limit_stats'，所有下游节点 / usecase 可读。",
-     "566:不依赖 _limit_stats.json；limitStats=false 可关闭主动选股参与。",
+     "566:不依赖 limit_stats.json；limitStats=false 可关闭主动选股参与。",
      "568:sig = _st(\"_limit_stats\").signal_from_cache(ctx.cache, ctx.asof)",
      "570:ctx.limit_stats = sig",
      "571:ctx.market[\"limit_stats\"] = sig",
      "572:ctx.stage(\"n_limit_stats\", sig)",
-     "992:_wp = _os.path.join(HERE, \"..\", \"..\", \"..\", \"..\", \"data\", \"_stats\", \"wave_history_stats.json\")",
+     "992:_wp = _os.path.join(HERE, \"..\", \"..\", \"..\", \"..\", \"data\", \"stats_archive\", \"wave_history_stats.json\")",
      "1517:stats, as_of = [], \"\"",
      "1540:stats.append({",
      "1547:if not stats:",
@@ -6953,7 +6953,7 @@
    "AutoQuant\\_legacy\\run_screen_simple.py": {
     "write": [],
     "read": [
-     "31:filtered, _stats = dragon_filter.run_full_filter()"
+     "31:filtered, stats_archive = dragon_filter.run_full_filter()"
     ]
    },
    "core\\algorithms\\auto_trader.py": {

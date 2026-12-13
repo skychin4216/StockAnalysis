@@ -2,7 +2,7 @@
 """本周（可配置窗口）选股前向收益回测：台账 + 推送包 → D+1/3/5/10。
 
 数据源（全部本仓已有，无未来函数）：
-  · data/selection_records/engine_live/_pick_ledger.jsonl（每轮 picks[]，含 secid/name/period/src）
+  · data/selection_records/engine_live/pick_ledger.jsonl（每轮 picks[]，含 secid/name/period/src）
   · data/push_latest.json 的 items.picks.rows（最近一轮主表）
   · data/apk_picks/orders.jsonl（APK 上行台账，含 buy_price）
 
@@ -25,7 +25,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
 
-LEDGER = os.path.join(ROOT, 'data', 'selection_records', 'engine_live', '_pick_ledger.jsonl')
+LEDGER = os.path.join(ROOT, 'data', 'selection_records', 'engine_live', 'pick_ledger.jsonl')
 PUSH = os.path.join(ROOT, 'data', 'push_latest.json')
 APK = os.path.join(ROOT, 'data', 'apk_picks', 'orders.jsonl')
 FWD = (1, 3, 5, 10)

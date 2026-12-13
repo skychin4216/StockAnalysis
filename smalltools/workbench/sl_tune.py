@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """中/长线 止损线 sl 扫描调优（真实候选，2026-09-06）。
 
-样本：_records/selected_YYYY-MM.json 里逐日真实信号（walk-forward 期间每天实际选出的候选），
+样本：records/selected_YYYY-MM.json 里逐日真实信号（walk-forward 期间每天实际选出的候选），
 结算：_full_cycle_backtest.simulate_trade（与生产一致，含做T现金账户/持有到期/数据末端）。
 扫描：保持该窗口实际应用的参数不变，仅替换 hold 规则 sl ∈ {-6,-8,-10,-12}，对比“该窗口实际
 应用的 sl（原值）”。统计固定本金口径 avg/wr/cum、亏损笔均、P(亏≤-8/-15)。
@@ -17,7 +17,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
 sys.path.insert(0, HERE)
-REC_DIR = os.path.join(HERE, "_records")
+REC_DIR = os.path.join(HERE, "records")
 
 from bt.regime.full_cycle_backtest import load_cache, simulate_trade, stats  # noqa: E402
 

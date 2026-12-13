@@ -19,7 +19,7 @@
 - 涨停占比极高（亢奋）→ 未来是否更容易回落（过热）。
 
 ### 用法
-    python limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/_limit_stats.json
+    python limit_stats.py --build      # 统计每日涨跌停家数 → data/stats/limit_stats.json
     python limit_stats.py --sweep      # 分档回测（变盘阈值）
 """
 import argparse
@@ -35,7 +35,7 @@ sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-OUT_JSON = os.path.join(ROOT, "data", "stats", "_limit_stats.json")
+OUT_JSON = os.path.join(ROOT, "data", "stats", "limit_stats.json")
 
 # 分档（占比 %）
 BINS = [(0.0, 1.0), (1.0, 2.0), (2.0, 4.0), (4.0, 7.0), (7.0, 100.0)]
@@ -168,7 +168,7 @@ def sweep(log=print):
 def signal_from_cache(cache, asof):
     """运行期：用 ctx.cache(=kline_store) 对 asof 当日算涨停/跌停密度 + 变盘信号。
 
-    不依赖 _limit_stats.json，永远用最新行情；O(池) 遍历，成本低。
+    不依赖 limit_stats.json，永远用最新行情；O(池) 遍历，成本低。
     变盘 bias 由分档回测(--sweep, 4555 交易日)得出：
       · 跌停密集(panic)  → 未来大盘反弹概率高 → buy_dip（偏向低吸/超跌反弹、放松止损）
       · 涨停密集(euphoria)→ 未来大盘回落概率高 → sell_rally（收紧追高、减仓）

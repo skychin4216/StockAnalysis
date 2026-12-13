@@ -78,7 +78,7 @@
  },
  "rows": {
   "radar_top10": {
-   "source": "data\\_radar_top10_hist.jsonl (PC 每日快照·真实名单)",
+   "source": "data\\radar_top10_hist.jsonl (PC 每日快照·真实名单)",
    "rows_in_list": 30,
    "stats": {
     "1": {
@@ -904,7 +904,7 @@
   "radar_mean_pct_rank": 1.0
  },
  "single_signal_ref": {
-  "source": "data\\_stats\\tech_signal_bt.json",
+  "source": "data\\stats_archive\\tech_signal_bt.json",
   "baseline": {
    "5": {
     "n": 105323,

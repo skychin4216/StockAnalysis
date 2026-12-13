@@ -300,7 +300,7 @@ def main():
         "pos": {k: {"n": v["n"], "fwd_mean": {h: (v["fwd"][h][0] / v["fwd"][h][1] if v["fwd"][h][1] else None)
                                                  for h in holds}} for k, v in pos.items()},
     }
-    out = os.path.join(HERE, "_records", "t_replay_bt_summary.json")
+    out = os.path.join(HERE, "records", "t_replay_bt_summary.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as fp:
         json.dump(summary, fp, ensure_ascii=False, indent=1)

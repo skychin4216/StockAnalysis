@@ -370,12 +370,12 @@ _GUARD_WEAK = ('调查', '问询函', '警示函', '处罚', '减持', '风险�
 
 
 def _tt_news_items():
-    """PC 侧新闻条目：market_scan 的 _last_scan.json + 非交易时段新闻池。"""
+    """PC 侧新闻条目：market_scan 的 last_scan.json + 非交易时段新闻池。"""
     if _TT_ENV.get('news_items') is not None:
         return _TT_ENV['news_items']
     items = []
     try:
-        p = os.path.join(ROOT, 'smalltools', '_last_scan.json')
+        p = os.path.join(ROOT, 'smalltools', 'last_scan.json')
         d = json.load(open(p, encoding='utf-8'))
         for k in ('news', 'flash', 'alerts', 'headlines'):
             v = d.get(k)
@@ -393,7 +393,7 @@ def _tt_news_items():
     except Exception:
         pass
     try:
-        p = os.path.join(ROOT, 'smalltools', '_records', '_offhour_news_pool.jsonl')
+        p = os.path.join(ROOT, 'smalltools', 'records', '_offhour_news_pool.jsonl')
         if os.path.exists(p):
             for ln in open(p, encoding='utf-8').read().splitlines()[-60:]:
                 ln = ln.strip()
@@ -503,11 +503,11 @@ def _tt_dir_of(raw):
 
 
 def _tt_market_ctx():
-    """外盘情绪 + 大盘方向（读 _last_scan.json；无数据返回中性）。"""
+    """外盘情绪 + 大盘方向（读 last_scan.json；无数据返回中性）。"""
     ov = 'NEUTRAL'
     tr = 'NEUTRAL'
     try:
-        p = os.path.join(ROOT, 'smalltools', '_last_scan.json')
+        p = os.path.join(ROOT, 'smalltools', 'last_scan.json')
         d = json.load(open(p, encoding='utf-8'))
         ov = _tt_dir_of(d.get('overseas_direction') or d.get('overseas') or '')
         tr = _tt_dir_of(d.get('trend_direction') or d.get('market_direction') or d.get('direction') or '')

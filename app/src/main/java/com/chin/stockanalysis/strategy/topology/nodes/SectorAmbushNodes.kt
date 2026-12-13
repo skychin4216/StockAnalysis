@@ -207,7 +207,7 @@ class SectorAmbushSignalNode(
 
         val d = EtfHoldingsStore.load(context.androidContext)
         if (d == null) {
-            context.log(nodeId, "⚠️ 缺 _etf_holdings.json（ETF 全景埋伏数据资产），跳过")
+            context.log(nodeId, "⚠️ 缺 etf_holdings.json（ETF 全景埋伏数据资产），跳过")
             return out
         }
         val base = baseThemes.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()

@@ -35,7 +35,7 @@ object LimitLeaderRank {
     /**
      * 启动前特征权重（朴素贝叶斯 log 比值，样本 18804 首板 / 2008-2026，训练 2008-2019）。
      * 详见 docs/选股思路/03_技术形态与量价/强势票启动特征_2008-2026.md
-     * 与 data/_stats/strong_pattern_20261202.json。
+     * 与 data/stats_archive/strong_pattern_20261202.json。
      */
     private val W_ONE = doubleArrayOf(0.66, 7.68) // 非一字 / 一字
     private val W_VR = doubleArrayOf(4.00, 0.77, 0.52, 0.32) // ≤1 / 1-1.5 / 1.5-2.5 / >2.5

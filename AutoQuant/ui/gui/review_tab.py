@@ -194,7 +194,7 @@ class ReviewTab(QWidget):
         top.addWidget(self.pm_btn)
         # 2026-11-14 用户需求：APK 本机自动复盘（收盘后上行 postmortem_local.json）→ PC 也能看
         self.apk_pm_btn = QPushButton("📱 APK本机复盘")
-        self.apk_pm_btn.setToolTip("读 data/_postmortem/apk_local.json（APK 收盘自动生成并上行，零 LLM）")
+        self.apk_pm_btn.setToolTip("读 data/postmortem/apk_local.json（APK 收盘自动生成并上行，零 LLM）")
         self.apk_pm_btn.clicked.connect(self.show_apk_postmortem)
         top.addWidget(self.apk_pm_btn)
         # 2026-11-06 用户口径：复盘工具台加「清空」小控件（只清显示，不删任何账本/统计）
@@ -262,7 +262,7 @@ class ReviewTab(QWidget):
         self._run(["ambush", "--universe", u])
 
     def run_holdings_apk(self):
-        """实仓镜像：**以 APK 上传的持仓为准**（_records/cloud/phone_*/data.json → real_positions）。
+        """实仓镜像：**以 APK 上传的持仓为准**（records/cloud/phone_*/data.json → real_positions）。
         没找到手机镜像时回退 PC 侧 `review_tools.py holdings`（PC holdings.csv）。
         2026-10-29 用户口径：选股、持仓都以 APK 端为准，PC 只做展示/复盘。
         """
@@ -312,14 +312,14 @@ class ReviewTab(QWidget):
                        "note": "来源手机镜像 %s 的 real_positions；现价取 kline_store 最新收盘" % mirror})
 
     def _ledger_pick_fallback(self, days=7):
-        """回退：PC 选股台账 `_pick_ledger.jsonl`（{asof, picks:[{secid,name,period,close}]}）
+        """回退：PC 选股台账 `pick_ledger.jsonl`（{asof, picks:[{secid,name,period,close}]}）
         → APK精选同形行（stock_code / stock_name / buy_price / trade_date / quantity）。
 
         2026-10-30 修 bug：手机 `strategy_trade_orders` 近一个月为空（归档断流），
         `data/apk_picks/orders.jsonl` 一直停在 2026-09-21，用户看到「选股选到的票
         没更新到 APK 精选」。这里用 PC 台账兜底，保证 PC 选股也能出现在本段。
         """
-        p = os.path.join(_data_dir(), "selection_records", "engine_live", "_pick_ledger.jsonl")
+        p = os.path.join(_data_dir(), "selection_records", "engine_live", "pick_ledger.jsonl")
         if not os.path.isfile(p):
             return {}, ""
         by_day = {}
@@ -352,7 +352,7 @@ class ReviewTab(QWidget):
                            "buy_price": x.get("close") or 0, "trade_date": d0,
                            "quantity": x.get("qty") or x.get("quantity") or 0,
                            "order_type": x.get("period") or "", "src": "pc_ledger"}
-        return out, ("PC 选股台账 _pick_ledger.jsonl 近 %d 个有票交易日（%s~%s）"
+        return out, ("PC 选股台账 pick_ledger.jsonl 近 %d 个有票交易日（%s~%s）"
                      % (len(days_list), days_list[0], days_list[-1]))
 
     def run_apk_picks(self):
@@ -481,7 +481,7 @@ class ReviewTab(QWidget):
         d = _data_dir()
         rows = []
         # ① ETF 持仓（取成分里 pos60 ≤ -25% 的低位票）
-        p = os.path.join(d, "_etf_holdings.json")
+        p = os.path.join(d, "etf_holdings.json")
         if os.path.isfile(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -497,7 +497,7 @@ class ReviewTab(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         # ② 高息（2026-10-29：≥5.0% 高息线才给 S/A，故这里只收 S/A 或入场区；2%~5% 参考票不进埋伏）
-        p = os.path.join(d, "_dividend_watch.json")
+        p = os.path.join(d, "dividend_watch.json")
         if os.path.isfile(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -518,7 +518,7 @@ class ReviewTab(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         # ③ 低吸（ETF dip_buy 今日信号 + 观察池）
-        p = os.path.join(d, "_etf_live_picks.json")
+        p = os.path.join(d, "etf_live_picks.json")
         if os.path.isfile(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -540,13 +540,13 @@ class ReviewTab(QWidget):
         header = ["分类", "名称", "代码", "现价", "依据", "建议"]
         self._on_done({"ok": True, "title": "埋伏（ETF持仓 + 高息 + 低吸）",
                        "header": header, "rows": rows, "color_cols": [],
-                       "note": "来源：_etf_holdings.json / _dividend_watch.json / _etf_live_picks.json"
+                       "note": "来源：etf_holdings.json / dividend_watch.json / etf_live_picks.json"
                                "（均在本机 data/ 下，缺失则该类为空）"})
 
     def run_dividend(self):
-        """高息：直接读 PC 守护落盘的 data/picks/_dividend_watch.json（不跑引擎，秒出）。"""
+        """高息：直接读 PC 守护落盘的 data/picks/dividend_watch.json（不跑引擎，秒出）。"""
         self._set_busy(False, "dividend")
-        path = os.path.join(_data_dir(), "_dividend_watch.json")
+        path = os.path.join(_data_dir(), "dividend_watch.json")
         if not os.path.isfile(path):
             self.table.setRowCount(0)
             self.status.setText("状态: 没有高息结果（先跑 python smalltools/dividend/dividend_watch.py --daily）")
@@ -586,12 +586,12 @@ class ReviewTab(QWidget):
         })
 
     def show_apk_postmortem(self):
-        """2026-11-14：展示 APK 本机自动复盘（data/_postmortem/apk_local.json）。
+        """2026-11-14：展示 APK 本机自动复盘（data/postmortem/apk_local.json）。
 
         APK 每天收盘后跑 LocalPostmortem（选股/做T台账 → 前向收益 → 分桶/反事实/归因），
         上行 COS `postmortem_local.json`；PC `cloud_download.sync_apk_postmortem()` 落到这里。
         """
-        p = os.path.join(_data_dir(), "_postmortem", "apk_local.json")
+        p = os.path.join(_data_dir(), "postmortem", "apk_local.json")
         if not os.path.exists(p):
             QMessageBox.information(
                 self, "APK 本机复盘",
@@ -659,7 +659,7 @@ class ReviewTab(QWidget):
             "ok": True, "title": "🧠 多Agent复盘 " + str(d.get("tag", "")),
             "header": ["方案 / 假设 / 实验", "n / 旧值", "5日均值 / 新值", "胜率 / 置信度", "说明"],
             "rows": rows, "color_cols": [],
-            "note": "报告 " + str(d.get("report", "")) + " ｜ 账本 data/_postmortem/ledger.jsonl"
+            "note": "报告 " + str(d.get("report", "")) + " ｜ 账本 data/postmortem/ledger.jsonl"
                     + (" ｜ " + (out or "").strip().splitlines()[-1] if (out or "").strip() else ""),
         })
 

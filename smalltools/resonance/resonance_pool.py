@@ -6,14 +6,14 @@
 本模块给出优先级清单（不是过滤掉全池，而是给 scan/候选 排优先级）：
   P1 龙头/概念：data/picks/candidate_universe.json 的 leaders[].codes + etf_top10
   P2 热门：data/picks/hot_stock_pool.json 的 stocks（sources 含行业/龙头/概念）
-  P3 行业ETF成分：data/picks/_hot_sector_pool.json 的 stocks（取其 etf_funds 映射不到个股，仅热门票）
-  P4 备选池：data/picks/_watchlist.json
+  P3 行业ETF成分：data/picks/hot_sector_pool.json 的 stocks（取其 etf_funds 映射不到个股，仅热门票）
+  P4 备选池：data/picks/watchlist.json
 返回按优先级排序的 code 列表（含 source 标签），供 _resonance_ambush.scan(pool=...) 与
 _resonance_executor.candidates 优先消费。
 
 与 pipeline 配合说明（关键）：
   - 原 pipeline（XML DAG）负责「全市场宽选 → 三周期 → 订单」，共振闸 n_resgate 在订单位只做 priority 重排；
-  - 本模块是「股池窄选」入口：只吃四页排名靠前票做共振二次过滤，产出 data/picks/_resonance_ambush.json；
+  - 本模块是「股池窄选」入口：只吃四页排名靠前票做共振二次过滤，产出 data/picks/resonance_ambush.json；
   - 两者并行、互不替代：pipeline 出主线候选，股池共振出埋伏观察，共振交易控制台消费后者。
 """
 from __future__ import print_function
@@ -86,11 +86,11 @@ def pool_codes(store=None):
     for c in (hp.get("stocks") or {}):
         add(c, "热门")
 
-    hs = _load(os.path.join(ROOT, "data", "picks", "_hot_sector_pool.json")) or {}
+    hs = _load(os.path.join(ROOT, "data", "picks", "hot_sector_pool.json")) or {}
     for c in (hs.get("stocks") or {}):
         add(c, "行业热门")
 
-    wl = _load(os.path.join(ROOT, "data", "picks", "_watchlist.json")) or []
+    wl = _load(os.path.join(ROOT, "data", "picks", "watchlist.json")) or []
     if isinstance(wl, dict):
         wl = list(wl.values())
     for r in wl if isinstance(wl, list) else []:

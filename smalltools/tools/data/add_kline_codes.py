@@ -40,7 +40,7 @@ BEG = "2015-01-01"
 
 
 def _watch_codes():
-    p = os.path.join(ROOT, "data", "picks", "_watch_pool.json")
+    p = os.path.join(ROOT, "data", "picks", "watch_pool.json")
     try:
         with open(p, encoding="utf-8") as f:
             return [it["code"] for it in (json.load(f).get("items") or []) if it.get("code")]

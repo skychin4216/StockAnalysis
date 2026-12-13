@@ -27,7 +27,7 @@ import numpy as np
 sys.path.insert(0, TOOLS)
 from bt.regime.full_cycle_backtest import load_cache  # noqa: E402
 
-RECORD_DIR = os.path.join(TOOLS, "_records")
+RECORD_DIR = os.path.join(TOOLS, "records")
 ROOT = ROOT   # StockAnalysis/
 LEDGER_DIR = os.path.join(ROOT, "data", "selection_records", "engine_live")
 LEDGER = os.path.join(LEDGER_DIR, "pick_history_ledger.jsonl")

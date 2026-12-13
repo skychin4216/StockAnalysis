@@ -310,16 +310,16 @@ class StatsTab(QWidget):
                 self.bt_log.appendPlainText(line.rstrip())
         self.bt_log.verticalScrollBar().setValue(self.bt_log.verticalScrollBar().maximum())
 
-    # ══════════════════════ 子页6：统计档案（8 项已落盘_stats）══════════════════════
+    # ══════════════════════ 子页6：统计档案（8 项已落盘stats_archive）══════════════════════
     # 2026-12-13：统一渲染各类回测 JSON 的 rows + conclusion/limits，
     # 不为每项新建 Tab（页面太挤），用文件下拉切换。
     ARCHIVE_FILES = [
-        ("基金专项 227 锚点", "_stats/usecase_fund_bt_20261206.json"),
-        ("三周期 19 锚点", "_stats/usecase_bt_20261206.json"),
+        ("基金专项 227 锚点", "stats_archive/usecase_fund_bt_20261206.json"),
+        ("三周期 19 锚点", "stats_archive/usecase_bt_20261206.json"),
         ("长线放开行业 A/B", "stats/long_cycle_pos_bt_allind.json"),
-        ("做T出场 A/B", "_stats/t_exit_guard_bt.json"),
-        ("竞价龙头 53104 样本", "_stats/auction_leader_bt_20261206.json"),
-        ("订单动态风控闸", "_stats/order_dynamic_bt.json"),
+        ("做T出场 A/B", "stats_archive/t_exit_guard_bt.json"),
+        ("竞价龙头 53104 样本", "stats_archive/auction_leader_bt_20261206.json"),
+        ("订单动态风控闸", "stats_archive/order_dynamic_bt.json"),
         ("四相 vs 三态（短）", "stats/phase_vs_3state_short.json"),
         ("中线选股回测", "stats/mid_select_bt.json"),
     ]
@@ -366,10 +366,10 @@ class StatsTab(QWidget):
             return
         name, rel = self.ARCHIVE_FILES[idx]
         path = os.path.join(self.data or "", rel)
-        # 兼容 _stats / stats 两种落盘目录
+        # 兼容 stats_archive / stats 两种落盘目录
         if not os.path.isfile(path):
-            alt = path.replace(os.sep + "_stats" + os.sep, os.sep + "stats" + os.sep) \
-                      .replace(os.sep + "stats" + os.sep, os.sep + "_stats" + os.sep)
+            alt = path.replace(os.sep + "stats_archive" + os.sep, os.sep + "stats" + os.sep) \
+                      .replace(os.sep + "stats" + os.sep, os.sep + "stats_archive" + os.sep)
             if os.path.isfile(alt):
                 path = alt
         if not os.path.isfile(path):
@@ -617,7 +617,7 @@ class StatsTab(QWidget):
         self.mid_log.verticalScrollBar().setValue(self.mid_log.verticalScrollBar().maximum())
 
     def reload_mid(self):
-        path = os.path.join(self.data or "", "_stats", "mid_select_bt.json")
+        path = os.path.join(self.data or "", "stats_archive", "mid_select_bt.json")
         if not os.path.isfile(path):
             self.mid_status.setText("未找到 %s（点「▶ 跑回测」）" % path)
             self.mid_table.setRowCount(0)

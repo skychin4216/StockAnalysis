@@ -30,7 +30,7 @@
 
 用法：
     python backtest_bottom_reversal.py
-    python backtest_bottom_reversal.py --json data/stats/_bt_rev.json
+    python backtest_bottom_reversal.py --json data/stats/bt_rev.json
 """
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ WIN = 250
 HOLDS = (1, 3, 5, 10)
 
 
-def _stats(vals: List[float]) -> Dict:
+def stats_archive(vals: List[float]) -> Dict:
     if not vals:
         return {"n": 0}
     vs = sorted(vals)
@@ -158,7 +158,7 @@ def run(start: str = "2020-01-01", min_score: float = 0.0,
     res = {
         "meta": {"codes": len(tasks), "samples": len(rows), "start": start,
                  "min_score": min_score, "secs": round(time.time() - t0, 1)},
-        "groups": {k: {str(h): _stats(v.get(h, [])) for h in HOLDS}
+        "groups": {k: {str(h): stats_archive(v.get(h, [])) for h in HOLDS}
                    for k, v in grp.items() if not k.startswith(("A", "B", "C", "D", "E")) or True},
         "by_year": {},
     }
@@ -166,7 +166,7 @@ def run(start: str = "2020-01-01", min_score: float = 0.0,
         cell = {}
         for k in ("主力已走", "主力在场", "疑似撤退", "机构吸筹", "__all__"):
             v = [x for x in by_year[y].get(k, []) if x is not None]
-            cell[k] = _stats(v)
+            cell[k] = stats_archive(v)
         res["by_year"][y] = cell
     return res
 

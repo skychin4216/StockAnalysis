@@ -12,7 +12,7 @@
   - data/kline_store.json（消毒后日线，单一事实源）
 
 产出：
-  - data/_stats/signal_review_<asof>.json（机器读）
+  - data/stats_archive/signal_review_<asof>.json（机器读）
   - output/review/signal_review_<asof>.md（人读）
 """
 from __future__ import print_function
@@ -216,8 +216,8 @@ def build(asof=None):
     }
     doc = {"asof": asof, "generated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
            "summary": summary, "rows": rows}
-    os.makedirs(os.path.join(ROOT, "data", "_stats"), exist_ok=True)
-    jp = os.path.join(ROOT, "data", "_stats", "signal_review_%s.json" % asof)
+    os.makedirs(os.path.join(ROOT, "data", "stats_archive"), exist_ok=True)
+    jp = os.path.join(ROOT, "data", "stats_archive", "signal_review_%s.json" % asof)
     with open(jp, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
 

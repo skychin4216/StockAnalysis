@@ -12,7 +12,7 @@ description: 一次性/探针脚本的收尾处置策略（2026-12-03 起：临�
    测试输出 / 跑批日志 / 图表同理放仓库根 `output/`（图表落 `output/diagrams/`），不要写进 `smalltools/`。
 2. **命名铁律（2026-12-03 用户要求）**：**新增文件、文件夹一律不得以下划线 `_` 开头**。
    临时脚本用 `probe_xxx.py` / `try_xxx.py` / `check_xxx.py`；禁止再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。
-   历史遗留的 `smalltools/_records/`、`data/_stats/`、`data/_kline_*.json` 等是既有资产，**保留参考、不再扩写**。
+   历史遗留的 `smalltools/records/`、`data/stats_archive/`、`data/_kline_*.json` 等是既有资产，**保留参考、不再扩写**。
 3. **任务收尾必审**：每轮改动结束前，遍历本次产生的临时脚本（`tmp/*.py` 及误放 smalltools 的），逐个判定：
    - **后续还要用（含要复用的采集能力）→ 转正**：去掉 `probe_`/`try_` 前缀，移入 `smalltools/<功能>/`，
      补完整 docstring，并在该目录 `README.md` 登记（旧例：`dbschema 探针 → tools/data/inspect_market_db.py`）。

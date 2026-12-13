@@ -98,9 +98,9 @@ _NAME_MAP = None
 
 
 def _code_names_paths():
-    return [os.path.join(_DATA, '_code_names.json'),
-            os.path.join(_ROOT, '..', 'data', '_code_names.json'),
-            os.path.join(_ROOT, 'data', '_code_names.json')]
+    return [os.path.join(_DATA, 'code_names.json'),
+            os.path.join(_ROOT, '..', 'data', 'code_names.json'),
+            os.path.join(_ROOT, 'data', 'code_names.json')]
 
 
 def _name_map():

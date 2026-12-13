@@ -36,7 +36,7 @@ ROOT = _ROOT
 APPLIED = os.path.join(ROOT, "data", "_qmt_fills_applied.json")
 FILLS = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
 ORDERS = os.path.join(ROOT, "data", "qmt_bridge", "orders.json")
-WAVE_ACTIONS = os.path.join(ROOT, "data", "_records", "_wave_sell_actions.json")
+WAVE_ACTIONS = os.path.join(ROOT, "data", "records", "_wave_sell_actions.json")
 
 
 def _take_wave_action(code):

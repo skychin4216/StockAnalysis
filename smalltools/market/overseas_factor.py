@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """隔夜外围因子：韩股/纳指前一日大跌时，A股开盘信号降权/禁开仓。
 
-数据：smalltools/_overseas_cache.json（由 overseas_fetch.py 每晚抓取，
+数据：smalltools/overseas_cache.json（由 overseas_fetch.py 每晚抓取，
       用 A股跨境 ETF 作为外围代理：纳指100ETF + 中韩半导体ETF(韩股链)）。
 
 逻辑：A股 T 日开盘时，已知 T-1 夜外围走势（ETF[T-1] 相对 ETF[T-2] 涨跌幅）。
@@ -25,7 +25,7 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-CACHE_FILE = os.path.join(ROOT, "data", "cache", "_overseas_cache.json")
+CACHE_FILE = os.path.join(ROOT, "data", "cache", "overseas_cache.json")
 
 # 外围代理权重：纳指(科技链) 0.6 + 韩股半导体链 0.4
 PROXY_WEIGHTS = {

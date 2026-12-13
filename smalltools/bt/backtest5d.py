@@ -25,7 +25,7 @@
 
 用法：
     python backtest5d.py --days 5
-    python backtest5d.py --days 5 --json data/stats/_backtest5d.json
+    python backtest5d.py --days 5 --json data/stats/backtest5d.json
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 DB = os.path.join(ROOT, "data", "market_data.db")
-OUT_JSON = os.path.join(ROOT, "data", "stats", "_backtest5d.json")
+OUT_JSON = os.path.join(ROOT, "data", "stats", "backtest5d.json")
 
 # 「1) 🆕华友钴业(603799)  ｜ 主力成本 55.2↑+53% ｜ PE静 11.4 ｜ ...」
 _ROW_RE = re.compile(r"\d+\)\s*([^(（]+?)\((\d{6})\)")

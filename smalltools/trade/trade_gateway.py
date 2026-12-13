@@ -20,7 +20,7 @@
 - 风控前置（下单前硬校验，任一不过直接拒单）：
     单票占持仓市值 ≤ 30% ｜ 前 2 大合计 ≤ 55% ｜ 组合整体浮亏 ≤ -8% 时禁开新仓
     （与 `_publish_candidates` 的「⚠️ 组合纪律」同阈值）
-- 全部指令落盘 `data/_trade_orders.jsonl`（含时间/理由/风控快照），可事后审计。
+- 全部指令落盘 `data/trade_orders.jsonl`（含时间/理由/风控快照），可事后审计。
 
 ## 统一订单模型
 
@@ -51,7 +51,7 @@ sys.path.insert(0, TOOLS)
 import time
 
 ROOT = os.path.dirname(HERE)
-ORDER_LOG = os.path.join(ROOT, "data", "_trade_orders.jsonl")
+ORDER_LOG = os.path.join(ROOT, "data", "trade_orders.jsonl")
 PAPER_STATE = os.path.join(ROOT, "data", "_paper_account.json")
 
 # ── 风控阈值（与 _publish_candidates 的组合纪律同口径）──

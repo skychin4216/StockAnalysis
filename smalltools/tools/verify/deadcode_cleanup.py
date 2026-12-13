@@ -12,7 +12,7 @@
   * 保留条件（任一命中即保留）：
       1) 外部真实引用：AutoQuant/core/app/docs/.codebuddy/bat/ps1 等里出现模块名或脚本路径；
       2) 近期资产：2026-11-25 之后新增，或之后 >=2 次提交改过；
-      3) 历史资产：smalltools/_records/、__init__.py；
+      3) 历史资产：smalltools/records/、__init__.py；
       4) 依赖闭包：被保留模块 import 的不可达模块（不动点，避免删掉依赖）。
   * 不算真实引用：smalltools/**/README.md、smalltools/README.md、
     smalltools/ARCHITECTURE.md（自动生成的目录清单）、smalltools/SCRIPTS.md
@@ -168,8 +168,8 @@ def check():
             reasons.append('审计/清理工具链本身')
         if rel in recent:
             reasons.append('近期资产(%s)' % recent[rel])
-        if m.startswith('_records') or '/_records/' in rel:
-            reasons.append('_records 历史资产')
+        if m.startswith('records') or '/records/' in rel:
+            reasons.append('records 历史资产')
         if m.endswith('.__init__') or os.path.basename(p) == '__init__.py':
             reasons.append('包初始化')
         stem = m.split('.')[-1]

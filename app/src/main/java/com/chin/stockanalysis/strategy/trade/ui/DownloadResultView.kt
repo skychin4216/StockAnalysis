@@ -424,7 +424,7 @@ object DownloadResultView {
     /**
      * 2026-11-10 用户需求⑦：原来只认 `items` 对象 + 5 个固定数组键
      *（rows/cards/picks/list/funds），其它下载文件的数据整段被丢掉：
-     *   雷达 `_ambush_top5.json` 的 `items` 是数组 → 10 只票全不显示；
+     *   雷达 `ambush_top5.json` 的 `items` 是数组 → 10 只票全不显示；
      *   板块位置 `ambush_boards/avoid_boards`、资金流 `top/bottom/ambush/avoid`、
      *   `sectors`/`codes` 这类 map-of-object → 弹窗只剩 3 行时间戳。
      * 现在通用化：① items 对象/数组 ② 顶层任意数组 ③ 顶层 map-of-object ④ 文件信息摘要。

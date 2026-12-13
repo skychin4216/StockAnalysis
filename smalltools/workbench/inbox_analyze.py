@@ -6,7 +6,7 @@
      - PC 端：直接拖入；CS 端：在文件树右键上传或粘贴保存到此路径
   2. 守护 `_publish_candidates.daemon_serve` 每 60 秒扫描一次
      - 新文件 → 自动分类（文本 / 日志 / CSV）→ 启发式提取关键指标 → 写 outbox 报告
-     - 处理后归档到 `_processed/YYYY-MM-DD/`，永不删（防用户后续需要重读）
+     - 处理后归档到 `processed/YYYY-MM-DD/`，永不删（防用户后续需要重读）
   3. 推送微信群概要：「📥 inbox 已处理 X 文件：<标题>，详见 outbox」
   4. 用户在 CS 网页向 codebuddy agent 说「看看 inbox」/「分析 outbox 报告」，
      agent 用 read_file / search_content 读 outbox 做二次深度解读
@@ -40,7 +40,7 @@ import traceback
 _ROOT = ROOT
 INBOX = os.path.join(_ROOT, "data", "inbox")
 OUTBOX = os.path.join(_ROOT, "data", "outbox")
-PROCESSED = os.path.join(_ROOT, "data", "_processed")
+PROCESSED = os.path.join(_ROOT, "data", "processed")
 
 _TEXT_EXT = {".txt", ".md", ".py", ".json", ".js", ".ts", ".html", ".xml", ".yaml", ".yml", ".ini", ".cfg", ".sh", ".sql", ".tex"}
 _LOG_EXT = {".log", ".out", ".err"}
@@ -250,7 +250,7 @@ def _render_md(report, name):
 
 
 def _archive(src_name):
-    """处理后归档：data/_processed/YYYY-MM-DD/<原名>。"""
+    """处理后归档：data/processed/YYYY-MM-DD/<原名>。"""
     today = datetime.date.today().isoformat()
     dst_dir = os.path.join(PROCESSED, today)
     os.makedirs(dst_dir, exist_ok=True)

@@ -12,7 +12,7 @@
   3. 预归因   ：周期 x 状态 x regime x 距60高 分桶统计（胜率 / 均值 / 盈亏比）
   4. 反事实   ：regime 过滤 / 紧止损 / 只做最强周期 三条对照，全部用代码重算
   5. 多 Agent ：择时 / 选股 / 风控 / 反事实 四个归因官 -> AQA 置信度 -> SCL 链路自检 -> 进化提案
-  6. 证据账本 ：data/_postmortem/ledger.jsonl
+  6. 证据账本 ：data/postmortem/ledger.jsonl
   7. 报告     ：docs/refer_docs/postmortem_YYYYMMDD.md
 
 用法：
@@ -39,9 +39,9 @@ SMALL = os.path.join(BASE, "smalltools")
 if SMALL not in sys.path:
     sys.path.insert(0, SMALL)
 
-LEDGER = os.path.join(BASE, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+LEDGER = os.path.join(BASE, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 APK_ORDERS = os.path.join(BASE, "data", "apk_picks", "orders.jsonl")
-OUT_DIR = os.path.join(BASE, "data", "_postmortem")
+OUT_DIR = os.path.join(BASE, "data", "postmortem")
 DOC_DIR = os.path.join(BASE, "docs", "refer_docs")
 BENCH = "sh000001"
 PCT = chr(37)

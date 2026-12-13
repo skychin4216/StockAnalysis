@@ -93,7 +93,7 @@ class CloudSyncManager(private val context: Context) {
         val sectorFlowStrengthKey: String = "stockanalysis/quant/sector_flow_strength.json",
         /** 2026-11-08 个股级板块位置映射（同脚本 --export），供 BoardPosGate 的 coef/标记 */
         val boardPosKey: String = "stockanalysis/quant/board_pos_map.json",
-        /** 2026-11-19 用户备选池新增即时上行，PC 每轮同步进 data/_watchlist.json */
+        /** 2026-11-19 用户备选池新增即时上行，PC 每轮同步进 data/watchlist.json */
         val watchlistKey: String = "stockanalysis/quant/watchlist_latest.json"
     )
 
@@ -111,7 +111,7 @@ class CloudSyncManager(private val context: Context) {
         focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json"),
         quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json"),
         sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json"),
-        downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/_down_streak_picks.json"),
+        downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/down_streak_picks.json"),
         dividendKey = DataConfig.get("cloud_sync.dividend_key", "stockanalysis/quant/dividend_watch.json"),
         dividendApkKey = DataConfig.get(
             "cloud_sync.dividend_apk_key", "stockanalysis/quant/dividend_apk.json"
@@ -804,7 +804,7 @@ class CloudSyncManager(private val context: Context) {
     /**
      * 2026-11-19：用户备选池新增股票 → 固定键即时上行（不走每日 ZIP）。
      * 与 [uploadApkPicksLatest] 同构；PC `cloud_download.sync_watchlist_latest()`
-     * 每轮守护读取后合并进 `data/_watchlist.json`，做到「加完即同步、PC 自动下载」。
+     * 每轮守护读取后合并进 `data/watchlist.json`，做到「加完即同步、PC 自动下载」。
      */
     suspend fun uploadWatchlistLatest(cfg: CloudConfig, jsonText: String): Result<String> =
         withContext(Dispatchers.IO) {
@@ -995,7 +995,7 @@ class CloudSyncManager(private val context: Context) {
 
     /**
      * 2026-11-14：APK 本机自动复盘（LocalPostmortem）**上行** COS → 固定 key `postmortem_local.json`。
-     * PC `cloud_download.sync_apk_postmortem()` 每轮守护读取后落 `data/_postmortem/apk_local.json`，
+     * PC `cloud_download.sync_apk_postmortem()` 每轮守护读取后落 `data/postmortem/apk_local.json`，
      * exe「复盘」Tab 的「🧠 本机复盘（APK）」段可直接看。
      * 注意：与 PC 自己的 `postmortem.json`（多Agent复盘）**分开两个 key**，互不覆盖。
      */

@@ -19,7 +19,7 @@
  },
  "note": "由 _auction_leader_bt.py 生成；min_gap/max_gap/min_score 为 9:25 竞价口径",
  "generated_at": "2026-11-06 00:13:05",
- "calibrated_from": "E:\\Android\\StockAnalysis\\data\\_stats\\auction_leader_bt.json",
+ "calibrated_from": "E:\\Android\\StockAnalysis\\data\\stats_archive\\auction_leader_bt.json",
  "evidence": {
   "direct_n": 4201,
   "direct_t5": 3.28,

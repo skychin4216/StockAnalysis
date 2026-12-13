@@ -16,7 +16,7 @@
     - "n_inst_stop"      JSONObject {rows[] 附 stop/stopPct/broken/stopTheory/momentum}
 
   判定口径（《机构持续加仓自动选股池.txt》，算法单一事实源 = smalltools/_inst_holdings.py，
-  产物 _inst_holdings.json 已含 grade，双端只读不算，避免三处口径漂移）：
+  产物 inst_holdings.json 已含 grade，双端只读不算，避免三处口径漂移）：
     口径A（严格）连续 ≥2 期、持股比例环比增持 > 0.5pp
     口径B（宽松）全程净增持 > 1pp
     机构加仓分 ins(0~100) = 持仓水平分(≤30) + 本期环比分(≤25) + 连续增持期数×12(≤30)
@@ -27,7 +27,7 @@
   ★ 机构季报天然滞后 1-3 月：只做中长线定性，不作实时信号。
 
   ★ 2026-09-13 新增阶段3「国家队/大基金持有进出」（module=national_flow）：
-    数据资产 data/_national_flow_hist.json，判定算法单一事实源 = smalltools/_national_flow.py。
+    数据资产 data/national_flow_hist.json，判定算法单一事实源 = smalltools/_national_flow.py。
     本链的标的池 = 「三周期选股 + ETF 全行业扫描 + ETF top5 + 实仓」汇总（n_inst_pool），
     因此**三个选股链与实仓链都会自动带上**国家队/大基金口径，无需各自改造。
     默认 annotate（只贴标签、保持 A/B/C 排序）；若想直接筛掉没有国家队/大基金流入的票，

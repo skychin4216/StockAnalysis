@@ -132,7 +132,7 @@ class BuriedCompareFragment : Fragment() {
     /** 读取四个埋伏源，返回有数据的块（顺序：ETF持仓 / 高息 / 因子 / 信号低吸）。 */
     private fun readSources(): List<SourceBlock> {
         val out = mutableListOf<SourceBlock>()
-        readJson("etf_holdings.json", "_etf_holdings.json")?.let { j ->
+        readJson("etf_holdings.json", "etf_holdings.json")?.let { j ->
             val stocks = j.optJSONObject("stocks") ?: JSONObject()
             val rows = mutableListOf<List<String>>()
             for (code in stocks.keys().asSequence().toList()) {
@@ -150,7 +150,7 @@ class BuriedCompareFragment : Fragment() {
                     listOf("名称", "代码", "距60高%", "ETF数", "合计%", "建议"),
                     intArrayOf(80, 52, 64, 52, 64, 80), rows))
         }
-        readJson("dividend_watch.json", "_dividend_watch.json")?.let { j ->
+        readJson("dividend_watch.json", "dividend_watch.json")?.let { j ->
             val arr = j.optJSONArray("rows") ?: JSONArray()
             val rows = mutableListOf<List<String>>()
             for (i in 0 until arr.length()) {
@@ -188,7 +188,7 @@ class BuriedCompareFragment : Fragment() {
                     listOf("名称", "代码", "现价", "20日动量%", "距60高%", "评分"),
                     intArrayOf(80, 52, 56, 64, 64, 50), rows))
         }
-        readJson("etf_live_picks.json", "_etf_live_picks.json")?.let { j ->
+        readJson("etf_live_picks.json", "etf_live_picks.json")?.let { j ->
             val rows = mutableListOf<List<String>>()
             val sig = j.optJSONArray("signal_today")
             for (i in 0 until (sig?.length() ?: 0)) {

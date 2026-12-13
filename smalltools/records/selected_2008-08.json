@@ -1,0 +1,223 @@
+{
+ "window": [
+  "2008-08-15",
+  "2008-09-15"
+ ],
+ "signals": {
+  "短线": [
+   [
+    "sz000568",
+    "泸州老窖",
+    "2008-08-28",
+    163,
+    "CRASH"
+   ],
+   [
+    "sh600519",
+    "贵州茅台",
+    "2008-09-03",
+    167,
+    "CRASH"
+   ]
+  ],
+  "中线": [],
+  "长线": []
+ },
+ "trades": {
+  "短线": [],
+  "中线": [],
+  "长线": []
+ },
+ "state_dist": {
+  "短线": {
+   "CRASH": 12,
+   "BEARISH": 7,
+   "OSCILLATION": 2
+  },
+  "中线": {
+   "CRASH": 12,
+   "BEARISH": 7,
+   "OSCILLATION": 2
+  },
+  "长线": {
+   "CRASH": 12,
+   "BEARISH": 7,
+   "OSCILLATION": 2
+  }
+ },
+ "params_used": {
+  "短线": {
+   "CRASH": {
+    "style": "streak",
+    "streakDays": 4,
+    "maBreak": 5,
+    "maxHold": 10,
+    "tp": 0.0,
+    "sl": 0.0
+   }
+  },
+  "中线": {},
+  "长线": {}
+ },
+ "fitted": {
+  "短线": {
+   "BULLISH": {
+    "rule": {
+     "style": "streak",
+     "streakDays": 3,
+     "maBreak": 13,
+     "maxHold": 10,
+     "tp": 0.0,
+     "sl": 0.0
+    },
+    "avg": 0.45994415531886207,
+    "wr": 37.38708372657409,
+    "n": 14834
+   },
+   "OSCILLATION": {
+    "rule": {
+     "style": "streak",
+     "streakDays": 4,
+     "maBreak": 13,
+     "maxHold": 10,
+     "tp": 0.0,
+     "sl": 0.0
+    },
+    "avg": 1.112089144681566,
+    "wr": 37.72475214249706,
+    "n": 5951
+   },
+   "BEARISH": {
+    "rule": {
+     "style": "streak",
+     "streakDays": 3,
+     "maBreak": 13,
+     "maxHold": 5,
+     "tp": 0.0,
+     "sl": 0.0
+    },
+    "avg": 0.4398423852423852,
+    "wr": 39.811239811239815,
+    "n": 2331
+   },
+   "CRASH": {
+    "rule": {
+     "style": "streak",
+     "streakDays": 4,
+     "maBreak": 5,
+     "maxHold": 10,
+     "tp": 0.0,
+     "sl": 0.0
+    },
+    "avg": 0.7140383259911894,
+    "wr": 35.24229074889868,
+    "n": 227
+   }
+  },
+  "中线": {
+   "BULLISH": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 20,
+     "tp": 25,
+     "sl": -10,
+     "tRatio": 0.4
+    },
+    "avg": 6.351081122887424,
+    "wr": 78.40160412489257,
+    "n": 3491
+   },
+   "OSCILLATION": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 20,
+     "tp": 25,
+     "sl": -6,
+     "tRatio": 0.4
+    },
+    "avg": 4.034162652439024,
+    "wr": 72.2560975609756,
+    "n": 656
+   },
+   "BEARISH": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 20,
+     "tp": 20,
+     "sl": -8,
+     "tRatio": 0.4
+    },
+    "avg": 2.7575263513513515,
+    "wr": 72.97297297297297,
+    "n": 148
+   },
+   "CRASH": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 20,
+     "tp": 25,
+     "sl": -6,
+     "tRatio": 0.4
+    },
+    "avg": 3.7872833333333333,
+    "wr": 75.0,
+    "n": 12
+   }
+  },
+  "长线": {
+   "BULLISH": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 40,
+     "tp": 50,
+     "sl": -12,
+     "tRatio": 0.4
+    },
+    "avg": 9.585875006448285,
+    "wr": 75.0709311323188,
+    "n": 7754
+   },
+   "OSCILLATION": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 40,
+     "tp": 50,
+     "sl": -12,
+     "tRatio": 0.4
+    },
+    "avg": 10.284767607764053,
+    "wr": 74.66599445424754,
+    "n": 3967
+   },
+   "BEARISH": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 40,
+     "tp": 50,
+     "sl": -12,
+     "tRatio": 0.4
+    },
+    "avg": 10.27936609662249,
+    "wr": 73.1936725096195,
+    "n": 2339
+   },
+   "CRASH": {
+    "rule": {
+     "style": "hold",
+     "maxHold": 40,
+     "tp": 50,
+     "sl": -12,
+     "tRatio": 0.4
+    },
+    "avg": 8.96470442477876,
+    "wr": 68.14159292035397,
+    "n": 339
+   }
+  }
+ },
+ "fitted_select": {
+  "短线": {},
+  "中线": {},
+  "长线": {}
+ }
+}

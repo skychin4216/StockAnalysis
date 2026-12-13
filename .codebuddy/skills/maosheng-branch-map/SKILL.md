@@ -63,7 +63,7 @@ git show   origin/maosheng:app/src/main/java/com/chin/stockanalysis/strategy/ssa
 - `docs/T0_ALERT_APK_DESIGN.md`、`docs/bbi12_trailing_strategy.md`、`.trae/documents/状态做T三模型改造方案.md`、`…周期预测与闸门扩展方案.md`
 - 测试：`app/src/test/java/.../strategy/ssa/SsaT0PcBacktest.kt`（导出 CSV）、`SsaAlertPcTest.kt`、`SsaBbiPivotPcTest.kt`、`SsaCycleForecastTest.kt`
 - 报告：`reports/t0_vs_bbi12.html`、`bbi_er_vs_ssa_pool.html`、`ssa_causal_check.html`、`kf_ssa_bbi_fuse.html`
-- 数据：`smalltools/data/_kalman_1h_cache.json`（171 只 × 1023 根 1H，2025-09-19→2026-10-16）、基线 `smalltools/data/_t0_pool_results.json`
+- 数据：`smalltools/data/_kalman_1h_cache.json`（171 只 × 1023 根 1H，2025-09-19→2026-10-16）、基线 `smalltools/data/t0_pool_results.json`
 
 ## 2. 怎么用 SSA
 
@@ -87,7 +87,7 @@ val res = SsaEngine.run(bars /*List<SsaEngine.Bar>, 升序*/, SsaEngine.Params()
 cd E:\Android\StockAnalysis\smalltools
 python _ssa_tdx.py 600176 --png          # 单票复刻 SsaEngine（通达信日线）
 python _ssa_t0_engine.py 600176          # 单票三层做T
-python _ssa_t0_engine.py --new           # 全池 171 只 1H（新变体），与 _t0_pool_results.json 对比
+python _ssa_t0_engine.py --new           # 全池 171 只 1H（新变体），与 t0_pool_results.json 对比
 python _ssa_causal_check.py              # 怀疑收益太美时先跑这个
 ```
 基线（171 只 1H 池，费 0.13%/边）：收益 **-6.29%**、回撤 **-25.41%**、交易 107.2 笔、胜率 **54.3%**、盈利 50/171；

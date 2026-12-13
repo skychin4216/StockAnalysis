@@ -9,7 +9,7 @@
   "anchor": "month"
  },
  "anchors": null,
- "note": "smalltools/_bt_2020.py（legacy 粘合链 analyze_snaps，det 口径）全量 81 月度窗口；基金=ETF全景类型。来源 _records/bt_2020_run.log。",
+ "note": "smalltools/_bt_2020.py（legacy 粘合链 analyze_snaps，det 口径）全量 81 月度窗口；基金=ETF全景类型。来源 records/bt_2020_run.log。",
  "types": {
   "短线": {
    "n": 251,

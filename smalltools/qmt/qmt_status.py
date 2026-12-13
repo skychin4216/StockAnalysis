@@ -117,11 +117,11 @@ def _norm_code(c):
 
 
 def _code_name(code):
-    """裸码 → 中文名（data/_code_names.json，PC 单一事实源）。"""
+    """裸码 → 中文名（data/code_names.json，PC 单一事实源）。"""
     s = _norm_code(code)
     bare = s[2:] if s[:2] in ('sh', 'sz', 'bj') else s
     try:
-        d = _jload(os.path.join(ROOT, 'data', '_code_names.json'), {}) or {}
+        d = _jload(os.path.join(ROOT, 'data', 'code_names.json'), {}) or {}
         return str(d.get(bare) or '')
     except Exception:  # noqa: BLE001
         return ''

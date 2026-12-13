@@ -8,9 +8,9 @@ backtest_selection.run_backtest / APK usecase_pipeline 选择。
 
 支持来源（pool_source）：
 - "leaders": 旧 hot_sector_config（默认，向后兼容）
-- "cybc"   : 新 _cybc_pool.json（双创核心池）
+- "cybc"   : 新 cybc_pool.json（双创核心池）
 - "union"  : 两者去重并集（按代码）
-- 文件存在性保护：_cybc_pool.json 不存在 → cybc/union 自动降级为 leaders
+- 文件存在性保护：cybc_pool.json 不存在 → cybc/union 自动降级为 leaders
 """
 import json
 import os
@@ -19,7 +19,7 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                 # AutoQuant/
 PROJECT_ROOT = os.path.dirname(ROOT)          # StockAnalysis/
-LEADERS_FILE = os.path.join(PROJECT_ROOT, "data", "picks", "_cybc_pool.json")
+LEADERS_FILE = os.path.join(PROJECT_ROOT, "data", "picks", "cybc_pool.json")
 
 POOL_LABELS = {
     "leaders": "旧池（ETF重仓+机构 主板龙头，~291只）",
@@ -32,7 +32,7 @@ def _norm(code):
     """统一代码为 cache 标准 secid（sh601969 / sz300773）。
 
     hot_sector_config: '601969.SH' / '002176.SZ'
-    _cybc_pool.json:   '300773'     / '688981'
+    cybc_pool.json:   '300773'     / '688981'
     fetch_universe 内部走 screen_smalltools.load_cache 的 cache key。
     """
     if not code:
@@ -48,7 +48,7 @@ def _norm(code):
 
 
 def _cybc_dict():
-    """读 _cybc_pool.json → {secid: {name, sector, sub_sector, mcap, pe}}。
+    """读 cybc_pool.json → {secid: {name, sector, sub_sector, mcap, pe}}。
 
     sector/sub_sector 用东财行业（f100）的二级分类（如"元件"/"电池"/"半导体"）。
     文件缺失/损坏返回空 dict，由调用方降级。
@@ -100,7 +100,7 @@ def _leaders_dict():
 def resolve_pool(source="leaders"):
     """按 source 返回统一字典 {code: meta}。
 
-    cybc/union 当 _cybc_pool.json 不存在时自动降级为 leaders，
+    cybc/union 当 cybc_pool.json 不存在时自动降级为 leaders，
     并打 warning，便于 PC 端尚未跑池构建时仍可用。
     """
     s = (source or "leaders").lower()

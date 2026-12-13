@@ -302,7 +302,7 @@
   "_crash_bottom_accuracy": 0,
   "_dip_scan": 0,
   "_gsp_diffusion": 4,
-  "_auction": 2,
+  "auction": 2,
   "_news_watch": 2,
   "_swap_gate_bt": 0,
   "_pre_launch_scanner": 0,
@@ -1104,7 +1104,7 @@
   "_crash_bottom_accuracy": 1,
   "_dip_scan": 5,
   "_gsp_diffusion": 2,
-  "_auction": 2,
+  "auction": 2,
   "_news_watch": 1,
   "_swap_gate_bt": 0,
   "_pre_launch_scanner": 3,
@@ -3248,7 +3248,7 @@
    "_industry_map",
    "_kline_store"
   ],
-  "_auction": [
+  "auction": [
    "_kline_store",
    "_rt_quote"
   ],
@@ -3416,7 +3416,7 @@
   "_publish_candidates": [
    "_account_labels",
    "_ambush_rank",
-   "_auction",
+   "auction",
    "_auction_leader",
    "_auto_orders",
    "_board_peg_report",
@@ -4827,7 +4827,7 @@
   ],
   "_pick_codes": [],
   "_first_limit_gate": [
-   "_auction",
+   "auction",
    "_dragon_head",
    "_kline_store",
    "_limit_streak_hint"
@@ -5433,7 +5433,7 @@
   "_t_range_audit": [],
   "_low_win_recon": [],
   "_rt_quote": [
-   "_auction",
+   "auction",
    "_dip_rebound_pick",
    "_dividend_hold",
    "_dividend_watch",
@@ -6190,7 +6190,7 @@
    "_phase_factor_bt",
    "_phase_gate_bt"
   ],
-  "_auction": [
+  "auction": [
    "_first_limit_gate",
    "_publish_candidates"
   ],
@@ -6551,7 +6551,7 @@
    "_archetype_bt",
    "_archetype_signal",
    "_atr_adaptive_tp",
-   "_auction",
+   "auction",
    "_auction_leader",
    "_august_diag",
    "_august_fit",

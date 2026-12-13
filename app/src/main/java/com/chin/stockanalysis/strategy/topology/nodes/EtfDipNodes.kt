@@ -429,7 +429,7 @@ class EtfExitPolicyNode(
 
     private fun r1(v: Double): Double = Math.round(v * 10) / 10.0
 
-    /** ETF code → 前 N 重仓代码（来自 EtfHoldingsStore / _etf_holdings.json）。 */
+    /** ETF code → 前 N 重仓代码（来自 EtfHoldingsStore / etf_holdings.json）。 */
     private fun buildEtfHoldMap(context: PipelineContext): Map<String, List<String>> {
         val d = EtfHoldingsStore.load(context.androidContext) ?: return emptyMap()
         val fundArr = d.optJSONArray("funds") ?: return emptyMap()

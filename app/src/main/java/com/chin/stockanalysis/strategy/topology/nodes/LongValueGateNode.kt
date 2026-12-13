@@ -22,7 +22,7 @@ import java.io.File
  *   ⚠ 本机 daily_snapshot 是按需增量（DynamicKline 按需拉），不是全池预同步 →
  *     只靠本机价会把本机无日线的高息票误剔，导致 APK 与 PC 选出不同的票。
  *
- * ⚠️ v2 口径升级（2026-11-29）：v1 用 `_dividend_watch.json` 的 94 只手工高息池，
+ * ⚠️ v2 口径升级（2026-11-29）：v1 用 `dividend_watch.json` 的 94 只手工高息池，
  *    在 B 相 268 只候选里只能筛出 1 只，无法上生产 → 改为全市场表。
  *
  * 任一数据缺失 → fail-closed（不通过），与 PC 口径一致。
@@ -42,7 +42,7 @@ class LongValueGateNode(
 
     companion object {
         private val TABLE_NAMES = listOf(
-            "long_value_table.json", "_long_value_table.json", "data/_long_value_table.json"
+            "long_value_table.json", "long_value_table.json", "data/long_value_table.json"
         )
         /** 与 PC `_long_value_gate.CYCLICAL_KEYWORDS` 一致（行业字段缺失时兜底）。 */
         private val CYC_KW = listOf(

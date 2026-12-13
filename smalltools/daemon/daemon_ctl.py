@@ -57,7 +57,7 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-RECORDS = os.path.join(HERE, "_records")
+RECORDS = os.path.join(HERE, "records")
 RUN = os.path.join(_HERE, "run")            # 运行态文件（pid/meta/log/lock）
 os.makedirs(RUN, exist_ok=True)
 STATE = os.path.join(RECORDS, "_daemons.json")

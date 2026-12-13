@@ -1,0 +1,122 @@
+[
+  {
+    "code": "159928",
+    "name": "消费ETF汇添富",
+    "secid": "0.159928",
+    "qty": 100,
+    "avg": 0,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "FundQuant"
+  },
+  {
+    "code": "510500",
+    "name": "中证500ETF南方",
+    "secid": "0.510500",
+    "qty": 2900,
+    "avg": 6.751,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "main"
+  },
+  {
+    "code": "000538",
+    "name": "云南白药",
+    "secid": "0.000538",
+    "qty": 100,
+    "avg": 55.73,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "ShortTermQuant"
+  },
+  {
+    "code": "002131",
+    "name": "利欧股份",
+    "secid": "0.002131",
+    "qty": 100,
+    "avg": 4.39,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "main"
+  },
+  {
+    "code": "159915",
+    "name": "创业板ETF易方达",
+    "secid": "0.159915",
+    "qty": 100,
+    "avg": 2.702,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "FundQuant"
+  },
+  {
+    "code": "600036",
+    "name": "招商银行",
+    "secid": "1.600036",
+    "qty": 400,
+    "avg": 42.38,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "main"
+  },
+  {
+    "code": "601318",
+    "name": "中国平安",
+    "secid": "1.601318",
+    "qty": 200,
+    "avg": 54.23,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "main"
+  },
+  {
+    "code": "600436",
+    "name": "片仔癀",
+    "secid": "1.600436",
+    "qty": 100,
+    "avg": 134.71,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "main"
+  },
+  {
+    "code": "000001",
+    "name": "上证指数",
+    "secid": "0.000001",
+    "qty": 100,
+    "avg": 11.48,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "LongTermQuant"
+  },
+  {
+    "code": "159915",
+    "name": "创业板ETF易方达",
+    "secid": "0.159915",
+    "qty": 100,
+    "avg": 2.435,
+    "path": "",
+    "sector": "",
+    "note": "",
+    "thresholds": [],
+    "account": "FundQuant"
+  }
+]

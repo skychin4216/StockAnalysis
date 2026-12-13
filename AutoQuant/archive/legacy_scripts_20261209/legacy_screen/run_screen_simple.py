@@ -28,7 +28,7 @@ try:
     print(f"  ✓ 加载 {len(symbols)} 只股票")
     
     print("[步骤3] 执行筛选...")
-    filtered, _stats = dragon_filter.run_full_filter()
+    filtered, stats_archive = dragon_filter.run_full_filter()
     print(f"  ✓ 筛选完成，共 {len(filtered)} 只龙头股")
     
     print("[步骤4] 显示结果...")

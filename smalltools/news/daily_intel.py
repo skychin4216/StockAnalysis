@@ -73,12 +73,12 @@ APP_CONFIG = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_con
 DATA_DIR = __import__("data_root").data_dir()
 INTEL_JSON = os.path.join(DATA_DIR, "daily_intel.json")      # 供盘中轮前导展示
 TABLE_DIR = review_dir()
-LEDGER = records_dir("engine_live", "_pick_ledger.jsonl")
-REVIEWS = os.path.join(HERE, "_records", "_pick_reviews.json")
+LEDGER = records_dir("engine_live", "pick_ledger.jsonl")
+REVIEWS = os.path.join(HERE, "records", "pick_reviews.json")
 DAG_SCREEN = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json"))
 DAG_LUNCH = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_lunch.json"))
 CAND_JSON = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json"))
-ETF_LIVE = os.path.join(DATA_DIR, "picks", "_etf_live_picks.json")
+ETF_LIVE = os.path.join(DATA_DIR, "picks", "etf_live_picks.json")
 
 # 全球指数（东财 secid → (中文名, 区域)）
 GLOBAL_IDX = {
@@ -1707,7 +1707,7 @@ def _last_trade_date():
 
 # ── 收盘复盘尾句池（2026-09-17 用户需求：不要千篇一律，每天换一句）──
 # 风格混排：财经谚语 / 寓言 / 段子 / 无关冷知识；_pick_review_tail 随机且
-# 避免最近 10 天内重复（留痕 _records/_review_tails.json，只存最近 50 条）。
+# 避免最近 10 天内重复（留痕 records/_review_tails.json，只存最近 50 条）。
 _REVIEW_TAILS = [
     "💬 复盘是为了下一次更准，不是为了后悔。按纪律走，把仓位留给确定性 👊",
     "💬 市场永远不缺机会，缺的是机会来临时你还有子弹。",
@@ -1740,7 +1740,7 @@ _REVIEW_TAILS = [
     "💬 彼得·林奇：决定投资成败的，不是头脑，而是屁股——坐得住的屁股。",
     "💬 每天收盘后的十分钟复盘，胜过盘中盯四个小时的分时图。",
 ]
-_REVIEW_TAIL_LOG = os.path.join(HERE, "_records", "_review_tails.json")
+_REVIEW_TAIL_LOG = os.path.join(HERE, "records", "_review_tails.json")
 # 2026-11-06 用户口径：停用「📋 收盘复盘」独立邮件 —— 只保留 15:11「收盘总结」。
 # 复盘表格 / XLSX / 复盘包仍生成落盘并上传 COS，供 APK「📝 复盘」查看；
 # REVIEW_MAIL=1 可临时恢复推送（仅供调试）。

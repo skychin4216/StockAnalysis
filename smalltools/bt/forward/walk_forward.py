@@ -9,14 +9,14 @@
     2) 拟合(样本内优化)：用本月(及之前)信号网格搜索最优卖出参数 → 保存，应用到下月
 - 拟合数据范围（用户要求）：
     短线 = 最近 1 个月信号；短线 = 最近 3 个月信号；中/长线 = 全部至今信号
-- 增量：已跑过的窗口记录持久化在 _records/selected_YYYY-MM.json，跳过不重跑
+- 增量：已跑过的窗口记录持久化在 records/selected_YYYY-MM.json，跳过不重跑
 - 选中记录持久化：每窗口记录四周期全部信号（code/name/signal_date/大盘状态）
 - 中/长线每满 3 个月自动生成 hindsight 报告（实际 vs 事后最优 + 漏选归因）
 
 产出：
-- _records/selected_YYYY-MM.json  每窗口：signals/trades/params_used/fitted
-- _records/summary.json           全局样本外汇总
-- _records/hindsight_<季度>.json  每季度中/长线事后分析
+- records/selected_YYYY-MM.json  每窗口：signals/trades/params_used/fitted
+- records/summary.json           全局样本外汇总
+- records/hindsight_<季度>.json  每季度中/长线事后分析
 
 用法：
   python walk_forward.py             # 全量三年
@@ -236,7 +236,7 @@ def _env_date(s, dflt):
 START = _env_date(_ENV_S, date(2023, 8, 15))
 END = _env_date(_ENV_E, date(2026, 8, 15))
 MONTH_DAY = 15
-RECORD_DIR = os.path.join(TOOLS, "_records")
+RECORD_DIR = os.path.join(TOOLS, "records")
 
 PERIODS = ["短线", "中线", "长线"]
 RULES_KEY = {"": "短线", "短线": "短线", "中线": "中线", "长线": "长线"}

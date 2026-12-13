@@ -10,11 +10,11 @@
        score = 0.35×市值地位 + 0.25×PE 合理性 + 0.25×20日动量 + 0.15×换手活跃
      —— 景旺电子类（板内市值中等 + PE 不贵 + 行业景气有资金关注）可入池，
         工业富联类（市值过大 + 无热度）自然被市值地位外的动量/估值项拉不上去；
-  ④ ETF 重仓保送：_etf_holdings.json 行业 ETF 前五重仓中的双创股直接入池
+  ④ ETF 重仓保送：etf_holdings.json 行业 ETF 前五重仓中的双创股直接入池
      （机构共识核心，弥补纯量化评分漏掉的真龙头）；
   ⑤ 每行业取前 N：成员≥20 → 前10；≥10 → 前5；<10 → 前3（子板块小则少取）。
 
-产出 data/picks/_cybc_pool.json（供 cybc_cache.py --pool 维护 K 线、
+产出 data/picks/cybc_pool.json（供 cybc_cache.py --pool 维护 K 线、
 回测/探针共用）。每月 1 日 daemon 自动重算（剔除新 ST/亏损、纳入次新）。
 
 用法：
@@ -36,9 +36,9 @@ import time
 import requests
 from kline import kline_store as _kline_store 
 
-POOL_FILE = os.path.join(os.path.dirname(HERE), "data", "picks", "_cybc_pool.json")
+POOL_FILE = os.path.join(os.path.dirname(HERE), "data", "picks", "cybc_pool.json")
 CYBC_CACHE = os.path.join(ROOT, "data", "_kline_cybc.json")   # 与 cybc_cache.py 同路径
-HOLDINGS_FILE = os.path.join(os.path.dirname(HERE), "data", "_etf_holdings.json")
+HOLDINGS_FILE = os.path.join(os.path.dirname(HERE), "data", "etf_holdings.json")
 
 W_SIZE, W_VAL, W_MOM, W_ACT = 0.30, 0.30, 0.20, 0.20
 ST_RE = re.compile(r"ST|退")
@@ -122,7 +122,7 @@ def chg20_map():
 
 
 def etf_core_codes():
-    """_etf_holdings.json 行业 ETF 前五重仓中的双创股 → {code: (name, theme)}。"""
+    """etf_holdings.json 行业 ETF 前五重仓中的双创股 → {code: (name, theme)}。"""
     try:
         with open(HOLDINGS_FILE, encoding="utf-8") as f:
             funds = json.load(f).get("funds") or []

@@ -892,7 +892,7 @@ TERMINAL_COMMANDS = [
      ]},
     {"group": "持仓与做T", "label": "短T出场双轨对比 short_t_exit", "script": "live/short_t_exit.py",
      "desc": "hold5（持满5日+−6%止损）vs partial（+1%/+3%分档）模拟期并排对比。"
-             "每轮守护已把两条臂的决策写 data/_records/_short_t_shadow.jsonl，这里看哪个更好。",
+             "每轮守护已把两条臂的决策写 data/records/short_t_shadow.jsonl，这里看哪个更好。",
      "funcs": [
          ("双轨对比", ["--shadow"], "按本地日K复算两条臂的纸面收益/胜率"),
          ("跑一轮(不下单)", [], "只出计划表，不动真实持仓"),
@@ -912,9 +912,9 @@ TERMINAL_COMMANDS = [
          ("清理脏键", ["--prune-bad-keys"], "删除重复键 + 重建 pklcache（约 2 分钟）"),
      ]},
     {"group": "数据维护", "label": "代码名表 code_names", "script": "tools/code_names.py",
-     "desc": "从 data/kline_store.json 抽 {代码: 中文名} 轻量表（data/_code_names.json），"
+     "desc": "从 data/kline_store.json 抽 {代码: 中文名} 轻量表（data/code_names.json），"
              "供 exe 技术扫描/APK 显示。新增标的或改名后跑一次。",
-     "funcs": [("重建名表", [], "约 25s，输出 data/_code_names.json")]},
+     "funcs": [("重建名表", [], "约 25s，输出 data/code_names.json")]},
     {"group": "QMT 状态与诊断", "label": "QMT 全景状态 qmt_status", "script": "qmt/qmt_status.py",
      "desc": "QMT 接入第一命令：版本 banner / 桥接文件 / 心跳 / 历史导出进度 / 数据源档位。",
      "funcs": [("全景状态", [], "人读版一屏诊断"), ("--json", ["--json"], "机器可读，便于对账")]},

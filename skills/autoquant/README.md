@@ -24,7 +24,7 @@ GUI (gui/app.py MainWindow，右侧 11 页签 QTabWidget)
    ├── 📈 回测结果 / 📋 策略列表
    ├── 💬 消息消费 MsgConsumerTab   （APK📡远程发消息 → AI 回复回传 APK）
    ├── 💼 持仓评估
-   ├── 🧲 ETF低位 EtfTab            （读 smalltools data/picks/_etf_live_picks.json + 一键重扫）
+   ├── 🧲 ETF低位 EtfTab            （读 smalltools data/picks/etf_live_picks.json + 一键重扫）
    ├── 🔥 板块热度 MarketHotTab     （东财板块实时榜+成分龙头，双击开本地K线，2026-09）
    ├── 📊 股票 StockTab             （K线趋势扫描+形态检测 / 龙头自选，双击开 KlineDialog）
    ├── 🎯 选股建仓                  （多周期选股 → 整手订单 → ⏰选股推送守护）
@@ -116,7 +116,7 @@ JSON 区块：`sell_rules`（四周期×状态）、`rank_factors`、`select_par
 
 ```
 smalltools/_etf_buy.py v0.3（2015→今 13 只宽基/行业 ETF 全历史拟合）
-   └── python _etf_buy.py --live ──> smalltools/data/picks/_etf_live_picks.json
+   └── python _etf_buy.py --live ──> smalltools/data/picks/etf_live_picks.json
          ├── exe gui/etf_tab.py 直读 + 一键后台重扫
          ├── exe data_service.py GET /etf_live（提供 APK）
          └── APK 工作台 EtfDipFragment（PC 桥 /etf_live，失败显示本地缓存）

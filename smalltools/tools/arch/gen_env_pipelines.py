@@ -9,7 +9,7 @@
   4. 短线/中线：替换 n_smart 的 minScore；中线另替换 n_direction 的 exclude
   5. 修改 DagPipeline id / name / description 尾部环境标注
 
-参数来源：smalltools/_records/usecase_matrix.json（每格形态/确认/卖出规则）。
+参数来源：smalltools/records/usecase_matrix.json（每格形态/确认/卖出规则）。
 """
 # --- 目录重构引导块（自动注入，勿删）---
 import os as _os, sys as _sys
