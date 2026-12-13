@@ -222,7 +222,7 @@ def _build_watching(store, hit_codes):
     root_dir = os.path.join(ROOT, "data")
     items = []
     seen = set()
-    for fn in ("_watchlist.json", "_holdings.json"):
+    for fn in ("_watchlist.json", "holdings.json"):
         raw = _load_json(os.path.join(root_dir, fn))
         if isinstance(raw, dict):
             raw = list(raw.values())

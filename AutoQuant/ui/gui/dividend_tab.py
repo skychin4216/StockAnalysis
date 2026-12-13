@@ -132,7 +132,7 @@ class DividendTab(QWidget):
         root.addWidget(bar)
         # 第二行（APK §9）：持仓成分 | 可以埋伏 （高息追加：精选 分红操作）
         self.hold_btn = QPushButton("分红操作")
-        self.hold_btn.setToolTip("对实仓（data/_holdings.json）出一张分红操盘卡：下次除权日、"
+        self.hold_btn.setToolTip("对实仓（data/holdings.json）出一张分红操盘卡：下次除权日、"
                                  "每股派息、税后到手、除权参考价、填权概率、做T摊薄所需次数")
         self.hold_btn.clicked.connect(self.show_hold_plan)
         self.essence_btn = QPushButton("精选")
@@ -334,7 +334,7 @@ class DividendTab(QWidget):
     def _holdings_codes(self):
         try:
             import json
-            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "_holdings.json"))
+            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "holdings.json"))
             if os.path.exists(p):
                 with open(p, encoding="utf-8") as f:
                     d = json.load(f)

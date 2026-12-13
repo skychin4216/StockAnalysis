@@ -4,7 +4,7 @@
 用户口径：exe 端新增 `qmt_live` 账户，对应 QMT 真实持仓（银泰证券），
 与 pc 精选(quant_auto) 同级别，**单向**：QMT → PC 视图，绝不被 APK 云端镜像覆盖。
 
-为什么独立文件而不是直接写 data/_holdings.json：
+为什么独立文件而不是直接写 data/holdings.json：
   `_holdings_mirror_apply.apply()` 每轮用 APK 镜像**全量重建** _holdings.json，
   任何写进去的 qmt_live 持仓下一轮就会被抹掉。故：
     1) QMT 持仓事实源 = data/_qmt_live_positions.json（本模块写，镜像不碰）；
@@ -39,7 +39,7 @@ ROOT = _ROOT
 
 PATH = os.path.join(ROOT, "data", "_qmt_live_positions.json")     # 独立事实源
 EXPORT = os.path.join(ROOT, "data", "qmt_bridge", "positions_export.json")
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 ACCOUNTS = os.path.join(ROOT, "data", "holdings_accounts.json")
 ACCOUNT_ID = "qmt_live"
 ACCOUNT_LABEL = "QMT实盘·银泰证券"
@@ -236,7 +236,7 @@ def fetch_from_qmt(log=None):
 
 
 def merge_into_view(log=None):
-    """把 qmt_live 事实源合并进 data/_holdings.json + holdings_accounts.json。
+    """把 qmt_live 事实源合并进 data/holdings.json + holdings_accounts.json。
 
     只替换 qmt_live 账户的持仓，其它账户（APK 镜像）原样保留。
     供 _holdings_mirror_apply.apply() 末尾调用，避免镜像重建抹掉 qmt_live。
@@ -331,7 +331,7 @@ def selftest():
     tmpd = tempfile.mkdtemp(prefix="qmt_live_test_")
     try:
         PATH = os.path.join(tmpd, "qmt_pos.json")
-        HOLDINGS = os.path.join(tmpd, "_holdings.json")
+        HOLDINGS = os.path.join(tmpd, "holdings.json")
         ACCOUNTS = os.path.join(tmpd, "_accounts.json")
         cases = [
             ("600000.SH", "sh600000"), ("000001.SZ", "sz000001"),

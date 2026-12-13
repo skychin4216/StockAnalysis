@@ -49,7 +49,7 @@ def _watch_codes():
 
 
 def _holdings_codes():
-    p = os.path.join(ROOT, "data", "_holdings.json")
+    p = os.path.join(ROOT, "data", "holdings.json")
     try:
         with open(p, encoding="utf-8") as f:
             d = json.load(f)

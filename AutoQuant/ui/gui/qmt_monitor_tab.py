@@ -583,7 +583,7 @@ class QmtMonitorTab(QWidget):
         self.seg_group = QButtonGroup(self)
         self.seg_group.setExclusive(True)
         self.seg_btns = []
-        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊")):
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -618,7 +618,12 @@ class QmtMonitorTab(QWidget):
         self.patrol_tbl = self._mk_table(
             ["委托日", "代码", "股票名称", "执行主体", "买入价",
              "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
-        for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl, self.patrol_tbl):
+        # 2026-12-13 用户口径：每只持仓回答「什么时候/什么价买的、哪个周期选股、现在盈亏」
+        self.attr_tbl = self._mk_table(
+            ["代码", "股票名称", "真实/模拟", "买入时间", "买入价", "现价",
+             "盈亏%", "持日", "选股周期", "信号来源", "委托标记", "说明"])
+        for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl,
+                  self.patrol_tbl, self.attr_tbl):
             page = QWidget()
             v = QVBoxLayout(page)
             v.setContentsMargins(0, 4, 0, 0)
@@ -797,6 +802,21 @@ class QmtMonitorTab(QWidget):
         patrol = d.get('_patrol') or []
         self._fill_table(self.patrol_tbl, patrol)
         self.seg_btns[4].setText("📈 巡诊 %d" % len(patrol))
+        attr = d.get('pos_patrol') or []
+        self.seg_btns[5].setText("🔎 持仓归因 %d" % len(attr))
+        self._fill_table(
+            self.attr_tbl,
+            [[r['code'], r['name'], r.get('kind') or r['source'],
+              r.get('buy_time') or '—', '%.3f' % r['buy_price'], '%.3f' % r['price'],
+              '%+.2f' % r['pnl_pct'],
+              '-' if r.get('hold_days') is None else r['hold_days'],
+              r.get('period') or '—', r.get('pick_source') or '—',
+              r.get('order_tag') or '—',
+              ('' if r.get('has_order') else '无成交记录（QMT 未导出 deals_export.json 或非本策略下单）')]
+             for r in attr],
+            lambda j, v, rr: ('#ff5252' if str(rr.get('kind', '')) == '真实' else '#9aa0a6')
+            if j == 2 else (None if j != 6 else
+                            ('#ff5252' if str(v).startswith('+') else '#26a69a')))
         self._refreshed_at = lg.get('last_mtime') or '—'
         self._render_ledger(d)
         if self._status_dlg is not None:

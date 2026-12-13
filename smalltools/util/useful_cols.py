@@ -334,7 +334,7 @@ def project(picks_doc):
         al = importlib.import_module("smalltools.util.account_labels")
 
     hold_sector = {}
-    for h in (_load_json(os.path.join(ROOT, "data", "_holdings.json"), []) or []):
+    for h in (_load_json(os.path.join(ROOT, "data", "holdings.json"), []) or []):
         if isinstance(h, dict):
             hold_sector[_c6(h.get("code"))] = str(h.get("sector") or "")
 

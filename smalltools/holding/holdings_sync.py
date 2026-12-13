@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""## 实仓同步：APK 云端镜像 real_positions → data/_holdings.json（2026-09-25）
+"""## 实仓同步：APK 云端镜像 real_positions → data/holdings.json（2026-09-25）
 
 ### 起因（踩坑）
-`data/_holdings.json` 是 PC 侧手工维护的持仓名单，2026-09-16 录入后**一直没更新**：
+`data/holdings.json` 是 PC 侧手工维护的持仓名单，2026-09-16 录入后**一直没更新**：
 5 只里 4 只 `qty=0`（隆平高科、海南橡胶、兖矿、晋控），且缺了 APK 上真实持有的
 中国巨石/锡业股份/赤峰黄金/招金黄金。于是 PC 侧所有按「持仓」口径跑的东西
 （做T批量计划 `_t_range --batch`、持仓资金流守护 `_holdings_flow_daemon`、
@@ -39,7 +39,7 @@ import datetime
 ROOT = ROOT
 sys.path.insert(0, TOOLS)
 
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 # 2026-09-28：按账户（「工作台-持仓」各 tab）分组的持仓，供分批分析
 ACCOUNTS = os.path.join(ROOT, "data", "holdings_accounts.json")
 # 2026-11-18 冗余清理：账户标签统一走 _account_labels（FALLBACK 保持 main/quant_auto 同值，

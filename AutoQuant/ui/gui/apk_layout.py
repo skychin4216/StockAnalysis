@@ -11,7 +11,14 @@ APK 一级导航（`res/menu/nav_menu.xml`）：对话 / 远程 / 股票 / 量�
     items = regroup_like_apk(right_panel)
 找不到归属的页面不会被删除，统一收进「我的 → 未归类」。
 """
-from PyQt5.QtWidgets import QTabWidget, QWidget, QVBoxLayout, QLabel
+import json
+import os
+import socket
+import threading
+import time
+import queue
+
+from PyQt5.QtWidgets import QTabWidget, QWidget, QVBoxLayout, QLabel, QApplication
 from PyQt5.QtCore import QTimer
 
 
@@ -216,7 +223,84 @@ def regroup_like_apk(rp: QTabWidget) -> dict:
             rp.addTab(_mk_tabs([(_EXTRA_GROUP[0], grp)]), _EXTRA_GROUP[1])
 
     rp.blockSignals(False)
+    # 2026-12-13：无交互桌面时 UIA 点不动 Qt TabItem（SetCursorPos 失败），
+    # 改用进程内调试通道：AQ_DEBUG_PORT=17890 时开一个本地 socket，
+    # 收到 `goto <关键字>` 就走 goto_deep 切页并回真实耗时（含懒加载构造）。
+    _port = os.environ.get('AQ_DEBUG_PORT') or ''
+    if _port.isdigit():
+        _install_debug(rp, int(_port))
     return items
+
+
+def _install_debug(panel, port):
+    """进程内切页调试通道（仅 AQ_DEBUG_PORT 设置时启用，只监听 127.0.0.1）。"""
+    q = queue.Queue()
+
+    def _server():
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(('127.0.0.1', port))
+        srv.listen(4)
+        while True:
+            try:
+                conn, _ = srv.accept()
+            except OSError:
+                return
+            try:
+                data = conn.recv(4096).decode('utf-8', 'ignore').strip()
+            except OSError:
+                conn.close()
+                continue
+            ev = threading.Event()
+            q.put((data, ev, conn))
+            ev.wait(20)
+
+    threading.Thread(target=_server, daemon=True).start()
+
+    def _poll():
+        while not q.empty():
+            try:
+                cmd, ev, conn = q.get_nowait()
+            except queue.Empty:
+                return
+            out = '{"err":"unknown"}'
+            try:
+                t0 = time.perf_counter()
+                if cmd.startswith('goto '):
+                    kw = cmd[5:].strip()
+                    ok = goto_deep(panel, kw)
+                    QApplication.processEvents()
+                    out = json.dumps({'ok': ok, 'ms': round((time.perf_counter() - t0) * 1000, 1),
+                                      'top': panel.tabText(panel.currentIndex())},
+                                     ensure_ascii=False)
+                elif cmd == 'list':
+                    out = json.dumps([panel.tabText(i) for i in range(panel.count())],
+                                     ensure_ascii=False)
+                elif cmd.startswith('walk '):
+                    # walk <一级>: 逐个子页切一遍并计时（懒加载构造耗时）
+                    top = cmd[5:].strip()
+                    res = []
+                    for i in range(panel.count()):
+                        if top and top not in panel.tabText(i):
+                            continue
+                        t0 = time.perf_counter()
+                        panel.setCurrentIndex(i)
+                        QApplication.processEvents()
+                        res.append({'tab': panel.tabText(i),
+                                    'ms': round((time.perf_counter() - t0) * 1000, 1)})
+                    out = json.dumps(res, ensure_ascii=False)
+            except Exception as e:  # noqa: BLE001
+                out = json.dumps({'err': str(e)[:160]}, ensure_ascii=False)
+            try:
+                conn.sendall(out.encode('utf-8'))
+                conn.close()
+            except OSError:
+                pass
+            ev.set()
+
+    t = QTimer()
+    t.timeout.connect(_poll)
+    t.start(50)
 
 
 def goto_deep(root: QTabWidget, keyword: str) -> bool:

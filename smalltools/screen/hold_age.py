@@ -4,7 +4,7 @@
 用户口径：今天 PC 刚买入的票，统计 / 复盘 / 日报里不能立刻写「解套 / 摊薄 /
 回本 / 补仓」，也不该把当日微亏计入解套类统计分母。
 
-单一事实源：买入日期写在 data/_holdings.json 每条的 `buy_date`
+单一事实源：买入日期写在 data/holdings.json 每条的 `buy_date`
 （格式 YYYY-MM-DD，由写入方 _sync_remote_picks / 持仓编辑同步补写）。
 历史条目没有 buy_date 视为存量老仓（不误伤）。
 

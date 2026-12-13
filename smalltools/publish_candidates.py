@@ -6638,7 +6638,7 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
             from screen import hold_age as HA 
         except ImportError:
             HA = None
-        _hp = os.path.join(os.path.dirname(HERE), "data", "_holdings.json")
+        _hp = os.path.join(os.path.dirname(HERE), "data", "holdings.json")
         hold = _j.load(open(_hp, encoding="utf-8")) if os.path.exists(_hp) else []
         for h in hold:
             # 2026-11-11：今天刚买的票不进「做T/解套」段的解套行

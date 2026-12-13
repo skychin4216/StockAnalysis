@@ -177,7 +177,7 @@ def _hold_codes():
     """已持仓代码（用户：锁仓个股不加短T规则）。"""
     out = set()
     try:
-        arr = json.load(open(os.path.join(ROOT, "data", "_holdings.json"), encoding="utf-8"))
+        arr = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
         for h in (arr if isinstance(arr, list) else []):
             c6 = str(h.get("code") or "")[-6:]
             if c6:
@@ -245,7 +245,7 @@ def pick_section():
         print("[useful_cols] 回落旧 13 列表:", _e)
     header = list(FALLBACK_PICK_HEADER)
     acc = {}
-    hp = os.path.join(ROOT, "data", "_holdings.json")
+    hp = os.path.join(ROOT, "data", "holdings.json")
     try:
         for h in json.load(open(hp, encoding="utf-8")):
             if isinstance(h, dict):
@@ -287,7 +287,7 @@ def monitor_section():
     if not rows:
         hdr = ["账户", "名称", "代码", "数量", "成本", "板块", "状态"]
         try:
-            holds = json.load(open(os.path.join(ROOT, "data", "_holdings.json"), encoding="utf-8"))
+            holds = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
             try:
                 from util import account_labels as al 
             except ImportError:
@@ -378,7 +378,7 @@ def tplan_section():
     # name 字段，原来直接 `or str(secid)[-6:]` 把代码当名称。先用实仓 _holdings.json 补名称。
     name_map = {}
     try:
-        holds = json.load(open(os.path.join(ROOT, "data", "_holdings.json"), encoding="utf-8"))
+        holds = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
         for h in holds:
             if isinstance(h, dict):
                 c6 = str(h.get("code") or "")[-6:]
@@ -419,7 +419,7 @@ def tplan_section():
 def accounts_section():
     """账户全景：APK 上行的账户清单 + PC 本地新增账户，供 APK 表格核对。"""
     acc_path = os.path.join(ROOT, "data", "holdings_accounts.json")
-    hold_path = os.path.join(ROOT, "data", "_holdings.json")
+    hold_path = os.path.join(ROOT, "data", "holdings.json")
     try:
         with open(acc_path, encoding="utf-8") as f:
             groups = json.load(f).get("accounts") or {}

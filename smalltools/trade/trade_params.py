@@ -11,7 +11,7 @@
   - 参数补全：对应 APK `TradeTechExtras`（MACD/RSI6/WR10/BOLL下轨/风控、
     MA20/MA60/周线MACD/筹码峰/量比/成交额）。
 
-数据源：持仓 data/_holdings.json；K线 data/kline_store.json（_kline_store）；
+数据源：持仓 data/holdings.json；K线 data/kline_store.json（_kline_store）；
         做T计划 data/t_plans/<date>.json（PC _t_range 产出，优先于本地推算）。
 
 用法：
@@ -37,12 +37,12 @@ if not getattr(sys, 'frozen', False):
 from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
 # 2026-12-12：冻结 exe 的 __file__ 在 _internal 下，ROOT 会错指 _internal，
-# 导致 data/_holdings.json 读不到（exe 持仓页 0 行）。用 bootstrap 的真实仓库根覆盖。
+# 导致 data/holdings.json 读不到（exe 持仓页 0 行）。用 bootstrap 的真实仓库根覆盖。
 ROOT = _bootstrap.repo_root()
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 
 

@@ -180,7 +180,7 @@ class DipTab(QWidget):
     def _holdings_codes(self):
         try:
             import json
-            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "_holdings.json"))
+            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "holdings.json"))
             if os.path.exists(p):
                 with open(p, encoding="utf-8") as f:
                     d = json.load(f)

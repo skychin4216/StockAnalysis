@@ -135,9 +135,9 @@ def action_unwind():
         if SMALL not in sys.path:
             sys.path.insert(0, SMALL)
         from unwind.unwind import unwind as _unwind # noqa: E402
-        hpath = os.path.join(ROOT, "data", "_holdings.json")
+        hpath = os.path.join(ROOT, "data", "holdings.json")
         if not os.path.exists(hpath):
-            return False, "未找到 data/_holdings.json（无持仓数据）"
+            return False, "未找到 data/holdings.json（无持仓数据）"
         raw = json.load(open(hpath, encoding="utf-8"))
         holdings = raw if isinstance(raw, list) else list(raw.values())
         lines = []

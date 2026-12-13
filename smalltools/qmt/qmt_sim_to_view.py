@@ -4,7 +4,7 @@
 用户口径：QMT 走真实资金账号 910900002205，模拟单带 BS|/SS| 前缀，
 deal_callback 持久写 data/qmt_bridge/sim_positions.json；本脚本把它桥接到
 data/_qmt_live_positions.json（qmt_live 独立事实源）→ merge_into_view() 合并进
-data/_holdings.json + holdings_accounts.json，PC 端「QMT实盘·银泰证券」账户即可看到。
+data/holdings.json + holdings_accounts.json，PC 端「QMT实盘·银泰证券」账户即可看到。
 
 用法：
   python smalltools/qmt/qmt_sim_to_view.py            # 桥接 + 合并 + 推 APK

@@ -115,6 +115,7 @@ data/kline_store.json
 
 # 用户实仓（敏感信息）
 data/_holdings.json
+data/holdings.json
 
 # 会话批量导出 / 日志归档 / 临时探针
 会话批量导出-*/

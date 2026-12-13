@@ -93,7 +93,7 @@ def _infer_period(h):
 
 
 def _load_full_holdings():
-    """读 data/_holdings.json 完整数组（含 apk精选 / quant_auto 等全部账号）。"""
+    """读 data/holdings.json 完整数组（含 apk精选 / quant_auto 等全部账号）。"""
     p = HOLDINGS_JSON
     try:
         return json.load(open(p, encoding="utf-8"))
@@ -113,7 +113,7 @@ def _write_full_holdings(arr):
 def hm_load_holdings(ctx, node, inputs):
     """统一载入持仓：行情/业绩/MACD/去重状态一次性拉齐，供后续各闸消费。
 
-    PC 端数据源 = data/_holdings.json（与统计页、APK 云同步同源）。
+    PC 端数据源 = data/holdings.json（与统计页、APK 云同步同源）。
     APK 端由 NodeRegistry 覆盖本节点为 Room realPositionDao 读取。
     """
     asof = ctx.asof or datetime.date.today().strftime("%Y-%m-%d")

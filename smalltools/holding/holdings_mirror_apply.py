@@ -5,7 +5,7 @@
 `holdings_sync.py --apply` 是**手动全量命令**：会备份、会 `fill_kline()` 解析 240MB
 kline_store、会按裸码去重丢账户分布、且镜像空持仓时直接拒绝写盘。它没有自动调用点，
 结果就是：用户在 APK 清空 ID1/ID2 后，COS 镜像明明已是新包，PC 的
-`data/_holdings.json` 却还停留在几天前 → 做T/复盘/工作台全部按旧持仓出建议。
+`data/holdings.json` 却还停留在几天前 → 做T/复盘/工作台全部按旧持仓出建议。
 
 本模块只做「重建两个 JSON」，不补拉 K 线、不打印大段报告，守护每轮拉到新包才调一次。
 
@@ -87,7 +87,7 @@ def _cur_map(cur):
 
 
 def apply(mirror=None, log=print):
-    """把最新手机镜像重建为 `data/_holdings.json` + `data/holdings_accounts.json`。
+    """把最新手机镜像重建为 `data/holdings.json` + `data/holdings_accounts.json`。
 
     返回 `(n_positions, msg)`；任何异常都不抛出（守护路径绝不阻塞推送）。
     """

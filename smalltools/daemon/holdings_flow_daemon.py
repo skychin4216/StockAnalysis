@@ -2,7 +2,7 @@
 """持仓 + 板块资金流联合监控守护（2026-09-17 用户需求）。
 
 设计口径：
-  - 持仓清单 = data/_holdings.json（用户维护，每只票带阈值表）
+  - 持仓清单 = data/holdings.json（用户维护，每只票带阈值表）
   - 板块资金流 = 复用 _sector_fundflow.fetch_board_flow()
   - 节奏 = 1 小时一次（与 _market_scan 对齐）
   - 触发即推 1 条；非触发静默
@@ -52,7 +52,7 @@ from sector import sector_fundflow as sff # noqa: E402
 from push import push_channel # noqa: E402
 
 # 数据资产
-HOLDINGS_JSON = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS_JSON = os.path.join(ROOT, "data", "holdings.json")
 STATE_FILE = os.path.join(HERE, "_records", "_holdings_flow_state.json")
 LAST_REPORT = os.path.join(HERE, "_records", "_holdings_flow_last.json")
 EVENT_LIBRARY = os.path.normpath(os.path.join(
@@ -92,7 +92,7 @@ PX = {"http": None, "https": None}
 
 # ── 持仓清单加载 ─────────────────────────────────────────────────────
 def load_holdings():
-    """读 data/_holdings.json，**只保留 qty>0 的真实持仓**。失败返回 []。
+    """读 data/holdings.json，**只保留 qty>0 的真实持仓**。失败返回 []。
 
     2026-09-25 踩坑：文件里存在 qty=0 的**僵尸条目**（隆平高科/海南橡胶，
     09-16 记的观察名单，数量一直没填），却被当成持仓参与板块资金流监控与推送
@@ -1015,7 +1015,7 @@ def run_once(force_push=False, dry=False):
     # 2026-12-07：每轮从 QMT 策略导出的 positions_export 同步 qmt_live 事实源
     # （xtquant 直连在无 miniqmt 环境不可用，但 WBO 策略能导出真实持仓），
     # 有变化才合并进 PC 持仓视图并推 APK；这样「银泰证券」账户自动进入后续
-    # 做T/解套/阈值监控（下游统一读 data/_holdings.json）。失败不阻塞。
+    # 做T/解套/阈值监控（下游统一读 data/holdings.json）。失败不阻塞。
     try:
         from qmt import qmt_live as _QL
         _sync = _QL.sync_from_export()

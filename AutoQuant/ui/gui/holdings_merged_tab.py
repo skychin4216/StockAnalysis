@@ -41,7 +41,7 @@ class PositionEditDialog(QDialog):
     """编辑持仓（逐字段，镜像 APK ✏编辑持仓 表单）。
 
     APK 口径（QuantFragmentBase.showEditRealPositionForm）：代码 / 名称（代码↔名称自动补全）/
-    数量 / 均价 / 板块 / 备注 / 核心仓。PC 端写 data/_holdings.json（账户概览与 smalltools 的真实源），
+    数量 / 均价 / 板块 / 备注 / 核心仓。PC 端写 data/holdings.json（账户概览与 smalltools 的真实源），
     不再靠「编辑 holdings.csv」间接改。
     """
 
@@ -382,7 +382,7 @@ class AccountOverviewTab(QWidget):
           · `_t_range.batch` 跳过（不出做T计划）；
           · 自动买卖/削仓跳过；
           · 页面上显示 🔒 标记。
-        落 `data/_holdings.json` 的 `locked`（同时写 `core` 兼容旧字段）。
+        落 `data/holdings.json` 的 `locked`（同时写 `core` 兼容旧字段）。
         """
         import json
         code = self._selected_code()

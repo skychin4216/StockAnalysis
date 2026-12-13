@@ -701,8 +701,8 @@ def list_plans(date=None):
 
 def holdings_paths():
     """实仓文件候选路径（本仓库优先，另兼容 StockAnalysis 工作副本）。"""
-    cands = [os.path.join(REPO_ROOT, "data", "_holdings.json"),
-             r"E:\Android\StockAnalysis\data\_holdings.json"]
+    cands = [os.path.join(REPO_ROOT, "data", "holdings.json"),
+             r"E:\Android\StockAnalysis\data\holdings.json"]
     return [p for p in cands if os.path.exists(p)]
 
 
@@ -773,7 +773,7 @@ def main():
     ap.add_argument("--plan", action="store_true", help="列出已落盘计划")
     ap.add_argument("--batch", action="store_true", help="对全部持仓批量出次日计划")
     ap.add_argument("--codes", default="", help="逗号分隔代码，配合 --batch")
-    ap.add_argument("--holdings", default="", help="实仓 json 路径（默认 data/_holdings.json）")
+    ap.add_argument("--holdings", default="", help="实仓 json 路径（默认 data/holdings.json）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 

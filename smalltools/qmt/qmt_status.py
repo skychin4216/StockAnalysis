@@ -161,7 +161,7 @@ def positions_detail():
         qty = int(p.get('qty') or 0)
         if not c or qty <= 0:
             continue
-        rows[c] = {'code': c, 'source': 'QMT账户', 'qty': qty,
+        rows[c] = {'code': c, 'source': '真实(QMT)', 'real': True, 'qty': qty,
                    'can_use': int(p.get('can_use') if p.get('can_use') is not None else qty),
                    'avg': float(p.get('avg') or 0)}
     sim = (_jload(os.path.join(BR, 'sim_positions.json'), {}).get('positions') or {})
@@ -170,21 +170,21 @@ def positions_detail():
         qty = int((h or {}).get('qty') or 0)
         if not cc or qty <= 0 or cc in rows:
             continue
-        rows[cc] = {'code': cc, 'source': '模拟台账', 'qty': qty, 'can_use': qty,
+        rows[cc] = {'code': cc, 'source': '模拟台账', 'real': False, 'qty': qty, 'can_use': qty,
                     'avg': float((h or {}).get('cost') or 0)}
 
-    # 2026-12-13：第三路 = PC 持仓台账（data/_holdings.json，qmt_live/main 账户）。
+    # 2026-12-13：第三路 = PC 持仓台账（data/holdings.json，qmt_live/main 账户）。
     # 起因：QMT 策略绑的是**模拟账号 910900002205**，它的 positions_export 里只有 1 只
     # （拓维信息），网友在 UI「QMT 持仓」里只看到这一只，误以为丢仓；实际 588170/神州数码/
     # 梦网科技 都在 PC 台账里。这里把台账并进来并用 source 标注来源，避免"看不见"。
-    for h in (_jload(os.path.join(ROOT, 'data', '_holdings.json'), {}) or []):
+    for h in (_jload(os.path.join(ROOT, 'data', 'holdings.json'), {}) or []):
         if not isinstance(h, dict):
             continue
         cc = _norm_code(h.get('code'))
         qty = int(h.get('qty') or h.get('shares') or 0)
         if not cc or qty <= 0 or cc in rows:
             continue
-        rows[cc] = {'code': cc, 'source': 'PC台账', 'qty': qty, 'can_use': qty,
+        rows[cc] = {'code': cc, 'source': 'PC台账(未成交)', 'real': False, 'qty': qty, 'can_use': qty,
                     'avg': float(h.get('cost') or 0), 'account': str(h.get('account') or '')}
 
     codes = list(rows)
@@ -219,11 +219,104 @@ def positions_detail():
     return out
 
 
+def positions_patrol(positions=None):
+    """持仓归因巡诊（2026-12-13 用户口径）：每只持仓回答四件事——
+
+      ① 具体到分钟时间点买入（QMT 委托 orders.json；没有则回落选股台账时刻）
+      ② 现在盈亏多少（现价来自 positions_detail 的实时价）
+      ③ 什么周期选股/什么信号满足的买入（pick_round_ledger → period/source）
+      ④ 持有几天
+
+    数据源优先级：QMT 委托（真实报单） > 选股轮台账（信号时刻） > 无记录。
+    """
+    pos = positions if positions is not None else positions_detail()
+    # ① 真实成交优先（deals_export.json，2026-12-13 新增；QMT 策略需更新后才有）
+    buys = {}
+    for d in (_jload(os.path.join(BR, 'deals_export.json'), {}).get('deals') or []):
+        if str(d.get('side') or 'buy').lower() not in ('buy', 'b'):
+            continue
+        c = _norm_code(d.get('code'))
+        if not c:
+            continue
+        rec = {'time': str(d.get('time') or ''), 'price': float(d.get('price') or 0),
+               'qty': int(d.get('qty') or 0), 'tag': 'QMT成交', 'reason': ''}
+        old = buys.get(c)
+        if old is None or (rec['time'] and rec['time'] < old['time']):
+            buys[c] = rec
+    # ② 没有成交导出时回落买入委托（orders.json）
+    for o in ([] if buys else (_jload(os.path.join(BR, 'orders.json'), {}).get('orders') or [])):
+        if str(o.get('side') or 'buy').lower() not in ('buy', 'b'):
+            continue
+        c = _norm_code(o.get('qmt_code') or o.get('code'))
+        if not c:
+            continue
+        rec = {'time': str(o.get('ts') or ''), 'price': float(o.get('price') or 0),
+               'qty': int(o.get('qty') or 0), 'tag': str(o.get('tag') or ''),
+               'reason': str(o.get('reason') or '')}
+        old = buys.get(c)
+        if old is None or (rec['time'] and rec['time'] < old['time']):
+            buys[c] = rec
+    # ③ 选股时刻/周期（挑每只票最近一次入选）
+    picks = {}
+    lp = os.path.join(ROOT, 'data', 'selection_records', 'engine_live', 'pick_round_ledger.jsonl')
+    try:
+        with io.open(lp, encoding='utf-8') as f:
+            for ln in f:
+                try:
+                    d = json.loads(ln)
+                except Exception:  # noqa: BLE001
+                    continue
+                for p in (d.get('picks') or []):
+                    c = _norm_code(p.get('code'))
+                    if not c:
+                        continue
+                    rec = {'picked_at': str(p.get('picked_at') or d.get('ts') or ''),
+                           'period': str(p.get('period') or ''), 'source': str(p.get('source') or ''),
+                           'price': float(p.get('price') or 0)}
+                    old = picks.get(c)
+                    if old is None or rec['picked_at'] > old['picked_at']:
+                        picks[c] = rec
+    except Exception:  # noqa: BLE001
+        pass
+
+    today = time.strftime('%Y-%m-%d')
+    rows = []
+    for p in pos:
+        c = p['code']
+        b = buys.get(c) or {}
+        k = picks.get(c) or {}
+        buy_price = float(b.get('price') or 0) or p.get('avg') or 0
+        px = float(p.get('price') or 0) or buy_price
+        buy_time = b.get('time') or k.get('picked_at') or ''
+        hold_days = None
+        if buy_time:
+            try:
+                d0 = datetime.datetime.strptime(buy_time[:10], '%Y-%m-%d').date()
+                hold_days = max(0, (datetime.date.today() - d0).days)
+            except Exception:  # noqa: BLE001
+                pass
+        pnl_pct = ((px / buy_price - 1) * 100) if buy_price > 0 else 0.0
+        src_kind = ('真实' if str(p.get('source', '')).startswith('真实')
+                    else ('模拟信号' if '模拟' in str(p.get('source', '')) else '台账'))
+        rows.append({
+            'code': c, 'name': p.get('name') or c,
+            'source': p.get('source') or '-', 'kind': src_kind,
+            'qty': p.get('qty'), 'buy_time': buy_time or '—',
+            'buy_price': round(buy_price, 3), 'price': round(px, 3),
+            'pnl_pct': round(pnl_pct, 2), 'hold_days': hold_days,
+            'period': k.get('period') or '—', 'pick_source': k.get('source') or '—',
+            'order_tag': b.get('tag') or '—', 'order_reason': b.get('reason') or '',
+            'has_order': bool(b),
+        })
+    rows.sort(key=lambda r: (r['kind'] != '真实', -abs(r['pnl_pct'])))
+    return rows
+
+
 def _positions_meta(rows):
     """持仓来源/新鲜度（2026-12-13）：解释「为什么只看到一只」。
 
     QMT 策略绑的是模拟账号（默认 910900002205），positions_export.json 里常有
-    真实账号之外的极少持仓；PC 台账（data/_holdings.json）又是另一份。两者混在一张
+    真实账号之外的极少持仓；PC 台账（data/holdings.json）又是另一份。两者混在一张
     表里必须标清楚：账号、快照时间、各来源条数。
     """
     doc = _jload(os.path.join(BR, 'positions_export.json'), {})
@@ -447,6 +540,7 @@ def collect():
     try:
         out['positions'] = positions_detail()
         out['positions_meta'] = _positions_meta(out['positions'])
+        out['pos_patrol'] = positions_patrol(out['positions'])
     except Exception as e:  # noqa: BLE001
         out['positions'] = []
         out['positions_error'] = str(e)

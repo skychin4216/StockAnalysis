@@ -38,7 +38,7 @@ from market.rt_quote import _norm, rt_quote  # noqa: E402
 DATA = os.path.join(ROOT, "data")
 LEDGER_DIR = os.path.join(DATA, "_auction")
 GAP_BT_JSON = os.path.join(DATA, "stats", "_auction_gap_bt.json")
-HOLDINGS = os.path.join(DATA, "_holdings.json")
+HOLDINGS = os.path.join(DATA, "holdings.json")
 
 MINUTE_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=%s"
 UA = {"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"}
@@ -337,7 +337,7 @@ def render(rows):
 
 def main():
     ap = argparse.ArgumentParser(description="集合竞价 L1 因子（gap + 竞价量比）")
-    ap.add_argument("--codes", default="", help="逗号分隔；默认取 data/_holdings.json")
+    ap.add_argument("--codes", default="", help="逗号分隔；默认取 data/holdings.json")
     ap.add_argument("--live", action="store_true", help="实时算 gap/竞价量比")
     ap.add_argument("--bt", action="store_true", help="全池 gap 分桶前向收益（历史可回测）")
     ap.add_argument("--probe", action="store_true", help="原始字段全量 dump（09:15-09:25 跑）")
