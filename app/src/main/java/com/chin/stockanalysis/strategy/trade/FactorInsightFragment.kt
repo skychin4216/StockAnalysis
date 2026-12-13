@@ -244,9 +244,9 @@ private data class FactorPack(
                     uniCache = cached
                     uniCacheAt = System.currentTimeMillis()
                     renderUniverse(cached)
-                    // 明确标注这是缓存 + 正在刷新，避免用户把"昨天的收盘价"当成算错
-                    statusTv.text = "缓存 " + uniCacheDate.ifBlank { "上次" } + "·后台刷新中… ｜ " + statusTv.text
-                    scanUniverse(quiet = true)
+                    // 2026-12-13 用户口径：**有上次结果就只显示，不再后台重扫**，
+                    // 只有用力下拉（swipeWrap 的 onRefresh）才重算。
+                    statusTv.text = "缓存 " + uniCacheDate.ifBlank { "上次" } + "（用力下拉重算）｜ " + statusTv.text
                 } else {
                     scanUniverse()
                 }
