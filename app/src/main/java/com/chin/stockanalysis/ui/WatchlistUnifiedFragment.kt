@@ -195,15 +195,26 @@ class WatchlistUnifiedFragment : Fragment() {
                     viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                         val r = com.chin.stockanalysis.util.StockSearchResolver.resolve(qq, requireContext())
                         if (r != null) {
+                            // 2026-12-14：解析成功后补一次实时价 —— 池外票（如 000521 不在 PC 860 只里）
+                            // 否则只有代码没有行情，看起来像「没搜到」。
+                            val rt = runCatching {
+                                com.chin.stockanalysis.stock.data.StockDataFacade
+                                    .getInstance(requireContext()).getRealtimeQuote(r.code)
+                            }.getOrNull()
                             withContext(Dispatchers.Main) {
                                 // 2026-11-26 P1修：旧搜索结果晚返回时不得污染共享列表
                                 if (filterQuery != q) return@withContext
                                 val idx = manualAddedStocks.indexOfFirst { bareOf(it.code) == bareOf(r.code) }
+                                val name = rt?.name?.takeIf { it.isNotBlank() } ?: r.name
+                                val price = rt?.price ?: 0.0
+                                val chg = rt?.changePercent ?: 0.0
                                 if (idx >= 0) {
-                                    manualAddedStocks[idx] = manualAddedStocks[idx].copy(name = r.name)
+                                    manualAddedStocks[idx] = manualAddedStocks[idx]
+                                        .copy(name = name, price = price, changePct = chg)
                                 } else {
                                     manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
-                                        code = r.code, name = r.name, source = "search_live"))
+                                        code = r.code, name = name, price = price,
+                                        changePct = chg, source = "search_live"))
                                 }
                                 if (filterQuery == q) renderList()
                             }
