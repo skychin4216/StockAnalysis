@@ -37,6 +37,7 @@ import datetime as dt
 import json
 import math
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.path.join(ROOT, "data")
@@ -390,6 +391,9 @@ def upload(log=print) -> bool:
         log("  康波数据不存在（先跑一次不带 --upload）")
         return False
     try:
+        _tools = os.path.join(ROOT, "smalltools")
+        if _tools not in sys.path:
+            sys.path.insert(0, _tools)
         from cloud.cos_utils import load_cloud_config, request, configured
     except Exception as e:  # noqa: BLE001
         log("  cos_utils 不可用: %s" % e)
