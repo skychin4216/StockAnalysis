@@ -146,7 +146,8 @@ class EtfHoldingsFragment : Fragment() {
             }
         }
         installSelfHeal()
-        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { reload() })
+        // 2026-12-13：统一走公共 attachLazyRefresh（开屏读内置 assets 秒出，下拉才重读）
+        return QuantUiKit.attachLazyRefresh(requireContext(), rootScroll, onRefresh = { reload() })
     }
 
     /** 自愈：若整页高度被宿主容器压塌（<200px），强制容器 MATCH_PARENT 并重排。 */
@@ -611,11 +612,8 @@ class EtfHoldingsFragment : Fragment() {
     }
 
     private fun isMainBoard(code: String): Boolean {
-        val bare = if (code.length >= 6) code.takeLast(6) else code
-        return when (bare.take(3)) {
-            "600", "601", "603", "605", "000", "001", "002", "003" -> true
-            else -> false
-        }
+        // 2026-12-13：统一走 BoardUtils
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /** 非 A 股代码的市场标签（ETF 成分里会混进港美股，取不到 A 股实时价）。 */

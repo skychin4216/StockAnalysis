@@ -430,8 +430,8 @@ class TrendChartTabFragment : Fragment() {
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
         // 2026-12-13 用户口径：不要提示「下拉已停用」。下拉=重新扫描（与上方按钮等价），
-        // 页面先显示上次扫描结果，用户主动下拉才重跑。
-        val swipe = QuantUiKit.swipeWrap(requireContext(), hsv, onRefresh = {
+        // 页面先显示上次扫描结果，用户主动下拉才重跑。统一走公共 attachLazyRefresh。
+        val swipe = QuantUiKit.attachLazyRefresh(requireContext(), hsv, onRefresh = {
             scanPoolsAndUpdateTrends()
         })
         // 2026-11-25：表头固定在 swipe 上方，永远可见（用户不用下拉找标题）

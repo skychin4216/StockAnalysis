@@ -386,7 +386,8 @@ class DragonHeadDipStrategy(
 
     /** 是否主板：sh60xxxx / sz00xxxx */
     private fun isMainBoard(code: String): Boolean {
-        return code.startsWith("sh60") || code.startsWith("sz00")
+        // 2026-12-13：统一走 BoardUtils（旧写法 sh60/sz00 对裸码与 sz2xx B 股口径不一致）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /** 是否科创/创业板：sh68xxxx / sz30xxxx */

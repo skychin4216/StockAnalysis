@@ -83,8 +83,13 @@ def limit_thr(code: str) -> float:
 
 
 def is_main_board(code: str) -> bool:
-    c = code.lower()
-    return not (c.startswith(("sz300", "sz301", "sh688", "sh689", "bj")))
+    """薄包装：口径单一事实源 = `util.stock_filter.is_main_board`（2026-12-13 统一）。
+
+    旧实现是 `not code.startswith(('sz300','sz301','sh688','sh689','bj'))`，
+    传裸六位码（300750/301xxx）时前缀匹配不到 → 创业板票被当主板放行。
+    """
+    from util.stock_filter import is_main_board as _f
+    return _f(code)
 
 
 def _roll_prior_max(M: np.ndarray, win: int) -> np.ndarray:

@@ -886,11 +886,16 @@ class MainBoardFilterNode : BaseNode<Any, StockPool>("main_board_filter", "主�
 
         /**
          * 判断股票代码是否为主板股票
-         * @param code 股票代码（如 sh600519）
+         * @param code 股票代码（如 sh600519 / 600519）
          * @return true 表示是主板股票（保留），false 表示需要排除
+         *
+         * 2026-12-13：主口径统一到 `util/BoardUtils.isMainBoard`（裸码 300/301 也排除），
+         * 这里只额外保留「ETF/LOF 前缀」这一层（选股池里会混进 51/56/15/16 开头的基金）。
          */
         fun isMainBoardStock(code: String): Boolean {
-            return EXCLUDED_PREFIXES.none { prefix -> code.startsWith(prefix) }
+            val c = code.trim().lowercase()
+            if (EXCLUDED_PREFIXES.any { c.startsWith(it) }) return false
+            return com.chin.stockanalysis.util.BoardUtils.isMainBoard(c)
         }
     }
 

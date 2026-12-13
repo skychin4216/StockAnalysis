@@ -34,17 +34,17 @@ def _prep(snaps):
     return h, l, c
 
 
-def shapes(snaps, scheme='B'):
-    """形态集合。
+def shapes(snaps, scheme='A'):
+    """形态集合（2026-12-13 用户要求：删掉缠论 A 档，原 B/C 改名为 A/B）。
 
-    · **B（默认）** = fractal5：5 根底分型确认（允许滞后 0~2 根）—— 唯一正期望档
-      （2026-12-13 回测 126 笔 50.0%/+0.69%/PF1.46/兑现75.4%）
-    · C = zigzag 5%：只有 1 笔样本，保留但默认不用
-    · A = chan3（缠论三笔）**已于 2026-12-13 删除**：61 笔 36.1%/-0.60% 负期望；
-      scheme='A' 现在按 B 处理，防止旧配置静默走回负期望路径。
+    · **A（默认）** = fractal5：5 根底分型确认（允许滞后 0~2 根）—— 原 B 档，
+      2026-12-13 回测 126 笔 50.0%/+0.69%/PF1.46/兑现 75.4%，唯一正期望档
+    · **B** = zigzag 5%：原 C 档，样本少（1 笔），保留但默认不用
+    · 缠论三笔（chan3）**已删除**：61 笔 36.1%/-0.60% 负期望；
+      传旧别名 'C' 按 B 处理，防止旧配置静默走回旧映射。
     """
     h, l, c = _prep(snaps)
-    if scheme == 'C':
+    if scheme == 'B' or scheme == 'C':
         return zigzag(h, l, 5.0)
     return fractal5(h, l)
 
@@ -67,8 +67,8 @@ def dyn_threshold(snaps, tr, i):
     return vals[int(len(vals) * 0.7)] if vals else None
 
 
-def is_buy(snaps, i=None, scheme='B', require_turn=True, down_mode='off', slope=False):
-    """主战场买：波谷形态 + BB/OBV谷拐上（+可选连跌/斜率约束）。"""
+def is_buy(snaps, i=None, scheme='A', require_turn=True, down_mode='off', slope=False):
+    """主战场买：波谷形态 + BB/OBV谷拐上（+可选连跌/斜率约束）。scheme A=分形5（默认）/B=ZigZag。"""
     if not snaps:
         return False
     i = len(snaps) - 1 if i is None else i
@@ -115,18 +115,15 @@ def is_sell(snaps, i=None, scheme='A', require_turn=True):
 
 
 def mark(snaps, i=None):
-    """APK 精选卡片特殊标记。"""
+    """APK 精选卡片特殊标记（2026-12-13：A=分形突破 / B=ZigZag陡拐，缠论档已删）。"""
     i = len(snaps) - 1 if i is None else i
-    b_c = is_buy(snaps, i, 'C', down_mode='dyn70', slope=True)
-    b_b = is_buy(snaps, i, 'B')
+    b_zig = is_buy(snaps, i, 'B', down_mode='dyn70', slope=True)
     b_a = is_buy(snaps, i, 'A')
     s_any = is_sell(snaps, i, 'A')
     if s_any:
         return {'flag': '🔻主战场卖', 'scheme': 'A', 'color': '#26C6DA'}
-    if b_c:
-        return {'flag': '⚡C·ZigZag陡拐', 'scheme': 'C', 'color': '#FF5252'}
-    if b_b:
-        return {'flag': '📈B·分形突破', 'scheme': 'B', 'color': '#FFB74D'}
+    if b_zig:
+        return {'flag': '⚡B·ZigZag陡拐', 'scheme': 'B', 'color': '#FF5252'}
     if b_a:
-        return {'flag': '▲A·缠论谷拐', 'scheme': 'A', 'color': '#4DD0E1'}
+        return {'flag': '📈A·分形突破', 'scheme': 'A', 'color': '#FFB74D'}
     return {'flag': '', 'scheme': '', 'color': '#90A4AE'}

@@ -12,6 +12,33 @@
 from __future__ import print_function
 
 
+def is_main_board(code):
+    """主板判定（**全仓唯一来源**；与 APK `util/BoardUtils.isMainBoard` 同式）。
+
+    2026-12-13 用户口径：「创业板 300 / 301 开头的票我不能买」。
+    此前多处私有实现写成 `not code.startswith(('sz300','sz301','sh688','bj'))`，
+    传**裸六位码**（300750）时前缀匹配不到 → 直接被当主板放行。这里统一先归一化再判：
+
+      主板 = 排除 创业板(300/301)、科创板(688/689)、北交所(bj 前缀 或 43/83/87/92 开头)
+             B 股(sh900 / sz200)、指数(sh000 / sz399)
+      入参兼容 sz300750 / sh688981 / 300750 三种写法
+    """
+    c = str(code or "").strip().lower()
+    if not c:
+        return False
+    if c.startswith("bj"):
+        return False
+    # 带前缀的指数 / B 股先剔掉（裸码 000001 是平安银行，不能误杀）
+    if c.startswith(("sh000", "sz399", "sh900", "sz200")):
+        return False
+    bare = c[-6:] if len(c) >= 6 else c
+    if len(bare) < 6:
+        return True
+    return not (bare.startswith("300") or bare.startswith("301") or bare.startswith("688")
+                or bare.startswith("43") or bare.startswith("83")
+                or bare.startswith("87") or bare.startswith("92"))
+
+
 def is_st_name(name):
     nm = str(name or "").upper()
     if not nm:

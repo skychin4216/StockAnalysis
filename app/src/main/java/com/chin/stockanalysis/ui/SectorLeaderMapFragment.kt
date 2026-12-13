@@ -197,7 +197,8 @@ class SectorLeaderMapFragment : Fragment() {
         sv.addView(column, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
-        val swipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = {
+        // 2026-12-13：统一走公共 attachLazyRefresh（开屏盘缓存秒出，下拉=重拉板块行情）
+        val swipe = QuantUiKit.attachLazyRefresh(requireContext(), sv, onRefresh = {
             lifecycleScope.launch {
                 val s = withContext(Dispatchers.IO) {
                     EastMoneyHotSectorSource().fetchSectorsByTypeDirect(2, MAX_SECTORS)
@@ -435,8 +436,8 @@ class SectorLeaderMapFragment : Fragment() {
 
     /** 主板口径（与因子页/雷达各页一致）：排除创业板 sz300/sz301、科创板 sh688、北交所 bj。 */
     private fun isMainBoard(code: String): Boolean {
-        val c = code.trim().lowercase()
-        return !(c.startsWith("sz300") || c.startsWith("sz301") || c.startsWith("sh688") || c.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     private fun tableHead(): LinearLayout {

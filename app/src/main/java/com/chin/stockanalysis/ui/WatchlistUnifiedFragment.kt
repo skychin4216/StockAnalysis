@@ -212,7 +212,8 @@ class WatchlistUnifiedFragment : Fragment() {
         wrap.addView(rb.root, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        val listSwipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { loadData() })
+        // 2026-12-13：统一走公共 attachLazyRefresh（开屏 Room 查询秒出，下拉=重查）
+        val listSwipe = QuantUiKit.attachLazyRefresh(requireContext(), sv, onRefresh = { loadData() })
         wrap.addView(
             listSwipe,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)

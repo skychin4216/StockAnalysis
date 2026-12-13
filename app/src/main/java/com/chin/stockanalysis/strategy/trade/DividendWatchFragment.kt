@@ -66,7 +66,6 @@ class DividendWatchFragment : Fragment() {
     /** 数据来源：apk=本机扫描 / pc=PC 下发（dividend_watch.json）。状态行会标注。 */
     private var docSource = "apk"
     /** 自动扫描只触发一次，防止空数据 → 扫描 → 仍空 → 再扫描 的死循环。 */
-    private var autoScanTried = false
     private var onlyMain: Boolean
         get() = QuantWorkbenchState.mainBoardOnly
         set(v) { QuantWorkbenchState.mainBoardOnly = v }
@@ -131,8 +130,9 @@ class DividendWatchFragment : Fragment() {
             )
         )
         // 2026-11-09 用户需求③：高息页下拉刷新（本机扫描）
+        // 2026-12-13：统一走公共 attachLazyRefresh（与抄底/雷达/因子同一入口）
         root.addView(
-            com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.swipeWrap(ctx, rootScroll) { scanLocal() },
+            com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.attachLazyRefresh(ctx, rootScroll) { scanLocal() },
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
@@ -227,8 +227,8 @@ class DividendWatchFragment : Fragment() {
         doc = local
         docSource = "apk"
         renderContent()
-        if (!usable(local) && !autoScanTried) {
-            autoScanTried = true
+        // 2026-12-13：统一判据 —— 有可用 rows 就只显示（等下拉），没有才自动扫一次
+        if (!usable(local) && QuantUiKit.shouldAutoRefresh("dividend", false)) {
             scanLocal()
         }
     }
@@ -802,11 +802,8 @@ class DividendWatchFragment : Fragment() {
     private fun bare(code: String): String = if (code.length > 6) code.takeLast(6) else code
 
     private fun isMainBoard(code: String): Boolean {
-        val b = bare(code)
-        return when (b.take(3)) {
-            "600", "601", "603", "605", "000", "001", "002", "003" -> true
-            else -> false
-        }
+        // 2026-12-13：统一走 BoardUtils
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     private fun fmt(f: String, v: Double): String =

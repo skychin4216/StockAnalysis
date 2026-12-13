@@ -321,7 +321,8 @@ class StrategyFittingEngine(private val context: Context) {
         }
     } catch (_: Exception) { 0 }
 
-    private fun isMainBoard(code: String): Boolean = !(code.startsWith("sz300")||code.startsWith("sz301")||code.startsWith("sh688")||code.startsWith("bj"))
+    private fun isMainBoard(code: String): Boolean =
+        com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)   // 2026-12-13：统一走 BoardUtils
 
     private suspend fun filterByMainBoard(signals: List<StrategySignal>, onlyMainBoard: Boolean): Pair<List<StrategySignal>,List<FilteredStockInfo>> {
         if(!onlyMainBoard) return signals to emptyList()

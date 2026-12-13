@@ -83,7 +83,8 @@ class StrategyDataFeed(private val context: Context) {
     }
 
     private fun isMainBoard(code: String): Boolean =
-        !(code.startsWith("sz300") || code.startsWith("sz301") || code.startsWith("sh688") || code.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 
     /** 从 DB 快照获取并转换 */
     suspend fun prepareFromDb(
