@@ -232,6 +232,9 @@ def regroup_like_apk(rp: QTabWidget) -> dict:
     return items
 
 
+_DEBUG_KEEP = []      # 持有 QTimer 的强引用（PyQt 局部变量会被 GC，计时器随即失效）
+
+
 def _install_debug(panel, port):
     """进程内切页调试通道（仅 AQ_DEBUG_PORT 设置时启用，只监听 127.0.0.1）。"""
     q = queue.Queue()
@@ -301,6 +304,7 @@ def _install_debug(panel, port):
     t = QTimer()
     t.timeout.connect(_poll)
     t.start(50)
+    _DEBUG_KEEP.append(t)
 
 
 def goto_deep(root: QTabWidget, keyword: str) -> bool:
