@@ -3635,6 +3635,11 @@ def merge_arm_orders(arm_orders, cap=5, prefer=None, keep_base=True):
         o = dict(r["order"])
         o["arm"] = ",".join(r["arms"])
         o["arm_agree"] = len(r["arms"])
+        # 2026-12-13：臂标也写进入场 reason —— 回测按 pipeline 分桶只看 reason/scheme，
+        # 不写进去就会全部落「中线_其他」。
+        _rs = str(o.get("reason") or "")
+        if o["arm"] and "臂" not in _rs:
+            o["reason"] = "%s｜臂%s" % (_rs, o["arm"].replace(",", ""))
         out.append(o)
     return out
 

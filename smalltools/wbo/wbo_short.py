@@ -167,6 +167,12 @@ def four_index_gate(items, store, asof=None):
     return items
 
 
+def _schemes_allow():
+    """WBO_SCHEMES=A,B（默认全开）—— 用于「砍 A 档」A/B。"""
+    raw = (os.environ.get('WBO_SCHEMES') or 'A,B,C').replace(' ', '')
+    return {x.upper() for x in raw.split(',') if x}
+
+
 def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     """短线主战场扫描：从股池四页候选里挑近 lookback_days 日出现买点的票。
 
@@ -211,6 +217,8 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 mark = _mb_mark(snaps, i)
                 break
         if hit is None:
+            continue
+        if str(mark.get('scheme') or '').upper() not in _schemes_allow():
             continue
         # 2026-12-06：卖出信号冷却（硬否决默认 on）+ 连涨追高（默认只标注，见 _chase_mode）。
         # 用户口径「卖出信号不得反手买」；龙头直达路径只豁免追高、不豁免卖出信号。

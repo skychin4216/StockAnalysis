@@ -127,10 +127,14 @@ def _n_ambush_pool(ctx, node, inputs):
     sub = {k: v for k, v in store.items() if k in codes}
     # 2026-12-05 用户口径：只保留「共振>=3」的票（龙头豁免），保证选出来的票永远有共振买点
     if str(cfg.get('requireResonance', 'true')).lower() != 'false':
+        # 2026-12-13 用户口径：共振≥3 是**必要条件**，不设龙头豁免。
+        # 旧实现「近3日涨停 → 免共振」会把没共振的票放进埋伏池（如 000521 类），
+        # 与「有此才能进入下一层筛选」冲突。需要旧行为时显式 cfg leaderExempt=true。
+        _exempt = str(cfg.get('leaderExempt', 'false')).lower() == 'true'
         _kept, _drop = {}, 0
         for _c, _v in sub.items():
             _sn = (_v or {}).get('snaps') or []
-            if (reso_score(_sn, _c) >= 3) or _is_leader(_sn, _c):
+            if (reso_score(_sn, _c) >= 3) or (_exempt and _is_leader(_sn, _c)):
                 _kept[_c] = _v
             else:
                 _drop += 1
