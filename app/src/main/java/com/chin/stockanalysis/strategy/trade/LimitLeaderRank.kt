@@ -576,8 +576,7 @@ object LimitLeaderRank {
         code.removePrefix("sh").removePrefix("sz").removePrefix("bj")
 
     private fun isMainBoard(code: String): Boolean {
-        val c = code.lowercase()
-        return !(c.startsWith("sz300") || c.startsWith("sz301") ||
-            c.startsWith("sh688") || c.startsWith("sh689") || c.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 }

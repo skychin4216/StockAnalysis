@@ -547,11 +547,8 @@ class PhaseScreenNode(
 
     /** 主板判定：全码走 [MainBoardFilterNode] 前缀表，裸码按号段判（口径与 PC 一致）。 */
     private fun isMainBoard(code: String): Boolean {
-        val s = code.trim()
-        if (s.length > 6) return MainBoardFilterNode.isMainBoardStock(s)
-        return !(s.startsWith("300") || s.startsWith("301") ||
-                 s.startsWith("688") || s.startsWith("689") ||
-                 s.startsWith("8") || s.startsWith("4"))
+        // 2026-12-13：统一走节点主板闸（内部 = BoardUtils + ETF 前缀排除）
+        return MainBoardFilterNode.isMainBoardStock(code.trim())
     }
 
     private fun bareCode(code: String): String {

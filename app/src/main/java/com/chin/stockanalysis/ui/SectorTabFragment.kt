@@ -153,7 +153,8 @@ class SectorTabFragment : Fragment() {
             isVerticalScrollBarEnabled = false
             addView(listBox)
         }
-        val swipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { refreshFromCache() })
+        // 2026-12-13：统一走公共 attachLazyRefresh（开屏先用进程内静态缓存秒出，下拉=重新拉板块行情）
+        val swipe = QuantUiKit.attachLazyRefresh(requireContext(), sv, onRefresh = { refreshFromCache() })
         root.addView(swipe, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         // 2026-11-19：行业/概念页埋伏只扫「当前可见板块的成分股并集」（盘缓存+已展开加载）。
         ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, root, swipe) scope@ {

@@ -54,10 +54,13 @@ def _data_dir():
 
 
 def _is_main_board(code):
-    """与 APK isMainBoard 同口径：沪市 60x / 深市 00x·001·002·003，剔除双创与北交。"""
-    c = str(code or "")
-    b = c[-6:] if len(c) >= 6 else c
-    return b[:3] in ("600", "601", "603", "605", "000", "001", "002", "003")
+    """薄包装：口径单一事实源 = `util.stock_filter.is_main_board`（2026-12-13 统一）。
+
+    旧写法 `b[:3] in ('600',...)` 是白名单，裸码 300750 落在 "300" 会正确排除，
+    但 sh000001 这类指数、43/83/87/92 北交裸码会漏判；统一后由公共函数归一化。
+    """
+    from util.stock_filter import is_main_board as _f
+    return _f(code)
 
 
 class AmbushTab(QWidget):

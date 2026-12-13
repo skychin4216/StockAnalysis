@@ -9,22 +9,14 @@ import kotlin.math.sqrt
  * WBO 主战场核心判据 — PC _wave_main_battle.py / _wave_system_bt.py 的 Kotlin 镜像（2026-11-26）。
  * 单一事实源的本地实现：APK 用同一份算法，不依赖 PC 推送候选。
  *
- * 买 = 底分型(缠论3根/分形5根/ZigZag5%) + BB/OBV 谷拐上（近2日内）
+ * 买 = 底分型(分形5根 A 档 / ZigZag5% B 档) + BB/OBV 谷拐上（近2日内）
  * 卖 = 顶分型 + BB/OBV 峰拐下（近2日内）
+ *
+ * 2026-12-13 用户要求删掉缠论档并把原 B/C 改名为 A/B：chan3() 已移除。
  */
 object WboCore {
 
-    /** 缠论3根底/顶分型（确认滞后1根）。 */
-    fun chan3(h: List<Double>, l: List<Double>): Pair<Set<Int>, Set<Int>> {
-        val tr = mutableSetOf<Int>(); val pk = mutableSetOf<Int>()
-        for (i in 1 until l.size - 1) {
-            if (l[i] < l[i - 1] && l[i] <= l[i + 1]) tr.add(i)
-            if (h[i] > h[i - 1] && h[i] >= h[i + 1]) pk.add(i)
-        }
-        return tr to pk
-    }
-
-    /** Bill Williams 分形5根（确认滞后2根）。 */
+    /** Bill Williams 分形5根（确认滞后2根）—— A 档（默认）。 */
     fun fractal5(h: List<Double>, l: List<Double>): Pair<Set<Int>, Set<Int>> {
         val tr = mutableSetOf<Int>(); val pk = mutableSetOf<Int>()
         for (i in 2 until l.size - 2) {
@@ -91,14 +83,14 @@ object WboCore {
         return buy to sell
     }
 
-    /** 形态判定：scheme = A(缠论3) / B(分形5) / C(ZigZag5)。 */
+    /** 形态判定（2026-12-13 改名）：A=分形5（默认）/ B=ZigZag5；旧别名 C 按 B 处理。
+     *  缠论3根（chan3）已删除（负期望），不再参与任何分支。 */
     private fun shapes(bars: List<DailySnapshotEntity>, scheme: String): Pair<Set<Int>, Set<Int>> {
         val h = bars.map { if (it.high > 0) it.high.toDouble() else it.close.toDouble() }
         val l = bars.map { if (it.low > 0) it.low.toDouble() else it.close.toDouble() }
         return when (scheme) {
-            "B" -> fractal5(h, l)
-            "C" -> zigzag(h, l)
-            else -> chan3(h, l)
+            "B", "C" -> zigzag(h, l)
+            else -> fractal5(h, l)
         }
     }
 
@@ -120,12 +112,11 @@ object WboCore {
         return (maxOf(0, i-2)..i).any { sellTurn.contains(it) }
     }
 
-    /** 标记：C=ZigZag陡拐 / B=分形突破 / A=缠论谷拐。 */
+    /** 标记（2026-12-13 改名）：先判卖，再 B=ZigZag陡拐，最后 A=分形突破（与 PC mark() 同序）。 */
     fun mark(bars: List<DailySnapshotEntity>, i: Int = bars.size-1): String = when {
-        isBuy(bars, i, "C") -> "⚡C·ZigZag陡拐"
-        isBuy(bars, i, "B") -> "📈B·分形突破"
-        isBuy(bars, i, "A") -> "▲A·缠论谷拐"
         isSell(bars, i, "A") -> "🔻主战场卖"
+        isBuy(bars, i, "B") -> "⚡B·ZigZag陡拐"
+        isBuy(bars, i, "A") -> "📈A·分形突破"
         else -> ""
     }
 }

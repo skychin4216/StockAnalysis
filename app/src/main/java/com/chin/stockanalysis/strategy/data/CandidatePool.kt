@@ -411,7 +411,8 @@ object CandidatePool {
      * 判断是否为主板股票（非科创非创业）
      */
     private fun isMainBoard(code: String): Boolean {
-        return code.startsWith("sh6") || code.startsWith("sz0") || code.startsWith("sz2")
+        // 2026-12-13：统一走 BoardUtils（旧写法 sh6/sz0/sz2 对裸码 600519 会误杀、对 sz200 B 股会误放）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /**

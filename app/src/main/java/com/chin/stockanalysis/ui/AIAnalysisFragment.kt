@@ -778,5 +778,6 @@ class AIAnalysisFragment : Fragment() {
 
     /** 判断是否主板（排除创业板300/301、科创板688、北交所bj） */
     private fun isMainBoard(code: String): Boolean =
-        !(code.startsWith("sz300") || code.startsWith("sz301") || code.startsWith("sh688") || code.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 }

@@ -43,10 +43,8 @@ object StockPoolAggregator {
 
     /** 主板判定（与 PC mainBoardOnly 同口径：沪 60x / 深 000·001·002·003）。 */
     private fun isMainBoard(code: String): Boolean {
-        val b = code.removePrefix("sh").removePrefix("sz").removePrefix("bj")
-        return b.startsWith("600") || b.startsWith("601") || b.startsWith("603") ||
-            b.startsWith("605") || b.startsWith("000") || b.startsWith("001") ||
-            b.startsWith("002") || b.startsWith("003")
+        // 2026-12-13：统一走 BoardUtils（白名单等价，另补 B 股/指数/北交裸码排除）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /**

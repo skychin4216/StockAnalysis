@@ -2429,7 +2429,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 waveTxt = "$dirEmoji ${alert.waveWhy}" +
                     (if (alert.buyType.isNotBlank()) " · ${alert.buyType}" else "")
             }
-            // 2026-11-25 主战场特殊标记：方案C陡拐 / B分形突破 / A缠论谷拐
+            // 2026-12-13 主战场特殊标记（改名后）：B=ZigZag陡拐 / A=分形突破；缠论档已删
             if (alert.mainFlag.isNotBlank()) {
                 waveTxt = "${alert.mainFlag}  $waveTxt"
             }

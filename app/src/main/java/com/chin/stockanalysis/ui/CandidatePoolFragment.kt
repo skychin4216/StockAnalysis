@@ -248,6 +248,7 @@ class CandidatePoolFragment : Fragment() {
     }
 
     private fun isMainBoard(code: String): Boolean {
-        return code.startsWith("sh6") || code.startsWith("sz0") || code.startsWith("sz2")
+        // 2026-12-13：统一走 BoardUtils（旧 sh6/sz0/sz2 会放过 sz200 B 股、误杀裸码 600519）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 }

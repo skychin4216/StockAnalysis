@@ -93,12 +93,13 @@ def available_capital():
 
 
 def is_main_board(code):
-    """主板判定（用户：目前只能买主板标的）。
-    主板 = sh600/601/603/605 + sz000/001/002/003；
-    排除 sh688/689 科创、sz300/301 创业、bj 北交。"""
-    c = str(code or "")
-    return c.startswith(("sh600", "sh601", "sh603", "sh605",
-                         "sz000", "sz001", "sz002", "sz003"))
+    """薄包装：口径单一事实源 = `util.stock_filter.is_main_board`（2026-12-13 统一）。
+
+    主板 = 排除 创业板(300/301)、科创板(688)、北交所(bj/43/83/87/92)；
+    入参兼容 sz300750 / sh688981 / 裸码 300750（旧白名单写法对裸码同样成立，这里只做归一）。
+    """
+    from util.stock_filter import is_main_board as _f
+    return _f(code)
 
 
 def mode_of(arg=None):

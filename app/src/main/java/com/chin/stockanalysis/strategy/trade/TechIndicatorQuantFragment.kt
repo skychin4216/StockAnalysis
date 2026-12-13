@@ -114,8 +114,8 @@ class TechIndicatorQuantFragment : Fragment() {
 
     /** 主板口径（与因子页一致）：排除创业板 sz300/sz301、科创板 sh688、北交所 bj。 */
     private fun isMainBoard(code: String): Boolean =
-        !(code.startsWith("sz300") || code.startsWith("sz301") ||
-            code.startsWith("sh688") || code.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 
     /** 结果行的展示过滤（仅主板 + 搜索词 + 持仓成分），不改扫描/入账口径。 */
     private fun visibleResults(): List<StockResult> {
@@ -226,7 +226,8 @@ class TechIndicatorQuantFragment : Fragment() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
         // 2026-11-09 用户需求③：指标页下拉刷新（重扫全池）
-        root.addView(com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.swipeWrap(ctx, scroll) {
+        // 2026-12-13：统一走公共 attachLazyRefresh（开屏只给 idle 提示，下拉=重扫）
+        root.addView(com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.attachLazyRefresh(ctx, scroll) {
             startScan()
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,

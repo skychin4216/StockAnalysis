@@ -69,8 +69,10 @@ object AutoTradeExecutor {
 
     /** 是否主板（600/601/603/605/000/001/002）。 */
     private fun isMainBoard(code: String): Boolean {
-        val b = PositionSync.bare(code)
-        return b.startsWith("600"); b.startsWith("601"); b.startsWith("603"); b.startsWith("605"); b.startsWith("000"); b.startsWith("001"); b.startsWith("002")
+        // 2026-12-13：统一走 BoardUtils。
+        // ⚠ 旧实现 `return b.startsWith("600"); b.startsWith("601"); ...` 是分号串联，
+        //   实际 return 之后的语句全是死代码 → 只放行 600 开头，601/603/605/000/001/002 全被当非主板。
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /** 2026-11-22 §75：分组wave参数（板块/走势/全局），与PC _wave_group_profile 同口径。 */

@@ -18,10 +18,10 @@ import kotlinx.coroutines.withContext
  */
 object WboShort {
 
-    /** 允许的形态集合（prefs: wbo_schemes，默认 "B"）。 */
+    /** 允许的形态集合（prefs: wbo_schemes，默认 "A"=分形5；2026-12-13 改名后 B=ZigZag）。 */
     private fun wboSchemes(ctx: android.content.Context): Set<String> {
         val raw = ctx.getSharedPreferences("quant_strategy", android.content.Context.MODE_PRIVATE)
-            .getString("wbo_schemes", "B") ?: "B"
+            .getString("wbo_schemes", "A") ?: "A"
         return raw.replace(" ", "").split(",").filter { it.isNotBlank() }.map { it.uppercase() }.toSet()
     }
 
@@ -251,9 +251,10 @@ object WboShort {
             // 2026-11-28 §120 方法论修正：WBO买点已含OBV谷拐上；MA多头/OBV近5日不下降
             // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
             if (!ampGe3(bars, hit)) continue
-            val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
-            // 2026-12-13 用户口径：默认**只 B 档**（A/B 回测：只 B 正确率 50.0%、兑现 75.4%、
-            // 均值 +0.69%、PF1.46，全面优于 A+B）。A 彻底不进；需要时改 prefs wbo_schemes=A,B,C。
+            // 2026-12-13 改名后：B=ZigZag（原 C）/ A=分形5（原 B）；缠论档已删
+            val scheme = if (flag.contains("B")) "B" else "A"
+            // 2026-12-13 用户口径：默认**只 A 档**（= 原 B 分形5：正确率 50.0%、兑现 75.4%、
+            // 均值 +0.69%、PF1.46）。ZigZag(B) 样本仅 1 笔，需要时改 prefs wbo_schemes=A,B。
             if (scheme !in wboSchemes(ctx)) continue
             // 2026-11-28 §122 深跌加分（pos60<=-30% +12；-30~-15% 半吊子 -5）
             val hi60 = bars.subList(maxOf(0, hit - 59), hit + 1).maxOfOrNull { it.high.toDouble() } ?: 0.0
@@ -313,7 +314,8 @@ object WboShort {
             val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
             out.add(Pick(
                 code = code, name = snapName.ifBlank { code },
-                score = (if (scheme == "C") 80 else if (scheme == "B") 70 else 60)
+                // 2026-12-13 改名后：B=ZigZag 80 分 / A=分形5 70 分
+                score = (if (scheme == "B") 80 else 70)
                         + deepBonus + resBonus + rgBonus + ambushBonus + volBonus
                         - (if (reportNote.isNotEmpty()) 15 else 0),
                 reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote",

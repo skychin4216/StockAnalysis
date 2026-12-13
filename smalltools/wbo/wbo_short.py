@@ -168,11 +168,12 @@ def four_index_gate(items, store, asof=None):
 
 
 def _schemes_allow():
-    """WBO_SCHEMES 默认只 B（2026-12-13 A/B：只 B 四项全优，A 档 -0.60% 负期望）。
+    """WBO_SCHEMES 默认只 A（2026-12-13 改名后：A=分形5 即原 B 档，四项全优；
+    缠论 chan3 已删除，原 C 档 ZigZag 改名为 B，样本仅 1 笔，默认不进）。
 
-    想回退全形态用 WBO_SCHEMES=A,B,C。
+    想同时开 ZigZag 用 WBO_SCHEMES=A,B。
     """
-    raw = (os.environ.get('WBO_SCHEMES') or 'B').replace(' ', '')
+    raw = (os.environ.get('WBO_SCHEMES') or 'A').replace(' ', '')
     return {x.upper() for x in raw.split(',') if x}
 
 
@@ -318,7 +319,8 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 pass
         c.append({
             'code': code, 'name': item.get('name') or code,
-            'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
+            # 2026-12-13 改名后：B=ZigZag（原 C，强信号）给 80，A=分形5（原 B）给 70
+            'score': (80 if mark.get('scheme') == 'B' else 70)
                      + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus
                      - _report_penalty,
             'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s' % (

@@ -218,7 +218,8 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
         }
 
     /** 判断是否主板（排除创业板300/301、科创板688、北交所bj） */
-    private fun isMainBoard(code: String) = !(code.startsWith("sz300") || code.startsWith("sz301") || code.startsWith("sh688") || code.startsWith("bj"))
+    /** 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判，创业板票会混进「仅主板」）。 */
+    private fun isMainBoard(code: String) = com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 
     private suspend fun findRelatedStocks(news: NewsFactorEntity): List<RelatedStock> = withContext(Dispatchers.IO) {
         try {

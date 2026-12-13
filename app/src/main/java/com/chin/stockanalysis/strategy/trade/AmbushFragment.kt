@@ -591,11 +591,8 @@ class AmbushFragment : Fragment() {
 
     /** 与 ETF 页同口径：仅主板 = 沪市 60x / 深市 00x/002/003（剔除创业板 300/301、科创板 688、北交所）。 */
     private fun isMainBoard(code: String): Boolean {
-        val bare = if (code.length >= 6) code.takeLast(6) else code
-        return when (bare.take(3)) {
-            "600", "601", "603", "605", "000", "001", "002", "003" -> true
-            else -> false
-        }
+        // 2026-12-13：统一走 BoardUtils（白名单等价，另补北交裸码/B股/指数）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /** 输入新鲜度（2026-11-08：四路全本机，只报本机日线交易日 + 高息扫描时间）。 */

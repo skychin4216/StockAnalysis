@@ -65,9 +65,8 @@ object DragonHeadEngine {
     )
 
     fun isMainBoard(code: String): Boolean {
-        val c = code.lowercase()
-        return !(c.startsWith("sz300") || c.startsWith("sz301") ||
-            c.startsWith("sh688") || c.startsWith("sh689") || c.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /** 涨停/连板统一口径：本地日线判定，替代东财 f192（f192 实为北向持股变动，不是连板数）。 */
