@@ -284,6 +284,27 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
                 out["confidence"] = round(conf * 0.5, 2)
         except Exception:
             out["position"] = None
+    # ── 放量标注（2026-12-13）：短线 A/B 证明「放量买点」兑现率高 4.7pp，
+    #    这里先把量能读数打进决策（T_VOL_TAG=report 默认只标注；=on 才调置信度）。
+    #    真正并入做T方向需再做一次 t_exit 口径 A/B，未出结论前不动 action。
+    if snaps is not None and len(snaps) >= 7:
+        try:
+            vs = [float(x.get("volume") or 0) for x in snaps[-6:]]
+            if vs[-1] > 0 and sum(vs[:-1]) > 0:
+                vma5 = sum(vs[:-1]) / 5.0
+                ratio = vs[-1] / vma5 if vma5 > 0 else 1.0
+                out["vol_ratio"] = round(ratio, 2)
+                tag = "放量" if ratio >= 1.5 else ("缩量" if ratio <= 0.7 else "")
+                if tag:
+                    out["vol_tag"] = tag
+                    out["note"] += "；量能%s(%.2f×)" % (tag, ratio)
+                    if os.environ.get("T_VOL_TAG", "report").lower() == "on":
+                        if tag == "放量" and out["action"] in (T_BUY, BUY_BACK):
+                            out["confidence"] = round(min(1.0, conf * 1.08), 2)
+                        elif tag == "缩量" and out["action"] in (T_BUY, BUY_BACK):
+                            out["confidence"] = round(conf * 0.9, 2)
+        except Exception:
+            pass
     if r["action"] == T_BUY:
         out["buy_zone"] = round(open_ * (1 - lo_sh * 0.5 / 100), 3)
         out["sell_zone"] = round(open_ * (1 + up_sh * 0.5 / 100), 3)

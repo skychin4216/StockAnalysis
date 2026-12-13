@@ -35,9 +35,15 @@ PEAK = os.path.join(ROOT, 'data', 'positions_peak.json')   # 持仓期最高价�
 
 
 def _norm(c):
+    """裸码 → 带前缀。⚠ 5 开头是**上交所 ETF**（sh5xxxxx），不能落 bj
+    （2026-12-13 修：原来 588170 被写成 bj588170，行情取不到、提醒直接漏掉）。"""
     c = str(c or '').strip().lower()
     if len(c) == 6 and c.isdigit():
-        return ('sh' if c[0] in '69' else 'sz' if c[0] in '03' else 'bj') + c
+        if c[0] in '569':          # 6 沪股 / 5 沪 ETF·基金 / 9 B股
+            return 'sh' + c
+        if c[0] in '031':          # 0 深主板 / 3 创业 / 1 深 ETF·基金
+            return 'sz' + c
+        return 'bj' + c
     return c
 
 
@@ -53,6 +59,29 @@ def save_peaks(peaks):
         json.dump(peaks, open(PEAK, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     except Exception:  # noqa: BLE001
         pass
+
+
+def hist_peak(code, days=60):
+    """历史（近 N 根）最高价 + 趋势判断（2026-12-13）。
+
+    ▸ 持仓/信号票现在都会自动补日线（smalltools/tools/data/add_kline_codes.py --all），
+      所以 ETF 也能拿到真历史峰值，不必只靠「从今天开始累积」。
+    返回 (peak, ma20, ma20_prev, ma60)。数据不足返回 (0, None, None, None)。
+    """
+    try:
+        from kline import kline_store as KS
+        est = KS.load_store_for([code]) or {}
+        sn = ((est.get(code) or {}).get('snaps') or [])[-max(days, 60):]
+    except Exception:  # noqa: BLE001
+        return 0.0, None, None, None
+    if len(sn) < 25:
+        return 0.0, None, None, None
+    closes = [float(x['close']) for x in sn]
+    peak = max(float(x.get('high') or 0) for x in sn)
+    ma20 = sum(closes[-20:]) / 20.0
+    ma20_prev = sum(closes[-25:-5]) / 20.0 if len(closes) >= 25 else ma20
+    ma60 = (sum(closes[-60:]) / 60.0) if len(closes) >= 60 else None
+    return peak, ma20, ma20_prev, ma60
 
 
 def load_holdings():
@@ -85,19 +114,26 @@ def eval_alerts(holds, quotes, peak_map=None):
         pre = float(q.get('pre_close') or 0) or px
         cost = h['cost'] or px
         pnl = (px / cost - 1) * 100
-        # 持仓期高点：本地记录的历史高点（有就用，没有就退回今日最高/现价）
-        peak = max(float(peak_map.get(h['code']) or 0), day_high, px)
+        # 持仓期高点：日线历史峰值（近 60 根） ∪ 跨日累积 ∪ 今日最高
+        _hp, _ma20, _ma20p, _ma60 = hist_peak(h['code'])
+        peak = max(float(peak_map.get(h['code']) or 0), _hp, day_high, px)
         peak_map[h['code']] = peak          # 跨日累积（当天最高也纳入）
         from_peak = (px / peak - 1) * 100 if peak > 0 else 0.0
         day_gain = (day_high / pre - 1) * 100 if pre > 0 else 0.0
         day_pull = (px / day_high - 1) * 100 if day_high > 0 else 0.0
         # 用「持仓期最高点对应的浮盈」判定，而不是当前浮盈 —— 否则利润回吐光就永远不报警
-        peak_pnl = ((peak / cost - 1) * 100) if cost > 0 else pnl
+        # 成本缺失（holdings 里 cost=0/空）时不能用峰值算浮盈，否则全是假报警
+        _has_cost = float(h.get('cost') or 0) > 0
+        peak_pnl = ((peak / cost - 1) * 100) if _has_cost else pnl
         kind = None
-        if peak_pnl >= RET_MIN and from_peak <= -PULLBACK:
+        # 趋势转弱（ETF 是趋势持有口径 → 破 MA20 且 MA20 走平/下行才是卖点，2026-12-13）
+        trend_weak = bool(_ma20 and _ma20p and px < _ma20 and _ma20 <= _ma20p)
+        if _has_cost and peak_pnl >= RET_MIN and from_peak <= -PULLBACK:
             kind = '高位回撤'
         elif day_gain >= DAY_SPIKE and day_pull <= -DAY_PULL:
             kind = '日内冲高回落'
+        elif trend_weak and pnl <= 0:
+            kind = '趋势转弱（破MA20且MA20不走高）'
         if not kind:
             continue
         out.append({
@@ -105,6 +141,8 @@ def eval_alerts(holds, quotes, peak_map=None):
             'price': round(px, 3), 'cost': round(cost, 3), 'pnl_pct': round(pnl, 2),
             'day_high': round(day_high, 3), 'day_gain_pct': round(day_gain, 2),
             'from_peak_pct': round(from_peak, 2), 'peak': round(peak, 3),
+            'ma20': round(_ma20, 3) if _ma20 else None,
+            'trend_weak': bool(_ma20 and _ma20p and px < _ma20 and _ma20 <= _ma20p),
             'peak_pnl_pct': round(peak_pnl, 2),
             'msg': ('%s %s：现价 %.3f，浮盈 %+.1f%%（最高浮盈 %+.1f%%），距持仓高点 %.3f 回撤 %.1f%%（%s）'
                     % (h['name'], h['code'], px, pnl, peak_pnl, peak, from_peak, kind)),
