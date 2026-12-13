@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== WBO 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
-# 版本    : v20261213a
+# 版本    : v20261213b
 # 规模    : 1493 行 / 24 个顶层函数
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
@@ -592,10 +592,74 @@ def _export_auction(ContextInfo):
         _log('AUCTION_EXPORT_FAIL', err=str(e)[:100])
 
 
+def _export_tick(ContextInfo):
+    """全池逐票实时快照（2026-12-13）→ data/qmt_bridge/tick_export.json。
+
+    背景：PC 的实时价一直走腾讯（外网）。要「有 QMT 就全走 QMT」，必须由 QMT 批量导出。
+    只导出**目标股票**（PC 写 tick_request.json 下发的股池/持仓名单），不扫全市场：
+      · 800 只 × 每 5 秒 ≈ 100KB/轮 ≈ 20KB/s，本地磁盘毫无压力；
+      · 分批 100 只调 get_full_tick（与竞价导出同套路，零订阅）。
+    交易时段才跑（09:25~15:05），非交易时段 PC 用上一份快照兜底。
+    """
+    now = time.time()
+    lt = time.localtime(now)
+    hm = lt.tm_hour * 60 + lt.tm_min
+    if not ((9 * 60 + 25) <= hm <= (15 * 60 + 5)):
+        return
+    try:
+        req = json.load(open(os.path.join(_bridge_dir(), 'tick_request.json'),
+                             encoding='utf-8'))
+    except Exception:
+        return
+    codes = [str(c) for c in (req.get('codes') or [])][:1000]
+    if not codes:
+        return
+    interval = float(req.get('interval') or 5.0)
+    if getattr(ContextInfo, '_last_tick', 0) and now - ContextInfo._last_tick < interval:
+        return
+    ContextInfo._last_tick = now
+    ticks = {}
+    t0 = time.time()
+    for i in range(0, len(codes), 100):
+        part = codes[i:i + 100]
+        try:
+            raw = ContextInfo.get_full_tick(part) or {}
+        except Exception:
+            raw = {}
+        for c, t in (raw or {}).items():
+            if not isinstance(t, dict):
+                continue
+            lp = float(t.get('lastPrice') or 0)
+            if lp <= 0:
+                continue
+            ticks[str(c)] = {'price': lp,
+                             'open': float(t.get('open') or 0),
+                             'pre_close': float(t.get('lastClose') or 0),
+                             'high': float(t.get('high') or 0),
+                             'low': float(t.get('low') or 0),
+                             'volume': float(t.get('volume') or 0),
+                             'amount': float(t.get('amount') or 0),
+                             'time': str(t.get('time') or '')}
+    if not ticks:
+        return
+    doc = {'ts': now, 'time': time.strftime('%Y-%m-%d %H:%M:%S', lt),
+           'source': 'qmt_tick', 'n': len(ticks), 'elapsed_ms': round((time.time() - t0) * 1000, 1),
+           'ticks': ticks}
+    try:
+        path = os.path.join(_bridge_dir(), 'tick_export.json')
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False)
+        os.replace(tmp, path)
+        _log('TICK_EXPORT', n=len(ticks), ms=doc['elapsed_ms'])
+    except Exception as e:
+        _log('TICK_EXPORT_FAIL', err=str(e)[:100])
+
+
 def init(ContextInfo):
     # 版本横幅：日志里没有这一行 = QMT 里跑的还是旧代码。
     # 处理：QMT 模型编辑器 Ctrl+A 粘贴最新 core/qmt/WBO.py → 重新编译 → 在「模型交易」运行。
-    print('[StockAnalysis][WBO_BUILD] v20261213a | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
+    print('[StockAnalysis][WBO_BUILD] v20261213b | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -1236,6 +1300,7 @@ def resonance_poll(ContextInfo):
     _export_contract_meta(ContextInfo)  # 2026-12-06：合约/状态/股东/板块元数据（10 分钟节流）
     _export_positions(ContextInfo)
     _export_deals(ContextInfo)         # 2026-12-13：真实成交明细（持仓归因/巡诊用）
+    _export_tick(ContextInfo)          # 2026-12-13：全池逐票实时快照（PC 实时价优先读它）
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
     try:
         with open(path, 'r', encoding='utf-8') as f:
@@ -1490,4 +1555,4 @@ def handlebar(ContextInfo):
     except Exception:
         pass
 
-# ===== END OF WBO v20261213a =====
+# ===== END OF WBO v20261213b =====

@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== WBO_Meta 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
-# 版本    : v20261213a
+# 版本    : v20261213b
 # 规模    : 562 行 / 14 个顶层函数
 # 角色    : 纯数据策略（与 WBO.py 下单实例分离，META_POLL_SEC=600s 一轮）
 # 产出    : meta_full_export.json（API 探测 + 合约/持仓/指数全量）、cb_export.json（可转债）
@@ -45,7 +45,7 @@ passorder / 写 fills，还要导出 K 线、分钟线、竞价全推，实测 7
 1. 新建 Python 策略模型，Ctrl+A 粘贴本文件，保存为 `WBO_Meta.py`。
 2. 周期建议「日线」（见下）：本策略不下单、不依赖逐笔轮询，handlebar 只是驱动源；
    主 WBO（下单实例）必须保持「1分钟」。
-3. 日志出现 `[StockAnalysis][WBO_META_BUILD] v20261213a` + `META_FULL_EXPORT` 即生效；
+3. 日志出现 `[StockAnalysis][WBO_META_BUILD] v20261213b` + `META_FULL_EXPORT` 即生效；
    所有日志格式为 `[英文TAG] [中文说明]`，中文说明解释当前在做什么。
 4. 主 WBO 仍必须单独在「模型交易」界面运行；**不要**把本文件当作下单模型。
 
@@ -72,7 +72,7 @@ MAX_CB_CODES = 80
 # 若日志里有 WBO_Meta 实例却连这一行都没有 → QMT 跑的是旧缓存/旧部署文件，
 # 不是本源码；先在模型编辑器 Ctrl+A 重粘贴并重编译。
 try:
-    print('[StockAnalysis][WBO_META_LOAD] v20261213a 策略文件已加载；'
+    print('[StockAnalysis][WBO_META_LOAD] v20261213b 策略文件已加载；'
           '随后应有 [WBO_META_BUILD] 与 [META_FULL_EXPORT] 两行')
 except Exception:
     pass
@@ -558,9 +558,9 @@ def _meta_poll_once(ContextInfo, full=True):
 
 
 def init(ContextInfo):
-    print('[StockAnalysis][WBO_META_BUILD] v20261213a | 中文日志版 | 全量API探测 + 可转债(T+0)数据导出 | 不下单')
+    print('[StockAnalysis][WBO_META_BUILD] v20261213b | 中文日志版 | 全量API探测 + 可转债(T+0)数据导出 | 不下单')
     _period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or '?'
-    print('[StockAnalysis][WBO_META][启动] init 入口 @%s ｜版本=v20261213a ｜周期=%s ｜主图=%s'
+    print('[StockAnalysis][WBO_META][启动] init 入口 @%s ｜版本=v20261213b ｜周期=%s ｜主图=%s'
           % (time.strftime('%Y-%m-%d %H:%M:%S'), _period,
              getattr(ContextInfo, 'stockcode', '?') or '?'))
     print('[StockAnalysis][WBO_META][启动] init 首导出与模型周期无关：日线/1分钟都会立即导一次')
@@ -612,4 +612,4 @@ def handlebar(ContextInfo):
     meta_poll(ContextInfo)
 
 
-# ===== END OF WBO_Meta v20261213a =====
+# ===== END OF WBO_Meta v20261213b =====

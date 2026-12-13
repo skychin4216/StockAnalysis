@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== WBO_CB 版本台账（便于回溯，勿删） =====
-# 版本    : v20261213a（与 WBO / WBO_Meta 保持一致）
+# 版本    : v20261213b（与 WBO / WBO_Meta 保持一致）
 # 角色    : 可转债 T+0 策略（第三个 QMT 模型，只读 CB 数据 + 写带 CB| 标签的订单）
 # 下单通道: 不直接 passorder；写 data/qmt_bridge/orders.json，由唯一执行实例 WBO.py 报单
 # 安全闸  : live+token+HMAC+30s心跳、单笔3万、10张整手、最多3只、每日最多3买、60s冷却
@@ -278,7 +278,7 @@ def cb_poll(ContextInfo):
 
 
 def init(ContextInfo):
-    print('[StockAnalysis][WBO_CB_BUILD] v20261213a | 可转债 T+0 策略 | '
+    print('[StockAnalysis][WBO_CB_BUILD] v20261213b | 可转债 T+0 策略 | '
           '默认观察模式（cb_live.flag 打开才写单）')
     cb_poll(ContextInfo)
     _log('INIT', bridge=ContextInfo.cb_bridge_dir,
