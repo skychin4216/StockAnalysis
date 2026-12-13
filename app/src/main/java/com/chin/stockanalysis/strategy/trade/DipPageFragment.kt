@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.data.StockPoolAggregator
 import com.chin.stockanalysis.strategy.topology.nodes.IndexBeta
+import com.chin.stockanalysis.strategy.trade.ui.PageResultCache
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -169,10 +170,26 @@ class DipPageFragment : Fragment() {
         }
 
         // 2026-11-05：公共骨架对齐因子页后，数据已接回（先铺占位 → 扫描完成替换）。
-        statusTv.text = "正在自动扫描抄底候选…"
+        // 2026-12-13 用户口径：有上次结果先显示（不重扫）；没结果才自动跑一次；下拉必重算。
+        val restored = restoreCachedDip()
+        statusTv.text = if (restored) "上次扫描结果（用力下拉重算）" else "正在自动扫描抄底候选…"
         renderDipRight()
-        rootScroll.post { if (isAdded && view != null) runDipFromCache(statusTv) }
-        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { dipStatusTv?.let { s -> runDipFromCache(s) } })
+        if (!restored && QuantUiKit.shouldAutoRefresh("dip", false)) {
+            rootScroll.post { if (isAdded && view != null) runDipFromCache(statusTv) }
+        }
+        return QuantUiKit.attachLazyRefresh(requireContext(), rootScroll, onRefresh = {
+            dipStatusTv?.let { s -> runDipFromCache(s) }
+        })
+    }
+
+    /** 2026-12-13：进页先还原进程内上次结果（切页重建 Fragment 时实例字段会丢）。 */
+    private fun restoreCachedDip(): Boolean {
+        val rows = PageResultCache.get<Map<String, DipRow>>("dip_rows") ?: return false
+        if (rows.isEmpty()) return false
+        dipAllRows = rows
+        dipLaunchPicks = PageResultCache.get<List<LaunchSignal.Pick>>("dip_launch") ?: emptyList()
+        dipScanFinished = true
+        return true
     }
 
     // 2026-10-20 抄底策略目录（顶部可点击表）：连跌榜 / ETF低吸 / 热门埋伏 / 周期埋伏 / 主力启动
@@ -466,6 +483,9 @@ class DipPageFragment : Fragment() {
                 dipAllRows = rows
                 dipLaunchPicks = launchPicks
                 dipScanFinished = true
+                // 2026-12-13：存进程内结果，供切回本页时秒出（下拉才重算）
+                PageResultCache.put("dip_rows", rows)
+                PageResultCache.put("dip_launch", launchPicks)
                 renderDipRight()
             }
         }

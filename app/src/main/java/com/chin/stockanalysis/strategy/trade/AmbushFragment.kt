@@ -24,6 +24,7 @@ import org.json.JSONObject
 import java.io.File
 import com.chin.stockanalysis.strategy.data.DividendScanner
 import com.chin.stockanalysis.strategy.gate.BoardPosGate
+import com.chin.stockanalysis.strategy.trade.ui.PageResultCache
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 
 /**
@@ -243,9 +244,35 @@ class AmbushFragment : Fragment() {
         //     改为一行「信号效益」统计（D+1~D+5 最高价 良好/优秀 + 收盘口径）──
         addRadarStatsLine(column)
 
-        loadTop5(statusTv!!, inner)
+        // 2026-12-13 用户口径：有上次结果先显示（不重新聚合）；没结果才自动跑一次；下拉必重算。
+        val restored = restoreCachedRadar(inner)
+        if (!restored && QuantUiKit.shouldAutoRefresh("ambush", false)) {
+            loadTop5(statusTv!!, inner)
+        }
         installSelfHeal()
-        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { refreshRadar() })
+        return QuantUiKit.attachLazyRefresh(requireContext(), rootScroll, onRefresh = { refreshRadar() })
+    }
+
+    /** 2026-12-13：进页先还原进程内上次聚合结果（切页会重建 Fragment，实例字段丢失）。 */
+    private fun restoreCachedRadar(body: LinearLayout): Boolean {
+        val rows = PageResultCache.get<List<AmbushRank.Row>>("ambush_rows") ?: return false
+        if (rows.isEmpty()) return false
+        lastRows = rows
+        body.post {
+            if (!isAdded) return@post
+            viewLifecycleOwner.lifecycleScope.launch {
+                val shown = applyFilters(rows)
+                if (!isAdded) return@launch
+                abnormal = runCatching {
+                    com.chin.stockanalysis.strategy.data.AbnormalFlag.load(
+                        requireContext(), rows.take(60).map { it.code })
+                }.getOrDefault(emptyMap())
+                statusTv?.text = "上次结果 · ${rows.size} 只（显示 ${shown.size} 只，用力下拉重算）\n" +
+                    inputsAgeText()
+                renderRows(body, shown)
+            }
+        }
+        return true
     }
 
     /** 雷达信号效益行（2026-12-05）：APK 本地计算，不依赖 PC 下发。 */
@@ -445,10 +472,22 @@ class AmbushFragment : Fragment() {
         c.removePrefix("sh").removePrefix("sz").removePrefix("bj")
 
     /** 用当前过滤条件重渲染（不重新聚合，避免每次点开关都重算）。 */
+    /** 2026-12-13：切过滤条件只重排展示，不再整轮聚合（重算只留给下拉/刷新）。 */
     private fun reloadTop() {
         val s = statusTv ?: return
         val b = bodyBox ?: return
-        loadTop5(s, b)
+        if (lastRows.isEmpty()) { loadTop5(s, b); return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val shown = applyFilters(lastRows)
+            if (!isAdded) return@launch
+            val fnote = buildString {
+                if (holdOnly) append(" · 持仓成分")
+                if (searchQuery.isNotBlank()) append(" · 搜索\"$searchQuery\"")
+            }
+            s.text = "上次结果 · ${lastRows.size} 只（仅主板 $onlyMain$fnote 显示 ${shown.size} 只）\n" +
+                inputsAgeText()
+            renderRows(b, shown)
+        }
     }
 
     /**
@@ -477,6 +516,7 @@ class AmbushFragment : Fragment() {
             // 后面还有 suspend 的 applyFilters（内部又切 IO 查实仓），中间出现一帧空白
             // → 用户报「点刷新中间闪一下」。旧表一直留到 renderRows 构造完新表后整体替换。
             lastRows = rows
+            if (rows.isNotEmpty()) PageResultCache.put("ambush_rows", rows)
             if (rows.isEmpty()) {
                 status.text = "本机暂无候选：先点「刷新」用本机日线重算一次\n" + inputsAgeText()
                 renderRows(body, emptyList())
