@@ -18,12 +18,24 @@ object BoardUtils {
         val c = code.trim().lowercase()
         if (c.isEmpty()) return false
         if (c.startsWith("bj")) return false
-        // 带前缀的指数 / B 股先剔掉（裸码 000001 是平安银行，不能误杀）
-        if (c.startsWith("sh000") || c.startsWith("sz399") ||
-            c.startsWith("sh900") || c.startsWith("sz200")
-        ) return false
-        val bare = if (c.length >= 6) c.takeLast(6) else c
+        val bare: String
+        if (c.contains('.')) {
+            // QMT 格式 600519.SH / 000001.SH(指数) / 900901.SH(沪B) / 399006.SZ / 200011.SZ
+            val num = c.substringBefore('.')
+            val mkt = c.substringAfter('.')
+            if (mkt == "sh" && (num.startsWith("000") || num.startsWith("900"))) return false
+            if (mkt == "sz" && (num.startsWith("399") || num.startsWith("200"))) return false
+            bare = num.takeLast(6)
+        } else {
+            // 带前缀的指数 / B 股先剔掉（裸码 000001 是平安银行，不能误杀）
+            if (c.startsWith("sh000") || c.startsWith("sz399") ||
+                c.startsWith("sh900") || c.startsWith("sz200")
+            ) return false
+            bare = if (c.length >= 6) c.takeLast(6) else c
+        }
         if (bare.length < 6) return true
+        // ETF/LOF/基金（沪 51/56/58，深 15/16/18）不是可下单的个股
+        if (bare.substring(0, 2) in setOf("51", "56", "58", "15", "16", "18")) return false
         return !(bare.startsWith("300") || bare.startsWith("301") || bare.startsWith("688") ||
             bare.startsWith("43") || bare.startsWith("83") ||
             bare.startsWith("87") || bare.startsWith("92"))

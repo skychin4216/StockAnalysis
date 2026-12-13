@@ -71,12 +71,40 @@ def _bridge_dir():
 
 
 def _is_main_board(code):
-    """600/601/603/605.SH + 000/001/002/003.SZWBO/WBO/WBO"""
-    if '.' not in code:
+    """主板判定（与 PC `smalltools/util/stock_filter.py::is_main_board()` 同判据）。
+
+    QMT 策略是**加密单文件**、跑在 QMT 自己的 Python 环境里，不能 import 仓库模块，
+    所以这里保留一份等价实现；两边是否漂移由
+    `python smalltools/qmt/verify_board_consistency.py` 用同一组用例自动比对。
+
+    入参兼容 QMT 格式 `600519.SH` 与仓库格式 `sh600519` / 裸码 `600519`：
+      主板 = 排除 创业板(300/301)、科创板(688/689)、北交所(bj / 43/83/87/92)、
+             B 股(sh900 / sz200)、指数(sh000 / sz399)
+    """
+    c = str(code or '').strip().lower()
+    if not c:
         return False
-    num, mkt = code.split('.')
-    return (mkt == 'SH' and num[:3] in ('600', '601', '603', '605')) or \
-           (mkt == 'SZ' and num[:3] in ('000', '001', '002', '003'))
+    if c.startswith('bj'):
+        return False
+    if '.' in c:                      # 600519.SH / 300750.SZ
+        num, mkt = c.split('.', 1)
+        if mkt == 'sh' and num[:3] in ('000', '900'):
+            return False              # 上证指数 / 沪B
+        if mkt == 'sz' and num[:3] in ('399', '200'):
+            return False              # 深证指数 / 深B
+        bare = num[-6:]
+    else:
+        if c.startswith(('sh000', 'sz399', 'sh900', 'sz200')):
+            return False
+        bare = c[-6:]
+    if len(bare) < 6:
+        return True
+    # ETF/LOF/基金（沪 51/56/58，深 15/16/18）不是可下单的个股
+    if bare[:2] in ('51', '56', '58', '15', '16', '18'):
+        return False
+    return not (bare.startswith('300') or bare.startswith('301') or bare.startswith('688')
+                or bare.startswith('43') or bare.startswith('83')
+                or bare.startswith('87') or bare.startswith('92'))
 
 
 def _log(action, **kw):

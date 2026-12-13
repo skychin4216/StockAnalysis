@@ -94,7 +94,10 @@ class CloudSyncManager(private val context: Context) {
         /** 2026-11-08 个股级板块位置映射（同脚本 --export），供 BoardPosGate 的 coef/标记 */
         val boardPosKey: String = "stockanalysis/quant/board_pos_map.json",
         /** 2026-11-19 用户备选池新增即时上行，PC 每轮同步进 data/watchlist.json */
-        val watchlistKey: String = "stockanalysis/quant/watchlist_latest.json"
+        val watchlistKey: String = "stockanalysis/quant/watchlist_latest.json",
+        /** 2026-12-14 康波周期定位（PC `smalltools/macro/kondratieff.py --upload`）；
+         *  用户口径：**不每日推送，点「康波周期」按需下载** */
+        val kondratieffKey: String = "stockanalysis/quant/kondratieff.json"
     )
 
     /** 读取 cloud_sync 配置 */
@@ -142,6 +145,10 @@ class CloudSyncManager(private val context: Context) {
         ),
         watchlistKey = DataConfig.get(
             "cloud_sync.watchlist_key", "stockanalysis/quant/watchlist_latest.json"
+        ),
+        /** 2026-12-14 康波周期（PC `smalltools/macro/kondratieff.py --upload`）→ 康波页「按需下载」 */
+        kondratieffKey = DataConfig.get(
+            "cloud_sync.kondratieff_key", "stockanalysis/quant/kondratieff.json"
         )
     )
 
@@ -1012,6 +1019,16 @@ class CloudSyncManager(private val context: Context) {
         onStatus: (String) -> Unit = {}
     ): Result<String> =
         downloadJsonTo(cfg, cfg.ambushTop5Key, "ambush_top5.json", "雷达TOP10", onStatus)
+
+    /**
+     * 康波周期（PC `smalltools/macro/kondratieff.py --upload`）→ filesDir/kondratieff.json（2026-12-14）。
+     * 用户口径：**不每日推送**，只在康波页点「下载」时才拉（约 30KB）。
+     */
+    suspend fun downloadKondratieff(
+        cfg: CloudConfig,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        downloadJsonTo(cfg, cfg.kondratieffKey, "kondratieff.json", "康波周期", onStatus)
 
     /** 从 COS 下载工作台统计（workbench_stats.json），落盘并返回 JSON 文本。点4 2026-10-08。 */
     suspend fun downloadWorkbenchStats(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =
