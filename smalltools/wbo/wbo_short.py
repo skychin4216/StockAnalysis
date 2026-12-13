@@ -169,7 +169,7 @@ def four_index_gate(items, store, asof=None):
 
 def _schemes_allow():
     """WBO_SCHEMES 默认只 A（2026-12-13 改名后：A=分形5 即原 B 档，四项全优；
-    缠论 chan3 已删除，原 C 档 ZigZag 改名为 B，样本仅 1 笔，默认不进）。
+    缠论档已删除，原 C 档 ZigZag 改名为 B，样本仅 1 笔，默认不进）。
 
     想同时开 ZigZag 用 WBO_SCHEMES=A,B。
     """

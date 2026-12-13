@@ -30,18 +30,7 @@ from wave.wave_system_bt import build_turn_maps
 
 OUT = os.path.join(ROOT, 'data', 'stats', 'wave_fractal_bt.json')
 COST = 0.3
-SCHEMES = ('A_chan3', 'B_fractal5_break', 'C_zigzag5')
-
-
-def chan3(high, low):
-    """方案A：缠论底/顶分型（3根，确认滞后1根）。返回 (tr, pk)。"""
-    tr, pk = set(), set()
-    for i in range(1, len(low) - 1):
-        if low[i] < low[i - 1] and low[i] <= low[i + 1]:
-            tr.add(i)
-        if high[i] > high[i - 1] and high[i] >= high[i + 1]:
-            pk.add(i)
-    return tr, pk
+SCHEMES = ('A_fractal5', 'B_zigzag5')
 
 
 def fractal5(high, low):
@@ -148,7 +137,7 @@ def run(snaps, scheme, down_mode, slope_on, buy_t, sell_t, tr, pk,
     i = 60
     while i < n - WT.MAX_HOLD - 2:
         # 方案B的 tr 是分形确认点（滞后2根），入场须突破分形K线最高价
-        if scheme == 'B_fractal5_break':
+        if scheme == 'A_fractal5':
             # 找最近确认的底分形 t <= i，且价格突破 high[t]
             cand = [t for t in tr if i - 4 <= t <= i]
             if not cand:
@@ -163,7 +152,7 @@ def run(snaps, scheme, down_mode, slope_on, buy_t, sell_t, tr, pk,
             if i not in tr or i not in buy_t:
                 i += 1; continue
             t = i
-            sig_px = h[i] if scheme == 'A_chan3' else c[i]
+            sig_px = h[i] if scheme == 'A_fractal5' else c[i]
         # 斜率约束
         if slope_on and t not in steep_buy:
             i += 1; continue
@@ -178,7 +167,7 @@ def run(snaps, scheme, down_mode, slope_on, buy_t, sell_t, tr, pk,
                 if thr is None or dd < thr:
                     i += 1; continue
         if i + 1 >= n: break
-        if scheme == 'B_fractal5_break':
+        if scheme == 'A_fractal5':
             # 突破买：次日价格必须越过分形高点，否则不成交
             if op[i + 1] < sig_px and c[i + 1] < sig_px:
                 i += 1; continue
@@ -190,7 +179,7 @@ def run(snaps, scheme, down_mode, slope_on, buy_t, sell_t, tr, pk,
         # 卖：峰拐确认
         ex = None
         for k in range(i + 2, min(i + 1 + WT.MAX_HOLD, n)):
-            if scheme == 'B_fractal5_break':
+            if scheme == 'A_fractal5':
                 if k in pk and any(j in sell_t for j in range(max(0, k - 2), k + 1)):
                     if l[k] < l[k] or True:  # 跌破分形K线最低价
                         if c[k] <= l[k] * 1.02:
@@ -233,11 +222,9 @@ def main():
         l = [float(s.get('low') or 0) for s in snaps]
         buy_t, sell_t = build_turn_maps(snaps)
         steep_buy, steep_sell = slope_maps(snaps, buy_t, sell_t)
-        trA, pkA = chan3(h, l)
         trB, pkB = fractal5(h, l)
         trC, pkC = zigzag(h, l, 5.0)
-        for sch, tr, pk in (('A_chan3', trA, pkA), ('B_fractal5_break', trB, pkB),
-                            ('C_zigzag5', trC, pkC)):
+        for sch, tr, pk in (('A_fractal5', trB, pkB), ('B_zigzag5', trC, pkC)):
             for dm in ('off', 'fix3', 'dyn70'):
                 for sl in (False, True):
                     agg[(sch, dm, sl)] += run(snaps, sch, dm, sl, buy_t, sell_t,

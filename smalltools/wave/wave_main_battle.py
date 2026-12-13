@@ -24,7 +24,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, HERE)
 from wave.wave_system_bt import build_turn_maps, ma_of, IDX_OF, index_dev, index_gate
-from wave.wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
+from wave.wave_fractal_bt import fractal5, zigzag, slope_maps
 
 
 def _prep(snaps):
@@ -40,7 +40,7 @@ def shapes(snaps, scheme='A'):
     · **A（默认）** = fractal5：5 根底分型确认（允许滞后 0~2 根）—— 原 B 档，
       2026-12-13 回测 126 笔 50.0%/+0.69%/PF1.46/兑现 75.4%，唯一正期望档
     · **B** = zigzag 5%：原 C 档，样本少（1 笔），保留但默认不用
-    · 缠论三笔（chan3）**已删除**：61 笔 36.1%/-0.60% 负期望；
+    · 缠论三笔档**已删除**（61 笔 36.1%/-0.60% 负期望，见手册 §173）；
       传旧别名 'C' 按 B 处理，防止旧配置静默走回旧映射。
     """
     h, l, c = _prep(snaps)
