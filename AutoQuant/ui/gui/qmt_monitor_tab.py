@@ -600,6 +600,25 @@ class QmtMonitorTab(QWidget):
             h.addWidget(b)
         h.addStretch(1)
         self.seg_btns[0].setChecked(True)
+        # 2026-12-13 用户口径：账户维度过滤 chips（真实账户 / 模拟信号 / 未成交台账）
+        self.pos_row_filter = "all"
+        self._pos_color_of = None
+        self._pos_rows_cache = []
+        self._attr_rows_cache = []
+        self.filter_btns = []
+        for key, label in (("all", "全部"), ("real", "真实账户"),
+                           ("sim", "模拟信号"), ("pending", "未成交台账")):
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.setChecked(key == "all")
+            b.setCursor(Qt.PointingHandCursor)
+            b.setStyleSheet(
+                "QPushButton{background:#1f242b;color:#9aa0a6;border:1px solid #2b3138;"
+                "border-radius:9px;padding:2px 10px;font-size:11px;}"
+                "QPushButton:checked{background:#123a4d;color:#4FC3F7;border-color:#4FC3F7;}")
+            b.clicked.connect(lambda _=False, k=key: self._set_pos_filter(k))
+            self.filter_btns.append(b)
+            h.addWidget(b)
         return bar
 
     def _build_views(self, lay):
@@ -681,6 +700,36 @@ class QmtMonitorTab(QWidget):
         hh.setSectionResizeMode(QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(len(headers) - 1, QHeaderView.Stretch)
         return t
+
+    def _set_pos_filter(self, key):
+        """账户维度过滤：只作用于「持仓」与「持仓归因」两张表。"""
+        self.pos_row_filter = key
+        for b in getattr(self, "filter_btns", []):
+            b.setChecked(False)
+        for b, k in zip(getattr(self, "filter_btns", []),
+                        ("all", "real", "sim", "pending")):
+            if k == key:
+                b.setChecked(True)
+        self._apply_pos_filter()
+
+    @staticmethod
+    def _kind_ok(kind, key):
+        if key == "all":
+            return True
+        if key == "real":
+            return "真实" in str(kind)
+        if key == "sim":
+            return "模拟" in str(kind)
+        return "台账" in str(kind) and "未成交" in str(kind)
+
+    def _apply_pos_filter(self):
+        key = getattr(self, "pos_row_filter", "all")
+        pos_rows = [r for r, k in self._pos_rows_cache if self._kind_ok(k, key)]
+        attr_rows = [r for r, k in self._attr_rows_cache if self._kind_ok(k, key)]
+        self._fill_table(self.pos_tbl, pos_rows,
+                         getattr(self, "_pos_color_of", None))
+        self._fill_table(self.attr_tbl, attr_rows,
+                         getattr(self, "_attr_color_of", None))
 
     def _fill_table(self, table, rows, color_of=None):
         table.setRowCount(0)
@@ -804,19 +853,20 @@ class QmtMonitorTab(QWidget):
         self.seg_btns[4].setText("📈 巡诊 %d" % len(patrol))
         attr = d.get('pos_patrol') or []
         self.seg_btns[5].setText("🔎 持仓归因 %d" % len(attr))
-        self._fill_table(
-            self.attr_tbl,
-            [[r['code'], r['name'], r.get('kind') or r['source'],
+        self._attr_color_of = (
+            lambda j, v, rr: ('#ff5252' if str(rr.get('kind', '')) == '真实' else '#9aa0a6')
+            if j == 2 else (None if j != 6 else
+                            ('#ff5252' if str(v).startswith('+') else '#26a69a')))
+        self._attr_rows_cache = [
+            ([r['code'], r['name'], r.get('kind') or r['source'],
               r.get('buy_time') or '—', '%.3f' % r['buy_price'], '%.3f' % r['price'],
               '%+.2f' % r['pnl_pct'],
               '-' if r.get('hold_days') is None else r['hold_days'],
               r.get('period') or '—', r.get('pick_source') or '—',
               r.get('order_tag') or '—',
-              ('' if r.get('has_order') else '无成交记录（QMT 未导出 deals_export.json 或非本策略下单）')]
-             for r in attr],
-            lambda j, v, rr: ('#ff5252' if str(rr.get('kind', '')) == '真实' else '#9aa0a6')
-            if j == 2 else (None if j != 6 else
-                            ('#ff5252' if str(v).startswith('+') else '#26a69a')))
+              ('' if r.get('has_order') else '无成交记录（QMT 未导出 deals_export.json 或非本策略下单）')],
+             r.get('kind') or r['source'])
+            for r in attr]
         self._refreshed_at = lg.get('last_mtime') or '—'
         self._render_ledger(d)
         if self._status_dlg is not None:
@@ -900,13 +950,14 @@ class QmtMonitorTab(QWidget):
                 return '#ff5252' if f > 0 else ('#26a69a' if f < 0 else None)
             return None
 
-        self._fill_table(
-            self.pos_tbl,
-            [[p['code'], p['name'], p['qty'], p['can_use'],
+        self._pos_color_of = _pos_color
+        self._pos_rows_cache = [
+            ([p['code'], p['name'], p['qty'], p['can_use'],
               '%.3f' % p['avg'], '%.3f' % p['price'], '%.0f' % p['mkt_val'],
               '%+.2f' % p['pnl'], '%+.2f%%' % p['pnl_pct'], '%+.2f%%' % p['chg_pct'],
-              p['source']] for p in pos],
-            _pos_color)
+              p['source']], p.get('source') or '')
+            for p in pos]
+        self._apply_pos_filter()
 
         def _ord_color(j, v, r):
             if j == 8:
