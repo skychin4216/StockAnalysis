@@ -1457,6 +1457,38 @@ HB_INTERVAL = 300
 ST_INTERVAL = int(os.environ.get("SHORT_T_EXIT_INTERVAL", "600") or 600)
 
 
+def _ensure_daily_kline_once():
+    """每天首次启动时，把「持仓 + 策略信号 + 关注池」缺的日线补齐（2026-12-13 用户口径）。
+
+    起因：kline_store 只覆盖全池 856 只，持仓里的 ETF（如 588170）根本不在库里 →
+    峰值/回撤/趋势全算不出来。`add_kline_codes.py --all` 按需补（只补 <min_bars 的票）。
+    开关 `KLINE_AUTOFILL=off` 可关。
+    """
+    if str(os.environ.get("KLINE_AUTOFILL", "on")).strip().lower() in ("0", "off", "false", "no"):
+        return
+    flag = os.path.join(ROOT, "data", "records", "kline_autofill.flag")
+    today = time.strftime("%Y-%m-%d")
+    try:
+        if os.path.isfile(flag) and io.open(flag, encoding="utf-8").read().strip() == today:
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import subprocess
+        script = os.path.join(TOOLS, "tools", "data", "add_kline_codes.py")
+        r = subprocess.run([sys.executable, script, "--all"], timeout=900,
+                           capture_output=True, text=True)
+        tail = (r.stdout or "").strip().splitlines()[-2:]
+        print("[kline] 自动补日线:", " | ".join(tail) or "无输出")
+    except Exception as e:  # noqa: BLE001
+        print("[kline] 自动补日线失败:", type(e).__name__, str(e)[:120])
+    try:
+        os.makedirs(os.path.dirname(flag), exist_ok=True)
+        io.open(flag, "w", encoding="utf-8").write(today)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _trail_alert_once(dry=False):
     """持仓冲高回落提醒（2026-12-13）。
 
@@ -1560,6 +1592,7 @@ def main():
                 run_once(force_push=args.force, dry=args.dry)
             except Exception as e:
                 print("轮询异常:", type(e).__name__, e)
+            _ensure_daily_kline_once()
             # 短T出场：交易时段内每 ST_INTERVAL（默认10分钟）一次
             _short_t_exit_once(dry=args.dry)
             _trail_alert_once(dry=args.dry)

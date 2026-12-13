@@ -310,7 +310,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
                      + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus
                      - _report_penalty,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s' % (
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
                 ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
                 _vol_note, _reason_note),
