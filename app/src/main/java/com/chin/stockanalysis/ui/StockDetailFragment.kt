@@ -2949,6 +2949,26 @@ class StockDetailFragment : Fragment() {
                     }?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
                 }
             } catch (e: Exception) { null }
+            // ③ 因子页「因子已入选」（2026-12-14 用户反馈：000521 因子分只有 2，却在名单里，
+            //    详情页看不到来源 → 误以为「共振≥3 才入选」。因子台账判据是「综合分 ≥1、每日 Top200」，
+            //    与埋伏池的「共振≥3」是两套口径，必须在详情页写清楚。）
+            val factorPick = try {
+                val f = java.io.File(appCtx.filesDir, "pick_signals.jsonl")
+                if (!f.exists()) null else {
+                    val cal = java.util.Calendar.getInstance()
+                    cal.add(java.util.Calendar.DAY_OF_YEAR, -8)
+                    val cutoff = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+                        .format(cal.time)
+                    f.readLines().asReversed().firstOrNull { ln ->
+                        if (ln.isBlank()) return@firstOrNull false
+                        val o = runCatching { org.json.JSONObject(ln) }.getOrNull()
+                            ?: return@firstOrNull false
+                        o.optString("src") == "因子" &&
+                            o.optString("date") >= cutoff &&
+                            o.optString("code").replace(Regex("^(sh|sz|bj)"), "") == bareCode
+                    }?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+                }
+            } catch (e: Exception) { null }
 
             // 检查是否被取消或 view 已销毁
             ensureActive()
@@ -2973,6 +2993,23 @@ class StockDetailFragment : Fragment() {
                         textSize = 9f
                         setTextColor(Color.parseColor("#0D47A1"))
                         setBackgroundColor(Color.parseColor("#E3F2FD"))
+                        setPadding(6, 4, 6, 4)
+                        setLineSpacing(2f, 1f)
+                    })
+                }
+                // 2026-12-14：因子页「因子已入选」——写明判据，避免与「埋伏共振≥3」混淆
+                if (factorPick != null) {
+                    val d = factorPick.optString("date", "—")
+                    val sc = factorPick.optDouble("score", 0.0)
+                    aiResultContainer.addView(TextView(requireContext()).apply {
+                        text = "🧪 因子已入选：$d · 12 因子综合分 ${"%.0f".format(sc)}\n" +
+                            "入选判据 = 综合打分 ≥1（全池打分排序取前 200 只/天）——**与埋伏池的「共振≥3」是两套口径**：\n" +
+                            "· 因子分：估值/成长/动量/资金 12 因子合成，看「值不值得关注」；\n" +
+                            "· 埋伏共振：近 60 日买卖点相差≤2 日的信号对数≥3，看「当下是不是共振买点」。\n" +
+                            "所以本票可以「因子入选但共振不足」，两者不矛盾，也不代表共振口径失效。"
+                        textSize = 9f
+                        setTextColor(Color.parseColor("#00695C"))
+                        setBackgroundColor(Color.parseColor("#E0F2F1"))
                         setPadding(6, 4, 6, 4)
                         setLineSpacing(2f, 1f)
                     })

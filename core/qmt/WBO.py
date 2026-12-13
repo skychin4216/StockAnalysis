@@ -1,7 +1,8 @@
 # coding:utf-8
 # ===== WBO 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
-# 版本    : v20261213b
-# 规模    : 1493 行 / 24 个顶层函数
+# 版本    : v20261214a（2026-12-14：主板判据统一到「排除法+裸码归一化」，补 ETF/LOF 排除；
+#           行为与 v20261213b 等价但口径更严，详见 smalltools/qmt/verify_board_consistency.py）
+# 规模    : 1586 行 / 24 个顶层函数
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
 #           2026-12-09 核查：D 盘密文 sha256:a16d726c… / mtime 2026-12-07 23:21，
@@ -687,7 +688,7 @@ def _export_tick(ContextInfo):
 def init(ContextInfo):
     # 版本横幅：日志里没有这一行 = QMT 里跑的还是旧代码。
     # 处理：QMT 模型编辑器 Ctrl+A 粘贴最新 core/qmt/WBO.py → 重新编译 → 在「模型交易」运行。
-    print('[StockAnalysis][WBO_BUILD] v20261213b | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
+    print('[StockAnalysis][WBO_BUILD] v20261214a | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -1583,4 +1584,4 @@ def handlebar(ContextInfo):
     except Exception:
         pass
 
-# ===== END OF WBO v20261213b =====
+# ===== END OF WBO v20261214a =====

@@ -58,7 +58,9 @@ TARGETS = [
         "plain": os.path.join(ROOT, "core", "qmt", "WBO_CB.py"),
         "enc": os.path.join(ENC_DIR, "WBO_CB.py"),
         "note": ("WBO_CB.py = 可转债 T+0 决策策略，默认观察；密文部署后版本回溯看本文件。"
-                 "三个策略（WBO/WBO_Meta/WBO_CB）版本号必须一致。"),
+                 "版本号纪律（2026-12-14 用户口径）：**只有内容真的改了才升版本号**，"
+                 "三个策略各自独立记录，不再要求 WBO / WBO_Meta / WBO_CB 三者一致；"
+                 "没改动的策略不要为了对齐而硬升版。"),
     },
 ]
 
