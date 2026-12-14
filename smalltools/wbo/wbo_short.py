@@ -26,6 +26,7 @@ _bs_path.ensure_path()
 from wave.wave_main_battle import (is_buy as _mb_buy, is_sell as _mb_sell,
                                    mark as _mb_mark, chan3_hit as _chan3_hit,
                                    limit_pullback_hit as _limit_pullback)
+from wave.elliott_wave import wave_signals as _wave_signals
 from wave.wave_system_bt import build_turn_maps
 from resonance.resonance_pool import pool_codes
 
@@ -169,6 +170,16 @@ def four_index_gate(items, store, asof=None):
     return items
 
 
+def _wave_a():
+    """A 档是否用波浪（2026-12-14 用户口径「把 A 改成波浪理论」）。
+
+    回测 `smalltools/bt/elliott_bt.py`（确认日买入，无未来函数）：
+      A档分形5  +0.85%/胜47.5%/PF1.49  ·  都用·自适应K3 +1.38%/胜45.3%/PF1.67
+    回退：`WBO_WAVE_A=off` 恢复分形5。
+    """
+    return (os.environ.get('WBO_WAVE_A') or 'on').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
 def _schemes_allow():
     """WBO_SCHEMES 默认只 A（2026-12-13 改名后：A=分形5 即原 B 档，四项全优；
     缠论档已删除，原 C 档 ZigZag 改名为 B，样本仅 1 笔，默认不进）。
@@ -215,15 +226,30 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         if len(snaps) < 90:
             continue
         # 近 N 日内任意一天出现主战场买点（不是只看末根）
+        # 2026-12-14：A 档改波浪（C浪末端低吸 + 1/3浪突破追，ATR 自适应阈值），
+        # 每只票只预计算一次信号集合；WBO_WAVE_A=off 可回退分形5。
+        use_wave = _wave_a()
+        wave_sig = set()
+        if use_wave:
+            try:
+                _h = [float(s.get('high') or s.get('close') or 0) for s in snaps]
+                _l = [float(s.get('low') or s.get('close') or 0) for s in snaps]
+                _c = [float(s.get('close') or 0) for s in snaps]
+                if min(_h) > 0 and min(_l) > 0 and min(_c) > 0:
+                    wave_sig = _wave_signals(_h, _l, _c, mode='both', adaptive=True, k=3.0)
+            except Exception:
+                wave_sig = set()
         hit = None
         mark = {}
         for k in range(1, lookback_days + 1):
             i = len(snaps) - k
             if i < 30:
                 break
-            if _mb_buy(snaps, i):
+            buy_ok = (i in wave_sig) if use_wave else _mb_buy(snaps, i)
+            if buy_ok:
                 hit = i
-                mark = _mb_mark(snaps, i)
+                mark = ({'flag': '🎯A·波浪', 'scheme': 'A', 'color': '#42A5F5'}
+                        if use_wave else _mb_mark(snaps, i))
                 break
         # 2026-12-14 新增 C 档：涨停后震荡回踩低吸（独立买点，不依赖 is_buy；回测 +1.59%/PF3.11）
         if hit is None and 'C' in _schemes_allow():
