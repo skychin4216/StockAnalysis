@@ -27,6 +27,10 @@ from wave.wave_main_battle import (is_buy as _mb_buy, is_sell as _mb_sell,
                                    mark as _mb_mark, chan3_hit as _chan3_hit,
                                    limit_pullback_hit as _limit_pullback)
 from wave.elliott_wave import wave_signals as _wave_signals
+# 2026-12-15：C 档新增 D型+共振+MACD 腿（用户口径）
+from tools.turning_d import turning_d_signal as _turning_d
+from phase import phase4_indicators as _td_ind
+from signals.macd_turn import macd_turn as _macd_turn
 from wave.wave_system_bt import build_turn_maps
 from resonance.resonance_pool import pool_codes
 
@@ -265,6 +269,48 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                         break
                 except Exception:
                     pass
+        # 2026-12-15 用户口径：C 档再扩一条腿 —— D型(转折确认) + 共振/MACD 加分。
+        # 回测 smalltools/bt/ambush_signal_bt.py：D n=3491 胜66.1% PF2.84；
+        #   D+RES n=2701 胜69.1% PF3.54；D+RES+MACD+低位 n=9 样本太小 → MACD 只加分不硬卡。
+        if hit is None and 'C' in _schemes_allow():
+            try:
+                _tdi = _td_ind.compute(snaps)
+                for k in range(2, min(lookback_days, 6) + 1):
+                    i = len(snaps) - k
+                    if i < 32:
+                        break
+                    # D 型需 i+1 确认 → 买在确认日 i
+                    ok, _why = _turning_d(snaps, i - 1, ind=_tdi)
+                    if not ok:
+                        continue
+                    _c = [float(s.get('close') or 0) for s in snaps[:i + 1]]
+                    if len(_c) < 40 or min(_c) <= 0:
+                        continue
+                    m_ok, _ago, _h = _macd_turn(_c, lookback=3, drop60_max=-20.0)
+                    # 近3日共振≥3（加分用，不硬卡）
+                    try:
+                        from resonance.resonance_signals import _signal_points as _sp
+                        _sub = snaps[max(0, i - 60):i + 1]
+                        _sig = _sp(_sub)
+                        _bm = {}
+                        for _nm, (_bb, _ss) in _sig.items():
+                            for _j in _bb:
+                                _bm[_j] = _bm.get(_j, 0) + 1
+                        # _sig 的下标是截取后的相对索引 → 用 len(_sub)-1-d
+                        _res = max((_bm.get(len(_sub) - 1 - d, 0) for d in range(3)),
+                                   default=0) >= 3
+                    except Exception:
+                        _res = False
+                    hit = i
+                    _flag = '🎯C·D型'
+                    if m_ok:
+                        _flag += '+MACD翻红'
+                    if _res:
+                        _flag += '+共振'
+                    mark = {'flag': _flag, 'scheme': 'C', 'color': '#7E57C2'}
+                    break
+            except Exception:
+                pass
         if hit is None:
             continue
         if str(mark.get('scheme') or '').upper() not in _schemes_allow():
