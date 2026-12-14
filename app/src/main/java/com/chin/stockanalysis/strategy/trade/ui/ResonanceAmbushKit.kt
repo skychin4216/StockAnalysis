@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.database.UserWatchlistEntity
 import com.chin.stockanalysis.strategy.trade.LimitLeaderRank
+import com.chin.stockanalysis.strategy.techsignal.MacdTurnAlgo
 import com.chin.stockanalysis.util.StockNameFix
 import com.chin.stockanalysis.strategy.gate.BenchGate
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,8 @@ object ResonanceAmbushKit {
         val localD: Boolean = false,
         // 2026-12-03 龙头 v2.4 标签（合并进「强势」列，不新增列）
         val leaderTag: String = "",
+        /** 2026-12-14 新增列：MACD 绿翻红（近3日金叉+当前红柱+站上MA20）→「翻红」/「金叉D+n」，空=无 */
+        val macdTurn: String = "",
         // 兼容旧字段
         val dnhigh: Double? = null,
         val dnlow: Double? = null
@@ -196,33 +199,47 @@ object ResonanceAmbushKit {
             // 2026-11-16 用户最终口径：埋伏 = 当日 **≥3 信号共振买** 且 **无卖共振**；不看涨幅。
             val (buyMap, sellMap) = TechChartKit.resonanceOf(outcome, n)
             val lowest = maxOf(0, n - 1 - LOOKBACK_DAYS)
-            val lastBuyD = (n - 1 downTo lowest).firstOrNull { (buyMap[it] ?: 0) >= MIN_RESONANCE }
-            val lastBuy = lastBuyD
-            if (lastBuy == null) continue                        // 近5日无 ≥3 信号共振买
-            // 2026-11-19 审查修：卖共振阈值与详情页K线统一到 ≥2（K线 green 点=2信号卖共振）。
-            // 旧版用 ≥3，导致"买3+卖2同日"埋伏列出、详情页却画绿点，视觉对不上。
-            // 且用户口径是"买入强共振后没有卖出信号" → 买日及之后有任何 ≥2 卖共振就排除。
-            val hasSellAfter = (lastBuy until n).any { (sellMap[it] ?: 0) >= 2 }
-            if (hasSellAfter) continue
-            // 2026-11-17 趋势必要条件（用户口径）：共振≥3 还不够，趋势必须向上/有支撑。
-            // 剑桥科技这类中枢持续下移的票，即使最低位共振买也不入选 —— 风险太大。
-            val trend = com.chin.stockanalysis.strategy.gate.TrendGate.evaluate(bars)
-            if (!trend.pass) {
-                // 自选票的弱趋势共振 → 观察区标注原因（让用户理解"为何没入选"），非自选直接跳过
-                if (code in allWatch) {
-                    weakTrend.add(code to trend.label)
+            val lastBuy = (n - 1 downTo lowest).firstOrNull { (buyMap[it] ?: 0) >= MIN_RESONANCE }
+            // 2026-12-14 用户需求：增第四路「MACD 从股池筛选从绿翻红的票」。
+            // 与共振同表（新增 MACD 列），互不排斥：共振命中时也标 MACD 状态。
+            val macdR = runCatching {
+                MacdTurnAlgo.hit(snaps.map { it.close }, MacdTurnAlgo.LOOKBACK)
+            }.getOrNull()
+            val macdHit = macdR?.hit == true
+            val d: Int
+            val trendLabel: String
+            if (lastBuy != null) {
+                // 2026-11-19 审查修：卖共振阈值与详情页K线统一到 ≥2（K线 green 点=2信号卖共振）。
+                // 旧版用 ≥3，导致"买3+卖2同日"埋伏列出、详情页却画绿点，视觉对不上。
+                // 且用户口径是"买入强共振后没有卖出信号" → 买日及之后有任何 ≥2 卖共振就排除。
+                val hasSellAfter = (lastBuy until n).any { (sellMap[it] ?: 0) >= 2 }
+                if (hasSellAfter) continue
+                // 2026-11-17 趋势必要条件（用户口径）：共振≥3 还不够，趋势必须向上/有支撑。
+                // 剑桥科技这类中枢持续下移的票，即使最低位共振买也不入选 —— 风险太大。
+                val trend = com.chin.stockanalysis.strategy.gate.TrendGate.evaluate(bars)
+                if (!trend.pass) {
+                    // 自选票的弱趋势共振 → 观察区标注原因（让用户理解"为何没入选"），非自选直接跳过
+                    if (code in allWatch) {
+                        weakTrend.add(code to trend.label)
+                    }
+                    continue
                 }
-                continue
+                // 2026-11-18 用户口径①：历史「买共振后均收益≤0」的票不能买（有效性过滤）。
+                // 样本不足(<2笔)保守放行，不误杀新票；已验证无效的进观察区标注。
+                val eff = ResonanceTradeAlgo.effectiveness(bars, buyMap, sellMap, code)
+                if (eff.n >= 2 && !eff.valid) {
+                    if (code in allWatch) weakTrend.add(code to
+                        "共振历史均收益${"%.2f".format(eff.avgPct)}%·胜率${"%.0f".format(eff.winPct)}%（买入无效）")
+                    continue
+                }
+                d = lastBuy
+                trendLabel = trend.label
+            } else {
+                // 第二路：仅 MACD 绿翻红（回测 2012-2026 全池 PF1.54，见 MacdTurnAlgo 注释）
+                if (!macdHit) continue
+                d = n - 1 - (macdR?.daysAgo ?: 0)
+                trendLabel = "MACD绿翻红"
             }
-            // 2026-11-18 用户口径①：历史「买共振后均收益≤0」的票不能买（有效性过滤）。
-            // 样本不足(<2笔)保守放行，不误杀新票；已验证无效的进观察区标注。
-            val eff = ResonanceTradeAlgo.effectiveness(bars, buyMap, sellMap, code)
-            if (eff.n >= 2 && !eff.valid) {
-                if (code in allWatch) weakTrend.add(code to
-                    "共振历史均收益${"%.2f".format(eff.avgPct)}%·胜率${"%.0f".format(eff.winPct)}%（买入无效）")
-                continue
-            }
-            val d = lastBuy
             val strength = buyMap[d] ?: 0
             val sigDate = snaps[d].date
             val sigClose = snaps[d].close
@@ -277,10 +294,11 @@ object ResonanceAmbushKit {
                 localBuy = v.isBuy; localDTurn = v.turningD
             } catch (_: Exception) { }
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
-                latestGainPct = latestGain, score = score, trendLabel = trend.label,
+                latestGainPct = latestGain, score = score, trendLabel = trendLabel,
                 signalPrice = sigPx, dnRange = dnRangeList, dnhigh = dnHi, dnlow = dnLo,
                 grade = localGrade, sixScore = localSix, localBuy = localBuy, localD = localDTurn,
-                leaderTag = leaderMap[StockNameFix.bare(code)] ?: ""))
+                leaderTag = leaderMap[StockNameFix.bare(code)] ?: "",
+                macdTurn = macdR?.takeIf { it.hit }?.text() ?: ""))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
@@ -289,8 +307,10 @@ object ResonanceAmbushKit {
         val watching = mutableListOf<Hit>()
         for (wc in allWatch) {
             if (wc in hitCodes) continue
-            // 2026-11-26：取8根，观察中也带信号价(=当前实时价)，D+1~D+10 用未来5根(有则显示)
-            val sn = try { dao.getByCode(wc, 40).sortedBy { it.date } } catch (_: Exception) { emptyList() }
+            // 2026-11-26：观察中也带信号价(=当前实时价)，D+1~D+10 用未来根(有则显示)
+            // 2026-12-14：40→80 根 —— 要在观察区算 MACD(12/26/9)，EMA 暖机需 ≥78 根，
+            // 用 40 根会算飞（与主表 80 根口径不一致）。
+            val sn = try { dao.getByCode(wc, 80).sortedBy { it.date } } catch (_: Exception) { emptyList() }
             if (sn.isEmpty()) {
                 val nm = try { db.userWatchlistDao().getByCode(wc)?.stockName } catch (_: Exception) { null } ?: wc
                 watching.add(Hit(wc, nm, 0.0, "缺日线", 0.0, 0, "本机无日线·下拉可补"))
@@ -304,9 +324,13 @@ object ResonanceAmbushKit {
             // 信号价 = 当前实时价(用户口径)；D+1~D+10 是未来数据，今日信号还没有未来根，
             // 显式给5个null显示"—"（原循环 k=size-1+d 恒越界，是死逻辑）。
             val dn = List(10) { null as Pair<Double, Double>? }
+            // 2026-12-14：观察中票也带 MACD 绿翻红标注（自选里同样需要看这个状态）
+            val wMacd = runCatching {
+                MacdTurnAlgo.hit(sn.map { it.close }, MacdTurnAlgo.LOOKBACK)
+            }.getOrNull()?.takeIf { it.hit }?.text() ?: ""
             watching.add(Hit(wc, last.name, last.close, last.date, g, 0, watchNote,
                 latestGainPct = g, signalPrice = last.close,
-                trendLabel = "观察中", dnRange = dn))
+                trendLabel = "观察中", dnRange = dn, macdTurn = wMacd))
         }
         // 按信号交易日分组（日期倒序 = 最新在前），组内按涨幅升序（越没涨/跌得越多越靠前）
         val groups = hits.groupBy { it.signalDate }
@@ -323,9 +347,12 @@ object ResonanceAmbushKit {
                 })
             }
         val replenishNote = if (replenished > 0) " · 已补自选日线 $replenished 只" else ""
+        val macdN = hits.count { it.macdTurn.isNotBlank() }
+        val macdNote = if (macdN > 0) " · 其中 MACD绿翻红 $macdN 只" else ""
         val note = if (groups.isEmpty())
-            "今日无「≥${MIN_RESONANCE}信号共振买且无卖」的票$replenishNote"
-        else "扫描 $scanned 只 · 今日命中 ${hits.size} 只（≥${MIN_RESONANCE}信号共振买且无卖）$replenishNote"
+            "今日无「≥${MIN_RESONANCE}信号共振买且无卖」或「MACD绿翻红」的票$replenishNote"
+        else "扫描 $scanned 只 · 今日命中 ${hits.size} 只（≥${MIN_RESONANCE}信号共振买且无卖" +
+            " 或 MACD绿翻红）$macdNote$replenishNote"
         ScanResult(groups, scanned, note, watching)
     }
 
@@ -400,8 +427,9 @@ object ResonanceAmbushKit {
             .map { PanelRow(it, strongByBare[StockNameFix.bare(it.code)]) }
 
         box.addView(TextView(ctx).apply {
-            text = "🔥 共振埋伏 + 强势龙头 · ${r.note}\n" +
+            text = "🔥 共振埋伏 + 强势龙头 + MACD翻红 · ${r.note}\n" +
                 "共振≥${MIN_RESONANCE}买信号 + 无卖出；强势=10日≥5板/连板，或首板/回踩·强分 · 两列都有值=双命中\n" +
+                "MACD=12/26/9 绿翻红（近3日金叉+当前红柱+站上MA20）：翻红=今日金叉 / 金叉D+n=距金叉n日\n" +
                 "强分=启动前特征分(0~100)：一字首板13%成强票、缩量首板7%、连跌≥5后4.9%、断板1~3日守MA5回撤≤15%达7~24%\n" +
                 "六维: C级·数字=六维分(≥5优) │ D型=超卖+前低+阳线+次日确认(四项同时,罕见) · D+n=当日最高/最低涨幅\n"
             textSize = 11f; setTextColor(Color.parseColor("#FFB74D"))
@@ -494,6 +522,7 @@ object ResonanceAmbushKit {
         headRow.addView(headCell("六维", 44))
         headRow.addView(headCell("共振", 38, SortKey.RESONANCE))
         headRow.addView(headCell("强势", 48, SortKey.STRONG))
+        headRow.addView(headCell("MACD", 46))     // 2026-12-14：绿翻红（近3日金叉·站上MA20）
         headRow.addView(headCell("D型", 32))
         headRow.addView(headCell("涨幅", 50, SortKey.GAIN))
         headRow.addView(headCell("现价", 48, SortKey.PRICE))
@@ -505,15 +534,16 @@ object ResonanceAmbushKit {
         // 参考 AmbushFragment.hscroll()，外层横滑 + 内层固定宽度；外层 scroll 仍管上下滚。
         val tableInner = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 760),
-                ViewGroup.LayoutParams.WRAP_CONTENT)
+            // 2026-12-14：新增 MACD 列 + D+10 补齐后总宽约 980dp，固定 760 会裁切 → 交自适应
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         tableInner.addView(headRow)
         tableInner.addView(rowsBox)
         val hscroll = android.widget.HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
-            addView(tableInner, ViewGroup.LayoutParams(dp(ctx, 760),
-                ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(tableInner, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         box.addView(hscroll, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -597,6 +627,11 @@ object ResonanceAmbushKit {
             else -> "#546E7A"
         }
         row.addView(cell(strongTxt, 48, strongColor, 8.5f))
+        // 2026-12-14 新增列：MACD 绿翻红
+        val macdFill = "#FF5252"
+        row.addView(cell(
+            if (h.macdTurn.isNotBlank()) h.macdTurn else "—", 46,
+            if (h.macdTurn.isNotBlank()) macdFill else "#546E7A", 8.5f))
         row.addView(cell(if (h.localD) "✅" else "—", 32,
             if (h.localD) "#FFD54F" else "#546E7A", 9f))
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 50, gainColor))
@@ -604,7 +639,8 @@ object ResonanceAmbushKit {
         row.addView(cell(if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—", 54, "#FFD54F"))
         row.addView(cell(h.signalDate.takeLast(5), 52, "#78909C"))
         // D+1~D+10：当天最大涨幅 / 最低跌幅（两行小字）
-        for (d in 0 until 5) {
+        // 2026-12-14 修：表头画了 D+1~D+10 共 10 列，这里原来只画 5 列（0 until 5）→ 整行错位。
+        for (d in 0 until 10) {
             val rg = h.dnRange.getOrNull(d)
             val cellBox = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
