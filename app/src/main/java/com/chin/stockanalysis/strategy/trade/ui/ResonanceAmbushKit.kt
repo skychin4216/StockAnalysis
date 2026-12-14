@@ -71,7 +71,9 @@ object ResonanceAmbushKit {
         val macdTurn: String = "",
         // 兼容旧字段
         val dnhigh: Double? = null,
-        val dnlow: Double? = null
+        val dnlow: Double? = null,
+        /** 2026-12-15 新增：首次被扫到的时刻 HH:MM（落盘保留，跨刷新不漂移） */
+        val signalTime: String = ""
     )
 
     data class Group(val date: String, val hits: List<Hit>)
@@ -91,6 +93,31 @@ object ResonanceAmbushKit {
         val n = (name ?: "").uppercase()
         return !n.contains("ST") && !n.contains("退") && !n.contains("PT")
     }
+
+    // ── 首次命中时刻落盘（2026-12-15 用户口径：埋伏每 3 分钟扫一次，要记「选到票的分钟」）──
+    private fun firstSeenFile(ctx: Context) = java.io.File(ctx.filesDir, "ambush_first_seen.json")
+
+    private fun loadFirstSeen(ctx: Context): MutableMap<String, String> {
+        try {
+            val f = firstSeenFile(ctx)
+            if (!f.exists()) return mutableMapOf()
+            val o = org.json.JSONObject(f.readText())
+            val m = mutableMapOf<String, String>()
+            o.keys().forEach { m[it] = o.getString(it) }
+            return m
+        } catch (_: Exception) { return mutableMapOf() }
+    }
+
+    private fun saveFirstSeen(ctx: Context, m: Map<String, String>) {
+        try {
+            val o = org.json.JSONObject()
+            m.forEach { (k, v) -> o.put(k, v) }
+            firstSeenFile(ctx).writeText(o.toString())
+        } catch (_: Exception) { }
+    }
+
+    private fun nowHHMM(): String =
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA).format(java.util.Date())
 
     data class ScanResult(
         val groups: List<Group>, val scanned: Int, val note: String,
@@ -153,6 +180,14 @@ object ResonanceAmbushKit {
                 else "⚠ 本页范围(${scopeCodes.size}只)暂无本机日线，请先在对应页加载/补数")
         }
         val hits = mutableListOf<Hit>()
+        // 2026-12-15：首次命中时刻（同一 code+信号日 跨刷新沿用，不随扫描时间漂移）
+        val firstSeen = loadFirstSeen(ctx)
+        val nowT = nowHHMM()
+        var timeDirty = false
+        fun firstTime(code: String, date: String): String {
+            val key = "$code|$date"
+            return firstSeen.getOrPut(key) { timeDirty = true; nowT }
+        }
         val weakTrend = mutableListOf<Pair<String, String>>()   // 共振达标但趋势弱的自选票（进观察区标注）
         // 2026-12-03：PC 龙头 v2.4 标签（wave_alerts 顶层字段），按裸码映射，合并进「强势」列
         val leaderMap: Map<String, String> = runCatching {
@@ -298,7 +333,8 @@ object ResonanceAmbushKit {
                 signalPrice = sigPx, dnRange = dnRangeList, dnhigh = dnHi, dnlow = dnLo,
                 grade = localGrade, sixScore = localSix, localBuy = localBuy, localD = localDTurn,
                 leaderTag = leaderMap[StockNameFix.bare(code)] ?: "",
-                macdTurn = macdR?.takeIf { it.hit }?.text() ?: ""))
+                macdTurn = macdR?.takeIf { it.hit }?.text() ?: "",
+                signalTime = firstTime(code, sigDate)))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
@@ -313,7 +349,8 @@ object ResonanceAmbushKit {
             val sn = try { dao.getByCode(wc, 80).sortedBy { it.date } } catch (_: Exception) { emptyList() }
             if (sn.isEmpty()) {
                 val nm = try { db.userWatchlistDao().getByCode(wc)?.stockName } catch (_: Exception) { null } ?: wc
-                watching.add(Hit(wc, nm, 0.0, "缺日线", 0.0, 0, "本机无日线·下拉可补"))
+                watching.add(Hit(wc, nm, 0.0, "缺日线", 0.0, 0, "本机无日线·下拉可补",
+                    signalTime = firstTime(wc, "缺日线")))
                 continue
             }
             val last = sn.last()
@@ -330,7 +367,8 @@ object ResonanceAmbushKit {
             }.getOrNull()?.takeIf { it.hit }?.text() ?: ""
             watching.add(Hit(wc, last.name, last.close, last.date, g, 0, watchNote,
                 latestGainPct = g, signalPrice = last.close,
-                trendLabel = "观察中", dnRange = dn, macdTurn = wMacd))
+                trendLabel = "观察中", dnRange = dn, macdTurn = wMacd,
+                signalTime = firstTime(wc, last.date)))
         }
         // 按信号交易日分组（日期倒序 = 最新在前），组内按涨幅升序（越没涨/跌得越多越靠前）
         val groups = hits.groupBy { it.signalDate }
@@ -353,6 +391,7 @@ object ResonanceAmbushKit {
             "今日无「≥${MIN_RESONANCE}信号共振买且无卖」或「MACD绿翻红」的票$replenishNote"
         else "扫描 $scanned 只 · 今日命中 ${hits.size} 只（≥${MIN_RESONANCE}信号共振买且无卖" +
             " 或 MACD绿翻红）$macdNote$replenishNote"
+        if (timeDirty) saveFirstSeen(ctx, firstSeen)   // 首次命中时刻落盘，跨刷新/跨天保留
         ScanResult(groups, scanned, note, watching)
     }
 
@@ -481,7 +520,7 @@ object ResonanceAmbushKit {
                 if (sortKey == SortKey.DATE && row.hit.signalDate != lastDate) {
                     lastDate = row.hit.signalDate
                     rowsBox.addView(TextView(ctx).apply {
-                        text = "━━━ 📅 $lastDate  (>=${MIN_RESONANCE}共振 / 强势) ━━━"
+                        text = "━━━ 📅 $lastDate  (>=${MIN_RESONANCE}共振 / 强势 / MACD翻红 · 分时为首次命中时刻) ━━━"
                         textSize = 10f; setTextColor(Color.parseColor("#4DD0E1"))
                         gravity = Gravity.CENTER
                         setPadding(dp(ctx, 4), dp(ctx, 8), dp(ctx, 4), dp(ctx, 4))
@@ -527,7 +566,7 @@ object ResonanceAmbushKit {
         headRow.addView(headCell("涨幅", 50, SortKey.GAIN))
         headRow.addView(headCell("现价", 48, SortKey.PRICE))
         headRow.addView(headCell("信号价", 54))
-        headRow.addView(headCell("信号日", 52, SortKey.DATE))
+        headRow.addView(headCell("分时", 52, SortKey.DATE))   // 2026-12-15：日期已在分隔线，这里只显示首次命中 HH:mm
         for (d in 1..10) headRow.addView(headCell("D+$d", 46))
         headRow.addView(headCell("＋", 20))
         // 2026-11-19：表格支持左右滑（列宽合计 396dp + 左右padding 12dp = 408dp，窄屏不再裁切）。
@@ -637,7 +676,9 @@ object ResonanceAmbushKit {
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 50, gainColor))
         row.addView(cell("%.2f".format(h.price), 48, "#CFD8DC"))
         row.addView(cell(if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—", 54, "#FFD54F"))
-        row.addView(cell(h.signalDate.takeLast(5), 52, "#78909C"))
+        // 2026-12-15：显示首次命中时刻（HH:mm）；无记录时回退日期（兼容旧数据）
+        row.addView(cell(if (h.signalTime.isNotBlank()) h.signalTime else h.signalDate.takeLast(5),
+            52, if (h.signalTime.isNotBlank()) "#FFD54F" else "#78909C"))
         // D+1~D+10：当天最大涨幅 / 最低跌幅（两行小字）
         // 2026-12-14 修：表头画了 D+1~D+10 共 10 列，这里原来只画 5 列（0 until 5）→ 整行错位。
         for (d in 0 until 10) {

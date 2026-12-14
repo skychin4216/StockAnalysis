@@ -11,6 +11,9 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -82,6 +85,36 @@ class ResonanceAmbushFragment : Fragment() {
             }
         }
         load()
+        // 2026-12-15 用户口径：后台每 3 分钟跑一次埋伏，把「选到票的分钟」记进分时列。
+        // 页面开着时顺带刷新 UI；页面关掉后后台仍扫（只更新落盘的首次命中时刻，不碰 UI）。
+        if (bgJob == null) {
+            bgJob = com.chin.stockanalysis.daemon.AutoPickDaemon.scope(ctx).launch {
+                while (isActive) {
+                    delay(AMBUSH_INTERVAL_MS)
+                    val cal = java.util.Calendar.getInstance()
+                    val hm = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 +
+                        cal.get(java.util.Calendar.MINUTE)
+                    val day = cal.get(java.util.Calendar.DAY_OF_WEEK)
+                    if (day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY) continue
+                    if (hm !in (9 * 60 + 25)..(15 * 60 + 5)) continue   // 只盘段扫，夜里不空转
+                    if (isAdded && view != null) {
+                        view?.post { if (isAdded) load() }      // 回主线程，避免碰 viewLifecycleOwner 崩
+                    } else {
+                        runCatching { ResonanceAmbushKit.scan(ctx.applicationContext) }
+                    }
+                }
+            }
+        }
         return root
+    }
+
+    override fun onDestroyView() {
+        // 不取消 bgJob（应用级常驻）；viewLifecycleOwner 的 UI job 会随视图自动取消
+        super.onDestroyView()
+    }
+
+    companion object {
+        private const val AMBUSH_INTERVAL_MS = 3 * 60 * 1000L
+        private var bgJob: Job? = null
     }
 }
