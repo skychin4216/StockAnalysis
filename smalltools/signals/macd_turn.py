@@ -32,12 +32,19 @@ def hist_series(closes, fast=12, slow=26, sig=9):
     return _macd(list(closes), fast=fast, slow=slow, sig=sig)
 
 
-def macd_turn(closes, lookback=5, fast=12, slow=26, sig=9):
+def macd_turn(closes, lookback=5, fast=12, slow=26, sig=9, drop60_max=None):
     """近 lookback 日内「绿翻红」且当前仍红柱。
 
     返回 (hit: bool, days_ago: int, hist_now: float)
       · days_ago=0 表示**今日**金叉；-1 表示无信号。
       · 数据不足（<35 根）一律无信号。
+      · drop60_max：可选低位闸，如 -20.0 = 要求「距 60 日最高收盘 ≤ −20%」。
+
+    2026-12-14 用户「69 只太多、正确率低」→ 回测（--bars 3000，2012-2026）：
+      · +距60日高≤−20%  n=16787 收盘+1.17% 胜48.8% PF1.64 · 兑现≥3% 45.2% ≥5% 30.9%
+      · 纯金叉         n=71256 收盘+0.92% 胜47.0% PF1.52 · 兑现≥3% 39.2% ≥5% 25.5%
+      · 「金叉后没怎么涨」反而差（PF1.30）→ 不可加；首次翻红/红柱/量能/MA5 均无增量。
+    → 低位是唯一稳定提升项，故入池默认带 -20%。
     """
     n = len(closes or [])
     if n < 35 + 2:
@@ -46,6 +53,10 @@ def macd_turn(closes, lookback=5, fast=12, slow=26, sig=9):
     last = n - 1
     if hist[last] <= 0:
         return False, -1, float(hist[last])       # 当前是绿柱 → 不算「翻红」
+    if drop60_max is not None:
+        hi60 = max(closes[-60:]) if n >= 60 else max(closes)
+        if hi60 <= 0 or (closes[last] / hi60 - 1.0) * 100.0 > float(drop60_max):
+            return False, -1, float(hist[last])
     lo = max(1, last - int(lookback))
     for i in range(last, lo - 1, -1):
         if hist[i] > 0 and hist[i - 1] <= 0:       # i 日金叉

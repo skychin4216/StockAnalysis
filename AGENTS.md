@@ -316,6 +316,18 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 - **日期口径**：`asof` = **数据截止日(T-1 收盘)**，推送标题必须写「选股日=今天｜数据截止=asof」。
 - **守护看门狗**：`smalltools/daemon/daemon_guard.py`（08:55 自检 6 守护含 watchdog、缺的 start，日志 run/daemon_guard.log），
   双击入口 `daemon_guard_0855.bat`；计划任务因沙箱黑名单需用户手动 `schtasks` 注册（命令见手册 §160.4）。
+- **开机自启 vbs 曾双重失效（2026-12-14 实证并修复）**：14:29 Windows 自动更新重启后 5 个守护
+  **全没起、停 7.4 小时**（下午盘段全废）。两个独立原因叠加：
+  ① 启动文件夹 `StockAnalysis守护.vbs` 硬编码**旧仓库** `E:\Android\work\dev\StockAnalysis`（已不存在）
+  → 调的 ps1 找不到，隐藏窗口静默失败；
+  ② 仓库内 `smalltools/daemon/daemon_autostart.vbs` 只上溯 2 层，但文件实际在 `smalltools/daemon/` 下
+  → root 被算成 `smalltools`，ps1 路径同样不存在。
+  已改为上溯 3 层 + `FileExists` 校验 + 失败写事件日志；并用 GBK 编码（WScript 按 ANSI 读，UTF-8 中文注释会乱）
+  覆盖到启动文件夹。⚠ 这是机器重启后**唯一**能拉起守护的路径（计划任务被 schtasks 黑名单挡），改动后必须实测。
+- **守护停机跨过 15:00/15:25 的补救（2026-12-14）**：当日尾盘选股与收盘补 K 线都不会跑。
+  补 K 线必须在**进程内**跑（subprocess 会 exit=5）：
+  `python -c "import sys;sys.path.insert(0,'smalltools');from ingest import update_cache_inc as u;u.main(['--force'])"`
+  实测 711/861 成功后再拉剩余 305 只**全部 err**（晚间 WAF 限流），次日 09:00/15:25 守护会自然补齐。
 - **休市不再退出守护（2026-12-14 根治，手册 §179.1）**：`publish/scan/holdings_flow` 休市日**不 `return`**，
   改调 `smalltools/daemon/rest_sleep.py::sleep_to_next_open()` 原地睡到下一交易日 08:00 再继续
   （每 5 分钟写心跳防 stale）。理由：休市退出后三条拉起路径全不成立（rest-wait 不常驻、
