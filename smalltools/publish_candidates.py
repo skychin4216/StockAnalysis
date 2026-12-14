@@ -7242,6 +7242,40 @@ def _kline_coverage_note(log=print):
             pass
 
 
+def _inproc_dag_screen(log=print):
+    """子进程被环境拦截(exit=5)时的**进程内** DAG 选股兜底。
+
+    2026-12-14：与 `_inproc_update_kline` 同一根因。旧逻辑 DAG 子进程秒退后只打
+    「三周期候选为空」→ 一整个盘段 0 票（用户看到的就是「今天没有策略信号」）。
+    进程内 import 执行 `usecase_screen.main()`，需临时换 sys.argv（它内部 argparse）。
+    """
+    import importlib.util
+    path = PREP_DAG
+    d = os.path.dirname(path)
+    old_cwd, old_argv = os.getcwd(), list(sys.argv)
+    try:
+        if d not in sys.path:
+            sys.path.insert(0, d)
+        os.chdir(d)
+        sys.argv = [path]
+        spec = importlib.util.spec_from_file_location("_usecase_screen_inproc", path)
+        if spec is None or spec.loader is None:
+            log("  ✗ 进程内 DAG：无法加载 %s" % path)
+            return False
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)          # __main__ 守卫不触发
+        rc = mod.main()
+        return int(rc or 0) == 0
+    except SystemExit as e:                                       # noqa: BLE001
+        return int(getattr(e, "code", 0) or 0) == 0
+    except Exception as e:  # noqa: BLE001
+        log("  ✗ 进程内 DAG 失败：%s %s" % (type(e).__name__, str(e)[:200]))
+        return False
+    finally:
+        os.chdir(old_cwd)
+        sys.argv = old_argv
+
+
 def run_prep(session, interval=600, log=print, stop_check=None):
     """盘段首刷：下载当日K线缓存 → XML DAG 当日选股（不再跑 smalltools 回溯+拟合）。失败不标记，下个检查点重试。"""
     label = "上午" if session == "am" else "下午"
@@ -7296,6 +7330,12 @@ def run_prep(session, interval=600, log=print, stop_check=None):
                     _kline_coverage_note(log)
                 except Exception:                                # noqa: BLE001
                     pass
+        # DAG 子进程同样会 exit=5 秒退 → 进程内跑，别让整个盘段 0 票
+        if not ok and script == PREP_DAG:
+            log("  ↻ 子进程不可用 → 改用进程内 DAG 选股（不 spawn 子进程）")
+            if _inproc_dag_screen(log):
+                ok, sandbox_blocked = True, False
+                log("  ✓ XML DAG 当日选股 完成（进程内）")
         if not ok:
             break
     # 2026-09-11：同步手机 COS 镜像（实仓 real_positions + 用户关注板块）。PC 侧 exe 与
