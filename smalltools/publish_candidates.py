@@ -6047,7 +6047,13 @@ def _run_python_dag(extra, log=print, stop_check=None, out=None):
                 os.remove(_SNAP_LOCK)
             except OSError:
                 pass
-        return proc.returncode == 0
+        if proc.returncode == 0:
+            return True
+        # 2026-12-14：exit=5（本机沙箱拦截子进程）→ 进程内补跑，避免整段 0 票。
+        if proc.returncode == 5:
+            log("    ↻ DAG 子进程 exit=5（环境拦截）→ 进程内重跑")
+            return _inproc_dag_screen(log, extra)
+        return False
     except (MemoryError, OSError) as e:  # noqa: BLE001
         # 2026-12-08：页面文件耗尽（WinError 1455）会让 Popen 直接抛异常，异常文本可能为空
         # （MemoryError）→ 以前只打一行「子进程异常」，看不出是 OOM。这里显式识别并冷却 20 分钟，
@@ -7242,7 +7248,7 @@ def _kline_coverage_note(log=print):
             pass
 
 
-def _inproc_dag_screen(log=print):
+def _inproc_dag_screen(log=print, extra=None):
     """子进程被环境拦截(exit=5)时的**进程内** DAG 选股兜底。
 
     2026-12-14：与 `_inproc_update_kline` 同一根因。旧逻辑 DAG 子进程秒退后只打
@@ -7257,7 +7263,7 @@ def _inproc_dag_screen(log=print):
         if d not in sys.path:
             sys.path.insert(0, d)
         os.chdir(d)
-        sys.argv = [path]
+        sys.argv = [path] + list(extra or [])
         spec = importlib.util.spec_from_file_location("_usecase_screen_inproc", path)
         if spec is None or spec.loader is None:
             log("  ✗ 进程内 DAG：无法加载 %s" % path)
