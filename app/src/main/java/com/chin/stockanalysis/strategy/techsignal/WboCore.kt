@@ -125,6 +125,27 @@ object WboCore {
         return buyTurn.contains(i)
     }
 
+    /** **C 档（2026-12-14 新增）：涨停后震荡回踩低吸**（与 PC `limit_pullback_hit` 同式）。
+     *  近 window 日出现涨停 → 当日回踩 ≥pullback%（相对涨停日收盘）、未破涨停实体、收盘站上 MA10×0.98。
+     *  回测（limit_pullback_bt，回踩5%/持10日）：均值 +1.59%、PF 3.11 vs 基线 +0.54%/1.36。 */
+    fun limitPullbackHit(bars: List<DailySnapshotEntity>, i: Int = bars.size-1,
+                         pullback: Double = 5.0, window: Int = 5, maRef: Int = 10): Boolean {
+        if (i < 30 || i >= bars.size) return false
+        val c = bars.map { it.close.toDouble() }
+        val o = bars.map { it.open.toDouble() }
+        for (t in maxOf(20, i - window) until i) {
+            if (t < 1 || c[t - 1] <= 0 || c[t] <= 0) continue
+            val chg = (c[t] / c[t - 1] - 1.0) * 100.0
+            if (Math.abs(chg) > 21.0 || chg < 9.5) continue
+            if (c[i] > c[t] * (1 - pullback / 100.0)) continue
+            if (o[t] > 0 && c[i] < o[t] * 0.98) continue
+            val from = maxOf(0, i - maRef + 1)
+            val ma = c.subList(from, i + 1).average()
+            if (ma > 0 && c[i] >= ma * 0.98) return true
+        }
+        return false
+    }
+
     /** 卖点：波峰形态(近2根) + 峰拐下(近2根)。 */
     fun isSell(bars: List<DailySnapshotEntity>, i: Int = bars.size-1, scheme: String = "A"): Boolean {
         if (i < 30 || i >= bars.size) return false

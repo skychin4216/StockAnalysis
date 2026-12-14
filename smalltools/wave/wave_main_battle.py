@@ -138,6 +138,37 @@ def chan3_hit(snaps, i=None, require_turn=True):
     return i in buy_t
 
 
+def limit_pullback_hit(snaps, i=None, pullback=5.0, window=5, ma_ref=10):
+    """**C 档（2026-12-14 新增）：涨停后震荡回踩低吸**。
+
+    用户思路：老龙头/趋势龙/补涨龙涨停后进入震荡，震荡期低位买入胜率与盈亏比更好。
+    判据（回测 limit_pullback_bt：回踩5%+持10日 = 均值+1.59%/PF3.11 vs 基线+0.54%/PF1.36）：
+      近 window 日（默认5）内出现过涨停 → 当日回踩 ≥pullback%（相对涨停日收盘）
+      且未破涨停日开盘（实体）且收盘 ≥MA10×0.98。
+    """
+    if not snaps:
+        return False
+    i = len(snaps) - 1 if i is None else i
+    if i < 30 or i >= len(snaps):
+        return False
+    c = [float(s.get("close") or 0) for s in snaps]
+    o = [float(s.get("open") or 0) for s in snaps]
+    for t in range(max(20, i - window), i):
+        if t < 1 or c[t - 1] <= 0 or c[t] <= 0:
+            continue
+        chg = (c[t] / c[t - 1] - 1.0) * 100.0
+        if abs(chg) > 21.0 or chg < 9.5:
+            continue
+        if c[i] > c[t] * (1 - pullback / 100.0):
+            continue
+        if o[t] > 0 and c[i] < o[t] * 0.98:
+            continue
+        ma = sum(c[max(0, i - ma_ref + 1): i + 1]) / max(1, len(c[max(0, i - ma_ref + 1): i + 1]))
+        if ma > 0 and c[i] >= ma * 0.98:
+            return True
+    return False
+
+
 def mark(snaps, i=None):
     """APK 精选卡片特殊标记（2026-12-13：A=分形突破 / B=ZigZag陡拐，缠论档已删）。"""
     i = len(snaps) - 1 if i is None else i
