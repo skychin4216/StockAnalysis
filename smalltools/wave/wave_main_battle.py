@@ -24,7 +24,7 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 sys.path.insert(0, HERE)
 from wave.wave_system_bt import build_turn_maps, ma_of, IDX_OF, index_dev, index_gate
-from wave.wave_fractal_bt import fractal5, zigzag, slope_maps
+from wave.wave_fractal_bt import chan3, fractal5, zigzag, slope_maps
 
 
 def _prep(snaps):
@@ -112,6 +112,30 @@ def is_sell(snaps, i=None, scheme='A', require_turn=True):
     if require_turn:
         return any(k in sell_t for k in range(max(0, i - 2), i + 1))
     return True
+
+
+def chan3_hit(snaps, i=None, require_turn=True):
+    """缠论底分型（3 根、近 2 根内）+ BB/OBV 谷拐上 → **+2 加分项**（不是入选项）。
+
+    2026-12-14 用户口径：旧 A 档（缠论）负期望已删，但保留这个维度做同分排序加分；
+    命中只加 2 分、不新增名额，绝不改变「谁入选」。
+    """
+    if not snaps:
+        return False
+    i = len(snaps) - 1 if i is None else i
+    if i < 30 or i >= len(snaps):
+        return False
+    h, l, _ = _prep(snaps)
+    try:
+        tr, _pk = chan3(h, l)
+    except Exception:
+        return False
+    if not any(t in tr for t in range(max(0, i - 2), i + 1)):
+        return False
+    if not require_turn:
+        return True
+    buy_t, _sell_t = build_turn_maps(snaps)
+    return i in buy_t
 
 
 def mark(snaps, i=None):

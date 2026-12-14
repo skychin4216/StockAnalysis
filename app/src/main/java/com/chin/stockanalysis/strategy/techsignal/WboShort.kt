@@ -312,11 +312,13 @@ object WboShort {
             }
             // 名称优先取本机快照里的中文名；快照无名时先占位 code，收尾统一解析补全
             val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
+            // 2026-12-14 用户口径：缠论底分型保留为 +2 加分（同分排序用，不改变谁入选）
+            val chan3Bonus = if (runCatching { WboCore.chan3Hit(bars, hit) }.getOrDefault(false)) 2 else 0
             out.add(Pick(
                 code = code, name = snapName.ifBlank { code },
                 // 2026-12-13 改名后：B=ZigZag 80 分 / A=分形5 70 分
                 score = (if (scheme == "B") 80 else 70)
-                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus
+                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + chan3Bonus
                         - (if (reportNote.isNotEmpty()) 15 else 0),
                 reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote",
                 scheme = scheme, flag = flag, signalDate = bars[hit].date,

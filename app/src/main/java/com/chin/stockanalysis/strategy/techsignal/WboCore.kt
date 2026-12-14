@@ -16,6 +16,28 @@ import kotlin.math.sqrt
  */
 object WboCore {
 
+    /** 缠论底/顶分型（3 根，确认滞后 1 根）—— **仅作 +2 加分**，不是独立档位。
+     *  2026-12-14 用户口径：负期望已删档，但保留这个维度做同分排序加分。 */
+    fun chan3(h: List<Double>, l: List<Double>): Pair<Set<Int>, Set<Int>> {
+        val tr = mutableSetOf<Int>(); val pk = mutableSetOf<Int>()
+        for (i in 1 until l.size - 1) {
+            if (l[i] < l[i - 1] && l[i] <= l[i + 1]) tr.add(i)
+            if (h[i] > h[i - 1] && h[i] >= h[i + 1]) pk.add(i)
+        }
+        return tr to pk
+    }
+
+    /** 缠论底分型（近 2 根内）+ 谷拐上 → 短线 +2 加分（与 PC `chan3_hit` 同式）。 */
+    fun chan3Hit(bars: List<DailySnapshotEntity>, i: Int = bars.size-1): Boolean {
+        if (i < 30 || i >= bars.size) return false
+        val h = bars.map { if (it.high > 0) it.high.toDouble() else it.close.toDouble() }
+        val l = bars.map { if (it.low > 0) it.low.toDouble() else it.close.toDouble() }
+        val (tr, _) = chan3(h, l)
+        if (!((maxOf(0, i-2)..i).any { tr.contains(it) })) return false
+        val (buyTurn, _) = turnMaps(bars)
+        return buyTurn.contains(i)
+    }
+
     /** Bill Williams 分形5根（确认滞后2根）—— A 档（默认）。 */
     fun fractal5(h: List<Double>, l: List<Double>): Pair<Set<Int>, Set<Int>> {
         val tr = mutableSetOf<Int>(); val pk = mutableSetOf<Int>()

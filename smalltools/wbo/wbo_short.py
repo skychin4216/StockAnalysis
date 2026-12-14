@@ -23,7 +23,8 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
-from wave.wave_main_battle import is_buy as _mb_buy, is_sell as _mb_sell, mark as _mb_mark
+from wave.wave_main_battle import (is_buy as _mb_buy, is_sell as _mb_sell,
+                                   mark as _mb_mark, chan3_hit as _chan3_hit)
 from wave.wave_system_bt import build_turn_maps
 from resonance.resonance_pool import pool_codes
 
@@ -317,16 +318,25 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 _rg_note = (' +' + _rn) if _rn else ''
             except Exception:
                 pass
+        # 2026-12-14 用户口径：缠论底分型保留为 **+2 加分**（同分排序用，不改变谁入选）
+        _chan3_bonus = 0
+        _chan3_note = ''
+        try:
+            if _chan3_hit(snaps, hit):
+                _chan3_bonus = 2
+                _chan3_note = ' +缠论+2'
+        except Exception:
+            pass
         c.append({
             'code': code, 'name': item.get('name') or code,
             # 2026-12-13 改名后：B=ZigZag（原 C，强信号）给 80，A=分形5（原 B）给 70
             'score': (80 if mark.get('scheme') == 'B' else 70)
-                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus
+                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus + _chan3_bonus
                      - _report_penalty,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s' % (
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
                 ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
-                _vol_note, _reason_note),
+                _vol_note, _chan3_note, _reason_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,

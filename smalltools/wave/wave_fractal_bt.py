@@ -33,6 +33,21 @@ COST = 0.3
 SCHEMES = ('A_fractal5', 'B_zigzag5')
 
 
+def chan3(high, low):
+    """缠论底/顶分型（3 根，确认滞后 1 根）。
+
+    2026-12-14 用户口径：**不作为独立档位**（短线 61 笔 36.1%/-0.60%、卖点无预测力，见手册 §173），
+    只作为 `wbo_short` 的 **+2 加分项**保留，用于同分排序，不新增入选名额。
+    """
+    tr, pk = set(), set()
+    for i in range(1, len(low) - 1):
+        if low[i] < low[i - 1] and low[i] <= low[i + 1]:
+            tr.add(i)
+        if high[i] > high[i - 1] and high[i] >= high[i + 1]:
+            pk.add(i)
+    return tr, pk
+
+
 def fractal5(high, low):
     """方案B：Bill Williams Fractal（5根，确认滞后2根）。"""
     tr, pk = set(), set()
