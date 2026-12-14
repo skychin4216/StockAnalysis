@@ -236,6 +236,16 @@ object WboShort {
                     hit = i; flag = mk; break
                 }
             }
+            // 2026-12-14 新增 C 档：涨停后震荡回踩低吸（独立买点；回测 +1.59%/PF3.11）
+            if (hit == null && "C" in wboSchemes(ctx)) {
+                for (k in 1..6) {
+                    val i = bars.size - k
+                    if (i < 30) break
+                    if (runCatching { WboCore.limitPullbackHit(bars, i) }.getOrDefault(false)) {
+                        hit = i; flag = "🎯C·涨停回踩"; break
+                    }
+                }
+            }
             if (hit == null) continue
             // 2026-12-06：卖出信号冷却（硬否决）+ 连涨追高（默认只标注），与 PC scan_short 同式
             val cdMode = sellCooldownMode
@@ -252,7 +262,7 @@ object WboShort {
             // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
             if (!ampGe3(bars, hit)) continue
             // 2026-12-13 改名后：B=ZigZag（原 C）/ A=分形5（原 B）；缠论档已删
-            val scheme = if (flag.contains("B")) "B" else "A"
+            val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
             // 2026-12-13 用户口径：默认**只 A 档**（= 原 B 分形5：正确率 50.0%、兑现 75.4%、
             // 均值 +0.69%、PF1.46）。ZigZag(B) 样本仅 1 笔，需要时改 prefs wbo_schemes=A,B。
             if (scheme !in wboSchemes(ctx)) continue

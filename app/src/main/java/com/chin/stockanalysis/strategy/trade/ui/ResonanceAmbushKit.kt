@@ -55,9 +55,9 @@ object ResonanceAmbushKit {
         val latestGainPct: Double = 0.0,  // 2026-11-17：最新交易日涨幅（表格新增列）
         val score: Int = 0,               // 2026-11-17：综合排序分（共振×10 + 涨幅惩罚）
         val trendLabel: String = "",      // 2026-11-17：趋势判定标签（必要条件闸）
-        // 2026-11-24 用户明确要求：信号价 + D+1~D+5 逐日涨幅（直接铺列显示）
+        // 2026-11-24 用户明确要求：信号价 + D+1~D+10 逐日涨幅（直接铺列显示）
         val signalPrice: Double = 0.0,
-        /** D+1~D+5：每天 (当日最高涨幅%, 当日最低跌幅%)，相对信号价 */
+        /** D+1~D+10：每天 (当日最高涨幅%, 当日最低跌幅%)，相对信号价 */
         val dnRange: List<Pair<Double, Double>?> = emptyList(),
         // 2026-11-24 用户任务2：APK 本地判定结果（六维+分级+市场闸门+D型）
         val grade: String = "",
@@ -241,7 +241,7 @@ object ResonanceAmbushKit {
             } catch (_: Exception) { "" }.also { benchCache[benchCode] = it }
             // 2026-11-24 用户纠正：信号价应是【得出信号那一分钟的价格】。
             // APK 本机只有日线，暂用信号日收盘近似；QMT 分时接上后替换为真实分钟价。
-            // D+1~D+5 = 每天的 (最高涨幅, 最低跌幅)，相对信号价。
+            // D+1~D+10 = 每天的 (最高涨幅, 最低跌幅)，相对信号价。
             var sigPx = 0.0
             val dnRangeList = mutableListOf<Pair<Double, Double>?>()
             var dnHi: Double? = null
@@ -250,7 +250,7 @@ object ResonanceAmbushKit {
                 val si = snaps.indexOfFirst { it.date == sigDate }
                 if (si >= 0 && snaps[si].close > 0) {
                     sigPx = snaps[si].close
-                    for (d in 1..5) {
+                    for (d in 1..10) {
                         val j = si + d
                         if (j < snaps.size && sigPx > 0) {
                             val day = snaps[j]
@@ -289,8 +289,8 @@ object ResonanceAmbushKit {
         val watching = mutableListOf<Hit>()
         for (wc in allWatch) {
             if (wc in hitCodes) continue
-            // 2026-11-26：取8根，观察中也带信号价(=当前实时价)，D+1~D+5 用未来5根(有则显示)
-            val sn = try { dao.getByCode(wc, 8).sortedBy { it.date } } catch (_: Exception) { emptyList() }
+            // 2026-11-26：取8根，观察中也带信号价(=当前实时价)，D+1~D+10 用未来5根(有则显示)
+            val sn = try { dao.getByCode(wc, 40).sortedBy { it.date } } catch (_: Exception) { emptyList() }
             if (sn.isEmpty()) {
                 val nm = try { db.userWatchlistDao().getByCode(wc)?.stockName } catch (_: Exception) { null } ?: wc
                 watching.add(Hit(wc, nm, 0.0, "缺日线", 0.0, 0, "本机无日线·下拉可补"))
@@ -301,9 +301,9 @@ object ResonanceAmbushKit {
             val g = if (prev > 0) (last.close / prev - 1.0) * 100.0 else 0.0
             val watchNote = weakTrendMap[wc]?.let { "共振达标·$it（趋势闸拦截）" }
                 ?: "当日无≥${MIN_RESONANCE}买共振"
-            // 信号价 = 当前实时价(用户口径)；D+1~D+5 是未来数据，今日信号还没有未来根，
+            // 信号价 = 当前实时价(用户口径)；D+1~D+10 是未来数据，今日信号还没有未来根，
             // 显式给5个null显示"—"（原循环 k=size-1+d 恒越界，是死逻辑）。
-            val dn = List(5) { null as Pair<Double, Double>? }
+            val dn = List(10) { null as Pair<Double, Double>? }
             watching.add(Hit(wc, last.name, last.close, last.date, g, 0, watchNote,
                 latestGainPct = g, signalPrice = last.close,
                 trendLabel = "观察中", dnRange = dn))
@@ -461,7 +461,7 @@ object ResonanceAmbushKit {
                 }
                 rowsBox.addView(buildTableRow(ctx, row.hit, row.strong, onOpen, onAdd))
             }
-            // 2026-11-26 用户要求：观察中并入主表，同列结构 + 同左右滑动 + 同 D+1~D+5
+            // 2026-11-26 用户要求：观察中并入主表，同列结构 + 同左右滑动 + 同 D+1~D+10
             if (watchingRows.isNotEmpty()) {
                 rowsBox.addView(TextView(ctx).apply {
                     text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${watchingRows.size} 只 · 在自选里就一直显示，无天数限制）"
@@ -476,7 +476,7 @@ object ResonanceAmbushKit {
             }
         }
 
-        // 2026-11-24 用户明确列序：名称 | 涨幅 | 现价 | 信号价 | 信号日 | D+1~D+5
+        // 2026-11-24 用户明确列序：名称 | 涨幅 | 现价 | 信号价 | 信号日 | D+1~D+10
         fun headCell(text: String, w: Int, key: SortKey? = null): TextView = TextView(ctx).apply {
             this.text = text
             textSize = 9.5f; setTextColor(Color.parseColor("#FFD54F"))
@@ -499,7 +499,7 @@ object ResonanceAmbushKit {
         headRow.addView(headCell("现价", 48, SortKey.PRICE))
         headRow.addView(headCell("信号价", 54))
         headRow.addView(headCell("信号日", 52, SortKey.DATE))
-        for (d in 1..5) headRow.addView(headCell("D+$d", 46))
+        for (d in 1..10) headRow.addView(headCell("D+$d", 46))
         headRow.addView(headCell("＋", 20))
         // 2026-11-19：表格支持左右滑（列宽合计 396dp + 左右padding 12dp = 408dp，窄屏不再裁切）。
         // 参考 AmbushFragment.hscroll()，外层横滑 + 内层固定宽度；外层 scroll 仍管上下滚。
@@ -603,7 +603,7 @@ object ResonanceAmbushKit {
         row.addView(cell("%.2f".format(h.price), 48, "#CFD8DC"))
         row.addView(cell(if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—", 54, "#FFD54F"))
         row.addView(cell(h.signalDate.takeLast(5), 52, "#78909C"))
-        // D+1~D+5：当天最大涨幅 / 最低跌幅（两行小字）
+        // D+1~D+10：当天最大涨幅 / 最低跌幅（两行小字）
         for (d in 0 until 5) {
             val rg = h.dnRange.getOrNull(d)
             val cellBox = LinearLayout(ctx).apply {
@@ -644,7 +644,7 @@ object ResonanceAmbushKit {
     private fun dp(ctx: Context, v: Int) = QuantUiKit.dp(ctx, v)
 
     /**
-     * 2026-11-19：埋伏项选中 → 前5交易日信号巡诊（D+1~D+5 最高涨幅）。
+     * 2026-11-19：埋伏项选中 → 前5交易日信号巡诊（D+1~D+10 最高涨幅）。
      * 口径与 PC _pick_eval.max_high_window 一致：入选价=信号日收盘，
      * 未来5个交易日每日最高价/入选价-1，取最大值展示（最高价口径）。
      * watching 区的 signalDate 是占位文本，调用方需排除。
@@ -667,7 +667,7 @@ object ResonanceAmbushKit {
                     else {
                         val out = mutableListOf<String>()
                         var maxHigh = 0.0
-                        for (d in 1..5) {
+                        for (d in 1..10) {
                             val j = idx + d
                             if (j >= snaps.size) { out.add("D+$d  —（未来数据不足）"); continue }
                             val s = snaps[j]
@@ -788,7 +788,7 @@ object ResonanceAmbushKit {
                                     fragment, hit.code, hit.name, hit.price, hit.latestGainPct
                                 )
                             }
-                            // 2026-11-24 用户明确要求：D+1~D+5 已直接铺在表格列里，
+                            // 2026-11-24 用户明确要求：D+1~D+10 已直接铺在表格列里，
                             // 点股票【直接进详情页】，不再多一层巡诊弹窗。
                             gotoDetail()
                         }

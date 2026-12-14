@@ -24,7 +24,8 @@ ROOT = os.path.dirname(HERE)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from wave.wave_main_battle import (is_buy as _mb_buy, is_sell as _mb_sell,
-                                   mark as _mb_mark, chan3_hit as _chan3_hit)
+                                   mark as _mb_mark, chan3_hit as _chan3_hit,
+                                   limit_pullback_hit as _limit_pullback)
 from wave.wave_system_bt import build_turn_maps
 from resonance.resonance_pool import pool_codes
 
@@ -221,6 +222,20 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 hit = i
                 mark = _mb_mark(snaps, i)
                 break
+        # 2026-12-14 新增 C 档：涨停后震荡回踩低吸（独立买点，不依赖 is_buy；回测 +1.59%/PF3.11）
+        if hit is None and 'C' in _schemes_allow():
+            # C 档按「涨停后 5 日内回踩」定义，扫描窗口取 6 日（与判据 window 对齐）
+            for k in range(1, 7):
+                i = len(snaps) - k
+                if i < 30:
+                    break
+                try:
+                    if _limit_pullback(snaps, i):
+                        hit = i
+                        mark = {'flag': '🎯C·涨停回踩', 'scheme': 'C', 'color': '#AB47BC'}
+                        break
+                except Exception:
+                    pass
         if hit is None:
             continue
         if str(mark.get('scheme') or '').upper() not in _schemes_allow():
