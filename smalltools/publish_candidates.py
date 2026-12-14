@@ -7991,9 +7991,11 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if hm < 15 * 60 + 25:
                     _sleep_until(_today_at(15, 25), stop_check)
                     continue
-                if _run_script(PREP_DOWNLOAD, log=log, stop_check=stop_check):
+                # 2026-12-14：加 --force —— 盘中快照/QMT 同步会把「当日未收盘」的 K 线写进库
+                # （实测 7 只 amount=None 的 12-14 根），收盘后必须强制重拉真实日 K 覆盖。
+                if _run_script(PREP_DOWNLOAD, log=log, stop_check=stop_check, extra=["--force"]):
                     rhythm_mark_flag("kls")
-                    log("✓ K线库增量更新完成（收盘后 15:25，兜底数据源已新鲜）")
+                    log("✓ K线库增量更新完成（收盘后 15:25 强制覆盖，兜底数据源已新鲜）")
                     try:
                         _kline_coverage_note(log)
                     except Exception:  # noqa: BLE001
