@@ -193,13 +193,24 @@ object ResonanceAmbushKit {
             android.util.Log.w("ResonanceAmbush", "自选日线补数失败: ${e.message}")
         }
         val allCodes = try { dao.getAllCodes() } catch (_: Exception) { emptyList() }
+        // 2026-12-15 用户口径：埋伏只扫**股池算法**筛出的 500~800 只，不再全量 1796。
+        // 股池 = CandidatePool 落 prefs 的 pool_codes（核心龙头+强势+PC中军+板块三大三小）。
+        // 池未生成/为空时回落全量（首次安装兜底），并在 note 里标注。
+        var poolFallback = false
+        val poolCodes = try {
+            ctx.getSharedPreferences("candidate_pool_prefs", Context.MODE_PRIVATE)
+                .getStringSet("pool_codes", emptySet())?.toList().orEmpty()
+        } catch (_: Exception) { emptyList() }
+        val baseCodes = if (poolCodes.isNotEmpty()) poolCodes else {
+            poolFallback = true; allCodes
+        }
         val codes = if (scopeCodes.isNullOrEmpty()) {
-            allCodes
+            baseCodes
         } else {
             // 纯数字取末6位：兼容裸码/sh/sz 前缀/QMT 后缀(.SZ) 三种格式
             fun bare6(c: String) = c.filter { it.isDigit() }.takeLast(6)
             val scopeBare = scopeCodes.map(::bare6).toSet()
-            allCodes.filter { bare6(it) in scopeBare }
+            baseCodes.filter { bare6(it) in scopeBare }
         }
         if (codes.isEmpty()) {
             return@withContext ScanResult(emptyList(), 0,
@@ -425,10 +436,11 @@ object ResonanceAmbushKit {
         val replenishNote = if (replenished > 0) " · 已补自选日线 $replenished 只" else ""
         val macdN = hits.count { it.macdTurn.isNotBlank() }
         val macdNote = if (macdN > 0) " · 其中 MACD绿翻红 $macdN 只" else ""
+        val poolNote = if (poolFallback) " · 股池未生成→回落全量(${allCodes.size})" else " · 股池${poolCodes.size}只"
         val note = if (groups.isEmpty())
-            "今日无「≥${MIN_RESONANCE}信号共振买且无卖」或「MACD绿翻红」的票$replenishNote"
-        else "扫描 $scanned 只 · 今日命中 ${hits.size} 只（≥${MIN_RESONANCE}信号共振买且无卖" +
-            " 或 MACD绿翻红）$macdNote$replenishNote"
+            "今日无「≥${MIN_RESONANCE}信号共振买且无卖」或「MACD绿翻红」的票$replenishNote$poolNote"
+        else "扫描 ${scanned} 只 · 今日命中 ${hits.size} 只（≥${MIN_RESONANCE}信号共振买且无卖" +
+            " 或 MACD绿翻红）$macdNote$replenishNote$poolNote"
         if (timeDirty) saveFirstSeen(ctx, firstSeen)   // 首次命中时刻落盘，跨刷新/跨天保留
         ScanResult(groups, scanned, note, watching)
     }

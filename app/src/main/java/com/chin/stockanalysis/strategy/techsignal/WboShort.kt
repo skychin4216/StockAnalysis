@@ -252,75 +252,96 @@ object WboShort {
                     }
                 }
             }
-            // 2026-12-15 档位重排：涨停回踩 → D 档（原 C）
-            if (hit == null && ("D" in wboSchemes(ctx) || "C" in wboSchemes(ctx))) {
+            // ── 2026-12-15 最终档位映射（与 PC wbo_short + wbo_abcd_bt 同式）──
+            val sch = wboSchemes(ctx)
+            // D = D型转折确认日买（直达订单，优先判定不被 B 吞）
+            if (hit == null && ("D" in sch || "C" in sch)) {
+                for (k in 2..minOf(lookback, 6)) {
+                    val i = bars.size - k
+                    if (i < 32) break
+                    if (runCatching {
+                        com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine.isTurningD(bars, i - 1)
+                    }.getOrDefault(false)) { hit = i; flag = "🎯D·D型转折(直达)"; break }
+                }
+            }
+            // C = 涨停回踩 + 竞价龙头秒板零炸（PC 产物 filesDir/auction_leaders.json）
+            if (hit == null && "C" in sch) {
                 for (k in 1..6) {
                     val i = bars.size - k
                     if (i < 30) break
                     if (runCatching { WboCore.limitPullbackHit(bars, i) }.getOrDefault(false)) {
-                        hit = i; flag = "🎯D·涨停回踩"; break
+                        hit = i; flag = "🎯C·涨停回踩"; break
                     }
                 }
-                // D型转折(胜66.1%/PF2.84)命中即硬入池直达订单 → **B 档**；共振/MACD 加分。
-                // 回测 ambush_signal_bt：D n=3491 胜66.1% PF2.84；D+RES n=2701 胜69.1% PF3.54；
-                // D+RES+MACD+低位 n=9 样本太小 → MACD 只加分不硬卡（与 PC 同式）。
-                if (hit == null && ("B" in wboSchemes(ctx) || "C" in wboSchemes(ctx) ||
-                    "D" in wboSchemes(ctx))) {
-                    for (k in 2..minOf(lookback, 6)) {
-                        val i = bars.size - k
-                        if (i < 32) break
-                        if (!runCatching {
-                            com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine
-                                .isTurningD(bars, i - 1)
-                        }.getOrDefault(false)) continue
-                        val cl = bars.map { it.close.toDouble() }
-                        val mOk = runCatching {
-                            MacdTurnAlgo.hit(cl.subList(0, i + 1)).hit
-                        }.getOrDefault(false)
-                        val resOk = runCatching {
-                            val sub = bars.subList(maxOf(0, i - 60), i + 1)
-                            val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
-                                .evaluate(com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(sub),
-                                    com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
-                            val bm = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.resonanceOf(
-                                outcome ?: return@runCatching false, sub.size).first
-                            (maxOf(0, sub.size - 3) until sub.size).any { (bm[it] ?: 0) >= 3 }
-                        }.getOrDefault(false)
-                        hit = i
-                        flag = "🎯B·D型(直达)" + (if (mOk) "+MACD翻红" else "") + (if (resOk) "+共振" else "")
-                        break
+                if (hit == null) {
+                    val bare = code.filter { it.isDigit() }.takeLast(6)
+                    runCatching {
+                        val lf = java.io.File(ctx.filesDir, "auction_leaders.json")
+                        if (lf.isFile) {
+                            val lu = org.json.JSONObject(lf.readText()).optJSONArray("limit_up_leaders")
+                            if (lu != null && (0 until lu.length()).any {
+                                lu.optJSONObject(it)?.optString("code")?.takeLast(6) == bare }) {
+                                hit = bars.size - 1; flag = "🎯C·竞价龙头(秒板零炸)"
+                            }
+                        }
                     }
                 }
             }
-            if (hit == null) continue
-            // 2026-12-06：卖出信号冷却（硬否决）+ 连涨追高（默认只标注），与 PC scan_short 同式
-            val cdMode = sellCooldownMode
-            val chMode = chaseGateMode
-            val sellDate = sellConflict(bars, hit)
-            val (upDays, nearHigh) = chaseRisk(bars)
-            val sellNote = if (sellDate != null) " ⚠卖出信号冷却($sellDate)" else ""
-            val chaseNote = if (upDays >= 3 && nearHigh) " ⚠连涨${upDays}日且贴60日高" else ""
-            if ((sellNote.isNotEmpty() && cdMode == "on") ||
-                (chaseNote.isNotEmpty() && chMode == "on")) continue
-            val reportNote = (if (cdMode == "report") sellNote else "") +
-                             (if (chMode == "report") chaseNote else "")
-            // 2026-11-28 §120 方法论修正：WBO买点已含OBV谷拐上；MA多头/OBV近5日不下降
-            // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
-            if (!ampGe3(bars, hit)) continue
-            // 2026-12-13 改名后：B=ZigZag（原 C）/ A=分形5（原 B）；缠论档已删
+            // B = 共振≥3 + MACD 绿翻红（回测 PF1.84 最优）
+            if (hit == null && ("B" in sch || "C" in sch)) {
+                val cl = bars.map { it.close.toDouble() }
+                for (k in 1..minOf(lookback, 5)) {
+                    val i = bars.size - k
+                    if (i < 30) break
+                    val sub = bars.subList(maxOf(0, i - 60), i + 1)
+                    val resOk = runCatching {
+                        val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
+                            .evaluate(com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(sub),
+                                com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
+                        val bm = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.resonanceOf(
+                            outcome ?: return@runCatching false, sub.size).first
+                        (maxOf(0, sub.size - 3) until sub.size).any { (bm[it] ?: 0) >= 3 }
+                    }.getOrDefault(false)
+                    val macdOk = if (!resOk) false else runCatching {
+                        MacdTurnAlgo.hit(cl.subList(0, i + 1)).hit
+                    }.getOrDefault(false)
+                    if (resOk && macdOk) { hit = i; flag = "🎯B·共振+MACD翻红"; break }
+                }
+            }
+
+            val hi = hit ?: continue     // 局部非空值，避免 lambda 捕获导致 smart cast 失效
+            // 2026-12-15 新档位标记（按 flag 判定，与 PC scheme 同式）
             val scheme = when {
                 flag.contains("D·") -> "D"
                 flag.contains("B·") -> "B"
                 flag.contains("C") -> "C"
                 else -> "A"
             }
+            // 2026-12-06：卖出信号冷却（硬否决）+ 连涨追高（默认只标注），与 PC scan_short 同式
+            val cdMode = sellCooldownMode
+            val chMode = chaseGateMode
+            val sellDate = sellConflict(bars, hi)
+            val (upDays, nearHigh) = chaseRisk(bars)
+            val sellNote = if (sellDate != null) " ⚠卖出信号冷却($sellDate)" else ""
+            val chaseNote = if (upDays >= 3 && nearHigh) " ⚠连涨${upDays}日且贴60日高" else ""
+            if ((sellNote.isNotEmpty() && cdMode == "on") ||
+                (chaseNote.isNotEmpty() && chMode == "on")) continue
+            // 2026-12-15 杂质过滤：B共振+MACD / C涨停回踩 信号日涨幅>5% 不追高（与 PC 同式）
+            if (scheme in setOf("B", "C") && hi >= 1 && bars[hi - 1].close > 0) {
+                val sigGain = (bars[hi].close / bars[hi - 1].close - 1.0) * 100.0
+                if (sigGain > 5.0) continue
+            }
+            val reportNote = (if (cdMode == "report") sellNote else "") +
+                             (if (chMode == "report") chaseNote else "")
+            // 2026-11-28 §120 方法论修正：WBO买点已含OBV谷拐上；MA多头/OBV近5日不下降
+            // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
+            if (!ampGe3(bars, hi)) continue
             if (scheme !in wboSchemes(ctx) && !(("C" in wboSchemes(ctx)) && scheme in setOf("B","D"))) continue
             // 2026-12-13 用户口径：默认**只 A 档**（= 原 B 分形5：正确率 50.0%、兑现 75.4%、
             // 均值 +0.69%、PF1.46）。ZigZag(B) 样本仅 1 笔，需要时改 prefs wbo_schemes=A,B。
-            if (scheme !in wboSchemes(ctx)) continue
             // 2026-11-28 §122 深跌加分（pos60<=-30% +12；-30~-15% 半吊子 -5）
-            val hi60 = bars.subList(maxOf(0, hit - 59), hit + 1).maxOfOrNull { it.high.toDouble() } ?: 0.0
-            val pos = if (hi60 > 0) bars[hit].close.toDouble() / hi60 - 1 else 0.0
+            val hi60 = bars.subList(maxOf(0, hi - 59), hi + 1).maxOfOrNull { it.high.toDouble() } ?: 0.0
+            val pos = if (hi60 > 0) bars[hi].close.toDouble() / hi60 - 1 else 0.0
             val deepBonus = if (pos <= -0.30) 12 else if (pos <= -0.15) -5 else 0
             val posNote = if (pos <= -0.30) " +深跌优先(${(pos*100).toInt()}%)"
                           else if (pos <= -0.15) " ⚠半吊子下跌(${(pos*100).toInt()}%)" else ""
@@ -331,7 +352,7 @@ object WboShort {
             var resActive = 0
             var resStrength = 0.0
             try {
-                val (active, strength, fresh) = resStrongBuy(bars, hit)
+                val (active, strength, fresh) = resStrongBuy(bars, hi)
                 if (active) {
                     resBonus = 8; resNote = " +共振$strength(距今${fresh}日)"
                     resActive = 1; resStrength = strength.toDouble()
@@ -339,10 +360,10 @@ object WboShort {
             } catch (_: Exception) { }
             // 六维波谷级别（同 WaveSixDimScore 评估口径；C 档视为未达级留空）
             val waveGrade = try {
-                val w = WaveSixDimScore.evaluate(bars, hit)
+                val w = WaveSixDimScore.evaluate(bars, hi)
                 if (w.grade == "C") "" else w.grade
             } catch (_: Exception) { "" }
-            val (rgBonus, rgNote) = regimeBonus(bars, hit, marketBars)
+            val (rgBonus, rgNote) = regimeBonus(bars, hi, marketBars)
             val ambushBonus = if (ambushCodes.contains(code)) 20 else 0
             val ambushNote = if (ambushBonus > 0) " +共振埋伏" else ""
             // 2026-12-07 用户口径（覆盖 §126）：买点共振是充要条件 → 无共振且无共振埋伏直接剔除。
@@ -363,7 +384,7 @@ object WboShort {
             var volBonus = 0
             var volNote = ""
             run {
-                val vs = (maxOf(0, hit - 5)..hit).map { bars[it].volume.toDouble() }
+                val vs = (maxOf(0, hi - 5)..hi).map { bars[it].volume.toDouble() }
                 if (vs.size >= 6 && vs.last() > 0) {
                     val vma = vs.dropLast(1).average()
                     if (vma > 0 && vs.last() >= 1.5 * vma) {
@@ -375,15 +396,16 @@ object WboShort {
             // 名称优先取本机快照里的中文名；快照无名时先占位 code，收尾统一解析补全
             val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
             // 2026-12-14 用户口径：缠论底分型保留为 +2 加分（同分排序用，不改变谁入选）
-            val chan3Bonus = if (runCatching { WboCore.chan3Hit(bars, hit) }.getOrDefault(false)) 2 else 0
+            val chan3Bonus = if (runCatching { WboCore.chan3Hit(bars, hi) }.getOrDefault(false)) 2 else 0
             out.add(Pick(
                 code = code, name = snapName.ifBlank { code },
                 // 2026-12-13 改名后：B=ZigZag 80 分 / A=分形5 70 分
-                score = (if (scheme == "B") 80 else 70)
+                // 2026-12-15 与 PC wbo_abcd_bt 同式：B共振+MACD 90 / C涨停回踩 85 / A波浪 80 / D型 75
+                score = when (scheme) { "B" -> 90; "C" -> 85; "D" -> 75; else -> 80 }
                         + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + chan3Bonus
                         - (if (reportNote.isNotEmpty()) 15 else 0),
-                reason = "WBO主战场买($scheme) ${bars[hit].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote",
-                scheme = scheme, flag = flag, signalDate = bars[hit].date,
+                reason = "WBO主战场买($scheme) ${bars[hi].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote",
+                scheme = scheme, flag = flag, signalDate = bars[hi].date,
                 waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength,
                 price = try { bars.last().close.toDouble() } catch (_: Exception) { 0.0 }
             ))
