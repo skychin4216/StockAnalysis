@@ -7186,6 +7186,62 @@ def _prep_timeout(kind="dag"):
         return int(default)
 
 
+def _inproc_update_kline(log=print):
+    """子进程被环境拦截(exit=5)时的**进程内**兜底：直接调增量模块 main()。
+
+    2026-12-14 根治「数据只到 T-2、成都银行根本不在库」：
+    IDE 沙箱里守护派生的子进程会秒退 exit=5（AGENTS.md 已记载），旧逻辑遇到就
+    「降级放行盘中轮次（沿用现有缓存）」——于是 K 线永远停在旧日期，而且**静默**
+    （用户只看到选股没信号）。进程内调用不经过 spawn，可正常跑完整增量。
+    """
+    try:
+        from ingest import update_cache_inc as _uci
+    except Exception as e:  # noqa: BLE001
+        log("  ! 进程内增量更新不可用：%s %s" % (type(e).__name__, e))
+        return False
+    try:
+        w = str(int(os.environ.get("KLINE_WORKERS", "16")))
+    except (TypeError, ValueError):
+        w = "16"
+    try:
+        _uci.main(["--workers", w])
+        return True
+    except SystemExit as e:                                      # noqa: BLE001
+        return int(getattr(e, "code", 0) or 0) == 0
+    except Exception as e:  # noqa: BLE001
+        log("  ✗ 进程内增量更新失败：%s %s" % (type(e).__name__, str(e)[:160]))
+        return False
+
+
+def _kline_coverage_note(log=print):
+    """补完 K 线后核对覆盖：全池最大日 + 落后只数，落后就留痕（status/推送可见）。"""
+    try:
+        from ingest import update_cache_inc as _uci
+        path = _uci.CACHE_FILE
+        with open(path, encoding="utf-8") as f:
+            store = json.load(f)
+    except Exception:                                            # noqa: BLE001
+        return
+    last = {}
+    for code, ent in store.items():
+        sn = (ent or {}).get("snaps") or []
+        if sn:
+            d = sn[-1].get("date")
+            if d:
+                last[code] = d
+    if not last:
+        return
+    mx = max(last.values())
+    behind = sum(1 for d in last.values() if d < mx)
+    log("[K线覆盖] 全池 %d 只，最新 %s，落后 %d 只" % (len(last), mx, behind))
+    if behind:
+        try:
+            ops_note("kline_coverage_gap",
+                     "K线落后 %d/%d 只（全池最新 %s）" % (behind, len(last), mx))
+        except Exception:                                        # noqa: BLE001
+            pass
+
+
 def run_prep(session, interval=600, log=print, stop_check=None):
     """盘段首刷：下载当日K线缓存 → XML DAG 当日选股（不再跑 smalltools 回溯+拟合）。失败不标记，下个检查点重试。"""
     label = "上午" if session == "am" else "下午"
@@ -7229,6 +7285,17 @@ def run_prep(session, interval=600, log=print, stop_check=None):
         except Exception as e:  # noqa: BLE001
             ok = False
             log("  ✗ %s 异常：%s" % (title, e))
+        # 2026-12-14：下载步失败（exit=5 秒退 / 超时 / 异常）→ 改用**进程内**增量更新，
+        # 不再默默「沿用现有缓存」把数据冻在 T-2（这是「数据反复补不上」的真因）。
+        if not ok and script == PREP_DOWNLOAD:
+            log("  ↻ 子进程不可用 → 改用进程内增量更新（不 spawn 子进程）")
+            if _inproc_update_kline(log):
+                ok, sandbox_blocked = True, False
+                log("  ✓ 下载K线缓存 完成（进程内）")
+                try:
+                    _kline_coverage_note(log)
+                except Exception:                                # noqa: BLE001
+                    pass
         if not ok:
             break
     # 2026-09-11：同步手机 COS 镜像（实仓 real_positions + 用户关注板块）。PC 侧 exe 与
@@ -7443,9 +7510,17 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             except Exception:
                 _skip_rest = False
             if _skip_rest:
-                log("[%s] 非交易日休市 → 盘段守护按设置退出；"
-                    "下一交易日 08:00 由 rest-wait / start all 拉起" % now.strftime("%m-%d %H:%M"))
-                return
+                # 2026-12-14 根治：以前这里直接 return 退出进程，退出后没人保证周一 08:00
+                # 拉起（rest-wait 不常驻 / 计划任务未注册 / watchdog 未常驻）→ 12-14 事故。
+                # 改为原地睡到下一交易日 08:00 再继续，进程常驻但不干活。
+                try:
+                    from daemon.rest_sleep import sleep_to_next_open
+                    sleep_to_next_open(log)
+                except Exception as e:  # noqa: BLE001
+                    log("[%s] 休市休眠失败(%s) → 回落旧行为：退出" % (
+                        now.strftime("%m-%d %H:%M"), e))
+                    return
+                continue
             try:
                 nxt = _tcal.next_trading_at(now, 8, 0)
             except Exception:  # noqa: BLE001
@@ -7873,6 +7948,18 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if _run_script(PREP_DOWNLOAD, log=log, stop_check=stop_check):
                     rhythm_mark_flag("kls")
                     log("✓ K线库增量更新完成（收盘后 15:25，兜底数据源已新鲜）")
+                    try:
+                        _kline_coverage_note(log)
+                    except Exception:  # noqa: BLE001
+                        pass
+                elif _inproc_update_kline(log):
+                    # 2026-12-14：子进程被拦截(exit=5)时改进程内跑，避免收盘补 K 线静默失败
+                    rhythm_mark_flag("kls")
+                    log("✓ K线库增量更新完成（进程内兜底，收盘后 15:25）")
+                    try:
+                        _kline_coverage_note(log)
+                    except Exception:  # noqa: BLE001
+                        pass
                 else:
                     log("K线库增量更新失败，5 分钟后重试")
                     _interruptible_sleep(300, stop_check)

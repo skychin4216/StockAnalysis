@@ -1588,10 +1588,16 @@ def main():
             try:
                 from trade import trade_calendar as _tcal_rest
                 if _tcal_rest.daemon_rest_skip():
-                    print("[%s] 非交易日休市 → 持仓/板块监控按设置退出；"
-                          "下一交易日 08:00 由 rest-wait / start all 拉起"
-                          % datetime.datetime.now().strftime("%m-%d %H:%M"))
-                    break
+                    # 2026-12-14 根治：以前 break 退出进程 → 周一 08:00 无人拉起。
+                    # 改为原地睡到下一交易日 08:00 再继续（进程常驻不干活）。
+                    try:
+                        from daemon.rest_sleep import sleep_to_next_open
+                        sleep_to_next_open(print)
+                    except Exception as _e:  # noqa: BLE001
+                        print("[%s] 休市休眠失败(%s) → 回落旧行为：退出"
+                              % (datetime.datetime.now().strftime("%m-%d %H:%M"), _e))
+                        break
+                    continue
             except Exception:  # noqa: BLE001
                 pass
             try:

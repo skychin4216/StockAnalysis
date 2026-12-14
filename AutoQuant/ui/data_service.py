@@ -24,6 +24,12 @@ try:
     from ui.dragon_filter import DragonStockFilter, StockFilterConfig
     from ui.remote_control import RemoteControl, get_token, TASK_TYPES, TASKS_FILE
 except ImportError:
+    # 2026-12-14 修：本仓库**没有** AutoQuant/autoquant 包（只有 AutoQuant/ui/*），
+    # 旧兜底 `from logger import ...` 依赖 cwd=AutoQuant/ui；而 bridge_daemon 用
+    # cwd=AutoQuant 拉起（`-m ui.data_service`）→ 必抛 ModuleNotFoundError，
+    # 导致 data_api :8888 长期不可达（bridge 日志里 msg.replies 每 5 秒 FAIL）。
+    # 这里把 ui 目录本身加入 sys.path，两种 cwd 都能正确导入。
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from logger import get_logger, setup_logger
     from hot_sector_config import HOT_SECTOR_CONFIG, get_main_board_leaders, get_all_leaders
     from dragon_filter import DragonStockFilter, StockFilterConfig

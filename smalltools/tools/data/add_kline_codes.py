@@ -40,12 +40,29 @@ BEG = "2015-01-01"
 
 
 def _watch_codes():
-    p = os.path.join(ROOT, "data", "picks", "watch_pool.json")
-    try:
-        with open(p, encoding="utf-8") as f:
-            return [it["code"] for it in (json.load(f).get("items") or []) if it.get("code")]
-    except Exception:  # noqa: BLE001
-        return []
+    """关注池票源：内部 watch_pool + **APK 自选镜像**（2026-12-14 补）。
+
+    起因：以前只读 `data/picks/watch_pool.json`（内部 7 只），手机自选同步下来的
+    `data/picks/watchlist.json` 一直被忽略 → 用户自选的票永远不进 kline_store，
+    选股/埋伏/雷达对它们全静默跳过（「某某票根本不在库」）。
+    """
+    out = []
+    for p in (os.path.join(ROOT, "data", "picks", "watch_pool.json"),
+              os.path.join(ROOT, "data", "picks", "watchlist.json")):
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:                                        # noqa: BLE001
+            continue
+        items = d.get("items") if isinstance(d, dict) else d
+        for it in (items or []):
+            if isinstance(it, dict):
+                c = it.get("code") or it.get("stock_code") or it.get("secid")
+            else:
+                c = it
+            if c:
+                out.append(str(c))
+    return out
 
 
 def _holdings_codes():

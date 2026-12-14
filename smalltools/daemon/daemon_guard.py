@@ -36,7 +36,7 @@ for _p in (_TOOLS, _ROOT):
 
 TASK_NAME = "StockAnalysis-daemon-guard-0855"
 LOG = os.path.join(_HERE, "run", "daemon_guard.log")
-TAGS = ["bridge", "scan", "publish", "holdings_flow", "responder"]
+TAGS = ["watchdog", "bridge", "scan", "publish", "holdings_flow", "responder"]
 
 
 def _log(msg):

@@ -86,6 +86,11 @@ DAEMONS = [
      "desc": "持仓+板块资金流监控"},
     {"name": "responder", "script": "daemon/msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
+    # 2026-12-14 根治「休市收盘退出后，下一交易日 08:00 没人拉起」：
+    # 把常驻自愈巡检纳入受管清单（以前它只能手工起，且不在开机自启里 → 全停后无人接管）。
+    # always=True = 休市日也不许跳（它自己要活到周一 08:00 去拉起别人）。
+    {"name": "watchdog", "script": "daemon/watchdog.py", "args": [], "always": True,
+     "desc": "常驻自愈巡检（60s；休市日守到下一交易日 08:00 再拉起全守护）"},
 ]
 BY_NAME = {d["name"]: d for d in DAEMONS}
 ALIAS = {"holdings": "holdings_flow", "holding_flow": "holdings_flow"}
@@ -108,6 +113,9 @@ def rest_day():
 
 def skip_on_rest(name):
     """休市日是否跳过该守护。开关单一事实源 = trade_calendar.daemon_rest_skip()。"""
+    # always=True 的守护（watchdog）休市日也必须活着——它就是周一 08:00 的拉起者。
+    if (BY_NAME.get(name) or {}).get("always"):
+        return False
     try:
         from trade import trade_calendar as _tc
         off = not _tc.daemon_rest_skip()
@@ -211,9 +219,13 @@ def stale_limit():
     守护在非交易时段本就该安静（publish 盘后不推、scan 等到下一盘段），
     用固定 20 分钟会把正常休眠误判成假死（实测周六 19:58 把 publish/holdings_flow
     都标成 stale）。故：
-      · 交易日盘中/尾盘（09:00-15:20）→ 20 分钟（真卡死要能立刻发现）
-      · 交易日盘后                   → 3 小时
-      · 非交易日（周末/节假日）       → 4 小时
+      · 交易日盘中（09:00-11:30 / 13:00-15:20）→ 20 分钟（真卡死要能立刻发现）
+      · 交易日午休（11:30-13:00）           → 120 分钟
+        （2026-12-14：午休 publish 正常空档 90 分钟「下一动作 13:00」，
+          原 20 分钟阈值会把空闲误判 stale → watchdog 每 5 分钟重启一次 publish，
+          13:00 还会叠加"段首必跑"重复出票）
+      · 交易日盘后                         → 3 小时
+      · 非交易日（周末/节假日）             → 4 小时
     """
     try:
         from trade import trade_calendar as _tc
@@ -221,6 +233,8 @@ def stale_limit():
             return 240.0
         now = dt.datetime.now()
         hm = now.hour * 60 + now.minute
+        if (11 * 60 + 30) <= hm < (13 * 60):
+            return 120.0
         if (9 * 60) <= hm <= (15 * 60 + 20):
             return STALE_MIN
         return 180.0
