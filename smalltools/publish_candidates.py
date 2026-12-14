@@ -8021,6 +8021,29 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if _monthly_pool_refresh(dry, log):
                     rhythm_mark_flag("pool")
                 continue
+            # 2026-12-15：15:32 抓东财涨停池 → 秒板零炸板真龙头候选 → 写竞价龙头产物 → 上传。
+            # 进程内 import 调用（subprocess 在本环境 exit=5）。用户口径：一个领涨板块只取1~2个。
+            if rhythm_need_flag("dragon"):
+                if hm < 15 * 60 + 32:
+                    _sleep_until(_today_at(15, 32), stop_check)
+                    continue
+                try:
+                    from leader import limitup_dragon as _ld
+                    _qd, _pool = _ld.fetch_pool("")
+                    _leaders = _ld.detect(_pool)
+                    _ds = (str(_qd)[:4] + "-" + str(_qd)[4:6] + "-" + str(_qd)[6:8]) if len(str(_qd)) == 8 else str(_qd)
+                    _ld.write_back(_ds, _leaders)
+                    log("✓ 涨停池真龙头：涨停 %d 只 → 秒板零炸板 %d 只 → 竞价龙头产物" % (len(_pool), len(_leaders)))
+                    if not dry:
+                        try:
+                            upload_auction_leaders(force=True)
+                            log("✓ 秒板真龙头已上传（APK 下载→竞价龙头可回看）")
+                        except Exception as _eu:                  # noqa: BLE001
+                            log("秒板真龙头上传失败(不阻塞)：%s" % _eu)
+                except Exception as _ed:                          # noqa: BLE001
+                    log("涨停池真龙头失败(不阻塞)：%s %s" % (type(_ed).__name__, _ed))
+                rhythm_mark_flag("dragon")
+                continue
             # 当日流程完毕 → 非交易时间每小时宏观哨兵，直到次日 08:00 盘前情报
             # （2026-09-17 用户需求：大宏观事件先分析再选股并推送，1h 间隔）
             _offhour_watch_until(next_weekday_at(now, 8, 0), dry, log, stop_check)

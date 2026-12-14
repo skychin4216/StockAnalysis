@@ -156,10 +156,12 @@ object WboCore {
     }
 
     /** 标记（2026-12-13 改名）：先判卖，再 B=ZigZag陡拐，最后 A=分形突破（与 PC mark() 同序）。 */
+    /** 2026-12-15：标记按 pipeline 名（wbo_short_dag），不再用 usecase 旧档位词「分形突破/ZigZag陡拐」。
+     *  A 档本体已改波浪（见 ElliotWave），这里只保留「卖」与遗留形态的兼容标记。 */
     fun mark(bars: List<DailySnapshotEntity>, i: Int = bars.size-1): String = when {
-        isSell(bars, i, "A") -> "🔻主战场卖"
-        isBuy(bars, i, "B") -> "⚡B·ZigZag陡拐"
-        isBuy(bars, i, "A") -> "📈A·分形突破"
+        isSell(bars, i, "A") -> "wbo_short_dag·卖"
+        isBuy(bars, i, "B") -> "wbo_short_dag·zigzag"
+        isBuy(bars, i, "A") -> "wbo_short_dag·shape"
         else -> ""
     }
 }

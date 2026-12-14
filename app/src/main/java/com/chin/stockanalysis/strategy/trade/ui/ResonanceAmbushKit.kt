@@ -73,7 +73,9 @@ object ResonanceAmbushKit {
         val dnhigh: Double? = null,
         val dnlow: Double? = null,
         /** 2026-12-15 新增：首次被扫到的时刻 HH:MM（落盘保留，跨刷新不漂移） */
-        val signalTime: String = ""
+        val signalTime: String = "",
+        /** 2026-12-15：首次被扫到那一刻的现价（不再用信号日收盘冒充） */
+        val hitPrice: Double = 0.0
     )
 
     data class Group(val date: String, val hits: List<Hit>)
@@ -94,24 +96,49 @@ object ResonanceAmbushKit {
         return !n.contains("ST") && !n.contains("退") && !n.contains("PT")
     }
 
-    // ── 首次命中时刻落盘（2026-12-15 用户口径：埋伏每 3 分钟扫一次，要记「选到票的分钟」）──
+    // ── 首次命中记录落盘（2026-12-15 用户口径修正）──
+    // value = "HH:mm|当时现价"。用户反馈两个 bug：
+    //   ① 所有分时都是 01:14（首装那晚首扫时刻）→ 加「信号日非当日则作废重记」+ 提供 clearFirstSeen
+    //   ② 信号价 = 现价（代码用信号日收盘，信号就是末根时相同）→ 落盘首次命中那一分钟的现价
+    private data class Seen(val time: String, val price: Double, val date: String) {
+        fun encode() = "$time|$price|$date"
+        companion object {
+            fun decode(v: String): Seen? {
+                val p = v.split("|")
+                if (p.size < 3) return null
+                return Seen(p[0], p[1].toDoubleOrNull() ?: 0.0, p[2])
+            }
+        }
+    }
+
     private fun firstSeenFile(ctx: Context) = java.io.File(ctx.filesDir, "ambush_first_seen.json")
 
-    private fun loadFirstSeen(ctx: Context): MutableMap<String, String> {
+    /** 用户点「从现在开始记录」/ 发现旧数据全同一时刻时调用。 */
+    fun clearFirstSeen(ctx: Context) {
+        try { firstSeenFile(ctx).delete() } catch (_: Exception) { }
+    }
+
+    private fun loadFirstSeen(ctx: Context): MutableMap<String, Seen> {
         try {
             val f = firstSeenFile(ctx)
             if (!f.exists()) return mutableMapOf()
             val o = org.json.JSONObject(f.readText())
-            val m = mutableMapOf<String, String>()
-            o.keys().forEach { m[it] = o.getString(it) }
+            val m = mutableMapOf<String, Seen>()
+            val today = java.time.LocalDate.now().toString()
+            o.keys().forEach { k ->
+                Seen.decode(o.getString(k))?.let { s ->
+                    // 信号日不是今天 → 旧数据（隔夜/隔周）作废，从现在重新记
+                    if (s.date == today) m[k] = s
+                }
+            }
             return m
         } catch (_: Exception) { return mutableMapOf() }
     }
 
-    private fun saveFirstSeen(ctx: Context, m: Map<String, String>) {
+    private fun saveFirstSeen(ctx: Context, m: Map<String, Seen>) {
         try {
             val o = org.json.JSONObject()
-            m.forEach { (k, v) -> o.put(k, v) }
+            m.forEach { (k, v) -> o.put(k, v.encode()) }
             firstSeenFile(ctx).writeText(o.toString())
         } catch (_: Exception) { }
     }
@@ -183,10 +210,17 @@ object ResonanceAmbushKit {
         // 2026-12-15：首次命中时刻（同一 code+信号日 跨刷新沿用，不随扫描时间漂移）
         val firstSeen = loadFirstSeen(ctx)
         val nowT = nowHHMM()
+        val todayStr = java.time.LocalDate.now().toString()
         var timeDirty = false
-        fun firstTime(code: String, date: String): String {
+        data class First(val time: String, val price: Double)
+        fun firstTime(code: String, date: String, priceNow: Double = 0.0): First {
             val key = "$code|$date"
-            return firstSeen.getOrPut(key) { timeDirty = true; nowT }
+            val got = firstSeen[key]
+            if (got != null) return First(got.time, got.price)
+            timeDirty = true
+            val s = Seen(nowT, priceNow, todayStr)
+            firstSeen[key] = s
+            return First(nowT, priceNow)
         }
         val weakTrend = mutableListOf<Pair<String, String>>()   // 共振达标但趋势弱的自选票（进观察区标注）
         // 2026-12-03：PC 龙头 v2.4 标签（wave_alerts 顶层字段），按裸码映射，合并进「强势」列
@@ -328,13 +362,15 @@ object ResonanceAmbushKit {
                 localGrade = v.grade; localSix = v.six.score
                 localBuy = v.isBuy; localDTurn = v.turningD
             } catch (_: Exception) { }
+            val seen = firstTime(code, sigDate, last.close)
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
                 latestGainPct = latestGain, score = score, trendLabel = trendLabel,
                 signalPrice = sigPx, dnRange = dnRangeList, dnhigh = dnHi, dnlow = dnLo,
                 grade = localGrade, sixScore = localSix, localBuy = localBuy, localD = localDTurn,
                 leaderTag = leaderMap[StockNameFix.bare(code)] ?: "",
                 macdTurn = macdR?.takeIf { it.hit }?.text() ?: "",
-                signalTime = firstTime(code, sigDate)))
+                signalTime = seen.time,
+                hitPrice = seen.price))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
@@ -349,8 +385,9 @@ object ResonanceAmbushKit {
             val sn = try { dao.getByCode(wc, 80).sortedBy { it.date } } catch (_: Exception) { emptyList() }
             if (sn.isEmpty()) {
                 val nm = try { db.userWatchlistDao().getByCode(wc)?.stockName } catch (_: Exception) { null } ?: wc
+                val sw = firstTime(wc, "缺日线", 0.0)
                 watching.add(Hit(wc, nm, 0.0, "缺日线", 0.0, 0, "本机无日线·下拉可补",
-                    signalTime = firstTime(wc, "缺日线")))
+                    signalTime = sw.time, hitPrice = sw.price))
                 continue
             }
             val last = sn.last()
@@ -368,7 +405,8 @@ object ResonanceAmbushKit {
             watching.add(Hit(wc, last.name, last.close, last.date, g, 0, watchNote,
                 latestGainPct = g, signalPrice = last.close,
                 trendLabel = "观察中", dnRange = dn, macdTurn = wMacd,
-                signalTime = firstTime(wc, last.date)))
+                signalTime = firstTime(wc, last.date, last.close).time,
+                hitPrice = firstTime(wc, last.date, last.close).price))
         }
         // 按信号交易日分组（日期倒序 = 最新在前），组内按涨幅升序（越没涨/跌得越多越靠前）
         val groups = hits.groupBy { it.signalDate }
@@ -565,7 +603,7 @@ object ResonanceAmbushKit {
         headRow.addView(headCell("D型", 32))
         headRow.addView(headCell("涨幅", 50, SortKey.GAIN))
         headRow.addView(headCell("现价", 48, SortKey.PRICE))
-        headRow.addView(headCell("信号价", 54))
+        headRow.addView(headCell("命中价", 54))   // 2026-12-15：首次扫到时的现价
         headRow.addView(headCell("分时", 52, SortKey.DATE))   // 2026-12-15：日期已在分隔线，这里只显示首次命中 HH:mm
         for (d in 1..10) headRow.addView(headCell("D+$d", 46))
         headRow.addView(headCell("＋", 20))
@@ -675,7 +713,11 @@ object ResonanceAmbushKit {
             if (h.localD) "#FFD54F" else "#546E7A", 9f))
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 50, gainColor))
         row.addView(cell("%.2f".format(h.price), 48, "#CFD8DC"))
-        row.addView(cell(if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—", 54, "#FFD54F"))
+        // 2026-12-15：信号价 = 首次扫到那一刻的现价（不再是信号日收盘/当前价）
+        row.addView(cell(
+            if (h.hitPrice > 0) "%.2f".format(h.hitPrice)
+            else if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—",
+            54, "#FFD54F"))
         // 2026-12-15：显示首次命中时刻（HH:mm）；无记录时回退日期（兼容旧数据）
         row.addView(cell(if (h.signalTime.isNotBlank()) h.signalTime else h.signalDate.takeLast(5),
             52, if (h.signalTime.isNotBlank()) "#FFD54F" else "#78909C"))

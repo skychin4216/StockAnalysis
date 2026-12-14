@@ -188,10 +188,12 @@ def _schemes_allow():
     """WBO_SCHEMES 默认只 A（2026-12-13 改名后：A=分形5 即原 B 档，四项全优；
     缠论档已删除，原 C 档 ZigZag 改名为 B，样本仅 1 笔，默认不进）。
 
-    档位：A=分形5（默认，129 笔 49.6%/+0.70%/PF1.46）/ B=ZigZag（样本噪音）/
-          C=涨停后震荡回踩低吸（2026-12-14 新增，314 笔 31.8%/+1.59%/PF3.11，
-            低胜率高盈亏比）。
-    想同时开 ZigZag 用 WBO_SCHEMES=A,B；想加涨停回踩用 WBO_SCHEMES=A,C。
+    2026-12-15 档位重排（用户拍板）：
+      A=波浪（C浪末端+1/3浪突破，ATR自适应；默认）
+      B=D型转折命中即硬入池直达订单（胜66.1%/PF2.84，共振/MACD 加分）
+      C=兼容并集（A 之外的 B+D 都收，旧配置不失效）
+      D=涨停后震荡回踩低吸（原 C 档，314 笔 PF3.11 低胜率高盈亏比）
+    WBO_SCHEMES=A,B 开 D型直达；A,D 开涨停回踩。
     """
     raw = (os.environ.get('WBO_SCHEMES') or 'A').replace(' ', '')
     return {x.upper() for x in raw.split(',') if x}
@@ -255,8 +257,8 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 mark = ({'flag': '🎯A·波浪', 'scheme': 'A', 'color': '#42A5F5'}
                         if use_wave else _mb_mark(snaps, i))
                 break
-        # 2026-12-14 新增 C 档：涨停后震荡回踩低吸（独立买点，不依赖 is_buy；回测 +1.59%/PF3.11）
-        if hit is None and 'C' in _schemes_allow():
+        # 2026-12-15 档位重排：涨停后震荡回踩低吸 → **D 档**（原 C 档，回测 +1.59%/PF3.11）
+        if hit is None and ('D' in _schemes_allow() or 'C' in _schemes_allow()):
             # C 档按「涨停后 5 日内回踩」定义，扫描窗口取 6 日（与判据 window 对齐）
             for k in range(1, 7):
                 i = len(snaps) - k
@@ -265,14 +267,14 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 try:
                     if _limit_pullback(snaps, i):
                         hit = i
-                        mark = {'flag': '🎯C·涨停回踩', 'scheme': 'C', 'color': '#AB47BC'}
+                        mark = {'flag': '🎯D·涨停回踩', 'scheme': 'D', 'color': '#AB47BC'}
                         break
                 except Exception:
                     pass
-        # 2026-12-15 用户口径：C 档再扩一条腿 —— D型(转折确认) + 共振/MACD 加分。
-        # 回测 smalltools/bt/ambush_signal_bt.py：D n=3491 胜66.1% PF2.84；
-        #   D+RES n=2701 胜69.1% PF3.54；D+RES+MACD+低位 n=9 样本太小 → MACD 只加分不硬卡。
-        if hit is None and 'C' in _schemes_allow():
+        # 2026-12-15 用户口径：D型转折(胜66.1%/PF2.84)命中即**硬入池直达订单** → 归 **B 档**。
+        # 共振≥3 / MACD低位翻红 作为加分（不硬卡，样本 n=9 不足以当硬条件）。
+        # 用户原话：「虽然少，但正确率高，有就必须用到，直达订单」。
+        if hit is None and ('B' in _schemes_allow() or 'C' in _schemes_allow()):
             try:
                 _tdi = _td_ind.compute(snaps)
                 for k in range(2, min(lookback_days, 6) + 1):
@@ -302,18 +304,20 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     except Exception:
                         _res = False
                     hit = i
-                    _flag = '🎯C·D型'
+                    _flag = '🎯B·D型(直达)'
                     if m_ok:
                         _flag += '+MACD翻红'
                     if _res:
                         _flag += '+共振'
-                    mark = {'flag': _flag, 'scheme': 'C', 'color': '#7E57C2'}
+                    mark = {'flag': _flag, 'scheme': 'B', 'color': '#7E57C2'}
                     break
             except Exception:
                 pass
         if hit is None:
             continue
-        if str(mark.get('scheme') or '').upper() not in _schemes_allow():
+        _mk_scheme = str(mark.get('scheme') or '').upper()
+        _allow = _schemes_allow()
+        if _mk_scheme not in _allow and not ('C' in _allow and _mk_scheme in ('B', 'D')):
             continue
         # 2026-12-06：卖出信号冷却（硬否决默认 on）+ 连涨追高（默认只标注，见 _chase_mode）。
         # 用户口径「卖出信号不得反手买」；龙头直达路径只豁免追高、不豁免卖出信号。
@@ -419,7 +423,8 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             pass
         c.append({
             'code': code, 'name': item.get('name') or code,
-            # 2026-12-13 改名后：B=ZigZag（原 C，强信号）给 80，A=分形5（原 B）给 70
+            # 2026-12-15：标记按 pipeline 名（wbo_short_dag）而非 usecase/档位字母；
+            # 档位字母仍留在 wbo_scheme 字段供内部统计，但展示统一带 pipeline 前缀。
             'score': (80 if mark.get('scheme') == 'B' else 70)
                      + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus + _chan3_bonus
                      - _report_penalty,
@@ -428,7 +433,9 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
                 _vol_note, _chan3_note, _reason_note),
             'extra': {
-                'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
+                'wbo_scheme': mark.get('scheme'),
+                'wbo_pipeline': 'wbo_short_dag',
+                'wbo_flag': 'wbo_short_dag·' + str(mark.get('flag') or '').lstrip('🎯📈⚡🔻'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,

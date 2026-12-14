@@ -252,19 +252,20 @@ object WboShort {
                     }
                 }
             }
-            // C 档：涨停后震荡回踩低吸（回测 +1.59%/PF3.11）
-            if (hit == null && "C" in wboSchemes(ctx)) {
+            // 2026-12-15 档位重排：涨停回踩 → D 档（原 C）
+            if (hit == null && ("D" in wboSchemes(ctx) || "C" in wboSchemes(ctx))) {
                 for (k in 1..6) {
                     val i = bars.size - k
                     if (i < 30) break
                     if (runCatching { WboCore.limitPullbackHit(bars, i) }.getOrDefault(false)) {
-                        hit = i; flag = "🎯C·涨停回踩"; break
+                        hit = i; flag = "🎯D·涨停回踩"; break
                     }
                 }
-                // 2026-12-15 C 档第二腿：D型转折（需 i+1 确认，买在确认日 i）+ 共振/MACD 加分。
+                // D型转折(胜66.1%/PF2.84)命中即硬入池直达订单 → **B 档**；共振/MACD 加分。
                 // 回测 ambush_signal_bt：D n=3491 胜66.1% PF2.84；D+RES n=2701 胜69.1% PF3.54；
                 // D+RES+MACD+低位 n=9 样本太小 → MACD 只加分不硬卡（与 PC 同式）。
-                if (hit == null) {
+                if (hit == null && ("B" in wboSchemes(ctx) || "C" in wboSchemes(ctx) ||
+                    "D" in wboSchemes(ctx))) {
                     for (k in 2..minOf(lookback, 6)) {
                         val i = bars.size - k
                         if (i < 32) break
@@ -286,7 +287,7 @@ object WboShort {
                             (maxOf(0, sub.size - 3) until sub.size).any { (bm[it] ?: 0) >= 3 }
                         }.getOrDefault(false)
                         hit = i
-                        flag = "🎯C·D型" + (if (mOk) "+MACD翻红" else "") + (if (resOk) "+共振" else "")
+                        flag = "🎯B·D型(直达)" + (if (mOk) "+MACD翻红" else "") + (if (resOk) "+共振" else "")
                         break
                     }
                 }
@@ -307,7 +308,13 @@ object WboShort {
             // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
             if (!ampGe3(bars, hit)) continue
             // 2026-12-13 改名后：B=ZigZag（原 C）/ A=分形5（原 B）；缠论档已删
-            val scheme = when { flag.contains("C") -> "C"; flag.contains("B") -> "B"; else -> "A" }
+            val scheme = when {
+                flag.contains("D·") -> "D"
+                flag.contains("B·") -> "B"
+                flag.contains("C") -> "C"
+                else -> "A"
+            }
+            if (scheme !in wboSchemes(ctx) && !(("C" in wboSchemes(ctx)) && scheme in setOf("B","D"))) continue
             // 2026-12-13 用户口径：默认**只 A 档**（= 原 B 分形5：正确率 50.0%、兑现 75.4%、
             // 均值 +0.69%、PF1.46）。ZigZag(B) 样本仅 1 笔，需要时改 prefs wbo_schemes=A,B。
             if (scheme !in wboSchemes(ctx)) continue
