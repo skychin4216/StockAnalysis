@@ -314,8 +314,27 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   `apk_picks/orders`）+ `data/round_tables/*` 已清空，原件归档 `tmp/legacy_pick_stats_20261208/`，
   基线标记 `data/selection_records/BASELINE_20261208.json`。回测归档 `data/backtest/accuracy/` 不动（按 engine_fp 分）。
 - **日期口径**：`asof` = **数据截止日(T-1 收盘)**，推送标题必须写「选股日=今天｜数据截止=asof」。
-- **守护看门狗**：`smalltools/daemon/daemon_guard.py`（08:55 自检 5 守护、缺的 start，日志 run/daemon_guard.log），
+- **守护看门狗**：`smalltools/daemon/daemon_guard.py`（08:55 自检 6 守护含 watchdog、缺的 start，日志 run/daemon_guard.log），
   双击入口 `daemon_guard_0855.bat`；计划任务因沙箱黑名单需用户手动 `schtasks` 注册（命令见手册 §160.4）。
+- **休市不再退出守护（2026-12-14 根治，手册 §179.1）**：`publish/scan/holdings_flow` 休市日**不 `return`**，
+  改调 `smalltools/daemon/rest_sleep.py::sleep_to_next_open()` 原地睡到下一交易日 08:00 再继续
+  （每 5 分钟写心跳防 stale）。理由：休市退出后三条拉起路径全不成立（rest-wait 不常驻、
+  08:55 计划任务因 `schtasks` 黑名单从未注册、watchdog 未常驻）→ 12-08/12-13/12-14 连续三次
+  「周一 08:00 三守护全停」。`watchdog` 已纳入 `DAEMONS`（`always=True` 休市日免跳过）并随登录自启拉起；
+  ⚠ watchdog 在 **IDE 沙箱内不work**（派生不出存活子进程 + `tasklist` 探测秒退 → 会误判全没在跑），
+  必须在系统终端/登录自启里起，验收看 `_daemon_watchdog.log` 只应有「启动」一行。
+  另 `stale_limit()` 午休（11:30-13:00）单列 120 分钟，否则空闲 publish 会被判 stale 反复重启。
+- **K 线补齐不再静默失败（2026-12-14，手册 §179.2）**：`run_prep` 下载步遇 `exit=5`/超时不再只
+  「降级沿用旧缓存」，改调 `publish_candidates._inproc_update_kline()` **进程内**跑
+  `ingest.update_cache_inc.main()`（不 spawn，绕开沙箱限制）；15:25 收盘补 K 线同样兜底。
+  补完必打 `[K线覆盖] 全池 N / 最新日 / 落后 M`，落后即 `ops_note` 留痕。
+- **用户自选票必须能进 PC 库（2026-12-14，手册 §179.3）**：APK 自选上行改**黑名单**
+  `SYSTEM_ONLY_SOURCES={auto,system,pc_push}`（原白名单把 `highdiv/resonance_ambush/shortterm`
+  共 23 只挡掉）+ `StockApp` 冷启每日补传一次全量；PC `add_kline_codes._watch_codes()`
+  读 `watch_pool.json` ∪ `picks/watchlist.json`（自选镜像）。
+- **data_api :8888 已修（2026-12-14）**：`AutoQuant/ui/data_service.py` 的 ImportError 兜底
+  需把 `AutoQuant/ui` 自身加入 `sys.path`（本仓库无 `autoquant` 包），否则 bridge 用
+  `cwd=AutoQuant` 拉起必失败、`:8888` 不监听、APK 远程命令全废。
 - **盘前情报板块动量（2026-12-08，双端）**：`smalltools/sector/sector_momentum.py`（本地日K等权，
   ret3/ret5/ret20+连涨）；`daily_intel.verdicts()` 第⑨条把「ret3≥1.5% 且 ret5>0 且连涨≥2」的板块
   列为利好（ret3≥3 记「强」），正文加「八、A股板块动量榜」，JSON 增 `momentum` 字段。

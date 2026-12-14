@@ -42,6 +42,19 @@ class StockApp : Application() {
             runCatching { com.chin.stockanalysis.storage.HistoryTrim.trim(this@StockApp) }
             // 2026-12-14：change_pct 一次性校正（真机实测 14.6% 行与 close 不符；幂等，跑过一次即跳过）
             runCatching { com.chin.stockanalysis.storage.SnapshotPctFixer.fix(this@StockApp) }
+            // 2026-12-14：自选上行补传。上行只在「用户加票」时触发 → 存量自选
+            // （highdiv/resonance_ambush/shortterm 等 23 只）永远同步不到 PC，
+            // PC 补 K 线/埋伏/雷达对它们全静默跳过。这里每天冷启补传一次全量快照。
+            runCatching {
+                val sp = getSharedPreferences("quant_strategy", MODE_PRIVATE)
+                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+                    .format(java.util.Date())
+                if (sp.getString("watchlist_up_sync_date", "") != today) {
+                    sp.edit().putString("watchlist_up_sync_date", today).apply()
+                    com.chin.stockanalysis.cloud.CloudSyncManager
+                        .autoSyncWatchlistFromUi(this@StockApp)
+                }
+            }
             // 2026-12-04：USB 分片导入（push/kline/kline_snap_YYYY.jsonl.gz）
             runCatching { com.chin.stockanalysis.storage.KlineYearImporter.importIfAny(this@StockApp) }
             // 2026-12-05：模拟持仓零成本回填（K线导入之后才有价格）

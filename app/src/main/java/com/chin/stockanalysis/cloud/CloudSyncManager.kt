@@ -843,8 +843,16 @@ class CloudSyncManager(private val context: Context) {
             }
         }
 
-    /** 用户主动新增的 source（只同步这些，避免程序自动选股污染 PC 备选池）。 */
-    private val USER_ADDED_SOURCES = setOf("manual", "search_add", "sector_search", "apk")
+    /**
+     * 只排除**程序自动写入**的 source，其余（含将来新增来源）默认上行。
+     *
+     * 2026-12-14 修：原实现是白名单 `{manual, search_add, sector_search, apk}`，
+     * 真机库实测 46 只自选里有 23 只（`highdiv` 20 / `resonance_ambush` 2 / `shortterm` 1）
+     * **从不上行** → PC 端 `data/picks/watchlist.json` 永远缺这些票 → 补 K 线/埋伏/雷达
+     * 全看不到（用户反馈「某某票根本不在库」的真因之一）。黑名单只挡自动源，
+     * 避免以后再新增一个来源就静默丢失。
+     */
+    private val SYSTEM_ONLY_SOURCES = setOf("auto", "system", "pc_push")
 
     /**
      * 供 UI 在「用户新增股票成功后」调用：把 user_watchlist 里用户主动新增的票
@@ -867,7 +875,7 @@ class CloudSyncManager(private val context: Context) {
                 try {
                     val rows = org.json.JSONArray()
                     for (w in db.userWatchlistDao().getAll()) {
-                        if (w.source !in USER_ADDED_SOURCES) continue
+                        if (w.source in SYSTEM_ONLY_SOURCES) continue
                         rows.put(org.json.JSONObject().apply {
                             put("stock_code", w.stockCode)
                             put("stock_name", w.stockName)

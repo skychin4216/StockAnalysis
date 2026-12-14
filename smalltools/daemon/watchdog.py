@@ -41,6 +41,12 @@ HEALTH_TIMEOUT = 3.0       # data_api 健康探测超时（秒）
 RESTART_COOLDOWN = 300     # 同一守护重启用冷却（秒），防抖动风暴
 _DATA_API_HEALTH = "http://127.0.0.1:8888/health"
 
+# 2026-12-14：盘段型守护（选股/情报/持仓流）只在交易日 08:00 之后拉起。
+# 否则周一 00:00 一过 rest_day 变 False，就会在凌晨把三个盘段守护全部点亮空转一夜。
+# bridge/responder 保持交易日 24h（APK 远程命令/消息应答夜间也要能通）。
+_SESSION_DAEMONS = ("publish", "scan", "holdings_flow")
+_START_HOUR = 8
+
 # start_one 返回的「无需动作」消息，遇到这些不打日志
 _SKIP_MSGS = ("已在运行", "已在运行(接管)", "已在运行(锁内复核)", "其他 start 进行中，跳过")
 
@@ -97,12 +103,23 @@ def main():
         print("[watchdog] 已有实例在运行，退出", flush=True)
         return
     from daemon import daemon_ctl as dc 
+    import datetime as _dt
     print("[watchdog] 启动，每 %ds 巡检（含挂死探测）" % INTERVAL, flush=True)
     try:
         while True:
             try:
-                # ① 进程级保活（pid 没了就拉起）
+                # 2026-12-14：休市日只守夜不动手（等 rest_day() 翻 False）；盘段型守护
+                # 还要等到当天 08:00 —— 这两条就是「周末退出后周一没人拉起」的根治点。
+                rest = dc.rest_day()
+                now = _dt.datetime.now()
+                early = now.hour < _START_HOUR
                 for d in dc.DAEMONS:
+                    if d["name"] == "watchdog":
+                        continue                                     # 不自己拉自己
+                    if rest:
+                        continue                                     # 休市日全部交给 rest_day 判定
+                    if d["name"] in _SESSION_DAEMONS and early:
+                        continue                                     # 盘段型 08:00 前不点灯
                     try:
                         r = dc.start_one(d)
                         msg = r.get("msg", "")
@@ -111,21 +128,22 @@ def main():
                     except Exception:                            # noqa: BLE001
                         traceback.print_exc()
 
-                # ② 挂死探测
+                # ② 挂死探测（休市日不做：没有活干，stale 无意义）
                 # 2a. data_api 直接 HTTP 健康探（端口卡死一线检测）
                 da = next((x for x in dc.DAEMONS if x["name"] == "data_api"), None)
-                if da is not None and not _probe_data_api():
+                if not rest and da is not None and not _probe_data_api():
                     _maybe_restart(dc, da, "HTTP /health 无响应")
 
                 # 2b. 通用 stale 扫（relay 等日志心跳超时→疑假死）
-                try:
-                    for s in dc.status_all():
-                        if s.get("state") == "stale":
-                            d = next((x for x in dc.DAEMONS if x["name"] == s["name"]), None)
-                            if d:
-                                _maybe_restart(dc, d, "心跳超时 stale")
-                except Exception:                                # noqa: BLE001
-                    traceback.print_exc()
+                if not rest:
+                    try:
+                        for s in dc.status_all():
+                            if s.get("state") == "stale" and s.get("name") != "watchdog":
+                                d = next((x for x in dc.DAEMONS if x["name"] == s["name"]), None)
+                                if d:
+                                    _maybe_restart(dc, d, "心跳超时 stale")
+                    except Exception:                            # noqa: BLE001
+                        traceback.print_exc()
             except Exception:                                    # noqa: BLE001
                 traceback.print_exc()
             time.sleep(INTERVAL)
