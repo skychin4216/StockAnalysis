@@ -75,7 +75,7 @@ DAEMONS = [
     {"name": "bridge", "script": "daemon/bridge_daemon.py", "args": [],
      "desc": "手机桥（含data_api/relay子进程，与 scan 强依赖）"},
     {"name": "scan", "script": "market/market_scan.py", "args": ["--daemon"],
-     "desc": "盘中情报扫描（快讯/研报/亚太）"},
+     "desc": "盘中情报扫描（快讯/研报/亚太）", "stale_min": 90},
     # 2026-11-07 与 APK AutoPickRhythm.DEFAULT_INTERVAL_MS=10min 及 daemon 时刻表对齐：
     # 2026-11-26：间隔可由环境变量 PUBLISH_INTERVAL 覆盖（默认600=10分钟，与APK对齐；
     #   设60=1分钟，用于 QMT 实时数据接入后的高频扫描）。
@@ -310,7 +310,8 @@ def status_of(d, stale_min=None):
 
 def status_all(stale_min=None):
     lim = stale_min or stale_limit()
-    return [status_of(d, lim) for d in DAEMONS]
+    # 每个守护可自带 stale_min 覆盖（scan 每 1 小时才写一次心跳，20 分钟阈值必误报 stale）
+    return [status_of(d, d.get("stale_min") or lim) for d in DAEMONS]
 
 
 def _proc_alive_for(d):
