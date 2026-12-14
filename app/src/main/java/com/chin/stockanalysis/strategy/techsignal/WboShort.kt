@@ -252,13 +252,42 @@ object WboShort {
                     }
                 }
             }
-            // 2026-12-14 新增 C 档：涨停后震荡回踩低吸（独立买点；回测 +1.59%/PF3.11）
+            // C 档：涨停后震荡回踩低吸（回测 +1.59%/PF3.11）
             if (hit == null && "C" in wboSchemes(ctx)) {
                 for (k in 1..6) {
                     val i = bars.size - k
                     if (i < 30) break
                     if (runCatching { WboCore.limitPullbackHit(bars, i) }.getOrDefault(false)) {
                         hit = i; flag = "🎯C·涨停回踩"; break
+                    }
+                }
+                // 2026-12-15 C 档第二腿：D型转折（需 i+1 确认，买在确认日 i）+ 共振/MACD 加分。
+                // 回测 ambush_signal_bt：D n=3491 胜66.1% PF2.84；D+RES n=2701 胜69.1% PF3.54；
+                // D+RES+MACD+低位 n=9 样本太小 → MACD 只加分不硬卡（与 PC 同式）。
+                if (hit == null) {
+                    for (k in 2..minOf(lookback, 6)) {
+                        val i = bars.size - k
+                        if (i < 32) break
+                        if (!runCatching {
+                            com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine
+                                .isTurningD(bars, i - 1)
+                        }.getOrDefault(false)) continue
+                        val cl = bars.map { it.close.toDouble() }
+                        val mOk = runCatching {
+                            MacdTurnAlgo.hit(cl.subList(0, i + 1)).hit
+                        }.getOrDefault(false)
+                        val resOk = runCatching {
+                            val sub = bars.subList(maxOf(0, i - 60), i + 1)
+                            val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
+                                .evaluate(com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(sub),
+                                    com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
+                            val bm = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.resonanceOf(
+                                outcome ?: return@runCatching false, sub.size).first
+                            (maxOf(0, sub.size - 3) until sub.size).any { (bm[it] ?: 0) >= 3 }
+                        }.getOrDefault(false)
+                        hit = i
+                        flag = "🎯C·D型" + (if (mOk) "+MACD翻红" else "") + (if (resOk) "+共振" else "")
+                        break
                     }
                 }
             }
