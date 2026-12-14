@@ -173,7 +173,10 @@ def _schemes_allow():
     """WBO_SCHEMES 默认只 A（2026-12-13 改名后：A=分形5 即原 B 档，四项全优；
     缠论档已删除，原 C 档 ZigZag 改名为 B，样本仅 1 笔，默认不进）。
 
-    想同时开 ZigZag 用 WBO_SCHEMES=A,B。
+    档位：A=分形5（默认，129 笔 49.6%/+0.70%/PF1.46）/ B=ZigZag（样本噪音）/
+          C=涨停后震荡回踩低吸（2026-12-14 新增，314 笔 31.8%/+1.59%/PF3.11，
+            低胜率高盈亏比）。
+    想同时开 ZigZag 用 WBO_SCHEMES=A,B；想加涨停回踩用 WBO_SCHEMES=A,C。
     """
     raw = (os.environ.get('WBO_SCHEMES') or 'A').replace(' ', '')
     return {x.upper() for x in raw.split(',') if x}
