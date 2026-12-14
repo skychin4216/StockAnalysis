@@ -403,8 +403,7 @@ object ResonanceAmbushKit {
             text = "🔥 共振埋伏 + 强势龙头 · ${r.note}\n" +
                 "共振≥${MIN_RESONANCE}买信号 + 无卖出；强势=10日≥5板/连板，或首板/回踩·强分 · 两列都有值=双命中\n" +
                 "强分=启动前特征分(0~100)：一字首板13%成强票、缩量首板7%、连跌≥5后4.9%、断板1~3日守MA5回撤≤15%达7~24%\n" +
-                "六维: C级·数字=六维分(≥5优) │ D型=超卖+前低+阳线+次日确认(四项同时,罕见) · D+n=当日最高/最低涨幅\n" +
-                "来源列：双=共振+强势 / 共振(≥3) / 强势(10日≥5板·连板·首板强分·回踩) / 自选(观察中)"
+                "六维: C级·数字=六维分(≥5优) │ D型=超卖+前低+阳线+次日确认(四项同时,罕见) · D+n=当日最高/最低涨幅\n"
             textSize = 11f; setTextColor(Color.parseColor("#FFB74D"))
             setPadding(dp(ctx, 4), 0, dp(ctx, 4), dp(ctx, 8))
         })
@@ -465,7 +464,7 @@ object ResonanceAmbushKit {
             // 2026-11-26 用户要求：观察中并入主表，同列结构 + 同左右滑动 + 同 D+1~D+5
             if (watchingRows.isNotEmpty()) {
                 rowsBox.addView(TextView(ctx).apply {
-                    text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${watchingRows.size} 只）"
+                    text = "👀 观察中（自选 · 今日无≥${MIN_RESONANCE}买共振，${watchingRows.size} 只 · 在自选里就一直显示，无天数限制）"
                     textSize = 11f; setTextColor(Color.parseColor("#90A4AE"))
                     setPadding(dp(ctx, 4), dp(ctx, 12), dp(ctx, 4), dp(ctx, 4))
                 })
@@ -495,8 +494,6 @@ object ResonanceAmbushKit {
         headRow.addView(headCell("六维", 44))
         headRow.addView(headCell("共振", 38, SortKey.RESONANCE))
         headRow.addView(headCell("强势", 48, SortKey.STRONG))
-        // 2026-12-14 用户反馈：观察中的票混在表里却看不出「从哪条路进来」
-        headRow.addView(headCell("来源", 36))
         headRow.addView(headCell("D型", 32))
         headRow.addView(headCell("涨幅", 50, SortKey.GAIN))
         headRow.addView(headCell("现价", 48, SortKey.PRICE))
@@ -600,17 +597,6 @@ object ResonanceAmbushKit {
             else -> "#546E7A"
         }
         row.addView(cell(strongTxt, 48, strongColor, 8.5f))
-        // 来源：双=共振+强势 / 共振 / 强势 / 自选（观察中）
-        val srcTxt = when {
-            h.buyCount >= MIN_RESONANCE && strong != null -> "双"
-            h.buyCount >= MIN_RESONANCE -> "共振"
-            strong != null -> "强势"
-            else -> "自选"
-        }
-        val srcColor = when (srcTxt) {
-            "双" -> "#FF5252"; "共振" -> "#FF8A65"; "强势" -> "#FFB74D"; else -> "#78909C"
-        }
-        row.addView(cell(srcTxt, 36, srcColor, 8.5f))
         row.addView(cell(if (h.localD) "✅" else "—", 32,
             if (h.localD) "#FFD54F" else "#546E7A", 9f))
         row.addView(cell("%+.2f%%".format(h.latestGainPct), 50, gainColor))
