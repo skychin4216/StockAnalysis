@@ -3622,6 +3622,20 @@ def merge_arm_orders(arm_orders, cap=5, prefer=None, keep_base=True):
             if float(o.get("score") or 0) > rec["score"]:
                 rec["order"], rec["score"] = o, float(o.get("score") or 0)
     rows = list(best.values())
+    # 2026-12-14 用户口径：**单 D/E 是弱信号**（87 笔里 9 笔、胜率 33.3%、均值 -4.59%，见手册 §176.3），
+    #   MID_ARM_WEAK=down(默认:排序分×0.5) / drop(直接剔除) / off。
+    _weak = str(os.environ.get("MID_ARM_WEAK", "down")).strip().lower()
+    if _weak != "off":
+        _is_weak = lambda rr: bool(rr.get("arms")) and set(rr["arms"]) <= {"D", "E"}
+        if _weak == "drop":
+            _before = len(rows)
+            rows = [r for r in rows if not _is_weak(r)]
+            if len(rows) != _before:
+                pass  # 剔除数量可由调用方日志观察（保持函数无副作用）
+        else:
+            for r in rows:
+                if _is_weak(r):
+                    r["score"] = float(r.get("score") or 0) * 0.5
     if keep_base:
         base = sorted([r for r in rows if r["base_rank"] is not None],
                       key=lambda r: r["base_rank"])
@@ -3633,6 +3647,12 @@ def merge_arm_orders(arm_orders, cap=5, prefer=None, keep_base=True):
     out = []
     for r in rows[:max(1, int(cap))]:
         o = dict(r["order"])
+        # 弱臂降权要同步落到订单分（否则排序按降后、输出还是原分，回测/展示会不一致）
+        if _weak == "down" and set(r.get("arms") or []) <= {"D", "E"}:
+            try:
+                o["score"] = float(o.get("score") or 0) * 0.5
+            except Exception:
+                pass
         o["arm"] = ",".join(r["arms"])
         o["arm_agree"] = len(r["arms"])
         # 2026-12-13：臂标也写进入场 reason —— 回测按 pipeline 分桶只看 reason/scheme，
@@ -3640,6 +3660,9 @@ def merge_arm_orders(arm_orders, cap=5, prefer=None, keep_base=True):
         _rs = str(o.get("reason") or "")
         if o["arm"] and "臂" not in _rs:
             o["reason"] = "%s｜臂%s" % (_rs, o["arm"].replace(",", ""))
+        # 弱臂（只有 D/E）加标注，便于台账/回测分桶
+        if set(r.get("arms") or []) <= {"D", "E"} and "臂弱" not in str(o.get("reason") or ""):
+            o["reason"] = "%s｜臂弱" % o.get("reason")
         out.append(o)
     return out
 
