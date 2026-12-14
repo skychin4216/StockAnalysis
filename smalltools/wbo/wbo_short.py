@@ -257,62 +257,56 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 mark = ({'flag': '🎯A·波浪', 'scheme': 'A', 'color': '#42A5F5'}
                         if use_wave else _mb_mark(snaps, i))
                 break
-        # 2026-12-15 档位重排：涨停后震荡回踩低吸 → **D 档**（原 C 档，回测 +1.59%/PF3.11）
-        if hit is None and ('D' in _schemes_allow() or 'C' in _schemes_allow()):
-            # C 档按「涨停后 5 日内回踩」定义，扫描窗口取 6 日（与判据 window 对齐）
+        # ── 2026-12-15 用户最终档位映射（与 wbo_abcd_bt 回测同定义）──
+        _allow = _schemes_allow()
+        # C = 涨停后回踩低吸 + 竞价龙头秒板零炸（都属龙头相关票）
+        if hit is None and ('C' in _allow or 'D' in _allow):
             for k in range(1, 7):
                 i = len(snaps) - k
-                if i < 30:
-                    break
+                if i < 30: break
                 try:
                     if _limit_pullback(snaps, i):
-                        hit = i
-                        mark = {'flag': '🎯D·涨停回踩', 'scheme': 'D', 'color': '#AB47BC'}
-                        break
-                except Exception:
-                    pass
-        # 2026-12-15 用户口径：D型转折(胜66.1%/PF2.84)命中即**硬入池直达订单** → 归 **B 档**。
-        # 共振≥3 / MACD低位翻红 作为加分（不硬卡，样本 n=9 不足以当硬条件）。
-        # 用户原话：「虽然少，但正确率高，有就必须用到，直达订单」。
-        if hit is None and ('B' in _schemes_allow() or 'C' in _schemes_allow()):
+                        hit = i; mark = {'flag': '🎯C·涨停回踩', 'scheme': 'C', 'color': '#AB47BC'}; break
+                except Exception: pass
+        if hit is None and 'C' in _allow:
+            try:
+                _ldr = json.load(open(os.path.join(HERE, '..', 'data', 'qmt_bridge',
+                                                  'auction_leaders.json'), encoding='utf-8'))
+                _lu = {str(x.get('code') or '')[-6:] for x in (_ldr.get('limit_up_leaders') or [])}
+                if ''.join(ch for ch in code if ch.isdigit())[-6:] in _lu:
+                    hit = len(snaps) - 1
+                    mark = {'flag': '🎯C·竞价龙头(秒板零炸)', 'scheme': 'C', 'color': '#FF7043'}
+            except Exception: pass
+        # D = D 型转折确认日买（直达订单）
+        if hit is None and ('D' in _allow or 'C' in _allow):
             try:
                 _tdi = _td_ind.compute(snaps)
                 for k in range(2, min(lookback_days, 6) + 1):
                     i = len(snaps) - k
-                    if i < 32:
-                        break
-                    # D 型需 i+1 确认 → 买在确认日 i
-                    ok, _why = _turning_d(snaps, i - 1, ind=_tdi)
-                    if not ok:
-                        continue
-                    _c = [float(s.get('close') or 0) for s in snaps[:i + 1]]
-                    if len(_c) < 40 or min(_c) <= 0:
-                        continue
-                    m_ok, _ago, _h = _macd_turn(_c, lookback=3, drop60_max=-20.0)
-                    # 近3日共振≥3（加分用，不硬卡）
-                    try:
-                        from resonance.resonance_signals import _signal_points as _sp
-                        _sub = snaps[max(0, i - 60):i + 1]
-                        _sig = _sp(_sub)
-                        _bm = {}
-                        for _nm, (_bb, _ss) in _sig.items():
-                            for _j in _bb:
-                                _bm[_j] = _bm.get(_j, 0) + 1
-                        # _sig 的下标是截取后的相对索引 → 用 len(_sub)-1-d
-                        _res = max((_bm.get(len(_sub) - 1 - d, 0) for d in range(3)),
-                                   default=0) >= 3
-                    except Exception:
-                        _res = False
-                    hit = i
-                    _flag = '🎯B·D型(直达)'
-                    if m_ok:
-                        _flag += '+MACD翻红'
-                    if _res:
-                        _flag += '+共振'
-                    mark = {'flag': _flag, 'scheme': 'B', 'color': '#7E57C2'}
-                    break
-            except Exception:
-                pass
+                    if i < 32: break
+                    if _turning_d(snaps, i - 1, ind=_tdi)[0]:
+                        hit = i; mark = {'flag': '🎯D·D型转折(直达)', 'scheme': 'D', 'color': '#7E57C2'}; break
+            except Exception: pass
+
+        # B = 共振≥3 + MACD 绿翻红（回测 PF1.84 最优）
+        if hit is None and ('B' in _allow or 'C' in _allow):
+            try:
+                from resonance.resonance_signals import _signal_points as _sp
+                from signals.indicators import macd as _macd_calc
+                _dif, _dea, _hist = _macd_calc([float(s.get('close') or 0) for s in snaps])
+                for k in range(1, min(lookback_days, 5) + 1):
+                    i = len(snaps) - k
+                    if i < 30: break
+                    _sub = snaps[max(0, i - 60):i + 1]
+                    _bm = {}
+                    for _nm, (_bb, _ss) in _sp(_sub).items():
+                        for _j in _bb: _bm[_j] = _bm.get(_j, 0) + 1
+                    _res = max((_bm.get(len(_sub) - 1 - d, 0) for d in range(3)), default=0) >= 3
+                    _macd_ok = (_hist[i] > 0 and any(_hist[j] > 0 and _hist[j-1] <= 0
+                                                      for j in range(i, max(1, i-5)-1, -1)))
+                    if _res and _macd_ok:
+                        hit = i; mark = {'flag': '🎯B·共振+MACD翻红', 'scheme': 'B', 'color': '#29B6F6'}; break
+            except Exception: pass
         if hit is None:
             continue
         _mk_scheme = str(mark.get('scheme') or '').upper()
@@ -332,6 +326,16 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             continue
         _reason_note = ((_sell_note if _cd_mode == 'report' else '') +
                         (_chase_note if _ch_mode == 'report' else ''))
+        # 2026-12-15 杂质过滤（回测 wbo_abcd_bt：B/C 出票多、追高拖累）：
+        #  B(共振+MACD)/C(涨停回踩) 信号日涨幅 >5% 直接剔除（不追高）；
+        #  A 波浪（含1/3浪突破腿）/D 型本身是转折确认，保留。
+        #  WBO_CHASE_FILTER=off 可关闭对照。
+        if (str(os.environ.get('WBO_CHASE_FILTER', 'on')).strip().lower()
+                not in ('0', 'off', 'false', 'no')) and _mk_scheme in ('B', 'C'):
+            _sig_gain = ((float(snaps[hit]['close']) / float(snaps[hit - 1]['close']) - 1.0) * 100
+                         if hit >= 1 and float(snaps[hit - 1]['close']) > 0 else 0.0)
+            if _sig_gain > 5.0:
+                continue
         _report_penalty = 15 if _reason_note else 0
         # 2026-11-28 方法论修正（§120）：WBO 买点本身已含 OBV谷拐上（build_turn_maps），
         # 「MA多头」「OBV近5日不下降」与谷拐互斥（重叠仅3.6%/17.6%），必须移除。
@@ -421,11 +425,16 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 _chan3_note = ' +缠论+2'
         except Exception:
             pass
+        # 2026-12-15 统一评分基础分（按 wbo_abcd_bt 干净口径 PF/兑现率排序）：
+        #   B 共振+MACD PF1.84 胜48.4% → 90（最高）
+        #   C 涨停回踩+竞价 PF1.55 兑现51.5%/均最高+5.33% → 85
+        #   A 波浪 PF1.48 → 80
+        #   D 型直达 PF1.38（全样本另测 1.64）→ 75（仍直达订单，只是排序靠后）
+        _base_score = {'B': 90, 'C': 85, 'A': 80, 'D': 75}.get(
+            str(mark.get('scheme') or 'A').upper(), 70)
         c.append({
             'code': code, 'name': item.get('name') or code,
-            # 2026-12-15：标记按 pipeline 名（wbo_short_dag）而非 usecase/档位字母；
-            # 档位字母仍留在 wbo_scheme 字段供内部统计，但展示统一带 pipeline 前缀。
-            'score': (80 if mark.get('scheme') == 'B' else 70)
+            'score': _base_score
                      + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus + _chan3_bonus
                      - _report_penalty,
             'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s' % (

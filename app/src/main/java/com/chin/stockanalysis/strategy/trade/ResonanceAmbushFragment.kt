@@ -96,7 +96,8 @@ class ResonanceAmbushFragment : Fragment() {
                         cal.get(java.util.Calendar.MINUTE)
                     val day = cal.get(java.util.Calendar.DAY_OF_WEEK)
                     if (day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY) continue
-                    if (hm !in (9 * 60 + 25)..(15 * 60 + 5)) continue   // 只盘段扫，夜里不空转
+                    // 2026-12-15 用户口径：后台 8:00~16:00 自动运行（比交易时段宽，覆盖盘前/盘后）
+                    if (hm !in (8 * 60)..(16 * 60)) continue   // 8:00~16:00 之外不空转
                     if (isAdded && view != null) {
                         view?.post { if (isAdded) load() }      // 回主线程，避免碰 viewLifecycleOwner 崩
                     } else {
