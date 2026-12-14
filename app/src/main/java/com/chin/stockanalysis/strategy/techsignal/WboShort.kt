@@ -216,11 +216,24 @@ object WboShort {
         val out = mutableListOf<Pick>()
         for (code in codes) {
             if (code.startsWith("sh000") || code.startsWith("sz399")) continue
+            // 2026-12-14：A 档改波浪（ATR 自适应阈值 + 多段摆动）需更长历史：120→250 根
             val bars = try {
-                dao.getByCode(code, 120).sortedBy { it.date }
+                dao.getByCode(code, 250).sortedBy { it.date }
                     .filter { asof == null || it.date <= asof }
             } catch (_: Exception) { emptyList() }
             if (bars.size < 90) continue
+            val schemesNow = wboSchemes(ctx)
+            val useWave = schemesNow.contains("A") &&
+                (ctx.getSharedPreferences("quant_strategy", android.content.Context.MODE_PRIVATE)
+                    .getString("wbo_wave_a", "on") ?: "on")
+                    .lowercase() !in setOf("off", "0", "false", "no")
+            val waveSig = if (useWave) runCatching {
+                ElliotWave.signals(
+                    bars.map { if (it.high > 0) it.high.toDouble() else it.close.toDouble() },
+                    bars.map { if (it.low > 0) it.low.toDouble() else it.close.toDouble() },
+                    bars.map { it.close.toDouble() })
+            }.getOrDefault(emptySet()) else emptySet()
+            val useLegacyMark = !useWave || schemesNow.any { it == "B" || it == "C" }
             // 主板过滤（与PC main_board_only默认开一致；2026-12-08 由 XML mainBoardOnly 控制）
             val bare = code.replace("sh", "").replace("sz", "")
             if (mainBoard && !(bare.startsWith("600") || bare.startsWith("601") || bare.startsWith("603") ||
@@ -231,9 +244,12 @@ object WboShort {
             for (k in 1..lookback) {
                 val i = bars.size - k
                 if (i < 30) break
-                val mk = WboCore.mark(bars, i)
-                if (mk.isNotBlank() && !mk.contains("卖")) {
-                    hit = i; flag = mk; break
+                if (useWave && i in waveSig) { hit = i; flag = "🎯A·波浪"; break }
+                if (useLegacyMark) {
+                    val mk = WboCore.mark(bars, i)
+                    if (mk.isNotBlank() && !mk.contains("卖")) {
+                        hit = i; flag = mk; break
+                    }
                 }
             }
             // 2026-12-14 新增 C 档：涨停后震荡回踩低吸（独立买点；回测 +1.59%/PF3.11）

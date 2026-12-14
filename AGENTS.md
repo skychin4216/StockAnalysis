@@ -305,6 +305,13 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   工具 `smalltools/stock/stock_fundflow.py`（评分 + 缓存 data/_stock_fflow_YYYYMMDD.json）。
 - **埋伏板块**（2026-09-18 用户需求）：sector_ambush `topSectors=10`（动量榜）+ `inflowSectors=10`
   （东财板块主力净流入>0 降序）并集去重；etf 版 topSectors 5→10。
+- **短线 A 档 = 波浪（2026-12-14 用户拍板，手册 §181）**：不再是分形5。
+  PC `smalltools/wave/elliott_wave.py` ↔ APK `strategy/techsignal/ElliotWave.kt` 同式：
+  ZigZag 阈值按 ATR20 自适应（K3, clamp 3~12%），买点 **`C浪末端低吸 + 1/3浪突破追` 都用**，
+  **一律用反转确认日买入**（用极值日/事后筛5浪会假高到 PF6~11，是未来函数，勿回退）。
+  v3 回测 2012-2026 全池：都用·自适应K3 n=41461 fwd5 +1.38%/胜45.3%/PF1.67/兑现≥3% 45.5%，
+  优于 A档分形5 同口径 PF1.49。回退开关 `WBO_WAVE_A=off`（PC）/ prefs `wbo_wave_a=off`（APK）；
+  APK A 档取数已 120→250 根（自适应阈值+多段摆动需要更长历史）。
 - **ETF 低吸必须过「前景闸」（2026-12-08 用户口径）**：`smalltools/screen/etf_holdings.prospect(snaps, mkt)`
   0~100 分（趋势结构 40 / 动量 30 / 相对强弱 15 / 位置 15），pass = 趋势向上 或 启动中；
   「ETF 全行业扫描」与「ETF top 5」**只推 pass 且分数前 `ETF_SCAN_TOP`（默认 3）**，其余只在标题计观察数。
