@@ -1084,7 +1084,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             ctx.openFileOutput("auction_leaders.json", Context.MODE_PRIVATE).use {
                 it.write(doc.toString().toByteArray())
             }
-            Result.success("已下载竞价龙头 ${arr.length()} 只（asof=${doc.optString("asof")}）")
+            // 2026-12-15：PC 涨停池真龙头（9:25秒板+零炸板，每板块top2）随文件下发，
+            // 这里只报数量（完整字段已随 doc.toString() 落盘，APK 只展示不宣称必涨）。
+            val luN = doc.optJSONArray("limit_up_leaders")?.length() ?: 0
+            Result.success("已下载竞价龙头 ${arr.length()} 只 · 秒板零炸板候选 $luN 只" +
+                "（asof=${doc.optString("asof")}）")
         }
 
         row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json",
