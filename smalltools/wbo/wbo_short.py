@@ -174,6 +174,35 @@ def four_index_gate(items, store, asof=None):
     return items
 
 
+def _d_market_ok(store, snaps, i, snap):
+    """D 型直达单的大盘闸（2026-12-15 回测 market_gate_bt.json）。
+
+    · 大盘三态 = state3(sh000001 截至信号日)，强势 → 禁 D（n=98 PF0.89）
+    · 大盘高开 >0.5% → 禁 D（祖训「高开要跑」，高仓位直达单更谨慎）
+    · 个股高开 >5% 且非龙头 → 禁 D（全样本胜36.5%/PF1.35）
+    回退：指数数据不足 → 放行（fail-open，与 four_index_gate 一致）。
+    """
+    try:
+        from market.market_env import state3
+        _idx = (store.get('sh000001') or {}).get('snaps') or []
+        _idx = [s for s in _idx if s.get('close') and str(s.get('date')) <= str(snap.get('date'))]
+        if len(_idx) < 30:
+            return True
+        if state3(_idx).get('label') == '强势':
+            return False
+        _o = float(_idx[-1].get('open') or 0)
+        _pc = float(_idx[-2].get('close') or 0)
+        if _o > 0 and _pc > 0 and (_o / _pc - 1) * 100 > 0.5:
+            return False
+        _so = float(snap.get('open') or 0)
+        _spc = float(snaps[i - 1].get('close') or 0) if i >= 1 else 0
+        if _so > 0 and _spc > 0 and (_so / _spc - 1) * 100 > 5.0:
+            return False
+    except Exception:
+        return True
+    return True
+
+
 def _wave_a():
     """A 档是否用波浪（2026-12-14 用户口径「把 A 改成波浪理论」）。
 
@@ -285,7 +314,14 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     i = len(snaps) - k
                     if i < 32: break
                     if _turning_d(snaps, i - 1, ind=_tdi)[0]:
-                        hit = i; mark = {'flag': '🎯D·D型转折(直达)', 'scheme': 'D', 'color': '#7E57C2'}; break
+                        # 2026-12-15 大盘闸（回测 market_gate_bt）：D 型与大盘强相关——
+                        #   跌透区 D n=122 胜66.4%/PF4.05（强 beta+alpha）；
+                        #   强势区 D n=98  胜38.8%/PF0.89（负期望）→ 强势时硬禁。
+                        # 大盘高开(>0.5%)按祖训减仓：D 档为高仓位直达单，同样禁。
+                        if _d_market_ok(store, snaps, i, snaps[i]):
+                            hit = i
+                            mark = {'flag': '🎯D·D型转折(直达)', 'scheme': 'D', 'color': '#7E57C2'}
+                            break
             except Exception: pass
 
         # B = 共振≥3 + MACD 绿翻红（回测 PF1.84 最优）

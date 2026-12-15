@@ -2,6 +2,7 @@ package com.chin.stockanalysis.strategy.techsignal
 
 import android.content.Context
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -75,6 +76,32 @@ object FourIndexGate {
             detail[label] = st
         }
         State(up, detail)
+    }
+
+    /**
+     * D 型直达单的大盘闸（2026-12-15 回测 market_gate_bt，与 PC wbo_short._d_market_ok 同式）。
+     * · 四大指数全 UP（≈PC state3「强势」）→ 禁 D（回测 D 在强势区 PF0.89）
+     * · 上证高开 >0.5% → 禁 D（祖训「高开要跑」，高仓位直达单更谨慎）
+     * · 个股高开 >5% → 禁 D（全样本胜36.5%/PF1.35）
+     * 数据不足 fail-open（与 apply 一致）。
+     */
+    suspend fun dOk(ctx: Context, bars: List<DailySnapshotEntity>,
+                    i: Int, asof: String? = null): Boolean {
+        try {
+            val st = state(ctx, asof)
+            if (st.up >= IDX.size) return false                 // 四指数全 UP = 强势
+            val dao = StockDatabase.getInstance(ctx.applicationContext).dailySnapshotDao()
+            val sh = dao.getByCode("sh000001", 60).sortedBy { it.date }
+            if (sh.size >= 2) {
+                val last = sh.last()
+                val prev = sh[sh.size - 2]
+                if (last.open > 0 && prev.close > 0 &&
+                    (last.open / prev.close - 1.0) * 100 > 0.5) return false
+            }
+            if (i >= 1 && bars[i].open > 0 && bars[i - 1].close > 0 &&
+                (bars[i].open / bars[i - 1].close - 1.0) * 100 > 5.0) return false
+        } catch (_: Exception) { return true }
+        return true
     }
 
     /** 按四大指数状态裁剪短线候选：report=只标注（默认）/ on=整轮不新开 / off=不干预。 */
