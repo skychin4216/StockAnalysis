@@ -52,8 +52,8 @@ SCENARIOS = [
         "intro": "先确认后台守护在跑、QMT 链路通、数据源档位对，再看今天有哪些候选。"
                  "任何一步异常，先处理异常再做推单。",
         "steps": [
-            _step("看后台守护有没有在跑", "选股、情报、手机桥、持仓监控、消息应答共 5 个守护。"
-                  "只要有一个 stopped，当天选股/推送就可能缺轮。",
+            _step("看后台守护有没有在跑", "选股、情报、手机桥、持仓监控、消息应答、QMT心跳共 6 个守护。"
+                  "只要有一个 stopped，当天选股/推送/QMT授权就可能缺轮（心跳停会让推单预检 BLOCKED）。",
                   "python smalltools/daemon/daemon_ctl.py status",
                   "daemon/daemon_ctl.py", ["status"],
                   "5 个守护都显示 running；stopped 的要看日志心跳时间。", "daemon"),
@@ -217,8 +217,11 @@ def interpret(step, text, code):
         out.append("PC 授权心跳：live=%s sim=%s age=%ss，超过 30s 的新单会 BLOCKED。"
                    % (hb.get("live"), hb.get("sim"), age))
         if isinstance(age, (int, float)) and age > 300 and isinstance(qage, (int, float)) and qage <= 300:
-            out.append("⚠ PC 授权心跳已陈旧 %.1f 小时（守护/刷新令牌没跑），但 QMT 本身在跑；"
-                       "推单前先执行「日常巡检」或重启守护，让心跳/令牌重新续期。"
+            out.append("⚠ PC 授权心跳已陈旧 %.1f 小时（QMT 本身在跑，但 PC 侧没续期）。"
+                       "① 启动常驻守护：`python smalltools/daemon/daemon_ctl.py start qmt_heartbeat`"
+                       "（每15s自动续，根治）；② 应急立即刷一次："
+                       "`python smalltools/daemon/qmt_heartbeat_daemon.py --once`；"
+                       "③ 刷完重跑本页「QMT 开盘预检」确认 ✅。**注意：日常巡检只检查、不续期**。"
                        % (age / 3600.0))
         elif isinstance(age, (int, float)) and age > 300:
             out.append("⚠ PC 授权心跳已陈旧 %.1f 小时：QMT 与守护都需检查。"
