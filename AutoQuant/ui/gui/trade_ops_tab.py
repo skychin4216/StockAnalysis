@@ -57,6 +57,11 @@ SCENARIOS = [
                   "python smalltools/daemon/daemon_ctl.py status",
                   "daemon/daemon_ctl.py", ["status"],
                   "5 个守护都显示 running；stopped 的要看日志心跳时间。", "daemon"),
+            _step("🔄 刷新授权心跳（应急）", "若下面预检报「心跳过期」：立即重签 token+刷新心跳（≈1秒）。"
+                  "根治靠常驻守护 `daemon_ctl.py start qmt_heartbeat`（开机自启已含）；巡检本身只检查不续期。",
+                  "python smalltools/daemon/qmt_heartbeat_daemon.py --once",
+                  "daemon/qmt_heartbeat_daemon.py", ["--once"],
+                  "输出 [once] OK 已签发新 token + 刷新心跳。", "generic"),
             _step("QMT 开盘预检", "检查 QMT 进程、桥接文件、心跳、账号、模拟盘开关，逐项给 ✅/❌。",
                   "python smalltools/qmt/qmt_preflight.py", "qmt/qmt_preflight.py", [],
                   "最后一行应为「预检结论: ✅全部通过」；有 ❌ 先按提示处理。", "preflight"),
@@ -131,6 +136,13 @@ SCENARIOS = [
         "intro": "按顺序做：先看状态定位 → 再续心跳/清残留 → 最后才清空今日信号。"
                  "带⚠的步骤会先弹确认框，且执行前自动备份到 tmp/。",
         "steps": [
+            _step("🔄 刷新授权心跳（应急·立即）",
+                  "PC 侧心跳 TTL 仅 30s；若守护没跑导致 BLOCKED/预检报「心跳过期」，"
+                  "点这里立即重签 token+刷新心跳（≈1秒）。常驻根治用 "
+                  "`daemon_ctl.py start qmt_heartbeat`（开机自启已含）。闸关闭时自动写 live=False 撤单。",
+                  "python smalltools/daemon/qmt_heartbeat_daemon.py --once",
+                  "daemon/qmt_heartbeat_daemon.py", ["--once"],
+                  "输出 [once] OK 已签发新 token + 刷新心跳；再跑「QMT 开盘预检」应 ✅。", "generic"),
             _step("心跳续期 300 秒", "对已下单未消费的单重签 token/心跳，不改订单内容，安全闸不动。",
                   "python smalltools/qmt/qmt_force_select.py --keepalive 300",
                   "qmt/qmt_force_select.py", ["--keepalive", "300"],
