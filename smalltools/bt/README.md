@@ -2,7 +2,7 @@
 
 一次性结论脚本（AB/网格/前向收益/特征挖掘），命名按主题，结论落 docs 手册
 
-- 脚本数：**31**
+- 脚本数：**32**
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -39,6 +39,7 @@
 | `profit_backtest.py` | 四周期盈利回测：用真实缓存日K，统计 2026-06-01 ~ 今（近3个月，2026-09-09 起窗口改自此日） | `python smalltools/bt/profit_backtest.py` |
 | `psy_pos_bt.py` | 群体心理「位置×状态」系数 A/B 回测（2026-11-01）。 | `python smalltools/bt/psy_pos_bt.py` |
 | `resonance_timing_bt.py` | 买点共振「买入时效 + 保鲜期」回测（2026-11-17，用户需求2第一步）。 | `python smalltools/bt/resonance_timing_bt.py` |
+| `self_optimizer.py` | **回测自分析 + 自动寻优引擎（2026-12-16，手册 §190）**：诊断 → 假设生成 → **组合级**网格搜索 → 贪心迭代 → 落盘。三条硬纪律：组合级（生产同款 scan_short + top5 重排，防选择效应）/ 双口径同向（收盘 fwd5 与峰值 peak5 同时改善）/ 不删票不加负增量；另加**分段稳健 + 年度一致性 + 单年主导**三道防过拟合门槛。**只输出建议，不改生产**。 | `python smalltools/bt/self_optimizer.py --start 2008-01-01 --step 10` / `--from-json data/stats/self_optimizer.json`（复用已采集 rows 离线重搜） |
 | `slope_position_bt.py` | 「K 线走平/破位 → 该降多少仓」与「大盘按板块选基准指数」回测（2026-11-14）。 | `python smalltools/bt/slope_position_bt.py` |
 | `t_avg_pred.py` | 交易日均价(VWAP代理)预测 + 均价上下做T + 量化V/倒V 收割（2026-10-14 新增） | `python smalltools/bt/t_avg_pred.py` |
 | `t_exit_guard_bt.py` | 短T出场「防误卖」A/B：BASELINE(+1%/3% 分档+1.5% 回撤) vs 龙头/强趋势/wave 刚启动豁免（2026-12-08） | `python smalltools/bt/t_exit_guard_bt.py [--days 500 --offset 0]` |

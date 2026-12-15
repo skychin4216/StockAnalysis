@@ -278,12 +278,34 @@ def status_of(d, stale_min=None):
     mt = os.path.getmtime(log) if os.path.exists(log) else 0
     age_min = (time.time() - mt) / 60.0 if mt else None
     rest_skip = skip_on_rest(d["name"])
-    # 2026-12-10：pid 文件丢失但日志仍在写时，不能判 stopped。
-    hb_alive = age_min is not None and age_min <= 10
-    alive = pid > 0 or hb_alive
-    pid_unknown = pid <= 0 and hb_alive
+    # 2026-12-16：存活真相源统一到 daemon_health.probe_alive（三态）。
+    # 旧口径「pid 文件 > 0 或 10 分钟内写过日志」会把「探不到」当成「活着」，
+    # 也会把「日志刚好没写」当成「死了」→ 误判频繁。
+    probe = {"state": "unknown", "pid": None, "source": "none", "detail": ""}
+    hb_age = None
+    try:
+        from daemon import daemon_health as DH
+        probe = DH.probe_alive(tag)
+        hb_age = DH.heartbeat_age_min(tag)
+    except Exception:                                            # noqa: BLE001
+        pass
+    if probe.get("state") == "alive":
+        alive = True
+        pid_unknown = False
+        pid = probe.get("pid") or pid
+    elif probe.get("state") == "dead":
+        alive = False
+        pid_unknown = False
+    else:
+        # UNKNOWN：探不到 → 不能判死。用日志心跳兜底（保守：判活着，避免误杀）
+        hb_alive = age_min is not None and age_min <= 10
+        alive = hb_alive
+        pid_unknown = True
     if not alive:
         state = "rest" if rest_skip else "stopped"
+    elif hb_age is not None:
+        # 有独立心跳 → 以心跳为准（更准：日志不写不等于没干活）
+        state = "stale" if hb_age > (stale_min or STALE_MIN) else "running"
     elif age_min is not None and age_min > stale_min:
         state = "stale"
     else:
@@ -304,6 +326,9 @@ def status_of(d, stale_min=None):
     return {
         "name": d["name"], "desc": d["desc"], "pid": pid, "state": state,
         "alive": alive, "pid_unknown": pid_unknown, "rest_skip": rest_skip,
+        "stale_min": stale_min,
+        "probe_state": probe.get("state"), "probe_src": probe.get("source"),
+        "hb_age_min": hb_age,
         "log": log, "log_age_min": round(age_min, 1) if age_min is not None else None,
         "log_mtime": (dt.datetime.fromtimestamp(mt).strftime("%Y-%m-%d %H:%M:%S")
                       if mt else ""),
@@ -487,9 +512,53 @@ def start_one(d, force=False):
                                "script": d.get("module") or d["script"]}, f, ensure_ascii=False)
             except Exception:                                        # noqa: BLE001
                 pass
-            return {"name": tag, "ok": True, "pid": p.pid, "msg": "已启动"}
+            # 2026-12-16 启动自验：拉起后等一小段时间，确认「进程活着」且「心跳已建立」。
+            # 目的：拦住**半死进程**（进程在但立刻卡死/秒退）——它会让 watchdog 以为
+            # 「活着」而永远不再拉起，同时用户看到的是「后台停止」。
+            # 未建立心跳 → 杀掉并把退出码翻译成人话（exit=5 = 沙箱拦截，不是代码 bug）。
+            ok, msg = _verify_started(tag, p)
+            return {"name": tag, "ok": ok, "pid": p.pid, "msg": msg}
         except Exception as e:  # noqa: BLE001
             return {"name": tag, "ok": False, "msg": "启动失败: %s" % e}
+
+
+def _verify_started(tag, proc, wait=25.0):
+    """启动自验：等待心跳建立；不成立则杀掉进程并归因。
+
+    返回 (ok, msg)。
+
+    ⚠ 心跳周期各守护不同（bridge 每 10s、publish 每轮、scan 每轮），
+    所以先给一段「进程存活」宽限，再要求心跳出现；两者都失败才算启动失败。
+    """
+    try:
+        from daemon import daemon_health as DH
+    except Exception:                                        # noqa: BLE001
+        return True, "已启动（健康模块不可用，跳过自验）"
+    deadline = time.time() + wait
+    hb_seen = False
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            rc = proc.returncode
+            cls = DH.classify_exit(rc)
+            DH.ops_note("start_failed", "%s 启动后秒退 rc=%s (%s)" % (tag, rc, cls["label"]))
+            return False, "已启动但 %ds 内退出 rc=%s（%s）→ %s" % (
+                wait, rc, cls["label"], cls["hint"])
+        age = DH.heartbeat_age_min(tag)
+        if age is not None and age <= 1.5:
+            hb_seen = True
+            break
+        time.sleep(0.5)
+    if hb_seen:
+        return True, "已启动（心跳已建立）"
+    # 心跳没建立：进程还活着但可能卡死 → 杀掉，避免半死进程占位
+    if proc.poll() is None:
+        try:
+            proc.terminate()
+        except Exception:                                    # noqa: BLE001
+            pass
+        DH.ops_note("start_no_heartbeat", "%s 启动后 %ds 未建立心跳，已终止" % (tag, wait))
+        return False, "已启动但 %ds 未建立心跳 → 已终止（疑似卡死）" % wait
+    return True, "已启动（进程存活，心跳待下一轮）"
 
 
 def stop_one(d):
@@ -578,14 +647,17 @@ def print_status(rows, as_json=False):
                           "rest_day": rest, "rest_note": note if rest else "",
                           "daemons": rows}, ensure_ascii=False, indent=1))
         return
-    icon = {"running": "🟢", "stale": "🟡", "stopped": "🔴", "rest": "⚪"}
+    icon = {"running": "🟢", "stale": "🟡", "stopped": "🔴", "rest": "⚪",
+            "unknown": "❔"}
     print("==== 后台守护状态（%s）====" % dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if rest:
         print("⚪ %s ｜下一开盘 %s" % (note, next_open_at().strftime("%m-%d %H:%M")))
     for r in rows:
-        print("%s %-14s pid=%-7s %-8s 日志心跳：%s（%s 分钟前）  %s"
+        hb = r.get("hb_age_min")
+        hb_txt = ("心跳 %s 分钟前" % hb) if hb is not None else "无独立心跳"
+        print("%s %-14s pid=%-7s %-8s %-10s｜日志 %s（%s 分钟前）  %s"
               % (icon.get(r["state"], "?"), r["name"],
-                 r["pid"] or "-", r["state"],
+                 r["pid"] or "-", r["state"], hb_txt,
                  r["log_mtime"] or "无",
                  r["log_age_min"] if r["log_age_min"] is not None else "-",
                  r["desc"]))
@@ -603,10 +675,64 @@ def print_status(rows, as_json=False):
                      "python smalltools/daemon/daemon_ctl.py restart %s" % r["name"]))
 
 
+def health(as_json=False):
+    """统一体检（2026-12-16）：一个命令看清「死循环 / 后台停止 / 心脏停止」三件事。
+
+    输出四块：
+      ① 探针自检（探针自己能不能用 —— 探针失效时 watchdog 会跳过动手）
+      ② 三态存活（ALIVE / DEAD / UNKNOWN）+ 独立心跳年龄
+      ③ 失败退避表（哪些槽位正在退避 = 死循环的早期信号）
+      ④ 最近运维留痕（探针异常 / 启动失败 / 退出码归因）
+    """
+    try:
+        from daemon import daemon_health as DH
+    except Exception as e:                                    # noqa: BLE001
+        print("健康模块不可用：%s" % e)
+        return 1
+    st = DH.probe_self_test()
+    rows = status_all()
+    bo = DH.backoff_all()
+    ops = []
+    op_path = os.path.join(RUN, "_daemon_ops.jsonl")
+    try:
+        if os.path.exists(op_path):
+            with open(op_path, encoding="utf-8", errors="replace") as f:
+                ops = [json.loads(x) for x in f.read().splitlines()[-12:] if x.strip()]
+    except Exception:                                        # noqa: BLE001
+        ops = []
+    doc = {"ts": dt.datetime.now().isoformat(), "probe": st, "daemons": rows,
+           "backoff": bo, "ops": ops}
+    if as_json:
+        print(json.dumps(doc, ensure_ascii=False, indent=1))
+        return 0
+    print("════ 守护健康体检（%s）════" % dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    print("① 探针自检：%s  %s" % ("✅ 可用" if st["ok"] else "❌ 失效（watchdog 将跳过拉起）",
+                                  st["detail"]))
+    print("② 存活与心跳：")
+    for r in rows:
+        hb = r.get("hb_age_min")
+        print("   %-14s %-8s pid=%-7s 探针=%-8s 心跳=%-10s 日志=%s 分钟前"
+              % (r["name"], r["state"], r["pid"] or "-", r.get("probe_state") or "-",
+                 ("%s 分钟前" % hb) if hb is not None else "无",
+                 r.get("log_age_min") if r.get("log_age_min") is not None else "-"))
+    print("③ 失败退避表（正在退避 = 死循环早期信号）：")
+    if bo:
+        for k, v in bo.items():
+            print("   %-22s 连续失败 %d 次，等待 %.0fs" % (k, v.get("tries", 0), v.get("wait", 0)))
+    else:
+        print("   （空）")
+    print("④ 最近运维留痕：")
+    for o in ops[-8:]:
+        print("   [%s] %s: %s" % (o.get("ts"), o.get("kind"), str(o.get("msg"))[:110]))
+    if not ops:
+        print("   （空）")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="StockAnalysis 后台守护统一控制层")
     ap.add_argument("cmd", choices=["status", "start", "stop", "restart",
-                                    "logs", "send", "list", "rest-wait"])
+                                    "logs", "send", "list", "rest-wait", "health"])
     ap.add_argument("target", nargs="?", default="all")
     ap.add_argument("extra", nargs="?", default="")
     ap.add_argument("--json", action="store_true")
@@ -624,6 +750,9 @@ def main():
         return
     if a.cmd == "status":
         print_status(status_all(a.stale_min), as_json=a.json)
+        return
+    if a.cmd == "health":
+        health(as_json=a.json)
         return
     if a.cmd == "logs":
         n = int(a.extra or TAIL_LINES)

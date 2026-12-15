@@ -76,10 +76,21 @@ def main(argv=None):
         try:
             ok, note = once()
             state = "OK" if ok else "FAIL"
+            # 2026-12-16：独立心跳文件 → 「QMT 心脏停止」可观测（不必等 exe 误报）
+            try:
+                from daemon import daemon_health as _DH
+                _DH.write_heartbeat("qmt_heartbeat", state=state, note=str(note)[:120])
+            except Exception:  # noqa: BLE001
+                pass
             if state != last_state:                             # 状态变化才记日志，避免刷屏
                 _log("[hb] %s %s" % (state, note))
                 last_state = state
         except Exception as e:                                  # noqa: BLE001
+            try:
+                from daemon import daemon_health as _DH
+                _DH.write_heartbeat("qmt_heartbeat", state="ERR", note=str(e)[:120])
+            except Exception:  # noqa: BLE001
+                pass
             if last_state != "ERR":
                 _log("[hb] ERR %s" % e)
                 last_state = "ERR"
