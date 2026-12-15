@@ -212,10 +212,15 @@ class StocksWorker(QThread):
 
 
 class MarketHotTab(QWidget):
-    """板块热度（对齐 APK 热门行情 + 龙头图谱）。"""
+    """板块热度（对齐 APK 股池 龙头/行业/概念 三页）。
 
-    def __init__(self, parent=None):
+    2026-12-15：`concept` 预设下拉初始档（None=行业默认），
+    便于 exe 挂三个独立 tab 与 APK 页签一一对应；内部切换能力保留。
+    """
+
+    def __init__(self, concept=None, parent=None):
         super().__init__(parent)
+        self._init_concept = concept
         self._board_worker = None
         self._stocks_worker = None
         self._init_ui()
@@ -230,6 +235,8 @@ class MarketHotTab(QWidget):
         self.type_combo = QComboBox()
         self.type_combo.addItem("🏭 行业板块", False)
         self.type_combo.addItem("💡 概念板块", True)
+        if self._init_concept is not None:
+            self.type_combo.setCurrentIndex(1 if self._init_concept else 0)
         self.type_combo.currentIndexChanged.connect(lambda *_: self.refresh())
         top.addWidget(self.type_combo)
         self.status = QLabel("状态: 加载中…")

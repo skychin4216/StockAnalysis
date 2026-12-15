@@ -1371,11 +1371,18 @@ class MainWindow(QMainWindow):
         self.etf_tab = LazyTab(lambda: EtfTab(), "ETF")
         right_panel.addTab(self.etf_tab, "ETF")
 
-        # 板块热度标签页（对应 APK「热门行情/龙头图谱」：东财板块实时榜+成分龙头，双击开K线）
+        # 2026-12-15 用户口径「exe UI 跟 APK 对齐」：APK 股池 = 备选池/龙头/行业/概念。
+        # 板块热度页（东财实时榜+成分龙头）拆成 3 个独立 tab 一一对应：
+        #   龙头=行业榜默认态(点板块看成分龙头) / 行业=行业榜 / 概念=概念榜。
+        # 保留 self.market_hot_tab 指向「龙头」，兼容旧代码引用。
         from ui.gui.market_hot_tab import MarketHotTab
-        self.market_hot_tab = LazyTab(lambda: MarketHotTab(), "板块热度")
-        right_panel.addTab(self.market_hot_tab, "板块热度")
-        _mark("自选/抄底/ETF/板块热度")
+        self.market_hot_tab = LazyTab(lambda: MarketHotTab(concept=False), "龙头")
+        right_panel.addTab(self.market_hot_tab, "龙头")
+        self.sector_industry_tab = LazyTab(lambda: MarketHotTab(concept=False), "行业")
+        right_panel.addTab(self.sector_industry_tab, "行业")
+        self.sector_concept_tab = LazyTab(lambda: MarketHotTab(concept=True), "概念")
+        right_panel.addTab(self.sector_concept_tab, "概念")
+        _mark("自选/抄底/ETF/龙头/行业/概念")
 
         # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/news_authoritative.json）
         try:
