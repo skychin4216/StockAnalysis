@@ -605,6 +605,12 @@ class Responder:
         last_hb = time.time()
         idle_rounds = 0
         while True:
+            # 2026-12-16：独立心跳文件（不依赖日志 mtime）→ watchdog 可观测「心脏停止」
+            try:
+                from daemon import daemon_health as _DH
+                _DH.write_heartbeat("responder")
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 inbox = self.svc.get_inbox(state="pending", limit=50)
                 msgs = inbox.get("messages") or []

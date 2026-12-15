@@ -685,6 +685,13 @@ def main():
         print("情报守护启动：交易时段每 %d 分钟采集+推送；非交易时段仅采集去重（不推送）"
               % max(args.interval // 60, 1))
         while True:
+            # 2026-12-16：独立心跳文件（不依赖日志 mtime；scan 每小时才写一次日志，
+            # 日志心跳必然陈旧 → 独立心跳才是可靠判据）。
+            try:
+                from daemon import daemon_health as _DH
+                _DH.write_heartbeat("scan", interval=args.interval)
+            except Exception:  # noqa: BLE001
+                pass
             # 2026-12-06 用户口径：非交易日不必运行 → 休市日直接退出守护，
             # 不再每 30 分钟「仅采集去重」。开关/日历单一事实源 trade_calendar。
             try:

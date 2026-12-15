@@ -41,6 +41,8 @@ from screen.rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_hi
 from market.market_context import (  # noqa: E402
     build_context, resonance_for, secid_of, flow_match, fetch_intraday_prices)
 from push import push_channel # noqa: E402
+# 2026-12-16 守护健康：独立心跳 + 失败退避（治「心脏停止」与「死循环」）
+from daemon import daemon_health as DH # noqa: E402
 # 技术指标(零依赖纯 Python)：SAR/MACD/KDJ/RSI/CCI/OBV/ATR/MA 单行摘要。
 # exe(frozen) 未打包该模块时静默降级，不影响主流程。
 try:  # noqa: E402
@@ -6310,12 +6312,54 @@ def run_etf_publish(log=print):
         if proc.returncode == 0:
             log("…ETF usecase 发布完成（工作台 ETF 页可看当日名单）")
             _etf_share_snap(log)
+            DH.backoff_clear("publish.etf")
             return True
-        ops_note("etf_publish_fail", "退出码=%d %s" % (proc.returncode, " | ".join(lines[-3:])))
+        # 2026-12-16：退出码归因 —— 5 = 沙箱/权限拦截（**不是代码 bug**），
+        # 与真崩溃分开记，否则排查时会一直往代码里找 bug。
+        _cls = DH.classify_exit(proc.returncode)
+        ops_note("etf_publish_fail", "退出码=%d [%s] %s | %s" % (
+            proc.returncode, _cls["kind"], _cls["label"], " | ".join(lines[-3:])))
+        log("  ! ETF 发布失败 rc=%d（%s）→ %s" % (
+            proc.returncode, _cls["label"], _cls["hint"]))
+        # 进程内兜底（沙箱拦截派生子进程时）：与 tail/pre 同一套处置，
+        # 不 spawn 就不会被拦 → 当天 ETF 名单仍能出。
+        if _inproc_etf_publish(log):
+            DH.backoff_clear("publish.etf")
+            log("…ETF usecase 发布完成（进程内兜底；手机推送留到下次正常子进程）")
+            return True
     except Exception as e:  # noqa: BLE001
         log("ETF usecase 发布异常：%s" % e)
         ops_note("etf_publish_error", repr(e))
+        if _inproc_etf_publish(log):
+            DH.backoff_clear("publish.etf")
+            log("…ETF usecase 发布完成（进程内兜底）")
+            return True
     return False
+
+
+def _inproc_etf_publish(log=print):
+    """ETF 发布子进程被环境拦截(exit=5)时的**进程内**兜底（2026-12-16）。
+
+    与 `_inproc_update_kline` 同一套处置：受限会话（IDE 沙箱）里守护派生的子进程
+    会秒退 exit=5 → 15:12 ETF 发布整块失败 → 工作台/APP 的 ETF 页当天没有名单。
+    进程内直接调 `fund_etf.etf_publish` 的「刷行情 + 发布」，不经过 spawn。
+
+    只做刷行情 + 发布名单；adb 推手机留到下次正常子进程（推送失败不影响名单）。
+    """
+    try:
+        from fund_etf import etf_publish as _ep
+    except Exception as e:  # noqa: BLE001
+        log("  ! 进程内 ETF 发布不可用：%s %s" % (type(e).__name__, e))
+        return False
+    try:
+        cache = _ep.ensure_fresh_cache()
+        _ep.run_live(cache)
+        return True
+    except SystemExit as e:                                      # noqa: BLE001
+        return int(getattr(e, "code", 0) or 0) == 0
+    except Exception as e:  # noqa: BLE001
+        log("  ✗ 进程内 ETF 发布失败：%s %s" % (type(e).__name__, str(e)[:160]))
+        return False
 
 
 def _etf_share_snap(log=print):
@@ -7553,6 +7597,14 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         log("启动日切清理跳过: %s" % str(e)[:80])
     while stop_check is None or not stop_check():
         now = datetime.datetime.now()
+        # 2026-12-16：每轮写**独立心跳文件**（不依赖日志 mtime）。
+        # 目的：watchdog 能区分「进程活着但没干活」与「日志刚好没写」，
+        # 同时让「心跳停止」可观测（run/heartbeat/publish.json）。
+        try:
+            DH.write_heartbeat("publish", slot=_slot_of(now),
+                                interval=interval, dry=bool(dry))
+        except Exception:                                        # noqa: BLE001
+            pass
         # ── 非交易日（周末/节假日）：全天睡眠，醒在下一交易日 08:00 ──
         try:
             from trade import trade_calendar as _tcal 
@@ -7631,9 +7683,12 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         if slot == "pre":
             if prep and rhythm_need_flag("pre"):
                 if not run_pre_preheat(log=log, stop_check=stop_check):
-                    log("[09:00 预热] 失败，2 分钟后重试")
-                    _interruptible_sleep(120, stop_check)
+                    _n_try = DH.backoff_fail("publish.pre")
+                    log("[09:00 预热] 失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                     continue
+                DH.backoff_clear("publish.pre")
             # 2026-10-30：「亚太情报 + 开盘前大盘速览 + 大盘五指数+黄金图」由一个流程函数
             # 整合成一封邮件（多附件）+ 一条汇总文本，09:00 一次发完。
             if rhythm_need_flag("pre9") or rhythm_need_flag("pre_msg"):
@@ -7645,10 +7700,13 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if ok9:
                     rhythm_mark_flag("pre9")
                     rhythm_mark_flag("pre_msg")
+                    DH.backoff_clear("publish.pre9")
                     log("✓ 09:00 盘前合集完成")
                 else:
-                    log("09:00 盘前合集失败（2 分钟后重试）")
-                    _interruptible_sleep(120, stop_check)
+                    _n_try = DH.backoff_fail("publish.pre9")
+                    log("09:00 盘前合集失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                     continue
             # 2026-12-07 P0：09:15 / 09:25 两个竞价动作点。
             # 旧版 pre 段在 09:00 合集后直接睡到 09:30，9:25 窗口内守护根本不醒，
@@ -7726,16 +7784,24 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         # ── 空档（开盘前/午休/14:30 后）──
         hm = now.hour * 60 + now.minute
         # 11:31-12:00 午间盘中总结（每日一次）
-        if 11 * 60 + 31 <= hm <= 12 * 60 and rhythm_need_flag("lunch"):
+        if 11 * 60 + 31 <= hm <= 12 * 60 and (rhythm_need_flag("lunch")
+                                            or rhythm_need_flag("dw_lunch")):
+            # 2026-12-16：原来整块挂在 rhythm_need_flag("lunch") 下 → lunch 标记置位后
+            # 整块不再进入，dw_lunch 失败就**永久静默跳过**（再也没人重试）。
+            # 改为两个子槽位各自独立：lunch 成功才置 lunch；dw_lunch 失败走统一退避。
             if rhythm_need_flag("lunch_snap"):
                 run_lunch_snapshot(log=log, stop_check=stop_check)
                 rhythm_mark_flag("lunch_snap")  # 只尝试一次，失败不阻塞总结
-            if _push_lunch_summary(dry, use_ctx, log):
-                rhythm_mark_flag("lunch")
-                log("✓ 午间盘中总结完成")
-            else:
-                log("午间盘中总结失败，2 分钟后重试")
-                _interruptible_sleep(120, stop_check)
+            if rhythm_need_flag("lunch"):
+                if _push_lunch_summary(dry, use_ctx, log):
+                    rhythm_mark_flag("lunch")
+                    DH.backoff_clear("publish.lunch")
+                    log("✓ 午间盘中总结完成")
+                else:
+                    _n_try = DH.backoff_fail("publish.lunch")
+                    log("午间盘中总结失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
             # 2026-11-12 用户需求：午间收盘也统计一次高息（仅刷新命中名单，不写精选/跟踪快照）
             if rhythm_need_flag("dw_lunch"):
                 _dw_ok = False
@@ -7757,6 +7823,12 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     except Exception as _e6:  # noqa: BLE001
                         log("午间工作台统计启动失败（不阻塞）：%s %s" % (type(_e6).__name__, _e6))
                     rhythm_mark_flag("dw_lunch")
+                    DH.backoff_clear("publish.dw_lunch")
+                else:
+                    _n_try = DH.backoff_fail("publish.dw_lunch")
+                    log("午间高息扫描失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
             continue
         # 2026-11-12：收盘自我反思 agent（15:20 复盘之后跑一次，不阻塞、不 continue 以免跳过收盘复盘）
         # 用户口径：不要按钮，自动调用 + 落盘 + 推送到通知。
@@ -7776,22 +7848,30 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         if hm >= 15 * 60:
             if rhythm_need_flag("tail"):
                 if run_tail_kline(log=log, stop_check=stop_check):
+                    DH.backoff_clear("publish.tail")
                     if rhythm_need_flag("cfz"):
                         if run_close_freeze(log=log, stop_check=stop_check):
                             rhythm_mark_flag("cfz")
                 else:
                     # 2026-12-15：失败必须退避。tail 标记不置位 → 本分支下一轮还会进来，
                     # 不 sleep 就是**原地死循环**（实测 22:02~22:35 刷出 16 万行日志 / 12MB，
-                    # 且当日 K 线始终补不上）。60 秒一次足够，不拖垮机器。
-                    log("  ! 尾盘K线拉取失败，60 秒后重试")
-                    _interruptible_sleep(60, stop_check)
+                    # 且当日 K 线始终补不上）。
+                    # 2026-12-16：改用统一退避表（DH.backoff）——失败次数越多等得越久
+                    # （60s→120s→240s…上限 15min），跨轮生效，不必每轮都刷一遍。
+                    _n_try = DH.backoff_fail("publish.tail")
+                    log("  ! 尾盘K线拉取失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 _check_rounds(log)
                 continue
             # 尾盘定格后 15:00-15:09 窗口：当日选股入账本 + 到期信号结算。
             # 自检失败仅降级（总结里无该段），绝不让 15:10 收盘总结被拖住。
             if hm < 15 * 60 + 10 and rhythm_need_flag("learn"):
                 if not run_self_review(log=log, stop_check=stop_check):
-                    _interruptible_sleep(30, stop_check)
+                    _n_try = DH.backoff_fail("publish.learn")
+                    _interruptible_sleep(min(900, 30 * (2 ** (_n_try - 1))), stop_check)
+                else:
+                    DH.backoff_clear("publish.learn")
                 continue
             if rhythm_need_flag("sum"):
                 if hm < 15 * 60 + 10:
@@ -7799,10 +7879,13 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     continue
                 if _push_eod_summary(dry, use_ctx, log):
                     rhythm_mark_flag("sum")
+                    DH.backoff_clear("publish.sum")
                     log("✓ 收盘总结完成")
                 else:
-                    log("收盘总结失败，1 分钟后重试")
-                    _interruptible_sleep(60, stop_check)
+                    _n_try = DH.backoff_fail("publish.sum")
+                    log("收盘总结失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 continue
             # 15:12：ETF 低位 usecase 当日发布 + 推送行情到手机（每日一次）
             if rhythm_need_flag("etf"):
@@ -7811,10 +7894,14 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     continue
                 if run_etf_publish(log=log):
                     rhythm_mark_flag("etf")
+                    DH.backoff_clear("publish.etf")
                     log("✓ ETF usecase 当日发布 + 手机行情推送完成")
                 else:
-                    log("ETF usecase 发布失败，2 分钟后重试")
-                    _interruptible_sleep(120, stop_check)
+                    # 2026-12-16：统一退避（实测 exit=5 沙箱拦截时每轮重试 = 刷屏）
+                    _n_try = DH.backoff_fail("publish.etf")
+                    log("ETF usecase 发布失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 continue
             # 15:20：收盘复盘（表格化）a 板块判定对错 / b 当日选股 / c 近5日巡诊 / d 实仓镜像
             if rhythm_need_flag("rev"):
@@ -8039,6 +8126,14 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     continue
                 if _monthly_pool_refresh(dry, log):
                     rhythm_mark_flag("pool")
+                    DH.backoff_clear("publish.pool")
+                else:
+                    # 2026-12-16：原来失败既不置标记也不 sleep → 主循环下一轮立刻重试
+                    # = 原地死循环（跟 tail 同款病灶）。改为统一退避。
+                    _n_try = DH.backoff_fail("publish.pool")
+                    log("月度池刷新失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 continue
             # 2026-12-15：15:32 抓东财涨停池 → 秒板零炸板真龙头候选 → 写竞价龙头产物 → 上传。
             # 进程内 import 调用（subprocess 在本环境 exit=5）。用户口径：一个领涨板块只取1~2个。

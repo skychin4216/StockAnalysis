@@ -1584,6 +1584,12 @@ def main():
                 time.sleep(20)
         _th.Thread(target=_auth_loop, daemon=True, name="qmt-auth-heartbeat").start()
         while True:
+            # 2026-12-16：独立心跳文件（不依赖日志 mtime）→ watchdog 可观测「心脏停止」
+            try:
+                from daemon import daemon_health as _DH
+                _DH.write_heartbeat("holdings_flow")
+            except Exception:  # noqa: BLE001
+                pass
             # 2026-12-06 用户口径：非交易日不运行（此前周末仍每小时跑一次 DAG）。
             try:
                 from trade import trade_calendar as _tcal_rest

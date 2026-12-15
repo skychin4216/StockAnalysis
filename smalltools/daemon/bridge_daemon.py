@@ -78,6 +78,13 @@ def main():
     last_hb = time.time()
     while True:
         time.sleep(CHECK_INTERVAL)
+        # 2026-12-16：写**独立心跳文件**（不依赖日志 mtime）→ watchdog 能区分
+        # 「进程活着但没干活」与「日志刚好没写」。这是「心脏停止」可观测的地基。
+        try:
+            from daemon import daemon_health as _DH
+            _DH.write_heartbeat("bridge", children=len(CHILDREN) + len(CHILDREN_NODE))
+        except Exception:  # noqa: BLE001
+            pass
         for tag, args in CHILDREN:
             p = procs.get(tag)
             if p is None or p.poll() is not None:

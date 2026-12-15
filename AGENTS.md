@@ -348,6 +348,49 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
      成功后置 `tail` 标记 → 实测「[15:00 尾盘] K线拉取完成（进程内）」，`rhythm.tail/cfz` 均 True；
   ② 主循环失败分支加 `_interruptible_sleep(60, stop_check)` 退避 → 即使兜底也失败也只每分钟重试一次，
      不再原地打转。**凡是「置标记 + 不 sleep」的槽位都有同类风险，改动时一并检查。**
+- **守护三病根治：统一健康模块 `smalltools/daemon/daemon_health.py`（2026-12-16）**：
+  用户口径「如何从根源解决 守护自身在死循环 和 后台停止 和 心脏停止」。三个症状**同一根因**：
+  没有一个可信的「真相源」。新模块提供四件事，**新代码一律走它，不要另写一套探活逻辑**：
+  ① **存活真相源（三态）**：`probe_alive(tag)` → `ALIVE` / `DEAD` / `UNKNOWN`。
+     以 **psutil cmdline 匹配为主、pid 文件为辅**；两者都拿不到时返回 `UNKNOWN`（**不是 False**）。
+     ⚠ 把 UNKNOWN 当 DEAD 就是 2026-12-15 重复拉起事故的直接原因：
+     IDE 沙箱内 `tasklist`/`psutil` 探测失效 → 误判全灭 → 每 60s 派生注定秒退的实例
+     （scan/responder/qmt_heartbeat 各被拉起 27~33 次）。
+  ② **探针自检**：`probe_self_test()` 先验证「探针能看到自己」，看得到才允许判断别人。
+     失效时 watchdog **整轮跳过、不派生任何实例**，只写 `run/_daemon_ops.jsonl` 告警。
+  ③ **独立心跳文件**：`write_heartbeat(tag)` → `run/heartbeat/<tag>.json`（原子写）。
+     心跳**不再依赖日志 mtime**（日志不写 ≠ 进程没干活；这正是「心跳过期 529 分钟」误报源）。
+     已接入 bridge / publish / scan / holdings_flow / qmt_heartbeat / responder / watchdog。
+  ④ **退出码分类**：`classify_exit(rc)` → `5`=沙箱/权限拦截（**不是代码 bug**，要在系统终端启动）、
+     `0`=正常、其它=真崩溃。让「后台停止」可归因。
+  另配套：**失败退避表** `backoff_fail/backoff_hit/backoff_clear`（跨轮、跨日重置，
+  60s→120s→240s…上限 15min），已接入 publish 的 tail/pool/pre/pre9/lunch/dw_lunch/learn/sum/etf 八个槽位
+  —— 修掉 `pool` 槽位「失败不置标记且不 sleep = 原地死循环」与 `dw_lunch` 失败被永久静默跳过两个新病灶。
+  **体检入口**：`python smalltools/daemon/daemon_ctl.py health`（探针自检 + 三态存活 + 心跳年龄 + 退避表 + 运维留痕）。
+  **启动自验**：`daemon_ctl.start_one()` 拉起后等 ≤25s 确认「进程活着且心跳已建立」，
+  秒退按退出码归因、未建心跳则终止（拦半死进程）；watchdog 自身在进循环前先写心跳以免被误判卡死。
+  **运维手册**：`docs/background/守护健康运维.md`（故障处置 / 接入清单 / 退避表语义）。
+  **ETF 发布进程内兜底（2026-12-16）**：`publish_candidates._inproc_etf_publish()` 直接
+  `from fund_etf import etf_publish` 调 `ensure_fresh_cache()+run_live()`（不 spawn → 不被沙箱拦），
+  消掉 `etf_publish_fail` exit=5 连环导致「当天 ETF 名单缺失」；adb 推手机留到下次正常子进程。
+- **回测自分析 + 自动寻优引擎（2026-12-16）**：`smalltools/bt/self_optimizer.py`
+  （入口 skill `.codebuddy/skills/bt-self-optimizer/`）。用户口径「回测时自我分析、自己搜索最优质算法、
+  自我迭代优化、提高准确率、筛除噪点、提高盈亏比」。一次扫描采集候选+特征 → 离线网格搜索 →
+  **组合级双口径 A/B** → 贪心迭代 → 落 `data/stats/` + `data/stats_archive/` + 手册（§190）。
+  **六道门槛写死在代码里**：① **组合级**验证（信号级会骗人：剔票后由下一只补位）
+  ② **双口径同向**（收盘 fwd5 与峰值 peak5/兑现≥3% 必须同时改善）
+  ③ **不删票不加负增量**（组合口径用「每锚点 top5 收益**和**」，coverage 明显下降即否决）
+  ④ **分段稳健**（前半/后半/近端三段都不得明显恶化）
+  ⑤ **年度一致 + 单年主导否决**（≥60% 年份正向，且单年贡献占比 ≤50%）
+  ⑥ **最小增量幅度**（组合 ≥0.20、峰值 ≥0.50，挡掉"全样本微正"的噪声）。
+  **全量结论（2026-12-16）**：461 锚点 / 1945 候选 / 72 条假设**全部被否决 → 不新增闸门**。
+  · drop 模式（贴顶硬否决）收盘 +0.62~+1.05 但峰值 −5.4~−6.0、coverage −0.7~−0.8 → **选择效应**，
+    独立复现 §189.3「p60_on 负增量」；pen 模式（买入日贴顶标注扣分）收盘 +0.56~+0.76 但峰值仅 +0.06~0.18
+    → 只改善收盘口径 = 脆弱，年度 13/19 正向但**单年（2021）贡献 32~36% 主导**。
+  · 关键诊断：**候选层逐笔 PF 0.99（无正期望），组合层 +0.23% 全来自「取前 5」这一层**
+    → 提升空间在**排序层**不在**筛除层**（与 §189.5「冷市场/冷板块只能靠选股池源头」一致）。
+  · **引擎只输出建议不改生产**；采纳需另跑组合级 A/B 并经用户确认。
+  · 离线复搜（改门槛不重采集，5 秒）：`python smalltools/bt/self_optimizer.py --from-json data/stats/self_optimizer.json`。
 - **守护停机跨过 15:00/15:25 的补救（2026-12-14）**：当日尾盘选股与收盘补 K 线都不会跑。
   补 K 线必须在**进程内**跑（subprocess 会 exit=5）：
   `python -c "import sys;sys.path.insert(0,'smalltools');from ingest import update_cache_inc as u;u.main(['--force'])"`
