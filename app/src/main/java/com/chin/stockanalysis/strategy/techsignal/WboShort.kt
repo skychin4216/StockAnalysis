@@ -261,7 +261,10 @@ object WboShort {
                     if (i < 32) break
                     if (runCatching {
                         com.chin.stockanalysis.strategy.techsignal.WaveLocalEngine.isTurningD(bars, i - 1)
-                    }.getOrDefault(false)) { hit = i; flag = "🎯D·D型转折(直达)"; break }
+                    }.getOrDefault(false) &&
+                        com.chin.stockanalysis.strategy.techsignal.FourIndexGate.dOk(ctx, bars, i, asof)) {
+                        hit = i; flag = "🎯D·D型转折(直达)"; break
+                    }
                 }
             }
             // C = 涨停回踩 + 竞价龙头秒板零炸（PC 产物 filesDir/auction_leaders.json）

@@ -1,17 +1,10 @@
 # -*- coding: utf-8 -*-
-"""WBO ABCD 四档统一回测 + 评分排序依据（2026-12-15 用户口径）。
+"""WBO ABCD 四档统一回测（2026-12-15 用户口径）。
 
-新档位（用户拍板）：
-  A = 波浪（C浪末端低吸 + 1/3浪突破，ATR 自适应 K3）
-  B = 共振≥3 + MACD 绿翻红（用户「自己看 D+5 效果很好」）
-  C = 涨停回踩低吸（+ 竞价龙头，竞价是实时数据不进历史回测，只回测回踩本体）
-  D = D 型转折（确认日买，直达订单，用户「回测准确率高」）
-
-统一口径：全池 845 只、近 3000 根、锚点每 5 根取样（与 signal_combo_bt 对齐），
-fwd5 / fwd10 收盘 + 期间最高（兑现率），带 −5% 止损。
-
-输出：
-  data/stats/wbo_abcd_bt.json
+档位：A=波浪 / B=共振≥3+MACD绿翻红 / C=涨停回踩(+竞价龙头实时)/ D=D型转折（确认日买）
+口径：锚点每5根、fwd5/fwd10 收盘 + 期间最高、−5% 止损。
+    python smalltools/bt/wbo_abcd_bt.py --limit 400
+产物 data/stats/wbo_abcd_bt.json
 """
 import argparse
 import datetime
@@ -74,69 +67,71 @@ def _stat(vals):
             "pf": round(g / l, 2) if l > 0 else 0.0}
 
 
+def _abcd_signals(sn, code=None, store=None):
+    """ABCD 四档信号集合（锚点每5根），供其它回测复用。"""
+    empty = {k: set() for k in ("A", "B", "C", "D")}
+    if len(sn) < 80:
+        return empty
+    h = [float(x.get("high") or x["close"]) for x in sn]
+    l = [float(x.get("low") or x["close"]) for x in sn]
+    c = [float(x["close"]) for x in sn]
+    if min(h) <= 0 or min(l) <= 0 or min(c) <= 0:
+        return empty
+    anchors = set(range(80, len(sn) - 5, S.STEP))
+    try:
+        a_sig = set(wave_signals(h, l, c, mode="both", adaptive=True, k=3.0))
+    except Exception:
+        a_sig = set()
+    try:
+        _dif, _dea, hist = _macd(c)
+        bm = {}
+        for _nm, (_bb, _ss) in _signal_points(sn).items():
+            for j in _bb:
+                bm[j] = bm.get(j, 0) + 1
+        b_sig = {i for i in anchors if (
+            bm.get(i, 0) >= 3 and hist[i] > 0 and
+            any(hist[j] > 0 and hist[j - 1] <= 0
+                for j in range(i, max(1, i - 5) - 1, -1)))}
+    except Exception:
+        b_sig = set()
+    try:
+        from wave.wave_main_battle import limit_pullback_hit as _lp
+        c_sig = {i for i in anchors if _lp(sn, i)}
+    except Exception:
+        c_sig = set()
+    try:
+        di = _TDIND.compute(sn)
+        d_sig = {i for i in anchors if turning_d_signal(sn, i - 1, ind=di)[0]}
+    except Exception:
+        d_sig = set()
+    return {"A": a_sig & anchors, "B": b_sig & anchors,
+            "C": c_sig & anchors, "D": d_sig & anchors}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--bars", type=int, default=3000)
     ap.add_argument("--out", default=OUT)
-    ap.add_argument("--limit", type=int, default=400, help="抽样票数（默认400，全量太慢）")
+    ap.add_argument("--limit", type=int, default=400, help="抽样票数（默认400）")
     a = ap.parse_args(argv)
     store = S.K.load_store()
     codes = [c for c, e in store.items()
              if not c.startswith(("sh000", "sz399", "bj899"))
              and len(e.get("snaps") or []) >= 150]
-    res = {k: [] for k in ("A", "B", "C", "D")}
-    picked = 0
     if a.limit:
         codes = codes[:a.limit]
+    res = {k: [] for k in ("A", "B", "C", "D")}
+    picked = 0
     for code in codes:
         sn = _clean(store[code].get("snaps") or [])
         sn = sn[-a.bars:] if a.bars and len(sn) > a.bars else sn
         if len(sn) < 80:
             continue
         picked += 1
-        h = [float(x.get("high") or x["close"]) for x in sn]
-        l = [float(x.get("low") or x["close"]) for x in sn]
         c = [float(x["close"]) for x in sn]
-        if min(h) <= 0 or min(l) <= 0 or min(c) <= 0:
-            continue
-        # --- A: 波浪信号集合（确认日） ---
-        try:
-            a_sig = wave_signals(h, l, c, mode="both", adaptive=True, k=3.0)
-        except Exception:
-            a_sig = set()
-        # --- B: 共振≥3 + MACD 绿翻红（当日） ---
-        _dif, _dea, hist = _macd(c)
-        try:
-            _sig = _signal_points(sn)
-            _bm = {}
-            for _nm, (_bb, _ss) in _sig.items():
-                for j in _bb:
-                    _bm[j] = _bm.get(j, 0) + 1
-        except Exception:
-            _bm = {}
-        b_sig = set()
-        for i in range(30, len(c)):
-            if (_bm.get(i, 0) >= 3 and hist[i] > 0 and
-                    any(hist[j] > 0 and hist[j - 1] <= 0 for j in range(i, max(1, i - 5) - 1, -1))):
-                b_sig.add(i)
-        # --- C: 涨停后回踩（涨停回踩本体） ---
-        try:
-            from wave.wave_main_battle import limit_pullback_hit as _lp
-            # 涨停回踩只看近 5 日涨停 → 近端 60 根足够，避免 3000 根全扫 O(n²)
-            c_sig = {i for i in range(80, len(sn) - 5, S.STEP) if _lp(sn, i)}
-        except Exception:
-            c_sig = set()
-        # --- D: D 型（i-1 转折 → 买在 i） ---
-        try:
-            di = _TDIND.compute(sn)
-            # D 型回测同样只需近端取样（全历史另有 ambush_signal_bt 已覆盖 n=3491）
-            d_sig = {i for i in range(80, len(sn) - 5, S.STEP) if turning_d_signal(sn, i - 1, ind=di)[0]}
-        except Exception:
-            d_sig = set()
-        # 统一锚点每5根取样（与 signal_combo_bt 口径一致，避免近端取样偏差）
-        anchors = set(range(80, len(sn) - 5, S.STEP))
-        for name, sig in (("A", a_sig), ("B", b_sig), ("C", c_sig), ("D", d_sig)):
-            for i in sorted(set(sig) & anchors):
+        sigs = _abcd_signals(sn, code, store)
+        for name, sig in sigs.items():
+            for i in sorted(sig):
                 if not (30 <= i < len(c) - 1):
                     continue
                 r5, hh5 = _fwd(c, i, 5)
