@@ -17,9 +17,27 @@ from PyQt5.QtCore import QProcess, QTimer
 from PyQt5.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit,
                              QPushButton, QVBoxLayout, QWidget)
 
-# gui -> ui -> AutoQuant -> StockAnalysis
-_ROOT = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+def _repo_root():
+    """仓库根（gradlew.bat 所在目录）。源码态与 frozen 态 __file__ 位置不同：
+      源码态 gui->ui->AutoQuant->StockAnalysis（上三级）；
+      frozen 态 exe 在 AutoQuant/dist/AutoQuant-GUI/（上两级到 AutoQuant，再一级到仓库）。
+      多候选探测，取第一个存在 gradlew.bat 的目录；都不存在时回落源码态推算。
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    cands = [
+        os.environ.get("STOCKANALYSIS_ROOT", ""),
+        os.path.normpath(os.path.join(here, "..", "..", "..")),
+        os.path.normpath(os.path.join(here, "..", "..", "..", "..")),
+        os.path.normpath(os.path.join(os.getcwd())),
+        os.path.normpath(os.path.join(os.getcwd(), "..")),
+    ]
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, "gradlew.bat")):
+            return c
+    return cands[1]
+
+
+_ROOT = _repo_root()
 _APK = os.path.join(_ROOT, "app", "build", "outputs", "apk", "debug", "app-debug.apk")
 _GRADLEW = os.path.join(_ROOT, "gradlew.bat")
 
