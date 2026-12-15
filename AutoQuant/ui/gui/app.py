@@ -1538,6 +1538,14 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 设置 tab 加载失败(不影响其它页): {_e}")
 
+        # 2026-12-15 用户口径：exe 加一页专门编译/安装 APK（gradlew + adb）。
+        try:
+            from ui.gui.apk_build_tab import ApkBuildTab
+            self.apk_build_tab = LazyTab(lambda: ApkBuildTab(), "APK构建")
+            right_panel.addTab(self.apk_build_tab, "APK构建")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] APK构建 tab 加载失败(不影响其它页): {_e}")
+
         # ══ 2026-10-26：按 APK 的 5 一级导航（对话/远程/股票/量化选股/我的）重排标签页 ══
         # 只重排容器，不改页面实现；找不到归属的页面收进「我的 → 未归类」，不丢功能。
         try:
