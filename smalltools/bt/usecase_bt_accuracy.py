@@ -272,11 +272,28 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
             uc = LONG_USECASE.get(dir_of(state), uc)
         rows = []
         is_fund = (name == "基金")
+        _runner = UseCaseRunner(uc, cache=a_cache, asof=asof, period=p,
+                               seed_stage_outputs=seed)
         try:
-            r = UseCaseRunner(uc, cache=a_cache, asof=asof, period=p,
-                              seed_stage_outputs=seed).run(with_stages=is_fund)
+            r = _runner.run(with_stages=is_fund)
             orders = fund_picks(r.get("stages") or {}, fund_signal) if is_fund \
                 else (r.get("orders") or [])
+            # 2026-12-14：中线/长线「四臂」打标（eval_mid_arms + merge_arm_orders 此前是孤儿函数，
+            #   reason 里从没有「｜臂X」→ 回测 by_scheme 全落「中线_其他」）。
+            #   cap=len(orders) + keep_base=True：**只打标，不改变本轮回测的实际选票集合**。
+            if name in ("中线", "长线") and orders:
+                try:
+                    from usecase_pipeline import eval_mid_arms, merge_arm_orders
+                    _arms = eval_mid_arms(_runner.ctx)
+                    if _arms:
+                        _merged = merge_arm_orders(_arms, cap=len(orders), keep_base=True)
+                        if _merged:
+                            orders = _merged
+                        if os.environ.get("BT_ARM_DEBUG"):
+                            print("  [arm] arms=%s order0=%s" % (
+                                list(_arms), (str((orders[0] or {}).get("reason"))[:90] if orders else "-")))
+                except Exception as _e:  # noqa: BLE001
+                    notes.append("%s 四臂打标失败: %s" % (name, str(_e)[:60]))
         except Exception as e:  # noqa: BLE001
             notes.append("%s(%s) 失败: %s" % (name, uc, str(e)[:80]))
             out[name] = rows
@@ -366,9 +383,11 @@ def scheme_of(reason, period=None):
         return 'WBO_' + m.group(1)
     if '龙头' in r and ('WBO' in r or '六维' in r):
         return 'LEADER_L3'
-    m = re.search(r'臂([A-E])', r)
+    # 2026-12-14：merge_arm_orders 会把多臂命中写成「臂BCDE」——
+    #   多字母 = 多臂共识，必须单列一个桶，否则按首字母会被误读成「只 B 臂」。
+    m = re.search(r'臂([A-E]+)', r)
     if m:
-        return 'MID_' + m.group(1)
+        return 'MID_多臂' if len(m.group(1)) > 1 else ('MID_' + m.group(1))
     if 'phase' in r.lower():
         return 'PHASE'
     return (period or '') + '_其他' if period else '其他'

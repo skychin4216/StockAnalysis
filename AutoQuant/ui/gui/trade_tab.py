@@ -13,12 +13,16 @@ APK 对应实现：
 import os
 import sys
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer, QTime
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
-    QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QApplication, QLabel
+    QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QApplication, QLabel,
+    QCheckBox,
 )
+
+# 2026-12-15：持仓/做T/解套页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
+AUTO_REFRESH_MS = 30000
 
 # 让 exe 也能 import 到 smalltools/trade/trade_params.py
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +49,11 @@ class TradeWorkbenchTab(QWidget):
         self.rows_un = []
         self._loaded = False
         self._init_ui()
+        # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：
+        # 做T/解套页也加可见性感知定时器（showEvent 起 / hideEvent 停），默认开。
+        self._timer = QTimer(self)
+        self._timer.setInterval(AUTO_REFRESH_MS)
+        self._timer.timeout.connect(self._auto_tick)
         if auto_refresh:
             self.refresh()
         else:
@@ -58,6 +67,36 @@ class TradeWorkbenchTab(QWidget):
             self._loaded = True
             self.refresh()
 
+    def showEvent(self, e):
+        super().showEvent(e)
+        if self.auto_chk is not None and self.auto_chk.isChecked():
+            self._timer.start()
+
+    def hideEvent(self, e):
+        self._timer.stop()
+        super().hideEvent(e)
+
+    def _auto_tick(self):
+        """自动刷新一轮。失败静默（不弹窗），保留上次数据。"""
+        try:
+            self.refresh()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.lbl.setText("最近刷新 %s" % QTime.currentTime().toString("HH:mm:ss"))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _toggle_auto(self):
+        if self.auto_chk.isChecked():
+            self._timer.start()
+        else:
+            self._timer.stop()
+        try:
+            self.lbl.setText("最近刷新 %s" % QTime.currentTime().toString("HH:mm:ss"))
+        except Exception:  # noqa: BLE001
+            pass
+
     # ───────────── UI ─────────────
     def _init_ui(self):
         root = QVBoxLayout(self)
@@ -70,6 +109,15 @@ class TradeWorkbenchTab(QWidget):
         # 大盘支撑位说明（与 APK/PC _market_support 同口径，每日计算）
         self.market_label = QLabel("大盘支撑：计算中…")
         top.addWidget(self.market_label)
+        # 2026-12-15：自动刷新开关（默认开，30s 一轮，仅本页可见时计时）
+        self.auto_chk = QCheckBox("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000))
+        self.auto_chk.setChecked(True)
+        self.auto_chk.setToolTip("勾选后本页可见时每 %d 秒自动刷新一次" % (AUTO_REFRESH_MS // 1000))
+        self.auto_chk.clicked.connect(self._toggle_auto)
+        top.addWidget(self.auto_chk)
+        self.lbl = QLabel("最近刷新 —")
+        self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
+        top.addWidget(self.lbl)
         top.addStretch()
         root.addLayout(top)
 
