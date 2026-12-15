@@ -6017,6 +6017,19 @@ def run_tail_kline(log=print, stop_check=None):
         rhythm_mark_flag("tail")
         log("[15:00 尾盘] K线拉取完成")
         return True
+    # 2026-12-15：子进程被环境拦截(exit=5 秒退) → **进程内**兜底（与 09:00 预热 /
+    # 15:25 收盘补 K 线同款，见 AGENTS.md §179.2）。
+    # 少了这段会有两个后果：① 当日 K 线永远补不上（停在 T-1）；② 「tail」标记不置位
+    # → 主循环每次都重跑 15:00 槽位 → 原地死循环（实测 22:02~22:35 刷了 16 万行日志 / 12MB）。
+    log("  ↻ 子进程不可用 → 改用进程内增量更新（不 spawn 子进程）")
+    if _inproc_update_kline(log):
+        rhythm_mark_flag("tail")
+        log("[15:00 尾盘] K线拉取完成（进程内）")
+        try:
+            _kline_coverage_note(log)
+        except Exception:                                        # noqa: BLE001
+            pass
+        return True
     ops_note("tail_fail", "尾盘K线拉取失败")
     return False
 
@@ -7766,6 +7779,12 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     if rhythm_need_flag("cfz"):
                         if run_close_freeze(log=log, stop_check=stop_check):
                             rhythm_mark_flag("cfz")
+                else:
+                    # 2026-12-15：失败必须退避。tail 标记不置位 → 本分支下一轮还会进来，
+                    # 不 sleep 就是**原地死循环**（实测 22:02~22:35 刷出 16 万行日志 / 12MB，
+                    # 且当日 K 线始终补不上）。60 秒一次足够，不拖垮机器。
+                    log("  ! 尾盘K线拉取失败，60 秒后重试")
+                    _interruptible_sleep(60, stop_check)
                 _check_rounds(log)
                 continue
             # 尾盘定格后 15:00-15:09 窗口：当日选股入账本 + 到期信号结算。
