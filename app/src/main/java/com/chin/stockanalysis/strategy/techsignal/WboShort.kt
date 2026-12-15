@@ -312,9 +312,30 @@ object WboShort {
                 }
             }
 
+            // ── 2026-12-15 E 档：左侧低吸 + 右侧确认 双入口 ──
+            // 回测 smalltools/bt/rebound_pattern_bt.py（400 只 × 3000 根，确认日买入，−5% 止损）：
+            //   左侧低吸(深跌 pos60≤−30% + 长下影)  n=836 fwd5 +1.66% 胜47.5% PF1.82 兑现52.3%
+            //   右侧确认(T+1涨+站MA5/10/20)          n=120 fwd5 +6.05% 胜67.5% PF6.77 兑现82.5%
+            //   未确认(T+1 跌)                       n=314 fwd5 −0.81% 胜31.8% PF0.72 → 负期望硬排除
+            // 用户口径「长下影后容易反弹，尤其放量」：实测「放量」单独看无增量（PF1.16 < 基准1.28），
+            // 超额几乎全部来自超跌（pos60 分层 PF1.83 vs 1.22），故 E 档核心是 **深跌**。
+            // 默认只做右侧确认（左侧 PF 仅 1.82）；prefs wbo_e_right_confirm=off 放开纯左侧试错。
+            var eHit: WboRebound.Hit? = null
+            if (hit == null && "E" in sch) {
+                eHit = runCatching {
+                    WboRebound.scan(bars, lookback = minOf(lookback, 4),
+                        rightOnly = WboRebound.rightOnly(ctx))
+                }.getOrDefault(null)
+                if (eHit != null) {
+                    hit = eHit.index
+                    flag = eHit.flag
+                }
+            }
+
             val hi = hit ?: continue     // 局部非空值，避免 lambda 捕获导致 smart cast 失效
             // 2026-12-15 新档位标记（按 flag 判定，与 PC scheme 同式）
             val scheme = when {
+                flag.contains("🅴E·") -> "E"
                 flag.contains("D·") -> "D"
                 flag.contains("B·") -> "B"
                 flag.contains("C") -> "C"
@@ -371,10 +392,15 @@ object WboShort {
             val ambushNote = if (ambushBonus > 0) " +共振埋伏" else ""
             // 2026-12-07 用户口径（覆盖 §126）：买点共振是充要条件 → 无共振且无共振埋伏直接剔除。
             // 与 PC wbo_short.py 的 WBO_RES_REQUIRE=1 同口径。
-            if (RES_REQUIRE && resActive == 0 && ambushBonus == 0) continue
+            // 2026-12-15：E 档（深跌长下影 + 右侧确认）豁免此闸 —— 它自带形态确认
+            //   （回测右侧确认组 PF6.77/兑现82.5%），不依赖共振打分；否则 E 档会被全灭。
+            if (RES_REQUIRE && resActive == 0 && ambushBonus == 0 && scheme != "E") continue
             // 2026-12-08 用户反馈「金健米业不是上升趋势」→ 明显下降趋势不选（同 PC WBO_FALLING_GATE）：
             // 近 20 日 ≤ -15% 且 收盘 < MA60 = 接飞刀，直接跳过。
-            if (bars.size >= 61) {
+            // 2026-12-15：E 档右侧确认已站回 MA5/10/20 → 不属于接飞刀，跳过此闸；
+            //   仅未确认（左侧裸买）时仍受此闸约束（与 PC 同式）。
+            val eConfirmed = eHit?.confirmed == true
+            if (!eConfirmed && bars.size >= 61) {
                 val cls = bars.map { it.close.toDouble() }
                 val c = cls.last()
                 val ma60 = cls.takeLast(60).average()
@@ -400,14 +426,25 @@ object WboShort {
             val snapName = bars.firstOrNull { it.name.isNotBlank() }?.name.orEmpty()
             // 2026-12-14 用户口径：缠论底分型保留为 +2 加分（同分排序用，不改变谁入选）
             val chan3Bonus = if (runCatching { WboCore.chan3Hit(bars, hi) }.getOrDefault(false)) 2 else 0
+            // 2026-12-15 E 档评分（回测 rebound_pattern_bt）：右侧确认 PF6.77 兑现82.5% → 95；
+            //   左侧裸买仅 PF1.82 → 72（弱，且默认只做右侧）。确认强度 +5/+10/+15（同 PC）。
+            val eBonus = if (scheme == "E" && eHit != null) WboRebound.confirmBonus(eHit) else 0
+            val eNote = if (scheme == "E" && eHit != null) {
+                if (eHit.confirmed) " +右侧确认${eHit.confirmLabel}(+$eBonus)"
+                else " ⚠左侧未确认(试错仓)"
+            } else ""
             out.add(Pick(
                 code = code, name = snapName.ifBlank { code },
                 // 2026-12-13 改名后：B=ZigZag 80 分 / A=分形5 70 分
                 // 2026-12-15 与 PC wbo_abcd_bt 同式：B共振+MACD 90 / C涨停回踩 85 / A波浪 80 / D型 75
-                score = when (scheme) { "B" -> 90; "C" -> 85; "D" -> 75; else -> 80 }
-                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + chan3Bonus
+                // 2026-12-15 E 档：右侧确认 95 / 左侧裸买 72（同 PC wbo_rebound 回测口径）
+                score = when (scheme) {
+                    "E" -> if (eConfirmed) 95 else 72
+                    "B" -> 90; "C" -> 85; "D" -> 75; else -> 80
+                }
+                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + chan3Bonus + eBonus
                         - (if (reportNote.isNotEmpty()) 15 else 0),
-                reason = "WBO主战场买($scheme) ${bars[hi].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote",
+                reason = "WBO主战场买($scheme) ${bars[hi].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote$eNote",
                 scheme = scheme, flag = flag, signalDate = bars[hi].date,
                 waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength,
                 price = try { bars.last().close.toDouble() } catch (_: Exception) { 0.0 }

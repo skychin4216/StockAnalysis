@@ -214,15 +214,19 @@ def _wave_a():
 
 
 def _schemes_allow():
-    """WBO_SCHEMES 默认只 A（2026-12-13 改名后：A=分形5 即原 B 档，四项全优；
-    缠论档已删除，原 C 档 ZigZag 改名为 B，样本仅 1 笔，默认不进）。
+    """WBO 档位开关（单一事实源）。
 
-    2026-12-15 档位重排（用户拍板）：
-      A=波浪（C浪末端+1/3浪突破，ATR自适应；默认）
-      B=D型转折命中即硬入池直达订单（胜66.1%/PF2.84，共振/MACD 加分）
-      C=兼容并集（A 之外的 B+D 都收，旧配置不失效）
-      D=涨停后震荡回踩低吸（原 C 档，314 笔 PF3.11 低胜率高盈亏比）
-    WBO_SCHEMES=A,B 开 D型直达；A,D 开涨停回踩。
+    2026-12-15 现行档位（代码内 scheme 标记为准）：
+      A = 波浪（C浪末端低吸 + 1/3浪突破追，ATR 自适应；默认档）
+      B = 共振≥3 + MACD 绿翻红（回测 PF1.84 胜48.4%）
+      C = 涨停后回踩低吸 + 竞价龙头秒板零炸（兑现51.5%/均最高+5.33%）
+      D = D 型转折确认日买（直达订单；强势大盘禁入）
+      E = 深跌长下影 + 右侧确认（2026-12-15 新增，回测右侧确认 PF6.77/兑现82.5%）
+
+    ⚠ 上面的 docstring 早期版本写过一套「A=分形5/B=直达/C=并集/D=涨停回踩」的
+      旧映射，与代码实际 scheme 标记不符，已于 2026-12-15 校正（勿再照旧文案改代码）。
+
+    WBO_SCHEMES 默认 'A'（只跑 A 档）。含 'E' 才启用 E 档。
     """
     raw = (os.environ.get('WBO_SCHEMES') or 'A').replace(' ', '')
     return {x.upper() for x in raw.split(',') if x}
@@ -343,6 +347,37 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     if _res and _macd_ok:
                         hit = i; mark = {'flag': '🎯B·共振+MACD翻红', 'scheme': 'B', 'color': '#29B6F6'}; break
             except Exception: pass
+
+        # ── 2026-12-15 E 档：左侧低吸 + 右侧确认 双入口 ──
+        # 回测 smalltools/bt/rebound_pattern_bt.py（400 只 × 3000 根，确认日买入，−5% 止损）：
+        #   左侧低吸(深跌 pos60≤−30% + 长下影)   n=836  fwd5 +1.66% 胜47.5% PF1.82 兑现52.3%
+        #   右侧确认(T+1涨+站MA5/10/20)          n=120  fwd5 +6.05% 胜67.5% PF6.77 兑现82.5%
+        #   未确认(T+1 跌)                       n=314  fwd5 −0.81% 胜31.8% PF0.72 → 负期望硬排除
+        # 用户口径「长下影后容易反弹，尤其放量」：实测「放量」单独看无增量（PF1.16 < 基准1.28），
+        # 超额几乎全部来自超跌（pos60 分层 PF1.83 vs 1.22），故 E 档核心是 **深跌**。
+        # 默认只做右侧确认（左侧 PF 仅 1.82）；WBO_E_RIGHT_CONFIRM=off 放开纯左侧试错。
+        if hit is None and 'E' in _allow:
+            try:
+                from wbo import wbo_rebound as _RB
+                _e_i, _e_info = _RB.scan(snaps, lookback=min(lookback_days, 4))
+                if _e_info is not None:
+                    _right_only = _RB.right_only()
+                    # 未确认（T+1 继续跌）= 负期望 → 硬排除，不是降权
+                    if _right_only and not _e_info.get('confirmed'):
+                        _e_info = None
+                    if _e_info is not None:
+                        hit = _e_i
+                        mark = {'flag': _e_info.get('flag') or '🅴E·反弹',
+                                'scheme': 'E', 'color': '#26A69A'}
+                        _e_extra = _e_info
+                    else:
+                        _e_extra = None
+                else:
+                    _e_extra = None
+            except Exception:
+                _e_extra = None
+        else:
+            _e_extra = None
         if hit is None:
             continue
         _mk_scheme = str(mark.get('scheme') or '').upper()
@@ -409,20 +444,27 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         # 2026-12-07 用户口径（覆盖 2026-11-29 §126）：**买点共振是充要条件**，
         # 没有 active_buy 的票直接不选，不再只是 +8 加分。共振埋伏(PC 下发 +20)也算共振。
         # 回退对照：WBO_RES_REQUIRE=0（恢复「不删票、只加分」）。
+        # 2026-12-15：E 档（深跌长下影 + 右侧确认）豁免此闸 —— 它自带形态确认
+        #   （回测右侧确认组 PF6.77/兑现82.5%），不依赖共振打分；否则 E 档会被全灭。
         if (str(os.environ.get('WBO_RES_REQUIRE', '1')).strip().lower()
-                not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0 or _bonus > 0):
+                not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0 or _bonus > 0) \
+                and _mk_scheme != 'E':
             continue
         # 2026-12-08 用户反馈「金健米业不是上升趋势，为啥会选到」：
         # WBO 是波谷拐上（均值回归），但**明显下降趋势的接飞刀**必须排除：
         #   近 20 日 ≤ -15% 且 收盘 < MA60 → 不选。WBO_FALLING_GATE=off 可关。
+        # 2026-12-15：E 档（右侧确认已站回 MA5/10/20）不属于「接飞刀」，
+        #   仅在**未确认**（左侧裸买）时才继续受此闸约束。
         if str(os.environ.get('WBO_FALLING_GATE', 'on')).strip().lower() not in ('0', 'off', 'false', 'no'):
-            _cls = [float(x['close']) for x in snaps[:hit + 1] if float(x.get('close') or 0) > 0]
-            if len(_cls) >= 61:
-                _c = _cls[-1]
-                _ma60 = sum(_cls[-60:]) / 60.0
-                _r20 = _c / _cls[-21] - 1.0 if _cls[-21] > 0 else 0.0
-                if _r20 <= -0.15 and _c < _ma60:
-                    continue
+            _e_confirmed = bool((_e_extra or {}).get('confirmed'))
+            if _mk_scheme != 'E' or not _e_confirmed:
+                _cls = [float(x['close']) for x in snaps[:hit + 1] if float(x.get('close') or 0) > 0]
+                if len(_cls) >= 61:
+                    _c = _cls[-1]
+                    _ma60 = sum(_cls[-60:]) / 60.0
+                    _r20 = _c / _cls[-21] - 1.0 if _cls[-21] > 0 else 0.0
+                    if _r20 <= -0.15 and _c < _ma60:
+                        continue
         # 2026-12-13 A/B（240 只 ×100 根，1232 个 WBO 买点）：
         #   放量(当日量 ≥1.5×前5日均量) → 兑现≥3% 从 62.8% 提到 67.5%、均值 +6.87→+7.24
         #   斜率(MA5 抬升) 只有 +2pp；低位对 WBO 无增量（买点本身就在低位）；三者叠加仅 5 笔。
@@ -466,21 +508,35 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         #   C 涨停回踩+竞价 PF1.55 兑现51.5%/均最高+5.33% → 85
         #   A 波浪 PF1.48 → 80
         #   D 型直达 PF1.38（全样本另测 1.64）→ 75（仍直达订单，只是排序靠后）
-        _base_score = {'B': 90, 'C': 85, 'A': 80, 'D': 75}.get(
+        # 2026-12-15 E 档（回测 rebound_pattern_bt）：右侧确认 PF6.77 兑现82.5% → 95（最高）；
+        #   左侧裸买仅 PF1.82 → 72（弱，且默认只做右侧）。
+        _e_bonus, _e_note = 0, ''
+        if _mk_scheme == 'E':
+            _rc = (_e_extra or {}).get('right') or {}
+            _e_conf = bool((_e_extra or {}).get('confirmed'))
+            if _e_conf:
+                _e_bonus = int(_rc.get('score') or 1) * 5      # 站MA5/10/20 → +5/+10/+15
+                _e_note = ' +右侧确认%s(+%d)' % (_rc.get('label') or '', _e_bonus)
+            else:
+                _e_bonus = 0
+                _e_note = ' ⚠左侧未确认(试错仓)'
+        _base_score = {'E': (95 if (_e_extra or {}).get('confirmed') else 72),
+                       'B': 90, 'C': 85, 'A': 80, 'D': 75}.get(
             str(mark.get('scheme') or 'A').upper(), 70)
         c.append({
             'code': code, 'name': item.get('name') or code,
             'score': _base_score
                      + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus + _chan3_bonus
+                     + _e_bonus
                      - _report_penalty,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s' % (
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
                 ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
-                _vol_note, _chan3_note, _reason_note),
+                _vol_note, _chan3_note, _reason_note, _e_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'),
                 'wbo_pipeline': 'wbo_short_dag',
-                'wbo_flag': 'wbo_short_dag·' + str(mark.get('flag') or '').lstrip('🎯📈⚡🔻'),
+                'wbo_flag': 'wbo_short_dag·' + str(mark.get('flag') or '').lstrip('🎯📈⚡🔻🅴'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
@@ -491,6 +547,12 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 'pos60_last': (round(_p60_last*100, 1)
                                if _p60_last is not None else None),
                 'cooldown_veto': bool(_sell_note or _chase_note),
+                # 2026-12-15 E 档字段（APK 端镜像消费）
+                'wbo_e_confirmed': bool((_e_extra or {}).get('confirmed')),
+                'wbo_e_confirm_score': int(((_e_extra or {}).get('right') or {}).get('score') or 0),
+                'wbo_e_confirm_label': ((_e_extra or {}).get('right') or {}).get('label'),
+                'wbo_e_pos60': (_e_extra or {}).get('pos60'),
+                'wbo_e_vol_ratio': (_e_extra or {}).get('vol_ratio'),
             },
             'limit_up': False,
         })

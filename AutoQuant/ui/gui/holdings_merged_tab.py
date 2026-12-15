@@ -17,7 +17,7 @@ APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
 import os
 import sys
 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import Qt, QTimer, QTime
 from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
@@ -25,6 +25,9 @@ from PyQt5.QtWidgets import (
     QDialog, QFormLayout, QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox,
     QDialogButtonBox, QComboBox, QInputDialog,
 )
+
+# 2026-12-15：持仓页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
+AUTO_REFRESH_MS = 30000
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
@@ -133,6 +136,12 @@ class AccountOverviewTab(QWidget):
         self._loaded = False
         self._locked = set()    # 裸码集合：锁定仓（locked/core）→ 不做T、不自动买卖
         self._init_ui()
+        # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：
+        # 持仓页加可见性感知定时器（仅页面可见时轮询），默认开、30s 一轮。
+        # 范式对齐 QmtMonitorTab：showEvent 起 / hideEvent 停 → 隐藏页不抢 GIL/IO。
+        self._timer = QTimer(self)
+        self._timer.setInterval(AUTO_REFRESH_MS)
+        self._timer.timeout.connect(self._auto_tick)
         if auto_refresh:
             self.refresh()
         else:
@@ -144,6 +153,28 @@ class AccountOverviewTab(QWidget):
         if not self._loaded:
             self._loaded = True
             self.refresh()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if self.auto_chk is not None and self.auto_chk.isChecked():
+            self._timer.start()
+
+    def hideEvent(self, e):
+        self._timer.stop()
+        super().hideEvent(e)
+
+    def _auto_tick(self):
+        """自动刷新一轮。失败静默（不弹窗），保留上次数据。"""
+        try:
+            self.refresh()
+        except Exception:  # noqa: BLE001
+            pass
+        # 刷新后刷新时间戳文案
+        try:
+            self.lbl.setText("账户数据 · 自动刷新 %ds · 最近刷新 %s" % (
+                AUTO_REFRESH_MS // 1000, QTime.currentTime().toString("HH:mm:ss")))
+        except Exception:  # noqa: BLE001
+            pass
 
     def _init_ui(self):
         root = QVBoxLayout(self)
@@ -165,6 +196,15 @@ class AccountOverviewTab(QWidget):
         self.btn_lock.setToolTip("锁定 = 程序不碰这只（不做T、不自动买卖、不参与削仓）")
         self.btn_lock.clicked.connect(self._toggle_lock)
         top.addWidget(self.btn_lock)
+        # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：默认开，30s 一轮（仅本页可见时）。
+        self.auto_chk = QCheckBox("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000))
+        self.auto_chk.setChecked(True)
+        self.auto_chk.setToolTip("勾选后本页可见时每 %d 秒自动刷新一次持仓/浮盈" % (AUTO_REFRESH_MS // 1000))
+        self.auto_chk.clicked.connect(self._toggle_auto)
+        top.addWidget(self.auto_chk)
+        self.lbl = QLabel("账户数据 · 最近刷新 —")
+        self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
+        top.addWidget(self.lbl)
         top.addStretch()
         root.addLayout(top)
 
@@ -209,6 +249,13 @@ class AccountOverviewTab(QWidget):
             elif cur is not None:
                 cur["rows"].append(r)
         self._fill()
+        # 2026-12-15：刷新后更新时间戳（手动刷新与自动刷新共用）
+        try:
+            self.lbl.setText("账户数据 · %s · 最近刷新 %s" % (
+                ("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000)) if self.auto_chk.isChecked() else "手动刷新",
+                QTime.currentTime().toString("HH:mm:ss")))
+        except Exception:  # noqa: BLE001
+            pass
 
     @staticmethod
     def _f(v):
@@ -374,6 +421,16 @@ class AccountOverviewTab(QWidget):
             return
         self._save_holding(v, old_code=(item or {}).get("code"))
         self.refresh()
+
+    def _toggle_auto(self):
+        """切换自动刷新开关（勾上且本页可见 → 立即起表；取消 → 停表）。"""
+        if self.auto_chk.isChecked():
+            self._timer.start()
+        else:
+            self._timer.stop()
+        self.lbl.setText("账户数据 · %s · 最近刷新 %s" % (
+            ("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000)) if self.auto_chk.isChecked() else "手动刷新",
+            QTime.currentTime().toString("HH:mm:ss")))
 
     def _toggle_lock(self):
         """🔒 锁定/解锁选中持仓（2026-11-14 用户需求：标出哪些持仓不能动）。
