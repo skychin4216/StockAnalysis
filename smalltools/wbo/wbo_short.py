@@ -102,6 +102,62 @@ def _chase_mode():
     return str(os.environ.get('WBO_CHASE_GATE', 'report')).strip().lower()
 
 
+def _pos60_gate_mode():
+    """信号日「贴顶闸」：off=关（**默认**）/ report=标注扣分 / on=硬否决。
+
+    2026-12-15 归因（smalltools/bt/loss_attribution.py，141 锚点 / 599 笔）结论：
+    「选到跌的票」的真实机制是**选到涨太多的票（追高）**——买入日 pos60 贴顶组（85~100）
+    胜率 44.0%、PF 1.90，而极低位组（0~30）胜 66.7%、PF 4.46；短线 A 档在强势大盘时
+    81% 的选中票 pos60>85（跌透时仅 17%）。
+    现有 `_chase_risk` 只查**末根**且要求「连涨≥3 日」→ 贴顶票大量漏过，本闸按**信号日**判定。
+
+    ⚠ **组合级 A/B 证伪，默认 off**（smalltools/wbo/wbo_pos60_gate_prod_bt.py，
+    921 锚点 / 4232 候选 / 2008-2026 生产同款 scan_short + top5 重排）：
+      硬否决 on  → 轮均 fwd5 **−0.113pp**、PF 1.03→1.00、兑现≥3% −0.8pp
+      标注 report → 轮均 +0.012pp（噪声）、兑现≥3% **−1.4pp**
+      峰值止盈口径（ret_t3）下同样为负（on −0.513pp）。
+    原因 = **选择效应**：剔掉贴顶票后由排序更靠后的票补位，补位票同样差。
+    代码与诊断字段（extra.pos60_sig）保留，阈值 WBO_POS60_THR 可调，供后续复核。
+    """
+    return str(os.environ.get('WBO_POS60_GATE', 'off')).strip().lower()
+
+
+def _pos60_gate_thr():
+    """贴顶闸阈值：信号日收盘在近 60 日收盘**区间位置**（0~100，>= 阈值即贴顶）。"""
+    try:
+        return float(os.environ.get('WBO_POS60_THR', '75'))
+    except Exception:
+        return 75.0
+
+
+def _pos60_range(snaps, i):
+    """i 日（含）收盘在近 60 日收盘区间的位置 0~100。
+
+    同 `smalltools/bt/wbo_pos60_gate_bt._pos60_at` 口径（只用收盘价，不含未来数据）。
+    注意与 `extra['pos60']`（距 60 日**高**的百分比，通常为负）不是同一个量。
+    """
+    if i < 0 or i >= len(snaps):
+        return None
+    win = []
+    for s in snaps[max(0, i - 59):i + 1]:
+        try:
+            c = float(s.get('close') or 0)
+        except Exception:
+            c = 0.0
+        if c > 0:
+            win.append(c)
+    if len(win) < 2:
+        return None
+    lo, hi = min(win), max(win)
+    if hi <= lo:
+        return 50.0
+    try:
+        cur = float(snaps[i].get('close') or 0)
+    except Exception:
+        cur = 0.0
+    return (cur - lo) / (hi - lo) * 100.0
+
+
 # ── 四大指数闸（2026-12-13 用户口径「选股一定要考虑四大指数」）────────────
 # 四大指数 = 上证 sh000001 / 科创50 sh000688 / 创业板 sz399006 / 深证成指 sz399001
 # 判据：指数 close>MA20 且 MA20(今)>MA20(5日前) 记「UP」。
@@ -393,10 +449,19 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         _sell_note = (' ⚠卖出信号冷却(%s)' % _sell_date) if _sell_hit else ''
         _chase_note = (' ⚠连涨%d日且贴60日高(%.1f%%)'
                        % (_up_days, (_p60_last or 0) * 100)) if _chase_hit else ''
-        if (_sell_note and _cd_mode == 'on') or (_chase_note and _ch_mode == 'on'):
+        # 2026-12-15 信号日「贴顶闸」（区间位置 0~100）：按**信号日**判定位置是否贴顶。
+        # 与 `_chase_risk`（末根 + 连涨≥3 日）互补——贴顶但没连涨 3 日的票照样漏过。
+        _p60_mode = _pos60_gate_mode()
+        _p60_thr = _pos60_gate_thr()
+        _p60_sig = _pos60_range(snaps, hit)
+        _p60_top = (_p60_sig is not None and _p60_sig >= _p60_thr)
+        _p60_note = (' ⚠位置偏高(区间pos60 %.0f%%)' % _p60_sig) if _p60_top else ''
+        if (_sell_note and _cd_mode == 'on') or (_chase_note and _ch_mode == 'on') \
+                or (_p60_note and _p60_mode == 'on'):
             continue
         _reason_note = ((_sell_note if _cd_mode == 'report' else '') +
-                        (_chase_note if _ch_mode == 'report' else ''))
+                        (_chase_note if _ch_mode == 'report' else '') +
+                        (_p60_note if _p60_mode == 'report' else ''))
         # 2026-12-15 杂质过滤（回测 wbo_abcd_bt：B/C 出票多、追高拖累）：
         #  B(共振+MACD)/C(涨停回踩) 信号日涨幅 >5% 直接剔除（不追高）；
         #  A 波浪（含1/3浪突破腿）/D 型本身是转折确认，保留。
@@ -546,7 +611,10 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 'chase_up': _up_days, 'chase_hit': _chase_hit,
                 'pos60_last': (round(_p60_last*100, 1)
                                if _p60_last is not None else None),
-                'cooldown_veto': bool(_sell_note or _chase_note),
+                # 2026-12-15 信号日贴顶闸诊断（区间位置 0~100，与 pos60 距高% 不同量纲）
+                'pos60_sig': (round(_p60_sig, 1) if _p60_sig is not None else None),
+                'pos60_sig_thr': _p60_thr, 'pos60_sig_flag': bool(_p60_top),
+                'cooldown_veto': bool(_sell_note or _chase_note or _p60_note),
                 # 2026-12-15 E 档字段（APK 端镜像消费）
                 'wbo_e_confirmed': bool((_e_extra or {}).get('confirmed')),
                 'wbo_e_confirm_score': int(((_e_extra or {}).get('right') or {}).get('score') or 0),

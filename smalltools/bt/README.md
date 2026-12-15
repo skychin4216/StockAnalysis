@@ -2,7 +2,7 @@
 
 一次性结论脚本（AB/网格/前向收益/特征挖掘），命名按主题，结论落 docs 手册
 
-- 脚本数：**29**
+- 脚本数：**31**
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -26,6 +26,8 @@
 | `gap_t_study.py` | 开盘缺口 × 做T方向 实证（2026-09-25 新增，正式工具） | `python smalltools/bt/gap_t_study.py` |
 | `gate_isolation_intraday.py` | 闸门隔离回测：generate_orders 的「趋势=下跌直接拦截」是否误杀日内形态票？（2026-10-25） | `python smalltools/bt/gate_isolation_intraday.py` |
 | `intraday_pull_backtest.py` | 日内「低点被拉高 vs 一路拉低」超跌反弹概率回溯（2026-10-25） | `python smalltools/bt/intraday_pull_backtest.py` |
+| `loss_attribution.py` | **「选到跌的票」归因**：逐笔归因（大盘三态/上证20日/四大指数方向/板块20日/个股pos60），分周期 + 交叉表 + 变量区分度排行（2026-12-15，手册 §189.1）。 | `python smalltools/bt/loss_attribution.py --partial data/backtest/accuracy/_partial_2026-12-15_merged_all_2008.jsonl` |
+| `wbo_pos60_gate_bt.py` | 短线「信号日贴顶闸」**信号级** A/B（阈值网格 65/70/75/85，2026-12-15，手册 §189.2）。 | `python smalltools/bt/wbo_pos60_gate_bt.py --limit 400 --thr 75` |
 | `keep_nodes_bt.py` | 不仓促删节点 回测（2026-11-28，任务3只读独立脚本）。 | `python smalltools/bt/keep_nodes_bt.py` |
 | `left_low_bt.py` | 左侧「低点买入」短期利差概率统计（2026-10-29） | `python smalltools/bt/left_low_bt.py` |
 | `long_full_bt.py` | 长线选股完整回测（2008-01 起，2026-11-30 新增）。 | `python smalltools/bt/long_full_bt.py` |

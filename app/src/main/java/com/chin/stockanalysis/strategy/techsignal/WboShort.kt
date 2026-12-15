@@ -36,6 +36,38 @@ object WboShort {
     var sellCooldownMode: String = "on"
     var chaseGateMode: String = "report"
 
+    /**
+     * 2026-12-15 信号日「贴顶闸」（镜像 PC `_wbo_short._pos60_gate_mode / _pos60_range`）。
+     *
+     * 归因（PC smalltools/bt/loss_attribution.py，141 锚点 / 599 笔）：短线「选到跌的票」的
+     * 真实机制是**选到涨太多的票（追高）**——买入日 pos60 贴顶组（85~100）胜 44.0%/PF 1.90，
+     * 极低位组（0~30）胜 66.7%/PF 4.46；强势大盘下 81% 的选中票贴顶（跌透时仅 17%）。
+     * 现有 chaseRisk 只查**末根**且要求「连涨≥3 日」→ 贴顶票漏过，本闸按**信号日**判定。
+     *
+     * ⚠ **组合级 A/B 证伪，默认 off**（PC smalltools/wbo/wbo_pos60_gate_prod_bt.py，
+     * 921 锚点 / 4232 候选 / 2008-2026）：硬否决 on 轮均 −0.113pp、PF 1.03→1.00；
+     * 标注 report 轮均 +0.012pp 但兑现≥3% −1.4pp。原因是**选择效应**（补位票同样差）。
+     * 代码与诊断字段保留，阈值可调，供后续复核。
+     *   pos60GateMode off=关（默认）/ report=标注扣分 / on=硬否决
+     *   pos60GateThr 信号日收盘在近 60 日收盘**区间位置**阈值（0~100）
+     */
+    var pos60GateMode: String = "off"
+    var pos60GateThr: Double = 75.0
+
+    /**
+     * i 日（含）收盘在近 60 日收盘**区间位置** 0~100。
+     * 镜像 PC `_wbo_short._pos60_range`（同 smalltools/bt/wbo_pos60_gate_bt._pos60_at 口径）。
+     * 注意与「距 60 日最高价的百分比」不是同一个量。
+     */
+    private fun pos60Range(bars: List<DailySnapshotEntity>, i: Int): Double? {
+        if (i < 0 || i >= bars.size) return null
+        val win = bars.subList(maxOf(0, i - 59), i + 1).map { it.close.toDouble() }.filter { it > 0 }
+        if (win.size < 2) return null
+        val lo = win.min(); val hi = win.max()
+        if (hi <= lo) return 50.0
+        return (bars[i].close.toDouble() - lo) / (hi - lo) * 100.0
+    }
+
     /** 买点当日及之后又出现主战场卖点 → 返回卖点日期（卖出信号冷却）。 */
     private fun sellConflict(bars: List<DailySnapshotEntity>, hit: Int): String? {
         for (i in maxOf(30, hit) until bars.size) {
@@ -348,15 +380,23 @@ object WboShort {
             val (upDays, nearHigh) = chaseRisk(bars)
             val sellNote = if (sellDate != null) " ⚠卖出信号冷却($sellDate)" else ""
             val chaseNote = if (upDays >= 3 && nearHigh) " ⚠连涨${upDays}日且贴60日高" else ""
+            // 2026-12-15 信号日「贴顶闸」：按**信号日**判定区间位置是否贴顶（0~100）。
+            // 与 chaseRisk（末根 + 连涨≥3 日）互补——贴顶但没连涨 3 日的票照样会漏过。
+            val p60Mode = pos60GateMode
+            val p60Sig = pos60Range(bars, hi)
+            val p60Top = p60Sig != null && p60Sig >= pos60GateThr
+            val p60Note = if (p60Top && p60Sig != null) " ⚠位置偏高(区间pos60 ${p60Sig.toInt()}%)" else ""
             if ((sellNote.isNotEmpty() && cdMode == "on") ||
-                (chaseNote.isNotEmpty() && chMode == "on")) continue
+                (chaseNote.isNotEmpty() && chMode == "on") ||
+                (p60Note.isNotEmpty() && p60Mode == "on")) continue
             // 2026-12-15 杂质过滤：B共振+MACD / C涨停回踩 信号日涨幅>5% 不追高（与 PC 同式）
             if (scheme in setOf("B", "C") && hi >= 1 && bars[hi - 1].close > 0) {
                 val sigGain = (bars[hi].close / bars[hi - 1].close - 1.0) * 100.0
                 if (sigGain > 5.0) continue
             }
             val reportNote = (if (cdMode == "report") sellNote else "") +
-                             (if (chMode == "report") chaseNote else "")
+                             (if (chMode == "report") chaseNote else "") +
+                             (if (p60Mode == "report") p60Note else "")
             // 2026-11-28 §120 方法论修正：WBO买点已含OBV谷拐上；MA多头/OBV近5日不下降
             // 与谷拐互斥（重叠3.6%/17.6%），移除；只保留正向补充振幅>=3%（+0.394pp/+0.81pp）
             if (!ampGe3(bars, hi)) continue
