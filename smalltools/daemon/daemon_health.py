@@ -231,6 +231,36 @@ def _match_cmdline(key):
         return None, 0
 
 
+def pid_matches(tag, pid, keys=None):
+    """pid 文件里的 pid **是不是这个守护**？
+
+    返回 True / False / None（None = 探针不可用，无法判断）。
+
+    ⚠ 2026-12-16 实测踩坑：Windows PID 会回收 —— 守护 A 退出后，它的 pid 可能被
+    系统分给毫不相干的进程（实测 holdings_flow 的 pid 15220 被分给了
+    bridge 的 data_api 子进程 `python -u -m ui.data_service`）。
+    若只按「pid 还活着」判断，会得出「守护在跑」的错误结论 → 永远不重启它；
+    更危险的是 `taskkill /PID <被回收的pid> /T /F` 会**连坐杀掉无关进程树**。
+    → 所以 pid 文件只能当线索，必须用 cmdline 关键字复核。
+    """
+    if not pid or pid <= 0:
+        return False
+    ks = list(keys or DAEMON_KEYS.get(tag) or [])
+    if not ks:
+        return None
+    if not psutil_available():
+        return None
+    try:
+        import psutil
+        cl = " ".join(psutil.Process(pid).cmdline() or [])
+    except Exception:                                          # noqa: BLE001
+        return None
+    for k in ks:
+        if k in cl:
+            return True
+    return False
+
+
 def probe_alive(tag, key=None, extra_keys=None):
     """守护存活三态判定（真相源）。
 
@@ -262,12 +292,28 @@ def probe_alive(tag, key=None, extra_keys=None):
         return {"state": ALIVE, "pid": cmd_pid, "source": "cmdline",
                 "detail": "; ".join(detail), "matches": n_match}
 
-    # ② pid 文件（辅）
+    # ② pid 文件（辅）—— **必须用 cmdline 复核**（PID 会被系统回收给别的进程）
     if pid:
         alive = _pid_alive(pid)
         if alive is True:
-            return {"state": ALIVE, "pid": pid, "source": "pidfile",
-                    "detail": "; ".join(detail), "matches": 1}
+            m = pid_matches(tag, pid, keys)
+            if m is True:
+                return {"state": ALIVE, "pid": pid, "source": "pidfile",
+                        "detail": "; ".join(detail), "matches": 1}
+            if m is False:
+                # pid 被系统回收给了别的进程 → 这个守护其实没在跑
+                detail.append("pidfile pid %d 已被系统回收给别的进程 → 判死" % pid)
+                st = probe_self_test()
+                if not st["ok"]:
+                    return {"state": UNKNOWN, "pid": None, "source": "probe_failed",
+                            "detail": "; ".join(detail) + " | 探针自检失败: " + st["detail"],
+                            "probe": st}
+                return {"state": DEAD, "pid": None, "source": "pid_recycled",
+                        "detail": "; ".join(detail), "probe": st}
+            # m is None → 探针不可用，无法复核 → 保守当活着（不误杀）
+            return {"state": ALIVE, "pid": pid, "source": "pidfile_unverified",
+                    "detail": "; ".join(detail) + " | 无法复核 cmdline（探针不可用）",
+                    "matches": 1}
         if alive is False:
             detail.append("pidfile pid %d 已死" % pid)
         else:

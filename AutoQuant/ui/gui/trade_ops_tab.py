@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import collections
+import datetime as dt
 import json
 import os
 import re
@@ -52,11 +53,18 @@ SCENARIOS = [
         "intro": "先确认后台守护在跑、QMT 链路通、数据源档位对，再看今天有哪些候选。"
                  "任何一步异常，先处理异常再做推单。",
         "steps": [
-            _step("看后台守护有没有在跑", "选股、情报、手机桥、持仓监控、消息应答、QMT心跳共 6 个守护。"
+            _step("看后台守护有没有在跑", "选股、情报、手机桥、持仓监控、消息应答、QMT心跳、watchdog 共 7 个守护。"
                   "只要有一个 stopped，当天选股/推送/QMT授权就可能缺轮（心跳停会让推单预检 BLOCKED）。",
                   "python smalltools/daemon/daemon_ctl.py status",
                   "daemon/daemon_ctl.py", ["status"],
-                  "5 个守护都显示 running；stopped 的要看日志心跳时间。", "daemon"),
+                  "7 个守护都显示 running；stopped 的要看日志心跳时间。", "daemon"),
+            _step("守护健康体检（探针/心跳/退避）", "2026-12-16 新增的统一体检：探针自检是否可用、"
+                  "每个守护的存活三态 + 独立心跳年龄、失败退避表、最近运维留痕。"
+                  "探针自检❌时说明当前会话探测不可信，**不要照着「stopped」去手工拉起**。",
+                  "python smalltools/daemon/daemon_ctl.py health",
+                  "daemon/daemon_ctl.py", ["health"],
+                  "① 探针自检 ✅；② 关键守护 running 且心跳 < 2 分钟；③ 退避表为空；④ 无 start_no_heartbeat。",
+                  "daemon_health"),
             _step("🔄 刷新授权心跳（应急）", "若下面预检报「心跳过期」：立即重签 token+刷新心跳（≈1秒）。"
                   "根治靠常驻守护 `daemon_ctl.py start qmt_heartbeat`（开机自启已含）；巡检本身只检查不续期。",
                   "python smalltools/daemon/qmt_heartbeat_daemon.py --once",
@@ -136,6 +144,16 @@ SCENARIOS = [
         "intro": "按顺序做：先看状态定位 → 再续心跳/清残留 → 最后才清空今日信号。"
                  "带⚠的步骤会先弹确认框，且执行前自动备份到 tmp/。",
         "steps": [
+            _step("拉起 / 重启全部守护（含 watchdog 自愈）",
+                  "watchdog 是保活核心（每 60s 巡检、缺谁拉谁，休市日守到下一交易日 08:00）。"
+                  "守护全停 / 心跳停 / 反复秒退时，先用这一条把自愈链拉回来；"
+                  "启动后会做自验（25 秒内没建立心跳就终止半死实例）。"
+                  "⚠ 若本 exe 是在 IDE 里启动的，派生守护可能被沙箱拦（exit=5）——"
+                  "请到系统终端执行 `python smalltools/daemon/daemon_ctl.py restart all`。",
+                  "python smalltools/daemon/daemon_ctl.py restart all",
+                  "daemon/daemon_ctl.py", ["restart", "all"],
+                  "每个守护提示「已启动（心跳已建立）」；秒退会按退出码归因（5=沙箱拦截）。",
+                  "daemon"),
             _step("🔄 刷新授权心跳（应急·立即）",
                   "PC 侧心跳 TTL 仅 30s；若守护没跑导致 BLOCKED/预检报「心跳过期」，"
                   "点这里立即重签 token+刷新心跳（≈1秒）。常驻根治用 "
@@ -202,7 +220,46 @@ def interpret(step, text, code):
                        "`python smalltools/daemon/daemon_ctl.py restart all`"
                        "（IDE 沙箱派生子进程会被拦，报 exit=5）。" % "、".join(stopped))
         else:
-            out.append("✅ 5 个守护齐全，选股/推送链路可用。")
+            out.append("✅ 守护齐全，选股/推送链路可用。")
+    elif kind == "daemon_health":
+        body = text or ""
+        line1 = (re.search(r"①[^\n]*", body) or [""])[0]
+        probe_ok = "✅" in line1
+        rows = re.findall(
+            r"^\s*(\w+)\s+(running|stopped)\s+pid=(\S+)\s+探针=(\w+)\s+心跳=(.+?)\s+日志=",
+            body, re.M)
+        running = [r[0] for r in rows if r[1] == "running"]
+        stopped = [r[0] for r in rows if r[1] != "running"]
+        unknown = [r[0] for r in rows if r[3] == "unknown"]
+        out.append("探针自检：%s" % ("✅ 可用" if probe_ok else
+                                    "❌ 不可用 —— 当前会话探测失真，**别照着下面的 stopped 手工拉起**"))
+        out.append("存活：运行中 %d 个（%s）；停止 %d 个（%s）。"
+                   % (len(running), "、".join(running) or "-",
+                      len(stopped), "、".join(stopped) or "-"))
+        if unknown:
+            out.append("⚠ 探不到（unknown）%s：探不到 ≠ 进程死了，先查探针自检。" % "、".join(unknown))
+        sec3 = body.split("③")[-1].split("④")[0] if "③" in body else ""
+        if "（空）" not in sec3 and sec3.strip():
+            out.append("⚠ 有槽位正在退避（死循环早期信号）：%s"
+                       % " ".join(sec3.split("\n")[1:3]).strip()[:120])
+        # 运维留痕只看最近 60 分钟（ops jsonl 是追加式历史，历史条目不代表当前故障）
+        recent = []
+        for m in re.finditer(r"\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\][^\n]*", body):
+            try:
+                ts = dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
+            except Exception:
+                continue
+            if (dt.datetime.now() - ts).total_seconds() <= 3600:
+                recent.append(m.group(0))
+        _snh = [x for x in recent if "start_no_heartbeat" in x]
+        if _snh:
+            _t = (_snh[-1].split("]")[0] + "]").strip("[]")
+            out.append("⚠ 最近 60 分钟内有一次「启动后 25s 未建立心跳被终止」（%s）"
+                       "——半死进程已被自动拦掉；若该守护现在仍 stopped，重拉一次即可。" % _t)
+        if any("probe_failed" in x for x in recent):
+            out.append("⚠ 探针自检失败过（watchdog 已跳过拉起，避免重复派生）。")
+        if any("probe_unknown" in x for x in recent):
+            out.append("⚠ 有守护探不到（unknown）：探不到 ≠ 死了，先看探针自检。")
     elif kind == "preflight":
         good = len(re.findall(r"✅", text or ""))
         bad = [x.strip() for x in (text or "").splitlines() if "❌" in x]

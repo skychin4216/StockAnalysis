@@ -427,10 +427,17 @@ def aggregate(partial_rows, store=None):
                       median_days=(sorted(ds)[len(ds) // 2] if ds else None))
         ps = peak.get(t) or []
         if ps:
+            # 2026-12-16 用户口径：短线「收盘正确率低但峰值不错」——补峰值分档，
+            # 回答「峰值 >1% 的占比是多少」。peak0=峰值>0（摸到过浮盈），
+            # peak1/peak2/peak5 = 峰值≥1%/2%/5%，peak3 是原有的兑现≥3%。
+            def _pk(th):
+                return round(100.0 * sum(1 for p in ps if p["hi"] > th) / len(ps), 1)
             out[t].update(
                 qual_peak=round(100.0 * sum(1 for p in ps if p["ok"]) / len(ps), 1),
                 peak3=round(100.0 * sum(1 for p in ps if p["hit"]) / len(ps), 1),
+                peak0=_pk(0), peak1=_pk(1), peak2=_pk(2), peak5=_pk(5),
                 avg_hi=round(sum(p["hi"] for p in ps) / len(ps), 2),
+                med_hi=round(sorted(p["hi"] for p in ps)[len(ps) // 2], 2),
                 peak_n=len(ps))
     # 按 pipeline 分桶（所有周期混合，靠 scheme 前缀区分）
     if by_scheme:

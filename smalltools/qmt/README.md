@@ -10,7 +10,7 @@ DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 
 | 脚本 | 说明 | 可直接运行 |
 |---|---|---|
-| `qmt_dat_import.py` | 从 QMT 本地 DAT 日线文件补全 kline_store 历史（不依赖 xtdata 服务）。 | `python smalltools/qmt/qmt_dat_import.py` |
+| `qmt_dat_import.py` | 从 QMT 本地 DAT 日线文件补全 kline_store 历史（不依赖 xtdata 服务）。**`--check` = QMT 日线新鲜度体检**（只读，报每只票最后一根 K 线日期分布，用来判断 QMT 客户端有没有自动下载；实测 2026-12-16：SH 2587 只里 2578 只停在 12-11、SZ 542 只里 478 只停在 12-09 → **没自动跟上**，需在 QMT 客户端「数据管理 → 历史数据下载」手动补）。⚠ 方向别搞反：这是把 **QMT 的数据补进 PC 的 kline_store**，PC 自己的 kline_store 由守护每天自动补（腾讯源），与 QMT 本地 DAT 是两套数据。 | `python smalltools/qmt/qmt_dat_import.py --check`（体检，只读）/ `--all --apply`（补历史） |
 | `qmt_data_source.py` | 数据源（2026-11-26 用户定稿简化版）：本地 kline_store 唯一数据源。 | `python smalltools/qmt/qmt_data_source.py` |
 | `qmt_demo_flow.py` | QMT 完整链路演示（2026-11-20）：选股 → 挂单 → 撤单。 | `python smalltools/qmt/qmt_demo_flow.py` |
 | `qmt_force_select.py` | QMT「强制选择」+ 模拟盘链路自检（2026-12-06）：数据源档位落盘、集合竞价龙头、绕开非交易时段闸把候选写进模拟单、心跳/订单/成交/持仓一屏诊断。exe 运维页「QMT 强制选择」的单一事实源。 | `python smalltools/qmt/qmt_force_select.py` |
