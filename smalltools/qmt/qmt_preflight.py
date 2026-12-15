@@ -56,9 +56,13 @@ def check(deep=False):
             if age <= HB_MAX_AGE:
                 print('  ✅ 心跳新鲜（%.0f 秒前，live=%s）' % (age, hb.get('live')))
             else:
-                print('  ❌ 心跳过期 %.1f 分钟 → **需在 QMT 里重新启动策略**' % (age / 60))
-                print('     操作：exe「交易与运维 → QMT 强制选择 → 复制 WBO 源码」→ '
-                      'QMT 策略编辑器 Ctrl+A 后从第一列粘贴（首行必须顶格 # coding:utf-8）→ 运行')
+                print('  ❌ 心跳过期 %.1f 分钟（QMT 侧或 PC 侧未续期）' % (age / 60))
+                print('     ① 先看 QMT 导出文件是否新鲜（python smalltools/qmt/qmt_status.py --json 的 qmt_alive）；'
+                      '新鲜=QMT 在跑，只是 PC 没续期 → '
+                      '`python smalltools/daemon/qmt_heartbeat_daemon.py --once` 立即刷新，'
+                      '并 `daemon_ctl.py start qmt_heartbeat` 常驻根治。')
+                print('     ② 若 qmt_alive 也陈旧 → QMT 策略确实停了：exe「交易与运维 → QMT 强制选择 → '
+                      '复制 WBO 源码」→ QMT 编辑器 Ctrl+A 从第一列粘贴（首行顶格 # coding:utf-8）→ 运行。')
                 ok_all = False
         except Exception as e:
             print('  ❌ 心跳读取失败 %s' % e); ok_all = False

@@ -84,6 +84,12 @@ DAEMONS = [
      "desc": "盘段推送（选股/情报/复盘，默认10分钟，PUBLISH_INTERVAL可改1分钟）"},
     {"name": "holdings_flow", "script": "daemon/holdings_flow_daemon.py", "args": ["--daemon"],
      "desc": "持仓+板块资金流监控"},
+    # 2026-12-15 根治「心跳过期 529 分钟」：常驻每 15s 续 QMT 授权心跳/令牌（TTL 30s）。
+    # 原 qmt_order_keepalive 只在有未消费订单期间续 300s，无单时无人刷新 → 几小时就过期，
+    # exe 误报「需重启 QMT 策略」（QMT 其实在跑）。闸关闭时 live_token 自写 live=False 撤单，
+    # 不放宽任何安全闸。always=True = 休市日也续（否则周末预检阻塞）。
+    {"name": "qmt_heartbeat", "script": "daemon/qmt_heartbeat_daemon.py", "args": [],
+     "always": True, "desc": "QMT授权心跳常驻续期（15s<TTL30s，fail-closed）"},
     {"name": "responder", "script": "daemon/msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
     # 2026-12-14 根治「休市收盘退出后，下一交易日 08:00 没人拉起」：
