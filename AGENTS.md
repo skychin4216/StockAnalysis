@@ -331,6 +331,23 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   → root 被算成 `smalltools`，ps1 路径同样不存在。
   已改为上溯 3 层 + `FileExists` 校验 + 失败写事件日志；并用 GBK 编码（WScript 按 ANSI 读，UTF-8 中文注释会乱）
   覆盖到启动文件夹。⚠ 这是机器重启后**唯一**能拉起守护的路径（计划任务被 schtasks 黑名单挡），改动后必须实测。
+- **开机自启 vbs 仍有第三层坑（2026-12-15 修复）**：12-14 那个「上溯 3 层」的修法只对
+  **仓库内**那份 `smalltools/daemon/daemon_autostart.vbs` 成立；覆盖到**启动文件夹**的那份
+  自己不在仓库里 → 上溯 3 层得到 `...\Windows\Start Menu` → ps1 路径不存在 → 又是隐藏窗口静默失败
+  （即 12-14 的修复对「重启后拉起守护」这条唯一路径**实际无效**）。
+  已改为**候选路径列表**：先按相对上溯 3 层，再依次试 `E:\Android\StockAnalysis` /
+  `E:\Android\work\dev\StockAnalysis` / `E:\Android\AlphaQuantSystem`，取第一个 ps1 存在的；
+  全不中则 `LogEvent` 写事件日志后退出。仓库版与启动文件夹版**同内容**（GBK/CRLF）。
+  ⚠ 验收：改完要在**系统终端**跑一次 `cscript //nologo "<启动文件夹>\StockAnalysis守护.vbs"`，
+  看 `_daemon_watchdog.log` 是否只有「启动」一行（不该出现「拉起 xxx」）。
+- **publish 的「15:00 尾盘」会原地死循环（2026-12-15 根治）**：尾盘补 K 线走子进程，
+  沙箱里 `update_cache_inc.py` 秒退 `exit=5` → `run_tail_kline()` 返回 False → **`tail` 标记不置位**
+  → 主循环每轮都重进 15:00 分支且**不 sleep** → 实测 22:02~22:35 刷出 **16 万行日志 / 18MB**，
+  且当日 K 线永远补不上。两处修复：
+  ① `run_tail_kline()` 加**进程内**兜底 `_inproc_update_kline()`（同 §179.2 的 09:00/15:25 口径），
+     成功后置 `tail` 标记 → 实测「[15:00 尾盘] K线拉取完成（进程内）」，`rhythm.tail/cfz` 均 True；
+  ② 主循环失败分支加 `_interruptible_sleep(60, stop_check)` 退避 → 即使兜底也失败也只每分钟重试一次，
+     不再原地打转。**凡是「置标记 + 不 sleep」的槽位都有同类风险，改动时一并检查。**
 - **守护停机跨过 15:00/15:25 的补救（2026-12-14）**：当日尾盘选股与收盘补 K 线都不会跑。
   补 K 线必须在**进程内**跑（subprocess 会 exit=5）：
   `python -c "import sys;sys.path.insert(0,'smalltools');from ingest import update_cache_inc as u;u.main(['--force'])"`
