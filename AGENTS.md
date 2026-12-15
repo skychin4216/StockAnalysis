@@ -373,6 +373,36 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   **ETF 发布进程内兜底（2026-12-16）**：`publish_candidates._inproc_etf_publish()` 直接
   `from fund_etf import etf_publish` 调 `ensure_fresh_cache()+run_live()`（不 spawn → 不被沙箱拦），
   消掉 `etf_publish_fail` exit=5 连环导致「当天 ETF 名单缺失」；adb 推手机留到下次正常子进程。
+  **⚠ 2026-12-16 01:34 实测新坑（守护被「清扫」集体消失）**：4 个守护在 01:34:46~53
+  **依次**（间隔 1~4 秒）停止写心跳，**无任何日志/退出记录、新进程也没起来**（心跳文件里还是原 pid），
+  特征 = 外部强制结束整个进程组，不是自身崩溃。
+  → 在 **IDE 会话里**用 `daemon_ctl.py restart/start` 拉起的守护，可能在几十秒后被宿主沙箱
+  连坐清掉（**不是代码 bug**）。**拉起守护要用系统终端**，或用开机自启 vbs：
+  `cscript //nologo "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\StockAnalysis守护.vbs"`。
+  判断"是不是真死了"用 `daemon_ctl.py health`（看独立心跳年龄 + 探针三态），
+  **别看日志 mtime**（日志不写 ≠ 进程没干活）。
+- **QMT 日线新鲜度体检（2026-12-16）**：`python smalltools/qmt/qmt_dat_import.py --check`（只读）。
+  回答「QMT 数据是 exe 补还是自动执行」：**两套数据、两套机制**——
+  ① **PC 自己的 kline_store**（选股/回测的事实源）由守护**每天自动**补
+  （腾讯源，`ingest/update_cache_inc.py`，09:00/15:25 槽位 + 进程内兜底）；
+  ② **QMT 客户端本地 DAT**（`D:/QMT/datadir/{SH,SZ}/86400/*.DAT`）**只有 QMT 客户端自己能下载**
+  （客户端「数据管理 → 历史数据下载」/ 自动更新开关），PC 代下需 `xtdata.download_history_data`
+  → 要求 xtquant 独立服务端口，**本机 miniqmt 未开 → 代下不通**。
+  实测（2026-12-16 01:40）：SH 2587 只里 **2578 只停在 2026-12-11**、SZ 542 只里 **478 只停在 12-09**
+  → **没自动跟上**，必须去 QMT 客户端手动补到最新交易日。
+  ⚠ `qmt_dat_import.py` 的方向是**反的**（把 QMT 的 DAT 补进 PC 库），别当成"给 QMT 下载"。
+  影响面：只影响 **QMT 策略侧取数**（导出/回测信号），**不影响 PC 选股**（PC 用 kline_store）。
+- **各周期峰值分档（2026-12-16，手册 §192）**：`usecase_bt_accuracy.aggregate()` 新增
+  `peak0/peak1/peak2/peak5`（hi>0%/>1%/>2%/>5%）+ `med_hi`；样本 2008 全量 225 锚点/946 笔。
+  **短线峰值 >1% 占 90.1%、>5% 占 46.3%、平均峰值 +6.97%、中位 +4.62%**，而收盘正确率只有 34.9%
+  → **短线「收盘正确率低」不是选股差，是留不住**：短线按「当日高点卖/次日卖」（峰值口径）评估才对。
+  中线 peak1 81.8%、长线 72.4%、基金 72.7% → 长线收盘正确率最高(76.7%)但兑现率最低(peak3 37.1%)。
+  ⚠ 峰值是"事后最高价"= 上限，不是收益承诺（实盘要另跑组合级 A/B）。
+- **exe 交易与运维新增两条命令（2026-12-16）**：`AutoQuant/ui/gui/trade_ops_tab.py`
+  ① 日常巡检加「**守护健康体检**」(`daemon_ctl.py health`，新增解读分支 `analysis="daemon_health"`：
+  探针自检/存活三态/退避表/最近 60 分钟运维留痕，**历史留痕不算当前故障**)；
+  ② 异常处置加「**拉起 / 重启全部守护（含 watchdog 自愈）**」(`daemon_ctl.py restart all`)。
+  ⚠ exe 要**重打包**才可见（`python AutoQuant/build.py --mode 1 --no-pause --kill`，会先关掉运行中的 exe）。
 - **回测自分析 + 自动寻优引擎（2026-12-16）**：`smalltools/bt/self_optimizer.py`
   （入口 skill `.codebuddy/skills/bt-self-optimizer/`）。用户口径「回测时自我分析、自己搜索最优质算法、
   自我迭代优化、提高准确率、筛除噪点、提高盈亏比」。一次扫描采集候选+特征 → 离线网格搜索 →

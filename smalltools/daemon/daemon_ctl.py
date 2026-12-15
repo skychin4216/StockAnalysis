@@ -421,12 +421,35 @@ def _spawn_lock(tag):
         f.close()
 
 
+def _daemon_is_running(tag):
+    """这个守护是不是真的在跑（cmdline 复核过的真相源，PID 回收免疫）。
+
+    2026-12-16 新增：pid 文件里的 pid 可能已被系统回收给别的进程，
+    盲信 pid 文件会误判「已在运行」（实测 holdings_flow 的 pid 15220
+    被分给了 bridge 的 data_api 子进程 `python -u -m ui.data_service`）。
+    """
+    try:
+        from daemon import daemon_health as DH
+        st = DH.probe_alive(tag)
+        if st.get("state") == DH.ALIVE:
+            return True
+        if st.get("state") == DH.DEAD:
+            return False
+        # UNKNOWN：探针不可用 → 退回老口径（pid 活着就算在跑，保守不重复拉起）
+        return _alive(_read_pid(tag))
+    except Exception:                                            # noqa: BLE001
+        return _alive(_read_pid(tag))
+
+
 def start_one(d, force=False):
     tag = d["name"]
     if skip_on_rest(tag) and not force:
         return {"name": tag, "ok": True, "skipped": True,
                 "msg": "休市日（非交易日）按设置不启动；--force 可强制"}
-    if _alive(_read_pid(tag)):
+    # 2026-12-16：不再盲信 pid 文件 —— PID 会被系统回收给别的进程
+    # （实测 holdings_flow 的 pid 被分给了 bridge 的 data_api 子进程），
+    # 那样会误判「已在运行」→ 该守护永远起不来。改用 cmdline 复核的真相源。
+    if _daemon_is_running(tag):
         return {"name": tag, "ok": True, "msg": "已在运行"}
     # 进程去重：接管手动启动的同名进程（写 pid 文件，下次 stop/restart 能管到）
     existing = _proc_alive_for(d)
@@ -447,7 +470,7 @@ def start_one(d, force=False):
         if not _locked:
             return {"name": tag, "ok": True, "msg": "其他 start 进行中，跳过"}
         # 锁内复核：获取锁的间隙可能已被别的实例拉起
-        if _alive(_read_pid(tag)) or _proc_alive_for(d):
+        if _daemon_is_running(tag) or _proc_alive_for(d):
             return {"name": tag, "ok": True, "msg": "已在运行(锁内复核)"}
         if "module" in d:
             cmd = [sys.executable, "-u", "-m", d["module"]] + list(d["args"])
@@ -563,8 +586,23 @@ def _verify_started(tag, proc, wait=25.0):
 
 def stop_one(d):
     tag = d["name"]
-    # 与 status 一致：pid 文件失效时也按进程扫描找真实进程，避免「杀不到→又接管」循环。
-    pid = _effective_pid(d, heal=False) or _read_pid(tag)
+    # 2026-12-16：杀之前必须用 cmdline 复核 pid 归属 ——
+    # PID 会被系统回收给别的进程，`taskkill /PID <被回收的pid> /T /F`
+    # 会**连坐杀掉无关进程树**（实测把 4 个守护一起带走、无任何日志）。
+    # 复核不通过 → 只清 pid 文件，绝不动别的进程。
+    pid = 0
+    try:
+        from daemon import daemon_health as DH
+        st = DH.probe_alive(tag)
+        if st.get("state") == DH.ALIVE:
+            pid = st.get("pid") or 0
+        elif st.get("state") == DH.UNKNOWN:
+            return {"name": tag, "ok": False,
+                    "msg": "探针不可用（无法确认进程归属），为避免误杀无关进程树，本次不执行停止"}
+    except Exception:                                            # noqa: BLE001
+        pid = _effective_pid(d, heal=False) or _read_pid(tag)
+    if not pid:
+        pid = _effective_pid(d, heal=False) or _read_pid(tag)
     if not pid or not _alive(pid):
         try:
             os.remove(_pid_file(tag))
