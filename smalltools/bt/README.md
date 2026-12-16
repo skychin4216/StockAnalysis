@@ -43,4 +43,5 @@
 | `slope_position_bt.py` | 「K 线走平/破位 → 该降多少仓」与「大盘按板块选基准指数」回测（2026-11-14）。 | `python smalltools/bt/slope_position_bt.py` |
 | `t_avg_pred.py` | 交易日均价(VWAP代理)预测 + 均价上下做T + 量化V/倒V 收割（2026-10-14 新增） | `python smalltools/bt/t_avg_pred.py` |
 | `t_exit_guard_bt.py` | 短T出场「防误卖」A/B：BASELINE(+1%/3% 分档+1.5% 回撤) vs 龙头/强趋势/wave 刚启动豁免（2026-12-08） | `python smalltools/bt/t_exit_guard_bt.py [--days 500 --offset 0]` |
+| `t_exit_portfolio_bt.py` | 短T出场「四层递进」第2/3层：**组合级 A/B**（真实资金/仓位/流动性约束 + 一字板卖不掉，逐日盯市净值曲线）+ **分层选参**（大盘三态×β档×龙头强趋势，样本内选参→样本外检验）。双口径输出：受约束（真实组合）/ 无约束（所有信号都成交，臂之间可比）。手册 §193。 | `python smalltools/bt/t_exit_portfolio_bt.py [--days 500 --offset 0]` |
 | `usecase_bt_accuracy.py` | 最新 XML usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增） | `python smalltools/bt/usecase_bt_accuracy.py` |

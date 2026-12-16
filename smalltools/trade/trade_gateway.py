@@ -319,7 +319,15 @@ class QmtGateway(TradeGateway):
         self._trader.start()
         r = self._trader.connect()
         if r != 0:
-            raise RuntimeError("QMT 连接失败（code=%s）：客户端需已登录" % r)
+            # 2026-12-16 修正误导文案：原写「客户端需已登录」，但用户当天确实一直登录，
+            # 真因是 **PC 侧 xttrader 服务连不上**（极简版未开 xtquantservice / userdata_mini
+            # 路径不对 / 未配 QMT_PATH），跟客户端登录态无关 —— 报错指向错误方向会浪费排查时间。
+            raise RuntimeError(
+                "QMT PC 直连失败（code=%s）：xttrader 服务连不上，"
+                "与客户端是否登录无关。请检查 ①QMT_PATH 是否指向极简版 userdata_mini"
+                "（本机默认 %s）②极简版是否开启 xtquantservice ③账号是否已订阅。"
+                "PC 直连不可用时请走文件桥接（data/qmt_bridge/orders.json），"
+                "由 QMT 内置策略 WBO 统一 passorder。" % (r, self.path))
         self._acc = StockAccount(self.account_id)
         if self._trader.subscribe(self._acc) != 0:
             raise RuntimeError("QMT 账户订阅失败：检查 account_id 是否正确")
