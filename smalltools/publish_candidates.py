@@ -7490,7 +7490,10 @@ def _monthly_pool_refresh(dry, log):
     import subprocess
     ym = datetime.date.today().strftime("%Y-%m")
     here = os.path.dirname(os.path.abspath(__file__))
-    flag = os.path.join(here, "data", "picks", "cybc_pool_month.json")
+    # 2026-12-16：原路径写成 smalltools/data/picks/（目录不存在），写 flag 时
+    # FileNotFoundError 冒出 daemon_serve → publish 守护每 77s 崩溃重启。
+    # 真实数据根目录是仓库根 data/picks/（与 ingest/cybc_pool.py 的 POOL_FILE 一致）。
+    flag = os.path.join(ROOT, "data", "picks", "cybc_pool_month.json")
     try:
         with open(flag, encoding="utf-8") as f:
             if json.load(f).get("ym") == ym:
@@ -7505,7 +7508,7 @@ def _monthly_pool_refresh(dry, log):
                             encoding="utf-8", errors="replace")
         n_new = ""
         try:
-            with open(os.path.join(os.path.dirname(here), "data",
+            with open(os.path.join(os.path.dirname(here), "data", "picks",
                                    "cybc_pool.json"), encoding="utf-8") as f:
                 n_new = json.load(f).get("n")
         except (OSError, ValueError):
@@ -7532,9 +7535,15 @@ def _monthly_pool_refresh(dry, log):
         log("月度池刷新异常：%s" % e)
         ops_note("monthly_pool_fail", "%s: %s" % (type(e).__name__, e))
         return False
-    with open(flag, "w", encoding="utf-8") as f:
-        json.dump({"ym": ym, "at": datetime.datetime.now().isoformat()}, f,
-                  ensure_ascii=False)
+    # 2026-12-16：flag 写入不能杀死守护（原来裸 open 抛错 → publish 崩溃重启循环）。
+    try:
+        os.makedirs(os.path.dirname(flag), exist_ok=True)
+        with open(flag, "w", encoding="utf-8") as f:
+            json.dump({"ym": ym, "at": datetime.datetime.now().isoformat()}, f,
+                      ensure_ascii=False)
+    except OSError as e:  # noqa: BLE001
+        log("⚠ 月度池 flag 落盘失败（不影响刷新结果）：%s" % e)
+        ops_note("monthly_pool_flag_fail", "%s: %s" % (type(e).__name__, e))
     return True
 
 

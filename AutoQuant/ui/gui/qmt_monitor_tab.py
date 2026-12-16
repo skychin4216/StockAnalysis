@@ -544,7 +544,12 @@ class QmtMonitorTab(QWidget):
         self.btn_write = self._btn("✅ 写入订单", "warn")
         self.btn_write.setToolTip("写入 orders.json 交给 QMT 执行（仅交易日 09:25~15:05 放行）")
         self.btn_write.clicked.connect(lambda: self._start_action('orders_write'))
-        group("订单", [self.btn_prev, self.btn_write])
+        # 2026-12-16：策略信号执行记录（用户诉求「exe 能看到策略信号执行的记录么？
+        # 虽然没有结果，也写一行具体的执行时间」）。
+        self.btn_exec = self._btn("🕘 执行记录", "ghost")
+        self.btn_exec.setToolTip("查看策略信号自动下单的执行台账：每轮的时间/候选数/下单数/跳过原因")
+        self.btn_exec.clicked.connect(self._show_exec_log)
+        group("订单", [self.btn_prev, self.btn_write, self.btn_exec])
 
         self.btn_clear_ord = self._btn("🧹 清空委托", "ghost")
         self.btn_clear_ord.setToolTip("清空委托列表；可选择连 orders.json 一起清（自动备份）")
@@ -1072,6 +1077,49 @@ class QmtMonitorTab(QWidget):
         except Exception:
             dt = 0.0
         return dt
+
+    def _show_exec_log(self):
+        """策略信号执行记录（2026-12-16）。
+
+        以前 auto_orders 只在成功下单时更新 sent 状态，0 单那一轮什么都不留；
+        现在每轮都落 data/records/auto_orders_exec.jsonl（含**具体执行时间**），
+        这里展示最近若干条：时间 / 模式 / 候选 / 下单 / 跳过原因。
+        """
+        rows = []
+        try:
+            AO = _load_auto_orders()
+            rows = AO.exec_log(40)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "策略信号执行记录",
+                                "读取执行台账失败：%s" % str(e)[:160])
+            return
+        if not rows:
+            QMessageBox.information(
+                self, "策略信号执行记录",
+                "暂无执行记录。\n\n"
+                "台账文件：data/records/auto_orders_exec.jsonl\n"
+                "（守护每轮跑 auto_orders 后会追加一条；当前没有记录说明还没跑过）")
+            return
+        lines = []
+        for r in rows:
+            head = "%s  %s  候选%d → 下单%d" % (
+                r.get("ts") or "?", r.get("mode") or "?",
+                int(r.get("candidates") or 0), int(r.get("submitted") or 0))
+            sk = r.get("skipped") or []
+            if sk:
+                head += "  跳过%d" % len(sk)
+            lines.append(head)
+            if r.get("reason"):
+                lines.append("    └ %s" % r.get("reason"))
+            for s in sk[:3]:
+                lines.append("    · %s %s：%s" % (s[0], s[1], s[2]))
+            for o in (r.get("orders") or [])[:5]:
+                lines.append("    ✔ %s %s %s %s股 @%s" % (
+                    o.get("code"), o.get("name"), o.get("side"),
+                    o.get("qty"), o.get("price")))
+        QMessageBox.information(
+            self, "策略信号执行记录（最近 %d 条）" % len(rows),
+            "\n".join(lines))
 
     def _clear_target(self, kind):
         """清空委托（orders）或成交/回执（fills）；可只清 UI，或备份后连本地一起清。"""

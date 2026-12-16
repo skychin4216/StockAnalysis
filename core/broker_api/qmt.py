@@ -47,10 +47,14 @@ from securities import NotReadyError  # noqa: E402
 
 
 def probe() -> dict:
-    """体检（不连接，只查依赖与配置）→ 结构化结论，供 APK/CLI 展示。"""
+    """体检（不连接，只查依赖与配置）→ 结构化结论，供 APK/CLI 展示。
+
+    2026-12-16：接入 QMT 通道单一事实源 `core.broker_api.qmt_channels`，
+    额外暴露三层能力（bridge/data/trade），避免"连不上 xtquant"被误解为"整套 QMT 坏了"。
+    """
     out = {"xtquant": False, "path": "", "path_ok": False,
            "account": "", "live_env": os.environ.get("TRADE_LIVE") == "1",
-           "ready": False, "hint": ""}
+           "ready": False, "hint": "", "channels": {}}
     try:
         import xtquant  # noqa: F401
         out["xtquant"] = True
@@ -62,16 +66,34 @@ def probe() -> dict:
     out["path"] = path
     out["path_ok"] = os.path.isdir(path)
     out["account"] = os.environ.get("QMT_ACCOUNT") or ""
+    # 2026-12-16：QMT_PATH / QMT_ACCOUNT 只对**直连**有意义，
+    # 文件桥（orders.json）不需要它们。以前这里一失败就 early-return，
+    # 于是「路径没配」被当成「整套 QMT 不可用」——判断点与事实错位。
     if not out["path_ok"]:
-        out["hint"] = "QMT 目录不存在：设置环境变量 QMT_PATH 指向 userdata_mini"
-        return out
-    if not out["account"]:
-        out["hint"] = "未配置资金账号：设置环境变量 QMT_ACCOUNT（QMT 客户端里可查）"
-        return out
+        out["hint"] = ("QMT_PATH 未指向 userdata_mini（直连需要，文件桥不需要）："
+                       "设置环境变量 QMT_PATH")
+    elif not out["account"]:
+        out["hint"] = ("未配置资金账号 QMT_ACCOUNT（直连需要，文件桥不需要）："
+                       "设置环境变量 QMT_ACCOUNT")
     out["ready"] = True
     if not out["live_env"]:
         out["hint"] = ("依赖与配置就绪；当前 TRADE_LIVE!=1 → 通道处于 dry_run（只落盘不报单）。"
                        "要真实交易需显式 TRADE_LIVE=1")
+    # 2026-12-16：附上三层通道能力（文件桥 / xtdata / xttrader），供 UI 直接展示
+    try:
+        from core.broker_api.qmt_channels import qmt_channels
+        _c = qmt_channels()
+        out["channels"] = {
+            "bridge_ok": _c.get("bridge_ok"), "data_ok": _c.get("data_ok"),
+            "trade_ok": _c.get("trade_ok"), "preferred": _c.get("preferred"),
+            "reason": _c.get("reason"),
+        }
+        if not _c.get("trade_ok") and _c.get("bridge_ok"):
+            out["hint"] += ("｜注意：xttrader 直连不可用（%s），"
+                            "下单/撤单走文件桥（orders.json/cancel_orders.json）。"
+                            % (_c.get("trade", {}).get("error") or "未启用 xtquantservice"))
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

@@ -2096,3 +2096,50 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   撤单断在 **QMT 架构层**——内置策略无撤单 API（dll 公式指令表无撤单指令）、
   `init()` 未开 `set_auto_trade_callback` → `ORDER_ID_MAP` 恒空 → `mapped=0` → 必超时。
   PC 侧已修 remark 换算；QMT 侧已改（明文已部署，待客户端重跑生效）。
+
+## 2026-12-16 晚 QMT 通道单一事实源 + 策略信号执行记录 + 撤单能力实测探针
+
+- **`python -m core.broker_api.qmt_channels`**（新）：QMT 通道能力**全局单一事实源**。
+  把「QMT 能不能用」拆成三层互不冒充的能力，一次探测、全局缓存（TTL 300s）：
+  | 层 | 判定 | 本机实测 |
+  |---|---|---|
+  | `bridge` 文件桥（**默认下单/撤单通道**） | 桥接目录在 + `live_heartbeat.json` ≤60s | ✅ |
+  | `data` xtdata 只读行情 | `xtdata.connect(58600)` | ✅（`XtItClient` 监听 58600） |
+  | `trade` xttrader 实盘交易 | `XtQuantTrader.connect()==0` | ❌（-1，**无 `XtQuantServer` 进程**） |
+  `--reset` 清缓存重探；`--json` 输出 JSON。环境变量 `QMT_CHANNEL=auto|bridge|direct` 可强制。
+  ⚠ **修正上一版错误结论**：「xtquant 服务未启用」源于端口扫描范围错（只扫 58610~58622），
+  实际 58600（XtItClient）**是通的**；不可用的只是**交易**服务 58610（`XtQuantServer` 进程不存在）。
+- **`smalltools/trade/trade_gateway.py`**：`QmtGateway.connect()` 接入上面的单一事实源；
+  直连不可用时**不再抛「无法连接 xtquant 服务」**，自动 `_bridged=True` 回落文件桥：
+  `_do_place` → `orders.json`（QMT 策略 passorder）；`_do_query_positions` → `positions_export.json`；
+  `_do_query_account` → 持仓市值汇总（cash 标 0 并注明「文件桥模式无资金口径，不猜」）。
+  实测 `gw.positions()` 返回 6 只真实持仓（source=bridge）。
+- **`python smalltools/qmt/qmt_import.py --bridge`**（新）：分钟线导入改走**文件桥**，
+  读 `data/qmt_bridge/minute_export.json`（QMT 策略每 60s 导出），**不再依赖 xtquant 服务**；
+  支持 `--period 1/5/15/30/60`（1 分钟聚合），输出同构 `data/intraday_qmt/{secid}_{period}.json`。
+  实测：19 只 × 48 根 5 分钟 bar（09:30~14:55）。
+- **`smalltools/live/auto_orders.py`**：新增**策略信号执行台账**
+  `data/records/auto_orders_exec.jsonl`（append-only）。`generate()` **三个出口都落记录**
+  （0 单 / dry 预览 / 写盘成功），每条含**具体执行时间**、模式、候选数、下单数、
+  白名单、已下单数、**逐票跳过原因**；新增 `exec_log(n)` 读取函数。
+  exe「QMT监控」页新增 **🕘 执行记录** 按钮展示最近 40 条。
+  ⚠ **概念澄清**：`AUTO_ORDERS_PERIODS` 是**周期范围白名单**（只做短线），**不是防重复**；
+  防重复是 `sent` 集合 = 当日 `fills.json` 回执 ∪ `auto_orders_state.json`。
+- **`core/qmt/WBO.py` → v20261216a**：撤单能力改为**实测探针**
+  （`_probe_cancel_capability()`：① 策略全局 `cancel`——`qmttools/functions.py` 42 个导出里没有；
+  ② `xttrader.cancel_order_stock`——需 xtquantservice，本机 -1）；
+  探针在 QMT 日志打印 `CANCEL_PROBE ok=True/False`，**最终定论以实测为准**，不再靠代码注释断言。
+  另：`init()` 增 `set_auto_trade_callback(True)`（开回报，修 `ORDER_ID_MAP` 恒空）；
+  `_refresh_order_id_map()` 用 `get_trade_detail_data(...,'order')` 兜底建映射。
+
+### 附：守护进程存活 bug 修复（2026-12-16 晚）
+
+`smalltools/daemon/daemon_ctl.py` 启动子进程时补 `DETACHED_PROCESS`
+（原来只有 `CREATE_NEW_PROCESS_GROUP` = 新建进程组，**不等于脱离会话**）。
+父会话结束时守护被连带回收 → 实测两次「7 个守护全停」（13:58 起、21:28 起，
+均在启动后 20~45 分钟集体消失），连 `always=True` 的 `qmt_heartbeat`/`watchdog`
+（休市日须活到次日 08:00）也一起没了 → 收盘后无人续心跳、次日无人拉起全守护。
+修复后实测：22:10 重启 → 40 秒后 7 个全 running、心跳 5.5s 新鲜，父会话结束后继续存活。
+
+另修 `core/broker_api/qmt.py::probe()`：`QMT_PATH`/`QMT_ACCOUNT` 缺失不再 early-return
+（这两个只对**直连**有意义，文件桥不需要）→ 不再把「路径没配」误报成「整套 QMT 不可用」。

@@ -39,6 +39,8 @@ ACCOUNT_ID = '910900002205'           # WBO2026-11-19 WBO
 STRATEGY_NAME = 'StockAnalysisResonance'
 # 2026-11-20WBO remark->order_idWBO order_callback WBO
 ORDER_ID_MAP = {}
+# 2026-12-16：撤单能力探测缓存（探测一次，结果复用）
+_CANCEL_CAP = type('_CancelCap', (object,), {'fn': None})()
 CHECK_INTERVAL_SEC = 10
 MAX_ORDER_AMOUNT = 30000.0
 MAIN_BOARD_ONLY = True
@@ -766,6 +768,43 @@ def _mark_consumed(ContextInfo, path, doc, keys):
         _log('MARK_CONSUMED', n=n_mark)
 
 
+def _probe_cancel_capability():
+    """2026-12-16：实测本策略环境到底能不能撤单（一次，结果缓存）。
+
+    候选通道：
+      ① 策略全局 cancel(order_id, account, ContextInfo) —— 内置策略命名空间
+         （xtquant/qmttools/functions.py 的 42 个导出）里**没有** cancel；
+      ② 进程内 xttrader.cancel_order_stock —— 需连 xtquantservice，
+         极简版未启用 → connect() 返回 -1 → 不可用。
+    两条都不通时如实返回 None，让上层落 CANCEL_UNSUPPORTED（不伪装成功）。
+    """
+    cached = getattr(_CANCEL_CAP, 'fn', None)
+    if cached is not None:
+        return cached
+    fn = globals().get('cancel')
+    if fn is None:
+        try:
+            from xtquant import xttrader as _XT
+            _t = _XT.XtQuantTrader('127.0.0.1', 58610, STRATEGY_NAME)
+            _t.start()
+            if _t.connect() == 0:
+                fn = lambda oid, acct, ctx: _t.cancel_order_stock(  # noqa: E731
+                    _XT.StockAccount(acct, 'STOCK'), oid)
+        except Exception as e:
+            _log('CANCEL_PROBE_FAIL', err=str(e)[:100])
+    _CANCEL_CAP.fn = fn
+    _log('CANCEL_PROBE', ok=bool(fn))
+    return fn
+
+
+def _resolve_cancel_fn():
+    """取可用的撤单函数（无则 None）。"""
+    fn = globals().get('cancel')
+    if fn is not None:
+        return fn
+    return _probe_cancel_capability()
+
+
 def _refresh_order_id_map(ContextInfo):
     """2026-12-16：用 QMT 委托查询补 remark -> order_id 映射。
 
@@ -836,17 +875,18 @@ def process_cancels(ContextInfo):
                           'reason': 'WBO(order_callbackWBO)WBO'})
             c['consumed'] = True
             continue
-        _cancel_fn = globals().get('cancel')
+        _cancel_fn = _resolve_cancel_fn()
         if _cancel_fn is None:
-            # 2026-12-16：QMT 内置策略（模型交易）**没有 cancel 函数**
-            # （dll 公式指令表只有 passorder/gettradedetail/setautotradecallback/
-            #   setaccount/getcallbackcache/initcomplete/runbar，无撤单指令）。
+            # 2026-12-16：撤单能力**实测探测**（不靠猜）。
+            # ① 策略全局 cancel()：内置策略命名空间（xtquant/qmttools/functions.py）无此函数；
+            # ② 进程内 xttrader.cancel_order_stock：需连 xtquantservice，
+            #    极简版未启用该服务 → connect() 返回 -1 → 不可用。
             # 以前这里直接 NameError → 被 except 吞掉写成 CANCEL_FAILED，
             # 看起来像"撤单失败"，实际是"这条通道根本不存在"。如实上报。
             _log('CANCEL_UNSUPPORTED', remark=remark, order_id=order_id)
             _append_fill({'status': 'CANCEL_UNSUPPORTED', 'remark': remark,
                           'order_id': order_id,
-                          'reason': 'QMT模型交易无撤单API（需xtquantservice/SDK）'})
+                          'reason': 'QMT模型交易无撤单API（策略全局无cancel；xtquantservice未启用）'})
             c['consumed'] = True
             changed = True
             continue

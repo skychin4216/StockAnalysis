@@ -381,8 +381,13 @@ def guard_of(store, secid, px):
         tags.append("强趋势")
     if leader:
         tags.append("龙头")
+    whys = []
+    if trend:
+        whys.append("MA20多头排列且在MA60上方")
+    if leader:
+        whys.append("近10日涨停/20日强于15%贴60日高")
     return {"hit": bool(trend or leader), "tag": "+".join(tags),
-            "why": "MA20多头排列MA60上方" if trend else ("近10日涨停/20日强于15%贴60日高" if leader else "")}
+            "why": "；".join(whys)}
 
 
 def guard_at_date(store, secid, date):
@@ -414,9 +419,13 @@ def guard_at_date(store, secid, date):
         tags.append("强趋势")
     if leader:
         tags.append("龙头")
+    whys = []
+    if trend:
+        whys.append("入场日MA20多头排列")
+    if leader:
+        whys.append("入场日近10日涨停/20日强于15%贴60日高")
     return {"hit": bool(trend or leader), "tag": "+".join(tags),
-            "why": ("入场日MA20多头排列" if trend else
-                    ("入场日近10日涨停/20日强于15%贴60日高" if leader else ""))}
+            "why": "；".join(whys)}
 
 
 def _build_bridge_order(r):

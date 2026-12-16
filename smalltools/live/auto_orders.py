@@ -28,11 +28,45 @@ ORDERS = os.path.join(ROOT, 'data', 'qmt_bridge', 'orders.json')
 FILLS = os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
 STATE = os.path.join(ROOT, 'data', 'records', 'auto_orders_state.json')
 AUTO_ORDERS_CONFIG = os.path.join(ROOT, 'data', 'qmt_bridge', 'auto_orders_config.json')
+# 2026-12-16：策略信号执行台账（append-only jsonl）。
+# 用户诉求：「exe 能不能看到策略信号执行的记录？虽然没有结果，也写一行具体的执行时间」。
+# 以前 auto_orders 只在**成功下单**时才更新 auto_orders_state.json（sent 集合），
+# 0 单的那一轮**什么都不留** → exe 上看不到「今天跑过没有、什么时候跑的、为什么没单」。
+EXEC_LOG = os.path.join(ROOT, 'data', 'records', 'auto_orders_exec.jsonl')
+MAX_EXEC_ROWS = 500
 
 
 def _load(p, default):
     try: return json.load(open(p, encoding='utf-8')) or default
     except Exception: return default
+
+
+def _append_exec_log(rec):
+    """追加一条执行记录（失败也不影响主流程）。"""
+    try:
+        os.makedirs(os.path.dirname(EXEC_LOG), exist_ok=True)
+        with open(EXEC_LOG, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    except Exception:
+        pass
+
+
+def exec_log(n=30):
+    """读最近 n 条执行记录（新的在前）。exe「策略信号执行记录」用。"""
+    rows = []
+    try:
+        with open(EXEC_LOG, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    continue
+    except Exception:
+        return []
+    return rows[-n:][::-1]
 
 
 def diagnose():
@@ -365,19 +399,27 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         state = {'date': today, 'sent': []}
     sent.update(state.get('sent') or [])
     orders = []
+    # 2026-12-16：逐票过滤原因台账（0 单时也能说清「为什么没单」）
+    _skip = []   # [(code, name, reason)]
     for row in rows:
-        if len(row) < 5: continue
+        if len(row) < 5:
+            _skip.append(('', '', '列数不足')); continue
         _mx = max(I_NAME, I_CODE, I_SRC, I_BOARD, I_PERIOD)
-        if len(row) <= _mx: continue
+        if len(row) <= _mx:
+            _skip.append(('', '', '列数不足')); continue
         name, code = row[I_NAME], row[I_CODE]
         src, board, period = row[I_SRC], row[I_BOARD], row[I_PERIOD]
         # 2026-12-11：PC 主表周期列可能是 short/mid/long，配置白名单是中文；
         # 不归一化会静默 0 单（今天下午 QMT 看不到策略信号的直接原因）。
         period = {'short': '短线', 'mid': '中线', 'long': '长线'}.get(str(period).strip(), period)
-        if period not in allowed_periods: continue
-        if require_wbo and 'WBO' not in str(src): continue
+        if period not in allowed_periods:
+            _skip.append((str(code), str(name), '周期=%s 不在白名单 %s'
+                          % (period, sorted(allowed_periods)))); continue
+        if require_wbo and 'WBO' not in str(src):
+            _skip.append((str(code), str(name), '来源=%s 非WBO' % src)); continue
         bare = str(code).replace('.SH','').replace('.SZ','')
-        if bare in sent: continue
+        if bare in sent:
+            _skip.append((str(code), str(name), '今日已下单（去重）')); continue
         full = bare + ('.SH' if bare.startswith(('6','5','9')) else '.SZ')
         # QMT策略读 qmt_code + price(必须>0)；价格取候选低吸档首位或实时快照
         px = 0.0
@@ -410,9 +452,33 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         })
         sent.add(bare)
         if len(orders) >= max_orders: break
+    _ts = time.strftime('%Y-%m-%d %H:%M:%S')
     if not orders:
+        # 2026-12-16：0 单也要留执行记录（时间 + 为什么没单）
+        _append_exec_log({
+            'ts': _ts, 'date': today, 'mode': 'dry' if dry else 'write',
+            'submitted': 0, 'candidates': len(rows),
+            'allowed_periods': sorted(allowed_periods),
+            'sent_count': len(sent),
+            'skipped': _skip[:50], 'skip_count': len(_skip),
+            'reason': '无候选通过过滤',
+            'push_asof': str(push.get('asof') or ''),
+        })
+        print('[auto_orders] 本轮 0 单（候选 %d，通过 0）；已记执行台账 %s'
+              % (len(rows), EXEC_LOG))
+        for _c, _n, _r in _skip[:8]:
+            print('   跳过 %s %s：%s' % (_c, _n, _r))
         return 0
     if dry:
+        _append_exec_log({
+            'ts': _ts, 'date': today, 'mode': 'dry', 'submitted': 0,
+            'preview': len(orders), 'candidates': len(rows),
+            'allowed_periods': sorted(allowed_periods),
+            'sent_count': len(sent),
+            'skipped': _skip[:50], 'skip_count': len(_skip),
+            'reason': '预览（未写盘）',
+            'push_asof': str(push.get('asof') or ''),
+        })
         print('[auto_orders] 预览 %d 笔（未写盘）' % len(orders))
         for o in orders:
             print('   %s %s %s %d @ %.2f' % (o['code'], o['name'], o['side'], o['qty'], o['price']))
@@ -431,6 +497,19 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     state['sent'] = sorted(sent)
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     json.dump(state, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
+    # 2026-12-16：写盘成功也留执行记录（含具体时间 + 单子明细）
+    _append_exec_log({
+        'ts': _ts, 'date': today, 'mode': 'write', 'submitted': len(orders),
+        'candidates': len(rows),
+        'allowed_periods': sorted(allowed_periods),
+        'sent_count': len(sent),
+        'skipped': _skip[:50], 'skip_count': len(_skip),
+        'reason': '已写入 orders.json',
+        'push_asof': str(push.get('asof') or ''),
+        'orders': [{'code': o.get('code'), 'name': o.get('name'),
+                    'side': o.get('side'), 'qty': o.get('qty'),
+                    'price': o.get('price'), 'id': o.get('id')} for o in orders],
+    })
     print('[auto_orders] 写入 %d 笔模拟订单 -> orders.json' % len(orders))
     for o in orders: print('  ', o['code'], o['name'], o['side'], o['qty'])
     # 2026-12-07：QMT 轮询 70~140s/轮、心跳/token TTL 只有 30s，

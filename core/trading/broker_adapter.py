@@ -165,12 +165,27 @@ class QmtAdapter(BrokerAdapter):
             return False
 
     def ready(self) -> bool:
+        """2026-12-16：接入 QMT 通道单一事实源。
+
+        直连（xttrader）不可用时**不算未就绪** —— 文件桥是本机实际可用的执行通道，
+        下单会走 orders.json 由 QMT 内置策略 passorder。
+        旧的判定只看 import 与配置，直连明明不可用也报 ready=True，
+        真正下单时才炸「xttrader 服务连不上」——判断点与失败点错位。
+        """
         if self.dry_run:
             return False
         if os.environ.get("TRADE_LIVE") != "1":
             return False
         if os.environ.get("TRADE_BROKER", "qmt").lower() != "qmt":
             return False
+        try:
+            from core.broker_api.qmt_channels import qmt_channels
+            _c = qmt_channels()
+            if _c.get("bridge_ok") or _c.get("trade_ok"):
+                return True
+        except Exception:  # noqa: BLE001
+            pass
+        # 直连兜底：路径对 + SDK 在，才认为直连可试（真连失败仍会在 _ensure 里炸）
         if not self.path or not os.path.isdir(self.path):
             return False
         return self._xtquant()
@@ -181,8 +196,8 @@ class QmtAdapter(BrokerAdapter):
             return self._trader
         if not self.ready():
             raise NotReadyError(
-                "QMT 未就绪：需 TRADE_LIVE=1 + TRADE_BROKER=qmt + 本机 QMT 客户端登录 + "
-                "QMT_PATH 指向 userdata_mini，且已安装 xtquant")
+                "QMT 未就绪：需 TRADE_LIVE=1 + TRADE_BROKER=qmt + （本机 QMT 客户端登录 或 "
+                "文件桥可用）+ QMT_PATH 指向 userdata_mini，且已安装 xtquant")
         from xtquant.xttrader import XtQuantTrader  # noqa: F401
         from xtquant.xttype import StockAccount
 
