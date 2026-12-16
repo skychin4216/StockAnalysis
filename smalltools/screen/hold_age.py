@@ -25,18 +25,17 @@ BUY_DATE_KEYS = ("buy_date", "buyDate", "entered_date", "entry_date",
                  "asof", "date")
 
 
-def _limit_pct(code):
+def _limit_pct(code, name=None):
     """该票一次涨停的幅度（%）：主板 10 / 双创 20 / 北交所 30 / ST 5。
 
     用于「一次涨停都解不了套才处理」判定（见 deep_loss_gate）。
+    2026-12-17 复查修：ST 看**名称前缀**（ST/*ST）而非代码；原代码里
+    `if c.startswith("68"): name="ST"` 是死代码且口径错（68 是科创板 20cm，
+    不是 ST），只是恰好都返回 20.0 才没出错。
     """
     c = str(code or "")[-6:]
-    try:
-        name = ""
-        if c.startswith("68"):
-            name = "ST"
-    except Exception:  # noqa: BLE001
-        pass
+    if name and str(name).upper().lstrip("*").startswith("ST"):
+        return 5.0
     if c.startswith(("30", "68")):
         return 20.0
     if c.startswith(("4", "8")):
@@ -44,13 +43,13 @@ def _limit_pct(code):
     return 10.0
 
 
-def one_limit_unbind_pct(code):
+def one_limit_unbind_pct(code, name=None):
     """「一次涨停后仍解不了套」所需的最小亏损幅度（%）。
 
     现价 P、成本 C；涨停后 P*(1+L) >= C 才解套 ⇒ 临界亏损 = 1 - 1/(1+L)。
     主板 L=10% → 9.09%；双创 L=20% → 16.67%；北交所 L=30% → 23.08%。
     """
-    L = _limit_pct(code) / 100.0
+    L = _limit_pct(code, name=name) / 100.0
     return (1.0 - 1.0 / (1.0 + L)) * 100.0
 
 
@@ -70,7 +69,8 @@ def deep_loss_gate(h, pnl_pct, code=None):
     if p >= 0:
         return False, "未套牢（盈亏 %+.2f%%）" % p
     c = code or (h.get("code") if isinstance(h, dict) else "") or ""
-    need = one_limit_unbind_pct(c)
+    nm = (h.get("name") if isinstance(h, dict) else None) or ""
+    need = one_limit_unbind_pct(c, name=nm)
     loss = -p
     if loss < need:
         return False, "浮亏 %.2f%% < 一次涨停解套临界 %.2f%%（一次涨停可回本，暂不处理）" % (

@@ -30,9 +30,10 @@ data class SigHolding(
  * 现价 P、成本 C；涨停后 P*(1+L) >= C 才解套 ⇒ 临界亏损 = 1 - 1/(1+L)。
  * 主板 L=10% → 9.09%；双创 L=20% → 16.67%；北交所 L=30% → 23.08%。
  */
-private fun oneLimitUnbindPct(code: String): Double {
+private fun oneLimitUnbindPct(code: String, name: String = ""): Double {
     val bare = code.takeLast(6)
     val limit = when {
+        name.uppercase().removePrefix("*").startsWith("ST") -> 0.05   // 2026-12-17: ST 看名称
         bare.startsWith("30") || bare.startsWith("68") -> 0.20
         bare.startsWith("4") || bare.startsWith("8") -> 0.30
         else -> 0.10
@@ -375,7 +376,7 @@ class SignalUnOutputNode : PipelineNode<Any?, Any?> {
                     lines.add("${h.name}(${h.code}) 今日买入·T+1 未满，不出解套信号")
                     continue
                 }
-                val need = oneLimitUnbindPct(h.code)
+                val need = oneLimitUnbindPct(h.code, h.name)
                 if (loss < need) {
                     lines.add("${h.name}(${h.code}) 套%.1f%% < 一次涨停解套临界%.1f%%（一次涨停可回本，暂不处理）".format(loss, need))
                     continue
