@@ -812,6 +812,12 @@ class StatsTab(QWidget):
             return
         script = os.path.join(self.st_dir or "", "pick", "pick_accuracy_real.py")
         self.se_proc = QProcess(self)
+        # 2026-12-16：本文件其余 QProcess 都调了 hide_qprocess_window，唯独这里漏了
+        # → 点击「▶ 重新计算（实际推送票）」会弹一个黑色 cmd 窗口。
+        try:
+            py_runner.hide_qprocess_window(self.se_proc)
+        except Exception:  # noqa: BLE001
+            pass
         self.se_proc.setProcessChannelMode(QProcess.MergedChannels)
         self.se_proc.readyReadStandardOutput.connect(
             lambda: self.se_log.appendPlainText(

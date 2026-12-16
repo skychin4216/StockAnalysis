@@ -50,6 +50,11 @@ except ImportError:
     AL = importlib.import_module("smalltools.util.account_labels")
 from t.t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 
 # ── 小工具 ───────────────────────────────────────────────────────────────
 def _parse_entered(note):
@@ -532,7 +537,7 @@ def _push_text(title, text, cli, node, ctx):
     open(tmp, "w", encoding="utf-8").write(text)
     try:
         subprocess.run([sys.executable, cli, "--title", title, "--file", tmp],
-                       check=False)
+                       creationflags=_NOWIN, check=False)
     except Exception as e:  # noqa: BLE001
         sys.stderr.write("push failed: %s\n" % e)
 

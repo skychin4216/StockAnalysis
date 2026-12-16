@@ -153,8 +153,31 @@ class RealtimeDataAccessor(
             return forceFetchWithRetry(filteredCodes)
         }
 
-        // 并发请求多个数据源，取最快返回（首个成功）
-        val result = concurrentFetch(filteredCodes, activeSources)
+        // 2026-12-16：请求前**归一化代码**。
+        // 背景：持仓库里 code 混用「裸 6 位」与「sh/sz 前缀」两种格式
+        // （qmt_live / pc 精选入库时 takeLast(6) 只留裸码），而各行情源要求带前缀：
+        //   · 新浪：列表里混入裸码 → **整批**返回 var hq_str_sys_auth="FAILED"；
+        //   · 腾讯：裸码被**静默忽略**，只回带前缀的那些。
+        // → 「自主决策」通知里绝大多数票因此显示「无实时价」。
+        val normalizedCodes = filteredCodes.map { normalizeCode(it) }
+        Log.d(tag, "fetch ${filteredCodes.size} codes -> normalized ${normalizedCodes.size}")
+
+        // 并发请求多个数据源，**合并**所有成功源的结果
+        val result = concurrentFetch(normalizedCodes, activeSources)
+
+        // 2026-12-16：建立**双向别名索引**，让调用方用原始 key（裸码）也能查到。
+        // 各源返回的 key 一律带前缀（sh600127），而调用方常拿裸码查（quotes["000034"]）
+        // → 永远 miss → 显示「无实时价」。
+        val indexed = HashMap<String, StockRealtime>(result)
+        for ((k, v) in result) {
+            val bare = k.takeLast(6)
+            if (bare.length == 6 && bare.all { it.isDigit() }) {
+                indexed[bare] = v          // 带前缀 → 裸码别名
+            }
+        }
+        for (raw in filteredCodes) {
+            result[normalizeCode(raw)]?.let { indexed[raw] = it }   // 原始 key
+        }
 
         // 更新连续失败计数
         if (result.isEmpty()) {
@@ -173,7 +196,27 @@ class RealtimeDataAccessor(
             }
         }
 
-        return result
+        return indexed
+    }
+
+    /**
+     * 2026-12-16：代码归一化（裸 6 位 → sh/sz/bj 前缀）。
+     *
+     * 行情源（新浪/腾讯/东财）都要求带市场前缀；裸码会导致整批失败或被静默忽略。
+     * 6/9 开头 → sh；0/3 开头 → sz；4/8 开头 → bj；已带前缀或非 6 位数字 → 原样返回。
+     */
+    private fun normalizeCode(raw: String): String {
+        val c = raw.trim().lowercase()
+        if (c.isEmpty()) return raw
+        if (c.startsWith("sh") || c.startsWith("sz") || c.startsWith("bj")) return c
+        if (c.length != 6 || !c.all { it.isDigit() }) return c
+        val prefix = when (c[0]) {
+            '6', '9' -> "sh"
+            '0', '3' -> "sz"
+            '4', '8' -> "bj"
+            else -> "sz"
+        }
+        return prefix + c
     }
 
     /**
@@ -277,12 +320,20 @@ class RealtimeDataAccessor(
             }
         }
 
-        // 等待任意一个成功（或全部失败）
+        // 2026-12-16：**合并**所有成功源的结果（原来「首个非空即返回」会丢弃其余源）。
+        // 例：腾讯对裸码静默忽略 → 只回 1 只票却因为"非空"而胜出 → 其余票全部无价。
+        // 各源是并发请求，等待全部 ≈ max(单源耗时)，覆盖度优先。
+        val merged = HashMap<String, StockRealtime>()
+        var anySuccess = false
         for (deferred in deferredResults) {
             try {
                 val result = deferred.await()
                 if (result.isSuccess) {
-                    return@coroutineScope result.getOrDefault(emptyMap())
+                    val m = result.getOrDefault(emptyMap())
+                    if (m.isNotEmpty()) {
+                        anySuccess = true
+                        merged.putAll(m)
+                    }
                 }
             } catch (_: Exception) {
                 // 忽略单个源的失败，继续等待其他源
@@ -290,8 +341,11 @@ class RealtimeDataAccessor(
         }
 
         // 全部失败，返回空
-        Log.e(tag, "All ${activeSources.size} sources failed!")
-        emptyMap()
+        if (!anySuccess) {
+            Log.e(tag, "All ${activeSources.size} sources failed!")
+            return@coroutineScope emptyMap()
+        }
+        merged
     }
 
     /**

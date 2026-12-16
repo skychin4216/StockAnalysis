@@ -41,6 +41,11 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
@@ -57,7 +62,7 @@ def _run(tag, args, env_extra=None, timeout=7200):
     print("\n=== [%s] %s ===" % (tag, " ".join(args)))
     t0 = time.time()
     try:
-        r = subprocess.run(args, cwd=HERE, env=env, capture_output=True,
+        r = subprocess.run(args, creationflags=_NOWIN, cwd=HERE, env=env, capture_output=True,
                            timeout=timeout, text=True, encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired:
         print("  ⏱ 超时（%ds）" % timeout)
@@ -201,7 +206,7 @@ def main():
         rc = 0
         for cmd in cmds:
             print("执行:", " ".join(cmd))
-            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            r = subprocess.run(cmd, creationflags=_NOWIN, capture_output=True, text=True, encoding="utf-8", errors="replace")
             print(r.stdout or "", r.stderr or "")
             rc = rc or r.returncode
         if action == "install" and rc == 0:

@@ -51,6 +51,11 @@ sys.path.insert(0, HERE)
 from sector import sector_fundflow as sff # noqa: E402
 from push import push_channel # noqa: E402
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 # 数据资产
 HOLDINGS_JSON = os.path.join(ROOT, "data", "holdings.json")
 STATE_FILE = os.path.join(HERE, "records", "_holdings_flow_state.json")
@@ -1476,7 +1481,7 @@ def _ensure_daily_kline_once():
     try:
         import subprocess
         script = os.path.join(TOOLS, "tools", "data", "add_kline_codes.py")
-        r = subprocess.run([sys.executable, script, "--all"], timeout=900,
+        r = subprocess.run([sys.executable, script, "--all"], creationflags=_NOWIN, timeout=900,
                            capture_output=True, text=True)
         tail = (r.stdout or "").strip().splitlines()[-2:]
         print("[kline] 自动补日线:", " | ".join(tail) or "无输出")

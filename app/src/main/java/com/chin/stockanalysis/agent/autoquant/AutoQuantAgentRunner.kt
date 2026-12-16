@@ -107,7 +107,11 @@ object AutoQuantAgentRunner {
         }
 
         for (pos in positions) {
+            // 2026-12-16：行情源返回的 key 带前缀，而 stockCode 常是裸 6 位
+            // → RealtimeDataAccessor 已建双向别名索引，这里再兜底按裸码匹配一次。
+            val bare = pos.stockCode.takeLast(6)
             val q = quotes[pos.stockCode]
+                ?: quotes.entries.firstOrNull { it.key.takeLast(6) == bare }?.value
             val price = q?.price ?: pos.currentPrice
             if (price <= 0) {
                 actionLines += "• ${pos.stockName}: 无实时价，跳过"

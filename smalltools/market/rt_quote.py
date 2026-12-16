@@ -28,10 +28,27 @@ _LOCK = threading.Lock()
 
 
 def _ttl():
+    # 2026-12-16：原来 5s，而 GUI 自动刷新周期是 30s → **每次刷新都重新打外网**
+    # （实测 1.85s，网络差时 5~10s，且阻塞 GUI 线程 → 「账户页很久不显示」）。
+    # 改为 30s：与刷新周期同阶，避免每轮都联网。
     try:
-        return float(os.environ.get("RT_QUOTE_TTL") or 5.0)
+        return float(os.environ.get("RT_QUOTE_TTL") or 30.0)
     except (TypeError, ValueError):
-        return 5.0
+        return 30.0
+
+
+def _timeout():
+    """请求超时（connect, read）。默认 (3, 5) 秒 —— 比原来单值 10s 快得多。
+
+    2026-12-16：原来 timeout=10 且 **不含 DNS 解析时间**，外网抖动时单票兜底
+    可拖住 10s+。此处收紧并可用 RT_QUOTE_TIMEOUT 覆盖。
+    """
+    raw = str(os.environ.get("RT_QUOTE_TIMEOUT") or "3,5").strip()
+    try:
+        a, b = raw.split(",", 1)
+        return (float(a), float(b))
+    except (TypeError, ValueError):
+        return (3.0, 5.0)
 
 
 def clear_cache():
@@ -195,7 +212,7 @@ def rt_quote(codes):
 
     url = "https://qt.gtimg.cn/q=" + ",".join(need)
     try:
-        r = sess.get(url, timeout=10)
+        r = sess.get(url, timeout=_timeout())
         r.encoding = "gbk"
     except Exception as e:  # noqa: BLE001
         # 网络失败：能用旧价就先给旧价（附 _stale 计数），完全没缓存才报错

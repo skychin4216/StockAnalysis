@@ -18,6 +18,11 @@ import subprocess
 import sys
 import time
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 # 2026-12-02：搬到 daemon/ 后按两级目录重新定位仓库根。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
@@ -54,14 +59,14 @@ HEARTBEAT = 600
 
 
 def _spawn(tag, args):
-    p = subprocess.Popen([PY] + args, cwd=AUTO,
+    p = subprocess.Popen([PY] + args, creationflags=_NOWIN, cwd=AUTO,
                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     print("[bridge] 子进程 %s 已启动 pid=%d" % (tag, p.pid), flush=True)
     return p
 
 
 def _spawn_node(tag, args):
-    p = subprocess.Popen([NODE] + args, cwd=BRIDGE_DIR,
+    p = subprocess.Popen([NODE] + args, creationflags=_NOWIN, cwd=BRIDGE_DIR,
                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     print("[bridge] 子进程 %s 已启动 pid=%d (cwd=%s)" % (tag, p.pid, BRIDGE_DIR), flush=True)
     return p

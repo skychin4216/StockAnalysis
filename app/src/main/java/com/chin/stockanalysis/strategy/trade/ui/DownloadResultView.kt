@@ -168,35 +168,12 @@ object DownloadResultView {
             val t = QuantUiKit.table(ctx, p, sec.first, w, body)
             for (r in sec.second) t.addView(QuantUiKit.row(ctx, p, r, w))
         }
-        // ② 图表放折叠区，默认收起；最多 3 张，避免展开后又是一长屏
-        val charts = try {
-            JsonChartView.build(ctx, root)
-        } catch (e: Exception) {
-            Log.w("DownloadResultView", "图表构建失败: ${e.message}")
-            emptyList()
-        }
-        if (charts.isNotEmpty()) {
-            val shown = charts.take(3)
-            val holder = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                visibility = View.GONE
-            }
-            shown.forEach { holder.addView(it) }
-            val toggle = TextView(ctx).apply {
-                text = "图表（${shown.size} 张，点开查看）"
-                textSize = 11f
-                setTextColor(Color.parseColor("#1565C0"))
-                setPadding(0, dp(ctx, 10), 0, dp(ctx, 4))
-                setOnClickListener {
-                    val open = holder.visibility != View.VISIBLE
-                    holder.visibility = if (open) View.VISIBLE else View.GONE
-                    text = if (open) "图表（${shown.size} 张，点收起）"
-                    else "图表（${shown.size} 张，点开查看）"
-                }
-            }
-            body.addView(toggle)
-            body.addView(holder)
-        }
+        // ② 图表区：**已按用户口径移除**（2026-12-16）。
+        // 原来这里渲染「图表（3 张，点开查看）」折叠块，但：
+        //   · 图表本身点开后看不了（折叠区里的图渲染异常/不完整）；
+        //   · 当前内容**已经可以保存长图为图片**（走长图保存），折叠图表是冗余入口；
+        //   · 用户此前明确要求去掉这个图表入口。
+        // 表格 + 注释保留（表格才是信息本体）。
         body.addView(QuantUiKit.note(ctx, p, note, textSize = 10f, colorHex = p.tip))
         return true
     }

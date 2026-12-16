@@ -59,6 +59,11 @@ for _p in (HERE, TOOLS, ROOT):
 
 from qmt_force_select import qmt_log_diag  # noqa: E402  实例判定复用单一事实源
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 QMT_ROOT = r'D:\QMT'
 CLIENT_EXE = os.path.join(QMT_ROOT, 'bin.x64', 'XtItClient.exe')
 LOG_DIR = os.path.join(QMT_ROOT, 'userdata', 'log')
@@ -108,7 +113,7 @@ def client_process():
     try:
         r = subprocess.run(
             ['tasklist', '/FI', 'IMAGENAME eq XtItClient.exe', '/FO', 'CSV', '/NH'],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            creationflags=_NOWIN, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             universal_newlines=True, timeout=20)
         rows = [x for x in (r.stdout or '').splitlines() if 'XtItClient' in x]
         if r.returncode == 0 and rows:
@@ -461,7 +466,7 @@ def _ps(cmd):
     try:
         r = subprocess.run(
             ['powershell', '-NoProfile', '-NonInteractive', '-Command', cmd],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            creationflags=_NOWIN, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             universal_newlines=True, timeout=45)
     except Exception as e:
         return False, '进程控制失败（IDE 沙箱会拦，请在系统终端执行）：%s' % e

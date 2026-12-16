@@ -24,6 +24,11 @@ import json
 import os
 import subprocess
 import sys
+
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
@@ -71,7 +76,7 @@ def run_live(cache):
 
 
 def _adb(args, check=True):
-    return subprocess.run(["adb"] + args, capture_output=True, text=True, check=check)
+    return subprocess.run(["adb"] + args, creationflags=_NOWIN, capture_output=True, text=True, check=check)
 
 
 def _online_devices():
@@ -100,7 +105,7 @@ def push_cache_to_phone(serial=None):
         p = subprocess.run(
             ["adb", "-s", target, "shell", "run-as", PKG,
              "sh", "-c", "mkdir -p files && cat > files/etf_cache.json"],
-            input=cache_bytes, capture_output=True, check=False)
+            creationflags=_NOWIN, input=cache_bytes, capture_output=True, check=False)
         if p.returncode == 0:
             print("[push] ✓ run-as 已写入 App 内部 files/etf_cache.json（%d 字节）" % len(cache_bytes))
         else:

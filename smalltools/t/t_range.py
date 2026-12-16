@@ -721,6 +721,7 @@ def batch(codes=None, holdings=None, lookback=20, save=True, log=print):
                 # 如隆平高科/海南橡胶，会被误当成持仓出做T计划）
                 codes = []
                 skipped = []
+                skipped_t1 = []
                 for h in json.load(f):
                     if not h.get("code"):
                         continue
@@ -733,11 +734,23 @@ def batch(codes=None, holdings=None, lookback=20, save=True, log=print):
                         if h.get("locked") or h.get("core"):
                             skipped.append(str(h.get("code")))
                             continue
+                        # 2026-12-16 用户口径：**持仓需满 T+1 才有做T信号**。
+                        # 当天买入（T+0）的票不出次日做T计划（买入当天就做T = 违反 T+1）。
+                        try:
+                            from screen import hold_age as _HA
+                            _ok, _why = _HA.t_signal_eligible(h)
+                        except Exception:  # noqa: BLE001
+                            _ok, _why = True, ""
+                        if not _ok:
+                            skipped_t1.append(str(h.get("code")))
+                            continue
                         codes.append(h.get("code"))
         except (OSError, ValueError) as e:
             return {"error": "读持仓失败: %s" % e}
         if skipped:
             log("  🔒 锁定仓跳过做T（%d 只）：%s" % (len(skipped), ", ".join(skipped)))
+        if skipped_t1:
+            log("  ⏳ T+1 未满跳过做T（%d 只）：%s" % (len(skipped_t1), ", ".join(skipped_t1)))
     out = {}
     for c in codes:
         plan = build_plan(c, lookback)

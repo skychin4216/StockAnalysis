@@ -8,6 +8,11 @@
 """
 from __future__ import annotations
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 
 def _smalltools() -> str:
     import os
@@ -27,7 +32,7 @@ def run_daily_review(asof=None):
     if asof:
         cmd += ["--asof", asof]
     cmd += ["--record", "--evaluate", "--report"]
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run(cmd, creationflags=_NOWIN, capture_output=True, text=True)
 
 
 def diagnose_losses(**kw):
@@ -40,7 +45,7 @@ def diagnose_losses(**kw):
         sys.path.insert(0, _small)
     return subprocess.run(
         [sys.executable, os.path.join(_small, "loss", "loss_diagnose.py")] + ["--help"],
-        capture_output=True, text=True)
+        creationflags=_NOWIN, capture_output=True, text=True)
 
 
 def attribution(asof=None):
@@ -51,7 +56,7 @@ def attribution(asof=None):
     cmd = [sys.executable, os.path.join(_small, "pick_attribution.py")]
     if asof:
         cmd += ["--asof", asof]
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run(cmd, creationflags=_NOWIN, capture_output=True, text=True)
 
 
 def six_month(asof=None):
@@ -62,4 +67,4 @@ def six_month(asof=None):
     cmd = [sys.executable, os.path.join(_small, "report/six_month_review.py")]
     if asof:
         cmd += ["--asof", asof]
-    return subprocess.run(cmd, capture_output=True, text=True)
+    return subprocess.run(cmd, creationflags=_NOWIN, capture_output=True, text=True)
