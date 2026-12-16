@@ -144,14 +144,24 @@ def _tt_load_holdings():
     return out
 
 
-def _tt_t1_gate(h):
+def _tt_t1_gate(h, asof=None):
     """做T信号 T+1 闸门（用户 2026-12-16 口径：持仓需满 T+1 才有做T信号）。
 
     返回 (ok, why)；当天买入（T+0）→ 不出信号。
+
+    2026-12-17 复查修：**必须传 asof**。原来固定用 `datetime.date.today()`，
+    `run_t_trade(asof=历史日期)` 回测时会拿「今天」判定历史持仓 → 未来函数。
+    回测 asof 为过去时用 asof 判定；实盘 asof>=今天 才用今天。
     """
     try:
         from screen import hold_age as HA
-        return HA.t_signal_eligible(h)
+        _when = None
+        if asof:
+            try:
+                _when = datetime.date.fromisoformat(str(asof)[:10])
+            except (TypeError, ValueError):
+                _when = None
+        return HA.t_signal_eligible(h, today=_when)
     except Exception:  # noqa: BLE001
         return True, ""
 
@@ -1195,7 +1205,7 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
     for h in holds:
         # 2026-12-16 用户口径：**持仓需满 T+1 才有做T信号**。
         # 当天买入（T+0）的票 → 不产出做T信号（原来当天就能出，例如今天刚买的德龙汇能）。
-        _t1_ok, _t1_why = _tt_t1_gate(h)
+        _t1_ok, _t1_why = _tt_t1_gate(h, asof=asof)
         if not _t1_ok:
             out.append({
                 'code': h['code'], 'name': h.get('name', ''), 'qty': h.get('qty', 0),
