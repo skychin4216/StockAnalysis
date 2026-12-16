@@ -90,17 +90,24 @@ BUILTIN_COMMANDS = [
      "cwd": "{repo}"},
 
     # Git
+    # ⚠ 2026-12-16 实测：IDE 安全沙箱内，exe 派生的 **git 子进程会被拦**
+    #   （git status → rc=5 ERROR_ACCESS_DENIED；git log → 输出串到别的仓）。
+    #   adb / python / smalltools 脚本不受影响（实测 rc=0 且输出正确）。
+    #   ⇒ git 类命令保留但注明限制，并提供「打开仓库终端」作为可靠替代。
     {"group": "Git", "name": "git status",
-     "desc": "工作区改动（运行时 data/*.json 会很多）",
+     "desc": "工作区改动（沙箱内可能 rc=5，失败请用「打开仓库终端」）",
      "argv": ["git", "status", "--short"], "cwd": "{repo}"},
     {"group": "Git", "name": "git log",
-     "desc": "最近 20 条提交",
+     "desc": "最近 20 条提交（沙箱内可能串仓，建议用终端）",
      "argv": ["git", "log", "--oneline", "-20"], "cwd": "{repo}"},
     {"group": "Git", "name": "git diff --stat",
-     "desc": "当前未提交改动的文件统计",
+     "desc": "当前未提交改动的文件统计（沙箱内可能 rc=5）",
      "argv": ["git", "diff", "--stat"], "cwd": "{repo}"},
+    {"group": "Git", "name": "打开仓库终端",
+     "desc": "新开 cmd 窗口停在仓库根（沙箱内跑 git 的可靠替代）",
+     "argv": ["cmd.exe", "/c", "start", "", "cmd", "/k", "cd {repo}"], "cwd": "{repo}"},
     {"group": "Git", "name": "推送到 alpha dev",
-     "desc": "git push alpha dev（主线仓库）",
+     "desc": "git push alpha dev（主线仓库；沙箱内建议在终端执行）",
      "argv": ["git", "push", "alpha", "dev"], "cwd": "{repo}", "danger": True},
 
     # 构建
