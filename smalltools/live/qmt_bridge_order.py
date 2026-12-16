@@ -302,11 +302,193 @@ def retry_pending():
     return submit_sell_orders(rows, reason="待补单")
 
 
+# ---------------------------------------------------------------- 撤单 / 查询
+#
+# QMT 侧契约（core/qmt/WBO.py）：
+#   · 撤单读 data/qmt_bridge/cancel_orders.json，取 cancels[] 里 consumed=False 的项，
+#     用 remark（= 订单 id）去 ORDER_ID_MAP 反查真实 order_id，再调 cancel()；
+#     找不到 order_id 时按 retry 计数重试（最多 20 次 → CANCEL_TIMEOUT 落 fills.json）。
+#   · 成交/状态回写 data/qmt_bridge/fills.json（status / ret / remark）。
+# ⚠ 2026-12-16 之前 PC 侧**只有下单没有撤单**，QMT 侧的撤单通道是死代码 → 本次补上。
+
+#   · 撤单读 data/qmt_bridge/cancel_orders.json，取 cancels[] 里 consumed=False 的项，
+#     用 remark 去 ORDER_ID_MAP 反查真实 order_id，再调 cancel()；
+#     找不到 order_id 时按 retry 计数重试（最多 20 次 → CANCEL_TIMEOUT 落 fills.json）。
+#   · 成交/状态回写 data/qmt_bridge/fills.json（status / ret / remark）。
+# ⚠ 2026-12-16 之前 PC 侧**只有下单没有撤单**，QMT 侧的撤单通道是死代码 → 本次补上。
+#
+# ★★ remark 的正确形态（2026-12-16 实测定位，撤单前务必看清）：
+#   ORDER_ID_MAP 的 key **不是订单 id**，而是报单时传给 QMT 的 user_order_id：
+#       user_order_id = _pfx + (tag or 订单 id)
+#       _pfx = 模拟盘 买'BS|' 卖'SS|'；实盘 买'B|' 卖'S|'
+#   （core/qmt/WBO.py:1495-1496 建单，:1574-1578 由 order_callback 用 m_strRemark 建映射）
+#   历史踩坑：2026-11-27 的撤单调用的 remark='AUTO|2026-11-27|600905'（订单 id），
+#   永远映射不上 → 重试 21 次后 CANCEL_TIMEOUT，撤单通道形同虚设。
+#   ⇒ PC 侧一律用 remark_for_order() 把订单 id 翻译成正确 remark，不要手写。
+
+CANCEL_PATH = os.path.join(BRIDGE_DIR, "cancel_orders.json")
+FILLS_PATH = os.path.join(BRIDGE_DIR, "fills.json")
+HEARTBEAT_PATH = os.path.join(BRIDGE_DIR, "live_heartbeat.json")
+SIM_FLAG_PATH = os.path.join(BRIDGE_DIR, "sim_mode.flag")
+MAX_CANCEL_ROWS = 200
+
+
+def sim_mode():
+    """PC 侧推断当前是否模拟盘（与 QMT 侧判定同源：meta.sim / hb.sim / sim_mode.flag）。
+
+    QMT 侧 core/qmt/WBO.py:1389-1393 的判定顺序，PC 侧必须镜像，
+    否则 remark 前缀算错 → 撤单映射不上。
+    """
+    doc = _load(ORDERS_PATH, {})
+    if isinstance(doc, dict) and (doc.get("meta") or {}).get("sim"):
+        return True
+    hb = _load(HEARTBEAT_PATH, {})
+    if isinstance(hb, dict) and hb.get("sim"):
+        return True
+    flag = _load(SIM_FLAG_PATH, {})
+    if isinstance(flag, dict) and flag.get("sim"):
+        return True
+    return False
+
+
+def remark_for_order(order_id):
+    """订单 id → QMT 撤单用的 remark（= user_order_id）。
+
+    找不到该订单时返回 None（调用方需自己决定是否回退到原 id）。
+    """
+    oid = str(order_id or "").strip()
+    if not oid:
+        return None
+    doc = _load(ORDERS_PATH, {})
+    if not isinstance(doc, dict):
+        return None
+    sim = sim_mode()
+    for o in (doc.get("orders") or []):
+        if str(o.get("id") or "") != oid:
+            continue
+        side = str(o.get("side") or "buy").lower()
+        if sim:
+            pfx = "BS|" if side == "buy" else "SS|"
+        else:
+            pfx = "B|" if side == "buy" else "S|"
+        return pfx + str(o.get("tag") or o.get("id") or "")
+    return None
+
+
+def submit_cancels(remarks, reason="人工撤单"):
+    """请求撤单：把订单 id（remark）写进 cancel_orders.json，等 QMT 策略撤。
+
+    返回 dict：{'ok', 'submitted', 'reasons', 'pending'}
+
+    幂等：同一个 remark 已在 cancels 里（未 consumed）则不重复写。
+    与下单同理**只 append**，不覆盖别人的撤单请求。
+    ⚠ 传入的必须是 remark（user_order_id），不是订单 id；
+      用订单 id 调请先过 remark_for_order()。
+    """
+    remarks = [str(r).strip() for r in (remarks or []) if str(r or "").strip()]
+    if not remarks:
+        return {"ok": False, "submitted": 0, "reasons": ["没有要撤的订单 id"], "pending": 0}
+    doc = _load(CANCEL_PATH, {})
+    if not isinstance(doc, dict):
+        doc = {}
+    rows = list(doc.get("cancels") or [])
+    have = {str(x.get("remark") or "") for x in rows if not x.get("consumed")}
+    added, reasons = [], []
+    for rm in remarks:
+        if rm in have:
+            reasons.append("%s 已在撤单队列（未消费）" % rm)
+            continue
+        rows.append({"remark": rm, "consumed": False, "retry": 0,
+                     "reason": reason, "ts": time.strftime("%Y-%m-%d %H:%M:%S")})
+        have.add(rm)
+        added.append(rm)
+    if added:
+        doc["cancels"] = rows[-MAX_CANCEL_ROWS:]
+        doc["ts"] = time.time()
+        try:
+            _atomic_write(CANCEL_PATH, doc)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "submitted": 0,
+                    "reasons": ["撤单文件写入失败：%s" % str(e)[:120]], "pending": 0}
+    return {"ok": True, "submitted": len(added), "reasons": reasons,
+            "pending": len([x for x in rows if not x.get("consumed")])}
+
+
+def submit_cancel_by_order_id(order_ids, reason="人工撤单"):
+    """按**订单 id** 撤单（推荐入口）：自动翻译成 QMT 认的 remark。
+
+    找不到订单时不猜、不回退成订单 id 硬撤（那正是历史失效的写法），
+    直接在 reasons 里报出来，避免静默等到 CANCEL_TIMEOUT。
+    """
+    ids = [str(x).strip() for x in (order_ids or []) if str(x or "").strip()]
+    if not ids:
+        return {"ok": False, "submitted": 0, "reasons": ["没有要撤的订单 id"], "pending": 0}
+    remarks, reasons = [], []
+    for oid in ids:
+        rm = remark_for_order(oid)
+        if not rm:
+            reasons.append("%s 在 orders.json 里找不到，无法推导 remark（可能已被清档）" % oid)
+            continue
+        remarks.append(rm)
+    if not remarks:
+        return {"ok": False, "submitted": 0, "reasons": reasons,
+                "pending": cancel_status()["pending"]}
+    res = submit_cancels(remarks, reason=reason)
+    res["reasons"] = list(res.get("reasons") or []) + reasons
+    res["remarks"] = remarks
+    res["order_ids"] = ids
+    return res
+
+
+def cancel_status():
+    """查撤单请求的处理状态（consumed=True 表示 QMT 已撤或已超时）。"""
+    doc = _load(CANCEL_PATH, {})
+    if not isinstance(doc, dict):
+        return {"pending": 0, "rows": []}
+    rows = list(doc.get("cancels") or [])
+    return {"pending": len([x for x in rows if not x.get("consumed")]),
+            "rows": rows[-20:]}
+
+
+def order_status():
+    """查 orders.json 现状：总数 / 未消费数 / 各单状态（供巡检与 API 自测）。"""
+    doc = _load(ORDERS_PATH, {})
+    if not isinstance(doc, dict):
+        return {"n": 0, "unconsumed": 0, "rows": []}
+    rows = list(doc.get("orders") or [])
+    out = []
+    for x in rows[-20:]:
+        y = dict(x)
+        y["remark"] = remark_for_order(x.get("id")) or ""
+        out.append(y)
+    return {"n": len(rows),
+            "unconsumed": len([x for x in rows if not x.get("consumed")]),
+            "meta": dict(doc.get("meta") or {}),
+            "sim": sim_mode(),
+            "rows": out}
+
+
+def recent_fills(n=20, only=None):
+    """查成交回写 fills.json（only='CANCELLED' 只看撤单结果）。"""
+    doc = _load(FILLS_PATH, {})
+    if not isinstance(doc, dict):
+        return []
+    rows = list(doc.get("fills") or [])
+    if only:
+        rows = [x for x in rows if str(x.get("status") or "") == only]
+    return rows[-n:]
+
+
 if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description="短T卖单 → QMT 文件桥接")
     ap.add_argument("--pending", action="store_true", help="看待补单")
     ap.add_argument("--retry", action="store_true", help="重投待补单")
+    ap.add_argument("--status", action="store_true", help="查订单现状（含 remark）")
+    ap.add_argument("--cancel-status", action="store_true", help="查撤单请求状态")
+    ap.add_argument("--fills", type=int, default=0, help="查最近成交/回写（--fills 20）")
+    ap.add_argument("--cancel", action="append", default=[],
+                    help="按订单 id 撤单（可重复：--cancel ID1 --cancel ID2）")
     a = ap.parse_args()
     if a.pending:
         rows = pending_orders()
@@ -317,5 +499,14 @@ if __name__ == "__main__":
                 r.get("qty"), r.get("price"), r.get("pending_reason")))
     elif a.retry:
         print(json.dumps(retry_pending(), ensure_ascii=False))
+    elif a.status:
+        print(json.dumps(order_status(), ensure_ascii=False, indent=1))
+    elif a.cancel_status:
+        print(json.dumps(cancel_status(), ensure_ascii=False, indent=1))
+    elif a.fills:
+        print(json.dumps(recent_fills(a.fills), ensure_ascii=False, indent=1))
+    elif a.cancel:
+        print(json.dumps(submit_cancel_by_order_id(a.cancel, reason="命令行撤单"),
+                         ensure_ascii=False, indent=1))
     else:
-        print("用法: --pending | --retry")
+        print("用法: --pending | --retry | --status | --cancel-status | --fills N | --cancel 订单ID")
