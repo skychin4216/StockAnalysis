@@ -43,6 +43,11 @@ from market.market_context import (  # noqa: E402
 from push import push_channel # noqa: E402
 # 2026-12-16 守护健康：独立心跳 + 失败退避（治「心脏停止」与「死循环」）
 from daemon import daemon_health as DH # noqa: E402
+
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
 # 技术指标(零依赖纯 Python)：SAR/MACD/KDJ/RSI/CCI/OBV/ATR/MA 单行摘要。
 # exe(frozen) 未打包该模块时静默降级，不影响主流程。
 try:  # noqa: E402
@@ -422,10 +427,10 @@ def ensure_mainforce_data(asof, max_age_h=6):
     try:
         if not fresh(lhb):
             subprocess.run([_py_exe(), os.path.join(HERE, "signals/lhb.py")],
-                           timeout=120, capture_output=True)
+                           creationflags=_NOWIN, timeout=120, capture_output=True)
         if not fresh(prof):
             subprocess.run([_py_exe(), os.path.join(HERE, "signals/main_force_profile.py")],
-                           timeout=600, capture_output=True)
+                           creationflags=_NOWIN, timeout=600, capture_output=True)
     except Exception as e:
         print("[mainforce] 预刷新失败(降级，沿用旧数据):", e)
 
@@ -5559,7 +5564,7 @@ def _run_script(script, log=print, stop_check=None, extra=None, timeout=None):
             except (TypeError, ValueError):
                 _tmo = 180
         proc = subprocess.Popen(
-            cmd, cwd=os.path.dirname(script),
+            cmd, creationflags=_NOWIN, cwd=os.path.dirname(script),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -6056,7 +6061,7 @@ def _run_python_dag(extra, log=print, stop_check=None, out=None):
     """跑 AutoQuant/usecase_screen.py 子进程并流式打日志。返回 bool。"""
     args = [_py_exe(), PREP_DAG] + (["--out", out] if out else []) + extra
     try:
-        proc = subprocess.Popen(args, cwd=os.path.dirname(PREP_DAG),
+        proc = subprocess.Popen(args, creationflags=_NOWIN, cwd=os.path.dirname(PREP_DAG),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, encoding="utf-8", errors="replace",
                                 bufsize=1,
@@ -6255,7 +6260,7 @@ def run_self_review(log=print, stop_check=None):
     log("[15:00 自检] 记录当日选股 → 结算到期信号 → 刷新复盘摘要…")
     try:
         proc = subprocess.Popen(
-            [_py_exe(), SELF_REVIEW], cwd=HERE,
+            [_py_exe(), SELF_REVIEW], creationflags=_NOWIN, cwd=HERE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -6315,7 +6320,7 @@ def run_etf_publish(log=print):
         # ETF 选股实际跑在过期 K 线上。改 --all = 刷新行情(腾讯 qfq) + 发布 + 推送。
         proc = subprocess.Popen(
             [_py_exe(), os.path.join(HERE, "fund_etf", "etf_publish.py"), "--all"],
-            cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=_NOWIN, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1)
         lines = []
         while True:
@@ -6393,7 +6398,7 @@ def _etf_share_snap(log=print):
     try:
         proc = subprocess.Popen(
             [_py_exe(), os.path.join(HERE, "fund_etf", "etf_share_flow.py"), "--snap", "--sync-apk"],
-            cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=_NOWIN, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace")
         out, _ = proc.communicate(timeout=240)
         for ln in (out or "").strip().splitlines()[-4:]:
@@ -6575,7 +6580,7 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
         try:
             import subprocess as _ttsp
             _ttsp.run([_py_exe(), os.path.join(HERE, "push/push_text_cli.py"),
-                       "--title", title, "--file", tmp])
+                       "--title", title, "--file", tmp], creationflags=_NOWIN)
         except Exception as e:
             log("做T建议推送失败：" + str(e))
             return False
@@ -6721,9 +6726,21 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
         hold = _j.load(open(_hp, encoding="utf-8")) if os.path.exists(_hp) else []
         for h in hold:
             # 2026-11-11：今天刚买的票不进「做T/解套」段的解套行
+            # 2026-12-16：① pnl 取价键修正 —— holdings.json **没有** last_price/price 字段
+            #    （只有 avg/avg_buy_price/cost + K 线分片里的 close），原来恒为 None
+            #    → 连 -3% 亏损闸都被跳过 → 任意浮亏都出解套行；
+            #    ② 现价改用实时价兜底（rt_quote，K 线缺失时也能取）；
+            #    ③ 闸门改为含深套闸（一次涨停都解不了套才处理）。
             if HA is not None:
-                _a0 = float(h.get("avg_buy_price") or h.get("avg") or 0)
+                _a0 = float(h.get("avg_buy_price") or h.get("avg") or h.get("cost") or 0)
                 _p0 = float(h.get("last_price") or h.get("price") or 0)
+                if _p0 <= 0:
+                    try:
+                        from market.rt_quote import rt_quote as _rtq
+                        _q = (_rtq([str(h.get("code") or "")]) or {}).get(str(h.get("code") or ""))
+                        _p0 = float((_q or {}).get("price") or 0)
+                    except Exception:  # noqa: BLE001
+                        _p0 = 0.0
                 _pnl0 = ((_p0 / _a0 - 1) * 100.0) if _a0 > 0 and _p0 > 0 else None
                 _ok, _gw, _age = HA.unwind_eligible(h, _pnl0)
                 if not _ok:
@@ -7367,7 +7384,7 @@ def run_prep(session, interval=600, log=print, stop_check=None):
         log("  ▶ %s：%s" % (title, os.path.basename(script)))
         try:
             proc = subprocess.Popen(
-                [_py_exe(), script], cwd=os.path.dirname(script),
+                [_py_exe(), script], creationflags=_NOWIN, cwd=os.path.dirname(script),
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace", bufsize=1,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -7504,7 +7521,7 @@ def _monthly_pool_refresh(dry, log):
     py = _py_exe()
     try:
         r1 = subprocess.run([py, "-X", "utf8", os.path.join(here, "ingest/cybc_pool.py")],
-                            capture_output=True, text=True, timeout=600,
+                            creationflags=_NOWIN, capture_output=True, text=True, timeout=600,
                             encoding="utf-8", errors="replace")
         n_new = ""
         try:
@@ -7515,7 +7532,7 @@ def _monthly_pool_refresh(dry, log):
             pass
         r2 = subprocess.run(
             [py, "-X", "utf8", os.path.join(here, "ingest/cybc_pool.py"), "--history"],
-            capture_output=True, text=True, timeout=1800,
+            creationflags=_NOWIN, capture_output=True, text=True, timeout=1800,
             encoding="utf-8", errors="replace")
         ok = r1.returncode == 0 and r2.returncode == 0
         body = ("月度双创核心池刷新 %s：%s 只入池（%s）\n全历史缓存：%s"
@@ -7847,7 +7864,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     try:
                         import subprocess as _sp
                         _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"), "--upload"],
-                                  cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                                  creationflags=_NOWIN, cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                         log("✓ 午间工作台统计重生成已后台启动")
                     except Exception as _e6:  # noqa: BLE001
                         log("午间工作台统计启动失败（不阻塞）：%s %s" % (type(_e6).__name__, _e6))
@@ -8069,7 +8086,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                                 log("今日收盘巡诊/板块规律已跑过，跳过")
                             else:
                                 _sp2.Popen([_py_exe(), "-u", os.path.join(HERE, "review/daily_patrol.py")],
-                                           cwd=HERE, stdout=_sp2.DEVNULL, stderr=_sp2.DEVNULL)
+                                           creationflags=_NOWIN, cwd=HERE, stdout=_sp2.DEVNULL, stderr=_sp2.DEVNULL)
                                 log("✓ 收盘巡诊/板块规律已后台启动（竞价+埋伏巡诊 + 行业/概念上涨统计）")
                         except Exception as _e4:  # noqa: BLE001
                             log("收盘巡诊/板块规律启动失败（不阻塞）：%s %s"
@@ -8079,7 +8096,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                                 import subprocess as _sp
                                 _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"),
                                            "--upload"],
-                                          cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                                          creationflags=_NOWIN, cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                                 log("✓ 工作台统计重生成已后台启动（含高息精选跟踪 + 雷达 TOP10 走势）")
                             except Exception as _e4:  # noqa: BLE001
                                 log("工作台统计重生成启动失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))

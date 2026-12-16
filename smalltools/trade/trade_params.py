@@ -641,14 +641,23 @@ def build_rows(is_tt=True, store=None):
         pass
     # 2026-12-11：本机 kline_store 未收录的票（如 ETF/新股）不要显示现价 0 / 盈亏 -100%，
     # 用腾讯实时批量兜底；仍取不到则现价为空、盈亏 0，绝不伪造 -100%。
+    # 2026-12-16：原来把**全部持仓**都塞进 missing → 每次刷新都联网（实测 1.85s，
+    # 网络/DNS 异常时 10s+ 且**阻塞 GUI 主线程** → 「工作台→持仓→账户 很久不显示」）。
+    # 改为**只对本机 K 线拿不到收盘价的票**联网：分片已覆盖时 missing 为空 → 零网络请求。
     rt = {}
     try:
         from market.rt_quote import rt_quote
         missing = []
         for _hs in by_acc.values():
             for _h in _hs:
-                missing.append(str(_h.get("code") or ""))
-        rt = rt_quote(missing) or {}
+                _c = str(_h.get("code") or "")
+                if not _c:
+                    continue
+                _sn = snaps_of(store, _c, 250)
+                if not _sn or _f(_sn[-1], "close") <= 0:
+                    missing.append(_c)
+        if missing:
+            rt = rt_quote(missing) or {}
     except Exception:
         rt = {}
 

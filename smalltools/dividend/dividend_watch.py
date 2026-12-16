@@ -1001,9 +1001,12 @@ def install_task():
     exe = sys.executable
     script = os.path.abspath(__file__)
     cmd = '"%s" "%s" --daily --push' % (exe, script)
+    # 2026-12-16：GUI 线程内同步跑 schtasks，不加 CREATE_NO_WINDOW 会弹黑色 cmd 框。
     r = subprocess.run(["schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", "08:10",
                         "/TN", TASK_NAME, "/TR", cmd],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+                       if os.name == "nt" else 0)
     print((r.stdout or "") + (r.stderr or ""))
     return r.returncode == 0
 

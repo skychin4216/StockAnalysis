@@ -113,10 +113,18 @@ def _pid_alive(pid):
     """pid 是否活着（不依赖 psutil）。探不到时返回 None（UNKNOWN），不是 False。"""
     if not pid or pid <= 0:
         return False
+    # 2026-12-16：先走 psutil（纯 API，不 spawn 进程 → GUI 内不弹黑色 cmd 框）。
+    try:
+        import psutil
+        return bool(psutil.pid_exists(pid))
+    except Exception:                                        # noqa: BLE001
+        pass
     if os.name == "nt":
         try:
             out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid],
-                                 capture_output=True, text=True, timeout=8)
+                                 capture_output=True, text=True, timeout=8,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW",
+                                                      0x08000000))
         except Exception:                                    # noqa: BLE001
             return None                                       # 探针本身失效 → UNKNOWN
         if out.returncode != 0:

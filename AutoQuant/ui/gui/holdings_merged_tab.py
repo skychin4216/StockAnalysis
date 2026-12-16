@@ -17,7 +17,7 @@ APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
 import os
 import sys
 
-from PyQt5.QtCore import Qt, QTimer, QTime
+from PyQt5.QtCore import Qt, QTimer, QTime, QThread, pyqtSignal
 from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
@@ -28,6 +28,37 @@ from PyQt5.QtWidgets import (
 
 # 2026-12-15：持仓页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
 AUTO_REFRESH_MS = 30000
+
+
+class _RefreshThread(QThread):
+    """后台取数线程（2026-12-16）。
+
+    取数链路：tp.load_store_slim(tp.needed_codes())（按票分片读）+ tp.build_rows()。
+    原来在 GUI 主线程同步跑，实测 1.85s 全花在腾讯实时价外网请求上，
+    网络/DNS 异常时可达 10s+ → 整个界面冻结 → 用户看到「账户页很久不显示」。
+    """
+
+    done = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+    def run(self):
+        try:
+            store = tp.load_store_slim(tp.needed_codes())
+            rows = tp.build_rows(False, store)   # 解套侧即可拿到账户分组
+            locked = set()
+            try:
+                hd = tp.load_holdings()
+                locked = {str(h.get("code") or "")[-6:] for h in hd
+                          if h.get("locked") or h.get("core")}
+            except Exception:  # noqa: BLE001
+                locked = set()
+            self.done.emit((rows, locked))
+        except Exception as e:  # noqa: BLE001
+            self.failed.emit("%s: %s" % (type(e).__name__, e))
+
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
@@ -222,38 +253,75 @@ class AccountOverviewTab(QWidget):
 
     # ── 数据 ────────────────────────────────────────────────────────
     def refresh(self):
-        self._loaded = True
+        """触发一次刷新。
+
+        2026-12-16：取数（分片读 + 可能的实时价兜底）改到**后台线程**，
+        GUI 主线程不再被阻塞（原来同步执行，网络差时界面冻结 10s+ → 「很久不显示」）。
+        刷新期间不清空旧表；失败时保留旧数据并把错误写到标签（原来只写 tooltip，
+        用户完全看不到 → 表现为「一直空表 + 时间戳却在走」）。
+        """
+        if getattr(self, "_loading", False):
+            return
+        self._loading = True
         try:
-            # 2026-12-12：按票分片读（持仓 5 只 + 指数），不再解析 400MB 全库
-            store = tp.load_store_slim(tp.needed_codes())
-            rows = tp.build_rows(False, store)  # 解套侧即可拿到账户分组
-        except Exception as e:  # noqa: BLE001
-            # 2026-10-26：启动时会自动 refresh，失败不再弹模态框（会挡住主界面）
-            self.setToolTip("刷新失败: %s" % str(e)[-300:])
-            rows = []
-        try:
-            hd = tp.load_holdings()
-            self._locked = {str(h.get("code") or "")[-6:] for h in hd
-                            if h.get("locked") or h.get("core")}
+            self.btn_refresh.setEnabled(False)
+            self.btn_refresh.setText("刷新中…")
         except Exception:  # noqa: BLE001
-            self._locked = set()
-        collapsed = {g["label"]: g["collapsed"] for g in self.groups}
-        self.groups = []
-        cur = None
-        for r in rows:
-            if r.get("kind") == "account":
-                cur = {"label": str(r.get("label") or ""), "rate": str(r.get("rate") or "—"),
-                       "codes": r.get("codes") or [], "rows": [],
-                       "collapsed": collapsed.get(str(r.get("label") or ""), False)}
-                self.groups.append(cur)
-            elif cur is not None:
-                cur["rows"].append(r)
-        self._fill()
+            pass
+        th = _RefreshThread(self)
+        th.done.connect(self._apply_refresh)
+        th.failed.connect(self._apply_failed)
+        self._th = th
+        th.start()
+
+    def _apply_refresh(self, payload):
+        """后台线程回填（GUI 线程）。"""
+        self._loading = False
+        try:
+            rows, locked = payload
+            self._locked = locked
+            collapsed = {g["label"]: g["collapsed"] for g in self.groups}
+            self.groups = []
+            cur = None
+            for r in rows:
+                if r.get("kind") == "account":
+                    cur = {"label": str(r.get("label") or ""), "rate": str(r.get("rate") or "—"),
+                           "codes": r.get("codes") or [], "rows": [],
+                           "collapsed": collapsed.get(str(r.get("label") or ""), False)}
+                    self.groups.append(cur)
+                elif cur is not None:
+                    cur["rows"].append(r)
+            self._fill()
+        except Exception as e:  # noqa: BLE001
+            self._apply_failed(str(e))
+            return
+        try:
+            self.btn_refresh.setEnabled(True)
+            self.btn_refresh.setText("刷新")
+        except Exception:  # noqa: BLE001
+            pass
         # 2026-12-15：刷新后更新时间戳（手动刷新与自动刷新共用）
         try:
             self.lbl.setText("账户数据 · %s · 最近刷新 %s" % (
                 ("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000)) if self.auto_chk.isChecked() else "手动刷新",
                 QTime.currentTime().toString("HH:mm:ss")))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _apply_failed(self, msg):
+        """刷新失败：**保留旧表**（不清空），并把错误显示到标签上。"""
+        self._loading = False
+        try:
+            self.btn_refresh.setEnabled(True)
+            self.btn_refresh.setText("刷新")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.lbl.setText("⚠ 刷新失败（保留上次数据）：%s" % str(msg)[-120:])
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.setToolTip("刷新失败: %s" % str(msg)[-300:])
         except Exception:  # noqa: BLE001
             pass
 
@@ -718,8 +786,11 @@ class HoldingsMergedTab(QTabWidget):
         self._init_ui()
         self.currentChanged.connect(self._on_tab_changed)
         # 默认停在「账户」页（不会触发 currentChanged）→ 稍后再补加载，
-        # 让主窗口先完整画出来（加载要 tp.load_store()，首开 20s 级）。
-        QTimer.singleShot(7000, lambda: self._ensure(self.overview))
+        # 让主窗口先完整画出来。
+        # 2026-12-16：原来固定延迟 **7 秒**才开始加载（用户看到「账户页很久不显示」，
+        # 叠加 1.85s 联网 = 约 10 秒才出数）。取数已改后台线程，改成 600ms 后
+        # 由后台线程加载 → 主窗口先画出来，数据约 1 秒内跟上，且界面不再冻结。
+        QTimer.singleShot(600, lambda: self._ensure(self.overview))
 
     def _init_ui(self):
         # 账户概览（同样懒加载：构造时只搭 UI）

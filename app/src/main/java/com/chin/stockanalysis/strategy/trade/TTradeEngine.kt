@@ -196,6 +196,26 @@ class TTradeEngine(private val context: Context) {
     } catch (_: Exception) { null }
 
     /**
+     * 2026-12-16 用户口径：**持仓需满 T+1 才有做T信号**。
+     *
+     * 今天刚买入的票（如德龙汇能）当天就出做T信号 → 违反 A 股 T+1（当日买入不可当日卖出）。
+     * 判定：real_positions.buyDate == 今天即视为 T+0 新仓 → 不产出任何做T信号
+     * （正T买入腿同样不做，避免当日买入再当日卖出）。
+     */
+    private suspend fun isBoughtToday(stockCode: String): Boolean {
+        return try {
+            val db = StockDatabase.getInstance(context)
+            val today = LocalDate.now().toString()
+            val bare = stockCode.takeLast(6)
+            db.realPositionDao().activePositions()
+                .firstOrNull { it.stockCode.takeLast(6) == bare }
+                ?.buyDate?.take(10) == today
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
      * T+1 可卖底仓数量（2026-11-19 修「刚买入就被提示反T卖出」）。
      *
      * A股 T+1：当日买入的股份当日不可卖出。传入的 basePositionQty 是 total（含当日新建仓/加仓），
@@ -223,6 +243,16 @@ class TTradeEngine(private val context: Context) {
                     .filter { it.tradeDate == today && it.tradeType in setOf("T_BUY", "RT_BUY") && it.status == "OPEN" }
                     .sumOf { it.quantity }
             } catch (_: Exception) {}
+            // ③ 2026-12-16：真实持仓的 buyDate == 今天（手工录入 / 券商同步的真实持仓
+            //    没有对应的 strategy_trade_orders / t_trade_records → 上面两项查不到
+            //    → 当日买入量被当成 0 → 仍出反T卖出信号）。这里补上。
+            try {
+                val pos = db.realPositionDao().activePositions()
+                    .firstOrNull { it.stockCode.takeLast(6) == bare }
+                if (pos != null && pos.buyDate.take(10) == today) {
+                    todayBuy += pos.quantity
+                }
+            } catch (_: Exception) {}
             (totalQty - todayBuy).coerceAtLeast(0)
         } catch (_: Exception) {
             totalQty
@@ -243,6 +273,12 @@ class TTradeEngine(private val context: Context) {
         val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
             db.dailySnapshotDao().getByCode(stockCode, 60).sortedBy { it.date })
         if (snaps.size < 10) return emptyList()
+
+        // 2026-12-16 用户口径：持仓需满 T+1 才有做T信号（今日买入 → 不出任何做T信号）
+        if (isBoughtToday(stockCode)) {
+            Log.i("TTradeEngine", "跳过做T $stockCode: 今日买入，持仓未满 T+1")
+            return emptyList()
+        }
 
         // ── v3 弹性识别：低波动股票（如银行/中字头）波动太小无做T差价，直接跳过 ──
         val avgAmplitudePct = avgDailyAmplitudePct(snaps)
@@ -537,11 +573,13 @@ class TTradeEngine(private val context: Context) {
             if (resSellN >= RESONANCE_MIN_SIGNALS && !alreadyRTSell) {
                 val conf = (60 + (resSellN - RESONANCE_MIN_SIGNALS) * 8).coerceIn(0, 95)
                 val ePct = if (ma5 > 0) (latest.close - ma5) / latest.close * 100 else p.minExpectedProfitPct
-                if (ePct > p.minExpectedProfitPct) {
+                // 2026-12-16：原来这里用 tQty（总仓 40%）→ **绕过 T+1 可卖底仓限制**。
+                // 卖出腿必须用 rtSellQty（已扣除当日买入量）；无可卖底仓则不出信号。
+                if (ePct > p.minExpectedProfitPct && rtSellQty > 0) {
                     signals.add(TTradeSignal(
                         stockCode = stockCode, stockName = stockName,
                         signalType = TTradeType.RT_SELL, suggestedPrice = latest.close, targetPrice = ma5,
-                        quantity = tQty,
+                        quantity = rtSellQty,
                         reason = "≥${resSellN} 指标共振卖点(强共振)→反T高抛；趋势:$trendDir",
                         expectedProfitPct = ePct, periodType = periodType,
                         trendDirection = trendDir, rsi = rsi, volumeRatio = volumeRatio,
@@ -649,6 +687,12 @@ class TTradeEngine(private val context: Context) {
         val snaps = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(
             db.dailySnapshotDao().getByCode(stockCode, 30).sortedBy { it.date })
         if (snaps.size < 10) return emptyList()
+
+        // 2026-12-16 用户口径：持仓需满 T+1 才有做T信号（今日买入 → 不出任何做T信号）
+        if (isBoughtToday(stockCode)) {
+            Log.i("TTradeEngine", "跳过盘中做T $stockCode: 今日买入，持仓未满 T+1")
+            return emptyList()
+        }
 
         // 弹性识别：低波动股票无做T差价
         val avgAmplitudePct = avgDailyAmplitudePct(snaps)

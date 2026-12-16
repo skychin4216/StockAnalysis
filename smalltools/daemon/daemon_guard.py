@@ -27,6 +27,11 @@ import os
 import subprocess
 import sys
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
@@ -80,7 +85,7 @@ def install_task():
     args = ["schtasks", "/Create", "/TN", TASK_NAME, "/TR", cmd,
             "/SC", "DAILY", "/ST", "08:55", "/F"]
     try:
-        p = subprocess.run(args, capture_output=True, text=True, timeout=60)
+        p = subprocess.run(args, creationflags=_NOWIN, capture_output=True, text=True, timeout=60)
     except Exception as e:  # noqa: BLE001
         _log("计划任务注册异常: %s" % e)
         return False
@@ -94,7 +99,7 @@ def install_task():
 
 def remove_task():
     p = subprocess.run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"],
-                       capture_output=True, text=True, timeout=60)
+                       creationflags=_NOWIN, capture_output=True, text=True, timeout=60)
     _log("删除计划任务 rc=%d %s" % (p.returncode, (p.stdout or p.stderr)[:120]))
     return p.returncode == 0
 

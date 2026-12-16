@@ -400,7 +400,14 @@ class HistoricalDataFetcher(private val context: Context) {
             try {
                 val positions = db.realPositionDao().getAllActive()
                 for (p in positions) {
-                    val q = quotes[p.stockCode] ?: continue
+                    // 2026-12-16：行情源返回的 key 一律带前缀（sh600127），
+                    // 而 real_positions.stockCode 常是**裸 6 位**（qmt_live 入库 takeLast(6)）
+                    // → 直接查永远 miss → currentPrice 恒为 0 → 通知里显示「无实时价」。
+                    // 这里按裸码兜底匹配。
+                    val bare = p.stockCode.takeLast(6)
+                    val q = quotes[p.stockCode]
+                        ?: quotes.entries.firstOrNull { it.key.takeLast(6) == bare }?.value
+                        ?: continue
                     db.realPositionDao().updateMarketData(
                         id = p.id,
                         currentPrice = q.price,

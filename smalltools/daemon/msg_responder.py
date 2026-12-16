@@ -46,6 +46,11 @@ import datetime
 import threading
 import queue
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 LOCK = os.path.join(HERE, "_msg_responder.lock")
 
 # AutoQuant/ui 里有 data_service / agent_loop / ai_config
@@ -185,7 +190,7 @@ class Responder:
             here = _os.path.dirname(_os.path.abspath(__file__))
             proc = subprocess.run(
                 [sys.executable, "news/daily_intel.py", "--slot", "review"],
-                cwd=here, capture_output=True, text=True,
+                creationflags=_NOWIN, cwd=here, capture_output=True, text=True,
                 timeout=900, encoding="utf-8", errors="replace")
             out = ((proc.stdout or "") + (proc.stderr or "")).strip()
             tail = [ln for ln in out.splitlines() if ln.strip()][-10:]
@@ -303,7 +308,7 @@ class Responder:
         try:
             p = subprocess.run(
                 [sys.executable, os.path.join(HERE, "push/push_holdings.py")],
-                capture_output=True, text=True, timeout=240, cwd=HERE)
+                creationflags=_NOWIN, capture_output=True, text=True, timeout=240, cwd=HERE)
             out = [l for l in (p.stdout or "").strip().splitlines() if l.strip()]
             ok = (p.returncode == 0)
             last = out[-1] if out else ("exit=%d" % p.returncode)
@@ -542,7 +547,7 @@ class Responder:
             proc = subprocess.run(
                 [sys.executable, "-X", "utf8", "self_fit_pipeline.py",
                  "--write", "--recent-bars", str(bars), "--save", save, "--iters", str(iters)],
-                cwd=aq, capture_output=True, text=True, timeout=3600,
+                creationflags=_NOWIN, cwd=aq, capture_output=True, text=True, timeout=3600,
                 encoding="utf-8", errors="replace")
             out = ((proc.stdout or "") + (proc.stderr or "")).strip()
             summary = self._selffit_summary(out)

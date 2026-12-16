@@ -23,6 +23,11 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 from signals import signal_lib  # 2026-10-11 顺带注册持仓信号三合一节点（signal_*_pipeline）
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 BUY = 'T_BUY'
 RTS = 'RT_SELL'
 ACC = 'ACCUMULATING'
@@ -132,8 +137,23 @@ def _tt_load_holdings():
             'avg': h.get('avg_buy_price') or h.get('avg') or h.get('cost') or 0.0,
             'sector': h.get('sector', ''),
             "account": h.get("account") or "main",  # 2026-11-06：保留 APK 账户归属
+            # 2026-12-16：做T信号 T+1 闸门需要买入日期（holdings.json 用 entered_date）
+            'buy_date': h.get('entered_date') or h.get('buy_date') or h.get('buyDate') or '',
+            'can_use': h.get('can_use'),
         })
     return out
+
+
+def _tt_t1_gate(h):
+    """做T信号 T+1 闸门（用户 2026-12-16 口径：持仓需满 T+1 才有做T信号）。
+
+    返回 (ok, why)；当天买入（T+0）→ 不出信号。
+    """
+    try:
+        from screen import hold_age as HA
+        return HA.t_signal_eligible(h)
+    except Exception:  # noqa: BLE001
+        return True, ""
 
 
 def _tt_ma(closes, k):
@@ -1096,6 +1116,8 @@ def _tt_n_holdings_load(ctx, node, inputs):
     for h in holdings:
         snaps = _tt_snaps(h['code'])
         data.append({'code': h['code'], 'name': h['name'], 'qty': h['qty'], 'sector': h.get('sector', ''),
+                     # 2026-12-16：T+1 闸门需要买入日期
+                     'buy_date': h.get('buy_date', ''), 'can_use': h.get('can_use'),
                      'basics': _tt_basics(snaps, 20),
                      'snaps': snaps[-20:] if len(snaps) >= 20 else snaps})
     ctx.stage('t_hold', data)
@@ -1171,6 +1193,18 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
     cur_map = _tt_rt_currents([h['code'] for h in holds]) if _live else {}
     out = []
     for h in holds:
+        # 2026-12-16 用户口径：**持仓需满 T+1 才有做T信号**。
+        # 当天买入（T+0）的票 → 不产出做T信号（原来当天就能出，例如今天刚买的德龙汇能）。
+        _t1_ok, _t1_why = _tt_t1_gate(h)
+        if not _t1_ok:
+            out.append({
+                'code': h['code'], 'name': h.get('name', ''), 'qty': h.get('qty', 0),
+                'sector': h.get('sector', ''),
+                'action': 'HOLD', 'score': 0, 'action_label': '观望（T+1 未满）',
+                't1_blocked': True, 't1_reason': _t1_why,
+                'reason': _t1_why, 'asof': asof,
+            })
+            continue
         it = intents.get(h['code']) if isinstance(intents, dict) else None
         intent_t = (it['intent'], it.get('direction'), it.get('strong', False), it.get('reason', '')) if it else (NEU, NEU, False, '无')
         br = ''
@@ -1385,7 +1419,8 @@ def main():
         tmp = os.path.join(ROOT, 'data', '_t_trade_push.txt')
         open(tmp, 'w', encoding='utf-8').write(text)
         cli = os.path.join(ROOT, 'smalltools', 'push/push_text_cli.py')
-        subprocess.run([sys.executable, cli, '--title', '持仓做T定性建议 ' + str(asof), '--file', tmp])
+        subprocess.run([sys.executable, cli, '--title', '持仓做T定性建议 ' + str(asof), '--file', tmp],
+                       creationflags=_NOWIN)
 
 
 if __name__ == '__main__':

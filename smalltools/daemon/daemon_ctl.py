@@ -64,6 +64,27 @@ STATE = os.path.join(RECORDS, "_daemons.json")
 STALE_MIN = 20          # 心跳超时（分钟）
 TAIL_LINES = 30
 
+# 2026-12-16：GUI（exe）内每 5s 轮询守护状态 → 每次都 spawn 一次 tasklist，
+# Windows 会给它开一个控制台窗口 → 用户看到「黑色 cmd 框一闪即逝」反复刷屏。
+# 对策：① 存活探测优先走 psutil（纯 API，不 spawn 任何进程，根本不弹窗）；
+#       ② tasklist 仅作无 psutil 时的兜底，且必须带 CREATE_NO_WINDOW 隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0
+
+
+def _psutil_alive(pid):
+    """psutil 探测 pid 存活（不 spawn 子进程 → 不会弹控制台窗口）。
+
+    返回 True/False；psutil 不可用或探测异常时返回 None（交给兜底逻辑）。
+    """
+    try:
+        import psutil
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        return bool(psutil.pid_exists(pid))
+    except Exception:  # noqa: BLE001
+        return None
+
 DAEMONS = [
     # module 型守护的日志由 AutoQuant 自己的 logging 写入 AutoQuant/logs/autoquant.log，
     # 不写 smalltools/_daemon_<tag>.log → 必须显式指定 log，否则心跳恒陈旧（stale 误报）。
@@ -188,10 +209,15 @@ def _alive(pid):
     """跨平台进程存活探测（不依赖 psutil）。"""
     if not pid or pid <= 0:
         return False
+    # 2026-12-16：先走 psutil（不 spawn 进程 → 不弹黑框）；失败才回落 tasklist。
+    _ps = _psutil_alive(pid)
+    if _ps is not None:
+        return _ps
     if os.name == "nt":
         try:
             out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid],
-                                 capture_output=True, text=True, timeout=8)
+                                 capture_output=True, text=True, timeout=8,
+                                 creationflags=_NOWIN)
             return str(pid) in (out.stdout or "")
         except Exception:  # noqa: BLE001
             return False
@@ -525,9 +551,12 @@ def start_one(d, force=False):
                 # 进程仍会被连带回收 → 实测 21:28 起的 7 个守护在 21:47 全部消失，
                 # 收盘后 qmt_heartbeat/watchdog 也一起没了（它们本该活到次日 08:00）。
                 # DETACHED_PROCESS 让守护不依赖启动它的终端会话，独立存活。
+                # 2026-12-16 追加 CREATE_NO_WINDOW：守护本体及其派生子进程都不得
+                # 再开控制台窗口（GUI 里看到「黑色 cmd 框一闪即逝」）。
                 _flags = 0
                 if os.name == "nt":
-                    _flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+                    _flags = (subprocess.CREATE_NEW_PROCESS_GROUP
+                              | subprocess.DETACHED_PROCESS | _NOWIN)
                 p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
                                      env=_env, creationflags=_flags)
             with open(_pid_file(tag), "w", encoding="utf-8") as f:
@@ -618,7 +647,8 @@ def stop_one(d):
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                           capture_output=True, timeout=15)
+                           capture_output=True, timeout=15,
+                           creationflags=_NOWIN)
         else:
             os.kill(pid, signal.SIGTERM)
     except Exception as e:  # noqa: BLE001

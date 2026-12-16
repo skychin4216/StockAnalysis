@@ -34,6 +34,11 @@ sys.path.insert(0, TOOLS)
 import urllib.request
 from datetime import datetime
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 BASE = ROOT
 SMALL = os.path.join(BASE, "smalltools")
 if SMALL not in sys.path:
@@ -736,7 +741,7 @@ def task_action(action):
     else:
         args = ["schtasks", "/Query", "/TN", TASK_NAME]
     try:
-        r = subprocess.run(args, capture_output=True, text=True, encoding="gbk", errors="ignore")
+        r = subprocess.run(args, creationflags=_NOWIN, capture_output=True, text=True, encoding="gbk", errors="ignore")
         print((r.stdout or "").strip())
         if r.stderr:
             print((r.stderr or "").strip())
