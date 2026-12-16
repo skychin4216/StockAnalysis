@@ -1219,6 +1219,14 @@ def _volume_price_factor(ctx, node, inputs):
             det[cid] = tags
         out.append((cid, min(100.0, sc + delta)))
     out.sort(key=lambda x: -x[1])
+    # 2026-12-17：MACD 绿区过滤 —— 中线三态链（mid_term_*）从这里出候选并写回
+    # n_vp/n_merge 两个 key；period=mid 才过滤，短线三态(short)/做T 原样透传。
+    # 回测 §194：20日绿区 PF 0.97 负期望、5日几乎无差 → 只在中长线用，不碰短线。
+    try:
+        from signals.macd_hist_gate import filter_pairs as _macd_filter
+        out = _macd_filter(ctx, out, {"mid", "long"})
+    except Exception:  # noqa: BLE001
+        pass
     ctx.stage("n_vp", out)
     ctx.stage("n_merge", out)          # 覆写，下游（boost/strict/orders）直接可见
     if det:
@@ -10229,6 +10237,21 @@ def _register_long_value_gate():
 
 
 _register_long_value_gate()
+
+
+def _register_macd_hist_gate():
+    """MACD 绿区过滤闸（2026-12-17）：中线/长线/波段链剔除 HIST<0 的候选。
+
+    双端镜像：APK `MacdHistGateNode.kt` + NodeRegistry("macd_hist_gate")。
+    只在目标链 XML 挂载；短线三态/做T 不改（回测 §194 显示短线过滤无益）。
+    """
+    @register("macd_hist_gate")
+    def _node_macd_hist_gate(ctx, node, inputs):
+        from signals.macd_hist_gate import macd_hist_gate as _fn
+        return _fn(ctx, node, inputs)
+
+
+_register_macd_hist_gate()
 
 
 def _register_board_pos_gate_node():

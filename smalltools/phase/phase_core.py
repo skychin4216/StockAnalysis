@@ -1062,6 +1062,15 @@ def phase_score(ctx, node, inputs):
     n_min_cut = n_before - len(scored)      # C1 段恒为 0（不过滤），别把截断算成 minScore 砍的
     if stage == "c1" and max_out > 0:
         scored = scored[:max_out]
+    # 2026-12-17：MACD 绿区过滤 —— 仅中线/长线四相链（period ∈ mid/long）。
+    # 短线 phase 链 period=short → filter_pairs 原样透传，做T链不走本函数。
+    # 回测 §194：20日绿区 PF 0.97(负期望) vs 红区 1.37；5日几乎无差，故不含短线。
+    if stage != "c1" and period in ("mid", "long"):
+        try:
+            from signals.macd_hist_gate import filter_pairs as _macd_filter
+            scored = _macd_filter(ctx, scored, {"mid", "long"})
+        except Exception:  # noqa: BLE001
+            pass
     ctx.stage(node.id, scored)
     ctx.stage("phase_feats", feats)
     if stage != "c1":

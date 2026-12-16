@@ -13,6 +13,8 @@ import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.database.StockNameResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -42,6 +44,13 @@ object DaemonStatusDialog {
 
     private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss")
 
+    // 2026-12-17 死屏根治：单例持有 dialog + 加载 Job。
+    // 常驻通知每点一次都投递新 Intent → 原来每次 show() 都 new 一个 AlertDialog 叠加，
+    // 且每次都起一个绑 lifecycleScope 的协程（含新浪 HTTP）互不取消 → 多个模态窗 +
+    // 多个挂起请求 → 看起来"点几次就死屏"。现在重复 show 先关旧窗、取消旧 Job。
+    private var dlg: AlertDialog? = null
+    private var loadJob: Job? = null
+
     private fun fmtTime(ms: Long): String = if (ms <= 0L) "—" else
         LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault())
             .format(TIME_FMT)
@@ -61,28 +70,40 @@ object DaemonStatusDialog {
             .append("  ·  ").append(if (state.optBoolean("last_round_ok", false)) "成功" else "失败")
         val note = state.optString("last_round_note", "").trim()
         if (note.isNotBlank()) sb.append("  ·  ").append(note)
+        // 2026-12-17：PC 推送与 APK 上行**分行显示**，不再挤在一行看不清
         val pushAt = state.optLong("push_at", 0L)
         val uploadAt = state.optLong("upload_at", 0L)
         val picksAt = state.optLong("upload_picks_at", 0L)
         if (pushAt > 0L || uploadAt > 0L || picksAt > 0L) {
-            sb.append("\n推送 ").append(fmtTime(pushAt))
+            sb.append("\n🖥 PC推送 ").append(fmtTime(pushAt))
                 .append("  ·  云包 ").append(fmtTime(uploadAt))
-                .append("  ·  APK上行 ").append(fmtTime(picksAt))
+            sb.append("\n📱 APK上行 ").append(fmtTime(picksAt))
         }
         return sb.toString()
     }
 
     private fun sourceLabel(source: String): String = when {
-        source.startsWith("auto_pc_") -> "PC主算"
-        source.startsWith("auto_auction_") -> "竞价直达"
-        source.startsWith("auto_local_") -> "本地兜底"
+        source.startsWith("auto_pc_", true) -> "PC主算"
+        source.startsWith("auto_auction_", true) -> "竞价直达"
+        source.startsWith("auto_local_", true) -> "本地兜底"
         source.contains("short", true) -> "短线"
         source.contains("mid", true) -> "中线"
         source.contains("long", true) -> "长线"
         source.contains("etf", true) -> "ETF"
-        source.startsWith("agent", true) || source.startsWith("deep_") -> "AI推荐"
+        source.startsWith("agent", true) || source.startsWith("deep_", true) -> "AI推荐"
         source.isBlank() -> "—"
         else -> source
+    }
+
+    /** 2026-12-17：区分「PC 推送」与「APK 自选结果」两组展示。 */
+    private fun isPcPush(source: String): Boolean =
+        source.startsWith("auto_pc_", true) || source.startsWith("auto_auction_", true)
+
+    /** 展示用 pipeline 标识：直接标注原始 source（最接近 pipeline id）。 */
+    private fun pipelineLabel(source: String): String {
+        if (source.isBlank()) return "—"
+        val origin = if (isPcPush(source)) "PC" else "APK"
+        return "$origin·${sourceLabel(source)} [$source]"
     }
 
     private fun sectionTitle(ctx: Context, text: String): TextView = TextView(ctx).apply {
@@ -93,6 +114,11 @@ object DaemonStatusDialog {
     }
 
     fun show(ctx: Context, scope: CoroutineScope, onOpenStock: (String, String) -> Unit) {
+        // 先关旧窗、取消旧加载任务（死屏根治）
+        loadJob?.cancel()
+        dlg?.dismiss()
+        dlg = null
+
         val status = runCatching { AutoPickRhythm.status(ctx) }
             .getOrDefault("守护状态未知（服务可能未启动）")
         val state = runCatching { AutoPickRhythm.snapshot(ctx) }
@@ -118,7 +144,7 @@ object DaemonStatusDialog {
         }, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        box.addView(sectionTitle(ctx, "候选明细（点击进详情页）"))
+        box.addView(sectionTitle(ctx, "候选明细（点击进详情页，返回后仍在本页）"))
         val listBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val loading = TextView(ctx).apply {
             text = "读取本次候选..."
@@ -130,26 +156,32 @@ object DaemonStatusDialog {
         box.addView(listBox, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val dlg = AlertDialog.Builder(ctx).setTitle("盘段守护状态")
+        val dialog = AlertDialog.Builder(ctx).setTitle("盘段守护状态")
             .setView(scroll)
-            .setNeutralButton("放大", null)
+            .setNeutralButton("全屏", null)
             .setPositiveButton("关闭", null).create()
-        dlg.show()
+        dialog.setOnDismissListener { dlg = null; loadJob?.cancel() }
+        dlg = dialog
+        dialog.show()
 
+        // 放大按钮改为**真全屏**（MATCH_PARENT），还原回原尺寸
         val dm = ctx.resources.displayMetrics
         val normalW = (dm.widthPixels * 0.94f).toInt()
         val normalH = (dm.heightPixels * 0.72f).toInt()
-        val largeW = (dm.widthPixels * 0.98f).toInt()
-        val largeH = (dm.heightPixels * 0.92f).toInt()
         var expanded = false
-        dlg.window?.setLayout(normalW, normalH)
-        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+        dialog.window?.setLayout(normalW, normalH)
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
             expanded = !expanded
-            dlg.window?.setLayout(if (expanded) largeW else normalW, if (expanded) largeH else normalH)
-            (it as? TextView)?.text = if (expanded) "还原" else "放大"
+            if (expanded) {
+                dialog.window?.setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            } else {
+                dialog.window?.setLayout(normalW, normalH)
+            }
+            (it as? TextView)?.text = if (expanded) "还原" else "全屏"
         }
 
-        scope.launch(Dispatchers.IO) {
+        loadJob = scope.launch(Dispatchers.IO) {
             val rows = runCatching {
                 val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
                 val minDate = LocalDate.now().minusDays(3).format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -183,6 +215,8 @@ object DaemonStatusDialog {
                 }
             }.getOrDefault(emptyList())
             withContext(Dispatchers.Main) {
+                // dialog 可能已被 dismiss（用户连点/关闭），不再操作已脱离窗口的 view
+                if (dlg !== dialog || !dialog.isShowing) return@withContext
                 listBox.removeAllViews()
                 if (rows.isEmpty()) {
                     listBox.addView(TextView(ctx).apply {
@@ -193,53 +227,70 @@ object DaemonStatusDialog {
                     })
                     return@withContext
                 }
-                var lastDate = ""
-                rows.forEach { row ->
-                    if (row.selectedDate != lastDate) {
-                        lastDate = row.selectedDate
-                        listBox.addView(TextView(ctx).apply {
-                            text = "日期 $lastDate"
-                            textSize = 12f
-                            setTextColor(0xFF37474F.toInt())
-                            setPadding(0, 10, 0, 2)
-                        })
-                    }
-                    val displayName = if (StockNameResolver.looksLikeCodeName(row.name, row.code)) "" else row.name
-                    val title = if (displayName.isBlank()) row.code.takeLast(6)
-                    else "$displayName  ${row.code.takeLast(6)}"
-                    val tags = mutableListOf<String>()
-                    if (row.waveLevel.isNotBlank()) tags.add("波谷${row.waveLevel}")
-                    if (row.dividendTier.isNotBlank()) tags.add("股息${row.dividendTier}")
-                    if (row.resonance == 1) {
-                        tags.add(if (row.resonanceStrength > 0) "共振×${row.resonanceStrength.toInt()}" else "共振")
-                    }
-                    val meta = buildString {
-                        append(sourceLabel(row.source))
-                        append("  ·  评分 ").append(row.score)
-                        append("  ·  ").append(fmtTime(row.createdAt))
-                        if (tags.isNotEmpty()) append("  ·  ").append(tags.joinToString(" "))
-                    }
-                    val reason = row.reason.trim().replace(Regex("\\s+"), " ")
-                        .let { if (it.length > 90) it.take(90) + "…" else it }
-                    val rowView = TextView(ctx).apply {
-                        text = buildString {
-                            append("• ").append(title).append('\n')
-                            append("   ").append(meta)
-                            if (reason.isNotBlank()) append("\n   理由：").append(reason)
+                // PC 推送 / APK 自选**分开显示**，各自带 pipeline 来源标注
+                val pcRows = rows.filter { isPcPush(it.source) }
+                val apkRows = rows.filter { !isPcPush(it.source) }
+                fun addGroup(title: String, group: List<Row>) {
+                    if (group.isEmpty()) return
+                    listBox.addView(sectionTitle(ctx, "$title（${group.size} 只）"))
+                    var lastDate = ""
+                    group.forEach { row ->
+                        if (row.selectedDate != lastDate) {
+                            lastDate = row.selectedDate
+                            listBox.addView(TextView(ctx).apply {
+                                text = "  ── 日期 $lastDate"
+                                textSize = 11f
+                                setTextColor(0xFF607D8B.toInt())
+                                setPadding(0, 8, 0, 2)
+                            })
                         }
-                        textSize = 12f
-                        setTextColor(0xFF0D47A1.toInt())
-                        setPadding(12, 8, 12, 8)
-                        isClickable = true
-                        setOnClickListener {
-                            dlg.dismiss()
-                            onOpenStock(row.code, row.name)
-                        }
+                        addRow(ctx, listBox, row, onOpenStock)
                     }
-                    listBox.addView(rowView, LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 }
+                addGroup("🖥 PC 推送结果", pcRows)
+                addGroup("📱 APK 自选结果", apkRows)
             }
         }
+    }
+
+    /** 单只候选行：meta 带 pipeline 来源标注；点击进详情但**保留弹窗**（返回即回到状态页）。 */
+    private fun addRow(
+        ctx: Context, listBox: LinearLayout, row: Row,
+        onOpenStock: (String, String) -> Unit
+    ) {
+        val displayName = if (StockNameResolver.looksLikeCodeName(row.name, row.code)) "" else row.name
+        val title = if (displayName.isBlank()) row.code.takeLast(6)
+        else "$displayName  ${row.code.takeLast(6)}"
+        val tags = mutableListOf<String>()
+        if (row.waveLevel.isNotBlank()) tags.add("波谷${row.waveLevel}")
+        if (row.dividendTier.isNotBlank()) tags.add("股息${row.dividendTier}")
+        if (row.resonance == 1) {
+            tags.add(if (row.resonanceStrength > 0) "共振×${row.resonanceStrength.toInt()}" else "共振")
+        }
+        val meta = buildString {
+            append(pipelineLabel(row.source))
+            append("  ·  评分 ").append(row.score)
+            append("  ·  ").append(fmtTime(row.createdAt))
+            if (tags.isNotEmpty()) append("  ·  ").append(tags.joinToString(" "))
+        }
+        val reason = row.reason.trim().replace(Regex("\\s+"), " ")
+            .let { if (it.length > 90) it.take(90) + "…" else it }
+        val rowView = TextView(ctx).apply {
+            text = buildString {
+                append("• ").append(title).append('\n')
+                append("   ").append(meta)
+                if (reason.isNotBlank()) append("\n   理由：").append(reason)
+            }
+            textSize = 12f
+            setTextColor(0xFF0D47A1.toInt())
+            setPadding(12, 8, 12, 8)
+            isClickable = true
+            setOnClickListener {
+                // 不再 dismiss —— 点股票进详情，按返回后弹窗仍在
+                onOpenStock(row.code, row.name)
+            }
+        }
+        listBox.addView(rowView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 }

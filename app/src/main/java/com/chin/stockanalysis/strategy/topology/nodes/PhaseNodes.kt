@@ -3,6 +3,7 @@ package com.chin.stockanalysis.strategy.topology.nodes
 import android.util.Log
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import com.chin.stockanalysis.strategy.backtest.MathIndicators
 import com.chin.stockanalysis.strategy.gsp.SectorResonanceEngine
 import com.chin.stockanalysis.strategy.topology.core.BaseNode
 import com.chin.stockanalysis.strategy.topology.core.NodeType
@@ -859,7 +860,22 @@ class PhaseScoreNode(
         val byPct = if (stage != "c1" && scorePct > 0 && scorePct < 1 && scored.size >= 5)
             scored.take(maxOf(1, (scored.size * scorePct).toInt())) else scored
         val filtered = if (stage != "c1" && minScore > 0) byPct.filter { it.second >= minScore } else byPct
-        val kept = if (stage == "c1" && maxOut > 0) filtered.take(maxOut) else filtered
+        var kept = if (stage == "c1" && maxOut > 0) filtered.take(maxOut) else filtered
+        // 2026-12-17：MACD 绿区过滤 —— 仅中线/长线四相链（period ∈ mid/long）。
+        // 短线(period=short)与做T完全不触发，原样透传。回测 §194：20日绿区 PF 0.97
+        // 负期望 vs 红区 1.37；5日几乎无差，故不碰短线。与 PC phase_core.phase_score 镜像。
+        if (stage != "c1" && (period == "mid" || period == "long") && kept.isNotEmpty()) {
+            try {
+                val greenKept = kept.filter { (code, _) ->
+                    val snaps = readSnaps(context, code.takeLast(6), 80)
+                    if (snaps.size < 35) return@filter false   // 无日线保守剔除
+                    val closes = snaps.map { it.close }
+                    MathIndicators.macd(closes, 12, 26, 9).third >= 0.0
+                }
+                Log.i("PhaseNodes", "MACD绿区过滤[$period]: ${kept.size}→${greenKept.size}")
+                kept = greenKept
+            } catch (_: Exception) {}
+        }
 
         val rows = JSONArray()
         for ((code, sc) in kept) {

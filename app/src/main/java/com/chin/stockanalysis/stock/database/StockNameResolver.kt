@@ -144,7 +144,13 @@ object StockNameResolver {
         codes: List<String>
     ): Map<String, String> {
         val result = mutableMapOf<String, String>()
-        val client = okhttp3.OkHttpClient()
+        // 2026-12-17：守护状态弹窗反复打开时，多个无超时的新浪请求会占满 IO 调度器 →
+        // 主线程回填排队 → 看起来"死屏"。给 client 加连接/读取/整体超时。
+        val client = okhttp3.OkHttpClient.Builder()
+            .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
         val db = StockDatabase.getInstance(context)
 
         for (batch in codes.chunked(60)) {
