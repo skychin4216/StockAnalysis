@@ -54,6 +54,59 @@ OUT_DEFAULT = os.path.join(ROOT, "data", "intraday_qmt")
 
 PERIOD_MAP = {1: "1m", 5: "5m", 15: "15m", 30: "30m", 60: "60m"}
 
+# 2026-12-16：文件桥模式（不依赖 xtquant 服务）。
+# 背景：极简版未启用 xtquantservice → xtdata.connect() 失败 → 报「无法连接xtquant服务」。
+# 但 QMT 内置策略（WBO）已经在导出分钟线：data/qmt_bridge/minute_export.json
+#   {"ts":..., "bars": {"000034.SZ": [{"t":"20261216093100","o":..,"h":..,"l":..,"c":..,"v":..}, ...]}}
+# 本模式直接读它，输出与 baostock/tdx 同构的 data/intraday_qmt/{secid}_{period}.json。
+BRIDGE_MINUTE = os.path.join(ROOT, "data", "qmt_bridge", "minute_export.json")
+
+
+def _bridge_bars():
+    """读 QMT 策略导出的分钟线 → {secid: [bar...]}（bar 用 t/o/h/l/c/v）。"""
+    import json as _json
+    try:
+        with open(BRIDGE_MINUTE, "r", encoding="utf-8") as f:
+            doc = _json.load(f)
+    except Exception as e:  # noqa: BLE001
+        print("❌ 读不到桥接分钟线 %s: %s" % (BRIDGE_MINUTE, str(e)[:120]))
+        print("   提示：需 QMT「模型交易」运行 WBO 策略（它每 60s 导出一次）。")
+        return {}, None
+    bars = doc.get("bars") or {}
+    return bars, doc.get("ts")
+
+
+def _bridge_aggregate(rows, period_min):
+    """把 1 分钟 bar 聚合成 period_min 分钟 bar（不复权、不补空）。"""
+    if period_min <= 1:
+        return list(rows)
+    buckets = {}
+    for r in rows:
+        t = str(r.get("t") or "")
+        if len(t) < 12:
+            continue
+        # YYYYMMDDHHMM → 按 period 对齐到桶起点
+        hh = int(t[8:10])
+        mm = int(t[10:12])
+        slot = (hh * 60 + mm) // period_min * period_min
+        key = "%s%02d%02d" % (t[:8], slot // 60, slot % 60)
+        b = buckets.setdefault(key, {"t": key, "o": r.get("o"), "h": r.get("h"),
+                                     "l": r.get("l"), "c": r.get("c"), "v": 0.0})
+        o, h, l, c = r.get("o"), r.get("h"), r.get("l"), r.get("c")
+        if c is not None:
+            b["c"] = c
+        if o is not None and b.get("o") is None:
+            b["o"] = o
+        if h is not None:
+            b["h"] = h if b.get("h") is None else max(b["h"], h)
+        if l is not None:
+            b["l"] = l if b.get("l") is None else min(b["l"], l)
+        try:
+            b["v"] = float(b.get("v") or 0) + float(r.get("v") or 0)
+        except Exception:  # noqa: BLE001
+            pass
+    return [buckets[k] for k in sorted(buckets)]
+
 
 def to_qmt(secid):
     """sh600000 → 600000.SH（QMT 格式）。"""
@@ -83,6 +136,49 @@ def load_pool(limit=0):
     return codes[:limit] if limit else codes
 
 
+def _main_bridge(a):
+    """文件桥模式：读 minute_export.json → data/intraday_qmt/{secid}_{period}.json。"""
+    import json as _json
+    bars, ts = _bridge_bars()
+    if not bars:
+        return 1
+    print("文件桥分钟线：%d 只，导出时间 %s" % (len(bars), ts))
+    want = set()
+    if a.codes:
+        want = {to_our(x.strip()) for x in a.codes.split(",") if x.strip()}
+    elif a.codes_file and os.path.isfile(a.codes_file):
+        raw = open(a.codes_file, encoding="utf-8").read().replace("\n", ",")
+        want = {to_our(x.strip()) for x in raw.split(",") if x.strip()}
+    elif a.from_store:
+        pool = load_pool(a.limit)
+        want = {to_our(to_qmt(c)) for c in pool}
+    if not want:
+        want = {to_our(k) for k in bars}
+
+    os.makedirs(a.out, exist_ok=True)
+    n = 0
+    for xt, rows in bars.items():
+        secid = to_our(xt)
+        if want and secid not in want:
+            continue
+        agg = _bridge_aggregate(rows, a.period)
+        if not agg:
+            continue
+        out = {"symbol": secid, "period": a.period,
+               "bars": [{"day": str(b.get("t") or "")[:8], "d": str(b.get("t") or ""),
+                         "open": b.get("o"), "high": b.get("h"), "low": b.get("l"),
+                         "close": b.get("c"), "vol": b.get("v")} for b in agg],
+               "source": "qmt_bridge:minute_export.json"}
+        path = os.path.join(a.out, "%s_%d.json" % (secid, a.period))
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            _json.dump(out, f, ensure_ascii=False)
+        os.replace(tmp, path)
+        n += 1
+    print("✅ 写出 %d 只 → %s（period=%s 分钟）" % (n, a.out, a.period))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="QMT(xtquant) 分钟线导入（备用通道）")
     ap.add_argument("--codes", default="", help="逗号分隔 6 位代码或 sh600000 格式")
@@ -95,7 +191,13 @@ def main():
     ap.add_argument("--out", default=OUT_DEFAULT)
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--stat", action="store_true", help="探针一只，看能否连通与覆盖区间")
+    ap.add_argument("--bridge", action="store_true",
+                    help="文件桥模式：读 QMT 策略导出的 minute_export.json（不连 xtquant 服务）")
     a = ap.parse_args()
+
+    # 2026-12-16：文件桥模式优先（xtquant 服务不可用时的唯一可用通道）
+    if a.bridge:
+        return _main_bridge(a)
 
     try:
         from xtquant import xtdata  # noqa: PLC0415

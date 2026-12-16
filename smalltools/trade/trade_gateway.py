@@ -310,8 +310,25 @@ class QmtGateway(TradeGateway):
         self.account_id = account_id or os.environ.get("QMT_ACCOUNT") or ""
         self._trader = None
         self._acc = None
+        # 2026-12-16：直连不可用时的文件桥回落标记
+        self._bridged = False
+        self._bridge_reason = ""
 
     def connect(self):
+        # 2026-12-16：接入 QMT 通道单一事实源（core/broker_api/qmt_channels）。
+        # 直连不可用时**不再抛错**，自动改走文件桥（orders.json），
+        # 由 QMT 内置策略统一 passorder —— 这是本机唯一实际可用的执行通道
+        # （xttrader 需 xtquantservice，极简版未启用 → connect() 返回 -1）。
+        try:
+            from core.broker_api.qmt_channels import qmt_channels
+            _ch = qmt_channels()
+        except Exception:  # noqa: BLE001
+            _ch = {"trade_ok": True, "preferred": "direct", "reason": "通道模块不可用，按直连尝试"}
+        if not _ch.get("trade_ok") and _ch.get("preferred") == "bridge":
+            self._bridged = True
+            self._bridge_reason = _ch.get("reason") or ""
+            return True
+
         from xtquant.xttrader import XtQuantTrader          # noqa: PLC0415
         from xtquant.xttype import StockAccount             # noqa: PLC0415
         sid = int(time.time())
@@ -334,9 +351,12 @@ class QmtGateway(TradeGateway):
         return True
 
     def _do_place(self, order):
-        from xtquant import xtconstant                       # noqa: PLC0415
         if self._trader is None:
             self.connect()
+        if getattr(self, "_bridged", False):
+            # 2026-12-16：直连不可用 → 走文件桥（QMT 内置策略统一 passorder）
+            return self._bridge_place(order)
+        from xtquant import xtconstant                       # noqa: PLC0415
         # 2026-11-11：统一走证券类型单一事实源（支持裸码 / ETF / 可转债 / 北交所）
         try:
             import sys as _sys
@@ -365,6 +385,8 @@ class QmtGateway(TradeGateway):
     def _do_query_positions(self):
         if self._trader is None:
             self.connect()
+        if getattr(self, "_bridged", False):
+            return self._bridge_positions()
         # 2026-11-19 边界转换：xtquant 返回 QMT 格式(600000.SH)，而本模块 Order.symbol
         # 约定内部格式(sh600000)。旧版直接把 p.stock_code 塞进 symbol，导致下游
         # （做T/风控/kline_store 查询）按 sh600000 取不到数据。统一走 instrument 单一事实源。
@@ -399,11 +421,71 @@ class QmtGateway(TradeGateway):
     def _do_query_account(self):
         if self._trader is None:
             self.connect()
+        if getattr(self, "_bridged", False):
+            # 文件桥拿不到资金口径（QMT 策略未导出）→ 用持仓市值汇总，不猜现金
+            mv = 0.0
+            try:
+                for p in self._bridge_positions():
+                    mv += float(p.get("market_value") or 0)
+            except Exception:  # noqa: BLE001
+                mv = 0.0
+            return {"total_value": mv, "cash": 0.0, "market_value": mv,
+                    "drawdown": 0.0, "source": "bridge",
+                    "note": "文件桥模式无资金口径，cash 不可得（不猜）"}
         a = self._trader.query_stock_asset(self._acc)
         return {"total_value": getattr(a, "total_asset", 0.0),
                 "cash": getattr(a, "cash", 0.0),
                 "market_value": getattr(a, "market_value", 0.0),
                 "drawdown": 0.0}
+
+
+    # ---------------------------------------------------------- 文件桥回落实现
+    # 2026-12-16：xttrader 直连不可用（xtquantservice 未启用）时的唯一可用通道。
+    # 写单 → data/qmt_bridge/orders.json（QMT 内置策略 passorder）
+    # 读持仓 → data/qmt_bridge/positions_export.json（QMT 策略导出）
+
+    def _bridge_place(self, order):
+        try:
+            from live import qmt_bridge_order as _QBO
+        except Exception:  # noqa: BLE001
+            from smalltools.live import qmt_bridge_order as _QBO
+        code6 = str(order.symbol)[-6:]
+        o = _QBO.build_order(code6, "", order.side, order.qty, order.price,
+                              reason=order.reason or "trade_gateway")
+        if not o:
+            return {"ok": False, "error": "构造桥接订单失败（代码/数量/价格非法）"}
+        res = _QBO.submit_sell_orders([o], reason=order.reason or "trade_gateway")
+        ok = bool(res.get("ok"))
+        return {"ok": ok, "route": res.get("route"), "order_id": o.get("id"),
+                "reasons": res.get("reasons"), "submitted": res.get("submitted")}
+
+    def _bridge_positions(self):
+        import json as _json
+        path = os.path.join(ROOT, "data", "qmt_bridge", "positions_export.json")
+        out = []
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                doc = _json.load(f)
+        except Exception:  # noqa: BLE001
+            return out
+        try:
+            from core.trading.instrument import to_secid
+        except Exception:  # noqa: BLE001
+            def to_secid(code):
+                c = str(code or "")
+                if "." in c:
+                    num, mkt = c.split(".", 1)
+                    return mkt.lower() + num
+                return c
+        for p in (doc.get("positions") or []):
+            secid = to_secid(p.get("code") or "")
+            qty = int(p.get("qty") or 0)
+            avg = float(p.get("avg") or 0)
+            out.append({"symbol": secid, "secid": secid, "xt": p.get("code") or "",
+                        "qty": qty, "available": int(p.get("can_use") or qty),
+                        "avg_cost": avg, "market_value": qty * avg,
+                        "pnl_pct": 0.0, "source": "bridge"})
+        return out
 
 
 GATEWAYS = {"paper": PaperGateway, "qmt": QmtGateway}

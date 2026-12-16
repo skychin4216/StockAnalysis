@@ -520,10 +520,16 @@ def start_one(d, force=False):
                         _env["PYTHONPATH"] = os.pathsep.join(_keep)
                     else:
                         _env.pop("PYTHONPATH", None)
+                # 2026-12-16：必须**脱离会话**（DETACHED_PROCESS）。
+                # 原来只有 CREATE_NEW_PROCESS_GROUP（新建进程组），父会话结束时
+                # 进程仍会被连带回收 → 实测 21:28 起的 7 个守护在 21:47 全部消失，
+                # 收盘后 qmt_heartbeat/watchdog 也一起没了（它们本该活到次日 08:00）。
+                # DETACHED_PROCESS 让守护不依赖启动它的终端会话，独立存活。
+                _flags = 0
+                if os.name == "nt":
+                    _flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
                 p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                                     env=_env,
-                                     creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP
-                                                    if os.name == "nt" else 0))
+                                     env=_env, creationflags=_flags)
             with open(_pid_file(tag), "w", encoding="utf-8") as f:
                 f.write(str(p.pid))
             # 记录启动时间 → status 用它做「代码比进程新吗」的粗判（覆盖所有守护，

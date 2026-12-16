@@ -989,10 +989,11 @@ TERMINAL_COMMANDS = [
      "funcs": [("请求单票", ["sh600103"], "下发单票 K 线请求"),
                ("--list", ["--list"], "列出待处理请求"),
                ("--clear", ["--clear"], "清空残留请求")]},
-    {"group": "QMT 数据同步", "label": "外部 xtquant 导入 qmt_import", "script": "qmt/qmt_import.py",
-     "desc": "⚠ 需 miniqmt 服务（当前极简版未开，运行会报无法连接 xtquant 服务）。"
-             "仅当券商开权限并启动 XtMiniQmt.exe 后可用；平时改走内置策略桥接或 DAT。",
-     "funcs": [("--stat", ["--stat"], "连通性探针"),
+    {"group": "QMT 数据同步", "label": "QMT 分钟线导入 qmt_import（文件桥）", "script": "qmt/qmt_import.py",
+     "desc": "2026-12-16：默认走**文件桥**（读 QMT 策略导出的 minute_export.json），"
+             "不需要 xtquant 服务；xtdata 直连仅在券商开了 xtquantservice 时才可用。",
+     "funcs": [("--bridge", ["--bridge", "--period", "5"], "文件桥导入 5 分钟线（推荐）"),
+               ("--bridge", ["--bridge", "--period", "1"], "文件桥导入 1 分钟线"),
                ("--from-store", ["--from-store", "--limit", "5"], "从本地库取 5 只试导"),
                ("--codes", ["--codes", "sh600895", "--period", "1d",
                             "--start", "20260101", "--end", "20261206"], "指定票/周期/区间")]},
