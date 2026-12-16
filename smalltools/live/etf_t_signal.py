@@ -131,11 +131,15 @@ def run(push=False, exec_orders=False):
     if push and sigs:
         try:
             from push import push_channel
-            push_channel.send('\n'.join(
-                'ETF %s %s %s ← %s' % (s['side'], s['name'], s['code'], s['why']) for s in sigs),
-                title='ETF 做T信号')
-        except Exception:  # noqa: BLE001
-            pass
+            # 2026-12-16 修：push_channel 无 send()，统一入口是 push(title, content, cfg)
+            push_channel.push('ETF 做T信号',
+                              '\n'.join(
+                                  'ETF %s %s %s ← %s' % (s['side'], s['name'], s['code'], s['why'])
+                                  for s in sigs),
+                              push_channel.load_notify_cfg(),
+                              kind="signal")
+        except Exception as e:  # noqa: BLE001
+            print('推送失败:', str(e)[:100])
     return sigs
 
 

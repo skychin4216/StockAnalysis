@@ -154,6 +154,11 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
 2. **再推 origin（镜像，排除 core）**：因为一个 commit 里混着 core 变更，不能直接 `git push origin dev`
    （pre-push hook 会拦）。用 `sync-origin` 分支构造「dev 全量代码 + origin/dev 的 core」：
    ```bash
+   # ⚠ 2026-12-16 实测事故：下面第 2/3 步会**换掉工作区文件版本**，
+   #   运行中的守护每轮动态 `from live import short_t_exit` / `from push import push_channel`
+   #   → 撞上文件被换写就 ImportError **直接退出守护进程**（实测一次 sync 打死
+   #   holdings_flow / responder / watchdog 三个守护，表现为「心跳陈旧 + pid 还在」）。
+   #   ⇒ 同步前必须先停守护，同步后再拉起（见下方步骤 0 与 4）。
    git stash push -u -m "sync-origin: $(date +%H%M%S)"   # 隔离运行时数据改动
    git checkout -B sync-origin origin/dev
    git checkout dev -- .                    # 用 dev 覆盖全部文件
@@ -164,6 +169,8 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
    git checkout -f dev                      # 切回（core 常有 CRLF 假冲突，用 -f）
    # 本次新建的 stash 若为纯 CRLF（增=删）可 drop；历史 stash 不要动
    ```
+   **步骤 0（同步前）**：`python smalltools/daemon/daemon_ctl.py stop all`
+   **步骤 4（同步后）**：`python smalltools/daemon/daemon_ctl.py start all`（并 `status` 确认 7 个全 running）
    GitHub 保护分支可能提示 `Bypassed rule violations`，实际推送成功。
    `core/` 的 CRLF 假冲突（`.gitattributes` 固定 `eol=crlf`）用 `git reset HEAD -- core/` 从暂存区移除。
 

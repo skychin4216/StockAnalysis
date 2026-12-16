@@ -1553,6 +1553,16 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] APK构建 tab 加载失败(不影响其它页): {_e}")
 
+        # 2026-12-16 用户口径：「🧰 工具」分组 + 通用命令表页。
+        #   组件宿主无关（只认命令表格式），命令清单来自内置 + 仓库/外部 JSON，
+        #   别的 exe 可挂自己的命令表进来 → 将来主 UI 包含多个 exe 时原样复用。
+        try:
+            from ui.gui.tools_tab import ToolsTab
+            self.tools_tab = LazyTab(lambda: ToolsTab(), "工具命令表")
+            right_panel.addTab(self.tools_tab, "工具命令表")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 工具命令表 tab 加载失败(不影响其它页): {_e}")
+
         # ══ 2026-10-26：按 APK 的 5 一级导航（对话/远程/股票/量化选股/我的）重排标签页 ══
         # 只重排容器，不改页面实现；找不到归属的页面收进「我的 → 未归类」，不丢功能。
         try:

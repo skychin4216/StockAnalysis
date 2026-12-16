@@ -140,10 +140,15 @@ TREE = [
     # 「回测结果」「持仓评估」两个独立页已取消：
     #   回测结果 → 老策略引擎回测完成后弹窗（工作台/回测与拟合已覆盖回测）
     #   持仓评估 → 并入「合并持仓 → 评估」
+    # 2026-12-16 用户口径：新增一级分组「🧰 工具」——通用命令表 + APK 编译安装。
+    #   组件宿主无关（ui.gui.tools_tab 只认命令表格式），命令清单可外置/外部注册，
+    #   将来「主 UI 包含多个 exe」时本页原样搬走、命令表文件跟着走。
+    ("🧰 工具", [
+        ("命令表", "工具命令表"),
+        ("APK构建", "APK构建"),
+    ]),
     ("我的", [
         ("设置", "设置"),
-        # 2026-12-15：exe 专属工具（APK 无对应页）——编译/安装 APK。
-        ("APK构建", "APK构建"),
     ]),
 ]
 
@@ -284,6 +289,11 @@ def _install_debug(panel, port):
                 elif cmd == 'list':
                     out = json.dumps([panel.tabText(i) for i in range(panel.count())],
                                      ensure_ascii=False)
+                elif cmd.startswith('cmd '):
+                    # cmd <命令表名称>：进程内执行「工具命令表」的一条命令并回输出
+                    # 2026-12-16：exe UI 验证用（比 UIA 点按钮快 100 倍，且不依赖桌面）。
+                    name = cmd[4:].strip()
+                    out = json.dumps(_run_tool_command(name), ensure_ascii=False)
                 elif cmd.startswith('walk '):
                     # walk <一级>: 逐个子页切一遍并计时（懒加载构造耗时）
                     top = cmd[5:].strip()
@@ -310,6 +320,36 @@ def _install_debug(panel, port):
     t.timeout.connect(_poll)
     t.start(50)
     _DEBUG_KEEP.append(t)
+
+
+def _run_tool_command(name, timeout=120):
+    """在进程内跑「工具命令表」的一条命令，返回 {ok, rc, out}（调试通道用）。"""
+    try:
+        from ui.gui import tool_commands as tc
+    except Exception as e:                                   # noqa: BLE001
+        return {"ok": False, "err": "tool_commands 不可用: %s" % e}
+    cmds, _srcs = tc.load_commands()
+    hit = None
+    for c in cmds:
+        if str(c.get("name", "")).strip() == name:
+            hit = c
+            break
+    if hit is None:
+        return {"ok": False, "err": "命令表里没有「%s」" % name}
+    ph = tc.placeholders()
+    argv = tc.build_argv(hit, ph)
+    cwd = tc.expand(str(hit.get("cwd") or ""), ph)
+    if cwd and not os.path.isdir(cwd):
+        cwd = ph.get("{repo}") or ""
+    import subprocess
+    try:
+        p = subprocess.run(argv, cwd=cwd or None, capture_output=True, timeout=timeout,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
+    except Exception as e:                                   # noqa: BLE001
+        return {"ok": False, "err": str(e)[:200], "argv": argv, "cwd": cwd}
+    body = (p.stdout or b"").decode("utf-8", "replace") + (p.stderr or b"").decode("utf-8", "replace")
+    return {"ok": p.returncode == 0, "rc": p.returncode, "argv": argv, "cwd": cwd,
+            "out": body[-2000:]}
 
 
 def goto_deep(root: QTabWidget, keyword: str) -> bool:
