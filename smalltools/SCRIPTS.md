@@ -2077,3 +2077,22 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
      且 `data/qmt_bridge` 目录不存在 → `[Errno 2] No such file or directory`。
      修：`ROOT` 优先 `STOCKANALYSIS_ROOT`（与 `core/qmt/WBO.py::_bridge_dir` 同口径）+ `os.makedirs(BRIDGE)` 兜底。
      同时 exe 状态栏「已生成 830 只全历史请求」写死旧票数 → 改为读请求文件实际 `n`。
+
+## 2026-12-16 QMT 挂单/撤单端到端实测 + P5 守护臂落地
+
+- **`python smalltools/live/qmt_bridge_order.py`**（PC → QMT 文件桥接下单/撤单/查询）：
+  | 参数 | 作用 |
+  |---|---|
+  | （默认） | 提交卖单（`submit_sell_orders`）到 `data/qmt_bridge/orders.json`，QMT 策略下一轮 passorder |
+  | `--pending` / `--retry` | 看待补单 / 重投待补单（闸未开或写盘失败时卖单不许丢） |
+  | `--status` | 查订单现状：总数 / 未消费数 / meta(live+token) / sim；每行附 `remark`（QMT 撤单认的 user_order_id） |
+  | `--cancel-status` | 查撤单请求处理状态（`pending` = 未被 QMT 消费数） |
+  | `--fills N` | 查最近 N 条 `fills.json` 回写（`SENT`/`DEAL`/`CANCELLED`/`BLOCKED`…） |
+  | `--cancel 订单ID` | 按**订单 id** 撤单（自动换算 remark，内部走 `submit_cancel_by_order_id`） |
+- **`python smalltools/live/short_t_exit.py`**：短T出场决策 + 执行。2026-12-16 增 P5 龙头守护臂
+  （`HOLD_STOP_GUARD=-0.09` / `HOLD_TARGET_GUARD=15`），由 `T_EXIT_HOLD_GUARD` 控制：
+  `report`（默认，只标注不改动作）/ `on`（真正应用）。手册 §193.6。
+- **实测结论（手册 §193.6.2）**：挂单端到端通（QMT 日志 `SUBMIT ret=0` + `fills.json` 回写 `SENT`）；
+  撤单断在 **QMT 架构层**——内置策略无撤单 API（dll 公式指令表无撤单指令）、
+  `init()` 未开 `set_auto_trade_callback` → `ORDER_ID_MAP` 恒空 → `mapped=0` → 必超时。
+  PC 侧已修 remark 换算；QMT 侧已改（明文已部署，待客户端重跑生效）。

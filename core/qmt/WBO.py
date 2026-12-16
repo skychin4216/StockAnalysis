@@ -1,6 +1,10 @@
 # coding:utf-8
 # ===== WBO 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
-# 版本    : v20261214a（2026-12-14：主板判据统一到「排除法+裸码归一化」，补 ETF/LOF 排除；
+# 版本    : v20261216a（2026-12-16：修撤单三处根因——init 开启 set_auto_trade_callback(True)
+#           （此前 order/deal 回报永不触发 → ORDER_ID_MAP 恒空 → 撤单必超时）；
+#           新增 _refresh_order_id_map() 用 get_trade_detail_data(...,'order') 兜底查委托建映射；
+#           cancel 不存在时如实落 CANCEL_UNSUPPORTED（内置策略无撤单 API，不再伪装超时）。
+#           上版 v20261214a（2026-12-14：主板判据统一到「排除法+裸码归一化」，补 ETF/LOF 排除；
 #           行为与 v20261213b 等价但口径更严，详见 smalltools/qmt/verify_board_consistency.py）
 # 规模    : 1586 行 / 24 个顶层函数
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
@@ -701,10 +705,20 @@ def _export_tick(ContextInfo):
 def init(ContextInfo):
     # 版本横幅：日志里没有这一行 = QMT 里跑的还是旧代码。
     # 处理：QMT 模型编辑器 Ctrl+A 粘贴最新 core/qmt/WBO.py → 重新编译 → 在「模型交易」运行。
-    print('[StockAnalysis][WBO_BUILD] v20261214a | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出')
+    print('[StockAnalysis][WBO_BUILD] v20261216a | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出 + 自动回报/撤单映射修复')
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
+    # 2026-12-16 修复：开启**自动交易回报**。
+    # 之前只 set_account，从没开回报开关 → QMT 不推送 order/deal 回报 →
+    # order_callback / deal_callback 永远不触发 → ORDER_ID_MAP 恒空
+    # → 撤单永远 mapped=0（2026-12-14 日志实证）→ 20 次重试后 CANCEL_TIMEOUT。
+    # set_auto_trade_callback 只开**回报**，不放开任何下单安全闸。
+    try:
+        ContextInfo.set_auto_trade_callback(True)
+        print('[StockAnalysis][自动回报] 已开启 set_auto_trade_callback(True)')
+    except Exception as _e:
+        print('[StockAnalysis][自动回报] 开启失败（撤单映射将走委托查询兜底）: %s' % str(_e)[:100])
     ContextInfo.bridge_dir = _bridge_dir()
     ContextInfo.processed = set()      # WBO
     ContextInfo.token = ''
@@ -752,6 +766,40 @@ def _mark_consumed(ContextInfo, path, doc, keys):
         _log('MARK_CONSUMED', n=n_mark)
 
 
+def _refresh_order_id_map(ContextInfo):
+    """2026-12-16：用 QMT 委托查询补 remark -> order_id 映射。
+
+    背景：ORDER_ID_MAP 只在 order_callback 里被填，而 order_callback 需要
+    set_auto_trade_callback(True) 才有回报（此前从未开启 → 映射恒空 → 撤单超时）。
+    这里再加一层兜底：直接问 QMT 当前委托（get_trade_detail_data(...,'order')），
+    按 remark 反查 order_id，回报被清缓存时也能映射上。
+
+    只读查询，不下单、不撤单、不放宽任何闸门。
+    """
+    if ORDER_ID_MAP:
+        return
+    _fn = globals().get('get_trade_detail_data')
+    if _fn is None:
+        return
+    try:
+        rows = _fn(ACCOUNT_ID, 'stock', 'order') or []
+    except Exception as e:
+        _log('CANCEL_MAP_FAIL', err=str(e)[:80])
+        return
+    n = 0
+    for d in rows:
+        try:
+            remark = getattr(d, 'm_strRemark', '') or ''
+            oid = (getattr(d, 'm_strOrderSysID', '') or '') or (getattr(d, 'm_strOrderID', '') or '')
+            if remark and oid and remark not in ORDER_ID_MAP:
+                ORDER_ID_MAP[remark] = oid
+                n += 1
+        except Exception:
+            continue
+    if n:
+        _log('CANCEL_MAP', added=n, total=len(ORDER_ID_MAP))
+
+
 def process_cancels(ContextInfo):
     """WBO PC WBO2026-11-20WBO cancel_orders.jsonWBO remark WBO ORDER_ID_MAP -> WBO order_id 
     WBO MAX_CANCEL_RETRY WBO CANCEL_FAILED WBO
@@ -766,6 +814,9 @@ def process_cancels(ContextInfo):
     pending = [c for c in cancels if not c.get('consumed')]
     if not pending:
         return
+    # 2026-12-16：ORDER_ID_MAP 为空时用 QMT 委托查询兜底建映射
+    # （order_callback 没触发 / 回报被清缓存时仍能拿到 remark→order_id）。
+    _refresh_order_id_map(ContextInfo)
     _log('CANCEL_REQ', n=len(pending), mapped=len(ORDER_ID_MAP))
     changed = False
     for c in pending:
@@ -785,8 +836,22 @@ def process_cancels(ContextInfo):
                           'reason': 'WBO(order_callbackWBO)WBO'})
             c['consumed'] = True
             continue
+        _cancel_fn = globals().get('cancel')
+        if _cancel_fn is None:
+            # 2026-12-16：QMT 内置策略（模型交易）**没有 cancel 函数**
+            # （dll 公式指令表只有 passorder/gettradedetail/setautotradecallback/
+            #   setaccount/getcallbackcache/initcomplete/runbar，无撤单指令）。
+            # 以前这里直接 NameError → 被 except 吞掉写成 CANCEL_FAILED，
+            # 看起来像"撤单失败"，实际是"这条通道根本不存在"。如实上报。
+            _log('CANCEL_UNSUPPORTED', remark=remark, order_id=order_id)
+            _append_fill({'status': 'CANCEL_UNSUPPORTED', 'remark': remark,
+                          'order_id': order_id,
+                          'reason': 'QMT模型交易无撤单API（需xtquantservice/SDK）'})
+            c['consumed'] = True
+            changed = True
+            continue
         try:
-            ret = cancel(order_id, ACCOUNT_ID, ContextInfo)
+            ret = _cancel_fn(order_id, ACCOUNT_ID, ContextInfo)
             _log('CANCEL_RESULT', remark=remark, order_id=order_id, ret=ret)
             if ret != 0:
                 _log('CANCEL_FAIL', remark=remark, ret=ret)
@@ -1598,4 +1663,4 @@ def handlebar(ContextInfo):
     except Exception:
         pass
 
-# ===== END OF WBO v20261214a =====
+# ===== END OF WBO v20261216a =====
