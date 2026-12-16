@@ -171,8 +171,13 @@ def run(push=False):
         if push:
             try:
                 from push import push_channel
-                push_channel.send('\n'.join('⚠ ' + a['msg'] for a in alerts),
-                                  title='持仓冲高回落提醒')
+                # 2026-12-16 修：push_channel 无 send()（重构后统一入口是
+                # push(title, content, cfg)）→ 旧调用恒抛 AttributeError，
+                # 持仓「冲高回落提醒」通道全丢（只在日志里看到「推送失败」）。
+                push_channel.push('持仓冲高回落提醒',
+                                  '\n'.join('⚠ ' + a['msg'] for a in alerts),
+                                  push_channel.load_notify_cfg(),
+                                  kind="signal")
             except Exception as e:  # noqa: BLE001
                 print('推送失败:', str(e)[:100])
     else:
