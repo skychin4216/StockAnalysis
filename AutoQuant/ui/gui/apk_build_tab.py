@@ -90,6 +90,12 @@ class ApkBuildTab(QWidget):
         self.proc.readyReadStandardOutput.connect(self._on_out)
         self.proc.finished.connect(self._on_finished)
         self._busy = False
+        # 2026-12-16：exe 里偶发 rc=5（Windows 错误 5＝子进程被拒创建，常见于
+        # 杀软扫描/受控台瞬间冲突）。这属于**可重试**故障，自动重跑一次再判失败。
+        self._retry_left = 0
+        self._cmd = None
+        self._cwd = None
+        self._label = ""
         self._init_ui()
         QTimer.singleShot(0, self._refresh_info)
 
@@ -140,6 +146,9 @@ class ApkBuildTab(QWidget):
             self.status.setText("⏳ 上一任务还在运行，请稍候")
             return
         self._busy = True
+        self._cmd = cmd
+        self._cwd = cwd
+        self._label = label
         for b in (self.btn_build, self.btn_devices, self.btn_install):
             b.setEnabled(False)
         self.status.setText("⏳ %s 启动中…" % label)
@@ -170,6 +179,17 @@ class ApkBuildTab(QWidget):
 
     def _on_finished(self, code, status):
         self._busy = False
+        # 2026-12-16：rc=5（Windows ERROR_ACCESS_DENIED，子进程被拒创建）是**偶发**故障，
+        # 自动重跑一次再判失败，避免用户白等一轮才发现没编上。
+        if code == 5 and self._retry_left > 0:
+            self._retry_left -= 1
+            self.status.setText("🔁 子进程被环境拦（rc=5），自动重试…")
+            self.status.setStyleSheet("color:#FFD54F;font-size:11px;")
+            self.log.appendPlainText(
+                "\n⚠ 上一次以 exit=5 结束（Windows 拒绝创建子进程，杀软/受控台瞬时冲突），"
+                "自动重试一次…")
+            QTimer.singleShot(2000, self._retry_run)
+            return
         for b in (self.btn_build, self.btn_devices, self.btn_install):
             b.setEnabled(True)
         ok = (code == 0)
@@ -191,6 +211,10 @@ class ApkBuildTab(QWidget):
                 "\n（完整命令：cd %s && gradlew.bat :app:assembleDebug --no-daemon）" % _ROOT)
         self._refresh_info()
 
+    def _retry_run(self):
+        if self._cmd:
+            self._run(self._cmd, cwd=self._cwd, label=self._label)
+
     def build(self):
         if not os.path.isfile(_GRADLEW):
             self.status.setText("❌ 找不到 gradlew.bat：%s" % _GRADLEW)
@@ -200,16 +224,19 @@ class ApkBuildTab(QWidget):
                 "→ 请设环境变量 STOCKANALYSIS_ROOT=<仓库根> 后重启 exe。"
                 % os.path.dirname(_GRADLEW))
             return
+        self._retry_left = 1          # 允许自动重试一次
         # .bat 不能被 QProcess 直接执行 → 走 cmd.exe /c
         # 用相对名 "gradlew.bat" + cwd=_ROOT，避免路径含空格时 cmd 引号处理出错
         self._run(["cmd.exe", "/c", "gradlew.bat", ":app:assembleDebug", "--no-daemon"],
                   cwd=_ROOT, label="编译 APK")
 
     def devices(self):
+        self._retry_left = 0
         self._run([_adb(), "devices"], cwd=_ROOT, label="查设备")
 
     def install(self):
         if not os.path.isfile(_APK):
             self.status.setText("❌ APK 不存在，请先编译")
             return
+        self._retry_left = 0
         self._run([_adb(), "install", "-r", _APK], cwd=_ROOT, label="安装 APK")
