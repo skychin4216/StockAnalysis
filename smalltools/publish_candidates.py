@@ -7535,6 +7535,10 @@ def _monthly_pool_refresh(dry, log):
         log("月度池刷新异常：%s" % e)
         ops_note("monthly_pool_fail", "%s: %s" % (type(e).__name__, e))
         return False
+    # 2026-12-16：刷新失败**不写 flag、不返回 True** —— 否则「本月已刷新」被误标记，
+    # 本月永不再重试（且调用方的退避分支成死代码）。失败交回调用方走统一退避。
+    if not ok:
+        return False
     # 2026-12-16：flag 写入不能杀死守护（原来裸 open 抛错 → publish 崩溃重启循环）。
     try:
         os.makedirs(os.path.dirname(flag), exist_ok=True)
