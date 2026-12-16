@@ -2843,20 +2843,21 @@ def _annotate_streak_hints(sections, asof=None):
         codes = []
         for sec in sections or []:
             for r in (sec.get("rows") or []):
-                c = str(r.get("code") or "").strip()
+                c = str(_row_get(r, "code") or "").strip()
                 if c and c != "—":
                     codes.append(c)
         hm = hints_for(codes, asof)
         for sec in sections or []:
             for r in (sec.get("rows") or []):
-                h = hm.get(str(r.get("code") or ""))
+                h = hm.get(str(_row_get(r, "code") or ""))
                 if not h:
                     continue
-                cells = list(r.get("cells") or [])
-                if cells:
+                cells = list(_row_get(r, "cells") or [])
+                if cells and isinstance(r, dict):
                     cells[-1] = (("%s %s" % (cells[-1], h)) if cells[-1] else h)[:90]
                     r["cells"] = cells
-                r["streak_hint"] = h
+                if isinstance(r, dict):
+                    r["streak_hint"] = h
     except Exception:  # noqa: BLE001
         pass
     return sections
@@ -3030,7 +3031,8 @@ def _annotate_period(img_secs):
                 if user in ("短线", "中线", "超短", "长线"):
                     cells[_I_PERIOD] = "★" + user
                     continue
-                p = r.get("period") or r.get("signal_period") or ""
+                p = (_row_get(r, "period") or _row_get(r, "signal_period") or "") \
+                    if isinstance(r, dict) else ""
                 cells[_I_PERIOD] = label.get(str(p).lower(), "—") if p else "—"
     except Exception as e:  # noqa: BLE001
         ops_note("period_col_fail", "%s: %s" % (type(e).__name__, e))
@@ -3115,7 +3117,9 @@ def _annotate_fundamentals(img_secs):
 
         for s in img_secs:
             for r in (s.get("rows") or []):
-                cells = r.get("cells")
+                # 2026-12-16：rows 可能是 19 列平铺 list（_row_get 兼容），
+                # 直接 r.get("cells") 会抛 'list' object has no attribute 'get'。
+                cells = _row_get(r, "cells")
                 if cells is None or len(cells) != _N_CELLS:
                     continue
                 c6 = str(r.get("code") or "")
@@ -3227,18 +3231,19 @@ def _tag_section(sec, target):
                     _fl = (_json.load(_f) or {}).get("items") or {}
                 _AF_CACHE["items"] = _fl
             for r in sec["rows"]:
-                c = str(r.get("code") or "")
+                c = str(_row_get(r, "code") or "")
                 key = c if c.startswith(("sh", "sz", "bj")) else ("sh" + c if c[:1] in "69" else "sz" + c)
                 hit = _fl.get(key) or _fl.get(c[-6:])
-                if hit and "❗" not in str(r.get("name") or ""):
-                    r["name"] = str(r.get("name") or "") + "❗"
+                _rname = str(_row_get(r, "name") or "")
+                if hit and "❗" not in _rname and isinstance(r, dict):
+                    r["name"] = _rname + "❗"
         except Exception:  # noqa: BLE001
             pass
         try:
             from util import stock_filter as _sf
             kept, drop = [], []
             for r in sec["rows"]:
-                nm = str(r.get("name") or "")
+                nm = str(_row_get(r, "name") or "")
                 # 表行 name 可能带 "√DAG"/emoji 前缀，取前 12 字判断即可
                 if _sf.is_st_name(nm[:12]):
                     drop.append(nm)
@@ -3285,9 +3290,20 @@ def _readable_sec_lines(sec):
 
     rows = sec.get("rows")
     if rows:
+        # 2026-12-16 修 AttributeError: 'list' object has no attribute 'get'
+        # 根因：部分段的 rows 是 **19 列平铺 list**（from_records/from_table 的产物），
+        # 不是 {name,code,cells} dict → r.get() 直接崩，整轮「选股轮异常」→ 该轮不推送。
+        # 统一走 _row_get（已兼容 dict / list 两种行形态）。
+        # list 行按本段 header 展开（19 列口径），dict 行按 _TABLE_HEAD 展开。
+        _lhead = list(sec.get("header") or [])
         for i, r in enumerate(rows, 1):
-            cells = _kv(r.get("cells") or [], _TABLE_HEAD, 2)
-            line = _head_line(i, r.get("name"), r.get("code"))
+            if isinstance(r, dict):
+                cells = _kv(_row_get(r, "cells") or [], _TABLE_HEAD, 2)
+            else:
+                _lst = list(r or [])
+                _lh = _lhead or []
+                cells = _kv(_lst[2:], _lh, 2) if len(_lst) > 2 else []
+            line = _head_line(i, _row_get(r, "name"), _row_get(r, "code"))
             out.append(line + ("  ｜ " + " ｜ ".join(cells) if cells else ""))
         return out
 

@@ -161,6 +161,14 @@ LOG_CN = {
 }
 
 
+def _fsize(path):
+    """文件字节数（失败返回 -1，不抛）。2026-12-16 用于导出日志写明落盘大小。"""
+    try:
+        return os.path.getsize(path)
+    except Exception:
+        return -1
+
+
 def _log(action, **kw):
     """统一日志：[StockAnalysis][TAG] [中文说明] k=v ..."""
     try:
@@ -523,7 +531,8 @@ def _export_market_data(ContextInfo):
                 with open(_tmp, "w", encoding="utf-8") as _f:
                     json.dump({"ts": now, "bars": _all}, _f, ensure_ascii=False)
                 os.replace(_tmp, _kp)
-                _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=getattr(ContextInfo, "_kline_cursor", 0))
+                _log("KLINE_EXPORT", batch=len(_kl), total=len(_all), cursor=getattr(ContextInfo, "_kline_cursor", 0),
+                     path=_kp, bytes=_fsize(_kp))
                 # mark requested codes done
                 if _req_codes and _kl:
                     try:
@@ -610,15 +619,18 @@ def _export_auction(ContextInfo):
                             'vol_ratio': 'proxy', 'bid_ask': True,
                             'big_net': False, 'cancel_rate': False,
                             'tail_jump': False, 'backtest': False}}
+    path = os.path.join(_bridge_dir(), 'auction_snapshot.json')
     try:
-        path = os.path.join(_bridge_dir(), 'auction_snapshot.json')
         tmp = path + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False)
         os.replace(tmp, path)
-        _log('AUCTION_EXPORT', n=len(ticks), session=doc['session'])
+        # 2026-12-16 用户口径：导出类日志必须写明**详细保存到哪里**（绝对路径 + 字节数），
+        # 否则只在 QMT 日志窗口看到 n=499 根本不知道文件落在哪。
+        _log('AUCTION_EXPORT', n=len(ticks), session=doc['session'],
+             path=path, bytes=_fsize(path))
     except Exception as e:
-        _log('AUCTION_EXPORT_FAIL', err=str(e)[:100])
+        _log('AUCTION_EXPORT_FAIL', err=str(e)[:100], path=path)
 
 
 def _export_tick(ContextInfo):
@@ -680,7 +692,8 @@ def _export_tick(ContextInfo):
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(doc, f, ensure_ascii=False)
         os.replace(tmp, path)
-        _log('TICK_EXPORT', n=len(ticks), ms=doc['elapsed_ms'])
+        _log('TICK_EXPORT', n=len(ticks), ms=doc['elapsed_ms'],
+             path=path, bytes=_fsize(path))
     except Exception as e:
         _log('TICK_EXPORT_FAIL', err=str(e)[:100])
 
@@ -913,7 +926,8 @@ def _export_positions(ContextInfo):
         with open(tmp,"w",encoding="utf-8") as f:
             json.dump({'ts':now,'positions':rows},f,ensure_ascii=False)
         os.replace(tmp,p)
-        _log('POSITIONS_EXPORT', n=len(rows))
+        # 2026-12-16 用户口径：导出日志写明详细保存位置（绝对路径 + 字节数）
+        _log('POSITIONS_EXPORT', n=len(rows), path=p, bytes=_fsize(p))
     except Exception as e:
         # 2026-11-23WBO/WBO
         _log('POSITIONS_SKIP', err=str(e)[:80])
@@ -962,7 +976,7 @@ def _export_deals(ContextInfo):
         with open(tmp,"w",encoding="utf-8") as f:
             json.dump({'ts':now,'deals':rows},f,ensure_ascii=False)
         os.replace(tmp,p)
-        _log('DEALS_EXPORT', n=len(rows))
+        _log('DEALS_EXPORT', n=len(rows), path=p, bytes=_fsize(p))
     except Exception as e:
         _log('DEALS_SKIP', err=str(e)[:80])
 
@@ -1312,7 +1326,7 @@ def _export_minute(ContextInfo):
             with open(tmp,"w",encoding="utf-8") as f:
                 json.dump({"ts":now,"bars":min_kl},f,ensure_ascii=False)
             os.replace(tmp,mp)
-            _log("MINUTE_EXPORT",n=len(min_kl))
+            _log("MINUTE_EXPORT", n=len(min_kl), path=mp, bytes=_fsize(mp))
     except Exception:
         pass
 

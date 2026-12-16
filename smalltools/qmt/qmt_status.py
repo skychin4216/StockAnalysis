@@ -56,6 +56,22 @@ KEYWORDS = ('QMT_HIST', 'KLINE_EXPORT', 'MINUTE_EXPORT', 'POSITIONS_EXPORT',
             'AUCTION_EXPORT', 'META_EXPORT', 'META_EXPORT_FAIL',
             'META_FULL_EXPORT', 'CB_EXPORT', 'WBO_META_BUILD')
 
+# 2026-12-16 用户口径：「[AUCTION_EXPORT] n=499」这类日志必须能查到**保存到哪里**。
+# WBO.py 侧的日志已加 path=/bytes=（需在 QMT 里重新粘贴才生效），
+# 这里做 PC 侧的**旁路映射**：不依赖 QMT 重编译，直接把导出 TAG → 落盘文件对上。
+EXPORT_FILES = (
+    ('AUCTION_EXPORT', 'auction_snapshot.json', '集合竞价快照'),
+    ('POSITIONS_EXPORT', 'positions_export.json', '真实持仓'),
+    ('DEALS_EXPORT', 'deals_export.json', '成交明细'),
+    ('KLINE_EXPORT', 'kline_export.json', '当日K线'),
+    ('MINUTE_EXPORT', 'minute_export.json', '分钟线'),
+    ('TICK_EXPORT', 'tick_export.json', '全池实时快照'),
+    ('EXTENDED_EXPORT', 'extended_export.json', '扩展信息(板块/涨跌家数)'),
+    ('FINANCIAL_EXPORT', 'financial_export.json', '财务数据'),
+    ('META_EXPORT', 'meta_full_export.json', '合约元数据'),
+    ('MARKET_SNAPSHOT', 'market_snapshot.json', '指数快照'),
+)
+
 
 _JLOAD_CACHE = {}    # 绝对路径 -> ((mtime, size), doc)
 
@@ -452,6 +468,28 @@ def collect():
                        'age_min': round(age / 60, 1) if age is not None else None}
     out['bridge_files'] = files
 
+    # 2a-0. 导出落盘位置对照表（2026-12-16 用户口径：看到 [AUCTION_EXPORT] n=499 就要知道存哪）
+    exp = []
+    for tag, fname, desc in EXPORT_FILES:
+        p = os.path.join(BR, fname)
+        if not os.path.isfile(p):
+            p2 = os.path.join(os.path.dirname(BR), fname)
+            if os.path.isfile(p2):
+                p = p2
+        row = {'tag': tag, 'desc': desc, 'file': fname, 'path': p,
+               'exists': os.path.isfile(p)}
+        if row['exists']:
+            st = os.stat(p)
+            row['size'] = st.st_size
+            row['mtime'] = _fmt_time(st.st_mtime)
+            row['age_min'] = round((time.time() - st.st_mtime) / 60, 1)
+        else:
+            row['size'] = 0
+            row['mtime'] = '-'
+            row['age_min'] = None
+        exp.append(row)
+    out['export_paths'] = exp
+
     # 2a. QMT 策略是否真的在跑：看 QMT 自己写的导出文件，而不是 PC 心跳。
     # 2026-12-10：用户 QMT 实际在跑，但 PC 守护停了 → heartbeat 9 小时没刷新，
     # exe 就报「心脏停止」。两者必须分开：QMT alive != PC 授权心跳新鲜。
@@ -597,6 +635,10 @@ def show(d):
     for n, info in d['bridge_files'].items():
         print('  %-28s %8d B  %s (%.1f分钟前)' % (
             n, info['size'], info['mtime'] or '-', info['age_min'] or 0))
+    print('--- 导出落盘位置（日志 TAG → 文件）---')
+    for r in d.get('export_paths') or []:
+        print('  %-18s %-26s %8d B  %s' % (
+            r['tag'], r['file'], r['size'], r['path'] if r['exists'] else '(未生成) ' + r['path']))
     if lg['recent']:
         print('--- 最近关键日志 ---')
         for ln in lg['recent']:

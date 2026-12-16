@@ -56,6 +56,8 @@ def _secid_of(c6, given=""):
             pass
     return ("sh" if c6[0] in "569" else "sz") + c6
 PLAN = os.path.join(ROOT, "data", "_short_t_plan.json")
+# 2026-12-16：PC 直连不可用时的待补单落盘位置（卖单不许静默消失）
+PENDING_ORDERS = os.path.join(ROOT, "data", "qmt_bridge", "short_t_exit_pending.json")
 
 TAKE1 = 0.01      # 第一档兑现
 TAKE2 = 0.03      # 第二档兑现
@@ -362,6 +364,18 @@ def guard_of(store, secid, px):
             "why": "MA20多头排列MA60上方" if trend else ("近10日涨停/20日强于15%贴60日高" if leader else "")}
 
 
+def _build_bridge_order(r):
+    """计划行 → QMT 文件桥接卖单（None 表示该行不可下单）。"""
+    try:
+        from live import qmt_bridge_order as _QBO
+        return _QBO.build_order(
+            r.get("code"), r.get("name"), "sell",
+            int(r.get("sell_qty") or 0), float(r.get("price") or 0),
+            reason="短T:" + str(r.get("why") or "")[:20])
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _is_etf(c6):
     """ETF/LOF/基金/债券：用户口径「ETF 不做超短线」→ 不做分档兑现/短T止损，趋势持有。
 
@@ -486,16 +500,57 @@ def run(apply=False, live=False, log=print):
         log("  DRY：计划已写 %s，未下单（加 --apply 才走网关）" % PLAN)
         return plan
     if todo:
-        try:
-            from trade.trade_gateway import Order, build as build_gateway
-            gw = build_gateway("qmt", dry_run=not live)
-            orders = [Order("sh" + r["code"] if r["code"][0] in "69" else "sz" + r["code"],
-                            "sell", r["sell_qty"], r["price"],
-                            reason="短T出场:" + r["why"][:20]) for r in todo]
-            gw.place(orders, reason="短T分批兑现/止损")
-            log("  已提交 %d 笔卖出（live=%s）" % (len(orders), live))
-        except Exception as e:  # noqa: BLE001
-            log("  下单失败：%s" % str(e)[:160])
+        # 2026-12-16 用户口径修复：卖点信号 → 执行这一段不许静默断掉。
+        # 原来只走 trade_gateway（PC 直连 xtquant），实测本机极简版没开 xtquantservice
+        # → connect() 返回 -1 → 整批卖单丢失（报错文案还误导成「客户端需已登录」，
+        #     但用户当天确实一直登录）。
+        # 现在改成三段式：①**文件桥接**（正规通道：写 orders.json → QMT 内置策略 passorder）
+        #   ②桥接失败 → 落盘待补单 + 告警（绝不下单蒸发）
+        #   ③PC 直连作为最后兜底（xttrader 可用时才走）
+        _orders = []
+        for r in todo:
+            _o = _build_bridge_order(r)
+            if _o:
+                _orders.append(_o)
+        if _orders:
+            try:
+                from live import qmt_bridge_order as _QBO
+                _res = _QBO.submit_sell_orders(_orders, reason="短T出场")
+                if _res.get("ok"):
+                    log("  已提交 %d 笔卖出 → 文件桥接 orders.json（等 QMT 策略报单）" %
+                        _res.get("submitted", 0))
+                    if _res.get("reasons"):
+                        for _rs in _res["reasons"]:
+                            log("    ⚠ %s" % _rs)
+                else:
+                    log("  ⚠ 卖单未进入 QMT 通道，已落盘待补单 %d 笔 → %s" % (
+                        _res.get("pending", len(_orders)), PENDING_ORDERS))
+                    for _rs in _res.get("reasons") or []:
+                        log("    · %s" % _rs)
+            except Exception as e:  # noqa: BLE001
+                log("  ⚠ 文件桥接异常（%s），卖单转 PC 直连兜底" % str(e)[:120])
+                _orders = []
+        if not _orders:
+            # 兜底：PC 直连（xttrader）。失败也要落盘待补单，不能让卖点蒸发。
+            try:
+                from trade.trade_gateway import Order, build as build_gateway
+                gw = build_gateway("qmt", dry_run=not live)
+                orders = [Order("sh" + r["code"] if r["code"][0] in "69" else "sz" + r["code"],
+                                "sell", r["sell_qty"], r["price"],
+                                reason="短T出场:" + r["why"][:20]) for r in todo]
+                gw.place(orders, reason="短T分批兑现/止损")
+                log("  已提交 %d 笔卖出（live=%s，PC 直连通道）" % (len(orders), live))
+            except Exception as e:  # noqa: BLE001
+                log("  下单失败：%s" % str(e)[:200])
+                try:
+                    from live import qmt_bridge_order as _QBO
+                    _fo = [_build_bridge_order(r) for r in todo]
+                    _fo = [x for x in _fo if x]
+                    if _fo:
+                        _QBO.submit_sell_orders(_fo, reason="短T出场")
+                        log("  → 已落盘待补单 %d 笔 → %s" % (len(_fo), PENDING_ORDERS))
+                except Exception as e2:  # noqa: BLE001
+                    log("  ⚠ 待补单落盘也失败：%s" % str(e2)[:120])
     return plan
 
 
