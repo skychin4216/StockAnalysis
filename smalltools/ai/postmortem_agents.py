@@ -36,8 +36,8 @@ from datetime import datetime
 
 # 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
 # GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
-_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
-    if os.name == "nt" else 0
+_NOWIN = (getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000)
+          if os.name == "nt" else 0)   # 免依赖 import 顺序
 
 BASE = ROOT
 SMALL = os.path.join(BASE, "smalltools")
