@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-from PyQt5.QtCore import QProcess, QTimer
+from PyQt5.QtCore import QProcess, QProcessEnvironment, QTimer
 from PyQt5.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit,
                              QPushButton, QVBoxLayout, QWidget)
 
@@ -22,19 +22,42 @@ def _repo_root():
       源码态 gui->ui->AutoQuant->StockAnalysis（上三级）；
       frozen 态 exe 在 AutoQuant/dist/AutoQuant-GUI/（上两级到 AutoQuant，再一级到仓库）。
       多候选探测，取第一个存在 gradlew.bat 的目录；都不存在时回落源码态推算。
+
+    ⚠ 2026-12-16 修：frozen 态 __file__ 在 `_internal/ui/gui/` 下，上溯 3~4 级都到不了仓库根
+      → exe 里点「编译 APK」直接报「找不到 gradlew.bat」。
+      现在按「逐级上溯 + 多锚点」找（最多上溯 6 级），并把 py_runner.repo_root()
+      （exe 里定位仓库的**单一事实源**）列为首选候选。
     """
     here = os.path.dirname(os.path.abspath(__file__))
-    cands = [
-        os.environ.get("STOCKANALYSIS_ROOT", ""),
-        os.path.normpath(os.path.join(here, "..", "..", "..")),
-        os.path.normpath(os.path.join(here, "..", "..", "..", "..")),
-        os.path.normpath(os.path.join(os.getcwd())),
-        os.path.normpath(os.path.join(os.getcwd(), "..")),
-    ]
+    cands = []
+    env_root = os.environ.get("STOCKANALYSIS_ROOT", "")
+    if env_root:
+        cands.append(env_root)
+    try:                       # exe 内的单一事实源（能定位含 smalltools/ 的仓库根）
+        from ui.gui import py_runner as _pr
+        rr = _pr.repo_root()
+        if rr:
+            cands.append(rr)
+    except Exception:                                          # noqa: BLE001
+        pass
+    up = here
+    for _ in range(6):          # 逐级上溯：源码态 3 级到根，frozen 态 4~5 级到根
+        up = os.path.dirname(up)
+        cands.append(up)
+    cands.append(os.path.join(os.getcwd()))
+    cands.append(os.path.dirname(os.getcwd()))
+    seen = set()
     for c in cands:
-        if c and os.path.isfile(os.path.join(c, "gradlew.bat")):
+        if not c or c in seen:
+            continue
+        seen.add(c)
+        if os.path.isfile(os.path.join(c, "gradlew.bat")):
             return c
-    return cands[1]
+    # 没找到：给出最有希望的那个（用于报错时提示搜索路径）
+    for c in seen:
+        if os.path.isdir(os.path.join(c, "app")):
+            return c
+    return cands[0] if cands else here
 
 
 _ROOT = _repo_root()
@@ -121,9 +144,24 @@ class ApkBuildTab(QWidget):
             b.setEnabled(False)
         self.status.setText("⏳ %s 启动中…" % label)
         self.log.appendPlainText("\n$ %s" % " ".join(cmd))
-        self.proc.start(cmd[0], cmd[1:])
+        # ⚠ 2026-12-16 修三个真 bug（exe 里点「编译 APK」必失败的根因）：
+        # ① cwd 必须在 start() **之前**设置，否则 gradlew 在 exe 的 dist 目录里跑 →
+        #    找不到 wrapper/项目。（原代码 start() 在 setWorkingDirectory() 之前。）
+        # ② Windows 上 QProcess **不能直接执行 .bat** → 必须走 `cmd.exe /c`。
+        #    （原代码 self.proc.start("gradlew.bat", ...) 直接失败，exe 里表现为「编译失败」。）
+        # ③ 注入统一环境变量（PYTHONUTF8 等）+ 隐藏控制台窗口（否则弹黑窗）。
         if cwd:
             self.proc.setWorkingDirectory(cwd)
+        try:
+            from ui.gui import py_runner as _pr
+            _pr.hide_qprocess_window(self.proc)
+            penv = QProcessEnvironment.systemEnvironment()
+            for k, v in _pr.make_env().items():
+                penv.insert(k, v)
+            self.proc.setProcessEnvironment(penv)
+        except Exception:                                          # noqa: BLE001
+            pass
+        self.proc.start(cmd[0], cmd[1:])
 
     def _on_out(self):
         raw = self.proc.readAllStandardOutput().data().decode("utf-8", "replace")
@@ -137,13 +175,34 @@ class ApkBuildTab(QWidget):
         ok = (code == 0)
         self.status.setText(("✅ 完成（rc=%d）" % code) if ok else ("❌ 失败（rc=%d）" % code))
         self.status.setStyleSheet("color:%s;font-size:11px;" % ("#2ecc71" if ok else "#ff5252"))
+        if not ok:
+            # 2026-12-16：把最常见的两种失败原因直接说清楚，别让用户猜
+            txt = self.log.toPlainText()
+            if "AAPT2" in txt or "Daemon startup failed" in txt:
+                self.log.appendPlainText(
+                    "\n⚠ 这是 Android 构建工具（AAPT2）启动失败："
+                    "通常发生在 IDE 沙箱里派生的子进程被拦。"
+                    "→ 请在**系统终端**执行：\n"
+                    "    cd %s && gradlew.bat :app:assembleDebug --no-daemon" % _ROOT)
+            elif "exit=5" in txt or "CreateProcess" in txt:
+                self.log.appendPlainText(
+                    "\n⚠ 子进程被环境拦截（exit=5）：请在**系统终端**执行 gradlew.bat。")
+            self.log.appendPlainText(
+                "\n（完整命令：cd %s && gradlew.bat :app:assembleDebug --no-daemon）" % _ROOT)
         self._refresh_info()
 
     def build(self):
         if not os.path.isfile(_GRADLEW):
             self.status.setText("❌ 找不到 gradlew.bat：%s" % _GRADLEW)
+            self.log.appendPlainText(
+                "❌ 找不到仓库根（gradlew.bat）。\n"
+                "已搜索：%s\n"
+                "→ 请设环境变量 STOCKANALYSIS_ROOT=<仓库根> 后重启 exe。"
+                % os.path.dirname(_GRADLEW))
             return
-        self._run([_GRADLEW, ":app:assembleDebug", "--no-daemon"],
+        # .bat 不能被 QProcess 直接执行 → 走 cmd.exe /c
+        # 用相对名 "gradlew.bat" + cwd=_ROOT，避免路径含空格时 cmd 引号处理出错
+        self._run(["cmd.exe", "/c", "gradlew.bat", ":app:assembleDebug", "--no-daemon"],
                   cwd=_ROOT, label="编译 APK")
 
     def devices(self):
