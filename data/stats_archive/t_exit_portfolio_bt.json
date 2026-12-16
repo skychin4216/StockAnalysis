@@ -1,0 +1,1868 @@
+{
+ "ts": "2026-12-16 13:23:15",
+ "name": "short_t_exit_portfolio_bt",
+ "cmd": "python smalltools/bt/t_exit_portfolio_bt.py --days 500 --offset 0|500",
+ "entry": "WBO主战场买点(_mb_buy 严格切片) + 振幅≥3% + 信号次日开盘入场（涨停开盘跳过）",
+ "constraints": {
+  "capital": 1000000.0,
+  "max_positions": 5,
+  "max_weight": 0.3,
+  "min_turnover_share": 0.05,
+  "max_hold": 15,
+  "blocked": "一字涨停/跌停卖不掉；成交额×5% 上限"
+ },
+ "arms": {
+  "P0_partial": {
+   "kind": "partial",
+   "stop": -0.03,
+   "take1": 0.01,
+   "take2": 0.03,
+   "trail": 0.015
+  },
+  "P1_hold5": {
+   "kind": "hold",
+   "days": 5,
+   "stop": -0.06
+  },
+  "P2_hold10": {
+   "kind": "hold",
+   "days": 10,
+   "stop": -0.06
+  },
+  "P3_hold5_s3": {
+   "kind": "hold",
+   "days": 5,
+   "stop": -0.03
+  },
+  "P4_hold_guard10": {
+   "kind": "hold",
+   "days": 5,
+   "stop": -0.06,
+   "guard_days": 10,
+   "guard_stop": -0.09
+  },
+  "P5_hold_guard15": {
+   "kind": "hold",
+   "days": 5,
+   "stop": -0.06,
+   "guard_days": 15,
+   "guard_stop": -0.09
+  }
+ },
+ "layer_dims": "大盘三态 × β档(个股20日/上证20日) × 龙头强趋势；全部在信号日当天算好",
+ "windows": {
+  "in_sample": {
+   "window": {
+    "from": "2024-11-25",
+    "to": "2026-12-16",
+    "days": 500,
+    "stocks": 357,
+    "offset": 0
+   },
+   "n_trades": 417,
+   "rows": [
+    {
+     "arm": "P0_partial",
+     "trade": {
+      "n": 417,
+      "avg": -0.406,
+      "median": -0.345,
+      "win": 47.7,
+      "pf": 0.71
+     },
+     "portfolio_constrained": {
+      "n": 347,
+      "total_ret": -38.23,
+      "max_dd": 41.718,
+      "round_win": 47.2,
+      "capture": 66.8,
+      "avg_days": 2.03,
+      "pf": 0.67,
+      "stop_rate": 49.0,
+      "skipped_slot": 69,
+      "skipped_cap": 1,
+      "blocked": {
+       "one_word_up": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 417,
+      "total_ret": -28.188,
+      "max_dd": 35.732,
+      "round_win": 47.5,
+      "capture": 64.1,
+      "avg_days": 2.05,
+      "pf": 0.71,
+      "stop_rate": 46.8
+     },
+     "inspect": {
+      "n": 417,
+      "sold_early_rate": 30.2,
+      "held_too_long_rate": 0.0,
+      "miss5_mean": 5.34,
+      "miss5_gt5": 41.7
+     }
+    },
+    {
+     "arm": "P1_hold5",
+     "trade": {
+      "n": 417,
+      "avg": -0.198,
+      "median": -1.163,
+      "win": 44.1,
+      "pf": 0.92
+     },
+     "portfolio_constrained": {
+      "n": 255,
+      "total_ret": -10.698,
+      "max_dd": 41.895,
+      "round_win": 42.8,
+      "capture": 34.7,
+      "avg_days": 4.17,
+      "pf": 0.99,
+      "stop_rate": 34.1,
+      "skipped_slot": 143,
+      "skipped_cap": 19,
+      "blocked": {
+       "one_word_up": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 417,
+      "total_ret": 12.791,
+      "max_dd": 61.127,
+      "round_win": 43.1,
+      "capture": 31.6,
+      "avg_days": 4.25,
+      "pf": 0.92,
+      "stop_rate": 33.3
+     },
+     "inspect": {
+      "n": 417,
+      "sold_early_rate": 32.4,
+      "held_too_long_rate": 0.0,
+      "miss5_mean": 5.15,
+      "miss5_gt5": 39.1
+     }
+    },
+    {
+     "arm": "P2_hold10",
+     "trade": {
+      "n": 417,
+      "avg": -0.072,
+      "median": -4.384,
+      "win": 39.8,
+      "pf": 0.98
+     },
+     "portfolio_constrained": {
+      "n": 197,
+      "total_ret": 43.927,
+      "max_dd": 44.24,
+      "round_win": 47.4,
+      "capture": 14.2,
+      "avg_days": 7.11,
+      "pf": 1.3,
+      "stop_rate": 47.7,
+      "skipped_slot": 158,
+      "skipped_cap": 62,
+      "blocked": {
+       "one_word_up": 4
+      }
+     },
+     "portfolio_nocap": {
+      "n": 417,
+      "total_ret": 140.667,
+      "max_dd": 65.426,
+      "round_win": 45.6,
+      "capture": 6.2,
+      "avg_days": 7.19,
+      "pf": 0.98,
+      "stop_rate": 48.2
+     },
+     "inspect": {
+      "n": 417,
+      "sold_early_rate": 31.2,
+      "held_too_long_rate": 12.9,
+      "miss5_mean": 4.78,
+      "miss5_gt5": 35.3
+     }
+    },
+    {
+     "arm": "P3_hold5_s3",
+     "trade": {
+      "n": 417,
+      "avg": -0.366,
+      "median": -3.0,
+      "win": 31.2,
+      "pf": 0.83
+     },
+     "portfolio_constrained": {
+      "n": 301,
+      "total_ret": -24.466,
+      "max_dd": 31.692,
+      "round_win": 36.2,
+      "capture": 51.2,
+      "avg_days": 3.12,
+      "pf": 0.89,
+      "stop_rate": 63.5,
+      "skipped_slot": 66,
+      "skipped_cap": 50,
+      "blocked": {
+       "one_word_up": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 417,
+      "total_ret": 3.447,
+      "max_dd": 36.439,
+      "round_win": 33.8,
+      "capture": 44.5,
+      "avg_days": 3.21,
+      "pf": 0.83,
+      "stop_rate": 61.9
+     },
+     "inspect": {
+      "n": 417,
+      "sold_early_rate": 41.5,
+      "held_too_long_rate": 0.0,
+      "miss5_mean": 5.25,
+      "miss5_gt5": 40.8
+     }
+    },
+    {
+     "arm": "P4_hold_guard10",
+     "trade": {
+      "n": 417,
+      "avg": 0.003,
+      "median": -1.141,
+      "win": 44.6,
+      "pf": 1.0
+     },
+     "portfolio_constrained": {
+      "n": 240,
+      "total_ret": -4.3,
+      "max_dd": 43.459,
+      "round_win": 42.1,
+      "capture": 29.2,
+      "avg_days": 4.97,
+      "pf": 0.99,
+      "stop_rate": 35.8,
+      "skipped_slot": 139,
+      "skipped_cap": 38,
+      "blocked": {
+       "one_word_up": 4
+      }
+     },
+     "portfolio_nocap": {
+      "n": 417,
+      "total_ret": 86.7,
+      "max_dd": 56.286,
+      "round_win": 43.8,
+      "capture": 27.8,
+      "avg_days": 4.87,
+      "pf": 1.0,
+      "stop_rate": 33.1
+     },
+     "inspect": {
+      "n": 417,
+      "sold_early_rate": 32.9,
+      "held_too_long_rate": 3.1,
+      "miss5_mean": 5.12,
+      "miss5_gt5": 38.8
+     }
+    },
+    {
+     "arm": "P5_hold_guard15",
+     "trade": {
+      "n": 417,
+      "avg": -0.114,
+      "median": -1.479,
+      "win": 43.2,
+      "pf": 0.96
+     },
+     "portfolio_constrained": {
+      "n": 233,
+      "total_ret": -10.918,
+      "max_dd": 45.129,
+      "round_win": 40.6,
+      "capture": 23.1,
+      "avg_days": 5.52,
+      "pf": 0.96,
+      "stop_rate": 38.2,
+      "skipped_slot": 141,
+      "skipped_cap": 43,
+      "blocked": {
+       "one_word_up": 4
+      }
+     },
+     "portfolio_nocap": {
+      "n": 417,
+      "total_ret": 50.877,
+      "max_dd": 57.654,
+      "round_win": 41.9,
+      "capture": 24.1,
+      "avg_days": 5.31,
+      "pf": 0.96,
+      "stop_rate": 35.0
+     },
+     "inspect": {
+      "n": 417,
+      "sold_early_rate": 34.5,
+      "held_too_long_rate": 4.6,
+      "miss5_mean": 5.15,
+      "miss5_gt5": 38.8
+     }
+    }
+   ],
+   "split": {
+    "is_end": "2026-02-11",
+    "os_start": "2026-02-27",
+    "picks": {
+     "强势|高β|普通": "P2_hold10",
+     "中线|高β|普通": "P1_hold5",
+     "中线|防守|龙头强趋势": "P2_hold10",
+     "中线|防守|普通": "P0_partial",
+     "强势|防守|普通": "P2_hold10",
+     "中线|中性|普通": "P2_hold10",
+     "强势|防守|龙头强趋势": "P2_hold10",
+     "中线|高β|龙头强趋势": "P5_hold_guard15",
+     "强势|高β|龙头强趋势": "P5_hold_guard15",
+     "跌透|防守|龙头强趋势": "P2_hold10",
+     "强势|中性|普通": "P2_hold10"
+    },
+    "global_best": "P2_hold10"
+   },
+   "segments": {
+    "IS": {
+     "from": "2024-11-28",
+     "to": "2026-02-11",
+     "n_trades": 211,
+     "constrained_global": 118.3,
+     "constrained_layered": 87.538,
+     "nocap_global": 243.582,
+     "nocap_layered": 422.577,
+     "constrained_global_dd": 25.639,
+     "nocap_global_dd": 42.76
+    },
+    "OOS": {
+     "from": "2026-02-27",
+     "to": "2026-12-16",
+     "n_trades": 206,
+     "constrained_global": -36.34,
+     "constrained_layered": -48.653,
+     "nocap_global": -29.954,
+     "nocap_layered": -20.495,
+     "constrained_global_dd": 44.24,
+     "nocap_global_dd": 60.872
+    }
+   },
+   "layers": {
+    "强势|高β|普通": {
+     "P0_partial": {
+      "n": 4,
+      "avg": 1.029,
+      "median": 0.732,
+      "win": 50.0,
+      "pf": 2.17
+     },
+     "P1_hold5": {
+      "n": 4,
+      "avg": 1.938,
+      "median": 1.23,
+      "win": 50.0,
+      "pf": 4.04
+     },
+     "P2_hold10": {
+      "n": 4,
+      "avg": 3.587,
+      "median": 2.191,
+      "win": 50.0,
+      "pf": 11.83
+     },
+     "P3_hold5_s3": {
+      "n": 4,
+      "avg": 1.282,
+      "median": 0.329,
+      "win": 50.0,
+      "pf": 1.99
+     },
+     "P4_hold_guard10": {
+      "n": 4,
+      "avg": 1.938,
+      "median": 1.23,
+      "win": 50.0,
+      "pf": 4.04
+     },
+     "P5_hold_guard15": {
+      "n": 4,
+      "avg": 1.938,
+      "median": 1.23,
+      "win": 50.0,
+      "pf": 4.04
+     }
+    },
+    "中线|高β|普通": {
+     "P0_partial": {
+      "n": 165,
+      "avg": -0.193,
+      "median": 0.155,
+      "win": 53.9,
+      "pf": 0.84
+     },
+     "P1_hold5": {
+      "n": 165,
+      "avg": 0.114,
+      "median": -0.178,
+      "win": 48.5,
+      "pf": 1.05
+     },
+     "P2_hold10": {
+      "n": 165,
+      "avg": -0.552,
+      "median": -6.0,
+      "win": 40.6,
+      "pf": 0.84
+     },
+     "P3_hold5_s3": {
+      "n": 165,
+      "avg": -0.022,
+      "median": -3.0,
+      "win": 33.9,
+      "pf": 0.99
+     },
+     "P4_hold_guard10": {
+      "n": 165,
+      "avg": 0.114,
+      "median": -0.178,
+      "win": 48.5,
+      "pf": 1.05
+     },
+     "P5_hold_guard15": {
+      "n": 165,
+      "avg": 0.114,
+      "median": -0.178,
+      "win": 48.5,
+      "pf": 1.05
+     }
+    },
+    "中线|防守|龙头强趋势": {
+     "P0_partial": {
+      "n": 18,
+      "avg": 0.063,
+      "median": -0.379,
+      "win": 50.0,
+      "pf": 1.05
+     },
+     "P1_hold5": {
+      "n": 18,
+      "avg": -0.645,
+      "median": -6.0,
+      "win": 33.3,
+      "pf": 0.83
+     },
+     "P2_hold10": {
+      "n": 18,
+      "avg": -0.694,
+      "median": -6.0,
+      "win": 33.3,
+      "pf": 0.83
+     },
+     "P3_hold5_s3": {
+      "n": 18,
+      "avg": 1.147,
+      "median": -3.0,
+      "win": 33.3,
+      "pf": 1.58
+     },
+     "P4_hold_guard10": {
+      "n": 18,
+      "avg": 1.586,
+      "median": -1.147,
+      "win": 44.4,
+      "pf": 1.47
+     },
+     "P5_hold_guard15": {
+      "n": 18,
+      "avg": 0.161,
+      "median": -7.429,
+      "win": 33.3,
+      "pf": 1.03
+     }
+    },
+    "中线|防守|普通": {
+     "P0_partial": {
+      "n": 138,
+      "avg": -0.709,
+      "median": -0.807,
+      "win": 40.6,
+      "pf": 0.56
+     },
+     "P1_hold5": {
+      "n": 138,
+      "avg": -0.983,
+      "median": -1.541,
+      "win": 39.1,
+      "pf": 0.65
+     },
+     "P2_hold10": {
+      "n": 138,
+      "avg": -1.085,
+      "median": -2.341,
+      "win": 38.4,
+      "pf": 0.67
+     },
+     "P3_hold5_s3": {
+      "n": 138,
+      "avg": -1.17,
+      "median": -3.0,
+      "win": 29.0,
+      "pf": 0.5
+     },
+     "P4_hold_guard10": {
+      "n": 138,
+      "avg": -0.983,
+      "median": -1.541,
+      "win": 39.1,
+      "pf": 0.65
+     },
+     "P5_hold_guard15": {
+      "n": 138,
+      "avg": -0.983,
+      "median": -1.541,
+      "win": 39.1,
+      "pf": 0.65
+     }
+    },
+    "中线|高β|龙头强趋势": {
+     "P0_partial": {
+      "n": 27,
+      "avg": -0.086,
+      "median": 0.179,
+      "win": 55.6,
+      "pf": 0.92
+     },
+     "P1_hold5": {
+      "n": 27,
+      "avg": -0.025,
+      "median": -1.2,
+      "win": 44.4,
+      "pf": 0.99
+     },
+     "P2_hold10": {
+      "n": 27,
+      "avg": -0.544,
+      "median": -6.0,
+      "win": 40.7,
+      "pf": 0.85
+     },
+     "P3_hold5_s3": {
+      "n": 27,
+      "avg": -0.924,
+      "median": -3.0,
+      "win": 25.9,
+      "pf": 0.56
+     },
+     "P4_hold_guard10": {
+      "n": 27,
+      "avg": -1.334,
+      "median": -6.021,
+      "win": 44.4,
+      "pf": 0.71
+     },
+     "P5_hold_guard15": {
+      "n": 27,
+      "avg": -1.972,
+      "median": -9.0,
+      "win": 37.0,
+      "pf": 0.65
+     }
+    },
+    "强势|防守|普通": {
+     "P0_partial": {
+      "n": 25,
+      "avg": -1.1,
+      "median": -3.0,
+      "win": 44.0,
+      "pf": 0.31
+     },
+     "P1_hold5": {
+      "n": 25,
+      "avg": -2.421,
+      "median": -2.698,
+      "win": 24.0,
+      "pf": 0.29
+     },
+     "P2_hold10": {
+      "n": 25,
+      "avg": 0.686,
+      "median": -6.0,
+      "win": 24.0,
+      "pf": 1.17
+     },
+     "P3_hold5_s3": {
+      "n": 25,
+      "avg": -1.729,
+      "median": -3.0,
+      "win": 12.0,
+      "pf": 0.31
+     },
+     "P4_hold_guard10": {
+      "n": 25,
+      "avg": -2.421,
+      "median": -2.698,
+      "win": 24.0,
+      "pf": 0.29
+     },
+     "P5_hold_guard15": {
+      "n": 25,
+      "avg": -2.421,
+      "median": -2.698,
+      "win": 24.0,
+      "pf": 0.29
+     }
+    },
+    "跌透|高β|普通": {
+     "P0_partial": {
+      "n": 10,
+      "avg": -1.897,
+      "median": -3.0,
+      "win": 20.0,
+      "pf": 0.22
+     },
+     "P1_hold5": {
+      "n": 10,
+      "avg": 3.243,
+      "median": 5.415,
+      "win": 70.0,
+      "pf": 2.77
+     },
+     "P2_hold10": {
+      "n": 10,
+      "avg": 7.039,
+      "median": 6.013,
+      "win": 70.0,
+      "pf": 4.85
+     },
+     "P3_hold5_s3": {
+      "n": 10,
+      "avg": -1.057,
+      "median": -3.0,
+      "win": 20.0,
+      "pf": 0.59
+     },
+     "P4_hold_guard10": {
+      "n": 10,
+      "avg": 3.243,
+      "median": 5.415,
+      "win": 70.0,
+      "pf": 2.77
+     },
+     "P5_hold_guard15": {
+      "n": 10,
+      "avg": 3.243,
+      "median": 5.415,
+      "win": 70.0,
+      "pf": 2.77
+     }
+    },
+    "中线|中性|普通": {
+     "P0_partial": {
+      "n": 9,
+      "avg": -0.739,
+      "median": -1.852,
+      "win": 44.4,
+      "pf": 0.52
+     },
+     "P1_hold5": {
+      "n": 9,
+      "avg": 0.03,
+      "median": 0.41,
+      "win": 55.6,
+      "pf": 1.01
+     },
+     "P2_hold10": {
+      "n": 9,
+      "avg": 0.51,
+      "median": -0.383,
+      "win": 44.4,
+      "pf": 1.2
+     },
+     "P3_hold5_s3": {
+      "n": 9,
+      "avg": -0.854,
+      "median": -3.0,
+      "win": 22.2,
+      "pf": 0.64
+     },
+     "P4_hold_guard10": {
+      "n": 9,
+      "avg": 0.03,
+      "median": 0.41,
+      "win": 55.6,
+      "pf": 1.01
+     },
+     "P5_hold_guard15": {
+      "n": 9,
+      "avg": 0.03,
+      "median": 0.41,
+      "win": 55.6,
+      "pf": 1.01
+     }
+    },
+    "强势|防守|龙头强趋势": {
+     "P0_partial": {
+      "n": 3,
+      "avg": -0.649,
+      "median": -0.669,
+      "win": 33.3,
+      "pf": 0.47
+     },
+     "P1_hold5": {
+      "n": 3,
+      "avg": 0.177,
+      "median": 1.647,
+      "win": 66.7,
+      "pf": 1.09
+     },
+     "P2_hold10": {
+      "n": 3,
+      "avg": 5.205,
+      "median": -6.0,
+      "win": 33.3,
+      "pf": 2.3
+     },
+     "P3_hold5_s3": {
+      "n": 3,
+      "avg": 1.177,
+      "median": 1.647,
+      "win": 66.7,
+      "pf": 2.18
+     },
+     "P4_hold_guard10": {
+      "n": 3,
+      "avg": 3.205,
+      "median": -9.0,
+      "win": 33.3,
+      "pf": 1.53
+     },
+     "P5_hold_guard15": {
+      "n": 3,
+      "avg": 2.069,
+      "median": -9.0,
+      "win": 33.3,
+      "pf": 1.34
+     }
+    },
+    "强势|高β|龙头强趋势": {
+     "P0_partial": {
+      "n": 8,
+      "avg": 0.971,
+      "median": 0.035,
+      "win": 50.0,
+      "pf": 2.2
+     },
+     "P1_hold5": {
+      "n": 8,
+      "avg": 7.805,
+      "median": 5.234,
+      "win": 62.5,
+      "pf": 7.52
+     },
+     "P2_hold10": {
+      "n": 8,
+      "avg": 16.355,
+      "median": 7.844,
+      "win": 75.0,
+      "pf": 11.9
+     },
+     "P3_hold5_s3": {
+      "n": 8,
+      "avg": 7.852,
+      "median": 5.234,
+      "win": 62.5,
+      "pf": 7.82
+     },
+     "P4_hold_guard10": {
+      "n": 8,
+      "avg": 18.474,
+      "median": 10.601,
+      "win": 87.5,
+      "pf": 33.94
+     },
+     "P5_hold_guard15": {
+      "n": 8,
+      "avg": 19.011,
+      "median": 15.017,
+      "win": 62.5,
+      "pf": 16.84
+     }
+    },
+    "跌透|防守|龙头强趋势": {
+     "P0_partial": {
+      "n": 1,
+      "avg": -3.0,
+      "median": -3.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P1_hold5": {
+      "n": 1,
+      "avg": -1.703,
+      "median": -1.703,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P2_hold10": {
+      "n": 1,
+      "avg": -3.261,
+      "median": -3.261,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P3_hold5_s3": {
+      "n": 1,
+      "avg": -3.0,
+      "median": -3.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P4_hold_guard10": {
+      "n": 1,
+      "avg": -3.261,
+      "median": -3.261,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P5_hold_guard15": {
+      "n": 1,
+      "avg": -9.0,
+      "median": -9.0,
+      "win": 0.0,
+      "pf": 0.0
+     }
+    },
+    "跌透|防守|普通": {
+     "P0_partial": {
+      "n": 2,
+      "avg": 1.377,
+      "median": 1.377,
+      "win": 50.0,
+      "pf": 39.23
+     },
+     "P1_hold5": {
+      "n": 2,
+      "avg": 5.415,
+      "median": 5.415,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P2_hold10": {
+      "n": 2,
+      "avg": 3.409,
+      "median": 3.409,
+      "win": 50.0,
+      "pf": 3.56
+     },
+     "P3_hold5_s3": {
+      "n": 2,
+      "avg": 5.415,
+      "median": 5.415,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P4_hold_guard10": {
+      "n": 2,
+      "avg": 5.415,
+      "median": 5.415,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P5_hold_guard15": {
+      "n": 2,
+      "avg": 5.415,
+      "median": 5.415,
+      "win": 100.0,
+      "pf": 99.0
+     }
+    },
+    "强势|中性|普通": {
+     "P0_partial": {
+      "n": 4,
+      "avg": -0.563,
+      "median": -0.821,
+      "win": 50.0,
+      "pf": 0.76
+     },
+     "P1_hold5": {
+      "n": 4,
+      "avg": -1.558,
+      "median": -3.865,
+      "win": 25.0,
+      "pf": 0.55
+     },
+     "P2_hold10": {
+      "n": 4,
+      "avg": -2.86,
+      "median": -6.0,
+      "win": 25.0,
+      "pf": 0.37
+     },
+     "P3_hold5_s3": {
+      "n": 4,
+      "avg": -1.125,
+      "median": -3.0,
+      "win": 25.0,
+      "pf": 0.63
+     },
+     "P4_hold_guard10": {
+      "n": 4,
+      "avg": -1.558,
+      "median": -3.865,
+      "win": 25.0,
+      "pf": 0.55
+     },
+     "P5_hold_guard15": {
+      "n": 4,
+      "avg": -1.558,
+      "median": -3.865,
+      "win": 25.0,
+      "pf": 0.55
+     }
+    },
+    "中线|中性|龙头强趋势": {
+     "P0_partial": {
+      "n": 1,
+      "avg": 1.766,
+      "median": 1.766,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P1_hold5": {
+      "n": 1,
+      "avg": 1.293,
+      "median": 1.293,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P2_hold10": {
+      "n": 1,
+      "avg": 5.172,
+      "median": 5.172,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P3_hold5_s3": {
+      "n": 1,
+      "avg": 1.293,
+      "median": 1.293,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P4_hold_guard10": {
+      "n": 1,
+      "avg": 5.172,
+      "median": 5.172,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P5_hold_guard15": {
+      "n": 1,
+      "avg": 4.31,
+      "median": 4.31,
+      "win": 100.0,
+      "pf": 99.0
+     }
+    },
+    "强势|中性|龙头强趋势": {
+     "P0_partial": {
+      "n": 1,
+      "avg": 1.607,
+      "median": 1.607,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P1_hold5": {
+      "n": 1,
+      "avg": -6.0,
+      "median": -6.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P2_hold10": {
+      "n": 1,
+      "avg": -6.0,
+      "median": -6.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P3_hold5_s3": {
+      "n": 1,
+      "avg": -3.344,
+      "median": -3.344,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P4_hold_guard10": {
+      "n": 1,
+      "avg": -9.287,
+      "median": -9.287,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P5_hold_guard15": {
+      "n": 1,
+      "avg": -9.287,
+      "median": -9.287,
+      "win": 0.0,
+      "pf": 0.0
+     }
+    },
+    "跌透|中性|龙头强趋势": {
+     "P0_partial": {
+      "n": 1,
+      "avg": 3.941,
+      "median": 3.941,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P1_hold5": {
+      "n": 1,
+      "avg": 5.62,
+      "median": 5.62,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P2_hold10": {
+      "n": 1,
+      "avg": -6.0,
+      "median": -6.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P3_hold5_s3": {
+      "n": 1,
+      "avg": 5.62,
+      "median": 5.62,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P4_hold_guard10": {
+      "n": 1,
+      "avg": -9.0,
+      "median": -9.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P5_hold_guard15": {
+      "n": 1,
+      "avg": -9.0,
+      "median": -9.0,
+      "win": 0.0,
+      "pf": 0.0
+     }
+    }
+   }
+  },
+  "out_of_sample": {
+   "window": {
+    "from": "2022-11-02",
+    "to": "2024-11-25",
+    "days": 500,
+    "stocks": 357,
+    "offset": 500
+   },
+   "n_trades": 309,
+   "rows": [
+    {
+     "arm": "P0_partial",
+     "trade": {
+      "n": 309,
+      "avg": 0.452,
+      "median": 0.429,
+      "win": 57.6,
+      "pf": 1.45
+     },
+     "portfolio_constrained": {
+      "n": 264,
+      "total_ret": 20.956,
+      "max_dd": 11.95,
+      "round_win": 56.7,
+      "capture": 66.2,
+      "avg_days": 2.12,
+      "pf": 1.25,
+      "stop_rate": 39.0,
+      "skipped_slot": 37,
+      "skipped_cap": 8,
+      "blocked": {}
+     },
+     "portfolio_nocap": {
+      "n": 309,
+      "total_ret": 65.438,
+      "max_dd": 25.453,
+      "round_win": 56.6,
+      "capture": 65.5,
+      "avg_days": 2.16,
+      "pf": 1.45,
+      "stop_rate": 36.9
+     },
+     "inspect": {
+      "n": 309,
+      "sold_early_rate": 22.3,
+      "held_too_long_rate": 0.0,
+      "miss5_mean": 6.11,
+      "miss5_gt5": 46.6
+     }
+    },
+    {
+     "arm": "P1_hold5",
+     "trade": {
+      "n": 309,
+      "avg": 1.495,
+      "median": 0.35,
+      "win": 52.8,
+      "pf": 1.82
+     },
+     "portfolio_constrained": {
+      "n": 209,
+      "total_ret": 38.417,
+      "max_dd": 23.635,
+      "round_win": 51.3,
+      "capture": 49.6,
+      "avg_days": 4.56,
+      "pf": 1.32,
+      "stop_rate": 22.0,
+      "skipped_slot": 73,
+      "skipped_cap": 27,
+      "blocked": {
+       "liquidity": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 309,
+      "total_ret": 315.485,
+      "max_dd": 25.821,
+      "round_win": 51.0,
+      "capture": 52.4,
+      "avg_days": 4.6,
+      "pf": 1.82,
+      "stop_rate": 20.4
+     },
+     "inspect": {
+      "n": 309,
+      "sold_early_rate": 28.5,
+      "held_too_long_rate": 0.0,
+      "miss5_mean": 5.16,
+      "miss5_gt5": 36.6
+     }
+    },
+    {
+     "arm": "P2_hold10",
+     "trade": {
+      "n": 309,
+      "avg": 1.073,
+      "median": -0.608,
+      "win": 46.9,
+      "pf": 1.4
+     },
+     "portfolio_constrained": {
+      "n": 169,
+      "total_ret": 22.231,
+      "max_dd": 22.219,
+      "round_win": 44.9,
+      "capture": 23.9,
+      "avg_days": 8.08,
+      "pf": 1.18,
+      "stop_rate": 42.6,
+      "skipped_slot": 72,
+      "skipped_cap": 68,
+      "blocked": {
+       "liquidity": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 309,
+      "total_ret": 80.347,
+      "max_dd": 52.703,
+      "round_win": 44.1,
+      "capture": 24.1,
+      "avg_days": 8.17,
+      "pf": 1.4,
+      "stop_rate": 38.5
+     },
+     "inspect": {
+      "n": 309,
+      "sold_early_rate": 32.4,
+      "held_too_long_rate": 16.8,
+      "miss5_mean": 4.96,
+      "miss5_gt5": 35.9
+     }
+    },
+    {
+     "arm": "P3_hold5_s3",
+     "trade": {
+      "n": 309,
+      "avg": 1.218,
+      "median": -3.0,
+      "win": 42.1,
+      "pf": 1.75
+     },
+     "portfolio_constrained": {
+      "n": 231,
+      "total_ret": 17.669,
+      "max_dd": 21.862,
+      "round_win": 39.7,
+      "capture": 50.4,
+      "avg_days": 3.43,
+      "pf": 1.17,
+      "stop_rate": 56.3,
+      "skipped_slot": 51,
+      "skipped_cap": 27,
+      "blocked": {
+       "liquidity": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 309,
+      "total_ret": 159.642,
+      "max_dd": 41.793,
+      "round_win": 41.3,
+      "capture": 53.4,
+      "avg_days": 3.57,
+      "pf": 1.75,
+      "stop_rate": 50.8
+     },
+     "inspect": {
+      "n": 309,
+      "sold_early_rate": 31.7,
+      "held_too_long_rate": 0.0,
+      "miss5_mean": 5.32,
+      "miss5_gt5": 37.2
+     }
+    },
+    {
+     "arm": "P4_hold_guard10",
+     "trade": {
+      "n": 309,
+      "avg": 1.358,
+      "median": 0.132,
+      "win": 51.1,
+      "pf": 1.66
+     },
+     "portfolio_constrained": {
+      "n": 205,
+      "total_ret": 30.828,
+      "max_dd": 25.019,
+      "round_win": 51.3,
+      "capture": 43.0,
+      "avg_days": 5.17,
+      "pf": 1.21,
+      "stop_rate": 23.9,
+      "skipped_slot": 74,
+      "skipped_cap": 30,
+      "blocked": {
+       "liquidity": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 309,
+      "total_ret": 196.939,
+      "max_dd": 30.47,
+      "round_win": 51.7,
+      "capture": 43.6,
+      "avg_days": 5.29,
+      "pf": 1.66,
+      "stop_rate": 21.7
+     },
+     "inspect": {
+      "n": 309,
+      "sold_early_rate": 29.4,
+      "held_too_long_rate": 5.5,
+      "miss5_mean": 5.25,
+      "miss5_gt5": 36.2
+     }
+    },
+    {
+     "arm": "P5_hold_guard15",
+     "trade": {
+      "n": 309,
+      "avg": 1.487,
+      "median": 0.11,
+      "win": 50.8,
+      "pf": 1.7
+     },
+     "portfolio_constrained": {
+      "n": 200,
+      "total_ret": 43.703,
+      "max_dd": 26.489,
+      "round_win": 52.6,
+      "capture": 42.5,
+      "avg_days": 5.61,
+      "pf": 1.31,
+      "stop_rate": 23.5,
+      "skipped_slot": 82,
+      "skipped_cap": 27,
+      "blocked": {
+       "liquidity": 1
+      }
+     },
+     "portfolio_nocap": {
+      "n": 309,
+      "total_ret": 246.028,
+      "max_dd": 31.362,
+      "round_win": 51.0,
+      "capture": 41.9,
+      "avg_days": 5.86,
+      "pf": 1.7,
+      "stop_rate": 22.7
+     },
+     "inspect": {
+      "n": 309,
+      "sold_early_rate": 29.8,
+      "held_too_long_rate": 5.8,
+      "miss5_mean": 5.25,
+      "miss5_gt5": 36.6
+     }
+    }
+   ],
+   "split": {
+    "is_end": "2023-08-30",
+    "os_start": "2023-09-04",
+    "picks": {
+     "中线|防守|普通": "P1_hold5",
+     "中线|高β|普通": "P2_hold10",
+     "中线|防守|龙头强趋势": "P2_hold10",
+     "强势|防守|普通": "P0_partial",
+     "强势|高β|龙头强趋势": "P2_hold10",
+     "中线|中性|普通": "P2_hold10",
+     "中线|高β|龙头强趋势": "P2_hold10",
+     "强势|防守|龙头强趋势": "P2_hold10"
+    },
+    "global_best": "P2_hold10"
+   },
+   "segments": {
+    "IS": {
+     "from": "2022-11-03",
+     "to": "2023-08-30",
+     "n_trades": 128,
+     "constrained_global": 0.464,
+     "constrained_layered": 12.209,
+     "nocap_global": -25.36,
+     "nocap_layered": 17.411,
+     "constrained_global_dd": 17.619,
+     "nocap_global_dd": 51.027
+    },
+    "OOS": {
+     "from": "2023-09-04",
+     "to": "2024-11-22",
+     "n_trades": 181,
+     "constrained_global": 25.951,
+     "constrained_layered": 41.185,
+     "nocap_global": 141.622,
+     "nocap_layered": 256.653,
+     "constrained_global_dd": 22.219,
+     "nocap_global_dd": 35.158
+    }
+   },
+   "layers": {
+    "中线|防守|普通": {
+     "P0_partial": {
+      "n": 129,
+      "avg": 0.754,
+      "median": 0.432,
+      "win": 61.2,
+      "pf": 1.78
+     },
+     "P1_hold5": {
+      "n": 129,
+      "avg": 1.767,
+      "median": 0.893,
+      "win": 56.6,
+      "pf": 2.16
+     },
+     "P2_hold10": {
+      "n": 129,
+      "avg": 0.732,
+      "median": 0.635,
+      "win": 52.7,
+      "pf": 1.33
+     },
+     "P3_hold5_s3": {
+      "n": 129,
+      "avg": 1.013,
+      "median": -2.373,
+      "win": 42.6,
+      "pf": 1.63
+     },
+     "P4_hold_guard10": {
+      "n": 129,
+      "avg": 1.767,
+      "median": 0.893,
+      "win": 56.6,
+      "pf": 2.16
+     },
+     "P5_hold_guard15": {
+      "n": 129,
+      "avg": 1.767,
+      "median": 0.893,
+      "win": 56.6,
+      "pf": 2.16
+     }
+    },
+    "中线|高β|普通": {
+     "P0_partial": {
+      "n": 108,
+      "avg": 0.016,
+      "median": 0.184,
+      "win": 51.9,
+      "pf": 1.01
+     },
+     "P1_hold5": {
+      "n": 108,
+      "avg": 0.475,
+      "median": -0.321,
+      "win": 47.2,
+      "pf": 1.22
+     },
+     "P2_hold10": {
+      "n": 108,
+      "avg": 0.741,
+      "median": -2.49,
+      "win": 41.7,
+      "pf": 1.25
+     },
+     "P3_hold5_s3": {
+      "n": 108,
+      "avg": 0.351,
+      "median": -3.0,
+      "win": 36.1,
+      "pf": 1.2
+     },
+     "P4_hold_guard10": {
+      "n": 108,
+      "avg": 0.475,
+      "median": -0.321,
+      "win": 47.2,
+      "pf": 1.22
+     },
+     "P5_hold_guard15": {
+      "n": 108,
+      "avg": 0.475,
+      "median": -0.321,
+      "win": 47.2,
+      "pf": 1.22
+     }
+    },
+    "中线|高β|龙头强趋势": {
+     "P0_partial": {
+      "n": 27,
+      "avg": 1.08,
+      "median": 1.412,
+      "win": 74.1,
+      "pf": 2.89
+     },
+     "P1_hold5": {
+      "n": 27,
+      "avg": 6.405,
+      "median": 5.091,
+      "win": 77.8,
+      "pf": 8.48
+     },
+     "P2_hold10": {
+      "n": 27,
+      "avg": 6.911,
+      "median": 3.213,
+      "win": 63.0,
+      "pf": 4.86
+     },
+     "P3_hold5_s3": {
+      "n": 27,
+      "avg": 6.504,
+      "median": 5.091,
+      "win": 74.1,
+      "pf": 10.13
+     },
+     "P4_hold_guard10": {
+      "n": 27,
+      "avg": 6.585,
+      "median": 3.213,
+      "win": 63.0,
+      "pf": 4.11
+     },
+     "P5_hold_guard15": {
+      "n": 27,
+      "avg": 6.925,
+      "median": 4.382,
+      "win": 55.6,
+      "pf": 3.5
+     }
+    },
+    "强势|防守|普通": {
+     "P0_partial": {
+      "n": 19,
+      "avg": -0.527,
+      "median": -1.667,
+      "win": 42.1,
+      "pf": 0.65
+     },
+     "P1_hold5": {
+      "n": 19,
+      "avg": -1.985,
+      "median": -3.265,
+      "win": 26.3,
+      "pf": 0.41
+     },
+     "P2_hold10": {
+      "n": 19,
+      "avg": -2.286,
+      "median": -6.0,
+      "win": 15.8,
+      "pf": 0.45
+     },
+     "P3_hold5_s3": {
+      "n": 19,
+      "avg": -0.846,
+      "median": -3.0,
+      "win": 26.3,
+      "pf": 0.62
+     },
+     "P4_hold_guard10": {
+      "n": 19,
+      "avg": -1.985,
+      "median": -3.265,
+      "win": 26.3,
+      "pf": 0.41
+     },
+     "P5_hold_guard15": {
+      "n": 19,
+      "avg": -1.985,
+      "median": -3.265,
+      "win": 26.3,
+      "pf": 0.41
+     }
+    },
+    "中线|防守|龙头强趋势": {
+     "P0_partial": {
+      "n": 13,
+      "avg": 0.371,
+      "median": 0.082,
+      "win": 53.8,
+      "pf": 1.37
+     },
+     "P1_hold5": {
+      "n": 13,
+      "avg": 1.779,
+      "median": -1.067,
+      "win": 38.5,
+      "pf": 1.91
+     },
+     "P2_hold10": {
+      "n": 13,
+      "avg": 0.303,
+      "median": -3.868,
+      "win": 46.2,
+      "pf": 1.1
+     },
+     "P3_hold5_s3": {
+      "n": 13,
+      "avg": 1.973,
+      "median": -3.0,
+      "win": 38.5,
+      "pf": 2.12
+     },
+     "P4_hold_guard10": {
+      "n": 13,
+      "avg": 0.152,
+      "median": -1.763,
+      "win": 46.2,
+      "pf": 1.05
+     },
+     "P5_hold_guard15": {
+      "n": 13,
+      "avg": 0.939,
+      "median": -3.385,
+      "win": 38.5,
+      "pf": 1.23
+     }
+    },
+    "中线|中性|普通": {
+     "P0_partial": {
+      "n": 4,
+      "avg": 1.436,
+      "median": 0.995,
+      "win": 75.0,
+      "pf": 22.49
+     },
+     "P1_hold5": {
+      "n": 4,
+      "avg": 2.865,
+      "median": 1.298,
+      "win": 75.0,
+      "pf": 10.01
+     },
+     "P2_hold10": {
+      "n": 4,
+      "avg": 1.642,
+      "median": 2.248,
+      "win": 75.0,
+      "pf": 2.61
+     },
+     "P3_hold5_s3": {
+      "n": 4,
+      "avg": 2.433,
+      "median": 1.298,
+      "win": 75.0,
+      "pf": 4.24
+     },
+     "P4_hold_guard10": {
+      "n": 4,
+      "avg": 2.865,
+      "median": 1.298,
+      "win": 75.0,
+      "pf": 10.01
+     },
+     "P5_hold_guard15": {
+      "n": 4,
+      "avg": 2.865,
+      "median": 1.298,
+      "win": 75.0,
+      "pf": 10.01
+     }
+    },
+    "强势|中性|普通": {
+     "P0_partial": {
+      "n": 1,
+      "avg": 10.182,
+      "median": 10.182,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P1_hold5": {
+      "n": 1,
+      "avg": 14.657,
+      "median": 14.657,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P2_hold10": {
+      "n": 1,
+      "avg": 21.726,
+      "median": 21.726,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P3_hold5_s3": {
+      "n": 1,
+      "avg": 14.657,
+      "median": 14.657,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P4_hold_guard10": {
+      "n": 1,
+      "avg": 14.657,
+      "median": 14.657,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P5_hold_guard15": {
+      "n": 1,
+      "avg": 14.657,
+      "median": 14.657,
+      "win": 100.0,
+      "pf": 99.0
+     }
+    },
+    "强势|高β|龙头强趋势": {
+     "P0_partial": {
+      "n": 4,
+      "avg": 1.534,
+      "median": 1.529,
+      "win": 75.0,
+      "pf": 3.05
+     },
+     "P1_hold5": {
+      "n": 4,
+      "avg": -3.701,
+      "median": -5.236,
+      "win": 25.0,
+      "pf": 0.1
+     },
+     "P2_hold10": {
+      "n": 4,
+      "avg": -6.0,
+      "median": -6.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P3_hold5_s3": {
+      "n": 4,
+      "avg": -1.833,
+      "median": -3.0,
+      "win": 25.0,
+      "pf": 0.19
+     },
+     "P4_hold_guard10": {
+      "n": 4,
+      "avg": -7.881,
+      "median": -9.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P5_hold_guard15": {
+      "n": 4,
+      "avg": -6.274,
+      "median": -9.0,
+      "win": 25.0,
+      "pf": 0.07
+     }
+    },
+    "强势|高β|普通": {
+     "P0_partial": {
+      "n": 1,
+      "avg": 3.801,
+      "median": 3.801,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P1_hold5": {
+      "n": 1,
+      "avg": 14.539,
+      "median": 14.539,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P2_hold10": {
+      "n": 1,
+      "avg": 12.894,
+      "median": 12.894,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P3_hold5_s3": {
+      "n": 1,
+      "avg": 14.539,
+      "median": 14.539,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P4_hold_guard10": {
+      "n": 1,
+      "avg": 14.539,
+      "median": 14.539,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P5_hold_guard15": {
+      "n": 1,
+      "avg": 14.539,
+      "median": 14.539,
+      "win": 100.0,
+      "pf": 99.0
+     }
+    },
+    "强势|防守|龙头强趋势": {
+     "P0_partial": {
+      "n": 2,
+      "avg": -3.0,
+      "median": -3.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P1_hold5": {
+      "n": 2,
+      "avg": -1.675,
+      "median": -1.675,
+      "win": 50.0,
+      "pf": 0.4
+     },
+     "P2_hold10": {
+      "n": 2,
+      "avg": -4.807,
+      "median": -4.807,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P3_hold5_s3": {
+      "n": 2,
+      "avg": -3.0,
+      "median": -3.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P4_hold_guard10": {
+      "n": 2,
+      "avg": -6.307,
+      "median": -6.307,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P5_hold_guard15": {
+      "n": 2,
+      "avg": 0.693,
+      "median": 0.693,
+      "win": 50.0,
+      "pf": 1.15
+     }
+    },
+    "跌透|中性|普通": {
+     "P0_partial": {
+      "n": 1,
+      "avg": -3.0,
+      "median": -3.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P1_hold5": {
+      "n": 1,
+      "avg": 1.884,
+      "median": 1.884,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P2_hold10": {
+      "n": 1,
+      "avg": 2.354,
+      "median": 2.354,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P3_hold5_s3": {
+      "n": 1,
+      "avg": -3.0,
+      "median": -3.0,
+      "win": 0.0,
+      "pf": 0.0
+     },
+     "P4_hold_guard10": {
+      "n": 1,
+      "avg": 1.884,
+      "median": 1.884,
+      "win": 100.0,
+      "pf": 99.0
+     },
+     "P5_hold_guard15": {
+      "n": 1,
+      "avg": 1.884,
+      "median": 1.884,
+      "win": 100.0,
+      "pf": 99.0
+     }
+    }
+   }
+  }
+ },
+ "conclusion": [
+  "§193.0 前置：2026-12-13 commit 8f2b37b8 把 is_buy 默认档从 chan3 改为 fractal5，§156 手册结论（n=3968/3069）已失效；当前口径 n=417/309，持满5日 PF 1.25/1.57 → 0.88。所有依赖该口径的历史结论必须重跑。",
+  "第2层 组合级约束显著降低回撤：样本外 P0 臂 25.45%(无约束) → 11.95%(受约束)，P2 臂 52.70% → 22.22%。",
+  "第2层 信号挤出效应：受约束口径下各臂成交笔数不同(IS 197~347)，臂之间必须用无约束口径做 A/B；受约束口径下『出场快 ≠ 收益高』（槽位空出来当轮无新信号可接 → 资金闲置）。",
+  "第3层 分层选参 = 过拟合，不可用：同一套分层规则在两窗口的同一段给出相反结论（IS 受约束 +87.54 vs 全局 +118.30；OOS 受约束 −48.65 vs 全局 −36.34），且 11~12 层中真正由数据决定的只有 1~2 层。与 §189.3/§189.4 结论一致。",
+  "第4层 巡诊：所有臂 30~41% 的交易属『卖太早』（卖出后 5 日内再涨 ≥3% 且本次亏）；加长持有不解决卖飞（P2_hold10 miss5 仅 5.15%→4.78%，但拿太久率 0%→12.9%）。",
+  "建议：生产维持 T_EXIT_MODE=hold5 不变；P5_hold_guard15（信号日强趋势/龙头 → 止损放宽 −9% + 持有 15 日）是受约束样本外组合收益最高(+43.70%)且拿太久率仅 4.6% 的臂，建议先切 report 观察态积累前向样本，不直接切 on。"
+ ],
+ "limits": [
+  "入场为候选级（未含共振硬闸与共振埋伏），生产实际成交样本更少",
+  "样本量比 §156 旧口径少一个量级，逐票均值差异 <0.3pp 属噪声范围",
+  "日线 OHLC 模拟无法还原日内先后顺序，跳空按开盘价",
+  "最长持有 15 交易日，超长波段误卖成本被低估"
+ ]
+}

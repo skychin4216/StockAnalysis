@@ -43,6 +43,7 @@
 | `multiday_backtest.py` | **多日逐日扫描回测**：对核心股票池在最近几个交易日逐日扫描，输出每天每个周期应选到的股票（含大盘方向判断）。 | `python multiday_backtest.py > out_multiday.txt 2> err_multiday.txt` |
 | `optimize_short.py` | **短线参数拟合**：对短线的持有天数/止盈/止损做网格搜索，找最优参数组合。 | `python optimize_short.py > out_short.txt` |
 | `portfolio_sim.py` | **组合模拟**：AutoTradePortfolioEngine 原型验证，100 万资金模拟选股→建仓→做T→止盈止损→腾笼换鸟全流程。 | `python portfolio_sim.py > out_portfolio.txt` |
+| `bt/t_exit_portfolio_bt.py` | **短T出场「四层递进」第2/3层（2026-12-16 新增，手册 §193）**：组合级 A/B（真实资金 100 万 / 最多 5 只 / 单只 30% / 逐日盯市净值曲线 + 一字板卖不掉 + 成交额×5% 卖出上限）+ 分层选参（大盘三态×β档×龙头强趋势，样本内选参→样本外检验）+ 持仓巡诊（卖太早/拿太久）。双口径输出：受约束（真实组合，会挤掉信号）/ 无约束（所有信号都成交，臂之间可比）。★ 结论：组合约束降回撤（样本外 25.45%→11.95%）但带来信号挤出效应；**分层选参=过拟合不可用**；P5_hold_guard15（强趋势票→止损放宽−9%+持有15日）受约束样本外组合收益最高(+43.70%)。⚠ 入场口径 2026-12-13 由 chan3 改 fractal5，§156 旧结论已作废（详见手册 §193.0）。 | `python bt/t_exit_portfolio_bt.py --days 500 --offset 0` → `data/stats/t_exit_portfolio_bt.json` |
 | `trend_proto.py` | **趋势跟随原型**：复刻 `trend_follow_scan`（超短/短线在牛市大盘下的趋势跟随选股）。 | `python trend_proto.py` |
 | `profit_analyze.py` | **回测补充诊断**：信号时间分布、基准对比（超额 alpha）、周期交叉验证。 | `python profit_analyze.py` |
 | `extend_cache.py` | **缓存扩展**：把 `data/kline_store.json` 的历史K线扩展到 2022-08-01 起（三年 walk-forward 需要 MA250）。腾讯单次 640 根上限，按 2022-08~2024-06 / 2024-06~2026-08 两段拉取拼接；东财接口可用时优先。 | `python extend_cache.py` |
