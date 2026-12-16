@@ -54,11 +54,15 @@ class ToolsTab(QWidget):
         self.btn_reload = QPushButton("🔄 重新加载")
         self.btn_reload.clicked.connect(self.reload)
         self.btn_reload.setMinimumHeight(30)
+        self.btn_selfcheck = QPushButton("🔍 环境自检")
+        self.btn_selfcheck.setMinimumHeight(30)
+        self.btn_selfcheck.clicked.connect(self.selfcheck)
         self.filter_edit = QLineEdit()
         self.filter_edit.setPlaceholderText("🔍 按分组/名称/说明过滤…")
         self.filter_edit.setMinimumHeight(30)
         self.filter_edit.textChanged.connect(self._render)
         bar.addWidget(self.btn_reload)
+        bar.addWidget(self.btn_selfcheck)
         bar.addWidget(self.filter_edit, 1)
         v.addLayout(bar)
 
@@ -119,6 +123,30 @@ class ToolsTab(QWidget):
             if kw in blob:
                 out.append(c)
         return out
+
+    def selfcheck(self):
+        """环境自检：把占位符解析结果直接摊开（exe 里最常见的坑是路径解析）。"""
+        try:
+            from ui.gui import tool_commands as tc
+        except Exception as e:                               # noqa: BLE001
+            self.status.setText("❌ 模块不可用：%s" % e)
+            return
+        ph = tc.placeholders()
+        lines = ["环境自检（占位符解析）"]
+        for k in ("{python}", "{repo}", "{smalltools}", "{data}", "{adb}"):
+            val = ph.get(k) or "(未解析)"
+            ok = "" if val.startswith("(") else ("✅" if os.path.exists(val) or k == "{python}" else "⚠")
+            lines.append("  %-12s %s %s" % (k, ok, val))
+        lines.append("  命令条数 = %d" % len(self._cmds))
+        try:
+            import sys
+            lines.append("  frozen    = %s" % getattr(sys, "frozen", False))
+            lines.append("  exe 目录  = %s" % os.path.dirname(sys.executable))
+        except Exception:                                    # noqa: BLE001
+            pass
+        self.log.appendPlainText("\n" + "\n".join(lines))
+        self.status.setText("✅ 环境自检完成（详情见下方日志）")
+        self.status.setStyleSheet("color:#2ecc71;font-size:11px;")
 
     def _render(self):
         rows = self._filtered()
