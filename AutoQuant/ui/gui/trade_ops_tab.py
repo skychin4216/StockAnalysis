@@ -29,7 +29,7 @@ import time
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
+from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QScrollArea, QTabWidget, QToolButton,
                              QVBoxLayout, QWidget)
 
@@ -579,10 +579,7 @@ class TradeOpsTab(QWidget):
         body.addWidget(self.runner, 1)
         v.addLayout(body, 1)
 
-        self.adv_toggle = QPushButton("高级：完整任务管理 / 全部命令 ↗（独立窗口）")
-        self.adv_toggle.clicked.connect(lambda: self._open_advanced())
-        v.addWidget(self.adv_toggle)
-        self.runner.goto_advanced = self._open_advanced
+        self.runner.goto_advanced = lambda title=None: self._goto_tab(title)
         self._adv_dialog = None
 
         self.select_scene("daily")
@@ -618,6 +615,12 @@ class TradeOpsTab(QWidget):
         readme.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
         self.main_tabs.addTab(work, "操作台")
         self.main_tabs.addTab(readme, "📖 README")
+        # 2026-12-17：完整任务管理/全部命令放操作台旁边（原「高级」独立窗口按钮）
+        self.main_tabs.addTab(LazyTab(
+            lambda: __import__("ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
+            "完整任务管理"), "完整任务管理")
+        from ui.gui.ops_tab import TerminalPanel
+        self.main_tabs.addTab(LazyTab(lambda: TerminalPanel(), "全部命令"), "全部命令")
         outer.addWidget(self.main_tabs, 1)
 
     def _run_cloud_sync(self):
@@ -690,28 +693,17 @@ class TradeOpsTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 
+    def _goto_tab(self, title=None):
+        """runner 里的「打开完整任务管理」跳到操作台旁的同名 Tab。"""
+        target = title or "完整任务管理"
+        for i in range(self.main_tabs.count()):
+            if self.main_tabs.tabText(i) == target:
+                self.main_tabs.setCurrentIndex(i)
+                return
+
     def _open_advanced(self, title=None):
-        """高级工具用独立窗口：原两页需要整屏高度，嵌在底部会把功能清单压到重叠。"""
-        if self._adv_dialog is None:
-            d = QDialog(self)
-            d.setWindowTitle("交易与运维 — 高级工具")
-            d.resize(1500, 850)
-            dv = QVBoxLayout(d)
-            tabs = QTabWidget()
-            tabs.addTab(LazyTab(lambda: __import__(
-                "ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
-                "完整任务管理"), "完整任务管理")
-            from ui.gui.ops_tab import TerminalPanel
-            tabs.addTab(LazyTab(lambda: TerminalPanel(), "全部命令"), "全部命令")
-            dv.addWidget(tabs)
-            self._adv_dialog, self._adv_tabs = d, tabs
-        if title:
-            for i in range(self._adv_tabs.count()):
-                if self._adv_tabs.tabText(i) == title:
-                    self._adv_tabs.setCurrentIndex(i)
-        self._adv_dialog.show()
-        self._adv_dialog.raise_()
-        self._adv_dialog.activateWindow()
+        """兼容旧入口：改为切到操作台旁的 Tab（不再开独立窗口）。"""
+        self._goto_tab(title)
 
     def select_scene(self, key):
         scene = next((s for s in SCENARIOS if s["key"] == key), SCENARIOS[0])
@@ -725,19 +717,37 @@ class TradeOpsTab(QWidget):
                 it.widget().deleteLater()
         for i, step in enumerate(scene["steps"], 1):
             self.step_layout.addWidget(self._card(i, step))
+        # 2026-12-17：执行/复制统一放在步骤列表末尾（原每卡一个按钮太散）
+        bar = QHBoxLayout()
+        run = QPushButton("▶ 执行勾选的步骤")
+        run.setStyleSheet("background:#2E7D32; color:white; font-weight:bold;")
+        run.clicked.connect(self._run_checked)
+        bar.addWidget(run)
+        cp = QPushButton("复制勾选的命令")
+        cp.clicked.connect(self._copy_checked)
+        bar.addWidget(cp)
+        allb = QPushButton("全选")
+        allb.clicked.connect(lambda: self._toggle_all(True))
+        bar.addWidget(allb)
+        noneb = QPushButton("全不选")
+        noneb.clicked.connect(lambda: self._toggle_all(False))
+        bar.addWidget(noneb)
+        bar.addStretch(1)
+        self.step_layout.addLayout(bar)
         self.step_layout.addStretch(1)
 
     def _card(self, idx, step):
         card = QFrame()
         card.setFrameShape(QFrame.StyledPanel)
         lay = QVBoxLayout(card)
-        # 2026-12-09 真机冒烟：原 6px 边距/默认行距让第 4 张卡片要滚动才看全。
+        # 2026-12-17 用户口径：序号改复选框（可勾选批量执行），执行/复制统一放到步骤列表末尾。
         lay.setContentsMargins(8, 3, 8, 3)
         lay.setSpacing(2)
-        title = QLabel("%d. %s" % (idx, step["title"]))
+        title = QCheckBox("%d. %s" % (idx, step["title"]))
+        title.setChecked(True)
         title.setStyleSheet("font-weight:bold;")
-        title.setWordWrap(True)
         lay.addWidget(title)
+        step["_chk"] = title  # 统一操作栏读取勾选状态
         why = QLabel(step["why"])
         why.setWordWrap(True)
         why.setStyleSheet("color:#555;")
@@ -755,16 +765,32 @@ class TradeOpsTab(QWidget):
         exp.setWordWrap(True)
         exp.setStyleSheet("color:#1B5E20;")
         lay.addWidget(exp)
-        row = QHBoxLayout()
-        b = QPushButton("▶ 执行")
-        b.clicked.connect(lambda: self._run(step))
-        row.addWidget(b)
-        c = QPushButton("复制命令")
-        c.clicked.connect(lambda: QApplication.clipboard().setText(step["cmd"]))
-        row.addWidget(c)
-        row.addStretch(1)
-        lay.addLayout(row)
+        # 2026-12-17：每卡的「执行/复制命令」已统一移到步骤列表末尾的操作栏
         return card
+
+    def _checked_steps(self):
+        return [s for s in self.cur_scene["steps"] if s.get("_chk") and s["_chk"].isChecked()]
+
+    def _toggle_all(self, on):
+        for s in self.cur_scene["steps"]:
+            if s.get("_chk"):
+                s["_chk"].setChecked(on)
+
+    def _copy_checked(self):
+        cmds = [s["cmd"] for s in self._checked_steps() if s.get("cmd")]
+        if not cmds:
+            self.runner.status.setText("未勾选任何命令")
+            return
+        QApplication.clipboard().setText("\n".join(cmds))
+        self.runner.status.setText("已复制 %d 条勾选的命令" % len(cmds))
+
+    def _run_checked(self):
+        steps = self._checked_steps()
+        if not steps:
+            self.runner.status.setText("未勾选任何步骤")
+            return
+        for s in steps:
+            self._run(s)
 
     def _run(self, step):
         if step.get("confirm"):

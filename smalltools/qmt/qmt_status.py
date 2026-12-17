@@ -238,6 +238,7 @@ def positions_detail():
         out.append(dict(r, name=d.get('name') or names.get(c) or _code_name(c) or c,
                         price=round(px, 3), mkt_val=round(mv, 2),
                         pnl=round(pnl, 2),
+                        quote_time=str(d.get('time') or ''),  # 2026-12-17：行情时间透传，exe 状态栏显示
                         pnl_pct=round((px / r['avg'] - 1) * 100, 2) if r['avg'] else 0.0,
                         chg_pct=float(d.get('chg_pct') or 0)))
     out.sort(key=lambda x: -x['mkt_val'])

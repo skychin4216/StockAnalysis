@@ -1027,8 +1027,22 @@ class QmtMonitorTab(QWidget):
               f['qty'] or '', f['reason'], f.get('source') or '—']
              for f in reversed(receipts)],
             _fill_color)
-        self.status.setText("刷新于 %s（%s）%s" % (
-            self._refreshed_at, time.strftime('%H:%M:%S'),
+        # 2026-12-17：状态栏显示各数据源新鲜度（用户反馈"很多是12.16的数据"——
+        # 根因是 fills.json / sim_positions.json 等桥接文件旧，但页面只显示日志 mtime，无法分辨）。
+        _fresh = []
+        _fresh.append("持仓快照 %s" % (("%.0f分钟前" % float(_age_min)) if _age_min is not None else (pm.get('snapshot_ts') or '—')))
+        _px_time = ""
+        for p in pos[:1]:
+            _px_time = str(p.get('quote_time') or '')
+        if _px_time:
+            _fresh.append("现价 %s" % _px_time[:16].replace('T', ' '))
+        for nm in ('fills.json', 'sim_positions.json'):
+            f = (d.get('bridge_files') or {}).get(nm) or {}
+            if f.get('mtime'):
+                _fresh.append("%s %s%s" % (nm.replace('.json',''), f['mtime'][5:16],
+                              "⚠旧" if (f.get('age_min') or 0) > 180 else ""))
+        self.status.setText("刷新 %s ｜ %s%s" % (
+            time.strftime('%H:%M:%S'), " · ".join(_fresh),
             (" ｜ " + _diag) if _diag else ""))
         # 2026-12-12：refresh 会覆盖状态栏 → 把「动作结果文案」补回去，
         # 否则用户点完「请求全历史」只看到刷新时间，看不到结果。
