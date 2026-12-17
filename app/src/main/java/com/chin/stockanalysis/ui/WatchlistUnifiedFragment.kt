@@ -1589,19 +1589,6 @@ class WatchlistUnifiedFragment : Fragment() {
     /** 主板口径统一走 BoardUtils（旧实现 sh6 会把科创板 688 误判为主板，且不兼容裸码）。 */
     private fun isMainBoard(code: String): Boolean = com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 
-    // ═══════════════════════════════════════
-    /**
-     * 外部分享入口：接收其他应用分享的图片/PDF/文字，
-     * 切换到自选 Tab 并过滤 AI 推荐来源。
-     */
-    fun handleSharedContent(uri: android.net.Uri?, text: String?) {
-        // 切换到自选模式并过滤 AI 推荐
-        currentMode = ViewMode.WATCHLIST
-        selectedSource = "AI推荐"
-        updateToggleState()
-        loadData()
-    }
-
     /** 2026-11-08：改为落到「备选池」（AI 精选结果后续直接并入备选池，不再单设自选/AI 模式） */
     fun switchToInstitutionalMode() {
         currentMode = ViewMode.CANDIDATE

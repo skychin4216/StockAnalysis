@@ -46,6 +46,16 @@ class _RefreshThread(QThread):
 
     def run(self):
         try:
+            # 2026-12-17：exe **主动**同步 QMT 桥持仓（像 QMT 那样实时更新），
+            # 读 positions_export.json → qmt_live 事实源 → 合并进 holdings.json。
+            # 原来只被动重读 holdings.json，QMT 那边变了要等 holdings_flow 守护每小时同步。
+            # 这里随 30s 自动刷新主动拉一次（有 sig 变化才写盘，无变化零开销）。
+            try:
+                from qmt import qmt_live as _QL
+                _QL.sync_from_export()
+                _QL.merge_into_view()
+            except Exception:  # noqa: BLE001  QMT 未登录/桥文件缺失时静默用现有持仓
+                pass
             store = tp.load_store_slim(tp.needed_codes())
             rows = tp.build_rows(False, store)   # 解套侧即可拿到账户分组
             locked = set()

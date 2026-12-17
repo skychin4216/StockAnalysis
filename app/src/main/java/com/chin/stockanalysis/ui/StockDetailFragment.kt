@@ -2459,23 +2459,6 @@ class StockDetailFragment : Fragment() {
         return chart
     }
 
-    /** 点击匹配趋势区 → 返回主框架并跳转「股票→K线趋势」页聚焦本股 */
-    private fun jumpToTrendGraph(tag: String) {
-        val act = requireActivity()
-        if (act !is MainActivity) {
-            android.widget.Toast.makeText(act, "仅主页面支持跳转趋势图谱", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        Log.i(TAG, "详情页匹配「$tag」，跳转 K线趋势页聚焦 $stockName($stockCode)")
-        try {
-            // 详情页是通过 replace 覆盖在 content 上的，先出栈返回主框架再切页
-            act.supportFragmentManager.popBackStack()
-        } catch (_: Exception) {}
-        act.findViewById<View>(android.R.id.content)?.postDelayed({
-            if (isAdded) act.navigateToTrendPattern(stockCode, stockName)
-        }, 350)
-    }
-
     /** 切换回个股 K 线 */
     private fun switchToStockKline() {
         lifecycleScope.launch(Dispatchers.IO) {
