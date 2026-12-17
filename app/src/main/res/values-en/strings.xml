@@ -3,7 +3,7 @@
     <string name="app_name">Stock Analysis</string>
 
     <!-- Bottom Navigation -->
-    <string name="nav_chat">Chat</string>
+    <string name="nav_holdings">Holdings</string>
     <string name="nav_agent">Agent</string>
     <string name="nav_stock">StockPool</string>
     <string name="nav_strategy">Workbench</string>

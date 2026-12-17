@@ -1366,11 +1366,12 @@ class QuantWorkbenchFragment : Fragment() {
                 isClickable = true; setOnClickListener { setViewMode(6) }
             }.also { signalBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
 
-            // 回测（圆形）
+            // 回测（圆形）—— 2026-12-17 用户口径「回测基本没用」，隐藏入口（mode3 深链仍可用）
             addView(TextView(requireContext()).apply {
                 text = "回测"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#2E7D32")) }
                 isClickable = true; setOnClickListener { setViewMode(3) }
+                visibility = View.GONE
             }.also { backtestBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 统计（圆形，工作台统计，置于行末最右侧，2026-10-11 自「数据」tab 迁入）
             addView(TextView(requireContext()).apply {

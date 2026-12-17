@@ -158,7 +158,10 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
 4. 公司主营业务简介，核心竞争力
 5. 是否存在暴雷风险（资金、业绩、债务）
 6. 结论：建议持有/买入/观望/规避，并给出理由"""
-                                if (activity is MainActivity) { (activity as MainActivity).switchToChatAndSend(q); dismiss() }
+                                // 2026-12-17：对话改弹窗，解除 MainActivity 类型限制
+                                (activity as? androidx.fragment.app.FragmentActivity)?.let {
+                                    com.chin.stockanalysis.ui.AiChatLauncher.open(it, q); dismiss()
+                                }
                             }
                         }; row.addView(aiBtn); container.addView(row)
                     }

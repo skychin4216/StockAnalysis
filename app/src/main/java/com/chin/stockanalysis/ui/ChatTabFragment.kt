@@ -227,6 +227,14 @@ class ChatTabFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             com.chin.stockanalysis.memory.MemoryBodyStore.refresh(requireContext())
         }
+        // 2026-12-17：作为 AiChatHostDialog 弹窗内容时，带初始 prompt 自动发首问
+        // （详情页「向AI追问」/新闻详情/策略结果等外部入口都走这条）。
+        val initial = arguments?.getString(AiChatHostDialog.ARG_INITIAL_PROMPT).orEmpty()
+        if (initial.isNotBlank()) {
+            view?.postDelayed({
+                if (isAdded) sendMessageFromExternal(initial)
+            }, 400)
+        }
     }
 
     override fun onResume() { super.onResume(); initProvider() }
