@@ -2,12 +2,14 @@ package com.chin.stockanalysis.ui
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import com.chin.stockanalysis.daemon.AutoPickRhythm
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.database.StockNameResolver
@@ -48,7 +50,7 @@ object DaemonStatusDialog {
     // 常驻通知每点一次都投递新 Intent → 原来每次 show() 都 new 一个 AlertDialog 叠加，
     // 且每次都起一个绑 lifecycleScope 的协程（含新浪 HTTP）互不取消 → 多个模态窗 +
     // 多个挂起请求 → 看起来"点几次就死屏"。现在重复 show 先关旧窗、取消旧 Job。
-    private var dlg: AlertDialog? = null
+    private var dlg: android.app.Dialog? = null
     private var loadJob: Job? = null
 
     private fun fmtTime(ms: Long): String = if (ms <= 0L) "—" else
@@ -114,6 +116,9 @@ object DaemonStatusDialog {
     }
 
     fun show(ctx: Context, scope: CoroutineScope, onOpenStock: (String, String) -> Unit) {
+        val dens = ctx.resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * dens).toInt()
+        val WRAP_CONTENT = ViewGroup.LayoutParams.WRAP_CONTENT
         // 先关旧窗、取消旧加载任务（死屏根治）
         loadJob?.cancel()
         dlg?.dismiss()
@@ -124,13 +129,38 @@ object DaemonStatusDialog {
         val state = runCatching { AutoPickRhythm.snapshot(ctx) }
             .getOrDefault(JSONObject())
 
-        val scroll = ScrollView(ctx)
+        val scroll = ScrollView(ctx).apply { setBackgroundColor(Color.WHITE) }
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 16, 20, 16)
         }
         scroll.addView(box, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        // 2026-12-17：自定义标题行（含 全屏/还原/关闭），不再用 AlertDialog 的 title/button bar
+        // —— Material3 的 ContentFrameLayout padding + title/button bar 让 MATCH_PARENT 也满不了屏。
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(8))
+        }
+        header.addView(TextView(ctx).apply {
+            text = "盘段守护状态"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(0xFF212121.toInt())
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        })
+        fun headerBtn(label: String): TextView = TextView(ctx).apply {
+            text = label; textSize = 12f; setTextColor(0xFF1565C0.toInt())
+            setPadding(dp(10), dp(4), dp(10), dp(4)); isClickable = true
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+        }
+        val fullBtn = headerBtn("还原")
+        val closeBtn = headerBtn("关闭")
+        header.addView(fullBtn)
+        header.addView(closeBtn)
+        box.addView(header)
 
         box.addView(TextView(ctx).apply {
             text = status + "\n" + statusDetail(state)
@@ -156,30 +186,33 @@ object DaemonStatusDialog {
         box.addView(listBox, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val dialog = AlertDialog.Builder(ctx).setTitle("盘段守护状态")
-            .setView(scroll)
-            .setNeutralButton("全屏", null)
-            .setPositiveButton("关闭", null).create()
+        // 2026-12-17：弃用 AlertDialog.Builder（Material3 的 title/padding 让 setLayout
+        // MATCH_PARENT 也满不了屏）。改自定义 Dialog：默认**真全屏** + decorView padding 清零。
+        val dialog = android.app.Dialog(ctx, android.R.style.Theme_Translucent_NoTitleBar)
+        dialog.setContentView(scroll)
         dialog.setOnDismissListener { dlg = null; loadJob?.cancel() }
         dlg = dialog
         dialog.show()
-
-        // 放大按钮改为**真全屏**（MATCH_PARENT），还原回原尺寸
+        dialog.window?.apply {
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            decorView.setBackgroundColor(Color.WHITE)
+            decorView.setOnApplyWindowInsetsListener { v, insets ->
+                v.setPadding(0, 0, 0, 0)
+                insets
+            }
+        }
         val dm = ctx.resources.displayMetrics
         val normalW = (dm.widthPixels * 0.94f).toInt()
         val normalH = (dm.heightPixels * 0.72f).toInt()
-        var expanded = false
-        dialog.window?.setLayout(normalW, normalH)
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+        var expanded = true   // 默认全屏
+        fullBtn.setOnClickListener {
             expanded = !expanded
-            if (expanded) {
-                dialog.window?.setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            } else {
-                dialog.window?.setLayout(normalW, normalH)
-            }
-            (it as? TextView)?.text = if (expanded) "还原" else "全屏"
+            dialog.window?.setLayout(
+                if (expanded) ViewGroup.LayoutParams.MATCH_PARENT else normalW,
+                if (expanded) ViewGroup.LayoutParams.MATCH_PARENT else normalH)
+            fullBtn.text = if (expanded) "还原" else "全屏"
         }
+        closeBtn.setOnClickListener { dialog.dismiss() }
 
         loadJob = scope.launch(Dispatchers.IO) {
             val rows = runCatching {

@@ -90,9 +90,11 @@ class QuantWorkbenchFragment : Fragment() {
             for (raw in lines) {
                 val line = raw.trim()
                 if (line.isEmpty() || line.startsWith("（") || line.startsWith("⚠️")) continue
-                val cm = Regex("""\(([a-z]{2}\d{6})\)""").find(line) ?: continue
+                // 2026-12-17：兼容裸码 —— 守护写入的做T信号 stockCode 可能无 sh/sz 前缀，
+                // 原正则 \([a-z]{2}\d{6}\) 全失配 → 结果页空白。改为括号内任意 6 位码。
+                val cm = Regex("""\((?:[a-z]{2})?(\d{6})\)""").find(line) ?: continue
                 val code = cm.groupValues[1]
-                val bare = code.replace(Regex("^[a-z]{2}"), "")
+                val bare = code
                 val nm = Regex("""^(.+?)\(""").find(line)?.groupValues?.get(1)?.trim() ?: code
                 val metrics = line.substringAfter(")").substringBeforeLast("|").trim()
                 val verdict = line.substringAfterLast("|").trim()

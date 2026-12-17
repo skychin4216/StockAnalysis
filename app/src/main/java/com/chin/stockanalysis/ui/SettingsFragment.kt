@@ -569,11 +569,24 @@ class SettingsFragment : Fragment() {
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
-            setPadding(10, 4, 10, 4)
+            setPadding((12 * resources.displayMetrics.density).toInt(),
+                (5 * resources.displayMetrics.density).toInt(),
+                (12 * resources.displayMetrics.density).toInt(),
+                (5 * resources.displayMetrics.density).toInt())
+            // 2026-12-17：去 Material 默认阴影 + 圆角描边扁平化（轮间隔/电池/悬浮框授权/立即跑一轮）
+            stateListAnimator = null
+            elevation = 0f
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 14f * resources.displayMetrics.density
+                setColor(android.graphics.Color.parseColor("#F5F7FA"))
+                setStroke(1, android.graphics.Color.parseColor("#D7DEE8"))
+            }
+            setTextColor(android.graphics.Color.parseColor("#37474F"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { setMargins(0, 0, (6 * resources.displayMetrics.density).toInt(), 0) }
             setOnClickListener { onClick() }
         }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }

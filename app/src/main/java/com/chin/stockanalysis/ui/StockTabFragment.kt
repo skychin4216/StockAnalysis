@@ -112,7 +112,8 @@ class StockTabFragment : Fragment() {
             1 -> com.chin.stockanalysis.strategy.trade.AmbushFragment()  // 雷达（原工作台）
             2 -> TrendChartTabFragment()                          // 扫描（原工作台技术扫描）
             3 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
-            4 -> SectorBoardFragment()                            // 板块（行业/概念二级切换）
+            // 2026-12-17：板块直接=行业页（行业/概念内容重复，删除概念二级切换，内容上移）
+            4 -> SectorTabFragment.newInstance(2)
             else -> throw IllegalArgumentException("Unknown position: $position")
         }
     }

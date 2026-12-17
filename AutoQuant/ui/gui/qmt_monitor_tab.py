@@ -197,30 +197,32 @@ _QMT = os.path.join(_SMALL, 'qmt')
 WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
 _README_PATH = os.path.join(_REPO, 'docs', 'QMT监控页说明.md')
 _README_FALLBACK = """QMT 交易监控 · 使用说明
+════════════════════════════════════════
 
-数据源：smalltools/qmt/qmt_status.py（与命令行 qmt_status 同一事实源）；
-QMT 策略 print 在 XtClient_FormulaOutput_*.log（不是 Formula.log）。
+【数据源】
+  smalltools/qmt/qmt_status.py（与命令行 qmt_status 同一事实源）
+  QMT 策略 print 在 XtClient_FormulaOutput_*.log（不是 Formula.log）
 
-按钮：
-· 刷新：重取持仓/委托/成交/回执。
-· 预览订单：按今日候选生成订单清单，只预览，不写盘不下单。
-· 写入订单：写 data/qmt_bridge/orders.json 交给 QMT；仅交易日 09:25~15:05 放行。
-· 清空委托 / 清空回执：只清界面对应列表；选择「连本地记录一起清」会先备份到
-  tmp/qmt_clear_<时间>/，再清 orders.json / fills.json。
-· 请求全历史：生成 830 只 QMT 全历史请求（status=pending）。
-· 台账→PC银泰：把 sim_positions.json 模拟成交桥接到 PC qmt_live 账户并推 APK。
+【按钮】
+  刷新　　　　　重取持仓 / 委托 / 成交 / 回执
+  预览订单　　　按今日候选生成订单清单，只预览，不写盘不下单
+  写入订单　　　写 data/qmt_bridge/orders.json 交给 QMT；仅交易日 09:25~15:05 放行
+  清空委托/回执 只清界面列表；选「连本地记录一起清」会先备份到
+  　　　　　　　tmp/qmt_clear_<时间>/ 再清 orders.json / fills.json
+  请求全历史　　生成 830 只 QMT 全历史请求（status=pending）
+  台账→PC银泰　 把 sim_positions.json 模拟成交桥接到 PC qmt_live 账户并推 APK
 
-五个视图：
-持仓（真实+模拟合并，成本/现价/浮盈/今日涨跌）
-委托（orders.json，含 D+1~D+5 巡诊列）
-成交（只列 DEAL 真成交；模拟盘为空正常）
-回执（SENT/BLOCKED/EXPIRED/CANCEL_FAILED + 执行主体）
-巡诊（orders_history.jsonl 逐笔 D+1~D+5 最高/收盘/1分钟确认/盈亏比/回撤）
+【五个视图】
+  持仓　真实+模拟合并，成本 / 现价 / 浮盈 / 今日涨跌
+  委托　orders.json，含 D+1~D+5 巡诊列
+  成交　只列 DEAL 真成交；模拟盘为空正常
+  回执　SENT/BLOCKED/EXPIRED/CANCEL_FAILED + 执行主体
+  巡诊　orders_history.jsonl 逐笔 D+1~D+5 最高/收盘/1分钟确认/盈亏比/回撤
 
-重要区分：
-· QMT 策略在运行 ≠ PC 授权心跳新鲜；心跳停了新单会 BLOCKED。
-· SENT ≠ 成交；成交页为空可能只是已报未成交，回执页看 SENT/BLOCKED。
-· 清空默认只清界面；动磁盘前一定备份。
+【重要区分】
+  · QMT 策略在运行 ≠ PC 授权心跳新鲜；心跳停了新单会 BLOCKED
+  · SENT ≠ 成交；成交页为空可能只是已报未成交，回执页看 SENT/BLOCKED
+  · 清空默认只清界面；动磁盘前一定备份
 
 完整说明见 docs/QMT监控页说明.md。
 """
