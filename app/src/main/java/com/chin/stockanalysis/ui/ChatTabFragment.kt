@@ -1449,63 +1449,6 @@ class ChatTabFragment : Fragment() {
      * 处理外部分享的内容（图片/PDF/文字）。
      * OCR 识别后发送到 AI 对话，分析完成后询问是否保存到机构推荐。
      */
-    fun handleSharedContent(sharedUri: android.net.Uri?, sharedText: String?) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            // 等待 UI 就绪
-            kotlinx.coroutines.delay(500)
-            if (!isAdded) return@launch
-
-            if (sharedUri != null) {
-                // 有 URI → 判断类型（图片 or PDF）
-                val mimeType = requireContext().contentResolver.getType(sharedUri) ?: ""
-                val path = sharedUri.path ?: ""
-                when {
-                    mimeType.startsWith("image/") || path.matches(Regex(""".*\.(jpg|jpeg|png|bmp|webp)$""", RegexOption.IGNORE_CASE)) -> {
-                        // 图片 → OCR
-                        val content = extractTextFromImage(sharedUri)
-                        if (content.text.isNotBlank() && content.text != "[图片: unknownxunknown]") {
-                            val ocrText = content.text
-                            sharedExtractedText = ocrText
-                            pendingInstitutionalSave = true
-                            sendMessage("[分享图片 OCR]\n$ocrText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-                        } else {
-                            sendMessage("[分享图片] 无法提取内容", skipStockContext = true)
-                        }
-                    }
-                    mimeType == "application/pdf" || path.endsWith(".pdf", ignoreCase = true) -> {
-                        // PDF → 提取文字
-                        val fileName = getFileNameFromUri(sharedUri) ?: "PDF"
-                        val extractedText = extractTextFromFile(sharedUri, fileName)
-                        if (extractedText.isNotBlank()) {
-                            sharedExtractedText = extractedText
-                            pendingInstitutionalSave = true
-                            sendMessage("[分享PDF: $fileName]\n$extractedText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-                        } else {
-                            sendMessage("[分享PDF] 无法提取内容", skipStockContext = true)
-                        }
-                    }
-                    else -> {
-                        // 其他文件 → 尝试提取
-                        val fileName = getFileNameFromUri(sharedUri) ?: "文件"
-                        val extractedText = extractTextFromFile(sharedUri, fileName)
-                        if (extractedText.isNotBlank()) {
-                            sharedExtractedText = extractedText
-                            pendingInstitutionalSave = true
-                            sendMessage("[分享文件: $fileName]\n$extractedText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-                        } else {
-                            sendMessage("[分享文件] 无法提取内容: $fileName", skipStockContext = true)
-                        }
-                    }
-                }
-            } else if (!sharedText.isNullOrEmpty()) {
-                // 纯文字分享
-                sharedExtractedText = sharedText
-                pendingInstitutionalSave = true
-                sendMessage("[分享文字]\n$sharedText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-            }
-        }
-    }
-
     private fun showEditMessageDialog(position: Int) {
         if (position !in messages.indices || !messages[position].isUser) return
         val input = EditText(requireContext()).apply { setText(messages[position].content); setSelection(text?.length ?: 0) }

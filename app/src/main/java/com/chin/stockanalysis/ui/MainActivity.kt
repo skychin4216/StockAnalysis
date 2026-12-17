@@ -468,11 +468,6 @@ class MainActivity : AppCompatActivity() {
         }, 350)
     }
 
-    /** 2026-12-17：对话改全屏弹窗。所有外部"问AI"调用点保持签名不变，内部改弹窗。 */
-    fun switchToChatAndSend(message: String) {
-        AiChatLauncher.open(this, message)
-    }
-
     private class MainTabAdapter(
         activity: AppCompatActivity,
         private val fragments: List<Fragment>

@@ -70,11 +70,15 @@ class StrategyFragment : Fragment() {
             applyTradeMode(m)
         }
 
-        // 2026-12-17：雷达/技术扫描移到「股池」一级页（本页只留 工作台/策略库）
+        // 2026-12-17 用户定稿：工作台内改为 4 个并列一级 Tab
+        //   选股 / 统计 / 行情 / 策略库（持仓已独立底栏、通知已移入持仓页、回测隐藏）
+        // 每 Tab 挂独立 Fragment，不用 setViewMode 内联切换。
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = when (position) {
-                0 -> "工作台"
-                1 -> "策略库"
+                0 -> "选股"
+                1 -> "统计"
+                2 -> "行情"
+                3 -> "策略库"
                 else -> ""
             }
         }.attach()
@@ -166,20 +170,33 @@ class StrategyFragment : Fragment() {
         viewPager.postDelayed({ runOnWorkbench(action, period, op, attempt + 1) }, 150L)
     }
 
-    /** 切到「工作台」并切换其顶部视图模式（0选股/1做T/2解套/3回测/5统计/6持仓/7通知） */
+    /** 2026-12-17：深链 mode → 新并列 Tab。
+     *  0选股→Tab0 / 5统计→Tab1 / 14行情→Tab2 / 其余(1做T/2解套/6持仓/7通知/3回测)→对应页。 */
     private fun applyTradeMode(mode: Int) {
-        viewPager.setCurrentItem(0, false)
-        runOnWorkbench("SWITCH_TRADE_MODE", mode, null)
+        val tab = when (mode) {
+            5 -> 1                        // 统计
+            14 -> 2                       // 行情
+            else -> 0                     // 选股及其余旧 mode（持仓/通知/回测走各自入口）
+        }
+        viewPager.setCurrentItem(tab, false)
     }
 
     private class StrategyTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        // 2026-12-17：雷达(AmbushFragment)/技术扫描(TrendChartTabFragment)已移到股池页
-        override fun getItemCount() = 2
+        // 2026-12-17：选股/统计/行情/策略库 4 个并列一级 Tab。
+        // 统计/行情用独立 Fragment（StrategyImportFragment.statsOnly / MarketOverviewFragment），
+        // 选股用 QuantWorkbenchFragment（隐藏其顶部 chip 行，避免与本层 Tab 重复）。
+        override fun getItemCount() = 4
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
-                0 -> com.chin.stockanalysis.strategy.trade.QuantWorkbenchFragment()
-                1 -> StrategyListFragment()
+                0 -> com.chin.stockanalysis.strategy.trade.QuantWorkbenchFragment().apply {
+                    arguments = Bundle().apply { putBoolean("hide_top_chips", true) }
+                }
+                1 -> com.chin.stockanalysis.ui.StrategyImportFragment().apply {
+                    arguments = Bundle().apply { putBoolean("statsOnly", true) }
+                }
+                2 -> com.chin.stockanalysis.strategy.trade.MarketOverviewFragment()
+                3 -> StrategyListFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }

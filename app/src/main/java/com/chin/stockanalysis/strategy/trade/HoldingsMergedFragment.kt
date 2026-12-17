@@ -91,6 +91,8 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
                 putString("signal_filter", "un")
             }
         }
+        // 2026-12-17：通知从工作台移入持仓页（第4个子Tab）
+        3 -> com.chin.stockanalysis.ui.NotificationPanelFragment()
         else -> Fragment()
     }
 
@@ -168,6 +170,6 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
 
     companion object {
         // 2026-10-31 用户口径：删除「账户管理」页（新增/删除/改名/资金已并入「账户」页工具条 + 长按账户名）
-        val TITLES = listOf("账户", "做T", "解套")
+        val TITLES = listOf("账户", "做T", "解套", "通知")  // 2026-12-17：通知从工作台移入
     }
 }

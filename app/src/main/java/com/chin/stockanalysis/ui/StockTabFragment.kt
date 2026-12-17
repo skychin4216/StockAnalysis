@@ -65,14 +65,13 @@ class StockTabFragment : Fragment() {
         ))
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
-            // 2026-12-17 用户口径：备选池 / 雷达 / 扫描 / 龙头 / 行业 / 概念
+            // 2026-12-17 用户口径：备选池 / 雷达 / 扫描 / 龙头 / 板块（行业+概念合并）
             tab.text = when (position) {
                 0 -> "备选池"
                 1 -> "📡雷达"
                 2 -> "扫描"
                 3 -> "龙头"
-                4 -> "行业"
-                5 -> "概念"
+                4 -> "板块"
                 else -> ""
             }
         }.attach()
@@ -106,15 +105,14 @@ class StockTabFragment : Fragment() {
     }
 
     private class Adapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 6
+        override fun getItemCount() = 5
 
         override fun createFragment(position: Int): Fragment = when (position) {
             0 -> WatchlistUnifiedFragment()                       // 备选池（2026-11-19 置顶）
             1 -> com.chin.stockanalysis.strategy.trade.AmbushFragment()  // 雷达（原工作台）
             2 -> TrendChartTabFragment()                          // 扫描（原工作台技术扫描）
             3 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
-            4 -> SectorTabFragment.newInstance(2)                  // 行业
-            5 -> SectorTabFragment.newInstance(3)                  // 概念
+            4 -> SectorBoardFragment()                            // 板块（行业/概念二级切换）
             else -> throw IllegalArgumentException("Unknown position: $position")
         }
     }

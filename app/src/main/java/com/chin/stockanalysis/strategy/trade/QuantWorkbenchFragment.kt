@@ -192,6 +192,11 @@ class QuantWorkbenchFragment : Fragment() {
             )
         }
         buildUI()
+        // 2026-12-17：作为 StrategyFragment「选股」Tab 时，外层已有 选股/统计/行情/策略库
+        // 并列 Tab，隐藏本页顶部 chip 行（第 0 个子 View），避免两层入口重复。
+        if (arguments?.getBoolean("hide_top_chips", false) == true && rootLayout.childCount > 0) {
+            rootLayout.getChildAt(0).visibility = View.GONE
+        }
         return rootLayout
     }
 
