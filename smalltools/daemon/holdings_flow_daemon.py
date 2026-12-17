@@ -67,7 +67,7 @@ NAT_FLOW_JSON = os.path.normpath(os.path.join(
     ROOT, "app", "src", "main", "assets", "data", "national_flow_hist.json"))
 
 # 默认阈值
-DEFAULT_INTERVAL = 3600              # 守护间隔（1h，与 _market_scan 对齐）
+DEFAULT_INTERVAL = 300               # 守护间隔（2026-12-17 由 1h→5min：QMT _export_positions 60s 节流，5min 足够兜底同步持仓）
 SECTOR_INFLOW_YI = 10.0              # 单板块主力净流入 ≥10 亿 → 推（避免噪音）
 SECTOR_OUTFLOW_YI = -10.0            # 单板块主力净流出 ≤-10 亿 → 推
 SECTOR_DELTA_YI = 5.0                # 环比变化 ≥5 亿 → 推

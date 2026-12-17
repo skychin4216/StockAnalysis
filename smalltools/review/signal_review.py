@@ -38,6 +38,8 @@ from phase import phase4_indicators as PI  # noqa: E402
 ROUND_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                             "pick_round_ledger.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
+# 2026-12-17：做T信号台账纳入逐信号复盘（APK→PC 镜像归档）。
+T_RECS = os.path.join(ROOT, "data", "apk_picks", "t_recs.jsonl")
 
 
 def _f(v, default=0.0):
@@ -164,17 +166,38 @@ def build(asof=None):
         picks.append({"code": str(h.get("code") or ""), "name": h.get("name") or "",
                       "source": "holding_T", "time": asof + " 15:00",
                       "entry": _f(h.get("avg"))})
+    # 2026-12-17：纳入**每一次做T信号**（t_recs.jsonl 按 trade_date 归档），
+    # 每条独立复盘（含 signal_type 正T/反T 与镜像时刻），不再只复盘持仓模拟。
+    for rec in _load_jsonl(T_RECS, limit=400):
+        if str(rec.get("trade_date") or "")[:10] != asof:
+            continue
+        mirror = str(rec.get("_mirror") or "")      # phone_YYYYMMDD_HHMMSS
+        hhmm = ""
+        m = __import__("re").search(r"(\d{8})_(\d{6})", mirror)
+        if m:
+            hhmm = "%s-%s-%s %s:%s" % (m.group(1)[:4], m.group(1)[4:6], m.group(1)[6:],
+                                        m.group(2)[:2], m.group(2)[2:4])
+        picks.append({
+            "code": str(rec.get("stock_code") or ""),
+            "name": rec.get("stock_name") or "",
+            "source": "T:" + str(rec.get("signal_type") or "T"),
+            "time": hhmm or (asof + " 09:30"),
+            "entry": _f(rec.get("suggested_price")),
+        })
     if not picks:
         print("signal_review: %s 无候选/持仓，跳过" % asof)
         return None
 
+    # 2026-12-17：**逐信号复盘** —— 去重键从裸码改为 (bare, source, time)，
+    # 同一只票的不同来源/不同时刻信号各自独立复盘（原来同票多条只留一条）。
     seen, rows = set(), []
     for p in picks:
         code = _code_norm(p["code"])
         bare = code[-6:]
-        if not bare.isdigit() or bare in seen:
+        key = (bare, p["source"], p["time"])
+        if not bare.isdigit() or key in seen:
             continue
-        seen.add(bare)
+        seen.add(key)
         snaps = (store.get(code) or {}).get("snaps") or []
         if not snaps:
             for k, v in store.items():
@@ -183,7 +206,9 @@ def build(asof=None):
                     break
         idx = next((i for i, b in enumerate(snaps)
                     if str(b.get("date") or "")[:10] >= asof), None)
-        if idx is None or idx >= len(snaps) - 1:
+        # 2026-12-17：当日信号（idx=最后一根）也要复盘 —— 用当日收盘结算 0 日，
+        # 标 pending=True 表示前瞻尚未展开（原来直接 continue → 当日信号全部漏复盘）。
+        if idx is None:
             continue
         bar = snaps[idx]
         entry = p["entry"] if p["entry"] > 0 else _f(bar.get("close"))
@@ -202,6 +227,8 @@ def build(asof=None):
             "signals": _signals(snaps, idx),
             "fwd": _fwd(snaps, idx, entry),
             "chase_pct": round((entry / ma20 - 1) * 100, 2) if ma20 else 0,
+            # 2026-12-17：当日信号前瞻未展开（idx 无后续 K 线）→ 标 pending
+            "pending": idx >= len(snaps) - 1,
         }
         row["judge"] = _why(row)
         rows.append(row)
