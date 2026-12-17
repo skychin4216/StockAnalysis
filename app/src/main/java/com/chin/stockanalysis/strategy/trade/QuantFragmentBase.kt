@@ -1989,8 +1989,9 @@ abstract class QuantFragmentBase : Fragment() {
      */
     protected fun askAiForTradeAdvice() {
         val act = activity
-        if (act !is com.chin.stockanalysis.ui.MainActivity) {
-            Toast.makeText(requireContext(), "请在策略页使用 AI 咨询", Toast.LENGTH_SHORT).show()
+        // 2026-12-17：对话改弹窗，任意 FragmentActivity 都能弹（不再限定 MainActivity）
+        if (act !is androidx.fragment.app.FragmentActivity) {
+            Toast.makeText(requireContext(), "当前页面无法打开 AI 咨询", Toast.LENGTH_SHORT).show()
             return
         }
         val periodTitle = if (positionTitlePrefix.isNotEmpty()) positionTitlePrefix else getQuantType()
@@ -2032,7 +2033,7 @@ abstract class QuantFragmentBase : Fragment() {
                     if (!isAdded) return@withContext
                     progressBar.visibility = View.GONE
                     statusTv.text = "✅ AI 指令已发送"
-                    act.switchToChatAndSend(prompt)
+                    com.chin.stockanalysis.ui.AiChatLauncher.open(act, prompt)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "askAiForTradeAdvice 失败: ${e.message}")

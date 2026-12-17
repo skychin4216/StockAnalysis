@@ -758,10 +758,11 @@ class StockDetailFragment : Fragment() {
                     "3. 资金面分析（主力资金流向、机构动态）\n" +
                     "4. 风险评估与投资建议\n" +
                     "请严格基于实时数据分析，不要使用训练数据中的旧价格。"
-                val mainActivity = activity as? com.chin.stockanalysis.ui.MainActivity
-                if (mainActivity != null) {
-                    activity?.supportFragmentManager?.popBackStack()
-                    mainActivity.switchToChatAndSend(msg)
+                // 2026-12-17：详情页面现在是独立 StockDetailActivity（原来强转 MainActivity
+                // 永远为 null → 按钮点了没反应的 bug）。改为直接弹 AI 对话弹窗，带股票上下文。
+                val act = activity as? androidx.fragment.app.FragmentActivity
+                if (act != null) {
+                    com.chin.stockanalysis.ui.AiChatLauncher.open(act, msg)
                 }
             }
         })

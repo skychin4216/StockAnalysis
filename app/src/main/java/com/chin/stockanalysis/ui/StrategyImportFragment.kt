@@ -2458,7 +2458,9 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 val prompt = sb.toString()
                 withContext(Dispatchers.Main) {
                     setBusy(false, "✅ 已生成跨周期分析请求")
-                    (activity as? MainActivity)?.switchToChatAndSend(prompt)
+                    (activity as? androidx.fragment.app.FragmentActivity)?.let {
+                        com.chin.stockanalysis.ui.AiChatLauncher.open(it, prompt)
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "跨周期分析失败: ${e.message}", e)

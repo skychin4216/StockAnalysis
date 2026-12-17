@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 2026-11-10 用户口径：最常用的放首位 → 工作台 / 股池 / 对话 / 远程 / 我的 -->
+    <!-- 2026-12-17 用户口径：对话改为弹窗(AiChatHostDialog)，底栏腾出的坑给最高频的持仓
+         → 工作台 / 股池 / 持仓 / 远程 / 我的 -->
     <item
         android:id="@+id/nav_strategy"
         android:icon="@drawable/ic_nav_strategy"
@@ -13,9 +14,9 @@
         android:title="@string/nav_stock" />
 
     <item
-        android:id="@+id/nav_chat"
-        android:icon="@drawable/ic_nav_chat"
-        android:title="@string/nav_chat" />
+        android:id="@+id/nav_holdings"
+        android:icon="@drawable/ic_nav_holdings"
+        android:title="@string/nav_holdings" />
 
     <!-- 2026-09-26：Material BottomNavigationView 硬上限 5 项，
          「智能体」从底栏移到对话页「🧠 专家」旁的 🤖 按钮（AgentHostDialog 全屏弹窗）。 -->

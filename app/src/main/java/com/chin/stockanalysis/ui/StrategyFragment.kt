@@ -70,12 +70,11 @@ class StrategyFragment : Fragment() {
             applyTradeMode(m)
         }
 
+        // 2026-12-17：雷达/技术扫描移到「股池」一级页（本页只留 工作台/策略库）
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = when (position) {
                 0 -> "工作台"
-                1 -> "📡雷达"
-                2 -> "技术扫描"
-                3 -> "策略库"
+                1 -> "策略库"
                 else -> ""
             }
         }.attach()
@@ -105,21 +104,8 @@ class StrategyFragment : Fragment() {
         return root
     }
 
-    /** 切到「技术扫描」并把指定股票聚焦（个股详情页联动入口） */
-    fun openTrendPattern(stockCode: String, stockName: String) {
-        viewPager.setCurrentItem(2, false)
-        viewPager.postDelayed({
-            val tf = childFragmentManager.findFragmentByTag("f2") as? TrendChartTabFragment
-            if (tf != null) {
-                tf.focusStockOnTrend(stockCode, stockName)
-            } else {
-                viewPager.postDelayed({
-                    (childFragmentManager.findFragmentByTag("f2") as? TrendChartTabFragment)
-                        ?.focusStockOnTrend(stockCode, stockName)
-                }, 400)
-            }
-        }, 300)
-    }
+    // 2026-12-17：技术扫描已移到股池页，个股详情页联动改走
+    // MainActivity.navigateToTrendPattern() → StockTabFragment.openTrendPattern()。
 
     private fun observeCommands() {
         lifecycleScope.launch(Dispatchers.IO) {
@@ -187,14 +173,13 @@ class StrategyFragment : Fragment() {
     }
 
     private class StrategyTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 4
+        // 2026-12-17：雷达(AmbushFragment)/技术扫描(TrendChartTabFragment)已移到股池页
+        override fun getItemCount() = 2
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> com.chin.stockanalysis.strategy.trade.QuantWorkbenchFragment()
-                1 -> com.chin.stockanalysis.strategy.trade.AmbushFragment()
-                2 -> TrendChartTabFragment()
-                3 -> StrategyListFragment()
+                1 -> StrategyListFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }
