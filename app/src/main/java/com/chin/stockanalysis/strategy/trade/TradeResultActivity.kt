@@ -50,9 +50,11 @@ class TradeResultActivity : AppCompatActivity() {
         } else {
             val parsed = QuantWorkbenchFragment.parseSignals(lines)
             if (parsed.isEmpty()) {
+                // 2026-12-17：解析失败不再空白/只显示占位 —— 退化展示原始行，
+                // 保证用户至少能看到守护写入了什么（便于定位格式问题）。
                 list.addView(TextView(this).apply {
-                    text = "（无命中信号 / 全部被三级门槛排除）"
-                    textSize = 12f; setTextColor(Color.parseColor("#999999")); setPadding(dp(8), dp(10), dp(8), dp(10))
+                    text = "（信号格式未识别，展示原始记录）：\n" + lines.joinToString("\n")
+                    textSize = 11f; setTextColor(Color.parseColor("#555555")); setPadding(dp(8), dp(10), dp(8), dp(10))
                 })
             } else {
                 for ((bare, tri) in parsed) {
@@ -64,6 +66,14 @@ class TradeResultActivity : AppCompatActivity() {
 
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
+    }
+
+    /** 2026-12-17：结果页 singleTop，点新通知不重建 → 缓存已更新但页面空白/旧内容。
+     *  收到新 Intent 时重建，重新读最新 TradeSignalCache。 */
+    override fun onNewIntent(intent: android.content.Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 
     private fun buildRow(name: String, bare: String, metrics: String, verdict: String, dp: (Int) -> Int): LinearLayout {

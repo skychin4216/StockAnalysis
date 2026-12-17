@@ -78,7 +78,8 @@ class StrategyFragment : Fragment() {
                 0 -> "选股"
                 1 -> "统计"
                 2 -> "行情"
-                3 -> "策略库"
+                3 -> "AI"          // 2026-12-17：AI 全屏分析页加回工作台
+                4 -> "策略库"
                 else -> ""
             }
         }.attach()
@@ -185,7 +186,7 @@ class StrategyFragment : Fragment() {
         // 2026-12-17：选股/统计/行情/策略库 4 个并列一级 Tab。
         // 统计/行情用独立 Fragment（StrategyImportFragment.statsOnly / MarketOverviewFragment），
         // 选股用 QuantWorkbenchFragment（隐藏其顶部 chip 行，避免与本层 Tab 重复）。
-        override fun getItemCount() = 4
+        override fun getItemCount() = 5
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
@@ -196,7 +197,8 @@ class StrategyFragment : Fragment() {
                     arguments = Bundle().apply { putBoolean("statsOnly", true) }
                 }
                 2 -> com.chin.stockanalysis.strategy.trade.MarketOverviewFragment()
-                3 -> StrategyListFragment()
+                3 -> AIAnalysisFragment()   // 2026-12-17：AI 全屏分析页（root MATCH_PARENT）
+                4 -> StrategyListFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }

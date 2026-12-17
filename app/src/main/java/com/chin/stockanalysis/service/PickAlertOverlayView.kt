@@ -114,10 +114,11 @@ class PickAlertOverlayView(
     private var swipePx = 0
     // 2026-11-11 悬浮框实时滚动：展开态内容自动循环滚动，单击暂停/继续
     private var autoScroll = true
+    private var userTouching = false   // 2026-12-17：用户正在手动拖内容（暂停自动滚动）
     private val scrollHandler = Handler(Looper.getMainLooper())
     private val scrollRunnable by lazy { object : Runnable {
         override fun run() {
-            if (!expanded || sidebar || !autoScroll) return
+            if (!expanded || sidebar || !autoScroll || userTouching) return
             val sv = bodyScroll
             val max = sv.getChildAt(0)?.height ?: 0
             val bottom = sv.scrollY + sv.height
@@ -246,7 +247,25 @@ class PickAlertOverlayView(
             // 表格区点击自己吞掉，避免冒泡到 expandedCard 触发「点一下就收起」
             isClickable = true
             // 展开态单击内容区 = 暂停/继续实时滚动；双击 = 打开 App；上/下边缘中点单击 = 缩小/放大
-            setOnTouchListener { v, e -> cardTouch(v, e, gdScroll) }
+            // 2026-12-17：允许手动上下拖内容 —— 纵向拖动时暂停自动滚动并把事件交回
+            // ScrollView（返回 false 让它自己滚），单击/双击仍交 GestureDetector。
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { userTouching = true; scrollHandler.removeCallbacks(scrollRunnable) }
+                    MotionEvent.ACTION_MOVE -> {
+                        // 纵向位移占优 → 交回 ScrollView 滚动
+                        if (bodyScroll.scrollY >= 0 && kotlin.math.abs(e.y - tapDownY) > 4f) {
+                            userTouching = false
+                            return@setOnTouchListener false
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        userTouching = false
+                        if (autoScroll) scrollHandler.postDelayed(scrollRunnable, 1500)
+                    }
+                }
+                cardTouch(v, e, gdScroll)
+            }
         }
         resizeHandle = TextView(ctx).apply {
             text = "⇲ 拖动调整大小"

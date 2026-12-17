@@ -1545,17 +1545,10 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 设置 tab 加载失败(不影响其它页): {_e}")
 
-        # 2026-12-15 用户口径：exe 加一页专门编译/安装 APK（gradlew + adb）。
-        try:
-            from ui.gui.apk_build_tab import ApkBuildTab
-            self.apk_build_tab = LazyTab(lambda: ApkBuildTab(), "APK构建")
-            right_panel.addTab(self.apk_build_tab, "APK构建")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] APK构建 tab 加载失败(不影响其它页): {_e}")
+        # 2026-12-17 用户口径：删除独立「APK构建」页（编译安装已并入命令表一条命令）。
 
-        # 2026-12-16 用户口径：「🧰 工具」分组 + 通用命令表页。
-        #   组件宿主无关（只认命令表格式），命令清单来自内置 + 仓库/外部 JSON，
-        #   别的 exe 可挂自己的命令表进来 → 将来主 UI 包含多个 exe 时原样复用。
+        # 命令表页（2026-12-17 上移为一级「命令表」，不再包在「🧰 工具」分组下）。
+        #   组件宿主无关（只认命令表格式），命令清单来自内置 + 仓库/外部 JSON。
         try:
             from ui.gui.tools_tab import ToolsTab
             self.tools_tab = LazyTab(lambda: ToolsTab(), "工具命令表")

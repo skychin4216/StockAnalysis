@@ -35,11 +35,11 @@ BUILTIN_COMMANDS = [
      "desc": "gradlew :app:assembleDebug（cwd=仓库根）",
      "argv": ["cmd.exe", "/c", "gradlew.bat", ":app:assembleDebug", "--no-daemon"],
      "cwd": "{repo}", "shell": True},
-    {"group": "APK", "name": "安装 APK 到手机",
-     "desc": "adb install -r 最新 debug 包",
-     "argv": ["{adb}", "install", "-r",
-              "{repo}/app/build/outputs/apk/debug/app-debug.apk"],
-     "cwd": "{repo}"},
+    # 2026-12-17：编译+安装一条龙（原来单独的「安装 APK 到手机」只装不编译）
+    {"group": "APK", "name": "编译安装 APK",
+     "desc": "assembleDebug + adb install -r 一条龙",
+     "argv": ["{python}", "{smalltools}/build_install_apk.py"],
+     "cwd": "{repo}", "danger": True},
     {"group": "APK", "name": "查设备",
      "desc": "adb devices（在线设备与授权状态）",
      "argv": ["{adb}", "devices"], "cwd": "{repo}"},
@@ -110,16 +110,12 @@ BUILTIN_COMMANDS = [
      "desc": "git push alpha dev（主线仓库；沙箱内建议在终端执行）",
      "argv": ["git", "push", "alpha", "dev"], "cwd": "{repo}", "danger": True},
 
-    # 构建
+    # 构建（2026-12-17：删除「APK 编译（Kotlin）」—— 与「编译 APK」重复）
     {"group": "构建", "name": "打包 exe（onedir）",
      "desc": "build.py --mode 1 —— 会先关掉正在运行的 exe",
      "argv": ["{python}", "{repo}/AutoQuant/build.py", "--mode", "1",
               "--no-pause", "--kill"],
      "cwd": "{repo}", "danger": True},
-    {"group": "构建", "name": "APK 编译（Kotlin）",
-     "desc": "gradlew :app:compileDebugKotlin",
-     "argv": ["cmd.exe", "/c", "gradlew.bat", ":app:compileDebugKotlin", "--no-daemon"],
-     "cwd": "{repo}", "shell": True},
 ]
 
 
