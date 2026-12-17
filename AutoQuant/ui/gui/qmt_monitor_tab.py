@@ -146,34 +146,67 @@ def _norm_kl_code(code):
 
 
 def _patrol_rows():
-    """历史委托巡诊：读 orders_history.jsonl，逐笔算 D+1~D+5 最高/收盘/回撤/盈亏比。"""
-    p = os.path.join(_REPO, 'data', 'qmt_bridge', 'orders_history.jsonl')
-    if not os.path.isfile(p):
-        return []
-    out = []
+    """历史委托巡诊：归档委托 + 今日委托合并，逐笔算 D+1~D+5 最高/收盘/回撤/盈亏比。
+
+    2026-12-17：只读 orders_history.jsonl 会停在归档日（daemon 启动时才归档），
+    必须合并 orders.json（今日委托）才是实时的。两种文件结构不同：
+      · orders.json          —— 完整 JSON 对象 {"orders":[...]}
+      · orders_history.jsonl —— 逐行一个 JSON 对象
+    """
+    br = os.path.join(_REPO, 'data', 'qmt_bridge')
+    hist = os.path.join(br, 'orders_history.jsonl')
+    today = os.path.join(br, 'orders.json')
+    merged = {}   # id -> order（去重：同一笔既在归档又在今日时只留一条）
+
+    # 归档文件：逐行 JSON
     try:
-        with open(p, encoding='utf-8') as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    o = json.loads(line)
-                except ValueError:
-                    continue
-                raw = o.get('qmt_code') or o.get('secid') or o.get('code') or o.get('id') or ''
-                code = _norm_kl_code(raw)
-                px = float(o.get('price') or 0)
-                when = str(o.get('ts') or o.get('archived_at') or '')[:19]
-                stats = _forward_stats(code, px, when, extended=True)
-                tag = str(o.get('tag') or o.get('id') or '')
-                subject = ('可转债T+0' if tag.startswith('CB|') else
-                           '远程命令' if 'FORCE' in tag else
-                           '做T' if 'T_' in tag or '做T' in tag else '选股')
-                out.append([when[:10], code[-6:], resolve_name(code, fallback=o.get('name')),
-                            subject, ('%.3f' % px) if px else '—'] + stats)
-    except Exception:  # noqa: BLE001
-        return out
+        if os.path.isfile(hist):
+            with open(hist, encoding='utf-8') as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if not ln:
+                        continue
+                    try:
+                        o = json.loads(ln)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if isinstance(o, dict):
+                        merged[str(o.get('id') or id(o))] = o
+    except Exception as e:  # noqa: BLE001
+        print('[qmt patrol] 归档读取失败: %s' % e)
+
+    # 今日文件：完整 JSON 对象
+    try:
+        if os.path.isfile(today):
+            with open(today, encoding='utf-8') as f:
+                obj = json.load(f)
+            rows = ((obj or {}).get('orders') or []) if isinstance(obj, dict) else (obj or [])
+            for o in rows:
+                if isinstance(o, dict):
+                    merged[str(o.get('id') or id(o))] = o
+    except Exception as e:  # noqa: BLE001
+        print('[qmt patrol] 今日委托读取失败: %s' % e)
+
+    if not merged:
+        return []
+
+    # 按委托时间倒序（今日在前）
+    docs = sorted(merged.values(),
+                  key=lambda o: str(o.get('ts') or o.get('archived_at') or ''),
+                  reverse=True)
+    out = []
+    for o in docs:
+        raw = o.get('qmt_code') or o.get('secid') or o.get('code') or o.get('id') or ''
+        code = _norm_kl_code(raw)
+        px = float(o.get('price') or 0)
+        when = str(o.get('ts') or o.get('archived_at') or '')[:19]
+        stats = _forward_stats(code, px, when, extended=True)
+        tag = str(o.get('tag') or o.get('id') or '')
+        subject = ('可转债T+0' if tag.startswith('CB|') else
+                   '远程命令' if 'FORCE' in tag else
+                   '做T' if 'T_' in tag or '做T' in tag else '选股')
+        out.append([when[:10], code[-6:], resolve_name(code, fallback=o.get('name')),
+                    subject, ('%.3f' % px) if px else '—'] + stats)
     return out
 
 
@@ -861,7 +894,9 @@ class QmtMonitorTab(QWidget):
         attr = d.get('pos_patrol') or []
         self.seg_btns[5].setText("🔎 持仓归因 %d" % len(attr))
         self._attr_color_of = (
-            lambda j, v, rr: ('#ff5252' if str(rr.get('kind', '')) == '真实' else '#9aa0a6')
+            # 2026-12-17 修：_fill_table 的 color_of 第三参是「行列表」而非 dict，
+            # 第 2 列本身就是 真实/模拟 值（v），直接判 v 即可（原 rr.get 会抛 AttributeError）。
+            lambda j, v, rr: ('#ff5252' if str(v) == '真实' else '#9aa0a6')
             if j == 2 else (None if j != 6 else
                             ('#ff5252' if str(v).startswith('+') else '#26a69a')))
         self._attr_rows_cache = [

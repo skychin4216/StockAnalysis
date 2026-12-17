@@ -359,6 +359,12 @@ def _risk_level_map():
 
 
 def tplan_section():
+    # 2026-12-17：resolve_name 在 L1073 是函数内局部 import，本函数调用时未定义 → NameError。
+    try:
+        from util.code_name import resolve_name
+    except ImportError:
+        def resolve_name(code, fallback=None):
+            return fallback or code
     fs = sorted(glob.glob(os.path.join(TPLAN_DIR, "*.json")))
     if not fs:
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
