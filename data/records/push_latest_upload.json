@@ -1,5 +1,9 @@
 {
- "sig": "b54b1f808b1470e5e6a149b4ace2f5eb4f5a6091cbabde87278f270d6192e30e",
- "at": 1795997008.454639,
- "reason": "pre8_light"
+ "sig": "590d4f667d723cd1654dde0efc0466bb1bfa0b2ff46e49eca76fe94024a803a8",
+ "at": 1797578465.9532747,
+ "reason": "review_bundle",
+ "static_hash": "22855b24341662a7",
+ "auction_leaders_sig": "11083:1797433884",
+ "static_sig": "621147:1797554386",
+ "static_upload_date": "2026-12-18"
 }

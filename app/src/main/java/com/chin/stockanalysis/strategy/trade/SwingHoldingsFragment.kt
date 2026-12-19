@@ -109,9 +109,10 @@ class SwingHoldingsFragment : Fragment(), WorkbenchRefreshable {
                     HoldMode.SWING, pos.avgBuyPrice)
             }.getOrNull()
             val pnl = if (pos.avgBuyPrice > 0 && px > 0) (px / pos.avgBuyPrice - 1) * 100 else 0.0
+            val exLine = adv?.exitHigh?.takeIf { it.ok }?.line
             out.add(Row(pos.stockCode, pos.stockName.ifBlank { pos.stockCode.takeLast(6) },
                 pos.quantity, pos.avgBuyPrice, px, pnl,
-                cnOf(adv), adv?.line ?: "—"))
+                cnOf(adv), (adv?.line ?: "—") + (if (exLine != null) "\n" + exLine else "")))
         }
         return out
     }

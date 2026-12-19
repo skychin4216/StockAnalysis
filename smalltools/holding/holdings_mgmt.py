@@ -281,6 +281,12 @@ def hm_fedhike_gate(ctx, node, inputs):
         return {"msgs": []}
     for h in ctx.holdings or []:
         c = h.get("code") or ""
+        try:
+            from util.stock_filter import is_etf as _is_etf
+            if _is_etf(c):
+                continue          # ETF 无个股 PE 口径
+        except Exception:  # noqa: BLE001
+            pass
         q = ctx.hm_quotes.get(c) or {}
         pe = q.get("pe_rate")
         if pe is None or 0 < pe <= 50:

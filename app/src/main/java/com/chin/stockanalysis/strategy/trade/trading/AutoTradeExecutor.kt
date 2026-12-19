@@ -315,7 +315,10 @@ object AutoTradeExecutor {
                     PositionAdvice.TPlan(mode, p.tQtyRatio.coerceIn(0.05, 1.0), 1,
                         p.tQtyRatio, 0.0, "无日线", "")
                 }
-                val totalQty = ((pos.quantity * plan.ratio).toInt() / 100) * 100
+                val keepOneLot = if (com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)) 100 else 0
+                val sellableQty = maxOf(0, pos.quantity - keepOneLot)
+                val totalQty = minOf(((pos.quantity * plan.ratio).toInt() / 100) * 100,
+                    (sellableQty / 100) * 100)
                 if (totalQty < 100) continue
                 val tranches = splitTranches(totalQty, plan.trancheN, pos.quantity)
                 if (tranches.isEmpty()) continue
@@ -574,7 +577,8 @@ object AutoTradeExecutor {
         val longHold = per.contains("Long") || per.contains("Mid") ||
                 per.contains("长线") || per.contains("中长") ||
                 per.contains("Div") || per.contains("息")
-        if (longHold) {
+        // 2026-12-19 用户口径：ETF 无论如何保留一手（100股）以便持续监听、有机会做波段。
+        if (longHold || com.chin.stockanalysis.util.BoardUtils.isEtf(code)) {
             if (sellable <= 100) return 0
             return minOf(want, sellable - 100)
         }
@@ -676,6 +680,48 @@ object AutoTradeExecutor {
     private const val MAX_TOTAL_POSITIONS = 3
     private const val MAX_POSITION_RATIO = 0.60     // 6/10 层 → 5万×0.6=3万
     private const val MAX_SINGLE_RATIO = 0.20       // 单票≤1万
+
+    /**
+     * 2026-12-19：持仓超标（已持 ≥3 只 或 市值 ≥6 层仓）/熔断等导致 autoBuyNew 不建仓时，
+     * 把当日选股候选落 filesDir/pick_patrol.jsonl（按 date+code 去重）→ TPatrolFragment 显示
+     * 「选股仅巡诊」统计（未买入也按 D+1~D+5 最高价回看，口径同 PickSignalLedger 成功=≥+0.1%）。
+     */
+    private fun recordPickPatrol(
+        ctx: Context, reason: String,
+        cands: List<com.chin.stockanalysis.stock.database.AiSelectedStockEntity>, heldCount: Int
+    ) {
+        runCatching {
+            val f = File(ctx.filesDir, "pick_patrol.jsonl")
+            val today = LocalDate.now().toString()
+            val existing = HashSet<String>()
+            if (f.exists()) {
+                runCatching {
+                    f.forEachLine { ln ->
+                        runCatching {
+                            val o = JSONObject(ln)
+                            if (o.optString("date") == today) existing.add(o.optString("code"))
+                        }
+                    }
+                }
+            }
+            val picks = cands.filter { isMainBoard(it.stockCode) }
+                .distinctBy { PositionSync.bare(it.stockCode) }
+                .sortedByDescending { it.score }.take(10)
+            val sb = StringBuilder()
+            var n = 0
+            for (c in picks) {
+                val b = PositionSync.bare(c.stockCode)
+                if (b.isBlank() || !existing.add(b)) continue
+                sb.append(JSONObject().apply {
+                    put("date", today); put("code", b)
+                    put("name", c.stockName); put("score", c.score)
+                    put("price", c.buyPrice); put("reason", reason); put("held", heldCount)
+                }.toString()).append("\n")
+                n++
+            }
+            if (n > 0) f.appendText(sb.toString())
+        }
+    }
 
     /** 单票仓位占**可动用资金**的比例，按大盘三态自适应（用户：仓位我自己按行情定）。 */
     private const val PCT_STRONG = 0.15
@@ -800,7 +846,8 @@ object AutoTradeExecutor {
         }
         // 2026-11-27 与 PC auto_trader 对齐的仓位纪律：最多3只 + 6层仓(3万) + 单票≤20%(1万)
         if (held.size >= MAX_TOTAL_POSITIONS) {
-            Log.i(TAG, "自动买入：已持 ${held.size} 只 ≥ 上限 $MAX_TOTAL_POSITIONS，跳过")
+            Log.i(TAG, "自动买入：已持 ${held.size} 只 ≥ 上限 $MAX_TOTAL_POSITIONS，跳过（选股信号仅巡诊不建仓）")
+            recordPickPatrol(ctx, "持仓超标 ${held.size}/${MAX_TOTAL_POSITIONS}·仅巡诊", cands, held.size)
             return@withContext 0
         }
         val capital = TradingApi.INITIAL_CASH
@@ -810,7 +857,8 @@ object AutoTradeExecutor {
             db.realPositionDao().getAllActive().sumOf { it.quantity * it.currentPrice }
         }.getOrDefault(0.0)
         if (curValue >= maxTotalValue) {
-            Log.i(TAG, "自动买入：当前持仓市值 %.0f ≥ 6层仓上限 %.0f，跳过".format(curValue, maxTotalValue))
+            Log.i(TAG, "自动买入：当前持仓市值 %.0f ≥ 6层仓上限 %.0f，跳过（选股信号仅巡诊不建仓）".format(curValue, maxTotalValue))
+            recordPickPatrol(ctx, "仓位超标 %.0f/%.0f·仅巡诊".format(curValue, maxTotalValue), cands, held.size)
             return@withContext 0
         }
         // 2026-11-20 暴跌熔断：熔断中停止一切新买入（清仓由 autoRiskExit 执行）
@@ -958,7 +1006,11 @@ object AutoTradeExecutor {
             for (pos in held) {
                 if (PositionSync.bare(pos.stockCode) in locked) continue
                 val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
-                val ord = TradeOrder(code = PositionSync.full(pos.stockCode), side = "sell", qty = pos.quantity,
+                // 2026-12-19：ETF 熔断清仓也保留一手（100股）
+                val isEtfCrash = com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)
+                val qtyCrash = if (isEtfCrash) pos.quantity - 100 else pos.quantity
+                if (qtyCrash < 100) continue
+                val ord = TradeOrder(code = PositionSync.full(pos.stockCode), side = "sell", qty = qtyCrash,
                     price = q.price, orderType = "limit", reason = "熔断清仓:${cs.reason}")
                 val f = runCatching { gwCrash.submit(listOf(ord), "crash_circuit") }.getOrNull()?.firstOrNull()
                 if (f != null && f.status == "filled") { fillsCrash.add(f); namesCrash[PositionSync.full(pos.stockCode)] = pos.stockName; n++ }
@@ -1062,6 +1114,13 @@ object AutoTradeExecutor {
             if (mode != "un" && (isLongHold || isDividend) && qty > 0) {
                 if (pos.quantity <= 100) continue
                 qty = minOf(qty, pos.quantity - 100)
+            }
+            // 2026-12-19 用户口径：ETF 无论如何保留一手（含解套回本清仓/波段清仓/做T止损）
+            if (qty > 0 && com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)) {
+                val tbEtf = todayBuys(ctx)[bare] ?: 0
+                val sellableEtf = maxOf(0, pos.quantity - tbEtf)
+                if (sellableEtf <= 100) continue
+                qty = minOf(qty, sellableEtf - 100)
             }
             if (qty < 100) continue
             val trimmed = mode == "tt" && stopHit && isLongHold
@@ -1358,8 +1417,11 @@ object AutoTradeExecutor {
             val names = HashMap<String, String>()
             for (c in cand.take(over)) {
                 if (c.qty <= 0) continue
+                // 2026-12-19：ETF 无论如何保留一手（100股）
+                val qtyTrim = if (com.chin.stockanalysis.util.BoardUtils.isEtf(c.code)) c.qty - 100 else c.qty
+                if (qtyTrim < 100) continue
                 val q = TradingApi.RealtimeQuoteProvider.quote(c.code) ?: continue
-                val order = TradeOrder(code = PositionSync.full(c.code), side = "sell", qty = c.qty,
+                val order = TradeOrder(code = PositionSync.full(c.code), side = "sell", qty = qtyTrim,
                     price = q.price, orderType = "limit",
                     reason = "autotrim 超限削仓(浮亏%.2f%%)".format(c.pnl))
                 val r = try { gw.submit(listOf(order), "auto_trim") } catch (e: Exception) {

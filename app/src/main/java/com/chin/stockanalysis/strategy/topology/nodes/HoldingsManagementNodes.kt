@@ -37,7 +37,8 @@ data class HmHolding(
     val buyDate: String,
     val currentPrice: Double,
     val pe: Double,
-    val pb: Double
+    val pb: Double,
+    val isEtf: Boolean = false
 )
 
 private fun mapPeriod(p: String?): String = when (p) {
@@ -94,7 +95,8 @@ private suspend fun loadHoldings(ctx: PipelineContext): List<HmHolding> {
                 buyDate = e.buyDate ?: "",
                 currentPrice = e.currentPrice,
                 pe = e.pe,
-                pb = e.pb
+                pb = e.pb,
+                isEtf = com.chin.stockanalysis.util.BoardUtils.isEtf(e.stockCode)
             )
         }
     } catch (e: Exception) {
@@ -109,7 +111,26 @@ class HmLoadHoldingsNode : PipelineNode<Any?, Any?> {
     override val nodeName = "统一持仓载入"
     override val nodeType = NodeType.DATA_SOURCE
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
-        val holdings = loadHoldings(context)
+        // 2026-12-19 修：currentPrice 可能是导入时的陈旧价（ETF 588170 成本0.791 旧价显亏但已盈利），
+        // 进闸前先取实时行情；拿不到再用持仓缓存价 / 最近日线收盘兜底。
+        val raw = loadHoldings(context)
+        val holdings = raw.map { h ->
+            var px = h.currentPrice
+            val q = runCatching {
+                com.chin.stockanalysis.strategy.trade.trading.TradingApi.RealtimeQuoteProvider.quote(h.code)
+            }.getOrNull()
+            if (q != null && q.price > 0) {
+                px = q.price
+            } else if (px <= 0) {
+                val snap = runCatching {
+                    StockDatabase.getInstance(context.androidContext).dailySnapshotDao()
+                        .getByCode(com.chin.stockanalysis.strategy.trade.trading.PositionSync.full(h.code), 1)
+                        .maxByOrNull { it.date }
+                }.getOrNull()
+                if (snap != null && snap.close > 0) px = snap.close
+            }
+            if (px > 0 && px != h.currentPrice) h.copy(currentPrice = px) else h
+        }
         context.stageOutputs["hm_holdings"] = holdings
         return mapOf("count" to holdings.size)
     }
@@ -124,12 +145,18 @@ class HmHoldingCheckNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
-            if (h.pb > 0 && h.pb < 1.0) {
-                msgs.add("⚠️ 破净：%s(%s) PB=%.2f（资产质量/安全边际观察）".format(h.name, h.code, h.pb))
+            // 2026-12-19 修「APK 盘段守护总是提醒 588170 亏损但实际盈利」：
+            // ETF/LOF/基金没有个股 PE/PB 口径（字段为 0 → 被旧逻辑判成 PE<=0 亏损），直接跳过基本面告警；
+            // 盈亏判断交给 trim/unwind 闸（使用上面已刷新的实时价 vs 成本）。
+            if (h.isEtf) continue
+            val pe = h.pe
+            val pb = h.pb
+            if (pb.isFinite() && pb > 0 && pb < 1.0) {
+                msgs.add("⚠️ 破净：%s(%s) PB=%.2f（资产质量/安全边际观察）".format(h.name, h.code, pb))
             }
-            if (h.pe > 50) {
-                msgs.add("⚠️ 高估值：%s(%s) PE=%.0f（加息/杀估值期注意仓位）".format(h.name, h.code, h.pe))
-            } else if (h.pe <= 0) {
+            if (pe.isFinite() && pe > 50) {
+                msgs.add("⚠️ 高估值：%s(%s) PE=%.0f（加息/杀估值期注意仓位）".format(h.name, h.code, pe))
+            } else if (pe.isFinite() && pe <= 0) {
                 msgs.add("⚠️ 亏损：%s(%s) PE为负（业绩拐点前谨慎，按纪律止损）".format(h.name, h.code))
             }
         }
@@ -190,7 +217,8 @@ class HmAddSignalNode : PipelineNode<Any?, Any?> {
             // 2026-11-12：旧判据只看「现价贴近成本 + 非短线」，与 HmHoldingCheckNode 的
             // 破净/亏损/高估值判据完全不交叉 → 同一只票在一条通知里既「⚠️ 亏损/破净」
             // 又「💡 加仓候选」，方向自相矛盾。基本面风险票一律不出加仓建议。
-            val fundamentalRisky = (h.pb > 0 && h.pb < 1.0) || h.pe <= 0 || h.pe > 50
+            val fundamentalRisky = !h.isEtf && ((h.pb.isFinite() && h.pb > 0 && h.pb < 1.0) ||
+                (h.pe.isFinite() && (h.pe <= 0 || h.pe > 50)))
             if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice >= h.avg * 0.97 &&
                 h.period != "短线" && !fundamentalRisky
             ) {
@@ -276,6 +304,8 @@ class HmForceClearNode : PipelineNode<Any?, Any?> {
         val cleared = mutableListOf<String>()
         val dao: RealPositionDao = StockDatabase.getInstance(context.androidContext).realPositionDao()
         for (h in hs) {
+            // ETF 无论何时保留一手，不参与短线清仓闸
+            if (h.isEtf) continue
             if ((h.accountId == "quant_auto" || h.accountId == "apk精选") &&
                 h.period == "短线" && h.buyDate.isNotBlank()
             ) {

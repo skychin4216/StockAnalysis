@@ -615,6 +615,11 @@ def build_plan(code, lookback=20, market_shift=None):
                                        bench=_bench, code=code,
                                        mode=holding_mode(code),
                                        cost=holding_cost(code))
+        # 2026-12-19：当日冲高清仓计划（预估日高 + 4:3:3 分批挂卖 + 回落/14:45 兜底）
+        try:
+            plan["exit_high"] = TP.exit_high_plan(snaps, prev_close=plan.get("base"))
+        except Exception:  # noqa: BLE001
+            pass
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）
         try:
             from screen import strategy_router as SR 

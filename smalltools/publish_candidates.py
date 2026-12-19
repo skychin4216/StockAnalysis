@@ -7617,15 +7617,15 @@ def _ensure_limit_pool_today():
                     return
             except Exception:  # noqa: BLE001
                 pass
-        # 2026-12-19：改为 SQLite 池（data/first_limit_pool.db）：最近5交易日首次涨停、
-        # 趋势向下直接剔除；回调窗口默认5日（5 vs 10 回测见 stats_archive）
-        _res = _FL.refresh(keep_days=5, days=5)
+        # 2026-12-19：SQLite 池（data/first_limit_pool.db）：最近10交易日首次触板/涨停（3/2/1星）、
+        # 趋势向下直接剔除；回调窗口默认 10 日（5v10 回测 10 日略优，故默认 10）
+        _res = _FL.refresh(keep_days=_FL.KEEP_DAYS, days=_FL.PULLBACK_DAYS)
         _pb = _res.get("pullback") or {}
         with open(stamp, "w", encoding="utf-8") as f:
             _json.dump({"date": today, "n": _res.get("kept", 0),
                         "pullback": _pb.get("n", 0)}, f)
-        print("[涨停池] 最近%d日首次涨停%d条→入池%d(趋势剔除%d)｜回调%d只(DB)"
-              % (_res.get("keep_days", 5), _res.get("scanned_first", 0),
+        print("[涨停池] 最近%d日首次触板/涨停%d条→入池%d(趋势剔除%d)｜回调%d只(DB)"
+              % (_res.get("keep_days", 10), _res.get("scanned_first", 0),
                  _res.get("kept", 0), _res.get("down_pruned", 0), _pb.get("n", 0)), flush=True)
         try:
             from screen import etf_sector_trend as _ET

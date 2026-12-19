@@ -535,6 +535,117 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
                 action_cn=act_cn, reasons=reasons, line=line)
 
 
+def _atr_pct(snaps, n=14):
+    """近 n 日 ATR 占前收%（日内真实波幅均值）。"""
+    vals = []
+    prev = None
+    for s in snaps or []:
+        try:
+            hi = float(s.get("high") or 0); lo = float(s.get("low") or 0)
+            cl = float(s.get("close") or 0)
+        except (TypeError, ValueError):
+            prev = None
+            continue
+        if hi <= 0 or lo <= 0 or prev is None or prev <= 0:
+            prev = cl if cl > 0 else prev
+            continue
+        tr = max(hi - lo, abs(hi - prev), abs(lo - prev))
+        vals.append(tr / prev * 100.0)
+        prev = cl
+    if not vals:
+        return 0.0
+    xs = vals[-n:]
+    return sum(xs) / len(xs)
+
+
+def exit_high_plan(snaps, price=None, qty=0, prev_close=None):
+    """当日「冲高清仓/最高点卖出」计划（纯函数，PC/APK 同口径）。
+
+    先说明：任何人都无法提前知道当天精确最高点；公开常用做法是
+      ① 用近 20 日振幅模型估「预期日高」pred_high（t_range.predict_range，与做T区间同源）；
+      ② 在预估日高附近**分批限价挂卖**（前压目标价 0.5%，防差一分钱不成交；4:3:3）；
+      ③ 冲高回落兜底：从当日最高回撤 max(0.8%, 0.5×ATR%) 清掉剩余（移动止盈/回撤条件单）；
+      ④ 时间兜底：14:45 仍未触发则按现价清仓（防止贪到最后半小时跳水）。
+    返回 {ok, high_est, band, amp_pct, atr_pct, tiers:[{pct, qty, price}], trailing_pct,
+          time_stop, note, line}；qty>0 时 tiers 带 100 股整数手分配。
+    """
+    cl = _closes(snaps)
+    if len(cl) < 10:
+        return {"ok": False, "reason": "K线不足", "line": "冲高清仓：K线不足"}
+    base = float(prev_close or 0) or cl[-1]
+    try:
+        px = float(price or 0)
+    except (TypeError, ValueError):
+        px = 0.0
+    amp = None
+    up_share = None
+    high_est = None
+    try:
+        from t import t_range as _TR
+        rng = _TR.predict_range(snaps)
+        if rng:
+            high_est = float(rng.get("pred_high") or 0)
+            amp = float(rng.get("amp_pct") or 0)
+            up_share = rng.get("up_share")
+    except Exception:  # noqa: BLE001
+        pass
+    atr = _atr_pct(snaps, 14)
+    if not high_est or high_est <= 0:
+        high_est = base * (1.0 + max(1.5, atr * 0.6) / 100.0)
+    if not amp:
+        amp = max(1.0, (high_est / base - 1.0) * 100.0 if base > 0 else 2.0)
+        up_share = 0.5
+    above = False
+    if px > high_est:
+        # 现价已超预估日高 → 以现价为锚（冲高延续，分批上移挂），不假设还能涨很多
+        above = True
+        high_est = px
+    anchors = (high_est * 0.995, high_est, high_est * 1.005)
+    pcts = (0.4, 0.3, 0.3)
+    nd = 2 if high_est >= 1.0 else 3
+    q = int(qty or 0)
+    lots = q // 100
+    qtys = [0, 0, 0]
+    if lots >= 3:
+        t_lots = [int(lots * pcts[0]), int(lots * pcts[1]), 0]
+        t_lots[2] = lots - t_lots[0] - t_lots[1]
+        qtys = [x * 100 for x in t_lots]
+    elif lots > 0:
+        qtys = [q, 0, 0] if lots > 0 and q < 300 else [0, 0, 0]
+        if lots == 1:
+            qtys = [100, 0, 0]
+        elif lots == 2:
+            qtys = [100, 100, 0]
+    tiers = []
+    for i, (p, pr) in enumerate(zip(anchors, pcts)):
+        sp = round(p, nd)
+        if i > 0 and sp <= tiers[-1]["price"]:
+            sp = round(tiers[-1]["price"] + (0.01 if nd == 2 else 0.001), nd)
+        t = {"pct": round(pr * 100), "price": sp}
+        if q > 0:
+            t["qty"] = qtys[i]
+        tiers.append(t)
+    trailing = round(max(0.8, min(2.5, 0.5 * atr if atr > 0 else 0.8)), 2)
+    band = (round(anchors[0], nd), round(anchors[2], nd))
+    parts = []
+    for t in tiers:
+        if q > 0 and t.get("qty"):
+            parts.append("%d%%(%d股)@%.*f" % (t["pct"], t["qty"], nd, t["price"]))
+        else:
+            parts.append("%d%%@%.*f" % (t["pct"], nd, t["price"]))
+    note = ""
+    if above:
+        note = "现价已超预估日高，按现价上移挂"
+    line = ("冲高清仓：%s预估日高%.*f（区间%.*f~%.*f）｜%s｜冲高回落%.1f%%清余仓｜14:45未触发按现价清"
+            % (("%s｜" % note) if note else "", nd, high_est, nd, band[0], nd, band[1],
+               " / ".join(parts), trailing))
+    return {"ok": True, "high_est": round(high_est, nd), "band": band,
+            "amp_pct": round(amp, 2), "atr_pct": round(atr, 2),
+            "up_share": round(float(up_share), 3) if up_share is not None else None,
+            "tiers": tiers, "trailing_pct": trailing, "time_stop": "14:45",
+            "above_est": above, "note": note, "line": line}
+
+
 def _tratio_cn(x):
     try:
         v = round(float(x), 2)

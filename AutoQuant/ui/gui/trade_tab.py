@@ -64,9 +64,17 @@ class _TradeRefreshThread(QThread):
             if a.get("ok"):
                 pct = float(a.get("sell_pct") or 0)
                 leg = ("卖%d成" % round(pct * 10)) if pct > 0 else "不动"
-                return "%s %s\n%s" % (a["action_cn"], leg,
-                                      a.get("t_plan", {}).get("line", "") or
-                                      "；".join(a.get("reasons") or [])[:24])
+                _ex = ""
+                try:
+                    _eh = tpos.exit_high_plan(snaps, price=float(r.get("cur") or 0) or None,
+                                              qty=int(r.get("qty") or 0))
+                    if _eh.get("ok"):
+                        _ex = "\n" + _eh.get("line", "")
+                except Exception:  # noqa: BLE001
+                    pass
+                return "%s %s\n%s%s" % (a["action_cn"], leg,
+                                       a.get("t_plan", {}).get("line", "") or
+                                       "；".join(a.get("reasons") or [])[:24], _ex)
         except Exception:  # noqa: BLE001
             pass
         return "—"
@@ -312,9 +320,17 @@ class TradeWorkbenchTab(QWidget):
             if a.get("ok"):
                 pct = float(a.get("sell_pct") or 0)
                 leg = ("卖%d成" % round(pct * 10)) if pct > 0 else "不动"
-                txt = "%s %s\n%s" % (a["action_cn"], leg,
-                                     a.get("t_plan", {}).get("line", "") or
-                                     "；".join(a.get("reasons") or [])[:24])
+                _ex = ""
+                try:
+                    _eh = tpos.exit_high_plan(snaps, price=float(r.get("cur") or 0) or None,
+                                              qty=int(r.get("qty") or 0))
+                    if _eh.get("ok"):
+                        _ex = "\n" + _eh.get("line", "")
+                except Exception:  # noqa: BLE001
+                    pass
+                txt = "%s %s\n%s%s" % (a["action_cn"], leg,
+                                       a.get("t_plan", {}).get("line", "") or
+                                       "；".join(a.get("reasons") or [])[:24], _ex)
         except Exception:  # noqa: BLE001
             pass
         cache[code] = txt

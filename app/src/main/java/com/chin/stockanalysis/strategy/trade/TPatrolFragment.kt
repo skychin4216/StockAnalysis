@@ -24,8 +24,10 @@ import com.chin.stockanalysis.strategy.trade.trading.PositionSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import java.util.Locale
+import org.json.JSONObject
 
 /**
  * 做T巡诊（2026-12-19 镜像 PC `AutoQuant/ui/gui/t_patrol_tab.py`）。
@@ -50,7 +52,8 @@ class TPatrolFragment : Fragment(), WorkbenchRefreshable {
         var last: String = "", val records: MutableList<TTradeRecordEntity> = mutableListOf()
     )
 
-    private data class PatrolData(val idx: List<IdxCard>, val rows: List<PatrolRow>)
+    private data class PatrolData(val idx: List<IdxCard>, val rows: List<PatrolRow>,
+                                  val pickNote: String = "")
 
     private lateinit var idxHost: LinearLayout
     private lateinit var statusTv: TextView
@@ -187,7 +190,8 @@ class TPatrolFragment : Fragment(), WorkbenchRefreshable {
                 renderSummary()
                 val sig = rows.sumOf { it.signals }
                 val cls = rows.sumOf { it.closed }
-                statusTv.text = "做T巡诊 %d 只（信号 %d｜已配对 %d）".format(rows.size, sig, cls)
+                statusTv.text = "做T巡诊 %d 只（信号 %d｜已配对 %d）%s".format(
+                    rows.size, sig, cls, data.pickNote)
                 if (rows.isNotEmpty()) {
                     val pick = rows.firstOrNull { it.code == curCode } ?: rows.first()
                     selectRow(pick)
@@ -251,7 +255,43 @@ class TPatrolFragment : Fragment(), WorkbenchRefreshable {
         val rows = map.values.sortedWith(
             compareByDescending<PatrolRow> { it.closed }.thenByDescending { it.signals }
         )
-        return PatrolData(idx, rows)
+        // 2026-12-19 用户问「QMT 持仓超标，选股信号如何巡诊」：
+        // autoBuyNew 因超仓不建仓时把候选写入 pick_patrol.jsonl；这里按入选价回看 D+1~D+5 最高价
+        //（成功=窗口内最高 ≥ 入选价×1.001，与 PickSignalLedger 同口径；纯本机日线，不读 PC 数据）。
+        val pickNote = runCatching {
+            val f = File(ctx.filesDir, "pick_patrol.jsonl")
+            if (!f.exists()) "" else {
+                val since = LocalDate.now().minusDays(30).toString()
+                val items = f.readLines().mapNotNull { ln ->
+                    runCatching { JSONObject(ln) }.getOrNull()
+                }.filter { it.optString("date") >= since }
+                    .distinctBy { it.optString("date") + "|" + it.optString("code") }
+                if (items.isEmpty()) "" else {
+                    var win = 0; var cnt = 0; var sumHi = 0.0
+                    for (o in items) {
+                        val code = o.optString("code")
+                        val day0 = o.optString("date")
+                        val bars = runCatching {
+                            dao.getByCode(PositionSync.full(code), 30).sortedBy { it.date }
+                        }.getOrDefault(emptyList())
+                        if (bars.isEmpty()) continue
+                        val i0 = bars.indexOfFirst { it.date.take(10) >= day0 }
+                        if (i0 < 0) continue
+                        val base = if (o.optDouble("price", 0.0) > 0) o.optDouble("price", 0.0) else bars[i0].close
+                        if (base <= 0) continue
+                        val hi = bars.drop(i0).take(6).map { it.high }.maxOrNull() ?: 0.0
+                        if (hi <= 0) continue
+                        val pct = (hi / base - 1) * 100
+                        cnt++; sumHi += pct
+                        if (pct >= 0.1) win++
+                    }
+                    if (cnt <= 0) "｜选股信号仅巡诊 ${items.size} 只（待日线回填）"
+                    else "｜选股信号仅巡诊 %d 只：成功%d(%d%%) 均最高%+.1f%%".format(
+                        cnt, win, Math.round(win * 100.0 / cnt), sumHi / cnt)
+                }
+            }
+        }.getOrDefault("")
+        return PatrolData(idx, rows, pickNote)
     }
 
     // ───────────────────────── 渲染 ─────────────────────────
