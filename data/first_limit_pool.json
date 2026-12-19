@@ -1,6 +1,6 @@
 {
  "asof": "2026-12-17",
- "total": 29,
+ "total": 28,
  "down_pruned": 23,
  "limit_down_pruned": 2,
  "keep_days": 10,
@@ -8,7 +8,7 @@
  "stars": {
   "3": 0,
   "2": 17,
-  "1": 14
+  "1": 13
  },
  "pullback": {
   "asof": "2026-12-17",

@@ -16,6 +16,9 @@ QMT `ContextInfo.get_market_data2(period=...)` 原生支持 1m/5m/15m/30m/1h/1d/
   python smalltools/qmt/qmt_period_history.py --build            # 导出生效后转存 + 合成 120m
   python smalltools/qmt/qmt_period_history.py --status
   python smalltools/qmt/qmt_period_history.py --selftest         # 120m 合成自检
+  python smalltools/qmt/qmt_period_history.py --request --from-etf --period etfiopv1d
+      # ETF IOPV（meta 4011，OHLC=IOPV 净值估值）：QMT 官方支持 etfiopv1d/etfiopv1m（另有 hfiopv 高频）；
+      # 实时折溢价 PC 侧已用腾讯 f78/f77（见 market/index_valuation.py），QMT 历史 IOPV 仅作回测/对照。
 """
 import argparse
 import json
@@ -30,7 +33,7 @@ BR = os.path.join(ROOT, "data", "qmt_bridge")
 REQ = os.path.join(BR, "period_history_request.json")
 EXP = os.path.join(BR, "period_history_export.json")
 OUT_DIR = os.path.join(ROOT, "data", "period_history")
-PERIODS = ("1h", "60m", "30m", "15m", "5m", "1d")
+PERIODS = ("1h", "60m", "30m", "15m", "5m", "1d", "etfiopv1d", "etfiopv1m")
 
 
 def to_qmt(code):
@@ -46,6 +49,25 @@ def to_qmt(code):
     else:
         mkt = "SH" if digits[0] in "569" else ("BJ" if digits[0] in "48" else "SZ")
     return digits + "." + mkt
+
+
+def _etf_codes_from_holdings():
+    out = []
+    try:
+        if TOOLS not in sys.path:
+            sys.path.insert(0, TOOLS)
+        from util.stock_filter import is_etf as _is_etf
+        for h in json.load(open(os.path.join(ROOT, "data", "holdings.json"),
+                                encoding="utf-8")) or []:
+            c = str(h.get("code") or "")
+            if not _is_etf(c):
+                continue
+            q = to_qmt(c)
+            if q and q not in out:
+                out.append(q)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def _codes_from_holdings():
@@ -218,6 +240,7 @@ def main():
     ap.add_argument("--request", action="store_true")
     ap.add_argument("--codes", default="")
     ap.add_argument("--from-holdings", action="store_true")
+    ap.add_argument("--from-etf", action="store_true", help="只请求持仓中的 ETF（配合 --period etfiopv1d/1m）")
     ap.add_argument("--period", default="1h", choices=list(PERIODS))
     ap.add_argument("--start", default="20240101")
     ap.add_argument("--end", default="")
@@ -241,8 +264,10 @@ def main():
         return 0
     if a.request:
         codes = [c.strip() for c in a.codes.split(",") if c.strip()]
-        if a.from_holdings:
+        if a.from_holdings and not a.from_etf:
             codes += _codes_from_holdings()
+        if a.from_etf:
+            codes += _etf_codes_from_holdings()
         if not request(codes, a.period, a.start, a.end, a.limit):
             return 1
         print("QMT 运行时自动回补（WBO 每轮取数）；随后 --build 转存并合成 120m")

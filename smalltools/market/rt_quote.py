@@ -111,6 +111,10 @@ def _parse_line(line):
             # 导致 _dividend_watch 派息率排序异常。
             "pe": float(f[39]) if len(f) > 39 and f[39] else 0.0,
             "pb": float(f[46]) if len(f) > 46 and f[46] else 0.0,
+            # 2026-12-19 ETF：f77=折溢价率%，f78=IOPV（净值估值），f81=昨IOPV
+            "iopv": float(f[78]) if len(f) > 78 and f[78] else 0.0,
+            "premium_pct": float(f[77]) if len(f) > 77 and f[77] else 0.0,
+            "prev_iopv": float(f[81]) if len(f) > 81 and f[81] else 0.0,
         }
     except (ValueError, IndexError):
         return code, None

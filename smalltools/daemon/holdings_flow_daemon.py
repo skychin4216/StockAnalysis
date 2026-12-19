@@ -276,6 +276,9 @@ def _tencent_one(code6):
             "pct": float(f[32] or 0),
             "pe_rate": float(f[39] or 0) or None,
             "pb_rate": float(f[46] or 0) or None,
+            # 2026-12-19 ETF：f78=IOPV, f77=折溢价率%
+            "iopv": float(f[78] or 0) if len(f) > 78 else 0.0,
+            "premium_pct": float(f[77] or 0) if len(f) > 77 else 0.0,
         }
     except (ValueError, IndexError):
         return {}
@@ -519,6 +522,20 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
         _etf = _is_etf(code)
     except Exception:  # noqa: BLE001
         _etf = False
+
+    # 2026-12-19：ETF 专属估值告警（IOPV 溢价/折价），替代个股 PE/PB 口径
+    if _etf and quote and float(quote.get("iopv") or 0) > 0:
+        try:
+            from market import index_valuation as _iv
+            lvl, emsg = _iv.etf_premium_alert(name, code, quote.get("price"),
+                                             quote.get("iopv"), quote.get("premium_pct"))
+            if emsg:
+                key = "holding:%s:ETF_PREMIUM:%s" % (code, lvl)
+                if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
+                    msgs.append(emsg)
+                    marks.append(key)
+        except Exception:  # noqa: BLE001
+            pass
 
     # 实时行情维度：PB / 价格（PE 暂未列入阈值，但保留扩展位）
     if quote:

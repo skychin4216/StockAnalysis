@@ -332,7 +332,12 @@ object CandidatePool {
         val arr = org.json.JSONObject(txt).optJSONArray("rows") ?: org.json.JSONArray()
         val out = linkedSetOf<String>()
         for (i in 0 until arr.length()) {
-            val code = arr.optJSONObject(i)?.optString("code").orEmpty().trim()
+            val o = arr.optJSONObject(i) ?: continue
+            val code = o.optString("code").orEmpty().trim()
+            val nm = o.optString("name").orEmpty()
+            // 2026-12-19 用户口径：ST/*ST/退市不进池；1星（炸板未回封）扣分不进优先池
+            if (nm.contains("ST", ignoreCase = true) || nm.contains("退") || nm.contains("*")) continue
+            if (o.optInt("stars", 2) <= 1) continue
             if (code.isNotBlank()) out.add(StockNameFix.fullCode(code))
         }
         out

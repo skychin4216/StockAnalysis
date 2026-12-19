@@ -106,6 +106,9 @@ object GlobalMarketCollector {
         val peTtm: Double?,
         val pb: Double?,
         val mcapYi: Double?,
+        /** 2026-12-19 ETF：IOPV（净值估值，腾讯 f78）与折溢价率%（f77） */
+        val iopv: Double? = 0.0,
+        val premiumPct: Double? = 0.0,
     )
 
     /** 一次完整采集结果 */
@@ -298,6 +301,8 @@ object GlobalMarketCollector {
                 out[code] = AQuote(
                     code, f[1], d(f[3]), d(f[32]), d(f[38]),
                     d(f[53]), d(f[39]), d(f[46]), d(f[45]),
+                    iopv = if (f.size > 78) d(f[78]) else 0.0,
+                    premiumPct = if (f.size > 77) d(f[77]) else 0.0,
                 )
             }
         }

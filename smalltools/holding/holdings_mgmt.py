@@ -168,6 +168,12 @@ def hm_holding_check(ctx, node, inputs):
         m = ctx.hm_macd.get(c)
         mlist, _ = _check_holding(h, q, p, m, state, force_push=force)
         msgs.extend(mlist)
+    # 2026-12-19：指数 PE 高估专属告警（每日一次；ETF IOPV 折溢价在 _check_holding 内）
+    try:
+        from market import index_valuation as _iv
+        msgs.extend(_iv.alerts(save=True))
+    except Exception as _e:  # noqa: BLE001
+        ctx.notes.append("index_valuation 异常: %s" % type(_e).__name__)
     ctx.hm_all_msgs.extend(msgs)
     return {"msgs": msgs}
 

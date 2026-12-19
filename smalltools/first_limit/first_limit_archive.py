@@ -281,6 +281,14 @@ def scan(store=None, keep_days=KEEP_DAYS, with_trend=True):
         if len(snaps) < 2:
             continue
         nm = (ent or {}).get("name") or ""
+        # 2026-12-19 用户口径：ST/*ST/退市不进涨停积累池（与股池同一过滤口径）
+        try:
+            from util.stock_filter import is_st_name as _is_st
+            if _is_st(nm):
+                continue
+        except Exception:  # noqa: BLE001
+            if "ST" in nm.upper() or "退" in nm or "*" in nm:
+                continue
         trend = _trend_latest(code, snaps, sec) if with_trend else ""
         ld_hit = _limit_down_hit(code, snaps, recent, nm)
         for i in range(1, len(snaps)):
