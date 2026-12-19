@@ -3443,7 +3443,7 @@ def _leader_concept_boost(ctx, node, inputs):
         if not _ctx_asof or not _pb_asof or _pb_asof <= _ctx_asof:
             _w3 = float(cfg.get("star3Bonus", 16) or 16)
             _w2 = float(cfg.get("star2Bonus", 8) or 8)
-            _w1 = float(cfg.get("star1Bonus", -4) or -4)
+            _w1 = float(cfg.get("star1Bonus", 4) or 4)
             for _r in ((_lpdoc.get("pullback") or {}).get("rows") or []):
                 _c = _sb_norm_code(str(_r.get("code") or ""))
                 _st = int(_r.get("stars") or 1)
@@ -3456,7 +3456,7 @@ def _leader_concept_boost(ctx, node, inputs):
                          % (node.id, len(star_bonus),
                             float(cfg.get("star3Bonus", 16) or 16),
                             float(cfg.get("star2Bonus", 8) or 8),
-                            float(cfg.get("star1Bonus", -4) or -4)))
+                            float(cfg.get("star1Bonus", 4) or 4)))
     # 2026-11-16 用户口径：短线优先「当天 9:30 就封板」的龙头板块。
     # 数据源 smalltools/data/open_lock_leader.py → data/open_lock_leader.json（当日有效），
     # 命中「真龙头板块」的成员直接进 tags（软优先，不改硬规则/不硬剔）。
@@ -3493,7 +3493,7 @@ def _leader_concept_boost(ctx, node, inputs):
             items.append((cid, 0.0))
     def _is_tagged(c):
         cc = _sb_norm_code(c)
-        # 2026-12-19：1星（star_bonus<0）不作为优先标签，直接落入后段并扣分
+        # 2026-12-19：仅当配置为负权重时排除优先标签（当前 1星=+4 正常加权）
         return (cc in tags) and star_bonus.get(cc, 0.0) >= 0.0
 
     def _sb_adj(c, sc):

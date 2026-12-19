@@ -135,19 +135,36 @@ def main():
                     if r5 is None:
                         break       # 数据不够回填，跳过该信号
                     hi5 = max(snaps[jj]["high"] for jj in range(j + 1, min(len(snaps), j + 6)))
+                    # 2026-12-19 追加：D+1~D+5 逐日「最高价相对入选价」涨幅（用户问 1星最高点上涨概率）
+                    highs = []
+                    for n in range(1, 6):
+                        jj = j + n
+                        highs.append(((snaps[jj]["high"] / base - 1.0) * 100.0)
+                                     if jj < len(snaps) else None)
                     sigs.append({"date": snaps[j]["date"], "code": code, "name": nm,
                                  "stars": int(stars), "ret1": r1, "ret3": r3, "ret5": r5,
-                                 "hi5": (hi5 / base - 1.0) * 100.0})
+                                 "hi5": (hi5 / base - 1.0) * 100.0, "highs": highs})
                     break
     # 分桶
     by_star = {}
     for s in (1, 2, 3):
         sub = [x for x in sigs if x["stars"] == s]
+        high_by_day = {}
+        for n in range(1, 6):
+            vals = [x["highs"][n - 1] for x in sub if x.get("highs") and x["highs"][n - 1] is not None]
+            high_by_day["D+%d" % n] = {
+                "n": len(vals),
+                "mean_high_pct": round(statistics.mean(vals), 2) if vals else 0.0,
+                "p_high_gt0": round(sum(1 for v in vals if v > 0) * 100.0 / len(vals), 1) if vals else 0.0,
+                "p_high_ge1": round(sum(1 for v in vals if v >= 1.0) * 100.0 / len(vals), 1) if vals else 0.0,
+                "p_high_ge2": round(sum(1 for v in vals if v >= 2.0) * 100.0 / len(vals), 1) if vals else 0.0,
+            }
         by_star[str(s)] = {"n": len(sub),
                            "d1": _stat([x["ret1"] for x in sub]),
                            "d3": _stat([x["ret3"] for x in sub]),
                            "d5": _stat([x["ret5"] for x in sub]),
-                           "hi5": _stat([x["hi5"] for x in sub])}
+                           "hi5": _stat([x["hi5"] for x in sub]),
+                           "high_by_day": high_by_day}
     # 每日多信号：星级优先 vs 先后顺序
     days = {}
     for x in sigs:
@@ -181,10 +198,14 @@ def main():
     print("样本 stocks=%d signals=%d" % (stocks, len(sigs)))
     for s in ("3", "2", "1"):
         b = res["by_star"][s]
-        print("  %s星 n=%d  D+1 %+.2f%%/胜%.0f%%  D+3 %+.2f%%  D+5 %+.2f%%/胜%.0f%%  hi5 %+.2f%%"
+        print("  %s星 n=%d  D+1 %+.2f%%/胜%.0f%%  D+5 %+.2f%%/胜%.0f%%  hi5 %+.2f%%"
               % (s, b["n"], b["d1"].get("mean", 0), b["d1"].get("win", 0),
-                 b["d3"].get("mean", 0), b["d5"].get("mean", 0), b["d5"].get("win", 0),
-                 b["hi5"].get("mean", 0)))
+                 b["d5"].get("mean", 0), b["d5"].get("win", 0), b["hi5"].get("mean", 0)))
+        if b.get("high_by_day"):
+            print("     逐日最高: " + " | ".join(
+                "%s 均%+.2f%% >0:x%.0f%% ≥1%%:x%.0f%% ≥2%%:x%.0f%%"
+                % (k, v["mean_high_pct"], v["p_high_gt0"], v["p_high_ge1"], v["p_high_ge2"])
+                for k, v in b["high_by_day"].items()))
     print("选股 A/B：all=%s | top2按日期=%s | top2按星级=%s | 多信号日=%d"
           % (res["selection"]["all_signals_d5"], res["selection"]["multi_day_top2_by_date_d5"],
              res["selection"]["multi_day_top2_by_stars_d5"],

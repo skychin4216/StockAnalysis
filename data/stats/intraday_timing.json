@@ -1,0 +1,199 @@
+{
+ "generated_at": "2026-12-19 15:17:38",
+ "target_pct": 1.0,
+ "n_stocks": 30,
+ "missing": [
+  "科创半导体ETF华夏(588170)",
+  "梦网科技(002123)",
+  "西部矿业(601168)",
+  "中证500ETF南方(510500)"
+ ],
+ "regimes": {
+  "走强": {
+   "n_days": 8,
+   "hit_days": 8,
+   "unconditional_hit_pct": 100.0,
+   "first_hit_bucket_pct": {
+    "09:30-10:00": 87.5,
+    "10:00-10:30": 12.5
+   },
+   "conditional": {
+    "10:00": {
+     "not_yet_n": 1,
+     "p_hit_next30": 100.0,
+     "p_hit_next60": 100.0,
+     "p_hit_rest": 100.0,
+     "rem_median_min": 30
+    },
+    "10:30": {
+     "not_yet_n": 0,
+     "p_hit_next30": null,
+     "p_hit_next60": null,
+     "p_hit_rest": null,
+     "rem_median_min": null
+    },
+    "11:00": {
+     "not_yet_n": 0,
+     "p_hit_next30": null,
+     "p_hit_next60": null,
+     "p_hit_rest": null,
+     "rem_median_min": null
+    },
+    "11:30": {
+     "not_yet_n": 0,
+     "p_hit_next30": null,
+     "p_hit_next60": null,
+     "p_hit_rest": null,
+     "rem_median_min": null
+    },
+    "13:30": {
+     "not_yet_n": 0,
+     "p_hit_next30": null,
+     "p_hit_next60": null,
+     "p_hit_rest": null,
+     "rem_median_min": null
+    },
+    "14:00": {
+     "not_yet_n": 0,
+     "p_hit_next30": null,
+     "p_hit_next60": null,
+     "p_hit_rest": null,
+     "rem_median_min": null
+    },
+    "14:30": {
+     "not_yet_n": 0,
+     "p_hit_next30": null,
+     "p_hit_next60": null,
+     "p_hit_rest": null,
+     "rem_median_min": null
+    }
+   }
+  },
+  "震荡": {
+   "n_days": 149,
+   "hit_days": 98,
+   "unconditional_hit_pct": 65.8,
+   "first_hit_bucket_pct": {
+    "09:30-10:00": 46.3,
+    "10:00-10:30": 6.0,
+    "10:30-11:00": 6.0,
+    "13:30-14:00": 1.3,
+    "13:00-13:30": 3.4,
+    "11:00-11:30": 2.7
+   },
+   "conditional": {
+    "10:00": {
+     "not_yet_n": 80,
+     "p_hit_next30": 11.2,
+     "p_hit_next60": 22.5,
+     "p_hit_rest": 36.2,
+     "rem_median_min": 50
+    },
+    "10:30": {
+     "not_yet_n": 71,
+     "p_hit_next30": 12.7,
+     "p_hit_next60": 18.3,
+     "p_hit_rest": 28.2,
+     "rem_median_min": 50
+    },
+    "11:00": {
+     "not_yet_n": 62,
+     "p_hit_next30": 6.5,
+     "p_hit_next60": 14.5,
+     "p_hit_rest": 17.7,
+     "rem_median_min": 135
+    },
+    "11:30": {
+     "not_yet_n": 58,
+     "p_hit_next30": 8.6,
+     "p_hit_next60": 12.1,
+     "p_hit_rest": 12.1,
+     "rem_median_min": 115
+    },
+    "13:30": {
+     "not_yet_n": 53,
+     "p_hit_next30": 3.8,
+     "p_hit_next60": 3.8,
+     "p_hit_rest": 3.8,
+     "rem_median_min": 30
+    },
+    "14:00": {
+     "not_yet_n": 51,
+     "p_hit_next30": 0.0,
+     "p_hit_next60": 0.0,
+     "p_hit_rest": 0.0,
+     "rem_median_min": null
+    },
+    "14:30": {
+     "not_yet_n": 51,
+     "p_hit_next30": 0.0,
+     "p_hit_next60": 0.0,
+     "p_hit_rest": 0.0,
+     "rem_median_min": null
+    }
+   }
+  },
+  "走弱": {
+   "n_days": 38,
+   "hit_days": 25,
+   "unconditional_hit_pct": 65.8,
+   "first_hit_bucket_pct": {
+    "09:30-10:00": 55.3,
+    "13:00-13:30": 5.3,
+    "10:00-10:30": 2.6,
+    "13:30-14:00": 2.6
+   },
+   "conditional": {
+    "10:00": {
+     "not_yet_n": 17,
+     "p_hit_next30": 5.9,
+     "p_hit_next60": 5.9,
+     "p_hit_rest": 23.5,
+     "rem_median_min": 210
+    },
+    "10:30": {
+     "not_yet_n": 16,
+     "p_hit_next30": 0.0,
+     "p_hit_next60": 0.0,
+     "p_hit_rest": 18.8,
+     "rem_median_min": 180
+    },
+    "11:00": {
+     "not_yet_n": 16,
+     "p_hit_next30": 0.0,
+     "p_hit_next60": 12.5,
+     "p_hit_rest": 18.8,
+     "rem_median_min": 150
+    },
+    "11:30": {
+     "not_yet_n": 16,
+     "p_hit_next30": 12.5,
+     "p_hit_next60": 18.8,
+     "p_hit_rest": 18.8,
+     "rem_median_min": 120
+    },
+    "13:30": {
+     "not_yet_n": 14,
+     "p_hit_next30": 7.1,
+     "p_hit_next60": 7.1,
+     "p_hit_rest": 7.1,
+     "rem_median_min": 15
+    },
+    "14:00": {
+     "not_yet_n": 13,
+     "p_hit_next30": 0.0,
+     "p_hit_next60": 0.0,
+     "p_hit_rest": 0.0,
+     "rem_median_min": null
+    },
+    "14:30": {
+     "not_yet_n": 13,
+     "p_hit_next30": 0.0,
+     "p_hit_next60": 0.0,
+     "p_hit_rest": 0.0,
+     "rem_median_min": null
+    }
+   }
+  }
+ }
+}
