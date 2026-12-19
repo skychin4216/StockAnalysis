@@ -610,9 +610,10 @@ def build_plan(code, lookback=20, market_shift=None):
             pass
         # 2026-11-14 §64：把 code 传进去 → advice 内部按**所属板块**选基准指数
         #（688→科创50 / 300,301→创业板 / 其余→上证），_label 仅作兜底
+        # 2026-12-19：逐票操作方式 做T(tt)/解套(un·不割肉) → 动态分仓滚动仓位
         plan["pos_advice"] = TP.advice(snaps, price=plan.get("base"), label=_label,
                                        bench=_bench, code=code,
-                                       t_ratio=holding_tratio(code))
+                                       mode=holding_mode(code))
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）
         try:
             from screen import strategy_router as SR 
@@ -701,7 +702,7 @@ def list_plans(date=None):
 
 
 def holding_tratio(code):
-    """逐票做T仓位（holdings.json 的 t_ratio）；0=按算法默认。"""
+    """【已废弃 2026-12-19】旧逐票固定做T仓位（holdings.json 的 t_ratio），保留读兼容。"""
     try:
         import json as _json
         paths = holdings_paths()
@@ -716,6 +717,30 @@ def holding_tratio(code):
     except Exception:  # noqa: BLE001
         pass
     return 0.0
+
+
+def holding_mode(code):
+    """逐票操作方式（2026-12-19 用户口径）：tt=做T（默认）/ un=解套（不割肉，滚动做T为主）。
+
+    单一事实源 data/holdings.json 的 `mode` 字段；兼容旧 `no_cut=true` → 解套。
+    """
+    try:
+        import json as _json
+        paths = holdings_paths()
+        p = paths[0] if paths else None
+        if not p or not os.path.isfile(p):
+            return "tt"
+        with open(p, encoding="utf-8") as f:
+            rows = _json.load(f) or []
+        for h in rows:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                m = str(h.get("mode") or "").strip().lower()
+                if m in ("tt", "un"):
+                    return m
+                return "un" if h.get("no_cut") else "tt"
+    except Exception:  # noqa: BLE001
+        pass
+    return "tt"
 
 
 def holdings_paths():

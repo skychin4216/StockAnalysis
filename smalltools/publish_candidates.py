@@ -7640,6 +7640,46 @@ def _ensure_limit_pool_today():
         print("[涨停池] 跳过: %s" % str(e)[:100], flush=True)
 
 
+def _ensure_etf_trend_live(log=print, min_interval=1800):
+    """ETF 日线 + 板块趋势闸门盘中周期刷新（2026-12-19 用户问「ETF 是否实时更新」）。
+
+    原：只在守护启动时 `_ensure_limit_pool_today()` 里 build 一次（08:00 拿到的是昨收）。
+    现：交易日每 30 分钟（[min_interval] 秒）重建一次 → 盘中 ETF 当日进行中 K 线 + 趋势闸门随之更新。
+    """
+    try:
+        import json as _json
+        stamp = os.path.join(ROOT, "data", "etf_sector_trend_last.json")
+        now = time.time()
+        last = 0.0
+        try:
+            last = float(_json.load(open(stamp, encoding="utf-8")).get("ts") or 0)
+        except Exception:
+            last = 0.0
+        if now - last < min_interval:
+            return
+        # 先写时间戳做节流（失败也不每轮重试刷屏）
+        os.makedirs(os.path.dirname(stamp), exist_ok=True)
+        with open(stamp, "w", encoding="utf-8") as _f:
+            _json.dump({"ts": now, "date": time.strftime("%Y-%m-%d")}, _f)
+        if datetime.datetime.now().weekday() >= 5:
+            return
+        from screen import etf_sector_trend as _ET
+        et = _ET.build()
+        if et.get("ok"):
+            with open(stamp, "w", encoding="utf-8") as _f:
+                _json.dump({"ts": now, "date": time.strftime("%Y-%m-%d"),
+                            "generated_at": et.get("generated_at"), "as_of": et.get("as_of"),
+                            "proxy": et.get("proxy"), "stale": et.get("stale"),
+                            "down_n": et.get("down_n")}, _f, ensure_ascii=False)
+            log("[板块趋势] 周期刷新 as_of=%s proxy=%s down=%s" % (
+                et.get("as_of"), et.get("proxy"), et.get("down_n")))
+    except Exception as e:  # noqa: BLE001
+        try:
+            log("[板块趋势] 周期刷新跳过: %s" % str(e)[:100])
+        except Exception:
+            pass
+
+
 def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                  log=print, stop_check=None):
     """盘段守护 v4（2026-09-11 用户确认节奏；2026-09-13 间隔 15→10 分钟）：
@@ -7754,6 +7794,8 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     log("✓ inbox 本轮处理 %d 个文件（详见微信推送 + data/outbox/）" % n)
         except Exception as e:  # noqa: BLE001
             log("inbox 扫描异常: %s %s" % (type(e).__name__, e))
+        # 2026-12-19：交易日每 30 分钟刷新 ETF 日线 + 板块趋势（盘中随 ETF 实时走）
+        _ensure_etf_trend_live(log)
         slot = _slot_of(now)
         # ── 08:00-08:59 盘前情报（宏观 + 美股收盘 → 利好利空板块 → 候选标的 → 存库）──
         if slot == "pre8":

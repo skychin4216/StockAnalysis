@@ -3895,18 +3895,18 @@ abstract class QuantFragmentBase : Fragment() {
         addLabel("均价:"); container.addView(priceEt)
         addLabel("板块:"); container.addView(sectorEt)
         addLabel("备注:"); container.addView(notesEt)
-        val tRatioValues = listOf(0.0, 0.25, 0.33, 0.5, 0.67, 0.75, 1.0)
-        val tRatioSpinner = android.widget.Spinner(ctx).apply {
+        // 2026-12-19 用户口径：逐票操作方式 做T（动态分仓滚动）/ 解套（不割肉·滚动T），
+        // 替代旧固定做T仓位档位；解套=不割肉，由 AutoTradeExecutor/PositionAdvice 按模式动态执行。
+        val holdModeValues = listOf(HoldMode.TT, HoldMode.UN)
+        val holdModeSpinner = android.widget.Spinner(ctx).apply {
             adapter = android.widget.ArrayAdapter(ctx, android.R.layout.simple_spinner_item,
-                listOf("按全局", "1/4 仓", "1/3 仓", "半仓", "2/3 仓", "3/4 仓", "全仓")).also {
+                listOf("做T（动态分仓滚动）", "解套（不割肉·滚动做T）")).also {
                 it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
             }
-            val cur = ctx.getSharedPreferences("stock_t_ratio", android.content.Context.MODE_PRIVATE)
-                .getFloat("t_ratio_${position.stockCode.takeLast(6)}", 0f).toDouble()
-            setSelection(tRatioValues.indexOf(cur).takeIf { it >= 0 } ?: 0)
+            setSelection(holdModeValues.indexOf(HoldMode.modeOf(ctx, position.stockCode)).coerceAtLeast(0))
         }
-        addLabel("做T仓位:")
-        container.addView(tRatioSpinner)
+        addLabel("操作方式:")
+        container.addView(holdModeSpinner)
         val coreCheck = android.widget.CheckBox(ctx).apply {
             text = "★ 核心仓（预期好，单票上限放宽至 50%）"
             isChecked = position.isCore
@@ -3928,13 +3928,11 @@ abstract class QuantFragmentBase : Fragment() {
                 val rawCode = codeEt.text.toString().trim()
                 val resolvedCode = com.chin.stockanalysis.ai.StockEntityExtractor.resolveSync(rawCode) ?: rawCode
                 val code = com.chin.stockanalysis.agent.stock.StockAnalysisAgent.normalizeStockCode(resolvedCode)
-                ctx.getSharedPreferences("stock_t_ratio", android.content.Context.MODE_PRIVATE)
-                    .edit().putFloat("t_ratio_${code.takeLast(6)}",
-                        tRatioValues[tRatioSpinner.selectedItemPosition].toFloat()).apply()
                 if (code.isEmpty()) {
                     android.widget.Toast.makeText(ctx, "❌ 股票代码无效（请输入数字代码，或正确的股票名称）", android.widget.Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
+                HoldMode.setMode(ctx, code, holdModeValues[holdModeSpinner.selectedItemPosition])
 
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {

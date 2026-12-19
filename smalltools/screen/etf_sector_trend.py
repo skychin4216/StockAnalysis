@@ -44,11 +44,95 @@ def _ma(xs, n):
     return sum(xs[-n:]) / n if len(xs) >= n else (sum(xs) / len(xs) if xs else 0.0)
 
 
+QMT_STORE = os.path.join(ROOT, "data", "qmt_bridge", "qmt_kline_store.json")
+QMT_EXPORT = os.path.join(ROOT, "data", "qmt_bridge", "kline_export.json")
+QMT_REQ_STAMP = os.path.join(ROOT, "data", "qmt_bridge", "etf_request_last.json")
+
+
+def _norm_date(d):
+    s = str(d or "")
+    if len(s) == 8 and s.isdigit():
+        return "%s-%s-%s" % (s[:4], s[4:6], s[6:8])
+    return s[:10]
+
+
+def _refresh_from_qmt(kl, keys):
+    """QMT 桥接日线（2026-12-19 接入）：qmt_kline_store 全历史 + kline_export 当日 1 根。
+
+    仅当 QMT 该 ETF 已有 ≥25 根且末根日期不旧于现有缓存时整体替换（不混用两个复权源）。
+    """
+    qbars = {}
+    for path in (QMT_STORE, QMT_EXPORT):
+        try:
+            b = (json.load(open(path, encoding="utf-8")) or {}).get("bars") or {}
+        except Exception:
+            continue
+        for k in keys:
+            if b.get(k):
+                by = qbars.setdefault(k, {})
+                for r in b[k]:
+                    try:
+                        d = _norm_date(r.get("date"))
+                        c = float(r.get("close") or 0)
+                        if not d or c <= 0:
+                            continue
+                        by[d] = {"date": d, "open": float(r.get("open") or c), "close": c,
+                                 "high": float(r.get("high") or c), "low": float(r.get("low") or c),
+                                 "volume": float(r.get("volume") or 0)}
+                    except (TypeError, ValueError):
+                        continue
+    n = 0
+    for key in keys:
+        by = qbars.get(key) or {}
+        if len(by) < 25:
+            continue
+        rows = [by[d] for d in sorted(by)][-400:]
+        ent = kl.get(key) or {"name": key}
+        old = ent.get("snaps") or []
+        old_last = str(old[-1].get("date") or "")[:10] if old else ""
+        if rows[-1]["date"] >= old_last:
+            ent["snaps"] = rows
+            ent.setdefault("name", key)
+            kl[key] = ent
+            n += 1
+    return n
+
+
+def _request_qmt_etf(keys):
+    """每日一次把 ETF 码排进 QMT 桥接队列（历史 + 当日 1 根）；QMT 未运行则无副作用。"""
+    try:
+        today = time.strftime("%Y-%m-%d")
+        try:
+            if json.load(open(QMT_REQ_STAMP, encoding="utf-8")).get("date") == today:
+                return
+        except Exception:
+            pass
+        os.makedirs(os.path.dirname(QMT_REQ_STAMP), exist_ok=True)
+        with open(QMT_REQ_STAMP, "w", encoding="utf-8") as f:
+            json.dump({"date": today, "ts": time.time()}, f)
+        try:
+            from qmt import qmt_history_sync as qh
+            qh.request_etf()
+        except Exception:
+            pass
+        try:
+            from qmt import qmt_request as qr
+            qr.request(keys)
+        except Exception:
+            pass
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _refresh_kline(kl, codes):
-    """补最新 ETF 日线：腾讯 fqkline 直连（东财在当前代理下不可达），失败静默回落旧资产。"""
+    """补最新 ETF 日线：优先 QMT 桥接已有数据，再腾讯 fqkline 直连（东财在当前代理下不可达）。
+
+    QMT 无数据时静默回落到腾讯；并把 ETF 排进 QMT 请求队列（QMT 运行时下次即用 QMT）。
+    """
     try:
         import requests
         today = time.strftime("%Y-%m-%d")
+        qmt_n = _refresh_from_qmt(kl, codes)
         sess = requests.Session()
         sess.trust_env = False
         hdr = {"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"}
@@ -81,10 +165,11 @@ def _refresh_kline(kl, codes):
                     updated += 1
             except Exception:  # noqa: BLE001
                 continue
-        if updated:
+        if updated or qmt_n:
             with open(os.path.join(ROOT, "data", "etf_kline.json"), "w", encoding="utf-8") as f:
                 json.dump(kl, f, ensure_ascii=False)
-        return updated
+        _request_qmt_etf(codes)
+        return updated + qmt_n
     except Exception:
         return 0
 

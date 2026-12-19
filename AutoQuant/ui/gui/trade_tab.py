@@ -53,15 +53,14 @@ class _TradeRefreshThread(QThread):
         self.mode = mode
 
     @staticmethod
-    def _adv_text(snaps, r, mkt_label, bench, code):
+    def _adv_text(snaps, r, mkt_label, bench, code, mode="tt"):
         try:
             from t import t_position as tpos
-            from t import t_range as TR
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
-                            label=mkt_label, bench=bench, code=code,
-                            t_ratio=TR.holding_tratio(code))
+                            label=mkt_label, bench=bench, code=code, mode=mode)
             if a.get("ok"):
                 return "%s %d成\n%s" % (a["action_cn"], round(a["sell_pct"] * 10),
+                                        a.get("t_plan", {}).get("line", "") or
                                         "；".join(a.get("reasons") or [])[:24])
         except Exception:  # noqa: BLE001
             pass
@@ -78,9 +77,10 @@ class _TradeRefreshThread(QThread):
                 mkt_label = "中线"
             rows_tt, rows_un = [], []
             if self.mode in ("both", "tt"):
-                rows_tt = tp.build_rows(True, store)
+                # 2026-12-19：做T页只列 模式=做T 的持仓；解套页只列 模式=解套（不割肉）的持仓
+                rows_tt = tp.build_rows(True, store, only_mode="tt")
             if self.mode in ("both", "un"):
-                rows_un = tp.build_rows(False, store)
+                rows_un = tp.build_rows(False, store, only_mode="un")
             adv_map = {}
             for r in rows_tt + rows_un:
                 code = str(r.get("code") or "")
@@ -88,7 +88,8 @@ class _TradeRefreshThread(QThread):
                     continue
                 full = tp.full_code(code)
                 snaps = ((store.get(full) or {}).get("snaps") or [])
-                adv_map[code] = self._adv_text(snaps, r, mkt_label, bench, code)
+                adv_map[code] = self._adv_text(snaps, r, mkt_label, bench, code,
+                                               mode=str(r.get("mode") or "tt"))
             mkt_txt = ""
             try:
                 from market import market_support as ms
@@ -107,18 +108,6 @@ class _TradeRefreshThread(QThread):
                             "adv_map": adv_map, "mkt_txt": mkt_txt})
         except Exception as e:  # noqa: BLE001
             self.failed.emit("%s: %s" % (type(e).__name__, e))
-
-
-class _NoCutWorker(QThread):
-    done = pyqtSignal(object)
-    fail = pyqtSignal(str)
-
-    def run(self):
-        try:
-            from unwind import no_cut_plan as NP
-            self.done.emit(NP.build())
-        except Exception as e:  # noqa: BLE001
-            self.fail.emit("%s: %s" % (type(e).__name__, e))
 
 
 class TradeWorkbenchTab(QWidget):
@@ -198,11 +187,6 @@ class TradeWorkbenchTab(QWidget):
         self.auto_chk.setToolTip("勾选后本页可见时每 %d 秒自动刷新一次" % (AUTO_REFRESH_MS // 1000))
         self.auto_chk.clicked.connect(self._toggle_auto)
         top.addWidget(self.auto_chk)
-        if self.mode == "un":
-            self.nc_btn = QPushButton("不割肉方案")
-            self.nc_btn.setToolTip("先做T；跌稳后小批加仓；限制加仓票数与比例")
-            self.nc_btn.clicked.connect(self._run_no_cut)
-            top.addWidget(self.nc_btn)
         self.lbl = QLabel("最近刷新 —")
         self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
         top.addWidget(self.lbl)
@@ -217,37 +201,6 @@ class TradeWorkbenchTab(QWidget):
         if self.mode in ("both", "un"):
             self.tabs.addTab(self.table_un, "解套")
         root.addWidget(self.tabs)
-        if self.mode == "un":
-            self.nc_text = QPlainTextEdit()
-            self.nc_text.setReadOnly(True)
-            self.nc_text.setMaximumHeight(110)
-            self.nc_text.setPlaceholderText("不割肉方案：点上方按钮生成")
-            root.addWidget(self.nc_text)
-
-    def _run_no_cut(self):
-        if getattr(self, "_nc_worker", None) is not None and self._nc_worker.isRunning():
-            return
-        self.nc_btn.setEnabled(False)
-        self.nc_btn.setText("生成中…")
-        w = _NoCutWorker(self)
-        w.done.connect(self._on_no_cut_done)
-        w.fail.connect(self._on_no_cut_fail)
-        self._nc_worker = w
-        w.start()
-
-    def _on_no_cut_done(self, result):
-        self.nc_btn.setEnabled(True)
-        self.nc_btn.setText("不割肉方案")
-        lines = ["持仓%d只 ｜ 不割肉%d只 ｜ 本轮最多加仓%d只（≤%.0f%%持仓）"
-                 % (result.get("holdings_total", 0), result.get("no_cut_codes", 0),
-                    result.get("max_add_codes", 0), float(result.get("max_codes_ratio") or 0) * 100)]
-        lines += [p.get("line", "") for p in (result.get("plans") or [])]
-        self.nc_text.setPlainText("\n".join(lines))
-
-    def _on_no_cut_fail(self, msg):
-        self.nc_btn.setEnabled(True)
-        self.nc_btn.setText("不割肉方案")
-        self.nc_text.setPlainText("生成失败: %s" % msg)
 
     def _make_table(self, head):
         t = QTableWidget(0, len(head))
@@ -338,9 +291,11 @@ class TradeWorkbenchTab(QWidget):
             snaps = ((getattr(self, "store", {}) or {}).get(tp.full_code(code)) or {}).get("snaps") or []
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=getattr(self, "_mkt_label", "中线"),
-                            bench=getattr(self, "_bench", []), code=code)
+                            bench=getattr(self, "_bench", []), code=code,
+                            mode=str(r.get("mode") or "tt"))
             if a.get("ok"):
                 txt = "%s %d成\n%s" % (a["action_cn"], round(a["sell_pct"] * 10),
+                                       a.get("t_plan", {}).get("line", "") or
                                        "；".join(a.get("reasons") or [])[:24])
         except Exception:  # noqa: BLE001
             pass

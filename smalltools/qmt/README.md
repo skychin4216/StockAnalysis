@@ -16,7 +16,7 @@ DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 | `qmt_force_select.py` | QMT「强制选择」+ 模拟盘链路自检（2026-12-06）：数据源档位落盘、集合竞价龙头、绕开非交易时段闸把候选写进模拟单、心跳/订单/成交/持仓一屏诊断。exe 运维页「QMT 强制选择」的单一事实源。 | `python smalltools/qmt/qmt_force_select.py` |
 | `qmt_fills_apply.py` | QMT 成交回报 → qmt_live 持仓事实源 回写（2026-11-19）。 | `python smalltools/qmt/qmt_fills_apply.py` |
 | `qmt_history_probe.py` | QMT历史K线能力探测说明 + 生成全历史导出指令（2026-11-26）。 | —（库模块） |
-| `qmt_history_sync.py` | QMT 全历史 qmt_kline_store 管理（2026-11-28 全量改造）。 | `python smalltools/qmt/qmt_history_sync.py` |
+| `qmt_history_sync.py` | QMT 全历史 qmt_kline_store 管理（2026-11-28 全量改造）。2026-12-19：`--request-etf` 把 27 只主题 ETF 并入全历史请求队列（WBO `get_market_data2` 拉 ETF 日线，断点续传）；PC `etf_sector_trend.py` 每日自动排队并优先消费 QMT 数据。 | `python smalltools/qmt/qmt_history_sync.py --request-etf` / `--status` |
 | `qmt_import.py` | QMT（迅投 xtquant）分钟线导入 —— **备用通道，开户后即可用**（2026-09-20 预置）。 | `python smalltools/qmt/qmt_import.py` |
 | `qmt_inner_config.py` | QMT 内置 Python 桥接配置 + 指令文件（2026-11-18）。 | `python smalltools/qmt/qmt_inner_config.py` |
 | `qmt_live.py` | QMT 实盘持仓（qmt_live 账户）独立事实源 + 与 PC 持仓视图合并（2026-11-19）。 | `python smalltools/qmt/qmt_live.py` |

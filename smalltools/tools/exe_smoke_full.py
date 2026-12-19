@@ -362,6 +362,8 @@ def main():
         pump(200)
         btns = [b.text() for b in ov.findChildren(QPushButton)]
         assert any("买卖评估" in t for t in btns) and any("账户管理" in t for t in btns), btns
+        # 2026-12-19：持仓管理逐票选择 做T/解套（操作方式），解套页不再有「不割肉方案」按钮
+        assert any("操作方式" in t for t in btns) and not any("不割肉" in t for t in btns), btns
         assert not any(any(e in t for e in ("🔒", "✏", "📄", "💰")) for t in btns), btns
         acc_detail = "%s | 行%d" % (ov.lbl.text()[:38], ov.table.rowCount())
         # 做T / 解套（懒加载）

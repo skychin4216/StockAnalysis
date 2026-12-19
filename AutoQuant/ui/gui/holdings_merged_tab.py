@@ -116,23 +116,15 @@ class PositionEditDialog(QDialog):
         self.ck_core = QCheckBox("锁定（不做T / 不自动买卖 / 不参与削仓）")
         self.ck_core.setToolTip("勾选后程序完全不碰这只票；只保留人工操作")
         self.ck_core.setChecked(bool(item.get("locked") or item.get("core")))
-        self.cb_tratio = QComboBox()
-        for label, val in (("按算法（默认）", 0.0), ("1/4 仓", 0.25), ("1/3 仓", 0.33),
-                           ("半仓（1/2）", 0.5), ("2/3 仓", 0.67), ("3/4 仓", 0.75),
-                           ("全仓（1/1）", 1.0)):
-            self.cb_tratio.addItem(label, val)
-        cur_ratio = float(item.get("t_ratio") or 0)
-        _idx = self.cb_tratio.findData(cur_ratio)
-        self.cb_tratio.setCurrentIndex(_idx if _idx >= 0 else 0)
-        self.cb_tratio.setToolTip("做T每轮用底仓的多少：半仓=当天卖一半、回落再买一半；3/4同理")
-        self.ck_nocut = QCheckBox("不割肉解套（先做T、跌稳后小批加仓）")
-        self.ck_nocut.setChecked(bool(item.get("no_cut") or item.get("nocut")))
-        self.cb_addcap = QComboBox()
-        for label, val in (("10%", 0.10), ("20%", 0.20), ("30%", 0.30), ("50%", 0.50)):
-            self.cb_addcap.addItem(label, val)
-        _cap = float(item.get("add_cap_pct") or 0.20)
-        _ci = self.cb_addcap.findData(_cap)
-        self.cb_addcap.setCurrentIndex(_ci if _ci >= 0 else 1)
+        # 2026-12-19 用户口径：持仓管理里逐票选择「做T / 解套」——解套=不割肉（滚动做T为主，
+        # 不重仓加），做T=按大盘+个股走势动态分仓滚动；不再有独立不割肉配置/固定仓位档位。
+        self.cb_mode = QComboBox()
+        for label, val in (("做T（动态分仓滚动）", "tt"), ("解套（不割肉·滚动做T）", "un")):
+            self.cb_mode.addItem(label, val)
+        _legacy_un = (not item.get("mode")) and bool(item.get("no_cut"))
+        _cur_mode = "un" if (str(item.get("mode") or "").lower() == "un" or _legacy_un) else "tt"
+        _mi = self.cb_mode.findData(_cur_mode)
+        self.cb_mode.setCurrentIndex(_mi if _mi >= 0 else 0)
         form.addRow("代码", self.ed_code)
         form.addRow("名称", self.ed_name)
         form.addRow("数量", self.sp_qty)
@@ -140,9 +132,7 @@ class PositionEditDialog(QDialog):
         form.addRow("账户", self.cb_acc)
         form.addRow("板块", self.ed_sector)
         form.addRow("备注", self.ed_note)
-        form.addRow("做T仓位", self.cb_tratio)
-        form.addRow("不割肉解套", self.ck_nocut)
-        form.addRow("加仓上限", self.cb_addcap)
+        form.addRow("操作方式", self.cb_mode)
         form.addRow("", self.ck_core)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -172,19 +162,12 @@ class PositionEditDialog(QDialog):
                 "account": self.cb_acc.currentText().strip() or "main",
                 "sector": self.ed_sector.text().strip(),
                 "note": self.ed_note.text().strip(),
-                "t_ratio": float(self.cb_tratio.currentData() or 0),
-                "no_cut": self.ck_nocut.isChecked(),
-                "add_cap_pct": float(self.cb_addcap.currentData() or 0.20),
+                "mode": str(self.cb_mode.currentData() or "tt"),
                 "core": self.ck_core.isChecked()}
 
 
-def _tratio_label(v):
-    try:
-        x = float(v or 0)
-    except (TypeError, ValueError):
-        return ""
-    return {0.25: "1/4", 0.33: "1/3", 0.5: "半仓", 0.67: "2/3",
-            0.75: "3/4", 1.0: "全仓"}.get(round(x, 2), "%.0f%%" % (x * 100)) if x else ""
+def _mode_label(v):
+    return "解套（不割肉·滚动T）" if str(v or "") == "un" else "做T（动态分仓滚动）"
 
 
 class AccountOverviewTab(QWidget):
@@ -274,11 +257,11 @@ class AccountOverviewTab(QWidget):
         self.btn_lock.setToolTip("锁定 = 程序不碰这只（不做T、不自动买卖、不参与削仓）")
         self.btn_lock.clicked.connect(self._toggle_lock)
         top.addWidget(self.btn_lock)
-        self.btn_tratio = QPushButton("做T仓位")
-        self.btn_tratio.setFixedWidth(90)
-        self.btn_tratio.setToolTip("设置选中持仓的做T仓位：半仓滚动 / 3/4 仓等")
-        self.btn_tratio.clicked.connect(self._set_tratio)
-        top.addWidget(self.btn_tratio)
+        self.btn_mode = QPushButton("操作方式")
+        self.btn_mode.setFixedWidth(90)
+        self.btn_mode.setToolTip("设置选中持仓的操作方式：做T（动态分仓滚动）/ 解套（不割肉·滚动T）")
+        self.btn_mode.clicked.connect(self._set_mode)
+        top.addWidget(self.btn_mode)
         # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：默认开，30s 一轮（仅本页可见时）。
         self.auto_chk = QCheckBox("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000))
         self.auto_chk.setChecked(True)
@@ -378,30 +361,29 @@ class AccountOverviewTab(QWidget):
             pass
 
     @staticmethod
-    def _tratio_hint():
-        return [("按算法（默认）", 0.0), ("1/4 仓", 0.25), ("1/3 仓", 0.33),
-                ("半仓（1/2）", 0.5), ("2/3 仓", 0.67), ("3/4 仓", 0.75),
-                ("全仓（1/1）", 1.0)]
+    def _mode_items():
+        return [("做T（动态分仓滚动）", "tt"), ("解套（不割肉·滚动T）", "un")]
 
-    def _set_tratio(self):
-        """快捷设置选中持仓的做T仓位（半仓滚动 / 3/4 仓等）。"""
+    def _set_mode(self):
+        """快捷设置选中持仓的操作方式：做T（动态分仓滚动）/ 解套（不割肉·滚动T）。"""
         from PyQt5.QtWidgets import QInputDialog
         code = self._selected_code()
         if not code:
             QMessageBox.information(self, "先选一只", "请先在表里点一只股票行")
             return
-        items = [x[0] for x in self._tratio_hint()]
-        vals = [x[1] for x in self._tratio_hint()]
-        cur = 0.0
+        items = [x[0] for x in self._mode_items()]
+        vals = [x[1] for x in self._mode_items()]
+        cur = "tt"
         try:
             for h in tp.load_holdings():
                 if str(h.get("code") or "")[-6:] == code[-6:]:
-                    cur = float(h.get("t_ratio") or 0)
+                    cur = ("un" if (str(h.get("mode") or "").lower() == "un"
+                                    or (not h.get("mode") and h.get("no_cut"))) else "tt")
                     break
         except Exception:  # noqa: BLE001
             pass
         idx = vals.index(cur) if cur in vals else 0
-        txt, ok = QInputDialog.getItem(self, "做T仓位", "%s 每轮做T用底仓比例" % code,
+        txt, ok = QInputDialog.getItem(self, "操作方式", "%s 的操作方式" % code,
                                        items, idx, False)
         if not ok:
             return
@@ -412,7 +394,9 @@ class AccountOverviewTab(QWidget):
         hit = False
         for h in data:
             if str(h.get("code") or "")[-6:] == code[-6:]:
-                h["t_ratio"] = val
+                h["mode"] = val
+                for _k in ("t_ratio", "no_cut", "add_cap_pct"):
+                    h.pop(_k, None)
                 hit = True
                 break
         if not hit:
@@ -420,7 +404,7 @@ class AccountOverviewTab(QWidget):
             return
         with open(p, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
-        self.setToolTip("%s 做T仓位：%s" % (code, txt))
+        self.setToolTip("%s 操作方式：%s" % (code, txt))
         self.refresh()
 
     @staticmethod
@@ -494,8 +478,8 @@ class AccountOverviewTab(QWidget):
         amp = self._f(r.get("amp"))
         locked = code[-6:] in self._locked
         note = str(r.get("note") or "")
-        if r.get("no_cut"):
-            note = ("不割肉(上限%s%%) · " % int(float(r.get("add_cap_pct") or 0.2) * 100)) + note
+        if str(r.get("mode") or "tt") == "un":
+            note = "解套·不割肉滚动T · " + note
         cells = [
             ("  %s(%s)" % (name, code[-6:]) if locked else
              ("  %s(%s)" % (name, code[-6:]) if name else "  (%s)" % code[-6:])),
@@ -505,8 +489,7 @@ class AccountOverviewTab(QWidget):
             "%+.2f%%" % self._f(r.get("pnl")),
             ("%.1f" % amp) if amp > 0 else "—",
             "锁定" if locked else ("可T" if amp >= 2.0 else "观望"),
-            ("%s T%s" % (r.get("params") or "—", _tratio_label(r.get("t_ratio")))
-             if float(r.get("t_ratio") or 0) > 0 else str(r.get("params") or "—")),
+            str(r.get("params") or "—"),
             ("锁定不动 · " + note) if locked else (note or "—"),
         ]
         for c, txt in enumerate(cells):
@@ -655,17 +638,19 @@ class AccountOverviewTab(QWidget):
             rec["sector"] = v["sector"]
         if v.get("note"):
             rec["note"] = v["note"]
-        # 2026-12-18 用户口径：逐票做T仓位（半仓滚动 / 3/4 仓等），0=按算法默认
-        rec["t_ratio"] = float(v.get("t_ratio") or 0)
-        rec["no_cut"] = bool(v.get("no_cut"))
-        rec["add_cap_pct"] = float(v.get("add_cap_pct") or 0.20)
+        # 2026-12-19 用户口径：逐票操作方式 做T/解套（解套=不割肉·滚动做T）；旧 t_ratio/no_cut/add_cap_pct 清理
+        rec["mode"] = ("un" if str(v.get("mode") or "") == "un" else "tt")
         # 2026-11-14：锁定标记必须**双向**写（否则取消勾选后旧值还在）
         rec["locked"] = bool(v.get("locked") or v.get("core"))
         rec["core"] = bool(v.get("locked") or v.get("core"))
         if idx is None:
             data.append(rec)
         else:
-            data[idx] = dict(data[idx], **rec)
+            merged = dict(data[idx])
+            merged.update(rec)
+            for _k in ("t_ratio", "no_cut", "add_cap_pct"):
+                merged.pop(_k, None)
+            data[idx] = merged
         try:
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=1)

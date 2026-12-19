@@ -93,6 +93,8 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
         }
         // 2026-12-17：通知从工作台移入持仓页（第4个子Tab）
         3 -> com.chin.stockanalysis.ui.NotificationPanelFragment()
+        // 2026-12-19：做T巡诊（镜像 exe 持仓→做T巡诊，本地 Room 数据）
+        4 -> TPatrolFragment()
         else -> Fragment()
     }
 
@@ -170,6 +172,7 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
 
     companion object {
         // 2026-10-31 用户口径：删除「账户管理」页（新增/删除/改名/资金已并入「账户」页工具条 + 长按账户名）
-        val TITLES = listOf("账户", "做T", "解套", "通知")  // 2026-12-17：通知从工作台移入
+        // 2026-12-19：新增「做T巡诊」第5子页（镜像 PC/exe TPatrolTab，本机 Room 统计）
+        val TITLES = listOf("账户", "做T", "解套", "通知", "做T巡诊")
     }
 }

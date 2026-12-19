@@ -5,6 +5,8 @@ import android.util.Log
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.ResonanceAlgo
+import com.chin.stockanalysis.strategy.trade.HoldMode
+import com.chin.stockanalysis.strategy.trade.PositionAdvice
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
 import com.chin.stockanalysis.strategy.trade.TDirectionGate
 import com.chin.stockanalysis.strategy.trade.TPlanCache
@@ -89,7 +91,8 @@ object AutoTradeExecutor {
     private const val PLAN_FILE = "auto_trade_plan.json"
     private const val STATE_FILE = "auto_trade_state.json"
     const val STRATEGY_ID = "review_auto"
-    private const val MAX_ORDERS_PER_DAY = 8
+    /** 2026-12-19 分仓滚动：每票每日下单上限放宽（每票拆 2~4 批 × 买卖两侧）；仍防同票无限触发。 */
+    private const val MAX_ORDERS_PER_DAY = 24
     private const val LOOP_MS = 5 * 60 * 1000L
 
     /** 2026-11-19 修 APK 双开：原子守卫，保证进程内只有一条执行循环（compareAndSet 而非 check-then-set）。 */
@@ -199,12 +202,15 @@ object AutoTradeExecutor {
         var status: String = "pending",   // pending / filled / rejected / skipped
         var filledPrice: Double = 0.0,
         var filledQty: Int = 0,
-        var note: String = ""
+        var note: String = "",
+        val tranche: Int = 0,        // 分仓滚动第几批（0-based，2026-12-19）
+        val trancheN: Int = 1        // 共几批
     ) {
         fun toJson(): JSONObject = JSONObject().apply {
             put("code", code); put("name", name); put("side", side); put("qty", qty)
             put("low", low); put("high", high); put("status", status)
             put("filledPrice", filledPrice); put("filledQty", filledQty); put("note", note)
+            put("tranche", tranche); put("trancheN", trancheN)
         }
 
         companion object {
@@ -215,7 +221,9 @@ object AutoTradeExecutor {
                 status = o.optString("status", "pending"),
                 filledPrice = o.optDouble("filledPrice", 0.0),
                 filledQty = o.optInt("filledQty", 0),
-                note = o.optString("note")
+                note = o.optString("note"),
+                tranche = o.optInt("tranche", 0),
+                trancheN = o.optInt("trancheN", 1)
             )
         }
     }
@@ -250,23 +258,31 @@ object AutoTradeExecutor {
         }
     }
 
-    /** 逐票做T仓位（APK 镜像 PC holdings.json 的 t_ratio）：SharedPreferences 存储，避免 Room 迁移。 */
-    private fun tRatioFor(ctx: Context, code: String, fallback: Double): Double {
-        val v = ctx.getSharedPreferences("stock_t_ratio", Context.MODE_PRIVATE)
-            .getFloat("t_ratio_${code.takeLast(6)}", 0f).toDouble()
-        return if (v > 0.0 && v <= 1.0) v else fallback
-    }
-
-    private fun qtyFor(ctx: Context, code: String, posQty: Int, p: Params): Int {
-        val ratio = tRatioFor(ctx, code, p.tQtyRatio)
-        val raw = Math.max(p.minQty, (posQty * ratio).toInt())
-        val rounded = (raw / 100) * 100
-        return Math.max(100, rounded)
+    /**
+     * 分仓滚动（2026-12-19 用户口径）：把总做T股数拆成 k 批（每批整百股），
+     * 避免一次性全卖/全买；总股数不超 cap（持仓）。批数不足时自动降为实际可拆批数。
+     */
+    private fun splitTranches(totalQty: Int, n: Int, cap: Int): List<Int> {
+        val total = minOf((totalQty / 100) * 100, (cap / 100) * 100)
+        if (total < 100) return emptyList()
+        val lots = total / 100
+        val k = minOf(n.coerceIn(1, 4), lots)
+        if (k <= 1) return listOf(total)
+        val base = lots / k
+        val rem = lots % k
+        val out = ArrayList<Int>(k)
+        for (i in 0 until k) {
+            val q = (base + if (i < rem) 1 else 0) * 100
+            if (q >= 100) out.add(q)
+        }
+        return out.ifEmpty { listOf(total) }
     }
 
     /**
      * 生成**次日**计划（收盘复盘后跑）。
      * 数据源：本机做T计划区间 [TPlanCache]（PC 15:20 推来的「低吸/高抛」）+ 实仓。
+     * 2026-12-19：逐票 做T/解套 模式 + 动态分仓滚动（[PositionAdvice.tPlanFor] 同 PC t_position）；
+     * 解套（不割肉）总 T 仓位封顶 4 成，买卖腿等量=净仓位不变（只滚动做T，不重仓加）。
      * @return 计划条目数
      */
     suspend fun buildNextDay(ctx: Context, date: String = nextTradingDay()): Int =
@@ -277,7 +293,8 @@ object AutoTradeExecutor {
                 return@withContext 0
             }
             TPlanCache.load(ctx)
-            val positions = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
+            val db = StockDatabase.getInstance(ctx)
+            val positions = db.realPositionDao().getAllActive()
             val items = mutableListOf<Item>()
             for (pos in positions) {
                 if (pos.quantity <= 0) continue
@@ -285,11 +302,32 @@ object AutoTradeExecutor {
                 val low = pair.first
                 val high = pair.second
                 if (low <= 0 || high <= low) continue
-                val q = qtyFor(ctx, pos.stockCode, pos.quantity, p)
-                items.add(Item(pos.stockCode, pos.stockName, "buy", q, low, high))
-                // 高抛腿不能超过持仓
-                val sq = minOf(q, pos.quantity)
-                if (sq > 0) items.add(Item(pos.stockCode, pos.stockName, "sell", sq, low, high))
+                val mode = HoldMode.modeOf(ctx, pos.stockCode)
+                val full = PositionSync.full(pos.stockCode)
+                val bars = runCatching {
+                    db.dailySnapshotDao().getByCode(full, 120).sortedBy { it.date }
+                }.getOrNull().orEmpty()
+                val plan: PositionAdvice.TPlan = if (bars.size >= 25) {
+                    val st = runCatching { PositionAdvice.boardState3(ctx, pos.stockCode) }.getOrNull()
+                    PositionAdvice.tPlanFor(bars, 0.0, st?.label ?: "中线", mode)
+                } else {
+                    // 无日线上下文：退回全局比例（旧行为），单批执行不拆档
+                    PositionAdvice.TPlan(mode, p.tQtyRatio.coerceIn(0.05, 1.0), 1,
+                        p.tQtyRatio, 0.0, "无日线", "")
+                }
+                val totalQty = ((pos.quantity * plan.ratio).toInt() / 100) * 100
+                if (totalQty < 100) continue
+                val tranches = splitTranches(totalQty, plan.trancheN, pos.quantity)
+                if (tranches.isEmpty()) continue
+                for ((ti, q) in tranches.withIndex()) {
+                    items.add(Item(pos.stockCode, pos.stockName, "buy", q, low, high,
+                        tranche = ti, trancheN = tranches.size))
+                    // 高抛腿与低吸腿等量（滚动；解套模式=净仓位不增，不重仓加）
+                    val sq = minOf(q, pos.quantity)
+                    if (sq > 0) items.add(Item(pos.stockCode, pos.stockName, "sell", sq, low, high,
+                        tranche = ti, trancheN = tranches.size))
+                }
+                Log.i(TAG, "做T计划 ${pos.stockCode}[$mode] 总${totalQty}股 分${tranches.size}批(${tranches.joinToString("/")})｜${plan.line}")
             }
             if (items.isEmpty()) {
                 Log.i(TAG, "无做T计划区间（TPlanCache 为空），不生成计划")
@@ -441,6 +479,15 @@ object AutoTradeExecutor {
             var sellLv = lv.sellLo
             if (it.low > 0 && it.low * 0.97 < q.price) buyLv = maxOf(buyLv, it.low * 0.97)
             if (it.high > 0 && it.high * 1.03 > q.price) sellLv = minOf(sellLv, it.high * 1.03)
+            // 2026-12-19 分仓滚动：第 i 批要价格比基准档再苛刻 0.3%/批 才触发（买更低/卖更高），
+            // 首批基准触发 → 不一次性全卖/全买；同时受昨日区间 ±3% 护栏约束。
+            val ti = it.tranche.coerceIn(0, 3)
+            if (it.trancheN > 1 && ti > 0) {
+                if (it.side == "buy") buyLv *= Math.pow(0.997, ti.toDouble())
+                else sellLv *= Math.pow(1.003, ti.toDouble())
+                if (it.low > 0) buyLv = maxOf(buyLv, it.low * 0.97)
+                if (it.high > 0) sellLv = minOf(sellLv, it.high * 1.03)
+            }
             if (buyLv >= q.price) buyLv = q.price * (1 - 0.3 / 100)
             if (sellLv <= q.price) sellLv = q.price * (1 + 0.3 / 100)
             val trigger = when (it.side) {

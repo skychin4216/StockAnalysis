@@ -52,6 +52,10 @@ interface TTradeRecordDao {
     @Query("SELECT * FROM t_trade_records WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TTradeRecordEntity?
 
+    /** 2026-12-19 做T巡诊：本机全部做T执行记录（按日期倒序，轻量上限）。 */
+    @Query("SELECT * FROM t_trade_records ORDER BY tradeDate DESC, createdAt DESC LIMIT :limit")
+    suspend fun getRecentAll(limit: Int = 1000): List<TTradeRecordEntity>
+
     @Query("SELECT * FROM t_trade_records WHERE periodType = :period AND status = 'OPEN' ORDER BY tradeDate DESC")
     suspend fun getOpenTrades(period: String): List<TTradeRecordEntity>
 
@@ -173,6 +177,10 @@ interface TTradeRecommendationDao {
 
     @Query("SELECT * FROM t_trade_recommendations WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TTradeRecommendationEntity?
+
+    /** 2026-12-19 做T巡诊：本机全部做T推荐记录（按日期倒序，轻量上限）。 */
+    @Query("SELECT * FROM t_trade_recommendations ORDER BY trade_date DESC, created_at DESC LIMIT :limit")
+    suspend fun getRecentAll(limit: Int = 1000): List<TTradeRecommendationEntity>
 
     @Query("SELECT * FROM t_trade_recommendations WHERE trade_date = :date AND status = 'PENDING' ORDER BY created_at DESC")
     suspend fun getPendingByDate(date: String): List<TTradeRecommendationEntity>
