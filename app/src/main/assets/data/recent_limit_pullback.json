@@ -53,16 +53,6 @@
    "star_state": "炸板未回封"
   },
   {
-   "code": "sz300716",
-   "name": "*ST泉为",
-   "last_limit_date": "2026-12-11",
-   "limit_close": 15.09,
-   "close": 13.66,
-   "pullback_pct": -9.48,
-   "stars": 1,
-   "star_state": "炸板未回封"
-  },
-  {
    "code": "sz002534",
    "name": "西子洁能",
    "last_limit_date": "2026-12-14",
@@ -93,6 +83,6 @@
    "star_state": "炸板未回封"
   }
  ],
- "n": 9,
+ "n": 8,
  "source": "sqlite"
 }

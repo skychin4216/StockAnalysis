@@ -67,7 +67,7 @@ class _TradeRefreshThread(QThread):
                 _ex = ""
                 try:
                     _eh = tpos.exit_high_plan(snaps, price=float(r.get("cur") or 0) or None,
-                                              qty=int(r.get("qty") or 0))
+                                              qty=int(r.get("qty") or 0), mkt_snaps=bench)
                     if _eh.get("ok"):
                         _ex = "\n" + _eh.get("line", "")
                 except Exception:  # noqa: BLE001
@@ -323,7 +323,8 @@ class TradeWorkbenchTab(QWidget):
                 _ex = ""
                 try:
                     _eh = tpos.exit_high_plan(snaps, price=float(r.get("cur") or 0) or None,
-                                              qty=int(r.get("qty") or 0))
+                                              qty=int(r.get("qty") or 0),
+                                              mkt_snaps=getattr(self, "_bench", None))
                     if _eh.get("ok"):
                         _ex = "\n" + _eh.get("line", "")
                 except Exception:  # noqa: BLE001

@@ -683,7 +683,7 @@ object AutoTradeExecutor {
 
     /**
      * 2026-12-19：持仓超标（已持 ≥3 只 或 市值 ≥6 层仓）/熔断等导致 autoBuyNew 不建仓时，
-     * 把当日选股候选落 filesDir/pick_patrol.jsonl（按 date+code 去重）→ TPatrolFragment 显示
+     * 把当日选股候选落 filesDir/pick_patrol.json（按 date+code 去重）→ TPatrolFragment 显示
      * 「选股仅巡诊」统计（未买入也按 D+1~D+5 最高价回看，口径同 PickSignalLedger 成功=≥+0.1%）。
      */
     private fun recordPickPatrol(
@@ -691,35 +691,42 @@ object AutoTradeExecutor {
         cands: List<com.chin.stockanalysis.stock.database.AiSelectedStockEntity>, heldCount: Int
     ) {
         runCatching {
-            val f = File(ctx.filesDir, "pick_patrol.jsonl")
+            // 2026-12-19 用户口径：不用 .jsonl 后缀 → 统一 JSON 数组文件 filesDir/pick_patrol.json
+            val f = File(ctx.filesDir, "pick_patrol.json")
             val today = LocalDate.now().toString()
+            val arr = JSONArray()
             val existing = HashSet<String>()
             if (f.exists()) {
                 runCatching {
-                    f.forEachLine { ln ->
-                        runCatching {
-                            val o = JSONObject(ln)
-                            if (o.optString("date") == today) existing.add(o.optString("code"))
-                        }
+                    val old = JSONArray(f.readText())
+                    for (i in 0 until old.length()) {
+                        val o = old.optJSONObject(i) ?: continue
+                        arr.put(o)
+                        if (o.optString("date") == today) existing.add(o.optString("code"))
                     }
                 }
             }
             val picks = cands.filter { isMainBoard(it.stockCode) }
                 .distinctBy { PositionSync.bare(it.stockCode) }
                 .sortedByDescending { it.score }.take(10)
-            val sb = StringBuilder()
             var n = 0
             for (c in picks) {
                 val b = PositionSync.bare(c.stockCode)
                 if (b.isBlank() || !existing.add(b)) continue
-                sb.append(JSONObject().apply {
+                arr.put(JSONObject().apply {
                     put("date", today); put("code", b)
                     put("name", c.stockName); put("score", c.score)
                     put("price", c.buyPrice); put("reason", reason); put("held", heldCount)
-                }.toString()).append("\n")
+                })
                 n++
             }
-            if (n > 0) f.appendText(sb.toString())
+            if (n > 0) {
+                // 只保留最近 400 条（约 1.5 个月 × 每日 10 只）
+                val out = JSONArray()
+                val from = maxOf(0, arr.length() - 400)
+                for (i in from until arr.length()) out.put(arr.get(i))
+                atomicWrite(f, out.toString())
+            }
         }
     }
 
@@ -1069,6 +1076,32 @@ object AutoTradeExecutor {
             val isDividend = period.contains("Div") || period.contains("息")
             val stopThr = if (mode == "swing") minOf(p.stopLossPct, -8.0) else p.stopLossPct
             val stopHit = mode != "un" && pnl <= stopThr
+            // 2026-12-19 公开规则回测：固定 +3% 止盈卖飞（PF 0.38），改「移动止盈」（吊灯式）：
+            // 峰值浮盈曾 ≥ takeProfitPct（默认+3%）后，自峰值回落 ≥ max(2%, 0.8×ATR14%) 才减半，让利润奔跑。
+            var ttTrailHit = false
+            var ttPeak = q.price
+            var ttDd = 0.0
+            var ttTrailPct = 2.0
+            if (mode == "tt") {
+                val tbars = runCatching {
+                    dao.getByCode(PositionSync.full(pos.stockCode), 30).sortedBy { it.date }
+                }.getOrDefault(emptyList())
+                val pks = tbars.takeLast(15).map { it.high }.filter { it > 0 }
+                ttPeak = maxOf(q.price, pks.maxOrNull() ?: 0.0)
+                var aS = 0.0; var aN = 0
+                for (ii in maxOf(1, tbars.size - 14) until tbars.size) {
+                    val b2 = tbars[ii]; val p2 = tbars[ii - 1].close
+                    if (p2 > 0 && b2.high > 0 && b2.low > 0) {
+                        aS += maxOf(b2.high - b2.low, Math.abs(b2.high - p2), Math.abs(b2.low - p2)) / p2 * 100.0
+                        aN++
+                    }
+                }
+                val atrPct = if (aN > 0) aS / aN else 0.0
+                ttTrailPct = maxOf(2.0, minOf(6.0, if (atrPct > 0) atrPct * 0.8 else 2.0))
+                val peakGain = if (pos.avgBuyPrice > 0) (ttPeak / pos.avgBuyPrice - 1.0) * 100.0 else 0.0
+                ttDd = if (ttPeak > 0) (ttPeak - q.price) / ttPeak * 100.0 else 0.0
+                ttTrailHit = peakGain >= p.takeProfitPct && ttDd >= ttTrailPct
+            }
             var qty = 0
             var reason = ""
             if (mode == "un") {
@@ -1103,11 +1136,17 @@ object AutoTradeExecutor {
                     stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
                     stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
                     stopHit -> pos.quantity                          // 短线：清仓
-                    pnl >= p.takeProfitPct -> ((pos.quantity / 2) / 100) * 100
+                    ttTrailHit -> ((pos.quantity / 2) / 100) * 100   // 移动止盈减半（吊灯）
                     else -> 0
                 }
-                reason = disc ?: "auto_risk 盈亏%.2f%% 触发%s".format(
-                    pnl, if (stopHit && isLongHold) "中长线减半(待修复加回)" else if (stopHit) "止损" else "止盈减半")
+                reason = when {
+                    disc != null -> disc
+                    stopHit && isLongHold -> "auto_risk 盈亏%.2f%% 触发中长线减半(待修复加回)".format(pnl)
+                    stopHit -> "auto_risk 盈亏%.2f%% 触发止损".format(pnl)
+                    ttTrailHit -> "移动止盈减半 峰值%.2f 回撤%.1f%%≥%.1f%% 现盈亏%.2f%%".format(
+                        ttPeak, ttDd, ttTrailPct, pnl)
+                    else -> "auto_risk 盈亏%.2f%% 止盈减半".format(pnl)
+                }
             }
             // 2026-11-29 §139：autoRiskExit 绕过 capSellQty，长线/吃息单独加留一手闸。
             // 未到期只减不清：任何路径都不允许把长线持仓一次卖到 0（解套回本清理例外）。

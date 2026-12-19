@@ -73,22 +73,33 @@ object PositionAdvice {
         val tiers: List<ExitHighTier>,
         val trailingPct: Double,
         val timeStop: String,
-        val line: String
+        val line: String,
+        val gapMode: String = "未开盘",
+        val gapPct: Double = 0.0,
+        val mktHighEst: Double = 0.0,
+        val gapRule: String = ""
     )
 
     /**
-     * 当日「冲高清仓/最高点卖出」计划（纯函数，纯历史日线无未来函数）：
-     *  ① 预估日高 = 昨收 × (1 + 近20日振幅中位 × 上影占比/100)（无振幅时用 ATR14×0.6）；
+     * 当日「冲高清仓/最高点卖出」计划（纯函数，纯历史日线无未来函数；镜像 PC `t_position.exit_high_plan`）：
+     *  ① 预估个股日高 = 昨收 × (1 + 近20日振幅中位 × 上影占比/100)（无振幅时用 ATR14×0.6）；
      *  ② 三档分批限价挂卖 4:3:3，挂在预估日高 ±0.5%（第一档前压 0.5% 防差一分钱不成交）；
-     *  ③ 冲高回落兜底：自日内最高回撤 max(0.8%, 0.5×ATR%) 清余仓；
-     *  ④ 时间兜底：14:45 仍未触发按现价清。
-     * 说明：无法预知精确最高点，只能按波动区间分批 + 回撤条件单逼近。
+     *  ③ 冲高回落兜底：自日内最高回撤清余仓；
+     *  ④ 时间兜底：14:45 仍未触发按现价清；
+     *  ⑤ 2026-12-19：对所属板块指数也做同模型日高预估 + 开盘缺口动态调整：
+     *     高开>+0.3%：日高上移 0.45×gap（计半防高开低走）、3.5:3.5:3、回落放宽×1.15，10:00前回补缺口破昨收→转平/低开；
+     *     低开<-0.3%：日高下移 0.7×gap（≤-1.8%）、5:3:2 首档加卖、回落收紧×0.75，开盘30分钟未收回昨收/破昨低→先卖5成；
+     *     平开/未开盘：4:3:3。
      */
     fun exitHighPlan(
         barsIn: List<DailySnapshotEntity>,
         price: Double = 0.0,
         qty: Int = 0,
-        prevClose: Double = 0.0
+        prevClose: Double = 0.0,
+        mktBars: List<DailySnapshotEntity> = emptyList(),
+        mktGapPct: Double = 0.0,
+        mktName: String = "大盘",
+        hasGap: Boolean = false
     ): ExitHighPlan {
         val bars = barsIn.sortedBy { it.date }
         val cl = bars.map { it.close }.filter { it > 0 }
@@ -118,12 +129,61 @@ object PositionAdvice {
         val up = if (uWin.isNotEmpty()) uWin.average().coerceIn(0.15, 0.85) else 0.5
         var highEst = if (a20 > 0.0) base * (1.0 + a20 * up / 100.0)
         else base * (1.0 + maxOf(1.5, atr * 0.6) / 100.0)
+        // 大盘（板块指数）同模型预估日高
+        var mktHigh = 0.0; var mktAmp = 0.0
+        val mb = mktBars.sortedBy { it.date }
+        if (mb.size >= 12) {
+            val mAmps = ArrayList<Double>(); val mUps = ArrayList<Double>(); var pv = 0.0
+            for (b in mb) {
+                val hi = b.high; val lo = b.low; val op = b.open
+                if (pv > 0 && hi > lo) {
+                    mAmps.add((hi - lo) / pv * 100.0)
+                    mUps.add(((hi - op) / (hi - lo)).coerceIn(0.0, 1.0))
+                }
+                pv = b.close
+            }
+            val w = mAmps.takeLast(20)
+            if (w.isNotEmpty()) {
+                mktAmp = w.sorted()[w.size / 2]
+                val mu = if (mUps.isNotEmpty()) mUps.takeLast(20).average().coerceIn(0.15, 0.85) else 0.5
+                mktHigh = mb.last().close * (1.0 + mktAmp * mu / 100.0)
+            }
+        }
+        // 开盘缺口动态调整（高开/低开/平开/未开盘）
+        val gap = if (hasGap) mktGapPct else 0.0
+        val gapMode: String
+        val shift: Double
+        val trailMult: Double
+        val tierPcts: List<Double>
+        val rule: String
+        when {
+            hasGap && gap > 0.3 -> {
+                gapMode = "高开"; shift = minOf(1.2, gap * 0.45); trailMult = 1.15
+                tierPcts = listOf(0.35, 0.35, 0.30)
+                rule = "大盘高开%+.2f%%→日高上移%.2f%%(计半)、回落放宽×1.15、分档3.5:3.5:3；10:00前回补缺口破昨收则转平/低开规则".format(gap, shift)
+            }
+            hasGap && gap < -0.3 -> {
+                gapMode = "低开"; shift = maxOf(-1.8, gap * 0.7); trailMult = 0.75
+                tierPcts = listOf(0.50, 0.30, 0.20)
+                rule = "大盘低开%+.2f%%→日高下移%.2f%%、首档加卖5:3:2、回落收紧×0.75；开盘30分钟未收回昨收/破昨低→先按现价卖5成".format(gap, shift)
+            }
+            hasGap -> {
+                gapMode = "平开"; shift = 0.0; trailMult = 1.0
+                tierPcts = listOf(0.40, 0.30, 0.30)
+                rule = "大盘平开→按模型4:3:3执行"
+            }
+            else -> {
+                gapMode = "未开盘"; shift = 0.0; trailMult = 1.0
+                tierPcts = listOf(0.40, 0.30, 0.30)
+                rule = "未开盘（按平开4:3:3预案，开盘按大盘缺口切换高/低开规则）"
+            }
+        }
+        highEst = highEst * (1.0 + shift / 100.0)
         var above = false
         if (price > highEst) { above = true; highEst = price }
         val nd = if (highEst >= 1.0) 2 else 3
         fun rnd(x: Double): Double = if (nd == 2) Math.round(x * 100.0) / 100.0 else Math.round(x * 1000.0) / 1000.0
         val anchors = listOf(highEst * 0.995, highEst, highEst * 1.005)
-        val pcts = listOf(40, 30, 30)
         val prices = ArrayList<Double>()
         for (i in anchors.indices) {
             var sp = rnd(anchors[i])
@@ -133,32 +193,37 @@ object PositionAdvice {
         val lots = qty / 100
         val qtys = when {
             lots >= 3 -> {
-                val a = (lots * 0.4).toInt() * 100
-                val b = (lots * 0.3).toInt() * 100
-                listOf(a, b, qty - a - b)
+                val a = (lots * tierPcts[0]).toInt() * 100
+                val b = (lots * tierPcts[1]).toInt() * 100
+                listOf(a, b, maxOf(0, qty - a - b))
             }
             lots == 2 -> listOf(100, 100, 0)
             lots == 1 -> listOf(100, 0, 0)
             else -> listOf(0, 0, 0)
         }
         val tiers = prices.indices.map { i ->
-            ExitHighTier(pcts[i], if (qty > 0) qtys[i] else 0, prices[i])
+            ExitHighTier((tierPcts[i] * 100.0).toInt(), if (qty > 0) qtys[i] else 0, prices[i])
         }
-        val trailing = Math.round(maxOf(0.8, minOf(2.5, if (atr > 0) 0.5 * atr else 0.8)) * 100.0) / 100.0
+        val trail0 = maxOf(0.8, minOf(3.0, if (atr > 0) 0.6 * atr else 0.8))
+        val trailing = Math.round(maxOf(0.6, minOf(3.5, trail0 * trailMult)) * 100.0) / 100.0
         val fmt = "%.${nd}f"
         val parts = tiers.joinToString(" / ") { t ->
             if (qty > 0 && t.qty > 0) "%d%%(%d股)@%s".format(t.pct, t.qty, String.format(java.util.Locale.US, fmt, t.price))
             else "%d%%@%s".format(t.pct, String.format(java.util.Locale.US, fmt, t.price))
         }
         val note = if (above) "现价已超预估日高，按现价上移挂｜" else ""
-        val line = "冲高清仓：%s预估日高%s（区间%s~%s）｜%s｜冲高回落%.1f%%清余仓｜14:45未触发按现价清".format(
+        val mktAdj = if (mktHigh > 0) mktHigh * (1.0 + shift / 100.0) else 0.0
+        val mktTxt = if (mktHigh > 0) "｜%s预估日高%s（%s%+.2f%%）".format(
+            mktName, String.format(java.util.Locale.US, fmt, mktAdj), gapMode, gap) else ""
+        val line = "冲高清仓：%s预估日高%s（区间%s~%s）%s｜%s｜%s｜冲高回落%.1f%%清余仓｜14:45未触发按现价清".format(
             note,
             String.format(java.util.Locale.US, fmt, highEst),
             String.format(java.util.Locale.US, fmt, prices[0]),
             String.format(java.util.Locale.US, fmt, prices[2]),
-            parts, trailing)
+            mktTxt, parts, rule, trailing)
         return ExitHighPlan(true, Math.round(highEst * 100.0) / 100.0, prices[0], prices[2],
-            tiers, trailing, "14:45", line)
+            tiers, trailing, "14:45", line, gapMode, Math.round(gap * 100.0) / 100.0,
+            Math.round(mktAdj * 100.0) / 100.0, rule)
     }
 
     // ───────────────────── 动态 T 仓位 + 分仓滚动（2026-12-19，镜像 PC t_position.dynamic_t_plan）─────────────────────
@@ -458,6 +523,21 @@ object PositionAdvice {
         if (md == "swing") {
             val rs = ArrayList<String>()
             val broke20 = px < ma20 && st.slope < 0
+            // 2026-12-19 吊灯移动止盈（公开规则回测优于固定止盈）：距20日高回撤 max(6%, 2.5×ATR20%) → 清仓
+            val hiWin = bars.takeLast(20).map { it.high }.filter { it > 0 }
+            val hi20 = hiWin.maxOrNull() ?: 0.0
+            var aSum = 0.0; var aN = 0
+            for (ii in maxOf(1, bars.size - 20) until bars.size) {
+                val b2 = bars[ii]; val p2 = bars[ii - 1].close
+                if (p2 > 0 && b2.high > 0 && b2.low > 0) {
+                    aSum += maxOf(b2.high - b2.low, Math.abs(b2.high - p2), Math.abs(b2.low - p2)) / p2 * 100.0
+                    aN++
+                }
+            }
+            val atr20 = if (aN > 0) aSum / aN else 0.0
+            val trailPct = maxOf(6.0, minOf(15.0, if (atr20 > 0) 2.5 * atr20 else 6.0))
+            val dd20 = if (hi20 > 0 && px > 0) (hi20 / px - 1.0) * 100.0 else 0.0
+            val chandelier = px > 0 && hi20 > 0 && dd20 >= trailPct && (chg20 > 0 || trend == "上升")
             val act: String
             val p: Double
             val cn: String
@@ -465,6 +545,10 @@ object PositionAdvice {
                 trend == "下跌" || st.name == "下行" || st.name == "破位" || broke20 -> {
                     act = "SELL_ALL"; p = 1.0; cn = "波段清仓"
                     rs.add("波段走完（跌破MA20/MA20下行）→ 一次性清仓落袋")
+                }
+                chandelier -> {
+                    act = "SELL_ALL"; p = 1.0; cn = "吊灯止盈"
+                    rs.add("吊灯移动止盈：距20日高%.2f回撤%.1f%%≥%.1f%%（2.5×ATR20）→ 清仓落袋".format(hi20, dd20, trailPct))
                 }
                 idxWeak && trend != "上升" -> {
                     act = "SELL_MORE"; p = 0.7; cn = "大盘转弱减仓"

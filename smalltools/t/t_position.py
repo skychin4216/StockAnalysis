@@ -411,9 +411,20 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
     if _md == "swing":
         _rs = []
         _broke20 = bool(t.get("ma20") and px < t["ma20"] and (t.get("ma20_slope") or 0) < 0)
+        # 2026-12-19 公开规则回测：吊灯移动止盈（高点回撤 max(6%, 2.5×ATR20%)）优于固定止盈。
+        _hi_win = [float(x.get("high") or 0) for x in (snaps or [])[-20:]]
+        _hi20 = max(_hi_win) if _hi_win else 0.0
+        _atr20 = _atr_pct(snaps, 20)
+        _trail_pct = max(6.0, min(15.0, 2.5 * _atr20 if _atr20 > 0 else 6.0))
+        _chand = bool(_hi20 > 0 and px > 0 and (_hi20 / px - 1.0) * 100.0 >= _trail_pct
+                      and (chg20 > 0 or _trend == "上升"))
         if _trend == "下跌" or sl_stage in ("下行", "破位") or _broke20:
             _act, _pct, _cn = "SELL_ALL", 1.0, "波段清仓"
             _rs.append("波段走完（跌破MA20/MA20下行）→ 一次性清仓落袋")
+        elif _chand:
+            _act, _pct, _cn = "SELL_ALL", 1.0, "吊灯止盈"
+            _rs.append("吊灯移动止盈：距20日高%.2f回撤%.1f%%≥%.1f%%（2.5×ATR20）→ 清仓落袋"
+                       % (_hi20, (_hi20 / px - 1.0) * 100.0, _trail_pct))
         elif weak_mkt and _trend != "上升":
             _act, _pct, _cn = "SELL_MORE", 0.7, "大盘转弱减仓"
             _rs.append("大盘有下跌预期＋波段转弱：先减7成，余仓破MA20清")
@@ -558,16 +569,36 @@ def _atr_pct(snaps, n=14):
     return sum(xs) / len(xs)
 
 
-def exit_high_plan(snaps, price=None, qty=0, prev_close=None):
-    """当日「冲高清仓/最高点卖出」计划（纯函数，PC/APK 同口径）。
+def _est_day_high(snaps):
+    """近20日振幅中位 × 上影占比 → 预估次日日高（与 predict_range 同模型；不足返回 (0,0,0)）。"""
+    try:
+        from t import t_range as _TR
+        r = _TR.predict_range(snaps)
+        if r and float(r.get("pred_high") or 0) > 0:
+            return float(r["pred_high"]), float(r.get("amp_pct") or 0), float(r.get("up_share") or 0.5)
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0, 0.0, 0.5
+
+
+def exit_high_plan(snaps, price=None, qty=0, prev_close=None, mkt_snaps=None,
+                   mkt_gap_pct=None, mkt_name="大盘"):
+    """当日「冲高清仓/最高点卖出」计划（纯函数，PC/APK 同口径 + 大盘预估/开盘缺口动态调整）。
 
     先说明：任何人都无法提前知道当天精确最高点；公开常用做法是
-      ① 用近 20 日振幅模型估「预期日高」pred_high（t_range.predict_range，与做T区间同源）；
-      ② 在预估日高附近**分批限价挂卖**（前压目标价 0.5%，防差一分钱不成交；4:3:3）；
-      ③ 冲高回落兜底：从当日最高回撤 max(0.8%, 0.5×ATR%) 清掉剩余（移动止盈/回撤条件单）；
-      ④ 时间兜底：14:45 仍未触发则按现价清仓（防止贪到最后半小时跳水）。
+      ① 用近 20 日振幅模型估「预期日高」pred_high（t_range.predict_range）；
+      ② 在预估日高附近**分批限价挂卖**（前压目标价 0.5%，防差一分钱不成交）；
+      ③ 冲高回落兜底：从当日最高回撤下清掉剩余（移动止盈/回撤条件单）；
+      ④ 时间兜底：14:45 仍未触发则按现价清仓。
+    2026-12-19 追加：同时对大盘（所属板块指数）做同模型预估日高；开盘集合竞价按
+    mkt_gap_pct（大盘今开/昨收-1，%）动态切换策略：
+      · 高开 >+0.3%：日高预估上移 0.45×gap（只计一半，防高开低走）；回落止盈放宽 ×1.15；
+        分档 3.5:3.5:3；10:00 前回补缺口跌破昨收 → 转按平开/低开规则；
+      · 低开 <-0.3%：日高下移 0.7×gap（上限 -1.8%）；首档加卖 5:3:2；回落止盈收紧 ×0.75；
+        开盘 30 分钟不能收回昨收或跌破昨低 → 先按现价卖 5 成，不等冲高；
+      · 平开/未开盘：按模型 4:3:3 执行。
     返回 {ok, high_est, band, amp_pct, atr_pct, tiers:[{pct, qty, price}], trailing_pct,
-          time_stop, note, line}；qty>0 时 tiers 带 100 股整数手分配。
+          time_stop, note, line, gap_mode, gap_pct, mkt:{...}, gap_rules:{low,flat,high}}。
     """
     cl = _closes(snaps)
     if len(cl) < 10:
@@ -577,47 +608,65 @@ def exit_high_plan(snaps, price=None, qty=0, prev_close=None):
         px = float(price or 0)
     except (TypeError, ValueError):
         px = 0.0
-    amp = None
-    up_share = None
-    high_est = None
-    try:
-        from t import t_range as _TR
-        rng = _TR.predict_range(snaps)
-        if rng:
-            high_est = float(rng.get("pred_high") or 0)
-            amp = float(rng.get("amp_pct") or 0)
-            up_share = rng.get("up_share")
-    except Exception:  # noqa: BLE001
-        pass
     atr = _atr_pct(snaps, 14)
+    high_est, amp, up_share = _est_day_high(snaps)
     if not high_est or high_est <= 0:
         high_est = base * (1.0 + max(1.5, atr * 0.6) / 100.0)
     if not amp:
         amp = max(1.0, (high_est / base - 1.0) * 100.0 if base > 0 else 2.0)
         up_share = 0.5
+    # ── 大盘预估 + 开盘缺口动态调整 ──
+    mkt_high, mkt_amp, mkt_up = 0.0, 0.0, 0.5
+    if mkt_snaps is not None and len(mkt_snaps) >= 12:
+        mkt_high, mkt_amp, mkt_up = _est_day_high(mkt_snaps)
+    try:
+        gap = float(mkt_gap_pct) if mkt_gap_pct is not None else 0.0
+    except (TypeError, ValueError):
+        gap = 0.0
+    if gap > 0.3:
+        gap_mode = "高开"
+        shift = min(1.2, gap * 0.45)          # 只把高开一半计入日高（高开易低走）
+        trail_mult = 1.15
+        tier_pcts = (0.35, 0.35, 0.30)
+        rule_short = "大盘高开%+.2f%%→日高上移%.2f%%(计半)、回落放宽×1.15、分档3.5:3.5:3；10:00前回补缺口破昨收则转平/低开规则" % (gap, shift)
+    elif gap < -0.3:
+        gap_mode = "低开"
+        shift = max(-1.8, gap * 0.7)          # 低开下移更多
+        trail_mult = 0.75
+        tier_pcts = (0.50, 0.30, 0.20)
+        rule_short = "大盘低开%+.2f%%→日高下移%.2f%%、首档加卖5:3:2、回落收紧×0.75；开盘30分钟未收回昨收/破昨低→先按现价卖5成" % (gap, shift)
+    else:
+        if mkt_gap_pct is not None:
+            gap_mode = "平开"
+            rule_short = "大盘平开→按模型4:3:3执行"
+        else:
+            gap_mode = "未开盘"
+            rule_short = "未开盘（按平开4:3:3预案，开盘按大盘缺口切换高/低开规则）"
+        shift = 0.0
+        trail_mult = 1.0
+        tier_pcts = (0.40, 0.30, 0.30)
+    high_est = high_est * (1.0 + shift / 100.0)
     above = False
     if px > high_est:
         # 现价已超预估日高 → 以现价为锚（冲高延续，分批上移挂），不假设还能涨很多
         above = True
         high_est = px
     anchors = (high_est * 0.995, high_est, high_est * 1.005)
-    pcts = (0.4, 0.3, 0.3)
     nd = 2 if high_est >= 1.0 else 3
     q = int(qty or 0)
     lots = q // 100
     qtys = [0, 0, 0]
     if lots >= 3:
-        t_lots = [int(lots * pcts[0]), int(lots * pcts[1]), 0]
-        t_lots[2] = lots - t_lots[0] - t_lots[1]
+        t_lots = [int(lots * tier_pcts[0]), int(lots * tier_pcts[1]), 0]
+        t_lots[2] = max(0, lots - t_lots[0] - t_lots[1])
         qtys = [x * 100 for x in t_lots]
     elif lots > 0:
-        qtys = [q, 0, 0] if lots > 0 and q < 300 else [0, 0, 0]
         if lots == 1:
             qtys = [100, 0, 0]
         elif lots == 2:
             qtys = [100, 100, 0]
     tiers = []
-    for i, (p, pr) in enumerate(zip(anchors, pcts)):
+    for i, (p, pr) in enumerate(zip(anchors, tier_pcts)):
         sp = round(p, nd)
         if i > 0 and sp <= tiers[-1]["price"]:
             sp = round(tiers[-1]["price"] + (0.01 if nd == 2 else 0.001), nd)
@@ -625,7 +674,8 @@ def exit_high_plan(snaps, price=None, qty=0, prev_close=None):
         if q > 0:
             t["qty"] = qtys[i]
         tiers.append(t)
-    trailing = round(max(0.8, min(2.5, 0.5 * atr if atr > 0 else 0.8)), 2)
+    trail0 = max(0.8, min(3.0, 0.6 * atr if atr > 0 else 0.8))
+    trailing = round(max(0.6, min(3.5, trail0 * trail_mult)), 2)
     band = (round(anchors[0], nd), round(anchors[2], nd))
     parts = []
     for t in tiers:
@@ -633,17 +683,29 @@ def exit_high_plan(snaps, price=None, qty=0, prev_close=None):
             parts.append("%d%%(%d股)@%.*f" % (t["pct"], t["qty"], nd, t["price"]))
         else:
             parts.append("%d%%@%.*f" % (t["pct"], nd, t["price"]))
-    note = ""
-    if above:
-        note = "现价已超预估日高，按现价上移挂"
-    line = ("冲高清仓：%s预估日高%.*f（区间%.*f~%.*f）｜%s｜冲高回落%.1f%%清余仓｜14:45未触发按现价清"
+    note = "现价已超预估日高，按现价上移挂" if above else ""
+    mkt_txt = ""
+    if mkt_high > 0:
+        mkt_txt = "｜%s预估日高%.*f（%s%+.2f%%）" % (
+            mkt_name, nd, round(mkt_high * (1.0 + shift / 100.0), nd), gap_mode, gap)
+    line = ("冲高清仓：%s预估日高%.*f（区间%.*f~%.*f）%s｜%s｜%s｜冲高回落%.1f%%清余仓｜14:45未触发按现价清"
             % (("%s｜" % note) if note else "", nd, high_est, nd, band[0], nd, band[1],
-               " / ".join(parts), trailing))
+               mkt_txt, " / ".join(parts), rule_short, trailing))
+    gap_rules = {
+        "low": "低开<-0.3%：日高下移0.7×gap（≤-1.8%），5:3:2首档加卖，回落×0.75；30分钟未收回昨收/破昨低→先卖5成",
+        "flat": "平开±0.3%：按模型 4:3:3，回落止盈按 ATR×0.6（0.8%~3.0%）",
+        "high": "高开>+0.3%：日高上移0.45×gap（≤+1.2%），3.5:3.5:3，回落×1.15；10:00前回补缺口破昨收→转平/低开规则",
+    }
     return {"ok": True, "high_est": round(high_est, nd), "band": band,
             "amp_pct": round(amp, 2), "atr_pct": round(atr, 2),
-            "up_share": round(float(up_share), 3) if up_share is not None else None,
+            "up_share": round(float(up_share), 3),
             "tiers": tiers, "trailing_pct": trailing, "time_stop": "14:45",
-            "above_est": above, "note": note, "line": line}
+            "above_est": above, "note": note,
+            "gap_mode": gap_mode, "gap_pct": round(gap, 2),
+            "mkt": {"name": mkt_name, "est_high": round(mkt_high * (1.0 + shift / 100.0), nd) if mkt_high > 0 else 0.0,
+                    "amp_pct": round(mkt_amp, 2), "shift_pct": round(shift, 2),
+                    "gap_mode": gap_mode, "gap_pct": round(gap, 2), "rule": rule_short},
+            "gap_rules": gap_rules, "line": line}
 
 
 def _tratio_cn(x):

@@ -616,8 +616,18 @@ def build_plan(code, lookback=20, market_shift=None):
                                        mode=holding_mode(code),
                                        cost=holding_cost(code))
         # 2026-12-19：当日冲高清仓计划（预估日高 + 4:3:3 分批挂卖 + 回落/14:45 兜底）
+        # + 大盘同模型预估日高（按所属板块指数）与开盘缺口动态调整（高开/低开/平开）
         try:
-            plan["exit_high"] = TP.exit_high_plan(snaps, prev_close=plan.get("base"))
+            _idx_code, _idx_name = TP.board_index(code)
+            _mkt_snaps = _bench or snaps_of("sh000001")
+            try:
+                _s2 = snaps_of(_idx_code)
+                if _s2:
+                    _mkt_snaps = _s2
+            except Exception:  # noqa: BLE001
+                pass
+            plan["exit_high"] = TP.exit_high_plan(snaps, prev_close=plan.get("base"),
+                                                  mkt_snaps=_mkt_snaps, mkt_name=_idx_name)
         except Exception:  # noqa: BLE001
             pass
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）

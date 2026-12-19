@@ -7624,9 +7624,10 @@ def _ensure_limit_pool_today():
         with open(stamp, "w", encoding="utf-8") as f:
             _json.dump({"date": today, "n": _res.get("kept", 0),
                         "pullback": _pb.get("n", 0)}, f)
-        print("[涨停池] 最近%d日首次触板/涨停%d条→入池%d(趋势剔除%d)｜回调%d只(DB)"
+        print("[涨停池] 最近%d日首次触板/涨停%d条→入池%d(趋势剔除%d/跌停剔除%d)｜回调%d只(DB)"
               % (_res.get("keep_days", 10), _res.get("scanned_first", 0),
-                 _res.get("kept", 0), _res.get("down_pruned", 0), _pb.get("n", 0)), flush=True)
+                 _res.get("kept", 0), _res.get("down_pruned", 0),
+                 _res.get("limit_down_pruned", 0), _pb.get("n", 0)), flush=True)
         try:
             from screen import etf_sector_trend as _ET
             _et = _ET.build()

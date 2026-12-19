@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import java.util.Locale
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -256,15 +257,15 @@ class TPatrolFragment : Fragment(), WorkbenchRefreshable {
             compareByDescending<PatrolRow> { it.closed }.thenByDescending { it.signals }
         )
         // 2026-12-19 用户问「QMT 持仓超标，选股信号如何巡诊」：
-        // autoBuyNew 因超仓不建仓时把候选写入 pick_patrol.jsonl；这里按入选价回看 D+1~D+5 最高价
+        // autoBuyNew 因超仓不建仓时把候选写入 pick_patrol.json（JSON 数组）；这里按入选价回看 D+1~D+5 最高价
         //（成功=窗口内最高 ≥ 入选价×1.001，与 PickSignalLedger 同口径；纯本机日线，不读 PC 数据）。
         val pickNote = runCatching {
-            val f = File(ctx.filesDir, "pick_patrol.jsonl")
+            val f = File(ctx.filesDir, "pick_patrol.json")
             if (!f.exists()) "" else {
                 val since = LocalDate.now().minusDays(30).toString()
-                val items = f.readLines().mapNotNull { ln ->
-                    runCatching { JSONObject(ln) }.getOrNull()
-                }.filter { it.optString("date") >= since }
+                val arr = JSONArray(f.readText())
+                val items = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                    .filter { it.optString("date") >= since }
                     .distinctBy { it.optString("date") + "|" + it.optString("code") }
                 if (items.isEmpty()) "" else {
                     var win = 0; var cnt = 0; var sumHi = 0.0

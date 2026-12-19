@@ -101,16 +101,23 @@ def _is_fund(code):
 
 
 def _limit_pct(code, name=None):
-    """该票涨跌停幅度（%）：主板 10 / 双创(300/301/688/689 及科创创业 ETF 588/159) 20 /
-    北交 30 / ST 5。注意与旧 _thr（阈值容差）区分：涨停价必须按真实幅度算。"""
+    """该票涨跌停幅度（%）。
+
+    A 股规则（2026-12-19 修正顺序）：
+      · 创业板 300/301、科创板 688/689（含其 ST）→ 20%；
+      · 北交所 43/83/87/92/4/8（含 ST）→ 30%；
+      · 主板 ST/*ST（Special Treatment，退市风险/其他风险警示）→ 5%；
+      · 其余主板 → 10%。
+    注意：ST 股在创业板/科创板仍是 20%，不能先判 ST 再判板块（旧顺序会把它们误算 5%）。
+    """
     c = str(code or "")[-6:]
     nm = str(name or "").upper().lstrip("*")
-    if nm.startswith("ST"):
-        return 5.0
     if c.startswith(("300", "301", "688", "689")):
         return 20.0
     if c.startswith(("43", "83", "87", "92", "4", "8")):
         return 30.0
+    if nm.startswith("ST"):
+        return 5.0
     return 10.0
 
 
@@ -227,8 +234,39 @@ def _trend_latest(code, snaps, sector_map):
     return t
 
 
+def _limit_down_hit(code, snaps, recent, name=None):
+    """最近窗口内是否触及/收盘跌停（有跌停的票直接从积累池剔除）。"""
+    for i in range(1, len(snaps)):
+        b = snaps[i]
+        d = str(b.get("date") or "")[:10]
+        if d not in recent:
+            continue
+        try:
+            lo = float(b.get("low") or 0)
+            hi = float(b.get("high") or 0)
+            pc = float(snaps[i - 1].get("close") or 0)
+        except (TypeError, ValueError):
+            continue
+        if pc <= 0:
+            continue
+        ldp = round(pc * (1.0 - _limit_pct(code, name) / 100.0), 2)
+        if ldp <= 0:
+            continue
+        tol = max(0.011, ldp * 0.0006)
+        if lo > 0 and lo <= ldp + tol:
+            return True
+        try:
+            close = float(b.get("close") or 0)
+            chg = (close / pc - 1) * 100 if pc > 0 else 0.0
+            if chg <= -_limit_pct(code, name) + 0.3 and abs(close - lo) <= 0.005:
+                return True
+        except (TypeError, ValueError):
+            pass
+    return False
+
+
 def scan(store=None, keep_days=KEEP_DAYS, with_trend=True):
-    """扫描最近 keep_days 个交易日的「首次触板/涨停」票（含趋势 + 星级判定）。"""
+    """扫描最近 keep_days 个交易日的「首次触板/涨停」票（含趋势 + 星级判定 + 跌停剔除）。"""
     store = store if store is not None else _load_store()
     dates = _trading_dates(store)
     recent = set(dates[-int(keep_days):]) if dates else set()
@@ -244,6 +282,7 @@ def scan(store=None, keep_days=KEEP_DAYS, with_trend=True):
             continue
         nm = (ent or {}).get("name") or ""
         trend = _trend_latest(code, snaps, sec) if with_trend else ""
+        ld_hit = _limit_down_hit(code, snaps, recent, nm)
         for i in range(1, len(snaps)):
             b = snaps[i]
             d = str(b.get("date") or "")[:10]
@@ -267,6 +306,7 @@ def scan(store=None, keep_days=KEEP_DAYS, with_trend=True):
                          if float(snaps[i - 1].get("close") or 0) > 0 else 0.0,
                          "limit_thr": _limit_pct(code, nm), "is_first": 1, "trend": trend,
                          "sector": sec.get(str(code)[-6:], ""),
+                         "limit_down": bool(ld_hit),
                          "stars": int(stars), "star_state": state,
                          "limit_px": round(float(lpx), 3),
                          "open": round(float(b.get("open") or 0), 3),
@@ -282,7 +322,11 @@ def sync_db(rows, conn=None, keep_days=KEEP_DAYS):
     conn = conn or _conn()
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     down = [r for r in rows if str(r.get("trend") or "") == "down"]
-    keep = [r for r in rows if str(r.get("trend") or "") != "down"]
+    ld = set(r["code"] for r in rows if r.get("limit_down"))
+    # 2026-12-19 用户口径：窗口内出现过跌停（触及/收盘跌停）的票也从积累池剔除
+    down_ld = [r for r in rows if r.get("limit_down") and str(r.get("trend") or "") != "down"]
+    keep = [r for r in rows if str(r.get("trend") or "") != "down"
+            and not r.get("limit_down")]
     try:
         conn.execute("BEGIN")
         conn.execute("DELETE FROM pool")
@@ -304,7 +348,8 @@ def sync_db(rows, conn=None, keep_days=KEEP_DAYS):
     finally:
         if own:
             conn.close()
-    return {"kept": len(keep), "down_pruned": len(down)}
+    return {"kept": len(keep), "down_pruned": len(down),
+            "limit_down_pruned": len(rows) - len(down) - len(keep), "limit_down_codes": len(ld)}
 
 
 def _db_rows(conn):
@@ -376,12 +421,15 @@ def refresh(keep_days=KEEP_DAYS, days=PULLBACK_DAYS, store=None, write=True):
         if r.get("trend") != "down":
             star_cnt[int(r.get("stars") or 1)] = star_cnt.get(int(r.get("stars") or 1), 0) + 1
     res = {"asof": pb["asof"], "scanned_first": len(rows), "kept": st["kept"],
-           "down_pruned": st["down_pruned"], "keep_days": keep_days,
+           "down_pruned": st["down_pruned"],
+           "limit_down_pruned": st.get("limit_down_pruned", 0),
+           "keep_days": keep_days,
            "stars": {"3": star_cnt.get(3, 0), "2": star_cnt.get(2, 0), "1": star_cnt.get(1, 0)},
            "pullback": pb, "db": POOL_DB}
     if write:
         for path, obj in ((POOL_JSON, {"asof": pb["asof"], "total": st["kept"],
                                        "down_pruned": st["down_pruned"],
+                                       "limit_down_pruned": st.get("limit_down_pruned", 0),
                                        "keep_days": keep_days, "db": "first_limit_pool.db",
                                        "stars": res["stars"], "pullback": pb}),
                           (APK_ASSET, pb)):
@@ -417,8 +465,9 @@ def main():
         print(json.dumps(res, ensure_ascii=False, indent=1))
         return 0
     _sc = res.get("stars") or {}
-    print("涨停积累池：最近%d交易日首次触板/涨停 %d 条 → 入池 %d 条（趋势向下剔除 %d）｜3星%d/2星%d/1星%d｜DB %s"
+    print("涨停积累池：最近%d交易日首次触板/涨停 %d 条 → 入池 %d 条（趋势向下剔除 %d / 跌停剔除 %d）｜3星%d/2星%d/1星%d｜DB %s"
           % (res["keep_days"], res["scanned_first"], res["kept"], res["down_pruned"],
+             res.get("limit_down_pruned", 0),
              _sc.get("3", 0), _sc.get("2", 0), _sc.get("1", 0), POOL_DB))
     print("涨停回调(%d日) %d 只（asof %s）" % (pb["days"], pb["n"], pb["asof"]))
     for r in pb["rows"][:12]:

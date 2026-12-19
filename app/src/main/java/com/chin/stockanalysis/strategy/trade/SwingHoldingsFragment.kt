@@ -109,10 +109,26 @@ class SwingHoldingsFragment : Fragment(), WorkbenchRefreshable {
                     HoldMode.SWING, pos.avgBuyPrice)
             }.getOrNull()
             val pnl = if (pos.avgBuyPrice > 0 && px > 0) (px / pos.avgBuyPrice - 1) * 100 else 0.0
-            val exLine = adv?.exitHigh?.takeIf { it.ok }?.line
+            // 2026-12-19：冲高清仓计划带「所属板块指数日高预估 + 实时开盘缺口」动态调整
+            var exLine: String? = null
+            runCatching {
+                val (idxCode, idxName) = PositionAdvice.boardIndex(pos.stockCode)
+                val mBars = dao.getByCode(idxCode, 60).sortedBy { it.date }
+                var gap = 0.0
+                var hasGap = false
+                val mq = com.chin.stockanalysis.strategy.trade.trading.TradingApi.RealtimeQuoteProvider
+                    .quote(idxCode)
+                if (mq != null && mq.prevClose > 0) {
+                    gap = (mq.price / mq.prevClose - 1.0) * 100.0
+                    hasGap = true
+                }
+                val eh = PositionAdvice.exitHighPlan(bars, px, pos.quantity,
+                    mktBars = mBars, mktGapPct = gap, mktName = idxName, hasGap = hasGap)
+                if (eh.ok) exLine = eh.line
+            }
             out.add(Row(pos.stockCode, pos.stockName.ifBlank { pos.stockCode.takeLast(6) },
                 pos.quantity, pos.avgBuyPrice, px, pnl,
-                cnOf(adv), (adv?.line ?: "—") + (if (exLine != null) "\n" + exLine else "")))
+                cnOf(adv), (adv?.line ?: "—") + (if (exLine != null) "\n$exLine" else "")))
         }
         return out
     }

@@ -1,13 +1,14 @@
 {
  "asof": "2026-12-17",
- "total": 34,
+ "total": 29,
  "down_pruned": 23,
+ "limit_down_pruned": 2,
  "keep_days": 10,
  "db": "first_limit_pool.db",
  "stars": {
   "3": 0,
   "2": 17,
-  "1": 17
+  "1": 14
  },
  "pullback": {
   "asof": "2026-12-17",
@@ -64,16 +65,6 @@
     "star_state": "炸板未回封"
    },
    {
-    "code": "sz300716",
-    "name": "*ST泉为",
-    "last_limit_date": "2026-12-11",
-    "limit_close": 15.09,
-    "close": 13.66,
-    "pullback_pct": -9.48,
-    "stars": 1,
-    "star_state": "炸板未回封"
-   },
-   {
     "code": "sz002534",
     "name": "西子洁能",
     "last_limit_date": "2026-12-14",
@@ -104,7 +95,7 @@
     "star_state": "炸板未回封"
    }
   ],
-  "n": 9,
+  "n": 8,
   "source": "sqlite"
  }
 }
