@@ -120,7 +120,7 @@ class StrategyListFragment : Fragment() {
             setBackgroundColor(Color.WHITE)
             setPadding(dp(6), dp(3), dp(6), dp(3))
         }
-        val labels = listOf("策略", "经验笔记")
+        val labels = listOf("策略", "回测", "经验笔记")
         val tabViews = labels.map { label ->
             TextView(ctx).apply {
                 text = label
@@ -146,6 +146,13 @@ class StrategyListFragment : Fragment() {
         }
         frame.addView(notes, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        // 2026-12-18：回测（StrategyImportFragment backtestOnly，原工作台隐藏入口）并入策略库
+        val backtestPage = FrameLayout(ctx).apply {
+            id = View.generateViewId()
+            visibility = View.GONE
+        }
+        frame.addView(backtestPage, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(frame, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         fun select(i: Int) {
@@ -160,9 +167,19 @@ class StrategyListFragment : Fragment() {
                 tv.setTextColor(if (on) Color.WHITE else Color.parseColor("#607D8B"))
                 tv.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
             }
-            val showNotes = i == 1
+            val showBacktest = i == 1
+            val showNotes = i == 2
+            strategyRoot.visibility = if (i == 0) View.VISIBLE else View.GONE
             notes.visibility = if (showNotes) View.VISIBLE else View.GONE
-            strategyRoot.visibility = if (showNotes) View.GONE else View.VISIBLE
+            backtestPage.visibility = if (showBacktest) View.VISIBLE else View.GONE
+            if (showBacktest && childFragmentManager.findFragmentById(backtestPage.id) == null) {
+                val frag = StrategyImportFragment().apply {
+                    arguments = Bundle().apply { putBoolean("backtestOnly", true) }
+                }
+                childFragmentManager.beginTransaction()
+                    .add(backtestPage.id, frag, "strategy_backtest")
+                    .commitAllowingStateLoss()
+            }
         }
         tabViews.forEachIndexed { i, tv -> tv.setOnClickListener { select(i) } }
         select(0)

@@ -1054,6 +1054,31 @@ def _push_qqbot(title, content, cfg, attachments=None):
     return ok
 
 
+_NOTIFY_HIST = os.path.join(_ROOT, "data", "notify_history.jsonl")
+_NOTIFY_HIST_MAX = 1_000_000     # 超过 ~1MB 只保留最近 500 条
+_NOTIFY_HIST_KEEP = 500
+
+
+def _record_notify(title, content, kind="notice"):
+    """best-effort：把本次推送摘要落盘 data/notify_history.jsonl（exe「持仓→通知」读取）。"""
+    try:
+        os.makedirs(os.path.dirname(_NOTIFY_HIST), exist_ok=True)
+        rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind or "notice",
+               "title": str(title or "")[:200], "content": str(content or "")[:4000]}
+        with open(_NOTIFY_HIST, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        try:
+            if os.path.getsize(_NOTIFY_HIST) > _NOTIFY_HIST_MAX:
+                with open(_NOTIFY_HIST, encoding="utf-8", errors="replace") as f:
+                    lines = f.readlines()[-_NOTIFY_HIST_KEEP:]
+                with open(_NOTIFY_HIST, "w", encoding="utf-8") as f:
+                    f.writelines(lines)
+        except Exception:  # noqa: BLE001
+            pass
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def push(title, content, cfg, kind="notice", relay=True, payload=None,
          email_fallback=True):
     """统一微信推送入口。渠道顺序：企业微信机器人 > pushplus > serverchan。
@@ -1122,6 +1147,7 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None,
     # 企微失败（限流/未配置）时 APK 更要能拿到消息。
     if relay:
         relay_push(title, content, cfg, kind=kind, payload=payload)
+    _record_notify(title, content, kind)
     return sent
 
 

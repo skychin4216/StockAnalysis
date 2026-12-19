@@ -2,7 +2,7 @@
 
 数据修补、架构图、参数导出、E2E、密钥与自检
 
-- 脚本数：**28**
+- 脚本数：**30**
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -16,6 +16,8 @@
 | `dead_cat.py` | 死猫跳（下跌中继）实时检测器。 | `python smalltools/tools/dead_cat.py` |
 | `fix_cache_names.py` | 用腾讯实时接口批量解析股票名称，更新 data/kline_store.json 中的 name 字段 | `python smalltools/tools/fix_cache_names.py` |
 | `gui_tab_smoke.py` | exe/源码 GUI 全 Tab 功能冒烟（离屏，2026-12-03 目录重构后建立）。 | `python smalltools/tools/gui_tab_smoke.py` |
+| `exe_perf_probe.py` | exe 页面切换性能自动巡检（2026-12-18）：启动真实 exe + `AQ_DEBUG_PORT` 逐页 `goto` / QMT 分段 `click` 计时，输出 `output/exe_perf_report.json`；区分首次构造与常态卡顿。 | `python smalltools/tools/exe_perf_probe.py` |
+| `exe_smoke_full.py` | exe 全 UI 冒烟（2026-12-17 APK UI 同步后）：导航结构 + 策略信号统计 6 子页（含信号效率重算）+ 工作台/行情/股池雷达五路/持仓四页/自动交易/远程/命令表/我的，15 组检查，输出 `output/exe_smoke_report.json`。 | `python smalltools/tools/exe_smoke_full.py` |
 | `idea_scan.py` | 《选股思路》文档策略综合验证（短线/中线，仅用现有日K+量数据）。 | `python smalltools/tools/idea_scan.py` |
 | `market_regime_boost.py` | 市场分档补充信号（2026-11-29 §126 用户任务3）。 | —（库模块） |
 | `mcp_stock_server.py` | 股票数据 MCP server（stdio，纯 JSON-RPC，不依赖 mcp 第三方包，任何 python 环境可跑）。 | `python smalltools/tools/mcp_stock_server.py` |

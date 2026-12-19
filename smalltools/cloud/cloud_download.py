@@ -248,6 +248,9 @@ def sync_apk_picks_latest(log=print):
                 continue
             trade_date = str(r.get("trade_date") or r.get("selected_date")
                              or asof or datetime.now().strftime("%Y-%m-%d"))
+            # 2026-12-18 用户口径：策略信号统计从 2026-12-15 起，之前的推送/订单清空不再入库
+            if trade_date[:10] < AP.ORDERS_MIN_DATE:
+                continue
             period = str(r.get("order_type") or r.get("period")
                          or r.get("source") or "auto").replace("auto_", "")
             sid = str(r.get("strategy_id") or ("apk_" + period))

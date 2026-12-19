@@ -611,7 +611,8 @@ def build_plan(code, lookback=20, market_shift=None):
         # 2026-11-14 §64：把 code 传进去 → advice 内部按**所属板块**选基准指数
         #（688→科创50 / 300,301→创业板 / 其余→上证），_label 仅作兜底
         plan["pos_advice"] = TP.advice(snaps, price=plan.get("base"), label=_label,
-                                       bench=_bench, code=code)
+                                       bench=_bench, code=code,
+                                       t_ratio=holding_tratio(code))
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）
         try:
             from screen import strategy_router as SR 
@@ -697,6 +698,24 @@ def list_plans(date=None):
             return json.load(f).get("plans") or {}
     except (OSError, ValueError):
         return {}
+
+
+def holding_tratio(code):
+    """逐票做T仓位（holdings.json 的 t_ratio）；0=按算法默认。"""
+    try:
+        import json as _json
+        paths = holdings_paths()
+        p = paths[0] if paths else None
+        if not p or not os.path.isfile(p):
+            return 0.0
+        with open(p, encoding="utf-8") as f:
+            rows = _json.load(f) or []
+        for h in rows:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                return float(h.get("t_ratio") or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0
 
 
 def holdings_paths():

@@ -1,17 +1,22 @@
 # -*- coding: utf-8 -*-
-"""四周期刷新（2026-10-26 新增，exe 为主）
+"""选股页（2026-12-18 对齐 APK 重构：取消「四周期刷新 / 选股建仓」两页区分）。
 
-等价 APK「我的工作台 → 选股 → 刷新」：一键跑 短线/中线/长线/基金 四条 usecase，
-实时日志 + 结果表。算法全部在 smalltools（引擎 = `quad_refresh.py`，与 APK 同一份 XML usecase），
-exe 只负责编排与展示。
+单页内容：
+  · 工具栏：刷新 / 停止 / 清空日志
+  · 选股结果表：读 `data/quad_refresh/<asof>.json`（支持之前的结果保留、重启后仍在）
+  · 巡诊记录：历次选股结果入选后 D+1~D+5 最高涨幅 / D+5 收盘涨幅 / 判定
+  · 执行日志：实时显示 `smalltools/workbench/quad_refresh.py` 输出，并持久化到
+    `data/quad_refresh/run_log.txt`（清空日志会同时清文件）
+算法全部在 smalltools（引擎 = `quad_refresh.py`，与 APK 同一份 XML usecase）。
 """
 import json
 import os
 import sys
+import time
 
-from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
+from PyQt5.QtCore import QProcess, QProcessEnvironment, QThread, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QHeaderView, QLabel,
+from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel,
                              QPlainTextEdit, QPushButton, QSplitter,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -19,6 +24,139 @@ from ui.gui import py_runner
 from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _TYPES = ["短线", "中线", "长线", "基金"]
+_PATROL_KEEP = 120          # 巡诊表最多行数
+_LOG_KEEP = 400            # 持久化日志最多保留行数
+
+
+def _load_bars(code):
+    """按票分片取日线（日线库缺失时返回 []）。"""
+    key = str(code or "").strip()
+    if not key:
+        return []
+    try:
+        from kline.kline_store import load_store_for
+        store = load_store_for([key], bars=400)
+        item = store.get(key)
+        if not item:
+            for k, v in (store or {}).items():
+                if str(k)[-6:] == key[-6:]:
+                    item = v
+                    break
+        return (item or {}).get("snaps") or []
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _patrol_stats(code, asof, price=None):
+    """单只票入选后走势：返回 dict(anchor, d1, d3, d5, close5, days, verdict)。"""
+    bars = _load_bars(code)
+    if not bars:
+        return None
+    idx = -1
+    for i, b in enumerate(bars):
+        if str(b.get("date") or "")[:10] <= str(asof)[:10]:
+            idx = i
+        else:
+            break
+    if idx < 0:
+        return None
+    base = float(price or 0) or float(bars[idx].get("close") or 0)
+    if base <= 0:
+        return None
+    fut = bars[idx + 1:]
+    days = min(len(fut), 5)
+
+    def _hi(n):
+        if len(fut) < n:
+            return None
+        h = max(float(b.get("high") or 0) for b in fut[:n])
+        return (h / base - 1) * 100 if h > 0 else None
+
+    d5 = None
+    close5 = None
+    if days >= 5:
+        c = float(fut[4].get("close") or 0)
+        if c > 0:
+            close5 = (c / base - 1) * 100
+            d5 = _hi(5)
+            if close5 >= 1.0:
+                verdict = "✅ 走强"
+            elif close5 <= -1.0:
+                verdict = "❌ 走弱"
+            else:
+                verdict = "持平"
+        else:
+            verdict = "观察中"
+    else:
+        verdict = "观察中 %d/5" % days if days else "观察中 0/5"
+    return {"anchor": base, "d1": _hi(1), "d3": _hi(3), "d5": d5, "close5": close5,
+            "days": days, "verdict": verdict}
+
+
+class _PatrolWorker(QThread):
+    done = pyqtSignal(object)
+
+    def __init__(self, folder, parent=None):
+        super().__init__(parent)
+        self.folder = folder
+
+    def run(self):
+        rows = []
+        summary = {"n": 0, "strong": 0, "flat": 0, "weak": 0, "watch": 0,
+                   "hi_sum": 0.0, "hi_n": 0, "c5_sum": 0.0, "c5_n": 0}
+        try:
+            if os.path.isdir(self.folder):
+                files = sorted((f for f in os.listdir(self.folder) if f.endswith(".json")),
+                               reverse=True)
+                for fn in files:
+                    try:
+                        with open(os.path.join(self.folder, fn), encoding="utf-8") as f:
+                            doc = json.load(f)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    asof = str(doc.get("asof") or fn[:-5])
+                    for ptype, picks in (doc.get("types") or {}).items():
+                        for p in picks or []:
+                            code = str(p.get("code") or "")
+                            if not code:
+                                continue
+                            name = resolve_name(code, fallback=p.get("name"))
+                            st = _patrol_stats(code, asof, p.get("price"))
+                            summary["n"] += 1
+                            if st is None:
+                                summary["watch"] += 1
+                                rows.append([asof, ptype, code, name, "—", "—", "—", "—",
+                                             "—", "无行情"])
+                                continue
+                            if st["days"] >= 5:
+                                c5 = st["close5"]
+                                if c5 is not None:
+                                    if c5 >= 1.0:
+                                        summary["strong"] += 1
+                                    elif c5 <= -1.0:
+                                        summary["weak"] += 1
+                                    else:
+                                        summary["flat"] += 1
+                                    summary["c5_sum"] += c5
+                                    summary["c5_n"] += 1
+                            else:
+                                summary["watch"] += 1
+                            if st["d5"] is not None:
+                                summary["hi_sum"] += st["d5"]
+                                summary["hi_n"] += 1
+                            fmt = lambda v: ("%+.2f%%" % v) if v is not None else "—"  # noqa: E731
+                            rows.append([asof, ptype, code, name, "%.2f" % st["anchor"],
+                                         fmt(st["d1"]), fmt(st["d3"]), fmt(st["d5"]),
+                                         fmt(st["close5"]), st["verdict"]])
+                            if len(rows) >= _PATROL_KEEP:
+                                break
+                        if len(rows) >= _PATROL_KEEP:
+                            break
+                    if len(rows) >= _PATROL_KEEP:
+                        break
+        except Exception as e:  # noqa: BLE001
+            summary["error"] = str(e)[:120]
+        self.done.emit((rows, summary))
 
 
 class RefreshTab(QWidget):
@@ -26,22 +164,18 @@ class RefreshTab(QWidget):
         super().__init__(parent)
         self.proc = None
         self._last_asof = ""
+        self._patrol_worker = None
+        self._log_file = None
+        self._data_dir = py_runner.data_dir() or ""
+        if self._data_dir:
+            self._log_file = os.path.join(self._data_dir, "quad_refresh", "run_log.txt")
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("周期:"))
-        self.checks = {}
-        for t in _TYPES:
-            cb = QCheckBox(t)
-            cb.setChecked(True)
-            self.checks[t] = cb
-            top.addWidget(cb)
-        self.common_cb = QCheckBox("先跑 common 公共研判（慢，最贴生产）")
-        top.addWidget(self.common_cb)
-        top.addStretch(1)
-        self.run_btn = QPushButton("▶ 开始刷新")
+        self.run_btn = QPushButton("🔄 刷新")
+        self.run_btn.setStyleSheet("background:#1565C0; color:white; font-weight:bold;")
         self.run_btn.clicked.connect(self.start)
         top.addWidget(self.run_btn)
         self.stop_btn = QPushButton("■ 停止")
@@ -49,31 +183,43 @@ class RefreshTab(QWidget):
         self.stop_btn.clicked.connect(self.stop)
         top.addWidget(self.stop_btn)
         self.clear_btn = QPushButton("◻ 清空日志")
-        self.clear_btn.clicked.connect(lambda: self.log.clear())
+        self.clear_btn.clicked.connect(self.clear_log)
         top.addWidget(self.clear_btn)
-        self.reload_btn = QPushButton("读上次结果")
-        self.reload_btn.clicked.connect(lambda: self.load_result(""))
-        top.addWidget(self.reload_btn)
+        top.addStretch(1)
+        self.status = QLabel("就绪")
+        self.status.setStyleSheet("color:#666;")
+        top.addWidget(self.status, 1)
         lay.addLayout(top)
 
-        self.status = QLabel("就绪 · 引擎 = smalltools/workbench/quad_refresh.py（与 APK 同一份 usecase XML）")
-        self.status.setStyleSheet("color:#666;")
-        lay.addWidget(self.status)
-
         split = QSplitter(Qt.Vertical)
+
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(["类型", "代码", "名称", "评分", "现价", "备注"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         split.addWidget(self.table)
+
+        patrol_box = QWidget()
+        pl = QVBoxLayout(patrol_box)
+        pl.setContentsMargins(0, 2, 0, 0)
+        self.patrol_status = QLabel("🩺 巡诊记录")
+        self.patrol_status.setStyleSheet("color:#444; font-weight:bold;")
+        pl.addWidget(self.patrol_status)
+        self.patrol_table = QTableWidget(0, 10)
+        self.patrol_table.setHorizontalHeaderLabels(
+            ["选股日", "类型", "代码", "名称", "入选价", "D+1最高%", "D+3最高%",
+             "D+5最高%", "D+5收盘%", "判定"])
+        self.patrol_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        pl.addWidget(self.patrol_table)
+        split.addWidget(patrol_box)
 
         self.log = QPlainTextEdit()
         f = QFont("Consolas")
         f.setPointSize(9)
         self.log.setFont(f)
         self.log.setReadOnly(True)
-        self.log.setMaximumBlockCount(4000)
+        self.log.setMaximumBlockCount(_LOG_KEEP)
         split.addWidget(self.log)
-        split.setSizes([260, 380])
+        split.setSizes([240, 230, 160])
         lay.addWidget(split, 1)
 
         self._check_env()
@@ -89,33 +235,67 @@ class RefreshTab(QWidget):
             self.status.setText("未找到 python 解释器（exe 模式需要一个 python 在 PATH 里）")
             self.run_btn.setEnabled(False)
         else:
-            self.status.setText("就绪 · smalltools=%s · python=%s" % (self.st_dir, self.py))
+            self.status.setText("就绪")
+        self._load_saved_log()
         self.load_result("")
+        self.refresh_patrol()
+
+    # ────────────────────────── 日志持久化 ──────────────────────────
+    def _log_append(self, line):
+        self.log.appendPlainText(line)
+        self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+        try:
+            if self._log_file:
+                os.makedirs(os.path.dirname(self._log_file), exist_ok=True)
+                # 超过上限时前移截断（保留最近 _LOG_KEEP 行）
+                lines = []
+                if os.path.isfile(self._log_file):
+                    with open(self._log_file, encoding="utf-8", errors="replace") as f:
+                        lines = f.read().splitlines()[-_LOG_KEEP:]
+                lines.append(line)
+                with open(self._log_file, "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines[-_LOG_KEEP:]) + "\n")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _load_saved_log(self):
+        try:
+            if self._log_file and os.path.isfile(self._log_file):
+                with open(self._log_file, encoding="utf-8", errors="replace") as f:
+                    txt = "\n".join(f.read().splitlines()[-_LOG_KEEP:])
+                if txt.strip():
+                    self.log.setPlainText(txt)
+                    self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+        except Exception:  # noqa: BLE001
+            pass
+
+    def clear_log(self):
+        self.log.clear()
+        try:
+            if self._log_file:
+                os.makedirs(os.path.dirname(self._log_file), exist_ok=True)
+                with open(self._log_file, "w", encoding="utf-8") as f:
+                    f.write("")
+        except Exception:  # noqa: BLE001
+            pass
 
     # ────────────────────────── 执行 ──────────────────────────
     def start(self):
-        types = [t for t in _TYPES if self.checks[t].isChecked()]
-        if not types:
-            self.status.setText("请至少勾选一个周期")
-            return
-        script = os.path.join(self.st_dir, "workbench/quad_refresh.py")
-        args = [script, "--types", ",".join(types)]
-        if self.common_cb.isChecked():
-            args.append("--common")
-        # 启动诊断：把实际用的解释器和脚本路径打到日志，便于 exe 部署排错
-        self.log.appendPlainText("$ %s %s" % (self.py, " ".join(args)))
-        if not os.path.isfile(script):
+        script = os.path.join(self.st_dir or "", "workbench/quad_refresh.py")
+        if not self.st_dir or not os.path.isfile(script):
             self.status.setText("找不到引擎脚本: %s" % script)
-            self.log.appendPlainText("✗ 引擎脚本不存在，请确认 exe 与仓库 smalltools 同级部署")
             return
-        self.status.setText("⏳ 正在执行 %s …（加载 kline_store 约 20s）" % "/".join(types))
-        self.table.setRowCount(0)
+        if self.proc is not None and self.proc.state() != QProcess.NotRunning:
+            self.status.setText("上一轮仍在运行")
+            return
+        args = [script, "--types", ",".join(_TYPES)]
+        self._log_append("$ %s %s" % (self.py, " ".join(args)))
+        self.status.setText("⏳ 选股运行中…")
         self.proc = QProcess(self)
         self.proc.setWorkingDirectory(self.st_dir)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
-        env = py_runner.make_env()
         penv = QProcessEnvironment.systemEnvironment()
-        for k, v in env.items():
+        for k, v in py_runner.make_env().items():
             penv.insert(k, v)
         self.proc.setProcessEnvironment(penv)
         # Windows：禁止子进程弹控制台/PowerShell 黑窗口
@@ -131,12 +311,11 @@ class RefreshTab(QWidget):
                 pass
         self.proc.readyReadStandardOutput.connect(self._on_out)
         self.proc.finished.connect(self._on_done)
+
         def _on_proc_error(e):
-            # 窗口关闭后 QProcess 的 errorOccurred 仍可能回调；此时 C++ 控件已销毁，
-            # 直接 setText 会抛 RuntimeError（冒烟退出时刷一条未处理异常）。
             try:
                 self.status.setText("QProcess 错误: %s" % e)
-                self.log.appendPlainText("✗ QProcess 错误: %s（解释器=%s）" % (e, self.py))
+                self._log_append("✗ QProcess 错误: %s（解释器=%s）" % (e, self.py))
             except RuntimeError:
                 pass
         self.proc.errorOccurred.connect(_on_proc_error)
@@ -145,27 +324,29 @@ class RefreshTab(QWidget):
         self.stop_btn.setEnabled(True)
 
     def stop(self):
-        if self.proc:
+        if self.proc is not None and self.proc.state() != QProcess.NotRunning:
             self.proc.kill()
-            self.log.appendPlainText("… 已终止")
-            self.status.setText("已终止")
+            self._log_append("… 已停止")
+            self.status.setText("已停止")
 
     def _on_out(self):
+        if self.proc is None:
+            return
         raw = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
         for line in raw.splitlines():
             if line.strip():
-                self.log.appendPlainText(line.rstrip())
-        self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+                self._log_append(line.rstrip())
 
     def _on_done(self, code, _status):
         self.run_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.status.setText("执行结束（exit=%s）" % code)
         self.load_result("")
+        self.refresh_patrol()
 
-    # ────────────────────────── 结果 ──────────────────────────
+    # ────────────────────────── 选股结果（保留上次） ──────────────────────────
     def load_result(self, _x=""):
-        d = py_runner.data_dir()
+        d = self._data_dir
         if not d:
             return
         folder = os.path.join(d, "quad_refresh")
@@ -197,6 +378,50 @@ class RefreshTab(QWidget):
                     it.setForeground(QColor("#1565C0"))
                 self.table.setItem(i, c, it)
         self._last_asof = obj.get("asof") or ""
-        self.status.setText("结果 %s · 大盘 %s · %d 条 · 耗时 %ss"
-                            % (self._last_asof, obj.get("state"), len(rows),
-                               obj.get("elapsed_s")))
+        if self.proc is None or self.proc.state() == QProcess.NotRunning:
+            self.status.setText("上次结果 %s · 大盘 %s · %d 条"
+                                % (self._last_asof, obj.get("state"), len(rows)))
+
+    # ────────────────────────── 巡诊记录 ──────────────────────────
+    def refresh_patrol(self):
+        if not self._data_dir:
+            return
+        if self._patrol_worker is not None and self._patrol_worker.isRunning():
+            return
+        folder = os.path.join(self._data_dir, "quad_refresh")
+        self._patrol_worker = _PatrolWorker(folder, self)
+        self._patrol_worker.done.connect(self._on_patrol_done)
+        self._patrol_worker.start()
+
+    def _on_patrol_done(self, payload):
+        try:
+            rows, s = payload
+        except Exception:  # noqa: BLE001
+            return
+        self.patrol_table.setRowCount(0)
+        for r in rows:
+            i = self.patrol_table.rowCount()
+            self.patrol_table.insertRow(i)
+            for c, v in enumerate(r):
+                it = QTableWidgetItem("" if v is None else str(v))
+                it.setTextAlignment(Qt.AlignCenter)
+                if c == 9:
+                    if "走强" in str(v):
+                        it.setForeground(QColor("#C62828"))
+                    elif "走弱" in str(v):
+                        it.setForeground(QColor("#1B7A3D"))
+                elif c in (5, 6, 7, 8):
+                    try:
+                        x = float(str(v).replace("%", "").replace("+", ""))
+                        it.setForeground(QColor("#C62828" if x > 0 else ("#1B7A3D" if x < 0 else "#333")))
+                    except Exception:  # noqa: BLE001
+                        pass
+                self.patrol_table.setItem(i, c, it)
+        hi_avg = ("%+.2f%%" % (s["hi_sum"] / s["hi_n"])) if s.get("hi_n") else "—"
+        c5_avg = ("%+.2f%%" % (s["c5_sum"] / s["c5_n"])) if s.get("c5_n") else "—"
+        txt = ("🩺 巡诊记录 · %d 笔：走强 %d / 持平 %d / 走弱 %d / 观察中 %d ｜ D+5最高均 %s ｜ D+5收盘均 %s"
+               % (s.get("n", 0), s.get("strong", 0), s.get("flat", 0), s.get("weak", 0),
+                  s.get("watch", 0), hi_avg, c5_avg))
+        if s.get("error"):
+            txt += " ｜ " + s["error"]
+        self.patrol_status.setText(txt)

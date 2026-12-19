@@ -7,10 +7,14 @@
 用户要的是「最近实际发出/选到的股票」的合格率，故本脚本直接吃真实推送产物：
 
   ① `data/round_tables/*.csv` —— 每轮盘中/盘外选股推送的 36 列主表，
-     文件名带日期时刻，就是「实际发出去的表」，覆盖 2026-09-12 起 105 轮；
+     文件名带日期时刻，就是「实际发出去的表」；
   ② `data/apk_picks/orders.jsonl` —— APK 精选订单（有真实 buy_price）；
   ③ `data/selection_records/engine_live/pick_history_ledger.jsonl` —— 2008 起
      26000+ 条选股台账（含已算好的 fwd5），用于「2008 至今」全历史口径。
+
+⚠ 统计起点（2026-12-18 用户口径）：**从 2026-12-15 起**，之前的推送记录已归档
+（`data/round_tables/archive_before_20261215/`、`data/apk_picks/archive/`），
+本脚本另以 `MIN_DATE` 硬下限兜底，早于该日的推送/订单不参与统计。
 
 统计口径（与 `param_stats.py` 保持一致，便于横向对照）：
   · 入场 = asof 当日（或之前最后一根）**收盘**；不做事后假设；
@@ -53,6 +57,8 @@ HISTORY_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                              "pick_history_ledger.jsonl")
 APK_ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
 OUT = os.path.join(ROOT, "data", "stats", "pick_accuracy_real.json")
+# 2026-12-18 用户口径：策略信号统计从 2026-12-15 起，之前的推送已清空归档
+MIN_DATE = "2026-12-15"
 
 HORIZONS = (1, 3, 5, 10)
 WIN_T = 1.0
@@ -250,6 +256,13 @@ def collect_orders(start, end):
     return out
 
 
+def _clamp_start(start):
+    """统计起点硬下限：早于 MIN_DATE 的一律截到 MIN_DATE。"""
+    if not start or start < MIN_DATE:
+        return MIN_DATE, start
+    return start, None
+
+
 def collect_history():
     """2008 至今台账口径：直接用已算好的 fwd5（%）。"""
     if not os.path.isfile(HISTORY_LEDGER):
@@ -283,8 +296,14 @@ def _group_stats(items, keyfn, valuefn):
 
 def run(start, end, all_history, out_path, no_store=False):
     today = dt.date.today().isoformat()
+    start, old_start = _clamp_start(start)
+    if old_start is not None:
+        print("统计起点下限 %s：%s → %s（%s 之前的推送不参与统计）"
+              % (MIN_DATE, old_start, start, MIN_DATE))
     result = {"generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-              "window": {"start": start, "end": end}, "caliber": "实际推送表 + APK订单 + 历史台账"}
+              "window": {"start": start, "end": end},
+              "min_date": MIN_DATE,
+              "caliber": "实际推送表 + APK订单 + 历史台账"}
     store = {}
     if not no_store:
         try:
@@ -392,7 +411,9 @@ def run(start, end, all_history, out_path, no_store=False):
 
 def main():
     ap = argparse.ArgumentParser(description="实际推送选股结果：合格率 / 盈亏比")
-    ap.add_argument("--start", default=(dt.date.today() - dt.timedelta(days=90)).isoformat())
+    ap.add_argument("--start", default=max((dt.date.today() - dt.timedelta(days=90)).isoformat(),
+                                           MIN_DATE),
+                    help="统计起始日（硬下限 %s）" % MIN_DATE)
     ap.add_argument("--end", default=dt.date.today().isoformat())
     ap.add_argument("--all-history", action="store_true", help="额外统计 2008 至今历史台账")
     ap.add_argument("--out", default=OUT)

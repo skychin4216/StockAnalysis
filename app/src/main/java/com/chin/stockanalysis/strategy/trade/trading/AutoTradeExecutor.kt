@@ -250,8 +250,16 @@ object AutoTradeExecutor {
         }
     }
 
-    private fun qtyFor(posQty: Int, p: Params): Int {
-        val raw = Math.max(p.minQty, (posQty * p.tQtyRatio).toInt())
+    /** 逐票做T仓位（APK 镜像 PC holdings.json 的 t_ratio）：SharedPreferences 存储，避免 Room 迁移。 */
+    private fun tRatioFor(ctx: Context, code: String, fallback: Double): Double {
+        val v = ctx.getSharedPreferences("stock_t_ratio", Context.MODE_PRIVATE)
+            .getFloat("t_ratio_${code.takeLast(6)}", 0f).toDouble()
+        return if (v > 0.0 && v <= 1.0) v else fallback
+    }
+
+    private fun qtyFor(ctx: Context, code: String, posQty: Int, p: Params): Int {
+        val ratio = tRatioFor(ctx, code, p.tQtyRatio)
+        val raw = Math.max(p.minQty, (posQty * ratio).toInt())
         val rounded = (raw / 100) * 100
         return Math.max(100, rounded)
     }
@@ -277,7 +285,7 @@ object AutoTradeExecutor {
                 val low = pair.first
                 val high = pair.second
                 if (low <= 0 || high <= low) continue
-                val q = qtyFor(pos.quantity, p)
+                val q = qtyFor(ctx, pos.stockCode, pos.quantity, p)
                 items.add(Item(pos.stockCode, pos.stockName, "buy", q, low, high))
                 // 高抛腿不能超过持仓
                 val sq = minOf(q, pos.quantity)

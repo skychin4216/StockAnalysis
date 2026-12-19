@@ -13,12 +13,12 @@ APK 对应实现：
 import os
 import sys
 
-from PyQt5.QtCore import Qt, QTimer, QTime
+from PyQt5.QtCore import Qt, QTimer, QTime, QThread, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QApplication, QLabel,
-    QCheckBox,
+    QCheckBox, QPlainTextEdit,
 )
 
 # 2026-12-15：持仓/做T/解套页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
@@ -36,6 +36,89 @@ from trade import trade_params as tp # noqa: E402
 
 HEAD_TT = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
 HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
+
+
+class _TradeRefreshThread(QThread):
+    """后台算做T/解套行 + 仓位建议（2026-12-18 切页卡顿修复）。
+
+    原 refresh() 同步跑 load_store_slim + build_rows + 每行 t_position.advice，
+    从做T切解套（或自动刷新）时主线程卡住数秒。这里把取数与建议全放后台线程，
+    主线程只接结果回填表格。
+    """
+    done = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+    def __init__(self, mode, parent=None):
+        super().__init__(parent)
+        self.mode = mode
+
+    @staticmethod
+    def _adv_text(snaps, r, mkt_label, bench, code):
+        try:
+            from t import t_position as tpos
+            from t import t_range as TR
+            a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
+                            label=mkt_label, bench=bench, code=code,
+                            t_ratio=TR.holding_tratio(code))
+            if a.get("ok"):
+                return "%s %d成\n%s" % (a["action_cn"], round(a["sell_pct"] * 10),
+                                        "；".join(a.get("reasons") or [])[:24])
+        except Exception:  # noqa: BLE001
+            pass
+        return "—"
+
+    def run(self):
+        try:
+            store = tp.load_store_slim(tp.needed_codes())
+            bench = ((store.get("sh000001") or {}).get("snaps") or [])
+            try:
+                from market import market_env as _me
+                mkt_label = _me.state3(bench).get("label") or "中线"
+            except Exception:  # noqa: BLE001
+                mkt_label = "中线"
+            rows_tt, rows_un = [], []
+            if self.mode in ("both", "tt"):
+                rows_tt = tp.build_rows(True, store)
+            if self.mode in ("both", "un"):
+                rows_un = tp.build_rows(False, store)
+            adv_map = {}
+            for r in rows_tt + rows_un:
+                code = str(r.get("code") or "")
+                if not code or code in adv_map or r.get("kind") == "account":
+                    continue
+                full = tp.full_code(code)
+                snaps = ((store.get(full) or {}).get("snaps") or [])
+                adv_map[code] = self._adv_text(snaps, r, mkt_label, bench, code)
+            mkt_txt = ""
+            try:
+                from market import market_support as ms
+                rs = ms.current(store) or {}
+                if rs.get("nearest_support"):
+                    mkt_txt = ("大盘 %.0f｜最近强支撑 %.0f（%s）距 %.1f%%｜偏向 %+.2f｜%s"
+                               % (rs["cur"], rs["nearest_support"], rs["support_type"],
+                                  rs["dist_pct"], rs["bias"], rs.get("trend", "")))
+                else:
+                    mkt_txt = ("大盘 %.0f｜下方无支撑（破位）｜偏向 %+.2f"
+                               % (rs["cur"], rs["bias"]))
+            except Exception:  # noqa: BLE001
+                mkt_txt = ""
+            self.done.emit({"store": store, "bench": bench, "mkt_label": mkt_label,
+                            "rows_tt": rows_tt, "rows_un": rows_un,
+                            "adv_map": adv_map, "mkt_txt": mkt_txt})
+        except Exception as e:  # noqa: BLE001
+            self.failed.emit("%s: %s" % (type(e).__name__, e))
+
+
+class _NoCutWorker(QThread):
+    done = pyqtSignal(object)
+    fail = pyqtSignal(str)
+
+    def run(self):
+        try:
+            from unwind import no_cut_plan as NP
+            self.done.emit(NP.build())
+        except Exception as e:  # noqa: BLE001
+            self.fail.emit("%s: %s" % (type(e).__name__, e))
 
 
 class TradeWorkbenchTab(QWidget):
@@ -115,6 +198,11 @@ class TradeWorkbenchTab(QWidget):
         self.auto_chk.setToolTip("勾选后本页可见时每 %d 秒自动刷新一次" % (AUTO_REFRESH_MS // 1000))
         self.auto_chk.clicked.connect(self._toggle_auto)
         top.addWidget(self.auto_chk)
+        if self.mode == "un":
+            self.nc_btn = QPushButton("不割肉方案")
+            self.nc_btn.setToolTip("先做T；跌稳后小批加仓；限制加仓票数与比例")
+            self.nc_btn.clicked.connect(self._run_no_cut)
+            top.addWidget(self.nc_btn)
         self.lbl = QLabel("最近刷新 —")
         self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
         top.addWidget(self.lbl)
@@ -129,6 +217,37 @@ class TradeWorkbenchTab(QWidget):
         if self.mode in ("both", "un"):
             self.tabs.addTab(self.table_un, "解套")
         root.addWidget(self.tabs)
+        if self.mode == "un":
+            self.nc_text = QPlainTextEdit()
+            self.nc_text.setReadOnly(True)
+            self.nc_text.setMaximumHeight(110)
+            self.nc_text.setPlaceholderText("不割肉方案：点上方按钮生成")
+            root.addWidget(self.nc_text)
+
+    def _run_no_cut(self):
+        if getattr(self, "_nc_worker", None) is not None and self._nc_worker.isRunning():
+            return
+        self.nc_btn.setEnabled(False)
+        self.nc_btn.setText("生成中…")
+        w = _NoCutWorker(self)
+        w.done.connect(self._on_no_cut_done)
+        w.fail.connect(self._on_no_cut_fail)
+        self._nc_worker = w
+        w.start()
+
+    def _on_no_cut_done(self, result):
+        self.nc_btn.setEnabled(True)
+        self.nc_btn.setText("不割肉方案")
+        lines = ["持仓%d只 ｜ 不割肉%d只 ｜ 本轮最多加仓%d只（≤%.0f%%持仓）"
+                 % (result.get("holdings_total", 0), result.get("no_cut_codes", 0),
+                    result.get("max_add_codes", 0), float(result.get("max_codes_ratio") or 0) * 100)]
+        lines += [p.get("line", "") for p in (result.get("plans") or [])]
+        self.nc_text.setPlainText("\n".join(lines))
+
+    def _on_no_cut_fail(self, msg):
+        self.nc_btn.setEnabled(True)
+        self.nc_btn.setText("不割肉方案")
+        self.nc_text.setPlainText("生成失败: %s" % msg)
 
     def _make_table(self, head):
         t = QTableWidget(0, len(head))
@@ -144,35 +263,50 @@ class TradeWorkbenchTab(QWidget):
 
     # ───────────── 数据 ─────────────
     def refresh(self):
+        """后台取数 + 算建议；主线程只回填，切页不再卡（2026-12-18）。"""
         self._loaded = True
+        if getattr(self, "_loading", False):
+            return
+        self._loading = True
         self.btn_refresh.setEnabled(False)
         self.btn_refresh.setText("刷新中…")
-        QApplication.processEvents()
+        th = _TradeRefreshThread(self.mode, self)
+        th.done.connect(self._apply_refresh)
+        th.failed.connect(self._apply_failed)
+        self._th = th
+        th.start()
+
+    def _apply_refresh(self, payload):
+        self._loading = False
         try:
-            # 2026-12-12：按票分片读（持仓票 + 指数），不再解析 400MB 全库
-            self.store = tp.load_store_slim(tp.needed_codes())
-            # 仓位建议用的大盘三态（2026-11-02）：跌透/中线/强势，决定"敢卖多狠"
-            self._bench = ((self.store.get("sh000001") or {}).get("snaps") or [])
-            try:
-                from market import market_env as _me 
-                self._mkt_label = _me.state3(self._bench).get("label") or "中线"
-            except Exception:  # noqa: BLE001
-                self._mkt_label = "中线"
-            self._adv_cache = {}
+            self.store = payload.get("store") or {}
+            self._bench = payload.get("bench") or []
+            self._mkt_label = payload.get("mkt_label") or "中线"
+            self._adv_cache = dict(payload.get("adv_map") or {})
             if self.mode in ("both", "tt"):
-                self.rows_tt = tp.build_rows(True, self.store)
+                self.rows_tt = payload.get("rows_tt") or []
                 self._fill(self.table_tt, self.rows_tt, HEAD_TT)
             if self.mode in ("both", "un"):
-                self.rows_un = tp.build_rows(False, self.store)
+                self.rows_un = payload.get("rows_un") or []
                 self._fill(self.table_un, self.rows_un, HEAD_UN)
-            self._refresh_market_label()
+            txt = payload.get("mkt_txt")
+            if txt:
+                self.market_label.setText(txt)
+            self.lbl.setText("最近刷新 %s" % QTime.currentTime().toString("HH:mm:ss"))
         except Exception as e:  # noqa: BLE001
-            # 2026-10-26：启动自动刷新失败不弹窗，悬浮提示原因
-            self.btn_refresh.setToolTip("刷新失败: %s" % str(e)[-300:])
-            self.setToolTip("刷新失败: %s" % str(e)[-300:])
+            self._apply_failed(str(e))
+            return
         finally:
             self.btn_refresh.setEnabled(True)
             self.btn_refresh.setText("刷新")
+
+    def _apply_failed(self, msg):
+        """失败保留旧表，仅提示原因（不弹窗）。"""
+        self._loading = False
+        self.btn_refresh.setEnabled(True)
+        self.btn_refresh.setText("刷新")
+        self.btn_refresh.setToolTip("刷新失败: %s" % str(msg)[-300:])
+        self.setToolTip("刷新失败: %s" % str(msg)[-300:])
 
     def _refresh_market_label(self):
         """顶部显示大盘支撑位与偏向（贴近强支撑→低吸可积极；破位→谨慎）。"""

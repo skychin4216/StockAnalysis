@@ -21,7 +21,7 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
     QTableWidget, QTableWidgetItem, QTabWidget, QHeaderView, QDialog,
     QAbstractItemView, QApplication)
-from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer
+from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer, QTime
 from PyQt5.QtGui import QColor
 
 
@@ -659,8 +659,28 @@ class StockTab(QWidget):
     def _build_ui(self):
         layout = QVBoxLayout(self)
 
+        # 2026-12-18 用户口径：APK 五个股池页都有下拉刷新 → exe 每页给显式刷新控件
+        top = QHBoxLayout()
+        self.btn_refresh = QPushButton("刷新")
+        self.btn_refresh.setToolTip("重扫股票池（与 APK 下拉刷新同口径）")
+        self.btn_refresh.clicked.connect(self._refresh_all)
+        top.addWidget(self.btn_refresh)
+        self.refresh_status = QLabel("")
+        self.refresh_status.setStyleSheet("color:#8A8F98;")
+        top.addWidget(self.refresh_status, 1)
+        layout.addLayout(top)
+
         inner = QTabWidget()
         inner.addTab(self._build_trend_tab(), "K线趋势（扫描+标签）")
+        # 2026-12-17：镜像 APK 技术扫描（TrendChartTabFragment）——「指标」作为本页子页，
+        # 不再单列一级 Tab（原「股池 → 指标」已并入本页）。
+        try:
+            from ui.gui.apk_layout import LazyTab
+            from ui.gui.indicator_tab import IndicatorTab
+            self.indicator_tab = LazyTab(lambda: IndicatorTab(), "指标")
+            inner.addTab(self.indicator_tab, "指标")
+        except Exception as _e:  # noqa: BLE001
+            print("[stock_tab] 指标子页加载失败: %s" % _e)
         inner.addTab(self._build_pool_tab(), "🏆 龙头/自选")
         inner.addTab(self._build_pattern_tab(), "🧭 形态图谱")
         inner.addTab(self._build_market_tab(), "市场图")
@@ -673,6 +693,16 @@ class StockTab(QWidget):
                       "池 = 本地 kline_store 全池（与 APK daily_snapshot 同口径，800+ 只）；兜底 AutoQuant/data/cache + 根目录龙头csv。")
         hint.setStyleSheet("color:#888;")
         layout.addWidget(hint)
+
+    def _refresh_all(self):
+        """股池→扫描 页统一刷新：重扫股票池 + 重读龙头/自选列表。"""
+        try:
+            if hasattr(self, "_load_pool"):
+                self._load_pool()
+            self.scan()
+            self.refresh_status.setText("已触发刷新 %s" % QTime.currentTime().toString("HH:mm:ss"))
+        except Exception as e:  # noqa: BLE001
+            self.refresh_status.setText("刷新失败: %s" % str(e)[:100])
 
     # ── 子页1：K线趋势扫描 ──
     def _build_trend_tab(self):

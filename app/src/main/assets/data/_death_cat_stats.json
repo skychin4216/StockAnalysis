@@ -1,0 +1,21 @@
+{
+  "generated": "2026-10-15",
+  "source": "data/kline_store.json",
+  "weak_max": 0.015,
+  "total_signals": 468,
+  "rule": "连跌8天+缩量 或 连跌9天 -> 首根阳线涨幅<=1.5% 称为弱反弹",
+  "breakdown": {
+    "5": {"break_prior_low": 77.1, "neg_ret": 50.9, "mean_ret": 0.05, "median_ret": -0.23, "win": 49.1, "n": 458},
+    "10": {"break_prior_low": 85.6, "neg_ret": 56.6, "mean_ret": -0.35, "median_ret": -1.07, "win": 43.4, "n": 458},
+    "20": {"break_prior_low": 90.3, "neg_ret": 55.1, "mean_ret": 0.36, "median_ret": -1.62, "win": 44.9, "n": 452},
+    "30": {"break_prior_low": 90.9, "neg_ret": 48.9, "mean_ret": 2.75, "median_ret": 0.50, "win": 51.1, "n": 450},
+    "60": {"break_prior_low": 93.8, "neg_ret": 51.3, "mean_ret": 4.37, "median_ret": -0.85, "win": 48.7, "n": 450}
+  },
+  "held_low_subset": {
+    "desc": "弱反弹后20日内未跌破连跌段前低(最低点未下移)的子集",
+    "count": 44,
+    "fwd30": {"break_prior_low": 6.8, "neg_ret": 0.0, "mean_ret": 20.80, "win": 100.0, "n": 44},
+    "fwd60": {"break_prior_low": 36.4, "neg_ret": 31.8, "mean_ret": 19.58, "win": 68.2, "n": 44}
+  },
+  "conclusion": "弱反弹(连跌8-9天后首根阳线涨幅<=1.5%)后，约90%在20日内跌破连跌段前低=下跌中继(卖出信号)；仅约9.4%未破前低，反为底部反转(历史20日均值+20.8%、胜率100%)，应持有/加仓而非卖出。操作纪律：弱反弹日不追高、破前低则减仓做T、前低未破且满20日则确认底部。"
+}

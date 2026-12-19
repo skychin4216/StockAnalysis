@@ -757,6 +757,25 @@ def _candidate_pool(ctx, node, inputs):
             added.append(cid)
     if added:
         ctx.notes.append("[%s] 🧺 板块精选池并入候选 %d 只" % (node.id, len(added)))
+    # 2026-12-18：板块 ETF 趋势闸门（ETF 数据陈旧时自动用板块成分代理）
+    if str((node.config or {}).get("etfTrendGate", "true")).lower() in ("1", "true", "yes", "on"):
+        try:
+            _tp = os.path.join(os.getcwd(), "data", "etf_sector_trend.json")
+            if os.path.isfile(_tp):
+                with open(_tp, encoding="utf-8") as _f:
+                    _tr = json.load(_f) or {}
+                if not _tr.get("stale"):
+                    _down = {str(k)[-6:] for k, v in (_tr.get("stock_overrides") or {}).items()
+                             if (v or {}).get("trend") == "down"}
+                    if _down:
+                        _before = len(cands)
+                        cands = [c for c in cands if str(c)[-6:] not in _down]
+                        if _before != len(cands):
+                            ctx.notes.append("[%s] 📉 板块趋势向下排除 %d 只（%s，asof %s）"
+                                             % (node.id, _before - len(cands),
+                                                _tr.get("proxy") or "etf", _tr.get("as_of")))
+        except Exception:  # noqa: BLE001
+            pass
     ctx.candidates = cands
     return cands
 
@@ -3354,6 +3373,23 @@ def _leader_concept_tags(ctx, node):
         tags.update(members)                      # 行业/概念：板块全部成员
         members.sort(key=lambda c: -mom[c])
         tags.update(members[:leader_per])         # 龙头：板块内动量 top-N
+    # 2026-12-18：近 N 日涨停收盘且回调 3~15% 的票（涨停池积累）并入优先标签。
+    # 只用 asof 当日及之前的落盘数据，避免回测未来函数。
+    if str(cfg.get("useRecentLimit", "true")).lower() in ("1", "true", "yes", "on"):
+        try:
+            _pb_path = os.path.join(os.getcwd(), "data", "first_limit_pool.json")
+            if os.path.isfile(_pb_path):
+                with open(_pb_path, encoding="utf-8") as _f:
+                    _pb = json.load(_f) or {}
+                _asof = str(_pb.get("asof") or "")[:10]
+                _ctx_asof = str(getattr(ctx, "asof", "") or "")[:10]
+                if _asof and (not _ctx_asof or _asof <= _ctx_asof):
+                    for _r in (_pb.get("pullback") or {}).get("rows") or []:
+                        _c = str(_r.get("code") or "")
+                        if _c:
+                            tags.add(_c)
+        except Exception:  # noqa: BLE001
+            pass
     # 可选文件增强（生产日更；回测关闭避免未来函数）
     if str(cfg.get("useFileEnrich", "false")).lower() in ("1", "true", "yes", "on"):
         try:

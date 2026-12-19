@@ -216,7 +216,8 @@ def vol_ratio(snaps):
     return (vs[-1] / base) if base > 0 else 0.0
 
 
-def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, store=None, idx_label=None):
+def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, store=None,
+           idx_label=None, t_ratio=None):
     """给出今天的仓位建议。
 
     snaps : 个股日 K（升序，最后一根=最新）
@@ -331,7 +332,19 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
     pos_s = "卖满10成（清仓）" if pct >= 0.999 else ("卖%d成/留%d成" % (round(pct * 10),
                                                                 round(keep * 10)))
     line = "⚖ 仓位建议：%s  %s ← %s" % (act_cn, pos_s, "；".join(reasons))
+    # 2026-12-18：逐票做T仓位（data/holdings.json 的 t_ratio），半仓滚动 / 3/4 仓等；
+    # 仅覆盖常规做T/低吸回补腿，SELL/SELL_MORE/SELL_ALL 风控卖出仍按算法，避免放宽风控。
+    try:
+        _tr = float(t_ratio or 0)
+    except (TypeError, ValueError):
+        _tr = 0.0
+    if 0 < _tr <= 1 and action in ("T", "BUY_BACK"):
+        pct = _tr
+        keep = round(1.0 - pct, 2)
+        line = "⚖ 仓位建议：%s  卖%s/留%s ← 本票设定做T仓位；%s" % (
+            act_cn, _tratio_cn(pct), _tratio_cn(keep), "；".join(reasons))
     return {"ok": True, "action": action, "sell_pct": round(pct, 2), "keep_pct": keep,
+            "t_ratio_override": float(t_ratio or 0) if 0 < _tr <= 1 and action in ("T", "BUY_BACK") else 0,
             "action_cn": act_cn, "reasons": reasons, "line": line,
             "label": label, "mkt5": round(mkt5, 2) if mkt5 is not None else None,
             "weak_mkt": weak_mkt, "price": px,
@@ -339,6 +352,15 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
             "slope_prev": sl_info.get("slope_prev"), "vol_ratio": round(vr, 2),
             "idx_code": (bs or {}).get("idx"), "idx_name": idx_name,
             "idx_label": label, **t}
+
+
+def _tratio_cn(x):
+    try:
+        v = round(float(x), 2)
+    except (TypeError, ValueError):
+        return "—"
+    return {0.25: "1/4", 0.33: "1/3", 0.5: "半仓", 0.67: "2/3",
+            0.75: "3/4", 1.0: "全仓"}.get(v, "%d成" % round(v * 10))
 
 
 def _fmt(x):

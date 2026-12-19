@@ -2,7 +2,7 @@
 
 DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 
-- 脚本数：**28**（含 2026-12-07 新登记 `qmt_meta_sim.py`、`qmt_order_keepalive.py`、`qmt_order_watch.py`；此前补登 `qmt_instance_ctl.py` 与漏登的 `qmt_minute_history.py`）
+- 脚本数：**29**（2026-12-18 新登记 `qmt_signal_eval.py`；含 2026-12-07 新登记 `qmt_meta_sim.py`、`qmt_order_keepalive.py`、`qmt_order_watch.py`；此前补登 `qmt_instance_ctl.py` 与漏登的 `qmt_minute_history.py`）
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -30,6 +30,7 @@ DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 | `qmt_sim_positions.py` | QMT 模拟盘持仓台账（2026-11-27 用户要求：模拟盘没有持仓怎么验证？应该有）。 | `python smalltools/qmt/qmt_sim_positions.py` |
 | `qmt_sim_to_view.py` | QMT 模拟持仓台账 sim_positions.json → PC 银泰账户(qmt_live)持仓视图（2026-11-27）。 | `python smalltools/qmt/qmt_sim_to_view.py` |
 | `qmt_snapshot.py` | QMT 内置策略导出的实时快照读取器（2026-11-20）。 | `python smalltools/qmt/qmt_snapshot.py` |
+| `qmt_signal_eval.py` | QMT 委托（=策略信号）生成后涨跌效果统计（2026-12-18）：买入看涨/卖出看跌方向收益，D+1/3/5/10 收盘、D+1~5 有利/不利区间；中性区间 ±1% 忽略（平不计胜负）；有效胜率/盈亏比/期望/分桶（大涨≥5%~大跌≤-5%）与按方向/执行主体拆分。写 `data/stats/qmt_signal_eval.json`，exe QMT 页「📊 策略效果」同源。 | `python smalltools/qmt/qmt_signal_eval.py`（`--json` / `--neutral 2.0`） |
 | `qmt_status.py` | QMT 全景状态汇总（2026-11-28）：CLI + exe UI 单一事实源；2026-12-07 增 `meta_export` 60 分钟新鲜度闸（`meta_full_export.json` / `cb_export.json`）。 | `python smalltools/qmt/qmt_status.py` / `--json` |
 | `qmt_meta_sim.py` | PC 侧 mock `ContextInfo` 强制运行 `WBO_Meta.py`（2026-12-07）：验证 v20261207a 中文日志、init 首导出、600s 节流续跑与 `run_time` 注册；导出固定写 `output/qmt_meta_sim/`，绝不碰 `data/qmt_bridge/`。 | `python smalltools/qmt/qmt_meta_sim.py --runs 2 --cb-codes 113050.SH 123138.SZ` |
 | `qmt_order_keepalive.py` | 订单心跳续期公共单一事实源（2026-12-07）：每 8s 重签 token + 刷 live_heartbeat，最长 300s，订单消费即停；`qmt_force_select.py --push/--keepalive` 与 `live.auto_orders` 共用，`start_keepalive_bg()` 供守护进程后台拉起。安全闸不放宽、不改 orders/consumed。 | `python smalltools/qmt/qmt_force_select.py --keepalive 300` |

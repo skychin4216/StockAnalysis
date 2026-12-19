@@ -7604,6 +7604,42 @@ def _offhour_watch_until(target, dry, log, stop_check):
         _sleep_until(nxt, stop_check)
 
 
+def _ensure_limit_pool_today():
+    """每日一次：涨停收盘票积累池 + 近 N 日涨停回调优先名单（2026-12-18）。"""
+    try:
+        import json as _json
+        from first_limit import first_limit_archive as _FL
+        stamp = os.path.join(ROOT, "data", "first_limit_pool_last.json")
+        today = time.strftime("%Y-%m-%d")
+        if os.path.isfile(stamp):
+            try:
+                if _json.load(open(stamp, encoding="utf-8")).get("date") == today:
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+        _rows = _FL.scan()
+        _FL.append_pool(_rows)
+        _pb = _FL.build_pullback(10)
+        for path, obj in ((_FL.POOL_JSON, {"asof": _pb["asof"], "total": len(_rows), "pullback": _pb}),
+                          (_FL.APK_ASSET, _pb)):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                _json.dump(obj, f, ensure_ascii=False, indent=1)
+        with open(stamp, "w", encoding="utf-8") as f:
+            _json.dump({"date": today, "n": len(_rows), "pullback": _pb["n"]}, f)
+        print("[涨停池] 扫描%d条，近10日回调%d只" % (len(_rows), _pb["n"]), flush=True)
+        try:
+            from screen import etf_sector_trend as _ET
+            _et = _ET.build()
+            if _et.get("ok"):
+                print("[板块趋势] %s 代理=%s 向下%d只" % (
+                    _et.get("as_of"), _et.get("proxy"), _et.get("down_n")), flush=True)
+        except Exception as _e:  # noqa: BLE001
+            print("[板块趋势] 跳过: %s" % str(_e)[:100], flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("[涨停池] 跳过: %s" % str(e)[:100], flush=True)
+
+
 def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                  log=print, stop_check=None):
     """盘段守护 v4（2026-09-11 用户确认节奏；2026-09-13 间隔 15→10 分钟）：
@@ -7626,6 +7662,21 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
     _inbox_last_ts = [0]  # inbox 扫描节流（每 60 秒最多一次，详见主循环）
     log("盘段守护 v4：08:00 盘前情报 → 09:00 预热/亚太情报 → 09:20 盘前速览 → 09:30 起每10分选股 "
         "→ 11:31 午间总结 → 13:00 起每10分 → 15:00 尾盘 → 15:10 收盘总结 → 15:20 表格化复盘")
+    # 2026-12-18：长动作（盘段首刷下载+DAG 选股 1~10 分钟、整轮 598s）期间主循环不回到顶部写心跳，
+    # 心跳会被 watchdog/status 判旧；用后台线程每 30s 独立写心跳（与主循环同一 writer，原子替换）。
+    try:
+        import threading as _thr
+        def _hb_loop():
+            while stop_check is None or not stop_check():
+                try:
+                    DH.write_heartbeat("publish", slot=_slot_of(dt.datetime.now()),
+                                       interval=interval, dry=bool(dry))
+                except Exception:                                # noqa: BLE001
+                    pass
+                time.sleep(30)
+        _thr.Thread(target=_hb_loop, name="publish-hb", daemon=True).start()
+    except Exception as _e:                                      # noqa: BLE001
+        log("心跳线程启动跳过: %s" % str(_e)[:60])
     # 2026-09-15：启动即冲刷推送积压队列（密钥迁移/断网期间失败落盘的消息，
     # 通道恢复后开机即补发，不等到下一个动作点）
     try:
@@ -7641,6 +7692,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             log("启动日切：清空跨日旧单 %d 笔" % _n)
     except Exception as e:  # noqa: BLE001
         log("启动日切清理跳过: %s" % str(e)[:80])
+    _ensure_limit_pool_today()
     while stop_check is None or not stop_check():
         now = datetime.datetime.now()
         # 2026-12-16：每轮写**独立心跳文件**（不依赖日志 mtime）。

@@ -594,6 +594,15 @@ def _verify_started(tag, proc, wait=25.0):
         return True, "已启动（健康模块不可用，跳过自验）"
     deadline = time.time() + wait
     hb_seen = False
+    # 2026-12-18：旧心跳不能算「新进程已建立心跳」——
+    # 曾把前一进程刚写的 publish.json 误判为新启动成功，实际新子进程卡死在 4MB/0 CPU，
+    # watchdog 却打印「已启动（心跳已建立）」并放行。要求心跳属于新 pid（或写入时间晚于启动）。
+    _t_proc = None
+    try:
+        _t_proc = time.time()
+    except Exception:                                            # noqa: BLE001
+        pass
+    _hb_path = DH.heartbeat_path(tag)
     while time.time() < deadline:
         if proc.poll() is not None:
             rc = proc.returncode
@@ -601,10 +610,16 @@ def _verify_started(tag, proc, wait=25.0):
             DH.ops_note("start_failed", "%s 启动后秒退 rc=%s (%s)" % (tag, rc, cls["label"]))
             return False, "已启动但 %ds 内退出 rc=%s（%s）→ %s" % (
                 wait, rc, cls["label"], cls["hint"])
-        age = DH.heartbeat_age_min(tag)
-        if age is not None and age <= 1.5:
-            hb_seen = True
-            break
+        try:
+            _hb = DH.read_heartbeat(tag) or {}
+            _pid_ok = (_hb.get("pid") == proc.pid) if _hb.get("pid") is not None else False
+            _mtime_ok = (os.path.isfile(_hb_path)
+                         and os.path.getmtime(_hb_path) >= (_t_proc or 0) - 1.0)
+            if (_pid_ok or _mtime_ok) and (DH.heartbeat_age_min(tag) or 99) <= 1.5:
+                hb_seen = True
+                break
+        except Exception:                                        # noqa: BLE001
+            pass
         time.sleep(0.5)
     if hb_seen:
         return True, "已启动（心跳已建立）"

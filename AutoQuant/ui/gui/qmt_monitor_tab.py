@@ -118,7 +118,7 @@ def _forward_stats(code, price, entry_time, extended=False):
                 idx = i
         fut = bars[idx + 1: idx + 6]
         if not fut:
-            return ['—'] * 4
+            return ['—'] * (6 if extended else 4)
         d1 = (float(fut[0].get('high') or 0) / price - 1) * 100
         best = max(fut, key=lambda b: float(b.get('high') or 0))
         hi = float(best.get('high') or 0)
@@ -143,6 +143,65 @@ def _norm_kl_code(code):
     if len(digits) == 6:
         return ('sh' if digits[0] in '659' else 'bj' if digits[0] == '8' else 'sz') + digits
     return s
+
+
+_MIN_CACHE = {}
+
+
+def _minute_bars(raw_code, day):
+    """按 QMT 原始代码键（如 000034.SZ）取当日分钟线；兼容 minute_history 与 QMT 实时导出。"""
+    key = (str(raw_code or ""), str(day or ""))
+    if key in _MIN_CACHE:
+        return _MIN_CACHE[key]
+    bars = []
+    d8 = str(day or "").replace("-", "")
+    cands = [os.path.join(_REPO, 'data', 'minute_history', d8 + '.json'),
+             os.path.join(_REPO, 'data', 'qmt_bridge', 'minute_export.json')]
+    for p in cands:
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, encoding='utf-8') as f:
+                doc = json.load(f)
+        except Exception:  # noqa: BLE001
+            continue
+        pool = (doc or {}).get('bars') or {}
+        b = pool.get(raw_code) or []
+        if not b:
+            # 兼容 sh/sz 前缀 ↔ 点号后缀两种键名
+            for k, v in pool.items():
+                if str(k)[-6:] == str(raw_code)[-6:]:
+                    b = v
+                    break
+        if b:
+            bars = [x for x in b if str(x.get('t') or '').startswith(d8)]
+            break
+    _MIN_CACHE[key] = bars
+    return bars
+
+
+def _d0_stats(raw_code, when, price):
+    """D+0：委托/信号之后的当日最高/最低（相对委托价）与发生时间 HH:MM。"""
+    na = ["—", "—", "—", "—"]
+    if not raw_code or not price or float(price) <= 0 or not when:
+        return na
+    try:
+        day = str(when)[:10]
+        t0 = str(when)[11:19].replace(":", "") if len(str(when)) >= 19 else "000000"
+        bars = [b for b in _minute_bars(raw_code, day)
+                if str(b.get('t') or '')[8:14] >= t0]
+        if not bars:
+            return na
+        hi = max(bars, key=lambda b: float(b.get('h') or 0))
+        lo = min(bars, key=lambda b: float(b.get('l') or 1e12))
+        hp = (float(hi.get('h') or 0) / float(price) - 1) * 100
+        lp = (float(lo.get('l') or 0) / float(price) - 1) * 100
+        def _hm(b):
+            t = str(b.get('t') or '')
+            return t[8:10] + ":" + t[10:12] if len(t) >= 12 else "—"
+        return ["%+.2f%%" % hp, _hm(hi), "%+.2f%%" % lp, _hm(lo)]
+    except Exception:  # noqa: BLE001
+        return na
 
 
 def _patrol_rows():
@@ -201,12 +260,13 @@ def _patrol_rows():
         px = float(o.get('price') or 0)
         when = str(o.get('ts') or o.get('archived_at') or '')[:19]
         stats = _forward_stats(code, px, when, extended=True)
+        d0 = _d0_stats(raw, when, px)
         tag = str(o.get('tag') or o.get('id') or '')
         subject = ('可转债T+0' if tag.startswith('CB|') else
                    '远程命令' if 'FORCE' in tag else
                    '做T' if 'T_' in tag or '做T' in tag else '选股')
         out.append([when[:10], code[-6:], resolve_name(code, fallback=o.get('name')),
-                    subject, ('%.3f' % px) if px else '—'] + stats)
+                    subject, ('%.3f' % px) if px else '—'] + d0 + stats)
     return out
 
 
@@ -281,6 +341,45 @@ def _load_status():
     return QS
 
 
+def _load_signal_eval():
+    """策略信号（QMT 委托）生成后涨跌效果统计（2026-12-18）。"""
+    if not _FROZEN:
+        if _SMALL not in sys.path:
+            sys.path.insert(0, _SMALL)
+        if _QMT not in sys.path:
+            sys.path.insert(0, _QMT)
+    from qmt import qmt_signal_eval as QE
+    return QE
+
+
+# 2026-12-18：切换页面立刻看到内容 → 上一轮结果落盘；切进 QMT 页先渲染缓存，再后台刷新。
+_MON_CACHE = os.path.join(_REPO, 'data', 'qmt_monitor_last.json')
+
+
+def _save_mon_cache(d):
+    try:
+        os.makedirs(os.path.dirname(_MON_CACHE), exist_ok=True)
+        tmp = _MON_CACHE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'saved_at': time.strftime('%Y-%m-%d %H:%M:%S'), 'data': d},
+                      f, ensure_ascii=False, default=str)
+        os.replace(tmp, _MON_CACHE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _load_mon_cache():
+    try:
+        if os.path.isfile(_MON_CACHE):
+            with open(_MON_CACHE, encoding='utf-8') as f:
+                obj = json.load(f)
+            if isinstance(obj, dict) and isinstance(obj.get('data'), dict):
+                return obj
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def _fmt_money(v):
     try:
         v = float(v)
@@ -334,6 +433,10 @@ class _QmtWorker(QThread):
                     for o in (d.get('orders') or {}).get('rows') or []
                 }
                 d['_patrol'] = _patrol_rows()
+                try:
+                    d['_signal_eval'] = _load_signal_eval().evaluate()
+                except Exception as _e:  # noqa: BLE001
+                    d['_signal_eval'] = {'error': str(_e)}
                 self.done.emit('refresh', d)
             elif self.action == 'request':
                 from qmt import qmt_history_sync as QH 
@@ -439,21 +542,59 @@ class QmtMonitorTab(QWidget):
         super().__init__(parent)
         self._timer = QTimer(self)
         self._timer.setInterval(15000)
-        self._timer.timeout.connect(self.refresh)
+        self._timer.timeout.connect(self._on_timer)
         self._worker = None
         self._action_status = ""      # 2026-12-12：动作结果文案（refresh 后补回状态栏）
+        self._last_refresh_ts = 0.0
         self._init_ui()
-        QTimer.singleShot(1800, self.refresh)
+        # 2026-12-18 用户口径：切到本页立刻看到内容（先渲染磁盘缓存），后台持续自动更新
+        self._load_cache_show()
+        QTimer.singleShot(60, self.refresh)
+        QTimer.singleShot(120, self._warm_segments)
+        self._timer.start()
+
+    def _warm_segments(self):
+        """预热 QStackedWidget 各分段（2026-12-18：策略效果→持仓归因首切 73~227ms，
+        预热后 <2ms）。不改变用户当前分段。"""
+        try:
+            cur = self.stack.currentIndex()
+            for b in self.seg_btns:
+                b.click()
+                QApplication.processEvents()
+            if 0 <= cur < len(self.seg_btns):
+                self.seg_btns[cur].click()
+                QApplication.processEvents()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _on_timer(self):
+        """可见时 15s 刷新；隐藏时降到 60s 后台更新（减少无谓网络/CPU，避免切页时抖动）。"""
+        self._timer.setInterval(15000 if self.isVisible() else 60000)
+        self.refresh()
+
+    def _load_cache_show(self):
+        obj = _load_mon_cache()
+        if not obj:
+            return
+        d = obj.get('data') or {}
+        if not d:
+            return
+        try:
+            self._render(d)
+            self._last = d
+            # 缓存展示不算真正刷新：保持 _last_refresh_ts=0，showEvent 会立即补一次后台刷新
+            self._last_refresh_ts = 0.0
+            self.status.setText("缓存 %s ｜ 后台刷新中…" % (obj.get('saved_at') or '—'))
+        except Exception as e:  # noqa: BLE001
+            print('[qmt] 缓存渲染失败: %s' % e)
 
     def showEvent(self, e):
         super().showEvent(e)
-        # 只在页面可见时 15s 自动刷新，避免隐藏页抢 GIL/IO 拖慢页面切换。
-        if getattr(self, "auto_chk", None) and self.auto_chk.isChecked():
+        # 后台持续刷新（不因切走停表）；切回来时若距上次刷新超过 5s 立即补一次。
+        if not self._timer.isActive():
             self._timer.start()
-
-    def hideEvent(self, e):
-        self._timer.stop()
-        super().hideEvent(e)
+        if time.time() - float(getattr(self, "_last_refresh_ts", 0) or 0) > 5:
+            QTimer.singleShot(0, self.refresh)
 
     # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
     def _init_ui(self):
@@ -609,6 +750,7 @@ class QmtMonitorTab(QWidget):
         h.addStretch(1)
         self.auto_chk = QCheckBox("自动刷新 15s")
         self.auto_chk.setStyleSheet("color:#8A8F98;font-size:10px;")
+        self.auto_chk.setChecked(True)   # 2026-12-18：默认后台持续自动更新
         self.auto_chk.toggled.connect(self._on_auto)
         h.addWidget(self.auto_chk)
         return bar
@@ -623,7 +765,7 @@ class QmtMonitorTab(QWidget):
         self.seg_group = QButtonGroup(self)
         self.seg_group.setExclusive(True)
         self.seg_btns = []
-        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因")):
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因", "📊 策略效果")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -675,19 +817,56 @@ class QmtMonitorTab(QWidget):
         self.receipt_tbl = self._mk_table(
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
         self.patrol_tbl = self._mk_table(
-            ["委托日", "代码", "股票名称", "执行主体", "买入价",
+            ["委托日", "代码", "股票名称", "执行主体", "委托价",
+             "D+0最高%", "D+0高时点", "D+0最低%", "D+0低时点",
              "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
         # 2026-12-13 用户口径：每只持仓回答「什么时候/什么价买的、哪个周期选股、现在盈亏」
         self.attr_tbl = self._mk_table(
             ["代码", "股票名称", "真实/模拟", "买入时间", "买入价", "现价",
              "盈亏%", "持日", "选股周期", "信号来源", "委托标记", "说明"])
+        # 2026-12-18：策略信号效果（QMT 委托 = 策略信号；生成后涨跌 + 中性区间 ±1% 忽略）
+        self.ev_summary = QLabel("策略效果：等待统计…")
+        self.ev_summary.setWordWrap(True)
+        self.ev_summary.setStyleSheet("color:#CFD8E3;font-size:11px;")
+        self.ev_tbl = self._mk_table(
+            ["周期", "样本n", "涨(对)", "平(忽略)", "跌(错)", "有效胜率%",
+             "均涨%", "均跌%", "盈亏比", "均值%", "期望%"])
+        self.ev_side_tbl = self._mk_table(
+            ["方向/执行主体", "n", "D+1有效胜率%", "D+1均值%", "D+5有效胜率%", "D+5均值%", "D+5盈亏比"])
+        self.ev_code_tbl = self._mk_table(
+            ["代码", "名称", "信号数", "买/卖", "D+1有效胜率%", "D+1均值%",
+             "D+5有效胜率%", "D+5均值%", "D+5盈亏比", "D+1~5有利均%",
+             "做T信号数", "做T成功率%", "选股次数", "选股成功率%"])
+        self.ev_bucket_tbl = self._mk_table(["D+5 分桶", "只数", "占比%"])
+        self._patrol_rows_cache = []
+        self.patrol_group = "time"
         for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl,
                   self.patrol_tbl, self.attr_tbl):
             page = QWidget()
             v = QVBoxLayout(page)
             v.setContentsMargins(0, 4, 0, 0)
+            if t is self.patrol_tbl:
+                grp = QHBoxLayout()
+                self.patrol_time_btn = QPushButton("按时间")
+                self.patrol_code_btn = QPushButton("按代码")
+                for b, key in ((self.patrol_time_btn, "time"), (self.patrol_code_btn, "code")):
+                    b.setCheckable(True)
+                    b.setChecked(key == self.patrol_group)
+                    b.clicked.connect(lambda _=False, k=key: self._set_patrol_group(k))
+                    grp.addWidget(b)
+                grp.addStretch(1)
+                v.addLayout(grp)
             v.addWidget(t)
             self.stack.addWidget(page)
+        ev_page = QWidget()
+        ev = QVBoxLayout(ev_page)
+        ev.setContentsMargins(0, 4, 0, 0)
+        ev.addWidget(self.ev_summary)
+        ev.addWidget(self.ev_tbl, 2)
+        ev.addWidget(self.ev_side_tbl, 2)
+        ev.addWidget(self.ev_code_tbl, 3)
+        ev.addWidget(self.ev_bucket_tbl, 1)
+        self.stack.addWidget(ev_page)
         lay.addWidget(self.stack, 1)
 
     def _readme_text(self):
@@ -770,6 +949,27 @@ class QmtMonitorTab(QWidget):
                          getattr(self, "_pos_color_of", None))
         self._fill_table(self.attr_tbl, attr_rows,
                          getattr(self, "_attr_color_of", None))
+
+    def _set_patrol_group(self, key):
+        """巡诊按时间 / 按代码分组切换（同一只票的历史 D+0/D+5 放一起看）。"""
+        self.patrol_group = key
+        self.patrol_time_btn.setChecked(key == "time")
+        self.patrol_code_btn.setChecked(key == "code")
+        self._render_patrol()
+
+    def _render_patrol(self):
+        rows = list(getattr(self, "_patrol_rows_cache", []) or [])
+        if self.patrol_group == "code" and rows:
+            # 代码升序，同票内按委托日倒序
+            rows.sort(key=lambda r: (str(r[1]), str(r[0])), reverse=False)
+            grouped = {}
+            for r in rows:
+                grouped.setdefault(str(r[1]), []).append(r)
+            out = []
+            for code in sorted(grouped, key=lambda c: (-len(grouped[c]), c)):
+                out.extend(sorted(grouped[code], key=lambda r: str(r[0]), reverse=True))
+            rows = out
+        self._fill_table(self.patrol_tbl, rows)
 
     def _fill_table(self, table, rows, color_of=None):
         table.setRowCount(0)
@@ -869,7 +1069,107 @@ class QmtMonitorTab(QWidget):
             self.refresh()
             return
         self._action_done(action)
+        self._last_refresh_ts = time.time()
         self._render(result)
+
+    def _render_signal_eval(self, ev):
+        """渲染策略效果表（2026-12-18）：QMT 委托 = 策略信号 → 生成后涨跌效果。"""
+        if not isinstance(ev, dict):
+            return
+        if ev.get("error"):
+            self.ev_summary.setText("策略效果统计失败：%s" % str(ev.get("error"))[:160])
+            return
+        neut = ev.get("neutral_pct")
+        sc = ev.get("side_counts") or {}
+        win = ev.get("window") or {}
+        self.ev_summary.setText(
+            "QMT 委托 = 策略信号｜买入看涨 / 卖出（止损·做T）看跌；" 
+            "中性区间 ±%.1f%% 忽略不计胜负｜样本 %d 笔（买入 %d / 卖出 %d）｜%s ~ %s｜生成 %s"
+            % (float(neut or 1.0), int(ev.get("sample_n") or 0),
+               int(sc.get("买入信号") or 0), int(sc.get("卖出信号") or 0),
+               win.get("first") or "—", win.get("last") or "—",
+               (ev.get("generated_at") or "—")[11:]))
+        self.seg_btns[6].setText("📊 策略效果 %d" % int(ev.get("sample_n") or 0))
+
+        def _n(v, fmt="%+.2f", none="—"):
+            if v is None:
+                return none
+            try:
+                return fmt % float(v)
+            except Exception:  # noqa: BLE001
+                return str(v)
+
+        hz = ev.get("horizons") or {}
+        rows = []
+        for h in ("D+1", "D+3", "D+5", "D+10"):
+            x = hz.get(h)
+            if not isinstance(x, dict):
+                rows.append([h, 0, "—", "—", "—", "—", "—", "—", "—", "—", "—"])
+                continue
+            rows.append([
+                h, x.get("n"), x.get("up"),
+                "%d(%.1f%%)" % (int(x.get("flat") or 0), float(x.get("flat_pct") or 0)),
+                x.get("down"),
+                _n(x.get("win_eff_pct"), "%.1f", "—"),
+                _n(x.get("avg_up")), _n(x.get("avg_down")),
+                _n(x.get("pl"), "%.2f"),
+                _n(x.get("avg")), _n(x.get("expect")),
+            ])
+        self._fill_table(self.ev_tbl, rows)
+
+        def _row(name, n, d1, d5):
+            d1 = d1 if isinstance(d1, dict) else {}
+            d5 = d5 if isinstance(d5, dict) else {}
+            return [name, n, _n(d1.get("win_eff_pct"), "%.1f"), _n(d1.get("avg")),
+                    _n(d5.get("win_eff_pct"), "%.1f"), _n(d5.get("avg")),
+                    _n(d5.get("pl"), "%.2f")]
+        srows = []
+        bs = ev.get("by_side") or {}
+        for cn in ("买入信号", "卖出信号"):
+            y = bs.get(cn) or {}
+            srows.append(_row(cn, y.get("n", 0), y.get("D+1"), y.get("D+5")))
+        for subj, y in (ev.get("by_subject") or {}).items():
+            if not isinstance(y, dict):
+                continue
+            srows.append(_row("· " + str(subj), y.get("n", 0), y.get("D+1"), y.get("D+5")))
+        self._fill_table(self.ev_side_tbl, srows)
+
+        # 逐票效果（同一策略对不同股票效果不同）：按 D+5 均值、D+1 均值排序
+        crows = []
+        for code, c in (ev.get("by_code") or {}).items():
+            if not isinstance(c, dict):
+                continue
+            d1 = c.get("D+1") or {}
+            d5 = c.get("D+5") or {}
+            nm = resolve_name(code, fallback=c.get("name"), strict=False)
+            crows.append((code, (nm if nm and nm != code else c.get("name") or code),
+                          c.get("n", 0), "%d/%d" % (int(c.get("buy") or 0), int(c.get("sell") or 0)),
+                          _n(d1.get("win_eff_pct"), "%.1f"), _n(d1.get("avg")),
+                          _n(d5.get("win_eff_pct"), "%.1f"), _n(d5.get("avg")),
+                          _n(d5.get("pl"), "%.2f"), _n(c.get("fav_avg")),
+                          c.get("t_signal_n", 0), _n(c.get("t_success_rate"), "%.1f"),
+                          c.get("pick_n", 0), _n(c.get("pick_success_rate"), "%.1f")))
+        def _sort_key(row):
+            def _num(x):
+                try:
+                    return float(str(x).replace("%", "").replace("+", ""))
+                except Exception:  # noqa: BLE001
+                    return -999.0
+            return (_num(row[7]), _num(row[5]), int(row[2] or 0))
+        crows.sort(key=_sort_key, reverse=True)
+        self._fill_table(self.ev_code_tbl, crows)
+
+        bk_h = next((h for h in (5, 3, 10, 1) if hz.get("buckets_D+%d" % h)), None)
+        bk = hz.get("buckets_D+%d" % bk_h) if bk_h else {}
+        self.ev_bucket_tbl.setHorizontalHeaderLabels(
+            ["D+%d 分桶" % bk_h if bk_h else "分桶", "只数", "占比%"])
+        brows = []
+        for key, label in (("big_up_ge5", "大涨 ≥+5%"), ("small_up", "小涨 +1~5%"),
+                           ("flat", "平 ±%.1f%%（忽略）" % float(neut or 1.0)),
+                           ("small_down", "小跌 -5~-1%"), ("big_down_le_m5", "大跌 ≤-5%")):
+            v = (bk or {}).get(key) or {}
+            brows.append([label, v.get("count", 0) if bk else "—", _n(v.get("pct"), "%.1f")])
+        self._fill_table(self.ev_bucket_tbl, brows)
 
     def _render(self, d):
         hb = d.get('heartbeat') or {}
@@ -889,7 +1189,8 @@ class QmtMonitorTab(QWidget):
             log_age is not None and float(log_age) <= 10))
 
         patrol = d.get('_patrol') or []
-        self._fill_table(self.patrol_tbl, patrol)
+        self._patrol_rows_cache = patrol
+        self._render_patrol()
         self.seg_btns[4].setText("📈 巡诊 %d" % len(patrol))
         attr = d.get('pos_patrol') or []
         self.seg_btns[5].setText("🔎 持仓归因 %d" % len(attr))
@@ -911,6 +1212,11 @@ class QmtMonitorTab(QWidget):
             for r in attr]
         self._refreshed_at = lg.get('last_mtime') or '—'
         self._render_ledger(d)
+        try:
+            self._render_signal_eval(d.get('_signal_eval'))
+        except Exception as _e:  # noqa: BLE001
+            print('[qmt] 策略效果渲染失败: %s' % _e)
+        _save_mon_cache(d)
         if self._status_dlg is not None:
             self._status_dlg.update_data(d)
 
