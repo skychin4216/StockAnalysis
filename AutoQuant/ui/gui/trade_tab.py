@@ -10,6 +10,7 @@ APK 对应实现：
 
 计算全部复用 smalltools/trade/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
 """
+import datetime
 import os
 import sys
 
@@ -40,6 +41,27 @@ HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", 
 HEAD_SWING = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
 
 
+def _timing_day_gain(snaps, cur):
+    """日内自开盘最大涨幅%（做T条件概率择时输入）：有今日日K用 high/open，否则用 现价/昨收。"""
+    try:
+        import datetime as _dt
+        if snaps:
+            last = snaps[-1]
+            d = str(last.get("date") or "")[:10]
+            if d == _dt.date.today().isoformat():
+                op = float(last.get("open") or 0)
+                hi = float(last.get("high") or 0) or float(cur or 0)
+                if op > 0 and hi > 0:
+                    return max(0.0, (hi / op - 1.0) * 100.0)
+            if len(snaps) >= 2:
+                pc = float(snaps[-2].get("close") or last.get("close") or 0)
+                if pc > 0 and cur:
+                    return max(0.0, (float(cur) / pc - 1.0) * 100.0)
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0
+
+
 class _TradeRefreshThread(QThread):
     """后台算做T/解套行 + 仓位建议（2026-12-18 切页卡顿修复）。
 
@@ -60,7 +82,8 @@ class _TradeRefreshThread(QThread):
             from t import t_position as tpos
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=mkt_label, bench=bench, code=code, mode=mode,
-                            cost=cost)
+                            cost=cost, now_hhmm=datetime.datetime.now().strftime("%H:%M"),
+                            day_max_gain_pct=_timing_day_gain(snaps, r.get("cur")))
             if a.get("ok"):
                 pct = float(a.get("sell_pct") or 0)
                 leg = ("卖%d成" % round(pct * 10)) if pct > 0 else "不动"
@@ -316,7 +339,9 @@ class TradeWorkbenchTab(QWidget):
                             label=getattr(self, "_mkt_label", "中线"),
                             bench=getattr(self, "_bench", []), code=code,
                             mode=str(r.get("mode") or "tt"),
-                            cost=float(r.get("cost") or 0))
+                            cost=float(r.get("cost") or 0),
+                            now_hhmm=datetime.datetime.now().strftime("%H:%M"),
+                            day_max_gain_pct=_timing_day_gain(snaps, r.get("cur")))
             if a.get("ok"):
                 pct = float(a.get("sell_pct") or 0)
                 leg = ("卖%d成" % round(pct * 10)) if pct > 0 else "不动"

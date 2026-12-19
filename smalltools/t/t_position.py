@@ -228,8 +228,20 @@ UN_ADD_PLAN = ((0.10, 0.0), (0.06, -5.0), (0.04, -10.0))  # (占持仓比例, �
 SWING_T_RATIO_CAP = 0.25       # 波段：强势上升才给轻仓T（怕T飞）
 
 
+def _timing_advice(now_hhmm=None, day_max_gain_pct=None, regime=None):
+    """条件概率做T择时（读 data/stats/intraday_timing.json；缺失则 None 不阻塞）。"""
+    if not now_hhmm or day_max_gain_pct is None:
+        return None
+    try:
+        from screen import intraday_timing as _IT
+        return _IT.should_wait(now_hhmm, day_max_gain_pct, regime or "震荡")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def dynamic_t_plan(mode="tt", trend="震荡", stage="走平", pos=0.5, from_high=None,
-                   idx_label="中线", bottoming=False, px=0.0):
+                   idx_label="中线", bottoming=False, px=0.0,
+                   now_hhmm=None, day_max_gain_pct=None, regime=None):
     """动态 T 仓位 + 分仓批数 + 解套加仓计划（PC/APK 同口径，纯函数）。
 
     返回 {mode, ratio(本轮滚动T占持仓比例), tranche_n(分几批), tranche_ratio,
@@ -255,9 +267,12 @@ def dynamic_t_plan(mode="tt", trend="震荡", stage="走平", pos=0.5, from_high
         tr = ratio / n if n else 0.0
         line = ("%s %s" % (why, ("总%g%% 分%d批滚动（每批%g%%）" % (
             round(ratio * 100), n, round(tr * 100))) if ratio > 0 else "")) if ratio > 0 else why
+        _tm = _timing_advice(now_hhmm, day_max_gain_pct, regime)
+        if _tm and _tm.get("ok"):
+            line += "｜" + _tm.get("reason", "")
         return {"mode": "swing", "ratio": round(ratio, 3), "tranche_n": n,
                 "tranche_ratio": round(tr, 3), "add_cap_pct": 0.0, "add_plan": [],
-                "exit_on_cost": False, "why": why, "line": line}
+                "exit_on_cost": False, "why": why, "line": line, "timing": _tm}
 
     if trend == "上升":
         if stage in ("走平前兆", "下行", "破位"):
@@ -318,9 +333,12 @@ def dynamic_t_plan(mode="tt", trend="震荡", stage="走平", pos=0.5, from_high
         else:
             line += "｜趋势未稳不加仓"
         line += "｜回本清仓"
+    _tm = _timing_advice(now_hhmm, day_max_gain_pct, regime)
+    if _tm and _tm.get("ok"):
+        line += "｜" + _tm.get("reason", "")
     return {"mode": mode, "ratio": round(ratio, 3), "tranche_n": n,
             "tranche_ratio": round(tr, 3), "add_cap_pct": add_cap, "add_plan": add_plan,
-            "exit_on_cost": exit_on_cost, "why": why, "line": line}
+            "exit_on_cost": exit_on_cost, "why": why, "line": line, "timing": _tm}
 
 
 def bottoming_ok(snaps, px=None):
@@ -341,7 +359,8 @@ def bottoming_ok(snaps, px=None):
 
 
 def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, store=None,
-           idx_label=None, t_ratio=None, mode=None, cost=None):
+           idx_label=None, t_ratio=None, mode=None, cost=None,
+           now_hhmm=None, day_max_gain_pct=None):
     """给出今天的仓位建议（三种逐票模式，2026-12-19）。
 
     snaps : 个股日 K（升序，最后一根=最新）
@@ -396,11 +415,13 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
     _md = str(mode or "tt").strip().lower()
     _md = _md if _md in ("tt", "un", "swing") else "tt"
     _bottom = bottoming_ok(snaps, px)
+    _regime = "走强" if label == "强势" else ("走弱" if label == "跌透" else "震荡")
     _plan = dynamic_t_plan(mode=_md, trend=t["trend"], stage=sl_stage, pos=pos,
                            from_high=t.get("from_high"), idx_label=label,
-                           bottoming=_bottom, px=px)
+                           bottoming=_bottom, px=px, now_hhmm=now_hhmm,
+                           day_max_gain_pct=day_max_gain_pct, regime=_regime)
     _trend = t["trend"]
-    _base = {"ok": True, "mode": _md, "t_plan": _plan, "label": label,
+    _base = {"ok": True, "mode": _md, "t_plan": _plan, "timing": _plan.get("timing"), "label": label,
              "mkt5": round(mkt5, 2) if mkt5 is not None else None,
              "weak_mkt": weak_mkt, "price": px, "slope_stage": sl_stage,
              "slope": sl_info.get("slope"), "slope_prev": sl_info.get("slope_prev"),

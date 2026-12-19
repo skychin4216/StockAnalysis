@@ -6,6 +6,7 @@ import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.ResonanceAlgo
 import com.chin.stockanalysis.strategy.trade.HoldMode
+import com.chin.stockanalysis.strategy.trade.PickPatrolEntity
 import com.chin.stockanalysis.strategy.trade.PositionAdvice
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
 import com.chin.stockanalysis.strategy.trade.TDirectionGate
@@ -498,6 +499,23 @@ object AutoTradeExecutor {
                 else -> q.price >= sellLv * (1 - params.sellTol)
             }
             if (!trigger) continue
+            // 2026-12-19：条件概率做T择时（首次通过/风险率，资产 intraday_timing.json）：
+            // 高抛腿触发时若「尚未拉升且剩余时段达 +1% 概率仍高」→ 暂缓卖出，等后续高概率时段再挂；
+            // 其余情况（概率已衰减）照常按规则执行。买入腿不受影响（低吸提前成交无碍）。
+            if (it.side == "sell") {
+                val nowHH = java.time.LocalTime.now().format(
+                    java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                val curGain = if (q.prevClose > 0) (q.price / q.prevClose - 1.0) * 100.0 else 0.0
+                val ta = runCatching {
+                    com.chin.stockanalysis.strategy.trade.IntradayTiming
+                        .shouldWait(ctx, nowHH, curGain, st2.label)
+                }.getOrNull()
+                if (ta != null && ta.ok && ta.wait) {
+                    it.note = ta.line
+                    Log.d(TAG, "择时等待高抛 ${it.code}: ${ta.line}")
+                    continue
+                }
+            }
             val qty = if (it.side == "buy") it.qty else capSellQty(ctx, it.code, it.qty)
             if (qty <= 0) {
                 it.status = "skipped"; it.note = "无可卖数量"
@@ -686,47 +704,27 @@ object AutoTradeExecutor {
      * 把当日选股候选落 filesDir/pick_patrol.json（按 date+code 去重）→ TPatrolFragment 显示
      * 「选股仅巡诊」统计（未买入也按 D+1~D+5 最高价回看，口径同 PickSignalLedger 成功=≥+0.1%）。
      */
-    private fun recordPickPatrol(
+    private suspend fun recordPickPatrol(
         ctx: Context, reason: String,
         cands: List<com.chin.stockanalysis.stock.database.AiSelectedStockEntity>, heldCount: Int
     ) {
         runCatching {
-            // 2026-12-19 用户口径：不用 .jsonl 后缀 → 统一 JSON 数组文件 filesDir/pick_patrol.json
-            val f = File(ctx.filesDir, "pick_patrol.json")
+            // 2026-12-19 用户口径：改用 Room 数据库 pick_patrol 表（按日期存，便于搜索/回看），不再写 json 文件
+            val dao = StockDatabase.getInstance(ctx).pickPatrolDao()
             val today = LocalDate.now().toString()
-            val arr = JSONArray()
-            val existing = HashSet<String>()
-            if (f.exists()) {
-                runCatching {
-                    val old = JSONArray(f.readText())
-                    for (i in 0 until old.length()) {
-                        val o = old.optJSONObject(i) ?: continue
-                        arr.put(o)
-                        if (o.optString("date") == today) existing.add(o.optString("code"))
-                    }
-                }
-            }
+            val existing = dao.codesOn(today).toHashSet()
             val picks = cands.filter { isMainBoard(it.stockCode) }
                 .distinctBy { PositionSync.bare(it.stockCode) }
                 .sortedByDescending { it.score }.take(10)
-            var n = 0
+            val rows = ArrayList<PickPatrolEntity>()
             for (c in picks) {
                 val b = PositionSync.bare(c.stockCode)
                 if (b.isBlank() || !existing.add(b)) continue
-                arr.put(JSONObject().apply {
-                    put("date", today); put("code", b)
-                    put("name", c.stockName); put("score", c.score)
-                    put("price", c.buyPrice); put("reason", reason); put("held", heldCount)
-                })
-                n++
+                rows.add(PickPatrolEntity(date = today, code = b, name = c.stockName,
+                    score = c.score, price = c.buyPrice, reason = reason, held = heldCount))
             }
-            if (n > 0) {
-                // 只保留最近 400 条（约 1.5 个月 × 每日 10 只）
-                val out = JSONArray()
-                val from = maxOf(0, arr.length() - 400)
-                for (i in from until arr.length()) out.put(arr.get(i))
-                atomicWrite(f, out.toString())
-            }
+            if (rows.isNotEmpty()) dao.insertAll(rows)
+            dao.pruneBefore(LocalDate.now().minusDays(90).toString())
         }
     }
 

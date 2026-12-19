@@ -129,15 +129,82 @@ def _path_stats(seq, target):
     return out
 
 
-def build(n=1023, target=1.0, save=True):
+APK_ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "data",
+                         "intraday_timing.json")
+_PERIOD_DIR = os.path.join(ROOT, "data", "period_history")
+
+
+def _to_qmt(code):
+    c = str(code or "").strip()
+    if "." in c:
+        return c.upper()
+    d = "".join(ch for ch in c if ch.isdigit())[-6:]
+    if len(d) < 6:
+        return c
+    low = c.lower()
+    if low.startswith(("sh", "sz", "bj")):
+        return d + "." + low[:2].upper()
+    mkt = "SH" if d[0] in "569" else ("BJ" if d[0] in "48" else "SZ")
+    return d + "." + mkt
+
+
+def _qmt_bars(code, period="5m"):
+    """QMT 周期历史导出（data/period_history/{period}.json，qmt_period_history --build 产物）→ 5m bars 格式。"""
+    fp = os.path.join(_PERIOD_DIR, period + ".json")
+    if not os.path.isfile(fp):
+        return []
+    try:
+        doc = json.load(open(fp, encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001
+        return []
+    bm = doc.get("bars") or {}
+    q = _to_qmt(code)
+    cands = [q, str(code).upper(), str(code).lower(), str(code), q.lower(),
+             "".join(ch for ch in q if ch.isdigit()) + "." + q[-2:]]
+    arr = None
+    for k in cands:
+        if k in bm:
+            arr = bm[k]
+            break
+    out = []
+    for b in arr or []:
+        t = "".join(ch for ch in str(b.get("t") or "") if ch.isdigit())
+        if len(t) < 12:
+            continue
+        day = "%s-%s-%s %s:%s:00" % (t[:4], t[4:6], t[6:8], t[8:10], t[10:12])
+        try:
+            out.append({"day": day, "open": float(b.get("o") or b.get("c") or 0),
+                        "high": float(b.get("h") or b.get("c") or 0),
+                        "low": float(b.get("l") or b.get("c") or 0),
+                        "close": float(b.get("c") or 0),
+                        "vol": float(b.get("v") or 0)})
+        except (TypeError, ValueError):
+            continue
+    return out if len(out) >= 20 else []
+
+
+def _fetch_bars(code, n, prefer_qmt=True):
+    """优先 QMT 5m/1m 历史（样本可到 ~62 交易日/更长），无导出时回落新浪/腾讯 5m。"""
+    if prefer_qmt:
+        for per in ("5m", "1m"):
+            bars = _qmt_bars(code, per)
+            if bars:
+                return bars
     from intraday import intraday as I
+    return I.fetch_m5(code, n=n)
+
+
+def build(n=1023, target=1.0, save=True, prefer_qmt=True):
     from screen import intraday_time_stats as ITS
     codes = ITS._load_codes()
     idx_days = {}
+    qmt_n = 0
     for ic in ITS.INDEXES:
-        bars = I.fetch_m5(ic, n=n)
+        bars = _fetch_bars(ic, n, prefer_qmt=prefer_qmt)
         if bars:
             idx_days[ic] = ITS._day_stats(bars)
+            if _qmt_bars(ic, "5m"):
+                qmt_n += 1
     # 聚合
     regimes = {r: {"n_days": 0, "hit_days": 0, "first_bucket": {},
                    "checkpoints": {cp: {"not_yet": 0, "hit30": 0, "hit60": 0,
@@ -147,7 +214,7 @@ def build(n=1023, target=1.0, save=True):
     n_stocks = 0
     missing = []
     for bare, meta in codes.items():
-        bars = I.fetch_m5(bare, n=n)
+        bars = _fetch_bars(bare, n, prefer_qmt=prefer_qmt)
         if not bars:
             missing.append("%s(%s)" % (meta["name"], bare))
             continue
@@ -189,6 +256,8 @@ def build(n=1023, target=1.0, save=True):
                     if c["rem_min"] is not None:
                         C["rem_mins"].append(c["rem_min"])
     res = {"generated_at": __import__("time").strftime("%Y-%m-%d %H:%M:%S"),
+           "source": "qmt_period_history 5m/1m（若存在）+ 新浪/腾讯 5m",
+           "qmt_sources": qmt_n,
            "target_pct": target, "n_stocks": n_stocks, "missing": missing,
            "regimes": {}}
     for reg, R in regimes.items():
@@ -219,6 +288,14 @@ def build(n=1023, target=1.0, save=True):
         tmp = OUT + ".tmp"
         json.dump(res, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         os.replace(tmp, OUT)
+        # 同步 APK 资产（APK 本机按条件概率做T择时门/提示，纯本机读取，不碰 PC 推送）
+        try:
+            os.makedirs(os.path.dirname(APK_ASSET), exist_ok=True)
+            tmp2 = APK_ASSET + ".tmp"
+            json.dump(res, open(tmp2, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            os.replace(tmp2, APK_ASSET)
+        except Exception:  # noqa: BLE001
+            pass
     return res
 
 

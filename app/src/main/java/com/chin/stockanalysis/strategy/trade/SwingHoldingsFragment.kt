@@ -126,9 +126,18 @@ class SwingHoldingsFragment : Fragment(), WorkbenchRefreshable {
                     mktBars = mBars, mktGapPct = gap, mktName = idxName, hasGap = hasGap)
                 if (eh.ok) exLine = eh.line
             }
+            // 2026-12-19 条件概率择时提示（尚未拉升时剩余时段达 +1% 概率；与 PC t_position 同口径）
+            val nowHH = java.time.LocalTime.now().format(
+                java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+            val prevC = bars.dropLast(1).lastOrNull()?.close ?: 0.0
+            val gainPct = if (prevC > 0 && px > 0) maxOf(0.0, (px / prevC - 1.0) * 100.0) else 0.0
+            val ta = runCatching {
+                IntradayTiming.shouldWait(ctx, nowHH, gainPct, st?.label ?: "中线")
+            }.getOrNull()
+            val timingLine = if (ta != null && ta.ok) "\n" + ta.line else ""
             out.add(Row(pos.stockCode, pos.stockName.ifBlank { pos.stockCode.takeLast(6) },
                 pos.quantity, pos.avgBuyPrice, px, pnl,
-                cnOf(adv), (adv?.line ?: "—") + (if (exLine != null) "\n$exLine" else "")))
+                cnOf(adv), (adv?.line ?: "—") + (if (exLine != null) "\n$exLine" else "") + timingLine))
         }
         return out
     }

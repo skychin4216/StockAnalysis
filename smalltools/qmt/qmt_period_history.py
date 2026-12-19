@@ -70,6 +70,27 @@ def _etf_codes_from_holdings():
     return out
 
 
+def _codes_from_patrol():
+    """做T巡诊记录里出现过的股票（data/apk_picks/t_recs.jsonl）→ QMT 码。"""
+    out = []
+    try:
+        for ln in open(os.path.join(ROOT, "data", "apk_picks", "t_recs.jsonl"),
+                       encoding="utf-8"):
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                o = json.loads(ln)
+            except ValueError:
+                continue
+            q = to_qmt(o.get("stock_code"))
+            if q and q not in out and q[:6].isdigit():
+                out.append(q)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def _codes_from_holdings():
     out = []
     try:
@@ -91,7 +112,11 @@ def _read_export():
 
 
 def request(codes, period="1h", start="20240101", end="", limit=200):
-    """写周期历史请求（QMT 运行时由 WBO 下一轮拉取）。"""
+    """写周期历史请求（多任务队列，QMT 运行时由 WBO 逐 job 拉取）。
+
+    period 支持 QMT 周期：1m/5m/15m/30m/1h/1d/1w/1mon + ETF IOPV 专用 etfiopv1d/etfiopv1m
+    （meta 4011，OHLC=IOPV）。jobs 队列可同时排队：etfiopv1d / 1h / 5m 等，互不覆盖。
+    """
     period = str(period or "1h")
     if period == "60m":
         period = "1h"   # QMT 文档周期名为 1h（60m 为旧别名）
@@ -101,25 +126,42 @@ def request(codes, period="1h", start="20240101", end="", limit=200):
         if q and q not in qs:
             qs.append(q)
     if not qs:
-        print("没有有效代码（--codes / --from-holdings）")
+        print("没有有效代码（--codes / --from-holdings / --from-etf）")
         return None
     try:
         old = json.load(open(REQ, encoding="utf-8"))
     except Exception:  # noqa: BLE001
         old = {}
-    if old.get("status") == "pending" and str(old.get("period") or "") == period:
-        for q in old.get("codes") or []:
-            if q not in qs:
-                qs.append(q)
+    jobs = []
+    if isinstance(old.get("jobs"), list):
+        jobs = [dict(j) for j in old["jobs"] if isinstance(j, dict) and not j.get("done")]
+    elif old.get("status") == "pending" and old.get("period"):
+        jobs = [{"period": str(old.get("period")), "codes": list(old.get("codes") or []),
+                 "start": str(old.get("start") or "20240101"),
+                 "end": str(old.get("end") or ""), "limit": int(old.get("limit") or 200)}]
+    # 同周期合并代码（追加不丢），不同周期各自一个 job
+    found = None
+    for j in jobs:
+        if str(j.get("period") or "") == period:
+            found = j
+            break
+    if found is not None:
+        for q in qs:
+            if q not in (found.get("codes") or []):
+                found.setdefault("codes", []).append(q)
+    else:
+        jobs.append({"period": period, "codes": qs, "start": str(start or "20240101"),
+                     "end": str(end or ""), "limit": int(limit)})
     doc = {"status": "pending", "period": period, "codes": qs,
            "start": str(start or "20240101"), "end": str(end or ""),
-           "limit": int(limit), "ts": time.time()}
+           "limit": int(limit), "jobs": jobs, "ts": time.time()}
     os.makedirs(BR, exist_ok=True)
     tmp = REQ + ".tmp"
     json.dump(doc, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
     os.replace(tmp, REQ)
-    print("已请求 QMT %s 历史：%d 只（%s~%s）→ %s"
-          % (period, len(qs), doc["start"], doc["end"] or "今", REQ))
+    print("已排队 QMT %s 历史：本批 %d 只（队列共 %d 个 job：%s）→ %s"
+          % (period, len(qs), len(jobs),
+             ", ".join("%s(%d)" % (j.get("period"), len(j.get("codes") or [])) for j in jobs), REQ))
     return doc
 
 
@@ -153,14 +195,18 @@ def bars_to_120m(bars):
     return out
 
 
-def build(periods=("1h",), write_120m=True):
-    """读 period_history_export.json → data/period_history/{period}.json + 120m.json。"""
+def build(periods=None, write_120m=True):
+    """读 period_history_export.json → data/period_history/{period}.json + 120m.json。
+
+    periods=None 时转换导出中全部周期（1h/5m/etfiopv1d…）。
+    """
     doc = _read_export()
     pdoc = doc.get("periods") or {}
     os.makedirs(OUT_DIR, exist_ok=True)
     written = {}
     src_1h = None
-    for period in list(periods) + (["1h"] if "1h" not in periods else []):
+    plist = list(pdoc.keys()) if periods is None else list(periods)
+    for period in plist + (["1h"] if "1h" not in plist else []):
         bars_map = pdoc.get(period) or {}
         if not bars_map:
             continue
@@ -241,6 +287,7 @@ def main():
     ap.add_argument("--codes", default="")
     ap.add_argument("--from-holdings", action="store_true")
     ap.add_argument("--from-etf", action="store_true", help="只请求持仓中的 ETF（配合 --period etfiopv1d/1m）")
+    ap.add_argument("--from-patrol", action="store_true", help="并入做T巡诊记录里的股票（t_recs.jsonl）")
     ap.add_argument("--period", default="1h", choices=list(PERIODS))
     ap.add_argument("--start", default="20240101")
     ap.add_argument("--end", default="")
@@ -268,6 +315,8 @@ def main():
             codes += _codes_from_holdings()
         if a.from_etf:
             codes += _etf_codes_from_holdings()
+        if a.from_patrol:
+            codes += _codes_from_patrol()
         if not request(codes, a.period, a.start, a.end, a.limit):
             return 1
         print("QMT 运行时自动回补（WBO 每轮取数）；随后 --build 转存并合成 120m")

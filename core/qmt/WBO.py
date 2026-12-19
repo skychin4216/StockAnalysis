@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== WBO 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
-# 版本    : v20261219a（2026-12-19：新增 _fetch_period_history —— QMT 60m/1h/30m/5m/1d 周期历史请求
+# 版本    : v20261219b（2026-12-19：_fetch_period_history 支持 jobs 多任务队列 + etfiopv 周期；上版 v20261219a：新增 _fetch_period_history —— QMT 60m/1h/30m/5m/1d 周期历史请求
 #           → data/qmt_bridge/period_history_export.json；PC smalltools/qmt/qmt_period_history.py
 #           --build-120m 用 1h 合成 120 分钟。上版 v20261216a（2026-12-16：修撤单三处根因——init 开启 set_auto_trade_callback(True)
 #           （此前 order/deal 回报永不触发 → ORDER_ID_MAP 恒空 → 撤单必超时）；
@@ -1386,12 +1386,14 @@ def _fetch_minute_history(ContextInfo):
 
 
 def _fetch_period_history(ContextInfo):
-    """2026-12-19：高周期历史请求（60m/1h/30m/5m/1d）→ data/qmt_bridge/period_history_export.json。
+    """2026-12-19：高周期历史请求（60m/1h/30m/5m/1d/etfiopv1d）→ data/qmt_bridge/period_history_export.json。
 
-    请求文件 period_history_request.json:
-      {status:'pending', period:'1h', codes:['600000.SH',...], start:'20240101', end:'', limit:200}
+    请求文件 period_history_request.json（兼容单任务与 jobs 队列）:
+      {status:'pending', jobs:[{period:'1h', codes:['600000.SH',...], start:'20240101', end:'', limit:200}, ...]}
+      或旧单任务 {status:'pending', period:'1h', codes:[...], ...}
     输出：{ts, periods: {'1h': {'600000.SH': [{'t':'YYYYMMDDHHMM'|'YYYYMMDD', o,h,l,c,v}, ...]}}}
-    QMT get_market_data2 支持周期：1m/5m/15m/30m/1h/1d/1w/1mon（无原生120m → PC 由 1h 合成）。
+    QMT get_market_data2 支持周期：1m/5m/15m/30m/1h/1d/1w/1mon（无原生120m → PC 由 1h 合成）；
+    ETF IOPV：etfiopv1d/etfiopv1m（meta 4011，OHLC=IOPV）。
     """
     try:
         _rp = os.path.join(_bridge_dir(), "period_history_request.json")
@@ -1400,74 +1402,90 @@ def _fetch_period_history(ContextInfo):
         _rd = json.load(open(_rp, encoding="utf-8"))
         if _rd.get("status") != "pending":
             return
-        _codes = [c for c in (_rd.get("codes") or []) if c]
-        _period = str(_rd.get("period") or "1h")
-        _start = str(_rd.get("start") or "20240101")
-        _end = str(_rd.get("end") or time.strftime("%Y%m%d"))
+        _jobs = _rd.get("jobs")
+        if not isinstance(_jobs, list) or not _jobs:
+            _jobs = [{"period": _rd.get("period") or "1h",
+                      "codes": _rd.get("codes") or [],
+                      "start": _rd.get("start") or "20240101",
+                      "end": _rd.get("end") or "",
+                      "limit": _rd.get("limit", 200)}]
         _ctx = getattr(ContextInfo, "context", None)
-        if not _codes or _ctx is None:
-            return
-        _fields = ["close", "open", "high", "low", "volume"]
         _ep = os.path.join(_bridge_dir(), "period_history_export.json")
         try:
             _doc = json.load(open(_ep, encoding="utf-8"))
         except Exception:
             _doc = {"ts": time.time(), "periods": {}}
-        _pstore = _doc.setdefault("periods", {}).setdefault(_period, {})
-        _done = 0
-        for _c in _codes[:int(_rd.get("limit", 200))]:
-            try:
-                _ori = _ctx.get_market_data2(
-                    _fields, [_c], _period, _start, _end, -1, "none", False, True)
-                _rows = (_ori or {}).get(_c)
-                if _rows is None:
-                    continue
-                if hasattr(_rows, "iterrows"):
-                    _it = [(str(_ix), _r) for _ix, _r in _rows.iterrows()]
-                elif isinstance(_rows, (list, tuple)):
-                    _it = []
-                    for _r in _rows:
-                        if isinstance(_r, dict):
-                            _it.append((str(_r.get("stime") or _r.get("time") or ""), _r))
-                        elif isinstance(_r, (list, tuple)) and len(_r) >= len(_fields):
-                            _it.append((str(_r[0]), dict(zip(_fields, _r[1:]))))
-                else:
-                    _it = []
-                _bars = []
-                for _st, _r in _it:
-                    _dg = "".join(ch for ch in _st if ch.isdigit())
-                    if len(_dg) < 8:
-                        continue
-                    try:
-                        _c0 = float(_r["close"])
-                    except Exception:
-                        continue
-                    if _c0 <= 0:
-                        continue
-                    _bars.append({
-                        "t": _dg[:14] if len(_dg) >= 14 else _dg[:8],
-                        "o": float(_r.get("open") or _c0),
-                        "h": float(_r.get("high") or _c0),
-                        "l": float(_r.get("low") or _c0),
-                        "c": _c0,
-                        "v": float(_r.get("volume") or 0),
-                    })
-                if _bars:
-                    _pstore[_c] = sorted(_bars, key=lambda x: x["t"])[-3000:]
-                    _done += 1
-            except Exception:
+        _total = 0
+        for _job in _jobs:
+            if not isinstance(_job, dict) or _job.get("done"):
                 continue
+            _codes = [c for c in (_job.get("codes") or []) if c]
+            _period = str(_job.get("period") or "1h")
+            _start = str(_job.get("start") or "20240101")
+            _end = str(_job.get("end") or time.strftime("%Y%m%d"))
+            if not _codes or _ctx is None:
+                continue
+            _fields = ["close", "open", "high", "low", "volume"]
+            _pstore = _doc.setdefault("periods", {}).setdefault(_period, {})
+            _done = 0
+            for _c in _codes[:int(_job.get("limit", 200))]:
+                try:
+                    _ori = _ctx.get_market_data2(
+                        _fields, [_c], _period, _start, _end, -1, "none", False, True)
+                    _rows = (_ori or {}).get(_c)
+                    if _rows is None:
+                        continue
+                    if hasattr(_rows, "iterrows"):
+                        _it = [(str(_ix), _r) for _ix, _r in _rows.iterrows()]
+                    elif isinstance(_rows, (list, tuple)):
+                        _it = []
+                        for _r in _rows:
+                            if isinstance(_r, dict):
+                                _it.append((str(_r.get("stime") or _r.get("time") or ""), _r))
+                            elif isinstance(_r, (list, tuple)) and len(_r) >= len(_fields):
+                                _it.append((str(_r[0]), dict(zip(_fields, _r[1:]))))
+                    else:
+                        _it = []
+                    _bars = []
+                    for _st, _r in _it:
+                        _dg = "".join(ch for ch in _st if ch.isdigit())
+                        if len(_dg) < 8:
+                            continue
+                        try:
+                            _c0 = float(_r["close"])
+                        except Exception:
+                            continue
+                        if _c0 <= 0:
+                            continue
+                        _bars.append({
+                            "t": _dg[:14] if len(_dg) >= 14 else _dg[:8],
+                            "o": float(_r.get("open") or _c0),
+                            "h": float(_r.get("high") or _c0),
+                            "l": float(_r.get("low") or _c0),
+                            "c": _c0,
+                            "v": float(_r.get("volume") or 0),
+                        })
+                    if _bars:
+                        _pstore[_c] = sorted(_bars, key=lambda x: x["t"])[-3000:]
+                        _done += 1
+                except Exception:
+                    continue
+            _job["done"] = True
+            _job["done_ts"] = time.time()
+            _job["n"] = _done
+            _total += _done
+            _log("PERIOD_HISTORY", period=_period, n=_done)
         _doc["ts"] = time.time()
         _tmp = _ep + ".tmp"
         json.dump(_doc, open(_tmp, "w", encoding="utf-8"), ensure_ascii=False)
         os.replace(_tmp, _ep)
+        _rd["jobs"] = _jobs
         _rd["status"] = "done"
-        _rd["n"] = _done
+        _rd["n"] = _total
         _rd["done_ts"] = time.time()
         _tmp = _rp + ".tmp"
         json.dump(_rd, open(_tmp, "w", encoding="utf-8"), ensure_ascii=False)
         os.replace(_tmp, _rp)
-        _log("PERIOD_HISTORY", period=_period, n=_done)
     except Exception as _e:
         _log("PERIOD_HISTORY_ERR", err=str(_e)[:100])
 

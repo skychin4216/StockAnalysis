@@ -155,9 +155,10 @@ interface AiSelectedStockDao {
         BacktestSelectedStockEntity::class,
         DailyIntelEntity::class,
         PushRecordEntity::class,
-        com.chin.stockanalysis.notification.NotifEntity::class
+        com.chin.stockanalysis.notification.NotifEntity::class,
+        com.chin.stockanalysis.strategy.trade.PickPatrolEntity::class
     ],
-    version = 37,
+    version = 38,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -197,6 +198,9 @@ abstract class StockDatabase : RoomDatabase() {
 
     // 通知中心（2026-09-25：通知历史落库，点击通知可看详情）
     abstract fun notifDao(): com.chin.stockanalysis.notification.NotifDao
+
+    // 超仓仅巡诊候选（2026-12-19：按日期入库，替代 pick_patrol.json）
+    abstract fun pickPatrolDao(): com.chin.stockanalysis.strategy.trade.PickPatrolDao
 
     companion object {
         const val DATABASE_NAME = "stock_analysis.db"
@@ -751,6 +755,19 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_37_38 = object : androidx.room.migration.Migration(37, 38) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `pick_patrol` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`date` TEXT NOT NULL, `code` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                    "`score` INTEGER NOT NULL, `price` REAL NOT NULL, `reason` TEXT NOT NULL, " +
+                    "`held` INTEGER NOT NULL, `created_at` INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_pick_patrol_date_code` " +
+                    "ON `pick_patrol` (`date`, `code`)")
+                Log.i(TAG, "✅ v37→v38：新增 pick_patrol（超仓仅巡诊候选）表")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -758,7 +775,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()
