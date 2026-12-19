@@ -34,8 +34,10 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
 from trade import trade_params as tp # noqa: E402
 
 
+# 2026-12-19 用户口径：逐票 做T/解套/波段 三模式
 HEAD_TT = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
 HEAD_UN = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
+HEAD_SWING = ["账户(持仓)", "操作", "持仓", "成本", "现价", "盈亏%", "振幅%", "参数", "备注", "仓位建议"]
 
 
 class _TradeRefreshThread(QThread):
@@ -53,15 +55,18 @@ class _TradeRefreshThread(QThread):
         self.mode = mode
 
     @staticmethod
-    def _adv_text(snaps, r, mkt_label, bench, code, mode="tt"):
+    def _adv_text(snaps, r, mkt_label, bench, code, mode="tt", cost=0.0):
         try:
             from t import t_position as tpos
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
-                            label=mkt_label, bench=bench, code=code, mode=mode)
+                            label=mkt_label, bench=bench, code=code, mode=mode,
+                            cost=cost)
             if a.get("ok"):
-                return "%s %d成\n%s" % (a["action_cn"], round(a["sell_pct"] * 10),
-                                        a.get("t_plan", {}).get("line", "") or
-                                        "；".join(a.get("reasons") or [])[:24])
+                pct = float(a.get("sell_pct") or 0)
+                leg = ("卖%d成" % round(pct * 10)) if pct > 0 else "不动"
+                return "%s %s\n%s" % (a["action_cn"], leg,
+                                      a.get("t_plan", {}).get("line", "") or
+                                      "；".join(a.get("reasons") or [])[:24])
         except Exception:  # noqa: BLE001
             pass
         return "—"
@@ -75,21 +80,24 @@ class _TradeRefreshThread(QThread):
                 mkt_label = _me.state3(bench).get("label") or "中线"
             except Exception:  # noqa: BLE001
                 mkt_label = "中线"
-            rows_tt, rows_un = [], []
+            rows_tt, rows_un, rows_sw = [], [], []
             if self.mode in ("both", "tt"):
-                # 2026-12-19：做T页只列 模式=做T 的持仓；解套页只列 模式=解套（不割肉）的持仓
+                # 2026-12-19：做T/解套/波段页各自只列对应模式的持仓
                 rows_tt = tp.build_rows(True, store, only_mode="tt")
             if self.mode in ("both", "un"):
                 rows_un = tp.build_rows(False, store, only_mode="un")
+            if self.mode in ("both", "swing"):
+                rows_sw = tp.build_rows(True, store, only_mode="swing")
             adv_map = {}
-            for r in rows_tt + rows_un:
+            for r in rows_tt + rows_un + rows_sw:
                 code = str(r.get("code") or "")
                 if not code or code in adv_map or r.get("kind") == "account":
                     continue
                 full = tp.full_code(code)
                 snaps = ((store.get(full) or {}).get("snaps") or [])
                 adv_map[code] = self._adv_text(snaps, r, mkt_label, bench, code,
-                                               mode=str(r.get("mode") or "tt"))
+                                               mode=str(r.get("mode") or "tt"),
+                                               cost=float(r.get("cost") or 0))
             mkt_txt = ""
             try:
                 from market import market_support as ms
@@ -104,7 +112,7 @@ class _TradeRefreshThread(QThread):
             except Exception:  # noqa: BLE001
                 mkt_txt = ""
             self.done.emit({"store": store, "bench": bench, "mkt_label": mkt_label,
-                            "rows_tt": rows_tt, "rows_un": rows_un,
+                            "rows_tt": rows_tt, "rows_un": rows_un, "rows_swing": rows_sw,
                             "adv_map": adv_map, "mkt_txt": mkt_txt})
         except Exception as e:  # noqa: BLE001
             self.failed.emit("%s: %s" % (type(e).__name__, e))
@@ -119,6 +127,7 @@ class TradeWorkbenchTab(QWidget):
         self.store = None
         self.rows_tt = []
         self.rows_un = []
+        self.rows_swing = []
         self._loaded = False
         self._init_ui()
         # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：
@@ -196,10 +205,13 @@ class TradeWorkbenchTab(QWidget):
         self.tabs = QTabWidget()
         self.table_tt = self._make_table(HEAD_TT)
         self.table_un = self._make_table(HEAD_UN)
+        self.table_swing = self._make_table(HEAD_SWING)
         if self.mode in ("both", "tt"):
             self.tabs.addTab(self.table_tt, "做T")
         if self.mode in ("both", "un"):
             self.tabs.addTab(self.table_un, "解套")
+        if self.mode in ("both", "swing"):
+            self.tabs.addTab(self.table_swing, "波段")
         root.addWidget(self.tabs)
 
     def _make_table(self, head):
@@ -242,6 +254,9 @@ class TradeWorkbenchTab(QWidget):
             if self.mode in ("both", "un"):
                 self.rows_un = payload.get("rows_un") or []
                 self._fill(self.table_un, self.rows_un, HEAD_UN)
+            if self.mode in ("both", "swing"):
+                self.rows_swing = payload.get("rows_swing") or []
+                self._fill(self.table_swing, self.rows_swing, HEAD_SWING)
             txt = payload.get("mkt_txt")
             if txt:
                 self.market_label.setText(txt)
@@ -292,11 +307,14 @@ class TradeWorkbenchTab(QWidget):
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=getattr(self, "_mkt_label", "中线"),
                             bench=getattr(self, "_bench", []), code=code,
-                            mode=str(r.get("mode") or "tt"))
+                            mode=str(r.get("mode") or "tt"),
+                            cost=float(r.get("cost") or 0))
             if a.get("ok"):
-                txt = "%s %d成\n%s" % (a["action_cn"], round(a["sell_pct"] * 10),
-                                       a.get("t_plan", {}).get("line", "") or
-                                       "；".join(a.get("reasons") or [])[:24])
+                pct = float(a.get("sell_pct") or 0)
+                leg = ("卖%d成" % round(pct * 10)) if pct > 0 else "不动"
+                txt = "%s %s\n%s" % (a["action_cn"], leg,
+                                     a.get("t_plan", {}).get("line", "") or
+                                     "；".join(a.get("reasons") or [])[:24])
         except Exception:  # noqa: BLE001
             pass
         cache[code] = txt
@@ -350,7 +368,8 @@ class TradeWorkbenchTab(QWidget):
             return
         table = item.tableWidget()
         row = item.row()
-        rows = self.rows_tt if table is self.table_tt else self.rows_un
+        rows = (self.rows_tt if table is self.table_tt else
+                (self.rows_swing if table is getattr(self, "table_swing", None) else self.rows_un))
         if 0 <= row < len(rows) and rows[row].get("kind") == "account":
             self.show_account_history(rows[row]["label"], rows[row].get("codes") or [])
 

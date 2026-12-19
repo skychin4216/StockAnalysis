@@ -63,9 +63,14 @@ object PositionAdvice {
 
     // ───────────────────── 动态 T 仓位 + 分仓滚动（2026-12-19，镜像 PC t_position.dynamic_t_plan）─────────────────────
     // 做T：总仓位按大盘三态×个股走势动态给（强势+确定上涨可满仓滚动），拆成多批限价执行（分仓滚动）；
-    // 解套（不割肉）：滚动做T降成本为主，总T仓位封顶 40%，跌稳前不净加仓，跌稳最多净加 10% 持仓。
-    const val UN_T_RATIO_CAP = 0.40
-    const val UN_ADD_CAP_PCT = 0.10
+    // 三种逐票模式（2026-12-19 用户口径，镜像 PC t_position.py）：
+    // tt 做T：保持仓位动态分仓滚动，大盘转弱减底仓（可留一手）；
+    // un 解套：滚动T降成本封顶半仓 + 跌稳才正金字塔小加（≤20%，10/6/4 递减）→ 回本价清仓离场；
+    // swing 波段：趋势未走完一直持有；走平前兆/滞涨/大盘弱→先减半，跌破MA20/下行→清仓。
+    const val UN_T_RATIO_CAP = 0.50
+    const val UN_ADD_CAP_PCT = 0.20
+    const val SWING_T_RATIO_CAP = 0.25
+    val UN_ADD_PLAN = listOf(0.10 to 0.0, 0.06 to -5.0, 0.04 to -10.0)
 
     data class TPlan(
         val mode: String,
@@ -74,7 +79,9 @@ object PositionAdvice {
         val trancheRatio: Double,
         val addCapPct: Double,
         val why: String,
-        val line: String
+        val line: String,
+        val addPlan: List<Pair<Double, Double>> = emptyList(),
+        val exitOnCost: Boolean = false
     )
 
     fun fmtPct(x: Double): String {
@@ -86,9 +93,21 @@ object PositionAdvice {
     fun dynamicTPlan(
         mode: String = "tt", trend: String = "震荡", stage: String = "走平",
         pos: Double = 0.5, fromHigh: Double? = null, idxLabel: String = "中线",
-        bottoming: Boolean = false
+        bottoming: Boolean = false, px: Double = 0.0
     ): TPlan {
-        val md = if (mode.trim().lowercase() == "un") "un" else "tt"
+        val rawMode = mode.trim().lowercase()
+        val md = if (rawMode == "un" || rawMode == "swing") rawMode else "tt"
+        // 波段：怕 T 飞 → 只在「强势+上升加速/走平」给轻仓 T（≤25%，2批），其余不给 T
+        if (md == "swing") {
+            val tOk = trend == "上升" && idxLabel == "强势" && (stage == "上涨加速" || stage == "走平")
+            val ratio = if (tOk) SWING_T_RATIO_CAP else 0.0
+            val n = if (tOk) 2 else 0
+            val tr = if (n > 0) ratio / n else 0.0
+            val why = if (tOk) "波段·强势上升（轻仓T防T飞）" else "波段·不做T（趋势未确认/走弱）"
+            val line = if (tOk) "$why 总${fmtPct(ratio)}% 分${n}批滚动（每批${fmtPct(tr)}%）" else why
+            return TPlan("swing", Math.round(ratio * 1000.0) / 1000.0, n,
+                Math.round(tr * 1000.0) / 1000.0, 0.0, why, line)
+        }
         var base: Double
         var why: String
         when {
@@ -138,20 +157,35 @@ object PositionAdvice {
             else -> { ratio = 0.25; n = 2 }
         }
         var addCap = 0.0
+        val addPlan = ArrayList<Pair<Double, Double>>()
+        var exitOnCost = false
         if (md == "un") {
             ratio = minOf(ratio, UN_T_RATIO_CAP)
-            n = if (ratio <= 0.25) 2 else 3
-            addCap = if (bottoming) UN_ADD_CAP_PCT else 0.0
-            why = "解套·不割肉 滚动做T"
+            n = if (ratio >= 0.40) 3 else 2
+            why = "解套·滚动T降成本"
+            exitOnCost = true
+            val canAdd = bottoming && trend != "下跌" &&
+                stage != "下行" && stage != "破位" && stage != "未知"
+            if (canAdd) {
+                addCap = UN_ADD_CAP_PCT
+                if (px > 0) {
+                    for ((frac, off) in UN_ADD_PLAN) {
+                        val lvl = Math.round(px * (1 + off / 100.0) * 1000.0) / 1000.0
+                        addPlan.add(frac to lvl)
+                    }
+                }
+            }
         }
         val tr = ratio / n
         val r3 = Math.round(ratio * 1000.0) / 1000.0
         val tr3 = Math.round(tr * 1000.0) / 1000.0
         var line = "${why} 总${fmtPct(ratio)}% 分${n}批滚动（每批${fmtPct(tr)}%）"
-        line += if (md == "un") {
-            if (addCap > 0) "｜跌稳可小加≤${fmtPct(addCap)}%" else "｜不净加仓"
-        } else ""
-        return TPlan(md, r3, n, tr3, addCap, why, line)
+        if (md == "un") {
+            line += if (addPlan.isNotEmpty()) "｜正金字塔加仓≤20%（10%/6%/4% 跌稳才加）"
+                    else "｜趋势未稳不加仓"
+            line += "｜回本清仓"
+        }
+        return TPlan(md, r3, n, tr3, addCap, why, line, addPlan, exitOnCost)
     }
 
     /** 跌不动信号（解套允许小批净加仓的前提）：MA20 不下行 + 站回 MA5 + 距 20 日低≤12%。 */
@@ -170,7 +204,7 @@ object PositionAdvice {
         mode: String = "tt"
     ): TPlan {
         val cl = bars.sortedBy { it.date }.map { it.close }.filter { it > 0 }
-        if (cl.size < 25) return dynamicTPlan(mode, "未知", "未知", 0.5, null, idxLabel, false)
+        if (cl.size < 25) return dynamicTPlan(mode, "未知", "未知", 0.5, null, idxLabel, false, 0.0)
         val px = if (price > 0) price else cl.last()
         val ma20 = cl.takeLast(20).average()
         val ma20p = cl.dropLast(5).takeLast(20).average()
@@ -187,7 +221,7 @@ object PositionAdvice {
             down && (ma60 <= 0 || px < ma60) -> "下跌"
             else -> "震荡"
         }
-        return dynamicTPlan(mode, trend, st.name, pos, fromHigh, idxLabel, bottomingOk(cl, px))
+        return dynamicTPlan(mode, trend, st.name, pos, fromHigh, idxLabel, bottomingOk(cl, px), px)
     }
 
     // ───────────────────── ① 板块基准指数 ─────────────────────
@@ -275,7 +309,8 @@ object PositionAdvice {
         price: Double = 0.0,
         label: String = "中线",
         code: String = "",
-        mode: String = "tt"
+        mode: String = "tt",
+        cost: Double = 0.0
     ): Adv {
         // DAO getByCode 返回 date DESC，必须按升序使用（同 boardState3 / UnwindWorkbenchFragment）
         val bars = bars.sortedBy { it.date }
@@ -312,6 +347,64 @@ object PositionAdvice {
         }
         val broken = ma60 > 0 && px < ma60 * BREAK_MA60
         val deep = pos <= 0.25 && chg20 <= -20.0
+
+        val rawMode = mode.trim().lowercase()
+        val md = if (rawMode == "un" || rawMode == "swing") rawMode else "tt"
+        val bottom = bottomingOk(cl, px)
+        val plan = dynamicTPlan(md, trend, st.name, pos, fromHigh, label, bottom, px)
+
+        // ── 波段（swing）：趋势没走完一直拿；走平前兆/高位滞涨/大盘弱→先减半；跌破MA20/下行→清仓 ──
+        if (md == "swing") {
+            val rs = ArrayList<String>()
+            val broke20 = px < ma20 && st.slope < 0
+            val act: String
+            val p: Double
+            val cn: String
+            when {
+                trend == "下跌" || st.name == "下行" || st.name == "破位" || broke20 -> {
+                    act = "SELL_ALL"; p = 1.0; cn = "波段清仓"
+                    rs.add("波段走完（跌破MA20/MA20下行）→ 一次性清仓落袋")
+                }
+                idxWeak && trend != "上升" -> {
+                    act = "SELL_MORE"; p = 0.7; cn = "大盘转弱减仓"
+                    rs.add("大盘有下跌预期＋波段转弱：先减7成，余仓破MA20清")
+                }
+                st.name == "走平前兆" || idxWeak || (high && chg5 <= 0) -> {
+                    act = "SELL_HALF"; p = 0.5; cn = "见顶先减半"
+                    rs.add("趋势走平前兆/高位滞涨/大盘弱 → 先减半，余仓跌破MA20清")
+                }
+                trend == "上升" -> {
+                    act = "HOLD_SWING"; p = 0.0; cn = "波段持有"
+                    rs.add("波段未走完（上升趋势/MA20上方）→ 继续持有，不轻易T飞")
+                }
+                else -> {
+                    act = "HOLD_SWING"; p = 0.0; cn = "波段持有"
+                    rs.add("震荡未破位：持有观察，走平/滞涨再减半")
+                }
+            }
+            val leg = when {
+                p >= 0.999 -> "清仓"
+                p > 0 -> "卖${Math.round(p * 10)}成/留${Math.round((1.0 - p) * 10)}成"
+                else -> "持有不动"
+            }
+            val ln = "⚖ 波段：%s %s ← %s".format(cn, leg, rs.joinToString("；"))
+            return Adv(true, act, p, ln, rs, st.name, idxName, label, vr, pos, trend, "swing", plan)
+        }
+        // ── 解套（un）：回本价→清理清仓；未回本→滚动T降成本 + 跌稳正金字塔小加（≤20%） ──
+        if (md == "un") {
+            val rs = ArrayList<String>()
+            if (cost > 0 && px >= cost) {
+                rs.add("现价%.2f≥成本%.2f 已回本 → 清仓清理（把本收回来）".format(px, cost))
+                val ln = "⚖ 解套：回本清理 清仓 ← %s".format(rs.joinToString("；"))
+                return Adv(true, "CLEAR", 1.0, ln, rs, st.name, idxName, label, vr, pos, trend, "un", plan)
+            }
+            val p = plan.ratio
+            val back = if (cost > 0) "；距回本 +%.1f%%（成本%.2f）".format((cost / px - 1) * 100, cost) else ""
+            rs.add("大盘${label}" + (if (idxWeak) "（转弱预期：只滚动T不加仓）" else ""))
+            val ln = "⚖ 解套：解套滚动T 卖%s/留%s ← %s%s；%s".format(
+                trCn(p), trCn(1.0 - p), plan.line, back, rs.joinToString("；"))
+            return Adv(true, "T", p, ln, rs, st.name, idxName, label, vr, pos, trend, "un", plan)
+        }
 
         var action = "T"
         var pct = P_T
@@ -392,25 +485,16 @@ object PositionAdvice {
             "SELL_MORE" -> "大胆多卖"; "SELL_ALL" -> "清仓"; "BUY_BACK" -> "低吸回补"
             else -> action
         }
-        val md = if (mode.trim().lowercase() == "un") "un" else "tt"
-        // 2026-12-19 动态分仓滚动：总T仓位随大盘三态+个股趋势动态给，分多批执行
-        val plan = dynamicTPlan(md, trend, st.name, pos, fromHigh, label, bottomingOk(cl, px))
         val line: String
         when {
-            md == "un" -> {
-                // 解套=不割肉：不走清仓/大减仓建议，一律滚动做T（总T仓位封顶 4 成）
-                if (action == "BUY_BACK") actCn = "低吸回补（解套）"
-                else { action = "T"; actCn = "解套滚动T" }
-                pct = plan.ratio
-                line = "⚖ 仓位建议：%s 卖%s/留%s ← 解套·不割肉；%s；%s".format(
-                    actCn, trCn(pct), trCn(1.0 - pct), plan.line, reasons.joinToString("；"))
-            }
             action == "T" || action == "BUY_BACK" -> {
+                if (idxWeak) reasons.add("大盘有下跌预期：适当减仓，最多只留一手（底仓可降到1手）")
                 pct = plan.ratio
                 line = "⚖ 仓位建议：%s 卖%s/留%s ← %s；%s".format(
                     actCn, trCn(pct), trCn(1.0 - pct), plan.line, reasons.joinToString("；"))
             }
             else -> {
+                if (idxWeak && action == "HOLD") reasons.add("大盘有下跌预期：适当减仓，最多只留一手")
                 val keep0 = (1.0 - pct).coerceIn(0.0, 1.0)
                 val posS = if (pct >= 0.999) "卖满10成（清仓）"
                 else "卖%d成/留%d成".format(Math.round(pct * 10), Math.round(keep0 * 10))

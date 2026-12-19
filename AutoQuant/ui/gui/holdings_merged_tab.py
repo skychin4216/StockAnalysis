@@ -2,7 +2,7 @@
 """合并持仓页（PyQt 镜像 APK HoldingsMergedFragment）。
 
 APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
-  （2026-12-17 定稿：账户 / 做T / 解套 / 通知 四个子 Tab；账户管理页已删除，
+  （2026-12-19：账户 / 做T / 波段 / 解套 / 通知 / 做T巡诊 六个子 Tab；账户管理页已删除，
    增删改并入「账户」工具条/对话框；买卖评估入口在「账户」工具条）。
 
 本页把 PyQt 既有的 做T/解套工作台 + 账户概览 + 通知面板 收敛为一个 QTabWidget：
@@ -116,13 +116,13 @@ class PositionEditDialog(QDialog):
         self.ck_core = QCheckBox("锁定（不做T / 不自动买卖 / 不参与削仓）")
         self.ck_core.setToolTip("勾选后程序完全不碰这只票；只保留人工操作")
         self.ck_core.setChecked(bool(item.get("locked") or item.get("core")))
-        # 2026-12-19 用户口径：持仓管理里逐票选择「做T / 解套」——解套=不割肉（滚动做T为主，
-        # 不重仓加），做T=按大盘+个股走势动态分仓滚动；不再有独立不割肉配置/固定仓位档位。
+        # 2026-12-19 用户口径：持仓管理里逐票选 做T / 解套 / 波段：
+        #  做T=维持仓位动态分仓滚动（大盘转弱减底仓可留一手）；解套=滚动T+正金字塔小加→回本清仓；
+        #  波段=趋势未走完持有，走缓见顶一次性清仓/分半减。
         self.cb_mode = QComboBox()
-        for label, val in (("做T（动态分仓滚动）", "tt"), ("解套（不割肉·滚动做T）", "un")):
+        for label, val in _mode_items():
             self.cb_mode.addItem(label, val)
-        _legacy_un = (not item.get("mode")) and bool(item.get("no_cut"))
-        _cur_mode = "un" if (str(item.get("mode") or "").lower() == "un" or _legacy_un) else "tt"
+        _cur_mode = _norm_mode(item)
         _mi = self.cb_mode.findData(_cur_mode)
         self.cb_mode.setCurrentIndex(_mi if _mi >= 0 else 0)
         form.addRow("代码", self.ed_code)
@@ -166,8 +166,21 @@ class PositionEditDialog(QDialog):
                 "core": self.ck_core.isChecked()}
 
 
+def _mode_items():
+    return [("做T（动态分仓滚动）", "tt"),
+            ("解套（滚动T+小批加仓·回本清理）", "un"),
+            ("波段（趋势持有·见顶分批清仓）", "swing")]
+
+
+def _norm_mode(item):
+    m = str((item or {}).get("mode") or "").strip().lower()
+    if m in ("tt", "un", "swing"):
+        return m
+    return "un" if (item or {}).get("no_cut") else "tt"
+
+
 def _mode_label(v):
-    return "解套（不割肉·滚动T）" if str(v or "") == "un" else "做T（动态分仓滚动）"
+    return dict(_mode_items()).get(str(v or "tt"), "做T（动态分仓滚动）")
 
 
 class AccountOverviewTab(QWidget):
@@ -259,7 +272,7 @@ class AccountOverviewTab(QWidget):
         top.addWidget(self.btn_lock)
         self.btn_mode = QPushButton("操作方式")
         self.btn_mode.setFixedWidth(90)
-        self.btn_mode.setToolTip("设置选中持仓的操作方式：做T（动态分仓滚动）/ 解套（不割肉·滚动T）")
+        self.btn_mode.setToolTip("设置选中持仓的操作方式：做T / 解套 / 波段")
         self.btn_mode.clicked.connect(self._set_mode)
         top.addWidget(self.btn_mode)
         # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：默认开，30s 一轮（仅本页可见时）。
@@ -362,23 +375,22 @@ class AccountOverviewTab(QWidget):
 
     @staticmethod
     def _mode_items():
-        return [("做T（动态分仓滚动）", "tt"), ("解套（不割肉·滚动T）", "un")]
+        return _mode_items()
 
     def _set_mode(self):
-        """快捷设置选中持仓的操作方式：做T（动态分仓滚动）/ 解套（不割肉·滚动T）。"""
+        """快捷设置选中持仓的操作方式：做T / 解套 / 波段。"""
         from PyQt5.QtWidgets import QInputDialog
         code = self._selected_code()
         if not code:
             QMessageBox.information(self, "先选一只", "请先在表里点一只股票行")
             return
-        items = [x[0] for x in self._mode_items()]
-        vals = [x[1] for x in self._mode_items()]
+        vals = [x[1] for x in _mode_items()]
+        items = [x[0] for x in _mode_items()]
         cur = "tt"
         try:
             for h in tp.load_holdings():
                 if str(h.get("code") or "")[-6:] == code[-6:]:
-                    cur = ("un" if (str(h.get("mode") or "").lower() == "un"
-                                    or (not h.get("mode") and h.get("no_cut"))) else "tt")
+                    cur = _norm_mode(h)
                     break
         except Exception:  # noqa: BLE001
             pass
@@ -478,8 +490,11 @@ class AccountOverviewTab(QWidget):
         amp = self._f(r.get("amp"))
         locked = code[-6:] in self._locked
         note = str(r.get("note") or "")
-        if str(r.get("mode") or "tt") == "un":
-            note = "解套·不割肉滚动T · " + note
+        _m = _norm_mode(r)
+        if _m == "un":
+            note = "解套（滚动T+小批加仓→回本清仓） · " + note
+        elif _m == "swing":
+            note = "波段（趋势持有·见顶分批清） · " + note
         cells = [
             ("  %s(%s)" % (name, code[-6:]) if locked else
              ("  %s(%s)" % (name, code[-6:]) if name else "  (%s)" % code[-6:])),
@@ -638,8 +653,8 @@ class AccountOverviewTab(QWidget):
             rec["sector"] = v["sector"]
         if v.get("note"):
             rec["note"] = v["note"]
-        # 2026-12-19 用户口径：逐票操作方式 做T/解套（解套=不割肉·滚动做T）；旧 t_ratio/no_cut/add_cap_pct 清理
-        rec["mode"] = ("un" if str(v.get("mode") or "") == "un" else "tt")
+        # 2026-12-19 用户口径：逐票操作方式 做T/解套/波段；旧 t_ratio/no_cut/add_cap_pct 清理
+        rec["mode"] = _norm_mode(v)
         # 2026-11-14：锁定标记必须**双向**写（否则取消勾选后旧值还在）
         rec["locked"] = bool(v.get("locked") or v.get("core"))
         rec["core"] = bool(v.get("locked") or v.get("core"))
@@ -909,8 +924,10 @@ class HoldingsMergedTab(QTabWidget):
         # 构造时不做，等用户真正切到该页再加载（见 _on_tab_changed）。
         from ui.gui.trade_tab import TradeWorkbenchTab
         self.tt_tab = TradeWorkbenchTab(mode="tt", auto_refresh=False)
+        self.swing_tab = TradeWorkbenchTab(mode="swing", auto_refresh=False)
         self.un_tab = TradeWorkbenchTab(mode="un", auto_refresh=False)
         self.addTab(self.tt_tab, "做T")
+        self.addTab(self.swing_tab, "波段")
         self.addTab(self.un_tab, "解套")
 
         # 通知（2026-12-17：从工作台移入持仓页，第4个子Tab）

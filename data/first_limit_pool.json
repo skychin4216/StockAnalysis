@@ -1,0 +1,31 @@
+{
+ "asof": "2026-12-17",
+ "total": 5,
+ "down_pruned": 4,
+ "keep_days": 5,
+ "db": "first_limit_pool.db",
+ "pullback": {
+  "asof": "2026-12-17",
+  "days": 5,
+  "rows": [
+   {
+    "code": "sz002881",
+    "name": "美格智能",
+    "last_limit_date": "2026-12-17",
+    "limit_close": 43.05,
+    "close": 40.78,
+    "pullback_pct": -5.27
+   },
+   {
+    "code": "sh601127",
+    "name": "赛力斯",
+    "last_limit_date": "2026-12-15",
+    "limit_close": 45.38,
+    "close": 43.1,
+    "pullback_pct": -5.02
+   }
+  ],
+  "n": 2,
+  "source": "sqlite"
+ }
+}

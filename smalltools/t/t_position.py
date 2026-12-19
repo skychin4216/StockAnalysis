@@ -216,29 +216,48 @@ def vol_ratio(snaps):
     return (vs[-1] / base) if base > 0 else 0.0
 
 
-# ── 动态做T仓位 + 分仓滚动（2026-12-19 用户口径）──
-# 做T：总仓位按「大盘行情 × 个股走势」动态给（强势+确定上涨可满仓滚动），但拆成多批限价执行
-#      （分仓滚动，不一次性全卖/全买）；解套（不割肉）：滚动做T降成本为主，总T仓位封顶 4 成，
-#      跌稳前不净加仓，跌稳最多净加 10% 持仓（尽量滚动做T实现）。
-UN_T_RATIO_CAP = 0.40
-UN_ADD_CAP_PCT = 0.10
+# ── 三种逐票操作模式（2026-12-19 用户口径 + 网上公开算法整理）──
+# tt    做T  ：保持仓位滚动做T（动态分仓）；大盘走弱预期→减底仓（可减到只留一手）；T 完总仓位≈不变
+# un    解套  ：滚动T降成本 + 跌稳才正金字塔小批加仓（≤20%，10/6/4 递减，最多3批）→ 回本价清仓离场
+# swing 波段  ：趋势未走完一直持有；走平前兆/高位滞涨/大盘弱→先减半，跌破MA20/MA20下行→清仓
+# 参考公开做法：网格/ATR 间距 + 最大层数上限、正金字塔（越跌买越少，避免马丁/倒金字塔爆仓）、
+#   波段移动止盈（走平/跌破均线/吊灯退出思路），个股/加仓资金均设硬上限；任何模式大盘转弱都减仓。
+UN_T_RATIO_CAP = 0.50          # 解套：滚动T总仓位封顶（半仓滚动，尽快降成本）
+UN_ADD_CAP_PCT = 0.20          # 解套：正金字塔加仓合计上限（≤持仓20%）
+UN_ADD_PLAN = ((0.10, 0.0), (0.06, -5.0), (0.04, -10.0))  # (占持仓比例, 距现价%)
+SWING_T_RATIO_CAP = 0.25       # 波段：强势上升才给轻仓T（怕T飞）
 
 
 def dynamic_t_plan(mode="tt", trend="震荡", stage="走平", pos=0.5, from_high=None,
-                   idx_label="中线", bottoming=False):
-    """动态 T 仓位 + 分仓批数（PC/APK 同口径，纯函数）。
+                   idx_label="中线", bottoming=False, px=0.0):
+    """动态 T 仓位 + 分仓批数 + 解套加仓计划（PC/APK 同口径，纯函数）。
 
     返回 {mode, ratio(本轮滚动T占持仓比例), tranche_n(分几批), tranche_ratio,
-          add_cap_pct(解套允许净加仓上限), why, line}
+          add_cap_pct(解套允许净加仓上限), add_plan([{pct,price}]), exit_on_cost, why, line}
     """
-    mode = "un" if str(mode or "").strip().lower() == "un" else "tt"
+    mode = str(mode or "tt").strip().lower()
+    mode = mode if mode in ("tt", "un", "swing") else "tt"
     trend = str(trend or "震荡")
     stage = str(stage or "走平")
     idx_label = str(idx_label or "中线")
     try:
         pos = float(pos)
+        px = float(px or 0)
     except (TypeError, ValueError):
-        pos = 0.5
+        pos, px = 0.5, 0.0
+
+    # 波段：怕 T 飞 → 只在「强势+上升加速/走平」给轻仓 T（≤25%，2批），其余不给 T
+    if mode == "swing":
+        if trend == "上升" and idx_label == "强势" and stage in ("上涨加速", "走平"):
+            ratio, n, why = SWING_T_RATIO_CAP, 2, "波段·强势上升（轻仓T防T飞）"
+        else:
+            ratio, n, why = 0.0, 0, "波段·不做T（趋势未确认/走弱）"
+        tr = ratio / n if n else 0.0
+        line = ("%s %s" % (why, ("总%g%% 分%d批滚动（每批%g%%）" % (
+            round(ratio * 100), n, round(tr * 100))) if ratio > 0 else "")) if ratio > 0 else why
+        return {"mode": "swing", "ratio": round(ratio, 3), "tranche_n": n,
+                "tranche_ratio": round(tr, 3), "add_cap_pct": 0.0, "add_plan": [],
+                "exit_on_cost": False, "why": why, "line": line}
 
     if trend == "上升":
         if stage in ("走平前兆", "下行", "破位"):
@@ -276,19 +295,32 @@ def dynamic_t_plan(mode="tt", trend="震荡", stage="走平", pos=0.5, from_high
     else:
         ratio, n = 0.25, 2
     add_cap = 0.0
+    add_plan = []
+    exit_on_cost = False
     if mode == "un":
+        # 解套：滚动T封顶半仓；跌稳/未破位才正金字塔小加（10%/6%/4% → 合计≤20%，
+        # 越跌买越少；趋势走坏/破位一律暂停加仓只滚动T）→ 回本价清仓
         ratio = min(ratio, UN_T_RATIO_CAP)
-        n = 2 if ratio <= 0.25 else 3
-        add_cap = UN_ADD_CAP_PCT if bottoming else 0.0
-        why = "解套·不割肉 滚动做T"
+        n = 3 if ratio >= 0.40 else 2
+        why = "解套·滚动T降成本"
+        exit_on_cost = True
+        if bottoming and trend not in ("下跌",) and stage not in ("下行", "破位", "未知"):
+            add_cap = UN_ADD_CAP_PCT
+            if px > 0:
+                add_plan = [{"pct": frac, "price": round(px * (1 + off / 100.0), 3)}
+                            for frac, off in UN_ADD_PLAN]
     tr = ratio / n
     line = "%s 总%g%% 分%d批滚动（每批%g%%）" % (
         why, round(ratio * 100), n, round(tr * 100))
     if mode == "un":
-        line += ("｜跌稳可小加≤%g%%" % round(add_cap * 100)) if add_cap > 0 else "｜不净加仓"
+        if add_plan:
+            line += "｜正金字塔加仓≤20%（10%/6%/4% 跌稳才加）"
+        else:
+            line += "｜趋势未稳不加仓"
+        line += "｜回本清仓"
     return {"mode": mode, "ratio": round(ratio, 3), "tranche_n": n,
-            "tranche_ratio": round(tr, 3), "add_cap_pct": add_cap,
-            "why": why, "line": line}
+            "tranche_ratio": round(tr, 3), "add_cap_pct": add_cap, "add_plan": add_plan,
+            "exit_on_cost": exit_on_cost, "why": why, "line": line}
 
 
 def bottoming_ok(snaps, px=None):
@@ -309,15 +341,16 @@ def bottoming_ok(snaps, px=None):
 
 
 def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, store=None,
-           idx_label=None, t_ratio=None, mode=None):
-    """给出今天的仓位建议。
+           idx_label=None, t_ratio=None, mode=None, cost=None):
+    """给出今天的仓位建议（三种逐票模式，2026-12-19）。
 
     snaps : 个股日 K（升序，最后一根=最新）
     price : 实时价（None 用最后一根收盘）
     label : 大盘三态 跌透/中线/强势
     bench : 大盘日 K（可选，用来算大盘近 5 日）
     mkt5  : 大盘近 5 日涨跌幅（可选，优先于 bench 现算）
-    mode  : "tt"=做T（默认）/ "un"=解套（不割肉，滚动做T≤4成）
+    mode  : "tt"=做T（默认）/ "un"=解套（滚动T+正金字塔小加→回本清仓）/ "swing"=波段（趋势持有·见顶分批清）
+    cost  : 持仓成本价（解套算「距回本%」/回本清仓用）
     t_ratio : 旧固定仓位参数（已废弃，仅为兼容旧调用保留，不再覆盖动态仓位）
     """
     t = trend_of(snaps)
@@ -360,6 +393,69 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
     idx_weak = weak_mkt
     above60 = bool(ma60 and px >= ma60 * BREAK_MA60)
     idx_name = (bs or {}).get("idx_name", "大盘")
+    _md = str(mode or "tt").strip().lower()
+    _md = _md if _md in ("tt", "un", "swing") else "tt"
+    _bottom = bottoming_ok(snaps, px)
+    _plan = dynamic_t_plan(mode=_md, trend=t["trend"], stage=sl_stage, pos=pos,
+                           from_high=t.get("from_high"), idx_label=label,
+                           bottoming=_bottom, px=px)
+    _trend = t["trend"]
+    _base = {"ok": True, "mode": _md, "t_plan": _plan, "label": label,
+             "mkt5": round(mkt5, 2) if mkt5 is not None else None,
+             "weak_mkt": weak_mkt, "price": px, "slope_stage": sl_stage,
+             "slope": sl_info.get("slope"), "slope_prev": sl_info.get("slope_prev"),
+             "vol_ratio": round(vr, 2), "idx_code": (bs or {}).get("idx"),
+             "idx_name": idx_name, "idx_label": label, **t}
+
+    # ── 波段（swing）：趋势没走完一直拿；走平前兆/高位滞涨/大盘弱→先减半；跌破MA20/下行→清仓 ──
+    if _md == "swing":
+        _rs = []
+        _broke20 = bool(t.get("ma20") and px < t["ma20"] and (t.get("ma20_slope") or 0) < 0)
+        if _trend == "下跌" or sl_stage in ("下行", "破位") or _broke20:
+            _act, _pct, _cn = "SELL_ALL", 1.0, "波段清仓"
+            _rs.append("波段走完（跌破MA20/MA20下行）→ 一次性清仓落袋")
+        elif weak_mkt and _trend != "上升":
+            _act, _pct, _cn = "SELL_MORE", 0.7, "大盘转弱减仓"
+            _rs.append("大盘有下跌预期＋波段转弱：先减7成，余仓破MA20清")
+        elif sl_stage == "走平前兆" or weak_mkt or (high and chg5 <= 0):
+            _act, _pct, _cn = "SELL_HALF", 0.5, "见顶先减半"
+            _rs.append("趋势走平前兆/高位滞涨/大盘弱 → 先减半，余仓跌破MA20清")
+        elif _trend == "上升":
+            _act, _pct, _cn = "HOLD_SWING", 0.0, "波段持有"
+            _rs.append("波段未走完（上升趋势/MA20上方）→ 继续持有，不轻易T飞")
+        else:
+            _act, _pct, _cn = "HOLD_SWING", 0.0, "波段持有"
+            _rs.append("震荡未破位：持有观察，走平/滞涨再减半")
+        _keep = round(1.0 - _pct, 2)
+        _leg = "清仓" if _pct >= 0.999 else (
+            "卖%d成/留%d成" % (round(_pct * 10), round(_keep * 10)) if _pct > 0 else "持有不动")
+        _line = "⚖ 波段：%s %s ← %s" % (_cn, _leg, "；".join(_rs))
+        return dict(_base, action=_act, sell_pct=round(_pct, 2), keep_pct=_keep,
+                    action_cn=_cn, reasons=_rs, line=_line)
+
+    # ── 解套（un）：回本价→清理清仓；未回本→滚动T降成本 + 跌稳正金字塔小加（≤20%） ──
+    if _md == "un":
+        _rs = []
+        try:
+            _cost = float(cost or 0)
+        except (TypeError, ValueError):
+            _cost = 0.0
+        if _cost > 0 and px >= _cost:
+            _act, _pct, _cn = "CLEAR", 1.0, "回本清理"
+            _rs.append("现价%.2f≥成本%.2f 已回本 → 清仓清理（把本收回来）" % (px, _cost))
+            _line = "⚖ 解套：%s 清仓 ← %s" % (_cn, "；".join(_rs))
+            _plan = dict(_plan, line="回本≥%.2f → 清仓离场" % _cost)
+            return dict(_base, t_plan=_plan, action=_act, sell_pct=1.0, keep_pct=0.0,
+                        action_cn=_cn, reasons=_rs, line=_line)
+        _pct = float(_plan["ratio"])
+        _keep = round(1.0 - _pct, 2)
+        _rs.append("大盘%s%s" % (label, "（转弱预期：只滚动T不加仓）" if weak_mkt else ""))
+        _back = ("距回本 +%.1f%%（成本%.2f）" % ((_cost / px - 1) * 100, _cost)) if _cost > 0 else ""
+        _line = "⚖ 解套：解套滚动T 卖%s/留%s ← %s%s；%s" % (
+            _tratio_cn(_pct), _tratio_cn(_keep), _plan["line"],
+            ("；" + _back) if _back else "", "；".join(_rs))
+        return dict(_base, action="T", sell_pct=round(_pct, 2), keep_pct=_keep,
+                    action_cn="解套滚动T", reasons=_rs, line=_line)
     if above60 and idx_weak and vr >= HEAVY_VOL and pos >= 0.6:
         action, pct = "SELL_MORE", P_DANGER
         reasons.append("仍在MA60上方+%s指数走弱+放量滞涨(量比%.1f)：§64 最危险格，只留1成" % (idx_name, vr))
@@ -423,42 +519,20 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
     act_cn = {"HOLD": "拿住（卖2成）", "T": "常规做T", "SELL": "减仓",
               "SELL_MORE": "大胆多卖", "SELL_ALL": "清仓（反弹即卖）",
               "BUY_BACK": "低吸回补"}.get(action, action)
-    _mode = "un" if str(mode or "").strip().lower() == "un" else "tt"
-    # 2026-12-19 动态分仓滚动：总T仓位随大盘三态+个股趋势动态给，分多批执行（替代旧固定 t_ratio）
-    t_plan = dynamic_t_plan(mode=_mode, trend=t["trend"], stage=sl_stage, pos=pos,
-                            from_high=t.get("from_high"), idx_label=label,
-                            bottoming=bottoming_ok(snaps, px))
-    if _mode == "un":
-        # 解套 = 不割肉：不走清仓/大减仓建议，一律滚动做T（总T仓位封顶 4 成）
-        if action == "BUY_BACK":
-            act_cn = "低吸回补（解套）"
-        else:
-            action = "T"
-            act_cn = "解套滚动T"
-        pct = float(t_plan["ratio"])
+    # 做T（tt）：维持仓位滚动做T；大盘转弱/破位时按风控档适当减底仓（可减到只留一手）
+    pos_s = "卖满10成（清仓）" if pct >= 0.999 else (
+        "卖%d成/留%d成" % (round(pct * 10), round(keep * 10)))
+    if weak_mkt and action in ("HOLD", "T", "BUY_BACK"):
+        reasons.append("大盘有下跌预期：适当减仓，最多只留一手（底仓可降到1手）")
+    line = "⚖ 仓位建议：%s  %s ← %s" % (act_cn, pos_s, "；".join(reasons))
+    if action in ("T", "BUY_BACK"):
+        pct = float(_plan["ratio"])
         keep = round(1.0 - pct, 2)
-        line = ("⚖ 仓位建议：%s 卖%s/留%s ← 解套·不割肉；%s；%s"
-                % (act_cn, _tratio_cn(pct), _tratio_cn(keep), t_plan["line"],
+        line = ("⚖ 仓位建议：%s 卖%s/留%s ← %s；%s"
+                % (act_cn, _tratio_cn(pct), _tratio_cn(keep), _plan["line"],
                    "；".join(reasons)))
-    else:
-        pos_s = "卖满10成（清仓）" if pct >= 0.999 else (
-            "卖%d成/留%d成" % (round(pct * 10), round(keep * 10)))
-        line = "⚖ 仓位建议：%s  %s ← %s" % (act_cn, pos_s, "；".join(reasons))
-        if action in ("T", "BUY_BACK"):
-            pct = float(t_plan["ratio"])
-            keep = round(1.0 - pct, 2)
-            line = ("⚖ 仓位建议：%s 卖%s/留%s ← %s；%s"
-                    % (act_cn, _tratio_cn(pct), _tratio_cn(keep), t_plan["line"],
-                       "；".join(reasons)))
-    return {"ok": True, "action": action, "sell_pct": round(pct, 2), "keep_pct": keep,
-            "mode": _mode, "t_plan": t_plan,
-            "action_cn": act_cn, "reasons": reasons, "line": line,
-            "label": label, "mkt5": round(mkt5, 2) if mkt5 is not None else None,
-            "weak_mkt": weak_mkt, "price": px,
-            "slope_stage": sl_stage, "slope": sl_info.get("slope"),
-            "slope_prev": sl_info.get("slope_prev"), "vol_ratio": round(vr, 2),
-            "idx_code": (bs or {}).get("idx"), "idx_name": idx_name,
-            "idx_label": label, **t}
+    return dict(_base, t_plan=_plan, action=action, sell_pct=round(pct, 2), keep_pct=keep,
+                action_cn=act_cn, reasons=reasons, line=line)
 
 
 def _tratio_cn(x):

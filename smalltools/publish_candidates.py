@@ -7617,17 +7617,16 @@ def _ensure_limit_pool_today():
                     return
             except Exception:  # noqa: BLE001
                 pass
-        _rows = _FL.scan()
-        _FL.append_pool(_rows)
-        _pb = _FL.build_pullback(10)
-        for path, obj in ((_FL.POOL_JSON, {"asof": _pb["asof"], "total": len(_rows), "pullback": _pb}),
-                          (_FL.APK_ASSET, _pb)):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                _json.dump(obj, f, ensure_ascii=False, indent=1)
+        # 2026-12-19：改为 SQLite 池（data/first_limit_pool.db）：最近5交易日首次涨停、
+        # 趋势向下直接剔除；回调窗口默认5日（5 vs 10 回测见 stats_archive）
+        _res = _FL.refresh(keep_days=5, days=5)
+        _pb = _res.get("pullback") or {}
         with open(stamp, "w", encoding="utf-8") as f:
-            _json.dump({"date": today, "n": len(_rows), "pullback": _pb["n"]}, f)
-        print("[涨停池] 扫描%d条，近10日回调%d只" % (len(_rows), _pb["n"]), flush=True)
+            _json.dump({"date": today, "n": _res.get("kept", 0),
+                        "pullback": _pb.get("n", 0)}, f)
+        print("[涨停池] 最近%d日首次涨停%d条→入池%d(趋势剔除%d)｜回调%d只(DB)"
+              % (_res.get("keep_days", 5), _res.get("scanned_first", 0),
+                 _res.get("kept", 0), _res.get("down_pruned", 0), _pb.get("n", 0)), flush=True)
         try:
             from screen import etf_sector_trend as _ET
             _et = _ET.build()

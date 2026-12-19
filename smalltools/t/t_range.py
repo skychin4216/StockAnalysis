@@ -610,10 +610,11 @@ def build_plan(code, lookback=20, market_shift=None):
             pass
         # 2026-11-14 §64：把 code 传进去 → advice 内部按**所属板块**选基准指数
         #（688→科创50 / 300,301→创业板 / 其余→上证），_label 仅作兜底
-        # 2026-12-19：逐票操作方式 做T(tt)/解套(un·不割肉) → 动态分仓滚动仓位
+        # 2026-12-19：逐票操作方式 做T(tt)/解套(un)/波段(swing) + 成本价（解套回本清仓）
         plan["pos_advice"] = TP.advice(snaps, price=plan.get("base"), label=_label,
                                        bench=_bench, code=code,
-                                       mode=holding_mode(code))
+                                       mode=holding_mode(code),
+                                       cost=holding_cost(code))
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）
         try:
             from screen import strategy_router as SR 
@@ -720,9 +721,10 @@ def holding_tratio(code):
 
 
 def holding_mode(code):
-    """逐票操作方式（2026-12-19 用户口径）：tt=做T（默认）/ un=解套（不割肉，滚动做T为主）。
+    """逐票操作方式（2026-12-19 用户口径）：tt=做T（默认）/ un=解套（滚动T+小加→回本清仓）
+    / swing=波段（趋势持有·见顶分批清）。
 
-    单一事实源 data/holdings.json 的 `mode` 字段；兼容旧 `no_cut=true` → 解套。
+    单一事实源 data/holdings.json 的 `mode` 字段；兼容旧 `no_cut=true` → un（解套）。
     """
     try:
         import json as _json
@@ -735,12 +737,30 @@ def holding_mode(code):
         for h in rows:
             if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
                 m = str(h.get("mode") or "").strip().lower()
-                if m in ("tt", "un"):
+                if m in ("tt", "un", "swing"):
                     return m
                 return "un" if h.get("no_cut") else "tt"
     except Exception:  # noqa: BLE001
         pass
     return "tt"
+
+
+def holding_cost(code):
+    """逐票持仓成本价（holdings.json 的 avg）；取不到返回 0.0（解套算回本价用）。"""
+    try:
+        import json as _json
+        paths = holdings_paths()
+        p = paths[0] if paths else None
+        if not p or not os.path.isfile(p):
+            return 0.0
+        with open(p, encoding="utf-8") as f:
+            rows = _json.load(f) or []
+        for h in rows:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                return float(h.get("avg") or 0.0)
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0
 
 
 def holdings_paths():

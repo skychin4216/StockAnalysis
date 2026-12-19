@@ -1,6 +1,6 @@
 {
- "asof": "2026-12-18",
- "days": 10,
+ "asof": "2026-12-17",
+ "days": 5,
  "rows": [
   {
    "code": "sz002881",
@@ -17,103 +17,8 @@
    "limit_close": 45.38,
    "close": 43.1,
    "pullback_pct": -5.02
-  },
-  {
-   "code": "sz000593",
-   "name": "德龙汇能",
-   "last_limit_date": "2026-12-15",
-   "limit_close": 20.53,
-   "close": 19.9,
-   "pullback_pct": -3.07
-  },
-  {
-   "code": "sh601633",
-   "name": "长城汽车",
-   "last_limit_date": "2026-12-14",
-   "limit_close": 12.78,
-   "close": 12.02,
-   "pullback_pct": -5.95
-  },
-  {
-   "code": "sh600467",
-   "name": "好当家",
-   "last_limit_date": "2026-12-11",
-   "limit_close": 3.82,
-   "close": 3.34,
-   "pullback_pct": -12.57
-  },
-  {
-   "code": "sh600127",
-   "name": "金健米业",
-   "last_limit_date": "2026-12-11",
-   "limit_close": 9.57,
-   "close": 8.96,
-   "pullback_pct": -6.37
-  },
-  {
-   "code": "sz002579",
-   "name": "中京电子",
-   "last_limit_date": "2026-12-10",
-   "limit_close": 16.82,
-   "close": 14.97,
-   "pullback_pct": -11.0
-  },
-  {
-   "code": "sz300859",
-   "name": "西域旅游",
-   "last_limit_date": "2026-12-10",
-   "limit_close": 24.53,
-   "close": 22.5,
-   "pullback_pct": -8.28
-  },
-  {
-   "code": "sh600198",
-   "name": "大唐电信",
-   "last_limit_date": "2026-12-09",
-   "limit_close": 8.26,
-   "close": 7.24,
-   "pullback_pct": -12.35
-  },
-  {
-   "code": "sh600460",
-   "name": "士兰微",
-   "last_limit_date": "2026-12-08",
-   "limit_close": 24.49,
-   "close": 23.4,
-   "pullback_pct": -4.45
-  },
-  {
-   "code": "sh600879",
-   "name": "航天电子",
-   "last_limit_date": "2026-12-08",
-   "limit_close": 12.19,
-   "close": 11.51,
-   "pullback_pct": -5.58
-  },
-  {
-   "code": "sz000017",
-   "name": "深中华A",
-   "last_limit_date": "2026-12-08",
-   "limit_close": 5.69,
-   "close": 5.47,
-   "pullback_pct": -3.87
-  },
-  {
-   "code": "sz002069",
-   "name": "獐子岛",
-   "last_limit_date": "2026-12-08",
-   "limit_close": 4.26,
-   "close": 3.83,
-   "pullback_pct": -10.09
-  },
-  {
-   "code": "sz002131",
-   "name": "利欧股份",
-   "last_limit_date": "2026-12-08",
-   "limit_close": 4.64,
-   "close": 4.01,
-   "pullback_pct": -13.58
   }
  ],
- "n": 14
+ "n": 2,
+ "source": "sqlite"
 }

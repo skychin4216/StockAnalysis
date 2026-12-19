@@ -282,7 +282,7 @@ object AutoTradeExecutor {
      * 生成**次日**计划（收盘复盘后跑）。
      * 数据源：本机做T计划区间 [TPlanCache]（PC 15:20 推来的「低吸/高抛」）+ 实仓。
      * 2026-12-19：逐票 做T/解套 模式 + 动态分仓滚动（[PositionAdvice.tPlanFor] 同 PC t_position）；
-     * 解套（不割肉）总 T 仓位封顶 4 成，买卖腿等量=净仓位不变（只滚动做T，不重仓加）。
+     * 解套总 T 仓位封顶 5 成（涨停/回本价由 autoRiskExit 触发清理）；波段仅强势上升轻仓T。
      * @return 计划条目数
      */
     suspend fun buildNextDay(ctx: Context, date: String = nextTradingDay()): Int =
@@ -1001,37 +1001,74 @@ object AutoTradeExecutor {
             //   两条纪律的自动清仓都只在「建仓不久」的窗口内生效（见 HoldDiscipline 注释），
             //   长期底仓（煤炭/化工做T降成本那类）不会被它砍掉。
             val dao = db.dailySnapshotDao()
-            val disc = HoldDiscipline.exitByBreakeven(
+            // 2026-12-19 用户口径：三种逐票模式走不同退出规则
+            //  tt 做T：原行为（纪律/止损/止盈）；大盘走弱在 T 计划+advice 里提示减底仓
+            //  un 解套：不砍亏损；现价≥成本（回本）→ 清理清仓（把本收回来）
+            //  swing 波段：不看 +3% 止盈/试仓纪律；按波段见顶信号先减半/清仓（-8% 硬止损兜底）
+            val mode = HoldMode.modeOf(ctx, pos.stockCode)
+            val disc = if (mode == "tt") HoldDiscipline.exitByBreakeven(
                 dao, pos.stockCode, pos.buyDate, pos.avgBuyPrice, q.price, pnl
-            ) ?: HoldDiscipline.exitByTrial(dao, pos.stockCode, pos.buyDate, pnl)
+            ) ?: HoldDiscipline.exitByTrial(dao, pos.stockCode, pos.buyDate, pnl) else null
             // 2026-11-29 §128：中长线/吃息票不再 -3% 一次清仓（与实测最优 -12% 冲突），
             // 改成减半并标记待修复加回；短线仍按原档清仓。
             val period = pos.periodType.orEmpty()
             val isLongHold = period.contains("Mid") || period.contains("Long") ||
                     period.contains("中长") || period.contains("长线")
             val isDividend = period.contains("Div") || period.contains("息")
-            val stopHit = pnl <= p.stopLossPct
-            var qty = when {
-                disc != null -> pos.quantity                     // 纪律退出 → 清仓
-                stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
-                stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
-                stopHit -> pos.quantity                          // 短线：清仓
-                pnl >= p.takeProfitPct -> ((pos.quantity / 2) / 100) * 100
-                else -> 0
+            val stopThr = if (mode == "swing") minOf(p.stopLossPct, -8.0) else p.stopLossPct
+            val stopHit = mode != "un" && pnl <= stopThr
+            var qty = 0
+            var reason = ""
+            if (mode == "un") {
+                if (pos.avgBuyPrice > 0 && q.price >= pos.avgBuyPrice) {
+                    qty = pos.quantity
+                    reason = "解套回本清理 现价%.2f≥成本%.2f".format(q.price, pos.avgBuyPrice)
+                    val tb = todayBuys(ctx)[bare] ?: 0
+                    qty = minOf(qty, maxOf(0, pos.quantity - tb))
+                }
+            } else if (mode == "swing") {
+                if (stopHit) {
+                    qty = ((pos.quantity / 2) / 100) * 100
+                    reason = "波段硬止损 盈亏%.2f%%".format(pnl)
+                } else {
+                    val snaps = runCatching {
+                        dao.getByCode(PositionSync.full(pos.stockCode), 120).sortedBy { it.date }
+                    }.getOrDefault(emptyList())
+                    val st = runCatching { PositionAdvice.boardState3(ctx, pos.stockCode) }.getOrNull()
+                    val adv = runCatching {
+                        PositionAdvice.advice(snaps, q.price, st?.label ?: "中线",
+                            pos.stockCode, HoldMode.SWING, pos.avgBuyPrice)
+                    }.getOrNull()
+                    if (adv != null && adv.ok && adv.sellPct > 0) {
+                        qty = if (adv.sellPct >= 0.999) pos.quantity
+                        else ((pos.quantity * adv.sellPct / 100.0).toInt() / 100) * 100
+                        reason = "波段${adv.action} ${adv.line.take(40)}"
+                    }
+                }
+            } else {
+                qty = when {
+                    disc != null -> pos.quantity                     // 纪律退出 → 清仓
+                    stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
+                    stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
+                    stopHit -> pos.quantity                          // 短线：清仓
+                    pnl >= p.takeProfitPct -> ((pos.quantity / 2) / 100) * 100
+                    else -> 0
+                }
+                reason = disc ?: "auto_risk 盈亏%.2f%% 触发%s".format(
+                    pnl, if (stopHit && isLongHold) "中长线减半(待修复加回)" else if (stopHit) "止损" else "止盈减半")
             }
             // 2026-11-29 §139：autoRiskExit 绕过 capSellQty，长线/吃息单独加留一手闸。
-            // 未到期只减不清：任何路径都不允许把长线持仓一次卖到 0。
-            if ((isLongHold || isDividend) && qty > 0) {
+            // 未到期只减不清：任何路径都不允许把长线持仓一次卖到 0（解套回本清理例外）。
+            if (mode != "un" && (isLongHold || isDividend) && qty > 0) {
                 if (pos.quantity <= 100) continue
                 qty = minOf(qty, pos.quantity - 100)
             }
             if (qty < 100) continue
-            val trimmed = stopHit && isLongHold
+            val trimmed = mode == "tt" && stopHit && isLongHold
             val order = TradeOrder(
                 code = PositionSync.full(pos.stockCode), side = "sell", qty = qty,
                 price = q.price, orderType = "limit",
-                reason = disc ?: "auto_risk 盈亏%.2f%% 触发%s".format(
-                    pnl, if (trimmed) "中长线减半(待修复加回)" else if (stopHit) "止损" else "止盈减半")
+                reason = reason.ifBlank { "auto_risk" }
             )
             val f = runCatching { gw.submit(listOf(order), "auto_risk") }.getOrNull()
                 ?.firstOrNull() ?: continue
@@ -1039,7 +1076,7 @@ object AutoTradeExecutor {
                 fills.add(f)
                 names[PositionSync.full(pos.stockCode)] = pos.stockName
                 // §112⑥ 真止损才计数；中长线减半不算止损（待修复加回）
-                if (stopHit && !trimmed) {
+                if (mode == "tt" && stopHit && !trimmed) {
                     val curCnt = (acted["_stopCount"] ?: "0").toIntOrNull() ?: 0
                     acted["_stopCount"] = (curCnt + 1).toString()
                 }

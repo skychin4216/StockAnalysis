@@ -167,14 +167,14 @@ def main():
         assert isinstance(radar, QTabWidget), type(radar)
         assert tabs_of(radar) == ["雷达top10", "抄底", "ETF", "高息", "因子"], tabs_of(radar)
         hd = child("持仓")
-        assert tabs_of(hd) == ["账户", "做T", "解套", "通知", "做T巡诊"], tabs_of(hd)
+        assert tabs_of(hd) == ["账户", "做T", "波段", "解套", "通知", "做T巡诊"], tabs_of(hd)
         my = child("我的")
         assert tabs_of(my) == ["设置", "竞价龙头巡诊", "股池埋伏巡诊", "Pipeline", "热点新闻"], tabs_of(my)
         rm = child("远程")
         assert tabs_of(rm) == ["消息消费", "守护"], tabs_of(rm)
         at = child("自动交易")
         assert tabs_of(at) == ["交易与运维", "实盘监控", "QMT"], tabs_of(at)
-        return "一级7 / 工作台5 / 股池5 / 雷达5 / 持仓5 / 我的5"
+        return "一级7 / 工作台5 / 股池5 / 雷达5 / 持仓6 / 我的5"
     check("01 导航结构对齐APK", t_structure)
 
     # ── 2. 工作台：选股（2026-12-18 单页：刷新/停止/清空日志 + 结果保留 + 巡诊）──
@@ -353,7 +353,7 @@ def main():
     # ── 10. 持仓四页 ──────────────────────────────────────────────
     def t_holdings():
         w = sm.leaf(["持仓"], pump_ms=200)
-        assert isinstance(w, QTabWidget) and tabs_of(w) == ["账户", "做T", "解套", "通知", "做T巡诊"], tabs_of(w)
+        assert isinstance(w, QTabWidget) and tabs_of(w) == ["账户", "做T", "波段", "解套", "通知", "做T巡诊"], tabs_of(w)
         pages["holdings"] = w
         # 账户
         w.setCurrentIndex(0); pump(900)
@@ -366,24 +366,28 @@ def main():
         assert any("操作方式" in t for t in btns) and not any("不割肉" in t for t in btns), btns
         assert not any(any(e in t for e in ("🔒", "✏", "📄", "💰")) for t in btns), btns
         acc_detail = "%s | 行%d" % (ov.lbl.text()[:38], ov.table.rowCount())
-        # 做T / 解套（懒加载）
+        # 做T / 波段 / 解套（懒加载）
         w.setCurrentIndex(1); pump(150)
         wait_until(lambda: w.tt_tab._loaded, 8000, 150)
         pump(200)
         tt_rows = max(len(w.tt_tab.rows_tt), w.tt_tab.table_tt.rowCount())
         w.setCurrentIndex(2); pump(150)
+        wait_until(lambda: w.swing_tab._loaded, 8000, 150)
+        pump(200)
+        sw_rows = max(len(w.swing_tab.rows_swing), w.swing_tab.table_swing.rowCount())
+        w.setCurrentIndex(3); pump(150)
         wait_until(lambda: w.un_tab._loaded, 8000, 150)
         pump(200)
         un_rows = max(len(w.un_tab.rows_un), w.un_tab.table_un.rowCount())
         # 做T巡诊（四大指数 + 逐票T盈亏 + 走势）
-        w.setCurrentIndex(4); pump(500)
-        tp = resolve(w.widget(4))
+        w.setCurrentIndex(5); pump(500)
+        tp = resolve(w.widget(5))
         assert hasattr(tp, "summary") and hasattr(tp, "trend"), type(tp)
         patrol_ok = wait_until(lambda: tp.summary.rowCount() > 0, 12000, 150)
         assert patrol_ok, "做T巡诊无票: " + tp.status.text()
         t_rows = tp.summary.rowCount()
         # 通知
-        w.setCurrentIndex(3); pump(350)
+        w.setCurrentIndex(4); pump(350)
         nt = w.notify_tab
         assert "共" in nt.status.text(), nt.status.text()
         # 账户工具条弹窗：账户管理 / 买卖评估（APK 已删独立 Tab → 对话框）
@@ -393,9 +397,9 @@ def main():
         w._show_eval_dialog(); pump(160)
         assert w._eval_dlg is not None, "买卖评估对话框未创建"
         w._eval_dlg.close(); pump(60)
-        return "账户[%s] | 做T行%d | 解套行%d | 巡诊%d只 | 通知[%s] | 管理/评估弹窗OK" % (
-            acc_detail, tt_rows, un_rows, t_rows, nt.status.text())
-    check("10 持仓·账户/做T/解套/通知", t_holdings)
+        return "账户[%s] | 做T行%d | 波段行%d | 解套行%d | 巡诊%d只 | 通知[%s] | 管理/评估弹窗OK" % (
+            acc_detail, tt_rows, sw_rows, un_rows, t_rows, nt.status.text())
+    check("10 持仓·账户/做T/波段/解套/通知", t_holdings)
 
     # ── 11. 自动交易：交易与运维 ──────────────────────────────────
     def t_trade_ops():

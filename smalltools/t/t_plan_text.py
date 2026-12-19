@@ -181,10 +181,11 @@ def _live_map(plans):
                     # 2026-12-19：逐票 做T/解套 模式 → 动态分仓滚动仓位
                     try:
                         _hm = TR.holding_mode(code)
+                        _hc = TR.holding_cost(code)
                     except Exception:
-                        _hm = "tt"
+                        _hm, _hc = "tt", 0.0
                     lv["adv"] = TP.advice(sn, price=px, label=label, bench=bench, code=code,
-                                          mode=_hm)
+                                          mode=_hm, cost=_hc)
                 except Exception:
                     pass
             out[code] = lv
