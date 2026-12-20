@@ -852,7 +852,7 @@ class EtfPureScreenNode(
                     val etfClear = mkt == "BEARISH" || (macdBar <= 0 && c < ma20)
                     val positionHint = if (macdBar <= 0 && c < ma20) "清仓（绿柱跌破MA20）"
                         else if (macdState == "red_to_green") "卖多留少（红转绿降仓）"
-                        else if (macdState == "green_to_red") "转红加仓" else ""
+                        else if (macdState == "green_to_red") "转红分批加回（优先回原仓，单次≤3成）" else ""
                     val posScore = if (condPos) {
                         when { dd <= lo + 0.08 -> 2.0; dd <= lo + 0.16 -> 1.5; else -> 1.0 }
                     } else 0.0

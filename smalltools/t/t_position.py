@@ -60,6 +60,98 @@ P_BREAK_VOL = 0.3         # 破位 + 放量（恐慌盘）→ 卖 3 成，当日
 HEAVY_VOL = 1.5           # 放量：当日量 / 前 5 日均量
 
 
+def _macd_of_snaps(snaps):
+    """日线 MACD(12,26,9) 末值/状态（无未来函数，用已收盘日K）。"""
+    closes = []
+    for s in snaps or []:
+        try:
+            c = float(s.get("close") or 0)
+        except (TypeError, ValueError):
+            c = 0.0
+        if c > 0:
+            closes.append(c)
+    if len(closes) < 35:
+        return {}
+    def _ema(xs, n):
+        k = 2.0 / (n + 1.0)
+        e = xs[0]
+        out = [e]
+        for x in xs[1:]:
+            e = x * k + e * (1.0 - k)
+            out.append(e)
+        return out
+    e12, e26 = _ema(closes, 12), _ema(closes, 26)
+    dif = [a - b for a, b in zip(e12, e26)]
+    dea = _ema(dif, 9)
+    hist = [2.0 * (a - b) for a, b in zip(dif, dea)]
+    cur, prev = hist[-1], hist[-2]
+    state = ("red_to_green" if (prev > 0 >= cur) else
+             ("green_to_red" if (prev <= 0 < cur) else
+              ("red" if cur > 0 else "green")))
+    return {"hist": round(cur, 4), "prev_hist": round(prev, 4), "state": state}
+
+
+def _kdj_of_snaps(snaps, n=9):
+    """日线 KDJ(9,3,3) 末值 → {k,d,j}。"""
+    rows = []
+    for s in snaps or []:
+        try:
+            c = float(s.get("close") or 0)
+            h = float(s.get("high") or 0)
+            l = float(s.get("low") or 0)
+        except (TypeError, ValueError):
+            continue
+        if c > 0 and h > 0 and l > 0:
+            rows.append((h, l, c))
+    if len(rows) < 10:
+        return {}
+    k = d = 50.0
+    for i in range(len(rows)):
+        seg = rows[max(0, i - n + 1):i + 1]
+        hi = max(x[0] for x in seg)
+        lo = min(x[1] for x in seg)
+        rsv = 50.0 if hi <= lo else (rows[i][2] - lo) / (hi - lo) * 100.0
+        k = 2.0 / 3.0 * k + 1.0 / 3.0 * rsv
+        d = 2.0 / 3.0 * d + 1.0 / 3.0 * k
+    return {"k": round(k, 1), "d": round(d, 1), "j": round(3.0 * k - 2.0 * d, 1)}
+
+
+def _kdj_low_bonus(kdj):
+    return bool(kdj and (float(kdj.get("j") or 50) <= 15.0 or float(kdj.get("k") or 50) <= 20.0))
+
+
+def _is_etf_code(code):
+    c6 = str(code or "")[-6:]
+    try:
+        from util.stock_filter import is_etf as _is_etf
+        return bool(_is_etf(c6))
+    except Exception:  # noqa: BLE001
+        return c6[:2] in ("51", "56", "58", "15", "16", "18")
+
+
+def _holding_period(code):
+    """读 holdings.json 的周期（短线/中线/长线；note 含中线/长线也算），缺省短线。"""
+    try:
+        import json as _json
+        p = os.path.join(ROOT, "data", "holdings.json")
+        if not os.path.isfile(p):
+            return "短线"
+        for h in _json.load(open(p, encoding="utf-8")) or []:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                pr = str(h.get("period") or "").strip()
+                if pr in ("短线", "中线", "长线"):
+                    return pr
+                note = str(h.get("note") or "")
+                if "中线" in note:
+                    return "中线"
+                if "长线" in note:
+                    return "长线"
+                return "短线"
+    except Exception:  # noqa: BLE001
+        pass
+    return "短线"
+
+
 def _ma(xs, n):
     if len(xs) < n or n <= 0:
         return None
@@ -360,7 +452,7 @@ def bottoming_ok(snaps, px=None):
 
 def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, store=None,
            idx_label=None, t_ratio=None, mode=None, cost=None,
-           now_hhmm=None, day_max_gain_pct=None):
+           now_hhmm=None, day_max_gain_pct=None, period=None):
     """给出今天的仓位建议（三种逐票模式，2026-12-19）。
 
     snaps : 个股日 K（升序，最后一根=最新）
@@ -421,12 +513,17 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
                            bottoming=_bottom, px=px, now_hhmm=now_hhmm,
                            day_max_gain_pct=day_max_gain_pct, regime=_regime)
     _trend = t["trend"]
+    _macd = _macd_of_snaps(snaps)
+    _kdj = _kdj_of_snaps(snaps)
+    _kdj_low = _kdj_low_bonus(_kdj)
+    _per = str(period or "").strip() or _holding_period(code)
     _base = {"ok": True, "mode": _md, "t_plan": _plan, "timing": _plan.get("timing"), "label": label,
              "mkt5": round(mkt5, 2) if mkt5 is not None else None,
              "weak_mkt": weak_mkt, "price": px, "slope_stage": sl_stage,
              "slope": sl_info.get("slope"), "slope_prev": sl_info.get("slope_prev"),
              "vol_ratio": round(vr, 2), "idx_code": (bs or {}).get("idx"),
-             "idx_name": idx_name, "idx_label": label, **t}
+             "idx_name": idx_name, "idx_label": label,
+             "macd": _macd, "kdj": _kdj, "kdj_low_bonus": _kdj_low, "period": _per, **t}
 
     # ── 波段（swing）：趋势没走完一直拿；走平前兆/高位滞涨/大盘弱→先减半；跌破MA20/下行→清仓 ──
     if _md == "swing":
@@ -488,6 +585,36 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
             ("；" + _back) if _back else "", "；".join(_rs))
         return dict(_base, action="T", sell_pct=round(_pct, 2), keep_pct=_keep,
                     action_cn="解套滚动T", reasons=_rs, line=_line)
+    # ── 2026-12-21：中线/长线/ETF 做T 的 MACD 大方向仓位规则（用户口径）──
+    # 红转绿 → 卖多留少（留约3成小仓做T）；绿柱 → 留小仓，绿柱+跌破MA20 → 清仓；
+    # 绿转红 → 分批加回（优先回到原始仓位，单次≤3成，不重仓猛干）；红区 → 留多T少（怕飞）。
+    _macd_scope = bool(_md == "tt" and (str(_per) in ("中线", "长线") or _is_etf_code(code)))
+    if _macd_scope and _macd:
+        _ms = _macd.get("state")
+        _ma20_v = t.get("ma20")
+        _below20 = bool(_ma20_v and px < float(_ma20_v))
+        _knote = ("；KDJ超卖(J=%.0f/K=%.0f)低吸加成" % (_kdj.get("j", 0), _kdj.get("k", 0))
+                  if _kdj_low else "")
+        if _ms == "red_to_green":
+            _rs = ["MACD红转绿：卖多留少（留约3成小仓做T，不空仓）" + _knote]
+            return dict(_base, action="SELL_MORE", sell_pct=0.7, keep_pct=0.3,
+                        action_cn="MACD红转绿·卖多留少", reasons=_rs,
+                        line="⚖ 仓位建议：MACD红转绿 卖7成/留3成 ← " + "；".join(_rs))
+        if _ms == "green":
+            if _below20:
+                _rs = ["MACD绿柱且收盘<MA20：暴跌/弱势清仓" + _knote]
+                return dict(_base, action="SELL_ALL", sell_pct=1.0, keep_pct=0.0,
+                            action_cn="MACD绿柱破MA20·清仓", reasons=_rs,
+                            line="⚖ 仓位建议：MACD绿柱破MA20 清仓 ← " + "；".join(_rs))
+            _rs = ["MACD绿柱：只留约3成小仓做T，等转红再分批加回" + _knote]
+            return dict(_base, action="SELL_MORE", sell_pct=0.7, keep_pct=0.3,
+                        action_cn="MACD绿柱·留小仓做T", reasons=_rs,
+                        line="⚖ 仓位建议：MACD绿柱 卖7成/留3成 ← " + "；".join(_rs))
+        if _ms == "green_to_red":
+            _rs = ["MACD绿转红：分批加回，优先回到原始仓位，单次≤3成，不重仓猛干" + _knote]
+            return dict(_base, action="BUY_BACK", sell_pct=0.0, keep_pct=1.0,
+                        add_back_pct=0.3, action_cn="MACD转红·分批加回", reasons=_rs,
+                        line="⚖ 仓位建议：MACD转红 分批加回（单次≤3成，优先回原仓） ← " + "；".join(_rs))
     if above60 and idx_weak and vr >= HEAVY_VOL and pos >= 0.6:
         action, pct = "SELL_MORE", P_DANGER
         reasons.append("仍在MA60上方+%s指数走弱+放量滞涨(量比%.1f)：§64 最危险格，只留1成" % (idx_name, vr))
@@ -546,6 +673,12 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
         reasons.append("60 日低位，等低吸档买回（%s指数%s：加仓等指数转强）" % (idx_name, label))
     else:
         reasons.append("震荡区，常规做T")
+    if _macd_scope and _macd and _macd.get("state") == "red" and action in ("T", "SELL", "SELL_MORE") and pct > 0.3:
+        action, pct = "T", 0.3
+        reasons.append("MACD红区：留多T少（怕飞），最多卖3成")
+    if _kdj_low and action in ("BUY_BACK", "T", "HOLD"):
+        reasons.append("KDJ超卖(J=%.0f/K=%.0f)：低吸加成（仅加成，不设主闸）"
+                       % (_kdj.get("j", 0), _kdj.get("k", 0)))
 
     keep = round(1.0 - pct, 2)
     act_cn = {"HOLD": "拿住（卖2成）", "T": "常规做T", "SELL": "减仓",
@@ -564,7 +697,7 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
                 % (act_cn, _tratio_cn(pct), _tratio_cn(keep), _plan["line"],
                    "；".join(reasons)))
     return dict(_base, t_plan=_plan, action=action, sell_pct=round(pct, 2), keep_pct=keep,
-                action_cn=act_cn, reasons=reasons, line=line)
+                action_cn=act_cn, reasons=reasons, line=line, kdj_low_bonus=_kdj_low)
 
 
 def _atr_pct(snaps, n=14):
