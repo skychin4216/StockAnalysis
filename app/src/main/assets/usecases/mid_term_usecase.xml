@@ -11,8 +11,8 @@
     6. 新闻拦截+技术过滤（4条规则）
     7. 腾龙换鸟（仓位不足时自动换股）
 
-  V1 Pipeline（data_prep + strategy_screening）负责数据准备和策略筛选，
-  V2 DAG Pipeline（mid_term_pipeline.xml）负责中线独有的完整流程。
+  公共准备走 stock_picking_common_pipeline.xml，
+  中线独有流程走 mid_term_{bullish,oscillation,bearish}_pipeline.xml（三态路由）。
   BEARISH 时 scoreThreshold=55, maxCount=2。
 -->
 <usecase id="mid_term" name="中线量化" category="周期类">

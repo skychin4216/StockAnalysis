@@ -59,6 +59,7 @@ except Exception:
 
 from bt.regime.full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
 from usecase_pipeline import NODE_IMPLS, UseCaseRunner, engine_fingerprint  # noqa: E402
+from usecase_period_map import resolve_usecase, stake_of  # noqa: E402
 
 # 周期: usecase id -> 中文标签
 PERIODS = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
@@ -85,7 +86,7 @@ def _market_stake(cache, asof):
         label = st.get("label") or "中线"
     except Exception:  # noqa: BLE001
         pass
-    return {"强势": "bullish", "跌透": "bearish"}.get(label, "oscillation")
+    return stake_of(label)  # 与 quad_refresh/回测共用同一套三态归一
 
 # ───────────────────────── 单调判死预筛 ─────────────────────────
 _STOP_WORDS = ("ST", "退", "PT")
@@ -442,8 +443,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     #   短线：三态 20 日净值 4.27 vs 四相 2.85（5 日 7.70 vs 1.46）→ 三态
     #   中线：打平（1.35 vs 1.24）→ 沿用三态
     #   旧的旧长线链 XML 已删除，长线不再有"回退三态"的路径。
-    PHASE_ONLY_PERIODS = {"long"}
-    _stake = _market_stake(cache, asof)
+    _stake = _market_stake(cache, asof)  # PHASE_ONLY_PERIODS 来自 usecase_period_map
 
     # 2026-11-11 短线专用宇宙：独立短线库 + 运行时按需拉取缺 K 线的候选票。
     # 只作用于短线链，中/长线与回测仍走主库 714（主库体积、行为零变化）。
@@ -463,15 +463,11 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     #   PC/APK 共用同一份 wbo_short_usecase.xml + 同一组节点参数。
     #   旧写法是 `from wbo import wbo_short; scan_short(...)` 直调 → 与 APK 的 DAG 链
     #   是两套入口，XML 参数改动对 PC 无效（"两端不同步"的根源）。
-    PERIOD_USECASE = {"short": "wbo_short"}
     print("[链路] 短线→WBO主战场(usecase=wbo_short)；中线→三态；长线→四相 phase_long_%s" % _stake)
     for pkey, label in PERIODS:
         try:
             _cache = short_cache if pkey == "short" else cache
-            if pkey in PHASE_ONLY_PERIODS:
-                uid = "phase_%s_%s" % (pkey, _stake)
-            else:
-                uid = PERIOD_USECASE.get(pkey, pkey)
+            uid = resolve_usecase(pkey, _stake)  # 唯一映射源，杜绝与 quad_refresh 漂移
             runner = UseCaseRunner(uid, cache=_cache, asof=asof, period=pkey)
             res = runner.run()
             items = []

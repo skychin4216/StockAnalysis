@@ -299,9 +299,8 @@ USECASE_FILE = {
     # （这里保留映射做兜底，实际调用方一律传 phase_long_*）。
     "long": "phase_long_oscillation_usecase.xml",
     "long_term": "phase_long_oscillation_usecase.xml",
-    "screening": "screening_usecase.xml",
     "common": "common_usecase.xml",
-    "closed_loop": "complete_closed_loop_usecase.xml",
+    # 2026-12-20：screening / closed_loop 老 usecase 已删除，别名同步移除。
 }
 
 
@@ -8420,16 +8419,15 @@ def _sector_ambush_signal(ctx, node, inputs):
 
 
 # ══════════════════════════════════════════════════════════════════════════
-@register("sector_ambush_hot")
+# 2026-12-20：sector_ambush_hot/cyclical 老 usecase 已删，节点注册同步移除（实现保留供回溯）。
 def _sector_ambush_hot(ctx, node, inputs):
-    """热门板块埋伏（动量榜）独立 usecase —— 与 APK sector_ambush_hot_usecase.xml 同参同源。"""
+    """热门板块埋伏（动量榜）—— 2026-12-20 起只作为 etf_dip 内部节点，独立 usecase 已删。"""
     node.config = dict(node.config or {}); node.config["universe"] = "hot_sector"
     return _sector_ambush_signal(ctx, node, inputs)
 
 
-@register("sector_ambush_cyclical")
 def _sector_ambush_cyclical(ctx, node, inputs):
-    """周期股埋伏（资金流入榜）独立 usecase —— 与 APK sector_ambush_cyclical_usecase.xml 同参同源。"""
+    """周期股埋伏（资金流入榜）—— 2026-12-20 起只作为 etf_dip 内部节点，独立 usecase 已删。"""
     node.config = dict(node.config or {}); node.config["universe"] = "cyclical"
     return _sector_ambush_signal(ctx, node, inputs)
 
@@ -9021,7 +9019,7 @@ def _inst_pool_build_node(ctx, node, inputs):
     return out
 
 
-@register("inst_holding_judge")
+# 2026-12-20：inst_holding 老 usecase 已删，inst_holding_judge 节点注册同步移除（实现保留供回溯）。
 def _inst_holding_judge_node(ctx, node, inputs):
     """机构持仓判定（A 精选 / B 观察 / C 散户票）。
 
@@ -9439,7 +9437,7 @@ def _etf_holdings_rank_node(ctx, node, inputs):
     return out
 
 
-@register("control_identify")
+# 2026-12-20：control_identify 老 usecase 已删，节点注册同步移除（实现保留供回溯）。
 def _control_identify_node(ctx, node, inputs):
     """控盘识别（2026-09-30）：对「四周期+ETF全行业+ETFtop5」选股并集逐只标注控盘性质
     （游资主导 / 单主力控盘 / 多机构·多主力共持 / 无控盘），输出 controlHits 供下游
@@ -10343,7 +10341,7 @@ def _register_board_pos_gate_node():
         logging.warning("_board_pos_gate 不可用，board_pos_gate 节点降级为透传: %s", _e)
         return
 
-    @register("board_pos_gate")
+    # 2026-12-20：board_pos_gate 老 usecase 已删，节点注册同步移除（实现保留供回溯）。
     def _node_board_pos_gate(ctx, node, inputs):
         src = ctx.get(node.config.get("sourceNode") or "n_pool") or []
         if isinstance(src, dict):

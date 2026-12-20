@@ -1,0 +1,336 @@
+{
+  "ts": "2026-12-20 00:55:49",
+  "name": "volume_market_signal",
+  "caliber": "算法来自 refer_docs/根据成交量预测大盘以及W双底放量突破.md；大盘量能用 sh000001 日线；10点量用 minute_history 上证分钟K；板块用 sector_flow_hist 日线（成交量以 |main 资金| 代理）；无未来函数。",
+  "market": {
+    "state": "震荡",
+    "bias": "neutral",
+    "confidence": 0.656,
+    "suggested_position": 0.5,
+    "volume_ratio_5_20": 0.893,
+    "price_volume_corr": 0.352,
+    "above_ma20": true,
+    "above_ma60": false,
+    "reasons": [
+      "VMA5/VMA20=0.89",
+      "量价相关=0.35",
+      "站上MA20=True"
+    ]
+  },
+  "volume_10am": {
+    "status": "proxy",
+    "ratio": 0.368,
+    "bias": "heavy",
+    "date": "20261218",
+    "proxy": "全样本个股10点量之和(活跃度代理，非指数真实量)",
+    "note": "10点量占全天比例(share)；>=20%放量 <12%缩量；指数分钟缺失，用个股代理"
+  },
+  "t_direction": {
+    "action": "反T谨慎",
+    "reason": "10点放量但大盘不强：冲高先减，防放量滞涨",
+    "note": "供做T参考；缺口硬规则(t_decision)优先，本信号只做偏置"
+  },
+  "sector_candidates": [
+    {
+      "sector": "白酒Ⅲ",
+      "code": "BK1575",
+      "close": 4543.15,
+      "w_bottom": {
+        "score": 0.909,
+        "l1": 4102.01,
+        "l2": 4089.24,
+        "neck": 4291.45,
+        "target": 4493.66,
+        "vol_mult": 1.59
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "白酒Ⅱ",
+      "code": "BK1277",
+      "close": 4543.15,
+      "w_bottom": {
+        "score": 0.909,
+        "l1": 4102.01,
+        "l2": 4089.24,
+        "neck": 4291.45,
+        "target": 4493.66,
+        "vol_mult": 1.59
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "酒店",
+      "code": "BK1560",
+      "close": 2285.36,
+      "w_bottom": {
+        "score": 0.882,
+        "l1": 2069.18,
+        "l2": 2051.28,
+        "neck": 2126.23,
+        "target": 2201.18,
+        "vol_mult": 2.53
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "氨纶",
+      "code": "BK1412",
+      "close": 2457.54,
+      "w_bottom": {
+        "score": 0.879,
+        "l1": 2207.41,
+        "l2": 2187.14,
+        "neck": 2314.19,
+        "target": 2441.24,
+        "vol_mult": 1.74
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "国际工程",
+      "code": "BK1475",
+      "close": 2547.16,
+      "w_bottom": {
+        "score": 0.877,
+        "l1": 2368.45,
+        "l2": 2375.66,
+        "neck": 2482.33,
+        "target": 2596.21,
+        "vol_mult": 2.46
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "游戏Ⅲ",
+      "code": "BK1301",
+      "close": 1376.86,
+      "w_bottom": {
+        "score": 0.877,
+        "l1": 1226.47,
+        "l2": 1214.61,
+        "neck": 1324.1,
+        "target": 1433.59,
+        "vol_mult": 1.59
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "游戏Ⅱ",
+      "code": "BK1046",
+      "close": 1376.86,
+      "w_bottom": {
+        "score": 0.877,
+        "l1": 1226.47,
+        "l2": 1214.61,
+        "neck": 1324.1,
+        "target": 1433.59,
+        "vol_mult": 1.59
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "航空机场",
+      "code": "BK0420",
+      "close": 4080.24,
+      "w_bottom": {
+        "score": 0.875,
+        "l1": 3730.03,
+        "l2": 3767.38,
+        "neck": 3837.14,
+        "target": 3944.25,
+        "vol_mult": 2.06
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "航空运输",
+      "code": "BK1479",
+      "close": 1306.01,
+      "w_bottom": {
+        "score": 0.854,
+        "l1": 1198.06,
+        "l2": 1181.15,
+        "neck": 1233.77,
+        "target": 1286.39,
+        "vol_mult": 2.21
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "食品饮料",
+      "code": "BK0438",
+      "close": 26128.15,
+      "w_bottom": {
+        "score": 0.801,
+        "l1": 24725.13,
+        "l2": 24831.95,
+        "neck": 25674.63,
+        "target": 26624.13,
+        "vol_mult": 1.99
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "铁路公路",
+      "code": "BK0421",
+      "close": 8637.33,
+      "w_bottom": {
+        "score": 0.796,
+        "l1": 8315.74,
+        "l2": 8306.85,
+        "neck": 8508.7,
+        "target": 8710.55,
+        "vol_mult": 2.4
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "烘焙食品",
+      "code": "BK1582",
+      "close": 784.34,
+      "w_bottom": {
+        "score": 0.782,
+        "l1": 694.88,
+        "l2": 675.06,
+        "neck": 727.91,
+        "target": 780.76,
+        "vol_mult": 1.57
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "医院",
+      "code": "BK1601",
+      "close": 6415.94,
+      "w_bottom": {
+        "score": 0.75,
+        "l1": 6139.37,
+        "l2": 6013.98,
+        "neck": 6282.5,
+        "target": 6551.02,
+        "vol_mult": 1.62
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "水产饲料",
+      "code": "BK1509",
+      "close": 6120.67,
+      "w_bottom": {
+        "score": 0.704,
+        "l1": 5849.82,
+        "l2": 5753.61,
+        "neck": 6039.77,
+        "target": 6325.93,
+        "vol_mult": 1.6
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "其他生物制品",
+      "code": "BK1596",
+      "close": 7442.77,
+      "w_bottom": {
+        "score": 0.698,
+        "l1": 7081.6,
+        "l2": 7039.36,
+        "neck": 7395.89,
+        "target": 7752.42,
+        "vol_mult": 1.87
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "休闲食品",
+      "code": "BK1281",
+      "close": 2101.54,
+      "w_bottom": {
+        "score": 0.663,
+        "l1": 1967.02,
+        "l2": 1885.27,
+        "neck": 2053.27,
+        "target": 2221.27,
+        "vol_mult": 1.94
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "高速公路",
+      "code": "BK1483",
+      "close": 2813.38,
+      "w_bottom": {
+        "score": 0.651,
+        "l1": 2731.73,
+        "l2": 2664.76,
+        "neck": 2780.64,
+        "target": 2896.52,
+        "vol_mult": 3.85
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "医疗研发外包",
+      "code": "BK1600",
+      "close": 7958.64,
+      "w_bottom": {
+        "score": 0.649,
+        "l1": 7223.48,
+        "l2": 7380.52,
+        "neck": 7880.38,
+        "target": 8537.28,
+        "vol_mult": 2.32
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "专业连锁Ⅲ",
+      "code": "BK1555",
+      "close": 1256.93,
+      "w_bottom": {
+        "score": 0.64,
+        "l1": 1183.58,
+        "l2": 1166.76,
+        "neck": 1251.46,
+        "target": 1336.16,
+        "vol_mult": 1.53
+      },
+      "breakout": null,
+      "both": false
+    },
+    {
+      "sector": "专业连锁Ⅱ",
+      "code": "BK1270",
+      "close": 1256.93,
+      "w_bottom": {
+        "score": 0.64,
+        "l1": 1183.58,
+        "l2": 1166.76,
+        "neck": 1251.46,
+        "target": 1336.16,
+        "vol_mult": 1.53
+      },
+      "breakout": null,
+      "both": false
+    }
+  ],
+  "sector_n": 20
+}

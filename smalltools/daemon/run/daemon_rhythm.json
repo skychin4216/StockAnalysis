@@ -1,20 +1,81 @@
 {
- "date": "2026-12-01",
- "prep": {},
- "round_at": {},
- "rounds": {},
- "pre": false,
- "tail": false,
- "learn": false,
- "sum": false,
- "etf": false,
- "hit": {},
- "hit_name": {},
- "lunch": true,
- "lunch_snap": true,
- "snap_at": {},
- "cfz": false,
- "cand_sig": "",
- "push_seg": "",
- "dw_lunch": true
+ "date": "2026-12-18",
+ "prep": {
+  "am": true,
+  "pm": true
+ },
+ "round_at": {
+  "am": "10:16:50",
+  "pm": "14:35:16"
+ },
+ "rounds": {
+  "am": 2,
+  "pm": 6
+ },
+ "pre": true,
+ "tail": true,
+ "learn": true,
+ "sum": true,
+ "etf": true,
+ "hit": {
+  "中线": {
+   "sh600338": 2,
+   "sh600378": 1,
+   "sh600938": 1,
+   "sh601857": 7,
+   "sh600456": 6,
+   "sh601699": 3,
+   "sh600176": 1,
+   "sh600131": 1,
+   "sh601138": 4,
+   "sh601969": 3
+  },
+  "长线": {
+   "sz300483": 1,
+   "sh600985": 1,
+   "sz000983": 5
+  },
+  "短线": {
+   "sh603668": 7,
+   "sz000721": 6,
+   "sz002475": 6
+  }
+ },
+ "hit_name": {
+  "sh600338": "西藏珠峰",
+  "sh600378": "昊华科技",
+  "sh600938": "中国海油",
+  "sh601857": "中国石油",
+  "sh600456": "宝钛股份",
+  "sz300483": "首华燃气",
+  "sh603668": "天马科技",
+  "sh601699": "潞安环能",
+  "sh600176": "中国巨石",
+  "sh600131": "国网信通",
+  "sh600985": "淮北矿业",
+  "sz000721": "西安饮食",
+  "sz002475": "立讯精密",
+  "sz000983": "山西焦煤",
+  "sh601138": "工业富联",
+  "sh601969": "海南矿业"
+ },
+ "lunch": false,
+ "lunch_snap": false,
+ "snap_at": {
+  "am": "10:06:50",
+  "pm": "14:33:25"
+ },
+ "cfz": true,
+ "cand_sig": "短线[sh603668,sz000721,sz002475]\n中线[]\n长线[]\n预[]\n仓[601001:持有观察|000593:减仓警戒|600127:持有观察|002086:持有观察|000034:止损警戒|002432:持有观察|588170:数据不足]",
+ "push_seg": "pm",
+ "pre8": true,
+ "pre9": true,
+ "pre_msg": true,
+ "auction_req": true,
+ "auction925": true,
+ "last_full_push_at": "2026-12-18 14:34:58",
+ "auction_rush": true,
+ "eod_reflect": true,
+ "rev": true,
+ "kls": true
 }

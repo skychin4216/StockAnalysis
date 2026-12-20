@@ -35,6 +35,9 @@ object ShrinkSmallCapGate {
     const val SHRINK_VOL_RATIO = 0.95
     const val CRASH_PCT = -8.0
     const val CRASH_WINDOW = 10
+    // 2026-12-19：高位暴涨票排除（东方海洋 20日+79%/pos60=98% 反例，与 PC 同口径）
+    const val MAX_RET20 = 30.0
+    const val MAX_POS60 = 0.70
     const val BASE_SCORE = 70.0
     const val CAP_SCORE_SPAN = 20.0
     const val MAX_PICKS = 10
@@ -122,6 +125,17 @@ object ShrinkSmallCapGate {
                 if (x < deep) deep = x
             }
             if (!hasCrash) continue
+            // 2026-12-19：高位暴涨票排除——20日累计涨幅 ≤30% 且距60日高位置 ≤70%。
+            val cNow = sn[i].close
+            val base20 = if (i >= 20) sn[i - 20].close else 0.0
+            val ret20 = if (base20 > 0) (cNow / base20 - 1.0) * 100.0 else 0.0
+            if (ret20 > MAX_RET20) continue
+            val win60 = sn.subList(maxOf(0, i - 59), i + 1)
+            val hi60 = win60.maxOfOrNull { if (it.high > 0) it.high else it.close } ?: 0.0
+            val loVals = win60.map { if (it.low > 0) it.low else it.close }.filter { it > 0 }
+            val lo60 = loVals.minOrNull() ?: cNow
+            val pos60 = if (hi60 > lo60) (cNow - lo60) / (hi60 - lo60) else 0.0
+            if (pos60 > MAX_POS60) continue
             val cap = sn.last().marketCap
             val capYi = if (cap > 0.0) cap / 1e8 else null
             hits.add(Hit(code, name, asof, sn.last().close, c, deep, capYi))

@@ -765,7 +765,7 @@ class QmtMonitorTab(QWidget):
         self.seg_group = QButtonGroup(self)
         self.seg_group.setExclusive(True)
         self.seg_btns = []
-        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因", "📊 策略效果")):
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因", "📊 策略效果", "💴 可转债T+0")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -867,6 +867,21 @@ class QmtMonitorTab(QWidget):
         ev.addWidget(self.ev_code_tbl, 3)
         ev.addWidget(self.ev_bucket_tbl, 1)
         self.stack.addWidget(ev_page)
+        # 2026-12-19：可转债 T+0 信号效果（WBO_CB）——止盈+2%/止损-3%，重点统计做T成功率与盈亏比
+        cb_page = QWidget()
+        cb = QVBoxLayout(cb_page)
+        cb.setContentsMargins(0, 4, 0, 0)
+        self.cb_summary = QLabel("可转债T+0：等待统计…")
+        self.cb_summary.setWordWrap(True)
+        self.cb_summary.setStyleSheet("color:#CFD8E3;font-size:11px;")
+        self.cb_code_tbl = self._mk_table(
+            ["代码", "名称", "信号数", "T+0成功率%", "T+0均值%", "T+0盈亏比", "D+1%", "D+5%"])
+        self.cb_detail_tbl = self._mk_table(
+            ["日期", "代码", "名称", "方向", "建仓价", "数量", "观察/实盘", "T+0结果", "有利%", "不利%"])
+        cb.addWidget(self.cb_summary)
+        cb.addWidget(self.cb_code_tbl, 2)
+        cb.addWidget(self.cb_detail_tbl, 3)
+        self.stack.addWidget(cb_page)
         lay.addWidget(self.stack, 1)
 
     def _readme_text(self):
@@ -1171,6 +1186,54 @@ class QmtMonitorTab(QWidget):
             brows.append([label, v.get("count", 0) if bk else "—", _n(v.get("pct"), "%.1f")])
         self._fill_table(self.ev_bucket_tbl, brows)
 
+    def _render_cb(self):
+        """2026-12-19：可转债 T+0 信号效果（WBO_CB），读 cb_signal_eval 落盘结果。"""
+        try:
+            if not _FROZEN:
+                if _SMALL not in sys.path:
+                    sys.path.insert(0, _SMALL)
+                if _QMT not in sys.path:
+                    sys.path.insert(0, _QMT)
+            from qmt import cb_signal_eval as CE
+            res = CE.evaluate()
+        except Exception as _e:  # noqa: BLE001
+            self.cb_summary.setText("可转债T+0统计失败：%s" % str(_e)[:120])
+            return
+        t0 = res.get("t0_summary") or {}
+        def _n(v, fmt="%+.2f", none="—"):
+            return none if v is None else (fmt % float(v))
+        self.cb_summary.setText(
+            "可转债T+0（WBO_CB，止盈+2%%/止损-3%%）｜信号 %d 条（%s）｜分钟K覆盖 %d 只｜"
+            "T+0成功率 %s%% ｜均值 %s%% ｜盈亏比 %s｜%s" %
+            (res.get("sample_n") or 0, "观察" if not res.get("live") else "实盘",
+             res.get("minute_codes") or 0, _n(t0.get("win"), "%.1f"),
+             _n(t0.get("mean")), _n(t0.get("pl"), "%.2f"), res.get("daily_status") or ""))
+        self.seg_btns[7].setText("💴 可转债T+0 %d" % int(res.get("sample_n") or 0))
+        crows = []
+        for code, row in (res.get("by_code") or {}).items():
+            x = row.get("t0") or {}
+            d1 = d5 = None
+            for det in (res.get("detail") or []):
+                if det.get("code") != code:
+                    continue
+                fw = det.get("d_forward") or {}
+                if fw.get("D+1") is not None:
+                    d1 = fw["D+1"]
+                if fw.get("D+5") is not None:
+                    d5 = fw["D+5"]
+            crows.append([code, row.get("name") or code, row.get("n", 0),
+                          _n(x.get("win"), "%.1f"), _n(x.get("mean")), _n(x.get("pl"), "%.2f"),
+                          _n(d1), _n(d5)])
+        self._fill_table(self.cb_code_tbl, crows)
+        drows = []
+        for det in (res.get("detail") or []):
+            p = det.get("t0") or {}
+            drows.append([det.get("asof") or "—", det.get("code") or "—", det.get("name") or "—",
+                          det.get("side") or "—", _n(det.get("entry"), "%.3f"), det.get("qty") or "—",
+                          "实盘" if det.get("live") else "观察", p.get("result") or "待数据",
+                          _n(p.get("fav")), _n(p.get("adv"))])
+        self._fill_table(self.cb_detail_tbl, drows)
+
     def _render(self, d):
         hb = d.get('heartbeat') or {}
         lg = d.get('log') or {}
@@ -1216,6 +1279,10 @@ class QmtMonitorTab(QWidget):
             self._render_signal_eval(d.get('_signal_eval'))
         except Exception as _e:  # noqa: BLE001
             print('[qmt] 策略效果渲染失败: %s' % _e)
+        try:
+            self._render_cb()
+        except Exception as _e:  # noqa: BLE001
+            print('[qmt] 可转债T+0渲染失败: %s' % _e)
         _save_mon_cache(d)
         if self._status_dlg is not None:
             self._status_dlg.update_data(d)

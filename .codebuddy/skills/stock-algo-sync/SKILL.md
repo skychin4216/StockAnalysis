@@ -45,6 +45,39 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
   ② **Kotlin 端** = APK 镜像实现（保持参数、公式、列结构、口径与 PC 一致）
   ③ **exe 打包** = `AutoQuant/build_exe.bat` 必须 `--add-data` 打包 `smalltools/`（含 usecases），且 `--hidden-import` 所有被 GUI import 的模块，否则 frozen 态 import 失败（`ModuleNotFoundError`）。
 
+## 四周期选股映射：唯一事实源（2026-12-20，防再次漂移）
+
+**事故**：`AutoQuant/usecase_screen.py`（PC 生产）、`smalltools/bt/usecase_bt_accuracy.py`（回测）、
+`smalltools/workbench/quad_refresh.py`（exe 四周期刷新页）曾各自手抄周期→usecase 表。
+PC 生产 12-08 已切 WBO，quad_refresh 到 12-20 仍跑 `short_term_period`/`mid_term_period`，
+导致 exe 展示与 APK/生产/回测口径不一致；同型 bug 已在长线回测上发生过一次（写死 oscillation）。
+
+**唯一事实源**：`app/src/main/assets/usecases/usecase_period_map.py`
+
+| 周期 | usecase | 说明 |
+|---|---|---|
+| short | `wbo_short` | WBO 主战场，生产短线不再走三态路由 |
+| mid | `mid` | 中线三态（bullish/oscillation/bearish 由 XML `if` 路由） |
+| long | `phase_long_{stake}` | 四相五层，stake 由大盘 regime 动态选 |
+| fund | `etf_five_condition` | 基金/ETF 同一页；period 参数仍走 `mid` |
+
+三入口一律调用 `resolve_usecase()` / `stake_of()` / `period_param_of()`，**禁止再写本地
+`PERIOD_USECASE` 表**。A/B 回退开关（`BT_SHORT_USECASE=legacy` 等）只允许显式指向旧链做同窗口对照，
+不得成为默认口径。
+
+**改完必跑（强制）**：
+```bash
+python app/src/main/assets/usecases/usecase_period_map.py --check
+```
+该自检同时验证：三入口都引用唯一映射且无本地副本；映射指向的 XML 全在；
+已删老 usecase 未复活；APK `UseCaseLoader.kt` 的长线四相别名、三态 period 别名、
+`FundQuantFragment` 默认 `etf_five_condition` 都与映射一致。
+Selftest 失败必须修到通过，再做 `py_compile` / `compileDebugKotlin` / 回测 / exe 冒烟。
+
+> 不要为了“统一”把 `usecase_screen.py` 和 `quad_refresh.py` 合并成一个文件：
+> 前者产 `dag_screen_latest.json` 供 PC 推送，后者产 `data/quad_refresh/<asof>.json` 供 exe UI；
+> 缓存/短宇宙/网络预算/调用方都不同。统一的是**会漂移的那张映射表**，不是整个文件。
+
 ## 四相选股链：两端共用同一份 5 层 XML（2026-11-01）
 
 `assets/usecases/phase_a_prior / phase_b_screen / phase_c_score / phase_d_veto / phase_e_exec`
@@ -114,6 +147,7 @@ SSA / 三层做T / 情景风控 / 相空间 / ARMA / VCP 全部只在 maosheng�
 - **APK**：`gradlew :app:compileDebugKotlin` → BUILD SUCCESSFUL（0 error）。
 - **exe**：`python -m py_compile` 或 `python -c "import <module>"` 通过；确认改动是 **import** 而非复制，smalltools 改了 exe 自动吃到。
 - **双端一致**：列结构 / 参数 / 公式 / 抄底口径等对齐（参考 AGENTS.md §3 与两端同名 tab）。
+- **四周期映射**：`python app/src/main/assets/usecases/usecase_period_map.py --check`（改 usecase/映射/APK 路由后必跑）。
 - **回测正确率（改了 XML/usecase 后）**：`python smalltools/_usecase_bt_accuracy.py --start 2020-01-01 --step 2`
   → 用生产同一份 `assets/usecases/*.xml` 跑三周期+基金；基线对比数据在 **`data/backtest_accuracy/`**
   （`history.jsonl` 每次一行、`latest.json`、`README.md` 口径说明），`--compare` 直接看历史。

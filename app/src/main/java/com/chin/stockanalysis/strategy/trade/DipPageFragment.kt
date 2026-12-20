@@ -225,13 +225,13 @@ class DipPageFragment : Fragment() {
             "【池】ETF持仓 ∪ 近一年成交额Top(见 _hot_sector_pool)，数百只高流动性标的。\n" +
             "【引擎】sector_ambush 动量榜（universe=hot_sector）：先取『板块动量榜 topSectors』(近N日板块涨幅排序)，再在榜内个股筛「2~3连阳 + 多头排列 + 主力埋伏」且尚未加速的票。\n" +
             "【口径】板块动量领先 + 个股技术面刚转强(非已暴涨) → 提前埋伏；再叠加真实板块共振过滤孤军奋战的票。\n" +
-            "【出处】sector_ambush_hot usecase / _sector_ambush_signal(universe=hot_sector)。"),
+            "【出处】etf_dip 内 sector_ambush_signal(universe=hot_sector)。"),
         "idea_cycle" to ("周期埋伏" to
             "专盯周期板块(有色/化工/航运等)的资金流入榜，在『资金悄悄流入但价格未反应』时埋伏。\n\n" +
             "【引擎】sector_ambush 资金流入榜（universe=cyclical）：取『板块主力净流入榜 inflowSectors』，在榜内找低位 + 有真实资金承接的票。\n" +
             "【硬闸】① 低位：距60高回撤 ≥18%；② 还没拉：近5/10/20日涨幅封顶(非已启动)；③ 真实资金流入方向：CMF/量价偏多/OBV/吸筹相位 四项中 ≥3 项共振。\n" +
             "【哲学】周期股买在 PE 高(利润低/亏损)、卖在 PE 低(利润爆表)；故不排斥利润低/亏损，反而可能是周期底部。需配合商品期货/景气拐点验证。\n" +
-            "【出处】sector_ambush_cyclical usecase / _cyc_ambush_compute。"),
+            "【出处】etf_dip 内 sector_ambush_signal(universe=cyclical)。"),
         "idea_launch" to ("主力启动" to
             "捕捉「主力建仓完毕、即将启动」的票（区别于抄底，可在低位/中位）。五维打分框架(_launch_signal)：\n\n" +
             "① 位置：低位>中位>高位(高位爆量视为派发风险)。\n" +

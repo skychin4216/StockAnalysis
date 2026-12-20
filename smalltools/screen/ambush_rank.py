@@ -503,10 +503,21 @@ def track_stats(items=None):
             k = _bare(it.get("code"))
             if k and k not in first_seen:
                 first_seen[k] = (str(o.get("date") or ""), _f(it.get("price")) or None)
+    # 2026-12-19 性能修：只为当前 TOP10 这几只票补 D+1~D+5 走势，
+    # 原 `load_store()` 整库 395MB（exe 抄底页首次打开实测 +842MB、重开再涨 +400MB）。
+    # 与 radar_eff 同款按票分片读（毫秒级/几 MB）；分片缺失不回退全量，缺票按空 snaps 处理。
+    _codes = set()
+    for r in items:
+        c = str(r.get("code") or "").strip()
+        if c:
+            _codes.add(c)
     store = {}
     try:
-        from kline import kline_store as _KS 
-        store = _KS.load_store() or {}
+        from kline import kline_store as _KS
+        if hasattr(_KS, "load_store_for"):
+            store = _KS.load_store_for(sorted(_codes)) or {}
+        else:
+            store = _KS.load_store() or {}
     except Exception:                          # noqa: BLE001
         store = {}
     out = []

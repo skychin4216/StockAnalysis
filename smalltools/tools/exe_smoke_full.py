@@ -367,16 +367,18 @@ def main():
         assert not any(any(e in t for e in ("🔒", "✏", "📄", "💰")) for t in btns), btns
         acc_detail = "%s | 行%d" % (ov.lbl.text()[:38], ov.table.rowCount())
         # 做T / 波段 / 解套（懒加载）
+        # 2026-12-20：_loaded 在 refresh() 入口就置 True，不能当"数据就绪"；
+        # 必须等后台 _TradeRefreshThread 返回（_loading=False），否则首开会误报 0 行。
         w.setCurrentIndex(1); pump(150)
-        wait_until(lambda: w.tt_tab._loaded, 8000, 150)
+        wait_until(lambda: w.tt_tab._loaded and not getattr(w.tt_tab, "_loading", False), 15000, 150)
         pump(200)
         tt_rows = max(len(w.tt_tab.rows_tt), w.tt_tab.table_tt.rowCount())
         w.setCurrentIndex(2); pump(150)
-        wait_until(lambda: w.swing_tab._loaded, 8000, 150)
+        wait_until(lambda: w.swing_tab._loaded and not getattr(w.swing_tab, "_loading", False), 15000, 150)
         pump(200)
         sw_rows = max(len(w.swing_tab.rows_swing), w.swing_tab.table_swing.rowCount())
         w.setCurrentIndex(3); pump(150)
-        wait_until(lambda: w.un_tab._loaded, 8000, 150)
+        wait_until(lambda: w.un_tab._loaded and not getattr(w.un_tab, "_loading", False), 15000, 150)
         pump(200)
         un_rows = max(len(w.un_tab.rows_un), w.un_tab.table_un.rowCount())
         # 做T巡诊（四大指数 + 逐票T盈亏 + 走势）
@@ -456,10 +458,10 @@ def main():
                          and q.ev_code_tbl.rowCount() > 0, 25000, 200)
         pump(300)
         segs = getattr(q, "seg_btns", [])
-        assert len(segs) == 7, "segments=%d" % len(segs)
+        assert len(segs) == 8, "segments=%d" % len(segs)  # 2026-12-19 +可转债T+0
         for b in segs:
             b.click(); pump(70)
-        assert q.stack.count() == 7, q.stack.count()
+        assert q.stack.count() == 8, q.stack.count()
         counts = [q.pos_tbl.rowCount(), q.ord_tbl.rowCount(), q.fill_tbl.rowCount(),
                   q.receipt_tbl.rowCount(), q.patrol_tbl.rowCount()]
         assert okc and getattr(q, "_refreshed_at", "—") != "—", "QMT 刷新未完成（状态=%s）" % q.status.text()
@@ -468,9 +470,10 @@ def main():
         assert q.patrol_tbl.columnCount() == 15, q.patrol_tbl.columnCount()
         assert "D+0最高%" in [q.patrol_tbl.horizontalHeaderItem(i).text() for i in range(15)]
         assert "策略信号" in q.ev_summary.text(), q.ev_summary.text()
-        return "刷新=%s | 7分段(含策略效果%d行[%s]) | 行数=%s" % (
-            q._refreshed_at, q.ev_tbl.rowCount(), q.seg_btns[6].text(), counts)
-    check("12 自动交易·QMT(7分段+策略效果)", t_qmt)
+        return "刷新=%s | 8分段(含策略效果%d行[%s]) | CB:%s | 行数=%s" % (
+            q._refreshed_at, q.ev_tbl.rowCount(), q.seg_btns[6].text(),
+            q.seg_btns[7].text(), counts)
+    check("12 自动交易·QMT(8分段+策略效果+可转债T+0)", t_qmt)
 
     def t_live():
         w = sm.leaf(["自动交易", "实盘监控"], pump_ms=150)

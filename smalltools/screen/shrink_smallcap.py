@@ -58,6 +58,10 @@ MODE = os.environ.get("SHRINK_SMALLCAP", "on").strip().lower()  # on / report / 
 MAX_PICKS = 10            # 候选补齐上限（不是建仓上限；建仓仍由 n_orders maxHoldings=5 控制）
 CRASH_PCT = -8.0          # 近 10 日内出现过的单日大跌阈值
 CRASH_WINDOW = 10
+# 2026-12-19 修复：东方海洋(sz002086) 20日暴涨79%/pos60=98% 仍被误判「超跌反包」接盘。
+# 超跌反包的前提是「还在低位」，加两道高位闸：20日累计涨幅上限 + 60日位置上限。
+MAX_RET20 = 30.0          # 20 日累计涨幅 > 30% 视为已暴涨，排除（非低位反包）
+MAX_POS60 = 0.70          # 距 60 日高位置 > 70% 视为高位，排除
 BASE_SCORE = 70.0
 CAP_SCORE_SPAN = 20.0     # 低市值最高加 20 分
 OUT = os.path.join(ROOT, "data", "push_latest.json")
@@ -126,6 +130,20 @@ def scan(cache=None, asof=None, max_n=MAX_PICKS):
             continue
         prior = [chg_at(sn, j) for j in range(i - CRASH_WINDOW, i)]
         if not any(x is not None and x <= CRASH_PCT for x in prior):
+            continue
+        # 2026-12-19：高位暴涨票排除（东方海洋 20日+79%/pos60 98% 反例）。
+        # 超跌反包须仍在低位：20日累计涨幅 ≤ MAX_RET20 且距60日高位置 ≤ MAX_POS60。
+        c20 = _f(sn[i].get("close"))
+        base20 = _f(sn[i - 20].get("close")) if i >= 20 else 0.0
+        ret20 = (c20 / base20 - 1) * 100 if base20 > 0 else 0.0
+        if ret20 > MAX_RET20:
+            continue
+        win60 = sn[max(0, i - 59):i + 1]
+        hi60 = max((_f(s.get("high")) or _f(s.get("close"))) for s in win60) or 0.0
+        lo60 = min((_f(s.get("low")) or _f(s.get("close")))
+                   for s in win60 if (_f(s.get("low")) or _f(s.get("close"))) > 0) or c20
+        pos60 = (c20 - lo60) / (hi60 - lo60) if hi60 > lo60 else 0.0
+        if pos60 > MAX_POS60:
             continue
         deep = min(x for x in prior if x is not None)
         hits.append({

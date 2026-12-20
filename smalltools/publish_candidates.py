@@ -193,6 +193,29 @@ def board_of(code):
     return "主板"
 
 
+def norm_ratio(score):
+    """2026-12-19 修 ratio=102.94 口径异常：把 DAG 各臂量级不一（0~1 / 0~100 / 原始涨幅%）
+    的 score 统一归一到 0~1 的 ratio 字段（排序仍同序，单调映射）。
+
+    - score <= 1 视为已是 0~1（如长线 0.916）
+    - 1 < score <= 100 视为百分制（如中线 70、WBO 96）→ /100
+    - score > 100（如抄底 dip 的 ret60+abs(drop)=102.94）→ clamp 到 1.0
+    - 负数 → 0
+    ratio 只用于排序/展示，不作为真实胜率；原始 score 另存 `score` 字段供追溯。
+    """
+    try:
+        s = float(score or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if s <= 0:
+        return 0.0
+    if s <= 1:
+        return round(s, 4)
+    if s <= 100:
+        return round(s / 100.0, 4)
+    return 1.0
+
+
 
 def hot_sectors(cache, industry, asof, top=8, window=20):
     """行业近 window 日平均涨幅（东财行业口径），供清单展示 + 板块代理过滤。
@@ -1185,7 +1208,8 @@ def apply_auction_direct(data, cache=None):
             "secid": sid, "name": h.get("name") or sid,
             "industry": (h.get("sector") or "其他"),
             "board": board_of(sid[2:]),
-            "pass": 1, "total": 1, "ratio": float(h.get("score") or 0),
+            "pass": 1, "total": 1, "ratio": norm_ratio(h.get("score")),
+            "score": round(float(h.get("score") or 0), 4),
             "ambush": False, "flash": "", "signal_period": "短线",
             "auction_direct": h.get("tier"),
         })
@@ -1238,7 +1262,9 @@ def build_candidates(cache, industry, ctx=None):
                     "industry": industry.get(sid[2:], "其他"),
                     "board": board_of(sid[2:]),
                     "pass": ex.get("pass", 1), "total": ex.get("total", 1),
-                    "ratio": float(o.get("score", 0) or 0),
+                    # 2026-12-19：ratio 统一 0~1（原直接塞 score 导致 102.94 口径异常）；原始分另存 score。
+                    "ratio": norm_ratio(o.get("score", 0)),
+                    "score": round(float(o.get("score", 0) or 0), 4),
                     "ambush": False, "flash": "", "signal_period": _PERIOD_KEY.get(p, p),
                     # 2026-11-26：WBO主战场特殊标记（区分旧dag+round）
                     "wbo_flag": ex.get("main_flag") or ex.get("wbo_scheme") or "",

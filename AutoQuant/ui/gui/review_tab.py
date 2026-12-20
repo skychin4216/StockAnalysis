@@ -197,6 +197,21 @@ class ReviewTab(QWidget):
         self.apk_pm_btn.setToolTip("读 data/postmortem/apk_local.json（APK 收盘自动生成并上行，零 LLM）")
         self.apk_pm_btn.clicked.connect(self.show_apk_postmortem)
         top.addWidget(self.apk_pm_btn)
+        # 2026-12-19：选股复盘（data/postmortem/picks_*.json 表格化，exe/apk 共用同一份）
+        self.picks_pm_btn = QPushButton("🔍 选股复盘")
+        self.picks_pm_btn.setToolTip("读 data/postmortem/picks_*.json（选股复盘表格：信号/走势/画像/结论）")
+        self.picks_pm_btn.clicked.connect(self.show_picks_postmortem)
+        top.addWidget(self.picks_pm_btn)
+        # 2026-12-20：做T复盘（data/apk_picks/t_recs.jsonl + t_trades.jsonl）
+        self.t_pm_btn = QPushButton("🔄 做T复盘")
+        self.t_pm_btn.setToolTip("读 APK 做T推荐/成交台账，按时间或按股票统计做T成功率与盈亏")
+        self.t_pm_btn.clicked.connect(self.show_t_postmortem)
+        top.addWidget(self.t_pm_btn)
+        # 2026-12-20：大盘量能 + W双底/放量突破板块（成交量预测文档落地）
+        self.vol_btn = QPushButton("📊 量能择时")
+        self.vol_btn.setToolTip("大盘成交量四态 + 10点量偏置 + 板块W双底/放量突破（volume_market_signal.json）")
+        self.vol_btn.clicked.connect(self.show_volume_signal)
+        top.addWidget(self.vol_btn)
         # 2026-11-06 用户口径：复盘工具台加「清空」小控件（只清显示，不删任何账本/统计）
         self.clear_btn = QPushButton("🧹 清空")
         self.clear_btn.setToolTip("只清当前表格显示，不删任何数据；点任意分段可重新加载")
@@ -216,6 +231,12 @@ class ReviewTab(QWidget):
         self.universe = QComboBox()
         self.universe.addItems(["ETF全景", "热门板块"])
         row2.addWidget(self.universe)
+        # 2026-12-20：复盘分组维度（按时间/按股票），选股复盘与做T复盘共用
+        row2.addWidget(QLabel("复盘分组"))
+        self.group_by = QComboBox()
+        self.group_by.addItems(["按时间", "按股票"])
+        self.group_by.currentIndexChanged.connect(self._on_group_by_changed)
+        row2.addWidget(self.group_by)
         row2.addStretch()
         layout.addLayout(row2)
 
@@ -583,6 +604,160 @@ class ReviewTab(QWidget):
             "note": "口径（2026-11-11）：按「派息概率25 + 股息率25 + 距低位20 + 距高位15 + "
                     "板块前景15」综合分降序；state 仅状态标签不参与排序。股息率≥2% 入池，"
                     "pos60≤0.45 且距 52 周高≤-25% 属入场区。文件 " + path,
+        })
+
+    def show_picks_postmortem(self):
+        """2026-12-19：选股复盘表格（data/postmortem/picks_*.json）——exe/apk 共用同一份事实源。"""
+        import glob as _glob
+        d = os.path.join(_data_dir(), "postmortem")
+        files = sorted(_glob.glob(os.path.join(d, "picks_*.json")), reverse=True)
+        if not files:
+            QMessageBox.information(self, "选股复盘", "还没有选股复盘数据（data/postmortem/picks_*.json）。")
+            return
+        try:
+            with open(files[0], "r", encoding="utf-8") as f:
+                doc = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "选股复盘", "读取失败: " + str(e))
+            return
+        tables = doc.get("tables") or {}
+        header = ["项", "值", "说明"]
+        rows, sep = [], {}
+        for tname, t in tables.items():
+            sep[len(rows)] = "━━ %s ━━" % (t.get("title") or tname)
+            cols = t.get("columns") or []
+            for r in (t.get("rows") or []):
+                rows.append([str(r[i]) if i < len(r) else "" for i in range(min(len(cols), 3))])
+        for fnd in (doc.get("findings") or []):
+            sep[len(rows)] = "━━ 发现 %s ━━" % fnd.get("id", "")
+            rows.append([fnd.get("topic", ""), fnd.get("severity", ""), fnd.get("detail", "")])
+        by = self.group_by.currentText() if hasattr(self, "group_by") else "按时间"
+        if by == "按股票":
+            # 按股票：三票画像表 + 跟踪决策 + 每只票相关发现
+            rows2, sep2 = [], {}
+            t = tables.get("three_picks_12_16") or {}
+            rows2.append(["", "", ""])
+            sep2[0] = "━━ %s ━━" % (t.get("title") or "按股票")
+            cols = t.get("columns") or []
+            for r in (t.get("rows") or []):
+                rows2.append([str(r[i]) if i < len(r) else "" for i in range(min(len(cols), 3))])
+            td = doc.get("tracking_decision") or {}
+            sep2[len(rows2)] = "━━ 跟踪决策 ━━"
+            rows2.append(["保留", "、".join(td.get("keep") or []), "继续跟踪"])
+            rows2.append(["剔除", "、".join(td.get("removed") or []), td.get("note", "")])
+            rows, sep = rows2, sep2
+        self._last_review_kind = "picks"
+        self._on_done({
+            "ok": True,
+            "title": "🔍 选股复盘(%s) " % by + str(doc.get("generated_at", "")),
+            "header": header, "rows": rows, "color_cols": [], "sep_rows": sep,
+            "note": "文件 " + files[0] + "（表格化 json，exe/apk 共用）",
+        })
+
+    def _on_group_by_changed(self):
+        """复盘分组维度切换：若当前正显示复盘，立即重绘。"""
+        if hasattr(self, "_last_review_kind"):
+            {"picks": self.show_picks_postmortem,
+             "t": self.show_t_postmortem}.get(self._last_review_kind, lambda: None)()
+
+    def show_t_postmortem(self):
+        """2026-12-20：做T复盘（APK 做T推荐/成交台账），按时间/按股票分组。"""
+        rec_f = os.path.join(_data_dir(), "apk_picks", "t_recs.jsonl")
+        trd_f = os.path.join(_data_dir(), "apk_picks", "t_trades.jsonl")
+        if not os.path.exists(rec_f):
+            QMessageBox.information(self, "做T复盘", "还没有做T台账（data/apk_picks/t_recs.jsonl）。")
+            return
+        recs = []
+        for fn in (rec_f, trd_f):
+            if not os.path.exists(fn):
+                continue
+            for ln in open(fn, encoding="utf-8"):
+                try:
+                    r = json.loads(ln)
+                except Exception:  # noqa: BLE001
+                    continue
+                r["_kind"] = "推荐" if fn == rec_f else "成交"
+                recs.append(r)
+        by = self.group_by.currentText() if hasattr(self, "group_by") else "按时间"
+        header = ["日期/代码", "名称/信号", "状态/结果", "说明"]
+        rows, sep = [], {}
+        if by == "按股票":
+            agg = {}
+            for r in recs:
+                code = r.get("stock_code") or ""
+                g = agg.setdefault(code, {"name": r.get("stock_name") or code,
+                                          "n": 0, "hit": 0, "exec": 0, "profit": 0.0})
+                g["n"] += 1
+                if "TARGET_HIT" in str(r.get("status") or ""):
+                    g["hit"] += 1
+                if r.get("_kind") == "成交" or "EXECUTED" in str(r.get("status") or ""):
+                    g["exec"] += 1
+                if r.get("profit") is not None:
+                    g["profit"] += float(r.get("profit") or 0)
+            rows.append(["", "", "", ""])
+            sep[0] = "━━ 按股票汇总（推荐n / 目标命中 / 成交 / 累计盈亏） ━━"
+            for code, g in sorted(agg.items(), key=lambda x: -x[1]["n"]):
+                rows.append([code, g["name"], "%d / %d / %d" % (g["n"], g["hit"], g["exec"]),
+                             "累计盈亏 %.2f" % g["profit"]])
+        else:
+            rows.append(["", "", "", ""])
+            sep[0] = "━━ 按时间（推荐/成交逐条，日期升序） ━━"
+            for r in sorted(recs, key=lambda x: str(x.get("trade_date") or "")):
+                status = r.get("status") or ("成交" if r.get("_kind") == "成交" else "")
+                rows.append([
+                    "%s %s" % (r.get("trade_date") or "", r.get("stock_code") or ""),
+                    "%s %s" % (r.get("stock_name") or "", r.get("signal_type") or r.get("trade_type") or ""),
+                    status,
+                    "建议%.2f 目标%.2f 置信%s" % (
+                        float(r.get("suggested_price") or r.get("price") or 0),
+                        float(r.get("target_price") or 0),
+                        (str(r.get("reason") or "").split("置信度")[1][:3] if "置信度" in str(r.get("reason") or "") else "—")),
+                ])
+        self._last_review_kind = "t"
+        self._on_done({
+            "ok": True, "title": "🔄 做T复盘(%s)" % by,
+            "header": header, "rows": rows, "color_cols": [], "sep_rows": sep,
+            "note": "推荐 %d 条 / 成交 %d 条；源 t_recs.jsonl + t_trades.jsonl" %
+                    (sum(1 for r in recs if r["_kind"] == "推荐"),
+                     sum(1 for r in recs if r["_kind"] == "成交")),
+        })
+
+    def show_volume_signal(self):
+        """2026-12-20：大盘量能四态 + 10点量偏置 + 板块W双底/放量突破。"""
+        p = os.path.join(_data_dir(), "stats", "volume_market_signal.json")
+        if not os.path.exists(p):
+            QMessageBox.information(self, "量能择时", "还没有量能信号（先跑 python smalltools/signals/volume_market_signal.py）。")
+            return
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "量能择时", "读取失败: " + str(e))
+            return
+        mkt, v10, td = d.get("market") or {}, d.get("volume_10am") or {}, d.get("t_direction") or {}
+        rows = [
+            ["大盘量能", mkt.get("state", "—"), "bias=%s 仓位建议=%s" % (mkt.get("bias"), mkt.get("suggested_position")),
+             "、".join(mkt.get("reasons") or [])],
+            ["10点量", v10.get("status", "—"), "ratio=%s bias=%s" % (v10.get("ratio"), v10.get("bias")),
+             v10.get("note", "")],
+            ["做T方向", td.get("action", "—"), td.get("reason", ""), td.get("note", "")],
+        ]
+        rows.insert(0, ["", "", "", ""])  # 占位行，被 sep[0] 的分隔带替换
+        sep = {0: "━━ 大盘量能 / 10点量 / 做T方向（偏置，缺口规则优先） ━━"}
+        rows.append(["", "", "", ""])     # 占位行，被下面的分隔带替换
+        sep[len(rows) - 1] = "━━ 板块 W双底 / 放量突破候选 ━━"
+        for s in (d.get("sector_candidates") or []):
+            w, b = s.get("w_bottom") or {}, s.get("breakout") or {}
+            rows.append([s.get("sector", ""),
+                         "W=%.2f" % w["score"] if w else "—",
+                         "突破=%.2f" % b["score"] if b else "—",
+                         "both" if s.get("both") else (w.get("target") or b.get("hh20") or "")])
+        self._last_review_kind = "vol"
+        self._on_done({
+            "ok": True, "title": "📊 量能择时 " + str(d.get("ts", "")),
+            "header": ["项/板块", "状态/W分", "偏置/突破分", "说明"],
+            "rows": rows, "color_cols": [], "sep_rows": sep,
+            "note": "参考文档：成交量预测大盘+W双底放量突破；板块成交量用资金流代理（限制见手册§217）",
         })
 
     def show_apk_postmortem(self):

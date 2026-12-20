@@ -297,7 +297,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   不可达时东财+新浪关键词过滤兜底）。`_daily_intel.collect_news()` 默认走它。
 - **日志轮转**：`daemon_start.ps1` 启动前把 `_daemon_*.log/.err.log` 归档为 `*.YYYYmmdd_HHMMSS.bak`，保留最近 7 份。
 - **运行节奏**：用户任务没有次数/轮次上限；不要因担心 token 提前收尾；不可恢复硬错误才停下报告。
-- **资金流 pipeline**（2026-09-18 新增）：`assets/usecases/fund_flow_pipeline.xml`（+`fund_flow_usecase.xml`）
+- **资金流 pipeline**（2026-09-18 新增；2026-12-20 独立 usecase 已删，算法仍在 `stock_picking_common_pipeline.xml` 的 `n_ff_*` 节点）：
   = 板块资金流榜 → 个股资金流 v2.1 双层评分（趋势分0-6 + 质量分0-4）→ 级别闸 → generate_orders。
   级别参数 `level`：1=strict(≥8) / 2=normal(≥6，默认) / 3=aggressive(≥5) / **4=direct（≥8 写 ffDirectHits 直达订单）**；
   generate_orders 新增 `directField` 参数（默认 instBuyHits，资金流传 ffDirectHits），直达票跳过趋势/形态/口诀三重拦截。

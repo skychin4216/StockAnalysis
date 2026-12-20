@@ -1,0 +1,332 @@
+{
+  "schema": "postmortem.picks",
+  "version": 1,
+  "generated_at": "2026-12-19",
+  "topic": "选股复盘：12-07 金健米业 / 12-16 德龙汇能·东方海洋·晋控煤业",
+  "data_sources": [
+    "data/selection_records/engine_live/pick_ledger.jsonl",
+    "data/selection_records/engine_live/pick_round_ledger.jsonl",
+    "data/apk_picks/t_recs.jsonl",
+    "data/kline_shards/*.pkl",
+    "data/_auction_direct.json",
+    "data/qmt_bridge/auction_leaders.json"
+  ],
+  "caveat": "日线收盘/高低口径，不含分钟级成交；TARGET_HIT 表示信号命中目标价，不等于实际成交。",
+  "tables": {
+    "jinjian_12_07_signals": {
+      "title": "金健米业 sh600127 全部做T信号（12-07~12-15）",
+      "columns": [
+        "日期",
+        "信号",
+        "状态",
+        "建议价",
+        "目标价",
+        "range_pos%",
+        "置信度",
+        "关键理由"
+      ],
+      "rows": [
+        [
+          "2026-12-07",
+          "T_BUY",
+          "PENDING",
+          8.64,
+          9.248,
+          14.7,
+          30,
+          "机构出货勿接|外盘空头正T|近7日低吸区8.53~8.95"
+        ],
+        [
+          "2026-12-08",
+          "T_BUY",
+          "TARGET_HIT",
+          8.88,
+          9.124,
+          30.1,
+          31,
+          "趋势准备下跌|低吸区8.36~8.92|目标当日已达成"
+        ],
+        [
+          "2026-12-09",
+          "T_BUY",
+          "TARGET_MISSED",
+          8.64,
+          9.018,
+          16.2,
+          31,
+          "冰点+15低吸|看跌吞没|趋势准备下跌|当日最高9.33未到目标9.018?(收8.56)"
+        ],
+        [
+          "2026-12-10",
+          "T_BUY",
+          "PENDING",
+          8.61,
+          8.902,
+          14.5,
+          40,
+          "早盘冲高时段-25|看涨孕线|低吸区8.36~8.73"
+        ],
+        [
+          "2026-12-11",
+          "RT_SELL",
+          "PENDING",
+          9.57,
+          8.936,
+          69.9,
+          80,
+          "午后开盘杀|RSI超买|沸点+15高抛|高抛区9.32~9.64|建议9.57卖"
+        ],
+        [
+          "2026-12-15",
+          "T_BUY",
+          "TARGET_HIT",
+          9.05,
+          9.088,
+          38.1,
+          38,
+          "冰点+15低吸|趋势准备下跌|目标已达成"
+        ],
+        [
+          "2026-12-15",
+          "RT_SELL",
+          "TARGET_HIT",
+          9.6,
+          9.198,
+          68.5,
+          81,
+          "早盘冲高|RSI超买|缩量无力|高抛区9.42~10.17|建议9.6卖"
+        ]
+      ]
+    },
+    "jinjian_12_07_fwd": {
+      "title": "金健米业选后走势（entry 8.64）",
+      "columns": [
+        "日",
+        "收盘",
+        "最高",
+        "相对entry%",
+        "说明"
+      ],
+      "rows": [
+        [
+          "2026-12-07",
+          8.59,
+          9.15,
+          5.9,
+          "当日盘中已摸+5.9%"
+        ],
+        [
+          "2026-12-08",
+          9.11,
+          9.19,
+          6.4,
+          "收盘+5.4%，T_BUY TARGET_HIT"
+        ],
+        [
+          "2026-12-09",
+          8.56,
+          9.33,
+          8.0,
+          "盘中最高+8%，但收盘回落-0.9%"
+        ],
+        [
+          "2026-12-11",
+          9.57,
+          9.57,
+          10.8,
+          "RT_SELL 建议9.57高抛(PENDING)"
+        ],
+        [
+          "2026-12-14",
+          9.62,
+          10.17,
+          17.7,
+          "阶段最高+17.7%"
+        ],
+        [
+          "2026-12-15",
+          9.09,
+          9.77,
+          13.1,
+          "RT_SELL 9.6 TARGET_HIT"
+        ]
+      ]
+    },
+    "three_picks_12_16": {
+      "title": "12-16 选股跟踪（仅晋控煤业保留；两只 shrink_smallcap 补票已因高位闸剔除）",
+      "columns": [
+        "票",
+        "代码",
+        "来源",
+        "pass",
+        "ratio",
+        "买入价",
+        "选前20日涨幅%",
+        "选前pos60%",
+        "MA20乖离%",
+        "板块",
+        "板块强势",
+        "D+1%",
+        "D+2最低%",
+        "是否竞价直达"
+      ],
+      "rows": [
+        [
+          "晋控煤业",
+          "sh601001",
+          "dag+round",
+          1,
+          102.94,
+          16.75,
+          4.6,
+          40,
+          6.5,
+          "煤炭开采",
+          "真强势(20日+6.5%)",
+          0.0,
+          -1.8,
+          "否"
+        ],
+        [
+          "德龙汇能",
+          "sz000593",
+          "shrink_smallcap补票",
+          "null",
+          "90.0",
+          "20.48",
+          "23.7",
+          "53",
+          "0.3",
+          "燃气",
+          "中性偏弱",
+          "-5.7",
+          "-6.0",
+          "否",
+          "已剔除：改高位闸后不再入选"
+        ],
+        [
+          "东方海洋",
+          "sz002086",
+          "shrink_smallcap补票",
+          "null",
+          "70.0",
+          "7.02",
+          "87.1",
+          "94",
+          "35.0",
+          "水产/农业",
+          "弱",
+          "-3.7",
+          "-10.0",
+          "否",
+          "已剔除：ret20>30%且pos60>70%被过滤"
+        ]
+      ]
+    },
+    "market_12_16": {
+      "title": "12-16 大盘与策略",
+      "columns": [
+        "项",
+        "值"
+      ],
+      "rows": [
+        [
+          "大盘状态",
+          "BULLISH"
+        ],
+        [
+          "短线策略",
+          "style=streak, streakDays=3, maBreak=5, maxHold=5, tp=0, sl=0（连涨3日+破MA5，无止盈止损）"
+        ],
+        [
+          "上证 12-14→12-18",
+          "3632.6→3622.1→3619.7（横盘微跌）"
+        ],
+        [
+          "创业板 12-14→12-18",
+          "2322.6→2359.2→2393.1（走强）"
+        ],
+        [
+          "结论",
+          "结构性行情，非全面强势；只有煤炭板块确认强势"
+        ]
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "topic": "金健米业：高抛信号命中但未成交=自动执行默认关闭，非模拟盘问题",
+      "detail": "12-11 RT_SELL 置信度80%建议9.57高抛=PENDING、12-15 RT_SELL 9.6=TARGET_HIT。真因：APK 做T推荐是独立台账(t_trade_recommendations)，status=PENDING→TARGET_HIT 只跟踪目标价是否触及，不等于成交。自动执行由 AppBackgroundRunner.autoExecuteIfEligible 控制，前置开关 TradeNotifier.isAutoExecuteEnabled() **默认 false**（用户未开），所以 80%≥阈值70% 也没自动执行。这是apk账户可模拟成交但开关未开，不是模拟盘本身的问题。t_trades.jsonl 无成交记录即因此。",
+      "severity": "execution"
+    },
+    {
+      "id": "F2",
+      "topic": "东方海洋/德龙汇能来自 shrink_smallcap 缩量低市值补票（非竞价直达、非DAG主线）",
+      "detail": "12-16 备份 candidates_quant.json 显示两票 src=shrink_smallcap、note=缩量低市值#1/#2·超跌反包涨停、limit_up=true。由 publish_candidates.py build_candidates ③a 调用 screen/shrink_smallcap.py::merge_into 并入 groups['短线']（intel 落账时 src=round/pass=null）。XML DAG 主线(dag_screen_latest.json)没有这两只；竞价直达也没有。",
+      "severity": "gate_bypass"
+    },
+    {
+      "id": "F3",
+      "topic": "东方海洋为何没被过滤：shrink_smallcap 只查当日涨停+近10日有≤-8%大跌，缺高位闸",
+      "detail": "shrink_smallcap.scan() 原判据：asof当日涨停 且 近10日出现过≤-8%大跌，然后按总市值升序打分。**没有20日累计涨幅上限、没有pos60高位闸**——东方海洋10日内有过-8%大跌、当日涨停，但20日累计+87%/pos60=0.94，仍被判『超跌反包』接盘。这是算法缺口，不是streak策略。已修：PC+APK 双端加 MAX_RET20=30%/MAX_POS60=0.70 两道闸，实测东方海洋 ret20=87.1%/pos60=0.94 被过滤。",
+      "severity": "logic_mismatch"
+    },
+    {
+      "id": "F4",
+      "topic": "晋控煤业：唯一过DAG闸的票，趋势没问题，继续跟踪",
+      "detail": "src=dag+round, pass=1（XML DAG 主线真过闸），选前多头排列、pos60=40%不高位、煤炭板块20日+6.5%真强势。D+1/D+2 基本横盘(-0.2%)，不是亏损主因。用户口径：保留继续跟踪。",
+      "severity": "ok"
+    },
+    {
+      "id": "F5",
+      "topic": "ratio=102.94 口径异常根因（已修）",
+      "detail": "publish_candidates.py 把 DAG 各臂量级不一的 score 直接塞进 ratio 字段：usecase_screen.py:424 dip臂 score=ret60+abs(drop) 可达102.94；WBO臂96、中线70、长线0.916。ratio 正常应0~1。已修：新增 norm_ratio() 统一归一到0~1（>100 clamp、0~100 除100、≤1 保留），原始分另存 score 字段；self_review.py 落台账前 _clamp_ratio 防御性 clamp。",
+      "severity": "data_bug"
+    }
+  ],
+  "proposed_fixes": [
+    {
+      "id": "P1",
+      "action": "round 补票接 BoardPosGate 高位闸（pos120<0.5）+ MA20 乖离闸（close/MA20>1.2 否决）+ 板块强势闸",
+      "target": "streak 策略 round-refresh",
+      "status": "待确认"
+    },
+    {
+      "id": "P2",
+      "action": "round 票强制 sl=-5%（当前 tp=0/sl=0 无风控）",
+      "target": "短线 rules",
+      "status": "待确认"
+    },
+    {
+      "id": "P3",
+      "action": "龙头票口径落地：首次封板后回调低吸，排除20日涨幅>30%或pos60>0.8的已暴涨票",
+      "target": "streak / 龙头选股",
+      "status": "已修复 2026-12-19",
+      "fixed_note": "P3: shrink_smallcap.py + ShrinkSmallCapGate.kt 加 MAX_RET20=30/MAX_POS60=0.70 双端闸"
+    },
+    {
+      "id": "P4",
+      "action": "修 ratio 口径：score 与 ratio 分字段，或 ratio 归一化到 0~1；台账写入前 clamp",
+      "target": "publish_candidates.py:1241 / self_review.py",
+      "status": "已修复 2026-12-19",
+      "fixed_note": "P4: publish_candidates.norm_ratio + self_review._clamp_ratio"
+    },
+    {
+      "id": "P5",
+      "action": "做T t_recs 区分『信号TARGET_HIT』与『实际成交』，避免复盘误判",
+      "target": "t_recs.jsonl 结构",
+      "status": "待确认"
+    }
+  ],
+  "tracking_decision": {
+    "keep": [
+      "sh601001 晋控煤业（DAG过闸+煤炭强势，继续跟踪）"
+    ],
+    "removed": [
+      "sz000593 德龙汇能",
+      "sz002086 东方海洋"
+    ],
+    "note": "两只 shrink_smallcap 补票从复盘跟踪中移除；历史台账(pick_ledger/review_history)为事实记录保留，已备份 .bak_20261219。持仓镜像中的真实仓位不动。"
+  }
+}
