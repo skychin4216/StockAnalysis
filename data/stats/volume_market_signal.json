@@ -1,5 +1,5 @@
 {
-  "ts": "2026-12-20 00:55:49",
+  "ts": "2026-12-20 14:36:57",
   "name": "volume_market_signal",
   "caliber": "算法来自 refer_docs/根据成交量预测大盘以及W双底放量突破.md；大盘量能用 sh000001 日线；10点量用 minute_history 上证分钟K；板块用 sector_flow_hist 日线（成交量以 |main 资金| 代理）；无未来函数。",
   "market": {

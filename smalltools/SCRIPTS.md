@@ -2165,3 +2165,14 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 ## signals/volume_market_signal.py（2026-12-20 新增）
 参考「成交量预测大盘+W双底放量突破」文档的本机数据版：大盘量能四态(sh000001日线)+10点量代理(minute_history)+正T/反T偏置+板块W双底/放量突破扫描(sector_flow_hist)。
 输出 `data/stats/volume_market_signal.json`。用法：`python smalltools/signals/volume_market_signal.py`（`--json` 只输出）。
+
+## tools/interface_smoke.py + data/interface_registry.json（2026-12-20 新增）
+所有可冒烟接口的唯一注册表：`data/interface_registry.json`（QMT / 算法 / exe / 数据链 / APK 命令检查，
+只含 read_only/local_write；dangerous/external_send 列在 `excluded_dangerous` 不自动跑）。
+统一 runner：`python smalltools/tools/interface_smoke.py [--only qmt|exe|algo|data|apk] [--skip-heavy] [--list]`；
+判据 = 退出码 + stdout_contains/stdout_not_contains，报告 `data/stats/interface_smoke_report.json`。
+以后新增接口先登记注册表，不再散落临时命令。
+
+## build_install_apk.py --install-only（2026-12-20）
+命令表 APK 组新增「安装 APK」：只装已编译的 `app/build/outputs/apk/debug/app-debug.apk`，不重新编译（CodeBuddy 已编译好时用）。
+用法：`python smalltools/build_install_apk.py --install-only`；原「编译安装 APK」行为不变。

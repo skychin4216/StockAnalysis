@@ -1,0 +1,115 @@
+{
+ "ts": "2026-12-20T14:12:31",
+ "source": "usecase",
+ "engine_fp": "a65f96e6b92a0039",
+ "window": {
+  "start": "2008-01-01",
+  "end": "2026-12-18",
+  "step": 12,
+  "anchor": "month"
+ },
+ "anchors": 19,
+ "with_common": false,
+ "agent_score": "off",
+ "fund_rule": "中线",
+ "fund_signal": "base",
+ "types": {
+  "短线": {
+   "n": 57,
+   "wr": 64.9,
+   "avg": 5.84,
+   "pf": 6.28,
+   "cum": 332.81,
+   "mdd": -14.78,
+   "avg_days": 3.8,
+   "median_days": 5,
+   "qual_peak": 100.0,
+   "peak3": 80.7,
+   "peak0": 100.0,
+   "peak1": 93.0,
+   "peak2": 91.2,
+   "peak5": 64.9,
+   "avg_hi": 10.52,
+   "med_hi": 8.39,
+   "peak_n": 57
+  },
+  "中线": {
+   "n": 16,
+   "wr": 43.8,
+   "avg": 2.09,
+   "pf": 1.37,
+   "cum": 33.48,
+   "mdd": -40.13,
+   "avg_days": 29.3,
+   "median_days": 38,
+   "qual_peak": 100.0,
+   "peak3": 56.2,
+   "peak0": 100.0,
+   "peak1": 87.5,
+   "peak2": 68.8,
+   "peak5": 43.8,
+   "avg_hi": 5.26,
+   "med_hi": 4.18,
+   "peak_n": 16
+  },
+  "长线": {
+   "n": 17,
+   "wr": 88.2,
+   "avg": 25.19,
+   "pf": 25.7,
+   "cum": 428.24,
+   "mdd": -12.08,
+   "avg_days": 157.2,
+   "median_days": 180,
+   "qual_peak": 100.0,
+   "peak3": 52.9,
+   "peak0": 100.0,
+   "peak1": 76.5,
+   "peak2": 70.6,
+   "peak5": 29.4,
+   "avg_hi": 3.72,
+   "med_hi": 3.49,
+   "peak_n": 17
+  },
+  "基金": {
+   "n": 2,
+   "wr": 50.0,
+   "avg": 0.44,
+   "pf": 1.12,
+   "cum": 0.88,
+   "mdd": -7.6,
+   "avg_days": 45.0,
+   "median_days": 45,
+   "qual_peak": 50.0,
+   "peak3": 0.0,
+   "peak0": 50.0,
+   "peak1": 0.0,
+   "peak2": 0.0,
+   "peak5": 0.0,
+   "avg_hi": 0.16,
+   "med_hi": 0.32,
+   "peak_n": 2
+  }
+ },
+ "by_scheme": {
+  "A": {
+   "n": 57,
+   "wr": 64.9,
+   "avg": 5.84,
+   "pf": 6.28
+  },
+  "MID_多臂": {
+   "n": 33,
+   "wr": 66.7,
+   "avg": 13.99,
+   "pf": 5.27
+  },
+  "基金_其他": {
+   "n": 2,
+   "wr": 50.0,
+   "avg": 0.44,
+   "pf": 1.12
+  }
+ },
+ "elapsed_s": 1236.4
+}
