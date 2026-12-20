@@ -13,7 +13,7 @@
   顶部：5 个场景（日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置）
   左栏：当前场景的步骤卡（QCheckBox 勾选）；右栏：每个勾选步骤各一张结果卡
         （结论 + 状态 + 原始输出折叠 + 复制；顺序执行互不覆盖）
-  标签：操作台 / 📖 README / 完整任务管理（原 AutoTradeTab）
+  标签：操作台 / 📖 README / 模拟盘任务管理（原 AutoTradeTab）
         「全部命令」已并入一级「命令表 → 命令中心」（ToolsTab）。
 
 命令表 SCENARIOS 是单一事实源；所有 smalltools 脚本路径与原运维页完全一致。
@@ -109,7 +109,7 @@ SCENARIOS = [
     {
         "key": "jobs", "title": "③ 自动交易任务", "when": "想让条件单自己盯盘时（默认模拟盘）",
         "intro": "引擎默认 paper + dry_run，绝不会自动下真单；要真单必须另设 TRADE_LIVE=1。"
-                 "这里只看状态；新建/编辑任务到下方「高级 → 完整任务管理」。",
+                 "这里只看状态；新建/编辑任务到下方「高级 → 模拟盘任务管理」。",
         "steps": [
             _step("看任务清单（本地读取）", "读 AutoQuant/data/auto_jobs.json，列出任务、模板、启用状态。",
                   "（本地读取 AutoQuant/data/auto_jobs.json，不执行命令）", local="jobs",
@@ -120,9 +120,9 @@ SCENARIOS = [
             _step("网关风控自检", "检查 paper/qmt 网关、持仓/资金、风控常量（单票30%、总仓位50%、浮亏−8%禁开）。",
                   "python smalltools/trade/trade_gateway.py --check", "trade/trade_gateway.py", ["--check"],
                   "网关可用且风控常量符合预期。", "gateway"),
-            _step("打开完整任务管理", "跳转到页面底部高级区的原「自动交易」面板（新建/保存/启停任务）。",
+            _step("打开模拟盘任务管理", "跳转到页面底部高级区的原「自动交易」面板（新建/保存/启停任务）。",
                   "（只切换页面，不执行命令）", local="advanced_trade",
-                  expect="高级区切到「完整任务管理」。", analysis="generic"),
+                  expect="高级区切到「模拟盘任务管理」。", analysis="generic"),
         ],
     },
     {
@@ -606,7 +606,7 @@ class _ResultRunner(QWidget):
                                                            r.get("action", ""), r.get("result", "")))
                     lines.append("解读：filled 在 paper 下是模拟成交；真实下单请到「成交对账」看 SENT/DEAL。")
             elif what == "advanced_trade":
-                lines.append("完整任务管理在上方标签页（「操作台 / 📖 README / 完整任务管理」），"
+                lines.append("模拟盘任务管理在上方标签页（「操作台 / 📖 README / 模拟盘任务管理」），"
                              "点标签即可切换；结果保留在本页。")
         except Exception as e:  # noqa: BLE001
             lines, color, ok = ["❌ 本地读取失败：%s" % e], _BAD, False
@@ -725,17 +725,17 @@ class TradeOpsTab(QWidget):
             "\n"
             "【结果区】\n"
             "  绿色=通过　红色=阻塞　原始输出可折叠　命令原文可复制。\n"
-            "  「高级」按钮打开完整任务管理（独立窗口），保留老功能。\n"
+            "  「高级」按钮打开模拟盘任务管理（独立窗口），保留老功能。\n"
             "\n"
             "【与「QMT 持仓/委托/成交」页的分工】\n"
             "  那边只看执行结果/回执/巡诊；本页负责操作与命令，源码复制只在此处。")
         readme.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
         self.main_tabs.addTab(work, "操作台")
         self.main_tabs.addTab(readme, "📖 README")
-        # 2026-12-17：完整任务管理放操作台旁；原「全部命令」已并入一级「命令表」（命令中心）
+        # 2026-12-17：模拟盘任务管理放操作台旁；原「全部命令」已并入一级「命令表」（命令中心）
         self.main_tabs.addTab(LazyTab(
             lambda: __import__("ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
-            "完整任务管理"), "完整任务管理")
+            "模拟盘任务管理"), "模拟盘任务管理")
         outer.addWidget(self.main_tabs, 1)
 
     def _run_cloud_sync(self):
@@ -809,8 +809,8 @@ class TradeOpsTab(QWidget):
             self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 
     def _goto_tab(self, title=None):
-        """runner 里的「打开完整任务管理」跳到操作台旁的同名 Tab。"""
-        target = title or "完整任务管理"
+        """runner 里的「打开模拟盘任务管理」跳到操作台旁的同名 Tab。"""
+        target = title or "模拟盘任务管理"
         for i in range(self.main_tabs.count()):
             if self.main_tabs.tabText(i) == target:
                 self.main_tabs.setCurrentIndex(i)
