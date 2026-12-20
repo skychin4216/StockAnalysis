@@ -9811,7 +9811,7 @@ def _etf_pure_screen_node(ctx, node, inputs):
             "kdjJ": round(kdj_j, 1),
             "positionHint": ("清仓（绿柱跌破MA20）" if (macd_bar <= 0 and c < ma20) else
                              ("卖多留少（红转绿降仓）" if _macd_state == "red_to_green" else
-                              ("转红加仓" if _macd_state == "green_to_red" else ""))),
+                              ("转红分批加回（优先回原仓，单次≤3成）" if _macd_state == "green_to_red" else ""))),
             "gates": {"ras": cond_ras, "macd": cond_macd, "obv": cond_obv,
                       "rsi": cond_rsi, "pos": cond_pos, "amount": cond_amt},
             "kline": _etf_kline_desc(closes, len(closes) - 1),
