@@ -1,19 +1,9 @@
 # coding:utf-8
-# ===== WBO 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
-# 版本    : v20261219b（2026-12-19：_fetch_period_history 支持 jobs 多任务队列 + etfiopv 周期；上版 v20261219a：新增 _fetch_period_history —— QMT 60m/1h/30m/5m/1d 周期历史请求
-#           → data/qmt_bridge/period_history_export.json；PC smalltools/qmt/qmt_period_history.py
-#           --build-120m 用 1h 合成 120 分钟。上版 v20261216a（2026-12-16：修撤单三处根因——init 开启 set_auto_trade_callback(True)
-#           （此前 order/deal 回报永不触发 → ORDER_ID_MAP 恒空 → 撤单必超时）；
-#           新增 _refresh_order_id_map() 用 get_trade_detail_data(...,'order') 兜底查委托建映射；
-#           cancel 不存在时如实落 CANCEL_UNSUPPORTED（内置策略无撤单 API，不再伪装超时）。
-#           上版 v20261214a（2026-12-14：主板判据统一到「排除法+裸码归一化」，补 ETF/LOF 排除；
-#           行为与 v20261213b 等价但口径更严，详见 smalltools/qmt/verify_board_consistency.py）
-# 规模    : 1586 行 / 24 个顶层函数
+# ===== 版本号（唯一来源；改版本只改这一行） =====
+WBO_VERSION = 'v20261221a'
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
-#           2026-12-09 核查：D 盘密文 sha256:a16d726c… / mtime 2026-12-07 23:21，
-#           比本文件旧（缺 _export_auction / _export_contract_meta / _block_alert /
-#           _brief / _ci_call 5 个函数）→ 需重新加密部署才能有 09:25 AUCTION_OPEN 竞价导出。
+#           日志横幅 [WBO_BUILD] 直接打印本常量；日志里没有该行 = QMT 跑的还是旧代码。
 # 生成    : python smalltools/qmt/qmt_wbo_version.py --write
 # ===============================================================
 """QMT 内置策略：WBO 文件桥接下单执行器（2026-12-07 中文日志版）。
@@ -709,7 +699,7 @@ def _export_tick(ContextInfo):
 def init(ContextInfo):
     # 版本横幅：日志里没有这一行 = QMT 里跑的还是旧代码。
     # 处理：QMT 模型编辑器 Ctrl+A 粘贴最新 core/qmt/WBO.py → 重新编译 → 在「模型交易」运行。
-    print('[StockAnalysis][WBO_BUILD] v20261216a | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出 + 自动回报/撤单映射修复')
+    print('[StockAnalysis][WBO_BUILD] %s | 中文日志版 | 下单执行器 + 双实例CAS + 竞价/合约/持仓导出 + 自动回报/撤单映射修复' % WBO_VERSION)
     ContextInfo.accid = ACCOUNT_ID
     if ACCOUNT_ID:
         ContextInfo.set_account(ACCOUNT_ID)
@@ -1705,11 +1695,15 @@ def resonance_poll(ContextInfo):
         # 2026-11-19WBO userOrderIdWBO dealInfo.m_strRemark WBO
         # PC WBO/WBO qmt_live WBO
         # 2026-11-20 WBO tag/keyWBO remark WBORDER_ID_MAP WBO
-        _pfx = ('BS|' if side == 'buy' else 'SS|') if sim_mode else (('B|' if side == 'buy' else 'S|'))
+        # 2026-12-21：逐票实盘/模拟——订单可带 sim 字段覆盖全局账号属性
+        #   （实盘 B|/S|，模拟 BS|/SS|；未带则沿用 sim_mode）
+        _osim = o.get('sim')
+        _sim = sim_mode if _osim is None else bool(_osim)
+        _pfx = ('BS|' if side == 'buy' else 'SS|') if _sim else (('B|' if side == 'buy' else 'S|'))
         user_order_id = _pfx + str(o.get('tag') or key)
         try:
             _log('SUBMIT', code=code, side=side, qty=qty, price=price,
-                 user_order_id=user_order_id, sim=sim_mode)
+                 user_order_id=user_order_id, sim=_sim)
             ret = passorder(op, 1101, ACCOUNT_ID, code, 11, price, qty,
                             STRATEGY_NAME, 2, user_order_id, ContextInfo)
             ok = (ret == 0)
@@ -1811,4 +1805,4 @@ def handlebar(ContextInfo):
     except Exception:
         pass
 
-# ===== END OF WBO v20261216a =====
+# ===== END OF WBO =====

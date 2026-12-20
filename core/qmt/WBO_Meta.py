@@ -1,15 +1,13 @@
 # coding:utf-8
-# ===== WBO_Meta 版本台账（便于回溯，勿删；改代码后请同步更新本块） =====
-# 版本    : v20261213b
+# ===== 版本号（唯一来源；改版本只改这一行） =====
+WBO_META_VERSION = 'v20261220a'
 # 规模    : 562 行 / 14 个顶层函数
 # 角色    : 纯数据策略（与 WBO.py 下单实例分离，META_POLL_SEC=600s 一轮）
 # 产出    : meta_full_export.json（API 探测 + 合约/持仓/指数全量）、cb_export.json（可转债）
 # 部署说明: D:/QMT/python/WBO_Meta.py 是 base64 密文（磁盘实际名 WBO_META.py，单行），
 #           **不能在里面加注释**；版本信息在伴随文件
 #           WBO_Meta.version.json + WBO_Meta.sha256（记录密文 sha256/mtime/来源 commit）。
-#           2026-12-09 核查：D 盘密文 sha256:1f156d42… / 39006 字节 / mtime 2026-12-07 23:22，
-#           明文最后保存 2026-12-07 02:13 → 密文晚于明文，但密文无法反推版本；
-#           改过本文件就必须重新加密部署，否则 QMT 跑的还是旧版。
+#           日志横幅 [WBO_META_BUILD] 直接打印本常量；改过本文件就必须重新粘贴部署。
 # 生成    : python smalltools/qmt/qmt_wbo_version.py --write
 # ===============================================================
 """QMT 独立数据策略 WBO_Meta（2026-12-06，手册 §13.6）。
@@ -45,16 +43,16 @@ passorder / 写 fills，还要导出 K 线、分钟线、竞价全推，实测 7
 1. 新建 Python 策略模型，Ctrl+A 粘贴本文件，保存为 `WBO_Meta.py`。
 2. 周期建议「日线」（见下）：本策略不下单、不依赖逐笔轮询，handlebar 只是驱动源；
    主 WBO（下单实例）必须保持「1分钟」。
-3. 日志出现 `[StockAnalysis][WBO_META_BUILD] v20261213b` + `META_FULL_EXPORT` 即生效；
+3. 日志出现 `[StockAnalysis][WBO_META_BUILD] <版本号>` + `META_FULL_EXPORT` 即生效；
    所有日志格式为 `[英文TAG] [中文说明]`，中文说明解释当前在做什么。
 4. 主 WBO 仍必须单独在「模型交易」界面运行；**不要**把本文件当作下单模型。
 
 ## ⚠ 2026-12-06 二次实测：第二个模型连 handlebar 也不触发
 手册 §8.6：QMT「模拟模式」的 `run_time` 定时器不触发；主 `WBO.py` 正常是因为它的
-`handlebar` 每根 1m K 都会调 `resonance_poll`。`v20261206c` 改成 handlebar 兜底后，
+`handlebar` 每根 1m K 都会调 `resonance_poll`。早期版本改成 handlebar 兜底后，
 21:02:25 启动并打印 INIT，但此后 1 小时没有任何一次 `meta_poll` —— 即**第二个独立模型
 在本机 QMT 里既不触发 run_time、也不触发 handlebar**（主 WBO 同期每 ~76s 有输出）。
-`v20261206d` 因此把首轮导出直接放进 `init()`：只要模型启动成功（banner 出现），
+因此把首轮导出直接放进 `init()`：只要模型启动成功（banner 出现），
 `meta_full_export.json` / `cb_export.json` 立即写一次，不再依赖任何定时器；
 `handlebar` 仍保留 600s 节流续跑，并加 `[WBO_META][HANDLEBAR]` 心跳用于判断是否被调用。
 """
@@ -72,8 +70,8 @@ MAX_CB_CODES = 80
 # 若日志里有 WBO_Meta 实例却连这一行都没有 → QMT 跑的是旧缓存/旧部署文件，
 # 不是本源码；先在模型编辑器 Ctrl+A 重粘贴并重编译。
 try:
-    print('[StockAnalysis][WBO_META_LOAD] v20261213b 策略文件已加载；'
-          '随后应有 [WBO_META_BUILD] 与 [META_FULL_EXPORT] 两行')
+    print('[StockAnalysis][WBO_META_LOAD] %s 策略文件已加载；'
+          '随后应有 [WBO_META_BUILD] 与 [META_FULL_EXPORT] 两行' % WBO_META_VERSION)
 except Exception:
     pass
 
@@ -558,10 +556,10 @@ def _meta_poll_once(ContextInfo, full=True):
 
 
 def init(ContextInfo):
-    print('[StockAnalysis][WBO_META_BUILD] v20261213b | 中文日志版 | 全量API探测 + 可转债(T+0)数据导出 | 不下单')
+    print('[StockAnalysis][WBO_META_BUILD] %s | 中文日志版 | 全量API探测 + 可转债(T+0)数据导出 | 不下单' % WBO_META_VERSION)
     _period = getattr(ContextInfo, 'period', None) or getattr(ContextInfo, 'cycle', None) or '?'
-    print('[StockAnalysis][WBO_META][启动] init 入口 @%s ｜版本=v20261213b ｜周期=%s ｜主图=%s'
-          % (time.strftime('%Y-%m-%d %H:%M:%S'), _period,
+    print('[StockAnalysis][WBO_META][启动] init 入口 @%s ｜版本=%s ｜周期=%s ｜主图=%s'
+          % (time.strftime('%Y-%m-%d %H:%M:%S'), WBO_META_VERSION, _period,
              getattr(ContextInfo, 'stockcode', '?') or '?'))
     print('[StockAnalysis][WBO_META][启动] init 首导出与模型周期无关：日线/1分钟都会立即导一次')
     ContextInfo.meta_bridge_dir = _bridge_dir()
@@ -584,7 +582,7 @@ def init(ContextInfo):
          timer='%ds(work)/%ds(tick)' % (META_POLL_SEC, META_TIMER_SEC),
          driver='init_first_export+handlebar+run_time', probes=len(API_PROBES),
          period=_period)
-    # ★ v20261206d：init 里直接导一次。实测第二个独立模型连 handlebar 都不触发，
+    # ★ init 里直接导一次。实测第二个独立模型连 handlebar 都不触发，
     #   只把导出挂在定时器/handlebar 上会永远没有 meta_full_export.json。
     #   _probe 内部吞异常、111 个探测都是本地符号/轻量接口，init 里同步跑是安全的。
     try:
@@ -612,4 +610,4 @@ def handlebar(ContextInfo):
     meta_poll(ContextInfo)
 
 
-# ===== END OF WBO_Meta v20261213b =====
+# ===== END OF WBO_Meta =====

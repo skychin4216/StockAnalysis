@@ -779,7 +779,7 @@ class TradeOpsTab(QWidget):
         """首屏直取三个 QMT 策略源码；不进子页、不起子进程。"""
         name = self.quick_strategy.currentText()
         try:
-            from ui.gui.ops_tab import STRATEGY_VERSION
+            from ui.gui.ops_tab import strategy_version
             # 2026-12-11：exe 冻结后 __file__ 在 _internal/ui/gui，naive 三层上跳找不到仓库；
             # 改用 py_runner.repo_root（覆盖源码/onedir/多盘符），再逐个候选兜底。
             root = py_runner.repo_root()
@@ -804,7 +804,7 @@ class TradeOpsTab(QWidget):
                 lines[0] = lines[0].lstrip()
             QApplication.clipboard().setText("\n".join(lines))
             self.runner.status.setText("✅ 已复制 %s（%s）→ QMT 编辑器 Ctrl+A 后粘贴"
-                                       % (name, STRATEGY_VERSION))
+                                       % (name, strategy_version(name)))
         except Exception as e:  # noqa: BLE001
             self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 

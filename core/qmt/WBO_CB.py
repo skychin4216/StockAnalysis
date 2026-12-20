@@ -1,6 +1,6 @@
 # coding:utf-8
-# ===== WBO_CB 版本台账（便于回溯，勿删） =====
-# 版本    : v20261213b（与 WBO / WBO_Meta 保持一致）
+# ===== 版本号（唯一来源；改版本只改这一行） =====
+WBO_CB_VERSION = 'v20261220a'
 # 角色    : 可转债 T+0 策略（第三个 QMT 模型，只读 CB 数据 + 写带 CB| 标签的订单）
 # 下单通道: 不直接 passorder；写 data/qmt_bridge/orders.json，由唯一执行实例 WBO.py 报单
 # 安全闸  : live+token+HMAC+30s心跳、单笔3万、10张整手、最多3只、每日最多3买、60s冷却
@@ -22,7 +22,7 @@
     WBO_CB.py   = 可转债 T+0 决策实例（本文件，默认只观察不下单）
 
 与 WBO_Meta 一样，本文件不 import 仓库模块（QMT 策略编辑器是纯文件编译），
-所有常量与路径写在本文件内；改任何一处都要同步更新顶部版本台账。
+所有常量与路径写在本文件内；改任何一处都要同步更新顶部版本号 WBO_CB_VERSION。
 """
 import hashlib
 import hmac
@@ -278,8 +278,8 @@ def cb_poll(ContextInfo):
 
 
 def init(ContextInfo):
-    print('[StockAnalysis][WBO_CB_BUILD] v20261213b | 可转债 T+0 策略 | '
-          '默认观察模式（cb_live.flag 打开才写单）')
+    print('[StockAnalysis][WBO_CB_BUILD] %s | 可转债 T+0 策略 | '
+          '默认观察模式（cb_live.flag 打开才写单）' % WBO_CB_VERSION)
     cb_poll(ContextInfo)
     _log('INIT', bridge=ContextInfo.cb_bridge_dir,
          live=_live_enabled(ContextInfo.cb_bridge_dir), max_amount=MAX_AMOUNT)

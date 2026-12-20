@@ -88,8 +88,8 @@ def _xt_code(c6):
     return c6 + (".SH" if c6[0] in "69" else ".BJ" if c6[0] in "48" else ".SZ")
 
 
-def build_order(code6, name, side, qty, price, reason=""):
-    """构造一条桥接卖单（未落盘）。"""
+def build_order(code6, name, side, qty, price, reason="", sim=None):
+    """构造一条桥接卖单（未落盘）。sim=None 走全局账号属性；True/False 为该单显式模拟/实盘。"""
     c6 = str(code6 or "")[-6:]
     qty = int(qty or 0)
     price = float(price or 0)
@@ -99,7 +99,7 @@ def build_order(code6, name, side, qty, price, reason=""):
     if not xt:
         return None
     today = time.strftime("%Y-%m-%d")
-    return {
+    _o = {
         "id": "%s|%s|%s|%s" % (TAG_PREFIX, today, c6, reason[:24] or "sell"),
         "qmt_code": xt,
         "code": xt,
@@ -113,6 +113,9 @@ def build_order(code6, name, side, qty, price, reason=""):
         "source": SOURCE,
         "tag": "%s|%s" % (TAG_PREFIX, reason[:24] or "sell"),
     }
+    if sim is not None:
+        _o["sim"] = bool(sim)
+    return _o
 
 
 def merge_orders(new_orders, token=None):
@@ -367,7 +370,9 @@ def remark_for_order(order_id):
         if str(o.get("id") or "") != oid:
             continue
         side = str(o.get("side") or "buy").lower()
-        if sim:
+        _osim = o.get("sim")
+        _sim = sim if _osim is None else bool(_osim)
+        if _sim:
             pfx = "BS|" if side == "buy" else "SS|"
         else:
             pfx = "B|" if side == "buy" else "S|"

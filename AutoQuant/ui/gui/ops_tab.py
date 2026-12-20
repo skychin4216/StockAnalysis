@@ -22,6 +22,7 @@
 """
 import json
 import os
+import re
 import shlex
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, QSignalBlocker, Qt
@@ -534,8 +535,21 @@ class DaemonPanel(_Runner):
 # 用户口径：「单按钮的组合写法按功能分类分成几个下拉」。
 # 与终端命令页共用 _DropdownPanel，命令表 QMT_COMMANDS 是单一事实源，
 # 真正的实现全在 smalltools/qmt/*，本页只拼命令 / 复制源码。
-# 三个 QMT 策略版本必须一致（2026-12-09 用户口径），新增策略只需往这里加一行。
-STRATEGY_VERSION = "v20261209a"
+def strategy_version(name="WBO.py"):
+    """读取 core/qmt/<name> 顶部唯一版本常量（改版本只改策略文件顶部一行）。"""
+    try:
+        root = py_runner.repo_root() or r"E://Android//StockAnalysis"
+        p = os.path.join(root, "core", "qmt", name)
+        s = open(p, encoding="utf-8").read()
+        m = re.search(r"^[A-Z_]+_VERSION\s*=\s*['\"]([^'\"]+)['\"]", s, re.M)
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    return "?"
+
+
+STRATEGY_VERSION = strategy_version("WBO.py")  # 兼容旧引用；各策略以自身顶部常量为准
 STRATEGY_FILES = {
     "WBO.py": "唯一下单实例：股票/竞价/订单验签（1分钟）",
     "WBO_Meta.py": "数据实例：快探测 + cb_export.json（不下单）",
@@ -610,7 +624,7 @@ QMT_COMMANDS = [
     {"group": "⑥ 部署与源码", "label": "复制策略源码（下拉选）", "script": None,
      "action": "copy_strategy",
      "desc": "在本页顶部「策略」下拉里选 WBO / WBO_Meta / WBO_CB，点执行把对应源码复制到剪贴板。"
-             "三个文件版本必须一致（%s）；改了 PC 源码不会自动生效，要在 QMT 模型编辑器 Ctrl+A 后重新粘贴并加密运行。"
+             "版本号取各策略文件顶部唯一常量（WBO 当前 %s）；改了 PC 源码不会自动生效，要在 QMT 模型编辑器 Ctrl+A 后重新粘贴并加密运行。"
              "WBO_CB 默认只写 cb_signals.json 观察，改 data/qmt_bridge/cb_live.flag 为「live:true」才写订单。"
              % STRATEGY_VERSION,
      "funcs": [("复制到剪贴板", [], "QMT 里 Ctrl+A 后从第一列粘贴；首行必须顶格 # coding:utf-8")]},
@@ -712,8 +726,8 @@ class QmtPanel(_DropdownPanel):
         for name, role in STRATEGY_FILES.items():
             self.strategy_combo.addItem(name, role)
         self.strategy_combo.view().setMinimumWidth(420)
-        self.strategy_combo.setToolTip("WBO / WBO_Meta / WBO_CB 版本必须一致："
-                                       + STRATEGY_VERSION)
+        self.strategy_combo.setToolTip("各策略版本取文件顶部唯一常量（WBO 当前 %s）"
+                                       % STRATEGY_VERSION)
         row.addWidget(self.strategy_combo)
         row.addWidget(QLabel("（选好后用「⑥ 部署与源码 → 复制策略源码」）"))
         row.addStretch(1)
@@ -723,14 +737,15 @@ class QmtPanel(_DropdownPanel):
     def copy_strategy(self):
         name = (self.strategy_combo.currentText() if self.strategy_combo else "") or "WBO.py"
         role = STRATEGY_FILES.get(name, "")
-        self._copy_qmt_file(name, STRATEGY_VERSION)
-        self.log.appendPlainText("策略角色：%s ｜ 统一版本 %s" % (role, STRATEGY_VERSION))
+        ver = strategy_version(name)
+        self._copy_qmt_file(name, ver)
+        self.log.appendPlainText("策略角色：%s ｜版本 %s" % (role, ver))
 
     def copy_wbo(self):
-        self._copy_qmt_file("WBO.py", STRATEGY_VERSION)
+        self._copy_qmt_file("WBO.py", strategy_version("WBO.py"))
 
     def copy_wbo_meta(self):
-        self._copy_qmt_file("WBO_Meta.py", STRATEGY_VERSION)
+        self._copy_qmt_file("WBO_Meta.py", strategy_version("WBO_Meta.py"))
 
     def _copy_qmt_file(self, name, banner):
         p = os.path.join(py_runner.repo_root() or "", "core", "qmt", name)

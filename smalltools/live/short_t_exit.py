@@ -435,7 +435,8 @@ def _build_bridge_order(r):
         return _QBO.build_order(
             r.get("code"), r.get("name"), "sell",
             int(r.get("sell_qty") or 0), float(r.get("price") or 0),
-            reason="短T:" + str(r.get("why") or "")[:20])
+            reason="短T:" + str(r.get("why") or "")[:20],
+            sim=(False if r.get("live") else None))
     except Exception:  # noqa: BLE001
         return None
 
@@ -565,6 +566,7 @@ def run(apply=False, live=False, log=print):
                      "hold_guard_applied": hg_apply,
                      "hold_guard_action": _act_hg or "",
                      "hold_guard_why": _why_hg or "",
+                     "live": bool(h.get("live")),
                      "why": why})
         if act != "HOLD":
             new_stage = 2 if act == "SELL_ALL" else stage + 1
