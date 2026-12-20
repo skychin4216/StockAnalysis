@@ -137,7 +137,7 @@ def _tt_load_holdings():
             _mode = _mode_of(h)
         except Exception:
             _m = str(h.get('mode') or '').strip().lower()
-            _mode = _m if _m in ('tt', 'un', 'swing') else ('un' if h.get('no_cut') else 'tt')
+            _mode = _m if _m in ('tt', 'un', 'swing') else 'tt'
         out.append({
             'code': h['code'],
             'name': h.get('name', ''),
@@ -1131,16 +1131,16 @@ def _tt_fallback(ctx, node, inputs):
 
 def _tt_n_holdings_load(ctx, node, inputs):
     holdings = _tt_load_holdings()
-    # 2026-12-20：按逐票操作方式分流 —— 做T管线只跑 mode=tt（默认）；
-    # un（解套）由 holdings_mgmt.hm_unwind_check / signal_unwind 处理，swing 由波段建议处理。
-    skipped = [h for h in holdings if h.get('mode', 'tt') != 'tt']
+    # 2026-12-20：按逐票操作方式分流 —— 做T管线跑 mode=tt/swing（波段默认也支持做T）；
+    # un（解套）由 holdings_mgmt.hm_unwind_check / signal_unwind 处理。
+    skipped = [h for h in holdings if h.get('mode', 'tt') == 'un']
     if skipped:
         try:
-            ctx.notes.append('做T管线跳过非做T持仓 %d 只（解套/波段走各自管线）：%s' % (
+            ctx.notes.append('做T管线跳过解套持仓 %d 只（走解套管线）：%s' % (
                 len(skipped), ','.join(str(h.get('code')) for h in skipped)))
         except Exception:
             pass
-    holdings = [h for h in holdings if h.get('mode', 'tt') == 'tt']
+    holdings = [h for h in holdings if h.get('mode', 'tt') != 'un']
     data = []
     for h in holdings:
         snaps = _tt_snaps(h['code'])
@@ -1338,7 +1338,7 @@ def run_t_trade(asof=None, use_realtime=None):
         asof = _tt_next_trade_date()
     if use_realtime is None:
         use_realtime = (asof >= datetime.date.today().strftime('%Y-%m-%d'))
-    holdings = [h for h in _tt_load_holdings() if h.get('mode', 'tt') == 'tt']
+    holdings = [h for h in _tt_load_holdings() if h.get('mode', 'tt') != 'un']
     scale, slabel = _tt_slot_scale()
     ov, tr = _tt_market_ctx()
     news_score = _tt_news_strength()

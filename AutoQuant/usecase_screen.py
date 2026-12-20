@@ -444,6 +444,14 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     #   中线：打平（1.35 vs 1.24）→ 沿用三态
     #   旧的旧长线链 XML 已删除，长线不再有"回退三态"的路径。
     _stake = _market_stake(cache, asof)  # PHASE_ONLY_PERIODS 来自 usecase_period_map
+    # 2026-12-20 用户口径：大盘下跌/震荡转弱 → 中线/长线/ETF 清仓不选股，只保留短线
+    try:
+        from market import risk_regime as _RR
+        _risk_off, _risk_why, _risk_detail = _RR.risk_off(cache, asof)
+    except Exception:  # noqa: BLE001
+        _risk_off, _risk_why, _risk_detail = False, "", {}
+    if _risk_off:
+        print("[风险闸] %s → 中线/长线/ETF 清仓跳过，只保留短线选股" % _risk_why)
 
     # 2026-11-11 短线专用宇宙：独立短线库 + 运行时按需拉取缺 K 线的候选票。
     # 只作用于短线链，中/长线与回测仍走主库 714（主库体积、行为零变化）。
@@ -463,9 +471,14 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     #   PC/APK 共用同一份 wbo_short_usecase.xml + 同一组节点参数。
     #   旧写法是 `from wbo import wbo_short; scan_short(...)` 直调 → 与 APK 的 DAG 链
     #   是两套入口，XML 参数改动对 PC 无效（"两端不同步"的根源）。
-    print("[链路] 短线→WBO主战场(usecase=wbo_short)；中线→三态；长线→四相 phase_long_%s" % _stake)
+    print("[链路] 短线→WBO主战场(usecase=wbo_short)；中线→WBO中线(wbo_mid)；长线→四相 phase_long_%s" % _stake)
     for pkey, label in PERIODS:
         try:
+            if _risk_off and pkey in ("mid", "long", "fund"):
+                print("[%s] ⛔ 风险闸：%s → 清仓不选股（只保留短线）" % (label, _risk_why))
+                result[label] = []
+                notes_all.append("[风险闸] %s：%s → 跳过" % (label, _risk_why))
+                continue
             _cache = short_cache if pkey == "short" else cache
             uid = resolve_usecase(pkey, _stake)  # 唯一映射源，杜绝与 quad_refresh 漂移
             runner = UseCaseRunner(uid, cache=_cache, asof=asof, period=pkey)

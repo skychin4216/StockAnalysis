@@ -9757,8 +9757,15 @@ def _etf_pure_screen_node(ctx, node, inputs):
         is_broad = _etf_code6(code) in broad_set
         if is_broad and excl_broad:
             base_buy = False                            # 宽基：只做 T，不作低位底仓
-        t_buy = bool(rsi6 <= rsi_lo and macd_bar < prev_bar)
-        t_sell = bool(rsi6 >= rsi_sell and macd_bar > prev_bar)
+        # 2026-12-20 用户口径：ETF 做T只在大盘震荡/向上（OSCILLATION/BULLISH）；
+        # 大盘下跌趋势（BEARISH）→ 禁止低吸 t_buy，直接给清仓信号 tSell/clear。
+        if mkt == "BEARISH":
+            t_buy = False
+            t_sell = True
+        else:
+            t_buy = bool(rsi6 <= rsi_lo and macd_bar < prev_bar)
+            t_sell = bool(rsi6 >= rsi_sell and macd_bar > prev_bar)
+        _etf_clear = bool(mkt == "BEARISH" or t_sell)
         pos_score = (2.0 if dd <= dd_lo + 0.08 else
                      (1.5 if dd <= dd_lo + 0.16 else 1.0)) if cond_pos else 0.0
         score = ((2.0 if g2r else 0.0) + (2.0 if dif[-1] > dea[-1] else 0.0)
@@ -9771,7 +9778,8 @@ def _etf_pure_screen_node(ctx, node, inputs):
             "rsi6": round(rsi6, 1), "macd": macd_t, "obv": obv_t,
             "rasGreen2Red": g2r, "rasSlope": round(slopes[-1], 6) if slopes else None,
             "amountYi": round(amt_yi, 2), "minAmountYi": min_amt, "broad": is_broad,
-            "baseBuy": base_buy, "wboLowBuy": wbo_low_buy, "tBuy": t_buy, "tSell": t_sell, "score": round(score, 2),
+            "baseBuy": base_buy, "wboLowBuy": wbo_low_buy, "tBuy": t_buy, "tSell": t_sell,
+            "clear": _etf_clear, "etfRegime": mkt, "score": round(score, 2),
             "gates": {"ras": cond_ras, "macd": cond_macd, "obv": cond_obv,
                       "rsi": cond_rsi, "pos": cond_pos, "amount": cond_amt},
             "kline": _etf_kline_desc(closes, len(closes) - 1),
@@ -11244,3 +11252,53 @@ def _register_wave_boost():
 WAVE_BOOST_REGISTERED = _register_wave_boost()
 
 _register_ambush_pool()
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# rally4_scan —— 大涨前四特征通用 Pipeline 节点（2026-12-20 用户口径）
+#   独立 usecase `rally4`（rally4_usecase.xml → rally4_pipeline.xml），
+#   也可被任意选股链引用；四特征 = 涨停/连阳/放量/向上跳空缺口。
+#   默认输出全部候选按特征分降序（passed=四特征全中）；硬筛由调用方/环境决定。
+# ══════════════════════════════════════════════════════════════════════════
+@register("rally4_scan")
+def _rally4_scan_node(ctx, node, inputs):
+    """扫描候选池，输出四特征明细（PC/APK 同口径，算法见 smalltools/screen/rally4.py）。"""
+    try:
+        from screen import rally4 as _R4
+    except Exception as e:  # noqa: BLE001
+        ctx.notes.append("[%s] rally4 不可用: %s" % (node.id, e))
+        return {"rows": [], "count": 0}
+    cache = ctx.cache or {}
+    pool = None
+    try:
+        pool = ctx.stock_pool or None
+    except Exception:  # noqa: BLE001
+        pool = None
+    codes = list(pool) if pool else [c for c in cache.keys()]
+    rows = []
+    for cid in codes:
+        if str(cid).startswith(("sh000", "sz399")):
+            continue
+        ent = cache.get(cid) or {}
+        snaps = [s for s in (ent.get("snaps") or [])
+                 if s.get("close") and (not ctx.asof or str(s.get("date")) <= str(ctx.asof))]
+        if len(snaps) < 60:
+            continue
+        name = ent.get("name") or cid
+        f = _R4.evaluate(snaps, code=cid, name=name)
+        if f["count"] <= 0 and not _bool_cfg(node.config.get("includeZero"), False):
+            continue
+        rows.append({
+            "code": cid, "name": name, "score": f["score"], "count": f["count"],
+            "passed": f["passed"], "a": f["a"], "b": f["b"], "c": f["c"], "d": f["d"],
+            "features": "".join(k for k in "abcd" if f[k]),
+            "reason": "大涨前4特征(%s%s)" % (
+                "".join(k for k in "abcd" if f[k]), "·全中" if f["passed"] else ""),
+        })
+    rows.sort(key=lambda r: (-r["score"], r["code"]))
+    out = {"rows": rows, "count": len(rows),
+           "passed": sum(1 for r in rows if r["passed"]),
+           "note": "rally4_scan: 四特征全中 %d 只 / 命中特征 %d 只" % (
+               sum(1 for r in rows if r["passed"]), len(rows))}
+    ctx.stage(node.id, out)
+    return out

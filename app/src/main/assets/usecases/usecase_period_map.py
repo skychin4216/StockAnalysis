@@ -8,9 +8,9 @@ exe 四周期页与 PC 生产/APK 精选结果不一致。此类 bug 的根因�
 
 口径（2026-12-20 定稿）：
   short  -> wbo_short                WBO 主战场（Wave+BB+OBV）
-  mid    -> mid_term                 中线三态（bullish/oscillation/bearish 路由）
+  mid    -> wbo_mid                  WBO 选股 + 中线持有规则（2026-12-20 A/B 胜出后切换）
   long   -> phase_long_{stake}       长线四相五层，stake 按大盘 regime 动态选
-  fund   -> etf_five_condition       ETF/基金五条件
+  fund   -> etf_five_condition       ETF/基金五条件（+ WBO 低位补充买点）
 
 注意：short_term_period / mid_term_period 是 APK 工作台「并行版」仍在用的三态
 usecase（公共研判由工作台播种一次），不是生产主链别名；不参与本表的周期解析，
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 PERIOD_USECASE = {
     "short": "wbo_short",
-    "mid": "mid",
+    "mid": "wbo_mid",
     "long": "phase_long_{stake}",
     "fund": "etf_five_condition",
 }

@@ -67,7 +67,8 @@ INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 _MID_MODE = os.environ.get("BT_MID_USECASE", "mid").strip().lower()
 _SHORT_UC = ("short_term_period" if os.environ.get("BT_SHORT_USECASE", "wbo_short").strip() == "legacy"
              else resolve_usecase("short"))
-# 2026-12-20：A/B 支持四相中线 phase_mid_{stake}（BT_MID_USECASE=phase），默认仍生产 mid（三态）
+# 2026-12-20：A/B 支持四相中线 phase_mid_{stake}（BT_MID_USECASE=phase），
+# 默认 wbo_mid（WBO 选股 + 中线持有规则）；BT_MID_USECASE=period 回退旧三态 mid_term_period。
 _MID_UC = ("mid_term_period" if _MID_MODE == "period"
            else ("phase_mid_oscillation" if _MID_MODE in ("phase", "phase_mid", "四相")
                  else resolve_usecase("mid")))

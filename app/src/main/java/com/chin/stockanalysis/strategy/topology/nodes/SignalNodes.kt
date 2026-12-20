@@ -169,7 +169,6 @@ private fun loadHoldingsFromJson(ctx: PipelineContext): List<SigHolding>? {
                     mode = run {
                         val m = o.optString("mode", "").trim().lowercase()
                         if (m == "un" || m == "swing") m
-                        else if (o.optBoolean("no_cut", false)) "un"
                         else com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, code)
                     }
                 )
@@ -281,7 +280,7 @@ class SignalTtComputeNode : PipelineNode<Any?, Any?> {
     override val nodeId = "signal_tt_compute"; override val nodeName = "做T参数计算"; override val nodeType = NodeType.STRATEGY
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
         val hs = ((context.stageOutputs["signal_holdings"] as? List<SigHolding>) ?: emptyList())
-            .filter { it.mode == "tt" }  // 2026-12-20：做T管线只跑 mode=tt
+            .filter { it.mode != "un" }  // 2026-12-20：做T信号跑 tt/swing；解套走 signal_unwind
         val rows = hs.map { h ->
             val snaps = toSnapList(snapsOf(context, h.code, 60))
             if (snaps.isEmpty()) return@map Triple(h, null, "无K线")

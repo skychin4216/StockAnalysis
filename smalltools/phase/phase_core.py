@@ -1031,6 +1031,29 @@ def phase_score(ctx, node, inputs):
             if _c20 > 3.0 and pos > 50.0:
                 s -= 12.0                           # 熊市里仍高位上涨：不追
 
+        # ── WBO 低位买点作为标准买入时机加分（2026-12-20 用户口径：WBO 通用化）──
+        # 长线四相 C2 段（池 ~100 只）叠加：当前 bar 处于 WBO 波浪买点 → +6 分（提高买点盈亏比）。
+        # 中线已直接改用 wbo_mid（WBO 选股）；ETF 已内置 wboLowBuy；短线本来就是 wbo_short。
+        # 开关 PHASE_WBO_BONUS=0 可关。
+        if period == "long" and stage in ("c2", "all"):
+            try:
+                _wbo_b = float(os.environ.get("PHASE_WBO_BONUS", "6") or 6)
+            except (TypeError, ValueError):
+                _wbo_b = 6.0
+            if _wbo_b > 0 and len(snaps) >= 80:
+                try:
+                    from wave.elliott_wave import wave_signals as _wave_signals
+                    _sub = snaps[-250:]
+                    _h = [_f(x.get("high")) or _f(x.get("close")) for x in _sub]
+                    _l = [_f(x.get("low")) or _f(x.get("close")) for x in _sub]
+                    _c = [_f(x.get("close")) for x in _sub]
+                    if min(_h) > 0 and min(_l) > 0 and min(_c) > 0:
+                        _ws = _wave_signals(_h, _l, _c, mode="both", adaptive=True, k=3.0)
+                        if (len(_sub) - 1) in _ws:
+                            s += _wbo_b
+                except Exception:  # noqa: BLE001
+                    pass
+
         s = max(0.0, min(100.0, s))
         scored.append((cid, round(s, 3)))
         feats[cid] = {"pos60": round(pos, 1), "amp20": round(amp, 2),
