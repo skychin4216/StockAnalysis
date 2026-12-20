@@ -1,0 +1,212 @@
+{
+ "updated": "2026-12-18",
+ "picks": [
+  {
+   "code": "sh601600",
+   "name": "中国铝业",
+   "grade": "S",
+   "score": 81.0,
+   "div_yield": 5.4,
+   "price": 7.84,
+   "since": "2026-11-06",
+   "entry_price": 8.59,
+   "grade_score": 80.5,
+   "payout": 36.8,
+   "group": "精选",
+   "flag": ""
+  },
+  {
+   "code": "sh600938",
+   "name": "中国海油",
+   "grade": "S",
+   "score": 76.6,
+   "div_yield": 4.34,
+   "price": 29.79,
+   "since": "2026-11-06",
+   "entry_price": 31.28,
+   "grade_score": 75.5,
+   "payout": 44.1,
+   "group": "精选",
+   "flag": ""
+  },
+  {
+   "code": "sz000568",
+   "name": "泸州老窖",
+   "grade": "A",
+   "score": 54.4,
+   "div_yield": 6.6,
+   "price": 87.5,
+   "since": "2026-11-06",
+   "entry_price": 81.17,
+   "grade_score": 63.0,
+   "payout": 148.1,
+   "group": "精选",
+   "flag": ""
+  },
+  {
+   "code": "sz000807",
+   "name": "云铝股份",
+   "grade": "S",
+   "score": 92.3,
+   "div_yield": 6.26,
+   "price": 20.22,
+   "since": "2026-11-06",
+   "entry_price": 24.52,
+   "grade_score": 85.5,
+   "payout": 33.1,
+   "group": "精选",
+   "flag": "定增频繁"
+  },
+  {
+   "code": "sh600016",
+   "name": "民生银行",
+   "grade": "A",
+   "score": 63.5,
+   "div_yield": 4.99,
+   "price": 3.43,
+   "since": "2026-11-06",
+   "entry_price": 3.4,
+   "grade_score": 66.5,
+   "payout": 28.4,
+   "group": "精选",
+   "flag": "银行·分红再融资"
+  },
+  {
+   "code": "sz000651",
+   "name": "格力电器",
+   "grade": "A",
+   "score": 52.7,
+   "grade_score": 66.2,
+   "div_yield": 7.58,
+   "payout": 67.7,
+   "flag": "",
+   "price": 39.57,
+   "group": "最高股息"
+  },
+  {
+   "code": "sh601838",
+   "name": "成都银行",
+   "grade": "A",
+   "score": 49.5,
+   "grade_score": 63.0,
+   "div_yield": 6.78,
+   "payout": 43.6,
+   "flag": "银行·分红再融资",
+   "price": 20.79,
+   "group": "最高股息"
+  },
+  {
+   "code": "sz000858",
+   "name": "五粮液",
+   "grade": "A",
+   "score": 55.5,
+   "grade_score": 66.0,
+   "div_yield": 6.77,
+   "payout": 164.2,
+   "flag": "",
+   "price": 76.15,
+   "group": "最高股息"
+  },
+  {
+   "code": "sh601229",
+   "name": "上海银行",
+   "grade": "S",
+   "score": 76.8,
+   "grade_score": 74.5,
+   "div_yield": 6.17,
+   "payout": 37.7,
+   "flag": "银行·分红再融资",
+   "price": 8.43,
+   "group": "最高股息"
+  },
+  {
+   "code": "sh601328",
+   "name": "交通银行",
+   "grade": "A",
+   "score": 43.0,
+   "grade_score": 63.1,
+   "div_yield": 5.72,
+   "payout": 43.6,
+   "flag": "银行·分红再融资",
+   "price": 8.61,
+   "group": "最高股息"
+  },
+  {
+   "code": "sh600519",
+   "name": "贵州茅台",
+   "grade": "B",
+   "score": 35.3,
+   "grade_score": 48.4,
+   "div_yield": 5.12,
+   "payout": 118.0,
+   "flag": "",
+   "price": 1516.44,
+   "group": "最高派息率"
+  },
+  {
+   "code": "sh600809",
+   "name": "山西汾酒",
+   "grade": "A",
+   "score": 35.0,
+   "grade_score": 55.6,
+   "div_yield": 4.4,
+   "payout": 87.2,
+   "flag": "",
+   "price": 149.0,
+   "group": "最高派息率"
+  },
+  {
+   "code": "sh600585",
+   "name": "海螺水泥",
+   "grade": "A",
+   "score": 51.4,
+   "grade_score": 61.0,
+   "div_yield": 4.14,
+   "payout": 86.9,
+   "flag": "",
+   "price": 17.86,
+   "group": "最高派息率"
+  },
+  {
+   "code": "sh600011",
+   "name": "华能国际",
+   "grade": "A",
+   "score": 47.6,
+   "grade_score": 65.4,
+   "div_yield": 5.33,
+   "payout": 85.0,
+   "flag": "",
+   "price": 7.51,
+   "group": "最高派息率"
+  },
+  {
+   "code": "sh601088",
+   "name": "中国神华",
+   "grade": "B",
+   "score": 32.1,
+   "grade_score": 54.4,
+   "div_yield": 3.94,
+   "payout": 80.7,
+   "flag": "定增频繁",
+   "price": 50.99,
+   "group": "最高派息率"
+  }
+ ],
+ "groups": [
+  {
+   "key": "精选",
+   "title": "💰 高息精选（综合分最高 · 入选后长期跟踪）",
+   "sep": true
+  },
+  {
+   "key": "最高股息",
+   "title": "📈 最高股息率",
+   "sep": true
+  },
+  {
+   "key": "最高派息率",
+   "title": "💸 最高派息率",
+   "sep": true
+  }
+ ]
+}

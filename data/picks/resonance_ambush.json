@@ -1,0 +1,279 @@
+{
+ "updated": "2026-12-18 14:39:04",
+ "lookback_days": 5,
+ "max_gain_pct": 3.0,
+ "min_resonance": 3,
+ "scanned": 843,
+ "hit_count": 15,
+ "groups": [
+  {
+   "date": "2026-12-18",
+   "count": 6,
+   "hits": [
+    {
+     "code": "sh600025",
+     "name": "华能水电",
+     "price": 11.64,
+     "signal_date": "2026-12-18",
+     "signal_gain_pct": 0.779,
+     "buy_count": 5,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·MA20多头",
+     "six_ok": false,
+     "d_type": false,
+     "strong": true
+    },
+    {
+     "code": "sh600426",
+     "name": "华鲁恒升",
+     "price": 18.32,
+     "signal_date": "2026-12-18",
+     "signal_gain_pct": 0.715,
+     "buy_count": 3,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    },
+    {
+     "code": "sh600036",
+     "name": "招商银行",
+     "price": 42.42,
+     "signal_date": "2026-12-18",
+     "signal_gain_pct": 0.76,
+     "buy_count": 3,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    },
+    {
+     "code": "sh601088",
+     "name": "中国神华",
+     "price": 50.48,
+     "signal_date": "2026-12-18",
+     "signal_gain_pct": 0.96,
+     "buy_count": 4,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    },
+    {
+     "code": "sh600066",
+     "name": "宇通客车",
+     "price": 31.89,
+     "signal_date": "2026-12-18",
+     "signal_gain_pct": 1.046,
+     "buy_count": 4,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    },
+    {
+     "code": "sz002233",
+     "name": "塔牌集团",
+     "price": 7.87,
+     "signal_date": "2026-12-18",
+     "signal_gain_pct": 1.418,
+     "buy_count": 3,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-17",
+   "count": 2,
+   "hits": [
+    {
+     "code": "sz300171",
+     "name": "东富龙",
+     "price": 12.39,
+     "signal_date": "2026-12-17",
+     "signal_gain_pct": 1.468,
+     "buy_count": 3,
+     "bench": "创业板 2348.88 · 买点共振4档 · 跌破MA20(2350.86) → 可建仓",
+     "trend_label": "站上MA10·MA20多头",
+     "six_ok": false,
+     "d_type": false,
+     "strong": true
+    },
+    {
+     "code": "sh600803",
+     "name": "新奥股份",
+     "price": 21.76,
+     "signal_date": "2026-12-17",
+     "signal_gain_pct": 1.361,
+     "buy_count": 5,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-16",
+   "count": 2,
+   "hits": [
+    {
+     "code": "sz300456",
+     "name": "赛微电子",
+     "price": 26.61,
+     "signal_date": "2026-12-16",
+     "signal_gain_pct": 3.468,
+     "buy_count": 3,
+     "bench": "创业板 2348.88 · 买点共振4档 · 跌破MA20(2350.86) → 可建仓",
+     "trend_label": "站上MA10·MA20多头",
+     "six_ok": false,
+     "d_type": false,
+     "strong": true
+    },
+    {
+     "code": "sz300759",
+     "name": "康龙化成",
+     "price": 47.15,
+     "signal_date": "2026-12-16",
+     "signal_gain_pct": 4.433,
+     "buy_count": 5,
+     "bench": "创业板 2348.88 · 买点共振4档 · 跌破MA20(2350.86) → 可建仓",
+     "trend_label": "站上MA10·MA20多头",
+     "six_ok": false,
+     "d_type": false,
+     "strong": true
+    }
+   ]
+  },
+  {
+   "date": "2026-12-15",
+   "count": 2,
+   "hits": [
+    {
+     "code": "sz300017",
+     "name": "网宿科技",
+     "price": 17.56,
+     "signal_date": "2026-12-15",
+     "signal_gain_pct": 2.253,
+     "buy_count": 3,
+     "bench": "创业板 2348.88 · 买点共振4档 · 跌破MA20(2350.86) → 可建仓",
+     "trend_label": "站上MA10·MA20多头",
+     "six_ok": false,
+     "d_type": false,
+     "strong": true
+    },
+    {
+     "code": "sz300458",
+     "name": "全志科技",
+     "price": 28.02,
+     "signal_date": "2026-12-15",
+     "signal_gain_pct": 3.129,
+     "buy_count": 3,
+     "bench": "创业板 2348.88 · 买点共振4档 · 跌破MA20(2350.86) → 可建仓",
+     "trend_label": "站上MA10·MA20多头",
+     "six_ok": false,
+     "d_type": false,
+     "strong": true
+    }
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "count": 2,
+   "hits": [
+    {
+     "code": "sz002532",
+     "name": "天山铝业",
+     "price": 10.33,
+     "signal_date": "2026-12-14",
+     "signal_gain_pct": 1.911,
+     "buy_count": 3,
+     "bench": "上证 3616.04 · 买点共振0档 · 站上MA20(3605.73) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    },
+    {
+     "code": "sz300277",
+     "name": "汽轮科技",
+     "price": 10.48,
+     "signal_date": "2026-12-14",
+     "signal_gain_pct": 2.039,
+     "buy_count": 3,
+     "bench": "创业板 2348.88 · 买点共振4档 · 跌破MA20(2350.86) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    }
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "count": 1,
+   "hits": [
+    {
+     "code": "sz300592",
+     "name": "华凯易佰",
+     "price": 14.23,
+     "signal_date": "2026-12-11",
+     "signal_gain_pct": 4.219,
+     "buy_count": 3,
+     "bench": "创业板 2348.88 · 买点共振4档 · 跌破MA20(2350.86) → 可建仓",
+     "trend_label": "站上MA10·有支撑",
+     "six_ok": false,
+     "d_type": false,
+     "strong": false
+    }
+   ]
+  }
+ ],
+ "watching": [
+  {
+   "code": "sh600127",
+   "name": "金健米业",
+   "price": 8.73,
+   "signal_date": "观察中",
+   "signal_gain_pct": -2.676,
+   "buy_count": 0,
+   "bench": "当日无≥3买共振"
+  },
+  {
+   "code": "sh588170",
+   "name": "科创半导体ETF华夏",
+   "price": 0.804,
+   "signal_date": "观察中",
+   "signal_gain_pct": -0.372,
+   "buy_count": 0,
+   "bench": "当日无≥3买共振"
+  },
+  {
+   "code": "sz002197",
+   "name": "证通电子",
+   "price": 0.0,
+   "signal_date": "缺日线",
+   "signal_gain_pct": 0.0,
+   "buy_count": 0,
+   "bench": "本机无日线·可补数"
+  },
+  {
+   "code": "sz003021",
+   "name": "兆威机电",
+   "price": 0.0,
+   "signal_date": "缺日线",
+   "signal_gain_pct": 0.0,
+   "buy_count": 0,
+   "bench": "本机无日线·可补数"
+  }
+ ]
+}

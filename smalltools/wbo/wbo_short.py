@@ -23,7 +23,14 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
-from wave.wave_main_battle import is_buy as _mb_buy, is_sell as _mb_sell, mark as _mb_mark
+from wave.wave_main_battle import (is_buy as _mb_buy, is_sell as _mb_sell,
+                                   mark as _mb_mark, chan3_hit as _chan3_hit,
+                                   limit_pullback_hit as _limit_pullback)
+from wave.elliott_wave import wave_signals as _wave_signals
+# 2026-12-15：C 档新增 D型+共振+MACD 腿（用户口径）
+from tools.turning_d import turning_d_signal as _turning_d
+from phase import phase4_indicators as _td_ind
+from signals.macd_turn import macd_turn as _macd_turn
 from wave.wave_system_bt import build_turn_maps
 from resonance.resonance_pool import pool_codes
 
@@ -95,6 +102,192 @@ def _chase_mode():
     return str(os.environ.get('WBO_CHASE_GATE', 'report')).strip().lower()
 
 
+def _pos60_gate_mode():
+    """信号日「贴顶闸」：off=关（**默认**）/ report=标注扣分 / on=硬否决。
+
+    2026-12-15 归因（smalltools/bt/loss_attribution.py，141 锚点 / 599 笔）结论：
+    「选到跌的票」的真实机制是**选到涨太多的票（追高）**——买入日 pos60 贴顶组（85~100）
+    胜率 44.0%、PF 1.90，而极低位组（0~30）胜 66.7%、PF 4.46；短线 A 档在强势大盘时
+    81% 的选中票 pos60>85（跌透时仅 17%）。
+    现有 `_chase_risk` 只查**末根**且要求「连涨≥3 日」→ 贴顶票大量漏过，本闸按**信号日**判定。
+
+    ⚠ **组合级 A/B 证伪，默认 off**（smalltools/wbo/wbo_pos60_gate_prod_bt.py，
+    921 锚点 / 4232 候选 / 2008-2026 生产同款 scan_short + top5 重排）：
+      硬否决 on  → 轮均 fwd5 **−0.113pp**、PF 1.03→1.00、兑现≥3% −0.8pp
+      标注 report → 轮均 +0.012pp（噪声）、兑现≥3% **−1.4pp**
+      峰值止盈口径（ret_t3）下同样为负（on −0.513pp）。
+    原因 = **选择效应**：剔掉贴顶票后由排序更靠后的票补位，补位票同样差。
+    代码与诊断字段（extra.pos60_sig）保留，阈值 WBO_POS60_THR 可调，供后续复核。
+    """
+    return str(os.environ.get('WBO_POS60_GATE', 'off')).strip().lower()
+
+
+def _pos60_gate_thr():
+    """贴顶闸阈值：信号日收盘在近 60 日收盘**区间位置**（0~100，>= 阈值即贴顶）。"""
+    try:
+        return float(os.environ.get('WBO_POS60_THR', '75'))
+    except Exception:
+        return 75.0
+
+
+def _pos60_range(snaps, i):
+    """i 日（含）收盘在近 60 日收盘区间的位置 0~100。
+
+    同 `smalltools/bt/wbo_pos60_gate_bt._pos60_at` 口径（只用收盘价，不含未来数据）。
+    注意与 `extra['pos60']`（距 60 日**高**的百分比，通常为负）不是同一个量。
+    """
+    if i < 0 or i >= len(snaps):
+        return None
+    win = []
+    for s in snaps[max(0, i - 59):i + 1]:
+        try:
+            c = float(s.get('close') or 0)
+        except Exception:
+            c = 0.0
+        if c > 0:
+            win.append(c)
+    if len(win) < 2:
+        return None
+    lo, hi = min(win), max(win)
+    if hi <= lo:
+        return 50.0
+    try:
+        cur = float(snaps[i].get('close') or 0)
+    except Exception:
+        cur = 0.0
+    return (cur - lo) / (hi - lo) * 100.0
+
+
+# ── 四大指数闸（2026-12-13 用户口径「选股一定要考虑四大指数」）────────────
+# 四大指数 = 上证 sh000001 / 科创50 sh000688 / 创业板 sz399006 / 深证成指 sz399001
+# 判据：指数 close>MA20 且 MA20(今)>MA20(5日前) 记「UP」。
+# 回测（48 锚点 2015-01~2026-12 step3，183 笔短线，明细
+# data/backtest/accuracy/_partial_2026-12-08_all-s3.jsonl）：
+#   UP 0 个 54.7%/+1.56% | 1 个 55.2%/+1.36% | 2 个 41.4%/-0.34%
+#   3 个 43.8%/-1.05% | 4 个 32.4%/-0.66%
+#   剔除 UP>=2 → 104 笔 54.8%/+1.50%（被剔除 79 笔 38.0%/-0.62%）
+# 结论：短线是低吸型，四大指数集体走强 = 位置高 = 追高失败率高。
+FOUR_IDX = (('sh000001', '上证'), ('sh000688', '科创50'),
+            ('sz399006', '创业板'), ('sz399001', '深证成指'))
+
+
+def _idx_mode():
+    return (os.environ.get('SHORT_IDX_GATE') or 'report').strip().lower()
+
+
+def _idx_up_threshold():
+    try:
+        return int(os.environ.get('SHORT_IDX_GATE_UP') or 2)
+    except (TypeError, ValueError):
+        return 2
+
+
+def four_index_state(store, asof=None):
+    """返回 (up_count, detail)；指数数据不足 2 个时返回 (None, detail) 由调用方 fail-open。"""
+    detail = {}
+    up = 0
+    got = 0
+    for code, label in FOUR_IDX:
+        snaps = [s for s in ((store.get(code) or {}).get('snaps') or [])
+                 if s.get('close') and (asof is None or str(s.get('date')) <= asof)]
+        if len(snaps) < 25:
+            continue
+        cl = [float(s['close']) for s in snaps]
+        i = len(cl) - 1
+        ma20 = sum(cl[i - 19:i + 1]) / 20.0
+        ma20_prev = sum(cl[i - 24:i - 4]) / 20.0
+        st = 'UP' if (cl[i] > ma20 and ma20 > ma20_prev) else (
+            'DOWN' if (cl[i] < ma20 and ma20 <= ma20_prev) else 'MID')
+        got += 1
+        up += 1 if st == 'UP' else 0
+        detail[label] = st
+    if got < 2:
+        return None, detail
+    return up, detail
+
+
+def four_index_gate(items, store, asof=None):
+    """四大指数闸：report=只标注（默认）/ on=整轮不新开 / off=不干预。"""
+    mode = _idx_mode()
+    if mode == 'off' or not items:
+        return items
+    up, detail = four_index_state(store, asof)
+    if up is None:
+        return items
+    thr = _idx_up_threshold()
+    tag = '四大指数UP %d/%d（%s）' % (
+        up, len(FOUR_IDX), ' '.join('%s%s' % (k, v) for k, v in detail.items()))
+    hot = up >= thr
+    for it in items:
+        ex = it.setdefault('extra', {})
+        ex['idx_up'] = up
+        ex['idx_state'] = dict(detail)
+        if hot:
+            ex['idx_gate'] = tag
+            it['reason'] = ('%s ｜⚠%s' % (it.get('reason') or '', tag)).strip()
+    if hot and mode == 'on':
+        return []
+    return items
+
+
+def _d_market_ok(store, snaps, i, snap):
+    """D 型直达单的大盘闸（2026-12-15 回测 market_gate_bt.json）。
+
+    · 大盘三态 = state3(sh000001 截至信号日)，强势 → 禁 D（n=98 PF0.89）
+    · 大盘高开 >0.5% → 禁 D（祖训「高开要跑」，高仓位直达单更谨慎）
+    · 个股高开 >5% 且非龙头 → 禁 D（全样本胜36.5%/PF1.35）
+    回退：指数数据不足 → 放行（fail-open，与 four_index_gate 一致）。
+    """
+    try:
+        from market.market_env import state3
+        _idx = (store.get('sh000001') or {}).get('snaps') or []
+        _idx = [s for s in _idx if s.get('close') and str(s.get('date')) <= str(snap.get('date'))]
+        if len(_idx) < 30:
+            return True
+        if state3(_idx).get('label') == '强势':
+            return False
+        _o = float(_idx[-1].get('open') or 0)
+        _pc = float(_idx[-2].get('close') or 0)
+        if _o > 0 and _pc > 0 and (_o / _pc - 1) * 100 > 0.5:
+            return False
+        _so = float(snap.get('open') or 0)
+        _spc = float(snaps[i - 1].get('close') or 0) if i >= 1 else 0
+        if _so > 0 and _spc > 0 and (_so / _spc - 1) * 100 > 5.0:
+            return False
+    except Exception:
+        return True
+    return True
+
+
+def _wave_a():
+    """A 档是否用波浪（2026-12-14 用户口径「把 A 改成波浪理论」）。
+
+    回测 `smalltools/bt/elliott_bt.py`（确认日买入，无未来函数）：
+      A档分形5  +0.85%/胜47.5%/PF1.49  ·  都用·自适应K3 +1.38%/胜45.3%/PF1.67
+    回退：`WBO_WAVE_A=off` 恢复分形5。
+    """
+    return (os.environ.get('WBO_WAVE_A') or 'on').strip().lower() not in ('0', 'off', 'false', 'no')
+
+
+def _schemes_allow():
+    """WBO 档位开关（单一事实源）。
+
+    2026-12-15 现行档位（代码内 scheme 标记为准）：
+      A = 波浪（C浪末端低吸 + 1/3浪突破追，ATR 自适应；默认档）
+      B = 共振≥3 + MACD 绿翻红（回测 PF1.84 胜48.4%）
+      C = 涨停后回踩低吸 + 竞价龙头秒板零炸（兑现51.5%/均最高+5.33%）
+      D = D 型转折确认日买（直达订单；强势大盘禁入）
+      E = 深跌长下影 + 右侧确认（2026-12-15 新增，回测右侧确认 PF6.77/兑现82.5%）
+
+    ⚠ 上面的 docstring 早期版本写过一套「A=分形5/B=直达/C=并集/D=涨停回踩」的
+      旧映射，与代码实际 scheme 标记不符，已于 2026-12-15 校正（勿再照旧文案改代码）。
+
+    WBO_SCHEMES 默认 'A'（只跑 A 档）。含 'E' 才启用 E 档。
+    """
+    raw = (os.environ.get('WBO_SCHEMES') or 'A').replace(' ', '')
+    return {x.upper() for x in raw.split(',') if x}
+
+
 def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     """短线主战场扫描：从股池四页候选里挑近 lookback_days 日出现买点的票。
 
@@ -105,7 +298,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     # 近期回溯 n=9 D+1~D+5 胜率100%/均+14.85%（样本小，仅作加分不当硬门槛）
     resonance_bonus = {}
     try:
-        _rp = os.path.join(ROOT, 'data', 'picks', '_resonance_ambush.json')
+        _rp = os.path.join(ROOT, 'data', 'picks', 'resonance_ambush.json')
         _rd = json.load(open(_rp, encoding='utf-8'))
         for _grp in (_rd.get('groups') or []):
             for _it in (_grp.get('items') or _grp.get('hits') or []):
@@ -128,17 +321,124 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         if len(snaps) < 90:
             continue
         # 近 N 日内任意一天出现主战场买点（不是只看末根）
+        # 2026-12-14：A 档改波浪（C浪末端低吸 + 1/3浪突破追，ATR 自适应阈值），
+        # 每只票只预计算一次信号集合；WBO_WAVE_A=off 可回退分形5。
+        use_wave = _wave_a()
+        wave_sig = set()
+        if use_wave:
+            try:
+                _h = [float(s.get('high') or s.get('close') or 0) for s in snaps]
+                _l = [float(s.get('low') or s.get('close') or 0) for s in snaps]
+                _c = [float(s.get('close') or 0) for s in snaps]
+                if min(_h) > 0 and min(_l) > 0 and min(_c) > 0:
+                    wave_sig = _wave_signals(_h, _l, _c, mode='both', adaptive=True, k=3.0)
+            except Exception:
+                wave_sig = set()
         hit = None
         mark = {}
         for k in range(1, lookback_days + 1):
             i = len(snaps) - k
             if i < 30:
                 break
-            if _mb_buy(snaps, i):
+            buy_ok = (i in wave_sig) if use_wave else _mb_buy(snaps, i)
+            if buy_ok:
                 hit = i
-                mark = _mb_mark(snaps, i)
+                mark = ({'flag': '🎯A·波浪', 'scheme': 'A', 'color': '#42A5F5'}
+                        if use_wave else _mb_mark(snaps, i))
                 break
+        # ── 2026-12-15 用户最终档位映射（与 wbo_abcd_bt 回测同定义）──
+        _allow = _schemes_allow()
+        # C = 涨停后回踩低吸 + 竞价龙头秒板零炸（都属龙头相关票）
+        if hit is None and ('C' in _allow or 'D' in _allow):
+            for k in range(1, 7):
+                i = len(snaps) - k
+                if i < 30: break
+                try:
+                    if _limit_pullback(snaps, i):
+                        hit = i; mark = {'flag': '🎯C·涨停回踩', 'scheme': 'C', 'color': '#AB47BC'}; break
+                except Exception: pass
+        if hit is None and 'C' in _allow:
+            try:
+                _ldr = json.load(open(os.path.join(HERE, '..', 'data', 'qmt_bridge',
+                                                  'auction_leaders.json'), encoding='utf-8'))
+                _lu = {str(x.get('code') or '')[-6:] for x in (_ldr.get('limit_up_leaders') or [])}
+                if ''.join(ch for ch in code if ch.isdigit())[-6:] in _lu:
+                    hit = len(snaps) - 1
+                    mark = {'flag': '🎯C·竞价龙头(秒板零炸)', 'scheme': 'C', 'color': '#FF7043'}
+            except Exception: pass
+        # D = D 型转折确认日买（直达订单）
+        if hit is None and ('D' in _allow or 'C' in _allow):
+            try:
+                _tdi = _td_ind.compute(snaps)
+                for k in range(2, min(lookback_days, 6) + 1):
+                    i = len(snaps) - k
+                    if i < 32: break
+                    if _turning_d(snaps, i - 1, ind=_tdi)[0]:
+                        # 2026-12-15 大盘闸（回测 market_gate_bt）：D 型与大盘强相关——
+                        #   跌透区 D n=122 胜66.4%/PF4.05（强 beta+alpha）；
+                        #   强势区 D n=98  胜38.8%/PF0.89（负期望）→ 强势时硬禁。
+                        # 大盘高开(>0.5%)按祖训减仓：D 档为高仓位直达单，同样禁。
+                        if _d_market_ok(store, snaps, i, snaps[i]):
+                            hit = i
+                            mark = {'flag': '🎯D·D型转折(直达)', 'scheme': 'D', 'color': '#7E57C2'}
+                            break
+            except Exception: pass
+
+        # B = 共振≥3 + MACD 绿翻红（回测 PF1.84 最优）
+        if hit is None and ('B' in _allow or 'C' in _allow):
+            try:
+                from resonance.resonance_signals import _signal_points as _sp
+                from signals.indicators import macd as _macd_calc
+                _dif, _dea, _hist = _macd_calc([float(s.get('close') or 0) for s in snaps])
+                for k in range(1, min(lookback_days, 5) + 1):
+                    i = len(snaps) - k
+                    if i < 30: break
+                    _sub = snaps[max(0, i - 60):i + 1]
+                    _bm = {}
+                    for _nm, (_bb, _ss) in _sp(_sub).items():
+                        for _j in _bb: _bm[_j] = _bm.get(_j, 0) + 1
+                    _res = max((_bm.get(len(_sub) - 1 - d, 0) for d in range(3)), default=0) >= 3
+                    _macd_ok = (_hist[i] > 0 and any(_hist[j] > 0 and _hist[j-1] <= 0
+                                                      for j in range(i, max(1, i-5)-1, -1)))
+                    if _res and _macd_ok:
+                        hit = i; mark = {'flag': '🎯B·共振+MACD翻红', 'scheme': 'B', 'color': '#29B6F6'}; break
+            except Exception: pass
+
+        # ── 2026-12-15 E 档：左侧低吸 + 右侧确认 双入口 ──
+        # 回测 smalltools/bt/rebound_pattern_bt.py（400 只 × 3000 根，确认日买入，−5% 止损）：
+        #   左侧低吸(深跌 pos60≤−30% + 长下影)   n=836  fwd5 +1.66% 胜47.5% PF1.82 兑现52.3%
+        #   右侧确认(T+1涨+站MA5/10/20)          n=120  fwd5 +6.05% 胜67.5% PF6.77 兑现82.5%
+        #   未确认(T+1 跌)                       n=314  fwd5 −0.81% 胜31.8% PF0.72 → 负期望硬排除
+        # 用户口径「长下影后容易反弹，尤其放量」：实测「放量」单独看无增量（PF1.16 < 基准1.28），
+        # 超额几乎全部来自超跌（pos60 分层 PF1.83 vs 1.22），故 E 档核心是 **深跌**。
+        # 默认只做右侧确认（左侧 PF 仅 1.82）；WBO_E_RIGHT_CONFIRM=off 放开纯左侧试错。
+        if hit is None and 'E' in _allow:
+            try:
+                from wbo import wbo_rebound as _RB
+                _e_i, _e_info = _RB.scan(snaps, lookback=min(lookback_days, 4))
+                if _e_info is not None:
+                    _right_only = _RB.right_only()
+                    # 未确认（T+1 继续跌）= 负期望 → 硬排除，不是降权
+                    if _right_only and not _e_info.get('confirmed'):
+                        _e_info = None
+                    if _e_info is not None:
+                        hit = _e_i
+                        mark = {'flag': _e_info.get('flag') or '🅴E·反弹',
+                                'scheme': 'E', 'color': '#26A69A'}
+                        _e_extra = _e_info
+                    else:
+                        _e_extra = None
+                else:
+                    _e_extra = None
+            except Exception:
+                _e_extra = None
+        else:
+            _e_extra = None
         if hit is None:
+            continue
+        _mk_scheme = str(mark.get('scheme') or '').upper()
+        _allow = _schemes_allow()
+        if _mk_scheme not in _allow and not ('C' in _allow and _mk_scheme in ('B', 'D')):
             continue
         # 2026-12-06：卖出信号冷却（硬否决默认 on）+ 连涨追高（默认只标注，见 _chase_mode）。
         # 用户口径「卖出信号不得反手买」；龙头直达路径只豁免追高、不豁免卖出信号。
@@ -149,10 +449,29 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         _sell_note = (' ⚠卖出信号冷却(%s)' % _sell_date) if _sell_hit else ''
         _chase_note = (' ⚠连涨%d日且贴60日高(%.1f%%)'
                        % (_up_days, (_p60_last or 0) * 100)) if _chase_hit else ''
-        if (_sell_note and _cd_mode == 'on') or (_chase_note and _ch_mode == 'on'):
+        # 2026-12-15 信号日「贴顶闸」（区间位置 0~100）：按**信号日**判定位置是否贴顶。
+        # 与 `_chase_risk`（末根 + 连涨≥3 日）互补——贴顶但没连涨 3 日的票照样漏过。
+        _p60_mode = _pos60_gate_mode()
+        _p60_thr = _pos60_gate_thr()
+        _p60_sig = _pos60_range(snaps, hit)
+        _p60_top = (_p60_sig is not None and _p60_sig >= _p60_thr)
+        _p60_note = (' ⚠位置偏高(区间pos60 %.0f%%)' % _p60_sig) if _p60_top else ''
+        if (_sell_note and _cd_mode == 'on') or (_chase_note and _ch_mode == 'on') \
+                or (_p60_note and _p60_mode == 'on'):
             continue
         _reason_note = ((_sell_note if _cd_mode == 'report' else '') +
-                        (_chase_note if _ch_mode == 'report' else ''))
+                        (_chase_note if _ch_mode == 'report' else '') +
+                        (_p60_note if _p60_mode == 'report' else ''))
+        # 2026-12-15 杂质过滤（回测 wbo_abcd_bt：B/C 出票多、追高拖累）：
+        #  B(共振+MACD)/C(涨停回踩) 信号日涨幅 >5% 直接剔除（不追高）；
+        #  A 波浪（含1/3浪突破腿）/D 型本身是转折确认，保留。
+        #  WBO_CHASE_FILTER=off 可关闭对照。
+        if (str(os.environ.get('WBO_CHASE_FILTER', 'on')).strip().lower()
+                not in ('0', 'off', 'false', 'no')) and _mk_scheme in ('B', 'C'):
+            _sig_gain = ((float(snaps[hit]['close']) / float(snaps[hit - 1]['close']) - 1.0) * 100
+                         if hit >= 1 and float(snaps[hit - 1]['close']) > 0 else 0.0)
+            if _sig_gain > 5.0:
+                continue
         _report_penalty = 15 if _reason_note else 0
         # 2026-11-28 方法论修正（§120）：WBO 买点本身已含 OBV谷拐上（build_turn_maps），
         # 「MA多头」「OBV近5日不下降」与谷拐互斥（重叠仅3.6%/17.6%），必须移除。
@@ -187,6 +506,46 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     _res_note = ' +共振%d' % _st['buy_strength']
             except Exception:
                 pass
+        # 2026-12-07 用户口径（覆盖 2026-11-29 §126）：**买点共振是充要条件**，
+        # 没有 active_buy 的票直接不选，不再只是 +8 加分。共振埋伏(PC 下发 +20)也算共振。
+        # 回退对照：WBO_RES_REQUIRE=0（恢复「不删票、只加分」）。
+        # 2026-12-15：E 档（深跌长下影 + 右侧确认）豁免此闸 —— 它自带形态确认
+        #   （回测右侧确认组 PF6.77/兑现82.5%），不依赖共振打分；否则 E 档会被全灭。
+        if (str(os.environ.get('WBO_RES_REQUIRE', '1')).strip().lower()
+                not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0 or _bonus > 0) \
+                and _mk_scheme != 'E':
+            continue
+        # 2026-12-08 用户反馈「金健米业不是上升趋势，为啥会选到」：
+        # WBO 是波谷拐上（均值回归），但**明显下降趋势的接飞刀**必须排除：
+        #   近 20 日 ≤ -15% 且 收盘 < MA60 → 不选。WBO_FALLING_GATE=off 可关。
+        # 2026-12-15：E 档（右侧确认已站回 MA5/10/20）不属于「接飞刀」，
+        #   仅在**未确认**（左侧裸买）时才继续受此闸约束。
+        if str(os.environ.get('WBO_FALLING_GATE', 'on')).strip().lower() not in ('0', 'off', 'false', 'no'):
+            _e_confirmed = bool((_e_extra or {}).get('confirmed'))
+            if _mk_scheme != 'E' or not _e_confirmed:
+                _cls = [float(x['close']) for x in snaps[:hit + 1] if float(x.get('close') or 0) > 0]
+                if len(_cls) >= 61:
+                    _c = _cls[-1]
+                    _ma60 = sum(_cls[-60:]) / 60.0
+                    _r20 = _c / _cls[-21] - 1.0 if _cls[-21] > 0 else 0.0
+                    if _r20 <= -0.15 and _c < _ma60:
+                        continue
+        # 2026-12-13 A/B（240 只 ×100 根，1232 个 WBO 买点）：
+        #   放量(当日量 ≥1.5×前5日均量) → 兑现≥3% 从 62.8% 提到 67.5%、均值 +6.87→+7.24
+        #   斜率(MA5 抬升) 只有 +2pp；低位对 WBO 无增量（买点本身就在低位）；三者叠加仅 5 笔。
+        # 因此只把「放量」做成**加分软条件**（WBO_VOL_BONUS=0 可关），不删票、不叠低位。
+        _vol_bonus, _vol_note = 0, ''
+        try:
+            if str(os.environ.get('WBO_VOL_BONUS', '1')).strip().lower() \
+                    not in ('0', 'off', 'false', 'no'):
+                _vs = [float(x.get('volume') or 0) for x in snaps[max(0, hit - 5):hit + 1]]
+                if len(_vs) >= 6 and _vs[-1] > 0:
+                    _vma = sum(_vs[:-1]) / 5.0
+                    if _vma > 0 and _vs[-1] >= 1.5 * _vma:
+                        _vol_bonus = 8
+                        _vol_note = ' +放量%.1f×' % (_vs[-1] / _vma)
+        except Exception:  # noqa: BLE001
+            _vol_bonus, _vol_note = 0, ''
         # 2026-11-29 §126：市场分档补充（熊市KDJ超卖/已涨缩量，震荡已涨缩量+波峰，牛市不加）
         # WBO_REGIME_BOOST=0 可关闭
         _rg_bonus, _rg_note, _rg = 0, '', ''
@@ -200,25 +559,68 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 _rg_note = (' +' + _rn) if _rn else ''
             except Exception:
                 pass
+        # 2026-12-14 用户口径：缠论底分型保留为 **+2 加分**（同分排序用，不改变谁入选）
+        _chan3_bonus = 0
+        _chan3_note = ''
+        try:
+            if _chan3_hit(snaps, hit):
+                _chan3_bonus = 2
+                _chan3_note = ' +缠论+2'
+        except Exception:
+            pass
+        # 2026-12-15 统一评分基础分（按 wbo_abcd_bt 干净口径 PF/兑现率排序）：
+        #   B 共振+MACD PF1.84 胜48.4% → 90（最高）
+        #   C 涨停回踩+竞价 PF1.55 兑现51.5%/均最高+5.33% → 85
+        #   A 波浪 PF1.48 → 80
+        #   D 型直达 PF1.38（全样本另测 1.64）→ 75（仍直达订单，只是排序靠后）
+        # 2026-12-15 E 档（回测 rebound_pattern_bt）：右侧确认 PF6.77 兑现82.5% → 95（最高）；
+        #   左侧裸买仅 PF1.82 → 72（弱，且默认只做右侧）。
+        _e_bonus, _e_note = 0, ''
+        if _mk_scheme == 'E':
+            _rc = (_e_extra or {}).get('right') or {}
+            _e_conf = bool((_e_extra or {}).get('confirmed'))
+            if _e_conf:
+                _e_bonus = int(_rc.get('score') or 1) * 5      # 站MA5/10/20 → +5/+10/+15
+                _e_note = ' +右侧确认%s(+%d)' % (_rc.get('label') or '', _e_bonus)
+            else:
+                _e_bonus = 0
+                _e_note = ' ⚠左侧未确认(试错仓)'
+        _base_score = {'E': (95 if (_e_extra or {}).get('confirmed') else 72),
+                       'B': 90, 'C': 85, 'A': 80, 'D': 75}.get(
+            str(mark.get('scheme') or 'A').upper(), 70)
         c.append({
             'code': code, 'name': item.get('name') or code,
-            'score': (80 if mark.get('scheme') == 'C' else (70 if mark.get('scheme') == 'B' else 60))
-                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus
+            'score': _base_score
+                     + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus + _chan3_bonus
+                     + _e_bonus
                      - _report_penalty,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s' % (
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
-                ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note, _reason_note),
+                ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
+                _vol_note, _chan3_note, _reason_note, _e_note),
             'extra': {
-                'wbo_scheme': mark.get('scheme'), 'wbo_flag': mark.get('flag'),
+                'wbo_scheme': mark.get('scheme'),
+                'wbo_pipeline': 'wbo_short_dag',
+                'wbo_flag': 'wbo_short_dag·' + str(mark.get('flag') or '').lstrip('🎯📈⚡🔻🅴'),
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
+                'vol_bonus': _vol_bonus,
                 'regime': _rg, 'regime_bonus': _rg_bonus,
                 'sell_conflict': _sell_hit, 'sell_signal_date': _sell_date,
                 'chase_up': _up_days, 'chase_hit': _chase_hit,
                 'pos60_last': (round(_p60_last*100, 1)
                                if _p60_last is not None else None),
-                'cooldown_veto': bool(_sell_note or _chase_note),
+                # 2026-12-15 信号日贴顶闸诊断（区间位置 0~100，与 pos60 距高% 不同量纲）
+                'pos60_sig': (round(_p60_sig, 1) if _p60_sig is not None else None),
+                'pos60_sig_thr': _p60_thr, 'pos60_sig_flag': bool(_p60_top),
+                'cooldown_veto': bool(_sell_note or _chase_note or _p60_note),
+                # 2026-12-15 E 档字段（APK 端镜像消费）
+                'wbo_e_confirmed': bool((_e_extra or {}).get('confirmed')),
+                'wbo_e_confirm_score': int(((_e_extra or {}).get('right') or {}).get('score') or 0),
+                'wbo_e_confirm_label': ((_e_extra or {}).get('right') or {}).get('label'),
+                'wbo_e_pos60': (_e_extra or {}).get('pos60'),
+                'wbo_e_vol_ratio': (_e_extra or {}).get('vol_ratio'),
             },
             'limit_up': False,
         })
@@ -270,7 +672,14 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     except Exception:
         pass
     c.sort(key=lambda x: (-x['score'], x['code']))
-    return c[:max_items]
+    # 2026-12-07：龙头 L3 必须优先保留。旧版直接 `c[:max_items]`，主循环票
+    # （80 基础 + 共振埋伏20 + 深跌12 + 共振8 = 最高 120）会把 95 分的 L3 挤出前 5，
+    # 等于「龙头可直接到达订单生成」形同虚设。改为 L3 全保留在前，主循环票补足。
+    _leaders = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') == 'LEADER_L3']
+    if _leaders:
+        _rest = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') != 'LEADER_L3']
+        c = _leaders + _rest
+    return four_index_gate(c[:max_items], store, asof)
 
 
 def sell_check(store, code, asof=None):
@@ -296,7 +705,10 @@ def _n_wbo_load(ctx, node, inputs):
         except Exception:
             store = {}
     cfg = getattr(node, 'config', {}) or {}
+    # 2026-12-08：asof 随 store 一起下发，回测切历史锚点时不得看到未来 K 线
+    #（UCR 化后本节点是短线唯一入口，直调 scan_short(asof=...) 的语义必须保持一致）。
     return {'store': store, 'lookback': int(cfg.get('lookbackDays') or 3),
+            'asof': getattr(ctx, 'asof', None),
             'main_board': str(cfg.get('mainBoardOnly', 'true')).lower() != 'false'}
 
 
@@ -305,7 +717,9 @@ def _n_wbo_scan(ctx, node, inputs):
     if not src:
         src = {'store': {}, 'lookback': 3, 'main_board': True}
     cfg = getattr(node, 'config', {}) or {}
-    rows = scan_short(src.get('store') or {}, lookback_days=int(cfg.get('lookbackDays') or src.get('lookback') or 3),
+    rows = scan_short(src.get('store') or {},
+                      asof=(src.get('asof') or getattr(ctx, 'asof', None)),
+                      lookback_days=int(cfg.get('lookbackDays') or src.get('lookback') or 3),
                       max_items=int(cfg.get('maxItems') or 5), main_board=src.get('main_board', True))
     return {'picks': rows, 'count': len(rows)}
 
@@ -314,8 +728,11 @@ def _n_wbo_output(ctx, node, inputs):
     src = inputs.get('wbo_scan') if isinstance(inputs, dict) else None
     picks = (src or {}).get('picks') or []
     # 转成 usecase_pipeline 通用 orders 结构（secid/score/reason）
-    orders = [{'secid': p['code'], 'score': p['score'],
-               'reason': p['reason'], 'extra': p.get('extra') or {}} for p in picks]
+    # limit_up 一并带出：LEADER_L3 是「近3日涨停」直达标，scan 里写死 True，
+    # 下游（次日买入价假设）依赖这个标记，UCR 化后不能丢。
+    orders = [{'secid': p['code'], 'score': p['score'], 'reason': p['reason'],
+               'limit_up': p.get('limit_up'), 'extra': p.get('extra') or {}}
+              for p in picks]
     # 2026-11-28 修回测口径：把 WBO 候选提升到顶层 ctx.orders（=选到就下单）。
     # 之前只 return dict 不写 ctx.orders → RunResult.orders 为空 → 短线回测 n=0/假亏损。
     try:

@@ -24,6 +24,12 @@ try:
     from ui.dragon_filter import DragonStockFilter, StockFilterConfig
     from ui.remote_control import RemoteControl, get_token, TASK_TYPES, TASKS_FILE
 except ImportError:
+    # 2026-12-14 修：本仓库**没有** AutoQuant/autoquant 包（只有 AutoQuant/ui/*），
+    # 旧兜底 `from logger import ...` 依赖 cwd=AutoQuant/ui；而 bridge_daemon 用
+    # cwd=AutoQuant 拉起（`-m ui.data_service`）→ 必抛 ModuleNotFoundError，
+    # 导致 data_api :8888 长期不可达（bridge 日志里 msg.replies 每 5 秒 FAIL）。
+    # 这里把 ui 目录本身加入 sys.path，两种 cwd 都能正确导入。
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from logger import get_logger, setup_logger
     from hot_sector_config import HOT_SECTOR_CONFIG, get_main_board_leaders, get_all_leaders
     from dragon_filter import DragonStockFilter, StockFilterConfig
@@ -707,12 +713,12 @@ class DataService:
                         return {'error': f'读取候选文件失败: {str(e)}'}
 
                 def _handle_etf_live(self, params: Dict) -> Dict:
-                    """返回 ETF 低位选股名单(smalltools/data/picks/_etf_live_picks.json, etf_buy.py --live 生成)。"""
+                    """返回 ETF 低位选股名单(smalltools/data/picks/etf_live_picks.json, etf_buy.py --live 生成)。"""
                     try:
                         p = os.path.abspath(os.path.join(
                             os.path.dirname(os.path.dirname(os.path.dirname(
                                 os.path.abspath(__file__)))),  # AutoQuant/ui/__file__ → 仓库根
-                            'smalltools', 'data', 'picks', '_etf_live_picks.json'))
+                            'smalltools', 'data', 'picks', 'etf_live_picks.json'))
                         if not os.path.exists(p):
                             return {'error': 'ETF 名单未生成',
                                     'hint': '请在 PC 端运行: python smalltools/screen/etf_buy.py --live'}

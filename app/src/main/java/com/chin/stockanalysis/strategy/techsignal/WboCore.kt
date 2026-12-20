@@ -9,12 +9,15 @@ import kotlin.math.sqrt
  * WBO 主战场核心判据 — PC _wave_main_battle.py / _wave_system_bt.py 的 Kotlin 镜像（2026-11-26）。
  * 单一事实源的本地实现：APK 用同一份算法，不依赖 PC 推送候选。
  *
- * 买 = 底分型(缠论3根/分形5根/ZigZag5%) + BB/OBV 谷拐上（近2日内）
+ * 买 = 底分型(分形5根 A 档 / ZigZag5% B 档) + BB/OBV 谷拐上（近2日内）
  * 卖 = 顶分型 + BB/OBV 峰拐下（近2日内）
+ *
+ * 2026-12-13 用户要求删掉缠论档并把原 B/C 改名为 A/B（缠论三笔实现已移除）。
  */
 object WboCore {
 
-    /** 缠论3根底/顶分型（确认滞后1根）。 */
+    /** 缠论底/顶分型（3 根，确认滞后 1 根）—— **仅作 +2 加分**，不是独立档位。
+     *  2026-12-14 用户口径：负期望已删档，但保留这个维度做同分排序加分。 */
     fun chan3(h: List<Double>, l: List<Double>): Pair<Set<Int>, Set<Int>> {
         val tr = mutableSetOf<Int>(); val pk = mutableSetOf<Int>()
         for (i in 1 until l.size - 1) {
@@ -24,7 +27,18 @@ object WboCore {
         return tr to pk
     }
 
-    /** Bill Williams 分形5根（确认滞后2根）。 */
+    /** 缠论底分型（近 2 根内）+ 谷拐上 → 短线 +2 加分（与 PC `chan3_hit` 同式）。 */
+    fun chan3Hit(bars: List<DailySnapshotEntity>, i: Int = bars.size-1): Boolean {
+        if (i < 30 || i >= bars.size) return false
+        val h = bars.map { if (it.high > 0) it.high.toDouble() else it.close.toDouble() }
+        val l = bars.map { if (it.low > 0) it.low.toDouble() else it.close.toDouble() }
+        val (tr, _) = chan3(h, l)
+        if (!((maxOf(0, i-2)..i).any { tr.contains(it) })) return false
+        val (buyTurn, _) = turnMaps(bars)
+        return buyTurn.contains(i)
+    }
+
+    /** Bill Williams 分形5根（确认滞后2根）—— A 档（默认）。 */
     fun fractal5(h: List<Double>, l: List<Double>): Pair<Set<Int>, Set<Int>> {
         val tr = mutableSetOf<Int>(); val pk = mutableSetOf<Int>()
         for (i in 2 until l.size - 2) {
@@ -91,14 +105,14 @@ object WboCore {
         return buy to sell
     }
 
-    /** 形态判定：scheme = A(缠论3) / B(分形5) / C(ZigZag5)。 */
+    /** 形态判定（2026-12-13 改名）：A=分形5（默认）/ B=ZigZag5；旧别名 C 按 B 处理。
+     *  缠论3根档已删除（负期望，见 skill wbo-scheme-history），不再参与任何分支。 */
     private fun shapes(bars: List<DailySnapshotEntity>, scheme: String): Pair<Set<Int>, Set<Int>> {
         val h = bars.map { if (it.high > 0) it.high.toDouble() else it.close.toDouble() }
         val l = bars.map { if (it.low > 0) it.low.toDouble() else it.close.toDouble() }
         return when (scheme) {
-            "B" -> fractal5(h, l)
-            "C" -> zigzag(h, l)
-            else -> chan3(h, l)
+            "B", "C" -> zigzag(h, l)
+            else -> fractal5(h, l)
         }
     }
 
@@ -111,6 +125,27 @@ object WboCore {
         return buyTurn.contains(i)
     }
 
+    /** **C 档（2026-12-14 新增）：涨停后震荡回踩低吸**（与 PC `limit_pullback_hit` 同式）。
+     *  近 window 日出现涨停 → 当日回踩 ≥pullback%（相对涨停日收盘）、未破涨停实体、收盘站上 MA10×0.98。
+     *  回测（limit_pullback_bt，回踩5%/持10日）：均值 +1.59%、PF 3.11 vs 基线 +0.54%/1.36。 */
+    fun limitPullbackHit(bars: List<DailySnapshotEntity>, i: Int = bars.size-1,
+                         pullback: Double = 5.0, window: Int = 5, maRef: Int = 10): Boolean {
+        if (i < 30 || i >= bars.size) return false
+        val c = bars.map { it.close.toDouble() }
+        val o = bars.map { it.open.toDouble() }
+        for (t in maxOf(20, i - window) until i) {
+            if (t < 1 || c[t - 1] <= 0 || c[t] <= 0) continue
+            val chg = (c[t] / c[t - 1] - 1.0) * 100.0
+            if (Math.abs(chg) > 21.0 || chg < 9.5) continue
+            if (c[i] > c[t] * (1 - pullback / 100.0)) continue
+            if (o[t] > 0 && c[i] < o[t] * 0.98) continue
+            val from = maxOf(0, i - maRef + 1)
+            val ma = c.subList(from, i + 1).average()
+            if (ma > 0 && c[i] >= ma * 0.98) return true
+        }
+        return false
+    }
+
     /** 卖点：波峰形态(近2根) + 峰拐下(近2根)。 */
     fun isSell(bars: List<DailySnapshotEntity>, i: Int = bars.size-1, scheme: String = "A"): Boolean {
         if (i < 30 || i >= bars.size) return false
@@ -120,12 +155,13 @@ object WboCore {
         return (maxOf(0, i-2)..i).any { sellTurn.contains(it) }
     }
 
-    /** 标记：C=ZigZag陡拐 / B=分形突破 / A=缠论谷拐。 */
+    /** 标记（2026-12-13 改名）：先判卖，再 B=ZigZag陡拐，最后 A=分形突破（与 PC mark() 同序）。 */
+    /** 2026-12-15：标记按 pipeline 名（wbo_short_dag），不再用 usecase 旧档位词「分形突破/ZigZag陡拐」。
+     *  A 档本体已改波浪（见 ElliotWave），这里只保留「卖」与遗留形态的兼容标记。 */
     fun mark(bars: List<DailySnapshotEntity>, i: Int = bars.size-1): String = when {
-        isBuy(bars, i, "C") -> "⚡C·ZigZag陡拐"
-        isBuy(bars, i, "B") -> "📈B·分形突破"
-        isBuy(bars, i, "A") -> "▲A·缠论谷拐"
-        isSell(bars, i, "A") -> "🔻主战场卖"
+        isSell(bars, i, "A") -> "wbo_short_dag·卖"
+        isBuy(bars, i, "B") -> "wbo_short_dag·zigzag"
+        isBuy(bars, i, "A") -> "wbo_short_dag·shape"
         else -> ""
     }
 }

@@ -3,7 +3,7 @@
     <string name="app_name">股票分析</string>
 
     <!-- 底部導航 -->
-    <string name="nav_chat">對話</string>
+    <string name="nav_holdings">持股</string>
     <string name="nav_agent">智能體</string>
     <string name="nav_stock">股池</string>
     <string name="nav_strategy">工作台</string>

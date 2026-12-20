@@ -1,6 +1,6 @@
 ---
 name: stats-knowledge-base
-description: 大盘/节日/背离/变盘/选股闸门/成本模型等统计或回测结论的沉淀规范。**默认强制生效，不需要用户说"保存"**：只要本次任务跑出了任何统计、回测、对照实验或分桶表，就必须落盘（docs 手册 + data/_stats/*.json），禁止只留在对话或日志里。
+description: 大盘/节日/背离/变盘/选股闸门/成本模型等统计或回测结论的沉淀规范。**默认强制生效，不需要用户说"保存"**：只要本次任务跑出了任何统计、回测、对照实验或分桶表，就必须落盘（docs 手册 + data/stats_archive/*.json），禁止只留在对话或日志里。
 ---
 
 # 统计结论知识库（stats-knowledge-base）
@@ -42,15 +42,15 @@ StockAnalysis 项目会持续产出**大盘环境与选股行为的实证统计*
 5. **新统计脚本**若具有复用价值，提交到 `smalltools/<功能>/`（并记入文档 §5）；一次性探针脚本按 `tmp-file-hygiene` 清理。
    **命名/落位（2026-12-03 用户要求）**：新增文件、文件夹一律**不得以下划线 `_` 开头**；
    临时脚本放仓库根 `tmp/`，测试输出/日志放仓库根 `output/`，不要再写进 `smalltools/`。
-   `data/_stats/` 是既有目录（保留），但**新落进去的 json 文件名不要带 `_` 前缀**（如 `first_limit_bt.json`，不是 `_first_limit_bt.json`）。
-6. **机器可读副本（新增，强制）**：每份统计同时落 `data/_stats/<主题>.json`
+   `data/stats_archive/` 是既有目录（保留），但**新落进去的 json 文件名不要带 `_` 前缀**（如 `first_limit_bt.json`，不是 `_first_limit_bt.json`）。
+6. **机器可读副本（新增，强制）**：每份统计同时落 `data/stats_archive/<主题>.json`
    （字段至少 `ts / name / cmd / n / rows[] / conclusion`），便于后续脚本/AI 直接消费，不用再解析 md。
-   现成例子：`data/_stats/exchange_cost_bt.json`、`data/_auction_gap_bt.json`、`data/backtest_accuracy/history.jsonl`。
+   现成例子：`data/stats_archive/exchange_cost_bt.json`、`data/auction_gap_bt_legacy.json`、`data/backtest_accuracy/history.jsonl`。
 7. **落盘清单（一次统计写三处）**：
    | 去处 | 内容 |
    |---|---|
    | `docs/量化统计与算法手册.md`（或 `战争油价黄金美元加息统计.md`） | 人读的结论 + 表格 + 限制 + 复现命令 |
-   | `data/_stats/<主题>.json` | 机器读的结构化数字 |
+   | `data/stats_archive/<主题>.json` | 机器读的结构化数字 |
    | `smalltools/SCRIPTS.md` | 若新增/改动了脚本，登记用法 |
 
 ## 回测正确率基线（改 usecase / 引擎后必比，2026-10-25 建立）
@@ -71,7 +71,7 @@ StockAnalysis 项目会持续产出**大盘环境与选股行为的实证统计*
   → 跑 `UseCaseRunner`（三周期 `*_period_usecase` + 基金 `etf_five_condition`），结果自动归档并打印 vs 上次。
 - 只看历史对比：`python smalltools/_usecase_bt_accuracy.py --compare`
 - 只重聚合明细：`python smalltools/_usecase_bt_accuracy.py --reuse-partial`
-- legacy 粘合链旧基线：`smalltools/_records/bt_2020_summary.json`（`_bt_2020.py` 产物，`history.jsonl` 里标 `source=bt_2020_legacy`）。
+- legacy 粘合链旧基线：`smalltools/records/bt_2020_summary.json`（`_bt_2020.py` 产物，`history.jsonl` 里标 `source=bt_2020_legacy`）。
 
 比对纪律：**先比 `window`(start/end/step) 与 `engine_fp`**——窗口或引擎不同只能看方向，不能比具体 pp；
 同窗口同 step 的两次运行才可直接比正确率/均收益/盈亏比。
@@ -80,7 +80,7 @@ StockAnalysis 项目会持续产出**大盘环境与选股行为的实证统计*
 - ❌ 只把数字贴在对话里、下次又重算。
 - ❌ 新建第二个"统计文档"分散知识。
 - ❌ 结论不给样本 n 和口径（无法判断是否可信）。
-- ❌ 把"记忆中的结论"当事实写入——必须重新跑脚本核对（记忆可能过时，如"沪深300 不在 kline_store"后来发现已在 _index_market.json）。
+- ❌ 把"记忆中的结论"当事实写入——必须重新跑脚本核对（记忆可能过时，如"沪深300 不在 kline_store"后来发现已在 index_market.json）。
 
 ## 示例
 用户："把顶背离底背离的确认方法和操作结论存下来。"

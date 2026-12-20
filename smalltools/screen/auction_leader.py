@@ -18,8 +18,8 @@ PC 的 `dragon_head.py` 是收盘后打分（用当日 close），9:25 时用不
 - `core/preview.py` = **预览接口**（把数据喂给算法，只读、不下单）
 
 ## 落盘（后续选股可直接读）
-- `data/_auction_leaders/YYYY-MM-DD.jsonl`     当日实盘竞价龙头台账
-- `data/_auction_leaders/leaders_history.jsonl` 历史每日 TopN + 前向收益（回测产出）
+- `data/auction_leaders/YYYY-MM-DD.jsonl`     当日实盘竞价龙头台账
+- `data/auction_leaders/leaders_history.jsonl` 历史每日 TopN + 前向收益（回测产出）
 - `data/stats/auction_leader_bt.json`          分桶回测明细
 - `data/stats/auction_leader_reference.json`   **推荐阈值/权重**（选股读取这一份）
 
@@ -48,7 +48,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 DATA = os.path.join(ROOT, "data")
-LEDGER_DIR = os.path.join(DATA, "_auction_leaders")
+LEDGER_DIR = os.path.join(DATA, "auction_leaders")
 BT_JSON = os.path.join(DATA, "stats", "auction_leader_bt.json")
 REF_JSON = os.path.join(DATA, "stats", "auction_leader_reference.json")
 DAILY_JSON = os.path.join(DATA, "_auction_direct.json")
@@ -406,10 +406,10 @@ def direct_hits(asof: str = None, max_n: int = None, phase: str = "",
         return []
     ref = reference()
     if not phase:
-        # 9:25 时只能用**昨收**的情绪阶段；`data/_dragon_head.json` 是前一交易日
+        # 9:25 时只能用**昨收**的情绪阶段；`data/dragon_head.json` 是前一交易日
         # 收盘生成的，正好是这个语义（绝不能用当日数据，那是未来函数）。
         try:
-            with open(os.path.join(DATA, "_dragon_head.json"), encoding="utf-8") as f:
+            with open(os.path.join(DATA, "dragon_head.json"), encoding="utf-8") as f:
                 phase = str((json.load(f).get("emotion") or {}).get("phase") or "")
         except Exception:
             phase = ""

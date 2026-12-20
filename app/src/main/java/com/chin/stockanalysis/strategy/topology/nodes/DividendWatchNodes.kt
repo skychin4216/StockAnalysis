@@ -13,13 +13,13 @@ import java.io.File
  * （`usecases/dividend_watch_pipeline.xml`）。
  *
  * 分工：分红 / 历史股息率 / 全池位置只在 PC 侧算（东财 datacenter + kline_store 208MB），
- * 结果落 `data/_dividend_watch.json`；APK 侧本节点**读 PC 同步到 filesDir 的缓存**，
+ * 结果落 `data/dividend_watch.json`；APK 侧本节点**读 PC 同步到 filesDir 的缓存**，
  * 不再重复联网计算（设备端也没有分红数据源）。
  *
  * 缓存文件候选名（兼容 PC 直推 / COS 解包两种落法）：
  *   filesDir/dividend_watch.json
- *   filesDir/_dividend_watch.json
- *   filesDir/data/_dividend_watch.json
+ *   filesDir/dividend_watch.json
+ *   filesDir/data/dividend_watch.json
  */
 class DividendScanNode : PipelineNode<Any?, Any?> {
 
@@ -37,7 +37,7 @@ class DividendScanNode : PipelineNode<Any?, Any?> {
     private fun readCache(context: PipelineContext): List<Map<String, Any?>> {
         val dir = context.androidContext.filesDir
         val candidates = listOf(
-            "dividend_watch.json", "_dividend_watch.json", "data/_dividend_watch.json"
+            "dividend_watch.json", "dividend_watch.json", "data/dividend_watch.json"
         )
         for (name in candidates) {
             val f = File(dir, name)

@@ -83,7 +83,7 @@ def verify_gui_exe(path):
 
 
 def _find_exes():
-    """2026-11-11：build_exe.bat 自 2026-10-29 起改 --onedir，
+    """2026-11-11：打包（现 build.py --mode 1）自 2026-10-29 起改 --onedir，
     产物变成 dist/<name>/<name>.exe，旧脚本只扫 dist/*.exe 会误报「无匹配 exe」。
     备份目录 _legacy_ref / *.old / *.bak 不参与验证。
     """

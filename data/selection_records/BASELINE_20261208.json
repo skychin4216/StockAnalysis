@@ -1,0 +1,19 @@
+{
+ "ts": "2026-12-08 12:47:44",
+ "date": "2026-12-08",
+ "why": "用户口径：算法已改（短线改走 wbo_short usecase / 短T出场默认 hold5 / ETF 全行业扫描加前景闸），旧选股统计口径不可比 → 清空历史，从 2026-12-08 下午起重新统计",
+ "cleared": [
+  "data/selection_records/engine_live/pick_ledger.jsonl",
+  "data/selection_records/engine_live/pick_history_ledger.jsonl",
+  "data/selection_records/engine_live/pick_round_ledger.jsonl",
+  "data/selection_records/ledger/records.jsonl",
+  "data/apk_picks/orders.jsonl",
+  "data/round_tables/*"
+ ],
+ "archived_to": "tmp/legacy_pick_stats_20261208/",
+ "algo_version": {
+  "short": "wbo_short usecase (2026-12-08)",
+  "exit": "T_EXIT_MODE=hold5 + -6% stop",
+  "etf_scan": "prospect gate (趋势/动量/RS) 待落地"
+ }
+}

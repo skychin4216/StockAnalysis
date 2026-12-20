@@ -38,11 +38,11 @@ import kotlin.math.min
  *     BULLISH 正常/放宽 · OSCILLATION 提门槛并只接更深回撤 · BEARISH 暂停开仓仅观察；
  *   - etf_holdings_rank 是**覆盖度排行榜**（观察清单），不做大盘择时。
  *
- * 数据资产：`assets/data/_etf_holdings.json`（季报级 funds/stocks 覆盖矩阵，PC 生成）。
+ * 数据资产：`assets/data/etf_holdings.json`（季报级 funds/stocks 覆盖矩阵，PC 生成）。
  */
 object EtfHoldingsStore {
-    private const val ASSET = "data/_etf_holdings.json"
-    private const val FILE_NAME = "_etf_holdings.json"
+    private const val ASSET = "data/etf_holdings.json"
+    private const val FILE_NAME = "etf_holdings.json"
 
     @Volatile private var cachedKey: String? = null
     @Volatile private var cached: JSONObject? = null
@@ -50,7 +50,7 @@ object EtfHoldingsStore {
 
     /**
      * 2026-11-08 用户口径「雷达板块只用 APK 数据」：只读打包在 APK 里的 assets 资产，
-     * **完全忽略 filesDir / externalFilesDir 里 PC 下发的 `_etf_holdings.json` 覆盖副本**。
+     * **完全忽略 filesDir / externalFilesDir 里 PC 下发的 `etf_holdings.json` 覆盖副本**。
      * ETF 页与雷达聚合器 AmbushRank 走这里；其它非雷达功能
      * 若仍需 PC 最新持仓，继续用 [load]。
      */
@@ -465,7 +465,7 @@ private suspend fun etfStockSnaps(context: PipelineContext, code6: String, minBa
 /**
  * ## ① ETF 持股 top5（module=etf_holdings_rank）
  *
- * 输入 `data/_etf_holdings.json` 覆盖矩阵；统计「哪只个股被多少只行业/主题 ETF 列入前五重仓」，
+ * 输入 `data/etf_holdings.json` 覆盖矩阵；统计「哪只个股被多少只行业/主题 ETF 列入前五重仓」，
  * 按 n↓ / 合计权重↓ / pos60↑ 排行。**不做大盘择时**（覆盖度排行榜）。
  * 输出：{as_of, updated, fundsTotal, stocksTotal, rows[], industryOnly, minCoverage, note}
  */
@@ -484,9 +484,9 @@ class EtfHoldingsRankNode(
         withContext(Dispatchers.IO) {
             val d = EtfHoldingsStore.load(context.androidContext)
             if (d == null) {
-                context.log(nodeId, "✗ 缺 data/_etf_holdings.json（ETF 持股 top5 数据资产）")
+                context.log(nodeId, "✗ 缺 data/etf_holdings.json（ETF 持股 top5 数据资产）")
                 val out = JSONObject().put("available", false).put("rows", JSONArray())
-                    .put("note", "缺 data/_etf_holdings.json：请先在 PC 生成并推送该资产")
+                    .put("note", "缺 data/etf_holdings.json：请先在 PC 生成并推送该资产")
                 context.setStageOutput(nodeId, out)
                 return@withContext out
             }
@@ -597,9 +597,9 @@ class EtfIndustryScanNode(
             val bearPause = bearishPause && mkt == "BEARISH"
             val d = EtfHoldingsStore.load(context.androidContext)
             if (d == null) {
-                context.log(nodeId, "✗ 缺 data/_etf_holdings.json（ETF 全行业扫描数据资产）")
+                context.log(nodeId, "✗ 缺 data/etf_holdings.json（ETF 全行业扫描数据资产）")
                 val out = JSONObject().put("available", false).put("rows", JSONArray())
-                    .put("note", "缺 data/_etf_holdings.json：请先在 PC 生成并推送该资产")
+                    .put("note", "缺 data/etf_holdings.json：请先在 PC 生成并推送该资产")
                 context.setStageOutput(nodeId, out)
                 return@withContext out
             }

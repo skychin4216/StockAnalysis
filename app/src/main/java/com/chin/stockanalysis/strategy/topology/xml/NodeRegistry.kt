@@ -116,13 +116,7 @@ object NodeRegistry {
                 weavePeriods = config["weavePeriods"] ?: "short,mid"
             )
         }
-        // 2026-09-12 K 线口诀（《常见K线图.txt》口诀五条 + 经典/大型形态；Python 端 kline_idiom 同构）
-        register("control_identify") { _, config ->
-            com.chin.stockanalysis.strategy.topology.nodes.ControlIdentifyNode(
-                sourceNode = config["sourceNode"] ?: "n_pool",
-                topN = config["topN"]?.toIntOrNull() ?: 0
-            )
-        }
+        // 2026-12-20：control_identify 老 usecase 已删，节点注册同步移除（实现文件保留供回溯）。
 
         // ══════════ 四相选股链（2026-11-01，PC 侧 assets/usecases/phase_*.xml 的镜像）══════════
         // 5 个层 pipeline 是两端共用的一份 XML：A 先验 -> B 粗筛 -> C 打分(C1/C2) -> D 否决 -> E 执行。
@@ -257,7 +251,7 @@ object NodeRegistry {
         }
         // ══════════ 机构持续加仓 usecase（2026-09-12；《机构持续加仓自动选股池.txt》） ══════════
         // 链：inst_pool_build（三大周期选股+ETF全行业扫描+ETF top5+实仓汇总）→ inst_holding_judge
-        //     （贴 A 精选/B 观察/C 散户票，读 data/_inst_holdings.json）→ stop_loss_vote（多理论止损）。
+        //     （贴 A 精选/B 观察/C 散户票，读 data/inst_holdings.json）→ stop_loss_vote（多理论止损）。
         // 参数全部在 inst_holding_pipeline.xml（双端同源）；判定算法单一事实源 = smalltools/_inst_holdings.py。
         register("inst_pool_build") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.InstPoolBuildNode(
@@ -267,15 +261,9 @@ object NodeRegistry {
                 barsLimit = config["barsLimit"]?.toIntOrNull() ?: 140
             )
         }
-        register("inst_holding_judge") { _, config ->
-            com.chin.stockanalysis.strategy.topology.nodes.InstHoldingJudgeNode(
-                sourceNode = config["sourceNode"] ?: "n_inst_pool",
-                gradeFilter = config["gradeFilter"] ?: "",
-                maxRows = config["maxRows"]?.toIntOrNull() ?: 200
-            )
-        }
+        // 2026-12-20：inst_holding 老 usecase 已删，inst_holding_judge 节点注册同步移除。
         // ══════════ 国家队 / 大基金持有进出（2026-09-13；国家队资金研究.md + 机构突破指南.md） ══════════
-        // 数据资产 data/_national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
+        // 数据资产 data/national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
         // 判定算法单一事实源 = smalltools/_national_flow.py；资产内 snap 已含结果，双端只读不算，避免口径漂移。
         // 已挂入：etf_holdings_top5_pipeline.xml（阶段2）/ etf_industry_scan_pipeline.xml（阶段3）/
         //         inst_holding_pipeline.xml（filter：三周期选股 + 两条 ETF 链 + 实仓汇总池）。
@@ -299,7 +287,7 @@ object NodeRegistry {
             )
         }
         // ══════════ 国家队（汇金）宽基 ETF 份额动向（2026-09-13；national_etf_share） ══════════
-        // 数据资产 data/_etf_share_signal.json（当日信号）+ data/_etf_share_hist.json（逐只份额四象限）。
+        // 数据资产 data/etf_share_signal.json（当日信号）+ data/etf_share_hist.json（逐只份额四象限）。
         // 与 national_flow 的分工：national_flow 读「十大流通股东」=个股级、季报滞后；
         // 本节点读「宽基 ETF 份额(申赎)」=市场/宽基级、每日可观测（汇金 2015 后主要借道宽基 ETF）。
         // 判定算法单一事实源 = smalltools/_etf_share_flow.py；资产内 judge 已含结论，双端只读不算。
@@ -570,15 +558,7 @@ object NodeRegistry {
                 mode = config["mode"] ?: "priority"
             )
         }
-        // 板块位置闸（2026-11-08）：PC `smalltools/_board_pos_gate.py` 的 APK 镜像。
-        // mode 默认 report（只记命中量）；切 bonus = 低位+8 / 中位−4 / 高位−12 的独立因子加减分，
-        // 只改排序不删票（coef 乘系数为旧口径，仅对照）。
-        register("board_pos_gate") { _, config ->
-            BoardPosGateNode(
-                mode = config["mode"] ?: "report",
-                sourceNode = config["sourceNode"] ?: "n_pool"
-            )
-        }
+        // 2026-12-20：board_pos_gate 老 usecase 已删，节点注册同步移除。
         // 绿盘强势筛选（2026-11-08）：PC `_green_strong_screen` 的 APK 镜像；
         // config 必须显式逐个透传，否则 XML 参数在 APK 静默失效。
         register("green_strong_screen") { _, config ->
@@ -929,7 +909,15 @@ object NodeRegistry {
         register("swing_bottom_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomOutputNode() }
 
         // ══════════ WBO 短线主战场（wbo_short_pipeline.xml，2026-11-26；exe/apk 共用）═══════════
-        register("wbo_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboLoadNode() }
+        // 2026-12-08：PC 短线也改走 UseCaseRunner("wbo_short") → XML 参数成为两端唯一事实源，
+        // 这里必须把 config 透传给节点（旧版 `{ _, _ -> WboLoadNode() }` 丢弃参数）。
+        register("wbo_load") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.WboLoadNode(
+                lookbackDays = config["lookbackDays"]?.toIntOrNull() ?: 3,
+                maxItems = config["maxItems"]?.toIntOrNull() ?: 5,
+                mainBoardOnly = (config["mainBoardOnly"] ?: "true").lowercase() != "false"
+            )
+        }
         register("wbo_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboScanNode() }
         register("wbo_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboOutputNode() }
         // 2026-12-06 P0：三条 short_term_*_pipeline.xml 的 wbo_load→n_ambush_pool→wbo_scan
@@ -941,7 +929,7 @@ object NodeRegistry {
                 enabled = (config["enabled"] ?: "true").lowercase() != "false"
             )
         }
-    // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/_dividend_watch.json 缓存展示
+    // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/dividend_watch.json 缓存展示
     register("dividend_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendScanNode() }
     register("dividend_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendOutputNode() }
     // 长线价值闸（2026-11-29）：PC _long_value_gate.py 的 Kotlin 镜像，phase_c_score_long_pipeline.xml 使用

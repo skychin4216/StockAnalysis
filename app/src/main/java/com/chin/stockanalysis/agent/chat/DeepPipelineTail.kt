@@ -37,7 +37,6 @@ object DeepPipelineTail {
     suspend fun run(
         ctx: Context,
         userText: String,
-        useClosedLoop: Boolean = false,
         focusStocks: List<String> = emptyList(),
         saveToAi: Boolean = true,
         onProgress: (String) -> Unit = {}
@@ -93,54 +92,8 @@ object DeepPipelineTail {
             UseCaseLoader.init(ctx, strategies)
             val tradeDate = LocalDate.now().format(DATE_FMT)
 
-            // ③-闭环 完整闭环交易系统（体系）：一次跑完 大盘研判 → 公共准备 →
-            //    多策略严选 → AI 精选 → 周期×环境矩阵。
-            //    2026-10-07：深度模式改跑此闭环（纯 DAG、零 LLM、可复现、三端同源），
-            //    与「专家 = LLM 多子 Agent」彻底分工，解决二者原先只差 SHORT/MID 的困惑。
-            if (useClosedLoop) {
-                onProgress("完整闭环交易系统（豆包体系）执行中...")
-                val r = UseCaseLoader.run(
-                    "complete_closed_loop", tradeDate,
-                    onNodeProgress = { _, node -> onProgress("闭环 · $node") }
-                )
-                if (!r.success) {
-                    Log.w(TAG, "闭环执行失败: ${r.errors.values.firstOrNull()}")
-                    return ""
-                }
-                val allOrders = r.stageOutputs.values
-                    .mapNotNull { it as? OrderGenerationResult }
-                    .flatMap { it.orders }
-                    .distinctBy { it.stockCode }
-                if (allOrders.isEmpty()) {
-                    onProgress("闭环未产出通过选股的标的")
-                    return ""
-                }
-                val today = LocalDate.now().format(DATE_FMT)
-                val entities = allOrders.map { o ->
-                    AiSelectedStockEntity(
-                        stockCode = o.stockCode,
-                        stockName = o.stockName,
-                        source = "deep_closed_loop",
-                        selectedDate = today,
-                        score = 80,
-                        reason = o.reason.take(60)
-                    )
-                }
-                if (saveToAi) AppBackgroundRunner.saveAiSelectedStocks(ctx, entities)
-                val elapsed = (System.currentTimeMillis() - t0) / 1000.0
-                return buildString {
-                    appendLine("⤵ 深度分析 · 完整闭环交易系统（豆包体系）")
-                    if (sectors.isNotEmpty()) appendLine("关注板块：${sectors.joinToString("、")}")
-                    appendLine("已保存 ${allOrders.size} 只到 AI 精选")
-                    allOrders.take(10).forEach { o ->
-                        appendLine("   ${o.stockName}(${o.stockCode}) ${o.buyPrice}  ${o.reason.take(26)}")
-                    }
-                    appendLine("耗时 ${elapsed}s；交易时间可在 工作台→一键建仓 下单执行")
-                    appendLine("以上不构成投资建议")
-                }
-            }
-
             // ③ 市场公共研判（判断适合短线还是中线）
+            // 2026-12-20：老「完整闭环」usecase 已删除，深度模式统一走四周期选股链。
             onProgress("① 市场公共研判（大盘→风格→板块）执行中...")
             val common = UseCaseLoader.run("common", tradeDate, onNodeProgress = { _, node ->
                 onProgress("公共研判 · $node")

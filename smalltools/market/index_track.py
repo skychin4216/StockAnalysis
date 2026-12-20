@@ -49,7 +49,7 @@ THRESH_COLD = -0.08  # tech_dev 超卖阈值
 
 
 def _load_series(code):
-    """返回 (dates, closes) 列表；缺失返回 None。优先 kline_store，其次 _index_market.json。"""
+    """返回 (dates, closes) 列表；缺失返回 None。优先 kline_store，其次 index_market.json。"""
     try:
         from kline.kline_store import load_store
         store = load_store()
@@ -62,9 +62,9 @@ def _load_series(code):
                 return ds, cs
     except Exception:
         pass
-    # 兜底：data/_index_market.json（若后续补齐）
+    # 兜底：data/index_market.json（若后续补齐）
     try:
-        p = os.path.join(TOOLS, "..", "data", "_index_market.json")
+        p = os.path.join(TOOLS, "..", "data", "index_market.json")
         if os.path.exists(p):
             d = json.load(open(p, encoding="utf-8"))
             if isinstance(d, dict) and code in d:

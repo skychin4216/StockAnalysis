@@ -50,6 +50,11 @@ except ImportError:
     AL = importlib.import_module("smalltools.util.account_labels")
 from t.t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 
 # ── 小工具 ───────────────────────────────────────────────────────────────
 def _parse_entered(note):
@@ -93,7 +98,7 @@ def _infer_period(h):
 
 
 def _load_full_holdings():
-    """读 data/_holdings.json 完整数组（含 apk精选 / quant_auto 等全部账号）。"""
+    """读 data/holdings.json 完整数组（含 apk精选 / quant_auto 等全部账号）。"""
     p = HOLDINGS_JSON
     try:
         return json.load(open(p, encoding="utf-8"))
@@ -113,7 +118,7 @@ def _write_full_holdings(arr):
 def hm_load_holdings(ctx, node, inputs):
     """统一载入持仓：行情/业绩/MACD/去重状态一次性拉齐，供后续各闸消费。
 
-    PC 端数据源 = data/_holdings.json（与统计页、APK 云同步同源）。
+    PC 端数据源 = data/holdings.json（与统计页、APK 云同步同源）。
     APK 端由 NodeRegistry 覆盖本节点为 Room realPositionDao 读取。
     """
     asof = ctx.asof or datetime.date.today().strftime("%Y-%m-%d")
@@ -163,6 +168,12 @@ def hm_holding_check(ctx, node, inputs):
         m = ctx.hm_macd.get(c)
         mlist, _ = _check_holding(h, q, p, m, state, force_push=force)
         msgs.extend(mlist)
+    # 2026-12-19：指数 PE 高估专属告警（每日一次；ETF IOPV 折溢价在 _check_holding 内）
+    try:
+        from market import index_valuation as _iv
+        msgs.extend(_iv.alerts(save=True))
+    except Exception as _e:  # noqa: BLE001
+        ctx.notes.append("index_valuation 异常: %s" % type(_e).__name__)
     ctx.hm_all_msgs.extend(msgs)
     return {"msgs": msgs}
 
@@ -276,6 +287,12 @@ def hm_fedhike_gate(ctx, node, inputs):
         return {"msgs": []}
     for h in ctx.holdings or []:
         c = h.get("code") or ""
+        try:
+            from util.stock_filter import is_etf as _is_etf
+            if _is_etf(c):
+                continue          # ETF 无个股 PE 口径
+        except Exception:  # noqa: BLE001
+            pass
         q = ctx.hm_quotes.get(c) or {}
         pe = q.get("pe_rate")
         if pe is None or 0 < pe <= 50:
@@ -387,7 +404,7 @@ def hm_sync(ctx, node, inputs):
         _write_full_holdings(_load_full_holdings())
     except Exception:
         pass
-    flag = os.path.join(ROOT, "data", "_records", "_holdings_synced.flag")
+    flag = os.path.join(ROOT, "data", "records", "holdings_synced.flag")
     try:
         os.makedirs(os.path.dirname(flag), exist_ok=True)
         open(flag, "w").write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
@@ -532,7 +549,7 @@ def _push_text(title, text, cli, node, ctx):
     open(tmp, "w", encoding="utf-8").write(text)
     try:
         subprocess.run([sys.executable, cli, "--title", title, "--file", tmp],
-                       check=False)
+                       creationflags=_NOWIN, check=False)
     except Exception as e:  # noqa: BLE001
         sys.stderr.write("push failed: %s\n" % e)
 

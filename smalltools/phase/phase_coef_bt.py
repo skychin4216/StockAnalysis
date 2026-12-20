@@ -20,7 +20,7 @@
 用法：
   python smalltools/phase/phase_coef_bt.py --types 短线 --sample 2 --k 1,2,3
   python smalltools/phase/phase_coef_bt.py --types 短线,中线,长线 --sample 1 --k 1,2,3 --start 2024-01-01
-结果落 `smalltools/_records/phase_coef_bt.json`。
+结果落 `smalltools/records/phase_coef_bt.json`。
 """
 import argparse
 import json
@@ -41,7 +41,7 @@ from screen import regime_gate as RG # noqa: E402
 from signals import gsp_diffusion as GSP # noqa: E402
 from util.industry_map import build_industry  # noqa: E402
 
-OUT = os.path.join(HERE, "_records", "phase_coef_bt.json")
+OUT = os.path.join(HERE, "records", "phase_coef_bt.json")
 HORIZONS = (5, 10, 20)
 
 

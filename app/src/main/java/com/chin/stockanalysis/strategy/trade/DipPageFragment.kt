@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.data.StockPoolAggregator
 import com.chin.stockanalysis.strategy.topology.nodes.IndexBeta
+import com.chin.stockanalysis.strategy.trade.ui.PageResultCache
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -169,10 +170,26 @@ class DipPageFragment : Fragment() {
         }
 
         // 2026-11-05：公共骨架对齐因子页后，数据已接回（先铺占位 → 扫描完成替换）。
-        statusTv.text = "正在自动扫描抄底候选…"
+        // 2026-12-13 用户口径：有上次结果先显示（不重扫）；没结果才自动跑一次；下拉必重算。
+        val restored = restoreCachedDip()
+        statusTv.text = if (restored) "上次扫描结果（用力下拉重算）" else "正在自动扫描抄底候选…"
         renderDipRight()
-        rootScroll.post { if (isAdded && view != null) runDipFromCache(statusTv) }
-        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { dipStatusTv?.let { s -> runDipFromCache(s) } })
+        if (!restored && QuantUiKit.shouldAutoRefresh("dip", false)) {
+            rootScroll.post { if (isAdded && view != null) runDipFromCache(statusTv) }
+        }
+        return QuantUiKit.attachLazyRefresh(requireContext(), rootScroll, onRefresh = {
+            dipStatusTv?.let { s -> runDipFromCache(s) }
+        })
+    }
+
+    /** 2026-12-13：进页先还原进程内上次结果（切页重建 Fragment 时实例字段会丢）。 */
+    private fun restoreCachedDip(): Boolean {
+        val rows = PageResultCache.get<Map<String, DipRow>>("dip_rows") ?: return false
+        if (rows.isEmpty()) return false
+        dipAllRows = rows
+        dipLaunchPicks = PageResultCache.get<List<LaunchSignal.Pick>>("dip_launch") ?: emptyList()
+        dipScanFinished = true
+        return true
     }
 
     // 2026-10-20 抄底策略目录（顶部可点击表）：连跌榜 / ETF低吸 / 热门埋伏 / 周期埋伏 / 主力启动
@@ -208,13 +225,13 @@ class DipPageFragment : Fragment() {
             "【池】ETF持仓 ∪ 近一年成交额Top(见 _hot_sector_pool)，数百只高流动性标的。\n" +
             "【引擎】sector_ambush 动量榜（universe=hot_sector）：先取『板块动量榜 topSectors』(近N日板块涨幅排序)，再在榜内个股筛「2~3连阳 + 多头排列 + 主力埋伏」且尚未加速的票。\n" +
             "【口径】板块动量领先 + 个股技术面刚转强(非已暴涨) → 提前埋伏；再叠加真实板块共振过滤孤军奋战的票。\n" +
-            "【出处】sector_ambush_hot usecase / _sector_ambush_signal(universe=hot_sector)。"),
+            "【出处】etf_dip 内 sector_ambush_signal(universe=hot_sector)。"),
         "idea_cycle" to ("周期埋伏" to
             "专盯周期板块(有色/化工/航运等)的资金流入榜，在『资金悄悄流入但价格未反应』时埋伏。\n\n" +
             "【引擎】sector_ambush 资金流入榜（universe=cyclical）：取『板块主力净流入榜 inflowSectors』，在榜内找低位 + 有真实资金承接的票。\n" +
             "【硬闸】① 低位：距60高回撤 ≥18%；② 还没拉：近5/10/20日涨幅封顶(非已启动)；③ 真实资金流入方向：CMF/量价偏多/OBV/吸筹相位 四项中 ≥3 项共振。\n" +
             "【哲学】周期股买在 PE 高(利润低/亏损)、卖在 PE 低(利润爆表)；故不排斥利润低/亏损，反而可能是周期底部。需配合商品期货/景气拐点验证。\n" +
-            "【出处】sector_ambush_cyclical usecase / _cyc_ambush_compute。"),
+            "【出处】etf_dip 内 sector_ambush_signal(universe=cyclical)。"),
         "idea_launch" to ("主力启动" to
             "捕捉「主力建仓完毕、即将启动」的票（区别于抄底，可在低位/中位）。五维打分框架(_launch_signal)：\n\n" +
             "① 位置：低位>中位>高位(高位爆量视为派发风险)。\n" +
@@ -466,6 +483,9 @@ class DipPageFragment : Fragment() {
                 dipAllRows = rows
                 dipLaunchPicks = launchPicks
                 dipScanFinished = true
+                // 2026-12-13：存进程内结果，供切回本页时秒出（下拉才重算）
+                PageResultCache.put("dip_rows", rows)
+                PageResultCache.put("dip_launch", launchPicks)
                 renderDipRight()
             }
         }

@@ -29,7 +29,7 @@ solutions 里给出具体价位（止损位、减仓档、回本所需涨幅与�
 ----
     python smalltools/_position_diag.py sh603986 --cost 268
     python smalltools/_position_diag.py sz002281 --cost 104 --qty 500
-    python smalltools/_position_diag.py --holdings          # 读 data/_holdings.json 全量
+    python smalltools/_position_diag.py --holdings          # 读 data/holdings.json 全量
 """
 
 import argparse
@@ -272,6 +272,10 @@ def text(d, with_solution=True):
     head = "🔎 %s(%s) %.2f" % (d["name"], d["code"][-6:], d["price"])
     if d.get("cost"):
         head += "｜成本 %.2f 浮亏 %+.1f%%" % (d["cost"], d["pnl_pct"])
+    else:
+        # 2026-12-07：成本缺失不能静默——旧版这里直接跳过，推送里看不出盈亏是
+        # 「没算」还是「真的是 0」，用户会误判。
+        head += "｜⚠ 成本缺失（QMT 未导出成本，盈亏不可用）"
     lines.append(head)
     lines.append("   形态：%s｜pos60 %.0f%%（60日 %.2f~%.2f，距高 %+.1f%%）"
                  % (d["trend"], d["pos60"], d["lo60"], d["hi60"], d["dist_hi60"]))
@@ -340,11 +344,11 @@ def main():
     ap.add_argument("--cost", type=float)
     ap.add_argument("--qty", type=float)
     ap.add_argument("--asof")
-    ap.add_argument("--holdings", action="store_true", help="读 data/_holdings.json 全量诊断")
+    ap.add_argument("--holdings", action="store_true", help="读 data/holdings.json 全量诊断")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     if args.holdings:
-        p = os.path.join(DATA, "_holdings.json")
+        p = os.path.join(DATA, "holdings.json")
         with open(p, encoding="utf-8") as f:
             hs = json.load(f)
         items = hs if isinstance(hs, list) else (hs.get("holdings") or [])

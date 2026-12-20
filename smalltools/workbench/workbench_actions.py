@@ -22,6 +22,11 @@ import json
 import subprocess
 import argparse
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 ROOT = ROOT
 SMALL = os.path.join(ROOT, "smalltools")
 USECASE_DIR = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
@@ -135,9 +140,9 @@ def action_unwind():
         if SMALL not in sys.path:
             sys.path.insert(0, SMALL)
         from unwind.unwind import unwind as _unwind # noqa: E402
-        hpath = os.path.join(ROOT, "data", "_holdings.json")
+        hpath = os.path.join(ROOT, "data", "holdings.json")
         if not os.path.exists(hpath):
-            return False, "未找到 data/_holdings.json（无持仓数据）"
+            return False, "未找到 data/holdings.json（无持仓数据）"
         raw = json.load(open(hpath, encoding="utf-8"))
         holdings = raw if isinstance(raw, list) else list(raw.values())
         lines = []
@@ -163,7 +168,7 @@ def _run_smalltool(script, args, label):
             sys.path.insert(0, SMALL)
         proc = subprocess.run(
             [sys.executable, os.path.join(SMALL, script), *args],
-            capture_output=True, text=True, cwd=ROOT, timeout=900)
+            creationflags=_NOWIN, capture_output=True, text=True, cwd=ROOT, timeout=900)
         out = (proc.stdout or "").strip()
         if proc.stderr and proc.stderr.strip():
             out += "\n[stderr]\n" + proc.stderr.strip()

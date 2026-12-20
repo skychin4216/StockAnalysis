@@ -140,6 +140,10 @@ object TechChartKit {
                 })
             })
         }
+        // 2026-12-09 用户口径：放大任意一张卡片时，其它卡片同等放大（联动缩放）。
+        val charts = ArrayList<BarLineChartBase<*>>()
+        collectCharts(box, charts)
+        linkZoom(charts)
         return box
     }
 
@@ -213,8 +217,12 @@ object TechChartKit {
     /** 由日线快照直接构造与详情页同源的 bars（open==0 兜底 close），供埋伏扫描调用以对齐末根。 */
     fun barsOf(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): List<TechBar> =
         snaps.map { b ->
-            TechBar(b.date, if (b.open == 0.0) b.close else b.open,
-                b.high, b.low, b.close, b.volume.toDouble())
+            val c = b.close
+            val o = if (b.open > 0.0) b.open else c
+            // 2026-12-10：实时接口 low=0 会在图上画出整根下影，强制夹回 [最低, 最高] 区间。
+            val hi = maxOf(if (b.high > 0.0) b.high else maxOf(o, c), o, c)
+            val lo = minOf(if (b.low > 0.0) b.low else minOf(o, c), o, c)
+            TechBar(b.date, o, hi, lo, c, b.volume.toDouble())
         }
 
     /**
@@ -830,7 +838,13 @@ object TechChartKit {
                         cs.add(if (v >= 0) RED else GREEN)
                     }
                 }
-                val bds = BarDataSet(be, "柱").apply { setColors(cs); setDrawValues(false); isHighlightEnabled = false }
+                // 2026-12-08 用户反馈「柱子和价格线共用左轴 → 柱子被压成一条线」：
+                // 柱（MACD/量）量纲与价格差 1~2 个数量级，改挂 **右轴** 独立缩放，
+                // 左轴仍只服务价格线/买卖箭头。
+                val bds = BarDataSet(be, "柱").apply {
+                    setColors(cs); setDrawValues(false); isHighlightEnabled = false
+                    axisDependency = com.github.mikephil.charting.components.YAxis.AxisDependency.RIGHT
+                }
                 val bd = BarData(bds).apply { barWidth = 0.6f }
                 val cd = CombinedData()
                 cd.setData(bd); cd.setData(lineData)
@@ -846,7 +860,21 @@ object TechChartKit {
                 chart.axisLeft.axisMinimum = (yMin - pad * 1.5).toFloat()
                 chart.axisLeft.axisMaximum = (yMax + pad * 1.5).toFloat()
             }
-            chart.axisRight.isEnabled = false
+            // 有柱（MACD/量）时启用右轴：柱子按自身量纲显示，不再被价格轴压扁
+            val _bv: List<Float> = (plot.bars?.toList() ?: emptyList<Double>())
+                .map { it.toFloat() }.filter { !it.isNaN() }
+            val _hasBars = _bv.isNotEmpty()
+            chart.axisRight.isEnabled = _hasBars
+            if (_hasBars) {
+                val _bmin = _bv.minOrNull() ?: 0f
+                val _bmax = _bv.maxOrNull() ?: 1f
+                chart.axisRight.textColor = Color.parseColor("#90A4AE")
+                chart.axisRight.setDrawGridLines(false)
+                chart.axisRight.axisMinimum = minOf(0f, _bmin)
+                chart.axisRight.axisMaximum = maxOf(0f, _bmax).let {
+                    if (it == minOf(0f, _bmin)) it + 1f else it
+                }
+            }
             attachZoomReveal(chart, buyDs, sellDs, n, bars, h, fixYAxis = true)
             chart.post { chart.invalidate() }
             return chart
@@ -897,7 +925,13 @@ object TechChartKit {
     private const val ZOOM_REVEAL_SPAN = 40f
 
     /** Y 轴平滑过渡动画的 View tag key（用系统 id，避免依赖自定义资源）。 */
-    private const val Y_AXIS_ANIM_TAG = android.R.id.background
+    /**
+     * Y 轴平滑过渡动画的 View tag key。
+     * 2026-12-09：原用 `android.R.id.background` 会抛
+     * 「The key must be an application-specific resource id」（系统 id 的 `key >>> 24 < 2`），
+     * 动画其实一直没跑起来；改成本应用 `R.id.tag_y_axis_anim`。
+     */
+    private val Y_AXIS_ANIM_TAG = com.chin.stockanalysis.R.id.tag_y_axis_anim
 
     /**
      * 3f（2026-11-13）：副图**独立缩放**（各自 zoom，不与主图联动）。
@@ -936,8 +970,14 @@ object TechChartKit {
         var startMatrix: android.graphics.Matrix? = null   // 仅长按 Y 限幅用
         var pinching = false
         var longPressActive = false
+        var lastZoomApply = 0L
         var lastX = 0f
         var lastY = 0f
+        // 2026-12-09 用户口径：详情页 Zoom 后「很难恢复原始大小」→ **连续 3 次缩小手势即回全图**。
+        // 记每次 pinch 开始时的可见根数；结束时变大（往全图方向）= 缩小手势，计数 +1；放大则清零。
+        var spanAtPinchStart = -1f
+        var zoomOutCount = 0
+        var hintShown = false
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val yLimitPx = { chart.height.coerceAtLeast(1) * 0.15f }
         val enterLongPress = Runnable {
@@ -959,6 +999,9 @@ object TechChartKit {
                     handler.removeCallbacks(enterLongPress)
                     longPressActive = false
                     pinching = true
+                    runCatching {
+                        spanAtPinchStart = chart.highestVisibleX - chart.lowestVisibleX
+                    }
                     chart.parent?.requestDisallowInterceptTouchEvent(true)
                     onGesture?.invoke()
                 }
@@ -966,9 +1009,16 @@ object TechChartKit {
                     if (e.pointerCount > 1) {
                         pinching = true
                         chart.parent?.requestDisallowInterceptTouchEvent(true)
-                        onGesture?.invoke()
+                        // 缩放逐帧只做轻量节流，避免 Y 轴重算把 UI 拖卡。
+                        val nowMs = System.currentTimeMillis()
+                        if (nowMs - lastZoomApply >= 60L) {
+                            lastZoomApply = nowMs
+                            onGesture?.invoke()
+                        }
                     } else {
                         lastX = e.x; lastY = e.y
+                        // 2026-12-11：force=false 后刻度已锚定具体 K 线下标，原生 drag 会自然重绘；
+                        // 这里不再逐帧调用 apply（Y 轴重算 + invalidate 会造成平移/缩放卡顿）。
                         if (longPressActive) {
                             chart.parent?.requestDisallowInterceptTouchEvent(true)
                             chart.parent?.parent?.requestDisallowInterceptTouchEvent(true)
@@ -985,7 +1035,42 @@ object TechChartKit {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(enterLongPress)
                     chart.parent?.requestDisallowInterceptTouchEvent(false)
-                    if (pinching) onGesture?.invoke()   // pinch 结束最终刷新买卖点显隐
+                    if (pinching) {
+                        onGesture?.invoke()   // pinch 结束最终刷新买卖点显隐
+                        // 2026-12-09：连续 3 次「往全图方向捏」→ 复位到全图（1 年）。
+                        val nowSpan = runCatching {
+                            chart.highestVisibleX - chart.lowestVisibleX
+                        }.getOrDefault(-1f)
+                        if (spanAtPinchStart > 0f && nowSpan > 0f) {
+                            if (nowSpan > spanAtPinchStart + 0.5f) {
+                                zoomOutCount++
+                                if (zoomOutCount >= 3) {
+                                    zoomOutCount = 0
+                                    // 优先走联动组复位（9 张卡片一起回到全图）；无组时退回单图
+                                    val groupReset = runCatching {
+                                        chart.getTag(ZOOM_RESET_TAG) as? Function0<*>
+                                    }.getOrNull()
+                                    if (groupReset != null) {
+                                        runCatching { groupReset.invoke() }
+                                    } else {
+                                        runCatching { chart.fitScreen() }
+                                    }
+                                    onGesture?.invoke()
+                                    if (!hintShown) {
+                                        hintShown = true
+                                        runCatching {
+                                            android.widget.Toast.makeText(
+                                                chart.context, "已恢复全图", android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            } else if (nowSpan < spanAtPinchStart - 0.5f) {
+                                zoomOutCount = 0       // 放大动作清零
+                            }
+                        }
+                    }
+                    spanAtPinchStart = -1f
                     // 2026-11-18：不再做 translation 橡皮筋回弹（会让轴位移）——X 视口由原生 drag 保留
                     startMatrix = null
                     longPressActive = false
@@ -1045,9 +1130,12 @@ object TechChartKit {
                         // 且 interval 会被 roundToNextSignificant 向上取整（16→20）加剧漏标。
                         // 改 force=true：刻度均匀铺满**可见窗口**、首尾对齐边缘 → 最右一根恒有日期。
                         val everyBar = span <= 12f
-                        chart.xAxis.isGranularityEnabled = false
+                        // 2026-12-10：force=true 会把刻度均匀铺在**屏幕**上，平移时看起来刻度不动。
+                        // 改成 force=false + granularity=1：刻度锚定到具体 K 线下标，左右拖动时随柱子移动。
+                        chart.xAxis.isGranularityEnabled = true
+                        chart.xAxis.granularity = 1f
                         chart.xAxis.setLabelCount(
-                            if (everyBar) span.toInt().coerceIn(1, 24) + 1 else 6, true)
+                            if (everyBar) span.toInt().coerceIn(1, 24) + 1 else 6, false)
                         if (dates.isNotEmpty()) {
                             val withYear = span > 160f
                             chart.xAxis.valueFormatter = object : ValueFormatter() {
@@ -1084,7 +1172,90 @@ object TechChartKit {
         // 2026-11-15 重写：默认全图（边缘对齐、打开即见）、手指拖拽平移、松手弹性归位（保留 zoom）。
         // 旧实现用 setDragOffsetX+moveViewToX(末根) 把视口位移 → 打开看不到图，已移除。
         installElasticPan(chart, apply)
-        chart.post { apply() }
+        // 2026-12-09：联动缩放需要外部在同步视口后重跑同一份 apply（日期密度/Y 自适应）。
+        chart.setTag(ZOOM_APPLY_TAG, apply)
+        chart.post {
+            // 2026-12-09：250 根窗口下 `setVisibleXRangeMaximum(n)` 是「从**当前左边界**起 n 根」，
+            // 若左边界不是首根（历史遗留平移/数据换帧），最新日期会被右截（实测只显示到 9-22）。
+            // 首帧显式 fitScreen 对齐全量，再交给 apply 细化刻度/Y。
+            runCatching { chart.fitScreen() }
+            apply()
+        }
+    }
+
+    /** [attachZoomReveal] 的 apply 句柄（供 [linkZoom] 同步后重算刻度/Y 轴）。 */
+    private val ZOOM_APPLY_TAG = com.chin.stockanalysis.R.id.tag_zoom_apply
+    /** 联动组「整组复位」句柄（2026-12-09，见 [linkZoom] / [installElasticPan]）。 */
+    private val ZOOM_RESET_TAG = com.chin.stockanalysis.R.id.tag_zoom_reset
+
+    /**
+     * 2026-12-09 用户口径：**放大任意一张卡片时，其它卡片同等放大（联动缩放）**。
+     *
+     * 详情页「指标信号」的 K 线 + 8 张副图共用同一份 bars（同一时间轴，x=bar 下标），
+     * 因此直接按可见索引区间同步；守卫位防止 A→B→A 递归。
+     * 目标图同步后重跑自己的 apply（日期刻度密度、Y 轴可见区间自适应）。
+     */
+    private fun linkZoom(charts: List<BarLineChartBase<*>>) {
+        if (charts.size < 2) return
+        val guard = java.util.concurrent.atomic.AtomicBoolean(false)
+        /** 2026-12-09：整组复位（连续 3 次缩小 / 任一张图触发都作用于全部 9 张）。 */
+        val resetAll: () -> Unit = {
+            for (c in charts) {
+                try {
+                    c.fitScreen()
+                    (c.getTag(ZOOM_APPLY_TAG) as? Function0<*>)?.invoke()
+                    c.invalidate()
+                } catch (_: Exception) {
+                }
+            }
+        }
+        for (c in charts) {
+            runCatching { c.setTag(ZOOM_RESET_TAG, resetAll) }
+        }
+        fun applyTo(target: BarLineChartBase<*>, lo: Float, hi: Float) {
+            val span = hi - lo
+            if (span <= 0.5f) return
+            try {
+                target.setVisibleXRangeMaximum(span)
+                target.moveViewToX(lo)
+                (target.getTag(ZOOM_APPLY_TAG) as? Function0<*>)?.invoke()
+                target.invalidate()
+            } catch (_: Exception) {
+                // 数据未就绪/已切换 —— 单张图同步失败不影响其它卡片
+            }
+        }
+        for (src in charts) {
+            src.setOnChartGestureListener(object :
+                com.github.mikephil.charting.listener.OnChartGestureListener {
+                override fun onChartGestureStart(me: MotionEvent?, g: com.github.mikephil.charting.listener.ChartTouchListener.ChartGesture?) {}
+                override fun onChartGestureEnd(me: MotionEvent?, g: com.github.mikephil.charting.listener.ChartTouchListener.ChartGesture?) {}
+                override fun onChartLongPressed(me: MotionEvent?) {}
+                override fun onChartSingleTapped(me: MotionEvent?) {}
+                override fun onChartDoubleTapped(me: MotionEvent?) {}
+                override fun onChartFling(me1: MotionEvent?, me2: MotionEvent?, vx: Float, vy: Float) {}
+                override fun onChartTranslate(me: MotionEvent?, dX: Float, dY: Float) = sync()
+                override fun onChartScale(me: MotionEvent?, scaleX: Float, scaleY: Float) = sync()
+
+                private fun sync() {
+                    if (!guard.compareAndSet(false, true)) return
+                    try {
+                        val lo = src.lowestVisibleX
+                        val hi = src.highestVisibleX
+                        if (hi - lo <= 0.5f) return
+                        for (t in charts) if (t !== src) applyTo(t, lo, hi)
+                    } catch (_: Exception) {
+                    } finally {
+                        guard.set(false)
+                    }
+                }
+            })
+        }
+    }
+
+    /** 递归收集容器内所有图表（联动缩放用）。 */
+    private fun collectCharts(v: View, out: MutableList<BarLineChartBase<*>>) {
+        if (v is BarLineChartBase<*>) out.add(v)
+        if (v is ViewGroup) for (i in 0 until v.childCount) collectCharts(v.getChildAt(i), out)
     }
 
     /**
@@ -1209,8 +1380,9 @@ object TechChartKit {
             position = XAxis.XAxisPosition.BOTTOM
             // 2026-11-17：初始也用 force=true（全图时=全范围均匀铺满，最右=最新日期恒可见）；
             // 缩放时由 attachZoomReveal.apply 按可见跨度重算数量。force 模式忽略 granularity。
-            setLabelCount(6, true)
-            isGranularityEnabled = false
+            setLabelCount(6, false)
+            isGranularityEnabled = true
+            granularity = 1f
             textSize = 8f; textColor = GRAY
             setDrawGridLines(false); setAvoidFirstLastClipping(true)
             val dates = bars.map { it.date }

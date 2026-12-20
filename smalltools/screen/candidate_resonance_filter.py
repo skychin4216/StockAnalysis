@@ -75,6 +75,12 @@ def filter_items(items, store=None, log=None):
     by_reason = {}
     scored = []   # (res_count, item) 供降级用
     for it in items:
+        # 2026-12-07：9:25 竞价直达龙头豁免共振+趋势二次过滤（用户口径：那是独立策略，
+        # 不能被「DAG 候选降噪」闸误杀）。只有 apply_auction_direct 插入的票带此标记。
+        if it.get("auction_direct"):
+            kept.append(dict(it, res_filter="竞价直达豁免(%s)" % it.get("auction_direct")))
+            by_reason["auction_direct"] = by_reason.get("auction_direct", 0) + 1
+            continue
         code = it.get("code") or ""
         full = code if isinstance(code, str) and code.startswith(("sh", "sz", "bj")) \
             else _full_code(code)

@@ -7,12 +7,12 @@
   直接把扫描池扩到 kline_store 全池(714只)又会增加扫描负担，
   故改为：**ETF持仓池 ∪ 近一年热门板块成分股**，并标注每只票是否有 ETF 持有。
 
-产出：data/picks/_hot_sector_pool.json
+产出：data/picks/hot_sector_pool.json
   {"ts": "...", "stocks": {"002281": {"name":"光迅科技","etf_funds":["515880"],
                                      "sectors":["通信ETF"],"hot":true}}}
 
 数据来源（按优先级，缺失自动跳过）：
-  ① data/_etf_holdings.json        —— ETF 持仓（含所属基金，可得出 光通信/CPO）
+  ① data/etf_holdings.json        —— ETF 持仓（含所属基金，可得出 光通信/CPO）
   ② data/_sector*.json             —— 板块热度/成分缓存（PC 守护有落盘时）
   ③ kline_store 近一年成交额 Top  —— 兜底"热门"代理（资金关注度）
 
@@ -35,14 +35,14 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名
 DATA = os.path.join(ROOT, "data")
-OUT = os.path.join(DATA, "picks", "_hot_sector_pool.json")
+OUT = os.path.join(DATA, "picks", "hot_sector_pool.json")
 
 
 def _etf_pool():
     """ETF 持仓池（含所属基金，用于判断 ETF持有/无ETF持有）。"""
     out = {}
     try:
-        j = json.load(open(os.path.join(DATA, "_etf_holdings.json"), encoding="utf-8"))
+        j = json.load(open(os.path.join(DATA, "etf_holdings.json"), encoding="utf-8"))
     except Exception:
         return out
     funds = {str(f.get("code")): (f.get("name") or "")

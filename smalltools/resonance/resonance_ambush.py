@@ -3,7 +3,7 @@
 
 用户口径：找近 1~3 个交易日出现**强共振买入信号、但信号日股价没怎么涨**（≤3%，
 含随大盘下跌）的票；当日刚出强共振信号的票无论涨幅都收。按信号交易日分组，
-最新在前；供 PC 后台（publish）每轮产出 data/picks/_resonance_ambush.json，
+最新在前；供 PC 后台（publish）每轮产出 data/picks/resonance_ambush.json，
 与股池/雷达 APK 埋伏页同一份算法（单一事实源 = smalltools/t/t_resonance.py）。
 
 用法：
@@ -34,8 +34,11 @@ from resonance.resonance_signals import _signal_points      # noqa: E402
 from screen import trend_gate as _trend_gate # noqa: E402  2026-11-17 趋势必要条件闸
 from resonance import resonance_trade as _rt # noqa: E402  2026-11-18 共振买入有效性过滤
 from collections import defaultdict                  # noqa: E402
+from wave import wave_point6 as _P6                    # noqa: E402 四信号排序（2026-12-11）
+from tools.turning_d import turning_d_signal as _turn_d  # noqa: E402
+from phase import phase4_indicators as _PI             # noqa: E402
 
-OUT = os.path.join(ROOT, "data", "picks", "_resonance_ambush.json")
+OUT = os.path.join(ROOT, "data", "picks", "resonance_ambush.json")
 # 2026-11-18 同步 APK：埋伏从"只看当天"改为近5日持续展示（APK ResonanceAmbushKit.LOOKBACK_DAYS=5），
 # 按日期分组展示；强共振票不再隔天消失。
 LOOKBACK_DAYS = 5
@@ -91,6 +94,12 @@ def scan(store=None, max_codes=0):
             continue
         scanned += 1
         n = len(snaps)
+        # 2026-12-11 四信号预计算（data/stats/signal_combo_bt.json 排序口径）
+        try:
+            _p6ind = _P6.compute_all(snaps)
+            _piind = _PI.compute(snaps)
+        except Exception:
+            _p6ind, _piind = None, None
         # 2026-11-16 用户最终口径（与 APK ResonanceAmbushKit 完全一致）：
         #   同日 ≥3 个不同指标共振买 + 最近共振事件是买（无卖抵消）+ 只看最近3日 + 不看涨幅。
         #   逐日同日信号数（不 compress / 不 ±2 扩散）—— 避免簇代表日漂移误判窗口。
@@ -133,6 +142,15 @@ def scan(store=None, max_codes=0):
         bc = _bench_of(code)
         if bc not in bench_cache:
             bench_cache[bc] = _bench_text(store, code)
+        gi = len(snaps) - len(win) + d
+        try:
+            _six_ok = bool(_p6ind and _P6.buy_point(snaps, gi, ind=_p6ind).get("ok"))
+        except Exception:
+            _six_ok = False
+        try:
+            _d_ok = bool(_turn_d(snaps, gi, ind=_piind)[0])
+        except Exception:
+            _d_ok = False
         hits.append({
             "code": code,
             "name": sig.get("name") or item.get("name") or "",
@@ -142,6 +160,8 @@ def scan(store=None, max_codes=0):
             "buy_count": len(buy[d]),
             "bench": bench_cache[bc],
             "trend_label": trend_label,
+            "six_ok": _six_ok, "d_type": _d_ok,
+            "strong": "MA20多头" in trend_label,
         })
     # 2026-11-18 同步 APK：删除"只留全市场最新交易日"的强制对齐——
     # APK 已改为近5日按日期分组持续展示，PC 不再剔除前几天信号。
@@ -151,9 +171,15 @@ def scan(store=None, max_codes=0):
         groups_map.setdefault(h["signal_date"], []).append(h)
     groups = []
     for date in sorted(groups_map.keys(), reverse=True):
-        rows = sorted(groups_map[date], key=lambda x: x["signal_gain_pct"])
+        # 2026-12-11：D型为核心，共振+D 最优；六维+D 次之（统计见 §164.9）
+        rows = sorted(groups_map[date], key=lambda x: (
+            (100 if x.get("d_type") else 0)
+            + (40 if int(x.get("buy_count") or 0) >= 3 else 0)
+            + (20 if x.get("six_ok") else 0)
+            + (5 if x.get("strong") else 0)
+            - float(x.get("signal_gain_pct") or 0) / 100.0), reverse=True)
         groups.append({"date": date, "count": len(rows), "hits": rows})
-    # 2026-11-17 方案A：PC「观察中」区——观察池(_watchlist.json)+持仓(_holdings.json)里
+    # 2026-11-17 方案A：PC「观察中」区——观察池(watchlist.json)+持仓(_holdings.json)里
     # 当日无 ≥3 共振的票，单列展示（与 APK ResonanceAmbushKit.watching 一致）。已命中共振的不重复列。
     watching = _build_watching(store, {h["code"] for h in hits})
     return {
@@ -196,7 +222,7 @@ def _build_watching(store, hit_codes):
     root_dir = os.path.join(ROOT, "data")
     items = []
     seen = set()
-    for fn in ("_watchlist.json", "_holdings.json"):
+    for fn in ("watchlist.json", "holdings.json"):
         raw = _load_json(os.path.join(root_dir, fn))
         if isinstance(raw, dict):
             raw = list(raw.values())

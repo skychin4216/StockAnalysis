@@ -93,8 +93,11 @@ class CloudSyncManager(private val context: Context) {
         val sectorFlowStrengthKey: String = "stockanalysis/quant/sector_flow_strength.json",
         /** 2026-11-08 个股级板块位置映射（同脚本 --export），供 BoardPosGate 的 coef/标记 */
         val boardPosKey: String = "stockanalysis/quant/board_pos_map.json",
-        /** 2026-11-19 用户备选池新增即时上行，PC 每轮同步进 data/_watchlist.json */
-        val watchlistKey: String = "stockanalysis/quant/watchlist_latest.json"
+        /** 2026-11-19 用户备选池新增即时上行，PC 每轮同步进 data/watchlist.json */
+        val watchlistKey: String = "stockanalysis/quant/watchlist_latest.json",
+        /** 2026-12-14 康波周期定位（PC `smalltools/macro/kondratieff.py --upload`）；
+         *  用户口径：**不每日推送，点「康波周期」按需下载** */
+        val kondratieffKey: String = "stockanalysis/quant/kondratieff.json"
     )
 
     /** 读取 cloud_sync 配置 */
@@ -111,7 +114,7 @@ class CloudSyncManager(private val context: Context) {
         focusKey = DataConfig.get("cloud_sync.focus_key", "stockanalysis/focus/user_focus_sectors.json"),
         quantKey = DataConfig.get("cloud_sync.quant_key", "stockanalysis/quant/quant_holdings.json"),
         sectorFlowKey = DataConfig.get("cloud_sync.sector_flow_key", "stockanalysis/quant/sector_flow_daily.json"),
-        downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/_down_streak_picks.json"),
+        downStreakKey = DataConfig.get("cloud_sync.down_streak_key", "stockanalysis/quant/down_streak_picks.json"),
         dividendKey = DataConfig.get("cloud_sync.dividend_key", "stockanalysis/quant/dividend_watch.json"),
         dividendApkKey = DataConfig.get(
             "cloud_sync.dividend_apk_key", "stockanalysis/quant/dividend_apk.json"
@@ -142,6 +145,10 @@ class CloudSyncManager(private val context: Context) {
         ),
         watchlistKey = DataConfig.get(
             "cloud_sync.watchlist_key", "stockanalysis/quant/watchlist_latest.json"
+        ),
+        /** 2026-12-14 康波周期（PC `smalltools/macro/kondratieff.py --upload`）→ 康波页「按需下载」 */
+        kondratieffKey = DataConfig.get(
+            "cloud_sync.kondratieff_key", "stockanalysis/quant/kondratieff.json"
         )
     )
 
@@ -582,6 +589,12 @@ class CloudSyncManager(private val context: Context) {
     suspend fun downloadPushBundle(cfg: CloudConfig): Result<String> =
         downloadJsonTo(cfg, cfg.pushKey, "push_latest.json", "推送表格")
 
+    /** 2026-12-09：竞价龙头单独下载（PC push_bundle.uploadAuctionLeaders 上传）。 */
+    suspend fun downloadAuctionLeaders(cfg: CloudConfig): Result<String> {
+        val base = cfg.pushKey.trim().trimEnd('/').substringBeforeLast('/')
+        return downloadJsonTo(cfg, "$base/auction_leaders.json", "auction_leaders.json", "竞价龙头")
+    }
+
     suspend fun downloadJsonTo(
         cfg: CloudConfig,
         key: String,
@@ -597,7 +610,45 @@ class CloudSyncManager(private val context: Context) {
         try {
             val k = key.lstripSlash()
             val host = "${cfg.bucket}.cos.${cfg.region}.myqcloud.com"
+            val targetFile = java.io.File(context.filesDir, fileName)
+            val etagPrefs = context.getSharedPreferences("cos_etag", Context.MODE_PRIVATE)
+            val etagKey = "etag_" + k.replace('/', '_')
+            // 2026-12-09 用户反馈「COS 最近很费钱」：本方法每 15s 被后台轮询调一次，
+            // 旧实现每次都全量 GET（push_latest 约 1.2MB）→ 一天几 GB 下行流量。
+            // 现在先发 **HEAD**（无 body、几乎不计流量费）比对 ETag：
+            //   · 未变化 → 直接返回本地已有文件内容（内容签名一致，上层去重照常）
+            //   · 变化/无 ETag/HEAD 失败 → 回落全量 GET
             val now = System.currentTimeMillis() / 1000
+            val localEtag = etagPrefs.getString(etagKey, null)
+            if (localEtag != null && targetFile.isFile && targetFile.length() > 0) {
+                val headAuth = CosSigner.sign(
+                    secretId = cfg.secretId,
+                    secretKey = cfg.secretKey,
+                    method = "head",
+                    uriPathname = "/$k",
+                    httpParameters = emptyMap(),
+                    httpHeaders = mapOf("host" to host),
+                    startTime = now,
+                    endTime = now + 600
+                )
+                val headReq = Request.Builder()
+                    .url("https://$host/$k")
+                    .head()
+                    .header("Authorization", headAuth)
+                    .header("Host", host)
+                    .build()
+                val remoteEtag = try {
+                    client.newCall(headReq).execute().use { hr ->
+                        if (hr.isSuccessful) hr.header("ETag") else null
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+                if (remoteEtag != null && remoteEtag == localEtag) {
+                    onStatus("$label 未变化（ETag 命中，跳过下载）")
+                    return@withContext Result.success(targetFile.readText())
+                }
+            }
             val auth = CosSigner.sign(
                 secretId = cfg.secretId,
                 secretKey = cfg.secretKey,
@@ -649,6 +700,10 @@ class CloudSyncManager(private val context: Context) {
                     tmp.delete()
                     throw e
                 }
+                // 记住 ETag，下次 HEAD 命中就不再下载全文
+                try {
+                    resp.header("ETag")?.let { etagPrefs.edit().putString(etagKey, it).apply() }
+                } catch (_: Exception) {}
                 onStatus("$label 下载成功 ✓")
                 Result.success(text)
             }
@@ -756,7 +811,7 @@ class CloudSyncManager(private val context: Context) {
     /**
      * 2026-11-19：用户备选池新增股票 → 固定键即时上行（不走每日 ZIP）。
      * 与 [uploadApkPicksLatest] 同构；PC `cloud_download.sync_watchlist_latest()`
-     * 每轮守护读取后合并进 `data/_watchlist.json`，做到「加完即同步、PC 自动下载」。
+     * 每轮守护读取后合并进 `data/watchlist.json`，做到「加完即同步、PC 自动下载」。
      */
     suspend fun uploadWatchlistLatest(cfg: CloudConfig, jsonText: String): Result<String> =
         withContext(Dispatchers.IO) {
@@ -788,8 +843,16 @@ class CloudSyncManager(private val context: Context) {
             }
         }
 
-    /** 用户主动新增的 source（只同步这些，避免程序自动选股污染 PC 备选池）。 */
-    private val USER_ADDED_SOURCES = setOf("manual", "search_add", "sector_search", "apk")
+    /**
+     * 只排除**程序自动写入**的 source，其余（含将来新增来源）默认上行。
+     *
+     * 2026-12-14 修：原实现是白名单 `{manual, search_add, sector_search, apk}`，
+     * 真机库实测 46 只自选里有 23 只（`highdiv` 20 / `resonance_ambush` 2 / `shortterm` 1）
+     * **从不上行** → PC 端 `data/picks/watchlist.json` 永远缺这些票 → 补 K 线/埋伏/雷达
+     * 全看不到（用户反馈「某某票根本不在库」的真因之一）。黑名单只挡自动源，
+     * 避免以后再新增一个来源就静默丢失。
+     */
+    private val SYSTEM_ONLY_SOURCES = setOf("auto", "system", "pc_push")
 
     /**
      * 供 UI 在「用户新增股票成功后」调用：把 user_watchlist 里用户主动新增的票
@@ -812,7 +875,7 @@ class CloudSyncManager(private val context: Context) {
                 try {
                     val rows = org.json.JSONArray()
                     for (w in db.userWatchlistDao().getAll()) {
-                        if (w.source !in USER_ADDED_SOURCES) continue
+                        if (w.source in SYSTEM_ONLY_SOURCES) continue
                         rows.put(org.json.JSONObject().apply {
                             put("stock_code", w.stockCode)
                             put("stock_name", w.stockName)
@@ -947,7 +1010,7 @@ class CloudSyncManager(private val context: Context) {
 
     /**
      * 2026-11-14：APK 本机自动复盘（LocalPostmortem）**上行** COS → 固定 key `postmortem_local.json`。
-     * PC `cloud_download.sync_apk_postmortem()` 每轮守护读取后落 `data/_postmortem/apk_local.json`，
+     * PC `cloud_download.sync_apk_postmortem()` 每轮守护读取后落 `data/postmortem/apk_local.json`，
      * exe「复盘」Tab 的「🧠 本机复盘（APK）」段可直接看。
      * 注意：与 PC 自己的 `postmortem.json`（多Agent复盘）**分开两个 key**，互不覆盖。
      */
@@ -964,6 +1027,16 @@ class CloudSyncManager(private val context: Context) {
         onStatus: (String) -> Unit = {}
     ): Result<String> =
         downloadJsonTo(cfg, cfg.ambushTop5Key, "ambush_top5.json", "雷达TOP10", onStatus)
+
+    /**
+     * 康波周期（PC `smalltools/macro/kondratieff.py --upload`）→ filesDir/kondratieff.json（2026-12-14）。
+     * 用户口径：**不每日推送**，只在康波页点「下载」时才拉（约 30KB）。
+     */
+    suspend fun downloadKondratieff(
+        cfg: CloudConfig,
+        onStatus: (String) -> Unit = {}
+    ): Result<String> =
+        downloadJsonTo(cfg, cfg.kondratieffKey, "kondratieff.json", "康波周期", onStatus)
 
     /** 从 COS 下载工作台统计（workbench_stats.json），落盘并返回 JSON 文本。点4 2026-10-08。 */
     suspend fun downloadWorkbenchStats(cfg: CloudConfig, onStatus: (String) -> Unit = {}): Result<String> =

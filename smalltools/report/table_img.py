@@ -73,7 +73,47 @@ def _plt():
     return plt
 
 
-def render_multi_table(title, sections, out_path, note=None, dpi=110):
+def _max_cols():
+    try:
+        return max(4, int(os.environ.get("TABLE_MAX_COLS", "8") or 8))
+    except ValueError:
+        return 8
+
+
+def split_wide_sections(sections, max_cols=None):
+    """宽表 → 每个分块 ≤max_cols 列（2026-12-08 用户：微信里缩到看不清）。
+
+    规则：保留前 2 列（名称/代码）作为每块的行标识，其余列按 max_cols-2 切块；
+    块标题追加「（1/3）」；同表头多段不受影响（各自独立判断）。
+    """
+    lim = max_cols or _max_cols()
+    out = []
+    for s in (sections or []):
+        hdr = list(s.get("header") or [])
+        rows = s.get("rows") or []
+        nc = max(len(hdr), max((len(r) for r in rows), default=0))
+        if nc <= lim or nc <= 3:
+            out.append(s)
+            continue
+        key_n = 2 if nc >= 5 else 1
+        chunks = []
+        start = key_n
+        while start < nc:
+            end = min(start + (lim - key_n), nc)
+            chunks.append((key_n, start, end))
+            start = end
+        for idx, (kn, a, b) in enumerate(chunks, 1):
+            cols = list(range(kn)) + list(range(a, b))
+            new_hdr = [hdr[i] if i < len(hdr) else "" for i in cols]
+            new_rows = [[(r[i] if i < len(r) else "") for i in cols] for r in rows]
+            title = str(s.get("title") or "")
+            out.append({"title": "%s（%d/%d 列块 %s）" % (title, idx, len(chunks),
+                                                         "%d-%d" % (a + 1, b)),
+                        "header": new_hdr, "rows": new_rows})
+    return out
+
+
+def render_multi_table(title, sections, out_path, note=None, dpi=140):
     """多段候选表 → 单张 PNG（2026-09-10：DAG 段 + SmallTool 段合并，各自标题保留）。
 
     sections: [{"title": 分段标题, "header": [列名], "rows": [[...]]}, ...]
@@ -90,6 +130,10 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
     secs = [s for s in (sections or []) if s and (s.get("rows") or [])]
     if not secs:
         raise ValueError("render_multi_table: 无有效分段")
+    # 2026-12-08：宽表拆块（每块 ≤TABLE_MAX_COLS 列，默认 8），避免整图横向过宽被微信缩到看不清
+    secs = split_wide_sections(secs)
+    if title and len(secs) > len(sections or []):
+        title = str(title) + "（宽表已分块）"
     if len(secs) == 1 and secs[0].get("header") and not title:
         return render_table(secs[0].get("title") or "", secs[0]["header"],
                             secs[0]["rows"], out_path, note=note, dpi=dpi)
@@ -144,7 +188,8 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
             sec_meta[_i] = (_nc, _cws, _grid)
     M = 26
     W = max(1240, max(m[2] for m in sec_meta) + 2 * M)
-    top_gap = 116 if title else 34
+    # 2026-12-08：分块后段标题带与总标题容易贴在一起 → 余量加大
+    top_gap = 150 if title else 34
     def _rows_h(rows, nc):
         """段内总行高——支持单元格多行（2026-09-19：机构列「日期（机构动作）」多行）。"""
         tot = 0
@@ -169,7 +214,7 @@ def render_multi_table(title, sections, out_path, note=None, dpi=110):
     ax.axis("off")
 
     if title:
-        ax.text(W / 2, H - 58, _clean(title), ha="center", va="center",
+        ax.text(W / 2, H - 66, _clean(title), ha="center", va="center",
                 fontsize=title_pt, fontweight="bold", color="#1A1A1A")
 
     HEAD_BG, HEAD_FG, ZEBRA, GRID = "#3B5B92", "#FFFFFF", "#F2F6FB", "#C9D3E0"
@@ -273,7 +318,7 @@ def _draw_split_bar(ax, x, y, w, h, bar):
                            facecolor=RED, edgecolor="none"))
 
 
-def render_table(title, header, rows, out_path, note=None, dpi=110,
+def render_table(title, header, rows, out_path, note=None, dpi=140,
                  cell_colors=None):
     """渲染表格为 PNG。返回 out_path；失败抛异常由调用方兜底。
 

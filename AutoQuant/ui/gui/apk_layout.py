@@ -11,7 +11,15 @@ APK 一级导航（`res/menu/nav_menu.xml`）：对话 / 远程 / 股票 / 量�
     items = regroup_like_apk(right_panel)
 找不到归属的页面不会被删除，统一收进「我的 → 未归类」。
 """
-from PyQt5.QtWidgets import QTabWidget, QWidget, QVBoxLayout, QLabel
+import json
+import os
+import socket
+import threading
+import time
+import queue
+
+from PyQt5.QtWidgets import (QAbstractButton, QTabWidget, QWidget, QVBoxLayout,
+                             QLabel, QApplication)
 from PyQt5.QtCore import QTimer
 
 
@@ -61,81 +69,74 @@ class LazyTab(QWidget):
         return getattr(real, name)
 
 # 一级 → 二级 → (三级)；字符串 = 现有 tab 的标题（作为定位键）
+# 2026-12-17 用户口径：**把 APK 最新 UI 同步到 exe，层级压平（跟 APK 一样）**。
+#   APK 底栏 = 工作台 / 股池 / 持仓 / 远程 / 我的；
+#   工作台 = StrategyFragment 的 5 个并列 Tab：选股 / 统计 / 行情 / AI / 策略库；
+#   股池 = StockTabFragment 的 5 个并列 Tab：备选池 / 雷达 / 扫描 / 龙头 / 板块；
+#   （雷达内部 = 雷达top10 / 抄底 / ETF / 高息 / 因子；扫描内部含「指标」）
+#   持仓 = 独立底栏页（账户/做T/解套/通知）。
+#   exe 特有保留：自动交易（QMT 执行）、命令表、守护/消息消费、各类巡诊/Pipeline/热点新闻。
 TREE = [
-    ("对话", [
-        ("对话", "AI助手"),
-    ]),
-    ("远程", [
-        ("消息消费", "消息消费"),
-        ("守护总控（启动/重启/日志）", "守护"),
-    ]),
-    ("股票", [
-        ("精选股票", "自选/AI精选"),
-        ("热门行情", "板块热度"),
-        ("热点新闻", "热点新闻"),
-    ]),
-    # 2026-11-05 用户口径：**完全按 APK 的层级重排**
-    #   APK: 我的工作台 / 雷达 / 策略（StrategyFragment 的三个一级 Tab）
-    #     我的工作台 → 选股(短线/中线/长线/基金) 持仓 回溯 统计
-    #     雷达       → 雷达TOP10 抄底 ETF 高息 因子
-    #     策略       → 策略清单（usecase 选股链，分组折叠 + 执行/导出）
-    #     技术扫描   → 扫描股票池 / 趋势图 / 指标（2026-11-08「指标」由雷达迁入）
-    ("量化选股", [
-        ("我的工作台", [
-            ("选股", [
-                ("四周期刷新", "四周期刷新"),
-                ("🛒 选股建仓", "选股建仓"),
-            ]),
-            ("持仓", "合并持仓"),
-            ("回溯", [
-                ("回测与拟合", "回测与拟合"),
-                ("工作台回测", "工作台回测"),
-            ]),
-            ("统计", [
-                ("刷新", "统计与信号"),
-                ("经验笔记", "经验笔记"),
-                ("复盘", "复盘"),
-            ]),
+    ("工作台", [
+        # APK「选股」= 单页选股（2026-12-18：合并原四周期刷新 + 选股建仓，
+        # 只留 刷新 / 停止 / 清空日志，结果保留 + 巡诊记录）
+        ("选股", "四周期刷新"),
+        # APK「统计」= 统计与信号（exe 特有保留复盘/工作台回测）
+        ("统计", [
+            ("统计与信号", "统计与信号"),
+            ("复盘", "复盘"),
+            ("工作台回测", "工作台回测"),
         ]),
-        # 雷达：与 APK 的 AmbushFragment 五个子 Tab 对齐（指标已迁出）。
+        # APK「行情」= MarketOverviewFragment（指数 / 成交额 / 要闻）
+        ("行情", "市场行情"),
+        # APK「AI」= AI 分析页（exe 用 AI助手 widget）
+        ("AI", "AI助手"),
+        # APK「策略库」= 策略 + 回测 + 经验笔记（2026-12-18 回测并入策略库）
+        ("策略库", [
+            ("策略", "策略列表"),
+            ("回测", "回测与拟合"),
+            ("经验笔记", "经验笔记"),
+        ]),
+    ]),
+    # APK 股池 = 备选池 / 雷达 / 扫描 / 龙头 / 板块（widget 各挂一处）
+    ("股池", [
+        ("备选池", "自选/AI精选"),
         ("雷达", [
-            ("雷达TOP10", "雷达"),
-            ("共振埋伏", "共振埋伏"),
-            ("共振交易", "共振交易"),
+            ("雷达top10", "雷达"),
             ("抄底", "抄底"),
             ("ETF", "ETF"),
             ("高息", "高息"),
-            ("强势", "强势"),
             ("因子", "因子"),
         ]),
-        ("策略", "策略列表"),
-        # 2026-11-08 用户口径：APK「技术扫描」= 扫描股票池 + 趋势图 + 指标
-        #   （StrategyFragment Tab3 → TrendChartTabFragment）。
-        ("技术扫描", [
-            ("扫描股票池 / 趋势图", "股票"),
-            ("指标", "指标"),
-        ]),
-        # 2026-11-05 用户要求：删除「着陆页」—— APK 没有这个页面，默认进「选股」即可。
-        # 同时删除「AI 分析」页（AgentTab 已不上屏，个股/板块分析走「对话 → AI助手」）。
+        ("扫描", "股票"),
+        ("龙头", "龙头"),
+        # 2026-12-17：APK 已把「行业/概念」合并为单一「板块」入口，exe 同步
+        ("板块", "板块"),
     ]),
-    # 2026-10-26：自动交易由「我的 → 工具与设置」提升为一级导航，紧邻「量化选股」
-    # 2026-10-27：下辖两页 —— 策略层（自动交易）+ 执行层（实盘监控，vnpy 柜台）
+    # APK 持仓 = 独立底栏页（合并持仓 widget：账户/做T/解套/通知）
+    ("持仓", [("持仓", "合并持仓")]),
+    ("远程", [
+        ("消息消费", "消息消费"),
+        ("守护", "守护"),
+    ]),
+    # 2026-12-09：原「自动交易」+「运维命令」合并为「交易与运维」一页：
+    # 场景化引导（巡检/推单/任务/数据/异常）+ 明示命令 + 结果解读；
+    # 原两页能力收进该页底部高级区，不单独挂 Tab。
     ("自动交易", [
-        ("自动交易", "自动交易"),
+        ("交易与运维", "交易与运维"),
         ("实盘监控", "实盘监控"),
-        # 2026-12-01：QMT 持仓/委托/成交直接进 UI（用户口径：命令全部集成到 exe）。
-        ("QMT 持仓/委托/成交", "QMT监控"),
+        # 2026-12-18 用户口径：名称简化为「QMT」
+        ("QMT", "QMT监控"),
     ]),
-    # 2026-12-01：运维命令页 —— K 线维护 / 云同步 / 事件与新闻，
-    # 把原来只能在终端敲的 smalltools 命令收进 UI（逻辑仍在脚本里）。
-    ("运维", [
-        ("运维命令", "运维命令"),
-    ]),
-    # 「回测结果」「持仓评估」两个独立页已取消：
-    #   回测结果 → 老策略引擎回测完成后弹窗（工作台/回测与拟合已覆盖回测）
-    #   持仓评估 → 并入「合并持仓 → 评估」
+    # 2026-12-17 用户口径：删除「APK构建」页，命令表上移直接作为一级页「命令表」。
+    ("命令表", [("命令表", "工具命令表")]),
+    # APK「我的」= 设置；其后为 exe 独有诊断/工具页（APK 无对应页）
     ("我的", [
         ("设置", "设置"),
+        ("竞价龙头巡诊", "竞价龙头巡诊"),
+        ("股池埋伏巡诊", "股池埋伏巡诊"),
+        ("Pipeline", "Pipeline"),
+        ("热点新闻", "热点新闻"),
     ]),
 ]
 
@@ -201,9 +202,14 @@ def regroup_like_apk(rp: QTabWidget) -> dict:
             holder = rp.widget(idx)
             if not isinstance(holder, QTabWidget):
                 # 「我的」下只有单个子页时 build() 会折叠成裸 widget，
-                # 这里补一层容器，避免出现两个同名一级 Tab
+                # 这里补一层容器，避免出现两个同名一级 Tab。
                 old_title = rp.tabText(idx)
-                wrap = _mk_tabs([(old_title, holder)])
+                inner_title = old_title
+                for top_title, spec in TREE:
+                    if top_title == old_title and isinstance(spec, list) and len(spec) == 1:
+                        inner_title = spec[0][0]
+                        break
+                wrap = _mk_tabs([(inner_title, holder)])
                 rp.removeTab(idx)
                 rp.insertTab(idx, wrap, old_title)
                 holder = wrap
@@ -220,7 +226,145 @@ def regroup_like_apk(rp: QTabWidget) -> dict:
             rp.addTab(_mk_tabs([(_EXTRA_GROUP[0], grp)]), _EXTRA_GROUP[1])
 
     rp.blockSignals(False)
+    # 2026-12-13：无交互桌面时 UIA 点不动 Qt TabItem（SetCursorPos 失败），
+    # 改用进程内调试通道：AQ_DEBUG_PORT=17890 时开一个本地 socket，
+    # 收到 `goto <关键字>` 就走 goto_deep 切页并回真实耗时（含懒加载构造）。
+    _port = os.environ.get('AQ_DEBUG_PORT') or ''
+    if _port.isdigit():
+        _install_debug(rp, int(_port))
     return items
+
+
+_DEBUG_KEEP = []      # 持有 QTimer 的强引用（PyQt 局部变量会被 GC，计时器随即失效）
+
+
+def _install_debug(panel, port):
+    """进程内切页调试通道（仅 AQ_DEBUG_PORT 设置时启用，只监听 127.0.0.1）。"""
+    q = queue.Queue()
+
+    def _server():
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(('127.0.0.1', port))
+        srv.listen(4)
+        while True:
+            try:
+                conn, _ = srv.accept()
+            except OSError:
+                return
+            try:
+                data = conn.recv(4096).decode('utf-8', 'ignore').strip()
+            except OSError:
+                conn.close()
+                continue
+            ev = threading.Event()
+            q.put((data, ev, conn))
+            ev.wait(20)
+
+    threading.Thread(target=_server, daemon=True).start()
+
+    def _poll():
+        while not q.empty():
+            try:
+                cmd, ev, conn = q.get_nowait()
+            except queue.Empty:
+                return
+            out = '{"err":"unknown"}'
+            try:
+                t0 = time.perf_counter()
+                if cmd.startswith('goto '):
+                    kw = cmd[5:].strip()
+                    ok = goto_deep(panel, kw)
+                    QApplication.processEvents()
+                    out = json.dumps({'ok': ok, 'ms': round((time.perf_counter() - t0) * 1000, 1),
+                                      'top': panel.tabText(panel.currentIndex())},
+                                     ensure_ascii=False)
+                elif cmd == 'list':
+                    out = json.dumps([panel.tabText(i) for i in range(panel.count())],
+                                     ensure_ascii=False)
+                elif cmd.startswith('cmd '):
+                    # cmd <命令表名称>：进程内执行「工具命令表」的一条命令并回输出
+                    # 2026-12-16：exe UI 验证用（比 UIA 点按钮快 100 倍，且不依赖桌面）。
+                    name = cmd[4:].strip()
+                    out = json.dumps(_run_tool_command(name), ensure_ascii=False)
+                elif cmd.startswith('click '):
+                    # click <按钮文字片段>：进程内点可见按钮并计时（无交互桌面时 UIA 不能 mouse.click）
+                    # 典型用途：QMT 页 QStackedWidget 分段（📊 策略效果 / 🔎 持仓归因）切换性能巡检。
+                    kw = cmd[6:].strip()
+                    from PyQt5.QtWidgets import QApplication as _QA
+                    hits = []
+                    for b in panel.findChildren(QAbstractButton):
+                        try:
+                            if b.isVisible() and kw and kw in str(b.text()):
+                                hits.append(b)
+                        except Exception:  # noqa: BLE001
+                            pass
+                    if not hits:
+                        out = json.dumps({'ok': False, 'err': '未找到按钮 %s' % kw}, ensure_ascii=False)
+                    else:
+                        b = sorted(hits, key=lambda x: len(str(x.text())))[0]
+                        t1 = time.perf_counter()
+                        b.click()
+                        _QA.processEvents()
+                        out = json.dumps({'ok': True, 'text': str(b.text()),
+                                          'ms': round((time.perf_counter() - t1) * 1000, 1)},
+                                         ensure_ascii=False)
+                elif cmd.startswith('walk '):
+                    # walk <一级>: 逐个子页切一遍并计时（懒加载构造耗时）
+                    top = cmd[5:].strip()
+                    res = []
+                    for i in range(panel.count()):
+                        if top and top not in panel.tabText(i):
+                            continue
+                        t0 = time.perf_counter()
+                        panel.setCurrentIndex(i)
+                        QApplication.processEvents()
+                        res.append({'tab': panel.tabText(i),
+                                    'ms': round((time.perf_counter() - t0) * 1000, 1)})
+                    out = json.dumps(res, ensure_ascii=False)
+            except Exception as e:  # noqa: BLE001
+                out = json.dumps({'err': str(e)[:160]}, ensure_ascii=False)
+            try:
+                conn.sendall(out.encode('utf-8'))
+                conn.close()
+            except OSError:
+                pass
+            ev.set()
+
+    t = QTimer()
+    t.timeout.connect(_poll)
+    t.start(50)
+    _DEBUG_KEEP.append(t)
+
+
+def _run_tool_command(name, timeout=120):
+    """在进程内跑「工具命令表」的一条命令，返回 {ok, rc, out}（调试通道用）。"""
+    try:
+        from ui.gui import tool_commands as tc
+    except Exception as e:                                   # noqa: BLE001
+        return {"ok": False, "err": "tool_commands 不可用: %s" % e}
+    cmds, _srcs = tc.load_commands()
+    hit = None
+    for c in cmds:
+        if str(c.get("name", "")).strip() == name:
+            hit = c
+            break
+    if hit is None:
+        return {"ok": False, "err": "命令表里没有「%s」" % name}
+    ph = tc.placeholders()
+    argv = tc.build_argv(hit, ph)
+    cwd = tc.expand(str(hit.get("cwd") or ""), ph)
+    if cwd and not os.path.isdir(cwd):
+        cwd = ph.get("{repo}") or ""
+    import subprocess
+    try:
+        p = subprocess.run(argv, cwd=cwd or None, capture_output=True, timeout=timeout,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
+    except Exception as e:                                   # noqa: BLE001
+        return {"ok": False, "err": str(e)[:200], "argv": argv, "cwd": cwd}
+    body = (p.stdout or b"").decode("utf-8", "replace") + (p.stderr or b"").decode("utf-8", "replace")
+    return {"ok": p.returncode == 0, "rc": p.returncode, "argv": argv, "cwd": cwd,
+            "out": body[-2000:]}
 
 
 def goto_deep(root: QTabWidget, keyword: str) -> bool:

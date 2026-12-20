@@ -400,7 +400,14 @@ class HistoricalDataFetcher(private val context: Context) {
             try {
                 val positions = db.realPositionDao().getAllActive()
                 for (p in positions) {
-                    val q = quotes[p.stockCode] ?: continue
+                    // 2026-12-16：行情源返回的 key 一律带前缀（sh600127），
+                    // 而 real_positions.stockCode 常是**裸 6 位**（qmt_live 入库 takeLast(6)）
+                    // → 直接查永远 miss → currentPrice 恒为 0 → 通知里显示「无实时价」。
+                    // 这里按裸码兜底匹配。
+                    val bare = p.stockCode.takeLast(6)
+                    val q = quotes[p.stockCode]
+                        ?: quotes.entries.firstOrNull { it.key.takeLast(6) == bare }?.value
+                        ?: continue
                     db.realPositionDao().updateMarketData(
                         id = p.id,
                         currentPrice = q.price,
@@ -413,9 +420,14 @@ class HistoricalDataFetcher(private val context: Context) {
                 Log.w(TAG, "refreshTodayRealtime: 实仓同步失败 ${e.message}")
             }
             for (q in quotes.values) {
+                // 2026-12-10：实时接口 low/high=0 直接入库会在 K 线画出整根假影线。
+                val qc = q.price
+                val qo = if (q.open > 0.0) q.open else qc
+                val qh = maxOf(if (q.high > 0.0) q.high else maxOf(qo, qc), qo, qc)
+                val ql = minOf(if (q.low > 0.0) q.low else minOf(qo, qc), qo, qc)
                 val affected = db.dailySnapshotDao().updateQuote(
                     code = q.code, date = todayStr,
-                    open = q.open, close = q.price, high = q.high, low = q.low,
+                    open = qo, close = qc, high = qh, low = ql,
                     volume = q.volume, amount = q.amount,
                     changePct = q.changePercent, turnoverRate = q.turnoverRate,
                     pe = q.pe, pb = q.pb, marketCap = q.marketCap
@@ -425,7 +437,7 @@ class HistoricalDataFetcher(private val context: Context) {
                     db.dailySnapshotDao().insertAll(listOf(
                         DailySnapshotEntity(
                             code = q.code, name = q.name, date = todayStr,
-                            open = q.open, close = q.price, high = q.high, low = q.low,
+                            open = qo, close = qc, high = qh, low = ql,
                             volume = q.volume, amount = q.amount,
                             changePct = q.changePercent, turnoverRate = q.turnoverRate,
                             mainNetInflow = 0.0, pe = q.pe, pb = q.pb, marketCap = q.marketCap

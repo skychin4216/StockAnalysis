@@ -48,7 +48,8 @@ class StockTabFragment : Fragment() {
             setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
             setBackgroundColor(Color.WHITE)
             elevation = 2f
-            tabMode = TabLayout.MODE_FIXED
+            // 2026-12-17：雷达/技术扫描从工作台移入 → 6 个 Tab，改可滚动避免挤压
+            tabMode = TabLayout.MODE_SCROLLABLE
             isTabIndicatorFullWidth = false
         }
         root.addView(tabLayout)
@@ -64,12 +65,13 @@ class StockTabFragment : Fragment() {
         ))
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
-            // 2026-11-19 用户口径：备选池放第一
+            // 2026-12-17 用户口径：备选池 / 雷达 / 扫描 / 龙头 / 板块（行业+概念合并）
             tab.text = when (position) {
                 0 -> "备选池"
-                1 -> "龙头"
-                2 -> "行业"
-                3 -> "概念"
+                1 -> "📡雷达"
+                2 -> "扫描"
+                3 -> "龙头"
+                4 -> "板块"
                 else -> ""
             }
         }.attach()
@@ -92,14 +94,26 @@ class StockTabFragment : Fragment() {
     fun getWatchlistFragment(): WatchlistUnifiedFragment? =
         childFragmentManager.fragments.firstOrNull { it is WatchlistUnifiedFragment } as? WatchlistUnifiedFragment
 
+    /** 2026-12-17：切到「扫描」Tab 并聚焦指定股票（个股详情页联动入口） */
+    fun openTrendPattern(stockCode: String, stockName: String) {
+        viewPager.setCurrentItem(2, false)
+        viewPager.postDelayed({
+            val tf = childFragmentManager.fragments
+                .firstOrNull { it is TrendChartTabFragment } as? TrendChartTabFragment
+            tf?.focusStockOnTrend(stockCode, stockName)
+        }, 350)
+    }
+
     private class Adapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 4
+        override fun getItemCount() = 5
 
         override fun createFragment(position: Int): Fragment = when (position) {
             0 -> WatchlistUnifiedFragment()                       // 备选池（2026-11-19 置顶）
-            1 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
-            2 -> SectorTabFragment.newInstance(2)                  // 行业
-            3 -> SectorTabFragment.newInstance(3)                  // 概念
+            1 -> com.chin.stockanalysis.strategy.trade.AmbushFragment()  // 雷达（原工作台）
+            2 -> TrendChartTabFragment()                          // 扫描（原工作台技术扫描）
+            3 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
+            // 2026-12-17：板块直接=行业页（行业/概念内容重复，删除概念二级切换，内容上移）
+            4 -> SectorTabFragment.newInstance(2)
             else -> throw IllegalArgumentException("Unknown position: $position")
         }
     }

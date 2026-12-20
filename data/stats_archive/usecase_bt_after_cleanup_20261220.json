@@ -1,0 +1,55 @@
+{
+ "ts": "2026-12-20T01:46:36",
+ "source": "usecase",
+ "engine_fp": "a2a55d9212176c56",
+ "window": {
+  "start": "2025-01-01",
+  "end": "2026-12-18",
+  "step": 12,
+  "anchor": "month"
+ },
+ "anchors": 2,
+ "with_common": false,
+ "agent_score": "off",
+ "fund_rule": "中线",
+ "fund_signal": "base",
+ "types": {
+  "短线": {
+   "n": 5,
+   "wr": 80.0,
+   "avg": 10.05,
+   "pf": 11.05,
+   "cum": 50.25,
+   "mdd": -5.0,
+   "avg_days": 4.4,
+   "median_days": 5,
+   "qual_peak": 100.0,
+   "peak3": 100.0,
+   "peak0": 100.0,
+   "peak1": 100.0,
+   "peak2": 100.0,
+   "peak5": 100.0,
+   "avg_hi": 20.65,
+   "med_hi": 13.65,
+   "peak_n": 5
+  },
+  "中线": {
+   "n": 0
+  },
+  "长线": {
+   "n": 0
+  },
+  "基金": {
+   "n": 0
+  }
+ },
+ "by_scheme": {
+  "A": {
+   "n": 5,
+   "wr": 80.0,
+   "avg": 10.05,
+   "pf": 11.05
+  }
+ },
+ "elapsed_s": 302.7
+}

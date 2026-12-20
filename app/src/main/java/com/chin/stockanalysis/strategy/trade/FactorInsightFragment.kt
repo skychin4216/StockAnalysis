@@ -164,7 +164,8 @@ private data class FactorPack(
             root.addView(rootScroll, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         } else {
-            root.addView(QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = {
+            // 2026-12-13：统一走公共 attachLazyRefresh（有盘缓存只显示，下拉才全池重算）
+            root.addView(QuantUiKit.attachLazyRefresh(requireContext(), rootScroll, onRefresh = {
                 if (mode == 1) { uniCache = null; scanUniverse() } else calc()
             }), LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
@@ -244,9 +245,9 @@ private data class FactorPack(
                     uniCache = cached
                     uniCacheAt = System.currentTimeMillis()
                     renderUniverse(cached)
-                    // 明确标注这是缓存 + 正在刷新，避免用户把"昨天的收盘价"当成算错
-                    statusTv.text = "缓存 " + uniCacheDate.ifBlank { "上次" } + "·后台刷新中… ｜ " + statusTv.text
-                    scanUniverse(quiet = true)
+                    // 2026-12-13 用户口径：**有上次结果就只显示，不再后台重扫**，
+                    // 只有用力下拉（swipeWrap 的 onRefresh）才重算。
+                    statusTv.text = "缓存 " + uniCacheDate.ifBlank { "上次" } + "（用力下拉重算）｜ " + statusTv.text
                 } else {
                     scanUniverse()
                 }
@@ -696,8 +697,8 @@ private data class FactorPack(
 
     /** 主板口径（与全仓其它页一致）：排除创业板 sz300/sz301、科创板 sh688、北交所 bj。 */
     private fun isMainBoard(code: String): Boolean =
-        !(code.startsWith("sz300") || code.startsWith("sz301") ||
-            code.startsWith("sh688") || code.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 
     /**
      * 三段渲染：>0 偏多 / =0 中性 / <0 回避；每段之间插一条分隔行（与高息页同版式）。

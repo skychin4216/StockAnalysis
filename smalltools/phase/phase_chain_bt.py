@@ -154,9 +154,10 @@ def state3_usecase(period, state):
 
 
 def is_main_board(code):
-    """主板口径（与 APK `StrategyDataFeed.isMainBoard` 完全一致）。"""
-    c = str(code or "")
-    return not c.startswith(("sz300", "sz301", "sh688", "bj"))
+    """薄包装：口径单一事实源 = `util.stock_filter.is_main_board`（2026-12-13 统一，
+    与 APK `util/BoardUtils.isMainBoard` 同式；裸码 300/301 也会被排除）。"""
+    from util.stock_filter import is_main_board as _f
+    return _f(code)
 
 
 def run_chain(uid, cache, asof, period, usecase=None, board="all",

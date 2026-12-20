@@ -67,6 +67,29 @@ class CandidatePoolFragment : Fragment() {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         })
 
+        // 2026-12-08：池大小 300/500/800；2026-12-09 增加「不限」（0=全部，默认）
+        val prefs0 = ctx.getSharedPreferences("candidate_pool_prefs", android.content.Context.MODE_PRIVATE)
+        val curMax = prefs0.getInt("pool_max_size", 0)
+        val poolSpinner = android.widget.Spinner(ctx).apply {
+            adapter = android.widget.ArrayAdapter(
+                ctx, android.R.layout.simple_spinner_dropdown_item,
+                listOf("300只", "500只", "800只", "不限")
+            )
+            setSelection(when (curMax) { 300 -> 0; 500 -> 1; 800 -> 2; else -> 3 })
+            setPadding(4, 0, 8, 0)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p0: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
+                    val n = when (pos) { 0 -> 300; 1 -> 500; 2 -> 800; else -> 0 }
+                    if (n != prefs0.getInt("pool_max_size", 0)) {
+                        prefs0.edit().putInt("pool_max_size", n).apply()
+                        loadPool(true)
+                    }
+                }
+                override fun onNothingSelected(p0: android.widget.AdapterView<*>?) {}
+            }
+        }
+        headerRow.addView(poolSpinner)
+
         // 仅主板 Switch
         val switchRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -82,6 +105,7 @@ class CandidatePoolFragment : Fragment() {
         com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch) { renderList() }
         switchRow.addView(mainBoardSwitch)
         headerRow.addView(switchRow)
+
 
         refreshBtn = TextView(ctx).apply {
             text = "刷新"
@@ -178,6 +202,10 @@ class CandidatePoolFragment : Fragment() {
         lifecycleScope.launch {
             try {
                 val codes = filteredStocks.map { it.code }
+                // 2026-12-08：先算异动标记（名称黄+❗），再渲染表格
+                try {
+                    com.chin.stockanalysis.strategy.data.AbnormalFlag.load(ctx, codes)
+                } catch (_: Exception) { }
                 val items = StockDataService.enrich(ctx, codes)
                 withContext(Dispatchers.Main) {
                     container.removeAllViews()
@@ -220,6 +248,7 @@ class CandidatePoolFragment : Fragment() {
     }
 
     private fun isMainBoard(code: String): Boolean {
-        return code.startsWith("sh6") || code.startsWith("sz0") || code.startsWith("sz2")
+        // 2026-12-13：统一走 BoardUtils（旧 sh6/sz0/sz2 会放过 sz200 B 股、误杀裸码 600519）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 }

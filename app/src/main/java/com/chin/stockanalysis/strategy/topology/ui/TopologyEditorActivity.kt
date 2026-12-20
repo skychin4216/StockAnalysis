@@ -637,9 +637,8 @@ class TopologyEditorActivity : AppCompatActivity() {
         val usecaseFile = when (id) {
             "mid_term", "midterm" -> "mid_term_usecase.xml"
             "short_term", "shortterm" -> "short_term_usecase.xml"
-            "long_term", "longterm" -> "long_term_usecase.xml"
+            "long_term", "longterm" -> "phase_long_oscillation_usecase.xml"
             "real_holding", "realholding", "real_hold" -> "real_holding_usecase.xml"
-            "screening" -> "screening_usecase.xml"
             else -> if (id.endsWith(".xml")) id else "${id}_usecase.xml"
         }
         currentUseCaseId = id

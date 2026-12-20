@@ -62,10 +62,12 @@ object DailySnapshotSanitizer {
             val jumped = prev > 0 && c > 0 && kotlin.math.abs(c / prev - 1) > MAX_CHG
             val extreme = jumped && (c / prev > 5 || c / prev < 0.2)
             val anchor = if (jumped) prev else c
-            val hiBad = anchor > 0 && s.high > anchor * (1 + MAX_CHG)
-            val loBad = anchor > 0 && s.low > 0 && s.low < anchor * (1 - MAX_CHG)
-            val opBad = anchor > 0 && s.open > 0 &&
-                (s.open > anchor * (1 + MAX_CHG) || s.open < anchor * (1 - MAX_CHG))
+            // 2026-12-10：high/low/open=0 也算脏点。腾讯实时接口的 f16 低点偶尔返回 0，
+            // 原判断要求 low>0 才修 → 0 直接进库，详情页最后一根就成了「长下影」。
+            val hiBad = anchor > 0 && (s.high <= 0 || s.high > anchor * (1 + MAX_CHG))
+            val loBad = anchor > 0 && (s.low <= 0 || s.low < anchor * (1 - MAX_CHG))
+            val opBad = anchor > 0 && (s.open <= 0 ||
+                s.open > anchor * (1 + MAX_CHG) || s.open < anchor * (1 - MAX_CHG))
             if (!jumped && !hiBad && !loBad && !opBad) {
                 out?.add(s)
                 if (c > 0) prev = c
@@ -82,8 +84,8 @@ object DailySnapshotSanitizer {
             } else {
                 s.copy(
                     open = if (opBad) a else s.open,
-                    high = if (hiBad) a else s.high,
-                    low = if (loBad) a else s.low)
+                    high = if (hiBad) maxOf(a, s.open, s.close) else s.high,
+                    low = if (loBad) minOf(a, s.open.takeIf { it > 0 } ?: s.close, s.close) else s.low)
             }
             (out as MutableList<DailySnapshotEntity>).add(fixed)
             // 温和跳变接受新台阶（复权切换）；极端时 prev 已在 extreme 分支保持

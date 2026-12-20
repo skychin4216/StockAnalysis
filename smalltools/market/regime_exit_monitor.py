@@ -42,7 +42,7 @@ from market import market_env as ME # noqa: E402
 
 
 def _idx_snaps(code):
-    """指数日K：优先 data/_index_market.json（四指数齐全且带实时补丁），
+    """指数日K：优先 data/index_market.json（四指数齐全且带实时补丁），
     fallback kline_store（无 sh000300）。"""
     try:
         from market import index_market_chart as imc 
@@ -199,7 +199,7 @@ def should_exit(pnl_pct, st, board="main", use_topdiv=True, use_bear=True,
 
 
 def evaluate(holdings, quotes, st=None, dev_slope_thr=6.0):
-    """对持仓逐只判定。holdings 为 data/_holdings.json 结构，quotes 为 {code: {price..}}。
+    """对持仓逐只判定。holdings 为 data/holdings.json 结构，quotes 为 {code: {price..}}。
 
     返回 [{code, name, price, cost, pnl, exit, reason}]
     """
@@ -210,7 +210,7 @@ def evaluate(holdings, quotes, st=None, dev_slope_thr=6.0):
         if not code:
             continue
         cost = None
-        # 2026-09-29：data/_holdings.json 的成本字段名是 **avg**（如 19.885）
+        # 2026-09-29：data/holdings.json 的成本字段名是 **avg**（如 19.885）
         for k in ("avg", "avg_buy_price", "avg_cost", "cost", "buy_price", "price"):
             if h.get(k):
                 try:
@@ -254,7 +254,7 @@ def main():
         return 0
     holdings = []
     try:
-        p = os.path.join(os.path.dirname(_HERE), "data", "_holdings.json")
+        p = os.path.join(os.path.dirname(_HERE), "data", "holdings.json")
         if os.path.isfile(p):
             with open(p, encoding="utf-8") as f:
                 holdings = json.load(f)

@@ -549,6 +549,13 @@ class SettingsFragment : Fragment() {
             AutoPickDaemon.isFirstLimitGateEnabled(ctx)) { v ->
             AutoPickDaemon.setFirstLimitGateEnabled(ctx, v)
         })
+        // 2026-12-09：缩量低市值（§60）此前只有开关函数、设置页没有入口（默认 true 用户关不掉）。
+        // 它会把命中票直接写进候选池（独立候选腿，source=auto_local_shrink_smallcap），
+        // 只在本地 DAG 兜底路径跑，故归到「本地兜底」分组。
+        panel.addView(sw("本地兜底启用缩量低市值（§60）",
+            AutoPickDaemon.isShrinkSmallCapEnabled(ctx)) { v ->
+            AutoPickDaemon.setShrinkSmallCapEnabled(ctx, v)
+        })
         // 2026-11-07：参考 origin/maosheng 的悬浮预警设计，退到后台显示 PC 精选/做T。
         panel.addView(sw("后台悬浮提醒（PC 精选 / 做T）",
             com.chin.stockanalysis.service.PickAlertStore.isEnabled(ctx)) { v ->
@@ -562,11 +569,24 @@ class SettingsFragment : Fragment() {
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
-            setPadding(10, 4, 10, 4)
+            setPadding((12 * resources.displayMetrics.density).toInt(),
+                (5 * resources.displayMetrics.density).toInt(),
+                (12 * resources.displayMetrics.density).toInt(),
+                (5 * resources.displayMetrics.density).toInt())
+            // 2026-12-17：去 Material 默认阴影 + 圆角描边扁平化（轮间隔/电池/悬浮框授权/立即跑一轮）
+            stateListAnimator = null
+            elevation = 0f
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 14f * resources.displayMetrics.density
+                setColor(android.graphics.Color.parseColor("#F5F7FA"))
+                setStroke(1, android.graphics.Color.parseColor("#D7DEE8"))
+            }
+            setTextColor(android.graphics.Color.parseColor("#37474F"))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { setMargins(0, 0, (6 * resources.displayMetrics.density).toInt(), 0) }
             setOnClickListener { onClick() }
         }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }

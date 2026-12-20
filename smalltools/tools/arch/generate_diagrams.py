@@ -53,10 +53,10 @@ PIPELINE_CONFIGS = [
         "title": "短線量化 DAG Pipeline（WBO主戰場 2026-11-26，三態共用）",
     },
     {
-        "xml": "mid_term_pipeline.xml",
+        "xml": "mid_term_oscillation_pipeline.xml",
         "svg": "mid_term_pipeline.svg",
         "mermaid": "mid_term_pipeline.mermaid",
-        "title": "中線量化 DAG Pipeline（持倉1-2週，板塊+跨日聚合+防禦分紅）",
+        "title": "中線三態·震盪 DAG Pipeline（板塊+跨日聚合+防禦分紅）",
     },
 # 長線鏈是四相 <usecase> 格式（phase_long_*_usecase.xml），本渲染器只支持
 # DagPipeline/pipeline/topology，故不出图；長線結構見 docs/architecture。

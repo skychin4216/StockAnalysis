@@ -98,6 +98,11 @@ object QuantUiKit {
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT
             )
+            // 2026-12-19 用户口径：雷达/扫描等页「稍微一拉就刷新太烦」，改为**用力下拉**才触发。
+            // 默认触发距离约 64dp，这里放大到 190dp（约 3 倍），配合 setSlingshotDistance 让指示器
+            // 也要拉到位才显示；切页/轻扫不再误触发重算。所有走 swipeWrap 的页统一生效（单一来源）。
+            setDistanceToTriggerSync(dp(ctx, 190))
+            setSlingshotDistance(dp(ctx, 210))
             addView(content, android.view.ViewGroup.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -108,6 +113,58 @@ object QuantUiKit {
                 postDelayed({ isRefreshing = false }, 2500)
             }
         }
+
+    /**
+     * 2026-12-13 用户口径：埋伏类页面统一「先显示上次结果，用户用力下拉才重算」。
+     *
+     * 各页只需一行：
+     *   root = QuantUiKit.attachLazyRefresh(ctx, content, onRefresh = { reload() })
+     * 行为：
+     *   ① 首次进入**不自动重算**（页面各自先渲染本地缓存/上次结果）；
+     *   ② 下拉才算一次刷新，调用 onRefresh，并在结束后收起指示器；
+     *   ③ 若页面确实没有缓存（firstRun=true），才自动跑一次。
+     */
+    fun attachLazyRefresh(
+        ctx: android.content.Context,
+        content: android.view.View,
+        firstRun: Boolean = false,
+        onRefresh: () -> Unit
+    ): androidx.swiperefreshlayout.widget.SwipeRefreshLayout {
+        val sw = swipeWrap(ctx, content) { onRefresh() }
+        if (firstRun) {
+            sw.post { if (!sw.isRefreshing) { sw.isRefreshing = true; onRefresh() } }
+        }
+        return sw
+    }
+
+    /**
+     * 通用「本次进程内只自动跑一次」判据（2026-12-13 用户口径）。
+     *
+     * 用法：页面里把开屏的自动加载改成
+     *   if (QuantUiKit.shouldAutoRefresh("ambush")) refresh()
+     * 效果：第一次进入自动跑（或页面本来就没数据）；之后切回来**直接显示上次结果**，
+     *       只有用户下拉（attachLazyRefresh 的 onRefresh）才重算。
+     */
+    private val autoDone = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * 2026-12-13 用户口径：**没有数据才自动跑一次**；有上次结果就直接显示，等用户下拉。
+     * 返回 true 表示「这次应该自动加载」。
+     */
+    fun shouldAutoRefresh(key: String, hasData: Boolean): Boolean {
+        if (hasData) { autoDone.add(key); return false }
+        return autoDone.add(key)
+    }
+
+    /** 兼容旧调用（等价于 hasData=false）。 */
+    fun shouldAutoRefresh(key: String): Boolean = shouldAutoRefresh(key, false)
+
+    fun resetAutoRefresh(key: String) { autoDone.remove(key) }
+
+    /** 与 attachLazyRefresh 等价的显式停止刷新（长任务结束时调）。 */
+    fun stopRefresh(sw: androidx.swiperefreshlayout.widget.SwipeRefreshLayout?) {
+        sw?.post { sw.isRefreshing = false }
+    }
 
     /** ETF 页：深色底（#0E1116），红涨绿跌沿用 A 股盘面习惯。 */
     val DARK = QuantPalette(
@@ -565,14 +622,20 @@ object QuantUiKit {
         val searchBar: LinearLayout,
         val searchEdit: android.widget.EditText
     ) {
-        /** 高亮「持仓成分」(true) 或「埋伏」(false)。 */
+        /** 2026-12-19：「埋伏」当前是否高亮，供按钮二段点击（取消）判据。 */
+        var ambushSelected: Boolean = false
+            internal set
+
+        /** 高亮「持仓成分」(true) 或「埋伏」(false)。同步维护 ambushSelected。 */
         fun setSelected(hold: Boolean) {
+            ambushSelected = !hold
             paintSeg(holdTab, hold)
             paintSeg(ambushTab, !hold)
         }
 
         /** 两个 tab 都不亮（第二行「精选」这类第三态被选中时用）。 */
         fun setNone() {
+            ambushSelected = false
             paintSeg(holdTab, false)
             paintSeg(ambushTab, false)
         }
@@ -622,6 +685,8 @@ object QuantUiKit {
         holdSelected: Boolean,
         onHold: () -> Unit,
         onAmbush: () -> Unit,
+        /** 2026-12-19：「埋伏」已高亮时再点一次 → 取消（回到全部/无过滤）。不传则退化为重复 onAmbush。 */
+        onAmbushCancel: (() -> Unit)? = null,
         onSearchText: (String) -> Unit,
         /** 回车/搜索键单独回调（ETF 页要「跳聊天问 AI」）；不传则与 [onSearchText] 同。 */
         onSubmitText: ((String) -> Unit)? = null,
@@ -645,7 +710,17 @@ object QuantUiKit {
         }
         var self: RadarBar? = null
         val holdTab = segBtn(ctx, labelHold) { self?.setSelected(true); onHold() }
-        val ambushTab = segBtn(ctx, labelAmbush) { self?.setSelected(false); onAmbush() }
+        val ambushTab = segBtn(ctx, labelAmbush) {
+            // 2026-12-19：埋伏已高亮时再点 → 若有 onAmbushCancel 则取消（二段 toggle）。
+            // 未提供 cancel 的页维持旧行为（重复选中），避免 tab 取消高亮但页面模式没变。
+            if (onAmbushCancel != null && self?.ambushSelected == true) {
+                self?.setNone()
+                onAmbushCancel.invoke()
+            } else {
+                self?.setSelected(false)
+                onAmbush()
+            }
+        }
         // 2026-11-08 用户口径：「仅主板」不再是 Switch 图标，改成与 pos120 同款胶囊开关，
         // 显示「仅主板 开」/「仅主板 关」，点一次翻转；字段名保留 mainSwitch（各页只用它的显隐）。
         // 2026-11-12 用户口径：「仅主板 开/关」这一颗开关要作用到所有「仅主板」的地方。

@@ -7,7 +7,7 @@ import com.chin.stockanalysis.strategy.topology.core.*
  * ## 拉高出货风险识别（distribution_risk，2026-11-20）
  *
  * APK 镜像 smalltools/_distribution_risk.py（算法单一事实源），供选股/做T多 usecase 共用。
- * 统计依据 data/_stats/distribution_risk_bt.json（8266急拉事件）：出货特征组后10日均+0.6~0.9%
+ * 统计依据 data/stats_archive/distribution_risk_bt.json（8266急拉事件）：出货特征组后10日均+0.6~0.9%
  * （中位转负、下跌占比54%）弱于全样本+1.96%；强势续涨组+2.31%。区分度有限→降权非否决。
  *
  * 输出 context.stageOutputs["n_distribution_risk"] = Map<code, RiskResult>

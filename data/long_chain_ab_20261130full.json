@@ -1,6 +1,6 @@
 {
- "new": "data/stats/_phase_chain_bt_long_value_gate_20261130full.json",
- "old": "data/stats/_phase_chain_bt_long_oldbase_20261130full.json",
+ "new": "data/stats/phase_chain_bt_long_value_gate_20261130full.json",
+ "old": "data/stats/phase_chain_bt_long_oldbase_20261130full.json",
  "anchors_new": 71,
  "anchors_old": 71,
  "paired": [

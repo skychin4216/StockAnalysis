@@ -9,7 +9,7 @@ description: 扫描 E:\Android\refer_docs 是否有新文档（PDF/Word/MD/TXT�
 
 - **扫描目录**：`E:\Android\refer_docs`（用户手动放入的外部资料：直播课笔记/研报/观点 PDF 等）
 - **分析产物**：`E:\Android\StockAnalysis\docs\refer_docs\<YYYYMMDD>_<原文件名>.md`
-- **已分析台账**：`E:\Android\StockAnalysis\data\refer_docs\_analyzed.json`
+- **已分析台账**：`E:\Android\StockAnalysis\data\refer_docs\analyzed.json`
   （键=文件名，值=`{"mtime":..., "size":..., "analyzed_at":..., "report":...}`；
   mtime+size 变化视为「新版本需重析」）
 
@@ -40,7 +40,7 @@ python E:\Android\StockAnalysis\smalltools\_refer_docs_watch.py
 2. **核心观点**：3~6 条（宏观判断 / 板块方向 / 具体标的 / 风险信号）
 3. **对我们系统的运用**（重点，不写空话）：
    - 对照当前实仓（`data/_holdings.json` 5 票）：哪些持仓与文档方向一致/冲突
-   - 对照近期选股（`data/selection_records/engine_live/_pick_ledger.jsonl` 最近几日 picks）：文档视角下哪些候选加分/减分
+   - 对照近期选股（`data/selection_records/engine_live/pick_ledger.jsonl` 最近几日 picks）：文档视角下哪些候选加分/减分
    - 可操作动作：仓位建议、回调/企稳的触发条件（指数新低=减仓线之类）、做T区间思路
 4. **失效信号**：文档自己给出的「什么时候这个思路作废」条件，便于日后复核
 

@@ -5,7 +5,7 @@
 因为改动打分/榜单必须先证明没有把已校准的生产层打坏。
 
 本脚本跑**两次**同一个回测（同一份面板、同一窗口，只切 `AUCTION_STRICT`），
-对比生产口径关键分桶的 T+1 / T+5，并落 `data/_stats/auction_strict_ab.json`。
+对比生产口径关键分桶的 T+1 / T+5，并落 `data/stats_archive/auction_strict_ab.json`。
 
 用法：
     python smalltools/bt/pattern/auction_strict_ab.py
@@ -23,7 +23,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 BT = os.path.join(HERE, "auction_leader_bt.py")
-OUT = os.path.join(ROOT, "data", "_stats", "auction_strict_ab.json")
+OUT = os.path.join(ROOT, "data", "stats_archive", "auction_strict_ab.json")
 
 KEYS = [
     "全候选(gap≥2%)", "打分6-7", "打分≥8",

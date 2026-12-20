@@ -12,7 +12,7 @@
   3. 预归因   ：周期 x 状态 x regime x 距60高 分桶统计（胜率 / 均值 / 盈亏比）
   4. 反事实   ：regime 过滤 / 紧止损 / 只做最强周期 三条对照，全部用代码重算
   5. 多 Agent ：择时 / 选股 / 风控 / 反事实 四个归因官 -> AQA 置信度 -> SCL 链路自检 -> 进化提案
-  6. 证据账本 ：data/_postmortem/ledger.jsonl
+  6. 证据账本 ：data/postmortem/ledger.jsonl
   7. 报告     ：docs/refer_docs/postmortem_YYYYMMDD.md
 
 用法：
@@ -34,14 +34,19 @@ sys.path.insert(0, TOOLS)
 import urllib.request
 from datetime import datetime
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = (getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000)
+          if os.name == "nt" else 0)   # 免依赖 import 顺序
+
 BASE = ROOT
 SMALL = os.path.join(BASE, "smalltools")
 if SMALL not in sys.path:
     sys.path.insert(0, SMALL)
 
-LEDGER = os.path.join(BASE, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+LEDGER = os.path.join(BASE, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 APK_ORDERS = os.path.join(BASE, "data", "apk_picks", "orders.jsonl")
-OUT_DIR = os.path.join(BASE, "data", "_postmortem")
+OUT_DIR = os.path.join(BASE, "data", "postmortem")
 DOC_DIR = os.path.join(BASE, "docs", "refer_docs")
 BENCH = "sh000001"
 PCT = chr(37)
@@ -736,7 +741,7 @@ def task_action(action):
     else:
         args = ["schtasks", "/Query", "/TN", TASK_NAME]
     try:
-        r = subprocess.run(args, capture_output=True, text=True, encoding="gbk", errors="ignore")
+        r = subprocess.run(args, creationflags=_NOWIN, capture_output=True, text=True, encoding="gbk", errors="ignore")
         print((r.stdout or "").strip())
         if r.stderr:
             print((r.stderr or "").strip())

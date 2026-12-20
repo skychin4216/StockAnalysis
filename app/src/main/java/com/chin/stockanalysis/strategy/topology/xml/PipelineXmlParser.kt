@@ -15,7 +15,7 @@ import java.io.StringReader
  *
  * ### XML Schema
  * ```xml
- * <pipeline id="screening" name="量化选股" version="1">
+ * <pipeline id="wbo_short" name="WBO主战场" version="1">
  *   <stages>
  *     <stage name="数据准备" parallel="true">
  *       <linkList name="市场上下文">
@@ -49,9 +49,9 @@ import java.io.StringReader
  * <usecase id="short_term" name="短线量化">
  *   <description>短线量化选股流程</description>
  *   <pipelines>
- *     <pipeline ref="usecases/data_prep_pipeline.xml" parallel="false" name="数据准备" />
- *     <pipeline ref="usecases/strategy_screening_pipeline.xml" parallel="true" name="策略筛选" />
- *     <pipeline ref="usecases/ai_trade_pipeline.xml" parallel="false" name="AI+交易" />
+ *     <pipeline ref="usecases/stock_picking_common_pipeline.xml" parallel="false" name="选股公共准备" />
+ *     <pipeline ref="usecases/mid_term_oscillation_pipeline.xml" parallel="true" name="中线三态" />
+ *     <pipeline ref="usecases/phase_e_exec_pipeline.xml" parallel="false" name="执行" />
  *   </pipelines>
  *   <config>
  *     <param name="orderType" value="ShortTermQuant" />
@@ -303,10 +303,10 @@ object PipelineXmlParser {
      * ```xml
      * <usecase id="short_term" name="短线量化">
      *   <steps>
-     *     <pipeline ref="data_prep.xml" parallel="false" name="数据准备" />
-     *     <pipeline ref="strategy_screening.xml" parallel="true" name="策略筛选" />
-     *     <pipeline ref="merge_boost.xml" parallel="false" name="合并加权" />
-     *     <pipeline ref="ai_filter.xml" parallel="false" name="AI+主力过滤" />
+     *     <pipeline ref="usecases/market_rotation_pipeline.xml" parallel="false" name="大盘研判" />
+     *     <pipeline ref="usecases/stock_picking_common_pipeline.xml" parallel="true" name="公共准备" />
+     *     <pipeline ref="usecases/mid_term_oscillation_pipeline.xml" parallel="false" name="中线三态" />
+     *     <pipeline ref="usecases/phase_e_exec_pipeline.xml" parallel="false" name="执行" />
      *   </steps>
      *   <config><param name="maxHoldings" value="3" /></config>
      * </usecase>

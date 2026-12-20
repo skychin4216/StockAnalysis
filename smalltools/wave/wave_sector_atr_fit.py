@@ -26,7 +26,7 @@ from phase import phase4_indicators as PI
 from resonance.resonance_signals import _signal_points
 from sector.sector_extra_map import EXTRA_SECTORS
 
-OUT=os.path.join(ROOT,'data','_stats','wave_sector_atr_fit.json')
+OUT=os.path.join(ROOT,'data','stats_archive','wave_sector_atr_fit.json')
 COST=0.3
 
 

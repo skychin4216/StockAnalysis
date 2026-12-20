@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """每轮选股的「具体时刻 + 分钟 + 价格」台账（2026-12-07 用户要求）。
 
-此前 `_pick_ledger.jsonl` 只在 15:00 自检时写一条（asof=日期、recorded_at 秒、
+此前 `pick_ledger.jsonl` 只在 15:00 自检时写一条（asof=日期、recorded_at 秒、
 picks[].close 常为 null），无法回答「这票是哪一轮、几点几分、什么价入选」。
 本模块在 `push_bundle.publish_push_bundle()` 统一出口记录**每一轮推送**：
 

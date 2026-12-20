@@ -9,7 +9,7 @@
 所以「板块位置」是唯一过及格线的**反向指标**，直接当硬闸用。
 
 ## 数据
-`data/_board_pos_map.json`（`sector_flow_strength.py --export` 产出）：
+`data/board_pos_map.json`（`sector_flow_strength.py --export` 产出）：
     codes{code: {boards, pos_min, pos_max, best_board, mark, a5, a5_rank, keep, keep_strict}}
     threshold{max_pos, ambush_pos, strong_rank}
 判定用 **`keep`**（宽松口径：至少一个所属板块不在上半部）。缺失映射的票**放行**
@@ -56,7 +56,7 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 ROOT = _ROOT  # 兼容正文原变量名（搬迁到子目录后 HERE 层级+1，产物仍落仓库根 data/）
 DATA = os.path.join(ROOT, "data")
-MAP = os.path.join(DATA, "_board_pos_map.json")
+MAP = os.path.join(DATA, "board_pos_map.json")
 
 MAX_POS = 0.50
 AMBUSH_POS = 0.20       # 埋伏/低位档上限（与 _sector_flow_strength 同阈）
@@ -340,7 +340,7 @@ def apply(scored, mode="veto", m=None):
     if mode == "off":
         return rows, ""
     if not m:
-        return rows, "无 _board_pos_map.json（跳过，全部放行）"
+        return rows, "无 board_pos_map.json（跳过，全部放行）"
     if mode in ("bonus", "coef", "report"):
         out, note = (_apply_coef if mode == "coef" else _apply_bonus)(rows, m)
         # report：只把「低/中/高位命中量」记下来，输出原样透传（选股链默认口径）
@@ -414,7 +414,7 @@ def main():
     a = ap.parse_args()
     m = load_map(force=a.refresh)
     if not m:
-        print("无 data/_board_pos_map.json —— 先跑 sector_flow_strength.py --export")
+        print("无 data/board_pos_map.json —— 先跑 sector_flow_strength.py --export")
         return
     if a.report or not a.codes:
         s = summary(m)

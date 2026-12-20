@@ -83,7 +83,7 @@ def run_task(task_type: str, params_file: str = "") -> int:
             _walk_forward.main()
         elif task_type == "backtest.quarter":
             # 2026-12-07：冻结包里 `tools` 被 PYZ 误解析到 plotly/tools.pyc，
-            # `from tools import recent_regime` 必失败。build_exe.bat 已把
+            # `from tools import recent_regime` 必失败。build.py 已把
             # smalltools/tools 加进 --paths 并以 --hidden-import recent_regime
             # 单独收成顶层模块；源码模式仍走原 tools.recent_regime。
             try:

@@ -40,7 +40,7 @@
 2. `_qmt_inner_config.live_token()` / `write_orders()`：去掉 `sim_mode = (not ok) AND QMT_SIM_BRIDGE` 本地开关判定；sim 标记改读账号/客户端模式；闸关闭仍写撤单心跳 fail-closed。
 3. GUI `resonance_trade_tab.py`：去掉"开启/关闭 QMT 模拟桥接"独立按钮组；勾选区保持总闸 + 5 子闸（或按实际接入收敛展示）；保留紧急停手。
 4. GUI `auto_trade_tab.py:969 _switch_gateway()`：去掉 xtquant 要求文案；qmt 通道校验改为"客户端登录 + 闸开"。
-5. 清理 `data/_live_trade_flags.json` 中遗留的 `QMT_SIM_BRIDGE` 键；不动 `core/broker_api`、`core/trading` 内 20 处 `TRADE_LIVE` 直读。
+5. 清理 `data/live_trade_flags.json` 中遗留的 `QMT_SIM_BRIDGE` 键；不动 `core/broker_api`、`core/trading` 内 20 处 `TRADE_LIVE` 直读。
 
 ### 1.4 待决
 - sim 标记在没有客户端模式回读接口时，过渡期从哪里取（配置项 `sim_mode` 手动标注，还是桥接账号类型推断）。
@@ -122,11 +122,11 @@ smalltools/
 
 | 类别 | 目录数 | 文件 | 体量 | 建议去向 |
 |---|---|---|---|---|
-| ledger 持久台账 | 7 | 105 | 34.0MB | 留 `data/`（`selection_records`/`apk_picks`/`combo_picks`/`sim_picks`/`t_plans`/`morph`/`_records`） |
-| backtest 回测统计基线 | 7 | 465 | 18.9MB | 归 `data/backtest/`（`backtest_accuracy`/`wf_2008`/`cycle`/`stats`/`_stats`/`reports`/`review_history`） |
+| ledger 持久台账 | 7 | 105 | 34.0MB | 留 `data/`（`selection_records`/`apk_picks`/`combo_picks`/`sim_picks`/`t_plans`/`morph`/`records`） |
+| backtest 回测统计基线 | 7 | 465 | 18.9MB | 归 `data/backtest/`（`backtest_accuracy`/`wf_2008`/`cycle`/`stats`/`stats_archive`/`reports`/`review_history`） |
 | review_chart 复盘/选股图表产物 | 4 | 1261 | 667.1MB | 可重建产物，归 `data/review/` 或 tmp 缓存（`review_tables`/`pick_charts`/`charts`/`control_charts`） |
 | log 日志 | 3 | 214 | 174.4MB | 拟归统一 `tmp/logs/`（`_logs`/`logs`/`_apk_logs`） |
-| cache_temp 缓存/中间态 | 16 | 276 | 20.8MB | 拟归 `tmp/`（`cache`/`_locks`/`_inbox`/`_outbox`/`_processed`/`intraday`/`minute_history`/`_auction*`/`board_peg`/`params` 等） |
+| cache_temp 缓存/中间态 | 16 | 276 | 20.8MB | 拟归 `tmp/`（`cache`/`_locks`/`_inbox`/`_outbox`/`_processed`/`intraday`/`minute_history`/`auction*`/`board_peg`/`params` 等） |
 | runtime QMT 桥接运行态 | 1 | 24 | 168.4MB | 已 gitignore，留 `data/qmt_bridge/`，不入库 |
 
 顶层另有 742 个散落文件（449 json / 103 log / 41 txt / 31 png / 30 jsonl / 14 err…），需二轮按归属归集。

@@ -90,9 +90,11 @@ class QuantWorkbenchFragment : Fragment() {
             for (raw in lines) {
                 val line = raw.trim()
                 if (line.isEmpty() || line.startsWith("（") || line.startsWith("⚠️")) continue
-                val cm = Regex("""\(([a-z]{2}\d{6})\)""").find(line) ?: continue
+                // 2026-12-17：兼容裸码 —— 守护写入的做T信号 stockCode 可能无 sh/sz 前缀，
+                // 原正则 \([a-z]{2}\d{6}\) 全失配 → 结果页空白。改为括号内任意 6 位码。
+                val cm = Regex("""\((?:[a-z]{2})?(\d{6})\)""").find(line) ?: continue
                 val code = cm.groupValues[1]
-                val bare = code.replace(Regex("^[a-z]{2}"), "")
+                val bare = code
                 val nm = Regex("""^(.+?)\(""").find(line)?.groupValues?.get(1)?.trim() ?: code
                 val metrics = line.substringAfter(")").substringBeforeLast("|").trim()
                 val verdict = line.substringAfterLast("|").trim()
@@ -140,7 +142,7 @@ class QuantWorkbenchFragment : Fragment() {
     private var etfHoldBtn: TextView? = null
     private lateinit var etfHoldingsContainer: FrameLayout
 
-    /** 2026-10-27 高息页（mode 10；10-29 更名）—— 与 exe「💰 高息」对齐，读 PC 同步的 _dividend_watch.json */
+    /** 2026-10-27 高息页（mode 10；10-29 更名）—— 与 exe「💰 高息」对齐，读 PC 同步的 dividend_watch.json */
     private var dividendBtn: TextView? = null
     private lateinit var dividendContainer: FrameLayout
 
@@ -192,6 +194,11 @@ class QuantWorkbenchFragment : Fragment() {
             )
         }
         buildUI()
+        // 2026-12-17：作为 StrategyFragment「选股」Tab 时，外层已有 选股/统计/行情/策略库
+        // 并列 Tab，隐藏本页顶部 chip 行（第 0 个子 View），避免两层入口重复。
+        if (arguments?.getBoolean("hide_top_chips", false) == true && rootLayout.childCount > 0) {
+            rootLayout.getChildAt(0).visibility = View.GONE
+        }
         return rootLayout
     }
 
@@ -363,8 +370,8 @@ class QuantWorkbenchFragment : Fragment() {
 
     /** 合并「持仓」页默认子 Tab：做T(1)→做T信号 / 解套(2)→解套信号 / 持仓(6)→账户概览。 */
     private fun mergedDefaultTab(mode: Int): Int = when (mode) {
-        1 -> 1
-        2 -> 2
+        1 -> 1   // 做T
+        2 -> 3   // 解套（2026-12-19 插入「波段」后后移）
         else -> 0
     }
 
@@ -1366,11 +1373,12 @@ class QuantWorkbenchFragment : Fragment() {
                 isClickable = true; setOnClickListener { setViewMode(6) }
             }.also { signalBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
 
-            // 回测（圆形）
+            // 回测（圆形）—— 2026-12-17 用户口径「回测基本没用」，隐藏入口（mode3 深链仍可用）
             addView(TextView(requireContext()).apply {
                 text = "回测"; textSize = 10f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#2E7D32")) }
                 isClickable = true; setOnClickListener { setViewMode(3) }
+                visibility = View.GONE
             }.also { backtestBtn = it }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
             // 统计（圆形，工作台统计，置于行末最右侧，2026-10-11 自「数据」tab 迁入）
             addView(TextView(requireContext()).apply {
@@ -1384,7 +1392,7 @@ class QuantWorkbenchFragment : Fragment() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#00695C")) }
                 isClickable = true; setOnClickListener { setViewMode(9) }
             }.also { etfHoldBtn = it; it.visibility = View.GONE }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) })
-            // 高息（圆形，2026-10-27；2026-10-29 由「股息」更名「高息」与 exe 同步，读 PC 同步的 _dividend_watch.json）
+            // 高息（圆形，2026-10-27；2026-10-29 由「股息」更名「高息」与 exe 同步，读 PC 同步的 dividend_watch.json）
             addView(TextView(requireContext()).apply {
                 text = "高息"; textSize = 9f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#B8860B")) }
@@ -1543,7 +1551,7 @@ class QuantWorkbenchFragment : Fragment() {
         rootLayout.addView(etfHoldingsContainer, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        // 2026-10-27 高股息 视图容器（默认隐藏，点「股息」切换显示，读 PC 同步的 _dividend_watch.json）
+        // 2026-10-27 高股息 视图容器（默认隐藏，点「股息」切换显示，读 PC 同步的 dividend_watch.json）
         dividendContainer = FrameLayout(requireContext()).apply {
             id = View.generateViewId(); visibility = View.GONE
             setBackgroundColor(Color.parseColor("#0E1116"))

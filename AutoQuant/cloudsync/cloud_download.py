@@ -19,10 +19,11 @@ import sys
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# 2026-12-09：cloudsync.cos_utils 才有 data_dir()，冻结版先试它（见 auto_cloud_pipeline）。
 try:
-    from cloud import cos_utils # noqa: E402
-except ImportError:  # PyInstaller frozen：收集为 cloudsync 包
     from cloudsync import cos_utils  # noqa: E402
+except ImportError:
+    from cloud import cos_utils # noqa: E402
 
 # 数据包内 data.json 的字段（与 App CloudSyncManager 打包键一致）
 TABLE_KEYS = (

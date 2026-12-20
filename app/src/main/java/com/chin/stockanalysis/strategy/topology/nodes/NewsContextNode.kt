@@ -15,7 +15,7 @@ import java.util.Locale
 /**
  * 新闻情报上下文（2026-09-19 用户需求，与 Python `usecase_pipeline.py:news_context` 同口径）。
  *
- * 把**当日累积的盘中消息**（PC 侧 `_market_scan` 写入 `_records/_news_accum_YYYYMMDD.jsonl`）
+ * 把**当日累积的盘中消息**（PC 侧 `_market_scan` 写入 `records/_news_accum_YYYYMMDD.jsonl`）
  * 整理成「板块/主题 → 提及次数 + 多空情绪」，供选股参考（usecase 新闻因子）。
  *
  * 数据落地：APK 侧通过 CS 同步 / adb 推送把该 jsonl 放到以下任一目录即可被读到，
@@ -95,7 +95,7 @@ class NewsContextNode(
 
     /** 累积文件可能落在：外部私有目录（CS 同步常用）/ 内部目录 / 公共目录。 */
     private fun findAccumFile(context: PipelineContext, day: String): File? {
-        val name = "_records/_news_accum_$day.jsonl"
+        val name = "records/_news_accum_$day.jsonl"
         val cands = listOfNotNull(
             context.androidContext.getExternalFilesDir(null)?.let { File(it, name) },
             File(context.androidContext.filesDir, name),

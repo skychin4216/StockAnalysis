@@ -226,7 +226,16 @@ def limit_up_flag(snaps, code="", name="", asof=None):
         return False
 
 
-def load_cache():
+def load_cache(light=0):
+    """加载 K 线缓存。
+
+    light=N（或环境变量 KLINE_LIGHT_BARS=N）：走 `kline.light_cache` 的尾部 N 根轻量缓存，
+    峰值从 ~3GB 降到 ~0.6GB（2026-12-08 OOM 治理；N 必须 ≥800 才能覆盖长线 pos750）。
+    """
+    _light = int(light or os.environ.get("KLINE_LIGHT_BARS", "0") or 0)
+    if _light:
+        from kline import light_cache as _lc
+        return _lc.load(_light) or {}
     with open(CACHE, "r", encoding="utf-8") as f:
         cache = json.load(f)
     # 2026-11-04 修 bug：kline_store 有 125 只票的复权段拼接不连续

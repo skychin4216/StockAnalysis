@@ -38,12 +38,21 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         }
         val n = newsItem ?: return root
+        val grade = com.chin.stockanalysis.news.NewsGrade.of(n)
 
         // 标题行
         val titleRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 16) }
         titleRow.addView(TextView(ctx).apply {
             text = if (n.sentiment > 0) "📈" else if (n.sentiment < 0) "📉" else "➖"
             textSize = 24f; layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = 8 }
+        })
+        // 2026-12-13：消息等级徽标（S/A/B/C，判据见 NewsGrade）
+        titleRow.addView(TextView(ctx).apply {
+            text = grade.level; textSize = 13f; setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            setBackground(rounded(grade.color, 4))
+            setPadding(10, 2, 10, 2)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = 8 }
         })
         titleRow.addView(TextView(ctx).apply {
             text = n.title; textSize = 18f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD)
@@ -65,7 +74,18 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
         }
         val sc = if (n.sentiment > 0) Color.parseColor("#2E7D32") else Color.parseColor("#E53935")
         metaRow.addView(TextView(ctx).apply { text = "  ${if (n.sentiment > 0) "利好" else "利空"} (${n.impactStrength})"; textSize = 12f; setTextColor(sc); setTypeface(null, Typeface.BOLD) })
+        metaRow.addView(TextView(ctx).apply {
+            text = "  ｜ ${grade.level}级·${grade.label} ${grade.score}分"
+            textSize = 12f; setTextColor(grade.color); setTypeface(null, Typeface.BOLD)
+        })
         root.addView(metaRow)
+
+        // 等级依据（一句话，用户不必猜「为什么是 S」）
+        root.addView(TextView(ctx).apply {
+            text = "🎯 分级依据：" + grade.reason
+            textSize = 11f; setTextColor(Color.parseColor("#888888"))
+            setPadding(0, 0, 0, 10)
+        })
 
         root.addView(View(ctx).apply { setBackgroundColor(Color.parseColor("#EEEEEE")); layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 2).apply { bottomMargin = 12 } })
 
@@ -114,9 +134,10 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
             val stocks = findRelatedStocks(n)
             withContext(Dispatchers.Main) {
                 container.removeView(loadingTv)
+                val shown = LinkedHashSet<String>()
                 if (stocks.isNotEmpty()) {
-                    addSimilarSectors(ctx, n, container)
                     for (s in stocks) {
+                        shown.add(s.code.takeLast(6))
                         val row = LinearLayout(ctx).apply {
                             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4, 8, 4, 8)
                             setBackgroundColor(Color.parseColor("#F5F6FA")); (layoutParams as? LayoutParams)?.setMargins(0, 4, 0, 0)
@@ -137,21 +158,32 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
 4. 公司主营业务简介，核心竞争力
 5. 是否存在暴雷风险（资金、业绩、债务）
 6. 结论：建议持有/买入/观望/规避，并给出理由"""
-                                if (activity is MainActivity) { (activity as MainActivity).switchToChatAndSend(q); dismiss() }
+                                // 2026-12-17：对话改弹窗，解除 MainActivity 类型限制
+                                (activity as? androidx.fragment.app.FragmentActivity)?.let {
+                                    com.chin.stockanalysis.ui.AiChatLauncher.open(it, q); dismiss()
+                                }
                             }
                         }; row.addView(aiBtn); container.addView(row)
                     }
                 } else container.addView(TextView(ctx).apply { text = "  ⚠️ 未找到关联股票"; textSize = 12f; setTextColor(Color.parseColor("#999999")); setPadding(0, 4, 0, 0) })
+                // 2026-12-13：相似板块放到关联股票之后，并跳过已列出的票 ——
+                // 此前两处都按同一个 news.sector 的成分股取，用户看到的是同一批票。
+                addSimilarSectors(ctx, n, container, shown)
             }
         }
         return root
     }
 
-    private fun addSimilarSectors(ctx: android.content.Context, n: NewsFactorEntity, container: LinearLayout) {
+    private fun addSimilarSectors(
+        ctx: android.content.Context,
+        n: NewsFactorEntity,
+        container: LinearLayout,
+        exclude: Set<String> = emptySet()
+    ) {
         if (n.sector.isBlank()) return
         val sub = SectorSubDivision.getSubSectors(n.sector)
         if (sub.isEmpty()) return
-        container.addView(TextView(ctx).apply { text = "🔗 相似板块"; textSize = 13f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD); setPadding(0, 8, 0, 4) })
+        container.addView(TextView(ctx).apply { text = "🔗 相似板块（已剔除上面列过的票）"; textSize = 13f; setTextColor(Color.parseColor("#1A1A2E")); setTypeface(null, Typeface.BOLD); setPadding(0, 8, 0, 4) })
         for (ss in sub.take(3)) {
             val sr = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(4, 6, 4, 6)
@@ -163,7 +195,9 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
             sr.addView(TextView(ctx).apply { text = "📌 ${ss.name}"; textSize = 12f; setTextColor(Color.parseColor("#1565C0")); setTypeface(null, Typeface.BOLD); layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f) })
             sr.addView(TextView(ctx).apply { text = "${ss.mainBoardStocks.size + ss.gemKcbStocks.size}只 →"; textSize = 11f; setTextColor(Color.parseColor("#E65100")) })
             container.addView(sr)
-            for (st in ss.mainBoardStocks.take(3)) {
+            // 只列没在「关联股票」里出现过的成分（此前两处重复的根因）
+            val picks = ss.mainBoardStocks.filter { it.code.takeLast(6) !in exclude }.take(3)
+            for (st in picks) {
                 val str = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL; setPadding(20, 2, 4, 2)
                     setOnClickListener {
@@ -179,8 +213,16 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
 
     data class RelatedStock(val name: String, val code: String, val business: String)
 
+    /** 圆角底色（等级徽标用）。 */
+    private fun rounded(color: Int, radiusDp: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radiusDp * resources.displayMetrics.density
+        }
+
     /** 判断是否主板（排除创业板300/301、科创板688、北交所bj） */
-    private fun isMainBoard(code: String) = !(code.startsWith("sz300") || code.startsWith("sz301") || code.startsWith("sh688") || code.startsWith("bj"))
+    /** 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判，创业板票会混进「仅主板」）。 */
+    private fun isMainBoard(code: String) = com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 
     private suspend fun findRelatedStocks(news: NewsFactorEntity): List<RelatedStock> = withContext(Dispatchers.IO) {
         try {
@@ -196,15 +238,17 @@ class HotNewsDetailFragment : BottomSheetDialogFragment() {
                     if (results.none { it.code == m.code }) results.add(RelatedStock(m.name, m.code, m.business))
                 }
             }
-            // 3. 板块关联 — 主板优先
-            if (news.sector.isNotBlank()) {
+            // 3. 板块关联 — 2026-12-13：只在「直接命中不足」时兜底，且最多补到 6 只。
+            //    此前无条件补满 10 只，与下面「相似板块」列出的成分股完全重复。
+            if (news.sector.isNotBlank() && results.size < 4) {
                 try {
                     val codes = db.sectorStockDao().getStockCodesBySector(news.sector)
                     val all = db.stockBasicDao().getByCodes(codes.take(20))
                     val mainBoard = all.filter { isMainBoard(it.code) }
                     val others = all.filter { !isMainBoard(it.code) }
-                    for (b in (mainBoard + others).take(10)) {
-                        if (results.none { it.code == b.code } && results.size < 10) results.add(RelatedStock(b.name, b.code, b.business))
+                    for (b in (mainBoard + others)) {
+                        if (results.size >= 6) break
+                        if (results.none { it.code == b.code }) results.add(RelatedStock(b.name, b.code, b.business))
                     }
                 } catch (_: Exception) {}
             }

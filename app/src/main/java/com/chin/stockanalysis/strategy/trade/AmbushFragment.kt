@@ -24,6 +24,7 @@ import org.json.JSONObject
 import java.io.File
 import com.chin.stockanalysis.strategy.data.DividendScanner
 import com.chin.stockanalysis.strategy.gate.BoardPosGate
+import com.chin.stockanalysis.strategy.trade.ui.PageResultCache
 import com.chin.stockanalysis.strategy.trade.ui.QuantUiKit
 
 /**
@@ -243,9 +244,35 @@ class AmbushFragment : Fragment() {
         //     改为一行「信号效益」统计（D+1~D+5 最高价 良好/优秀 + 收盘口径）──
         addRadarStatsLine(column)
 
-        loadTop5(statusTv!!, inner)
+        // 2026-12-13 用户口径：有上次结果先显示（不重新聚合）；没结果才自动跑一次；下拉必重算。
+        val restored = restoreCachedRadar(inner)
+        if (!restored && QuantUiKit.shouldAutoRefresh("ambush", false)) {
+            loadTop5(statusTv!!, inner)
+        }
         installSelfHeal()
-        return QuantUiKit.swipeWrap(requireContext(), rootScroll, onRefresh = { refreshRadar() })
+        return QuantUiKit.attachLazyRefresh(requireContext(), rootScroll, onRefresh = { refreshRadar() })
+    }
+
+    /** 2026-12-13：进页先还原进程内上次聚合结果（切页会重建 Fragment，实例字段丢失）。 */
+    private fun restoreCachedRadar(body: LinearLayout): Boolean {
+        val rows = PageResultCache.get<List<AmbushRank.Row>>("ambush_rows") ?: return false
+        if (rows.isEmpty()) return false
+        lastRows = rows
+        body.post {
+            if (!isAdded) return@post
+            viewLifecycleOwner.lifecycleScope.launch {
+                val shown = applyFilters(rows)
+                if (!isAdded) return@launch
+                abnormal = runCatching {
+                    com.chin.stockanalysis.strategy.data.AbnormalFlag.load(
+                        requireContext(), rows.take(60).map { it.code })
+                }.getOrDefault(emptyMap())
+                statusTv?.text = "上次结果 · ${rows.size} 只（显示 ${shown.size} 只，用力下拉重算）\n" +
+                    inputsAgeText()
+                renderRows(body, shown)
+            }
+        }
+        return true
     }
 
     /** 雷达信号效益行（2026-12-05）：APK 本地计算，不依赖 PC 下发。 */
@@ -445,10 +472,22 @@ class AmbushFragment : Fragment() {
         c.removePrefix("sh").removePrefix("sz").removePrefix("bj")
 
     /** 用当前过滤条件重渲染（不重新聚合，避免每次点开关都重算）。 */
+    /** 2026-12-13：切过滤条件只重排展示，不再整轮聚合（重算只留给下拉/刷新）。 */
     private fun reloadTop() {
         val s = statusTv ?: return
         val b = bodyBox ?: return
-        loadTop5(s, b)
+        if (lastRows.isEmpty()) { loadTop5(s, b); return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val shown = applyFilters(lastRows)
+            if (!isAdded) return@launch
+            val fnote = buildString {
+                if (holdOnly) append(" · 持仓成分")
+                if (searchQuery.isNotBlank()) append(" · 搜索\"$searchQuery\"")
+            }
+            s.text = "上次结果 · ${lastRows.size} 只（仅主板 $onlyMain$fnote 显示 ${shown.size} 只）\n" +
+                inputsAgeText()
+            renderRows(b, shown)
+        }
     }
 
     /**
@@ -477,6 +516,7 @@ class AmbushFragment : Fragment() {
             // 后面还有 suspend 的 applyFilters（内部又切 IO 查实仓），中间出现一帧空白
             // → 用户报「点刷新中间闪一下」。旧表一直留到 renderRows 构造完新表后整体替换。
             lastRows = rows
+            if (rows.isNotEmpty()) PageResultCache.put("ambush_rows", rows)
             if (rows.isEmpty()) {
                 status.text = "本机暂无候选：先点「刷新」用本机日线重算一次\n" + inputsAgeText()
                 renderRows(body, emptyList())
@@ -487,6 +527,11 @@ class AmbushFragment : Fragment() {
                 if (holdOnly) append(" · 持仓成分")
                 if (searchQuery.isNotBlank()) append(" · 搜索\"$searchQuery\"")
             }
+            // 2026-12-08：预取异动标记（名称黄 + ❗），一屏最多 ~50 只 → Room 批量查很快
+            abnormal = try {
+                com.chin.stockanalysis.strategy.data.AbnormalFlag.load(
+                    requireContext(), rows.take(60).map { it.code })
+            } catch (_: Exception) { emptyMap() }
             val gHint = BoardPosGate.statusHint(requireContext())
             status.text = "聚合 · ${rows.size} 只（仅主板 $onlyMain$fnote 显示 ${shown.size} 只）" +
                 "· 多路共振加权 + 趋势加分 + 涨停震荡热点（本机自算）" +
@@ -546,11 +591,8 @@ class AmbushFragment : Fragment() {
 
     /** 与 ETF 页同口径：仅主板 = 沪市 60x / 深市 00x/002/003（剔除创业板 300/301、科创板 688、北交所）。 */
     private fun isMainBoard(code: String): Boolean {
-        val bare = if (code.length >= 6) code.takeLast(6) else code
-        return when (bare.take(3)) {
-            "600", "601", "603", "605", "000", "001", "002", "003" -> true
-            else -> false
-        }
+        // 2026-12-13：统一走 BoardUtils（白名单等价，另补北交裸码/B股/指数）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /** 输入新鲜度（2026-11-08：四路全本机，只报本机日线交易日 + 高息扫描时间）。 */
@@ -600,6 +642,9 @@ class AmbushFragment : Fragment() {
     }
 
     /** 表格内容（只往给定容器 add，不要 removeAllViews）。 */
+    /** 2026-12-08：异动票 code → tags（名称黄 + ❗） */
+    private var abnormal: Map<String, List<String>> = emptyMap()
+
     private fun renderInto(body: LinearLayout, rows: List<AmbushRank.Row>) {
         val ctx = requireContext()
         if (rows.isEmpty()) {
@@ -626,7 +671,8 @@ class AmbushFragment : Fragment() {
         val headRow = radarRow(ctx, "名称", "代码", "现价" + arrow("price"),
             "埋伏分" + arrow("score"), "趋势", "买区", "依据",
             c8 = "共振" + arrow("resonance"),
-            c9 = "级别" + arrow("level"), header = true)
+            c9 = "级别" + arrow("level"),
+            c10 = "巡诊信号", header = true)
         fun bindSort(idx: Int, key: String) {
             (headRow.getChildAt(idx) as? android.widget.TextView)?.apply {
                 isClickable = true
@@ -659,9 +705,11 @@ class AmbushFragment : Fragment() {
                 if (r.reason.isNotBlank()) append(r.reason)
                 if (isBlank()) append("—")
             }
+            val _abTags = abnormal[r.code]
+            val _ab = !_abTags.isNullOrEmpty()
             val rr = radarRow(
                 ctx,
-                "%d.%s%s".format(i + 1, r.name, tag),
+                "%d.%s%s%s".format(i + 1, r.name, tag, if (_ab) "❗" else ""),
                 r.code,
                 if (r.price > 0) "%.2f".format(r.price) else "—",
                 "%.0f".format(r.score),
@@ -670,10 +718,12 @@ class AmbushFragment : Fragment() {
                 why,
                 c8 = if (r.resonanceBuy >= 3) "🔥${r.resonanceBuy}" else "—",
                 c9 = r.level,
+                c10 = r.patrol.ifBlank { "观察中" },
                 header = false,
                 score = r.score,
                 resonance = r.resonanceBuy,
-                levelRank = r.levelRank
+                levelRank = r.levelRank,
+                abnormal = _ab
             )
             // 2026-11-13 用户口径：雷达 TOP10 逐行点击跳股票详情页
             rr.isClickable = true
@@ -693,11 +743,12 @@ class AmbushFragment : Fragment() {
     private fun radarRow(
         ctx: android.content.Context,
         c1: String, c2: String, c3: String, c4: String, c5: String, c6: String, c7: String,
-        c8: String = "", c9: String = "",
+        c8: String = "", c9: String = "", c10: String = "",
         header: Boolean,
         score: Double = 0.0,
         resonance: Int = 0,
-        levelRank: Int = 0
+        levelRank: Int = 0,
+        abnormal: Boolean = false
     ): LinearLayout {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         fun cell(t: String, w: Int, gravity: Int): TextView = TextView(ctx).apply {
@@ -716,12 +767,17 @@ class AmbushFragment : Fragment() {
         val v7 = cell(c7, 140, Gravity.START)
         val v8 = cell(c8, 44, Gravity.END)
         val v9 = cell(c9, 48, Gravity.CENTER)
+        val v10 = cell(c10, 96, Gravity.START)
         if (header) {
-            listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9).forEach {
+            listOf(v1, v2, v3, v4, v5, v6, v7, v8, v9, v10).forEach {
                 it.setTextColor(Color.parseColor("#90A4AE"))
             }
         } else {
-            v1.setTextColor(Color.parseColor("#E0E0E0"))
+            // 2026-12-08 异动票名称黄色（与 PC 推送表 ❗ 同口径）
+            v1.setTextColor(
+                if (abnormal) com.chin.stockanalysis.strategy.data.AbnormalFlag.COLOR_AMBER
+                else Color.parseColor("#E0E0E0")
+            )
             v2.setTextColor(Color.parseColor("#B0BEC5"))
             v3.setTextColor(Color.parseColor("#B0BEC5"))
             v4.setTextColor(
@@ -746,7 +802,7 @@ class AmbushFragment : Fragment() {
             })
         }
         // 2026-12-01：级别(v9)与共振(v8)紧跟埋伏分(v4)，避免被宽「依据」列挤出可视区
-        listOf(v1, v2, v3, v4, v9, v8, v5, v6, v7).forEach { row.addView(it) }
+        listOf(v1, v2, v3, v4, v9, v8, v5, v6, v7, v10).forEach { row.addView(it) }
         return row
     }
 

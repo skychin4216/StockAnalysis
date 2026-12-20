@@ -40,16 +40,33 @@ BEG = "2015-01-01"
 
 
 def _watch_codes():
-    p = os.path.join(ROOT, "data", "picks", "_watch_pool.json")
-    try:
-        with open(p, encoding="utf-8") as f:
-            return [it["code"] for it in (json.load(f).get("items") or []) if it.get("code")]
-    except Exception:  # noqa: BLE001
-        return []
+    """关注池票源：内部 watch_pool + **APK 自选镜像**（2026-12-14 补）。
+
+    起因：以前只读 `data/picks/watch_pool.json`（内部 7 只），手机自选同步下来的
+    `data/picks/watchlist.json` 一直被忽略 → 用户自选的票永远不进 kline_store，
+    选股/埋伏/雷达对它们全静默跳过（「某某票根本不在库」）。
+    """
+    out = []
+    for p in (os.path.join(ROOT, "data", "picks", "watch_pool.json"),
+              os.path.join(ROOT, "data", "picks", "watchlist.json")):
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:                                        # noqa: BLE001
+            continue
+        items = d.get("items") if isinstance(d, dict) else d
+        for it in (items or []):
+            if isinstance(it, dict):
+                c = it.get("code") or it.get("stock_code") or it.get("secid")
+            else:
+                c = it
+            if c:
+                out.append(str(c))
+    return out
 
 
 def _holdings_codes():
-    p = os.path.join(ROOT, "data", "_holdings.json")
+    p = os.path.join(ROOT, "data", "holdings.json")
     try:
         with open(p, encoding="utf-8") as f:
             d = json.load(f)
@@ -57,6 +74,48 @@ def _holdings_codes():
         return [x.get("code") or x.get("stock_code") for x in (rows or []) if x]
     except Exception:  # noqa: BLE001
         return []
+
+
+def _signal_codes(days=10):
+    """策略信号票（2026-12-13 用户口径：持仓 + 策略信号必须自动补日线）。
+
+    来源：① 选股轮台账 pick_round_ledger.jsonl 最近 N 天；② 雷达 TOP10 名单；
+    ③ push_latest.json 本轮 picks。按 code 去重。
+    """
+    out = []
+    try:
+        p = os.path.join(ROOT, "data", "selection_records", "engine_live",
+                         "pick_round_ledger.jsonl")
+        cutoff = (dt.date.today() - dt.timedelta(days=days)).isoformat()
+        with open(p, encoding="utf-8") as f:
+            for ln in f:
+                try:
+                    d = json.loads(ln)
+                except Exception:
+                    continue
+                if str(d.get("asof") or "")[:10] < cutoff:
+                    continue
+                for it in (d.get("picks") or []):
+                    if it.get("code"):
+                        out.append(it["code"])
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        p = os.path.join(ROOT, "data", "picks", "ambush_top5.json")
+        with open(p, encoding="utf-8") as f:
+            out += [it["code"] for it in (json.load(f).get("items") or []) if it.get("code")]
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        p = os.path.join(ROOT, "data", "push_latest.json")
+        with open(p, encoding="utf-8") as f:
+            doc = json.load(f)
+        for it in ((doc.get("items") or {}).get("picks") or []):
+            if it.get("code"):
+                out.append(it["code"])
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def _secid(c):
@@ -70,6 +129,10 @@ def main():
     ap.add_argument("codes", nargs="*")
     ap.add_argument("--from-watch", action="store_true")
     ap.add_argument("--from-holdings", action="store_true")
+    ap.add_argument("--from-signals", action="store_true",
+                    help="策略信号票（选股台账 10 天内 + 雷达 TOP10 + push 本轮 picks）")
+    ap.add_argument("--all", action="store_true", help="持仓 + 信号 + 关注池")
+    ap.add_argument("--min-bars", type=int, default=120, help="少于这个根数才补")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
 
@@ -78,13 +141,18 @@ def main():
         codes += _watch_codes()
     if a.from_holdings:
         codes += _holdings_codes()
+    if a.from_signals:
+        codes += _signal_codes()
+    if a.all:
+        codes += _holdings_codes() + _signal_codes() + _watch_codes()
     codes = [c for c in dict.fromkeys(codes) if c]
     if not codes:
         print("没有待补代码"); return
 
     store = _kline_store.load_store(raw=True)
     today = dt.date.today().isoformat()
-    todo = [c for c in codes if len(((store.get(_secid(c)) or {}).get("snaps") or [])) < 120]
+    todo = [c for c in codes
+            if len(((store.get(_secid(c)) or {}).get("snaps") or [])) < a.min_bars]
     print("待补 %d 只（已有足够日线 %d 只）：%s" % (len(todo), len(codes) - len(todo), ",".join(todo)))
     if not todo or a.dry:
         return

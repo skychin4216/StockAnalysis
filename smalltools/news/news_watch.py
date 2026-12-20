@@ -32,7 +32,7 @@ sys.path.insert(0, TOOLS)
 import requests  # noqa: E402
 
 sys.path.insert(0, TOOLS)
-SNAP = os.path.join(ROOT, "data", "picks", "_news_watch_snap.json")
+SNAP = os.path.join(ROOT, "data", "picks", "news_watch_snap.json")
 AUTH_SNAP = os.path.join(ROOT, "data", "news_authoritative.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PROXIES = {"http": None, "https": None}
@@ -54,7 +54,7 @@ SKIP_KW = ("泥石流", "遇难", "武装", "袭击", "空袭", "北约", "俄�
 # 用户要求：参考过的财经/机构消息，把「对应的网页」先保留下来放进 json，方便整理。
 # 统一条目 = {"title","url","time","src"}；_titles() 提取标题，
 # 保证 collect_ext() 等只吃标题的既有消费方向后兼容。
-LINKS_FILE = os.path.join(HERE, "_records", "_news_links.jsonl")
+LINKS_FILE = os.path.join(HERE, "records", "_news_links.jsonl")
 LINKS_MAX = 20000                # 归档上限（超量按时间截断；按 URL/标题去重，重复自动跳过）
 _SRC_CACHE = {}                  # 源级短期缓存：同一轮采集内不重复抓同一源
 _SRC_TTL = 300                   # 5 分钟（与 collect_authoritative 缓存同拍）
@@ -92,7 +92,7 @@ def _east_url(code):
 
 
 def archive_links(groups):
-    """把带 URL 的条目追加进 _records/_news_links.jsonl（按 url/标题去重，供长期整理）。"""
+    """把带 URL 的条目追加进 records/_news_links.jsonl（按 url/标题去重，供长期整理）。"""
     rows, seen = [], set()
     try:
         if os.path.exists(LINKS_FILE):
@@ -269,7 +269,7 @@ def fetch_oni_state():
     外网可达时约 2 天更新一次；不可达静默返回 None（并 1 小时内不重试），
     不影响 _market_scan 主流程 —— 新闻关键词命中是保底通道。
     """
-    cache = os.path.join(ROOT, "data", "stats", "_oni_state.json")
+    cache = os.path.join(ROOT, "data", "stats", "oni_state.json")
     try:
         if os.path.exists(cache):
             with open(cache, "r", encoding="utf-8") as f:
@@ -403,7 +403,7 @@ def collect_authoritative(force=False):
 
     返回 {ts, us_finance: [条目…], us_politics: […], …}，每类 ≤AUTH_PER_MAX 条，
     条目 = {title, url, time, src}（**url 保留原文网页**，方便整理）。
-    写 news_authoritative.json；同时把带 URL 的条目追加进 _records/_news_links.jsonl。
+    写 news_authoritative.json；同时把带 URL 的条目追加进 records/_news_links.jsonl。
     5 分钟内重复调用直接复用缓存（去重复用，省抓取 + 省上下文）。
     """
     now = time.time()
@@ -459,7 +459,7 @@ def collect_authoritative(force=False):
 
 
 def collect_ext():
-    """采集并归类 → 返回 dict；同时写 _news_watch_snap.json。
+    """采集并归类 → 返回 dict；同时写 news_watch_snap.json。
 
     2026-09-09 起气候事件(厄尔尼诺/拉尼娜/极端天气)最优先：climate 组先收，
     命中的文本不再重复进 names/world（seen 去重），保证大盘前能主动看到。

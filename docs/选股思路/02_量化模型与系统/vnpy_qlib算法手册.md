@@ -140,7 +140,7 @@ python smalltools/_bt_2020.py --types 短线,中线 --months 81 --sample 4 --per
 | `--types` | `短线,中线` | 逗号分隔，只跑指定类型子集。可选：`短线/中线/长线`（4 周期，现无超短）+ `ETF全景/全行业ETF` + `埋伏热门/埋伏周期`。**不在列表里的名字会被静默丢弃**，全丢光则回退跑全部 |
 | `--months` | `81` | ⚠ **是「从 2020-01 起的前 N 个月度窗口」，不是「最近 N 个月」**。月窗锚点取每月 15 日附近（`MONTH_DAY=15`）。2020-01 起 81 个月 ≈ 2026-09，正好顶到数据末端 `_END=2026-09-27` → 要测"到最新"，months 必须给到 81 |
 | `--sample` | `4` | 每 4 个锚点取 1（月度锚点与周度/日度锚点都按此抽稀）。样本和耗时都降到约 1/4。全量跑去掉它 |
-| `--per-signal` | 开 | 逐笔落盘：每票每笔信号的入场/出场/收益/原因 → `smalltools/_records/bt_2020_persignal.jsonl` |
+| `--per-signal` | 开 | 逐笔落盘：每票每笔信号的入场/出场/收益/原因 → `smalltools/records/bt_2020_persignal.jsonl` |
 | `--anchor` | 默认 `weekly` | 只影响 **ETF/埋伏** 类锚点粒度（`monthly/weekly/daily`）；4 周期恒用月度（信号频繁，月度代表性够） |
 | `--caliber` | 关 | 短线改用「维持口径」判定成功：T+1~T+N 内 ≥1.02@10min 或符合维持条件即算命中 |
 | `--start` | 默认 `2020-01-01` | 覆盖回测起点（如 `2008-01-01` 跑全历史） |
@@ -153,8 +153,8 @@ python smalltools/_bt_2020.py --types 短线,中线 --months 81 --sample 4 --per
 | 产物 | 内容 |
 |---|---|
 | 控制台 | 每类型 × 三口径（`det`/`raw`/`llm`）的 n / 均值 / 胜率 / 累计 / 盈亏比 / 最大回撤 |
-| `smalltools/_records/bt_2020_summary.json` | 同上，结构化 |
-| `smalltools/_records/bt_2020_persignal.jsonl` | 仅 `--per-signal` 时产生，逐笔明细 |
+| `smalltools/records/bt_2020_summary.json` | 同上，结构化 |
+| `smalltools/records/bt_2020_persignal.jsonl` | 仅 `--per-signal` 时产生，逐笔明细 |
 
 口径含义：
 - `det` = 经「持续失败硬拒 + 热点/资金流加权 + 精排」后的最终决策（**看这个判策略**）
@@ -237,4 +237,4 @@ python smalltools/_stop_order.py --json         # 只输出 JSON（给 exe/APK �
 
 
 ## 6. 2026-11-07 最近三个月回测拟合补充
-新增 smalltools/_recent3_fit.py 统一编排：_usecase_bt_accuracy.py --json-out、_param_stats.py 窗口统计、AutoQuant/_self_fit_pipeline.py 阶段拟合、台账止损/TopK 网格。命令：python smalltools/_recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。三个月只有 3 个 usecase 锚点，结论见 docs/量化统计与算法手册.md §48；候选门槛 applied_to_production=false，不能当作生产参数。
+新增 smalltools/_recent3_fit.py 统一编排：_usecase_bt_accuracy.py --json-out、_param_stats.py 窗口统计、AutoQuant/self_fit_pipeline.py 阶段拟合、台账止损/TopK 网格。命令：python smalltools/_recent3_fit.py --start 2026-08-07 --end 2026-11-07 --step 1 --iters 12 --workers 0。三个月只有 3 个 usecase 锚点，结论见 docs/量化统计与算法手册.md §48；候选门槛 applied_to_production=false，不能当作生产参数。

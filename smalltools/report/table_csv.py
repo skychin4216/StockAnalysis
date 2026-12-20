@@ -41,7 +41,10 @@ MARK = "分段"          # 段头标识（首列）
 DASH = "—"             # 空单元格占位（与渲染口径一致）
 MAX_PNG_BYTES = 2 * 1024 * 1024   # 企微 image 消息上限
 
-_FALLBACK_DPI = (110, 92, 76, 62)  # PNG 超限时逐档降 dpi 重渲染
+# 2026-12-08 用户反馈「微信里缩到看不清」：默认 110 → 140（配合宽表 ≤8 列分块），
+# 首档 140 仍超 2MB 才逐档降；TABLE_DPI 可覆盖。
+_FALLBACK_DPI = tuple(int(x) for x in (
+    os.environ.get("TABLE_DPI_CHAIN", "140,110,92,76,62").split(",")))
 
 
 def _cell(v):

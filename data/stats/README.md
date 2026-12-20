@@ -1,4 +1,4 @@
-# `smalltools/_stats` — _stats
+# `smalltools/stats_archive` — stats_archive
 
 
 

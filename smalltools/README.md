@@ -97,12 +97,12 @@
 
 | 目录 | 说明 |
 |---|---|
-| `_records/` | 运行期记录（推送/扫描/回测中间产物，可清） |
+| `records/` | 运行期记录（推送/扫描/回测中间产物，可清） |
 | `daemon/run/` | 守护 pid/meta/log/lock/deps、节奏与运维日志（可清） |
 | `data/` | 运行期快照与缓存 JSON |
 | `output/` `test_output/` | 导出报告、测试产物 |
 | `tasks/` | Windows 计划任务 ps1 |
-| `_records_2020/` `_records_bak_2008run/` `_records_bak_oldgrid/` `_ref/` | 历史备份（只追溯） |
+| `records_2020/` `_records_bak_2008run/` `_records_bak_oldgrid/` `_ref/` | 历史备份（只追溯） |
 
 临时脚本与测试输出统一放**仓库根** `tmp/`、`output/`（2026-12-03 起，不再放 smalltools 下）。
 
@@ -171,7 +171,7 @@ python -m pyflakes smalltools | grep "undefined name"     # 未定义名（应�
 python smalltools/publish_candidates.py --help            # 主入口可加载
 ```
 
-打包 exe 时同步：`AutoQuant/AutoQuant-GUI.spec` 与 `AutoQuant/build_exe.bat` 的
+打包 exe 时同步：`AutoQuant/AutoQuant-GUI.spec` 与 `AutoQuant/build.py`(FULL 参数) 的
 `hiddenimports` 必须是**包限定名**（如 `kline.kline_store`、`screen.quality_gate`）。
 
 ---

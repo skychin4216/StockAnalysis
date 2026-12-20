@@ -5,7 +5,7 @@ APK 不能联网抓东财 57203 条分红明细，但长线价值闸必须用**�
 （94 只手工池实测只能从 268 只候选里筛出 1 只，不够生产用）。
 所以由 PC 端算出每只票的判定要素，打包成一张小表下发：
 
-  data/_long_value_table.json
+  data/long_value_table.json
   {
     "asof": "2026-11-29",
     "minDivYield": 4.0, "minDivFinRatio": 1.0,
@@ -38,7 +38,7 @@ if HERE not in sys.path:
 # 2026-12-02：smalltools 子目录重构后，裸名 import 需先注册一级子目录
 from util import bootstrap as _bs_path # noqa: E402
 _bs_path.ensure_path()
-OUT = os.path.join(ROOT, "data", "_long_value_table.json")
+OUT = os.path.join(ROOT, "data", "long_value_table.json")
 
 MIN_YIELD = 4.0
 MIN_RATIO = 1.0

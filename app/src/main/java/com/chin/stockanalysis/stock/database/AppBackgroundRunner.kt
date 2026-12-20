@@ -1078,6 +1078,18 @@ object AppBackgroundRunner {
                     val trimmed = updatedNotified.toList().takeLast(200).toSet()
                     prefs.edit().putStringSet("notified_rec_ids", trimmed).apply()
 
+                    // 2026-12-17：盘段守护发的做T通知，点开结果页（TradeResultActivity）
+                    // 读的是 TradeSignalCache（原来只有工作台手动「执行」才写）→
+                    // 后台通知点开必然空白。这里把本轮新推荐同步写进缓存。
+                    val cacheLines = newRecs.map { rec ->
+                        val nm = rec.stockName.ifBlank { rec.stockCode }
+                        "${nm}(${rec.stockCode}) ${rec.signalType} 价${"%.2f".format(rec.suggestedPrice)} → 目标${"%.2f".format(rec.targetPrice)} | ${rec.reason}"
+                    }
+                    try {
+                        com.chin.stockanalysis.strategy.trade.TradeSignalCache.save(
+                            context, "signal_ttrade", cacheLines)
+                    } catch (_: Exception) {}
+
                     val notifier = com.chin.stockanalysis.notification.TradeNotifier
                     for (rec in newRecs) {
                         val signalLabel = when (rec.signalType) {

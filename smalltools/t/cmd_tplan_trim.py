@@ -16,6 +16,11 @@ ROOT = TOOLS
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 from util import bootstrap as _bs_path # noqa: E402
+
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
 _bs_path.ensure_path()
 
 
@@ -24,7 +29,7 @@ def main():
     print("== 生成做T计划 ==")
     subprocess.run(
         [sys.executable, os.path.join(ROOT, "t/t_range.py"), "--batch", "--save"],
-        check=False,
+        creationflags=_NOWIN, check=False,
     )
     # ①-b 把今日做T计划区间推到 APK 持仓统一表（覆盖全部持仓，含微利票如兆易创新）
     try:
@@ -37,7 +42,7 @@ def main():
     print("== 评估加仓/减仓决策 ==")
     subprocess.run(
         [sys.executable, os.path.join(ROOT, "daemon", "holdings_flow_daemon.py"), "--trim"],
-        check=False,
+        creationflags=_NOWIN, check=False,
     )
 
 

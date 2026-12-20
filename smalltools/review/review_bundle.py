@@ -35,6 +35,11 @@ from datetime import datetime
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from util.prod_paths import bt_review_history_dir  # noqa: E402
+
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
 OUT_PATH = os.path.join(ROOT, "data", "stats", "review_latest.json")
 TOOL = os.path.join(HERE, "review/review_tools.py")
 DEFAULT_KEYS = ("pick", "signal", "holdings", "fedhike")
@@ -57,7 +62,7 @@ def run_one(cmd, days=None, timeout=600):
         args += ["--days", str(days)]
     t0 = time.time()
     try:
-        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True,
+        r = subprocess.run(args, creationflags=_NOWIN, cwd=ROOT, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=timeout)
         for line in (r.stdout or "").splitlines():
             if line.startswith("__JSON__"):
@@ -166,7 +171,7 @@ def _reason_of(p):
 
 def pick_detail_section(days=6):
     import datetime as _dt
-    led = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+    led = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
     pct = chr(37)
     header = ["日期", "选入时间", "名称", "代码", "周期", "入选价", "短5高均" + pct, "T+1超额" + pct, "来源", "入选理由"]
     rows = []

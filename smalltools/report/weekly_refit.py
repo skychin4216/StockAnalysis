@@ -9,12 +9,12 @@
 
 ## 为什么每周跑也很快（关键）
 
-`walk_forward.py` **天然增量**：`_records/selected_YYYY-MM.json` 已存在就跳过该窗口。
+`walk_forward.py` **天然增量**：`records/selected_YYYY-MM.json` 已存在就跳过该窗口。
 所以第一次全量（216 窗口，数小时）之后，每周只补**新增的 1 个窗口** → **几分钟**。
 
 ## 四步流水线
 
-    1. `walk_forward.py`（WF_START=2008-08-15，增量）→ _records/selected_*.json
+    1. `walk_forward.py`（WF_START=2008-08-15，增量）→ records/selected_*.json
     2. `export_params.py --fit-cache`            → assets/backtest_params.json
     3. `cloud_upload_params.py`                   → COS params_key（供 APK 参数回流下载）
     4. `push_channel` 简报                        → 微信群（成功/失败如实报告）
@@ -41,6 +41,11 @@ HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import time
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
+
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
@@ -48,7 +53,7 @@ TASK_NAME = "StockAnalysis_WeeklyRefit"
 WF_START = "2008-08-15"      # 与 2026-09-19 那次全量回溯保持同一窗口起点
 PY = sys.executable
 CATCHUP_MAX_AGE_DAYS = 7     # 登录补跑阈值：距上次拟合超过该天数则立即补跑
-LAST_REFIT_MARKER = os.path.join(ROOT, "data", "_records", "_last_refit.json")
+LAST_REFIT_MARKER = os.path.join(ROOT, "data", "records", "last_refit.json")
 
 
 def _run(tag, args, env_extra=None, timeout=7200):
@@ -57,7 +62,7 @@ def _run(tag, args, env_extra=None, timeout=7200):
     print("\n=== [%s] %s ===" % (tag, " ".join(args)))
     t0 = time.time()
     try:
-        r = subprocess.run(args, cwd=HERE, env=env, capture_output=True,
+        r = subprocess.run(args, creationflags=_NOWIN, cwd=HERE, env=env, capture_output=True,
                            timeout=timeout, text=True, encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired:
         print("  ⏱ 超时（%ds）" % timeout)
@@ -201,7 +206,7 @@ def main():
         rc = 0
         for cmd in cmds:
             print("执行:", " ".join(cmd))
-            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            r = subprocess.run(cmd, creationflags=_NOWIN, capture_output=True, text=True, encoding="utf-8", errors="replace")
             print(r.stdout or "", r.stderr or "")
             rc = rc or r.returncode
         if action == "install" and rc == 0:

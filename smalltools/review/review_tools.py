@@ -12,7 +12,7 @@
     python review_tools.py fedhike [--push]            # 美联储加息影响表
     python review_tools.py ambush [--universe etf]     # 埋伏扫描：ETF全景(默认)/热门板块
 
-数据：picks = _records/_pick_ledger.jsonl；行情 = data/kline_store.json +
+数据：picks = records/pick_ledger.jsonl；行情 = data/kline_store.json +
 新浪日K兜底合并（_Bars 新鲜度检查）；PE静/PB/换手/量比 = _sector_quote（腾讯）；
 营收/净利/ROE = 东财 em_perf_map（当日缓存）；主力成本 = _chip_dist 移动筹码。
 表格 PNG 落 data/review_tables/（涨红 #C62828 / 跌绿 #1B7A3D）。
@@ -32,8 +32,8 @@ import requests
 
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
-LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
-HOLDINGS = os.path.join(DATA, "_holdings.json")
+LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "pick_ledger.jsonl")
+HOLDINGS = os.path.join(DATA, "holdings.json")
 
 sys.path.insert(0, HERE)
 from util.prod_paths import review_dir  # noqa: E402
@@ -43,6 +43,7 @@ if ROOT not in sys.path:
 from util import bootstrap as _bs_path 
 _bs_path.ensure_path()
 from report.table_img import render_table  # noqa: E402
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 try:
     from core.trading.instrument import to_secid as _to_secid  # noqa: E402
 except ImportError:  # noqa: BLE001
@@ -50,6 +51,43 @@ except ImportError:  # noqa: BLE001
 
 _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 UP_RED, DN_GREEN = "#C62828", "#1B7A3D"
+
+
+# ─────────────────────────── 周期归一（2026-12-12） ───────────────────────────
+
+def period_label(raw):
+    """各种周期写法 → 统一中文（短线/中线/长线/基金）。
+
+    PC 各表的「周期」列来源不统一：
+      · 选股台账 picks[].period  → 已是中文「短线/中线/长线」
+      · APK 台账 order_type      → 英文「ShortTermQuant/MidTermQuant/LongTermQuant」
+      · PC 推送主表「周期」列      → 英文「short/mid/long」
+    双端（APK `PickSignalReview.periodOf`）用同一套规则，保证导出/截图口径一致。
+    """
+    s = str(raw or "").strip()
+    if not s:
+        return "—"
+    exact = {
+        "短线": "短线", "中线": "中线", "长线": "长线", "基金": "基金",
+        "short": "短线", "mid": "中线", "long": "长线", "fund": "基金",
+        "shortterm": "短线", "midterm": "中线", "long_term": "长线",
+        "etf_five_condition": "基金",
+        "ShortTermQuant": "短线", "MidTermQuant": "中线",
+        "LongTermQuant": "长线", "FundQuant": "基金",
+        "UltraShortQuant": "短线",
+    }
+    if s in exact:
+        return exact[s]
+    low = s.lower()
+    if "short" in low:
+        return "短线"
+    if "mid" in low:
+        return "中线"
+    if "long" in low:
+        return "长线"
+    if "fund" in low or "etf" in low:
+        return "基金"
+    return s
 
 
 # ─────────────────────────── 行情/基本面取数 ───────────────────────────
@@ -455,7 +493,7 @@ def _pct_color(val):
 def cmd_pick(days=6, push=False):
     """近 N 日选股复盘：每日 T+1/T+3 胜率/均收益/超额 vs 上证 + 高PE/亏损占比。"""
     if not os.path.isfile(LEDGER):
-        return {"ok": False, "error": "无推送台账 _pick_ledger.jsonl"}
+        return {"ok": False, "error": "无推送台账 pick_ledger.jsonl"}
     recs = []
     with open(LEDGER, encoding="utf-8") as f:
         for line in f:
@@ -485,7 +523,10 @@ def cmd_pick(days=6, push=False):
     #  · 所有周期（含基金）：5 日内最高价从未高于买入价 → 判「选股失败」
     header = ["日期", "只数", "短5高胜%", "短5高均%", "短￥/手",
               "T+1胜%", "T+1均%", "T+1超额%", "T+3胜%", "T+3均%", "T+3超额%",
-              "至今均%", "5日未保本%", "高PE/亏损%", "最差票"]
+              "至今均%", "5日未保本%", "高PE/亏损%", "最差票",
+              # 2026-12-12 用户口径：历史选股表要能看到**股票名称**与**周期**
+              # （原表只有「最差票」一个名字，导出/截图后完全看不出选了什么）。
+              "周期分布", "选股名称"]
     rows = []
     all_short, all_short_amt, all_fail = [], [], [0, 0]
     for d in days_list:
@@ -505,7 +546,7 @@ def cmd_pick(days=6, push=False):
             if rn is not None:
                 to_now.append(rn)
                 if rn < worst[1]:
-                    worst = (p.get("name") or sid, rn)
+                    worst = (resolve_name(sid, fallback=p.get("name")), rn)
             # ── 5 日窗口：最高点（短线口径） + 保本判定（全周期判失败）──
             snaps = bars.snaps(sid)
             ds = [s.get("date") for s in snaps]
@@ -540,6 +581,17 @@ def cmd_pick(days=6, push=False):
         all_short_amt += sam
         all_fail[0] += n_fail
         all_fail[1] += n_base
+        # 2026-12-12：补「周期分布」与「选股名称」两列
+        # （原表只有「最差票」一个名字，导出/截图后看不出当日到底选了什么票）。
+        per_cnt = {}
+        for _p in picks.values():
+            _k = period_label(_p.get("period"))
+            per_cnt[_k] = per_cnt.get(_k, 0) + 1
+        per_txt = "/".join("%s%d" % (k, v) for k, v in
+                           sorted(per_cnt.items(), key=lambda kv: kv[0]))
+        name_txt = "、".join("%s(%s)" % (resolve_name(p.get("secid"), fallback=p.get("name")),
+                                       period_label(p.get("period")))
+                             for p in picks.values())
         rows.append([
             d[5:], len(picks),
             _fmt(_win(shr), 0), _fmt(_avg(shr)),
@@ -550,16 +602,24 @@ def cmd_pick(days=6, push=False):
             ("%.0f%%" % (n_fail / n_base * 100)) if n_base else "—",
             "%.0f%%" % (hi_pe / len(picks) * 100) if picks else "—",
             "%s %.1f%%" % worst if worst[1] < 0 else worst[0],
+            per_txt, name_txt,
         ])
     all_t1 = [x for d in days_list for x in _day_list(bars, by_day[d], d, 1)]
     all_t3 = [x for d in days_list for x in _day_list(bars, by_day[d], d, 3)]
+    # 合计行的「周期分布」= 跨日聚合（各周期入选总次数），「选股名称」留空（跨日重复多）。
+    agg_per = {}
+    for d in days_list:
+        for p in by_day[d]:
+            k = period_label(p.get("period"))
+            agg_per[k] = agg_per.get(k, 0) + 1
+    agg_per_txt = "/".join("%s%d" % (k, v) for k, v in sorted(agg_per.items()))
     rows.append(["合计%d日" % len(days_list), "",
                  _fmt(_win(all_short), 0), _fmt(_avg(all_short)),
                  ("%+.0f" % _avg(all_short_amt)) if all_short_amt else "—",
                  _fmt(_win(all_t1), 0), _fmt(_avg(all_t1)), "",
                  _fmt(_win(all_t3), 0), _fmt(_avg(all_t3)), "",
                  "", ("%.0f%%" % (all_fail[0] / all_fail[1] * 100)) if all_fail[1] else "—",
-                 "", ""])
+                 "", "", agg_per_txt, ""])
     note = ("口径（2026-10-30 改）：短线=入选后 5 个交易日内**最高价** vs 入选价的收益，"
             "「短￥/手」=(最高价−入选价)×股数（台账无股数按 1 手=100 股）；"
             "中线/长线仍为 T+n 收盘口径；「5日未保本%」=入选后 5 日内最高价从未超过入选价×1.001 的占比"
@@ -654,10 +714,10 @@ def cmd_signal(days=5, push=False, xlsx=False):
         # 2026-09-19 用户需求：1~5日记录「当日最低~最高价区间」，末列保留至今涨跌
         rngs = [bars.range_fwd(sid, d, n) for n in (1, 2, 3, 4, 5)]
         rt_now = bars.ret_fwd(sid, d, 999)
-        row = [p.get("name") or sid, sid[2:], _f2(_main_cost(snaps)),
+        row = [resolve_name(sid, fallback=p.get("name")), sid[2:], _f2(_main_cost(snaps)),
                _f1(fu.get("pe_static")), _f2(fu.get("pb")),
                _pct(fu.get("ystz")), _pct(fu.get("sjltz")), _f1(fu.get("roe")),
-               _f2(fu.get("peg")), _pct1(dd), str(p.get("period") or "—"),
+               _f2(fu.get("peg")), _pct1(dd), period_label(p.get("period")),
                d[5:], str(p.get("_time") or "—"), _f2(base)]
         row += [("%s~%s" % (_f2(r[0]), _f2(r[1]))) if r else "·" for r in rngs]
         row.append(_pct1(rt_now))
@@ -697,12 +757,12 @@ def cmd_signal(days=5, push=False, xlsx=False):
 def cmd_holdings(push=False):
     """实仓：统一表基本面8列 + 主力成本 + 距60高 + 浮盈 + 风险级（A2 杀估值口径）。"""
     if not os.path.isfile(HOLDINGS):
-        return {"ok": False, "error": "无 data/_holdings.json"}
+        return {"ok": False, "error": "无 data/holdings.json"}
     with open(HOLDINGS, encoding="utf-8") as f:
         hs = json.load(f)
     _LP = {}
     try:
-        with open(os.path.join(HERE, "..", "data", "selection_records", "engine_live", "_pick_ledger.jsonl"), encoding="utf-8") as _lf:
+        with open(os.path.join(HERE, "..", "data", "selection_records", "engine_live", "pick_ledger.jsonl"), encoding="utf-8") as _lf:
             for _line in _lf:
                 _line = _line.strip()
                 if not _line: continue
@@ -737,7 +797,7 @@ def cmd_holdings(push=False):
         if lvl == "高风险":
             n_hi += 1
             why += " · A2杀估值窗口(T+10~60)优先处理"
-        _per = h.get("period") or h.get("period_type") or _LP.get(c[2:]) or "—"
+        _per = period_label(h.get("period") or h.get("period_type") or _LP.get(c[2:]))
         if HA is not None:
             _ok, _gw, _age = HA.unwind_eligible(h, pnl)
             why += (" ｜ 🆕 " + _gw) if not _ok else (

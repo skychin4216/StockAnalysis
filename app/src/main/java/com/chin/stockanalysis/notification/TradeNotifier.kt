@@ -118,7 +118,9 @@ object TradeNotifier {
 
     fun isAutoExecuteEnabled(ctx: Context): Boolean =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_AUTO_EXECUTE, false)
+            // 2026-12-20：APK 账户=本机模拟盘（executeTTrade 只落 t_trade_records，不接券商），
+            // 用户口径「模拟账户默认打开」→ 默认 true；用户可在设置页关闭。
+            .getBoolean(KEY_AUTO_EXECUTE, true)
 
     fun setAutoExecuteEnabled(ctx: Context, enabled: Boolean) =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

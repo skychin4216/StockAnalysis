@@ -36,7 +36,7 @@ import pandas as pd
 from kline import kline_store as _kline_store 
 
 HIST = _kline_store.store_path()
-POOL = os.path.join(os.path.dirname(HERE), "data", "picks", "_cybc_pool.json")
+POOL = os.path.join(os.path.dirname(HERE), "data", "picks", "cybc_pool.json")
 FEE_RT = 0.0011                    # 单边万11（含滑点近似）
 HOT_TOP_PCT = 0.30                 # 主线行业 = 动量榜前 30%
 LEADER_TOPN = 5                    # 板内市值前 5 = 龙头（注意：池本身已是

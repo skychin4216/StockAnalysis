@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter
 /**
  * ## 盘段节奏状态机（APK 端）
  *
- * 一比一移植 PC `smalltools/_publish_candidates.py` 的 `_daemon_rhythm.json` 规范：
+ * 一比一移植 PC `smalltools/_publish_candidates.py` 的 `daemon_rhythm.json` 规范：
  *  1. 状态落 SharedPreferences，按 `date` 跨日自动重置（PC `:4630-4657`）；
  *  2. 段首必跑、唤醒后 `now - last >= interval - 30s` **补跑错过轮**（PC `:6383-6392`）；
  *  3. **无论成功失败都标记轮时刻**（PC `:5770-5791`）—— 否则异常会导致每轮重跑；

@@ -26,6 +26,7 @@ import json
 import os
 import pickle
 import sys
+import time
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
@@ -254,7 +255,9 @@ def _return(data: dict, raw: bool) -> dict:
     key = id(data)
     if _CLEAN_MEMO.get("key") == key:
         return _CLEAN_MEMO["data"]
-    from kline import kline_clean as KC
+    KC = _kc()
+    up = getattr(KC, "EXTREME_UP", EXTREME_UP) if KC else EXTREME_UP
+    dn = getattr(KC, "EXTREME_DOWN", EXTREME_DOWN) if KC else EXTREME_DOWN
     # 第一遍：体检（找极端跳变/负收盘的票）
     dirty_codes = []
     for code, item in (data or {}).items():
@@ -275,7 +278,7 @@ def _return(data: dict, raw: bool) -> dict:
                 break
             if prev and prev > 0:
                 r = c / prev
-                if r > KC.EXTREME_UP or r < KC.EXTREME_DOWN:
+                if r > up or r < dn:
                     hit = True
                     break
             if c > 0:
@@ -292,7 +295,7 @@ def _return(data: dict, raw: bool) -> dict:
     for code in dirty_codes:
         item = data[code]
         snaps = item.get("snaps") or []
-        clean = KC.clean_snaps(sanitize_snaps(snaps))
+        clean = _clean_snaps(sanitize_snaps(snaps))
         if clean is not snaps:
             cp = dict(item)
             cp["snaps"] = clean
@@ -300,6 +303,535 @@ def _return(data: dict, raw: bool) -> dict:
     _CLEAN_MEMO["key"] = key
     _CLEAN_MEMO["data"] = out
     return out
+
+
+SHARD_DIR_NAME = "kline_shards"
+SHARD_META_NAME = "meta.json"      # 2026-12-13 命名铁律：不再以 _ 开头
+SHARD_BARS = 350          # 每票保留的尾部根数（覆盖 250 日线 + 60 周线 + 120 筹码窗）
+
+
+def _src_sig(path: str) -> str:
+    """源文件内容指纹（size + 首尾各 64KB 的 sha1）。
+
+    ⚠ 不能用 mtime 判新鲜度：冻结 exe 会把 store 复制到 exe 旁（mtime 变），
+    但**内容相同** → 分片仍然有效。用内容指纹才能让「仓库建的分片」在 exe 里直接复用。
+    """
+    import hashlib
+    try:
+        size = os.path.getsize(path)
+        h = hashlib.sha1(("%d" % size).encode())
+        with open(path, "rb") as f:
+            h.update(f.read(65536))
+            if size > 131072:
+                f.seek(-65536, os.SEEK_END)
+                h.update(f.read(65536))
+        return h.hexdigest()
+    except OSError:
+        return ""
+
+
+def shard_dir(src: str = None) -> str:
+    """分片目录：与**源 store 文件同级**的 kline_shards/。
+
+    离线档 → data/kline_shards/；QMT 档 → data/qmt_bridge/kline_shards/；
+    冻结 exe → exe旁 data/kline_shards/（与 exe 自带的 store 副本同源）。
+    """
+    base = os.path.dirname(os.path.abspath(src or store_path()))
+    return os.path.join(base, SHARD_DIR_NAME)
+
+
+def shard_meta_path(src: str = None) -> str:
+    return os.path.join(shard_dir(src), SHARD_META_NAME)
+
+
+def _shard_file(code: str, src: str = None) -> str:
+    return os.path.join(shard_dir(src), "%s.pkl" % code)
+
+
+def _write_shard_meta(src: str, meta: dict) -> None:
+    """原子写分片元数据（2026-12-12）。
+
+    ⚠ 保鲜线程在后台 `refresh_shards()` 重写 `_meta.json`，UI 线程可能同时在
+    `load_store_for()` 读它。原来直接 `open(path,'w')` 会先把文件截断成 0 字节，
+    UI 恰好此时读 → `json.load` 拿到半截 → 解析失败 → 该轮取数返回空（持仓页闪空）。
+    改成写 .tmp + os.replace（与单票 pkl 同口径），读者永远看到完整旧版或完整新版。
+    """
+    path = shard_meta_path(src)
+    tmp = path + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _write_shard(code: str, item: dict, bars: int, src: str = None) -> int:
+    """写单票分片，返回写入的根数。
+
+    ⚠ 不做 close>0 过滤 —— 必须与 `load_store()` 的原始 snaps 完全一致，
+    否则脏票清洗口径与全量路径分叉（sanitize 只压跳变、不删行）。
+    """
+    snaps = item.get("snaps") or []
+    if not snaps:
+        return 0
+    tail = snaps[-int(bars):]
+    blob = {"name": item.get("name") or "", "industry": item.get("industry") or "",
+            "src": item.get("src") or "", "snaps": tail}
+    d = shard_dir(src)
+    try:
+        os.makedirs(d, exist_ok=True)
+        f = _shard_file(code, src)
+        tmp = f + ".tmp"
+        with open(tmp, "wb") as fh:
+            pickle.dump(blob, fh, protocol=4)
+        os.replace(tmp, f)
+        return len(tail)
+    except Exception:
+        return 0
+
+
+def _load_raw_store(src: str) -> dict:
+    """读指定源文件的原始 store（不做清洗）。"""
+    if src == store_path():
+        return load_store(raw=True)
+    with open(src, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data, dict) and "bars" in data and isinstance(data["bars"], dict):
+        data = _adapt_qmt_bars(data)
+    return data
+
+
+def build_shards(store: dict = None, bars: int = SHARD_BARS, src: str = None,
+                 log=print) -> dict:
+    """从全量 store 生成按票分片（每票一个 pkl）+ _meta.json。
+
+    2026-12-12：合并持仓页/做T页原本要 `load_store()` 解析 400MB JSON
+    （8.6s + 峰值 +1.5GB），但实际只需要 5~20 只票 → 改为按票分片，
+    打开页面只读需要的几个文件（毫秒级 + 几 MB）。
+
+    返回 {"codes": n, "bytes": mb, "bars": bars, "path": dir}
+    """
+    src = src or store_path()
+    data = store if store is not None else _load_raw_store(src)
+    d = shard_dir(src)
+    os.makedirs(d, exist_ok=True)
+    codes = {}
+    total = 0
+    for code, item in (data or {}).items():
+        if not isinstance(item, dict):
+            continue
+        n = _write_shard(code, item, bars, src)
+        if n:
+            snaps = item.get("snaps") or []
+            codes[code] = {"n": n, "last": str((snaps[-1] or {}).get("date") or "")}
+            total += 1
+    meta = {"bars": int(bars), "codes": codes,
+            "built_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    meta["src"] = src
+    meta["src_sig"] = _src_sig(src)
+    _write_shard_meta(src, meta)
+    size = sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d)
+               if f.endswith(".pkl"))
+    if log:
+        log("分片缓存：%d 只 × ≤%d 根 → %s（%.1fMB）"
+            % (total, int(bars), d, size / 1048576.0))
+    return {"codes": total, "bytes": size, "bars": int(bars), "path": d}
+
+
+def refresh_shards(store: dict, bars: int = SHARD_BARS, src: str = None,
+                   log=print) -> dict:
+    """增量刷新分片（源 store 每日增量更新后调用）。
+
+    只重写「末根日期变化 / 新增 / 缺分片」的票 —— 每日常规只有几十只变化，
+    避免每天全量重建（13.6s 解析 + 全量写盘）。
+    """
+    src = src or store_path()
+    meta = {}
+    try:
+        _mp = shard_meta_path(src)
+        if not os.path.isfile(_mp):
+            _old = os.path.join(os.path.dirname(_mp), "_meta.json")
+            if os.path.isfile(_old):
+                _mp = _old
+        with open(_mp, encoding="utf-8") as f:
+            meta = json.load(f) or {}
+    except Exception:
+        meta = {}
+    old = meta.get("codes") or {}
+    codes = {}
+    changed = 0
+    for code, item in (store or {}).items():
+        if not isinstance(item, dict):
+            continue
+        snaps = item.get("snaps") or []
+        last = str((snaps[-1] or {}).get("date") or "") if snaps else ""
+        prev = (old.get(code) or {})
+        need = (not prev) or prev.get("last") != last or prev.get("n", 0) > len(snaps)
+        if need:
+            n = _write_shard(code, item, bars, src)
+            if not n:
+                continue
+            changed += 1
+        else:
+            n = prev.get("n") or 0
+        codes[code] = {"n": n, "last": last}
+    # 清理已不在 store 的票
+    removed = 0
+    for code in list(old.keys()):
+        if code not in codes:
+            try:
+                os.remove(_shard_file(code, src))
+                removed += 1
+            except OSError:
+                pass
+    meta.update({"bars": int(bars), "codes": codes,
+                 "built_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    meta["src"] = src
+    meta["src_sig"] = _src_sig(src)
+    _write_shard_meta(src, meta)
+    if log:
+        log("分片增量刷新：改写 %d 只 / 清 %d 只 / 共 %d 只"
+            % (changed, removed, len(codes)))
+    return {"changed": changed, "removed": removed, "codes": len(codes)}
+
+
+def _normalize_code(code: str) -> str:
+    c = str(code or "").strip().lower()
+    if c[:2] in ("sh", "sz", "bj") and len(c) >= 8:
+        return c[:2] + c[-6:]
+    digits = "".join(ch for ch in c if ch.isdigit())
+    if len(digits) < 6:
+        return c
+    return _correct_key(digits[-6:]) or ("sh" + digits[-6:])
+
+
+def load_store_for(codes, bars: int = None, src: str = None,
+                   allow_full: bool = False) -> dict:
+    """按票取 K 线（分片缓存优先）。
+
+    返回 {secid: {"name","industry","src","snaps":[...]}}，与 `load_store()` 同构
+    （snaps 仍按 `load_store` 的清洗口径处理，见 `_clean_one`）。
+
+    · 分片命中 → 毫秒级、几 MB 内存（合并持仓/做T页只取 5~20 只）
+    · 分片缺失或与源文件不同步 → **默认不���退全量**（`allow_full=False`）：
+      只返回分片里能给的票，缺的票直接没有。调用方（持仓/做T页）只关心
+      自己那几只票 + 指数，缺票应显示"—"而不是把 400MB 全库拖进内存。
+
+    ⚠ 2026-12-12 血泪：exe 启动卡 30 秒 + RSS 1.1GB 的真凶就是这里。
+    当时 exe 旁 `data/kline_shards/` 目录**不存在**（打包没同步过去），
+    → `open(shard_meta_path(src))` 抛 FileNotFoundError
+    → 被 `except Exception: pass` 静默吞掉
+    → 回退 `load_store()` 解析 413MB JSON（26~39s + 峰值 +1.5~2GB）。
+    现在：**分片不可用就返回空/部分，绝不自动付全量代价**。
+    真需要全量的调用方显式传 `allow_full=True`。
+    """
+    want = []
+    for c in (codes or []):
+        n = _normalize_code(c)
+        if n and n not in want:
+            want.append(n)
+    if not want:
+        return {}
+    src = src or store_path()
+    # 1) 走分片
+    fresh = False
+    meta = {}
+    try:
+        _mp = shard_meta_path(src)
+        if not os.path.isfile(_mp):
+            _old = os.path.join(os.path.dirname(_mp), "_meta.json")
+            if os.path.isfile(_old):
+                _mp = _old
+        with open(_mp, encoding="utf-8") as f:
+            meta = json.load(f) or {}
+        fresh = (str(meta.get("src_sig") or "") == _src_sig(src))
+    except Exception as _e:  # noqa: BLE001
+        # ⚠ 2026-12-12：原来这里是 `except Exception: pass` —— 静默吞异常后
+        # 直接回退全量 load_store()（413MB JSON → 26~39s + 2GB 峰值）。
+        # 实测 exe 启动就是这样卡住 30 秒（栈：
+        #   trade_params.load_store_slim → load_store_for → load_store → _read_cache）。
+        # 现在把异常打出来，便于定位；并且**不再自动回退全量**。
+        _shard_log("异常", want, {}, src)
+        try:
+            import traceback as _tb
+            print("[kline] 分片读取异常(%s): %s\n%s"
+                  % (src, _e, "".join(_tb.format_exc()[-1500:])))
+        except Exception:
+            pass
+        meta = {}
+    # 2) 读分片。指纹不匹配（保鲜线程改写了源 store）时**仍然用分片**：
+    #    分片最多差一天的数据，但省掉的是 413MB 全量解析（26~39s + 2GB）。
+    #    对「持仓做T/解套」这种看最近 350 根的用途，过期一天完全可接受。
+    avail = (meta.get("codes") or {}) if meta else {}
+    out = {}
+    for code in want:
+        if code not in avail:
+            continue
+        try:
+            with open(_shard_file(code, src), "rb") as fh:
+                blob = pickle.load(fh)
+        except Exception:
+            continue
+        item = {"name": blob.get("name") or "", "industry": blob.get("industry") or "",
+                "src": blob.get("src") or "", "snaps": blob.get("snaps") or []}
+        if bars:
+            item["snaps"] = item["snaps"][-int(bars):]
+        out[code] = item
+    if out or not want:
+        # ⚠ 分片里没有该票 = 该票确实不在库里（不是「缓存没建」）→ 直接返回，
+        #    绝不能回退全量（那会把 8.6s 又付一遍，等于分片白做）。
+        _shard_log("命中" if fresh else "命中(指纹过期·用旧分片)", want, out, src)
+        return {k: _clean_one(v) for k, v in out.items()}
+    # 3) 分片目录/元数据都没有 → 默认**不回退全量**（见 docstring）。
+    #    allow_full=True 仅供明确需要「这些票必须全都有」的调用方使用。
+    if not allow_full:
+        _shard_log("无分片(不回退全量)", want, {}, src)
+        return {}
+    full = load_store() if src == store_path() else _load_raw_store(src)
+    out = {}
+    for code in want:
+        item = full.get(code)
+        if item is None:
+            tail = code[-6:]
+            for k, v in full.items():
+                if str(k)[-6:] == tail:
+                    item = v
+                    code = k
+                    break
+        if not isinstance(item, dict):
+            continue
+        cp = dict(item)
+        sn = list(item.get("snaps") or [])
+        if bars:
+            sn = sn[-int(bars):]
+        cp["snaps"] = sn
+        out[code] = cp
+    _shard_log("回退全量", want, out, src)
+    return out
+
+
+def _shard_log(mode, want, out, src):
+    """分片取数的一行可观测日志（2026-12-12）。
+
+    目的：exe 里「合并持仓/做T页」到底走了分片还是退回全量 400MB 解析，
+    肉眼看不到（页面照样出表）。这行日志让「8.6s/+1.5GB」还是「0.06s/+2MB」
+    变成可核对的事实。同一 src 只打一次，避免刷屏。
+    """
+    try:
+        key = (mode, os.path.abspath(src))
+        if key in _SHARD_LOG_SEEN:
+            return
+        _SHARD_LOG_SEEN.add(key)
+        print("[kline] 分片%s：请求 %d 只 → 命中 %d 只（%s）"
+              % (mode, len(want), len(out), shard_dir(src)))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+_SHARD_LOG_SEEN = set()
+
+
+# 冻结 exe 里 `from kline import kline_clean` 会失败（2026-12-12 实测）：
+#   cannot import name 'kline_clean' from 'kline'
+#   (…\dist\AutoQuant-GUI\_internal\smalltools\kline\__init__.pyc)
+# 原因：PyInstaller 打包后 PYZ 里同时有 `kline.kline_clean`（顶层包路径）
+# 与 `smalltools.kline.*`（仓库路径）**两份**，运行时 `kline` 解析到了
+# `smalltools/kline/__init__.py` 那份，而它没有 kline_clean 子模块。
+# → 统一用 `_kc()` 解析：依次尝试多个候选名，全失败则**优雅降级**
+#   （跳过清洗，不影响取数），绝不让清洗模块的 import 问题炸掉整个取数链。
+_KC_CACHE = []          # [module_or_None]
+_KC_CANDIDATES = ("kline.kline_clean", "smalltools.kline.kline_clean",
+                  "kline_clean")
+
+
+# ── 本地内联的清洗实现（2026-12-12）────────────────────────────────────
+# 为什么不直接依赖 `kline_clean`：
+#   冻结 exe 里 PyInstaller 会把 `smalltools/kline/` 收成**第二份** `smalltools.kline`
+#   （`--collect-submodules smalltools` 所致），而顶层 `kline` 包的
+#   submodule_search_locations 会被设成 `<_MEIPASS>/smalltools/kline`
+#   → `from kline import kline_clean` 实际去找 `smalltools.kline.kline_clean`
+#   → PYZ 里没这个条目 → ImportError
+#   （2026-12-12 exe 实测报错原文：
+#     cannot import name 'kline_clean' from 'kline'
+#      (…\dist\AutoQuant-GUI\_internal\smalltools\kline\__init__.pyc)）
+# → 这里内联一份等价的最小实现（判据与 kline_clean.clean_snaps 完全一致），
+#   外部模块可用时仍优先用外部实现（保持与 PC 端单一事实源）。
+EXTREME_UP = 5.0        # close/prev > 5 倍 → 口径错位
+EXTREME_DOWN = 0.2      # close/prev < 0.2 倍 → 口径错位
+REGRESSION_LOOKAHEAD = 2  # 往后看几根判断"是否回归正常量级"
+
+
+def _local_clean_snaps(snaps):
+    """剔除**真脏点**（复权口径交错），保留正常前复权与真实除权台阶。
+
+    判据：某根 close 相对前收是极端倍数（>5x 或 <0.2x），且**往后 2 根内就回到
+    正常量级**（口径错位插了一根，不是真实台阶）→ 剔除该根。
+    与 `kline_clean.clean_snaps` 同式同参（内联版，规避冻结包 import 问题）。
+    """
+    if not snaps:
+        return snaps
+    n = len(snaps)
+    closes = []
+    for s in snaps:
+        try:
+            closes.append(float(s.get("close") or 0))
+        except (TypeError, ValueError):
+            closes.append(0.0)
+    dirty = set()
+    for i in range(1, n):
+        prev = closes[i - 1]
+        c = closes[i]
+        if prev <= 0 or c <= 0:
+            continue
+        r = c / prev
+        if not (r > EXTREME_UP or r < EXTREME_DOWN):
+            continue
+        for k in range(i + 1, min(n, i + 1 + REGRESSION_LOOKAHEAD)):
+            ck = closes[k]
+            if ck <= 0:
+                continue
+            if prev * 0.5 <= ck <= prev * 2.0:
+                dirty.add(i)
+                break
+    if not dirty:
+        return snaps
+    return [s for i, s in enumerate(snaps) if i not in dirty]
+
+
+def _kc():
+    """取 kline_clean 模块；取不到返回 None（调用方用内联实现兜底）。"""
+    if _KC_CACHE:
+        return _KC_CACHE[0]
+    mod = None
+    for name in _KC_CANDIDATES:
+        try:
+            if "." in name:
+                import importlib
+                mod = importlib.import_module(name)
+            else:
+                mod = __import__(name)
+            break
+        except Exception:
+            mod = None
+    _KC_CACHE.append(mod)
+    return mod
+
+
+def _clean_snaps(snaps):
+    """清洗入口：优先外部 kline_clean，不可用则用内联实现。"""
+    if not snaps:
+        return snaps
+    if os.environ.get("KLINE_CLEAN", "1").strip().lower() in ("0", "false", "off", "no"):
+        return snaps
+    KC = _kc()
+    if KC is not None:
+        try:
+            return KC.clean_snaps(snaps)
+        except Exception:
+            pass
+    return _local_clean_snaps(snaps)
+
+
+def _dirty_one(item: dict) -> bool:
+    """单票体检：是否有极端跳变/负收盘（与 `_return` 全池体检同判据）。"""
+    KC = _kc()
+    snaps = item.get("snaps") or []
+    if len(snaps) < 60:
+        return False
+    up = getattr(KC, "EXTREME_UP", EXTREME_UP) if KC else EXTREME_UP
+    dn = getattr(KC, "EXTREME_DOWN", EXTREME_DOWN) if KC else EXTREME_DOWN
+    prev = None
+    for s in snaps:
+        try:
+            c = float(s.get("close") or 0)
+        except (TypeError, ValueError):
+            c = 0.0
+        if c <= 0:
+            return True
+        if prev and prev > 0:
+            r = c / prev
+            if r > up or r < dn:
+                return True
+        if c > 0:
+            prev = c
+    return False
+
+
+def _clean_one(item: dict) -> dict:
+    """单票清洗（`load_store` 口径的缩小版）：脏票才 sanitize+clean。"""
+    if os.environ.get("KLINE_CLEAN", "1").strip().lower() in ("0", "false", "off", "no"):
+        return item
+    if not isinstance(item, dict) or not _dirty_one(item):
+        return item
+    snaps = item.get("snaps") or []
+    clean = _clean_snaps(sanitize_snaps(snaps))
+    if clean is snaps:
+        return item
+    cp = dict(item)
+    cp["snaps"] = clean
+    return cp
+
+
+BAD_KEY_SUFFIX = None
+
+
+def _correct_key(key):
+    """按 6 位码首字判交易所：6/5/9→sh，0/3→sz，4/8→bj。"""
+    k = str(key or "")
+    code = "".join(ch for ch in k if ch.isdigit())[-6:]
+    if len(code) != 6:
+        return ""
+    if code[0] in ("6", "5", "9"):
+        return "sh" + code
+    if code[0] in ("0", "3"):
+        return "sz" + code
+    if code[0] in ("4", "8"):
+        return "bj" + code
+    return ""
+
+
+def find_bad_keys(data):
+    """脏键 = 名称恰好等于键本身（说明从没拿到过中文名）且前缀与代码不符。
+
+    2026-12-08 实测 3 个：`sh300548`(应为 sz)、`sz510500`(应为 sh)、`sz603160`(应为 sh)，
+    都是正确键的重复拷贝 → 会在共振/选股扫描里冒出 `name="sz603160"` 这种「股票」。
+    """
+    bad = []
+    for k, e in (data or {}).items():
+        nm = str((e or {}).get("name") or "").strip()
+        if nm and nm.lower() != str(k).lower():
+            continue
+        right = _correct_key(k)
+        if right and right != k:
+            bad.append((k, right, right in data))
+    return bad
+
+
+def prune_bad_keys(dry=False):
+    """删除/纠正脏键：正确键已存在 → 删重复；不存在 → 改键保留数据。"""
+    data = load_store()
+    bad = find_bad_keys(data)
+    fixed = []
+    for k, right, exists in bad:
+        if exists:
+            data.pop(k, None)
+            fixed.append((k, "dropped(dup of %s)" % right))
+        else:
+            data[right] = data.pop(k)
+            fixed.append((k, "rekeyed->%s" % right))
+    if not dry and fixed:
+        save_store(data)
+        try:
+            os.remove(store_path() + ".pklcache")
+        except OSError:
+            pass
+    return {"n": len(fixed), "fixed": fixed, "keys": len(data)}
 
 
 def save_store(data: dict) -> None:
@@ -344,6 +876,11 @@ def save_store(data: dict) -> None:
         _STORE_MEMO["data"] = None
         _STORE_MEMO["mtime"] = 0.0
         _STORE_MEMO["size"] = -1
+    # 2026-12-12：同步刷新按票分片（exe 合并持仓/做T页的取数源）
+    try:
+        refresh_shards(data, src=path, log=None)
+    except Exception:
+        pass
 
 
 MAX_DAY_CHG = 0.21   # A 股单日最大 20%（创业/科创），>21% 必属复权/拼接脏点
@@ -491,6 +1028,26 @@ def sanitize_report(store: dict, max_chg: float = MAX_DAY_CHG) -> dict:
 
 
 if __name__ == "__main__":
+    import argparse
+    _ap = argparse.ArgumentParser(description="K线存储体检/修复")
+    _ap.add_argument("--prune-bad-keys", action="store_true", help="删除/纠正错误交易所前缀的脏键")
+    _ap.add_argument("--build-shards", action="store_true",
+                     help="重建按票分片缓存（data/kline_shards/）")
+    _ap.add_argument("--refresh-shards", action="store_true",
+                     help="增量刷新按票分片缓存（只改末根日期变化的票）")
+    _ap.add_argument("--shard-bars", type=int, default=SHARD_BARS, help="每票保留根数")
+    _ap.add_argument("--dry", action="store_true")
+    _a, _ = _ap.parse_known_args()
+    if _a.prune_bad_keys:
+        r = prune_bad_keys(dry=_a.dry)
+        print("脏键 %d 个 → %s；剩余 %d 只" % (r["n"], r["fixed"], r["keys"]))
+        raise SystemExit(0)
+    if _a.build_shards:
+        build_shards(bars=_a.shard_bars)
+        raise SystemExit(0)
+    if _a.refresh_shards:
+        refresh_shards(load_store(raw=True), bars=_a.shard_bars)
+        raise SystemExit(0)
     p = store_path()
     print("store_path:", p)
     print("exists:", os.path.isfile(p))

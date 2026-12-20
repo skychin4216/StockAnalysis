@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "smalltools"))
 if _SMALLTOOLS not in sys.path:
@@ -219,12 +220,16 @@ def _sig_fundamental(code):
 # ── 计算入口 ────────────────────────────────────────────────────────────
 def compute_indicators(raw_code):
     """返回 dict：name/code/as_of/close/error?/signals[]/summary。"""
-    from kline.kline_store import load_store
+    # 2026-12-13：本函数只查一只票，改为按票分片（原 load_store() 解析 400MB
+    # 全库 → 实测点开「技术扫描」内存 +707MB、卡 20 秒）。
+    from kline.kline_store import load_store_for
     bare = "".join(ch for ch in (raw_code or "") if ch.isdigit())[-6:]
     if not bare:
         return {"error": "请输入 6 位股票代码"}
     cands = [bare, "sh" + bare, "sz" + bare, "bj" + bare]
-    store = load_store()
+    # load_store_for 内部会归一化带前缀的码；这里把裸码与三种前缀都传进去，
+    # 让 whichever 前缀命中都返回（返回键为规范化后的 sh/sz/bj + 6 位）。
+    store = load_store_for(cands, bars=400)
     ent = None
     for k in cands:
         ent = store.get(k)
@@ -249,7 +254,7 @@ def compute_indicators(raw_code):
     nums = [s[1] for s in signals if s[1] is not None]
     summary = (sum(nums) / len(nums)) if nums else None
     return {
-        "name": ent.get("name") or "",
+        "name": resolve_name(bare, fallback=ent.get("name")),
         "code": bare,
         "as_of": snaps[-1].get("date", ""),
         "close": closes[-1],

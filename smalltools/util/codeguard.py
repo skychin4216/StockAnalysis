@@ -61,6 +61,11 @@ import threading
 import time
 from typing import Dict, List, Optional, Tuple
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = (getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000)
+          if os.name == "nt" else 0)   # 免依赖 import 顺序
+
 # 控制层/自检脚本：只被 `_daemon_ctl` 与人工调用，守护进程**从不 import**，
 # 改它们不需要重启守护。粗粒度告警必须排除，否则每次改控制脚本都会误报
 # 「代码陈旧」（2026-10-28 实测：改了 daemon_ctl.py 后 8 个守护全部报 stale）。
@@ -233,7 +238,7 @@ def maybe_restart(tag: str, log=print, enabled: bool = True) -> bool:
     try:
         import subprocess
         p = subprocess.Popen([sys.executable, "-u"] + list(sys.argv),
-                             cwd=HERE, env=dict(os.environ))
+                             creationflags=_NOWIN, cwd=HERE, env=dict(os.environ))
         # PID 变了 → 必须更新 pid 文件，否则 _daemon_ctl status 仍指向旧进程
         try:
             with open(os.path.join(HERE, "_daemon_%s.pid" % tag), "w",

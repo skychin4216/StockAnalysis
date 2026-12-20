@@ -26,7 +26,8 @@ BR = os.path.join(ROOT, 'data', 'qmt_bridge')
 HB_MAX_AGE = 60  # 秒
 
 
-def check():
+def check(deep=False):
+    """deep=True 才跑完整共振链路（会加载 395MB kline_store，实测约 30s）。"""
     ok_all = True
     print('=' * 60)
     print('QMT 模拟交易启动预检')
@@ -55,8 +56,13 @@ def check():
             if age <= HB_MAX_AGE:
                 print('  ✅ 心跳新鲜（%.0f 秒前，live=%s）' % (age, hb.get('live')))
             else:
-                print('  ❌ 心跳过期 %.1f 分钟 → **需在 QMT 里重新启动策略**' % (age / 60))
-                print('     操作：QMT → 策略编辑器 → 粘贴最新 stockanalysis_resonance_qmt.py → 运行')
+                print('  ❌ 心跳过期 %.1f 分钟（QMT 侧或 PC 侧未续期）' % (age / 60))
+                print('     ① 先看 QMT 导出文件是否新鲜（python smalltools/qmt/qmt_status.py --json 的 qmt_alive）；'
+                      '新鲜=QMT 在跑，只是 PC 没续期 → '
+                      '`python smalltools/daemon/qmt_heartbeat_daemon.py --once` 立即刷新，'
+                      '并 `daemon_ctl.py start qmt_heartbeat` 常驻根治。')
+                print('     ② 若 qmt_alive 也陈旧 → QMT 策略确实停了：exe「交易与运维 → QMT 强制选择 → '
+                      '复制 WBO 源码」→ QMT 编辑器 Ctrl+A 从第一列粘贴（首行顶格 # coding:utf-8）→ 运行。')
                 ok_all = False
         except Exception as e:
             print('  ❌ 心跳读取失败 %s' % e); ok_all = False
@@ -106,18 +112,31 @@ def check():
         except Exception as e:
             print('  ❌ orders.json 解析失败 %s' % e); ok_all = False
 
-    # 6 选股链路
+    # 6 选股链路（2026-12-09：默认读推送包秒回；--deep 才跑全量共振）
     print('\n[6] 选股链路（exe 侧）')
-    try:
-        from resonance import resonance_executor as RE 
-        store = RE.load_store()
-        cands = RE.candidates(store)
-        print('  ✅ 选股可用，当前候选 %d 只' % len(cands))
-        for c in cands[:3]:
-            print('     %s %s 质量%.0f 价%.2f' % (
-                c.get('code'), c.get('name', ''), c.get('quality', {}).get('score', 0), c.get('price', 0)))
-    except Exception as e:
-        print('  ❌ 选股异常 %s' % e); ok_all = False
+    if not deep:
+        p = os.path.join(ROOT, 'data', 'push_latest.json')
+        try:
+            d = json.load(io.open(p, encoding='utf-8'))
+            rows = ((d.get('items') or {}).get('picks') or {}).get('rows') or []
+            print('  ✅ 当前推送候选 %d 只（读 push_latest.json，生成 %s）'
+                  % (len(rows), d.get('generated_at') or '-'))
+            print('     需要验证完整共振链路请加 --deep（会加载全量 K 线，约 30 秒）')
+        except Exception as e:
+            print('  ❌ 推送包读取失败 %s' % e); ok_all = False
+    else:
+        try:
+            from kline.kline_store import load_store
+            from resonance import resonance_executor as RE
+            store = load_store()
+            cands = RE.candidates(store)
+            print('  ✅ 选股可用，当前候选 %d 只' % len(cands))
+            for c in cands[:3]:
+                print('     %s %s 质量%.0f 价%.2f' % (
+                    c.get('code'), c.get('name', ''),
+                    c.get('quality', {}).get('score', 0), c.get('price', 0)))
+        except Exception as e:
+            print('  ❌ 选股异常 %s' % e); ok_all = False
 
     print('\n' + '=' * 60)
     print('预检结论: %s' % ('✅ 全部通过，可以开模拟' if ok_all else '❌ 有阻塞项，按上述提示修复'))
@@ -126,4 +145,8 @@ def check():
 
 
 if __name__ == '__main__':
-    check()
+    import argparse
+    ap = argparse.ArgumentParser(description='QMT 模拟交易启动预检')
+    ap.add_argument('--deep', action='store_true',
+                    help='跑完整共振选股链路（加载全量 K 线，约 30 秒）；默认只读 push_latest')
+    check(deep=ap.parse_args().deep)

@@ -111,9 +111,6 @@ class ChatTabFragment : Fragment() {
     private var currentStreamingJob: Job? = null
     private var apiProvider: ApiProvider? = null
 
-    /** 分享内容待处理：AI 分析完成后询问是否保存到机构推荐 */
-    private var pendingInstitutionalSave = false
-    private var sharedExtractedText: String = ""
     private var aiSlot: AiProviderPool.Slot? = null
     private var tts: TextToSpeech? = null
     private var providerInitDone = false
@@ -226,6 +223,14 @@ class ChatTabFragment : Fragment() {
         // 🧠 记忆体：进入对话页即把本地记忆刷进缓存，供 StockAIPromptBuilder 拼进 system prompt
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             com.chin.stockanalysis.memory.MemoryBodyStore.refresh(requireContext())
+        }
+        // 2026-12-17：作为 AiChatHostDialog 弹窗内容时，带初始 prompt 自动发首问
+        // （详情页「向AI追问」/新闻详情/策略结果等外部入口都走这条）。
+        val initial = arguments?.getString(AiChatHostDialog.ARG_INITIAL_PROMPT).orEmpty()
+        if (initial.isNotBlank()) {
+            view?.postDelayed({
+                if (isAdded) sendMessageFromExternal(initial)
+            }, 400)
         }
     }
 
@@ -962,11 +967,11 @@ class ChatTabFragment : Fragment() {
                 val (sectors, codes) = preParsed ?: withContext(Dispatchers.IO) {
                     com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
                 }
-                // ① 深度量化闭环（零 LLM）
-                updateLoadingStatus(loadingIndex, "📈 完整闭环量化中...")
+                // ① 深度量化四周期选股（零 LLM）
+                updateLoadingStatus(loadingIndex, "📈 深度量化选股中...")
                 val deepText = withContext(Dispatchers.IO) {
                     com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
-                        ctx, userText, useClosedLoop = true, saveToAi = false
+                        ctx, userText, saveToAi = false
                     )
                 }
                 // ② 专家 LLM，以量化结论为上下文（真融合）
@@ -1181,7 +1186,7 @@ class ChatTabFragment : Fragment() {
             content = "",
             isUser = false,
             isStreaming = true,
-            loadingStatus = "📈 深度分析 · 完整闭环交易系统（豆包体系）"
+            loadingStatus = "📈 深度分析 · 四周期量化选股"
         )
         addMessage(loadingMsg)
         val loadingIndex = messages.size - 1
@@ -1190,7 +1195,7 @@ class ChatTabFragment : Fragment() {
                 val ctx = requireContext()
                 val text = withContext(Dispatchers.IO) {
                     com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
-                        ctx, userText, useClosedLoop = true, saveToAi = false
+                        ctx, userText, saveToAi = false
                     )
                 }
                 if (isAdded) requireActivity().runOnUiThread {
@@ -1441,63 +1446,6 @@ class ChatTabFragment : Fragment() {
      * 处理外部分享的内容（图片/PDF/文字）。
      * OCR 识别后发送到 AI 对话，分析完成后询问是否保存到机构推荐。
      */
-    fun handleSharedContent(sharedUri: android.net.Uri?, sharedText: String?) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            // 等待 UI 就绪
-            kotlinx.coroutines.delay(500)
-            if (!isAdded) return@launch
-
-            if (sharedUri != null) {
-                // 有 URI → 判断类型（图片 or PDF）
-                val mimeType = requireContext().contentResolver.getType(sharedUri) ?: ""
-                val path = sharedUri.path ?: ""
-                when {
-                    mimeType.startsWith("image/") || path.matches(Regex(""".*\.(jpg|jpeg|png|bmp|webp)$""", RegexOption.IGNORE_CASE)) -> {
-                        // 图片 → OCR
-                        val content = extractTextFromImage(sharedUri)
-                        if (content.text.isNotBlank() && content.text != "[图片: unknownxunknown]") {
-                            val ocrText = content.text
-                            sharedExtractedText = ocrText
-                            pendingInstitutionalSave = true
-                            sendMessage("[分享图片 OCR]\n$ocrText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-                        } else {
-                            sendMessage("[分享图片] 无法提取内容", skipStockContext = true)
-                        }
-                    }
-                    mimeType == "application/pdf" || path.endsWith(".pdf", ignoreCase = true) -> {
-                        // PDF → 提取文字
-                        val fileName = getFileNameFromUri(sharedUri) ?: "PDF"
-                        val extractedText = extractTextFromFile(sharedUri, fileName)
-                        if (extractedText.isNotBlank()) {
-                            sharedExtractedText = extractedText
-                            pendingInstitutionalSave = true
-                            sendMessage("[分享PDF: $fileName]\n$extractedText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-                        } else {
-                            sendMessage("[分享PDF] 无法提取内容", skipStockContext = true)
-                        }
-                    }
-                    else -> {
-                        // 其他文件 → 尝试提取
-                        val fileName = getFileNameFromUri(sharedUri) ?: "文件"
-                        val extractedText = extractTextFromFile(sharedUri, fileName)
-                        if (extractedText.isNotBlank()) {
-                            sharedExtractedText = extractedText
-                            pendingInstitutionalSave = true
-                            sendMessage("[分享文件: $fileName]\n$extractedText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-                        } else {
-                            sendMessage("[分享文件] 无法提取内容: $fileName", skipStockContext = true)
-                        }
-                    }
-                }
-            } else if (!sharedText.isNullOrEmpty()) {
-                // 纯文字分享
-                sharedExtractedText = sharedText
-                pendingInstitutionalSave = true
-                sendMessage("[分享文字]\n$sharedText\n\n请分析以上内容中的股票推荐信息。", skipStockContext = true)
-            }
-        }
-    }
-
     private fun showEditMessageDialog(position: Int) {
         if (position !in messages.indices || !messages[position].isUser) return
         val input = EditText(requireContext()).apply { setText(messages[position].content); setSelection(text?.length ?: 0) }
@@ -1653,126 +1601,6 @@ class ChatTabFragment : Fragment() {
         // 不再使用固定追问模板，让 AI 自然对话
         // 检查最后一条用户消息是否包含股票代码，如有则弹窗询问操作
         tryPromptStockAction()
-
-        // 如果是分享内容的 OCR 分析完成，询问是否保存到机构推荐
-        if (pendingInstitutionalSave && isAdded) {
-            pendingInstitutionalSave = false
-            promptSaveToInstitutional()
-        }
-    }
-
-    /** AI 分析完成后，询问用户是否将识别到的股票保存到机构推荐 */
-    private fun promptSaveToInstitutional() {
-        val text = sharedExtractedText
-        if (text.isBlank()) return
-
-        // 从文字中提取股票
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val entities = com.chin.stockanalysis.ai.StockEntityExtractor.extract(text, requireContext())
-                val stocks = if (entities.isNotEmpty()) {
-                    entities.map { e -> (e.name.ifEmpty { e.text }) to e.code }.distinctBy { it.second }
-                } else {
-                    // fallback: 按行解析
-                    val results = mutableListOf<Pair<String, String>>()
-                    for (line in text.lines()) {
-                        val codeMatch = Regex("""(\d{6})""").find(line)
-                        if (codeMatch != null) {
-                            val code = codeMatch.groupValues[1]
-                            val name = Regex("""[\u4e00-\u9fa5]{2,6}""").find(line)?.value ?: ""
-                            results.add(name to code)
-                        }
-                    }
-                    results.distinctBy { it.second }
-                }
-
-                if (stocks.isEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        if (!isAdded) return@withContext
-                        android.app.AlertDialog.Builder(requireContext())
-                            .setTitle("机构推荐")
-                            .setMessage("未识别到股票信息。是否仍要手动添加到机构推荐？")
-                            .setPositiveButton("去添加") { _, _ -> navigateToInstitutionalTab() }
-                            .setNegativeButton("不需要", null)
-                            .show()
-                    }
-                    return@launch
-                }
-
-                withContext(Dispatchers.Main) {
-                    if (!isAdded) return@withContext
-                    val msg = buildString {
-                        appendLine("识别到 ${stocks.size} 只股票：\n")
-                        for ((name, code) in stocks) {
-                            appendLine("  ${name.ifEmpty { "?" }} ($code)")
-                        }
-                        appendLine("\n是否保存到机构推荐？")
-                    }
-                    android.app.AlertDialog.Builder(requireContext())
-                        .setTitle("保存到机构推荐")
-                        .setMessage(msg)
-                        .setPositiveButton("保存") { _, _ ->
-                            saveStocksToInstitutional(stocks)
-                        }
-                        .setNegativeButton("不保存") { _, _ ->
-                            navigateToInstitutionalTab()
-                        }
-                        .setNeutralButton("保存并查看") { _, _ ->
-                            saveStocksToInstitutional(stocks, navigateAfter = true)
-                        }
-                        .show()
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("ChatTabFragment", "机构推荐保存失败", e)
-            }
-        }
-    }
-
-    /** 将股票保存到自选（source 字段记录来源，如「AI推荐」「分享导入」等） */
-    private fun saveStocksToInstitutional(stocks: List<Pair<String, String>>, navigateAfter: Boolean = false) {
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(requireContext())
-                val dao = db.userWatchlistDao()
-                val today = java.time.LocalDate.now().toString()
-                var savedCount = 0
-
-                for ((name, code) in stocks) {
-                    val existing = dao.getByCode(code)
-                    if (existing != null) {
-                        // 已存在 → 更新 source 和 notes
-                        dao.update(existing.copy(
-                            source = if (existing.source in listOf("manual", "midterm", "shortterm", "long_term")) existing.source else "AI推荐",
-                            notes = if (existing.notes.isEmpty()) "AI 分析确认" else existing.notes
-                        ))
-                    } else {
-                        dao.insert(com.chin.stockanalysis.stock.database.UserWatchlistEntity(
-                            stockCode = code,
-                            stockName = name,
-                            source = "AI推荐",
-                            addedDate = today,
-                            notes = "AI 分析确认"
-                        ))
-                    }
-                    savedCount++
-                }
-
-                withContext(Dispatchers.Main) {
-                    if (!isAdded) return@withContext
-                    Toast.makeText(requireContext(), "已保存 $savedCount 只到自选", Toast.LENGTH_SHORT).show()
-                    if (navigateAfter) navigateToInstitutionalTab()
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    if (isAdded) Toast.makeText(requireContext(), "保存失败: ${e.message?.take(30)}", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
-
-    /** 导航到精选股票 → 机构推荐 Tab */
-    private fun navigateToInstitutionalTab() {
-        (activity as? MainActivity)?.navigateToInstitutional()
     }
 
     /** 如果用户输入包含股票代码，分析完成后弹窗询问加入自选/买入 */

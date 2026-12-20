@@ -3,7 +3,7 @@
 
 对齐 APK「策略 → 📡 雷达」页（`AmbushFragment`，`buildTop5View()` 读 `filesDir/ambush_top5.json`）：
 把已经落盘的几路结果 —— **抄底 / ETF 持仓低位 / 高息 / ETF 低吸** —— 去重合并、统一打分、取前 5，
-输出 `data/picks/_ambush_top5.json`。PC GUI「📡 雷达」页读它展示；守护经 COS 下发到手机
+输出 `data/picks/ambush_top5.json`。PC GUI「📡 雷达」页读它展示；守护经 COS 下发到手机
 `filesDir/ambush_top5.json` 后，APK 雷达页自动显示（APK 只展示不自算，保证两端同口径）。
 
 ⚠ 本模块是**纯展示层排序**：不参与、也不改动任何选股链路（四相 / 三态 DAG 完全不受影响），
@@ -14,7 +14,7 @@
 
 用法:
     python smalltools/screen/ambush_rank.py              # 打印前 5
-    python smalltools/screen/ambush_rank.py --save       # 落盘 data/picks/_ambush_top5.json
+    python smalltools/screen/ambush_rank.py --save       # 落盘 data/picks/ambush_top5.json
     python smalltools/screen/ambush_rank.py --save --top 8
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ import time
 
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
-OUT = os.path.join(DATA, "picks", "_ambush_top5.json")
+OUT = os.path.join(DATA, "picks", "ambush_top5.json")
 
 
 def _read(name):
@@ -160,8 +160,8 @@ def collect():
             why += " RSI6=%.0f" % rsi6
         add(r.get("code"), r.get("name"), "抄底", why, bonus, r.get("price") or r.get("close"))
 
-    # ② ETF 持仓低位（_etf_holdings.json → stocks[code] = {name,pos60,n,sum_ratio}）
-    j = _read("_etf_holdings.json") or {}
+    # ② ETF 持仓低位（etf_holdings.json → stocks[code] = {name,pos60,n,sum_ratio}）
+    j = _read("etf_holdings.json") or {}
     for code, v in (j.get("stocks") or {}).items():
         pos60 = _f(v.get("pos60"))
         if pos60 > -25:
@@ -173,8 +173,8 @@ def collect():
             why += " %d只ETF共持" % n
         add(code, v.get("name"), "ETF持仓", why, bonus)
 
-    # ③ 高息（_dividend_watch.json，S/A 或入场区）
-    j = _read("_dividend_watch.json") or {}
+    # ③ 高息（dividend_watch.json，S/A 或入场区）
+    j = _read("dividend_watch.json") or {}
     for r in (j.get("rows") or []):
         g, st = str(r.get("grade") or ""), str(r.get("state") or "")
         if g not in ("S", "A") and "入场" not in st:
@@ -186,8 +186,8 @@ def collect():
             bonus += 5
         add(r.get("code"), r.get("name"), "高息", why, bonus, r.get("price"))
 
-    # ④ ETF 低吸（_etf_live_picks.json，缺失则跳过）
-    j = _read("_etf_live_picks.json") or {}
+    # ④ ETF 低吸（etf_live_picks.json，缺失则跳过）
+    j = _read("etf_live_picks.json") or {}
     for r in (j.get("signal_today") or []):
         add(r.get("code"), r.get("name"), "ETF低吸",
             "回撤60日%.1f%% RSI6=%.1f" % (_f(r.get("dd60")), _f(r.get("rsi6"))), 22.0,
@@ -256,7 +256,7 @@ def rank(top=10):
     prices, trends = _store_maps()
     rows = []
     for k, r in pool.items():
-        price = r["price"] or prices.get(k)
+        price = prices.get(k) or r["price"]  # 2026-12-09：K线最新收盘优先，旧源价只兜底
         t_bonus, t_label = trends.get(k, (0.0, ""))
         r["trend_bonus"] = t_bonus
         # 2026-12-04：REG 监管距离闸（v3.0）：REG2 禁止新开、REG1 只减不加
@@ -331,7 +331,7 @@ def _inputs_meta():
     排序每次都会重算，但输入若是几天前的文件，结果当然一样。把时间摊开给用户看。"""
     out = {}
     for n in ("dip_rebound_pick.json",
-              "_etf_holdings.json", "_dividend_watch.json", "_etf_live_picks.json"):
+              "etf_holdings.json", "dividend_watch.json", "etf_live_picks.json"):
         p = os.path.join(DATA, n)
         out[n] = (time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(p)))
                   if os.path.isfile(p) else "")
@@ -354,7 +354,7 @@ UPLOAD_KEY = "stockanalysis/quant/ambush_top5.json"
 # ── 雷达 TOP10 历史 + 入榜后走势（2026-11-09 用户需求 #2）──────────────
 # 统计页要「雷达 TOP10 5 个交易日内的走势」：每天收盘后记一条 TOP10 快照（同日覆盖），
 # 再对当前 TOP10 逐票给出 首次入榜日/入榜价/现价/入榜后 D+1~D+5 收盘。
-HIST = os.path.join(DATA, "_radar_top10_hist.jsonl")
+HIST = os.path.join(DATA, "radar_top10_hist.jsonl")
 
 
 
@@ -370,7 +370,6 @@ def radar_eff(horizons=(1, 2, 3, 5)):
     p = HIST
     if not os.path.isfile(p):
         return {}
-    store = K.load_store_sanitized()[0] if hasattr(K, 'load_store_sanitized') else K.load_store()
     recs = []
     with open(p, encoding='utf-8') as f:
         for ln in f:
@@ -381,6 +380,19 @@ def radar_eff(horizons=(1, 2, 3, 5)):
                 recs.append(json.loads(ln))
             except Exception:  # noqa: BLE001
                 continue
+    # 2026-12-13 性能修：原来为算这几十笔历史信号，无条件整库 `load_store()`
+    # （395MB，雷达页首次打开实测 14.7s）。改为只按 HIST 里出现过的代码分片读（约 0.2s）。
+    _codes = set()
+    for r in recs:
+        for it in (r.get('items') or []):
+            c = str(it.get('code') or '').strip()
+            if c:
+                _codes.add(c if len(c) > 6 else _bare(c))
+    try:
+        store = (K.load_store_for(sorted(_codes)) or {}) if hasattr(K, 'load_store_for') \
+            else (K.load_store_sanitized()[0] if hasattr(K, 'load_store_sanitized') else K.load_store())
+    except Exception:  # noqa: BLE001
+        store = {}
     out = {}
     for h in horizons:
         hi, cl = [], []
@@ -388,7 +400,8 @@ def radar_eff(horizons=(1, 2, 3, 5)):
             d0 = str(r.get('date') or '')[:10]
             for it in (r.get('items') or []):
                 code = it.get('code') or ''
-                sn = (store.get(code) or {}).get('snaps') or []
+                sn = ((store.get(code) or {}).get('snaps') or (store.get('sh' + _bare(code)) or {}).get('snaps')
+                      or (store.get('sz' + _bare(code)) or {}).get('snaps') or [])
                 idx = next((i for i, x in enumerate(sn) if str(x.get('date'))[:10] == d0), None)
                 if idx is None or idx + h >= len(sn):
                     continue
@@ -490,10 +503,21 @@ def track_stats(items=None):
             k = _bare(it.get("code"))
             if k and k not in first_seen:
                 first_seen[k] = (str(o.get("date") or ""), _f(it.get("price")) or None)
+    # 2026-12-19 性能修：只为当前 TOP10 这几只票补 D+1~D+5 走势，
+    # 原 `load_store()` 整库 395MB（exe 抄底页首次打开实测 +842MB、重开再涨 +400MB）。
+    # 与 radar_eff 同款按票分片读（毫秒级/几 MB）；分片缺失不回退全量，缺票按空 snaps 处理。
+    _codes = set()
+    for r in items:
+        c = str(r.get("code") or "").strip()
+        if c:
+            _codes.add(c)
     store = {}
     try:
-        from kline import kline_store as _KS 
-        store = _KS.load_store() or {}
+        from kline import kline_store as _KS
+        if hasattr(_KS, "load_store_for"):
+            store = _KS.load_store_for(sorted(_codes)) or {}
+        else:
+            store = _KS.load_store() or {}
     except Exception:                          # noqa: BLE001
         store = {}
     out = []
@@ -511,11 +535,15 @@ def track_stats(items=None):
             idx = next((i for i, d in enumerate(dates) if d >= listed), None)
             if idx is not None:
                 after = closes[idx + 1: idx + 6]
+                highs = [_f(s.get("high")) for s in snaps[idx + 1: idx + 6]]
                 base = entry or closes[idx]
                 if after and base:
                     fwd = {"dates": dates[idx + 1: idx + 6], "closes": after,
+                           "highs": highs,
+                           "maxhi%": round((max([x for x in highs if x] or [0]) / base - 1) * 100, 2)
+                                     if any(highs) else None,
                            "chg%": round((after[-1] / base - 1) * 100, 2)}
-        now = r.get("price") or closes[-1] if closes else r.get("price")
+        now = (closes[-1] if closes else 0) or r.get("price")  # 2026-12-09：最新K线收盘优先
         total = round((now / entry - 1) * 100, 2) if (now and entry) else None
         out.append({"code": r["code"], "name": r.get("name", ""), "score": r.get("score"),
                     "listed_date": listed, "entry": entry, "now": now,
@@ -524,7 +552,7 @@ def track_stats(items=None):
 
 
 def upload(log=print):
-    """把 data/picks/_ambush_top5.json PUT 到 COS，供手机「📡 远程 → 下载 → 雷达TOP10」拉取。
+    """把 data/picks/ambush_top5.json PUT 到 COS，供手机「📡 远程 → 下载 → 雷达TOP10」拉取。
 
     与 `_dividend_watch.upload()` 同套路：先用 configured() 判，避免 require_config()
     的 sys.exit(2) 把调用方（守护/GUI）打死。

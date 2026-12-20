@@ -120,7 +120,7 @@ class StrategyListFragment : Fragment() {
             setBackgroundColor(Color.WHITE)
             setPadding(dp(6), dp(3), dp(6), dp(3))
         }
-        val labels = listOf("策略", "经验笔记")
+        val labels = listOf("策略", "回测", "经验笔记")
         val tabViews = labels.map { label ->
             TextView(ctx).apply {
                 text = label
@@ -146,6 +146,13 @@ class StrategyListFragment : Fragment() {
         }
         frame.addView(notes, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        // 2026-12-18：回测（StrategyImportFragment backtestOnly，原工作台隐藏入口）并入策略库
+        val backtestPage = FrameLayout(ctx).apply {
+            id = View.generateViewId()
+            visibility = View.GONE
+        }
+        frame.addView(backtestPage, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(frame, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         fun select(i: Int) {
@@ -160,9 +167,19 @@ class StrategyListFragment : Fragment() {
                 tv.setTextColor(if (on) Color.WHITE else Color.parseColor("#607D8B"))
                 tv.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
             }
-            val showNotes = i == 1
+            val showBacktest = i == 1
+            val showNotes = i == 2
+            strategyRoot.visibility = if (i == 0) View.VISIBLE else View.GONE
             notes.visibility = if (showNotes) View.VISIBLE else View.GONE
-            strategyRoot.visibility = if (showNotes) View.GONE else View.VISIBLE
+            backtestPage.visibility = if (showBacktest) View.VISIBLE else View.GONE
+            if (showBacktest && childFragmentManager.findFragmentById(backtestPage.id) == null) {
+                val frag = StrategyImportFragment().apply {
+                    arguments = Bundle().apply { putBoolean("backtestOnly", true) }
+                }
+                childFragmentManager.beginTransaction()
+                    .add(backtestPage.id, frag, "strategy_backtest")
+                    .commitAllowingStateLoss()
+            }
         }
         tabViews.forEachIndexed { i, tv -> tv.setOnClickListener { select(i) } }
         select(0)
@@ -188,7 +205,7 @@ class StrategyListFragment : Fragment() {
         }
         preloadSectorLabelMap()
         // 2026-09-16 修复：冷启动直接进「策略」Tab 时 UseCaseLoader 未初始化 →
-        // 平台策略分组（含完整闭环 complete_closed_loop）整组不显示。
+        // 平台策略分组整组不显示。
         // 此前依赖工作台/AI 对话等入口先跑 init，直接进本页就"策略消失"。
         // initLoader 内含 NodeRegistry.init（读 assets XML），放 IO 协程完成后刷新列表。
         lifecycleScope.launch(Dispatchers.IO) {
@@ -881,7 +898,7 @@ class StrategyListFragment : Fragment() {
         }
 
         private fun makePlatformCard(ctx: android.content.Context, info: UseCaseLoader.UseCaseInfo): LinearLayout {
-            val highlight = info.id == "complete_closed_loop"
+            val highlight = info.id == "wbo_short"
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(if (highlight) Color.parseColor("#FFF8E1") else Color.parseColor("#F8F9FC"))
@@ -1028,7 +1045,7 @@ class StrategyListFragment : Fragment() {
 
         inner class SectionVH(val section: LinearLayout) : RecyclerView.ViewHolder(section)
     }
-    private fun openResultDialog(result: ScreeningResult) { StrategyResultDialogFragment().apply { this.result = result; onAskQuestion = { q -> val ctx = buildString { appendLine("基于以下策略扫描结果，请回答用户问题："); appendLine("策略: ${result.strategyName} | 扫描: ${result.totalScanned}只 | 命中: ${result.hitCount}只"); for ((i, s) in result.signals.take(10).withIndex()) appendLine("| ${i + 1} | ${s.stockName} | ${s.stockCode.takeLast(6)} | ${s.signalStrength}% | ${"%.2f".format(s.currentPrice)} | ${"%.2f".format(s.changePercent)}% |"); appendLine(); appendLine("用户问题: $q") }; if (activity is MainActivity) (activity as MainActivity).switchToChatAndSend(ctx) else Toast.makeText(requireContext(), "提问已记录: $q", Toast.LENGTH_SHORT).show() } }.show(parentFragmentManager, "result") }
+    private fun openResultDialog(result: ScreeningResult) { StrategyResultDialogFragment().apply { this.result = result; onAskQuestion = { q -> val ctx = buildString { appendLine("基于以下策略扫描结果，请回答用户问题："); appendLine("策略: ${result.strategyName} | 扫描: ${result.totalScanned}只 | 命中: ${result.hitCount}只"); for ((i, s) in result.signals.take(10).withIndex()) appendLine("| ${i + 1} | ${s.stockName} | ${s.stockCode.takeLast(6)} | ${s.signalStrength}% | ${"%.2f".format(s.currentPrice)} | ${"%.2f".format(s.changePercent)}% |"); appendLine(); appendLine("用户问题: $q") }; (activity as? androidx.fragment.app.FragmentActivity)?.let { com.chin.stockanalysis.ui.AiChatLauncher.open(it, ctx) } ?: Toast.makeText(requireContext(), "提问已记录: $q", Toast.LENGTH_SHORT).show() } }.show(parentFragmentManager, "result") }
     private fun showAddDialog() { val name = EditText(requireContext()).apply { hint = "策略名称"; setSingleLine() }; val desc = EditText(requireContext()).apply { hint = "策略描述"; setSingleLine() }; AlertDialog.Builder(requireContext()).setTitle("添加自定义策略").setView(LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 8); addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 12 }); addView(desc, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }).setPositiveButton("创建") { _, _ -> val n = name.text.toString().trim(); if (n.isNotBlank()) { val id = "custom_${System.currentTimeMillis()}"; engine?.registerStrategy(object : Strategy { override val id = id; override var name = n; override var description = desc.text.toString().trim().ifEmpty { "自定义策略" }; override val category = StrategyCategory.CUSTOM; override val config = StrategyConfig.fullMarket(20); override var weightFactors = listOf(WeightFactor("default", "综合评分", 100, "默认权重")); override val source = StrategySource.USER_CUSTOM; override suspend fun screen() = Result.success(ScreeningResult(strategyId = id, strategyName = n, category = StrategyCategory.CUSTOM, signals = emptyList(), totalScanned = 0, scanTimeMs = 0)); override suspend fun isAvailable() = false }); refreshList(); strategyCount = engine?.getStrategies()?.size ?: strategyCount } }.setNegativeButton("取消", null).show() }
     /** 导出策略报告 */
     private fun exportStrategyReport() {

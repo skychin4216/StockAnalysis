@@ -7,10 +7,14 @@
 用户要的是「最近实际发出/选到的股票」的合格率，故本脚本直接吃真实推送产物：
 
   ① `data/round_tables/*.csv` —— 每轮盘中/盘外选股推送的 36 列主表，
-     文件名带日期时刻，就是「实际发出去的表」，覆盖 2026-09-12 起 105 轮；
+     文件名带日期时刻，就是「实际发出去的表」；
   ② `data/apk_picks/orders.jsonl` —— APK 精选订单（有真实 buy_price）；
   ③ `data/selection_records/engine_live/pick_history_ledger.jsonl` —— 2008 起
      26000+ 条选股台账（含已算好的 fwd5），用于「2008 至今」全历史口径。
+
+⚠ 统计起点（2026-12-18 用户口径）：**从 2026-12-15 起**，之前的推送记录已归档
+（`data/round_tables/archive_before_20261215/`、`data/apk_picks/archive/`），
+本脚本另以 `MIN_DATE` 硬下限兜底，早于该日的推送/订单不参与统计。
 
 统计口径（与 `param_stats.py` 保持一致，便于横向对照）：
   · 入场 = asof 当日（或之前最后一根）**收盘**；不做事后假设；
@@ -53,6 +57,8 @@ HISTORY_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live",
                              "pick_history_ledger.jsonl")
 APK_ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
 OUT = os.path.join(ROOT, "data", "stats", "pick_accuracy_real.json")
+# 2026-12-18 用户口径：策略信号统计从 2026-12-15 起，之前的推送已清空归档
+MIN_DATE = "2026-12-15"
 
 HORIZONS = (1, 3, 5, 10)
 WIN_T = 1.0
@@ -127,6 +133,41 @@ def _fwd(store, code, asof, n):
     if c0 <= 0 or c1 <= 0:
         return None
     return (c1 / c0 - 1) * 100
+
+
+def _fwd_span(store, code, asof, n=5):
+    """asof 收盘 → 之后 1~n 个交易日的最高/最低涨幅（%）。
+
+    用户口径（2026-12-07）：不能只看固定持有期末尾，要看区间内**最高点**
+    （有多少机会兑现）和**最低点**（最大浮亏多深）。跳空直接用当日 high/low，
+    不做盘中路径假设。
+    """
+    snaps = _clean_snaps(_snaps(store, code))
+    if len(snaps) < 2:
+        return None
+    dates = [str(s.get("date") or "")[:10] for s in snaps]
+    le = [i for i, d in enumerate(dates) if d and d <= asof]
+    if not le:
+        return None
+    i = le[-1]
+    if dates[i] < asof and asof >= dt.date.today().isoformat():
+        return None
+    c0 = float(snaps[i].get("close") or 0)
+    if c0 <= 0:
+        return None
+    hi = lo = None
+    for s in snaps[i + 1: i + 1 + n]:
+        h = float(s.get("high") or 0)
+        l = float(s.get("low") or 0)
+        if h > 0:
+            v = (h / c0 - 1) * 100
+            hi = v if hi is None else max(hi, v)
+        if l > 0:
+            v = (l / c0 - 1) * 100
+            lo = v if lo is None else min(lo, v)
+    if hi is None or lo is None:
+        return None
+    return {"hi": hi, "lo": lo}
 
 
 def parse_round_csv(path):
@@ -215,6 +256,13 @@ def collect_orders(start, end):
     return out
 
 
+def _clamp_start(start):
+    """统计起点硬下限：早于 MIN_DATE 的一律截到 MIN_DATE。"""
+    if not start or start < MIN_DATE:
+        return MIN_DATE, start
+    return start, None
+
+
 def collect_history():
     """2008 至今台账口径：直接用已算好的 fwd5（%）。"""
     if not os.path.isfile(HISTORY_LEDGER):
@@ -248,8 +296,14 @@ def _group_stats(items, keyfn, valuefn):
 
 def run(start, end, all_history, out_path, no_store=False):
     today = dt.date.today().isoformat()
+    start, old_start = _clamp_start(start)
+    if old_start is not None:
+        print("统计起点下限 %s：%s → %s（%s 之前的推送不参与统计）"
+              % (MIN_DATE, old_start, start, MIN_DATE))
     result = {"generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-              "window": {"start": start, "end": end}, "caliber": "实际推送表 + APK订单 + 历史台账"}
+              "window": {"start": start, "end": end},
+              "min_date": MIN_DATE,
+              "caliber": "实际推送表 + APK订单 + 历史台账"}
     store = {}
     if not no_store:
         try:
@@ -280,6 +334,27 @@ def run(start, end, all_history, out_path, no_store=False):
             [dict(r, v=_fwd(store, r["code"], r["date"], h)) for r in pushed],
             lambda x: re.sub(r"（.*", "", x["src"])[:16], lambda x: x["v"]) for h in (5,)},
     }
+    # 2026-12-07 用户口径：D+1~D+5 区间最高/最低（不只看持有期末尾）
+    spans = []
+    for r in pushed:
+        sp = _fwd_span(store, r["code"], r["date"], 5)
+        if sp:
+            spans.append(sp)
+    if spans:
+        his = [x["hi"] for x in spans]
+        los = [x["lo"] for x in spans]
+        n = len(spans)
+        result["pushed"]["span_d1_d5"] = {
+            "n": n,
+            "hi_avg": round(sum(his) / n, 2),
+            "hi_ge1": round(sum(1 for v in his if v >= 1.0) / n * 100, 1),
+            "hi_ge3": round(sum(1 for v in his if v >= 3.0) / n * 100, 1),
+            "hi_ge5": round(sum(1 for v in his if v >= 5.0) / n * 100, 1),
+            "lo_avg": round(sum(los) / n, 2),
+            "lo_le_m3": round(sum(1 for v in los if v <= -3.0) / n * 100, 1),
+            "lo_le_m5": round(sum(1 for v in los if v <= -5.0) / n * 100, 1),
+            "note": "区间最高=1~5日内 high 相对入选收盘；区间最低=low 相对入选收盘",
+        }
 
     orders = collect_orders(start, end)
     if orders:
@@ -336,7 +411,9 @@ def run(start, end, all_history, out_path, no_store=False):
 
 def main():
     ap = argparse.ArgumentParser(description="实际推送选股结果：合格率 / 盈亏比")
-    ap.add_argument("--start", default=(dt.date.today() - dt.timedelta(days=90)).isoformat())
+    ap.add_argument("--start", default=max((dt.date.today() - dt.timedelta(days=90)).isoformat(),
+                                           MIN_DATE),
+                    help="统计起始日（硬下限 %s）" % MIN_DATE)
     ap.add_argument("--end", default=dt.date.today().isoformat())
     ap.add_argument("--all-history", action="store_true", help="额外统计 2008 至今历史台账")
     ap.add_argument("--out", default=OUT)

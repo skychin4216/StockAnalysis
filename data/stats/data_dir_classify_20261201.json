@@ -51,13 +51,13 @@
       "mb": 6.06
     },
     {
-      "dir": "_auction",
+      "dir": "auction",
       "class": "cache_temp",
       "files": 1,
       "mb": 0.0
     },
     {
-      "dir": "_auction_leaders",
+      "dir": "auction_leaders",
       "class": "cache_temp",
       "files": 7,
       "mb": 1.79
@@ -99,7 +99,7 @@
       "mb": 0.01
     },
     {
-      "dir": "_postmortem",
+      "dir": "postmortem",
       "class": "cache_temp",
       "files": 2,
       "mb": 0.01
@@ -117,13 +117,13 @@
       "mb": 168.37
     },
     {
-      "dir": "_records",
+      "dir": "records",
       "class": "ledger",
       "files": 13,
       "mb": 0.05
     },
     {
-      "dir": "_stats",
+      "dir": "stats_archive",
       "class": "backtest",
       "files": 295,
       "mb": 13.8

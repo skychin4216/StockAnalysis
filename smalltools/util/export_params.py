@@ -58,7 +58,7 @@ RANK_PSEUDO_FACTORS = {
 
 
 def load_rank_factors():
-    """从 _records/factor_ic.json 提取各周期 |ICIR|≥0.2 的排序因子（ICIR 带符号）"""
+    """从 records/factor_ic.json 提取各周期 |ICIR|≥0.2 的排序因子（ICIR 带符号）"""
     ic_path = os.path.join(RECORD_DIR, "factor_ic.json")
     if not os.path.exists(ic_path):
         print(f"警告：未找到 {ic_path}，跳过 rank_factors（请先运行 python factor_ic.py）")
@@ -82,7 +82,7 @@ def load_rank_factors():
 
 
 def load_t_trade():
-    """做T参数：优先取 ttrade_walk_forward.py 的拟合结果（_records/ttrade_params.json）。
+    """做T参数：优先取 ttrade_walk_forward.py 的拟合结果（records/ttrade_params.json）。
 
     2026-09-25 修复断点：`backtest_params.json` 一直没有 t_trade 区块，
     APK `BacktestParamsLoader.tTradeParams()` 读不到 → 静默回退 `TTradeParams.DEFAULT`，
@@ -150,7 +150,7 @@ def majority_rules(history):
 
 
 def actual_period():
-    """实际拟合区间：从 _records/selected_*.json 的 window 字段取并集（比 START/END 常量真实）。"""
+    """实际拟合区间：从 records/selected_*.json 的 window 字段取并集（比 START/END 常量真实）。"""
     try:
         files = sorted(f for f in os.listdir(RECORD_DIR)
                        if f.startswith("selected_") and f.endswith(".json"))

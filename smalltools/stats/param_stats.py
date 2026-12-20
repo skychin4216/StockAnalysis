@@ -9,7 +9,7 @@
   ① `data/apk_picks/orders.jsonl` —— APK 选股实盘记录（75 条），字段含
      `score_at_buy`、`reason`（如 "AI精选 rank=1 score=94 ↑上升趋势(83) 多头排列
      加分: 均线+20.0 动量+5.0 量价+8.0"）、`order_type`（周期）、`buy_price`、`trade_date`；
-  ② `data/selection_records/engine_live/_pick_ledger.jsonl` —— PC 守护每轮选股台账
+  ② `data/selection_records/engine_live/pick_ledger.jsonl` —— PC 守护每轮选股台账
      （含三态 state / 拟合 rules / picks，用于看"参数版本"对结果的影响）。
 
 统计口径：
@@ -40,7 +40,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
-PC_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+PC_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 OUT = os.path.join(ROOT, "data", "stats", "param_stats.json")
 HORIZONS = (1, 3, 5, 10)
 WIN_T = 1.0

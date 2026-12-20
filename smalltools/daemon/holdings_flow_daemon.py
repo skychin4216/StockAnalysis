@@ -2,7 +2,7 @@
 """持仓 + 板块资金流联合监控守护（2026-09-17 用户需求）。
 
 设计口径：
-  - 持仓清单 = data/_holdings.json（用户维护，每只票带阈值表）
+  - 持仓清单 = data/holdings.json（用户维护，每只票带阈值表）
   - 板块资金流 = 复用 _sector_fundflow.fetch_board_flow()
   - 节奏 = 1 小时一次（与 _market_scan 对齐）
   - 触发即推 1 条；非触发静默
@@ -35,7 +35,7 @@ import time
 
 import requests
 
-# 2026-12-02：搬到 daemon/ 后 _records 仍落 smalltools 根，数据/资产仍按仓库根。
+# 2026-12-02：搬到 daemon/ 后 records 仍落 smalltools 根，数据/资产仍按仓库根。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
@@ -51,18 +51,23 @@ sys.path.insert(0, HERE)
 from sector import sector_fundflow as sff # noqa: E402
 from push import push_channel # noqa: E402
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = (getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000)
+          if os.name == "nt" else 0)   # 免依赖 import 顺序
+
 # 数据资产
-HOLDINGS_JSON = os.path.join(ROOT, "data", "_holdings.json")
-STATE_FILE = os.path.join(HERE, "_records", "_holdings_flow_state.json")
-LAST_REPORT = os.path.join(HERE, "_records", "_holdings_flow_last.json")
+HOLDINGS_JSON = os.path.join(ROOT, "data", "holdings.json")
+STATE_FILE = os.path.join(HERE, "records", "_holdings_flow_state.json")
+LAST_REPORT = os.path.join(HERE, "records", "_holdings_flow_last.json")
 EVENT_LIBRARY = os.path.normpath(os.path.join(
     ROOT, "app", "src", "main", "assets", "macro_events", "event_library.json"))
 # 国家队/社保历史（本地 JSON，零网络）：snap[code].{natState,ssState,ssNames,flowLabel}
 NAT_FLOW_JSON = os.path.normpath(os.path.join(
-    ROOT, "app", "src", "main", "assets", "data", "_national_flow_hist.json"))
+    ROOT, "app", "src", "main", "assets", "data", "national_flow_hist.json"))
 
 # 默认阈值
-DEFAULT_INTERVAL = 3600              # 守护间隔（1h，与 _market_scan 对齐）
+DEFAULT_INTERVAL = 300               # 守护间隔（2026-12-17 由 1h→5min：QMT _export_positions 60s 节流，5min 足够兜底同步持仓）
 SECTOR_INFLOW_YI = 10.0              # 单板块主力净流入 ≥10 亿 → 推（避免噪音）
 SECTOR_OUTFLOW_YI = -10.0            # 单板块主力净流出 ≤-10 亿 → 推
 SECTOR_DELTA_YI = 5.0                # 环比变化 ≥5 亿 → 推
@@ -92,7 +97,7 @@ PX = {"http": None, "https": None}
 
 # ── 持仓清单加载 ─────────────────────────────────────────────────────
 def load_holdings():
-    """读 data/_holdings.json，**只保留 qty>0 的真实持仓**。失败返回 []。
+    """读 data/holdings.json，**只保留 qty>0 的真实持仓**。失败返回 []。
 
     2026-09-25 踩坑：文件里存在 qty=0 的**僵尸条目**（隆平高科/海南橡胶，
     09-16 记的观察名单，数量一直没填），却被当成持仓参与板块资金流监控与推送
@@ -192,7 +197,7 @@ def _mark_pushed(state_dict, key):
 # ── 推送时间窗（2026-11-15 用户口径）──────────────────────────────────
 # 持仓/板块监控：每天仅「早盘 09:30 前」「午盘 13:00 前」各推一次；13:00 后当天不再推。
 # 与原来的「每 1h 循环 + 24h/4h 去重」叠加：窗口内只放行 1 次，信号被节流时保留下个窗口再发。
-PUSH_WINDOW_FILE = os.path.join(HERE, "_records", "_holdings_flow_pushwin.json")
+PUSH_WINDOW_FILE = os.path.join(HERE, "records", "_holdings_flow_pushwin.json")
 
 
 def _window_key(now=None):
@@ -271,6 +276,9 @@ def _tencent_one(code6):
             "pct": float(f[32] or 0),
             "pe_rate": float(f[39] or 0) or None,
             "pb_rate": float(f[46] or 0) or None,
+            # 2026-12-19 ETF：f78=IOPV, f77=折溢价率%
+            "iopv": float(f[78] or 0) if len(f) > 78 else 0.0,
+            "premium_pct": float(f[77] or 0) if len(f) > 77 else 0.0,
         }
     except (ValueError, IndexError):
         return {}
@@ -509,6 +517,25 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
     name = h.get("name") or code
     msgs = []
     marks = []   # (state_key) 触发的去重 key
+    try:
+        from util.stock_filter import is_etf as _is_etf
+        _etf = _is_etf(code)
+    except Exception:  # noqa: BLE001
+        _etf = False
+
+    # 2026-12-19：ETF 专属估值告警（IOPV 溢价/折价），替代个股 PE/PB 口径
+    if _etf and quote and float(quote.get("iopv") or 0) > 0:
+        try:
+            from market import index_valuation as _iv
+            lvl, emsg = _iv.etf_premium_alert(name, code, quote.get("price"),
+                                             quote.get("iopv"), quote.get("premium_pct"))
+            if emsg:
+                key = "holding:%s:ETF_PREMIUM:%s" % (code, lvl)
+                if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
+                    msgs.append(emsg)
+                    marks.append(key)
+        except Exception:  # noqa: BLE001
+            pass
 
     # 实时行情维度：PB / 价格（PE 暂未列入阈值，但保留扩展位）
     if quote:
@@ -521,7 +548,7 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
             # PB / 价格（来自腾讯实时）
             if dim == "PB":
                 cur = quote.get("pb_rate")
-                if cur is None or cur <= 0:
+                if _etf or cur is None or cur <= 0:
                     continue
             elif dim == "价格":
                 cur = quote.get("price")
@@ -547,6 +574,8 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
             val = t.get("val")
             action = t.get("action") or ""
             reason = t.get("reason") or ""
+            if _etf:
+                continue          # ETF 无个股 ROE/营收/净利口径
             cur = None
             unit = "%"
             if dim == "ROE":
@@ -743,7 +772,13 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
                 pred_high = pr.get("pred_high")
         except Exception:
             pass
-    pe = quote.get("pe_rate")
+    try:
+        from util.stock_filter import is_etf as _is_etf
+        _etf = _is_etf(code)
+    except Exception:  # noqa: BLE001
+        _etf = False
+    # ETF/基金无个股 PE 口径（字段 0/缺失会被误判成亏损 → 减仓控风险）
+    pe = None if _etf else quote.get("pe_rate")
     sjltz = perf.get("sjltz")
     path = (h.get("path") or "").strip()
     is_div = path in ("高股息", "高股息红利", "红利")
@@ -776,7 +811,7 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     # ── 决策 ──
     pe_ok = (pe is not None and 0 < pe <= 25)
     profit_ok = (sjltz is not None and sjltz > 0)
-    funda_ok = pe_ok or is_div or profit_ok or cyclical
+    funda_ok = _etf or pe_ok or is_div or profit_ok or cyclical
     # 明确清仓：仅用户预设「止损」触发
     liq = user_stop
     # 强力减仓：主力出货 或 加息杀估值期高估值/亏损
@@ -1015,7 +1050,7 @@ def run_once(force_push=False, dry=False):
     # 2026-12-07：每轮从 QMT 策略导出的 positions_export 同步 qmt_live 事实源
     # （xtquant 直连在无 miniqmt 环境不可用，但 WBO 策略能导出真实持仓），
     # 有变化才合并进 PC 持仓视图并推 APK；这样「银泰证券」账户自动进入后续
-    # 做T/解套/阈值监控（下游统一读 data/_holdings.json）。失败不阻塞。
+    # 做T/解套/阈值监控（下游统一读 data/holdings.json）。失败不阻塞。
     try:
         from qmt import qmt_live as _QL
         _sync = _QL.sync_from_export()
@@ -1153,6 +1188,12 @@ def run_once(force_push=False, dry=False):
             if ph.get("phase") == "杀估值期":
                 for h in holdings:
                     code = h.get("code") or ""
+                    try:
+                        from util.stock_filter import is_etf as _is_etf
+                        if _is_etf(code):
+                            continue          # ETF 无个股 PE 杀估值口径
+                    except Exception:  # noqa: BLE001
+                        pass
                     q = quotes.get(code) or {}
                     pe = q.get("pe_rate")
                     if pe is None:
@@ -1452,16 +1493,109 @@ def push_tplan(dry=False, log=None):
 # 故把整段 sleep 拆成 5 分钟一片，每片补一条心跳：既不改「一小时一轮」的业务
 # 节奏，又让健康探测有信号可依。
 HB_INTERVAL = 300
+# 2026-12-08 用户要求：短T出场挂进持仓管理，交易时段每 10 分钟跑一次。
+# 不提高本守护 1h 业务轮询节奏（会连带改推送/资金流频率），而是在两轮之间插入快循环。
+ST_INTERVAL = int(os.environ.get("SHORT_T_EXIT_INTERVAL", "600") or 600)
+
+
+def _ensure_daily_kline_once():
+    """每天首次启动时，把「持仓 + 策略信号 + 关注池」缺的日线补齐（2026-12-13 用户口径）。
+
+    起因：kline_store 只覆盖全池 856 只，持仓里的 ETF（如 588170）根本不在库里 →
+    峰值/回撤/趋势全算不出来。`add_kline_codes.py --all` 按需补（只补 <min_bars 的票）。
+    开关 `KLINE_AUTOFILL=off` 可关。
+    """
+    if str(os.environ.get("KLINE_AUTOFILL", "on")).strip().lower() in ("0", "off", "false", "no"):
+        return
+    flag = os.path.join(ROOT, "data", "records", "kline_autofill.flag")
+    today = time.strftime("%Y-%m-%d")
+    try:
+        if os.path.isfile(flag) and io.open(flag, encoding="utf-8").read().strip() == today:
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import subprocess
+        script = os.path.join(TOOLS, "tools", "data", "add_kline_codes.py")
+        r = subprocess.run([sys.executable, script, "--all"], creationflags=_NOWIN, timeout=900,
+                           capture_output=True, text=True)
+        tail = (r.stdout or "").strip().splitlines()[-2:]
+        print("[kline] 自动补日线:", " | ".join(tail) or "无输出")
+    except Exception as e:  # noqa: BLE001
+        print("[kline] 自动补日线失败:", type(e).__name__, str(e)[:120])
+    try:
+        os.makedirs(os.path.dirname(flag), exist_ok=True)
+        io.open(flag, "w", encoding="utf-8").write(today)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _trail_alert_once(dry=False):
+    """持仓冲高回落提醒（2026-12-13）。
+
+    `short_t_exit` 只做个股短T（ETF/LOF/可转债显式跳过），像 588170 这类 ETF 冲高
+    没有任何信号；这里用实时价 + 跨日累积的持仓峰值补一个提醒，只提醒不下单。
+    开关 `TRAIL_ALERT=off` 可关。
+    """
+    if str(os.environ.get("TRAIL_ALERT", "on")).strip().lower() in ("0", "off", "false", "no"):
+        return
+    try:
+        from live import position_trail_alert as P
+        P.run(push=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[trail] 提醒失败:", type(e).__name__, str(e)[:120])
+    # ETF/LOF 专用做T信号（2026-12-13 用户口径：不再一律跳过，模拟盘可直接执行）
+    try:
+        from live import etf_t_signal as ETF
+        ETF.run(push=not dry, exec_orders=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[etf_t] 信号失败:", type(e).__name__, str(e)[:120])
+
+
+def _short_t_exit_once(dry=False):
+    """短T出场（分批兑现/止损/防误卖豁免）。交易时段外不动；ETF 由 short_t_exit 内部跳过。
+
+    开关：`SHORT_T_EXIT_AUTO=report|on|off`（默认 on=按规则执行，真正卖出仍需 TRADE_LIVE=1）。
+    """
+    mode = str(os.environ.get("SHORT_T_EXIT_AUTO", "on")).strip().lower()
+    if mode in ("0", "off", "false", "no"):
+        return
+    try:
+        if not in_trading_time():
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from live import short_t_exit as _STE
+        _STE.run(apply=(not dry), live=(str(os.environ.get("TRADE_LIVE", "0")).strip() == "1"))
+    except Exception as e:  # noqa: BLE001
+        print("[短T出场] 失败: %s %s" % (type(e).__name__, e))
+
+
+def _refresh_qmt_auth():
+    """常驻续期 PC 授权令牌/心跳（2026-12-11）。
+
+    原来只有写单成功后才续 300s，没单时 30s TTL 必然过期 → exe 报「心跳陈旧」，
+    QMT 下一轮把新单判 BLOCKED。这里让持仓守护每片睡眠都续期，与是否有订单无关。
+    """
+    try:
+        if str(os.environ.get('QMT_AUTH_KEEPALIVE', '1')).strip().lower() in ('0','false','no','off'):
+            return
+        from qmt import qmt_inner_config as _QC
+        _QC.refresh_orders_meta()
+    except Exception as _e:  # noqa: BLE001
+        print('[QMT授权续期] 跳过：%s' % str(_e)[:100], flush=True)
 
 
 def _sleep_with_heartbeat(total, hb=HB_INTERVAL):
-    """分片睡眠，每 hb 秒打一条心跳（不改变一轮的周期）。"""
+    """分片睡眠，每 hb 秒打一条日志；每 ≤25s 续一次 QMT 授权心跳。"""
     elapsed = 0
     while elapsed < total:
-        step = min(hb, total - elapsed)
+        step = min(25, hb, total - elapsed)
         time.sleep(step)
         elapsed += step
-        if elapsed < total:
+        _refresh_qmt_auth()
+        if elapsed < total and elapsed % hb < step:
             print("[心跳] 监控守护运行中 · 本轮已等 %d 分钟，约 %d 分钟后做下次检查"
                   % (elapsed // 60, (total - elapsed) // 60), flush=True)
 
@@ -1482,22 +1616,57 @@ def main():
     if args.daemon:
         print("持仓/板块监控守护启动：每 %d 秒一轮（默认），心跳每 %d 秒"
               % (args.interval, HB_INTERVAL))
+        # 2026-12-11：授权心跳独立线程，不等 DAG 一轮跑完（一轮可能 2~3 分钟，
+        # 30s TTL 会过期导致 QMT 新单全 BLOCKED）。
+        import threading as _th
+        def _auth_loop():
+            while True:
+                _refresh_qmt_auth()
+                time.sleep(20)
+        _th.Thread(target=_auth_loop, daemon=True, name="qmt-auth-heartbeat").start()
         while True:
+            # 2026-12-16：独立心跳文件（不依赖日志 mtime）→ watchdog 可观测「心脏停止」
+            try:
+                from daemon import daemon_health as _DH
+                _DH.write_heartbeat("holdings_flow")
+            except Exception:  # noqa: BLE001
+                pass
             # 2026-12-06 用户口径：非交易日不运行（此前周末仍每小时跑一次 DAG）。
             try:
                 from trade import trade_calendar as _tcal_rest
                 if _tcal_rest.daemon_rest_skip():
-                    print("[%s] 非交易日休市 → 持仓/板块监控按设置退出；"
-                          "下一交易日 08:00 由 rest-wait / start all 拉起"
-                          % datetime.datetime.now().strftime("%m-%d %H:%M"))
-                    break
+                    # 2026-12-14 根治：以前 break 退出进程 → 周一 08:00 无人拉起。
+                    # 改为原地睡到下一交易日 08:00 再继续（进程常驻不干活）。
+                    try:
+                        from daemon.rest_sleep import sleep_to_next_open
+                        sleep_to_next_open(print)
+                    except Exception as _e:  # noqa: BLE001
+                        print("[%s] 休市休眠失败(%s) → 回落旧行为：退出"
+                              % (datetime.datetime.now().strftime("%m-%d %H:%M"), _e))
+                        break
+                    continue
             except Exception:  # noqa: BLE001
                 pass
             try:
                 run_once(force_push=args.force, dry=args.dry)
             except Exception as e:
                 print("轮询异常:", type(e).__name__, e)
-            _sleep_with_heartbeat(args.interval)
+            _ensure_daily_kline_once()
+            try:
+                from qmt import tick_push
+                tick_push.sync_request()
+            except Exception:  # noqa: BLE001
+                pass
+            # 短T出场：交易时段内每 ST_INTERVAL（默认10分钟）一次
+            _short_t_exit_once(dry=args.dry)
+            _trail_alert_once(dry=args.dry)
+            left = args.interval
+            while left > 0:
+                step = min(ST_INTERVAL, left)
+                _sleep_with_heartbeat(step)
+                left -= step
+                _short_t_exit_once(dry=args.dry)
+                _trail_alert_once(dry=args.dry)
     else:
         return run_once(force_push=args.force, dry=args.dry)
 

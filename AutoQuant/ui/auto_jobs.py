@@ -19,10 +19,12 @@
     t_grid      持仓 T+0 网格（区间分档低吸高抛，尾盘归位）
     pick_auto   选股方案自动执行（账本 Top N → 按金额买入，带大盘闸门）
 """
+import io
 import json
 import os
 import sys
 import time
+import uuid
 from datetime import datetime, timedelta
 
 from ui.paths import app_path
@@ -121,7 +123,9 @@ def _today():
 # ── 任务存取 ───────────────────────────────────────────────────────────
 def new_job(template, name="", symbol="", params=None):
     return {
-        "id": "j_%s_%04d" % (datetime.now().strftime("%Y%m%d%H%M%S"), int(time.time() * 1000) % 10000),
+        # 2026-12-09：原「秒级时间戳 + 毫秒后4位」在批量导入时会碰撞
+        # （实测 21 个任务只有 3 个唯一 id，选中一行会同时改/删一批），改 uuid4。
+        "id": "j_%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"), uuid.uuid4().hex[:8]),
         "name": name or TEMPLATES.get(template, {}).get("label", template),
         "template": template,
         "symbol": symbol,
@@ -159,7 +163,17 @@ def load_jobs():
         with open(JOBS_PATH, encoding="utf-8") as f:
             data = json.load(f)
         jobs = data.get("jobs") if isinstance(data, dict) else data
-        return [j for j in (jobs or []) if isinstance(j, dict) and j.get("template")]
+        jobs = [j for j in (jobs or []) if isinstance(j, dict) and j.get("template")]
+        # 历史台账里已有碰撞 id：加载时无感修复（不改参数/状态），否则按 id 的
+        # 启用/复制/删除会一次误操作一批任务。下次 save_jobs 会写回新 id。
+        seen = set()
+        for j in jobs:
+            jid = j.get("id") or ""
+            if not jid or jid in seen:
+                j["id"] = "j_%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"),
+                                       uuid.uuid4().hex[:8])
+            seen.add(j["id"])
+        return jobs
     except Exception:  # noqa: BLE001
         return []
 
@@ -262,13 +276,7 @@ def _mark_fire(job, action, qty=0, side=""):
 
 
 # ── 选股账本 ──────────────────────────────────────────────────────────
-def _ledger_picks(periods=None, limit=50):
-    """读当日选股账本 picks（三周期 + 基金：短线 / 中线 / 长线）。"""
-    path = os.path.join(os.path.dirname(app_path()),
-                        "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
-    if not os.path.exists(path):
-        path = app_path(os.path.join("data", "selection_records", "engine_live",
-                                     "_pick_ledger.jsonl"))
+def _read_jsonl(path):
     rows = []
     try:
         with open(path, encoding="utf-8") as f:
@@ -281,25 +289,74 @@ def _ledger_picks(periods=None, limit=50):
                 except ValueError:
                     continue
     except Exception:  # noqa: BLE001
+        pass
+    return rows
+
+
+def _ledger_picks(periods=None, limit=50):
+    """只取**当日**候选，绝不静默用隔夜数据。
+
+    取数优先级（2026-12-09 修正）：
+      1. pick_round_ledger.jsonl 最后一行（asof=今天，随手选书每轮刷新）
+      2. pick_ledger.jsonl 最后一行（asof=今天，15:00 自检日账本）
+      3. data/push_latest.json（asof=今天，PC 刚推送的候选）
+      4. 都没有 → 返回空并记日志，自动买入本轮 noop。
+
+    原实现在第 2 步不看 asof：昨天的日账本会在今天被当成当日候选买进去。
+    """
+    base = os.path.join(os.path.dirname(app_path()), "data", "selection_records", "engine_live")
+    if not os.path.isdir(base):
+        base = app_path(os.path.join("data", "selection_records", "engine_live"))
+    today = datetime.now().strftime("%Y-%m-%d")
+    round_path, day_path = (os.path.join(base, "pick_round_ledger.jsonl"),
+                            os.path.join(base, "pick_ledger.jsonl"))
+    last, source = None, ""
+
+    rows = _read_jsonl(round_path) if os.path.isfile(round_path) else []
+    if rows and str(rows[-1].get("asof") or "") == today and (rows[-1].get("picks") or []):
+        last, source = rows[-1], "round"
+
+    if last is None:
+        rows = _read_jsonl(day_path) if os.path.isfile(day_path) else []
+        if rows and str(rows[-1].get("asof") or "") == today and (rows[-1].get("picks") or []):
+            last, source = rows[-1], "day_ledger"
+
+    if last is None:
+        push_path = os.path.join(os.path.dirname(app_path()), "data", "push_latest.json")
+        try:
+            doc = json.load(io.open(push_path, encoding="utf-8"))
+            if str(doc.get("asof") or "") == today:
+                picks = ((doc.get("items") or {}).get("picks") or {}).get("rows") or []
+                if picks:
+                    last, source = {"asof": today, "picks": [
+                        {"code": r[1], "name": r[0], "period": r[4] if len(r) > 4 else "",
+                         "price": r[10] if len(r) > 10 else 0} for r in picks]}, "push_latest"
+        except Exception:  # noqa: BLE001
+            pass
+
+    if last is None:
+        print("⚠ 今日(%s)没有候选台账/推送包，自动执行跳过（不使用隔夜数据）" % today)
         return []
-    if not rows:
-        return []
-    last = rows[-1]
-    picks = last.get("picks") or []
+
     out = []
-    for p in picks:
-        period = p.get("period") or ""
+    for item in (last.get("picks") or []):
+        period = item.get("period") or ""
         if periods and period and period not in periods:
             continue
-        code = p.get("secid") or p.get("symbol") or p.get("code") or ""
+        code = item.get("secid") or item.get("symbol") or item.get("code") or ""
+        if code and str(code).isdigit():
+            code = ("sh" if str(code).startswith("6") else "sz") + str(code)
         if not code:
             continue
-        out.append({"code": code, "name": p.get("name", ""), "period": period,
-                    "ratio": p.get("ratio") or 0, "pass": p.get("pass") or 0,
-                    "asof": last.get("asof", "")})
+        out.append({"code": code, "name": item.get("name", ""), "period": period,
+                    "ratio": item.get("ratio") or 0, "pass": item.get("pass") or 0,
+                    "price": float(item.get("price") or 0),
+                    "asof": last.get("asof", ""), "source": source})
+    if source == "round":
+        # 轮次台账没有 ratio/pass，按轮次顺序即可（最新轮内已按档位排好）。
+        return out[:limit]
     out.sort(key=lambda x: (x["ratio"], x["pass"]), reverse=True)
     return out[:limit]
-
 
 # ── 各模板判定 ────────────────────────────────────────────────────────
 def _eval_single_buy(job, quotes, positions, now):

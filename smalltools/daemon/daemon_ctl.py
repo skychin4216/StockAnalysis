@@ -57,12 +57,33 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 DATA = os.path.join(ROOT, "data")
-RECORDS = os.path.join(HERE, "_records")
+RECORDS = os.path.join(HERE, "records")
 RUN = os.path.join(_HERE, "run")            # 运行态文件（pid/meta/log/lock）
 os.makedirs(RUN, exist_ok=True)
 STATE = os.path.join(RECORDS, "_daemons.json")
 STALE_MIN = 20          # 心跳超时（分钟）
 TAIL_LINES = 30
+
+# 2026-12-16：GUI（exe）内每 5s 轮询守护状态 → 每次都 spawn 一次 tasklist，
+# Windows 会给它开一个控制台窗口 → 用户看到「黑色 cmd 框一闪即逝」反复刷屏。
+# 对策：① 存活探测优先走 psutil（纯 API，不 spawn 任何进程，根本不弹窗）；
+#       ② tasklist 仅作无 psutil 时的兜底，且必须带 CREATE_NO_WINDOW 隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0
+
+
+def _psutil_alive(pid):
+    """psutil 探测 pid 存活（不 spawn 子进程 → 不会弹控制台窗口）。
+
+    返回 True/False；psutil 不可用或探测异常时返回 None（交给兜底逻辑）。
+    """
+    try:
+        import psutil
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        return bool(psutil.pid_exists(pid))
+    except Exception:  # noqa: BLE001
+        return None
 
 DAEMONS = [
     # module 型守护的日志由 AutoQuant 自己的 logging 写入 AutoQuant/logs/autoquant.log，
@@ -75,7 +96,7 @@ DAEMONS = [
     {"name": "bridge", "script": "daemon/bridge_daemon.py", "args": [],
      "desc": "手机桥（含data_api/relay子进程，与 scan 强依赖）"},
     {"name": "scan", "script": "market/market_scan.py", "args": ["--daemon"],
-     "desc": "盘中情报扫描（快讯/研报/亚太）"},
+     "desc": "盘中情报扫描（快讯/研报/亚太）", "stale_min": 90},
     # 2026-11-07 与 APK AutoPickRhythm.DEFAULT_INTERVAL_MS=10min 及 daemon 时刻表对齐：
     # 2026-11-26：间隔可由环境变量 PUBLISH_INTERVAL 覆盖（默认600=10分钟，与APK对齐；
     #   设60=1分钟，用于 QMT 实时数据接入后的高频扫描）。
@@ -84,8 +105,19 @@ DAEMONS = [
      "desc": "盘段推送（选股/情报/复盘，默认10分钟，PUBLISH_INTERVAL可改1分钟）"},
     {"name": "holdings_flow", "script": "daemon/holdings_flow_daemon.py", "args": ["--daemon"],
      "desc": "持仓+板块资金流监控"},
+    # 2026-12-15 根治「心跳过期 529 分钟」：常驻每 15s 续 QMT 授权心跳/令牌（TTL 30s）。
+    # 原 qmt_order_keepalive 只在有未消费订单期间续 300s，无单时无人刷新 → 几小时就过期，
+    # exe 误报「需重启 QMT 策略」（QMT 其实在跑）。闸关闭时 live_token 自写 live=False 撤单，
+    # 不放宽任何安全闸。always=True = 休市日也续（否则周末预检阻塞）。
+    {"name": "qmt_heartbeat", "script": "daemon/qmt_heartbeat_daemon.py", "args": [],
+     "always": True, "desc": "QMT授权心跳常驻续期（15s<TTL30s，fail-closed）"},
     {"name": "responder", "script": "daemon/msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
+    # 2026-12-14 根治「休市收盘退出后，下一交易日 08:00 没人拉起」：
+    # 把常驻自愈巡检纳入受管清单（以前它只能手工起，且不在开机自启里 → 全停后无人接管）。
+    # always=True = 休市日也不许跳（它自己要活到周一 08:00 去拉起别人）。
+    {"name": "watchdog", "script": "daemon/watchdog.py", "args": [], "always": True,
+     "desc": "常驻自愈巡检（60s；休市日守到下一交易日 08:00 再拉起全守护）"},
 ]
 BY_NAME = {d["name"]: d for d in DAEMONS}
 ALIAS = {"holdings": "holdings_flow", "holding_flow": "holdings_flow"}
@@ -108,6 +140,9 @@ def rest_day():
 
 def skip_on_rest(name):
     """休市日是否跳过该守护。开关单一事实源 = trade_calendar.daemon_rest_skip()。"""
+    # always=True 的守护（watchdog）休市日也必须活着——它就是周一 08:00 的拉起者。
+    if (BY_NAME.get(name) or {}).get("always"):
+        return False
     try:
         from trade import trade_calendar as _tc
         off = not _tc.daemon_rest_skip()
@@ -174,10 +209,15 @@ def _alive(pid):
     """跨平台进程存活探测（不依赖 psutil）。"""
     if not pid or pid <= 0:
         return False
+    # 2026-12-16：先走 psutil（不 spawn 进程 → 不弹黑框）；失败才回落 tasklist。
+    _ps = _psutil_alive(pid)
+    if _ps is not None:
+        return _ps
     if os.name == "nt":
         try:
             out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid],
-                                 capture_output=True, text=True, timeout=8)
+                                 capture_output=True, text=True, timeout=8,
+                                 creationflags=_NOWIN)
             return str(pid) in (out.stdout or "")
         except Exception:  # noqa: BLE001
             return False
@@ -211,9 +251,13 @@ def stale_limit():
     守护在非交易时段本就该安静（publish 盘后不推、scan 等到下一盘段），
     用固定 20 分钟会把正常休眠误判成假死（实测周六 19:58 把 publish/holdings_flow
     都标成 stale）。故：
-      · 交易日盘中/尾盘（09:00-15:20）→ 20 分钟（真卡死要能立刻发现）
-      · 交易日盘后                   → 3 小时
-      · 非交易日（周末/节假日）       → 4 小时
+      · 交易日盘中（09:00-11:30 / 13:00-15:20）→ 20 分钟（真卡死要能立刻发现）
+      · 交易日午休（11:30-13:00）           → 120 分钟
+        （2026-12-14：午休 publish 正常空档 90 分钟「下一动作 13:00」，
+          原 20 分钟阈值会把空闲误判 stale → watchdog 每 5 分钟重启一次 publish，
+          13:00 还会叠加"段首必跑"重复出票）
+      · 交易日盘后                         → 3 小时
+      · 非交易日（周末/节假日）             → 4 小时
     """
     try:
         from trade import trade_calendar as _tc
@@ -221,6 +265,8 @@ def stale_limit():
             return 240.0
         now = dt.datetime.now()
         hm = now.hour * 60 + now.minute
+        if (11 * 60 + 30) <= hm < (13 * 60):
+            return 120.0
         if (9 * 60) <= hm <= (15 * 60 + 20):
             return STALE_MIN
         return 180.0
@@ -255,12 +301,37 @@ def status_of(d, stale_min=None):
     tag = d["tag"] if "tag" in d else d["name"]
     pid = _effective_pid(d)
     log = _log_file(tag)
-    alive = pid > 0
     mt = os.path.getmtime(log) if os.path.exists(log) else 0
     age_min = (time.time() - mt) / 60.0 if mt else None
     rest_skip = skip_on_rest(d["name"])
+    # 2026-12-16：存活真相源统一到 daemon_health.probe_alive（三态）。
+    # 旧口径「pid 文件 > 0 或 10 分钟内写过日志」会把「探不到」当成「活着」，
+    # 也会把「日志刚好没写」当成「死了」→ 误判频繁。
+    probe = {"state": "unknown", "pid": None, "source": "none", "detail": ""}
+    hb_age = None
+    try:
+        from daemon import daemon_health as DH
+        probe = DH.probe_alive(tag)
+        hb_age = DH.heartbeat_age_min(tag)
+    except Exception:                                            # noqa: BLE001
+        pass
+    if probe.get("state") == "alive":
+        alive = True
+        pid_unknown = False
+        pid = probe.get("pid") or pid
+    elif probe.get("state") == "dead":
+        alive = False
+        pid_unknown = False
+    else:
+        # UNKNOWN：探不到 → 不能判死。用日志心跳兜底（保守：判活着，避免误杀）
+        hb_alive = age_min is not None and age_min <= 10
+        alive = hb_alive
+        pid_unknown = True
     if not alive:
         state = "rest" if rest_skip else "stopped"
+    elif hb_age is not None:
+        # 有独立心跳 → 以心跳为准（更准：日志不写不等于没干活）
+        state = "stale" if hb_age > (stale_min or STALE_MIN) else "running"
     elif age_min is not None and age_min > stale_min:
         state = "stale"
     else:
@@ -280,7 +351,10 @@ def status_of(d, stale_min=None):
 
     return {
         "name": d["name"], "desc": d["desc"], "pid": pid, "state": state,
-        "alive": alive, "rest_skip": rest_skip,
+        "alive": alive, "pid_unknown": pid_unknown, "rest_skip": rest_skip,
+        "stale_min": stale_min,
+        "probe_state": probe.get("state"), "probe_src": probe.get("source"),
+        "hb_age_min": hb_age,
         "log": log, "log_age_min": round(age_min, 1) if age_min is not None else None,
         "log_mtime": (dt.datetime.fromtimestamp(mt).strftime("%Y-%m-%d %H:%M:%S")
                       if mt else ""),
@@ -293,7 +367,8 @@ def status_of(d, stale_min=None):
 
 def status_all(stale_min=None):
     lim = stale_min or stale_limit()
-    return [status_of(d, lim) for d in DAEMONS]
+    # 每个守护可自带 stale_min 覆盖（scan 每 1 小时才写一次心跳，20 分钟阈值必误报 stale）
+    return [status_of(d, d.get("stale_min") or lim) for d in DAEMONS]
 
 
 def _proc_alive_for(d):
@@ -372,12 +447,35 @@ def _spawn_lock(tag):
         f.close()
 
 
+def _daemon_is_running(tag):
+    """这个守护是不是真的在跑（cmdline 复核过的真相源，PID 回收免疫）。
+
+    2026-12-16 新增：pid 文件里的 pid 可能已被系统回收给别的进程，
+    盲信 pid 文件会误判「已在运行」（实测 holdings_flow 的 pid 15220
+    被分给了 bridge 的 data_api 子进程 `python -u -m ui.data_service`）。
+    """
+    try:
+        from daemon import daemon_health as DH
+        st = DH.probe_alive(tag)
+        if st.get("state") == DH.ALIVE:
+            return True
+        if st.get("state") == DH.DEAD:
+            return False
+        # UNKNOWN：探针不可用 → 退回老口径（pid 活着就算在跑，保守不重复拉起）
+        return _alive(_read_pid(tag))
+    except Exception:                                            # noqa: BLE001
+        return _alive(_read_pid(tag))
+
+
 def start_one(d, force=False):
     tag = d["name"]
     if skip_on_rest(tag) and not force:
         return {"name": tag, "ok": True, "skipped": True,
                 "msg": "休市日（非交易日）按设置不启动；--force 可强制"}
-    if _alive(_read_pid(tag)):
+    # 2026-12-16：不再盲信 pid 文件 —— PID 会被系统回收给别的进程
+    # （实测 holdings_flow 的 pid 被分给了 bridge 的 data_api 子进程），
+    # 那样会误判「已在运行」→ 该守护永远起不来。改用 cmdline 复核的真相源。
+    if _daemon_is_running(tag):
         return {"name": tag, "ok": True, "msg": "已在运行"}
     # 进程去重：接管手动启动的同名进程（写 pid 文件，下次 stop/restart 能管到）
     existing = _proc_alive_for(d)
@@ -398,7 +496,7 @@ def start_one(d, force=False):
         if not _locked:
             return {"name": tag, "ok": True, "msg": "其他 start 进行中，跳过"}
         # 锁内复核：获取锁的间隙可能已被别的实例拉起
-        if _alive(_read_pid(tag)) or _proc_alive_for(d):
+        if _daemon_is_running(tag) or _proc_alive_for(d):
             return {"name": tag, "ok": True, "msg": "已在运行(锁内复核)"}
         if "module" in d:
             cmd = [sys.executable, "-u", "-m", d["module"]] + list(d["args"])
@@ -410,6 +508,17 @@ def start_one(d, force=False):
             cmd = [sys.executable, "-u", script] + list(d["args"])
             cwd = HERE
         log = _log_file(tag)
+        # 2026-12-08：publish 日志一天涨到 59MB（每轮 DAG 全量日志），启动前按大小截断，
+        # 只留尾部 5MB（保留最近排障信息，避免无限增长）。
+        try:
+            if os.path.exists(log) and os.path.getsize(log) > 30 * 1024 * 1024:
+                with open(log, "rb") as _f:
+                    _f.seek(-5 * 1024 * 1024, os.SEEK_END)
+                    _tail = _f.read()
+                with open(log, "wb") as _f:
+                    _f.write(b"...(truncated 30MB+ before start)...\n" + _tail)
+        except OSError:
+            pass
         try:
             os.makedirs(os.path.dirname(log), exist_ok=True)
             with open(log, "ab") as f:
@@ -437,10 +546,19 @@ def start_one(d, force=False):
                         _env["PYTHONPATH"] = os.pathsep.join(_keep)
                     else:
                         _env.pop("PYTHONPATH", None)
+                # 2026-12-16：必须**脱离会话**（DETACHED_PROCESS）。
+                # 原来只有 CREATE_NEW_PROCESS_GROUP（新建进程组），父会话结束时
+                # 进程仍会被连带回收 → 实测 21:28 起的 7 个守护在 21:47 全部消失，
+                # 收盘后 qmt_heartbeat/watchdog 也一起没了（它们本该活到次日 08:00）。
+                # DETACHED_PROCESS 让守护不依赖启动它的终端会话，独立存活。
+                # 2026-12-16 追加 CREATE_NO_WINDOW：守护本体及其派生子进程都不得
+                # 再开控制台窗口（GUI 里看到「黑色 cmd 框一闪即逝」）。
+                _flags = 0
+                if os.name == "nt":
+                    _flags = (subprocess.CREATE_NEW_PROCESS_GROUP
+                              | subprocess.DETACHED_PROCESS | _NOWIN)
                 p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                                     env=_env,
-                                     creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP
-                                                    if os.name == "nt" else 0))
+                                     env=_env, creationflags=_flags)
             with open(_pid_file(tag), "w", encoding="utf-8") as f:
                 f.write(str(p.pid))
             # 记录启动时间 → status 用它做「代码比进程新吗」的粗判（覆盖所有守护，
@@ -452,15 +570,89 @@ def start_one(d, force=False):
                                "script": d.get("module") or d["script"]}, f, ensure_ascii=False)
             except Exception:                                        # noqa: BLE001
                 pass
-            return {"name": tag, "ok": True, "pid": p.pid, "msg": "已启动"}
+            # 2026-12-16 启动自验：拉起后等一小段时间，确认「进程活着」且「心跳已建立」。
+            # 目的：拦住**半死进程**（进程在但立刻卡死/秒退）——它会让 watchdog 以为
+            # 「活着」而永远不再拉起，同时用户看到的是「后台停止」。
+            # 未建立心跳 → 杀掉并把退出码翻译成人话（exit=5 = 沙箱拦截，不是代码 bug）。
+            ok, msg = _verify_started(tag, p)
+            return {"name": tag, "ok": ok, "pid": p.pid, "msg": msg}
         except Exception as e:  # noqa: BLE001
             return {"name": tag, "ok": False, "msg": "启动失败: %s" % e}
 
 
+def _verify_started(tag, proc, wait=25.0):
+    """启动自验：等待心跳建立；不成立则杀掉进程并归因。
+
+    返回 (ok, msg)。
+
+    ⚠ 心跳周期各守护不同（bridge 每 10s、publish 每轮、scan 每轮），
+    所以先给一段「进程存活」宽限，再要求心跳出现；两者都失败才算启动失败。
+    """
+    try:
+        from daemon import daemon_health as DH
+    except Exception:                                        # noqa: BLE001
+        return True, "已启动（健康模块不可用，跳过自验）"
+    deadline = time.time() + wait
+    hb_seen = False
+    # 2026-12-18：旧心跳不能算「新进程已建立心跳」——
+    # 曾把前一进程刚写的 publish.json 误判为新启动成功，实际新子进程卡死在 4MB/0 CPU，
+    # watchdog 却打印「已启动（心跳已建立）」并放行。要求心跳属于新 pid（或写入时间晚于启动）。
+    _t_proc = None
+    try:
+        _t_proc = time.time()
+    except Exception:                                            # noqa: BLE001
+        pass
+    _hb_path = DH.heartbeat_path(tag)
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            rc = proc.returncode
+            cls = DH.classify_exit(rc)
+            DH.ops_note("start_failed", "%s 启动后秒退 rc=%s (%s)" % (tag, rc, cls["label"]))
+            return False, "已启动但 %ds 内退出 rc=%s（%s）→ %s" % (
+                wait, rc, cls["label"], cls["hint"])
+        try:
+            _hb = DH.read_heartbeat(tag) or {}
+            _pid_ok = (_hb.get("pid") == proc.pid) if _hb.get("pid") is not None else False
+            _mtime_ok = (os.path.isfile(_hb_path)
+                         and os.path.getmtime(_hb_path) >= (_t_proc or 0) - 1.0)
+            if (_pid_ok or _mtime_ok) and (DH.heartbeat_age_min(tag) or 99) <= 1.5:
+                hb_seen = True
+                break
+        except Exception:                                        # noqa: BLE001
+            pass
+        time.sleep(0.5)
+    if hb_seen:
+        return True, "已启动（心跳已建立）"
+    # 心跳没建立：进程还活着但可能卡死 → 杀掉，避免半死进程占位
+    if proc.poll() is None:
+        try:
+            proc.terminate()
+        except Exception:                                    # noqa: BLE001
+            pass
+        DH.ops_note("start_no_heartbeat", "%s 启动后 %ds 未建立心跳，已终止" % (tag, wait))
+        return False, "已启动但 %ds 未建立心跳 → 已终止（疑似卡死）" % wait
+    return True, "已启动（进程存活，心跳待下一轮）"
+
+
 def stop_one(d):
     tag = d["name"]
-    # 与 status 一致：pid 文件失效时也按进程扫描找真实进程，避免「杀不到→又接管」循环。
-    pid = _effective_pid(d, heal=False) or _read_pid(tag)
+    # 2026-12-16：杀之前必须用 cmdline 复核 pid 归属 ——
+    # PID 会被系统回收给别的进程，`taskkill /PID <被回收的pid> /T /F`
+    # 会**连坐杀掉无关进程树**（实测把 4 个守护一起带走、无任何日志）。
+    # 复核不通过 → 只清 pid 文件，绝不动别的进程。
+    pid = 0
+    try:
+        from daemon import daemon_health as DH
+        st = DH.probe_alive(tag)
+        if st.get("state") == DH.ALIVE:
+            pid = st.get("pid") or 0
+        elif st.get("state") == DH.UNKNOWN:
+            return {"name": tag, "ok": False,
+                    "msg": "探针不可用（无法确认进程归属），为避免误杀无关进程树，本次不执行停止"}
+    except Exception:                                            # noqa: BLE001
+        pid = _effective_pid(d, heal=False) or _read_pid(tag)
+    if not pid:
+        pid = _effective_pid(d, heal=False) or _read_pid(tag)
     if not pid or not _alive(pid):
         try:
             os.remove(_pid_file(tag))
@@ -470,7 +662,8 @@ def stop_one(d):
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                           capture_output=True, timeout=15)
+                           capture_output=True, timeout=15,
+                           creationflags=_NOWIN)
         else:
             os.kill(pid, signal.SIGTERM)
     except Exception as e:  # noqa: BLE001
@@ -543,14 +736,17 @@ def print_status(rows, as_json=False):
                           "rest_day": rest, "rest_note": note if rest else "",
                           "daemons": rows}, ensure_ascii=False, indent=1))
         return
-    icon = {"running": "🟢", "stale": "🟡", "stopped": "🔴", "rest": "⚪"}
+    icon = {"running": "🟢", "stale": "🟡", "stopped": "🔴", "rest": "⚪",
+            "unknown": "❔"}
     print("==== 后台守护状态（%s）====" % dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
     if rest:
         print("⚪ %s ｜下一开盘 %s" % (note, next_open_at().strftime("%m-%d %H:%M")))
     for r in rows:
-        print("%s %-14s pid=%-7s %-8s 日志心跳：%s（%s 分钟前）  %s"
+        hb = r.get("hb_age_min")
+        hb_txt = ("心跳 %s 分钟前" % hb) if hb is not None else "无独立心跳"
+        print("%s %-14s pid=%-7s %-8s %-10s｜日志 %s（%s 分钟前）  %s"
               % (icon.get(r["state"], "?"), r["name"],
-                 r["pid"] or "-", r["state"],
+                 r["pid"] or "-", r["state"], hb_txt,
                  r["log_mtime"] or "无",
                  r["log_age_min"] if r["log_age_min"] is not None else "-",
                  r["desc"]))
@@ -568,10 +764,64 @@ def print_status(rows, as_json=False):
                      "python smalltools/daemon/daemon_ctl.py restart %s" % r["name"]))
 
 
+def health(as_json=False):
+    """统一体检（2026-12-16）：一个命令看清「死循环 / 后台停止 / 心脏停止」三件事。
+
+    输出四块：
+      ① 探针自检（探针自己能不能用 —— 探针失效时 watchdog 会跳过动手）
+      ② 三态存活（ALIVE / DEAD / UNKNOWN）+ 独立心跳年龄
+      ③ 失败退避表（哪些槽位正在退避 = 死循环的早期信号）
+      ④ 最近运维留痕（探针异常 / 启动失败 / 退出码归因）
+    """
+    try:
+        from daemon import daemon_health as DH
+    except Exception as e:                                    # noqa: BLE001
+        print("健康模块不可用：%s" % e)
+        return 1
+    st = DH.probe_self_test()
+    rows = status_all()
+    bo = DH.backoff_all()
+    ops = []
+    op_path = os.path.join(RUN, "_daemon_ops.jsonl")
+    try:
+        if os.path.exists(op_path):
+            with open(op_path, encoding="utf-8", errors="replace") as f:
+                ops = [json.loads(x) for x in f.read().splitlines()[-12:] if x.strip()]
+    except Exception:                                        # noqa: BLE001
+        ops = []
+    doc = {"ts": dt.datetime.now().isoformat(), "probe": st, "daemons": rows,
+           "backoff": bo, "ops": ops}
+    if as_json:
+        print(json.dumps(doc, ensure_ascii=False, indent=1))
+        return 0
+    print("════ 守护健康体检（%s）════" % dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    print("① 探针自检：%s  %s" % ("✅ 可用" if st["ok"] else "❌ 失效（watchdog 将跳过拉起）",
+                                  st["detail"]))
+    print("② 存活与心跳：")
+    for r in rows:
+        hb = r.get("hb_age_min")
+        print("   %-14s %-8s pid=%-7s 探针=%-8s 心跳=%-10s 日志=%s 分钟前"
+              % (r["name"], r["state"], r["pid"] or "-", r.get("probe_state") or "-",
+                 ("%s 分钟前" % hb) if hb is not None else "无",
+                 r.get("log_age_min") if r.get("log_age_min") is not None else "-"))
+    print("③ 失败退避表（正在退避 = 死循环早期信号）：")
+    if bo:
+        for k, v in bo.items():
+            print("   %-22s 连续失败 %d 次，等待 %.0fs" % (k, v.get("tries", 0), v.get("wait", 0)))
+    else:
+        print("   （空）")
+    print("④ 最近运维留痕：")
+    for o in ops[-8:]:
+        print("   [%s] %s: %s" % (o.get("ts"), o.get("kind"), str(o.get("msg"))[:110]))
+    if not ops:
+        print("   （空）")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="StockAnalysis 后台守护统一控制层")
     ap.add_argument("cmd", choices=["status", "start", "stop", "restart",
-                                    "logs", "send", "list", "rest-wait"])
+                                    "logs", "send", "list", "rest-wait", "health"])
     ap.add_argument("target", nargs="?", default="all")
     ap.add_argument("extra", nargs="?", default="")
     ap.add_argument("--json", action="store_true")
@@ -589,6 +839,9 @@ def main():
         return
     if a.cmd == "status":
         print_status(status_all(a.stale_min), as_json=a.json)
+        return
+    if a.cmd == "health":
+        health(as_json=a.json)
         return
     if a.cmd == "logs":
         n = int(a.extra or TAIL_LINES)

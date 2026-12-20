@@ -18,7 +18,7 @@ daemon 在非交易时段（交易日收盘后→次日08:00、早间 00:00→08
   3) 去重：快讯按标题指纹与上一轮比对，只有「新增」标题参与关键词判定；
      确定级触发条件（含美股暴跌等量化阈值）持续期间，每小时更新一次。
 
-状态：smalltools/_records/_offhour_state.json（节流 ≥55 分钟、快讯标题指纹 ≤240 条）。
+状态：smalltools/records/_offhour_state.json（节流 ≥55 分钟、快讯标题指纹 ≤240 条）。
 手动：python news.offhour_watch.py [--dry] [--force]。
 """
 import datetime
@@ -34,11 +34,11 @@ sys.path.insert(0, TOOLS)
 sys.path.insert(0, ROOT)
 
 _STATE_FILE = os.path.join(TOOLS,
-                           "_records", "_offhour_state.json")
+                           "records", "_offhour_state.json")
 # 2026-09-17 用户口径：非交易时间只「采集 + 去重 + 存池」，推送交给 08:00 pre8
 # 与盘中 1h 节奏。采集到的新快讯落此池，次日 8:00 盘前/盘中当新闻因子消费。
 _POOL_FILE = os.path.join(TOOLS,
-                          "_records", "_offhour_news_pool.jsonl")
+                          "records", "_offhour_news_pool.jsonl")
 _THROTTLE_SEC = 55 * 60          # 每小时一轮（55 分钟节流防重复）
 _SEEN_MAX = 240                  # 快讯标题指纹上限
 _POOL_MAX = 400                  # 新闻池保底条数（超出按时间截断）

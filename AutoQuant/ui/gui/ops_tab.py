@@ -14,6 +14,8 @@
 ④ QMT 强制选择：`qmt/qmt_force_select.py`（数据源档位 / 竞价龙头 / 强制推模拟盘 / 链路自检）
 ⑤ 终端命令（2026-12-06）：下拉「类别 → 命令 → 功能」，选中即显示该命令有哪些功能、
    参数自动填入可编辑框；不新增一命令一按钮，命令表 TERMINAL_COMMANDS 是单一事实源。
+⑥ 自定义命令（2026-12-09）：终端命令页底部加自由输入框（回车即执行），可粘贴任意
+   `python smalltools/xxx.py --args` 一行；不以 .py 结尾的（Gradle / shell）只复制到剪贴板。
 
 用户口径：「命令操作尽量集成到 UI」。本页只做四件事——拼命令、起子进程、把 stdout 贴到日志框、
 必要时复制源码/命令到剪贴板，不实现任何逻辑，真正的口径全部留在 smalltools 脚本里（单一事实源）。
@@ -22,11 +24,11 @@ import json
 import os
 import shlex
 
-from PyQt5.QtCore import QProcess, QProcessEnvironment
+from PyQt5.QtCore import QProcess, QProcessEnvironment, QSignalBlocker, Qt
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit,
-                             QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
-                             QVBoxLayout, QWidget)
+                             QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox,
+                             QSplitter, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
 
@@ -54,7 +56,11 @@ class _Runner(QWidget):
         self.status.setStyleSheet("color:#666;")
         self.status.setWordWrap(True)
         v.addWidget(self.status)
-        v.addLayout(self._build_bar())
+        bar = self._build_bar()
+        if isinstance(bar, QWidget):
+            v.addWidget(bar)
+        else:
+            v.addLayout(bar)
 
         self.log = QPlainTextEdit()
         f = QFont("Consolas")
@@ -75,6 +81,23 @@ class _Runner(QWidget):
         if tip:
             b.setToolTip(tip)
         b.clicked.connect(slot)
+        lay.addWidget(b)
+        return b
+
+    def _mk_more(self, lay, items, text="更多 ▾"):
+        """低频命令收进「更多」菜单（2026-12-09）： kept 常用按钮直接可见，其余按需展开。"""
+        b = QToolButton()
+        b.setText(text)
+        b.setPopupMode(QToolButton.InstantPopup)
+        m = QMenu(b)
+        for item in items:
+            label, slot = item[0], item[1]
+            tip = item[2] if len(item) > 2 else ""
+            act = m.addAction(label)
+            act.triggered.connect(slot)
+            if tip:
+                act.setToolTip(tip)
+        b.setMenu(m)
         lay.addWidget(b)
         return b
 
@@ -133,26 +156,27 @@ class KlinePanel(_Runner):
         lay = QHBoxLayout()
         self._mk_btn(lay, "🔍 体检（不写盘）",
                      lambda: self.run("kline/kline_rebuild.py", ["--audit"], "体检"))
-        # 2026-12-06：动态基础池（周更 Top500 + 滞回 buffer）+ 按年 K 线分片推送
-        self._mk_btn(lay, "🔄 重建基础池500(滞回)",
-                     lambda: self.run("screen/midcap_dynamic.py",
-                                      ["--top", "500", "--buffer", "50"], "动态基础池"),
-                     "只取本机有 K 线的活跃 Top500，保留 450~550 名旧票，写回 PC/APK 两份")
-        self._mk_btn(lay, "📦 K线按年推送",
-                     lambda: self.run("push/push_kline_years.py",
-                                      ["--push", "--years", "2024,2025,2026"], "按年推送"),
-                     "adb push 近 3 年分片到手机 files/push/kline/")
-        self._mk_btn(lay, "📋 高息缺口清单",
-                     lambda: self.run("kline/kline_expand_highdiv.py", ["--list"], "高息缺口"))
-        self._mk_btn(lay, "⬇ 高息抓取 + 重建",
-                     lambda: self.run("kline/kline_expand_highdiv.py",
-                                      ["--fetch", "--build", "--limit", "300"],
-                                      "高息池补全"),
-                     "抓 raw 缓存后重建并写回 store，约 3~8 分钟")
-        self._mk_btn(lay, "🔧 重建全部受影响票",
-                     lambda: self.run("kline/kline_rebuild.py", ["--all-affected", "--apply"],
-                                      "重建受影响票"),
-                     "会写回 data/kline_store.json")
+        # 2026-12-09：低频重建/推送收进「更多」，首屏只留高频三项。
+        self._mk_more(lay, [
+            ("🔄 重建基础池500(滞回)",
+             lambda: self.run("screen/midcap_dynamic.py",
+                              ["--top", "500", "--buffer", "50"], "动态基础池"),
+             "只取本机有 K 线的活跃 Top500，保留 450~550 名旧票，写回 PC/APK 两份"),
+            ("📦 K线按年推送",
+             lambda: self.run("push/push_kline_years.py",
+                              ["--push", "--years", "2024,2025,2026"], "按年推送"),
+             "adb push 近 3 年分片到手机 files/push/kline/"),
+            ("📋 高息缺口清单",
+             lambda: self.run("kline/kline_expand_highdiv.py", ["--list"], "高息缺口")),
+            ("⬇ 高息抓取 + 重建",
+             lambda: self.run("kline/kline_expand_highdiv.py",
+                              ["--fetch", "--build", "--limit", "300"], "高息池补全"),
+             "抓 raw 缓存后重建并写回 store，约 3~8 分钟"),
+            ("🔧 重建全部受影响票",
+             lambda: self.run("kline/kline_rebuild.py", ["--all-affected", "--apply"],
+                              "重建受影响票"),
+             "会写回 data/kline_store.json"),
+        ])
         lay.addWidget(QLabel("指定票"))
         self.codes_edit = QLineEdit()
         self.codes_edit.setPlaceholderText("sh600188 sh601225（空格分隔）")
@@ -203,21 +227,23 @@ class CloudPanel(_Runner):
         self._mk_btn(lay, "⬆ 上传精选推送包",
                      lambda: self.run("push/push_bundle.py", ["--upload"], "上传 push_latest"),
                      "push_latest.json + 结构化表格，APK 消费这份")
-        self._mk_btn(lay, "⬆ 上传拟合参数",
-                     lambda: self.run("cloud/cloud_upload_params.py", [], "上传参数"))
-        self._mk_btn(lay, "⬆ 上传行情库(COS)",
-                     lambda: self.run("cloud/cloud_upload_db.py", [], "上传 market_data.db"),
-                     "170MB，慢；能用 USB 直推就用右边那个")
         self._mk_btn(lay, "🔌 USB 直推行情库",
                      lambda: self.run("tools/push_bigfile.py", ["db"], "adb push 行情库"),
                      "adb push 到 APK 私有目录，最快")
-        self._mk_btn(lay, "📋 push 清单",
-                     lambda: self.run("tools/push_bigfile.py", ["list"], "push 清单"))
-        self._mk_btn(lay, "⬇ 拉手机上传包",
-                     lambda: self.run("cloud/cloud_download.py", ["--max", "1", "--merge"],
-                                      "下载手机上传包"))
-        self._mk_btn(lay, "⬇ 下载参数回流",
-                     lambda: self.run("cloud/cloud_download.py", ["--params"], "下载参数"))
+        self._mk_more(lay, [
+            ("⬆ 上传拟合参数",
+             lambda: self.run("cloud/cloud_upload_params.py", [], "上传参数")),
+            ("⬆ 上传行情库(COS)",
+             lambda: self.run("cloud/cloud_upload_db.py", [], "上传 market_data.db"),
+             "170MB，慢；能用 USB 直推就用上面那个"),
+            ("📋 push 清单",
+             lambda: self.run("tools/push_bigfile.py", ["list"], "push 清单")),
+            ("⬇ 拉手机上传包",
+             lambda: self.run("cloud/cloud_download.py", ["--max", "1", "--merge"],
+                              "下载手机上传包")),
+            ("⬇ 下载参数回流",
+             lambda: self.run("cloud/cloud_download.py", ["--params"], "下载参数")),
+        ])
         return lay
 
 
@@ -243,11 +269,6 @@ class IntelPanel(_Runner):
                      "查 event_library.json 在该日生效的宏观事件")
         self._mk_btn(lay, "🧹 新闻池 drain",
                      lambda: self.run("news/offhour_watch.py", ["--drain"], "消费新闻池"))
-        self._mk_btn(lay, "📄 外部资料扫描",
-                     lambda: self.run("tools/refer_docs_watch.py", [], "扫描 refer_docs"),
-                     "扫 E:\\Android\\refer_docs 有无新文档")
-        self._mk_btn(lay, "📚 资料台账",
-                     lambda: self.run("tools/refer_docs_watch.py", ["--list"], "台账"))
         lay.addWidget(QLabel("留档"))
         self.links_spin = QSpinBox()
         self.links_spin.setRange(5, 200)
@@ -257,6 +278,13 @@ class IntelPanel(_Runner):
         self._mk_btn(lay, "🔗 新闻留档",
                      lambda: self.run("news/news_watch.py",
                                       ["--links", str(self.links_spin.value())], "新闻留档"))
+        self._mk_more(lay, [
+            ("📄 外部资料扫描",
+             lambda: self.run("tools/refer_docs_watch.py", [], "扫描 refer_docs"),
+             "扫 E:\\Android\\refer_docs 有无新文档"),
+            ("📚 资料台账",
+             lambda: self.run("tools/refer_docs_watch.py", ["--list"], "台账")),
+        ])
         return lay
 
     def _run_events(self):
@@ -292,7 +320,7 @@ class _DropdownPanel(_Runner):
     子类只需提供 COMMANDS（命令表，单一事实源）与可选的 action 方法。
     """
     COMMANDS = ()
-    DETAIL_H = 115
+    DETAIL_MAX_H = 420          # 2026-12-09：按功能条数自适应，兼顾窗口总高不出现外层滚动
 
     def __init__(self, parent=None):
         self.group_combo = None
@@ -302,41 +330,70 @@ class _DropdownPanel(_Runner):
         self.detail = None
         self._loading = False
         super().__init__(parent)
+        self._make_splitter()
         self._fill_groups()
 
+    def _make_splitter(self):
+        """控件区与日志区之间加可拖动分隔条（用户口径：单击长按上下移动）。"""
+        v = self.layout()
+        top = getattr(self, "_cmd_host", None)
+        if top is None or v is None:
+            return
+        v.removeWidget(top)
+        v.removeWidget(self.log)
+        sp = QSplitter(Qt.Vertical)
+        sp.setObjectName("cmd_log_splitter")
+        sp.addWidget(top)
+        sp.addWidget(self.log)
+        sp.setStretchFactor(0, 1)
+        sp.setStretchFactor(1, 1)
+        sp.setSizes([420, 260])
+        v.insertWidget(1, sp)
+        self._cmd_splitter = sp
+
     def _build_bar(self):
-        v = QVBoxLayout()
+        """两行布局：类别/命令/功能各占足够宽度，参数独占一行；功能清单整屏可见。"""
+        host = QWidget()
+        self._cmd_host = host
+        v = QVBoxLayout(host)
         row = QHBoxLayout()
         row.addWidget(QLabel("类别"))
         self.group_combo = QComboBox()
-        self.group_combo.setMaximumWidth(150)
+        self.group_combo.setMaximumWidth(170)
+        self.group_combo.view().setMinimumWidth(340)
         row.addWidget(self.group_combo)
         row.addWidget(QLabel("命令"))
         self.cmd_combo = QComboBox()
-        self.cmd_combo.setMinimumWidth(230)
-        row.addWidget(self.cmd_combo)
+        self.cmd_combo.setMinimumWidth(420)
+        self.cmd_combo.view().setMinimumWidth(620)
+        row.addWidget(self.cmd_combo, 1)
         row.addWidget(QLabel("功能"))
         self.func_combo = QComboBox()
-        self.func_combo.setMinimumWidth(190)
-        row.addWidget(self.func_combo)
-        row.addWidget(QLabel("参数"))
+        self.func_combo.setMinimumWidth(340)
+        self.func_combo.view().setMinimumWidth(620)
+        row.addWidget(self.func_combo, 1)
+        v.addLayout(row)
+
+        row2 = QHBoxLayout()
+        row2.addWidget(QLabel("参数"))
         self.args_edit = QLineEdit()
         self.args_edit.setPlaceholderText("可直接编辑参数后再执行")
-        row.addWidget(self.args_edit, 1)
-        self._mk_btn(row, "▶ 执行", self._exec)
-        self._mk_btn(row, "⧉ 复制", self._copy)
-        v.addLayout(row)
+        row2.addWidget(self.args_edit, 1)
+        self._mk_btn(row2, "▶ 执行", self._exec)
+        self._mk_btn(row2, "⧉ 复制", self._copy)
+        v.addLayout(row2)
 
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
-        self.detail.setMaximumHeight(self.DETAIL_H)
+        self.detail.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        self.detail.setFixedHeight(self.DETAIL_MAX_H)
         self.detail.setPlaceholderText("选中命令后，这里列出它有哪些功能")
         v.addWidget(self.detail)
 
         self.group_combo.currentIndexChanged.connect(self._on_group)
         self.cmd_combo.currentIndexChanged.connect(self._on_cmd)
         self.func_combo.currentIndexChanged.connect(self._on_func)
-        return v
+        return host
 
     def _fill_groups(self):
         groups = []
@@ -380,6 +437,10 @@ class _DropdownPanel(_Runner):
         for name, _args, tip in c["funcs"]:
             lines.append("  · %s — %s" % (name, tip))
         self.detail.setPlainText("\n".join(lines))
+        # 高度随功能条数自适应：选中命令后一眼看完全部功能，不再被 115px 逼出滚动条。
+        # 不用 document().size() —— 未 show 时宽度为 0，会算出 84px 的假高度。
+        nlines = len(lines) + len(c.get("desc") or "") // 90
+        self.detail.setFixedHeight(max(100, min(self.DETAIL_MAX_H, 22 + 18 * nlines)))
         self._on_func(self.func_combo.currentIndex())
 
     def _on_func(self, _idx):
@@ -448,21 +509,23 @@ class DaemonPanel(_Runner):
         lay = QHBoxLayout()
         self._mk_btn(lay, "📊 守护状态",
                      lambda: self.run("daemon/daemon_ctl.py", ["status"], "守护状态"))
-        self._mk_btn(lay, "⬇ 增量K线",
-                     lambda: self.run("ingest/update_cache_inc.py", [], "增量K线"),
-                     "补最新交易日 K 线（约 1~2 分钟）")
-        self._mk_btn(lay, "📡 情报一轮",
-                     lambda: self.run("market/market_scan.py", ["--once"], "盘中情报一轮"))
-        self._mk_btn(lay, "📰 新闻一轮",
-                     lambda: self.run("news/daily_intel.py", ["--dry"], "新闻一轮(不推送)"))
         self._mk_btn(lay, "🎯 选股一轮(不推送)",
                      lambda: self.run("publish_candidates.py", ["--dry", "--no-push"], "选股一轮"))
-        self._mk_btn(lay, "📈 工作台统计上传",
-                     lambda: self.run("workbench/stats_workbench.py", ["--upload"], "统计重生成+上传"))
-        self._mk_btn(lay, "🔁 雷达刷新+上传",
-                     lambda: self.run("screen/ambush_rank.py", ["--save", "--upload"], "雷达刷新"))
-        self._mk_btn(lay, "🩺 GUI体检",
-                     lambda: self.run("tools/gui_tab_smoke.py", [], "GUI 冒烟"))
+        self._mk_more(lay, [
+            ("⬇ 增量K线",
+             lambda: self.run("ingest/update_cache_inc.py", [], "增量K线"),
+             "补最新交易日 K 线（约 1~2 分钟）"),
+            ("📡 情报一轮",
+             lambda: self.run("market/market_scan.py", ["--once"], "盘中情报一轮")),
+            ("📰 新闻一轮",
+             lambda: self.run("news/daily_intel.py", ["--dry"], "新闻一轮(不推送)")),
+            ("📈 工作台统计上传",
+             lambda: self.run("workbench/stats_workbench.py", ["--upload"], "统计重生成+上传")),
+            ("🔁 雷达刷新+上传",
+             lambda: self.run("screen/ambush_rank.py", ["--save", "--upload"], "雷达刷新")),
+            ("🩺 GUI体检",
+             lambda: self.run("tools/gui_tab_smoke.py", [], "GUI 冒烟")),
+        ])
         return lay
 
 
@@ -471,9 +534,17 @@ class DaemonPanel(_Runner):
 # 用户口径：「单按钮的组合写法按功能分类分成几个下拉」。
 # 与终端命令页共用 _DropdownPanel，命令表 QMT_COMMANDS 是单一事实源，
 # 真正的实现全在 smalltools/qmt/*，本页只拼命令 / 复制源码。
+# 三个 QMT 策略版本必须一致（2026-12-09 用户口径），新增策略只需往这里加一行。
+STRATEGY_VERSION = "v20261209a"
+STRATEGY_FILES = {
+    "WBO.py": "唯一下单实例：股票/竞价/订单验签（1分钟）",
+    "WBO_Meta.py": "数据实例：快探测 + cb_export.json（不下单）",
+    "WBO_CB.py": "可转债 T+0 决策实例（默认观察，cb_live.flag 打开才写单）",
+}
+
 QMT_COMMANDS = [
     {"group": "① 数据源档位", "label": "数据源 qmt_force_select", "script": "qmt/qmt_force_select.py",
-     "desc": "读/写 data/qmt_bridge/data_source.flag。AUTO=QMT新鲜优先否则本地；QMT=强制桥接（断链抛错，不静默回退）；OFFLINE=只用离线库。进页自动跑一次 --source-show。",
+     "desc": "读/写 data/qmt_bridge/data_source.flag。AUTO=QMT新鲜优先否则本地；QMT=强制桥接（断链抛错，不静默回退）；OFFLINE=只用离线库。进页直接读 flag 显示当前档位（不启子进程）。",
      "funcs": [
          ("读取当前档位", ["--source-show"], "只看不写，输出当前档位与环境变量"),
          ("设为 AUTO", ["--source", "AUTO"], "恢复自动（推荐默认）"),
@@ -499,7 +570,7 @@ QMT_COMMANDS = [
          ("用已存龙头推单", ["--push", "--use-leaders"], "复用上次竞价龙头，不重新算榜"),
      ]},
     {"group": "④ 保活与清理", "label": "心跳/清理 qmt_force_select", "script": "qmt/qmt_force_select.py",
-     "desc": "WBO.resonance_poll 70~140s/轮，而 live+token TTL 只有 30s；一次性签发的 token 必然在 QMT 下一轮读到前过期 → 每轮 BLOCKED。保活只重签 meta/心跳，不改 orders/consumed，安全闸一个都没放宽。",
+     "desc": "WBO 文件桥接按 CHECK_INTERVAL_SEC=10s 轮询 orders.json，但每轮还要导出全历史K线/分钟线/竞价快照，实际读单可能滞后；live+token TTL 只有 30s，观察到 BLOCKED 即令牌过期。保活只重签 meta/心跳，不改 orders/consumed，安全闸一个都没放宽。",
      "funcs": [
          ("心跳续期 300s", ["--keepalive", "300"], "对已下单未消费的单续期，全部消费即提前结束"),
          ("心跳续期 600s", ["--keepalive", "600"], "更长的观察窗口"),
@@ -512,8 +583,10 @@ QMT_COMMANDS = [
          ("状态+数据源", ["--source-show"], "单独看数据源档位"),
      ]},
     {"group": "⑤ 诊断与对账", "label": "开盘预检 qmt_preflight", "script": "qmt/qmt_preflight.py",
-     "desc": "开盘前逐项检查 QMT 进程、桥接文件、心跳、账号、模拟盘开关。",
-     "funcs": [("预检", [], "打印预检清单")]},
+     "desc": "开盘前逐项检查 QMT 进程、桥接文件、心跳、账号、模拟盘开关。"
+             "默认只读 push_latest 给候选数（秒回）；--deep 才跑完整共振链路（加载全量 K 线，约 30 秒）。",
+     "funcs": [("预检（快）", [], "秒回版，推荐日常用"),
+               ("预检 --deep", ["--deep"], "完整共振链路，慢但能验证选股 DAG")]},
     {"group": "⑤ 诊断与对账", "label": "模拟盘对账 qmt_sim_audit", "script": "qmt/qmt_sim_audit.py",
      "desc": "从 fills.json + QMT 日志重建模拟持仓台账，核对「已报未成交/已成交」。",
      "funcs": [("对账", [], "打印模拟持仓与委托状态")]},
@@ -534,15 +607,20 @@ QMT_COMMANDS = [
          ("--request-codes", ["--request-codes", "600895.SH", "--limit", "40"], "指定 WBO 下轮合约元数据票池"),
          ("--clear-request", ["--clear-request"], "回到 pool_export 默认票池"),
      ]},
-    {"group": "⑥ 部署与源码", "label": "复制 WBO 源码", "script": None, "action": "copy_wbo",
-     "desc": "把 core/qmt/WBO.py（唯一下单实例，banner v20261207a）复制到剪贴板 → QMT 模型编辑器 Ctrl+A/Ctrl/V → 重新运行。只改 PC 源码不会生效；策略 print 只在 XtClient_FormulaOutput_*.log。",
-     "funcs": [("复制到剪贴板", [], "QMT 模型交易界面须只保留唯一一个 WBO 实例")]},
-    {"group": "⑥ 部署与源码", "label": "复制 WBO_Meta 源码", "script": None, "action": "copy_wbo_meta",
-     "desc": "把独立数据策略 core/qmt/WBO_Meta.py（banner v20261207a）复制到剪贴板 → QMT 新建第二个模型运行。"
-             "此版实测第二个独立模型连 handlebar 都不触发，改为 init() 内同步首导出（banner 出现即写盘）"
-             "+ handlebar 600s 续跑，否则 META_FULL_EXPORT 恒为 0；"
-             "只导出 meta_full_export.json / cb_export.json，不下单。",
-     "funcs": [("复制到剪贴板", [], "新建第二个模型，不要覆盖主 WBO；周期建议日线")]},
+    {"group": "⑥ 部署与源码", "label": "复制策略源码（下拉选）", "script": None,
+     "action": "copy_strategy",
+     "desc": "在本页顶部「策略」下拉里选 WBO / WBO_Meta / WBO_CB，点执行把对应源码复制到剪贴板。"
+             "三个文件版本必须一致（%s）；改了 PC 源码不会自动生效，要在 QMT 模型编辑器 Ctrl+A 后重新粘贴并加密运行。"
+             "WBO_CB 默认只写 cb_signals.json 观察，改 data/qmt_bridge/cb_live.flag 为「live:true」才写订单。"
+             % STRATEGY_VERSION,
+     "funcs": [("复制到剪贴板", [], "QMT 里 Ctrl+A 后从第一列粘贴；首行必须顶格 # coding:utf-8")]},
+    {"group": "⑥ 部署与源码", "label": "导出 QMT 日志+源码（发给 deepseek）", "script": None,
+     "action": "export_qmt_logs",
+     "desc": "把 QMT 三类策略日志（尾部 8000 行）+ core/qmt/WBO.py、WBO_Meta.py 源码 + "
+             "orders/fills/心跳/竞价/持仓/元数据等桥接快照打成一个 zip，路径自动复制到剪贴板。"
+             "用途：直接发给 deepseek 定位「策略没信号 / 同一策略多标的没独立运行 / 委托被拒」。"
+             "只读导出，不动 QMT 与仓库文件。",
+     "funcs": [("导出并复制路径", [], "输出到 output/qmt_export_<时间>.zip")]},
     {"group": "⑦ 实例运维与周期", "label": "实例盘点 qmt_instance_ctl", "script": "qmt/qmt_instance_ctl.py",
      "desc": "模型交易里 UI 点「停止」对僵死 reqid 无效（日志刷 subscribeQuote, formula instance not found）。"
              "PC 侧没有「停止运行中策略」的 SDK 接口，QMT 的 .py 又是客户端加密的 → 唯一不依赖 UI 的清理方式 = 重启客户端。"
@@ -575,6 +653,18 @@ QMT_COMMANDS = [
           "python smalltools/qmt/qmt_instance_ctl.py --stop-only --apply",
           "不自动拉起，需手工启动 QMT"),
      ]},
+    {"group": "⑧ 清空与重置", "label": "清空今日选股记录", "script": None,
+     "action": "clear_today_picks",
+     "desc": "只清**今天**的候选与台账，历史台账不动；改前自动备份到 tmp/pick_reset_<时间>/。"
+             "范围 = push_latest 候选 + pick_round_ledger 今日行 + round_tables 今日 CSV。"
+             "点「执行」会先弹确认框。",
+     "funcs": [("清空今日选股记录", [], "只清选股侧，保留 QMT 信号")]},
+    {"group": "⑧ 清空与重置", "label": "清空今日 QMT 信号", "script": None,
+     "action": "clear_qmt_signals",
+     "desc": "清 orders 未消费单 + fills 今日 SENT/DEAL + 模拟持仓 + 当日去重记录"
+             "（BLOCKED 诊断默认保留，--all-fills 才清）；同时清今日选股记录。"
+             "改前自动备份到 tmp/pick_reset_<时间>/。点「执行」会先弹确认框。",
+     "funcs": [("清空今日选股+QMT信号", [], "选股侧 + orders/fills/模拟持仓")]},
 ]
 
 
@@ -587,27 +677,77 @@ class QmtPanel(_DropdownPanel):
     TITLE = "QMT 强制选择"
     HINT = ("强制选择 = 绕开「非交易时段 / 非当日推送」两道闸把候选写进 QMT 模拟盘；"
             "live+token+30s心跳+HMAC+主板+单笔3万 六道安全闸不绕。"
-            "QMT 轮询 70~140s/轮而 token TTL 30s，推送后会自动续期保活最多 5 分钟并回显 SENT/PASSORDER；"
+            "WBO 按 10s 轮询但全量导出会拖慢读单，token TTL 仅 30s；推送后会续期保活最多 5 分钟并回显 SENT/DEAL；"
             "QMT「模型交易」必须点运行且只保留唯一一个 WBO 实例。")
     COMMANDS = QMT_COMMANDS
 
     def __init__(self, parent=None):
+        self.strategy_combo = None
         super().__init__(parent)
-        self.run("qmt/qmt_force_select.py", ["--source-show"], "读取数据源档位")
+        # 2026-12-09：原先进页就起 python 子进程跑 --source-show（导入 pandas 等，
+        # 首次打开运维页明显卡）。档位就是磁盘上一个 JSON，直接读，零子进程。
+        self._show_source_local()
+
+    def _show_source_local(self):
+        p = os.path.join(py_runner.repo_root() or "", "data", "qmt_bridge", "data_source.flag")
+        mode = "?"
+        try:
+            with open(p, encoding="utf-8") as f:
+                mode = str((json.load(f) or {}).get("mode") or "?").upper()
+        except Exception:  # noqa: BLE001
+            pass
+        env = os.environ.get("DATA_SOURCE") or ""
+        self.status.setText("数据源档位 = %s（落盘 flag；%s）"
+                            % (mode, ("本次环境变量 DATA_SOURCE=%s 覆盖" % env) if env else "无环境变量覆盖"))
+        self.log.appendPlainText("数据源档位 = %s ｜ %s ｜ 改档位选「① 数据源档位」命令"
+                                 % (mode, p))
+
+    def _build_bar(self):
+        """顶部加「策略」下拉：以后加新策略只需改 STRATEGY_FILES。"""
+        host = super()._build_bar()
+        v = host.layout() if isinstance(host, QWidget) else host
+        row = QHBoxLayout()
+        row.addWidget(QLabel("策略"))
+        self.strategy_combo = QComboBox()
+        for name, role in STRATEGY_FILES.items():
+            self.strategy_combo.addItem(name, role)
+        self.strategy_combo.view().setMinimumWidth(420)
+        self.strategy_combo.setToolTip("WBO / WBO_Meta / WBO_CB 版本必须一致："
+                                       + STRATEGY_VERSION)
+        row.addWidget(self.strategy_combo)
+        row.addWidget(QLabel("（选好后用「⑥ 部署与源码 → 复制策略源码」）"))
+        row.addStretch(1)
+        v.insertLayout(0, row)
+        return host if isinstance(host, QWidget) else v
+
+    def copy_strategy(self):
+        name = (self.strategy_combo.currentText() if self.strategy_combo else "") or "WBO.py"
+        role = STRATEGY_FILES.get(name, "")
+        self._copy_qmt_file(name, STRATEGY_VERSION)
+        self.log.appendPlainText("策略角色：%s ｜ 统一版本 %s" % (role, STRATEGY_VERSION))
 
     def copy_wbo(self):
-        self._copy_qmt_file("WBO.py", "v20261207a")
+        self._copy_qmt_file("WBO.py", STRATEGY_VERSION)
 
     def copy_wbo_meta(self):
-        self._copy_qmt_file("WBO_Meta.py", "v20261207a")
+        self._copy_qmt_file("WBO_Meta.py", STRATEGY_VERSION)
 
     def _copy_qmt_file(self, name, banner):
         p = os.path.join(py_runner.repo_root() or "", "core", "qmt", name)
-        self._copy_path(p, name, banner)
+        self._copy_path(os.path.normpath(p), name, banner)
 
     def _copy_path(self, p, name, banner):
         try:
             s = open(p, encoding="utf-8").read()
+            # 2026-12-09 QMT 粘贴事故：仓库 WBO.py 是 CRLF（且台账注释是新加的 LF），
+            # QMT 编辑器对混合换行敏感，首行被它加缩进后直接
+            # `IndentationError: unexpected indent (<string>, line 1)`。
+            # 剪贴板统一成 LF，并去掉 BOM/首行前导空白；中文保留 UTF-8（WBO_Meta 同法已验证可跑）。
+            s = s.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+            lines = s.split("\n")
+            if lines and lines[0][:1] in (" ", "\t"):
+                lines[0] = lines[0].lstrip()
+            s = "\n".join(lines)
             QApplication.clipboard().setText(s)
             self.status.setText("✅ 已复制 %s（%d 字符）→ QMT 模型编辑器 Ctrl+A / Ctrl+V / 重新运行"
                                 % (name, len(s)))
@@ -616,7 +756,7 @@ class QmtPanel(_DropdownPanel):
                 self.log.appendPlainText("纯数据策略：请在「模型交易」新建第二个模型运行，"
                                         "只导出 meta_full_export.json / cb_export.json，不下单；"
                                         "主 WBO 仍必须是唯一下单实例。")
-                self.log.appendPlainText("v20261207a 修复：实测第二个独立模型连 handlebar 都不触发，"
+                self.log.appendPlainText("v20261209a 修复：实测第二个独立模型连 handlebar 都不触发，"
                                         "改为 init() 内同步首导出（banner 出现即写文件）+ handlebar 600s 续跑；"
                                         "必须重新粘贴并重新运行，否则 META_FULL_EXPORT 恒为 0。")
             else:
@@ -626,6 +766,93 @@ class QmtPanel(_DropdownPanel):
         except Exception as e:  # noqa: BLE001
             self.status.setText("复制失败：%s" % e)
 
+    def export_qmt_logs(self):
+        """导出 QMT 策略日志 + 源码 + 桥接快照（2026-12-07 用户需求）。
+
+        用途：把「代码 + 策略日志」打成一个 zip 发给 deepseek，定位
+        「策略监控多标的 / 信号没触发 / 委托异常」这类问题。
+        只读 QMT 与仓库文件，不写回；日志只取尾部 8000 行（原始可能几十 MB）。
+        """
+        import datetime
+        import zipfile
+
+        day = datetime.datetime.now().strftime("%Y%m%d")
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        root = py_runner.repo_root() or os.getcwd()
+        logdir = r"D:\QMT\userdata\log"
+        zip_path = os.path.join(root, "output", "qmt_export_%s.zip" % stamp)
+        TAIL = 8000
+        items = []
+        for name in ("XtClient_%s.log" % day,
+                     "XtClient_Formula_%s.log" % day,
+                     "XtClient_FormulaOutput_%s.log" % day):
+            p = os.path.join(logdir, name)
+            if os.path.isfile(p):
+                items.append(("qmt_log/" + name, p, TAIL))
+        for name in ("WBO.py", "WBO_Meta.py", "WBO_CB.py"):
+            p = os.path.join(root, "core", "qmt", name)
+            if os.path.isfile(p):
+                items.append(("code/" + name, p, 0))
+        for name in ("orders.json", "fills.json", "live_heartbeat.json",
+                     "auction_snapshot.json", "sim_positions.json",
+                     "positions_export.json", "meta_full_export.json", "cb_export.json"):
+            p = os.path.join(root, "data", "qmt_bridge", name)
+            if os.path.isfile(p):
+                items.append(("bridge/" + name, p, 0))
+        if not items:
+            self.status.setText("未找到可导出的 QMT 日志/文件（QMT 是否已启动？）")
+            return
+        try:
+            os.makedirs(os.path.dirname(zip_path), exist_ok=True)
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+                readme = [
+                    "导出时间: %s" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "QMT 日志目录: %s" % logdir,
+                    "日志只保留尾部 %d 行；源码与桥接 JSON 为全量。" % TAIL,
+                    "",
+                    "排查建议：把本 zip 直接发给 deepseek，并说明现象"
+                    "（例如「策略没信号」「同一策略监控多标的没独立运行」「委托被拒」）。",
+                ]
+                z.writestr("README.txt", "\r\n".join(readme))
+                for arc, p, tail in items:
+                    if tail:
+                        with open(p, encoding="utf-8", errors="replace") as f:
+                            lines = f.readlines()[-tail:]
+                        z.writestr(arc, "".join(lines))
+                    else:
+                        z.write(p, arc)
+            QApplication.clipboard().setText(zip_path)
+            self.status.setText("✅ 已导出 %d 个文件 → %s（路径已复制）" % (len(items), zip_path))
+            self.log.appendPlainText("导出完成：%s" % zip_path)
+            self.log.appendPlainText("内容：QMT 三类日志尾部 %d 行 + WBO/WBO_Meta 源码 + 桥接快照"
+                                     % TAIL)
+            self.log.appendPlainText("把该 zip 发 deepseek 即可定位策略问题；路径已复制到剪贴板。")
+        except Exception as e:  # noqa: BLE001
+            self.status.setText("导出失败：%s" % e)
+
+    def clear_today_picks(self):
+        """清空今日选股记录（2026-12-07 用户需求，破坏性操作先确认）。"""
+        self._confirm_clear(
+            "清空今日选股记录",
+            "只清**今天**的候选与轮次台账（push_latest 候选 / pick_round_ledger 今日行 / "
+            "round_tables 今日 CSV），历史台账不动。\n改前自动备份到 tmp/pick_reset_<时间>/。",
+            ["--apply"], "清空今日选股记录")
+
+    def clear_qmt_signals(self):
+        """清空今日 QMT 信号（orders 未消费单 / fills 今日有效回执 / 模拟持仓 / 去重 state）。"""
+        self._confirm_clear(
+            "清空今日 QMT 信号",
+            "清 orders 未消费单 + fills 今日 SENT/DEAL + 模拟持仓 + 当日去重记录"
+            "（BLOCKED 诊断默认保留），同时清今日选股记录。\n"
+            "改前自动备份到 tmp/pick_reset_<时间>/。",
+            ["--apply", "--qmt"], "清空今日 QMT 信号")
+
+    def _confirm_clear(self, title, msg, args, label):
+        r = QMessageBox.question(self, title, msg + "\n\n确定继续？",
+                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if r == QMessageBox.Yes:
+            self.run("pick/pick_reset.py", args, label)
+
 
 # ══════════════════════════ ⑤ 终端命令（下拉式，2026-12-06） ══════════════════════════
 # 用户口径：「命令操作尽量集成到 UI，但可以用下拉，不一定要一个控件对应一个命令，
@@ -634,6 +861,17 @@ class QmtPanel(_DropdownPanel):
 # script=None = 非 python 命令（gradlew / py_compile），UI 只复制到剪贴板：
 # IDE 沙箱里派生子进程会 exit=5，构建类必须在系统终端执行（AGENTS.md §2）。
 TERMINAL_COMMANDS = [
+    # 2026-12-08 用户口径：所有「双击/命令行」入口都要在 exe 里能点。
+    {"group": "守护总控", "label": "守护看门狗 daemon_guard", "script": "daemon/daemon_guard.py",
+     "desc": "08:55 自检 5 个守护（bridge/scan/publish/holdings_flow/responder），缺的自动 start。"
+             "起因：2026-12-08 全部守护停了 12 小时，当天盘前/竞价/盘中选股全没跑。"
+             "计划任务注册（--install-task）在 exe 里可直接执行，不受 IDE 沙箱限制。",
+     "funcs": [
+         ("立即自检+补启动", [], "缺哪个起哪个，已有跳过（等价 08:55 计划任务）"),
+         ("只报告不启动", ["--dry"], "先看状态再决定"),
+         ("注册 08:55 计划任务", ["--install-task"], "每天 08:55 自动跑本脚本"),
+         ("删除 08:55 计划任务", ["--remove-task"], "取消自启"),
+     ]},
     {"group": "守护总控", "label": "守护总控 daemon_ctl", "script": "daemon/daemon_ctl.py",
      "desc": "PC 后台 5 个守护统一控制层。target 可填 all / publish / scan / cloud / holdings；"
              "非交易日默认 rest 不启动，--force 可强起。环境变量 DAEMON_SKIP_NONTRADING=0 / "
@@ -652,9 +890,45 @@ TERMINAL_COMMANDS = [
          ("send", ["send", "all", "HELLO"], "向守护发控制消息（extra 自行替换）"),
          ("rest-wait", ["rest-wait"], "阻塞等到下一交易日开市"),
      ]},
+    {"group": "持仓与做T", "label": "短T出场双轨对比 short_t_exit", "script": "live/short_t_exit.py",
+     "desc": "hold5（持满5日+−6%止损）vs partial（+1%/+3%分档）模拟期并排对比。"
+             "每轮守护已把两条臂的决策写 data/records/short_t_shadow.jsonl，这里看哪个更好。",
+     "funcs": [
+         ("双轨对比", ["--shadow"], "按本地日K复算两条臂的纸面收益/胜率"),
+         ("跑一轮(不下单)", [], "只出计划表，不动真实持仓"),
+     ]},
+    {"group": "回测与统计", "label": "回测持仓天数 usecase_bt_accuracy", "script": "bt/usecase_bt_accuracy.py",
+     "desc": "按已有 partial 明细复算三周期+基金**实际持仓交易日**（不重跑选股），"
+             "并写 data/backtest/accuracy/holding_days_YYYYMMDD.json。",
+     "funcs": [
+         ("复算持仓天数", ["--recompute-days"], "短/中/长/基金 均持日·中位·P90"),
+         ("看历史对比", ["--compare"], "最近 8 次回测归档对比"),
+     ]},
+    {"group": "数据维护", "label": "K线库体检 kline_store", "script": "kline/kline_store.py",
+     "desc": "单一数据源 data/kline_store.json 的体检/修复：删除「名称=代码且交易所前缀错误」的脏键"
+             "（2026-12-08 实测 sh300548 / sz510500 / sz603160 三个重复键，会在共振/选股里冒充股票）。",
+     "funcs": [
+         ("体检(不写)", ["--prune-bad-keys", "--dry"], "只列出脏键与处理方式"),
+         ("清理脏键", ["--prune-bad-keys"], "删除重复键 + 重建 pklcache（约 2 分钟）"),
+     ]},
+    {"group": "数据维护", "label": "代码名表 code_names", "script": "tools/code_names.py",
+     "desc": "从 data/kline_store.json 抽 {代码: 中文名} 轻量表（data/code_names.json），"
+             "供 exe 技术扫描/APK 显示。新增标的或改名后跑一次。",
+     "funcs": [("重建名表", [], "约 25s，输出 data/code_names.json")]},
     {"group": "QMT 状态与诊断", "label": "QMT 全景状态 qmt_status", "script": "qmt/qmt_status.py",
      "desc": "QMT 接入第一命令：版本 banner / 桥接文件 / 心跳 / 历史导出进度 / 数据源档位。",
      "funcs": [("全景状态", [], "人读版一屏诊断"), ("--json", ["--json"], "机器可读，便于对账")]},
+    {"group": "QMT 状态与诊断", "label": "WBO 版本台账 qmt_wbo_version",
+     "script": "qmt/qmt_wbo_version.py",
+     "desc": "D:/QMT/python/WBO.py 与 WBO_Meta.py 都是单行 base64 密文（磁盘名 WBO_META.py），"
+             "加注释会让 QMT 解码失败，所以版本信息写在伴随文件：<名>.version.json（密文 sha256/"
+             "字节/mtime/来源 commit + 最近 20 条历史）、<名>.sha256、WBO_versions/（密文快照）。"
+             "「打印」不写盘，可随时核对「QMT 里跑的是不是仓库这版」。",
+     "funcs": [("打印比对（不写盘）", [], "明文/密文双指纹对照，只读"),
+               ("写台账 + 备份密文", ["--write"], "写两套伴随文件，并把当前密文存 WBO_versions/"),
+               ("只写 WBO_Meta", ["--only", "WBO_Meta", "--write"], "只给数据策略补台账"),
+               ("只写 WBO", ["--only", "WBO", "--write"], "只给下单实例补台账"),
+               ("写但不备份", ["--write", "--no-backup"], "密文快照已存在时省一次拷贝")]},
     {"group": "QMT 状态与诊断", "label": "实例/周期盘点 qmt_instance_ctl",
      "script": "qmt/qmt_instance_ctl.py",
      "desc": "盘点客户端进程、活跃/僵死 reqid、开机自启、模型周期与历史起始时间。"
@@ -715,10 +989,11 @@ TERMINAL_COMMANDS = [
      "funcs": [("请求单票", ["sh600103"], "下发单票 K 线请求"),
                ("--list", ["--list"], "列出待处理请求"),
                ("--clear", ["--clear"], "清空残留请求")]},
-    {"group": "QMT 数据同步", "label": "外部 xtquant 导入 qmt_import", "script": "qmt/qmt_import.py",
-     "desc": "⚠ 需 miniqmt 服务（当前极简版未开，运行会报无法连接 xtquant 服务）。"
-             "仅当券商开权限并启动 XtMiniQmt.exe 后可用；平时改走内置策略桥接或 DAT。",
-     "funcs": [("--stat", ["--stat"], "连通性探针"),
+    {"group": "QMT 数据同步", "label": "QMT 分钟线导入 qmt_import（文件桥）", "script": "qmt/qmt_import.py",
+     "desc": "2026-12-16：默认走**文件桥**（读 QMT 策略导出的 minute_export.json），"
+             "不需要 xtquant 服务；xtdata 直连仅在券商开了 xtquantservice 时才可用。",
+     "funcs": [("--bridge", ["--bridge", "--period", "5"], "文件桥导入 5 分钟线（推荐）"),
+               ("--bridge", ["--bridge", "--period", "1"], "文件桥导入 1 分钟线"),
                ("--from-store", ["--from-store", "--limit", "5"], "从本地库取 5 只试导"),
                ("--codes", ["--codes", "sh600895", "--period", "1d",
                             "--start", "20260101", "--end", "20261206"], "指定票/周期/区间")]},
@@ -744,7 +1019,7 @@ TERMINAL_COMMANDS = [
      "desc": "把模拟台账投影成 exe/APK 可展示的持仓视图。",
      "funcs": [("生成视图", [], "刷新模拟持仓视图")]},
     {"group": "QMT 交易闭环", "label": "强制选择组合 qmt_force_select", "script": "qmt/qmt_force_select.py",
-     "desc": "UI「QMT 强制选择」页的单按钮命令这里给组合写法：QMT 轮询 70~140s 而 token TTL 30s，"
+     "desc": "UI「QMT 强制选择」页的单按钮命令这里给组合写法：WBO 10s 轮询但全量导出拖慢读单、token TTL 30s，"
              "推单后必须续心跳保活，否则全 BLOCKED(>30s)。",
      "funcs": [("--clear", ["--clear"], "先清残留单，避免模型重启重放"),
                ("--push --keepalive", ["--push", "--keepalive", "300"], "推荐：推单 + 自动续期 5 分钟"),
@@ -763,38 +1038,132 @@ TERMINAL_COMMANDS = [
                ("先停守护", "gradlew.bat --stop", "AAPT2 Daemon startup failed 时先停守护再重建")]},
     {"group": "编译与自检", "label": "Python 语法检查（仅复制）", "script": None,
      "desc": "批量 py_compile，验证改动过的脚本没有语法错误；同样可在 exe 日志框看到结果。",
-     "funcs": [("核心脚本", "python -m py_compile core/qmt/WBO.py "
-                "smalltools/qmt/qmt_force_select.py AutoQuant/ui/gui/ops_tab.py "
-                "smalltools/qmt/qmt_contract_meta.py", "改过 WBO / 强制选择 / 运维页后跑")]},
+     "funcs": [("核心脚本", "python -m py_compile core/qmt/WBO.py core/qmt/WBO_Meta.py "
+                "smalltools/qmt/qmt_force_select.py smalltools/qmt/qmt_wbo_version.py "
+                "AutoQuant/ui/gui/ops_tab.py smalltools/qmt/qmt_contract_meta.py",
+                "改过 WBO / WBO_Meta / 强制选择 / 版本台账 / 运维页后跑")]},
 ]
 
 
 class TerminalPanel(_DropdownPanel):
-    """下拉「类别 → 命令 → 功能」；选中命令即列出它有哪些功能，参数可编辑。"""
+    """下拉「类别 → 命令 → 功能」+ 底部「自定义命令」自由入口。"""
 
     TITLE = "终端命令"
     HINT = ("选类别 → 选命令 → 下方列出该命令的全部功能 → 选功能自动填参数 → 执行/复制。"
-            "Gradle / py_compile 类只复制到剪贴板，请在系统终端运行。")
+            "底部「自定义命令」可直接粘贴 python smalltools/… 一行执行（回车即跑）；"
+            "不以 .py 结尾的（Gradle / shell）只复制到剪贴板，请在系统终端运行。")
     COMMANDS = TERMINAL_COMMANDS
+
+    def __init__(self, parent=None):
+        self.free_edit = None
+        super().__init__(parent)
+
+    def _build_bar(self):
+        host = super()._build_bar()
+        v = host.layout() if isinstance(host, QWidget) else host
+        row = QHBoxLayout()
+        row.addWidget(QLabel("自定义"))
+        self.free_edit = QLineEdit()
+        self.free_edit.setPlaceholderText(
+            "python smalltools/qmt/qmt_wbo_version.py --write   （回车直接执行）")
+        self.free_edit.returnPressed.connect(self._exec_free)
+        row.addWidget(self.free_edit, 1)
+        self._mk_btn(row, "▶ 直接执行", self._exec_free,
+                     "路径按 smalltools/ 解析；也可填绝对路径")
+        self._mk_btn(row, "⧉ 复制", self._free_copy)
+        v.addLayout(row)
+        return host if isinstance(host, QWidget) else v
+
+    def _parse_free(self, text):
+        """'python smalltools/x.py --a 1' → (脚本路径, [参数])；非 .py 命令 → (原文, None)。"""
+        try:
+            parts = shlex.split(text)
+        except ValueError as e:
+            self.status.setText("参数引号不配对：%s" % e)
+            return text, None
+        if parts and os.path.basename(parts[0]).lower() in (
+                "python", "python.exe", "python3", "py", "py.exe"):
+            parts = parts[1:]
+        if not parts:
+            return text, None
+        script = parts[0]
+        if not script.lower().endswith(".py"):
+            return text, None            # Gradle / shell / 其他：只复制
+        low = script.replace("\\", "/")
+        if os.path.isabs(script):
+            path = script
+        elif low.startswith("smalltools/"):
+            path = os.path.join(os.path.dirname(self.st_dir), script)
+        else:
+            path = os.path.join(self.st_dir, script)
+        return path, parts[1:]
+
+    def _exec_free(self):
+        text = (self.free_edit.text() or "").strip() if self.free_edit else ""
+        if not text:
+            self.status.setText("自定义命令为空：粘贴一条，如 "
+                                "python smalltools/qmt/qmt_wbo_version.py --write")
+            return
+        path, args = self._parse_free(text)
+        if args is None:
+            QApplication.clipboard().setText(text)
+            self.log.appendPlainText("$ %s  [非 .py 命令，已复制到剪贴板]" % text)
+            self.status.setText("⧉ 已复制（Gradle / shell 类请在系统终端运行）")
+            return
+        if not os.path.isfile(path):
+            self.status.setText("未找到脚本 %s" % path)
+            return
+        self.run(path, args, "自定义命令")
+
+    def _free_copy(self):
+        text = (self.free_edit.text() or "").strip() if self.free_edit else ""
+        if not text:
+            self.status.setText("自定义命令为空")
+            return
+        QApplication.clipboard().setText(text)
+        self.status.setText("⧉ 已复制：%s" % text)
 
 
 # ══════════════════════════ 容器 ══════════════════════════
 class OpsTab(QWidget):
+    # 2026-12-09：六个子页全部懒构造。原先进运维页会一次构造所有面板，
+    # QmtPanel 还起一个 python 子进程跑 --source-show，首开明显卡顿。
+    PAGES = (
+        ("K 线维护", "kline", KlinePanel),
+        ("云同步", "cloud", CloudPanel),
+        ("事件与新闻", "intel", IntelPanel),
+        ("守护与任务", "daemon", DaemonPanel),
+        ("QMT 强制选择", "qmt", QmtPanel),
+        ("终端命令", "terminal", TerminalPanel),
+    )
+
     def __init__(self, parent=None):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
         self.inner = QTabWidget()
-        self.kline = KlinePanel()
-        self.cloud = CloudPanel()
-        self.intel = IntelPanel()
-        self.daemon = DaemonPanel()
-        self.qmt = QmtPanel()
-        self.terminal = TerminalPanel()
-        self.inner.addTab(self.kline, "K 线维护")
-        self.inner.addTab(self.cloud, "云同步")
-        self.inner.addTab(self.intel, "事件与新闻")
-        self.inner.addTab(self.daemon, "守护与任务")
-        self.inner.addTab(self.qmt, "QMT 强制选择")
-        self.inner.addTab(self.terminal, "终端命令")
+        self._built = set()
+        self._switching = False
+        for title, attr, _cls in self.PAGES:
+            setattr(self, attr, None)
+            self.inner.addTab(QWidget(), title)
+        self.inner.currentChanged.connect(self._ensure_page)
+        self._ensure_page(0)
         lay.addWidget(self.inner)
+
+    def _ensure_page(self, idx):
+        if self._switching or idx < 0 or idx >= len(self.PAGES):
+            return
+        title, attr, cls = self.PAGES[idx]
+        if attr in self._built:
+            return
+        self._switching = True
+        try:
+            page = cls()
+            setattr(self, attr, page)
+            self._built.add(attr)
+            self.inner.removeTab(idx)
+            self.inner.insertTab(idx, page, title)
+            self.inner.setCurrentIndex(idx)
+        finally:
+            self._switching = False

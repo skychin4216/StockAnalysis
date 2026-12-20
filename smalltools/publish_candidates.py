@@ -41,6 +41,13 @@ from screen.rotation_engine import macro_div_pref, HIGH_DIVIDEND_SECTORS, oil_hi
 from market.market_context import (  # noqa: E402
     build_context, resonance_for, secid_of, flow_match, fetch_intraday_prices)
 from push import push_channel # noqa: E402
+# 2026-12-16 守护健康：独立心跳 + 失败退避（治「心脏停止」与「死循环」）
+from daemon import daemon_health as DH # noqa: E402
+
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
+    if os.name == "nt" else 0
 # 技术指标(零依赖纯 Python)：SAR/MACD/KDJ/RSI/CCI/OBV/ATR/MA 单行摘要。
 # exe(frozen) 未打包该模块时静默降级，不影响主流程。
 try:  # noqa: E402
@@ -121,7 +128,7 @@ DIGEST_FILE = os.path.join(ROOT, "data", "_push_digest.json")
 OUT_DEFAULT = os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json")
 
 # APK 扫描结果（外部板块信号源）+ APK 上传的全量 K 线库（动态补池数据源）
-APK_SCAN_FILE = os.path.join(ROOT, "data", "_last_scan.json")
+APK_SCAN_FILE = os.path.join(ROOT, "data", "last_scan.json")
 # 每日节奏情报（daily_intel.py 产出：08:00 宏观/美股、09:00 亚太 → 利好利空板块 + 候选）
 DAILY_INTEL_FILE = os.path.join(ROOT, "data", "daily_intel.json")
 MARKET_DB = os.path.join(ROOT, "data", "market_data.db")
@@ -186,6 +193,29 @@ def board_of(code):
     return "主板"
 
 
+def norm_ratio(score):
+    """2026-12-19 修 ratio=102.94 口径异常：把 DAG 各臂量级不一（0~1 / 0~100 / 原始涨幅%）
+    的 score 统一归一到 0~1 的 ratio 字段（排序仍同序，单调映射）。
+
+    - score <= 1 视为已是 0~1（如长线 0.916）
+    - 1 < score <= 100 视为百分制（如中线 70、WBO 96）→ /100
+    - score > 100（如抄底 dip 的 ret60+abs(drop)=102.94）→ clamp 到 1.0
+    - 负数 → 0
+    ratio 只用于排序/展示，不作为真实胜率；原始 score 另存 `score` 字段供追溯。
+    """
+    try:
+        s = float(score or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if s <= 0:
+        return 0.0
+    if s <= 1:
+        return round(s, 4)
+    if s <= 100:
+        return round(s / 100.0, 4)
+    return 1.0
+
+
 
 def hot_sectors(cache, industry, asof, top=8, window=20):
     """行业近 window 日平均涨幅（东财行业口径），供清单展示 + 板块代理过滤。
@@ -235,7 +265,7 @@ def hot_sectors(cache, industry, asof, top=8, window=20):
 
 # ── 1.5 APK 外部板块信号：动态补池 + 轮动合并 ───────────────────────────
 def load_apk_rotation():
-    """读取 APK 扫描结果(_last_scan.json)的 rotation，作为外部板块信号源。
+    """读取 APK 扫描结果(last_scan.json)的 rotation，作为外部板块信号源。
 
     APK 扫描覆盖全市场板块（PC 池只有 218 只核心股，可能漏掉池外强势板块，
     如农业种植）。返回 [{industry, sec_mom, catalyst, leaders:[{name,secid}], asof}]。
@@ -299,7 +329,7 @@ def _load_mainforce_maps():
     """加载主力画像相关产物（缺失则降级，不阻塞选股）。"""
     base = os.path.join(ROOT, "data")
     maps = {"profile": {}, "control": {}, "holder": None, "lhb": {}}
-    pj = os.path.join(base, "_main_force_profile.jsonl")
+    pj = os.path.join(base, "main_force_profile.jsonl")
     if os.path.exists(pj):
         try:
             for ln in open(pj, encoding="utf-8"):
@@ -310,7 +340,7 @@ def _load_mainforce_maps():
                 maps["profile"][r["code"]] = r
         except Exception:
             pass
-    cj = os.path.join(base, "_control_identify.jsonl")
+    cj = os.path.join(base, "control_identify.jsonl")
     if os.path.exists(cj):
         try:
             for ln in open(cj, encoding="utf-8"):
@@ -411,7 +441,7 @@ def ensure_mainforce_data(asof, max_age_h=6):
     if os.environ.get("MF_AUTO") == "0":
         return
     base = os.path.join(ROOT, "data")
-    prof = os.path.join(base, "_main_force_profile.jsonl")
+    prof = os.path.join(base, "main_force_profile.jsonl")
     lhb = os.path.join(base, "lhb.json")
 
     def fresh(p):
@@ -420,10 +450,10 @@ def ensure_mainforce_data(asof, max_age_h=6):
     try:
         if not fresh(lhb):
             subprocess.run([_py_exe(), os.path.join(HERE, "signals/lhb.py")],
-                           timeout=120, capture_output=True)
+                           creationflags=_NOWIN, timeout=120, capture_output=True)
         if not fresh(prof):
             subprocess.run([_py_exe(), os.path.join(HERE, "signals/main_force_profile.py")],
-                           timeout=600, capture_output=True)
+                           creationflags=_NOWIN, timeout=600, capture_output=True)
     except Exception as e:
         print("[mainforce] 预刷新失败(降级，沿用旧数据):", e)
 
@@ -633,36 +663,57 @@ def assess_portfolio(pos_advice, max_single=0.30, top2_max=0.55, stop_pct=-8.0):
     分母 = 持仓总市值(现价)。至少 1 只有效持仓才计算。
     返回 {n, total_mv, pnl_pct, alerts:[...]}，无效返回 {}。
     """
-    valid = [p for p in (pos_advice or [])
-             if (p.get("qty") or 0) > 0 and (p.get("avg_buy_price") or 0) > 0
-             and (p.get("current_price") or 0) > 0]
-    if not valid:
+    # 2026-12-07：① 同 code 多账户 → 按 code 合并，避免组合仓位重复计算；
+    # ② 成本缺失不再直接剔除（旧版 `avg_buy_price>0` 会把该票从组合里凭空抹掉），
+    #    改为「计入市值/集中度，但不计入盈亏分母」，并单独提示，避免盈亏假 0。
+    agg = {}
+    for p in (pos_advice or []):
+        q = float(p.get("qty") or 0)
+        px = float(p.get("current_price") or 0)
+        if q <= 0 or px <= 0:
+            continue
+        c6 = str(p.get("code") or "")[-6:]
+        e = agg.setdefault(c6, {"qty": 0.0, "price": px, "p": p,
+                                "cost_qty": 0.0, "cost_sum": 0.0})
+        e["qty"] += q
+        a = float(p.get("avg_buy_price") or 0)
+        if a > 0:
+            e["cost_qty"] += q
+            e["cost_sum"] += q * a
+    if not agg:
         return {}
-    mv = [(float(p["qty"]) * float(p["current_price"]),
-           float(p["qty"]) * float(p["avg_buy_price"]), p) for p in valid]
-    total_mv = sum(m[0] for m in mv)
-    cost_mv = sum(m[1] for m in mv)
-    if total_mv <= 0 or cost_mv <= 0:
+    total_mv = sum(e["qty"] * e["price"] for e in agg.values())
+    cost_mv = sum(e["cost_sum"] for e in agg.values())
+    val_mv = sum(e["qty"] * e["price"] for e in agg.values() if e["cost_qty"] > 0)
+    no_cost = [e["p"].get("name") or c for c, e in agg.items() if e["cost_qty"] <= 0]
+    if total_mv <= 0:
         return {}
-    pnl_pct = round((total_mv / cost_mv - 1) * 100, 1)
-    ranked = sorted(mv, key=lambda m: -m[0])
+    pnl_ok = (val_mv > 0 and cost_mv > 0)
+    pnl_pct = round((val_mv / cost_mv - 1) * 100, 1) if pnl_ok else 0.0
+    ranked = sorted(((e["qty"] * e["price"], e) for e in agg.values()), key=lambda m: -m[0])
     alerts = []
     over = [r for r in ranked if r[0] / total_mv > max_single]
-    for cur_mv, _, p in over[:3]:
+    for cur_mv, e in over[:3]:
+        p = e["p"]
         ratio = cur_mv / total_mv
         alerts.append("🔴 %s(%s) 占持仓%.0f%% 超单票上限%d%% → 建议减至≤%d%%" % (
-            p["name"], p["code"], ratio * 100, max_single * 100, max_single * 100))
+            p.get("name") or "", str(p.get("code") or "")[-6:],
+            ratio * 100, max_single * 100, max_single * 100))
     if len(over) > 3:
         alerts.append("…另%d只超限" % (len(over) - 3))
     top2 = (ranked[0][0] + ranked[1][0]) if len(ranked) >= 2 else total_mv
-    if len(valid) >= 3 and top2 / total_mv > top2_max:
+    if len(agg) >= 3 and top2 / total_mv > top2_max:
         alerts.append("🟠 前2大持仓占%.0f%% 超集中度上限%d%% → 建议分散至≥3只" % (
             top2 / total_mv * 100, top2_max * 100))
-    if pnl_pct <= stop_pct:
+    if pnl_ok and pnl_pct <= stop_pct:
         alerts.append("🔻 组合整体浮亏%.1f%% 达整体止损%d%% → 建议降仓防守" % (
             pnl_pct, -stop_pct))
-    return {"n": len(valid), "total_mv": round(total_mv, 0),
-            "pnl_pct": pnl_pct, "alerts": alerts}
+    if no_cost:
+        alerts.append("⚠ 成本缺失 %d 只（%s），已计入仓位但不计入盈亏 —— 盈亏不是 0"
+                      % (len(no_cost), "、".join(no_cost[:4])))
+    return {"n": len(agg), "total_mv": round(total_mv, 0),
+            "pnl_pct": pnl_pct, "pnl_available": pnl_ok,
+            "cost_missing": len(no_cost), "alerts": alerts}
 
 
 # ── 2. 候选清单生成 ────────────────────────────────────────────────────
@@ -680,8 +731,17 @@ def _load_dag_screen(asof):
     except (OSError, ValueError):
         return None
     if dag.get("asof") != asof:
-        print("[候选] dag_screen_latest.json asof=%s 与当前 %s 不符，跳过" % (dag.get("asof"), asof))
-        return None
+        # 2026-12-11：盘中 DAG 用今日实时快照产出 asof=今天，而 kline_store 的
+        # market_state asof 还是 T-1，旧逻辑会拒绝今天的结果 → 候选恒空。
+        # 只接受「DAG 比缓存新」的这一种情况；DAG 更旧仍拒绝。
+        try:
+            _ok_newer = str(dag.get("asof") or "") > str(asof or "")
+        except Exception:
+            _ok_newer = False
+        if not _ok_newer:
+            print("[候选] dag_screen_latest.json asof=%s 与当前 %s 不符，跳过" % (dag.get("asof"), asof))
+            return None
+        print("[候选] 采用更新的 DAG asof=%s（缓存 asof=%s）" % (dag.get("asof"), asof))
     if dag.get("degraded"):
         print("[候选] dag_screen_latest.json 引擎降级(bypass_missing=%s)，不采用" % dag.get("bypass_missing"))
         return None
@@ -699,7 +759,7 @@ COLD_SECTORS_DEFAULT = [
     "水务", "燃气", "水泥", "钢铁", "基建", "工程设计", "铁路公路",
 ]
 COLD_PENALTY = 0.55          # soft 模式：短线 ratio × 该系数（排名后移但保留）
-COLD_IND_CACHE = os.path.join(ROOT, "data", "_records", "_industry_em.json")
+COLD_IND_CACHE = os.path.join(ROOT, "data", "records", "industry_em.json")
 
 
 def _em_industry_map(secids):
@@ -933,13 +993,145 @@ def apply_auction_gate(data, cache=None):
 
 # ─────────── 9:25 竞价龙头直达（2026-11-05）───────────
 # 数据流：core.auction_feed（券商 L2 / 东财 / 腾讯 L1 / 离线 统一 wrapper）
-#   → smalltools/_auction_leader 打分 → data/_auction_leaders/YYYY-MM-DD.jsonl 台账
+#   → smalltools/_auction_leader 打分 → data/auction_leaders/YYYY-MM-DD.jsonl 台账
 #   → 本函数把「跨期稳定层」并入 groups["短线"]（进入推送 + COS + APK「PC候选」）
 #   → AutoQuant/usecase_screen.py 同时把同一份 hits 并入 dag_screen_latest.json 订单。
 # 开关：AUCTION_DIRECT=on(默认，只放 stable 层) / report(只记录) / off
 #       AUCTION_DIRECT_LEADER=1 才额外放行「竞价龙头打分」层（仅 2024 后有 alpha）。
 AUCTION_DIRECT = os.environ.get("AUCTION_DIRECT", "on").lower()
 _AUCTION_LEDGER_TRIED = set()
+
+# ── 2026-12-07 P0：竞价链的「启动动作点」──────────────────────────────
+# 此前 9:25 台账只在 apply_auction_direct() 里被动触发，而守护 09:00~09:29 的
+# pre 段末尾直接 _sleep_until(9:30)，am 段又要先跑 1~7 分钟 run_prep；
+# 结果 9:25~9:45 这个窗口内**没有任何代码执行**（今天 rounds={}、
+# data/auction_leaders/ 停在 11-25，竞价快照只剩中午 FORCED 演练）。
+# 现在由守护在 09:15 / 09:25 显式驱动，且 am 首轮抢在 prep 之前跑。
+AUCTION_REQUEST_FILE = os.path.join(ROOT, "data", "qmt_bridge", "auction_request.json")
+AUCTION_SNAPSHOT_FILE = os.path.join(ROOT, "data", "qmt_bridge", "auction_snapshot.json")
+AUCTION_DAILY_FILE = os.path.join(ROOT, "data", "_auction_direct.json")
+
+
+def prepare_auction_request(log=print):
+    """09:15 写竞价全推票池：WBO._export_auction 只在 9:15~9:25 且本文件有 codes 时导出。
+
+    票池沿用现成 request 的 500 只；force 恒 False —— 演练快照 session=FORCED
+    会被 QmtBridgeAuctionSource.available() 拒掉，绝不能拿中午 FORCED 当 9:25 真值。
+    """
+    codes = []
+    try:
+        with open(AUCTION_REQUEST_FILE, encoding="utf-8") as f:
+            codes = [str(c) for c in (json.load(f).get("codes") or [])][:500]
+    except Exception:
+        pass
+    if not codes:
+        try:
+            from kline import kline_store as _KS
+            store = _KS.load_store() or {}
+            for c in list(store)[:500]:
+                bare = str(c).split(".")[0][-6:]
+                if bare.isdigit() and len(bare) == 6:
+                    codes.append(bare + (".SH" if bare[0] in "569" else ".SZ"))
+        except Exception as e:  # noqa: BLE001
+            log("[竞价] 票池兜底失败：%s" % e)
+    if not codes:
+        log("[竞价] 无法构造竞价票池，跳过 9:15 全推请求")
+        return False
+    doc = {"asof": time.strftime("%Y-%m-%d"), "force": False, "codes": codes,
+           "n": len(codes), "by": "publish_candidates", "ts": time.time()}
+    try:
+        os.makedirs(os.path.dirname(AUCTION_REQUEST_FILE), exist_ok=True)
+        tmp = AUCTION_REQUEST_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        os.replace(tmp, AUCTION_REQUEST_FILE)
+        log("[竞价] 09:15 全推请求已写：%d 只（force=false，等 QMT 导 AUCTION_OPEN 快照）" % len(codes))
+        return True
+    except Exception as e:  # noqa: BLE001
+        log("[竞价] 写全推请求失败：%s" % e)
+        return False
+
+
+def build_auction_925_ledger(log=print):
+    """09:25 校验真竞价快照 → 生成当日龙头台账 + 直达名单落盘。
+
+    只认 session=AUCTION_OPEN 且 asof=今日 的快照；FORCED/隔日一律拒绝，
+    避免把盘后演练写进实盘台账（手册 §13.7）。
+    """
+    try:
+        with open(AUCTION_SNAPSHOT_FILE, encoding="utf-8") as f:
+            snap = json.load(f) or {}
+    except Exception as e:  # noqa: BLE001
+        log("[竞价] 09:25 快照不可读：%s" % e)
+        return False
+    session = str(snap.get("session") or "").upper()
+    asof = str(snap.get("asof") or "")
+    today = time.strftime("%Y-%m-%d")
+    # 2026-12-09：只认「当日真实竞价」快照 —— session 必须是 AUCTION_OPEN。
+    # 不放宽到 FORCED：FORCED 是窗口外演练导出，volume/amount 是**全天累计量**、
+    # 五档可能全 0，拿它算竞价量比/金额会得到错数（手册 §13.7）。
+    # 若 QMT 里报源=FORCED，正确做法是更新 QMT 里的 core/qmt/WBO.py（窗口判定），
+    # 而不是在消费端放宽。
+    if session != "AUCTION_OPEN" or asof != today:
+        log("[竞价] 09:25 快照非当日真实竞价（session=%s asof=%s）→ 拒绝生成台账"
+            % (session or "?", asof or "?"))
+        return False
+    age = time.time() - float(snap.get("ts") or 0)
+    if age > 1800:
+        log("[竞价] 09:25 快照已过期（%.0fs）→ 拒绝生成台账" % age)
+        return False
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        from core import preview_auction_leaders
+        r = preview_auction_leaders(save=True)
+        _src = str(r.get("source") or "")
+        if _src == "offline" or not _src:
+            log("[竞价] 实时竞价源全部不可用（source=%s）→ 拒绝生成台账（禁止 offline 兜底）" % (_src or "?"))
+            return False
+        log("[竞价] 09:25 台账生成：源=%s n=%d → %s"
+            % (r.get("source"), r.get("n"), r.get("ledger")))
+        from screen import auction_leader as AL
+        hits = AL.direct_hits(mode=AUCTION_DIRECT,
+                              leader_boost=(os.environ.get("AUCTION_DIRECT_LEADER") == "1"))
+        with open(AUCTION_DAILY_FILE, "w", encoding="utf-8") as f:
+            json.dump({"asof": today, "at": time.strftime("%H:%M:%S"),
+                       "source": r.get("source"), "n": len(hits), "hits": hits},
+                      f, ensure_ascii=False, indent=1)
+        log("[竞价] 09:25 直达 %d 只 → data/_auction_direct.json" % len(hits))
+        # 2026-12-09 用户口径：竞价龙头只几只，直接走「中继/远程」明细推送，
+        # 不塞进 1.2MB 的 push_latest 大包（COS 流量费）。APK 读 payload.list 建卡片。
+        try:
+            from push import push_channel as _PC
+            _names = {}
+            try:
+                _np = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   "data", "code_names.json")
+                _names = json.load(open(_np, encoding="utf-8")) or {}
+            except Exception:
+                _names = {}
+            _md = []
+            _plist = []
+            for _h in hits[:10]:
+                _code = str(_h.get("secid") or "")[-6:]
+                _gap = _h.get("gap_pct")
+                _nm = (_h.get("name") or _names.get(_code) or _code)
+                _md.append("%s  %s  %s" % (
+                    _nm, _code,
+                    ("%+.2f%%" % _gap) if isinstance(_gap, (int, float)) else "—"))
+                _plist.append({"code": _code, "name": _nm,
+                               "price": _h.get("price") or 0, "pct": _gap,
+                               "reason": "竞价直达"})
+            _n = _PC.relay_push("🎯 竞价直达 %d 只（09:25 实时竞价）" % len(hits),
+                                "\n".join(_md), None, kind="detail",
+                                payload={"list": _plist}, force=True)
+            log("[竞价] 明细已推中继（delivered=%d）" % _n)
+        except Exception as _e:  # noqa: BLE001
+            log("[竞价] 明细推送失败（不阻塞）: %s" % _e)
+        return True
+    except Exception as e:  # noqa: BLE001
+        log("[竞价] 09:25 台账生成失败：%s" % e)
+        return False
 
 
 def _ensure_auction_ledger():
@@ -950,13 +1142,22 @@ def _ensure_auction_ledger():
     _AUCTION_LEDGER_TRIED.add(day)
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        ledger = os.path.join(root, "data", "_auction_leaders", day + ".jsonl")
+        ledger = os.path.join(root, "data", "auction_leaders", day + ".jsonl")
         if os.path.exists(ledger):
             return
         if root not in sys.path:
             sys.path.insert(0, root)
         from core import preview_auction_leaders
         r = preview_auction_leaders(save=True)
+        _src = str(r.get("source") or "")
+        if _src == "offline" or not _src:
+            # 2026-12-09 用户口径：竞价必须实时，offline 回放不得冒充实时竞价
+            try:
+                os.remove(ledger)
+            except Exception:  # noqa: BLE001
+                pass
+            print("[竞价] 实时竞价源全部不可用（source=%s）→ 不生成台账/直达（禁止 offline 兜底）" % (_src or "?"))
+            return
         print("[竞价] 9:25 台账生成：源=%s n=%d → %s"
               % (r.get("source"), r.get("n"), r.get("ledger")))
     except Exception as e:  # noqa: BLE001
@@ -1007,7 +1208,8 @@ def apply_auction_direct(data, cache=None):
             "secid": sid, "name": h.get("name") or sid,
             "industry": (h.get("sector") or "其他"),
             "board": board_of(sid[2:]),
-            "pass": 1, "total": 1, "ratio": float(h.get("score") or 0),
+            "pass": 1, "total": 1, "ratio": norm_ratio(h.get("score")),
+            "score": round(float(h.get("score") or 0), 4),
             "ambush": False, "flash": "", "signal_period": "短线",
             "auction_direct": h.get("tier"),
         })
@@ -1040,7 +1242,13 @@ def build_candidates(cache, industry, ctx=None):
         print("[候选] XML DAG 结果不可用，自动补跑 usecase_screen.py …")
         if _run_python_dag(["--asof", asof]):
             dag_result = _load_dag_screen(asof)
+    _dag_asof = asof
     if dag_result:
+        try:
+            with open(DAG_SCREEN_FILE, encoding="utf-8") as _df:
+                _dag_asof = str((json.load(_df) or {}).get("asof") or asof)[:10]
+        except Exception:
+            _dag_asof = asof
         for p in ("短线", "中线", "长线"):
             for o in (dag_result.get(p) or []):
                 sid = (o.get("code") or "").strip()
@@ -1054,7 +1262,9 @@ def build_candidates(cache, industry, ctx=None):
                     "industry": industry.get(sid[2:], "其他"),
                     "board": board_of(sid[2:]),
                     "pass": ex.get("pass", 1), "total": ex.get("total", 1),
-                    "ratio": float(o.get("score", 0) or 0),
+                    # 2026-12-19：ratio 统一 0~1（原直接塞 score 导致 102.94 口径异常）；原始分另存 score。
+                    "ratio": norm_ratio(o.get("score", 0)),
+                    "score": round(float(o.get("score", 0) or 0), 4),
                     "ambush": False, "flash": "", "signal_period": _PERIOD_KEY.get(p, p),
                     # 2026-11-26：WBO主战场特殊标记（区分旧dag+round）
                     "wbo_flag": ex.get("main_flag") or ex.get("wbo_scheme") or "",
@@ -1121,7 +1331,7 @@ def build_candidates(cache, industry, ctx=None):
     data = {
         "schema": 2,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "asof": asof,
+        "asof": _dag_asof,
         "market_state": trend,
         "advice": advice,
         "groups": groups,
@@ -1633,12 +1843,28 @@ def _round_legacy(data, ctx, cfg, old_secids=None):
         lines.append("💸 板块资金流出(%d只): 技术/基本面在池但当日资金净流出，非推荐、谨慎不追\n%s" % (
             fo_total, "\n".join(fo_lines)))
     # ①b XML DAG 当日选股（AutoQuant dag_screen_latest.json = exe/APK 共用 XML 引擎）
+    # 2026-12-08 用户口径「我们现在用 QMT，请用实时数据」：盘中优先读**今日实时快照**结果
+    # （dag_screen_lunch.json，asof=今日，由 usecase_screen --snapshot 用 QMT/腾讯实时价叠当日K），
+    # 快照不可用/不新鲜才回落 T-1 定格 latest。
     dag = None
+    _dag_src = "latest"
     try:
         with open(DAG_SCREEN_FILE, encoding="utf-8") as f:
             dag = json.load(f)
     except (OSError, ValueError):
         dag = None
+    try:
+        if in_trading_time():
+            _lk = os.path.getmtime(DAG_LUNCH_FILE)
+            with open(DAG_LUNCH_FILE, encoding="utf-8") as f:
+                _lunch = json.load(f)
+            if (_lunch.get("result")
+                    and str(_lunch.get("asof") or "") == datetime.date.today().isoformat()
+                    and (time.time() - _lk) <= 30 * 60):
+                dag = _lunch
+                _dag_src = "snapshot"
+    except (OSError, ValueError):
+        pass
     if dag and (dag.get("result") or {}):
         # ── 2026-09-13 强化：归档降级管线 + 老化告警 ──
         # 事故复盘：09-12 12:05 的 dag_screen_latest.json（n_direction/n_base_guard
@@ -1676,8 +1902,10 @@ def _round_legacy(data, ctx, cfg, old_secids=None):
                     dag_all.add(secid_of(code))
         both = sorted(dag_all & candidate_secids(data))
         dag_asof = dag.get("asof") or ""
-        stale = " (asof %s)" % dag_asof if dag_asof != data.get("asof", "") else ""
-        lines.append("⭐ 主线·XML DAG 当日选股%s:" % (" " + stale if stale else "")
+        stale = " (asof %s)" % dag_asof if (_dag_src != "snapshot"
+                                            and dag_asof != data.get("asof", "")) else ""
+        _kind = "（今日实时快照·QMT/实时价）" if _dag_src == "snapshot" else ""
+        lines.append("⭐ 主线·XML DAG 当日选股%s%s:" % (_kind, " " + stale if stale else "")
                      + "\n" + "\n".join(dag_lines or ["  (空)"]))
         if both:
             names = ", ".join(_find_name(data, sid) for sid in both[:5])
@@ -1828,10 +2056,10 @@ def _find_item_by_secid(data, secid):
 # 2026-09-12 四次定稿（用户确认）：再增 1 列「机构股」→ **17 列**，与 APK/exe 的
 #   「技术假设(PickTechTable)」同口径；盘中选股与收盘复盘全部用这一套 UI 模板。
 #   机构股取值 = A·机构加仓 / B·机构参与 / C·散户票 / —（无季报数据），
-#   来源 data/_inst_holdings.json（smalltools/screen/inst_holdings.py 每周 --update-pool 刷新，
+#   来源 data/inst_holdings.json（smalltools/screen/inst_holdings.py 每周 --update-pool 刷新，
 #   usecase inst_holding）；口径见《机构持续加仓自动选股池.txt》与 _inst_holdings 模块。
 # 2026-09-13 五次定稿（用户要求）：再增 1 列「国家队」→ **18 列**（与 APK/exe 的
-#   national_flow 节点同一份资产 data/_national_flow_hist.json，推送侧只读不算）。
+#   national_flow 节点同一份资产 data/national_flow_hist.json，推送侧只读不算）。
 #   国家队取值 = ▲国 06-30（国家队流入+披露日）/ ▼基 03-31（大基金流出）/ 退社 12-31（社保退出）
 #   / =国·基·社（有披露但持稳）/ —（无披露记录）；最多并列 2 条，均带季报披露日。
 #   用户诉求原话：「要能看到是否有国家队/大基金/机构买入或者卖出，以及买入卖出的时间点」。
@@ -2280,7 +2508,7 @@ def _etf_tags(codes, industries=None, strict=False):
     """6位代码集合 → {code: 所属ETF}。
 
     两级口径（2026-09-12 用户确认「按板块关键词回填」）：
-      ① 命中核心 ETF 前十大重仓矩阵（data/_etf_holdings.json）→ 直接用它；
+      ① 命中核心 ETF 前十大重仓矩阵（data/etf_holdings.json）→ 直接用它；
       ② 未覆盖 → 用该票的东财行业名去 THEME_RULES 关键词匹配，回填对应行业 ETF 简称；
       ③ 仍空 → ""（渲染为 —）。
     `industries` = {code: 行业名}；`strict=True` 时只认 ①（实仓镜像核对用）。
@@ -2307,7 +2535,7 @@ _INST_MAP = {"key": None, "data": {}}
 
 
 def _inst_map():
-    """机构判定映射 {code: (grade, label, score, verdict)}（按 data/_inst_holdings.json mtime 缓存）。
+    """机构判定映射 {code: (grade, label, score, verdict)}（按 data/inst_holdings.json mtime 缓存）。
 
     数据资产由 smalltools/screen/inst_holdings.py 每周 --update-pool 刷新（东财机构持股一览表 +
     股东户数）；缺失或解析失败时返回 {}，调用方降级为「—」，不阻塞推送。
@@ -2353,7 +2581,7 @@ def _inst_cell(code):
 #          —— 并且要回答「它们会不会**直接买某只股票**（而不是只买 ETF）」。
 # 答：会。ETF 只是汇金 2015 后的主通道；社保（委托组合）、大基金（定增/战投）、
 #     证金（2015 救市资管计划）基本都是**直接持股个股**。因此本列合流三类证据，
-#     数据源 = data/_national_flow_hist.json 的 snap 字段（_national_flow.build_snapshot
+#     数据源 = data/national_flow_hist.json 的 snap 字段（_national_flow.build_snapshot
 #     预计算，与 APK/exe 的 national_flow 节点同一份资产、同一口径，推送侧只读不算）。
 #
 #   ① 告▲基 04-24  公告级：股东增减持 / 定增获配公告（**T+1**，比季报快 1-3 个月）
@@ -2368,7 +2596,7 @@ _NAT_SYM = {"流入": "▲", "流出": "▼", "退出": "退", "持稳": "="}
 _ANN_SYM = {"增持": "▲", "减持": "▼"}
 _NAT_KIND = {"nat": "国", "big": "基", "ss": "社", "nb": "北", "": ""}
 _NAT_LAB = (("nat", "国"), ("big", "基"), ("ss", "社"))
-_NAT_ASSET = os.path.join(ROOT, "data", "_national_flow_hist.json")
+_NAT_ASSET = os.path.join(ROOT, "data", "national_flow_hist.json")
 
 
 def _nat_map():
@@ -2485,7 +2713,7 @@ def _nat_cell(code):
 
 
 def _national_etf_lines(max_lines=4):
-    """🏛 国家队（汇金）ETF 份额摘要 —— 直接读 _etf_share_signal.json 的 judge 段。
+    """🏛 国家队（汇金）ETF 份额摘要 —— 直接读 etf_share_signal.json 的 judge 段。
 
     2026-09-13 新增（用户要求：ETF 页要能看到国家队在买还是在卖 + 时间点 + 判断）。
     资产由 smalltools/_etf_share_flow.py 维护：
@@ -2493,7 +2721,7 @@ def _national_etf_lines(max_lines=4):
     缺失时返回 []，不影响推送。
     """
     try:
-        with open(os.path.join(ROOT, "data", "_etf_share_signal.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "etf_share_signal.json"), encoding="utf-8") as f:
             sig = json.load(f) or {}
     except Exception:  # noqa: BLE001
         return []
@@ -2520,14 +2748,14 @@ def _national_etf_lines(max_lines=4):
     return out
 
 
-_INST_POOL_OUT = os.path.join(ROOT, "data", "picks", "_inst_pool.json")
-_INST_POOL_ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "data", "picks", "_inst_pool.json")
+_INST_POOL_OUT = os.path.join(ROOT, "data", "picks", "inst_pool.json")
+_INST_POOL_ASSET = os.path.join(ROOT, "app", "src", "main", "assets", "data", "picks", "inst_pool.json")
 
 
 def _write_inst_pool(secs, asof=""):
-    """把本轮全部表（五段选股 + 实仓镜像）的股票汇总落盘 data/picks/_inst_pool.json。
+    """把本轮全部表（五段选股 + 实仓镜像）的股票汇总落盘 data/picks/inst_pool.json。
 
-    与 data/_inst_holdings.json 同目录，供 usecase `inst_holding` 的 `inst_pool_build` 节点读取
+    与 data/inst_holdings.json 同目录，供 usecase `inst_holding` 的 `inst_pool_build` 节点读取
     （APK / exe 双端），实现「推送选股池 → 机构判定 → 多理论止损」离线闭环。同时镜像到
     assets/data 供 APK 内置读取。失败静默（不阻塞推送）。
     """
@@ -2646,20 +2874,21 @@ def _annotate_streak_hints(sections, asof=None):
         codes = []
         for sec in sections or []:
             for r in (sec.get("rows") or []):
-                c = str(r.get("code") or "").strip()
+                c = str(_row_get(r, "code") or "").strip()
                 if c and c != "—":
                     codes.append(c)
         hm = hints_for(codes, asof)
         for sec in sections or []:
             for r in (sec.get("rows") or []):
-                h = hm.get(str(r.get("code") or ""))
+                h = hm.get(str(_row_get(r, "code") or ""))
                 if not h:
                     continue
-                cells = list(r.get("cells") or [])
-                if cells:
+                cells = list(_row_get(r, "cells") or [])
+                if cells and isinstance(r, dict):
                     cells[-1] = (("%s %s" % (cells[-1], h)) if cells[-1] else h)[:90]
                     r["cells"] = cells
-                r["streak_hint"] = h
+                if isinstance(r, dict):
+                    r["streak_hint"] = h
     except Exception:  # noqa: BLE001
         pass
     return sections
@@ -2780,6 +3009,8 @@ def _annotate_contracts(img_secs):
             return
         det = _contract_scan.scan_detailed(codes)
         for s in img_secs:
+            if not isinstance(s, dict):
+                continue
             for r in (s.get("rows") or []):
                 cells = _row_get(r, "cells")
                 if cells is None or len(cells) != _N_CELLS:
@@ -2831,7 +3062,8 @@ def _annotate_period(img_secs):
                 if user in ("短线", "中线", "超短", "长线"):
                     cells[_I_PERIOD] = "★" + user
                     continue
-                p = r.get("period") or r.get("signal_period") or ""
+                p = (_row_get(r, "period") or _row_get(r, "signal_period") or "") \
+                    if isinstance(r, dict) else ""
                 cells[_I_PERIOD] = label.get(str(p).lower(), "—") if p else "—"
     except Exception as e:  # noqa: BLE001
         ops_note("period_col_fail", "%s: %s" % (type(e).__name__, e))
@@ -2916,7 +3148,9 @@ def _annotate_fundamentals(img_secs):
 
         for s in img_secs:
             for r in (s.get("rows") or []):
-                cells = r.get("cells")
+                # 2026-12-16：rows 可能是 19 列平铺 list（_row_get 兼容），
+                # 直接 r.get("cells") 会抛 'list' object has no attribute 'get'。
+                cells = _row_get(r, "cells")
                 if cells is None or len(cells) != _N_CELLS:
                     continue
                 c6 = str(r.get("code") or "")
@@ -3008,8 +3242,50 @@ def _sec_fallback(sec):
     return [title] + _table_lines(sec.get("rows") or [])
 
 
+_AF_CACHE = {}
+
+
 def _tag_section(sec, target):
-    """给分段打上页面归属 + 文本回退，供正文占位/降级共用。"""
+    """给分段打上页面归属 + 文本回退，供正文占位/降级共用。
+
+    2026-12-08：**选股段（p1/p2）统一剔除 ST/退市票**（用户口径「无论如何都要过滤 ST」）；
+    `b`（实仓镜像）不过滤——自己的持仓即使 ST 也必须看得见。
+    """
+    if target in ("p1", "p2") and isinstance(sec.get("rows"), list):
+        # 2026-12-08：异动票（代理指标命中）名称后加 ❗（PC 侧用文字标；APK 可着色）
+        try:
+            from screen import abnormal_flag as _af
+            _fl = _AF_CACHE.get("items")
+            if _fl is None:
+                import json as _json
+                with open(_af.OUT, encoding="utf-8") as _f:
+                    _fl = (_json.load(_f) or {}).get("items") or {}
+                _AF_CACHE["items"] = _fl
+            for r in sec["rows"]:
+                c = str(_row_get(r, "code") or "")
+                key = c if c.startswith(("sh", "sz", "bj")) else ("sh" + c if c[:1] in "69" else "sz" + c)
+                hit = _fl.get(key) or _fl.get(c[-6:])
+                _rname = str(_row_get(r, "name") or "")
+                if hit and "❗" not in _rname and isinstance(r, dict):
+                    r["name"] = _rname + "❗"
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from util import stock_filter as _sf
+            kept, drop = [], []
+            for r in sec["rows"]:
+                nm = str(_row_get(r, "name") or "")
+                # 表行 name 可能带 "√DAG"/emoji 前缀，取前 12 字判断即可
+                if _sf.is_st_name(nm[:12]):
+                    drop.append(nm)
+                    continue
+                kept.append(r)
+            if drop:
+                sec["rows"] = kept
+                sec["title"] = str(sec.get("title") or "").replace(
+                    "）", "；已剔ST %d只）" % len(drop), 1)
+        except Exception:  # noqa: BLE001
+            pass
     sec["target"] = target
     if not sec.get("fallback"):
         sec["fallback"] = _sec_fallback(sec)
@@ -3045,9 +3321,20 @@ def _readable_sec_lines(sec):
 
     rows = sec.get("rows")
     if rows:
+        # 2026-12-16 修 AttributeError: 'list' object has no attribute 'get'
+        # 根因：部分段的 rows 是 **19 列平铺 list**（from_records/from_table 的产物），
+        # 不是 {name,code,cells} dict → r.get() 直接崩，整轮「选股轮异常」→ 该轮不推送。
+        # 统一走 _row_get（已兼容 dict / list 两种行形态）。
+        # list 行按本段 header 展开（19 列口径），dict 行按 _TABLE_HEAD 展开。
+        _lhead = list(sec.get("header") or [])
         for i, r in enumerate(rows, 1):
-            cells = _kv(r.get("cells") or [], _TABLE_HEAD, 2)
-            line = _head_line(i, r.get("name"), r.get("code"))
+            if isinstance(r, dict):
+                cells = _kv(_row_get(r, "cells") or [], _TABLE_HEAD, 2)
+            else:
+                _lst = list(r or [])
+                _lh = _lhead or []
+                cells = _kv(_lst[2:], _lh, 2) if len(_lst) > 2 else []
+            line = _head_line(i, _row_get(r, "name"), _row_get(r, "code"))
             out.append(line + ("  ｜ " + " ｜ ".join(cells) if cells else ""))
         return out
 
@@ -3366,7 +3653,7 @@ def _append_pos_block(lines, data):
 
 
 def _intel_lines(max_age_min=150):
-    """盘中轮正文·最新情报前导：读 _last_scan.json（情报扫描每 10 分钟刷新）。
+    """盘中轮正文·最新情报前导：读 last_scan.json（情报扫描每 10 分钟刷新）。
 
     快照缺失/过旧(>max_age_min)/时钟超前时返回空（盘外或未启动不误报）。
     只做「展示参考」，不改动选股结果。返回页面行列表(含空行分隔)。
@@ -3540,13 +3827,13 @@ def _etf_index_cache():
 
 
 # ETF 低位 usecase 当日发布物（_etf_publish.py 产出，含 gate + signal_today + approach）
-ETF_LIVE_FILE = os.path.join(ROOT, "data", "picks", "_etf_live_picks.json")
+ETF_LIVE_FILE = os.path.join(ROOT, "data", "picks", "etf_live_picks.json")
 
 
 def _etf_table_rows():
     """ETF 低位低吸当日命中 → 并入推送候选表（2026-09-10）。
 
-    数据源 data/picks/_etf_live_picks.json = _etf_publish.py 跑 etf_dip usecase 产出，
+    数据源 data/picks/etf_live_picks.json = _etf_publish.py 跑 etf_dip usecase 产出，
     与 APK ETF 页同源；signal_today 为空 → ([], "")，调用方不建段。
     统一 17 列（2026-09-12 四次定稿）单元格映射（ETF 无「均线粘合/所属ETF」口径，置空）：
       距60日高/今日/趋势图谱/星后形态/趋势图←由日K现算（与股票段同口径）；趋势图谱若未命中
@@ -3855,12 +4142,12 @@ def _new_strategy_section(asof):
     本段按 `_useful_cols.COLS` **19 列统一口径**出表，作为新增战法接入主链的
     展示出口；不自动生成订单（自动下单仍走 PC 主算主链，避免双端口径漂移）。
 
-    数据源优先当日 `data/_dragon_head.json`；非当日才离线重放一次
+    数据源优先当日 `data/dragon_head.json`；非当日才离线重放一次
     `_dragon_head.pick(with_quote=False)` 并落盘（同日内存缓存，零网络、零重复算）。
     """
     import json
     from util import useful_cols as uc 
-    path = os.path.join(os.path.dirname(HERE), "data", "_dragon_head.json")
+    path = os.path.join(os.path.dirname(HERE), "data", "dragon_head.json")
     day = str(asof or "")[:10]
     res = None
     try:
@@ -3937,6 +4224,10 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
         if not dag and asof:                  # 盘外回放/收盘复盘：按报告 asof 取当日归档
             dag = _load_intraday_dag(expect=asof)
     dag = dag or {}   # 文件缺失时 _load_intraday_dag() 返回 None → 统一成空字典
+    # 2026-12-08 修 UnboundLocalError：n_dip 原先只在「dag 有结果」分支里初始化，
+    # 但段标题无条件引用它 → 13:12 起每轮抛 "cannot access local variable 'n_dip'"，
+    # 盘中选股整轮失败（候选 0 只）。这里提到函数级初始化。
+    n_dip = 0
 
     # ① 主线 DAG 当日选股
     dag_rows = []
@@ -3993,7 +4284,6 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
         # 2026-09-18 用户口径：买入上限 3→5，推送展示同步放宽（此前 DAG 段固定 3 只）
         keeps = (normal[:5] + ups[:5])[:5]
         dag_tags = _etf_tags([(k[1] or k[0] or "")[-6:] for k in keeps])
-        n_dip = 0
         for raw, code, nm, extra, lu, disp, src, arm in keeps:
             snaps = _find_cache_snaps(cache, raw or code)
             # 备注：来源周期（超短已并入短线）+ 涨停提示，供盘后复盘核对。
@@ -4027,7 +4317,7 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
     if _eng:
         stale += " ⚠归档非当前引擎(fp %s≠%s)" % _eng
     sections.append(_tag_section({
-        "title": ("主线 DAG 当日选股（%d只）%s%s（形态匹配仅标注，看涨才买入）"
+        "title": ("主线 DAG 当日选股（%d只）%s%s（形态匹配仅标注，看涨才买入；数据截止 T-1 收盘）"
                   % (dag_real, stale,
                      (" ⚠另有 %d 只来自恐慌日抄底链(接刀·非趋势选股)" % n_dip) if n_dip else "")),
         "rows": dag_rows}, "p1"))
@@ -4078,11 +4368,17 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
         st_rows = [{"name": "·今日无命中", "code": "—",
                     "cells": [""] * _N_CELLS}]
     sections.append(_tag_section({
-        "title": "smalltool 当日选股（%d只）%s（形态匹配仅标注，看涨才买入）" % (st_real, _rt),
+        "title": "smalltool 当日选股（%d只）%s（形态匹配仅标注，看涨才买入；数据截止 T-1 收盘）" % (st_real, _rt),
         "rows": st_rows}, "p1"))
 
     # ③④⑤ ETF 相关三段
     dag_codes = set()
+    # 2026-12-08：ETF 低吸推送上限（前景闸后只取前 N，默认 3；env ETF_SCAN_TOP 可调）
+    try:
+        _top_n = int(os.environ.get("ETF_SCAN_TOP", "3") or 3)
+    except ValueError:
+        _top_n = 3
+    _mkt_snaps = None
     if dag and (dag.get("result") or {}):
         for period in ("超短", "短线", "中线", "长线", "抄底"):
             for it in (dag.get("result") or {}).get(period) or []:
@@ -4097,6 +4393,11 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
 
             # ③ ETF 全行业扫描（SAR 绿转红）—— 统一 17 列（2026-09-12）
             fu_rows = []
+            _fu_scored = []
+            try:
+                _mkt_snaps = _eh._snaps_live("sh000001")
+            except Exception:  # noqa: BLE001
+                _mkt_snaps = None
             for gname, pk in _eh.fresh_up_picks(
                     etf_flow=etf_flow, dag_codes=dag_codes, max_rows=10):
                 code6 = str(pk.get("code") or "")
@@ -4116,14 +4417,27 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                     note = "绿转红√"
                 else:
                     note = "SAR红非绿转红"
-                fu_rows.append({
+                # 2026-12-08 用户口径：低吸不是买入理由 → 先算「前景/趋势分」，再排序取前 N。
+                _ps = {}
+                try:
+                    _ps = _eh.prospect(snaps, _mkt_snaps)
+                    note = "%s｜前景%s %s" % (note, _ps.get("score"), _ps.get("why") or "")
+                except Exception:  # noqa: BLE001
+                    _ps = {}
+                _row = {
                     "name": str(pk.get("name") or code6) + ("√DAG" if pk.get("dag_hit") else ""),
                     "code": code6,
                     "cells": _unified_cells(
                         snaps, etf_tag=gname, note=note,
                         tech_cells=_eh._pk_tech_cells(pk),
                         p60=pk.get("pos60"), day=pk.get("pct"),
-                        inst=_inst_cell(code6), nat=_nat_cell(code6))})
+                        inst=_inst_cell(code6), nat=_nat_cell(code6))}
+                _fu_scored.append((_ps or {"pass": True, "score": 0}, _row))
+            # 前景闸：只要「趋势向上 / 启动中」的前 _top_n（默认 3）只，其余进观察不推
+            _passed = [(sc, r) for sc, r in _fu_scored if sc.get("pass")]
+            _passed.sort(key=lambda x: -float(x[0].get("score") or 0))
+            fu_rows = [r for _sc, r in _passed[:_top_n]]
+            _fu_obs = len(_fu_scored) - len(fu_rows)
             fu_real = len(fu_rows)
             # 2026-09-28：留一份给「量化精选」Tab（APK 远程面板 kind=candidates）
             try:
@@ -4134,7 +4448,9 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
             if not fu_rows:
                 fu_rows = [{"name": "·今日无命中", "code": "—", "cells": [""] * _N_CELLS}]
             sections.append(_tag_section({
-                "title": "ETF 全行业扫描 当日选股（%d只）%s（形态匹配仅标注，看涨才买入）" % (fu_real, _rt),
+                "title": "ETF 全行业扫描 当日选股（%d只，观察%d只趋势未确认）%s"
+                         "（只推趋势向上/启动中；形态匹配仅标注；数据截止 T-1 收盘）"
+                         % (fu_real, _fu_obs, _rt),
                 "rows": fu_rows}, "p2"))
 
             # ④ ETF top 5（热门板块前五重仓 · 低吸精选）—— 统一 17 列（2026-09-12）
@@ -4149,6 +4465,7 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                 if x not in themes:
                     themes.append(x)
             lb_rows = []
+            _lb_scored = []
             if themes:
                 for gname, pk in _eh.low_buy_picks(
                         themes, etf_flow, dag_codes=dag_codes, max_rows=10):
@@ -4156,19 +4473,32 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                     snaps = _eh._snaps_live(code6)
                     if snaps:
                         pk["snaps"] = snaps   # 2026-09-18：注入 snaps → KDJ/BOLL/VOL 可算
-                    lb_rows.append({
+                    # 2026-12-08：同「全行业扫描」口径 —— 低吸先过前景闸，再排序取前 N
+                    _ps = {}
+                    _note = str(pk.get("note") or "")
+                    try:
+                        _ps = _eh.prospect(snaps, _mkt_snaps)
+                        _note = "%s｜前景%s %s" % (_note, _ps.get("score"), _ps.get("why") or "")
+                    except Exception:  # noqa: BLE001
+                        _ps = {}
+                    _lb_scored.append((_ps or {"pass": True, "score": 0}, {
                         "name": str(pk.get("name") or code6) + ("√DAG" if pk.get("dag_hit") else ""),
                         "code": code6,
                         "cells": _unified_cells(
-                            snaps, etf_tag=gname, note=str(pk.get("note") or ""),
+                            snaps, etf_tag=gname, note=_note,
                             tech_cells=_eh._pk_tech_cells(pk),
                             p60=pk.get("pos60"), day=pk.get("pct"),
-                            inst=_inst_cell(code6), nat=_nat_cell(code6))})
+                            inst=_inst_cell(code6), nat=_nat_cell(code6))}))
+            _lb_pass = [(sc, r) for sc, r in _lb_scored if sc.get("pass")]
+            _lb_pass.sort(key=lambda x: -float(x[0].get("score") or 0))
+            lb_rows = [r for _sc, r in _lb_pass[:_top_n]]
+            _lb_obs = len(_lb_scored) - len(lb_rows)
             lb_real = len(lb_rows)
             if not lb_rows:
                 lb_rows = [{"name": "·今日无命中", "code": "—", "cells": [""] * _N_CELLS}]
             sections.append(_tag_section({
-                "title": "ETF top 5 当日选股（%d只）%s（形态匹配仅标注，看涨才买入）" % (lb_real, _rt),
+                "title": "ETF top 5 当日选股（%d只，观察%d只趋势未确认）%s"
+                         "（只推趋势向上/启动中；数据截止 T-1 收盘）" % (lb_real, _lb_obs, _rt),
                 "rows": lb_rows}, "p2"))
         except Exception as e:  # noqa: BLE001
             ops_note("candidate_etf_err", "%s: %s" % (type(e).__name__, e))
@@ -4284,8 +4614,10 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
     #   段→页面归属：①②⑤ 归页1；③④(ETF 全行业扫描 / ETF top5) 归页2。
     cand_secs, dag_all = _build_candidate_sections(
         data, ctx, cache, dag, old_secids, asof, intraday=("盘中" in (scene or "")))
-    img_secs = list(cand_secs)
-    cand_p2_secs = [s for s in cand_secs if s.get("target") == "p2"]
+    # 2026-12-11：部分段可能被上游拼成 list（历史回归），统一剔除非 dict，
+    # 否则 _annotate_fundamentals 会在 s.get 处抛 list has no attribute get。
+    img_secs = [s for s in cand_secs if isinstance(s, dict)]
+    cand_p2_secs = [s for s in cand_secs if isinstance(s, dict) and s.get("target") == "p2"]
     if not table_img_dir:  # 不出图：正文输出各段可读文本（页1 段在此，页2 段见 p2）
         for _s in cand_secs:
             if _s.get("target") == "p1":
@@ -4386,9 +4718,9 @@ def round_pages(data, ctx, cfg, old_secids=None, pos_advice=True,
         if not pos_in_img:
             _append_pos_block(p3, data)
 
-    # ── 机构判定池落盘（data/picks/_inst_pool.json + assets 镜像）──
+    # ── 机构判定池落盘（data/picks/inst_pool.json + assets 镜像）──
     #  供 usecase inst_holding 的 inst_pool_build 读取（APK/exe 双端离线跑机构季报判定），
-    #  与 data/_inst_holdings.json 同目录；失败静默，不影响本轮推送。
+    #  与 data/inst_holdings.json 同目录；失败静默，不影响本轮推送。
     if img_secs:
         _write_inst_pool(img_secs, asof)
 
@@ -4578,10 +4910,10 @@ def send_wechat_round(data, ctx, cfg, old_secids=None, pos_advice=True,
         print("选股正文表格邮件失败（不阻塞）：%s" % _me)
     # 2026-09-28 用户需求：ETF 全行业扫描的票也要进 APK「量化精选」Tab
     # （此前该 Tab 只有主线选出的股票；ETF 段虽在推送长图里，却没进「股票」Tab）
-    try:
-        _push_etf_scan_quant(cfg, log=print)
-    except Exception as e:  # noqa: BLE001
-        print("ETF扫描→量化精选 失败（不阻塞）:", e)
+    # 2026-12-08 用户口径：**ETF 全行业扫描 / ETF top5 不得进「当日精选」**——
+    # 它们只能出现在「ETF 选股」页与雷达埋伏（可加分）。原因：低吸票常是跌得多的，
+    # 混进精选会让精选一天冒出 9~10 只、且与三周期口径不一致。
+    # 原 `_push_etf_scan_quant(cfg)` 调用已移除（函数保留供手工排查，不再自动触发）。
     # 2026-11-11：远程「命令 → 选股」此前 PC 只回 ACK，APK 收不到结构化候选。
     # 整轮推送后把本轮主线候选以 kind="candidates" 写进 PC→APK 中继箱。
     try:
@@ -4613,15 +4945,26 @@ def _push_main_candidates(data, cfg, force=False, log=print):
             if len(code) != 6 or not code.isdigit() or code in seen:
                 continue
             seen.add(code)
+            _nm = str(it.get("name") or code)
+            # 2026-12-08 用户口径：精选/主候选**一律剔 ST**（此前 ST闻泰 等能进 APK 精选）
+            try:
+                from util import stock_filter as _sf
+                if _sf.is_st_name(_nm):
+                    log("  [ST过滤] 精选剔除 %s %s" % (_nm, code))
+                    continue
+            except Exception:  # noqa: BLE001
+                pass
             items.append({
                 "code": code,
                 "secid": sid or secid_of(code),
-                "name": str(it.get("name") or code),
+                "name": _nm,
                 "period": str(period or ""),
                 "price": it.get("price") or it.get("close") or "",
                 "pct": it.get("pct") or it.get("chg") or "",
                 "reason": str(it.get("reason") or it.get("signal")
                               or it.get("flash") or period or ""),
+                # 2026-12-07：带上竞价直达标记，供共振过滤器豁免（9:25 龙头不能被降噪闸误杀）
+                "auction_direct": it.get("auction_direct") or "",
             })
     if not items:
         log("主候选→APK：本轮 0 只，跳过中继")
@@ -4640,7 +4983,12 @@ def _push_main_candidates(data, cfg, force=False, log=print):
         return False
     payload = {"list": items, "asof": str(data.get("asof") or ""),
                "source": "pc_main", "n": len(items), "filter": fstats}
-    title = "⭐ 本轮主候选（%d只 · 共振+趋势过滤 · %s）" % (len(items), data.get("asof") or "")
+    # 2026-12-08 用户澄清：asof 是「数据截止日(T-1 收盘)」，不是选股日。标题必须写**选股日=今天**，
+    # 否则 12-08 的推送看起来像 12-07 的旧结果。
+    _pick_day = time.strftime("%Y-%m-%d")
+    _asof = str(data.get("asof") or "")
+    title = "⭐ 本轮主候选（%d只 · 共振+趋势过滤 · 选股日 %s｜数据截止 %s）" % (
+        len(items), _pick_day, _asof)
     content = "\n".join("%s(%s) %s" % (i["name"], i["code"], i["period"])
                         for i in items[:20])
     try:
@@ -4664,7 +5012,7 @@ def _push_etf_scan_quant(cfg, log=print):
     rows = [r for r in (_LAST_ETF_SCAN or []) if str(r.get("code") or "").isdigit()]
     if not rows:
         return False
-    flag = os.path.join(HERE, "_records",
+    flag = os.path.join(HERE, "records",
                         "_etf_scan_quant_%s.flag" % datetime.date.today().strftime("%Y%m%d"))
     if os.path.exists(flag):
         return False
@@ -4812,7 +5160,7 @@ def run_once(dry=False, candidates_key=None, timed_push=False, use_ctx=True,
     # 每轮资金流时序仍随节流上传（原 upload_candidates 副作用保留）。
     _upload_candidates_throttled(data, candidates_key)
     # 2026-11-07：每轮推送后立即刷新 push_latest.json，供 APK 写入「持仓 → pc 精选」。
-    _push_latest_now()
+    _push_latest_now(data=data)
     with open(LAST_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     return 0
@@ -4835,13 +5183,67 @@ def _upload_candidates_throttled(data, candidates_key=None):
     _UPLOAD_LAST_SIG[0] = sig
 
 
-def _push_latest_now(log=print):
-    """2026-11-07：每轮选股/盘前合集后即时刷新 19 列推送表到 COS。"""
+def _round_codes(data):
+    """把本轮实际候选（`data.groups` 各档 + `prepared`）转成 `push_bundle._codes_to_picks`
+    需要的 `{secid: {...}}`。
+
+    2026-12-09 修「PC 精选没票」：`items.picks` 此前只由 `pick_ledger.jsonl`（收盘 15:20
+    自检才写一条）生成，所以盘中每轮推送的 picks 段恒为空 —— 用户看到的就是「PC 选股了但
+    手机 PC 精选一只都没有」。档位顺序按 groups 插入顺序（短线→中线→长线）保留优先级。
+    """
+    out = {}
+    groups = data.get("groups") or {}
+    for label, items in groups.items():
+        for it in (items or []):
+            if not isinstance(it, dict):
+                continue
+            sid = str(it.get("secid") or it.get("code") or "").strip()
+            if not sid or sid in out:
+                continue
+            out[sid] = {
+                "secid": sid,
+                "name": it.get("name") or "",
+                "src": "盘中选股",
+                "period": it.get("signal_period") or label or "",
+                "score": it.get("total") or it.get("score") or 0,
+                "price": it.get("price") or it.get("close") or 0,
+                "reason": it.get("分段/来源") or it.get("src_label") or "",
+            }
+    for it in (data.get("prepared") or []):
+        if not isinstance(it, dict):
+            continue
+        sid = str(it.get("secid") or it.get("code") or "").strip()
+        if not sid or sid in out:
+            continue
+        out[sid] = {
+            "secid": sid,
+            "name": it.get("name") or "",
+            "src": "预备队",
+            "period": it.get("signal_period") or "",
+            "score": it.get("total") or it.get("score") or 0,
+            "price": it.get("price") or it.get("close") or 0,
+            "reason": it.get("分段/来源") or it.get("src_label") or "",
+        }
+    return out
+
+
+def _push_latest_now(log=print, data=None):
+    """2026-11-07：每轮选股/盘前合集后即时刷新 19 列推送表到 COS。
+
+    2026-12-09：把本轮候选（data）作为 codes 传进去，picks 段 = 本轮真实选股结果；
+    否则回落账本版（收盘自检）。
+    """
     try:
         from push import push_bundle as PB 
-        ok = PB.publish_push_bundle("round_refresh", dedupe_sec=60.0)
+        codes = _round_codes(data) if data else {}
+        _asof = str((data or {}).get("asof") or "")[:10] or None
+        if codes:
+            ok = PB.publish_push_bundle("round_refresh", codes=codes,
+                                        dedupe_sec=60.0, asof=_asof)
+        else:
+            ok = PB.publish_push_bundle("round_refresh", dedupe_sec=60.0, asof=_asof)
         if ok:
-            log("✓ push_latest.json 已即时刷新 → COS")
+            log("✓ push_latest.json 已即时刷新 → COS（本轮 %d 只）" % len(codes))
     except Exception as e:  # noqa: BLE001
         log("push_latest 即时刷新失败（不阻塞）: %s" % e)
 
@@ -4889,7 +5291,7 @@ def _push_skip_label(data, cfg, last_push_at=None):
 #   上午段 09:30-11:30：段首跑一次 prep（下载 data/kline_store.json 增量 → XML DAG 当日选股）
 #   下午段 13:00-15:00：段首再跑一次 prep（数据更新到当日最新后再跑 XML DAG）
 # prep 完成后本段立即选股一次，之后每 interval 秒一轮；非交易时段挂起。
-# 状态（当天哪段已 prep / 各段上次选股时间）持久化 daemon/run/_daemon_rhythm.json，
+# 状态（当天哪段已 prep / 各段上次选股时间）持久化 daemon/run/daemon_rhythm.json，
 # 守护重启或换日期不会重复 prep。
 #
 # 2026-09-04 用户决策：codebuddy 不再调用 smalltools 的回溯+拟合
@@ -4899,7 +5301,7 @@ def _push_skip_label(data, cfg, last_push_at=None):
 #   下载 _update_cache_inc：有缺口约 6.2 分钟(218 只并发10)，无缺口秒回
 #   XML DAG 当日选股 usecase_screen：约 1 分钟内
 #   单轮选股+推送 run_once：约 1 分钟
-RHYTHM_FILE = os.path.join(HERE, "daemon", "run", "_daemon_rhythm.json")
+RHYTHM_FILE = os.path.join(HERE, "daemon", "run", "daemon_rhythm.json")
 PREP_DOWNLOAD = os.path.join(HERE, "ingest/update_cache_inc.py")
 # 手机 COS 镜像同步（2026-09-11）：拉 APK 上传的实仓 real_positions + 用户关注板块
 # 到本地镜像，供 PC/exe 持仓评估与推送「📌 关注板块」消费。此前守护从不自动拉取。
@@ -5050,7 +5452,20 @@ OPS_LOG = os.path.join(HERE, "daemon", "run", "_daemon_ops.jsonl")
 
 
 def ops_note(kind, msg):
-    """守护/选股过程错误留痕（追加 JSONL，供后续矫正）。"""
+    """守护/选股过程错误留痕（追加 JSONL，供后续矫正）。
+
+    2026-12-08：该文件从来不轮转，实测涨到 **240MB**（占仓库最大文件第 4）。
+    这里做大小守卫：>20MB 时只保留尾部 3000 行，避免无限增长。
+    """
+    try:
+        if os.path.exists(OPS_LOG) and os.path.getsize(OPS_LOG) > 20 * 1024 * 1024:
+            with open(OPS_LOG, encoding="utf-8", errors="replace") as f:
+                tail = f.readlines()[-3000:]
+            with open(OPS_LOG, "w", encoding="utf-8") as f:
+                f.write('{"ts":"", "kind":"rotate", "msg":"ops log rotated >20MB"}\n')
+                f.writelines(tail)
+    except OSError:
+        pass
     try:
         with open(OPS_LOG, "a", encoding="utf-8") as f:
             f.write(json.dumps({
@@ -5160,20 +5575,35 @@ def _sleep_until(dt, stop_check=None):
         time.sleep(min(0.5, (dt - now).total_seconds()))
 
 
-def _run_script(script, log=print, stop_check=None, extra=None):
-    """子进程执行脚本并回显输出；返回是否成功。"""
+def _run_script(script, log=print, stop_check=None, extra=None, timeout=None):
+    """子进程执行脚本并回显输出；返回是否成功。
+
+    2026-12-07：默认 180s 超时（PUBLISH_SCRIPT_TIMEOUT 可调），避免子进程挂起
+    「不输出也不退出」把整个守护主循环卡死（首刷 / 云同步都出现过）。
+    """
     cmd = [_py_exe(), script] + (extra or [])
     try:
+        _tmo = timeout
+        if _tmo is None:
+            try:
+                _tmo = max(30, int(os.environ.get("PUBLISH_SCRIPT_TIMEOUT", "180")))
+            except (TypeError, ValueError):
+                _tmo = 180
         proc = subprocess.Popen(
-            cmd, cwd=os.path.dirname(script),
+            cmd, creationflags=_NOWIN, cwd=os.path.dirname(script),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-        for line in proc.stdout:
-            line = line.rstrip()
-            if line:
-                log("    | " + line)
-        proc.wait()
+        try:
+            out = proc.communicate(timeout=_tmo)[0] or ''
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            log("  ✗ %s 超时（%ds），已终止" % (os.path.basename(script), _tmo))
+            return False
+        for line in (out or '').splitlines():
+            if line.strip():
+                log("    | " + line.rstrip())
         if proc.returncode != 0:
             log("  ✗ %s 失败 (exit=%d)" % (os.path.basename(script), proc.returncode))
             return False
@@ -5281,7 +5711,13 @@ def _render_pre_pick_from_bundle(out, log=print):
         from util import useful_cols as uc 
         path = os.path.join(os.path.dirname(HERE), "data", "push_latest.json")
         with open(path, encoding="utf-8") as f:
-            sec = ((json.load(f).get("items") or {}).get("picks") or {})
+            _doc = json.load(f)
+        # 2026-12-10：只允许用**当日**主表；隔夜包不能补成今天的候选。
+        if str(_doc.get("asof") or "")[:10] != datetime.date.today().isoformat():
+            log("盘前候选：今日尚未选股（push_latest 仍是 %s 的旧包，不回退复用）"
+                % (_doc.get("asof") or "?"))
+            return None
+        sec = ((_doc.get("items") or {}).get("picks") or {})
         hdr = sec.get("header") or []
         if not hdr:
             return None
@@ -5311,7 +5747,9 @@ def _pre_market_pick_table(log=print):
         out = os.path.join(di.TABLE_DIR, "_pre_picks_%s.png" % datetime.date.today().strftime("%Y%m%d"))
         if picks:
             return di.render_pick_table(picks, out, "开盘前候选标的")
-        return _render_pre_pick_from_bundle(out, log)
+        # 2026-12-10：没有当日盘前候选就返回空，禁止再回退 push_latest/昨日账本。
+        log("盘前候选：今日情报 picks 为空，不出表（禁止用隔夜数据补）")
+        return None
     except Exception as e:  # noqa: BLE001
         log("候选标的表生成失败: %s" % e)
         return None
@@ -5584,7 +6022,7 @@ def _morning_digest_pre9(dry, log=print):
 
 
 def _prefetch_indexes(log=print):
-    """09:00 预热先行刷新四大指数缓存（data/_index_market.json 在线拉取）。
+    """09:00 预热先行刷新四大指数缓存（data/index_market.json 在线拉取）。
 
     保证 09:20 开盘速览（结论文本 + XY 轴蜡烛图）用的必然是最新收盘数据；
     在线失败自动回退本地缓存，且失败不阻塞预热主流程（09:20 速览还会再在线重试）。
@@ -5628,6 +6066,19 @@ def run_tail_kline(log=print, stop_check=None):
         rhythm_mark_flag("tail")
         log("[15:00 尾盘] K线拉取完成")
         return True
+    # 2026-12-15：子进程被环境拦截(exit=5 秒退) → **进程内**兜底（与 09:00 预热 /
+    # 15:25 收盘补 K 线同款，见 AGENTS.md §179.2）。
+    # 少了这段会有两个后果：① 当日 K 线永远补不上（停在 T-1）；② 「tail」标记不置位
+    # → 主循环每次都重跑 15:00 槽位 → 原地死循环（实测 22:02~22:35 刷了 16 万行日志 / 12MB）。
+    log("  ↻ 子进程不可用 → 改用进程内增量更新（不 spawn 子进程）")
+    if _inproc_update_kline(log):
+        rhythm_mark_flag("tail")
+        log("[15:00 尾盘] K线拉取完成（进程内）")
+        try:
+            _kline_coverage_note(log)
+        except Exception:                                        # noqa: BLE001
+            pass
+        return True
     ops_note("tail_fail", "尾盘K线拉取失败")
     return False
 
@@ -5636,20 +6087,99 @@ def _run_python_dag(extra, log=print, stop_check=None, out=None):
     """跑 AutoQuant/usecase_screen.py 子进程并流式打日志。返回 bool。"""
     args = [_py_exe(), PREP_DAG] + (["--out", out] if out else []) + extra
     try:
-        proc = subprocess.Popen(args, cwd=os.path.dirname(PREP_DAG),
+        proc = subprocess.Popen(args, creationflags=_NOWIN, cwd=os.path.dirname(PREP_DAG),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, encoding="utf-8", errors="replace",
                                 bufsize=1,
                                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        if "--snapshot" in (extra or []):
+            try:
+                os.makedirs(os.path.dirname(_SNAP_LOCK), exist_ok=True)
+                with open(_SNAP_LOCK, "w", encoding="utf-8") as _f:
+                    _f.write(str(proc.pid))
+            except OSError:
+                pass
         for line in proc.stdout:
             line = line.rstrip()
             if line:
                 log("    | " + line)
         proc.wait()
-        return proc.returncode == 0
+        if "--snapshot" in (extra or []):
+            try:
+                os.remove(_SNAP_LOCK)
+            except OSError:
+                pass
+        if proc.returncode == 0:
+            return True
+        # 2026-12-14：exit=5（本机沙箱拦截子进程）→ 进程内补跑，避免整段 0 票。
+        if proc.returncode == 5:
+            log("    ↻ DAG 子进程 exit=5（环境拦截）→ 进程内重跑")
+            return _inproc_dag_screen(log, extra)
+        return False
+    except (MemoryError, OSError) as e:  # noqa: BLE001
+        # 2026-12-08：页面文件耗尽（WinError 1455）会让 Popen 直接抛异常，异常文本可能为空
+        # （MemoryError）→ 以前只打一行「子进程异常」，看不出是 OOM。这里显式识别并冷却 20 分钟，
+        # 避免每轮都去撞一次、把 QMT/守护一起拖崩。
+        global _DAG_OOM_UNTIL
+        _msg = str(e) or type(e).__name__
+        _oom = isinstance(e, MemoryError) or "1455" in _msg or "页面文件" in _msg or "memory" in _msg.lower()
+        log("usecase_screen 子进程异常：%s%s" % (_msg, "（判定为内存耗尽）" if _oom else ""))
+        ops_note("dag_sub_error", _msg)
+        if _oom:
+            _DAG_OOM_UNTIL = time.time() + 20 * 60
+            log("  ⚠ 内存不足：暂停盘中快照/重 DAG 20 分钟（避免连锁 OOM）")
+        return False
     except Exception as e:  # noqa: BLE001
-        log("usecase_screen 子进程异常：%s" % e)
+        log("usecase_screen 子进程异常：%s %s" % (type(e).__name__, e))
         ops_note("dag_sub_error", repr(e))
+        return False
+
+
+def _commit_headroom_mb():
+    """当前「提交余量」MB（RAM+页面文件还能再提交多少）。取不到返回 None。
+
+    2026-12-08 事故：15.7GB 内存 + 25.6GB 页面文件，多进程各 load 一份 413MB kline_store
+    （≈1.5-2GB/进程），最后一轮快照子进程 Popen 直接 WinError 1455 → bridge/QMT 一起崩。
+    """
+    try:
+        import ctypes
+
+        class _M(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        m = _M()
+        m.dwLength = ctypes.sizeof(_M)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            return None
+        return int(m.ullAvailPageFile / (1024 * 1024))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+_SNAP_LOCK = os.path.join(ROOT, "data", "records", "_snap_running.lock")
+_DAG_OOM_UNTIL = 0.0     # 子进程因内存失败后的冷却截止（epoch）
+
+
+def _snap_busy():
+    """上一次快照子进程是否还在跑（防并发；每个子进程 ≈2GB）。"""
+    try:
+        st = os.stat(_SNAP_LOCK)
+        if time.time() - st.st_mtime > 30 * 60:
+            return False
+        pid = int(open(_SNAP_LOCK, encoding="utf-8").read().strip() or 0)
+        if pid <= 0:
+            return False
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    except (OSError, ValueError):
         return False
 
 
@@ -5696,8 +6226,26 @@ def run_intraday_snapshot(session=None, log=print, stop_check=None):
     if stop_check is not None and stop_check():
         return False
     today = datetime.date.today().strftime("%Y%m%d")
-    log("[盘中快照] 实时选股 asof=%s：qtg 批量全池当日价 → XML DAG …" % today)
-    if not _run_python_dag(["--snapshot", today], log=log, stop_check=stop_check,
+    # 2026-12-08 OOM 防线：并发/内存不足时跳过本轮快照（返回 False 不阻塞整轮推送）
+    if _snap_busy():
+        log("[盘中快照] 上一轮快照子进程仍在跑 → 本轮跳过（防并发吃内存）")
+        return False
+    if time.time() < _DAG_OOM_UNTIL:
+        log("[盘中快照] 近期子进程内存失败（WinError1455）→ 冷却中，跳过本轮")
+        return False
+    _free = _commit_headroom_mb()
+    if _free is not None and _free < 1500:
+        log("[盘中快照] 提交余量仅 %d MB < 1500 → 跳过本轮（防 OOM 拖垮 QMT）" % _free)
+        ops_note("snap_skip_lowmem", "commit headroom %d MB" % _free)
+        return False
+    log("[盘中快照] 实时选股 asof=%s：QMT/腾讯 当日价 → XML DAG …" % today)
+    # 2026-12-08 OOM 治理：快照子进程改用轻量 K 线（默认 800 根，峰值 ~0.6GB vs ~3GB）。
+    # A/B：2026-11-13 / 2026-09-30 两个锚点，全量 vs 轻量 短线/中线/长线 选股集合完全一致。
+    _light = str(os.environ.get("SNAPSHOT_LIGHT_BARS", "800") or "").strip()
+    _extra = ["--snapshot", today]
+    if _light and _light != "0":
+        _extra += ["--light-bars", _light]
+    if not _run_python_dag(_extra, log=log, stop_check=stop_check,
                            out=DAG_LUNCH_FILE):
         ops_note("intraday_snap_fail", "盘中实时快照选股失败(本轮退回 T-1 主线)")
         return False
@@ -5738,7 +6286,7 @@ def run_self_review(log=print, stop_check=None):
     log("[15:00 自检] 记录当日选股 → 结算到期信号 → 刷新复盘摘要…")
     try:
         proc = subprocess.Popen(
-            [_py_exe(), SELF_REVIEW], cwd=HERE,
+            [_py_exe(), SELF_REVIEW], creationflags=_NOWIN, cwd=HERE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -5751,6 +6299,30 @@ def run_self_review(log=print, stop_check=None):
             rhythm_mark_flag("learn")
             log("[15:00 自检] 完成（记忆+结算已落盘）")
             return True
+        # 2026-12-11：IDE/守护沙箱会拦截守护再派生的子进程（exit=5），
+        # 收盘复盘不能因此不跑。子进程失败时在当前进程内直接执行同一套函数。
+        log("[15:00 自检] 子进程退出码=%d，改进程内执行…" % proc.returncode)
+        try:
+            from workbench import self_review as _SR
+            _SR.record_day()
+            _SR.evaluate_pending()
+            _SR.refresh_report()
+            try:
+                from review.signal_review import build as _build_sr
+                _build_sr()
+            except Exception as _e2:  # noqa: BLE001
+                log("    逐笔复盘跳过: %s" % str(_e2)[:100])
+            try:
+                from review.daily_review import build as _build_dr
+                _build_dr()
+            except Exception as _e3:  # noqa: BLE001
+                log("    综合复盘跳过: %s" % str(_e3)[:100])
+            rhythm_mark_flag("learn")
+            log("[15:00 自检] 完成（进程内兜底：记忆+结算+复盘）")
+            return True
+        except Exception as _e:  # noqa: BLE001
+            ops_note("learn_error", "进程内自检失败: %s" % str(_e)[:120])
+            log("[15:00 自检] 进程内执行失败: %s" % str(_e)[:160])
         ops_note("learn_fail", "选股自检退出码=%d" % proc.returncode)
     except Exception as e:  # noqa: BLE001
         log("选股自检异常：%s" % e)
@@ -5763,7 +6335,7 @@ def run_etf_publish(log=print):
     """15:12 ETF 低位 usecase 当日发布（XML 单一源选股）+ 推送行情到手机（每日一次）。
 
     与三周期同源：smalltools/_etf_publish.py 读 assets/usecases/etf_dip_usecase.xml
-    （APK 与 Python 引擎共用），刷新 ETF 行情(腾讯 qfq) → 发布 data/picks/_etf_live_picks.json
+    （APK 与 Python 引擎共用），刷新 ETF 行情(腾讯 qfq) → 发布 data/picks/etf_live_picks.json
     → 尝试 adb 推送 etf_cache.json 到手机（无设备在线则跳过，不阻塞）。
     失败仅留痕，不影响守护流程。
     2026-09-13：顺带跑一次宽基 ETF 份额快照（见 _etf_share_snap），用于日频跟踪国家队。
@@ -5774,7 +6346,7 @@ def run_etf_publish(log=print):
         # ETF 选股实际跑在过期 K 线上。改 --all = 刷新行情(腾讯 qfq) + 发布 + 推送。
         proc = subprocess.Popen(
             [_py_exe(), os.path.join(HERE, "fund_etf", "etf_publish.py"), "--all"],
-            cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=_NOWIN, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1)
         lines = []
         while True:
@@ -5787,12 +6359,54 @@ def run_etf_publish(log=print):
         if proc.returncode == 0:
             log("…ETF usecase 发布完成（工作台 ETF 页可看当日名单）")
             _etf_share_snap(log)
+            DH.backoff_clear("publish.etf")
             return True
-        ops_note("etf_publish_fail", "退出码=%d %s" % (proc.returncode, " | ".join(lines[-3:])))
+        # 2026-12-16：退出码归因 —— 5 = 沙箱/权限拦截（**不是代码 bug**），
+        # 与真崩溃分开记，否则排查时会一直往代码里找 bug。
+        _cls = DH.classify_exit(proc.returncode)
+        ops_note("etf_publish_fail", "退出码=%d [%s] %s | %s" % (
+            proc.returncode, _cls["kind"], _cls["label"], " | ".join(lines[-3:])))
+        log("  ! ETF 发布失败 rc=%d（%s）→ %s" % (
+            proc.returncode, _cls["label"], _cls["hint"]))
+        # 进程内兜底（沙箱拦截派生子进程时）：与 tail/pre 同一套处置，
+        # 不 spawn 就不会被拦 → 当天 ETF 名单仍能出。
+        if _inproc_etf_publish(log):
+            DH.backoff_clear("publish.etf")
+            log("…ETF usecase 发布完成（进程内兜底；手机推送留到下次正常子进程）")
+            return True
     except Exception as e:  # noqa: BLE001
         log("ETF usecase 发布异常：%s" % e)
         ops_note("etf_publish_error", repr(e))
+        if _inproc_etf_publish(log):
+            DH.backoff_clear("publish.etf")
+            log("…ETF usecase 发布完成（进程内兜底）")
+            return True
     return False
+
+
+def _inproc_etf_publish(log=print):
+    """ETF 发布子进程被环境拦截(exit=5)时的**进程内**兜底（2026-12-16）。
+
+    与 `_inproc_update_kline` 同一套处置：受限会话（IDE 沙箱）里守护派生的子进程
+    会秒退 exit=5 → 15:12 ETF 发布整块失败 → 工作台/APP 的 ETF 页当天没有名单。
+    进程内直接调 `fund_etf.etf_publish` 的「刷行情 + 发布」，不经过 spawn。
+
+    只做刷行情 + 发布名单；adb 推手机留到下次正常子进程（推送失败不影响名单）。
+    """
+    try:
+        from fund_etf import etf_publish as _ep
+    except Exception as e:  # noqa: BLE001
+        log("  ! 进程内 ETF 发布不可用：%s %s" % (type(e).__name__, e))
+        return False
+    try:
+        cache = _ep.ensure_fresh_cache()
+        _ep.run_live(cache)
+        return True
+    except SystemExit as e:                                      # noqa: BLE001
+        return int(getattr(e, "code", 0) or 0) == 0
+    except Exception as e:  # noqa: BLE001
+        log("  ✗ 进程内 ETF 发布失败：%s %s" % (type(e).__name__, str(e)[:160]))
+        return False
 
 
 def _etf_share_snap(log=print):
@@ -5810,7 +6424,7 @@ def _etf_share_snap(log=print):
     try:
         proc = subprocess.Popen(
             [_py_exe(), os.path.join(HERE, "fund_etf", "etf_share_flow.py"), "--snap", "--sync-apk"],
-            cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=_NOWIN, cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace")
         out, _ = proc.communicate(timeout=240)
         for ln in (out or "").strip().splitlines()[-4:]:
@@ -5835,13 +6449,13 @@ _ETFSIG_SENT = os.path.join(ROOT, "data", "etf_share_alert.json")
 
 
 def _etf_share_alert(log=print):
-    """读 _etf_share_signal.json：出现份额拐点 / 机构主导赎回 → 单独推一条微信。
+    """读 etf_share_signal.json：出现份额拐点 / 机构主导赎回 → 单独推一条微信。
 
     ★ 幂等：以 data/etf_share_alert.json 记账「已推送的日期」，同一交易日只推一次
       （守护可能重启，故不能只用内存标记）。
     """
     try:
-        with open(os.path.join(ROOT, "data", "_etf_share_signal.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "data", "etf_share_signal.json"), encoding="utf-8") as f:
             sig = json.load(f) or {}
     except Exception as e:  # noqa: BLE001
         log("  份额拐点信号读取失败：%s" % e)
@@ -5912,7 +6526,7 @@ def _mark_round_count(slot):
     _save_rhythm(d)
 
 
-T_TRADE_STATE = os.path.join(HERE, "_records", "_t_trade_push_state.json")
+T_TRADE_STATE = os.path.join(HERE, "records", "_t_trade_push_state.json")
 
 
 def _t_trade_sig(recs):
@@ -5992,7 +6606,7 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
         try:
             import subprocess as _ttsp
             _ttsp.run([_py_exe(), os.path.join(HERE, "push/push_text_cli.py"),
-                       "--title", title, "--file", tmp])
+                       "--title", title, "--file", tmp], creationflags=_NOWIN)
         except Exception as e:
             log("做T建议推送失败：" + str(e))
             return False
@@ -6019,13 +6633,13 @@ def _t_trade_push_once(log, dry=False, force=False, tag="", next_trade=None):
 
 
 # 2026-10-22 用户需求：每轮选股顺带跑持仓做T/解套分析，推 QQ邮箱 + push+（relay=False 不写 COS）。
-_T_UNWIND_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "_t_unwind_state.json")
+_T_UNWIND_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "t_unwind_state.json")
 # 2026-10-31：做T/解套随轮推送的最小间隔（秒）。此前只判「60 分钟内且内容一致」，
 # 盘中价格每轮都变 → 内容必然变 → 每轮都推（10-30 下午连推 6 次）。改为一律 ≥120 分钟。
 _T_UNWIND_MIN_SEC = int(os.environ.get("T_UNWIND_MIN_SEC") or 7200)
 
 # 2026-10-31：做T计划正文渲染状态（用户指定 2026-10-07 02:05 那条的排版）
-T_PLAN_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "_t_plan_push_state.json")
+T_PLAN_STATE = os.path.join(os.path.dirname(HERE), "data", "stats", "t_plan_push_state.json")
 _T_PLAN_MIN_SEC = int(os.environ.get("T_PLAN_MIN_SEC") or 7200)
 
 
@@ -6134,13 +6748,25 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
             from screen import hold_age as HA 
         except ImportError:
             HA = None
-        _hp = os.path.join(os.path.dirname(HERE), "data", "_holdings.json")
+        _hp = os.path.join(os.path.dirname(HERE), "data", "holdings.json")
         hold = _j.load(open(_hp, encoding="utf-8")) if os.path.exists(_hp) else []
         for h in hold:
             # 2026-11-11：今天刚买的票不进「做T/解套」段的解套行
+            # 2026-12-16：① pnl 取价键修正 —— holdings.json **没有** last_price/price 字段
+            #    （只有 avg/avg_buy_price/cost + K 线分片里的 close），原来恒为 None
+            #    → 连 -3% 亏损闸都被跳过 → 任意浮亏都出解套行；
+            #    ② 现价改用实时价兜底（rt_quote，K 线缺失时也能取）；
+            #    ③ 闸门改为含深套闸（一次涨停都解不了套才处理）。
             if HA is not None:
-                _a0 = float(h.get("avg_buy_price") or h.get("avg") or 0)
+                _a0 = float(h.get("avg_buy_price") or h.get("avg") or h.get("cost") or 0)
                 _p0 = float(h.get("last_price") or h.get("price") or 0)
+                if _p0 <= 0:
+                    try:
+                        from market.rt_quote import rt_quote as _rtq
+                        _q = (_rtq([str(h.get("code") or "")]) or {}).get(str(h.get("code") or ""))
+                        _p0 = float((_q or {}).get("price") or 0)
+                    except Exception:  # noqa: BLE001
+                        _p0 = 0.0
                 _pnl0 = ((_p0 / _a0 - 1) * 100.0) if _a0 > 0 and _p0 > 0 else None
                 _ok, _gw, _age = HA.unwind_eligible(h, _pnl0)
                 if not _ok:
@@ -6280,6 +6906,14 @@ def _do_round(slot, dry, use_ctx, log):
             rhythm_mark_round(slot)
         except Exception:  # noqa: BLE001
             pass
+        # 2026-12-07：轮次异常（例如沙箱里子进程 exit=5）也必须跑一次自动推单，
+        # 否则「候选包更新即自动推单」会随选股轮一起停摆（今天 rounds={} 的连锁后果）。
+        # generate() 自带当日/同码去重 + 交易时段闸，重复调用无副作用。
+        try:
+            from live import auto_orders as _AO2
+            _AO2.generate()
+        except Exception as _e2:  # noqa: BLE001
+            log("[auto_orders] 轮次兜底跳过: %s" % str(_e2)[:80])
     # 2026-10-22：每轮顺带跑持仓做T/解套分析并推送（QQ邮箱 + push+，relay=False 不写 COS）
     try:
         _t_unwind_round(log, dry=dry, tag="%s第%d轮" % (label, n_next))
@@ -6291,7 +6925,7 @@ def _do_round(slot, dry, use_ctx, log):
         from resonance import resonance_ambush as _RA 
         _rr = _RA.scan_and_save(quiet=True)
         if _rr:
-            log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/picks/_resonance_ambush.json"
+            log("🔥 共振埋伏：命中 %d 只 / %d 个交易日 → data/picks/resonance_ambush.json"
                 % (_rr.get("hit_count", 0), len(_rr.get("groups", []))))
     except Exception as e:  # noqa: BLE001
         log("共振埋伏扫描异常（不阻塞）：%s" % e)
@@ -6450,7 +7084,7 @@ def _push_eod_summary(dry, use_ctx, log):
         log("收盘市场观点追加失败: %s" % e)
     # ②.5 自检复盘摘要（尾盘已入账本/结算，asof 一致才追加；失败不影响总结）
     try:
-        with open(os.path.join(HERE, "_records", "_selfreview_report.json"),
+        with open(os.path.join(HERE, "records", "selfreview_report.json"),
                   encoding="utf-8") as f:
             sr = json.load(f)
         if sr and sr.get("asof") == asof and sr.get("text"):
@@ -6657,45 +7291,196 @@ def _push_lunch_summary(dry, use_ctx, log):
         return False
 
 
+def _prep_timeout(kind="dag"):
+    """首刷子进程最长等待（秒）。
+
+    盘中节奏每 10 分钟一轮，首刷不该占满；但「下载K线缓存」有缺口时实测要 6.2 分钟，
+    给 420s（PUBLISH_PREP_DOWNLOAD_TIMEOUT），DAG 选股 180s（PUBLISH_PREP_TIMEOUT）足够。
+    任一步超时即终止并降级用现有缓存，避免把整个盘段卡死。
+    """
+    if kind == "download":
+        key, default = "PUBLISH_PREP_DOWNLOAD_TIMEOUT", "420"
+    else:
+        key, default = "PUBLISH_PREP_TIMEOUT", "180"
+    try:
+        return max(30, int(os.environ.get(key, default)))
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def _inproc_update_kline(log=print):
+    """子进程被环境拦截(exit=5)时的**进程内**兜底：直接调增量模块 main()。
+
+    2026-12-14 根治「数据只到 T-2、成都银行根本不在库」：
+    IDE 沙箱里守护派生的子进程会秒退 exit=5（AGENTS.md 已记载），旧逻辑遇到就
+    「降级放行盘中轮次（沿用现有缓存）」——于是 K 线永远停在旧日期，而且**静默**
+    （用户只看到选股没信号）。进程内调用不经过 spawn，可正常跑完整增量。
+    """
+    try:
+        from ingest import update_cache_inc as _uci
+    except Exception as e:  # noqa: BLE001
+        log("  ! 进程内增量更新不可用：%s %s" % (type(e).__name__, e))
+        return False
+    try:
+        w = str(int(os.environ.get("KLINE_WORKERS", "16")))
+    except (TypeError, ValueError):
+        w = "16"
+    try:
+        _uci.main(["--workers", w])
+        return True
+    except SystemExit as e:                                      # noqa: BLE001
+        return int(getattr(e, "code", 0) or 0) == 0
+    except Exception as e:  # noqa: BLE001
+        log("  ✗ 进程内增量更新失败：%s %s" % (type(e).__name__, str(e)[:160]))
+        return False
+
+
+def _kline_coverage_note(log=print):
+    """补完 K 线后核对覆盖：全池最大日 + 落后只数，落后就留痕（status/推送可见）。"""
+    try:
+        from ingest import update_cache_inc as _uci
+        path = _uci.CACHE_FILE
+        with open(path, encoding="utf-8") as f:
+            store = json.load(f)
+    except Exception:                                            # noqa: BLE001
+        return
+    last = {}
+    for code, ent in store.items():
+        sn = (ent or {}).get("snaps") or []
+        if sn:
+            d = sn[-1].get("date")
+            if d:
+                last[code] = d
+    if not last:
+        return
+    mx = max(last.values())
+    behind = sum(1 for d in last.values() if d < mx)
+    log("[K线覆盖] 全池 %d 只，最新 %s，落后 %d 只" % (len(last), mx, behind))
+    if behind:
+        try:
+            ops_note("kline_coverage_gap",
+                     "K线落后 %d/%d 只（全池最新 %s）" % (behind, len(last), mx))
+        except Exception:                                        # noqa: BLE001
+            pass
+
+
+def _inproc_dag_screen(log=print, extra=None):
+    """子进程被环境拦截(exit=5)时的**进程内** DAG 选股兜底。
+
+    2026-12-14：与 `_inproc_update_kline` 同一根因。旧逻辑 DAG 子进程秒退后只打
+    「三周期候选为空」→ 一整个盘段 0 票（用户看到的就是「今天没有策略信号」）。
+    进程内 import 执行 `usecase_screen.main()`，需临时换 sys.argv（它内部 argparse）。
+    """
+    import importlib.util
+    path = PREP_DAG
+    d = os.path.dirname(path)
+    old_cwd, old_argv = os.getcwd(), list(sys.argv)
+    try:
+        if d not in sys.path:
+            sys.path.insert(0, d)
+        os.chdir(d)
+        sys.argv = [path] + list(extra or [])
+        spec = importlib.util.spec_from_file_location("_usecase_screen_inproc", path)
+        if spec is None or spec.loader is None:
+            log("  ✗ 进程内 DAG：无法加载 %s" % path)
+            return False
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)          # __main__ 守卫不触发
+        rc = mod.main()
+        return int(rc or 0) == 0
+    except SystemExit as e:                                       # noqa: BLE001
+        return int(getattr(e, "code", 0) or 0) == 0
+    except Exception as e:  # noqa: BLE001
+        log("  ✗ 进程内 DAG 失败：%s %s" % (type(e).__name__, str(e)[:200]))
+        return False
+    finally:
+        os.chdir(old_cwd)
+        sys.argv = old_argv
+
+
 def run_prep(session, interval=600, log=print, stop_check=None):
     """盘段首刷：下载当日K线缓存 → XML DAG 当日选股（不再跑 smalltools 回溯+拟合）。失败不标记，下个检查点重试。"""
     label = "上午" if session == "am" else "下午"
     log("[盘段%s] 首刷开始：下载K线 → XML DAG 当日选股（期间不选股，约 1~7 分钟）" % label)
     ok = True
+    sandbox_blocked = False
     for title, script in (("下载K线缓存", PREP_DOWNLOAD), ("XML DAG 当日选股", PREP_DAG)):
         if stop_check is not None and stop_check():
             return False
         log("  ▶ %s：%s" % (title, os.path.basename(script)))
         try:
             proc = subprocess.Popen(
-                [_py_exe(), script], cwd=os.path.dirname(script),
+                [_py_exe(), script], creationflags=_NOWIN, cwd=os.path.dirname(script),
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, encoding="utf-8", errors="replace", bufsize=1,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-            for line in proc.stdout:
-                line = line.rstrip()
-                if line:
-                    log("    | " + line)
-            proc.wait()
-            if proc.returncode != 0:
-                ok = False
-                log("  ✗ %s 失败 (exit=%d)" % (title, proc.returncode))
-            else:
-                log("  ✓ %s 完成" % title)
+            # 2026-12-07 P0：首刷子进程可能因沙箱/网络挂起而不输出也不退出，
+            # 旧版 `for line in proc.stdout` 会无限阻塞 → 守护整天卡在首刷、
+            # 盘中轮次与 9:25 竞价链全部停摆（今天 13:21 实测卡死 2 分钟无输出）。
+            # 改成带超时的 communicate，输出仍逐行回显。
+            _tmo = _prep_timeout("download" if script == PREP_DOWNLOAD else "dag")
+            try:
+                out = proc.communicate(timeout=_tmo)[0] or ''
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                ok, sandbox_blocked = False, True
+                out = ''
+                log("  ✗ %s 超时（%ds），已终止并降级" % (title, _tmo))
+            for line in (out or '').splitlines():
+                if line.strip():
+                    log("    | " + line.rstrip())
+            if ok:
+                if proc.returncode != 0:
+                    ok = False
+                    if proc.returncode == 5:
+                        sandbox_blocked = True
+                    log("  ✗ %s 失败 (exit=%d)" % (title, proc.returncode))
+                else:
+                    log("  ✓ %s 完成" % title)
         except Exception as e:  # noqa: BLE001
             ok = False
             log("  ✗ %s 异常：%s" % (title, e))
+        # 2026-12-14：下载步失败（exit=5 秒退 / 超时 / 异常）→ 改用**进程内**增量更新，
+        # 不再默默「沿用现有缓存」把数据冻在 T-2（这是「数据反复补不上」的真因）。
+        if not ok and script == PREP_DOWNLOAD:
+            log("  ↻ 子进程不可用 → 改用进程内增量更新（不 spawn 子进程）")
+            if _inproc_update_kline(log):
+                ok, sandbox_blocked = True, False
+                log("  ✓ 下载K线缓存 完成（进程内）")
+                try:
+                    _kline_coverage_note(log)
+                except Exception:                                # noqa: BLE001
+                    pass
+        # DAG 子进程同样会 exit=5 秒退 → 进程内跑，别让整个盘段 0 票
+        if not ok and script == PREP_DAG:
+            log("  ↻ 子进程不可用 → 改用进程内 DAG 选股（不 spawn 子进程）")
+            if _inproc_dag_screen(log):
+                ok, sandbox_blocked = True, False
+                log("  ✓ XML DAG 当日选股 完成（进程内）")
         if not ok:
             break
     # 2026-09-11：同步手机 COS 镜像（实仓 real_positions + 用户关注板块）。PC 侧 exe 与
-    # 推送的页3 实仓、📌关注板块都读本地镜像 `_records/cloud`/`user_focus_sectors.json`，
+    # 推送的页3 实仓、📌关注板块都读本地镜像 `records/cloud`/`user_focus_sectors.json`，
     # 而此前守护从不自动拉取 → 镜像长期陈旧（实测停在 09-05，实仓评估失真）。
     # 纯拉取，失败只留痕、不阻塞首刷（离线/无配置时沿用上一份镜像）。
     if not (stop_check is not None and stop_check()):
         if not _run_script(PREP_CLOUD, log=log, stop_check=stop_check,
-                           extra=["--max", "1", "--focus"]):
+                           extra=["--max", "1", "--focus"], timeout=30):
             log("  ! 手机镜像同步失败（沿用旧镜像：实仓/关注板块可能滞后）")
             ops_note("prep_cloud_fail", "手机COS镜像同步失败(实仓/关注板块沿用旧镜像)")
+    # 2026-12-07 P0：IDE 沙箱里守护派生的子进程会秒退 exit=5（AGENTS.md 已记载），
+    # 旧逻辑「失败不标记 prep」→ 守护盘段内无限重试首刷 → rhythm_round_due()
+    # 因 prep 未完成永久短路 → 整天 rounds={}、9:25 竞价链从不触发（今天实测）。
+    # 这种环境性失败放行盘中轮次：用已有缓存选股，不假装下载成功，并明确留痕。
+    if not ok and sandbox_blocked:
+        log("[盘段%s] 首刷子进程被环境拦截(exit=5) → 降级放行盘中轮次（沿用现有缓存）" % label)
+        try:
+            ops_note("prep_degraded_sandbox", "%s exit=5，盘中轮次用现有缓存" % label)
+        except Exception:
+            pass
+        rhythm_mark_prep(session)
+        return True
     if ok:
         rhythm_mark_prep(session)
         log("[盘段%s] 首刷完成，开始每 %d 秒选股推送（每段首次立即选股）" % (label, interval))
@@ -6740,15 +7525,18 @@ def _monthly_pool_refresh(dry, log):
     """月度双创核心池刷新（用户 2026-09-16 需求：每月 1 日更新股票池和个股板块，
     剔除 ST/亏损）。
 
-    动作：重算 data/picks/_cybc_pool.json（东财行业/PE/市值综合评分，剔新 ST/亏损、
+    动作：重算 data/picks/cybc_pool.json（东财行业/PE/市值综合评分，剔新 ST/亏损、
     纳入次新）→ 新入池股补 2008 起全历史（cybc_pool.py --history）→ 微信概要。
-    幂等：月度 flag（data/picks/_cybc_pool_month.json 记已执行月份），
+    幂等：月度 flag（data/picks/cybc_pool_month.json 记已执行月份），
     月 1 日守护未开则当月首个守护日自动补跑。返回 True=已执行。
     """
     import subprocess
     ym = datetime.date.today().strftime("%Y-%m")
     here = os.path.dirname(os.path.abspath(__file__))
-    flag = os.path.join(here, "data", "picks", "_cybc_pool_month.json")
+    # 2026-12-16：原路径写成 smalltools/data/picks/（目录不存在），写 flag 时
+    # FileNotFoundError 冒出 daemon_serve → publish 守护每 77s 崩溃重启。
+    # 真实数据根目录是仓库根 data/picks/（与 ingest/cybc_pool.py 的 POOL_FILE 一致）。
+    flag = os.path.join(ROOT, "data", "picks", "cybc_pool_month.json")
     try:
         with open(flag, encoding="utf-8") as f:
             if json.load(f).get("ym") == ym:
@@ -6759,18 +7547,18 @@ def _monthly_pool_refresh(dry, log):
     py = _py_exe()
     try:
         r1 = subprocess.run([py, "-X", "utf8", os.path.join(here, "ingest/cybc_pool.py")],
-                            capture_output=True, text=True, timeout=600,
+                            creationflags=_NOWIN, capture_output=True, text=True, timeout=600,
                             encoding="utf-8", errors="replace")
         n_new = ""
         try:
-            with open(os.path.join(os.path.dirname(here), "data",
-                                   "_cybc_pool.json"), encoding="utf-8") as f:
+            with open(os.path.join(os.path.dirname(here), "data", "picks",
+                                   "cybc_pool.json"), encoding="utf-8") as f:
                 n_new = json.load(f).get("n")
         except (OSError, ValueError):
             pass
         r2 = subprocess.run(
             [py, "-X", "utf8", os.path.join(here, "ingest/cybc_pool.py"), "--history"],
-            capture_output=True, text=True, timeout=1800,
+            creationflags=_NOWIN, capture_output=True, text=True, timeout=1800,
             encoding="utf-8", errors="replace")
         ok = r1.returncode == 0 and r2.returncode == 0
         body = ("月度双创核心池刷新 %s：%s 只入池（%s）\n全历史缓存：%s"
@@ -6790,9 +7578,19 @@ def _monthly_pool_refresh(dry, log):
         log("月度池刷新异常：%s" % e)
         ops_note("monthly_pool_fail", "%s: %s" % (type(e).__name__, e))
         return False
-    with open(flag, "w", encoding="utf-8") as f:
-        json.dump({"ym": ym, "at": datetime.datetime.now().isoformat()}, f,
-                  ensure_ascii=False)
+    # 2026-12-16：刷新失败**不写 flag、不返回 True** —— 否则「本月已刷新」被误标记，
+    # 本月永不再重试（且调用方的退避分支成死代码）。失败交回调用方走统一退避。
+    if not ok:
+        return False
+    # 2026-12-16：flag 写入不能杀死守护（原来裸 open 抛错 → publish 崩溃重启循环）。
+    try:
+        os.makedirs(os.path.dirname(flag), exist_ok=True)
+        with open(flag, "w", encoding="utf-8") as f:
+            json.dump({"ym": ym, "at": datetime.datetime.now().isoformat()}, f,
+                      ensure_ascii=False)
+    except OSError as e:  # noqa: BLE001
+        log("⚠ 月度池 flag 落盘失败（不影响刷新结果）：%s" % e)
+        ops_note("monthly_pool_flag_fail", "%s: %s" % (type(e).__name__, e))
     return True
 
 
@@ -6800,7 +7598,7 @@ def _offhour_watch_until(target, dry, log, stop_check):
     """非交易时间哨兵（2026-09-17 用户口径修正）：每小时**只采集去重存池**。
 
     昨晚（09-17 凌晨 02:39）实测每小时推送太频繁，用户要求删除非交易时间的即时推送，
-    改为「采集 + 去重 + 写新闻池」（_records/_offhour_news_pool.jsonl），
+    改为「采集 + 去重 + 写新闻池」（records/_offhour_news_pool.jsonl），
     推送统一交给 08:00 pre8 与盘中 1h 节奏消费（push=False）。
     到 target 时刻返回，交回正常盘段节奏。详见 smalltools/news.offhour_watch.py。
     """
@@ -6832,6 +7630,82 @@ def _offhour_watch_until(target, dry, log, stop_check):
         _sleep_until(nxt, stop_check)
 
 
+def _ensure_limit_pool_today():
+    """每日一次：涨停收盘票积累池 + 近 N 日涨停回调优先名单（2026-12-18）。"""
+    try:
+        import json as _json
+        from first_limit import first_limit_archive as _FL
+        stamp = os.path.join(ROOT, "data", "first_limit_pool_last.json")
+        today = time.strftime("%Y-%m-%d")
+        if os.path.isfile(stamp):
+            try:
+                if _json.load(open(stamp, encoding="utf-8")).get("date") == today:
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+        # 2026-12-19：SQLite 池（data/first_limit_pool.db）：最近10交易日首次触板/涨停（3/2/1星）、
+        # 趋势向下直接剔除；回调窗口默认 10 日（5v10 回测 10 日略优，故默认 10）
+        _res = _FL.refresh(keep_days=_FL.KEEP_DAYS, days=_FL.PULLBACK_DAYS)
+        _pb = _res.get("pullback") or {}
+        with open(stamp, "w", encoding="utf-8") as f:
+            _json.dump({"date": today, "n": _res.get("kept", 0),
+                        "pullback": _pb.get("n", 0)}, f)
+        print("[涨停池] 最近%d日首次触板/涨停%d条→入池%d(趋势剔除%d/跌停剔除%d)｜回调%d只(DB)"
+              % (_res.get("keep_days", 10), _res.get("scanned_first", 0),
+                 _res.get("kept", 0), _res.get("down_pruned", 0),
+                 _res.get("limit_down_pruned", 0), _pb.get("n", 0)), flush=True)
+        try:
+            from screen import etf_sector_trend as _ET
+            _et = _ET.build()
+            if _et.get("ok"):
+                print("[板块趋势] %s 代理=%s 向下%d只" % (
+                    _et.get("as_of"), _et.get("proxy"), _et.get("down_n")), flush=True)
+        except Exception as _e:  # noqa: BLE001
+            print("[板块趋势] 跳过: %s" % str(_e)[:100], flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("[涨停池] 跳过: %s" % str(e)[:100], flush=True)
+
+
+def _ensure_etf_trend_live(log=print, min_interval=1800):
+    """ETF 日线 + 板块趋势闸门盘中周期刷新（2026-12-19 用户问「ETF 是否实时更新」）。
+
+    原：只在守护启动时 `_ensure_limit_pool_today()` 里 build 一次（08:00 拿到的是昨收）。
+    现：交易日每 30 分钟（[min_interval] 秒）重建一次 → 盘中 ETF 当日进行中 K 线 + 趋势闸门随之更新。
+    """
+    try:
+        import json as _json
+        stamp = os.path.join(ROOT, "data", "etf_sector_trend_last.json")
+        now = time.time()
+        last = 0.0
+        try:
+            last = float(_json.load(open(stamp, encoding="utf-8")).get("ts") or 0)
+        except Exception:
+            last = 0.0
+        if now - last < min_interval:
+            return
+        # 先写时间戳做节流（失败也不每轮重试刷屏）
+        os.makedirs(os.path.dirname(stamp), exist_ok=True)
+        with open(stamp, "w", encoding="utf-8") as _f:
+            _json.dump({"ts": now, "date": time.strftime("%Y-%m-%d")}, _f)
+        if datetime.datetime.now().weekday() >= 5:
+            return
+        from screen import etf_sector_trend as _ET
+        et = _ET.build()
+        if et.get("ok"):
+            with open(stamp, "w", encoding="utf-8") as _f:
+                _json.dump({"ts": now, "date": time.strftime("%Y-%m-%d"),
+                            "generated_at": et.get("generated_at"), "as_of": et.get("as_of"),
+                            "proxy": et.get("proxy"), "stale": et.get("stale"),
+                            "down_n": et.get("down_n")}, _f, ensure_ascii=False)
+            log("[板块趋势] 周期刷新 as_of=%s proxy=%s down=%s" % (
+                et.get("as_of"), et.get("proxy"), et.get("down_n")))
+    except Exception as e:  # noqa: BLE001
+        try:
+            log("[板块趋势] 周期刷新跳过: %s" % str(e)[:100])
+        except Exception:
+            pass
+
+
 def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                  log=print, stop_check=None):
     """盘段守护 v4（2026-09-11 用户确认节奏；2026-09-13 间隔 15→10 分钟）：
@@ -6854,14 +7728,47 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
     _inbox_last_ts = [0]  # inbox 扫描节流（每 60 秒最多一次，详见主循环）
     log("盘段守护 v4：08:00 盘前情报 → 09:00 预热/亚太情报 → 09:20 盘前速览 → 09:30 起每10分选股 "
         "→ 11:31 午间总结 → 13:00 起每10分 → 15:00 尾盘 → 15:10 收盘总结 → 15:20 表格化复盘")
+    # 2026-12-18：长动作（盘段首刷下载+DAG 选股 1~10 分钟、整轮 598s）期间主循环不回到顶部写心跳，
+    # 心跳会被 watchdog/status 判旧；用后台线程每 30s 独立写心跳（与主循环同一 writer，原子替换）。
+    try:
+        import threading as _thr
+        def _hb_loop():
+            while stop_check is None or not stop_check():
+                try:
+                    DH.write_heartbeat("publish", slot=_slot_of(dt.datetime.now()),
+                                       interval=interval, dry=bool(dry))
+                except Exception:                                # noqa: BLE001
+                    pass
+                time.sleep(30)
+        _thr.Thread(target=_hb_loop, name="publish-hb", daemon=True).start()
+    except Exception as _e:                                      # noqa: BLE001
+        log("心跳线程启动跳过: %s" % str(_e)[:60])
     # 2026-09-15：启动即冲刷推送积压队列（密钥迁移/断网期间失败落盘的消息，
     # 通道恢复后开机即补发，不等到下一个动作点）
     try:
         push_channel.flush_pending()
     except Exception as e:  # noqa: BLE001
         log("启动冲刷积压异常: %s %s" % (type(e).__name__, e))
+    # 2026-12-07：守护启动即做一次「日切旧单清理」，保证下一个交易日开始前
+    # orders.json 里没有上一交易日残留的未消费指令（QMT 侧另有 EXPIRED 闸，双保险）。
+    try:
+        from live import auto_orders as _AO0
+        _n = _AO0.purge_stale_orders('daemon startup')
+        if _n:
+            log("启动日切：清空跨日旧单 %d 笔" % _n)
+    except Exception as e:  # noqa: BLE001
+        log("启动日切清理跳过: %s" % str(e)[:80])
+    _ensure_limit_pool_today()
     while stop_check is None or not stop_check():
         now = datetime.datetime.now()
+        # 2026-12-16：每轮写**独立心跳文件**（不依赖日志 mtime）。
+        # 目的：watchdog 能区分「进程活着但没干活」与「日志刚好没写」，
+        # 同时让「心跳停止」可观测（run/heartbeat/publish.json）。
+        try:
+            DH.write_heartbeat("publish", slot=_slot_of(now),
+                                interval=interval, dry=bool(dry))
+        except Exception:                                        # noqa: BLE001
+            pass
         # ── 非交易日（周末/节假日）：全天睡眠，醒在下一交易日 08:00 ──
         try:
             from trade import trade_calendar as _tcal 
@@ -6878,9 +7785,17 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             except Exception:
                 _skip_rest = False
             if _skip_rest:
-                log("[%s] 非交易日休市 → 盘段守护按设置退出；"
-                    "下一交易日 08:00 由 rest-wait / start all 拉起" % now.strftime("%m-%d %H:%M"))
-                return
+                # 2026-12-14 根治：以前这里直接 return 退出进程，退出后没人保证周一 08:00
+                # 拉起（rest-wait 不常驻 / 计划任务未注册 / watchdog 未常驻）→ 12-14 事故。
+                # 改为原地睡到下一交易日 08:00 再继续，进程常驻但不干活。
+                try:
+                    from daemon.rest_sleep import sleep_to_next_open
+                    sleep_to_next_open(log)
+                except Exception as e:  # noqa: BLE001
+                    log("[%s] 休市休眠失败(%s) → 回落旧行为：退出" % (
+                        now.strftime("%m-%d %H:%M"), e))
+                    return
+                continue
             try:
                 nxt = _tcal.next_trading_at(now, 8, 0)
             except Exception:  # noqa: BLE001
@@ -6905,6 +7820,8 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     log("✓ inbox 本轮处理 %d 个文件（详见微信推送 + data/outbox/）" % n)
         except Exception as e:  # noqa: BLE001
             log("inbox 扫描异常: %s %s" % (type(e).__name__, e))
+        # 2026-12-19：交易日每 30 分钟刷新 ETF 日线 + 板块趋势（盘中随 ETF 实时走）
+        _ensure_etf_trend_live(log)
         slot = _slot_of(now)
         # ── 08:00-08:59 盘前情报（宏观 + 美股收盘 → 利好利空板块 → 候选标的 → 存库）──
         if slot == "pre8":
@@ -6932,9 +7849,12 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         if slot == "pre":
             if prep and rhythm_need_flag("pre"):
                 if not run_pre_preheat(log=log, stop_check=stop_check):
-                    log("[09:00 预热] 失败，2 分钟后重试")
-                    _interruptible_sleep(120, stop_check)
+                    _n_try = DH.backoff_fail("publish.pre")
+                    log("[09:00 预热] 失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                     continue
+                DH.backoff_clear("publish.pre")
             # 2026-10-30：「亚太情报 + 开盘前大盘速览 + 大盘五指数+黄金图」由一个流程函数
             # 整合成一封邮件（多附件）+ 一条汇总文本，09:00 一次发完。
             if rhythm_need_flag("pre9") or rhythm_need_flag("pre_msg"):
@@ -6946,15 +7866,55 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if ok9:
                     rhythm_mark_flag("pre9")
                     rhythm_mark_flag("pre_msg")
+                    DH.backoff_clear("publish.pre9")
                     log("✓ 09:00 盘前合集完成")
                 else:
-                    log("09:00 盘前合集失败（2 分钟后重试）")
-                    _interruptible_sleep(120, stop_check)
+                    _n_try = DH.backoff_fail("publish.pre9")
+                    log("09:00 盘前合集失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                     continue
+            # 2026-12-07 P0：09:15 / 09:25 两个竞价动作点。
+            # 旧版 pre 段在 09:00 合集后直接睡到 09:30，9:25 窗口内守护根本不醒，
+            # 集合竞价龙头流程从上线起就没在真实时段跑过（台账停在 11-25）。
+            if rhythm_need_flag("auction_req"):
+                _sleep_until(_today_at(9, 15), stop_check)
+                if stop_check is not None and stop_check():
+                    continue
+                # 守护 9:15 之后才启动时 _sleep_until 立即返回，照样补写请求
+                prepare_auction_request(log=log)
+                rhythm_mark_flag("auction_req")
+                continue
+            if rhythm_need_flag("auction925"):
+                _sleep_until(_today_at(9, 25), stop_check)
+                if stop_check is not None and stop_check():
+                    continue
+                if rhythm_need_flag("auction_req"):
+                    prepare_auction_request(log=log)
+                    rhythm_mark_flag("auction_req")
+                build_auction_925_ledger(log=log)
+                rhythm_mark_flag("auction925")
+                continue
             _sleep_until(_today_at(9, 30), stop_check)
             continue
         # ── 交易盘段：首刷 → 每 interval 秒(默认10分钟)轮 ──
         if slot in ("am", "pm"):
+            # 2026-12-07 P0：09:30~09:45 竞价窗口内，首轮必须抢在 run_prep 之前跑。
+            # run_prep 要 1~7 分钟（或像今天这样 exit=5 无限重试），等它做完
+            # 早已过 9:45，apply_auction_gate / apply_auction_direct 永远不生效。
+            _hm = now.hour * 60 + now.minute
+            if (slot == "am" and 9 * 60 + 30 <= _hm <= 9 * 60 + 45
+                    and rhythm_need_flag("auction_rush")):
+                if rhythm_need_flag("auction_req"):
+                    prepare_auction_request(log=log)
+                    rhythm_mark_flag("auction_req")
+                if rhythm_need_flag("auction925"):
+                    build_auction_925_ledger(log=log)
+                    rhythm_mark_flag("auction925")
+                log("[竞价] 09:30~09:45 抢跑首轮（不等 run_prep，保证窗口内直达生效）")
+                _do_round(slot, dry, use_ctx, log)
+                rhythm_mark_flag("auction_rush")
+                continue
             if prep and rhythm_need_prep(slot):
                 run_prep(slot, interval=interval, log=log, stop_check=stop_check)
                 continue
@@ -6990,16 +7950,24 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         # ── 空档（开盘前/午休/14:30 后）──
         hm = now.hour * 60 + now.minute
         # 11:31-12:00 午间盘中总结（每日一次）
-        if 11 * 60 + 31 <= hm <= 12 * 60 and rhythm_need_flag("lunch"):
+        if 11 * 60 + 31 <= hm <= 12 * 60 and (rhythm_need_flag("lunch")
+                                            or rhythm_need_flag("dw_lunch")):
+            # 2026-12-16：原来整块挂在 rhythm_need_flag("lunch") 下 → lunch 标记置位后
+            # 整块不再进入，dw_lunch 失败就**永久静默跳过**（再也没人重试）。
+            # 改为两个子槽位各自独立：lunch 成功才置 lunch；dw_lunch 失败走统一退避。
             if rhythm_need_flag("lunch_snap"):
                 run_lunch_snapshot(log=log, stop_check=stop_check)
                 rhythm_mark_flag("lunch_snap")  # 只尝试一次，失败不阻塞总结
-            if _push_lunch_summary(dry, use_ctx, log):
-                rhythm_mark_flag("lunch")
-                log("✓ 午间盘中总结完成")
-            else:
-                log("午间盘中总结失败，2 分钟后重试")
-                _interruptible_sleep(120, stop_check)
+            if rhythm_need_flag("lunch"):
+                if _push_lunch_summary(dry, use_ctx, log):
+                    rhythm_mark_flag("lunch")
+                    DH.backoff_clear("publish.lunch")
+                    log("✓ 午间盘中总结完成")
+                else:
+                    _n_try = DH.backoff_fail("publish.lunch")
+                    log("午间盘中总结失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
             # 2026-11-12 用户需求：午间收盘也统计一次高息（仅刷新命中名单，不写精选/跟踪快照）
             if rhythm_need_flag("dw_lunch"):
                 _dw_ok = False
@@ -7016,11 +7984,17 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     try:
                         import subprocess as _sp
                         _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"), "--upload"],
-                                  cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                                  creationflags=_NOWIN, cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                         log("✓ 午间工作台统计重生成已后台启动")
                     except Exception as _e6:  # noqa: BLE001
                         log("午间工作台统计启动失败（不阻塞）：%s %s" % (type(_e6).__name__, _e6))
                     rhythm_mark_flag("dw_lunch")
+                    DH.backoff_clear("publish.dw_lunch")
+                else:
+                    _n_try = DH.backoff_fail("publish.dw_lunch")
+                    log("午间高息扫描失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
             continue
         # 2026-11-12：收盘自我反思 agent（15:20 复盘之后跑一次，不阻塞、不 continue 以免跳过收盘复盘）
         # 用户口径：不要按钮，自动调用 + 落盘 + 推送到通知。
@@ -7028,7 +8002,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             try:
                 from workbench.workbench import eod_reflect as _er 
                 rep, _llm = _er.reflect(log=log)
-                log("✓ 收盘自我反思完成（写 data/_records/_eod_reflect_%s.md，llm=%s）" % (_er._today(), _llm))
+                log("✓ 收盘自我反思完成（写 data/records/_eod_reflect_%s.md，llm=%s）" % (_er._today(), _llm))
                 try:
                     from push import push_text_cli as P 
                     P.push_text_cli(rep[:1500], title="收盘自我反思 %s" % _er._today())
@@ -7040,16 +8014,30 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
         if hm >= 15 * 60:
             if rhythm_need_flag("tail"):
                 if run_tail_kline(log=log, stop_check=stop_check):
+                    DH.backoff_clear("publish.tail")
                     if rhythm_need_flag("cfz"):
                         if run_close_freeze(log=log, stop_check=stop_check):
                             rhythm_mark_flag("cfz")
+                else:
+                    # 2026-12-15：失败必须退避。tail 标记不置位 → 本分支下一轮还会进来，
+                    # 不 sleep 就是**原地死循环**（实测 22:02~22:35 刷出 16 万行日志 / 12MB，
+                    # 且当日 K 线始终补不上）。
+                    # 2026-12-16：改用统一退避表（DH.backoff）——失败次数越多等得越久
+                    # （60s→120s→240s…上限 15min），跨轮生效，不必每轮都刷一遍。
+                    _n_try = DH.backoff_fail("publish.tail")
+                    log("  ! 尾盘K线拉取失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 _check_rounds(log)
                 continue
             # 尾盘定格后 15:00-15:09 窗口：当日选股入账本 + 到期信号结算。
             # 自检失败仅降级（总结里无该段），绝不让 15:10 收盘总结被拖住。
             if hm < 15 * 60 + 10 and rhythm_need_flag("learn"):
                 if not run_self_review(log=log, stop_check=stop_check):
-                    _interruptible_sleep(30, stop_check)
+                    _n_try = DH.backoff_fail("publish.learn")
+                    _interruptible_sleep(min(900, 30 * (2 ** (_n_try - 1))), stop_check)
+                else:
+                    DH.backoff_clear("publish.learn")
                 continue
             if rhythm_need_flag("sum"):
                 if hm < 15 * 60 + 10:
@@ -7057,10 +8045,13 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     continue
                 if _push_eod_summary(dry, use_ctx, log):
                     rhythm_mark_flag("sum")
+                    DH.backoff_clear("publish.sum")
                     log("✓ 收盘总结完成")
                 else:
-                    log("收盘总结失败，1 分钟后重试")
-                    _interruptible_sleep(60, stop_check)
+                    _n_try = DH.backoff_fail("publish.sum")
+                    log("收盘总结失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 continue
             # 15:12：ETF 低位 usecase 当日发布 + 推送行情到手机（每日一次）
             if rhythm_need_flag("etf"):
@@ -7069,10 +8060,14 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     continue
                 if run_etf_publish(log=log):
                     rhythm_mark_flag("etf")
+                    DH.backoff_clear("publish.etf")
                     log("✓ ETF usecase 当日发布 + 手机行情推送完成")
                 else:
-                    log("ETF usecase 发布失败，2 分钟后重试")
-                    _interruptible_sleep(120, stop_check)
+                    # 2026-12-16：统一退避（实测 exit=5 沙箱拦截时每轮重试 = 刷屏）
+                    _n_try = DH.backoff_fail("publish.etf")
+                    log("ETF usecase 发布失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 continue
             # 15:20：收盘复盘（表格化）a 板块判定对错 / b 当日选股 / c 近5日巡诊 / d 实仓镜像
             if rhythm_need_flag("rev"):
@@ -7114,7 +8109,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                         except Exception as _es:  # noqa: BLE001
                             log("板块资金流刷新失败（不阻塞）：" + str(_es))
                         # 2026-12-06：板块成分收盘补拉（APK 龙头页/股池兜底数据源）。
-                        #   data/_board_members.json 由 push_bundle 随包下发，原先只有手工
+                        #   data/board_members.json 由 push_bundle 随包下发，原先只有手工
                         #   `--members` 才更新；当日已刷新则跳过，失败不阻塞收盘任务。
                         try:
                             import datetime as _dt
@@ -7127,7 +8122,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             else:
                                 _uni = _sfs.board_universe(_sfs._session(), kind="t2")
                                 _bm = _sfs.do_fetch_members(_uni, workers=8)
-                                log("✓ 板块成分收盘补拉 %d 个板块 → data/_board_members.json" % len(_bm))
+                                log("✓ 板块成分收盘补拉 %d 个板块 → data/board_members.json" % len(_bm))
                         except Exception as _eb:  # noqa: BLE001
                             log("板块成分补拉失败（不阻塞）：" + str(_eb))
                         # 2026-10-07：收盘复盘必推次日做T计划（T-1）
@@ -7199,12 +8194,29 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                             log("雷达快照失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
                         # ③ 重生成工作台统计（APK 统计页读 COS 的 workbench_stats.json）
                         #    失败/慢不阻塞复盘推送，后台子进程方式跑。
+                        # 2026-12-11 用户需求：收盘巡诊复盘（竞价龙头 / 股池埋伏 D+1~D+5）
+                        #   + 行业/概念每日上涨规律，后台跑（共用一次 kline_store，约 1~2 分钟）。
+                        try:
+                            import subprocess as _sp2
+                            _dflag = os.path.join(ROOT, "data", "records", "_daily_patrol_%s.done"
+                                                  % datetime.date.today().strftime("%Y%m%d"))
+                            if dry:
+                                log("收盘巡诊/板块规律：dry 模式跳过")
+                            elif os.path.isfile(_dflag):
+                                log("今日收盘巡诊/板块规律已跑过，跳过")
+                            else:
+                                _sp2.Popen([_py_exe(), "-u", os.path.join(HERE, "review/daily_patrol.py")],
+                                           creationflags=_NOWIN, cwd=HERE, stdout=_sp2.DEVNULL, stderr=_sp2.DEVNULL)
+                                log("✓ 收盘巡诊/板块规律已后台启动（竞价+埋伏巡诊 + 行业/概念上涨统计）")
+                        except Exception as _e4:  # noqa: BLE001
+                            log("收盘巡诊/板块规律启动失败（不阻塞）：%s %s"
+                                % (type(_e4).__name__, _e4))
                         if not dry:
                             try:
                                 import subprocess as _sp
                                 _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"),
                                            "--upload"],
-                                          cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                                          creationflags=_NOWIN, cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
                                 log("✓ 工作台统计重生成已后台启动（含高息精选跟踪 + 雷达 TOP10 走势）")
                             except Exception as _e4:  # noqa: BLE001
                                 log("工作台统计重生成启动失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
@@ -7212,7 +8224,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     else:
                         # 2026-09-24 修复：复盘推送失败加次数上限，避免非交易时段无限重试刷屏
                         _rev_retry_flag = os.path.join(
-                            HERE, "_records",
+                            HERE, "records",
                             "_review_retry_%s.count" % datetime.date.today().strftime("%Y%m%d"))
                         _rc = 0
                         try:
@@ -7251,9 +8263,23 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 if hm < 15 * 60 + 25:
                     _sleep_until(_today_at(15, 25), stop_check)
                     continue
-                if _run_script(PREP_DOWNLOAD, log=log, stop_check=stop_check):
+                # 2026-12-14：加 --force —— 盘中快照/QMT 同步会把「当日未收盘」的 K 线写进库
+                # （实测 7 只 amount=None 的 12-14 根），收盘后必须强制重拉真实日 K 覆盖。
+                if _run_script(PREP_DOWNLOAD, log=log, stop_check=stop_check, extra=["--force"]):
                     rhythm_mark_flag("kls")
-                    log("✓ K线库增量更新完成（收盘后 15:25，兜底数据源已新鲜）")
+                    log("✓ K线库增量更新完成（收盘后 15:25 强制覆盖，兜底数据源已新鲜）")
+                    try:
+                        _kline_coverage_note(log)
+                    except Exception:  # noqa: BLE001
+                        pass
+                elif _inproc_update_kline(log):
+                    # 2026-12-14：子进程被拦截(exit=5)时改进程内跑，避免收盘补 K 线静默失败
+                    rhythm_mark_flag("kls")
+                    log("✓ K线库增量更新完成（进程内兜底，收盘后 15:25）")
+                    try:
+                        _kline_coverage_note(log)
+                    except Exception:  # noqa: BLE001
+                        pass
                 else:
                     log("K线库增量更新失败，5 分钟后重试")
                     _interruptible_sleep(300, stop_check)
@@ -7266,6 +8292,37 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     continue
                 if _monthly_pool_refresh(dry, log):
                     rhythm_mark_flag("pool")
+                    DH.backoff_clear("publish.pool")
+                else:
+                    # 2026-12-16：原来失败既不置标记也不 sleep → 主循环下一轮立刻重试
+                    # = 原地死循环（跟 tail 同款病灶）。改为统一退避。
+                    _n_try = DH.backoff_fail("publish.pool")
+                    log("月度池刷新失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
+                continue
+            # 2026-12-15：15:32 抓东财涨停池 → 秒板零炸板真龙头候选 → 写竞价龙头产物 → 上传。
+            # 进程内 import 调用（subprocess 在本环境 exit=5）。用户口径：一个领涨板块只取1~2个。
+            if rhythm_need_flag("dragon"):
+                if hm < 15 * 60 + 32:
+                    _sleep_until(_today_at(15, 32), stop_check)
+                    continue
+                try:
+                    from leader import limitup_dragon as _ld
+                    _qd, _pool = _ld.fetch_pool("")
+                    _leaders = _ld.detect(_pool)
+                    _ds = (str(_qd)[:4] + "-" + str(_qd)[4:6] + "-" + str(_qd)[6:8]) if len(str(_qd)) == 8 else str(_qd)
+                    _ld.write_back(_ds, _leaders)
+                    log("✓ 涨停池真龙头：涨停 %d 只 → 秒板零炸板 %d 只 → 竞价龙头产物" % (len(_pool), len(_leaders)))
+                    if not dry:
+                        try:
+                            upload_auction_leaders(force=True)
+                            log("✓ 秒板真龙头已上传（APK 下载→竞价龙头可回看）")
+                        except Exception as _eu:                  # noqa: BLE001
+                            log("秒板真龙头上传失败(不阻塞)：%s" % _eu)
+                except Exception as _ed:                          # noqa: BLE001
+                    log("涨停池真龙头失败(不阻塞)：%s %s" % (type(_ed).__name__, _ed))
+                rhythm_mark_flag("dragon")
                 continue
             # 当日流程完毕 → 非交易时间每小时宏观哨兵，直到次日 08:00 盘前情报
             # （2026-09-17 用户需求：大宏观事件先分析再选股并推送，1h 间隔）

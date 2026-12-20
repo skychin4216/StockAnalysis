@@ -13,7 +13,7 @@
   python hindsight_report.py              # 全部分析
   python hindsight_report.py --quarter 1  # 只分析第 1 个季度
 产出：
-  _records/hindsight_Q1.json / Q2 ... （含文本摘要）
+  records/hindsight_Q1.json / Q2 ... （含文本摘要）
 """
 import argparse
 import json
@@ -191,7 +191,7 @@ def main():
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     records = load_records()
     if not records:
-        print("没有找到 _records/selected_*.json，请先运行 walk_forward.py")
+        print("没有找到 records/selected_*.json，请先运行 walk_forward.py")
         return
     quarters = group_quarters(records)
     for qi, q in enumerate(quarters, 1):
@@ -200,7 +200,7 @@ def main():
         r = analyze(cache, all_dates, date_to_idx, records, qi, q)
         with open(os.path.join(RECORD_DIR, f"hindsight_Q{qi}.json"), "w", encoding="utf-8") as f:
             json.dump(r, f, ensure_ascii=False, indent=1)
-    print("\n报告已写入 _records/hindsight_Q*.json")
+    print("\n报告已写入 records/hindsight_Q*.json")
 
 
 if __name__ == "__main__":

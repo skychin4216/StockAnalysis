@@ -42,11 +42,11 @@ app/src/main/java/com/chin/stockanalysis/strategy/topology/
 ```
 
 ## 配置文件位置
-`app/src/main/assets/usecases/*.xml`（49 个），命名规律：
+`app/src/main/assets/usecases/*.xml`（2026-12-20 清理后 62 个），命名规律：
 - `*_usecase.xml` — UseCase 顶层配置（含 pipeline 引用列表）
 - `*_pipeline.xml` — Pipeline 定义（含节点 DAG）
-- `common_usecase.xml` — 平台公共策略
-- `complete_closed_loop_usecase.xml` — 豆包体系完整闭环交易系统
+- `common_usecase.xml` — 四周期共享的公共研判
+- `wbo_short_usecase.xml` / `mid_term_usecase.xml` / `phase_long_*_usecase.xml` / `etf_five_condition_usecase.xml` — 四周期选股主链
 - `stock_picking_common_pipeline.xml` — 一键建仓公共研判管线
 
 ## 关键机制

@@ -1,7 +1,7 @@
 @echo off
 rem ============================================================
 rem  2020 起点全量 walk-forward 回溯拟合（离线长任务，后台运行）
-rem  产出 smalltools/_records/selected_YYYY-MM.json（增量，已跑窗口自动跳过）
+rem  产出 smalltools/records/selected_YYYY-MM.json（增量，已跑窗口自动跳过）
 rem  日志   smalltools/_wf_2020.log
 rem ============================================================
 cd /d "%~dp0\.."

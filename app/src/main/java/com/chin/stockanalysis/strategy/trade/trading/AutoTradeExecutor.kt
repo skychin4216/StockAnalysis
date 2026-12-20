@@ -5,6 +5,9 @@ import android.util.Log
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.ResonanceAlgo
+import com.chin.stockanalysis.strategy.trade.HoldMode
+import com.chin.stockanalysis.strategy.trade.PickPatrolEntity
+import com.chin.stockanalysis.strategy.trade.PositionAdvice
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
 import com.chin.stockanalysis.strategy.trade.TDirectionGate
 import com.chin.stockanalysis.strategy.trade.TPlanCache
@@ -69,8 +72,10 @@ object AutoTradeExecutor {
 
     /** 是否主板（600/601/603/605/000/001/002）。 */
     private fun isMainBoard(code: String): Boolean {
-        val b = PositionSync.bare(code)
-        return b.startsWith("600"); b.startsWith("601"); b.startsWith("603"); b.startsWith("605"); b.startsWith("000"); b.startsWith("001"); b.startsWith("002")
+        // 2026-12-13：统一走 BoardUtils。
+        // ⚠ 旧实现 `return b.startsWith("600"); b.startsWith("601"); ...` 是分号串联，
+        //   实际 return 之后的语句全是死代码 → 只放行 600 开头，601/603/605/000/001/002 全被当非主板。
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /** 2026-11-22 §75：分组wave参数（板块/走势/全局），与PC _wave_group_profile 同口径。 */
@@ -87,7 +92,8 @@ object AutoTradeExecutor {
     private const val PLAN_FILE = "auto_trade_plan.json"
     private const val STATE_FILE = "auto_trade_state.json"
     const val STRATEGY_ID = "review_auto"
-    private const val MAX_ORDERS_PER_DAY = 8
+    /** 2026-12-19 分仓滚动：每票每日下单上限放宽（每票拆 2~4 批 × 买卖两侧）；仍防同票无限触发。 */
+    private const val MAX_ORDERS_PER_DAY = 24
     private const val LOOP_MS = 5 * 60 * 1000L
 
     /** 2026-11-19 修 APK 双开：原子守卫，保证进程内只有一条执行循环（compareAndSet 而非 check-then-set）。 */
@@ -197,12 +203,15 @@ object AutoTradeExecutor {
         var status: String = "pending",   // pending / filled / rejected / skipped
         var filledPrice: Double = 0.0,
         var filledQty: Int = 0,
-        var note: String = ""
+        var note: String = "",
+        val tranche: Int = 0,        // 分仓滚动第几批（0-based，2026-12-19）
+        val trancheN: Int = 1        // 共几批
     ) {
         fun toJson(): JSONObject = JSONObject().apply {
             put("code", code); put("name", name); put("side", side); put("qty", qty)
             put("low", low); put("high", high); put("status", status)
             put("filledPrice", filledPrice); put("filledQty", filledQty); put("note", note)
+            put("tranche", tranche); put("trancheN", trancheN)
         }
 
         companion object {
@@ -213,7 +222,9 @@ object AutoTradeExecutor {
                 status = o.optString("status", "pending"),
                 filledPrice = o.optDouble("filledPrice", 0.0),
                 filledQty = o.optInt("filledQty", 0),
-                note = o.optString("note")
+                note = o.optString("note"),
+                tranche = o.optInt("tranche", 0),
+                trancheN = o.optInt("trancheN", 1)
             )
         }
     }
@@ -248,15 +259,31 @@ object AutoTradeExecutor {
         }
     }
 
-    private fun qtyFor(posQty: Int, p: Params): Int {
-        val raw = Math.max(p.minQty, (posQty * p.tQtyRatio).toInt())
-        val rounded = (raw / 100) * 100
-        return Math.max(100, rounded)
+    /**
+     * 分仓滚动（2026-12-19 用户口径）：把总做T股数拆成 k 批（每批整百股），
+     * 避免一次性全卖/全买；总股数不超 cap（持仓）。批数不足时自动降为实际可拆批数。
+     */
+    private fun splitTranches(totalQty: Int, n: Int, cap: Int): List<Int> {
+        val total = minOf((totalQty / 100) * 100, (cap / 100) * 100)
+        if (total < 100) return emptyList()
+        val lots = total / 100
+        val k = minOf(n.coerceIn(1, 4), lots)
+        if (k <= 1) return listOf(total)
+        val base = lots / k
+        val rem = lots % k
+        val out = ArrayList<Int>(k)
+        for (i in 0 until k) {
+            val q = (base + if (i < rem) 1 else 0) * 100
+            if (q >= 100) out.add(q)
+        }
+        return out.ifEmpty { listOf(total) }
     }
 
     /**
      * 生成**次日**计划（收盘复盘后跑）。
      * 数据源：本机做T计划区间 [TPlanCache]（PC 15:20 推来的「低吸/高抛」）+ 实仓。
+     * 2026-12-19：逐票 做T/解套 模式 + 动态分仓滚动（[PositionAdvice.tPlanFor] 同 PC t_position）；
+     * 解套总 T 仓位封顶 5 成（涨停/回本价由 autoRiskExit 触发清理）；波段仅强势上升轻仓T。
      * @return 计划条目数
      */
     suspend fun buildNextDay(ctx: Context, date: String = nextTradingDay()): Int =
@@ -267,7 +294,8 @@ object AutoTradeExecutor {
                 return@withContext 0
             }
             TPlanCache.load(ctx)
-            val positions = StockDatabase.getInstance(ctx).realPositionDao().getAllActive()
+            val db = StockDatabase.getInstance(ctx)
+            val positions = db.realPositionDao().getAllActive()
             val items = mutableListOf<Item>()
             for (pos in positions) {
                 if (pos.quantity <= 0) continue
@@ -275,11 +303,35 @@ object AutoTradeExecutor {
                 val low = pair.first
                 val high = pair.second
                 if (low <= 0 || high <= low) continue
-                val q = qtyFor(pos.quantity, p)
-                items.add(Item(pos.stockCode, pos.stockName, "buy", q, low, high))
-                // 高抛腿不能超过持仓
-                val sq = minOf(q, pos.quantity)
-                if (sq > 0) items.add(Item(pos.stockCode, pos.stockName, "sell", sq, low, high))
+                val mode = HoldMode.modeOf(ctx, pos.stockCode)
+                val full = PositionSync.full(pos.stockCode)
+                val bars = runCatching {
+                    db.dailySnapshotDao().getByCode(full, 120).sortedBy { it.date }
+                }.getOrNull().orEmpty()
+                val plan: PositionAdvice.TPlan = if (bars.size >= 25) {
+                    val st = runCatching { PositionAdvice.boardState3(ctx, pos.stockCode) }.getOrNull()
+                    PositionAdvice.tPlanFor(bars, 0.0, st?.label ?: "中线", mode)
+                } else {
+                    // 无日线上下文：退回全局比例（旧行为），单批执行不拆档
+                    PositionAdvice.TPlan(mode, p.tQtyRatio.coerceIn(0.05, 1.0), 1,
+                        p.tQtyRatio, 0.0, "无日线", "")
+                }
+                val keepOneLot = if (com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)) 100 else 0
+                val sellableQty = maxOf(0, pos.quantity - keepOneLot)
+                val totalQty = minOf(((pos.quantity * plan.ratio).toInt() / 100) * 100,
+                    (sellableQty / 100) * 100)
+                if (totalQty < 100) continue
+                val tranches = splitTranches(totalQty, plan.trancheN, pos.quantity)
+                if (tranches.isEmpty()) continue
+                for ((ti, q) in tranches.withIndex()) {
+                    items.add(Item(pos.stockCode, pos.stockName, "buy", q, low, high,
+                        tranche = ti, trancheN = tranches.size))
+                    // 高抛腿与低吸腿等量（滚动；解套模式=净仓位不增，不重仓加）
+                    val sq = minOf(q, pos.quantity)
+                    if (sq > 0) items.add(Item(pos.stockCode, pos.stockName, "sell", sq, low, high,
+                        tranche = ti, trancheN = tranches.size))
+                }
+                Log.i(TAG, "做T计划 ${pos.stockCode}[$mode] 总${totalQty}股 分${tranches.size}批(${tranches.joinToString("/")})｜${plan.line}")
             }
             if (items.isEmpty()) {
                 Log.i(TAG, "无做T计划区间（TPlanCache 为空），不生成计划")
@@ -431,6 +483,15 @@ object AutoTradeExecutor {
             var sellLv = lv.sellLo
             if (it.low > 0 && it.low * 0.97 < q.price) buyLv = maxOf(buyLv, it.low * 0.97)
             if (it.high > 0 && it.high * 1.03 > q.price) sellLv = minOf(sellLv, it.high * 1.03)
+            // 2026-12-19 分仓滚动：第 i 批要价格比基准档再苛刻 0.3%/批 才触发（买更低/卖更高），
+            // 首批基准触发 → 不一次性全卖/全买；同时受昨日区间 ±3% 护栏约束。
+            val ti = it.tranche.coerceIn(0, 3)
+            if (it.trancheN > 1 && ti > 0) {
+                if (it.side == "buy") buyLv *= Math.pow(0.997, ti.toDouble())
+                else sellLv *= Math.pow(1.003, ti.toDouble())
+                if (it.low > 0) buyLv = maxOf(buyLv, it.low * 0.97)
+                if (it.high > 0) sellLv = minOf(sellLv, it.high * 1.03)
+            }
             if (buyLv >= q.price) buyLv = q.price * (1 - 0.3 / 100)
             if (sellLv <= q.price) sellLv = q.price * (1 + 0.3 / 100)
             val trigger = when (it.side) {
@@ -438,6 +499,23 @@ object AutoTradeExecutor {
                 else -> q.price >= sellLv * (1 - params.sellTol)
             }
             if (!trigger) continue
+            // 2026-12-19：条件概率做T择时（首次通过/风险率，资产 intraday_timing.json）：
+            // 高抛腿触发时若「尚未拉升且剩余时段达 +1% 概率仍高」→ 暂缓卖出，等后续高概率时段再挂；
+            // 其余情况（概率已衰减）照常按规则执行。买入腿不受影响（低吸提前成交无碍）。
+            if (it.side == "sell") {
+                val nowHH = java.time.LocalTime.now().format(
+                    java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                val curGain = if (q.prevClose > 0) (q.price / q.prevClose - 1.0) * 100.0 else 0.0
+                val ta = runCatching {
+                    com.chin.stockanalysis.strategy.trade.IntradayTiming
+                        .shouldWait(ctx, nowHH, curGain, st2.label)
+                }.getOrNull()
+                if (ta != null && ta.ok && ta.wait) {
+                    it.note = ta.line
+                    Log.d(TAG, "择时等待高抛 ${it.code}: ${ta.line}")
+                    continue
+                }
+            }
             val qty = if (it.side == "buy") it.qty else capSellQty(ctx, it.code, it.qty)
             if (qty <= 0) {
                 it.status = "skipped"; it.note = "无可卖数量"
@@ -517,7 +595,8 @@ object AutoTradeExecutor {
         val longHold = per.contains("Long") || per.contains("Mid") ||
                 per.contains("长线") || per.contains("中长") ||
                 per.contains("Div") || per.contains("息")
-        if (longHold) {
+        // 2026-12-19 用户口径：ETF 无论如何保留一手（100股）以便持续监听、有机会做波段。
+        if (longHold || com.chin.stockanalysis.util.BoardUtils.isEtf(code)) {
             if (sellable <= 100) return 0
             return minOf(want, sellable - 100)
         }
@@ -619,6 +698,35 @@ object AutoTradeExecutor {
     private const val MAX_TOTAL_POSITIONS = 3
     private const val MAX_POSITION_RATIO = 0.60     // 6/10 层 → 5万×0.6=3万
     private const val MAX_SINGLE_RATIO = 0.20       // 单票≤1万
+
+    /**
+     * 2026-12-19：持仓超标（已持 ≥3 只 或 市值 ≥6 层仓）/熔断等导致 autoBuyNew 不建仓时，
+     * 把当日选股候选落 filesDir/pick_patrol.json（按 date+code 去重）→ TPatrolFragment 显示
+     * 「选股仅巡诊」统计（未买入也按 D+1~D+5 最高价回看，口径同 PickSignalLedger 成功=≥+0.1%）。
+     */
+    private suspend fun recordPickPatrol(
+        ctx: Context, reason: String,
+        cands: List<com.chin.stockanalysis.stock.database.AiSelectedStockEntity>, heldCount: Int
+    ) {
+        runCatching {
+            // 2026-12-19 用户口径：改用 Room 数据库 pick_patrol 表（按日期存，便于搜索/回看），不再写 json 文件
+            val dao = StockDatabase.getInstance(ctx).pickPatrolDao()
+            val today = LocalDate.now().toString()
+            val existing = dao.codesOn(today).toHashSet()
+            val picks = cands.filter { isMainBoard(it.stockCode) }
+                .distinctBy { PositionSync.bare(it.stockCode) }
+                .sortedByDescending { it.score }.take(10)
+            val rows = ArrayList<PickPatrolEntity>()
+            for (c in picks) {
+                val b = PositionSync.bare(c.stockCode)
+                if (b.isBlank() || !existing.add(b)) continue
+                rows.add(PickPatrolEntity(date = today, code = b, name = c.stockName,
+                    score = c.score, price = c.buyPrice, reason = reason, held = heldCount))
+            }
+            if (rows.isNotEmpty()) dao.insertAll(rows)
+            dao.pruneBefore(LocalDate.now().minusDays(90).toString())
+        }
+    }
 
     /** 单票仓位占**可动用资金**的比例，按大盘三态自适应（用户：仓位我自己按行情定）。 */
     private const val PCT_STRONG = 0.15
@@ -743,7 +851,8 @@ object AutoTradeExecutor {
         }
         // 2026-11-27 与 PC auto_trader 对齐的仓位纪律：最多3只 + 6层仓(3万) + 单票≤20%(1万)
         if (held.size >= MAX_TOTAL_POSITIONS) {
-            Log.i(TAG, "自动买入：已持 ${held.size} 只 ≥ 上限 $MAX_TOTAL_POSITIONS，跳过")
+            Log.i(TAG, "自动买入：已持 ${held.size} 只 ≥ 上限 $MAX_TOTAL_POSITIONS，跳过（选股信号仅巡诊不建仓）")
+            recordPickPatrol(ctx, "持仓超标 ${held.size}/${MAX_TOTAL_POSITIONS}·仅巡诊", cands, held.size)
             return@withContext 0
         }
         val capital = TradingApi.INITIAL_CASH
@@ -753,7 +862,8 @@ object AutoTradeExecutor {
             db.realPositionDao().getAllActive().sumOf { it.quantity * it.currentPrice }
         }.getOrDefault(0.0)
         if (curValue >= maxTotalValue) {
-            Log.i(TAG, "自动买入：当前持仓市值 %.0f ≥ 6层仓上限 %.0f，跳过".format(curValue, maxTotalValue))
+            Log.i(TAG, "自动买入：当前持仓市值 %.0f ≥ 6层仓上限 %.0f，跳过（选股信号仅巡诊不建仓）".format(curValue, maxTotalValue))
+            recordPickPatrol(ctx, "仓位超标 %.0f/%.0f·仅巡诊".format(curValue, maxTotalValue), cands, held.size)
             return@withContext 0
         }
         // 2026-11-20 暴跌熔断：熔断中停止一切新买入（清仓由 autoRiskExit 执行）
@@ -901,7 +1011,11 @@ object AutoTradeExecutor {
             for (pos in held) {
                 if (PositionSync.bare(pos.stockCode) in locked) continue
                 val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
-                val ord = TradeOrder(code = PositionSync.full(pos.stockCode), side = "sell", qty = pos.quantity,
+                // 2026-12-19：ETF 熔断清仓也保留一手（100股）
+                val isEtfCrash = com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)
+                val qtyCrash = if (isEtfCrash) pos.quantity - 100 else pos.quantity
+                if (qtyCrash < 100) continue
+                val ord = TradeOrder(code = PositionSync.full(pos.stockCode), side = "sell", qty = qtyCrash,
                     price = q.price, orderType = "limit", reason = "熔断清仓:${cs.reason}")
                 val f = runCatching { gwCrash.submit(listOf(ord), "crash_circuit") }.getOrNull()?.firstOrNull()
                 if (f != null && f.status == "filled") { fillsCrash.add(f); namesCrash[PositionSync.full(pos.stockCode)] = pos.stockName; n++ }
@@ -944,37 +1058,113 @@ object AutoTradeExecutor {
             //   两条纪律的自动清仓都只在「建仓不久」的窗口内生效（见 HoldDiscipline 注释），
             //   长期底仓（煤炭/化工做T降成本那类）不会被它砍掉。
             val dao = db.dailySnapshotDao()
-            val disc = HoldDiscipline.exitByBreakeven(
+            // 2026-12-19 用户口径：三种逐票模式走不同退出规则
+            //  tt 做T：原行为（纪律/止损/止盈）；大盘走弱在 T 计划+advice 里提示减底仓
+            //  un 解套：不砍亏损；现价≥成本（回本）→ 清理清仓（把本收回来）
+            //  swing 波段：不看 +3% 止盈/试仓纪律；按波段见顶信号先减半/清仓（-8% 硬止损兜底）
+            val mode = HoldMode.modeOf(ctx, pos.stockCode)
+            val disc = if (mode == "tt") HoldDiscipline.exitByBreakeven(
                 dao, pos.stockCode, pos.buyDate, pos.avgBuyPrice, q.price, pnl
-            ) ?: HoldDiscipline.exitByTrial(dao, pos.stockCode, pos.buyDate, pnl)
+            ) ?: HoldDiscipline.exitByTrial(dao, pos.stockCode, pos.buyDate, pnl) else null
             // 2026-11-29 §128：中长线/吃息票不再 -3% 一次清仓（与实测最优 -12% 冲突），
             // 改成减半并标记待修复加回；短线仍按原档清仓。
             val period = pos.periodType.orEmpty()
             val isLongHold = period.contains("Mid") || period.contains("Long") ||
                     period.contains("中长") || period.contains("长线")
             val isDividend = period.contains("Div") || period.contains("息")
-            val stopHit = pnl <= p.stopLossPct
-            var qty = when {
-                disc != null -> pos.quantity                     // 纪律退出 → 清仓
-                stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
-                stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
-                stopHit -> pos.quantity                          // 短线：清仓
-                pnl >= p.takeProfitPct -> ((pos.quantity / 2) / 100) * 100
-                else -> 0
+            val stopThr = if (mode == "swing") minOf(p.stopLossPct, -8.0) else p.stopLossPct
+            val stopHit = mode != "un" && pnl <= stopThr
+            // 2026-12-19 公开规则回测：固定 +3% 止盈卖飞（PF 0.38），改「移动止盈」（吊灯式）：
+            // 峰值浮盈曾 ≥ takeProfitPct（默认+3%）后，自峰值回落 ≥ max(2%, 0.8×ATR14%) 才减半，让利润奔跑。
+            var ttTrailHit = false
+            var ttPeak = q.price
+            var ttDd = 0.0
+            var ttTrailPct = 2.0
+            if (mode == "tt") {
+                val tbars = runCatching {
+                    dao.getByCode(PositionSync.full(pos.stockCode), 30).sortedBy { it.date }
+                }.getOrDefault(emptyList())
+                val pks = tbars.takeLast(15).map { it.high }.filter { it > 0 }
+                ttPeak = maxOf(q.price, pks.maxOrNull() ?: 0.0)
+                var aS = 0.0; var aN = 0
+                for (ii in maxOf(1, tbars.size - 14) until tbars.size) {
+                    val b2 = tbars[ii]; val p2 = tbars[ii - 1].close
+                    if (p2 > 0 && b2.high > 0 && b2.low > 0) {
+                        aS += maxOf(b2.high - b2.low, Math.abs(b2.high - p2), Math.abs(b2.low - p2)) / p2 * 100.0
+                        aN++
+                    }
+                }
+                val atrPct = if (aN > 0) aS / aN else 0.0
+                ttTrailPct = maxOf(2.0, minOf(6.0, if (atrPct > 0) atrPct * 0.8 else 2.0))
+                val peakGain = if (pos.avgBuyPrice > 0) (ttPeak / pos.avgBuyPrice - 1.0) * 100.0 else 0.0
+                ttDd = if (ttPeak > 0) (ttPeak - q.price) / ttPeak * 100.0 else 0.0
+                ttTrailHit = peakGain >= p.takeProfitPct && ttDd >= ttTrailPct
+            }
+            var qty = 0
+            var reason = ""
+            if (mode == "un") {
+                if (pos.avgBuyPrice > 0 && q.price >= pos.avgBuyPrice) {
+                    qty = pos.quantity
+                    reason = "解套回本清理 现价%.2f≥成本%.2f".format(q.price, pos.avgBuyPrice)
+                    val tb = todayBuys(ctx)[bare] ?: 0
+                    qty = minOf(qty, maxOf(0, pos.quantity - tb))
+                }
+            } else if (mode == "swing") {
+                if (stopHit) {
+                    qty = ((pos.quantity / 2) / 100) * 100
+                    reason = "波段硬止损 盈亏%.2f%%".format(pnl)
+                } else {
+                    val snaps = runCatching {
+                        dao.getByCode(PositionSync.full(pos.stockCode), 120).sortedBy { it.date }
+                    }.getOrDefault(emptyList())
+                    val st = runCatching { PositionAdvice.boardState3(ctx, pos.stockCode) }.getOrNull()
+                    val adv = runCatching {
+                        PositionAdvice.advice(snaps, q.price, st?.label ?: "中线",
+                            pos.stockCode, HoldMode.SWING, pos.avgBuyPrice)
+                    }.getOrNull()
+                    if (adv != null && adv.ok && adv.sellPct > 0) {
+                        qty = if (adv.sellPct >= 0.999) pos.quantity
+                        else ((pos.quantity * adv.sellPct / 100.0).toInt() / 100) * 100
+                        reason = "波段${adv.action} ${adv.line.take(40)}"
+                    }
+                }
+            } else {
+                qty = when {
+                    disc != null -> pos.quantity                     // 纪律退出 → 清仓
+                    stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
+                    stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
+                    stopHit -> pos.quantity                          // 短线：清仓
+                    ttTrailHit -> ((pos.quantity / 2) / 100) * 100   // 移动止盈减半（吊灯）
+                    else -> 0
+                }
+                reason = when {
+                    disc != null -> disc
+                    stopHit && isLongHold -> "auto_risk 盈亏%.2f%% 触发中长线减半(待修复加回)".format(pnl)
+                    stopHit -> "auto_risk 盈亏%.2f%% 触发止损".format(pnl)
+                    ttTrailHit -> "移动止盈减半 峰值%.2f 回撤%.1f%%≥%.1f%% 现盈亏%.2f%%".format(
+                        ttPeak, ttDd, ttTrailPct, pnl)
+                    else -> "auto_risk 盈亏%.2f%% 止盈减半".format(pnl)
+                }
             }
             // 2026-11-29 §139：autoRiskExit 绕过 capSellQty，长线/吃息单独加留一手闸。
-            // 未到期只减不清：任何路径都不允许把长线持仓一次卖到 0。
-            if ((isLongHold || isDividend) && qty > 0) {
+            // 未到期只减不清：任何路径都不允许把长线持仓一次卖到 0（解套回本清理例外）。
+            if (mode != "un" && (isLongHold || isDividend) && qty > 0) {
                 if (pos.quantity <= 100) continue
                 qty = minOf(qty, pos.quantity - 100)
             }
+            // 2026-12-19 用户口径：ETF 无论如何保留一手（含解套回本清仓/波段清仓/做T止损）
+            if (qty > 0 && com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)) {
+                val tbEtf = todayBuys(ctx)[bare] ?: 0
+                val sellableEtf = maxOf(0, pos.quantity - tbEtf)
+                if (sellableEtf <= 100) continue
+                qty = minOf(qty, sellableEtf - 100)
+            }
             if (qty < 100) continue
-            val trimmed = stopHit && isLongHold
+            val trimmed = mode == "tt" && stopHit && isLongHold
             val order = TradeOrder(
                 code = PositionSync.full(pos.stockCode), side = "sell", qty = qty,
                 price = q.price, orderType = "limit",
-                reason = disc ?: "auto_risk 盈亏%.2f%% 触发%s".format(
-                    pnl, if (trimmed) "中长线减半(待修复加回)" else if (stopHit) "止损" else "止盈减半")
+                reason = reason.ifBlank { "auto_risk" }
             )
             val f = runCatching { gw.submit(listOf(order), "auto_risk") }.getOrNull()
                 ?.firstOrNull() ?: continue
@@ -982,7 +1172,7 @@ object AutoTradeExecutor {
                 fills.add(f)
                 names[PositionSync.full(pos.stockCode)] = pos.stockName
                 // §112⑥ 真止损才计数；中长线减半不算止损（待修复加回）
-                if (stopHit && !trimmed) {
+                if (mode == "tt" && stopHit && !trimmed) {
                     val curCnt = (acted["_stopCount"] ?: "0").toIntOrNull() ?: 0
                     acted["_stopCount"] = (curCnt + 1).toString()
                 }
@@ -1264,8 +1454,11 @@ object AutoTradeExecutor {
             val names = HashMap<String, String>()
             for (c in cand.take(over)) {
                 if (c.qty <= 0) continue
+                // 2026-12-19：ETF 无论如何保留一手（100股）
+                val qtyTrim = if (com.chin.stockanalysis.util.BoardUtils.isEtf(c.code)) c.qty - 100 else c.qty
+                if (qtyTrim < 100) continue
                 val q = TradingApi.RealtimeQuoteProvider.quote(c.code) ?: continue
-                val order = TradeOrder(code = PositionSync.full(c.code), side = "sell", qty = c.qty,
+                val order = TradeOrder(code = PositionSync.full(c.code), side = "sell", qty = qtyTrim,
                     price = q.price, orderType = "limit",
                     reason = "autotrim 超限削仓(浮亏%.2f%%)".format(c.pnl))
                 val r = try { gw.submit(listOf(order), "auto_trim") } catch (e: Exception) {

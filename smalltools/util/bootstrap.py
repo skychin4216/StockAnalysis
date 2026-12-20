@@ -42,7 +42,18 @@ def repo_root():
     if env and os.path.isdir(env):
         return os.path.normpath(env)
     if getattr(sys, "frozen", False):
-        return os.path.dirname(os.path.abspath(sys.executable))
+        # 2026-12-12：exe 在 AutoQuant/dist/AutoQuant-GUI，dirname(exe) 不是仓库根；
+        # 先向上找真实仓库（core/qmt/WBO.py + data/kline_store.json），否则才回落 exe 目录。
+        exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        cands = [exe_dir,
+                 os.path.abspath(os.path.join(exe_dir, "..", "..", "..")),
+                 os.path.abspath(os.path.join(exe_dir, "..", "..", "..", "..")),
+                 r"E://Android//StockAnalysis", r"D://StockAnalysis"]
+        for c in cands:
+            if c and os.path.isdir(os.path.join(c, "data")) \
+                    and os.path.isfile(os.path.join(c, "core", "qmt", "WBO.py")):
+                return c
+        return exe_dir
     cur = _SMALLTOOLS_ROOT
     for _ in range(6):
         if any(os.path.isfile(os.path.join(cur, m)) for m in _REPO_MARKERS):
@@ -55,8 +66,17 @@ def repo_root():
 
 
 def ensure_path():
-    """把 smalltools 根与一级子目录注入 sys.path；返回仓库根。"""
+    """把 smalltools 根与一级子目录注入 sys.path；返回仓库根。
+
+    ⚠ 2026-12-12 冻结包**绝不**注入源码路径：PyInstaller 已用
+    ``--collect-submodules smalltools`` 把全部模块打进 PYZ。若同时把仓库
+    ``smalltools`` 加进 sys.path，同名模块会「源码 .py 与 PYZ 混载」
+    （两套类/单例并存），实测 exe 首帧渲染即 Qt5Core 0xc0000409。
+    """
     root = repo_root()
+    _migrate_legacy_data(root)
+    if getattr(sys, "frozen", False):
+        return root
     candidates = [_SMALLTOOLS_ROOT, os.path.join(root, "smalltools")]
     try:
         for name in os.listdir(_SMALLTOOLS_ROOT):
@@ -69,6 +89,22 @@ def ensure_path():
         if p and p not in sys.path:
             sys.path.insert(0, p)
     return root
+
+
+def _migrate_legacy_data(root):
+    """一次性兼容迁移（2026-12-13）：`data/_holdings.json` → `data/holdings.json`。
+
+    命名铁律：新增文件/文件夹不得以下划线开头。老 checkout / 老备份里如果只有
+    旧名文件，这里在首次引导时**改名**（同一份内容，不复制），避免各处再写兜底。
+    失败静默（只读盘/权限问题不影响主流程）。
+    """
+    try:
+        old = os.path.join(root, 'data', '_holdings.json')
+        new = os.path.join(root, 'data', 'holdings.json')
+        if os.path.isfile(old) and not os.path.exists(new):
+            os.replace(old, new)
+    except OSError:
+        pass
 
 
 def setup():

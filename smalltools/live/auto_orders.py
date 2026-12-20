@@ -26,12 +26,187 @@ _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸�
 PUSH = os.path.join(ROOT, 'data', 'push_latest.json')
 ORDERS = os.path.join(ROOT, 'data', 'qmt_bridge', 'orders.json')
 FILLS = os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
-STATE = os.path.join(ROOT, 'data', '_records', '_auto_orders_state.json')
+STATE = os.path.join(ROOT, 'data', 'records', 'auto_orders_state.json')
+AUTO_ORDERS_CONFIG = os.path.join(ROOT, 'data', 'qmt_bridge', 'auto_orders_config.json')
+# 2026-12-16：策略信号执行台账（append-only jsonl）。
+# 用户诉求：「exe 能不能看到策略信号执行的记录？虽然没有结果，也写一行具体的执行时间」。
+# 以前 auto_orders 只在**成功下单**时才更新 auto_orders_state.json（sent 集合），
+# 0 单的那一轮**什么都不留** → exe 上看不到「今天跑过没有、什么时候跑的、为什么没单」。
+EXEC_LOG = os.path.join(ROOT, 'data', 'records', 'auto_orders_exec.jsonl')
+MAX_EXEC_ROWS = 500
 
 
 def _load(p, default):
     try: return json.load(open(p, encoding='utf-8')) or default
     except Exception: return default
+
+
+def _append_exec_log(rec):
+    """追加一条执行记录（失败也不影响主流程）。
+
+    2026-12-17：顺手落实 MAX_EXEC_ROWS（此前定义但未用，台账会无限增长）。
+    """
+    try:
+        import io as _io
+        os.makedirs(os.path.dirname(EXEC_LOG), exist_ok=True)
+        with _io.open(EXEC_LOG, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+        with _io.open(EXEC_LOG, 'r', encoding='utf-8') as f:
+            lines = f.readlines()
+        if len(lines) > MAX_EXEC_ROWS:
+            with _io.open(EXEC_LOG, 'w', encoding='utf-8') as f:
+                f.writelines(lines[-MAX_EXEC_ROWS:])
+    except Exception:
+        pass
+
+
+def _log_early(mode, reason, rows=0, sent_count=0, **extra):
+    """早退路径也留一行执行记录（2026-12-17）。
+
+    用户诉求「虽然没有结果，也写一行具体的执行时间」。此前 asof 非今日 /
+    非交易时段 / 动态闸暂停 / 写盘失败这些早退全部静默 return，exe「执行记录」
+    只看到零星几条，无法回答「今天到底跑过没有、几点跑的、为什么没单」。
+    """
+    rec = {
+        'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
+        'date': time.strftime('%Y-%m-%d'),
+        'mode': mode, 'submitted': 0, 'candidates': rows,
+        'reason': reason,
+        'push_asof': str(_load(PUSH, {}).get('asof') or ''),
+        'sent_count': sent_count,
+    }
+    rec.update(extra)
+    _append_exec_log(rec)
+
+
+def exec_log(n=30):
+    """读最近 n 条执行记录（新的在前）。exe「策略信号执行记录」用。"""
+    rows = []
+    try:
+        with open(EXEC_LOG, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except Exception:
+                    continue
+    except Exception:
+        return []
+    return rows[-n:][::-1]
+
+
+def diagnose():
+    """「为什么没有可下单候选」诊断（2026-12-12，exe「预览订单」用）。
+
+    返回 {"ok": bool, "reasons": [str], "asof": str, "rows": int,
+          "allowed_periods": [...], "sent": int}
+    —— 之前 exe 弹「当前没有可下单候选」但不说原因，用户以为是 bug，
+    实际多数情况是「非交易日 / push 不是今日 / 候选里没有短线票」。
+    """
+    today = time.strftime('%Y-%m-%d')
+    reasons = []
+    push = _load(PUSH, {})
+    asof = str(push.get('asof') or '')
+    rows = ((push.get('items') or {}).get('picks') or {}).get('rows') or []
+    _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线').strip() or '短线'
+    allowed = {x.strip() for x in _periods.split(',') if x.strip()}
+    state = _load(STATE, {})
+    sent = set(state.get('sent') or []) if state.get('date') == today else set()
+    if not os.path.isfile(PUSH):
+        reasons.append("push_latest.json 不存在（PC 守护还没跑过推送）")
+    if not asof:
+        reasons.append("push_latest.json 缺 asof 字段")
+    elif asof != today:
+        reasons.append("push_latest.json 是 %s 的数据，不是今日（%s）；"
+                       "非交易日/盘后不会自动刷新为今日" % (asof, today))
+    if not rows:
+        reasons.append("push_latest.json 的 items.picks.rows 为空（本轮无候选）")
+    else:
+        hdr = ((push.get('items') or {}).get('picks') or {}).get('header') or []
+        _ci = lambda names, default: next(
+            (hdr.index(n) for n in names if n in hdr), default)
+        I_PERIOD = _ci(['周期'], 4)
+        periods = []
+        for r in rows:
+            if len(r) > I_PERIOD:
+                p = str(r[I_PERIOD]).strip()
+                periods.append({'short': '短线', 'mid': '中线', 'long': '长线'}.get(p, p))
+        hit = [p for p in periods if p in allowed]
+        if periods and not hit:
+            reasons.append("候选里没有「%s」周期的票（现有：%s）"
+                           % ("/".join(sorted(allowed)), "、".join(sorted(set(periods)))))
+        if sent and not hit:
+            reasons.append("今日已下过 %d 只同票（去重）" % len(sent))
+    if not reasons:
+        reasons.append("候选存在但都缺少有效价格（低吸档为空且 QMT 快照不新鲜）")
+    return {"ok": False, "reasons": reasons, "asof": asof, "rows": len(rows),
+            "allowed_periods": sorted(allowed), "sent": len(sent)}
+
+
+def configured_max_orders(default=5):
+    """单轮最多推几笔：配置文件 > 环境变量 > 默认 5（2026-12-07）。
+
+    用户「只推最好的一只看效果」：写
+      data/qmt_bridge/auto_orders_config.json = {"max_orders": 1}
+    即可，不必改守护启动参数、不必重启（每次 generate 都重读）。
+    push_latest.items.picks.rows 本身就是按优先级排好序的，取前 1 行即「最好的一只」。
+    """
+    cap = default
+    try:
+        cfg = _load(AUTO_ORDERS_CONFIG, {})
+        if isinstance(cfg, dict) and cfg.get('max_orders') is not None:
+            cap = int(cfg['max_orders'])
+    except (TypeError, ValueError):
+        pass
+    try:
+        cap = int(os.environ.get('AUTO_ORDERS_MAX_ORDERS', str(cap)))
+    except (TypeError, ValueError):
+        pass
+    return max(1, min(cap, 20))
+
+
+def purge_stale_orders(reason='cross-day purge'):
+    """下一个交易日开始前清掉跨日未消费旧单（2026-12-07 用户问「会不会误买」）。
+
+    QMT 侧 core/qmt/WBO.py:1262 已有 `ts[:10] != today -> EXPIRED` 被动闸，
+    正常情况不会误买；但 PC 侧此前没有任何主动清空：
+      · 旧单一直挂在 orders.json，QMT 重启 / processed 集合重置会重复扫并刷 EXPIRED；
+      · 一旦别处重写 orders.json 漏带 ts，被动闸就失效，存在真误买窗口；
+      · 中午/盘后生成的单子次日开盘前不该继续留在指令文件里。
+    这里做主动清空（双保险）。只清「整份都是上一交易日」的文件，
+    同日新单即使未消费也一律保留，避免误抹刚推的有效指令。
+    """
+    doc = _load(ORDERS, {})
+    orders = (doc.get('orders') or []) if isinstance(doc, dict) else []
+    if not orders:
+        return 0
+    today = time.strftime('%Y-%m-%d')
+    stale = [o for o in orders
+             if str(o.get('ts') or doc.get('updated') or '')[:10] != today]
+    if not stale or len(stale) != len(orders):
+        return 0
+    try:
+        # 2026-12-11：不再丢历史。清 active orders 前先归档到 orders_history.jsonl，
+        # 供 exe「QMT → 📈 巡诊」统计 D+1~D+5，历史委托/撤单都可复盘。
+        hist = os.path.join(os.path.dirname(ORDERS), 'orders_history.jsonl')
+        with open(hist, 'a', encoding='utf-8') as f:
+            for o in stale:
+                rec = dict(o)
+                rec['archived_at'] = time.strftime('%Y-%m-%d %H:%M:%S')
+                rec['archive_reason'] = reason[:120]
+                f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+        from qmt import qmt_inner_config as _QC
+        _QC.write_orders([], meta={'source': 'auto_orders_purge', 'sim': True,
+                                   'reason': reason[:120]}, live=True)
+        _QC.write_cancels([str(o.get('id') or '') for o in stale])
+    except Exception as e:  # noqa: BLE001
+        print('[auto_orders] 跨日旧单清空失败：%s' % str(e)[:100])
+        return 0
+    print('[auto_orders] 跨日旧单已归档并清空 %d 笔（当日 %s，原单日期 %s）'
+          % (len(stale), today, str(stale[0].get('ts') or '')[:10]))
+    return len(stale)
 
 
 def _equity():
@@ -91,11 +266,11 @@ def _in_trade_window():
 # 本闸只做「少买 / 暂停新开仓 / 撤未消费指令」，**不自动减仓**
 #（自动减仓属跨 PC Python + APK Kotlin 的镜像改动，必须开关 A/B 后才能上生产）。
 # ⚠ 默认 off；2026-12-06 A/B（smalltools/live/order_dynamic_bt.py，
-# data/_stats/order_dynamic_bt.json，4595 个交易日）已证伪这三条指数阈值：
+# data/stats_archive/order_dynamic_bt.json，4595 个交易日）已证伪这三条指数阈值：
 # 全样本 fwd5 +0.17%，急跌日 +0.25% / 走弱日 +0.31% / 急涨日 +0.44%，
 # 即「跌了停买、涨了不追」在指数口径下都是负增量 → **暂不切 on**。
 # 真要做动态风控，应改用「真实推送持仓的前向收益」逐日对齐，而不是拍指数阈值。
-NEWS_POOL = os.path.join(ROOT, 'smalltools', '_records', '_offhour_news_pool.jsonl')
+NEWS_POOL = os.path.join(ROOT, 'smalltools', 'records', '_offhour_news_pool.jsonl')
 SNAPSHOT = os.path.join(ROOT, 'data', 'qmt_bridge', 'market_snapshot.json')
 
 
@@ -183,13 +358,21 @@ def _halt_unconsumed(reason):
     return len(pending)
 
 
-def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders=False):
+def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_orders=False):
     """从今日候选生成 orders.json。返回生成的订单数。
 
     dry=True：只返回订单清单，不写 orders.json / 不改 state（exe「预览订单」用），
     且不受交易时段闸限制（预览随时可看）。
+    max_orders=None → 读 configured_max_orders()（配置文件 / 环境变量 / 默认 5）。
     """
+    if max_orders is None:
+        max_orders = configured_max_orders()
+    # 2026-12-07：跨交易日旧单主动清空（QMT 侧另有 EXPIRED 被动闸，双保险）。
+    # dry 预览必须无副作用，不触发。
+    if not dry:
+        purge_stale_orders()
     if not dry and not _in_trade_window():
+        _log_early('write', '非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
         print('[auto_orders] 非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
         return 0
     # 2026-12-06：动态风控闸（默认 off）。dry 预览不受影响，便于随时查看闸的读数。
@@ -200,6 +383,8 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
             print('[auto_orders][dynamic] ' + _r)
         if not gate['allow_new']:
             n_halt = _halt_unconsumed('；'.join(gate['reasons'])) if gate['cancel'] else 0
+            _log_early('write', '动态风控闸暂停新开仓：%s；撤未消费指令 %d 笔'
+                       % ('；'.join(gate['reasons'])[:120], n_halt))
             print('[auto_orders][dynamic] 暂停新开仓；撤未消费指令 %d 笔' % n_halt)
             return 0
         if gate.get('max_orders'):
@@ -209,6 +394,9 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
     # 2026-11-26 P1修：只处理当日候选，绝不拿T-1的push下单
     asof = str(push.get('asof') or '')
     if not asof or asof != time.strftime('%Y-%m-%d'):
+        _log_early('dry' if dry else 'write',
+                   'push asof=%s 非今日（%s），跳过'
+                   % (asof or '空', time.strftime('%Y-%m-%d')))
         print('[auto_orders] push asof=%s 非今日，跳过' % asof)
         return 0
     rows = ((push.get('items') or {}).get('picks') or {}).get('rows') or []
@@ -245,16 +433,27 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
         state = {'date': today, 'sent': []}
     sent.update(state.get('sent') or [])
     orders = []
+    # 2026-12-16：逐票过滤原因台账（0 单时也能说清「为什么没单」）
+    _skip = []   # [(code, name, reason)]
     for row in rows:
-        if len(row) < 5: continue
+        if len(row) < 5:
+            _skip.append(('', '', '列数不足')); continue
         _mx = max(I_NAME, I_CODE, I_SRC, I_BOARD, I_PERIOD)
-        if len(row) <= _mx: continue
+        if len(row) <= _mx:
+            _skip.append(('', '', '列数不足')); continue
         name, code = row[I_NAME], row[I_CODE]
         src, board, period = row[I_SRC], row[I_BOARD], row[I_PERIOD]
-        if period not in allowed_periods: continue
-        if require_wbo and 'WBO' not in str(src): continue
+        # 2026-12-11：PC 主表周期列可能是 short/mid/long，配置白名单是中文；
+        # 不归一化会静默 0 单（今天下午 QMT 看不到策略信号的直接原因）。
+        period = {'short': '短线', 'mid': '中线', 'long': '长线'}.get(str(period).strip(), period)
+        if period not in allowed_periods:
+            _skip.append((str(code), str(name), '周期=%s 不在白名单 %s'
+                          % (period, sorted(allowed_periods)))); continue
+        if require_wbo and 'WBO' not in str(src):
+            _skip.append((str(code), str(name), '来源=%s 非WBO' % src)); continue
         bare = str(code).replace('.SH','').replace('.SZ','')
-        if bare in sent: continue
+        if bare in sent:
+            _skip.append((str(code), str(name), '今日已下单（去重）')); continue
         full = bare + ('.SH' if bare.startswith(('6','5','9')) else '.SZ')
         # QMT策略读 qmt_code + price(必须>0)；价格取候选低吸档首位或实时快照
         px = 0.0
@@ -280,15 +479,40 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
             'id': 'AUTO|%s|%s' % (today, bare),
             'qmt_code': full, 'code': full, 'name': name, 'side': 'buy',
             'qty': _qty,
-            'price': round(px, 2), 'order_type': 'limit', 'reason': 'WBO短线候选自动模拟下单',
+            'price': round(px, 2), 'order_type': 'limit',
+            'reason': '自动模拟下单·%s' % (str(src or 'WBO')[:14]),
             'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'auto_orders',
             'tag': 'WBO_AUTO',
         })
         sent.add(bare)
         if len(orders) >= max_orders: break
+    _ts = time.strftime('%Y-%m-%d %H:%M:%S')
     if not orders:
+        # 2026-12-16：0 单也要留执行记录（时间 + 为什么没单）
+        _append_exec_log({
+            'ts': _ts, 'date': today, 'mode': 'dry' if dry else 'write',
+            'submitted': 0, 'candidates': len(rows),
+            'allowed_periods': sorted(allowed_periods),
+            'sent_count': len(sent),
+            'skipped': _skip[:50], 'skip_count': len(_skip),
+            'reason': '无候选通过过滤',
+            'push_asof': str(push.get('asof') or ''),
+        })
+        print('[auto_orders] 本轮 0 单（候选 %d，通过 0）；已记执行台账 %s'
+              % (len(rows), EXEC_LOG))
+        for _c, _n, _r in _skip[:8]:
+            print('   跳过 %s %s：%s' % (_c, _n, _r))
         return 0
     if dry:
+        _append_exec_log({
+            'ts': _ts, 'date': today, 'mode': 'dry', 'submitted': 0,
+            'preview': len(orders), 'candidates': len(rows),
+            'allowed_periods': sorted(allowed_periods),
+            'sent_count': len(sent),
+            'skipped': _skip[:50], 'skip_count': len(_skip),
+            'reason': '预览（未写盘）',
+            'push_asof': str(push.get('asof') or ''),
+        })
         print('[auto_orders] 预览 %d 笔（未写盘）' % len(orders))
         for o in orders:
             print('   %s %s %s %d @ %.2f' % (o['code'], o['name'], o['side'], o['qty'], o['price']))
@@ -302,11 +526,25 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
         n = _QC.write_orders(orders, meta=meta, live=True)
         print('[auto_orders] write_orders ->', n)
     except Exception as e:
+        _log_early('write', 'write_orders失败：%s' % str(e)[:120], rows=len(rows))
         print('[auto_orders] write_orders失败: %s' % str(e)[:100])
         return 0
     state['sent'] = sorted(sent)
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     json.dump(state, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
+    # 2026-12-16：写盘成功也留执行记录（含具体时间 + 单子明细）
+    _append_exec_log({
+        'ts': _ts, 'date': today, 'mode': 'write', 'submitted': len(orders),
+        'candidates': len(rows),
+        'allowed_periods': sorted(allowed_periods),
+        'sent_count': len(sent),
+        'skipped': _skip[:50], 'skip_count': len(_skip),
+        'reason': '已写入 orders.json',
+        'push_asof': str(push.get('asof') or ''),
+        'orders': [{'code': o.get('code'), 'name': o.get('name'),
+                    'side': o.get('side'), 'qty': o.get('qty'),
+                    'price': o.get('price'), 'id': o.get('id')} for o in orders],
+    })
     print('[auto_orders] 写入 %d 笔模拟订单 -> orders.json' % len(orders))
     for o in orders: print('  ', o['code'], o['name'], o['side'], o['qty'])
     # 2026-12-07：QMT 轮询 70~140s/轮、心跳/token TTL 只有 30s，
@@ -326,7 +564,16 @@ def generate(max_orders=5, qty=None, require_wbo=False, dry=False, return_orders
 
 
 if __name__ == '__main__':
-    n = generate()
+    import argparse
+    ap = argparse.ArgumentParser(description='候选自动写 QMT 模拟订单')
+    ap.add_argument('--dry', action='store_true', help='只预览，不写盘')
+    ap.add_argument('--purge-stale', action='store_true',
+                    help='清掉上一交易日残留的未消费订单（盘前/日切用）')
+    a = ap.parse_args()
+    if a.purge_stale:
+        print('purged', purge_stale_orders('manual'))
+        raise SystemExit(0)
+    n = generate(dry=a.dry)
     print('generated', n)
     # 独立脚本场景：后台线程会随进程退出而消失，这里等它跑完；
     # publish_candidates 常驻守护进程调用 generate() 时不会走这里。

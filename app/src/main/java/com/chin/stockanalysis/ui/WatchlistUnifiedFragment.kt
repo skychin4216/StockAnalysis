@@ -35,6 +35,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -177,18 +178,61 @@ class WatchlistUnifiedFragment : Fragment() {
             onHold = { ambushCtl?.hide(); setHoldOnly(true) },
             onAmbush = { ambushCtl?.show() ?: setHoldOnly(false) },
             // 2026-11-26：搜索即时显示——输入即联网解析，命中就临时加入列表，无需再点🔍
+            // 2026-12-14 用户反馈「输入 000521 后不立刻显示」：六位数字先本地占一行（不等网络），
+            //   网络解析回来再补名称/纠正交易所前缀；另见 renderList 里「搜索态不剔除高位票」。
             onSearchText = { q ->
                 filterQuery = q
+                val qq = q.trim()
+                fun bareOf(c: String) = com.chin.stockanalysis.strategy.gate.SectorHoldIndex.bare(c)
+                if (qq.length == 6 && qq.all { it.isDigit() }) {
+                    val full = com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(qq)
+                    if (manualAddedStocks.none { bareOf(it.code) == bareOf(full) }) {
+                        manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
+                            code = full, name = qq, source = "search_live"))
+                    }
+                }
                 renderList()
-                if (q.length >= 2) {
-                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                        val r = com.chin.stockanalysis.util.StockSearchResolver.resolve(q, requireContext())
-                        if (r != null && r.code !in manualAddedStocks.map { it.code }) {
+                // ② 解析（2026-12-14 效率增强）：防抖 300ms + 同词缓存 + 只解析 2 字以上，
+                //    避免每敲一个字符就联网一次、且旧结果回来还要重排整表。
+                searchResolveJob?.cancel()
+                if (qq.length >= 2) {
+                    searchResolveJob = viewLifecycleOwner.lifecycleScope.launch {
+                        delay(300)
+                        if (!isActive) return@launch
+                        // containsKey 区分「缓存了 null（查无）」与「未查过」
+                        val r = if (searchResolveCache.containsKey(qq)) {
+                            searchResolveCache[qq]
+                        } else {
+                            val x = com.chin.stockanalysis.util.StockSearchResolver.resolve(qq, requireContext())
+                            searchResolveCache[qq] = x
+                            // 缓存上限，避免长时间停留时无限增长
+                            if (searchResolveCache.size > 200) searchResolveCache.clear()
+                            x
+                        }
+                        if (r != null) {
+                            // 解析成功后补一次实时价 —— 池外票（如 000521 不在 PC 860 只里）
+                            // 否则只有代码没有行情，看起来像「没搜到」。
+                            val rt = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    com.chin.stockanalysis.stock.data.StockDataFacade
+                                        .getInstance(requireContext()).getRealtimeQuote(r.code)
+                                }.getOrNull()
+                            }
                             withContext(Dispatchers.Main) {
                                 // 2026-11-26 P1修：旧搜索结果晚返回时不得污染共享列表
                                 if (filterQuery != q) return@withContext
-                                manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
-                                    code = r.code, name = r.name, source = "search_live"))
+                                val idx = manualAddedStocks.indexOfFirst { bareOf(it.code) == bareOf(r.code) }
+                                val name = rt?.name?.takeIf { it.isNotBlank() } ?: r.name
+                                val price = rt?.price ?: 0.0
+                                val chg = rt?.changePercent ?: 0.0
+                                if (idx >= 0) {
+                                    manualAddedStocks[idx] = manualAddedStocks[idx]
+                                        .copy(name = name, price = price, changePct = chg)
+                                } else {
+                                    manualAddedStocks.add(0, StockTableHelper.StockDisplayItem(
+                                        code = r.code, name = name, price = price,
+                                        changePct = chg, source = "search_live"))
+                                }
                                 if (filterQuery == q) renderList()
                             }
                         }
@@ -212,7 +256,8 @@ class WatchlistUnifiedFragment : Fragment() {
         wrap.addView(rb.root, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        val listSwipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { loadData() })
+        // 2026-12-13：统一走公共 attachLazyRefresh（开屏 Room 查询秒出，下拉=重查）
+        val listSwipe = QuantUiKit.attachLazyRefresh(requireContext(), sv, onRefresh = { loadData() })
         wrap.addView(
             listSwipe,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -228,6 +273,10 @@ class WatchlistUnifiedFragment : Fragment() {
     private var holdOnly = false
     /** 搜索词（代码/名称/拼音/板块名）。 */
     private var filterQuery = ""
+    /** 2026-12-14 搜索效率：解析防抖 + 同词缓存（避免每敲一个字符联网一次）。 */
+    private var searchResolveJob: Job? = null
+    private val searchResolveCache =
+        HashMap<String, com.chin.stockanalysis.util.StockSearchResolver.Result?>()
     /** 实仓持仓裸码集合（holdOnly 用） */
     private var holdCodes: Set<String> = emptySet()
     private var bar: QuantUiKit.RadarBar? = null
@@ -1232,10 +1281,13 @@ class WatchlistUnifiedFragment : Fragment() {
             return
         }
         val gateOn = com.chin.stockanalysis.strategy.gate.BoardPosGate.on(ctx)
-        val pool = if (gateOn) {
+        // 2026-12-14 用户反馈「搜索 000521 不显示」：搜索态**不剔除**高位票 ——
+        //   filterOutHigh 会把 pos120>0.50 的票藏起来，用户明确在找某只票时不该被位置规则吞掉。
+        val searching = filterQuery.isNotBlank()
+        val pool = if (gateOn && !searching) {
             com.chin.stockanalysis.strategy.gate.BoardPosGate.filterOutHigh(ctx, list, { it.code })
         } else list
-        val rows = if (!gateOn) {
+        val rows = if (!gateOn || searching) {
             applySort(list)
         } else {
             com.chin.stockanalysis.strategy.gate.BoardPosGate
@@ -1536,19 +1588,6 @@ class WatchlistUnifiedFragment : Fragment() {
 
     /** 主板口径统一走 BoardUtils（旧实现 sh6 会把科创板 688 误判为主板，且不兼容裸码）。 */
     private fun isMainBoard(code: String): Boolean = com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
-
-    // ═══════════════════════════════════════
-    /**
-     * 外部分享入口：接收其他应用分享的图片/PDF/文字，
-     * 切换到自选 Tab 并过滤 AI 推荐来源。
-     */
-    fun handleSharedContent(uri: android.net.Uri?, text: String?) {
-        // 切换到自选模式并过滤 AI 推荐
-        currentMode = ViewMode.WATCHLIST
-        selectedSource = "AI推荐"
-        updateToggleState()
-        loadData()
-    }
 
     /** 2026-11-08：改为落到「备选池」（AI 精选结果后续直接并入备选池，不再单设自选/AI 模式） */
     fun switchToInstitutionalMode() {

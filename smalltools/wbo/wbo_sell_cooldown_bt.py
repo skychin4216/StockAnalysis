@@ -35,7 +35,7 @@ for _p in (_TOOLS, _ROOT):
 from kline import kline_store as K  # noqa: E402
 from wbo import wbo_short as W  # noqa: E402
 
-OUT = os.path.join(_ROOT, 'data', '_stats', 'wbo_sell_cooldown_bt.json')
+OUT = os.path.join(_ROOT, 'data', 'stats_archive', 'wbo_sell_cooldown_bt.json')
 KEEP_BARS = 260
 
 

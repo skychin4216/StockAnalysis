@@ -1,0 +1,28 @@
+{
+  "desc": "MACD绿区(HIST<0)过滤A/B；绿区=剔除对象，红区=保留对象",
+  "params": {
+    "bars": 250,
+    "hold": 20,
+    "stop": 0.05,
+    "step": 1,
+    "codes": 854
+  },
+  "green_excluded": {
+    "n": 83291,
+    "win": 25.8,
+    "mean": 0.222,
+    "pf": 1.06
+  },
+  "red_kept": {
+    "n": 77157,
+    "win": 28.7,
+    "mean": 0.989,
+    "pf": 1.29
+  },
+  "filter_delta": {
+    "pf_gain_pp": 0.23,
+    "win_gain_pp": 2.9,
+    "mean_gain_pp": 0.767
+  },
+  "conclusion": "剔绿区对盈亏比影响不显著(±0.3内)"
+}

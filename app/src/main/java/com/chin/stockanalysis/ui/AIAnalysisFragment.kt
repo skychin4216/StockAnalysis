@@ -20,7 +20,10 @@ import com.chin.stockanalysis.strategy.models.StrategySignal
 import com.chin.stockanalysis.strategy.predict.AIPredictionEngine
 import com.chin.stockanalysis.strategy.sector.UserMarketMemory
 import com.chin.stockanalysis.strategy.trade.showMarketMemoryDialog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.chin.stockanalysis.ai.AiProviderPool
@@ -47,6 +50,15 @@ class AIAnalysisFragment : Fragment() {
     /** 已关注板块/股票的容器（成员化，新增关注后用于局部刷新，2026-09-06） */
     private var focusFlow: FlowLayout? = null
 
+    /** 2026-12-18：AI 分析页底部对话输入（旧 AI 对话框能力并入本页） */
+    private lateinit var chatPanel: ScrollView
+    private lateinit var chatTv: TextView
+    private lateinit var chatInput: EditText
+    private lateinit var chatSendBtn: Button
+    private val chatMessages = mutableListOf<Message>()
+    private var chatJob: Job? = null
+    private var chatBusy = false
+
     /** AI 分析三档合一（2026-10-24 用户需求：删除切换 tab，统一一键跑完三档）。
      *  executeAIPipeline / runAllTabsSector 内部按此列表依次执行：完整闭环 + 板块多周期 + 智能体。 */
     private val aiTabDefs = listOf(
@@ -69,6 +81,12 @@ class AIAnalysisFragment : Fragment() {
         buildUI(); return layout
     }
 
+    override fun onDestroyView() {
+        chatJob?.cancel()
+        chatJob = null
+        super.onDestroyView()
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     /** 2026-10-24：已删除三档切换 tab（用户需求：整合为单一接口）。
@@ -81,7 +99,7 @@ class AIAnalysisFragment : Fragment() {
         val scroll = ScrollView(requireContext()).apply { isVerticalScrollBarEnabled = false }
         val content = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(20)) }
         scroll.addView(content)
-        layout.addView(scroll)
+        layout.addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         // ── 标题区 ──
         val titleRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, dp(4)) }
@@ -202,6 +220,134 @@ class AIAnalysisFragment : Fragment() {
             visibility = View.GONE
         }
         content.addView(answerTv)
+
+        // ── 底部对话输入栏（2026-12-18：保留旧 AI 对话框的对话输入，并入 AI 分析页底部）──
+        chatPanel = ScrollView(requireContext()).apply {
+            isVerticalScrollBarEnabled = true
+            visibility = View.GONE
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(170))
+            setBackgroundColor(Color.WHITE)
+        }
+        chatTv = TextView(requireContext()).apply {
+            textSize = 13f; setTextColor(Color.parseColor("#222222"))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setLineSpacing(2f, 1.15f)
+        }
+        chatPanel.addView(chatTv)
+        layout.addView(chatPanel)
+
+        val chatBar = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(Color.WHITE)
+        }
+        chatInput = EditText(requireContext()).apply {
+            hint = "输入对话内容…"
+            textSize = 13f; setTextColor(Color.parseColor("#333333")); setHintTextColor(Color.parseColor("#AAAAAA"))
+            setPadding(dp(12), dp(8), dp(12), dp(8)); setSingleLine(true)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#F5F6FA")); setCornerRadius(dp(10).toFloat()); setStroke(1, Color.parseColor("#E0E0E0"))
+            }
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) { sendChatMessage(); true } else false
+            }
+        }
+        chatBar.addView(chatInput)
+        chatSendBtn = Button(requireContext()).apply {
+            text = "发送"; textSize = 13f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#6A1B9A"))
+            setPadding(dp(14), dp(8), dp(14), dp(8)); setMinWidth(0); setMinimumWidth(0)
+            setOnClickListener { sendChatMessage() }
+        }
+        chatBar.addView(chatSendBtn)
+        layout.addView(chatBar)
+    }
+
+    // ═══════════════ 底部对话（对话输入框 → 通用 LLM 对话，流式输出） ═══════════════
+    private fun sendChatMessage() {
+        val text = chatInput.text.toString().trim()
+        if (text.isEmpty() || chatBusy) return
+        chatBusy = true
+        chatInput.setText("")
+        chatInput.isEnabled = false
+        chatSendBtn.isEnabled = false
+        chatPanel.visibility = View.VISIBLE
+        val history = chatMessages.toList()
+        chatMessages.add(Message(content = text, isUser = true))
+        chatTv.append(if (chatMessages.size == 1) "您：$text\nAI：" else "\n您：$text\nAI：")
+        scrollChatToBottom()
+
+        val appCtx = requireContext().applicationContext
+        chatJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val slot = try { AiProviderPool.acquire(appCtx, "AI分析-对话") } catch (_: Exception) { null }
+            if (slot == null) {
+                withContext(Dispatchers.Main) {
+                    if (isAdded) {
+                        chatTv.append("❌ 未配置可用 AI Provider\n")
+                        finishChatTurn()
+                    }
+                }
+                return@launch
+            }
+            try {
+                com.chin.stockanalysis.memory.MemoryBodyStore.refresh(appCtx)
+                val prompt = StockAIPromptBuilder.buildBaseSystemPrompt() +
+                    "\n\n用户输入：$text\n" +
+                    "回答要求：直接、专业、结构化（要点/表格）；控制在 300 字以内、最多 5 个要点，只给结论+依据+风险，不要铺陈背景或复述常识。涉及投资建议末尾加「以上不构成投资建议」。严禁使用训练数据中的旧价格或过时资讯。"
+                val accumulated = StringBuilder()
+                val done = CompletableDeferred<Unit>()
+                slot.provider.sendMessageStream(
+                    messages = history,
+                    systemPrompt = prompt,
+                    onSuccess = { chunk ->
+                        accumulated.append(chunk)
+                        activity?.runOnUiThread {
+                            if (isAdded) { chatTv.append(chunk); scrollChatToBottom() }
+                        }
+                    },
+                    onComplete = { full ->
+                        val finalText = full.ifEmpty { accumulated.toString() }
+                        chatMessages.add(Message(content = finalText, isUser = false))
+                        activity?.runOnUiThread {
+                            if (isAdded) finishChatTurn()
+                        }
+                        done.complete(Unit)
+                    },
+                    onError = { err ->
+                        activity?.runOnUiThread {
+                            if (isAdded) {
+                                chatTv.append("❌ ${err.take(120)}\n")
+                                finishChatTurn()
+                            }
+                        }
+                        done.complete(Unit)
+                    }
+                )
+                done.await()
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    if (isAdded) {
+                        chatTv.append("❌ 对话失败: ${e.message?.take(100)}\n")
+                        finishChatTurn()
+                    }
+                }
+            } finally {
+                withContext(NonCancellable) { AiProviderPool.release(slot) }
+            }
+        }
+    }
+
+    private fun finishChatTurn() {
+        chatBusy = false
+        if (::chatInput.isInitialized) {
+            chatInput.isEnabled = true
+            chatSendBtn.isEnabled = true
+        }
+    }
+
+    private fun scrollChatToBottom() {
+        chatPanel.post { chatPanel.fullScroll(View.FOCUS_DOWN) }
     }
 
     // ═══════════════ 关注设置 ═══════════════
@@ -778,5 +924,6 @@ class AIAnalysisFragment : Fragment() {
 
     /** 判断是否主板（排除创业板300/301、科创板688、北交所bj） */
     private fun isMainBoard(code: String): Boolean =
-        !(code.startsWith("sz300") || code.startsWith("sz301") || code.startsWith("sh688") || code.startsWith("bj"))
+        // 2026-12-13：统一走 BoardUtils（旧排除法对裸码 300750 漏判）
+        com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
 }

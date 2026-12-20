@@ -42,6 +42,10 @@ import java.time.temporal.ChronoUnit
  */
 class RealHoldingQuantFragment : QuantFragmentBase() {
 
+    /** 重活（补K线 / COS 同步）节流时间戳，2026-12-08 修「刷新慢」 */
+    private var _lastBackfillAt = 0L
+    private var _lastCloudSyncAt = 0L
+
     companion object {
         private const val TAG = "RealHolding"
         const val ARG_ACCOUNT_ID = "account_id"
@@ -408,14 +412,14 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
     }
 
     /**
-     * 国家队(汇金)ETF 持仓成本参考卡：读 assets/_national_team_cost.json（PC 端
+     * 国家队(汇金)ETF 持仓成本参考卡：读 assets/national_team_cost.json（PC 端
      * smalltools/_national_team_cost.py --json 生成并打包进 assets）。
      * 展示各宽基 ETF 的主仓成本 / 近期成本 / 当前净值 / 主仓盈亏%，以及各买入批次结论。
      * 读取失败（无该 asset 或解析异常）时返回 null，调用方自动跳过，不影响持仓页其余功能。
      */
     private fun buildNationalTeamBanner(ctx: android.content.Context): LinearLayout? {
         return try {
-            val rawText = ctx.assets.open("_national_team_cost.json").bufferedReader().use { it.readText() }
+            val rawText = ctx.assets.open("national_team_cost.json").bufferedReader().use { it.readText() }
             val j = org.json.JSONObject(rawText)
             val gen = j.optString("generated", "")
             val etfs = j.optJSONArray("etfs") ?: org.json.JSONArray()
@@ -622,6 +626,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             return
         }
         val ctx = requireContext().applicationContext
+        val _t0 = System.currentTimeMillis()
         viewLifecycleOwner.lifecycleScope.launch {
             // ── ① 秒开（2026-09-26 用户反馈「打开 App 持仓信息要很久才显示」）──
             //    本页原来必须等「哈希(含实时行情请求) → 完整渲染(再一次行情请求)」串行跑完才上屏，
@@ -639,9 +644,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             }
 
             // ── ② 数据哈希比对：未变化则跳过重新渲染 ──
+            val _th = System.currentTimeMillis()
             val dataHash = withContext(Dispatchers.IO) {
                 computeRealHoldingHash(ctx)
             }
+            android.util.Log.i(TAG, "⏱ 哈希+实时价: ${System.currentTimeMillis() - _th}ms")
             if (dataHash == lastRefreshHash && !firstPaint) {
                 android.util.Log.d(TAG, "⏭️ refreshPositions: 数据未变化，跳过重新渲染 (hash=$dataHash)")
                 return@launch
@@ -650,9 +657,11 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
             android.util.Log.d(TAG, "🔄 refreshPositions: 数据已变化，重新渲染 (hash=$dataHash)")
 
             android.util.Log.i(TAG, "🔄 refreshPositions: building report on Default dispatcher...")
+            val _tb = System.currentTimeMillis()
             val report = withContext(Dispatchers.Default) {
                 buildRealHoldingReport(ctx)
             }
+            android.util.Log.i(TAG, "⏱ 构建报告: ${System.currentTimeMillis() - _tb}ms")
             android.util.Log.i(TAG, "🔄 refreshPositions: report built, childCount=${report.childCount}, switching to Main")
 
             withContext(Dispatchers.Main) {
@@ -667,11 +676,21 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 android.util.Log.i(TAG, "🔄 refreshPositions: positionContainer AFTER update, childCount=${positionContainer.childCount}")
                 // 渲染完成后自动检测做T机会
                 checkRealPositionTSignals()
-                // 自愈：老持仓若日K不足，补拉一次（技术指标表/做T需要），避免只有 OCR 新建的才补
-                maybeBackfillMissingSnapshots()
-                // PC 自动量化持仓 → 本机 real_positions(quant_auto) 云同步（auto_trader 测试仓，独立于实仓镜像）
-                syncQuantHoldingsFromCloud(ctx)
-                android.util.Log.i(TAG, "🔄 refreshPositions DONE")
+                // 2026-12-08 用户反馈「持仓刷新很慢」：下面两步都是**网络重活**（补K线 / COS 拉
+                // quant_holdings），原来每次刷新都跑 → 手动连点几次就卡十几秒。
+                // 改为 ≥10 分钟才跑一次（有缺失日K / 有 PC 端更新时仍会自动补）。
+                val _now = System.currentTimeMillis()
+                if (_now - _lastBackfillAt > 10 * 60 * 1000L) {
+                    _lastBackfillAt = _now
+                    // 自愈：老持仓若日K不足，补拉一次（技术指标表/做T需要）
+                    maybeBackfillMissingSnapshots()
+                }
+                if (_now - _lastCloudSyncAt > 10 * 60 * 1000L) {
+                    _lastCloudSyncAt = _now
+                    // PC 自动量化持仓 → 本机 real_positions(quant_auto) 云同步
+                    syncQuantHoldingsFromCloud(ctx)
+                }
+                android.util.Log.i(TAG, "🔄 refreshPositions DONE 总耗时=${System.currentTimeMillis() - _t0}ms")
             }
         }
     }
@@ -941,7 +960,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         return if (base > 0) today / base else 0.0
     }
 
-    /** 个股「所属 ETF」：读 assets/data/_etf_holdings.json 反查基金名（口径同 TTradeNotifyCard）。 */
+    /** 个股「所属 ETF」：读 assets/data/etf_holdings.json 反查基金名（口径同 TTradeNotifyCard）。 */
     fun etfNamesOf(ctx: android.content.Context, code6: String, max: Int = 3): String {
         return try {
             val j = EtfHoldingsStore.load(ctx)
@@ -1022,7 +1041,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 if (pe > 0 && rev > 0) "%.2f".format(pe / rev.coerceAtLeast(1.0)) else "—", // PEG = PE/营收增速
                 "%.1f".format(tech?.dd60 ?: 0.0),                           // 距60高
                 if (cur > 0) "%.3f".format(cur) else "%.3f".format(tech?.close ?: 0.0),  // 今日
-                etfNamesOf(ctx, bare),                                    // 所属ETF（读 _etf_holdings.json 反查基金名）
+                etfNamesOf(ctx, bare),                                    // 所属ETF（读 etf_holdings.json 反查基金名）
                 TPlanCache.rangeFor(r.code) ?: "—",                       // 今日做T计划区间（PC _t_range 推，TPlanCache 缓存，覆盖全部持仓含微利票）
                 tech?.trend ?: "—",
                 tech?.kline ?: "—",

@@ -78,7 +78,7 @@ def backtest(c, h, l, N):
 def load_cash_cows(root=None):
     if root is None:
         root = ROOT
-    p = os.path.join(root, "data", "_cash_cows.json")
+    p = os.path.join(root, "data", "cash_cows.json")
     try:
         d = json.load(open(p, encoding="utf-8"))
         m = {}
@@ -107,6 +107,14 @@ def _n_sb_compute(ctx, node, inputs):
         bt = backtest(c, h, l, len(c))
         if not bt: continue
         if bt['hit'][5] < HIT_GATE: continue
+        # 2026-12-17：MACD 绿区过滤 —— 波段链（本链天然只服务波段，无 period 分支）。
+        # 回测 §194：20日绿区 PF 0.97(负期望) vs 红区 1.37；剔除 HIST<0 的候选。
+        try:
+            from signals.indicators import macd as _macd
+            if _macd(c, 12, 26, 9)[2][-1] < 0:
+                continue
+        except Exception:  # noqa: BLE001
+            pass
         cands.append(dict(code=secid, name=ent.get('name',''), price=m['price'],
                           drift_f=m['drift_f'], sig=m['sig'], amp=m['amp'], score=m['score'],
                           buy=m['buy'], sell=m['sell'], slo=m['slo'], shi=m['shi'],

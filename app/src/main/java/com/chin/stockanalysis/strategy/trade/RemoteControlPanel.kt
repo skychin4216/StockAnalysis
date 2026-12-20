@@ -283,7 +283,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { rightMargin = 6.dp() }
         }
-        val switchCmd = mkSwitch("⚡ 命令")
+        val switchCmd = mkSwitch("⚡ 消息")
         val switchUp = mkSwitch("📤 上传")
         val switchDown = mkSwitch("📥 下载")
         val pages = listOf(cmdPage, downloadPage, uploadPage)
@@ -1043,9 +1043,52 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 不再需要手动下载候选。
         // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
         // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
-        row("选股/做T推送表", "push_latest → 表格/图表 + 持仓→pc 精选", "下载", "push_latest.json") {
+        row("选股结果/做T消息", "只取 picks + tplan → pc 精选 + 做T计划", "下载", "push_latest.json") {
+            val (n, m) = com.chin.stockanalysis.daemon.PushBundleIngest.ingestLite(ctx, force = true)
+            Result.success("已下载选股/做T轻量包 · pc 精选 $n 只 · 做T消息 $m 条")
+        }
+        // 2026-12-09：原来整包里的雷达/板块池/期货/长线价值表另开一项，
+        // 只在需要这些数据时下载，避免「选股/做T」被大包拖慢。
+        row("雷达/板块/长线数据包", "整包 → 雷达统计/板块池/期货/长线价值表", "下载", "push_latest.json") {
             val n = com.chin.stockanalysis.daemon.PushBundleIngest.ingest(ctx, force = true)
-            Result.success("已下载 push_latest.json · 并入 pc 精选 $n 只")
+            Result.success("已下载完整数据包 · 候选 $n 只 + 雷达/板块/期货/长线数据")
+        }
+        // 2026-12-09：竞价龙头（PC 09:25 推「推送明细」消息，这里补可回看的下载项）
+        row("竞价龙头", "auction_leaders → 09:25 竞价榜（可回看）", "下载", "auction_leaders.json") {
+            val r = cloud.downloadAuctionLeaders(cfg)
+            if (!r.isSuccess) return@row Result.failure(
+                r.exceptionOrNull() ?: RuntimeException("竞价龙头下载失败"))
+            val doc = org.json.JSONObject(r.getOrNull().orEmpty())
+            val arr = doc.optJSONArray("leaders") ?: org.json.JSONArray()
+            // 2026-12-11：老包只有代码没有名称，用本地 push_latest 主表补名，避免下载后只显示代码。
+            val nameMap = mutableMapOf<String, String>()
+            runCatching {
+                val pf = java.io.File(ctx.filesDir, "push_latest.json")
+                if (pf.isFile) {
+                    val pj = org.json.JSONObject(pf.readText())
+                    val rows = (pj.optJSONObject("items")?.optJSONObject("picks")?.optJSONArray("rows"))
+                    if (rows != null) for (i in 0 until rows.length()) {
+                        val row = rows.optJSONArray(i) ?: continue
+                        val nm = row.optString(0)
+                        val cd = row.optString(1).takeLast(6)
+                        if (nm.isNotBlank() && cd.isNotBlank()) nameMap[cd] = nm
+                    }
+                }
+            }
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optString("name").isBlank()) {
+                    o.put("name", nameMap[o.optString("code").takeLast(6)] ?: o.optString("code").takeLast(6))
+                }
+            }
+            ctx.openFileOutput("auction_leaders.json", Context.MODE_PRIVATE).use {
+                it.write(doc.toString().toByteArray())
+            }
+            // 2026-12-15：PC 涨停池真龙头（9:25秒板+零炸板，每板块top2）随文件下发，
+            // 这里只报数量（完整字段已随 doc.toString() 落盘，APK 只展示不宣称必涨）。
+            val luN = doc.optJSONArray("limit_up_leaders")?.length() ?: 0
+            Result.success("已下载竞价龙头 ${arr.length()} 只 · 秒板零炸板候选 $luN 只" +
+                "（asof=${doc.optString("asof")}）")
         }
 
         row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json",
@@ -1066,6 +1109,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row("雷达TOP10", "ambush_top5 → 雷达页", "下载", "ambush_top5.json",
             cosKey = cfg.ambushTop5Key) {
             cloud.downloadAmbushTop5(cfg)
+        }
+        // 2026-12-14 用户口径：康波周期**按需下载**（不随每日推送；PC kondratieff.py --upload）
+        row("康波周期", "kondratieff → 统计页「十一、🌊 康波周期」+ 波形页（约 30KB，点了才拉）",
+            "下载", "kondratieff.json",
+            cosKey = cfg.kondratieffKey) {
+            cloud.downloadKondratieff(cfg)
         }
         // 2026-11-08：板块位置闸两个包（PC smalltools/_sector_flow_strength.py --upload）
         //   board_pos_map → 「板块位置」胶囊的档位/加减分；sector_flow_strength → 板块强度快照
@@ -1262,7 +1311,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     /**
      * 2026-11-20：实盘三闸（手机远程紧急停手）。
-     * 单一事实源在 PC data/_live_trade_flags.json；这里只读状态 + 一键停/开，
+     * 单一事实源在 PC data/live_trade_flags.json；这里只读状态 + 一键停/开，
      * 与「交易风控闸门」(trade_guard.json) 是两套独立配置，不可混淆。
      */
     private fun buildGateBox(): LinearLayout {
@@ -1679,7 +1728,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             }
             // 2026-11-18 用户Q2/Q3：批量候选**一次性汇总展示**在「推送明细」，
             // 不再只写一行"见量化精选Tab"（用户找不到、且每次一行要向上翻）。
-            if (title.isNotBlank()) {
+            if (title.isNotBlank() && !title.contains("竞价")) {
                 val names = (0 until list.length()).joinToString("、") { i ->
                     val it = list.get(i)
                     if (it is JSONObject) {
@@ -2016,20 +2065,33 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 enableCopy()
             })
 
-            // 表体：横向滚动（列多时必然超宽）
-            val hsv = HorizontalScrollView(context).apply { setPadding(0, 4.dp(), 0, 0) }
-            val table = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            table.addView(buildTableRow(cols.map { head.getOrElse(it) { "" } }, isHead = true))
+            // 2026-12-10 用户口径：推送不再出表格，只出可点击文字行。
             for (r in 0 until rowsArr.length()) {
                 val cells = rowsArr.optJSONArray(r) ?: continue
                 val vals = cols.map { i -> if (i < cells.length()) cells.optString(i) else "" }
-                val rowView = buildTableRow(vals, isHead = false)
-                rowView.setOnClickListener { showRowDetail(sec.optString("title"), head, cells) }
-                table.addView(rowView)
+                val line = vals.filter { it.isNotBlank() }.joinToString("  ")
+                val codeIdx = head.indexOfFirst { it == "代码" || it == "股票代码" }
+                val code = if (codeIdx >= 0 && codeIdx < cells.length()) cells.optString(codeIdx) else ""
+                val nameIdx = head.indexOf("名称")
+                val name = if (nameIdx >= 0 && nameIdx < cells.length()) cells.optString(nameIdx) else ""
+                card.addView(TextView(context).apply {
+                    text = line
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#1565C0"))
+                    setPadding(0, 3.dp(), 0, 3.dp())
+                    isClickable = true
+                    setOnClickListener {
+                        var c: android.content.Context? = context
+                        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                        val act = c as? androidx.fragment.app.FragmentActivity
+                        if (act != null && code.isNotBlank()) {
+                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromActivity(act, code, name)
+                        } else if (act != null) {
+                            showRowDetail(sec.optString("title"), head, cells)
+                        }
+                    }
+                })
             }
-            hsv.addView(table)
-            card.addView(hsv, LinearLayout.LayoutParams(
-                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             card.addView(TextView(context).apply {
                 text = "点击任意行 → 查看全部 ${head.size} 个字段（长按可复制）"
                 textSize = 10f
@@ -2377,7 +2439,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 waveTxt = "$dirEmoji ${alert.waveWhy}" +
                     (if (alert.buyType.isNotBlank()) " · ${alert.buyType}" else "")
             }
-            // 2026-11-25 主战场特殊标记：方案C陡拐 / B分形突破 / A缠论谷拐
+            // 2026-12-13 主战场特殊标记（改名后）：B=ZigZag陡拐 / A=分形突破；缠论档已删
             if (alert.mainFlag.isNotBlank()) {
                 waveTxt = "${alert.mainFlag}  $waveTxt"
             }

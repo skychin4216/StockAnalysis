@@ -9,7 +9,7 @@ AI 精选（ML 选股引擎）：KNN + XGBoost
 数据源：
 - 日K：AutoQuant data/cache/*.csv（与 verify_parity 同构，不联网）
 - 信号样本：--records 指定目录下的 selected_*.json（默认读取
-  ../smalltools/_records，即 Android 侧每月滚动回溯产出的历史信号记录）
+  ../smalltools/records，即 Android 侧每月滚动回溯产出的历史信号记录）
 
 两种模式（--mode）：
   all     全部缓存股票快照样本（每股票每交易日）：预测力普查
@@ -47,7 +47,7 @@ warnings.filterwarnings("ignore")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(HERE, "data", "cache")
-DEFAULT_RECORDS = os.path.normpath(os.path.join(HERE, "..", "smalltools", "_records"))
+DEFAULT_RECORDS = os.path.normpath(os.path.join(HERE, "..", "smalltools", "records"))
 OUT_PATH = os.path.join(HERE, "data", "ml_models.json")
 
 PERIODS = ["短线", "中线", "长线"]
@@ -323,7 +323,7 @@ def main():
     ap.add_argument("--periods", default=",".join(PERIODS))
     ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--records", default=DEFAULT_RECORDS,
-                    help="信号记录目录（含 selected_*.json），默认读取 smalltools/_records")
+                    help="信号记录目录（含 selected_*.json），默认读取 smalltools/records")
     ap.add_argument("--cache", default=None,
                     help="K线缓存：默认 AutoQuant data/cache/*.csv；可指定 data/kline_store.json")
     ap.add_argument("--out", default=OUT_PATH)

@@ -23,6 +23,7 @@ object PickSignalReview {
     data class Row(
         val name: String,
         val code: String,
+        val period: String,     // 2026-12-12：入选周期（短线/中线/长线/基金）
         val date: String,      // 入选日
         val entry: Double,     // 成本（入选时的价格）
         val last: Double,      // 最新收盘（窗口内最后一个交易日）
@@ -33,7 +34,42 @@ object PickSignalReview {
         val prices: List<Double>
     )
 
-    val HEADER = listOf("名称", "代码", "入选日", "成本", "现价", "涨跌%", "走势", "近10日价")
+    val HEADER = listOf("名称", "代码", "周期", "入选日", "成本", "现价", "涨跌%", "走势", "近10日价")
+
+    /**
+     * 2026-12-12：source → 周期中文名（与 PC `smalltools/review/review_tools.py` 的
+     * 「周期」列口径一致）。source 取值见下（全部来自实际写库处）：
+     *   · watchlist：`shortterm` / `midterm` / `long_term` / `etf_five_condition`
+     *     （[com.chin.stockanalysis.strategy.trade.QuantFragmentBase.getWatchlistSource]）
+     *   · ai_selected_stock：`auto_pc_<period>` / `auto_auction_<period>`（PC 推送主表「周期」列
+     *     本身就是 short/mid/long 英文）、`auto_<watchlistSource>`、`auto_<useCaseId>`、
+     *     `auto_wbo_short`、`auto_local_first_limit` / `auto_local_shrink_smallcap`、
+     *     `agent` / `deep_pipeline` / `deep_closed_loop`。
+     * 精确匹配失败时按**包含关系**兜底（含 short → 短线，含 mid → 中线…），
+     * 避免新 source 前缀出现时周期列退化成英文原文。
+     */
+    fun periodOf(source: String): String {
+        val s = source.trim()
+        if (s.isEmpty()) return "—"
+        when (s) {
+            "shortterm", "short", "auto_pc_short", "auto_local_short", "auto_auction_short" -> return "短线"
+            "midterm", "mid", "auto_pc_mid", "auto_local_mid", "auto_auction_mid" -> return "中线"
+            "long_term", "long", "auto_pc_long", "auto_local_long", "auto_auction_long" -> return "长线"
+            "etf_five_condition", "fund", "auto_pc_fund", "auto_auction_fund" -> return "基金"
+            "ShortTermQuant", "UltraShortQuant" -> return "短线"
+            "MidTermQuant" -> return "中线"
+            "LongTermQuant" -> return "长线"
+            "FundQuant" -> return "基金"
+        }
+        val low = s.lowercase()
+        return when {
+            low.contains("short") -> "短线"
+            low.contains("mid") -> "中线"
+            low.contains("long") -> "长线"
+            low.contains("fund") || low.contains("etf") -> "基金"
+            else -> s
+        }
+    }
 
     /** 周期 → (窗口交易日数, 窗口文案) */
     fun windowOf(quantType: String): Pair<Int, String> = when (quantType) {
@@ -47,7 +83,8 @@ object PickSignalReview {
         db: StockDatabase,
         source: String,
         windowDays: Int,
-        limit: Int = 12
+        limit: Int = 12,
+        ctx: android.content.Context? = null
     ): List<Row> {
         val dates = runCatching { db.dailySnapshotDao().getAvailableDates(windowDays) }
             .getOrDefault(emptyList())
@@ -62,6 +99,11 @@ object PickSignalReview {
             .mapNotNull { (_, list) -> list.minByOrNull { it.addedDate }?.let { it to list.size } }
             .sortedByDescending { it.first.addedDate }
             .take(limit)
+        // 2026-12-09：巡诊取价前按需补最新交易日（原来直接用 daily_snapshot 末根，
+        // 部分票末根停在 12-07 → 显示旧价甚至整行消失）。
+        if (ctx != null && picks.isNotEmpty()) {
+            runCatching { SnapshotRefresher.refresh(ctx, picks.map { it.first.stockCode }) }
+        }
         return picks.mapNotNull { (p, cnt) ->
             val snaps = snapsOf(db, p.stockCode, windowDays + 5)
             if (snaps.isEmpty()) return@mapNotNull null
@@ -72,6 +114,7 @@ object PickSignalReview {
             Row(
                 name = if (cnt > 1) "$nm($cnt)" else nm,
                 code = bare(p.stockCode),
+                period = periodOf(p.source.ifBlank { source }),
                 date = p.addedDate,
                 entry = entry,
                 last = last,
@@ -85,7 +128,7 @@ object PickSignalReview {
 
     /** 表体单元格（与 [HEADER] 一一对应）。 */
     fun cells(r: Row): List<String> = listOf(
-        r.name, r.code, r.date,
+        r.name, r.code, r.period, r.date,
         fmt(r.entry), fmt(r.last),
         String.format("%+.2f", r.pct),
         r.spark,

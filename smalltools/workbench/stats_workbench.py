@@ -17,10 +17,10 @@ _bs_path.ensure_path()
 from review.review_tools import _Bars
 from util.prod_paths import bt_stats_dir  # noqa: E402
 
-LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
-AMBUSH = os.path.join(ROOT, "data", "picks", "_ambush_live_picks.json")
-ETF_FILE = os.path.join(ROOT, "data", "picks", "_etf_live_picks.json")
+LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
+AMBUSH = os.path.join(ROOT, "data", "picks", "ambush_live_picks.json")
+ETF_FILE = os.path.join(ROOT, "data", "picks", "etf_live_picks.json")
 OUT = os.path.join(bt_stats_dir(), "workbench_stats.json")
 
 HORIZON = {"": 3, "短线": 5, "中线": 10, "长线": 20}
@@ -56,7 +56,7 @@ def _avg(xs):
     return sum(xs) / len(xs) if xs else 0.0
 
 
-def _stats(rets):
+def stats_archive(rets):
     """三档口径（2026-10-09 用户确认）：
     亏: ret<QUA_T(0.5%)；合格/不亏: QUA_T<=ret<WIN_T；赚/win: ret>=WIN_T(1%)。
     赚率=win/n；合格率=qual/n；盈亏比=均值(>=WIN_T)/|均值(<QUA_T)|（0.5~1% 不入盈亏比分母）。
@@ -144,12 +144,12 @@ def _dividend_summary():
 
     2026-11-09 用户需求扩展：
     · `top`：命中名单前 10（统计页要「具体选了哪些股」，不再只给命中数）；
-    · `picks`：精选 ≤5 只（_dividend_selection.json，入选后长期跟踪）；
+    · `picks`：精选 ≤5 只（dividend_selection.json，入选后长期跟踪）；
     · `track`：每 10 个交易日一次的价格快照（data/dividend_track.json，≥1 年 ≈ 25+ 次）；
     · `replacements`：换仓记录（data/_dividend_replacements.jsonl，最近 10 条）。
     """
     try:
-        p = os.path.join(ROOT, "data", "picks", "_dividend_watch.json")
+        p = os.path.join(ROOT, "data", "picks", "dividend_watch.json")
         if not os.path.isfile(p):
             return None
         j = json.load(open(p, encoding="utf-8"))
@@ -163,14 +163,14 @@ def _dividend_summary():
                      for r in rows[:10]]}
         sel = None
         try:
-            sel = json.load(open(os.path.join(ROOT, "data", "picks", "_dividend_selection.json"),
+            sel = json.load(open(os.path.join(ROOT, "data", "picks", "dividend_selection.json"),
                                  encoding="utf-8"))
         except Exception:  # noqa: BLE001
             sel = None
         if sel:
             d["picks"] = sel.get("picks") or []
             d["picks_updated"] = sel.get("updated", "")
-            # groups 元信息来自 _dividend_selection.json（三组标题/顺序单一事实源），双端不猜
+            # groups 元信息来自 dividend_selection.json（三组标题/顺序单一事实源），双端不猜
             d["groups"] = sel.get("groups") or [
                 {"key": "精选",      "title": "💰 高息精选（综合分最高 · 入选后长期跟踪）", "sep": True},
                 {"key": "最高股息",  "title": "📈 最高股息率", "sep": True},
@@ -198,8 +198,8 @@ def _dividend_summary():
 def _radar_section():
     """雷达 TOP10 + 入榜后 5 日走势（2026-11-09 用户需求 #2）。
 
-    数据源 `_ambush_rank`：当前 TOP10（read data/picks/_ambush_top5.json，无则现算）+
-    `track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 _radar_top10_hist.jsonl 快照）。
+    数据源 `_ambush_rank`：当前 TOP10（read data/picks/ambush_top5.json，无则现算）+
+    `track_stats()`（首次入榜日/入榜价/现价/D+1~D+5，来自 radar_top10_hist.jsonl 快照）。
     """
     try:
         from screen import ambush_rank as AR 
@@ -208,7 +208,7 @@ def _radar_section():
         return None
     items = None
     try:
-        p = os.path.join(ROOT, "data", "picks", "_ambush_top5.json")
+        p = os.path.join(ROOT, "data", "picks", "ambush_top5.json")
         if os.path.isfile(p):
             j = json.load(open(p, encoding="utf-8"))
             if (j.get("generated_at") or "")[:10] == datetime.date.today().isoformat():
@@ -270,10 +270,10 @@ def _first_limit_section():
 
 def _patrol_rows(bars, limit=80):
     """巡诊行（信号票巡诊格式）：入选日/入选价 + D+1~D+5 日 low~high + 判定。
-    数据源 _pick_reviews.json（_self_review 结算账本）；日线近似判定：
+    数据源 pick_reviews.json（_self_review 结算账本）；日线近似判定：
     区间最高价 >= 入选价*1.05 -> 成功；>=*1.01 -> 尚可；否则 失败。
     """
-    p = os.path.join(HERE, "_records", "_pick_reviews.json")
+    p = os.path.join(HERE, "records", "pick_reviews.json")
     if not os.path.isfile(p):
         return []
     try:
@@ -281,11 +281,11 @@ def _patrol_rows(bars, limit=80):
     except (OSError, ValueError):
         return []
     # 2026-11-06 用户口径：信号巡诊要「入选日期时分」。
-    # PC 侧原始选股账本 _pick_ledger.jsonl 的 recorded_at 是当日选股记录时刻（最接近入选时刻），
+    # PC 侧原始选股账本 pick_ledger.jsonl 的 recorded_at 是当日选股记录时刻（最接近入选时刻），
     # 按 (secid, asof) 反查填 HH:mm；结算账本 evaluated_at 是事后结算时刻，不能用。
     entry_time = {}
     lp = os.path.join(HERE, "..", "data", "selection_records",
-                      "engine_live", "_pick_ledger.jsonl")
+                      "engine_live", "pick_ledger.jsonl")
     if os.path.isfile(lp):
         try:
             with open(lp, encoding="utf-8") as fh:
@@ -403,7 +403,7 @@ def main():
                     by_period.setdefault(period, []).append(r)
     periods = []
     for period, rets in by_period.items():
-        s = _stats(rets)
+        s = stats_archive(rets)
         if s:
             s["period"] = period
             s["fwd_horizon"] = HORIZON.get(period, DEFAULT_H)
@@ -452,7 +452,7 @@ def main():
                 except ImportError:
                     pass
                 detail.append(_d)
-            s = _stats(rets)
+            s = stats_archive(rets)
             if s:
                 tot_cost = sum(d.get("cost", 0.0) for d in detail)
                 net_abs = sum(d.get("cost", 0.0) * d["pnl%"] / 100.0 for d in detail)
@@ -476,8 +476,8 @@ def main():
         sig_types = {}
 
     ambush = {
-        "etf": _stats(_ambush_rets(bars, ETF_FILE)),
-        "sector": _stats(_ambush_rets(bars, AMBUSH)),
+        "etf": stats_archive(_ambush_rets(bars, ETF_FILE)),
+        "sector": stats_archive(_ambush_rets(bars, AMBUSH)),
     }
     patrol = _patrol_rows(bars)
 

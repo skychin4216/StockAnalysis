@@ -45,7 +45,7 @@ import time
 from collections import defaultdict
 
 ROOT = os.path.dirname(HERE)
-RECORD_DIR = os.path.join(HERE, "_records")
+RECORD_DIR = os.path.join(HERE, "records")
 OUT_JSON = os.path.join(ROOT, "data", "maintain_caliber.json")
 BS_START = "2020-01-01"      # baostock 分钟数据边界（实测）
 

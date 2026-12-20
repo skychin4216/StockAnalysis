@@ -13,6 +13,7 @@
 「🖼 打开图片」调系统看图，「推送企微」勾选后执行时同步推送。
 """
 import json
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 import os
 import subprocess
 import sys
@@ -193,9 +194,24 @@ class ReviewTab(QWidget):
         top.addWidget(self.pm_btn)
         # 2026-11-14 用户需求：APK 本机自动复盘（收盘后上行 postmortem_local.json）→ PC 也能看
         self.apk_pm_btn = QPushButton("📱 APK本机复盘")
-        self.apk_pm_btn.setToolTip("读 data/_postmortem/apk_local.json（APK 收盘自动生成并上行，零 LLM）")
+        self.apk_pm_btn.setToolTip("读 data/postmortem/apk_local.json（APK 收盘自动生成并上行，零 LLM）")
         self.apk_pm_btn.clicked.connect(self.show_apk_postmortem)
         top.addWidget(self.apk_pm_btn)
+        # 2026-12-19：选股复盘（data/postmortem/picks_*.json 表格化，exe/apk 共用同一份）
+        self.picks_pm_btn = QPushButton("🔍 选股复盘")
+        self.picks_pm_btn.setToolTip("读 data/postmortem/picks_*.json（选股复盘表格：信号/走势/画像/结论）")
+        self.picks_pm_btn.clicked.connect(self.show_picks_postmortem)
+        top.addWidget(self.picks_pm_btn)
+        # 2026-12-20：做T复盘（data/apk_picks/t_recs.jsonl + t_trades.jsonl）
+        self.t_pm_btn = QPushButton("🔄 做T复盘")
+        self.t_pm_btn.setToolTip("读 APK 做T推荐/成交台账，按时间或按股票统计做T成功率与盈亏")
+        self.t_pm_btn.clicked.connect(self.show_t_postmortem)
+        top.addWidget(self.t_pm_btn)
+        # 2026-12-20：大盘量能 + W双底/放量突破板块（成交量预测文档落地）
+        self.vol_btn = QPushButton("📊 量能择时")
+        self.vol_btn.setToolTip("大盘成交量四态 + 10点量偏置 + 板块W双底/放量突破（volume_market_signal.json）")
+        self.vol_btn.clicked.connect(self.show_volume_signal)
+        top.addWidget(self.vol_btn)
         # 2026-11-06 用户口径：复盘工具台加「清空」小控件（只清显示，不删任何账本/统计）
         self.clear_btn = QPushButton("🧹 清空")
         self.clear_btn.setToolTip("只清当前表格显示，不删任何数据；点任意分段可重新加载")
@@ -215,6 +231,12 @@ class ReviewTab(QWidget):
         self.universe = QComboBox()
         self.universe.addItems(["ETF全景", "热门板块"])
         row2.addWidget(self.universe)
+        # 2026-12-20：复盘分组维度（按时间/按股票），选股复盘与做T复盘共用
+        row2.addWidget(QLabel("复盘分组"))
+        self.group_by = QComboBox()
+        self.group_by.addItems(["按时间", "按股票"])
+        self.group_by.currentIndexChanged.connect(self._on_group_by_changed)
+        row2.addWidget(self.group_by)
         row2.addStretch()
         layout.addLayout(row2)
 
@@ -261,7 +283,7 @@ class ReviewTab(QWidget):
         self._run(["ambush", "--universe", u])
 
     def run_holdings_apk(self):
-        """实仓镜像：**以 APK 上传的持仓为准**（_records/cloud/phone_*/data.json → real_positions）。
+        """实仓镜像：**以 APK 上传的持仓为准**（records/cloud/phone_*/data.json → real_positions）。
         没找到手机镜像时回退 PC 侧 `review_tools.py holdings`（PC holdings.csv）。
         2026-10-29 用户口径：选股、持仓都以 APK 端为准，PC 只做展示/复盘。
         """
@@ -280,13 +302,17 @@ class ReviewTab(QWidget):
             return
         close_map = {}
         try:
-            from kline.kline_store import load_store
-            store = load_store()
+            # 2026-12-13：只为几只持仓票取现价 → 按票分片（原 load_store() 全量 400MB）
+            # load_store_for 返回 {规范化secid:{snaps:[...]}}，用后 6 位匹配裸码。
+            from kline.kline_store import load_store_for
             codes = [str(p.get("stock_code") or "") for p in pos]
+            store = load_store_for(codes, bars=2)
+            by_tail = {str(k)[-6:]: v for k, v in store.items()}
             for c0 in codes:
-                bars = store.get(c0) or store.get(c0[2:]) or []
-                if bars:
-                    close_map[c0] = float(bars[-1].get("close") or 0)
+                ent = store.get(c0) or by_tail.get(str(c0)[-6:]) or {}
+                snaps = ent.get("snaps") or [] if isinstance(ent, dict) else []
+                if snaps:
+                    close_map[c0] = float(snaps[-1].get("close") or 0)
         except Exception:  # noqa: BLE001
             pass
         header = ["名称", "代码", "现价", "成本", "盈亏", "应对/提示"]
@@ -307,14 +333,14 @@ class ReviewTab(QWidget):
                        "note": "来源手机镜像 %s 的 real_positions；现价取 kline_store 最新收盘" % mirror})
 
     def _ledger_pick_fallback(self, days=7):
-        """回退：PC 选股台账 `_pick_ledger.jsonl`（{asof, picks:[{secid,name,period,close}]}）
+        """回退：PC 选股台账 `pick_ledger.jsonl`（{asof, picks:[{secid,name,period,close}]}）
         → APK精选同形行（stock_code / stock_name / buy_price / trade_date / quantity）。
 
         2026-10-30 修 bug：手机 `strategy_trade_orders` 近一个月为空（归档断流），
         `data/apk_picks/orders.jsonl` 一直停在 2026-09-21，用户看到「选股选到的票
         没更新到 APK 精选」。这里用 PC 台账兜底，保证 PC 选股也能出现在本段。
         """
-        p = os.path.join(_data_dir(), "selection_records", "engine_live", "_pick_ledger.jsonl")
+        p = os.path.join(_data_dir(), "selection_records", "engine_live", "pick_ledger.jsonl")
         if not os.path.isfile(p):
             return {}, ""
         by_day = {}
@@ -343,11 +369,11 @@ class ReviewTab(QWidget):
                 c0 = str(x.get("secid") or "")
                 if not c0 or c0 in out:        # 同票取最早一次入选（成本更准）
                     continue
-                out[c0] = {"stock_code": c0, "stock_name": x.get("name") or "",
+                out[c0] = {"stock_code": c0, "stock_name": resolve_name(c0, fallback=x.get("name")),
                            "buy_price": x.get("close") or 0, "trade_date": d0,
                            "quantity": x.get("qty") or x.get("quantity") or 0,
                            "order_type": x.get("period") or "", "src": "pc_ledger"}
-        return out, ("PC 选股台账 _pick_ledger.jsonl 近 %d 个有票交易日（%s~%s）"
+        return out, ("PC 选股台账 pick_ledger.jsonl 近 %d 个有票交易日（%s~%s）"
                      % (len(days_list), days_list[0], days_list[-1]))
 
     def run_apk_picks(self):
@@ -399,12 +425,28 @@ class ReviewTab(QWidget):
             return
         # 价格视图统一走 smalltools/_review_tools._Bars（kline_store + 新浪兜底，两种 store 形态都吃）
         bars_view = None
+        period_label = None
         try:
             sys.path.insert(0, _SMALLTOOLS)
-            from review.review_tools import _Bars
+            from review.review_tools import _Bars, period_label
             bars_view = _Bars()
         except Exception:  # noqa: BLE001
             bars_view = None
+        if period_label is None:   # 兜底：模块不可用时至少不崩
+            def period_label(raw):  # noqa: ANN001
+                s = str(raw or "").strip()
+                if not s:
+                    return "—"
+                low = s.lower()
+                if "short" in low:
+                    return "短线"
+                if "mid" in low:
+                    return "中线"
+                if "long" in low:
+                    return "长线"
+                if "fund" in low or "etf" in low:
+                    return "基金"
+                return s
         try:
             from pick.pick_eval import max_high_window, reached_breakeven
         except Exception:  # noqa: BLE001
@@ -437,7 +479,7 @@ class ReviewTab(QWidget):
             rows.append([
                 o.get("stock_name") or "",
                 c0[2:] if c0[:2] in ("sh", "sz") else c0,
-                str(o.get("order_type") or "—"),
+                period_label(o.get("order_type")),
                 ("%.2f" % cur) if cur else "—",
                 ("%.2f" % cost) if cost else "—",
                 ("%+.2f%%" % pnl) if pnl is not None else "—",
@@ -460,7 +502,7 @@ class ReviewTab(QWidget):
         d = _data_dir()
         rows = []
         # ① ETF 持仓（取成分里 pos60 ≤ -25% 的低位票）
-        p = os.path.join(d, "_etf_holdings.json")
+        p = os.path.join(d, "etf_holdings.json")
         if os.path.isfile(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -476,7 +518,7 @@ class ReviewTab(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         # ② 高息（2026-10-29：≥5.0% 高息线才给 S/A，故这里只收 S/A 或入场区；2%~5% 参考票不进埋伏）
-        p = os.path.join(d, "_dividend_watch.json")
+        p = os.path.join(d, "dividend_watch.json")
         if os.path.isfile(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -497,7 +539,7 @@ class ReviewTab(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         # ③ 低吸（ETF dip_buy 今日信号 + 观察池）
-        p = os.path.join(d, "_etf_live_picks.json")
+        p = os.path.join(d, "etf_live_picks.json")
         if os.path.isfile(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -519,13 +561,13 @@ class ReviewTab(QWidget):
         header = ["分类", "名称", "代码", "现价", "依据", "建议"]
         self._on_done({"ok": True, "title": "埋伏（ETF持仓 + 高息 + 低吸）",
                        "header": header, "rows": rows, "color_cols": [],
-                       "note": "来源：_etf_holdings.json / _dividend_watch.json / _etf_live_picks.json"
+                       "note": "来源：etf_holdings.json / dividend_watch.json / etf_live_picks.json"
                                "（均在本机 data/ 下，缺失则该类为空）"})
 
     def run_dividend(self):
-        """高息：直接读 PC 守护落盘的 data/picks/_dividend_watch.json（不跑引擎，秒出）。"""
+        """高息：直接读 PC 守护落盘的 data/picks/dividend_watch.json（不跑引擎，秒出）。"""
         self._set_busy(False, "dividend")
-        path = os.path.join(_data_dir(), "_dividend_watch.json")
+        path = os.path.join(_data_dir(), "dividend_watch.json")
         if not os.path.isfile(path):
             self.table.setRowCount(0)
             self.status.setText("状态: 没有高息结果（先跑 python smalltools/dividend/dividend_watch.py --daily）")
@@ -564,13 +606,167 @@ class ReviewTab(QWidget):
                     "pos60≤0.45 且距 52 周高≤-25% 属入场区。文件 " + path,
         })
 
+    def show_picks_postmortem(self):
+        """2026-12-19：选股复盘表格（data/postmortem/picks_*.json）——exe/apk 共用同一份事实源。"""
+        import glob as _glob
+        d = os.path.join(_data_dir(), "postmortem")
+        files = sorted(_glob.glob(os.path.join(d, "picks_*.json")), reverse=True)
+        if not files:
+            QMessageBox.information(self, "选股复盘", "还没有选股复盘数据（data/postmortem/picks_*.json）。")
+            return
+        try:
+            with open(files[0], "r", encoding="utf-8") as f:
+                doc = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "选股复盘", "读取失败: " + str(e))
+            return
+        tables = doc.get("tables") or {}
+        header = ["项", "值", "说明"]
+        rows, sep = [], {}
+        for tname, t in tables.items():
+            sep[len(rows)] = "━━ %s ━━" % (t.get("title") or tname)
+            cols = t.get("columns") or []
+            for r in (t.get("rows") or []):
+                rows.append([str(r[i]) if i < len(r) else "" for i in range(min(len(cols), 3))])
+        for fnd in (doc.get("findings") or []):
+            sep[len(rows)] = "━━ 发现 %s ━━" % fnd.get("id", "")
+            rows.append([fnd.get("topic", ""), fnd.get("severity", ""), fnd.get("detail", "")])
+        by = self.group_by.currentText() if hasattr(self, "group_by") else "按时间"
+        if by == "按股票":
+            # 按股票：三票画像表 + 跟踪决策 + 每只票相关发现
+            rows2, sep2 = [], {}
+            t = tables.get("three_picks_12_16") or {}
+            rows2.append(["", "", ""])
+            sep2[0] = "━━ %s ━━" % (t.get("title") or "按股票")
+            cols = t.get("columns") or []
+            for r in (t.get("rows") or []):
+                rows2.append([str(r[i]) if i < len(r) else "" for i in range(min(len(cols), 3))])
+            td = doc.get("tracking_decision") or {}
+            sep2[len(rows2)] = "━━ 跟踪决策 ━━"
+            rows2.append(["保留", "、".join(td.get("keep") or []), "继续跟踪"])
+            rows2.append(["剔除", "、".join(td.get("removed") or []), td.get("note", "")])
+            rows, sep = rows2, sep2
+        self._last_review_kind = "picks"
+        self._on_done({
+            "ok": True,
+            "title": "🔍 选股复盘(%s) " % by + str(doc.get("generated_at", "")),
+            "header": header, "rows": rows, "color_cols": [], "sep_rows": sep,
+            "note": "文件 " + files[0] + "（表格化 json，exe/apk 共用）",
+        })
+
+    def _on_group_by_changed(self):
+        """复盘分组维度切换：若当前正显示复盘，立即重绘。"""
+        if hasattr(self, "_last_review_kind"):
+            {"picks": self.show_picks_postmortem,
+             "t": self.show_t_postmortem}.get(self._last_review_kind, lambda: None)()
+
+    def show_t_postmortem(self):
+        """2026-12-20：做T复盘（APK 做T推荐/成交台账），按时间/按股票分组。"""
+        rec_f = os.path.join(_data_dir(), "apk_picks", "t_recs.jsonl")
+        trd_f = os.path.join(_data_dir(), "apk_picks", "t_trades.jsonl")
+        if not os.path.exists(rec_f):
+            QMessageBox.information(self, "做T复盘", "还没有做T台账（data/apk_picks/t_recs.jsonl）。")
+            return
+        recs = []
+        for fn in (rec_f, trd_f):
+            if not os.path.exists(fn):
+                continue
+            for ln in open(fn, encoding="utf-8"):
+                try:
+                    r = json.loads(ln)
+                except Exception:  # noqa: BLE001
+                    continue
+                r["_kind"] = "推荐" if fn == rec_f else "成交"
+                recs.append(r)
+        by = self.group_by.currentText() if hasattr(self, "group_by") else "按时间"
+        header = ["日期/代码", "名称/信号", "状态/结果", "说明"]
+        rows, sep = [], {}
+        if by == "按股票":
+            agg = {}
+            for r in recs:
+                code = r.get("stock_code") or ""
+                g = agg.setdefault(code, {"name": r.get("stock_name") or code,
+                                          "n": 0, "hit": 0, "exec": 0, "profit": 0.0})
+                g["n"] += 1
+                if "TARGET_HIT" in str(r.get("status") or ""):
+                    g["hit"] += 1
+                if r.get("_kind") == "成交" or "EXECUTED" in str(r.get("status") or ""):
+                    g["exec"] += 1
+                if r.get("profit") is not None:
+                    g["profit"] += float(r.get("profit") or 0)
+            rows.append(["", "", "", ""])
+            sep[0] = "━━ 按股票汇总（推荐n / 目标命中 / 成交 / 累计盈亏） ━━"
+            for code, g in sorted(agg.items(), key=lambda x: -x[1]["n"]):
+                rows.append([code, g["name"], "%d / %d / %d" % (g["n"], g["hit"], g["exec"]),
+                             "累计盈亏 %.2f" % g["profit"]])
+        else:
+            rows.append(["", "", "", ""])
+            sep[0] = "━━ 按时间（推荐/成交逐条，日期升序） ━━"
+            for r in sorted(recs, key=lambda x: str(x.get("trade_date") or "")):
+                status = r.get("status") or ("成交" if r.get("_kind") == "成交" else "")
+                rows.append([
+                    "%s %s" % (r.get("trade_date") or "", r.get("stock_code") or ""),
+                    "%s %s" % (r.get("stock_name") or "", r.get("signal_type") or r.get("trade_type") or ""),
+                    status,
+                    "建议%.2f 目标%.2f 置信%s" % (
+                        float(r.get("suggested_price") or r.get("price") or 0),
+                        float(r.get("target_price") or 0),
+                        (str(r.get("reason") or "").split("置信度")[1][:3] if "置信度" in str(r.get("reason") or "") else "—")),
+                ])
+        self._last_review_kind = "t"
+        self._on_done({
+            "ok": True, "title": "🔄 做T复盘(%s)" % by,
+            "header": header, "rows": rows, "color_cols": [], "sep_rows": sep,
+            "note": "推荐 %d 条 / 成交 %d 条；源 t_recs.jsonl + t_trades.jsonl" %
+                    (sum(1 for r in recs if r["_kind"] == "推荐"),
+                     sum(1 for r in recs if r["_kind"] == "成交")),
+        })
+
+    def show_volume_signal(self):
+        """2026-12-20：大盘量能四态 + 10点量偏置 + 板块W双底/放量突破。"""
+        p = os.path.join(_data_dir(), "stats", "volume_market_signal.json")
+        if not os.path.exists(p):
+            QMessageBox.information(self, "量能择时", "还没有量能信号（先跑 python smalltools/signals/volume_market_signal.py）。")
+            return
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "量能择时", "读取失败: " + str(e))
+            return
+        mkt, v10, td = d.get("market") or {}, d.get("volume_10am") or {}, d.get("t_direction") or {}
+        rows = [
+            ["大盘量能", mkt.get("state", "—"), "bias=%s 仓位建议=%s" % (mkt.get("bias"), mkt.get("suggested_position")),
+             "、".join(mkt.get("reasons") or [])],
+            ["10点量", v10.get("status", "—"), "ratio=%s bias=%s" % (v10.get("ratio"), v10.get("bias")),
+             v10.get("note", "")],
+            ["做T方向", td.get("action", "—"), td.get("reason", ""), td.get("note", "")],
+        ]
+        rows.insert(0, ["", "", "", ""])  # 占位行，被 sep[0] 的分隔带替换
+        sep = {0: "━━ 大盘量能 / 10点量 / 做T方向（偏置，缺口规则优先） ━━"}
+        rows.append(["", "", "", ""])     # 占位行，被下面的分隔带替换
+        sep[len(rows) - 1] = "━━ 板块 W双底 / 放量突破候选 ━━"
+        for s in (d.get("sector_candidates") or []):
+            w, b = s.get("w_bottom") or {}, s.get("breakout") or {}
+            rows.append([s.get("sector", ""),
+                         "W=%.2f" % w["score"] if w else "—",
+                         "突破=%.2f" % b["score"] if b else "—",
+                         "both" if s.get("both") else (w.get("target") or b.get("hh20") or "")])
+        self._last_review_kind = "vol"
+        self._on_done({
+            "ok": True, "title": "📊 量能择时 " + str(d.get("ts", "")),
+            "header": ["项/板块", "状态/W分", "偏置/突破分", "说明"],
+            "rows": rows, "color_cols": [], "sep_rows": sep,
+            "note": "参考文档：成交量预测大盘+W双底放量突破；板块成交量用资金流代理（限制见手册§217）",
+        })
+
     def show_apk_postmortem(self):
-        """2026-11-14：展示 APK 本机自动复盘（data/_postmortem/apk_local.json）。
+        """2026-11-14：展示 APK 本机自动复盘（data/postmortem/apk_local.json）。
 
         APK 每天收盘后跑 LocalPostmortem（选股/做T台账 → 前向收益 → 分桶/反事实/归因），
         上行 COS `postmortem_local.json`；PC `cloud_download.sync_apk_postmortem()` 落到这里。
         """
-        p = os.path.join(_data_dir(), "_postmortem", "apk_local.json")
+        p = os.path.join(_data_dir(), "postmortem", "apk_local.json")
         if not os.path.exists(p):
             QMessageBox.information(
                 self, "APK 本机复盘",
@@ -638,7 +834,7 @@ class ReviewTab(QWidget):
             "ok": True, "title": "🧠 多Agent复盘 " + str(d.get("tag", "")),
             "header": ["方案 / 假设 / 实验", "n / 旧值", "5日均值 / 新值", "胜率 / 置信度", "说明"],
             "rows": rows, "color_cols": [],
-            "note": "报告 " + str(d.get("report", "")) + " ｜ 账本 data/_postmortem/ledger.jsonl"
+            "note": "报告 " + str(d.get("report", "")) + " ｜ 账本 data/postmortem/ledger.jsonl"
                     + (" ｜ " + (out or "").strip().splitlines()[-1] if (out or "").strip() else ""),
         })
 

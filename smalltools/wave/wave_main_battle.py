@@ -35,12 +35,18 @@ def _prep(snaps):
 
 
 def shapes(snaps, scheme='A'):
+    """形态集合（2026-12-13 用户要求：删掉缠论 A 档，原 B/C 改名为 A/B）。
+
+    · **A（默认）** = fractal5：5 根底分型确认（允许滞后 0~2 根）—— 原 B 档，
+      2026-12-13 回测 126 笔 50.0%/+0.69%/PF1.46/兑现 75.4%，唯一正期望档
+    · **B** = zigzag 5%：原 C 档，样本少（1 笔），保留但默认不用
+    · 缠论三笔档**已删除**（61 笔 36.1%/-0.60% 负期望，见手册 §173）；
+      传旧别名 'C' 按 B 处理，防止旧配置静默走回旧映射。
+    """
     h, l, c = _prep(snaps)
-    if scheme == 'B':
-        return fractal5(h, l)
-    if scheme == 'C':
+    if scheme == 'B' or scheme == 'C':
         return zigzag(h, l, 5.0)
-    return chan3(h, l)
+    return fractal5(h, l)
 
 
 def down_days(snaps, i):
@@ -62,7 +68,7 @@ def dyn_threshold(snaps, tr, i):
 
 
 def is_buy(snaps, i=None, scheme='A', require_turn=True, down_mode='off', slope=False):
-    """主战场买：波谷形态 + BB/OBV谷拐上（+可选连跌/斜率约束）。"""
+    """主战场买：波谷形态 + BB/OBV谷拐上（+可选连跌/斜率约束）。scheme A=分形5（默认）/B=ZigZag。"""
     if not snaps:
         return False
     i = len(snaps) - 1 if i is None else i
@@ -108,19 +114,71 @@ def is_sell(snaps, i=None, scheme='A', require_turn=True):
     return True
 
 
-def mark(snaps, i=None):
-    """APK 精选卡片特殊标记。"""
+def chan3_hit(snaps, i=None, require_turn=True):
+    """缠论底分型（3 根、近 2 根内）+ BB/OBV 谷拐上 → **+2 加分项**（不是入选项）。
+
+    2026-12-14 用户口径：旧 A 档（缠论）负期望已删，但保留这个维度做同分排序加分；
+    命中只加 2 分、不新增名额，绝不改变「谁入选」。
+    """
+    if not snaps:
+        return False
     i = len(snaps) - 1 if i is None else i
-    b_c = is_buy(snaps, i, 'C', down_mode='dyn70', slope=True)
-    b_b = is_buy(snaps, i, 'B')
+    if i < 30 or i >= len(snaps):
+        return False
+    h, l, _ = _prep(snaps)
+    try:
+        tr, _pk = chan3(h, l)
+    except Exception:
+        return False
+    if not any(t in tr for t in range(max(0, i - 2), i + 1)):
+        return False
+    if not require_turn:
+        return True
+    buy_t, _sell_t = build_turn_maps(snaps)
+    return i in buy_t
+
+
+def limit_pullback_hit(snaps, i=None, pullback=5.0, window=5, ma_ref=10):
+    """**C 档（2026-12-14 新增）：涨停后震荡回踩低吸**。
+
+    用户思路：老龙头/趋势龙/补涨龙涨停后进入震荡，震荡期低位买入胜率与盈亏比更好。
+    判据（回测 limit_pullback_bt：回踩5%+持10日 = 均值+1.59%/PF3.11 vs 基线+0.54%/PF1.36）：
+      近 window 日（默认5）内出现过涨停 → 当日回踩 ≥pullback%（相对涨停日收盘）
+      且未破涨停日开盘（实体）且收盘 ≥MA10×0.98。
+    """
+    if not snaps:
+        return False
+    i = len(snaps) - 1 if i is None else i
+    if i < 30 or i >= len(snaps):
+        return False
+    c = [float(s.get("close") or 0) for s in snaps]
+    o = [float(s.get("open") or 0) for s in snaps]
+    for t in range(max(20, i - window), i):
+        if t < 1 or c[t - 1] <= 0 or c[t] <= 0:
+            continue
+        chg = (c[t] / c[t - 1] - 1.0) * 100.0
+        if abs(chg) > 21.0 or chg < 9.5:
+            continue
+        if c[i] > c[t] * (1 - pullback / 100.0):
+            continue
+        if o[t] > 0 and c[i] < o[t] * 0.98:
+            continue
+        ma = sum(c[max(0, i - ma_ref + 1): i + 1]) / max(1, len(c[max(0, i - ma_ref + 1): i + 1]))
+        if ma > 0 and c[i] >= ma * 0.98:
+            return True
+    return False
+
+
+def mark(snaps, i=None):
+    """APK 精选卡片特殊标记（2026-12-13：A=分形突破 / B=ZigZag陡拐，缠论档已删）。"""
+    i = len(snaps) - 1 if i is None else i
+    b_zig = is_buy(snaps, i, 'B', down_mode='dyn70', slope=True)
     b_a = is_buy(snaps, i, 'A')
     s_any = is_sell(snaps, i, 'A')
     if s_any:
         return {'flag': '🔻主战场卖', 'scheme': 'A', 'color': '#26C6DA'}
-    if b_c:
-        return {'flag': '⚡C·ZigZag陡拐', 'scheme': 'C', 'color': '#FF5252'}
-    if b_b:
-        return {'flag': '📈B·分形突破', 'scheme': 'B', 'color': '#FFB74D'}
+    if b_zig:
+        return {'flag': '⚡B·ZigZag陡拐', 'scheme': 'B', 'color': '#FF5252'}
     if b_a:
-        return {'flag': '▲A·缠论谷拐', 'scheme': 'A', 'color': '#4DD0E1'}
+        return {'flag': '📈A·分形突破', 'scheme': 'A', 'color': '#FFB74D'}
     return {'flag': '', 'scheme': '', 'color': '#90A4AE'}

@@ -2,7 +2,7 @@
 """exe 数据保鲜（2026-09-15）：打开 exe 自动把 K线缓存/公共库补到最新交易日。
 
 背景（用户 2026-09-15 反馈）：
-  exe 打包时把 data/kline_store.json、_records 等静态附进包
+  exe 打包时把 data/kline_store.json、records 等静态附进包
   （--add-data），运行期从不更新 → exe 里跑选股时 SAR/均线等指标
   基于打包日旧数据计算，与实时行情完全对不上（SAR 完全匹配不上）。
 
@@ -31,6 +31,7 @@
 默认改为 4，可用 AQ_REFRESH_WORKERS 覆盖（1~16）。后台线程不阻塞窗口，
 并发度降低只会让刷新慢一些，不改变数据口径与幂等性。
 """
+import gc
 import os
 import sys
 import threading
@@ -63,11 +64,16 @@ def _ensure_smalltools_path():
 
 
 def _default_workers():
-    """后台保鲜并发度：默认 4（10 线程实测空闲态 CPU ~400%）。"""
+    """后台保鲜并发度：2026-12-09 由 4 降到 2。
+
+    真机冒烟：exe 启动后台保鲜后 RSS 达 2.0GB（VMS 3.6GB）；并发 4 会同时
+    持有 4 份全历史 K 线片段。降为 2 牺牲少量刷新速度换峰值内存。
+    需要更快可用 AQ_REFRESH_WORKERS=4 覆盖。
+    """
     try:
-        n = int(os.environ.get("AQ_REFRESH_WORKERS", "4"))
+        n = int(os.environ.get("AQ_REFRESH_WORKERS", "1"))
     except (TypeError, ValueError):
-        n = 4
+        n = 2
     return max(1, min(n, 16))
 
 
@@ -114,6 +120,9 @@ def start_background(workers=None):
     def _worker():
         try:
             refresh_once(workers=workers)
+            # 刷新时会把全历史 kline_store 读进内存；结束立刻归还缓存，
+            # 避免 GUI 常驻后 RSS 一直挂在高位。
+            gc.collect()
         except Exception as e:  # 双保险：线程内异常不外泄
             _log("后台线程异常: %r" % e)
 

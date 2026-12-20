@@ -840,10 +840,12 @@ class CloudSyncWorker(QThread):
     finished_signal = pyqtSignal(object)
     error_signal = pyqtSignal(str)
 
-    def __init__(self, max_packages: int = 7, force_fit: bool = False, parent=None):
+    def __init__(self, max_packages: int = 7, force_fit: bool = False,
+                 dry_run: bool = False, parent=None):
         super().__init__(parent)
         self.max_packages = max_packages
         self.force_fit = force_fit
+        self.dry_run = dry_run
         self._cancel = False
 
     def cancel(self):
@@ -855,6 +857,7 @@ class CloudSyncWorker(QThread):
             summary = run_pipeline(
                 max_packages=self.max_packages,
                 force_fit=self.force_fit,
+                dry_run=self.dry_run,
                 capital=0,
                 progress_cb=self.progress_signal.emit,
                 cancel=lambda: self._cancel)
@@ -1288,17 +1291,15 @@ class MainWindow(QMainWindow):
         self.msg_consumer_tab = LazyTab(lambda: MsgConsumerTab(), "消息消费")
         right_panel.addTab(self.msg_consumer_tab, "消息消费")
         
-        # 持仓评估：2026-10-26 取消独立 Tab（APK 无此页，持仓相关已由「合并持仓」承载），
-        # 降级为「合并持仓 → 评估」子页，保留三维评分/健康度/卖出信号这些独有能力。
-        # 合并持仓页（2026-10-23 镜像 APK HoldingsMergedFragment：账户/做T/解套/账户管理 四合一，
-        # 复用既有 TradeWorkbenchTab(mode=tt/un) + 账户概览 + 账户管理）
+        # 合并持仓页（2026-12-17 镜像 APK HoldingsMergedFragment：账户/做T/解套/通知；
+        # 「账户管理」「买卖评估」不占 Tab，挂账户工具条弹对话框）
         try:
             from ui.gui.holdings_merged_tab import HoldingsMergedTab
             self.holdings_merged_tab = HoldingsMergedTab()
             try:
-                self.holdings_merged_tab.addTab(self._build_holding_tab(), "评估")
+                self.holdings_merged_tab.set_eval_factory(self._build_holding_tab)
             except Exception as _e2:  # noqa: BLE001
-                print(f"[gui] 持仓评估子页加载失败(不影响其它页): {_e2}")
+                print(f"[gui] 持仓评估入口注入失败(不影响其它页): {_e2}")
             right_panel.addTab(self.holdings_merged_tab, "合并持仓")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 合并持仓 tab 加载失败(不影响其它页): {_e}")
@@ -1319,31 +1320,41 @@ class MainWindow(QMainWindow):
             print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
 
         # 雷达（2026-11-05，镜像 APK 新页 AmbushFragment）：
-        # 顶部 TOP5（data/picks/_ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
+        # 顶部 TOP5（data/picks/ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
         try:
             from ui.gui.ambush_tab import AmbushTab
-            self.ambush_tab = AmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
+            # 2026-12-11：AmbushTab.__init__ 会同步 load_store()（395MB），改 LazyTab 后只在点开时付一次。
+            self.ambush_tab = LazyTab(
+                lambda: AmbushTab(root_getter=lambda: getattr(self, "right_panel", None)), "雷达")
             right_panel.addTab(self.ambush_tab, "雷达")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 雷达 tab 加载失败(不影响其它页): {_e}")
 
-        # 共振埋伏（2026-11-17，镜像 APK「雷达 → 共振埋伏」页）：
-        # 强共振表（当日≥3买共振无卖，可点列排序）+ 观察中区，数据源 data/picks/_resonance_ambush.json
+        # 2026-12-11 用户口径：补 exe「巡诊」页 —— 竞价龙头（D+1~D+5 + 历史台账）/
+        # 股池（备选池）埋伏（D+1~D+5 + 汇总 + 观察区，可重算全池）。
+        # 2026-12-12：这两个页的重量级 import 推迟到真正点开时，
+        # 避免冻结 exe 启动阶段把 Qt 插件/页面模块一起加载导致启动崩溃。
+        def _mk_auction_patrol():
+            from ui.gui.auction_tab import AuctionPatrolTab
+            return AuctionPatrolTab()
+        def _mk_ambush_patrol():
+            from ui.gui.ambush_patrol_tab import AmbushPatrolTab
+            return AmbushPatrolTab()
         try:
-            from ui.gui.resonance_ambush_tab import ResonanceAmbushTab
-            self.resonance_ambush_tab = ResonanceAmbushTab(root_getter=lambda: getattr(self, "right_panel", None))
-            right_panel.addTab(self.resonance_ambush_tab, "共振埋伏")
+            self.auction_patrol_tab = LazyTab(_mk_auction_patrol, "竞价龙头巡诊")
+            right_panel.addTab(self.auction_patrol_tab, "竞价龙头巡诊")
         except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 共振埋伏 tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 竞价龙头巡诊 tab 加载失败(不影响其它页): {_e}")
+        try:
+            self.ambush_patrol_tab = LazyTab(_mk_ambush_patrol, "股池埋伏巡诊")
+            right_panel.addTab(self.ambush_patrol_tab, "股池埋伏巡诊")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 股池埋伏巡诊 tab 加载失败(不影响其它页): {_e}")
 
-        # 共振交易控制台（2026-11-18，PC exe 专属：仓位/持仓 + 可改资金参数 + 候选优选 + 三模式）
-        # APK 不真实下单，本页只在 PC/exe 出现。
-        try:
-            from ui.gui.resonance_trade_tab import ResonanceTradeTab
-            self.resonance_trade_tab = LazyTab(lambda: ResonanceTradeTab(), "共振交易")
-            right_panel.addTab(self.resonance_trade_tab, "共振交易")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 共振交易 tab 加载失败(不影响其它页): {_e}")
+        # 2026-12-08 用户口径：exe 不再单列「共振埋伏」「共振交易」两页 ——
+        # APK 已于 2026-11-16 把共振埋伏并入「雷达 TOP10」（共振≥3 为必要条件 + 共振列），
+        # 从未有独立的「共振交易」页。exe 的 UI 必须与 APK 一致，故两页移除
+        # （模块已归档 data/_deleted_20261208/）。
 
         # 抄底标签页（2026-10-14 与 APK 同步：连跌榜/超跌/ETF低吸/埋伏 四源合并 + ETF持有标注）
         try:
@@ -1358,11 +1369,17 @@ class MainWindow(QMainWindow):
         self.etf_tab = LazyTab(lambda: EtfTab(), "ETF")
         right_panel.addTab(self.etf_tab, "ETF")
 
-        # 板块热度标签页（对应 APK「热门行情/龙头图谱」：东财板块实时榜+成分龙头，双击开K线）
+        # 2026-12-17 口径（对齐 APK commit 2fc552a8）：APK 股池把「行业/概念」
+        # 合并为一个「板块」入口（SectorBoardFragment 内部二级切行业/概念，
+        # 因东财 t:2/t:3 数据源不同不能删）。exe 同步：只挂 龙头 + 板块 两个 tab，
+        # 板块页用 MarketHotTab 自带的「行业/概念」下拉做内部切换，不再单列概念页。
+        # 保留 self.market_hot_tab 指向「龙头」，兼容旧代码引用。
         from ui.gui.market_hot_tab import MarketHotTab
-        self.market_hot_tab = LazyTab(lambda: MarketHotTab(), "板块热度")
-        right_panel.addTab(self.market_hot_tab, "板块热度")
-        _mark("自选/抄底/ETF/板块热度")
+        self.market_hot_tab = LazyTab(lambda: MarketHotTab(concept=False), "龙头")
+        right_panel.addTab(self.market_hot_tab, "龙头")
+        self.sector_board_tab = LazyTab(lambda: MarketHotTab(concept=False), "板块")
+        right_panel.addTab(self.sector_board_tab, "板块")
+        _mark("自选/抄底/ETF/龙头/板块")
 
         # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/news_authoritative.json）
         try:
@@ -1405,11 +1422,12 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] Pipeline 编辑器 tab 加载失败(不影响其它页): {_e}")
 
-        # 统计与信号（惰性构造）
+        # 统计与信号（惰性构造；2026-12-08 改为静态 import 类 —— 原 `__import__` 动态写法
+        # 在 PyInstaller 冻结包里不可见，打包后报 no module named 'ui.gui.stats_tab'）
         try:
             from ui.gui.apk_layout import LazyTab
-            self.stats_tab = LazyTab(lambda: __import__(
-                'ui.gui.stats_tab', fromlist=['StatsTab']).StatsTab(), "统计与信号")
+            from ui.gui.stats_tab import StatsTab as _StatsTab
+            self.stats_tab = LazyTab(lambda: _StatsTab(), "统计与信号")
             right_panel.addTab(self.stats_tab, "统计与信号")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 统计与信号 tab 加载失败(不影响其它页): {_e}")
@@ -1424,33 +1442,33 @@ class MainWindow(QMainWindow):
         from ui.gui.daemon_center_tab import DaemonCenterTab
         self.daemon_center_tab = LazyTab(lambda: DaemonCenterTab(), "守护")
         right_panel.addTab(self.daemon_center_tab, "守护")
-        # QMT 全景监控（惰性构造）
+        # QMT 全景监控（惰性构造；2026-12-08 同样改静态 import，修冻结包 no module named
+        # 'ui.gui.qmt_monitor_tab' —— 用户实测 exe 报错）
         try:
             from ui.gui.apk_layout import LazyTab
-            self.qmt_monitor_tab = LazyTab(lambda: __import__(
-                'ui.gui.qmt_monitor_tab', fromlist=['QmtMonitorTab']).QmtMonitorTab(), "QMT监控")
+            from ui.gui.qmt_monitor_tab import QmtMonitorTab as _QmtMonitorTab
+            self.qmt_monitor_tab = LazyTab(lambda: _QmtMonitorTab(), "QMT监控")
             right_panel.addTab(self.qmt_monitor_tab, "QMT监控")
         except Exception as _e:
             print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
 
-        # 运维命令（2026-12-01 用户口径：命令全部集成到 UI）：
-        # K 线维护 / 云同步 / 事件与新闻，只拼命令起子进程，逻辑仍在 smalltools
+        # 交易与运维（2026-12-09）：把原「自动交易」+「运维命令」并成一个场景化页面。
+        # 按「什么时候用 → 点哪里 → 执行什么命令 → 结果怎么读」组织；
+        # 原两页的完整能力收进新页底部「高级区」，能力不丢但首屏不再堆命令。
         try:
-            from ui.gui.ops_tab import OpsTab
-            self.ops_tab = LazyTab(lambda: OpsTab(), "运维命令")
-            right_panel.addTab(self.ops_tab, "运维命令")
+            from ui.gui.trade_ops_tab import TradeOpsTab
+            self.trade_ops_tab = LazyTab(lambda: TradeOpsTab(), "交易与运维")
+            right_panel.addTab(self.trade_ops_tab, "交易与运维")
         except Exception as _e:
-            print(f"[gui] 运维命令 tab 加载失败(不影响其它页): {_e}")
-        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控/运维命令")
+            print(f"[gui] 交易与运维 tab 加载失败(不影响其它页): {_e}")
+        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控/交易与运维")
         
-        # 选股建仓标签页（合并原「多周期选股」+「建仓计划」：
-        # ①多周期选股 → ②基于选股结果按资金规则生成整手订单）
-        right_panel.addTab(self._build_selection_position_tab(), "选股建仓")
-
+        # 2026-12-18 用户口径：取消「四周期刷新 / 选股建仓」两页区分 → 只保留单页选股（RefreshTab：
+        # 刷新/停止/清空日志 + 选股结果保留 + 巡诊记录）。原选股建仓页不再上屏（方法保留，不挂 Tab）。
         # 回测与拟合标签页（合并原「四周期回测」+「回溯拟合」：
         # 子页1 参数评估=固定参数逐日回放（含昨日验证）；子页2 滚动拟合=样本外滚动调参）
         right_panel.addTab(self._build_bt_wf_tab(), "回测与拟合")
-        _mark("选股建仓+回测与拟合")
+        _mark("回测与拟合")
 
         # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/workbench/workbench.py 四策略）
         from ui.gui.workbench_tab import WorkbenchBacktestTab
@@ -1485,39 +1503,33 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 高息 tab 加载失败(不影响其它页): {_e}")
 
-        # 强势票启动（2026-12-02，镜像 APK 埋伏面板的「强势」列）
-        # 算法 = smalltools/bt/pattern/strong_pattern.py（与 LimitLeaderRank.kt 同权重同阈值）
+        # 2026-12-08 用户口径：APK 没有独立「强势」页 —— 强势是**埋伏结果页的一个列**
+        # （WboShort.kt 趋势标签：c>MA20>MA60 且 20 日涨幅≥3%）。exe 已把该列并入「雷达」表，
+        # 独立页删除（模块 strong_tab.py 同时删除，git 历史可恢复）。
+        # 行情（2026-12-17 镜像 APK MarketOverviewFragment：A股状态 / 沪深成交额 / 全球指数 / 要闻）
         try:
-            from ui.gui.strong_tab import StrongTab
-            self.strong_tab = LazyTab(lambda: StrongTab(), "强势")
-            right_panel.addTab(self.strong_tab, "强势")
+            from ui.gui.market_overview_tab import MarketOverviewTab
+            self.market_overview_tab = LazyTab(lambda: MarketOverviewTab(), "市场行情")
+            right_panel.addTab(self.market_overview_tab, "市场行情")
         except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 强势 tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 行情 tab 加载失败(不影响其它页): {_e}")
+        # 指标（K线趋势 / 六信号打分）：2026-12-17 起并入「股池 → 扫描」（StockTab 子页），
+        # 不再单列一级 Tab（APK 同款）。
 
-        # 指标（K线趋势 / 六信号打分，镜像 APK TechIndicatorQuantFragment）
-        try:
-            from ui.gui.indicator_tab import IndicatorTab
-            self.indicator_tab = LazyTab(lambda: IndicatorTab(), "指标")
-            right_panel.addTab(self.indicator_tab, "指标")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 指标(K线趋势) tab 加载失败(不影响其它页): {_e}")
-
-        # 自动交易 Tab（PC 自动化买卖 · 模拟盘骨架；灵魂=core.algorithms.auto_trader + _vpaper）
-        # 2026-10-26：由「我的 → 工具与设置」提升为一级 Tab，位置紧随「量化选股」（见 apk_layout.TREE）
-        try:
-            from ui.gui.auto_trade_tab import AutoTradeTab
-            self.auto_trade_tab = LazyTab(lambda: AutoTradeTab(), "自动交易")
-            right_panel.addTab(self.auto_trade_tab, "自动交易")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 自动交易 tab 加载失败(不影响其它页): {_e}")
+        # 自动交易原为一级 Tab；2026-12-09 已并入「交易与运维」高级区，
+        # 模块 AutoTradeTab 仍保留并在高级区懒加载，不再单独挂载。
 
         # 实盘监控（2026-10-27）：vnpy MainEngine 执行层监控——持仓/委托/成交/撤单。
         # 与「自动交易」互补：自动交易页管策略与模拟盘，本页管真实柜台执行结果。
-        # 未装 vnpy 或未配 data/_vnpy_cfg.json 时静默降级，不影响其它页。
+        # 2026-12-08 用户实测「本机没安装 vnpy」：冻结 exe 未内置 vnpy（vnpy_ctp 打不进 PyInstaller），
+        # 打包版直接不挂这一页（A 股实盘走「QMT 持仓/委托/成交」）；源码运行且装了 vnpy 时才出现。
         try:
-            from ui.gui.live_tab import LiveTab
-            self.live_tab = LazyTab(lambda: LiveTab(), "实盘监控")
-            right_panel.addTab(self.live_tab, "实盘监控")
+            from ui.gui.live_tab import LiveTab, vnpy_available
+            if getattr(sys, "frozen", False) and not vnpy_available():
+                print("[gui] 实盘监控 tab 跳过：冻结包未内置 vnpy（A股实盘用「QMT监控」）")
+            else:
+                self.live_tab = LazyTab(lambda: LiveTab(), "实盘监控")
+                right_panel.addTab(self.live_tab, "实盘监控")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 实盘监控 tab 加载失败(不影响其它页): {_e}")
 
@@ -1529,6 +1541,17 @@ class MainWindow(QMainWindow):
             right_panel.addTab(self.settings_tab, "设置")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 设置 tab 加载失败(不影响其它页): {_e}")
+
+        # 2026-12-17 用户口径：删除独立「APK构建」页（编译安装已并入命令表一条命令）。
+
+        # 命令表页（2026-12-17 上移为一级「命令表」，不再包在「🧰 工具」分组下）。
+        #   组件宿主无关（只认命令表格式），命令清单来自内置 + 仓库/外部 JSON。
+        try:
+            from ui.gui.tools_tab import ToolsTab
+            self.tools_tab = LazyTab(lambda: ToolsTab(), "工具命令表")
+            right_panel.addTab(self.tools_tab, "工具命令表")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 工具命令表 tab 加载失败(不影响其它页): {_e}")
 
         # ══ 2026-10-26：按 APK 的 5 一级导航（对话/远程/股票/量化选股/我的）重排标签页 ══
         # 只重排容器，不改页面实现；找不到归属的页面收进「我的 → 未归类」，不丢功能。
@@ -1550,7 +1573,10 @@ class MainWindow(QMainWindow):
             + " | 分段: " + ", ".join("%s=%.2fs" % (k, v) for k, v in _marks))
         self.statusBar().showMessage("就绪 | AutoQuant v1.0.0")
         self.sync_btn = QPushButton("云端同步")
-        self.sync_btn.setToolTip("检查 COS 新数据 → 自动拟合 → 参数回流手机端")
+        self.sync_btn.setToolTip(
+            "检查 COS 新数据 → 自动拟合 → 参数回流手机端\n"
+            "2026-12-12 起：拟合闭环改为**手动触发**（在「自动交易 → 交易与运维」面板\n"
+            "点「☁ 下载 7 包 → 拟合 → 上传参数」）。这里保留快速入口，等价于手动点击。")
         self.sync_btn.clicked.connect(self._sync_now)
         self.statusBar().addPermanentWidget(self.sync_btn)
 
@@ -1562,16 +1588,32 @@ class MainWindow(QMainWindow):
             lambda on: getattr(self, "left_panel", None) and self.left_panel.setVisible(on))
         self.statusBar().addPermanentWidget(self.panel_btn)
         self.cloud_thread = None
-        # 启动后延迟数秒再开始后台云端检查，避免占用首屏加载
-        QTimer.singleShot(2000, self._start_cloud_sync)
-    
+        # 2026-12-12：启动**不再自动**跑「下载→拟合→上传」闭环。
+        # 原因：拟合要构建信号缓存（加载 400MB 行情库），实测峰值 4~6GB 虚拟内存，
+        # 启动 2s 后即抢占 CPU，2026-12-11 上午两次触发系统「低虚拟内存」告警
+        # （python 6.2GB / AutoQuant-GUI 4.3GB）。用户口径：**放到「自动交易」面板，
+        # 经手动点击之后再执行**（见 ui/gui/trade_ops_tab.py 的「☁ 下载 7 包 → 拟合 →
+        # 上传参数」按钮）。启动这里只做**只读检查**（发现新包只提示，不下载不拟合）。
+        QTimer.singleShot(2000, self._cloud_sync_startup_check)
+
     # ── 云端自动闭环 ──────────────────────────────────────────────────────
-    def _start_cloud_sync(self):
+    def _cloud_sync_startup_check(self):
+        """启动只检查（不下载、不拟合）：有新包也只提示，等用户手动点按钮再跑。
+
+        ⚠ 2026-12-12：原实现在这里会因 `AQ_CLOUD_AUTO=1` 或
+        `cloud_config.auto_on_launch=true` 直接执行完整闭环 —— 与用户「手动点击才执行」
+        的口径冲突，且拟合的内存峰值会把 GUI 拖垮。现已**移除自动执行分支**：
+        无论环境变量/配置怎么写，启动都只做只读检查。
+        """
+        self._start_cloud_sync(dry=True)
+
+    def _start_cloud_sync(self, dry=False):
         if self.cloud_thread is not None and self.cloud_thread.isRunning():
             return
-        self.statusBar().showMessage("云端同步：检查新数据…")
+        self.statusBar().showMessage(
+            "云端同步：检查新数据…" if dry else "云端同步：下载新数据 → 拟合 → 上传…")
         self.sync_btn.setEnabled(False)
-        self.cloud_thread = CloudSyncWorker(max_packages=7, parent=self)
+        self.cloud_thread = CloudSyncWorker(max_packages=7, dry_run=dry, parent=self)
         self.cloud_thread.progress_signal.connect(self._on_cloud_progress)
         self.cloud_thread.finished_signal.connect(self._on_cloud_finished)
         self.cloud_thread.error_signal.connect(self._on_cloud_error)
@@ -1600,6 +1642,19 @@ class MainWindow(QMainWindow):
     def _on_cloud_finished(self, summary: dict):
         self.sync_btn.setEnabled(True)
         msgs = summary.get("messages") or []
+        # 2026-12-12：启动只做 dry 检查（不下载/不拟合）→ 明确告知用户有待处理的新包，
+        # 否则状态栏只显示「无新数据」会让人以为云端已同步完。
+        if summary.get("dry_run"):
+            n = len(summary.get("new_packages") or [])
+            if n:
+                self.statusBar().showMessage(
+                    "云端同步：发现 %d 个新数据包（启动只做检查，未下载）→ 点「☁ 云端同步」执行" % n)
+                self.sync_btn.setToolTip(
+                    "云端有 %d 个新数据包待处理：\n%s\n\n点「☁ 云端同步」开始下载→拟合→上传。"
+                    % (n, "\n".join(summary.get("new_packages")[:10])))
+            else:
+                self.statusBar().showMessage("云端同步：检查完成，无新数据包")
+            return
         if summary.get("skipped") == "not_configured":
             self.statusBar().showMessage(
                 "云端同步：未配置密钥（在 exe 同级放 cloud_config.json，或设置 COS_* 环境变量）")
@@ -1745,9 +1800,9 @@ class MainWindow(QMainWindow):
         self.sel_tables = {}
         for p in self.sel_periods:
             table = QTableWidget()
-            table.setColumnCount(7)
+            table.setColumnCount(8)
             table.setHorizontalHeaderLabels(
-                ["代码", "名称", "强度", "20日动量", "通过项", "通过检查", "备注"])
+                ["代码", "名称", "周期", "强度", "20日动量", "通过项", "通过检查", "备注"])
             table.horizontalHeader().setStretchLastSection(True)
             self.sel_tables[p] = table
             self.sel_tabs.addTab(table, PERIOD_NAMES.get(p, p))
@@ -1902,11 +1957,13 @@ class MainWindow(QMainWindow):
                 p20 = f"{r.pre20:+.1%}" if r.pre20 == r.pre20 else "—"
                 table.setItem(row, 0, QTableWidgetItem(code))
                 table.setItem(row, 1, QTableWidgetItem(r.name))
-                table.setItem(row, 2, QTableWidgetItem(f"{r.strength:.0f}"))
-                table.setItem(row, 3, QTableWidgetItem(p20))
-                table.setItem(row, 4, QTableWidgetItem(f"{r.pass_count}/{r.total_checks}"))
-                table.setItem(row, 5, QTableWidgetItem(",".join(r.passed_checks)))
-                table.setItem(row, 6, QTableWidgetItem(
+                # 2026-12-12：补「周期」列（原来只有 Tab 标题带周期，导出/截图后看不出每只票属于哪个周期）
+                table.setItem(row, 2, QTableWidgetItem(PERIOD_NAMES.get(p, p)))
+                table.setItem(row, 3, QTableWidgetItem(f"{r.strength:.0f}"))
+                table.setItem(row, 4, QTableWidgetItem(p20))
+                table.setItem(row, 5, QTableWidgetItem(f"{r.pass_count}/{r.total_checks}"))
+                table.setItem(row, 6, QTableWidgetItem(",".join(r.passed_checks)))
+                table.setItem(row, 7, QTableWidgetItem(
                     "[试探仓] " + r.advice if r.is_probe else r.advice))
         self.sel_status_label.setText(" | ".join(headers) if headers else "无结果")
         self._sel_reports = reports
@@ -2035,7 +2092,7 @@ class MainWindow(QMainWindow):
             self.bt4_pool_combo.addItem(v, k)        # userData = source key
         self.bt4_pool_combo.setToolTip("股票池来源（2026-09-16 新增）\n"
                                        "• 旧池：ETF 重仓+机构池，~291 只主板龙头\n"
-                                       "• 新池：_cybc_pool.json 双创核心，~433 只\n"
+                                       "• 新池：cybc_pool.json 双创核心，~433 只\n"
                                        "• 并集：去重合并")
         controls.addWidget(self.bt4_pool_combo)
         self.bt4_run_btn = QPushButton("▶ 开始回测")
@@ -2775,6 +2832,20 @@ class MainWindow(QMainWindow):
         self.pos_commit_btn.setEnabled(False)
 
 
+    def _prewarm_common_tabs(self):
+        """启动后空闲预热常用惰性页（2026-12-18 性能巡检：首切 40~230ms，二次 0~2ms）。
+        只实体化控件，不改变当前选中页；失败静默（预热失败不影响功能，仍按需懒加载）。"""
+        for name in ("refresh_tab", "watchlist_tab", "dividend_tab", "dip_tab",
+                     "etf_tab", "stock_tab", "market_hot_tab", "sector_board_tab",
+                     "stats_tab", "trade_ops_tab", "tools_tab", "qmt_monitor_tab"):
+            w = getattr(self, name, None)
+            if w is not None and hasattr(w, "_ensure_real"):
+                try:
+                    w._ensure_real()
+                except Exception as e:  # noqa: BLE001
+                    print("[prewarm] %s 跳过: %s" % (name, str(e)[:100]))
+
+
 def _ensure_defender_exclusion():
     """冻结态 exe 启动时的 Defender 排除（2026-11-20 终版：零子进程、零黑窗、零 UAC）。
 
@@ -2814,10 +2885,49 @@ def _ensure_defender_exclusion():
         pass
 
 
+def _boot_mark(msg):
+    """冻结 exe 启动打点：直接追加文件，不依赖 sys.stdout 与 Qt 是否可用。"""
+    try:
+        import time as _t
+        base = os.path.dirname(os.path.abspath(
+            sys.executable if getattr(sys, 'frozen', False) else __file__))
+        d = os.path.join(base, 'output')
+        try:
+            os.makedirs(d)
+        except OSError:
+            pass
+        with open(os.path.join(d, 'gui_stderr.log'), 'a', encoding='utf-8') as f:
+            f.write('[app %s] %s\n' % (_t.strftime('%H:%M:%S'), msg))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _ensure_qt_plugin_path():
+    """冻结 exe：显式指定 PyQt5 平台插件目录。
+
+    Qt 找不到 qwindows.dll 时会直接 abort（Qt5Core 0xc0000409，无 Python 栈）。
+    """
+    if not getattr(sys, 'frozen', False):
+        return ''
+    base = os.path.dirname(os.path.abspath(sys.executable))
+    pp = os.path.join(base, '_internal', 'PyQt5', 'Qt5', 'plugins')
+    if os.path.isdir(pp):
+        # 只钉平台插件目录。**不**设 QT_PLUGIN_PATH：那会让 Qt 顺带扫描
+        # styles/imageformats 等全部插件，打包版实测首帧渲染即 0xc0000409。
+        os.environ.setdefault('QT_QPA_PLATFORM_PLUGIN_PATH',
+                              os.path.join(pp, 'platforms'))
+        return pp
+    return ''
+
+
 def main():
+    _boot_mark('main() enter; plugin_path=%s' % (_ensure_qt_plugin_path() or '(none)'))
     app = QApplication(sys.argv)
+    _boot_mark('QApplication ok, platform=%s' % app.platformName())
     app.setStyle('Fusion')
+    _boot_mark('setStyle ok')
     _ensure_defender_exclusion()
+    _boot_mark('defender-exclusion ok')
     
     # 设置深色主题（对齐 APK QuantUiKit.DARK：navy#0E1116 / 橙#E65100 选中）
     palette = QPalette()
@@ -2845,7 +2955,9 @@ def main():
         pass
 
     window = MainWindow()
+    _boot_mark('MainWindow ok')
     window.show()
+    _boot_mark('show ok')
 
     # 关闭 PyInstaller 启动画面(仅 --splash 打包的 exe 存在该模块)
     # 前置检查环境变量，避免无 splash 的 exe import 时打印 KeyError 噪音
@@ -2858,17 +2970,23 @@ def main():
 
     # 启动局域网数据服务(供 APK 客户端直连: 候选/轮动/实时推送)
     # 2026-11-07：延迟到事件循环启动后再起，避免阻塞首屏绘制与 splash 关闭。
+    QTimer.singleShot(2500, window._prewarm_common_tabs)
     QTimer.singleShot(800, lambda: _start_data_service(window))
+    QTimer.singleShot(3000, lambda: _boot_mark('alive 3s'))
+    QTimer.singleShot(10000, lambda: _boot_mark('alive 10s'))
 
     sys.exit(app.exec_())
 
 
 def _start_data_service(window):
     """后台启动局域网数据服务（不阻塞首屏）。"""
+    _boot_mark('data_service: enter')
     try:
         from ui.data_service import DataService  # noqa: PLC0415
+        _boot_mark('data_service: imported')
         ds = DataService(host='0.0.0.0', port=8888)
         ds.start()
+        _boot_mark('data_service: started')
         try:
             import socket  # noqa: PLC0415
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -2880,6 +2998,7 @@ def _start_data_service(window):
         window.setWindowTitle(window.windowTitle() + f'  |  APK直连: http://{lan_ip}:8888')
         window.statusBar().showMessage(f'实时服务已启动: http://{lan_ip}:8888  (APK 候选/轮动/推送)')
     except Exception as e:
+        _boot_mark('data_service: FAILED %s: %s' % (type(e).__name__, e))
         print('[DataService] 启动失败:', e)
 
 

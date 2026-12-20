@@ -62,6 +62,17 @@ object DownloadResultView {
             dialog(ctx, label, body)
             return
         }
+        // 2026-12-10 用户口径：选股/做T/竞价只发文字，不再画图/出表。
+        if (label.contains("选股结果") || label.contains("做T")) {
+            renderPickText(ctx, root, body)
+            dialog(ctx, label, body)
+            return
+        }
+        if (label.contains("竞价")) {
+            renderAuctionText(ctx, root, body)
+            dialog(ctx, label, body)
+            return
+        }
         // 2026-10-31 用户口径：下载完直接出图；先图后表，图看形状、表看精确值。
         if (!renderSections(ctx, root, body, "每个数值列一张图、各用各的刻度；单图可左右/上下滑动，表格单独横滑")) {
             body.addView(info(ctx, "文件结构（无可展示数组）：" +
@@ -157,35 +168,12 @@ object DownloadResultView {
             val t = QuantUiKit.table(ctx, p, sec.first, w, body)
             for (r in sec.second) t.addView(QuantUiKit.row(ctx, p, r, w))
         }
-        // ② 图表放折叠区，默认收起；最多 3 张，避免展开后又是一长屏
-        val charts = try {
-            JsonChartView.build(ctx, root)
-        } catch (e: Exception) {
-            Log.w("DownloadResultView", "图表构建失败: ${e.message}")
-            emptyList()
-        }
-        if (charts.isNotEmpty()) {
-            val shown = charts.take(3)
-            val holder = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                visibility = View.GONE
-            }
-            shown.forEach { holder.addView(it) }
-            val toggle = TextView(ctx).apply {
-                text = "图表（${shown.size} 张，点开查看）"
-                textSize = 11f
-                setTextColor(Color.parseColor("#1565C0"))
-                setPadding(0, dp(ctx, 10), 0, dp(ctx, 4))
-                setOnClickListener {
-                    val open = holder.visibility != View.VISIBLE
-                    holder.visibility = if (open) View.VISIBLE else View.GONE
-                    text = if (open) "图表（${shown.size} 张，点收起）"
-                    else "图表（${shown.size} 张，点开查看）"
-                }
-            }
-            body.addView(toggle)
-            body.addView(holder)
-        }
+        // ② 图表区：**已按用户口径移除**（2026-12-16）。
+        // 原来这里渲染「图表（3 张，点开查看）」折叠块，但：
+        //   · 图表本身点开后看不了（折叠区里的图渲染异常/不完整）；
+        //   · 当前内容**已经可以保存长图为图片**（走长图保存），折叠图表是冗余入口；
+        //   · 用户此前明确要求去掉这个图表入口。
+        // 表格 + 注释保留（表格才是信息本体）。
         body.addView(QuantUiKit.note(ctx, p, note, textSize = 10f, colorHex = p.tip))
         return true
     }
@@ -413,7 +401,7 @@ object DownloadResultView {
     /**
      * 2026-11-10 用户需求⑦：原来只认 `items` 对象 + 5 个固定数组键
      *（rows/cards/picks/list/funds），其它下载文件的数据整段被丢掉：
-     *   雷达 `_ambush_top5.json` 的 `items` 是数组 → 10 只票全不显示；
+     *   雷达 `ambush_top5.json` 的 `items` 是数组 → 10 只票全不显示；
      *   板块位置 `ambush_boards/avoid_boards`、资金流 `top/bottom/ambush/avoid`、
      *   `sectors`/`codes` 这类 map-of-object → 弹窗只剩 3 行时间戳。
      * 现在通用化：① items 对象/数组 ② 顶层任意数组 ③ 顶层 map-of-object ④ 文件信息摘要。
@@ -541,6 +529,123 @@ object DownloadResultView {
     }
 
     // ── UI ──
+
+    /** 选股结果/做T消息：只读 items.picks + items.tplan，纯文字，可点名称/代码进详情。 */
+    private fun renderPickText(ctx: Context, root: JSONObject, body: LinearLayout) {
+        val items = root.optJSONObject("items")
+        body.addView(TextView(ctx).apply {
+            text = "📋 选股结果 · asof=${root.optString("asof").ifBlank { "?" }}"
+            textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#0D47A1")); setPadding(0, 0, 0, dp(ctx, 4))
+        })
+        val picks = items?.optJSONObject("picks")
+        val hdr = picks?.optJSONArray("header")
+        val rows = picks?.optJSONArray("rows")
+        fun idx(vararg names: String): Int {
+            if (hdr == null) return -1
+            for (n in names) for (i in 0 until hdr.length()) if (hdr.optString(i) == n) return i
+            return -1
+        }
+        val iName = idx("名称"); val iCode = idx("代码", "股票代码")
+        val iPeriod = idx("周期"); val iPrice = idx("入选价", "低吸区", "现价")
+        val iSrc = idx("来源", "信号")
+        if (rows == null || rows.length() == 0) {
+            body.addView(info(ctx, "今日尚未选股（不展示隔夜复用数据）"))
+        } else {
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONArray(i) ?: continue
+                val name = if (iName >= 0) r.optString(iName) else ""
+                val code = if (iCode >= 0) r.optString(iCode) else ""
+                val line = buildString {
+                    append(if (name.isBlank()) code else "$name  $code")
+                    if (iPeriod >= 0) append(" · ").append(r.optString(iPeriod))
+                    if (iPrice >= 0) append(" · 入选价 ").append(r.optString(iPrice))
+                    if (iSrc >= 0) append(" · ").append(r.optString(iSrc))
+                }
+                body.addView(clickRow(ctx, line, code, name))
+            }
+        }
+        val tplan = items?.optJSONObject("tplan")
+        val th = tplan?.optJSONArray("header"); val tr = tplan?.optJSONArray("rows")
+        body.addView(TextView(ctx).apply {
+            text = "⏱ 做T消息"
+            textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#00695C")); setPadding(0, dp(ctx, 8), 0, dp(ctx, 4))
+        })
+        if (th == null || tr == null || tr.length() == 0) {
+            body.addView(info(ctx, "今日暂无做T计划"))
+        } else {
+            fun ti(n: String): Int = (0 until th.length()).firstOrNull { th.optString(it) == n } ?: -1
+            val nI = ti("名称"); val cI = ti("代码"); val loI = ti("低吸"); val hiI = ti("高抛")
+            for (i in 0 until tr.length()) {
+                val r = tr.optJSONArray(i) ?: continue
+                val name = if (nI >= 0) r.optString(nI) else ""
+                val code = if (cI >= 0) r.optString(cI) else ""
+                val line = buildString {
+                    append(if (name.isBlank()) code else "$name  $code")
+                    if (loI >= 0) append(" · 低吸 ").append(r.optString(loI))
+                    if (hiI >= 0) append(" · 高抛 ").append(r.optString(hiI))
+                }
+                body.addView(clickRow(ctx, line, code, name))
+            }
+        }
+    }
+
+    /** 竞价龙头：纯文字，名称/代码可点进详情。 */
+    private fun renderAuctionText(ctx: Context, root: JSONObject, body: LinearLayout) {
+        body.addView(TextView(ctx).apply {
+            text = "🎯 竞价龙头 · asof=${root.optString("asof").ifBlank { "?" }}"
+            textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#0D47A1")); setPadding(0, 0, 0, dp(ctx, 4))
+        })
+        val arr = root.optJSONArray("leaders") ?: root.optJSONArray("list")
+        if (arr == null || arr.length() == 0) {
+            body.addView(info(ctx, "无竞价龙头数据")); return
+        }
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val code = o.optString("code").ifBlank { o.optString("secid") }
+            val name = o.optString("name").ifBlank { code.takeLast(6) }
+            val gap = o.opt("gap_pct")
+            val fwd = o.optJSONObject("fwd")
+            val line = buildString {
+                append(name).append("  ").append(code)
+                if (gap != null) append(" · 竞价 ").append(gap)
+                if (fwd != null) {
+                    val maxHi = fwd.opt("max_hi%")
+                    if (maxHi != null) append(" · D+5最高 ").append(maxHi).append("%")
+                    for (d in 1..5) {
+                        val day = fwd.optJSONObject("d$d") ?: break
+                        val hi = day.opt("hi%") ?: continue
+                        append("\n    D+").append(d).append(" 高 ").append(hi).append("%")
+                        val lo = day.opt("lo%")
+                        if (lo != null) append(" / 低 ").append(lo).append("%")
+                    }
+                }
+            }
+            body.addView(clickRow(ctx, line, code, name))
+        }
+        body.addView(info(ctx, "点股票名称/代码可直接进详情页；仅文字，不再发表格或图。"))
+    }
+
+    private fun clickRow(ctx: Context, text: String, code: String, name: String): TextView =
+        TextView(ctx).apply {
+            this.text = text
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#1565C0"))
+            setPadding(0, dp(ctx, 3), 0, dp(ctx, 3))
+            isClickable = true
+            setOnClickListener {
+                var c: android.content.Context? = ctx
+                while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                val act = c as? androidx.fragment.app.FragmentActivity
+                if (act != null) {
+                    com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromActivity(act, code, name)
+                } else {
+                    android.widget.Toast.makeText(ctx, "请在 App 内打开详情", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
     private fun dialog(ctx: Context, label: String, body: LinearLayout) {
         // 2026-11-08 用户口径：原来外层再套 HorizontalScrollView，宽表会把整个弹窗撑宽，

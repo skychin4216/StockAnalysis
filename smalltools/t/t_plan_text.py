@@ -32,8 +32,8 @@ sys.path.insert(0, TOOLS)
 
 ROOT = os.path.dirname(HERE)
 PLAN_DIR = os.path.join(ROOT, "data", "t_plans")
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
-CLOUD_DIR = os.path.join(HERE, "_records", "cloud")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
+CLOUD_DIR = os.path.join(HERE, "records", "cloud")
 
 
 def _load(p):
@@ -178,7 +178,14 @@ def _live_map(plans):
                     sn = ((store.get(code) or {}).get("snaps")
                           or (store.get(code[-6:]) or {}).get("snaps") or [])
                     # 2026-11-14 §64：按所属板块选基准指数（与 T-1 计划同口径）
-                    lv["adv"] = TP.advice(sn, price=px, label=label, bench=bench, code=code)
+                    # 2026-12-19：逐票 做T/解套 模式 → 动态分仓滚动仓位
+                    try:
+                        _hm = TR.holding_mode(code)
+                        _hc = TR.holding_cost(code)
+                    except Exception:
+                        _hm, _hc = "tt", 0.0
+                    lv["adv"] = TP.advice(sn, price=px, label=label, bench=bench, code=code,
+                                          mode=_hm, cost=_hc)
                 except Exception:
                     pass
             out[code] = lv

@@ -17,7 +17,7 @@
     python smalltools/screen/auction.py --probe 600188,002142      # 原始字段全量 dump（9:15-9:25 跑，验 L1 有无虚拟开盘价）
     python smalltools/screen/auction.py --live                     # 实时 gap + 竞价量比（默认持仓；--codes 指定）
     python smalltools/screen/auction.py --bt                       # 全池 gap 分桶前向收益（可回测的那一半）
-    python smalltools/screen/auction.py --record                   # 落当日竞价台账 data/_auction/YYYYMMDD.jsonl
+    python smalltools/screen/auction.py --record                   # 落当日竞价台账 data/auction/YYYYMMDD.jsonl
 """
 import argparse
 import json
@@ -36,9 +36,9 @@ if HERE not in sys.path:
 from market.rt_quote import _norm, rt_quote  # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
-LEDGER_DIR = os.path.join(DATA, "_auction")
-GAP_BT_JSON = os.path.join(DATA, "stats", "_auction_gap_bt.json")
-HOLDINGS = os.path.join(DATA, "_holdings.json")
+LEDGER_DIR = os.path.join(DATA, "auction")
+GAP_BT_JSON = os.path.join(DATA, "stats", "auction_gap_bt_legacy.json")
+HOLDINGS = os.path.join(DATA, "holdings.json")
 
 MINUTE_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=%s"
 UA = {"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"}
@@ -337,12 +337,12 @@ def render(rows):
 
 def main():
     ap = argparse.ArgumentParser(description="集合竞价 L1 因子（gap + 竞价量比）")
-    ap.add_argument("--codes", default="", help="逗号分隔；默认取 data/_holdings.json")
+    ap.add_argument("--codes", default="", help="逗号分隔；默认取 data/holdings.json")
     ap.add_argument("--live", action="store_true", help="实时算 gap/竞价量比")
     ap.add_argument("--bt", action="store_true", help="全池 gap 分桶前向收益（历史可回测）")
     ap.add_argument("--probe", action="store_true", help="原始字段全量 dump（09:15-09:25 跑）")
     ap.add_argument("--gate", action="store_true", help="执行层 gap 判定（09:25 后跑，追高开剔除/深低开优先）")
-    ap.add_argument("--record", action="store_true", help="落当日台账 data/_auction/")
+    ap.add_argument("--record", action="store_true", help="落当日台账 data/auction/")
     ap.add_argument("--step", type=int, default=5, help="--bt 采样步长（默认 5 根）")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()

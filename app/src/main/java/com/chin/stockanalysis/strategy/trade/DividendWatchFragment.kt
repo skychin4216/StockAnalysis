@@ -66,11 +66,10 @@ class DividendWatchFragment : Fragment() {
     /** 数据来源：apk=本机扫描 / pc=PC 下发（dividend_watch.json）。状态行会标注。 */
     private var docSource = "apk"
     /** 自动扫描只触发一次，防止空数据 → 扫描 → 仍空 → 再扫描 的死循环。 */
-    private var autoScanTried = false
     private var onlyMain: Boolean
         get() = QuantWorkbenchState.mainBoardOnly
         set(v) { QuantWorkbenchState.mainBoardOnly = v }
-    private var mode = 1                  // 0=持仓成分 1=可埋伏 2=精选（-1=分红操盘卡片）
+    private var mode = 1                  // 0=持仓成分 1=可埋伏 2=精选 3=全部(取消埋伏过滤)（-1=分红操盘卡片）
     private var holdPlanShown = false
     private var searchActive = false
     private var searchQuery = ""
@@ -131,8 +130,9 @@ class DividendWatchFragment : Fragment() {
             )
         )
         // 2026-11-09 用户需求③：高息页下拉刷新（本机扫描）
+        // 2026-12-13：统一走公共 attachLazyRefresh（与抄底/雷达/因子同一入口）
         root.addView(
-            com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.swipeWrap(ctx, rootScroll) { scanLocal() },
+            com.chin.stockanalysis.strategy.trade.ui.QuantUiKit.attachLazyRefresh(ctx, rootScroll) { scanLocal() },
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
@@ -149,6 +149,8 @@ class DividendWatchFragment : Fragment() {
             holdSelected = mode == 0,
             onHold = { selectMode(0) },
             onAmbush = { selectMode(1) },
+            // 2026-12-19：埋伏已高亮时再点一次 → 取消埋伏过滤，回「全部候选」(mode 3)。
+            onAmbushCancel = { selectMode(3) },
             onSearchText = { q ->
                 searchQuery = q
                 searchActive = q.isNotEmpty()
@@ -208,6 +210,7 @@ class DividendWatchFragment : Fragment() {
         if (!::dwBar.isInitialized) return
         when (mode) {
             2 -> { dwBar.setNone(); dwBar.setActionSelected(0) }      // 精选（行2 第1个动作）
+            3 -> { dwBar.setNone(); dwBar.setActionSelected(-1) }    // 全部（取消埋伏，两个 tab 都不亮）
             -1 -> { dwBar.setNone(); dwBar.setActionSelected(-1) }    // 分红操盘卡片（都不亮）
             else -> { dwBar.setSelected(mode == 0); dwBar.setActionSelected(-1) }
         }
@@ -227,8 +230,8 @@ class DividendWatchFragment : Fragment() {
         doc = local
         docSource = "apk"
         renderContent()
-        if (!usable(local) && !autoScanTried) {
-            autoScanTried = true
+        // 2026-12-13：统一判据 —— 有可用 rows 就只显示（等下拉），没有才自动扫一次
+        if (!usable(local) && QuantUiKit.shouldAutoRefresh("dividend", false)) {
             scanLocal()
         }
     }
@@ -335,6 +338,7 @@ class DividendWatchFragment : Fragment() {
         for (i in 0 until rows.length()) rows.optJSONObject(i)?.let { all.add(it) }
         if (onlyMain) all.retainAll { isMainBoard(it.optString("code")) }
         // 2026-12-06：可埋伏/精选 tab 统一叠加当日共振买点（龙头豁免）
+        // 2026-12-19：mode 3 = 取消埋伏后回「全部候选」，不再叠共振闸。
         if (mode == 1 || mode == 2) all.retainAll {
             com.chin.stockanalysis.strategy.techsignal.ResonanceGate.pass(requireContext(), it.optString("code"))
         }
@@ -388,7 +392,8 @@ class DividendWatchFragment : Fragment() {
         val divErr = obj.optString("div_error")
         // 2026-11-08 用户定稿：第一行不再放日期（dateTv 已删），数据日期仍由状态行 gen 显示
         val tag = if (mode == 2) "严苛高股息池"
-        else (if (cached) "结果" else "刚算完") + "·" + srcTag + (if (stale) "·本次刷新失败(显示上次)" else "")
+        else (if (mode == 3) "全部候选(未叠埋伏闸)" else if (cached) "结果" else "刚算完") +
+              "·" + srcTag + (if (stale) "·本次刷新失败(显示上次)" else "")
         // 2026-11-08 用户报「高息只要一点几」：停在「✅精选」（严苛池：股息率≥4%+连红≥5年+
         // 负债≤65%+距52周高≤-15%+现金流为正）时天然只剩几只，很容易被当成「没数据」。
         // 命中很少时直接把去处写进状态行。
@@ -802,11 +807,8 @@ class DividendWatchFragment : Fragment() {
     private fun bare(code: String): String = if (code.length > 6) code.takeLast(6) else code
 
     private fun isMainBoard(code: String): Boolean {
-        val b = bare(code)
-        return when (b.take(3)) {
-            "600", "601", "603", "605", "000", "001", "002", "003" -> true
-            else -> false
-        }
+        // 2026-12-13：统一走 BoardUtils
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     private fun fmt(f: String, v: Double): String =

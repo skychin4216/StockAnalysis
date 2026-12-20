@@ -26,7 +26,7 @@
 数据边界（诚实说明）：
     · 宇宙 = data/kline_store.json 全池（725 只，双创核心 + ETF/机构池），
       **不是全 A 股 5400 只**，涨停家数只能用「池内比例」换算，故阈值走比例不走绝对家数。
-    · 板块归属 = data/picks/_hot_sector_pool.json（ETF 成分）+ data/_etf_holdings.json，
+    · 板块归属 = data/picks/hot_sector_pool.json（ETF 成分）+ data/etf_holdings.json，
       覆盖约 5 成池子；无板块的票只参与技术分，不参与情绪/板块分。
     · 资金流无历史（只有当日缓存），用「量价资金代理」= 成交额 × 涨幅符号代替主力净流入。
     · 流通市值取腾讯实时快照（静态），用作「老龙头/中军」分层的近似。
@@ -57,7 +57,7 @@ sys.path.insert(0, HERE)
 from kline import kline_store as K # noqa: E402
 
 DATA = os.path.join(ROOT, "data")
-OUT_JSON = os.path.join(DATA, "_dragon_head.json")
+OUT_JSON = os.path.join(DATA, "dragon_head.json")
 META_CACHE = os.path.join(DATA, "dragon_meta.json")
 SECTOR_CACHE = os.path.join(DATA, "dragon_sector_map.json")
 
@@ -83,8 +83,13 @@ def limit_thr(code: str) -> float:
 
 
 def is_main_board(code: str) -> bool:
-    c = code.lower()
-    return not (c.startswith(("sz300", "sz301", "sh688", "sh689", "bj")))
+    """薄包装：口径单一事实源 = `util.stock_filter.is_main_board`（2026-12-13 统一）。
+
+    旧实现是 `not code.startswith(('sz300','sz301','sh688','sh689','bj'))`，
+    传裸六位码（300750/301xxx）时前缀匹配不到 → 创业板票被当主板放行。
+    """
+    from util.stock_filter import is_main_board as _f
+    return _f(code)
 
 
 def _roll_prior_max(M: np.ndarray, win: int) -> np.ndarray:
@@ -136,8 +141,8 @@ def load_sector_map(refresh: bool = False) -> dict:
         if sec not in out[code]:
             out[code].append(sec)
 
-    # ① _hot_sector_pool.json：{stocks: {bare: {sectors:[ETF名]}}}
-    p1 = os.path.join(DATA, "picks", "_hot_sector_pool.json")
+    # ① hot_sector_pool.json：{stocks: {bare: {sectors:[ETF名]}}}
+    p1 = os.path.join(DATA, "picks", "hot_sector_pool.json")
     if os.path.isfile(p1):
         try:
             d = json.load(open(p1, "r", encoding="utf-8"))
@@ -146,8 +151,8 @@ def load_sector_map(refresh: bool = False) -> dict:
                     _add(bare, s)
         except Exception:
             pass
-    # ② _etf_holdings.json：{etf: {name, stocks:[{code,name}]}}
-    p2 = os.path.join(DATA, "_etf_holdings.json")
+    # ② etf_holdings.json：{etf: {name, stocks:[{code,name}]}}
+    p2 = os.path.join(DATA, "etf_holdings.json")
     if os.path.isfile(p2):
         try:
             d = json.load(open(p2, "r", encoding="utf-8"))

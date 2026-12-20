@@ -1,23 +1,23 @@
 # -*- coding: utf-8 -*-
-"""合并持仓页（PyQt 镜像 APK HoldingsMergedFragment，2026-10-23）。
+"""合并持仓页（PyQt 镜像 APK HoldingsMergedFragment）。
 
 APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
-  （账户 / 做T / 解套 / 账户管理 四合一，2026-10-22 把原 持仓 / 做T / 解套 / 账户管理
-   四个独立页面收敛为一个页，顶部 Tab 切换）。
+  （2026-12-19：账户 / 做T / 波段 / 解套 / 通知 / 做T巡诊 六个子 Tab；账户管理页已删除，
+   增删改并入「账户」工具条/对话框；买卖评估入口在「账户」工具条）。
 
-本页把 PyQt 既有的 做T/解套工作台 + 账户概览 + 账户管理 收敛为一个 QTabWidget，与 APK
-「合并持仓页」对齐：
+本页把 PyQt 既有的 做T/解套工作台 + 账户概览 + 通知面板 收敛为一个 QTabWidget：
   - 账户    ：账户概览（账户名 / 持仓数 / 成功率），双击账户行弹历史做T记录
   - 做T    ：复用 TradeWorkbenchTab(mode="tt")
   - 解套    ：复用 TradeWorkbenchTab(mode="un")
-  - 账户管理：编辑 holdings.csv（手动录入持仓）
+  - 通知    ：NotificationPanelTab（读 data/notify_history.jsonl）
+「账户管理」「买卖评估」保留为「账户」工具条弹出的对话框，不再占独立 Tab。
 
 计算口径全部复用 smalltools/trade/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
 """
 import os
 import sys
 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import Qt, QTimer, QTime, QThread, pyqtSignal
 from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
@@ -25,6 +25,50 @@ from PyQt5.QtWidgets import (
     QDialog, QFormLayout, QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox,
     QDialogButtonBox, QComboBox, QInputDialog,
 )
+
+# 2026-12-15：持仓页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
+AUTO_REFRESH_MS = 30000
+
+
+class _RefreshThread(QThread):
+    """后台取数线程（2026-12-16）。
+
+    取数链路：tp.load_store_slim(tp.needed_codes())（按票分片读）+ tp.build_rows()。
+    原来在 GUI 主线程同步跑，实测 1.85s 全花在腾讯实时价外网请求上，
+    网络/DNS 异常时可达 10s+ → 整个界面冻结 → 用户看到「账户页很久不显示」。
+    """
+
+    done = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+    def run(self):
+        try:
+            # 2026-12-17：exe **主动**同步 QMT 桥持仓（像 QMT 那样实时更新），
+            # 读 positions_export.json → qmt_live 事实源 → 合并进 holdings.json。
+            # 原来只被动重读 holdings.json，QMT 那边变了要等 holdings_flow 守护每小时同步。
+            # 这里随 30s 自动刷新主动拉一次（有 sig 变化才写盘，无变化零开销）。
+            try:
+                from qmt import qmt_live as _QL
+                _QL.sync_from_export()
+                _QL.merge_into_view()
+            except Exception:  # noqa: BLE001  QMT 未登录/桥文件缺失时静默用现有持仓
+                pass
+            store = tp.load_store_slim(tp.needed_codes())
+            rows = tp.build_rows(False, store)   # 解套侧即可拿到账户分组
+            locked = set()
+            try:
+                hd = tp.load_holdings()
+                locked = {str(h.get("code") or "")[-6:] for h in hd
+                          if h.get("locked") or h.get("core")}
+            except Exception:  # noqa: BLE001
+                locked = set()
+            self.done.emit((rows, locked))
+        except Exception as e:  # noqa: BLE001
+            self.failed.emit("%s: %s" % (type(e).__name__, e))
+
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
@@ -34,13 +78,14 @@ for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools"))
 
 from trade import trade_params as tp # noqa: E402
 from ui.paths import app_path  # noqa: E402
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 
 class PositionEditDialog(QDialog):
-    """编辑持仓（逐字段，镜像 APK ✏编辑持仓 表单）。
+    """编辑持仓（逐字段，镜像 APK 编辑持仓表单）。
 
     APK 口径（QuantFragmentBase.showEditRealPositionForm）：代码 / 名称（代码↔名称自动补全）/
-    数量 / 均价 / 板块 / 备注 / 核心仓。PC 端写 data/_holdings.json（账户概览与 smalltools 的真实源），
+    数量 / 均价 / 板块 / 备注 / 核心仓。PC 端写 data/holdings.json（账户概览与 smalltools 的真实源），
     不再靠「编辑 holdings.csv」间接改。
     """
 
@@ -68,9 +113,18 @@ class PositionEditDialog(QDialog):
         self.cb_acc.setCurrentText(cur_acc if cur_acc in accs else accs[0])
         self.ed_sector = QLineEdit(str(item.get("sector") or ""))
         self.ed_note = QLineEdit(str(item.get("note") or ""))
-        self.ck_core = QCheckBox("🔒 锁定（不做T / 不自动买卖 / 不参与削仓）")
+        self.ck_core = QCheckBox("锁定（不做T / 不自动买卖 / 不参与削仓）")
         self.ck_core.setToolTip("勾选后程序完全不碰这只票；只保留人工操作")
         self.ck_core.setChecked(bool(item.get("locked") or item.get("core")))
+        # 2026-12-19 用户口径：持仓管理里逐票选 做T / 解套 / 波段：
+        #  做T=维持仓位动态分仓滚动（大盘转弱减底仓可留一手）；解套=滚动T+正金字塔小加→回本清仓；
+        #  波段=趋势未走完持有，走缓见顶一次性清仓/分半减。
+        self.cb_mode = QComboBox()
+        for label, val in _mode_items():
+            self.cb_mode.addItem(label, val)
+        _cur_mode = _norm_mode(item)
+        _mi = self.cb_mode.findData(_cur_mode)
+        self.cb_mode.setCurrentIndex(_mi if _mi >= 0 else 0)
         form.addRow("代码", self.ed_code)
         form.addRow("名称", self.ed_name)
         form.addRow("数量", self.sp_qty)
@@ -78,6 +132,7 @@ class PositionEditDialog(QDialog):
         form.addRow("账户", self.cb_acc)
         form.addRow("板块", self.ed_sector)
         form.addRow("备注", self.ed_note)
+        form.addRow("操作方式", self.cb_mode)
         form.addRow("", self.ck_core)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -107,7 +162,25 @@ class PositionEditDialog(QDialog):
                 "account": self.cb_acc.currentText().strip() or "main",
                 "sector": self.ed_sector.text().strip(),
                 "note": self.ed_note.text().strip(),
+                "mode": str(self.cb_mode.currentData() or "tt"),
                 "core": self.ck_core.isChecked()}
+
+
+def _mode_items():
+    return [("做T（动态分仓滚动）", "tt"),
+            ("解套（滚动T+小批加仓·回本清理）", "un"),
+            ("波段（趋势持有·见顶分批清仓）", "swing")]
+
+
+def _norm_mode(item):
+    m = str((item or {}).get("mode") or "").strip().lower()
+    if m in ("tt", "un", "swing"):
+        return m
+    return "un" if (item or {}).get("no_cut") else "tt"
+
+
+def _mode_label(v):
+    return dict(_mode_items()).get(str(v or "tt"), "做T（动态分仓滚动）")
 
 
 class AccountOverviewTab(QWidget):
@@ -129,9 +202,16 @@ class AccountOverviewTab(QWidget):
         self.groups = []        # [{label, rate, codes, rows, collapsed}]
         self._row_owner = []    # 每行属于哪个 group（-1=账户行）
         self._on_goto_manage = None
+        self._on_open_eval = None
         self._loaded = False
         self._locked = set()    # 裸码集合：锁定仓（locked/core）→ 不做T、不自动买卖
         self._init_ui()
+        # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：
+        # 持仓页加可见性感知定时器（仅页面可见时轮询），默认开、30s 一轮。
+        # 范式对齐 QmtMonitorTab：showEvent 起 / hideEvent 停 → 隐藏页不抢 GIL/IO。
+        self._timer = QTimer(self)
+        self._timer.setInterval(AUTO_REFRESH_MS)
+        self._timer.timeout.connect(self._auto_tick)
         if auto_refresh:
             self.refresh()
         else:
@@ -144,6 +224,28 @@ class AccountOverviewTab(QWidget):
             self._loaded = True
             self.refresh()
 
+    def showEvent(self, e):
+        super().showEvent(e)
+        if self.auto_chk is not None and self.auto_chk.isChecked():
+            self._timer.start()
+
+    def hideEvent(self, e):
+        self._timer.stop()
+        super().hideEvent(e)
+
+    def _auto_tick(self):
+        """自动刷新一轮。失败静默（不弹窗），保留上次数据。"""
+        try:
+            self.refresh()
+        except Exception:  # noqa: BLE001
+            pass
+        # 刷新后刷新时间戳文案
+        try:
+            self.lbl.setText("账户数据 · 自动刷新 %ds · 最近刷新 %s" % (
+                AUTO_REFRESH_MS // 1000, QTime.currentTime().toString("HH:mm:ss")))
+        except Exception:  # noqa: BLE001
+            pass
+
     def _init_ui(self):
         root = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -151,19 +253,37 @@ class AccountOverviewTab(QWidget):
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)
-        self.btn_edit = QPushButton("✏ 编辑持仓")
+        self.btn_edit = QPushButton("编辑持仓")
         self.btn_edit.setFixedWidth(100)
         self.btn_edit.clicked.connect(self._edit_selected)
         top.addWidget(self.btn_edit)
-        self.btn_manage = QPushButton("📄 账户管理")
+        self.btn_manage = QPushButton("账户管理")
         self.btn_manage.setFixedWidth(100)
         self.btn_manage.clicked.connect(self._goto_manage)
         top.addWidget(self.btn_manage)
-        self.btn_lock = QPushButton("🔒 锁定/解锁")
+        self.btn_eval = QPushButton("买卖评估")
+        self.btn_eval.setFixedWidth(110)
+        self.btn_eval.clicked.connect(self._open_eval)
+        top.addWidget(self.btn_eval)
+        self.btn_lock = QPushButton("锁定/解锁")
         self.btn_lock.setFixedWidth(110)
         self.btn_lock.setToolTip("锁定 = 程序不碰这只（不做T、不自动买卖、不参与削仓）")
         self.btn_lock.clicked.connect(self._toggle_lock)
         top.addWidget(self.btn_lock)
+        self.btn_mode = QPushButton("操作方式")
+        self.btn_mode.setFixedWidth(90)
+        self.btn_mode.setToolTip("设置选中持仓的操作方式：做T / 解套 / 波段")
+        self.btn_mode.clicked.connect(self._set_mode)
+        top.addWidget(self.btn_mode)
+        # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：默认开，30s 一轮（仅本页可见时）。
+        self.auto_chk = QCheckBox("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000))
+        self.auto_chk.setChecked(True)
+        self.auto_chk.setToolTip("勾选后本页可见时每 %d 秒自动刷新一次持仓/浮盈" % (AUTO_REFRESH_MS // 1000))
+        self.auto_chk.clicked.connect(self._toggle_auto)
+        top.addWidget(self.auto_chk)
+        self.lbl = QLabel("账户数据 · 最近刷新 —")
+        self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
+        top.addWidget(self.lbl)
         top.addStretch()
         root.addLayout(top)
 
@@ -181,32 +301,123 @@ class AccountOverviewTab(QWidget):
 
     # ── 数据 ────────────────────────────────────────────────────────
     def refresh(self):
-        self._loaded = True
+        """触发一次刷新。
+
+        2026-12-16：取数（分片读 + 可能的实时价兜底）改到**后台线程**，
+        GUI 主线程不再被阻塞（原来同步执行，网络差时界面冻结 10s+ → 「很久不显示」）。
+        刷新期间不清空旧表；失败时保留旧数据并把错误写到标签（原来只写 tooltip，
+        用户完全看不到 → 表现为「一直空表 + 时间戳却在走」）。
+        """
+        if getattr(self, "_loading", False):
+            return
+        self._loading = True
         try:
-            store = tp.load_store()
-            rows = tp.build_rows(False, store)  # 解套侧即可拿到账户分组
-        except Exception as e:  # noqa: BLE001
-            # 2026-10-26：启动时会自动 refresh，失败不再弹模态框（会挡住主界面）
-            self.setToolTip("刷新失败: %s" % str(e)[-300:])
-            rows = []
-        try:
-            hd = tp.load_holdings()
-            self._locked = {str(h.get("code") or "")[-6:] for h in hd
-                            if h.get("locked") or h.get("core")}
+            self.btn_refresh.setEnabled(False)
+            self.btn_refresh.setText("刷新中…")
         except Exception:  # noqa: BLE001
-            self._locked = set()
-        collapsed = {g["label"]: g["collapsed"] for g in self.groups}
-        self.groups = []
-        cur = None
-        for r in rows:
-            if r.get("kind") == "account":
-                cur = {"label": str(r.get("label") or ""), "rate": str(r.get("rate") or "—"),
-                       "codes": r.get("codes") or [], "rows": [],
-                       "collapsed": collapsed.get(str(r.get("label") or ""), False)}
-                self.groups.append(cur)
-            elif cur is not None:
-                cur["rows"].append(r)
-        self._fill()
+            pass
+        th = _RefreshThread(self)
+        th.done.connect(self._apply_refresh)
+        th.failed.connect(self._apply_failed)
+        self._th = th
+        th.start()
+
+    def _apply_refresh(self, payload):
+        """后台线程回填（GUI 线程）。"""
+        self._loading = False
+        try:
+            rows, locked = payload
+            self._locked = locked
+            collapsed = {g["label"]: g["collapsed"] for g in self.groups}
+            self.groups = []
+            cur = None
+            for r in rows:
+                if r.get("kind") == "account":
+                    cur = {"label": str(r.get("label") or ""), "rate": str(r.get("rate") or "—"),
+                           "codes": r.get("codes") or [], "rows": [],
+                           "collapsed": collapsed.get(str(r.get("label") or ""), False)}
+                    self.groups.append(cur)
+                elif cur is not None:
+                    cur["rows"].append(r)
+            self._fill()
+        except Exception as e:  # noqa: BLE001
+            self._apply_failed(str(e))
+            return
+        try:
+            self.btn_refresh.setEnabled(True)
+            self.btn_refresh.setText("刷新")
+        except Exception:  # noqa: BLE001
+            pass
+        # 2026-12-15：刷新后更新时间戳（手动刷新与自动刷新共用）
+        try:
+            self.lbl.setText("账户数据 · %s · 最近刷新 %s" % (
+                ("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000)) if self.auto_chk.isChecked() else "手动刷新",
+                QTime.currentTime().toString("HH:mm:ss")))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _apply_failed(self, msg):
+        """刷新失败：**保留旧表**（不清空），并把错误显示到标签上。"""
+        self._loading = False
+        try:
+            self.btn_refresh.setEnabled(True)
+            self.btn_refresh.setText("刷新")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.lbl.setText("⚠ 刷新失败（保留上次数据）：%s" % str(msg)[-120:])
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.setToolTip("刷新失败: %s" % str(msg)[-300:])
+        except Exception:  # noqa: BLE001
+            pass
+
+    @staticmethod
+    def _mode_items():
+        return _mode_items()
+
+    def _set_mode(self):
+        """快捷设置选中持仓的操作方式：做T / 解套 / 波段。"""
+        from PyQt5.QtWidgets import QInputDialog
+        code = self._selected_code()
+        if not code:
+            QMessageBox.information(self, "先选一只", "请先在表里点一只股票行")
+            return
+        vals = [x[1] for x in _mode_items()]
+        items = [x[0] for x in _mode_items()]
+        cur = "tt"
+        try:
+            for h in tp.load_holdings():
+                if str(h.get("code") or "")[-6:] == code[-6:]:
+                    cur = _norm_mode(h)
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+        idx = vals.index(cur) if cur in vals else 0
+        txt, ok = QInputDialog.getItem(self, "操作方式", "%s 的操作方式" % code,
+                                       items, idx, False)
+        if not ok:
+            return
+        val = vals[items.index(txt)]
+        import json
+        p = tp.HOLDINGS
+        data = tp.load_holdings()
+        hit = False
+        for h in data:
+            if str(h.get("code") or "")[-6:] == code[-6:]:
+                h["mode"] = val
+                for _k in ("t_ratio", "no_cut", "add_cap_pct"):
+                    h.pop(_k, None)
+                hit = True
+                break
+        if not hit:
+            QMessageBox.warning(self, "找不到", "持仓里没有 %s" % code)
+            return
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        self.setToolTip("%s 操作方式：%s" % (code, txt))
+        self.refresh()
 
     @staticmethod
     def _f(v):
@@ -275,12 +486,17 @@ class AccountOverviewTab(QWidget):
 
     def _fill_stock(self, row, gi, r):
         code = str(r.get("code") or "")
-        name = str(r.get("name") or "")
+        name = resolve_name(r.get("code"), fallback=r.get("name"))
         amp = self._f(r.get("amp"))
         locked = code[-6:] in self._locked
         note = str(r.get("note") or "")
+        _m = _norm_mode(r)
+        if _m == "un":
+            note = "解套（滚动T+小批加仓→回本清仓） · " + note
+        elif _m == "swing":
+            note = "波段（趋势持有·见顶分批清） · " + note
         cells = [
-            ("  🔒%s(%s)" % (name, code[-6:]) if locked else
+            ("  %s(%s)" % (name, code[-6:]) if locked else
              ("  %s(%s)" % (name, code[-6:]) if name else "  (%s)" % code[-6:])),
             str(r.get("action") or "—"),
             "%d股" % int(self._f(r.get("qty"))),
@@ -289,7 +505,7 @@ class AccountOverviewTab(QWidget):
             ("%.1f" % amp) if amp > 0 else "—",
             "锁定" if locked else ("可T" if amp >= 2.0 else "观望"),
             str(r.get("params") or "—"),
-            ("🔒不动 · " + note) if locked else (note or "—"),
+            ("锁定不动 · " + note) if locked else (note or "—"),
         ]
         for c, txt in enumerate(cells):
             it = QTableWidgetItem(txt)
@@ -299,7 +515,7 @@ class AccountOverviewTab(QWidget):
                                               ("#1B7A3D" if v < 0 else "#37474F")))
             if locked and c in (0, 6, 8):
                 it.setForeground(QColor("#6A1B9A"))
-                it.setToolTip("🔒 已锁定：程序不做T、不自动买卖、不参与削仓（点🔒锁定/解锁 可解）")
+                it.setToolTip("🔒 已锁定：程序不做T、不自动买卖、不参与削仓（点锁定/解锁 可解）")
             self.table.setItem(row, c, it)
         self._row_owner.append(gi)
         self.table.setRowHidden(row, False)
@@ -336,7 +552,7 @@ class AccountOverviewTab(QWidget):
             for r in g["rows"]:
                 if str(r.get("code") or "")[-6:] == str(
                         self.table.item(row, 0).text()).split("(")[-1].rstrip(")"):
-                    self._show_history("%s(%s)" % (r.get("name") or "", str(r.get("code"))[-6:]),
+                    self._show_history("%s(%s)" % (resolve_name(r.get("code"), fallback=r.get("name")), str(r.get("code"))[-6:]),
                                        [r.get("code")])
                     return
 
@@ -350,7 +566,7 @@ class AccountOverviewTab(QWidget):
         return None
 
     def _edit_selected(self):
-        """✏ 编辑持仓：选中股票行直接改；未选中则按代码查找。"""
+        """编辑持仓：选中股票行直接改；未选中则按代码查找。"""
         code = self._selected_code()
         holdings = tp.load_holdings()
         item = None
@@ -373,19 +589,29 @@ class AccountOverviewTab(QWidget):
         self._save_holding(v, old_code=(item or {}).get("code"))
         self.refresh()
 
+    def _toggle_auto(self):
+        """切换自动刷新开关（勾上且本页可见 → 立即起表；取消 → 停表）。"""
+        if self.auto_chk.isChecked():
+            self._timer.start()
+        else:
+            self._timer.stop()
+        self.lbl.setText("账户数据 · %s · 最近刷新 %s" % (
+            ("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000)) if self.auto_chk.isChecked() else "手动刷新",
+            QTime.currentTime().toString("HH:mm:ss")))
+
     def _toggle_lock(self):
-        """🔒 锁定/解锁选中持仓（2026-11-14 用户需求：标出哪些持仓不能动）。
+        """锁定/解锁选中持仓（2026-11-14 用户需求：标出哪些持仓不能动）。
 
         锁定语义（PC 与 APK 统一）：**程序不碰这只** ——
           · `_t_range.batch` 跳过（不出做T计划）；
           · 自动买卖/削仓跳过；
           · 页面上显示 🔒 标记。
-        落 `data/_holdings.json` 的 `locked`（同时写 `core` 兼容旧字段）。
+        落 `data/holdings.json` 的 `locked`（同时写 `core` 兼容旧字段）。
         """
         import json
         code = self._selected_code()
         if not code:
-            QMessageBox.information(self, "先选一只", "请先在表里点一只股票行，再点🔒锁定/解锁")
+            QMessageBox.information(self, "先选一只", "请先在表里点一只股票行，再点锁定/解锁")
             return
         p = tp.HOLDINGS
         data = tp.load_holdings()
@@ -427,13 +653,19 @@ class AccountOverviewTab(QWidget):
             rec["sector"] = v["sector"]
         if v.get("note"):
             rec["note"] = v["note"]
+        # 2026-12-19 用户口径：逐票操作方式 做T/解套/波段；旧 t_ratio/no_cut/add_cap_pct 清理
+        rec["mode"] = _norm_mode(v)
         # 2026-11-14：锁定标记必须**双向**写（否则取消勾选后旧值还在）
         rec["locked"] = bool(v.get("locked") or v.get("core"))
         rec["core"] = bool(v.get("locked") or v.get("core"))
         if idx is None:
             data.append(rec)
         else:
-            data[idx] = dict(data[idx], **rec)
+            merged = dict(data[idx])
+            merged.update(rec)
+            for _k in ("t_ratio", "no_cut", "add_cap_pct"):
+                merged.pop(_k, None)
+            data[idx] = merged
         try:
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=1)
@@ -473,6 +705,15 @@ class AccountOverviewTab(QWidget):
     def _goto_manage(self):
         if callable(self._on_goto_manage):
             self._on_goto_manage()
+
+    def _open_eval(self):
+        if callable(self._on_open_eval):
+            self._on_open_eval()
+        else:
+            try:
+                QMessageBox.information(self, "买卖评估", "买卖评估入口未接入")
+            except Exception:  # noqa: BLE001
+                pass
 
 
 class AccountManageTab(QWidget):
@@ -532,7 +773,7 @@ class WatchlistTab(QWidget):
     因为有时候拿到比较准的信息，需要 exe/apk 观察合适的时机买入。」
 
     与持仓的区别：持仓=已买（做T/解套/削仓），观察池=**还没买**，只回答「现在能不能买」。
-    数据 `data/picks/_watchlist.json`，逻辑与 CLI 共用 `smalltools/holding/watchlist.py`（不复制一份算法）。
+    数据 `data/picks/watchlist.json`，逻辑与 CLI 共用 `smalltools/holding/watchlist.py`（不复制一份算法）。
     档位与做T计划**同源**：`_t_range.predict_range`（20日振幅中位 + 上行占比，无未来函数），
     所以这里显示的低吸区 = 做T计划里的低吸区。
     """
@@ -598,7 +839,7 @@ class WatchlistTab(QWidget):
         for i, r in enumerate(self.rows):
             def f(v):
                 return ("%.2f" % v) if isinstance(v, (int, float)) and v else "—"
-            cells = [r.get("code") or "", r.get("name") or "", f(r.get("price")),
+            cells = [r.get("code") or "", resolve_name(r.get("code"), fallback=r.get("name")), f(r.get("price")),
                      f(r.get("low")), f(r.get("high")),
                      ("%.2f" % r["amp_pct"]) if r.get("amp_pct") else "—",
                      r.get("advice") or "", r.get("note") or ""]
@@ -651,16 +892,27 @@ class WatchlistTab(QWidget):
 
 
 class HoldingsMergedTab(QTabWidget):
-    """合并持仓页（PyQt 镜像 APK HoldingsMergedFragment）：账户 / 做T / 解套 / 账户管理。"""
+    """合并持仓页（PyQt 镜像 APK HoldingsMergedFragment）：账户 / 做T / 解套 / 通知。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._lazy_done = set()
+        self._eval_factory = None
+        self._eval_widget = None
+        self._manage_dlg = None
+        self._eval_dlg = None
         self._init_ui()
         self.currentChanged.connect(self._on_tab_changed)
         # 默认停在「账户」页（不会触发 currentChanged）→ 稍后再补加载，
-        # 让主窗口先完整画出来（加载要 tp.load_store()，首开 20s 级）。
-        QTimer.singleShot(7000, lambda: self._ensure(self.overview))
+        # 让主窗口先完整画出来。
+        # 2026-12-16：原来固定延迟 **7 秒**才开始加载（用户看到「账户页很久不显示」，
+        # 叠加 1.85s 联网 = 约 10 秒才出数）。取数已改后台线程，改成 600ms 后
+        # 由后台线程加载 → 主窗口先画出来，数据约 1 秒内跟上，且界面不再冻结。
+        QTimer.singleShot(600, lambda: self._ensure(self.overview))
+
+    def set_eval_factory(self, fn):
+        """注入「买卖评估」页面工厂（主窗口的 _build_holding_tab），点按钮弹对话框。"""
+        self._eval_factory = fn
 
     def _init_ui(self):
         # 账户概览（同样懒加载：构造时只搭 UI）
@@ -672,20 +924,79 @@ class HoldingsMergedTab(QTabWidget):
         # 构造时不做，等用户真正切到该页再加载（见 _on_tab_changed）。
         from ui.gui.trade_tab import TradeWorkbenchTab
         self.tt_tab = TradeWorkbenchTab(mode="tt", auto_refresh=False)
+        self.swing_tab = TradeWorkbenchTab(mode="swing", auto_refresh=False)
         self.un_tab = TradeWorkbenchTab(mode="un", auto_refresh=False)
         self.addTab(self.tt_tab, "做T")
+        self.addTab(self.swing_tab, "波段")
         self.addTab(self.un_tab, "解套")
 
-        # 观察池（2026-11-14：看好但还没买，等时机；与持仓「锁定」配套）
-        self.watch_tab = WatchlistTab(auto_refresh=False)
-        self.addTab(self.watch_tab, "观察池")
+        # 通知（2026-12-17：从工作台移入持仓页，第4个子Tab）
+        from ui.gui.notification_tab import NotificationPanelTab
+        self.notify_tab = NotificationPanelTab()
+        self.addTab(self.notify_tab, "通知")
 
-        # 账户管理
+        # 2026-12-18 用户新增：做T巡诊（四大指数 + 逐票做T时刻/价格/当日走势 + 盈亏）
+        try:
+            from ui.gui.apk_layout import LazyTab
+            from ui.gui.t_patrol_tab import TPatrolTab
+            self.t_patrol_tab = LazyTab(lambda: TPatrolTab(), "做T巡诊")
+            self.addTab(self.t_patrol_tab, "做T巡诊")
+        except Exception as _e:  # noqa: BLE001
+            print("[holdings] 做T巡诊 tab 加载失败: %s" % _e)
+
+        # 2026-12-13 用户口径：APK 合并持仓只有 账户/做T/解套/通知（HoldingsMergedFragment
+        # TITLES 四子页），没有「观察池」页 → PC 同步删除，保持两端一致。
+
+        # 账户管理（APK 已删除独立页 → 降级为「账户」工具条弹出的对话框）
         self.manage = AccountManageTab()
-        self.addTab(self.manage, "账户管理")
+        self.overview._on_goto_manage = self._show_manage_dialog
+        self.overview._on_open_eval = self._show_eval_dialog
 
-        # 账户概览的「账户管理」按钮 → 跳到账户管理 tab
-        self.overview._on_goto_manage = lambda: self.setCurrentWidget(self.manage)
+    def _show_manage_dialog(self):
+        try:
+            if self._manage_dlg is not None:
+                self._manage_dlg.raise_()
+                self._manage_dlg.show()
+                return
+            dlg = QDialog(self)
+            dlg.setWindowTitle("账户管理")
+            dlg.resize(620, 480)
+            lay = QVBoxLayout(dlg)
+            lay.setContentsMargins(6, 6, 6, 6)
+            if self.manage.parent() is not None:
+                self.manage.setParent(None)
+            lay.addWidget(self.manage)
+            self.manage._load()
+            dlg.finished.connect(lambda _r: setattr(self, "_manage_dlg", None))
+            self._manage_dlg = dlg
+            dlg.show()
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "账户管理", str(e))
+
+    def _show_eval_dialog(self):
+        try:
+            if self._eval_dlg is not None:
+                self._eval_dlg.raise_()
+                self._eval_dlg.show()
+                return
+            if self._eval_widget is None:
+                if callable(self._eval_factory):
+                    self._eval_widget = self._eval_factory()
+                else:
+                    self._eval_widget = QLabel("买卖评估页面不可用")
+            dlg = QDialog(self)
+            dlg.setWindowTitle("买卖评估")
+            dlg.resize(980, 620)
+            lay = QVBoxLayout(dlg)
+            lay.setContentsMargins(6, 6, 6, 6)
+            if self._eval_widget.parent() is not None:
+                self._eval_widget.setParent(None)
+            lay.addWidget(self._eval_widget)
+            dlg.finished.connect(lambda _r: setattr(self, "_eval_dlg", None))
+            self._eval_dlg = dlg
+            dlg.show()
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "买卖评估", str(e))
 
     def _ensure(self, w):
         if w is None or id(w) in self._lazy_done:
@@ -700,7 +1011,7 @@ class HoldingsMergedTab(QTabWidget):
         QTimer.singleShot(0, lambda: self._ensure(self.widget(idx)))  # 先画页面再加载
 
     def refresh_all(self):
-        for w in (self.overview, self.tt_tab, self.un_tab):
+        for w in (self.overview, self.tt_tab, self.un_tab, self.notify_tab):
             try:
                 if hasattr(w, "_loaded"):
                     w._loaded = True

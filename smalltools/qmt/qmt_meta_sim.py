@@ -102,8 +102,8 @@ def load_meta_module():
 def _patch(mod, bridge: str):
     mod._bridge_dir = lambda: bridge
     # 强制禁用真实 xtquant：PC 侧若装了 xtquant，探测会去连 miniqmt 服务而卡住。
-    mod._XD = False
-    mod._XT = False
+    mod._xd_cache = False
+    mod._xt_cache = False
     # QMT 注入到策略命名空间的全局函数（模拟只读实现）
     mod.get_full_tick = lambda codes: {c: {"last": 100.0, "askPrice": [100.1]} for c in codes}
     mod.get_trade_detail_data = lambda *a: []

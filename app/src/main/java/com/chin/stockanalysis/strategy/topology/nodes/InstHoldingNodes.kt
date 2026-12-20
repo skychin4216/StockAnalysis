@@ -26,12 +26,12 @@ import kotlin.math.max
  *     → `stop_loss_vote`（target=picks 多理论投票止损，读行内嵌 bars）。
  *
  * ★ 判定算法**单一事实源** = `smalltools/_inst_holdings.py`（东财 RPT_MAIN_ORGHOLD 机构持股一览表 +
- *   RPT_HOLDERNUMLATEST 股东户数），资产 `_inst_holdings.json` 内已含 grade，双端只读不算，
+ *   RPT_HOLDERNUMLATEST 股东户数），资产 `inst_holdings.json` 内已含 grade，双端只读不算，
  *   避免 Python / Kotlin / 推送表三处口径漂移。机构季报天然滞后 1-3 月，**只做中长线定性、非实时信号**。
  *
  * 数据资产：
- *   - `data/_inst_holdings.json`（每周由 `smalltools/_inst_holdings.py --update-pool` 刷新）
- *   - `data/_inst_pool.json`（推送时由 `smalltools/_publish_candidates.py` 写出当日选股池）
+ *   - `data/inst_holdings.json`（每周由 `smalltools/_inst_holdings.py --update-pool` 刷新）
+ *   - `data/inst_pool.json`（推送时由 `smalltools/_publish_candidates.py` 写出当日选股池）
  */
 
 /** 通用资产读取：external / files 覆盖优先（PC 推送最新），其次内置 assets。 */
@@ -78,15 +78,15 @@ private object InstAssetStore {
     }
 }
 
-/** 机构持仓判定快照（`data/_inst_holdings.json`）。 */
+/** 机构持仓判定快照（`data/inst_holdings.json`）。 */
 object InstHoldingsStore {
     fun load(context: Context): JSONObject? =
-        InstAssetStore.load(context, "data/_inst_holdings.json")
+        InstAssetStore.load(context, "data/inst_holdings.json")
 
     /**
      * 单只股票的「机构股」标签：A·机构加仓 / B·机构参与 / C·散户票；无季报数据返回 "—"。
      * 供 APK 技术假设表（[com.chin.stockanalysis.strategy.trade.PickTechTable]）内联展示，
-     * 与 PC 推送表 `_publish_candidates._inst_cell` 同口径（同一份 `_inst_holdings.json`）。
+     * 与 PC 推送表 `_publish_candidates._inst_cell` 同口径（同一份 `inst_holdings.json`）。
      */
     fun gradeLabel(context: Context, code: String): String {
         val c6 = EtfScreenMath.code6(code)
@@ -100,10 +100,10 @@ object InstHoldingsStore {
     }
 }
 
-/** 当日选股池（`data/_inst_pool.json`，推送时由 PC 写出）。 */
+/** 当日选股池（`data/inst_pool.json`，推送时由 PC 写出）。 */
 object InstPoolStore {
     fun load(context: Context): JSONObject? =
-        InstAssetStore.load(context, "data/_inst_pool.json")
+        InstAssetStore.load(context, "data/inst_pool.json")
 }
 
 /** 机构判定分级文案（与 Python `_INST_GRADE_LABEL` / `_INST_GRADE_VERDICT` 一致）。 */
@@ -118,7 +118,7 @@ internal object InstGrade {
  * ## inst_pool_build：选股池 + 实仓汇总（机构判定链入口）
  *
  * 汇总口径（按 6 位码去重，`from` 记录命中来源，多来源用 + 连接）：
- *   ① `data/_inst_pool.json` —— 推送时由 `_publish_candidates` 写出的当日真实选股池（最完整）；
+ *   ① `data/inst_pool.json` —— 推送时由 `_publish_candidates` 写出的当日真实选股池（最完整）；
  *   ② 本次会话已 stage 的各链输出（ETF 全行业扫描 / ETF top5 / ETF 信号 / 三周期选股）；
  *   ③ RealPositionDao 实仓。
  *
@@ -256,7 +256,7 @@ class InstPoolBuildNode(
 /**
  * ## inst_holding_judge：机构持仓判定（A 精选 / B 观察 / C 散户票）
  *
- * 数据源：`data/_inst_holdings.json`（东财机构持股一览表 + 股东户数；每周 `_inst_holdings.py` 刷新）。
+ * 数据源：`data/inst_holdings.json`（东财机构持股一览表 + 股东户数；每周 `_inst_holdings.py` 刷新）。
  * 判定口径（与 `smalltools/_inst_holdings.judge_series` 完全一致，资产内已含 grade）：
  *   口径A 连续 ≥2 期持股比例环比增持 >0.5pp；口径B 全程净增持 >1pp；
  *   score = 0.6×机构加仓分 + 0.4×集中度（股东户数下降加分）；
@@ -281,10 +281,10 @@ class InstHoldingJudgeNode(
         val d = InstHoldingsStore.load(context.androidContext)
         val stocks = d?.optJSONObject("stocks")
         if (stocks == null || stocks.length() == 0) {
-            context.log(nodeId, "✗ 缺 data/_inst_holdings.json（机构持仓数据资产）")
+            context.log(nodeId, "✗ 缺 data/inst_holdings.json（机构持仓数据资产）")
             val out = JSONObject(srcObj.toString())
                 .put("available", false)
-                .put("note", "缺 data/_inst_holdings.json；先跑 smalltools/_inst_holdings.py")
+                .put("note", "缺 data/inst_holdings.json；先跑 smalltools/_inst_holdings.py")
             context.setStageOutput(nodeId, out)
             return out
         }

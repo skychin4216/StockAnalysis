@@ -219,7 +219,7 @@ class StockDetailFragment : Fragment() {
     private var allKlineSnaps: List<DailySnapshotEntity> = emptyList()
     // 2026-11-18 用户Q4：K线补数失败/数据陈旧提醒（渲染时显示在图顶部）
     private var klineStaleWarning: String = ""
-    private var klineRangeDays = 90  // 默认显示近3月
+    private var klineRangeDays = 250  // 2026-12-09 用户口径：默认显示近 1 年（原 90=3月）
     // 2026-11-13 用户口径：副图「指标信号」本身已含 量/MACD/RSI6/OBV/SKDJ/BIAS/BOLL 全部信号副图，
     // 其余单图页签属重复 → 只保留「指标信号」并默认显示。
     private val klineSubTabs = listOf("指标信号")
@@ -758,10 +758,11 @@ class StockDetailFragment : Fragment() {
                     "3. 资金面分析（主力资金流向、机构动态）\n" +
                     "4. 风险评估与投资建议\n" +
                     "请严格基于实时数据分析，不要使用训练数据中的旧价格。"
-                val mainActivity = activity as? com.chin.stockanalysis.ui.MainActivity
-                if (mainActivity != null) {
-                    activity?.supportFragmentManager?.popBackStack()
-                    mainActivity.switchToChatAndSend(msg)
+                // 2026-12-17：详情页面现在是独立 StockDetailActivity（原来强转 MainActivity
+                // 永远为 null → 按钮点了没反应的 bug）。改为直接弹 AI 对话弹窗，带股票上下文。
+                val act = activity as? androidx.fragment.app.FragmentActivity
+                if (act != null) {
+                    com.chin.stockanalysis.ui.AiChatLauncher.open(act, msg)
                 }
             }
         })
@@ -1150,10 +1151,27 @@ class StockDetailFragment : Fragment() {
         }
         chart.marker = marker
 
+        // 2026-12-09 用户口径：主 K 线放大后「很难恢复原始大小」→ **连续 3 次缩小手势即回全图**。
+        // （指标信号卡走 TechChartKit.installElasticPan，同一口径：连续 3 次往全图方向捏）
+        var lastScaleX = 1f
+        var zoomOutCount = 0
         // 缩放/拖动结束，按当前可视K线根数重算 X 轴日期刻度密度
         chart.setOnChartGestureListener(object : OnChartGestureListener {
             override fun onChartGestureStart(e: MotionEvent?, lastPerformedGesture: ChartGesture?) {}
             override fun onChartGestureEnd(e: MotionEvent?, lastPerformedGesture: ChartGesture?) {
+                val sx = chart.viewPortHandler.scaleX
+                if (sx < lastScaleX - 0.01f) {
+                    zoomOutCount++
+                    if (zoomOutCount >= 3) {
+                        zoomOutCount = 0
+                        chart.fitScreen()       // 回到默认可视范围（当前范围=250 根≈1 年）
+                        android.widget.Toast.makeText(requireContext(), "已恢复全图",
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                } else if (sx > lastScaleX + 0.01f) {
+                    zoomOutCount = 0
+                }
+                lastScaleX = chart.viewPortHandler.scaleX
                 refreshXAxisDensity(chart, snaps)
                 onViewport?.invoke(chart.lowestVisibleX, chart.highestVisibleX)
                 refitKlineY(chart, snaps)
@@ -1394,14 +1412,14 @@ class StockDetailFragment : Fragment() {
                 paneWrap("BB(20,2) / WR(10) · 轨道+解析", inner)
             }
             "指标信号" -> {
-                // 3f（2026-11-13）：副图改为**独立缩放**，主图缩放不再驱动副图视口（lastSubChart 置空）
+                // 3f（2026-11-13）：副图曾做成「独立缩放」，2026-12-09 起改为**卡片联动缩放**
+                // （放大任意一张，其余同等放大，见 TechChartKit.linkZoom）。
                 lastSubChart = null
                 // 复刻指标页：K线 + WR/RSI6/OBV/SKDJ/BIAS/BOLL 7 信号副图，买卖点按真实价格标注
-                // P0 修复（2026-11-17）：本页两处共用——①共振圈必须与「共振埋伏」扫描完全同源，
-                // ②固定取最近 RESONANCE_BARS 根（不跟随 K 线时间范围），否则 MACD/RSI/OBV 全序列
-                // 递推到末根的值随根数变化 → 埋伏列≥3、详情页圈数对不上。两端统一 barsOf + 同根数。
-                val resSnaps = allKlineSnaps.takeLast(
-                    com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.RESONANCE_BARS)
+                // P0 修复（2026-11-17）：共振圈必须与「共振埋伏」扫描同源（真实同日、不压缩）；
+                // 2026-12-09 用户口径：显示窗口 80 根 → **250 根（≈1 年）**，更早的共振点也按同一
+                // 算法延展显示；末 80 根的圈判定与埋伏列≥3 仍一致（指标均为尾部窗口/EMA 递推）。
+                val resSnaps = allKlineSnaps.takeLast(125)   // 2026-12-09 用户口径：共振信号 K 线改半年（原 250=1年，太密不好操作）
                 val asOf = resSnaps.maxByOrNull { it.date }?.date ?: "—"
                 val title = "指标信号（K线 + 7 信号副图）· 📅 数据截至 $asOf · ↓ 图在下方"
                 val bars = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(resSnaps)
@@ -1838,7 +1856,7 @@ class StockDetailFragment : Fragment() {
                 setOnClickListener {
                     if (klineTabIndex == i) return@setOnClickListener
                     klineTabIndex = i
-                    klineRangeDays = 90  // 切换 Tab 时重置为默认范围
+                    klineRangeDays = 250  // 2026-12-09：重置为默认范围（1 年）
                     klineIsIntraday = false
                     minuteCache = null
                     minuteCacheKey = ""
@@ -1871,7 +1889,7 @@ class StockDetailFragment : Fragment() {
         val rangeBtns = listOf(
             RangeBtn("1月", 30),
             RangeBtn("3月", 90),
-            RangeBtn("6月", 120),
+            RangeBtn("半年", 125),   // 2026-12-09：120→125（≈半年交易日，用户口径「半年」）
             RangeBtn("1年", 250),
             RangeBtn("全部", 0)
         )
@@ -1885,8 +1903,8 @@ class StockDetailFragment : Fragment() {
             chip(rb.label, !intradayActive && klineRangeDays == rb.days, "#1976D2") {
                 klineIsIntraday = false
                 klineRangeDays = rb.days
-                val count = if (klineRangeDays <= 0) allKlineSnaps.size else allKlineSnaps.takeLast(klineRangeDays).size
-                android.widget.Toast.makeText(requireContext(), "${rb.label}: $count 根K线 / 总计 ${allKlineSnaps.size} 根", android.widget.Toast.LENGTH_SHORT).show()
+                // 2026-12-09 用户口径：切范围不要再弹「XX: N 根K线」Toast（挡图、不舒服）；
+                // 根数已写在图下方区间标签（renderKlineChart 的 rangeLabel）里。
                 renderKlineChart()
             }
         }
@@ -2190,6 +2208,7 @@ class StockDetailFragment : Fragment() {
             30 -> "近1月"
             90 -> "近3月"
             120 -> "近6月"
+            125 -> "近半年"          // 2026-12-09：半年 chip（≈125 交易日）
             250 -> "近1年"
             0 -> "全部(${allKlineSnaps.size}天)"
             else -> "近${klineRangeDays}日"
@@ -2438,23 +2457,6 @@ class StockDetailFragment : Fragment() {
         chart.axisRight.isEnabled = false
         chart.invalidate()
         return chart
-    }
-
-    /** 点击匹配趋势区 → 返回主框架并跳转「股票→K线趋势」页聚焦本股 */
-    private fun jumpToTrendGraph(tag: String) {
-        val act = requireActivity()
-        if (act !is MainActivity) {
-            android.widget.Toast.makeText(act, "仅主页面支持跳转趋势图谱", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        Log.i(TAG, "详情页匹配「$tag」，跳转 K线趋势页聚焦 $stockName($stockCode)")
-        try {
-            // 详情页是通过 replace 覆盖在 content 上的，先出栈返回主框架再切页
-            act.supportFragmentManager.popBackStack()
-        } catch (_: Exception) {}
-        act.findViewById<View>(android.R.id.content)?.postDelayed({
-            if (isAdded) act.navigateToTrendPattern(stockCode, stockName)
-        }, 350)
     }
 
     /** 切换回个股 K 线 */
@@ -2931,6 +2933,26 @@ class StockDetailFragment : Fragment() {
                     }?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
                 }
             } catch (e: Exception) { null }
+            // ③ 因子页「因子已入选」（2026-12-14 用户反馈：000521 因子分只有 2，却在名单里，
+            //    详情页看不到来源 → 误以为「共振≥3 才入选」。因子台账判据是「综合分 ≥1、每日 Top200」，
+            //    与埋伏池的「共振≥3」是两套口径，必须在详情页写清楚。）
+            val factorPick = try {
+                val f = java.io.File(appCtx.filesDir, "pick_signals.jsonl")
+                if (!f.exists()) null else {
+                    val cal = java.util.Calendar.getInstance()
+                    cal.add(java.util.Calendar.DAY_OF_YEAR, -8)
+                    val cutoff = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+                        .format(cal.time)
+                    f.readLines().asReversed().firstOrNull { ln ->
+                        if (ln.isBlank()) return@firstOrNull false
+                        val o = runCatching { org.json.JSONObject(ln) }.getOrNull()
+                            ?: return@firstOrNull false
+                        o.optString("src") == "因子" &&
+                            o.optString("date") >= cutoff &&
+                            o.optString("code").replace(Regex("^(sh|sz|bj)"), "") == bareCode
+                    }?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+                }
+            } catch (e: Exception) { null }
 
             // 检查是否被取消或 view 已销毁
             ensureActive()
@@ -2955,6 +2977,23 @@ class StockDetailFragment : Fragment() {
                         textSize = 9f
                         setTextColor(Color.parseColor("#0D47A1"))
                         setBackgroundColor(Color.parseColor("#E3F2FD"))
+                        setPadding(6, 4, 6, 4)
+                        setLineSpacing(2f, 1f)
+                    })
+                }
+                // 2026-12-14：因子页「因子已入选」——写明判据，避免与「埋伏共振≥3」混淆
+                if (factorPick != null) {
+                    val d = factorPick.optString("date", "—")
+                    val sc = factorPick.optDouble("score", 0.0)
+                    aiResultContainer.addView(TextView(requireContext()).apply {
+                        text = "🧪 因子已入选：$d · 12 因子综合分 ${"%.0f".format(sc)}\n" +
+                            "入选判据 = 综合打分 ≥1（全池打分排序取前 200 只/天）——**与埋伏池的「共振≥3」是两套口径**：\n" +
+                            "· 因子分：估值/成长/动量/资金 12 因子合成，看「值不值得关注」；\n" +
+                            "· 埋伏共振：近 60 日买卖点相差≤2 日的信号对数≥3，看「当下是不是共振买点」。\n" +
+                            "所以本票可以「因子入选但共振不足」，两者不矛盾，也不代表共振口径失效。"
+                        textSize = 9f
+                        setTextColor(Color.parseColor("#00695C"))
+                        setBackgroundColor(Color.parseColor("#E0F2F1"))
                         setPadding(6, 4, 6, 4)
                         setLineSpacing(2f, 1f)
                     })

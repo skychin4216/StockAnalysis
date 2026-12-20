@@ -25,7 +25,8 @@
   仍受 WBO 的 live/token/心跳/HMAC、主板、单笔 3 万上限、价格>0 五道安全闸约束。
 
 ★ 2026-12-06 心跳续期（为什么 --push 会多跑几分钟）：
-  WBO.resonance_poll 每轮要导出全历史K线/分钟线/竞价全推，实测 70~140s 一轮；
+  WBO 文件桥接按 CHECK_INTERVAL_SEC=10 秒轮询 orders.json（见 core/qmt/WBO.py:37），
+  但每轮还要导出全历史K线/分钟线/竞价全推，实际读单可能明显滞后；
   而 live_heartbeat + token 的 TTL 只有 30s。一次性 write_orders 签发的令牌，
   在 QMT 下一轮读到之前必然过期 → 每轮写 BLOCKED(>30s)、passorder 永远 0。
   所以 --push 之后默认启动 keepalive：每 8s 重新签发 token + 刷新心跳，
@@ -68,6 +69,7 @@ AUCTION_REQ = os.path.join(BR, 'auction_request.json')
 AUCTION_SNAP = os.path.join(BR, 'auction_snapshot.json')
 LEADERS = os.path.join(BR, 'auction_leaders.json')
 HEARTBEAT = os.path.join(BR, 'live_heartbeat.json')
+CODE_NAMES = os.path.join(ROOT, 'data', 'code_names.json')
 QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
 # 真实 `PYTHON PASSORDER` 写在另一份日志里，只看 FormulaOutput 会误报「报单 0 次」。
 QMT_TRADE_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_Formula_*.log'
@@ -143,24 +145,50 @@ def qmt_log_diag():
     # 这里把「策略 print 在哪 / 跑了几个实例 / 最近是不是手动停的」直接算出来。
     # 实例判定以当天主日志 doRun / doStop 配对为准，不数一整天出现过的 reqid
     # （同一模型反复启停会有 _00030030/33/36/46 一堆历史 reqid，会误报成多实例）。
+    # 2026-12-07 P0：`Stop-Process -Force` 重启客户端不会写 doStop，
+    # 旧 reqid 会永远卡在「doRun 未配对」里 → 明明重启后只剩 1 个 WBO，
+    # 盘点仍报 2 个并触发重复消费告警，反而掩盖了收敛结果（今天实测）。
+    # 客户端每次启动由 startupAutorun 成批 doRun（相隔毫秒级），
+    # 以「最后一批 doRun」为界重建 active：该批之前的实例一律视为已随旧进程退出。
     active, reqids, last_stop, last_run = set(), set(), '', ''
     main_glob = r'D:\QMT\userdata\log\XtClient_%s.log' % time.strftime('%Y%m%d')
     mfs = sorted(glob.glob(main_glob), key=os.path.getmtime)
+
+    def _epoch(line):
+        try:
+            return time.mktime(time.strptime(line[:19], '%Y-%m-%d %H:%M:%S'))
+        except Exception:
+            return None
+
     if mfs:
         try:
             ml = open(mfs[-1], encoding='utf-8', errors='replace').read().splitlines()
+            runs, stops = [], []
             for l in ml:
                 if 'doRun' in l and 'm_requestID:' in l:
                     m = re.search(r'm_requestID:([^,\s]+)', l)
-                    if m:
-                        active.add(m.group(1))
-                        last_run = l[:19]
+                    if m and _epoch(l) is not None:
+                        runs.append((_epoch(l), m.group(1)))
                 if 'doStop' in l and 'm_qsRequestID:' in l:
                     m = re.search(r'm_qsRequestID:([^,\s]+)', l)
-                    if m:
-                        active.discard(m.group(1))
+                    if m and _epoch(l) is not None:
+                        stops.append((_epoch(l), m.group(1)))
                 if 'user click btn stop' in l:
                     last_stop = l[:19]
+            # 从最后一条 doRun 往前回溯，间隔 ≤10s 视为同一次客户端启动的批次
+            if runs:
+                batch_since = runs[-1][0]
+                for t, _rid in reversed(runs[:-1]):
+                    if batch_since - t > 10:
+                        break
+                    batch_since = t
+                last_run = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(batch_since))
+                for t, rid in runs:
+                    if t >= batch_since:
+                        active.add(rid)
+                for t, rid in stops:
+                    if t >= batch_since:
+                        active.discard(rid)
             reqids = set(re.findall(
                 r'(0?[A-Za-z]:[^,\s]*WBO(?:_META)?\.py_[A-Za-z0-9]+)', '\n'.join(ml)))
         except Exception:
@@ -238,6 +266,14 @@ def status():
         print('             ⚠ 检测到 %d 个 WBO 下单实例同时在跑；请只保留唯一一个，'
               '否则 orders.json 会被重复消费（WBO_Meta 纯数据实例不在此列）。'
               % d.get('active_by_model', {}).get('WBO', 0))
+        _wbo_ids = [str(r) for r in (d.get('active_reqids') or [])
+                    if 'WBO_META' not in str(r).upper()]
+        print('               活跃下单 reqid：%s' % ('、'.join(_wbo_ids) or '?'))
+        print('               处置①（推荐）：QMT「模型交易」界面停掉其中一个 WBO，只留 1 个；')
+        print('               处置②（UI 点停止无效时）：在**系统终端**（非 IDE 沙箱）执行')
+        print('                 python smalltools/qmt/qmt_instance_ctl.py --restart --apply --wait 90')
+        print('                 （会断开交易连接并需重登；startupAutorun 会自动各起 1 个干净实例）')
+        print('               ⚠ PC 侧无 SDK 可单独停止运行中的模型实例，故不能由脚本自动收敛。')
     elif d.get('active_by_model', {}).get('WBO_Meta', 0):
         print('             ℹ 模型交易实例 = WBO %d + WBO_Meta %d（纯数据），'
               '按设计各一个，不是多实例冲突。'
@@ -251,7 +287,7 @@ def status():
             and not (d.get('meta_full_export') or d.get('cb_export'))):
         print('             ⚠ WBO_Meta 在跑但 META_FULL_EXPORT / CB_EXPORT 都是 0：'
               'QMT 模拟模式 run_time 不触发，旧版 handlebar 直接 return。'
-              '请复制 v20261206d 源码重新粘贴并重新运行'
+              '请复制 v20261209a 源码重新粘贴并重新运行'
               '（exe「QMT 强制选择 → ⑥ 部署与源码」）。')
 
     hb = _load(HEARTBEAT)
@@ -348,9 +384,53 @@ def picks_from_push():
     return out
 
 
+def attach_names(rows):
+    """给竞价榜补股票名称（2026-12-09）。
+
+    `auction_leader.score_quotes(..., enrich=False)` 为了快不带 name，导致 QMT 强制选择页
+    显示成 `300300 sz300300 gap...`。这里只用 data/code_names.json（1713 只）查表，
+    缺的再走一次实时行情补；名称仅用于展示/订单备注，不参与任何打分与闸门。
+    """
+    try:
+        names = json.load(open(CODE_NAMES, encoding='utf-8')) or {}
+    except Exception:  # noqa: BLE001
+        names = {}
+    rows = rows or []
+    missing = []
+    for r in rows:
+        bare = re.sub(r'^(sh|sz|bj)', '', str(r.get('code') or ''), flags=re.I)
+        if not bare:
+            continue
+        # score_quotes(enrich=False) 会把 name 直接填成裸码（如 300300），
+        # 这既是 QMT 页「300300 sz300300」的来源，也必须与空名一样重查。
+        nm0 = str(r.get('name') or '').strip()
+        if nm0 and nm0 != bare:
+            continue
+        nm = names.get(bare) or ''
+        if nm:
+            r['name'] = nm
+        else:
+            missing.append(str(r.get('code')))
+    if missing:
+        try:
+            from market.rt_quote import rt_quote
+            q = rt_quote(sorted(set(missing))) or {}
+            by_bare = {re.sub(r'^(sh|sz|bj)', '', k, flags=re.I).lower(): (v or {}).get('name')
+                       for k, v in q.items()}
+            for r in rows:
+                bare = re.sub(r'^(sh|sz|bj)', '', str(r.get('code') or ''), flags=re.I)
+                nm0 = str(r.get('name') or '').strip()
+                if not bare or (nm0 and nm0 != bare):
+                    continue
+                r['name'] = by_bare.get(bare.lower()) or nm0
+        except Exception:  # noqa: BLE001
+            pass
+    return rows
+
+
 def picks_from_leaders(doc):
     out = []
-    for r in (doc.get('leaders') or []):
+    for r in attach_names(doc.get('leaders') or []):
         out.append({'name': r.get('name') or '', 'code': r.get('code') or '',
                     'period': '竞价龙头', 'price': float(r.get('auction_price') or 0),
                     'src': 'auction_leader', 'asof': doc.get('asof')})
@@ -459,7 +539,7 @@ def push_orders(picks, max_n=5, dry=False, keep_sec=KEEPALIVE_SEC):
     if keep_sec > 0:
         keep_orders_alive(seconds=keep_sec, since_epoch=since)
     else:
-        print('   ⚠ 未启动续期保活：QMT 轮询 70~140s/轮、token TTL 30s，'
+        print('   ⚠ 未启动续期保活：WBO 10s 轮询但全量导出拖慢读单、token TTL 30s，'
               '大概率 BLOCKED(>30s)。请跑 --keepalive 300。', flush=True)
     return orders
 
@@ -512,6 +592,7 @@ def leaders(top=10, force=False):
     except Exception as e:
         print('[leaders] 打分失败：%s' % e)
         rows = []
+    rows = attach_names(rows)
     doc = {'asof': snap.asof, 'source': snap.source,
            'capabilities': snap.capabilities, 'degraded': snap.degraded,
            'errors': snap.errors, 'generated_at': time.strftime('%Y-%m-%d %H:%M:%S'),

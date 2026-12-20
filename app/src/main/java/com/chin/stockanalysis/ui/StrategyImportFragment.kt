@@ -1130,6 +1130,70 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
      *   · 每天收盘后 AutoPickDaemon.afterClose 自动生成；
      *   · 「对话」里说「复盘」立即重算并回显（同一份文件，两处同步）。
      */
+    /**
+     * 2026-12-14 用户口径：康波周期上 APK，但**按需下载**（不随每日推送）。
+     * 统计页末尾只显示一行摘要 + 一个入口；点开页面才下载（约 30KB）。
+     */
+    private fun renderKondratieffEntry() {
+        val ctx = requireContext()
+        if (!this::statsContainer.isInitialized) return
+        statsContainer.findViewWithTag<View>("kondBox")?.let { statsContainer.removeView(it) }
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "kondBox"
+            setPadding(0, dp(10), 0, dp(8))
+        }
+        box.addView(TextView(ctx).apply {
+            text = "十一、🌊 康波周期（按需下载 · 不每日推送）"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#00695C"))
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        })
+        val f = java.io.File(ctx.filesDir, "kondratieff.json")
+        val doc = runCatching {
+            if (f.exists() && f.length() > 2) org.json.JSONObject(f.readText()) else null
+        }.getOrNull()
+        val lw = doc?.optJSONObject("long_wave")
+        val summary = if (doc != null && lw != null && lw.optBoolean("ok")) {
+            val cs = doc.optJSONObject("countries")
+            val top = if (cs != null) cs.keys().asSequence().take(3).mapNotNull { k ->
+                cs.optJSONObject(k)?.let { k to it.optString("phase") }
+            }.joinToString(" / ") { (k, p) -> k + "·" + p } else ""
+            "长波：" + lw.optString("phase") + "（" + lw.optString("leg") + "段 " +
+                (lw.optDouble("progress", 0.0) * 100).toInt() + "%）· 下一" +
+                lw.optString("next_turn") + "约 " + lw.optInt("next_turn_year") + " 年\n" +
+                (if (top.isNotBlank()) "国别：" + top + " …\n" else "") +
+                "数据 " + doc.optString("built", "—").replace("T", " ")
+        } else {
+            "本机还没有康波数据（点下面按钮按需拉一次，约 30KB，不随每日推送）"
+        }
+        box.addView(TextView(ctx).apply {
+            text = summary
+            textSize = 11f
+            setTextColor(Color.parseColor("#37474F"))
+            setPadding(dp(2), dp(4), dp(2), dp(6))
+        })
+        box.addView(TextView(ctx).apply {
+            text = if (doc == null) "⬇ 下载并查看" else "🌊 查看波形"
+            textSize = 11.5f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#00695C"))
+                cornerRadius = dp(6).toFloat()
+            }
+            minHeight = 0
+            minWidth = 0
+            setOnClickListener { KondratieffFragment.show(parentFragmentManager) }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        })
+        statsContainer.addView(box)
+    }
+
     private fun renderLocalPostmortem() {
         val ctx = requireContext()
         if (!this::statsContainer.isInitialized) return
@@ -1284,6 +1348,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             })
             // 2026-11-14：即使没有 workbench_stats.json，复盘块也自动显示（有就渲染，没有就一行提示）
             renderLocalPostmortem()
+            renderKondratieffEntry()
             done()
             return
         }
@@ -1295,6 +1360,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 renderWorkbenchStats(txt)
                 // 2026-11-14 用户口径：统计渲染完**自动**把本机复盘追加到末尾（无控件、无点击）
                 renderLocalPostmortem()
+                renderKondratieffEntry()
                 val t = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
                     .format(java.util.Date(f.lastModified()))
                 setBusy(false, "✅ 统计已刷新（本地 · $t 下载）")
@@ -2392,7 +2458,9 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 val prompt = sb.toString()
                 withContext(Dispatchers.Main) {
                     setBusy(false, "✅ 已生成跨周期分析请求")
-                    (activity as? MainActivity)?.switchToChatAndSend(prompt)
+                    (activity as? androidx.fragment.app.FragmentActivity)?.let {
+                        com.chin.stockanalysis.ui.AiChatLauncher.open(it, prompt)
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "跨周期分析失败: ${e.message}", e)

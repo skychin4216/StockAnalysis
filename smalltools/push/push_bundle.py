@@ -35,11 +35,13 @@ import time
 
 ROOT = ROOT
 OUT = os.path.join(ROOT, "data", "push_latest.json")
+# 2026-12-09：静态大块（长线价值表/板块成分/周更宇宙）拆到独立包，主包只留动态段
+STATIC_OUT = os.path.join(ROOT, "data", "push_static.json")
 PUSH_KEY = "stockanalysis/quant/push_latest.json"
-LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "_pick_ledger.jsonl")
+LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 PRE8_LIGHT = os.path.join(ROOT, "data", "pre8_light_parts.json")
-PUSH_STATE = os.path.join(ROOT, "data", "_records", "_push_latest_upload.json")
+PUSH_STATE = os.path.join(ROOT, "data", "records", "push_latest_upload.json")
 FALLBACK_PICK_HEADER = ["名称", "代码", "板块", "周期", "来源", "评分", "入选价",
                         "低吸", "高抛", "入选日", "入选理由", "账户", "大盘"]
 _LAST_PUSH_UPLOAD = [0.0]
@@ -58,7 +60,10 @@ def _account_label(code):
 
 
 def _latest_ledger():
-    """取账本最后一条有效记录（含 picks）；没有返回 {}。"""
+    """取**当日**账本最后一条有效记录（含 picks）；隔夜/空池一律返回 {}。
+
+    2026-12-10 用户口径：没有当日选股就老实返回空，禁止拿昨天的 picks 充数。
+    """
     if not os.path.isfile(LEDGER):
         return {}
     try:
@@ -72,6 +77,8 @@ def _latest_ledger():
         except ValueError:
             continue
         if isinstance(d, dict) and d.get("picks"):
+            if str(d.get("asof") or "")[:10] != datetime.date.today().isoformat():
+                continue
             return d
     return {}
 
@@ -113,6 +120,105 @@ def _ledger_meta():
     return out
 
 
+def _source_labels():
+    """code(6位) → 四类来源标签（2026-12-07 用户要求，仅用于推送表展示）。
+
+    数据源都是已经落盘的事实：
+      · `AutoQuant/data/dag_screen_latest.json` 的 `extra.wbo_scheme`
+        = A/B/C → WBO主循环，LEADER_L3 → 龙头L3
+      · `data/_auction_direct.json` 的 hits → 竞价直达
+      · `fund_flow_pipeline` 的 ffDirectHits 若出现 → 资金流直达
+    不改任何选股/下单口径，只影响「分段/来源」这一列的文字。
+    """
+    out = {}
+    try:
+        p = os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json")
+        d = json.load(open(p, encoding="utf-8")) or {}
+        for _period, rows in (d.get("result") or {}).items():
+            for x in (rows or []):
+                if not isinstance(x, dict):
+                    continue
+                c6 = str(x.get("code") or x.get("secid") or "")[-6:]
+                if not c6:
+                    continue
+                ex = x.get("extra") or {}
+                sch = str(ex.get("wbo_scheme") or "")
+                if sch == "LEADER_L3":
+                    out[c6] = "龙头L3"
+                elif sch:
+                    out[c6] = "WBO主循环"
+                if ex.get("ff_direct") or ex.get("ffDirect"):
+                    out[c6] = "资金流直达"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        p = os.path.join(ROOT, "data", "_auction_direct.json")
+        d = json.load(open(p, encoding="utf-8")) or {}
+        for h in (d.get("hits") or []):
+            c6 = str(h.get("code") or h.get("secid") or "")[-6:]
+            if c6:
+                out[c6] = "竞价直达"
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _short_exit_note():
+    """短线持有规则（2026-12-07 用户口径）。
+
+    依据 D+1~D+5 区间统计：71.2% 到过 +1%、45.6% 到过 +3%，但 69.9% 先跌破 -3%。
+    所以「到 +1% 不卖」「跌 3% 不止损」是收益被吃掉的主因。
+    规则：+1% 卖 1/3、+3% 再卖 1/3、-3% 硬止损、自高点回撤 1.5% 清剩余。
+    """
+    return "短T规则:+1卖⅓/+3卖⅓/-3止损/回撤1.5清"
+
+
+def _hold_codes():
+    """已持仓代码（用户：锁仓个股不加短T规则）。"""
+    out = set()
+    try:
+        arr = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
+        for h in (arr if isinstance(arr, list) else []):
+            c6 = str(h.get("code") or "")[-6:]
+            if c6:
+                out.add(c6)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _tag_source_column(hdr, rows):
+    """把 19 列主表的「分段/来源」列改写为四类来源标签；无标记的保留原值。
+
+    同时给短线票的「备注」列追加短T规则（龙头L3 与已持仓票除外）。
+    """
+    try:
+        ci = hdr.index("分段/来源")
+        cc = hdr.index("代码")
+    except ValueError:
+        return rows
+    labels = _source_labels()
+    holds = _hold_codes()
+    note_ci = hdr.index("备注") if "备注" in hdr else -1
+    rule = _short_exit_note()
+    out = []
+    for r in rows:
+        r = list(r)
+        if len(r) > max(ci, cc):
+            c6 = str(r[cc])[-6:]
+            src = labels.get(c6) or ""
+            if src:
+                r[ci] = src
+            # 短线票且非龙头、非持仓 → 追加短T规则
+            if note_ci >= 0 and len(r) > note_ci:
+                tag = str(r[ci])
+                if ("短线" in " ".join(map(str, r))) and src != "龙头L3" and c6 not in holds:
+                    if rule not in str(r[note_ci]):
+                        r[note_ci] = (str(r[note_ci]).rstrip("；; ") + "；" + rule).lstrip("；")
+        out.append(r)
+    return out
+
+
 def pick_section():
     doc = _latest_ledger()
     # 2026-11-07：19 列主表由 `_useful_cols.COLS` 单一事实源生成（邮件正文表格、
@@ -126,6 +232,8 @@ def pick_section():
             UC = importlib.import_module("smalltools.util.useful_cols")
         hdr19, rows19 = UC.project(doc)
         if hdr19 and rows19:
+            # 2026-12-07：来源列改写成四类（竞价直达/资金流直达/龙头L3/WBO主循环）
+            rows19 = _tag_source_column(hdr19, rows19)
             return {"title": "当日选股主表（19列定稿）",
                     "header": hdr19, "rows": rows19,
                     "note": "列口径=_useful_cols.COLS；定位5/机构国家队/主力成本/BB·WR·股息率/"
@@ -137,7 +245,7 @@ def pick_section():
         print("[useful_cols] 回落旧 13 列表:", _e)
     header = list(FALLBACK_PICK_HEADER)
     acc = {}
-    hp = os.path.join(ROOT, "data", "_holdings.json")
+    hp = os.path.join(ROOT, "data", "holdings.json")
     try:
         for h in json.load(open(hp, encoding="utf-8")):
             if isinstance(h, dict):
@@ -164,7 +272,7 @@ def pick_section():
         ])
     return {"title": "当日选股推送(结构化,含板块/买卖区间/入选理由)",
             "header": header, "rows": rows,
-            "note": "源:_pick_ledger.jsonl 最近一轮; 账户与 PC 持仓同步; 买卖区间来自 t_plans/订单计划(无则空)。"}
+            "note": "源:pick_ledger.jsonl 最近一轮; 账户与 PC 持仓同步; 买卖区间来自 t_plans/订单计划(无则空)。"}
 
 
 def monitor_section():
@@ -179,7 +287,7 @@ def monitor_section():
     if not rows:
         hdr = ["账户", "名称", "代码", "数量", "成本", "板块", "状态"]
         try:
-            holds = json.load(open(os.path.join(ROOT, "data", "_holdings.json"), encoding="utf-8"))
+            holds = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
             try:
                 from util import account_labels as al 
             except ImportError:
@@ -251,6 +359,12 @@ def _risk_level_map():
 
 
 def tplan_section():
+    # 2026-12-17：resolve_name 在 L1073 是函数内局部 import，本函数调用时未定义 → NameError。
+    try:
+        from util.code_name import resolve_name
+    except ImportError:
+        def resolve_name(code, fallback=None):
+            return fallback or code
     fs = sorted(glob.glob(os.path.join(TPLAN_DIR, "*.json")))
     if not fs:
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
@@ -259,7 +373,9 @@ def tplan_section():
             doc = json.load(f)
     except (OSError, ValueError):
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
-    # 2026-11-09 用户口径：此表只列 PC 精选（apk 精选/main 账户不混入）；风险级并入做T计划。
+    # 2026-12-19 修正：原「只列非 main 账户」过滤 + 12-18 计划只生成了 600127(main) + QMT 实盘持仓
+    # 当时未同步 → 远程推送 items.tplan.rows=0「做T消息为空」。现列出全部持仓计划（含 main/qmt_live），
+    # 账户列保留用于区分；若某账户已删除仍跳过。
     try:
         from util import account_labels as _al 
     except ImportError:
@@ -270,7 +386,7 @@ def tplan_section():
     # name 字段，原来直接 `or str(secid)[-6:]` 把代码当名称。先用实仓 _holdings.json 补名称。
     name_map = {}
     try:
-        holds = json.load(open(os.path.join(ROOT, "data", "_holdings.json"), encoding="utf-8"))
+        holds = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
         for h in holds:
             if isinstance(h, dict):
                 c6 = str(h.get("code") or "")[-6:]
@@ -285,14 +401,17 @@ def tplan_section():
         if not isinstance(p, dict) or p.get("error"):
             continue
         acc = _al.of_code(str(secid)[-6:])
-        if acc == "main":
-            continue                      # 2026-11-09 用户口径：apk 精选持仓不进做T计划表
+        try:
+            if _al.is_deleted(acc):
+                continue                  # 已删除账户不再出计划
+        except Exception:  # noqa: BLE001
+            pass
         buy = p.get("buy_tiers") or []
         sell = p.get("sell_tiers") or []
         adv = p.get("pos_advice") or {}
         c6 = str(secid)[-6:]
         rows.append([
-            str(p.get("name") or "").strip() or name_map.get(c6, "") or c6,
+            resolve_name(secid, fallback=p.get("name")),
             c6,
             _account_label(secid),
             str(p.get("base") or ""),
@@ -302,16 +421,16 @@ def tplan_section():
             str(adv.get("action_cn") or "") if isinstance(adv, dict) else "",
             risk_map.get(c6, "—"),
         ])
-    return {"title": "⏱ 持仓做T计划（结构化 · 仅PC精选） %s" % str(doc.get("date") or ""),
-            "header": header, "rows": rows,
-            "note": "源：data/t_plans 最新文件；只列 PC 精选等 PC 账户（apk 精选/main 不在此表）；"
-                    "风险级由复盘包 holdings 表合并（2026-11-09 用户需求）。"}
+    return {"title": "⏱ 持仓做T计划（结构化 · 全部持仓） %s" % str(doc.get("date") or ""),
+            "header": header, "rows": rows, "total": len(rows),
+            "note": "源：data/t_plans 最新文件；列出全部持仓（主账户/QMT实盘等，账户列区分）；"
+                    "风险级由复盘包 holdings 表合并。"}
 
 
 def accounts_section():
     """账户全景：APK 上行的账户清单 + PC 本地新增账户，供 APK 表格核对。"""
     acc_path = os.path.join(ROOT, "data", "holdings_accounts.json")
-    hold_path = os.path.join(ROOT, "data", "_holdings.json")
+    hold_path = os.path.join(ROOT, "data", "holdings.json")
     try:
         with open(acc_path, encoding="utf-8") as f:
             groups = json.load(f).get("accounts") or {}
@@ -395,6 +514,45 @@ def qmt_holdings_section():
     }
 
 
+STATIC_KEYS = ("long_value_table", "board_members", "candidate_universe")
+
+
+def _split_static(doc):
+    """把静态大块挪到独立包 push_static.json，主包只留 `static_asof` 标记。
+
+    2026-12-09 用户反馈「COS 很费钱」+ 实测主包 1243KB 里
+      long_value_table 343KB / board_members 165KB / candidate_universe 99KB（合计 607KB），
+    而真正每轮变化的 items(picks/tplan/qmt) 只有 2KB —— 大块每天不变却跟着每轮推。
+    拆分后主包约 20~30KB（含 sector_pool），静态包按 asof 变化才上传一次。
+    """
+    parts = {k: doc.pop(k) for k in STATIC_KEYS if k in doc}
+    if not parts:
+        return False
+    try:
+        asof = str((parts.get("long_value_table") or {}).get("asof")
+                   or datetime.date.today().isoformat())
+        # 内容哈希做指纹：不变就不重写文件（mtime 不变 → upload_static 自动跳过上传）
+        body = json.dumps({k: v for k, v in parts.items() if k != "generated_at"},
+                          ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        h = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+        st = _load_push_state()
+        if st.get("static_hash") != h:
+            parts["asof"] = asof
+            parts["generated_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            tmp = STATIC_OUT + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(parts, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, STATIC_OUT)
+            st["static_hash"] = h
+            _save_push_state(st)
+        doc["static_asof"] = asof
+        doc["static_bytes"] = os.path.getsize(STATIC_OUT) if os.path.exists(STATIC_OUT) else 0
+        return True
+    except Exception as e:  # noqa: BLE001
+        print("[static] 拆分失败（主包仍带静态块）: %s" % e)
+        return False
+
+
 def build(skip_picks=False):
     """生成 push_latest.json。
 
@@ -455,7 +613,7 @@ def build(skip_picks=False):
         pass
     # 板块成分（APK 兜底）：build 与守护推送两条路径都带上
     try:
-        _bm = os.path.join(os.path.dirname(OUT), "_board_members.json")
+        _bm = os.path.join(os.path.dirname(OUT), "board_members.json")
         if os.path.isfile(_bm):
             with open(_bm, encoding="utf-8") as _f:
                 _bd = json.load(_f)
@@ -470,6 +628,39 @@ def build(skip_picks=False):
                 doc["board_members"] = {"count": len(_slim), "items": _slim}
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-11：任何进程（含旧版 holdings_flow）无候选轮都不能把当日主表冲成 0。
+    # 最终兜底从 pick_round_ledger 恢复今日真实候选，保证 push_latest 不再「今天没票」。
+    try:
+        if not (doc.get("items", {}).get("picks") or {}).get("rows"):
+            _rl = os.path.join(ROOT, "data", "selection_records", "engine_live",
+                               "pick_round_ledger.jsonl")
+            _today = datetime.date.today().isoformat()
+            _rec = None
+            if os.path.isfile(_rl):
+                with open(_rl, encoding="utf-8") as _rf:
+                    for _ln in _rf:
+                        try:
+                            _d = json.loads(_ln)
+                        except ValueError:
+                            continue
+                        if str(_d.get("asof") or "")[:10] == _today and _d.get("picks"):
+                            _rec = _d
+            if _rec:
+                _ps = _codes_to_picks({str(p.get("code") or p.get("secid")): p
+                                       for p in _rec.get("picks") or []})
+                from util import useful_cols as _UC
+                _tmp = {"asof": _today, "state": "盘中选股", "picks": _ps}
+                _hdr, _rws = _UC.project(_tmp)
+                if _hdr and _rws:
+                    _sec = {"title": "远程推送精选（即时 · 19列主表）",
+                            "header": _hdr, "rows": _rws,
+                            "note": "无候选轮从 pick_round_ledger 恢复今日主表"}
+                    doc.setdefault("items", {})["picks"] = _sec
+                    items["picks"] = _sec
+                    doc["asof"] = _today
+                    print("[push_latest] 已从台账恢复今日候选 %d 行" % len(_rws))
+    except Exception as _e:  # noqa: BLE001
+        print("[push_latest] 今日候选恢复跳过: %s" % str(_e)[:120])
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
     print("已生成 %s（选股 %d 行 / 做T %d 行）" % (
@@ -478,10 +669,10 @@ def build(skip_picks=False):
     return doc
 
 
-def upload():
-    """上传 push_latest.json；COS 未配置时静默跳过（守护路径不能抛 SystemExit）。"""
-    if not os.path.isfile(OUT):
-        build()
+def _put_file(path, key, label="推送表"):
+    """通用 PUT：COS 未配置时静默跳过（守护路径不能抛 SystemExit）。"""
+    if not os.path.isfile(path):
+        return False
     try:
         from cloud.cos_utils import configured, request
         from cloud.cloud_download import load_cloud_config
@@ -490,10 +681,10 @@ def upload():
         return False
     cfg = load_cloud_config()
     if not configured(cfg):
-        print("云端未配置，跳过推送表上传")
+        print("云端未配置，跳过%s上传" % label)
         return False
-    key = (cfg.get("push_key") or PUSH_KEY).lstrip("/")
-    with open(OUT, "rb") as f:
+    key = key.lstrip("/")
+    with open(path, "rb") as f:
         body = f.read()
     try:
         status, _, resp = request(
@@ -505,8 +696,167 @@ def upload():
     if 200 <= int(status) < 300:
         print("已上传 ✓ %s/%s (%d KB)" % (cfg["bucket"], key, len(body) // 1024))
         return True
-    print("推送表上传失败 HTTP %s" % status)
+    print("%s上传失败 HTTP %s" % (label, status))
     return False
+
+
+def upload():
+    """上传主包 push_latest.json（只含动态段：picks/tplan/qmt/sector_pool…，约 60KB）。"""
+    if not os.path.isfile(OUT):
+        build()
+    # 2026-12-09：无论 build 还是 publish 产物，上传前统一把静态块拆出去（幂等）
+    try:
+        with open(OUT, encoding="utf-8") as _f:
+            _doc = json.load(_f)
+        if _split_static(_doc):
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(_doc, _f, ensure_ascii=False, indent=2)
+    except Exception as _e:  # noqa: BLE001
+        print("[static] 上传前拆分失败: %s" % str(_e)[:100])
+    try:
+        from cloud.cloud_download import load_cloud_config
+        _cfg = load_cloud_config()
+    except Exception:  # noqa: BLE001
+        _cfg = {}
+    ok = _put_file(OUT, _cfg.get("push_key") or PUSH_KEY, "推送表")
+    upload_auction_leaders()          # 竞价龙头单独小文件，APK「下载→竞价龙头」用
+    return ok
+
+
+def _auction_fwd(doc):
+    """给竞价龙头补 D+1~D+5 巡诊（2026-12-11）。
+
+    口径：asof=信号日，signal_price=auction_price（回退信号日收盘）；
+    D+1~D+5 取信号日之后 5 根日线的高/低相对信号价的百分比，走消毒后的 kline_store。
+    """
+    if not doc or not doc.get("leaders"):
+        return doc
+    def _code(c):
+        s = str(c or '').strip().lower()
+        d = ''.join(x for x in s if x.isdigit())
+        if len(d) != 6:
+            return s
+        return ('sh' if d[0] in '659' else 'bj' if d[0] == '8' else 'sz') + d
+    try:
+        from kline import kline_store as _KS
+        # 2026-12-13：只为几位竞价龙头补 D+1~D+5 → 按票分片。
+        # 原 `_KS.load_store()` 全量解析 400MB（exe 点开「竞价龙头巡诊」+1.55GB / 卡 20 秒）。
+        codes = [_code(ld.get('code')) for ld in doc['leaders']]
+        store = _KS.load_store_for(codes, bars=30) or {}  # 信号日前后 + D+1~D+5
+    except Exception:  # noqa: BLE001
+        return doc
+    day0 = str(doc.get('asof') or '')[:10]
+    for ld in doc['leaders']:
+        snaps = (store.get(_code(ld.get('code'))) or {}).get('snaps') or []
+        idx = next((i for i, x in enumerate(snaps)
+                    if str(x.get('date') or '')[:10] >= day0), None)
+        if idx is None:
+            continue
+        base = float(ld.get('auction_price') or 0) or float(snaps[idx].get('close') or 0)
+        if base <= 0:
+            continue
+        win = snaps[idx + 1: idx + 6]
+        if not win:
+            continue
+        fwd = {'base': round(base, 3), 'days': 0}
+        for i, b in enumerate(win, 1):
+            hi = float(b.get('high') or 0)
+            lo = float(b.get('low') or 0)
+            cl = float(b.get('close') or 0)
+            fwd['d%d' % i] = {
+                'date': str(b.get('date') or '')[:10],
+                'hi%': round((hi / base - 1) * 100, 2) if hi > 0 else None,
+                'lo%': round((lo / base - 1) * 100, 2) if lo > 0 else None,
+                'close%': round((cl / base - 1) * 100, 2) if cl > 0 else None,
+            }
+        fwd['days'] = len(win)
+        fwd['max_hi%'] = max([x['hi%'] for x in fwd.values() if isinstance(x, dict) and x.get('hi%') is not None] or [0])
+        ld['fwd'] = fwd
+    return doc
+
+
+_AUCTION_FWD_CACHE = {'sig': None, 'doc': None}
+
+
+def upload_auction_leaders(force=False):
+    """上传 data/qmt_bridge/auction_leaders.json 到 <push_key 目录>/auction_leaders.json。
+
+    2026-12-09：竞价龙头已走 relay 明细消息，这里补一个可回看的下载项。
+    2026-12-11：补 D+1~D+5 巡诊字段，APK 只展示不重算。
+    """
+    src = os.path.join(ROOT, "data", "qmt_bridge", "auction_leaders.json")
+    if not os.path.isfile(src):
+        return False
+    st = _load_push_state()
+    sig = "%d:%d" % (os.path.getsize(src), int(os.path.getmtime(src)))
+    if not force and st.get("auction_leaders_sig") == sig:
+        return True
+    try:
+        from cloud.cloud_download import load_cloud_config
+        _cfg = load_cloud_config()
+    except Exception as _e:  # noqa: BLE001
+        _cfg = {}
+    if _AUCTION_FWD_CACHE['sig'] != sig:
+        try:
+            _doc = json.load(open(src, encoding='utf-8'))
+            _AUCTION_FWD_CACHE['doc'] = json.dumps(_auction_fwd(_doc), ensure_ascii=False, indent=1)
+        except Exception as _e:  # noqa: BLE001
+            print('[竞价巡诊] 跳过: %s' % str(_e)[:100])
+            _AUCTION_FWD_CACHE['doc'] = None
+        _AUCTION_FWD_CACHE['sig'] = sig
+    body = _AUCTION_FWD_CACHE['doc']
+    base = ((_cfg.get("push_key") or PUSH_KEY).rstrip("/")).rsplit("/", 1)[0]
+    if body:
+        try:
+            from cloud.cos_utils import request as _cos_request  # noqa: F401
+        except Exception:  # noqa: BLE001
+            pass
+        # 直接复用 _put_file 的 COS 调用：写临时文件(body)再上传，避免改公共签名层。
+        tmp = src + '.fwd.json'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(body)
+        ok = _put_file(tmp, base + "/auction_leaders.json", "竞价龙头")
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    else:
+        ok = _put_file(src, base + "/auction_leaders.json", "竞价龙头")
+    if ok:
+        st["auction_leaders_sig"] = sig
+        _save_push_state(st)
+    return ok
+
+
+def upload_static(force=False):
+    """上传静态包 push_static.json（长线价值表/板块成分/周更宇宙）。
+
+    2026-12-09：内容不变就不再上传（用 size+mtime 做指纹），一天最多几次。
+    """
+    if not os.path.isfile(STATIC_OUT):
+        return False
+    st = _load_push_state()
+    sig = "%d:%d" % (os.path.getsize(STATIC_OUT), int(os.path.getmtime(STATIC_OUT)))
+    if not force and st.get("static_sig") == sig:
+        return True
+    # 2026-12-09 用户口径：**静态包每天最多推一次**（数据本身就是日更/周更，
+    # 同一天内重复上传只会白花流量费）。需要当天强推用 force=True。
+    _today = datetime.date.today().isoformat()
+    if not force and st.get("static_upload_date") == _today:
+        print("[static] 今日已上传过静态包，跳过（每日最多一次）")
+        return True
+    try:
+        from cloud.cloud_download import load_cloud_config
+        _cfg = load_cloud_config()
+    except Exception:  # noqa: BLE001
+        _cfg = {}
+    base = ((_cfg.get("push_key") or PUSH_KEY).rstrip("/")).rsplit("/", 1)[0]
+    ok = _put_file(STATIC_OUT, base + "/push_static.json", "静态包")
+    if ok:
+        st["static_sig"] = sig
+        st["static_upload_date"] = _today
+        _save_push_state(st)
+    return ok
 
 
 def _load_push_state():
@@ -554,18 +904,39 @@ def _maybe_auto_orders(doc, reason):
         print('[auto_orders] 推送出口跳过: %s' % str(e)[:120], flush=True)
 
 
-def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
+def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=None):
     """push_latest 唯一发布出口：重建 → 内容指纹去重 → 单次 PUT。
 
     codes 非空时走远程推送 payload 的 19 列即时主表；否则走账本版 19 列主表。
     同一稳定内容在 dedupe_sec 内只上传一次，force=True（08:30/复盘包）强制上行。
     """
+    _prev = {}
+    try:
+        if os.path.isfile(OUT):
+            with open(OUT, encoding="utf-8") as _pf:
+                _prev = json.load(_pf) or {}
+    except Exception:
+        _prev = {}
     if codes is not None:
-        update_picks_from_codes(codes or {}, upload_now=False)
+        update_picks_from_codes(codes or {}, upload_now=False, asof=asof)
     else:
         build()
     with open(OUT, encoding="utf-8") as f:
         doc = json.load(f)
+    # 2026-12-11：无候选的 holdings_flow/情报轮不能把当日主表冲成 0 行。
+    # 若上一版就是今天且有候选、本次重建为空，保留 picks 主表与 asof。
+    try:
+        _today = datetime.date.today().isoformat()
+        _prev_picks = (_prev.get("items") or {}).get("picks") or {}
+        _new_picks = (doc.get("items") or {}).get("picks") or {}
+        if (not codes and str(_prev.get("asof") or "")[:10] == _today
+                and len(_prev_picks.get("rows") or []) > 0
+                and len(_new_picks.get("rows") or []) == 0):
+            doc.setdefault("items", {})["picks"] = _prev_picks
+            doc["asof"] = _prev.get("asof")
+            print("[push_latest] 本轮无候选，保留今日 %d 行主表" % len(_prev_picks.get("rows") or []))
+    except Exception:
+        pass
     # 2026-12-07 用户要求：每轮选股记「具体时刻(到秒/分钟)+实时价」，
     # 同时把 pick_meta 挂到推包供 APK 落 ai_selected_stock 的 created_at/buy_price。
     try:
@@ -589,9 +960,9 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
     except Exception:  # noqa: BLE001
         pass
     # 2026-11-29 §128：共振埋伏候选下发 APK（PC scan_short 的 +20 加分APK无本地数据源）
-    # 直接拷 _resonance_ambush.json 的 groups，APK 读同名顶层字段加分。
+    # 直接拷 resonance_ambush.json 的 groups，APK 读同名顶层字段加分。
     try:
-        _ra = os.path.join(os.path.dirname(OUT), "_resonance_ambush.json")
+        _ra = os.path.join(os.path.dirname(OUT), "resonance_ambush.json")
         if os.path.isfile(_ra):
             with open(_ra, encoding="utf-8") as _f:
                 _rd = json.load(_f)
@@ -609,7 +980,7 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
     # TTM每股派息 / 分红融资比 / 行业 / ST 标记（约 300KB）。APK 端 LongValueGateNode.kt
     # 用当日收盘价算 TTM 股息率再与阈值比较，两端同口径。
     try:
-        _lvt = os.path.join(os.path.dirname(OUT), "_long_value_table.json")
+        _lvt = os.path.join(os.path.dirname(OUT), "long_value_table.json")
         if os.path.isfile(_lvt):
             with open(_lvt, encoding="utf-8") as _f:
                 _ld = json.load(_f)
@@ -624,10 +995,10 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
     except Exception:  # noqa: BLE001
         pass
     # 2026-12-04：板块成分随包下发（APK 取不到东财成分时的兜底；用户反馈龙头页/股池
-    # 经常「正在取成分→限流」）。源 data/_board_members.json（496 板块，PC 每日补拉），
+    # 经常「正在取成分→限流」）。源 data/board_members.json（496 板块，PC 每日补拉），
     # 只带 3~120 只成员、代码带 sh/sz 前缀，整体约 150~300KB。
     try:
-        _bm = os.path.join(os.path.dirname(OUT), "_board_members.json")
+        _bm = os.path.join(os.path.dirname(OUT), "board_members.json")
         if os.path.isfile(_bm):
             with open(_bm, encoding="utf-8") as _f:
                 _bd = json.load(_f)
@@ -643,6 +1014,30 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
                     json.dump(doc, _f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-09 用户口径：板块池分类随包下发（PC 主算）——
+    # 传统周期/价值 ≤4（龙头+弹性）、冷门 1（只龙头）、暴涨后暴跌 ≤4、其余热门 3大3中3小。
+    # APK 只用其中的 `mode` 决定取样（票码仍用本地更全的日线），保证双端分类一致。
+    try:
+        try:
+            from sector import sector_pool as _SP
+        except ImportError:
+            import importlib
+            _SP = importlib.import_module("smalltools.sector.sector_pool")
+        _sp = _SP.ensure()
+        if _sp and _sp.get("sectors"):
+            doc["sector_pool"] = {
+                "asof": _sp.get("asof"), "count": _sp.get("count"),
+                "stats": _sp.get("stats"), "sectors": _sp.get("sectors"),
+            }
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(doc, _f, ensure_ascii=False, indent=2)
+    except Exception as _e:  # noqa: BLE001
+        print("[sector_pool] 跳过: %s" % str(_e)[:100])
+    # 2026-12-09：build() 之后 publish 流程又挂了 board_members/long_value_table，
+    # 这里**再拆一次**再上传，否则主包又回到 1MB（实测 1071KB）。
+    if _split_static(doc):
+        with open(OUT, "w", encoding="utf-8") as _f:
+            json.dump(doc, _f, ensure_ascii=False, indent=2)
     # 2026-12-07：候选包一旦更新就自动生成 QMT 模拟订单（交易时段内）。
     # 放在去重前：即使内容指纹未变，auto_orders 自身按日/按代码去重，重复调用无副作用。
     _maybe_auto_orders(doc, reason)
@@ -656,7 +1051,17 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0):
     ok = upload()
     if ok:
         _LAST_PUSH_UPLOAD[0] = now
-        _save_push_state({"sig": sig, "at": now, "reason": reason})
+        # 2026-12-09：合并写而不是覆盖 —— 覆盖会把 static_hash/static_sig 冲掉，
+        # 导致静态包每轮都被判定"变了"重传（实测 608KB×每轮）。
+        _st = _load_push_state()
+        _st.update({"sig": sig, "at": now, "reason": reason})
+        _save_push_state(_st)
+        # 2026-12-09：静态包单独上传（内容不变自动跳过，一天最多几次）
+        try:
+            if upload_static():
+                pass
+        except Exception as _e:  # noqa: BLE001
+            print("[static] 上传跳过: %s" % str(_e)[:100])
     return ok
 
 
@@ -673,7 +1078,11 @@ def build_and_upload(min_interval=15.0):
 
 def _codes_to_picks(codes):
     picks = []
-    for _, p in sorted((codes or {}).items()):
+    # 2026-12-09：按传入顺序（dict 有序）而不是 sorted —— 档位优先级由调用方决定，
+    # 排序会把「短线/中线」等强档打乱成按 secid 字典序。
+    # 2026-12-13：统一补名（原 `p.get("name") or secid` 把无 name 的票显示成代码）
+    from util.code_name import resolve_name
+    for _, p in (codes or {}).items():
         if not isinstance(p, dict):
             continue
         secid = str(p.get("secid") or p.get("code") or "").strip()
@@ -681,8 +1090,8 @@ def _codes_to_picks(codes):
             continue
         picks.append({
             "secid": secid,
-            "name": str(p.get("name") or secid),
-            "src": "远程推送",
+            "name": resolve_name(secid, fallback=p.get("name")),
+            "src": str(p.get("src") or "远程推送"),
             "period": str(p.get("period") or ""),
             "close": p.get("price") or 0,
             "price": p.get("price") or 0,
@@ -693,12 +1102,13 @@ def _codes_to_picks(codes):
     return picks
 
 
-def update_picks_from_codes(codes, upload_now=True):
+def update_picks_from_codes(codes, upload_now=True, asof=None):
     """把远程中继 payload 的 codes 写进 items.picks；通常应由 publish_push_bundle 调用。"""
     picks = _codes_to_picks(codes)
     doc = build(skip_picks=bool(picks))
     if picks:
-        tmp = {"asof": datetime.date.today().isoformat(), "state": "远程推送", "picks": picks}
+        _asof = str(asof or datetime.date.today().isoformat())[:10]
+        tmp = {"asof": _asof, "state": "远程推送", "picks": picks}
         try:
             from util import useful_cols as UC 
             hdr, rows = UC.project(tmp)
@@ -720,6 +1130,7 @@ def update_picks_from_codes(codes, upload_now=True):
             sec = {"title": "远程推送精选（即时）", "header": list(FALLBACK_PICK_HEADER),
                    "rows": rows, "note": "19 列主表不可用时的兼容表。"}
         doc.setdefault("items", {})["picks"] = sec
+        doc["asof"] = _asof   # 2026-12-10：不能用打包时的 today 冒充候选日
         doc["sections"] = list(doc["items"].values())
         with open(OUT, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=2)

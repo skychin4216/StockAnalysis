@@ -46,9 +46,9 @@
   python _etf_share_flow.py --sync-apk   # 把资产同步进 APK assets
   python _etf_share_flow.py --backfill 40  # ★ 回补最近 40 个交易日的沪市宽基份额（可回溯历史）
 产物：
-  data/_etf_share_hist.json    份额历史（季度）+ 四象限 + 持有人结构 + 前十名持有人 + 拐点判定
+  data/etf_share_hist.json    份额历史（季度）+ 四象限 + 持有人结构 + 前十名持有人 + 拐点判定
   data/etf_share_daily.json   日频份额序列（--snap 累积当日 + --backfill 回补历史）
-  data/_etf_share_signal.json  当日拐点信号（供守护读取后推送）
+  data/etf_share_signal.json  当日拐点信号（供守护读取后推送）
 """
 import argparse
 import json
@@ -74,9 +74,9 @@ for _p in (_TOOLS, _ROOT):
         _sys.path.insert(0, _p)
 DATA_DIR = os.path.join(_ROOT, "data")
 APK_DATA = os.path.join(_ROOT, "app", "src", "main", "assets", "data")
-HIST_FILE = os.path.join(DATA_DIR, "_etf_share_hist.json")
+HIST_FILE = os.path.join(DATA_DIR, "etf_share_hist.json")
 DAILY_FILE = os.path.join(DATA_DIR, "etf_share_daily.json")
-SIGNAL_FILE = os.path.join(DATA_DIR, "_etf_share_signal.json")
+SIGNAL_FILE = os.path.join(DATA_DIR, "etf_share_signal.json")
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 PX = {"http": None, "https": None}

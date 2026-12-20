@@ -1,0 +1,164 @@
+{
+ "generated_at": "2026-12-18 15:21:13",
+ "note": "四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与",
+ "inputs": {
+  "dip_rebound_pick.json": "12-12 22:24",
+  "etf_holdings.json": "12-13 13:40",
+  "dividend_watch.json": "",
+  "etf_live_picks.json": ""
+ },
+ "total": 10,
+ "items": [
+  {
+   "code": "sh688521",
+   "name": "芯原股份",
+   "score": 99.0,
+   "price": 90.43,
+   "zone": "88.62~92.24",
+   "reason": "抄底(5日-21.3% 20日-52.7%) · ETF持仓(距60高-50.5% 3只ETF共持) · 趋势+8(均线向上) ｜ATR止盈 110.08 / 止损 82.51",
+   "sources": [
+    "抄底",
+    "ETF持仓"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz300765",
+   "name": "石药创新",
+   "score": 86.0,
+   "price": 35.32,
+   "zone": "34.61~36.03",
+   "reason": "抄底(5日-20.5% 20日-25.8%) · 趋势+8(均线向上) ｜ATR止盈 41.32 / 止损 32.32",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sh688248",
+   "name": "南网科技",
+   "score": 85.0,
+   "price": 38.68,
+   "zone": "37.91~39.45",
+   "reason": "抄底(5日-19.5% 20日-23.9% RSI6=1) · 趋势+8(均线向上) ｜ATR止盈 44.32 / 止损 36.45",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "002281",
+   "name": "光迅科技",
+   "score": 84.0,
+   "price": 103.2,
+   "zone": "101.14~105.26",
+   "reason": "ETF持仓(距60高-39.3% 2只ETF共持) · 趋势+8(均线向上)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "600549",
+   "name": "厦门钨业",
+   "score": 84.0,
+   "price": 33.71,
+   "zone": "33.04~34.38",
+   "reason": "ETF持仓(距60高-48.4% 2只ETF共持) · 趋势+8(均线向上)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "688008",
+   "name": "澜起科技",
+   "score": 84.0,
+   "price": 148.71,
+   "zone": "145.74~151.68",
+   "reason": "ETF持仓(距60高-40.5% 5只ETF共持) · 趋势+8(均线向上)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "688525",
+   "name": "佰维存储",
+   "score": 84.0,
+   "price": 142.43,
+   "zone": "139.58~145.28",
+   "reason": "ETF持仓(距60高-57.9% 3只ETF共持) · 趋势+8(均线向上)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 8.0,
+   "trend_label": "均线向上",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz300757",
+   "name": "罗博特科",
+   "score": 83.0,
+   "price": 247.33,
+   "zone": "242.38~252.28",
+   "reason": "抄底(5日-21.1% 20日-44.8% RSI6=9) ｜ATR止盈 304.79 / 止损 218.60",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "sz301207",
+   "name": "华兰疫苗",
+   "score": 83.0,
+   "price": 13.17,
+   "zone": "12.91~13.43",
+   "reason": "抄底(5日-22.5% 20日-28.8% 连跌6) ｜ATR止盈 14.40 / 止损 12.55",
+   "sources": [
+    "抄底"
+   ],
+   "trend_bonus": 0.0,
+   "trend_label": "",
+   "limit_n": 0,
+   "limit_hint": ""
+  },
+  {
+   "code": "603799",
+   "name": "华友钴业",
+   "score": 82.0,
+   "price": 33.5,
+   "zone": "32.83~34.17",
+   "reason": "ETF持仓(距60高-31.0% 2只ETF共持) · 趋势+12(趋势多头)",
+   "sources": [
+    "ETF持仓"
+   ],
+   "trend_bonus": 12.0,
+   "trend_label": "趋势多头",
+   "limit_n": 0,
+   "limit_hint": ""
+  }
+ ]
+}

@@ -15,7 +15,7 @@
 
 用法：
   python smalltools/regime/regime_coef_bt.py --types 短线 --sample 2 --k 1,2,3
-结果落 `smalltools/_records/regime_coef_bt.json`。
+结果落 `smalltools/records/regime_coef_bt.json`。
 """
 import argparse
 import json
@@ -43,7 +43,7 @@ from kline import kline_store as KS # noqa: E402
 from market import market_env as ME # noqa: E402
 from screen import regime_gate as RG # noqa: E402
 
-OUT = os.path.join(HERE, "_records", "regime_coef_bt.json")
+OUT = os.path.join(HERE, "records", "regime_coef_bt.json")
 HORIZONS = (5, 10, 20)
 
 

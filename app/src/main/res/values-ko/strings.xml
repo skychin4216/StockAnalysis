@@ -3,7 +3,7 @@
     <string name="app_name">주식 분석</string>
 
     <!-- 하단 네비게이션 -->
-    <string name="nav_chat">채팅</string>
+    <string name="nav_holdings">보유종목</string>
     <string name="nav_agent">에이전트</string>
     <string name="nav_stock">종목풀</string>
     <string name="nav_strategy">워크벤치</string>

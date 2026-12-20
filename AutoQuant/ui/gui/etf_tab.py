@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """ETF 低位选股工作台（v0.3 dip_buy 引擎）。
 
-数据源: smalltools 生成的 data/picks/_etf_live_picks.json
+数据源: smalltools 生成的 data/picks/etf_live_picks.json
 （引擎 = etf_buy.py v0.3: 距60日高回撤-25%~-12% + RSI6<30 + 年线上方 +
  收阳/RSI拐头 + 非5日新低 + 沪深300结构多头门控, 离场 +2%/-6%/30日, OOS 11/11 全胜）
 
@@ -22,11 +22,12 @@ from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
 
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
 from ui import board_search as BS
+from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 _SMALLTOOLS = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
                  "smalltools"))
-_LIVE_JSON = os.path.join(_SMALLTOOLS, "data", "picks", "_etf_live_picks.json")
+_LIVE_JSON = os.path.join(_SMALLTOOLS, "data", "picks", "etf_live_picks.json")
 
 
 class EtfRefreshWorker(QThread):
@@ -79,7 +80,7 @@ class EtfTab(QWidget):
         layout.addWidget(bar)
         # 第二行（APK §9）：持仓成分 | 可以埋伏 + 页专属 extras
         self.search_btn = QPushButton("票↔ETF")
-        self.search_btn.setToolTip("票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/_etf_holdings.json）")
+        self.search_btn.setToolTip("票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/etf_holdings.json）")
         self.search_btn.clicked.connect(self.open_search)
         self.lab_btn = QPushButton("思路实验室")
         self.lab_btn.setToolTip("打开「ETF 选股思路实验室」")
@@ -129,7 +130,7 @@ class EtfTab(QWidget):
         for r in rows:
             i = table.rowCount()
             table.insertRow(i)
-            name = r.get("name") or r.get("code", "")
+            name = resolve_name(r.get("code") or "", fallback=r.get("name"))
             vals = [name, r.get("code", ""), r.get("date", ""),
                     f'{r.get("close", 0):.3f}', f'{r.get("dd60", 0):.1f}',
                     f'{r.get("rsi6", 0):.1f}']
@@ -188,7 +189,7 @@ class EtfTab(QWidget):
         try:
             with open(os.path.normpath(os.path.join(
                     os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
-                    "data", "_holdings.json")), encoding="utf-8") as f:
+                    "data", "holdings.json")), encoding="utf-8") as f:
                 d = json.load(f)
             return set(str(r.get("code", "")) for r in d if isinstance(r, dict))
         except Exception:  # noqa: BLE001
@@ -224,7 +225,7 @@ class EtfTab(QWidget):
         return out
 
     def open_search(self):
-        """票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/_etf_holdings.json）。"""
+        """票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/etf_holdings.json）。"""
         try:
             from ui.gui.etf_search_dialog import EtfSearchDialog
         except ImportError:  # 独立运行时兜底

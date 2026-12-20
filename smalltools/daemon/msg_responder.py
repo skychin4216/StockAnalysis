@@ -46,6 +46,11 @@ import datetime
 import threading
 import queue
 
+# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
+# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
+_NOWIN = (getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000)
+          if os.name == "nt" else 0)   # 免依赖 import 顺序
+
 LOCK = os.path.join(HERE, "_msg_responder.lock")
 
 # AutoQuant/ui 里有 data_service / agent_loop / ai_config
@@ -185,7 +190,7 @@ class Responder:
             here = _os.path.dirname(_os.path.abspath(__file__))
             proc = subprocess.run(
                 [sys.executable, "news/daily_intel.py", "--slot", "review"],
-                cwd=here, capture_output=True, text=True,
+                creationflags=_NOWIN, cwd=here, capture_output=True, text=True,
                 timeout=900, encoding="utf-8", errors="replace")
             out = ((proc.stdout or "") + (proc.stderr or "")).strip()
             tail = [ln for ln in out.splitlines() if ln.strip()][-10:]
@@ -294,7 +299,7 @@ class Responder:
 
     # ── 实仓一键推送（2026-09-23 用户需求 ③）──
     def _handle_push_holdings(self, msg_id: str) -> None:
-        """读 data/_holdings.json → 与选股**同一套列**推送到 APK「股票」Tab。
+        """读 data/holdings.json → 与选股**同一套列**推送到 APK「股票」Tab。
 
         为什么走确定性逻辑而不是 LLM：结果必须可预期（模型可能编造路径/结果）。
         列口径完全复用 `push_holdings.py`（内部复用 _publish_candidates 的统一表）。
@@ -303,7 +308,7 @@ class Responder:
         try:
             p = subprocess.run(
                 [sys.executable, os.path.join(HERE, "push/push_holdings.py")],
-                capture_output=True, text=True, timeout=240, cwd=HERE)
+                creationflags=_NOWIN, capture_output=True, text=True, timeout=240, cwd=HERE)
             out = [l for l in (p.stdout or "").strip().splitlines() if l.strip()]
             ok = (p.returncode == 0)
             last = out[-1] if out else ("exit=%d" % p.returncode)
@@ -519,7 +524,7 @@ class Responder:
         return ("（详情见 PC 日志）\n" + "\n".join(tail)) if tail else "（无输出）"
 
     def _handle_selffit(self, msg_id: str, content: str) -> None:
-        """回溯拟合（长任务）：跑 _self_fit_pipeline.py --write，结果写回 XML 并推 APK。"""
+        """回溯拟合（长任务）：跑 self_fit_pipeline.py --write，结果写回 XML 并推 APK。"""
         import re as _re
         import subprocess
         months = None
@@ -540,9 +545,9 @@ class Responder:
             pass
         try:
             proc = subprocess.run(
-                [sys.executable, "-X", "utf8", "_self_fit_pipeline.py",
+                [sys.executable, "-X", "utf8", "self_fit_pipeline.py",
                  "--write", "--recent-bars", str(bars), "--save", save, "--iters", str(iters)],
-                cwd=aq, capture_output=True, text=True, timeout=3600,
+                creationflags=_NOWIN, cwd=aq, capture_output=True, text=True, timeout=3600,
                 encoding="utf-8", errors="replace")
             out = ((proc.stdout or "") + (proc.stderr or "")).strip()
             summary = self._selffit_summary(out)
@@ -605,6 +610,12 @@ class Responder:
         last_hb = time.time()
         idle_rounds = 0
         while True:
+            # 2026-12-16：独立心跳文件（不依赖日志 mtime）→ watchdog 可观测「心脏停止」
+            try:
+                from daemon import daemon_health as _DH
+                _DH.write_heartbeat("responder")
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 inbox = self.svc.get_inbox(state="pending", limit=50)
                 msgs = inbox.get("messages") or []

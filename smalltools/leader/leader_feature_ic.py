@@ -69,7 +69,7 @@ def main():
     a = ap.parse_args()
 
     store = K.load_store_sanitized()[0] if hasattr(K, 'load_store_sanitized') else K.load_store()
-    members = json.load(open(os.path.join(ROOT, 'data', '_board_members.json'), encoding='utf-8'))
+    members = json.load(open(os.path.join(ROOT, 'data', 'board_members.json'), encoding='utf-8'))
     code2board = {}
     for b, codes in members.items():
         for c in codes:

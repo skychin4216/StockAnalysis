@@ -46,11 +46,11 @@ def _priority_codes():
             codes.append(c)
 
     try:
-        for x in json.load(open(os.path.join(ROOT, 'data', '_holdings.json'), encoding='utf-8')):
+        for x in json.load(open(os.path.join(ROOT, 'data', 'holdings.json'), encoding='utf-8')):
             add(x.get('code'))
     except Exception:
         pass
-    for fn in ('_dragon_head.json', '_open_lock_leader.json', '_theme_tags.json'):
+    for fn in ('dragon_head.json', 'open_lock_leader.json', 'theme_tags.json'):
         fp = os.path.join(ROOT, 'data', fn)
         if not os.path.exists(fp):
             continue

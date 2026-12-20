@@ -3,7 +3,7 @@
 
 背景：仓库里有两类文件会让 `git checkout/merge/reset` 报
 「Your local changes to ... would be overwritten」：
-  1. **git-crypt 加密文件**（`data/_trade_orders.jsonl` 等）——工作区明文/索引密文；
+  1. **git-crypt 加密文件**（`data/trade_orders.jsonl` 等）——工作区明文/索引密文；
   2. **被 .gitattributes 固定 eol 的文本文件**（`*.py` 全 CRLF）——被工具以 LF 重写后
      归一化前后不一致。
 
@@ -27,11 +27,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 # 已知会假冲突的文件（加密 + eol 敏感）
 KNOWN = [
     'smalltools/util/secrets_util.py',
-    'data/_trade_orders.jsonl',
-    'data/_trade_orders.json',
-    'data/_auto_positions.json',
-    'data/_paper_account.json',
-    'data/_pick_codes.json',
+    'data/trade_orders.jsonl',
+    'data/trade_orders.json',
+    'data/auto_positions.json',
+    'data/paper_account.json',
+    'data/pick_codes.json',
 ]
 
 

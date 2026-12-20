@@ -10,10 +10,10 @@
     主表标注为执行参考，**不进打分**（5 日方向 AUC≈0.51，不能提胜率）
 
 数据源全部复用已有产物，盘中零额外全市场计算：
-  · `_pick_ledger.jsonl` 最近一轮 picks：名称/代码/来源/周期/入选价/低吸/高抛/入选理由
+  · `pick_ledger.jsonl` 最近一轮 picks：名称/代码/来源/周期/入选价/低吸/高抛/入选理由
   · `round_tables/` 最新 CSV（36 列）：主力成本/机构股/国家队/BOLL/PE静/PB/净利%/ROE%/
     距60日高/所属ETF/备注 —— 与推送表同源，避免另算一套口径
-  · `data/picks/_dividend_watch.json`：股息率（高息池约 20 只，池外为「—」）
+  · `data/picks/dividend_watch.json`：股息率（高息池约 20 只，池外为「—」）
   · `data/kline_store.json`（只读候选票）：BB %b 数值 + WR(10)
   · `data/t_plans/*.json`：振幅% / 仓位建议
 
@@ -34,7 +34,7 @@ sys.path.insert(0, TOOLS)
 
 ROOT = os.path.dirname(HERE)
 ROUND_DIR = os.path.join(ROOT, "data", "round_tables")
-DIV_JSON = os.path.join(ROOT, "data", "picks", "_dividend_watch.json")
+DIV_JSON = os.path.join(ROOT, "data", "picks", "dividend_watch.json")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 
 # 19 列定稿。列名保持稳定，APK RemoteControlPanel.localPick 按列名取值（不依赖顺序）。
@@ -334,7 +334,7 @@ def project(picks_doc):
         al = importlib.import_module("smalltools.util.account_labels")
 
     hold_sector = {}
-    for h in (_load_json(os.path.join(ROOT, "data", "_holdings.json"), []) or []):
+    for h in (_load_json(os.path.join(ROOT, "data", "holdings.json"), []) or []):
         if isinstance(h, dict):
             hold_sector[_c6(h.get("code"))] = str(h.get("sector") or "")
 

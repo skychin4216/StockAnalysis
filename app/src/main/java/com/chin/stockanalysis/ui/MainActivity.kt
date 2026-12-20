@@ -47,13 +47,14 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TRADE_MODE = "trade_mode"
     }
 
-    // 2026-09-26：Material BottomNavigationView **硬上限 5 项**（6 项 → FATAL 打不开 App）。
-    // 因此「智能体」不进底栏，改为对话页「🧠 专家」旁的 🤖 按钮（AgentHostDialog 全屏弹窗）。
+    // Material BottomNavigationView **硬上限 5 项**（6 项 → FATAL 打不开 App）。
+    // 2026-12-17 用户口径：对话改为全屏弹窗(AiChatHostDialog)，底栏第 2 位换成最高频的持仓。
+    // ChatTabFragment 类保留（作为弹窗内容），AnalysisMode 等依赖不受影响。
     private val tabFragments: List<Fragment> by lazy {
         listOf(
             StrategyFragment(),    // 0 - 工作台
             StockTabFragment(),    // 1 - 股池
-            ChatTabFragment(),     // 2 - 对话
+            com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment(),  // 2 - 持仓（原对话位）
             RemoteTabFragment(),   // 3 - 远程
             SettingsFragment()     // 4 - 我的
         )
@@ -157,17 +158,14 @@ class MainActivity : AppCompatActivity() {
         val sharedUri = intent.getParcelableExtra<android.net.Uri>(android.content.Intent.EXTRA_STREAM)
         val sharedText = intent.getStringExtra(android.content.Intent.EXTRA_TEXT)
 
-        // 切换到 AI 对话 Tab
-        viewPager.postDelayed({
-            viewPager.setCurrentItem(2, false) // Chat tab
-            bottomNav.selectedItemId = R.id.nav_chat
-
-            viewPager.postDelayed({
-                val chatFragment = supportFragmentManager.fragments
-                    .firstOrNull { it is ChatTabFragment } as? ChatTabFragment
-                chatFragment?.handleSharedContent(sharedUri, sharedText)
-            }, 400)
-        }, 200)
+        // 2026-12-17：对话改为弹窗。分享内容走弹窗的 initial prompt
+        // （图片/文件 URI 无法直接塞进 prompt，退化为文本提示 + 让 AI 引导）
+        val sharedHint = buildString {
+            append("请分析我分享的内容")
+            if (!sharedText.isNullOrBlank()) append("：\n").append(sharedText)
+            if (sharedUri != null) append("\n（分享文件：").append(sharedUri.lastPathSegment).append("）")
+        }
+        AiChatLauncher.open(this, sharedHint.trim())
     }
 
     private fun initGlobalServices() {
@@ -408,11 +406,11 @@ class MainActivity : AppCompatActivity() {
 
         bottomNav.setOnItemSelectedListener { item ->
             val pageIndex = when (item.itemId) {
-                R.id.nav_strategy -> 0
-                R.id.nav_stock    -> 1
-                R.id.nav_chat     -> 2
-                R.id.nav_remote   -> 3
-                R.id.nav_mine     -> 4
+                R.id.nav_strategy  -> 0
+                R.id.nav_stock     -> 1
+                R.id.nav_holdings  -> 2
+                R.id.nav_remote    -> 3
+                R.id.nav_mine      -> 4
                 else -> -1
             }
             if (pageIndex >= 0) {
@@ -426,7 +424,7 @@ class MainActivity : AppCompatActivity() {
                 val itemId = when (position) {
                     0 -> R.id.nav_strategy
                     1 -> R.id.nav_stock
-                    2 -> R.id.nav_chat
+                    2 -> R.id.nav_holdings
                     3 -> R.id.nav_remote
                     4 -> R.id.nav_mine
                     else -> R.id.nav_strategy
@@ -460,24 +458,14 @@ class MainActivity : AppCompatActivity() {
 
     /** 导航到「工作台 → 技术扫描」页并聚焦某只股票的形态图谱（个股详情页等联动入口） */
     fun navigateToTrendPattern(stockCode: String, stockName: String) {
-        switchToStrategyTab()
+        // 2026-12-17：技术扫描已移到股池页 → 切到股池并聚焦（原调 StrategyFragment）
+        viewPager.setCurrentItem(1, false)
+        bottomNav.selectedItemId = R.id.nav_stock
         viewPager.postDelayed({
-            val strat = supportFragmentManager.fragments
-                .firstOrNull { it is StrategyFragment } as? StrategyFragment
-            strat?.openTrendPattern(stockCode, stockName)
+            val stock = supportFragmentManager.fragments
+                .firstOrNull { it is StockTabFragment } as? StockTabFragment
+            stock?.openTrendPattern(stockCode, stockName)
         }, 350)
-    }
-
-    fun switchToChatAndSend(message: String) {
-        viewPager.setCurrentItem(2, false)
-        bottomNav.selectedItemId = R.id.nav_chat
-        viewPager.postDelayed({
-            val chatFragment = supportFragmentManager.fragments
-                .firstOrNull { it is ChatTabFragment } as? ChatTabFragment
-            if (chatFragment != null) {
-                chatFragment.sendMessageFromExternal(message)
-            }
-        }, 300)
     }
 
     private class MainTabAdapter(

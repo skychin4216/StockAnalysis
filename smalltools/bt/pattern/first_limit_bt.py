@@ -46,7 +46,7 @@ def _lu_threshold(code):
     return 9.8
 
 
-def _stats(entries):
+def stats_archive(entries):
     """entries: [(entry, d1c, max5, d5c, d1lu, d12lu)] → 汇总。
 
     2026-11-10 用户需求①：加「合格率/良率/优秀率/出色率」——沿用项目 `_pick_grade.GRADES`
@@ -162,15 +162,15 @@ def run(since="2008-01-01"):
                       "盈利=d1收盘胜/区间最高≥买价1.01/d5收盘胜；连板=d1再涨停(2板)、d1&d2连板(3板)",
            "rows": {}}
     for W, d in sorted(rows.items()):
-        out["rows"][f"W{W}"] = {"E1_涨停价买入": _stats(d["e1"]), "E2_次日开盘买入": _stats(d["e2"])}
+        out["rows"][f"W{W}"] = {"E1_涨停价买入": stats_archive(d["e1"]), "E2_次日开盘买入": stats_archive(d["e2"])}
     if since:
-        out["rows_by_year_W5"] = {y: {"E1": _stats(v["e1"]), "E2": _stats(v["e2"])}
+        out["rows_by_year_W5"] = {y: {"E1": stats_archive(v["e1"]), "E2": stats_archive(v["e2"])}
                                   for y, v in sorted(by_year.items())}
     _os.makedirs(_os.path.dirname(OUT), exist_ok=True)
     json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for W, d in sorted(rows.items()):
         for k, tag in (("e1", "E1 涨停价买入(乐观)"), ("e2", "E2 次日开盘买入(可执行)")):
-            s = _stats(d[k])
+            s = stats_archive(d[k])
             if s:
                 print("W%d %s: n=%d D1胜%.1f%% 5日最高胜%.1f%% D5胜%.1f%% 均D5=%.2f%% 中位=%.2f%% | 连2板%.1f%% 连3板%.1f%%"
                       % (W, tag, s["n"], s["d1_win%"], s["hi5_win%"], s["d5_win%"],
@@ -178,7 +178,7 @@ def run(since="2008-01-01"):
     if since:
         print("── W5 E1 分年（D5胜% / 均% / 连2板%）──")
         for y, v in sorted(by_year.items()):
-            s1 = _stats(v["e1"])
+            s1 = stats_archive(v["e1"])
             if s1:
                 print("%s: n=%-6d D5胜%.1f%% 均%.2f%% 连2板%.1f%%" %
                       (y, s1["n"], s1["d5_win%"], s1["avg_d5%"], s1["lian2%"]))

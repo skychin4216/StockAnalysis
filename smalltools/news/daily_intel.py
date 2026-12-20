@@ -73,12 +73,12 @@ APP_CONFIG = os.path.join(ROOT, "app", "src", "main", "assets", "data", "app_con
 DATA_DIR = __import__("data_root").data_dir()
 INTEL_JSON = os.path.join(DATA_DIR, "daily_intel.json")      # 供盘中轮前导展示
 TABLE_DIR = review_dir()
-LEDGER = records_dir("engine_live", "_pick_ledger.jsonl")
-REVIEWS = os.path.join(HERE, "_records", "_pick_reviews.json")
+LEDGER = records_dir("engine_live", "pick_ledger.jsonl")
+REVIEWS = os.path.join(HERE, "records", "pick_reviews.json")
 DAG_SCREEN = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_latest.json"))
 DAG_LUNCH = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "dag_screen_lunch.json"))
 CAND_JSON = os.path.normpath(os.path.join(ROOT, "AutoQuant", "data", "candidates_quant.json"))
-ETF_LIVE = os.path.join(DATA_DIR, "picks", "_etf_live_picks.json")
+ETF_LIVE = os.path.join(DATA_DIR, "picks", "etf_live_picks.json")
 
 # 全球指数（东财 secid → (中文名, 区域)）
 GLOBAL_IDX = {
@@ -163,6 +163,14 @@ BOARD_POOL = {
     "化工下游(利空关注)": [
         ("sz002001", "新和成"), ("sh600309", "万华化学"),
         ("sh600426", "华鲁恒升"), ("sz000301", "东方盛虹"),
+    ],
+    # 2026-12-08：补消费/白酒（用户反馈「白酒启动盘前没提示」）。
+    # 板块动量检出的启动板块必须有候选池，否则只出现在正文、选不出票。APK 同池。
+    "白酒/消费": [
+        ("sh600519", "贵州茅台"), ("sz000858", "五粮液"),
+        ("sh600809", "山西汾酒"), ("sz000568", "泸州老窖"),
+        ("sz000596", "古井贡酒"), ("sh603369", "今世缘"),
+        ("sh600779", "水井坊"), ("sz002304", "洋河股份"),
     ],
 }
 
@@ -727,6 +735,20 @@ def verdicts(snap):
     except Exception:
         pass
 
+    # ⑨ A 股板块动量（2026-12-08 用户反馈：白酒启动时盘前没提示）
+    #   规则表只看宏观（油/加息/美元/CPI/港股/商品链），板块自身启动永远进不来 → 补本地日K动量。
+    try:
+        from sector import sector_momentum as _SM
+        for _r in _SM.rank(top=8):
+            if _r["ret3"] < 1.5 or _r["ret5"] <= 0 or _r["up_streak"] < 2:
+                continue
+            add(_r["sector"], "利好", ("强" if _r["ret3"] >= 3.0 else "中"),
+                "A股板块动量：3日 %+.2f%% / 5日 %+.2f%% / 连涨%d日（%d只成分）"
+                % (_r["ret3"], _r["ret5"], _r["up_streak"], _r["n"]),
+                "连涨延续且不破5日线", "3日转负或跌破5日线")
+    except Exception:  # noqa: BLE001
+        pass
+
     # 同板块正反冲突 → 保留强者并标注
     merged = {}
     for v in out:
@@ -889,6 +911,15 @@ def render_board_report(snap, verd, picks):
         lines.append("")
         lines.append("七、宏观哨兵扫描结果")
         lines.extend(snap["sentinels_text"])
+
+    # 八、A股板块动量榜（2026-12-08：补「白酒启动没提示」的缺口）
+    try:
+        from sector import sector_momentum as _SM
+        lines.append("")
+        lines.append("八、A股板块动量榜（本地日K，近3/5/20日复合涨幅）")
+        lines.extend(_SM.text_lines(6, asof=str(snap.get("ts") or "")[:10]))
+    except Exception:  # noqa: BLE001
+        pass
 
     # 附：快讯
     news = (snap.get("news") or [])[:6]
@@ -1138,6 +1169,15 @@ def enrich_picks(picks):
     return picks
 
 
+def _momentum_rows(top=8):
+    """板块动量榜（供 daily_intel.json / APK 消费）；失败返回空列表。"""
+    try:
+        from sector import sector_momentum as _SM
+        return _SM.rank(top=top)
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _save_json_intel(snap, verd, picks, content, slot):
     """写 daily_intel.json（盘中正文前导 + 盘前候选表共用）。
 
@@ -1165,6 +1205,7 @@ def _save_json_intel(snap, verd, picks, content, slot):
                        "boards": [{k: v[k] for k in ("board", "side", "strength", "logic",
                                                      "trigger", "falsify")} for v in verd],
                        "picks": out_picks,
+                       "momentum": _momentum_rows(),
                        "content": content}, f, ensure_ascii=False, indent=1)
     except OSError as e:
         print("daily_intel.json 写入失败: %s" % e)
@@ -1298,6 +1339,68 @@ def _recent_ledgers(n=5):
     return rows[-n:]
 
 
+def board_three_boards(top=5):
+    """复盘「板块三榜」（2026-12-08 用户口径：用当日动量+资金流+涨停家数替掉固定板块表）。
+
+    返回 [(榜名, 板块, 3日%, 5日%, 20日%, 涨停家数)]：
+      🔥强势榜：近 3 日涨幅前 top（且 5 日 >0）
+      ❄弱势榜：近 3 日跌幅前 top
+      ⚡异动榜：当日涨停家数最多（全池按行业成分统计，主板 9.8% / 创业科创 19.8%）
+    """
+    rows = []
+    try:
+        from sector import sector_momentum as _SM
+        from sector.sector_gate import _industry_reverse
+        from kline.kline_store import load_store
+        st = load_store()
+        rev = _industry_reverse() or {}
+        ranking = _SM.rank(top=200)          # 全量再自己切强弱
+        board_of = {r["sector"]: r for r in ranking}
+
+        # 当日涨停家数（每板块）
+        lim_cnt = {}
+        for sec, codes in rev.items():
+            n = 0
+            for c in codes:
+                snaps = [x for x in ((st.get(c) or {}).get("snaps") or [])
+                         if float(x.get("close") or 0) > 0]
+                if len(snaps) < 2:
+                    continue
+                p0, p1 = float(snaps[-2]["close"]), float(snaps[-1]["close"])
+                if p0 <= 0:
+                    continue
+                chg = (p1 / p0 - 1) * 100
+                b = str(c)[2:]
+                lim = 19.8 if b.startswith(("300", "301", "688", "689")) else 9.8
+                nm = str((st.get(c) or {}).get("name") or "").upper()
+                if "ST" in nm:
+                    lim = 4.8
+                if chg >= lim - 0.6:
+                    n += 1
+            lim_cnt[sec] = n
+
+        strong = [r for r in ranking if r["ret3"] > 0 and r["ret5"] > 0][:top]
+        weak = sorted(ranking, key=lambda r: r["ret3"])[:top]
+        move = sorted(lim_cnt.items(), key=lambda kv: -kv[1])[:top]
+
+        for r in strong:
+            rows.append(("🔥强", r["sector"], r["ret3"], r["ret5"], r["ret20"],
+                         lim_cnt.get(r["sector"], 0)))
+        for r in weak:
+            if r["ret3"] < 0:
+                rows.append(("❄弱", r["sector"], r["ret3"], r["ret5"], r["ret20"],
+                             lim_cnt.get(r["sector"], 0)))
+        for sec, n in move:
+            if n <= 0:
+                continue
+            r = board_of.get(sec) or {}
+            rows.append(("⚡涨停", sec, r.get("ret3", 0), r.get("ret5", 0),
+                         r.get("ret20", 0), n))
+    except Exception as e:  # noqa: BLE001
+        print("板块三榜构建失败：%s" % e)
+    return rows
+
+
 def review_sections(log=print, trade_date=None):
     """构建复盘四组表（2026-09-12 用户确认顺序）：
 
@@ -1361,6 +1464,18 @@ def review_sections(log=print, trade_date=None):
     else:
         sections.append({"title": "b. 实仓镜像复盘与应对", "header": ["名称", "代码", "状态", "盈亏", "应对/提示"],
                          "body": [["—", "—", "—", "—", "今日无实仓记录"]]})
+
+    # ── c0. 板块三榜（2026-12-08：实时动量+涨停家数，替代固定表）──
+    try:
+        _tb = board_three_boards()
+        if _tb:
+            sections.append({
+                "title": "c0. 板块三榜（当日动量 · 涨停家数；本地日K，非固定表）",
+                "header": ["榜", "板块", "3日%", "5日%", "20日%", "涨停家数"],
+                "body": [["%s" % b, sec, "%+.2f" % r3, "%+.2f" % r5, "%+.2f" % r20, str(n)]
+                         for b, sec, r3, r5, r20, n in _tb]})
+    except Exception as e:  # noqa: BLE001
+        log("复盘：板块三榜失败 %s" % e)
 
     # ── c. 板块判定对错：情报判定 vs 当日实际板块表现（原格式）──
     rows_c1 = []
@@ -1592,7 +1707,7 @@ def _last_trade_date():
 
 # ── 收盘复盘尾句池（2026-09-17 用户需求：不要千篇一律，每天换一句）──
 # 风格混排：财经谚语 / 寓言 / 段子 / 无关冷知识；_pick_review_tail 随机且
-# 避免最近 10 天内重复（留痕 _records/_review_tails.json，只存最近 50 条）。
+# 避免最近 10 天内重复（留痕 records/_review_tails.json，只存最近 50 条）。
 _REVIEW_TAILS = [
     "💬 复盘是为了下一次更准，不是为了后悔。按纪律走，把仓位留给确定性 👊",
     "💬 市场永远不缺机会，缺的是机会来临时你还有子弹。",
@@ -1625,7 +1740,7 @@ _REVIEW_TAILS = [
     "💬 彼得·林奇：决定投资成败的，不是头脑，而是屁股——坐得住的屁股。",
     "💬 每天收盘后的十分钟复盘，胜过盘中盯四个小时的分时图。",
 ]
-_REVIEW_TAIL_LOG = os.path.join(HERE, "_records", "_review_tails.json")
+_REVIEW_TAIL_LOG = os.path.join(HERE, "records", "_review_tails.json")
 # 2026-11-06 用户口径：停用「📋 收盘复盘」独立邮件 —— 只保留 15:11「收盘总结」。
 # 复盘表格 / XLSX / 复盘包仍生成落盘并上传 COS，供 APK「📝 复盘」查看；
 # REVIEW_MAIL=1 可临时恢复推送（仅供调试）。

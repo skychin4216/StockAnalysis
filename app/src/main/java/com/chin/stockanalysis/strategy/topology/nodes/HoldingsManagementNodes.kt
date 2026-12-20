@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.strategy.topology.nodes
 
+import android.content.Context
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.stock.database.StockNameResolver
@@ -37,7 +38,10 @@ data class HmHolding(
     val buyDate: String,
     val currentPrice: Double,
     val pe: Double,
-    val pb: Double
+    val pb: Double,
+    val isEtf: Boolean = false,
+    val iopv: Double = 0.0,
+    val premiumPct: Double = 0.0
 )
 
 private fun mapPeriod(p: String?): String = when (p) {
@@ -94,7 +98,8 @@ private suspend fun loadHoldings(ctx: PipelineContext): List<HmHolding> {
                 buyDate = e.buyDate ?: "",
                 currentPrice = e.currentPrice,
                 pe = e.pe,
-                pb = e.pb
+                pb = e.pb,
+                isEtf = com.chin.stockanalysis.util.BoardUtils.isEtf(e.stockCode)
             )
         }
     } catch (e: Exception) {
@@ -109,7 +114,33 @@ class HmLoadHoldingsNode : PipelineNode<Any?, Any?> {
     override val nodeName = "统一持仓载入"
     override val nodeType = NodeType.DATA_SOURCE
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
-        val holdings = loadHoldings(context)
+        // 2026-12-19 修：currentPrice 可能是导入时的陈旧价（ETF 588170 成本0.791 旧价显亏但已盈利），
+        // 进闸前先取实时行情；拿不到再用持仓缓存价 / 最近日线收盘兜底。
+        val raw = loadHoldings(context)
+        // 2026-12-19 ETF IOPV/折溢价（腾讯 f78/f77）；指数 PE 也用同一采集器（f39）
+        val aqMap = runCatching {
+            com.chin.stockanalysis.stock.database.GlobalMarketCollector
+                .fetchAQuotes(raw.map { com.chin.stockanalysis.strategy.trade.trading.PositionSync.full(it.code) })
+        }.getOrDefault(emptyMap())
+        val holdings = raw.map { h ->
+            var px = h.currentPrice
+            val q = runCatching {
+                com.chin.stockanalysis.strategy.trade.trading.TradingApi.RealtimeQuoteProvider.quote(h.code)
+            }.getOrNull()
+            if (q != null && q.price > 0) {
+                px = q.price
+            } else if (px <= 0) {
+                val snap = runCatching {
+                    StockDatabase.getInstance(context.androidContext).dailySnapshotDao()
+                        .getByCode(com.chin.stockanalysis.strategy.trade.trading.PositionSync.full(h.code), 1)
+                        .maxByOrNull { it.date }
+                }.getOrNull()
+                if (snap != null && snap.close > 0) px = snap.close
+            }
+            val aq = aqMap[com.chin.stockanalysis.strategy.trade.trading.PositionSync.full(h.code)]
+            h.copy(currentPrice = if (px > 0) px else h.currentPrice,
+                iopv = aq?.iopv ?: 0.0, premiumPct = aq?.premiumPct ?: 0.0)
+        }
         context.stageOutputs["hm_holdings"] = holdings
         return mapOf("count" to holdings.size)
     }
@@ -123,13 +154,51 @@ class HmHoldingCheckNode : PipelineNode<Any?, Any?> {
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
-        for (h in hs) {
-            if (h.pb > 0 && h.pb < 1.0) {
-                msgs.add("⚠️ 破净：%s(%s) PB=%.2f（资产质量/安全边际观察）".format(h.name, h.code, h.pb))
+        // 2026-12-19：指数 PE 高估专属告警（每日一次，4 大指数 f39；QMT 无指数 PE 接口 → 腾讯源）
+        try {
+            val prefs = context.androidContext.getSharedPreferences("hm_monitor_state", Context.MODE_PRIVATE)
+            val today = context.tradeDate
+            if (prefs.getString("index_pe_date", "") != today) {
+                val idxQ = com.chin.stockanalysis.stock.database.GlobalMarketCollector.fetchAQuotes(
+                    listOf("sh000001", "sz399001", "sz399006", "sh000688"))
+                val defs = listOf(
+                    Triple("sh000001", "上证", 18.0), Triple("sz399001", "深证成指", 40.0),
+                    Triple("sz399006", "创业板", 50.0), Triple("sh000688", "科创50", 60.0))
+                var hit = false
+                for ((c, nm, thr) in defs) {
+                    val pe = idxQ[c]?.peStatic ?: 0.0
+                    if (pe > 0 && pe >= thr) {
+                        msgs.add("⚠️ 指数高估：%s PE %.2f（≥%.1f）→ 加息/杀估值期注意仓位，ETF 高溢价不追".format(nm, pe, thr))
+                        hit = true
+                    }
+                }
+                if (hit) prefs.edit().putString("index_pe_date", today).apply()
             }
-            if (h.pe > 50) {
-                msgs.add("⚠️ 高估值：%s(%s) PE=%.0f（加息/杀估值期注意仓位）".format(h.name, h.code, h.pe))
-            } else if (h.pe <= 0) {
+        } catch (_: Exception) { }
+        for (h in hs) {
+            // 2026-12-19 修「APK 盘段守护总是提醒 588170 亏损但实际盈利」：
+            // ETF/LOF/基金没有个股 PE/PB 口径（字段为 0 → 被旧逻辑判成 PE<=0 亏损），跳过基本面告警；
+            // 改用 IOPV 溢价/折价专属告警（±2% 阈值）；盈亏判断交给 trim/unwind 闸（实时价 vs 成本）。
+            if (h.isEtf) {
+                if (h.iopv > 0) {
+                    if (h.premiumPct >= 2.0) {
+                        msgs.add("⚠️ ETF高溢价：%s(%s) 现价%.3f vs IOPV%.3f 溢价%.2f%%（≥2.0%%，追高回落风险）"
+                            .format(h.name, h.code, h.currentPrice, h.iopv, h.premiumPct))
+                    } else if (h.premiumPct <= -2.0) {
+                        msgs.add("💡 ETF折价：%s(%s) 现价%.3f vs IOPV%.3f 折价%.2f%%（≤-2.0%%，相对净值便宜）"
+                            .format(h.name, h.code, h.currentPrice, h.iopv, h.premiumPct))
+                    }
+                }
+                continue
+            }
+            val pe = h.pe
+            val pb = h.pb
+            if (pb.isFinite() && pb > 0 && pb < 1.0) {
+                msgs.add("⚠️ 破净：%s(%s) PB=%.2f（资产质量/安全边际观察）".format(h.name, h.code, pb))
+            }
+            if (pe.isFinite() && pe > 50) {
+                msgs.add("⚠️ 高估值：%s(%s) PE=%.0f（加息/杀估值期注意仓位）".format(h.name, h.code, pe))
+            } else if (pe.isFinite() && pe <= 0) {
                 msgs.add("⚠️ 亏损：%s(%s) PE为负（业绩拐点前谨慎，按纪律止损）".format(h.name, h.code))
             }
         }
@@ -190,7 +259,8 @@ class HmAddSignalNode : PipelineNode<Any?, Any?> {
             // 2026-11-12：旧判据只看「现价贴近成本 + 非短线」，与 HmHoldingCheckNode 的
             // 破净/亏损/高估值判据完全不交叉 → 同一只票在一条通知里既「⚠️ 亏损/破净」
             // 又「💡 加仓候选」，方向自相矛盾。基本面风险票一律不出加仓建议。
-            val fundamentalRisky = (h.pb > 0 && h.pb < 1.0) || h.pe <= 0 || h.pe > 50
+            val fundamentalRisky = !h.isEtf && ((h.pb.isFinite() && h.pb > 0 && h.pb < 1.0) ||
+                (h.pe.isFinite() && (h.pe <= 0 || h.pe > 50)))
             if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice >= h.avg * 0.97 &&
                 h.period != "短线" && !fundamentalRisky
             ) {
@@ -276,6 +346,8 @@ class HmForceClearNode : PipelineNode<Any?, Any?> {
         val cleared = mutableListOf<String>()
         val dao: RealPositionDao = StockDatabase.getInstance(context.androidContext).realPositionDao()
         for (h in hs) {
+            // ETF 无论何时保留一手，不参与短线清仓闸
+            if (h.isEtf) continue
             if ((h.accountId == "quant_auto" || h.accountId == "apk精选") &&
                 h.period == "短线" && h.buyDate.isNotBlank()
             ) {

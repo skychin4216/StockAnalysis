@@ -343,7 +343,7 @@
  },
  "usecase_bt": {
   "ok": true,
-  "path": "E:\\Android\\StockAnalysis\\data\\_stats\\recent3_20261107\\usecase_recent3.json",
+  "path": "E:\\Android\\StockAnalysis\\data\\stats_archive\\recent3_20261107\\usecase_recent3.json",
   "window": {
    "start": "2026-08-07",
    "end": "2026-11-07",
@@ -374,7 +374,7 @@
  },
  "param_stats": {
   "ok": true,
-  "path": "E:\\Android\\StockAnalysis\\data\\_stats\\recent3_20261107\\param_stats_recent3.json",
+  "path": "E:\\Android\\StockAnalysis\\data\\stats_archive\\recent3_20261107\\param_stats_recent3.json",
   "orders": 70,
   "usable": 55,
   "pc_ledger": {

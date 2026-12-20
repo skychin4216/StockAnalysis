@@ -40,7 +40,7 @@
     },
     "calendar_season": {
       "updated": "2026-09-28",
-      "desc": "A股节假日效应实证（smalltools/_calendar_season.py --backtest；kline_store 全池689只、2008-2026、76次节日事件、等权）。pre_N=节前N个交易日累计涨跌；post_N=节后N个交易日涨跌（基准=节前最后一日收盘）；黄金坑=节前5日跌超5%的票其节后5日表现 vs 全样本。明细落 data/_calendar_season.json。",
+      "desc": "A股节假日效应实证（smalltools/_calendar_season.py --backtest；kline_store 全池689只、2008-2026、76次节日事件、等权）。pre_N=节前N个交易日累计涨跌；post_N=节后N个交易日涨跌（基准=节前最后一日收盘）；黄金坑=节前5日跌超5%的票其节后5日表现 vs 全样本。明细落 data/calendar_season.json。",
       "phases": {
         "国庆": "节前不弱（节前1日+1.76%、下跌占比仅35.8%），但均值被少数暴涨拉高（节前5日中位-0.11%）；节后1~5日偏强、10日-1.50%转负=短窗口快进快出；黄金坑edge+0.78pp（四节唯一为正）",
         "春节": "最强红包行情：节后3日+3.39%(上涨73%)/10日+5.94%(上涨69.8%)；黄金坑edge-1.55pp→不等深跌、优先强势票",

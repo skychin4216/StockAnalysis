@@ -167,11 +167,20 @@ def _maybe_restrict_codes(cache, codes, beg, end, workers):
 
 
 def _write_cache(cache):
-    """原子落盘 data/kline_store.json（tmp + replace）。"""
+    """原子落盘 data/kline_store.json（tmp + replace）。
+
+    2026-12-12：顺带增量刷新「按票分片缓存」（data/kline_shards/）。
+    分片是 exe「合并持仓/做T页」的取数源（毫秒级 vs 全库 8.6s/+1.5GB），
+    源 JSON 一变分片即失效 → 必须在此同步，否则页面会退回全量加载。
+    """
     tmp = CACHE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cache, f, ensure_ascii=False)
     os.replace(tmp, CACHE_FILE)
+    try:
+        _kline_store.refresh_shards(cache, src=CACHE_FILE)
+    except Exception as e:  # noqa: BLE001
+        print("  [warn] 分片缓存刷新失败(不影响主流程): %r" % (e,))
 
 
 def _stale_codes(cache, end_iso):
@@ -411,9 +420,12 @@ def main(argv=None):
             _market_db.set_meta(conn, "latest_date", nd[-1])
             conn.close()
         left = _stale_codes(cache, ds[-1])
-        print(f"补拉完成 {len(fixed)}/{len(stale)} 只，耗时 {cost:.0f}s")
+        # 2026-12-10：fixed 只表示「请求/返回过」，不等于末根已推进到目标日；
+        # 这里按补拉后的真实末根重新统计，避免「补了 839 只却还说 844 只落后」。
+        print(f"补拉返回 {len(fixed)}/{len(stale)} 只，耗时 {cost:.0f}s；"
+              f"补后仍落后 {len(left)} 只")
         if left:
-            print(f"⚠ 仍落后 {len(left)} 只（源无该日数据/长期停牌，需人工确认）：{left[:10]}")
+            print(f"⚠ 仍落后 {len(left)} 只（源无目标日数据/停牌，需人工确认）：{left[:10]}")
         print(f"新日期范围: {nd[0]} ~ {nd[-1]} 共 {len(nd)} 交易日")
         return
 

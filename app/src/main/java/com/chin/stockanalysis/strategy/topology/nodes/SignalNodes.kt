@@ -19,8 +19,27 @@ import kotlin.math.sqrt
  */
 data class SigHolding(
     val code: String, val name: String, val cost: Double, val price: Double,
-    val period: String, val sector: String
+    val period: String, val sector: String,
+    // 2026-12-16：买入日期（T+1 闸门用）。空 = 买入日未知 → 按存量老仓处理。
+    val buyDate: String = ""
 )
+
+/**
+ * 2026-12-16：「一次涨停都解不了套」所需的最小亏损幅度（%）。
+ * 与 PC 端 smalltools/screen/hold_age.py::one_limit_unbind_pct 同口径。
+ * 现价 P、成本 C；涨停后 P*(1+L) >= C 才解套 ⇒ 临界亏损 = 1 - 1/(1+L)。
+ * 主板 L=10% → 9.09%；双创 L=20% → 16.67%；北交所 L=30% → 23.08%。
+ */
+private fun oneLimitUnbindPct(code: String, name: String = ""): Double {
+    val bare = code.takeLast(6)
+    val limit = when {
+        name.uppercase().removePrefix("*").startsWith("ST") -> 0.05   // 2026-12-17: ST 看名称
+        bare.startsWith("30") || bare.startsWith("68") -> 0.20
+        bare.startsWith("4") || bare.startsWith("8") -> 0.30
+        else -> 0.10
+    }
+    return (1.0 - 1.0 / (1.0 + limit)) * 100.0
+}
 
 private fun d(v: Any?): Double = when (v) {
     is Double -> v
@@ -114,7 +133,8 @@ private suspend fun loadHoldings(ctx: PipelineContext): List<SigHolding> {
             SigHolding(
                 code = e.stockCode, name = e.stockName ?: e.stockCode,
                 cost = e.avgBuyPrice, price = e.currentPrice,
-                period = mapPeriod(e.periodType), sector = e.sector ?: ""
+                period = mapPeriod(e.periodType), sector = e.sector ?: "",
+                buyDate = e.buyDate ?: ""
             )
         }
     } catch (e: Exception) {
@@ -140,7 +160,9 @@ private fun loadHoldingsFromJson(ctx: PipelineContext): List<SigHolding>? {
                 SigHolding(
                     code = code, name = o.optString("name", code), cost = cost, price = 0.0,
                     period = mapPeriod(o.optString("periodType", o.optString("period", ""))),
-                    sector = o.optString("sector", "")
+                    sector = o.optString("sector", ""),
+                    // 2026-12-16：T+1 闸门用买入日期（PC 镜像键：entered_date / buy_date）
+                    buyDate = o.optString("entered_date", o.optString("buy_date", o.optString("buyDate", "")))
                 )
             )
         }
@@ -347,6 +369,18 @@ class SignalUnOutputNode : PipelineNode<Any?, Any?> {
                 if (cost <= 0) { lines.add("${h.name}(${h.code}) 现%.2f 成本%.2f 未套牢（走做T/持有）".format(p, cost)); continue }
                 val loss = (cost - p) / cost * 100.0
                 if (loss <= 0) { lines.add("${h.name}(${h.code}) 现%.2f 成本%.2f 未套牢（走做T/持有）".format(p, cost)); continue }
+                // 2026-12-16 用户口径：解套信号同样要求 **持仓 T+1**，且只处理
+                // 「跌得多、一次涨停都解不了套」的票（浅套一次涨停即可回本 → 不出方案）。
+                val today = java.time.LocalDate.now().toString()
+                if (h.buyDate.take(10) == today) {
+                    lines.add("${h.name}(${h.code}) 今日买入·T+1 未满，不出解套信号")
+                    continue
+                }
+                val need = oneLimitUnbindPct(h.code, h.name)
+                if (loss < need) {
+                    lines.add("${h.name}(${h.code}) 套%.1f%% < 一次涨停解套临界%.1f%%（一次涨停可回本，暂不处理）".format(loss, need))
+                    continue
+                }
                 val trendUp = (ma20 != null && p >= ma20)
                 val wkUp = (wkMacdHist != null && wkMacdHist > 0)
                 val verdict = if (trendUp && wkUp) "✅ 做T降成本（趋势向上+周线改善）"

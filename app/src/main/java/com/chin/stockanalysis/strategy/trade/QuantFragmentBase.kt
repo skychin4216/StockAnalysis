@@ -1989,8 +1989,9 @@ abstract class QuantFragmentBase : Fragment() {
      */
     protected fun askAiForTradeAdvice() {
         val act = activity
-        if (act !is com.chin.stockanalysis.ui.MainActivity) {
-            Toast.makeText(requireContext(), "请在策略页使用 AI 咨询", Toast.LENGTH_SHORT).show()
+        // 2026-12-17：对话改弹窗，任意 FragmentActivity 都能弹（不再限定 MainActivity）
+        if (act !is androidx.fragment.app.FragmentActivity) {
+            Toast.makeText(requireContext(), "当前页面无法打开 AI 咨询", Toast.LENGTH_SHORT).show()
             return
         }
         val periodTitle = if (positionTitlePrefix.isNotEmpty()) positionTitlePrefix else getQuantType()
@@ -2032,7 +2033,7 @@ abstract class QuantFragmentBase : Fragment() {
                     if (!isAdded) return@withContext
                     progressBar.visibility = View.GONE
                     statusTv.text = "✅ AI 指令已发送"
-                    act.switchToChatAndSend(prompt)
+                    com.chin.stockanalysis.ui.AiChatLauncher.open(act, prompt)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "askAiForTradeAdvice 失败: ${e.message}")
@@ -3894,6 +3895,19 @@ abstract class QuantFragmentBase : Fragment() {
         addLabel("均价:"); container.addView(priceEt)
         addLabel("板块:"); container.addView(sectorEt)
         addLabel("备注:"); container.addView(notesEt)
+        // 2026-12-19 用户口径：逐票操作方式 做T / 解套 / 波段；解套=滚动T+正金字塔小加→回本清仓，
+        // 波段=趋势未走完持有·见顶分批清；替代旧固定做T仓位档位。
+        val holdModeValues = listOf(HoldMode.TT, HoldMode.UN, HoldMode.SWING)
+        val holdModeSpinner = android.widget.Spinner(ctx).apply {
+            adapter = android.widget.ArrayAdapter(ctx, android.R.layout.simple_spinner_item,
+                listOf("做T（动态分仓滚动）", "解套（滚动T+小批加仓·回本清理）",
+                    "波段（趋势持有·见顶分批清仓）")).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            setSelection(holdModeValues.indexOf(HoldMode.modeOf(ctx, position.stockCode)).coerceAtLeast(0))
+        }
+        addLabel("操作方式:")
+        container.addView(holdModeSpinner)
         val coreCheck = android.widget.CheckBox(ctx).apply {
             text = "★ 核心仓（预期好，单票上限放宽至 50%）"
             isChecked = position.isCore
@@ -3919,6 +3933,7 @@ abstract class QuantFragmentBase : Fragment() {
                     android.widget.Toast.makeText(ctx, "❌ 股票代码无效（请输入数字代码，或正确的股票名称）", android.widget.Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
+                HoldMode.setMode(ctx, code, holdModeValues[holdModeSpinner.selectedItemPosition])
 
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {
@@ -5778,7 +5793,7 @@ abstract class QuantFragmentBase : Fragment() {
                 val reviewWin = PickSignalReview.windowOf(quantType)
                 lastReviewWindow = reviewWin
                 lastReviewRows = runCatching {
-                    PickSignalReview.build(db, getWatchlistSource(), reviewWin.first)
+                    PickSignalReview.build(db, getWatchlistSource(), reviewWin.first, ctx = requireContext())
                 }.getOrDefault(emptyList())
 
                 // 2026-11-08：账户型持仓（基金量化持仓）非空时不能提前 return，
@@ -5911,15 +5926,15 @@ abstract class QuantFragmentBase : Fragment() {
             return
         }
         val header = PickSignalReview.HEADER
-        // 名称/代码/入选日/成本/现价/涨跌%/走势/近10日价（表格横向可滑动，末列放宽以容纳 10 个价格）
-        val widths = intArrayOf(78, 56, 68, 52, 52, 50, 82, 216)
+        // 名称/代码/周期/入选日/成本/现价/涨跌%/走势/近10日价（表格横向可滑动，末列放宽以容纳 10 个价格）
+        val widths = intArrayOf(78, 56, 48, 68, 52, 52, 50, 82, 216)
         val t = QuantUiKit.table(ctx, QuantUiKit.LIGHT, header, widths, positionContainer)
         for (r in rows) {
             // 2026-11-13 用户口径：信号巡诊逐行点击跳股票详情页
             t.addView(
                 QuantUiKit.row(ctx, QuantUiKit.LIGHT, PickSignalReview.cells(r), widths,
                     colorOf = { i, v ->
-                        if (i == 5) when {
+                        if (i == 6) when {   // 2026-12-12：插入「周期」列后，涨跌% 右移一位
                             v.startsWith("+") -> android.graphics.Color.rgb(0xC6, 0x28, 0x28)
                             v.startsWith("-") -> android.graphics.Color.rgb(0x1B, 0x7A, 0x3D)
                             else -> null

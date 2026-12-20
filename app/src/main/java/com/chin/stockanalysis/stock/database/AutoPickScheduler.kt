@@ -86,6 +86,25 @@ object AutoPickScheduler {
      *   中线：两者打平（1.35 vs 1.24），沿用三态
      * 原全局开关 prefs `strategy.phase_chain` 与选股页「四相/三态」胶囊已删除。
      */
+    /** WBO 候选落库（AI 精选）：2026-12-08 抽出，供 DAG / 本机直扫两条路径共用。 */
+    private suspend fun insertPicks(
+        db: StockDatabase,
+        picks: List<com.chin.stockanalysis.strategy.techsignal.WboShort.Pick>,
+        today: String
+    ) {
+        if (picks.isEmpty()) return
+        db.aiSelectedStockDao().insertAll(picks.map { p ->
+            AiSelectedStockEntity(
+                stockCode = p.code, stockName = p.name,
+                source = "${AUTO_PREFIX}wbo_short",
+                selectedDate = today, score = p.score,
+                reason = p.reason, buyPrice = p.price,   // 2026-12-08：带上入选价，修「成本缺失」
+                waveLevel = p.waveLevel, resonance = p.resonance,
+                resonanceStrength = p.resonanceStrength
+            )
+        })
+    }
+
     private fun periodPlans(stake: String): List<PeriodPlan> = listOf(
         PeriodPlan("short_term_period", "shortterm", "短线", HoldingPeriod.SHORT),
         PeriodPlan("mid_term_period", "midterm", "中线", HoldingPeriod.MID),
@@ -258,24 +277,31 @@ object AutoPickScheduler {
             for (plan in periodPlans(stake)) {
                 try {
                     if (plan.shortKey == "shortterm") {
-                        // WBO 短线：本机扫描主战场买点，直接落 AI 精选（跳过三态 DAG）
-                        val allCodes = try {
-                            db.dailySnapshotDao().getAllCodes().map {
-                                com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(it)
+                        // WBO 短线：2026-12-08 起与 PC 同入口 —— 跑 usecase `wbo_short`
+                        // （wbo_short_pipeline.xml 的 lookbackDays/maxItems/mainBoardOnly 成为两端唯一事实源），
+                        // 从 stageOutputs["wbo_picks"] 取 WboShort.Pick（保留 waveLevel/resonance 字段）。
+                        // UseCaseLoader 未初始化 / 执行失败时回退本机直扫，保证守护不空转。
+                        val picks = runCatching {
+                            val res = com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
+                                .run("wbo_short", tradeDate)
+                            val fromDag = res.stageOutputs["wbo_picks"] as? List<*>
+                            fromDag?.filterIsInstance<com.chin.stockanalysis.strategy.techsignal.WboShort.Pick>()
+                                ?: emptyList()
+                        }.getOrNull() ?: emptyList()
+                        if (picks.isEmpty()) {
+                            val allCodes = try {
+                                db.dailySnapshotDao().getAllCodes().map {
+                                    com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(it)
+                                }
+                            } catch (_: Exception) { emptyList() }
+                            val fallback = com.chin.stockanalysis.strategy.techsignal.WboShort
+                                .scan(context, allCodes, asof = tradeDate)
+                            if (fallback.isNotEmpty()) {
+                                Log.i(TAG, "[WBO短线] DAG 无票 → 本机直扫回退 ${fallback.size} 只")
                             }
-                        } catch (_: Exception) { emptyList() }
-                        val picks = com.chin.stockanalysis.strategy.techsignal.WboShort
-                            .scan(context, allCodes, asof = tradeDate, maxItems = 5)
-                        if (picks.isNotEmpty()) {
-                            db.aiSelectedStockDao().insertAll(picks.map { p ->
-                                com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
-                                    stockCode = p.code, stockName = p.name,
-                                    source = "${AUTO_PREFIX}wbo_short",
-                                    selectedDate = today, score = p.score,
-                                    reason = p.reason, buyPrice = 0.0,
-                                waveLevel = p.waveLevel, resonance = p.resonance,
-                                resonanceStrength = p.resonanceStrength)
-                            })
+                            insertPicks(db, fallback, today)
+                        } else {
+                            insertPicks(db, picks, today)
                         }
                         Log.i(TAG, "[WBO短线] 主战场候选 ${picks.size} 只（$startedAt）")
                         continue

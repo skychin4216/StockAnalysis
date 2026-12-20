@@ -27,7 +27,7 @@ def _register_code_subdirs():
 
     背景：脚本按功能迁入子目录后，裸名 import 仍需目标目录在 sys.path。
     这里扫描本目录（smalltools/）下一级子目录，凡含 .py 文件即注入；
-    纯数据目录（_records/data/output 等无 .py）自动跳过。幂等。
+    纯数据目录（records/data/output 等无 .py）自动跳过。幂等。
     """
     tools = TOOLS
     try:

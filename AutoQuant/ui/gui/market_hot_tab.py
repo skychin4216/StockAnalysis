@@ -212,10 +212,16 @@ class StocksWorker(QThread):
 
 
 class MarketHotTab(QWidget):
-    """板块热度（对齐 APK 热门行情 + 龙头图谱）。"""
+    """板块热度（对齐 APK 股池「龙头」+「板块」两入口）。
 
-    def __init__(self, parent=None):
+    2026-12-17：APK 把「行业/概念」合并为单一「板块」入口（二级切行业/概念，
+    因东财 t:2/t:3 数据源不同不能删）。exe 同步：只挂 龙头 + 板块 两个 tab；
+    `concept` 仅作下拉初始档，板块页用内置 combo 在行业/概念间切换。
+    """
+
+    def __init__(self, concept=None, parent=None):
         super().__init__(parent)
+        self._init_concept = concept
         self._board_worker = None
         self._stocks_worker = None
         self._init_ui()
@@ -230,6 +236,8 @@ class MarketHotTab(QWidget):
         self.type_combo = QComboBox()
         self.type_combo.addItem("🏭 行业板块", False)
         self.type_combo.addItem("💡 概念板块", True)
+        if self._init_concept is not None:
+            self.type_combo.setCurrentIndex(1 if self._init_concept else 0)
         self.type_combo.currentIndexChanged.connect(lambda *_: self.refresh())
         top.addWidget(self.type_combo)
         self.status = QLabel("状态: 加载中…")
@@ -244,7 +252,8 @@ class MarketHotTab(QWidget):
         # 上：板块榜
         lay.addWidget(QLabel("板块实时热度（涨跌幅 ↓ 领涨股）"))
         self.board_table = self._make_table(
-            ["名称", "代码", "涨跌幅%", "换手%", "主力净流入(万)", "上涨", "下跌", "领涨股"])
+            ["名称", "代码", "涨跌幅%", "换手%", "主力净流入(万)", "上涨", "下跌",
+             "20日涨%", "20日红天", "领涨股"])
         self.board_table.cellClicked.connect(self._on_board_clicked)
         split.addWidget(self.board_table)
 
@@ -301,8 +310,33 @@ class MarketHotTab(QWidget):
                             "\n\n提示: 请检查网络后点「刷新」。")
 
     # ── 填充 ────────────────────────────────────────────────────────
+    def _sector20_stats(self):
+        """从 sector_flow_hist.json 算近20日涨幅/上涨天数（与 APK sector_daily_record 口径对齐）。"""
+        out = {}
+        try:
+            p = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                             "data", "sector_flow_hist.json")
+            hist = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
+            for name, ent in hist.items():
+                rr = (ent or {}).get("rows") or []
+                if len(rr) < 2:
+                    continue
+                win = rr[-21:]
+                base = float(win[0].get("close") or 0)
+                last = float(win[-1].get("close") or 0)
+                chg20 = ((last / base - 1) * 100) if base > 0 and last > 0 else 0.0
+                up = sum(1 for x in win[1:] if float(x.get("chg") or 0) > 0)
+                rec = (round(chg20, 2), up)
+                out[name] = rec
+                if ent.get("code"):
+                    out[str(ent["code"])] = rec
+        except Exception:
+            pass
+        return out
+
     def _fill_boards(self, rows):
         t = self.board_table
+        st20 = self._sector20_stats()
         t.setRowCount(0)
         for r in rows:
             name = r.get("name") or "-"
@@ -323,6 +357,8 @@ class MarketHotTab(QWidget):
                     "-" if net is None else "%.0f" % (net / 1e4),
                     "-" if up is None else str(up),
                     "-" if down is None else str(down),
+                    ("%+.2f" % st20.get(code, st20.get(name, (0, 0)))[0]),
+                    ("%d/20" % st20.get(code, st20.get(name, (0, 0)))[1]),
                     leader]
             for c, v in enumerate(vals):
                 item = QTableWidgetItem(str(v))
@@ -332,6 +368,9 @@ class MarketHotTab(QWidget):
                         item.setForeground(UP if pct >= 0 else DOWN)
                 if c == 4 and net is not None:
                     item.setForeground(UP if net >= 0 else DOWN)
+                if c in (7, 8):
+                    v7 = st20.get(code, st20.get(name, (0, 0)))
+                    item.setForeground(UP if (v7[0] if c == 7 else v7[1]) > 0 else DOWN)
                 t.setItem(i, c, item)
         self.status.setText("状态: 已更新 (%s) · %d 个板块"
                             % (time.strftime("%H:%M:%S"), t.rowCount()))

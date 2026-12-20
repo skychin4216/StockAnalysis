@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""AutoQuant 桥接层(walk_forward) vs codebuddy 原版 smalltools/_records 一致性回归
+"""AutoQuant 桥接层(walk_forward) vs codebuddy 原版 smalltools/records 一致性回归
 （由 _verify_bridge.py 转正）。
 
 设计目标：「AutoQuant exe 回溯拟合」与「codebuddy 里 python smalltools/bt/forward/walk_forward.py」
-结果完全一致。本模块把 bridge(month) 的逐窗口交易结果与原版 _records/selected_*.json 对齐。
+结果完全一致。本模块把 bridge(month) 的逐窗口交易结果与原版 records/selected_*.json 对齐。
 
 两个测试：
 - test_saved_full_ref_matches_records：快速护栏。复用 data/_wf_full_ref.json（桥接全量结果快照）
-  与当前 _records 对比，逐窗口逐周期交易集合必须一致；数据缺失自动跳过。
+  与当前 records 对比，逐窗口逐周期交易集合必须一致；数据缺失自动跳过。
 - test_regen_bridge_matches_records：全量重跑护栏。默认跳过（全量 36 窗口滚动拟合耗时较长）；
-  设环境变量 AQ_BRIDGE_REGEN=1 时执行完整 walk_forward 并与 _records 严格对比，
+  设环境变量 AQ_BRIDGE_REGEN=1 时执行完整 walk_forward 并与 records 严格对比，
   同时把结果重写回 data/_wf_full_ref.json（等价原 _verify_bridge.py 无参运行），
   让快速护栏覆盖到最新窗口。
 """
@@ -23,7 +23,7 @@ import pytest
 
 HERE = Path(os.path.abspath(os.path.dirname(__file__)))
 AQ = HERE.parent
-REC_DIR = AQ.parent / "smalltools" / "_records"
+REC_DIR = AQ.parent / "smalltools" / "records"
 FULL_REF = AQ / "data" / "_wf_full_ref.json"
 
 # AutoQuant 周期键 <-> smalltools 中文周期
@@ -31,7 +31,7 @@ PERIODS = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
 
 
 def _load_refs():
-    """读原版 _records 全部窗口记录 → {window_start: {period: 交易集合}}"""
+    """读原版 records 全部窗口记录 → {window_start: {period: 交易集合}}"""
     refs = {}
     for f in sorted(glob.glob(str(REC_DIR / "selected_*.json"))):
         with open(f, encoding="utf-8") as fp:
@@ -62,7 +62,7 @@ def _diff(res, refs):
             n_match += 1 if a == r else 0
             if a != r:
                 fails.append("%s %s: bridge %d vs 原版 %d" % (ws, period, len(a), len(r)))
-    # _records 里比桥接结果更新的窗口（如正在进行的当月窗口）→ 提示刷新而非硬失败
+    # records 里比桥接结果更新的窗口（如正在进行的当月窗口）→ 提示刷新而非硬失败
     covered = {rec["window"][0] for rec in res["windows"]}
     uncovered = sum(1 for ws in refs if ws not in covered and ws > max(covered, default=""))
     return n_total, n_match, fails[:10], uncovered
@@ -72,12 +72,12 @@ def _diff(res, refs):
 def refs():
     files = sorted(glob.glob(str(REC_DIR / "selected_*.json")))
     if not files:
-        pytest.skip("smalltools/_records/selected_*.json 不存在")
+        pytest.skip("smalltools/records/selected_*.json 不存在")
     return _load_refs()
 
 
 def test_saved_full_ref_matches_records(refs):
-    """快速护栏：已保存的全量桥接快照 vs 当前 _records，必须逐窗口逐周期一致。"""
+    """快速护栏：已保存的全量桥接快照 vs 当前 records，必须逐窗口逐周期一致。"""
     if not FULL_REF.exists():
         pytest.skip("data/_wf_full_ref.json 缺失——运行 AQ_BRIDGE_REGEN=1 重新生成")
     with open(FULL_REF, encoding="utf-8") as f:
@@ -87,12 +87,12 @@ def test_saved_full_ref_matches_records(refs):
     assert n_total > 0, "桥接快照没有任何可比窗口"
     assert not fails, (
         "桥接结果与原版不一致 %d/%d；明细(前10):\n%s\n"
-        "若 _records 已被 codebuddy 重新拟合刷新，请运行 AQ_BRIDGE_REGEN=1 重生成快照。"
+        "若 records 已被 codebuddy 重新拟合刷新，请运行 AQ_BRIDGE_REGEN=1 重生成快照。"
         % (n_match, n_total, "\n".join(fails))
     )
     if uncovered:
         # 记录里有比快照更新的窗口但快照本身一致 → 信息性提示（不失败）
-        print("  提示: _records 存在 %d 个超出快照覆盖的新窗口，可运行 AQ_BRIDGE_REGEN=1 刷新快照" % uncovered)
+        print("  提示: records 存在 %d 个超出快照覆盖的新窗口，可运行 AQ_BRIDGE_REGEN=1 刷新快照" % uncovered)
 
 
 def test_regen_bridge_matches_records(refs):

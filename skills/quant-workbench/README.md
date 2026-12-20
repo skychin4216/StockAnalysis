@@ -16,7 +16,7 @@
 |------|------|
 | `app/src/main/java/com/chin/stockanalysis/strategy/trade/QuantWorkbenchFragment.kt` | 工作台容器（5 页签：短/中/长/实仓/ETF低位）+ `runQuickBuild()` 一键建仓入口 |
 | `app/src/main/java/com/chin/stockanalysis/strategy/trade/EtfDipFragment.kt` | ETF低位页：经 `PcBridgeClient.fetchEtfLive()` 拉 exe `data_service /etf_live`，离线读 SharedPreferences 缓存 |
-| `AutoQuant/autoquant/gui/etf_tab.py` | exe 侧同源页签（读 `smalltools/data/picks/_etf_live_picks.json`） |
+| `AutoQuant/autoquant/gui/etf_tab.py` | exe 侧同源页签（读 `smalltools/data/picks/etf_live_picks.json`） |
 | `app/src/main/java/com/chin/stockanalysis/strategy/trade/QuantWorkbenchState.kt` | 工作台状态管理 |
 | `app/src/main/java/com/chin/stockanalysis/agent/chat/QuickBuildExpertRunner.kt` | 一键建仓执行器（runCommonPipeline 公共研判 + 四周期建仓） |
 | `app/src/main/java/com/chin/stockanalysis/strategy/topology/pipelines/QuantTradingPipeline.kt` | 量化交易 pipeline（含龙头信号融合等选股逻辑） |

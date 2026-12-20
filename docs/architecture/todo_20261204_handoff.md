@@ -26,7 +26,7 @@
 | AGE 真实回测 | `data/stats/leader_age_bt.json`（13226 严格样本） | ✅ 见 §3 结论 |
 | 每目录 README + 总 README/ARCHITECTURE | `smalltools/README.md`、`ARCHITECTURE.md`、84 个目录 README | ✅ |
 | 裸导入全量包限定 | 66 文件 92 处 + 329 个文件级联路径 bug（`TOOLS=dirname(HERE)`） | ✅ |
-| data 目录治理 | `smalltools/data` 合并、`_stats→stats`、`_inbox→inbox`、`_outbox→outbox`、`_qmt_bridge→qmt_bridge` | ✅ 283 处引用 |
+| data 目录治理 | `smalltools/data` 合并、`stats_archive→stats`、`_inbox→inbox`、`_outbox→outbox`、`_qmt_bridge→qmt_bridge` | ✅ 283 处引用 |
 | 日志落 tmp | DAG 日志 `data/_logs → tmp/logs`（`phase_registry.LOG_ROOT`） | ✅ |
 | 宏观哨兵加金/币 | `news/macro_sentinel.py` ⑤COMEX 金 ⑥BTC，阈值 ±2.5%/±5% | ✅ 实测触发 |
 | 板块成分下发 | `push/push_bundle.py` 写 `board_members`（474 板块 / 164KB；push_latest 298KB） | ✅ PC 侧 |
@@ -98,7 +98,7 @@ APK 侧要改 3 处：
 - 守护当前全停，需系统终端 `python smalltools/daemon/daemon_ctl.py restart all`。
 
 ### H. 台账明细（周度回测的前提）
-`data/selection_records/engine_live/_pick_ledger.jsonl` 只有 17 条、每天 1 条汇总，
+`data/selection_records/engine_live/pick_ledger.jsonl` 只有 17 条、每天 1 条汇总，
 `picks[]` 里 `close` 多为 null。要支持「逐票 D+1~D+5」需在写入处补：`code/name/period/src/score/close`。
 
 ---

@@ -74,7 +74,7 @@ PUSH_HEADERS = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"}
 # wecom_key / pushplus_token / serverchan_key 等推送密钥已从
 # app/src/main/assets/data/app_config.json（随 APK 明文入库，泄露面大）迁至
 # AutoQuant/cloud_config.json 的 notify 段 —— 该文件 AES-256-GCM 加密入库
-# （AutoQuant/_secrets.py，明文只留本地）。各脚本原先自带的 load_notify_cfg()
+# （AutoQuant/quant_secrets.py，明文只留本地）。各脚本原先自带的 load_notify_cfg()
 # 一律转发到这里，勿再各写一份。
 _ROOT = ROOT  # smalltools/ 上级 = 仓库根
 CLOUD_CONFIG = os.path.join(_ROOT, "AutoQuant", "cloud_config.json")
@@ -93,13 +93,13 @@ _NOTIFY_CACHE = {}
 #         但 **pushplus / serverchan / PC→APK 中继箱 照常**。
 #
 # 开启方式（任一为真即屏蔽，按运维便利性排序）：
-#   1. 标记文件：`data/_no_wecom.flag`（推荐）；兼容旧名 `data/_no_wechat.flag`
+#   1. 标记文件：`data/no_wecom.flag`（推荐）；兼容旧名 `data/_no_wechat.flag`
 #   2. 环境变量：STOCK_NO_WECOM=1；兼容旧名 STOCK_NO_WECHAT=1
 #   3. 配置：app_config.json 的 notify.wecom_enabled = false
 #      （兼容旧名 wechat_enabled = false）
 _NO_WECOM_ENV = "STOCK_NO_WECOM"
 _NO_WECOM_ENV_LEGACY = "STOCK_NO_WECHAT"
-_NO_WECOM_FLAG = os.path.join(_ROOT, "data", "_no_wecom.flag")
+_NO_WECOM_FLAG = os.path.join(_ROOT, "data", "no_wecom.flag")
 _NO_WECOM_FLAG_LEGACY = os.path.join(_ROOT, "data", "_no_wechat.flag")
 _WECOM_DISABLED_WARNED = []          # 只提示一次，避免刷屏
 
@@ -147,7 +147,7 @@ def attach_disabled() -> bool:
 # 标记新闻的调用点：_offhour_watch._light_push（非交易宏观快照）、
 # _market_scan._push_wechat（盘中快讯/研报/亚太）。
 # 盘前 / 盘中选股 / 盘后总结 / 实仓 / PEG早报 均非 news，照常。
-_NO_NEWS_FLAG = os.path.join(_ROOT, "data", "_no_news_push.flag")
+_NO_NEWS_FLAG = os.path.join(_ROOT, "data", "no_news_push.flag")
 
 
 def news_disabled() -> bool:
@@ -197,15 +197,15 @@ def _decrypt_cloud_notify():
     aq = os.path.join(_ROOT, "AutoQuant")
     if aq not in sys.path:
         sys.path.insert(0, aq)
-    import _secrets  # AutoQuant/_secrets.py（AES-256-GCM + scrypt）
-    env_pw = os.environ.get(_secrets.ENV_PASS)
-    if not env_pw and not _secrets.PASS_FILE.exists():
+    import quant_secrets  # AutoQuant/quant_secrets.py（AES-256-GCM + scrypt）
+    env_pw = os.environ.get(quant_secrets.ENV_PASS)
+    if not env_pw and not quant_secrets.PASS_FILE.exists():
         return None  # 无口令（如 CI/换机器未恢复），静默走回退
-    pw = env_pw.encode("utf-8") if env_pw else _secrets.load_passphrase(create=False)
+    pw = env_pw.encode("utf-8") if env_pw else quant_secrets.load_passphrase(create=False)
     try:
-        data = _secrets.decrypt_file("cloud_config.json", pw, write=False)
+        data = quant_secrets.decrypt_file("cloud_config.json", pw, write=False)
         return (json.loads(data.decode("utf-8")).get("notify")) or None
-    except SystemExit as e:  # _secrets 用 SystemExit 报「口令不对/密文被篡改」
+    except SystemExit as e:  # quant_secrets 用 SystemExit 报「口令不对/密文被篡改」
         print("cloud_config.json.enc 解密失败：%s" % e)
         return None
 
@@ -214,7 +214,7 @@ def load_notify_cfg():
     """加载 notify 推送配置（所有调用方的统一入口）。
 
     优先级：
-      1. AutoQuant/cloud_config.json 明文的 notify 段（换机器后 python _secrets.py decrypt 还原）
+      1. AutoQuant/cloud_config.json 明文的 notify 段（换机器后 python quant_secrets.py decrypt 还原）
       2. 同名 .enc 内存解密（明文不在时自动进行，无需预先 decrypt）
       3. 回退 assets app_config.json 的 notify 段（密钥已清空，仅剩 2 个 URL）
     """
@@ -675,7 +675,7 @@ def send_image(png_path, cfg, body=None, title=None):
         print("[附件已屏蔽] 跳过图片推送（_no_attach.flag）")
         return False
     # ② 企微机器人（历史通道）。屏蔽/未配置时**不再直接 return**，继续往下走 ③ 邮箱兜底。
-    #    2026-09-29 修：企微屏蔽(_no_wecom.flag) + QQ机器人三密钥从未配置 → 两路皆断，
+    #    2026-09-29 修：企微屏蔽(no_wecom.flag) + QQ机器人三密钥从未配置 → 两路皆断，
     #    大盘四指数图在 08:00/09:00/09:20/11:31/收盘 都生成成功，却恒被判
     #    "大盘图未推送（渠道不支持 / 未配置企微机器人）"。
     if wecom_disabled(cfg):
@@ -876,11 +876,11 @@ def _record_relay(ok: bool, delivered: int, err: str) -> None:
     且没有任何地方能看出中继挂了 —— 用户反馈"只推到 plus+、没到 APK"
     时无从下手（本次排查就是靠手工实测才发现）。
 
-    这里把最近一次结果落盘到 `_records/_relay_status.json`，
+    这里把最近一次结果落盘到 `records/_relay_status.json`，
     并保留连续失败计数，便于一眼判断"是不是中继这条腿断了"。
     """
     try:
-        path = os.path.join(_ROOT, "smalltools", "_records", "_relay_status.json")
+        path = os.path.join(_ROOT, "smalltools", "records", "_relay_status.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         prev = {}
         if os.path.isfile(path):
@@ -1054,6 +1054,31 @@ def _push_qqbot(title, content, cfg, attachments=None):
     return ok
 
 
+_NOTIFY_HIST = os.path.join(_ROOT, "data", "notify_history.jsonl")
+_NOTIFY_HIST_MAX = 1_000_000     # 超过 ~1MB 只保留最近 500 条
+_NOTIFY_HIST_KEEP = 500
+
+
+def _record_notify(title, content, kind="notice"):
+    """best-effort：把本次推送摘要落盘 data/notify_history.jsonl（exe「持仓→通知」读取）。"""
+    try:
+        os.makedirs(os.path.dirname(_NOTIFY_HIST), exist_ok=True)
+        rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind or "notice",
+               "title": str(title or "")[:200], "content": str(content or "")[:4000]}
+        with open(_NOTIFY_HIST, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        try:
+            if os.path.getsize(_NOTIFY_HIST) > _NOTIFY_HIST_MAX:
+                with open(_NOTIFY_HIST, encoding="utf-8", errors="replace") as f:
+                    lines = f.readlines()[-_NOTIFY_HIST_KEEP:]
+                with open(_NOTIFY_HIST, "w", encoding="utf-8") as f:
+                    f.writelines(lines)
+        except Exception:  # noqa: BLE001
+            pass
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def push(title, content, cfg, kind="notice", relay=True, payload=None,
          email_fallback=True):
     """统一微信推送入口。渠道顺序：企业微信机器人 > pushplus > serverchan。
@@ -1069,7 +1094,7 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None,
                    邮件，汇总文本再走邮箱兜底会变成第二封同标题邮件）。
 
     2026-09-15 加固（「无论如何都要推送」）：三通道全失败时消息**落盘排队**
-    （_records/_push_queue.jsonl，同 title 去重），之后任一次推送成功自动补发
+    （records/_push_queue.jsonl，同 title 去重），之后任一次推送成功自动补发
     积压 —— 密钥迁移/网络抖动/企微限流期间消息不丢，恢复即送达。
     """
     # ★ 企业微信屏蔽（2026-09-22）：**只跳过企微这一路**，
@@ -1122,11 +1147,12 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None,
     # 企微失败（限流/未配置）时 APK 更要能拿到消息。
     if relay:
         relay_push(title, content, cfg, kind=kind, payload=payload)
+    _record_notify(title, content, kind)
     return sent
 
 
 # ── 失败排队 + 自动补发（2026-09-15）────────────────────────────────────
-_QUEUE_FILE = os.path.join(_ROOT, "smalltools", "_records", "_push_queue.jsonl")
+_QUEUE_FILE = os.path.join(_ROOT, "smalltools", "records", "_push_queue.jsonl")
 _QUEUE_MAX = 100  # 队列上限，防极端情况无限膨胀（超过丢最旧）
 
 

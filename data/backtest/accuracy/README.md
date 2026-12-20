@@ -24,10 +24,10 @@
 
 1. **usecase 口径（本目录主口径）**：`smalltools/_usecase_bt_accuracy.py`
    → 直接用 `UseCaseRunner` 跑 `assets/usecases/*.xml`（= PC/APK/exe 生产同一份 XML）。
-2. **legacy 粘合链口径**：`smalltools/_bt_2020.py` → `_records/bt_2020_summary.json`
+2. **legacy 粘合链口径**：`smalltools/_bt_2020.py` → `records/bt_2020_summary.json`
    （三周期用 `backtest_guangmo.analyze_snaps` 老链，历史对比基准多来自这里；
    历史条目在 `history.jsonl` 里标 `source=bt_2020_legacy`）。
-3. **单点统计**：`data/*_bt*.json`（如 `_nine_turn_market_bt.json`）——那是单个信号/闸门的
+3. **单点统计**：`data/*_bt*.json`（如 `nine_turn_market_bt.json`）——那是单个信号/闸门的
    统计，不是整套选股正确率，别拿来当基线。
 
 ## 比对纪律

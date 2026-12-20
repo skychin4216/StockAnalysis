@@ -4,7 +4,7 @@
 PC 为单一计算端，APK 镜像 `LongValueGateNode.kt`，两端同阈值、同行业表、同 fail-closed 口径。
 
 ⚠️ 口径演进（2026-11-29 晚）：
-  v1（已废弃）用 `_dividend_watch.json` 的 94 只手工高息池做判定 ——
+  v1（已废弃）用 `dividend_watch.json` 的 94 只手工高息池做判定 ——
      B 相 268 只候选里只能筛出 1 只，宇宙太窄不能上生产。
   v2（本文件）改用**全市场**明细：
      - 分红：`div_market.py` 抓的 data/cache/_div_market_cache.json（每股税前派息 + 当期总股本）

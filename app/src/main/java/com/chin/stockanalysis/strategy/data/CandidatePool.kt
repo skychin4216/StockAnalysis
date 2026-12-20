@@ -6,6 +6,7 @@ import android.util.Log
 import com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource
 import com.chin.stockanalysis.stock.data.sources.SectorSubDivision
 import com.chin.stockanalysis.stock.database.StockDatabase
+import com.chin.stockanalysis.strategy.trade.HotSectorStockPool
 import com.chin.stockanalysis.util.StockNameFix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,7 +35,7 @@ object CandidatePool {
     private const val KEY_HOT_SECTORS = "hot_sectors"
     private const val KEY_POOL_VERSION = "pool_version"
     /** 池结构版本：midcap 不再截断、ETF 取前10、并入2008起强势股后强制刷新旧缓存。 */
-    private const val POOL_VERSION = 3
+    private const val POOL_VERSION = 5
 
     private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -117,6 +118,20 @@ object CandidatePool {
         for (c in strong) if (pool.add(c)) addedStrong++
         Log.i(TAG, "✅ 2008起强势股: +${addedStrong}只（名单${strong.size}只）")
 
+        // 1.3 近 N 日涨停收盘且回调 3~15% 的票（PC first_limit_archive.py 日更资产）
+        val recentLimit = loadRecentLimitPullback(context)
+        var addedLimit = 0
+        for (c in recentLimit) if (pool.add(c)) addedLimit++
+        if (addedLimit > 0) Log.i(TAG, "✅ 涨停回调: +$addedLimit 只")
+
+        // 1.4 板块 ETF 趋势闸门（PC 日更结论；陈旧数据自动跳过）
+        val trendDown = loadEtfTrendDown(context)
+        if (trendDown.isNotEmpty()) {
+            val before = pool.size
+            pool.removeAll { it.takeLast(6) in trendDown }
+            if (before != pool.size) Log.i(TAG, "📉 板块趋势向下排除 ${before - pool.size} 只")
+        }
+
         // 1.5 并入 PC 统一备选项池（核心龙头已在 Leaders；补 中市值 + ETF 每板块 top10），对齐 PC 口径
         val uni = loadUniverse(context)
         if (uni != null) {
@@ -149,62 +164,26 @@ object CandidatePool {
             fallback
         }
 
-        // 3. 🏗️ 从 SectorSubDivision.ALL_SECTORS 获取板块股票 → 按主板/科创/创业分组各取 5 只
+        // 3. 🏗️ 板块取样：热门板块（AI）排前 + **PC 下发的全部板块**（496 个）补齐，
+        //    每个（子）板块按市值分档取 3 大 + 3 中 + 3 小。
+        //    2026-12-09 用户口径「每一个板块三大三小三中，所有板块都有」——
+        //    此前只展开 AI 热门板块，煤炭这类没进热门的板块整块消失。
         var addedFromSectors = 0
-        val db = StockDatabase.getInstance(context)
-        for (sectorName in hotSectors.allSectors) {
-            try {
-                // 方案 A: 直接从 SectorSubDivision.ALL_SECTORS 获取该板块的硬编码股票列表
-                val subSectorList = SectorSubDivision.ALL_SECTORS[sectorName]
-                val codes = if (!subSectorList.isNullOrEmpty()) {
-                    val allStocks = subSectorList.flatMap { it.stocks.map { stock -> stock.code } }
-                    Log.d(TAG, "  板块 [$sectorName] → 从 SectorSubDivision 获取 ${allStocks.size} 只")
-                    allStocks
-                } else {
-                    // Fallback: 展开子板块 → 优先 DB 查询;DB 为空(如恢复出厂)则回退内置硬编码股票
-                    val subSectors = SectorSubDivision.getSubSectors(sectorName)
-                    Log.d(TAG, "  板块 [$sectorName] → ${subSectors.size} 个子板块 (DB fallback)")
-                    val dbCodes = try {
-                        subSectors.flatMap { sub -> db.sectorStockDao().getStockCodesBySector(sub.name) }.distinct()
-                    } catch (_: Exception) { emptyList() }
-                    if (dbCodes.isEmpty()) {
-                        subSectors.flatMap { it.stocks.map { s -> s.code } }.distinct()
-                    } else {
-                        dbCodes
-                    }
-                }
-
-                if (codes.isEmpty()) {
-                    Log.d(TAG, "  板块 [$sectorName] 无股票数据")
-                    continue
-                }
-
-                // 按 board 类型分组，各取 5 只
-                val mainBoard = mutableListOf<String>()
-                val starBoard = mutableListOf<String>()  // 科创板 688
-                val gemBoard = mutableListOf<String>()   // 创业板 300/301
-
-                for (code in codes) {
-                    when {
-                        code.startsWith("sh688") -> starBoard.add(code)
-                        code.startsWith("sz300") || code.startsWith("sz301") -> gemBoard.add(code)
-                        else -> mainBoard.add(code)
-                    }
-                }
-
-                val picked = (mainBoard.take(5) + starBoard.take(5) + gemBoard.take(5)).toSet()
-                for (code in picked) {
-                    if (pool.add(code)) addedFromSectors++
-                }
-
-                if (picked.isNotEmpty()) {
-                    Log.d(TAG, "  板块 [$sectorName] 选中 ${picked.size} 只 (主${mainBoard.take(5).size}/科${starBoard.take(5).size}/创${gemBoard.take(5).size})")
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "  板块 [$sectorName] 处理失败: ${e.message}")
+        val sectorNames = LinkedHashSet<String>()
+        sectorNames.addAll(hotSectors.allSectors)
+        try {
+            com.chin.stockanalysis.stock.data.sources.SectorMembersStore
+                .load(context).keys.forEach { sectorNames.add(it) }
+        } catch (_: Exception) {}
+        try {
+            val picksBySector = HotSectorStockPool.buildBySector(context, sectorNames.toList(), 3)
+            for ((_, codes) in picksBySector) {
+                for (code in codes) if (pool.add(code)) addedFromSectors++
             }
+            Log.i(TAG, "✅ 板块取样: ${picksBySector.size} 个板块（含全量）→ 新增 $addedFromSectors 只")
+        } catch (e: Exception) {
+            Log.w(TAG, "板块取样失败: ${e.message}")
         }
-        Log.i(TAG, "✅ AI热门板块龙头: 新增${addedFromSectors}只, 总池${pool.size}只")
 
         // 4. 统一代码格式（资产里 ETF top10 是裸码，midcap 是 sh/sz 全码；不归一会导致匹配不到日线）
         val normalizedPool = pool.map { normalizeCode(it) }.toSet()
@@ -331,6 +310,38 @@ object CandidatePool {
         Universe(leaders, midcap, etfTop10, arr("watch"), arr("holdings"), namesMap)
     } catch (_: Exception) { null }
 
+    /** assets/data/etf_sector_trend.json：板块趋势向下的成分股（PC 日更结论资产）。 */
+    private fun loadEtfTrendDown(context: Context): Set<String> = try {
+        val txt = context.assets.open("data/etf_sector_trend.json")
+            .bufferedReader().use { it.readText() }
+        val root = org.json.JSONObject(txt)
+        if (root.optBoolean("stale")) emptySet() else {
+            val obj = root.optJSONObject("stock_overrides") ?: org.json.JSONObject()
+            val out = linkedSetOf<String>()
+            for (k in obj.keys()) {
+                if ("down" == obj.optJSONObject(k)?.optString("trend")) out.add(k.takeLast(6))
+            }
+            out
+        }
+    } catch (_: Exception) { emptySet() }
+
+    /** assets/data/recent_limit_pullback.json：近 N 日涨停收盘且回调 3~15%（PC 日更，单一事实源）。 */
+    private fun loadRecentLimitPullback(context: Context): Set<String> = try {
+        val txt = context.assets.open("data/recent_limit_pullback.json")
+            .bufferedReader().use { it.readText() }
+        val arr = org.json.JSONObject(txt).optJSONArray("rows") ?: org.json.JSONArray()
+        val out = linkedSetOf<String>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val code = o.optString("code").orEmpty().trim()
+            val nm = o.optString("name").orEmpty()
+            // 2026-12-19 用户口径：ST/*ST/退市不进池；1星回测冲高概率高（D+1 高点>0 84%/≥1% 73%），保留入池
+            if (nm.contains("ST", ignoreCase = true) || nm.contains("退") || nm.contains("*")) continue
+            if (code.isNotBlank()) out.add(StockNameFix.fullCode(code))
+        }
+        out
+    } catch (_: Exception) { emptySet() }
+
     /** assets/data/strong_leaders_since2008.json：2008 起 10日≥5板/5连板，已剔 ST/退。 */
     private fun loadStrongLeaders(context: Context): Set<String> = try {
         val txt = context.assets.open("data/strong_leaders_since2008.json")
@@ -446,7 +457,8 @@ object CandidatePool {
      * 判断是否为主板股票（非科创非创业）
      */
     private fun isMainBoard(code: String): Boolean {
-        return code.startsWith("sh6") || code.startsWith("sz0") || code.startsWith("sz2")
+        // 2026-12-13：统一走 BoardUtils（旧写法 sh6/sz0/sz2 对裸码 600519 会误杀、对 sz200 B 股会误放）
+        return com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     }
 
     /**

@@ -42,10 +42,10 @@ class SectorTabFragment : Fragment() {
          * 列权重（合计 7.85）：板块 / 涨跌 / 热度 / 主力 / 领涨
          * 2026-11-08：板块列 2.70 → 1.85 —— 原来板块名只有 2~4 个字，列太宽导致「板块」和「涨跌」之间一大片空白。
          */
-        private val W = floatArrayOf(1.85f, 1.10f, 0.85f, 1.45f, 2.60f)
-        private val HEAD = arrayOf("板块", "涨跌", "热度", "主力", "领涨")
+        private val W = floatArrayOf(1.75f, 0.95f, 0.75f, 1.25f, 0.90f, 0.85f, 2.20f)
+        private val HEAD = arrayOf("板块", "涨跌", "热度", "主力", "20日涨", "20日红", "领涨")
         /** 可排序列（对应 HEAD 下标）；空串=不可排序 */
-        private val SORT_KEYS = arrayOf("", "chg", "heat", "flow", "")
+        private val SORT_KEYS = arrayOf("", "chg", "heat", "flow", "chg20", "up20", "")
 
         private val C_UP = Color.parseColor("#E53935")
         private val C_DOWN = Color.parseColor("#43A047")
@@ -74,6 +74,9 @@ class SectorTabFragment : Fragment() {
     private var sortKey: String = ""
     private var sortAsc: Boolean = true
     private var lastSectors: List<EastMoneyHotSectorSource.HotSector> = emptyList()
+    /** 2026-12-11：行业/概念 20日统计（上涨天数来自 sector_daily_record，涨幅用东财 change20d） */
+    private val upDays20Cache = mutableMapOf<String, Int>()
+    private var stat20Key = ""
 
     // ── 2026-11-14：股池四页统一控制条（与龙头页同一份 QuantUiKit.radarBar）──
     private var bar: QuantUiKit.RadarBar? = null
@@ -150,7 +153,8 @@ class SectorTabFragment : Fragment() {
             isVerticalScrollBarEnabled = false
             addView(listBox)
         }
-        val swipe = QuantUiKit.swipeWrap(requireContext(), sv, onRefresh = { refreshFromCache() })
+        // 2026-12-13：统一走公共 attachLazyRefresh（开屏先用进程内静态缓存秒出，下拉=重新拉板块行情）
+        val swipe = QuantUiKit.attachLazyRefresh(requireContext(), sv, onRefresh = { refreshFromCache() })
         root.addView(swipe, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         // 2026-11-19：行业/概念页埋伏只扫「当前可见板块的成分股并集」（盘缓存+已展开加载）。
         ambushCtl = com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.Controller(this, root, swipe) scope@ {
@@ -274,8 +278,30 @@ class SectorTabFragment : Fragment() {
 
     // ======================== 渲染 ========================
 
+    private fun ensure20Stats(sectors: List<EastMoneyHotSectorSource.HotSector>) {
+        val key = sectors.joinToString("|") { it.code }
+        if (key == stat20Key) return
+        stat20Key = key
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val dao = StockDatabase.getInstance(requireContext()).sectorDailyRecordDao()
+                val m = HashMap<String, Int>()
+                for (sec in sectors) {
+                    if (sec.code.isBlank()) continue
+                    val rows = dao.getBySectorCode(sec.code, 20)
+                    m[sec.code] = rows.count { (it.changePct ?: 0.0) > 0 }
+                }
+                withContext(Dispatchers.Main) {
+                    upDays20Cache.clear(); upDays20Cache.putAll(m)
+                    if (isAdded) updateGrid(lastSectors)
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
     private fun updateGrid(sectors: List<EastMoneyHotSectorSource.HotSector>) {
         if (!isAdded) return
+        ensure20Stats(sectors)
         lastSectors = sectors
         listBox.removeAllViews()
         detailBoxes.clear()
@@ -286,6 +312,8 @@ class SectorTabFragment : Fragment() {
             "chg" -> shown.sortedBy { it.changePercent }
             "heat" -> shown.sortedBy { it.hotScore }
             "flow" -> shown.sortedBy { it.mainNetInflow }
+            "chg20" -> shown.sortedBy { it.change20d }
+            "up20" -> shown.sortedBy { upDays20Cache[it.code] ?: 0 }
             else -> shown
         }.let { if (sortKey.isNotBlank() && !sortAsc) it.reversed() else it }
         ordered.forEachIndexed { i, s ->
@@ -591,8 +619,14 @@ class SectorTabFragment : Fragment() {
         row.addView(cell("$fSign${"%.1f".format(s.mainNetInflow)}亿", 11f,
             if (s.mainNetInflow >= 0) C_UP else C_DOWN, false, Gravity.START, W[3]))
 
+        val c20 = s.change20d
+        row.addView(cell((if (c20 >= 0) "+" else "") + "%.2f%%".format(c20), 10f,
+            if (c20 >= 0) C_UP else C_DOWN, false, Gravity.START, W[4]))
+        val up20 = upDays20Cache[s.code]
+        row.addView(cell(if (up20 == null) "—" else "$up20/20", 10f,
+            if ((up20 ?: 0) >= 10) C_UP else C_SUB_TX, false, Gravity.START, W[5]))
         row.addView(cell(if (s.top1StockName.isNotBlank()) s.top1StockName else "—",
-            10f, C_LEADER, false, Gravity.START, W[4]))
+            10f, C_LEADER, false, Gravity.START, W[6]))
         return row
     }
 }

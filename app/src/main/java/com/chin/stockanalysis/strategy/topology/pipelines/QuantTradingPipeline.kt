@@ -2603,7 +2603,7 @@ class GenerateOrdersNode(
             context.log(nodeId, "买入订单生成: ${topPicks.size} 只AI精选 → 过滤 $filteredCount → 最终 ${orders.size} 个订单")
 
             // ── 2026-09-10：产出「技术假设」12 列（与工作台·ETF 页同 UI / 同口径），供三周期结果表渲染 ──
-            //  2026-09-12：新增「机构股」列（读 data/_inst_holdings.json，与 PC 推送表同口径）
+            //  2026-09-12：新增「机构股」列（读 data/inst_holdings.json，与 PC 推送表同口径）
             val techRows = orders.mapNotNull { o ->
                 buildPickTechRow(db, o.stockCode, o.stockName,
                     if (isPreSignal) "预信号" else "入选", context.androidContext)

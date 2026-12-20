@@ -52,7 +52,7 @@ if getattr(sys, "frozen", False):
 else:
     DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
 
-CACHE = os.path.join(DATA_DIR, "picks", "_dividend_watch.json")
+CACHE = os.path.join(DATA_DIR, "picks", "dividend_watch.json")
 DIV_CACHE = os.path.join(DATA_DIR, "cache", "_dividend_cache.json")
 TASK_NAME = "StockAnalysis_DividendWatch"
 # PC→APK 通道（2026-10-27）：扫描结果 PUT 到 COS，手机「📊 量化选股 → 股息」页
@@ -685,7 +685,7 @@ def save(res):
 # ── 高息精选跟踪（2026-11-09 用户需求）─────────────────────────────────
 # 用户口径：① 选中太多不行，最多 5 只；② 选中后要观察很久——每隔 10 个交易日统计一次价格，
 #   至少观察一年（250 交易日 ≈ 25+ 次快照）；③ 有更好的才替换，替换必须写记录。
-SEL_FILE = os.path.join(DATA_DIR, "picks", "_dividend_selection.json")
+SEL_FILE = os.path.join(DATA_DIR, "picks", "dividend_selection.json")
 TRACK_FILE = os.path.join(DATA_DIR, "dividend_track.json")
 REPL_LOG = os.path.join(DATA_DIR, "_dividend_replacements.jsonl")
 TOP_SELECT = 5          # 精选组上限（综合分最高，长期跟踪）
@@ -695,7 +695,7 @@ TRACK_INTERVAL = 10     # 每隔 N 个交易日快照一次价格
 REPLACE_MARGIN = 1.5    # 新候选得分须高出被换者这么多分才允许替换（防抖动）
 
 # 高息精选三组（2026-11 用户需求）：track/replacements 换仓逻辑只作用于「精选」组；
-# 另两组每次重算、跨组去重。写进 _dividend_selection.json.groups 供 APK 不猜标题/顺序。
+# 另两组每次重算、跨组去重。写进 dividend_selection.json.groups 供 APK 不猜标题/顺序。
 PICK_GROUPS = [
     {"key": "精选",      "title": "💰 高息精选（综合分最高 · 入选后长期跟踪）", "sep": True},
     {"key": "最高股息",  "title": "📈 最高股息率", "sep": True},
@@ -730,7 +730,7 @@ def candidate_pool(rows):
     pool = [r for r in rows
             if r.get("grade") in ("S", "A")
             or (r.get("grade") == "B" and (r.get("div_yield") or 0) >= HIGH_DIV_YIELD)]
-    # 2026-11-11：精选按综合分降序（旧 _dividend_selection.json 无 grade_score 时回落 score）
+    # 2026-11-11：精选按综合分降序（旧 dividend_selection.json 无 grade_score 时回落 score）
     pool.sort(key=lambda r: -(r.get("grade_score")
                               if r.get("grade_score") is not None else (r.get("score") or 0)))
     return pool
@@ -862,7 +862,7 @@ def _derived_groups(rows, used):
 
 
 def upload(res=None, log=None):
-    """把 data/picks/_dividend_watch.json PUT 到 COS（PC → 手机「股息」页）。
+    """把 data/picks/dividend_watch.json PUT 到 COS（PC → 手机「股息」页）。
 
     注意：cos_utils.require_config() 未配置时会 sys.exit(2)（SystemExit 不被
     except Exception 捕获），所以这里先用 configured() 自己判，绝不让守护进程被打死。
@@ -1001,9 +1001,12 @@ def install_task():
     exe = sys.executable
     script = os.path.abspath(__file__)
     cmd = '"%s" "%s" --daily --push' % (exe, script)
+    # 2026-12-16：GUI 线程内同步跑 schtasks，不加 CREATE_NO_WINDOW 会弹黑色 cmd 框。
     r = subprocess.run(["schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", "08:10",
                         "/TN", TASK_NAME, "/TR", cmd],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+                       if os.name == "nt" else 0)
     print((r.stdout or "") + (r.stderr or ""))
     return r.returncode == 0
 
@@ -1050,7 +1053,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="高息+周期股低位埋伏每日扫描")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
     ap.add_argument("--md", default="", help="另存 markdown")
-    ap.add_argument("--daily", action="store_true", help="每日任务：落盘 data/picks/_dividend_watch.json")
+    ap.add_argument("--daily", action="store_true", help="每日任务：落盘 data/picks/dividend_watch.json")
     ap.add_argument("--push", action="store_true", help="推送摘要（17:00~08:00 自动静默）")
     ap.add_argument("--auto-buy", action="store_true", help="S/A 级生成自动交易任务（模拟盘）")
     ap.add_argument("--capital", type=float, default=100000.0, help="总资金（算单票上限）")

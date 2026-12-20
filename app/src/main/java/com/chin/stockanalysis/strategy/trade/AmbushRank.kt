@@ -22,7 +22,7 @@ import kotlin.math.abs
  * | 来源 | 本机数据 | 加分 |
  * |---|---|---|
  * | 抄底 | `daily_snapshot` 全池扫连跌/超跌 + **大盘/科创50 闸门** + 跌势衰竭 | 15×闸门系数 |
- * | ETF持仓 | **assets 内置** `data/_etf_holdings.json` 只取清单与共持数，pos60 由本机日线现算 | 14~26 |
+ * | ETF持仓 | **assets 内置** `data/etf_holdings.json` 只取清单与共持数，pos60 由本机日线现算 | 14~26 |
  * | 高息 | `filesDir/dividend_local.json`（本机 `DividendScanner`） | 10~30 |
  * | 本机低吸 | 本机日线算 60 日回撤 + RSI6 | 10~22 |
  * | 涨停震荡 | 近 2~5 日涨停 + 后续良性震荡 + MA5 不下行；叠加热点板块/概念/新闻 | 10~34 + 热点≤15 |
@@ -77,7 +77,9 @@ object AmbushRank {
         val resonanceBuy: Int = 0,
         /** 2026-12-01：回测定级（S共振 / A热点 / B震荡 / C观察），与「共振」列并列保留。 */
         val level: String = "C观察",
-        val levelRank: Int = 0
+        val levelRank: Int = 0,
+        /** 2026-12-09：逐票巡诊（D+1~D+5 最高价判定），纯展示不参与打分。 */
+        val patrol: String = ""
     )
 
     private class Acc(val code: String) {
@@ -485,7 +487,7 @@ object AmbushRank {
 
     /** 只读 APK 内置 ETF 持仓清单（**不看 filesDir 里 PC 推的覆盖副本**）。 */
     private fun builtInEtfHoldings(ctx: Context): JSONObject? = try {
-        ctx.assets.open("data/_etf_holdings.json").bufferedReader().use { JSONObject(it.readText()) }
+        ctx.assets.open("data/etf_holdings.json").bufferedReader().use { JSONObject(it.readText()) }
     } catch (_: Exception) {
         null
     }
@@ -815,8 +817,17 @@ object AmbushRank {
                     )
                 }
             // 2026-12-05：出榜即记快照，供本地统计（D+1~D+5）
-            runCatching { RadarLocalStats.record(ctx, picked.map { it.code }) }
-            picked + fill
+            val all = picked + fill
+            runCatching { RadarLocalStats.record(ctx, all.map { it.code }) }
+            // 2026-12-09：修「有的票价格停在旧交易日」——先按需补数，再用每日快照末根覆盖旧源价。
+            runCatching { SnapshotRefresher.refresh(ctx, all.map { it.code }) }
+            val fresh = all.map { r ->
+                val px = runCatching { dao?.getByCode(r.code, 1)?.firstOrNull()?.close }.getOrDefault(0.0) ?: 0.0
+                if (px > 0.0) r.copy(price = px) else r
+            }
+            val tracks = runCatching { RadarLocalStats.track(ctx, fresh.map { it.code }) }
+                .getOrDefault(emptyMap())
+            fresh.map { r -> r.copy(patrol = RadarLocalStats.patrolText(tracks[r.code.takeLast(6)])) }
         }
     }
 }

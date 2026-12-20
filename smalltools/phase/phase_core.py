@@ -130,7 +130,7 @@ def _industry_ext():
     （30.8%），意味着板块层（GSP + 龙头启动）只作用到三成候选。东财接口本机被代理挡住，
     离线兜底来源按优先级：
       1. `data/market_snapshot.json` —— 全市场快照，带 `industry`（东财行业口径，覆盖接近全池）
-      2. `data/picks/_hot_sector_pool.json` —— ETF 主题归属（仅补 1 的缺口，名字带 "ETF" 不会串组）
+      2. `data/picks/hot_sector_pool.json` —— ETF 主题归属（仅补 1 的缺口，名字带 "ETF" 不会串组）
     """
     if _IND_EXT:
         return _IND_EXT
@@ -150,7 +150,7 @@ def _industry_ext():
         pass
 
     try:
-        hs = json.load(open(os.path.join(DATA, "picks", "_hot_sector_pool.json"),
+        hs = json.load(open(os.path.join(DATA, "picks", "hot_sector_pool.json"),
                             encoding="utf-8")).get("stocks") or {}
         for code, info in hs.items():
             if code in base:
@@ -1062,6 +1062,15 @@ def phase_score(ctx, node, inputs):
     n_min_cut = n_before - len(scored)      # C1 段恒为 0（不过滤），别把截断算成 minScore 砍的
     if stage == "c1" and max_out > 0:
         scored = scored[:max_out]
+    # 2026-12-17：MACD 绿区过滤 —— 仅中线/长线四相链（period ∈ mid/long）。
+    # 短线 phase 链 period=short → filter_pairs 原样透传，做T链不走本函数。
+    # 回测 §194：20日绿区 PF 0.97(负期望) vs 红区 1.37；5日几乎无差，故不含短线。
+    if stage != "c1" and period in ("mid", "long"):
+        try:
+            from signals.macd_hist_gate import filter_pairs as _macd_filter
+            scored = _macd_filter(ctx, scored, {"mid", "long"})
+        except Exception:  # noqa: BLE001
+            pass
     ctx.stage(node.id, scored)
     ctx.stage("phase_feats", feats)
     if stage != "c1":

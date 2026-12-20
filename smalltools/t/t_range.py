@@ -610,8 +610,26 @@ def build_plan(code, lookback=20, market_shift=None):
             pass
         # 2026-11-14 §64：把 code 传进去 → advice 内部按**所属板块**选基准指数
         #（688→科创50 / 300,301→创业板 / 其余→上证），_label 仅作兜底
+        # 2026-12-19：逐票操作方式 做T(tt)/解套(un)/波段(swing) + 成本价（解套回本清仓）
         plan["pos_advice"] = TP.advice(snaps, price=plan.get("base"), label=_label,
-                                       bench=_bench, code=code)
+                                       bench=_bench, code=code,
+                                       mode=holding_mode(code),
+                                       cost=holding_cost(code))
+        # 2026-12-19：当日冲高清仓计划（预估日高 + 4:3:3 分批挂卖 + 回落/14:45 兜底）
+        # + 大盘同模型预估日高（按所属板块指数）与开盘缺口动态调整（高开/低开/平开）
+        try:
+            _idx_code, _idx_name = TP.board_index(code)
+            _mkt_snaps = _bench or snaps_of("sh000001")
+            try:
+                _s2 = snaps_of(_idx_code)
+                if _s2:
+                    _mkt_snaps = _s2
+            except Exception:  # noqa: BLE001
+                pass
+            plan["exit_high"] = TP.exit_high_plan(snaps, prev_close=plan.get("base"),
+                                                  mkt_snaps=_mkt_snaps, mkt_name=_idx_name)
+        except Exception:  # noqa: BLE001
+            pass
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）
         try:
             from screen import strategy_router as SR 
@@ -699,10 +717,71 @@ def list_plans(date=None):
         return {}
 
 
+def holding_tratio(code):
+    """【已废弃 2026-12-19】旧逐票固定做T仓位（holdings.json 的 t_ratio），保留读兼容。"""
+    try:
+        import json as _json
+        paths = holdings_paths()
+        p = paths[0] if paths else None
+        if not p or not os.path.isfile(p):
+            return 0.0
+        with open(p, encoding="utf-8") as f:
+            rows = _json.load(f) or []
+        for h in rows:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                return float(h.get("t_ratio") or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0
+
+
+def holding_mode(code):
+    """逐票操作方式（2026-12-19 用户口径）：tt=做T（默认）/ un=解套（滚动T+小加→回本清仓）
+    / swing=波段（趋势持有·见顶分批清）。
+
+    单一事实源 data/holdings.json 的 `mode` 字段；兼容旧 `no_cut=true` → un（解套）。
+    """
+    try:
+        import json as _json
+        paths = holdings_paths()
+        p = paths[0] if paths else None
+        if not p or not os.path.isfile(p):
+            return "tt"
+        with open(p, encoding="utf-8") as f:
+            rows = _json.load(f) or []
+        for h in rows:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                m = str(h.get("mode") or "").strip().lower()
+                if m in ("tt", "un", "swing"):
+                    return m
+                return "un" if h.get("no_cut") else "tt"
+    except Exception:  # noqa: BLE001
+        pass
+    return "tt"
+
+
+def holding_cost(code):
+    """逐票持仓成本价（holdings.json 的 avg）；取不到返回 0.0（解套算回本价用）。"""
+    try:
+        import json as _json
+        paths = holdings_paths()
+        p = paths[0] if paths else None
+        if not p or not os.path.isfile(p):
+            return 0.0
+        with open(p, encoding="utf-8") as f:
+            rows = _json.load(f) or []
+        for h in rows:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                return float(h.get("avg") or 0.0)
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0
+
+
 def holdings_paths():
     """实仓文件候选路径（本仓库优先，另兼容 StockAnalysis 工作副本）。"""
-    cands = [os.path.join(REPO_ROOT, "data", "_holdings.json"),
-             r"E:\Android\StockAnalysis\data\_holdings.json"]
+    cands = [os.path.join(REPO_ROOT, "data", "holdings.json"),
+             r"E:\Android\StockAnalysis\data\holdings.json"]
     return [p for p in cands if os.path.exists(p)]
 
 
@@ -721,6 +800,7 @@ def batch(codes=None, holdings=None, lookback=20, save=True, log=print):
                 # 如隆平高科/海南橡胶，会被误当成持仓出做T计划）
                 codes = []
                 skipped = []
+                skipped_t1 = []
                 for h in json.load(f):
                     if not h.get("code"):
                         continue
@@ -733,11 +813,23 @@ def batch(codes=None, holdings=None, lookback=20, save=True, log=print):
                         if h.get("locked") or h.get("core"):
                             skipped.append(str(h.get("code")))
                             continue
+                        # 2026-12-16 用户口径：**持仓需满 T+1 才有做T信号**。
+                        # 当天买入（T+0）的票不出次日做T计划（买入当天就做T = 违反 T+1）。
+                        try:
+                            from screen import hold_age as _HA
+                            _ok, _why = _HA.t_signal_eligible(h)
+                        except Exception:  # noqa: BLE001
+                            _ok, _why = True, ""
+                        if not _ok:
+                            skipped_t1.append(str(h.get("code")))
+                            continue
                         codes.append(h.get("code"))
         except (OSError, ValueError) as e:
             return {"error": "读持仓失败: %s" % e}
         if skipped:
             log("  🔒 锁定仓跳过做T（%d 只）：%s" % (len(skipped), ", ".join(skipped)))
+        if skipped_t1:
+            log("  ⏳ T+1 未满跳过做T（%d 只）：%s" % (len(skipped_t1), ", ".join(skipped_t1)))
     out = {}
     for c in codes:
         plan = build_plan(c, lookback)
@@ -773,7 +865,7 @@ def main():
     ap.add_argument("--plan", action="store_true", help="列出已落盘计划")
     ap.add_argument("--batch", action="store_true", help="对全部持仓批量出次日计划")
     ap.add_argument("--codes", default="", help="逗号分隔代码，配合 --batch")
-    ap.add_argument("--holdings", default="", help="实仓 json 路径（默认 data/_holdings.json）")
+    ap.add_argument("--holdings", default="", help="实仓 json 路径（默认 data/holdings.json）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 

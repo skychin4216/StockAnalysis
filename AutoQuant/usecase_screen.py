@@ -59,6 +59,7 @@ except Exception:
 
 from bt.regime.full_cycle_backtest import limit_up_flag, load_cache  # noqa: E402
 from usecase_pipeline import NODE_IMPLS, UseCaseRunner, engine_fingerprint  # noqa: E402
+from usecase_period_map import resolve_usecase, stake_of  # noqa: E402
 
 # 周期: usecase id -> 中文标签
 PERIODS = [("short", "短线"), ("mid", "中线"), ("long", "长线")]
@@ -85,7 +86,7 @@ def _market_stake(cache, asof):
         label = st.get("label") or "中线"
     except Exception:  # noqa: BLE001
         pass
-    return {"强势": "bullish", "跌透": "bearish"}.get(label, "oscillation")
+    return stake_of(label)  # 与 quad_refresh/回测共用同一套三态归一
 
 # ───────────────────────── 单调判死预筛 ─────────────────────────
 _STOP_WORDS = ("ST", "退", "PT")
@@ -320,6 +321,56 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     if not cache:
         print("缓存为空", file=sys.stderr)
         return 2
+    # 2026-12-08 用户口径「无论如何都要过滤 ST 票」：全池在进入任何 pipeline 之前就剔除，
+    # 避免 ST/退市票被选进短线/中线/长线/抄底（实测 kline_store 里仍有 *ST泉为/ST人福 等）。
+    try:
+        from util import stock_filter as _sf
+        _st_codes = [c for c, e in cache.items()
+                     if _sf.is_st_name((e or {}).get("name"))]
+        for _c in _st_codes:
+            cache.pop(_c, None)
+        if _st_codes:
+            print("[ST过滤] 剔除 %d 只：" % len(_st_codes)
+                  + "、".join(str((_sf.name_of(_c, store=None) or _c)) for _c in _st_codes[:8]))
+    except Exception as _e:  # noqa: BLE001
+        print("[ST过滤] 跳过：%s" % str(_e)[:80])
+    # 2026-12-08 用户口径「过滤完再取前 500，并配合主板开关」——与 APK StockPoolAggregator 同口径：
+    #   次新（<60 根）/ 停牌（末根 volume=0）/ 面值 <1 元 / 主板开关（SCREEN_MAINBOARD=1）。
+    try:
+        _mb = str(os.environ.get("SCREEN_MAINBOARD", "0")).strip().lower() in ("1", "true", "on")
+        _drops = {"new": 0, "susp": 0, "penny": 0, "board": 0}
+        for _c in list(cache.keys()):
+            _e0 = cache.get(_c) or {}
+            _sn = [x for x in (_e0.get("snaps") or []) if float(x.get("close") or 0) > 0]
+            if len(_sn) < 60:
+                cache.pop(_c, None); _drops["new"] += 1; continue
+            _last = _sn[-1]
+            if float(_last.get("volume") or 0) <= 0:
+                cache.pop(_c, None); _drops["susp"] += 1; continue
+            if float(_last.get("close") or 0) < 1.0:
+                cache.pop(_c, None); _drops["penny"] += 1; continue
+            if _mb:
+                _b = str(_c)[2:]
+                if not (_b[:3] in ("600", "601", "603", "605", "000", "001", "002", "003")):
+                    cache.pop(_c, None); _drops["board"] += 1; continue
+        # 2026-12-08：池上限（默认 0=不截断，与 APK 的 300/500/800 设置项对应）
+        _pmax = int(os.environ.get("SCREEN_POOL_MAX", "0") or 0)
+        if _pmax > 0 and len(cache) > _pmax:
+            _rank = []
+            for _c, _e in cache.items():
+                _sn = [x for x in (_e.get("snaps") or []) if float(x.get("close") or 0) > 0][-5:]
+                _amt = sum(float(x.get("close") or 0) * float(x.get("volume") or 0) for x in _sn)
+                _rank.append((_amt, _c))
+            _rank.sort(reverse=True)
+            _keep = {c for _, c in _rank[:_pmax]}
+            for _c in list(cache.keys()):
+                if _c not in _keep:
+                    cache.pop(_c, None)
+            print("[池过滤] 截断到前 %d 只（按近5日成交额）" % _pmax)
+        print("[池过滤] 次新%d 停牌%d 面值%d 非主板%d → 剩余 %d 只" % (
+            _drops["new"], _drops["susp"], _drops["penny"], _drops["board"], len(cache)))
+    except Exception as _e:  # noqa: BLE001
+        print("[池过滤] 跳过：%s" % str(_e)[:80])
     all_dates = sorted({d for e in cache.values() for s in e.get("snaps", []) for d in [s["date"]]})
     asof = asof or all_dates[-1]
     if asof not in all_dates:
@@ -392,8 +443,7 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     #   短线：三态 20 日净值 4.27 vs 四相 2.85（5 日 7.70 vs 1.46）→ 三态
     #   中线：打平（1.35 vs 1.24）→ 沿用三态
     #   旧的旧长线链 XML 已删除，长线不再有"回退三态"的路径。
-    PHASE_ONLY_PERIODS = {"long"}
-    _stake = _market_stake(cache, asof)
+    _stake = _market_stake(cache, asof)  # PHASE_ONLY_PERIODS 来自 usecase_period_map
 
     # 2026-11-11 短线专用宇宙：独立短线库 + 运行时按需拉取缺 K 线的候选票。
     # 只作用于短线链，中/长线与回测仍走主库 714（主库体积、行为零变化）。
@@ -409,25 +459,22 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     except Exception as e:  # noqa: BLE001
         print("[短线宇宙] 跳过（不影响主线）: %s" % e, file=sys.stderr)
 
-    print("[链路] 短线→WBO主战场(波谷+BB/OBV谷拐上)；中线→三态；长线→四相 phase_long_%s" % _stake)
+    # 2026-12-08 用户要求：短线也改走 UseCaseRunner（uid=wbo_short），
+    #   PC/APK 共用同一份 wbo_short_usecase.xml + 同一组节点参数。
+    #   旧写法是 `from wbo import wbo_short; scan_short(...)` 直调 → 与 APK 的 DAG 链
+    #   是两套入口，XML 参数改动对 PC 无效（"两端不同步"的根源）。
+    print("[链路] 短线→WBO主战场(usecase=wbo_short)；中线→三态；长线→四相 phase_long_%s" % _stake)
     for pkey, label in PERIODS:
         try:
-            if pkey == "short":
-                # 2026-11-26 用户定稿：短线删除三态，只保留 WBO 主战场
-                from wbo import wbo_short as _WBO 
-                items = _WBO.scan_short(short_cache, asof=asof, max_items=5)
-                result[label] = items
-                notes_all.append("[WBO短线] 主战场候选 %d 只" % len(items))
-                print("[%s] WBO主战场 %d 只" % (label, len(items)))
-                continue
-            _cache = cache
-            uid = ("phase_%s_%s" % (pkey, _stake)) if pkey in PHASE_ONLY_PERIODS else pkey
+            _cache = short_cache if pkey == "short" else cache
+            uid = resolve_usecase(pkey, _stake)  # 唯一映射源，杜绝与 quad_refresh 漂移
             runner = UseCaseRunner(uid, cache=_cache, asof=asof, period=pkey)
             res = runner.run()
             items = []
             for o in res.get("orders") or []:
                 sid = o["secid"]
                 ent = _cache.get(sid, {}) or {}
+                _lu = o.get("limit_up")
                 items.append({
                     "code": sid,
                     "name": ent.get("name") or sid,
@@ -435,20 +482,30 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
                     "reason": o.get("reason", "pipeline"),
                     "extra": o.get("extra") or {},
                     "limit_up": limit_up_flag(
-                        ent.get("snaps"), sid, ent.get("name") or "", asof),
+                        ent.get("snaps"), sid, ent.get("name") or "", asof)
+                    if _lu is None else bool(_lu),
                 })
             if pkey == "mid":
                 items = _attach_mid_arms(runner, items, _cache, asof, notes_all)
             result[label] = items
             notes_all.extend(res.get("notes") or [])
-            print("[%s] DAG 订单 %d 只" % (label, len(items)))
+            if pkey == "short":
+                _sch = {}
+                for _it in items:
+                    _k = (_it.get("extra") or {}).get("wbo_scheme") or "SCAN"
+                    _sch[_k] = _sch.get(_k, 0) + 1
+                notes_all.append("[WBO短线] 主战场候选 %d 只（%s）" % (
+                    len(items), "、".join("%s×%d" % kv for kv in _sch.items()) or "无"))
+                print("[%s] WBO主战场 %d 只" % (label, len(items)))
+            else:
+                print("[%s] DAG 订单 %d 只" % (label, len(items)))
         except Exception as e:  # noqa: BLE001
             print("[%s] XML DAG 执行失败: %s" % (label, e), file=sys.stderr)
             result[label] = []
 
     # ── 9:25 竞价直达订单（2026-11-05）────────────────────────────────
     # 数据：core.auction_feed（统一 wrapper：券商 L2 / 东财 / 腾讯 L1 / 离线）→
-    #       smalltools/_auction_leader 打分 → data/_auction_leaders/YYYY-MM-DD.jsonl 台账。
+    #       smalltools/_auction_leader 打分 → data/auction_leaders/YYYY-MM-DD.jsonl 台账。
     # 合并到 result["短线"] 的**最前面**，下游 build_candidates / 推送 / APK 精选
     # 全都消费同一份 dag_screen_latest.json，所以这里并入 = 真正进入当日生成订单。
     # 开关：AUCTION_DIRECT=on(默认，只放 stable 层) / report(只记录不并入) / off
@@ -557,6 +614,15 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     return 0
 
 
+def _prev_trading_day(end_iso):
+    """T-1 交易日（跳过周末；节假日近似由日期差自然兜住）。"""
+    import datetime as _dt
+    d = _dt.date.fromisoformat(end_iso) - _dt.timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= _dt.timedelta(days=1)
+    return d.isoformat()
+
+
 def snapshot_screen_dag(end_ymd, out=None):
     """盘中实时快照选股（11:30 午间 / 15:00 收盘触发）。
 
@@ -582,7 +648,20 @@ def snapshot_screen_dag(end_ymd, out=None):
     except Exception as e:  # noqa: BLE001
         print("导入实时抓取失败: %s" % e, file=sys.stderr)
         return 2
-    nows = batch_quote_day(codes, end_ymd)
+    # 2026-12-08 用户口径「我们现在用 QMT，请用实时数据」：
+    #   源优先级 QMT（market_snapshot / minute_export / 当日日K导出）> 腾讯批量 > 新浪。
+    #   QMT 桥是请求-响应式，覆盖只有「被策略请求的票 + 指数」，缺口用腾讯补全（QMT 优先不覆盖）。
+    nows, qmt_meta = {}, {}
+    try:
+        from ingest.qmt_realtime import today_bars as _qmt_today  # noqa: E402
+        nows, qmt_meta = _qmt_today(codes, end_iso)
+        if nows:
+            print("[快照] QMT 实时 %d 只（源 %s）" % (len(nows), ",".join(qmt_meta.get("src") or []) or "?"))
+    except Exception as _e:  # noqa: BLE001
+        print("[快照] QMT 实时读取失败，回落腾讯: %s" % str(_e)[:80])
+    miss = [c for c in codes if c not in nows]
+    if miss:
+        nows.update(batch_quote_day(miss, end_ymd))
     miss = [c for c in codes if c not in nows]
     if miss:
         for sid, s in fetch_sina_realtime(miss).items():
@@ -591,6 +670,16 @@ def snapshot_screen_dag(end_ymd, out=None):
                 s.setdefault("src", "sina")
                 nows.setdefault(sid, s)
     # XD/除权票剔除 + 覆盖统计
+    # 2026-12-08 修：缓存若落后 ≥2 个交易日（守护停过），「实时昨收 vs 缓存最后一根」的 0.5% 闸
+    # 会把**正常波动**全判成除权 → 实测把 852 只砍到 109 只（快照选股直接放弃）。
+    # 只有缓存正好停在 T-1 时才做 XD 比对，否则跳过并标注。
+    _last_cache = ""
+    try:
+        _dts = sorted({x["date"] for x in cache.get("sh000001", {}).get("snaps", []) if x.get("date")})
+        _last_cache = _dts[-1] if _dts else ""
+    except Exception:  # noqa: BLE001
+        _last_cache = ""
+    _cache_fresh = (_last_cache == _prev_trading_day(end_iso))
     drop = []
     for c in codes:
         s = nows.get(c)
@@ -602,7 +691,7 @@ def snapshot_screen_dag(end_ymd, out=None):
             if x["date"] < end_iso:
                 prev = x["close"]
                 break
-        if (prev and s.get("prev_close") and not c.startswith(INDEX_PREFIX)
+        if (_cache_fresh and prev and s.get("prev_close") and not c.startswith(INDEX_PREFIX)
                 and abs(s["prev_close"] - prev) / prev > 0.005):
             nows.pop(c)
             drop.append(c)
@@ -622,7 +711,11 @@ def snapshot_screen_dag(end_ymd, out=None):
         "pool_total": len(indiv),
         "covered": len(covered),
         "xd_dropped": len(drop),
-        "sources": "qtg_batch+sina_fallback",
+        "sources": ("qmt(%s)+qtg_batch+sina_fallback" % (",".join(qmt_meta.get("src") or []) or "-")
+                    if qmt_meta.get("n") else "qtg_batch+sina_fallback"),
+        "qmt_covered": int(qmt_meta.get("n") or 0),
+        "cache_last": _last_cache,
+        "xd_check": ("on" if _cache_fresh else "skip(cache_last=%s 非T-1)" % (_last_cache or "?")),
         "note": "盘中实时快照层: 不写历史缓存, 收盘定格以固化日K+--asof 为准",
     }
     if not covered or len(covered) < max(20, int(len(indiv) * 0.3)):
@@ -644,7 +737,12 @@ def main():
                     help="只精筛指定候选：逗号列表 / prescreen json / txt 文件")
     ap.add_argument("--snapshot", default=None,
                     help="YYYYMMDD 盘中实时快照选股（qtg批量+sina兜底，不写历史缓存）")
+    ap.add_argument("--light-bars", type=int, default=0,
+                    help="用轻量 K 线缓存（每只最后 N 根；≥800 才覆盖长线 pos750）。"
+                         "0=全量（默认）。盘中快照建议 800：峰值 ~0.6GB vs ~3GB")
     args = ap.parse_args()
+    if getattr(args, "light_bars", 0):
+        os.environ["KLINE_LIGHT_BARS"] = str(args.light_bars)
     out = args.out
     if args.prescreen:
         out = out or os.path.join(_AUTOQUANT, "data", "prescreen_%s.json" % (args.asof or "latest"))

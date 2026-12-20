@@ -36,7 +36,7 @@ ROOT = _ROOT
 APPLIED = os.path.join(ROOT, "data", "_qmt_fills_applied.json")
 FILLS = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
 ORDERS = os.path.join(ROOT, "data", "qmt_bridge", "orders.json")
-WAVE_ACTIONS = os.path.join(ROOT, "data", "_records", "_wave_sell_actions.json")
+WAVE_ACTIONS = os.path.join(ROOT, "data", "records", "_wave_sell_actions.json")
 
 
 def _take_wave_action(code):
@@ -200,7 +200,7 @@ def selftest():
         from qmt import qmt_live as QL 
         qp, qh, qa = QL.PATH, QL.HOLDINGS, QL.ACCOUNTS
         QL.PATH = os.path.join(tmpd, "qmt_pos.json")
-        QL.HOLDINGS = os.path.join(tmpd, "_holdings.json")
+        QL.HOLDINGS = os.path.join(tmpd, "holdings.json")
         QL.ACCOUNTS = os.path.join(tmpd, "_accounts.json")
         # 防止 selftest 真的上传 push_latest.json 污染生产 COS
         QL._notify_apk = lambda: False

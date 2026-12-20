@@ -22,7 +22,7 @@
 - 「黄金坑」：节前5日跌幅 ≤ dip_th（默认 -5%）的票，看其节后5日表现是否优于全样本。
 
 ### 用法
-    python calendar_season.py --backtest          # 全历史回测 → data/_calendar_season.json
+    python calendar_season.py --backtest          # 全历史回测 → data/calendar_season.json
     python calendar_season.py --today             # 今天所处窗口 + 闸门建议
     python calendar_season.py --card              # 推送卡片文本（pre8/pre9 情报用）
 """
@@ -40,7 +40,7 @@ sys.path.insert(0, TOOLS)
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-OUT_JSON = os.path.join(ROOT, "data", "_calendar_season.json")
+OUT_JSON = os.path.join(ROOT, "data", "calendar_season.json")
 
 # 春节（农历正月初一）2008-2026；其余节日为固定月日，按年拼即可
 SPRING_FEST = {
@@ -177,7 +177,7 @@ def _agg(vals):
 
 
 def backtest(years=None, dip_th=-5.0, log=print):
-    """全池回测各节日的 节前/节后 表现。返回实证 dict，并落盘 data/_calendar_season.json。"""
+    """全池回测各节日的 节前/节后 表现。返回实证 dict，并落盘 data/calendar_season.json。"""
     tdays = _all_trading_days()
     if not tdays:
         log("❌ 交易日历不可用")

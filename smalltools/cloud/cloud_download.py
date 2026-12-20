@@ -7,7 +7,7 @@
 
 1. 列出现有数据包（ListObjectsV2，签名请求）
 2. 下载最新若干 ZIP（默认 1 个，--max 控制，--all 全下）
-3. 解压 data.json 到 `_records/cloud/<zip名>/data.json`
+3. 解压 data.json 到 `records/cloud/<zip名>/data.json`
 4. 打印各表行数摘要；可选 `--merge` 汇总成一个 cloud_export.json
 
 参数回流：`--params` 可同时把 COS 上的 backtest_params.json 下载到
@@ -43,7 +43,7 @@ from util import bootstrap as _bs_path
 REPO_ROOT = _bs_path.ensure_path()
 from cloud.cos_utils import load_cloud_config, require_config, request  # noqa: E402
 
-RECORD_DIR = os.path.join(TOOLS, "_records", "cloud")
+RECORD_DIR = os.path.join(TOOLS, "records", "cloud")
 APP_CONFIG_PATH = os.path.join(REPO_ROOT, "app", "src", "main", "assets", "data", "app_config.json")
 # 用户关注板块下载落点（publish_candidates.py 三段推送「📌 用户重点关注板块·ETF重仓低吸观察」读取）
 DATA_DIR = os.path.join(REPO_ROOT, "data")
@@ -186,7 +186,7 @@ def download_params(cfg, out_path):
 
 
 def latest_local_mirror():
-    """本地 _records/cloud/ 下最新 phone_* 镜像目录名（无 → None）。"""
+    """本地 records/cloud/ 下最新 phone_* 镜像目录名（无 → None）。"""
     try:
         names = [d for d in os.listdir(RECORD_DIR)
                  if d.startswith("phone_")
@@ -248,6 +248,9 @@ def sync_apk_picks_latest(log=print):
                 continue
             trade_date = str(r.get("trade_date") or r.get("selected_date")
                              or asof or datetime.now().strftime("%Y-%m-%d"))
+            # 2026-12-18 用户口径：策略信号统计从 2026-12-15 起，之前的推送/订单清空不再入库
+            if trade_date[:10] < AP.ORDERS_MIN_DATE:
+                continue
             period = str(r.get("order_type") or r.get("period")
                          or r.get("source") or "auto").replace("auto_", "")
             sid = str(r.get("strategy_id") or ("apk_" + period))
@@ -287,7 +290,7 @@ def sync_apk_picks_latest(log=print):
 
 
 def sync_apk_postmortem(log=print):
-    """2026-11-14：同步 APK 本机自动复盘（COS `postmortem_local.json`）→ PC `data/_postmortem/apk_local.json`。
+    """2026-11-14：同步 APK 本机自动复盘（COS `postmortem_local.json`）→ PC `data/postmortem/apk_local.json`。
 
     APK 每天收盘后跑 `LocalPostmortem`（本机选股/做T台账 → daily_snapshot 补前向收益 →
     分桶/反事实/规则归因），然后把整份 JSON 上行到固定 key（与 PC 自己的 `postmortem.json`
@@ -306,7 +309,7 @@ def sync_apk_postmortem(log=print):
             return {"status": "empty", "key": key}
         doc = json.loads(body.decode("utf-8"))
         out_dir = os.path.join(ROOT,
-                               "data", "_postmortem")
+                               "data", "postmortem")
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, "apk_local.json")
         old_gen = None
@@ -348,12 +351,12 @@ def sync_holdings_if_changed(log=print):
             apk_stat = sync_apk_picks_latest(log=log) or {}
         except Exception:  # noqa: BLE001
             apk_stat = {}
-        # 2026-11-14：APK 本机复盘上行（postmortem_local.json → data/_postmortem/apk_local.json）
+        # 2026-11-14：APK 本机复盘上行（postmortem_local.json → data/postmortem/apk_local.json）
         try:
             sync_apk_postmortem(log=log)
         except Exception:  # noqa: BLE001
             pass
-        # 2026-11-19：APK 用户备选池新增即时上行（watchlist_latest.json → data/picks/_watchlist.json）。
+        # 2026-11-19：APK 用户备选池新增即时上行（watchlist_latest.json → data/picks/watchlist.json）。
         # 与每日 ZIP 解耦：用户「添加股票」后 APK 立即 PUT 固定键，本轮守护就读到并合并。
         wl_stat = {}
         try:
@@ -375,10 +378,10 @@ def sync_holdings_if_changed(log=print):
         if local and remote <= local:
             return "same", "镜像已最新(%s)%s" % (local, apk_tail)
         old = {(str(p.get("account_id") or p.get("account") or "main"), str(p.get("stock_code"))): p for p in _positions_of(local)}
-        save_one(cfg, objs[0], None)          # 下载最新包 → _records/cloud/<remote>/
+        save_one(cfg, objs[0], None)          # 下载最新包 → records/cloud/<remote>/
         # 2026-11-06：新包落镜像后立即重建 PC 持仓（含账户分组/删除墓碑）。
         # 此前 sync_holdings_if_changed 只解包镜像，_holdings_sync --apply 无自动调用点，
-        # 导致用户在 APK 清空 ID1/ID2 后 PC 的 data/_holdings.json 仍停留在旧包。
+        # 导致用户在 APK 清空 ID1/ID2 后 PC 的 data/holdings.json 仍停留在旧包。
         rebuild_msg = ""
         try:
             from holding.holdings_mirror_apply import apply as _apply_mirror

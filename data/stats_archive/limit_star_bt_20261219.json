@@ -1,0 +1,240 @@
+{
+ "meta": {
+  "stocks": 840,
+  "signals": 1817,
+  "window": 10,
+  "lookback": 5,
+  "top": 2,
+  "note": "首次触板后10日内回调-15%~-3%首次进入日收盘买入，D+5收盘；同一涨停仅记一次；未扣交易成本（约0.3%）"
+ },
+ "by_star": {
+  "1": {
+   "n": 738,
+   "d1": {
+    "n": 738,
+    "mean": 0.02,
+    "median": -0.46,
+    "win": 44.7,
+    "pf": 1.22
+   },
+   "d3": {
+    "n": 738,
+    "mean": -0.1,
+    "median": -1.34,
+    "win": 43.0,
+    "pf": 1.28
+   },
+   "d5": {
+    "n": 738,
+    "mean": -0.04,
+    "median": -1.22,
+    "win": 43.2,
+    "pf": 1.29
+   },
+   "hi5": {
+    "n": 738,
+    "mean": 8.34,
+    "median": 5.5,
+    "win": 90.2,
+    "pf": 8.14
+   },
+   "high_by_day": {
+    "D+1": {
+     "n": 738,
+     "mean_high_pct": 3.32,
+     "p_high_gt0": 84.4,
+     "p_high_ge1": 73.0,
+     "p_high_ge2": 55.3
+    },
+    "D+2": {
+     "n": 738,
+     "mean_high_pct": 3.31,
+     "p_high_gt0": 66.7,
+     "p_high_ge1": 59.5,
+     "p_high_ge2": 50.4
+    },
+    "D+3": {
+     "n": 738,
+     "mean_high_pct": 3.08,
+     "p_high_gt0": 61.5,
+     "p_high_ge1": 53.5,
+     "p_high_ge2": 47.2
+    },
+    "D+4": {
+     "n": 738,
+     "mean_high_pct": 3.02,
+     "p_high_gt0": 56.9,
+     "p_high_ge1": 52.0,
+     "p_high_ge2": 46.9
+    },
+    "D+5": {
+     "n": 738,
+     "mean_high_pct": 3.05,
+     "p_high_gt0": 55.1,
+     "p_high_ge1": 51.2,
+     "p_high_ge2": 47.0
+    }
+   }
+  },
+  "2": {
+   "n": 1057,
+   "d1": {
+    "n": 1057,
+    "mean": 0.2,
+    "median": -0.03,
+    "win": 49.1,
+    "pf": 1.14
+   },
+   "d3": {
+    "n": 1057,
+    "mean": 0.28,
+    "median": -0.86,
+    "win": 44.2,
+    "pf": 1.37
+   },
+   "d5": {
+    "n": 1057,
+    "mean": 0.26,
+    "median": -1.25,
+    "win": 44.7,
+    "pf": 1.32
+   },
+   "hi5": {
+    "n": 1057,
+    "mean": 8.6,
+    "median": 5.76,
+    "win": 92.6,
+    "pf": 6.86
+   },
+   "high_by_day": {
+    "D+1": {
+     "n": 1057,
+     "mean_high_pct": 3.58,
+     "p_high_gt0": 86.2,
+     "p_high_ge1": 74.4,
+     "p_high_ge2": 59.7
+    },
+    "D+2": {
+     "n": 1057,
+     "mean_high_pct": 3.76,
+     "p_high_gt0": 71.1,
+     "p_high_ge1": 63.4,
+     "p_high_ge2": 55.3
+    },
+    "D+3": {
+     "n": 1057,
+     "mean_high_pct": 3.66,
+     "p_high_gt0": 63.1,
+     "p_high_ge1": 56.7,
+     "p_high_ge2": 49.5
+    },
+    "D+4": {
+     "n": 1057,
+     "mean_high_pct": 3.23,
+     "p_high_gt0": 57.6,
+     "p_high_ge1": 53.8,
+     "p_high_ge2": 47.8
+    },
+    "D+5": {
+     "n": 1057,
+     "mean_high_pct": 3.38,
+     "p_high_gt0": 55.7,
+     "p_high_ge1": 51.8,
+     "p_high_ge2": 48.1
+    }
+   }
+  },
+  "3": {
+   "n": 22,
+   "d1": {
+    "n": 22,
+    "mean": 0.68,
+    "median": -0.74,
+    "win": 40.9,
+    "pf": 2.02
+   },
+   "d3": {
+    "n": 22,
+    "mean": 2.96,
+    "median": -1.39,
+    "win": 40.9,
+    "pf": 2.66
+   },
+   "d5": {
+    "n": 22,
+    "mean": 5.38,
+    "median": -0.56,
+    "win": 45.5,
+    "pf": 2.5
+   },
+   "hi5": {
+    "n": 22,
+    "mean": 13.93,
+    "median": 5.09,
+    "win": 90.9,
+    "pf": 12.85
+   },
+   "high_by_day": {
+    "D+1": {
+     "n": 22,
+     "mean_high_pct": 3.8,
+     "p_high_gt0": 81.8,
+     "p_high_ge1": 77.3,
+     "p_high_ge2": 50.0
+    },
+    "D+2": {
+     "n": 22,
+     "mean_high_pct": 4.88,
+     "p_high_gt0": 68.2,
+     "p_high_ge1": 63.6,
+     "p_high_ge2": 54.5
+    },
+    "D+3": {
+     "n": 22,
+     "mean_high_pct": 5.69,
+     "p_high_gt0": 50.0,
+     "p_high_ge1": 45.5,
+     "p_high_ge2": 45.5
+    },
+    "D+4": {
+     "n": 22,
+     "mean_high_pct": 6.15,
+     "p_high_gt0": 45.5,
+     "p_high_ge1": 45.5,
+     "p_high_ge2": 45.5
+    },
+    "D+5": {
+     "n": 22,
+     "mean_high_pct": 8.02,
+     "p_high_gt0": 50.0,
+     "p_high_ge1": 50.0,
+     "p_high_ge2": 50.0
+    }
+   }
+  }
+ },
+ "selection": {
+  "all_signals_d5": {
+   "n": 1817,
+   "mean": 0.2,
+   "median": -1.23,
+   "win": 44.1,
+   "pf": 1.32
+  },
+  "multi_day_top2_by_date_d5": {
+   "n": 574,
+   "mean": 0.59,
+   "median": -0.39,
+   "win": 48.4,
+   "pf": 1.23
+  },
+  "multi_day_top2_by_stars_d5": {
+   "n": 574,
+   "mean": 0.51,
+   "median": -0.79,
+   "win": 46.2,
+   "pf": 1.32
+  },
+  "multi_selection_days": 287
+ }
+}

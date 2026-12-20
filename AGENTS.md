@@ -11,7 +11,7 @@
 | 生产脚本（守护/选股/信号/交易） | `smalltools/<功能>/` | 按功能分层，每个目录有 `README.md`，总览见 `smalltools/README.md`、`smalltools/ARCHITECTURE.md` |
 | **临时脚本 / 探针** | 仓库根 **`tmp/`** | 禁止再放 `smalltools/tmp/`（已删除）；用完转正进 `smalltools/<功能>/` 或删除 |
 | **测试输出 / 跑批日志 / 图表** | 仓库根 **`output/`** | 图表落 `output/diagrams/`；禁止再写 `smalltools/output/`、`smalltools/test_output/` |
-| 运行期记录（推送/扫描中间产物） | `smalltools/_records/` | 历史资产，**保留参考不要删**；新代码不要再往这里加文件 |
+| 运行期记录（推送/扫描中间产物） | `smalltools/records/` | 历史资产，**保留参考不要删**；新代码不要再往这里加文件 |
 | 守护运行态 | `smalltools/daemon/run/` | pid/meta/log/lock/deps/节奏，可清 |
 
 **一次性调试产物（2026-12-07 用户要求）**：`*.err`、`*_run.log`、`*.bak_YYYYMMDD*`
@@ -23,17 +23,22 @@
 
 **data/ 整洁规则（2026-12-03）**：`data/` 只放**生产数据**（行情库、推送包、台账、统计结论）。
 一次性实验产物 / 备份 / 临时 json 一律写 `output/`，不要堆在 `data/` 根；
-`*.bak_*`、`*.tmp`、`data/_records/*.flag` 已加入 `.gitignore`。备份最多保留 1 份（kline_store 大文件尤其）。
+`*.bak_*`、`*.tmp`、`data/records/*.flag` 已加入 `.gitignore`。备份最多保留 1 份（kline_store 大文件尤其）。
 
 **切分支/合并前的假冲突（2026-12-04）**：`secrets_util.py` 这类 `*.py` 被 `.gitattributes`
-固定 `eol=crlf`，工具以 LF 重写后 git 恒判「有本地修改」；`data/_trade_orders.jsonl` 等
+固定 `eol=crlf`，工具以 LF 重写后 git 恒判「有本地修改」；`data/trade_orders.jsonl` 等
 git-crypt 文件则是明文/密文差异。统一处理：先跑
 `python smalltools/tools/verify/git_prep_switch.py`（自动对齐索引，工作区内容不变），
 再 checkout/merge。`.gitattributes` 已给加密文件加 `-text -merge -diff`，
 新增加密文件时必须同样补一行（且写在文件末尾，否则被 `*.py text eol=crlf` 覆盖）。
 
 **命名铁律（2026-12-03 用户要求）**：后期**新增的文件、文件夹一律不得以下划线 `_` 开头**。
-`_records/`、`_stats/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
+2026-12-09 存量清理：`AutoQuant/` 根目录 25 个 `_*.py` + 6 个 `_wf_*.py` + 6 个 `_*.json` + `_legacy/`
+已整体移入 `AutoQuant/archive/legacy_scripts_20261209/`（彼此 import 关系保留，不再维护）；
+根目录**只保留 `AutoQuant/quant_secrets.py`**——它被 `smalltools/push/push_channel.py` `import quant_secrets`，
+禁止改名/移动。同期删除 `AutoQuant/build_new/`（145MB 遗留）与 `AutoQuant/dist/data/`（386MB 冗余副本），
+`build/`（146MB PyInstaller 缓存）保留以加速下次打包。
+`records/`、`stats_archive/`、`_records_bak_*` 等是历史遗留（保留参考、不再扩写），
 新脚本用 `probe_xxx.py` / `try_xxx.py` / 正式功能名，不要再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。
 
 ## 1. 项目一句话
@@ -51,11 +56,11 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 | 后台进程有没有在跑 | `powershell -File .codebuddy/skills/stock-daemon/daemon_status.ps1` |
 | 守护日志尾巴 | `Get-Content smalltools\_daemon_publish.log -Tail 80` |
 | 收件箱/outbox 清单 | `Get-ChildItem data\inbox, data\outbox` |
-| 当日推送记录 | `Get-Content data\selection_records\引擎实盘\_pick_ledger.jsonl -Tail 20` |
+| 当日推送记录 | `Get-Content data\selection_records\引擎实盘\pick_ledger.jsonl -Tail 20` |
 | 事件库活跃实例 | `python smalltools\event_kb.py 2026-09-17` |
 | 非交易时段新闻池 | `python smalltools\offhour_watch.py --drain` |
 | 六类权威新闻 | `Get-Content smalltools\news_authoritative.json \| ConvertFrom-Json` |
-| 归档新闻网址清单 | `python smalltools\news_watch.py --links 20`（全源留档 `smalltools/_records/_news_links.jsonl`） |
+| 归档新闻网址清单 | `python smalltools\news_watch.py --links 20`（全源留档 `smalltools/records/_news_links.jsonl`） |
 | 看看某只票（**永远实时**） | `python -c "from smalltools._rt_quote import rt_quote; import json; print(json.dumps(rt_quote(['sz002281']),ensure_ascii=False,indent=2))"`（腾讯 qt.gtimg 实时价，**禁止用 kline_store 昨收当现价**） |
 
 对**已读取过的文件**（见 §4），用记忆中已有的摘要复用，不要重复 read_file。
@@ -86,7 +91,25 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 
 ## 3. 已确认的设计口径（不要质疑，直接遵守）
 
+- **「四大指数」= 上证 sh000001 / 科创50 sh000688 / 创业板 sz399006 / 深证成指 sz399001**（2026-12-13 用户定）：
+  用户说「四大指数」一律指这四个；选股/闸门必须四个一起看，不得只取上证。
+  短线闸门已接：`smalltools/wbo/wbo_short.py::four_index_gate`（PC 单一事实源）
+  ↔ `FourIndexGate.kt`（APK 镜像），开关 `SHORT_IDX_GATE=on|report|off`、`SHORT_IDX_GATE_UP=2`。
+  实测 183 笔短线：**合格率（D+1~D+5 峰值 ≥ 买入+0.2%）96.2%**，四大指数走强只影响
+  「峰值≥3% 兑现率」（UP4 55.9% vs UP0 69.3%），**不影响合格率** →
+  闸门默认 **`report` 只标注不拦截**（短线含龙头竞价追涨，不能一刀切空仓）。
+
 - **选股主链**：XML DAG = 单一事实源；Kotlin/PC 双端读同一份 XML。
+- **短线统一入口（2026-12-08，用户要求「APK 和 PC 才能更好地同步」）**：PC `AutoQuant/usecase_screen.py`
+  的短线分支**不再** `from wbo import wbo_short; scan_short(...)` 直调，改
+  `UseCaseRunner("wbo_short")` 跑 `wbo_short_usecase.xml`（`PERIOD_USECASE={"short":"wbo_short"}`），
+  与 APK 共用同一份 XML + 同一组节点参数。配套：`_n_wbo_load/_n_wbo_scan` 把 `asof` 下发给
+  `scan_short`（回测切历史锚点不得看未来 K 线），`_n_wbo_output` 透出 `limit_up`（LEADER_L3 写死 True，
+  下游次日买入价假设依赖它）；APK `WboLoadNode/WboScanNode` 同步读 XML
+  `lookbackDays/maxItems/mainBoardOnly` 并把 `context.tradeDate` 当 asof；
+  **APK `AutoPickScheduler` 也改为跑 `UseCaseLoader.run("wbo_short")` 并从 `stageOutputs["wbo_picks"]` 取票**
+  （保留 waveLevel/resonance 字段），DAG 无票才回退本机直扫 —— 两端真正同一入口（2026-12-08 补）。
+  改短线算法/参数 → 只改 XML + `wbo_short.py` ↔ `WboShort.kt`，两端自动一致。
 - **四相五层链（2026-11-01，两端已对齐）**：`assets/usecases/phase_a_prior / phase_b_screen /
   phase_c_score / phase_d_veto / phase_e_exec`（5 个层文件）+ 10 个 `phase_*_usecase.xml`，
   两端都注册了 `phase_prior / phase_screen / phase_score / phase_veto`
@@ -175,22 +198,106 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   2015 年 −12.88%→+0.25%、2024 年 −7.98%→−2.00%。`maxHoldings` 仍 3/1/5（per-trade 均值 k1 最优、
   但复利净值 k3 最优 + 回撤更小，改它需仓位-回撤联合 A/B）。
   产物 `data/stats/long_cycle_pos_bt_allind.json` / `..._allind_dy35.json`、
-  `data/stats/_long_full_bt_20261201_allind.json|.md`。
+  `data/stats/long_full_bt_20261201_allind.json|.md`。
+- **推送表 picks 段 = 本轮候选（2026-12-09 修「PC 精选没票」）**：`items.picks` 此前只由
+  `push_bundle.pick_section()` 读 `pick_ledger.jsonl`（收盘 15:20 `self_review --record` 才写一条）
+  → 盘中每轮 `publish_push_bundle("round_refresh")` 的 picks 段**恒为空**，APK「持仓→PC 精选
+  (quant_auto)」一只都看不到；叠加 12-08 台账清空 + 15:20 自检漏跑，表现为「PC 选股了但手机没票」。
+  现改为 `publish_candidates._push_latest_now(data=data)` → `_round_codes(data)` 把本轮
+  `last_publish.json` 的 groups/prepared 转 codes 传给 `publish_push_bundle(codes=...)`，picks 段
+  即时 = 本轮真实选股；无候选时回落账本。`_codes_to_picks` 同步去掉 sorted（保留档位顺序）。
+  补录历史：`python -m smalltools.workbench.self_review --record --asof YYYY-MM-DD`。
+- **股池板块取样 = 四类分区（2026-12-09 v4，PC 主算 + APK 兜底）**：
+  单一规则表（`HotSectorStockPool` 与 `smalltools/sector/sector_pool.py` **一字不差**，改必须两处同改）：
+  · **传统周期/价值**（煤炭/钢铁/房地产/银行/有色/电力/交运/化工/纺服/农业/食品/家电/汽车/机械/商贸，关键词表）→
+    **龙头 + 弹性 1~3 只（≤4）**，龙头=板块内成交额最大，弹性=市值≥30亿且成交额≥0.5亿里近 20 日振幅最高；
+  · **冷门板块**（成分当日成交额合计 < 20 亿）→ **只取龙头 1 只**（用户口径「很少有人炒的板块」）；
+  · **暴涨后暴跌**（成长板块近 20 日等权 ≤ −8%，如锂电/光伏这类曾经暴涨过的）→ **龙头 + 弹性 ≤4**，
+    不再 3大3中3小；
+  · 其余**热门成长**（创新药/半导体/AI 等）→ **3 大 + 3 中 + 3 小（9 只）**。
+  · 判定优先级：先看成长关键词（命中即不算传统），再看传统表；冷门/暴涨暴跌按成交额/动量动态判。
+  · **PC 主算**：`python -m smalltools.sector.sector_pool` 生成 `data/sector_pool.json`
+    （`{板块:{m:传统|冷门|暴涨后暴跌|热门, c:[codes]}}`，市值用「成交额/换手率」代理），
+    `push_bundle` 挂顶层 `sector_pool` 下发 → APK 落 `filesDir/sector_pool.json`；
+    APK `HotSectorStockPool.loadPcModes()` 只用其中的 `m` 决定取样（票码仍用本地更全的日线），
+    文件缺失才用本地 Kotlin 现算（兜底允许轻微漂移）。
+  · 共享构件 `HotSectorStockPool.buildBySector(ctx, sectors, perSize=3)`：板块成分优先
+    `SectorMembersStore`（496 板块）→ Room `sector_stock` → 内置 `SectorSubDivision`；
+    剔除 ST/退/面值<1 元；用 `cleanLatest()` 跳过「指数串码」脏行（见下条）。
+  · 备选池 `CandidatePool.refreshPool`：板块 = AI 热门 ∪ **全板块**（不再 `take(12)`）。
+  · 扫描池 `StockPoolAggregator.collect`：**默认不限制（`pool_max_size=0`）**，页面下拉 300/500/800/不限；
+    有名额时**板块配额轮转优先**（每板块先保 1 只）。
+  · 实测（设备 809 只日线）：板板块 465 个有票、板块取样并集 **491~546 只**（约占 60~67%），
+    煤炭 8 只全在池（神华/兖矿/陕煤/淮北/潞安/山西焦煤/晋控/广汇）。PC 侧 kline 仅 858 只精选票、
+    当日 503 只有行 → PC `sector_pool.json` 为 340 板块/400 只，故 APK 只取 `m` 不取 `c`。
+  · 热门板块 9 只的 A/B：热门 9 只=546 / 龙头+3=494 / 只龙头=398（设备口径）——
+    暂保持 9 只（热门是主要出票来源），需要更省可 `--hot-mode lead1|lead4` 重跑。
+- **缩量低市值（§60）是独立候选腿，不是打分（2026-12-09 澄清）**：
+  `ShrinkSmallCapGate.applyLocal()` 把命中票直接 `insertAll` 进 `ai_selected_stock`
+  （source=`auto_local_shrink_smallcap`），只在 **APK 本地 DAG 兜底路径**（PC 主算缺失时）跑，
+  受 prefs `shrink_smallcap_gate` 控制（默认 true）。此前设置页没有入口，2026-12-09 已补
+  「⚙ 后台盘段守护 → 本地兜底启用缩量低市值（§60）」开关。
+  对应 PC 脚本 `smalltools/_shrink_smallcap.py`，两端算法同式、source 分开记账。
+- **竞价必须实时，禁止 offline 兜底（2026-12-09 用户硬口径）**：
+  `core/preview.py` 的生产链（09:25 台账 / `_ensure_auction_ledger`）已把 `offline` 从
+  `AuctionFeed.DEFAULT_CHAIN` 剔除（`AUCTION_ALLOW_OFFLINE=1` 才放开）；
+  `publish_candidates.build_auction_925_ledger` 增加「source 为空/ offline → 拒绝生成台账」双保险。
+  **session 仍严格只认 `AUCTION_OPEN`**（不放宽到 FORCED：FORCED 是窗口外演练导出，
+  volume/amount 是全天累计量、五档可能全 0，拿它算竞价量比必错）。
+  若 QMT 侧报 `session=FORCED`，正确做法是**更新 QMT 里加载的 `core/qmt/WBO.py`**
+  （窗口判定 `9:15~9:25 → AUCTION_OPEN`），而不是在消费端放宽。
+  2026-12-09 实测：`D:/QMT/python/WBO.py` 里 `AUCTION_OPEN/auction_snapshot` 出现 0 次
+  → QMT 加载的不是仓库这版，竞价导出实际没跑，`auction_snapshot.json` 09:33 那份是旧版残留。
+- **COS 流量费优化（2026-12-09 用户反馈「很费钱」）**：
+  最大头是 APK 后台每 **15 秒**无条件全量 GET `push_latest.json`（约 1.2MB）
+  ≈ 288MB/小时（全天开守护 ~6.9GB/天）。已改：
+  · `AutoPickDaemon.startPushIngest` 轮询 15s → **60s**；
+  · `CloudSyncManager.downloadJsonTo` 改为**先 HEAD 比 ETag**（无 body，几乎不计流量），
+    未变化直接用本地文件内容，变化/无 ETag 才全量 GET（`cos_etag` prefs 存 etag）。
+  · **静态包拆分（2026-12-09）**：`push_latest.json` 原 1243KB 里 long_value_table 343KB +
+    board_members 165KB + candidate_universe 99KB 是**每天不变**的静态块，却跟着每轮推。
+    现拆到 `data/push_static.json`（COS `stockanalysis/quant/push_static.json`），主包只留
+    `static_asof`/`static_bytes` 标记 → **主包 62KB**（items 2KB + sector_pool 19KB + futures/wave_alerts）。
+    静态包按内容 sha256 去重（`_load_push_state().static_hash`，**必须合并写 state**，覆盖写会把
+    static_hash 冲掉导致每轮重传 608KB），且 `upload_static` **每天最多上传一次**
+    （`static_upload_date` 节流，force=True 可当天强推）。APK `PushBundleIngest.ensureStaticBundle()`
+    按 `static_asof` 变化才下载静态包（ETag 条件请求），旧包无该字段则回落主包。
+  PC 侧上传点：`push_bundle.upload()`（每轮，62KB）、`upload_static()`（内容变了才传，约 609KB）、
+  收盘一次 `review_bundle.upload()` 与 `sector_flow_strength.upload()`（小文件）；
+  **170MB 行情库不走 COS**（USB push，守护不调用 `cloud_upload_db`）。
+- **设备库「指数串码」脏点（2026-12-09 发现）**：sz000001 平安银行 12-07/12-08 被写成上证指数
+  （close 3641 元、市值 63 万亿）。`DailySnapshotSanitizer` 只在内存消毒、不写库；股池用
+  `cleanLatest()`（取最近 5 根、跳变 >21% 即跳过）绕开。根因待查（写入链路）→ 见 docs。
+- **详情页 K 线窗口与联动（2026-12-09 用户口径）**：
+  · 「指标信号」共振卡 K 线 = **125 根（≈半年）**（先改 250=1 年被否：太密不好操作）；
+  · 顶部「K线走势」默认 = **250 根（1 年）**（原 90=3 月），范围 chip 6月=125；
+  · 更早的共振圈按同一 `resonanceOf` 算法延展；末 80 根判定与共振埋伏列≥3 仍一致（指标均尾部窗口/EMA）。
+  9 张卡片（K线 + 8 副图）改为**联动缩放**：`TechChartKit.linkZoom` 在 `OnChartGestureListener`
+  的 `onChartTranslate/onChartScale` 里按可见索引区间同步其它卡片，再重跑各自的 `attachZoomReveal`
+  apply（日期刻度密度 + Y 轴可见区间自适应），AtomicBoolean 守卫防递归。
+  · **坑（已修，必读）**：`View.setTag(int, Object)` 的 key 必须是**本应用**资源 id
+  （`key >>> 24 >= 2`）；用 `android.R.id.text1 / background` 会抛
+  「The key must be an application-specific resource id」→ 详情页「K线走势」整块加载失败。
+  现统一用 `res/values/ids.xml` 的 `R.id.tag_zoom_apply` / `R.id.tag_y_axis_anim`
+  （后者原先也踩坑，Y 轴平滑动画其实一直没跑起来）。
+  · 250 根首帧需 `chart.fitScreen()`：`setVisibleXRangeMaximum(n)` 只保证「从当前左边界起 n 根」，
+  左边界非首根会把最新日期右截（实测只显示到 9-22）。
+  · 共振圈价格文字加 `SafeCombinedChart.resPriceMaxVisible=90`：全图 250 根时不再叠字，放大后才有。
 - **推送统一表**：`_TABLE_HEAD` 29 列主力成本后 PE静/PB/营收%/净利%/ROE%/PEG 成组；`_annotate_fundamentals` 导出前回填。
 - **买入上限**：单轮 5 只（2026-09-17 调 3→5）。
 - **机构保送**：东财十大流通股东披露≤35天 + 增持 + 机构身份（国家队 95/社保 90/大基金 88/公募 78/险资 76/QFII 74/北向 72）；机构最新披露 CHANGE≤0 不保送；最新报告期<票级最新报告期 = 已退出（旧增持作废仅曾增持过才提示）。
 - **推送节奏**（2026-09-17 用户口径，降频省上下文）：
   - 盘前 **08:00（pre8）** 一次完整情报推送。
   - **交易时段**：`_market_scan` 每 **1 小时**（`DEFAULT_INTERVAL=3600`）采集+推送一次。
-  - **非交易时段**：**不推送**，只采集 + 去重 + 存库（`_offhour_watch` 写 `_records/_offhour_news_pool.jsonl`；
-    `_market_scan` 走 `run_once(dry=True, push=False)` 30 分钟采集一次写 `_last_scan.json` 去重基线）。
+  - **非交易时段**：**不推送**，只采集 + 去重 + 存库（`_offhour_watch` 写 `records/_offhour_news_pool.jsonl`；
+    `_market_scan` 走 `run_once(dry=True, push=False)` 30 分钟采集一次写 `last_scan.json` 去重基线）。
   - 非交易时段的新闻池由次日 08:00 pre8 / 盘中消费（消费即清空）。
 - **新闻源收敛**（2026-09-17 用户口径）：只分析 **美国 1财经+1政治+1机构 / 中国 1财经+1政治+1机构**，
   实现见 `_news_watch.collect_authoritative()`（≤18 条，5 分钟复用缓存，定向源华尔街见闻/美联储RSS，
   不可达时东财+新浪关键词过滤兜底）。`_daily_intel.collect_news()` 默认走它。
 - **日志轮转**：`daemon_start.ps1` 启动前把 `_daemon_*.log/.err.log` 归档为 `*.YYYYmmdd_HHMMSS.bak`，保留最近 7 份。
 - **运行节奏**：用户任务没有次数/轮次上限；不要因担心 token 提前收尾；不可恢复硬错误才停下报告。
-- **资金流 pipeline**（2026-09-18 新增）：`assets/usecases/fund_flow_pipeline.xml`（+`fund_flow_usecase.xml`）
+- **资金流 pipeline**（2026-09-18 新增；2026-12-20 独立 usecase 已删，算法仍在 `stock_picking_common_pipeline.xml` 的 `n_ff_*` 节点）：
   = 板块资金流榜 → 个股资金流 v2.1 双层评分（趋势分0-6 + 质量分0-4）→ 级别闸 → generate_orders。
   级别参数 `level`：1=strict(≥8) / 2=normal(≥6，默认) / 3=aggressive(≥5) / **4=direct（≥8 写 ffDirectHits 直达订单）**；
   generate_orders 新增 `directField` 参数（默认 instBuyHits，资金流传 ffDirectHits），直达票跳过趋势/形态/口诀三重拦截。
@@ -198,8 +305,162 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   工具 `smalltools/stock/stock_fundflow.py`（评分 + 缓存 data/_stock_fflow_YYYYMMDD.json）。
 - **埋伏板块**（2026-09-18 用户需求）：sector_ambush `topSectors=10`（动量榜）+ `inflowSectors=10`
   （东财板块主力净流入>0 降序）并集去重；etf 版 topSectors 5→10。
-- **做T低吸位置拐点闸**（2026-12-01）：`smalltools/t/t_position_gate.py`（PC 单一事实源）↔ APK
-  `strategy/trade/PositionGate.kt` 同式镜像；读数 BB%b/OBV5/SKDJ-J/RSI6/WR10，超买否决
+- **短线 A 档 = 波浪（2026-12-14 用户拍板，手册 §181）**：不再是分形5。
+  PC `smalltools/wave/elliott_wave.py` ↔ APK `strategy/techsignal/ElliotWave.kt` 同式：
+  ZigZag 阈值按 ATR20 自适应（K3, clamp 3~12%），买点 **`C浪末端低吸 + 1/3浪突破追` 都用**，
+  **一律用反转确认日买入**（用极值日/事后筛5浪会假高到 PF6~11，是未来函数，勿回退）。
+  v3 回测 2012-2026 全池：都用·自适应K3 n=41461 fwd5 +1.38%/胜45.3%/PF1.67/兑现≥3% 45.5%，
+  优于 A档分形5 同口径 PF1.49。回退开关 `WBO_WAVE_A=off`（PC）/ prefs `wbo_wave_a=off`（APK）；
+  APK A 档取数已 120→250 根（自适应阈值+多段摆动需要更长历史）。
+- **ETF 低吸必须过「前景闸」（2026-12-08 用户口径）**：`smalltools/screen/etf_holdings.prospect(snaps, mkt)`
+  0~100 分（趋势结构 40 / 动量 30 / 相对强弱 15 / 位置 15），pass = 趋势向上 或 启动中；
+  「ETF 全行业扫描」与「ETF top 5」**只推 pass 且分数前 `ETF_SCAN_TOP`（默认 3）**，其余只在标题计观察数。
+  起因：旧实现只按 SAR 绿转红取前 10，推送常 6 只「跌得多」的票 —— 低吸不是买入理由。
+- **选股统计基线（2026-12-08 下午起）**：用户口径「算法改了，清空以前的选股重新统计」。
+  5 个台账（`pick_history_ledger` / `_pick_ledger` / `pick_round_ledger` / `ledger/records` /
+  `apk_picks/orders`）+ `data/round_tables/*` 已清空，原件归档 `tmp/legacy_pick_stats_20261208/`，
+  基线标记 `data/selection_records/BASELINE_20261208.json`。回测归档 `data/backtest/accuracy/` 不动（按 engine_fp 分）。
+- **日期口径**：`asof` = **数据截止日(T-1 收盘)**，推送标题必须写「选股日=今天｜数据截止=asof」。
+- **守护看门狗**：`smalltools/daemon/daemon_guard.py`（08:55 自检 6 守护含 watchdog、缺的 start，日志 run/daemon_guard.log），
+  双击入口 `daemon_guard_0855.bat`；计划任务因沙箱黑名单需用户手动 `schtasks` 注册（命令见手册 §160.4）。
+- **开机自启 vbs 曾双重失效（2026-12-14 实证并修复）**：14:29 Windows 自动更新重启后 5 个守护
+  **全没起、停 7.4 小时**（下午盘段全废）。两个独立原因叠加：
+  ① 启动文件夹 `StockAnalysis守护.vbs` 硬编码**旧仓库** `E:\Android\work\dev\StockAnalysis`（已不存在）
+  → 调的 ps1 找不到，隐藏窗口静默失败；
+  ② 仓库内 `smalltools/daemon/daemon_autostart.vbs` 只上溯 2 层，但文件实际在 `smalltools/daemon/` 下
+  → root 被算成 `smalltools`，ps1 路径同样不存在。
+  已改为上溯 3 层 + `FileExists` 校验 + 失败写事件日志；并用 GBK 编码（WScript 按 ANSI 读，UTF-8 中文注释会乱）
+  覆盖到启动文件夹。⚠ 这是机器重启后**唯一**能拉起守护的路径（计划任务被 schtasks 黑名单挡），改动后必须实测。
+- **开机自启 vbs 仍有第三层坑（2026-12-15 修复）**：12-14 那个「上溯 3 层」的修法只对
+  **仓库内**那份 `smalltools/daemon/daemon_autostart.vbs` 成立；覆盖到**启动文件夹**的那份
+  自己不在仓库里 → 上溯 3 层得到 `...\Windows\Start Menu` → ps1 路径不存在 → 又是隐藏窗口静默失败
+  （即 12-14 的修复对「重启后拉起守护」这条唯一路径**实际无效**）。
+  已改为**候选路径列表**：先按相对上溯 3 层，再依次试 `E:\Android\StockAnalysis` /
+  `E:\Android\work\dev\StockAnalysis` / `E:\Android\AlphaQuantSystem`，取第一个 ps1 存在的；
+  全不中则 `LogEvent` 写事件日志后退出。仓库版与启动文件夹版**同内容**（GBK/CRLF）。
+  ⚠ 验收：改完要在**系统终端**跑一次 `cscript //nologo "<启动文件夹>\StockAnalysis守护.vbs"`，
+  看 `_daemon_watchdog.log` 是否只有「启动」一行（不该出现「拉起 xxx」）。
+- **publish 的「15:00 尾盘」会原地死循环（2026-12-15 根治）**：尾盘补 K 线走子进程，
+  沙箱里 `update_cache_inc.py` 秒退 `exit=5` → `run_tail_kline()` 返回 False → **`tail` 标记不置位**
+  → 主循环每轮都重进 15:00 分支且**不 sleep** → 实测 22:02~22:35 刷出 **16 万行日志 / 18MB**，
+  且当日 K 线永远补不上。两处修复：
+  ① `run_tail_kline()` 加**进程内**兜底 `_inproc_update_kline()`（同 §179.2 的 09:00/15:25 口径），
+     成功后置 `tail` 标记 → 实测「[15:00 尾盘] K线拉取完成（进程内）」，`rhythm.tail/cfz` 均 True；
+  ② 主循环失败分支加 `_interruptible_sleep(60, stop_check)` 退避 → 即使兜底也失败也只每分钟重试一次，
+     不再原地打转。**凡是「置标记 + 不 sleep」的槽位都有同类风险，改动时一并检查。**
+- **守护三病根治：统一健康模块 `smalltools/daemon/daemon_health.py`（2026-12-16）**：
+  用户口径「如何从根源解决 守护自身在死循环 和 后台停止 和 心脏停止」。三个症状**同一根因**：
+  没有一个可信的「真相源」。新模块提供四件事，**新代码一律走它，不要另写一套探活逻辑**：
+  ① **存活真相源（三态）**：`probe_alive(tag)` → `ALIVE` / `DEAD` / `UNKNOWN`。
+     以 **psutil cmdline 匹配为主、pid 文件为辅**；两者都拿不到时返回 `UNKNOWN`（**不是 False**）。
+     ⚠ 把 UNKNOWN 当 DEAD 就是 2026-12-15 重复拉起事故的直接原因：
+     IDE 沙箱内 `tasklist`/`psutil` 探测失效 → 误判全灭 → 每 60s 派生注定秒退的实例
+     （scan/responder/qmt_heartbeat 各被拉起 27~33 次）。
+  ② **探针自检**：`probe_self_test()` 先验证「探针能看到自己」，看得到才允许判断别人。
+     失效时 watchdog **整轮跳过、不派生任何实例**，只写 `run/_daemon_ops.jsonl` 告警。
+  ③ **独立心跳文件**：`write_heartbeat(tag)` → `run/heartbeat/<tag>.json`（原子写）。
+     心跳**不再依赖日志 mtime**（日志不写 ≠ 进程没干活；这正是「心跳过期 529 分钟」误报源）。
+     已接入 bridge / publish / scan / holdings_flow / qmt_heartbeat / responder / watchdog。
+  ④ **退出码分类**：`classify_exit(rc)` → `5`=沙箱/权限拦截（**不是代码 bug**，要在系统终端启动）、
+     `0`=正常、其它=真崩溃。让「后台停止」可归因。
+  另配套：**失败退避表** `backoff_fail/backoff_hit/backoff_clear`（跨轮、跨日重置，
+  60s→120s→240s…上限 15min），已接入 publish 的 tail/pool/pre/pre9/lunch/dw_lunch/learn/sum/etf 八个槽位
+  —— 修掉 `pool` 槽位「失败不置标记且不 sleep = 原地死循环」与 `dw_lunch` 失败被永久静默跳过两个新病灶。
+  **体检入口**：`python smalltools/daemon/daemon_ctl.py health`（探针自检 + 三态存活 + 心跳年龄 + 退避表 + 运维留痕）。
+  **启动自验**：`daemon_ctl.start_one()` 拉起后等 ≤25s 确认「进程活着且心跳已建立」，
+  秒退按退出码归因、未建心跳则终止（拦半死进程）；watchdog 自身在进循环前先写心跳以免被误判卡死。
+  **运维手册**：`docs/background/守护健康运维.md`（故障处置 / 接入清单 / 退避表语义）。
+  **ETF 发布进程内兜底（2026-12-16）**：`publish_candidates._inproc_etf_publish()` 直接
+  `from fund_etf import etf_publish` 调 `ensure_fresh_cache()+run_live()`（不 spawn → 不被沙箱拦），
+  消掉 `etf_publish_fail` exit=5 连环导致「当天 ETF 名单缺失」；adb 推手机留到下次正常子进程。
+  **⚠ 2026-12-16 01:34 实测新坑（守护被「清扫」集体消失）**：4 个守护在 01:34:46~53
+  **依次**（间隔 1~4 秒）停止写心跳，**无任何日志/退出记录、新进程也没起来**（心跳文件里还是原 pid），
+  特征 = 外部强制结束整个进程组，不是自身崩溃。
+  → 在 **IDE 会话里**用 `daemon_ctl.py restart/start` 拉起的守护，可能在几十秒后被宿主沙箱
+  连坐清掉（**不是代码 bug**）。**拉起守护要用系统终端**，或用开机自启 vbs：
+  `cscript //nologo "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\StockAnalysis守护.vbs"`。
+  判断"是不是真死了"用 `daemon_ctl.py health`（看独立心跳年龄 + 探针三态），
+  **别看日志 mtime**（日志不写 ≠ 进程没干活）。
+- **QMT 日线新鲜度体检（2026-12-16）**：`python smalltools/qmt/qmt_dat_import.py --check`（只读）。
+  回答「QMT 数据是 exe 补还是自动执行」：**两套数据、两套机制**——
+  ① **PC 自己的 kline_store**（选股/回测的事实源）由守护**每天自动**补
+  （腾讯源，`ingest/update_cache_inc.py`，09:00/15:25 槽位 + 进程内兜底）；
+  ② **QMT 客户端本地 DAT**（`D:/QMT/datadir/{SH,SZ}/86400/*.DAT`）**只有 QMT 客户端自己能下载**
+  （客户端「数据管理 → 历史数据下载」/ 自动更新开关），PC 代下需 `xtdata.download_history_data`
+  → 要求 xtquant 独立服务端口，**本机 miniqmt 未开 → 代下不通**。
+  实测（2026-12-16 01:40）：SH 2587 只里 **2578 只停在 2026-12-11**、SZ 542 只里 **478 只停在 12-09**
+  → **没自动跟上**，必须去 QMT 客户端手动补到最新交易日。
+  ⚠ `qmt_dat_import.py` 的方向是**反的**（把 QMT 的 DAT 补进 PC 库），别当成"给 QMT 下载"。
+  影响面：只影响 **QMT 策略侧取数**（导出/回测信号），**不影响 PC 选股**（PC 用 kline_store）。
+- **各周期峰值分档（2026-12-16，手册 §192）**：`usecase_bt_accuracy.aggregate()` 新增
+  `peak0/peak1/peak2/peak5`（hi>0%/>1%/>2%/>5%）+ `med_hi`；样本 2008 全量 225 锚点/946 笔。
+  **短线峰值 >1% 占 90.1%、>5% 占 46.3%、平均峰值 +6.97%、中位 +4.62%**，而收盘正确率只有 34.9%
+  → **短线「收盘正确率低」不是选股差，是留不住**：短线按「当日高点卖/次日卖」（峰值口径）评估才对。
+  中线 peak1 81.8%、长线 72.4%、基金 72.7% → 长线收盘正确率最高(76.7%)但兑现率最低(peak3 37.1%)。
+  ⚠ 峰值是"事后最高价"= 上限，不是收益承诺（实盘要另跑组合级 A/B）。
+- **exe 交易与运维新增两条命令（2026-12-16）**：`AutoQuant/ui/gui/trade_ops_tab.py`
+  ① 日常巡检加「**守护健康体检**」(`daemon_ctl.py health`，新增解读分支 `analysis="daemon_health"`：
+  探针自检/存活三态/退避表/最近 60 分钟运维留痕，**历史留痕不算当前故障**)；
+  ② 异常处置加「**拉起 / 重启全部守护（含 watchdog 自愈）**」(`daemon_ctl.py restart all`)。
+  ⚠ exe 要**重打包**才可见（`python AutoQuant/build.py --mode 1 --no-pause --kill`，会先关掉运行中的 exe）。
+- **回测自分析 + 自动寻优引擎（2026-12-16）**：`smalltools/bt/self_optimizer.py`
+  （入口 skill `.codebuddy/skills/bt-self-optimizer/`）。用户口径「回测时自我分析、自己搜索最优质算法、
+  自我迭代优化、提高准确率、筛除噪点、提高盈亏比」。一次扫描采集候选+特征 → 离线网格搜索 →
+  **组合级双口径 A/B** → 贪心迭代 → 落 `data/stats/` + `data/stats_archive/` + 手册（§190）。
+  **六道门槛写死在代码里**：① **组合级**验证（信号级会骗人：剔票后由下一只补位）
+  ② **双口径同向**（收盘 fwd5 与峰值 peak5/兑现≥3% 必须同时改善）
+  ③ **不删票不加负增量**（组合口径用「每锚点 top5 收益**和**」，coverage 明显下降即否决）
+  ④ **分段稳健**（前半/后半/近端三段都不得明显恶化）
+  ⑤ **年度一致 + 单年主导否决**（≥60% 年份正向，且单年贡献占比 ≤50%）
+  ⑥ **最小增量幅度**（组合 ≥0.20、峰值 ≥0.50，挡掉"全样本微正"的噪声）。
+  **全量结论（2026-12-16）**：461 锚点 / 1945 候选 / 72 条假设**全部被否决 → 不新增闸门**。
+  · drop 模式（贴顶硬否决）收盘 +0.62~+1.05 但峰值 −5.4~−6.0、coverage −0.7~−0.8 → **选择效应**，
+    独立复现 §189.3「p60_on 负增量」；pen 模式（买入日贴顶标注扣分）收盘 +0.56~+0.76 但峰值仅 +0.06~0.18
+    → 只改善收盘口径 = 脆弱，年度 13/19 正向但**单年（2021）贡献 32~36% 主导**。
+  · 关键诊断：**候选层逐笔 PF 0.99（无正期望），组合层 +0.23% 全来自「取前 5」这一层**
+    → 提升空间在**排序层**不在**筛除层**（与 §189.5「冷市场/冷板块只能靠选股池源头」一致）。
+  · **引擎只输出建议不改生产**；采纳需另跑组合级 A/B 并经用户确认。
+  · 离线复搜（改门槛不重采集，5 秒）：`python smalltools/bt/self_optimizer.py --from-json data/stats/self_optimizer.json`。
+- **守护停机跨过 15:00/15:25 的补救（2026-12-14）**：当日尾盘选股与收盘补 K 线都不会跑。
+  补 K 线必须在**进程内**跑（subprocess 会 exit=5）：
+  `python -c "import sys;sys.path.insert(0,'smalltools');from ingest import update_cache_inc as u;u.main(['--force'])"`
+  实测 711/861 成功后再拉剩余 305 只**全部 err**（晚间 WAF 限流），次日 09:00/15:25 守护会自然补齐。
+- **休市不再退出守护（2026-12-14 根治，手册 §179.1）**：`publish/scan/holdings_flow` 休市日**不 `return`**，
+  改调 `smalltools/daemon/rest_sleep.py::sleep_to_next_open()` 原地睡到下一交易日 08:00 再继续
+  （每 5 分钟写心跳防 stale）。理由：休市退出后三条拉起路径全不成立（rest-wait 不常驻、
+  08:55 计划任务因 `schtasks` 黑名单从未注册、watchdog 未常驻）→ 12-08/12-13/12-14 连续三次
+  「周一 08:00 三守护全停」。`watchdog` 已纳入 `DAEMONS`（`always=True` 休市日免跳过）并随登录自启拉起；
+  ⚠ watchdog 在 **IDE 沙箱内不work**（派生不出存活子进程 + `tasklist` 探测秒退 → 会误判全没在跑），
+  必须在系统终端/登录自启里起，验收看 `_daemon_watchdog.log` 只应有「启动」一行。
+  另 `stale_limit()` 午休（11:30-13:00）单列 120 分钟，否则空闲 publish 会被判 stale 反复重启。
+- **K 线补齐不再静默失败（2026-12-14，手册 §179.2）**：`run_prep` 下载步遇 `exit=5`/超时不再只
+  「降级沿用旧缓存」，改调 `publish_candidates._inproc_update_kline()` **进程内**跑
+  `ingest.update_cache_inc.main()`（不 spawn，绕开沙箱限制）；15:25 收盘补 K 线同样兜底。
+  补完必打 `[K线覆盖] 全池 N / 最新日 / 落后 M`，落后即 `ops_note` 留痕。
+- **用户自选票必须能进 PC 库（2026-12-14，手册 §179.3）**：APK 自选上行改**黑名单**
+  `SYSTEM_ONLY_SOURCES={auto,system,pc_push}`（原白名单把 `highdiv/resonance_ambush/shortterm`
+  共 23 只挡掉）+ `StockApp` 冷启每日补传一次全量；PC `add_kline_codes._watch_codes()`
+  读 `watch_pool.json` ∪ `picks/watchlist.json`（自选镜像）。
+- **data_api :8888 已修（2026-12-14）**：`AutoQuant/ui/data_service.py` 的 ImportError 兜底
+  需把 `AutoQuant/ui` 自身加入 `sys.path`（本仓库无 `autoquant` 包），否则 bridge 用
+  `cwd=AutoQuant` 拉起必失败、`:8888` 不监听、APK 远程命令全废。
+- **盘前情报板块动量（2026-12-08，双端）**：`smalltools/sector/sector_momentum.py`（本地日K等权，
+  ret3/ret5/ret20+连涨）；`daily_intel.verdicts()` 第⑨条把「ret3≥1.5% 且 ret5>0 且连涨≥2」的板块
+  列为利好（ret3≥3 记「强」），正文加「八、A股板块动量榜」，JSON 增 `momentum` 字段。
+  APK `DailyRhythmEngine.boardMomentum()` 同口径镜像并在 `runSlot` 合并；两端 `BOARD_POOL` 同批补「白酒/消费」。
+  起因：规则表只看宏观（油/加息/美元/CPI/港股），白酒这类无宏大叙事的板块启动时盘前永远漏报。
+- **回测持仓天数（2026-12-08）**：`usecase_bt_accuracy` 每笔带 `days`，汇总表输出「均持日/中位日」；
+  历史明细用 `--recompute-days` 复算（短2.7 / 中26.0 / 长168.6 / 基金30.5 交易日）。
+- **短线持仓出场（2026-12-08，挂 holdings_flow 每 10 分钟）**：`smalltools/live/short_t_exit.py`
+  `T_EXIT_MODE=hold5|partial|off`（默认 **hold5** = 持满 5 个交易日到点清仓 + −6% 灾难止损；
+  `partial` = 旧 +1%/+3% 分档 + −3% 止损 + 1.5% 回撤）。两窗口 A/B（3968 / 3069 笔）PF 0.98/1.21 → **1.25/1.57**，
+  均值 −0.02%/+0.22% → +0.63%/+1.08% → **「分档兑现」是负期望改造，不要再当默认**；止损从 −3% 放宽到 −6%
+  只损失 0.1~0.2pp 但保留灾难保护。ETF/LOF/可转债（代码 5/1/9 开头）直接跳过：不做短T、趋势持有
+  （用户原话「ETF 我们不是做超短线的」）。`T_EXIT_GUARD=report|on` 只标注强趋势/龙头，hold 模式下不叠加
+  （延长到 10 日尚无独立 A/B）。守护入口 `daemon/holdings_flow_daemon.py::_short_t_exit_once`
+  （`SHORT_T_EXIT_INTERVAL=600` 交易时段 10 分钟一次，`SHORT_T_EXIT_AUTO=on`，真卖出仍需 `TRADE_LIVE=1`）。
+  回测 `smalltools/bt/t_exit_guard_bt.py`，手册 §156/§156.1。
+- **做T低吸位置拐点闸**（2026-12-01）：`smalltools/t/t_position_gate.py`（PC 单一事实源）↔ APK  `strategy/trade/PositionGate.kt` 同式镜像；读数 BB%b/OBV5/SKDJ-J/RSI6/WR10，超买否决
   `%b>0.85 或 J>100 或 RSI6>80`，波谷确认 `%b≤0.30 且 J<20 且 RSI6<35 且 WR10>70`。
   开关 `POSITION_GATE=report(默认,只记读数)\|on(超买 T_BUY→HOLD,置信×0.5)\|off`。
   全量 A/B（603 笔）：超买组 fwd10 −2.38%/胜37% vs 放行 −0.73%/胜44%，方向支持减亏但幅度小，
@@ -208,7 +469,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   **⚠ 订单层（建仓 `generate_orders`）超买否决已证伪，不要再接**：`order_pos_gate_bt.py` 全量
   126453 候选，超买组 fwd5 +0.52% 反而高于放行 +0.38%，剔超买整体 fwd5 0.42%→0.38%（负增量）。
   位置拐点闸只用于做T低吸腿；建仓择时仍由大盘闸/pos60/趋势/形态/口诀把关，APK `GenerateOrdersNode`
-  不镜像此闸。汇总 `smalltools/_records/order_pos_gate_bt.json`。
+  不镜像此闸。汇总 `smalltools/records/order_pos_gate_bt.json`。
 - **强势追涨/打板规则**（2026-12-01 骨架，默认 off）：`smalltools/screen/momentum_chase.py`，与低吸型
   首板闸 `first_limit_gate.py` 并列不混用；前置=大盘非 CRASH+板块净流入>0 且站上 MA20；否决=
   连板≥3 / %b>0.90 / J>100 / RSI6>80 / MA20下行 / 放量长上影；分 auction(高开2~5%回踩不破)/
@@ -258,7 +519,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
 |------|------|----------|
 | `smalltools/offhour_watch.py` | 12KB | fed/cn/eu 分类 + ≥3 命中才 MAJOR；push=False 只采集存池；append/drain_news_pool |
 | `smalltools/news/daily_intel.py` | 62KB | snapshot/run_slot 加 prefetched；collect_news 走权威源 + drain_pool；其余未读 |
-| `smalltools/news_watch.py` | 14KB | collect_ext（气候/外媒/名人/研报）+ collect_authoritative（六类权威源）；源级 5min 缓存共享（同轮不重复抓同源）；全源留档 `_records/_news_links.jsonl`（url/标题去重，上限 20000），`--links N` 查看 |
+| `smalltools/news_watch.py` | 14KB | collect_ext（气候/外媒/名人/研报）+ collect_authoritative（六类权威源）；源级 5min 缓存共享（同轮不重复抓同源）；全源留档 `records/_news_links.jsonl`（url/标题去重，上限 20000），`--links N` 查看 |
 | `smalltools/market/market_scan.py` | 30KB | DEFAULT_INTERVAL=3600；run_once(push=)；非交易时段只采集 |
 | `smalltools/event_kb.py` | 3KB | mtime cache 已实现；EVENT_JSON=app/.../event_library.json |
 | `smalltools/publish_candidates.py` | ~400KB（分段读） | 2640 行 `_macro_events_lines`；4676 行 `_offhour_watch_until`；其余分段 |
@@ -278,7 +539,7 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   `push_bundle.publish_push_bundle()` 统一出口写
   `data/selection_records/engine_live/pick_round_ledger.jsonl`（ts/minute/picks[].price），
   并挂 `push_latest.json` 顶层 `pick_meta`；APK `PcCandidateBridge` 读它落
-  `ai_selected_stock.created_at/buy_price`。旧的 `_pick_ledger.jsonl` 仍是 15:00 自检日账本，
+  `ai_selected_stock.created_at/buy_price`。旧的 `pick_ledger.jsonl` 仍是 15:00 自检日账本，
   两者不互相替代。
 
 ## 6. 用户工作习惯（用以判断响应方式）

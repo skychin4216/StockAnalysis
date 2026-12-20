@@ -10,7 +10,7 @@
 用法：
   python smalltools/tech/tech_signal_bt.py --start 2019-01-01 --step 10
   python smalltools/tech/tech_signal_bt.py --limit 100 --step 20      # 快速试跑
-输出：data/stats/_tech_signal_bt.json
+输出：data/stats/tech_signal_bt_legacy.json
 """
 
 from __future__ import annotations
@@ -33,11 +33,11 @@ from tech import tech_signal as TS
 from kline.kline_store import load_store
 
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "data", "stats", "_tech_signal_bt.json")
+OUT = os.path.join(ROOT, "data", "stats", "tech_signal_bt_legacy.json")
 FORWARDS = (5, 10, 20)
 
 
-def _stats(vals):
+def stats_archive(vals):
     if not vals:
         return None
     wins = [v for v in vals if v > 0]
@@ -137,7 +137,7 @@ def main():
             print("  进度 %d/%d  样本=%d  用时 %.0fs" % (ci + 1, len(codes), samples, time.time() - t0))
 
     def pack(d):
-        return {str(k): {str(N): _stats(v[N]) for N in FORWARDS} for k, v in sorted(d.items())}
+        return {str(k): {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in sorted(d.items())}
 
     result = {
         "meta": {
@@ -153,12 +153,12 @@ def main():
             "engine": "tech_signal.py (镜像 APK TechSignalEngine.kt：6 信号 x 20 分)",
             "cost_sec": round(time.time() - t0, 1),
         },
-        "baseline": {str(N): _stats(all_fwd[N]) for N in FORWARDS},
+        "baseline": {str(N): stats_archive(all_fwd[N]) for N in FORWARDS},
         "by_total": pack(by_total),
         "by_hit": pack(by_hit),
         "by_signal": pack(by_signal),
         "by_year": pack(by_year),
-        "full_vs_zero": {k: {str(N): _stats(v[N]) for N in FORWARDS} for k, v in pair.items()},
+        "full_vs_zero": {k: {str(N): stats_archive(v[N]) for N in FORWARDS} for k, v in pair.items()},
     }
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:

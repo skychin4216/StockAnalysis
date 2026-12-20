@@ -486,7 +486,7 @@ def run_backtest(start=None, end=None, periods=None, use_guard=True,
         progress_cb: 进度回调 progress_cb(text)
         pool_source: 股票池来源（2026-09-16 新增）
             "leaders" (默认)：旧 hot_sector_config 硬编码 ETF 重仓+机构池（~291 只主板龙头）
-            "cybc"   ：新 _cybc_pool.json 双创核心池（~433 只双创主板）
+            "cybc"   ：新 cybc_pool.json 双创核心池（~433 只双创主板）
             "union"  ：两者去重并集
     返回:
         {"start","end","use_guard","use_macro","guard_exits","guard_blocked",

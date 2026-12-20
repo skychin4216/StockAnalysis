@@ -4,7 +4,7 @@
 用户口径：exe 端新增 `qmt_live` 账户，对应 QMT 真实持仓（银泰证券），
 与 pc 精选(quant_auto) 同级别，**单向**：QMT → PC 视图，绝不被 APK 云端镜像覆盖。
 
-为什么独立文件而不是直接写 data/_holdings.json：
+为什么独立文件而不是直接写 data/holdings.json：
   `_holdings_mirror_apply.apply()` 每轮用 APK 镜像**全量重建** _holdings.json，
   任何写进去的 qmt_live 持仓下一轮就会被抹掉。故：
     1) QMT 持仓事实源 = data/_qmt_live_positions.json（本模块写，镜像不碰）；
@@ -39,7 +39,7 @@ ROOT = _ROOT
 
 PATH = os.path.join(ROOT, "data", "_qmt_live_positions.json")     # 独立事实源
 EXPORT = os.path.join(ROOT, "data", "qmt_bridge", "positions_export.json")
-HOLDINGS = os.path.join(ROOT, "data", "_holdings.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 ACCOUNTS = os.path.join(ROOT, "data", "holdings_accounts.json")
 ACCOUNT_ID = "qmt_live"
 ACCOUNT_LABEL = "QMT实盘·银泰证券"
@@ -151,10 +151,36 @@ def sync_from_export(log=None):
         c6 = "".join(ch for ch in secid if ch.isdigit())[-6:]
         if len(c6) != 6:
             continue
+        # 2026-12-07：QMT 极简版不同版本导出的键名不一致（新版 qty/avg，旧版
+        # volume/open_price/avg_price）。只认一种会把数量/成本读成 0，进而让
+        # _holdings.json 的 cost 全空（盈亏/止损/做T全部失效）。这里多键兼容；
+        # can_use 允许真 0（T+1 当日买入不可卖），缺键才回落到 qty。
+        _qty = p.get("qty")
+        if _qty in (None, ""):
+            _qty = p.get("volume")
+        if _qty in (None, ""):
+            _qty = p.get("m_nVolume")
+        _avg = p.get("avg")
+        if _avg in (None, "", 0, 0.0):
+            for _k in ("avg_price", "avg_cost", "open_price", "cost_price",
+                       "m_dOpenPrice", "m_dAvgPrice"):
+                _v = p.get(_k)
+                if _v not in (None, "", 0, 0.0):
+                    _avg = _v
+                    break
+        _cu = p.get("can_use")
+        if _cu is None:
+            _cu = p.get("canUse")
+        if _cu is None:
+            _cu = _qty
+        # 旧版导出实测 volume=None 但 can_use 有值 → 用 can_use 兜底持仓量，
+        # 否则会把「有仓」写成 qty=0，合并视图后持仓直接消失。
+        if _qty in (None, "", 0, 0.0) and _cu not in (None, ""):
+            _qty = _cu
         positions.append({
             "code": c6, "name": names.get(secid) or p.get("name") or c6,
-            "secid": secid, "qty": int(p.get("qty") or 0),
-            "can_use": int(p.get("can_use") or 0), "avg": float(p.get("avg") or 0.0),
+            "secid": secid, "qty": int(_qty or 0),
+            "can_use": int(_cu or 0), "avg": float(_avg or 0.0),
         })
     changed = _sig(positions) != _sig(load())
     if changed:
@@ -210,7 +236,7 @@ def fetch_from_qmt(log=None):
 
 
 def merge_into_view(log=None):
-    """把 qmt_live 事实源合并进 data/_holdings.json + holdings_accounts.json。
+    """把 qmt_live 事实源合并进 data/holdings.json + holdings_accounts.json。
 
     只替换 qmt_live 账户的持仓，其它账户（APK 镜像）原样保留。
     供 _holdings_mirror_apply.apply() 末尾调用，避免镜像重建抹掉 qmt_live。
@@ -236,10 +262,22 @@ def merge_into_view(log=None):
             if len(c6) < 6:
                 continue
             _ow = old_wave.get(c6) or {}
+            _avg = float(p.get("avg") or 0.0)
+            # 2026-12-07：可转债（110/111/113/118/123/127/128）是 T+0 可当日回转，
+            # A 股是 T+1；can_use 必须原样带上，否则下游做T/回转会误判可卖数量。
+            _is_cb = c6.startswith(("110", "111", "113", "118", "123", "127", "128"))
             _item = {
                 "code": c6, "name": p.get("name") or c6,
                 "secid": p.get("secid") or ("sh" + c6 if c6[0] in "69" else "sz" + c6),
-                "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0),
+                "qty": int(p.get("qty") or 0),
+                # 2026-12-07：下游两套字段都在读（position_diag/holdings_mgmt 读 cost，
+                # holdings_daily_mail/stop_order 读 avg），旧版只写 avg → cost 恒空。
+                "cost": (_avg or None), "avg": _avg, "avg_buy_price": _avg,
+                # 成本缺失必须显式标记：否则盈亏会被静默算成 0（假 0 比空更危险）
+                "cost_missing": (_avg <= 0),
+                "can_use": int(p.get("can_use") or 0),
+                "available_mode": "T+0" if _is_cb else "T+1",
+                "t0_ready": bool(_is_cb),
                 "path": "", "sector": "", "note": p.get("note") or "QMT实盘持仓",
                 "thresholds": [], "account": ACCOUNT_ID,
             }
@@ -249,8 +287,12 @@ def merge_into_view(log=None):
                     _item[_wk] = _ow[_wk]
             kept.append(_item)
         if kept != cur:
-            with open(HOLDINGS, "w", encoding="utf-8") as f:
+            # 2026-12-07：改原子写（tmp+replace）。旧版 open("w") 在守护崩溃/断电时
+            # 会把 _holdings.json 截断，下次读失败=持仓全丢。
+            _tmp = HOLDINGS + ".tmp"
+            with open(_tmp, "w", encoding="utf-8") as f:
                 json.dump(kept, f, ensure_ascii=False, indent=2)
+            os.replace(_tmp, HOLDINGS)
     except (OSError, ValueError) as e:
         if log:
             log("[qmt_live] 合并持仓视图失败: %s" % e)
@@ -289,7 +331,7 @@ def selftest():
     tmpd = tempfile.mkdtemp(prefix="qmt_live_test_")
     try:
         PATH = os.path.join(tmpd, "qmt_pos.json")
-        HOLDINGS = os.path.join(tmpd, "_holdings.json")
+        HOLDINGS = os.path.join(tmpd, "holdings.json")
         ACCOUNTS = os.path.join(tmpd, "_accounts.json")
         cases = [
             ("600000.SH", "sh600000"), ("000001.SZ", "sz000001"),

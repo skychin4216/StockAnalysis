@@ -10,7 +10,7 @@
   - 真单必须 总闸TRADE_LIVE=1 AND 子闸LIVE_RESONANCE=1（两总闸已合一，无LIVE_TRADING）；默认全关=模拟。
   - 有效性过滤：历史共振买入均收益≤0 的票不买（_resonance_trade.eval_effectiveness）。
   - 风控：复用 trade_gateway.place 的 risk_check + data/trade_guard.json 闸门。
-  - 状态去重：每日每票只买一次（data/_resonance_orders.jsonl）。
+  - 状态去重：每日每票只买一次（data/resonance_orders.jsonl）。
 
 用法：
   python smalltools/resonance/resonance_executor.py --dry              # 模拟（默认，不真下单）
@@ -50,7 +50,7 @@ from resonance.resonance_quality import load_snapshot as _load_snapshot  # noqa:
 from resonance.resonance_pool import pool_codes as _pool_codes           # noqa: E402  股池四页候选（龙头/行业/概念/备选）
 from tools.proc_lock import try_lock as _try_lock                    # noqa: E402  跨进程下单锁（2026-11-19）
 
-ORDER_LOG = os.path.join(ROOT, "data", "_resonance_orders.jsonl")
+ORDER_LOG = os.path.join(ROOT, "data", "resonance_orders.jsonl")
 HOLDINGS = os.path.join(ROOT, "data", "quant_holdings.json")
 
 
@@ -93,12 +93,13 @@ def available_capital():
 
 
 def is_main_board(code):
-    """主板判定（用户：目前只能买主板标的）。
-    主板 = sh600/601/603/605 + sz000/001/002/003；
-    排除 sh688/689 科创、sz300/301 创业、bj 北交。"""
-    c = str(code or "")
-    return c.startswith(("sh600", "sh601", "sh603", "sh605",
-                         "sz000", "sz001", "sz002", "sz003"))
+    """薄包装：口径单一事实源 = `util.stock_filter.is_main_board`（2026-12-13 统一）。
+
+    主板 = 排除 创业板(300/301)、科创板(688)、北交所(bj/43/83/87/92)；
+    入参兼容 sz300750 / sh688981 / 裸码 300750（旧白名单写法对裸码同样成立，这里只做归一）。
+    """
+    from util.stock_filter import is_main_board as _f
+    return _f(code)
 
 
 def mode_of(arg=None):
@@ -526,7 +527,7 @@ def candidates(store, max_items=5, min_strong=None):
 
 # ── 2026-11-23 P0修：统一持仓事实源 ──────────────────────────
 _HOLD_FILES = [
-    os.path.join(ROOT, "data", "_holdings.json"),          # QMT成交回写/实仓
+    os.path.join(ROOT, "data", "holdings.json"),          # QMT成交回写/实仓
     os.path.join(ROOT, "data", "quant_holdings.json"),    # auto_trader 旧文件
 ]
 
@@ -942,7 +943,7 @@ def _place_sells_unlocked(sells, mode, log, gw, gateway, real):
     if real and any(_action_map.values()):
         try:
             import time
-            _af = os.path.join(ROOT, "data", "_records", "_wave_sell_actions.json")
+            _af = os.path.join(ROOT, "data", "records", "_wave_sell_actions.json")
             os.makedirs(os.path.dirname(_af), exist_ok=True)
             _prev = {}
             if os.path.exists(_af):

@@ -127,11 +127,14 @@ object AutoPickDaemon {
         if (pushPollJob?.isActive == true) return
         val ctx = c.applicationContext
         pushPollJob = scope(ctx).launch(Dispatchers.IO) {
-            Log.i(TAG, "push_latest 后台轮询启动（15s，独立于远程面板）")
+            // 2026-12-09 用户反馈「COS 很费钱」：轮询 15s→60s。
+            // 配合 CloudSyncManager.downloadJsonTo 的 ETag HEAD 条件请求，
+            // 内容未变时不再产生 1.2MB 下行流量（此前 15s×1.2MB ≈ 288MB/小时）。
+            Log.i(TAG, "push_latest 后台轮询启动（60s + ETag 条件请求，独立于远程面板）")
             while (isActive) {
                 runCatching { PushBundleIngest.ingest(ctx) }
                     .onFailure { Log.w(TAG, "push_latest 后台轮询失败: ${it.message}") }
-                delay(15_000L)
+                delay(60_000L)
             }
         }
     }
