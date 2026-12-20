@@ -627,8 +627,8 @@ class QmtMonitorTab(QWidget):
         for c in (self.chip_src, self.chip_hb, self.chip_log):
             row.addWidget(c)
         # 2026-12-20：实盘解锁/总闸+子闸提示从「完整任务管理」移到 QMT 页
-        self.btn_live = self._btn("实盘闸 —", "ghost")
-        self.btn_live.setToolTip("查看 TRADE_LIVE 总闸与策略子闸状态")
+        self.btn_live = self._btn("总实盘闸 —", "ghost")
+        self.btn_live.setToolTip("全局 TRADE_LIVE 总闸与策略子闸状态（不是逐票开关；逐票开关在 持仓→逐票实盘）")
         self.btn_live.clicked.connect(self._show_live_gate)
         row.addWidget(self.btn_live)
         row.addStretch(1)
@@ -1291,10 +1291,10 @@ class QmtMonitorTab(QWidget):
             _st = self._live_gate_status()
             _live = bool(_st.get("TRADE_LIVE"))
             _n = sum(1 for v in (_st.get("effective") or {}).values() if v)
-            self.btn_live.setText("实盘闸 %s%s" % (
+            self.btn_live.setText("总实盘闸 %s%s" % (
                 "已解锁" if _live else "未解锁", (" · 生效%d" % _n) if _live else ""))
         except Exception:  # noqa: BLE001
-            self.btn_live.setText("实盘闸 —")
+            self.btn_live.setText("总实盘闸 —")
 
         patrol = d.get('_patrol') or []
         self._patrol_rows_cache = patrol

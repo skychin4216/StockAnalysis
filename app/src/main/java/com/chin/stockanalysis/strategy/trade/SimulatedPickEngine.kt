@@ -607,6 +607,9 @@ object SimulatedPickEngine {
                 val qty = cell(r, "数量").replace(",", "").toIntOrNull() ?: continue
                 if (qty <= 0) continue
                 val price = cell(r, "成本价").replace(",", "").toDoubleOrNull() ?: 0.0
+                // 2026-12-21：逐票实盘标记（PC holdings.json live → APK HoldMode，默认模拟）
+                val liveCell = cell(r, "实盘")
+                if (liveCell.isNotBlank()) HoldMode.setLive(ctx, code, liveCell == "1" || liveCell == "true")
                 dao.insert(
                     RealPositionEntity(
                         stockCode = code, stockName = name,

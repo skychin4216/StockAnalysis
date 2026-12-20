@@ -116,6 +116,15 @@ def apply(mirror=None, log=print):
     old_map = _cur_map(cur)
     ex = load_exclude()
     labels, deleted = _labels_of(mir)
+    # 2026-12-21：APK 逐票实盘/模拟（stock_live: {code6: bool}）同步到 PC holdings.json
+    stock_live = {}
+    try:
+        with open(mir, encoding="utf-8") as _f:
+            stock_live = json.load(_f).get("stock_live") or {}
+        if not isinstance(stock_live, dict):
+            stock_live = {}
+    except (OSError, ValueError):
+        stock_live = {}
 
     out, groups = [], {}
     for c6, name, qty, avg, acct in rows:
@@ -145,7 +154,8 @@ def apply(mirror=None, log=print):
             "thresholds": old.get("thresholds") or [],
             "account": acct,
         })
-        if old.get("live"):
+        # APK 上行 true 或 PC 原值 true 都保留；APK 旧包/默认 false 不会抹掉 PC 已授权实盘
+        if stock_live.get(c6) or old.get("live"):
             out[-1]["live"] = True
         g = groups.setdefault(acct, {"label": _label(acct, labels), "positions": []})
         g["positions"].append({"code": c6, "name": name or c6, "qty": qty, "avg": avg})

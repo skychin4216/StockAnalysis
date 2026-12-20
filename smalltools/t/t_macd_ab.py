@@ -253,12 +253,114 @@ def run(limit=0, json_out=None, start="", end=""):
                     "all": _stats(both, wboth),
                 }
         out["groups"][grp] = gd
+    out["trim"] = run_trim(limit=limit)
     if json_out:
         os.makedirs(os.path.dirname(json_out), exist_ok=True)
         with open(json_out, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=1)
     return out
 
+
+
+def run_trim(limit=0):
+    """补充口径（2026-12-21 修正）：MACD 红转绿后「卖多留少」是降仓不是当天反T。
+
+    测三件事（全部无未来函数，用 t-1 收盘 MACD）：
+      1) 红转绿后前向收益 fwd1/5/10（收盘→收盘）——验证「红转绿后是否下跌」；
+      2) 固定降仓：信号日开盘卖、5 日后收盘接回（trim5）的收益与 PF；
+      3) 状态机：红=满仓、绿=半仓（或 3 成），红转绿开盘减、绿转红开盘接回；
+         统计每次减仓腿的收益/PF + 策略累计/回撤 vs 买入持有。
+    """
+    files = sorted(glob.glob(os.path.join(SHARD_DIR, "*.pkl")))
+    if limit:
+        files = files[::max(1, len(files) // limit)][:limit]
+    out = {}
+    for target_green in (0.5, 0.3):
+        acc = {}
+        for f in files:
+            try:
+                d = pickle.load(open(f, "rb"))
+            except Exception:
+                continue
+            key = os.path.basename(f)[:-4]
+            name = d.get("name") or ""
+            grp = classify(key, name)
+            if not grp:
+                continue
+            snaps = clean_snaps(d.get("snaps") or [])
+            if len(snaps) < 60:
+                continue
+            closes = [s["close"] for s in snaps]
+            _, _, hist = macd_hist(closes)
+            g = acc.setdefault(grp, {"fwd": {}, "trim5": [], "legs": [], "strat": [], "hold": [], "mdd": [], "hmdd": []})
+            pos, eq, hold, legs = 1.0, 1.0, 1.0, []
+            peak = hpeak = 1.0
+            mdd = hmdd = 0.0
+            for i in range(40, len(snaps)):
+                s = snaps[i]
+                h = hist[i - 1]
+                # 前向收益（仅 red_to_green 记）
+                if hist[i - 2] > 0 >= h:
+                    for H in (1, 5, 10):
+                        if i + H < len(snaps):
+                            g["fwd"].setdefault(H, []).append((snaps[i + H]["close"] / s["close"] - 1) * 100)
+                    if i + 5 < len(snaps):
+                        g["trim5"].append((s["open"] - snaps[i + 5]["close"]) / s["open"] * 100 - COST)
+                tgt = 1.0 if h > 0 else target_green
+                if abs(tgt - pos) > 1e-9:
+                    px = s["open"]
+                    if tgt < pos:
+                        legs.append({"sell": px, "qty": pos - tgt})
+                    else:
+                        need = tgt - pos
+                        while need > 1e-9 and legs:
+                            lg = next((x for x in legs if "buy" not in x and x["qty"] > 1e-9), None)
+                            if not lg:
+                                break
+                            q = min(need, lg["qty"])
+                            g["legs"].append((lg["sell"] - px) / lg["sell"] * 100 - COST)
+                            lg["qty"] -= q
+                            if lg["qty"] <= 1e-9:
+                                lg["buy"] = px
+                            need -= q
+                    pos = tgt
+                if i > 40:
+                    r = s["close"] / snaps[i - 1]["close"] - 1.0
+                    eq *= (1.0 + pos * r)
+                    hold *= (1.0 + r)
+                    peak = max(peak, eq)
+                    mdd = min(mdd, eq / peak - 1.0)
+                    hpeak = max(hpeak, hold)
+                    hmdd = min(hmdd, hold / hpeak - 1.0)
+            last = snaps[-1]["close"]
+            for lg in legs:
+                if "buy" not in lg and lg["qty"] > 1e-9:
+                    g["legs"].append((lg["sell"] - last) / lg["sell"] * 100 - COST)
+            g["strat"].append((eq - 1.0) * 100)
+            g["hold"].append((hold - 1.0) * 100)
+            g["mdd"].append(mdd * 100)
+            g["hmdd"].append(hmdd * 100)
+        def _med(xs):
+            xs = sorted(xs)
+            return round(xs[len(xs) // 2], 2) if xs else 0.0
+        doc = {}
+        for grp, g in acc.items():
+            doc[grp] = {
+                "red_to_green_fwd": {str(H): {"n": len(v), "mean": round(sum(v) / len(v), 3)}
+                                     for H, v in g["fwd"].items()},
+                "trim5_open_to_close": _stats(g["trim5"]),
+                "trim5_all": None,
+                "state_machine": {
+                    "target_green": target_green,
+                    "legs": _stats(g["legs"]),
+                    "strat_median_cum": _med(g["strat"]),
+                    "hold_median_cum": _med(g["hold"]),
+                    "strat_median_mdd": _med(g["mdd"]),
+                    "hold_median_mdd": _med(g["hmdd"]),
+                },
+            }
+        out["target_green_%.1f" % target_green] = doc
+    return out
 
 def _print(out):
     for grp in ("etf", "stock"):

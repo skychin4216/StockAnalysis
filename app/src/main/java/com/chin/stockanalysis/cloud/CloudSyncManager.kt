@@ -5,6 +5,7 @@ import android.util.Log
 import com.chin.stockanalysis.config.DataConfig
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.trade.RealPositionEntity
+import com.chin.stockanalysis.strategy.trade.HoldMode
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -217,6 +218,7 @@ class CloudSyncManager(private val context: Context) {
         root.put("ai_selected_stock", queryAiSelectedStock())          // AI 精选 → 对比 PC 精华池
         root.put("real_positions", queryRealPositions())               // 实仓持仓（必备）
         root.put("holding_accounts", queryHoldingAccounts())  // 2026-11-06：账户清单+删除墓碑
+        root.put("stock_live", queryStockLive())             // 2026-12-21：逐票实盘/模拟标记（默认模拟）
         // 2026-11-18 审查修 P0：queryUserWatchlist() 早已定义但从未接入 ZIP →
         // PC cloud_download.TABLE_KEYS 有 user_watchlist 却永远收到空 → PC 自选页恒空。
         root.put("user_watchlist", queryUserWatchlist())               // 自选池 → PC 镜像
@@ -1484,6 +1486,15 @@ class CloudSyncManager(private val context: Context) {
             if (id !in ids) arr.put(org.json.JSONObject().put("id", id).put("label", "").put("deleted", true))
         }
         return arr
+    }
+
+    /** 2026-12-21：逐票实盘/模拟标记（HoldMode SharedPreferences → stock_live JSON）。 */
+    private fun queryStockLive(): JSONObject {
+        val obj = JSONObject()
+        try {
+            HoldMode.exportLive(context).forEach { (code, live) -> obj.put(code, live) }
+        } catch (_: Exception) { }
+        return obj
     }
 
     private suspend fun queryRealPositions(): JSONArray {
