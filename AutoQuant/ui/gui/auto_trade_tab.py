@@ -658,14 +658,12 @@ class AutoTradeTab(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # ① 顶部：模式 + 账户 + 控制
+        # ① 顶部：模式 + 账户 + 控制（2026-12-20：本页只跑模拟盘；实盘闸门在 QMT 页）
         head = QHBoxLayout()
-        self.mode_combo = QComboBox()
-        self.mode_combo.addItem("PAPER 模拟盘", "paper")
-        self.mode_combo.addItem("🔴 QMT 实盘", "qmt")
-        self.mode_combo.setFixedWidth(160)
-        self.mode_combo.currentIndexChanged.connect(self._switch_gateway)
-        head.addWidget(self.mode_combo)
+        self.mode_lbl = QLabel("模拟盘")
+        self.mode_lbl.setStyleSheet("font-weight:bold; color:#FFB74D;")
+        self.mode_lbl.setFixedWidth(100)
+        head.addWidget(self.mode_lbl)
 
         self.acct_lbl = QLabel("账户 —")
         self.acct_lbl.setStyleSheet("font-weight:bold;")
@@ -983,26 +981,6 @@ class AutoTradeTab(QWidget):
         self.run_chk.setChecked(False)
         self._refresh_jobs()
         self._log("🛑 全部急停：所有任务已暂停")
-
-    def _switch_gateway(self):
-        name = self.mode_combo.currentData()
-        if name == "qmt":
-            env_live = (os.environ.get("TRADE_LIVE") or "").strip() in ("1", "true", "yes")
-            # 2026-12-20：实盘解锁提示/闸门状态移到 QMT 页（QMT 页头「实盘闸」按钮）；
-            # 这里只做真实报单的二次确认；未解锁时 trade_gateway 仍 fail-closed 走 dry_run。
-            if env_live and QMessageBox.question(
-                    self, "确认实盘", "即将使用 QMT 真实报单，风险自负。继续？") != QMessageBox.Yes:
-                self.mode_combo.setCurrentIndex(0)
-                return
-        try:
-            self.engine = AJ.JobEngine(name, dry_run=(name != "qmt"))
-            self._log("已切换交易通道：%s%s" % (
-                name, "" if name != "qmt" or (os.environ.get("TRADE_LIVE") or "").strip() in ("1", "true", "yes")
-                else "（实盘未解锁 → dry_run）"))
-        except Exception as e:  # noqa: BLE001
-            QMessageBox.critical(self, "通道不可用", str(e))
-            self.mode_combo.setCurrentIndex(0)
-        self.refresh_all()
 
     def _tick(self, force=False):
         if not self.engine:
