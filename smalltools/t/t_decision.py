@@ -305,6 +305,19 @@ def decide(prev_close, open_, state="OSCILLATION", slot="", amplitude_ok=True,
                             out["confidence"] = round(conf * 0.9, 2)
         except Exception:
             pass
+    # ── 2026-12-21：个股 KDJ 极端超卖只做低吸加成（不设主闸）：T_BUY 置信度 +0.05 ──
+    if snaps is not None and out.get("action") == T_BUY:
+        try:
+            _kd = _kdj_last(snaps)
+            if _kd is not None:
+                _k, _d, _j = _kd
+                out["kdj"] = {"k": round(_k, 1), "d": round(_d, 1), "j": round(_j, 1)}
+                if _j <= 15.0 or _k <= 20.0:
+                    out["kdj_low_bonus"] = True
+                    out["confidence"] = round(min(1.0, float(out.get("confidence") or conf) + 0.05), 2)
+                    out["note"] += "；KDJ超卖加成(J=%.0f/K=%.0f +0.05)" % (_j, _k)
+        except Exception:
+            pass
     if r["action"] == T_BUY:
         out["buy_zone"] = round(open_ * (1 - lo_sh * 0.5 / 100), 3)
         out["sell_zone"] = round(open_ * (1 + up_sh * 0.5 / 100), 3)
@@ -328,6 +341,31 @@ def _shadow_est(g):
         if lo <= g < hi:
             return lsh, ush
     return 0.9, 1.0
+
+
+def _kdj_last(snaps, n=9):
+    """日线 KDJ(9,3,3) 末值 → (k,d,j)；数据不足返回 None。"""
+    rows = []
+    for s in snaps or []:
+        try:
+            c = float(s.get("close") or 0)
+            h = float(s.get("high") or 0)
+            l = float(s.get("low") or 0)
+        except (TypeError, ValueError):
+            continue
+        if c > 0 and h > 0 and l > 0:
+            rows.append((h, l, c))
+    if len(rows) < 10:
+        return None
+    k = d = 50.0
+    for i in range(len(rows)):
+        seg = rows[max(0, i - n + 1):i + 1]
+        hi = max(x[0] for x in seg)
+        lo = min(x[1] for x in seg)
+        rsv = 50.0 if hi <= lo else (rows[i][2] - lo) / (hi - lo) * 100.0
+        k = 2.0 / 3.0 * k + 1.0 / 3.0 * rsv
+        d = 2.0 / 3.0 * d + 1.0 / 3.0 * k
+    return k, d, 3.0 * k - 2.0 * d
 
 
 def _pos_overbought_note(pos):
