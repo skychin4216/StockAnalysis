@@ -626,6 +626,11 @@ class QmtMonitorTab(QWidget):
         self.chip_log = self._chip("日志 —")
         for c in (self.chip_src, self.chip_hb, self.chip_log):
             row.addWidget(c)
+        # 2026-12-20：实盘解锁/总闸+子闸提示从「完整任务管理」移到 QMT 页
+        self.btn_live = self._btn("实盘闸 —", "ghost")
+        self.btn_live.setToolTip("查看 TRADE_LIVE 总闸与策略子闸状态")
+        self.btn_live.clicked.connect(self._show_live_gate)
+        row.addWidget(self.btn_live)
         row.addStretch(1)
         self.btn_readme = self._btn("📖 使用说明", "ghost")
         self.btn_readme.clicked.connect(self._show_readme)
@@ -923,7 +928,7 @@ class QmtMonitorTab(QWidget):
         self._status_dlg.activateWindow()
 
     def _mk_table(self, headers):
-        """QMT 终端风格表：只读、整行选中、按内容自适应列宽。"""
+        """QMT 终端风格表：只读、整行选中、列分隔线可自由拖动。"""
         t = QTableWidget(0, len(headers))
         t.setHorizontalHeaderLabels(headers)
         t.verticalHeader().setVisible(False)
@@ -931,8 +936,12 @@ class QmtMonitorTab(QWidget):
         t.setSelectionBehavior(QTableWidget.SelectRows)
         t.setAlternatingRowColors(True)
         hh = t.horizontalHeader()
-        hh.setSectionResizeMode(QHeaderView.ResizeToContents)
-        hh.setSectionResizeMode(len(headers) - 1, QHeaderView.Stretch)
+        # 2026-12-20：全部列 Interactive（可用鼠标拖动列分隔线）；
+        # 首次填表时按内容给初值，之后保留用户拖出的列宽。
+        hh.setSectionResizeMode(QHeaderView.Interactive)
+        hh.setStretchLastSection(False)
+        hh.setMinimumSectionSize(45)
+        hh.setDefaultSectionSize(100)
         return t
 
     def _set_pos_filter(self, key):
@@ -986,6 +995,31 @@ class QmtMonitorTab(QWidget):
             rows = out
         self._fill_table(self.patrol_tbl, rows)
 
+    def _live_gate_status(self):
+        try:
+            from live import live_trade_switch as _lts
+            return _lts.status()
+        except Exception:  # noqa: BLE001
+            env_live = (os.environ.get("TRADE_LIVE") or "").strip() in ("1", "true", "yes")
+            return {"TRADE_LIVE": env_live, "sub": {}, "effective": {}, "note": ""}
+
+    def _show_live_gate(self):
+        st = self._live_gate_status()
+        live = bool(st.get("TRADE_LIVE"))
+        sub = st.get("sub") or {}
+        eff = st.get("effective") or {}
+        lines = [
+            "总闸 TRADE_LIVE: %s" % ("已开启" if live else "未开启"),
+            "策略子闸: %s" % ("、".join("%s=%s" % (k, "on" if v else "off")
+                                       for k, v in sub.items()) or "无"),
+            "实际生效: %s" % ("、".join("%s=%s" % (k, "live" if v else "dry")
+                                       for k, v in eff.items()) or "无"),
+        ]
+        if not live:
+            lines += ["", "开启方式：在系统终端设置 TRADE_LIVE=1 及对应策略子闸（双重确认）。",
+                      "未解锁时即使选择 QMT 通道，交易网关仍按 dry_run 执行。"]
+        QMessageBox.information(self, "实盘闸门", "\n".join(lines))
+
     def _fill_table(self, table, rows, color_of=None):
         table.setRowCount(0)
         for r in rows:
@@ -999,6 +1033,9 @@ class QmtMonitorTab(QWidget):
                     if c:
                         it.setForeground(QBrush(QColor(c)))
                 table.setItem(i, j, it)
+        if rows and not table.property("_col_width_init"):
+            table.resizeColumnsToContents()
+            table.setProperty("_col_width_init", True)
 
     def _on_auto(self, on):
         if on:
@@ -1250,6 +1287,14 @@ class QmtMonitorTab(QWidget):
         log_age = lg.get('age_min')
         self.chip_log.setStyleSheet(self._chip_style(
             log_age is not None and float(log_age) <= 10))
+        try:
+            _st = self._live_gate_status()
+            _live = bool(_st.get("TRADE_LIVE"))
+            _n = sum(1 for v in (_st.get("effective") or {}).values() if v)
+            self.btn_live.setText("实盘闸 %s%s" % (
+                "已解锁" if _live else "未解锁", (" · 生效%d" % _n) if _live else ""))
+        except Exception:  # noqa: BLE001
+            self.btn_live.setText("实盘闸 —")
 
         patrol = d.get('_patrol') or []
         self._patrol_rows_cache = patrol
