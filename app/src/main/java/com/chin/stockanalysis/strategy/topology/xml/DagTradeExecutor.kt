@@ -186,6 +186,49 @@ object DagTradeExecutor {
         val aiOnlySelected = mutableMapOf<String, Int>()
 
         try {
+            // 2026-12-20：中线改走 WBO（wbo_mid）后，WBO 链结果在 stageOutputs["wbo_picks"]
+            // （与短线 WboShort.Pick 同结构），DAG 无 n_orders；这里统一落库并计入选中。
+            val wboPicks = (result.stageOutputs["wbo_picks"] as? List<*>)
+                ?.filterIsInstance<com.chin.stockanalysis.strategy.techsignal.WboShort.Pick>()
+                ?: emptyList()
+            if (wboPicks.isNotEmpty()) {
+                ordersCount = maxOf(ordersCount, wboPicks.size)
+                selectedStocks.addAll(wboPicks.map { Triple(it.code, it.name, it.score) })
+                for (p in wboPicks) aiOnlySelected.merge(p.code, p.score, ::maxOf)
+                try {
+                    val db = StockDatabase.getInstance(context)
+                    val day = com.chin.stockanalysis.ui.TradingDayPickerView.recentTradingDay()
+                        .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                    val rawSrc = when (orderType) {
+                        "shortterm" -> "shortterm"
+                        "midterm" -> "midterm"
+                        "longterm" -> "long_term"
+                        else -> useCaseId
+                    }
+                    val src = if (autoPick) "auto_$rawSrc" else rawSrc
+                    if (!autoPick) {
+                        db.userWatchlistDao().insertAll(wboPicks.map { p ->
+                            com.chin.stockanalysis.stock.database.UserWatchlistEntity(
+                                stockCode = p.code, stockName = p.name, source = rawSrc,
+                                addedDate = day, buyPrice = p.price, scoreAtAdd = p.score,
+                                status = "WATCHING", notes = p.reason
+                            )
+                        })
+                    }
+                    db.aiSelectedStockDao().insertAll(wboPicks.map { p ->
+                        com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
+                            stockCode = p.code, stockName = p.name, source = src,
+                            selectedDate = day, score = p.score.coerceIn(0, 100),
+                            reason = p.reason, buyPrice = p.price,
+                            waveLevel = p.waveLevel, resonance = p.resonance,
+                            resonanceStrength = p.resonanceStrength
+                        )
+                    })
+                    Log.i(TAG, "[$useCaseId] WBO 候选落库: ${wboPicks.size} 只 (source=$src)")
+                } catch (e: Exception) {
+                    Log.w(TAG, "[$useCaseId] WBO 候选落库失败: ${e.message}")
+                }
+            }
             for ((_, pipelineResult) in result.pipelineResults) {
                 val nodeResults = pipelineResult.stageResults
 

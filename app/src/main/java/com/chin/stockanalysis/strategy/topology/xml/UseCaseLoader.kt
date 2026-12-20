@@ -169,8 +169,19 @@ object UseCaseLoader {
      *  原全局开关 prefs `strategy.phase_chain` 与选股页胶囊已删除，这里不再读 prefs。 */
     private val PHASE_ONLY_PERIODS = setOf("long")
 
-    /** 长线 id 换成 phase_long_{stake}；短线/中线/非周期 id 原样返回。 */
+    /** 2026-12-20 用户口径：中线改用 WBO 选股（wbo_mid = wbo_short_pipeline + 中线持有规则），
+     *  PC/exe 同步（usecase_period_map.PERIOD_USECASE["mid"]="wbo_mid"）。
+     *  旧中线三态 id 统一别名到 wbo_mid，避免 UI/调度仍跑旧三态。 */
+    private val WBO_MID_IDS = setOf(
+        "mid_term_period", "mid_term", "mid", "midterm"
+    )
+
+    /** 长线 id 换成 phase_long_{stake}；中线 id 换成 wbo_mid；其余原样返回。 */
     private suspend fun resolvePhaseId(useCaseId: String): String {
+        if (useCaseId in WBO_MID_IDS) {
+            if (useCaseId != "wbo_mid") Log.i(TAG, "中线→WBO: $useCaseId → wbo_mid")
+            return "wbo_mid"
+        }
         val period = PHASE_PERIOD_OF[useCaseId] ?: return useCaseId
         if (period !in PHASE_ONLY_PERIODS) return useCaseId
         val stake = resolveStake()

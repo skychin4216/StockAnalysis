@@ -163,8 +163,29 @@ def hm_holding_check(ctx, node, inputs):
     msgs = []
     state = ctx.hm_state
     force = ctx.hm_force
+    # 2026-12-20 用户口径：大盘下跌/震荡转弱 → 中线/长线/ETF 直接卖出清仓（只保留短线）
+    _risk, _risk_why = False, ""
+    try:
+        from market import risk_regime as _RR
+        from kline.kline_store import load_store_for as _lsf
+        _ist = _lsf(["sh000001", "sh000688", "sz399006", "sz399001"], bars=120)
+        _risk, _risk_why, _ = _RR.risk_off(_ist, ctx.asof)
+    except Exception:  # noqa: BLE001
+        pass
     for h in ctx.holdings or []:
         c = h.get("code") or ""
+        if _risk:
+            try:
+                from market import risk_regime as _RR2
+                if _RR2.holding_risk_clear(h, _risk):
+                    h["_risk_clear"] = True
+                    key = "riskclear:%s:%s" % (c, ctx.asof or datetime.date.today().isoformat())
+                    if force or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
+                        msgs.append("⚠️ 大盘风险清仓：%s(%s) %s（%s）→ 中线/长线/ETF 直接卖出清仓，只保留短线"
+                                    % (h.get("name") or c, c, _risk_why, h.get("_period") or ""))
+                        _mark_pushed(state["holdings"], key)
+            except Exception:  # noqa: BLE001
+                pass
         q = ctx.hm_quotes.get(c) or {}
         p = ctx.hm_perf.get(c) or {}
         m = ctx.hm_macd.get(c)
@@ -198,8 +219,8 @@ def hm_trim_check(ctx, node, inputs):
     state = ctx.hm_state
     force = ctx.hm_force
     for h in ctx.holdings or []:
-        # 2026-12-20：mode 分流 —— 做T模式才跑「亏本持仓减仓闸」；解套(不砍亏损)/波段(走自身趋势退出)跳过
-        if h.get("_mode", "tt") != "tt":
+        # 2026-12-20：mode 分流 —— 解套(不砍亏损)跳过浮亏减仓闸；做T/波段允许减仓
+        if h.get("_mode", "tt") == "un":
             continue
         c = h.get("code") or ""
         q = ctx.hm_quotes.get(c) or {}
@@ -236,9 +257,6 @@ def hm_add_signal(ctx, node, inputs):
     mkt = ctx.market or {}
     direction = ctx.direction or mkt.get("direction", "UNKNOWN")
     for h in ctx.holdings or []:
-        # 2026-12-20：波段模式只做趋势持有/见顶退出，不出加仓信号
-        if h.get("_mode", "tt") == "swing":
-            continue
         c = h.get("code") or ""
         q = ctx.hm_quotes.get(c) or {}
         cur = q.get("price") or q.get("cur") or 0.0

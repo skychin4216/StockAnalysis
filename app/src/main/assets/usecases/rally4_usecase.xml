@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 大涨前四特征通用选股 usecase（2026-12-20）：可单独运行，也可作为其它选股链的通用买入过滤层。 -->
+<usecase id="rally4" name="大涨前四特征" category="选股类">
+  <description>涨停+连阳+放量+向上跳空缺口 四特征扫描（可作通用 Pipeline 接入 usecase）</description>
+  <steps>
+    <pipeline ref="usecases/rally4_pipeline.xml" name="大涨前四特征" />
+  </steps>
+  <config>
+    <param name="orderType" value="Rally4" />
+    <param name="holdingPeriod" value="short" />
+  </config>
+</usecase>

@@ -174,9 +174,7 @@ def _mode_items():
 
 def _norm_mode(item):
     m = str((item or {}).get("mode") or "").strip().lower()
-    if m in ("tt", "un", "swing"):
-        return m
-    return "un" if (item or {}).get("no_cut") else "tt"
+    return m if m in ("tt", "un", "swing") else "tt"
 
 
 def _mode_label(v):

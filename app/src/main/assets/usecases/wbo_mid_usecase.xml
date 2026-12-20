@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  中线 WBO 选股 UseCase（2026-12-20 用户口径，A/B 胜出后切换）
+
+  背景：同窗口 2015-01-01~2026-12-18 step=3（48 锚点，生产卖出规则+次日开盘）：
+    中线三态 mid          n=35 胜65.7% 均+6.87% PF2.63
+    WBO 波浪A + 中线持有规则 n=122 胜73.0% 均+8.84% PF4.02 累计+1078% 回撤-56.9%
+  结论：中线选股改用 WBO 波浪主战场（复用同一份 wbo_short_pipeline.xml），
+  持有/卖出仍走中线规则（orderType=MidTermQuant, holdingPeriod=mid）。
+  短线继续 wbo_short；长线继续四相 phase_long_{stake}；基金继续 etf_five_condition。
+-->
+<usecase id="wbo_mid" name="WBO主战场·中线" category="选股类">
+  <description>WBO 波浪低位买点（复用 wbo_short_pipeline）→ 中线持有/卖出规则</description>
+  <steps>
+    <pipeline ref="usecases/wbo_short_pipeline.xml" name="WBO中线主战场" />
+  </steps>
+  <config>
+    <param name="orderType" value="MidTermQuant" />
+    <param name="maxHoldings" value="6" />
+    <param name="holdingPeriod" value="mid" />
+  </config>
+</usecase>

@@ -152,11 +152,9 @@ def _load_holdings():
 
 
 def _mode_of_holding(h):
-    """持仓 dict → tt/un/swing（与 t_range.mode_of_holding 同口径）。"""
+    """持仓 dict → tt/un/swing（与 t_range.mode_of_holding 同口径，缺省 tt）。"""
     m = str((h or {}).get("mode") or "").strip().lower()
-    if m in ("tt", "un", "swing"):
-        return m
-    return "un" if (h or {}).get("no_cut") else "tt"
+    return m if m in ("tt", "un", "swing") else "tt"
 
 
 def _snaps_of(code, n=120):
@@ -286,8 +284,8 @@ def signal_sel_output(ctx, node, inputs):
 # ───────────────────────── 节点：做T(分时+5/15分) ─────────────────────────
 def signal_tt_compute(ctx, node, inputs):
     holdings = ctx.stage_outputs.get("signal_holdings", [])
-    # 2026-12-20：做T信号只跑 mode=tt（默认）；解套/波段走各自管线
-    holdings = [h for h in holdings if h.get("mode", "tt") == "tt"]
+    # 2026-12-20：做T信号跑 mode=tt/swing（波段默认也支持做T）；解套走 signal_unwind
+    holdings = [h for h in holdings if h.get("mode", "tt") != "un"]
     rows = []
     for h in holdings:
         snaps = _snaps_of(h["code"], 60)

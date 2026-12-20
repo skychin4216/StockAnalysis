@@ -625,9 +625,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
 
     def _hm(h):
         m = str(h.get("mode") or "").strip().lower()
-        if m in ("tt", "un", "swing"):
-            return m
-        return "un" if h.get("no_cut") else "tt"
+        return m if m in ("tt", "un", "swing") else "tt"
 
     by_acc = {}
     for h in holdings:

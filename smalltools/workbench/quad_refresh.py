@@ -117,6 +117,14 @@ def main():
           % (len(a_cache), asof, state, fp), flush=True)
 
     seed = {"n_market_direction": {"direction": dir_of(state), "state": state}}
+    # 2026-12-20 用户口径：大盘下跌/震荡转弱 → 中线/长线/ETF 清仓不选股，只保留短线
+    try:
+        from market import risk_regime as _RR
+        _risk_off, _risk_why, _risk_detail = _RR.risk_off(cache, asof)
+    except Exception:  # noqa: BLE001
+        _risk_off, _risk_why, _risk_detail = False, "", {}
+    if _risk_off:
+        print("[风险闸] %s → 中线/长线/基金 清仓跳过，只保留短线选股" % _risk_why, flush=True)
     if args.common:
         print("[1/5] 公共研判 common …", flush=True)
         t0 = time.time()
@@ -137,6 +145,10 @@ def main():
            "types": {}}
     for i, (name, period) in enumerate(PERIODS, 1):
         if types and name not in types:
+            continue
+        if _risk_off and period in ("mid", "long", "fund"):
+            print("[%d/4] %s ⛔ 风险闸：%s → 清仓不选股（只保留短线）" % (i, name, _risk_why), flush=True)
+            out["types"][name] = []
             continue
         uc_actual = resolve_usecase(period, stake_of(state))
         print("[%d/4] %s（%s）执行中 …" % (i, name, uc_actual), flush=True)

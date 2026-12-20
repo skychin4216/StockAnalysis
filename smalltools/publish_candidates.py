@@ -6755,7 +6755,7 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
         except Exception:  # noqa: BLE001
             def _mode_of(h):
                 m = str((h or {}).get("mode") or "").strip().lower()
-                return m if m in ("tt", "un", "swing") else ("un" if (h or {}).get("no_cut") else "tt")
+                return m if m in ("tt", "un", "swing") else "tt"
         for h in hold:
             # 2026-12-20：逐票操作方式分流 —— 解套段只跑 mode=un（默认做T/波段不推解套）
             if _mode_of(h) != "un":
