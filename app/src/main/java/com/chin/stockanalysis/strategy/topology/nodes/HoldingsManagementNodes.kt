@@ -43,7 +43,9 @@ data class HmHolding(
     val iopv: Double = 0.0,
     val premiumPct: Double = 0.0,
     // 2026-12-20：逐票操作方式（tt=做T / un=解套 / swing=波段）
-    val mode: String = "tt"
+    val mode: String = "tt",
+    // 2026-12-21：逐票实盘/模拟（PC holdings.json live 字段镜像）
+    val live: Boolean = false
 )
 
 private fun mapPeriod(p: String?): String = when (p) {
@@ -102,7 +104,8 @@ private suspend fun loadHoldings(ctx: PipelineContext): List<HmHolding> {
                 pe = e.pe,
                 pb = e.pb,
                 isEtf = com.chin.stockanalysis.util.BoardUtils.isEtf(e.stockCode),
-                mode = com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, e.stockCode)
+                mode = com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, e.stockCode),
+                live = com.chin.stockanalysis.strategy.trade.HoldMode.isLive(ctx.androidContext, e.stockCode)
             )
         }
     } catch (e: Exception) {

@@ -1028,8 +1028,9 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                 if (it.startsWith("SIMJSON::")) "模拟" else it.take(8)
             }
             val contract = (r.pos?.periodType ?: "").ifBlank { "—" }
+            val _liveMark = if (com.chin.stockanalysis.strategy.trade.HoldMode.isLive(ctx, r.code)) "·实盘" else ""
             val vals = listOf(
-                r.name + (if (note == "模拟") "·模拟" else ""), r.code.takeLast(6),
+                r.name + (if (note == "模拟") "·模拟" else "") + _liveMark, r.code.takeLast(6),
                 if (cost > 0) "%.2f".format(cost) else "—",                  // 主力成本 = 动态口径（dynamicMainCost，按行情阶段切换）
                 sbValue,                                                    // ETF抄底价（slo 支撑带下沿 + 日期；✅=当前处低点区可抄底）
                 guojia, inst,

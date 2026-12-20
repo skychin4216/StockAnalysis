@@ -37,4 +37,17 @@ object HoldMode {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             .edit().putString("mode_${bare(code)}", normalize(mode)).apply()
     }
+
+    // 2026-12-21：逐票实盘/模拟（复用现有 live 开关语义；默认模拟 false）。
+    // PC 端对应 data/holdings.json 的 live 字段；APK 端本地持久化同键 live_<6位码>。
+    private const val LIVE_PREF = "stock_live_mode"
+
+    fun isLive(ctx: Context, code: String): Boolean =
+        ctx.getSharedPreferences(LIVE_PREF, Context.MODE_PRIVATE)
+            .getBoolean("live_${bare(code)}", false)
+
+    fun setLive(ctx: Context, code: String, live: Boolean) {
+        ctx.getSharedPreferences(LIVE_PREF, Context.MODE_PRIVATE)
+            .edit().putBoolean("live_${bare(code)}", live).apply()
+    }
 }

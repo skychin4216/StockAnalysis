@@ -3908,6 +3908,13 @@ abstract class QuantFragmentBase : Fragment() {
         }
         addLabel("操作方式:")
         container.addView(holdModeSpinner)
+        val liveCheck = android.widget.CheckBox(ctx).apply {
+            text = "实盘操作（不是模拟）"
+            isChecked = HoldMode.isLive(ctx, position.stockCode)
+            textSize = 12f
+            setTextColor(android.graphics.Color.parseColor("#C62828"))
+        }
+        container.addView(liveCheck)
         val coreCheck = android.widget.CheckBox(ctx).apply {
             text = "★ 核心仓（预期好，单票上限放宽至 50%）"
             isChecked = position.isCore
@@ -3934,6 +3941,7 @@ abstract class QuantFragmentBase : Fragment() {
                     return@setPositiveButton
                 }
                 HoldMode.setMode(ctx, code, holdModeValues[holdModeSpinner.selectedItemPosition])
+                HoldMode.setLive(ctx, code, liveCheck.isChecked)
 
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {
