@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-19 22:59:36",
-  "asof": "2026-12-18",
+  "generated_at": "2026-12-20 14:36:56",
+  "asof": "2026-12-20",
   "live": false,
   "caliber": "T+0 当日回转：止盈+2%/止损-3%（WBO_CB.py 同参数）；建仓价=信号tick价；分钟K从信号时刻后算先到止盈还是止损；无分钟K记待定。有效胜率=止盈/(止盈+止损)；盈亏比=平均有利/平均不利。",
-  "sample_n": 3,
+  "sample_n": 0,
   "minute_codes": 0,
   "t0_summary": {
     "n": 0,
@@ -11,75 +11,7 @@
     "mean": null,
     "pl": null
   },
-  "by_code": {
-    "111012.SH": {
-      "name": "福新转债",
-      "n": 1,
-      "t0": {
-        "n": 1,
-        "win": null,
-        "mean": 0,
-        "pl": null
-      }
-    },
-    "113707.SH": {
-      "name": "科博转债",
-      "n": 1,
-      "t0": {
-        "n": 1,
-        "win": null,
-        "mean": 0,
-        "pl": null
-      }
-    },
-    "123273.SZ": {
-      "name": "三江转债",
-      "n": 1,
-      "t0": {
-        "n": 1,
-        "win": null,
-        "mean": 0,
-        "pl": null
-      }
-    }
-  },
+  "by_code": {},
   "daily_status": "pending: CB 无日线分片，D+1/D+5 待 QMT 日线同步后自动生效",
-  "detail": [
-    {
-      "id": "CB|2026-12-18|111012.SH|1797598662",
-      "code": "111012.SH",
-      "name": "福新转债",
-      "asof": "2026-12-18",
-      "side": "buy",
-      "entry": 720.788,
-      "qty": 40,
-      "live": false,
-      "t0": null,
-      "d_forward": null
-    },
-    {
-      "id": "CB|2026-12-18|113707.SH|1797598662",
-      "code": "113707.SH",
-      "name": "科博转债",
-      "asof": "2026-12-18",
-      "side": "buy",
-      "entry": 141.576,
-      "qty": 210,
-      "live": false,
-      "t0": null,
-      "d_forward": null
-    },
-    {
-      "id": "CB|2026-12-18|123273.SZ|1797598662",
-      "code": "123273.SZ",
-      "name": "三江转债",
-      "asof": "2026-12-18",
-      "side": "buy",
-      "entry": 308.688,
-      "qty": 90,
-      "live": false,
-      "t0": null,
-      "d_forward": null
-    }
-  ]
+  "detail": []
 }

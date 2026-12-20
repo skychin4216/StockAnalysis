@@ -30,11 +30,16 @@ import os
 
 # ── 内置命令表（StockAnalysis 自带工具）────────────────────────────────
 BUILTIN_COMMANDS = [
-    # APK：编译 / 安装 / 设备
+    # APK：编译 / 只安装 / 编译安装 / 设备
     {"group": "APK", "name": "编译 APK",
      "desc": "gradlew :app:assembleDebug（cwd=仓库根）",
      "argv": ["cmd.exe", "/c", "gradlew.bat", ":app:assembleDebug", "--no-daemon"],
      "cwd": "{repo}", "shell": True},
+    # 2026-12-20：CodeBuddy 已编译好 APK 时，直接点这条安装，不再耗时重编译
+    {"group": "APK", "name": "安装 APK",
+     "desc": "只装已编译的 app-debug.apk（不重新编译）",
+     "argv": ["{python}", "{smalltools}/build_install_apk.py", "--install-only"],
+     "cwd": "{repo}", "danger": True},
     # 2026-12-17：编译+安装一条龙（原来单独的「安装 APK 到手机」只装不编译）
     {"group": "APK", "name": "编译安装 APK",
      "desc": "assembleDebug + adb install -r 一条龙",

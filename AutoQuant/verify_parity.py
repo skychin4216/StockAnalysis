@@ -181,8 +181,13 @@ def part2_rank_parity():
     cache = load_cache()
     model = json.load(open(MODEL, encoding="utf-8"))
     params = json.load(open(PARAMS, encoding="utf-8-sig"))
-    weights = params["rank_factors"]["长线"]
+    # 2026-12-20：backtest_params.json 的 rank_factors 已清空（长线排序参数迁走），
+    # Part1 模型一致性仍有效；Part2 无权重时明确跳过，不再 KeyError 让接口冒烟失败。
+    weights = ((params.get("rank_factors") or {}).get("长线") or {})
     feats = model["feats"]
+    if not weights:
+        print("\nPart 2 跳过：app/src/main/assets/backtest_params.json 的 rank_factors.长线 为空（无权重可比对）")
+        return
 
     # 长线候选集 = allowedForHolding 方向过滤（ACCUMULATION/UPTREND/BREAKOUT），
     # 与 app「先判方向再定周期」一致；取最近 3 个交易日（空窗期 8 月可能无蓄势/突破）。

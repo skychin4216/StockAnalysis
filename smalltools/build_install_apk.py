@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-"""编译 + 安装 APK 到手机（2026-12-17）。
+"""编译 + 安装 APK 到手机（2026-12-17；2026-12-20 新增 --install-only）。
 
-命令表「编译安装 APK」一条命令完成两件事：
-  1) gradlew :app:assembleDebug（仓库根，Windows 走 gradlew.bat）
-  2) adb install -r app/build/outputs/apk/debug/app-debug.apk
+命令表两条命令共用本脚本：
+  · 「编译安装 APK」：gradlew :app:assembleDebug → adb install -r
+  · 「安装 APK」：--install-only，只装已编译的 app-debug.apk（CodeBuddy 已编译好时用）
 任一步失败即中止并给出明确退出码，输出实时打印（供 exe 命令表日志区展示）。
 """
 from __future__ import print_function
+import argparse
 import os
 import subprocess
 import sys
@@ -28,20 +29,34 @@ def _run(argv, cwd):
 
 
 def main():
-    # 1) 编译
-    rc = _run([GRADLEW, ":app:assembleDebug", "--no-daemon"], ROOT)
-    if rc != 0:
-        print("❌ 编译失败（exit=%s），跳过安装" % rc, flush=True)
-        return rc
-    if not os.path.isfile(APK):
-        print("❌ 编译声称成功但找不到 APK: %s" % APK, flush=True)
+    ap = argparse.ArgumentParser(description="编译 / 安装 APK 到手机")
+    ap.add_argument("--install-only", action="store_true",
+                    help="只安装已编译的 app-debug.apk，不重新编译")
+    args = ap.parse_args()
+
+    if not args.install_only:
+        # 1) 编译
+        rc = _run([GRADLEW, ":app:assembleDebug", "--no-daemon"], ROOT)
+        if rc != 0:
+            if rc == 5:
+                print("❌ 子进程被环境拦截（rc=5 / Windows ERROR_ACCESS_DENIED）："
+                      "常见于 exe 从 IDE/沙箱启动，或杀软瞬时拦截。"
+                      "请从桌面/系统终端重新启动 exe，或直接在系统终端跑本脚本。", flush=True)
+            print("❌ 编译失败（exit=%s），跳过安装" % rc, flush=True)
+            return rc
+        if not os.path.isfile(APK):
+            print("❌ 编译声称成功但找不到 APK: %s" % APK, flush=True)
+            return 2
+    elif not os.path.isfile(APK):
+        print("❌ 找不到已编译 APK: %s（先点「编译 APK」）" % APK, flush=True)
         return 2
+
     # 2) 安装
     rc = _run(["adb", "install", "-r", APK], ROOT)
     if rc != 0:
         print("❌ 安装失败（exit=%s）" % rc, flush=True)
         return rc
-    print("✅ 编译安装完成: %s" % APK, flush=True)
+    print("✅ %s完成: %s" % ("安装" if args.install_only else "编译安装", APK), flush=True)
     return 0
 
 
