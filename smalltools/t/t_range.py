@@ -735,6 +735,18 @@ def holding_tratio(code):
     return 0.0
 
 
+def mode_of_holding(h):
+    """持仓 dict → 操作方式：tt=做T（默认）/ un=解套 / swing=波段。
+
+    单一事实源 data/holdings.json 的 `mode` 字段；兼容旧 `no_cut=true` → un（解套）。
+    2026-12-20：后台管线（做T/解套/持仓管理/信号）统一用本函数分流。
+    """
+    m = str((h or {}).get("mode") or "").strip().lower()
+    if m in ("tt", "un", "swing"):
+        return m
+    return "un" if (h or {}).get("no_cut") else "tt"
+
+
 def holding_mode(code):
     """逐票操作方式（2026-12-19 用户口径）：tt=做T（默认）/ un=解套（滚动T+小加→回本清仓）
     / swing=波段（趋势持有·见顶分批清）。
@@ -751,10 +763,7 @@ def holding_mode(code):
             rows = _json.load(f) or []
         for h in rows:
             if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
-                m = str(h.get("mode") or "").strip().lower()
-                if m in ("tt", "un", "swing"):
-                    return m
-                return "un" if h.get("no_cut") else "tt"
+                return mode_of_holding(h)
     except Exception:  # noqa: BLE001
         pass
     return "tt"

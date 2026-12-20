@@ -41,7 +41,9 @@ data class HmHolding(
     val pb: Double,
     val isEtf: Boolean = false,
     val iopv: Double = 0.0,
-    val premiumPct: Double = 0.0
+    val premiumPct: Double = 0.0,
+    // 2026-12-20：逐票操作方式（tt=做T / un=解套 / swing=波段）
+    val mode: String = "tt"
 )
 
 private fun mapPeriod(p: String?): String = when (p) {
@@ -99,7 +101,8 @@ private suspend fun loadHoldings(ctx: PipelineContext): List<HmHolding> {
                 currentPrice = e.currentPrice,
                 pe = e.pe,
                 pb = e.pb,
-                isEtf = com.chin.stockanalysis.util.BoardUtils.isEtf(e.stockCode)
+                isEtf = com.chin.stockanalysis.util.BoardUtils.isEtf(e.stockCode),
+                mode = com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, e.stockCode)
             )
         }
     } catch (e: Exception) {
@@ -216,6 +219,8 @@ class HmTrimCheckNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
+            // 2026-12-20：mode 分流 —— 浮亏减仓闸只跑做T模式；解套不砍亏损、波段走趋势退出
+            if (h.mode != "tt") continue
             if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice < h.avg * 0.97) {
                 val loss = (h.currentPrice / h.avg - 1) * 100
                 msgs.add("🔻 减仓候选：%s(%s) 现价%.2f 较成本%.2f 浮亏%.1f%%（破位/无重大利好可减仓控风险）"
@@ -236,6 +241,8 @@ class HmUnwindCheckNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
+            // 2026-12-20：解套管线只跑 mode=un
+            if (h.mode != "un") continue
             if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice < h.avg * 0.9) {
                 val loss = (h.currentPrice / h.avg - 1) * 100
                 msgs.add("🪢 解套：%s(%s) 深套%.1f%%（等放量承接再动；被套后有无新资金放量承接是死扛vs锁仓分水岭）"
@@ -256,6 +263,8 @@ class HmAddSignalNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
+            // 2026-12-20：波段模式只做趋势持有/见顶退出，不出加仓信号
+            if (h.mode == "swing") continue
             // 2026-11-12：旧判据只看「现价贴近成本 + 非短线」，与 HmHoldingCheckNode 的
             // 破净/亏损/高估值判据完全不交叉 → 同一只票在一条通知里既「⚠️ 亏损/破净」
             // 又「💡 加仓候选」，方向自相矛盾。基本面风险票一律不出加仓建议。

@@ -365,6 +365,7 @@ object NodeRegistry {
                 bullHi = config["bullHi"]?.toDoubleOrNull() ?: 0.72,
                 bullRsiHi = config["bullRsiHi"]?.toDoubleOrNull() ?: 60.0,
                 excludeBroadBaseBuy = config["excludeBroadBaseBuy"]?.toBooleanStrictOrNull() ?: false,
+                wboLowBuy = config["wboLowBuy"]?.toBooleanStrictOrNull() ?: true,
                 broadCodes = config["broadCodes"] ?: "",
                 strategyText = config["strategyText"] ?: ""
             )

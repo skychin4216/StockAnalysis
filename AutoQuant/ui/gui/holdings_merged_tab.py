@@ -377,19 +377,30 @@ class AccountOverviewTab(QWidget):
     def _mode_items():
         return _mode_items()
 
-    def _persist_mode(self, code, val):
-        """写 data/holdings.json 的逐票操作方式（原子写，供下拉/快捷按钮共用）。"""
+    def _persist_mode(self, code, val, account=None):
+        """写 data/holdings.json 的逐票操作方式（原子写，供下拉/快捷按钮共用）。
+
+        2026-12-20：同一代码可能出现在多个账户（main/qmt_live）→ 传 account 时优先按
+        代码+账户精确匹配，避免只改到第一只。
+        """
         import json
         p = tp.HOLDINGS
         data = tp.load_holdings()
+        c6 = str(code or "")[-6:]
+        acc = str(account or "").strip()
         hit = False
+        targets = []
         for h in data:
-            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
-                h["mode"] = _norm_mode({"mode": val})
-                for _k in ("t_ratio", "no_cut", "add_cap_pct"):
-                    h.pop(_k, None)
-                hit = True
-                break
+            if str(h.get("code") or "")[-6:] == c6:
+                targets.append(h)
+        if acc:
+            targets = [h for h in targets if str(h.get("account") or "main") == acc]
+        if targets:
+            h = targets[0]
+            h["mode"] = _norm_mode({"mode": val})
+            for _k in ("t_ratio", "no_cut", "add_cap_pct"):
+                h.pop(_k, None)
+            hit = True
         if not hit:
             return False
         tmp = p + ".tmp"
@@ -398,9 +409,9 @@ class AccountOverviewTab(QWidget):
         os.replace(tmp, p)
         return True
 
-    def _on_mode_combo(self, code, combo):
+    def _on_mode_combo(self, code, combo, account=None):
         val = combo.currentData()
-        if self._persist_mode(code, val):
+        if self._persist_mode(code, val, account=account):
             # 延迟刷新，避免在 combo 信号栈里销毁当前控件
             QTimer.singleShot(0, self.refresh)
         else:
@@ -542,8 +553,9 @@ class AccountOverviewTab(QWidget):
         combo.setCurrentIndex(max(0, combo.findData(_m)))
         combo.blockSignals(False)
         combo.setEnabled(not locked)
+        _acc = r.get("account")
         combo.currentIndexChanged.connect(
-            lambda _idx, _c=code, _cb=combo: self._on_mode_combo(_c, _cb))
+            lambda _idx, _c=code, _cb=combo, _a=_acc: self._on_mode_combo(_c, _cb, account=_a))
         self.table.setCellWidget(row, 9, combo)
         self._row_owner.append(gi)
         self.table.setRowHidden(row, False)

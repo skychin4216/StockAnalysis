@@ -5,6 +5,7 @@ import android.util.Log
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.analysis.TechTags
 import com.chin.stockanalysis.strategy.trade.MarketComposite
+import com.chin.stockanalysis.strategy.techsignal.ElliotWave
 import com.chin.stockanalysis.strategy.topology.core.BaseNode
 import com.chin.stockanalysis.strategy.topology.core.NodeType
 import com.chin.stockanalysis.strategy.topology.core.PipelineContext
@@ -743,6 +744,7 @@ class EtfPureScreenNode(
     private val bullHi: Double = 0.72,
     private val bullRsiHi: Double = 60.0,
     private val excludeBroadBaseBuy: Boolean = false,
+    private val wboLowBuy: Boolean = true,
     private val broadCodes: String = "510300,159915,510050,510500,510180,510880,159919,510330,510900,159901,159905,159949",
     private val strategyText: String = ""
 ) : BaseNode<Any, JSONObject>("etf_pure_screen", "纯ETF本体筛选", NodeType.FACTOR_COMPUTE) {
@@ -804,6 +806,16 @@ class EtfPureScreenNode(
                     val condAmt = amtYi >= minAmountYi
                     var baseBuy = condRas && condMacd && condObv && condRsi && condPos && condAmt
                     if (bearPause) baseBuy = false
+                    // 2026-12-20：WBO 低位买点补充（距250日高回撤≥30% 且非熊市；镜像 PC _etf_pure_screen_node）
+                    var wboLowBuyHit = false
+                    if (wboLowBuy && !bearPause && dd <= 0.70 &&
+                        com.chin.stockanalysis.util.BoardUtils.isEtf(code)) {
+                        wboLowBuyHit = runCatching {
+                            val ws = ElliotWave.signals(highs, lows, closes)
+                            (closes.size - 1) in ws
+                        }.getOrDefault(false)
+                        if (wboLowBuyHit) baseBuy = true
+                    }
                     val isBroad = EtfScreenMath.code6(code) in broadSet
                     if (isBroad && excludeBroadBaseBuy) baseBuy = false
                     val tBuy = rsi6 <= rsiLo && macdBar < prevBar
@@ -812,7 +824,8 @@ class EtfPureScreenNode(
                         when { dd <= lo + 0.08 -> 2.0; dd <= lo + 0.16 -> 1.5; else -> 1.0 }
                     } else 0.0
                     val score = (if (g2r) 2.0 else 0.0) + (if (dif.last() > dea.last()) 2.0 else 0.0) +
-                        (if (obvT == "OBV上行") 1.5 else 0.0) + (if (condRsi) 1.0 else 0.0) + posScore
+                        (if (obvT == "OBV上行") 1.5 else 0.0) + (if (condRsi) 1.0 else 0.0) + posScore +
+                        (if (wboLowBuyHit) 2.0 else 0.0)
                     rows.add(JSONObject()
                         .put("code", code).put("name", cache.optJSONObject(code)?.optString("name") ?: code)
                         .put("date", snaps.optJSONObject(snaps.length() - 1)?.optString("date") ?: "")
@@ -822,7 +835,8 @@ class EtfPureScreenNode(
                         .put("rasGreen2Red", g2r)
                         .put("rasSlope", if (slopes.isNotEmpty()) EtfScreenMath.round(slopes.last(), 6) else JSONObject.NULL)
                         .put("amountYi", EtfScreenMath.round(amtYi, 2)).put("minAmountYi", minAmountYi)
-                        .put("broad", isBroad).put("baseBuy", baseBuy).put("tBuy", tBuy).put("tSell", tSell)
+                        .put("broad", isBroad).put("baseBuy", baseBuy).put("wboLowBuy", wboLowBuyHit)
+                        .put("tBuy", tBuy).put("tSell", tSell)
                         .put("score", EtfScreenMath.round(score, 2))
                         .put("gates", JSONObject().put("ras", condRas).put("macd", condMacd)
                             .put("obv", condObv).put("rsi", condRsi).put("pos", condPos).put("amount", condAmt))

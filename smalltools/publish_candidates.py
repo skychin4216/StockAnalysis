@@ -6750,7 +6750,16 @@ def _t_unwind_round(log, dry=False, tag="选股轮随推", with_t=True):
             HA = None
         _hp = os.path.join(os.path.dirname(HERE), "data", "holdings.json")
         hold = _j.load(open(_hp, encoding="utf-8")) if os.path.exists(_hp) else []
+        try:
+            from t.t_range import mode_of_holding as _mode_of
+        except Exception:  # noqa: BLE001
+            def _mode_of(h):
+                m = str((h or {}).get("mode") or "").strip().lower()
+                return m if m in ("tt", "un", "swing") else ("un" if (h or {}).get("no_cut") else "tt")
         for h in hold:
+            # 2026-12-20：逐票操作方式分流 —— 解套段只跑 mode=un（默认做T/波段不推解套）
+            if _mode_of(h) != "un":
+                continue
             # 2026-11-11：今天刚买的票不进「做T/解套」段的解套行
             # 2026-12-16：① pnl 取价键修正 —— holdings.json **没有** last_price/price 字段
             #    （只有 avg/avg_buy_price/cost + K 线分片里的 close），原来恒为 None
