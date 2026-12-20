@@ -40,8 +40,8 @@ object AiSelectionQualityGate {
     // 2026-11-12 B4：按**周期语义**归一，兼容混合链
     // （short_term_period + mid_term_period + phase_long_{stake} 是 11-04 后的生产口径）
     private fun periodOf(id: String): String? = when {
-        id.startsWith("phase_short_") || id == "short_term_period" -> "short"
-        id.startsWith("phase_mid_") || id == "mid_term_period" -> "mid"
+        id.startsWith("phase_short_") || id == "short_term_period" || id == "wbo_short" -> "short"
+        id.startsWith("phase_mid_") || id == "mid_term_period" || id == "wbo_mid" -> "mid"
         id.startsWith("phase_long_") || id == "long_term_period" -> "long"
         else -> null
     }

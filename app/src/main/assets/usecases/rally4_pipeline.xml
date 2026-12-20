@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  大涨前四特征通用 Pipeline（2026-12-20）
+  四特征：a 近60日涨停 / b 近10日2连阳 / c 近20日量≥2×20日均量 / d 近20日向上跳空缺口
+  节点 module=rally4_scan（PC usecase_pipeline.py / APK NodeRegistry 同口径）。
+-->
+<DagPipeline id="rally4_dag" name="大涨前四特征Pipeline" description="涨停/连阳/放量/向上跳空缺口四特征扫描">
+  <NodeList>
+    <Node id="n_rally4" name="大涨前四特征扫描" module="rally4_scan" />
+  </NodeList>
+  <Links />
+</DagPipeline>

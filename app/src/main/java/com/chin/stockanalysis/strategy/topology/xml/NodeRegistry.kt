@@ -370,6 +370,10 @@ object NodeRegistry {
                 strategyText = config["strategyText"] ?: ""
             )
         }
+        // 大涨前四特征通用 Pipeline 节点（2026-12-20）
+        register("rally4_scan") { _, _ ->
+            com.chin.stockanalysis.strategy.topology.nodes.Rally4ScanNode()
+        }
         register("inst_tips") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.InstitutionalTipsNode() }
         register("ma_convergence") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.MaConvergenceNode() }
         register("market_ma_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.MarketMaConvergenceCheckNode() }

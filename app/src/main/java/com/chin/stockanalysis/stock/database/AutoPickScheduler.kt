@@ -271,10 +271,17 @@ object AutoPickScheduler {
             }
 
             // 5) 三周期顺序执行（saveAsAiOnly + autoPick：不写自选，AI 精选用 auto_ 源标记）
-            //    2026-11-26 用户定稿：短线→WBO主战场(波谷+BB/OBV谷拐上)，中线→三态，长线→四相
+            //    2026-12-20 用户口径：短线→WBO主战场，中线→WBO中线(wbo_mid)，长线→四相
             val stake = resolveStake(db)
-            Log.i(TAG, "短线→WBO主战场；中线→三态；长线→四相 stake=$stake（$startedAt）")
+            // 2026-12-20 用户口径：大盘下跌/震荡转弱 → 中线/长线/ETF 清仓不选股，只保留短线
+            val risk = com.chin.stockanalysis.strategy.techsignal.RiskRegime.evaluate(db)
+            if (risk.riskOff) Log.i(TAG, "⛔ 风险闸：${risk.reason} → 中线/长线清仓跳过，只保留短线选股")
+            Log.i(TAG, "短线→WBO主战场；中线→WBO中线(wbo_mid)；长线→四相 stake=$stake（$startedAt）")
             for (plan in periodPlans(stake)) {
+                if (risk.riskOff && plan.shortKey != "shortterm") {
+                    Log.i(TAG, "[${plan.label}] ⛔ 风险闸：${risk.reason} → 清仓不选股")
+                    continue
+                }
                 try {
                     if (plan.shortKey == "shortterm") {
                         // WBO 短线：2026-12-08 起与 PC 同入口 —— 跑 usecase `wbo_short`

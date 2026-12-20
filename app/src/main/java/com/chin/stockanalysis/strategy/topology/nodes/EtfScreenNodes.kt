@@ -818,8 +818,16 @@ class EtfPureScreenNode(
                     }
                     val isBroad = EtfScreenMath.code6(code) in broadSet
                     if (isBroad && excludeBroadBaseBuy) baseBuy = false
-                    val tBuy = rsi6 <= rsiLo && macdBar < prevBar
-                    val tSell = rsi6 >= rsiSell && macdBar > prevBar
+                    // 2026-12-20 用户口径：ETF 做T仅大盘震荡/向上；下跌趋势（BEARISH）禁 tBuy，直接清仓信号
+                    val tBuy: Boolean
+                    val tSell: Boolean
+                    if (mkt == "BEARISH") {
+                        tBuy = false; tSell = true
+                    } else {
+                        tBuy = rsi6 <= rsiLo && macdBar < prevBar
+                        tSell = rsi6 >= rsiSell && macdBar > prevBar
+                    }
+                    val etfClear = mkt == "BEARISH" || tSell
                     val posScore = if (condPos) {
                         when { dd <= lo + 0.08 -> 2.0; dd <= lo + 0.16 -> 1.5; else -> 1.0 }
                     } else 0.0
@@ -836,7 +844,7 @@ class EtfPureScreenNode(
                         .put("rasSlope", if (slopes.isNotEmpty()) EtfScreenMath.round(slopes.last(), 6) else JSONObject.NULL)
                         .put("amountYi", EtfScreenMath.round(amtYi, 2)).put("minAmountYi", minAmountYi)
                         .put("broad", isBroad).put("baseBuy", baseBuy).put("wboLowBuy", wboLowBuyHit)
-                        .put("tBuy", tBuy).put("tSell", tSell)
+                        .put("tBuy", tBuy).put("tSell", tSell).put("clear", etfClear).put("etfRegime", mkt)
                         .put("score", EtfScreenMath.round(score, 2))
                         .put("gates", JSONObject().put("ras", condRas).put("macd", condMacd)
                             .put("obv", condObv).put("rsi", condRsi).put("pos", condPos).put("amount", condAmt))

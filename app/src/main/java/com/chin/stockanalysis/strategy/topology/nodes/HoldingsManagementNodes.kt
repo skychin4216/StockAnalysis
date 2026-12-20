@@ -178,7 +178,17 @@ class HmHoldingCheckNode : PipelineNode<Any?, Any?> {
                 if (hit) prefs.edit().putString("index_pe_date", today).apply()
             }
         } catch (_: Exception) { }
+        // 2026-12-20 用户口径：大盘下跌/震荡转弱 → 中线/长线/ETF 直接卖出清仓（只保留短线）
+        val risk = runCatching {
+            com.chin.stockanalysis.strategy.techsignal.RiskRegime.evaluate(
+                StockDatabase.getInstance(context.androidContext))
+        }.getOrNull()
         for (h in hs) {
+            if (risk != null && risk.riskOff &&
+                com.chin.stockanalysis.strategy.techsignal.RiskRegime.holdingRiskClear(h.period, h.isEtf)) {
+                msgs.add("⚠️ 大盘风险清仓：%s(%s) %s（%s）→ 中线/长线/ETF 直接卖出清仓，只保留短线"
+                    .format(h.name, h.code, risk.reason, h.period))
+            }
             // 2026-12-19 修「APK 盘段守护总是提醒 588170 亏损但实际盈利」：
             // ETF/LOF/基金没有个股 PE/PB 口径（字段为 0 → 被旧逻辑判成 PE<=0 亏损），跳过基本面告警；
             // 改用 IOPV 溢价/折价专属告警（±2% 阈值）；盈亏判断交给 trim/unwind 闸（实时价 vs 成本）。
@@ -219,8 +229,8 @@ class HmTrimCheckNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
-            // 2026-12-20：mode 分流 —— 浮亏减仓闸只跑做T模式；解套不砍亏损、波段走趋势退出
-            if (h.mode != "tt") continue
+            // 2026-12-20：mode 分流 —— 解套不砍亏损；做T/波段允许减仓
+            if (h.mode == "un") continue
             if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice < h.avg * 0.97) {
                 val loss = (h.currentPrice / h.avg - 1) * 100
                 msgs.add("🔻 减仓候选：%s(%s) 现价%.2f 较成本%.2f 浮亏%.1f%%（破位/无重大利好可减仓控风险）"
@@ -263,8 +273,6 @@ class HmAddSignalNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
-            // 2026-12-20：波段模式只做趋势持有/见顶退出，不出加仓信号
-            if (h.mode == "swing") continue
             // 2026-11-12：旧判据只看「现价贴近成本 + 非短线」，与 HmHoldingCheckNode 的
             // 破净/亏损/高估值判据完全不交叉 → 同一只票在一条通知里既「⚠️ 亏损/破净」
             // 又「💡 加仓候选」，方向自相矛盾。基本面风险票一律不出加仓建议。

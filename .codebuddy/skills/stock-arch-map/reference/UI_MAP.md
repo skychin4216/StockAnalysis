@@ -10,7 +10,7 @@
 | AppBackgroundRunner.kt | 1048 | com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run("tt_gap", today) |
 | AutoPickScheduler.kt | 265 | val common = UseCaseLoader.run("common", tradeDate) |
 | DagTradeExecutor.kt | 165 | val result = UseCaseLoader.run( |
-| DagTradeExecutor.kt | 896 | val result = UseCaseLoader.run( |
+| DagTradeExecutor.kt | 939 | val result = UseCaseLoader.run( |
 | DeepPipelineTail.kt | 98 | val common = UseCaseLoader.run("common", tradeDate, onNodeProgress = { _, node -> |
 | DeepPipelineTail.kt | 114 | val r = UseCaseLoader.run( |
 | DipPageFragment.kt | 508 | private suspend fun markSources( |

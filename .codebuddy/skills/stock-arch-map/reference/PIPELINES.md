@@ -28,6 +28,7 @@
 | phase_short_bearish_usecase.xml | 5 | phase_a_prior_pipeline.xml, phase_b_screen_pipeline.xml, phase_c_score_pipeline.xml, phase_d_veto_pipeline.xml, phase_e_exec_pipeline.xml |
 | phase_short_bullish_usecase.xml | 5 | phase_a_prior_pipeline.xml, phase_b_screen_pipeline.xml, phase_c_score_pipeline.xml, phase_d_veto_pipeline.xml, phase_e_exec_pipeline.xml |
 | phase_short_oscillation_usecase.xml | 5 | phase_a_prior_pipeline.xml, phase_b_screen_pipeline.xml, phase_c_score_pipeline.xml, phase_d_veto_pipeline.xml, phase_e_exec_pipeline.xml |
+| rally4_usecase.xml | 1 | rally4_pipeline.xml |
 | real_holding_usecase.xml | 3 | real_holding_pipeline.xml, real_holding_report_pipeline.xml, real_holding_ttrade_pipeline.xml |
 | short_term_period_usecase.xml | 3 | short_term_bullish_pipeline.xml, short_term_oscillation_pipeline.xml, short_term_bearish_pipeline.xml |
 | short_term_usecase.xml | 5 | market_rotation_pipeline.xml, stock_picking_common_pipeline.xml, short_term_bullish_pipeline.xml, short_term_oscillation_pipeline.xml, short_term_bearish_pipeline.xml |
@@ -36,6 +37,7 @@
 | stock_deep_analysis_usecase.xml | 2 | market_rotation_pipeline.xml, stock_deep_analysis_pipeline.xml |
 | swing_bottom_usecase.xml | 1 | swing_bottom_pipeline.xml |
 | t_trade_usecase.xml | 1 | t_trade_pipeline.xml |
+| wbo_mid_usecase.xml | 1 | wbo_short_pipeline.xml |
 | wbo_short_usecase.xml | 1 | wbo_short_pipeline.xml |
 
 ## pipeline（DAG 本体）
@@ -62,6 +64,7 @@
 | phase_d_veto_long_pipeline.xml | 1 | 0 | phase_long_bearish_usecase.xml, phase_long_bullish_usecase.xml, phase_long_oscillation_usecase.xml |
 | phase_d_veto_pipeline.xml | 1 | 0 | phase_mid_bearish_usecase.xml, phase_mid_bullish_usecase.xml, phase_mid_oscillation_usecase.xml, phase_select_usecase.xml, phase_short_bearish_usecase.xml, phase_short_bullish_usecase.xml, phase_short_oscillation_usecase.xml |
 | phase_e_exec_pipeline.xml | 4 | 3 | phase_long_bearish_usecase.xml, phase_long_bullish_usecase.xml, phase_long_oscillation_usecase.xml, phase_mid_bearish_usecase.xml, phase_mid_bullish_usecase.xml, phase_mid_oscillation_usecase.xml, phase_select_usecase.xml, phase_short_bearish_usecase.xml, phase_short_bullish_usecase.xml, phase_short_oscillation_usecase.xml |
+| rally4_pipeline.xml | 1 | 0 | rally4_usecase.xml |
 | real_holding_pipeline.xml | 10 | 12 | real_holding_usecase.xml |
 | short_term_bearish_pipeline.xml | 4 | 3 | short_term_period_usecase.xml, short_term_usecase.xml |
 | short_term_bullish_pipeline.xml | 4 | 3 | short_term_period_usecase.xml, short_term_usecase.xml |
@@ -72,4 +75,4 @@
 | stock_picking_common_pipeline.xml | 15 | 10 | common_usecase.xml, mid_term_usecase.xml, short_term_usecase.xml |
 | swing_bottom_pipeline.xml | 3 | 2 | swing_bottom_usecase.xml |
 | t_trade_pipeline.xml | 13 | 16 | holdings_management_usecase.xml, t_trade_usecase.xml |
-| wbo_short_pipeline.xml | 3 | 2 | wbo_short_usecase.xml |
+| wbo_short_pipeline.xml | 3 | 2 | wbo_mid_usecase.xml, wbo_short_usecase.xml |
