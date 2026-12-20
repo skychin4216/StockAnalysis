@@ -497,20 +497,32 @@ def qmt_holdings_section():
         return empty
     if not pos:
         return empty
+    # 逐票实盘标记来自 holdings.json 的 live 字段（默认 false=模拟）
+    live_map = {}
+    try:
+        _hs = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
+        for h in _hs:
+            if isinstance(h, dict):
+                live_map[str(h.get("code") or "")[-6:]] = bool(h.get("live"))
+    except (OSError, ValueError):
+        pass
     rows = []
     for p in pos:
         if not isinstance(p, dict):
             continue
+        c6 = str(p.get("code") or "")[-6:]
         rows.append([
-            str(p.get("code") or "")[-6:], str(p.get("name") or ""),
+            c6, str(p.get("name") or ""),
             int(p.get("qty") or 0), round(float(p.get("avg") or 0.0), 3),
             str(p.get("secid") or ""), "qmt_live",
+            "1" if live_map.get(c6) else "0",
         ])
     return {
         "title": "🔴 QMT实盘持仓（银泰证券）",
-        "header": ["代码", "名称", "数量", "成本价", "secid", "账户"],
+        "header": ["代码", "名称", "数量", "成本价", "secid", "账户", "实盘"],
         "rows": rows,
-        "note": "PC 独立事实源 data/_qmt_live_positions.json；APK 只读展示（account=qmt_live）",
+        "note": "PC 独立事实源 data/_qmt_live_positions.json；APK 只读展示（account=qmt_live）；"
+                "实盘列=holdings.json live（默认 0=模拟）",
     }
 
 

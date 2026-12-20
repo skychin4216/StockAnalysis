@@ -389,8 +389,9 @@ class TradeWorkbenchTab(QWidget):
                 table.setRowHeight(i, 28)
                 continue
             action = r["action"]
+            _live_tag = " ·实盘" if r.get("live") else ""
             vals = [
-                "%s(%s)" % (r["name"], r["code"]),
+                "%s(%s)%s" % (r["name"], r["code"], _live_tag),
                 action,
                 str(r["qty"]),
                 "%.2f" % r["cost"],
