@@ -6477,6 +6477,18 @@ def _etf_sma(vals, n):
     return out
 
 
+def _etf_kdj(closes, highs, lows, n=9):
+    """KDJ(9,3,3) 末值 → (K, D, J)。"""
+    k = d = 50.0
+    for i in range(len(closes)):
+        lo = min(lows[max(0, i - n + 1):i + 1])
+        hi = max(highs[max(0, i - n + 1):i + 1])
+        rsv = 50.0 if hi <= lo else (closes[i] - lo) / (hi - lo) * 100.0
+        k = 2.0 / 3.0 * k + 1.0 / 3.0 * rsv
+        d = 2.0 / 3.0 * d + 1.0 / 3.0 * k
+    return k, d, 3.0 * k - 2.0 * d
+
+
 def _etf_rsi(vals, n=6):
     out = [50.0]
     gains, losses = [], []
@@ -9757,15 +9769,30 @@ def _etf_pure_screen_node(ctx, node, inputs):
         is_broad = _etf_code6(code) in broad_set
         if is_broad and excl_broad:
             base_buy = False                            # 宽基：只做 T，不作低位底仓
+        # 2026-12-21：KDJ(9,3,3) 叠加 ETF 做T（回测：ETF 红区超买J>=80 反T PF 1.68、
+        # 绿区超卖J<=20/KD死叉更优、绿区KD金叉不追；个股无显著增益）。
+        kdj_k, kdj_d, kdj_j = _etf_kdj(closes, highs, lows)
+        _kd_gold = kdj_k > kdj_d
+        _macd_state = ("red_to_green" if (prev_bar > 0 >= macd_bar) else
+                       ("green_to_red" if (prev_bar <= 0 < macd_bar) else
+                        ("red" if macd_bar > 0 else "green")))
+        ma20 = (sum(closes[-20:]) / 20.0) if len(closes) >= 20 else c
         # 2026-12-20 用户口径：ETF 做T只在大盘震荡/向上（OSCILLATION/BULLISH）；
         # 大盘下跌趋势（BEARISH）→ 禁止低吸 t_buy，直接给清仓信号 tSell/clear。
         if mkt == "BEARISH":
             t_buy = False
             t_sell = True
         else:
-            t_buy = bool(rsi6 <= rsi_lo and macd_bar < prev_bar)
-            t_sell = bool(rsi6 >= rsi_sell and macd_bar > prev_bar)
-        _etf_clear = bool(mkt == "BEARISH" or t_sell)
+            # KDJ 确认：低吸要求超卖(J<=20)或 KD 金叉；高抛在红区要求超买/金叉、绿区要求超卖/死叉
+            _kdj_buy_ok = (kdj_j <= 20.0 or _kd_gold)
+            _kdj_sell_ok = ((kdj_j >= 80.0 or _kd_gold) if macd_bar > 0
+                            else (kdj_j <= 20.0 or not _kd_gold))
+            t_buy = bool(rsi6 <= rsi_lo and macd_bar < prev_bar and _kdj_buy_ok)
+            t_sell = bool(rsi6 >= rsi_sell and macd_bar > prev_bar and _kdj_sell_ok)
+            if _macd_state == "red_to_green":
+                t_sell = True          # 红转绿：卖多留少（降仓信号）
+        # 2026-12-21：暴跌/弱势清仓（绿柱且跌破 MA20）或大盘 BEARISH
+        _etf_clear = bool(mkt == "BEARISH" or (macd_bar <= 0 and c < ma20))
         pos_score = (2.0 if dd <= dd_lo + 0.08 else
                      (1.5 if dd <= dd_lo + 0.16 else 1.0)) if cond_pos else 0.0
         score = ((2.0 if g2r else 0.0) + (2.0 if dif[-1] > dea[-1] else 0.0)
@@ -9780,6 +9807,11 @@ def _etf_pure_screen_node(ctx, node, inputs):
             "amountYi": round(amt_yi, 2), "minAmountYi": min_amt, "broad": is_broad,
             "baseBuy": base_buy, "wboLowBuy": wbo_low_buy, "tBuy": t_buy, "tSell": t_sell,
             "clear": _etf_clear, "etfRegime": mkt, "score": round(score, 2),
+            "macdState": _macd_state, "kdjK": round(kdj_k, 1), "kdjD": round(kdj_d, 1),
+            "kdjJ": round(kdj_j, 1),
+            "positionHint": ("清仓（绿柱跌破MA20）" if (macd_bar <= 0 and c < ma20) else
+                             ("卖多留少（红转绿降仓）" if _macd_state == "red_to_green" else
+                              ("转红加仓" if _macd_state == "green_to_red" else ""))),
             "gates": {"ras": cond_ras, "macd": cond_macd, "obv": cond_obv,
                       "rsi": cond_rsi, "pos": cond_pos, "amount": cond_amt},
             "kline": _etf_kline_desc(closes, len(closes) - 1),

@@ -818,16 +818,41 @@ class EtfPureScreenNode(
                     }
                     val isBroad = EtfScreenMath.code6(code) in broadSet
                     if (isBroad && excludeBroadBaseBuy) baseBuy = false
+                    // 2026-12-21：KDJ(9,3,3) 叠加 ETF 做T（镜像 PC _etf_pure_screen_node）
+                    var kdjK = 50.0; var kdjD = 50.0
+                    for (ii in 0 until closes.size) {
+                        val lo9 = lows.subList(maxOf(0, ii - 8), ii + 1).min()
+                        val hi9 = highs.subList(maxOf(0, ii - 8), ii + 1).max()
+                        val rsv = if (hi9 <= lo9) 50.0 else (closes[ii] - lo9) / (hi9 - lo9) * 100.0
+                        kdjK = 2.0 / 3.0 * kdjK + 1.0 / 3.0 * rsv
+                        kdjD = 2.0 / 3.0 * kdjD + 1.0 / 3.0 * kdjK
+                    }
+                    val kdjJ = 3.0 * kdjK - 2.0 * kdjD
+                    val kdGold = kdjK > kdjD
+                    val macdState = when {
+                        prevBar > 0 && macdBar <= 0 -> "red_to_green"
+                        prevBar <= 0 && macdBar > 0 -> "green_to_red"
+                        macdBar > 0 -> "red"
+                        else -> "green"
+                    }
+                    val ma20 = if (closes.size >= 20) closes.takeLast(20).average() else c
                     // 2026-12-20 用户口径：ETF 做T仅大盘震荡/向上；下跌趋势（BEARISH）禁 tBuy，直接清仓信号
-                    val tBuy: Boolean
-                    val tSell: Boolean
+                    var tBuy: Boolean
+                    var tSell: Boolean
                     if (mkt == "BEARISH") {
                         tBuy = false; tSell = true
                     } else {
-                        tBuy = rsi6 <= rsiLo && macdBar < prevBar
-                        tSell = rsi6 >= rsiSell && macdBar > prevBar
+                        val kdjBuyOk = kdjJ <= 20.0 || kdGold
+                        val kdjSellOk = if (macdBar > 0) (kdjJ >= 80.0 || kdGold)
+                                        else (kdjJ <= 20.0 || !kdGold)
+                        tBuy = rsi6 <= rsiLo && macdBar < prevBar && kdjBuyOk
+                        tSell = rsi6 >= rsiSell && macdBar > prevBar && kdjSellOk
+                        if (macdState == "red_to_green") tSell = true
                     }
-                    val etfClear = mkt == "BEARISH" || tSell
+                    val etfClear = mkt == "BEARISH" || (macdBar <= 0 && c < ma20)
+                    val positionHint = if (macdBar <= 0 && c < ma20) "清仓（绿柱跌破MA20）"
+                        else if (macdState == "red_to_green") "卖多留少（红转绿降仓）"
+                        else if (macdState == "green_to_red") "转红加仓" else ""
                     val posScore = if (condPos) {
                         when { dd <= lo + 0.08 -> 2.0; dd <= lo + 0.16 -> 1.5; else -> 1.0 }
                     } else 0.0
@@ -846,6 +871,11 @@ class EtfPureScreenNode(
                         .put("broad", isBroad).put("baseBuy", baseBuy).put("wboLowBuy", wboLowBuyHit)
                         .put("tBuy", tBuy).put("tSell", tSell).put("clear", etfClear).put("etfRegime", mkt)
                         .put("score", EtfScreenMath.round(score, 2))
+                        .put("macdState", macdState)
+                        .put("kdjK", EtfScreenMath.round(kdjK, 1))
+                        .put("kdjD", EtfScreenMath.round(kdjD, 1))
+                        .put("kdjJ", EtfScreenMath.round(kdjJ, 1))
+                        .put("positionHint", positionHint)
                         .put("gates", JSONObject().put("ras", condRas).put("macd", condMacd)
                             .put("obv", condObv).put("rsi", condRsi).put("pos", condPos).put("amount", condAmt))
                         .put("kline", TechTags.klineDesc(closes, closes.size - 1))
