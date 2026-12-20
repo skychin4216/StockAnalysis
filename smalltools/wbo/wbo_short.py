@@ -679,6 +679,25 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     if _leaders:
         _rest = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') != 'LEADER_L3']
         c = _leaders + _rest
+    # 2026-12-20：大涨前四特征（涨停/连阳/放量/向上缺口）—— 加分优先，RALLY4_MODE=on 可硬筛
+    try:
+        from screen import rally4 as _R4
+        if _R4.mode() != 'off':
+            _smap = {}
+            for _it in c:
+                _cd = _it.get('code') or ''
+                _sn = [s for s in ((store.get(_cd) or {}).get('snaps') or [])
+                       if s.get('close') and (asof is None or s.get('date', '') <= asof)]
+                if _sn:
+                    _smap[_cd] = _sn
+            c = _R4.gate_items(c, _smap)
+            c.sort(key=lambda x: (-x['score'], x['code']))
+            _leaders = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') == 'LEADER_L3']
+            if _leaders:
+                _rest = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') != 'LEADER_L3']
+                c = _leaders + _rest
+    except Exception:
+        pass
     return four_index_gate(c[:max_items], store, asof)
 
 

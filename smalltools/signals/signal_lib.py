@@ -145,8 +145,18 @@ def _load_holdings():
             "price": float(h.get("currentPrice") or h.get("price") or 0),
             "period": h.get("periodType") or h.get("period") or "",
             "sector": h.get("sector") or "",
+            # 2026-12-20：逐票操作方式，供做T/解套信号管线分流
+            "mode": _mode_of_holding(h),
         })
     return out
+
+
+def _mode_of_holding(h):
+    """持仓 dict → tt/un/swing（与 t_range.mode_of_holding 同口径）。"""
+    m = str((h or {}).get("mode") or "").strip().lower()
+    if m in ("tt", "un", "swing"):
+        return m
+    return "un" if (h or {}).get("no_cut") else "tt"
 
 
 def _snaps_of(code, n=120):
@@ -276,6 +286,8 @@ def signal_sel_output(ctx, node, inputs):
 # ───────────────────────── 节点：做T(分时+5/15分) ─────────────────────────
 def signal_tt_compute(ctx, node, inputs):
     holdings = ctx.stage_outputs.get("signal_holdings", [])
+    # 2026-12-20：做T信号只跑 mode=tt（默认）；解套/波段走各自管线
+    holdings = [h for h in holdings if h.get("mode", "tt") == "tt"]
     rows = []
     for h in holdings:
         snaps = _snaps_of(h["code"], 60)
@@ -331,6 +343,8 @@ def signal_tt_output(ctx, node, inputs):
 # ───────────────────────── 节点：解套(日线+周线+成本筹码) ─────────────────────────
 def signal_un_compute(ctx, node, inputs):
     holdings = ctx.stage_outputs.get("signal_holdings", [])
+    # 2026-12-20：解套信号只跑 mode=un
+    holdings = [h for h in holdings if h.get("mode", "tt") == "un"]
     rows = []
     for h in holdings:
         if h["cost"] <= 0:

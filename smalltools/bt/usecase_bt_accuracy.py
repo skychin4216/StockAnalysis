@@ -49,7 +49,7 @@ for _p in (HERE, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from usecase_period_map import resolve_usecase  # noqa: E402
+from usecase_period_map import resolve_usecase, stake_of  # noqa: E402
 from util.prod_paths import bt_accuracy_dir  # noqa: E402
 OUT_DIR = bt_accuracy_dir()
 HIST_JSONL = os.path.join(OUT_DIR, "history.jsonl")
@@ -64,10 +64,13 @@ INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 # A/B 回退：BT_SHORT_USECASE=legacy / BT_MID_USECASE=period。
 # 2026-12-20：与 usecase_screen/quad_refresh 共用 usecase_period_map 唯一映射。
 # A/B 环境开关仅用于同窗口对照旧口径，不改变默认生产口径。
+_MID_MODE = os.environ.get("BT_MID_USECASE", "mid").strip().lower()
 _SHORT_UC = ("short_term_period" if os.environ.get("BT_SHORT_USECASE", "wbo_short").strip() == "legacy"
              else resolve_usecase("short"))
-_MID_UC = ("mid_term_period" if os.environ.get("BT_MID_USECASE", "mid").strip() == "period"
-           else resolve_usecase("mid"))
+# 2026-12-20：A/B 支持四相中线 phase_mid_{stake}（BT_MID_USECASE=phase），默认仍生产 mid（三态）
+_MID_UC = ("mid_term_period" if _MID_MODE == "period"
+           else ("phase_mid_oscillation" if _MID_MODE in ("phase", "phase_mid", "四相")
+                 else resolve_usecase("mid")))
 PERIODS = [
     ("短线", _SHORT_UC, "short"),
     ("中线", _MID_UC, "mid"),
@@ -275,6 +278,8 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
             continue
         if name == "长线" and os.environ.get("BT_LONG_USECASE", "state").strip().lower() != "fixed":
             uc = LONG_USECASE.get(dir_of(state), uc)
+        if name == "中线" and _MID_MODE in ("phase", "phase_mid", "四相"):
+            uc = "phase_mid_" + stake_of(state)
         rows = []
         is_fund = (name == "基金")
         _runner = UseCaseRunner(uc, cache=a_cache, asof=asof, period=p,
@@ -304,6 +309,10 @@ def run_anchor(up, cache, all_dates, date_to_idx, asof, types, with_common=False
             out[name] = rows
             continue
         key = fund_rule if name == "基金" else name
+        # 2026-12-20：A/B 可把某条链的出场规则统一成另一周期（如 WBO 选股按中线持有口径对照）
+        _rule_override = os.environ.get("BT_SELL_RULE_OVERRIDE", "").strip()
+        if _rule_override and name != "基金":
+            key = _rule_override
         rule = sell_rule_for(key, state)
         for o in orders:
             code = o.get("secid") or o.get("code")

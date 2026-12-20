@@ -473,6 +473,15 @@ object WboShort {
                 if (eHit.confirmed) " +右侧确认${eHit.confirmLabel}(+$eBonus)"
                 else " ⚠左侧未确认(试错仓)"
             } else ""
+            // 2026-12-20：大涨前四特征（涨停/连阳/放量/向上缺口）—— 默认加分优先（镜像 PC rally4）
+            val r4 = Rally4.evaluate(bars, hi, code, snapName)
+            val r4Mode = runCatching {
+                ctx.getSharedPreferences("quant_strategy", android.content.Context.MODE_PRIVATE)
+                    .getString("rally4_mode", "bonus") ?: "bonus"
+            }.getOrDefault("bonus").lowercase()
+            if (r4Mode == "on" && !r4.passed) continue
+            val r4Bonus = if (r4Mode == "off") 0 else r4.score.toInt()
+            val r4Note = if (r4Mode == "off") "" else Rally4.tag(r4)
             out.add(Pick(
                 code = code, name = snapName.ifBlank { code },
                 // 2026-12-13 改名后：B=ZigZag 80 分 / A=分形5 70 分
@@ -482,9 +491,9 @@ object WboShort {
                     "E" -> if (eConfirmed) 95 else 72
                     "B" -> 90; "C" -> 85; "D" -> 75; else -> 80
                 }
-                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + chan3Bonus + eBonus
+                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + chan3Bonus + eBonus + r4Bonus
                         - (if (reportNote.isNotEmpty()) 15 else 0),
-                reason = "WBO主战场买($scheme) ${bars[hi].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote$eNote",
+                reason = "WBO主战场买($scheme) ${bars[hi].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote$eNote$r4Note",
                 scheme = scheme, flag = flag, signalDate = bars[hi].date,
                 waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength,
                 price = try { bars.last().close.toDouble() } catch (_: Exception) { 0.0 }
