@@ -268,8 +268,35 @@ class SignalMergeNode : BaseNode<Any, MergedSignalPool>("signal_merge", "多策�
                 }
             }
 
+            // 2026-12-20：大涨前四特征（涨停/连阳/放量/向上缺口）加分优先（镜像 PC signal_merge / rally4.py）
+            val r4Mode = runCatching {
+                context.androidContext.getSharedPreferences("quant_strategy", android.content.Context.MODE_PRIVATE)
+                    .getString("rally4_mode", "bonus") ?: "bonus"
+            }.getOrDefault("bonus").lowercase()
+            val r4Signals = if (r4Mode == "off") allSignals else run {
+                val dao = runCatching { StockDatabase.getInstance(context.androidContext).dailySnapshotDao() }.getOrNull()
+                val memo = HashMap<String, com.chin.stockanalysis.strategy.techsignal.Rally4.Result?>()
+                val out = ArrayList<StrategySignal>()
+                for (sig in allSignals) {
+                    val r = if (dao == null) null else memo.getOrPut(sig.stockCode) {
+                        runCatching {
+                            com.chin.stockanalysis.strategy.techsignal.Rally4.evaluate(
+                                dao.getByCode(sig.stockCode, 80).sortedBy { it.date },
+                                code = sig.stockCode, name = sig.stockName)
+                        }.getOrNull()
+                    }
+                    if (r != null && r.count > 0) {
+                        out.add(sig.copy(
+                            signalStrength = (sig.signalStrength + r.score).toInt().coerceIn(0, 120),
+                            reason = sig.reason + com.chin.stockanalysis.strategy.techsignal.Rally4.tag(r)))
+                    } else {
+                        out.add(sig)
+                    }
+                }
+                if (r4Mode == "on") out.filter { s -> memo[s.stockCode]?.passed == true } else out
+            }
             // 按强度降序排序 + 去重（同一股票只保留最强信号）
-            val boostedSignals = allSignals
+            val boostedSignals = r4Signals
                 .sortedByDescending { it.signalStrength }
                 .distinctBy { it.stockCode }
 

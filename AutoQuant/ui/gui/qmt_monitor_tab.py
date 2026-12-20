@@ -1017,7 +1017,7 @@ class QmtMonitorTab(QWidget):
         ]
         if not live:
             lines += ["", "开启方式：在系统终端设置 TRADE_LIVE=1 及对应策略子闸（双重确认）。",
-                      "未解锁时即使选择 QMT 通道，交易网关仍按 dry_run 执行。"]
+                      "未解锁时实盘报单仍按 dry_run 执行（不真实下单）。"]
         QMessageBox.information(self, "实盘闸门", "\n".join(lines))
 
     def _fill_table(self, table, rows, color_of=None):

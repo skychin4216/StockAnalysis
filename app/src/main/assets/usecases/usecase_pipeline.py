@@ -916,6 +916,26 @@ def _signal_merge(ctx, node, inputs):
                         scored.append((cid, s_score))
         except Exception:
             continue
+    # 2026-12-20：大涨前四特征（涨停/连阳/放量/向上缺口）加分优先；RALLY4_MODE=on 可硬筛。
+    # 实证：中线三态 35 笔全中仅 2 笔，硬筛会饿死选股 → 默认 bonus（+5/特征，全中再 +10）。
+    try:
+        from screen import rally4 as _R4
+        _r4m = _R4.mode()
+        if _r4m != "off" and scored:
+            _out = []
+            for _cid, _sc in scored:
+                _sn = [dict(s) for s in (ctx.cache.get(_cid, {}).get("snaps") or [])
+                       if s.get("date", "") <= ctx.asof]
+                _f = _R4.evaluate(_sn, code=_cid,
+                                  name=(ctx.cache.get(_cid, {}) or {}).get("name", ""))
+                if _f["count"]:
+                    _sc = float(_sc) + float(_f["score"])
+                if _r4m == "on" and not _f["passed"]:
+                    continue
+                _out.append((_cid, _sc))
+            scored = _out
+    except Exception:
+        pass
     scored.sort(key=lambda x: -x[1])
     if strong:
         ctx.stage_outputs["strong_codes"] = strong
@@ -9643,6 +9663,21 @@ def _etf_pure_screen_node(ctx, node, inputs):
     req_ras = _bool_cfg(cfg.get("requireRas"), True)
     req_macd = _bool_cfg(cfg.get("requireMacd"), True)
     req_obv = _bool_cfg(cfg.get("requireObv"), True)
+    # 2026-12-20：ETF 低位买点补充 —— WBO 波浪低吸（ElliotWave wave_signals）
+    # 仅在「距250日高回撤≥30%」的低位且非熊市底仓暂停时生效；不改五条件原口径。
+    # 回测（data/cache/_etf_cache.json 13只ETF 2015~2026，tp5/sl-8/hold60）：
+    #   五条件原版 + 门控 n=0；WBO低位(n=31, 震荡/多头) 胜率87.1% PF9.32 累计+291.9% 回撤-8.5%。
+    # 样本高度集中在 2016/2022 底部（有效事件≈3段），仅作低位补充信号，默认可在 XML 关闭。
+    _wbo_low = _bool_cfg(cfg.get("wboLowBuy"), True)
+    try:
+        from wave.elliott_wave import wave_signals as _wave_signals
+    except Exception:  # noqa: BLE001
+        _wave_signals = None
+    try:
+        from util.stock_filter import is_etf as _is_etf_code
+    except Exception:  # noqa: BLE001
+        def _is_etf_code(code):
+            return str(code or "")[-6:][:2] in ("51", "56", "58", "15", "16", "18")
 
     cache = ctx.cache or {}
     # 大盘三态自适应（回答「ETF 选股要不要看大盘」）：
@@ -9708,6 +9743,17 @@ def _etf_pure_screen_node(ctx, node, inputs):
         base_buy = bool(cond_ras and cond_macd and cond_obv and cond_rsi and cond_pos and cond_amt)
         if bear_pause:
             base_buy = False                            # 熊市：底仓关闭，只留做 T
+        # WBO 低位买点（2026-12-20）：距250日高回撤≥30%（dd<=0.70）且当前 bar 出现波浪低吸/突破
+        wbo_low_buy = False
+        if (_wbo_low and _wave_signals is not None and _is_etf_code(code)
+                and not bear_pause and dd <= 0.70):
+            try:
+                _ws = _wave_signals(highs, lows, closes, mode="both", adaptive=True, k=3.0)
+                wbo_low_buy = (len(closes) - 1) in _ws
+            except Exception:  # noqa: BLE001
+                wbo_low_buy = False
+        if wbo_low_buy:
+            base_buy = True
         is_broad = _etf_code6(code) in broad_set
         if is_broad and excl_broad:
             base_buy = False                            # 宽基：只做 T，不作低位底仓
@@ -9717,14 +9763,15 @@ def _etf_pure_screen_node(ctx, node, inputs):
                      (1.5 if dd <= dd_lo + 0.16 else 1.0)) if cond_pos else 0.0
         score = ((2.0 if g2r else 0.0) + (2.0 if dif[-1] > dea[-1] else 0.0)
                  + (1.5 if obv_t == "OBV上行" else 0.0)
-                 + (1.0 if cond_rsi else 0.0) + pos_score)
+                 + (1.0 if cond_rsi else 0.0) + pos_score
+                 + (2.0 if wbo_low_buy else 0.0))
         rows.append({
             "code": code, "name": ent.get("name") or code, "date": snaps[-1].get("date", ""),
             "close": round(c, 3), "dd250": round(dd, 3), "pos250": round(dd * 100, 1),
             "rsi6": round(rsi6, 1), "macd": macd_t, "obv": obv_t,
             "rasGreen2Red": g2r, "rasSlope": round(slopes[-1], 6) if slopes else None,
             "amountYi": round(amt_yi, 2), "minAmountYi": min_amt, "broad": is_broad,
-            "baseBuy": base_buy, "tBuy": t_buy, "tSell": t_sell, "score": round(score, 2),
+            "baseBuy": base_buy, "wboLowBuy": wbo_low_buy, "tBuy": t_buy, "tSell": t_sell, "score": round(score, 2),
             "gates": {"ras": cond_ras, "macd": cond_macd, "obv": cond_obv,
                       "rsi": cond_rsi, "pos": cond_pos, "amount": cond_amt},
             "kline": _etf_kline_desc(closes, len(closes) - 1),

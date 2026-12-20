@@ -42,9 +42,6 @@ ROOT = _bootstrap.repo_root()
 HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
 TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
 
-HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
-TPLAN_DIR = os.path.join(ROOT, "data", "t_plans")
-
 
 # ───────────────────────── 数据读取 ─────────────────────────
 def load_holdings():
@@ -752,6 +749,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
                 action_text = "低吸 %s｜高抛 %s" % (low_s, high_s)
             rows.append({
                 "kind": "row", "name": h.get("name") or code, "code": code,
+                "account": acc,
                 "qty": qty, "cost": avg, "cur": cur, "pnl": pnl,
                 "low": low_s, "high": high_s, "amp": amp_s,
                 "mode": _mode,

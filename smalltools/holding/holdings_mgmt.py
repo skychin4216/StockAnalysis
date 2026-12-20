@@ -48,7 +48,7 @@ try:
 except ImportError:
     import importlib
     AL = importlib.import_module("smalltools.util.account_labels")
-from t.t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan  # noqa: E402
+from t.t_range import predict_range, mood_of, apply_mood, tiers, build_plan as tr_build_plan, mode_of_holding  # noqa: E402
 
 # 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
 # GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
@@ -137,12 +137,14 @@ def hm_load_holdings(ctx, node, inputs):
             secid = h.get("secid") or ("1." + c if c.startswith("60") else "0." + c)
             macd[c] = _macd_of(secid)
 
-    # 计算持有天数 / 周期，回写每条
+    # 计算持有天数 / 周期 / 操作方式，回写每条
     for h in holdings:
         entered = _parse_entered(h.get("note", "")) or h.get("entered_date")
         h["_entered"] = entered
         h["_days"] = _trading_days_between(entered, asof) if entered else 0
         h["_period"] = _infer_period(h)
+        # 2026-12-20：逐票操作方式（tt=做T / un=解套 / swing=波段）供各闸门分流
+        h["_mode"] = mode_of_holding(h)
 
     ctx.holdings = holdings
     ctx.hm_quotes = quotes
@@ -196,6 +198,9 @@ def hm_trim_check(ctx, node, inputs):
     state = ctx.hm_state
     force = ctx.hm_force
     for h in ctx.holdings or []:
+        # 2026-12-20：mode 分流 —— 做T模式才跑「亏本持仓减仓闸」；解套(不砍亏损)/波段(走自身趋势退出)跳过
+        if h.get("_mode", "tt") != "tt":
+            continue
         c = h.get("code") or ""
         q = ctx.hm_quotes.get(c) or {}
         p = ctx.hm_perf.get(c) or {}
@@ -208,10 +213,13 @@ def hm_trim_check(ctx, node, inputs):
 
 @up.register("hm_unwind_check")
 def hm_unwind_check(ctx, node, inputs):
+    """被套持仓解套分析（2026-12-20：仅 mode=un 的持仓走本解套管线）。"""
     msgs = []
     state = ctx.hm_state
     force = ctx.hm_force
     for h in ctx.holdings or []:
+        if h.get("_mode", "tt") != "un":
+            continue
         c = h.get("code") or ""
         q = ctx.hm_quotes.get(c) or {}
         mlist, _ = _check_unwind(h, q, state, force_push=force)
@@ -228,6 +236,9 @@ def hm_add_signal(ctx, node, inputs):
     mkt = ctx.market or {}
     direction = ctx.direction or mkt.get("direction", "UNKNOWN")
     for h in ctx.holdings or []:
+        # 2026-12-20：波段模式只做趋势持有/见顶退出，不出加仓信号
+        if h.get("_mode", "tt") == "swing":
+            continue
         c = h.get("code") or ""
         q = ctx.hm_quotes.get(c) or {}
         cur = q.get("price") or q.get("cur") or 0.0

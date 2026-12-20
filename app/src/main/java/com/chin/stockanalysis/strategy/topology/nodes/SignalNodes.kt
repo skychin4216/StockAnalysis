@@ -21,7 +21,9 @@ data class SigHolding(
     val code: String, val name: String, val cost: Double, val price: Double,
     val period: String, val sector: String,
     // 2026-12-16：买入日期（T+1 闸门用）。空 = 买入日未知 → 按存量老仓处理。
-    val buyDate: String = ""
+    val buyDate: String = "",
+    // 2026-12-20：逐票操作方式（tt=做T / un=解套 / swing=波段），与 PC holdings.json mode 同口径
+    val mode: String = "tt"
 )
 
 /**
@@ -134,7 +136,8 @@ private suspend fun loadHoldings(ctx: PipelineContext): List<SigHolding> {
                 code = e.stockCode, name = e.stockName ?: e.stockCode,
                 cost = e.avgBuyPrice, price = e.currentPrice,
                 period = mapPeriod(e.periodType), sector = e.sector ?: "",
-                buyDate = e.buyDate ?: ""
+                buyDate = e.buyDate ?: "",
+                mode = com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, e.stockCode)
             )
         }
     } catch (e: Exception) {
@@ -162,7 +165,13 @@ private fun loadHoldingsFromJson(ctx: PipelineContext): List<SigHolding>? {
                     period = mapPeriod(o.optString("periodType", o.optString("period", ""))),
                     sector = o.optString("sector", ""),
                     // 2026-12-16：T+1 闸门用买入日期（PC 镜像键：entered_date / buy_date）
-                    buyDate = o.optString("entered_date", o.optString("buy_date", o.optString("buyDate", "")))
+                    buyDate = o.optString("entered_date", o.optString("buy_date", o.optString("buyDate", ""))),
+                    mode = run {
+                        val m = o.optString("mode", "").trim().lowercase()
+                        if (m == "un" || m == "swing") m
+                        else if (o.optBoolean("no_cut", false)) "un"
+                        else com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, code)
+                    }
                 )
             )
         }
@@ -271,7 +280,8 @@ class SignalSelOutputNode : PipelineNode<Any?, Any?> {
 class SignalTtComputeNode : PipelineNode<Any?, Any?> {
     override val nodeId = "signal_tt_compute"; override val nodeName = "做T参数计算"; override val nodeType = NodeType.STRATEGY
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
-        val hs = (context.stageOutputs["signal_holdings"] as? List<SigHolding>) ?: return emptyMap<String, Any>()
+        val hs = ((context.stageOutputs["signal_holdings"] as? List<SigHolding>) ?: emptyList())
+            .filter { it.mode == "tt" }  // 2026-12-20：做T管线只跑 mode=tt
         val rows = hs.map { h ->
             val snaps = toSnapList(snapsOf(context, h.code, 60))
             if (snaps.isEmpty()) return@map Triple(h, null, "无K线")
@@ -331,7 +341,8 @@ class SignalTtOutputNode : PipelineNode<Any?, Any?> {
 class SignalUnComputeNode : PipelineNode<Any?, Any?> {
     override val nodeId = "signal_un_compute"; override val nodeName = "解套参数计算"; override val nodeType = NodeType.STRATEGY
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
-        val hs = (context.stageOutputs["signal_holdings"] as? List<SigHolding>) ?: return emptyMap<String, Any>()
+        val hs = ((context.stageOutputs["signal_holdings"] as? List<SigHolding>) ?: emptyList())
+            .filter { it.mode == "un" }  // 2026-12-20：解套管线只跑 mode=un
         val rows = hs.filter { it.cost > 0 }.map { h ->
             val snaps = toSnapList(snapsOf(context, h.code, 60))
             if (snaps.isEmpty()) return@map Triple(h, null, "无K线")
