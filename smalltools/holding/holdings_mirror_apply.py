@@ -145,6 +145,8 @@ def apply(mirror=None, log=print):
             "thresholds": old.get("thresholds") or [],
             "account": acct,
         })
+        if old.get("live"):
+            out[-1]["live"] = True
         g = groups.setdefault(acct, {"label": _label(acct, labels), "positions": []})
         g["positions"].append({"code": c6, "name": name or c6, "qty": qty, "avg": avg})
 

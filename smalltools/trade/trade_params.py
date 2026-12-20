@@ -647,7 +647,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
                 _row = {"code": _c6, "name": p.get("name") or "",
                         "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0)}
                 _old = _qmt_old.get(_c6) or {}
-                for _k in ("mode", "locked", "core"):
+                for _k in ("mode", "locked", "core", "live"):
                     if _k in _old:
                         _row[_k] = _old[_k]
                 _rows.append(_row)
@@ -752,6 +752,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
                 "low": low_s, "high": high_s, "amp": amp_s,
                 "mode": _mode,
                 "mode_cn": {"un": "解套", "swing": "波段"}.get(_mode, "做T"),
+                "live": bool(h.get("live")),
                 "action": action_text,
                 "params": params,
                 "note": (gate_note + "｜" if gate_note else "") + note_text(params),

@@ -116,6 +116,10 @@ class PositionEditDialog(QDialog):
         self.ck_core = QCheckBox("锁定（不做T / 不自动买卖 / 不参与削仓）")
         self.ck_core.setToolTip("勾选后程序完全不碰这只票；只保留人工操作")
         self.ck_core.setChecked(bool(item.get("locked") or item.get("core")))
+        # 2026-12-21：逐票实盘/模拟开关（复用 holdings.json 的 live 字段，默认模拟）
+        self.ck_live = QCheckBox("实盘操作（不是模拟）")
+        self.ck_live.setToolTip("勾选=该票的 QMT 桥接单按实盘处理（B|/S| 前缀）；不勾=模拟（BS|/SS|）")
+        self.ck_live.setChecked(bool(item.get("live")))
         # 2026-12-19 用户口径：持仓管理里逐票选 做T / 解套 / 波段：
         #  做T=维持仓位动态分仓滚动（大盘转弱减底仓可留一手）；解套=滚动T+正金字塔小加→回本清仓；
         #  波段=趋势未走完持有，走缓见顶一次性清仓/分半减。
@@ -133,6 +137,7 @@ class PositionEditDialog(QDialog):
         form.addRow("板块", self.ed_sector)
         form.addRow("备注", self.ed_note)
         form.addRow("操作方式", self.cb_mode)
+        form.addRow("实盘/模拟", self.ck_live)
         form.addRow("", self.ck_core)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -163,6 +168,7 @@ class PositionEditDialog(QDialog):
                 "sector": self.ed_sector.text().strip(),
                 "note": self.ed_note.text().strip(),
                 "mode": str(self.cb_mode.currentData() or "tt"),
+                "live": self.ck_live.isChecked(),
                 "core": self.ck_core.isChecked()}
 
 
@@ -273,6 +279,16 @@ class AccountOverviewTab(QWidget):
         self.btn_mode.setToolTip("设置选中持仓的操作方式：做T / 解套 / 波段")
         self.btn_mode.clicked.connect(self._set_mode)
         top.addWidget(self.btn_mode)
+        self.btn_live = QPushButton("实盘/模拟")
+        self.btn_live.setFixedWidth(90)
+        self.btn_live.setToolTip("切换选中持仓的实盘/模拟（写 holdings.json 的 live 字段）")
+        self.btn_live.clicked.connect(self._toggle_live)
+        top.addWidget(self.btn_live)
+        self.btn_nl = QPushButton("自然语言做T")
+        self.btn_nl.setFixedWidth(110)
+        self.btn_nl.setToolTip("输入如「10点冲高减仓神州数码、拓维信息，14点低点接回，卖N买<=N」→ 解析成逐票做T计划")
+        self.btn_nl.clicked.connect(self._nl_t_plan)
+        top.addWidget(self.btn_nl)
         # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：默认开，30s 一轮（仅本页可见时）。
         self.auto_chk = QCheckBox("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000))
         self.auto_chk.setChecked(True)
@@ -415,6 +431,55 @@ class AccountOverviewTab(QWidget):
         else:
             QMessageBox.warning(self, "找不到", "持仓里没有 %s" % code)
 
+    def _nl_t_plan(self):
+        """自然语言做T输入：解析成逐票计划（时间窗/数量/技术面）→ 写 holdings mode 与 t_plans。"""
+        from PyQt5.QtWidgets import QInputDialog
+        from t import nl_t_plan as _NL
+        txt, ok = QInputDialog.getMultiLineText(
+            self, "自然语言做T",
+            "描述（时间+动作+股票名/代码+数量规则）：", "")
+        if not ok or not str(txt or "").strip():
+            return
+        try:
+            pl = _NL.plan_and_apply(txt, apply_=True)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "解析失败", str(e))
+            return
+        QMessageBox.information(self, "解析并已应用", _NL.render_text(pl))
+        self.setToolTip("已应用自然语言做T：%s" % ", ".join(
+            "%s(%s)" % (s.get("name"), s.get("code")) for s in pl.get("stocks") or []))
+        self.refresh()
+
+    def _toggle_live(self):
+        """切换选中持仓的实盘/模拟（写 holdings.json 的 live 字段，复用现有实盘开关变量）。"""
+        import json
+        code = self._selected_code()
+        if not code:
+            QMessageBox.information(self, "先选一只", "请先在表里点一只股票行，再点实盘/模拟")
+            return
+        p = tp.HOLDINGS
+        data = tp.load_holdings()
+        hit = None
+        for h in data:
+            if str(h.get("code") or "")[-6:] == code[-6:]:
+                hit = h
+                break
+        if hit is None:
+            QMessageBox.warning(self, "找不到", "持仓里没有 %s" % code)
+            return
+        newv = not bool(hit.get("live"))
+        hit["live"] = newv
+        try:
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, p)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "保存失败", str(e))
+            return
+        self.setToolTip("%s %s" % ("已切实盘" if newv else "已切模拟", code))
+        self.refresh()
+
     def _set_mode(self):
         """快捷设置选中持仓的操作方式：做T / 解套 / 波段。"""
         from PyQt5.QtWidgets import QInputDialog
@@ -522,9 +587,12 @@ class AccountOverviewTab(QWidget):
             note = "解套（滚动T+小批加仓→回本清仓） · " + note
         elif _m == "swing":
             note = "波段（趋势持有·见顶分批清） · " + note
+        _live = bool(r.get("live"))
+        _name_s = ("%s(%s)" % (name, code[-6:]) if name else "(%s)" % code[-6:])
+        if _live:
+            _name_s = "🔴" + _name_s
         cells = [
-            ("  %s(%s)" % (name, code[-6:]) if locked else
-             ("  %s(%s)" % (name, code[-6:]) if name else "  (%s)" % code[-6:])),
+            ("  " + _name_s),
             str(r.get("action") or "—"),
             "%d股" % int(self._f(r.get("qty"))),
             "%s\n成本%.2f" % (("%.2f" % self._f(r.get("cur"))), self._f(r.get("cost"))),
@@ -696,6 +764,8 @@ class AccountOverviewTab(QWidget):
         # 2026-11-14：锁定标记必须**双向**写（否则取消勾选后旧值还在）
         rec["locked"] = bool(v.get("locked") or v.get("core"))
         rec["core"] = bool(v.get("locked") or v.get("core"))
+        # 2026-12-21：逐票实盘/模拟（双向写，默认模拟）
+        rec["live"] = bool(v.get("live"))
         if idx is None:
             data.append(rec)
         else:

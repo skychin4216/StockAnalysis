@@ -23,7 +23,9 @@ data class SigHolding(
     // 2026-12-16：买入日期（T+1 闸门用）。空 = 买入日未知 → 按存量老仓处理。
     val buyDate: String = "",
     // 2026-12-20：逐票操作方式（tt=做T / un=解套 / swing=波段），与 PC holdings.json mode 同口径
-    val mode: String = "tt"
+    val mode: String = "tt",
+    // 2026-12-21：逐票实盘/模拟（PC holdings.json live 字段镜像）
+    val live: Boolean = false
 )
 
 /**
@@ -137,7 +139,8 @@ private suspend fun loadHoldings(ctx: PipelineContext): List<SigHolding> {
                 cost = e.avgBuyPrice, price = e.currentPrice,
                 period = mapPeriod(e.periodType), sector = e.sector ?: "",
                 buyDate = e.buyDate ?: "",
-                mode = com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, e.stockCode)
+                mode = com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, e.stockCode),
+                live = com.chin.stockanalysis.strategy.trade.HoldMode.isLive(ctx.androidContext, e.stockCode)
             )
         }
     } catch (e: Exception) {
@@ -170,7 +173,8 @@ private fun loadHoldingsFromJson(ctx: PipelineContext): List<SigHolding>? {
                         val m = o.optString("mode", "").trim().lowercase()
                         if (m == "un" || m == "swing") m
                         else com.chin.stockanalysis.strategy.trade.HoldMode.modeOf(ctx.androidContext, code)
-                    }
+                    },
+                    live = o.optBoolean("live", false)
                 )
             )
         }
