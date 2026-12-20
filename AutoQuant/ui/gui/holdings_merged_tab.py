@@ -116,10 +116,6 @@ class PositionEditDialog(QDialog):
         self.ck_core = QCheckBox("锁定（不做T / 不自动买卖 / 不参与削仓）")
         self.ck_core.setToolTip("勾选后程序完全不碰这只票；只保留人工操作")
         self.ck_core.setChecked(bool(item.get("locked") or item.get("core")))
-        # 2026-12-21：逐票实盘/模拟开关（复用 holdings.json 的 live 字段，默认模拟）
-        self.ck_live = QCheckBox("实盘操作（不是模拟）")
-        self.ck_live.setToolTip("勾选=该票的 QMT 桥接单按实盘处理（B|/S| 前缀）；不勾=模拟（BS|/SS|）")
-        self.ck_live.setChecked(bool(item.get("live")))
         # 2026-12-19 用户口径：持仓管理里逐票选 做T / 解套 / 波段：
         #  做T=维持仓位动态分仓滚动（大盘转弱减底仓可留一手）；解套=滚动T+正金字塔小加→回本清仓；
         #  波段=趋势未走完持有，走缓见顶一次性清仓/分半减。
@@ -137,7 +133,6 @@ class PositionEditDialog(QDialog):
         form.addRow("板块", self.ed_sector)
         form.addRow("备注", self.ed_note)
         form.addRow("操作方式", self.cb_mode)
-        form.addRow("实盘/模拟", self.ck_live)
         form.addRow("", self.ck_core)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -168,7 +163,6 @@ class PositionEditDialog(QDialog):
                 "sector": self.ed_sector.text().strip(),
                 "note": self.ed_note.text().strip(),
                 "mode": str(self.cb_mode.currentData() or "tt"),
-                "live": self.ck_live.isChecked(),
                 "core": self.ck_core.isChecked()}
 
 
@@ -279,9 +273,9 @@ class AccountOverviewTab(QWidget):
         self.btn_mode.setToolTip("设置选中持仓的操作方式：做T / 解套 / 波段")
         self.btn_mode.clicked.connect(self._set_mode)
         top.addWidget(self.btn_mode)
-        self.btn_live = QPushButton("实盘/模拟")
+        self.btn_live = QPushButton("逐票实盘")
         self.btn_live.setFixedWidth(90)
-        self.btn_live.setToolTip("切换选中持仓的实盘/模拟（写 holdings.json 的 live 字段）")
+        self.btn_live.setToolTip("切换选中持仓的模拟/实盘（唯一逐票开关；写 holdings.json 的 live 字段，默认模拟）")
         self.btn_live.clicked.connect(self._toggle_live)
         top.addWidget(self.btn_live)
         self.btn_nl = QPushButton("自然语言做T")
@@ -764,8 +758,11 @@ class AccountOverviewTab(QWidget):
         # 2026-11-14：锁定标记必须**双向**写（否则取消勾选后旧值还在）
         rec["locked"] = bool(v.get("locked") or v.get("core"))
         rec["core"] = bool(v.get("locked") or v.get("core"))
-        # 2026-12-21：逐票实盘/模拟（双向写，默认模拟）
-        rec["live"] = bool(v.get("live"))
+        # 2026-12-21：逐票实盘/模拟只由工具栏「实盘/模拟」一处切换；编辑保存时保留原值
+        if "live" in v:
+            rec["live"] = bool(v["live"])
+        elif idx is not None and "live" in data[idx]:
+            rec["live"] = bool(data[idx].get("live"))
         if idx is None:
             data.append(rec)
         else:

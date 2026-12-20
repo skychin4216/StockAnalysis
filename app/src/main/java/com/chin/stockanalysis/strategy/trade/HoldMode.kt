@@ -50,4 +50,13 @@ object HoldMode {
         ctx.getSharedPreferences(LIVE_PREF, Context.MODE_PRIVATE)
             .edit().putBoolean("live_${bare(code)}", live).apply()
     }
+
+    /** 导出全部逐票实盘标记（云同步上行 stock_live 用）。 */
+    fun exportLive(ctx: Context): Map<String, Boolean> {
+        val out = HashMap<String, Boolean>()
+        ctx.getSharedPreferences(LIVE_PREF, Context.MODE_PRIVATE).all.forEach { (k, v) ->
+            if (k.startsWith("live_") && v is Boolean) out[k.removePrefix("live_")] = v
+        }
+        return out
+    }
 }
