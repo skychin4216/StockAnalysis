@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-17 23:18:52",
+ "generated": "2026-12-20 14:39:12",
  "qt_platform": "offscreen",
- "total_s": 11.0,
- "mainwindow_init_s": 0.03,
+ "total_s": 11.2,
+ "mainwindow_init_s": 0.04,
  "pages": [
   {
    "path": "工作台",
@@ -15,11 +15,81 @@
    "leaf": false
   },
   {
+   "path": "工作台/策略",
+   "title": "策略",
+   "depth": 1,
+   "type": "LazyTab",
+   "init_ms": 222,
+   "error": "",
+   "status": "就绪",
+   "leaf": true
+  },
+  {
+   "path": "工作台/回测",
+   "title": "回测",
+   "depth": 1,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": false
+  },
+  {
+   "path": "工作台/回测/参数评估（固定参数回测）",
+   "title": "参数评估（固定参数回测）",
+   "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/回测/🔁 滚动拟合（样本外调参）",
+   "title": "🔁 滚动拟合（样本外调参）",
+   "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/经验笔记",
+   "title": "经验笔记",
+   "depth": 1,
+   "type": "LazyTab",
+   "init_ms": 7,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/参数评估（固定参数回测）",
+   "title": "参数评估（固定参数回测）",
+   "depth": 1,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/🔁 滚动拟合（样本外调参）",
+   "title": "🔁 滚动拟合（样本外调参）",
+   "depth": 1,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
    "path": "工作台/统计与信号",
    "title": "统计与信号",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 88,
+   "init_ms": 56,
    "error": "",
    "status": "",
    "leaf": false
@@ -28,6 +98,56 @@
    "path": "工作台/统计与信号/正确率基线",
    "title": "正确率基线",
    "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": false
+  },
+  {
+   "path": "工作台/统计与信号/正确率基线/按周期",
+   "title": "按周期",
+   "depth": 3,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/正确率基线/按 pipeline",
+   "title": "按 pipeline",
+   "depth": 3,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/正确率基线/持仓天数",
+   "title": "持仓天数",
+   "depth": 3,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/正确率基线/历史流水",
+   "title": "历史流水",
+   "depth": 3,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/正确率基线/运行日志",
+   "title": "运行日志",
+   "depth": 3,
    "type": "QWidget",
    "init_ms": 0,
    "error": "",
@@ -85,53 +205,63 @@
    "leaf": true
   },
   {
+   "path": "工作台/统计与信号/按周期",
+   "title": "按周期",
+   "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/按 pipeline",
+   "title": "按 pipeline",
+   "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/持仓天数",
+   "title": "持仓天数",
+   "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/历史流水",
+   "title": "历史流水",
+   "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "工作台/统计与信号/运行日志",
+   "title": "运行日志",
+   "depth": 2,
+   "type": "QWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
    "path": "工作台/复盘",
    "title": "复盘",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 10,
+   "init_ms": 12,
    "error": "",
    "status": "状态: 待运行（数据=kline_store+腾讯行情+新浪兜底）",
-   "leaf": true
-  },
-  {
-   "path": "工作台/经验笔记",
-   "title": "经验笔记",
-   "depth": 1,
-   "type": "LazyTab",
-   "init_ms": 9,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/回测",
-   "title": "回测",
-   "depth": 1,
-   "type": "QWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": false
-  },
-  {
-   "path": "工作台/回测/参数评估（固定参数回测）",
-   "title": "参数评估（固定参数回测）",
-   "depth": 2,
-   "type": "QWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/回测/🔁 滚动拟合（样本外调参）",
-   "title": "🔁 滚动拟合（样本外调参）",
-   "depth": 2,
-   "type": "QWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
    "leaf": true
   },
   {
@@ -139,7 +269,7 @@
    "title": "工作台回测",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 5,
+   "init_ms": 13,
    "error": "",
    "status": "",
    "leaf": false
@@ -165,48 +295,68 @@
    "leaf": true
   },
   {
-   "path": "工作台/参数评估（固定参数回测）",
-   "title": "参数评估（固定参数回测）",
-   "depth": 1,
-   "type": "QWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/🔁 滚动拟合（样本外调参）",
-   "title": "🔁 滚动拟合（样本外调参）",
-   "depth": 1,
-   "type": "QWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/四周期刷新",
-   "title": "四周期刷新",
-   "depth": 1,
-   "type": "LazyTab",
-   "init_ms": 0,
-   "error": "",
-   "status": "结果 2026-11-27 · 大盘 BEARISH · 0 条 · 耗时 65.0s",
-   "leaf": true
-  },
-  {
-   "path": "工作台/🛒 选股建仓",
-   "title": "🛒 选股建仓",
-   "depth": 1,
-   "type": "QWidget",
+   "path": "股池",
+   "title": "股池",
+   "depth": 0,
+   "type": "QTabWidget",
    "init_ms": 0,
    "error": "",
    "status": "",
    "leaf": false
   },
   {
-   "path": "工作台/🛒 选股建仓/短线",
-   "title": "短线",
+   "path": "股池/雷达top10",
+   "title": "雷达top10",
+   "depth": 1,
+   "type": "LazyTab",
+   "init_ms": 204,
+   "error": "",
+   "status": "生成时间 2026-12-18 15:21:13 · 3 条 · 四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与 ｜ 输入: di",
+   "leaf": true
+  },
+  {
+   "path": "股池/抄底",
+   "title": "抄底",
+   "depth": 1,
+   "type": "LazyTab",
+   "init_ms": 12,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "股池/ETF",
+   "title": "ETF",
+   "depth": 1,
+   "type": "LazyTab",
+   "init_ms": 13,
+   "error": "",
+   "status": "状态: —",
+   "leaf": true
+  },
+  {
+   "path": "股池/高息",
+   "title": "高息",
+   "depth": 1,
+   "type": "LazyTab",
+   "init_ms": 24,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "股池/因子",
+   "title": "因子",
+   "depth": 1,
+   "type": "LazyTab",
+   "init_ms": 12,
+   "error": "",
+   "status": "状态：就绪（因子体检 250 只约 2 分钟；ML 回测 150 只约 3 分钟）",
+   "leaf": false
+  },
+  {
+   "path": "股池/因子/因子体检（158 个）",
+   "title": "因子体检（158 个）",
    "depth": 2,
    "type": "QTableWidget",
    "init_ms": 0,
@@ -215,60 +365,10 @@
    "leaf": true
   },
   {
-   "path": "工作台/🛒 选股建仓/中线",
-   "title": "中线",
+   "path": "股池/因子/LGBM + TopkDropout",
+   "title": "LGBM + TopkDropout",
    "depth": 2,
    "type": "QTableWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/🛒 选股建仓/长线",
-   "title": "长线",
-   "depth": 2,
-   "type": "QTableWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/短线",
-   "title": "短线",
-   "depth": 1,
-   "type": "QTableWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/中线",
-   "title": "中线",
-   "depth": 1,
-   "type": "QTableWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "工作台/长线",
-   "title": "长线",
-   "depth": 1,
-   "type": "QTableWidget",
-   "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": true
-  },
-  {
-   "path": "股池",
-   "title": "股池",
-   "depth": 0,
-   "type": "QTabWidget",
    "init_ms": 0,
    "error": "",
    "status": "",
@@ -287,6 +387,16 @@
   {
    "path": "持仓/解套",
    "title": "解套",
+   "depth": 1,
+   "type": "QTableWidget",
+   "init_ms": 0,
+   "error": "",
+   "status": "",
+   "leaf": true
+  },
+  {
+   "path": "持仓/波段",
+   "title": "波段",
    "depth": 1,
    "type": "QTableWidget",
    "init_ms": 0,
@@ -385,16 +495,6 @@
    "leaf": true
   },
   {
-   "path": "自动交易/全部命令",
-   "title": "全部命令",
-   "depth": 1,
-   "type": "LazyTab",
-   "init_ms": 0,
-   "error": "",
-   "status": "守护看门狗 daemon_guard → 立即自检+补启动：缺哪个起哪个，已有跳过（等价 08:55 计划任务）",
-   "leaf": true
-  },
-  {
    "path": "命令表",
    "title": "命令表",
    "depth": 0,
@@ -410,36 +510,6 @@
    "depth": 0,
    "type": "QTabWidget",
    "init_ms": 0,
-   "error": "",
-   "status": "",
-   "leaf": false
-  },
-  {
-   "path": "我的/竞价龙头巡诊",
-   "title": "竞价龙头巡诊",
-   "depth": 1,
-   "type": "LazyTab",
-   "init_ms": 44,
-   "error": "",
-   "status": "数据源 E:\\Android\\StockAnalysis\\data\\qmt_bridge\\auction_leaders.json；巡诊 D+1~D+5 与 APK 下载同一份 f",
-   "leaf": true
-  },
-  {
-   "path": "我的/股池埋伏巡诊",
-   "title": "股池埋伏巡诊",
-   "depth": 1,
-   "type": "LazyTab",
-   "init_ms": 42,
-   "error": "",
-   "status": "数据源 E:\\Android\\StockAnalysis\\data\\picks\\resonance_ambush.json；重算请点「重算全池」",
-   "leaf": true
-  },
-  {
-   "path": "我的/Pipeline",
-   "title": "Pipeline",
-   "depth": 1,
-   "type": "LazyTab",
-   "init_ms": 24,
    "error": "",
    "status": "",
    "leaf": true

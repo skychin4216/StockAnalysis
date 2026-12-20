@@ -167,7 +167,11 @@ def main():
     cn = [l for l in logs if "[" in l and any("\u4e00" <= ch <= "\u9fff" for ch in l)]
     print("中文日志行数          : %d / %d" % (len(cn), len(logs)))
     print("run_time 注册         : %d 次" % len(ctx.run_time_calls))
-    ok = (meta.get("probes") == 111 and "counts" in meta
+    # 2026-12-20：WBO_Meta 为秒开默认走 quick 模式（12 项快探测），
+    # 111 项全量探测只在 --full 时出现；两种模式都算出有效模拟通过。
+    probes_ok = (meta.get("probes") == 111 or
+                 (meta.get("mode") == "quick" and (meta.get("probes") or 0) >= 12))
+    ok = (probes_ok and "counts" in meta
           and cb.get("trade_gate", {}).get("enabled") is False and cn)
     print("结果                  : %s" % ("✅ 模拟通过" if ok else "❌ 模拟未通过"))
     print("-" * 72)

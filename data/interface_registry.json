@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20",
+  "root": "E:\\Android\\StockAnalysis",
+  "description": "StockAnalysis 统一冒烟接口注册表。只登记 read_only / local_write 接口；dangerous/external_send 不纳入自动冒烟。",
+  "interfaces": [
+    {
+      "id": "usecase_period_map_check",
+      "name": "四周期映射唯一事实源自检",
+      "category": "algo",
+      "command": ["python", "app/src/main/assets/usecases/usecase_period_map.py", "--check"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_contains": ["三入口共用唯一映射"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "arch_map_check",
+      "name": "架构地图一致性",
+      "category": "algo",
+      "command": ["python", "smalltools/tools/arch/arch_map.py", "--check"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_contains": ["PIPELINES.md", "same"], "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "py_compile_core",
+      "name": "核心 Python 入口语法检查",
+      "category": "algo",
+      "command": ["python", "-m", "py_compile", "AutoQuant/usecase_screen.py", "smalltools/publish_candidates.py", "smalltools/workbench/quad_refresh.py", "smalltools/bt/usecase_bt_accuracy.py", "smalltools/qmt/qmt_status.py", "smalltools/qmt/qmt_force_select.py", "smalltools/push/push_bundle.py", "app/src/main/assets/usecases/usecase_period_map.py", "smalltools/tools/arch/arch_map.py", "core/qmt/WBO_Meta.py"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_not_contains": ["SyntaxError"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "usecase_bt_compare",
+      "name": "回测历史基线对比",
+      "category": "algo",
+      "command": ["python", "smalltools/bt/usecase_bt_accuracy.py", "--compare"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "quad_refresh_short_mid",
+      "name": "exe 四周期刷新（短中线冒烟）",
+      "category": "exe",
+      "command": ["python", "smalltools/workbench/quad_refresh.py", "--types", "短线,中线", "--no-save"],
+      "timeout_sec": 300,
+      "success": {"exit_code": 0, "stdout_contains": ["全部完成"]},
+      "side_effect": "read_only",
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "qmt_status",
+      "name": "QMT 全景状态",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_status.py"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_contains": ["=== QMT 全景状态 ==="]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_preflight",
+      "name": "QMT 启动预检（只读）",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_preflight.py"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_contains": ["预检结论:"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_contract_meta_check",
+      "name": "QMT 合约元数据新鲜度",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_contract_meta.py", "--check"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_contains": ["状态:"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_contract_meta_full",
+      "name": "QMT 全量 API 探测报告",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_contract_meta.py", "--full"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_contract_meta_cb",
+      "name": "QMT 可转债数据与交易闸",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_contract_meta.py", "--cb"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_period_history_status",
+      "name": "QMT 周期历史导出状态",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_period_history.py", "--status"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_period_history_selftest",
+      "name": "QMT 120m 合成自检",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_period_history.py", "--selftest"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_contains": ["自检 OK"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_meta_sim",
+      "name": "WBO_Meta 模拟导出自检",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_meta_sim.py", "--runs", "1"],
+      "timeout_sec": 180,
+      "success": {"exit_code": 0, "stdout_contains": ["模拟通过"]},
+      "side_effect": "local_write",
+      "enabled": true
+    },
+    {
+      "id": "cb_signal_eval",
+      "name": "可转债 T+0 信号评估",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/cb_signal_eval.py"],
+      "timeout_sec": 120,
+      "success": {"exit_code": 0, "stdout_contains": ["T+0 汇总"]},
+      "side_effect": "local_write",
+      "enabled": true
+    },
+    {
+      "id": "volume_market_signal",
+      "name": "大盘量能/10点量/板块候选",
+      "category": "qmt",
+      "command": ["python", "smalltools/signals/volume_market_signal.py"],
+      "timeout_sec": 120,
+      "success": {"exit_code": 0, "stdout_contains": ["大盘量能"]},
+      "side_effect": "local_write",
+      "enabled": true
+    },
+    {
+      "id": "qmt_data_source",
+      "name": "QMT/OFFLINE 数据源分流探针",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_data_source.py"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_contains": ["source"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "qmt_force_select_status",
+      "name": "QMT 强制选择链路诊断",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/qmt_force_select.py"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "bridge_db_selftest",
+      "name": "QMT 桥接数据库自检",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/bridge_db_selftest.py"],
+      "timeout_sec": 60,
+      "success": {"exit_code": 0, "stdout_contains": ["全部通过"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "l2_selftest",
+      "name": "L2 因子自检",
+      "category": "qmt",
+      "command": ["python", "-m", "core.broker_api.l2", "--selftest"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "verify_board_consistency",
+      "name": "主板判据双端一致性",
+      "category": "qmt",
+      "command": ["python", "smalltools/qmt/verify_board_consistency.py"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_not_contains": ["DRIFT"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "cli_smoke",
+      "name": "核心 CLI 批量冒烟",
+      "category": "smoke",
+      "command": ["python", "smalltools/tools/cli_smoke.py", "--timeout", "30"],
+      "timeout_sec": 600,
+      "success": {"exit_code": 0, "stdout_contains": ["通过"]},
+      "side_effect": "local_write",
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "gui_tab_smoke",
+      "name": "exe 各 Tab 离屏冒烟",
+      "category": "exe",
+      "command": ["python", "smalltools/tools/gui_tab_smoke.py"],
+      "timeout_sec": 300,
+      "success": {"exit_code": 0, "stdout_contains": ["失败 0"]},
+      "side_effect": "local_write",
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "ui_smoke",
+      "name": "exe UI 组件冒烟",
+      "category": "exe",
+      "command": ["python", "AutoQuant/ui_smoke.py", "--buttons"],
+      "timeout_sec": 180,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "exe_smoke_full",
+      "name": "exe 15 项功能冒烟",
+      "category": "exe",
+      "command": ["python", "smalltools/tools/exe_smoke_full.py"],
+      "timeout_sec": 300,
+      "success": {"exit_code": 0, "stdout_contains": ["汇总：15 通过 / 0 失败"]},
+      "side_effect": "local_write",
+      "heavy": true,
+      "enabled": true
+    },
+    {
+      "id": "verify_market_db",
+      "name": "行情库一致性校验",
+      "category": "data",
+      "command": ["python", "smalltools/tools/verify/verify_market_db.py"],
+      "timeout_sec": 120,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "verify_parity",
+      "name": "KNN 双端一致性校验",
+      "category": "data",
+      "command": ["python", "AutoQuant/verify_parity.py"],
+      "timeout_sec": 180,
+      "success": {"exit_code": 0, "stdout_not_contains": ["Traceback"]},
+      "side_effect": "read_only",
+      "enabled": true
+    },
+    {
+      "id": "apk_install_help",
+      "name": "安装 APK 命令注册检查",
+      "category": "apk",
+      "command": ["python", "smalltools/build_install_apk.py", "--help"],
+      "timeout_sec": 30,
+      "success": {"exit_code": 0, "stdout_contains": ["--install-only"]},
+      "side_effect": "read_only",
+      "enabled": true
+    }
+  ],
+  "excluded_dangerous": [
+    {"id": "qmt_force_select_push", "reason": "会下模拟单，禁止自动冒烟"},
+    {"id": "push_bundle_default", "reason": "默认写 push_latest.json，且 --upload 会外发"},
+    {"id": "apk_install_real", "reason": "会真实安装 APK 到手机，需用户手动点"}
+  ]
+}

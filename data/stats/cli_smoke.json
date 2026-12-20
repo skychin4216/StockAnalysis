@@ -1,130 +1,130 @@
 {
- "generated": "2026-12-04 12:44:25",
+ "generated": "2026-12-20 14:39:00",
  "rows": [
   {
    "case": "市场环境三态",
    "cmd": "smalltools/market/market_env.py",
    "code": 0,
-   "ms": 349,
+   "ms": 372,
    "first": ""
   },
   {
    "case": "大盘 regime 快照",
    "cmd": "smalltools/market/market_snapshot.py",
    "code": 0,
-   "ms": 3675,
+   "ms": 3653,
    "first": "开始抓取全市场快照..."
   },
   {
    "case": "实时报价",
    "cmd": "smalltools/market/rt_quote.py sz002281 sh600141",
    "code": 0,
-   "ms": 1665,
+   "ms": 1482,
    "first": "{"
   },
   {
    "case": "板块实时",
    "cmd": "smalltools/sector/sector_quote.py --kw 半导体",
    "code": 0,
-   "ms": 3154,
+   "ms": 2731,
    "first": "== 板块候选扫描（腾讯快照，数据截至各自最新）=="
   },
   {
    "case": "交易日历",
    "cmd": "smalltools/trade/trade_calendar.py",
    "code": 0,
-   "ms": 524,
+   "ms": 391,
    "first": "缓存: end=2026-12-31 days=8797"
   },
   {
    "case": "活跃事件库",
    "cmd": "smalltools/news/event_kb.py",
    "code": 0,
-   "ms": 396,
+   "ms": 377,
    "first": "asof=2024-10-15 active=['fed_cut_24', 'ai_boom_24', 'geopolitics_25']"
   },
   {
    "case": "雷达 TOP10",
    "cmd": "smalltools/screen/ambush_rank.py --top 5",
    "code": 0,
-   "ms": 8582,
-   "first": "1. sh688521 芯原股份     分99 现价98.19 买区96.23~100.15 | 抄底(5日-21.3% 20日-52.7%) · ETF持仓"
+   "ms": 13214,
+   "first": "1. sh688521 芯原股份     分99 现价90.43 买区88.62~92.24 | 抄底(5日-21.3% 20日-52.7%) · ETF持仓("
   },
   {
    "case": "抄底扫描",
    "cmd": "smalltools/dip/dip_scan.py --json",
    "code": 0,
-   "ms": 7587,
+   "ms": 7598,
    "first": "[]"
   },
   {
    "case": "高息扫描",
    "cmd": "smalltools/dividend/dividend_watch.py --top 5",
    "code": 0,
-   "ms": 12794,
+   "ms": 14225,
    "first": "[dilution] 已载入 468 只频繁定增(非银行)名单（阈值>=2，自 2019-01-01）"
   },
   {
    "case": "首板三闸",
    "cmd": "smalltools/first_limit/first_limit_gate.py",
    "code": 0,
-   "ms": 8062,
-   "first": "温度计 rate=0.1662 n=349 冷期=False 股票=852 命中=0（gap 6~20）"
+   "ms": 7770,
+   "first": "温度计 rate=0.1759 n=324 冷期=False 股票=861 命中=0（gap 6~20）"
   },
   {
    "case": "共振信号",
    "cmd": "smalltools/resonance/resonance_signals.py",
    "code": 0,
-   "ms": 345,
+   "ms": 396,
    "first": ""
   },
   {
    "case": "做T区间",
    "cmd": "smalltools/t/t_range.py sh600141",
    "code": 0,
-   "ms": 17626,
-   "first": "【sh600141  次日做T范围】基准日 2026-12-03 昨收 21.61"
+   "ms": 23474,
+   "first": "【sh600141  次日做T范围】基准日 2026-12-18 昨收 21.00"
   },
   {
    "case": "解套算法",
    "cmd": "smalltools/unwind/unwind.py --help",
    "code": 0,
-   "ms": 358,
+   "ms": 379,
    "first": ""
   },
   {
    "case": "板块索引",
    "cmd": "smalltools/market/build_board_index.py --json",
    "code": 0,
-   "ms": 6835,
+   "ms": 7415,
    "first": "{"
   },
   {
    "case": "QMT 状态",
    "cmd": "smalltools/qmt/qmt_status.py",
    "code": 0,
-   "ms": 8459,
+   "ms": 5456,
    "first": "=== QMT 全景状态 ==="
   },
   {
    "case": "推送包体(--help)",
    "cmd": "smalltools/push/push_bundle.py --help",
    "code": 0,
-   "ms": 373,
+   "ms": 448,
    "first": "usage: push_bundle.py [-h] [--upload]"
   },
   {
    "case": "统计工作台",
    "cmd": "smalltools/workbench/stats_workbench.py --help",
    "code": "TIMEOUT",
-   "ms": 80411,
+   "ms": 30399,
    "first": ""
   },
   {
    "case": "四相核心",
    "cmd": "smalltools/phase/phase_core.py --help",
    "code": 0,
-   "ms": 393,
+   "ms": 444,
    "first": ""
   }
  ]
