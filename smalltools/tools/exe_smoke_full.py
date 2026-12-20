@@ -409,7 +409,7 @@ def main():
         pages["trade_ops"] = t
         mt = t.main_tabs
         names = tabs_of(mt)
-        assert names == ["操作台", "📖 README", "完整任务管理"], names
+        assert names == ["操作台", "📖 README", "模拟盘任务管理"], names
         # 多步骤结果：jobs 场景只勾本地步骤（0/1/3）→ 应分别出 3 张结果卡
         t.select_scene("jobs"); pump(150)
         st_jobs = t.cur_scene["steps"]
@@ -425,7 +425,7 @@ def main():
         assert all(st for st in card_sts) and all(x.strip() for x in card_txts), card_sts
         assert "任务" in card_txts[0], card_txts[0][:80]
         assert "auto_jobs_log" in card_txts[1], card_txts[1][:80]
-        assert "完整任务管理" in card_txts[2], card_txts[2][:80]
+        assert "模拟盘任务管理" in card_txts[2], card_txts[2][:80]
         # 回到日常巡检：复选框 / 复制
         t.select_scene("daily"); pump(150)
         chks = [c for c in t.findChildren(QCheckBox) if c.isVisible()]
