@@ -631,6 +631,11 @@ class QmtMonitorTab(QWidget):
         self.btn_live.setToolTip("全局 TRADE_LIVE 总闸与策略子闸状态（不是逐票开关；逐票开关在 持仓→逐票实盘）")
         self.btn_live.clicked.connect(self._show_live_gate)
         row.addWidget(self.btn_live)
+        # 2026-12-21：选股实盘/模拟独立开关（默认模拟；与持仓逐票开关互不影响）
+        self.btn_sel_live = self._btn("选股:模拟", "ghost")
+        self.btn_sel_live.setToolTip("选股自动下单 实盘/模拟（默认模拟）；写 data/qmt_bridge/auto_orders_config.json 的 live")
+        self.btn_sel_live.clicked.connect(self._toggle_sel_live)
+        row.addWidget(self.btn_sel_live)
         row.addStretch(1)
         self.btn_readme = self._btn("📖 使用说明", "ghost")
         self.btn_readme.clicked.connect(self._show_readme)
@@ -995,6 +1000,28 @@ class QmtMonitorTab(QWidget):
             rows = out
         self._fill_table(self.patrol_tbl, rows)
 
+    def _toggle_sel_live(self):
+        """切换选股自动下单 实盘/模拟（默认模拟）。"""
+        try:
+            AO = _load_auto_orders()
+            cur = bool(AO.selection_live())
+            new = not cur
+            AO.set_selection_live(new)
+            self._refresh_sel_live_btn(new)
+            self.status.setText("选股自动下单已切到：%s" % ("实盘" if new else "模拟"))
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "切换失败", str(e))
+
+    def _refresh_sel_live_btn(self, val=None):
+        try:
+            if val is None:
+                val = bool(_load_auto_orders().selection_live())
+            self.btn_sel_live.setText("选股:实盘" if val else "选股:模拟")
+            self.btn_sel_live.setStyleSheet(
+                "color:#FF5252; font-weight:bold;" if val else "")
+        except Exception:  # noqa: BLE001
+            self.btn_sel_live.setText("选股:—")
+
     def _live_gate_status(self):
         try:
             from live import live_trade_switch as _lts
@@ -1295,6 +1322,7 @@ class QmtMonitorTab(QWidget):
                 "已解锁" if _live else "未解锁", (" · 生效%d" % _n) if _live else ""))
         except Exception:  # noqa: BLE001
             self.btn_live.setText("总实盘闸 —")
+        self._refresh_sel_live_btn()
 
         patrol = d.get('_patrol') or []
         self._patrol_rows_cache = patrol

@@ -235,12 +235,17 @@ def write_orders(orders, meta=None, live=False):
     token = live_token() if live else ""
     _meta = dict(meta or {}, live=bool(live and token), token=token)
     # 2026-12-01：sim 标记来自账号属性 cfg.sim_account，不再读本地 QMT_SIM_BRIDGE 开关
+    try:
+        _sim_account = bool(load().get("sim_account", True))
+    except Exception:  # noqa: BLE001
+        _sim_account = True
     if live and token:
-        try:
-            if load().get("sim_account", True):
-                _meta["sim"] = True
-        except Exception:  # noqa: BLE001
-            pass
+        if _sim_account:
+            _meta["sim"] = True
+    # 2026-12-21：真实账号(sim_account=false) 只下发显式实盘单(sim=False)，
+    # 选股/持仓里仍为模拟(sim=True)的单不送进 QMT 实盘账号（防止模拟单变真单）。
+    if not _sim_account and orders:
+        orders = [o for o in orders if o.get("sim") is False]
     # 2026-11-23 P1-5：每笔订单带 ts（QMT侧据此拒绝跨日旧单，防重启重放）
     _now = time.strftime("%Y-%m-%d %H:%M:%S")
     payload = {

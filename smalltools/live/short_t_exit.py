@@ -436,7 +436,7 @@ def _build_bridge_order(r):
             r.get("code"), r.get("name"), "sell",
             int(r.get("sell_qty") or 0), float(r.get("price") or 0),
             reason="短T:" + str(r.get("why") or "")[:20],
-            sim=(False if r.get("live") else None))
+            sim=(not bool(r.get("live"))))
     except Exception:  # noqa: BLE001
         return None
 

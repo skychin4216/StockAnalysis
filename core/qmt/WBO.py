@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== 版本号（唯一来源；改版本只改这一行） =====
-WBO_VERSION = 'v20261221a'
+WBO_VERSION = 'v20261221b'
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
 #           日志横幅 [WBO_BUILD] 直接打印本常量；日志里没有该行 = QMT 跑的还是旧代码。
@@ -1423,6 +1423,17 @@ def _fetch_period_history(ContextInfo):
                     _ori = _ctx.get_market_data2(
                         _fields, [_c], _period, _start, _end, -1, "none", False, True)
                     _rows = (_ori or {}).get(_c)
+                    # 2026-12-21：QMT 本地未下载 1h 等周期历史时首次返回空 → subscribe_quote 兜底重试
+                    if _rows is None or (hasattr(_rows, "__len__") and len(_rows) == 0):
+                        try:
+                            _sub = getattr(_ctx, "subscribe_quote", None)
+                            if _sub:
+                                _sub(_c, _period, "none", None)
+                                _ori = _ctx.get_market_data2(
+                                    _fields, [_c], _period, _start, _end, -1, "none", True, True)
+                                _rows = (_ori or {}).get(_c)
+                        except Exception:
+                            _rows = None
                     if _rows is None:
                         continue
                     if hasattr(_rows, "iterrows"):
