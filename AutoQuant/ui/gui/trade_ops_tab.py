@@ -31,7 +31,7 @@ import time
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
-                             QPlainTextEdit, QPushButton, QScrollArea, QTabWidget, QToolButton,
+                             QPlainTextEdit, QPushButton, QScrollArea, QSplitter, QTabWidget, QToolButton,
                              QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
@@ -677,19 +677,24 @@ class TradeOpsTab(QWidget):
         quick.addWidget(self.cloud_status, 1)
         v.addLayout(quick)
 
-        body = QHBoxLayout()
+        body = QSplitter(Qt.Horizontal)
+        body.setChildrenCollapsible(False)
+        body.setHandleWidth(6)
         self.step_area = QScrollArea()
         self.step_area.setWidgetResizable(True)
-        self.step_area.setMinimumWidth(430)
+        self.step_area.setMinimumWidth(300)
         self.step_host = QWidget()
         self.step_layout = QVBoxLayout(self.step_host)
         self.step_layout.setContentsMargins(2, 2, 2, 2)
         self.step_area.setWidget(self.step_host)
-        body.addWidget(self.step_area, 1)
+        body.addWidget(self.step_area)
         self.runner = _ResultRunner()
-        self.runner.setMinimumWidth(520)
-        body.addWidget(self.runner, 1)
-        v.addLayout(body, 1)
+        self.runner.setMinimumWidth(300)
+        body.addWidget(self.runner)
+        body.setStretchFactor(0, 1)
+        body.setStretchFactor(1, 1)
+        body.setSizes([500, 620])
+        v.addWidget(body, 1)
 
         self.runner.goto_advanced = lambda title=None: self._goto_tab(title)
         self._adv_dialog = None

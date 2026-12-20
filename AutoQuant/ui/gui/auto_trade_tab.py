@@ -988,23 +988,17 @@ class AutoTradeTab(QWidget):
         name = self.mode_combo.currentData()
         if name == "qmt":
             env_live = (os.environ.get("TRADE_LIVE") or "").strip() in ("1", "true", "yes")
-            if not env_live:
-                QMessageBox.warning(
-                    self, "实盘未解锁",
-                    "切到 QMT 通道需要：\n"
-                    "1. QMT 客户端已登录，且本机装有客户端自带 xtquant 包\n"
-                    "   （本页 qmt 通道 import xtquant 直连；WBO 文件桥接是另一条链路）\n"
-                    "2. 开启总闸 TRADE_LIVE 及对应策略子闸（双重确认）\n\n"
-                    "当前仍使用 PAPER 模拟盘。")
-                self.mode_combo.setCurrentIndex(0)
-                return
-            if QMessageBox.question(
+            # 2026-12-20：实盘解锁提示/闸门状态移到 QMT 页（QMT 页头「实盘闸」按钮）；
+            # 这里只做真实报单的二次确认；未解锁时 trade_gateway 仍 fail-closed 走 dry_run。
+            if env_live and QMessageBox.question(
                     self, "确认实盘", "即将使用 QMT 真实报单，风险自负。继续？") != QMessageBox.Yes:
                 self.mode_combo.setCurrentIndex(0)
                 return
         try:
             self.engine = AJ.JobEngine(name, dry_run=(name != "qmt"))
-            self._log("已切换交易通道：%s" % name)
+            self._log("已切换交易通道：%s%s" % (
+                name, "" if name != "qmt" or (os.environ.get("TRADE_LIVE") or "").strip() in ("1", "true", "yes")
+                else "（实盘未解锁 → dry_run）"))
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "通道不可用", str(e))
             self.mode_combo.setCurrentIndex(0)

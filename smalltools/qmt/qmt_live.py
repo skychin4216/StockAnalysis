@@ -282,7 +282,7 @@ def merge_into_view(log=None):
                 "thresholds": [], "account": ACCOUNT_ID,
             }
             for _wk in ("wave_sold_ratio", "wave_peak", "wave_half_sold", "wave_pending_exit",
-                        "wave_t_keep"):
+                        "wave_t_keep", "mode", "locked", "core"):
                 if _wk in _ow:
                     _item[_wk] = _ow[_wk]
             kept.append(_item)

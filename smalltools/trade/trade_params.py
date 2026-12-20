@@ -642,11 +642,21 @@ def build_rows(is_tt=True, store=None, only_mode=None):
         from qmt.qmt_live import load as _qmt_load
         _qp = _qmt_load()
         if _qp:
-            by_acc["qmt_live"] = [
-                {"code": str(p.get("code") or "")[-6:], "name": p.get("name") or "",
-                 "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0)}
-                for p in _qp if str(p.get("code") or "")[-6:].isdigit()
-            ]
+            _qmt_old = {str(h.get("code") or "")[-6:]: h
+                        for h in by_acc.get("qmt_live", [])}
+            _rows = []
+            for p in _qp:
+                _c6 = str(p.get("code") or "")[-6:]
+                if not _c6.isdigit():
+                    continue
+                _row = {"code": _c6, "name": p.get("name") or "",
+                        "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0)}
+                _old = _qmt_old.get(_c6) or {}
+                for _k in ("mode", "locked", "core"):
+                    if _k in _old:
+                        _row[_k] = _old[_k]
+                _rows.append(_row)
+            by_acc["qmt_live"] = _rows
     except Exception:  # noqa: BLE001
         pass
     # 2026-12-11：本机 kline_store 未收录的票（如 ETF/新股）不要显示现价 0 / 盈亏 -100%，

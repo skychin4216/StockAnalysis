@@ -13,6 +13,7 @@ APK 对应实现：
 import datetime
 import os
 import sys
+import time
 
 from PyQt5.QtCore import Qt, QTimer, QTime, QThread, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
@@ -24,6 +25,9 @@ from PyQt5.QtWidgets import (
 
 # 2026-12-15：持仓/做T/解套页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
 AUTO_REFRESH_MS = 30000
+# 2026-12-20：做T/波段/解套三个子页共用一份 store+全 mode rows 缓存，
+# 避免每次切换都各自 load_store_slim + build_rows + advice（首次约数秒）。
+_BUNDLE_CACHE = {"key": None, "payload": None}
 
 # 让 exe 也能 import 到 smalltools/trade/trade_params.py
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -104,6 +108,14 @@ class _TradeRefreshThread(QThread):
 
     def run(self):
         try:
+            try:
+                _mt = os.path.getmtime(tp.HOLDINGS)
+            except OSError:
+                _mt = 0.0
+            key = (_mt, int(time.time() // 20))
+            if _BUNDLE_CACHE.get("key") == key and _BUNDLE_CACHE.get("payload"):
+                self.done.emit(_BUNDLE_CACHE["payload"])
+                return
             store = tp.load_store_slim(tp.needed_codes())
             bench = ((store.get("sh000001") or {}).get("snaps") or [])
             try:
@@ -111,14 +123,10 @@ class _TradeRefreshThread(QThread):
                 mkt_label = _me.state3(bench).get("label") or "中线"
             except Exception:  # noqa: BLE001
                 mkt_label = "中线"
-            rows_tt, rows_un, rows_sw = [], [], []
-            if self.mode in ("both", "tt"):
-                # 2026-12-19：做T/解套/波段页各自只列对应模式的持仓
-                rows_tt = tp.build_rows(True, store, only_mode="tt")
-            if self.mode in ("both", "un"):
-                rows_un = tp.build_rows(False, store, only_mode="un")
-            if self.mode in ("both", "swing"):
-                rows_sw = tp.build_rows(True, store, only_mode="swing")
+            # 一次算全三种 mode，三个子页共享；切换时不再各自重复读分片/算建议
+            rows_tt = tp.build_rows(True, store, only_mode="tt")
+            rows_un = tp.build_rows(False, store, only_mode="un")
+            rows_sw = tp.build_rows(True, store, only_mode="swing")
             adv_map = {}
             for r in rows_tt + rows_un + rows_sw:
                 code = str(r.get("code") or "")
@@ -142,9 +150,12 @@ class _TradeRefreshThread(QThread):
                                % (rs["cur"], rs["bias"]))
             except Exception:  # noqa: BLE001
                 mkt_txt = ""
-            self.done.emit({"store": store, "bench": bench, "mkt_label": mkt_label,
-                            "rows_tt": rows_tt, "rows_un": rows_un, "rows_swing": rows_sw,
-                            "adv_map": adv_map, "mkt_txt": mkt_txt})
+            payload = {"store": store, "bench": bench, "mkt_label": mkt_label,
+                       "rows_tt": rows_tt, "rows_un": rows_un, "rows_swing": rows_sw,
+                       "adv_map": adv_map, "mkt_txt": mkt_txt}
+            _BUNDLE_CACHE["key"] = key
+            _BUNDLE_CACHE["payload"] = payload
+            self.done.emit(payload)
         except Exception as e:  # noqa: BLE001
             self.failed.emit("%s: %s" % (type(e).__name__, e))
 

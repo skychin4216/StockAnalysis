@@ -193,8 +193,8 @@ class AccountOverviewTab(QWidget):
       · 双击股票行 → 该票历史做T明细。
     """
 
-    HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "参数", "备注"]
-    WIDTH = [110, 130, 55, 80, 60, 55, 90, 150, 150]
+    HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "参数", "备注", "操作方式"]
+    WIDTH = [110, 130, 55, 80, 60, 55, 90, 150, 150, 100]
 
     def __init__(self, parent=None, auto_refresh=True):
         super().__init__(parent)
@@ -377,6 +377,35 @@ class AccountOverviewTab(QWidget):
     def _mode_items():
         return _mode_items()
 
+    def _persist_mode(self, code, val):
+        """写 data/holdings.json 的逐票操作方式（原子写，供下拉/快捷按钮共用）。"""
+        import json
+        p = tp.HOLDINGS
+        data = tp.load_holdings()
+        hit = False
+        for h in data:
+            if str(h.get("code") or "")[-6:] == str(code or "")[-6:]:
+                h["mode"] = _norm_mode({"mode": val})
+                for _k in ("t_ratio", "no_cut", "add_cap_pct"):
+                    h.pop(_k, None)
+                hit = True
+                break
+        if not hit:
+            return False
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, p)
+        return True
+
+    def _on_mode_combo(self, code, combo):
+        val = combo.currentData()
+        if self._persist_mode(code, val):
+            # 延迟刷新，避免在 combo 信号栈里销毁当前控件
+            QTimer.singleShot(0, self.refresh)
+        else:
+            QMessageBox.warning(self, "找不到", "持仓里没有 %s" % code)
+
     def _set_mode(self):
         """快捷设置选中持仓的操作方式：做T / 解套 / 波段。"""
         from PyQt5.QtWidgets import QInputDialog
@@ -400,22 +429,9 @@ class AccountOverviewTab(QWidget):
         if not ok:
             return
         val = vals[items.index(txt)]
-        import json
-        p = tp.HOLDINGS
-        data = tp.load_holdings()
-        hit = False
-        for h in data:
-            if str(h.get("code") or "")[-6:] == code[-6:]:
-                h["mode"] = val
-                for _k in ("t_ratio", "no_cut", "add_cap_pct"):
-                    h.pop(_k, None)
-                hit = True
-                break
-        if not hit:
+        if not self._persist_mode(code, val):
             QMessageBox.warning(self, "找不到", "持仓里没有 %s" % code)
             return
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
         self.setToolTip("%s 操作方式：%s" % (code, txt))
         self.refresh()
 
@@ -466,7 +482,8 @@ class AccountOverviewTab(QWidget):
                  ("%.1f" % avg_amp) if avg_amp > 0 else "—",
                  ("可T%d/%d" % (can_t, n)) if n else "—",
                  ("合计市值 %.0f" % mv) if mv else "—",
-                 ("持有%d只 做T成功率%s" % (n, g["rate"]))]
+                 ("持有%d只 做T成功率%s" % (n, g["rate"])),
+                 "—"]
         for c, txt in enumerate(cells):
             it = QTableWidgetItem(txt)
             it.setBackground(QColor("#FFF3E0"))
@@ -482,6 +499,7 @@ class AccountOverviewTab(QWidget):
                 it.setForeground(QColor("#1B7A3D"))
             self.table.setItem(row, c, it)
         self._row_owner.append(-1)
+        self.table.setCellWidget(row, 9, None)
         self.table.setRowHidden(row, False)
 
     def _fill_stock(self, row, gi, r):
@@ -517,6 +535,16 @@ class AccountOverviewTab(QWidget):
                 it.setForeground(QColor("#6A1B9A"))
                 it.setToolTip("🔒 已锁定：程序不做T、不自动买卖、不参与削仓（点锁定/解锁 可解）")
             self.table.setItem(row, c, it)
+        combo = QComboBox()
+        for _lbl, _val in _mode_items():
+            combo.addItem(_lbl, _val)
+        combo.blockSignals(True)
+        combo.setCurrentIndex(max(0, combo.findData(_m)))
+        combo.blockSignals(False)
+        combo.setEnabled(not locked)
+        combo.currentIndexChanged.connect(
+            lambda _idx, _c=code, _cb=combo: self._on_mode_combo(_c, _cb))
+        self.table.setCellWidget(row, 9, combo)
         self._row_owner.append(gi)
         self.table.setRowHidden(row, False)
 
