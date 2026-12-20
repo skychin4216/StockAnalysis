@@ -116,13 +116,7 @@ object NodeRegistry {
                 weavePeriods = config["weavePeriods"] ?: "short,mid"
             )
         }
-        // 2026-09-12 K 线口诀（《常见K线图.txt》口诀五条 + 经典/大型形态；Python 端 kline_idiom 同构）
-        register("control_identify") { _, config ->
-            com.chin.stockanalysis.strategy.topology.nodes.ControlIdentifyNode(
-                sourceNode = config["sourceNode"] ?: "n_pool",
-                topN = config["topN"]?.toIntOrNull() ?: 0
-            )
-        }
+        // 2026-12-20：control_identify 老 usecase 已删，节点注册同步移除（实现文件保留供回溯）。
 
         // ══════════ 四相选股链（2026-11-01，PC 侧 assets/usecases/phase_*.xml 的镜像）══════════
         // 5 个层 pipeline 是两端共用的一份 XML：A 先验 -> B 粗筛 -> C 打分(C1/C2) -> D 否决 -> E 执行。
@@ -267,13 +261,7 @@ object NodeRegistry {
                 barsLimit = config["barsLimit"]?.toIntOrNull() ?: 140
             )
         }
-        register("inst_holding_judge") { _, config ->
-            com.chin.stockanalysis.strategy.topology.nodes.InstHoldingJudgeNode(
-                sourceNode = config["sourceNode"] ?: "n_inst_pool",
-                gradeFilter = config["gradeFilter"] ?: "",
-                maxRows = config["maxRows"]?.toIntOrNull() ?: 200
-            )
-        }
+        // 2026-12-20：inst_holding 老 usecase 已删，inst_holding_judge 节点注册同步移除。
         // ══════════ 国家队 / 大基金持有进出（2026-09-13；国家队资金研究.md + 机构突破指南.md） ══════════
         // 数据资产 data/national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
         // 判定算法单一事实源 = smalltools/_national_flow.py；资产内 snap 已含结果，双端只读不算，避免口径漂移。
@@ -570,15 +558,7 @@ object NodeRegistry {
                 mode = config["mode"] ?: "priority"
             )
         }
-        // 板块位置闸（2026-11-08）：PC `smalltools/_board_pos_gate.py` 的 APK 镜像。
-        // mode 默认 report（只记命中量）；切 bonus = 低位+8 / 中位−4 / 高位−12 的独立因子加减分，
-        // 只改排序不删票（coef 乘系数为旧口径，仅对照）。
-        register("board_pos_gate") { _, config ->
-            BoardPosGateNode(
-                mode = config["mode"] ?: "report",
-                sourceNode = config["sourceNode"] ?: "n_pool"
-            )
-        }
+        // 2026-12-20：board_pos_gate 老 usecase 已删，节点注册同步移除。
         // 绿盘强势筛选（2026-11-08）：PC `_green_strong_screen` 的 APK 镜像；
         // config 必须显式逐个透传，否则 XML 参数在 APK 静默失效。
         register("green_strong_screen") { _, config ->

@@ -30,16 +30,18 @@ USECASES = os.path.join(ROOT, "app", "src", "main", "assets", "usecases")
 for _p in (HERE, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from usecase_period_map import period_param_of, resolve_usecase, stake_of  # noqa: E402
 
 OUT_DIR = os.path.join(ROOT, "data", "quad_refresh")
 INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 
-# (类型, usecase id, period 参数) —— 与 APK PeriodTabAdapter 页序一致
+# (显示名, 周期 key) —— usecase id 一律由 usecase_period_map 解析，本文件不再自带映射。
+# 2026-12-20：此前手抄映射导致与 usecase_screen 漂移（旧链/写死 oscillation），故抽成唯一事实源。
 PERIODS = [
-    ("短线", "short_term_period", "short"),
-    ("中线", "mid_term_period", "mid"),
-    ("长线", "phase_long_oscillation", "long"),
-    ("基金", "etf_five_condition", "mid"),
+    ("短线", "short"),
+    ("中线", "mid"),
+    ("长线", "long"),
+    ("基金", "fund"),
 ]
 
 
@@ -133,13 +135,15 @@ def main():
     out = {"asof": asof, "state": state, "engine_fp": fp,
            "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
            "types": {}}
-    for i, (name, uc, period) in enumerate(PERIODS, 1):
+    for i, (name, period) in enumerate(PERIODS, 1):
         if types and name not in types:
             continue
-        print("[%d/4] %s（%s）执行中 …" % (i, name, uc), flush=True)
+        uc_actual = resolve_usecase(period, stake_of(state))
+        print("[%d/4] %s（%s）执行中 …" % (i, name, uc_actual), flush=True)
         t0 = time.time()
         try:
-            r = UseCaseRunner(uc, cache=a_cache, asof=asof, period=period,
+            r = UseCaseRunner(uc_actual, cache=a_cache, asof=asof,
+                              period=period_param_of(period),
                               seed_stage_outputs=seed).run(with_stages=(name == "基金"))
             if name == "基金":
                 picks = fund_picks(r.get("stages") or {}, args.fund_signal)

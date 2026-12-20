@@ -85,14 +85,18 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
                 putString("signal_filter", "tt")
             }
         }
-        2 -> SignalWorkbenchFragment().apply {
+        // 2026-12-19：波段（趋势持有·见顶分批清；镜像 PC 波段页）
+        2 -> SwingHoldingsFragment()
+        3 -> SignalWorkbenchFragment().apply {
             arguments = Bundle().apply {
                 putBoolean("signal_only", true)
                 putString("signal_filter", "un")
             }
         }
         // 2026-12-17：通知从工作台移入持仓页（第4个子Tab）
-        3 -> com.chin.stockanalysis.ui.NotificationPanelFragment()
+        4 -> com.chin.stockanalysis.ui.NotificationPanelFragment()
+        // 2026-12-19：做T巡诊（镜像 exe 持仓→做T巡诊，本地 Room 数据）
+        5 -> TPatrolFragment()
         else -> Fragment()
     }
 
@@ -104,7 +108,7 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
     /** 做T信号(tab1)/解套信号(tab2) 未读角标数（由 QuantWorkbenchFragment.refreshTTradeBadge 调用）。 */
     fun updateBadges(tt: Int, un: Int) {
         tabBadges[1] = tt
-        tabBadges[2] = un
+        tabBadges[3] = un
         applyBadges()
     }
 
@@ -170,6 +174,7 @@ class HoldingsMergedFragment : Fragment(), WorkbenchRefreshable {
 
     companion object {
         // 2026-10-31 用户口径：删除「账户管理」页（新增/删除/改名/资金已并入「账户」页工具条 + 长按账户名）
-        val TITLES = listOf("账户", "做T", "解套", "通知")  // 2026-12-17：通知从工作台移入
+        // 2026-12-19：新增「波段」与「做T巡诊」子页（镜像 PC/exe：交易执行三模式+巡诊）
+        val TITLES = listOf("账户", "做T", "波段", "解套", "通知", "做T巡诊")
     }
 }

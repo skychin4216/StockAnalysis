@@ -1291,17 +1291,15 @@ class MainWindow(QMainWindow):
         self.msg_consumer_tab = LazyTab(lambda: MsgConsumerTab(), "消息消费")
         right_panel.addTab(self.msg_consumer_tab, "消息消费")
         
-        # 持仓评估：2026-10-26 取消独立 Tab（APK 无此页，持仓相关已由「合并持仓」承载），
-        # 降级为「合并持仓 → 评估」子页，保留三维评分/健康度/卖出信号这些独有能力。
-        # 合并持仓页（2026-10-23 镜像 APK HoldingsMergedFragment：账户/做T/解套/账户管理 四合一，
-        # 复用既有 TradeWorkbenchTab(mode=tt/un) + 账户概览 + 账户管理）
+        # 合并持仓页（2026-12-17 镜像 APK HoldingsMergedFragment：账户/做T/解套/通知；
+        # 「账户管理」「买卖评估」不占 Tab，挂账户工具条弹对话框）
         try:
             from ui.gui.holdings_merged_tab import HoldingsMergedTab
             self.holdings_merged_tab = HoldingsMergedTab()
             try:
-                self.holdings_merged_tab.addTab(self._build_holding_tab(), "评估")
+                self.holdings_merged_tab.set_eval_factory(self._build_holding_tab)
             except Exception as _e2:  # noqa: BLE001
-                print(f"[gui] 持仓评估子页加载失败(不影响其它页): {_e2}")
+                print(f"[gui] 持仓评估入口注入失败(不影响其它页): {_e2}")
             right_panel.addTab(self.holdings_merged_tab, "合并持仓")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 合并持仓 tab 加载失败(不影响其它页): {_e}")
@@ -1371,18 +1369,17 @@ class MainWindow(QMainWindow):
         self.etf_tab = LazyTab(lambda: EtfTab(), "ETF")
         right_panel.addTab(self.etf_tab, "ETF")
 
-        # 2026-12-15 用户口径「exe UI 跟 APK 对齐」：APK 股池 = 备选池/龙头/行业/概念。
-        # 板块热度页（东财实时榜+成分龙头）拆成 3 个独立 tab 一一对应：
-        #   龙头=行业榜默认态(点板块看成分龙头) / 行业=行业榜 / 概念=概念榜。
+        # 2026-12-17 口径（对齐 APK commit 2fc552a8）：APK 股池把「行业/概念」
+        # 合并为一个「板块」入口（SectorBoardFragment 内部二级切行业/概念，
+        # 因东财 t:2/t:3 数据源不同不能删）。exe 同步：只挂 龙头 + 板块 两个 tab，
+        # 板块页用 MarketHotTab 自带的「行业/概念」下拉做内部切换，不再单列概念页。
         # 保留 self.market_hot_tab 指向「龙头」，兼容旧代码引用。
         from ui.gui.market_hot_tab import MarketHotTab
         self.market_hot_tab = LazyTab(lambda: MarketHotTab(concept=False), "龙头")
         right_panel.addTab(self.market_hot_tab, "龙头")
-        self.sector_industry_tab = LazyTab(lambda: MarketHotTab(concept=False), "行业")
-        right_panel.addTab(self.sector_industry_tab, "行业")
-        self.sector_concept_tab = LazyTab(lambda: MarketHotTab(concept=True), "概念")
-        right_panel.addTab(self.sector_concept_tab, "概念")
-        _mark("自选/抄底/ETF/龙头/行业/概念")
+        self.sector_board_tab = LazyTab(lambda: MarketHotTab(concept=False), "板块")
+        right_panel.addTab(self.sector_board_tab, "板块")
+        _mark("自选/抄底/ETF/龙头/板块")
 
         # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/news_authoritative.json）
         try:
@@ -1466,14 +1463,12 @@ class MainWindow(QMainWindow):
             print(f"[gui] 交易与运维 tab 加载失败(不影响其它页): {_e}")
         _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控/交易与运维")
         
-        # 选股建仓标签页（合并原「多周期选股」+「建仓计划」：
-        # ①多周期选股 → ②基于选股结果按资金规则生成整手订单）
-        right_panel.addTab(self._build_selection_position_tab(), "选股建仓")
-
+        # 2026-12-18 用户口径：取消「四周期刷新 / 选股建仓」两页区分 → 只保留单页选股（RefreshTab：
+        # 刷新/停止/清空日志 + 选股结果保留 + 巡诊记录）。原选股建仓页不再上屏（方法保留，不挂 Tab）。
         # 回测与拟合标签页（合并原「四周期回测」+「回溯拟合」：
         # 子页1 参数评估=固定参数逐日回放（含昨日验证）；子页2 滚动拟合=样本外滚动调参）
         right_panel.addTab(self._build_bt_wf_tab(), "回测与拟合")
-        _mark("选股建仓+回测与拟合")
+        _mark("回测与拟合")
 
         # 工作台统一回测标签页（对应 APK 我的工作台 回测能力，封装 smalltools/workbench/workbench.py 四策略）
         from ui.gui.workbench_tab import WorkbenchBacktestTab
@@ -1511,13 +1506,15 @@ class MainWindow(QMainWindow):
         # 2026-12-08 用户口径：APK 没有独立「强势」页 —— 强势是**埋伏结果页的一个列**
         # （WboShort.kt 趋势标签：c>MA20>MA60 且 20 日涨幅≥3%）。exe 已把该列并入「雷达」表，
         # 独立页删除（模块 strong_tab.py 同时删除，git 历史可恢复）。
-        # 指标（K线趋势 / 六信号打分，镜像 APK TechIndicatorQuantFragment）
+        # 行情（2026-12-17 镜像 APK MarketOverviewFragment：A股状态 / 沪深成交额 / 全球指数 / 要闻）
         try:
-            from ui.gui.indicator_tab import IndicatorTab
-            self.indicator_tab = LazyTab(lambda: IndicatorTab(), "指标")
-            right_panel.addTab(self.indicator_tab, "指标")
+            from ui.gui.market_overview_tab import MarketOverviewTab
+            self.market_overview_tab = LazyTab(lambda: MarketOverviewTab(), "市场行情")
+            right_panel.addTab(self.market_overview_tab, "市场行情")
         except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 指标(K线趋势) tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 行情 tab 加载失败(不影响其它页): {_e}")
+        # 指标（K线趋势 / 六信号打分）：2026-12-17 起并入「股池 → 扫描」（StockTab 子页），
+        # 不再单列一级 Tab（APK 同款）。
 
         # 自动交易原为一级 Tab；2026-12-09 已并入「交易与运维」高级区，
         # 模块 AutoTradeTab 仍保留并在高级区懒加载，不再单独挂载。
@@ -2835,6 +2832,20 @@ class MainWindow(QMainWindow):
         self.pos_commit_btn.setEnabled(False)
 
 
+    def _prewarm_common_tabs(self):
+        """启动后空闲预热常用惰性页（2026-12-18 性能巡检：首切 40~230ms，二次 0~2ms）。
+        只实体化控件，不改变当前选中页；失败静默（预热失败不影响功能，仍按需懒加载）。"""
+        for name in ("refresh_tab", "watchlist_tab", "dividend_tab", "dip_tab",
+                     "etf_tab", "stock_tab", "market_hot_tab", "sector_board_tab",
+                     "stats_tab", "trade_ops_tab", "tools_tab", "qmt_monitor_tab"):
+            w = getattr(self, name, None)
+            if w is not None and hasattr(w, "_ensure_real"):
+                try:
+                    w._ensure_real()
+                except Exception as e:  # noqa: BLE001
+                    print("[prewarm] %s 跳过: %s" % (name, str(e)[:100]))
+
+
 def _ensure_defender_exclusion():
     """冻结态 exe 启动时的 Defender 排除（2026-11-20 终版：零子进程、零黑窗、零 UAC）。
 
@@ -2959,6 +2970,7 @@ def main():
 
     # 启动局域网数据服务(供 APK 客户端直连: 候选/轮动/实时推送)
     # 2026-11-07：延迟到事件循环启动后再起，避免阻塞首屏绘制与 splash 关闭。
+    QTimer.singleShot(2500, window._prewarm_common_tabs)
     QTimer.singleShot(800, lambda: _start_data_service(window))
     QTimer.singleShot(3000, lambda: _boot_mark('alive 3s'))
     QTimer.singleShot(10000, lambda: _boot_mark('alive 10s'))

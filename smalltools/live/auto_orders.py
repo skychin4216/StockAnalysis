@@ -42,13 +42,41 @@ def _load(p, default):
 
 
 def _append_exec_log(rec):
-    """追加一条执行记录（失败也不影响主流程）。"""
+    """追加一条执行记录（失败也不影响主流程）。
+
+    2026-12-17：顺手落实 MAX_EXEC_ROWS（此前定义但未用，台账会无限增长）。
+    """
     try:
+        import io as _io
         os.makedirs(os.path.dirname(EXEC_LOG), exist_ok=True)
-        with open(EXEC_LOG, 'a', encoding='utf-8') as f:
+        with _io.open(EXEC_LOG, 'a', encoding='utf-8') as f:
             f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+        with _io.open(EXEC_LOG, 'r', encoding='utf-8') as f:
+            lines = f.readlines()
+        if len(lines) > MAX_EXEC_ROWS:
+            with _io.open(EXEC_LOG, 'w', encoding='utf-8') as f:
+                f.writelines(lines[-MAX_EXEC_ROWS:])
     except Exception:
         pass
+
+
+def _log_early(mode, reason, rows=0, sent_count=0, **extra):
+    """早退路径也留一行执行记录（2026-12-17）。
+
+    用户诉求「虽然没有结果，也写一行具体的执行时间」。此前 asof 非今日 /
+    非交易时段 / 动态闸暂停 / 写盘失败这些早退全部静默 return，exe「执行记录」
+    只看到零星几条，无法回答「今天到底跑过没有、几点跑的、为什么没单」。
+    """
+    rec = {
+        'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
+        'date': time.strftime('%Y-%m-%d'),
+        'mode': mode, 'submitted': 0, 'candidates': rows,
+        'reason': reason,
+        'push_asof': str(_load(PUSH, {}).get('asof') or ''),
+        'sent_count': sent_count,
+    }
+    rec.update(extra)
+    _append_exec_log(rec)
 
 
 def exec_log(n=30):
@@ -344,6 +372,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     if not dry:
         purge_stale_orders()
     if not dry and not _in_trade_window():
+        _log_early('write', '非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
         print('[auto_orders] 非交易时段，跳过下单（需预演设 AUTO_ORDERS_ANYTIME=1）')
         return 0
     # 2026-12-06：动态风控闸（默认 off）。dry 预览不受影响，便于随时查看闸的读数。
@@ -354,6 +383,8 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             print('[auto_orders][dynamic] ' + _r)
         if not gate['allow_new']:
             n_halt = _halt_unconsumed('；'.join(gate['reasons'])) if gate['cancel'] else 0
+            _log_early('write', '动态风控闸暂停新开仓：%s；撤未消费指令 %d 笔'
+                       % ('；'.join(gate['reasons'])[:120], n_halt))
             print('[auto_orders][dynamic] 暂停新开仓；撤未消费指令 %d 笔' % n_halt)
             return 0
         if gate.get('max_orders'):
@@ -363,6 +394,9 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     # 2026-11-26 P1修：只处理当日候选，绝不拿T-1的push下单
     asof = str(push.get('asof') or '')
     if not asof or asof != time.strftime('%Y-%m-%d'):
+        _log_early('dry' if dry else 'write',
+                   'push asof=%s 非今日（%s），跳过'
+                   % (asof or '空', time.strftime('%Y-%m-%d')))
         print('[auto_orders] push asof=%s 非今日，跳过' % asof)
         return 0
     rows = ((push.get('items') or {}).get('picks') or {}).get('rows') or []
@@ -492,6 +526,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         n = _QC.write_orders(orders, meta=meta, live=True)
         print('[auto_orders] write_orders ->', n)
     except Exception as e:
+        _log_early('write', 'write_orders失败：%s' % str(e)[:120], rows=len(rows))
         print('[auto_orders] write_orders失败: %s' % str(e)[:100])
         return 0
     state['sent'] = sorted(sent)

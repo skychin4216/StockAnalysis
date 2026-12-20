@@ -49,6 +49,7 @@ for _p in (HERE, USECASES):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from usecase_period_map import resolve_usecase  # noqa: E402
 from util.prod_paths import bt_accuracy_dir  # noqa: E402
 OUT_DIR = bt_accuracy_dir()
 HIST_JSONL = os.path.join(OUT_DIR, "history.jsonl")
@@ -61,13 +62,17 @@ INDEXES = ["sh000001", "sz399001", "sz399006", "sh000688"]
 # 旧版短线写 short_term_period、中线写 mid_term_period，而生产短线已是 wbo_short（2026-11-26 定稿）、
 # 中线走 mid_term_usecase（内部按三态 if 路由）→ 回测一套、生产一套（与长线当年的 bug 同型）。
 # A/B 回退：BT_SHORT_USECASE=legacy / BT_MID_USECASE=period。
-_SHORT_UC = "short_term_period" if os.environ.get("BT_SHORT_USECASE", "wbo_short").strip() == "legacy" else "wbo_short"
-_MID_UC = "mid_term_period" if os.environ.get("BT_MID_USECASE", "mid").strip() == "period" else "mid"
+# 2026-12-20：与 usecase_screen/quad_refresh 共用 usecase_period_map 唯一映射。
+# A/B 环境开关仅用于同窗口对照旧口径，不改变默认生产口径。
+_SHORT_UC = ("short_term_period" if os.environ.get("BT_SHORT_USECASE", "wbo_short").strip() == "legacy"
+             else resolve_usecase("short"))
+_MID_UC = ("mid_term_period" if os.environ.get("BT_MID_USECASE", "mid").strip() == "period"
+           else resolve_usecase("mid"))
 PERIODS = [
     ("短线", _SHORT_UC, "short"),
     ("中线", _MID_UC, "mid"),
-    ("长线", "phase_long_oscillation", "long"),   # 兼容位：run_anchor 按 state 覆盖
-    ("基金", "etf_five_condition", "mid"),
+    ("长线", resolve_usecase("long", "oscillation"), "long"),  # 兼容位：run_anchor 按 state 覆盖
+    ("基金", resolve_usecase("fund"), "mid"),
 ]
 TYPE_ORDER = [p[0] for p in PERIODS]
 

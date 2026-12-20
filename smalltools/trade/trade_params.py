@@ -611,10 +611,13 @@ def account_label(acc):
         return acc or "apk 精选"
 
 
-def build_rows(is_tt=True, store=None):
+def build_rows(is_tt=True, store=None, only_mode=None):
     """生成做T/解套表全部行（供 GUI 与自检共用）。
 
     返回 list[dict]：kind=account/row；account 行带 success_rate。
+
+    2026-12-19：逐票操作方式 mode=tt(做T)/un(解套)/swing(波段)，only_mode 可只取一种；
+    做T/解套/波段页各自只列对应模式的持仓（模式在「持仓 → 编辑持仓/操作方式」里设置）。
 
     2026-12-12：store 为空时改为**按票分片读取**（持仓票 + 指数），
     不再解析 400MB 全库（8.6s/+1.5GB → 毫秒级/几 MB）。
@@ -622,6 +625,13 @@ def build_rows(is_tt=True, store=None):
     if store is None:
         store = load_store_slim(needed_codes())
     holdings = load_holdings()
+
+    def _hm(h):
+        m = str(h.get("mode") or "").strip().lower()
+        if m in ("tt", "un", "swing"):
+            return m
+        return "un" if h.get("no_cut") else "tt"
+
     by_acc = {}
     for h in holdings:
         if not h.get("code"):
@@ -678,6 +688,10 @@ def build_rows(is_tt=True, store=None):
 
     rows = []
     for acc, hs in by_acc.items():
+        if only_mode:
+            hs = [h for h in hs if _hm(h) == only_mode]
+            if not hs:
+                continue
         wr = win_rate([h["code"] for h in hs])
         # 2026-11-15 对齐 APK：样本量过小（n<3）时 100% 是统计假象（全库仅 1 笔 CLOSED 也显示 100%），故 n<3 显示「样本不足」
         rate = ("%.0f%%(n=%d)" % (wr[0] * 100.0 / wr[1], wr[1])) if (wr and wr[1] >= 3) else ("样本不足(n=%d)" % wr[1]) if wr else "—"
@@ -700,31 +714,38 @@ def build_rows(is_tt=True, store=None):
                 amp_s = "%.1f" % rg["amp"]
             else:
                 low_s = high_s = amp_s = "—"
-            params = params_text(store, code, is_tt, h.get("turnover"))
+            _mode = _hm(h)
+            params = params_text(store, code, _mode == "tt", h.get("turnover"))
             # 2026-11-11：解套页里 T+0 新仓 / 浅亏不输出「加仓摊低·反弹减仓」
             gate_note = ""
-            try:
-                from screen import hold_age as HA 
-                _ok, _gw, _age = HA.unwind_eligible(h, pnl)
-                if not _ok:
-                    gate_note = "🆕 " + _gw
-            except ImportError:
-                pass
-            # 「操作」列 = 低吸/高抛 买卖区间合并（做T=低吸/高抛；解套=加仓摊低/反弹减仓）
-            if rg:
-                if is_tt:
-                    action_text = "低吸 %s｜高抛 %s" % (low_s, high_s)
-                elif gate_note:
-                    action_text = gate_note + "（先观察，不做解套）"
-                else:
-                    action_text = ("加仓摊低 %s｜反弹减仓 %s" % (low_s, high_s)) if pnl < 0 \
-                        else ("做T降成本 低吸 %s｜高抛 %s" % (low_s, high_s))
-            else:
+            if _mode == "un":
+                try:
+                    from screen import hold_age as HA 
+                    _ok, _gw, _age = HA.unwind_eligible(h, pnl)
+                    if not _ok:
+                        gate_note = "🆕 " + _gw
+                except ImportError:
+                    pass
+            # 「操作」列：做T=低吸/高抛；解套=滚动T→回本清；波段=趋势持有/见顶分批清
+            if _mode == "swing":
+                action_text = "波段：趋势持有（见顶减半/破位清仓）" if not gate_note else gate_note
+            elif _mode == "un" and gate_note:
+                action_text = gate_note + "（先观察，不做解套）"
+            elif not rg:
                 action_text = gate_note or "—"
+            elif _mode == "un":
+                if avg > 0 and cur >= avg:
+                    action_text = "回本清理（现价%.2f≥成本%.2f）" % (cur, avg)
+                else:
+                    action_text = "解套滚动T 低吸 %s｜高抛 %s｜回本%.2f清" % (low_s, high_s, avg)
+            else:
+                action_text = "低吸 %s｜高抛 %s" % (low_s, high_s)
             rows.append({
                 "kind": "row", "name": h.get("name") or code, "code": code,
                 "qty": qty, "cost": avg, "cur": cur, "pnl": pnl,
                 "low": low_s, "high": high_s, "amp": amp_s,
+                "mode": _mode,
+                "mode_cn": {"un": "解套", "swing": "波段"}.get(_mode, "做T"),
                 "action": action_text,
                 "params": params,
                 "note": (gate_note + "｜" if gate_note else "") + note_text(params),

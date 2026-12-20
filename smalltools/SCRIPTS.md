@@ -2030,6 +2030,10 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
   · `phase_select` / `phase_short_*` / `phase_mid_*` → APK `UseCaseExecution.kt` 按 id 路由
   · `inst_holding` / `board_pos_gate` → APK 有对应 Kotlin 节点并注册
   → **这些都**不是真孤儿，不能删。唯一可疑：`dip_buy_deep`（只有自己的 XML，无任何入口引用）。
+  **2026-12-20 更新（推翻上面 12-08 结论）**：用户要求只保留四周期选股，
+  `complete_closed_loop` / `inst_holding` / `board_pos_gate` / `fund_flow` / `control_identify` /
+  `sector_ambush_*` 老 usecase 及其独占 pipeline、别名、节点注册已删除；
+  APK 侧对应卡片/深度闭环分支同步移除。`phase_select`/`phase_short_*`/`phase_mid_*` 属四相白名单，保留。
   **2026-12-08 结论**：`dip_buy_deep` 已于当日确认零引用后删除（归档 `data/_deleted_20261208/`）；
   孤儿判定不再靠 grep 猜，改看自动生成的
   `.codebuddy/skills/stock-arch-map/reference/USECASE_ENTRY_MAP.md`（全 38 个 usecase 逐条给
@@ -2143,3 +2147,21 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 
 另修 `core/broker_api/qmt.py::probe()`：`QMT_PATH`/`QMT_ACCOUNT` 缺失不再 early-return
 （这两个只对**直连**有意义，文件桥不需要）→ 不再把「路径没配」误报成「整套 QMT 不可用」。
+
+## qmt/cb_signal_eval.py（2026-12-19 新增）
+可转债 T+0 信号（WBO_CB）效果统计：读 `cb_signals.json`（含观察态）+ `cb_export.json`（合约名/昨收）+ `minute_export.json`（分钟K），
+按 WBO_CB.py 同参数（止盈+2%/止损-3%）算当日 T+0 成功率/均值/盈亏比；有 CB 日线分片时补 D+1/D+5 胜率/均值/盈亏比，否则标 pending。
+落 `data/stats/cb_signal_eval.json`。exe「自动交易→QMT→💴可转债T+0」分段展示。
+用法：`python smalltools/qmt/cb_signal_eval.py`（打印摘要+落盘）/ `--json`（只输出 JSON）。
+
+## screen/shrink_smallcap.py + ShrinkSmallCapGate.kt（2026-12-19 高位闸修复）
+缩量低市值超跌反包补票原只查「当日涨停+近10日有≤-8%大跌」，缺高位闸 → 东方海洋(sz002086) 20日+87%/pos60=0.94 仍被当超跌反包接盘。
+双端新增 `MAX_RET20=30%` + `MAX_POS60=0.70` 两道闸（超跌反包须仍在低位），东方海洋实测被过滤；APK `compileDebugKotlin` 通过。
+
+## screen/shrink_smallcap_bt.py（2026-12-20 新增）
+缩量低市值超跌反包历史回测：复刻 shrink_smallcap 判据全池回放，按入选时 ret20 分桶统计 D+1/3/5 收益/胜率/盈亏比/区间回撤，验证高位闸依据。
+结论落 `data/stats_archive/shrink_smallcap_bt.json` + 手册 §215。用法：`python smalltools/screen/shrink_smallcap_bt.py`。
+
+## signals/volume_market_signal.py（2026-12-20 新增）
+参考「成交量预测大盘+W双底放量突破」文档的本机数据版：大盘量能四态(sh000001日线)+10点量代理(minute_history)+正T/反T偏置+板块W双底/放量突破扫描(sector_flow_hist)。
+输出 `data/stats/volume_market_signal.json`。用法：`python smalltools/signals/volume_market_signal.py`（`--json` 只输出）。

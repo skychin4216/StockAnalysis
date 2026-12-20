@@ -24,20 +24,19 @@ _SMALLTOOLS_DIR = os.path.normpath(os.path.join(
 
 
 def _load_ctl():
-    """加载 smalltools.daemon._daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
+    """加载 smalltools 的 daemon_ctl（frozen 已收集；源码模式补 sys.path）。"""
     try:
         from util import bootstrap as _bs_path # noqa: PLC0415
         _bs_path.ensure_path()
     except Exception:
         pass
-    if "_daemon_ctl" not in sys.modules:
-        try:
-            from daemon import daemon_ctl as _daemon_ctl # noqa: PLC0415  (frozen: PyInstaller 已收集)
-        except ImportError:
-            if os.path.isdir(_SMALLTOOLS_DIR) and _SMALLTOOLS_DIR not in sys.path:
-                sys.path.insert(0, _SMALLTOOLS_DIR)
-            from daemon import daemon_ctl as _daemon_ctl # noqa: PLC0415
-    return sys.modules["_daemon_ctl"]
+    try:
+        from daemon import daemon_ctl as _daemon_ctl # noqa: PLC0415  (frozen: PyInstaller 已收集)
+    except ImportError:
+        if os.path.isdir(_SMALLTOOLS_DIR) and _SMALLTOOLS_DIR not in sys.path:
+            sys.path.insert(0, _SMALLTOOLS_DIR)
+        from daemon import daemon_ctl as _daemon_ctl # noqa: PLC0415
+    return _daemon_ctl
 
 
 _PUBLISH = "publish"

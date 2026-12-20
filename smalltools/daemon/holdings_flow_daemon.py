@@ -276,6 +276,9 @@ def _tencent_one(code6):
             "pct": float(f[32] or 0),
             "pe_rate": float(f[39] or 0) or None,
             "pb_rate": float(f[46] or 0) or None,
+            # 2026-12-19 ETF：f78=IOPV, f77=折溢价率%
+            "iopv": float(f[78] or 0) if len(f) > 78 else 0.0,
+            "premium_pct": float(f[77] or 0) if len(f) > 77 else 0.0,
         }
     except (ValueError, IndexError):
         return {}
@@ -514,6 +517,25 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
     name = h.get("name") or code
     msgs = []
     marks = []   # (state_key) 触发的去重 key
+    try:
+        from util.stock_filter import is_etf as _is_etf
+        _etf = _is_etf(code)
+    except Exception:  # noqa: BLE001
+        _etf = False
+
+    # 2026-12-19：ETF 专属估值告警（IOPV 溢价/折价），替代个股 PE/PB 口径
+    if _etf and quote and float(quote.get("iopv") or 0) > 0:
+        try:
+            from market import index_valuation as _iv
+            lvl, emsg = _iv.etf_premium_alert(name, code, quote.get("price"),
+                                             quote.get("iopv"), quote.get("premium_pct"))
+            if emsg:
+                key = "holding:%s:ETF_PREMIUM:%s" % (code, lvl)
+                if force_push or _dedup_ok(state["holdings"], key, HOLDING_DEDUP_HOURS):
+                    msgs.append(emsg)
+                    marks.append(key)
+        except Exception:  # noqa: BLE001
+            pass
 
     # 实时行情维度：PB / 价格（PE 暂未列入阈值，但保留扩展位）
     if quote:
@@ -526,7 +548,7 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
             # PB / 价格（来自腾讯实时）
             if dim == "PB":
                 cur = quote.get("pb_rate")
-                if cur is None or cur <= 0:
+                if _etf or cur is None or cur <= 0:
                     continue
             elif dim == "价格":
                 cur = quote.get("price")
@@ -552,6 +574,8 @@ def _check_holding(h, quote, perf, macd, state, force_push=False):
             val = t.get("val")
             action = t.get("action") or ""
             reason = t.get("reason") or ""
+            if _etf:
+                continue          # ETF 无个股 ROE/营收/净利口径
             cur = None
             unit = "%"
             if dim == "ROE":
@@ -748,7 +772,13 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
                 pred_high = pr.get("pred_high")
         except Exception:
             pass
-    pe = quote.get("pe_rate")
+    try:
+        from util.stock_filter import is_etf as _is_etf
+        _etf = _is_etf(code)
+    except Exception:  # noqa: BLE001
+        _etf = False
+    # ETF/基金无个股 PE 口径（字段 0/缺失会被误判成亏损 → 减仓控风险）
+    pe = None if _etf else quote.get("pe_rate")
     sjltz = perf.get("sjltz")
     path = (h.get("path") or "").strip()
     is_div = path in ("高股息", "高股息红利", "红利")
@@ -781,7 +811,7 @@ def _check_trim_advice(h, quote, perf, macd, state, force_push=False):
     # ── 决策 ──
     pe_ok = (pe is not None and 0 < pe <= 25)
     profit_ok = (sjltz is not None and sjltz > 0)
-    funda_ok = pe_ok or is_div or profit_ok or cyclical
+    funda_ok = _etf or pe_ok or is_div or profit_ok or cyclical
     # 明确清仓：仅用户预设「止损」触发
     liq = user_stop
     # 强力减仓：主力出货 或 加息杀估值期高估值/亏损
@@ -1158,6 +1188,12 @@ def run_once(force_push=False, dry=False):
             if ph.get("phase") == "杀估值期":
                 for h in holdings:
                     code = h.get("code") or ""
+                    try:
+                        from util.stock_filter import is_etf as _is_etf
+                        if _is_etf(code):
+                            continue          # ETF 无个股 PE 杀估值口径
+                    except Exception:  # noqa: BLE001
+                        pass
                     q = quotes.get(code) or {}
                     pe = q.get("pe_rate")
                     if pe is None:

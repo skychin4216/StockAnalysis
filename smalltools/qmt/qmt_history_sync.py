@@ -93,6 +93,74 @@ def request(all_=False):
     print('QMT 重编译策略后每轮拉 50 只累积写 qmt_kline_store.json；用 --status 查进度')
 
 
+def etf_codes():
+    """27 只主题 ETF（data/etf_holdings.json）+ SECTOR_ETF_EXTRA → QMT 码（510050.SH 形式）。"""
+    cands = []
+    try:
+        funds = json.load(open(os.path.join(ROOT, 'data', 'etf_holdings.json'),
+                               encoding='utf-8')).get('funds') or []
+        for f in funds:
+            c = str(f.get('code') or '')
+            if c:
+                cands.append(c)
+    except Exception:
+        pass
+    try:
+        from screen import etf_sector_trend as ET
+        cands += list(ET.SECTOR_ETF_EXTRA.values())
+    except Exception:
+        pass
+    out = []
+    for c in cands:
+        q = to_qmt(c)
+        if q and q not in out:
+            out.append(q)
+    return out
+
+
+def request_etf():
+    """2026-12-19：把 27 只主题 ETF 日线并入 QMT 全历史请求队列（增量，不清进度）。
+
+    QMT 策略 WBO 用 ContextInfo.get_market_data2 拉取任意码日线（含 ETF），
+    每轮取 bars<20 的码 → 写 data/qmt_bridge/qmt_kline_store.json；
+    因此 ETF 缺 ≥25 根（MA20 需要）时走这里即可，无需另开接口。
+    """
+    codes = etf_codes()
+    if not codes:
+        print('无 ETF 代码（data/etf_holdings.json 缺失）')
+        return []
+    try:
+        os.makedirs(BRIDGE, exist_ok=True)
+    except OSError as e:
+        print('创建桥接目录失败 %s: %s' % (BRIDGE, e))
+        return []
+    try:
+        d = json.load(open(REQ, encoding='utf-8'))
+        if not isinstance(d, dict):
+            d = {}
+    except Exception:
+        d = {'start': '20080101'}
+    old = [str(c) for c in (d.get('codes') or [])]
+    oldset = set(old)
+    added = [c for c in codes if c not in oldset]
+    merged = old + added
+    d['codes'] = merged
+    d['n'] = len(merged)
+    d.setdefault('start', '20080101')
+    d['done'] = int(d.get('done') or 0)
+    d['skipped'] = int(d.get('skipped') or 0)
+    if added:
+        # 有新票：重新置 running，WBO 按「bars<20 才拉」断点续传，已完成票不会重拉
+        d['status'] = 'running'
+        d['ts'] = time.time()
+        tmp = REQ + '.tmp'
+        json.dump(d, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
+        os.replace(tmp, REQ)
+    print('QMT 历史请求并入 ETF %d 只（新增 %d）→ 总 %d 只；QMT 运行时自动补齐'
+          % (len(codes), len(added), len(merged)))
+    return added
+
+
 def status():
     if not os.path.exists(QSTORE):
         print('qmt_kline_store.json 不存在（QMT 尚未开始导出或策略未重编译）')
@@ -128,9 +196,11 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--request', action='store_true')
     ap.add_argument('--all', action='store_true')
+    ap.add_argument('--request-etf', action='store_true')
     ap.add_argument('--status', action='store_true')
     ap.add_argument('--promote', action='store_true')
     a = ap.parse_args()
     if a.status: status()
     elif a.promote: promote()
+    elif a.request_etf: request_etf()
     else: request(a.all)

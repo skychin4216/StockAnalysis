@@ -39,6 +39,8 @@ sys.path.insert(0, HERE)
 from util.prod_paths import apk_picks_dir, review_dir  # noqa: E402
 RECORD_DIR = os.path.join(HERE, "records", "cloud")
 OUT_DIR = apk_picks_dir()
+# 2026-12-18 用户口径：策略信号统计从 2026-12-15 起，之前的推送/订单清空归档不再入库
+ORDERS_MIN_DATE = "2026-12-15"
 
 # 镜像表名 → 台账文件名
 TABLES = {
@@ -126,6 +128,9 @@ def sync(log=print):
             for m in ms:
                 for r in _rows_of(m, table):
                     if not isinstance(r, dict):
+                        continue
+                    # 2026-12-18 用户口径：策略信号统计从 2026-12-15 起，之前的推送/订单清空不再入库
+                    if fname == "orders.jsonl" and str(r.get("trade_date") or "")[:10] < ORDERS_MIN_DATE:
                         continue
                     k = tuple(str(r.get(x) or "") for x in keys)
                     if k in seen:

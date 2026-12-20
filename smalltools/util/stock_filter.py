@@ -51,6 +51,25 @@ def is_main_board(code):
                 or bare.startswith("87") or bare.startswith("92"))
 
 
+def is_etf(code):
+    """ETF/LOF/基金判定（沪 51/56/58、深 15/16/18；与 APK BoardUtils.isEtf 同式）。
+
+    2026-12-19：ETF 无个股 PE/PB 基本面口径（持仓监控不得报「亏损/破净/高估值」误报），
+    且用户口径「ETF 已持仓无论如何保留一手（100股）」。
+    """
+    c = str(code or "").strip().lower()
+    if not c:
+        return False
+    if "." in c:
+        bare = c.split(".", 1)[0][-6:]
+    else:
+        x = c[-6:] if len(c) >= 6 else c
+        bare = x[-6:]
+    if len(bare) < 6:
+        return False
+    return bare[:2] in ("51", "56", "58", "15", "16", "18")
+
+
 def is_st_name(name):
     nm = str(name or "").upper()
     if not nm:

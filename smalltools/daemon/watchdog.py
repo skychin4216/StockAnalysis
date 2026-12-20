@@ -111,6 +111,7 @@ def main():
     import datetime as _dt
     print("[watchdog] 启动，每 %ds 巡检（含挂死探测）" % INTERVAL, flush=True)
     _probe_fail_streak = 0
+    _start_fail_ts = {}     # 2026-12-18：守护名 → 上次 start_one 失败时间（失败退避 120s）
     # 2026-12-16：进入循环**之前**先写一次心跳 —— 否则启动自验（25s 窗口）
     # 可能赶不上首轮循环而把健康的 watchdog 当卡死杀掉。
     try:
@@ -163,10 +164,25 @@ def main():
                     if _alive["state"] == DH.ALIVE:
                         continue                                     # 活着 → 不动
                     try:
+                        # 2026-12-18：启动失败要可见 + 退避（原来 ok=False 静默丢弃 →
+                        # 子进程卡死时每 ~87s 盲目重拉起一次，整段时间日志里只有「publish 启动」空行）。
+                        _fail_gap = time.time() - _start_fail_ts.get(d["name"], 0)
+                        if _fail_gap < 120:
+                            continue
                         r = dc.start_one(d)
                         msg = r.get("msg", "")
                         if r.get("ok") and msg not in _SKIP_MSGS:
                             print("[watchdog] 拉起 %s: %s" % (d["name"], msg), flush=True)
+                            _start_fail_ts.pop(d["name"], None)
+                        elif not r.get("ok"):
+                            _start_fail_ts[d["name"]] = time.time()
+                            print("[watchdog] 拉起 %s 失败: %s（120s 后重试）" % (
+                                d["name"], msg), flush=True)
+                            try:
+                                DH.ops_note("watchdog_start_fail",
+                                            "%s: %s" % (d["name"], msg))
+                            except Exception:                    # noqa: BLE001
+                                pass
                     except Exception:                            # noqa: BLE001
                         traceback.print_exc()
 

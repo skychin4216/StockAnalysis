@@ -65,7 +65,7 @@ class StockSelectionSystemFragment : Fragment() {
 
         val infos = UseCaseLoader.listUseCases()
             .filter { it.id != "common" && !it.id.endsWith("_period") }
-            .sortedBy { if (it.id == "complete_closed_loop") 0 else 1 }
+            .sortedBy { if (it.id == "wbo_short") 0 else 1 }
         if (infos.isEmpty()) {
             list.addView(TextView(requireContext()).apply {
                 text = "暂无可用选股方案（UseCaseLoader 未初始化）"
@@ -78,7 +78,7 @@ class StockSelectionSystemFragment : Fragment() {
             infos.forEach { list.addView(buildCard(it)) }
         }
         // 2026-10-15：顶部「🔄 刷新 + 成功率」行（刷新=重跑精选方案；成功率=整体配对做T胜率）
-        val highlightInfo = infos.firstOrNull { it.id == "complete_closed_loop" } ?: infos.firstOrNull()
+        val highlightInfo = infos.firstOrNull { it.id == "wbo_short" } ?: infos.firstOrNull()
         val topRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(8)); setBackgroundColor(Color.WHITE)
@@ -116,7 +116,7 @@ class StockSelectionSystemFragment : Fragment() {
 
     /** 构建单个选股方案卡片 */
     private fun buildCard(info: UseCaseLoader.UseCaseInfo): View {
-        val highlight = info.id == "complete_closed_loop"
+        val highlight = info.id == "wbo_short"
         val card = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(if (highlight) Color.parseColor("#FFF8E1") else Color.WHITE)

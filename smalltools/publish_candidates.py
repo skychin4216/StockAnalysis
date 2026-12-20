@@ -193,6 +193,29 @@ def board_of(code):
     return "主板"
 
 
+def norm_ratio(score):
+    """2026-12-19 修 ratio=102.94 口径异常：把 DAG 各臂量级不一（0~1 / 0~100 / 原始涨幅%）
+    的 score 统一归一到 0~1 的 ratio 字段（排序仍同序，单调映射）。
+
+    - score <= 1 视为已是 0~1（如长线 0.916）
+    - 1 < score <= 100 视为百分制（如中线 70、WBO 96）→ /100
+    - score > 100（如抄底 dip 的 ret60+abs(drop)=102.94）→ clamp 到 1.0
+    - 负数 → 0
+    ratio 只用于排序/展示，不作为真实胜率；原始 score 另存 `score` 字段供追溯。
+    """
+    try:
+        s = float(score or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if s <= 0:
+        return 0.0
+    if s <= 1:
+        return round(s, 4)
+    if s <= 100:
+        return round(s / 100.0, 4)
+    return 1.0
+
+
 
 def hot_sectors(cache, industry, asof, top=8, window=20):
     """行业近 window 日平均涨幅（东财行业口径），供清单展示 + 板块代理过滤。
@@ -1185,7 +1208,8 @@ def apply_auction_direct(data, cache=None):
             "secid": sid, "name": h.get("name") or sid,
             "industry": (h.get("sector") or "其他"),
             "board": board_of(sid[2:]),
-            "pass": 1, "total": 1, "ratio": float(h.get("score") or 0),
+            "pass": 1, "total": 1, "ratio": norm_ratio(h.get("score")),
+            "score": round(float(h.get("score") or 0), 4),
             "ambush": False, "flash": "", "signal_period": "短线",
             "auction_direct": h.get("tier"),
         })
@@ -1238,7 +1262,9 @@ def build_candidates(cache, industry, ctx=None):
                     "industry": industry.get(sid[2:], "其他"),
                     "board": board_of(sid[2:]),
                     "pass": ex.get("pass", 1), "total": ex.get("total", 1),
-                    "ratio": float(o.get("score", 0) or 0),
+                    # 2026-12-19：ratio 统一 0~1（原直接塞 score 导致 102.94 口径异常）；原始分另存 score。
+                    "ratio": norm_ratio(o.get("score", 0)),
+                    "score": round(float(o.get("score", 0) or 0), 4),
                     "ambush": False, "flash": "", "signal_period": _PERIOD_KEY.get(p, p),
                     # 2026-11-26：WBO主战场特殊标记（区分旧dag+round）
                     "wbo_flag": ex.get("main_flag") or ex.get("wbo_scheme") or "",
@@ -7604,6 +7630,82 @@ def _offhour_watch_until(target, dry, log, stop_check):
         _sleep_until(nxt, stop_check)
 
 
+def _ensure_limit_pool_today():
+    """每日一次：涨停收盘票积累池 + 近 N 日涨停回调优先名单（2026-12-18）。"""
+    try:
+        import json as _json
+        from first_limit import first_limit_archive as _FL
+        stamp = os.path.join(ROOT, "data", "first_limit_pool_last.json")
+        today = time.strftime("%Y-%m-%d")
+        if os.path.isfile(stamp):
+            try:
+                if _json.load(open(stamp, encoding="utf-8")).get("date") == today:
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+        # 2026-12-19：SQLite 池（data/first_limit_pool.db）：最近10交易日首次触板/涨停（3/2/1星）、
+        # 趋势向下直接剔除；回调窗口默认 10 日（5v10 回测 10 日略优，故默认 10）
+        _res = _FL.refresh(keep_days=_FL.KEEP_DAYS, days=_FL.PULLBACK_DAYS)
+        _pb = _res.get("pullback") or {}
+        with open(stamp, "w", encoding="utf-8") as f:
+            _json.dump({"date": today, "n": _res.get("kept", 0),
+                        "pullback": _pb.get("n", 0)}, f)
+        print("[涨停池] 最近%d日首次触板/涨停%d条→入池%d(趋势剔除%d/跌停剔除%d)｜回调%d只(DB)"
+              % (_res.get("keep_days", 10), _res.get("scanned_first", 0),
+                 _res.get("kept", 0), _res.get("down_pruned", 0),
+                 _res.get("limit_down_pruned", 0), _pb.get("n", 0)), flush=True)
+        try:
+            from screen import etf_sector_trend as _ET
+            _et = _ET.build()
+            if _et.get("ok"):
+                print("[板块趋势] %s 代理=%s 向下%d只" % (
+                    _et.get("as_of"), _et.get("proxy"), _et.get("down_n")), flush=True)
+        except Exception as _e:  # noqa: BLE001
+            print("[板块趋势] 跳过: %s" % str(_e)[:100], flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("[涨停池] 跳过: %s" % str(e)[:100], flush=True)
+
+
+def _ensure_etf_trend_live(log=print, min_interval=1800):
+    """ETF 日线 + 板块趋势闸门盘中周期刷新（2026-12-19 用户问「ETF 是否实时更新」）。
+
+    原：只在守护启动时 `_ensure_limit_pool_today()` 里 build 一次（08:00 拿到的是昨收）。
+    现：交易日每 30 分钟（[min_interval] 秒）重建一次 → 盘中 ETF 当日进行中 K 线 + 趋势闸门随之更新。
+    """
+    try:
+        import json as _json
+        stamp = os.path.join(ROOT, "data", "etf_sector_trend_last.json")
+        now = time.time()
+        last = 0.0
+        try:
+            last = float(_json.load(open(stamp, encoding="utf-8")).get("ts") or 0)
+        except Exception:
+            last = 0.0
+        if now - last < min_interval:
+            return
+        # 先写时间戳做节流（失败也不每轮重试刷屏）
+        os.makedirs(os.path.dirname(stamp), exist_ok=True)
+        with open(stamp, "w", encoding="utf-8") as _f:
+            _json.dump({"ts": now, "date": time.strftime("%Y-%m-%d")}, _f)
+        if datetime.datetime.now().weekday() >= 5:
+            return
+        from screen import etf_sector_trend as _ET
+        et = _ET.build()
+        if et.get("ok"):
+            with open(stamp, "w", encoding="utf-8") as _f:
+                _json.dump({"ts": now, "date": time.strftime("%Y-%m-%d"),
+                            "generated_at": et.get("generated_at"), "as_of": et.get("as_of"),
+                            "proxy": et.get("proxy"), "stale": et.get("stale"),
+                            "down_n": et.get("down_n")}, _f, ensure_ascii=False)
+            log("[板块趋势] 周期刷新 as_of=%s proxy=%s down=%s" % (
+                et.get("as_of"), et.get("proxy"), et.get("down_n")))
+    except Exception as e:  # noqa: BLE001
+        try:
+            log("[板块趋势] 周期刷新跳过: %s" % str(e)[:100])
+        except Exception:
+            pass
+
+
 def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                  log=print, stop_check=None):
     """盘段守护 v4（2026-09-11 用户确认节奏；2026-09-13 间隔 15→10 分钟）：
@@ -7626,6 +7728,21 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
     _inbox_last_ts = [0]  # inbox 扫描节流（每 60 秒最多一次，详见主循环）
     log("盘段守护 v4：08:00 盘前情报 → 09:00 预热/亚太情报 → 09:20 盘前速览 → 09:30 起每10分选股 "
         "→ 11:31 午间总结 → 13:00 起每10分 → 15:00 尾盘 → 15:10 收盘总结 → 15:20 表格化复盘")
+    # 2026-12-18：长动作（盘段首刷下载+DAG 选股 1~10 分钟、整轮 598s）期间主循环不回到顶部写心跳，
+    # 心跳会被 watchdog/status 判旧；用后台线程每 30s 独立写心跳（与主循环同一 writer，原子替换）。
+    try:
+        import threading as _thr
+        def _hb_loop():
+            while stop_check is None or not stop_check():
+                try:
+                    DH.write_heartbeat("publish", slot=_slot_of(dt.datetime.now()),
+                                       interval=interval, dry=bool(dry))
+                except Exception:                                # noqa: BLE001
+                    pass
+                time.sleep(30)
+        _thr.Thread(target=_hb_loop, name="publish-hb", daemon=True).start()
+    except Exception as _e:                                      # noqa: BLE001
+        log("心跳线程启动跳过: %s" % str(_e)[:60])
     # 2026-09-15：启动即冲刷推送积压队列（密钥迁移/断网期间失败落盘的消息，
     # 通道恢复后开机即补发，不等到下一个动作点）
     try:
@@ -7641,6 +7758,7 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
             log("启动日切：清空跨日旧单 %d 笔" % _n)
     except Exception as e:  # noqa: BLE001
         log("启动日切清理跳过: %s" % str(e)[:80])
+    _ensure_limit_pool_today()
     while stop_check is None or not stop_check():
         now = datetime.datetime.now()
         # 2026-12-16：每轮写**独立心跳文件**（不依赖日志 mtime）。
@@ -7702,6 +7820,8 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     log("✓ inbox 本轮处理 %d 个文件（详见微信推送 + data/outbox/）" % n)
         except Exception as e:  # noqa: BLE001
             log("inbox 扫描异常: %s %s" % (type(e).__name__, e))
+        # 2026-12-19：交易日每 30 分钟刷新 ETF 日线 + 板块趋势（盘中随 ETF 实时走）
+        _ensure_etf_trend_live(log)
         slot = _slot_of(now)
         # ── 08:00-08:59 盘前情报（宏观 + 美股收盘 → 利好利空板块 → 候选标的 → 存库）──
         if slot == "pre8":

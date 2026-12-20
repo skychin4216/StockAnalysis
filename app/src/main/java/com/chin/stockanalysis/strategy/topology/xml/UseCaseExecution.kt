@@ -45,9 +45,8 @@ object UseCaseExecution {
         // 四相短/中线（WBO 替代短线；中线三态仍工作但不在平台策略重复展示）
         "phase_select", "phase_short_bullish", "phase_short_oscillation", "phase_short_bearish",
         "phase_mid_bullish", "phase_mid_oscillation", "phase_mid_bearish",
-        // 已并入其它模块的孤儿/诊断链
-        "control_identify", "holdings_management", "stock_deep_analysis",
-        "sector_ambush_hot", "sector_ambush_cyclical", "swing_bottom",
+        // 2026-12-20：老选股方案 usecase 已物理删除（WBO/三态/四相/ETF 之外的诊断链）
+        "holdings_management", "stock_deep_analysis", "swing_bottom",
     )
 
     /** 分类顺序：WBO主战场 → 基金/ETF → 做T/解套 → 四相长线 → 其它保留 */

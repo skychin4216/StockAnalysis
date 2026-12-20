@@ -108,6 +108,8 @@ class TrendChartTabFragment : Fragment() {
     private var sellModeOn = false
     private var upModeOn = false
     private var downModeOn = false
+    // 2026-12-19：wave谷双拐优先（BB谷拐+OBV谷拐+买点≥3）toggle
+    private var waveModeOn = false
     private fun updateToggleStyle(btn: TextView?, on: Boolean, label: String) {
         btn ?: return
         btn.text = (if (on) "☑ " else "☐ ") + label
@@ -115,10 +117,11 @@ class TrendChartTabFragment : Fragment() {
         (btn.background as? GradientDrawable)?.setColor(
             Color.parseColor(if (on) "#E65100" else "#EEEEEE"))
     }
-    private var sortBtns = arrayOfNulls<TextView>(4)
+    private var sortBtns = arrayOfNulls<TextView>(5)
     /** 每行携带的排序元数据（放在 cell.tag 上） */
     private data class RowMeta(val bull: Boolean, val score: Int, val wave: Boolean = false,
-                               val buyPoint: Int = 0, val sellPoint: Int = 0)
+                               val buyPoint: Int = 0, val sellPoint: Int = 0,
+                               val waveValley: Boolean = false)
 
     private val trendScanMemory = ConcurrentHashMap<String, Long>()
 
@@ -359,11 +362,7 @@ class TrendChartTabFragment : Fragment() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(2), dp(2), dp(2), dp(4))
         }
-        sortRow.addView(TextView(ctx).apply {
-            text = "排序"; textSize = 11f
-            setTextColor(Color.parseColor("#90A4AE"))
-            setPadding(0, 0, dp(6), 0)
-        })
+        // 2026-12-19 用户要求：去掉「排序」二字，改为 wave谷双拐 优先 toggle。
         // 2026-11-24 用户要求：两个独立 toggle（波段低吸/波段高抛），带 enable/disable 视觉效果
         fun toggleBtn(label: String, isOn: () -> Boolean, setOn: (Boolean) -> Unit): TextView =
             TextView(ctx).apply {
@@ -396,6 +395,12 @@ class TrendChartTabFragment : Fragment() {
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { marginEnd = dp(5) })
         sortRow.addView(downBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(5) })
+        // 2026-12-19：wave谷双拐 优先 toggle —— 选中后把「BB谷拐↑+OBV谷拐↑+买点≥3」的票排最前。
+        val waveBtn = toggleBtn("wave谷双拐", { waveModeOn }, { waveModeOn = it })
+        sortBtns[4] = waveBtn
+        sortRow.addView(waveBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { marginEnd = dp(5) })
         box.addView(sortRow)
@@ -712,7 +717,9 @@ class TrendChartTabFragment : Fragment() {
             // BB/OBV 双谷拐上 = 波谷确认；叠加下方 toggle 的 buyPoint 视为有效买点。
             val _buyScoreNow = (if (obvTurn == 1) 2 else 0) + (if (bbTurn == 1) 1 else 0) +
                                (if (obvAbove == true) 1 else 0)
-            if (bbTurn == 1 && obvTurn == 1 && _buyScoreNow >= 3) {
+            // 2026-12-19：wave谷双拐命中 = BB谷拐↑ + OBV谷拐↑ + 买点≥3（与下方标记同口径）。
+            val waveValleyHit = bbTurn == 1 && obvTurn == 1 && _buyScoreNow >= 3
+            if (waveValleyHit) {
                 nameCol.addView(TextView(ctx).apply {
                     text = "🌊 wave谷·双拐买"
                     textSize = 9f
@@ -745,7 +752,7 @@ class TrendChartTabFragment : Fragment() {
             }
             // Wave近似：下降趋势 + 看涨形态（下跌中的买点）
             val waveLike = !bull && tag in setOf("看涨吞没", "锤子线", "早晨之星", "红三兵", "穿刺线", "阳包阴")
-            cell.tag = RowMeta(bull = bull, score = score, wave = waveLike)
+            cell.tag = RowMeta(bull = bull, score = score, wave = waveLike, waveValley = waveValleyHit)
 
 
             // 第二列(右)：趋势 + 形态 + 依据如实显示
@@ -771,7 +778,7 @@ class TrendChartTabFragment : Fragment() {
             val sellScore = (if (obvTurn == -1) 2 else 0) + (if (bbTurn == -1) 1 else 0) +
                             (if (obvAbove == false) 1 else 0)
             cell.tag = RowMeta(bull = bull, score = score, wave = waveLike,
-                               buyPoint = buyScore, sellPoint = sellScore)
+                               buyPoint = buyScore, sellPoint = sellScore, waveValley = waveValleyHit)
 
             // ── BB 列（%B + 六维拐头）──
             if (bbPct != null) {
@@ -956,6 +963,7 @@ class TrendChartTabFragment : Fragment() {
         updateToggleStyle(sortBtns[1], sellModeOn, "波段高抛")
         updateToggleStyle(sortBtns[2], upModeOn, "上升优先")
         updateToggleStyle(sortBtns[3], downModeOn, "下降优先")
+        updateToggleStyle(sortBtns[4], waveModeOn, "wave谷双拐")
     }
 
     /** 按 scanSortMode 重排 scanListBox 现有行；0=组合分 1=上升优先 2=下降优先。 */
@@ -969,6 +977,8 @@ class TrendChartTabFragment : Fragment() {
                 val meta = v.tag as? RowMeta
                 // 2026-11-24：4个 toggle 决定排序权重（低吸=买点票优先，高抛=卖点票优先）
                 var k = meta?.score ?: 0
+                // 2026-12-19：wave谷双拐优先——权重最高，命中票直接压到最前。
+                if (waveModeOn && meta?.waveValley == true) k += 2000
                 if (buyModeOn && (meta?.buyPoint ?: 0) >= 2) k += 1000
                 if (sellModeOn && (meta?.sellPoint ?: 0) >= 2) k += 1000
                 if (upModeOn && meta?.bull == true) k += 500

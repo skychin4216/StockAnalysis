@@ -44,11 +44,11 @@ from PyQt5.QtGui import QColor
 
 # 分组顺序与 APK 的 HoldingPeriod 一致
 GROUPS = [
-    ("短线", ("short_term", "ultra_short", "intraday", "t_trade")),
+    ("短线", ("wbo", "short_term", "t_trade")),
     ("中线", ("mid_term",)),
     ("长线", ("long_term", "phase_")),
     ("基金/ETF", ("etf_", "fund")),
-    ("抄底/事件", ("dip", "dividend", "sector", "fund_flow", "swing")),
+    ("抄底/事件", ("dip", "dividend", "sector", "swing")),
 ]
 
 

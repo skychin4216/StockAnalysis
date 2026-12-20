@@ -18,7 +18,8 @@ import threading
 import time
 import queue
 
-from PyQt5.QtWidgets import QTabWidget, QWidget, QVBoxLayout, QLabel, QApplication
+from PyQt5.QtWidgets import (QAbstractButton, QTabWidget, QWidget, QVBoxLayout,
+                             QLabel, QApplication)
 from PyQt5.QtCore import QTimer
 
 
@@ -72,44 +73,47 @@ class LazyTab(QWidget):
 #   APK 底栏 = 工作台 / 股池 / 持仓 / 远程 / 我的；
 #   工作台 = StrategyFragment 的 5 个并列 Tab：选股 / 统计 / 行情 / AI / 策略库；
 #   股池 = StockTabFragment 的 5 个并列 Tab：备选池 / 雷达 / 扫描 / 龙头 / 板块；
+#   （雷达内部 = 雷达top10 / 抄底 / ETF / 高息 / 因子；扫描内部含「指标」）
 #   持仓 = 独立底栏页（账户/做T/解套/通知）。
-#   exe 特有保留：自动交易（QMT 执行）、命令表、守护/消息消费、热点新闻、回测/复盘。
+#   exe 特有保留：自动交易（QMT 执行）、命令表、守护/消息消费、各类巡诊/Pipeline/热点新闻。
 TREE = [
     ("工作台", [
-        # APK「选股」= 四周期刷新 + 选股建仓
-        ("选股", [
-            ("四周期刷新", "四周期刷新"),
-            ("🛒 选股建仓", "选股建仓"),
-        ]),
-        # APK「统计」= 统计与信号 + 复盘 + 经验笔记（exe 特有保留回测）
+        # APK「选股」= 单页选股（2026-12-18：合并原四周期刷新 + 选股建仓，
+        # 只留 刷新 / 停止 / 清空日志，结果保留 + 巡诊记录）
+        ("选股", "四周期刷新"),
+        # APK「统计」= 统计与信号（exe 特有保留复盘/工作台回测）
         ("统计", [
             ("统计与信号", "统计与信号"),
             ("复盘", "复盘"),
-            ("经验笔记", "经验笔记"),
-            ("回测", "回测与拟合"),
             ("工作台回测", "工作台回测"),
         ]),
-        # APK「AI」= AI 全屏分析页（exe 用 AI助手 widget）
+        # APK「行情」= MarketOverviewFragment（指数 / 成交额 / 要闻）
+        ("行情", "市场行情"),
+        # APK「AI」= AI 分析页（exe 用 AI助手 widget）
         ("AI", "AI助手"),
-        # APK「策略库」
-        ("策略库", "策略列表"),
-        # exe 特有研究页（APK 把这些并入雷达，exe 无合并页故保留独立）
-        ("抄底", "抄底"),
-        ("ETF", "ETF"),
-        ("高息", "高息"),
-        ("因子", "因子"),
-        ("热点新闻", "热点新闻"),
+        # APK「策略库」= 策略 + 回测 + 经验笔记（2026-12-18 回测并入策略库）
+        ("策略库", [
+            ("策略", "策略列表"),
+            ("回测", "回测与拟合"),
+            ("经验笔记", "经验笔记"),
+        ]),
     ]),
     # APK 股池 = 备选池 / 雷达 / 扫描 / 龙头 / 板块（widget 各挂一处）
     ("股池", [
         ("备选池", "自选/AI精选"),
-        ("雷达", "雷达"),
+        ("雷达", [
+            ("雷达top10", "雷达"),
+            ("抄底", "抄底"),
+            ("ETF", "ETF"),
+            ("高息", "高息"),
+            ("因子", "因子"),
+        ]),
         ("扫描", "股票"),
-        ("指标", "指标"),
         ("龙头", "龙头"),
-        ("板块", "行业"),
+        # 2026-12-17：APK 已把「行业/概念」合并为单一「板块」入口，exe 同步
+        ("板块", "板块"),
     ]),
-    # APK 持仓 = 独立底栏页（exe 用合并持仓 widget）
+    # APK 持仓 = 独立底栏页（合并持仓 widget：账户/做T/解套/通知）
     ("持仓", [("持仓", "合并持仓")]),
     ("远程", [
         ("消息消费", "消息消费"),
@@ -121,17 +125,18 @@ TREE = [
     ("自动交易", [
         ("交易与运维", "交易与运维"),
         ("实盘监控", "实盘监控"),
-        # 2026-12-01：QMT 持仓/委托/成交直接进 UI（用户口径：命令全部集成到 exe）。
-        ("QMT 持仓/委托/成交", "QMT监控"),
+        # 2026-12-18 用户口径：名称简化为「QMT」
+        ("QMT", "QMT监控"),
     ]),
-    # 「回测结果」「持仓评估」两个独立页已取消：
-    #   回测结果 → 老策略引擎回测完成后弹窗（工作台/回测与拟合已覆盖回测）
-    #   持仓评估 → 并入「合并持仓 → 评估」
-    # 2026-12-17 用户口径：删除「APK构建」页，命令表上移直接作为一级页「命令表」
-    #   （原「🧰 工具」分组撤销，命令表页原样挂一级；APK 编译安装已并入命令表一条命令）。
+    # 2026-12-17 用户口径：删除「APK构建」页，命令表上移直接作为一级页「命令表」。
     ("命令表", [("命令表", "工具命令表")]),
+    # APK「我的」= 设置；其后为 exe 独有诊断/工具页（APK 无对应页）
     ("我的", [
         ("设置", "设置"),
+        ("竞价龙头巡诊", "竞价龙头巡诊"),
+        ("股池埋伏巡诊", "股池埋伏巡诊"),
+        ("Pipeline", "Pipeline"),
+        ("热点新闻", "热点新闻"),
     ]),
 ]
 
@@ -197,9 +202,14 @@ def regroup_like_apk(rp: QTabWidget) -> dict:
             holder = rp.widget(idx)
             if not isinstance(holder, QTabWidget):
                 # 「我的」下只有单个子页时 build() 会折叠成裸 widget，
-                # 这里补一层容器，避免出现两个同名一级 Tab
+                # 这里补一层容器，避免出现两个同名一级 Tab。
                 old_title = rp.tabText(idx)
-                wrap = _mk_tabs([(old_title, holder)])
+                inner_title = old_title
+                for top_title, spec in TREE:
+                    if top_title == old_title and isinstance(spec, list) and len(spec) == 1:
+                        inner_title = spec[0][0]
+                        break
+                wrap = _mk_tabs([(inner_title, holder)])
                 rp.removeTab(idx)
                 rp.insertTab(idx, wrap, old_title)
                 holder = wrap
@@ -277,6 +287,28 @@ def _install_debug(panel, port):
                     # 2026-12-16：exe UI 验证用（比 UIA 点按钮快 100 倍，且不依赖桌面）。
                     name = cmd[4:].strip()
                     out = json.dumps(_run_tool_command(name), ensure_ascii=False)
+                elif cmd.startswith('click '):
+                    # click <按钮文字片段>：进程内点可见按钮并计时（无交互桌面时 UIA 不能 mouse.click）
+                    # 典型用途：QMT 页 QStackedWidget 分段（📊 策略效果 / 🔎 持仓归因）切换性能巡检。
+                    kw = cmd[6:].strip()
+                    from PyQt5.QtWidgets import QApplication as _QA
+                    hits = []
+                    for b in panel.findChildren(QAbstractButton):
+                        try:
+                            if b.isVisible() and kw and kw in str(b.text()):
+                                hits.append(b)
+                        except Exception:  # noqa: BLE001
+                            pass
+                    if not hits:
+                        out = json.dumps({'ok': False, 'err': '未找到按钮 %s' % kw}, ensure_ascii=False)
+                    else:
+                        b = sorted(hits, key=lambda x: len(str(x.text())))[0]
+                        t1 = time.perf_counter()
+                        b.click()
+                        _QA.processEvents()
+                        out = json.dumps({'ok': True, 'text': str(b.text()),
+                                          'ms': round((time.perf_counter() - t1) * 1000, 1)},
+                                         ensure_ascii=False)
                 elif cmd.startswith('walk '):
                     # walk <一级>: 逐个子页切一遍并计时（懒加载构造耗时）
                     top = cmd[5:].strip()

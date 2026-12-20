@@ -299,9 +299,8 @@ USECASE_FILE = {
     # （这里保留映射做兜底，实际调用方一律传 phase_long_*）。
     "long": "phase_long_oscillation_usecase.xml",
     "long_term": "phase_long_oscillation_usecase.xml",
-    "screening": "screening_usecase.xml",
     "common": "common_usecase.xml",
-    "closed_loop": "complete_closed_loop_usecase.xml",
+    # 2026-12-20：screening / closed_loop 老 usecase 已删除，别名同步移除。
 }
 
 
@@ -757,6 +756,25 @@ def _candidate_pool(ctx, node, inputs):
             added.append(cid)
     if added:
         ctx.notes.append("[%s] 🧺 板块精选池并入候选 %d 只" % (node.id, len(added)))
+    # 2026-12-18：板块 ETF 趋势闸门（ETF 数据陈旧时自动用板块成分代理）
+    if str((node.config or {}).get("etfTrendGate", "true")).lower() in ("1", "true", "yes", "on"):
+        try:
+            _tp = os.path.join(os.getcwd(), "data", "etf_sector_trend.json")
+            if os.path.isfile(_tp):
+                with open(_tp, encoding="utf-8") as _f:
+                    _tr = json.load(_f) or {}
+                if not _tr.get("stale"):
+                    _down = {str(k)[-6:] for k, v in (_tr.get("stock_overrides") or {}).items()
+                             if (v or {}).get("trend") == "down"}
+                    if _down:
+                        _before = len(cands)
+                        cands = [c for c in cands if str(c)[-6:] not in _down]
+                        if _before != len(cands):
+                            ctx.notes.append("[%s] 📉 板块趋势向下排除 %d 只（%s，asof %s）"
+                                             % (node.id, _before - len(cands),
+                                                _tr.get("proxy") or "etf", _tr.get("as_of")))
+        except Exception:  # noqa: BLE001
+            pass
     ctx.candidates = cands
     return cands
 
@@ -3354,6 +3372,23 @@ def _leader_concept_tags(ctx, node):
         tags.update(members)                      # 行业/概念：板块全部成员
         members.sort(key=lambda c: -mom[c])
         tags.update(members[:leader_per])         # 龙头：板块内动量 top-N
+    # 2026-12-18：近 N 日涨停收盘且回调 3~15% 的票（涨停池积累）并入优先标签。
+    # 只用 asof 当日及之前的落盘数据，避免回测未来函数。
+    if str(cfg.get("useRecentLimit", "true")).lower() in ("1", "true", "yes", "on"):
+        try:
+            _pb_path = os.path.join(os.getcwd(), "data", "first_limit_pool.json")
+            if os.path.isfile(_pb_path):
+                with open(_pb_path, encoding="utf-8") as _f:
+                    _pb = json.load(_f) or {}
+                _asof = str(_pb.get("asof") or "")[:10]
+                _ctx_asof = str(getattr(ctx, "asof", "") or "")[:10]
+                if _asof and (not _ctx_asof or _asof <= _ctx_asof):
+                    for _r in (_pb.get("pullback") or {}).get("rows") or []:
+                        _c = str(_r.get("code") or "")
+                        if _c:
+                            tags.add(_c)
+        except Exception:  # noqa: BLE001
+            pass
     # 可选文件增强（生产日更；回测关闭避免未来函数）
     if str(cfg.get("useFileEnrich", "false")).lower() in ("1", "true", "yes", "on"):
         try:
@@ -3394,6 +3429,33 @@ def _leader_concept_boost(ctx, node, inputs):
     cap = int(cfg.get("cap", 5) or 5)
     bonus = float(cfg.get("bonus", 8) or 8)
     tags = _leader_concept_tags(ctx, node)
+    # 2026-12-19 用户口径：涨停积累池按星级加权（3星一字/不开板 > 2星炸板回封/尾盘封板 > 1星炸板未回封）。
+    # 只对「涨停后回调 3~15%」名单加权（已在 tags 里），不改硬规则；可用 node.config star*Bonus 调权重。
+    star_bonus = {}
+    try:
+        import json as _json3
+        _lp = os.path.join(_REPO_ROOT, "data", "first_limit_pool.json")
+        with open(_lp, encoding="utf-8") as _lf:
+            _lpdoc = _json3.load(_lf) or {}
+        _pb_asof = str((_lpdoc.get("pullback") or {}).get("asof") or _lpdoc.get("asof") or "")[:10]
+        _ctx_asof = str(getattr(ctx, "asof", "") or "")[:10]
+        if not _ctx_asof or not _pb_asof or _pb_asof <= _ctx_asof:
+            _w3 = float(cfg.get("star3Bonus", 16) or 16)
+            _w2 = float(cfg.get("star2Bonus", 8) or 8)
+            _w1 = float(cfg.get("star1Bonus", 4) or 4)
+            for _r in ((_lpdoc.get("pullback") or {}).get("rows") or []):
+                _c = _sb_norm_code(str(_r.get("code") or ""))
+                _st = int(_r.get("stars") or 1)
+                if _c:
+                    star_bonus[_c] = _w3 if _st >= 3 else (_w2 if _st == 2 else _w1)
+    except Exception:  # noqa: BLE001
+        star_bonus = {}
+    if star_bonus:
+        ctx.notes.append("[%s] ⭐ 涨停池星级加权：%d 只回调票（3星+%g/2星+%g/1星+%g）"
+                         % (node.id, len(star_bonus),
+                            float(cfg.get("star3Bonus", 16) or 16),
+                            float(cfg.get("star2Bonus", 8) or 8),
+                            float(cfg.get("star1Bonus", 4) or 4)))
     # 2026-11-16 用户口径：短线优先「当天 9:30 就封板」的龙头板块。
     # 数据源 smalltools/data/open_lock_leader.py → data/open_lock_leader.json（当日有效），
     # 命中「真龙头板块」的成员直接进 tags（软优先，不改硬规则/不硬剔）。
@@ -3428,13 +3490,20 @@ def _leader_concept_boost(ctx, node, inputs):
             items.append((cid, float(sc or 0.0)))
         except (TypeError, ValueError):
             items.append((cid, 0.0))
+    def _is_tagged(c):
+        cc = _sb_norm_code(c)
+        # 2026-12-19：仅当配置为负权重时排除优先标签（当前 1星=+4 正常加权）
+        return (cc in tags) and star_bonus.get(cc, 0.0) >= 0.0
+
+    def _sb_adj(c, sc):
+        cc = _sb_norm_code(c)
+        return sc + (bonus if _is_tagged(c) else 0.0) + star_bonus.get(cc, 0.0)
     if mode == "bonus":
-        out = sorted(((c, s + (bonus if _sb_norm_code(c) in tags else 0.0))
-                      for c, s in items), key=lambda x: -x[1])
-    else:  # priority 两阶段优先
-        tagged = sorted(((c, s) for c, s in items if _sb_norm_code(c) in tags),
+        out = sorted(((c, _sb_adj(c, s)) for c, s in items), key=lambda x: -x[1])
+    else:  # priority 两阶段优先（同标签内按 精选分+星级加权 排序）
+        tagged = sorted(((c, _sb_adj(c, s)) for c, s in items if _is_tagged(c)),
                         key=lambda x: -x[1])
-        untagged = sorted(((c, s) for c, s in items if _sb_norm_code(c) not in tags),
+        untagged = sorted(((c, _sb_adj(c, s)) for c, s in items if not _is_tagged(c)),
                           key=lambda x: -x[1])
         out = (tagged + untagged)[:cap]
     ctx.stage(node.id, out)
@@ -8350,16 +8419,15 @@ def _sector_ambush_signal(ctx, node, inputs):
 
 
 # ══════════════════════════════════════════════════════════════════════════
-@register("sector_ambush_hot")
+# 2026-12-20：sector_ambush_hot/cyclical 老 usecase 已删，节点注册同步移除（实现保留供回溯）。
 def _sector_ambush_hot(ctx, node, inputs):
-    """热门板块埋伏（动量榜）独立 usecase —— 与 APK sector_ambush_hot_usecase.xml 同参同源。"""
+    """热门板块埋伏（动量榜）—— 2026-12-20 起只作为 etf_dip 内部节点，独立 usecase 已删。"""
     node.config = dict(node.config or {}); node.config["universe"] = "hot_sector"
     return _sector_ambush_signal(ctx, node, inputs)
 
 
-@register("sector_ambush_cyclical")
 def _sector_ambush_cyclical(ctx, node, inputs):
-    """周期股埋伏（资金流入榜）独立 usecase —— 与 APK sector_ambush_cyclical_usecase.xml 同参同源。"""
+    """周期股埋伏（资金流入榜）—— 2026-12-20 起只作为 etf_dip 内部节点，独立 usecase 已删。"""
     node.config = dict(node.config or {}); node.config["universe"] = "cyclical"
     return _sector_ambush_signal(ctx, node, inputs)
 
@@ -8951,7 +9019,7 @@ def _inst_pool_build_node(ctx, node, inputs):
     return out
 
 
-@register("inst_holding_judge")
+# 2026-12-20：inst_holding 老 usecase 已删，inst_holding_judge 节点注册同步移除（实现保留供回溯）。
 def _inst_holding_judge_node(ctx, node, inputs):
     """机构持仓判定（A 精选 / B 观察 / C 散户票）。
 
@@ -9369,7 +9437,7 @@ def _etf_holdings_rank_node(ctx, node, inputs):
     return out
 
 
-@register("control_identify")
+# 2026-12-20：control_identify 老 usecase 已删，节点注册同步移除（实现保留供回溯）。
 def _control_identify_node(ctx, node, inputs):
     """控盘识别（2026-09-30）：对「四周期+ETF全行业+ETFtop5」选股并集逐只标注控盘性质
     （游资主导 / 单主力控盘 / 多机构·多主力共持 / 无控盘），输出 controlHits 供下游
@@ -10273,7 +10341,7 @@ def _register_board_pos_gate_node():
         logging.warning("_board_pos_gate 不可用，board_pos_gate 节点降级为透传: %s", _e)
         return
 
-    @register("board_pos_gate")
+    # 2026-12-20：board_pos_gate 老 usecase 已删，节点注册同步移除（实现保留供回溯）。
     def _node_board_pos_gate(ctx, node, inputs):
         src = ctx.get(node.config.get("sourceNode") or "n_pool") or []
         if isinstance(src, dict):

@@ -359,6 +359,12 @@ def _risk_level_map():
 
 
 def tplan_section():
+    # 2026-12-17：resolve_name 在 L1073 是函数内局部 import，本函数调用时未定义 → NameError。
+    try:
+        from util.code_name import resolve_name
+    except ImportError:
+        def resolve_name(code, fallback=None):
+            return fallback or code
     fs = sorted(glob.glob(os.path.join(TPLAN_DIR, "*.json")))
     if not fs:
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
@@ -367,7 +373,9 @@ def tplan_section():
             doc = json.load(f)
     except (OSError, ValueError):
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
-    # 2026-11-09 用户口径：此表只列 PC 精选（apk 精选/main 账户不混入）；风险级并入做T计划。
+    # 2026-12-19 修正：原「只列非 main 账户」过滤 + 12-18 计划只生成了 600127(main) + QMT 实盘持仓
+    # 当时未同步 → 远程推送 items.tplan.rows=0「做T消息为空」。现列出全部持仓计划（含 main/qmt_live），
+    # 账户列保留用于区分；若某账户已删除仍跳过。
     try:
         from util import account_labels as _al 
     except ImportError:
@@ -393,8 +401,11 @@ def tplan_section():
         if not isinstance(p, dict) or p.get("error"):
             continue
         acc = _al.of_code(str(secid)[-6:])
-        if acc == "main":
-            continue                      # 2026-11-09 用户口径：apk 精选持仓不进做T计划表
+        try:
+            if _al.is_deleted(acc):
+                continue                  # 已删除账户不再出计划
+        except Exception:  # noqa: BLE001
+            pass
         buy = p.get("buy_tiers") or []
         sell = p.get("sell_tiers") or []
         adv = p.get("pos_advice") or {}
@@ -410,10 +421,10 @@ def tplan_section():
             str(adv.get("action_cn") or "") if isinstance(adv, dict) else "",
             risk_map.get(c6, "—"),
         ])
-    return {"title": "⏱ 持仓做T计划（结构化 · 仅PC精选） %s" % str(doc.get("date") or ""),
-            "header": header, "rows": rows,
-            "note": "源：data/t_plans 最新文件；只列 PC 精选等 PC 账户（apk 精选/main 不在此表）；"
-                    "风险级由复盘包 holdings 表合并（2026-11-09 用户需求）。"}
+    return {"title": "⏱ 持仓做T计划（结构化 · 全部持仓） %s" % str(doc.get("date") or ""),
+            "header": header, "rows": rows, "total": len(rows),
+            "note": "源：data/t_plans 最新文件；列出全部持仓（主账户/QMT实盘等，账户列区分）；"
+                    "风险级由复盘包 holdings 表合并。"}
 
 
 def accounts_section():

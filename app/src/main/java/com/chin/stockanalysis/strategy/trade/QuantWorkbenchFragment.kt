@@ -370,8 +370,8 @@ class QuantWorkbenchFragment : Fragment() {
 
     /** 合并「持仓」页默认子 Tab：做T(1)→做T信号 / 解套(2)→解套信号 / 持仓(6)→账户概览。 */
     private fun mergedDefaultTab(mode: Int): Int = when (mode) {
-        1 -> 1
-        2 -> 2
+        1 -> 1   // 做T
+        2 -> 3   // 解套（2026-12-19 插入「波段」后后移）
         else -> 0
     }
 

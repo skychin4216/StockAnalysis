@@ -16,10 +16,10 @@
    "why": "近30笔wr=30.0% vs 基线BEARISH 52.2%"
   },
   "短线": {
-   "extra_pass": 1,
+   "extra_pass": 2,
    "state": "BEARISH",
-   "since": "2026-11-27",
-   "why": "近30笔wr=46.7% vs 基线BEARISH 63.6%"
+   "since": "2026-12-16",
+   "why": "近30笔wr=23.3% vs 基线BEARISH 63.6%"
   },
   "中线": {
    "extra_pass": 0,
@@ -153,6 +153,23 @@
      "mode": "dry"
     }
    ]
+  },
+  {
+   "ts": "2026-12-16 15:03:08",
+   "events": [
+    {
+     "period": "短线",
+     "n_recent": 30,
+     "wr_recent": 23.3,
+     "avg_recent": -2.4,
+     "dom_state": "BEARISH",
+     "base_wr": 63.6,
+     "gap_pp": -40.3,
+     "extra_pass": 2,
+     "action": "收紧+1",
+     "mode": "dry"
+    }
+   ]
   }
  ],
  "baseline": {
@@ -225,5 +242,5 @@
    }
   }
  },
- "updated_at": "2026-11-27 15:00:28"
+ "updated_at": "2026-12-18 15:03:17"
 }

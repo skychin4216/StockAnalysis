@@ -17,7 +17,7 @@
 | 龙头异动监测 | `skills/leader-monitor/` | `strategy/monitor/SectorLeaderMonitor.kt` |
 | 拓扑引擎(UseCase/Pipeline) | `skills/topology-engine/` | `strategy/topology/xml/UseCaseExecution.kt` + `assets/usecases/*.xml` |
 | 量化工作台/一键建仓 | `skills/quant-workbench/` | `strategy/trade/QuantWorkbenchFragment.kt` + `agent/chat/QuickBuildExpertRunner.kt` |
-| 平台策略/豆包体系 | `skills/platform-strategies/` | `ui/StrategyListFragment.kt` + `assets/usecases/complete_closed_loop_usecase.xml` |
+| 平台策略/四周期选股 | `skills/platform-strategies/` | `ui/StrategyListFragment.kt` + `assets/usecases/{wbo_short,mid_term,phase_long_*,etf_five_condition}_usecase.xml` |
 | 行情数据源 | `skills/data-sources/` | `stock/data/sources/*.kt` |
 | 交易执行引擎 | `skills/trade-engine/` | `strategy/trade/TTradeEngine.kt` + `macro/` |
 | Agent 智能体 | `skills/agent-framework/` | `agent/core/AgentOrchestrator.kt` + `agent/autoquant/AutoQuantAgentRunner.kt` |
@@ -43,7 +43,7 @@
 拓扑引擎 (assets/usecases/*.xml → UseCaseExecution)
   ├──> 平台策略 (StrategyListFragment)
   ├──> 一键建仓 (QuantWorkbenchFragment → QuickBuildExpertRunner)
-  └──> 豆包体系 (complete_closed_loop_usecase.xml)
+  └──> 四周期选股 (wbo_short / mid_term / phase_long_* / etf_five_condition)
 
 交易引擎 (strategy/trade) ←── 一键建仓/自动卖出 产生的订单
 云同步 (cloud/ + smalltools/) ⇄ COS ⇄ adb 广播

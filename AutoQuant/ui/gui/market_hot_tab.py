@@ -212,10 +212,11 @@ class StocksWorker(QThread):
 
 
 class MarketHotTab(QWidget):
-    """板块热度（对齐 APK 股池 龙头/行业/概念 三页）。
+    """板块热度（对齐 APK 股池「龙头」+「板块」两入口）。
 
-    2026-12-15：`concept` 预设下拉初始档（None=行业默认），
-    便于 exe 挂三个独立 tab 与 APK 页签一一对应；内部切换能力保留。
+    2026-12-17：APK 把「行业/概念」合并为单一「板块」入口（二级切行业/概念，
+    因东财 t:2/t:3 数据源不同不能删）。exe 同步：只挂 龙头 + 板块 两个 tab；
+    `concept` 仅作下拉初始档，板块页用内置 combo 在行业/概念间切换。
     """
 
     def __init__(self, concept=None, parent=None):

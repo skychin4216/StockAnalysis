@@ -11,9 +11,10 @@
 页面结构
 --------
   顶部：5 个场景（日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置）
-  左栏：当前场景的步骤卡；右栏：结果解读 + 原始输出
-  底部：折叠的「高级区」——完整任务管理（原 AutoTradeTab）+ 全部命令（原 TerminalPanel）
-        保证老功能一个不丢，但不占首屏。
+  左栏：当前场景的步骤卡（QCheckBox 勾选）；右栏：每个勾选步骤各一张结果卡
+        （结论 + 状态 + 原始输出折叠 + 复制；顺序执行互不覆盖）
+  标签：操作台 / 📖 README / 完整任务管理（原 AutoTradeTab）
+        「全部命令」已并入一级「命令表 → 命令中心」（ToolsTab）。
 
 命令表 SCENARIOS 是单一事实源；所有 smalltools 脚本路径与原运维页完全一致。
 """
@@ -29,7 +30,7 @@ import time
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
+from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QScrollArea, QTabWidget, QToolButton,
                              QVBoxLayout, QWidget)
 
@@ -194,11 +195,14 @@ def _json_obj(text):
 
 
 def _auto_file(name):
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    cands = [os.path.join(here, "data", name),
-             os.path.join(py_runner.data_dir() or "", name)]
+    here = os.path.dirname(os.path.abspath(__file__))          # AutoQuant/ui/gui
+    autoq = os.path.normpath(os.path.join(here, "..", ".."))  # AutoQuant
+    cands = [os.path.join(autoq, "data", name),
+             os.path.join(py_runner.repo_root() or "", "AutoQuant", "data", name),
+             os.path.join(py_runner.data_dir() or "", name),
+             os.path.join(autoq, "ui", "data", name)]
     for p in cands:
-        if os.path.isfile(p):
+        if p and os.path.isfile(p):
             return p
     return cands[0]
 
@@ -345,62 +349,182 @@ def interpret(step, text, code):
 
 # ═══════════════ 执行器 + 结果面板 ═══════════════
 class _ResultRunner(QWidget):
+    """多步骤结果面板：每个勾选步骤一张结果卡，顺序执行互不覆盖。"""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.step = None
         self.proc = None
         self.queue = []
-        self.status = QLabel("选一个步骤，点「▶ 执行」；结果会自动解读。")
+        self.cards = []
+        self._card_cursor = 0
+        self._cur_card = None
+        self.batch_total = 0
+        self.batch_done = 0
+        self.batch_ok = 0
+        self.batch_fail = 0
+        self.status = QLabel("（暂无结果）")
         self.status.setStyleSheet("color:#666;")
         self.status.setWordWrap(True)
-        self.conclusion = QPlainTextEdit()
-        self.conclusion.setReadOnly(True)
-        self.conclusion.setMaximumHeight(190)
-        self.conclusion.setPlaceholderText("结果解读会显示在这里")
-        self.raw = QPlainTextEdit()
-        self.raw.setReadOnly(True)
-        self.raw.setMaximumBlockCount(4000)
-        self.raw.setPlaceholderText("原始输出（折叠）")
-        f = QFont("Consolas")
-        f.setPointSize(9)
-        self.raw.setFont(f)
-        self.raw.hide()
-        self.toggle = QToolButton()
-        self.toggle.setText("展开原始输出 ▾")
-        self.toggle.setCheckable(True)
-        self.toggle.toggled.connect(self.raw.setVisible)
         v = QVBoxLayout(self)
         v.setContentsMargins(2, 2, 2, 2)
         v.addWidget(self.status)
-        v.addWidget(self.conclusion)
-        h = QHBoxLayout()
-        h.addWidget(self.toggle)
-        h.addStretch(1)
-        b = QPushButton("复制解读")
-        b.clicked.connect(lambda: QApplication.clipboard().setText(self.conclusion.toPlainText()))
-        h.addWidget(b)
-        v.addLayout(h)
-        v.addWidget(self.raw, 1)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.host = QWidget()
+        self.vbox = QVBoxLayout(self.host)
+        self.vbox.setContentsMargins(0, 0, 0, 0)
+        self.vbox.setSpacing(6)
+        self.scroll.setWidget(self.host)
+        v.addWidget(self.scroll, 1)
+        self._show_empty()
+
+    def _show_empty(self):
+        self._clear_cards()
+        lbl = QLabel("（暂无执行结果）")
+        lbl.setStyleSheet("color:#888; padding:8px;")
+        self.vbox.addWidget(lbl)
+        self.vbox.addStretch(1)
+
+    def _clear_cards(self):
+        while self.vbox.count():
+            it = self.vbox.takeAt(0)
+            w = it.widget()
+            if w is not None:
+                w.deleteLater()
+        self.cards = []
+        self._card_cursor = 0
+        self._cur_card = None
+
+    def _make_card(self, idx, total, step):
+        card = QFrame()
+        card.setFrameShape(QFrame.StyledPanel)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(8, 5, 8, 5)
+        lay.setSpacing(3)
+        head = QHBoxLayout()
+        title = QLabel("%d/%d  %s" % (idx, total, step.get("title") or step.get("script") or ""))
+        title.setStyleSheet("font-weight:bold;")
+        title.setWordWrap(True)
+        head.addWidget(title, 1)
+        st = QLabel("⏳ 等待中")
+        st.setStyleSheet("color:#888;")
+        head.addWidget(st)
+        toggle = QToolButton()
+        toggle.setText("原始输出 ▾")
+        toggle.setCheckable(True)
+        head.addWidget(toggle)
+        cp = QPushButton("⧉ 复制")
+        cp.setMaximumHeight(24)
+        head.addWidget(cp)
+        lay.addLayout(head)
+        concl = QPlainTextEdit()
+        concl.setReadOnly(True)
+        concl.setMaximumHeight(180)
+        concl.setPlaceholderText("结果解读")
+        raw = QPlainTextEdit()
+        raw.setReadOnly(True)
+        raw.setMaximumBlockCount(4000)
+        raw.setMaximumHeight(170)
+        raw.hide()
+        f = QFont("Consolas")
+        f.setPointSize(9)
+        raw.setFont(f)
+        lay.addWidget(concl)
+        lay.addWidget(raw)
+        d = {"idx": idx, "step": step, "frame": card, "status": st,
+             "conclusion": concl, "raw": raw, "toggle": toggle}
+        toggle.toggled.connect(raw.setVisible)
+        cp.clicked.connect(lambda _=False, dd=d: QApplication.clipboard().setText(
+            dd["conclusion"].toPlainText()))
+        return d
 
     def run(self, step):
+        self.run_many([step])
+
+    def run_many(self, steps):
+        if self.proc is not None and self.proc.state() != QProcess.NotRunning:
+            self.status.setText("正在执行中，请等待当前步骤完成")
+            return
+        steps = list(steps or [])
+        if not steps:
+            self.status.setText("未勾选任何步骤")
+            return
+        self._clear_cards()
+        self.queue = list(steps)
+        self.batch_total = len(steps)
+        self.batch_done = self.batch_ok = self.batch_fail = 0
+        for i, s in enumerate(steps, 1):
+            card = self._make_card(i, len(steps), s)
+            self.cards.append(card)
+            self.vbox.addWidget(card["frame"])
+        self.vbox.addStretch(1)
+        self.status.setStyleSheet("color:#666;")
+        self.status.setText("⏳ 准备执行 %d 个步骤…" % len(steps))
+        QTimer.singleShot(0, self._start_next)
+
+    def _set_card_result(self, card, text, ok):
+        card["conclusion"].setPlainText(text)
+        color = _OK if ok else _BAD
+        card["conclusion"].setStyleSheet("color:%s;" % color.name())
+        card["status"].setText("✅ 完成" if ok else "❌ 失败")
+        card["status"].setStyleSheet("color:%s;" % color.name())
+
+    def _after_step(self, ok):
+        self.batch_done += 1
+        if ok:
+            self.batch_ok += 1
+        else:
+            self.batch_fail += 1
+        if self.batch_done < self.batch_total:
+            self.status.setText("⏳ 执行中 %d/%d：完成 %d（成功 %d / 失败 %d）…"
+                                % (self.batch_done + 1, self.batch_total,
+                                   self.batch_done, self.batch_ok, self.batch_fail))
+        else:
+            self.status.setText("✅ 全部完成 %d/%d：成功 %d，失败 %d"
+                                % (self.batch_done, self.batch_total,
+                                   self.batch_ok, self.batch_fail))
+            self.status.setStyleSheet("color:%s;" % (_OK if self.batch_fail == 0 else _BAD).name())
+        QTimer.singleShot(0, self._start_next)
+
+    def _start_next(self):
+        self.proc = None
+        self._cur_card = None
+        if not self.queue:
+            self.step = None
+            return
+        step = self.queue.pop(0)
         self.step = step
-        self.raw.clear()
-        self.conclusion.clear()
+        card = self.cards[self._card_cursor] if self._card_cursor < len(self.cards) else None
+        self._card_cursor += 1
+        self._cur_card = card
+        if card is None:
+            self._after_step(False)
+            return
+        card["status"].setText("⏳ 运行中")
+        card["status"].setStyleSheet("color:#E65100;")
         if step.get("local"):
-            self._local(step)
+            lines, _color, ok = self._local_result(step)
+            self._set_card_result(card, "\n".join(lines), ok)
+            self._after_step(ok)
             return
         st = py_runner.smalltools_dir()
         py = py_runner.python_exe()
         if not st or not py:
-            self.status.setText("需要 smalltools 目录 + python 解释器")
+            self._set_card_result(card, "需要 smalltools 目录 + python 解释器", False)
+            self._after_step(False)
             return
         path = os.path.join(st, step["script"])
         if not os.path.isfile(path):
-            self.status.setText("未找到脚本 %s" % path)
+            self._set_card_result(card, "未找到脚本 %s" % path, False)
+            self._after_step(False)
             return
         full = ("python smalltools/%s %s" % (step["script"], " ".join(step["args"]))).rstrip()
-        self.raw.appendPlainText("$ " + full)
-        self.status.setText("⏳ 运行中：%s" % step["title"])
+        card["raw"].appendPlainText("$ " + full)
+        self.status.setText("⏳ 运行中 %d/%d：%s" % (self.batch_done + 1, self.batch_total,
+                                                   step.get("title") or ""))
+        self.status.setStyleSheet("color:#666;")
         self.proc = QProcess(self)
         self.proc.setWorkingDirectory(st)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
@@ -414,26 +538,29 @@ class _ResultRunner(QWidget):
         self.proc.start(py, [path] + list(step["args"]))
 
     def _on_out(self):
-        if not self.proc:
+        if not self.proc or self._cur_card is None:
             return
+        card = self._cur_card
         raw = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
         for line in raw.splitlines():
             if line.strip():
-                self.raw.appendPlainText(line.rstrip())
-        self.raw.verticalScrollBar().setValue(self.raw.verticalScrollBar().maximum())
+                card["raw"].appendPlainText(line.rstrip())
+        card["raw"].verticalScrollBar().setValue(card["raw"].verticalScrollBar().maximum())
 
     def _on_done(self, code, _st):
-        text = self.raw.toPlainText()
-        lines, color = interpret(self.step or {}, text, code)
-        self.conclusion.setPlainText("\n".join(lines))
-        self.conclusion.setStyleSheet("color:%s;" % color.name())
-        self.status.setText(("✅ 完成 exit=%s" % code) if code == 0 else ("❌ 失败 exit=%s" % code))
-        self.status.setStyleSheet("color:%s;" % color.name())
+        card = self._cur_card
+        if card is None:
+            return
+        text = card["raw"].toPlainText()
+        lines, _color = interpret(self.step or {}, text, code)
+        self._set_card_result(card, "\n".join(lines), code == 0)
+        self._after_step(code == 0)
 
     # ── 本地读取类步骤（不起子进程，结论即结果） ──
-    def _local(self, step):
+    def _local_result(self, step):
         what = step["local"]
         lines, color = [], _OK
+        ok = True
         try:
             if what == "picks":
                 p = os.path.join(py_runner.data_dir() or "", "push_latest.json")
@@ -470,20 +597,20 @@ class _ResultRunner(QWidget):
                              "「今日/累计」是触发次数，不是成交笔数。")
             elif what == "joblog":
                 p = _auto_file("auto_jobs_log.jsonl")
-                rows = [json.loads(x) for x in open(p, encoding="utf-8") if x.strip()][-10:]
-                for r in reversed(rows):
-                    lines.append("· %s %s %s → %s" % (r.get("ts", ""), r.get("name", ""),
-                                                       r.get("action", ""), r.get("result", "")))
-                lines.append("解读：filled 在 paper 下是模拟成交；真实下单请到「成交对账」看 SENT/DEAL。")
+                if not os.path.isfile(p):
+                    lines.append("暂无自动任务执行流水（auto_jobs_log.jsonl 尚未生成）")
+                else:
+                    rows = [json.loads(x) for x in open(p, encoding="utf-8") if x.strip()][-10:]
+                    for r in reversed(rows):
+                        lines.append("· %s %s %s → %s" % (r.get("ts", ""), r.get("name", ""),
+                                                           r.get("action", ""), r.get("result", "")))
+                    lines.append("解读：filled 在 paper 下是模拟成交；真实下单请到「成交对账」看 SENT/DEAL。")
             elif what == "advanced_trade":
-                self._goto_advanced("完整任务管理")
-                lines.append("已切到高级区「完整任务管理」。")
+                lines.append("完整任务管理在上方标签页（「操作台 / 📖 README / 完整任务管理」），"
+                             "点标签即可切换；结果保留在本页。")
         except Exception as e:  # noqa: BLE001
-            lines, color = ["❌ 本地读取失败：%s" % e], _BAD
-        self.conclusion.setPlainText("\n".join(lines))
-        self.conclusion.setStyleSheet("color:%s;" % color.name())
-        self.status.setText("✅ 本地读取完成（未执行命令）")
-        self.status.setStyleSheet("color:%s;" % color.name())
+            lines, color, ok = ["❌ 本地读取失败：%s" % e], _BAD, False
+        return lines, color, ok
 
     def _goto_advanced(self, title):
         fn = getattr(self, "goto_advanced", None)
@@ -510,60 +637,45 @@ class TradeOpsTab(QWidget):
         self.intro = QLabel()
         self.intro.setWordWrap(True)
         self.intro.setStyleSheet("color:#555;")
+        self.intro.setVisible(False)
         v.addWidget(self.intro)
         chips = QHBoxLayout()
         for s in SCENARIOS:
             b = QPushButton(s["title"])
             b.setCheckable(True)
+            # 2026-12-18 用户口径：操作说明不常驻，鼠标悬停看（场景说明放到胶囊 tooltip）
+            b.setToolTip("适用：%s\n%s" % (s["when"], s["intro"]))
             b.clicked.connect(lambda _c, key=s["key"]: self.select_scene(key))
             chips.addWidget(b)
             setattr(self, "_chip_" + s["key"], b)
         chips.addStretch(1)
         v.addLayout(chips)
 
-        # 2026-12-10：复制策略源码是这个页最常用的动作，不再要求进「QMT 强制选择」子页。
+        # 2026-12-18 用户口径：策略源码 + 云端同步并排放在「异常处置」之后，取消说明文字
+        # （原「当前版本 v…（三份源码统一）」「QMT 编辑器 Ctrl+A 后从第一列粘贴」等）。
         quick = QHBoxLayout()
         quick.addWidget(QLabel("策略源码"))
         self.quick_strategy = QComboBox()
         self.quick_strategy.addItems(["WBO.py", "WBO_Meta.py", "WBO_CB.py"])
-        self.quick_strategy.view().setMinimumWidth(320)
+        self.quick_strategy.setMinimumWidth(130)
+        self.quick_strategy.setToolTip("QMT 策略源码")
         quick.addWidget(self.quick_strategy)
-        b_copy = QPushButton("⧉ 复制到剪贴板")
+        b_copy = QPushButton("⧉ 复制")
+        b_copy.setToolTip("复制所选策略源码到剪贴板")
         b_copy.clicked.connect(self._quick_copy_strategy)
         quick.addWidget(b_copy)
-        # 2026-12-11 用户要求：粘贴按钮右侧直接显示当前统一版本，避免复制错版本。
-        try:
-            from ui.gui.ops_tab import STRATEGY_VERSION as _SV
-        except Exception:
-            _SV = "v20261209a"
-        self.strategy_ver_lab = QLabel("当前版本 %s（三份源码统一）" % _SV)
-        self.strategy_ver_lab.setStyleSheet("color:#E65100; font-weight:bold;")
-        quick.addWidget(self.strategy_ver_lab)
-        quick.addWidget(QLabel("（QMT 编辑器 Ctrl+A 后从第一列粘贴）"))
-        self.quick_strategy.currentTextChanged.connect(
-            lambda _t: self.strategy_ver_lab.setText(
-                "当前版本 %s（三份源码统一）" % _SV))
-        quick.addStretch(1)
-        v.addLayout(quick)
-
-        # 2026-12-12 用户口径：「app.py 启动 2 秒后自动跑『下载 7 包 → 拟合 → 上传参数』
-        # 闭环，拟合要构建信号缓存（加载 400MB 行情库）」→ **放到自动交易面板，
-        # 经用户手动点击之后再执行**。
-        # 原因：拟合会加载 400MB 行情库构建信号缓存，峰值 4~6GB 虚拟内存；
-        # 启动 2s 即自动跑会抢占 CPU、触发系统「低虚拟内存」告警。
-        # 现在启动只做只读检查（发现 N 个新包 → 提示），真正执行由本面板按钮触发。
-        cloud = QHBoxLayout()
-        cloud.addWidget(QLabel("云端同步"))
+        quick.addSpacing(18)
+        # 2026-12-12 用户口径：「下载 7 包 → 拟合 → 上传参数」手动触发（加载 400MB 行情库、峰值数 GB 内存）
         self.cloud_btn = QPushButton("☁ 下载 7 包 → 拟合 → 上传参数")
         self.cloud_btn.setToolTip(
-            "手动执行云端闭环：下载 COS 新数据包 → 构建信号缓存并拟合 → 新参数回流手机端。\n"
-            "会加载 400MB 行情库构建信号缓存（峰值数 GB 内存），建议空闲时执行。")
+            "下载 COS 新数据包 → 构建信号缓存并拟合参数 → 新参数回流手机端。\n"
+            "会加载行情库构建信号缓存（峰值数 GB 内存），建议空闲时执行。")
         self.cloud_btn.clicked.connect(self._run_cloud_sync)
-        cloud.addWidget(self.cloud_btn)
+        quick.addWidget(self.cloud_btn)
         self.cloud_status = QLabel("就绪")
         self.cloud_status.setStyleSheet("color:#555;")
-        cloud.addWidget(self.cloud_status, 1)
-        v.addLayout(cloud)
+        quick.addWidget(self.cloud_status, 1)
+        v.addLayout(quick)
 
         body = QHBoxLayout()
         self.step_area = QScrollArea()
@@ -579,10 +691,7 @@ class TradeOpsTab(QWidget):
         body.addWidget(self.runner, 1)
         v.addLayout(body, 1)
 
-        self.adv_toggle = QPushButton("高级：完整任务管理 / 全部命令 ↗（独立窗口）")
-        self.adv_toggle.clicked.connect(lambda: self._open_advanced())
-        v.addWidget(self.adv_toggle)
-        self.runner.goto_advanced = self._open_advanced
+        self.runner.goto_advanced = lambda title=None: self._goto_tab(title)
         self._adv_dialog = None
 
         self.select_scene("daily")
@@ -618,6 +727,10 @@ class TradeOpsTab(QWidget):
         readme.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
         self.main_tabs.addTab(work, "操作台")
         self.main_tabs.addTab(readme, "📖 README")
+        # 2026-12-17：完整任务管理放操作台旁；原「全部命令」已并入一级「命令表」（命令中心）
+        self.main_tabs.addTab(LazyTab(
+            lambda: __import__("ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
+            "完整任务管理"), "完整任务管理")
         outer.addWidget(self.main_tabs, 1)
 
     def _run_cloud_sync(self):
@@ -690,28 +803,17 @@ class TradeOpsTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 
+    def _goto_tab(self, title=None):
+        """runner 里的「打开完整任务管理」跳到操作台旁的同名 Tab。"""
+        target = title or "完整任务管理"
+        for i in range(self.main_tabs.count()):
+            if self.main_tabs.tabText(i) == target:
+                self.main_tabs.setCurrentIndex(i)
+                return
+
     def _open_advanced(self, title=None):
-        """高级工具用独立窗口：原两页需要整屏高度，嵌在底部会把功能清单压到重叠。"""
-        if self._adv_dialog is None:
-            d = QDialog(self)
-            d.setWindowTitle("交易与运维 — 高级工具")
-            d.resize(1500, 850)
-            dv = QVBoxLayout(d)
-            tabs = QTabWidget()
-            tabs.addTab(LazyTab(lambda: __import__(
-                "ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
-                "完整任务管理"), "完整任务管理")
-            from ui.gui.ops_tab import TerminalPanel
-            tabs.addTab(LazyTab(lambda: TerminalPanel(), "全部命令"), "全部命令")
-            dv.addWidget(tabs)
-            self._adv_dialog, self._adv_tabs = d, tabs
-        if title:
-            for i in range(self._adv_tabs.count()):
-                if self._adv_tabs.tabText(i) == title:
-                    self._adv_tabs.setCurrentIndex(i)
-        self._adv_dialog.show()
-        self._adv_dialog.raise_()
-        self._adv_dialog.activateWindow()
+        """兼容旧入口：改为切到操作台旁的 Tab（不再开独立窗口）。"""
+        self._goto_tab(title)
 
     def select_scene(self, key):
         scene = next((s for s in SCENARIOS if s["key"] == key), SCENARIOS[0])
@@ -725,23 +827,41 @@ class TradeOpsTab(QWidget):
                 it.widget().deleteLater()
         for i, step in enumerate(scene["steps"], 1):
             self.step_layout.addWidget(self._card(i, step))
+        # 2026-12-17：执行/复制统一放在步骤列表末尾（原每卡一个按钮太散）
+        bar = QHBoxLayout()
+        run = QPushButton("▶ 执行勾选的步骤")
+        run.setStyleSheet("background:#2E7D32; color:white; font-weight:bold;")
+        run.clicked.connect(self._run_checked)
+        bar.addWidget(run)
+        cp = QPushButton("复制勾选的命令")
+        cp.clicked.connect(self._copy_checked)
+        bar.addWidget(cp)
+        allb = QPushButton("全选")
+        allb.clicked.connect(lambda: self._toggle_all(True))
+        bar.addWidget(allb)
+        noneb = QPushButton("全不选")
+        noneb.clicked.connect(lambda: self._toggle_all(False))
+        bar.addWidget(noneb)
+        bar.addStretch(1)
+        self.step_layout.addLayout(bar)
         self.step_layout.addStretch(1)
 
     def _card(self, idx, step):
         card = QFrame()
         card.setFrameShape(QFrame.StyledPanel)
         lay = QVBoxLayout(card)
-        # 2026-12-09 真机冒烟：原 6px 边距/默认行距让第 4 张卡片要滚动才看全。
+        # 2026-12-17 用户口径：序号改复选框（可勾选批量执行），执行/复制统一放到步骤列表末尾。
         lay.setContentsMargins(8, 3, 8, 3)
         lay.setSpacing(2)
-        title = QLabel("%d. %s" % (idx, step["title"]))
+        title = QCheckBox("%d. %s" % (idx, step["title"]))
+        title.setChecked(True)
         title.setStyleSheet("font-weight:bold;")
-        title.setWordWrap(True)
+        # 2026-12-18 用户口径：步骤说明（为什么/预期）不常驻，鼠标悬停才显示，列表更清爽
+        tip = step["why"] + ("\n预期：" + step["expect"] if step.get("expect") else "")
+        title.setToolTip(tip)
+        card.setToolTip(tip)
         lay.addWidget(title)
-        why = QLabel(step["why"])
-        why.setWordWrap(True)
-        why.setStyleSheet("color:#555;")
-        lay.addWidget(why)
+        step["_chk"] = title  # 统一操作栏读取勾选状态
         cmd = QLabel(step["cmd"])
         cmd.setWordWrap(True)
         cmd.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -751,20 +871,43 @@ class TradeOpsTab(QWidget):
         # 2026-12-09 真机冒烟发现：全局深色 QSS 下浅底+白字几乎看不清，必须显式配色。
         cmd.setStyleSheet("background:#202328; color:#E8E8E8; padding:3px;")
         lay.addWidget(cmd)
-        exp = QLabel("预期：" + step["expect"])
-        exp.setWordWrap(True)
-        exp.setStyleSheet("color:#1B5E20;")
-        lay.addWidget(exp)
-        row = QHBoxLayout()
-        b = QPushButton("▶ 执行")
-        b.clicked.connect(lambda: self._run(step))
-        row.addWidget(b)
-        c = QPushButton("复制命令")
-        c.clicked.connect(lambda: QApplication.clipboard().setText(step["cmd"]))
-        row.addWidget(c)
-        row.addStretch(1)
-        lay.addLayout(row)
+        # 2026-12-17：每卡的「执行/复制命令」已统一移到步骤列表末尾的操作栏
         return card
+
+    def _checked_steps(self):
+        return [s for s in self.cur_scene["steps"] if s.get("_chk") and s["_chk"].isChecked()]
+
+    def _toggle_all(self, on):
+        for s in self.cur_scene["steps"]:
+            if s.get("_chk"):
+                s["_chk"].setChecked(on)
+
+    def _copy_checked(self):
+        cmds = [s["cmd"] for s in self._checked_steps() if s.get("cmd")]
+        if not cmds:
+            self.runner.status.setText("未勾选任何命令")
+            return
+        QApplication.clipboard().setText("\n".join(cmds))
+        self.runner.status.setText("已复制 %d 条勾选的命令" % len(cmds))
+
+    def _run_checked(self):
+        steps = self._checked_steps()
+        if not steps:
+            self.runner.status.setText("未勾选任何步骤")
+            return
+        accepted = []
+        for s in steps:
+            if s.get("confirm"):
+                from PyQt5.QtWidgets import QMessageBox
+                r = QMessageBox.question(self, "确认执行", s["title"] + "\n\n" + s["why"]
+                                         + "\n\n该操作会改数据，执行前会自动备份。确定继续？")
+                if r != QMessageBox.Yes:
+                    continue
+            accepted.append(s)
+        if not accepted:
+            self.runner.status.setText("已取消（未勾选可执行步骤）")
+            return
+        self.runner.run_many(accepted)
 
     def _run(self, step):
         if step.get("confirm"):

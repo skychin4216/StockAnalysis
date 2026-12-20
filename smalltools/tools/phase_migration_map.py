@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""旧 DAG → 四相（5 层）DAG 映射表生成器（2026-11-01）。
+"""三态链 → 四相（5 层）选股链映射表生成器（2026-11-01）。
 
 ## 做什么
 
@@ -168,7 +168,7 @@ def build_md(seq):
 
     lines = []
     A = lines.append
-    A("# 旧 DAG → 四相（5 层）映射表")
+    A("# 三态链 → 四相（5 层）选股链映射表")
     A("")
     A("> 由 `smalltools/phase_migration_map.py` 生成，勿手改；改脚本重跑。")
     A("")
@@ -290,7 +290,7 @@ def build_md(seq):
     A("```xml")
     A('<Node id="n_c_sub" name="C相·多pipeline" module="sub_pipeline">')
     A("  <config>")
-    A('    <param name="refs" value="agent_score_agent_pipeline.xml,tech_signal_pipeline.xml"/>')
+    A('    <param name="refs" value="phase_c_score_long_pipeline.xml,phase_e_exec_pipeline.xml"/>')
     A('    <param name="phase" value="C"/>')
     A('    <param name="merge" value="score"/>   <!-- union(默认)|score|append -->')
     A('    <param name="keyField" value="code"/>')

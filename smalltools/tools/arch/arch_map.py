@@ -132,9 +132,8 @@ def _code_files():
 
 
 # 手写台账：确认「预留未接线」但保留的 usecase（不许再当孤儿删）
-PRESERVED = {
-    'inst_holding': '机构持仓池：PC 只读 data/inst_holdings.json，usecase 留着等接线（2026-12-08 用户要求入册）',
-}
+# 2026-12-20：inst_holding 老 usecase 已按用户要求删除，台账清空。
+PRESERVED = {}
 
 
 def scan_usecase_refs(rows):

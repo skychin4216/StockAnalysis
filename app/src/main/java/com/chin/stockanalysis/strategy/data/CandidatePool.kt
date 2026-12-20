@@ -35,7 +35,7 @@ object CandidatePool {
     private const val KEY_HOT_SECTORS = "hot_sectors"
     private const val KEY_POOL_VERSION = "pool_version"
     /** 池结构版本：midcap 不再截断、ETF 取前10、并入2008起强势股后强制刷新旧缓存。 */
-    private const val POOL_VERSION = 3
+    private const val POOL_VERSION = 5
 
     private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -117,6 +117,20 @@ object CandidatePool {
         var addedStrong = 0
         for (c in strong) if (pool.add(c)) addedStrong++
         Log.i(TAG, "✅ 2008起强势股: +${addedStrong}只（名单${strong.size}只）")
+
+        // 1.3 近 N 日涨停收盘且回调 3~15% 的票（PC first_limit_archive.py 日更资产）
+        val recentLimit = loadRecentLimitPullback(context)
+        var addedLimit = 0
+        for (c in recentLimit) if (pool.add(c)) addedLimit++
+        if (addedLimit > 0) Log.i(TAG, "✅ 涨停回调: +$addedLimit 只")
+
+        // 1.4 板块 ETF 趋势闸门（PC 日更结论；陈旧数据自动跳过）
+        val trendDown = loadEtfTrendDown(context)
+        if (trendDown.isNotEmpty()) {
+            val before = pool.size
+            pool.removeAll { it.takeLast(6) in trendDown }
+            if (before != pool.size) Log.i(TAG, "📉 板块趋势向下排除 ${before - pool.size} 只")
+        }
 
         // 1.5 并入 PC 统一备选项池（核心龙头已在 Leaders；补 中市值 + ETF 每板块 top10），对齐 PC 口径
         val uni = loadUniverse(context)
@@ -295,6 +309,38 @@ object CandidatePool {
         }
         Universe(leaders, midcap, etfTop10, arr("watch"), arr("holdings"), namesMap)
     } catch (_: Exception) { null }
+
+    /** assets/data/etf_sector_trend.json：板块趋势向下的成分股（PC 日更结论资产）。 */
+    private fun loadEtfTrendDown(context: Context): Set<String> = try {
+        val txt = context.assets.open("data/etf_sector_trend.json")
+            .bufferedReader().use { it.readText() }
+        val root = org.json.JSONObject(txt)
+        if (root.optBoolean("stale")) emptySet() else {
+            val obj = root.optJSONObject("stock_overrides") ?: org.json.JSONObject()
+            val out = linkedSetOf<String>()
+            for (k in obj.keys()) {
+                if ("down" == obj.optJSONObject(k)?.optString("trend")) out.add(k.takeLast(6))
+            }
+            out
+        }
+    } catch (_: Exception) { emptySet() }
+
+    /** assets/data/recent_limit_pullback.json：近 N 日涨停收盘且回调 3~15%（PC 日更，单一事实源）。 */
+    private fun loadRecentLimitPullback(context: Context): Set<String> = try {
+        val txt = context.assets.open("data/recent_limit_pullback.json")
+            .bufferedReader().use { it.readText() }
+        val arr = org.json.JSONObject(txt).optJSONArray("rows") ?: org.json.JSONArray()
+        val out = linkedSetOf<String>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val code = o.optString("code").orEmpty().trim()
+            val nm = o.optString("name").orEmpty()
+            // 2026-12-19 用户口径：ST/*ST/退市不进池；1星回测冲高概率高（D+1 高点>0 84%/≥1% 73%），保留入池
+            if (nm.contains("ST", ignoreCase = true) || nm.contains("退") || nm.contains("*")) continue
+            if (code.isNotBlank()) out.add(StockNameFix.fullCode(code))
+        }
+        out
+    } catch (_: Exception) { emptySet() }
 
     /** assets/data/strong_leaders_since2008.json：2008 起 10日≥5板/5连板，已剔 ST/退。 */
     private fun loadStrongLeaders(context: Context): Set<String> = try {

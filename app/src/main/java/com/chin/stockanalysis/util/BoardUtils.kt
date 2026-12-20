@@ -40,4 +40,22 @@ object BoardUtils {
             bare.startsWith("43") || bare.startsWith("83") ||
             bare.startsWith("87") || bare.startsWith("92"))
     }
+
+    /**
+     * ETF/LOF/基金判定（沪 51/56/58、深 15/16/18）。
+     * 2026-12-19：ETF 无个股 PE/PB 基本面口径，持仓监控/加减仓规则须单独处理；
+     * 且用户口径「ETF 已持仓无论如何保留一手（100股）以便持续监听做波段」。
+     */
+    fun isEtf(code: String): Boolean {
+        val c = code.trim().lowercase()
+        if (c.isEmpty()) return false
+        val bare: String = if (c.contains('.')) {
+            c.substringBefore('.').takeLast(6)
+        } else {
+            val x = if (c.length >= 6) c.takeLast(6) else c
+            if (x.length == 6 && (x.startsWith("sh") || x.startsWith("sz") || x.startsWith("bj"))) x.takeLast(6) else x
+        }
+        if (bare.length < 6) return false
+        return bare.substring(0, 2) in setOf("51", "56", "58", "15", "16", "18")
+    }
 }

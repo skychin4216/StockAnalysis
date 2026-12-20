@@ -24,6 +24,11 @@ description: StockAnalysis 架构地图（可选股/做T/解套/回测的 XML DA
 2. 「孤儿候选」段里的才需要人工确认，且确认口径必须覆盖 4 个方向：PC `smalltools/**`、PC 主链 `AutoQuant/**`、APK `app/src/main/java/**`、DAG `usecases/*.py`。
 3. 确认无引用 → 先 `cp` 到 `data/_deleted_YYYYMMDD/` 再 `git rm`，然后重跑本生成器（防止 docs 里留残影）。
 4. 历史实例：`dip_buy_deep`（连跌8/9天深跌档，2026-10-14 版）已于 2026-12-08 删除——雷达页的抄底用的是 **`dip_buy`**（恐慌日抄底），两者别混。`wave_main_battle`/`dip_*` 节点是两者共用，未删。
+5. **2026-12-20 新增（血泪教训）**：删 usecase 后必须同时查「被删 usecase 的 id 是否还被别名表/UI 高亮/节点注册/回测脚本引用」。
+   这类引用不在 `<pipeline ref>` 里，只靠 `USECASE_ENTRY_MAP` 抓不到。本次删 20 个 XML 时同步清了
+   `USECASE_FILE`、`PHASE_PERIOD_OF`、`HIDDEN_PLATFORM_IDS`、`NodeRegistry`、`usecase_pipeline.py` 的节点注册、
+   `nodes_exec_report.CASES`、exe `GROUPS`、KDoc/文档；然后用自检命令兜底（见下）。
+   节点实现可以保留为死代码，但**注册必须删**，否则 XML 里残留 module 会静默降级为透传。
 
 ## 刷新文档（改完代码必做）
 
@@ -31,6 +36,7 @@ description: StockAnalysis 架构地图（可选股/做T/解套/回测的 XML DA
 cd E:\Android\StockAnalysis
 python smalltools\tools\arch\arch_map.py            # 重新生成 3 份，打印 CHANGED / same
 python smalltools\tools\arch\arch_map.py --check    # 只比对不写盘，CI/自检用
+python app\src\main\assets\usecases\usecase_period_map.py --check  # 四周期映射/APK 对齐自检
 ```
 
 **必须重跑的时机**：新增/删除/改名 `app/src/main/assets/usecases/*.xml`、新增 usecase 引用、Kotlin 里新增 `UseCaseLoader.run(...)` 调用点、exe 新增 Tab 复用 smalltools 模块。

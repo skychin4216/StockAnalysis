@@ -3895,6 +3895,19 @@ abstract class QuantFragmentBase : Fragment() {
         addLabel("均价:"); container.addView(priceEt)
         addLabel("板块:"); container.addView(sectorEt)
         addLabel("备注:"); container.addView(notesEt)
+        // 2026-12-19 用户口径：逐票操作方式 做T / 解套 / 波段；解套=滚动T+正金字塔小加→回本清仓，
+        // 波段=趋势未走完持有·见顶分批清；替代旧固定做T仓位档位。
+        val holdModeValues = listOf(HoldMode.TT, HoldMode.UN, HoldMode.SWING)
+        val holdModeSpinner = android.widget.Spinner(ctx).apply {
+            adapter = android.widget.ArrayAdapter(ctx, android.R.layout.simple_spinner_item,
+                listOf("做T（动态分仓滚动）", "解套（滚动T+小批加仓·回本清理）",
+                    "波段（趋势持有·见顶分批清仓）")).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            setSelection(holdModeValues.indexOf(HoldMode.modeOf(ctx, position.stockCode)).coerceAtLeast(0))
+        }
+        addLabel("操作方式:")
+        container.addView(holdModeSpinner)
         val coreCheck = android.widget.CheckBox(ctx).apply {
             text = "★ 核心仓（预期好，单票上限放宽至 50%）"
             isChecked = position.isCore
@@ -3920,6 +3933,7 @@ abstract class QuantFragmentBase : Fragment() {
                     android.widget.Toast.makeText(ctx, "❌ 股票代码无效（请输入数字代码，或正确的股票名称）", android.widget.Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
+                HoldMode.setMode(ctx, code, holdModeValues[holdModeSpinner.selectedItemPosition])
 
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     try {

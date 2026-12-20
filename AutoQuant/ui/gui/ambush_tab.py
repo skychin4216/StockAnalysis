@@ -153,10 +153,46 @@ class AmbushTab(QWidget):
             return
         try:
             from ui.gui.apk_layout import goto_deep
+            if keyword == "指标":
+                # 2026-12-17：指标已并入「股池 → 扫描 → 指标」（两层 LazyTab 后），goto_deep 不展开 LazyTab
+                if self._goto_scan_indicator(root):
+                    return
+                self.status.setText("未找到页面：%s" % keyword)
+                return
             if not goto_deep(root, keyword):
                 self.status.setText("未找到页面：%s" % keyword)
         except Exception as e:  # noqa: BLE001
             self.status.setText("跳转失败：%s" % e)
+
+    def _goto_scan_indicator(self, root):
+        """切到 股池 → 扫描 → 指标。"""
+        from PyQt5.QtWidgets import QTabWidget
+
+        def walk(tw, path):
+            for i in range(tw.count()):
+                title = tw.tabText(i)
+                if title == "股池":
+                    tw.setCurrentIndex(i)
+                    gp = tw.widget(i)
+                    if not isinstance(gp, QTabWidget):
+                        return False
+                    for j in range(gp.count()):
+                        if gp.tabText(j) == "扫描":
+                            gp.setCurrentIndex(j)
+                            w = gp.widget(j)
+                            if hasattr(w, "_ensure_real"):
+                                w = w._ensure_real()
+                            inner = w.findChild(QTabWidget) if isinstance(w, QWidget) else None
+                            if inner is None:
+                                return False
+                            for k in range(inner.count()):
+                                if inner.tabText(k) == "指标":
+                                    inner.setCurrentIndex(k)
+                                    return True
+                    return False
+            return False
+
+        return walk(root, [])
 
     def _strong_map(self, codes=None):
         """强势标记（APK `WboShort.kt` 趋势标签同判据）：c>MA20>MA60 且 20 日涨幅≥3%。

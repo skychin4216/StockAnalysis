@@ -967,11 +967,11 @@ class ChatTabFragment : Fragment() {
                 val (sectors, codes) = preParsed ?: withContext(Dispatchers.IO) {
                     com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.parseFocus(ctx, userText)
                 }
-                // ① 深度量化闭环（零 LLM）
-                updateLoadingStatus(loadingIndex, "📈 完整闭环量化中...")
+                // ① 深度量化四周期选股（零 LLM）
+                updateLoadingStatus(loadingIndex, "📈 深度量化选股中...")
                 val deepText = withContext(Dispatchers.IO) {
                     com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
-                        ctx, userText, useClosedLoop = true, saveToAi = false
+                        ctx, userText, saveToAi = false
                     )
                 }
                 // ② 专家 LLM，以量化结论为上下文（真融合）
@@ -1186,7 +1186,7 @@ class ChatTabFragment : Fragment() {
             content = "",
             isUser = false,
             isStreaming = true,
-            loadingStatus = "📈 深度分析 · 完整闭环交易系统（豆包体系）"
+            loadingStatus = "📈 深度分析 · 四周期量化选股"
         )
         addMessage(loadingMsg)
         val loadingIndex = messages.size - 1
@@ -1195,7 +1195,7 @@ class ChatTabFragment : Fragment() {
                 val ctx = requireContext()
                 val text = withContext(Dispatchers.IO) {
                     com.chin.stockanalysis.agent.chat.DeepPipelineTail.run(
-                        ctx, userText, useClosedLoop = true, saveToAi = false
+                        ctx, userText, saveToAi = false
                     )
                 }
                 if (isAdded) requireActivity().runOnUiThread {

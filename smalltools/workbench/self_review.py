@@ -171,6 +171,15 @@ def normalize_dag(dag):
     return out
 
 
+def _clamp_ratio(v):
+    """2026-12-19：台账写入前防御性 clamp ratio 到 0~1（历史 102.94 是 score 误塞）。"""
+    try:
+        x = float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return round(max(0.0, min(1.0, x)), 4)
+
+
 def normalize_candidates(cand):
     """candidates_quant.json → [(secid, name, period, pass, ratio)]，来源 round/prepared。"""
     out = []
@@ -185,7 +194,7 @@ def normalize_candidates(cand):
                 continue
             out.append({"secid": secid, "name": it.get("name") or "", "period": period,
                         "src": "round",
-                        "pass": it.get("pass"), "ratio": it.get("ratio")})
+                        "pass": it.get("pass"), "ratio": _clamp_ratio(it.get("ratio"))})
     for it in cand.get("prepared") or []:
         period = it.get("period")
         secid = (it.get("secid") or "").strip().lower()
@@ -193,7 +202,7 @@ def normalize_candidates(cand):
             continue
         out.append({"secid": secid, "name": it.get("name") or "", "period": period,
                     "src": "prepared",
-                    "pass": it.get("pass"), "ratio": it.get("ratio")})
+                    "pass": it.get("pass"), "ratio": _clamp_ratio(it.get("ratio"))})
     return out
 
 
@@ -267,7 +276,7 @@ def record_day(asof=None, dag=None, cand=None, cache=None, all_dates=None, date_
         cur = picks.get(key)
         if cur is None:
             cur = {"secid": it["secid"], "name": it["name"], "period": it["period"],
-                   "src": it["src"], "pass": it.get("pass"), "ratio": it.get("ratio"),
+                   "src": it["src"], "pass": it.get("pass"), "ratio": _clamp_ratio(it.get("ratio")),
                    "close": close_on(cache, it["secid"], asof)}
             picks[key] = cur
         else:
@@ -372,7 +381,7 @@ def evaluate_pending(verbose=True):
                 continue  # 复牌缺口等导致无成交：跳过，不重复尝试
             db[key] = {"secid": secid, "name": it.get("name") or t.get("name") or secid,
                        "period": period, "asof": asof, "state": state or t.get("state"),
-                       "src": it.get("src"), "pass": it.get("pass"), "ratio": it.get("ratio"),
+                       "src": it.get("src"), "pass": it.get("pass"), "ratio": _clamp_ratio(it.get("ratio")),
                        "close_at_pick": it.get("close"),
                        "buy": t.get("buy"), "sell": t.get("sell"),
                        "entry": t.get("entry"), "exit": t.get("exit"),

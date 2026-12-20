@@ -14,6 +14,7 @@
   python smalltools/qmt/qmt_status.py --json     # 机器可读（exe UI 调用）
 """
 from __future__ import print_function
+import re
 import argparse, datetime, glob, io, json, os, sys, time
 
 # 2026-12-02：搬到 qmt/ 后 HERE 固定 smalltools 根，ROOT 固定仓库根。
@@ -132,6 +133,22 @@ def _norm_code(c):
     return s
 
 
+def _deal_time(raw_time, deal_day):
+    """QMT deals_export 的 HHMMSS 时间 → 完整 `YYYY-MM-DD HH:MM:SS`。
+
+    2026-12-17：QMT 写时间时小时不补零——09:59:34 写成 `95934`（5 位），
+    10:47:10 写成 `104710`（6 位）。原来 `len>=6` 判断会把 5 位的漏掉，
+    成交页/持仓归因出现「95934」这种裸数字。左补零到 6 位即可。
+    """
+    t = str(raw_time or '').strip()
+    if not deal_day:
+        return t
+    if t.isdigit() and 4 <= len(t) <= 6:
+        t = t.zfill(6)
+        return '%s %s:%s:%s' % (deal_day, t[:2], t[2:4], t[4:6])
+    return t
+
+
 def _code_name(code):
     """裸码 → 中文名（data/code_names.json，PC 单一事实源）。"""
     s = _norm_code(code)
@@ -238,6 +255,7 @@ def positions_detail():
         out.append(dict(r, name=d.get('name') or names.get(c) or _code_name(c) or c,
                         price=round(px, 3), mkt_val=round(mv, 2),
                         pnl=round(pnl, 2),
+                        quote_time=str(d.get('time') or ''),  # 2026-12-17：行情时间透传，exe 状态栏显示
                         pnl_pct=round((px / r['avg'] - 1) * 100, 2) if r['avg'] else 0.0,
                         chg_pct=float(d.get('chg_pct') or 0)))
     out.sort(key=lambda x: -x['mkt_val'])
@@ -257,13 +275,17 @@ def positions_patrol(positions=None):
     pos = positions if positions is not None else positions_detail()
     # ① 真实成交优先（deals_export.json，2026-12-13 新增；QMT 策略需更新后才有）
     buys = {}
-    for d in (_jload(os.path.join(BR, 'deals_export.json'), {}).get('deals') or []):
+    _deals_doc = _jload(os.path.join(BR, 'deals_export.json'), {})
+    _deal_ts = float(_deals_doc.get('ts') or 0)
+    _deal_day = datetime.datetime.fromtimestamp(_deal_ts).strftime('%Y-%m-%d') if _deal_ts else ''
+    for d in (_deals_doc.get('deals') or []):
         if str(d.get('side') or 'buy').lower() not in ('buy', 'b'):
             continue
         c = _norm_code(d.get('code'))
         if not c:
             continue
-        rec = {'time': str(d.get('time') or ''), 'price': float(d.get('price') or 0),
+        rec = {'time': _deal_time(d.get('time'), _deal_day),
+               'price': float(d.get('price') or 0),
                'qty': int(d.get('qty') or 0), 'tag': 'QMT成交', 'reason': ''}
         old = buys.get(c)
         if old is None or (rec['time'] and rec['time'] < old['time']):
@@ -414,12 +436,36 @@ def fills_detail(limit=200):
     """
     doc = _jload(os.path.join(BR, 'fills.json'), {})
     fills = doc.get('fills') or []
+    # 2026-12-17：fills.json 是 QMT 端 500 条 ring buffer，旧 BLOCKED 会把今日真实成交挤出窗口。
+    # deals_export.json 才是 QMT 每日真实成交（WBO _export_deals 每轮写全当天），合并进来按时间倒序。
+    _deals_doc = _jload(os.path.join(BR, 'deals_export.json'), {})
+    _deal_ts = float(_deals_doc.get('ts') or 0)
+    _deal_day = datetime.datetime.fromtimestamp(_deal_ts).strftime('%Y-%m-%d') if _deal_ts else ''
+    for d in (_deals_doc.get('deals') or []):
+        _ts = _deal_time(d.get('time'), _deal_day)
+        fills.append({'ts': _ts, 'code': _norm_code(d.get('code')), 'name': d.get('name'),
+                      'status': 'DEAL', 'side': str(d.get('side') or 'buy').lower(),
+                      'price': float(d.get('price') or 0), 'qty': int(d.get('qty') or 0),
+                      'source': 'QMT成交', 'reason': 'QMT deals_export 真实成交'})
+    fills.sort(key=lambda x: str(x.get('ts') or ''), reverse=True)
+    # 2026-12-18：BLOCKED/EXPIRED 回执常无 name，且 code_names.json 覆盖不全 → 名称列退化成代码。
+    # 从委托台账与当日成交导出建 code→name 映射兜底（单一事实源仍在 qmt_status）。
+    name_hint = {}
+    for _o in (_jload(os.path.join(BR, 'orders.json'), {}).get('orders') or []):
+        _c = _norm_code(_o.get('qmt_code') or _o.get('code'))
+        if _c and _o.get('name'):
+            name_hint[_c] = _o['name']
+    for _d in (_deals_doc.get('deals') or []):
+        _c = _norm_code(_d.get('code'))
+        if _c and _d.get('name'):
+            name_hint[_c] = _d['name']
     counts = {}
     for f in fills:
         k = f.get('status') or '?'
         counts[k] = counts.get(k, 0) + 1
     rows = []
-    for f in fills[-limit:]:
+    # 2026-12-17：fills 已按时间降序 → 取前 limit 条（原来 [-limit:] 取尾部，把今日成交截掉了）
+    for f in fills[:limit]:
         k = f.get('status') or ''
         raw_code = f.get('code') or f.get('id') or ''
         if not raw_code:
@@ -430,7 +476,8 @@ def fills_detail(limit=200):
                     break
         rows.append({'time': f.get('ts') or '',
                      'code': _norm_code(raw_code),
-                     'name': f.get('name') or _code_name(raw_code),
+                     'name': f.get('name') or _code_name(raw_code)
+                     or name_hint.get(_norm_code(raw_code), ''),
                      'source': _order_source(f),
                      'status': k,
                      'status_cn': _FILL_STATUS_CN.get(k, k or '?'),
@@ -568,6 +615,7 @@ def collect():
     logs = sorted(glob.glob(QMT_LOG_GLOB))[-2:]
     counts = {}
     recent = []
+    recent_seen = set()
     last_mtime = 0
     banner = '-'
     for p in logs:
@@ -584,10 +632,26 @@ def collect():
                 if 'WBO_BUILD' in ln:
                     banner = ln.split('WBO_BUILD]', 1)[-1].strip()
                 if any('[' + kw + ']' in ln for kw in ('QMT_HIST', 'DEAL', 'SUBMIT', 'PASSORDER', 'BLOCKED')):
-                    recent.append(ln.split('output = ', 1)[-1][:160])
+                    txt = ln.split('output = ', 1)[-1][:160].strip()
+                    # 2026-12-18 用户口径：QMT 每轮重打同一句（如「13:01 挂单 科创半导体ETF华夏」）
+                    # → 最近关键日志按「事件」去重：去行首时间戳/毫秒，同一事件只显示一次。
+                    key = re.sub(r"^\d{1,2}:\d{2}:\d{2}(?:[.,]\d+)?\s*", "", txt)
+                    _tag = next((kw for kw in ('QMT_HIST', 'DEAL', 'SUBMIT', 'PASSORDER', 'BLOCKED')
+                                 if '[' + kw + ']' in key), '')
+                    _m = re.search(r"code=([A-Za-z0-9.]+)", key)
+                    if _m:
+                        # 同一次挂单/成交：按 (事件, 股票) 去重，忽略价格/数量/时间微差
+                        key = "%s|%s" % (_tag, _m.group(1)[-6:])
+                    else:
+                        key = re.sub(r"\d+", "#", re.sub(r"\s+", " ", key)).strip()
+                    if not key or key in recent_seen:
+                        continue
+                    recent_seen.add(key)
+                    recent.append(txt)
     out['log'] = {'file': os.path.basename(logs[-1]) if logs else '-',
                   'last_mtime': _fmt_time(last_mtime), 'age_min': round((time.time()-last_mtime)/60, 1) if last_mtime else None,
-                  'banner': banner, 'counts': counts, 'recent': recent[-12:]}
+                  'banner': banner, 'counts': counts, 'recent': recent[-12:],
+                  'recent_note': '按事件去重（剥时间戳）；每轮重打同一事件只显示一次'}
 
     # 6. 持仓/委托/成交明细（2026-12-01 用户口径：QMT 持仓信息上 exe UI，不再靠命令行自查）
     try:

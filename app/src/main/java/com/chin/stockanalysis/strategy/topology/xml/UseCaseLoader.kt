@@ -109,7 +109,7 @@ object UseCaseLoader {
      * - `parallel=true` 的 Pipeline 与前一个并行执行
      * - 所有 Pipeline 共享同一个 [PipelineContext]
      *
-     * @param useCaseId UseCase ID（如 "short_term"、"mid_term"、"screening"）
+     * @param useCaseId UseCase ID（如 "wbo_short"、"short_term"、"mid_term"、"phase_long_*"）
      * @param tradeDate 交易日
      * @param onNodeProgress 节点执行进度回调（可选），参数为 (pipelineName, nodeName)，供 UI 实时显示
      * @return [MultiPipelineResult] 包含所有 Pipeline 的结果

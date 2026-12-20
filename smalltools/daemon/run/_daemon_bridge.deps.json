@@ -1,1 +1,0 @@
-{"tag": "bridge", "pid": 34672, "started_at": 1796492661.523196, "started_str": "2026-12-06 01:44:21", "deps": {"E:\\Android\\StockAnalysis\\smalltools\\daemon\\bridge_daemon.py": 1796317225.7056544, "E:\\Android\\StockAnalysis\\smalltools\\util\\__init__.py": 1796317231.1322186, "E:\\Android\\StockAnalysis\\smalltools\\util\\codeguard.py": 1796317231.140631}}
