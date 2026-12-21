@@ -610,6 +610,9 @@ object SimulatedPickEngine {
                 // 2026-12-21：逐票实盘标记（PC holdings.json live → APK HoldMode，默认模拟）
                 val liveCell = cell(r, "实盘")
                 if (liveCell.isNotBlank()) HoldMode.setLive(ctx, code, liveCell == "1" || liveCell == "true")
+                // 2026-12-21：操作方式（manual/tt/un/swing）也从 PC 同步，缺省 manual=不自动交易
+                val modeCell = cell(r, "模式")
+                if (modeCell.isNotBlank()) HoldMode.setMode(ctx, code, modeCell)
                 dao.insert(
                     RealPositionEntity(
                         stockCode = code, stockName = name,

@@ -175,6 +175,20 @@ def set_selection_live(live):
     return cfg
 
 
+def auto_orders_enabled():
+    """选股自动下单总开关（2026-12-21 用户口径：只允许逐票实盘标的自动交易时关闭选股自动单）。
+
+    auto_orders_config.json 的 `enabled`（缺省 true 兼容旧行为；显式 false 才停）。
+    """
+    try:
+        cfg = _load(AUTO_ORDERS_CONFIG, {})
+        if isinstance(cfg, dict) and cfg.get("enabled") is not None:
+            return bool(cfg.get("enabled"))
+    except Exception:  # noqa: BLE001
+        pass
+    return True
+
+
 def configured_max_orders(default=5):
     """单轮最多推几笔：配置文件 > 环境变量 > 默认 5（2026-12-07）。
 
@@ -395,6 +409,14 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     且不受交易时段闸限制（预览随时可看）。
     max_orders=None → 读 configured_max_orders()（配置文件 / 环境变量 / 默认 5）。
     """
+    if not auto_orders_enabled():
+        print('[auto_orders] 选股自动下单已关闭（auto_orders_config.enabled=false），本轮跳过')
+        _append_exec_log({
+            'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'date': time.strftime('%Y-%m-%d'),
+            'mode': 'dry' if dry else 'write', 'submitted': 0, 'candidates': 0,
+            'reason': '选股自动下单已关闭（enabled=false）',
+        })
+        return 0
     if max_orders is None:
         max_orders = configured_max_orders()
     # 2026-12-07：跨交易日旧单主动清空（QMT 侧另有 EXPIRED 被动闸，双保险）。

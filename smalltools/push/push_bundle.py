@@ -497,13 +497,17 @@ def qmt_holdings_section():
         return empty
     if not pos:
         return empty
-    # 逐票实盘标记来自 holdings.json 的 live 字段（默认 false=模拟）
+    # 逐票实盘标记 + 操作方式来自 holdings.json（live 默认 false=模拟；mode 缺省 manual=手动不自动）
     live_map = {}
+    mode_map = {}
     try:
         _hs = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8"))
         for h in _hs:
             if isinstance(h, dict):
-                live_map[str(h.get("code") or "")[-6:]] = bool(h.get("live"))
+                _c6 = str(h.get("code") or "")[-6:]
+                live_map[_c6] = bool(h.get("live"))
+                _m = str(h.get("mode") or "manual").strip().lower()
+                mode_map[_c6] = _m if _m in ("manual", "tt", "un", "swing") else "manual"
     except (OSError, ValueError):
         pass
     rows = []
@@ -516,13 +520,14 @@ def qmt_holdings_section():
             int(p.get("qty") or 0), round(float(p.get("avg") or 0.0), 3),
             str(p.get("secid") or ""), "qmt_live",
             "1" if live_map.get(c6) else "0",
+            mode_map.get(c6, "manual"),
         ])
     return {
         "title": "🔴 QMT实盘持仓（银泰证券）",
-        "header": ["代码", "名称", "数量", "成本价", "secid", "账户", "实盘"],
+        "header": ["代码", "名称", "数量", "成本价", "secid", "账户", "实盘", "模式"],
         "rows": rows,
         "note": "PC 独立事实源 data/_qmt_live_positions.json；APK 只读展示（account=qmt_live）；"
-                "实盘列=holdings.json live（默认 0=模拟）",
+                "实盘列=holdings.json live（默认 0=模拟）；模式列=manual/tt/un/swing（缺省 manual）",
     }
 
 

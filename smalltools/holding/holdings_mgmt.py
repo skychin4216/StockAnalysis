@@ -428,11 +428,10 @@ def hm_sync(ctx, node, inputs):
     """双端同步：把统一后的持仓写回 _holdings.json（hm_force_clear 已写，这里幂等兜底），
     并触发云同步标记，使 APK 工作台持仓/统计 与 PC 同源。"""
     # 云同步由既有 cloud_download / CloudSyncManager 周期性拉取 _holdings.json 完成；
-    # 这里仅确保本地落盘最新 + 写标记文件供守护感知。
-    try:
-        _write_full_holdings(_load_full_holdings())
-    except Exception:
-        pass
+    # 这里只写标记文件供守护感知。
+    # 2026-12-21 修并发覆盖：原实现「读 holdings.json 再原样写回」会与 publish 的
+    # qmt_live 合并/镜像重建竞态，把刚并入的 qmt_live 持仓（如拓维信息）覆盖丢失。
+    # hm_force_clear 需要写盘时已自行原子写，这里不再重复写。
     flag = os.path.join(ROOT, "data", "records", "holdings_synced.flag")
     try:
         os.makedirs(os.path.dirname(flag), exist_ok=True)

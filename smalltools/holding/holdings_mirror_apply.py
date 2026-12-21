@@ -164,19 +164,30 @@ def apply(mirror=None, log=print):
     for aid in sorted(deleted):
         groups.setdefault(aid, {"label": _label(aid, labels), "positions": [], "deleted": True})
 
-    # 内容未变则不写盘（避免每轮无谓备份与 mtime 抖动）
-    if out == cur:
-        return len(out), "持仓未变"
+    # 2026-12-21：镜像重建前先保留旧 qmt_live 行的逐票元数据（mode/live/wave_* 等）。
+    # APK 镜像里常缺 qmt_live 持仓（或数量较旧），直接重建会让 merge 只拿到新行而丢掉
+    # mode/live 字段（实测神州数码/拓维信息解套+实盘标记被抹成默认 manual/模拟）。
+    _out_keys = {(str(h.get("account") or "main"), str(h.get("code") or "")[-6:]) for h in out}
+    for h in cur:
+        if not isinstance(h, dict) or str(h.get("account") or "") != "qmt_live":
+            continue
+        c6 = str(h.get("code") or "")[-6:]
+        if len(c6) == 6 and ("qmt_live", c6) not in _out_keys:
+            out.append(h)
+            _out_keys.add(("qmt_live", c6))
 
-    acc_doc = {
-        "updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "mirror": os.path.basename(os.path.dirname(mir)),
-        "accounts": groups,
-    }
-    with open(HOLDINGS, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=2)
-    with open(ACCOUNTS, "w", encoding="utf-8") as f:
-        json.dump(acc_doc, f, ensure_ascii=False, indent=2)
+    # 内容未变则不写盘（避免每轮无谓备份与 mtime 抖动）；但 qmt_live 仍需合并一次
+    changed = (out != cur)
+    if changed:
+        acc_doc = {
+            "updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "mirror": os.path.basename(os.path.dirname(mir)),
+            "accounts": groups,
+        }
+        with open(HOLDINGS, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+        with open(ACCOUNTS, "w", encoding="utf-8") as f:
+            json.dump(acc_doc, f, ensure_ascii=False, indent=2)
     # 2026-11-19：合并 QMT 实盘(qmt_live)持仓。APK 镜像全量重建会抹掉它，
     # 故重建后把独立事实源 data/_qmt_live_positions.json 并回视图（单向，镜像不碰）。
     try:
@@ -188,6 +199,8 @@ def apply(mirror=None, log=print):
             msg_q = ""
     except Exception:  # noqa: BLE001
         msg_q = ""
+    if not changed:
+        return len(out), "持仓未变" + msg_q
     msg = "持仓重建 %d 只 / %d 账户（%s）%s" % (
         len(out), len(groups), os.path.basename(os.path.dirname(mir)), msg_q)
     log(msg)

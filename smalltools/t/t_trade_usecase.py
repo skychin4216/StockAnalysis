@@ -130,14 +130,14 @@ def _tt_load_holdings():
     for h in arr:
         if not h.get('code'):
             continue
-        # 2026-12-20：逐票操作方式（tt=做T / un=解套 / swing=波段）随持仓带入，
-        # 做T管线只处理 tt；un 走解套管线、swing 走波段建议。
+        # 2026-12-20：逐票操作方式（manual=手动 / tt=做T / un=解套 / swing=波段）随持仓带入，
+        # 做T管线只处理 tt/swing；un 走解套管线、manual 不自动交易（缺省 manual）。
         try:
             from t.t_range import mode_of_holding as _mode_of
             _mode = _mode_of(h)
         except Exception:
             _m = str(h.get('mode') or '').strip().lower()
-            _mode = _m if _m in ('tt', 'un', 'swing') else 'tt'
+            _mode = _m if _m in ('manual', 'tt', 'un', 'swing') else 'manual'
         out.append({
             'code': h['code'],
             'name': h.get('name', ''),
@@ -1133,21 +1133,23 @@ def _tt_n_holdings_load(ctx, node, inputs):
     holdings = _tt_load_holdings()
     # 2026-12-20：按逐票操作方式分流 —— 做T管线跑 mode=tt/swing（波段默认也支持做T）；
     # un（解套）由 holdings_mgmt.hm_unwind_check / signal_unwind 处理。
-    skipped = [h for h in holdings if h.get('mode', 'tt') == 'un']
+    def _m(h):
+        return str(h.get('mode') or 'manual').strip().lower() or 'manual'
+    skipped = [h for h in holdings if _m(h) in ('un', 'manual')]
     if skipped:
         try:
-            ctx.notes.append('做T管线跳过解套持仓 %d 只（走解套管线）：%s' % (
+            ctx.notes.append('做T管线跳过非自动持仓 %d 只（un 走解套 / manual 手动）：%s' % (
                 len(skipped), ','.join(str(h.get('code')) for h in skipped)))
         except Exception:
             pass
-    holdings = [h for h in holdings if h.get('mode', 'tt') != 'un']
+    holdings = [h for h in holdings if _m(h) not in ('un', 'manual')]
     data = []
     for h in holdings:
         snaps = _tt_snaps(h['code'])
         data.append({'code': h['code'], 'name': h['name'], 'qty': h['qty'], 'sector': h.get('sector', ''),
                      # 2026-12-16：T+1 闸门需要买入日期
                      'buy_date': h.get('buy_date', ''), 'can_use': h.get('can_use'),
-                     'mode': h.get('mode', 'tt'),
+                     'mode': _m(h),
                      'basics': _tt_basics(snaps, 20),
                      'snaps': snaps[-20:] if len(snaps) >= 20 else snaps})
     ctx.stage('t_hold', data)
@@ -1338,7 +1340,8 @@ def run_t_trade(asof=None, use_realtime=None):
         asof = _tt_next_trade_date()
     if use_realtime is None:
         use_realtime = (asof >= datetime.date.today().strftime('%Y-%m-%d'))
-    holdings = [h for h in _tt_load_holdings() if h.get('mode', 'tt') != 'un']
+    holdings = [h for h in _tt_load_holdings()
+                if str(h.get('mode') or 'manual').strip().lower() not in ('un', 'manual')]
     scale, slabel = _tt_slot_scale()
     ov, tr = _tt_market_ctx()
     news_score = _tt_news_strength()

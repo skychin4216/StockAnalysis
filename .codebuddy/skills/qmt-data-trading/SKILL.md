@@ -1,12 +1,12 @@
 ---
 name: qmt-data-trading
-description: QMT（迅投极简版 XtItClient）数据获取、历史补全、桥接与下单执行的总入口。当用户说「QMT 数据/拉数据/历史不全/卡在140/830/xtdata连不上/DAT怎么读」「QMT 状态/心跳/下单没反应/废单/撤单」「DATA_SOURCE 怎么切/only-QMT/周末backup」「QMT 桥接文件在哪/怎么导出K线/分钟线/财务/持仓」或要跑任何 smalltools/qmt/_qmt*.py 时使用。核心：区分「内置策略文件桥接（当前主线）」与「外部 xtquant 直连（当前不通）」两套通道，不要每次重新摸。
+description: QMT（迅投极简版 XtItClient）数据获取、历史补全、桥接与下单执行的总入口。当用户说「QMT 数据/拉数据/历史不全/卡在140/830/xtdata连不上/DAT怎么读」「QMT 状态/心跳/下单没反应/废单/撤单」「DATA_SOURCE 怎么切/only-QMT/周末backup」「QMT 桥接文件在哪/怎么导出K线/分钟线/财务/持仓」或要跑任何 smalltools/qmt/_qmt*.py 时使用。核心：**只用 QMT 内置策略文件桥接（ContextInfo / 全局内置 API / 本地 DAT）**；外部 xtquant / xtdata 已确认不可用，后续禁止再尝试。
 ---
 
 # QMT 数据与交易技能（StockAnalysis）
 
 > 单一事实源。任何 QMT 相关问题先读本 skill，再按需查 `docs/architecture/exeqmt_bridge_architecture.md`
-> 与 `docs/QMT接入操作手册.md`。最后更新：2026-12-06。
+> 与 `docs/QMT接入操作手册.md`。最后更新：2026-12-21（明确禁用 xtquant/xtdata，补内置下载 API 与本地分钟 DAT）。
 
 ## 0. 三十秒判断：你现在该走哪条路
 
@@ -14,7 +14,7 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 |---|---|
 | QMT 在不在跑 / 什么版本 / 历史导出到哪了 | `python smalltools/qmt/qmt_status.py` |
 | 历史卡在 140/830，票的 K 线只有 2025 起 | **本 skill §4**：先 `qmt_dat_import.py --all --apply` 从本地 DAT 补 |
-| xtdata 报「无法连接xtquant服务」 | **本 skill §3.3**：极简版没开 xtdata 服务，走内置策略桥接或 DAT，不要死磕 |
+| 想用 xtdata / xtquant 拉数据 | **禁止**（见 §3.3）：用 QMT 内置 `download_history_data` + `get_market_data2` 或本地 DAT；不要再去试外部 xtquant |
 | 今天 K 线 / 分钟线 / 指数快照 | `qmt/qmt_store_sync.py` / `qmt/qmt_minute_sync.py` / `qmt/qmt_snapshot.py`（§5） |
 | 下单没反应 / 全 BLOCKED / 废单 / 撤单失败 | **本 skill §6**（心跳 30s + HMAC + token 三闸，fail-closed） |
 | QMT 开着但模拟盘没票 / 导出全 `No such file or directory` | **本 skill §10**（12-04 目录改名遗留，旧 WBO 写 `data/_qmt_bridge`） |
@@ -28,7 +28,7 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 | 体系 | 运行位置 | 入口 | 现状 |
 |---|---|---|---|
 | **内置策略文件桥接**（主线） | QMT 客户端进程内 `ContextInfo` | `core/qmt/WBO.py` → `data/qmt_bridge/*.json` | ✅ 可用，心跳/下单/日线/分钟线/财务/持仓全走这里 |
-| **外部 xtquant 直连** | 独立 Python 进程 | `from xtquant import xtdata, trader` | ❌ 当前不通（见 §3.3） |
+| **外部 xtquant / xtdata 直连** | 独立 Python 进程 | `from xtquant import xtdata, trader` | ❌ 不可用且**已禁用**（见 §3.3），不要再尝试 |
 
 - 客户端：`D:\QMT\bin.x64\XtItClient.exe`（**极简版**）。仓库有符号链接 `qmt_readonly -> /d/QMT`。
 - 仓库内策略单一事实源：`core/qmt/WBO.py`。`init()` 打 banner `[StockAnalysis][WBO_BUILD] vYYYYMMDDx`，日志里没有 = 跑的是旧代码。
@@ -38,6 +38,7 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
   覆盖前先备份密文（本次备份在 `tmp/qmt_WBO_encrypted_backup_20261213.py`），万一 QMT 不认再放回。
 - **WBO 是下单执行器 + 数据导出器，不是选股策略**（选股在 PC 侧 XML DAG）。
 - ⚠ 策略内 **禁用** `get_market_data_ex`（该 QMT build 的 `field_list=` 有 bug，`WBO.py:114`）；只能用 `get_market_data2`。
+- ⚠ 外部 `xtquant` / `xtdata` **不要再用**（极简版无 xtquant 服务，实测恒报「无法连接xtquant服务」）；历史/分钟 K 线走内置 `download_history_data`（§3.3）或本地 DAT（§3.2）。
 
 ## 2. 桥接文件地图（`data/qmt_bridge/`）
 
@@ -79,17 +80,23 @@ ctx.get_market_data2(fields, codes, period, '20080101', today, -1, 'none', False
 - 9 个位置参数：`fields, codes, period, start, end, count, dividend_type, fill_data, subscribe`
   （源码 `:194` 注释与位置语义有歧义，以 `[KRANGE]` 日志实测为准）。
 - **关键限制**：`fill_data` 只读**本地已下载**数据 → 没下载的票返回空（QMT_HIST 卡 140/830 的根因）。
+- 补下载：在 QMT 策略内调用全局函数 `download_history_data(code, period, start, end)`（或批量 `download_history_data2(codes, period, start, end)`）把数据落到本地，再 `get_market_data2` 读取；周期 `1m/5m/15m/30m/1h/1d/1w/1mon`，无原生 `120m`（由 1h 两根合成）。**这是 QMT 自带 API，不是外部 xtquant**。
 - `subscribe=True` 占用订阅名额且**无法单独释放**，上限 500 只；`get_full_tick` 零订阅但只有最新值。
 - `init()` 里不能取实时数据，放 `after_init`/`handlebar`；`handlebar` 依赖主图（本项目主图 `SH000300`）。
 - 周期选「日线」时盘中一根 K 只触发一次 handlebar，实时轮询要用 1 分钟或分笔（实测 1m 约 4s）。
 
 ### 3.2 QMT 本地 DAT（不依赖任何服务，补历史首选）
-路径：`D:\QMT\datadir\{SH|SZ}\86400\{6位代码}.DAT`（实测 846 个文件）。
-格式（`smalltools/qmt/qmt_dat_import.py` 已解析，401/401 收盘与 kline_store 吻合）：
+路径：`D:\QMT\datadir\{SH|SZ}\{周期}\{6位代码}.DAT`。周期目录实测（2026-12-21）：
+- `86400` = 日线（SH 2608 / SZ 547 个文件；`qmt_dat_import.py` 已解析，401/401 收盘与 kline_store 吻合）；
+- `300` = 5 分钟（SH 2585 / SZ 16）；
+- `60` = 1 分钟（SH 2581 / SZ 62）；
+- `0` = 分笔 tick（SH 2582 / SZ 1）。
+本地分钟 DAT 只保留最近一段时间（实测 SH 000001 的 60 目录 3992 根 ≈ 2026-11-19~12-18；300 目录仅 60 根），**不能当多年 1h 回测源**；长历史必须用 §3.3 的内置 `download_history_data` 或 QMT 客户端「数据管理 → 历史数据下载」。
+格式（`smalltools/qmt/qmt_dat_import.py` 已解析日线；分钟目录同构，时间戳为 epoch 秒）：
 - 8 字节头 + **定长 64 字节/记录**；
-- `<5i` = `[t, open, high, low, close]`，OHLC 整数 ×0.001 元；
+- `<5i` = `[t, open, high, low, close]`，OHLC 整数 ×0.001 元；分钟线 `t` 为 epoch 秒，日线 `t` 为交易日 00:00 epoch 秒；
 - 成交量 = 记录内 `off+24` 的 int（股）；
-- 日期 = `1970-01-02 + t/86400` 天；
+- 日线日期 = `1970-01-02 + t/86400` 天；
 - 过滤 `close<=0 / volume<=0 / 日期>今天 / |日涨跌|>21%`。
 
 ```bash
@@ -102,17 +109,24 @@ python smalltools/qmt/qmt_dat_import.py --codes 300024 --apply --force
 - 实测 2026-11-29：188 只可补；金健米业 sh600127 402→6788 根（1998 起）；机器人 sz300024 DAT 仅 1 天未补到。
 - ⚠ `--apply` 前务必 `cp data/kline_store.json data/kline_store.json.bak_<date>`。
 
-### 3.3 外部 xtdata（当前不通，知道何时能用）
-`smalltools/qmt/qmt_import.py:94-110,146-150`、`core/broker_api/qmt_quote.py`：
+### 3.3 历史/分钟 K 线下载：只用 QMT 内置 API（禁用外部 xtquant/xtdata）
+
+**硬规则（2026-12-21 用户口径）**：外部 `xtquant` / `xtdata`（独立 Python 进程直连、`xtdata.download_history_data`、`xtdata.get_market_data_ex`、`XtMiniQmt.exe` 58610 服务）**用不了，也不要再尝试**。后续任何新脚本/skill/排查都不得再走外部 xtquant；极简版只跑 `XtItClient.exe`，客户端 + 内置策略已足够。
+
+QMT 策略运行环境自带全局函数（源码见 `D:\QMT\bin.x64\Lib\site-packages\xtquant\qmttools\functions.py`，`_PyContextInfo.py` 的提示也明确写「配合 download_history_data 补充昨日以前的历史数据」）：
+
 ```python
-xtdata.download_history_data(code, '1d', '20080101', '20261129')
-xtdata.get_market_data_ex([], [code], period='1d', start_time=..., end_time=...)
-xtdata.get_full_tick(codes)   # L2 五档
+# 在 QMT 内置策略（WBO.py）里直接调用全局函数，不是 import xtquant：
+download_history_data(stock_code, period, start_time='', end_time='', incrementally=None)
+download_history_data2(stock_list, period, start_time='', end_time='', callback=None)
+# 下载后再用 ContextInfo.context.get_market_data2 读本地：
+ctx.get_market_data2(fields, [code], '1h', start, end, -1, 'none', False, True)
 ```
-- **可用条件**：券商开 miniqmt 权限 + 启动 `D:\QMT\bin.x64\XtMiniQmt.exe` + quant 服务 `0.0.0.0:58610` 监听。
-- 当前只跑 `XtItClient.exe` → 报 `无法连接xtquant服务，请检查QMT-投研版或QMT-极简版是否开启`。
-- `qmt/qmt_import.py` CLI：`--stat` 探针 / `--codes` / `--codes-file` / `--from-store --limit N` / `--period {1,5,15,30,60}` / `--start` / `--end` / `--force`；输出 `data/intraday_qmt/{secid}_{period}.json`。
-- 不要为了取数去开 miniqmt：手册 §9.1 明确仅有客户端 + 内置策略足够。
+
+- 周期：`1m / 5m / 15m / 30m / 1h / 1d / 1w / 1mon`（无原生 `120m`，由 1h 合成）；`etfiopv1d/etfiopv1m` 另属 IOPV。
+- 现有周期历史链路：`python smalltools/qmt/qmt_period_history.py --request --codes ... --period 1h --start 20240101` → 写 `period_history_request.json` → WBO `_fetch_period_history()` 调 `get_market_data2` → `period_history_export.json`。**若请求的周期本地未下载，需先在 `_fetch_period_history` 里调全局 `download_history_data(_c, _period, _start, _end)` 再取数**（`subscribe_quote` 只能补实时订阅，不能补历史）。
+- 本地已有数据直接读 `D:\QMT\datadir\...`（§3.2），但本地分钟只覆盖最近 1 个月左右，长历史必须靠内置下载。
+- 废弃/仅历史参考：`smalltools/qmt/qmt_import.py`、`core/broker_api/{qmt,qmt_quote,xtquant_full,l2}.py` 属外部 xtquant 路径，**不要再运行/扩展**；不要为了取数去开 miniqmt。
 
 ## 4. 历史不全的解锁流程（QMT_HIST 卡 140/830）
 
@@ -153,7 +167,7 @@ xtdata.get_full_tick(codes)   # L2 五档
   `--push` 绕开非交易时段/非当日推送两闸写模拟单；`--all` / `--preview` / `--dry` / `--clear`。
   exe 运维页「QMT 强制选择」子页同命令。
 
-**外部 xtquant**：`qmt/qmt_import.py`（§3.3）、`core/broker_api/{qmt,qmt_quote,xtquant_full,l2}.py`。
+**外部 xtquant（已废弃，禁止再用）**：`qmt/qmt_import.py`、`core/broker_api/{qmt,qmt_quote,xtquant_full,l2}.py`（§3.3）。
 
 ## 6. 下单链与 fail-closed（不要绕过）
 
@@ -187,7 +201,7 @@ PC orders.json(live=true, token, 心跳新鲜)
 | 现象 | 根因 | 处理 |
 |---|---|---|
 | QMT_HIST 卡 140/830 | 极简版只读本地已下载数据 | §4：DAT 补 + 客户端数据管理下载 |
-| xtdata 连不上 | 只跑 XtItClient，无 miniqmt 服务 | §3.3：走内置策略/DAT，不必开 miniqmt |
+| xtdata 连不上 / 想用 xtquant | 只跑 XtItClient，无 miniqmt 服务 | **禁止再试**；用内置 `download_history_data` + `get_market_data2` 或本地 DAT（§3.3/§3.2） |
 | 创业板/科创拉不到 | 只返回已订阅票历史；pool 默认仅主板 | 历史导出期强制全板订阅 / `--include-all` |
 | DAT 只有 1 天 | 本地未下载该票 | 客户端数据管理补下载；否则用新浪/腾讯兜底 |
 | 心跳过期全 BLOCKED | 30s TTL，PC 守护停 | 保持守护；查 `live_heartbeat.json` 的 ts |

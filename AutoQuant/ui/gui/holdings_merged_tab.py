@@ -162,23 +162,24 @@ class PositionEditDialog(QDialog):
                 "account": self.cb_acc.currentText().strip() or "main",
                 "sector": self.ed_sector.text().strip(),
                 "note": self.ed_note.text().strip(),
-                "mode": str(self.cb_mode.currentData() or "tt"),
+                "mode": str(self.cb_mode.currentData() or "manual"),
                 "core": self.ck_core.isChecked()}
 
 
 def _mode_items():
-    return [("做T（动态分仓滚动）", "tt"),
+    return [("手动（不自动交易）", "manual"),
+            ("做T（动态分仓滚动）", "tt"),
             ("解套（滚动T+小批加仓·回本清理）", "un"),
             ("波段（趋势持有·见顶分批清仓）", "swing")]
 
 
 def _norm_mode(item):
     m = str((item or {}).get("mode") or "").strip().lower()
-    return m if m in ("tt", "un", "swing") else "tt"
+    return m if m in ("manual", "tt", "un", "swing") else "manual"
 
 
 def _mode_label(v):
-    return dict(_mode_items()).get(str(v or "tt"), "做T（动态分仓滚动）")
+    return dict(_mode_items()).get(str(v or "manual"), "手动（不自动交易）")
 
 
 class AccountOverviewTab(QWidget):
@@ -270,7 +271,7 @@ class AccountOverviewTab(QWidget):
         top.addWidget(self.btn_lock)
         self.btn_mode = QPushButton("操作方式")
         self.btn_mode.setFixedWidth(90)
-        self.btn_mode.setToolTip("设置选中持仓的操作方式：做T / 解套 / 波段")
+        self.btn_mode.setToolTip("设置选中持仓的操作方式：手动（不自动交易）/ 做T / 解套 / 波段")
         self.btn_mode.clicked.connect(self._set_mode)
         top.addWidget(self.btn_mode)
         self.btn_live = QPushButton("逐票实盘")
@@ -483,7 +484,7 @@ class AccountOverviewTab(QWidget):
             return
         vals = [x[1] for x in _mode_items()]
         items = [x[0] for x in _mode_items()]
-        cur = "tt"
+        cur = "manual"
         try:
             for h in tp.load_holdings():
                 if str(h.get("code") or "")[-6:] == code[-6:]:
@@ -577,7 +578,9 @@ class AccountOverviewTab(QWidget):
         locked = code[-6:] in self._locked
         note = str(r.get("note") or "")
         _m = _norm_mode(r)
-        if _m == "un":
+        if _m == "manual":
+            note = "手动（不自动交易） · " + note
+        elif _m == "un":
             note = "解套（滚动T+小批加仓→回本清仓） · " + note
         elif _m == "swing":
             note = "波段（趋势持有·见顶分批清） · " + note

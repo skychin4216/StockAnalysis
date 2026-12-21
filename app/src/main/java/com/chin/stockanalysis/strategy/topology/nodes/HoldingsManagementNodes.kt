@@ -232,8 +232,8 @@ class HmTrimCheckNode : PipelineNode<Any?, Any?> {
         val hs = (context.stageOutputs["hm_holdings"] as? List<HmHolding>) ?: return emptyMap<String, Any>()
         val msgs = mutableListOf<String>()
         for (h in hs) {
-            // 2026-12-20：mode 分流 —— 解套不砍亏损；做T/波段允许减仓
-            if (h.mode == "un") continue
+            // 2026-12-20：mode 分流 —— 解套不砍亏损；手动不自动交易；做T/波段允许减仓
+            if (h.mode == "un" || h.mode == "manual") continue
             if (h.avg > 0 && h.currentPrice > 0 && h.currentPrice < h.avg * 0.97) {
                 val loss = (h.currentPrice / h.avg - 1) * 100
                 msgs.add("🔻 减仓候选：%s(%s) 现价%.2f 较成本%.2f 浮亏%.1f%%（破位/无重大利好可减仓控风险）"
