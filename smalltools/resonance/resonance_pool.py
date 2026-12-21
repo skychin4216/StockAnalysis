@@ -74,6 +74,14 @@ def pool_codes(store=None):
     for c in USER_LEADERS:
         if store is None or c in store:
             add(c, '用户龙头')
+    # P0：持仓永远纳入短线宇宙（2026-12-21 用户规则3：持仓/热门/自选自动补日线）
+    try:
+        hp = _load(os.path.join(ROOT, "data", "holdings.json")) or []
+        for h in hp if isinstance(hp, list) else []:
+            if isinstance(h, dict):
+                add(h.get("code") or h.get("secid"), "持仓")
+    except Exception:
+        pass
 
     cu = _load(os.path.join(ROOT, "data", "picks", "candidate_universe.json")) or {}
     for g in cu.get("leaders") or []:

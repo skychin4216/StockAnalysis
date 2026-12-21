@@ -38,6 +38,7 @@ class StatsTab(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
         self.inner = QTabWidget()
+        self.inner.addTab(self._build_baseline(), "2008-2026基线")
         self.inner.addTab(self._build_bt(), "正确率基线")
         self.inner.addTab(self._build_scan(), "低位大阳线")
         self.inner.addTab(self._build_mid(), "中线选股回测")
@@ -48,12 +49,289 @@ class StatsTab(QWidget):
         self.st_dir = py_runner.smalltools_dir()
         self.py = py_runner.python_exe()
         self.data = py_runner.data_dir()
+        self.reload_baseline()
         self.reload_bt()
         self.reload_scan()
         self.reload_mid()
         self.reload_signal_eff()
         self.reload_qmt_pos()
         self.reload_archive()
+
+    # ══════════════════════ 子页0：2008-2026 基线（2026-12-21 重置）══════════════════════
+    # 汇总近期落盘的 2008~2026 长周期回测基线：四周期全量（225 锚点/946 笔）、
+    # 最新引擎抽样（19 锚点 step=12）、专项统计结论。全部只读 data/stats_archive。
+    def _sec_label(self, text):
+        lb = QLabel(text)
+        lb.setStyleSheet("color:#1565C0;font-weight:bold;padding:2px 0;")
+        return lb
+
+    def _prep_table(self, t):
+        t.verticalHeader().setVisible(False)
+        t.setEditTriggers(QTableWidget.NoEditTriggers)
+        t.setSelectionBehavior(QTableWidget.SelectRows)
+        t.setAlternatingRowColors(True)
+        hh = t.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Interactive)
+        hh.setStretchLastSection(False)
+        hh.setDefaultSectionSize(64)
+        hh.setMinimumSectionSize(38)
+
+    def _fit_cols(self, table, caps=None, stretch_col=None):
+        """紧凑列宽：按内容自适应后逐列设上限（用户口径：原 Stretch 列太宽）。"""
+        try:
+            hh = table.horizontalHeader()
+            hh.setSectionResizeMode(QHeaderView.Interactive)
+            hh.setStretchLastSection(False)
+            table.resizeColumnsToContents()
+            for c in range(table.columnCount()):
+                w = table.columnWidth(c)
+                cap = (caps or {}).get(c, 96)
+                table.setColumnWidth(c, max(40, min(w + 8, cap)))
+            if stretch_col is not None:
+                hh.setSectionResizeMode(stretch_col, QHeaderView.Stretch)
+        except Exception:  # noqa: BLE001
+            pass
+
+    @staticmethod
+    def _f1(v):
+        try:
+            return "%.1f" % float(v)
+        except (TypeError, ValueError):
+            return "—"
+
+    @staticmethod
+    def _f2(v):
+        try:
+            return "%.2f" % float(v)
+        except (TypeError, ValueError):
+            return "—"
+
+    def _load_json_rel(self, *rels):
+        for rel in rels:
+            p = os.path.join(self.data or "", rel)
+            if os.path.isfile(p):
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        return json.load(f) or {}
+                except Exception:  # noqa: BLE001
+                    return {}
+        return {}
+
+    def _mk_bt_table(self):
+        cols = ["周期", "n", "收盘正确率%", "均收益%", "盈亏比", "峰值合格率%",
+                "峰值≥3%", "峰值>5%", "均最高%", "累计%", "最大回撤%", "均持日", "中位持日"]
+        t = QTableWidget(0, len(cols))
+        t.setHorizontalHeaderLabels(cols)
+        self._prep_table(t)
+        return t
+
+    def _build_baseline(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(6, 6, 6, 6)
+        v.setSpacing(4)
+        top = QHBoxLayout()
+        self.bl_status = QLabel("读 data/stats_archive/bt_2008_full_merged.json 等")
+        self.bl_status.setStyleSheet("color:#666;")
+        self.bl_status.setWordWrap(True)
+        top.addWidget(self.bl_status, 1)
+        self.bl_reload = QPushButton("重载")
+        self.bl_reload.clicked.connect(self.reload_baseline)
+        top.addWidget(self.bl_reload)
+        v.addLayout(top)
+
+        v.addWidget(self._sec_label("① 四周期全量基线（2008-02-14 ~ 2026-12-14 · 225 锚点 · 946 笔）"))
+        self.bl_full = self._mk_bt_table()
+        v.addWidget(self.bl_full, 3)
+
+        v.addWidget(self._sec_label("② 最新引擎抽样基线（2008-01-01 ~ 2026-12-18 · 19 锚点 · step=12）"))
+        self.bl_engine = self._mk_bt_table()
+        v.addWidget(self.bl_engine, 3)
+
+        v.addWidget(self._sec_label("③ 近期专项统计基线（2026-12-19 ~ 12-21 落盘）"))
+        self.bl_spec = QTableWidget(0, 4)
+        self.bl_spec.setHorizontalHeaderLabels(["专项", "窗口/样本", "核心结果", "结论/备注"])
+        self._prep_table(self.bl_spec)
+        v.addWidget(self.bl_spec, 4)
+
+        self.bl_note = QPlainTextEdit()
+        self.bl_note.setReadOnly(True)
+        self.bl_note.setMaximumHeight(78)
+        _f = QFont("Consolas")
+        _f.setPointSize(9)
+        self.bl_note.setFont(_f)
+        v.addWidget(self.bl_note)
+        return w
+
+    def _fill_bl_table(self, table, rows, peak_types=None):
+        table.setRowCount(0)
+        for s in rows:
+            if not isinstance(s, dict):
+                continue
+            t = s.get("type") or ""
+            if not t:
+                continue
+            pk = (peak_types or {}).get(t) or {}
+
+            def g(k):
+                v = s.get(k)
+                return pk.get(k) if v is None else v
+
+            vals = [t, s.get("n"),
+                    self._f1(g("wr")), self._f2(g("avg")), self._f2(g("pf")),
+                    self._f1(g("qual_peak")), self._f1(g("peak3")), self._f1(g("peak5")),
+                    self._f2(g("avg_hi")), self._f2(g("cum")), self._f1(g("mdd")),
+                    self._f1(g("avg_days")), self._f1(g("median_days"))]
+            i = table.rowCount()
+            table.insertRow(i)
+            for c, val in enumerate(vals):
+                it = QTableWidgetItem(str(val))
+                it.setTextAlignment(Qt.AlignCenter)
+                try:
+                    x = float(val)
+                    if c == 2:
+                        it.setForeground(QColor("#C62828" if x < 60 else "#1B7A3D"))
+                    elif c == 4:
+                        it.setForeground(QColor("#C62828" if x > 1 else ("#1B7A3D" if x < 1 else "#333333")))
+                    elif c in (3, 5, 6, 7, 8, 9):
+                        it.setForeground(QColor("#C62828" if x > 0 else ("#1B7A3D" if x < 0 else "#333333")))
+                except (TypeError, ValueError):
+                    pass
+                table.setItem(i, c, it)
+        self._fit_cols(table, {0: 56, 1: 48, 2: 86, 3: 66, 4: 56, 5: 86,
+                               6: 64, 7: 64, 8: 66, 9: 70, 10: 80, 11: 56, 12: 64})
+
+    def reload_baseline(self):
+        if not hasattr(self, "bl_full"):
+            return
+        full = self._load_json_rel("stats_archive/bt_2008_full_merged.json",
+                                   "stats/bt_2008_full_merged.json")
+        peak = self._load_json_rel("stats_archive/peak_bucket_2008.json",
+                                   "stats/peak_bucket_2008.json")
+        eng = self._load_json_rel("stats_archive/usecase_bt_2008_20261218.json")
+        peak_types = peak.get("types") or {}
+        self._fill_bl_table(self.bl_full, full.get("rows") or [], peak_types)
+        eng_rows = [dict(v, type=k) for k, v in (eng.get("types") or {}).items()
+                    if isinstance(v, dict)]
+        self._fill_bl_table(self.bl_engine, eng_rows, None)
+
+        # ③ 近期专项统计
+        spec = []
+        t3 = self._load_json_rel("stats_archive/t_3y_20261221.json")
+        if t3:
+            g = t3.get("groups") or {}
+            etf = (g.get("etf") or {}).get("base_all") or {}
+            stk = (g.get("stock") or {}).get("base_all") or {}
+            macd = (g.get("etf") or {}).get("macd_trim") or {}
+            pos = (g.get("stock") or {}).get("macd_position") or {}
+            win = t3.get("window") or {}
+            spec.append((
+                "做T 3年", "%s~%s" % (win.get("start"), win.get("end")),
+                "ETF n=%s 胜%s%% 均%+.2f%% PF%s；股票 n=%s 胜%s%% 均%+.2f%% PF%s；ETF MACD减仓 n=%s 胜%s%% PF%s"
+                % (etf.get("n", "—"), self._f1(etf.get("win")), etf.get("mean") or 0.0, self._f2(etf.get("pf")),
+                   stk.get("n", "—"), self._f1(stk.get("win")), stk.get("mean") or 0.0, self._f2(stk.get("pf")),
+                   macd.get("n", "—"), self._f1(macd.get("win")), self._f2(macd.get("pf"))),
+                "MACD择时 中位累计 策略%s%% vs 持有%s%%（回撤%s%% vs %s%%）"
+                % (self._f1(pos.get("strat_median_cum")), self._f1(pos.get("hold_median_cum")),
+                   self._f1(pos.get("strat_median_mdd")), self._f1(pos.get("hold_median_mdd")))))
+
+        fl = self._load_json_rel("stats_archive/first_limit_window_5v10_20261219.json")
+        if fl:
+            dd = fl.get("data") or {}
+            parts = []
+            for k in ("5", "10"):
+                v = dd.get(k) or {}
+                fwd = v.get("fwd") or {}
+                d5 = fwd.get("5") or {}
+                parts.append("%s日 n=%s D5 %+.2f%% 胜%s%%" % (
+                    k, v.get("signals", "—"), d5.get("mean") or 0.0, self._f1(d5.get("win"))))
+            spec.append(("涨停回调 5日vs10日", "557只×近180日", "；".join(parts),
+                         fl.get("conclusion") or ""))
+
+        ls = self._load_json_rel("stats_archive/limit_star_bt_20261219.json")
+        if ls:
+            by = ls.get("by_star") or {}
+            parts = []
+            for k in sorted(by.keys(), key=lambda x: int(x) if str(x).isdigit() else 99):
+                v = by.get(k) or {}
+                d5 = v.get("d5") or {}
+                hi = v.get("hi5") or {}
+                parts.append("%s星 n=%s D5 %+.2f%% 5日最高%+.2f%%(胜%s%%)" % (
+                    k, v.get("n", "—"), d5.get("mean") or 0.0, hi.get("mean") or 0.0, self._f1(hi.get("win"))))
+            sel = ls.get("selection") or {}
+            allsig = sel.get("all_signals_d5") or {}
+            top2 = sel.get("multi_day_top2_by_date_d5") or {}
+            spec.append(("涨停回调星级", "1817信号/840只",
+                         "；".join(parts),
+                         "全信号 D5 均%+.2f%% PF%s；多日Top2 n=%s 均%+.2f%% 胜%s%%"
+                         % (allsig.get("mean") or 0.0, self._f2(allsig.get("pf")),
+                            top2.get("n", "—"), top2.get("mean") or 0.0, self._f1(top2.get("win")))))
+
+        eh = self._load_json_rel("stats_archive/exit_high_bt_20261219.json")
+        if eh:
+            modes = eh.get("modes") or {}
+            parts = []
+            for k, v in modes.items():
+                if isinstance(v, dict):
+                    parts.append("%s 均%+.2f%% 胜%s%% PF%s" % (
+                        k, v.get("mean") or 0.0, self._f1(v.get("win")), self._f2(v.get("pf"))))
+            so = eh.get("score_out") or {}
+            spec.append(("出场高点 A/B", "843只×51633笔",
+                         "；".join(parts),
+                         "tier1命中%s%% 模型均%+.2f%% vs 收盘卖%+.2f%% vs 最高点%+.2f%%"
+                         % (self._f1(so.get("tier1_hit_pct")), so.get("model_433_mean_pct") or 0.0,
+                            so.get("close_sell_mean_pct") or 0.0, so.get("oracle_high_mean_pct") or 0.0)))
+
+        ew = self._load_json_rel("stats_archive/etf_wbo_low_20261220.json")
+        if ew:
+            vs = ew.get("variants") or {}
+            best = vs.get("wbo_low_dd30_osc_bull_tp5_sl-8_h60") or {}
+            spec.append(("ETF五条件+WBO低位", "13只ETF 2015~2026",
+                         "WBO低位(非熊) n=%s 胜%s%% PF%s 累计%+.1f%% MDD%s%%"
+                         % (best.get("n", "—"), self._f1(best.get("wr")), self._f2(best.get("pf")),
+                            best.get("total_ret") or 0.0, self._f1(best.get("mdd"))),
+                         "；".join(ew.get("limitations") or [])))
+
+        se = self._load_json_rel("stats_archive/short_term_sector_eval_20261219.json")
+        if se:
+            spec.append(("短线板块评估", "%s（%s个锚点）" % (
+                se.get("asof") or "—", len(se.get("anchors") or [])),
+                "%d 个入选事件" % len(se.get("picks") or []), se.get("note") or ""))
+
+        la = self._load_json_rel("stats_archive/loss_attribution_2008.json")
+        if la:
+            ov = la.get("overall") or {}
+            spec.append(("选到跌的票归因", "%s / %s笔" % (la.get("window") or "—", la.get("n") or "—"),
+                         "全样本 胜%s%% 均%+.2f%% PF%s" % (
+                             self._f1(ov.get("win")), ov.get("mean") or 0.0, self._f2(ov.get("pf"))),
+                         la.get("conclusion") or ""))
+
+        self.bl_spec.setRowCount(0)
+        for name, win, core, note in spec:
+            i = self.bl_spec.rowCount()
+            self.bl_spec.insertRow(i)
+            for c, val in enumerate((name, win, core, note)):
+                it = QTableWidgetItem(str(val))
+                it.setTextAlignment(Qt.AlignCenter if c < 2 else (Qt.AlignLeft | Qt.AlignVCenter))
+                it.setToolTip(str(val))
+                self.bl_spec.setItem(i, c, it)
+        self._fit_cols(self.bl_spec, {0: 130, 1: 120, 2: 360, 3: 420})
+
+        self.bl_note.setPlainText(
+            "全量基线结论：%s\n说明：峰值合格率=D+1~D+5 最高价≥买入+0.2%%；峰值≥3%%=区间最高≥+3%%；"
+            "收盘正确率=到期/破5日线卖出盈亏>0。2008-2015 短线 PF 仅 0.57（负期望），2015 后转正。"
+            % (full.get("conclusion") or "—"))
+        fw = full.get("window") or {}
+        f_start = fw.get("start") or "—"
+        if "2008" in str(full.get("name") or "") and str(f_start).startswith("2020"):
+            f_start = "2008-02-14"
+        ew = eng.get("window") or {}
+        self.bl_status.setText(
+            "全量基线：%s~%s ｜ %s 锚点 ｜ %s 笔 ｜ 引擎 %s ｜ 最新引擎抽样：%s~%s / %s 锚点"
+            % (f_start, fw.get("end") or "—",
+               full.get("anchors", "—"), full.get("n", "—"),
+               str(full.get("engine_fp") or "—")[:8],
+               ew.get("start") or "—", ew.get("end") or "—", eng.get("anchors", "—")))
 
     # ══════════════════════ 子页1：正确率基线（2026-12-18 操作与查看重做）══════════════════════
     # 旧版：状态/日期/摘要表/分桶表全挤在一行，主表 11 列流水缩在下面，日期切换不显眼。
@@ -99,10 +377,7 @@ class StatsTab(QWidget):
         self.bt_summary.setHorizontalHeaderLabels(
             ["周期", "样本n", "合格率(峰值)%", "峰值≥3%", "收盘正确率%",
              "均收益%", "盈亏比", "累计%", "最大回撤%", "均持日", "中位持日"])
-        self.bt_summary.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.bt_summary.verticalHeader().setVisible(False)
-        self.bt_summary.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.bt_summary.setSelectionBehavior(QTableWidget.SelectRows)
+        self._prep_table(self.bt_summary)
         self.bt_summary.setToolTip(
             "合格率(峰值)=D+1~D+5 最高价≥买入+0.2% 占比；收盘正确率=到期/破5日线卖出盈亏>0 占比")
         t1 = QWidget(); l1 = QVBoxLayout(t1); l1.setContentsMargins(0, 4, 0, 0)
@@ -111,30 +386,21 @@ class StatsTab(QWidget):
 
         self.pl_table = QTableWidget(0, 5)
         self.pl_table.setHorizontalHeaderLabels(["pipeline", "样本n", "胜率%", "均收益%", "盈亏比"])
-        self.pl_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.pl_table.verticalHeader().setVisible(False)
-        self.pl_table.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.pl_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self._prep_table(self.pl_table)
         t2 = QWidget(); l2 = QVBoxLayout(t2); l2.setContentsMargins(0, 4, 0, 0)
         l2.addWidget(self.pl_table)
         self.bt_tabs.addTab(t2, "按 pipeline")
 
         self.hd_table = QTableWidget(0, 7)
         self.hd_table.setHorizontalHeaderLabels(["类型", "样本n", "均持日", "中位", "P90", "最长", "离场原因"])
-        self.hd_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.hd_table.verticalHeader().setVisible(False)
-        self.hd_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self._prep_table(self.hd_table)
         t3 = QWidget(); l3 = QVBoxLayout(t3); l3.setContentsMargins(0, 4, 0, 0)
         l3.addWidget(self.hd_table)
         self.bt_tabs.addTab(t3, "持仓天数")
 
         self.bt_table = QTableWidget(0, 5)
         self.bt_table.setHorizontalHeaderLabels(["时间", "来源", "窗口", "周期摘要", "引擎"])
-        self.bt_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.bt_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
-        self.bt_table.verticalHeader().setVisible(False)
-        self.bt_table.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.bt_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self._prep_table(self.bt_table)
         t4 = QWidget(); l4 = QVBoxLayout(t4); l4.setContentsMargins(0, 4, 0, 0)
         l4.addWidget(self.bt_table)
         self.bt_tabs.addTab(t4, "历史流水")
@@ -211,7 +477,10 @@ class StatsTab(QWidget):
                 it = QTableWidgetItem(str(val))
                 if c != 3:
                     it.setTextAlignment(Qt.AlignCenter)
+                if c == 3:
+                    it.setToolTip(str(val))
                 self.bt_table.setItem(i, c, it)
+        self._fit_cols(self.bt_table, {0: 120, 1: 76, 2: 150, 3: 460, 4: 64})
 
         last = entries[-1] if entries else {}
         self.bt_status.setText(
@@ -262,6 +531,8 @@ class StatsTab(QWidget):
             self.bt_summary.setRowCount(0)
             self.pl_table.setRowCount(0)
             self.hd_table.setRowCount(0)
+            self._fit_cols(self.bt_summary, {0: 56, 1: 48, 2: 86, 3: 64, 4: 80,
+                                             5: 66, 6: 56, 7: 64, 8: 76, 9: 56, 10: 64})
             return
         for t, s in types.items():
             if not isinstance(s, dict):
@@ -375,9 +646,15 @@ class StatsTab(QWidget):
                     for c, val in enumerate(vals):
                         it = QTableWidgetItem("" if val is None else str(val))
                         it.setTextAlignment(Qt.AlignCenter)
+                        if c == 6:
+                            it.setToolTip(str(val))
                         self.hd_table.setItem(i, c, it)
             except Exception:  # noqa: BLE001
                 pass
+        self._fit_cols(self.bt_summary, {0: 56, 1: 48, 2: 86, 3: 64, 4: 80,
+                                         5: 66, 6: 56, 7: 64, 8: 76, 9: 56, 10: 64})
+        self._fit_cols(self.pl_table, {0: 110, 1: 52, 2: 62, 3: 70, 4: 58})
+        self._fit_cols(self.hd_table, {0: 56, 1: 52, 2: 52, 3: 52, 4: 52, 5: 52, 6: 220})
 
     def run_bt(self):
         if not self.st_dir or not self.py:
@@ -442,7 +719,7 @@ class StatsTab(QWidget):
         v.addWidget(self.ar_status)
 
         self.ar_table = QTableWidget(0, 6)
-        self.ar_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self._prep_table(self.ar_table)
         self.ar_table.setMinimumHeight(220)
         v.addWidget(self.ar_table, 3)
 
@@ -500,7 +777,9 @@ class StatsTab(QWidget):
             for c, val in enumerate(vals):
                 it = QTableWidgetItem("" if val is None else str(val))
                 it.setTextAlignment(Qt.AlignCenter)
+                it.setToolTip("" if val is None else str(val))
                 self.ar_table.setItem(i, c, it)
+        self._fit_cols(self.ar_table, caps={c: 150 for c in range(len(cols))})
 
         # conclusion / limits / note / window → 文本
         parts = []
@@ -554,7 +833,7 @@ class StatsTab(QWidget):
         self.scan_table = QTableWidget(0, 8)
         self.scan_table.setHorizontalHeaderLabels(
             ["代码", "名称", "涨幅", "量比", "距60高", "距250高", "振幅", "备注"])
-        self.scan_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self._prep_table(self.scan_table)
         v.addWidget(self.scan_table, 1)
         self.scan_proc = None
         return w
@@ -613,6 +892,7 @@ class StatsTab(QWidget):
             "锚点 %s · 命中 %d 只 · 参数 涨≥%.0f%% / 量比<%.1f / pos60≤%.0f%%"
             % (obj.get("asof"), len(rows), p.get("min_pct") or 0,
                p.get("max_vr") or 0, p.get("max_pos") or 0))
+        self._fit_cols(self.scan_table, {0: 70, 1: 86, 2: 62, 3: 54, 4: 64, 5: 70, 6: 58, 7: 104})
 
     # ══════════════════ 子页3：中线选股回测 ══════════════════
     _STATE_CN = {"BULLISH": "牛市", "OSCILLATION": "震荡",
@@ -659,15 +939,14 @@ class StatsTab(QWidget):
         self.mid_table.setHorizontalHeaderLabels(
             ["思路", "说明", "n", "f20 胜率", "f20 均收益", "f20 盈亏比",
              "f5 均收益", "f60 均收益"])
-        self.mid_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.mid_table.horizontalHeader().setStretchLastSection(True)
+        self._prep_table(self.mid_table)
         v.addWidget(self.mid_table, 2)
 
         v.addWidget(QLabel("② 按行情状态分组（牛市/震荡/熊市/崩跌 × 五种思路）"))
         self.mid_state_table = QTableWidget(0, 6)
         self.mid_state_table.setHorizontalHeaderLabels(
             ["行情", "思路", "n", "胜率", "均收益", "盈亏比"])
-        self.mid_state_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self._prep_table(self.mid_state_table)
         v.addWidget(self.mid_state_table, 3)
 
         self.mid_log = QPlainTextEdit()
@@ -715,6 +994,10 @@ class StatsTab(QWidget):
 
     def reload_mid(self):
         path = os.path.join(self.data or "", "stats_archive", "mid_select_bt.json")
+        if not os.path.isfile(path):
+            alt = os.path.join(self.data or "", "stats", "mid_select_bt.json")
+            if os.path.isfile(alt):
+                path = alt
         if not os.path.isfile(path):
             self.mid_status.setText("未找到 %s（点「▶ 跑回测」）" % path)
             self.mid_table.setRowCount(0)
@@ -783,6 +1066,8 @@ class StatsTab(QWidget):
             "产物 data/stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s"
             % (obj.get("anchors") or 0, obj.get("k") or 0,
                "含分状态汇总" if by_state else "旧产物无分状态（点「▶ 跑回测」重出）"))
+        self._fit_cols(self.mid_table, {0: 110, 1: 280, 2: 48, 3: 76, 4: 78, 5: 78, 6: 78, 7: 78})
+        self._fit_cols(self.mid_state_table, {0: 66, 1: 110, 2: 48, 3: 66, 4: 78, 5: 64})
 
     # ══════════════════════ 子页4：策略信号效率（2026-12-07 用户需求） ══════════════════════
     def _build_signal_eff(self):
@@ -803,12 +1088,12 @@ class StatsTab(QWidget):
         self.se_table = QTableWidget(0, 6)
         self.se_table.setHorizontalHeaderLabels(
             ["周期", "n", "合格率%", "胜率%", "盈亏比", "均值%"])
-        self.se_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self._prep_table(self.se_table)
         v.addWidget(self.se_table, 3)
         self.se_month = QTableWidget(0, 6)
         self.se_month.setHorizontalHeaderLabels(
             ["周期", "月份", "n", "合格率%", "盈亏比", "均值%"])
-        self.se_month.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self._prep_table(self.se_month)
         v.addWidget(self.se_month, 2)
         self.se_log = QPlainTextEdit()
         _f = QFont("Consolas")
@@ -884,6 +1169,8 @@ class StatsTab(QWidget):
         for r, tup in enumerate(mrows):
             for c, val in enumerate(tup):
                 self.se_month.setItem(r, c, self._se_cell(val, pct=(c == 5)))
+        self._fit_cols(self.se_table, {0: 110, 1: 60, 2: 86, 3: 86, 4: 66, 5: 70})
+        self._fit_cols(self.se_month, {0: 66, 1: 70, 2: 60, 3: 78, 4: 66, 5: 70})
 
     def run_signal_eff(self):
         if getattr(self, "se_proc", None) and self.se_proc.state() != QProcess.NotRunning:
@@ -924,8 +1211,7 @@ class StatsTab(QWidget):
         self.qm_table = QTableWidget(0, 9)
         self.qm_table.setHorizontalHeaderLabels(
             ["代码", "名称", "账户", "数量", "可用", "可用口径", "成本", "成本缺失", "备注"])
-        self.qm_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.qm_table.horizontalHeader().setStretchLastSection(True)
+        self._prep_table(self.qm_table)
         v.addWidget(self.qm_table, 3)
         self.qm_log = QPlainTextEdit()
         _f2 = QFont("Consolas")
@@ -980,3 +1266,5 @@ class StatsTab(QWidget):
             "组合汇总（按 code 去重合计，避免跨账户重复计算）：\n"
             + "\n".join("%s 合计 %d 股" % (c, q) for c, q in sorted(total.items()))
             + ("\n\n⚠ 成本缺失行盈亏按「不可用」处理，不是 0。" if miss else ""))
+        self._fit_cols(self.qm_table, {0: 62, 1: 96, 2: 86, 3: 70, 4: 70,
+                                       5: 66, 6: 62, 7: 62, 8: 130})

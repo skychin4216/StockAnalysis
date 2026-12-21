@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-20 14:39:12",
+ "generated": "2026-12-20 17:56:13",
  "qt_platform": "offscreen",
- "total_s": 11.2,
- "mainwindow_init_s": 0.04,
+ "total_s": 10.9,
+ "mainwindow_init_s": 0.05,
  "pages": [
   {
    "path": "工作台",
@@ -19,7 +19,7 @@
    "title": "策略",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 222,
+   "init_ms": 42,
    "error": "",
    "status": "就绪",
    "leaf": true
@@ -59,7 +59,7 @@
    "title": "经验笔记",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 7,
+   "init_ms": 8,
    "error": "",
    "status": "",
    "leaf": true
@@ -89,7 +89,7 @@
    "title": "统计与信号",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 56,
+   "init_ms": 87,
    "error": "",
    "status": "",
    "leaf": false
@@ -259,7 +259,7 @@
    "title": "复盘",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 12,
+   "init_ms": 8,
    "error": "",
    "status": "状态: 待运行（数据=kline_store+腾讯行情+新浪兜底）",
    "leaf": true
@@ -269,7 +269,7 @@
    "title": "工作台回测",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 13,
+   "init_ms": 9,
    "error": "",
    "status": "",
    "leaf": false
@@ -309,7 +309,7 @@
    "title": "雷达top10",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 204,
+   "init_ms": 185,
    "error": "",
    "status": "生成时间 2026-12-18 15:21:13 · 3 条 · 四路聚合（抄底/ETF持仓/高息/ETF低吸）+ 趋势加分 展示层排序；技术指标为单票工具不参与 ｜ 输入: di",
    "leaf": true
@@ -319,7 +319,7 @@
    "title": "抄底",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 12,
+   "init_ms": 9,
    "error": "",
    "status": "",
    "leaf": true
@@ -329,7 +329,7 @@
    "title": "ETF",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 13,
+   "init_ms": 7,
    "error": "",
    "status": "状态: —",
    "leaf": true
@@ -339,7 +339,7 @@
    "title": "高息",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 24,
+   "init_ms": 30,
    "error": "",
    "status": "",
    "leaf": true
@@ -349,7 +349,7 @@
    "title": "因子",
    "depth": 1,
    "type": "LazyTab",
-   "init_ms": 12,
+   "init_ms": 11,
    "error": "",
    "status": "状态：就绪（因子体检 250 只约 2 分钟；ML 回测 150 只约 3 分钟）",
    "leaf": false
@@ -455,8 +455,8 @@
    "leaf": true
   },
   {
-   "path": "自动交易/完整任务管理",
-   "title": "完整任务管理",
+   "path": "自动交易/模拟盘任务管理",
+   "title": "模拟盘任务管理",
    "depth": 1,
    "type": "LazyTab",
    "init_ms": 0,
@@ -465,7 +465,7 @@
    "leaf": false
   },
   {
-   "path": "自动交易/完整任务管理/任务设置",
+   "path": "自动交易/模拟盘任务管理/任务设置",
    "title": "任务设置",
    "depth": 2,
    "type": "QWidget",
@@ -475,7 +475,7 @@
    "leaf": true
   },
   {
-   "path": "自动交易/完整任务管理/📜 执行流水",
+   "path": "自动交易/模拟盘任务管理/📜 执行流水",
    "title": "📜 执行流水",
    "depth": 2,
    "type": "QTableWidget",
@@ -485,7 +485,7 @@
    "leaf": true
   },
   {
-   "path": "自动交易/完整任务管理/🖥 运行日志",
+   "path": "自动交易/模拟盘任务管理/🖥 运行日志",
    "title": "🖥 运行日志",
    "depth": 2,
    "type": "QTextEdit",

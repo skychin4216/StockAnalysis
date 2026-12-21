@@ -937,9 +937,34 @@ class MainWindow(QMainWindow):
             self._strategy_engine = StrategyEngine()
         return self._strategy_engine
 
+    def _apply_default_geometry(self):
+        """按屏幕可用区域设默认窗口：16:10 上限 1440x900，小屏自动收窄居中（2026-12-21）。"""
+        try:
+            from PyQt5.QtWidgets import QApplication
+            scr = QApplication.primaryScreen()
+            if scr is None:
+                self.setGeometry(60, 40, 1280, 800)
+                return
+            av = scr.availableGeometry()
+            w = min(1440, int(av.width() * 0.86))
+            h = min(900, int(av.height() * 0.86))
+            if w < 960:
+                w = max(800, av.width() - 40)
+            if h < 600:
+                h = max(520, av.height() - 40)
+            # 高宽比约束：过宽时按 16:10 收窄，避免横跨整屏
+            max_by_ratio = int(h * 1.6)
+            if w > max_by_ratio:
+                w = max_by_ratio
+            x = av.x() + max(0, (av.width() - w) // 2)
+            y = av.y() + max(0, (av.height() - h) // 3)
+            self.setGeometry(x, y, w, h)
+        except Exception:  # noqa: BLE001
+            self.setGeometry(60, 40, 1280, 800)
+
     def init_ui(self):
         self.setWindowTitle("AutoQuant - 智能量化交易系统")
-        self.setGeometry(100, 100, 1400, 900)
+        self._apply_default_geometry()
         self.setStyleSheet("""
             QMainWindow {
                 background-color: #1e1e1e;
@@ -1045,6 +1070,14 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(main_widget)
         main_layout = QHBoxLayout(main_widget)
         self._main_layout = main_layout
+        # 2026-12-21：解除子页最小宽度对窗口的强制约束（原工作台内联参数面板 minHint 1765
+        # → 左右边缘无法拖动）；窗口最小 820×560，内部页可被压缩/滚动。
+        try:
+            from PyQt5.QtWidgets import QLayout as _QLayout
+            main_layout.setSizeConstraint(_QLayout.SetNoConstraint)
+            self.setMinimumSize(820, 560)
+        except Exception:  # noqa: BLE001
+            pass
 
         # ── 第一阶段: 只建骨架, 让窗口立即显示 ──
         # 左侧面板 + 8个标签页里的重控件(首个QDateEdit就要~3秒)会阻塞窗口显示,
@@ -1562,6 +1595,17 @@ class MainWindow(QMainWindow):
                   % right_panel.count(), [right_panel.tabText(i) for i in range(right_panel.count())])
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] APK 导航重排失败(保留原扁平标签): {_e}")
+
+        # 2026-12-21：长文本 QLabel 不换行会把主窗口最小宽度撑到 1700+（左右边缘拉不动）
+        # → 统一给长标签开 wordWrap；小窗口可自由横向缩放。
+        try:
+            from PyQt5.QtWidgets import QLabel as _QLbl
+            for _lab in right_panel.findChildren(_QLbl):
+                if not _lab.wordWrap() and len(_lab.text() or "") > 28:
+                    _lab.setWordWrap(True)
+                    _lab.setMinimumWidth(0)
+        except Exception:  # noqa: BLE001
+            pass
 
         main_layout.addWidget(right_panel, 1)
         
@@ -2274,6 +2318,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(controls)
 
         self.wf_status_label = QLabel("待运行 | 引擎=smalltools 滚动拟合（与 codebuddy 结果一致）：上窗口拟合卖出参数 → 本窗口样本外验证，并与默认参数对比")
+        self.wf_status_label.setWordWrap(True)
         layout.addWidget(self.wf_status_label)
 
         # 过程日志

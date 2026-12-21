@@ -1065,7 +1065,10 @@ def _export_deals(ContextInfo):
                 if code and vol>0:
                     rows.append({'code':(mkt.lower() if mkt else '')+code,
                                  'time':str(t),'price':round(px,3),'qty':vol,
-                                 'side':side,'order_id':str(oid)})
+                                 'side':side,'order_id':str(oid),
+                                 # 2026-12-21：remark 带策略单号（AUTO|/STEXIT|/BS|…），
+                                 # PC 端据此区分「策略触发」与「客户手动操作」。
+                                 'remark':str(getattr(d,'m_strRemark','') or '')})
             except Exception:
                 pass
         p=os.path.join(_bridge_dir(),"deals_export.json")

@@ -627,7 +627,8 @@ def build_plan(code, lookback=20, market_shift=None):
             except Exception:  # noqa: BLE001
                 pass
             plan["exit_high"] = TP.exit_high_plan(snaps, prev_close=plan.get("base"),
-                                                  mkt_snaps=_mkt_snaps, mkt_name=_idx_name)
+                                                  mkt_snaps=_mkt_snaps, mkt_name=_idx_name,
+                                                  code=code)
         except Exception:  # noqa: BLE001
             pass
         # 2026-11-14 §65：走势 → 算法路由（趋势跟随/倒金字塔/日内T/恐慌反弹/左侧等右侧/不参与）

@@ -13,7 +13,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -475,7 +477,9 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         val mainCost: Double, val trapCost: Double?,
         val selLow: Boolean, val ttTag: String, val unTag: String,
         /** 交易纪律标记（2026-11-01 A 表）：试仓D2 / 转亏离场 / 浮亏禁加 / MA60↑↓ */
-        val disc: String = ""
+        val disc: String = "",
+        /** 对应 Room 实仓行（2026-12-21 长按加仓/减仓/清仓要用 id） */
+        val pos: RealPositionEntity
     )
 
     private suspend fun buildOverview(
@@ -550,7 +554,8 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                     selLow = selMap[bare]?.third?.contains("低吸") == true,
                     ttTag = ttTag(ttMap[bare]?.third ?: ""),
                     unTag = unTag,
-                    disc = discMap[p.stockCode] ?: ""
+                    disc = discMap[p.stockCode] ?: "",
+                    pos = p
                 )
             }
             // ② 账户级汇总（持仓/成本/盈亏/振幅/适宜度/参数/备注）
@@ -1348,7 +1353,125 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                 holdCost = r.cost
             )
         }
+        // 2026-12-21 用户口径：长按持仓行 → 加仓 / 减仓 / 删除（清仓）
+        row.setOnLongClickListener {
+            showHoldingActions(r)
+            true
+        }
         return row
+    }
+
+    // ── 持仓行长按：加仓 / 减仓 / 删除（清仓）────────────────────────────────
+    private fun showHoldingActions(r: StockRow) {
+        val pos = r.pos
+        val bare = r.code.takeLast(6)
+        val title = "%s %s ｜ %d股 成本%.3f".format(r.name, bare, pos.quantity, pos.avgBuyPrice)
+        val items = arrayOf("➕ 加仓", "➖ 减仓", "🗑 删除（清仓）")
+        AlertDialog.Builder(requireContext())
+            .setTitle(title)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> askQtyPrice(r, pos, add = true)
+                    1 -> askQtyPrice(r, pos, add = false)
+                    else -> AlertDialog.Builder(requireContext())
+                        .setTitle("删除持仓")
+                        .setMessage("把 %s %s 从持仓里清掉？\n（= 清仓，数量归 0；不是卖出委托）".format(r.name, bare))
+                        .setPositiveButton("删除") { _, _ ->
+                            applyHoldingChange(r, pos, pos.quantity, 0.0, add = false)
+                        }
+                        .setNegativeButton("取消", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun askQtyPrice(r: StockRow, pos: RealPositionEntity, add: Boolean) {
+        val ctx = requireContext()
+        val dp = { v: Int -> (v * ctx.resources.displayMetrics.density).toInt() }
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+        }
+        val qtyEt = EditText(ctx).apply {
+            hint = if (add) "加仓数量（股，100 的整数倍）" else "减仓数量（股，最多 ${pos.quantity}）"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(if (add) "100" else "")
+        }
+        val priceEt = EditText(ctx).apply {
+            hint = "成交价（默认现价）"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            val px = if (pos.currentPrice > 0) pos.currentPrice else pos.avgBuyPrice
+            setText("%.3f".format(px))
+        }
+        box.addView(qtyEt)
+        box.addView(priceEt)
+        box.addView(TextView(ctx).apply {
+            text = if (add) "加仓后成本按加权平均重算" else "减到 0 会自动清仓"
+            textSize = 10f
+            setTextColor(Color.parseColor("#90A4AE"))
+            setPadding(0, dp(4), 0, 0)
+        })
+        AlertDialog.Builder(ctx)
+            .setTitle((if (add) "加仓 " else "减仓 ") + r.name + " " + r.code.takeLast(6))
+            .setView(box)
+            .setPositiveButton("确定") { _, _ ->
+                val q = qtyEt.text.toString().trim().toIntOrNull() ?: 0
+                val px = priceEt.text.toString().trim().toDoubleOrNull() ?: 0.0
+                if (q <= 0) {
+                    Toast.makeText(ctx, "数量要大于 0", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                if (!add && q > pos.quantity) {
+                    Toast.makeText(ctx, "最多减 ${pos.quantity} 股", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                applyHoldingChange(r, pos, q, px, add)
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun applyHoldingChange(r: StockRow, pos: RealPositionEntity, qty: Int, price: Double, add: Boolean) {
+        val ctx = requireContext()
+        val db = StockDatabase.getInstance(ctx)
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                if (add) {
+                    val px = if (price > 0) price else pos.avgBuyPrice
+                    val nq = pos.quantity + qty
+                    val na = if (nq > 0) (pos.quantity * pos.avgBuyPrice + qty * px) / nq else px
+                    db.realPositionDao().updatePosition(
+                        pos.id, nq, na, pos.stockName, pos.sector, pos.notes, pos.isCore
+                    )
+                } else {
+                    val nq = pos.quantity - qty
+                    if (nq <= 0) {
+                        db.realPositionDao().markInactive(pos.id)
+                    } else {
+                        db.realPositionDao().updatePosition(
+                            pos.id, nq, pos.avgBuyPrice, pos.stockName, pos.sector, pos.notes, pos.isCore
+                        )
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        ctx,
+                        if (add) "已加仓 %d 股".format(qty)
+                        else if (qty >= pos.quantity) "已清仓 %s".format(r.name)
+                        else "已减仓 %d 股".format(qty),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    refresh()
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ctx, "保存失败: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     // ── 成功率：该账户持仓票的历史做T记录（CLOSED）盈利占比 ──

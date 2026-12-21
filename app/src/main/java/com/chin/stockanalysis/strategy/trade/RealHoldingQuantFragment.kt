@@ -1123,7 +1123,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
                     else -> AlertDialog.Builder(ctx)
                         .setTitle("删除持仓")
                         .setMessage("把 %s %s 从持仓里清掉？\n（= 清仓，数量归 0；不是卖出委托）".format(r.name, bare))
-                        .setPositiveButton("删除") { _, _ -> applyHoldingChange(ctx, r, pos, 0, 0.0, add = false) }
+                        .setPositiveButton("删除") { _, _ -> applyHoldingChange(ctx, r, pos, pos.quantity, 0.0, add = false) }
                         .setNegativeButton("取消", null)
                         .show()
                 }

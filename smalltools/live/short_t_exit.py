@@ -428,6 +428,51 @@ def guard_at_date(store, secid, date):
             "why": "；".join(whys)}
 
 
+def _limit_guard_mode():
+    """T_EXIT_LIMIT_GUARD：涨停/强趋势豁免（2026-12-21 用户确认落地，默认 on）。"""
+    return str(os.environ.get("T_EXIT_LIMIT_GUARD", "on")).strip().lower()
+
+
+def limit_strong_info(store, secid, px=0.0):
+    """涨停/强趋势豁免（2026-12-21）：近 5~10 交易日有涨停 + 趋势向上 + 未破 MA10。
+
+    命中后不触发灾难止损/二档全清，改用 MA10 / 涨停日低点移动止盈；高抛只减 1/3 留底仓。
+    返回 {hit, ma5, ma10, ma20, lu_low, lu_date, why}。
+    """
+    snaps = [s for s in ((store.get(secid) or {}).get("snaps") or [])
+             if float(s.get("close") or 0) > 0]
+    if len(snaps) < 25:
+        return {"hit": False, "why": "K线不足"}
+    cl = [float(s["close"]) for s in snaps]
+    lows = [float(s.get("low") or s["close"]) for s in snaps]
+    c6 = str(secid or "")[-6:]
+    thr = 19.0 if c6.startswith(("30", "68")) else (29.0 if c6.startswith(("8", "4")) else 9.5)
+    n = len(cl)
+    lu_idx = None
+    for j in range(max(1, n - 10), n):
+        if cl[j - 1] > 0 and (cl[j] / cl[j - 1] - 1.0) * 100.0 >= thr:
+            lu_idx = j
+    ma5 = sum(cl[-5:]) / 5.0
+    ma10 = sum(cl[-10:]) / 10.0
+    ma20 = sum(cl[-20:]) / 20.0
+    ma20_prev = sum(cl[-25:-5]) / 20.0 if len(cl) >= 25 else ma20
+    trend = bool(ma5 > ma10 > ma20 and ma20 >= ma20_prev)
+    pxv = float(px) if px and px > 0 else cl[-1]
+    if lu_idx is None:
+        return {"hit": False, "ma5": round(ma5, 3), "ma10": round(ma10, 3),
+                "ma20": round(ma20, 3), "why": "近10日无涨停"}
+    lu_low = min(lows[max(0, lu_idx - 1):min(n, lu_idx + 2)])
+    above_ma10 = pxv >= ma10 * 0.99
+    hit = bool(trend and above_ma10)
+    why = ("涨停强趋势豁免(%s涨停,MA5>MA10>MA20,守MA10 %.2f/涨停低 %.2f)"
+           % (snaps[lu_idx]["date"], ma10, lu_low)) if hit else (
+           "涨停但趋势/MA10未满足(MA5 %.2f MA10 %.2f MA20 %.2f 现价%.2f)" % (
+               ma5, ma10, ma20, pxv))
+    return {"hit": hit, "ma5": round(ma5, 3), "ma10": round(ma10, 3),
+            "ma20": round(ma20, 3), "lu_low": round(lu_low, 3),
+            "lu_date": snaps[lu_idx]["date"], "why": why}
+
+
 def _build_bridge_order(r):
     """计划行 → QMT 文件桥接卖单（None 表示该行不可下单）。"""
     try:
@@ -472,10 +517,16 @@ def run(apply=False, live=False, log=print):
     emode = _exit_mode()
     hgmode = _hold_guard_mode()
     store = {}
-    if gmode != "off" or hgmode != "off":
+    if gmode != "off" or hgmode != "off" or _limit_guard_mode() != "off":
         try:
             from kline.kline_store import load_store
             store = load_store() or {}
+            try:
+                from ingest import dynamic_kline as _DK
+                for _sc, _se in (_DK.load_short_store() or {}).items():
+                    store.setdefault(_sc, _se)
+            except Exception:  # noqa: BLE001
+                pass
         except Exception:  # noqa: BLE001
             store = {}
     for h in holds:
@@ -581,12 +632,38 @@ def run(apply=False, live=False, log=print):
                                                    guard=True, stop=HOLD_STOP_GUARD)
         if hg_apply and _act_hg:
             act, ratio, why = _act_hg, _r_hg, _why_hg
+        # ── 2026-12-21 涨停/强趋势豁免（用户确认落地）────────────────────
+        # 近5~10交易日有涨停 + MA5>MA10>MA20 且 MA20 上行 + 未破 MA10：
+        # 不触发灾难止损/二档全清；破 MA10 或跌破涨停日低点 → 移动止盈清仓；
+        # 浮盈≥15% 只减 1/3 留底仓。
+        lg = {"hit": False, "why": ""}
+        if _limit_guard_mode() != "off" and store:
+            lg = limit_strong_info(store, sec, px)
+        if lg.get("hit"):
+            _ma10 = float(lg.get("ma10") or 0)
+            _lulow = float(lg.get("lu_low") or 0)
+            _chg = (px / cost - 1.0) if cost else 0.0
+            if (_ma10 > 0 and px < _ma10 * 0.99) or (_lulow > 0 and px < _lulow * 0.99):
+                act, ratio, why = ("SELL_ALL", 1.0,
+                                   "涨停强趋势·破位移动止盈(MA10 %.2f/涨停低 %.2f 现价%.2f)"
+                                   % (_ma10, _lulow, px))
+            elif _chg >= 0.15 and stage < 1:
+                act, ratio, why = ("SELL_PARTIAL", STEP,
+                                   "涨停强趋势·高抛只减1/3留底仓(浮盈%.1f%%)" % (_chg * 100))
+            else:
+                act, ratio, why = ("HOLD", 0.0,
+                                   "涨停强趋势豁免·持有(移动止盈MA10 %.2f/涨停低 %.2f)"
+                                   % (_ma10, _lulow))
         # 模拟期双轨记录：同一只持仓同时算 hold5 与 partial 的决策，落影子台账供事后比优劣
         shadow.append({"code": c6, "name": h.get("name"), "px": px, "cost": cost,
                        "days": _days, "guard": g.get("tag") if g.get("hit") else "",
                        "hold5": _act_h or "NA", "hold5_why": _why_h,
                        "p5_guard": _act_hg or "NA", "p5_why": _why_hg,
                        "p5_hit": hg_hit, "p5_applied": hg_apply,
+                       "limit_guard": lg.get("hit", False),
+                       "limit_why": lg.get("why", ""),
+                       "limit_ma10": lg.get("ma10"),
+                       "limit_lu_low": lg.get("lu_low"),
                        "partial": _act_p, "partial_why": _why_p,
                        "used": emode, "ts": time.strftime("%Y-%m-%d %H:%M:%S")})
         qty = int(h.get("qty") or 0)
@@ -601,6 +678,10 @@ def run(apply=False, live=False, log=print):
                      "hold_guard_applied": hg_apply,
                      "hold_guard_action": _act_hg or "",
                      "hold_guard_why": _why_hg or "",
+                     "limit_guard_hit": bool(lg.get("hit")),
+                     "limit_guard_why": lg.get("why", ""),
+                     "limit_ma10": lg.get("ma10"),
+                     "limit_lu_low": lg.get("lu_low"),
                      "live": bool(h.get("live")),
                      "why": why})
         if act != "HOLD":

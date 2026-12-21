@@ -150,18 +150,27 @@ def _deal_time(raw_time, deal_day):
 
 
 def _code_name(code):
-    """裸码 → 中文名（data/code_names.json，PC 单一事实源）。"""
+    """代码 → 中文名（data/code_names.json，缺失时回落 candidate_universe.names）。"""
     s = _norm_code(code)
     bare = s[2:] if s[:2] in ('sh', 'sz', 'bj') else s
     try:
         d = _jload(os.path.join(ROOT, 'data', 'code_names.json'), {}) or {}
-        return str(d.get(bare) or '')
+        nm = str(d.get(bare) or d.get(s) or '')
+        if nm:
+            return nm
+        # 2026-12-21：名表只从 kline_store 抽（~1700 只），持仓/成交里常有表外票
+        # （如 sz003021 兆威机电）→ 名称列退化成代码；用全池 names 兜底。
+        cu = _jload(os.path.join(ROOT, 'data', 'picks', 'candidate_universe.json'), {}) or {}
+        names = cu.get('names') if isinstance(cu, dict) else None
+        if isinstance(names, dict):
+            return str(names.get(s) or names.get(bare) or '')
+        return ''
     except Exception:  # noqa: BLE001
         return ''
 
 
 def _order_source(o):
-    """执行主体：选股 / 做T / 远程命令 / 可转债T+0 / 未标注。"""
+    """执行主体：选股 / 做T / 短T止损 / 远程命令 / 可转债T+0 / 未标注。"""
     tag = str((o or {}).get('tag') or '')
     oid = str((o or {}).get('id') or '')
     remark = str((o or {}).get('remark') or '')
@@ -169,11 +178,14 @@ def _order_source(o):
         return '可转债T+0'
     if 'FORCE' in tag or oid.startswith('FORCE|') or remark.startswith('FORCE|'):
         return '远程命令'
-    if 'T' in tag.split('|')[:1] or 'T_' in tag or '做T' in tag or oid.startswith('T|'):
+    if tag.startswith('STEXIT') or oid.startswith('STEXIT|') or remark.startswith('STEXIT|'):
+        return '短T止损'
+    if 'T' in tag.split('|')[:1] or 'T_' in tag or '做T' in tag or oid.startswith('T|') or remark.startswith('T|'):
         return '做T'
-    if oid.startswith('AUTO|') or tag in ('WBO主循环', 'dag', '选股'):
+    if oid.startswith('AUTO|') or remark.startswith('AUTO|') or tag in ('WBO主循环', 'dag', '选股'):
         return '选股'
-    if tag.startswith('BS|') or tag.startswith('SS|') or tag.startswith('B|') or tag.startswith('S|'):
+    if (tag.startswith('BS|') or tag.startswith('SS|') or tag.startswith('B|') or tag.startswith('S|')
+            or remark.startswith(('BS|', 'SS|', 'B|', 'S|'))):
         return '选股'
     return '未标注'
 
@@ -428,6 +440,21 @@ _FILL_REASON_CN = {
 }
 
 
+def _deal_sig(row):
+    """DEAL 去重签名：时间(到秒)+代码+方向+价+量（同笔成交只保留一条）。"""
+    ts = str(row.get('ts') or row.get('time') or '')[:19]
+    side = str(row.get('side') or '').lower()
+    try:
+        px = round(float(row.get('price') or 0), 3)
+    except Exception:  # noqa: BLE001
+        px = 0.0
+    try:
+        qty = int(row.get('qty') or 0)
+    except Exception:  # noqa: BLE001
+        qty = 0
+    return (ts, _norm_code(row.get('code')), side, px, qty)
+
+
 def fills_detail(limit=200):
     """成交/执行回执（fills.json）：DEAL 才是真成交，BLOCKED/EXPIRED 是没执行。
 
@@ -435,7 +462,9 @@ def fills_detail(limit=200):
     让 exe UI 能直接回答「委托了为什么没成交」。
     """
     doc = _jload(os.path.join(BR, 'fills.json'), {})
-    fills = doc.get('fills') or []
+    # 2026-12-21 修：_jload 带缓存，原来直接 append 会把 deals_export 每轮重复塞进
+    # 缓存列表（同一笔成交刷新一次多一行）→ 先拷贝再合并。
+    fills = list(doc.get('fills') or [])
     # 2026-12-17：fills.json 是 QMT 端 500 条 ring buffer，旧 BLOCKED 会把今日真实成交挤出窗口。
     # deals_export.json 才是 QMT 每日真实成交（WBO _export_deals 每轮写全当天），合并进来按时间倒序。
     _deals_doc = _jload(os.path.join(BR, 'deals_export.json'), {})
@@ -446,7 +475,20 @@ def fills_detail(limit=200):
         fills.append({'ts': _ts, 'code': _norm_code(d.get('code')), 'name': d.get('name'),
                       'status': 'DEAL', 'side': str(d.get('side') or 'buy').lower(),
                       'price': float(d.get('price') or 0), 'qty': int(d.get('qty') or 0),
-                      'source': 'QMT成交', 'reason': 'QMT deals_export 真实成交'})
+                      'source': 'QMT成交', 'reason': 'QMT deals_export 真实成交',
+                      'remark': str(d.get('remark') or ''),
+                      'order_id': str(d.get('order_id') or '')})
+    # 同笔成交去重（fills.json DEAL 与 deals_export 可能同时有）
+    _seen_deal = set()
+    _uniq = []
+    for f in fills:
+        if str(f.get('status') or '').startswith('DEAL'):
+            sig = _deal_sig(f)
+            if sig in _seen_deal:
+                continue
+            _seen_deal.add(sig)
+        _uniq.append(f)
+    fills = _uniq
     fills.sort(key=lambda x: str(x.get('ts') or ''), reverse=True)
     # 2026-12-18：BLOCKED/EXPIRED 回执常无 name，且 code_names.json 覆盖不全 → 名称列退化成代码。
     # 从委托台账与当日成交导出建 code→name 映射兜底（单一事实源仍在 qmt_status）。
@@ -459,6 +501,60 @@ def fills_detail(limit=200):
         _c = _norm_code(_d.get('code'))
         if _c and _d.get('name'):
             name_hint[_c] = _d['name']
+    # 2026-12-21：策略委托索引（今日 orders.json + 历史 orders_history.jsonl），
+    # 用来把成交分成「策略触发」还是「客户手动操作」。
+    _strat_orders = []
+    try:
+        _strat_orders.extend(_jload(os.path.join(BR, 'orders.json'), {}).get('orders') or [])
+    except Exception:  # noqa: BLE001
+        pass
+    _hist = os.path.join(BR, 'orders_history.jsonl')
+    if os.path.isfile(_hist):
+        try:
+            with io.open(_hist, encoding='utf-8') as _hf:
+                for _ln in _hf.readlines()[-400:]:
+                    try:
+                        _strat_orders.append(json.loads(_ln))
+                    except Exception:  # noqa: BLE001
+                        continue
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _classify_deal(f):
+        """DEAL → (触发方式, 执行主体)。优先 remark，其次按日/代码/方向/量/价匹配策略单。"""
+        remark = str(f.get('remark') or '')
+        if remark:
+            src = _order_source({'remark': remark, 'id': remark})
+            return '策略触发', (src if src != '未标注' else '策略')
+        day = str(f.get('ts') or '')[:10]
+        code = _norm_code(f.get('code'))
+        side = str(f.get('side') or '').lower()
+        try:
+            px = float(f.get('price') or 0)
+            qty = int(f.get('qty') or 0)
+        except Exception:  # noqa: BLE001
+            return '手动操作', '手动'
+        for o in _strat_orders:
+            if str(o.get('ts') or '')[:10] != day:
+                continue
+            if _norm_code(o.get('qmt_code') or o.get('code')) != code:
+                continue
+            oside = str(o.get('side') or 'buy').lower()
+            if oside in ('buy', 'sell') and side in ('buy', 'sell') and oside != side:
+                continue
+            try:
+                oq = int(o.get('qty') or 0)
+                op = float(o.get('price') or 0)
+            except Exception:  # noqa: BLE001
+                continue
+            if oq != qty:
+                continue
+            if op > 0 and px > 0 and abs(op - px) > max(0.05, op * 0.01):
+                continue
+            src = _order_source(o)
+            return '策略触发', (src if src != '未标注' else '策略')
+        return '手动操作', '手动'
+
     counts = {}
     for f in fills:
         k = f.get('status') or '?'
@@ -474,11 +570,18 @@ def fills_detail(limit=200):
                 if len(seg) == 6 and seg.isdigit():
                     raw_code = seg
                     break
+        _is_deal = str(k).startswith('DEAL')
+        if _is_deal:
+            _origin, _subject = _classify_deal(f)
+        else:
+            _origin, _subject = '', _order_source(f)
         rows.append({'time': f.get('ts') or '',
                      'code': _norm_code(raw_code),
                      'name': f.get('name') or _code_name(raw_code)
                      or name_hint.get(_norm_code(raw_code), ''),
-                     'source': _order_source(f),
+                     'source': _subject if _is_deal else _order_source(f),
+                     'origin': _origin,
+                     'subject': _subject,
                      'status': k,
                      'status_cn': _FILL_STATUS_CN.get(k, k or '?'),
                      'side': f.get('side') or '',

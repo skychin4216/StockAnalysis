@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20",
+ "generated": "2026-12-21",
  "since": "2019-01-01",
  "freq_threshold": 2,
  "source": "eastmoney RPT_SEO_DETAIL (SEO_TYPE=1 定向增发, 按年分窗避免接口截断)",

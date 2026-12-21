@@ -191,7 +191,8 @@ object PositionAdvice {
             prices.add(sp)
         }
         val lots = qty / 100
-        val qtys = when {
+        val ls = LimitStrong.check(bars, price, "")
+        var qtys = when {
             lots >= 3 -> {
                 val a = (lots * tierPcts[0]).toInt() * 100
                 val b = (lots * tierPcts[1]).toInt() * 100
@@ -200,6 +201,10 @@ object PositionAdvice {
             lots == 2 -> listOf(100, 100, 0)
             lots == 1 -> listOf(100, 0, 0)
             else -> listOf(0, 0, 0)
+        }
+        if (ls.hit && lots > 0) {
+            val capLots = if (lots >= 3) lots / 3 else 0
+            qtys = if (capLots > 0) listOf(capLots * 100, 0, 0) else listOf(0, 0, 0)
         }
         val tiers = prices.indices.map { i ->
             ExitHighTier((tierPcts[i] * 100.0).toInt(), if (qty > 0) qtys[i] else 0, prices[i])
@@ -211,7 +216,9 @@ object PositionAdvice {
             if (qty > 0 && t.qty > 0) "%d%%(%d股)@%s".format(t.pct, t.qty, String.format(java.util.Locale.US, fmt, t.price))
             else "%d%%@%s".format(t.pct, String.format(java.util.Locale.US, fmt, t.price))
         }
-        val note = if (above) "现价已超预估日高，按现价上移挂｜" else ""
+        val note = (if (above) "现价已超预估日高，按现价上移挂｜" else "") +
+            (if (ls.hit) "涨停强趋势：高抛只减1/3留底仓，回踩MA5 %.2f/MA10 %.2f接回｜"
+                .format(ls.ma5, ls.ma10) else "")
         val mktAdj = if (mktHigh > 0) mktHigh * (1.0 + shift / 100.0) else 0.0
         val mktTxt = if (mktHigh > 0) "｜%s预估日高%s（%s%+.2f%%）".format(
             mktName, String.format(java.util.Locale.US, fmt, mktAdj), gapMode, gap) else ""

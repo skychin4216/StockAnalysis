@@ -91,6 +91,20 @@ def main():
     from usecase_pipeline import UseCaseRunner
 
     cache = load_store()
+    # 2026-12-21 用户规则3：持仓/观察池/热门池自动补进日线宇宙（缺线按需拉取），
+    # 并把独立短线库并入，避免像兆威机电这类持仓票根本扫不到。
+    try:
+        from ingest import dynamic_kline as _DK
+        _want = _DK.hot_holdings_codes()
+        _est = _DK.ensure_codes(_want, end=None, budget_sec=12.0)
+        print("日线宇宙补票：holdings/热门/自选=%d 已有=%d 拉取=%d 失败=%d"
+              % (_est.get("want", 0), _est.get("have", 0),
+                 _est.get("fetched", 0), _est.get("failed", 0)), flush=True)
+        for _sc, _se in (_DK.load_short_store() or {}).items():
+            if _sc not in cache:
+                cache[_sc] = _se
+    except Exception as _e:  # noqa: BLE001
+        print("日线宇宙补票跳过：%s" % str(_e)[:120], flush=True)
     all_dates = sorted({s["date"] for e in cache.values() for s in e.get("snaps", [])})
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     asof = args.asof or all_dates[-1]
@@ -106,6 +120,15 @@ def main():
 
     idx_snaps = {s: cache.get(s, {}).get("snaps", []) for s in INDEXES}
     idx_snaps = {k: v for k, v in idx_snaps.items() if v}
+    # 2026-12-21 规则4：涨停后缩量回踩不破10日线 + 趋势向上候选池（落盘 + APK资产）
+    try:
+        from first_limit import limit_trend_pool as _LTP
+        _ltp_rows = _LTP.scan(a_cache, asof=asof)
+        _LTP.save(_ltp_rows, asof=asof)
+        print("涨停强趋势候选池 %d 只（回踩买点 %d）→ data/limit_trend_pool.json"
+              % (len(_ltp_rows), sum(1 for r in _ltp_rows if r.get("pullback_ok"))), flush=True)
+    except Exception as _e:  # noqa: BLE001
+        print("涨停强趋势候选池跳过：%s" % str(_e)[:120], flush=True)
     state = market_state(idx_snaps, asof, all_dates, date_to_idx)
     fp = ""
     try:
