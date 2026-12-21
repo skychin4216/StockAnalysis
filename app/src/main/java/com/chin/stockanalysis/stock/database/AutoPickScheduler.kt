@@ -297,9 +297,9 @@ object AutoPickScheduler {
                         }.getOrNull() ?: emptyList()
                         if (picks.isEmpty()) {
                             val allCodes = try {
-                                db.dailySnapshotDao().getAllCodes().map {
-                                    com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(it)
-                                }
+                                val room = db.dailySnapshotDao().getAllCodes()
+                                com.chin.stockanalysis.strategy.techsignal.WboUniverse
+                                    .load(context, room)
                             } catch (_: Exception) { emptyList() }
                             val fallback = com.chin.stockanalysis.strategy.techsignal.WboShort
                                 .scan(context, allCodes, asof = tradeDate)

@@ -115,6 +115,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="2023-01-01")
     ap.add_argument("--end", default="")
+    ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
     t0 = time.time()
     from kline.kline_store import load_store
@@ -295,8 +296,8 @@ def main():
         "conclusion": conclusion,
         "rows": [{k: v for k, v in r.items() if k != "_i"} for r in sigs[-500:]],
     }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with io.open(OUT, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    with io.open(a.out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
 
     print("扫描 %d 只 / 信号 %d 条 / 用时 %.1fs" % (scanned, len(sigs), time.time() - t0))
@@ -325,7 +326,7 @@ def main():
     for k, st in trade_arm.items():
         print("  %-10s n=%5d hold5=%7.3f win=%5.1f fwd10=%7.3f"
               % (k, st["n"], st["hold5"]["mean"], st["hold5"]["win"], st["fwd10"]["mean"]))
-    print("落盘 %s" % OUT)
+    print("落盘 %s" % a.out)
 
 
 if __name__ == "__main__":

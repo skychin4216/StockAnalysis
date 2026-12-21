@@ -100,6 +100,8 @@ object PushBundleIngest {
             val qmtN = SimulatedPickEngine.consumePushQmtHoldings(ctx)
             // 2026-11-29 §128：共振埋伏候选落盘，供 WboShort.scan 读（与PC +20口径一致）
             consumeResonanceAmbush(ctx, text)
+            // 2026-12-21：PC WBO 股池落盘（WboUniverse 读 filesDir/wbo_pool.json）
+            consumeJsonFile(ctx, text, "wbo_pool", "wbo_pool.json")
             // 2026-11-29 §139：长线价值闸的数据表（高息×周期×分红融资比），PC 单一事实源
             consumeLongValueTable(ctx, staticText)
             // 2026-12-04：板块成分随包下发（东财限流时龙头页/股池的本地兜底）

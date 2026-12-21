@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== 版本号（唯一来源；改版本只改这一行） =====
-WBO_VERSION = 'v20261221c'
+WBO_VERSION = 'v20261221d'
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
 #           日志横幅 [WBO_BUILD] 直接打印本常量；日志里没有该行 = QMT 跑的还是旧代码。
@@ -861,12 +861,14 @@ def process_cancels(ContextInfo):
         return
     # 2026-12-16：ORDER_ID_MAP 为空时用 QMT 委托查询兜底建映射
     # （order_callback 没触发 / 回报被清缓存时仍能拿到 remark→order_id）。
-    _refresh_order_id_map(ContextInfo)
+    if any(not c.get('order_id') for c in pending):
+        _refresh_order_id_map(ContextInfo)
     _log('CANCEL_REQ', n=len(pending), mapped=len(ORDER_ID_MAP))
     changed = False
     for c in pending:
         remark = str(c.get('remark') or c.get('id') or '')
-        order_id = ORDER_ID_MAP.get(remark)
+        # 2026-12-21：支持按 QMT 委托号直接撤单（orders_export 中 remark 为空的委托）
+        order_id = str(c.get('order_id') or '') or ORDER_ID_MAP.get(remark)
         if not order_id:
             # WBO -> WBO
             retry = int(c.get('retry') or 0) + 1

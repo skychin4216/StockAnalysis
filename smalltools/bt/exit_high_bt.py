@@ -215,6 +215,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--step", type=int, default=5)
     ap.add_argument("--hold", type=int, default=20)
+    ap.add_argument("--start", default="")
     a = ap.parse_args()
     store = _load()
     modes = ("hold", "tt_fixed", "swing", "chandelier", "un_be")
@@ -233,12 +234,16 @@ def main():
         atr = _atr_pct(bars[-60:], 20)
         # 入场样本
         for i in range(40, len(bars) - 2, max(1, a.step)):
+            if a.start and str(bars[i].get("date") or "") < a.start:
+                continue
             for m in modes:
                 r = _sim(bars, i, a.hold, m, atr)
                 if r is not None:
                     acc[m].append(r)
         # §2 日高模型逐日
         for i in range(22, len(bars)):
+            if a.start and str(bars[i].get("date") or "") < a.start:
+                continue
             ph = _pred_high(bars, i)
             if ph <= 0:
                 continue

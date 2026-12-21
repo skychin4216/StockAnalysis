@@ -2191,3 +2191,16 @@ WBO 本体 `wbo_short.py` 新增 `WBO_VOL_PENALTY=on/report/off`，并合并 `kl
 ## qmt/qmt_order_monitor.py（2026-12-21 新增，重点）
 QMT 挂单实时监控状态机：买入挂单遇暴跌/破位/超时/收盘前撤单；卖出挂单转弱/超时/收盘前撤单改价；卖出成交后反T回补（回落≥1.5%）/涨破卖价+2.5%追回防卖飞。读 `data/qmt_bridge/orders_export.json`（WBO v20261221c 新增导出）+ 实时价 + 分片日线；配置 `data/qmt_order_monitor.json`（mode=report/auto_cancel/off，allow_place/allow_chase_rebuy）；守护 `daemon_ctl` 已注册 `qmt_order_monitor`。
 用法：`python smalltools/qmt/qmt_order_monitor.py --once`（单轮）/`--daemon`（常驻）/`--report`。
+
+## leader/limit_streak3_pattern.py（2026-12-21 新增）
+近10个月「3次以上封板、回调一次次日再封板」形态（49段/43只）+ 首次涨停前5~10日特征对比 + 预封板龙头打分权重拟合。产物 `data/stats_archive/limit_streak3_pattern.json` + `data/leader/limit_streak3_weights.json`（APK asset 同步）。接入 `leader_score.py`（S3/预封板龙）与 `dragon_head.py`（pre_score/pre_bonus/prelimit_watch），APK `PrelimitScore.kt` + `DragonHeadEngine` 镜像。用法：`python smalltools/leader/limit_streak3_pattern.py`。
+
+## 2024 起回测（2026-12-21）
+`python smalltools/bt/limit_trend_bt.py --start 2024-01-01 --out data/stats_archive/limit_trend_bt_2024.json`
+`python smalltools/wbo/wbo_vol_penalty_bt.py --start 2024-01-01 --step 15 --out data/stats_archive/wbo_vol_penalty_bt_2024.json`
+`python smalltools/t/t_3y_bt.py --start 2024-01-01 --end 2026-12-18 --json data/stats_archive/t_3y_2024.json`
+`python smalltools/bt/exit_high_bt.py --start 2024-01-01 --step 5 --hold 20`（归档副本 `exit_high_bt_2024.json`）
+`python -m smalltools.bt.holdings_mgmt_bt --days 500 --hold 10`（归档副本 `holdings_mgmt_bt_2024.json`）
+
+## qmt/qmt_order_monitor.py 反T 14:40 截止（2026-12-21）
+配置 `reverse_t_cutoff_time` 默认 14:40：14:40 后不登记/继续反T（先卖后买），带 REVT/反T/|T| 标记的未成交卖单与回补单直接撤单；普通止盈止损卖单仍按 14:50。守护 `qmt_order_monitor`。

@@ -1,0 +1,56 @@
+{
+ "meta": {
+  "stocks": 843,
+  "step": 5,
+  "hold": 20,
+  "cost_pct": 0.3,
+  "note": "入场=日收盘、出场=规则触发日收盘近似（未扣滑点）；§2 为逐日统计"
+ },
+ "modes": {
+  "hold": {
+   "n": 51601,
+   "mean": 0.3,
+   "median": -1.36,
+   "win": 44.6,
+   "pf": 1.31
+  },
+  "tt_fixed": {
+   "n": 51601,
+   "mean": -0.35,
+   "median": 2.7,
+   "win": 69.0,
+   "pf": 0.38
+  },
+  "swing": {
+   "n": 51601,
+   "mean": -0.31,
+   "median": -1.09,
+   "win": 38.4,
+   "pf": 1.45
+  },
+  "chandelier": {
+   "n": 51601,
+   "mean": 0.51,
+   "median": -1.94,
+   "win": 42.4,
+   "pf": 1.5
+  },
+  "un_be": {
+   "n": 51601,
+   "mean": 0.06,
+   "median": 0.9,
+   "win": 74.2,
+   "pf": 0.36
+  }
+ },
+ "score_out": {
+  "samples": 273151,
+  "tier1_hit_pct": 55.0,
+  "tier2_hit_pct": 42.3,
+  "tier3_hit_pct": 32.7,
+  "model_433_mean_pct": -0.097,
+  "close_sell_mean_pct": 0.051,
+  "oracle_high_mean_pct": 2.341,
+  "pred_high_vs_actual_high_bias_pct": -0.04
+ }
+}

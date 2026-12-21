@@ -992,6 +992,33 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=
                 json.dump(doc, _f, ensure_ascii=False)
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-21：WBO 宇宙收敛 —— PC 股池（pool_codes + 独立短线库）下发 APK。
+    # APK WboLoadNode/AutoPickScheduler 读 wbo_pool.json 与 Room 日线取交集，
+    # 不再用全量 Room 代码扫描，两端选股宇宙一致。
+    try:
+        _wp = []
+        _seen = set()
+        try:
+            from resonance.resonance_pool import pool_codes as _pc
+            for _c, _src in _pc(None):
+                if _c and _c not in _seen:
+                    _seen.add(_c); _wp.append(_c)
+        except Exception:
+            pass
+        try:
+            from ingest.dynamic_kline import load_short_store as _lss
+            for _c in (_lss() or {}):
+                if _c and _c not in _seen:
+                    _seen.add(_c); _wp.append(_c)
+        except Exception:
+            pass
+        if _wp:
+            doc["wbo_pool"] = {"updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+                               "n": len(_wp), "codes": _wp}
+            with open(OUT, "w", encoding="utf-8") as _f:
+                json.dump(doc, _f, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
     # 2026-11-29 §139：长线价值宇宙表下发给 APK（长线价值闸必需）。
     # 表由 `long_value_table.py` 生成：全市场（2026-11-30 修 TTM 窗口后 3738 只）的
     # TTM每股派息 / 分红融资比 / 行业 / ST 标记（约 300KB）。APK 端 LongValueGateNode.kt
