@@ -115,6 +115,16 @@ BUILTIN_COMMANDS = [
      "desc": "git push alpha dev（主线仓库；沙箱内建议在终端执行）",
      "argv": ["git", "push", "alpha", "dev"], "cwd": "{repo}", "danger": True},
 
+    # 网络（2026-12-21）：push 流程/代理客户端（XSUS 等）可能打开系统代理导致「连上 Wi-Fi 但上不了网」
+    {"group": "网络", "name": "网络体检（代理/VPN/连通性）",
+     "desc": "查系统代理 ProxyEnable/环境变量/WinHTTP/代理进程+端口/DNS/直连测试（只读）",
+     "argv": ["{python}", "{smalltools}/tools/net_proxy_doctor.py", "--check"],
+     "cwd": "{repo}"},
+    {"group": "网络", "name": "网络修复（关系统代理+清DNS）",
+     "desc": "关闭 WinINET 系统代理/清 AutoConfig/重置 WinHTTP 代理/flushdns（不杀进程）",
+     "argv": ["{python}", "{smalltools}/tools/net_proxy_doctor.py", "--fix"],
+     "cwd": "{repo}", "danger": True},
+
     # 构建（2026-12-17：删除「APK 编译（Kotlin）」—— 与「编译 APK」重复）
     {"group": "构建", "name": "打包 exe（onedir）",
      "desc": "build.py --mode 1 —— 会先关掉正在运行的 exe",

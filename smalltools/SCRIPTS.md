@@ -2192,8 +2192,8 @@ WBO 本体 `wbo_short.py` 新增 `WBO_VOL_PENALTY=on/report/off`，并合并 `kl
 QMT 挂单实时监控状态机：买入挂单遇暴跌/破位/超时/收盘前撤单；卖出挂单转弱/超时/收盘前撤单改价；卖出成交后反T回补（回落≥1.5%）/涨破卖价+2.5%追回防卖飞。读 `data/qmt_bridge/orders_export.json`（WBO v20261221c 新增导出）+ 实时价 + 分片日线；配置 `data/qmt_order_monitor.json`（mode=report/auto_cancel/off，allow_place/allow_chase_rebuy）；守护 `daemon_ctl` 已注册 `qmt_order_monitor`。
 用法：`python smalltools/qmt/qmt_order_monitor.py --once`（单轮）/`--daemon`（常驻）/`--report`。
 
-## leader/limit_streak3_pattern.py（2026-12-21 新增）
-近10个月「3次以上封板、回调一次次日再封板」形态（49段/43只）+ 首次涨停前5~10日特征对比 + 预封板龙头打分权重拟合。产物 `data/stats_archive/limit_streak3_pattern.json` + `data/leader/limit_streak3_weights.json`（APK asset 同步）。接入 `leader_score.py`（S3/预封板龙）与 `dragon_head.py`（pre_score/pre_bonus/prelimit_watch），APK `PrelimitScore.kt` + `DragonHeadEngine` 镜像。用法：`python smalltools/leader/limit_streak3_pattern.py`。
+## leader/limit_streak3_pattern.py（2026-12-21 新增，同日修正口径）
+近10个月「涨停≥3次」强势形态（修正：任意滚动4日回撤≤1天 或 首板后放量调整≥1.5倍）→ 目标 93 段/68 只（基准 7.0%，Top10% 16.3%，80-100 分桶 13.4%）+ 首次涨停前5~10日特征对比 + 预封板龙头打分权重（17因子/总80.40）。产物 `data/stats_archive/limit_streak3_pattern.json` + `data/leader/limit_streak3_weights.json`（APK asset 同步）。接入 `leader_score.py`（S3/预封板龙）与 `dragon_head.py`（pre_score/pre_bonus/prelimit_watch），APK `PrelimitScore.kt` + `DragonHeadEngine` 镜像。用法：`python smalltools/leader/limit_streak3_pattern.py`。
 
 ## 2024 起回测（2026-12-21）
 `python smalltools/bt/limit_trend_bt.py --start 2024-01-01 --out data/stats_archive/limit_trend_bt_2024.json`
@@ -2201,6 +2201,10 @@ QMT 挂单实时监控状态机：买入挂单遇暴跌/破位/超时/收盘前�
 `python smalltools/t/t_3y_bt.py --start 2024-01-01 --end 2026-12-18 --json data/stats_archive/t_3y_2024.json`
 `python smalltools/bt/exit_high_bt.py --start 2024-01-01 --step 5 --hold 20`（归档副本 `exit_high_bt_2024.json`）
 `python -m smalltools.bt.holdings_mgmt_bt --days 500 --hold 10`（归档副本 `holdings_mgmt_bt_2024.json`）
+`python smalltools/bt/mid_drawdown_guard_bt.py`（中线回撤 -65% 来源 + 高位滞涨/大阴线/移动止盈/破MA10 叠加 + CRASH 降仓；归档 `data/stats_archive/mid_drawdown_guard_2024.json`）
+
+## tools/net_proxy_doctor.py（2026-12-21 新增，exe 命令表「网络」分组）
+网络体检：查 WinINET 系统代理 / 环境变量代理 / WinHTTP 代理 / 代理进程(xsus/core 等) / 本地代理端口 / DNS / 直连 HTTP(S) 测试；`--fix` 关闭系统代理 + 删 AutoConfigURL + netsh winhttp reset proxy + ipconfig /flushdns（不杀进程）。exe 命令表新增「网络体检（代理/VPN/连通性）」「网络修复（关系统代理+清DNS）」。用法：`python smalltools/tools/net_proxy_doctor.py [--check|--fix]`。
 
 ## qmt/qmt_order_monitor.py 反T 14:40 截止（2026-12-21）
 配置 `reverse_t_cutoff_time` 默认 14:40：14:40 后不登记/继续反T（先卖后买），带 REVT/反T/|T| 标记的未成交卖单与回补单直接撤单；普通止盈止损卖单仍按 14:50。守护 `qmt_order_monitor`。

@@ -456,16 +456,17 @@ class _QmtWorker(QThread):
             self.done.emit('error', str(e))
 
 
-class QmtStatusDialog(QDialog):
-    """系统状态：数据源/心跳/导出进度/桥接文件/关键日志（从主界面移到单独窗口）。"""
+class QmtStatusPanel(QWidget):
+    """系统状态（嵌入 QMT 监控页分段）：数据源/心跳/导出进度/桥接文件/关键日志。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("QMT 系统状态")
-        self.resize(960, 660)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setContentsMargins(0, 4, 0, 0)
         lay.setSpacing(6)
+        head = QLabel("⚙ QMT 系统状态（数据源 / 心跳 / 导出进度 / 桥接文件 / 关键日志）")
+        head.setStyleSheet("color:#4FC3F7;font-size:11px;font-weight:bold;")
+        lay.addWidget(head)
 
         self.info = QPlainTextEdit()
         self.info.setReadOnly(True)
@@ -493,13 +494,6 @@ class QmtStatusDialog(QDialog):
         self.log.setStyleSheet(
             "background:#0E1116;color:#FFB74D;font-family:Consolas;font-size:11px;")
         lay.addWidget(self.log, 2)
-
-        row = QHBoxLayout()
-        row.addStretch(1)
-        b = QPushButton("关闭")
-        b.clicked.connect(self.close)
-        row.addWidget(b)
-        lay.addLayout(row)
 
     def update_data(self, d):
         hb = d.get('heartbeat') or {}
@@ -598,7 +592,6 @@ class QmtMonitorTab(QWidget):
 
     # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
     def _init_ui(self):
-        self._status_dlg = None
         self._last = None
         self._refreshed_at = '—'
         lay = QVBoxLayout(self)
@@ -640,9 +633,6 @@ class QmtMonitorTab(QWidget):
         self.btn_readme = self._btn("📖 使用说明", "ghost")
         self.btn_readme.clicked.connect(self._show_readme)
         row.addWidget(self.btn_readme)
-        self.btn_status = self._btn("⚙ 系统状态", "ghost")
-        self.btn_status.clicked.connect(self._show_status)
-        row.addWidget(self.btn_status)
         self.btn_refresh = self._btn("🔄 刷新", "primary")
         self.btn_refresh.clicked.connect(lambda: self.refresh(manual=True))
         row.addWidget(self.btn_refresh)
@@ -775,7 +765,7 @@ class QmtMonitorTab(QWidget):
         self.seg_group = QButtonGroup(self)
         self.seg_group.setExclusive(True)
         self.seg_btns = []
-        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因", "📊 策略效果", "💴 可转债T+0")):
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因", "📊 策略效果", "💴 可转债T+0", "⚙ 系统状态")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -892,6 +882,12 @@ class QmtMonitorTab(QWidget):
         cb.addWidget(self.cb_code_tbl, 2)
         cb.addWidget(self.cb_detail_tbl, 3)
         self.stack.addWidget(cb_page)
+        st_page = QWidget()
+        stv = QVBoxLayout(st_page)
+        stv.setContentsMargins(0, 4, 0, 0)
+        self.status_panel = QmtStatusPanel()
+        stv.addWidget(self.status_panel, 1)
+        self.stack.addWidget(st_page)
         lay.addWidget(self.stack, 1)
 
     def _readme_text(self):
@@ -922,15 +918,6 @@ class QmtMonitorTab(QWidget):
         row.addWidget(b)
         v.addLayout(row)
         dlg.exec_()
-
-    def _show_status(self):
-        if self._status_dlg is None:
-            self._status_dlg = QmtStatusDialog(self)
-        if self._last:
-            self._status_dlg.update_data(self._last)
-        self._status_dlg.show()
-        self._status_dlg.raise_()
-        self._status_dlg.activateWindow()
 
     def _mk_table(self, headers):
         """QMT 终端风格表：只读、整行选中、列分隔线可自由拖动。"""
@@ -1043,7 +1030,9 @@ class QmtMonitorTab(QWidget):
                                        for k, v in eff.items()) or "无"),
         ]
         if not live:
-            lines += ["", "开启方式：在系统终端设置 TRADE_LIVE=1 及对应策略子闸（双重确认）。",
+            lines += ["", "开启位置：自动交易 → 交易与运维（或 QMT → 模拟盘任务管理）",
+                      "页面顶部「实盘闸门」勾选 总闸 TRADE_LIVE + 对应开关（默认全关）。",
+                      "命令行等价：python smalltools/live/live_trade_switch.py --set TRADE_LIVE=1",
                       "未解锁时实盘报单仍按 dry_run 执行（不真实下单）。"]
         QMessageBox.information(self, "实盘闸门", "\n".join(lines))
 
@@ -1357,8 +1346,10 @@ class QmtMonitorTab(QWidget):
         except Exception as _e:  # noqa: BLE001
             print('[qmt] 可转债T+0渲染失败: %s' % _e)
         _save_mon_cache(d)
-        if self._status_dlg is not None:
-            self._status_dlg.update_data(d)
+        try:
+            self.status_panel.update_data(d)
+        except Exception as _e:  # noqa: BLE001
+            print('[qmt] 系统状态渲染失败: %s' % _e)
 
     def _render_ledger(self, d):
         """持仓 / 委托 / 成交三表（2026-12-01：列对齐 QMT 交易终端）。"""

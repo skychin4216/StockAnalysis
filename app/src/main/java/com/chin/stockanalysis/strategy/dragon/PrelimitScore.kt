@@ -5,15 +5,16 @@ import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 /**
  * 预封板龙头打分（2026-12-21，镜像 PC `smalltools/leader/limit_streak3_pattern.py`）。
  *
- * 来源：近10个月「3次以上封板、回调一次次日再封板」股票首次涨停前5~10日特征分析
- * （目标 49 段/43 只 vs 对照 1273 个涨停簇，基准命中率 3.7%；Top10% 命中 8.5%）。
+ * 来源：近10个月「涨停≥3次且连涨节奏/放量调整」强势股分析（2026-12-21 修正口径：
+ * 任意连续4日回撤≤1天，或首板后放量调整≥1.5倍）——目标 93 段/68 只 vs 对照 1322 簇，
+ * 基准命中率 7.0%；Top10% 命中 16.3%，80-100 分桶命中 13.4%。
  * 权重来自 `data/leader/limit_streak3_weights.json`（PC 拟合落盘，改权重需两端同步）。
  * 只用截至当日的日线，无未来函数。
  */
 object PrelimitScore {
     data class Result(val score: Int, val reasons: List<String>)
 
-    private const val TOTAL_POINTS = 82.84
+    private const val TOTAL_POINTS = 80.40
 
     private fun limitThr(code: String): Double {
         val c = code.takeLast(6)
@@ -60,21 +61,27 @@ object PrelimitScore {
 
         val ret5 = if (cl[tStart] > 0) (c / cl[tStart] - 1.0) * 100.0 else 0.0
         val ret10 = if (tEnd >= 10 && cl[tEnd - 10] > 0) (c / cl[tEnd - 10] - 1.0) * 100.0 else 0.0
+        val ret20 = if (tEnd >= 20 && cl[tEnd - 20] > 0) (c / cl[tEnd - 20] - 1.0) * 100.0 else 0.0
         val distMa20 = if (ma20 > 0) (c / ma20 - 1.0) * 100.0 else 0.0
         val distMa60 = if (ma60 > 0) (c / ma60 - 1.0) * 100.0 else 0.0
         val maBull = if (ma5 > ma10 && ma10 > ma20) 1 else 0
+        val aboveMa20 = if (c > ma20) 1 else 0
+        val ma20Up = if (ma20 >= ma20Prev) 1 else 0
 
         val wVol = vol.subList(tStart, tEnd + 1)
         val v5 = if (wVol.isNotEmpty()) wVol.average() else 0.0
         val v20Start = maxOf(0, tEnd - 19)
         val v20 = vol.subList(v20Start, tEnd + 1).average()
+        val volRatio520 = if (v20 > 0) v5 / v20 else 0.0
 
         val amps = ArrayList<Double>()
         val gains = ArrayList<Double>()
+        var upDays5 = 0
         for (k in tStart..tEnd) {
             if (k >= 1 && cl[k - 1] > 0) {
                 amps.add((hi[k] - lo[k]) / cl[k - 1] * 100.0)
                 gains.add((cl[k] / cl[k - 1] - 1.0) * 100.0)
+                if (k > tStart && cl[k] > cl[k - 1]) upDays5++
             }
         }
         val amp5 = median(amps)
@@ -105,18 +112,23 @@ object PrelimitScore {
         fun add(ok: Boolean, pts: Double, tag: String) {
             if (ok) { got += pts; why.add(tag) }
         }
-        add(bigYang5 >= 6.33, 10.0, "大阳${"%.1f".format(bigYang5)}")
-        add(maBull == 1, 8.16, "均线多头")
-        add(luPrev60 >= 1, 7.79, "近60日有涨停")
-        add(tight10 >= 16.29, 7.32, "振幅${"%.1f".format(tight10)}")
-        add(distMa60 >= 5.45, 7.11, "强于MA60")
-        add(turnover5 >= 3.3, 7.11, "换手${"%.1f".format(turnover5)}%")
-        add(ret10 >= 2.77, 6.15, "10日+${"%.1f".format(ret10)}%")
-        add(distMa20 >= 2.43, 6.15, "站上MA20")
-        add(ret5 >= 2.21, 6.10, "5日+${"%.1f".format(ret5)}%")
-        add(pos60 >= 0.557, 6.10, "区间位置${"%.2f".format(pos60)}")
-        add(amp5 >= 5.66, 5.66, "振幅中位${"%.1f".format(amp5)}")
-        add(fromHigh60 >= -15.58, 5.19, "距60高${"%.1f".format(fromHigh60)}%")
+        add(maBull == 1, 10.0, "均线多头")
+        add(bigYang5 >= 6.33, 7.47, "大阳${"%.1f".format(bigYang5)}")
+        add(luPrev60 >= 2, 6.59, "近60日涨停${luPrev60}")
+        add(ret10 >= 2.77, 6.13, "10日+${"%.1f".format(ret10)}%")
+        add(fromHigh60 >= -15.58, 5.24, "距60高${"%.1f".format(fromHigh60)}%")
+        add(distMa60 >= 5.45, 4.8, "强于MA60")
+        add(tight10 >= 16.29,4.45, "振幅${"%.1f".format(tight10)}")
+        add(distMa20 >= -0.14, 4.42, "站上MA20")
+        add(pos60 >= 0.557, 4.31, "区间位置${"%.2f".format(pos60)}")
+        add(ma20Up == 1, 4.28, "MA20上行")
+        add(ret5 >= 2.21, 3.87, "5日+${"%.1f".format(ret5)}%")
+        add(ret20 >= 5.17, 3.87, "20日+${"%.1f".format(ret20)}%")
+        add(aboveMa20 == 1, 3.66, "站上MA20")
+        add(amp5 >= 5.66, 3.65, "振幅中位${"%.1f".format(amp5)}")
+        add(upDays5 >= 3, 2.66, "5日涨${upDays5}天")
+        add(turnover5 >= 3.3, 2.57, "换手${"%.1f".format(turnover5)}%")
+        add(volRatio520 >= 1.07, 2.43, "量比${"%.2f".format(volRatio520)}")
         val sc = (100.0 * got / TOTAL_POINTS).coerceIn(0.0, 100.0)
         return Result(Math.round(sc).toInt(), why)
     }
