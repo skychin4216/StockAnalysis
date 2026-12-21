@@ -452,13 +452,29 @@ object WboShort {
             // 低位无增量、三者叠加只剩 5 笔 → 只做**加分软条件**（同 PC WBO_VOL_BONUS）。
             var volBonus = 0
             var volNote = ""
+            var volPen = 0
+            var volPenNote = ""
             run {
                 val vs = (maxOf(0, hi - 5)..hi).map { bars[it].volume.toDouble() }
                 if (vs.size >= 6 && vs.last() > 0) {
                     val vma = vs.dropLast(1).average()
-                    if (vma > 0 && vs.last() >= 1.5 * vma) {
+                    val vr = if (vma > 0) vs.last() / vma else 0.0
+                    if (vr >= 1.5) {
                         volBonus = 8
-                        volNote = " +放量%.1f×".format(vs.last() / vma)
+                        volNote = " +放量%.1f×".format(vr)
+                    }
+                    // 2026-12-21 用户口径：真正该罚的是放量滞涨、破位放量（镜像 PC WBO_VOL_PENALTY）
+                    if (hi >= 10 && bars[hi - 1].close > 0) {
+                        val gain = (bars[hi].close / bars[hi - 1].close - 1.0) * 100.0
+                        val upper = (bars[hi].high - maxOf(bars[hi].close, bars[hi].open)) /
+                            bars[hi - 1].close * 100.0
+                        val ma10 = bars.take(hi + 1).takeLast(10).map { it.close }.average()
+                        val stall = (vr >= 1.8 && Math.abs(gain) <= 1.0) ||
+                            (vr >= 1.5 && gain < 2.0 && upper >= 2.0)
+                        val brk = gain <= -3.0 && vr >= 1.5 && ma10 > 0 &&
+                            bars[hi].close < ma10 * 0.99
+                        if (stall) { volPen -= 15; volPenNote += " -放量滞涨%.1f×".format(vr) }
+                        if (brk) { volPen -= 20; volPenNote += " -破位放量%.1f×".format(vr) }
                     }
                 }
             }
@@ -491,9 +507,9 @@ object WboShort {
                     "E" -> if (eConfirmed) 95 else 72
                     "B" -> 90; "C" -> 85; "D" -> 75; else -> 80
                 }
-                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + chan3Bonus + eBonus + r4Bonus
+                        + deepBonus + resBonus + rgBonus + ambushBonus + volBonus + volPen + chan3Bonus + eBonus + r4Bonus
                         - (if (reportNote.isNotEmpty()) 15 else 0),
-                reason = "WBO主战场买($scheme) ${bars[hi].date} $flag$posNote$resNote$rgNote$volNote$ambushNote$reportNote$eNote$r4Note",
+                reason = "WBO主战场买($scheme) ${bars[hi].date} $flag$posNote$resNote$rgNote$volNote$volPenNote$ambushNote$reportNote$eNote$r4Note",
                 scheme = scheme, flag = flag, signalDate = bars[hi].date,
                 waveLevel = waveGrade, resonance = resActive, resonanceStrength = resStrength,
                 price = try { bars.last().close.toDouble() } catch (_: Exception) { 0.0 }

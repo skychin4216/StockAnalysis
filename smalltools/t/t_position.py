@@ -456,41 +456,17 @@ def bottoming_ok(snaps, px=None):
     return bool(ma20 >= ma20_prev and p > ma5 and low20 > 0 and p <= low20 * 1.12)
 
 
-def limit_strong_snaps(snaps, px=None, code=None):
-    """涨停/强趋势识别（2026-12-21，PC/APK 同口径）：
+def limit_strong_snaps(snaps, px=None, code=None, store=None):
+    """涨停/强趋势识别（2026-12-21，PC/APK 同口径，接 limit_guard 共享层）：
 
-    近 5~10 交易日出现涨停 + 趋势向上（MA5>MA10>MA20 且 MA20 不下行）+ 未破 MA10。
-    命中 → 高抛只减 1/3 留底仓、回踩 MA5/MA10 接回；不触发短T灾难止损/二档全清。
+    近 5~10 交易日出现涨停 + 趋势向上（MA5>MA10>MA20 且 MA20 不下行）+ 未破 MA10
+    + 四大指数至少 2 个 UP；命中后按同票豁免次数递减（第1次卖1/3、第2次卖1/2、第3次关闭）。
     """
-    cl = _closes(snaps)
-    if len(cl) < 25:
-        return {"hit": False, "why": "K线不足"}
-    c6 = str(code or "")[-6:]
-    thr = 19.0 if c6.startswith(("30", "68")) else (29.0 if c6.startswith(("8", "4")) else 9.5)
-    n = len(cl)
-    lu = None
-    for j in range(max(1, n - 10), n):
-        if cl[j - 1] > 0 and (cl[j] / cl[j - 1] - 1.0) * 100.0 >= thr:
-            lu = j
-    ma5 = sum(cl[-5:]) / 5.0
-    ma10 = sum(cl[-10:]) / 10.0
-    ma20 = sum(cl[-20:]) / 20.0
-    ma20p = sum(cl[-25:-5]) / 20.0 if n >= 25 else ma20
     try:
-        pxv = float(px) if px and float(px) > 0 else cl[-1]
-    except (TypeError, ValueError):
-        pxv = cl[-1]
-    if lu is None:
-        return {"hit": False, "why": "近10日无涨停", "ma5": round(ma5, 3),
-                "ma10": round(ma10, 3), "ma20": round(ma20, 3)}
-    lows = [float(s.get("low") or s.get("close") or 0) for s in snaps]
-    lu_low = min(lows[max(0, lu - 1):min(n, lu + 2)])
-    hit = bool(ma5 > ma10 > ma20 and ma20 >= ma20p and pxv >= ma10 * 0.99)
-    return {"hit": hit, "ma5": round(ma5, 3), "ma10": round(ma10, 3),
-            "ma20": round(ma20, 3), "lu_low": round(lu_low, 3),
-            "lu_date": snaps[lu].get("date"),
-            "why": ("涨停强趋势(%s涨停,MA5>MA10>MA20,守MA10 %.2f)" % (snaps[lu].get("date"), ma10))
-                   if hit else "涨停但趋势/MA10未满足"}
+        from live import limit_guard as LG
+        return LG.evaluate(snaps=snaps, code=code, px=px, store=store)
+    except Exception:
+        return {"hit": False, "why": "limit_guard 不可用"}
 
 
 def _advice_impl(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, store=None,
@@ -759,19 +735,31 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
                        day_max_gain_pct=day_max_gain_pct, period=period)
     try:
         if isinstance(res, dict) and res.get("ok") and str(res.get("mode") or "") == "tt":
-            ls = limit_strong_snaps(snaps, price or res.get("price"), code)
+            ls = limit_strong_snaps(snaps, price or res.get("price"), code, store=store)
             res["limit_guard"] = ls
-            if ls.get("hit") and float(res.get("sell_pct") or 0) > 0.34:
+            _cap = float(ls.get("cap_sell_pct") or 0.33)
+            if ls.get("hit") and float(res.get("sell_pct") or 0) > _cap + 0.001:
                 _old_cn = str(res.get("action_cn") or "")
-                res["sell_pct"] = 0.33
-                res["keep_pct"] = 0.67
-                res["action_cn"] = "涨停强趋势·只减3成留底仓"
+                _lvl = str(ls.get("level") or "首次豁免")
+                res["sell_pct"] = _cap
+                res["keep_pct"] = round(1.0 - _cap, 2)
+                res["action_cn"] = "涨停强趋势·%s 只减%.0f%%留%.0f%%" % (
+                    _lvl, _cap * 100, (1 - _cap) * 100)
                 _rs = list(res.get("reasons") or [])
-                _rs.append("涨停强趋势豁免：%s 封顶为高抛只减1/3留底仓，回踩MA5 %.2f/MA10 %.2f接回"
-                           % (_old_cn, ls["ma5"], ls["ma10"]))
+                _rs.append("涨停强趋势豁免(%s,%s)：%s 封顶为高抛只减%.0f%%留%.0f%%，回踩MA5 %.2f/MA10 %.2f接回"
+                           % (_lvl, ls.get("market_note") or "", _old_cn, _cap * 100,
+                              (1 - _cap) * 100, ls["ma5"], ls["ma10"]))
                 res["reasons"] = _rs
-                res["line"] = ("⚖ 仓位建议：涨停强趋势·高抛只减3成/留7成 ← 原建议「%s」封顶；"
-                               "回踩MA5 %.2f/MA10 %.2f接回" % (_old_cn, ls["ma5"], ls["ma10"]))
+                res["line"] = ("⚖ 仓位建议：涨停强趋势·%s 高抛只减%.0f%%/留%.0f%% ← 原建议「%s」封顶；"
+                               "回踩MA5 %.2f/MA10 %.2f接回"
+                               % (_lvl, _cap * 100, (1 - _cap) * 100, _old_cn,
+                                  ls["ma5"], ls["ma10"]))
+                try:
+                    from live import limit_guard as _LG
+                    _LG.record_use(code, ls.get("lu_date"),
+                                   time.strftime("%Y-%m-%d"), "ADVICE_CAP")
+                except Exception:
+                    pass
     except Exception:  # noqa: BLE001
         pass
     return res
@@ -899,7 +887,10 @@ def exit_high_plan(snaps, price=None, qty=0, prev_close=None, mkt_snaps=None,
     # 2026-12-21 涨停强趋势：冲高只减 1/3 留底仓（回踩 MA5/MA10 接回），不清仓
     _ls = limit_strong_snaps(snaps, px, code)
     if _ls.get("hit") and lots > 0:
-        cap_lots = lots // 3 if lots >= 3 else 0
+        _capr = float(_ls.get("cap_sell_pct") or (1.0 / 3.0))
+        cap_lots = int(lots * _capr) if lots >= 2 else 0
+        if lots == 1:
+            cap_lots = 1 if _capr >= 0.5 else 0
         qtys = [cap_lots * 100, 0, 0] if cap_lots > 0 else [0, 0, 0]
     tiers = []
     for i, (p, pr) in enumerate(zip(anchors, tier_pcts)):
@@ -921,9 +912,11 @@ def exit_high_plan(snaps, price=None, qty=0, prev_close=None, mkt_snaps=None,
             parts.append("%d%%@%.*f" % (t["pct"], nd, t["price"]))
     note = "现价已超预估日高，按现价上移挂" if above else ""
     if _ls.get("hit"):
+        _capr = float(_ls.get("cap_sell_pct") or (1.0 / 3.0))
         note = (note + "｜" if note else "") + (
-            "涨停强趋势：高抛只减1/3留底仓，回踩MA5 %.2f/MA10 %.2f接回"
-            % (_ls.get("ma5") or 0, _ls.get("ma10") or 0))
+            "涨停强趋势(%s)：高抛只减%.0f%%留%.0f%%，回踩MA5 %.2f/MA10 %.2f接回"
+            % (_ls.get("level") or "首次豁免", _capr * 100, (1 - _capr) * 100,
+               _ls.get("ma5") or 0, _ls.get("ma10") or 0))
     mkt_txt = ""
     if mkt_high > 0:
         mkt_txt = "｜%s预估日高%.*f（%s%+.2f%%）" % (

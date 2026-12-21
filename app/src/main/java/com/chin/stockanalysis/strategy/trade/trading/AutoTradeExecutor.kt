@@ -1084,17 +1084,25 @@ object AutoTradeExecutor {
             // 2026-12-21 涨停强趋势豁免：不触发灾难止损/移动止盈清仓，破 MA10/涨停日低点才走
             var limitStrongHit = false
             var limitStrongBreak = false
+            var limitStrongHalf = false
             var limitStrongMa10 = 0.0
             var limitStrongLuLow = 0.0
+            var limitStrongLevel = ""
+            var limitStrongLuDate = ""
             if (mode == "tt") {
                 val ab = runCatching {
                     dao.getByCode(PositionSync.full(pos.stockCode), 30).sortedBy { it.date }
                 }.getOrDefault(emptyList())
-                val lsi = com.chin.stockanalysis.strategy.trade.LimitStrong.check(ab, q.price, pos.stockCode)
+                val lsi = com.chin.stockanalysis.strategy.trade.LimitStrong.checkWithGate(
+                    ctx, ab, q.price, pos.stockCode)
                 if (lsi.hit) {
                     limitStrongHit = true
                     limitStrongMa10 = lsi.ma10
                     limitStrongLuLow = lsi.luLow
+                    limitStrongLevel = lsi.level
+                    limitStrongLuDate = lsi.luDate
+                    // 第2次豁免递减：原本触发止损/移动止盈的，只豁免一半（减半）
+                    limitStrongHalf = lsi.useCount >= 1 && (stopHit || pnl <= stopThr)
                     stopHit = false
                     limitStrongBreak = (lsi.ma10 > 0 && q.price < lsi.ma10 * 0.99) ||
                         (lsi.luLow > 0 && q.price < lsi.luLow * 0.99)
@@ -1158,6 +1166,7 @@ object AutoTradeExecutor {
             } else {
                 qty = when {
                     limitStrongHit && limitStrongBreak -> pos.quantity   // 破MA10/涨停低点移动止盈
+                    limitStrongHit && limitStrongHalf -> ((pos.quantity / 2) / 100) * 100  // 第2次递减：减半
                     limitStrongHit -> 0                                   // 涨停强趋势豁免：持有
                     disc != null -> pos.quantity                     // 纪律退出 → 清仓
                     stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
@@ -1169,13 +1178,22 @@ object AutoTradeExecutor {
                 reason = when {
                     limitStrongHit && limitStrongBreak ->
                         "涨停强趋势·破MA10 %.2f/涨停低 %.2f 移动止盈".format(limitStrongMa10, limitStrongLuLow)
-                    limitStrongHit -> "涨停强趋势豁免·持有(守MA10 %.2f)".format(limitStrongMa10)
+                    limitStrongHit && limitStrongHalf ->
+                        "涨停强趋势·${limitStrongLevel} 减半(守MA10 %.2f)".format(limitStrongMa10)
+                    limitStrongHit -> "涨停强趋势·${limitStrongLevel} 豁免持有(守MA10 %.2f)".format(limitStrongMa10)
                     disc != null -> disc
                     stopHit && isLongHold -> "auto_risk 盈亏%.2f%% 触发中长线减半(待修复加回)".format(pnl)
                     stopHit -> "auto_risk 盈亏%.2f%% 触发止损".format(pnl)
                     ttTrailHit -> "移动止盈减半 峰值%.2f 回撤%.1f%%≥%.1f%% 现盈亏%.2f%%".format(
                         ttPeak, ttDd, ttTrailPct, pnl)
                     else -> "auto_risk 盈亏%.2f%% 止盈减半".format(pnl)
+                }
+            }
+            // 2026-12-21 防卖飞豁免计数（同一天幂等）：命中且未破位才记一次
+            if (limitStrongHit && !limitStrongBreak) {
+                runCatching {
+                    com.chin.stockanalysis.strategy.trade.LimitStrong.recordUse(
+                        ctx, pos.stockCode, limitStrongLuDate, if (qty > 0) "HALF" else "HOLD")
                 }
             }
             // 2026-11-29 §139：autoRiskExit 绕过 capSellQty，长线/吃息单独加留一手闸。

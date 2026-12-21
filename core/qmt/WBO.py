@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== 版本号（唯一来源；改版本只改这一行） =====
-WBO_VERSION = 'v20261221b'
+WBO_VERSION = 'v20261221c'
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
 #           日志横幅 [WBO_BUILD] 直接打印本常量；日志里没有该行 = QMT 跑的还是旧代码。
@@ -773,14 +773,17 @@ def _probe_cancel_capability():
     cached = getattr(_CANCEL_CAP, 'fn', None)
     if cached is not None:
         return cached
-    fn = globals().get('cancel')
+    # 2026-12-21：QMT 公式函数表里是 CANCEL(orderId, accountID, accountType)，
+    # 之前只找小写 cancel 且第 3 参传 ContextInfo → C++ 签名不匹配（日志实证
+    # "did not match C++"）。优先取内置 CANCEL/cancel，第 3 参传 'STOCK'。
+    fn = globals().get('CANCEL') or globals().get('cancel')
     if fn is None:
         try:
             from xtquant import xttrader as _XT
             _t = _XT.XtQuantTrader('127.0.0.1', 58610, STRATEGY_NAME)
             _t.start()
             if _t.connect() == 0:
-                fn = lambda oid, acct, ctx: _t.cancel_order_stock(  # noqa: E731
+                fn = lambda oid, acct, ctx=None: _t.cancel_order_stock(  # noqa: E731
                     _XT.StockAccount(acct, 'STOCK'), oid)
         except Exception as e:
             _log('CANCEL_PROBE_FAIL', err=str(e)[:100])
@@ -791,10 +794,21 @@ def _probe_cancel_capability():
 
 def _resolve_cancel_fn():
     """取可用的撤单函数（无则 None）。"""
-    fn = globals().get('cancel')
+    fn = globals().get('CANCEL') or globals().get('cancel')
     if fn is not None:
         return fn
     return _probe_cancel_capability()
+
+
+def _call_cancel_fn(fn, order_id, ctx):
+    """按 QMT 公式 CANCEL(orderId, accountID, accountType) 调用；兼容旧三参签名。"""
+    try:
+        return fn(order_id, ACCOUNT_ID, 'STOCK')
+    except TypeError:
+        try:
+            return fn(order_id, ACCOUNT_ID, ctx)
+        except TypeError:
+            return fn(order_id, ACCOUNT_ID)
 
 
 def _refresh_order_id_map(ContextInfo):
@@ -883,11 +897,12 @@ def process_cancels(ContextInfo):
             changed = True
             continue
         try:
-            ret = _cancel_fn(order_id, ACCOUNT_ID, ContextInfo)
+            ret = _call_cancel_fn(_cancel_fn, order_id, ContextInfo)
             _log('CANCEL_RESULT', remark=remark, order_id=order_id, ret=ret)
             if ret != 0:
                 _log('CANCEL_FAIL', remark=remark, ret=ret)
                 c['retry'] = int(c.get('retry') or 0) + 1
+                changed = True   # 2026-12-21：重试计数必须落盘，否则每轮从0重试
                 continue   # WBO
             _append_fill({'status': 'CANCELLED', 'remark': remark,
                           'order_id': order_id, 'ret': ret})
@@ -1079,6 +1094,89 @@ def _export_deals(ContextInfo):
         _log('DEALS_EXPORT', n=len(rows), path=p, bytes=_fsize(p))
     except Exception as e:
         _log('DEALS_SKIP', err=str(e)[:80])
+
+
+def _order_status_text(status):
+    """QMT 委托状态码 → 中文（2026-12-21 挂单监控用）。"""
+    try:
+        st = int(status)
+    except Exception:
+        return str(status)
+    return {
+        48: '未报', 49: '待报', 50: '已报', 51: '已报待撤', 52: '部成待撤',
+        53: '部撤', 54: '已撤', 55: '部成', 56: '已成', 57: '废单',
+        255: '未知',
+    }.get(st, '状态%s' % st)
+
+
+def _append_order_event(rec):
+    """追加委托状态事件到 order_events.jsonl（挂单监控审计用）。"""
+    try:
+        p = os.path.join(_bridge_dir(), 'order_events.jsonl')
+        with open(p, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    except Exception:
+        pass
+
+
+def _export_orders(ContextInfo):
+    """导出当前委托列表 + 状态到 orders_export.json（2026-12-21 挂单实时监控用）。
+
+    只读查询 get_trade_detail_data(ACCOUNT_ID,'stock','order') + 写桥接文件，
+    不下单、不撤单、不改任何闸门。字段：order_id/remark/code/side/qty/traded/
+    price/status/status_text/time/can_cancel。
+    """
+    now = time.time()
+    try:
+        if getattr(ContextInfo, '_last_orders_exp', 0) and now - ContextInfo._last_orders_exp < 2:
+            return
+        ContextInfo._last_orders_exp = now
+        _fn = globals().get('get_trade_detail_data')
+        if _fn is None:
+            return
+        data = _fn(ACCOUNT_ID, 'stock', 'order')
+        rows = []
+        for d in (data or []):
+            try:
+                oid = (getattr(d, 'm_strOrderSysID', '') or '') or (getattr(d, 'm_strOrderID', '') or '')
+                remark = str(getattr(d, 'm_strRemark', '') or '')
+                code = getattr(d, 'm_strInstrumentID', '') or ''
+                mkt = getattr(d, 'm_strExchangeID', '') or ''
+                raw = getattr(d, 'm_nOffsetFlag', 0)
+                try:
+                    raw = int(raw)
+                except Exception:
+                    raw = -1
+                side = 'buy' if raw in (0, 48) else ('sell' if raw in (1, 49) else str(raw))
+                qty = int(getattr(d, 'm_nVolumeTotalOriginal', 0) or getattr(d, 'm_nVolume', 0) or 0)
+                traded = int(getattr(d, 'm_nVolumeTraded', 0) or 0)
+                price = float(getattr(d, 'm_dLimitPrice', 0) or 0)
+                status = getattr(d, 'm_nOrderStatus', None)
+                try:
+                    status = int(status)
+                except Exception:
+                    pass
+                t = getattr(d, 'm_strInsertTime', '') or getattr(d, 'm_strOrderTime', '') or ''
+                can_cancel = getattr(d, 'm_nCanCancel', None)
+                rows.append({
+                    'order_id': str(oid), 'remark': remark,
+                    'code': (mkt.lower() if mkt else '') + code,
+                    'side': side, 'qty': qty, 'traded': traded,
+                    'price': round(price, 3), 'status': status,
+                    'status_text': _order_status_text(status),
+                    'time': str(t), 'can_cancel': can_cancel,
+                })
+            except Exception:
+                continue
+        p = os.path.join(_bridge_dir(), 'orders_export.json')
+        tmp = p + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'ts': now, 'time': time.strftime('%Y-%m-%d %H:%M:%S'),
+                       'orders': rows}, f, ensure_ascii=False)
+        os.replace(tmp, p)
+        _log('ORDERS_EXPORT', n=len(rows), path=p, bytes=_fsize(p))
+    except Exception as e:
+        _log('ORDERS_SKIP', err=str(e)[:80])
 
 
 def _export_extended(ContextInfo):
@@ -1560,6 +1658,7 @@ def resonance_poll(ContextInfo):
     _export_contract_meta(ContextInfo)  # 2026-12-06：合约/状态/股东/板块元数据（10 分钟节流）
     _export_positions(ContextInfo)
     _export_deals(ContextInfo)         # 2026-12-13：真实成交明细（持仓归因/巡诊用）
+    _export_orders(ContextInfo)        # 2026-12-21：当前委托+状态（挂单实时监控/自动撤单用）
     _export_tick(ContextInfo)          # 2026-12-13：全池逐票实时快照（PC 实时价优先读它）
     path = os.path.join(ContextInfo.bridge_dir, 'orders.json')
     try:
@@ -1798,6 +1897,19 @@ def order_callback(ContextInfo, orderInfo):
         if remark and oid:
             ORDER_ID_MAP[remark] = oid
         _log('ORDER_STATUS', remark=remark, oid=oid, status=status)
+        try:
+            _append_order_event({
+                'ts': time.time(), 'time': time.strftime('%Y-%m-%d %H:%M:%S'),
+                'remark': remark, 'order_id': str(oid), 'status': status,
+                'status_text': _order_status_text(status),
+                'code': (getattr(orderInfo, 'm_strExchangeID', '') or '').lower() +
+                        (getattr(orderInfo, 'm_strInstrumentID', '') or ''),
+                'qty': int(getattr(orderInfo, 'm_nVolumeTotalOriginal', 0) or 0),
+                'traded': int(getattr(orderInfo, 'm_nVolumeTraded', 0) or 0),
+                'price': float(getattr(orderInfo, 'm_dLimitPrice', 0) or 0),
+            })
+        except Exception:
+            pass
         if status == 57:
             _append_fill({'status': 'INVALID',
                           'code': getattr(orderInfo, 'm_strInstrumentID', ''),

@@ -516,6 +516,21 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
             print("[%s] XML DAG 执行失败: %s" % (label, e), file=sys.stderr)
             result[label] = []
 
+    # 2026-12-21 规则4/8.1：涨停强趋势候选池并入短线订单（与 quad_refresh/publish 同源）
+    # 开关 LIMIT_TREND_GATE=on(默认)/report/off，门槛 LIMIT_TREND_MIN_SCORE(默认 75)
+    try:
+        from first_limit import limit_trend_pool as _LTP
+        _ltp_rows = _LTP.scan(short_cache, asof=asof)
+        _short_items, _ltp_added = _LTP.merge_items(result.get("短线") or [], _ltp_rows, asof=asof)
+        if _ltp_added:
+            result["短线"] = _short_items
+            _names = ["%s(%s)" % (r.get("name"), r.get("code"))
+                      for r in _ltp_rows if r.get("code") in set(_ltp_added)]
+            notes_all.append("[涨停强趋势] 并入短线 %d 只: %s" % (len(_ltp_added), "、".join(_names)))
+            print("[涨停强趋势] 并入短线 %d 只: %s" % (len(_ltp_added), "、".join(_names)))
+    except Exception as _e:  # noqa: BLE001
+        print("[涨停强趋势] 并入跳过（不影响原 DAG 订单）: %s" % _e, file=sys.stderr)
+
     # ── 9:25 竞价直达订单（2026-11-05）────────────────────────────────
     # 数据：core.auction_feed（统一 wrapper：券商 L2 / 东财 / 腾讯 L1 / 离线）→
     #       smalltools/_auction_leader 打分 → data/auction_leaders/YYYY-MM-DD.jsonl 台账。

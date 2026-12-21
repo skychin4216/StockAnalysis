@@ -99,7 +99,10 @@ object PositionAdvice {
         mktBars: List<DailySnapshotEntity> = emptyList(),
         mktGapPct: Double = 0.0,
         mktName: String = "大盘",
-        hasGap: Boolean = false
+        hasGap: Boolean = false,
+        code: String = "",
+        marketOk: Boolean = true,
+        useCount: Int = 0
     ): ExitHighPlan {
         val bars = barsIn.sortedBy { it.date }
         val cl = bars.map { it.close }.filter { it > 0 }
@@ -191,7 +194,7 @@ object PositionAdvice {
             prices.add(sp)
         }
         val lots = qty / 100
-        val ls = LimitStrong.check(bars, price, "")
+        val ls = LimitStrong.check(bars, price, code, useCount, marketOk)
         var qtys = when {
             lots >= 3 -> {
                 val a = (lots * tierPcts[0]).toInt() * 100
@@ -203,7 +206,7 @@ object PositionAdvice {
             else -> listOf(0, 0, 0)
         }
         if (ls.hit && lots > 0) {
-            val capLots = if (lots >= 3) lots / 3 else 0
+            val capLots = (lots * ls.capSellPct).toInt()
             qtys = if (capLots > 0) listOf(capLots * 100, 0, 0) else listOf(0, 0, 0)
         }
         val tiers = prices.indices.map { i ->
@@ -217,8 +220,8 @@ object PositionAdvice {
             else "%d%%@%s".format(t.pct, String.format(java.util.Locale.US, fmt, t.price))
         }
         val note = (if (above) "现价已超预估日高，按现价上移挂｜" else "") +
-            (if (ls.hit) "涨停强趋势：高抛只减1/3留底仓，回踩MA5 %.2f/MA10 %.2f接回｜"
-                .format(ls.ma5, ls.ma10) else "")
+            (if (ls.hit) "涨停强趋势(%s)：高抛只减%.0f%%留%.0f%%，回踩MA5 %.2f/MA10 %.2f接回｜"
+                .format(ls.level, ls.capSellPct * 100, (1 - ls.capSellPct) * 100, ls.ma5, ls.ma10) else "")
         val mktAdj = if (mktHigh > 0) mktHigh * (1.0 + shift / 100.0) else 0.0
         val mktTxt = if (mktHigh > 0) "｜%s预估日高%s（%s%+.2f%%）".format(
             mktName, String.format(java.util.Locale.US, fmt, mktAdj), gapMode, gap) else ""
@@ -485,7 +488,40 @@ object PositionAdvice {
         label: String = "中线",
         code: String = "",
         mode: String = "tt",
-        cost: Double = 0.0
+        cost: Double = 0.0,
+        marketOk: Boolean = true,
+        useCount: Int = 0
+    ): Adv {
+        val r = _adviceImpl(bars, price, label, code, mode, cost, marketOk, useCount)
+        if (!r.ok || r.mode != "tt") return r
+        return try {
+            val px = if (price > 0) price else bars.map { it.close }.filter { it > 0 }.lastOrNull() ?: 0.0
+            val ls = LimitStrong.check(bars, px, code, useCount, marketOk)
+            if (ls.hit && r.sellPct > ls.capSellPct + 0.001) {
+                val cap = ls.capSellPct
+                val lvl = ls.level.ifEmpty { "首次豁免" }
+                val ln = "⚖ 仓位建议：涨停强趋势·${lvl} 高抛只减%.0f%%/留%.0f%% ← 原建议封顶；回踩MA5 %.2f/MA10 %.2f接回"
+                    .format(cap * 100, (1 - cap) * 100, ls.ma5, ls.ma10)
+                r.copy(
+                    sellPct = cap,
+                    line = ln,
+                    reasons = r.reasons + "涨停强趋势豁免(${lvl},${ls.marketNote})：卖%.0f%%封顶".format(cap * 100)
+                )
+            } else r
+        } catch (e: Exception) {
+            r
+        }
+    }
+
+    private fun _adviceImpl(
+        bars: List<DailySnapshotEntity>,
+        price: Double = 0.0,
+        label: String = "中线",
+        code: String = "",
+        mode: String = "tt",
+        cost: Double = 0.0,
+        marketOk: Boolean = true,
+        useCount: Int = 0
     ): Adv {
         // DAO getByCode 返回 date DESC，必须按升序使用（同 boardState3 / UnwindWorkbenchFragment）
         val bars = bars.sortedBy { it.date }
@@ -496,7 +532,7 @@ object PositionAdvice {
                 listOf("K线不足"), "未知", idxName, label, 0.0, 0.5, "未知", mode, null)
         }
         val px = if (price > 0) price else cl.last()
-        val exitHigh = exitHighPlan(bars, price = 0.0, qty = 0)
+        val exitHigh = exitHighPlan(bars, price = 0.0, qty = 0, code = code, marketOk = marketOk, useCount = useCount)
         val ma5 = cl.takeLast(5).average()
         val ma20 = cl.takeLast(20).average()
         val ma20p = cl.dropLast(5).takeLast(20).average()

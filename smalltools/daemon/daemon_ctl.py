@@ -111,6 +111,9 @@ DAEMONS = [
     # 不放宽任何安全闸。always=True = 休市日也续（否则周末预检阻塞）。
     {"name": "qmt_heartbeat", "script": "daemon/qmt_heartbeat_daemon.py", "args": [],
      "always": True, "desc": "QMT授权心跳常驻续期（15s<TTL30s，fail-closed）"},
+    # 2026-12-21 用户重点：QMT 挂单实时监控（买入遇暴跌撤单/卖出转弱改价/收盘前撤单/成交后反T回补）
+    {"name": "qmt_order_monitor", "script": "qmt/qmt_order_monitor.py", "args": ["--daemon"],
+     "desc": "QMT挂单实时监控/自动撤单/反T(5s；仅交易时段动作)"},
     {"name": "responder", "script": "daemon/msg_responder.py", "args": ["--daemon"],
      "desc": "APK消息常驻应答（秒级ACK+AI分析）"},
     # 2026-12-14 根治「休市收盘退出后，下一交易日 08:00 没人拉起」：

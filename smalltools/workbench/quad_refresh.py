@@ -125,8 +125,11 @@ def main():
         from first_limit import limit_trend_pool as _LTP
         _ltp_rows = _LTP.scan(a_cache, asof=asof)
         _LTP.save(_ltp_rows, asof=asof)
-        print("涨停强趋势候选池 %d 只（回踩买点 %d）→ data/limit_trend_pool.json"
-              % (len(_ltp_rows), sum(1 for r in _ltp_rows if r.get("pullback_ok"))), flush=True)
+        print("涨停强趋势候选池 %d 只（买点 %d：回踩缩量%d/放量V反%d/放量回踩%d）→ data/limit_trend_pool.json"
+              % (len(_ltp_rows), sum(1 for r in _ltp_rows if r.get("buy_signal")),
+                 sum(1 for r in _ltp_rows if r.get("pullback_ok")),
+                 sum(1 for r in _ltp_rows if r.get("vol_v_rebound")),
+                 sum(1 for r in _ltp_rows if r.get("vol_pullback_ok"))), flush=True)
     except Exception as _e:  # noqa: BLE001
         print("涨停强趋势候选池跳过：%s" % str(_e)[:120], flush=True)
     state = market_state(idx_snaps, asof, all_dates, date_to_idx)
@@ -197,6 +200,16 @@ def main():
         else:
             print("  ○ %s %.1fs → 0 只（闸门全拦或无候选）" % (name, dt), flush=True)
 
+    # 2026-12-21 规则8.1：涨停强趋势候选池达标行并入四周期短线展示（与生产推送同门槛）
+    try:
+        _sh_items = out.get("types", {}).get("短线") or []
+        _sh_items, _ltp_added = _LTP.merge_items(_sh_items, _ltp_rows, asof=asof)
+        if _ltp_added:
+            out["types"]["短线"] = _sh_items
+            print("涨停强趋势并入短线 %d 只: %s" % (
+                len(_ltp_added), "、".join(_ltp_added)), flush=True)
+    except Exception as _e:  # noqa: BLE001
+        print("涨停强趋势并入跳过：%s" % str(_e)[:120], flush=True)
     total = time.time() - t_all
     out["elapsed_s"] = round(total, 1)
     print("全部完成 %.1fs" % total, flush=True)
