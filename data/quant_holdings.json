@@ -1,32 +1,9 @@
 {
   "schema": 1,
   "account": "quant_auto",
-  "updated_at": "2026-12-18 14:33:37",
+  "updated_at": "2026-12-21 11:21:42",
   "virtual_capital": 50000.0,
   "positions": [
-    {
-      "accountId": "quant_auto",
-      "stockCode": "sh603668",
-      "stockName": "天马科技",
-      "quantity": 1900,
-      "avgBuyPrice": 5.09,
-      "buyDate": "2026-12-18",
-      "periodType": "短线",
-      "source": "auto_trader",
-      "t_phase": "sold",
-      "t_sell_price": 5.09
-    },
-    {
-      "accountId": "quant_auto",
-      "stockCode": "sh600985",
-      "stockName": "淮北矿业",
-      "quantity": 600,
-      "avgBuyPrice": 14.41,
-      "buyDate": "2026-12-18",
-      "periodType": "长线",
-      "source": "auto_trader",
-      "t_phase": "hold"
-    },
     {
       "accountId": "quant_auto",
       "stockCode": "sz000721",
@@ -35,6 +12,28 @@
       "avgBuyPrice": 10.43,
       "buyDate": "2026-12-18",
       "periodType": "短线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    },
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sz002475",
+      "stockName": "立讯精密",
+      "quantity": 200,
+      "avgBuyPrice": 49.0,
+      "buyDate": "2026-12-21",
+      "periodType": "中线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    },
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sz002475",
+      "stockName": "立讯精密",
+      "quantity": 200,
+      "avgBuyPrice": 49.0,
+      "buyDate": "2026-12-21",
+      "periodType": "中线",
       "source": "auto_trader",
       "t_phase": "hold"
     }

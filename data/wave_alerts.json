@@ -1,19 +1,19 @@
 {
-  "updated": "2026-12-18 15:20",
-  "kc_dev": 0.93,
+  "updated": "2026-12-21 20:14",
+  "kc_dev": -0.5,
   "alerts": [],
   "watch": [
     {
-      "code": "sh600066",
-      "name": "宇通客车",
+      "code": "sh600895",
+      "name": "张江高科",
       "grade": "C",
       "label": "○ 普通",
-      "disc": 0.13,
+      "disc": -1.6,
       "win": 55.0,
       "avg": 4.1,
       "action": "小仓观察",
-      "reason": "折价0.1%，上证指数0.3%（非最有利区间）",
-      "price": 31.504,
+      "reason": "折价-1.6%，上证指数0.3%（非最有利区间）",
+      "price": 26.986,
       "wave_dir": "FLAT",
       "wave_action": "HOLD",
       "wave_why": "",
@@ -26,7 +26,7 @@
       "theme_buyable": false,
       "leader_tag": "",
       "leader_role": "",
-      "leader_score": 15.0,
+      "leader_score": 22.8,
       "leader_reason": ""
     }
   ]

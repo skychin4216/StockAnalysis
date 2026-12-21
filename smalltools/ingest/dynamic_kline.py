@@ -144,29 +144,119 @@ def fetch_names(codes):
 
 
 def fetch_light(code, end):
-    """轻量拉 K 线：单源单次、3s 超时、不重试。返回 snaps 或 None。
+    """轻量拉 K 线：单源单次、3s 超时、不重试。返回 snaps 或 None。"""
+    endpoints = (
+        (_PROXY_K, {"param": "%s,day,,,640,qfq" % code}),
+        # 2026-12-21：proxy 域名偶发 501/超时 → 回落主站 fqkline（此前实测可用）
+        ("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
+         {"param": "%s,day,,,640,qfq" % code}),
+    )
+    for url, params in endpoints:
+        try:
+            r = requests.get(url, params=params, timeout=4, headers=HDR, proxies=PROX)
+            if r.status_code != 200:
+                continue
+            node = (r.json().get("data") or {}).get(code) or {}
+            rows = node.get("qfqday") or node.get("day") or []
+            if not rows:
+                continue
+            snaps = []
+            for p in rows:
+                snaps.append({"date": p[0], "open": float(p[1]), "close": float(p[2]),
+                              "high": float(p[3]), "low": float(p[4]), "volume": float(p[5])})
+            if snaps:
+                return snaps
+        except Exception:
+            continue
+    return None
 
-    640 根 ≈ 2.5 年，足够 DAG 的 minSnapshots=100 与各类均线；要全历史请用
-    `expand_kstore.py --universe full` 离线建库，运行时不背这个成本。
-    """
+
+def hot_holdings_codes():
+    """2026-12-21 用户规则3：持仓 / 观察池 / 热门池 / 自选 永远纳入日线宇宙。"""
+    out = []
+
+    def add(c):
+        try:
+            sc = str(c or "").strip().lower()
+            if "." in sc:
+                a, b = sc.split(".", 1)
+                if a.isdigit() and len(a) == 6 and b in ("sh", "sz", "bj"):
+                    sc = b + a
+            if not sc[:2] in ("sh", "sz", "bj"):
+                sc = secid_of(sc[-6:]) if len(sc) >= 6 else ""
+            if A_RE.match(sc) and sc not in out:
+                out.append(sc)
+        except Exception:
+            pass
+
+    for p in (os.path.join(_ROOT, "data", "holdings.json"),
+              os.path.join(_ROOT, "data", "picks", "watchlist.json")):
+        try:
+            with open(p, encoding="utf-8") as f:
+                doc = json.load(f)
+            rows = doc if isinstance(doc, list) else (doc.get("stocks") or list(doc.values()))
+            for r in rows:
+                if isinstance(r, dict):
+                    add(r.get("secid") or r.get("code") or r.get("stock_code"))
+                elif isinstance(r, str):
+                    add(r)
+        except Exception:
+            pass
     try:
-        r = requests.get(
-            _PROXY_K,
-            params={"param": "%s,day,20080101,%s,640,qfq" % (code, end)},
-            timeout=3, headers=HDR, proxies=PROX)
-        if r.status_code != 200:
-            return None
-        node = (r.json().get("data") or {}).get(code) or {}
-        rows = node.get("qfqday") or node.get("day") or []
-        if not rows:
-            return None
-        snaps = []
-        for p in rows:
-            snaps.append({"date": p[0], "open": float(p[1]), "close": float(p[2]),
-                          "high": float(p[3]), "low": float(p[4]), "volume": float(p[5])})
-        return snaps
+        hp = os.path.join(_ROOT, "data", "picks", "hot_stock_pool.json")
+        with open(hp, encoding="utf-8") as f:
+            doc = json.load(f) or {}
+        for c in (doc.get("stocks") or {}):
+            add(c)
     except Exception:
-        return None
+        pass
+    try:
+        for c in dynamic_codes():
+            add(c)
+    except Exception:
+        pass
+    return out
+
+
+def ensure_codes(codes, end=None, budget_sec=12.0):
+    """确保指定代码在主库之外也有日线：缺的拉腾讯并写入短线独立库（幂等）。"""
+    stat = {"want": len(codes or []), "fetched": 0, "failed": 0, "have": 0}
+    short = load_short_store()
+    from kline import kline_store as _KS
+    try:
+        main = _KS.load_store_for([c for c in (codes or []) if A_RE.match(str(c))], bars=1)
+    except Exception:
+        main = {}
+    missing = []
+    for c in codes or []:
+        if not A_RE.match(str(c)):
+            continue
+        if c in main or len((short.get(c) or {}).get("snaps") or []) >= 20:
+            stat["have"] += 1
+            continue
+        missing.append(c)
+    if not missing:
+        return stat
+    names = fetch_names(missing[:40])
+    end = end or time.strftime("%Y%m%d")
+    t0 = time.monotonic()
+    dirty = False
+    for c in missing:
+        if time.monotonic() - t0 > budget_sec:
+            break
+        nm = names.get(c, c)
+        if any(x in nm for x in JUNK):
+            continue
+        sn = fetch_light(c, end)
+        if not sn:
+            stat["failed"] += 1
+            continue
+        short[c] = {"name": nm, "industry": "", "snaps": sn, "src": "dynamic"}
+        stat["fetched"] += 1
+        dirty = True
+    if dirty:
+        save_short_store(short)
+    return stat
 
 
 def prepare(main_cache, wanted=None, period="short", end=None,

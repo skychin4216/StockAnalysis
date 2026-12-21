@@ -1080,7 +1080,26 @@ object AutoTradeExecutor {
                     period.contains("中长") || period.contains("长线")
             val isDividend = period.contains("Div") || period.contains("息")
             val stopThr = if (mode == "swing") minOf(p.stopLossPct, -8.0) else p.stopLossPct
-            val stopHit = mode != "un" && pnl <= stopThr
+            var stopHit = mode != "un" && pnl <= stopThr
+            // 2026-12-21 涨停强趋势豁免：不触发灾难止损/移动止盈清仓，破 MA10/涨停日低点才走
+            var limitStrongHit = false
+            var limitStrongBreak = false
+            var limitStrongMa10 = 0.0
+            var limitStrongLuLow = 0.0
+            if (mode == "tt") {
+                val ab = runCatching {
+                    dao.getByCode(PositionSync.full(pos.stockCode), 30).sortedBy { it.date }
+                }.getOrDefault(emptyList())
+                val lsi = com.chin.stockanalysis.strategy.trade.LimitStrong.check(ab, q.price, pos.stockCode)
+                if (lsi.hit) {
+                    limitStrongHit = true
+                    limitStrongMa10 = lsi.ma10
+                    limitStrongLuLow = lsi.luLow
+                    stopHit = false
+                    limitStrongBreak = (lsi.ma10 > 0 && q.price < lsi.ma10 * 0.99) ||
+                        (lsi.luLow > 0 && q.price < lsi.luLow * 0.99)
+                }
+            }
             // 2026-12-19 公开规则回测：固定 +3% 止盈卖飞（PF 0.38），改「移动止盈」（吊灯式）：
             // 峰值浮盈曾 ≥ takeProfitPct（默认+3%）后，自峰值回落 ≥ max(2%, 0.8×ATR14%) 才减半，让利润奔跑。
             var ttTrailHit = false
@@ -1106,6 +1125,7 @@ object AutoTradeExecutor {
                 val peakGain = if (pos.avgBuyPrice > 0) (ttPeak / pos.avgBuyPrice - 1.0) * 100.0 else 0.0
                 ttDd = if (ttPeak > 0) (ttPeak - q.price) / ttPeak * 100.0 else 0.0
                 ttTrailHit = peakGain >= p.takeProfitPct && ttDd >= ttTrailPct
+                if (limitStrongHit) ttTrailHit = false
             }
             var qty = 0
             var reason = ""
@@ -1137,6 +1157,8 @@ object AutoTradeExecutor {
                 }
             } else {
                 qty = when {
+                    limitStrongHit && limitStrongBreak -> pos.quantity   // 破MA10/涨停低点移动止盈
+                    limitStrongHit -> 0                                   // 涨停强趋势豁免：持有
                     disc != null -> pos.quantity                     // 纪律退出 → 清仓
                     stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
                     stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
@@ -1145,6 +1167,9 @@ object AutoTradeExecutor {
                     else -> 0
                 }
                 reason = when {
+                    limitStrongHit && limitStrongBreak ->
+                        "涨停强趋势·破MA10 %.2f/涨停低 %.2f 移动止盈".format(limitStrongMa10, limitStrongLuLow)
+                    limitStrongHit -> "涨停强趋势豁免·持有(守MA10 %.2f)".format(limitStrongMa10)
                     disc != null -> disc
                     stopHit && isLongHold -> "auto_risk 盈亏%.2f%% 触发中长线减半(待修复加回)".format(pnl)
                     stopHit -> "auto_risk 盈亏%.2f%% 触发止损".format(pnl)

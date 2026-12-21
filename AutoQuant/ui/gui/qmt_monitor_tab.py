@@ -823,7 +823,7 @@ class QmtMonitorTab(QWidget):
              "已成交", "委托金额", "状态", "标记", "备注",
              "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比"])
         self.fill_tbl = self._mk_table(
-            ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "执行主体"])
+            ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "触发方式", "执行主体"])
         self.receipt_tbl = self._mk_table(
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
         self.patrol_tbl = self._mk_table(
@@ -1478,14 +1478,18 @@ class QmtMonitorTab(QWidget):
         receipts = [f for f in frows if not str(f.get('status') or '').startswith('DEAL')]
 
         def _deal_color(j, v, r):
-            return '#ff5252' if j == 3 and v == 'buy' else (
-                '#26a69a' if j == 3 and v == 'sell' else None)
+            if j == 3:
+                return '#ff5252' if v == 'buy' else (
+                    '#26a69a' if v == 'sell' else None)
+            if j == 6:
+                return '#4FC3F7' if v == '策略触发' else '#ffb74d'
+            return None
 
         self._fill_table(
             self.fill_tbl,
             [[f['time'], f['code'] or '—', resolve_name(f.get('code'), fallback=f.get('name'), strict=False), f['side'],
               ('%.3f' % f['price']) if f['price'] else '—',
-              f['qty'] or '', f.get('source') or '—']
+              f['qty'] or '', f.get('origin') or '—', f.get('subject') or f.get('source') or '—']
              for f in reversed(deals)],
             _deal_color)
 
