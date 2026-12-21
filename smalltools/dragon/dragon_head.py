@@ -573,6 +573,33 @@ def _sector_of(P: Panel, smap: dict, i: int) -> str:
     return secs[0] if secs else ""
 
 
+def _pre_score_at(P: Panel, i: int, t: int) -> tuple:
+    """预封板龙头打分（limit_streak3_pattern，2026-12-21）：返回 (score, reasons)。"""
+    try:
+        from leader import limit_streak3_pattern as _LSP
+        snaps = []
+        lo_k = max(0, t - 69)
+        for k in range(lo_k, t + 1):
+            c = float(P.C[i, k])
+            if not np.isfinite(c) or c <= 0:
+                continue
+            o = float(P.O[i, k]); h = float(P.H[i, k]); l = float(P.L[i, k]); v = float(P.V[i, k])
+            snaps.append({
+                "date": P.dates[k],
+                "open": o if np.isfinite(o) else c,
+                "high": h if np.isfinite(h) else c,
+                "low": l if np.isfinite(l) else c,
+                "close": c,
+                "volume": v if np.isfinite(v) else 0.0,
+            })
+        if len(snaps) < 30:
+            return 0.0, []
+        sc, why, _ = _LSP.score_now(snaps, code=P.codes[i], name="")
+        return sc, why
+    except Exception:
+        return 0.0, []
+
+
 def score_at(P: Panel, S: dict, idx: dict, smap: dict, mcap: dict, i: int, t: int,
              confirm: bool = True) -> dict | None:
     """给 (票 i, 交易日 t) 打分。confirm=False 时不看 T+1（实盘可知口径）。"""
@@ -674,8 +701,13 @@ def score_at(P: Panel, S: dict, idx: dict, smap: dict, mcap: dict, i: int, t: in
     if in_report_season:
         flags.append("业绩披露期(只做超短)")
 
+    # 2026-12-21：预封板龙头特征（首次涨停前5~10日：ret5/ret10/ma_bull/big_yang5/lu_prev60等）
+    pre_score, pre_why = _pre_score_at(P, i, t)
+    pre_bonus = 1 if pre_score >= 85 else 0
+    if pre_score >= 75:
+        flags.append("预封板特征强(%.0f)" % pre_score)
     total = tech + emo + bsc
-    adj = total + adjust
+    adj = total + adjust + pre_bonus
     true_dragon = bool(
         adj >= 7 and emo >= 3 and not veto and amp >= 2.0
         and (np.isfinite(v5) and v5 > 0 and v >= 1.2 * v5)
@@ -687,6 +719,7 @@ def score_at(P: Panel, S: dict, idx: dict, smap: dict, mcap: dict, i: int, t: in
         "chg": round(chg, 2), "streak": streak, "amp": round(amp, 2),
         "tech": tech, "emo": emo, "sector_pts": bsc, "adjust": adjust,
         "total": total, "adj": adj, "veto": veto,
+        "pre_score": pre_score, "pre_why": pre_why, "pre_bonus": pre_bonus,
         "true_dragon": true_dragon, "rank_in_sector": rank_in_sec,
         "mcap_yi": mc, "c20": round(c20, 1),
         "notes": " / ".join(tnote + enote + bnote + flags),
@@ -780,6 +813,7 @@ def short_plan(P: Panel, S: dict, smap: dict, mcap: dict, idx: dict, t: int,
         #   真龙头：T+5 +1.28%/胜49.3%  ← 强于跟风(+1.06%)
         #   连板2板：T+5 -0.31%/胜41.6%、3板+ 期内最低 -11.1%  ← 追高扣分
         prio = float(sc["adj"])
+        prio += float(sc.get("pre_score") or 0.0) / 50.0   # 0~2 分：预封板特征强优先
         if np.isfinite(glue) and glue <= 4.0:
             prio += 2.0
         if sc["true_dragon"]:
@@ -793,7 +827,8 @@ def short_plan(P: Panel, S: dict, smap: dict, mcap: dict, idx: dict, t: int,
             "轻仓打板(只看主升期)" if sc["streak"] >= 1 else "低吸")
         out.append({
             **{k: sc[k] for k in ("code", "sector", "chg", "streak", "amp", "total",
-                                  "adj", "true_dragon", "kind", "notes", "mcap_yi")},
+                                  "adj", "true_dragon", "kind", "notes", "mcap_yi",
+                                  "pre_score", "pre_bonus")},
             "glue": None if not np.isfinite(glue) else round(glue, 2),
             "prio": round(prio, 2),
             "plan": plan,
@@ -861,6 +896,19 @@ def pick(date: str = None, top_sec: int = 3, top_leader: int = 5,
     main_names = [m["sector"] for m in mains if m["main"]] or [m["sector"] for m in mains]
     by_sec = {k: v for k, v in by_sec.items() if k in main_names}
 
+    # 2026-12-21：预封板观察池（尚未涨停/涨幅温和，但预封板特征强 → 可能成为下一只多板龙头）
+    pre_watch = []
+    for i in range(len(P.codes)):
+        chg_i = P.CHG[i, t]
+        if not np.isfinite(chg_i) or chg_i < -3.0 or chg_i > 9.0:
+            continue
+        ps, pwhy = _pre_score_at(P, i, t)
+        if ps >= 80:
+            pre_watch.append({"code": P.codes[i], "chg": round(float(chg_i), 2),
+                              "pre_score": ps, "pre_why": pwhy})
+    pre_watch.sort(key=lambda x: -x["pre_score"])
+    pre_watch = pre_watch[:10]
+
     short = short_plan(P, S, smap, mcap, idx, t, max_n=8)
     names = load_names() if with_quote else {}
     for x in leaders:
@@ -875,6 +923,7 @@ def pick(date: str = None, top_sec: int = 3, top_leader: int = 5,
         "main_sectors": mains,
         "leaders_by_sector": by_sec,
         "short_picks": short,
+        "prelimit_watch": pre_watch,
         "universe": len(P.codes),
         "sector_coverage": sum(1 for c in P.codes if smap.get(c)),
     }
@@ -916,6 +965,13 @@ def render(res: dict) -> str:
                  % (k + 1, x["name"] or x["code"], x["code"][-6:], x["prio"], x["streak"],
                     "-" if x["glue"] is None else "%.1f%%" % x["glue"],
                     x["low_buy"], x["stop"], x["plan"]))
+    pw = res.get("prelimit_watch") or []
+    if pw:
+        L.append("⑤ 预封板观察池（首次涨停前5~10日特征强，尚未涨停/涨幅温和）：")
+        for k, x in enumerate(pw[:10]):
+            L.append("   %d. %s %s ｜ 预封板分 %d ｜ 今日%+.2f%% ｜ %s"
+                     % (k + 1, x["code"], "", x["pre_score"], x["chg"],
+                        "/".join((x.get("pre_why") or [])[:4])))
     L.append("（回测 2019-2026 / 69829 事件：情绪主升 T+5 +5.87% 胜58.6% ｜ 粘合≤4% +2.03% 胜51.3% ｜ "
              "真龙头 +1.28% ｜ 打分≥8 追高 +0.28% 胜45% ｜ 连板2板 -0.31%）")
     L.append("（宇宙 %d 只，其中有板块归属 %d 只）" % (res["universe"], res["sector_coverage"]))

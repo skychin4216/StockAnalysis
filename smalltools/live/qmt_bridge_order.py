@@ -445,6 +445,36 @@ def submit_cancel_by_order_id(order_ids, reason="人工撤单"):
     return res
 
 
+def submit_cancel_export_order(order_id, reason="监控撤单"):
+    """按 QMT 委托号（orders_export.json 的 order_id）直接撤单。
+
+    用于 orders_export 中 remark 为空的委托（手动单/QMT界面单/部分自动单），
+    QMT 侧 process_cancels 会优先用 cancel.order_id 直接调用 CANCEL。
+    """
+    oid = str(order_id or "").strip()
+    if not oid:
+        return {"ok": False, "submitted": 0, "reasons": ["order_id 为空"], "pending": 0}
+    doc = _load(CANCEL_PATH, {})
+    if not isinstance(doc, dict):
+        doc = {}
+    rows = list(doc.get("cancels") or [])
+    for x in rows:
+        if not x.get("consumed") and str(x.get("order_id") or "") == oid:
+            return {"ok": True, "submitted": 0, "reasons": ["该委托已在撤单队列（未消费）"],
+                    "pending": len([r for r in rows if not r.get("consumed")])}
+    rows.append({"remark": "", "order_id": oid, "consumed": False, "retry": 0,
+                 "reason": reason, "ts": time.strftime("%Y-%m-%d %H:%M:%S")})
+    doc["cancels"] = rows[-MAX_CANCEL_ROWS:]
+    doc["ts"] = time.time()
+    try:
+        _atomic_write(CANCEL_PATH, doc)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "submitted": 0,
+                "reasons": ["撤单文件写入失败：%s" % str(e)[:120]], "pending": 0}
+    return {"ok": True, "submitted": 1, "reasons": [],
+            "pending": len([r for r in rows if not r.get("consumed")])}
+
+
 def cancel_status():
     """查撤单请求的处理状态（consumed=True 表示 QMT 已撤或已超时）。"""
     doc = _load(CANCEL_PATH, {})

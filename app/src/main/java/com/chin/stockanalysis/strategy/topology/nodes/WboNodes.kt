@@ -28,10 +28,11 @@ class WboLoadNode(
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
         val codes = withContext(Dispatchers.IO) {
             try {
-                StockDatabase.getInstance(context.androidContext)
+                val room = StockDatabase.getInstance(context.androidContext)
                     .dailySnapshotDao().getAllCodes()
-                    .map { com.chin.stockanalysis.util.StockSearchResolver.fullCodeOf(it) }
-                    .distinct()
+                // 2026-12-21：宇宙向 PC 股池收敛（wbo_pool.json ∩ Room 日线），不再全量扫 Room
+                com.chin.stockanalysis.strategy.techsignal.WboUniverse
+                    .load(context.androidContext, room)
             } catch (e: Exception) {
                 context.log("wbo", "载入代码失败: ${e.message}")
                 emptyList<String>()

@@ -113,15 +113,21 @@ def _load_turnover(codes=None, start=None):
         if start:
             q += " AND date >= ?"
             args.append(str(start))
-        if codes is not None:
+        out = {}
+        if codes is None:
+            for secid, date, tv in con.execute(q, args):
+                out.setdefault(secid, {})[str(date)] = float(tv)
+        else:
             codes = list(codes)
             if not codes:
+                con.close()
                 return {}
-            q += " AND secid IN (%s)" % ",".join("?" for _ in codes)
-            args.extend(codes)
-        out = {}
-        for secid, date, tv in con.execute(q, args):
-            out.setdefault(secid, {})[str(date)] = float(tv)
+            # 分块查询，避免 SQLite 变量个数上限（>999 票时会失败）
+            for k in range(0, len(codes), 500):
+                part = codes[k:k + 500]
+                qq = q + " AND secid IN (%s)" % ",".join("?" for _ in part)
+                for secid, date, tv in con.execute(qq, args + part):
+                    out.setdefault(secid, {})[str(date)] = float(tv)
         con.close()
         return out
     except Exception:
@@ -302,7 +308,7 @@ def eval_code(code, name, snaps, asof=None, i=None, ctx=None):
         if min(lo[k + 1:i + 1]) < lo[k] * 0.99:
             continue
         if cl[i] >= cl[k] and (cl[i] >= ma5 or cl[i] >= (op[k] + cl[k]) / 2.0):
-            if vol[k + 1] >= vol[k] * 0.6 if k + 1 < n else True:
+            if k + 1 >= n or vol[k + 1] >= vol[k] * 0.6:
                 vol_v_rebound = True
                 break
     vol_pullback_ok = bool(

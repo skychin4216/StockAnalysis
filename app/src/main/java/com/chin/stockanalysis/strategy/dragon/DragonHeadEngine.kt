@@ -44,6 +44,7 @@ object DragonHeadEngine {
         val veto: Boolean,
         val trueDragon: Boolean,
         val notes: String,
+        val preScore: Int = 0,
     ) {
         val kind: String
             get() = when {
@@ -176,6 +177,11 @@ object DragonHeadEngine {
             if (s.marketCap >= 1200 && c20 < ctx.medianC20) {
                 score -= 1; lagging = true; sb.append("老龙头滞涨 ")
             }
+            // 2026-12-21：预封板龙头特征（镜像 PC limit_streak3_pattern，首次涨停前5~10日）
+            val pre = runCatching { PrelimitScore.score(bars, DragonHeadEngine.fullCode(s.code)) }
+                .getOrElse { PrelimitScore.Result(0, emptyList()) }
+            if (pre.score >= 85) score += 1
+            if (pre.score >= 75) sb.append("预封板${pre.score} ")
             val trueDragon = score >= 7 && emo >= 3 && !veto && amp >= 2.0 &&
                 s.turnoverRate >= 2.0 && !lagging
             Row(
@@ -183,11 +189,13 @@ object DragonHeadEngine {
                 limitDays = s.limitDays, amp = amp, tech = tech, emo = emo, sec = sec,
                 score = score, isBoard = s.isBoard || s.limitDays > 0, glue = glue, c20 = c20, mcapYi = s.marketCap,
                 veto = veto, trueDragon = trueDragon, notes = sb.toString().trim(),
+                preScore = pre.score,
             )
         }
         return rows.sortedWith(
             compareByDescending<Row> { it.trueDragon }
                 .thenByDescending { it.score }
+                .thenByDescending { it.preScore }
                 .thenByDescending { it.limitDays }
                 .thenByDescending { it.chg }
         )

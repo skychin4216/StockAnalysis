@@ -1,0 +1,123 @@
+{
+ "generated_at": "2026-12-21 22:22:50",
+ "window": {
+  "start": "2024-01-01",
+  "end": "2026-12-18"
+ },
+ "params": {
+  "entry_pct": 1.0,
+  "tgt_pct": 1.5,
+  "cost_pct": 0.15
+ },
+ "groups": {
+  "etf": {
+   "base_all": {
+    "n": 1956,
+    "win": 63.0,
+    "mean": 0.2118,
+    "avg_win": 1.124,
+    "avg_loss": -1.34,
+    "pf": 1.427
+   },
+   "base_sell_first": {
+    "n": 1057,
+    "win": 61.2,
+    "mean": 0.0798,
+    "avg_win": 1.091,
+    "avg_loss": -1.516,
+    "pf": 1.136
+   },
+   "base_buy_first": {
+    "n": 899,
+    "win": 65.1,
+    "mean": 0.3669,
+    "avg_win": 1.159,
+    "avg_loss": -1.109,
+    "pf": 1.947
+   },
+   "etf_kdj_sell_first": {
+    "n": 687,
+    "win": 62.0,
+    "mean": 0.171,
+    "avg_win": 1.1,
+    "avg_loss": -1.345,
+    "pf": 1.335
+   },
+   "etf_kdj_buy_first": {
+    "n": 690,
+    "win": 65.7,
+    "mean": 0.3568,
+    "avg_win": 1.152,
+    "avg_loss": -1.162,
+    "pf": 1.894
+   },
+   "stock_kdj_buy_bonus": null,
+   "macd_trim": {
+    "n": 234,
+    "win": 51.7,
+    "mean": 0.5856,
+    "avg_win": 3.923,
+    "avg_loss": -2.988,
+    "pf": 1.406
+   },
+   "macd_position": {
+    "n_codes": 0,
+    "strat_median_cum": 0.0,
+    "hold_median_cum": 0.0,
+    "strat_median_mdd": 0.0,
+    "hold_median_mdd": 0.0
+   }
+  },
+  "stock": {
+   "base_all": {
+    "n": 669972,
+    "win": 77.6,
+    "mean": 0.5052,
+    "avg_win": 1.282,
+    "avg_loss": -2.191,
+    "pf": 2.031
+   },
+   "base_sell_first": {
+    "n": 342237,
+    "win": 77.2,
+    "mean": 0.4385,
+    "avg_win": 1.273,
+    "avg_loss": -2.388,
+    "pf": 1.806
+   },
+   "base_buy_first": {
+    "n": 327735,
+    "win": 78.1,
+    "mean": 0.5747,
+    "avg_win": 1.291,
+    "avg_loss": -1.977,
+    "pf": 2.326
+   },
+   "etf_kdj_sell_first": null,
+   "etf_kdj_buy_first": null,
+   "stock_kdj_buy_bonus": {
+    "n": 90161,
+    "win": 78.3,
+    "mean": 0.5708,
+    "avg_win": 1.296,
+    "avg_loss": -2.043,
+    "pf": 2.287
+   },
+   "macd_trim": {
+    "n": 46869,
+    "win": 48.7,
+    "mean": 0.7657,
+    "avg_win": 7.217,
+    "avg_loss": -5.363,
+    "pf": 1.278
+   },
+   "macd_position": {
+    "n_codes": 3,
+    "strat_median_cum": 237.42,
+    "hold_median_cum": 37.34,
+    "strat_median_mdd": -38.84,
+    "hold_median_mdd": -74.83
+   }
+  }
+ }
+}

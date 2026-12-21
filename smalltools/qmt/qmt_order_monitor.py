@@ -86,6 +86,8 @@ DEFAULTS = {
     "reverse_t_pullback_pct": 1.5,
     "reverse_t_chase_pct": 2.5,
     "reverse_t_timeout_min": 90,
+    # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
+    "reverse_t_cutoff_time": "14:40",
     "max_cancel_retry_sec": 25,
     "export_stale_sec": 300,
 }
@@ -323,6 +325,12 @@ def load_pending_orders(fills_doc, cfg):
     return rows
 
 
+def _is_reverse_t_order(order):
+    """是否带反T标记的订单（remark/tag/reason/id 含 REVT / 反T / |T|）。"""
+    txt = " ".join(str((order or {}).get(k) or "") for k in ("remark", "tag", "reason", "id", "source"))
+    return ("REVT" in txt) or ("反T" in txt) or ("|T|" in txt) or ("_T|" in txt)
+
+
 # ── 决策（纯函数，便于测试）──────────────────────────────────────────────
 def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
     """返回决策 dict：{action: 'hold'|'cancel'|'replace'|'alert', reason, new_price?, ...}。"""
@@ -341,7 +349,13 @@ def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
     first = float(st_row.get("first_seen") or now_ts)
     mins = (now_ts - first) / 60.0
     near_close = str(now_hms) >= str(cfg.get("close_cancel_time") or "14:50")
+    rt_cutoff = str(cfg.get("reverse_t_cutoff_time") or "14:40")
+    is_revt = _is_reverse_t_order(order)
     mode = str(cfg.get("mode") or "auto_cancel").lower()
+
+    if is_revt and str(now_hms) >= rt_cutoff:
+        return {"action": "cancel",
+                "reason": "反T截止(%s)未成交撤单·尾盘不做T" % rt_cutoff}
 
     if side == "buy":
         below_ma10 = ma10 > 0 and cur < ma10 * 0.99
@@ -391,11 +405,12 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
         return {"action": "hold", "reason": "无实时价"}
     created = float(entry.get("created_ts") or now_ts)
     mins = (now_ts - created) / 60.0
-    near_close = str(now_hms) >= str(cfg.get("close_cancel_time") or "14:50")
+    rt_cutoff = str(cfg.get("reverse_t_cutoff_time") or "14:40")
+    near_cutoff = str(now_hms) >= rt_cutoff
     chg = (cur / sell_px - 1.0) * 100.0
-    if near_close or mins >= float(cfg.get("reverse_t_timeout_min") or 90):
-        return {"action": "expire", "reason": "反T回补超时/临近收盘(卖价%.2f 现价%.2f %+.1f%%)"
-                                              % (sell_px, cur, chg)}
+    if near_cutoff or mins >= float(cfg.get("reverse_t_timeout_min") or 90):
+        return {"action": "expire", "reason": "反T截止/超时(卖价%.2f 现价%.2f %+.1f%% 截止%s)"
+                                              % (sell_px, cur, chg, rt_cutoff)}
     if chg >= float(cfg.get("reverse_t_chase_pct") or 2.5):
         if cfg.get("allow_chase_rebuy", True):
             return {"action": "rebuy_chase",
@@ -420,13 +435,16 @@ def _do_cancel(order, st_row, reason, cfg, now_ts):
     remark = str(order.get("remark") or "")
     if not remark and order.get("id"):
         remark = _remark_for(order.get("id")) or ""
-    if not remark:
-        return {"ok": False, "why": "无 remark 无法撤单"}
     try:
         from live import qmt_bridge_order as QBO
-        res = QBO.submit_cancels([remark], reason=reason)
+        if remark:
+            res = QBO.submit_cancels([remark], reason=reason)
+        elif order.get("order_id"):
+            res = QBO.submit_cancel_export_order(order.get("order_id"), reason=reason)
+        else:
+            return {"ok": False, "why": "无 remark/order_id 无法撤单"}
         st_row["last_cancel_ts"] = now_ts
-        st_row["cancel_remark"] = remark
+        st_row["cancel_remark"] = remark or str(order.get("order_id") or "")
         st_row["cancel_reason"] = reason
         return res
     except Exception as e:  # noqa: BLE001
@@ -469,7 +487,7 @@ def _do_place(code, side, qty, price, reason, cfg, tag="ORDMON"):
         return {"ok": False, "why": str(e)[:120]}
 
 
-def _detect_sell_fills(fills_doc, deals_doc, state, now_ts):
+def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40"):
     """把新出现的卖成交登记为反T候选（按 remark/order_id+价格+数量 去重）。"""
     seen = set(state.get("seen_fills") or [])
     today = time.strftime("%Y-%m-%d")
@@ -492,6 +510,8 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts):
                 fts = 0.0
         if fts <= 0 or abs(now_ts - fts) > 900:
             continue
+        if len(ts) >= 16 and ts[11:16] >= str(cutoff):
+            continue   # 14:40 后成交的卖单不登记反T（尾盘不做T）
         remark = str(f.get("remark") or "")
         side = str(f.get("side") or "").lower()
         if side != "sell" and not remark.startswith(("S|", "SS|", "STEXIT|")):
@@ -522,6 +542,8 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts):
             now_dt = datetime.datetime.fromtimestamp(now_ts)
             nsec = now_dt.hour * 3600 + now_dt.minute * 60 + now_dt.second
             if abs(nsec - dsec) > 900:
+                continue
+            if "%02d:%02d" % (dsec // 3600, (dsec % 3600) // 60) >= str(cutoff):
                 continue
         except Exception:
             continue
@@ -569,7 +591,7 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
         code = _norm_code(o.get("code"))
         if not code:
             continue
-        key = str(o.get("id") or o.get("remark") or o.get("order_id") or
+        key = str(o.get("remark") or o.get("id") or o.get("order_id") or
                   "%s|%s|%s|%s" % (code, o.get("side"), o.get("price"), o.get("qty")))
         st_row = ostate.setdefault(key, {})
         st_row.setdefault("first_seen", now_ts)
@@ -623,7 +645,8 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
 
     # 新卖成交 → 登记反T（report 模式只读不写状态）
     if cfg.get("allow_place", True) and str(cfg.get("mode") or "").lower() != "report":
-        for nf in _detect_sell_fills(fills_doc, deals_doc, state, now_ts):
+        for nf in _detect_sell_fills(fills_doc, deals_doc, state, now_ts,
+                                     cutoff=str(cfg.get("reverse_t_cutoff_time") or "14:40")):
             rk = nf["key"]
             if rk in rt:
                 continue
@@ -675,6 +698,12 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
             if not dry_log:
                 log_event(rec)
         elif dec["action"] == "expire":
+            if ent.get("buyback_order_id"):
+                try:
+                    _do_cancel({"id": ent.get("buyback_order_id"), "code": code},
+                               {"first_seen": now_ts}, "反T截止/超时·撤回补单", cfg, now_ts)
+                except Exception:
+                    pass
             ent["status"] = "expired"
             ent["last_action"] = dec["reason"]
             rec = {"event": "expire", "code": code, "reason": dec["reason"]}

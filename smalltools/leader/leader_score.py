@@ -196,6 +196,14 @@ def evaluate(snaps, peers=None, index_snaps=None, code="", name="", health=0.5):
     ls -= 30.0 * _clip01((0.5 - m) / 0.5)
     ls -= 15.0 * _clip01(0.5 - fe)
     ls = round(max(0.0, min(100.0, ls)), 1)
+    # 2026-12-21：近10个月「3次以上封板、回调一次次日再封板」首次涨停前5~10日特征打分
+    # （limit_streak3_pattern：ret5/ret10/ma_bull/big_yang5/lu_prev60 等，权重落盘
+    #  data/leader/limit_streak3_weights.json；PC/APK 同口径）
+    try:
+        from leader import limit_streak3_pattern as _LSP
+        _s3, _s3_why, _s3_feat = _LSP.score_now(snaps, code=code, name=name)
+    except Exception:
+        _s3, _s3_why, _s3_feat = 0.0, [], None
 
     c = _closes(snaps)
     r5 = (c[-1] / c[-6] - 1.0) * 100.0 if len(c) >= 6 and c[-6] > 0 else 0.0
@@ -220,7 +228,15 @@ def evaluate(snaps, peers=None, index_snaps=None, code="", name="", health=0.5):
     else:
         tag, role = "", ""
 
+    # 预封板特征强：给原有龙头标签补一个“预封板”加分/标签（不改变原有强标签优先级）
+    if _s3 >= 75 and not tag:
+        tag, role = "预封板龙", "prelimit"
+    elif _s3 >= 75 and tag in (_TAG_REBOUND, _TAG_HOT):
+        tag, role = "预封板龙", "prelimit"
+
     reasons = []
+    if _s3 >= 70:
+        reasons.append("预封板%.0f" % _s3)
     if t >= 0.65:
         reasons.append("趋势强")
     if lk >= 0.6:
@@ -233,6 +249,7 @@ def evaluate(snaps, peers=None, index_snaps=None, code="", name="", health=0.5):
         reasons.append("异动余量低")
     return {
         "code": code, "name": name, "ls": ls,
+        "S3": _s3, "prelimit_why": _s3_why,
         "tag": tag, "role": role,
         "T": round(t, 3), "LK": round(lk, 3), "FE": round(fe, 3),
         "L": round(lead, 3), "H": round(h, 3), "M": round(m, 3),
