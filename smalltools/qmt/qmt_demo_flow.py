@@ -50,9 +50,17 @@ def main():
     a=ap.parse_args()
     # 2026-11-22 P0：真闸开启时严禁演示（避免误写真单）
     st=LTS.status()
-    if st.get('TRADE_LIVE') or st.get('LIVE_RESONANCE') or st.get('resonance'):
-        print('[FAIL-CLOSED] 真闸已开(TRADE_LIVE/LIVE_RESONANCE)，拒绝运行演示。')
+    _per = st.get('periods') or {}
+    if st.get('TRADE_LIVE') or any(_per.values()):
+        print('[FAIL-CLOSED] 真闸已开(TRADE_LIVE/四周期开关)，拒绝运行演示。')
         return
+    try:
+        _cfg = QMT.load()
+        if not bool(_cfg.get('sim_account', False)):
+            print('[FAIL-CLOSED] 当前为实盘账号(sim_account=false)，禁止运行演示。')
+            return
+    except Exception:
+        pass
     fp=LTS.FLAGS_PATH
     try:
         bak=open(fp,encoding='utf-8').read()
@@ -71,7 +79,7 @@ def main():
             print('  无候选，退出'); return
         c=cands[0]
         print('  选中: %s %s score=%.1f 挂单价=%.2f'%(c['code'],c.get('name',''),c['score'],c['price']))
-        print('[2/5] 确认桥接模拟账号（sim_account 默认 True，不碰 TRADE_LIVE）...')
+        print('[2/5] 确认桥接模拟账号（仅 sim_account=true 演示；实盘账号已 refuse）...')
         tok=QMT.live_token()
         print('  token issued:',bool(tok),'TRADE_LIVE:',LTS.status().get('TRADE_LIVE'))
         print('[3/5] 挂单（生产 write_orders）...')

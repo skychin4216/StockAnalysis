@@ -1482,6 +1482,9 @@ class MainWindow(QMainWindow):
             from ui.gui.qmt_monitor_tab import QmtMonitorTab as _QmtMonitorTab
             self.qmt_monitor_tab = LazyTab(lambda: _QmtMonitorTab(), "QMT监控")
             right_panel.addTab(self.qmt_monitor_tab, "QMT监控")
+            from ui.gui.qmt_status_tab import QmtStatusTab as _QmtStatusTab
+            self.qmt_status_tab = LazyTab(lambda: _QmtStatusTab(), "QMT系统状态")
+            right_panel.addTab(self.qmt_status_tab, "QMT系统状态")
         except Exception as _e:
             print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
 

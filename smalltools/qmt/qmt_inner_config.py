@@ -41,7 +41,7 @@ DEFAULTS = {
     "check_interval_sec": 10,   # QMT 内置策略轮询 orders.json 间隔
     "max_order_amount": 30000,  # 单轮最大金额（与半仓 25000 呼应）
     "allow_main_board_only": True,  # 主板限制
-    "sim_account": True,           # 当前登录的是否模拟账号（账号属性标注，非交易放行闸）
+    "sim_account": False,          # 当前登录的是否模拟账号；2026-12-22 用户确认 910900002205 为实盘账户 → 默认 False(fail-safe)
     "note": "只存非敏感信息；密码不落盘，由 QMT 客户端登录态提供",
 }
 
@@ -135,24 +135,30 @@ def _hmac_key():
     return hashlib.sha256(b"NO_SECRET_PASS_CONFIGURED").digest()
 
 
-def live_token():
+def live_token(period=None):
     """PC 侧签发的令牌（2026-11-19 加固）：
     HMAC-SHA256 签名 + 时间戳，QMT 端验签（无法自造）；30秒过期；闸关闭即时心跳撤回。
 
-    2026-12-01：移除 QMT_SIM_BRIDGE 本地模拟开关。通道不标模拟、不是放行闸；
-    sim 标记来自账号属性 cfg.sim_account（当前登录是否模拟账号）。
-    放行：闸开(should_live) 或 当前为模拟账号，且桥接启用 + 账号已填。"""
+    2026-12-22 用户确认账号 910900002205 为**实盘账户**：
+      - 不再有 sim_account 旁路（哪怕配置误标 sim_account=true 也不再凭它放行）；
+      - token 只在 TRADE_LIVE 总闸开启 且 桥接启用/账号已填 时签发；
+      - period 指定时额外要求该周期开关（LIVE_SHORT/MID/LONG/FUND）为开；
+      - 非周期订单（止损/解套/反T/共振等）只需要总闸（具体个股由 mode/手动开关控制）。
+    """
     import hashlib
     import hmac as _hmac
     try:
-        from live import live_trade_switch as lts 
-        ok, _ = lts.should_live("resonance")
+        from live import live_trade_switch as lts
+        if period is not None:
+            ok, _ = lts.should_live_period(period)
+        else:
+            ok, _ = lts.should_live_non_period()
     except Exception:  # noqa: BLE001
         ok = False
     cfg = load()
-    sim_account = bool(cfg.get("sim_account", True))
+    sim_account = bool(cfg.get("sim_account", False))
     # 闸关闭 → 立刻写撤单心跳（QMT 轮询检查），并返回空 token
-    if not ((ok or sim_account) and cfg.get("enabled") and cfg.get("account_id")):
+    if not (ok and cfg.get("enabled") and cfg.get("account_id")):
         try:
             _atomic_write(HEARTBEAT_PATH, {"live": False, "ts": time.time()})
         except Exception:  # noqa: BLE001
@@ -206,9 +212,14 @@ def verify_token(token, expected_account=None, expected_strategy=None):
 
 
 def write_orders(orders, meta=None, live=False):
-    """PC 侧写指令文件。
-    ★ 2026-11-18 安全修复：只有 live=True **且总闸+子闸开+桥接启用**才写真单指令；
-      live=False（模拟）一律清空 orders.json，QMT 策略拿不到任何可报单数据。
+    """PC 侧写指令文件（2026-12-22 实盘账户 + 四周期开关强制闸）。
+
+    只有 live=True 且 TRADE_LIVE 总闸开 + 桥接启用 + 账号已填 才写真单指令；
+    逐单校验：
+      · 带 period 的订单（四周期新开仓买单）→ 必须该周期开关=1；
+      · 非周期订单（止损/解套/反T/共振等）→ 默认打开，仅受总闸约束；
+      · 实盘账号(sim_account=false) 只接受显式 sim=False 的单，模拟标记单一律丢弃；
+    任一不满足 → 该单被剔除；全被剔除时 orders=[] 且 token 不签发。
     code 转成 QMT 的 XXXXXX.SH/SZ。"""
     # 2026-11-19：统一走 instrument.to_xt 单一事实源。
     # 旧简单规则（首位6/9→SH）会把可转债 110xxx/113xxx（应 SH）误判成 SZ、
@@ -232,20 +243,40 @@ def write_orders(orders, meta=None, live=False):
             return c.split(".")[0] + "." + c.split(".")[-1].upper()
         xt = _to_xt(c)          # 600000.SH 形态
         return xt if xt else c
-    token = live_token() if live else ""
-    _meta = dict(meta or {}, live=bool(live and token), token=token)
-    # 2026-12-01：sim 标记来自账号属性 cfg.sim_account，不再读本地 QMT_SIM_BRIDGE 开关
-    try:
-        _sim_account = bool(load().get("sim_account", True))
-    except Exception:  # noqa: BLE001
-        _sim_account = True
-    if live and token:
-        if _sim_account:
-            _meta["sim"] = True
-    # 2026-12-21：真实账号(sim_account=false) 只下发显式实盘单(sim=False)，
-    # 选股/持仓里仍为模拟(sim=True)的单不送进 QMT 实盘账号（防止模拟单变真单）。
-    if not _sim_account and orders:
-        orders = [o for o in orders if o.get("sim") is False]
+    meta = dict(meta or {})
+    _sim_account = bool(load().get("sim_account", False))
+
+    def _order_allowed(o):
+        if _sim_account and False:
+            pass
+        # 实盘账号：只接受显式 sim=False 的单
+        if not _sim_account and o.get("sim") is not False:
+            return False, "实盘账号只接受 sim=False 的单"
+        try:
+            from live import live_trade_switch as lts
+            p = o.get("period") or meta.get("period")
+            if o.get("side", "buy") == "buy" and p is not None:
+                ok, why = lts.should_live_period(p)
+            else:
+                ok, why = lts.should_live_non_period()
+            return ok, why
+        except Exception as e:  # noqa: BLE001
+            return False, "闸门检查失败: %s" % str(e)[:80]
+
+    filtered, dropped = [], []
+    for o in (orders or []):
+        ok, why = _order_allowed(o)
+        if ok:
+            filtered.append(o)
+        else:
+            dropped.append({"id": o.get("id"), "code": o.get("code"),
+                           "period": o.get("period") or meta.get("period"), "why": why})
+    orders = filtered
+    token = live_token() if (live and orders) else ""
+    _meta = dict(meta, live=bool(live and token), token=token,
+                 sim=bool(_sim_account))
+    if dropped:
+        _meta["dropped"] = dropped[:20]
     # 2026-11-23 P1-5：每笔订单带 ts（QMT侧据此拒绝跨日旧单，防重启重放）
     _now = time.strftime("%Y-%m-%d %H:%M:%S")
     payload = {

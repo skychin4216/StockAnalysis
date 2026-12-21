@@ -2208,3 +2208,21 @@ QMT 挂单实时监控状态机：买入挂单遇暴跌/破位/超时/收盘前�
 
 ## qmt/qmt_order_monitor.py 反T 14:40 截止（2026-12-21）
 配置 `reverse_t_cutoff_time` 默认 14:40：14:40 后不登记/继续反T（先卖后买），带 REVT/反T/|T| 标记的未成交卖单与回补单直接撤单；普通止盈止损卖单仍按 14:50。守护 `qmt_order_monitor`。
+
+## live/live_trade_switch.py（2026-12-22 四周期版）
+总闸 TRADE_LIVE + 四周期开关 LIVE_SHORT/LIVE_MID/LIVE_LONG/LIVE_FUND；只拦新开仓买单；非周期策略默认打开仅受总闸约束；删除 LIVE_STOCK/LIVE_RESONANCE/LIVE_DIVIDEND/LIVE_DIP。`should_live_period/should_live_non_period`；CLI `--set`/`--off`；exe 交易与运维顶部与模拟盘任务管理顶部同款复选框。
+
+## qmt/qmt_inner_config.py + live/auto_orders.py（2026-12-22 实盘账号修正）
+`data/qmt_inner_config.json` sim_account=false（910900002205 实盘账户）；live_token 删除 sim_account 旁路；write_orders 逐单校验四周期闸+实盘账号只收 sim=False；auto_orders 按候选周期查闸，未开周期只模拟不写 QMT（执行台账记原因）。
+
+## live/drawdown_guard.py（2026-12-22）
+回撤观察层：`--check` 打印市场状态+QMT持仓观察信号；`exit_mode=report` 只写 data/records/drawdown_guard.jsonl；`apply_open_policy` 对 CRASH 状态中线新开仓半仓+同锚点上限2只（短/长/基金默认不动）。接入 auto_orders + qmt_order_monitor(5分钟观察)。配置 data/drawdown_guard_config.json。
+
+## leader/limit_adjust_pattern.py（2026-12-22 新增）
+首板→调整段(1~8日)→连板/强势四日：P1 连续两日涨停 / P2 4日弱日≤1且涨停≥2；分析洗盘段量能/振幅/回撤/均线特征。产物 data/stats_archive/limit_adjust_pattern.json + data/leader/limit_adjust_weights.json。用法：`python smalltools/leader/limit_adjust_pattern.py`。
+
+## strategy/trade/TTradeDiscipline.kt（2026-12-22 新增，APK）
+做T纪律闸：单票每日2次 / 预期差价<1.5%不触发 / 单日亏损后停手；TTradeEngine 查 Room t_trade_records，AutoTradeExecutor 用 pref 台账（TTradeDiscipline.checkPlan/recordFill），与 PC qmt_order_monitor 同口径。
+
+## ui/gui/qmt_status_tab.py（2026-12-22 新增，exe 独立页）
+QMT系统状态独立页（自动交易组 QMT 页旁边）：顶部状态 chips + 3列卡片网格实时显示全部桥接文件内容（2s刷新）+ 关键日志；不再嵌在 QMT 页分段，不再弹窗。

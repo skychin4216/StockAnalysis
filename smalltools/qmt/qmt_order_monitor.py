@@ -88,6 +88,10 @@ DEFAULTS = {
     "reverse_t_timeout_min": 90,
     # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
     "reverse_t_cutoff_time": "14:40",
+    # 2026-12-22 T仓纪律闸（公开做T铁律落地）：单票每日上限 / 预期差价<1.5%不触发 / 单日亏损后停手
+    "t_max_per_stock_day": 2,
+    "t_min_spread_pct": 1.5,
+    "t_daily_loss_stop": True,
     "max_cancel_retry_sec": 25,
     "export_stale_sec": 300,
 }
@@ -395,6 +399,27 @@ def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
     return {"action": "hold", "reason": "卖出挂单持有等待(日%+.1f%%,%.0f分)" % (day_chg, mins)}
 
 
+def _t_day_state(state, today):
+    """当日 T 纪律状态（跨日自动清零）：counts(每票开仓次数) / loss_stop(当日已亏损停手)。"""
+    td = state.get("t_day") or {}
+    if td.get("date") != today:
+        td = {"date": today, "counts": {}, "loss_stop": False}
+        state["t_day"] = td
+    td.setdefault("counts", {})
+    return td
+
+
+def _t_gate(cfg, td, code):
+    """T 仓新开/加腿纪律闸。返回 (允许: bool, 原因)。"""
+    if cfg.get("t_daily_loss_stop", True) and td.get("loss_stop"):
+        return False, "T纪律：当日已出现做T亏损→停手（不再新开/加仓摊平）"
+    max_n = int(cfg.get("t_max_per_stock_day") or 2)
+    cnt = int((td.get("counts") or {}).get(code) or 0)
+    if cnt >= max_n:
+        return False, "T纪律：单票每日做T已达上限%d次" % max_n
+    return True, ""
+
+
 def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
     """卖出成交后的反T监控决策。"""
     now_ts = now_ts or time.time()
@@ -417,10 +442,12 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
                     "new_price": round(cur * 1.005, 2) if cur >= 1 else round(cur * 1.005, 3),
                     "reason": "反T·价格涨破卖价%+.1f%%→撤低吸单追回防卖飞" % chg}
         return {"action": "alert", "reason": "反T·价格已涨破卖价%+.1f%%，回补困难" % chg}
-    if chg <= -float(cfg.get("reverse_t_pullback_pct") or 1.5):
+    _min_sp = max(float(cfg.get("reverse_t_pullback_pct") or 1.5),
+                  float(cfg.get("t_min_spread_pct") or 1.5))
+    if chg <= -_min_sp:
         return {"action": "buyback",
                 "new_price": round(cur * 1.005, 2) if cur >= 1 else round(cur * 1.005, 3),
-                "reason": "反T·回落到卖价下方%+.1f%%→回补" % chg}
+                "reason": "反T·回落到卖价下方%+.1f%%(≥%.1f%%)→回补" % (chg, _min_sp)}
     return {"action": "hold", "reason": "反T等待(卖价%.2f 现价%.2f %+.1f%%)" % (sell_px, cur, chg)}
 
 
@@ -570,6 +597,7 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
     if not cfg.get("enabled", True) or str(cfg.get("mode") or "").lower() == "off":
         return summary
     state = state if state is not None else load_state()
+    tday = _t_day_state(state, today)
     fills_doc = fills_override if fills_override is not None else _load(FILLS_JSON, {})
     deals_doc = deals_override if deals_override is not None else _load(DEALS_EXPORT, {})
     pending = pending_override if pending_override is not None else load_pending_orders(fills_doc, cfg)
@@ -650,12 +678,22 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
             rk = nf["key"]
             if rk in rt:
                 continue
+            _code = _norm_code(nf["code"])
+            _ok_t, _why_t = _t_gate(cfg, tday, _code)
+            if not _ok_t:
+                _a = {"event": "t_gate_block", "code": _code, "reason": _why_t}
+                summary["alerts"].append({"code": _code, "reason": _why_t})
+                if not dry_log:
+                    log_event(_a)
+                continue
             rt[rk] = {"code": nf["code"], "sell_price": nf["sell_price"],
                       "qty": nf["qty"], "created_ts": now_ts,
                       "created_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now_ts)),
                       "status": "wait", "source": nf.get("source")}
+            tday["counts"][_code] = int(tday["counts"].get(_code) or 0) + 1
             summary["reverse_t"].append({"event": "register", "code": nf["code"],
-                                         "sell_price": nf["sell_price"], "qty": nf["qty"]})
+                                         "sell_price": nf["sell_price"], "qty": nf["qty"],
+                                         "day_count": tday["counts"][_code]})
             if not dry_log:
                 log_event(summary["reverse_t"][-1])
     # 反T决策
@@ -692,6 +730,16 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
             ent["chased"] = True
             ent["status"] = "done" if pres.get("ok") else "chased"
             ent["last_action"] = dec["reason"]
+            # 追回价高于卖价 → 本笔反T已实现亏损 → 当日停手
+            try:
+                if float(dec.get("new_price") or 0) > float(ent.get("sell_price") or 0):
+                    tday["loss_stop"] = True
+                    tday["loss_reason"] = "反T追回亏损 %s" % dec.get("reason", "")[:60]
+                    if not dry_log:
+                        log_event({"event": "t_loss_stop", "code": code,
+                                   "reason": tday["loss_reason"]})
+            except Exception:
+                pass
             rec = {"event": "rebuy_chase", "code": code, "sell_price": ent.get("sell_price"),
                    "new_price": dec.get("new_price"), "reason": dec["reason"], "res": pres}
             summary["reverse_t"].append(rec)
@@ -716,6 +764,15 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
                 summary["alerts"].append({"code": code, "reason": dec["reason"]})
                 if not dry_log:
                     log_event({"event": "alert", "code": code, "reason": dec["reason"]})
+    # 2026-12-22 观察态回撤提示（5 分钟一次，只写日志不下单）
+    if not dry_log and state is not None:
+        try:
+            if now_ts - float(state.get("last_dg_observe") or 0) >= 300:
+                from live import drawdown_guard as _DG
+                _DG.observe_qmt_positions()
+                state["last_dg_observe"] = now_ts
+        except Exception:  # noqa: BLE001
+            pass
     # 状态落盘（测试传 state 时不写盘）
     if state is not None and not dry_log and str(cfg.get("mode") or "").lower() != "report":
         save_state(state)
