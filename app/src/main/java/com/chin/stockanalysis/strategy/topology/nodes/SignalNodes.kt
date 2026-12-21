@@ -284,7 +284,7 @@ class SignalTtComputeNode : PipelineNode<Any?, Any?> {
     override val nodeId = "signal_tt_compute"; override val nodeName = "做T参数计算"; override val nodeType = NodeType.STRATEGY
     override suspend fun execute(context: PipelineContext, input: Any?): Any? {
         val hs = ((context.stageOutputs["signal_holdings"] as? List<SigHolding>) ?: emptyList())
-            .filter { it.mode != "un" }  // 2026-12-20：做T信号跑 tt/swing；解套走 signal_unwind
+            .filter { it.mode == "tt" || it.mode == "swing" }  // 2026-12-21：手动/解套不走做T信号（解套走 signal_unwind）
         val rows = hs.map { h ->
             val snaps = toSnapList(snapsOf(context, h.code, 60))
             if (snaps.isEmpty()) return@map Triple(h, null, "无K线")

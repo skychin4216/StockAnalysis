@@ -304,6 +304,7 @@ object AutoTradeExecutor {
                 val high = pair.second
                 if (low <= 0 || high <= low) continue
                 val mode = HoldMode.modeOf(ctx, pos.stockCode)
+                if (mode == HoldMode.MANUAL) continue
                 val full = PositionSync.full(pos.stockCode)
                 val bars = runCatching {
                     db.dailySnapshotDao().getByCode(full, 120).sortedBy { it.date }
@@ -393,6 +394,10 @@ object AutoTradeExecutor {
             if (it.status != "pending") continue
             if (PositionSync.bare(it.code) in lockedT) {
                 it.note = "🔒 已锁定（核心仓），程序不做T"
+                continue
+            }
+            if (HoldMode.modeOf(ctx, it.code) == HoldMode.MANUAL) {
+                it.status = "skipped"; it.note = "手动·不自动交易"
                 continue
             }
             if (done >= MAX_ORDERS_PER_DAY) break
@@ -1010,6 +1015,7 @@ object AutoTradeExecutor {
             val namesCrash = HashMap<String, String>()
             for (pos in held) {
                 if (PositionSync.bare(pos.stockCode) in locked) continue
+                if (HoldMode.modeOf(ctx, pos.stockCode) == HoldMode.MANUAL) continue
                 val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
                 // 2026-12-19：ETF 熔断清仓也保留一手（100股）
                 val isEtfCrash = com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)
@@ -1051,6 +1057,7 @@ object AutoTradeExecutor {
             }
             val bare = PositionSync.bare(pos.stockCode)
             if (bare in locked) continue                // 🔒 锁定仓：程序不碰
+            if (HoldMode.modeOf(ctx, pos.stockCode) == HoldMode.MANUAL) continue  // 手动·不自动交易
             if (acted[bare]?.startsWith(today) == true) continue  // 今日已动作过（含 :trim 待加回标记，防同日重复减半）
             val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
             val pnl = (q.price / pos.avgBuyPrice - 1) * 100
@@ -1212,6 +1219,7 @@ object AutoTradeExecutor {
         for (pos in held) {
             val bare = PositionSync.bare(pos.stockCode)
             if (bare in locked || acted[bare]?.startsWith(today) == true) continue
+            if (HoldMode.modeOf(ctx, pos.stockCode) == HoldMode.MANUAL) continue
             val bars = runCatching {
                 db.dailySnapshotDao().getByCode(pos.stockCode, 120).sortedBy { it.date }
             }.getOrNull().orEmpty()
@@ -1253,6 +1261,7 @@ object AutoTradeExecutor {
         for (pos in held) {
             val bare = PositionSync.bare(pos.stockCode)
             if (bare in locked || acted[bare]?.startsWith(today) == true) continue
+            if (HoldMode.modeOf(ctx, pos.stockCode) == HoldMode.MANUAL) continue
             val bars = runCatching {
                 db.dailySnapshotDao().getByCode(pos.stockCode, 120).sortedBy { it.date }
             }.getOrNull().orEmpty()
@@ -1313,6 +1322,7 @@ object AutoTradeExecutor {
             if (!repaired) continue
             val held = runCatching { db.realPositionDao().getAllActive() }.getOrNull()
                 ?.firstOrNull { PositionSync.bare(it.stockCode) == bare } ?: continue
+            if (HoldMode.modeOf(ctx, held.stockCode) == HoldMode.MANUAL) continue
             val qty = ((held.quantity / 2) / 100) * 100
             if (qty < 100) continue
             val order = TradeOrder(
@@ -1435,7 +1445,7 @@ object AutoTradeExecutor {
             }
             data class Cand(val code: String, val name: String, val qty: Int,
                             val pnl: Double, val mv: Double)
-            val cand = pos.filter { !it.isCore }.map { p ->
+            val cand = pos.filter { !it.isCore && HoldMode.modeOf(ctx, it.stockCode) != HoldMode.MANUAL }.map { p ->
                 val px = if (p.currentPrice > 0) p.currentPrice else p.avgBuyPrice
                 val pnl = if (p.avgBuyPrice > 0) (px / p.avgBuyPrice - 1) * 100 else 0.0
                 Cand(p.stockCode, p.stockName ?: "", p.quantity, pnl, px * p.quantity)

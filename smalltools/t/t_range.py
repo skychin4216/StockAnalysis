@@ -738,25 +738,25 @@ def holding_tratio(code):
 def mode_of_holding(h):
     """持仓 dict → 操作方式：tt=做T（默认）/ un=解套 / swing=波段。
 
-    单一事实源 data/holdings.json 的 `mode` 字段；缺省 tt（旧 no_cut 已删除，不再兼容）。
+    单一事实源 data/holdings.json 的 `mode` 字段；缺省 manual（手动=不自动交易，最安全）。
     2026-12-20：后台管线（做T/解套/持仓管理/信号）统一用本函数分流。
     """
     m = str((h or {}).get("mode") or "").strip().lower()
-    return m if m in ("tt", "un", "swing") else "tt"
+    return m if m in ("manual", "tt", "un", "swing") else "manual"
 
 
 def holding_mode(code):
     """逐票操作方式（2026-12-19 用户口径）：tt=做T（默认）/ un=解套（滚动T+小加→回本清仓）
     / swing=波段（趋势持有·见顶分批清）。
 
-    单一事实源 data/holdings.json 的 `mode` 字段；缺省 tt。
+    单一事实源 data/holdings.json 的 `mode` 字段；缺省 manual（手动=不自动交易）。
     """
     try:
         import json as _json
         paths = holdings_paths()
         p = paths[0] if paths else None
         if not p or not os.path.isfile(p):
-            return "tt"
+            return "manual"
         with open(p, encoding="utf-8") as f:
             rows = _json.load(f) or []
         for h in rows:
@@ -764,7 +764,7 @@ def holding_mode(code):
                 return mode_of_holding(h)
     except Exception:  # noqa: BLE001
         pass
-    return "tt"
+    return "manual"
 
 
 def holding_cost(code):

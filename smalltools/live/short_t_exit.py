@@ -498,6 +498,41 @@ def run(apply=False, live=False, log=print):
             plan.append({"code": c6, "name": h.get("name"), "action": "HOLD",
                          "why": "缺实时价" if px <= 0 else "成本缺失"})
             continue
+        # 2026-12-21：逐票操作方式（holdings.json mode）分流——
+        # un 解套：不触发短T分档/灾难止损；现价≥成本才清仓（把本收回来）。
+        # swing 波段：不走短T止损/分档（波段见顶减仓另由波段规则处理）。
+        _mode = str(h.get("mode") or "manual").strip().lower() or "manual"
+        _qty_all = int(h.get("qty") or 0)
+        if _mode == "manual":
+            plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                         "qty": _qty_all, "action": "HOLD", "sell_ratio": 0.0,
+                         "sell_qty": 0, "mode": "manual",
+                         "live": bool(h.get("live")),
+                         "why": "手动·不自动交易"})
+            continue
+        if _mode == "un":
+            if px >= cost:
+                _sq = int(_qty_all // 100 * 100)
+                plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                             "qty": _qty_all, "action": "SELL_ALL", "sell_ratio": 1.0,
+                             "sell_qty": _sq, "mode": "un",
+                             "live": bool(h.get("live")),
+                             "why": "解套回本清理 现价%.2f≥成本%.2f" % (px, cost)})
+            else:
+                plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                             "qty": _qty_all, "action": "HOLD", "sell_ratio": 0.0,
+                             "sell_qty": 0, "mode": "un",
+                             "live": bool(h.get("live")),
+                             "why": "解套·未回本（距回本+%.1f%%），不做短T止损"
+                                    % ((cost / px - 1) * 100)})
+            continue
+        if _mode == "swing":
+            plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                         "qty": _qty_all, "action": "HOLD", "sell_ratio": 0.0,
+                         "sell_qty": 0, "mode": "swing",
+                         "live": bool(h.get("live")),
+                         "why": "波段·不走短T止损/分档"})
+            continue
         stage = _stage(h)
         peak = float(h.get("wave_peak") or 0) or px
         new_peak = max(peak, px)

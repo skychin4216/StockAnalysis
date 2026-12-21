@@ -689,6 +689,32 @@ class AutoTradeTab(QWidget):
         head.addWidget(self.refresh_btn)
         root.addLayout(head)
 
+        # ①b 实盘闸门（2026-12-21 用户需求）：总闸 TRADE_LIVE + 5 个策略子闸，统一写 data/live_trade_flags.json
+        gate_box = QGroupBox("实盘闸门（TRADE_LIVE 总闸 + 策略子闸；默认全关，开启前二次确认）")
+        gate_lay = QHBoxLayout(gate_box)
+        gate_lay.setContentsMargins(8, 4, 8, 4)
+        gate_lay.setSpacing(10)
+        self._gate_checks = {}
+        self._gate_syncing = False
+        for _key, _label, _tip in (
+            ("TRADE_LIVE", "总闸 TRADE_LIVE", "全仓库唯一总闸：关闭时所有策略子闸都不生效（全模拟/dry_run）"),
+            ("LIVE_STOCK", "选股 LIVE_STOCK", "三周期选股真单子闸"),
+            ("LIVE_RESONANCE", "共振 LIVE_RESONANCE", "共振买卖真单子闸（同时是 QMT 桥接签发 token 的子闸）"),
+            ("LIVE_FUND", "基金 LIVE_FUND", "基金策略真单子闸"),
+            ("LIVE_DIVIDEND", "高息 LIVE_DIVIDEND", "高息策略真单子闸"),
+            ("LIVE_DIP", "抄底 LIVE_DIP", "抄底策略真单子闸"),
+        ):
+            cb = QCheckBox(_label)
+            cb.setToolTip(_tip)
+            cb.toggled.connect(lambda on, k=_key: self._on_gate_toggled(k, on))
+            self._gate_checks[_key] = cb
+            gate_lay.addWidget(cb)
+        self.gate_lbl = QLabel("实盘闸门：—")
+        self.gate_lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
+        gate_lay.addWidget(self.gate_lbl)
+        gate_lay.addStretch()
+        root.addWidget(gate_box)
+
         # ② 主体
         split = QSplitter(Qt.Horizontal)
 
@@ -800,6 +826,71 @@ class AutoTradeTab(QWidget):
         self._refresh_jobs()
         self._refresh_account()
         self._refresh_log()
+        self._refresh_gates()
+
+    # ── 实盘闸门（TRADE_LIVE + 子闸）──
+    def _gate_status(self):
+        try:
+            from live import live_trade_switch as _lts
+            return _lts.status()
+        except Exception as e:  # noqa: BLE001
+            return {"TRADE_LIVE": False, "sub": {}, "effective": {}, "flags": {},
+                    "env_overrides": {}, "note": str(e)}
+
+    def _refresh_gates(self):
+        if not hasattr(self, "_gate_checks"):
+            return
+        st = self._gate_status()
+        self._gate_syncing = True
+        try:
+            self._gate_checks["TRADE_LIVE"].setChecked(bool(st.get("TRADE_LIVE")))
+            sub = st.get("sub") or {}
+            for _k, _cb in self._gate_checks.items():
+                if _k == "TRADE_LIVE":
+                    continue
+                _name = {"LIVE_STOCK": "stock", "LIVE_RESONANCE": "resonance",
+                         "LIVE_FUND": "fund", "LIVE_DIVIDEND": "dividend",
+                         "LIVE_DIP": "dip"}.get(_k)
+                _cb.setChecked(bool(sub.get(_name)))
+        finally:
+            self._gate_syncing = False
+        eff = st.get("effective") or {}
+        envs = st.get("env_overrides") or {}
+        txt = "总闸=%s｜生效: %s" % (
+            "开" if st.get("TRADE_LIVE") else "关",
+            "、".join("%s=%s" % (k, "live" if v else "dry") for k, v in eff.items()) or "—")
+        if envs:
+            txt += "｜⚠ 环境变量覆盖: " + ",".join(envs.keys())
+        self.gate_lbl.setText(txt)
+        self.gate_lbl.setStyleSheet(
+            "color:#C62828; font-size:10px; font-weight:bold;" if st.get("TRADE_LIVE")
+            else "color:#8A8F98; font-size:10px;")
+
+    def _on_gate_toggled(self, key, on):
+        if getattr(self, "_gate_syncing", False):
+            return
+        try:
+            from live import live_trade_switch as _lts
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "实盘闸门不可用", str(e))
+            self._refresh_gates()
+            return
+        if on:
+            _what = ("总闸 TRADE_LIVE（所有策略真单总开关）" if key == "TRADE_LIVE"
+                     else "策略子闸 %s" % key)
+            _ans = QMessageBox.question(
+                self, "确认开启实盘闸门",
+                "确定要开启 %s 吗？\n\n开启后满足条件的订单会按真实券商通道报单（不是模拟）。" % _what,
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if _ans != QMessageBox.Yes:
+                self._refresh_gates()
+                return
+        try:
+            _lts.set_flags({key: bool(on)})
+            self._log("实盘闸门 %s → %s" % (key, "开" if on else "关"))
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "写入失败", str(e))
+        self._refresh_gates()
 
     def _refresh_jobs(self):
         jobs = self.engine.jobs if self.engine else AJ.load_jobs()

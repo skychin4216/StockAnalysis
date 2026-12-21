@@ -3897,10 +3897,10 @@ abstract class QuantFragmentBase : Fragment() {
         addLabel("备注:"); container.addView(notesEt)
         // 2026-12-19 用户口径：逐票操作方式 做T / 解套 / 波段；解套=滚动T+正金字塔小加→回本清仓，
         // 波段=趋势未走完持有·见顶分批清；替代旧固定做T仓位档位。
-        val holdModeValues = listOf(HoldMode.TT, HoldMode.UN, HoldMode.SWING)
+        val holdModeValues = listOf(HoldMode.MANUAL, HoldMode.TT, HoldMode.UN, HoldMode.SWING)
         val holdModeSpinner = android.widget.Spinner(ctx).apply {
             adapter = android.widget.ArrayAdapter(ctx, android.R.layout.simple_spinner_item,
-                listOf("做T（动态分仓滚动）", "解套（滚动T+小批加仓·回本清理）",
+                listOf("手动（不自动交易）", "做T（动态分仓滚动）", "解套（滚动T+小批加仓·回本清理）",
                     "波段（趋势持有·见顶分批清仓）")).also {
                 it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
             }

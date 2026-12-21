@@ -71,7 +71,13 @@ def _ind(code):
 
 def run(push=False, exec_orders=False):
     from live.position_trail_alert import load_holdings, load_peaks
-    holds = [h for h in load_holdings() if is_fund_like(h['code'])]
+    def _is_manual(h):
+        try:
+            from t.t_range import mode_of_holding as _mo
+            return _mo(h) == 'manual'
+        except Exception:
+            return str((h or {}).get('mode') or 'manual').strip().lower() not in ('tt', 'un', 'swing')
+    holds = [h for h in load_holdings() if is_fund_like(h['code']) and not _is_manual(h)]
     peaks = load_peaks()
     sigs = []
     for h in holds:

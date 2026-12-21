@@ -261,7 +261,10 @@ object PositionAdvice {
         bottoming: Boolean = false, px: Double = 0.0
     ): TPlan {
         val rawMode = mode.trim().lowercase()
-        val md = if (rawMode == "un" || rawMode == "swing") rawMode else "tt"
+        val md = if (rawMode == "manual" || rawMode == "un" || rawMode == "swing" || rawMode == "tt") rawMode else "manual"
+        if (md == "manual") {
+            return TPlan("manual", 0.0, 0, 0.0, 0.0, "手动·不自动交易", "手动·不自动交易")
+        }
         // 波段：怕 T 飞 → 只在「强势+上升加速/走平」给轻仓 T（≤25%，2批），其余不给 T
         if (md == "swing") {
             val tOk = trend == "上升" && idxLabel == "强势" && (stage == "上涨加速" || stage == "走平")
@@ -515,9 +518,16 @@ object PositionAdvice {
         val deep = pos <= 0.25 && chg20 <= -20.0
 
         val rawMode = mode.trim().lowercase()
-        val md = if (rawMode == "un" || rawMode == "swing") rawMode else "tt"
+        val md = if (rawMode == "manual" || rawMode == "un" || rawMode == "swing" || rawMode == "tt") rawMode else "manual"
         val bottom = bottomingOk(cl, px)
         val plan = dynamicTPlan(md, trend, st.name, pos, fromHigh, label, bottom, px)
+
+        // ── 手动（manual）：不自动交易，不输出自动买卖建议 ──
+        if (md == "manual") {
+            val ln = "⚖ 手动：不自动交易（程序不自动做T/解套/波段，仍可人工操作）"
+            return Adv(true, "MANUAL", 0.0, ln, listOf("手动·不自动交易"),
+                st.name, idxName, label, vr, pos, trend, "manual", plan, exitHigh)
+        }
 
         // ── 波段（swing）：趋势没走完一直拿；走平前兆/高位滞涨/大盘弱→先减半；跌破MA20/下行→清仓 ──
         if (md == "swing") {

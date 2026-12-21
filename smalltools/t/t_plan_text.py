@@ -183,7 +183,7 @@ def _live_map(plans):
                         _hm = TR.holding_mode(code)
                         _hc = TR.holding_cost(code)
                     except Exception:
-                        _hm, _hc = "tt", 0.0
+                        _hm, _hc = "manual", 0.0
                     lv["adv"] = TP.advice(sn, price=px, label=label, bench=bench, code=code,
                                           mode=_hm, cost=_hc)
                 except Exception:

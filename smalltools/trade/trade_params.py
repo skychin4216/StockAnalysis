@@ -625,7 +625,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
 
     def _hm(h):
         m = str(h.get("mode") or "").strip().lower()
-        return m if m in ("tt", "un", "swing") else "tt"
+        return m if m in ("manual", "tt", "un", "swing") else "manual"
 
     by_acc = {}
     for h in holdings:
@@ -732,7 +732,9 @@ def build_rows(is_tt=True, store=None, only_mode=None):
                 except ImportError:
                     pass
             # 「操作」列：做T=低吸/高抛；解套=滚动T→回本清；波段=趋势持有/见顶分批清
-            if _mode == "swing":
+            if _mode == "manual":
+                action_text = "手动：不自动交易（仍可人工操作）"
+            elif _mode == "swing":
                 action_text = "波段：趋势持有（见顶减半/破位清仓）" if not gate_note else gate_note
             elif _mode == "un" and gate_note:
                 action_text = gate_note + "（先观察，不做解套）"
@@ -751,7 +753,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
                 "qty": qty, "cost": avg, "cur": cur, "pnl": pnl,
                 "low": low_s, "high": high_s, "amp": amp_s,
                 "mode": _mode,
-                "mode_cn": {"un": "解套", "swing": "波段"}.get(_mode, "做T"),
+                "mode_cn": {"manual": "手动", "un": "解套", "swing": "波段"}.get(_mode, "做T"),
                 "live": bool(h.get("live")),
                 "action": action_text,
                 "params": params,

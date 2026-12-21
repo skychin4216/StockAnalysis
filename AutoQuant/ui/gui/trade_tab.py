@@ -81,7 +81,7 @@ class _TradeRefreshThread(QThread):
         self.mode = mode
 
     @staticmethod
-    def _adv_text(snaps, r, mkt_label, bench, code, mode="tt", cost=0.0):
+    def _adv_text(snaps, r, mkt_label, bench, code, mode="manual", cost=0.0):
         try:
             from t import t_position as tpos
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
@@ -135,7 +135,7 @@ class _TradeRefreshThread(QThread):
                 full = tp.full_code(code)
                 snaps = ((store.get(full) or {}).get("snaps") or [])
                 adv_map[code] = self._adv_text(snaps, r, mkt_label, bench, code,
-                                               mode=str(r.get("mode") or "tt"),
+                                               mode=str(r.get("mode") or "manual"),
                                                cost=float(r.get("cost") or 0))
             mkt_txt = ""
             try:
@@ -349,7 +349,7 @@ class TradeWorkbenchTab(QWidget):
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=getattr(self, "_mkt_label", "中线"),
                             bench=getattr(self, "_bench", []), code=code,
-                            mode=str(r.get("mode") or "tt"),
+                            mode=str(r.get("mode") or "manual"),
                             cost=float(r.get("cost") or 0),
                             now_hhmm=datetime.datetime.now().strftime("%H:%M"),
                             day_max_gain_pct=_timing_day_gain(snaps, r.get("cur")))

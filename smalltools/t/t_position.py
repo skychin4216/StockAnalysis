@@ -340,7 +340,7 @@ def dynamic_t_plan(mode="tt", trend="震荡", stage="走平", pos=0.5, from_high
           add_cap_pct(解套允许净加仓上限), add_plan([{pct,price}]), exit_on_cost, why, line}
     """
     mode = str(mode or "tt").strip().lower()
-    mode = mode if mode in ("tt", "un", "swing") else "tt"
+    mode = mode if mode in ("manual", "tt", "un", "swing") else "manual"
     trend = str(trend or "震荡")
     stage = str(stage or "走平")
     idx_label = str(idx_label or "中线")
@@ -349,6 +349,12 @@ def dynamic_t_plan(mode="tt", trend="震荡", stage="走平", pos=0.5, from_high
         px = float(px or 0)
     except (TypeError, ValueError):
         pos, px = 0.5, 0.0
+
+    # 手动：不参与自动交易/自动做T（ratio=0），只保留人工操作
+    if mode == "manual":
+        return {"mode": "manual", "ratio": 0.0, "tranche_n": 0,
+                "tranche_ratio": 0.0, "add_cap_pct": 0.0, "add_plan": [],
+                "exit_on_cost": False, "why": "手动·不自动交易", "line": "手动·不自动交易", "timing": None}
 
     # 波段：怕 T 飞 → 只在「强势+上升加速/走平」给轻仓 T（≤25%，2批），其余不给 T
     if mode == "swing":
@@ -505,7 +511,7 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
     above60 = bool(ma60 and px >= ma60 * BREAK_MA60)
     idx_name = (bs or {}).get("idx_name", "大盘")
     _md = str(mode or "tt").strip().lower()
-    _md = _md if _md in ("tt", "un", "swing") else "tt"
+    _md = _md if _md in ("manual", "tt", "un", "swing") else "manual"
     _bottom = bottoming_ok(snaps, px)
     _regime = "走强" if label == "强势" else ("走弱" if label == "跌透" else "震荡")
     _plan = dynamic_t_plan(mode=_md, trend=t["trend"], stage=sl_stage, pos=pos,
@@ -524,6 +530,12 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
              "vol_ratio": round(vr, 2), "idx_code": (bs or {}).get("idx"),
              "idx_name": idx_name, "idx_label": label,
              "macd": _macd, "kdj": _kdj, "kdj_low_bonus": _kdj_low, "period": _per, **t}
+
+    # ── 手动（manual）：不自动交易，不输出自动买卖建议 ──
+    if _md == "manual":
+        _line = "⚖ 手动：不自动交易（程序不自动做T/解套/波段，仍可人工操作）"
+        return dict(_base, action="MANUAL", sell_pct=0.0, keep_pct=1.0,
+                    action_cn="手动", reasons=["手动·不自动交易"], line=_line)
 
     # ── 波段（swing）：趋势没走完一直拿；走平前兆/高位滞涨/大盘弱→先减半；跌破MA20/下行→清仓 ──
     if _md == "swing":
