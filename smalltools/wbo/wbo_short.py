@@ -307,8 +307,32 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     resonance_bonus[_code] = resonance_bonus.get(_code, 0) + 20
     except Exception:
         pass
+    # 2026-12-21 规则3/8.2：把独立短线库 kline_store_short.json（动态补票，如 003021 兆威机电）
+    # 合并进扫描宇宙。短线库是 smalltools/ingest/dynamic_kline.py 维护的「主库没有的小票补线」
+    # 独立文件；之前只有 quad_refresh/usecase_screen 的 short_cache 会并，直接调用
+    # scan_short 仍扫不到 → 这里统一并入，并把库内代码追加进候选宇宙（标记 source=short_store）。
+    _short_codes = []
+    try:
+        from ingest import dynamic_kline as _DK
+        _short = _DK.load_short_store() or {}
+        if _short:
+            _work = dict(store)
+            for _sc, _se in _short.items():
+                _cur = _work.get(_sc)
+                if _cur is None or len((_se or {}).get('snaps') or []) > len((_cur or {}).get('snaps') or []):
+                    _work[_sc] = _se
+                _short_codes.append(_sc)
+            store = _work
+    except Exception:
+        _short_codes = []
+    _universe = list(pool_codes(store))
+    _seen = {x[0] for x in _universe}
+    for _sc in _short_codes:
+        if _sc not in _seen and not str(_sc).startswith(('sh000', 'sz399')):
+            _universe.append((_sc, 'short_store'))
+            _seen.add(_sc)
     c = []
-    for code, source in pool_codes(store):
+    for code, source in _universe:
         item = store.get(code) or {}
         if code.startswith(('sh000', 'sz399')):
             continue
@@ -535,17 +559,40 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         #   斜率(MA5 抬升) 只有 +2pp；低位对 WBO 无增量（买点本身就在低位）；三者叠加仅 5 笔。
         # 因此只把「放量」做成**加分软条件**（WBO_VOL_BONUS=0 可关），不删票、不叠低位。
         _vol_bonus, _vol_note = 0, ''
+        _vol_stall, _vol_break, _vol_pen, _vol_pen_note = False, False, 0, ''
         try:
-            if str(os.environ.get('WBO_VOL_BONUS', '1')).strip().lower() \
-                    not in ('0', 'off', 'false', 'no'):
-                _vs = [float(x.get('volume') or 0) for x in snaps[max(0, hit - 5):hit + 1]]
-                if len(_vs) >= 6 and _vs[-1] > 0:
-                    _vma = sum(_vs[:-1]) / 5.0
-                    if _vma > 0 and _vs[-1] >= 1.5 * _vma:
-                        _vol_bonus = 8
-                        _vol_note = ' +放量%.1f×' % (_vs[-1] / _vma)
+            _vs = [float(x.get('volume') or 0) for x in snaps[max(0, hit - 5):hit + 1]]
+            _px = [float(x.get('close') or 0) for x in snaps[:hit + 1]]
+            _hi = [float(x.get('high') or x.get('close') or 0) for x in snaps[:hit + 1]]
+            _op = [float(x.get('open') or x.get('close') or 0) for x in snaps[:hit + 1]]
+            if len(_vs) >= 6 and _vs[-1] > 0:
+                _vma = sum(_vs[:-1]) / 5.0
+                _vr = (_vs[-1] / _vma) if _vma > 0 else 0.0
+                if str(os.environ.get('WBO_VOL_BONUS', '1')).strip().lower() \
+                        not in ('0', 'off', 'false', 'no') and _vr >= 1.5:
+                    _vol_bonus = 8
+                    _vol_note = ' +放量%.1f×' % _vr
+                if len(_px) >= 10 and _px[-2] > 0:
+                    _gain = (_px[-1] / _px[-2] - 1.0) * 100.0
+                    _upper = (_hi[-1] - max(_px[-1], _op[-1])) / _px[-2] * 100.0
+                    _ma10 = sum(_px[-10:]) / 10.0
+                    # 2026-12-21 用户口径：真正该罚的是放量滞涨、破位放量
+                    _vol_stall = bool((_vr >= 1.8 and abs(_gain) <= 1.0) or
+                                      (_vr >= 1.5 and _gain < 2.0 and _upper >= 2.0))
+                    _vol_break = bool(_gain <= -3.0 and _vr >= 1.5 and
+                                      _ma10 > 0 and _px[-1] < _ma10 * 0.99)
+                    _vp_mode = str(os.environ.get('WBO_VOL_PENALTY', 'on')).strip().lower()
+                    if _vol_stall:
+                        _vol_pen -= 15
+                        _vol_pen_note += ' -放量滞涨%.1f×' % _vr
+                    if _vol_break:
+                        _vol_pen -= 20
+                        _vol_pen_note += ' -破位放量%.1f×' % _vr
+                    if _vp_mode in ('0', 'off', 'false', 'no', 'report'):
+                        _vol_pen = 0
         except Exception:  # noqa: BLE001
             _vol_bonus, _vol_note = 0, ''
+            _vol_stall, _vol_break, _vol_pen, _vol_pen_note = False, False, 0, ''
         # 2026-11-29 §126：市场分档补充（熊市KDJ超卖/已涨缩量，震荡已涨缩量+波峰，牛市不加）
         # WBO_REGIME_BOOST=0 可关闭
         _rg_bonus, _rg_note, _rg = 0, '', ''
@@ -593,11 +640,12 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             'score': _base_score
                      + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus + _chan3_bonus
                      + _e_bonus
+                     + _vol_pen
                      - _report_penalty,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s%s' % (
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
                 ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
-                _vol_note, _chan3_note, _reason_note, _e_note),
+                _vol_note, _vol_pen_note, _chan3_note, _reason_note, _e_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'),
                 'wbo_pipeline': 'wbo_short_dag',
@@ -606,6 +654,9 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
                 'vol_bonus': _vol_bonus,
+                'vol_penalty': _vol_pen,
+                'vol_climax_stall': bool(_vol_stall),
+                'break_vol_down': bool(_vol_break),
                 'regime': _rg, 'regime_bonus': _rg_bonus,
                 'sell_conflict': _sell_hit, 'sell_signal_date': _sell_date,
                 'chase_up': _up_days, 'chase_hit': _chase_hit,

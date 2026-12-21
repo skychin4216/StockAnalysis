@@ -2176,3 +2176,18 @@ _phase_chain_bt 三态链16锚点：形态加分ON(15) fwd10 -2.48% vs OFF -1.69
 ## build_install_apk.py --install-only（2026-12-20）
 命令表 APK 组新增「安装 APK」：只装已编译的 `app/build/outputs/apk/debug/app-debug.apk`，不重新编译（CodeBuddy 已编译好时用）。
 用法：`python smalltools/build_install_apk.py --install-only`；原「编译安装 APK」行为不变。
+
+## first_limit/limit_trend_pool.py + bt/limit_trend_bt.py（2026-12-21 升级）
+涨停强趋势候选池升级：加放量V反/放量回踩买点、趋势龙头四点 a~d、封板代理/换手率(market_data.db)/板块联动(board_members)/四大指数情绪/量价背离/放量滞涨打分；`merge_items` 并入短线（LIMIT_TREND_GATE=on 默认、MIN_SCORE=70、MAX_ADD=5）。
+回测 `python smalltools/bt/limit_trend_bt.py --start 2023-01-01` → `data/stats_archive/limit_trend_bt_20261221.json`（手册 §9）。
+
+## wbo/wbo_vol_penalty_bt.py（2026-12-21 新增）
+WBO 放量滞涨/破位放量惩罚组合级 A/B（`--start 2022-01-01 --step 15`）→ `data/stats_archive/wbo_vol_penalty_bt.json`（手册 §10）。
+WBO 本体 `wbo_short.py` 新增 `WBO_VOL_PENALTY=on/report/off`，并合并 `kline_store_short.json` 进扫描宇宙（source=short_store）；APK `WboShort.kt` 已镜像惩罚。
+
+## live/limit_guard.py（2026-12-21 新增）
+防卖飞共享层：四大指数闸门（≥2 UP）+ 同票豁免次数递减（1次卖1/3、2次卖1/2、3次关闭；状态 `data/limit_guard_state.json`）。PC `short_t_exit.py`/`t_position.py` 与 APK `LimitStrong.kt`/`PositionAdvice.kt`/`AutoTradeExecutor.kt` 共用同口径。
+
+## qmt/qmt_order_monitor.py（2026-12-21 新增，重点）
+QMT 挂单实时监控状态机：买入挂单遇暴跌/破位/超时/收盘前撤单；卖出挂单转弱/超时/收盘前撤单改价；卖出成交后反T回补（回落≥1.5%）/涨破卖价+2.5%追回防卖飞。读 `data/qmt_bridge/orders_export.json`（WBO v20261221c 新增导出）+ 实时价 + 分片日线；配置 `data/qmt_order_monitor.json`（mode=report/auto_cancel/off，allow_place/allow_chase_rebuy）；守护 `daemon_ctl` 已注册 `qmt_order_monitor`。
+用法：`python smalltools/qmt/qmt_order_monitor.py --once`（单轮）/`--daemon`（常驻）/`--report`。

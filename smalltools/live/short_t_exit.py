@@ -436,41 +436,18 @@ def _limit_guard_mode():
 def limit_strong_info(store, secid, px=0.0):
     """涨停/强趋势豁免（2026-12-21）：近 5~10 交易日有涨停 + 趋势向上 + 未破 MA10。
 
-    命中后不触发灾难止损/二档全清，改用 MA10 / 涨停日低点移动止盈；高抛只减 1/3 留底仓。
-    返回 {hit, ma5, ma10, ma20, lu_low, lu_date, why}。
+    2026-12-21 升级：接 limit_guard 共享层——加四大指数闸门 + 同票豁免次数递减
+    （第1次卖1/3、第2次卖1/2、第3次起关闭豁免）。返回 dict 含 hit/base_hit/
+    market_ok/market_up/market_note/use_count/level/cap_sell_pct/ma*/lu_low/lu_date/why。
     """
     snaps = [s for s in ((store.get(secid) or {}).get("snaps") or [])
              if float(s.get("close") or 0) > 0]
-    if len(snaps) < 25:
-        return {"hit": False, "why": "K线不足"}
-    cl = [float(s["close"]) for s in snaps]
-    lows = [float(s.get("low") or s["close"]) for s in snaps]
-    c6 = str(secid or "")[-6:]
-    thr = 19.0 if c6.startswith(("30", "68")) else (29.0 if c6.startswith(("8", "4")) else 9.5)
-    n = len(cl)
-    lu_idx = None
-    for j in range(max(1, n - 10), n):
-        if cl[j - 1] > 0 and (cl[j] / cl[j - 1] - 1.0) * 100.0 >= thr:
-            lu_idx = j
-    ma5 = sum(cl[-5:]) / 5.0
-    ma10 = sum(cl[-10:]) / 10.0
-    ma20 = sum(cl[-20:]) / 20.0
-    ma20_prev = sum(cl[-25:-5]) / 20.0 if len(cl) >= 25 else ma20
-    trend = bool(ma5 > ma10 > ma20 and ma20 >= ma20_prev)
-    pxv = float(px) if px and px > 0 else cl[-1]
-    if lu_idx is None:
-        return {"hit": False, "ma5": round(ma5, 3), "ma10": round(ma10, 3),
-                "ma20": round(ma20, 3), "why": "近10日无涨停"}
-    lu_low = min(lows[max(0, lu_idx - 1):min(n, lu_idx + 2)])
-    above_ma10 = pxv >= ma10 * 0.99
-    hit = bool(trend and above_ma10)
-    why = ("涨停强趋势豁免(%s涨停,MA5>MA10>MA20,守MA10 %.2f/涨停低 %.2f)"
-           % (snaps[lu_idx]["date"], ma10, lu_low)) if hit else (
-           "涨停但趋势/MA10未满足(MA5 %.2f MA10 %.2f MA20 %.2f 现价%.2f)" % (
-               ma5, ma10, ma20, pxv))
-    return {"hit": hit, "ma5": round(ma5, 3), "ma10": round(ma10, 3),
-            "ma20": round(ma20, 3), "lu_low": round(lu_low, 3),
-            "lu_date": snaps[lu_idx]["date"], "why": why}
+    try:
+        from live import limit_guard as LG
+        return LG.evaluate(snaps=snaps, code=secid, px=px, store=store,
+                           name=(store.get(secid) or {}).get("name") or "")
+    except Exception:
+        return {"hit": False, "why": "limit_guard 不可用"}
 
 
 def _build_bridge_order(r):
@@ -643,17 +620,30 @@ def run(apply=False, live=False, log=print):
             _ma10 = float(lg.get("ma10") or 0)
             _lulow = float(lg.get("lu_low") or 0)
             _chg = (px / cost - 1.0) if cost else 0.0
+            _cap = float(lg.get("cap_sell_pct") or STEP)
+            _lvl = str(lg.get("level") or "首次豁免")
+            _lg_used = False
             if (_ma10 > 0 and px < _ma10 * 0.99) or (_lulow > 0 and px < _lulow * 0.99):
                 act, ratio, why = ("SELL_ALL", 1.0,
                                    "涨停强趋势·破位移动止盈(MA10 %.2f/涨停低 %.2f 现价%.2f)"
                                    % (_ma10, _lulow, px))
             elif _chg >= 0.15 and stage < 1:
-                act, ratio, why = ("SELL_PARTIAL", STEP,
-                                   "涨停强趋势·高抛只减1/3留底仓(浮盈%.1f%%)" % (_chg * 100))
+                act, ratio, why = ("SELL_PARTIAL", _cap,
+                                   "涨停强趋势·%s 高抛只减%.0f%%留%.0f%%(浮盈%.1f%%)"
+                                   % (_lvl, _cap * 100, (1 - _cap) * 100, _chg * 100))
+                _lg_used = True
             else:
                 act, ratio, why = ("HOLD", 0.0,
-                                   "涨停强趋势豁免·持有(移动止盈MA10 %.2f/涨停低 %.2f)"
-                                   % (_ma10, _lulow))
+                                   "涨停强趋势·%s 持有(移动止盈MA10 %.2f/涨停低 %.2f)"
+                                   % (_lvl, _ma10, _lulow))
+                _lg_used = True
+            if _lg_used:
+                try:
+                    from live import limit_guard as _LG
+                    _LG.record_use(sec, lg.get("lu_date"),
+                                   time.strftime("%Y-%m-%d"), act)
+                except Exception:
+                    pass
         # 模拟期双轨记录：同一只持仓同时算 hold5 与 partial 的决策，落影子台账供事后比优劣
         shadow.append({"code": c6, "name": h.get("name"), "px": px, "cost": cost,
                        "days": _days, "guard": g.get("tag") if g.get("hit") else "",
@@ -664,6 +654,9 @@ def run(apply=False, live=False, log=print):
                        "limit_why": lg.get("why", ""),
                        "limit_ma10": lg.get("ma10"),
                        "limit_lu_low": lg.get("lu_low"),
+                       "limit_use_count": lg.get("use_count"),
+                       "limit_level": lg.get("level"),
+                       "limit_market": lg.get("market_note"),
                        "partial": _act_p, "partial_why": _why_p,
                        "used": emode, "ts": time.strftime("%Y-%m-%d %H:%M:%S")})
         qty = int(h.get("qty") or 0)
@@ -682,6 +675,9 @@ def run(apply=False, live=False, log=print):
                      "limit_guard_why": lg.get("why", ""),
                      "limit_ma10": lg.get("ma10"),
                      "limit_lu_low": lg.get("lu_low"),
+                     "limit_use_count": lg.get("use_count"),
+                     "limit_level": lg.get("level"),
+                     "limit_market": lg.get("market_note"),
                      "live": bool(h.get("live")),
                      "why": why})
         if act != "HOLD":
