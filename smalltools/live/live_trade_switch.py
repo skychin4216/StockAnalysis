@@ -1,59 +1,54 @@
 # -*- coding: utf-8 -*-
-"""统一实盘交易开关（2026-11-18，券商 API 接入准备）——三周期选股 + 基金 + 共振买卖单一来源。
+"""统一实盘交易开关（2026-12-21 四周期版，替代原策略子闸）。
 
-背景：明天接入券商 API。当前所有买卖都是模拟（PaperGateway / APK VIRTUAL），
-必须先把「能不能真买真卖」收口到**一个开关**，避免三周期/基金/共振各自判断导致误下单。
+用户口径（2026-12-21）：
+  - 策略不需要开关：所有策略/算法永远运行、永远参与选股与统计（效果好坏靠统计看）。
+  - 只需要四个周期开关：短线 / 中线 / 长线 / 基金。
+  - 周期开关只拦「新开仓买单」；止损/解套/反T等减仓卖单由 mode / 手动开关控制具体个股
+    （不受周期开关约束）。
+  - 非周期策略（共振、高息、抄底、持仓做T、解套、风控）默认打开，不需要映射到周期。
+  - TRADE_LIVE 保留为唯一总闸（fail-closed，默认关）；真实报单必须 TRADE_LIVE=1。
+  - 原策略子闸 LIVE_STOCK / LIVE_RESONANCE / LIVE_DIVIDEND / LIVE_DIP 已删除。
 
-设计（fail-closed，默认全关）：
-  - 出单必须同时满足 2 个条件：
-      1) 全局总闸 TRADE_LIVE=1（底层 _trade_gateway 双闸，全仓库唯一总闸）
-      2) 对应策略子闸 =1（LIVE_STOCK / LIVE_FUND / LIVE_RESONANCE / LIVE_DIVIDEND / LIVE_DIP，默认 0）
-  - LIVE_TRADING 旧总闸已彻底移除（不留别名）；旧配置里若还有该键，set_flags/status 会清理/不展示。
-  - 子闸可多个同时开（共振 + 三周期 + 基金并行），不是三选一。
-  - 任一不满足 → 返回 (False, 原因)，调用方必须走 PaperGateway（模拟）。
-  - 2026-12-01：移除独立的 QMT_SIM_BRIDGE「模拟桥开关」。文件桥接只是通道，通道不标模拟、
-    不作为放行开关；真/模拟由登录账号类型/QMT 客户端模式决定，sim 标记由桥接配置账号属性给出。
-  - 所有真单打 source 标签（periodic_short/mid/long、fund、resonance_buy/sell），
-    落 data/trade_orders.jsonl 的 reason 字段，便于事后归因。
+判定：
+  · 周期新开仓买单：should_live_period("short|mid|long|fund")
+        = TRADE_LIVE AND 对应周期开关
+  · 非周期订单（共振/高息/抄底/做T/解套/风控）：should_live_non_period()
+        = TRADE_LIVE（默认打开，无周期映射；具体个股由各自 mode/手动开关控制）
+  · should_live(strategy, period) 兼容旧调用方，内部映射到上面两条。
 
-与 PC `_trade_gateway.build()` / APK `TradingApi.get(VIRTUAL)` 的关系：
-  - PC：调用方先问 `should_live("stock")`，True 才 `tg.build("qmt", dry_run=False)`；
-  - APK：永远 VIRTUAL（真单经 COS 中继回 PC 网关落地，APK 不直连券商）。
-
-用法：
-  from live.live_trade_switch import should_live, gateway_name, source_tag
-  live, reason = should_live("stock", period="short")
-  gw = build("qmt" if live else "paper", dry_run=not live)
+配置：data/live_trade_flags.json（环境变量优先于文件，便于调试；exe UI 写文件）
+  {"TRADE_LIVE": false, "LIVE_SHORT": false, "LIVE_MID": false,
+   "LIVE_LONG": false, "LIVE_FUND": false}
 """
 from __future__ import print_function
 import json
 import os
 import sys
+
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
-HERE = TOOLS
 sys.path.insert(0, TOOLS)
 
-FLAGS_PATH = os.path.join(ROOT,
-                          "data", "live_trade_flags.json")
+FLAGS_PATH = os.path.join(ROOT, "data", "live_trade_flags.json")
 
-# 策略来源枚举
-STRATEGIES = ("stock", "fund", "resonance", "dividend", "dip")
-PERIODS = ("short", "mid", "long")
-
-# 环境变量名（全部默认 0 = 模拟）
-ENV_TRADE_LIVE = "TRADE_LIVE"        # 全局唯一总闸（_trade_gateway 既有，全仓库直接读它）
-ENV_SUB = {
-    "stock": "LIVE_STOCK",
+ENV_TRADE_LIVE = "TRADE_LIVE"
+PERIOD_KEYS = ("short", "mid", "long", "fund")
+PERIOD_FLAGS = {
+    "short": "LIVE_SHORT",
+    "mid": "LIVE_MID",
+    "long": "LIVE_LONG",
     "fund": "LIVE_FUND",
-    "resonance": "LIVE_RESONANCE",
-    "dividend": "LIVE_DIVIDEND",
-    "dip": "LIVE_DIP",
 }
+PERIOD_LABELS = {"short": "短线", "mid": "中线", "long": "长线", "fund": "基金"}
+_PERIOD_ALIAS = {"短线": "short", "中线": "mid", "长线": "long", "基金": "fund",
+                 "short": "short", "mid": "mid", "long": "long", "fund": "fund"}
+# 旧策略子闸（已删除；set_flags 会从旧文件清理，不再读取）
+LEGACY_FLAGS = ("LIVE_STOCK", "LIVE_RESONANCE", "LIVE_DIVIDEND", "LIVE_DIP")
+KNOWN_FLAGS = (ENV_TRADE_LIVE, "CRASH_AUTO_EXIT") + tuple(PERIOD_FLAGS.values())
 
 
 def _flags():
-    """读取本地开关文件（2026-11-19）：环境变量优先，文件作便捷覆盖。"""
     try:
         with open(FLAGS_PATH, encoding="utf-8") as f:
             d = json.load(f)
@@ -72,14 +67,10 @@ def _on(name):
 
 
 def set_flags(patch):
-    """写入开关文件（供 CLI / exe UI 调用）。只接受已知闸名，值 True/False。
-
-    2026-11-19：旧 LIVE_TRADING 键一律剔除（不留别名），避免历史配置复活已删除概念。
-    """
-    d = {k: v for k, v in _flags().items() if k != "LIVE_TRADING"}
-    known = {ENV_TRADE_LIVE, "CRASH_AUTO_EXIT"} | set(ENV_SUB.values())
+    """写入开关文件（exe UI / CLI 调用）。只接受已知闸名；清理旧策略子闸键。"""
+    d = {k: v for k, v in _flags().items() if k in KNOWN_FLAGS}
     for k, v in (patch or {}).items():
-        if k in known:
+        if k in KNOWN_FLAGS:
             d[k] = bool(v) if not isinstance(v, str) else v.strip().lower() in (
                 "1", "true", "yes", "on")
     tmp = FLAGS_PATH + ".tmp"
@@ -89,38 +80,54 @@ def set_flags(patch):
     return d
 
 
-def should_live(strategy, period=None):
-    """返回 (可否真下单: bool, 原因: str)。fail-closed。
+def _norm_period(period):
+    p = str(period or "").strip().lower()
+    return _PERIOD_ALIAS.get(p) or _PERIOD_ALIAS.get(str(period or "").strip())
 
-    2026-11-19 用户口径「TRADE_LIVE 和 LIVE_TRADING 合成一个，不留别名」：
-      唯一总闸 = TRADE_LIVE（底层 _trade_gateway 45 处直接读它，不能改名）；
-      LIVE_TRADING 已彻底删除（ENV_MASTER 常量都不存在）。
-    判定 = 总闸(TRADE_LIVE) AND 该策略子闸(LIVE_RESONANCE / LIVE_STOCK / LIVE_FUND …)。
-    子闸是「每个策略各自能否真下单」，可多个同时开（共振+三周期+基金并行），
-    不是「三选一用哪个策略」。
-    """
-    s = (strategy or "stock").strip().lower()
-    if s not in ENV_SUB:
-        return False, "未知策略 %s（应属 %s）" % (s, ",".join(STRATEGIES))
+
+def should_live_non_period():
+    """非周期订单（共振/高息/抄底/做T/解套/风控）：默认打开，只受总闸约束。"""
     if not _on(ENV_TRADE_LIVE):
         return False, "TRADE_LIVE≠1（实盘总闸未开，当前全模拟）"
-    sub = ENV_SUB[s]
-    if not _on(sub):
-        return False, "%s≠1（%s 子闸未开）" % (sub, s)
-    if period is not None and s == "stock":
-        pp = (period or "").strip().lower()
-        if pp not in PERIODS:
-            return False, "未知周期 %s（应属 %s）" % (pp, ",".join(PERIODS))
-    return True, "允许实盘：%s%s" % (s, ("/" + period) if period else "")
+    return True, "允许实盘：非周期策略（默认打开，仅受总闸约束）"
+
+
+def should_live_period(period):
+    """四周期新开仓买单：TRADE_LIVE AND 对应周期开关。"""
+    p = _norm_period(period)
+    if not p:
+        return False, "未知周期 %s（应属 short/mid/long/fund）" % (period,)
+    if not _on(ENV_TRADE_LIVE):
+        return False, "TRADE_LIVE≠1（实盘总闸未开，当前全模拟）"
+    flag = PERIOD_FLAGS[p]
+    if not _on(flag):
+        return False, "%s≠1（%s周期开关未开）" % (flag, PERIOD_LABELS[p])
+    return True, "允许实盘：%s周期新开仓（%s=1）" % (PERIOD_LABELS[p], flag)
+
+
+def should_live(strategy, period=None):
+    """兼容旧调用方：周期策略→周期开关；非周期策略/基金→默认打开仅总闸。
+
+    返回 (bool, 原因)。
+    """
+    s = str(strategy or "").strip().lower()
+    p = _norm_period(period) if period is not None else None
+    if p:
+        return should_live_period(p)
+    if s in ("stock", "period", "short", "mid", "long", "periodic"):
+        # 未给 period 的 stock 调用无法判定周期 → fail-closed（要求显式周期）
+        return False, "缺少周期参数（四周期开关需要 period=short/mid/long/fund）"
+    if s == "fund":
+        return should_live_period("fund")
+    # 共振/高息/抄底/做T/解套/风控等非周期：默认打开（仅总闸）
+    return should_live_non_period()
 
 
 def gateway_name(strategy, period=None):
-    """给 _trade_gateway.build() 用的网关名：允许实盘→qmt，否则→paper。"""
     return "qmt" if should_live(strategy, period)[0] else "paper"
 
 
 def source_tag(strategy, period=None, side=None):
-    """订单来源标签（写进 reason，便于归因统计）。"""
     tag = str(strategy or "stock").lower()
     if strategy == "stock" and period:
         tag += "_" + str(period).lower()
@@ -130,32 +137,37 @@ def source_tag(strategy, period=None, side=None):
 
 
 def status():
-    """给 GUI / 诊断用：当前所有闸的状态快照。"""
+    """给 GUI / 诊断用：总闸 + 四周期开关状态快照。"""
+    periods = {p: _on(PERIOD_FLAGS[p]) for p in PERIOD_KEYS}
+    master = _on(ENV_TRADE_LIVE)
+    flags = {k: v for k, v in _flags().items() if k in KNOWN_FLAGS}
+    env_over = {n: os.environ.get(n) for n in KNOWN_FLAGS
+                if os.environ.get(n) not in (None, "")}
     return {
-        "TRADE_LIVE": _on(ENV_TRADE_LIVE),
-        "CRASH_AUTO_EXIT": os.environ.get("CRASH_AUTO_EXIT", "") in ("1", "on", "true"),
-        "sub": {s: _on(v) for s, v in ENV_SUB.items()},
-        "effective": {s: should_live(s)[0] for s in STRATEGIES},
+        "TRADE_LIVE": master,
+        "periods": periods,
+        "sub": periods,          # 兼容旧字段名（现在是四周期）
+        "effective": {p: bool(master and periods[p]) for p in PERIOD_KEYS},
+        "effective_non_period": bool(master),
         "flags_file": FLAGS_PATH,
-        "flags": {k: v for k, v in _flags().items() if k != "LIVE_TRADING"},
-        "env_overrides": {n: os.environ.get(n) for n in
-                          (ENV_TRADE_LIVE,) + tuple(ENV_SUB.values())
-                          if os.environ.get(n)},
-        "note": "总闸 TRADE_LIVE AND 策略子闸(LIVE_RESONANCE/LIVE_STOCK/LIVE_FUND…) 才真下单；"
-                "LIVE_TRADING 已删除；环境变量优先于 data/live_trade_flags.json；"
-                "APK 永远 VIRTUAL，真单经 COS 中继回 PC 落地。",
+        "flags": flags,
+        "legacy_removed": list(LEGACY_FLAGS),
+        "env_overrides": env_over,
+        "note": ("总闸 TRADE_LIVE + 四周期开关(LIVE_SHORT/LIVE_MID/LIVE_LONG/LIVE_FUND) "
+                 "只拦新开仓买单；止损/解套/反T等减仓卖单由个股 mode/手动开关控制；"
+                 "非周期策略默认打开（仅受总闸约束）；环境变量优先于数据文件。"),
     }
 
 
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser(description="实盘开关（fail-closed）：总闸 TRADE_LIVE + 策略子闸")
+    ap = argparse.ArgumentParser(description="实盘开关（总闸 TRADE_LIVE + 四周期开关）")
     ap.add_argument("--set", nargs="*", default=None,
-                    help="设置开关，如 --set TRADE_LIVE=1 LIVE_RESONANCE=1 LIVE_STOCK=1 LIVE_FUND=1")
+                    help="设置开关，如 --set TRADE_LIVE=1 LIVE_SHORT=1 LIVE_MID=1")
     ap.add_argument("--off", action="store_true", help="全部关闭（紧急停手）")
     a = ap.parse_args()
     if a.off:
-        set_flags({n: False for n in (ENV_TRADE_LIVE,) + tuple(ENV_SUB.values())})
+        set_flags({n: False for n in (ENV_TRADE_LIVE,) + tuple(PERIOD_FLAGS.values())})
     elif a.set:
         patch = {}
         for kv in a.set:

@@ -1,0 +1,136 @@
+{
+ "ts": "2026-12-22 01:06:55",
+ "base_rate": 27.45,
+ "weights": [
+  {
+   "feature": "wash_amp",
+   "op": ">=",
+   "threshold": 7.64,
+   "q": "median",
+   "rate": 33.5,
+   "n": 236,
+   "lift": 6.03,
+   "points": 10.0
+  },
+  {
+   "feature": "wash_low_ret",
+   "op": "<",
+   "threshold": -6.27,
+   "q": "median",
+   "rate": 32.3,
+   "n": 235,
+   "lift": 4.89,
+   "points": 8.11
+  },
+  {
+   "feature": "wash_ret",
+   "op": "<",
+   "threshold": -2.37,
+   "q": "median",
+   "rate": 31.5,
+   "n": 235,
+   "lift": 4.04,
+   "points": 6.7
+  },
+  {
+   "feature": "dist_ma20_w",
+   "op": ">=",
+   "threshold": 8.8,
+   "q": "median",
+   "rate": 31.1,
+   "n": 235,
+   "lift": 3.62,
+   "points": 6.0
+  },
+  {
+   "feature": "wash_up_days",
+   "op": "<",
+   "threshold": 1,
+   "q": "median",
+   "rate": 30.9,
+   "n": 94,
+   "lift": 3.4,
+   "points": 5.64
+  },
+  {
+   "feature": "wash_range_pos",
+   "op": "<",
+   "threshold": 0.306,
+   "q": "median",
+   "rate": 30.0,
+   "n": 233,
+   "lift": 2.6,
+   "points": 4.31
+  },
+  {
+   "feature": "dist_ma5_w",
+   "op": "<",
+   "threshold": 0.75,
+   "q": "median",
+   "rate": 29.4,
+   "n": 235,
+   "lift": 1.91,
+   "points": 3.17
+  },
+  {
+   "feature": "above_ma20_w",
+   "op": "==",
+   "threshold": 1,
+   "q": "bool",
+   "rate": 29.1,
+   "n": 351,
+   "lift": 1.61,
+   "points": 2.67
+  },
+  {
+   "feature": "wash_vr_signal",
+   "op": "<",
+   "threshold": 1.12,
+   "q": "median",
+   "rate": 28.9,
+   "n": 235,
+   "lift": 1.49,
+   "points": 2.47
+  },
+  {
+   "feature": "wash_vr_prev5",
+   "op": "<",
+   "threshold": 1.34,
+   "q": "median",
+   "rate": 28.8,
+   "n": 233,
+   "lift": 1.31,
+   "points": 2.17
+  },
+  {
+   "feature": "wash_days",
+   "op": ">=",
+   "threshold": 3,
+   "q": "median",
+   "rate": 28.6,
+   "n": 294,
+   "lift": 1.12,
+   "points": 1.86
+  },
+  {
+   "feature": "sig_vol_ratio",
+   "op": ">=",
+   "threshold": 1.21,
+   "q": "median",
+   "rate": 28.0,
+   "n": 239,
+   "lift": 0.59,
+   "points": 0.98
+  },
+  {
+   "feature": "wash_shrink",
+   "op": ">=",
+   "threshold": 0.76,
+   "q": "median",
+   "rate": 28.0,
+   "n": 236,
+   "lift": 0.52,
+   "points": 0.86
+  }
+ ]
+}

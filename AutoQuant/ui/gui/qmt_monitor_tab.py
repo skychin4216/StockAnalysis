@@ -456,87 +456,6 @@ class _QmtWorker(QThread):
             self.done.emit('error', str(e))
 
 
-class QmtStatusDialog(QDialog):
-    """系统状态：数据源/心跳/导出进度/桥接文件/关键日志（从主界面移到单独窗口）。"""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("QMT 系统状态")
-        self.resize(960, 660)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 8, 10, 8)
-        lay.setSpacing(6)
-
-        self.info = QPlainTextEdit()
-        self.info.setReadOnly(True)
-        self.info.setMaximumBlockCount(120)
-        self.info.setStyleSheet(
-            "background:#121A24;color:#CFD8E3;font-family:Consolas;font-size:11px;")
-        lay.addWidget(self.info, 2)
-
-        cap = QLabel("📁 桥接文件新鲜度")
-        cap.setStyleSheet("color:#4FC3F7;font-size:11px;")
-        lay.addWidget(cap)
-        self.tbl = QTableWidget(0, 4)
-        self.tbl.setHorizontalHeaderLabels(["文件", "大小", "更新时间", "距今(分)"])
-        self.tbl.verticalHeader().setVisible(False)
-        self.tbl.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.tbl.horizontalHeader().setStretchLastSection(True)
-        lay.addWidget(self.tbl, 1)
-
-        cap2 = QLabel("📝 QMT 关键工作日志（KLINE_EXPORT / QMT_HIST / SUBMIT / PASSORDER / DEAL / BLOCKED）")
-        cap2.setStyleSheet("color:#4FC3F7;font-size:11px;")
-        lay.addWidget(cap2)
-        self.log = QPlainTextEdit()
-        self.log.setReadOnly(True)
-        self.log.setMaximumBlockCount(500)
-        self.log.setStyleSheet(
-            "background:#0E1116;color:#FFB74D;font-family:Consolas;font-size:11px;")
-        lay.addWidget(self.log, 2)
-
-        row = QHBoxLayout()
-        row.addStretch(1)
-        b = QPushButton("关闭")
-        b.clicked.connect(self.close)
-        row.addWidget(b)
-        lay.addLayout(row)
-
-    def update_data(self, d):
-        hb = d.get('heartbeat') or {}
-        hs = d.get('history') or {}
-        sm = d.get('sim') or {}
-        lg = d.get('log') or {}
-        self.info.setPlainText(
-            "数据源 DATA_SOURCE = %s\n"
-            "策略版本 banner = %s\n"
-            "日志 %s 更新于 %s (%.1f 分钟前)\n"
-            "QMT 存活 %s：%s（age=%ss）\n"
-            "PC 授权心跳 live=%s sim=%s account=%s age=%ss\n"
-            "全历史导出 status=%s  %d/%d 只  中位 %d 根  %s ~ %s  文件=%s\n"
-            "模拟盘 QMT日志 passorder %s 次 / 台账持仓 %s 只\n"
-            "关键计数 %s"
-            % (d.get('data_source'), lg.get('banner'), lg.get('file'), lg.get('last_mtime'),
-               lg.get('age_min') or 0,
-               (d.get('qmt_alive') or {}).get('source') or '-',
-               (d.get('qmt_alive') or {}).get('time') or '-',
-               (d.get('qmt_alive') or {}).get('age_sec'),
-               hb.get('live'), hb.get('sim'), hb.get('account'), hb.get('age_sec'),
-               hs.get('req_status') or '-', hs.get('exported') or 0,
-               hs.get('req_total') or 0, hs.get('bars_median') or 0,
-               hs.get('first_date') or '-', hs.get('last_date') or '-', hs.get('exists'),
-               sm.get('passorder_total'), sm.get('sim_positions'),
-               ', '.join('%s=%d' % (k, v) for k, v in sorted((lg.get('counts') or {}).items()))))
-        files = d.get('bridge_files') or {}
-        self.tbl.setRowCount(len(files))
-        for i, (n, f) in enumerate(files.items()):
-            cells = [n, '%d B' % f['size'], f['mtime'] or '-',
-                     '%.1f' % f['age_min'] if f['age_min'] is not None else '-']
-            for j, t in enumerate(cells):
-                self.tbl.setItem(i, j, QTableWidgetItem(t))
-        self.tbl.resizeColumnsToContents()
-        self.log.setPlainText('\n'.join(lg.get('recent') or []) or '（暂无关键日志）')
-
-
 class QmtMonitorTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -598,7 +517,6 @@ class QmtMonitorTab(QWidget):
 
     # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
     def _init_ui(self):
-        self._status_dlg = None
         self._last = None
         self._refreshed_at = '—'
         lay = QVBoxLayout(self)
@@ -628,21 +546,13 @@ class QmtMonitorTab(QWidget):
             row.addWidget(c)
         # 2026-12-20：实盘解锁/总闸+子闸提示从「完整任务管理」移到 QMT 页
         self.btn_live = self._btn("总实盘闸 —", "ghost")
-        self.btn_live.setToolTip("全局 TRADE_LIVE 总闸与策略子闸状态（不是逐票开关；逐票开关在 持仓→逐票实盘）")
+        self.btn_live.setToolTip("全局 TRADE_LIVE 总闸 + 四周期开关状态（只拦新开仓买单；逐票开关在 持仓→逐票实盘）")
         self.btn_live.clicked.connect(self._show_live_gate)
         row.addWidget(self.btn_live)
-        # 2026-12-21：选股实盘/模拟独立开关（默认模拟；与持仓逐票开关互不影响）
-        self.btn_sel_live = self._btn("选股:模拟", "ghost")
-        self.btn_sel_live.setToolTip("选股自动下单 实盘/模拟（默认模拟）；写 data/qmt_bridge/auto_orders_config.json 的 live")
-        self.btn_sel_live.clicked.connect(self._toggle_sel_live)
-        row.addWidget(self.btn_sel_live)
         row.addStretch(1)
         self.btn_readme = self._btn("📖 使用说明", "ghost")
         self.btn_readme.clicked.connect(self._show_readme)
         row.addWidget(self.btn_readme)
-        self.btn_status = self._btn("⚙ 系统状态", "ghost")
-        self.btn_status.clicked.connect(self._show_status)
-        row.addWidget(self.btn_status)
         self.btn_refresh = self._btn("🔄 刷新", "primary")
         self.btn_refresh.clicked.connect(lambda: self.refresh(manual=True))
         row.addWidget(self.btn_refresh)
@@ -923,15 +833,6 @@ class QmtMonitorTab(QWidget):
         v.addLayout(row)
         dlg.exec_()
 
-    def _show_status(self):
-        if self._status_dlg is None:
-            self._status_dlg = QmtStatusDialog(self)
-        if self._last:
-            self._status_dlg.update_data(self._last)
-        self._status_dlg.show()
-        self._status_dlg.raise_()
-        self._status_dlg.activateWindow()
-
     def _mk_table(self, headers):
         """QMT 终端风格表：只读、整行选中、列分隔线可自由拖动。"""
         t = QTableWidget(0, len(headers))
@@ -1000,51 +901,30 @@ class QmtMonitorTab(QWidget):
             rows = out
         self._fill_table(self.patrol_tbl, rows)
 
-    def _toggle_sel_live(self):
-        """切换选股自动下单 实盘/模拟（默认模拟）。"""
-        try:
-            AO = _load_auto_orders()
-            cur = bool(AO.selection_live())
-            new = not cur
-            AO.set_selection_live(new)
-            self._refresh_sel_live_btn(new)
-            self.status.setText("选股自动下单已切到：%s" % ("实盘" if new else "模拟"))
-        except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "切换失败", str(e))
-
-    def _refresh_sel_live_btn(self, val=None):
-        try:
-            if val is None:
-                val = bool(_load_auto_orders().selection_live())
-            self.btn_sel_live.setText("选股:实盘" if val else "选股:模拟")
-            self.btn_sel_live.setStyleSheet(
-                "color:#FF5252; font-weight:bold;" if val else "")
-        except Exception:  # noqa: BLE001
-            self.btn_sel_live.setText("选股:—")
-
     def _live_gate_status(self):
         try:
             from live import live_trade_switch as _lts
             return _lts.status()
         except Exception:  # noqa: BLE001
             env_live = (os.environ.get("TRADE_LIVE") or "").strip() in ("1", "true", "yes")
-            return {"TRADE_LIVE": env_live, "sub": {}, "effective": {}, "note": ""}
+            return {"TRADE_LIVE": env_live, "periods": {}, "effective": {}, "note": ""}
 
     def _show_live_gate(self):
         st = self._live_gate_status()
         live = bool(st.get("TRADE_LIVE"))
-        sub = st.get("sub") or {}
-        eff = st.get("effective") or {}
+        periods = st.get("periods") or st.get("sub") or {}
+        _lbl = {"short": "短线", "mid": "中线", "long": "长线", "fund": "基金"}
         lines = [
             "总闸 TRADE_LIVE: %s" % ("已开启" if live else "未开启"),
-            "策略子闸: %s" % ("、".join("%s=%s" % (k, "on" if v else "off")
-                                       for k, v in sub.items()) or "无"),
-            "实际生效: %s" % ("、".join("%s=%s" % (k, "live" if v else "dry")
-                                       for k, v in eff.items()) or "无"),
+            "四周期新开仓买单: %s" % ("、".join(
+                "%s=%s" % (_lbl.get(k, k), "实盘" if v else "模拟")
+                for k, v in periods.items()) or "无"),
+            "非周期策略(共振/高息/抄底/做T/解套/风控): 默认打开（只受总闸约束）",
+            "止损/解套/反T等减仓卖单: 由个股 mode/手动开关控制，不受周期开关限制",
         ]
         if not live:
-            lines += ["", "开启方式：在系统终端设置 TRADE_LIVE=1 及对应策略子闸（双重确认）。",
-                      "未解锁时实盘报单仍按 dry_run 执行（不真实下单）。"]
+            lines += ["", "开启位置：自动交易 → 交易与运维 页面顶部「实盘闸门」",
+                      "勾选 总闸 TRADE_LIVE + 四个周期开关（不需要二次确认）。"]
         QMessageBox.information(self, "实盘闸门", "\n".join(lines))
 
     def _fill_table(self, table, rows, color_of=None):
@@ -1317,12 +1197,12 @@ class QmtMonitorTab(QWidget):
         try:
             _st = self._live_gate_status()
             _live = bool(_st.get("TRADE_LIVE"))
-            _n = sum(1 for v in (_st.get("effective") or {}).values() if v)
-            self.btn_live.setText("总实盘闸 %s%s" % (
-                "已解锁" if _live else "未解锁", (" · 生效%d" % _n) if _live else ""))
+            _p = _st.get("periods") or _st.get("sub") or {}
+            _n = sum(1 for v in _p.values() if v)
+            self.btn_live.setText("总实盘闸 %s · 周期%d/4" % (
+                "已解锁" if _live else "未解锁", _n))
         except Exception:  # noqa: BLE001
             self.btn_live.setText("总实盘闸 —")
-        self._refresh_sel_live_btn()
 
         patrol = d.get('_patrol') or []
         self._patrol_rows_cache = patrol
@@ -1357,8 +1237,6 @@ class QmtMonitorTab(QWidget):
         except Exception as _e:  # noqa: BLE001
             print('[qmt] 可转债T+0渲染失败: %s' % _e)
         _save_mon_cache(d)
-        if self._status_dlg is not None:
-            self._status_dlg.update_data(d)
 
     def _render_ledger(self, d):
         """持仓 / 委托 / 成交三表（2026-12-01：列对齐 QMT 交易终端）。"""

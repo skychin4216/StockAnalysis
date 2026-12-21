@@ -11,6 +11,7 @@ import com.chin.stockanalysis.strategy.trade.PositionAdvice
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
 import com.chin.stockanalysis.strategy.trade.TDirectionGate
 import com.chin.stockanalysis.strategy.trade.TPlanCache
+import com.chin.stockanalysis.strategy.trade.TTradeDiscipline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -521,6 +522,14 @@ object AutoTradeExecutor {
                     continue
                 }
             }
+            // 2026-12-22 T纪律闸（镜像 PC）：单票每日2次 / 差价<1.5%不触发 / 单日亏损后停手
+            val tBlock = TTradeDiscipline.checkPlan(ctx, it.code, buyLv, sellLv)
+            if (tBlock != null) {
+                it.status = "skipped"
+                it.note = "T纪律：$tBlock"
+                Log.d(TAG, "T纪律闸跳过 ${it.code}${it.side}: $tBlock")
+                continue
+            }
             val qty = if (it.side == "buy") it.qty else capSellQty(ctx, it.code, it.qty)
             if (qty <= 0) {
                 it.status = "skipped"; it.note = "无可卖数量"
@@ -541,6 +550,7 @@ object AutoTradeExecutor {
                 "filled" -> {
                     it.status = "filled"; it.filledPrice = f.price
                     it.filledQty = f.qty; it.note = "成交"
+                    runCatching { TTradeDiscipline.recordFill(ctx, it.code, it.side, f.price) }
                     fillsAll.add(f); done++
                 }
                 // 2026-11-18 审查修 P0：旧版只改 note、status 仍 "pending" →

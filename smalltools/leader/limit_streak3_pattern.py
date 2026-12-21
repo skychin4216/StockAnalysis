@@ -1,17 +1,22 @@
 # -*- coding: utf-8 -*-
-"""近10个月「3次以上封板、回调一次次日再封板」股票 · 首次涨停前5~10日特征分析 + 预封板龙头打分。
+"""近10个月「强势连板主升」股票 · 首次涨停前5~10日特征分析 + 预封板龙头打分。
 
-用户口径（2026-12-21）：
-  ① 统计近10个月连续封板3次及以上、且运行中间出现「回调一次后次日又立马封板」的股票；
+用户口径（2026-12-21 修正版）：
+  ① 统计近10个月「涨停≥3次」的强势股，形态要求（两种满足其一）：
+     · 连涨节奏：任意连续4个交易日中最多只有1天回撤（其余交易日连续上涨，无连续阴跌）；
+     · 或首板后出现几天连续调整（整理），但调整段必须明显放量（均量≥前5日均量1.5倍，
+       放量=主力吸筹，不论调整日涨跌）。
+     （注：第一版误写成「至少一次间隔=2日」，已按用户更正重写。）
   ② 看它们第一次涨停前 5~10 个交易日的特征；
   ③ 综合成一张选股算法，用来优化现有龙头选股算法。
 
 口径定义：
   · 涨停阈值：主板 9.5% / 双创(30/68) 19.0% / 北交(8/4) 29.0% / ST 4.8%；
   · 涨停簇：相邻涨停间隔 <=4 个交易日（中间允许回调/整理）；
-  · 目标形态（loose）：簇内涨停 >=3 次、跨度 <=15 交易日，且至少出现一次
-    「间隔=2 交易日」（= 涨停 → 回调 1 天 → 次日立马再封板）；
-  · 严格形态（strict）：簇内 >=3 次涨停且每一次间隔都=2（仅作对照，样本极少）；
+  · 目标形态（pattern）：簇内涨停 >=3 次、跨度 <=15 交易日，且满足
+      clean = 窗口内任意滚动4个交易日中「回撤日(close<前收)」<=1 天；
+      voladj = 首板后有调整日(非涨停日)，调整日均量 / 调整日前5日均量 >= 1.5；
+    pattern = clean or voladj；
   · 特征窗口：首次涨停 t0 之前的第 5~10 个交易日（t0-10 .. t0-5），只用截至 t0-5 的日线；
   · 对照组：同一时间窗内、未形成目标形态的其他涨停簇（取簇首次涨停前的同一窗口）。
 
@@ -90,8 +95,9 @@ def _load_turnover(codes, start):
 
 
 def find_episodes(snaps, code, name, start, end):
-    """返回涨停簇列表：每个簇含 lu_idx 列表、gaps、是否 pattern/strict。"""
+    """返回涨停簇列表：每个簇含 lu_idx 列表、gaps、是否 pattern(clean/voladj)。"""
     cl = [_f(s.get("close")) for s in snaps]
+    vol = [_f(s.get("volume")) for s in snaps]
     dt = [str(s.get("date") or "") for s in snaps]
     thr = limit_thr(code, name)
     lu = []
@@ -115,11 +121,38 @@ def find_episodes(snaps, code, name, start, end):
         gaps = [clu[k + 1] - clu[k] for k in range(len(clu) - 1)]
         span = clu[-1] - clu[0]
         strict = bool(len(clu) >= 3 and all(g == 2 for g in gaps))
-        loose = bool(len(clu) >= 3 and span <= 15 and any(g == 2 for g in gaps))
+        # ── 2026-12-21 修正口径 ──
+        # clean：任意滚动4个交易日窗口内回撤日(close<前收)≤1
+        i0, i1 = clu[0], clu[-1]
+        downs = [k for k in range(i0 + 1, i1 + 1) if cl[k] < cl[k - 1]]
+        max_down4 = 0
+        for s in range(i0, i1 - 2):
+            w = 0
+            for k in range(s + 1, min(s + 3, i1) + 1):
+                if cl[k] < cl[k - 1]:
+                    w += 1
+            max_down4 = max(max_down4, w)
+        clean = bool(len(clu) >= 3 and span <= 15 and max_down4 <= 1)
+        # voladj：首板后到末板前的非涨停调整日，均量≥前5日均量1.5倍
+        lu_set = set(clu)
+        adj = [k for k in range(i0 + 1, i1) if k not in lu_set]
+        ratios = []
+        for k in adj:
+            if k >= 5:
+                vprev = sum(vol[k - 5:k]) / 5.0
+                if vprev > 0:
+                    ratios.append(vol[k] / vprev)
+        adj_vr_mean = round(sum(ratios) / len(ratios), 2) if ratios else 0.0
+        adj_vr_min = round(min(ratios), 2) if ratios else 0.0
+        voladj = bool(len(clu) >= 3 and span <= 15 and ratios and adj_vr_mean >= 1.5)
+        pattern = bool(clean or voladj)
         out.append({
             "code": code, "name": name, "lu_idx": clu,
             "lu_dates": [dt[i] for i in clu], "gaps": gaps,
-            "span": span, "strict": strict, "pattern": loose,
+            "span": span, "strict": strict, "pattern": pattern,
+            "clean": clean, "voladj": voladj,
+            "max_down4": max_down4,
+            "adj_days": len(adj), "adj_vr_mean": adj_vr_mean, "adj_vr_min": adj_vr_min,
             "first_idx": clu[0], "first_date": dt[clu[0]],
         })
     return out
@@ -339,7 +372,7 @@ def main():
              and len((e or {}).get("snaps") or []) >= 80]
     turnover = _load_turnover(codes, start)
     rows = []
-    strict_eps, pattern_eps = [], []
+    strict_eps, pattern_eps, clean_eps, voladj_eps = [], [], [], []
     for code in codes:
         ent = store.get(code) or {}
         snaps = [s for s in (ent.get("snaps") or []) if _f(s.get("close")) > 0]
@@ -354,10 +387,17 @@ def main():
                    "first_date": ep["first_date"], "lu_dates": ep["lu_dates"],
                    "gaps": ep["gaps"], "n_lu": len(ep["lu_idx"]),
                    "pattern": ep["pattern"], "strict": ep["strict"],
+                   "clean": ep.get("clean"), "voladj": ep.get("voladj"),
+                   "max_down4": ep.get("max_down4"), "adj_days": ep.get("adj_days"),
+                   "adj_vr_mean": ep.get("adj_vr_mean"),
                    "features": feat}
             rows.append(row)
             if ep["pattern"]:
                 pattern_eps.append(row)
+            if ep.get("clean"):
+                clean_eps.append(row)
+            if ep.get("voladj"):
+                voladj_eps.append(row)
             if ep["strict"]:
                 strict_eps.append(row)
     weights, base = fit_weights(rows)
@@ -437,6 +477,8 @@ def main():
         "episodes_total": len(rows),
         "pattern_episodes": len(pattern_eps),
         "pattern_stocks": len({r["code"] for r in pattern_eps}),
+        "clean_episodes": len(clean_eps),
+        "voladj_episodes": len(voladj_eps),
         "strict_episodes": len(strict_eps),
         "base_rate": round(base * 100.0, 1),
         "factor_cmp": factor_cmp,
@@ -463,9 +505,10 @@ def main():
     if a.json:
         print(json.dumps(doc, ensure_ascii=False, indent=1))
     else:
-        print("窗口 %s ~ %s｜宇宙 %d 只｜涨停簇 %d 个｜目标形态 %d 段 / %d 只（严格 %d 段）｜基准命中率 %.1f%%"
+        print("窗口 %s ~ %s｜宇宙 %d 只｜涨停簇 %d 个｜目标形态 %d 段 / %d 只"
+              "（连涨节奏clean=%d 放量调整voladj=%d）｜基准命中率 %.1f%%"
               % (start, end, len(codes), len(rows), len(pattern_eps),
-                 doc["pattern_stocks"], len(strict_eps), doc["base_rate"]))
+                 doc["pattern_stocks"], len(clean_eps), len(voladj_eps), doc["base_rate"]))
         print("--- 因子对比（目标 vs 对照）---")
         for f, st in sorted(factor_cmp.items(), key=lambda kv: -abs(kv[1]["diff_mean"])):
             print("  %-14s 目标均%8.3f 中位%8.3f | 对照均%8.3f 中位%8.3f | 差%+8.3f"

@@ -1,0 +1,21 @@
+{
+ "exit_mode": "report",
+ "crash_half": {
+  "short": false,
+  "mid": true,
+  "long": false,
+  "fund": false
+ },
+ "crash_anchor_max": {
+  "short": 0,
+  "mid": 2,
+  "long": 0,
+  "fund": 0
+ },
+ "observe_exits": {
+  "stall_index": true,
+  "trail8": true,
+  "ma10": true,
+  "big_bear": false
+ }
+}

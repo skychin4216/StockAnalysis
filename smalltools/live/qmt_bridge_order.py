@@ -212,8 +212,8 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
     if not token:
         # 三闸（总闸/子闸/桥接启用+账号）未全开 → 不写单，落到待补单
         reasons.append(
-            "live token 为空：QMT 桥接闸未全开（TRADE_LIVE=1 + LIVE_TRADING=1 + "
-            "LIVE_RESONANCE=1 且 exe 桥接启用并已填资金账号）。"
+            "live token 为空：QMT 桥接闸未开（需 TRADE_LIVE=1 且 exe 桥接启用并已填资金账号；"
+            "周期买单还要对应 LIVE_SHORT/MID/LONG/FUND=1；减仓卖单只需总闸+个股mode）。"
             "单已落盘待补单，不会丢失。")
         _save_pending(orders, reasons)
         return {"ok": False, "submitted": 0, "route": "pending",

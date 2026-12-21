@@ -146,33 +146,16 @@ def diagnose():
 
 
 def selection_live():
-    """选股自动下单 实盘/模拟 开关（2026-12-21，默认模拟）。
+    """已废弃（2026-12-22）：选股实盘改由四周期开关 live_trade_switch 控制。
 
-    存 data/qmt_bridge/auto_orders_config.json 的 `live` 字段（exe QMT 页「选股实盘/模拟」切换），
-    环境变量 AUTO_ORDERS_LIVE=1 可覆盖。True=候选买单按实盘(sim=False)下发；
-    False=模拟(sim=True；若 QMT 是实盘账号，qmt_inner_config.write_orders 会过滤掉模拟单)。
+    保留函数仅为兼容旧调用，恒返回 False（不允许旧“选股:实盘”单键绕过周期开关）。
     """
-    try:
-        cfg = _load(AUTO_ORDERS_CONFIG, {})
-        if isinstance(cfg, dict) and cfg.get('live') is not None:
-            return bool(cfg.get('live'))
-    except Exception:  # noqa: BLE001
-        pass
-    return str(os.environ.get('AUTO_ORDERS_LIVE', '')).strip().lower() in ('1', 'true', 'yes', 'on')
+    return False
 
 
 def set_selection_live(live):
-    """写 auto_orders_config.json 的 live（保留 max_orders/note 等字段）。"""
-    cfg = _load(AUTO_ORDERS_CONFIG, {})
-    if not isinstance(cfg, dict):
-        cfg = {}
-    cfg['live'] = bool(live)
-    tmp = AUTO_ORDERS_CONFIG + '.tmp'
-    os.makedirs(os.path.dirname(AUTO_ORDERS_CONFIG), exist_ok=True)
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(cfg, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, AUTO_ORDERS_CONFIG)
-    return cfg
+    """已废弃（2026-12-22）：请改用 live_trade_switch.set_flags 的四周期开关。"""
+    return None
 
 
 def auto_orders_enabled():
@@ -463,9 +446,12 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         _ci(['名称'], 0), _ci(['代码', '股票代码'], 1), _ci(['来源', '信号'], 2),
         _ci(['板块'], 3), _ci(['周期'], 4))
     I_PRICE = _ci(['低吸区', '买入区', '现价'], 11)
-    # 允许的周期白名单（默认只做短线；AUTO_ORDERS_PERIODS=短线,中线 可放开）
-    _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线').strip() or '短线'
+    # 允许的周期（2026-12-22 四周期开关版）：默认四个周期都参与；真正放行由
+    # live_trade_switch.should_live_period(周期) 决定（TRADE_LIVE + 该周期开关）。
+    _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线,中线,长线,基金').strip() or '短线,中线,长线,基金'
     allowed_periods = {x.strip() for x in _periods.split(',') if x.strip()}
+    _PKEY = {'短线': 'short', '中线': 'mid', '长线': 'long', '基金': 'fund',
+             'short': 'short', 'mid': 'mid', 'long': 'long', 'fund': 'fund'}
     fills = _load(FILLS, {})
     state = _load(STATE, {})
     today = time.strftime('%Y-%m-%d')
@@ -484,7 +470,6 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     if state.get('date') != today:
         state = {'date': today, 'sent': []}
     sent.update(state.get('sent') or [])
-    _sel_live = selection_live()
     orders = []
     # 2026-12-16：逐票过滤原因台账（0 单时也能说清「为什么没单」）
     _skip = []   # [(code, name, reason)]
@@ -498,7 +483,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         src, board, period = row[I_SRC], row[I_BOARD], row[I_PERIOD]
         # 2026-12-11：PC 主表周期列可能是 short/mid/long，配置白名单是中文；
         # 不归一化会静默 0 单（今天下午 QMT 看不到策略信号的直接原因）。
-        period = {'short': '短线', 'mid': '中线', 'long': '长线'}.get(str(period).strip(), period)
+        period = {'short': '短线', 'mid': '中线', 'long': '长线', 'fund': '基金'}.get(str(period).strip(), period)
         if period not in allowed_periods:
             _skip.append((str(code), str(name), '周期=%s 不在白名单 %s'
                           % (period, sorted(allowed_periods)))); continue
@@ -507,6 +492,15 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         bare = str(code).replace('.SH','').replace('.SZ','')
         if bare in sent:
             _skip.append((str(code), str(name), '今日已下单（去重）')); continue
+        # 2026-12-22 四周期开关：只拦新开仓买单；开关未开的周期只模拟统计，不写 QMT。
+        period_key = _PKEY.get(str(period).strip(), '')
+        try:
+            from live import live_trade_switch as _LTS
+            _gate_ok, _gate_why = _LTS.should_live_period(period_key)
+        except Exception as _ge:  # noqa: BLE001
+            _gate_ok, _gate_why = False, '闸门异常:%s' % str(_ge)[:60]
+        if not _gate_ok:
+            _skip.append((str(code), str(name), '%s（仅模拟，不发QMT）' % _gate_why)); continue
         full = bare + ('.SH' if bare.startswith(('6','5','9')) else '.SZ')
         # QMT策略读 qmt_code + price(必须>0)；价格取候选低吸档首位或实时快照
         px = 0.0
@@ -531,15 +525,27 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         orders.append({
             'id': 'AUTO|%s|%s' % (today, bare),
             'qmt_code': full, 'code': full, 'name': name, 'side': 'buy',
-            'qty': _qty,
             'price': round(px, 2), 'order_type': 'limit',
-            'reason': ('自动实盘下单·%s' if _sel_live else '自动模拟下单·%s') % (str(src or 'WBO')[:14]),
+            'qty': _qty,
+            'period': period_key,
+            'reason': '周期新开仓·%s·实盘' % str(period),
             'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'auto_orders',
             'tag': 'WBO_AUTO',
-            'sim': (not _sel_live),
+            'sim': False,   # 实盘账户：仅放行的周期新开仓买单，显式实盘
         })
         sent.add(bare)
         if len(orders) >= max_orders: break
+    # 2026-12-22 回撤控制（观察/CRASH 分档）：CRASH 时中线半仓 + 同锚点上限2只（其余周期不动）
+    try:
+        from live import drawdown_guard as _DG
+        _dst = _DG.market_state_now()
+        _orders2, _dg_acts = _DG.apply_open_policy(orders, _dst)
+        if _dg_acts:
+            orders = _orders2
+            print('[auto_orders] CRASH降仓/限仓 state=%s acts=%s'
+                  % (_dst, json.dumps(_dg_acts, ensure_ascii=False)))
+    except Exception as _dge:  # noqa: BLE001
+        print('[auto_orders] drawdown_guard 跳过: %s' % str(_dge)[:100])
     _ts = time.strftime('%Y-%m-%d %H:%M:%S')
     if not orders:
         # 2026-12-16：0 单也要留执行记录（时间 + 为什么没单）
@@ -576,7 +582,8 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     # live=True + 账号属性 sim_account=True = 模拟下单(sim=true)，不会真买。
     try:
         from qmt import qmt_inner_config as _QC 
-        meta = {'source': 'auto_orders', 'sim': (not _sel_live), 'selection_live': bool(_sel_live)}
+        meta = {'source': 'auto_orders', 'sim': False, 'selection_live': True,
+                'note': '四周期开关放行新开仓买单（实盘账户）'}
         n = _QC.write_orders(orders, meta=meta, live=True)
         print('[auto_orders] write_orders ->', n)
     except Exception as e:
@@ -593,15 +600,14 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         'allowed_periods': sorted(allowed_periods),
         'sent_count': len(sent),
         'skipped': _skip[:50], 'skip_count': len(_skip),
-        'reason': '已写入 orders.json（%s）' % ('实盘' if _sel_live else '模拟'),
-        'selection_live': bool(_sel_live),
+        'reason': '已写入 orders.json（四周期开关放行·实盘）',
+        'selection_live': True,
         'push_asof': str(push.get('asof') or ''),
         'orders': [{'code': o.get('code'), 'name': o.get('name'),
                     'side': o.get('side'), 'qty': o.get('qty'),
                     'price': o.get('price'), 'id': o.get('id')} for o in orders],
     })
-    print('[auto_orders] 写入 %d 笔%s订单 -> orders.json' % (
-        len(orders), '实盘' if _sel_live else '模拟'))
+    print('[auto_orders] 写入 %d 笔实盘订单 -> orders.json（四周期开关放行）' % len(orders))
     for o in orders: print('  ', o['code'], o['name'], o['side'], o['qty'])
     # 2026-12-07：QMT 轮询 70~140s/轮、心跳/token TTL 只有 30s，
     # 一次性 write_orders 签发的 token 必然在下一轮读到前过期 → 整批 BLOCKED。

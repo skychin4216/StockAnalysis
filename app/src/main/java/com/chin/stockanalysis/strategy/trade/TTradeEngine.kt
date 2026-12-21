@@ -963,6 +963,14 @@ class TTradeEngine(private val context: Context) {
             return 0L
         }
 
+        // 2026-12-22 T纪律闸：单票每日2次 / 预期差价<1.5%不触发 / 单日亏损后停手
+        val tBlock = TTradeDiscipline.checkOpen(context, signal.stockCode, tradeType,
+            signal.suggestedPrice, signal.targetPrice, today)
+        if (tBlock != null) {
+            android.util.Log.w("TTradeEngine", "T纪律闸跳过 ${signal.signalType} ${signal.stockCode}: $tBlock")
+            return 0L
+        }
+
         // 开仓腿：插入新的 OPEN 记录
         val record = TTradeRecordEntity(
             stockCode = signal.stockCode,

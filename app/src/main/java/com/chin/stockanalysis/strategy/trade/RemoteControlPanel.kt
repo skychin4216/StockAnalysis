@@ -1321,7 +1321,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setBackgroundColor(0xFFFDE7E7.toInt())
         }
         val title = TextView(context).apply {
-            text = "🔴 实盘三闸（点标题展开 · 紧急停手）"
+            text = "🔴 实盘闸（总闸 + 四周期）"
             textSize = 12f; setTextColor(0xFFB71C1C.toInt())
             setTypeface(null, Typeface.BOLD)
         }
@@ -1359,8 +1359,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             background = rnd(0xFFC62828.toInt(), 6.dp())
             setOnClickListener {
                 applyPatch(JSONObject()
-                    .put("TRADE_LIVE", true).put("LIVE_RESONANCE", true)
-                    .put("LIVE_STOCK", true).put("LIVE_FUND", true), "开启中…")
+                    .put("TRADE_LIVE", true)
+                    .put("LIVE_SHORT", true).put("LIVE_MID", true)
+                    .put("LIVE_LONG", true).put("LIVE_FUND", true), "开启中…")
             }
         })
         btnRow.addView(TextView(context).apply {
@@ -1372,8 +1373,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             background = rnd(0xFF2E7D32.toInt(), 6.dp())
             setOnClickListener {
                 applyPatch(JSONObject()
-                    .put("TRADE_LIVE", false).put("LIVE_RESONANCE", false)
-                    .put("LIVE_STOCK", false).put("LIVE_FUND", false), "停手中…")
+                    .put("TRADE_LIVE", false)
+                    .put("LIVE_SHORT", false).put("LIVE_MID", false)
+                    .put("LIVE_LONG", false).put("LIVE_FUND", false), "停手中…")
             }
         })
         btnRow.addView(TextView(context).apply {
@@ -1386,7 +1388,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         })
         body.addView(btnRow)
         body.addView(TextView(context).apply {
-            text = "⚠ 开闸后 PC 共振/三周期/基金可真实下单；APK 永远虚拟盘。"; textSize = 10f
+            text = "⚠ 周期开关只拦新开仓买单；止损/解套/反T由个股 mode 控制；APK 永远虚拟盘。"; textSize = 10f
             setTextColor(0xFF8E0000.toInt())
         })
         loadGateStatus(status, title)
@@ -1409,14 +1411,15 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private fun showGateStatus(g: JSONObject?, status: TextView, title: TextView? = null) {
         if (g == null) { status.text = "⚠ PC 未返回闸状态"; return }
         val eff = g.optJSONObject("effective") ?: JSONObject()
-        val live = listOf("resonance", "stock", "fund").any { eff.optBoolean(it, false) }
+        val live = listOf("short", "mid", "long", "fund").any { eff.optBoolean(it, false) }
         title?.setTextColor(if (live) 0xFFC62828.toInt() else 0xFF2E7D32.toInt())
-        title?.text = if (live) "🔴 实盘已开（点标题展开 · 紧急停手）"
+        title?.text = if (live) "🔴 实盘已开（总闸+周期）"
                       else "🔒 实盘全关（点标题展开 · 一键开）"
-        val sub = g.optJSONObject("sub") ?: JSONObject()
+        val sub = g.optJSONObject("periods") ?: g.optJSONObject("sub") ?: JSONObject()
         status.text = "总闸 ${if (g.optBoolean("TRADE_LIVE")) "开" else "关"} · " +
-            "共振${if (sub.optBoolean("resonance")) "开" else "关"} / " +
-            "三周期${if (sub.optBoolean("stock")) "开" else "关"} / " +
+            "短线${if (sub.optBoolean("short")) "开" else "关"} / " +
+            "中线${if (sub.optBoolean("mid")) "开" else "关"} / " +
+            "长线${if (sub.optBoolean("long")) "开" else "关"} / " +
             "基金${if (sub.optBoolean("fund")) "开" else "关"} · " +
             "生效 ${if (live) "🔴允许真单" else "🔒模拟"}"
     }

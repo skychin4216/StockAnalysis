@@ -741,19 +741,18 @@ class TradeOpsTab(QWidget):
         outer.addWidget(self.main_tabs, 1)
 
     def _build_gate_box(self):
-        box = QGroupBox("实盘闸门（TRADE_LIVE 总闸 + 策略子闸；默认全关，开启前二次确认）")
+        box = QGroupBox("实盘闸门（总闸 TRADE_LIVE + 四周期开关：只拦新开仓买单）")
         lay = QHBoxLayout(box)
         lay.setContentsMargins(8, 4, 8, 4)
         lay.setSpacing(10)
         self._gate_checks = {}
         self._gate_syncing = False
         for _key, _label, _tip in (
-            ("TRADE_LIVE", "总闸 TRADE_LIVE", "全仓库唯一总闸：关闭时所有策略子闸都不生效（全模拟/dry_run）"),
-            ("LIVE_STOCK", "选股 LIVE_STOCK", "三周期选股真单子闸"),
-            ("LIVE_RESONANCE", "共振 LIVE_RESONANCE", "共振买卖真单子闸（同时是 QMT 桥接签发 token 的子闸）"),
-            ("LIVE_FUND", "基金 LIVE_FUND", "基金策略真单子闸"),
-            ("LIVE_DIVIDEND", "高息 LIVE_DIVIDEND", "高息策略真单子闸"),
-            ("LIVE_DIP", "抄底 LIVE_DIP", "抄底策略真单子闸"),
+            ("TRADE_LIVE", "总闸 TRADE_LIVE", "全局唯一总闸：关闭时所有真实报单都不允许（全模拟统计）"),
+            ("LIVE_SHORT", "短线 LIVE_SHORT", "短线选股新开仓买单放行"),
+            ("LIVE_MID", "中线 LIVE_MID", "中线选股新开仓买单放行"),
+            ("LIVE_LONG", "长线 LIVE_LONG", "长线选股新开仓买单放行"),
+            ("LIVE_FUND", "基金 LIVE_FUND", "基金新开仓买单放行"),
         ):
             cb = QCheckBox(_label)
             cb.setToolTip(_tip)
@@ -772,8 +771,8 @@ class TradeOpsTab(QWidget):
             from live import live_trade_switch as _lts
             return _lts.status()
         except Exception as e:  # noqa: BLE001
-            return {"TRADE_LIVE": False, "sub": {}, "effective": {}, "flags": {},
-                    "env_overrides": {}, "note": str(e)}
+            return {"TRADE_LIVE": False, "periods": {}, "effective": {},
+                    "flags": {}, "env_overrides": {}, "note": str(e)}
 
     def _refresh_gates(self):
         if not hasattr(self, "_gate_checks"):
@@ -782,21 +781,22 @@ class TradeOpsTab(QWidget):
         self._gate_syncing = True
         try:
             self._gate_checks["TRADE_LIVE"].setChecked(bool(st.get("TRADE_LIVE")))
-            sub = st.get("sub") or {}
+            periods = st.get("periods") or st.get("sub") or {}
             for _k, _cb in self._gate_checks.items():
                 if _k == "TRADE_LIVE":
                     continue
-                _name = {"LIVE_STOCK": "stock", "LIVE_RESONANCE": "resonance",
-                         "LIVE_FUND": "fund", "LIVE_DIVIDEND": "dividend",
-                         "LIVE_DIP": "dip"}.get(_k)
-                _cb.setChecked(bool(sub.get(_name)))
+                _p = {"LIVE_SHORT": "short", "LIVE_MID": "mid",
+                      "LIVE_LONG": "long", "LIVE_FUND": "fund"}.get(_k)
+                _cb.setChecked(bool(periods.get(_p)))
         finally:
             self._gate_syncing = False
         eff = st.get("effective") or {}
         envs = st.get("env_overrides") or {}
-        txt = "总闸=%s｜生效: %s" % (
+        lbl = {"short": "短线", "mid": "中线", "long": "长线", "fund": "基金"}
+        txt = "总闸=%s｜%s" % (
             "开" if st.get("TRADE_LIVE") else "关",
-            "、".join("%s=%s" % (k, "live" if v else "dry") for k, v in eff.items()) or "—")
+            "、".join("%s=%s" % (lbl.get(k, k), "实盘" if v else "模拟")
+                     for k, v in (eff.items() if eff else periods.items())) or "—")
         if envs:
             txt += "｜⚠ 环境变量覆盖: " + ",".join(envs.keys())
         self.gate_lbl.setText(txt)
@@ -809,27 +809,12 @@ class TradeOpsTab(QWidget):
             return
         try:
             from live import live_trade_switch as _lts
-        except Exception as e:  # noqa: BLE001
-            from PyQt5.QtWidgets import QMessageBox
-            QMessageBox.warning(self, "实盘闸门不可用", str(e))
-            self._refresh_gates()
-            return
-        if on:
-            from PyQt5.QtWidgets import QMessageBox
-            _what = ("总闸 TRADE_LIVE（所有策略真单总开关）" if key == "TRADE_LIVE"
-                     else "策略子闸 %s" % key)
-            _ans = QMessageBox.question(
-                self, "确认开启实盘闸门",
-                "确定要开启 %s 吗？\n\n开启后满足条件的订单会按真实券商通道报单（不是模拟）。" % _what,
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-            if _ans != QMessageBox.Yes:
-                self._refresh_gates()
-                return
-        try:
             _lts.set_flags({key: bool(on)})
         except Exception as e:  # noqa: BLE001
-            from PyQt5.QtWidgets import QMessageBox
-            QMessageBox.warning(self, "写入失败", str(e))
+            try:
+                self.gate_lbl.setText("写入失败: %s" % str(e)[:60])
+            except Exception:  # noqa: BLE001
+                pass
         self._refresh_gates()
 
     def _run_cloud_sync(self):
