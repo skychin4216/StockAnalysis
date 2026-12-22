@@ -189,12 +189,12 @@ class MarketOverviewTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._worker = None
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再执行。
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.refresh)
         self._indices = []
         self._build_ui()
         self._load_static()
-        QTimer.singleShot(0, self.refresh)
 
     def _build_ui(self):
         root = QVBoxLayout(self)
@@ -253,8 +253,6 @@ class MarketOverviewTab(QWidget):
         self._interval = interval
         self.status.setText("%s  %s" % (label, time.strftime("%H:%M:%S")))
         self.status.setStyleSheet("font-weight:bold;color:%s;font-size:12px;" % color)
-        if self._timer.isActive():
-            self._timer.start(interval)
 
     def _fill_headlines(self):
         while self.news_box.count():
@@ -344,9 +342,7 @@ class MarketOverviewTab(QWidget):
         self.index_row.addStretch(1)
 
     def showEvent(self, e):
-        super().showEvent(e)
-        if not self._timer.isActive():
-            self._timer.start(getattr(self, "_interval", 30000))
+        super().showEvent(e)  # 2026-12-22：不自动刷新（点「刷新」）
 
     def hideEvent(self, e):
         self._timer.stop()

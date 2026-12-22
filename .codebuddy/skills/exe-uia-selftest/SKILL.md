@@ -87,8 +87,10 @@ def click_rect(r):
 - **窗口匹配用「智能量化交易系统」**，不要用 "AutoQuant" —— 后者会匹配到资源管理器窗口
   （标题含 `AutoQuant-GUI_old`），导致 `child_window` 找不到控件、白跑一轮。
 - **点击点两次**：第一次常被窗口激活吃掉（焦点切换），第二次才真正触发。
-- **先画页面再加载**：验证新增页面时，若 `__init__` 里同步 reload，会阻塞首次绘制 ——
-  应改为 `QTimer.singleShot(0, self.reload)`（见 `auction_tab.py` / `ambush_patrol_tab.py`）。
+- **禁止自动刷新/自动加载（2026-12-22，详见 skill `exe-manual-refresh`）**：
+  exe 页面打开/切页不得自动刷新、自动起线程取数或自动算算法（含 `QTimer.singleShot(..., refresh)`、
+  `showEvent` 自动 reload、周期定时器、启动预热）；必须给显式「刷新/重算/计算」按钮，用户点击后再执行。
+  旧条目「改为 `QTimer.singleShot(0, self.reload)`」已作废；后台守护（自动选股/自动做T等）不受影响。
 - **判据是文本变化**：点击后必须有可观测的状态文案变化（按钮禁用、状态栏、状态标签），
   否则「点了没反应」无法与「点错了控件」区分。
 

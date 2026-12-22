@@ -141,9 +141,6 @@ class TPatrolTab(QWidget):
         self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)
-        self.auto_chk = QCheckBox("自动刷新 30s")
-        self.auto_chk.setChecked(True)
-        top.addWidget(self.auto_chk)
         self.status = QLabel("")
         top.addWidget(self.status, 1)
         v.addLayout(top)
@@ -177,16 +174,10 @@ class TPatrolTab(QWidget):
         v.addWidget(split, 1)
 
     def showEvent(self, e):
-        super().showEvent(e)
-        if self.auto_chk.isChecked():
-            self.timer.start()
+        super().showEvent(e)  # 2026-12-22：不自动刷新（点「刷新」）
 
     def hideEvent(self, e):
-        self.timer.stop()
         super().hideEvent(e)
-
-    def _on_timer(self):
-        self.refresh()
 
     def _index_cards(self):
         try:

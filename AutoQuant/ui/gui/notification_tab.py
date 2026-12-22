@@ -91,11 +91,9 @@ class NotificationPanelTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._rows = []
-        self._timer = QTimer(self)
-        self._timer.setInterval(30000)
-        self._timer.timeout.connect(self.refresh)
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再读取。
+        self._timer = None
         self._build_ui()
-        QTimer.singleShot(0, self.refresh)
 
     def _build_ui(self):
         root = QVBoxLayout(self)
@@ -128,12 +126,9 @@ class NotificationPanelTab(QWidget):
         root.addWidget(self.scroll, 1)
 
     def showEvent(self, e):
-        super().showEvent(e)
-        if self._timer is not None and not self._timer.isActive():
-            self._timer.start()
+        super().showEvent(e)  # 2026-12-22：不自动刷新
 
     def hideEvent(self, e):
-        self._timer.stop()
         super().hideEvent(e)
 
     def _clear_list(self):

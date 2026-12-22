@@ -195,7 +195,7 @@ class AccountOverviewTab(QWidget):
     HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "参数", "备注", "操作方式"]
     WIDTH = [110, 130, 55, 80, 60, 55, 90, 150, 150, 100]
 
-    def __init__(self, parent=None, auto_refresh=True):
+    def __init__(self, parent=None, auto_refresh=False):
         super().__init__(parent)
         self.rows = []          # 股票行（按账户顺序）
         self.groups = []        # [{label, rate, codes, rows, collapsed}]
@@ -205,45 +205,14 @@ class AccountOverviewTab(QWidget):
         self._loaded = False
         self._locked = set()    # 裸码集合：锁定仓（locked/core）→ 不做T、不自动买卖
         self._init_ui()
-        # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：
-        # 持仓页加可见性感知定时器（仅页面可见时轮询），默认开、30s 一轮。
-        # 范式对齐 QmtMonitorTab：showEvent 起 / hideEvent 停 → 隐藏页不抢 GIL/IO。
-        self._timer = QTimer(self)
-        self._timer.setInterval(AUTO_REFRESH_MS)
-        self._timer.timeout.connect(self._auto_tick)
-        if auto_refresh:
-            self.refresh()
-        else:
-            # 2026-10-29：refresh() 要 tp.load_store()（首开 20s 级），延后到事件循环/切页时再算
-            self.table.setRowCount(0)
-            self.setToolTip("本页首次打开时自动加载（约数秒）")
+        # 2026-12-22 用户口径：exe 页面不自动刷新，仅保留「刷新」按钮手动执行。
+        self.lbl.setText("账户数据 · 点击「刷新」加载")
+        self.table.setRowCount(0)
+        self.setToolTip("点击「刷新」加载（约数秒）")
 
     def ensure_loaded(self):
-        if not self._loaded:
-            self._loaded = True
-            self.refresh()
-
-    def showEvent(self, e):
-        super().showEvent(e)
-        if self.auto_chk is not None and self.auto_chk.isChecked():
-            self._timer.start()
-
-    def hideEvent(self, e):
-        self._timer.stop()
-        super().hideEvent(e)
-
-    def _auto_tick(self):
-        """自动刷新一轮。失败静默（不弹窗），保留上次数据。"""
-        try:
-            self.refresh()
-        except Exception:  # noqa: BLE001
-            pass
-        # 刷新后刷新时间戳文案
-        try:
-            self.lbl.setText("账户数据 · 自动刷新 %ds · 最近刷新 %s" % (
-                AUTO_REFRESH_MS // 1000, QTime.currentTime().toString("HH:mm:ss")))
-        except Exception:  # noqa: BLE001
-            pass
+        """手动刷新制：不再自动加载（保留方法仅为旧调用兼容，不执行）。"""
+        return
 
     def _init_ui(self):
         root = QVBoxLayout(self)
@@ -280,14 +249,9 @@ class AccountOverviewTab(QWidget):
         top.addWidget(self.btn_nl)
         top.addStretch()
         root.addLayout(top)
-        # 2026-12-21：自动刷新+时间戳单独一行（避免把主窗口横向最小宽度撑到 1100+，左右拉不动）
+        # 2026-12-21：时间戳单独一行（自动刷新已移除，手动点击「刷新」）
         sub = QHBoxLayout()
-        self.auto_chk = QCheckBox("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000))
-        self.auto_chk.setChecked(True)
-        self.auto_chk.setToolTip("勾选后本页可见时每 %d 秒自动刷新一次持仓/浮盈" % (AUTO_REFRESH_MS // 1000))
-        self.auto_chk.clicked.connect(self._toggle_auto)
-        sub.addWidget(self.auto_chk)
-        self.lbl = QLabel("账户数据 · 最近刷新 —")
+        self.lbl = QLabel("账户数据 · 点击「刷新」加载")
         self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
         sub.addWidget(self.lbl)
         sub.addStretch()
@@ -354,10 +318,9 @@ class AccountOverviewTab(QWidget):
             self.btn_refresh.setText("刷新")
         except Exception:  # noqa: BLE001
             pass
-        # 2026-12-15：刷新后更新时间戳（手动刷新与自动刷新共用）
+        # 2026-12-22：手动刷新时间戳
         try:
-            self.lbl.setText("账户数据 · %s · 最近刷新 %s" % (
-                ("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000)) if self.auto_chk.isChecked() else "手动刷新",
+            self.lbl.setText("账户数据 · 手动刷新 · 最近刷新 %s" % (
                 QTime.currentTime().toString("HH:mm:ss")))
         except Exception:  # noqa: BLE001
             pass
@@ -689,16 +652,6 @@ class AccountOverviewTab(QWidget):
         self._save_holding(v, old_code=(item or {}).get("code"))
         self.refresh()
 
-    def _toggle_auto(self):
-        """切换自动刷新开关（勾上且本页可见 → 立即起表；取消 → 停表）。"""
-        if self.auto_chk.isChecked():
-            self._timer.start()
-        else:
-            self._timer.stop()
-        self.lbl.setText("账户数据 · %s · 最近刷新 %s" % (
-            ("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000)) if self.auto_chk.isChecked() else "手动刷新",
-            QTime.currentTime().toString("HH:mm:ss")))
-
     def _toggle_lock(self):
         """锁定/解锁选中持仓（2026-11-14 用户需求：标出哪些持仓不能动）。
 
@@ -886,11 +839,12 @@ class WatchlistTab(QWidget):
     HEAD = ["代码", "名称", "现价", "低吸区", "高抛区", "振幅%", "结论/建议", "备注"]
     WIDTH = [70, 90, 70, 70, 70, 60, 320, 190]
 
-    def __init__(self, parent=None, auto_refresh=True):
+    def __init__(self, parent=None, auto_refresh=False):
         super().__init__(parent)
         self._loaded = False
         self.rows = []
         self._init_ui()
+        # 2026-12-22：exe 不自动刷新（点「刷新行情」再执行）
         if auto_refresh:
             self.refresh()
 
@@ -926,8 +880,8 @@ class WatchlistTab(QWidget):
         root.addWidget(self.table)
 
     def ensure_loaded(self):
-        if not self._loaded:
-            self.refresh()
+        """2026-12-22 手动刷新制：不再自动加载。"""
+        return
 
     def refresh(self):
         self._loaded = True
@@ -1007,13 +961,7 @@ class HoldingsMergedTab(QTabWidget):
         self._manage_dlg = None
         self._eval_dlg = None
         self._init_ui()
-        self.currentChanged.connect(self._on_tab_changed)
-        # 默认停在「账户」页（不会触发 currentChanged）→ 稍后再补加载，
-        # 让主窗口先完整画出来。
-        # 2026-12-16：原来固定延迟 **7 秒**才开始加载（用户看到「账户页很久不显示」，
-        # 叠加 1.85s 联网 = 约 10 秒才出数）。取数已改后台线程，改成 600ms 后
-        # 由后台线程加载 → 主窗口先画出来，数据约 1 秒内跟上，且界面不再冻结。
-        QTimer.singleShot(600, lambda: self._ensure(self.overview))
+        # 2026-12-22 用户口径：exe 页面不自动刷新/不自动加载；所有子页只显示提示，点各自「刷新」再执行。
 
     def set_eval_factory(self, fn):
         """注入「买卖评估」页面工厂（主窗口的 _build_holding_tab），点按钮弹对话框。"""
@@ -1112,8 +1060,8 @@ class HoldingsMergedTab(QTabWidget):
             fn()
 
     def _on_tab_changed(self, idx):
-        """2026-10-29 懒加载：某页首次被选中时才加载它的数据（首开要 load_store）。"""
-        QTimer.singleShot(0, lambda: self._ensure(self.widget(idx)))  # 先画页面再加载
+        """2026-12-22：不再自动加载（手动点各页「刷新」）。"""
+        return
 
     def refresh_all(self):
         for w in (self.overview, self.tt_tab, self.un_tab, self.notify_tab):

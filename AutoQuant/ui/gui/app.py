@@ -1485,6 +1485,13 @@ class MainWindow(QMainWindow):
             from ui.gui.qmt_status_tab import QmtStatusTab as _QmtStatusTab
             self.qmt_status_tab = LazyTab(lambda: _QmtStatusTab(), "QMT系统状态")
             right_panel.addTab(self.qmt_status_tab, "QMT系统状态")
+            # 2026-12-22 用户口径：任务管理（原模拟盘任务管理）与模拟盘页提升到与 QMT 同级
+            from ui.gui.auto_trade_tab import AutoTradeTab as _AutoTradeTab
+            self.auto_trade_tab = LazyTab(lambda: _AutoTradeTab(), "任务管理")
+            right_panel.addTab(self.auto_trade_tab, "任务管理")
+            from ui.gui.paper_monitor_tab import PaperMonitorTab as _PaperMonitorTab
+            self.paper_tab = LazyTab(lambda: _PaperMonitorTab(), "模拟盘")
+            right_panel.addTab(self.paper_tab, "模拟盘")
         except Exception as _e:
             print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
 
@@ -1641,7 +1648,7 @@ class MainWindow(QMainWindow):
         # （python 6.2GB / AutoQuant-GUI 4.3GB）。用户口径：**放到「自动交易」面板，
         # 经手动点击之后再执行**（见 ui/gui/trade_ops_tab.py 的「☁ 下载 7 包 → 拟合 →
         # 上传参数」按钮）。启动这里只做**只读检查**（发现新包只提示，不下载不拟合）。
-        QTimer.singleShot(2000, self._cloud_sync_startup_check)
+        # 2026-12-22 用户口径：exe 不自动刷新/不自动检查；状态栏「云端同步」按钮手动触发。
 
     # ── 云端自动闭环 ──────────────────────────────────────────────────────
     def _cloud_sync_startup_check(self):
@@ -3018,7 +3025,8 @@ def main():
 
     # 启动局域网数据服务(供 APK 客户端直连: 候选/轮动/实时推送)
     # 2026-11-07：延迟到事件循环启动后再起，避免阻塞首屏绘制与 splash 关闭。
-    QTimer.singleShot(2500, window._prewarm_common_tabs)
+    # 2026-12-22 用户口径：exe 端不要自动刷新/预热页面（启动后卡在「加载中：四周期刷新…」的
+    # 根因就是这里 2.5s 后在 GUI 线程同步构造 12 个页面）→ 移除自动预热，全部改为点开再构建。
     QTimer.singleShot(800, lambda: _start_data_service(window))
     QTimer.singleShot(3000, lambda: _boot_mark('alive 3s'))
     QTimer.singleShot(10000, lambda: _boot_mark('alive 10s'))

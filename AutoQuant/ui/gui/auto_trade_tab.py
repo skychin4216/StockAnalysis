@@ -660,8 +660,8 @@ class AutoTradeTab(QWidget):
 
         # ① 顶部：模式 + 账户 + 控制（2026-12-20：本页只跑模拟盘；实盘闸门在 QMT 页）
         head = QHBoxLayout()
-        self.mode_lbl = QLabel("模拟盘")
-        self.mode_lbl.setStyleSheet("font-weight:bold; color:#FFB74D;")
+        self.mode_lbl = QLabel("任务管理")
+        self.mode_lbl.setStyleSheet("font-weight:bold; color:#4FC3F7;")
         self.mode_lbl.setFixedWidth(100)
         head.addWidget(self.mode_lbl)
 

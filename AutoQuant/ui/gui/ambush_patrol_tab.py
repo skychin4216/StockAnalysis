@@ -89,8 +89,7 @@ class AmbushPatrolTab(QWidget):
         super().__init__(parent)
         self._worker = None
         self._build_ui()
-        # 2026-12-13：同 auction_tab，构造时同步 reload 会阻塞首次绘制 → 延后到事件循环空闲。
-        QTimer.singleShot(0, self.reload)
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新巡诊」再加载。
 
     # ── UI ──────────────────────────────────────────────────────────
     def _build_ui(self):

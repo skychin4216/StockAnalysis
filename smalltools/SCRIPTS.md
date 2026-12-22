@@ -2233,6 +2233,12 @@ QMT系统状态独立页（自动交易组 QMT 页旁边）：顶部状态 chips
 ## ui/gui/holdings_merged_tab.py + trade_tab.py（2026-12-22 exe 修正）
 账户概览工具条「买卖评估/操作方式/逐票实盘/自然语言」等四字按钮移除固定宽度按文字自适应；做T/波段/解套后台建议调用 `t_position.advice(..., store=store)` 传入分片缓存，修复 `board_state` 回退加载整库导致的首次切换 7.9s 卡顿（现单票 0.004s），首次加载即时显示「后台计算中…」。
 
+## ui/gui/paper_monitor_tab.py（2026-12-22 新增，exe 自动交易→模拟盘）
+模拟盘交易监控页（与 QMT 同级，放 QMT 右侧）：paper 账户总资产/可用现金/持仓市值/持仓只数 KPI + 模拟盘持仓表 + 最近执行流水（数据来自 `ui.auto_jobs.JobEngine("paper")`）。只读 + 手动「刷新」，不自动刷新/不自动取数。app.py 注册 `模拟盘` tab；apk_layout TREE 自动交易组顺序 交易与运维/任务管理/QMT/模拟盘/QMT系统状态。
+
+## exe 手动刷新纪律（2026-12-22，skill exe-manual-refresh）
+exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期刷新、showEvent 自动 reload、启动预热 _prewarm_common_tabs、构造期重计算）；所有页面保留/补充显式刷新控件，用户点击后再执行。自动交易页：交易与运维扁平单页（5 场景 + 异常处置右侧 📖 README，无实盘闸门/无内嵌子页签）；任务管理（原模拟盘任务管理）含实盘闸门+任务设置+流水；模拟盘为 paper 监控页；QMT/QMT系统状态手动刷新（QMT状态 2s 定时已移除）。后台守护（自动选股 publish / 自动做T qmt_order_monitor 等）不受影响。规则见 `.codebuddy/skills/exe-manual-refresh/SKILL.md`。
+
 ## qmt/qmt_order_monitor.py + daemon/daemon_health.py（2026-12-22 心跳修复）
 常驻循环新增 `daemon_health.write_heartbeat("qmt_order_monitor", ...)`（启动即刻+每轮写入 mode/phase/trade_window/pending），`DAEMON_KEYS` 登记 `qmt_order_monitor` cmdline 关键字；修复 watchdog 启动自验「25s 未建立心跳」反复终止重拉。验证：`python smalltools/daemon/daemon_ctl.py start qmt_order_monitor` → 已启动（心跳已建立）。
 

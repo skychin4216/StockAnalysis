@@ -78,11 +78,6 @@ class LiveTab(QWidget):
         head.addWidget(title)
         head.addStretch()
 
-        self.auto_chk = QCheckBox("自动刷新 3s")
-        self.auto_chk.setChecked(True)
-        self.auto_chk.clicked.connect(self._toggle_timer)
-        head.addWidget(self.auto_chk)
-
         self.connect_btn = QPushButton("🔌 连接")
         self.connect_btn.clicked.connect(self.connect_broker)
         head.addWidget(self.connect_btn)
@@ -240,16 +235,6 @@ class LiveTab(QWidget):
         if self.timer:
             self.timer.stop()
 
-    def _toggle_timer(self, on=None):
-        if on is None:
-            on = self.auto_chk.isChecked()
-        if on:
-            if self.timer is None:
-                self.timer = QTimer(self)
-                self.timer.timeout.connect(self.refresh)
-            self.timer.start(3000)
-        elif self.timer:
-            self.timer.stop()
 
     # ── 刷新 ──
     def refresh(self):
@@ -260,7 +245,7 @@ class LiveTab(QWidget):
         except Exception as e:  # noqa: BLE001
             if self.timer:
                 self.timer.stop()
-            self._append_log("刷新失败（已停自动刷新）: %s" % e)
+            self._append_log("刷新失败: %s" % e)
             self.status.setText("状态：刷新异常 %s: %s" % (type(e).__name__, e))
             return
         self.status.setText("状态：%s ｜ 网关 %s ｜ 更新 %s"

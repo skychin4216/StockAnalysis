@@ -311,10 +311,8 @@ class IndicatorTab(QWidget):
         super().__init__(parent)
         self._worker = None
         self._build_ui()
-        # 预填一只持仓票，首显后延迟算一次（kline_store 有 pickle 缓存，约 3s）
+        # 2026-12-22 用户口径：exe 页面不自动计算；点「计算」/「刷新」再执行。
         self.code_edit.setText("600188")
-        from PyQt5.QtCore import QTimer
-        QTimer.singleShot(400, self._compute)
 
     def _build_ui(self):
         root = QVBoxLayout(self)

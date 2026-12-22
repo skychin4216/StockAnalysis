@@ -70,9 +70,7 @@ class AuctionPatrolTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._build_ui()
-        # 2026-12-13：构造时同步 reload 会阻塞首次绘制（原来还触发全量 load_store +1.55GB）。
-        # 改为先画页面、事件循环空闲时再加载（与 holdings_merged_tab._on_tab_changed 同口径）。
-        QTimer.singleShot(0, self.reload)
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再加载。
 
     # ── UI ──────────────────────────────────────────────────────────
     def _build_ui(self):

@@ -4,7 +4,7 @@
 用户口径：
   · 从 QMT 监控页内分段移出，作为 QMT 页面旁边的独立一级子页（自动交易组内）。
   · 不用下拉/分段滚动去选文件；整页实时显示全部关键桥接文件内容 + 关键日志。
-  · 视觉精致：深色卡片网格、状态色点、全部 2 秒自动刷新（仅文件变化时重绘内容）。
+  · 视觉精致：深色卡片网格、状态色点；2026-12-22 起手动点「刷新」才读取（不自动刷新）。
 """
 from __future__ import print_function
 import glob
@@ -361,12 +361,8 @@ class QmtStatusTab(QWidget):
         self._order = []
         self._log_sig = None
         self._log_cache = {"lines": [], "banner": "—", "file": "—", "age": None}
-        self._timer = QTimer(self)
-        self._timer.setInterval(2000)
-        self._timer.timeout.connect(self.refresh)
+        # 2026-12-22 用户口径：exe 页面不得自动刷新/定时刷新；只保留「刷新」按钮手动执行。
         self._build_ui()
-        QTimer.singleShot(30, self.refresh)
-        self._timer.start()
 
     def _chip(self, text):
         w = QLabel(text)
@@ -394,15 +390,10 @@ class QmtStatusTab(QWidget):
                   self.chip_acct, self.chip_flow):
             head.addWidget(c)
         head.addStretch(1)
-        self.upd_lbl = QLabel("—")
+        self.upd_lbl = QLabel("未刷新")
         self.upd_lbl.setStyleSheet("color:#7E8D9F;font-size:10px;")
         self.upd_lbl.setToolTip("双击任意卡片可放大查看完整内容")
         head.addWidget(self.upd_lbl)
-        self.auto_chk = QCheckBox("实时 2s")
-        self.auto_chk.setChecked(True)
-        self.auto_chk.setStyleSheet("color:#8A8F98;font-size:10px;")
-        self.auto_chk.toggled.connect(self._on_auto)
-        head.addWidget(self.auto_chk)
         b = QPushButton("刷新")
         b.setCursor(Qt.PointingHandCursor)
         b.setStyleSheet(
@@ -412,6 +403,9 @@ class QmtStatusTab(QWidget):
         b.clicked.connect(self.refresh)
         head.addWidget(b)
         root.addLayout(head)
+        self.hint = QLabel("点击右上角「刷新」读取 QMT 桥接文件（本页不自动刷新）")
+        self.hint.setStyleSheet("color:#8A8F98;font-size:10px;")
+        root.addWidget(self.hint)
 
         # 页面纵向滚动只用于浏览全部卡片（不用于“选文件”）
         scroll = QScrollArea()
@@ -448,22 +442,6 @@ class QmtStatusTab(QWidget):
         v.addWidget(self.log_box)
         scroll.setWidget(host)
         root.addWidget(scroll, 1)
-
-    def _on_auto(self, on):
-        if on:
-            self._timer.start()
-        else:
-            self._timer.stop()
-
-    def showEvent(self, e):
-        super().showEvent(e)
-        if self.auto_chk.isChecked() and not self._timer.isActive():
-            self._timer.start()
-        QTimer.singleShot(0, self.refresh)
-
-    def hideEvent(self, e):
-        super().hideEvent(e)
-        self._timer.stop()
 
     def _list_files(self):
         if not os.path.isdir(_BRIDGE):
