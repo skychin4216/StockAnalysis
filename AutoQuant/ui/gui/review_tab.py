@@ -742,13 +742,23 @@ class ReviewTab(QWidget):
             QMessageBox.warning(self, "量能择时", "读取失败: " + str(e))
             return
         mkt, v10, td = d.get("market") or {}, d.get("volume_10am") or {}, d.get("t_direction") or {}
+        br, vt = d.get("breadth") or {}, d.get("volume_timing") or {}
         rows = [
             ["大盘量能", mkt.get("state", "—"), "bias=%s 仓位建议=%s" % (mkt.get("bias"), mkt.get("suggested_position")),
              "、".join(mkt.get("reasons") or [])],
+            ["市场宽度", br.get("regime", "—") if br else "—",
+             ("上涨占比 %s" % br.get("up_ratio")) if br.get("up_ratio") is not None else "",
+             "冰点/沸点统计（ice_boil_stats_latest.json）" if br else "未生成 ice_boil_stats_latest.json"],
             ["10点量", v10.get("status", "—"), "ratio=%s bias=%s" % (v10.get("ratio"), v10.get("bias")),
              v10.get("note", "")],
             ["做T方向", td.get("action", "—"), td.get("reason", ""), td.get("note", "")],
         ]
+        if vt:
+            a = vt.get("sh000001") or {}
+            if a:
+                rows.append(["时段环境(上证)", "正T %s%% / 反T %s%%" % (a.get("正T环境%"), a.get("反T环境%")),
+                             "日低在开盘30m %s%% · 日高在开盘30m %s%%" % (a.get("日低在开盘30m%"), a.get("日高在开盘30m%")),
+                             "近 %s 个交易日 30m K 统计" % a.get("n_days")])
         rows.insert(0, ["", "", "", ""])  # 占位行，被 sep[0] 的分隔带替换
         sep = {0: "━━ 大盘量能 / 10点量 / 做T方向（偏置，缺口规则优先） ━━"}
         rows.append(["", "", "", ""])     # 占位行，被下面的分隔带替换

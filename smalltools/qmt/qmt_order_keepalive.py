@@ -36,8 +36,13 @@ ORDERS = os.path.join(BR, 'orders.json')
 FILLS = os.path.join(BR, 'fills.json')
 SIM_POS = os.path.join(BR, 'sim_positions.json')
 HEARTBEAT = os.path.join(BR, 'live_heartbeat.json')
-QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
-QMT_TRADE_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_Formula_*.log'
+try:
+    from util import bootstrap as _bsq
+    _QMT_LOG_DIR = os.path.join(_bsq.qmt_root(), 'userdata', 'log')
+except Exception:  # noqa: BLE001
+    _QMT_LOG_DIR = r'D:\QMT\userdata\log'
+QMT_LOG_GLOB = os.path.join(_QMT_LOG_DIR, 'XtClient_FormulaOutput_*.log')
+QMT_TRADE_LOG_GLOB = os.path.join(_QMT_LOG_DIR, 'XtClient_Formula_*.log')
 
 KEEPALIVE_SEC = 300          # 覆盖 ≥2 轮 QMT 轮询（实测 70~140s/轮）
 KEEPALIVE_INTERVAL = 8       # 远小于 30s 心跳/token TTL

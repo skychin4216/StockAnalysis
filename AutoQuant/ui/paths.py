@@ -3,6 +3,7 @@
 - resource_path(): 只读资源（data/ 等），frozen 时位于 _MEIPASS 解压目录
 - app_path():      运行时读写文件（holdings.csv/journal/日志等），frozen 时位于 exe 同级目录
 """
+import json
 import os
 import sys
 
@@ -12,6 +13,59 @@ _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def _frozen_base() -> bool:
     return bool(getattr(sys, 'frozen', False))
+
+
+def user_config_path() -> str:
+    """用户级路径配置（换电脑/重打包都保留；与 smalltools.util.bootstrap 同一份）。"""
+    base = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), '.config')
+    return os.path.join(base, 'AutoQuant', 'paths.json')
+
+
+def load_user_paths() -> dict:
+    try:
+        with open(user_config_path(), encoding='utf-8') as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def save_user_paths(patch: dict) -> str:
+    p = user_config_path()
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        d = load_user_paths()
+        for k, v in (patch or {}).items():
+            v = str(v or '').strip()
+            if v:
+                d[k] = os.path.normpath(v)
+        tmp = p + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(d, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, p)
+    except Exception:  # noqa: BLE001
+        pass
+    return p
+
+
+def configured_repo_root() -> str:
+    """配置里保存的仓库根（校验含 core/qmt/WBO.py）。"""
+    r = str(load_user_paths().get('repo_root') or '').strip()
+    if r and os.path.isfile(os.path.join(r, 'core', 'qmt', 'WBO.py')):
+        return os.path.normpath(r)
+    return ''
+
+
+def qmt_root() -> str:
+    """QMT 安装目录：env QMT_HOME/QMT_ROOT > paths.json qmt_dir > D:\\QMT。"""
+    for k in ('QMT_HOME', 'QMT_ROOT'):
+        v = str(os.environ.get(k) or '').strip()
+        if v and os.path.isdir(v):
+            return os.path.normpath(v)
+    v = str(load_user_paths().get('qmt_dir') or '').strip()
+    if v and os.path.isdir(v):
+        return os.path.normpath(v)
+    return r'D:\QMT'
 
 
 def resource_path(rel: str = "") -> str:
@@ -37,8 +91,8 @@ def app_path(rel: str = "") -> str:
 
 
 def _find_repo_root() -> str:
-    """定位仓库根（含 core/qmt/WBO.py 的目录）。frozen exe 时多候选探测。"""
-    cands = [os.environ.get('STOCKANALYSIS_ROOT', '')]
+    """定位仓库根（含 core/qmt/WBO.py 的目录）：env > 用户配置 paths.json > 自动探测。"""
+    cands = [os.environ.get('STOCKANALYSIS_ROOT', ''), configured_repo_root()]
     here = os.path.dirname(os.path.abspath(__file__))
     cur = here
     for _ in range(7):

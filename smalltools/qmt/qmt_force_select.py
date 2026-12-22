@@ -70,9 +70,10 @@ AUCTION_SNAP = os.path.join(BR, 'auction_snapshot.json')
 LEADERS = os.path.join(BR, 'auction_leaders.json')
 HEARTBEAT = os.path.join(BR, 'live_heartbeat.json')
 CODE_NAMES = os.path.join(ROOT, 'data', 'code_names.json')
-QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
+_QMT_LOG_DIR = os.path.join(_bootstrap.qmt_root(), 'userdata', 'log')
+QMT_LOG_GLOB = os.path.join(_QMT_LOG_DIR, 'XtClient_FormulaOutput_*.log')
 # 真实 `PYTHON PASSORDER` 写在另一份日志里，只看 FormulaOutput 会误报「报单 0 次」。
-QMT_TRADE_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_Formula_*.log'
+QMT_TRADE_LOG_GLOB = os.path.join(_QMT_LOG_DIR, 'XtClient_Formula_*.log')
 MAX_ORDER_AMOUNT = 30000.0
 # KEEPALIVE_SEC / KEEPALIVE_INTERVAL 来自 qmt.qmt_order_keepalive（单一事实源）
 
@@ -151,7 +152,7 @@ def qmt_log_diag():
     # 客户端每次启动由 startupAutorun 成批 doRun（相隔毫秒级），
     # 以「最后一批 doRun」为界重建 active：该批之前的实例一律视为已随旧进程退出。
     active, reqids, last_stop, last_run = set(), set(), '', ''
-    main_glob = r'D:\QMT\userdata\log\XtClient_%s.log' % time.strftime('%Y%m%d')
+    main_glob = os.path.join(_QMT_LOG_DIR, 'XtClient_%s.log' % time.strftime('%Y%m%d'))
     mfs = sorted(glob.glob(main_glob), key=os.path.getmtime)
 
     def _epoch(line):

@@ -22,14 +22,22 @@ import io
 import json
 import os
 import re
+import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
 BR = os.path.join(ROOT, 'data', 'qmt_bridge')
-QMT_LOG = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
-QMT_TRADE_LOG = r'D:\QMT\userdata\log\XtClient_Formula_*.log'
+try:
+    from util import bootstrap as _bsq
+    _QMT_LOG_DIR = os.path.join(_bsq.qmt_root(), 'userdata', 'log')
+except Exception:  # noqa: BLE001
+    _QMT_LOG_DIR = r'D:\QMT\userdata\log'
+QMT_LOG = os.path.join(_QMT_LOG_DIR, 'XtClient_FormulaOutput_*.log')
+QMT_TRADE_LOG = os.path.join(_QMT_LOG_DIR, 'XtClient_Formula_*.log')
 KEYS = ('POLL_ORDERS', 'SUBMIT', 'SUBMIT_RESULT', 'PASSORDER', '[DEAL]')
 
 

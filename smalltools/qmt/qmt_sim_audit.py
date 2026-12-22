@@ -28,7 +28,11 @@ for _p in (_TOOLS, _ROOT):
 HERE = _TOOLS
 ROOT = _ROOT
 BR = os.path.join(ROOT, 'data', 'qmt_bridge')
-QMT_LOG_DIR = r'D:\QMT\userdata\log'
+try:
+    from util import bootstrap as _bsq
+    QMT_LOG_DIR = os.path.join(_bsq.qmt_root(), 'userdata', 'log')
+except Exception:  # noqa: BLE001
+    QMT_LOG_DIR = r'D:\QMT\userdata\log'
 OUT = os.path.join(BR, 'sim_audit.json')
 
 

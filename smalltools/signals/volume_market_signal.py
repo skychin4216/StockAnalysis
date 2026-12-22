@@ -87,39 +87,54 @@ def market_signal(snaps):
 
 
 def volume_10am(snaps):
-    """10点量预判：minute_history 最新交易日 09:30~10:00 上证成交量 vs 近5日全天量/48*6。
-    返回 amount_ratio（10点量/近5日同期均量）与偏置。数据缺失返回 unknown。"""
-    files = sorted(glob.glob(os.path.join(ROOT, "data", "minute_history", "*.json")))
-    if not files or len(snaps) < 6:
-        return {"status": "unknown", "ratio": None, "bias": "neutral"}
+    """10点量预判（2026-12-22 重写）：上证指数 30 分钟 K 首根(09:30~10:00)成交量 /
+    前 20 个交易日同一时段(首根)均量 → 量比 + 偏置；同时给首 30 分钟涨跌方向。
+    数据用 data/cache/volume_timing_30m.json（volume_timing_stats 产出），缺则实时抓。"""
+    bars = None
     try:
-        d = json.load(open(files[-1], encoding="utf-8"))
-        bars = d.get("bars") or {}
-        # 上证指数分钟不在 minute_export（只有个股）；用「全样本个股 09:30~10:00 量之和」作市场活跃度代理。
-        # 注意：这是活跃度代理，不是指数真实成交量；ratio 为当日10点量 vs 该批票上一交易日全天量占比。
-        key = next((k for k in bars if str(k).endswith("000001.SH")), None)
-        if key:
-            seq = bars[key]
-            v10 = sum(_f(b.get("v")) for b in seq if _is_first_30min(str(b.get("t", ""))))
-            proxy = "上证指数分钟"
-        else:
-            v10 = 0.0
-            for code, seq in bars.items():
-                v10 += sum(_f(b.get("v")) for b in seq if _is_first_30min(str(b.get("t", ""))))
-            proxy = "全样本个股10点量之和(活跃度代理，非指数真实量)"
-        # 基准：同批个股上一交易日全天量之和 × 30/240（前30分钟约占1/8）——无历史分钟则用当日全量反推不可靠，
-        # 故这里仅输出当日10点绝对量级 + 相对标记，ratio 留 None（避免用指数日线量错误归一）。
-        if v10 <= 0:
-            return {"status": "no_volume", "ratio": None, "bias": "neutral"}
-        # 用当日10点量 vs 该分钟文件里全天的量求前30分钟占比，作为活跃的粗略刻度
-        day_total = sum(_f(b.get("v")) for seq in bars.values() for b in seq)
-        share = v10 / day_total if day_total > 0 else 0
-        bias = "heavy" if share >= 0.20 else ("light" if share <= 0.12 else "normal")
-        return {"status": "proxy", "ratio": round(share, 3), "bias": bias,
-                "date": d.get("date"), "proxy": proxy,
-                "note": "10点量占全天比例(share)；>=20%放量 <12%缩量；指数分钟缺失，用个股代理"}
-    except Exception as e:  # noqa: BLE001
-        return {"status": "error", "ratio": None, "bias": "neutral", "error": str(e)[:100]}
+        cp = os.path.join(ROOT, "data", "cache", "volume_timing_30m.json")
+        if os.path.isfile(cp):
+            c = json.load(open(cp, encoding="utf-8"))
+            bars = ((c.get("bars") or {}).get("sh000001")) or None
+    except Exception:  # noqa: BLE001
+        bars = None
+    if not bars:
+        try:
+            from intraday import intraday as _I
+            _I._MEMO.clear()
+            bars = _I.fetch_m5("sh000001", n=1023, scale="30")
+        except Exception:  # noqa: BLE001
+            bars = []
+    if not bars:
+        return {"status": "unknown", "ratio": None, "bias": "neutral"}
+    by = {}
+    for b in bars:
+        day = str(b.get("day") or "")[:10]
+        hhmm = str(b.get("day") or "")[11:16].replace(":", "")
+        if len(day) != 10 or not hhmm:
+            continue
+        if hhmm > "1030":
+            continue
+        by.setdefault(day, []).append(b)
+    days = sorted(by)
+    if not days:
+        return {"status": "unknown", "ratio": None, "bias": "neutral"}
+    today = days[-1]
+    t0 = sorted(by[today], key=lambda x: str(x.get("day")))[0]
+    v0 = _f(t0.get("vol"))
+    hist = [_f(sorted(by[d], key=lambda x: str(x.get("day")))[0].get("vol"))
+            for d in days[-21:-1] if by.get(d)]
+    avg = sum(hist) / len(hist) if hist else 0.0
+    if v0 <= 0 or avg <= 0:
+        return {"status": "no_volume", "ratio": None, "bias": "neutral", "date": today}
+    ratio = round(v0 / avg, 3)
+    bias = "heavy" if ratio >= 1.3 else ("light" if ratio <= 0.7 else "normal")
+    o0, c0 = _f(t0.get("open")), _f(t0.get("close"))
+    f30 = round((c0 / o0 - 1) * 100, 3) if o0 > 0 else None
+    return {"status": "ok", "ratio": ratio, "bias": bias, "date": today,
+            "f30_ret_pct": f30,
+            "proxy": "上证指数30m首根(09:30~10:00)量 / 前20日同时段均量",
+            "note": "量比>=1.3放量 <0.7缩量；配合首30分钟涨跌方向看（放量涨偏强/放量跌偏弱）"}
 
 
 def _is_first_30min(t):
@@ -129,9 +144,63 @@ def _is_first_30min(t):
     return "0930" <= hhmm <= "1000"
 
 
-def t_direction(mkt, v10):
-    """综合日线 bias + 10点量偏置 → 正T/反T/观望（供做T决策参考，非硬规则）。"""
+def breadth_regime():
+    """2026-12-22：读冰点/沸点统计（ice_boil_stats_latest.json）→ 市场宽度档位。
+    宽度=全市场上涨占比：<=20% 冰点 / 20~35% 偏冷 / 35~65% 中性 / 65~80% 偏热 / >=80% 沸点。"""
+    p = os.path.join(ROOT, "data", "stats", "ice_boil_stats_latest.json")
+    try:
+        d = json.load(open(p, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {"status": "unknown", "regime": "", "up_ratio": None}
+    t = d.get("today") or {}
+    ur = t.get("up_ratio")
+    if ur is None:
+        return {"status": "unknown", "regime": "", "up_ratio": None}
+    ur = float(ur)
+    if ur <= 0.20:
+        reg = "冰点"
+    elif ur < 0.35:
+        reg = "偏冷"
+    elif ur <= 0.65:
+        reg = "中性"
+    elif ur < 0.80:
+        reg = "偏热"
+    else:
+        reg = "沸点"
+    return {"status": "ok", "date": t.get("date"), "regime": reg,
+            "up_ratio": round(ur, 4), "up": t.get("up"), "down": t.get("down"),
+            "limit_up": t.get("limit_up"), "limit_down": t.get("limit_down"),
+            "amount_yi": t.get("amount_yi")}
+
+
+def volume_timing_summary():
+    """读成交量×时段统计（volume_timing_stats_latest.json）→ 指数正T/反T环境与上午量能偏置。"""
+    p = os.path.join(ROOT, "data", "stats", "volume_timing_stats_latest.json")
+    try:
+        d = json.load(open(p, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for code in ("sh000001", "sh588170"):
+        s = (d.get("codes") or {}).get(code) or {}
+        ov = s.get("overall") or {}
+        if not ov:
+            continue
+        out[code] = {
+            "name": s.get("name"), "n_days": s.get("n_days"),
+            "正T环境%": ov.get("正T环境(先低后高)%"),
+            "反T环境%": ov.get("反T环境(先高后低)%"),
+            "日高在开盘30m%": (ov.get("日高时段分布%") or {}).get("09:30-10:00"),
+            "日低在开盘30m%": (ov.get("日低时段分布%") or {}).get("09:30-10:00"),
+            "morning_volume": s.get("morning_volume"),
+        }
+    return out
+
+
+def t_direction(mkt, v10, breadth=None):
+    """综合日线 bias + 10点量偏置 + 冰点/沸点宽度 → 正T/反T/观望（供做T决策参考，非硬规则）。"""
     bias, vb = mkt.get("bias"), v10.get("bias")
+    reg = (breadth or {}).get("regime") or ""
     if bias == "short":
         return "反T优先", "大盘放量下跌：先卖后买，不接低开"
     if bias == "long" and vb != "heavy":
@@ -140,6 +209,10 @@ def t_direction(mkt, v10):
         return "反T谨慎", "10点放量但大盘不强：冲高先减，防放量滞涨"
     if vb == "light" and bias != "short":
         return "正T小仓", "10点缩量：振幅有限，低吸高抛空间小，小仓试"
+    if reg == "冰点":
+        return "正T小仓(等企稳)", "宽度冰点(上涨占比<=20%)：历史后5日上涨54%、非高胜率；只轻仓低吸/等放量企稳"
+    if reg == "沸点":
+        return "反T优先", "宽度沸点(上涨占比>=80%)：过热易冲高回落，先卖后买/不追高"
     return "按缺口规则", "量能信号中性，沿用 t_decision 缺口表"
 
 
@@ -239,15 +312,19 @@ def main():
     snaps = _index_daily()
     mkt = market_signal(snaps)
     v10 = volume_10am(snaps)
-    tdir, treason = t_direction(mkt, v10)
+    breadth = breadth_regime()
+    vtiming = volume_timing_summary()
+    tdir, treason = t_direction(mkt, v10, breadth)
     sectors = scan_sectors()
     res = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "name": "volume_market_signal",
         "caliber": ("算法来自 refer_docs/根据成交量预测大盘以及W双底放量突破.md；"
                     "大盘量能用 sh000001 日线；10点量用 minute_history 上证分钟K；"
-                    "板块用 sector_flow_hist 日线（成交量以 |main 资金| 代理）；无未来函数。"),
+                    "板块用 sector_flow_hist 日线（成交量以 |main 资金| 代理）；"
+                    "2026-12-22 增补：冰点/沸点宽度（ice_boil_stats_latest）+ 成交量×时段统计；无未来函数。"),
         "market": mkt, "volume_10am": v10,
+        "breadth": breadth, "volume_timing": vtiming,
         "t_direction": {"action": tdir, "reason": treason,
                         "note": "供做T参考；缺口硬规则(t_decision)优先，本信号只做偏置"},
         "sector_candidates": sectors,
@@ -260,6 +337,7 @@ def main():
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:
         print("大盘量能:", mkt["state"], "bias=", mkt["bias"], "仓位建议=", mkt["suggested_position"])
+        print("宽度:", breadth.get("regime") or "—", "上涨占比=", breadth.get("up_ratio"))
         print("10点量:", v10["status"], "ratio=", v10.get("ratio"), "bias=", v10["bias"])
         print("做T方向:", tdir, "—", treason)
         print("板块候选(W双底/放量突破):", len(sectors))

@@ -1,3 +1,7 @@
 {
+  "TRADE_LIVE": true,
+  "LIVE_SHORT": true,
+  "LIVE_MID": true,
+  "LIVE_LONG": true,
   "CRASH_AUTO_EXIT": false
 }

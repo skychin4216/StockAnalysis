@@ -25,7 +25,15 @@ def smalltools_dir() -> str:
     """
     here = os.path.dirname(os.path.abspath(__file__))
     exe_dir = os.path.dirname(os.path.abspath(sys.executable))
-    cands = [
+    cands = []
+    try:
+        from ui.paths import _find_repo_root
+        _rr = _find_repo_root()
+        if _rr:
+            cands.append(os.path.join(_rr, "smalltools"))
+    except Exception:  # noqa: BLE001
+        pass
+    cands += [
         os.path.abspath(os.path.join(here, "..", "..", "..", "smalltools")),
         os.path.abspath(os.path.join(exe_dir, "..", "..", "..", "smalltools")),   # dist/<app>/../../.. = 仓库根
         os.path.abspath(os.path.join(exe_dir, "..", "..", "..", "..", "smalltools")),
