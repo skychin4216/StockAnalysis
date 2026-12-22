@@ -48,7 +48,7 @@ def _pb(c, t, n=20):
     return (c[t]-(m-2*sd))/(4*sd)*100 if sd>1e-9 else 50.0
 
 
-def direction(snaps, index_snaps=None, minute_bars=None, now_hhmm=None):
+def direction(snaps, index_snaps=None, minute_bars=None, now_hhmm=None, breadth_regime=None):
     empty={'allow':False,'prefer':None,'reason':'','wr':50,'pb':50,
            'obv_up':False,'obv_dn':False,'trend':'FLAT','index_trend':'FLAT',
            'session_ok':True}
@@ -115,6 +115,18 @@ def direction(snaps, index_snaps=None, minute_bars=None, now_hhmm=None):
         prefer='BUY' if (wr>WR_OVERSOLD and pb<35 and obv_up) else (
                'RTS' if (wr<WR_OVERBOUGHT and pb>65 and obv_dn) else None)
         reasons.append('震荡市按四维共振定方向(WR%.0f/%%B%.0f)'%(wr,pb))
+    # 2026-12-22：市场宽度（冰点/沸点）方向偏置（A/B：冰点/偏冷日正T超额为正、反T为负；
+    # 只在大盘未跌（非用户明确「大盘跌+个股升→反T」规则）时把方向拉到正T）
+    _br = None
+    try:
+        from market import breadth_regime as _BR
+        _br = _BR.bias(breadth_regime) if breadth_regime else _BR.bias()
+        if _br.get("ok") and _br.get("prefer") == "T_BUY" and prefer == "RTS" \
+                and idx_trend != "DOWN" and trend != "DOWN":
+            prefer = "BUY"
+            reasons.append("宽度%s→正T优先(A/B)：%s" % (_br.get("regime"), _br.get("ev")))
+    except Exception:  # noqa: BLE001
+        _br = None
     # 四维共振确认（手册：四者共振才开枪）
     if prefer=='BUY':
         ok = (pb<50 or obv_up) and not (wr<WR_OVERBOUGHT)
@@ -127,10 +139,12 @@ def direction(snaps, index_snaps=None, minute_bars=None, now_hhmm=None):
     if not ok:
         return dict(empty,reason='四维未共振: '+'; '.join(reasons),wr=round(wr,1),
                     pb=round(pb,1),obv_up=obv_up,obv_dn=obv_dn,trend=trend,
-                    index_trend=idx_trend,session_ok=True)
+                    index_trend=idx_trend,session_ok=True,
+                    breadth=(_br if _br and _br.get("ok") else None))
     return {'allow':True,'prefer':prefer,'reason':'; '.join(reasons),
             'wr':round(wr,1),'pb':round(pb,1),'obv_up':obv_up,'obv_dn':obv_dn,
-            'j':round(j,1),'trend':trend,'index_trend':idx_trend,'session_ok':True}
+            'j':round(j,1),'trend':trend,'index_trend':idx_trend,'session_ok':True,
+            'breadth':(_br if _br and _br.get('ok') else None)}
 
 
 if __name__=='__main__':

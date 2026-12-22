@@ -767,6 +767,29 @@ def advice(snaps, price=None, label="中线", bench=None, mkt5=None, code=None, 
                     pass
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-22：市场宽度（冰点/沸点）做T偏置（A/B：冰点/偏冷日正T超额为正、反T为负）
+    try:
+        from market import breadth_regime as _BR
+        _b = _BR.bias()
+        if isinstance(res, dict) and res.get("ok") and _b.get("ok"):
+            res["breadth"] = _b
+            if str(res.get("mode") or "") == "tt" and _b.get("prefer") == "T_BUY":
+                _cap = float(_b.get("sell_cap") or 0.40)
+                _act = str(res.get("action") or "")
+                # 只封顶正T腿（BUY 后的高抛 T/T_BUY）；SELL/SELL_MORE 属趋势风控离场，不封顶
+                if _act == "T" and float(res.get("sell_pct") or 0) > _cap + 0.001:
+                    res["sell_pct"] = _cap
+                    res["keep_pct"] = round(1.0 - _cap, 2)
+                    _rs = list(res.get("reasons") or [])
+                    _rs.append("宽度%s→正T优先(A/B)：%s" % (_b.get("regime"), _b.get("ev")))
+                    res["reasons"] = _rs
+                    _ur = _b.get("up_ratio")
+                    _ur_s = ("%.1f%%" % (float(_ur) * 100)) if _ur is not None else "—"
+                    res["line"] = (str(res.get("line") or "") +
+                                   "｜📊 宽度%s(上涨占比%s)→正T优先：卖%.0f%%封顶（不恐慌低位多卖）"
+                                   % (_b.get("regime"), _ur_s, _cap * 100))
+    except Exception:  # noqa: BLE001
+        pass
     return res
 
 

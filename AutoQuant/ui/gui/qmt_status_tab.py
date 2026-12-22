@@ -18,8 +18,8 @@ import time
 from PyQt5.QtCore import Qt, QEvent, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-    QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QApplication, QCheckBox, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 _FROZEN = bool(getattr(sys, "frozen", False))
@@ -279,21 +279,21 @@ class _FileCard(QFrame):
         head = QHBoxLayout()
         head.setSpacing(6)
         self.dot = QLabel("●")
-        self.dot.setStyleSheet("color:#69F0AE;font-size:10px;")
+        self.dot.setStyleSheet("color:#69F0AE;font-size:12px;")
         head.addWidget(self.dot)
         self.title = _DblLabel(name)
         self.title.on_double = self._open
-        self.title.setStyleSheet("color:#9FE7FF;font-size:11px;font-weight:bold;"
+        self.title.setStyleSheet("color:#9FE7FF;font-size:14px;font-weight:bold;"
                                  "font-family:Consolas;")
         head.addWidget(self.title, 1)
         self.meta = QLabel("")
-        self.meta.setStyleSheet("color:#7E8D9F;font-size:9px;font-family:Consolas;")
+        self.meta.setStyleSheet("color:#B0BEC5;font-size:11px;font-family:Consolas;")
         head.addWidget(self.meta)
         v.addLayout(head)
         # 第一行状态摘要（人话），原始 JSON 在下方
         self.summary = _DblLabel("状态读取中…")
         self.summary.on_double = self._open
-        self.summary.setStyleSheet("color:#E6F1FA;font-size:11px;font-weight:bold;"
+        self.summary.setStyleSheet("color:#F2F8FF;font-size:14px;font-weight:bold;"
                                    "font-family:Consolas;")
         self.summary.setWordWrap(True)
         v.addWidget(self.summary)
@@ -304,8 +304,8 @@ class _FileCard(QFrame):
         self.body.setMaximumHeight(230)
         self.body.on_double = self._open
         self.body.setStyleSheet(
-            "QPlainTextEdit{background:#0B1016;color:#CFE3F2;border:1px solid #1A2430;"
-            "border-radius:6px;font-family:Consolas;font-size:10px;padding:4px;}"
+            "QPlainTextEdit{background:#0B1016;color:#E6F1FA;border:1px solid #1A2430;"
+            "border-radius:6px;font-family:Consolas;font-size:12px;padding:6px;}"
             "QScrollBar:vertical{background:#0B1016;width:7px;}"
             "QScrollBar::handle:vertical{background:#25465C;border-radius:3px;}")
         v.addWidget(self.body, 1)
@@ -387,8 +387,8 @@ class QmtStatusTab(QWidget):
     def _chip(self, text):
         w = QLabel(text)
         w.setStyleSheet(
-            "color:#BFD8EA;background:#111923;border:1px solid #223040;"
-            "border-radius:10px;padding:3px 10px;font-size:10px;font-family:Consolas;")
+            "color:#E6F1FA;background:#111923;border:1px solid #2A3A4C;"
+            "border-radius:10px;padding:4px 12px;font-size:12px;font-family:Consolas;")
         return w
 
     def _build_ui(self):
@@ -398,7 +398,7 @@ class QmtStatusTab(QWidget):
 
         head = QHBoxLayout()
         title = QLabel("QMT 系统状态")
-        title.setStyleSheet("font-weight:bold;font-size:16px;color:#4FC3F7;")
+        title.setStyleSheet("font-weight:bold;font-size:19px;color:#4FC3F7;")
         head.addWidget(title)
         self.chip_src = self._chip("数据源 —")
         self.chip_banner = self._chip("版本 —")
@@ -411,18 +411,55 @@ class QmtStatusTab(QWidget):
             head.addWidget(c)
         head.addStretch(1)
         self.upd_lbl = QLabel("未刷新")
-        self.upd_lbl.setStyleSheet("color:#7E8D9F;font-size:10px;")
+        self.upd_lbl.setStyleSheet("color:#B0BEC5;font-size:12px;")
         self.upd_lbl.setToolTip("双击任意卡片可放大查看完整内容")
         head.addWidget(self.upd_lbl)
         b = QPushButton("🔄 刷新")
         b.setCursor(Qt.PointingHandCursor)
         b.setStyleSheet(
             "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
-            "border-radius:6px;padding:4px 12px;font-size:11px;}"
+            "border-radius:6px;padding:5px 14px;font-size:13px;font-weight:600;}"
             "QPushButton:hover{background:#1976D2;}")
         b.clicked.connect(self.refresh)
         head.addWidget(b)
         root.addLayout(head)
+
+        # 2026-12-23：路径设置从「我的→设置」移到 QMT 系统状态（换电脑/换盘符时在这里改）
+        prow = QHBoxLayout()
+        prow.setSpacing(6)
+        from ui import paths as _up
+        self.repo_edit = QLineEdit(_up._find_repo_root() or "")
+        self.repo_edit.setPlaceholderText(r"仓库根目录（含 core\qmt\WBO.py + data\）")
+        self.repo_edit.setStyleSheet("background:#111923;color:#E6F1FA;border:1px solid #2A3A4C;"
+                                     "border-radius:6px;padding:4px 8px;font-size:12px;")
+        self.repo_edit.setMinimumWidth(260)
+        prow.addWidget(QLabel("仓库:"))
+        prow.addWidget(self.repo_edit, 1)
+        b_repo = QPushButton("📁")
+        b_repo.setToolTip("选择仓库根目录")
+        b_repo.clicked.connect(self._browse_repo)
+        prow.addWidget(b_repo)
+        self.qmt_edit = QLineEdit(_up.qmt_root() or "")
+        self.qmt_edit.setPlaceholderText(r"QMT 安装目录（如 D://QMT）")
+        self.qmt_edit.setStyleSheet(self.repo_edit.styleSheet())
+        self.qmt_edit.setMinimumWidth(180)
+        prow.addWidget(QLabel("QMT:"))
+        prow.addWidget(self.qmt_edit, 1)
+        b_qmt = QPushButton("📁")
+        b_qmt.setToolTip("选择 QMT 安装目录")
+        b_qmt.clicked.connect(self._browse_qmt)
+        prow.addWidget(b_qmt)
+        self.btn_save_paths = QPushButton("💾 保存路径")
+        self.btn_save_paths.setStyleSheet(
+            "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
+            "border-radius:6px;padding:5px 12px;font-size:12px;font-weight:600;}"
+            "QPushButton:hover{background:#1976D2;}")
+        self.btn_save_paths.clicked.connect(self._save_paths)
+        prow.addWidget(self.btn_save_paths)
+        root.addLayout(prow)
+        self.path_status = QLabel("")
+        self.path_status.setStyleSheet("color:#B0BEC5;font-size:12px;")
+        root.addWidget(self.path_status)
         self.hint = QLabel("")
         self.hint.setVisible(False)
 
@@ -447,7 +484,7 @@ class QmtStatusTab(QWidget):
         v.addWidget(self.grid_host)
 
         log_cap = QLabel("QMT 关键工作日志（WBO_BUILD / SUBMIT / PASSORDER / DEAL / BLOCKED / ORDERS_EXPORT）")
-        log_cap.setStyleSheet("color:#4FC3F7;font-size:11px;font-weight:bold;")
+        log_cap.setStyleSheet("color:#4FC3F7;font-size:14px;font-weight:bold;")
         v.addWidget(log_cap)
         self.log_box = _OpenText()
         self.log_box.setReadOnly(True)
@@ -456,11 +493,49 @@ class QmtStatusTab(QWidget):
         self.log_box.on_double = self._open_log_big
         self.log_box.setStyleSheet(
             "QPlainTextEdit{background:#0B1016;color:#FFCF8A;border:1px solid #223040;"
-            "border-radius:10px;font-family:Consolas;font-size:10px;padding:6px;}")
+            "border-radius:10px;font-family:Consolas;font-size:13px;padding:8px;}")
         self.log_box.setToolTip("双击放大查看")
         v.addWidget(self.log_box)
         scroll.setWidget(host)
         root.addWidget(scroll, 1)
+
+    def _browse_repo(self):
+        d = QFileDialog.getExistingDirectory(self, "选择 StockAnalysis 仓库根目录",
+                                             self.repo_edit.text() or os.getcwd())
+        if d:
+            self.repo_edit.setText(os.path.normpath(d))
+
+    def _browse_qmt(self):
+        d = QFileDialog.getExistingDirectory(self, "选择 QMT 安装目录",
+                                             self.qmt_edit.text() or os.getcwd())
+        if d:
+            self.qmt_edit.setText(os.path.normpath(d))
+
+    def _save_paths(self):
+        from PyQt5.QtWidgets import QMessageBox
+        from ui import paths as _up
+        repo = os.path.normpath(self.repo_edit.text().strip()) if self.repo_edit.text().strip() else ""
+        qmt = os.path.normpath(self.qmt_edit.text().strip()) if self.qmt_edit.text().strip() else ""
+        if repo and (not os.path.isfile(os.path.join(repo, "core", "qmt", "WBO.py"))
+                     or not os.path.isdir(os.path.join(repo, "data"))):
+            QMessageBox.warning(self, "仓库目录无效", "所选目录缺少 core\\qmt\\WBO.py 或 data\\：\n" + repo)
+            return
+        if qmt and not os.path.isdir(qmt):
+            QMessageBox.warning(self, "QMT 目录无效", "目录不存在：\n" + qmt)
+            return
+        p = _up.save_user_paths({"repo_root": repo, "qmt_dir": qmt})
+        if repo:
+            os.environ["STOCKANALYSIS_ROOT"] = repo
+        if qmt:
+            os.environ["QMT_HOME"] = qmt
+            global _LOG_DIR
+            _LOG_DIR = os.path.join(qmt, "userdata", "log")
+        try:
+            self.path_status.setText("已保存：%s（重启 exe 后全部页面生效）" % p)
+        except Exception:  # noqa: BLE001
+            pass
+        QMessageBox.information(self, "路径已保存", "已保存到：\n%s\n\n重启 exe 后全部页面生效。" % p)
+        self.refresh()
 
     def _list_files(self):
         if not os.path.isdir(_BRIDGE):

@@ -193,6 +193,69 @@ def _live_map(plans):
     return out
 
 
+def _stats_json(name):
+    return _load_any(os.path.join(ROOT, "data", "stats", name)) or {}
+
+
+def timing_header_lines(regime=None):
+    """2026-12-22：推送头部加入「市场宽度偏置 + 正T/反T 时段概率」行（数据缺失则跳过不阻塞）。"""
+    out = []
+    cur_reg = regime
+    try:
+        from market import breadth_regime as BR
+        b = BR.bias(regime)
+        if b.get("ok"):
+            cur_reg = cur_reg or b.get("regime")
+            ur = b.get("up_ratio")
+            urs = ("%.1f%%" % (float(ur) * 100)) if ur is not None else "—"
+            out.append("📊 市场宽度：%s（上涨占比%s）→ %s ｜ %s" % (
+                b.get("regime"), urs, b.get("label") or "", b.get("ev") or b.get("note") or ""))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        d = _stats_json("intraday_time_stats.json")
+        by = ((d.get("stocks") or {}).get("by_market_regime") or {})
+        parts = []
+        for k in ("走强", "震荡", "走弱"):
+            v = by.get(k) or {}
+            if v.get("low_first_pct") is not None:
+                parts.append("%s日 正T(先低后高)%s%%/反T%s%% 低点均%s 高点均%s" % (
+                    k, v.get("low_first_pct"), v.get("high_first_pct"),
+                    v.get("low_mean_time"), v.get("high_mean_time")))
+        if parts:
+            out.append("⏱ 时段统计（持仓池近21日）：" + "；".join(parts))
+        t = _stats_json("intraday_timing.json")
+        rk = ("走弱" if cur_reg in ("冰点", "偏冷") else
+              ("走强" if cur_reg in ("偏热", "沸点") else "震荡"))
+        rv = ((t.get("regimes") or {}).get(rk) or {})
+        c = ((rv.get("conditional") or {}).get("10:00") or {})
+        if rv.get("n_days") and c.get("not_yet_n"):
+            out.append("⏱ 条件概率（%s日）：10:00前尚未拉升+1%%时，其后30分/60分/收盘前达标 %s%%/%s%%/%s%%（n=%s）" % (
+                rk, c.get("p_hit_next30"), c.get("p_hit_next60"),
+                c.get("p_hit_rest"), c.get("not_yet_n")))
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def stock_timing_line(code):
+    """单票时段统计行（intraday_time_stats.per_stock；无该票数据返回空串）。"""
+    c6 = "".join(ch for ch in str(code or "") if ch.isdigit())[-6:]
+    if len(c6) != 6:
+        return ""
+    try:
+        d = _stats_json("intraday_time_stats.json")
+        ps = d.get("per_stock") or {}
+        v = ps.get(c6) or ps.get(str(code))
+        if not v:
+            return ""
+        return ("  ⏱ 时段（近%s日）：正T(先低后高)%s%% / 反T(先高后低)%s%%｜低点均%s 高点均%s"
+                % (v.get("n_days") or v.get("n") or "—", v.get("low_first_pct"),
+                   v.get("high_first_pct"), v.get("low_mean_time"), v.get("high_mean_time")))
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def render(plans, gen_date="", only_enough=False, live_map=None):
     """把 plans dict 渲染成推送正文（与 2026-10-07 排版一致）。
 
@@ -215,8 +278,14 @@ def render(plans, gen_date="", only_enough=False, live_map=None):
         asof = asof or str(p.get("asof") or "")
     base_note = ("基准=%s收盘" % asof[5:]) if len(asof) >= 10 else "基准=上一交易日收盘"
     lines = ["持仓做T计划（次日区间） 生成 " + (gen_date or datetime.date.today().isoformat()),
-             base_note + "；低吸档落区间下半、高抛档落上半；振幅够才做T",
-             ""]
+             base_note + "；低吸档落区间下半、高抛档落上半；振幅够才做T"]
+    try:
+        _hdr = timing_header_lines()
+        if _hdr:
+            lines.extend(_hdr)
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("")
     nm = names_map()
     # 2026-11-06：按 APK 账户分类（PC 新增账户也自动同步）
     try:
@@ -269,6 +338,9 @@ def render(plans, gen_date="", only_enough=False, live_map=None):
         if lv:
             lines.append("  ⚡ 当日修正（%s）：低吸 %.2f / 高抛 %.2f  ← 现价 %.2f"
                          % (lv.get("label") or "盘中", lv["low"], lv["high"], lv.get("price") or 0))
+        _tl = stock_timing_line(c6)
+        if _tl:
+            lines.append(_tl)
         # 仓位建议（T-1 版）：盘中若拿到实时价，用实时价重算的 adv 覆盖
         adv = (lv or {}).get("adv") or p.get("pos_advice") or {}
         if isinstance(adv, dict) and adv.get("ok") and adv.get("line"):

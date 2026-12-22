@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel,
                              QMessageBox, QPushButton, QSplitter,
                              QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
+from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
 
 # 与 app.py 相同的中文环境约定：红涨绿跌（收盘>开盘为红，东方财富口径）
 UP = QColor(229, 77, 66)      # 红涨
@@ -276,6 +277,7 @@ class MarketHotTab(QWidget):
 
     def _make_table(self, headers):
         t = QTableWidget(0, len(headers))
+        enable_sort(t, 0, True)
         t.setHorizontalHeaderLabels(headers)
         t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         t.verticalHeader().setVisible(False)
@@ -390,6 +392,7 @@ class MarketHotTab(QWidget):
     def _fill_boards(self, rows):
         t = self.board_table
         st20 = self._sector20_stats()
+        _done = begin_fill(t)
         t.setRowCount(0)
         for r in rows:
             name = r.get("name") or "-"
@@ -414,7 +417,7 @@ class MarketHotTab(QWidget):
                     ("%d/20" % st20.get(code, st20.get(name, (0, 0)))[1]),
                     leader]
             for c, v in enumerate(vals):
-                item = QTableWidgetItem(str(v))
+                item = NumItem(str(v))
                 if c in (2, 3, 4):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     if c == 2 and pct is not None:
@@ -425,6 +428,7 @@ class MarketHotTab(QWidget):
                     v7 = st20.get(code, st20.get(name, (0, 0)))
                     item.setForeground(UP if (v7[0] if c == 7 else v7[1]) > 0 else DOWN)
                 t.setItem(i, c, item)
+        _done()
         self.status.setText("状态: 已更新 (%s) · %d 个板块"
                             % (time.strftime("%H:%M:%S"), t.rowCount()))
 
@@ -445,6 +449,7 @@ class MarketHotTab(QWidget):
     def _on_stocks_done(self, rows):
         self.status.setText("状态: 成分已加载 (%s)" % time.strftime("%H:%M:%S"))
         t = self.stock_table
+        _done = begin_fill(t)
         t.setRowCount(0)
         for r in rows:
             name = r.get("name") or "-"
@@ -465,7 +470,7 @@ class MarketHotTab(QWidget):
                     "-" if net is None else "%.0f" % (net / 1e4),
                     "-" if ratio is None else "%.1f" % ratio]
             for c, v in enumerate(vals):
-                item = QTableWidgetItem(str(v))
+                item = NumItem(str(v))
                 if c in (2, 3):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     if c == 3 and pct is not None:
@@ -473,6 +478,7 @@ class MarketHotTab(QWidget):
                 if c == 5 and net is not None:
                     item.setForeground(UP if net >= 0 else DOWN)
                 t.setItem(i, c, item)
+        _done()
 
     # ── 双击成分 → 本地 K 线 ────────────────────────────────────────
     def _on_stock_double_clicked(self, row, _col):

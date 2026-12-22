@@ -10,6 +10,8 @@
 
 | 脚本 | 说明 | 可直接运行 |
 |---|---|---|
+| `breadth_regime.py` | 市场宽度偏置单一事实源（冰点/偏冷→正T优先+卖出封顶0.4；其余无偏置；PC/APK 同口径） | —（库模块） |
+| `volume_timing_stats.py` | 成交量×时段统计（默认 QMT datadir 5m/1m 聚合 30m；`--source sina` 仅研究对照） | `python smalltools/market/volume_timing_stats.py` |
 | `board_peg_report.py` | 板块 PEG / 营收增速 早报（2026-09-16 用户需求，参考 选股思路/PEG_营收增速_超跌反转.txt）。 | `python smalltools/market/board_peg_report.py` |
 | `build_board_index.py` | 板块/概念索引生成（2026-09-16 用户需求·Q1） | `python smalltools/market/build_board_index.py` |
 | `index_market_chart.py` | 大盘5指数+黄金日K蜡烛同轴图（2026-10-13 四指数→五指数，开盘前/收盘后推送配图）。 | `python smalltools/market/index_market_chart.py` |

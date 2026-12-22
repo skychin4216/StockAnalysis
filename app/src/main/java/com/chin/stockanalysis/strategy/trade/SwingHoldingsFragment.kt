@@ -106,7 +106,8 @@ class SwingHoldingsFragment : Fragment(), WorkbenchRefreshable {
             val st = runCatching { PositionAdvice.boardState3(ctx, pos.stockCode) }.getOrNull()
             val adv = runCatching {
                 PositionAdvice.advice(bars, px, st?.label ?: "中线", pos.stockCode,
-                    HoldMode.SWING, pos.avgBuyPrice)
+                    HoldMode.SWING, pos.avgBuyPrice,
+                    breadth = runCatching { MarketBreadth.current(requireContext()) }.getOrNull())
             }.getOrNull()
             val pnl = if (pos.avgBuyPrice > 0 && px > 0) (px / pos.avgBuyPrice - 1) * 100 else 0.0
             // 2026-12-19：冲高清仓计划带「所属板块指数日高预估 + 实时开盘缺口」动态调整

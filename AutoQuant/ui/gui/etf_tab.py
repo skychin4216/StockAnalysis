@@ -19,6 +19,7 @@ from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
+from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
 
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
 from ui.gui import py_runner
@@ -130,10 +131,12 @@ class EtfTab(QWidget):
         t.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         t.verticalHeader().setVisible(False)
         t.setEditTriggers(QTableWidget.NoEditTriggers)
+        enable_sort(t, 0, True)
         return t
 
     def _fill(self, table: QTableWidget, rows, sig=True):
         rows = self._filter(rows, sig)
+        _done = begin_fill(table)
         table.setRowCount(0)
         for r in rows:
             i = table.rowCount()
@@ -145,9 +148,10 @@ class EtfTab(QWidget):
             ok = bool(r.get("dip")) if sig else True
             vals.append("信号" if ok else "观察")
             for c, v in enumerate(vals):
-                item = QTableWidgetItem(str(v))
+                item = NumItem(str(v))
                 item.setTextAlignment(Qt.AlignCenter)
                 table.setItem(i, c, item)
+        _done()
 
     def refresh(self):
         if self.worker is not None and self.worker.isRunning():

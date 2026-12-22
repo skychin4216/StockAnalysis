@@ -10,6 +10,7 @@
 
 | 脚本 | 说明 | 可直接运行 |
 |---|---|---|
+| `breadth_t_direction_ab.py` | 市场宽度×做T方向 A/B（2010-2026，841只，日线近似；冰点/偏冷正T超额为正，沸点无优势）→ `data/stats_archive/breadth_t_direction_ab.json` | `python smalltools/bt/breadth_t_direction_ab.py` |
 | `agent_score_backtest.py` | 回测：Agent 打分接入下单排序 是否正向 + 三档 pipeline（深度/专家/智能体）对比。 | `python smalltools/bt/agent_score_backtest.py` |
 | `backtest5d.py` | 近 N 个交易日回测：**把「主力在场」这个维度拿去验证**。 | `python smalltools/bt/backtest5d.py` |
 | `board_pos_gate.py` | 板块位置闸（2026-11-08，用户口径「砍掉就砍掉」）。 | `python smalltools/bt/board_pos_gate.py` |

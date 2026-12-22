@@ -6,6 +6,7 @@ import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.ResonanceAlgo
 import com.chin.stockanalysis.strategy.trade.HoldMode
+import com.chin.stockanalysis.strategy.trade.MarketBreadth
 import com.chin.stockanalysis.strategy.trade.PickPatrolEntity
 import com.chin.stockanalysis.strategy.trade.PositionAdvice
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
@@ -1165,7 +1166,8 @@ object AutoTradeExecutor {
                     val st = runCatching { PositionAdvice.boardState3(ctx, pos.stockCode) }.getOrNull()
                     val adv = runCatching {
                         PositionAdvice.advice(snaps, q.price, st?.label ?: "中线",
-                            pos.stockCode, HoldMode.SWING, pos.avgBuyPrice)
+                            pos.stockCode, HoldMode.SWING, pos.avgBuyPrice,
+                            breadth = runCatching { MarketBreadth.current(ctx) }.getOrNull())
                     }.getOrNull()
                     if (adv != null && adv.ok && adv.sellPct > 0) {
                         qty = if (adv.sellPct >= 0.999) pos.quantity

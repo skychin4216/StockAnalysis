@@ -1423,6 +1423,10 @@ def push_tplan(dry=False, log=None):
         if log:
             log("做T计划推送跳过：无计划（先跑 _t_range --batch --save）")
         return 0
+    try:
+        from t import t_plan_text as _TPT
+    except Exception:  # noqa: BLE001
+        _TPT = None
     holdings = load_holdings()
     name_map = {}
     for h in holdings:
@@ -1452,6 +1456,13 @@ def push_tplan(dry=False, log=None):
             "ts": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         }
         lines.append("%s(%s) 低吸%.2f / 高抛%.2f" % (name, bare, lowf, highf))
+        if _TPT is not None:
+            try:
+                _tl = _TPT.stock_timing_line(bare)
+                if _tl:
+                    lines.append(_tl)
+            except Exception:  # noqa: BLE001
+                pass
     if not lines:
         if log:
             log("做T计划推送跳过：无有效区间")
@@ -1466,8 +1477,14 @@ def push_tplan(dry=False, log=None):
         if log:
             log("  [tplan] 写 t_plan_advice.json 失败: %s" % e)
     now = datetime.datetime.now().strftime("%m-%d %H:%M")
-    title = "今日做T计划 %s（%d 只）" % (now, len(lines))
-    body = "【今日做T计划】\n" + "\n".join(lines)
+    title = "今日做T计划 %s（%d 只）" % (now, len(amap))
+    _hdr = []
+    if _TPT is not None:
+        try:
+            _hdr = _TPT.timing_header_lines()
+        except Exception:  # noqa: BLE001
+            _hdr = []
+    body = "【今日做T计划】\n" + (("\n".join(_hdr) + "\n\n") if _hdr else "") + "\n".join(lines)
     print("\n[推送预览] %s\n%s" % (title, body))
     if dry:
         if log:

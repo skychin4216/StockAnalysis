@@ -92,19 +92,24 @@ def volume_10am(snaps):
     数据用 data/cache/volume_timing_30m.json（volume_timing_stats 产出），缺则实时抓。"""
     bars = None
     try:
-        cp = os.path.join(ROOT, "data", "cache", "volume_timing_30m.json")
-        if os.path.isfile(cp):
-            c = json.load(open(cp, encoding="utf-8"))
-            bars = ((c.get("bars") or {}).get("sh000001")) or None
+        # 2026-12-23：PC 默认数据从 QMT 取（volume_timing_stats QMT 30m/1m 聚合）
+        from market import volume_timing_stats as _VTS
+        bm = _VTS._load_bars_map("qmt", no_fetch=False)
+        bars = (bm or {}).get("sh000001") or None
     except Exception:  # noqa: BLE001
         bars = None
     if not bars:
         try:
-            from intraday import intraday as _I
-            _I._MEMO.clear()
-            bars = _I.fetch_m5("sh000001", n=1023, scale="30")
+            cp = os.path.join(ROOT, "data", "cache", "volume_timing_30m.json")
+            if os.path.isfile(cp):
+                c = json.load(open(cp, encoding="utf-8"))
+                if c.get("src") == "qmt" and c.get("date") == time.strftime("%Y-%m-%d"):
+                    bars = ((c.get("bars") or {}).get("sh000001")) or None
         except Exception:  # noqa: BLE001
-            bars = []
+            bars = None
+    if not bars:
+        return {"status": "unknown", "ratio": None, "bias": "neutral",
+                "note": "QMT 本地分钟历史不足（需 QMT 客户端下载 30m/5m）"}
     if not bars:
         return {"status": "unknown", "ratio": None, "bias": "neutral"}
     by = {}
@@ -145,32 +150,20 @@ def _is_first_30min(t):
 
 
 def breadth_regime():
-    """2026-12-22：读冰点/沸点统计（ice_boil_stats_latest.json）→ 市场宽度档位。
-    宽度=全市场上涨占比：<=20% 冰点 / 20~35% 偏冷 / 35~65% 中性 / 65~80% 偏热 / >=80% 沸点。"""
-    p = os.path.join(ROOT, "data", "stats", "ice_boil_stats_latest.json")
+    """2026-12-23：统一走 market.breadth_regime（与做T偏置同一事实源）+ 附 bias 明细。"""
     try:
-        d = json.load(open(p, encoding="utf-8"))
+        from market import breadth_regime as BR
+        cur = BR.load_current()
+        if not cur.get("ok"):
+            return {"status": "unknown", "regime": "", "up_ratio": None}
+        b = BR.bias(cur.get("regime"))
+        return {"status": "ok", "date": cur.get("date"), "regime": cur.get("regime"),
+                "up_ratio": cur.get("up_ratio"), "up": cur.get("up"), "down": cur.get("down"),
+                "limit_up": cur.get("limit_up"), "limit_down": cur.get("limit_down"),
+                "amount_yi": cur.get("amount_yi"),
+                "bias": {k: b.get(k) for k in ("prefer", "label", "sell_cap", "note", "ev")}}
     except Exception:  # noqa: BLE001
         return {"status": "unknown", "regime": "", "up_ratio": None}
-    t = d.get("today") or {}
-    ur = t.get("up_ratio")
-    if ur is None:
-        return {"status": "unknown", "regime": "", "up_ratio": None}
-    ur = float(ur)
-    if ur <= 0.20:
-        reg = "冰点"
-    elif ur < 0.35:
-        reg = "偏冷"
-    elif ur <= 0.65:
-        reg = "中性"
-    elif ur < 0.80:
-        reg = "偏热"
-    else:
-        reg = "沸点"
-    return {"status": "ok", "date": t.get("date"), "regime": reg,
-            "up_ratio": round(ur, 4), "up": t.get("up"), "down": t.get("down"),
-            "limit_up": t.get("limit_up"), "limit_down": t.get("limit_down"),
-            "amount_yi": t.get("amount_yi")}
 
 
 def volume_timing_summary():
@@ -198,21 +191,24 @@ def volume_timing_summary():
 
 
 def t_direction(mkt, v10, breadth=None):
-    """综合日线 bias + 10点量偏置 + 冰点/沸点宽度 → 正T/反T/观望（供做T决策参考，非硬规则）。"""
+    """综合日线 bias + 10点量偏置 + 冰点/沸点宽度 → 正T/反T/观望（供做T决策参考，非硬规则）。
+
+    2026-12-23：宽度偏置统一走 market.breadth_regime.bias（A/B 证：冰点/偏冷→正T优先）。"""
     bias, vb = mkt.get("bias"), v10.get("bias")
     reg = (breadth or {}).get("regime") or ""
+    bb = (breadth or {}).get("bias") or {}
     if bias == "short":
         return "反T优先", "大盘放量下跌：先卖后买，不接低开"
+    if bb.get("prefer") == "T_BUY":
+        return "正T优先", bb.get("note") or ("宽度%s→正T优先" % reg)
     if bias == "long" and vb != "heavy":
         return "正T优先", "大盘偏多且10点未放量：回踩低吸，冲高兑现"
     if vb == "heavy" and bias != "long":
         return "反T谨慎", "10点放量但大盘不强：冲高先减，防放量滞涨"
     if vb == "light" and bias != "short":
         return "正T小仓", "10点缩量：振幅有限，低吸高抛空间小，小仓试"
-    if reg == "冰点":
-        return "正T小仓(等企稳)", "宽度冰点(上涨占比<=20%)：历史后5日上涨54%、非高胜率；只轻仓低吸/等放量企稳"
     if reg == "沸点":
-        return "反T优先", "宽度沸点(上涨占比>=80%)：过热易冲高回落，先卖后买/不追高"
+        return "反T谨慎", "宽度沸点(上涨占比>=80%)：过热不追高、冲高可先减；统计不足以强制反T"
     return "按缺口规则", "量能信号中性，沿用 t_decision 缺口表"
 
 

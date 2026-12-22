@@ -490,22 +490,40 @@ object PositionAdvice {
         mode: String = "tt",
         cost: Double = 0.0,
         marketOk: Boolean = true,
-        useCount: Int = 0
+        useCount: Int = 0,
+        breadth: MarketBreadth.Info? = null
     ): Adv {
-        val r = _adviceImpl(bars, price, label, code, mode, cost, marketOk, useCount)
-        if (!r.ok || r.mode != "tt") return r
-        return try {
+        val r0 = _adviceImpl(bars, price, label, code, mode, cost, marketOk, useCount)
+        if (!r0.ok || r0.mode != "tt") return r0
+        val r = try {
             val px = if (price > 0) price else bars.map { it.close }.filter { it > 0 }.lastOrNull() ?: 0.0
             val ls = LimitStrong.check(bars, px, code, useCount, marketOk)
-            if (ls.hit && r.sellPct > ls.capSellPct + 0.001) {
+            if (ls.hit && r0.sellPct > ls.capSellPct + 0.001) {
                 val cap = ls.capSellPct
                 val lvl = ls.level.ifEmpty { "首次豁免" }
                 val ln = "⚖ 仓位建议：涨停强趋势·${lvl} 高抛只减%.0f%%/留%.0f%% ← 原建议封顶；回踩MA5 %.2f/MA10 %.2f接回"
                     .format(cap * 100, (1 - cap) * 100, ls.ma5, ls.ma10)
-                r.copy(
+                r0.copy(
                     sellPct = cap,
                     line = ln,
-                    reasons = r.reasons + "涨停强趋势豁免(${lvl},${ls.marketNote})：卖%.0f%%封顶".format(cap * 100)
+                    reasons = r0.reasons + "涨停强趋势豁免(${lvl},${ls.marketNote})：卖%.0f%%封顶".format(cap * 100)
+                )
+            } else r0
+        } catch (e: Exception) {
+            r0
+        }
+        // 2026-12-23：市场宽度（冰点/沸点）做T偏置（镜像 PC t_position.advice）
+        return try {
+            if (breadth != null && breadth.ok && breadth.prefer == "T_BUY"
+                && r.action == "T"
+                && r.sellPct > breadth.sellCap + 0.001
+            ) {
+                val cap = breadth.sellCap
+                r.copy(
+                    sellPct = cap,
+                    line = r.line + "｜📊 宽度${breadth.regime}(上涨占比%.1f%%)→正T优先：卖%.0f%%封顶（不恐慌低位多卖）"
+                        .format(breadth.upRatio * 100.0, cap * 100.0),
+                    reasons = r.reasons + "宽度${breadth.regime}→正T优先(A/B)：${breadth.ev}"
                 )
             } else r
         } catch (e: Exception) {

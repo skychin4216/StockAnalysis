@@ -712,15 +712,21 @@ def build_rows(is_tt=True, store=None, only_mode=None):
             avg = _f(h, "avg", "avg_buy_price", "avgBuyPrice")
             qty = int(_f(h, "qty", "quantity"))
             pnl = ((cur - avg) / avg * 100) if (avg > 0 and cur > 0) else 0.0
+            _nbars = len(snaps or [])
+            _no_kline = (_nbars == 0)
             rg = t_range(store, code)
             if rg:
                 low_s = "%.2f~%.2f" % rg["low"]
                 high_s = "%.2f~%.2f" % rg["high"]
                 amp_s = "%.1f" % rg["amp"]
             else:
-                low_s = high_s = amp_s = "—"
+                low_s = high_s = "—"
+                amp_s = "无K线" if _no_kline else ("K线不足(%d)" % _nbars if _nbars < 22 else "—")
             _mode = _hm(h)
-            params = params_text(store, code, _mode == "tt", h.get("turnover"))
+            if _no_kline:
+                params = "无K线数据（QMT/本地库未覆盖，需补日线）"
+            else:
+                params = params_text(store, code, _mode == "tt", h.get("turnover"))
             # 2026-11-11：解套页里 T+0 新仓 / 浅亏不输出「加仓摊低·反弹减仓」
             gate_note = ""
             if _mode == "un":
@@ -739,7 +745,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
             elif _mode == "un" and gate_note:
                 action_text = gate_note + "（先观察，不做解套）"
             elif not rg:
-                action_text = gate_note or "—"
+                action_text = gate_note or ("无K线数据（补日线后计算）" if _no_kline else "—")
             elif _mode == "un":
                 if avg > 0 and cur >= avg:
                     action_text = "回本清理（现价%.2f≥成本%.2f）" % (cur, avg)

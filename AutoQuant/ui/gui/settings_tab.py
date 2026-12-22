@@ -9,16 +9,13 @@ APK 对应实现：com.chin.stockanalysis.ui.SettingsFragment
 约定（2026-10-26 用户要求）：AI 的 Provider / API Key / 模型**只在这里配置**，
 AI 分析（AgentTab）页内不再重复放这些设置项。
 """
-import os
-
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
-from PyQt5.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from PyQt5.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
                              QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                              QLineEdit, QMessageBox, QPushButton, QVBoxLayout,
                              QWidget)
 
 from ui import ai_config
-from ui import paths as ui_paths
 
 
 class _ProbeThread(QThread):
@@ -170,45 +167,6 @@ class SettingsTab(QWidget):
         pbox.addWidget(QLabel("（等价 APK「我的 → 设置」的本机保存，重启后仍生效）"))
         root.addWidget(path_box)
 
-        # 2026-12-22：换电脑/换盘符时手动指定仓库与 QMT 安装目录（存 %APPDATA%/AutoQuant/paths.json）
-        dir_box = QGroupBox("路径设置")
-        dlay = QVBoxLayout(dir_box)
-        rrow = QHBoxLayout()
-        rrow.addWidget(QLabel("仓库根目录:"))
-        self.repo_edit = QLineEdit()
-        self.repo_edit.setMinimumWidth(360)
-        self.repo_edit.setPlaceholderText(r"含 core\qmt\WBO.py 与 data\ 的 StockAnalysis 目录")
-        rrow.addWidget(self.repo_edit, 1)
-        self.btn_repo = QPushButton("📁 选择")
-        self.btn_repo.clicked.connect(self._browse_repo)
-        rrow.addWidget(self.btn_repo)
-        dlay.addLayout(rrow)
-
-        qrow = QHBoxLayout()
-        qrow.addWidget(QLabel("QMT 安装目录:"))
-        self.qmt_edit = QLineEdit()
-        self.qmt_edit.setMinimumWidth(360)
-        self.qmt_edit.setPlaceholderText(r"例如 D:\QMT（含 userdata\log、datadir、python）")
-        qrow.addWidget(self.qmt_edit, 1)
-        self.btn_qmt = QPushButton("📁 选择")
-        self.btn_qmt.clicked.connect(self._browse_qmt)
-        qrow.addWidget(self.btn_qmt)
-        dlay.addLayout(qrow)
-
-        srow = QHBoxLayout()
-        self.lbl_dirs = QLabel("")
-        self.lbl_dirs.setWordWrap(True)
-        self.lbl_dirs.setStyleSheet("color:#90A4AE;")
-        srow.addWidget(self.lbl_dirs, 1)
-        self.btn_save_dirs = QPushButton("💾 保存路径")
-        self.btn_save_dirs.clicked.connect(self._save_dirs)
-        srow.addWidget(self.btn_save_dirs)
-        dlay.addLayout(srow)
-        self.lbl_cfg_path = QLabel(ui_paths.user_config_path())
-        self.lbl_cfg_path.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.lbl_cfg_path.setStyleSheet("color:#78909C;font-size:11px;")
-        dlay.addWidget(self.lbl_cfg_path)
-        root.addWidget(dir_box)
         root.addStretch()
 
     def refresh(self):
@@ -220,52 +178,6 @@ class SettingsTab(QWidget):
             f"模型: {ai_config.get_model(pid) or p.get('default_model', 'N/A')}\n"
             f"API Key: {'用户自定义 Key' if key else '未配置（可用环境变量/本机文件）'}")
         self.lbl_path.setText(ai_config.keys_path())
-        self._refresh_dirs()
-
-    def _refresh_dirs(self):
-        repo = ui_paths._find_repo_root()
-        qmt = ui_paths.qmt_root()
-        self.repo_edit.setText(repo or "")
-        self.qmt_edit.setText(qmt or "")
-        repo_ok = bool(repo and os.path.isfile(os.path.join(repo, "core", "qmt", "WBO.py")))
-        qmt_ok = bool(qmt and os.path.isdir(os.path.join(qmt, "userdata", "log")))
-        self.lbl_dirs.setText(
-            f"当前生效：仓库 {'✅' if repo_ok else '❌'} {repo or '未找到'} ｜ "
-            f"QMT {'✅' if qmt_ok else '❌'} {qmt or '未找到'}")
-
-    def _browse_repo(self):
-        d = QFileDialog.getExistingDirectory(self, "选择 StockAnalysis 仓库根目录",
-                                             self.repo_edit.text() or os.getcwd())
-        if d:
-            self.repo_edit.setText(os.path.normpath(d))
-
-    def _browse_qmt(self):
-        d = QFileDialog.getExistingDirectory(self, "选择 QMT 安装目录",
-                                             self.qmt_edit.text() or os.getcwd())
-        if d:
-            self.qmt_edit.setText(os.path.normpath(d))
-
-    def _save_dirs(self):
-        repo = os.path.normpath(self.repo_edit.text().strip()) if self.repo_edit.text().strip() else ""
-        qmt = os.path.normpath(self.qmt_edit.text().strip()) if self.qmt_edit.text().strip() else ""
-        if repo and not os.path.isfile(os.path.join(repo, "core", "qmt", "WBO.py")):
-            QMessageBox.warning(self, "仓库目录无效",
-                                "所选目录不是 StockAnalysis 仓库根（缺少 core\\qmt\\WBO.py）：\n" + repo)
-            return
-        if repo and not os.path.isdir(os.path.join(repo, "data")):
-            QMessageBox.warning(self, "仓库目录无效", "所选目录缺少 data\\：\n" + repo)
-            return
-        if qmt and not os.path.isdir(qmt):
-            QMessageBox.warning(self, "QMT 目录无效", "目录不存在：\n" + qmt)
-            return
-        p = ui_paths.save_user_paths({"repo_root": repo, "qmt_dir": qmt})
-        if repo:
-            os.environ["STOCKANALYSIS_ROOT"] = repo
-        if qmt:
-            os.environ["QMT_HOME"] = qmt
-        self._refresh_dirs()
-        QMessageBox.information(self, "路径已保存",
-                                "已保存到：\n%s\n\n重启 exe 后全部页面生效。" % p)
 
     def open_config(self):
         dlg = ApiConfigDialog(self)

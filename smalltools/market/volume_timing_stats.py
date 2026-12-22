@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
 """成交量 × 时段 大盘走势统计（2026-12-22，回答「成交量+哪个时段放量能否预测当日强弱/正T反T」）。
 
-数据：新浪 30 分钟 K（`intraday.fetch_m5(code, n=1023, scale="30")`，约 128 个交易日，
-覆盖 4 大指数 + 588170）。30m 一天 8 根：10:00/10:30/11:00/11:30/13:30/14:00/14:30/15:00。
+数据（默认 QMT —— PC 端默认数据从 QMT 取）：
+  ① `data/qmt_bridge/period_history_export.json` 的 30m 段（QMT get_market_data2 导出）；
+  ② `data/period_history/30m.json`（qmt_period_history.py --build 转存）；
+  ③ QMT 本地 `D://QMT//datadir//{SH,SZ}//{300,60}//{code}.DAT`（5m/1m 聚合为 30m）。
+  30m 一天 8 根：10:00/10:30/11:00/11:30/13:30/14:00/14:30/15:00。
+  注：QMT 本地分钟历史目前只覆盖近几日~20 日（取决于客户端下载），样本天数会明显小于免费源；
+  新浪 30m 仅在显式 `--source sina` 时用于研究对照，不作默认。
 
 统计（全部无未来函数，只用当日当时及之前数据）：
   1) 开盘 30 分钟量能分档（相对前 20 日同一时段均量）：
@@ -13,7 +18,7 @@
   3) 上午累计量能（前 4 根 = 09:30~11:30）相对前 20 日同期：判断午后/尾盘走强概率。
   4) 指数自身日高/日低所在时段分布（正T/反T 时段环境）。
 
-用法：python smalltools/market/volume_timing_stats.py [--no-fetch]
+用法：python smalltools/market/volume_timing_stats.py [--source qmt|sina] [--no-fetch] [--request]
 产物：data/stats/volume_timing_stats_latest.json + data/stats_archive/volume_timing_stats.json
 """
 from __future__ import annotations
@@ -52,32 +57,163 @@ def _slot_idx(hhmm):
     return len(SLOT_HHMM) - 1
 
 
-def _fetch(code):
+QMT_CODES = OrderedDict([
+    ("sh000001", "000001.SH"), ("sz399001", "399001.SZ"),
+    ("sz399006", "399006.SZ"), ("sh000688", "000688.SH"),
+    ("sh588170", "588170.SH"),
+])
+
+
+def _fetch_sina(code):
     from intraday import intraday as I
     I._MEMO.clear()
     return I.fetch_m5(code, n=1023, scale="30")
 
 
-def _load_bars(no_fetch=False):
+def _parse_min_dat(path):
+    """QMT 本地分钟 DAT（64 字节定长：<5i t,o,h,l,c + i vol；价格×1000；t=UTC 秒）。"""
+    import datetime as _dt
+    import struct
+    try:
+        d = open(path, "rb").read()
+    except OSError:
+        return []
+    n = (len(d) - 8) // 64
+    rows = []
+    for i in range(n):
+        try:
+            t, o, h, l, c = struct.unpack_from("<5i", d, 8 + i * 64)
+            vol = struct.unpack_from("<i", d, 8 + i * 64 + 24)[0]
+        except Exception:  # noqa: BLE001
+            continue
+        if c <= 0 or vol < 0:
+            continue
+        try:
+            dt = _dt.datetime(1970, 1, 1) + _dt.timedelta(seconds=t + 8 * 3600)
+        except Exception:  # noqa: BLE001
+            continue
+        hhmm = dt.strftime("%H%M")
+        if not (("0930" <= hhmm <= "1130") or ("1300" <= hhmm <= "1500")):
+            continue
+        rows.append((dt.strftime("%Y-%m-%d"), hhmm, o / 1000.0, h / 1000.0,
+                     l / 1000.0, c / 1000.0, float(vol)))
+    return rows
+
+
+def _agg_30m(rows):
+    """(date, hhmm, o,h,l,c,v) 列表 → 30m bars。"""
+    agg = OrderedDict()
+    for day, hhmm, o, h, l, c, v in rows:
+        i = _slot_idx(hhmm)
+        k = (day, i)
+        if k not in agg:
+            agg[k] = [o, h, l, c, v]
+        else:
+            a = agg[k]
+            a[1] = max(a[1], h)
+            a[2] = min(a[2], l)
+            a[3] = c
+            a[4] += v
+    out = []
+    for (day, i), a in agg.items():
+        hh = SLOT_HHMM[i]
+        out.append({"day": "%s %s:%s:00" % (day, hh[:2], hh[2:]),
+                    "open": a[0], "high": a[1], "low": a[2], "close": a[3], "vol": a[4]})
+    return out
+
+
+def _qmt_dat_bars(qmt_code):
+    try:
+        from util import bootstrap as _bs
+        qroot = _bs.qmt_root()
+    except Exception:  # noqa: BLE001
+        qroot = r"D://QMT"
+    code, mkt = qmt_code.split(".")
+    for per in ("60", "300"):
+        p = os.path.join(qroot, "datadir", mkt, per, code + ".DAT")
+        if not os.path.isfile(p):
+            continue
+        bars = _agg_30m(_parse_min_dat(p))
+        if bars:
+            return bars
+    return []
+
+
+def _period_export_bars(qmt_code):
+    """读 QMT 30m 导出（bridge export 优先，其次 period_history/30m.json）。"""
+    arr = None
+    for p, key in ((os.path.join(ROOT, "data", "qmt_bridge", "period_history_export.json"), "export"),
+                   (os.path.join(ROOT, "data", "period_history", "30m.json"), "built")):
+        if not os.path.isfile(p):
+            continue
+        try:
+            d = json.load(open(p, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        if key == "export":
+            arr = (((d.get("periods") or {}).get("30m") or {}).get(qmt_code)) or None
+        else:
+            arr = ((d.get("bars") or {}).get(qmt_code)) or None
+        if arr:
+            break
+    if not arr:
+        return []
+    rows = []
+    for b in arr:
+        t = "".join(ch for ch in str(b.get("t") or "") if ch.isdigit())
+        if len(t) < 12:
+            continue
+        day = "%s-%s-%s" % (t[:4], t[4:6], t[6:8])
+        hhmm = t[8:12]
+        if hhmm > "1500":
+            continue
+        try:
+            rows.append((day, hhmm, float(b.get("o") or 0), float(b.get("h") or 0),
+                         float(b.get("l") or 0), float(b.get("c") or 0), float(b.get("v") or 0)))
+        except (TypeError, ValueError):
+            continue
+    return _agg_30m(rows)
+
+
+def _load_bars_map(source="qmt", no_fetch=False, request=False):
+    """返回 {sh_code: [30m bars]}；默认 QMT，--source sina 才走新浪。"""
+    cache_src = "qmt" if source == "qmt" else "sina"
     try:
         with open(CACHE, encoding="utf-8") as f:
             c = json.load(f)
-        if c.get("date") == time.strftime("%Y-%m-%d"):
+        if c.get("date") == time.strftime("%Y-%m-%d") and c.get("src") == cache_src:
             return c.get("bars") or {}
     except Exception:  # noqa: BLE001
         pass
     bars = {}
-    for code in CODES:
-        try:
-            bars[code] = _fetch(code)
-        except Exception as e:  # noqa: BLE001
-            print("  [skip] %s: %s" % (code, str(e)[:80]))
-            bars[code] = []
+    if source == "sina":
+        for code in CODES:
+            try:
+                bars[code] = _fetch_sina(code)
+            except Exception as e:  # noqa: BLE001
+                print("  [skip] %s: %s" % (code, str(e)[:80]))
+                bars[code] = []
+    else:
+        for code, qcode in QMT_CODES.items():
+            arr = _period_export_bars(qcode)
+            src = "period_export"
+            if not arr:
+                arr = _qmt_dat_bars(qcode)
+                src = "datadir"
+            bars[code] = arr
+            print("  [qmt] %-8s %-13s %d bars %s" % (
+                code, src, len(arr), ("%s~%s" % (arr[0]["day"][:10], arr[-1]["day"][:10])) if arr else "（无）"))
+        if request and not any(bars.values()):
+            try:
+                from qmt import qmt_period_history as QP
+                QP.request([QMT_CODES[c] for c in QMT_CODES], period="30m", start="20260101", limit=50)
+            except Exception as e:  # noqa: BLE001
+                print("  [request] 失败:", str(e)[:100])
     if any(bars.values()):
         try:
             os.makedirs(os.path.dirname(CACHE), exist_ok=True)
             with open(CACHE, "w", encoding="utf-8") as f:
-                json.dump({"date": time.strftime("%Y-%m-%d"), "bars": bars}, f)
+                json.dump({"date": time.strftime("%Y-%m-%d"), "src": cache_src, "bars": bars}, f)
         except Exception:  # noqa: BLE001
             pass
     return bars
@@ -274,10 +410,13 @@ def _summarize(rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-fetch", action="store_true")
+    ap.add_argument("--source", default="qmt", choices=("qmt", "sina"))
+    ap.add_argument("--request", action="store_true", help="QMT 无数据时写 period_history_request 请求 30m")
     a = ap.parse_args()
-    bars = _load_bars(a.no_fetch)
+    bars = _load_bars_map(a.source, a.no_fetch, a.request)
     res = {"generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-           "source": "新浪 30m K（fetch_m5 scale=30，n<=1023 ≈ 128 交易日）",
+           "source": ("QMT 30m（period_history_export / datadir 5m·1m 聚合）" if a.source == "qmt"
+                      else "新浪 30m K（fetch_m5 scale=30，n<=1023 ≈ 128 交易日）"),
            "slots": SLOTS, "codes": OrderedDict()}
     for code, name in CODES.items():
         by_day = _days(bars.get(code) or [])
@@ -297,12 +436,20 @@ def main():
                 k, v["n"], v["当日收阳率%"] or 0, v["当日均涨%"] or 0,
                 v["10点后均涨%"] or 0, v["10点后上涨概率%"] or 0,
                 v["正T环境(先低后高)%"] or 0, v["反T环境(先高后低)%"] or 0))
-    os.makedirs(os.path.dirname(OUT_LATEST), exist_ok=True)
-    os.makedirs(os.path.dirname(OUT_ARCHIVE), exist_ok=True)
-    for p in (OUT_LATEST, OUT_ARCHIVE):
+    max_days = max([v.get("n_days") or 0 for v in res["codes"].values()] or [0])
+    outs = [OUT_LATEST, OUT_ARCHIVE]
+    if a.source == "qmt" and max_days < 10:
+        # QMT 本地分钟历史不足（需 QMT 客户端「数据管理→历史数据下载」补 30m/5m）
+        outs = [os.path.join(ROOT, "data", "stats", "volume_timing_stats_qmt.json"),
+                os.path.join(ROOT, "data", "stats_archive", "volume_timing_stats_qmt.json")]
+        print("⚠ QMT 分钟历史仅 %d 天（不足 10 天）→ 写入 %s；保留原 128 日新浪研究归档" % (
+            max_days, outs[0]))
+    os.makedirs(os.path.dirname(outs[0]), exist_ok=True)
+    os.makedirs(os.path.dirname(outs[1]), exist_ok=True)
+    for p in outs:
         with open(p, "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False, indent=1)
-    print("->", OUT_LATEST)
+    print("->", outs[0])
 
 
 if __name__ == "__main__":

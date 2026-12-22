@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
     QPushButton, QHeaderView, QCheckBox, QMessageBox, QApplication, QLabel
 )
+from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
 from ui.gui import py_runner
 from ui import board_search as BS
@@ -165,6 +166,7 @@ class DipTab(QWidget):
         self.table.setWordWrap(False)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.table.itemDoubleClicked.connect(self._on_double_click)
+        enable_sort(self.table)
         root.addWidget(self.table)
 
         self._last_rows = []
@@ -250,6 +252,7 @@ class DipTab(QWidget):
 
     def _fill(self, rows):
         rows = self._filter(rows)
+        _done = begin_fill(self.table)
         self.table.setRowCount(len(rows))
         for i, r in enumerate(rows):
             etf = ("有ETF持有:" + "·".join(r["etf_funds"])) if r["etf_funds"] else "无ETF持有"
@@ -272,7 +275,7 @@ class DipTab(QWidget):
                 r["advice"],
             ]
             for c, v in enumerate(vals):
-                it = QTableWidgetItem(v)
+                it = NumItem(v)
                 if c == 2:
                     it.setForeground(QColor("#2E7D32" if r["etf_funds"] else "#999999"))
                 if c == 5:
@@ -282,6 +285,7 @@ class DipTab(QWidget):
                         "#2E7D32" if confirm == "确认"
                         else "#EF6C00" if confirm == "中性" else "#C62828"))
                 self.table.setItem(i, c, it)
+        _done()
 
     def _on_double_click(self, item):
         """双击 来源/确认/ETF 列复制，便于贴到别处核对。"""

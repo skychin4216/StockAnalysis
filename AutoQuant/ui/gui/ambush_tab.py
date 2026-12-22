@@ -24,7 +24,8 @@ from PyQt5.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QPushButton,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
-from ui.gui.gui_kit import DARK, radar_top_bar
+from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
+from ui.gui.gui_kit import DARK, radar_tab_row, radar_top_bar
 from ui import board_search as BS
 
 _SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "smalltools"))
@@ -110,6 +111,10 @@ class AmbushTab(QWidget):
             p=DARK, refresh_cb=lambda _=False: self.reload(),
             search_submit=self._on_search, search_text_cb=self._on_search)
         lay.addWidget(bar)
+        # 2026-12-23：APK 雷达控制条第二行「持仓成分」（PC 原缺，§32 同步）
+        row2, self.toggles = radar_tab_row(
+            p=DARK, toggles=[("持仓成分", False, lambda _s=0: self.reload())])
+        lay.addWidget(row2)
         self._query = ""
 
         top = QHBoxLayout()
@@ -142,6 +147,7 @@ class AmbushTab(QWidget):
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(len(_HEADER) - 1, QHeaderView.Stretch)
+        enable_sort(self.table, 3, True)
         lay.addWidget(self.table, 1)
 
         # 五路入口（与 APK 雷达页的二级页签对应）
@@ -250,6 +256,29 @@ class AmbushTab(QWidget):
                 out[code[-6:]] = True
         return out
 
+    def _holdings_codes(self):
+        """当前持仓 6 位代码集合（data/holdings.json，与 ETF/抄底页同口径）。"""
+        for p in (os.path.join(_data_dir(), "holdings.json"),
+                  os.path.join(_data_dir(), "holdings_accounts.json")):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    d = d.get("holdings") or d.get("items") or d.get("accounts") or []
+                codes = set()
+                for r in d or []:
+                    if isinstance(r, dict) and r.get("code"):
+                        codes.add(str(r.get("code"))[-6:])
+                    elif isinstance(r, dict):
+                        for sub in (r.get("holdings") or r.get("items") or []):
+                            if isinstance(sub, dict) and sub.get("code"):
+                                codes.add(str(sub.get("code"))[-6:])
+                if codes:
+                    return codes
+            except Exception:  # noqa: BLE001
+                continue
+        return set()
+
     def reload(self):
         path = os.path.join(_data_dir(), "picks", "ambush_top5.json")  # 2026-12-09：与 ambush_rank.OUT 对齐
         if not os.path.isfile(path):
@@ -293,10 +322,14 @@ class AmbushTab(QWidget):
         if getattr(self, "p120_cb", None) is not None and self.p120_cb.isChecked():
             items = [r for r in items if r.get("pos120") is None
                      or float(r.get("pos120") or 0) < 0.5]
+        if self.toggles["持仓成分"].isChecked():
+            _hold = self._holdings_codes()
+            items = [r for r in items if str(r.get("code", ""))[-6:] in _hold]
         if q:
             items = BS.rank(q, items,
                             lambda r: [str(r.get("code", "")), str(r.get("name", ""))])
         _smap = self._strong_map({r.get('code') for r in items if r.get('code')})
+        _done = begin_fill(self.table)
         self.table.setRowCount(len(items))
         for i, r in enumerate(items):
             _tb = float(r.get("trend_bonus") or 0)
@@ -311,7 +344,7 @@ class AmbushTab(QWidget):
                 r.get("zone", "—"), r.get("reason", ""), _patrol_text(_track.get(r.get("code"))),
             ]
             for c, v in enumerate(vals):
-                item = QTableWidgetItem(v)
+                item = NumItem(v)
                 if c == 3:
                     item.setForeground(QColor("#C62828") if float(r.get("score") or 0) >= 85 else QColor("#EF6C00"))
                     item.setTextAlignment(Qt.AlignCenter)
@@ -324,6 +357,7 @@ class AmbushTab(QWidget):
                 if c == 0:
                     item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(i, c, item)
+        _done()
         # 2026-11-05：把「各路输入文件的时间」也摊开 —— 回答用户「点重算是不是真的重算」：
         # 排序每次都会重算，但输入文件不刷新的话结果必然一样。
         _ins = data.get("inputs") or {}
@@ -356,7 +390,7 @@ class AmbushTab(QWidget):
             d = q.get(it_code.text()) or {}
             px = float((d or {}).get("price") or 0)
             if px > 0:
-                self.table.setItem(i, 6, QTableWidgetItem("%.2f" % px))
+                self.table.setItem(i, 6, NumItem("%.2f" % px))
 
     def rebuild(self):
         self.status.setText("正在重算雷达 TOP10…")
