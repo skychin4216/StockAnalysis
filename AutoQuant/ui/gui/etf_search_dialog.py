@@ -21,6 +21,13 @@ from PyQt5.QtWidgets import (QDialog, QHBoxLayout, QHeaderView, QLabel,
 
 
 def _data_dir():
+    try:
+        from ui.gui import py_runner
+        d = py_runner.data_dir()
+        if d and os.path.isdir(d):
+            return d
+    except Exception:  # noqa: BLE001
+        pass
     if getattr(sys, "frozen", False):
         return os.path.join(os.path.dirname(sys.executable), "data")
     return os.path.abspath(os.path.join(

@@ -24,9 +24,13 @@ def resource_path(rel: str = "") -> str:
 
 
 def app_path(rel: str = "") -> str:
-    """应用数据目录（exe 同级，运行时生成/可编辑的文件）。"""
+    """应用数据目录（exe 时优先仓库 AutoQuant/ 与源码模式一致，避免每次重打包丢 auto_jobs 等设置）。"""
     if _frozen_base():
-        base = os.path.dirname(os.path.abspath(sys.executable))
+        root = _find_repo_root()
+        if root and os.path.isdir(os.path.join(root, 'AutoQuant')):
+            base = os.path.join(root, 'AutoQuant')
+        else:
+            base = os.path.dirname(os.path.abspath(sys.executable))
     else:
         base = _PROJECT_ROOT
     return os.path.join(base, rel) if rel else base
@@ -36,10 +40,22 @@ def _find_repo_root() -> str:
     """定位仓库根（含 core/qmt/WBO.py 的目录）。frozen exe 时多候选探测。"""
     cands = [os.environ.get('STOCKANALYSIS_ROOT', '')]
     here = os.path.dirname(os.path.abspath(__file__))
-    cands += [os.path.dirname(os.path.dirname(here)),
-              os.path.dirname(os.path.abspath(sys.executable)),
-              os.path.join(os.path.dirname(os.path.abspath(sys.executable)), '..', '..'),
-              r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
+    cur = here
+    for _ in range(7):
+        cands.append(cur)
+        nxt = os.path.dirname(cur)
+        if nxt == cur:
+            break
+        cur = nxt
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    cur = exe_dir
+    for _ in range(7):
+        cands.append(cur)
+        nxt = os.path.dirname(cur)
+        if nxt == cur:
+            break
+        cur = nxt
+    cands += [r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
     for root in cands:
         if root and os.path.isfile(os.path.join(root, 'core', 'qmt', 'WBO.py')):
             return os.path.normpath(root)

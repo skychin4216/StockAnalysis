@@ -64,6 +64,20 @@ def _adapt_qmt_bars(doc):
     return out
 
 
+def _frozen_repo_data():
+    """2026-12-22：frozen exe 优先用真实仓库 data/（PC 守护持续更新；exe 旁 data/ 只是旧种子）。
+    找不到仓库（独立部署）才返回空，调用方回退 exe 同级 data/。"""
+    try:
+        from util import bootstrap as _bs
+        r = _bs.repo_root()
+        if r and os.path.isdir(os.path.join(r, "data")) \
+                and os.path.isfile(os.path.join(r, "core", "qmt", "WBO.py")):
+            return os.path.join(r, "data")
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 def _source_mode():
     """DATA_SOURCE 档位：环境变量优先，其次 exe「强制选择」落盘档位 data/qmt_bridge/data_source.flag。
 
@@ -74,7 +88,8 @@ def _source_mode():
         return env.strip().upper()
     try:
         if getattr(sys, "frozen", False):
-            base = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "data")
+            base = _frozen_repo_data() or os.path.join(
+                os.path.dirname(os.path.abspath(sys.executable)), "data")
         else:
             base = os.path.join(TOOLS, "..", "data")
         p = os.path.normpath(os.path.join(base, "qmt_bridge", "data_source.flag"))
@@ -95,6 +110,16 @@ def store_path() -> str:
     """
     if getattr(sys, "frozen", False):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        # 2026-12-22：仓库在旁时统一读仓库 data/（唯一事实源），不再复制 240MB 到 exe 旁
+        # 导致 exe 读旧副本、与 PC 守护/APK 推送数据割裂。
+        repo_data = _frozen_repo_data()
+        if repo_data:
+            if _source_mode() == "QMT":
+                qmt_repo = os.path.join(repo_data, "qmt_bridge", "qmt_kline_store.json")
+                if os.path.isfile(qmt_repo):
+                    return qmt_repo
+                raise FileNotFoundError("DATA_SOURCE=QMT 但仓库 data/qmt_bridge/qmt_kline_store.json 不存在")
+            return os.path.join(repo_data, "kline_store.json")
         # BUG4修：QMT 档在 frozen 下也分流（原来 frozen 分支直接返回 kline_store，QMT 分流是死代码）
         if _source_mode() == "QMT":
             qmt_frozen = os.path.join(exe_dir, "data", "qmt_bridge", "qmt_kline_store.json")

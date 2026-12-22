@@ -38,6 +38,11 @@ sys.path.insert(0, TOOLS)
 from datetime import datetime
 
 ROOT = ROOT
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 GUARD_FILE = os.path.join(ROOT, "data", "trade_guard.json")
 
 DEFAULTS = {

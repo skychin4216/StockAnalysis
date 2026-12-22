@@ -88,10 +88,10 @@ def load_notifications():
 class NotificationPanelTab(QWidget):
     """持仓 → 通知（对齐 APK 账户/做T/解套/通知 第 4 个子 Tab）。"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, show_refresh=True):
         super().__init__(parent)
         self._rows = []
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再读取。
+        self._show_refresh = show_refresh
         self._timer = None
         self._build_ui()
 
@@ -109,10 +109,11 @@ class NotificationPanelTab(QWidget):
         bar.addWidget(self.status, 1)
         self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.clicked.connect(self.refresh)
-        bar.addWidget(self.btn_refresh)
         self.btn_clear = QPushButton("🧹 清空")
         self.btn_clear.clicked.connect(self.clear_all)
         bar.addWidget(self.btn_clear)
+        if self._show_refresh:
+            bar.addWidget(self.btn_refresh)
         root.addLayout(bar)
 
         self.scroll = QScrollArea()
@@ -126,7 +127,12 @@ class NotificationPanelTab(QWidget):
         root.addWidget(self.scroll, 1)
 
     def showEvent(self, e):
-        super().showEvent(e)  # 2026-12-22：不自动刷新
+        super().showEvent(e)
+        # 本地 notify_history.jsonl，进入即显示/刷新。
+        try:
+            self.refresh()
+        except Exception:  # noqa: BLE001
+            pass
 
     def hideEvent(self, e):
         super().hideEvent(e)

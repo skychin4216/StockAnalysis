@@ -29,6 +29,11 @@ import sys
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 
 FLAGS_PATH = os.path.join(ROOT, "data", "live_trade_flags.json")
 

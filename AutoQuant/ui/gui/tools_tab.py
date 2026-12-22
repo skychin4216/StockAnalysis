@@ -51,6 +51,8 @@ class ToolsTab(QWidget):
         self._busy = False
         self._pending_generic = None
         self._init_ui()
+        # 2026-12-22：命令表是本地 JSON，进入即显示；右上角「🔄 重新加载」可重读。
+        self.reload()
 
     # ── UI ──────────────────────────────────────────────────────────
     def _init_ui(self):
@@ -62,18 +64,18 @@ class ToolsTab(QWidget):
         title = QLabel("🧰 命令中心")
         title.setStyleSheet("font-weight:bold;color:#FFD54F;font-size:13px;")
         top.addWidget(title)
-        self.info = QLabel("点击「🔄 重新加载」读取命令")
+        self.info = QLabel("")
         self.info.setWordWrap(True)
         self.info.setStyleSheet("color:#90A4AE;font-size:11px;")
         top.addWidget(self.info, 1)
-        self.btn_reload = QPushButton("🔄 重新加载")
-        self.btn_reload.setMinimumHeight(30)
-        self.btn_reload.clicked.connect(self.reload)
-        top.addWidget(self.btn_reload)
         self.btn_selfcheck = QPushButton("🔍 环境自检")
         self.btn_selfcheck.setMinimumHeight(30)
         self.btn_selfcheck.clicked.connect(self.selfcheck)
         top.addWidget(self.btn_selfcheck)
+        self.btn_reload = QPushButton("🔄 重新加载")
+        self.btn_reload.setMinimumHeight(30)
+        self.btn_reload.clicked.connect(self.reload)
+        top.addWidget(self.btn_reload)
         root.addLayout(top)
 
         body = QSplitter(Qt.Horizontal)

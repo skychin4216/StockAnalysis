@@ -24,6 +24,11 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 SNAP = os.path.join(ROOT, "data", "qmt_bridge", "market_snapshot.json")
 
 

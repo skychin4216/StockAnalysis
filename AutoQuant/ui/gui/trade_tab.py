@@ -166,7 +166,7 @@ class _TradeRefreshThread(QThread):
 class TradeWorkbenchTab(QWidget):
     """做T / 解套 工作台（exe）。"""
 
-    def __init__(self, parent=None, mode="both", auto_refresh=False):
+    def __init__(self, parent=None, mode="both", auto_refresh=False, show_refresh=True):
         super().__init__(parent)
         self.mode = mode  # "both" | "tt" | "un"
         self.store = None
@@ -174,8 +174,9 @@ class TradeWorkbenchTab(QWidget):
         self.rows_un = []
         self.rows_swing = []
         self._loaded = False
+        self._show_refresh = show_refresh
         self._init_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新/不自动执行；用户点「刷新」后再跑后台计算。
+        # 做T/波段/解套需要算法计算：不自动跑，用户点右上角「🔄 刷新」后再计算。
         self.btn_refresh.setToolTip("点击「刷新」加载本页数据（后台计算约 1~2 秒）")
 
     def ensure_loaded(self):
@@ -190,7 +191,6 @@ class TradeWorkbenchTab(QWidget):
         self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
-        top.addWidget(self.btn_refresh)
         # 大盘支撑位说明（与 APK/PC _market_support 同口径，每日计算；点刷新后更新）
         self.market_label = QLabel("大盘支撑：点击「刷新」计算")
         top.addWidget(self.market_label)
@@ -198,6 +198,8 @@ class TradeWorkbenchTab(QWidget):
         self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
         top.addWidget(self.lbl)
         top.addStretch()
+        if self._show_refresh:
+            top.addWidget(self.btn_refresh)
         root.addLayout(top)
 
         self.tabs = QTabWidget()

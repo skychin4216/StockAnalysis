@@ -51,6 +51,11 @@ sys.path.insert(0, TOOLS)
 import time
 
 ROOT = os.path.dirname(HERE)
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 ORDER_LOG = os.path.join(ROOT, "data", "trade_orders.jsonl")
 PAPER_STATE = os.path.join(ROOT, "data", "_paper_account.json")
 

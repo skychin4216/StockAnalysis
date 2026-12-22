@@ -36,7 +36,16 @@ class PaperMonitorTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._engine = None
+        self._last_auto_ts = 0.0
         self._init_ui()
+        # 本地 paper 账户读取（非算法），进入即显示；右上角「🔄 刷新」可强制刷新。
+        self.refresh()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if time.time() - self._last_auto_ts > 3:
+            self._last_auto_ts = time.time()
+            self.refresh()
 
     # ── UI ───────────────────────────────────────────────────────────
     def _init_ui(self):
@@ -74,7 +83,7 @@ class PaperMonitorTab(QWidget):
             kpis.addWidget(w, 1)
         root.addLayout(kpis)
 
-        hint = QLabel("点击右上角「刷新」加载模拟盘账户 / 持仓 / 执行流水（与「任务管理」同源的 paper 账户）")
+        hint = QLabel("与「任务管理」同源的 paper 模拟账户（切换进入自动显示，右上角可强制刷新）")
         hint.setStyleSheet("color:#78909C;font-size:10px;")
         root.addWidget(hint)
 

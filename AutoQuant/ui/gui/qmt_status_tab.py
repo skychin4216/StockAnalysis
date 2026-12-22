@@ -42,6 +42,13 @@ _LOG_DIR = "D:/QMT/userdata/log"
 
 
 def _find_repo():
+    try:
+        from ui.paths import _find_repo_root
+        r = _find_repo_root()
+        if r:
+            return r
+    except Exception:  # noqa: BLE001
+        pass
     cands = [os.environ.get("STOCKANALYSIS_ROOT", "")]
     here = os.path.dirname(os.path.abspath(__file__))
     cands += [os.path.normpath(os.path.join(here, "..", "..", "..")),
@@ -361,8 +368,17 @@ class QmtStatusTab(QWidget):
         self._order = []
         self._log_sig = None
         self._log_cache = {"lines": [], "banner": "—", "file": "—", "age": None}
-        # 2026-12-22 用户口径：exe 页面不得自动刷新/定时刷新；只保留「刷新」按钮手动执行。
+        # 2026-12-22 用户口径修正：QMT 系统状态是本地桥接文件读取（非算法），
+        # 进入/切换即自动刷新显示；右上角「🔄 刷新」可强制刷新。
+        self._last_auto_ts = 0.0
         self._build_ui()
+        self.refresh()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if time.time() - self._last_auto_ts > 3:
+            self._last_auto_ts = time.time()
+            self.refresh()
 
     def _chip(self, text):
         w = QLabel(text)
@@ -394,7 +410,7 @@ class QmtStatusTab(QWidget):
         self.upd_lbl.setStyleSheet("color:#7E8D9F;font-size:10px;")
         self.upd_lbl.setToolTip("双击任意卡片可放大查看完整内容")
         head.addWidget(self.upd_lbl)
-        b = QPushButton("刷新")
+        b = QPushButton("🔄 刷新")
         b.setCursor(Qt.PointingHandCursor)
         b.setStyleSheet(
             "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
@@ -403,9 +419,8 @@ class QmtStatusTab(QWidget):
         b.clicked.connect(self.refresh)
         head.addWidget(b)
         root.addLayout(head)
-        self.hint = QLabel("点击右上角「刷新」读取 QMT 桥接文件（本页不自动刷新）")
-        self.hint.setStyleSheet("color:#8A8F98;font-size:10px;")
-        root.addWidget(self.hint)
+        self.hint = QLabel("")
+        self.hint.setVisible(False)
 
         # 页面纵向滚动只用于浏览全部卡片（不用于“选文件”）
         scroll = QScrollArea()

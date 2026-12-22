@@ -36,6 +36,11 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 
 PATH = os.path.join(ROOT, "data", "_qmt_live_positions.json")     # 独立事实源
 EXPORT = os.path.join(ROOT, "data", "qmt_bridge", "positions_export.json")

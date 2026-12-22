@@ -36,10 +36,17 @@ from kline import kline_store as _kline_store
 
 SMALLTOOLS_DIR = TOOLS
 if getattr(sys, "frozen", False):
-    # PyInstaller onefile（2026-09-15 保鲜修复）：__file__ 指向 _MEIPASS 临时目录，
-    # 每次启动重建、退出即焚，不能当持久库位置。exe 模式数据库放 exe 同级 data/，
-    # 打开 exe 后 _update_cache_inc 增量补数据即写到这里，下次启动仍在。
-    DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "data")
+    # 2026-12-22：优先仓库 data/（唯一事实源；PC 守护持续更新 market_data.db）。
+    try:
+        from util import bootstrap as _bs_root
+        _r = _bs_root.repo_root()
+        if _r and os.path.isfile(os.path.join(_r, "core", "qmt", "WBO.py")) \
+                and os.path.isdir(os.path.join(_r, "data")):
+            DATA_DIR = os.path.join(_r, "data")
+        else:
+            DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "data")
+    except Exception:  # noqa: BLE001
+        DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "data")
 else:
     ROOT = os.path.dirname(SMALLTOOLS_DIR)
     DATA_DIR = os.path.join(ROOT, "data")

@@ -193,8 +193,17 @@ class MarketOverviewTab(QWidget):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.refresh)
         self._indices = []
+        self._last_auto_ts = 0.0
         self._build_ui()
         self._load_static()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # 行情指数/成交额是实时报价读取（非算法），进入即后台刷新；右上角可强制刷新。
+        if self._worker is None or not self._worker.isRunning():
+            if time.time() - self._last_auto_ts > 5:
+                self._last_auto_ts = time.time()
+                self.refresh()
 
     def _build_ui(self):
         root = QVBoxLayout(self)

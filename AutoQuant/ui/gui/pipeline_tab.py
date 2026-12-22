@@ -178,6 +178,8 @@ class PipelineEditorTab(QWidget):
         self.path = None
         self.doc = None
         self._init_ui()
+        # 本地目录列表，进入即显示；右上角「刷新列表」可重读。
+        self.reload_list()
 
     # ── UI ─────────────────────────────────────────────────────────
     def _init_ui(self):
@@ -188,8 +190,7 @@ class PipelineEditorTab(QWidget):
         self.ed_filter.setFixedWidth(260)
         self.ed_filter.textChanged.connect(self.reload_list)
         top.addWidget(self.ed_filter)
-        for txt, fn, w in (("刷新列表", self.reload_list, 80),
-                           ("重载", self._load_current, 80),
+        for txt, fn, w in (("重载", self._load_current, 80),
                            ("💾 保存", self._save, 80),
                            ("🧾 校验", self._validate, 80),
                            ("📊 流程图", self._preview_flow, 100),
@@ -202,6 +203,9 @@ class PipelineEditorTab(QWidget):
         self.lb_path = QLabel("（未打开）")
         self.lb_path.setStyleSheet("color:#888;")
         top.addWidget(self.lb_path)
+        b_ref = QPushButton("🔄 刷新列表")
+        b_ref.clicked.connect(self.reload_list)
+        top.addWidget(b_ref)
         root.addLayout(top)
 
         sp = QSplitter(Qt.Horizontal)

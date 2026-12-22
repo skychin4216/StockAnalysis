@@ -42,9 +42,20 @@ from .interfaces import CAP_REALTIME, MarketClock, QuoteSource, TradeChannel
 from .models import (Account, Fill, Order, Position, Quote, TradeRecord,
                      board_limit_ratio, to_dict)
 
-DEFAULT_STATE = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "data", "_vpaper_state.json")
+def _default_state_path():
+    try:
+        from util import bootstrap as _bs
+        r = _bs.repo_root()
+        if r and os.path.isdir(os.path.join(r, "data")):
+            return os.path.join(r, "data", "_vpaper_state.json")
+    except Exception:  # noqa: BLE001
+        pass
+    return os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "data", "_vpaper_state.json")
+
+
+DEFAULT_STATE = _default_state_path()
 
 
 class RealtimePaperTrader:

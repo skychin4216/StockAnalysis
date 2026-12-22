@@ -89,7 +89,8 @@ class AmbushPatrolTab(QWidget):
         super().__init__(parent)
         self._worker = None
         self._build_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新巡诊」再加载。
+        # 2026-12-22：本地台账 JSON + 分片读取，进入即显示；右上角「🔄 刷新巡诊」可重读。
+        self.reload()
 
     # ── UI ──────────────────────────────────────────────────────────
     def _build_ui(self):
@@ -105,15 +106,15 @@ class AmbushPatrolTab(QWidget):
         self.meta.setStyleSheet("color:#8A8F98; font-size:11px;")
         top.addWidget(self.meta)
         top.addStretch(1)
-        self.btn_refresh = QPushButton("刷新巡诊")
-        self.btn_refresh.setMaximumHeight(26)
-        self.btn_refresh.clicked.connect(self.reload)
-        top.addWidget(self.btn_refresh)
         self.btn_scan = QPushButton("重算全池")
         self.btn_scan.setMaximumHeight(26)
         self.btn_scan.setToolTip("后台跑 smalltools/resonance/resonance_ambush.py（全池 800+ 只，约 3~8 分钟）")
         self.btn_scan.clicked.connect(self.rescan)
         top.addWidget(self.btn_scan)
+        self.btn_refresh = QPushButton("🔄 刷新巡诊")
+        self.btn_refresh.setMaximumHeight(26)
+        self.btn_refresh.clicked.connect(self.reload)
+        top.addWidget(self.btn_refresh)
         lay.addLayout(top)
 
         self.sum = QLabel("读取中…")

@@ -272,6 +272,13 @@ def _patrol_rows():
 
 def _find_repo():
     """定位真实仓库根（frozen exe 时 __file__ 指向打包目录，必须多候选）。"""
+    try:
+        from ui.paths import _find_repo_root
+        r = _find_repo_root()
+        if r:
+            return r
+    except Exception:  # noqa: BLE001
+        pass
     cands = [os.environ.get('STOCKANALYSIS_ROOT', '')]
     here = os.path.dirname(os.path.abspath(__file__))
     cands += [os.path.normpath(os.path.join(here, '..', '..', '..')),
@@ -484,7 +491,13 @@ class QmtMonitorTab(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
-        # 2026-12-22：不再自动刷新（用户点「刷新」才执行）
+        # 2026-12-22 用户口径修正：QMT 进入/切换即先显示上次缓存（秒开），
+        # 再后台自动刷新一次；右上角「🔄 刷新」可强制刷新。
+        if self._last is None:
+            self._load_cache_show()
+        if (self._worker is None or not self._worker.isRunning()) and \
+                time.time() - self._last_refresh_ts > 10:
+            self.refresh(manual=False)
 
     # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
     def _init_ui(self):
@@ -501,7 +514,7 @@ class QmtMonitorTab(QWidget):
         self._build_views(lay)
 
         self.status = QLabel("就绪")
-        self.status.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.status.setStyleSheet("color:#B0BEC5; font-size:11px;")
         lay.addWidget(self.status)
 
     def _build_header(self):
@@ -551,12 +564,12 @@ class QmtMonitorTab(QWidget):
         b = QPushButton(text)
         b.setCursor(Qt.PointingHandCursor)
         b.setStyleSheet(
-            "QPushButton{background:%s;color:#E6EDF3;border:1px solid #2E3B46;"
-            "border-radius:6px;padding:4px 12px;font-size:11px;}"
-            "QPushButton:hover{background:%s;border-color:#3C4C5A;}"
+            "QPushButton{background:%s;color:#FFFFFF;border:1px solid #3A4B5C;"
+            "border-radius:6px;padding:4px 12px;font-size:12px;font-weight:600;}"
+            "QPushButton:hover{background:%s;border-color:#5A7085;}"
             "QPushButton:disabled{background:#151A21;color:#5A636D;border-color:#232B36;}"
             % (bg, hover))
-        b.setMaximumHeight(28)
+        b.setMaximumHeight(30)
         return b
 
     def _build_kpis(self):
@@ -579,11 +592,11 @@ class QmtMonitorTab(QWidget):
         v.setContentsMargins(10, 7, 10, 7)
         v.setSpacing(1)
         t = QLabel(title)
-        t.setStyleSheet("color:#8A8F98;font-size:10px;")
+        t.setStyleSheet("color:#A8B6C4;font-size:11px;")
         val = QLabel("—")
-        val.setStyleSheet("color:#E6EDF3;font-size:18px;font-weight:bold;")
+        val.setStyleSheet("color:#F2F6FA;font-size:18px;font-weight:bold;")
         sub = QLabel("")
-        sub.setStyleSheet("color:#6E7683;font-size:10px;")
+        sub.setStyleSheet("color:#8A9BAE;font-size:11px;")
         v.addWidget(t)
         v.addWidget(val)
         v.addWidget(sub)
@@ -600,7 +613,7 @@ class QmtMonitorTab(QWidget):
 
         def group(label, buttons):
             lab = QLabel(label)
-            lab.setStyleSheet("color:#5F6B7A;font-size:10px;")
+            lab.setStyleSheet("color:#C5D0DC;font-size:12px;font-weight:bold;")
             h.addWidget(lab)
             for b in buttons:
                 h.addWidget(b)
@@ -812,6 +825,12 @@ class QmtMonitorTab(QWidget):
         hh.setStretchLastSection(False)
         hh.setMinimumSectionSize(45)
         hh.setDefaultSectionSize(100)
+        t.setStyleSheet(
+            "QTableWidget{background:#141A24;alternate-background-color:#171E28;"
+            "color:#E6EDF3;gridline-color:#2A3542;border:1px solid #232B36;font-size:12px;}"
+            "QTableWidget::item{color:#E6EDF3;padding:4px;}"
+            "QHeaderView::section{background:#1B2733;color:#DCE6F0;font-weight:bold;"
+            "font-size:11px;padding:5px;border:1px solid #2A3542;}")
         return t
 
     def _set_pos_filter(self, key):

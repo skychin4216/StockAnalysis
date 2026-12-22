@@ -43,14 +43,12 @@ if HERE not in sys.path:
 try:
     from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
+    ROOT = _bs_path.repo_root()
 except Exception:
     pass
 
-# frozen（exe）时数据目录 = exe 同级 data/（与 _kline_store/_data_mode 同惯例）
-if getattr(sys, "frozen", False):
-    DATA_DIR = os.path.join(os.path.dirname(sys.executable), "data")
-else:
-    DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
+# 2026-12-22：frozen 也用仓库 data/（原 exe 同级 data 缺 picks/dividend_watch.json，高息页空白）
+DATA_DIR = os.path.join(ROOT, "data")
 
 CACHE = os.path.join(DATA_DIR, "picks", "dividend_watch.json")
 DIV_CACHE = os.path.join(DATA_DIR, "cache", "_dividend_cache.json")

@@ -224,9 +224,11 @@ class MarketHotTab(QWidget):
         self._init_concept = concept
         self._board_worker = None
         self._stocks_worker = None
+        self._loaded_once = False
         self._init_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新（原构造期自动联网取板块）；点「刷新」再执行。
-        self.status.setText("状态: 点击「刷新」加载板块热度")
+        # 2026-12-22：行业/概念板块列表不是算法；进入即先显示缓存，再后台自动拉一次。
+        self._load_cache()
+        self.refresh()
 
     # ── UI ──────────────────────────────────────────────────────────
     def _init_ui(self):
@@ -282,9 +284,58 @@ class MarketHotTab(QWidget):
         return t
 
     # ── 刷新 ────────────────────────────────────────────────────────
+    def _cache_path(self):
+        concept = bool(self.type_combo.currentData())
+        base = None
+        try:
+            from ui.paths import repo_data_dir
+            base = repo_data_dir()
+        except Exception:  # noqa: BLE001
+            pass
+        if not base:
+            base = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                 "..", "..", "..", "data"))
+        return os.path.join(base, "cache", "market_hot_%s.json" % ("concept" if concept else "industry"))
+
+    def _load_cache(self):
+        try:
+            p = self._cache_path()
+            if not os.path.isfile(p):
+                return
+            with open(p, encoding="utf-8") as f:
+                obj = json.load(f)
+            rows = obj.get("rows") or []
+            if rows:
+                self._fill_boards(rows)
+                self.status.setText("状态: 缓存 %s（后台更新中…）" % (obj.get("ts") or "—"))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _save_cache(self, rows):
+        try:
+            p = self._cache_path()
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "rows": rows},
+                          f, ensure_ascii=False)
+            os.replace(tmp, p)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if not self._loaded_once:
+            self._loaded_once = True
+            return
+        # 切回本页时若上一次已拉过，则后台刷新一次（不阻塞显示）
+        if self._board_worker is None or not self._board_worker.isRunning():
+            self.refresh()
+
     def refresh(self):
         if self._board_worker is not None and self._board_worker.isRunning():
             return
+        self._loaded_once = True
         concept = bool(self.type_combo.currentData())
         self.status.setText("状态: 正在拉取板块行情…")
         self.refresh_btn.setEnabled(False)
@@ -296,6 +347,7 @@ class MarketHotTab(QWidget):
     def _on_board_done(self, rows):
         self.refresh_btn.setEnabled(True)
         self.status.setText("状态: 已更新 (%s)" % time.strftime("%H:%M:%S"))
+        self._save_cache(rows)
         self._fill_boards(rows)
 
     def _on_error(self, msg):

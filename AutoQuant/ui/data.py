@@ -311,11 +311,15 @@ class SQLiteDataSource(DataSource):
     def __init__(self, db_path: Optional[str] = None):
         if db_path is None:
             if getattr(sys, 'frozen', False):
-                # exe 保鲜修复(2026-09-15)：frozen 模式 __file__ 指向 _MEIPASS 临时目录，
-                # 库应放 exe 同级 data/（与 _market_db.DB_PATH 一致，启动时自动补数据）。
-                db_path = os.path.join(
-                    os.path.dirname(os.path.abspath(sys.executable)),
-                    'data', 'market_data.db')
+                # 2026-12-22：frozen 时统一走仓库 data/（与守护同一事实源），
+                # 找不到仓库才回退 exe 同级 data/。
+                try:
+                    from ui.paths import repo_data_dir
+                    db_path = os.path.join(repo_data_dir(), 'market_data.db')
+                except Exception:  # noqa: BLE001
+                    db_path = os.path.join(
+                        os.path.dirname(os.path.abspath(sys.executable)),
+                        'data', 'market_data.db')
             else:
                 # AutoQuant/ui/data.py → StockAnalysis 根目录的 data/market_data.db
                 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # AutoQuant

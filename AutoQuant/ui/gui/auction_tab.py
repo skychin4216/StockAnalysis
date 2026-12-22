@@ -70,7 +70,8 @@ class AuctionPatrolTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._build_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再加载。
+        # 2026-12-22：本地台账 JSON，进入即显示；右上角「🔄 刷新」可重读。
+        self.reload()
 
     # ── UI ──────────────────────────────────────────────────────────
     def _build_ui(self):
@@ -86,7 +87,7 @@ class AuctionPatrolTab(QWidget):
         self.meta.setStyleSheet("color:#8A8F98; font-size:11px;")
         top.addWidget(self.meta)
         top.addStretch(1)
-        self.btn = QPushButton("刷新")
+        self.btn = QPushButton("🔄 刷新")
         self.btn.setMaximumHeight(26)
         self.btn.clicked.connect(self.reload)
         top.addWidget(self.btn)
