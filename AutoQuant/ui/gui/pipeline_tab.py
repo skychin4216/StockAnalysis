@@ -30,11 +30,37 @@ from PyQt5.QtWidgets import (
 )
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_ROOT = os.path.normpath(os.path.join(_HERE, "..", "..", ".."))
-USECASE_DIR = os.path.join(_ROOT, "app", "src", "main", "assets", "usecases")
-if not os.path.isdir(USECASE_DIR):
-    USECASE_DIR = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "..",
-                                                "app", "src", "main", "assets", "usecases"))
+
+
+def _resolve_usecase_dir():
+    """源码/仓库/冻结包三种布局下定位 usecases 目录（2026-12-22 修冻结版列表为空）。"""
+    cands = [
+        os.path.normpath(os.path.join(_HERE, "..", "..", "..", "app", "src", "main", "assets", "usecases")),
+        os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "..", "..", "..",
+                                      "app", "src", "main", "assets", "usecases")),
+    ]
+    try:
+        from ui.paths import resource_path
+        cands.append(os.path.join(resource_path(), "app", "src", "main", "assets", "usecases"))
+    except Exception:  # noqa: BLE001
+        pass
+    mp = getattr(sys, "_MEIPASS", "")
+    if mp:
+        cands.append(os.path.join(mp, "app", "src", "main", "assets", "usecases"))
+    try:
+        from ui.gui import py_runner
+        rr = py_runner.repo_root()
+        if rr:
+            cands.append(os.path.join(rr, "app", "src", "main", "assets", "usecases"))
+    except Exception:  # noqa: BLE001
+        pass
+    for c in cands:
+        if c and os.path.isdir(c):
+            return os.path.normpath(c)
+    return os.path.normpath(cands[0])
+
+
+USECASE_DIR = _resolve_usecase_dir()
 
 
 # ────────────────────────── XML 解析 / 序列化 ──────────────────────────
@@ -152,7 +178,6 @@ class PipelineEditorTab(QWidget):
         self.path = None
         self.doc = None
         self._init_ui()
-        self.reload_list()
 
     # ── UI ─────────────────────────────────────────────────────────
     def _init_ui(self):
@@ -163,7 +188,8 @@ class PipelineEditorTab(QWidget):
         self.ed_filter.setFixedWidth(260)
         self.ed_filter.textChanged.connect(self.reload_list)
         top.addWidget(self.ed_filter)
-        for txt, fn, w in (("重载", self._load_current, 80),
+        for txt, fn, w in (("刷新列表", self.reload_list, 80),
+                           ("重载", self._load_current, 80),
                            ("💾 保存", self._save, 80),
                            ("🧾 校验", self._validate, 80),
                            ("📊 流程图", self._preview_flow, 100),
@@ -264,9 +290,12 @@ class PipelineEditorTab(QWidget):
             QMessageBox.information(self, "流程图", "请先在左侧选择一个 pipeline XML")
             return
         try:
-            if _HERE not in sys.path:
-                sys.path.insert(0, _HERE)
-            import pipeline_flow
+            try:
+                from ui.gui import pipeline_flow
+            except Exception:  # noqa: BLE001
+                if _HERE not in sys.path:
+                    sys.path.insert(0, _HERE)
+                import pipeline_flow
             info = pipeline_flow.render_xml(self.path)
             import webbrowser
             webbrowser.open("file:///" + info["out"].replace("\\", "/"))

@@ -2244,3 +2244,9 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 
 ## live/auto_orders.py 数量参数（2026-12-22）
 `data/qmt_bridge/auto_orders_config.json` 新增读取 `qty`（固定每单股数，如 100=一手；覆盖风险预算 sizing，env `AUTO_ORDERS_QTY`）与 `daily_max_orders`（全天 auto_orders 自动单上限；env `AUTO_ORDERS_DAILY_MAX`），与 `max_orders`（每轮上限）配合。当前设置 `max_orders=1 / daily_max_orders=1 / qty=100 / enabled=true`（早盘只取 1 只、每只 1 手、全天只 1 笔；实盘真下单仍受 TRADE_LIVE+四周期闸控制）。
+
+## exe 任务管理：选股自动单参数 UI（2026-12-22）
+`AutoQuant/ui/gui/auto_trade_tab.py` 任务管理页新增「选股自动单参数」区（enabled / max_orders / daily_max_orders / qty），读写同一份 `data/qmt_bridge/auto_orders_config.json`，点「💾 保存自动单参数」后后台 auto_orders 下一轮生效（无需重启 publish）。区别于：任务设置=auto_jobs.json 模拟盘条件单；实盘闸门=live_trade_flags.json。
+
+## exe 构造期自动加载残留清理 + 冻结路径修复（2026-12-22）
+`ambush_tab/market_hot_tab/news_tab/notes_tab/pipeline_tab/strategy_list_tab/stats_tab/t_patrol_tab/settings_tab` 去构造期自动 reload/refresh，补状态提示与「刷新列表/重新读取/刷新」按钮；`app.py` 删除 `_prewarm_common_tabs` 死代码；`t_patrol_tab` 删除未启动 QTimer。修 frozen 版 `strategy_list_tab._app_root()` / `pipeline_tab.USECASE_DIR` 路径（策略页曾 0 条、Pipeline 列表为空），`_preview_flow` 改 `ui.gui.pipeline_flow` 导入，`pipeline_flow.PREVIEW_OUT` 改用 `repo_data_dir()`，`strategy_list_tab.run_selected()` 改用 `py_runner.python_exe()`。最终 UIA 实测：策略 33 条、Pipeline 65 条、做T巡诊 37 只，日志无异常。

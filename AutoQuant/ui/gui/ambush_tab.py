@@ -70,7 +70,8 @@ class AmbushTab(QWidget):
         super().__init__(parent)
         self._root_getter = root_getter
         self._build_ui()
-        self.reload()
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」/「重算」再加载。
+        self.status.setText("点击「刷新」加载雷达名单（或点「重算」生成）")
 
     # ── UI ────────────────────────────────────────────────────────────
     def _build_ui(self):

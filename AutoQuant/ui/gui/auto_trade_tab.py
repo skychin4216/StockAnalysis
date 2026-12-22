@@ -13,8 +13,10 @@
 安全默认：交易通道 = paper 模拟盘（`smalltools/trade/trade_gateway.py`，
 落 `data/_paper_account.json`）；实盘需 QMT 网关 + TRADE_LIVE=1 双重确认。
 """
+import json
 import os
 import sys
+import time
 
 from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
@@ -36,6 +38,47 @@ def _fmt(v, nd=2):
         return ("%." + str(nd) + "f") % float(v)
     except (TypeError, ValueError):
         return "—"
+
+
+def find_repo_root():
+    """定位仓库根（含 core/qmt/WBO.py）：源码/onedir/多盘符通用。"""
+    cands = [os.environ.get("STOCKANALYSIS_ROOT", "")]
+    here = os.path.dirname(os.path.abspath(__file__))
+    cands += [os.path.normpath(os.path.join(here, "..", "..", "..")),
+              os.path.dirname(os.path.abspath(sys.executable)),
+              os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(sys.executable)),
+                                            "..", "..", "..")),
+              r"E:\Android\StockAnalysis", r"D:\StockAnalysis"]
+    for root in cands:
+        if root and os.path.isfile(os.path.join(root, "core", "qmt", "WBO.py")):
+            return os.path.normpath(root)
+    return os.path.normpath(os.path.join(here, "..", "..", ".."))
+
+
+def auto_orders_cfg_path():
+    """选股自动单配置文件（与后台 publish/auto_orders 读的同一份）。"""
+    return os.path.join(find_repo_root(), "data", "qmt_bridge", "auto_orders_config.json")
+
+
+def load_auto_orders_cfg():
+    try:
+        with open(auto_orders_cfg_path(), encoding="utf-8") as f:
+            return json.load(f) or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def save_auto_orders_cfg(updates):
+    """原子写回 auto_orders_config.json（保留 note/since 等其它键）。"""
+    p = auto_orders_cfg_path()
+    cfg = load_auto_orders_cfg()
+    cfg.update(updates or {})
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, p)
+    return p, cfg
 
 
 class _QuoteBtn(QPushButton):
@@ -714,6 +757,10 @@ class AutoTradeTab(QWidget):
         gate_lay.addStretch()
         root.addWidget(gate_box)
 
+        # ①c 选股自动单参数（2026-12-22：与 data/qmt_bridge/auto_orders_config.json 同一份；
+        # 今天早盘设置的 max_orders / daily_max_orders / qty / enabled 在这里可直接改并覆盖保存）
+        root.addWidget(self._build_auto_order_box())
+
         # ② 主体
         split = QSplitter(Qt.Horizontal)
 
@@ -826,6 +873,128 @@ class AutoTradeTab(QWidget):
         self._refresh_account()
         self._refresh_log()
         self._refresh_gates()
+        self._refresh_auto_orders_cfg()
+
+    # ── 选股自动单参数（auto_orders_config.json，与后台同一份）──
+    def _build_auto_order_box(self):
+        box = QGroupBox("选股自动单参数（后台选股推送后自动生成 QMT 订单；保存即生效，无需重启 publish）")
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(8, 4, 8, 4)
+        lay.setSpacing(10)
+        self.ao_enabled = QCheckBox("启用")
+        self.ao_enabled.setToolTip("对应 auto_orders_config.json 的 enabled：关闭则后台选股推送不生成任何自动单")
+        lay.addWidget(self.ao_enabled)
+        lay.addWidget(QLabel("每轮上限"))
+        self.ao_max_orders = QSpinBox()
+        self.ao_max_orders.setRange(1, 20)
+        self.ao_max_orders.setValue(1)
+        self.ao_max_orders.setSuffix(" 只")
+        lay.addWidget(self.ao_max_orders)
+        lay.addWidget(QLabel("全天上限"))
+        self.ao_daily_max = QSpinBox()
+        self.ao_daily_max.setRange(0, 50)
+        self.ao_daily_max.setValue(0)
+        self.ao_daily_max.setSpecialValueText("不限")
+        self.ao_daily_max.setToolTip("对应 daily_max_orders：0=不限；1=全天最多 1 笔自动单（跨多轮推送）")
+        lay.addWidget(self.ao_daily_max)
+        lay.addWidget(QLabel("每单股数"))
+        self.ao_qty = QSpinBox()
+        self.ao_qty.setRange(0, 500000)
+        self.ao_qty.setSingleStep(100)
+        self.ao_qty.setValue(100)
+        self.ao_qty.setToolTip("对应 qty：0=按风险预算；100=一手（固定股数，非整百自动向下取整到百股）")
+        lay.addWidget(self.ao_qty)
+        lay.addWidget(QLabel("股"))
+        self.ao_save_btn = QPushButton("💾 保存自动单参数")
+        self.ao_save_btn.clicked.connect(self._save_auto_orders_cfg)
+        lay.addWidget(self.ao_save_btn)
+        self.ao_status = QLabel("—")
+        self.ao_status.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.ao_status.setToolTip("配置文件：" + auto_orders_cfg_path())
+        lay.addWidget(self.ao_status)
+        lay.addStretch()
+        self._ao_syncing = False
+        self._refresh_auto_orders_cfg()
+        return box
+
+    def _refresh_auto_orders_cfg(self):
+        if not hasattr(self, "ao_enabled"):
+            return
+        cfg = load_auto_orders_cfg()
+        self._ao_syncing = True
+        try:
+            self.ao_enabled.setChecked(bool(cfg.get("enabled", True)))
+            try:
+                self.ao_max_orders.setValue(max(1, int(cfg.get("max_orders") or 1)))
+            except Exception:  # noqa: BLE001
+                self.ao_max_orders.setValue(1)
+            try:
+                self.ao_daily_max.setValue(max(0, int(cfg.get("daily_max_orders") or 0)))
+            except Exception:  # noqa: BLE001
+                self.ao_daily_max.setValue(0)
+            q = cfg.get("qty")
+            try:
+                self.ao_qty.setValue(int(float(q)) if q not in (None, "") else 0)
+            except Exception:  # noqa: BLE001
+                self.ao_qty.setValue(0)
+        finally:
+            self._ao_syncing = False
+        sent_today = 0
+        try:
+            sp = os.path.join(find_repo_root(), "data", "records", "auto_orders_state.json")
+            with open(sp, encoding="utf-8") as f:
+                st = json.load(f) or {}
+            if str(st.get("date") or "") == time.strftime("%Y-%m-%d"):
+                sent_today = len(st.get("sent") or [])
+        except Exception:  # noqa: BLE001
+            pass
+        qv = int(self.ao_qty.value())
+        qtxt = ("%d 股" % qv) if qv > 0 else "按风险预算"
+        dmax = int(self.ao_daily_max.value())
+        self.ao_status.setText("生效：%s · 每轮≤%d只 · 每单%s · 全天%s · 今日已下%d只"
+                               % ("启用" if self.ao_enabled.isChecked() else "关闭",
+                                  int(self.ao_max_orders.value()), qtxt,
+                                  ("≤%d只" % dmax) if dmax else "不限", sent_today))
+
+    def _save_auto_orders_cfg(self):
+        if getattr(self, "_ao_syncing", False):
+            return
+        try:
+            max_o = max(1, int(self.ao_max_orders.value()))
+            daily = max(0, int(self.ao_daily_max.value()))
+            qty = int(self.ao_qty.value())
+            if qty > 0:
+                qty = max(100, (qty // 100) * 100)
+                self.ao_qty.setValue(qty)
+            updates = {
+                "enabled": bool(self.ao_enabled.isChecked()),
+                "max_orders": max_o,
+                "daily_max_orders": daily,
+            }
+            if qty > 0:
+                updates["qty"] = qty
+            cfg = load_auto_orders_cfg()
+            if qty <= 0 and "qty" in cfg:
+                cfg.pop("qty", None)
+                # 保留其它键，原子写回删掉 qty
+                p = auto_orders_cfg_path()
+                cfg.update(updates)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                tmp = p + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(cfg, f, ensure_ascii=False, indent=1)
+                os.replace(tmp, p)
+            else:
+                save_auto_orders_cfg(updates)
+            self._log("选股自动单参数已保存：%s 每轮≤%d只 每单%s 全天%s"
+                      % ("启用" if updates["enabled"] else "关闭", max_o,
+                         ("%d股" % qty) if qty > 0 else "风险预算",
+                         ("≤%d只" % daily) if daily else "不限"))
+        except Exception as e:  # noqa: BLE001
+            self.ao_status.setText("❌ 保存失败: %s" % str(e)[:80])
+            return
+        self._refresh_auto_orders_cfg()
+        self.ao_status.setText(self.ao_status.text() + "（已保存）")
 
     # ── 实盘闸门（TRADE_LIVE + 四周期开关）──
     def _gate_status(self):

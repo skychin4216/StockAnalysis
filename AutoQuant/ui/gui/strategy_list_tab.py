@@ -53,9 +53,40 @@ GROUPS = [
 
 
 def _app_root() -> str:
-    """仓库根（assets/usecases 所在）。"""
-    here = os.path.dirname(os.path.abspath(__file__))          # AutoQuant/ui/gui
-    return os.path.normpath(os.path.join(here, "..", "..", ".."))
+    """仓库根（含 app/src/main/assets/usecases）；frozen 时多候选探测。"""
+    cands = []
+    try:
+        r = py_runner.repo_root()
+        if r:
+            cands.append(r)
+    except Exception:  # noqa: BLE001
+        pass
+    here = os.path.dirname(os.path.abspath(__file__))          # AutoQuant/ui/gui (or _internal/ui/gui)
+    cands += [os.path.normpath(os.path.join(here, "..", "..", "..")),
+              os.path.normpath(os.path.join(here, "..", "..", "..", "..")),
+              os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(sys.executable)),
+                                            "..", "..", ".."))]
+    for root in cands:
+        if root and os.path.isdir(os.path.join(root, "app", "src", "main", "assets", "usecases")):
+            return root
+    return cands[0] if cands else os.path.normpath(os.path.join(here, "..", "..", ".."))
+
+
+def _usecases_dir() -> str:
+    """usecases 目录：源码/仓库优先，冻结包回退 _MEIPASS 内置副本。"""
+    cands = [os.path.join(_app_root(), "app", "src", "main", "assets", "usecases")]
+    try:
+        from ui.paths import resource_path
+        cands.append(os.path.join(resource_path(), "app", "src", "main", "assets", "usecases"))
+    except Exception:  # noqa: BLE001
+        pass
+    mp = getattr(sys, "_MEIPASS", "")
+    if mp:
+        cands.append(os.path.join(mp, "app", "src", "main", "assets", "usecases"))
+    for c in cands:
+        if c and os.path.isdir(c):
+            return os.path.normpath(c)
+    return os.path.normpath(cands[0])
 
 
 def _group_of(name: str) -> str:
@@ -75,7 +106,7 @@ class StrategyListTab(QWidget):
         self._items = []          # [(group, usecase_id, path)]
         self._proc = None
         self._build()
-        self.reload_strategies()
+        self.status.setText("点击「刷新列表」加载策略清单")
 
     # ────────────────────────── UI ──────────────────────────
     def _build(self):
@@ -112,6 +143,9 @@ class StrategyListTab(QWidget):
         self.main_board_chk = QCheckBox("仅主板")
         self.main_board_chk.setChecked(True)
         row1.addWidget(self.main_board_chk)
+        self.reload_list_btn = QPushButton("刷新列表")
+        self.reload_list_btn.clicked.connect(self.reload_strategies)
+        row1.addWidget(self.reload_list_btn)
         row1.addStretch(1)
         v.addLayout(row1)
 
@@ -169,8 +203,7 @@ class StrategyListTab(QWidget):
     # ────────────────────── 数据 ──────────────────────
     def reload_strategies(self):
         """扫描 assets/usecases/*_usecase.xml —— 与 APK/PC 选股同一份事实源。"""
-        root = _app_root()
-        usdir = os.path.join(root, "app", "src", "main", "assets", "usecases")
+        usdir = _usecases_dir()
         found = []
         if os.path.isdir(usdir):
             for fn in sorted(os.listdir(usdir)):
@@ -243,7 +276,7 @@ class StrategyListTab(QWidget):
 
     def _on_add(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "选择 usecase（策略）XML", _app_root(), "UseCase (*_usecase.xml)")
+            self, "选择 usecase（策略）XML", _usecases_dir(), "UseCase (*_usecase.xml)")
         if not path:
             return
         name = os.path.basename(path)[: -len("_usecase.xml")]
@@ -341,7 +374,7 @@ class StrategyListTab(QWidget):
         if not os.path.isfile(script):
             self._log("找不到 %s" % script)
             return
-        py = sys.executable or "python"
+        py = py_runner.python_exe() or sys.executable or "python"
         args = [script, "--types", ",".join(types)]
         self._log("=" * 60)
         self._log("$ %s %s" % (py, " ".join(args)))

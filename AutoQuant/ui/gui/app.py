@@ -2887,20 +2887,6 @@ class MainWindow(QMainWindow):
         self.pos_commit_btn.setEnabled(False)
 
 
-    def _prewarm_common_tabs(self):
-        """启动后空闲预热常用惰性页（2026-12-18 性能巡检：首切 40~230ms，二次 0~2ms）。
-        只实体化控件，不改变当前选中页；失败静默（预热失败不影响功能，仍按需懒加载）。"""
-        for name in ("refresh_tab", "watchlist_tab", "dividend_tab", "dip_tab",
-                     "etf_tab", "stock_tab", "market_hot_tab", "sector_board_tab",
-                     "stats_tab", "trade_ops_tab", "tools_tab", "qmt_monitor_tab"):
-            w = getattr(self, name, None)
-            if w is not None and hasattr(w, "_ensure_real"):
-                try:
-                    w._ensure_real()
-                except Exception as e:  # noqa: BLE001
-                    print("[prewarm] %s 跳过: %s" % (name, str(e)[:100]))
-
-
 def _ensure_defender_exclusion():
     """冻结态 exe 启动时的 Defender 排除（2026-11-20 终版：零子进程、零黑窗、零 UAC）。
 
