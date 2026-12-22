@@ -54,7 +54,7 @@ def _load_daemon_ctl():
 
 
 class DaemonCenterTab(QWidget):
-    """4 个后台守护的统一面板。"""
+    """4 个后台守护的统一面板（2026-12-22：手动刷新，不自动轮询）。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -63,9 +63,6 @@ class DaemonCenterTab(QWidget):
         self._timer.setInterval(10000)
         self._timer.timeout.connect(self.refresh)
         self._init_ui()
-        # 2026-10-29 启动提速：refresh() 要起子进程问 _daemon_ctl status（约 3~5s），
-        # 构造时同步做会拖住主窗口构建 → 延后到事件循环空闲时再拉。
-        QTimer.singleShot(1500, self.refresh)
 
     # ── UI ────────────────────────────────────────────────
     def _init_ui(self):
@@ -86,9 +83,6 @@ class DaemonCenterTab(QWidget):
         self.refresh_btn = QPushButton("刷新")
         self.refresh_btn.clicked.connect(self.refresh)
         ctl.addWidget(self.refresh_btn)
-        self.auto_chk = QCheckBox("⏰ 自动刷新(10s)")
-        self.auto_chk.toggled.connect(self._on_auto_toggled)
-        ctl.addWidget(self.auto_chk)
         ctl.addStretch()
         for text, slot, tip_ in (
                 ("▶ 全部启动", self.start_all, "启动 4 个守护（已在运行的不动）"),
@@ -180,8 +174,7 @@ class DaemonCenterTab(QWidget):
         self.status_label.setText("共 %d 个守护：运行 %d，疑假死 %d，未运行 %d"
                                   % (len(self._rows), n_run, n_stale,
                                      len(self._rows) - n_run - n_stale))
-        if self.auto_chk.isChecked():
-            self.refresh_log()
+        self.refresh_log()
 
     def refresh_log(self):
         name = self.log_pick.currentText()
@@ -200,12 +193,6 @@ class DaemonCenterTab(QWidget):
                 self.log_view.verticalScrollBar().maximum())
         except Exception as e:  # noqa: BLE001
             self.log_view.setPlainText("读取日志失败：%s" % e)
-
-    def _on_auto_toggled(self, on):
-        if on:
-            self._timer.start()
-        else:
-            self._timer.stop()
 
     def _on_row_selected(self):
         i = self.table.currentRow()

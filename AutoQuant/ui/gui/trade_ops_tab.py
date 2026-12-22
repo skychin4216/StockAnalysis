@@ -10,10 +10,11 @@
 
 页面结构
 --------
-  顶部：5 个场景（日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置）
+  顶部：5 个场景（日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置）+ 右侧 📖 README
   左栏：当前场景的步骤卡（QCheckBox 勾选）；右栏：每个勾选步骤各一张结果卡
         （结论 + 状态 + 原始输出折叠 + 复制；顺序执行互不覆盖）
-  标签：操作台 / 📖 README / 模拟盘任务管理（原 AutoTradeTab）
+  说明：2026-12-22 扁平化 —— 不再内嵌「操作台 / README / 模拟盘任务管理」子页签；
+        实盘闸门与任务设置已移到「自动交易 → 任务管理」，本页只保留运维与 README。
         「全部命令」已并入一级「命令表 → 命令中心」（ToolsTab）。
 
 命令表 SCENARIOS 是单一事实源；所有 smalltools 脚本路径与原运维页完全一致。
@@ -109,7 +110,7 @@ SCENARIOS = [
     {
         "key": "jobs", "title": "③ 自动交易任务", "when": "想让条件单自己盯盘时（默认模拟盘）",
         "intro": "引擎默认 paper + dry_run，绝不会自动下真单；要真单必须另设 TRADE_LIVE=1。"
-                 "这里只看状态；新建/编辑任务到下方「高级 → 模拟盘任务管理」。",
+                 "这里只看状态；新建/编辑任务到「自动交易 → 任务管理」。",
         "steps": [
             _step("看任务清单（本地读取）", "读 AutoQuant/data/auto_jobs.json，列出任务、模板、启用状态。",
                   "（本地读取 AutoQuant/data/auto_jobs.json，不执行命令）", local="jobs",
@@ -120,9 +121,9 @@ SCENARIOS = [
             _step("网关风控自检", "检查 paper/qmt 网关、持仓/资金、风控常量（单票30%、总仓位50%、浮亏−8%禁开）。",
                   "python smalltools/trade/trade_gateway.py --check", "trade/trade_gateway.py", ["--check"],
                   "网关可用且风控常量符合预期。", "gateway"),
-            _step("打开模拟盘任务管理", "跳转到页面底部高级区的原「自动交易」面板（新建/保存/启停任务）。",
+            _step("打开任务管理", "跳转到「自动交易 → 任务管理」页（新建/保存/启停任务、实盘闸门、下单任务设置）。",
                   "（只切换页面，不执行命令）", local="advanced_trade",
-                  expect="高级区切到「模拟盘任务管理」。", analysis="generic"),
+                  expect="切到「任务管理」页。", analysis="generic"),
         ],
     },
     {
@@ -606,8 +607,8 @@ class _ResultRunner(QWidget):
                                                            r.get("action", ""), r.get("result", "")))
                     lines.append("解读：filled 在 paper 下是模拟成交；真实下单请到「成交对账」看 SENT/DEAL。")
             elif what == "advanced_trade":
-                lines.append("模拟盘任务管理在上方标签页（「操作台 / 📖 README / 模拟盘任务管理」），"
-                             "点标签即可切换；结果保留在本页。")
+                lines.append("任务管理在「自动交易 → 任务管理」页（与 QMT / 模拟盘 / QMT系统状态同级），"
+                             "点上方标签即可切换；实盘闸门与下单任务设置都在那里。")
         except Exception as e:  # noqa: BLE001
             lines, color, ok = ["❌ 本地读取失败：%s" % e], _BAD, False
         return lines, color, ok
@@ -625,17 +626,13 @@ class TradeOpsTab(QWidget):
         super().__init__(parent)
         self.cur_scene = SCENARIOS[0]
         self.step_btns = []
+        self.main_tabs = None          # 2026-12-22 已扁平化（兼容旧引用）
+        self._readme_dlg = None
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        self.main_tabs = QTabWidget()
+        outer.setContentsMargins(6, 6, 6, 6)
         work = QWidget()
         v = QVBoxLayout(work)
-        v.setContentsMargins(6, 6, 6, 6)
-        head = QLabel("交易与运维 — 按场景操作")
-        head.setStyleSheet("font-weight:bold; font-size:15px;")
-        v.addWidget(head)
-        # 2026-12-21 用户需求：自动交易页直接可见的实盘闸门开关（总闸 TRADE_LIVE + 5 个策略子闸）
-        v.addWidget(self._build_gate_box())
+        v.setContentsMargins(0, 0, 0, 0)
         self.intro = QLabel()
         self.intro.setWordWrap(True)
         self.intro.setStyleSheet("color:#555;")
@@ -650,6 +647,11 @@ class TradeOpsTab(QWidget):
             b.clicked.connect(lambda _c, key=s["key"]: self.select_scene(key))
             chips.addWidget(b)
             setattr(self, "_chip_" + s["key"], b)
+        # 2026-12-22 用户口径：README 放在「异常处置」右侧
+        self.btn_readme = QPushButton("📖 README")
+        self.btn_readme.setToolTip("交易与运维使用说明")
+        self.btn_readme.clicked.connect(self._show_readme)
+        chips.addWidget(self.btn_readme)
         chips.addStretch(1)
         v.addLayout(chips)
 
@@ -703,15 +705,17 @@ class TradeOpsTab(QWidget):
 
         self.select_scene("daily")
 
-        readme = QPlainTextEdit()
-        readme.setReadOnly(True)
-        readme.setPlainText(
+        outer.addWidget(work, 1)
+
+    def _readme_text(self):
+        return (
             "交易与运维 · 使用说明\n"
             "════════════════════════════════════════\n"
             "\n"
             "【怎么用】\n"
-            "  按「人要做的事」分 5 个场景：日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置。\n"
-            "  点场景胶囊 → 左侧看步骤卡（做什么、何时用）→ 右侧结果区看解读与原始输出。\n"
+            "  按「人要做的事」分 5 个场景：日常巡检 / 强制推单 / 自动任务 / 数据维护 / 异常处置；\n"
+            "  点场景按钮 → 左侧看步骤卡（做什么、何时用）→ 右侧结果区看解读与原始输出。\n"
+            "  README 按钮在「异常处置」右侧。\n"
             "\n"
             "【策略源码 · 重要】\n"
             "  首屏下拉选 WBO.py / WBO_Meta.py / WBO_CB.py → 点「复制到剪贴板」\n"
@@ -727,95 +731,44 @@ class TradeOpsTab(QWidget):
             "\n"
             "【结果区】\n"
             "  绿色=通过　红色=阻塞　原始输出可折叠　命令原文可复制。\n"
-            "  「高级」按钮打开模拟盘任务管理（独立窗口），保留老功能。\n"
             "\n"
-            "【与「QMT 持仓/委托/成交」页的分工】\n"
-            "  那边只看执行结果/回执/巡诊；本页负责操作与命令，源码复制只在此处。")
-        readme.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
-        self.main_tabs.addTab(work, "操作台")
-        self.main_tabs.addTab(readme, "📖 README")
-        # 2026-12-17：模拟盘任务管理放操作台旁；原「全部命令」已并入一级「命令表」（命令中心）
-        self.main_tabs.addTab(LazyTab(
-            lambda: __import__("ui.gui.auto_trade_tab", fromlist=["AutoTradeTab"]).AutoTradeTab(),
-            "模拟盘任务管理"), "模拟盘任务管理")
-        outer.addWidget(self.main_tabs, 1)
+            "【自动交易页导航】\n"
+            "  交易与运维　本页（运维命令 + README）\n"
+            "  实盘监控　　CTP 期货实盘监控\n"
+            "  任务管理　　实盘闸门 + 下单任务设置 / 执行流水 / 运行日志\n"
+            "  QMT　　　　 实盘持仓 / 委托 / 成交 / 回执 / 巡诊\n"
+            "  模拟盘　　　paper 模拟账户 / 持仓 / 执行流水（对应 QMT）\n"
+            "  QMT系统状态　桥接文件与关键日志（双击卡片放大）")
 
-    def _build_gate_box(self):
-        box = QGroupBox("实盘闸门（仅对 QMT 实盘报单生效；模拟盘/选股统计始终运行；只拦新开仓买单）")
-        lay = QHBoxLayout(box)
-        lay.setContentsMargins(8, 4, 8, 4)
-        lay.setSpacing(10)
-        self._gate_checks = {}
-        self._gate_syncing = False
-        for _key, _label, _tip in (
-            ("TRADE_LIVE", "总闸 TRADE_LIVE", "全局唯一总闸：关闭时所有真实报单都不允许（全模拟统计）"),
-            ("LIVE_SHORT", "短线 LIVE_SHORT", "短线选股新开仓买单放行"),
-            ("LIVE_MID", "中线 LIVE_MID", "中线选股新开仓买单放行"),
-            ("LIVE_LONG", "长线 LIVE_LONG", "长线选股新开仓买单放行"),
-            ("LIVE_FUND", "基金 LIVE_FUND", "基金新开仓买单放行"),
-        ):
-            cb = QCheckBox(_label)
-            cb.setToolTip(_tip)
-            cb.toggled.connect(lambda on, k=_key: self._on_gate_toggled(k, on))
-            self._gate_checks[_key] = cb
-            lay.addWidget(cb)
-        self.gate_lbl = QLabel("实盘闸门：—")
-        self.gate_lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
-        lay.addWidget(self.gate_lbl)
-        lay.addStretch()
-        self._refresh_gates()
-        return box
 
-    def _gate_status(self):
+    def _show_readme(self):
+        """README 弹窗（放在「异常处置」右侧按钮）。"""
         try:
-            from live import live_trade_switch as _lts
-            return _lts.status()
+            if self._readme_dlg is not None:
+                self._readme_dlg.raise_()
+                self._readme_dlg.show()
+                return
+            dlg = QDialog(self)
+            dlg.setWindowTitle("交易与运维 · README")
+            dlg.resize(920, 660)
+            lay = QVBoxLayout(dlg)
+            lay.setContentsMargins(8, 8, 8, 8)
+            box = QPlainTextEdit()
+            box.setReadOnly(True)
+            box.setPlainText(self._readme_text())
+            box.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+            lay.addWidget(box, 1)
+            row = QHBoxLayout()
+            row.addStretch(1)
+            bc = QPushButton("关闭")
+            bc.clicked.connect(dlg.accept)
+            row.addWidget(bc)
+            lay.addLayout(row)
+            dlg.finished.connect(lambda _r: setattr(self, "_readme_dlg", None))
+            self._readme_dlg = dlg
+            dlg.show()
         except Exception as e:  # noqa: BLE001
-            return {"TRADE_LIVE": False, "periods": {}, "effective": {},
-                    "flags": {}, "env_overrides": {}, "note": str(e)}
-
-    def _refresh_gates(self):
-        if not hasattr(self, "_gate_checks"):
-            return
-        st = self._gate_status()
-        self._gate_syncing = True
-        try:
-            self._gate_checks["TRADE_LIVE"].setChecked(bool(st.get("TRADE_LIVE")))
-            periods = st.get("periods") or st.get("sub") or {}
-            for _k, _cb in self._gate_checks.items():
-                if _k == "TRADE_LIVE":
-                    continue
-                _p = {"LIVE_SHORT": "short", "LIVE_MID": "mid",
-                      "LIVE_LONG": "long", "LIVE_FUND": "fund"}.get(_k)
-                _cb.setChecked(bool(periods.get(_p)))
-        finally:
-            self._gate_syncing = False
-        eff = st.get("effective") or {}
-        envs = st.get("env_overrides") or {}
-        lbl = {"short": "短线", "mid": "中线", "long": "长线", "fund": "基金"}
-        txt = "总闸=%s｜%s" % (
-            "开" if st.get("TRADE_LIVE") else "关",
-            "、".join("%s=%s" % (lbl.get(k, k), "实盘" if v else "模拟")
-                     for k, v in (eff.items() if eff else periods.items())) or "—")
-        if envs:
-            txt += "｜⚠ 环境变量覆盖: " + ",".join(envs.keys())
-        self.gate_lbl.setText(txt)
-        self.gate_lbl.setStyleSheet(
-            "color:#C62828; font-size:10px; font-weight:bold;" if st.get("TRADE_LIVE")
-            else "color:#8A8F98; font-size:10px;")
-
-    def _on_gate_toggled(self, key, on):
-        if getattr(self, "_gate_syncing", False):
-            return
-        try:
-            from live import live_trade_switch as _lts
-            _lts.set_flags({key: bool(on)})
-        except Exception as e:  # noqa: BLE001
-            try:
-                self.gate_lbl.setText("写入失败: %s" % str(e)[:60])
-            except Exception:  # noqa: BLE001
-                pass
-        self._refresh_gates()
+            self.runner.status.setText("README 打开失败: %s" % e)
 
     def _run_cloud_sync(self):
         """手动触发云端闭环：下载 7 包 → 拟合 → 上传参数（2026-12-12 用户口径）。
@@ -888,15 +841,22 @@ class TradeOpsTab(QWidget):
             self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 
     def _goto_tab(self, title=None):
-        """runner 里的「打开模拟盘任务管理」跳到操作台旁的同名 Tab。"""
-        target = title or "模拟盘任务管理"
-        for i in range(self.main_tabs.count()):
-            if self.main_tabs.tabText(i) == target:
-                self.main_tabs.setCurrentIndex(i)
-                return
+        """跳到兄弟 Tab（默认「任务管理」）：沿父级 QTabWidget 查找。"""
+        target = title or "任务管理"
+        w = self
+        for _ in range(8):
+            w = w.parentWidget()
+            if w is None:
+                break
+            if isinstance(w, QTabWidget):
+                for i in range(w.count()):
+                    if w.tabText(i) == target:
+                        w.setCurrentIndex(i)
+                        return True
+        return False
 
     def _open_advanced(self, title=None):
-        """兼容旧入口：改为切到操作台旁的 Tab（不再开独立窗口）。"""
+        """兼容旧入口：改为切到「任务管理」Tab（不再开独立窗口）。"""
         self._goto_tab(title)
 
     def select_scene(self, key):

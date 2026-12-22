@@ -81,27 +81,20 @@ def _stat_text():
 class DipTab(QWidget):
     """抄底工作台（exe）。"""
 
-    def __init__(self, parent=None, auto_refresh=True):
+    def __init__(self, parent=None, auto_refresh=False):
         super().__init__(parent)
         self._worker = None
         self._init_ui()
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再扫描。
         if auto_refresh:
-            # 2026-11-29 启动提速：refresh 会跑 etf_dip 全链路约 13.7s，
-            # 构造期同步启动会拖慢首屏。改为事件循环后延迟触发（主窗口先显示）。
-            QTimer.singleShot(2500, self._deferred_refresh)
+            self.refresh()
 
     def _deferred_refresh(self):
-        # 只有本 Tab 当前可见才立即刷；否则等用户切过来（showEvent 里补）
-        if self.isVisible():
-            self.refresh()
-        else:
-            self._pending_refresh = True
+        # 兼容旧入口：不再自动触发
+        return
 
     def showEvent(self, ev):
-        super().showEvent(ev)
-        if getattr(self, '_pending_refresh', False):
-            self._pending_refresh = False
-            QTimer.singleShot(0, self.refresh)
+        super().showEvent(ev)  # 2026-12-22：不自动刷新
 
     def _init_ui(self):
         root = QVBoxLayout(self)

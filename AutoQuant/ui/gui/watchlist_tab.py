@@ -54,20 +54,13 @@ class WatchlistTab(QWidget):
         self.ai_data = []
         self.wl_data = []
         self._init_ui()
-        # 2026-11-29 启动提速：构造期 refresh 读云包/大 JSON，延迟+可见时才刷
-        QTimer.singleShot(1500, self._deferred_refresh)
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再读云同步镜像。
 
     def _deferred_refresh(self):
-        if self.isVisible():
-            self.refresh()
-        else:
-            self._pending_refresh = True
+        return
 
     def showEvent(self, ev):
-        super().showEvent(ev)
-        if getattr(self, '_pending_refresh', False):
-            self._pending_refresh = False
-            QTimer.singleShot(0, self.refresh)
+        super().showEvent(ev)  # 2026-12-22：不自动刷新
 
     def _init_ui(self):
         root = QVBoxLayout(self)

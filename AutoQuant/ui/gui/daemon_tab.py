@@ -77,8 +77,7 @@ class DaemonTab(QWidget):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._refresh_status)
         self._init_ui()
-        self._refresh_status()
-        self._timer.start(5000)
+        # 2026-12-22：exe 不自动刷新（由所在页手动刷新）
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
@@ -108,6 +107,9 @@ class DaemonTab(QWidget):
         self.once_btn.setToolTip("独立子进程跑一次选股推送（不影响常驻守护）")
         self.once_btn.clicked.connect(self.run_once)
         ctl.addWidget(self.once_btn)
+        self.refresh_btn = QPushButton("刷新状态")
+        self.refresh_btn.clicked.connect(self._refresh_status)
+        ctl.addWidget(self.refresh_btn)
         layout.addLayout(ctl)
 
         self.log_view = QPlainTextEdit()

@@ -201,9 +201,14 @@ class RefreshTab(QWidget):
         patrol_box = QWidget()
         pl = QVBoxLayout(patrol_box)
         pl.setContentsMargins(0, 2, 0, 0)
-        self.patrol_status = QLabel("🩺 巡诊记录")
+        patrol_head = QHBoxLayout()
+        self.patrol_status = QLabel("🩺 巡诊记录（点击刷新巡诊计算）")
         self.patrol_status.setStyleSheet("color:#444; font-weight:bold;")
-        pl.addWidget(self.patrol_status)
+        patrol_head.addWidget(self.patrol_status, 1)
+        self.btn_patrol = QPushButton("刷新巡诊")
+        self.btn_patrol.clicked.connect(self.refresh_patrol)
+        patrol_head.addWidget(self.btn_patrol)
+        pl.addLayout(patrol_head)
         self.patrol_table = QTableWidget(0, 10)
         self.patrol_table.setHorizontalHeaderLabels(
             ["选股日", "类型", "代码", "名称", "入选价", "D+1最高%", "D+3最高%",
@@ -238,7 +243,7 @@ class RefreshTab(QWidget):
             self.status.setText("就绪")
         self._load_saved_log()
         self.load_result("")
-        self.refresh_patrol()
+        # 2026-12-22 用户口径：exe 不自动刷新/不自动计算；巡诊由按钮手动触发。
 
     # ────────────────────────── 日志持久化 ──────────────────────────
     def _log_append(self, line):

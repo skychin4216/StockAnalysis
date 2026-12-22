@@ -459,41 +459,17 @@ class _QmtWorker(QThread):
 class QmtMonitorTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._timer = QTimer(self)
-        self._timer.setInterval(15000)
-        self._timer.timeout.connect(self._on_timer)
         self._worker = None
         self._action_status = ""      # 2026-12-12：动作结果文案（refresh 后补回状态栏）
         self._last_refresh_ts = 0.0
         self._init_ui()
-        # 2026-12-18 用户口径：切到本页立刻看到内容（先渲染磁盘缓存），后台持续自动更新
-        self._load_cache_show()
-        QTimer.singleShot(60, self.refresh)
-        QTimer.singleShot(120, self._warm_segments)
-        self._timer.start()
-
-    def _warm_segments(self):
-        """预热 QStackedWidget 各分段（2026-12-18：策略效果→持仓归因首切 73~227ms，
-        预热后 <2ms）。不改变用户当前分段。"""
-        try:
-            cur = self.stack.currentIndex()
-            for b in self.seg_btns:
-                b.click()
-                QApplication.processEvents()
-            if 0 <= cur < len(self.seg_btns):
-                self.seg_btns[cur].click()
-                QApplication.processEvents()
-        except Exception:  # noqa: BLE001
-            pass
-
-    def _on_timer(self):
-        """可见时 15s 刷新；隐藏时降到 60s 后台更新（减少无谓网络/CPU，避免切页时抖动）。"""
-        self._timer.setInterval(15000 if self.isVisible() else 60000)
-        self.refresh()
+        # 2026-12-22 用户口径：exe 页面不自动刷新/不自动加载；点「🔄 刷新」才取数。
+        self.status.setText("就绪 · 点击「🔄 刷新」加载最新持仓/委托/成交")
 
     def _load_cache_show(self):
         obj = _load_mon_cache()
         if not obj:
+            self.status.setText("就绪 · 点击「🔄 刷新」加载最新持仓/委托/成交")
             return
         d = obj.get('data') or {}
         if not d:
@@ -501,19 +477,14 @@ class QmtMonitorTab(QWidget):
         try:
             self._render(d)
             self._last = d
-            # 缓存展示不算真正刷新：保持 _last_refresh_ts=0，showEvent 会立即补一次后台刷新
             self._last_refresh_ts = 0.0
-            self.status.setText("缓存 %s ｜ 后台刷新中…" % (obj.get('saved_at') or '—'))
+            self.status.setText("缓存 %s ｜ 点「🔄 刷新」更新" % (obj.get('saved_at') or '—'))
         except Exception as e:  # noqa: BLE001
             print('[qmt] 缓存渲染失败: %s' % e)
 
     def showEvent(self, e):
         super().showEvent(e)
-        # 后台持续刷新（不因切走停表）；切回来时若距上次刷新超过 5s 立即补一次。
-        if not self._timer.isActive():
-            self._timer.start()
-        if time.time() - float(getattr(self, "_last_refresh_ts", 0) or 0) > 5:
-            QTimer.singleShot(0, self.refresh)
+        # 2026-12-22：不再自动刷新（用户点「刷新」才执行）
 
     # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
     def _init_ui(self):
@@ -666,13 +637,6 @@ class QmtMonitorTab(QWidget):
         # 2026-12-12：记录按钮原文，执行中改文案、结束后还原
         for b in (self.btn_prev, self.btn_write, self.btn_req, self.btn_bridge):
             _ACTION_ORIG_TEXT[id(b)] = b.text()
-
-        h.addStretch(1)
-        self.auto_chk = QCheckBox("自动刷新 15s")
-        self.auto_chk.setStyleSheet("color:#8A8F98;font-size:10px;")
-        self.auto_chk.setChecked(True)   # 2026-12-18：默认后台持续自动更新
-        self.auto_chk.toggled.connect(self._on_auto)
-        h.addWidget(self.auto_chk)
         return bar
 
     def _build_segments(self):
@@ -943,12 +907,6 @@ class QmtMonitorTab(QWidget):
         if rows and not table.property("_col_width_init"):
             table.resizeColumnsToContents()
             table.setProperty("_col_width_init", True)
-
-    def _on_auto(self, on):
-        if on:
-            self._timer.start()
-        else:
-            self._timer.stop()
 
     def refresh(self, manual=False):
         if self._worker is not None and self._worker.isRunning():

@@ -51,7 +51,6 @@ class ToolsTab(QWidget):
         self._busy = False
         self._pending_generic = None
         self._init_ui()
-        QTimer.singleShot(0, self.reload)
 
     # ── UI ──────────────────────────────────────────────────────────
     def _init_ui(self):
@@ -63,7 +62,7 @@ class ToolsTab(QWidget):
         title = QLabel("🧰 命令中心")
         title.setStyleSheet("font-weight:bold;color:#FFD54F;font-size:13px;")
         top.addWidget(title)
-        self.info = QLabel("正在读取命令…")
+        self.info = QLabel("点击「🔄 重新加载」读取命令")
         self.info.setWordWrap(True)
         self.info.setStyleSheet("color:#90A4AE;font-size:11px;")
         top.addWidget(self.info, 1)

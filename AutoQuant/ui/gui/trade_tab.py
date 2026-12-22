@@ -166,7 +166,7 @@ class _TradeRefreshThread(QThread):
 class TradeWorkbenchTab(QWidget):
     """做T / 解套 工作台（exe）。"""
 
-    def __init__(self, parent=None, mode="both", auto_refresh=True):
+    def __init__(self, parent=None, mode="both", auto_refresh=False):
         super().__init__(parent)
         self.mode = mode  # "both" | "tt" | "un"
         self.store = None
@@ -175,53 +175,12 @@ class TradeWorkbenchTab(QWidget):
         self.rows_swing = []
         self._loaded = False
         self._init_ui()
-        # 2026-12-15 用户口径「exe 应该自动刷新 持仓 等功能」：
-        # 做T/解套页也加可见性感知定时器（showEvent 起 / hideEvent 停），默认开。
-        self._timer = QTimer(self)
-        self._timer.setInterval(AUTO_REFRESH_MS)
-        self._timer.timeout.connect(self._auto_tick)
-        if auto_refresh:
-            self.refresh()
-        else:
-            # 2026-10-29：启动提速 —— 做T/解套首次 refresh 要 load_store()（首开 20s 级），
-            # 放到页面首次被选中时再加载，别拖住主窗口。
-            self.btn_refresh.setToolTip("本页首次打开时自动加载（约数秒）")
+        # 2026-12-22 用户口径：exe 页面不自动刷新/不自动执行；用户点「刷新」后再跑后台计算。
+        self.btn_refresh.setToolTip("点击「刷新」加载本页数据（后台计算约 1~2 秒）")
 
     def ensure_loaded(self):
-        """懒加载入口：被选中/显示时调用，只加载一次。"""
-        if not self._loaded:
-            self._loaded = True
-            self.refresh()
-
-    def showEvent(self, e):
-        super().showEvent(e)
-        if self.auto_chk is not None and self.auto_chk.isChecked():
-            self._timer.start()
-
-    def hideEvent(self, e):
-        self._timer.stop()
-        super().hideEvent(e)
-
-    def _auto_tick(self):
-        """自动刷新一轮。失败静默（不弹窗），保留上次数据。"""
-        try:
-            self.refresh()
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            self.lbl.setText("最近刷新 %s" % QTime.currentTime().toString("HH:mm:ss"))
-        except Exception:  # noqa: BLE001
-            pass
-
-    def _toggle_auto(self):
-        if self.auto_chk.isChecked():
-            self._timer.start()
-        else:
-            self._timer.stop()
-        try:
-            self.lbl.setText("最近刷新 %s" % QTime.currentTime().toString("HH:mm:ss"))
-        except Exception:  # noqa: BLE001
-            pass
+        """手动刷新制：不再自动加载（保留方法仅为旧调用兼容，不执行）。"""
+        return
 
     # ───────────── UI ─────────────
     def _init_ui(self):
@@ -232,16 +191,10 @@ class TradeWorkbenchTab(QWidget):
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)
-        # 大盘支撑位说明（与 APK/PC _market_support 同口径，每日计算）
-        self.market_label = QLabel("大盘支撑：计算中…")
+        # 大盘支撑位说明（与 APK/PC _market_support 同口径，每日计算；点刷新后更新）
+        self.market_label = QLabel("大盘支撑：点击「刷新」计算")
         top.addWidget(self.market_label)
-        # 2026-12-15：自动刷新开关（默认开，30s 一轮，仅本页可见时计时）
-        self.auto_chk = QCheckBox("自动刷新 %ds" % (AUTO_REFRESH_MS // 1000))
-        self.auto_chk.setChecked(True)
-        self.auto_chk.setToolTip("勾选后本页可见时每 %d 秒自动刷新一次" % (AUTO_REFRESH_MS // 1000))
-        self.auto_chk.clicked.connect(self._toggle_auto)
-        top.addWidget(self.auto_chk)
-        self.lbl = QLabel("最近刷新 —")
+        self.lbl = QLabel("最近刷新 —（点击刷新）")
         self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
         top.addWidget(self.lbl)
         top.addStretch()
