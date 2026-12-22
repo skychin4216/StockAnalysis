@@ -23,5 +23,13 @@ data class AiSelectedStockEntity(
     @ColumnInfo(name = "score") val score: Int = 0,
     @ColumnInfo(name = "reason") val reason: String = "",
     @ColumnInfo(name = "buy_price") val buyPrice: Double = 0.0,
+    /** 六维波谷级别（WaveSixDimScore.grade：S/A/B；空 = 未评估） */
+    @ColumnInfo(name = "wave_level") val waveLevel: String = "",
+    /** 股息档位（高息/中息；空 = 未评估，预留后续从 dividend_local.json 回填） */
+    @ColumnInfo(name = "dividend_tier") val dividendTier: String = "",
+    /** 是否存在共振信号（0 否 / 1 是） */
+    @ColumnInfo(name = "resonance") val resonance: Int = 0,
+    /** 共振强度分（共振活跃时的命中强度；0 = 无共振） */
+    @ColumnInfo(name = "resonance_strength") val resonanceStrength: Double = 0.0,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis()  // 选中时间戳（毫秒），用于排序最新选中显示在最上方
 )

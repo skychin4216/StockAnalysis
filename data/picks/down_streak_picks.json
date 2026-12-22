@@ -1,0 +1,267 @@
+{
+  "as_of": "2026-10-09",
+  "min_streak": 8,
+  "count": 26,
+  "down_streak": [
+    {
+      "code": "sz300499",
+      "name": "高澜股份",
+      "industry": "专用设备",
+      "streak": 11,
+      "drop_pct": 25.04,
+      "close": 28.68,
+      "vr": 0.65,
+      "recent_low": 28.68
+    },
+    {
+      "code": "sz301018",
+      "name": "申菱环境",
+      "industry": "通用设备",
+      "streak": 10,
+      "drop_pct": 22.17,
+      "close": 81.74,
+      "vr": 0.58,
+      "recent_low": 81.74
+    },
+    {
+      "code": "sz300065",
+      "name": "海兰信",
+      "industry": "航海装备Ⅱ",
+      "streak": 9,
+      "drop_pct": 12.07,
+      "close": 14.13,
+      "vr": 0.8,
+      "recent_low": 14.13
+    },
+    {
+      "code": "sz002378",
+      "name": "章源钨业",
+      "industry": "-",
+      "streak": 9,
+      "drop_pct": 12.53,
+      "close": 20.81,
+      "vr": 0.6,
+      "recent_low": 20.81
+    },
+    {
+      "code": "sz002371",
+      "name": "北方华创",
+      "industry": "-",
+      "streak": 9,
+      "drop_pct": 12.55,
+      "close": 600.32,
+      "vr": 0.87,
+      "recent_low": 600.32
+    },
+    {
+      "code": "sh688019",
+      "name": "安集科技",
+      "industry": "电子化学品Ⅱ",
+      "streak": 9,
+      "drop_pct": 13.03,
+      "close": 204.21,
+      "vr": 0.86,
+      "recent_low": 204.21
+    },
+    {
+      "code": "sh600378",
+      "name": "昊华科技",
+      "industry": "-",
+      "streak": 9,
+      "drop_pct": 15.62,
+      "close": 40.5,
+      "vr": 0.52,
+      "recent_low": 40.5
+    },
+    {
+      "code": "sz301377",
+      "name": "鼎泰高科",
+      "industry": "通用设备",
+      "streak": 9,
+      "drop_pct": 18.2,
+      "close": 333.64,
+      "vr": 0.97,
+      "recent_low": 333.64
+    },
+    {
+      "code": "sz301200",
+      "name": "大族数控",
+      "industry": "专用设备",
+      "streak": 9,
+      "drop_pct": 19.6,
+      "close": 218.01,
+      "vr": 1.09,
+      "recent_low": 218.01
+    },
+    {
+      "code": "sz002008",
+      "name": "大族激光",
+      "industry": "-",
+      "streak": 9,
+      "drop_pct": 21.58,
+      "close": 78.11,
+      "vr": 0.93,
+      "recent_low": 78.11
+    },
+    {
+      "code": "sh688090",
+      "name": "瑞松科技",
+      "industry": "自动化设备",
+      "streak": 9,
+      "drop_pct": 24.18,
+      "close": 66.72,
+      "vr": 0.1,
+      "recent_low": 66.72
+    },
+    {
+      "code": "sh688629",
+      "name": "华丰科技",
+      "industry": "军工电子Ⅱ",
+      "streak": 9,
+      "drop_pct": 26.91,
+      "close": 97.45,
+      "vr": 0.98,
+      "recent_low": 97.45
+    },
+    {
+      "code": "sz300577",
+      "name": "开润股份",
+      "industry": "服装家纺",
+      "streak": 8,
+      "drop_pct": 9.44,
+      "close": 18.1,
+      "vr": 0.5,
+      "recent_low": 18.1
+    },
+    {
+      "code": "sz300716",
+      "name": "*ST泉为",
+      "industry": "-",
+      "streak": 8,
+      "drop_pct": 10.3,
+      "close": 16.55,
+      "vr": 0.6,
+      "recent_low": 16.55
+    },
+    {
+      "code": "sz002048",
+      "name": "宁波华翔",
+      "industry": "-",
+      "streak": 8,
+      "drop_pct": 10.32,
+      "close": 17.03,
+      "vr": 0.84,
+      "recent_low": 17.03
+    },
+    {
+      "code": "sz301696",
+      "name": "三瑞智能",
+      "industry": "航空装备Ⅱ",
+      "streak": 8,
+      "drop_pct": 11.24,
+      "close": 85.2,
+      "vr": 0.82,
+      "recent_low": 85.2
+    },
+    {
+      "code": "sz000063",
+      "name": "中兴通讯",
+      "industry": "-",
+      "streak": 8,
+      "drop_pct": 11.55,
+      "close": 29.32,
+      "vr": 1.07,
+      "recent_low": 29.32
+    },
+    {
+      "code": "sz300859",
+      "name": "西域旅游",
+      "industry": "旅游及景区",
+      "streak": 8,
+      "drop_pct": 11.58,
+      "close": 21.98,
+      "vr": 0.49,
+      "recent_low": 21.98
+    },
+    {
+      "code": "sh601138",
+      "name": "工业富联",
+      "industry": "-",
+      "streak": 8,
+      "drop_pct": 12.44,
+      "close": 55.69,
+      "vr": 0.7,
+      "recent_low": 55.69
+    },
+    {
+      "code": "sz300308",
+      "name": "中际旭创",
+      "industry": "通信设备",
+      "streak": 8,
+      "drop_pct": 16.79,
+      "close": 783.0,
+      "vr": 0.78,
+      "recent_low": 783.0
+    },
+    {
+      "code": "sz300502",
+      "name": "新易盛",
+      "industry": "通信设备",
+      "streak": 8,
+      "drop_pct": 17.13,
+      "close": 378.5,
+      "vr": 0.86,
+      "recent_low": 378.5
+    },
+    {
+      "code": "sz300749",
+      "name": "顶固集创",
+      "industry": "家居用品",
+      "streak": 8,
+      "drop_pct": 17.64,
+      "close": 21.15,
+      "vr": 0.94,
+      "recent_low": 21.15
+    },
+    {
+      "code": "sz301308",
+      "name": "江波龙",
+      "industry": "半导体",
+      "streak": 8,
+      "drop_pct": 18.45,
+      "close": 284.0,
+      "vr": 0.99,
+      "recent_low": 284.0
+    },
+    {
+      "code": "sz300751",
+      "name": "迈为股份",
+      "industry": "光伏设备",
+      "streak": 8,
+      "drop_pct": 21.38,
+      "close": 160.0,
+      "vr": 0.69,
+      "recent_low": 160.0
+    },
+    {
+      "code": "sh600498",
+      "name": "烽火通信",
+      "industry": "-",
+      "streak": 8,
+      "drop_pct": 21.88,
+      "close": 34.49,
+      "vr": 0.65,
+      "recent_low": 34.49
+    },
+    {
+      "code": "sh600105",
+      "name": "永鼎股份",
+      "industry": "-",
+      "streak": 8,
+      "drop_pct": 28.17,
+      "close": 33.56,
+      "vr": 0.79,
+      "recent_low": 33.56
+    }
+  ]
+}

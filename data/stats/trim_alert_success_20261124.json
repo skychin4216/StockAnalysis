@@ -1,0 +1,38 @@
+{
+  "ts": "2026-11-24",
+  "name": "减仓提醒成功经验 + 邮件去重",
+  "cmd": "手工复盘 2026-11-24 持仓日报 + 邮件日志",
+  "n": 4,
+  "rows": [
+    {
+      "code": "159928",
+      "name": "消费ETF汇添富",
+      "action": "卖7成/留3成",
+      "reason": "接近60日高位",
+      "source": "_t_position.py"
+    },
+    {
+      "code": "000001",
+      "name": "平安银行",
+      "action": "卖7成/留3成",
+      "reason": "接近60日高位",
+      "source": "_t_position.py"
+    },
+    {
+      "code": "510500",
+      "name": "中证500ETF",
+      "action": "卖4成/留6成",
+      "reason": "破位未放量(§64)",
+      "source": "_t_position.py"
+    },
+    {
+      "code": "159915",
+      "name": "创业板ETF",
+      "action": "清仓",
+      "reason": "基本面弱+浮亏15.2%",
+      "source": "_check_trim_advice"
+    }
+  ],
+  "conclusion": "大盘BEARISH + 个股接近60日高位/破位未放量 + 浮亏票基本面弱 → 全账户减仓；下午减仓后多数票回落，验证有效",
+  "mail_fix": "push_once 加同日同tag硬去重；send_mail_digest 单键覆盖改累积式原子写"
+}

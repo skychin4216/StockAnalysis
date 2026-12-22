@@ -62,7 +62,10 @@ class SectorAmbushSignalNode(
     private val industryOnly: Boolean = true,
     private val baseThemes: String = "宽基",
     private val excludeStar: Boolean = true,
-    private val minETF: Int = 1
+    private val minETF: Int = 1,
+    // 个股趋势闸（2026-09-30 用户需求）：现价 ≥ MA(trendGateMA) 且 20 日动量 ≥ trendGateMinMom20%
+    private val trendGateMA: Int = 60,
+    private val trendGateMinMom20: Double = -6.0
 ) : BaseNode<Any, JSONObject>("sector_ambush_signal", "热门板块埋伏信号扫描", NodeType.FACTOR_COMPUTE) {
 
     private val CYCLICAL_KEYWORDS = listOf("煤炭", "银行", "有色", "钢铁", "化工", "化肥", "航运", "港口", "水泥", "建材",
@@ -204,7 +207,7 @@ class SectorAmbushSignalNode(
 
         val d = EtfHoldingsStore.load(context.androidContext)
         if (d == null) {
-            context.log(nodeId, "⚠️ 缺 _etf_holdings.json（ETF 全景埋伏数据资产），跳过")
+            context.log(nodeId, "⚠️ 缺 etf_holdings.json（ETF 全景埋伏数据资产），跳过")
             return out
         }
         val base = baseThemes.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
@@ -275,6 +278,14 @@ class SectorAmbushSignalNode(
             val hist = histOf[c6] ?: continue
             if (hist.size < minSnapshots + maLong) continue
             scanned++
+            // 个股趋势闸（2026-09-30 用户需求）：剔除无动量的笨重 ETF 重仓（如格力）
+            if (trendGateMA > 0 && hist.size >= trendGateMA) {
+                val closesG = hist.map { it.close }
+                val maG = closesG.takeLast(trendGateMA).sum() / trendGateMA
+                val baseG = closesG[closesG.size - trendGateMA]
+                val momG = if (baseG > 0) (closesG.last() / baseG - 1.0) * 100.0 else 0.0
+                if (closesG.last() < maG || momG < trendGateMinMom20) continue
+            }
             if (meta.name.contains("ST") || meta.name.contains("退")) continue
             val bestRank = meta.themes.minOfOrNull { rankOf[it] ?: (topSectors + 1) }
                 ?: (topSectors + 1)
@@ -634,29 +645,4 @@ class SectorAmbushSignalNode(
     private fun round2(v: Double): Double = Math.round(v * 100.0) / 100.0
 }
 
-/** 阶段2：离场参数 + 发布口径打包（埋伏型 → 中线持有） */
-class AmbushExitPolicyNode(
-    private val tp: Double = 8.0,
-    private val sl: Double = -5.0,
-    private val hold: Int = 10,
-    private val strategyText: String = ""
-) : BaseNode<JSONObject, JSONObject>("ambush_exit_policy", "埋伏离场打包", NodeType.TRADE_ACTION) {
 
-    override suspend fun execute(context: PipelineContext, input: JSONObject): JSONObject {
-        val sig = input ?: JSONObject()
-        val rows = sig.optJSONArray("rows") ?: JSONArray()
-        val strategy = strategyText.ifBlank {
-            "热门板块埋伏: 板块热度Top5 → 2~3连阳 + close>MA5>MA10>MA20且MA20抬升 + " +
-                "梯量温和放量(1.2~3倍) + OBV上行 + 启动前缩量洗盘不破MA20 + 距60日高回撤-25%~-1%；持≤${hold}日"
-        }
-        val out = JSONObject()
-            .put("as_of", sig.optString("as_of", ""))
-            .put("hotSectors", sig.optJSONArray("hotSectors") ?: JSONArray())
-            .put("signal_today", rows)
-            .put("scanned", sig.optInt("scanned", 0))
-            .put("strategy", strategy)
-            .put("exit", JSONObject().put("tp", tp).put("sl", sl).put("hold", hold))
-        context.log(nodeId, "📦 sector_ambush 打包完成: ${rows.length()} 只候选 (tp+$tp%/sl$sl%/持${hold}日)")
-        return out
-    }
-}

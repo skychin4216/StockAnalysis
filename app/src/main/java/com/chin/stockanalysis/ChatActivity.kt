@@ -181,46 +181,49 @@ class ChatActivity : AppCompatActivity() {
     }
 
     private fun setupMenu() {
-        binding.btnMenu.setOnClickListener { view ->
+        // 2026-11-07 用户口径：右上角下拉菜单删除，「清空对话」并入左侧两条杠菜单
+        // （与 ChatTabFragment 主界面一致）。第二轮补充：数据源诊断入口放回左侧两条杠菜单，
+        // 点击实时跑一次多源健康检查并以弹窗展示（不再只是 logcat）。
+        binding.btnDrawer.setOnClickListener { view ->
             val popup = PopupMenu(this, view)
-            popup.menu.add("清空对话")
-            popup.menu.add("已记忆的偏好")
-            popup.menu.add("清除偏好记忆")
-            popup.menu.add("数据源诊断")
+            popup.menu.add(0, 1, 0, "历史对话")
+            popup.menu.add(0, 2, 1, "清空对话")
+            popup.menu.add(0, 3, 2, "数据源诊断")
             popup.setOnMenuItemClickListener { item ->
-                when (item.title) {
-                    "清空对话" -> { clearMessages(); true }
-                    "已记忆的偏好" -> {
-                        val summary = queryEngine.userPrefManager.getPreferenceSummary()
-                        AlertDialog.Builder(this)
-                            .setTitle("📌 当前已记忆的偏好")
-                            .setMessage(summary)
-                            .setPositiveButton("确定", null)
-                            .show()
-                        true
-                    }
-                    "清除偏好记忆" -> {
-                        AlertDialog.Builder(this)
-                            .setTitle("清除偏好记忆")
-                            .setMessage("确定要清除所有已记忆的过滤条件吗？（市值/板块/价格等）")
-                            .setNegativeButton("取消", null)
-                            .setPositiveButton("确定清除") { _, _ ->
-                                queryEngine.userPrefManager.clearAllPreferences()
-                                Toast.makeText(this, "✅ 偏好记忆已清除", Toast.LENGTH_SHORT).show()
-                            }
-                            .show()
-                        true
-                    }
-                    "数据源诊断" -> {
-                        val diag = queryEngine.getRepository().getDiagnostics()
-                        Log.d(TAG, "诊断信息:\n$diag")
-                        Toast.makeText(this, "诊断信息已打印到日志", Toast.LENGTH_SHORT).show()
-                        true
-                    }
+                when (item.itemId) {
+                    1 -> { binding.drawerLayout.openDrawer(android.view.Gravity.LEFT); true }
+                    2 -> { clearMessages(); true }
+                    3 -> { showDataSourceDiagnostics(); true }
                     else -> false
                 }
             }
             popup.show()
+        }
+    }
+
+    /**
+     * 数据源诊断：手动触发一次多源健康检查（新浪/腾讯/东方财富等并发探活），
+     * 弹窗展示各源健康状态 / 平均响应 / 缓存命中，便于现场排查行情拉取问题。
+     */
+    private fun showDataSourceDiagnostics() {
+        val repo = queryEngine.getRepository()
+        lifecycleScope.launch(Dispatchers.IO) {
+            try { repo.healthCheck() } catch (_: Exception) { }
+            val text = try { repo.getDiagnostics() } catch (e: Exception) { "诊断失败：${e.message}" }
+            runOnUiThread {
+                val tv = TextView(this@ChatActivity).apply {
+                    this.text = text
+                    setTextIsSelectable(true)
+                    typeface = android.graphics.Typeface.MONOSPACE
+                    textSize = 12f
+                    setPadding(40, 32, 40, 32)
+                }
+                AlertDialog.Builder(this@ChatActivity)
+                    .setTitle("🩺 数据源诊断")
+                    .setView(tv)
+                    .setPositiveButton("关闭", null)
+                    .show()
+            }
         }
     }
 
@@ -268,7 +271,7 @@ class ChatActivity : AppCompatActivity() {
                         runOnUiThread {
                             Toast.makeText(
                                 this@ChatActivity,
-                                "📌 已记住你的偏好，后续查询自动应用\n菜单→已记忆的偏好 可查看",
+                                "📌 已记住你的偏好，后续查询自动应用",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -388,7 +391,7 @@ class ChatActivity : AppCompatActivity() {
     }
 
     // ════════════════════════════════════════
-    // 快捷操作栏（豆包风格工具条）
+    // 快捷操作栏（风格工具条）
     // ════════════════════════════════════════
 
     /**

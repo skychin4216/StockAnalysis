@@ -1,39 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  对话列表项（参考豆包 app2）
-  [彩色圆形头像] [标题(粗体)] [摘要(灰色1行)]
+  对话列表项（2026-11-08 重设计）
+  - 行高 72dp → 60dp，左右内边距 16dp → 12dp
+  - 头像 38dp → 26dp，💬 14sp → 10sp（原来太大，一屏压不住）
+  - 时间从标题前缀「[11-06 09:20] xxx」挪到右侧小字，标题只留正文
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="72dp"
+    android:layout_height="60dp"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingEnd="16dp"
-    android:paddingStart="16dp">
+    android:paddingEnd="12dp"
+    android:paddingStart="12dp">
 
-    <!-- 彩色圆形头像 -->
+    <!-- 小号彩色圆底 + 💬 -->
     <FrameLayout
         android:id="@+id/ivAvatar"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_marginEnd="14dp">
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginEnd="10dp">
 
-        <!-- 彩色圆形背景 (颜色由代码动态设置) -->
         <ImageView
             android:id="@+id/ivAvatarBg"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:src="@drawable/bg_avatar"
-            android:contentDescription="头像背景" />
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:contentDescription="头像背景"
+            android:src="@drawable/bg_avatar" />
 
-        <!-- 💬 图标 -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="💬"
-            android:textSize="18sp" />
+            android:textSize="10sp" />
 
     </FrameLayout>
 
@@ -51,19 +51,28 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="#111111"
-            android:textSize="15sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#AAAAAA"
-            android:textSize="13sp" />
+            android:textColor="#9AA5B1"
+            android:textSize="11sp" />
 
     </LinearLayout>
+
+    <!-- 右侧时间 -->
+    <TextView
+        android:id="@+id/tvTime"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:textColor="#B0B8C1"
+        android:textSize="10sp" />
 
 </LinearLayout>

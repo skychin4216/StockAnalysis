@@ -21,7 +21,7 @@
 | PC | `smalltools/_update_cache_inc.py` | 增量缓存更新 |
 | PC | `smalltools/_publish_candidates.py` | 发布候选股 |
 | PC | `smalltools/_apply_fit_results.py` | 应用拟合结果 |
-| PC | `smalltools/_dag_pool_report.json` / `_last_publish.json` | 运行报告 |
+| PC | `smalltools/dag_pool_report.json` / `last_publish.json` | 运行报告 |
 
 ## 工作流程
 ```
@@ -35,7 +35,7 @@ adb shell am broadcast ... (触发 Android 端数据刷新)  → CommandReceiver
 - adb 方式：见项目 `adb-stock-data-commands` skill（安装的 skill）
 
 ### 2. 查看数据状态
-- 运行 `adb shell am broadcast` 查询广播，或查看 `smalltools/_dag_pool_report.json`
+- 运行 `adb shell am broadcast` 查询广播，或查看 `smalltools/dag_pool_report.json`
 
 ### 3. 修改云同步逻辑
 - Android 改 `cloud/CloudSyncManager.kt`；PC 改 `smalltools/` 对应脚本

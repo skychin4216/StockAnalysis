@@ -1,0 +1,23 @@
+{
+ "tag": "old",
+ "panic_days": 127,
+ "signals": 880,
+ "hold": 3,
+ "tp": 0.04,
+ "sl": -0.025,
+ "overall": {
+  "n": 880,
+  "win": 58.9,
+  "mean": 1.32,
+  "pf": 1.68
+ },
+ "by_panic": {
+  "single": null,
+  "streak": {
+   "n": 880,
+   "win": 58.9,
+   "mean": 1.32,
+   "pf": 1.68
+  }
+ }
+}

@@ -6,8 +6,8 @@
 
 | 目录 | 用途 | 谁来写 |
 |---|---|---|
-| `data/_inbox/` | **上传入口**：把要分析的素材丢到这里 | 用户（你） |
-| `data/_outbox/` | **分析结果**：JSON 结构化 + MD 可读报告 | PC 后台 daemon 自动写 |
+| `data/inbox/` | **上传入口**：把要分析的素材丢到这里 | 用户（你） |
+| `data/outbox/` | **分析结果**：JSON 结构化 + MD 可读报告 | PC 后台 daemon 自动写 |
 | `data/_processed/` | **归档**：处理过的原文件，按日期分目录 | PC 后台 daemon 自动移 |
 
 > CS 沙箱与 PC 本地共享同一仓库根目录（`/workspace/StockAnalysis/`），所以**两边看到的路径完全一样**，互相同步。
@@ -15,14 +15,14 @@
 ## 工作流（端到端）
 
 ### 1. 上传素材
-CS 网页里：**右键 → Upload Files → 选文件**，拖进 `data/_inbox/`
+CS 网页里：**右键 → Upload Files → 选文件**，拖进 `data/inbox/`
 或直接在 CS 终端粘贴文本保存：
 ```bash
-cat > data/_inbox/选股问题.txt << 'EOF'
+cat > data/inbox/选股问题.txt << 'EOF'
 今天中际旭创为什么没入选？是不是美元加息影响光模块？
 EOF
 ```
-PC 本地：直接拖文件到 `E:\Android\alpha-quant-trading-system\data\_inbox\`
+PC 本地：直接拖文件到 `E:\Android\alpha-quant-trading-system\data\inbox\`
 
 ### 2. 自动分析（无需你手动触发）
 PC 后台 daemon **每 60 秒**扫一次 `_inbox/`，自动：
@@ -65,7 +65,7 @@ PC 后台 daemon **每 60 秒**扫一次 `_inbox/`，自动：
 
 | 现象 | 排查 |
 |---|---|
-| 微信没收到 inbox 推送 | 查 `data/_inbox/` 是否有文件 + `_daemon_publish.log` 最后几行 + `smalltools/_records/_push_queue.jsonl` 队列 |
+| 微信没收到 inbox 推送 | 查 `data/inbox/` 是否有文件 + `_daemon_publish.log` 最后几行 + `smalltools/records/_push_queue.jsonl` 队列 |
 | agent 找不到 outbox 报告 | `_inbox` 还没处理（daemon 还没扫到）；agent 应等待或主动 `python _inbox_analyze.py` 手动触发 |
 | 文件一直留在 `_inbox` | 看 daemon 进程是否在跑（`daemon_status.ps1`）；文件名以 `.` 开头或 `.tmp` 结尾会被跳过 |
 | 想重新分析某个文件 | `python smalltools\_inbox_analyze.py 选股问题.txt`（手动触发，无需等守护） |

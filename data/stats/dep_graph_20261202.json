@@ -1,0 +1,8081 @@
+{
+ "indeg": {
+  "_signal_lib": 2,
+  "_etf_walk_forward": 1,
+  "_market_env": 26,
+  "dag_selection": 2,
+  "_macro_gold_chain": 0,
+  "_stop_order": 0,
+  "_table_csv": 5,
+  "_highyield_intraday_t": 0,
+  "_index_market_chart": 5,
+  "_position_signal_bt": 0,
+  "cloud_upload_params": 0,
+  "_obv_plus_bt": 1,
+  "_gen_candidate_universe": 0,
+  "_history_dag_run": 0,
+  "_probe_last_week_funnel": 0,
+  "_build_board_index": 0,
+  "_account_labels": 9,
+  "_multiday_backtest": 0,
+  "_slope_position_bt": 0,
+  "_calendar_season": 1,
+  "_intraday_pull_backtest": 0,
+  "_pool_filters": 15,
+  "_point6_boost_test": 0,
+  "_qmt_dat_import": 0,
+  "_yao_features": 0,
+  "_regime_gate": 5,
+  "_first_limit_gate_bt": 0,
+  "_kline_universe": 0,
+  "_bb_family_bt": 0,
+  "_resonance_engine_bt": 4,
+  "_today_market": 0,
+  "_t_range_audit": 0,
+  "_low_win_recon": 0,
+  "_rt_quote": 10,
+  "_trend_proto": 3,
+  "_params_by_stake": 0,
+  "_agent_score_layer": 4,
+  "_trading_selftest": 0,
+  "_crash_dashboard": 1,
+  "_trade_workbench": 0,
+  "_apk_picks": 1,
+  "_adj_price": 2,
+  "_crash_recovery": 0,
+  "_trade_gateway": 4,
+  "_extend_cache": 3,
+  "_ambush_real_bt": 0,
+  "_ml_ensemble": 0,
+  "_unwind_bt": 0,
+  "_minute_history_fetch": 0,
+  "_factor_snap_log": 1,
+  "_rt_quote_check": 0,
+  "_etf_five_condition_bt": 0,
+  "_industry_leader_map": 0,
+  "_fail_mine_short": 0,
+  "_table_img": 7,
+  "_year_backtest": 0,
+  "push_bigfile": 0,
+  "_stabilize_dip_stat": 0,
+  "_longterm_universe": 0,
+  "_cybc_cache": 2,
+  "_vpaper": 0,
+  "_merge_fit_export": 0,
+  "_national_flow_fit": 1,
+  "_bugfix_ab_bt": 0,
+  "_quality_gate": 0,
+  "_phase_coef_bt": 2,
+  "_sector_gate": 3,
+  "_etf_share_flow": 1,
+  "_doc_backtest": 0,
+  "_sector_regime_study": 0,
+  "_abc_wave": 2,
+  "_dividend_trend_timing": 0,
+  "_t_trade_backtest": 1,
+  "_archetype_fetch": 0,
+  "_cybc_pool": 1,
+  "_resonance_pool": 5,
+  "_expand_kstore": 1,
+  "_agent_score_validate": 0,
+  "_vnpy_broker": 0,
+  "_intraday_segment_stats": 1,
+  "_qmt_live": 4,
+  "_deep_final_bt": 0,
+  "_watchlist_sync": 1,
+  "_channel_weave_bt": 0,
+  "_open_lock_leader": 0,
+  "_trade_guard": 1,
+  "_etf_national_report": 0,
+  "_merge_id1": 0,
+  "_kline_rootcause_report": 0,
+  "_ssa": 2,
+  "_first_limit_bins": 0,
+  "_first_limit_open_bt": 0,
+  "_limit_up_followup": 0,
+  "_style_cluster": 0,
+  "_control_chart": 0,
+  "_trend_combo_bt": 0,
+  "_strategy_router": 2,
+  "_qmt_snapshot": 1,
+  "publish_close_round": 0,
+  "_mid_anchor_bt": 0,
+  "_push_holdings": 0,
+  "_cycle_regime_bt": 0,
+  "_t_position_gate_bt": 0,
+  "_sync_board_index": 0,
+  "_archetype_signal": 2,
+  "_t_direction_gate": 1,
+  "_wave_plan_fast": 0,
+  "_leader_priority_bt": 0,
+  "_t_intraday_bt": 0,
+  "_node_score_weights": 0,
+  "_xml_sync_audit": 0,
+  "_first_limit_bt": 1,
+  "_position_signal": 1,
+  "_sector_filter_audit": 0,
+  "_small_pool_trim": 0,
+  "_period_bt_2008": 0,
+  "_ask_data": 1,
+  "_kline_rebuild": 1,
+  "_control_identify": 4,
+  "_distribution_risk": 0,
+  "_find_july_aretrace": 0,
+  "_national_flow": 2,
+  "_fund_klines": 2,
+  "_step1_kstrength": 0,
+  "_leader_obv_bt": 0,
+  "_sector_flow_stats": 0,
+  "_tune_filters": 0,
+  "_industry_map": 11,
+  "_pool_maintain": 0,
+  "_push_qq": 0,
+  "_nine_turn_market_bt": 0,
+  "_t_plan_text": 1,
+  "_position_diag": 1,
+  "_qmt_request": 0,
+  "_august_fit": 0,
+  "_push_drill": 0,
+  "_signal_bonus_bt": 0,
+  "_multi_algo_bt": 2,
+  "_qmt_status": 1,
+  "_t_position_gate": 4,
+  "_pick_quality_gate": 0,
+  "_wbo_t_opt": 0,
+  "_index_year_overlay": 0,
+  "_macro_futures": 4,
+  "_reversal_patterns": 6,
+  "_limit_up_resonance_bt": 0,
+  "_phase4_bt": 0,
+  "_user_vault": 2,
+  "_hold_age": 6,
+  "_august_report": 0,
+  "_indicators": 3,
+  "_sector_rotation_gate_bt": 2,
+  "_war_oil_rate_stats": 0,
+  "_fetch_etf_history": 0,
+  "_market_index_gate": 3,
+  "_netdiag": 0,
+  "_midcore_report": 0,
+  "_hot_sector_pool": 1,
+  "_etf_buy": 4,
+  "_highyield_t_bt2": 0,
+  "_feature_mining": 1,
+  "_response_fit": 0,
+  "_push_bundle": 7,
+  "_loss_diagnose": 0,
+  "_ml_predict": 3,
+  "_patrol_history_bt": 0,
+  "_push_clean": 0,
+  "_sector_flow_bt": 1,
+  "_t_manual_gate": 1,
+  "_wbo_exit_opt": 0,
+  "_inject_channel_weave": 0,
+  "_leaders_wbo_bt2": 0,
+  "_phase_factor_bt": 0,
+  "_maintain_caliber": 2,
+  "_self_review": 1,
+  "_wave_sector_fit": 0,
+  "_sector_fundflow": 6,
+  "_midcore_history_scan": 0,
+  "_qmt_pool_export": 1,
+  "_sector_heatmap": 1,
+  "_market_context": 1,
+  "_table_xlsx": 3,
+  "_sources": 22,
+  "_archetype_bt": 0,
+  "_resonance_ambush": 2,
+  "_phase_ablation": 0,
+  "_wave_atr_exit": 3,
+  "_apk_log_fetch": 0,
+  "_index_bottom_study": 0,
+  "_turning_d": 1,
+  "_wave_combo_bt": 0,
+  "_payoff_winrate_pareto": 0,
+  "_sector_momentum_backtest": 0,
+  "_wave_decay": 2,
+  "_phase_migration_map": 0,
+  "_dynamic_kline": 0,
+  "_etf_flow": 0,
+  "_case_study": 0,
+  "_mid_leader_bt": 0,
+  "_ambush_forward_bt": 0,
+  "_qmt_history_probe": 0,
+  "_selection_paradigm_bt": 0,
+  "_style_profile": 3,
+  "_t_fuse_bt": 0,
+  "_dividend_defense_bt": 0,
+  "_august_diag": 0,
+  "_core_pick_bt": 0,
+  "_ttrade_walk_forward": 0,
+  "_intraday": 4,
+  "_bridge_daemon": 0,
+  "_etf_publish": 0,
+  "_sector_extra_map": 24,
+  "_feature_gap": 1,
+  "_with23_backtest": 1,
+  "_regime_pick_rank": 0,
+  "_auto_sell": 0,
+  "_tail_ultra": 0,
+  "_minute_sanitize": 1,
+  "_inst_buy_backtest": 0,
+  "_phase_tp_sl_bt": 0,
+  "_watchdog": 0,
+  "_resonance_order": 3,
+  "_ambush_rank": 2,
+  "_qmt_preflight": 0,
+  "_cost_floor": 1,
+  "_usecase_scan": 0,
+  "_alpha158": 2,
+  "_wbo_ddgate_grid": 0,
+  "_gate_cut_analysis": 0,
+  "_review_bundle": 1,
+  "_fund_guard": 4,
+  "_stock_chart": 1,
+  "cloud_upload_db": 0,
+  "_highyield_t_bt": 0,
+  "_watchlist": 1,
+  "_idx_trend": 0,
+  "_kline_clean": 3,
+  "_defensive_nav_batch": 0,
+  "_step1_refs": 0,
+  "_wave_closed_loop_bt": 0,
+  "_midcore_profile": 0,
+  "_short_bt2008_report": 0,
+  "_sector_rotation_bt": 1,
+  "_multi_source": 2,
+  "_backtest_dip_v3": 0,
+  "_gen_env_pipelines": 0,
+  "_dip_right_side_bt": 0,
+  "_auction_leader": 2,
+  "_full_cycle_backtest": 73,
+  "_market_db": 15,
+  "_ssa_regime_bt": 0,
+  "_wave_fill_rate_bt": 0,
+  "_live_trade_switch": 5,
+  "_pick_journal": 0,
+  "_bootstrap": 0,
+  "_extend_history_2008": 0,
+  "_tune2": 0,
+  "_resonance_hold_vs_t": 0,
+  "_factor_gate_backtest": 0,
+  "_resonance_recent_retro": 0,
+  "_shrink_smallcap": 1,
+  "_leaders_wbo_bt": 0,
+  "_verify_regex": 0,
+  "_sector_season": 0,
+  "_stock_diag": 0,
+  "_announce_fetch": 0,
+  "_tech_signal": 5,
+  "_walk_forward_2020": 0,
+  "_amp_regime_wf_bt": 0,
+  "_backtest_dip_ab": 0,
+  "_long_cycle_pos_bt": 0,
+  "_step3_minsignal": 0,
+  "_t_research_bt": 0,
+  "_sentiment_factor": 0,
+  "_phase_gate_grid": 0,
+  "_wave_history_stats": 0,
+  "_holder_signals": 1,
+  "_session_profile": 2,
+  "_init_pool_sectors": 0,
+  "_kc_dump_sector": 0,
+  "_kechuang_gate_verify": 4,
+  "_sector_quote": 12,
+  "_wave_main_battle": 16,
+  "_wave_point6_bt": 0,
+  "_trend_pattern_signal_bt": 0,
+  "_macro_oil_gold_review": 0,
+  "_wbo_managed_bt": 1,
+  "_dip_rebound_pick": 0,
+  "trading_api": 1,
+  "_long_node_ablation": 0,
+  "_crash_circuit_bt": 0,
+  "_resonance_gate_run": 0,
+  "_nshape_break": 0,
+  "_wave_peak_trough_core": 0,
+  "_emotion_leader_bt": 0,
+  "_recent3_fit": 0,
+  "_national_flow_event": 0,
+  "_t_batch_bt": 0,
+  "_cycle_stats": 1,
+  "_crash_bottom_accuracy": 0,
+  "_dip_scan": 0,
+  "_gsp_diffusion": 4,
+  "auction": 2,
+  "_news_watch": 2,
+  "_swap_gate_bt": 0,
+  "_pre_launch_scanner": 0,
+  "_useful_cols": 5,
+  "_wave_entry_mode_bt": 0,
+  "_tech_signal_pos": 0,
+  "_obv_sector_bt": 0,
+  "_signal_ledger": 1,
+  "_crash_auto_exit": 1,
+  "_qmt_probe": 0,
+  "_limit_streak_bt": 2,
+  "_factor_ic": 1,
+  "_apply_fit_results": 0,
+  "_hk_sectors": 4,
+  "_add_kline_codes": 0,
+  "_phase_winrate_bt": 0,
+  "_weekly_refit": 0,
+  "inspect_market_db": 0,
+  "_yao_pattern_bt": 0,
+  "_kotlin_feats": 1,
+  "_fit_select_v2": 0,
+  "_market_regime_stats": 1,
+  "_verify_layers": 0,
+  "_div_fin_ratio": 0,
+  "_bt_regression_select": 0,
+  "_dag_vs_phase_stats": 0,
+  "_sector_rally_lifecycle": 0,
+  "_long_param_exp": 0,
+  "verify_market_db": 0,
+  "_phase_early_attr": 0,
+  "_dividend_stats": 0,
+  "_cycle_match": 0,
+  "_ab_fit_vs_default": 0,
+  "_etf_strategy_lab": 0,
+  "_factor_guard": 0,
+  "_national_team_cost": 0,
+  "_auction_leader_bt": 0,
+  "_highyield_t_bt3": 0,
+  "_wave_group_fit": 1,
+  "_fund_gate_backtest": 0,
+  "_diag_main_buy": 0,
+  "_state3_ab_bt": 0,
+  "_t_intraday_stats": 0,
+  "_data_root": 4,
+  "_winrate_gate": 0,
+  "_baostock_import": 0,
+  "_publish_candidates": 16,
+  "_streak_gate": 0,
+  "_long_value_gate": 2,
+  "_add_sector_cores": 0,
+  "cloud_download": 6,
+  "_big_yang_low_pos": 0,
+  "_dip_streak_bt": 0,
+  "_docsec": 3,
+  "_two_engine_diff": 0,
+  "_pullback_gate_bt": 0,
+  "_commodity_chain": 3,
+  "_divergence": 2,
+  "_dividend_drift": 2,
+  "_div_market": 0,
+  "_launch_signal": 0,
+  "_limit_streak_hint": 6,
+  "_upload_params_cos": 0,
+  "_audit_usecase_refs": 0,
+  "_leader_diffusion_bt": 0,
+  "_july2026_abc_bt": 0,
+  "_pick_history": 4,
+  "_signal_list_bt": 0,
+  "_huabao_bb": 2,
+  "_tv_dialectic": 0,
+  "_debug_verify": 0,
+  "_loss_vs_quality_bt": 0,
+  "_offhour_watch": 2,
+  "_august_selection": 0,
+  "_ml_3y": 0,
+  "_pattern_winrate": 0,
+  "_probe_indices": 0,
+  "_agent_score_backtest": 0,
+  "_board_pos_gate": 1,
+  "_phase_factors": 3,
+  "dip_crossstar_stat": 0,
+  "verify_cos_sign": 0,
+  "_macro_sentinel": 5,
+  "_hot_stock_pool": 2,
+  "_qmt_sim_audit": 1,
+  "_ma_stack_bt": 0,
+  "_loss_resonance_analysis": 0,
+  "_regime_coef_bt": 0,
+  "_pick_archive": 0,
+  "generate_diagrams": 0,
+  "_trend_gate": 7,
+  "_verify_parity": 0,
+  "_phase_chain_bt": 9,
+  "_wave_grid_opt": 0,
+  "_push_bt_d5": 1,
+  "_resonance_dedupe_ab": 0,
+  "_wave_with_turn": 0,
+  "_swing_bottom": 0,
+  "_refer_docs_watch": 0,
+  "_dd_analysis": 0,
+  "_stock_brief": 0,
+  "_codeguard": 5,
+  "_t_overlay_bt": 0,
+  "_oversold_relax": 1,
+  "_resonance_config": 1,
+  "_holdings_flow_daemon": 5,
+  "_patrol_recent": 0,
+  "_lowvol_obv_study": 0,
+  "_sector_flow_reverse": 0,
+  "_market_scan": 1,
+  "_reversal_signal_bt": 0,
+  "_wave_filter_multidim": 0,
+  "_holdings_mgmt": 1,
+  "_crash_circuit": 3,
+  "_mid_six_screen_bt": 0,
+  "_data_mode": 3,
+  "_wave_trough_entry_bt": 0,
+  "_param_stats": 0,
+  "_idea_scan": 1,
+  "_keep_nodes_bt": 0,
+  "_score_layer_bt": 0,
+  "_six_month_review": 0,
+  "_amp_regime_env_bt": 0,
+  "_wave_alert_export": 3,
+  "_t_avg_pred": 1,
+  "_failure_mine": 0,
+  "_engine_compare": 0,
+  "_svg_info": 0,
+  "_rebound_since2008": 0,
+  "_dynamic_sell": 3,
+  "_hot_focus": 0,
+  "_exe_monkey": 0,
+  "_profit_analyze": 0,
+  "_qingshan_case": 0,
+  "_export_params": 0,
+  "_board_pos_coef_bt": 0,
+  "_august_rotation_fit": 0,
+  "_qmt_inner_config": 3,
+  "_pick_eval": 6,
+  "_tail_ultra_backtest": 0,
+  "_add_leaders": 3,
+  "_mf_dump_backtest": 0,
+  "_wave_priority_bt": 0,
+  "_swing_signal": 4,
+  "_kline_store": 414,
+  "_drawdown_fit": 0,
+  "_node_full_bt": 0,
+  "_sector_crash_rotation": 0,
+  "_usecase_bt_accuracy": 2,
+  "_crash_guard": 0,
+  "_encrypt_secrets": 0,
+  "_dragon_head": 11,
+  "test_em_api": 0,
+  "_strategy_router_v2": 0,
+  "_first_limit_gap_bt": 1,
+  "_streak_rebound_bt": 0,
+  "_params_compare": 0,
+  "_wave_signal_grade": 4,
+  "_t_replay_bt": 1,
+  "_scan_week": 0,
+  "_phase_core": 4,
+  "_phase_gate_bt": 0,
+  "_pick_accuracy_real": 0,
+  "_distribution_risk_bt": 0,
+  "_wf_2008_report": 0,
+  "_bt_2020": 7,
+  "_point6_by_market": 0,
+  "_dragon_head_bt": 0,
+  "_env_hint": 1,
+  "_filter_compare": 0,
+  "_midlong_res_bt": 0,
+  "_overseas_fetch": 2,
+  "_dag_node_params": 2,
+  "_arch_map": 0,
+  "_wave_boost": 2,
+  "_secure_files": 0,
+  "_etf_fund_stat": 0,
+  "_exchange": 1,
+  "_dividend_long_bt": 0,
+  "_regime_exit_bt": 0,
+  "_mf_focus_backtest": 0,
+  "_gate_isolation_intraday": 0,
+  "_intraday_segment_backtest": 0,
+  "_node_ablation_bt": 5,
+  "_mf_weight_backtest": 0,
+  "_resonance_bt": 0,
+  "_intraday_realtime_t": 1,
+  "_agent_score_calib": 0,
+  "_minute_archive": 1,
+  "_t_position": 5,
+  "_sl_tune": 0,
+  "_vp_pipeline": 2,
+  "_turning_point_bt": 0,
+  "_pick_grade": 3,
+  "_wave_allow_ab": 0,
+  "_yankuang_points": 0,
+  "_gap_t_study": 0,
+  "_sector_scan": 0,
+  "_push_bt_result": 0,
+  "_wave_sector_atr_fit": 25,
+  "_unwind_sim_bt": 0,
+  "_ab_fit_vs_default_select": 0,
+  "_wbo_pick_opt": 0,
+  "_atr_adaptive_tp": 0,
+  "_t_ledger": 0,
+  "_wave_regime_gate_bt": 3,
+  "_resonance_trend_filter_ab": 0,
+  "_session_factor": 1,
+  "_bull_bear_anchor": 0,
+  "_resonance_pnl_method": 0,
+  "_fit_driver": 0,
+  "_t_decision": 5,
+  "_probe_dip_rebound": 0,
+  "_pick_hit_rate": 2,
+  "_qmt_minute_sync": 0,
+  "_mid_anchor_abc": 0,
+  "_sector_launch": 2,
+  "_d5_system": 2,
+  "_huagong_check": 0,
+  "_wave_full_flow_bt": 1,
+  "_resonance_order_bt": 0,
+  "_daily_active_pool": 0,
+  "_kline_add_codes": 0,
+  "_capital_backtest": 0,
+  "_review_backtest": 0,
+  "_stock_fundflow": 0,
+  "_kline_repair_adj": 0,
+  "_overseas_factor": 0,
+  "_psy_pos_bt": 0,
+  "_trade_calendar": 6,
+  "_e2e_click_test": 0,
+  "_push_replay": 0,
+  "_lhb": 0,
+  "_pick_alpha_diag": 1,
+  "_bb_family": 2,
+  "_resonance_trade": 10,
+  "_select_t_combo_bt": 0,
+  "_walk_forward": 11,
+  "_wbo_t_bt": 1,
+  "_t_trade_usecase": 4,
+  "_wave_with_turn2": 0,
+  "_wave_system_bt": 25,
+  "_audit_leaders": 0,
+  "_order_pos_gate_bt": 0,
+  "_ambush_leader_fwd5_bt": 0,
+  "_control_backtest": 0,
+  "_qmt_sim_to_view": 1,
+  "_sort_policy_bt": 0,
+  "_fetch_leaders": 0,
+  "_review_nodes": 3,
+  "_tencent_q": 2,
+  "_recent_regime": 0,
+  "_highyield_cycle_bt": 0,
+  "_hot_universe": 0,
+  "_mid_node_ablation": 0,
+  "_premkt_brief": 0,
+  "_wave_fractal_bt": 7,
+  "_add_mlcc": 0,
+  "_smoke_exe_ui": 0,
+  "_prod_paths": 3,
+  "_backtest_mainforce": 0,
+  "secrets_util": 3,
+  "_dead_cat": 1,
+  "_diag_no_pick": 0,
+  "_wave_turn_compare": 0,
+  "_sync_remote_picks": 0,
+  "_huagong_2026": 0,
+  "_golden_pit_trigger": 0,
+  "_backtest_bottom_reversal": 0,
+  "_market_reversal_notify": 0,
+  "pipeline_visualizer": 3,
+  "_stock_archetype": 3,
+  "_holdings_sync": 1,
+  "_index_crash_streak_stats": 0,
+  "_cmd_tplan_trim": 0,
+  "_crash_playbook_check": 0,
+  "_loss_detail_export": 0,
+  "_quad_refresh": 0,
+  "_intraday_today": 0,
+  "_super_holder_backtest": 0,
+  "_paper_sim": 0,
+  "_resonance_executor": 9,
+  "_huabao_bb_bt": 0,
+  "_t_sim_bt": 0,
+  "_fund_holder_top10": 0,
+  "_remote_cmd": 1,
+  "_regime_exit_monitor": 3,
+  "_sel_top3_check": 0,
+  "_bt_all": 0,
+  "_candidate_resonance_filter": 2,
+  "_msg_responder": 0,
+  "_bt_d5": 1,
+  "_resonance_signals": 45,
+  "_midcore_detect": 0,
+  "_swing_indicators": 12,
+  "_chip_dist": 22,
+  "_xml_node_doc": 0,
+  "_yang_bao_yin": 0,
+  "_bt_failcases": 0,
+  "_portfolio_sim": 0,
+  "_lgb_rank": 0,
+  "_theme_scan": 0,
+  "_user_timing_combo_bt": 0,
+  "_market_support": 3,
+  "_refine_picks": 0,
+  "_rebound_chase_bt": 0,
+  "_holdings_daily_mail": 2,
+  "_mid_select_bt": 0,
+  "_nine_turn": 0,
+  "_bb_pick_boost": 2,
+  "_midcore_index": 0,
+  "_postmortem_agents": 0,
+  "_event_kb": 3,
+  "_nodes_exec_report": 0,
+  "_bypass_lab": 0,
+  "_xml_graph_audit": 0,
+  "_dip_confirm": 1,
+  "_wave_raise_verify": 0,
+  "_optimize_short": 0,
+  "_verify_workbench": 0,
+  "_main_force_profile": 0,
+  "_regime_exit_board_exp": 0,
+  "_long_full_bt": 1,
+  "_wave_e2e_bt": 0,
+  "_unwind": 5,
+  "_contract_scan": 1,
+  "_placement_gate": 0,
+  "_resonance_quality": 4,
+  "_swing_signal_bt": 0,
+  "_wave_diag_buy": 0,
+  "_phase4_detector": 3,
+  "_pullback_strategy": 0,
+  "_limit_streak_coverage": 0,
+  "_algo_ab_bt": 0,
+  "_exit_rules_bt": 0,
+  "_index_track": 0,
+  "_profit_backtest": 2,
+  "dip_rebound_stat": 0,
+  "_wave_sell_strict": 1,
+  "backtest_guangmo": 47,
+  "_engulf_bull": 2,
+  "_verify_9grid": 0,
+  "_qmt_data_source": 2,
+  "_update_cache_inc": 1,
+  "_dual_strategy_by_board": 0,
+  "_news_fetch": 0,
+  "_market_regime": 0,
+  "_first_limit_combo_bt": 0,
+  "_sector_forecast": 0,
+  "_calib_yankuang": 0,
+  "_enrich_holdings_dividend": 0,
+  "_phase_c_tune": 0,
+  "_t_plan_signal": 1,
+  "_final_method_stats": 0,
+  "_add_rotation_sectors": 0,
+  "_name_filter": 1,
+  "_agent_score_calib_nightly": 0,
+  "_position_risk": 2,
+  "_etf_holdings": 6,
+  "_dividend_hold": 0,
+  "_qmt_fills_apply": 1,
+  "_phase_attr": 1,
+  "_resonance_gate": 7,
+  "_short_gate_bt": 0,
+  "_market_snapshot": 0,
+  "_phase_trace": 3,
+  "_bt_2020_llm_hook": 1,
+  "_d5_isolation": 0,
+  "_volume_confirm": 2,
+  "cos_utils": 17,
+  "_add_gold_pharma": 0,
+  "_state3_attr": 1,
+  "_step2_signal_strength": 0,
+  "_oversold_alert": 0,
+  "_pick_codes": 2,
+  "_first_limit_gate": 2,
+  "_left_low_bt": 0,
+  "_review_tools": 12,
+  "_tt_gap": 1,
+  "_vp": 3,
+  "_kline_sanitize": 0,
+  "_main_force": 15,
+  "_export_dag_params": 0,
+  "_morph_chart": 0,
+  "_qmt_import": 0,
+  "_wbo_short_bt2008": 0,
+  "_microcap_today": 0,
+  "_qmt_store_sync": 1,
+  "_intraday_t_signal": 2,
+  "_rotation_engine": 3,
+  "_ambush_forward_bt2": 0,
+  "_find_flat_friday_bounce": 0,
+  "_wave_direction": 1,
+  "dag_backtest": 0,
+  "_holdings_mirror_apply": 1,
+  "_atr_stop_backtest": 0,
+  "_momentum_chase": 0,
+  "_t_resonance": 2,
+  "_wbo_short": 2,
+  "_automations_ctl": 0,
+  "_e2e_profile": 0,
+  "_inst_holdings": 1,
+  "_tech_signal_weight_fit": 1,
+  "_quant_positions": 0,
+  "_resonance_short_bt": 1,
+  "_pick_card": 0,
+  "_limit_stats": 4,
+  "_macro_env_score": 1,
+  "_board_peg_report": 9,
+  "_loss_filter_bt": 0,
+  "_compare_fit_export": 0,
+  "_midcore_history_report": 0,
+  "_yao_tag": 0,
+  "_wbo_managed_report": 0,
+  "_resonance_pipeline_bt": 0,
+  "_eod_reflect": 1,
+  "_pick_attribution": 0,
+  "_phase_registry": 0,
+  "_phase_loser_mine": 0,
+  "_daily_intel": 5,
+  "_dilution_feed": 1,
+  "_qmt_sim_positions": 0,
+  "_midlong_ceiling": 0,
+  "_stats_workbench": 0,
+  "_t_range": 23,
+  "_market_regime_boost": 1,
+  "_bear_sector_bt": 0,
+  "_broker_bank_lead": 0,
+  "_proc_lock": 1,
+  "_daemon_ctl": 1,
+  "_kline_dual_source": 1,
+  "_ai_position_sizer": 1,
+  "_tech_signal_bt": 0,
+  "svg_to_png": 1,
+  "_bench_gate": 4,
+  "_resonance_range": 3,
+  "_when_to_buy": 0,
+  "_ledger_bucket_calib": 0,
+  "_national_flow_detail": 0,
+  "_ruixinwei_obv": 0,
+  "mcp_stock_server": 0,
+  "_kline_expand_highdiv": 0,
+  "push_channel": 31,
+  "_diag_long": 0,
+  "_fourier_cycle": 0,
+  "_inbox_analyze": 1,
+  "_fund_plan_bt": 0,
+  "_amp_regime_stats": 0,
+  "_fix_cache_names": 1,
+  "_backtest_pipeline": 0,
+  "_trade_params": 0,
+  "_sector_flow_strength": 3,
+  "_fed_cycle_bt": 0,
+  "_sector_cycle_probe": 0,
+  "_long_value_table": 0,
+  "_wave_point6": 29,
+  "generate_cs_architecture": 0,
+  "_export_ml_model": 0,
+  "_push_text_cli": 2,
+  "_streak_board_bt": 0,
+  "_psych_factor_bt": 0,
+  "_resonance_timing_bt": 0,
+  "_hindsight_report": 0,
+  "_patch_sell_rules": 0,
+  "_bear_rebound_bt": 1,
+  "_sector_entry": 1,
+  "_node_impact_bt": 1,
+  "_tdx_import": 0,
+  "_dividend_cycle_bt": 0,
+  "_tech_lowpos_bt": 0,
+  "_long_chain_ab": 0,
+  "_workbench_actions": 1,
+  "_qmt_history_sync": 0,
+  "_index_chart": 0,
+  "_workbench": 0,
+  "_technicals": 5,
+  "generate_full_architecture": 0,
+  "_cost_ma": 0,
+  "_market_gate_prod": 7,
+  "_wave_trough_bt": 12,
+  "_auto_orders": 1,
+  "_backtest5d": 0,
+  "_backtest_dip_rebound": 1,
+  "_qmt_demo_flow": 0,
+  "_board_ab": 0,
+  "_consensus_bt": 0,
+  "_wave_group_profile": 4,
+  "_dividend_watch": 6,
+  "_wave_plan_bt": 0,
+  "_market_reversal_live": 0,
+  "_t_scale_grid": 0,
+  "_analysis_today": 0,
+  "_refit_experiment": 0,
+  "_bt_2015_rebound": 0,
+  "_phase4_indicators": 37,
+  "_intraday_tencent": 0,
+  "_mainforce_defense": 0
+ },
+ "outdeg": {
+  "_signal_lib": 0,
+  "_etf_walk_forward": 2,
+  "_market_env": 1,
+  "dag_selection": 5,
+  "_macro_gold_chain": 1,
+  "_stop_order": 4,
+  "_table_csv": 1,
+  "_highyield_intraday_t": 3,
+  "_index_market_chart": 1,
+  "_position_signal_bt": 5,
+  "cloud_upload_params": 1,
+  "_obv_plus_bt": 4,
+  "_gen_candidate_universe": 0,
+  "_history_dag_run": 2,
+  "_probe_last_week_funnel": 1,
+  "_build_board_index": 1,
+  "_account_labels": 0,
+  "_multiday_backtest": 2,
+  "_slope_position_bt": 1,
+  "_calendar_season": 2,
+  "_intraday_pull_backtest": 1,
+  "_pool_filters": 1,
+  "_point6_boost_test": 5,
+  "_qmt_dat_import": 0,
+  "_yao_features": 1,
+  "_regime_gate": 1,
+  "_first_limit_gate_bt": 3,
+  "_kline_universe": 1,
+  "_bb_family_bt": 2,
+  "_resonance_engine_bt": 1,
+  "_today_market": 2,
+  "_t_range_audit": 1,
+  "_low_win_recon": 1,
+  "_rt_quote": 1,
+  "_trend_proto": 2,
+  "_params_by_stake": 0,
+  "_agent_score_layer": 2,
+  "_trading_selftest": 1,
+  "_crash_dashboard": 2,
+  "_trade_workbench": 2,
+  "_apk_picks": 5,
+  "_adj_price": 0,
+  "_crash_recovery": 3,
+  "_trade_gateway": 1,
+  "_extend_cache": 2,
+  "_ambush_real_bt": 1,
+  "_ml_ensemble": 1,
+  "_unwind_bt": 2,
+  "_minute_history_fetch": 1,
+  "_factor_snap_log": 2,
+  "_rt_quote_check": 0,
+  "_etf_five_condition_bt": 1,
+  "_industry_leader_map": 0,
+  "_fail_mine_short": 1,
+  "_table_img": 0,
+  "_year_backtest": 2,
+  "push_bigfile": 0,
+  "_stabilize_dip_stat": 1,
+  "_longterm_universe": 0,
+  "_cybc_cache": 1,
+  "_vpaper": 0,
+  "_merge_fit_export": 0,
+  "_national_flow_fit": 2,
+  "_bugfix_ab_bt": 2,
+  "_quality_gate": 1,
+  "_phase_coef_bt": 5,
+  "_sector_gate": 4,
+  "_etf_share_flow": 1,
+  "_doc_backtest": 0,
+  "_sector_regime_study": 2,
+  "_abc_wave": 1,
+  "_dividend_trend_timing": 1,
+  "_t_trade_backtest": 2,
+  "_archetype_fetch": 0,
+  "_cybc_pool": 3,
+  "_resonance_pool": 0,
+  "_expand_kstore": 3,
+  "_agent_score_validate": 2,
+  "_vnpy_broker": 0,
+  "_intraday_segment_stats": 0,
+  "_qmt_live": 2,
+  "_deep_final_bt": 4,
+  "_watchlist_sync": 3,
+  "_channel_weave_bt": 1,
+  "_open_lock_leader": 0,
+  "_trade_guard": 0,
+  "_etf_national_report": 0,
+  "_merge_id1": 0,
+  "_kline_rootcause_report": 1,
+  "_ssa": 0,
+  "_first_limit_bins": 1,
+  "_first_limit_open_bt": 2,
+  "_limit_up_followup": 1,
+  "_style_cluster": 4,
+  "_control_chart": 2,
+  "_trend_combo_bt": 3,
+  "_strategy_router": 3,
+  "_qmt_snapshot": 0,
+  "publish_close_round": 3,
+  "_mid_anchor_bt": 3,
+  "_push_holdings": 4,
+  "_cycle_regime_bt": 1,
+  "_t_position_gate_bt": 4,
+  "_sync_board_index": 0,
+  "_archetype_signal": 4,
+  "_t_direction_gate": 1,
+  "_wave_plan_fast": 5,
+  "_leader_priority_bt": 1,
+  "_t_intraday_bt": 1,
+  "_node_score_weights": 0,
+  "_xml_sync_audit": 0,
+  "_first_limit_bt": 1,
+  "_position_signal": 2,
+  "_sector_filter_audit": 2,
+  "_small_pool_trim": 1,
+  "_period_bt_2008": 2,
+  "_ask_data": 1,
+  "_kline_rebuild": 0,
+  "_control_identify": 1,
+  "_distribution_risk": 1,
+  "_find_july_aretrace": 1,
+  "_national_flow": 2,
+  "_fund_klines": 0,
+  "_step1_kstrength": 0,
+  "_leader_obv_bt": 2,
+  "_sector_flow_stats": 0,
+  "_tune_filters": 3,
+  "_industry_map": 0,
+  "_pool_maintain": 3,
+  "_push_qq": 2,
+  "_nine_turn_market_bt": 1,
+  "_t_plan_text": 7,
+  "_position_diag": 4,
+  "_qmt_request": 0,
+  "_august_fit": 3,
+  "_push_drill": 2,
+  "_signal_bonus_bt": 3,
+  "_multi_algo_bt": 5,
+  "_qmt_status": 2,
+  "_t_position_gate": 1,
+  "_pick_quality_gate": 2,
+  "_wbo_t_opt": 2,
+  "_index_year_overlay": 1,
+  "_macro_futures": 0,
+  "_reversal_patterns": 1,
+  "_limit_up_resonance_bt": 2,
+  "_phase4_bt": 3,
+  "_user_vault": 0,
+  "_hold_age": 0,
+  "_august_report": 2,
+  "_indicators": 0,
+  "_sector_rotation_gate_bt": 4,
+  "_war_oil_rate_stats": 1,
+  "_fetch_etf_history": 1,
+  "_market_index_gate": 4,
+  "_netdiag": 1,
+  "_midcore_report": 0,
+  "_hot_sector_pool": 1,
+  "_etf_buy": 2,
+  "_highyield_t_bt2": 3,
+  "_feature_mining": 2,
+  "_response_fit": 3,
+  "_push_bundle": 5,
+  "_loss_diagnose": 3,
+  "_ml_predict": 1,
+  "_patrol_history_bt": 1,
+  "_push_clean": 1,
+  "_sector_flow_bt": 1,
+  "_t_manual_gate": 1,
+  "_wbo_exit_opt": 2,
+  "_inject_channel_weave": 0,
+  "_leaders_wbo_bt2": 3,
+  "_phase_factor_bt": 8,
+  "_maintain_caliber": 1,
+  "_self_review": 2,
+  "_wave_sector_fit": 4,
+  "_sector_fundflow": 1,
+  "_midcore_history_scan": 0,
+  "_qmt_pool_export": 2,
+  "_sector_heatmap": 3,
+  "_market_context": 1,
+  "_table_xlsx": 1,
+  "_sources": 1,
+  "_archetype_bt": 4,
+  "_resonance_ambush": 6,
+  "_phase_ablation": 0,
+  "_wave_atr_exit": 2,
+  "_apk_log_fetch": 2,
+  "_index_bottom_study": 1,
+  "_turning_d": 2,
+  "_wave_combo_bt": 4,
+  "_payoff_winrate_pareto": 2,
+  "_sector_momentum_backtest": 1,
+  "_wave_decay": 2,
+  "_phase_migration_map": 0,
+  "_dynamic_kline": 1,
+  "_etf_flow": 1,
+  "_case_study": 1,
+  "_mid_leader_bt": 3,
+  "_ambush_forward_bt": 2,
+  "_qmt_history_probe": 0,
+  "_selection_paradigm_bt": 8,
+  "_style_profile": 1,
+  "_t_fuse_bt": 2,
+  "_dividend_defense_bt": 1,
+  "_august_diag": 3,
+  "_core_pick_bt": 1,
+  "_ttrade_walk_forward": 1,
+  "_intraday": 1,
+  "_bridge_daemon": 1,
+  "_etf_publish": 1,
+  "_sector_extra_map": 0,
+  "_feature_gap": 3,
+  "_with23_backtest": 3,
+  "_regime_pick_rank": 1,
+  "_auto_sell": 6,
+  "_tail_ultra": 1,
+  "_minute_sanitize": 0,
+  "_inst_buy_backtest": 1,
+  "_phase_tp_sl_bt": 1,
+  "_watchdog": 1,
+  "_resonance_order": 2,
+  "_ambush_rank": 3,
+  "_qmt_preflight": 3,
+  "_cost_floor": 2,
+  "_usecase_scan": 2,
+  "_alpha158": 1,
+  "_wbo_ddgate_grid": 1,
+  "_gate_cut_analysis": 5,
+  "_review_bundle": 3,
+  "_fund_guard": 2,
+  "_stock_chart": 2,
+  "cloud_upload_db": 1,
+  "_highyield_t_bt": 3,
+  "_watchlist": 3,
+  "_idx_trend": 1,
+  "_kline_clean": 1,
+  "_defensive_nav_batch": 1,
+  "_step1_refs": 0,
+  "_wave_closed_loop_bt": 5,
+  "_midcore_profile": 0,
+  "_short_bt2008_report": 1,
+  "_sector_rotation_bt": 1,
+  "_multi_source": 3,
+  "_backtest_dip_v3": 1,
+  "_gen_env_pipelines": 0,
+  "_dip_right_side_bt": 1,
+  "_auction_leader": 2,
+  "_full_cycle_backtest": 4,
+  "_market_db": 1,
+  "_ssa_regime_bt": 1,
+  "_wave_fill_rate_bt": 3,
+  "_live_trade_switch": 0,
+  "_pick_journal": 3,
+  "_bootstrap": 1,
+  "_extend_history_2008": 2,
+  "_tune2": 2,
+  "_resonance_hold_vs_t": 2,
+  "_factor_gate_backtest": 1,
+  "_resonance_recent_retro": 1,
+  "_shrink_smallcap": 6,
+  "_leaders_wbo_bt": 3,
+  "_verify_regex": 0,
+  "_sector_season": 2,
+  "_stock_diag": 2,
+  "_announce_fetch": 1,
+  "_tech_signal": 1,
+  "_walk_forward_2020": 2,
+  "_amp_regime_wf_bt": 2,
+  "_backtest_dip_ab": 1,
+  "_long_cycle_pos_bt": 4,
+  "_step3_minsignal": 0,
+  "_t_research_bt": 2,
+  "_sentiment_factor": 1,
+  "_phase_gate_grid": 0,
+  "_wave_history_stats": 2,
+  "_holder_signals": 1,
+  "_session_profile": 0,
+  "_init_pool_sectors": 3,
+  "_kc_dump_sector": 1,
+  "_kechuang_gate_verify": 4,
+  "_sector_quote": 2,
+  "_wave_main_battle": 2,
+  "_wave_point6_bt": 4,
+  "_trend_pattern_signal_bt": 2,
+  "_macro_oil_gold_review": 4,
+  "_wbo_managed_bt": 6,
+  "_dip_rebound_pick": 2,
+  "trading_api": 0,
+  "_long_node_ablation": 0,
+  "_crash_circuit_bt": 2,
+  "_resonance_gate_run": 1,
+  "_nshape_break": 1,
+  "_wave_peak_trough_core": 4,
+  "_emotion_leader_bt": 2,
+  "_recent3_fit": 1,
+  "_national_flow_event": 0,
+  "_t_batch_bt": 2,
+  "_cycle_stats": 0,
+  "_crash_bottom_accuracy": 1,
+  "_dip_scan": 5,
+  "_gsp_diffusion": 2,
+  "auction": 2,
+  "_news_watch": 1,
+  "_swap_gate_bt": 0,
+  "_pre_launch_scanner": 3,
+  "_useful_cols": 6,
+  "_wave_entry_mode_bt": 3,
+  "_tech_signal_pos": 2,
+  "_obv_sector_bt": 3,
+  "_signal_ledger": 1,
+  "_crash_auto_exit": 1,
+  "_qmt_probe": 1,
+  "_limit_streak_bt": 1,
+  "_factor_ic": 2,
+  "_apply_fit_results": 0,
+  "_hk_sectors": 0,
+  "_add_kline_codes": 2,
+  "_phase_winrate_bt": 1,
+  "_weekly_refit": 1,
+  "inspect_market_db": 0,
+  "_yao_pattern_bt": 2,
+  "_kotlin_feats": 0,
+  "_fit_select_v2": 3,
+  "_market_regime_stats": 3,
+  "_verify_layers": 1,
+  "_div_fin_ratio": 1,
+  "_bt_regression_select": 8,
+  "_dag_vs_phase_stats": 0,
+  "_sector_rally_lifecycle": 2,
+  "_long_param_exp": 2,
+  "verify_market_db": 2,
+  "_phase_early_attr": 1,
+  "_dividend_stats": 0,
+  "_cycle_match": 1,
+  "_ab_fit_vs_default": 1,
+  "_etf_strategy_lab": 1,
+  "_factor_guard": 0,
+  "_national_team_cost": 0,
+  "_auction_leader_bt": 2,
+  "_highyield_t_bt3": 3,
+  "_wave_group_fit": 4,
+  "_fund_gate_backtest": 4,
+  "_diag_main_buy": 3,
+  "_state3_ab_bt": 3,
+  "_t_intraday_stats": 1,
+  "_data_root": 0,
+  "_winrate_gate": 2,
+  "_baostock_import": 1,
+  "_publish_candidates": 68,
+  "_streak_gate": 1,
+  "_long_value_gate": 1,
+  "_add_sector_cores": 4,
+  "cloud_download": 4,
+  "_big_yang_low_pos": 2,
+  "_dip_streak_bt": 1,
+  "_docsec": 0,
+  "_two_engine_diff": 0,
+  "_pullback_gate_bt": 4,
+  "_commodity_chain": 1,
+  "_divergence": 1,
+  "_dividend_drift": 1,
+  "_div_market": 0,
+  "_launch_signal": 8,
+  "_limit_streak_hint": 2,
+  "_upload_params_cos": 1,
+  "_audit_usecase_refs": 0,
+  "_leader_diffusion_bt": 1,
+  "_july2026_abc_bt": 4,
+  "_pick_history": 2,
+  "_signal_list_bt": 2,
+  "_huabao_bb": 1,
+  "_tv_dialectic": 1,
+  "_debug_verify": 1,
+  "_loss_vs_quality_bt": 2,
+  "_offhour_watch": 2,
+  "_august_selection": 3,
+  "_ml_3y": 2,
+  "_pattern_winrate": 2,
+  "_probe_indices": 0,
+  "_agent_score_backtest": 3,
+  "_board_pos_gate": 0,
+  "_phase_factors": 3,
+  "dip_crossstar_stat": 1,
+  "verify_cos_sign": 2,
+  "_macro_sentinel": 1,
+  "_hot_stock_pool": 0,
+  "_qmt_sim_audit": 0,
+  "_ma_stack_bt": 1,
+  "_loss_resonance_analysis": 4,
+  "_regime_coef_bt": 4,
+  "_pick_archive": 3,
+  "generate_diagrams": 1,
+  "_trend_gate": 0,
+  "_verify_parity": 2,
+  "_phase_chain_bt": 1,
+  "_wave_grid_opt": 3,
+  "_push_bt_d5": 5,
+  "_resonance_dedupe_ab": 4,
+  "_wave_with_turn": 4,
+  "_swing_bottom": 2,
+  "_refer_docs_watch": 0,
+  "_dd_analysis": 1,
+  "_stock_brief": 5,
+  "_codeguard": 0,
+  "_t_overlay_bt": 2,
+  "_oversold_relax": 2,
+  "_resonance_config": 1,
+  "_holdings_flow_daemon": 16,
+  "_patrol_recent": 2,
+  "_lowvol_obv_study": 1,
+  "_sector_flow_reverse": 2,
+  "_market_scan": 10,
+  "_reversal_signal_bt": 2,
+  "_wave_filter_multidim": 5,
+  "_holdings_mgmt": 9,
+  "_crash_circuit": 1,
+  "_mid_six_screen_bt": 5,
+  "_data_mode": 0,
+  "_wave_trough_entry_bt": 4,
+  "_param_stats": 1,
+  "_idea_scan": 2,
+  "_keep_nodes_bt": 6,
+  "_score_layer_bt": 2,
+  "_six_month_review": 3,
+  "_amp_regime_env_bt": 2,
+  "_wave_alert_export": 3,
+  "_t_avg_pred": 1,
+  "_failure_mine": 0,
+  "_engine_compare": 5,
+  "_svg_info": 0,
+  "_rebound_since2008": 1,
+  "_dynamic_sell": 0,
+  "_hot_focus": 1,
+  "_exe_monkey": 0,
+  "_profit_analyze": 3,
+  "_qingshan_case": 5,
+  "_export_params": 3,
+  "_board_pos_coef_bt": 2,
+  "_august_rotation_fit": 2,
+  "_qmt_inner_config": 2,
+  "_pick_eval": 0,
+  "_tail_ultra_backtest": 1,
+  "_add_leaders": 4,
+  "_mf_dump_backtest": 2,
+  "_wave_priority_bt": 3,
+  "_swing_signal": 1,
+  "_kline_store": 1,
+  "_drawdown_fit": 0,
+  "_node_full_bt": 3,
+  "_sector_crash_rotation": 1,
+  "_usecase_bt_accuracy": 2,
+  "_crash_guard": 1,
+  "_encrypt_secrets": 1,
+  "_dragon_head": 3,
+  "test_em_api": 0,
+  "_strategy_router_v2": 7,
+  "_first_limit_gap_bt": 1,
+  "_streak_rebound_bt": 0,
+  "_params_compare": 1,
+  "_wave_signal_grade": 2,
+  "_t_replay_bt": 3,
+  "_scan_week": 2,
+  "_phase_core": 7,
+  "_phase_gate_bt": 6,
+  "_pick_accuracy_real": 1,
+  "_distribution_risk_bt": 1,
+  "_wf_2008_report": 2,
+  "_bt_2020": 13,
+  "_point6_by_market": 5,
+  "_dragon_head_bt": 1,
+  "_env_hint": 1,
+  "_filter_compare": 3,
+  "_midlong_res_bt": 6,
+  "_overseas_fetch": 2,
+  "_dag_node_params": 0,
+  "_arch_map": 0,
+  "_wave_boost": 1,
+  "_secure_files": 2,
+  "_etf_fund_stat": 2,
+  "_exchange": 0,
+  "_dividend_long_bt": 4,
+  "_regime_exit_bt": 3,
+  "_mf_focus_backtest": 2,
+  "_gate_isolation_intraday": 1,
+  "_intraday_segment_backtest": 1,
+  "_node_ablation_bt": 1,
+  "_mf_weight_backtest": 2,
+  "_resonance_bt": 1,
+  "_intraday_realtime_t": 3,
+  "_agent_score_calib": 1,
+  "_minute_archive": 0,
+  "_t_position": 3,
+  "_sl_tune": 1,
+  "_vp_pipeline": 4,
+  "_turning_point_bt": 5,
+  "_pick_grade": 0,
+  "_wave_allow_ab": 4,
+  "_yankuang_points": 3,
+  "_gap_t_study": 1,
+  "_sector_scan": 1,
+  "_push_bt_result": 2,
+  "_wave_sector_atr_fit": 4,
+  "_unwind_sim_bt": 2,
+  "_ab_fit_vs_default_select": 4,
+  "_wbo_pick_opt": 2,
+  "_atr_adaptive_tp": 3,
+  "_t_ledger": 2,
+  "_wave_regime_gate_bt": 4,
+  "_resonance_trend_filter_ab": 4,
+  "_session_factor": 1,
+  "_bull_bear_anchor": 1,
+  "_resonance_pnl_method": 4,
+  "_fit_driver": 0,
+  "_t_decision": 4,
+  "_probe_dip_rebound": 1,
+  "_pick_hit_rate": 4,
+  "_qmt_minute_sync": 1,
+  "_mid_anchor_abc": 1,
+  "_sector_launch": 0,
+  "_d5_system": 0,
+  "_huagong_check": 5,
+  "_wave_full_flow_bt": 5,
+  "_resonance_order_bt": 4,
+  "_daily_active_pool": 3,
+  "_kline_add_codes": 2,
+  "_capital_backtest": 5,
+  "_review_backtest": 5,
+  "_stock_fundflow": 3,
+  "_kline_repair_adj": 1,
+  "_overseas_factor": 2,
+  "_psy_pos_bt": 2,
+  "_trade_calendar": 0,
+  "_e2e_click_test": 0,
+  "_push_replay": 4,
+  "_lhb": 0,
+  "_pick_alpha_diag": 1,
+  "_bb_family": 1,
+  "_resonance_trade": 1,
+  "_select_t_combo_bt": 5,
+  "_walk_forward": 4,
+  "_wbo_t_bt": 1,
+  "_t_trade_usecase": 16,
+  "_wave_with_turn2": 4,
+  "_wave_system_bt": 3,
+  "_audit_leaders": 1,
+  "_order_pos_gate_bt": 2,
+  "_ambush_leader_fwd5_bt": 3,
+  "_control_backtest": 2,
+  "_qmt_sim_to_view": 1,
+  "_sort_policy_bt": 4,
+  "_fetch_leaders": 2,
+  "_review_nodes": 0,
+  "_tencent_q": 1,
+  "_recent_regime": 1,
+  "_highyield_cycle_bt": 3,
+  "_hot_universe": 0,
+  "_mid_node_ablation": 0,
+  "_premkt_brief": 2,
+  "_wave_fractal_bt": 3,
+  "_add_mlcc": 4,
+  "_smoke_exe_ui": 1,
+  "_prod_paths": 1,
+  "_backtest_mainforce": 4,
+  "secrets_util": 0,
+  "_dead_cat": 1,
+  "_diag_no_pick": 3,
+  "_wave_turn_compare": 4,
+  "_sync_remote_picks": 1,
+  "_huagong_2026": 4,
+  "_golden_pit_trigger": 1,
+  "_backtest_bottom_reversal": 3,
+  "_market_reversal_notify": 2,
+  "pipeline_visualizer": 0,
+  "_stock_archetype": 2,
+  "_holdings_sync": 3,
+  "_index_crash_streak_stats": 1,
+  "_cmd_tplan_trim": 1,
+  "_crash_playbook_check": 0,
+  "_loss_detail_export": 5,
+  "_quad_refresh": 2,
+  "_intraday_today": 0,
+  "_super_holder_backtest": 0,
+  "_paper_sim": 1,
+  "_resonance_executor": 27,
+  "_huabao_bb_bt": 2,
+  "_t_sim_bt": 2,
+  "_fund_holder_top10": 1,
+  "_remote_cmd": 2,
+  "_regime_exit_monitor": 6,
+  "_sel_top3_check": 1,
+  "_bt_all": 0,
+  "_candidate_resonance_filter": 3,
+  "_msg_responder": 3,
+  "_bt_d5": 6,
+  "_resonance_signals": 1,
+  "_midcore_detect": 0,
+  "_swing_indicators": 0,
+  "_chip_dist": 1,
+  "_xml_node_doc": 0,
+  "_yang_bao_yin": 1,
+  "_bt_failcases": 2,
+  "_portfolio_sim": 0,
+  "_lgb_rank": 3,
+  "_theme_scan": 1,
+  "_user_timing_combo_bt": 2,
+  "_market_support": 1,
+  "_refine_picks": 0,
+  "_rebound_chase_bt": 1,
+  "_holdings_daily_mail": 3,
+  "_mid_select_bt": 3,
+  "_nine_turn": 1,
+  "_bb_pick_boost": 2,
+  "_midcore_index": 0,
+  "_postmortem_agents": 2,
+  "_event_kb": 1,
+  "_nodes_exec_report": 1,
+  "_bypass_lab": 1,
+  "_xml_graph_audit": 0,
+  "_dip_confirm": 3,
+  "_wave_raise_verify": 4,
+  "_optimize_short": 3,
+  "_verify_workbench": 1,
+  "_main_force_profile": 3,
+  "_regime_exit_board_exp": 5,
+  "_long_full_bt": 2,
+  "_wave_e2e_bt": 3,
+  "_unwind": 3,
+  "_contract_scan": 1,
+  "_placement_gate": 1,
+  "_resonance_quality": 1,
+  "_swing_signal_bt": 3,
+  "_wave_diag_buy": 4,
+  "_phase4_detector": 2,
+  "_pullback_strategy": 2,
+  "_limit_streak_coverage": 3,
+  "_algo_ab_bt": 4,
+  "_exit_rules_bt": 4,
+  "_index_track": 1,
+  "_profit_backtest": 3,
+  "dip_rebound_stat": 1,
+  "_wave_sell_strict": 2,
+  "backtest_guangmo": 3,
+  "_engulf_bull": 1,
+  "_verify_9grid": 1,
+  "_qmt_data_source": 0,
+  "_update_cache_inc": 5,
+  "_dual_strategy_by_board": 5,
+  "_news_fetch": 2,
+  "_market_regime": 1,
+  "_first_limit_combo_bt": 1,
+  "_sector_forecast": 1,
+  "_calib_yankuang": 2,
+  "_enrich_holdings_dividend": 0,
+  "_phase_c_tune": 1,
+  "_t_plan_signal": 1,
+  "_final_method_stats": 5,
+  "_add_rotation_sectors": 4,
+  "_name_filter": 0,
+  "_agent_score_calib_nightly": 1,
+  "_position_risk": 2,
+  "_etf_holdings": 8,
+  "_dividend_hold": 4,
+  "_qmt_fills_apply": 2,
+  "_phase_attr": 2,
+  "_resonance_gate": 2,
+  "_short_gate_bt": 2,
+  "_market_snapshot": 1,
+  "_phase_trace": 3,
+  "_bt_2020_llm_hook": 0,
+  "_d5_isolation": 1,
+  "_volume_confirm": 1,
+  "cos_utils": 1,
+  "_add_gold_pharma": 2,
+  "_state3_attr": 2,
+  "_step2_signal_strength": 0,
+  "_oversold_alert": 1,
+  "_pick_codes": 0,
+  "_first_limit_gate": 4,
+  "_left_low_bt": 1,
+  "_review_tools": 14,
+  "_tt_gap": 5,
+  "_vp": 0,
+  "_kline_sanitize": 1,
+  "_main_force": 2,
+  "_export_dag_params": 1,
+  "_morph_chart": 1,
+  "_qmt_import": 1,
+  "_wbo_short_bt2008": 3,
+  "_microcap_today": 1,
+  "_qmt_store_sync": 0,
+  "_intraday_t_signal": 0,
+  "_rotation_engine": 2,
+  "_ambush_forward_bt2": 2,
+  "_find_flat_friday_bounce": 1,
+  "_wave_direction": 0,
+  "dag_backtest": 3,
+  "_holdings_mirror_apply": 2,
+  "_atr_stop_backtest": 1,
+  "_momentum_chase": 1,
+  "_t_resonance": 2,
+  "_wbo_short": 8,
+  "_automations_ctl": 0,
+  "_e2e_profile": 0,
+  "_inst_holdings": 0,
+  "_tech_signal_weight_fit": 2,
+  "_quant_positions": 2,
+  "_resonance_short_bt": 4,
+  "_pick_card": 6,
+  "_limit_stats": 1,
+  "_macro_env_score": 1,
+  "_board_peg_report": 4,
+  "_loss_filter_bt": 4,
+  "_compare_fit_export": 0,
+  "_midcore_history_report": 0,
+  "_yao_tag": 1,
+  "_wbo_managed_report": 1,
+  "_resonance_pipeline_bt": 3,
+  "_eod_reflect": 3,
+  "_pick_attribution": 0,
+  "_phase_registry": 0,
+  "_phase_loser_mine": 4,
+  "_daily_intel": 22,
+  "_dilution_feed": 0,
+  "_qmt_sim_positions": 2,
+  "_midlong_ceiling": 0,
+  "_stats_workbench": 6,
+  "_t_range": 8,
+  "_market_regime_boost": 2,
+  "_bear_sector_bt": 3,
+  "_broker_bank_lead": 1,
+  "_proc_lock": 0,
+  "_daemon_ctl": 2,
+  "_kline_dual_source": 2,
+  "_ai_position_sizer": 3,
+  "_tech_signal_bt": 2,
+  "svg_to_png": 0,
+  "_bench_gate": 2,
+  "_resonance_range": 1,
+  "_when_to_buy": 4,
+  "_ledger_bucket_calib": 2,
+  "_national_flow_detail": 3,
+  "_ruixinwei_obv": 3,
+  "mcp_stock_server": 1,
+  "_kline_expand_highdiv": 2,
+  "push_channel": 1,
+  "_diag_long": 2,
+  "_fourier_cycle": 1,
+  "_inbox_analyze": 1,
+  "_fund_plan_bt": 2,
+  "_amp_regime_stats": 0,
+  "_fix_cache_names": 1,
+  "_backtest_pipeline": 3,
+  "_trade_params": 6,
+  "_sector_flow_strength": 2,
+  "_fed_cycle_bt": 1,
+  "_sector_cycle_probe": 1,
+  "_long_value_table": 3,
+  "_wave_point6": 2,
+  "generate_cs_architecture": 2,
+  "_export_ml_model": 1,
+  "_push_text_cli": 1,
+  "_streak_board_bt": 3,
+  "_psych_factor_bt": 2,
+  "_resonance_timing_bt": 2,
+  "_hindsight_report": 3,
+  "_patch_sell_rules": 0,
+  "_bear_rebound_bt": 1,
+  "_sector_entry": 2,
+  "_node_impact_bt": 2,
+  "_tdx_import": 0,
+  "_dividend_cycle_bt": 1,
+  "_tech_lowpos_bt": 3,
+  "_long_chain_ab": 1,
+  "_workbench_actions": 3,
+  "_qmt_history_sync": 0,
+  "_index_chart": 2,
+  "_workbench": 3,
+  "_technicals": 2,
+  "generate_full_architecture": 1,
+  "_cost_ma": 2,
+  "_market_gate_prod": 2,
+  "_wave_trough_bt": 2,
+  "_auto_orders": 2,
+  "_backtest5d": 3,
+  "_backtest_dip_rebound": 0,
+  "_qmt_demo_flow": 3,
+  "_board_ab": 1,
+  "_consensus_bt": 1,
+  "_wave_group_profile": 2,
+  "_dividend_watch": 5,
+  "_wave_plan_bt": 5,
+  "_market_reversal_live": 1,
+  "_t_scale_grid": 4,
+  "_analysis_today": 1,
+  "_refit_experiment": 3,
+  "_bt_2015_rebound": 1,
+  "_phase4_indicators": 0,
+  "_intraday_tencent": 0,
+  "_mainforce_defense": 0
+ },
+ "leaves": [
+  "_ab_fit_vs_default",
+  "_ab_fit_vs_default_select",
+  "_add_gold_pharma",
+  "_add_kline_codes",
+  "_add_mlcc",
+  "_add_rotation_sectors",
+  "_add_sector_cores",
+  "_agent_score_backtest",
+  "_agent_score_calib",
+  "_agent_score_calib_nightly",
+  "_agent_score_validate",
+  "_algo_ab_bt",
+  "_ambush_forward_bt",
+  "_ambush_forward_bt2",
+  "_ambush_leader_fwd5_bt",
+  "_ambush_real_bt",
+  "_amp_regime_env_bt",
+  "_amp_regime_stats",
+  "_amp_regime_wf_bt",
+  "_analysis_today",
+  "_announce_fetch",
+  "_apk_log_fetch",
+  "_apply_fit_results",
+  "_arch_map",
+  "_archetype_bt",
+  "_archetype_fetch",
+  "_atr_adaptive_tp",
+  "_atr_stop_backtest",
+  "_auction_leader_bt",
+  "_audit_leaders",
+  "_audit_usecase_refs",
+  "_august_diag",
+  "_august_fit",
+  "_august_report",
+  "_august_rotation_fit",
+  "_august_selection",
+  "_auto_sell",
+  "_automations_ctl",
+  "_backtest5d",
+  "_backtest_bottom_reversal",
+  "_backtest_dip_ab",
+  "_backtest_dip_v3",
+  "_backtest_mainforce",
+  "_backtest_pipeline",
+  "_baostock_import",
+  "_bb_family_bt",
+  "_bear_sector_bt",
+  "_big_yang_low_pos",
+  "_board_ab",
+  "_board_pos_coef_bt",
+  "_bootstrap",
+  "_bridge_daemon",
+  "_broker_bank_lead",
+  "_bt_2015_rebound",
+  "_bt_all",
+  "_bt_failcases",
+  "_bt_regression_select",
+  "_bugfix_ab_bt",
+  "_build_board_index",
+  "_bull_bear_anchor",
+  "_bypass_lab",
+  "_calib_yankuang",
+  "_capital_backtest",
+  "_case_study",
+  "_channel_weave_bt",
+  "_cmd_tplan_trim",
+  "_compare_fit_export",
+  "_consensus_bt",
+  "_control_backtest",
+  "_control_chart",
+  "_core_pick_bt",
+  "_cost_ma",
+  "_crash_bottom_accuracy",
+  "_crash_circuit_bt",
+  "_crash_guard",
+  "_crash_playbook_check",
+  "_crash_recovery",
+  "_cycle_match",
+  "_cycle_regime_bt",
+  "_d5_isolation",
+  "_dag_vs_phase_stats",
+  "_daily_active_pool",
+  "_dd_analysis",
+  "_debug_verify",
+  "_deep_final_bt",
+  "_defensive_nav_batch",
+  "_diag_long",
+  "_diag_main_buy",
+  "_diag_no_pick",
+  "_dip_rebound_pick",
+  "_dip_right_side_bt",
+  "_dip_scan",
+  "_dip_streak_bt",
+  "_distribution_risk",
+  "_distribution_risk_bt",
+  "_div_fin_ratio",
+  "_div_market",
+  "_dividend_cycle_bt",
+  "_dividend_defense_bt",
+  "_dividend_hold",
+  "_dividend_long_bt",
+  "_dividend_stats",
+  "_dividend_trend_timing",
+  "_doc_backtest",
+  "_dragon_head_bt",
+  "_drawdown_fit",
+  "_dual_strategy_by_board",
+  "_dynamic_kline",
+  "_e2e_click_test",
+  "_e2e_profile",
+  "_emotion_leader_bt",
+  "_encrypt_secrets",
+  "_engine_compare",
+  "_enrich_holdings_dividend",
+  "_etf_five_condition_bt",
+  "_etf_flow",
+  "_etf_fund_stat",
+  "_etf_national_report",
+  "_etf_publish",
+  "_etf_strategy_lab",
+  "_exe_monkey",
+  "_exit_rules_bt",
+  "_export_dag_params",
+  "_export_ml_model",
+  "_export_params",
+  "_extend_history_2008",
+  "_factor_gate_backtest",
+  "_factor_guard",
+  "_fail_mine_short",
+  "_failure_mine",
+  "_fed_cycle_bt",
+  "_fetch_etf_history",
+  "_fetch_leaders",
+  "_filter_compare",
+  "_final_method_stats",
+  "_find_flat_friday_bounce",
+  "_find_july_aretrace",
+  "_first_limit_bins",
+  "_first_limit_combo_bt",
+  "_first_limit_gate_bt",
+  "_first_limit_open_bt",
+  "_fit_driver",
+  "_fit_select_v2",
+  "_fourier_cycle",
+  "_fund_gate_backtest",
+  "_fund_holder_top10",
+  "_fund_plan_bt",
+  "_gap_t_study",
+  "_gate_cut_analysis",
+  "_gate_isolation_intraday",
+  "_gen_candidate_universe",
+  "_gen_env_pipelines",
+  "_golden_pit_trigger",
+  "_highyield_cycle_bt",
+  "_highyield_intraday_t",
+  "_highyield_t_bt",
+  "_highyield_t_bt2",
+  "_highyield_t_bt3",
+  "_hindsight_report",
+  "_history_dag_run",
+  "_hot_focus",
+  "_hot_universe",
+  "_huabao_bb_bt",
+  "_huagong_2026",
+  "_huagong_check",
+  "_idx_trend",
+  "_index_bottom_study",
+  "_index_chart",
+  "_index_crash_streak_stats",
+  "_index_track",
+  "_index_year_overlay",
+  "_industry_leader_map",
+  "_init_pool_sectors",
+  "_inject_channel_weave",
+  "_inst_buy_backtest",
+  "_intraday_pull_backtest",
+  "_intraday_segment_backtest",
+  "_intraday_tencent",
+  "_intraday_today",
+  "_july2026_abc_bt",
+  "_kc_dump_sector",
+  "_keep_nodes_bt",
+  "_kline_add_codes",
+  "_kline_expand_highdiv",
+  "_kline_repair_adj",
+  "_kline_rootcause_report",
+  "_kline_sanitize",
+  "_kline_universe",
+  "_launch_signal",
+  "_leader_diffusion_bt",
+  "_leader_obv_bt",
+  "_leader_priority_bt",
+  "_leaders_wbo_bt",
+  "_leaders_wbo_bt2",
+  "_ledger_bucket_calib",
+  "_left_low_bt",
+  "_lgb_rank",
+  "_lhb",
+  "_limit_streak_coverage",
+  "_limit_up_followup",
+  "_limit_up_resonance_bt",
+  "_long_chain_ab",
+  "_long_cycle_pos_bt",
+  "_long_node_ablation",
+  "_long_param_exp",
+  "_long_value_table",
+  "_longterm_universe",
+  "_loss_detail_export",
+  "_loss_diagnose",
+  "_loss_filter_bt",
+  "_loss_resonance_analysis",
+  "_loss_vs_quality_bt",
+  "_low_win_recon",
+  "_lowvol_obv_study",
+  "_ma_stack_bt",
+  "_macro_gold_chain",
+  "_macro_oil_gold_review",
+  "_main_force_profile",
+  "_mainforce_defense",
+  "_market_regime",
+  "_market_reversal_live",
+  "_market_reversal_notify",
+  "_market_snapshot",
+  "_merge_fit_export",
+  "_merge_id1",
+  "_mf_dump_backtest",
+  "_mf_focus_backtest",
+  "_mf_weight_backtest",
+  "_microcap_today",
+  "_mid_anchor_abc",
+  "_mid_anchor_bt",
+  "_mid_leader_bt",
+  "_mid_node_ablation",
+  "_mid_select_bt",
+  "_mid_six_screen_bt",
+  "_midcore_detect",
+  "_midcore_history_report",
+  "_midcore_history_scan",
+  "_midcore_index",
+  "_midcore_profile",
+  "_midcore_report",
+  "_midlong_ceiling",
+  "_midlong_res_bt",
+  "_minute_history_fetch",
+  "_ml_3y",
+  "_ml_ensemble",
+  "_momentum_chase",
+  "_morph_chart",
+  "_msg_responder",
+  "_multiday_backtest",
+  "_national_flow_detail",
+  "_national_flow_event",
+  "_national_team_cost",
+  "_netdiag",
+  "_news_fetch",
+  "_nine_turn",
+  "_nine_turn_market_bt",
+  "_node_full_bt",
+  "_node_score_weights",
+  "_nodes_exec_report",
+  "_nshape_break",
+  "_obv_sector_bt",
+  "_open_lock_leader",
+  "_optimize_short",
+  "_order_pos_gate_bt",
+  "_overseas_factor",
+  "_oversold_alert",
+  "_paper_sim",
+  "_param_stats",
+  "_params_by_stake",
+  "_params_compare",
+  "_patch_sell_rules",
+  "_patrol_history_bt",
+  "_patrol_recent",
+  "_pattern_winrate",
+  "_payoff_winrate_pareto",
+  "_period_bt_2008",
+  "_phase4_bt",
+  "_phase_ablation",
+  "_phase_c_tune",
+  "_phase_early_attr",
+  "_phase_factor_bt",
+  "_phase_gate_bt",
+  "_phase_gate_grid",
+  "_phase_loser_mine",
+  "_phase_migration_map",
+  "_phase_registry",
+  "_phase_tp_sl_bt",
+  "_phase_winrate_bt",
+  "_pick_accuracy_real",
+  "_pick_archive",
+  "_pick_attribution",
+  "_pick_card",
+  "_pick_journal",
+  "_pick_quality_gate",
+  "_placement_gate",
+  "_point6_boost_test",
+  "_point6_by_market",
+  "_pool_maintain",
+  "_portfolio_sim",
+  "_position_signal_bt",
+  "_postmortem_agents",
+  "_pre_launch_scanner",
+  "_premkt_brief",
+  "_probe_dip_rebound",
+  "_probe_indices",
+  "_probe_last_week_funnel",
+  "_profit_analyze",
+  "_psy_pos_bt",
+  "_psych_factor_bt",
+  "_pullback_gate_bt",
+  "_pullback_strategy",
+  "_push_bt_result",
+  "_push_clean",
+  "_push_drill",
+  "_push_holdings",
+  "_push_qq",
+  "_push_replay",
+  "_qingshan_case",
+  "_qmt_dat_import",
+  "_qmt_demo_flow",
+  "_qmt_history_probe",
+  "_qmt_history_sync",
+  "_qmt_import",
+  "_qmt_minute_sync",
+  "_qmt_preflight",
+  "_qmt_probe",
+  "_qmt_request",
+  "_qmt_sim_positions",
+  "_quad_refresh",
+  "_quality_gate",
+  "_quant_positions",
+  "_rebound_chase_bt",
+  "_rebound_since2008",
+  "_recent3_fit",
+  "_recent_regime",
+  "_refer_docs_watch",
+  "_refine_picks",
+  "_refit_experiment",
+  "_regime_coef_bt",
+  "_regime_exit_board_exp",
+  "_regime_exit_bt",
+  "_regime_pick_rank",
+  "_resonance_bt",
+  "_resonance_dedupe_ab",
+  "_resonance_gate_run",
+  "_resonance_hold_vs_t",
+  "_resonance_order_bt",
+  "_resonance_pipeline_bt",
+  "_resonance_pnl_method",
+  "_resonance_recent_retro",
+  "_resonance_timing_bt",
+  "_resonance_trend_filter_ab",
+  "_response_fit",
+  "_reversal_signal_bt",
+  "_review_backtest",
+  "_rt_quote_check",
+  "_ruixinwei_obv",
+  "_scan_week",
+  "_score_layer_bt",
+  "_sector_crash_rotation",
+  "_sector_cycle_probe",
+  "_sector_filter_audit",
+  "_sector_flow_reverse",
+  "_sector_flow_stats",
+  "_sector_forecast",
+  "_sector_momentum_backtest",
+  "_sector_rally_lifecycle",
+  "_sector_regime_study",
+  "_sector_scan",
+  "_sector_season",
+  "_secure_files",
+  "_sel_top3_check",
+  "_select_t_combo_bt",
+  "_selection_paradigm_bt",
+  "_sentiment_factor",
+  "_short_bt2008_report",
+  "_short_gate_bt",
+  "_signal_bonus_bt",
+  "_signal_list_bt",
+  "_six_month_review",
+  "_sl_tune",
+  "_slope_position_bt",
+  "_small_pool_trim",
+  "_smoke_exe_ui",
+  "_sort_policy_bt",
+  "_ssa_regime_bt",
+  "_stabilize_dip_stat",
+  "_state3_ab_bt",
+  "_stats_workbench",
+  "_step1_kstrength",
+  "_step1_refs",
+  "_step2_signal_strength",
+  "_step3_minsignal",
+  "_stock_brief",
+  "_stock_diag",
+  "_stock_fundflow",
+  "_stop_order",
+  "_strategy_router_v2",
+  "_streak_board_bt",
+  "_streak_gate",
+  "_streak_rebound_bt",
+  "_style_cluster",
+  "_super_holder_backtest",
+  "_svg_info",
+  "_swap_gate_bt",
+  "_swing_bottom",
+  "_swing_signal_bt",
+  "_sync_board_index",
+  "_sync_remote_picks",
+  "_t_batch_bt",
+  "_t_fuse_bt",
+  "_t_intraday_bt",
+  "_t_intraday_stats",
+  "_t_ledger",
+  "_t_overlay_bt",
+  "_t_position_gate_bt",
+  "_t_range_audit",
+  "_t_research_bt",
+  "_t_scale_grid",
+  "_t_sim_bt",
+  "_tail_ultra",
+  "_tail_ultra_backtest",
+  "_tdx_import",
+  "_tech_lowpos_bt",
+  "_tech_signal_bt",
+  "_tech_signal_pos",
+  "_theme_scan",
+  "_today_market",
+  "_trade_params",
+  "_trade_workbench",
+  "_trading_selftest",
+  "_trend_combo_bt",
+  "_trend_pattern_signal_bt",
+  "_ttrade_walk_forward",
+  "_tune2",
+  "_tune_filters",
+  "_turning_point_bt",
+  "_tv_dialectic",
+  "_two_engine_diff",
+  "_unwind_bt",
+  "_unwind_sim_bt",
+  "_upload_params_cos",
+  "_usecase_scan",
+  "_user_timing_combo_bt",
+  "_verify_9grid",
+  "_verify_layers",
+  "_verify_parity",
+  "_verify_regex",
+  "_verify_workbench",
+  "_vnpy_broker",
+  "_vpaper",
+  "_walk_forward_2020",
+  "_war_oil_rate_stats",
+  "_watchdog",
+  "_wave_allow_ab",
+  "_wave_closed_loop_bt",
+  "_wave_combo_bt",
+  "_wave_diag_buy",
+  "_wave_e2e_bt",
+  "_wave_entry_mode_bt",
+  "_wave_fill_rate_bt",
+  "_wave_filter_multidim",
+  "_wave_grid_opt",
+  "_wave_history_stats",
+  "_wave_peak_trough_core",
+  "_wave_plan_bt",
+  "_wave_plan_fast",
+  "_wave_point6_bt",
+  "_wave_priority_bt",
+  "_wave_raise_verify",
+  "_wave_sector_fit",
+  "_wave_trough_entry_bt",
+  "_wave_turn_compare",
+  "_wave_with_turn",
+  "_wave_with_turn2",
+  "_wbo_ddgate_grid",
+  "_wbo_exit_opt",
+  "_wbo_managed_report",
+  "_wbo_pick_opt",
+  "_wbo_short_bt2008",
+  "_wbo_t_opt",
+  "_weekly_refit",
+  "_wf_2008_report",
+  "_when_to_buy",
+  "_winrate_gate",
+  "_workbench",
+  "_xml_graph_audit",
+  "_xml_node_doc",
+  "_xml_sync_audit",
+  "_yang_bao_yin",
+  "_yankuang_points",
+  "_yao_features",
+  "_yao_pattern_bt",
+  "_yao_tag",
+  "_year_backtest",
+  "cloud_upload_db",
+  "cloud_upload_params",
+  "dag_backtest",
+  "dip_crossstar_stat",
+  "dip_rebound_stat",
+  "generate_cs_architecture",
+  "generate_diagrams",
+  "generate_full_architecture",
+  "inspect_market_db",
+  "mcp_stock_server",
+  "publish_close_round",
+  "push_bigfile",
+  "test_em_api",
+  "verify_cos_sign",
+  "verify_market_db"
+ ],
+ "core": [
+  "_kline_store",
+  "_full_cycle_backtest",
+  "backtest_guangmo",
+  "_resonance_signals",
+  "_phase4_indicators",
+  "push_channel",
+  "_wave_point6",
+  "_market_env",
+  "_wave_sector_atr_fit",
+  "_wave_system_bt",
+  "_sector_extra_map",
+  "_t_range",
+  "_sources",
+  "_chip_dist",
+  "cos_utils",
+  "_wave_main_battle",
+  "_publish_candidates",
+  "_pool_filters",
+  "_market_db",
+  "_main_force",
+  "_sector_quote",
+  "_swing_indicators",
+  "_review_tools",
+  "_wave_trough_bt",
+  "_industry_map",
+  "_dragon_head",
+  "_walk_forward",
+  "_rt_quote",
+  "_resonance_trade",
+  "_account_labels",
+  "_phase_chain_bt",
+  "_resonance_executor",
+  "_board_peg_report",
+  "_table_img",
+  "_push_bundle",
+  "_trend_gate",
+  "_bt_2020",
+  "_wave_fractal_bt",
+  "_resonance_gate",
+  "_market_gate_prod",
+  "_reversal_patterns",
+  "_hold_age",
+  "_sector_fundflow",
+  "cloud_download",
+  "_limit_streak_hint",
+  "_pick_eval",
+  "_trade_calendar",
+  "_etf_holdings",
+  "_dividend_watch",
+  "_table_csv",
+  "_index_market_chart",
+  "_regime_gate",
+  "_resonance_pool",
+  "_live_trade_switch",
+  "_tech_signal",
+  "_useful_cols"
+ ],
+ "deps": {
+  "_signal_lib": [],
+  "_etf_walk_forward": [
+   "_full_cycle_backtest",
+   "_kline_store"
+  ],
+  "_market_env": [
+   "_kline_store"
+  ],
+  "dag_selection": [
+   "_dag_node_params",
+   "_divergence",
+   "_full_cycle_backtest",
+   "_resonance_engine_bt",
+   "backtest_guangmo"
+  ],
+  "_macro_gold_chain": [
+   "_sources"
+  ],
+  "_stop_order": [
+   "_etf_buy",
+   "_indicators",
+   "_kline_store",
+   "_publish_candidates"
+  ],
+  "_table_csv": [
+   "_table_img"
+  ],
+  "_highyield_intraday_t": [
+   "_kline_store",
+   "_wave_fractal_bt",
+   "_wave_system_bt"
+  ],
+  "_index_market_chart": [
+   "backtest_guangmo"
+  ],
+  "_position_signal_bt": [
+   "_dynamic_sell",
+   "_kline_store",
+   "_position_signal",
+   "_wave_fractal_bt",
+   "_wave_system_bt"
+  ],
+  "cloud_upload_params": [
+   "cos_utils"
+  ],
+  "_obv_plus_bt": [
+   "_kline_store",
+   "_node_ablation_bt",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_gen_candidate_universe": [],
+  "_history_dag_run": [
+   "_kline_store",
+   "_market_db"
+  ],
+  "_probe_last_week_funnel": [
+   "_kline_store"
+  ],
+  "_build_board_index": [
+   "_kline_store"
+  ],
+  "_account_labels": [],
+  "_multiday_backtest": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_slope_position_bt": [
+   "_kline_store"
+  ],
+  "_calendar_season": [
+   "_kline_store",
+   "_trade_calendar"
+  ],
+  "_intraday_pull_backtest": [
+   "_kline_store"
+  ],
+  "_pool_filters": [
+   "_sector_gate"
+  ],
+  "_point6_boost_test": [
+   "_kline_store",
+   "_market_index_gate",
+   "_sector_extra_map",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_qmt_dat_import": [],
+  "_yao_features": [
+   "_kline_store"
+  ],
+  "_regime_gate": [
+   "_market_env"
+  ],
+  "_first_limit_gate_bt": [
+   "_dragon_head",
+   "_first_limit_gap_bt",
+   "_first_limit_gate"
+  ],
+  "_kline_universe": [
+   "_kline_store"
+  ],
+  "_bb_family_bt": [
+   "_bb_family",
+   "_kline_store"
+  ],
+  "_resonance_engine_bt": [
+   "_kline_store"
+  ],
+  "_today_market": [
+   "_kline_store",
+   "_sources"
+  ],
+  "_t_range_audit": [
+   "_t_range"
+  ],
+  "_low_win_recon": [
+   "_full_cycle_backtest"
+  ],
+  "_rt_quote": [
+   "_data_mode"
+  ],
+  "_trend_proto": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_params_by_stake": [],
+  "_agent_score_layer": [
+   "_kline_store",
+   "_main_force"
+  ],
+  "_trading_selftest": [
+   "trading_api"
+  ],
+  "_crash_dashboard": [
+   "_kline_store",
+   "_sector_quote"
+  ],
+  "_trade_workbench": [
+   "_chip_dist",
+   "_full_cycle_backtest"
+  ],
+  "_apk_picks": [
+   "_kline_store",
+   "_pick_eval",
+   "_prod_paths",
+   "_review_tools",
+   "_table_img"
+  ],
+  "_adj_price": [],
+  "_crash_recovery": [
+   "_kline_store",
+   "_phase_trace",
+   "_publish_candidates"
+  ],
+  "_trade_gateway": [
+   "_trade_guard"
+  ],
+  "_extend_cache": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_ambush_real_bt": [
+   "_kline_store"
+  ],
+  "_ml_ensemble": [
+   "_kline_store"
+  ],
+  "_unwind_bt": [
+   "_kline_store",
+   "_unwind"
+  ],
+  "_minute_history_fetch": [
+   "_resonance_pool"
+  ],
+  "_factor_snap_log": [
+   "_hk_sectors",
+   "_macro_futures"
+  ],
+  "_rt_quote_check": [],
+  "_etf_five_condition_bt": [
+   "_fund_klines"
+  ],
+  "_industry_leader_map": [],
+  "_fail_mine_short": [
+   "_kline_store"
+  ],
+  "_table_img": [],
+  "_year_backtest": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "push_bigfile": [],
+  "_stabilize_dip_stat": [
+   "_kline_store"
+  ],
+  "_longterm_universe": [],
+  "_cybc_cache": [
+   "backtest_guangmo"
+  ],
+  "_vpaper": [],
+  "_merge_fit_export": [],
+  "_national_flow_fit": [
+   "_etf_holdings",
+   "_national_flow"
+  ],
+  "_bugfix_ab_bt": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_quality_gate": [
+   "_regime_gate"
+  ],
+  "_phase_coef_bt": [
+   "_bt_2020",
+   "_gsp_diffusion",
+   "_industry_map",
+   "_market_env",
+   "_regime_gate"
+  ],
+  "_sector_gate": [
+   "_industry_map",
+   "_kline_store",
+   "_oversold_relax",
+   "_sector_fundflow"
+  ],
+  "_etf_share_flow": [
+   "_sources"
+  ],
+  "_doc_backtest": [],
+  "_sector_regime_study": [
+   "_kline_store",
+   "_swing_indicators"
+  ],
+  "_abc_wave": [
+   "_kline_store"
+  ],
+  "_dividend_trend_timing": [
+   "_kline_store"
+  ],
+  "_t_trade_backtest": [
+   "_kline_store",
+   "_t_trade_usecase"
+  ],
+  "_archetype_fetch": [],
+  "_cybc_pool": [
+   "_cybc_cache",
+   "_fix_cache_names",
+   "_kline_store"
+  ],
+  "_resonance_pool": [],
+  "_expand_kstore": [
+   "_cybc_cache",
+   "_hot_stock_pool",
+   "_kline_store"
+  ],
+  "_agent_score_validate": [
+   "_agent_score_layer",
+   "_full_cycle_backtest"
+  ],
+  "_vnpy_broker": [],
+  "_intraday_segment_stats": [],
+  "_qmt_live": [
+   "_push_bundle",
+   "_trade_gateway"
+  ],
+  "_deep_final_bt": [
+   "_kechuang_gate_verify",
+   "_kline_store",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_watchlist_sync": [
+   "_watchlist",
+   "cloud_download",
+   "cos_utils"
+  ],
+  "_channel_weave_bt": [
+   "_kline_store"
+  ],
+  "_open_lock_leader": [],
+  "_trade_guard": [],
+  "_etf_national_report": [],
+  "_merge_id1": [],
+  "_kline_rootcause_report": [
+   "_docsec"
+  ],
+  "_ssa": [],
+  "_first_limit_bins": [
+   "_kline_store"
+  ],
+  "_first_limit_open_bt": [
+   "_dragon_head",
+   "_kline_store"
+  ],
+  "_limit_up_followup": [
+   "_kline_store"
+  ],
+  "_style_cluster": [
+   "_kline_store",
+   "_style_profile",
+   "_swing_indicators",
+   "_swing_signal"
+  ],
+  "_control_chart": [
+   "_chip_dist",
+   "_control_identify"
+  ],
+  "_trend_combo_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map"
+  ],
+  "_strategy_router": [
+   "_kline_store",
+   "_t_position",
+   "_t_range"
+  ],
+  "_qmt_snapshot": [],
+  "publish_close_round": [
+   "_publish_candidates",
+   "_push_bundle",
+   "push_channel"
+  ],
+  "_mid_anchor_bt": [
+   "_abc_wave",
+   "_kline_store",
+   "_sector_rotation_bt"
+  ],
+  "_push_holdings": [
+   "_kline_store",
+   "_publish_candidates",
+   "_table_csv",
+   "push_channel"
+  ],
+  "_cycle_regime_bt": [
+   "_kline_store"
+  ],
+  "_t_position_gate_bt": [
+   "_kline_store",
+   "_t_decision",
+   "_t_position_gate",
+   "_t_replay_bt"
+  ],
+  "_sync_board_index": [],
+  "_archetype_signal": [
+   "_kline_store",
+   "_stock_archetype",
+   "_swing_indicators",
+   "_swing_signal"
+  ],
+  "_t_direction_gate": [
+   "_kline_store"
+  ],
+  "_wave_plan_fast": [
+   "_kline_store",
+   "_wave_fractal_bt",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_leader_priority_bt": [
+   "_full_cycle_backtest"
+  ],
+  "_t_intraday_bt": [
+   "_t_avg_pred"
+  ],
+  "_node_score_weights": [],
+  "_xml_sync_audit": [],
+  "_first_limit_bt": [
+   "_kline_store"
+  ],
+  "_position_signal": [
+   "_kline_store",
+   "_wave_main_battle"
+  ],
+  "_sector_filter_audit": [
+   "_kline_store",
+   "_pool_filters"
+  ],
+  "_small_pool_trim": [
+   "_kline_store"
+  ],
+  "_period_bt_2008": [
+   "_kline_store",
+   "_wave_main_battle"
+  ],
+  "_ask_data": [
+   "_t_range"
+  ],
+  "_kline_rebuild": [],
+  "_control_identify": [
+   "_chip_dist"
+  ],
+  "_distribution_risk": [
+   "_kline_store"
+  ],
+  "_find_july_aretrace": [
+   "_kline_store"
+  ],
+  "_national_flow": [
+   "_etf_holdings",
+   "_holder_signals"
+  ],
+  "_fund_klines": [],
+  "_step1_kstrength": [],
+  "_leader_obv_bt": [
+   "_kline_store",
+   "_node_ablation_bt"
+  ],
+  "_sector_flow_stats": [],
+  "_tune_filters": [
+   "_full_cycle_backtest",
+   "_pool_filters",
+   "backtest_guangmo"
+  ],
+  "_industry_map": [],
+  "_pool_maintain": [
+   "_add_leaders",
+   "_kline_store",
+   "_market_db"
+  ],
+  "_push_qq": [
+   "_push_bt_d5",
+   "push_channel"
+  ],
+  "_nine_turn_market_bt": [
+   "_kline_store"
+  ],
+  "_t_plan_text": [
+   "_account_labels",
+   "_kline_store",
+   "_market_env",
+   "_position_diag",
+   "_rt_quote",
+   "_t_position",
+   "_t_range"
+  ],
+  "_position_diag": [
+   "_kline_store",
+   "_main_force",
+   "_market_env",
+   "_position_risk"
+  ],
+  "_qmt_request": [],
+  "_august_fit": [
+   "_kline_store",
+   "_pool_filters",
+   "backtest_guangmo"
+  ],
+  "_push_drill": [
+   "_publish_candidates",
+   "push_channel"
+  ],
+  "_signal_bonus_bt": [
+   "_bt_2020",
+   "_market_env",
+   "_regime_gate"
+  ],
+  "_multi_algo_bt": [
+   "_kline_store",
+   "_resonance_gate",
+   "_resonance_signals",
+   "_wave_point6",
+   "_wave_system_bt"
+  ],
+  "_qmt_status": [
+   "_qmt_sim_audit",
+   "_rt_quote"
+  ],
+  "_t_position_gate": [
+   "_resonance_engine_bt"
+  ],
+  "_pick_quality_gate": [
+   "_kline_store",
+   "_pick_alpha_diag"
+  ],
+  "_wbo_t_opt": [
+   "_kline_store",
+   "_wbo_t_bt"
+  ],
+  "_index_year_overlay": [
+   "_kline_store"
+  ],
+  "_macro_futures": [],
+  "_reversal_patterns": [
+   "_kline_store"
+  ],
+  "_limit_up_resonance_bt": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_phase4_bt": [
+   "_kline_store",
+   "_phase4_detector",
+   "_phase4_indicators"
+  ],
+  "_user_vault": [],
+  "_hold_age": [],
+  "_august_report": [
+   "_full_cycle_backtest",
+   "_walk_forward"
+  ],
+  "_indicators": [],
+  "_sector_rotation_gate_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_war_oil_rate_stats": [
+   "_market_regime_stats"
+  ],
+  "_fetch_etf_history": [
+   "_etf_walk_forward"
+  ],
+  "_market_index_gate": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_netdiag": [
+   "_sources"
+  ],
+  "_midcore_report": [],
+  "_hot_sector_pool": [
+   "_kline_store"
+  ],
+  "_etf_buy": [
+   "_indicators",
+   "backtest_guangmo"
+  ],
+  "_highyield_t_bt2": [
+   "_kline_store",
+   "_wave_fractal_bt",
+   "_wave_system_bt"
+  ],
+  "_feature_mining": [
+   "_kline_store",
+   "_pick_history"
+  ],
+  "_response_fit": [
+   "_full_cycle_backtest",
+   "_self_review",
+   "_volume_confirm"
+  ],
+  "_push_bundle": [
+   "_account_labels",
+   "_useful_cols",
+   "_wave_alert_export",
+   "cloud_download",
+   "cos_utils"
+  ],
+  "_loss_diagnose": [
+   "_full_cycle_backtest",
+   "_pool_filters",
+   "backtest_guangmo"
+  ],
+  "_ml_predict": [
+   "_full_cycle_backtest"
+  ],
+  "_patrol_history_bt": [
+   "_kline_store"
+  ],
+  "_push_clean": [
+   "_wave_alert_export"
+  ],
+  "_sector_flow_bt": [
+   "_sector_flow_strength"
+  ],
+  "_t_manual_gate": [
+   "_swing_indicators"
+  ],
+  "_wbo_exit_opt": [
+   "_kline_store",
+   "_wave_main_battle"
+  ],
+  "_inject_channel_weave": [],
+  "_leaders_wbo_bt2": [
+   "_kline_store",
+   "_wave_main_battle",
+   "_wave_point6"
+  ],
+  "_phase_factor_bt": [
+   "_bt_2020",
+   "_gsp_diffusion",
+   "_industry_map",
+   "_market_env",
+   "_phase_coef_bt",
+   "_phase_core",
+   "_phase_factors",
+   "_sector_launch"
+  ],
+  "_maintain_caliber": [
+   "_kline_store"
+  ],
+  "_self_review": [
+   "_full_cycle_backtest",
+   "push_channel"
+  ],
+  "_wave_sector_fit": [
+   "_kline_store",
+   "_sector_extra_map",
+   "_wave_group_fit",
+   "_wave_group_profile"
+  ],
+  "_sector_fundflow": [
+   "_sources"
+  ],
+  "_midcore_history_scan": [],
+  "_qmt_pool_export": [
+   "_kline_store",
+   "_resonance_pool"
+  ],
+  "_sector_heatmap": [
+   "_kline_store",
+   "_sector_fundflow",
+   "_sector_gate"
+  ],
+  "_market_context": [
+   "_sector_fundflow"
+  ],
+  "_table_xlsx": [
+   "_table_csv"
+  ],
+  "_sources": [
+   "_data_root"
+  ],
+  "_archetype_bt": [
+   "_archetype_signal",
+   "_kline_store",
+   "_swing_indicators",
+   "_swing_signal"
+  ],
+  "_resonance_ambush": [
+   "_bench_gate",
+   "_kline_store",
+   "_resonance_signals",
+   "_resonance_trade",
+   "_t_resonance",
+   "_trend_gate"
+  ],
+  "_phase_ablation": [],
+  "_wave_atr_exit": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "_apk_log_fetch": [
+   "cloud_download",
+   "cos_utils"
+  ],
+  "_index_bottom_study": [
+   "_kline_store"
+  ],
+  "_turning_d": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "_wave_combo_bt": [
+   "_kline_store",
+   "_resonance_signals",
+   "_wave_point6",
+   "_wave_trough_bt"
+  ],
+  "_payoff_winrate_pareto": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "_sector_momentum_backtest": [
+   "_kline_store"
+  ],
+  "_wave_decay": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "_phase_migration_map": [],
+  "_dynamic_kline": [
+   "_hot_stock_pool"
+  ],
+  "_etf_flow": [
+   "_tencent_q"
+  ],
+  "_case_study": [
+   "_phase_trace"
+  ],
+  "_mid_leader_bt": [
+   "_kline_store",
+   "_wave_point6",
+   "_wave_system_bt"
+  ],
+  "_ambush_forward_bt": [
+   "_kline_store",
+   "_limit_streak_hint"
+  ],
+  "_qmt_history_probe": [],
+  "_selection_paradigm_bt": [
+   "_bb_pick_boost",
+   "_kline_store",
+   "_phase4_detector",
+   "_phase4_indicators",
+   "_resonance_quality",
+   "_resonance_signals",
+   "_resonance_trade",
+   "_wave_boost"
+  ],
+  "_style_profile": [
+   "_swing_indicators"
+  ],
+  "_t_fuse_bt": [
+   "_kline_store",
+   "_t_range"
+  ],
+  "_dividend_defense_bt": [
+   "_kline_store"
+  ],
+  "_august_diag": [
+   "_kline_store",
+   "_pool_filters",
+   "backtest_guangmo"
+  ],
+  "_core_pick_bt": [
+   "_kline_store"
+  ],
+  "_ttrade_walk_forward": [
+   "_kline_store"
+  ],
+  "_intraday": [
+   "_sources"
+  ],
+  "_bridge_daemon": [
+   "_codeguard"
+  ],
+  "_etf_publish": [
+   "_etf_buy"
+  ],
+  "_sector_extra_map": [],
+  "_feature_gap": [
+   "_full_cycle_backtest",
+   "_pool_filters",
+   "backtest_guangmo"
+  ],
+  "_with23_backtest": [
+   "_full_cycle_backtest",
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_regime_pick_rank": [
+   "_fund_guard"
+  ],
+  "_auto_sell": [
+   "_intraday",
+   "_kline_store",
+   "_remote_cmd",
+   "_trade_calendar",
+   "_trade_gateway",
+   "push_channel"
+  ],
+  "_tail_ultra": [
+   "_kline_store"
+  ],
+  "_minute_sanitize": [],
+  "_inst_buy_backtest": [
+   "_kline_store"
+  ],
+  "_phase_tp_sl_bt": [
+   "_phase_chain_bt"
+  ],
+  "_watchdog": [
+   "_daemon_ctl"
+  ],
+  "_resonance_order": [
+   "_kline_store",
+   "_resonance_range"
+  ],
+  "_ambush_rank": [
+   "_kline_store",
+   "_limit_streak_hint",
+   "cos_utils"
+  ],
+  "_qmt_preflight": [
+   "_live_trade_switch",
+   "_qmt_inner_config",
+   "_resonance_executor"
+  ],
+  "_cost_floor": [
+   "_chip_dist",
+   "_kline_store"
+  ],
+  "_usecase_scan": [
+   "_idea_scan",
+   "_pool_filters"
+  ],
+  "_alpha158": [
+   "_kline_store"
+  ],
+  "_wbo_ddgate_grid": [
+   "_wbo_managed_bt"
+  ],
+  "_gate_cut_analysis": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_regime_gate_bt",
+   "_wave_sector_atr_fit"
+  ],
+  "_review_bundle": [
+   "_kline_store",
+   "_push_bundle",
+   "cos_utils"
+  ],
+  "_fund_guard": [
+   "_board_peg_report",
+   "_sector_quote"
+  ],
+  "_stock_chart": [
+   "_intraday",
+   "_kline_store"
+  ],
+  "cloud_upload_db": [
+   "cos_utils"
+  ],
+  "_highyield_t_bt": [
+   "_kline_store",
+   "_wave_main_battle",
+   "_wave_system_bt"
+  ],
+  "_watchlist": [
+   "_kline_store",
+   "_rt_quote",
+   "_t_range"
+  ],
+  "_idx_trend": [
+   "backtest_guangmo"
+  ],
+  "_kline_clean": [
+   "_kline_store"
+  ],
+  "_defensive_nav_batch": [
+   "_kline_store"
+  ],
+  "_step1_refs": [],
+  "_wave_closed_loop_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals",
+   "_wave_full_flow_bt",
+   "_wave_sell_strict"
+  ],
+  "_midcore_profile": [],
+  "_short_bt2008_report": [
+   "_docsec"
+  ],
+  "_sector_rotation_bt": [
+   "_kline_store"
+  ],
+  "_multi_source": [
+   "_sources",
+   "_update_cache_inc",
+   "backtest_guangmo"
+  ],
+  "_backtest_dip_v3": [
+   "_kline_store"
+  ],
+  "_gen_env_pipelines": [],
+  "_dip_right_side_bt": [
+   "_kline_store"
+  ],
+  "_auction_leader": [
+   "_dragon_head",
+   "_kline_store"
+  ],
+  "_full_cycle_backtest": [
+   "_exchange",
+   "_kline_store",
+   "_pool_filters",
+   "backtest_guangmo"
+  ],
+  "_market_db": [
+   "_kline_store"
+  ],
+  "_ssa_regime_bt": [
+   "_kline_store"
+  ],
+  "_wave_fill_rate_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals"
+  ],
+  "_live_trade_switch": [],
+  "_pick_journal": [
+   "_chip_dist",
+   "_table_img",
+   "push_channel"
+  ],
+  "_bootstrap": [
+   "_prod_paths"
+  ],
+  "_extend_history_2008": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_tune2": [
+   "_feature_gap",
+   "_full_cycle_backtest"
+  ],
+  "_resonance_hold_vs_t": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_factor_gate_backtest": [
+   "_full_cycle_backtest"
+  ],
+  "_resonance_recent_retro": [
+   "_kline_store"
+  ],
+  "_shrink_smallcap": [
+   "_dragon_head",
+   "_fund_guard",
+   "_kline_store",
+   "_push_bundle",
+   "_sector_quote",
+   "_useful_cols"
+  ],
+  "_leaders_wbo_bt": [
+   "_kline_store",
+   "_wave_main_battle",
+   "_wave_point6"
+  ],
+  "_verify_regex": [],
+  "_sector_season": [
+   "_dividend_watch",
+   "_kline_store"
+  ],
+  "_stock_diag": [
+   "_kline_store",
+   "_tencent_q"
+  ],
+  "_announce_fetch": [
+   "_full_cycle_backtest"
+  ],
+  "_tech_signal": [
+   "_trend_gate"
+  ],
+  "_walk_forward_2020": [
+   "_full_cycle_backtest",
+   "backtest_guangmo"
+  ],
+  "_amp_regime_wf_bt": [
+   "_kline_store",
+   "_t_range"
+  ],
+  "_backtest_dip_ab": [
+   "_kline_store"
+  ],
+  "_long_cycle_pos_bt": [
+   "_full_cycle_backtest",
+   "_kline_store",
+   "_long_full_bt",
+   "_phase_chain_bt"
+  ],
+  "_step3_minsignal": [],
+  "_t_research_bt": [
+   "_kline_store",
+   "_t_range"
+  ],
+  "_sentiment_factor": [
+   "_kline_store"
+  ],
+  "_phase_gate_grid": [],
+  "_wave_history_stats": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_holder_signals": [
+   "_etf_holdings"
+  ],
+  "_session_profile": [],
+  "_init_pool_sectors": [
+   "_kline_store",
+   "_market_db",
+   "backtest_guangmo"
+  ],
+  "_kc_dump_sector": [
+   "_kline_store"
+  ],
+  "_kechuang_gate_verify": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_sector_quote": [
+   "_sources",
+   "backtest_guangmo"
+  ],
+  "_wave_main_battle": [
+   "_wave_fractal_bt",
+   "_wave_system_bt"
+  ],
+  "_wave_point6_bt": [
+   "_kline_store",
+   "_sector_extra_map",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_trend_pattern_signal_bt": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_macro_oil_gold_review": [
+   "_sector_fundflow",
+   "_sector_gate",
+   "_sources",
+   "push_channel"
+  ],
+  "_wbo_managed_bt": [
+   "_kline_clean",
+   "_kline_store",
+   "_market_env",
+   "_wave_main_battle",
+   "_wave_system_bt",
+   "_wbo_short"
+  ],
+  "_dip_rebound_pick": [
+   "_kline_store",
+   "_rt_quote"
+  ],
+  "trading_api": [],
+  "_long_node_ablation": [],
+  "_crash_circuit_bt": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_resonance_gate_run": [
+   "_resonance_gate"
+  ],
+  "_nshape_break": [
+   "_kline_store"
+  ],
+  "_wave_peak_trough_core": [
+   "_kline_store",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_emotion_leader_bt": [
+   "_kline_store",
+   "_review_tools"
+  ],
+  "_recent3_fit": [
+   "_kline_store"
+  ],
+  "_national_flow_event": [],
+  "_t_batch_bt": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "_cycle_stats": [],
+  "_crash_bottom_accuracy": [
+   "_kline_store"
+  ],
+  "_dip_scan": [
+   "_dip_confirm",
+   "_hot_sector_pool",
+   "_kline_store",
+   "_market_support",
+   "_t_range"
+  ],
+  "_gsp_diffusion": [
+   "_industry_map",
+   "_kline_store"
+  ],
+  "auction": [
+   "_kline_store",
+   "_rt_quote"
+  ],
+  "_news_watch": [
+   "_sources"
+  ],
+  "_swap_gate_bt": [],
+  "_pre_launch_scanner": [
+   "_kline_store",
+   "_phase_trace",
+   "_publish_candidates"
+  ],
+  "_useful_cols": [
+   "_account_labels",
+   "_kline_store",
+   "_push_bundle",
+   "_signal_lib",
+   "_t_range",
+   "_table_csv"
+  ],
+  "_wave_entry_mode_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals"
+  ],
+  "_tech_signal_pos": [
+   "_kline_store",
+   "_tech_signal"
+  ],
+  "_obv_sector_bt": [
+   "_kline_store",
+   "_node_ablation_bt",
+   "_wave_system_bt"
+  ],
+  "_signal_ledger": [
+   "_kline_store"
+  ],
+  "_crash_auto_exit": [
+   "_live_trade_switch"
+  ],
+  "_qmt_probe": [
+   "_kline_store"
+  ],
+  "_limit_streak_bt": [
+   "_kline_store"
+  ],
+  "_factor_ic": [
+   "_alpha158",
+   "_kline_store"
+  ],
+  "_apply_fit_results": [],
+  "_hk_sectors": [],
+  "_add_kline_codes": [
+   "_expand_kstore",
+   "_kline_store"
+  ],
+  "_phase_winrate_bt": [
+   "_phase_chain_bt"
+  ],
+  "_weekly_refit": [
+   "push_channel"
+  ],
+  "inspect_market_db": [],
+  "_yao_pattern_bt": [
+   "_kline_store",
+   "_wave_main_battle"
+  ],
+  "_kotlin_feats": [],
+  "_fit_select_v2": [
+   "_full_cycle_backtest",
+   "_walk_forward",
+   "backtest_guangmo"
+  ],
+  "_market_regime_stats": [
+   "_index_market_chart",
+   "_kline_store",
+   "_market_env"
+  ],
+  "_verify_layers": [
+   "_kline_store"
+  ],
+  "_div_fin_ratio": [
+   "_dividend_watch"
+  ],
+  "_bt_regression_select": [
+   "_bench_gate",
+   "_candidate_resonance_filter",
+   "_kline_store",
+   "_publish_candidates",
+   "_resonance_ambush",
+   "_resonance_executor",
+   "_resonance_gate",
+   "_resonance_signals"
+  ],
+  "_dag_vs_phase_stats": [],
+  "_sector_rally_lifecycle": [
+   "_kline_store",
+   "_swing_indicators"
+  ],
+  "_long_param_exp": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "verify_market_db": [
+   "_kline_store",
+   "_market_db"
+  ],
+  "_phase_early_attr": [
+   "_phase_attr"
+  ],
+  "_dividend_stats": [],
+  "_cycle_match": [
+   "_kline_store"
+  ],
+  "_ab_fit_vs_default": [
+   "_full_cycle_backtest"
+  ],
+  "_etf_strategy_lab": [
+   "_etf_buy"
+  ],
+  "_factor_guard": [],
+  "_national_team_cost": [],
+  "_auction_leader_bt": [
+   "_auction_leader",
+   "_dragon_head"
+  ],
+  "_highyield_t_bt3": [
+   "_kline_store",
+   "_wave_fractal_bt",
+   "_wave_system_bt"
+  ],
+  "_wave_group_fit": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals",
+   "_wave_group_profile"
+  ],
+  "_fund_gate_backtest": [
+   "_full_cycle_backtest",
+   "_fund_guard",
+   "_ml_predict",
+   "_publish_candidates"
+  ],
+  "_diag_main_buy": [
+   "_resonance_executor",
+   "_resonance_signals",
+   "_wave_main_battle"
+  ],
+  "_state3_ab_bt": [
+   "_full_cycle_backtest",
+   "_phase_chain_bt",
+   "_state3_attr"
+  ],
+  "_t_intraday_stats": [
+   "_intraday"
+  ],
+  "_data_root": [],
+  "_winrate_gate": [
+   "_full_cycle_backtest",
+   "_ml_predict"
+  ],
+  "_baostock_import": [
+   "_kline_store"
+  ],
+  "_publish_candidates": [
+   "_account_labels",
+   "_ambush_rank",
+   "auction",
+   "_auction_leader",
+   "_auto_orders",
+   "_board_peg_report",
+   "_calendar_season",
+   "_candidate_resonance_filter",
+   "_chip_dist",
+   "_contract_scan",
+   "_crash_dashboard",
+   "_daily_intel",
+   "_dividend_drift",
+   "_dividend_watch",
+   "_dragon_head",
+   "_env_hint",
+   "_eod_reflect",
+   "_etf_holdings",
+   "_event_kb",
+   "_factor_snap_log",
+   "_first_limit_gate",
+   "_full_cycle_backtest",
+   "_fund_guard",
+   "_hold_age",
+   "_holdings_daily_mail",
+   "_inbox_analyze",
+   "_index_market_chart",
+   "_industry_map",
+   "_inst_holdings",
+   "_kline_store",
+   "_limit_stats",
+   "_limit_streak_hint",
+   "_macro_env_score",
+   "_macro_futures",
+   "_macro_sentinel",
+   "_main_force",
+   "_market_context",
+   "_market_db",
+   "_market_env",
+   "_minute_archive",
+   "_offhour_watch",
+   "_push_bundle",
+   "_push_text_cli",
+   "_qmt_pool_export",
+   "_qmt_store_sync",
+   "_resonance_ambush",
+   "_resonance_executor",
+   "_reversal_patterns",
+   "_review_bundle",
+   "_review_nodes",
+   "_rotation_engine",
+   "_sector_flow_strength",
+   "_sector_heatmap",
+   "_sector_quote",
+   "_session_profile",
+   "_shrink_smallcap",
+   "_t_plan_text",
+   "_t_range",
+   "_table_csv",
+   "_table_img",
+   "_technicals",
+   "_trade_calendar",
+   "_tt_gap",
+   "_useful_cols",
+   "_wave_alert_export",
+   "cloud_download",
+   "cos_utils",
+   "push_channel"
+  ],
+  "_streak_gate": [
+   "_limit_streak_hint"
+  ],
+  "_long_value_gate": [
+   "_adj_price"
+  ],
+  "_add_sector_cores": [
+   "_extend_cache",
+   "_kline_store",
+   "_market_db",
+   "backtest_guangmo"
+  ],
+  "cloud_download": [
+   "_apk_picks",
+   "_holdings_mirror_apply",
+   "_watchlist_sync",
+   "cos_utils"
+  ],
+  "_big_yang_low_pos": [
+   "_full_cycle_backtest",
+   "_kline_store"
+  ],
+  "_dip_streak_bt": [
+   "_kline_store"
+  ],
+  "_docsec": [],
+  "_two_engine_diff": [],
+  "_pullback_gate_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_wave_regime_gate_bt",
+   "_wave_sector_atr_fit"
+  ],
+  "_commodity_chain": [
+   "_macro_futures"
+  ],
+  "_divergence": [
+   "_full_cycle_backtest"
+  ],
+  "_dividend_drift": [
+   "_kline_store"
+  ],
+  "_div_market": [],
+  "_launch_signal": [
+   "_board_peg_report",
+   "_chip_dist",
+   "_kline_store",
+   "_main_force",
+   "_sector_quote",
+   "_ssa",
+   "_technicals",
+   "_vp"
+  ],
+  "_limit_streak_hint": [
+   "_kline_store",
+   "_limit_streak_bt"
+  ],
+  "_upload_params_cos": [
+   "cos_utils"
+  ],
+  "_audit_usecase_refs": [],
+  "_leader_diffusion_bt": [
+   "_kline_store"
+  ],
+  "_july2026_abc_bt": [
+   "_kline_store",
+   "_market_env",
+   "_phase_core",
+   "_resonance_signals"
+  ],
+  "_pick_history": [
+   "_full_cycle_backtest",
+   "_pick_eval"
+  ],
+  "_signal_list_bt": [
+   "_kline_store",
+   "_tech_signal"
+  ],
+  "_huabao_bb": [
+   "_kline_store"
+  ],
+  "_tv_dialectic": [
+   "_kline_store"
+  ],
+  "_debug_verify": [
+   "backtest_guangmo"
+  ],
+  "_loss_vs_quality_bt": [
+   "_board_peg_report",
+   "_kline_store"
+  ],
+  "_offhour_watch": [
+   "_daily_intel",
+   "push_channel"
+  ],
+  "_august_selection": [
+   "_full_cycle_backtest",
+   "_walk_forward",
+   "backtest_guangmo"
+  ],
+  "_ml_3y": [
+   "_full_cycle_backtest",
+   "_ml_predict"
+  ],
+  "_pattern_winrate": [
+   "_kline_store",
+   "_technicals"
+  ],
+  "_probe_indices": [],
+  "_agent_score_backtest": [
+   "_agent_score_layer",
+   "_full_cycle_backtest",
+   "_pick_eval"
+  ],
+  "_board_pos_gate": [],
+  "_phase_factors": [
+   "_chip_dist",
+   "_dead_cat",
+   "_main_force"
+  ],
+  "dip_crossstar_stat": [
+   "_market_db"
+  ],
+  "verify_cos_sign": [
+   "cloud_download",
+   "cos_utils"
+  ],
+  "_macro_sentinel": [
+   "_sources"
+  ],
+  "_hot_stock_pool": [],
+  "_qmt_sim_audit": [],
+  "_ma_stack_bt": [
+   "_kline_store"
+  ],
+  "_loss_resonance_analysis": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_regime_coef_bt": [
+   "_bt_2020",
+   "_kline_store",
+   "_market_env",
+   "_regime_gate"
+  ],
+  "_pick_archive": [
+   "_full_cycle_backtest",
+   "_kline_store",
+   "_pick_eval"
+  ],
+  "generate_diagrams": [
+   "pipeline_visualizer"
+  ],
+  "_trend_gate": [],
+  "_verify_parity": [
+   "_full_cycle_backtest",
+   "_kotlin_feats"
+  ],
+  "_phase_chain_bt": [
+   "_full_cycle_backtest"
+  ],
+  "_wave_grid_opt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals"
+  ],
+  "_push_bt_d5": [
+   "_bt_d5",
+   "_d5_system",
+   "_daily_intel",
+   "_kline_store",
+   "push_channel"
+  ],
+  "_resonance_dedupe_ab": [
+   "_kline_store",
+   "_resonance_short_bt",
+   "_resonance_signals",
+   "_resonance_trade"
+  ],
+  "_wave_with_turn": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_swing_bottom": [
+   "_kline_store",
+   "_publish_candidates"
+  ],
+  "_refer_docs_watch": [],
+  "_dd_analysis": [
+   "_full_cycle_backtest"
+  ],
+  "_stock_brief": [
+   "_board_peg_report",
+   "_chip_dist",
+   "_main_force",
+   "_review_tools",
+   "_sector_quote"
+  ],
+  "_codeguard": [],
+  "_t_overlay_bt": [
+   "_kline_store",
+   "_t_range"
+  ],
+  "_oversold_relax": [
+   "_kline_store",
+   "_reversal_patterns"
+  ],
+  "_resonance_config": [
+   "_user_vault"
+  ],
+  "_holdings_flow_daemon": [
+   "_board_peg_report",
+   "_codeguard",
+   "_crash_auto_exit",
+   "_crash_circuit",
+   "_event_kb",
+   "_hold_age",
+   "_holdings_mgmt",
+   "_huabao_bb",
+   "_kline_store",
+   "_main_force",
+   "_qmt_fills_apply",
+   "_regime_exit_monitor",
+   "_sector_fundflow",
+   "_t_range",
+   "_unwind",
+   "push_channel"
+  ],
+  "_patrol_recent": [
+   "_maintain_caliber",
+   "push_channel"
+  ],
+  "_lowvol_obv_study": [
+   "_swing_indicators"
+  ],
+  "_sector_flow_reverse": [
+   "_sector_flow_bt",
+   "_sector_flow_strength"
+  ],
+  "_market_scan": [
+   "_codeguard",
+   "_industry_map",
+   "_macro_sentinel",
+   "_news_watch",
+   "_overseas_fetch",
+   "_rotation_engine",
+   "_session_factor",
+   "_sources",
+   "_trade_calendar",
+   "push_channel"
+  ],
+  "_reversal_signal_bt": [
+   "_kline_store",
+   "_reversal_patterns"
+  ],
+  "_wave_filter_multidim": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_holdings_mgmt": [
+   "_account_labels",
+   "_dynamic_sell",
+   "_event_kb",
+   "_holdings_daily_mail",
+   "_holdings_flow_daemon",
+   "_regime_exit_monitor",
+   "_t_decision",
+   "_t_range",
+   "_t_trade_usecase"
+  ],
+  "_crash_circuit": [
+   "_kline_store"
+  ],
+  "_mid_six_screen_bt": [
+   "_full_cycle_backtest",
+   "_kline_store",
+   "_phase_chain_bt",
+   "_usecase_bt_accuracy",
+   "backtest_guangmo"
+  ],
+  "_data_mode": [],
+  "_wave_trough_entry_bt": [
+   "_kline_store",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_param_stats": [
+   "_kline_store"
+  ],
+  "_idea_scan": [
+   "_full_cycle_backtest",
+   "_pool_filters"
+  ],
+  "_keep_nodes_bt": [
+   "_kline_store",
+   "_market_env",
+   "_multi_algo_bt",
+   "_resonance_gate",
+   "_wave_point6",
+   "_wave_system_bt"
+  ],
+  "_score_layer_bt": [
+   "_agent_score_layer",
+   "_full_cycle_backtest"
+  ],
+  "_six_month_review": [
+   "_full_cycle_backtest",
+   "_pool_filters",
+   "_walk_forward"
+  ],
+  "_amp_regime_env_bt": [
+   "_kline_store",
+   "_t_range"
+  ],
+  "_wave_alert_export": [
+   "_kechuang_gate_verify",
+   "_resonance_executor",
+   "_wave_signal_grade"
+  ],
+  "_t_avg_pred": [
+   "_kline_store"
+  ],
+  "_failure_mine": [],
+  "_engine_compare": [
+   "_board_peg_report",
+   "_chip_dist",
+   "_review_tools",
+   "_sector_quote",
+   "_technicals"
+  ],
+  "_svg_info": [],
+  "_rebound_since2008": [
+   "_kline_store"
+  ],
+  "_dynamic_sell": [],
+  "_hot_focus": [
+   "_kline_store"
+  ],
+  "_exe_monkey": [],
+  "_profit_analyze": [
+   "_profit_backtest",
+   "_trend_proto",
+   "backtest_guangmo"
+  ],
+  "_qingshan_case": [
+   "_resonance_signals",
+   "_review_tools",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_export_params": [
+   "_full_cycle_backtest",
+   "_walk_forward",
+   "backtest_guangmo"
+  ],
+  "_board_pos_coef_bt": [
+   "_board_pos_gate",
+   "_bt_2020"
+  ],
+  "_august_rotation_fit": [
+   "_kline_store",
+   "_pool_filters"
+  ],
+  "_qmt_inner_config": [
+   "_live_trade_switch",
+   "_user_vault"
+  ],
+  "_pick_eval": [],
+  "_tail_ultra_backtest": [
+   "_kline_store"
+  ],
+  "_add_leaders": [
+   "_extend_cache",
+   "_kline_store",
+   "_market_db",
+   "backtest_guangmo"
+  ],
+  "_mf_dump_backtest": [
+   "_kline_store",
+   "_main_force"
+  ],
+  "_wave_priority_bt": [
+   "_kline_store",
+   "_resonance_signals",
+   "_resonance_trade"
+  ],
+  "_swing_signal": [
+   "_swing_indicators"
+  ],
+  "_kline_store": [
+   "_kline_clean"
+  ],
+  "_drawdown_fit": [],
+  "_node_full_bt": [
+   "_kline_store",
+   "_node_ablation_bt",
+   "_node_impact_bt"
+  ],
+  "_sector_crash_rotation": [
+   "_kline_store"
+  ],
+  "_usecase_bt_accuracy": [
+   "_full_cycle_backtest",
+   "_kline_store"
+  ],
+  "_crash_guard": [
+   "_review_tools"
+  ],
+  "_encrypt_secrets": [
+   "secrets_util"
+  ],
+  "_dragon_head": [
+   "_kline_store",
+   "_sector_quote",
+   "push_channel"
+  ],
+  "test_em_api": [],
+  "_strategy_router_v2": [
+   "_kechuang_gate_verify",
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_rotation_gate_bt",
+   "_wave_atr_exit",
+   "_wave_group_profile",
+   "_wave_regime_gate_bt"
+  ],
+  "_first_limit_gap_bt": [
+   "_dragon_head"
+  ],
+  "_streak_rebound_bt": [],
+  "_params_compare": [
+   "_full_cycle_backtest"
+  ],
+  "_wave_signal_grade": [
+   "_kline_store",
+   "_market_gate_prod"
+  ],
+  "_t_replay_bt": [
+   "_kline_store",
+   "_t_decision",
+   "_t_position"
+  ],
+  "_scan_week": [
+   "_full_cycle_backtest",
+   "_walk_forward"
+  ],
+  "_phase_core": [
+   "_engulf_bull",
+   "_gsp_diffusion",
+   "_industry_map",
+   "_market_env",
+   "_phase_factors",
+   "_sector_launch",
+   "backtest_guangmo"
+  ],
+  "_phase_gate_bt": [
+   "_bt_2020",
+   "_gsp_diffusion",
+   "_main_force",
+   "_market_env",
+   "_phase_coef_bt",
+   "_phase_core"
+  ],
+  "_pick_accuracy_real": [
+   "_kline_store"
+  ],
+  "_distribution_risk_bt": [
+   "_kline_store"
+  ],
+  "_wf_2008_report": [
+   "_table_img",
+   "push_channel"
+  ],
+  "_bt_2020": [
+   "_bt_2020_llm_hook",
+   "_divergence",
+   "_full_cycle_backtest",
+   "_kline_store",
+   "_maintain_caliber",
+   "_market_env",
+   "_pick_eval",
+   "_pick_history",
+   "_pool_filters",
+   "_regime_gate",
+   "_resonance_engine_bt",
+   "_sector_fundflow",
+   "backtest_guangmo"
+  ],
+  "_point6_by_market": [
+   "_kline_store",
+   "_market_index_gate",
+   "_sector_extra_map",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_dragon_head_bt": [
+   "_dragon_head"
+  ],
+  "_env_hint": [
+   "_kline_store"
+  ],
+  "_filter_compare": [
+   "_full_cycle_backtest",
+   "_pool_filters",
+   "_walk_forward"
+  ],
+  "_midlong_res_bt": [
+   "_kline_store",
+   "_resonance_signals",
+   "_wave_main_battle",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_overseas_fetch": [
+   "_data_root",
+   "_sources"
+  ],
+  "_dag_node_params": [],
+  "_arch_map": [],
+  "_wave_boost": [
+   "_wave_decay"
+  ],
+  "_secure_files": [
+   "cos_utils",
+   "secrets_util"
+  ],
+  "_etf_fund_stat": [
+   "_etf_buy",
+   "_kline_store"
+  ],
+  "_exchange": [],
+  "_dividend_long_bt": [
+   "_dividend_watch",
+   "_kline_store",
+   "_pick_grade",
+   "_pick_hit_rate"
+  ],
+  "_regime_exit_bt": [
+   "_kline_store",
+   "_limit_stats",
+   "_market_env"
+  ],
+  "_mf_focus_backtest": [
+   "_kline_store",
+   "_main_force"
+  ],
+  "_gate_isolation_intraday": [
+   "_kline_store"
+  ],
+  "_intraday_segment_backtest": [
+   "_intraday_segment_stats"
+  ],
+  "_node_ablation_bt": [
+   "_kline_store"
+  ],
+  "_mf_weight_backtest": [
+   "_kline_store",
+   "_main_force"
+  ],
+  "_resonance_bt": [
+   "_kline_store"
+  ],
+  "_intraday_realtime_t": [
+   "_intraday_t_signal",
+   "_session_profile",
+   "_t_direction_gate"
+  ],
+  "_agent_score_calib": [
+   "_agent_score_layer"
+  ],
+  "_minute_archive": [],
+  "_t_position": [
+   "_kline_store",
+   "_market_env",
+   "_t_range"
+  ],
+  "_sl_tune": [
+   "_full_cycle_backtest"
+  ],
+  "_vp_pipeline": [
+   "_chip_dist",
+   "_kline_store",
+   "_reversal_patterns",
+   "_vp"
+  ],
+  "_turning_point_bt": [
+   "_kline_store",
+   "_market_gate_prod",
+   "_sector_extra_map",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_pick_grade": [],
+  "_wave_allow_ab": [
+   "_kline_store",
+   "_resonance_signals",
+   "_resonance_trade",
+   "_trend_gate"
+  ],
+  "_yankuang_points": [
+   "_kline_store",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_gap_t_study": [
+   "_full_cycle_backtest"
+  ],
+  "_sector_scan": [
+   "_kline_store"
+  ],
+  "_push_bt_result": [
+   "_daily_intel",
+   "push_channel"
+  ],
+  "_wave_sector_atr_fit": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals",
+   "_sector_extra_map"
+  ],
+  "_unwind_sim_bt": [
+   "_kline_store",
+   "_unwind"
+  ],
+  "_ab_fit_vs_default_select": [
+   "_full_cycle_backtest",
+   "_walk_forward",
+   "backtest_guangmo",
+   "dag_selection"
+  ],
+  "_wbo_pick_opt": [
+   "_kline_store",
+   "_wave_main_battle"
+  ],
+  "_atr_adaptive_tp": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals"
+  ],
+  "_t_ledger": [
+   "_review_tools",
+   "_t_range"
+  ],
+  "_wave_regime_gate_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_resonance_trend_filter_ab": [
+   "_kline_store",
+   "_resonance_signals",
+   "_resonance_trade",
+   "_trend_gate"
+  ],
+  "_session_factor": [
+   "_kline_store"
+  ],
+  "_bull_bear_anchor": [
+   "_kline_store"
+  ],
+  "_resonance_pnl_method": [
+   "_kline_store",
+   "_resonance_order",
+   "_resonance_range",
+   "_resonance_signals"
+  ],
+  "_fit_driver": [],
+  "_t_decision": [
+   "_bench_gate",
+   "_full_cycle_backtest",
+   "_t_position_gate",
+   "_t_resonance"
+  ],
+  "_probe_dip_rebound": [
+   "_backtest_dip_rebound"
+  ],
+  "_pick_hit_rate": [
+   "_dividend_watch",
+   "_dragon_head",
+   "_kline_store",
+   "_pick_grade"
+  ],
+  "_qmt_minute_sync": [
+   "_minute_sanitize"
+  ],
+  "_mid_anchor_abc": [
+   "_kline_store"
+  ],
+  "_sector_launch": [],
+  "_d5_system": [],
+  "_huagong_check": [
+   "_kline_store",
+   "_market_gate_prod",
+   "_wave_point6",
+   "_wave_sector_atr_fit",
+   "_wave_signal_grade"
+  ],
+  "_wave_full_flow_bt": [
+   "_kline_store",
+   "_phase4_detector",
+   "_phase4_indicators",
+   "_resonance_signals",
+   "_wave_decay"
+  ],
+  "_resonance_order_bt": [
+   "_kline_store",
+   "_resonance_order",
+   "_resonance_signals",
+   "_resonance_trade"
+  ],
+  "_daily_active_pool": [
+   "_add_leaders",
+   "_kline_store",
+   "_market_db"
+  ],
+  "_kline_add_codes": [
+   "_kline_store",
+   "_multi_source"
+  ],
+  "_capital_backtest": [
+   "_kline_store",
+   "_market_gate_prod",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit",
+   "_wave_signal_grade"
+  ],
+  "_review_backtest": [
+   "_cycle_stats",
+   "_full_cycle_backtest",
+   "_kline_store",
+   "_main_force",
+   "_review_nodes"
+  ],
+  "_stock_fundflow": [
+   "_data_mode",
+   "_kline_store",
+   "_sources"
+  ],
+  "_kline_repair_adj": [
+   "_kline_store"
+  ],
+  "_overseas_factor": [
+   "_macro_sentinel",
+   "_walk_forward"
+  ],
+  "_psy_pos_bt": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_trade_calendar": [],
+  "_e2e_click_test": [],
+  "_push_replay": [
+   "_etf_holdings",
+   "_index_market_chart",
+   "_publish_candidates",
+   "push_channel"
+  ],
+  "_lhb": [],
+  "_pick_alpha_diag": [
+   "_kline_store"
+  ],
+  "_bb_family": [
+   "_kline_store"
+  ],
+  "_resonance_trade": [
+   "_resonance_signals"
+  ],
+  "_select_t_combo_bt": [
+   "_kline_store",
+   "_resonance_pool",
+   "_resonance_quality",
+   "_resonance_signals",
+   "_t_range"
+  ],
+  "_walk_forward": [
+   "_full_cycle_backtest",
+   "_market_db",
+   "_pool_filters",
+   "backtest_guangmo"
+  ],
+  "_wbo_t_bt": [
+   "_kline_store"
+  ],
+  "_t_trade_usecase": [
+   "_account_labels",
+   "_archetype_signal",
+   "_commodity_chain",
+   "_hk_sectors",
+   "_intraday_realtime_t",
+   "_intraday_t_signal",
+   "_kline_store",
+   "_reversal_patterns",
+   "_review_tools",
+   "_rt_quote",
+   "_stock_archetype",
+   "_swing_indicators",
+   "_t_manual_gate",
+   "_t_plan_signal",
+   "_t_range",
+   "_trade_calendar"
+  ],
+  "_wave_with_turn2": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_wave_system_bt": [
+   "_kline_store",
+   "_wave_point6",
+   "_wave_trough_bt"
+  ],
+  "_audit_leaders": [
+   "_sources"
+  ],
+  "_order_pos_gate_bt": [
+   "_kline_store",
+   "_t_position_gate"
+  ],
+  "_ambush_leader_fwd5_bt": [
+   "_kline_dual_source",
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_control_backtest": [
+   "_control_identify",
+   "_main_force"
+  ],
+  "_qmt_sim_to_view": [
+   "_qmt_live"
+  ],
+  "_sort_policy_bt": [
+   "_kline_store",
+   "_resonance_quality",
+   "_resonance_signals",
+   "_resonance_trade"
+  ],
+  "_fetch_leaders": [
+   "_kline_store",
+   "_review_tools"
+  ],
+  "_review_nodes": [],
+  "_tencent_q": [
+   "_data_mode"
+  ],
+  "_recent_regime": [
+   "_kline_store"
+  ],
+  "_highyield_cycle_bt": [
+   "_kline_store",
+   "_wave_main_battle",
+   "_wave_point6"
+  ],
+  "_hot_universe": [],
+  "_mid_node_ablation": [],
+  "_premkt_brief": [
+   "_macro_sentinel",
+   "push_channel"
+  ],
+  "_wave_fractal_bt": [
+   "_kline_store",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_add_mlcc": [
+   "_extend_cache",
+   "_kline_store",
+   "_market_db",
+   "backtest_guangmo"
+  ],
+  "_smoke_exe_ui": [
+   "_qmt_status"
+  ],
+  "_prod_paths": [
+   "_data_root"
+  ],
+  "_backtest_mainforce": [
+   "_chip_dist",
+   "_kline_store",
+   "_publish_candidates",
+   "_vp_pipeline"
+  ],
+  "secrets_util": [],
+  "_dead_cat": [
+   "_kline_store"
+  ],
+  "_diag_no_pick": [
+   "_resonance_executor",
+   "_resonance_signals",
+   "_wave_main_battle"
+  ],
+  "_wave_turn_compare": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_sync_remote_picks": [
+   "_review_tools"
+  ],
+  "_huagong_2026": [
+   "_kline_store",
+   "_wave_atr_exit",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_golden_pit_trigger": [
+   "_kline_store"
+  ],
+  "_backtest_bottom_reversal": [
+   "_kline_store",
+   "_publish_candidates",
+   "_reversal_patterns"
+  ],
+  "_market_reversal_notify": [
+   "_kline_store",
+   "_publish_candidates"
+  ],
+  "pipeline_visualizer": [],
+  "_stock_archetype": [
+   "_kline_store",
+   "_style_profile"
+  ],
+  "_holdings_sync": [
+   "_account_labels",
+   "_cybc_pool",
+   "_kline_store"
+  ],
+  "_index_crash_streak_stats": [
+   "_kline_store"
+  ],
+  "_cmd_tplan_trim": [
+   "_holdings_flow_daemon"
+  ],
+  "_crash_playbook_check": [],
+  "_loss_detail_export": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_sector_rotation_gate_bt",
+   "_wave_sector_atr_fit"
+  ],
+  "_quad_refresh": [
+   "_full_cycle_backtest",
+   "_kline_store"
+  ],
+  "_intraday_today": [],
+  "_super_holder_backtest": [],
+  "_paper_sim": [
+   "_kline_store"
+  ],
+  "_resonance_executor": [
+   "_abc_wave",
+   "_ai_position_sizer",
+   "_bb_pick_boost",
+   "_crash_circuit",
+   "_huabao_bb",
+   "_kline_store",
+   "_live_trade_switch",
+   "_market_gate_prod",
+   "_position_risk",
+   "_proc_lock",
+   "_resonance_config",
+   "_resonance_order",
+   "_resonance_pool",
+   "_resonance_quality",
+   "_resonance_range",
+   "_resonance_signals",
+   "_resonance_trade",
+   "_sector_entry",
+   "_trade_gateway",
+   "_turning_d",
+   "_wave_atr_exit",
+   "_wave_boost",
+   "_wave_direction",
+   "_wave_group_profile",
+   "_wave_main_battle",
+   "_wave_point6",
+   "_wave_signal_grade"
+  ],
+  "_huabao_bb_bt": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_t_sim_bt": [
+   "_kline_store",
+   "_t_range"
+  ],
+  "_fund_holder_top10": [
+   "_etf_share_flow"
+  ],
+  "_remote_cmd": [
+   "_pick_codes",
+   "_trade_gateway"
+  ],
+  "_regime_exit_monitor": [
+   "_holdings_flow_daemon",
+   "_index_market_chart",
+   "_kline_store",
+   "_limit_stats",
+   "_market_env",
+   "push_channel"
+  ],
+  "_sel_top3_check": [
+   "_full_cycle_backtest"
+  ],
+  "_bt_all": [],
+  "_candidate_resonance_filter": [
+   "_kline_store",
+   "_resonance_signals",
+   "_trend_gate"
+  ],
+  "_msg_responder": [
+   "_codeguard",
+   "_daily_intel",
+   "push_channel"
+  ],
+  "_bt_d5": [
+   "_bt_2020",
+   "_chip_dist",
+   "_d5_system",
+   "_feature_mining",
+   "_kline_store",
+   "_pick_history"
+  ],
+  "_resonance_signals": [
+   "_trend_gate"
+  ],
+  "_midcore_detect": [],
+  "_swing_indicators": [],
+  "_chip_dist": [
+   "_kline_store"
+  ],
+  "_xml_node_doc": [],
+  "_yang_bao_yin": [
+   "_engulf_bull"
+  ],
+  "_bt_failcases": [
+   "_chip_dist",
+   "_kline_store"
+  ],
+  "_portfolio_sim": [],
+  "_lgb_rank": [
+   "_alpha158",
+   "_factor_ic",
+   "_kline_store"
+  ],
+  "_theme_scan": [
+   "_kline_store"
+  ],
+  "_user_timing_combo_bt": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_market_support": [
+   "_kline_store"
+  ],
+  "_refine_picks": [],
+  "_rebound_chase_bt": [
+   "_kline_store"
+  ],
+  "_holdings_daily_mail": [
+   "_account_labels",
+   "_hold_age",
+   "push_channel"
+  ],
+  "_mid_select_bt": [
+   "_full_cycle_backtest",
+   "_kline_store",
+   "_usecase_bt_accuracy"
+  ],
+  "_nine_turn": [
+   "_kline_store"
+  ],
+  "_bb_pick_boost": [
+   "_bb_family",
+   "_kline_store"
+  ],
+  "_midcore_index": [],
+  "_postmortem_agents": [
+   "_kline_store",
+   "cos_utils"
+  ],
+  "_event_kb": [
+   "_industry_map"
+  ],
+  "_nodes_exec_report": [
+   "_kline_store"
+  ],
+  "_bypass_lab": [
+   "_kline_store"
+  ],
+  "_xml_graph_audit": [],
+  "_dip_confirm": [
+   "_kline_store",
+   "_market_support",
+   "_ssa"
+  ],
+  "_wave_raise_verify": [
+   "_kline_store",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_optimize_short": [
+   "_profit_backtest",
+   "_trend_proto",
+   "backtest_guangmo"
+  ],
+  "_verify_workbench": [
+   "_workbench_actions"
+  ],
+  "_main_force_profile": [
+   "_chip_dist",
+   "_main_force",
+   "_review_nodes"
+  ],
+  "_regime_exit_board_exp": [
+   "_holdings_flow_daemon",
+   "_kline_store",
+   "_limit_stats",
+   "_market_env",
+   "_regime_exit_monitor"
+  ],
+  "_long_full_bt": [
+   "_full_cycle_backtest",
+   "_phase_chain_bt"
+  ],
+  "_wave_e2e_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_resonance_signals"
+  ],
+  "_unwind": [
+   "_kline_store",
+   "_rt_quote",
+   "_t_range"
+  ],
+  "_contract_scan": [
+   "_sources"
+  ],
+  "_placement_gate": [
+   "cos_utils"
+  ],
+  "_resonance_quality": [
+   "_kline_store"
+  ],
+  "_swing_signal_bt": [
+   "_kline_store",
+   "_swing_indicators",
+   "_swing_signal"
+  ],
+  "_wave_diag_buy": [
+   "_kline_store",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_phase4_detector": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "_pullback_strategy": [
+   "_full_cycle_backtest",
+   "_pool_filters"
+  ],
+  "_limit_streak_coverage": [
+   "_kline_store",
+   "_limit_streak_bt",
+   "_pick_history"
+  ],
+  "_algo_ab_bt": [
+   "_kline_store",
+   "_market_env",
+   "_strategy_router",
+   "_t_position"
+  ],
+  "_exit_rules_bt": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map",
+   "_wave_sector_atr_fit"
+  ],
+  "_index_track": [
+   "_kline_store"
+  ],
+  "_profit_backtest": [
+   "_kline_store",
+   "_trend_proto",
+   "backtest_guangmo"
+  ],
+  "dip_rebound_stat": [
+   "_kline_store"
+  ],
+  "_wave_sell_strict": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "backtest_guangmo": [
+   "_industry_map",
+   "_kline_store",
+   "_sources"
+  ],
+  "_engulf_bull": [
+   "_kline_store"
+  ],
+  "_verify_9grid": [
+   "_full_cycle_backtest"
+  ],
+  "_qmt_data_source": [],
+  "_update_cache_inc": [
+   "_kline_store",
+   "_market_db",
+   "_multi_source",
+   "_qmt_data_source",
+   "backtest_guangmo"
+  ],
+  "_dual_strategy_by_board": [
+   "_kline_store",
+   "_market_index_gate",
+   "_sector_extra_map",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_news_fetch": [
+   "_full_cycle_backtest",
+   "_market_db"
+  ],
+  "_market_regime": [
+   "_kline_store"
+  ],
+  "_first_limit_combo_bt": [
+   "_dragon_head"
+  ],
+  "_sector_forecast": [
+   "_kline_store"
+  ],
+  "_calib_yankuang": [
+   "_kline_store",
+   "_wave_point6"
+  ],
+  "_enrich_holdings_dividend": [],
+  "_phase_c_tune": [
+   "_full_cycle_backtest"
+  ],
+  "_t_plan_signal": [
+   "_kline_store"
+  ],
+  "_final_method_stats": [
+   "_kline_store",
+   "_market_gate_prod",
+   "_sector_extra_map",
+   "_wave_point6",
+   "_wave_sector_atr_fit"
+  ],
+  "_add_rotation_sectors": [
+   "_add_leaders",
+   "_kline_store",
+   "_market_db",
+   "_rotation_engine"
+  ],
+  "_name_filter": [],
+  "_agent_score_calib_nightly": [
+   "push_channel"
+  ],
+  "_position_risk": [
+   "_resonance_signals",
+   "_wave_system_bt"
+  ],
+  "_etf_holdings": [
+   "_board_peg_report",
+   "_kline_store",
+   "_overseas_fetch",
+   "_publish_candidates",
+   "_sector_quote",
+   "_sources",
+   "_technicals",
+   "_volume_confirm"
+  ],
+  "_dividend_hold": [
+   "_dividend_watch",
+   "_kline_store",
+   "_rt_quote",
+   "cos_utils"
+  ],
+  "_qmt_fills_apply": [
+   "_qmt_live",
+   "_resonance_executor"
+  ],
+  "_phase_attr": [
+   "_full_cycle_backtest",
+   "_market_env"
+  ],
+  "_resonance_gate": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_short_gate_bt": [
+   "_kline_store",
+   "_wave_main_battle"
+  ],
+  "_market_snapshot": [
+   "_kline_store"
+  ],
+  "_phase_trace": [
+   "_chip_dist",
+   "_control_identify",
+   "_main_force"
+  ],
+  "_bt_2020_llm_hook": [],
+  "_d5_isolation": [
+   "_kline_store"
+  ],
+  "_volume_confirm": [
+   "_full_cycle_backtest"
+  ],
+  "cos_utils": [
+   "secrets_util"
+  ],
+  "_add_gold_pharma": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_state3_attr": [
+   "_full_cycle_backtest",
+   "_phase_chain_bt"
+  ],
+  "_step2_signal_strength": [],
+  "_oversold_alert": [
+   "_kline_store"
+  ],
+  "_pick_codes": [],
+  "_first_limit_gate": [
+   "auction",
+   "_dragon_head",
+   "_kline_store",
+   "_limit_streak_hint"
+  ],
+  "_left_low_bt": [
+   "_kline_store"
+  ],
+  "_review_tools": [
+   "_board_peg_report",
+   "_chip_dist",
+   "_full_cycle_backtest",
+   "_hold_age",
+   "_kline_store",
+   "_limit_streak_hint",
+   "_name_filter",
+   "_pick_eval",
+   "_sector_quote",
+   "_table_img",
+   "_table_xlsx",
+   "_unwind",
+   "_useful_cols",
+   "push_channel"
+  ],
+  "_tt_gap": [
+   "_kline_store",
+   "_signal_lib",
+   "_t_decision",
+   "_t_range",
+   "_t_trade_usecase"
+  ],
+  "_vp": [],
+  "_kline_sanitize": [
+   "_kline_store"
+  ],
+  "_main_force": [
+   "_chip_dist",
+   "_kline_store"
+  ],
+  "_export_dag_params": [
+   "_dag_node_params"
+  ],
+  "_morph_chart": [
+   "_control_identify"
+  ],
+  "_qmt_import": [
+   "_kline_store"
+  ],
+  "_wbo_short_bt2008": [
+   "_kline_clean",
+   "_kline_store",
+   "_wbo_short"
+  ],
+  "_microcap_today": [
+   "backtest_guangmo"
+  ],
+  "_qmt_store_sync": [],
+  "_intraday_t_signal": [],
+  "_rotation_engine": [
+   "_industry_map",
+   "_kline_store"
+  ],
+  "_ambush_forward_bt2": [
+   "_kline_store",
+   "_wave_sector_atr_fit"
+  ],
+  "_find_flat_friday_bounce": [
+   "_kline_store"
+  ],
+  "_wave_direction": [],
+  "dag_backtest": [
+   "_full_cycle_backtest",
+   "backtest_guangmo",
+   "dag_selection"
+  ],
+  "_holdings_mirror_apply": [
+   "_holdings_sync",
+   "_qmt_live"
+  ],
+  "_atr_stop_backtest": [
+   "_full_cycle_backtest"
+  ],
+  "_momentum_chase": [
+   "_t_position_gate"
+  ],
+  "_t_resonance": [
+   "_kline_store",
+   "_resonance_engine_bt"
+  ],
+  "_wbo_short": [
+   "_kline_store",
+   "_market_regime_boost",
+   "_resonance_executor",
+   "_resonance_gate",
+   "_resonance_pool",
+   "_wave_main_battle",
+   "_wave_point6",
+   "_wave_system_bt"
+  ],
+  "_automations_ctl": [],
+  "_e2e_profile": [],
+  "_inst_holdings": [],
+  "_tech_signal_weight_fit": [
+   "_kline_store",
+   "_tech_signal"
+  ],
+  "_quant_positions": [
+   "_holdings_flow_daemon",
+   "_kline_store"
+  ],
+  "_resonance_short_bt": [
+   "_kline_store",
+   "_resonance_signals",
+   "_resonance_trade",
+   "_trend_gate"
+  ],
+  "_pick_card": [
+   "_chip_dist",
+   "_kline_store",
+   "_pick_codes",
+   "_push_bundle",
+   "_stock_chart",
+   "push_channel"
+  ],
+  "_limit_stats": [
+   "_kline_store"
+  ],
+  "_macro_env_score": [
+   "_sources"
+  ],
+  "_board_peg_report": [
+   "_kline_store",
+   "_sector_quote",
+   "_table_xlsx",
+   "push_channel"
+  ],
+  "_loss_filter_bt": [
+   "_kline_store",
+   "_multi_algo_bt",
+   "_obv_plus_bt",
+   "_wave_system_bt"
+  ],
+  "_compare_fit_export": [],
+  "_midcore_history_report": [],
+  "_yao_tag": [
+   "_kline_store"
+  ],
+  "_wbo_managed_report": [
+   "_docsec"
+  ],
+  "_resonance_pipeline_bt": [
+   "_full_cycle_backtest",
+   "_market_env",
+   "_resonance_gate"
+  ],
+  "_eod_reflect": [
+   "_kline_store",
+   "_market_env",
+   "_push_text_cli"
+  ],
+  "_pick_attribution": [],
+  "_phase_registry": [],
+  "_phase_loser_mine": [
+   "_full_cycle_backtest",
+   "_phase_chain_bt",
+   "_phase_core",
+   "_phase_factors"
+  ],
+  "_daily_intel": [
+   "_commodity_chain",
+   "_data_root",
+   "_hk_sectors",
+   "_index_market_chart",
+   "_intraday",
+   "_kline_store",
+   "_macro_futures",
+   "_macro_sentinel",
+   "_market_db",
+   "_market_scan",
+   "_news_watch",
+   "_offhour_watch",
+   "_prod_paths",
+   "_publish_candidates",
+   "_sector_quote",
+   "_sources",
+   "_table_csv",
+   "_table_img",
+   "_table_xlsx",
+   "_useful_cols",
+   "backtest_guangmo",
+   "push_channel"
+  ],
+  "_dilution_feed": [],
+  "_qmt_sim_positions": [
+   "_qmt_sim_to_view",
+   "_rt_quote"
+  ],
+  "_midlong_ceiling": [],
+  "_stats_workbench": [
+   "_ambush_rank",
+   "_first_limit_bt",
+   "_hold_age",
+   "_review_tools",
+   "_signal_ledger",
+   "cos_utils"
+  ],
+  "_t_range": [
+   "_bench_gate",
+   "_dividend_drift",
+   "_kline_store",
+   "_market_env",
+   "_review_tools",
+   "_strategy_router",
+   "_t_decision",
+   "_t_position"
+  ],
+  "_market_regime_boost": [
+   "_market_env",
+   "_wave_system_bt"
+  ],
+  "_bear_sector_bt": [
+   "_bear_rebound_bt",
+   "_industry_map",
+   "_kline_store"
+  ],
+  "_broker_bank_lead": [
+   "_kline_store"
+  ],
+  "_proc_lock": [],
+  "_daemon_ctl": [
+   "_codeguard",
+   "_trade_calendar"
+  ],
+  "_kline_dual_source": [
+   "_kline_store",
+   "_qmt_data_source"
+  ],
+  "_ai_position_sizer": [
+   "_crash_circuit",
+   "_kechuang_gate_verify",
+   "_kline_store"
+  ],
+  "_tech_signal_bt": [
+   "_kline_store",
+   "_tech_signal"
+  ],
+  "svg_to_png": [],
+  "_bench_gate": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_resonance_range": [
+   "_kline_store"
+  ],
+  "_when_to_buy": [
+   "_kline_store",
+   "_market_gate_prod",
+   "_phase4_indicators",
+   "_wave_point6"
+  ],
+  "_ledger_bucket_calib": [
+   "_kline_store",
+   "_market_env"
+  ],
+  "_national_flow_detail": [
+   "_etf_holdings",
+   "_national_flow",
+   "_national_flow_fit"
+  ],
+  "_ruixinwei_obv": [
+   "_kline_store",
+   "_phase4_indicators",
+   "_sector_extra_map"
+  ],
+  "mcp_stock_server": [
+   "_ask_data"
+  ],
+  "_kline_expand_highdiv": [
+   "_kline_rebuild",
+   "_long_value_gate"
+  ],
+  "push_channel": [
+   "_sources"
+  ],
+  "_diag_long": [
+   "_full_cycle_backtest",
+   "_with23_backtest"
+  ],
+  "_fourier_cycle": [
+   "_kline_store"
+  ],
+  "_inbox_analyze": [
+   "push_channel"
+  ],
+  "_fund_plan_bt": [
+   "_fund_klines",
+   "_kline_store"
+  ],
+  "_amp_regime_stats": [],
+  "_fix_cache_names": [
+   "_kline_store"
+  ],
+  "_backtest_pipeline": [
+   "_chip_dist",
+   "_kline_store",
+   "_vp_pipeline"
+  ],
+  "_trade_params": [
+   "_account_labels",
+   "_hold_age",
+   "_kline_store",
+   "_market_support",
+   "_qmt_live",
+   "_t_range"
+  ],
+  "_sector_flow_strength": [
+   "_publish_candidates",
+   "_sources"
+  ],
+  "_fed_cycle_bt": [
+   "_kline_store"
+  ],
+  "_sector_cycle_probe": [
+   "_kline_store"
+  ],
+  "_long_value_table": [
+   "_adj_price",
+   "_kline_store",
+   "_long_value_gate"
+  ],
+  "_wave_point6": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "generate_cs_architecture": [
+   "pipeline_visualizer",
+   "svg_to_png"
+  ],
+  "_export_ml_model": [
+   "_full_cycle_backtest"
+  ],
+  "_push_text_cli": [
+   "push_channel"
+  ],
+  "_streak_board_bt": [
+   "_kline_store",
+   "_pick_grade",
+   "_pick_hit_rate"
+  ],
+  "_psych_factor_bt": [
+   "_full_cycle_backtest",
+   "_kline_store"
+  ],
+  "_resonance_timing_bt": [
+   "_kline_store",
+   "_resonance_gate"
+  ],
+  "_hindsight_report": [
+   "_full_cycle_backtest",
+   "_walk_forward",
+   "backtest_guangmo"
+  ],
+  "_patch_sell_rules": [],
+  "_bear_rebound_bt": [
+   "_kline_store"
+  ],
+  "_sector_entry": [
+   "_kline_store",
+   "_swing_indicators"
+  ],
+  "_node_impact_bt": [
+   "_kline_store",
+   "_node_ablation_bt"
+  ],
+  "_tdx_import": [],
+  "_dividend_cycle_bt": [
+   "_kline_store"
+  ],
+  "_tech_lowpos_bt": [
+   "_kline_store",
+   "_tech_signal",
+   "_tech_signal_weight_fit"
+  ],
+  "_long_chain_ab": [
+   "_phase_chain_bt"
+  ],
+  "_workbench_actions": [
+   "_kline_store",
+   "_unwind",
+   "cloud_download"
+  ],
+  "_qmt_history_sync": [],
+  "_index_chart": [
+   "_kline_store",
+   "backtest_guangmo"
+  ],
+  "_workbench": [
+   "_cost_floor",
+   "_dynamic_sell",
+   "_kline_store"
+  ],
+  "_technicals": [
+   "_indicators",
+   "_kline_store"
+  ],
+  "generate_full_architecture": [
+   "pipeline_visualizer"
+  ],
+  "_cost_ma": [
+   "_chip_dist",
+   "_kline_store"
+  ],
+  "_market_gate_prod": [
+   "_kline_store",
+   "_phase4_indicators"
+  ],
+  "_wave_trough_bt": [
+   "_kline_store",
+   "_resonance_signals"
+  ],
+  "_auto_orders": [
+   "_qmt_inner_config",
+   "_qmt_snapshot"
+  ],
+  "_backtest5d": [
+   "_chip_dist",
+   "_kline_store",
+   "_vp"
+  ],
+  "_backtest_dip_rebound": [],
+  "_qmt_demo_flow": [
+   "_live_trade_switch",
+   "_qmt_inner_config",
+   "_resonance_executor"
+  ],
+  "_board_ab": [
+   "_kline_store"
+  ],
+  "_consensus_bt": [
+   "_full_cycle_backtest"
+  ],
+  "_wave_group_profile": [
+   "_stock_archetype",
+   "_style_profile"
+  ],
+  "_dividend_watch": [
+   "_dilution_feed",
+   "_kline_store",
+   "_rt_quote",
+   "cos_utils",
+   "push_channel"
+  ],
+  "_wave_plan_bt": [
+   "_kline_store",
+   "_wave_fractal_bt",
+   "_wave_point6",
+   "_wave_system_bt",
+   "_wave_trough_bt"
+  ],
+  "_market_reversal_live": [
+   "_kline_store"
+  ],
+  "_t_scale_grid": [
+   "_commodity_chain",
+   "_hk_sectors",
+   "_t_trade_backtest",
+   "_t_trade_usecase"
+  ],
+  "_analysis_today": [
+   "backtest_guangmo"
+  ],
+  "_refit_experiment": [
+   "_full_cycle_backtest",
+   "_walk_forward",
+   "backtest_guangmo"
+  ],
+  "_bt_2015_rebound": [
+   "_kline_store"
+  ],
+  "_phase4_indicators": [],
+  "_intraday_tencent": [],
+  "_mainforce_defense": []
+ },
+ "used_by": {
+  "_signal_lib": [
+   "_tt_gap",
+   "_useful_cols"
+  ],
+  "_etf_walk_forward": [
+   "_fetch_etf_history"
+  ],
+  "_market_env": [
+   "_algo_ab_bt",
+   "_bt_2020",
+   "_eod_reflect",
+   "_july2026_abc_bt",
+   "_keep_nodes_bt",
+   "_ledger_bucket_calib",
+   "_market_regime_boost",
+   "_market_regime_stats",
+   "_phase_attr",
+   "_phase_coef_bt",
+   "_phase_core",
+   "_phase_factor_bt",
+   "_phase_gate_bt",
+   "_position_diag",
+   "_publish_candidates",
+   "_regime_coef_bt",
+   "_regime_exit_board_exp",
+   "_regime_exit_bt",
+   "_regime_exit_monitor",
+   "_regime_gate",
+   "_resonance_pipeline_bt",
+   "_signal_bonus_bt",
+   "_t_plan_text",
+   "_t_position",
+   "_t_range",
+   "_wbo_managed_bt"
+  ],
+  "dag_selection": [
+   "_ab_fit_vs_default_select",
+   "dag_backtest"
+  ],
+  "_macro_gold_chain": [],
+  "_stop_order": [],
+  "_table_csv": [
+   "_daily_intel",
+   "_publish_candidates",
+   "_push_holdings",
+   "_table_xlsx",
+   "_useful_cols"
+  ],
+  "_highyield_intraday_t": [],
+  "_index_market_chart": [
+   "_daily_intel",
+   "_market_regime_stats",
+   "_publish_candidates",
+   "_push_replay",
+   "_regime_exit_monitor"
+  ],
+  "_position_signal_bt": [],
+  "cloud_upload_params": [],
+  "_obv_plus_bt": [
+   "_loss_filter_bt"
+  ],
+  "_gen_candidate_universe": [],
+  "_history_dag_run": [],
+  "_probe_last_week_funnel": [],
+  "_build_board_index": [],
+  "_account_labels": [
+   "_holdings_daily_mail",
+   "_holdings_mgmt",
+   "_holdings_sync",
+   "_publish_candidates",
+   "_push_bundle",
+   "_t_plan_text",
+   "_t_trade_usecase",
+   "_trade_params",
+   "_useful_cols"
+  ],
+  "_multiday_backtest": [],
+  "_slope_position_bt": [],
+  "_calendar_season": [
+   "_publish_candidates"
+  ],
+  "_intraday_pull_backtest": [],
+  "_pool_filters": [
+   "_august_diag",
+   "_august_fit",
+   "_august_rotation_fit",
+   "_bt_2020",
+   "_feature_gap",
+   "_filter_compare",
+   "_full_cycle_backtest",
+   "_idea_scan",
+   "_loss_diagnose",
+   "_pullback_strategy",
+   "_sector_filter_audit",
+   "_six_month_review",
+   "_tune_filters",
+   "_usecase_scan",
+   "_walk_forward"
+  ],
+  "_point6_boost_test": [],
+  "_qmt_dat_import": [],
+  "_yao_features": [],
+  "_regime_gate": [
+   "_bt_2020",
+   "_phase_coef_bt",
+   "_quality_gate",
+   "_regime_coef_bt",
+   "_signal_bonus_bt"
+  ],
+  "_first_limit_gate_bt": [],
+  "_kline_universe": [],
+  "_bb_family_bt": [],
+  "_resonance_engine_bt": [
+   "_bt_2020",
+   "_t_position_gate",
+   "_t_resonance",
+   "dag_selection"
+  ],
+  "_today_market": [],
+  "_t_range_audit": [],
+  "_low_win_recon": [],
+  "_rt_quote": [
+   "auction",
+   "_dip_rebound_pick",
+   "_dividend_hold",
+   "_dividend_watch",
+   "_qmt_sim_positions",
+   "_qmt_status",
+   "_t_plan_text",
+   "_t_trade_usecase",
+   "_unwind",
+   "_watchlist"
+  ],
+  "_trend_proto": [
+   "_optimize_short",
+   "_profit_analyze",
+   "_profit_backtest"
+  ],
+  "_params_by_stake": [],
+  "_agent_score_layer": [
+   "_agent_score_backtest",
+   "_agent_score_calib",
+   "_agent_score_validate",
+   "_score_layer_bt"
+  ],
+  "_trading_selftest": [],
+  "_crash_dashboard": [
+   "_publish_candidates"
+  ],
+  "_trade_workbench": [],
+  "_apk_picks": [
+   "cloud_download"
+  ],
+  "_adj_price": [
+   "_long_value_gate",
+   "_long_value_table"
+  ],
+  "_crash_recovery": [],
+  "_trade_gateway": [
+   "_auto_sell",
+   "_qmt_live",
+   "_remote_cmd",
+   "_resonance_executor"
+  ],
+  "_extend_cache": [
+   "_add_leaders",
+   "_add_mlcc",
+   "_add_sector_cores"
+  ],
+  "_ambush_real_bt": [],
+  "_ml_ensemble": [],
+  "_unwind_bt": [],
+  "_minute_history_fetch": [],
+  "_factor_snap_log": [
+   "_publish_candidates"
+  ],
+  "_rt_quote_check": [],
+  "_etf_five_condition_bt": [],
+  "_industry_leader_map": [],
+  "_fail_mine_short": [],
+  "_table_img": [
+   "_apk_picks",
+   "_daily_intel",
+   "_pick_journal",
+   "_publish_candidates",
+   "_review_tools",
+   "_table_csv",
+   "_wf_2008_report"
+  ],
+  "_year_backtest": [],
+  "push_bigfile": [],
+  "_stabilize_dip_stat": [],
+  "_longterm_universe": [],
+  "_cybc_cache": [
+   "_cybc_pool",
+   "_expand_kstore"
+  ],
+  "_vpaper": [],
+  "_merge_fit_export": [],
+  "_national_flow_fit": [
+   "_national_flow_detail"
+  ],
+  "_bugfix_ab_bt": [],
+  "_quality_gate": [],
+  "_phase_coef_bt": [
+   "_phase_factor_bt",
+   "_phase_gate_bt"
+  ],
+  "_sector_gate": [
+   "_macro_oil_gold_review",
+   "_pool_filters",
+   "_sector_heatmap"
+  ],
+  "_etf_share_flow": [
+   "_fund_holder_top10"
+  ],
+  "_doc_backtest": [],
+  "_sector_regime_study": [],
+  "_abc_wave": [
+   "_mid_anchor_bt",
+   "_resonance_executor"
+  ],
+  "_dividend_trend_timing": [],
+  "_t_trade_backtest": [
+   "_t_scale_grid"
+  ],
+  "_archetype_fetch": [],
+  "_cybc_pool": [
+   "_holdings_sync"
+  ],
+  "_resonance_pool": [
+   "_minute_history_fetch",
+   "_qmt_pool_export",
+   "_resonance_executor",
+   "_select_t_combo_bt",
+   "_wbo_short"
+  ],
+  "_expand_kstore": [
+   "_add_kline_codes"
+  ],
+  "_agent_score_validate": [],
+  "_vnpy_broker": [],
+  "_intraday_segment_stats": [
+   "_intraday_segment_backtest"
+  ],
+  "_qmt_live": [
+   "_holdings_mirror_apply",
+   "_qmt_fills_apply",
+   "_qmt_sim_to_view",
+   "_trade_params"
+  ],
+  "_deep_final_bt": [],
+  "_watchlist_sync": [
+   "cloud_download"
+  ],
+  "_channel_weave_bt": [],
+  "_open_lock_leader": [],
+  "_trade_guard": [
+   "_trade_gateway"
+  ],
+  "_etf_national_report": [],
+  "_merge_id1": [],
+  "_kline_rootcause_report": [],
+  "_ssa": [
+   "_dip_confirm",
+   "_launch_signal"
+  ],
+  "_first_limit_bins": [],
+  "_first_limit_open_bt": [],
+  "_limit_up_followup": [],
+  "_style_cluster": [],
+  "_control_chart": [],
+  "_trend_combo_bt": [],
+  "_strategy_router": [
+   "_algo_ab_bt",
+   "_t_range"
+  ],
+  "_qmt_snapshot": [
+   "_auto_orders"
+  ],
+  "publish_close_round": [],
+  "_mid_anchor_bt": [],
+  "_push_holdings": [],
+  "_cycle_regime_bt": [],
+  "_t_position_gate_bt": [],
+  "_sync_board_index": [],
+  "_archetype_signal": [
+   "_archetype_bt",
+   "_t_trade_usecase"
+  ],
+  "_t_direction_gate": [
+   "_intraday_realtime_t"
+  ],
+  "_wave_plan_fast": [],
+  "_leader_priority_bt": [],
+  "_t_intraday_bt": [],
+  "_node_score_weights": [],
+  "_xml_sync_audit": [],
+  "_first_limit_bt": [
+   "_stats_workbench"
+  ],
+  "_position_signal": [
+   "_position_signal_bt"
+  ],
+  "_sector_filter_audit": [],
+  "_small_pool_trim": [],
+  "_period_bt_2008": [],
+  "_ask_data": [
+   "mcp_stock_server"
+  ],
+  "_kline_rebuild": [
+   "_kline_expand_highdiv"
+  ],
+  "_control_identify": [
+   "_control_backtest",
+   "_control_chart",
+   "_morph_chart",
+   "_phase_trace"
+  ],
+  "_distribution_risk": [],
+  "_find_july_aretrace": [],
+  "_national_flow": [
+   "_national_flow_detail",
+   "_national_flow_fit"
+  ],
+  "_fund_klines": [
+   "_etf_five_condition_bt",
+   "_fund_plan_bt"
+  ],
+  "_step1_kstrength": [],
+  "_leader_obv_bt": [],
+  "_sector_flow_stats": [],
+  "_tune_filters": [],
+  "_industry_map": [
+   "_bear_sector_bt",
+   "_event_kb",
+   "_gsp_diffusion",
+   "_market_scan",
+   "_phase_coef_bt",
+   "_phase_core",
+   "_phase_factor_bt",
+   "_publish_candidates",
+   "_rotation_engine",
+   "_sector_gate",
+   "backtest_guangmo"
+  ],
+  "_pool_maintain": [],
+  "_push_qq": [],
+  "_nine_turn_market_bt": [],
+  "_t_plan_text": [
+   "_publish_candidates"
+  ],
+  "_position_diag": [
+   "_t_plan_text"
+  ],
+  "_qmt_request": [],
+  "_august_fit": [],
+  "_push_drill": [],
+  "_signal_bonus_bt": [],
+  "_multi_algo_bt": [
+   "_keep_nodes_bt",
+   "_loss_filter_bt"
+  ],
+  "_qmt_status": [
+   "_smoke_exe_ui"
+  ],
+  "_t_position_gate": [
+   "_momentum_chase",
+   "_order_pos_gate_bt",
+   "_t_decision",
+   "_t_position_gate_bt"
+  ],
+  "_pick_quality_gate": [],
+  "_wbo_t_opt": [],
+  "_index_year_overlay": [],
+  "_macro_futures": [
+   "_commodity_chain",
+   "_daily_intel",
+   "_factor_snap_log",
+   "_publish_candidates"
+  ],
+  "_reversal_patterns": [
+   "_backtest_bottom_reversal",
+   "_oversold_relax",
+   "_publish_candidates",
+   "_reversal_signal_bt",
+   "_t_trade_usecase",
+   "_vp_pipeline"
+  ],
+  "_limit_up_resonance_bt": [],
+  "_phase4_bt": [],
+  "_user_vault": [
+   "_qmt_inner_config",
+   "_resonance_config"
+  ],
+  "_hold_age": [
+   "_holdings_daily_mail",
+   "_holdings_flow_daemon",
+   "_publish_candidates",
+   "_review_tools",
+   "_stats_workbench",
+   "_trade_params"
+  ],
+  "_august_report": [],
+  "_indicators": [
+   "_etf_buy",
+   "_stop_order",
+   "_technicals"
+  ],
+  "_sector_rotation_gate_bt": [
+   "_loss_detail_export",
+   "_strategy_router_v2"
+  ],
+  "_war_oil_rate_stats": [],
+  "_fetch_etf_history": [],
+  "_market_index_gate": [
+   "_dual_strategy_by_board",
+   "_point6_boost_test",
+   "_point6_by_market"
+  ],
+  "_netdiag": [],
+  "_midcore_report": [],
+  "_hot_sector_pool": [
+   "_dip_scan"
+  ],
+  "_etf_buy": [
+   "_etf_fund_stat",
+   "_etf_publish",
+   "_etf_strategy_lab",
+   "_stop_order"
+  ],
+  "_highyield_t_bt2": [],
+  "_feature_mining": [
+   "_bt_d5"
+  ],
+  "_response_fit": [],
+  "_push_bundle": [
+   "_pick_card",
+   "_publish_candidates",
+   "_qmt_live",
+   "_review_bundle",
+   "_shrink_smallcap",
+   "_useful_cols",
+   "publish_close_round"
+  ],
+  "_loss_diagnose": [],
+  "_ml_predict": [
+   "_fund_gate_backtest",
+   "_ml_3y",
+   "_winrate_gate"
+  ],
+  "_patrol_history_bt": [],
+  "_push_clean": [],
+  "_sector_flow_bt": [
+   "_sector_flow_reverse"
+  ],
+  "_t_manual_gate": [
+   "_t_trade_usecase"
+  ],
+  "_wbo_exit_opt": [],
+  "_inject_channel_weave": [],
+  "_leaders_wbo_bt2": [],
+  "_phase_factor_bt": [],
+  "_maintain_caliber": [
+   "_bt_2020",
+   "_patrol_recent"
+  ],
+  "_self_review": [
+   "_response_fit"
+  ],
+  "_wave_sector_fit": [],
+  "_sector_fundflow": [
+   "_bt_2020",
+   "_holdings_flow_daemon",
+   "_macro_oil_gold_review",
+   "_market_context",
+   "_sector_gate",
+   "_sector_heatmap"
+  ],
+  "_midcore_history_scan": [],
+  "_qmt_pool_export": [
+   "_publish_candidates"
+  ],
+  "_sector_heatmap": [
+   "_publish_candidates"
+  ],
+  "_market_context": [
+   "_publish_candidates"
+  ],
+  "_table_xlsx": [
+   "_board_peg_report",
+   "_daily_intel",
+   "_review_tools"
+  ],
+  "_sources": [
+   "_audit_leaders",
+   "_contract_scan",
+   "_daily_intel",
+   "_etf_holdings",
+   "_etf_share_flow",
+   "_intraday",
+   "_macro_env_score",
+   "_macro_gold_chain",
+   "_macro_oil_gold_review",
+   "_macro_sentinel",
+   "_market_scan",
+   "_multi_source",
+   "_netdiag",
+   "_news_watch",
+   "_overseas_fetch",
+   "_sector_flow_strength",
+   "_sector_fundflow",
+   "_sector_quote",
+   "_stock_fundflow",
+   "_today_market",
+   "backtest_guangmo",
+   "push_channel"
+  ],
+  "_archetype_bt": [],
+  "_resonance_ambush": [
+   "_bt_regression_select",
+   "_publish_candidates"
+  ],
+  "_phase_ablation": [],
+  "_wave_atr_exit": [
+   "_huagong_2026",
+   "_resonance_executor",
+   "_strategy_router_v2"
+  ],
+  "_apk_log_fetch": [],
+  "_index_bottom_study": [],
+  "_turning_d": [
+   "_resonance_executor"
+  ],
+  "_wave_combo_bt": [],
+  "_payoff_winrate_pareto": [],
+  "_sector_momentum_backtest": [],
+  "_wave_decay": [
+   "_wave_boost",
+   "_wave_full_flow_bt"
+  ],
+  "_phase_migration_map": [],
+  "_dynamic_kline": [],
+  "_etf_flow": [],
+  "_case_study": [],
+  "_mid_leader_bt": [],
+  "_ambush_forward_bt": [],
+  "_qmt_history_probe": [],
+  "_selection_paradigm_bt": [],
+  "_style_profile": [
+   "_stock_archetype",
+   "_style_cluster",
+   "_wave_group_profile"
+  ],
+  "_t_fuse_bt": [],
+  "_dividend_defense_bt": [],
+  "_august_diag": [],
+  "_core_pick_bt": [],
+  "_ttrade_walk_forward": [],
+  "_intraday": [
+   "_auto_sell",
+   "_daily_intel",
+   "_stock_chart",
+   "_t_intraday_stats"
+  ],
+  "_bridge_daemon": [],
+  "_etf_publish": [],
+  "_sector_extra_map": [
+   "_capital_backtest",
+   "_deep_final_bt",
+   "_dual_strategy_by_board",
+   "_exit_rules_bt",
+   "_final_method_stats",
+   "_gate_cut_analysis",
+   "_kechuang_gate_verify",
+   "_loss_detail_export",
+   "_loss_resonance_analysis",
+   "_market_index_gate",
+   "_point6_boost_test",
+   "_point6_by_market",
+   "_ruixinwei_obv",
+   "_sector_rotation_gate_bt",
+   "_trend_combo_bt",
+   "_turning_point_bt",
+   "_wave_filter_multidim",
+   "_wave_point6_bt",
+   "_wave_regime_gate_bt",
+   "_wave_sector_atr_fit",
+   "_wave_sector_fit",
+   "_wave_turn_compare",
+   "_wave_with_turn",
+   "_wave_with_turn2"
+  ],
+  "_feature_gap": [
+   "_tune2"
+  ],
+  "_with23_backtest": [
+   "_diag_long"
+  ],
+  "_regime_pick_rank": [],
+  "_auto_sell": [],
+  "_tail_ultra": [],
+  "_minute_sanitize": [
+   "_qmt_minute_sync"
+  ],
+  "_inst_buy_backtest": [],
+  "_phase_tp_sl_bt": [],
+  "_watchdog": [],
+  "_resonance_order": [
+   "_resonance_executor",
+   "_resonance_order_bt",
+   "_resonance_pnl_method"
+  ],
+  "_ambush_rank": [
+   "_publish_candidates",
+   "_stats_workbench"
+  ],
+  "_qmt_preflight": [],
+  "_cost_floor": [
+   "_workbench"
+  ],
+  "_usecase_scan": [],
+  "_alpha158": [
+   "_factor_ic",
+   "_lgb_rank"
+  ],
+  "_wbo_ddgate_grid": [],
+  "_gate_cut_analysis": [],
+  "_review_bundle": [
+   "_publish_candidates"
+  ],
+  "_fund_guard": [
+   "_fund_gate_backtest",
+   "_publish_candidates",
+   "_regime_pick_rank",
+   "_shrink_smallcap"
+  ],
+  "_stock_chart": [
+   "_pick_card"
+  ],
+  "cloud_upload_db": [],
+  "_highyield_t_bt": [],
+  "_watchlist": [
+   "_watchlist_sync"
+  ],
+  "_idx_trend": [],
+  "_kline_clean": [
+   "_kline_store",
+   "_wbo_managed_bt",
+   "_wbo_short_bt2008"
+  ],
+  "_defensive_nav_batch": [],
+  "_step1_refs": [],
+  "_wave_closed_loop_bt": [],
+  "_midcore_profile": [],
+  "_short_bt2008_report": [],
+  "_sector_rotation_bt": [
+   "_mid_anchor_bt"
+  ],
+  "_multi_source": [
+   "_kline_add_codes",
+   "_update_cache_inc"
+  ],
+  "_backtest_dip_v3": [],
+  "_gen_env_pipelines": [],
+  "_dip_right_side_bt": [],
+  "_auction_leader": [
+   "_auction_leader_bt",
+   "_publish_candidates"
+  ],
+  "_full_cycle_backtest": [
+   "_ab_fit_vs_default",
+   "_ab_fit_vs_default_select",
+   "_agent_score_backtest",
+   "_agent_score_validate",
+   "_announce_fetch",
+   "_atr_stop_backtest",
+   "_august_report",
+   "_august_selection",
+   "_big_yang_low_pos",
+   "_bt_2020",
+   "_consensus_bt",
+   "_dd_analysis",
+   "_diag_long",
+   "_divergence",
+   "_etf_walk_forward",
+   "_export_ml_model",
+   "_export_params",
+   "_factor_gate_backtest",
+   "_feature_gap",
+   "_filter_compare",
+   "_fit_select_v2",
+   "_fund_gate_backtest",
+   "_gap_t_study",
+   "_hindsight_report",
+   "_idea_scan",
+   "_leader_priority_bt",
+   "_long_cycle_pos_bt",
+   "_long_full_bt",
+   "_loss_diagnose",
+   "_low_win_recon",
+   "_mid_select_bt",
+   "_mid_six_screen_bt",
+   "_ml_3y",
+   "_ml_predict",
+   "_news_fetch",
+   "_params_compare",
+   "_phase_attr",
+   "_phase_c_tune",
+   "_phase_chain_bt",
+   "_phase_loser_mine",
+   "_pick_archive",
+   "_pick_history",
+   "_psych_factor_bt",
+   "_publish_candidates",
+   "_pullback_strategy",
+   "_quad_refresh",
+   "_refit_experiment",
+   "_resonance_pipeline_bt",
+   "_response_fit",
+   "_review_backtest",
+   "_review_tools",
+   "_scan_week",
+   "_score_layer_bt",
+   "_sel_top3_check",
+   "_self_review",
+   "_six_month_review",
+   "_sl_tune",
+   "_state3_ab_bt",
+   "_state3_attr",
+   "_t_decision",
+   "_trade_workbench",
+   "_tune2",
+   "_tune_filters",
+   "_usecase_bt_accuracy",
+   "_verify_9grid",
+   "_verify_parity",
+   "_volume_confirm",
+   "_walk_forward",
+   "_walk_forward_2020",
+   "_winrate_gate",
+   "_with23_backtest",
+   "dag_backtest",
+   "dag_selection"
+  ],
+  "_market_db": [
+   "_add_leaders",
+   "_add_mlcc",
+   "_add_rotation_sectors",
+   "_add_sector_cores",
+   "_daily_active_pool",
+   "_daily_intel",
+   "_history_dag_run",
+   "_init_pool_sectors",
+   "_news_fetch",
+   "_pool_maintain",
+   "_publish_candidates",
+   "_update_cache_inc",
+   "_walk_forward",
+   "dip_crossstar_stat",
+   "verify_market_db"
+  ],
+  "_ssa_regime_bt": [],
+  "_wave_fill_rate_bt": [],
+  "_live_trade_switch": [
+   "_crash_auto_exit",
+   "_qmt_demo_flow",
+   "_qmt_inner_config",
+   "_qmt_preflight",
+   "_resonance_executor"
+  ],
+  "_pick_journal": [],
+  "_bootstrap": [],
+  "_extend_history_2008": [],
+  "_tune2": [],
+  "_resonance_hold_vs_t": [],
+  "_factor_gate_backtest": [],
+  "_resonance_recent_retro": [],
+  "_shrink_smallcap": [
+   "_publish_candidates"
+  ],
+  "_leaders_wbo_bt": [],
+  "_verify_regex": [],
+  "_sector_season": [],
+  "_stock_diag": [],
+  "_announce_fetch": [],
+  "_tech_signal": [
+   "_signal_list_bt",
+   "_tech_lowpos_bt",
+   "_tech_signal_bt",
+   "_tech_signal_pos",
+   "_tech_signal_weight_fit"
+  ],
+  "_walk_forward_2020": [],
+  "_amp_regime_wf_bt": [],
+  "_backtest_dip_ab": [],
+  "_long_cycle_pos_bt": [],
+  "_step3_minsignal": [],
+  "_t_research_bt": [],
+  "_sentiment_factor": [],
+  "_phase_gate_grid": [],
+  "_wave_history_stats": [],
+  "_holder_signals": [
+   "_national_flow"
+  ],
+  "_session_profile": [
+   "_intraday_realtime_t",
+   "_publish_candidates"
+  ],
+  "_init_pool_sectors": [],
+  "_kc_dump_sector": [],
+  "_kechuang_gate_verify": [
+   "_ai_position_sizer",
+   "_deep_final_bt",
+   "_strategy_router_v2",
+   "_wave_alert_export"
+  ],
+  "_sector_quote": [
+   "_board_peg_report",
+   "_crash_dashboard",
+   "_daily_intel",
+   "_dragon_head",
+   "_engine_compare",
+   "_etf_holdings",
+   "_fund_guard",
+   "_launch_signal",
+   "_publish_candidates",
+   "_review_tools",
+   "_shrink_smallcap",
+   "_stock_brief"
+  ],
+  "_wave_main_battle": [
+   "_diag_main_buy",
+   "_diag_no_pick",
+   "_highyield_cycle_bt",
+   "_highyield_t_bt",
+   "_leaders_wbo_bt",
+   "_leaders_wbo_bt2",
+   "_midlong_res_bt",
+   "_period_bt_2008",
+   "_position_signal",
+   "_resonance_executor",
+   "_short_gate_bt",
+   "_wbo_exit_opt",
+   "_wbo_managed_bt",
+   "_wbo_pick_opt",
+   "_wbo_short",
+   "_yao_pattern_bt"
+  ],
+  "_wave_point6_bt": [],
+  "_trend_pattern_signal_bt": [],
+  "_macro_oil_gold_review": [],
+  "_wbo_managed_bt": [
+   "_wbo_ddgate_grid"
+  ],
+  "_dip_rebound_pick": [],
+  "trading_api": [
+   "_trading_selftest"
+  ],
+  "_long_node_ablation": [],
+  "_crash_circuit_bt": [],
+  "_resonance_gate_run": [],
+  "_nshape_break": [],
+  "_wave_peak_trough_core": [],
+  "_emotion_leader_bt": [],
+  "_recent3_fit": [],
+  "_national_flow_event": [],
+  "_t_batch_bt": [],
+  "_cycle_stats": [
+   "_review_backtest"
+  ],
+  "_crash_bottom_accuracy": [],
+  "_dip_scan": [],
+  "_gsp_diffusion": [
+   "_phase_coef_bt",
+   "_phase_core",
+   "_phase_factor_bt",
+   "_phase_gate_bt"
+  ],
+  "auction": [
+   "_first_limit_gate",
+   "_publish_candidates"
+  ],
+  "_news_watch": [
+   "_daily_intel",
+   "_market_scan"
+  ],
+  "_swap_gate_bt": [],
+  "_pre_launch_scanner": [],
+  "_useful_cols": [
+   "_daily_intel",
+   "_publish_candidates",
+   "_push_bundle",
+   "_review_tools",
+   "_shrink_smallcap"
+  ],
+  "_wave_entry_mode_bt": [],
+  "_tech_signal_pos": [],
+  "_obv_sector_bt": [],
+  "_signal_ledger": [
+   "_stats_workbench"
+  ],
+  "_crash_auto_exit": [
+   "_holdings_flow_daemon"
+  ],
+  "_qmt_probe": [],
+  "_limit_streak_bt": [
+   "_limit_streak_coverage",
+   "_limit_streak_hint"
+  ],
+  "_factor_ic": [
+   "_lgb_rank"
+  ],
+  "_apply_fit_results": [],
+  "_hk_sectors": [
+   "_daily_intel",
+   "_factor_snap_log",
+   "_t_scale_grid",
+   "_t_trade_usecase"
+  ],
+  "_add_kline_codes": [],
+  "_phase_winrate_bt": [],
+  "_weekly_refit": [],
+  "inspect_market_db": [],
+  "_yao_pattern_bt": [],
+  "_kotlin_feats": [
+   "_verify_parity"
+  ],
+  "_fit_select_v2": [],
+  "_market_regime_stats": [
+   "_war_oil_rate_stats"
+  ],
+  "_verify_layers": [],
+  "_div_fin_ratio": [],
+  "_bt_regression_select": [],
+  "_dag_vs_phase_stats": [],
+  "_sector_rally_lifecycle": [],
+  "_long_param_exp": [],
+  "verify_market_db": [],
+  "_phase_early_attr": [],
+  "_dividend_stats": [],
+  "_cycle_match": [],
+  "_ab_fit_vs_default": [],
+  "_etf_strategy_lab": [],
+  "_factor_guard": [],
+  "_national_team_cost": [],
+  "_auction_leader_bt": [],
+  "_highyield_t_bt3": [],
+  "_wave_group_fit": [
+   "_wave_sector_fit"
+  ],
+  "_fund_gate_backtest": [],
+  "_diag_main_buy": [],
+  "_state3_ab_bt": [],
+  "_t_intraday_stats": [],
+  "_data_root": [
+   "_daily_intel",
+   "_overseas_fetch",
+   "_prod_paths",
+   "_sources"
+  ],
+  "_winrate_gate": [],
+  "_baostock_import": [],
+  "_publish_candidates": [
+   "_backtest_bottom_reversal",
+   "_backtest_mainforce",
+   "_bt_regression_select",
+   "_crash_recovery",
+   "_daily_intel",
+   "_etf_holdings",
+   "_fund_gate_backtest",
+   "_market_reversal_notify",
+   "_pre_launch_scanner",
+   "_push_drill",
+   "_push_holdings",
+   "_push_replay",
+   "_sector_flow_strength",
+   "_stop_order",
+   "_swing_bottom",
+   "publish_close_round"
+  ],
+  "_streak_gate": [],
+  "_long_value_gate": [
+   "_kline_expand_highdiv",
+   "_long_value_table"
+  ],
+  "_add_sector_cores": [],
+  "cloud_download": [
+   "_apk_log_fetch",
+   "_publish_candidates",
+   "_push_bundle",
+   "_watchlist_sync",
+   "_workbench_actions",
+   "verify_cos_sign"
+  ],
+  "_big_yang_low_pos": [],
+  "_dip_streak_bt": [],
+  "_docsec": [
+   "_kline_rootcause_report",
+   "_short_bt2008_report",
+   "_wbo_managed_report"
+  ],
+  "_two_engine_diff": [],
+  "_pullback_gate_bt": [],
+  "_commodity_chain": [
+   "_daily_intel",
+   "_t_scale_grid",
+   "_t_trade_usecase"
+  ],
+  "_divergence": [
+   "_bt_2020",
+   "dag_selection"
+  ],
+  "_dividend_drift": [
+   "_publish_candidates",
+   "_t_range"
+  ],
+  "_div_market": [],
+  "_launch_signal": [],
+  "_limit_streak_hint": [
+   "_ambush_forward_bt",
+   "_ambush_rank",
+   "_first_limit_gate",
+   "_publish_candidates",
+   "_review_tools",
+   "_streak_gate"
+  ],
+  "_upload_params_cos": [],
+  "_audit_usecase_refs": [],
+  "_leader_diffusion_bt": [],
+  "_july2026_abc_bt": [],
+  "_pick_history": [
+   "_bt_2020",
+   "_bt_d5",
+   "_feature_mining",
+   "_limit_streak_coverage"
+  ],
+  "_signal_list_bt": [],
+  "_huabao_bb": [
+   "_holdings_flow_daemon",
+   "_resonance_executor"
+  ],
+  "_tv_dialectic": [],
+  "_debug_verify": [],
+  "_loss_vs_quality_bt": [],
+  "_offhour_watch": [
+   "_daily_intel",
+   "_publish_candidates"
+  ],
+  "_august_selection": [],
+  "_ml_3y": [],
+  "_pattern_winrate": [],
+  "_probe_indices": [],
+  "_agent_score_backtest": [],
+  "_board_pos_gate": [
+   "_board_pos_coef_bt"
+  ],
+  "_phase_factors": [
+   "_phase_core",
+   "_phase_factor_bt",
+   "_phase_loser_mine"
+  ],
+  "dip_crossstar_stat": [],
+  "verify_cos_sign": [],
+  "_macro_sentinel": [
+   "_daily_intel",
+   "_market_scan",
+   "_overseas_factor",
+   "_premkt_brief",
+   "_publish_candidates"
+  ],
+  "_hot_stock_pool": [
+   "_dynamic_kline",
+   "_expand_kstore"
+  ],
+  "_qmt_sim_audit": [
+   "_qmt_status"
+  ],
+  "_ma_stack_bt": [],
+  "_loss_resonance_analysis": [],
+  "_regime_coef_bt": [],
+  "_pick_archive": [],
+  "generate_diagrams": [],
+  "_trend_gate": [
+   "_candidate_resonance_filter",
+   "_resonance_ambush",
+   "_resonance_short_bt",
+   "_resonance_signals",
+   "_resonance_trend_filter_ab",
+   "_tech_signal",
+   "_wave_allow_ab"
+  ],
+  "_verify_parity": [],
+  "_phase_chain_bt": [
+   "_long_chain_ab",
+   "_long_cycle_pos_bt",
+   "_long_full_bt",
+   "_mid_six_screen_bt",
+   "_phase_loser_mine",
+   "_phase_tp_sl_bt",
+   "_phase_winrate_bt",
+   "_state3_ab_bt",
+   "_state3_attr"
+  ],
+  "_wave_grid_opt": [],
+  "_push_bt_d5": [
+   "_push_qq"
+  ],
+  "_resonance_dedupe_ab": [],
+  "_wave_with_turn": [],
+  "_swing_bottom": [],
+  "_refer_docs_watch": [],
+  "_dd_analysis": [],
+  "_stock_brief": [],
+  "_codeguard": [
+   "_bridge_daemon",
+   "_daemon_ctl",
+   "_holdings_flow_daemon",
+   "_market_scan",
+   "_msg_responder"
+  ],
+  "_t_overlay_bt": [],
+  "_oversold_relax": [
+   "_sector_gate"
+  ],
+  "_resonance_config": [
+   "_resonance_executor"
+  ],
+  "_holdings_flow_daemon": [
+   "_cmd_tplan_trim",
+   "_holdings_mgmt",
+   "_quant_positions",
+   "_regime_exit_board_exp",
+   "_regime_exit_monitor"
+  ],
+  "_patrol_recent": [],
+  "_lowvol_obv_study": [],
+  "_sector_flow_reverse": [],
+  "_market_scan": [
+   "_daily_intel"
+  ],
+  "_reversal_signal_bt": [],
+  "_wave_filter_multidim": [],
+  "_holdings_mgmt": [
+   "_holdings_flow_daemon"
+  ],
+  "_crash_circuit": [
+   "_ai_position_sizer",
+   "_holdings_flow_daemon",
+   "_resonance_executor"
+  ],
+  "_mid_six_screen_bt": [],
+  "_data_mode": [
+   "_rt_quote",
+   "_stock_fundflow",
+   "_tencent_q"
+  ],
+  "_wave_trough_entry_bt": [],
+  "_param_stats": [],
+  "_idea_scan": [
+   "_usecase_scan"
+  ],
+  "_keep_nodes_bt": [],
+  "_score_layer_bt": [],
+  "_six_month_review": [],
+  "_amp_regime_env_bt": [],
+  "_wave_alert_export": [
+   "_publish_candidates",
+   "_push_bundle",
+   "_push_clean"
+  ],
+  "_t_avg_pred": [
+   "_t_intraday_bt"
+  ],
+  "_failure_mine": [],
+  "_engine_compare": [],
+  "_svg_info": [],
+  "_rebound_since2008": [],
+  "_dynamic_sell": [
+   "_holdings_mgmt",
+   "_position_signal_bt",
+   "_workbench"
+  ],
+  "_hot_focus": [],
+  "_exe_monkey": [],
+  "_profit_analyze": [],
+  "_qingshan_case": [],
+  "_export_params": [],
+  "_board_pos_coef_bt": [],
+  "_august_rotation_fit": [],
+  "_qmt_inner_config": [
+   "_auto_orders",
+   "_qmt_demo_flow",
+   "_qmt_preflight"
+  ],
+  "_pick_eval": [
+   "_agent_score_backtest",
+   "_apk_picks",
+   "_bt_2020",
+   "_pick_archive",
+   "_pick_history",
+   "_review_tools"
+  ],
+  "_tail_ultra_backtest": [],
+  "_add_leaders": [
+   "_add_rotation_sectors",
+   "_daily_active_pool",
+   "_pool_maintain"
+  ],
+  "_mf_dump_backtest": [],
+  "_wave_priority_bt": [],
+  "_swing_signal": [
+   "_archetype_bt",
+   "_archetype_signal",
+   "_style_cluster",
+   "_swing_signal_bt"
+  ],
+  "_kline_store": [
+   "_abc_wave",
+   "_add_gold_pharma",
+   "_add_kline_codes",
+   "_add_leaders",
+   "_add_mlcc",
+   "_add_rotation_sectors",
+   "_add_sector_cores",
+   "_agent_score_layer",
+   "_ai_position_sizer",
+   "_algo_ab_bt",
+   "_alpha158",
+   "_ambush_forward_bt",
+   "_ambush_forward_bt2",
+   "_ambush_leader_fwd5_bt",
+   "_ambush_rank",
+   "_ambush_real_bt",
+   "_amp_regime_env_bt",
+   "_amp_regime_wf_bt",
+   "_apk_picks",
+   "_archetype_bt",
+   "_archetype_signal",
+   "_atr_adaptive_tp",
+   "auction",
+   "_auction_leader",
+   "_august_diag",
+   "_august_fit",
+   "_august_rotation_fit",
+   "_auto_sell",
+   "_backtest5d",
+   "_backtest_bottom_reversal",
+   "_backtest_dip_ab",
+   "_backtest_dip_v3",
+   "_backtest_mainforce",
+   "_backtest_pipeline",
+   "_baostock_import",
+   "_bb_family",
+   "_bb_family_bt",
+   "_bb_pick_boost",
+   "_bear_rebound_bt",
+   "_bear_sector_bt",
+   "_bench_gate",
+   "_big_yang_low_pos",
+   "_board_ab",
+   "_board_peg_report",
+   "_broker_bank_lead",
+   "_bt_2015_rebound",
+   "_bt_2020",
+   "_bt_d5",
+   "_bt_failcases",
+   "_bt_regression_select",
+   "_bugfix_ab_bt",
+   "_build_board_index",
+   "_bull_bear_anchor",
+   "_bypass_lab",
+   "_calendar_season",
+   "_calib_yankuang",
+   "_candidate_resonance_filter",
+   "_capital_backtest",
+   "_channel_weave_bt",
+   "_chip_dist",
+   "_core_pick_bt",
+   "_cost_floor",
+   "_cost_ma",
+   "_crash_bottom_accuracy",
+   "_crash_circuit",
+   "_crash_circuit_bt",
+   "_crash_dashboard",
+   "_crash_recovery",
+   "_cybc_pool",
+   "_cycle_match",
+   "_cycle_regime_bt",
+   "_d5_isolation",
+   "_daily_active_pool",
+   "_daily_intel",
+   "_dead_cat",
+   "_deep_final_bt",
+   "_defensive_nav_batch",
+   "_dip_confirm",
+   "_dip_rebound_pick",
+   "_dip_right_side_bt",
+   "_dip_scan",
+   "_dip_streak_bt",
+   "_distribution_risk",
+   "_distribution_risk_bt",
+   "_dividend_cycle_bt",
+   "_dividend_defense_bt",
+   "_dividend_drift",
+   "_dividend_hold",
+   "_dividend_long_bt",
+   "_dividend_trend_timing",
+   "_dividend_watch",
+   "_dragon_head",
+   "_dual_strategy_by_board",
+   "_emotion_leader_bt",
+   "_engulf_bull",
+   "_env_hint",
+   "_eod_reflect",
+   "_etf_fund_stat",
+   "_etf_holdings",
+   "_etf_walk_forward",
+   "_exit_rules_bt",
+   "_expand_kstore",
+   "_extend_cache",
+   "_extend_history_2008",
+   "_factor_ic",
+   "_fail_mine_short",
+   "_feature_mining",
+   "_fed_cycle_bt",
+   "_fetch_leaders",
+   "_final_method_stats",
+   "_find_flat_friday_bounce",
+   "_find_july_aretrace",
+   "_first_limit_bins",
+   "_first_limit_bt",
+   "_first_limit_gate",
+   "_first_limit_open_bt",
+   "_fix_cache_names",
+   "_fourier_cycle",
+   "_full_cycle_backtest",
+   "_fund_plan_bt",
+   "_gate_cut_analysis",
+   "_gate_isolation_intraday",
+   "_golden_pit_trigger",
+   "_gsp_diffusion",
+   "_highyield_cycle_bt",
+   "_highyield_intraday_t",
+   "_highyield_t_bt",
+   "_highyield_t_bt2",
+   "_highyield_t_bt3",
+   "_history_dag_run",
+   "_holdings_flow_daemon",
+   "_holdings_sync",
+   "_hot_focus",
+   "_hot_sector_pool",
+   "_huabao_bb",
+   "_huabao_bb_bt",
+   "_huagong_2026",
+   "_huagong_check",
+   "_index_bottom_study",
+   "_index_chart",
+   "_index_crash_streak_stats",
+   "_index_track",
+   "_index_year_overlay",
+   "_init_pool_sectors",
+   "_inst_buy_backtest",
+   "_intraday_pull_backtest",
+   "_july2026_abc_bt",
+   "_kc_dump_sector",
+   "_kechuang_gate_verify",
+   "_keep_nodes_bt",
+   "_kline_add_codes",
+   "_kline_clean",
+   "_kline_dual_source",
+   "_kline_repair_adj",
+   "_kline_sanitize",
+   "_kline_universe",
+   "_launch_signal",
+   "_leader_diffusion_bt",
+   "_leader_obv_bt",
+   "_leaders_wbo_bt",
+   "_leaders_wbo_bt2",
+   "_ledger_bucket_calib",
+   "_left_low_bt",
+   "_lgb_rank",
+   "_limit_stats",
+   "_limit_streak_bt",
+   "_limit_streak_coverage",
+   "_limit_streak_hint",
+   "_limit_up_followup",
+   "_limit_up_resonance_bt",
+   "_long_cycle_pos_bt",
+   "_long_param_exp",
+   "_long_value_table",
+   "_loss_detail_export",
+   "_loss_filter_bt",
+   "_loss_resonance_analysis",
+   "_loss_vs_quality_bt",
+   "_ma_stack_bt",
+   "_main_force",
+   "_maintain_caliber",
+   "_market_db",
+   "_market_env",
+   "_market_gate_prod",
+   "_market_index_gate",
+   "_market_regime",
+   "_market_regime_stats",
+   "_market_reversal_live",
+   "_market_reversal_notify",
+   "_market_snapshot",
+   "_market_support",
+   "_mf_dump_backtest",
+   "_mf_focus_backtest",
+   "_mf_weight_backtest",
+   "_mid_anchor_abc",
+   "_mid_anchor_bt",
+   "_mid_leader_bt",
+   "_mid_select_bt",
+   "_mid_six_screen_bt",
+   "_midlong_res_bt",
+   "_ml_ensemble",
+   "_multi_algo_bt",
+   "_multiday_backtest",
+   "_nine_turn",
+   "_nine_turn_market_bt",
+   "_node_ablation_bt",
+   "_node_full_bt",
+   "_node_impact_bt",
+   "_nodes_exec_report",
+   "_nshape_break",
+   "_obv_plus_bt",
+   "_obv_sector_bt",
+   "_order_pos_gate_bt",
+   "_oversold_alert",
+   "_oversold_relax",
+   "_paper_sim",
+   "_param_stats",
+   "_patrol_history_bt",
+   "_pattern_winrate",
+   "_payoff_winrate_pareto",
+   "_period_bt_2008",
+   "_phase4_bt",
+   "_phase4_detector",
+   "_pick_accuracy_real",
+   "_pick_alpha_diag",
+   "_pick_archive",
+   "_pick_card",
+   "_pick_hit_rate",
+   "_pick_quality_gate",
+   "_point6_boost_test",
+   "_point6_by_market",
+   "_pool_maintain",
+   "_position_diag",
+   "_position_signal",
+   "_position_signal_bt",
+   "_postmortem_agents",
+   "_pre_launch_scanner",
+   "_probe_last_week_funnel",
+   "_profit_backtest",
+   "_psy_pos_bt",
+   "_psych_factor_bt",
+   "_publish_candidates",
+   "_pullback_gate_bt",
+   "_push_bt_d5",
+   "_push_holdings",
+   "_qmt_import",
+   "_qmt_pool_export",
+   "_qmt_probe",
+   "_quad_refresh",
+   "_quant_positions",
+   "_rebound_chase_bt",
+   "_rebound_since2008",
+   "_recent3_fit",
+   "_recent_regime",
+   "_regime_coef_bt",
+   "_regime_exit_board_exp",
+   "_regime_exit_bt",
+   "_regime_exit_monitor",
+   "_resonance_ambush",
+   "_resonance_bt",
+   "_resonance_dedupe_ab",
+   "_resonance_engine_bt",
+   "_resonance_executor",
+   "_resonance_gate",
+   "_resonance_hold_vs_t",
+   "_resonance_order",
+   "_resonance_order_bt",
+   "_resonance_pnl_method",
+   "_resonance_quality",
+   "_resonance_range",
+   "_resonance_recent_retro",
+   "_resonance_short_bt",
+   "_resonance_timing_bt",
+   "_resonance_trend_filter_ab",
+   "_reversal_patterns",
+   "_reversal_signal_bt",
+   "_review_backtest",
+   "_review_bundle",
+   "_review_tools",
+   "_rotation_engine",
+   "_ruixinwei_obv",
+   "_sector_crash_rotation",
+   "_sector_cycle_probe",
+   "_sector_entry",
+   "_sector_filter_audit",
+   "_sector_forecast",
+   "_sector_gate",
+   "_sector_heatmap",
+   "_sector_momentum_backtest",
+   "_sector_rally_lifecycle",
+   "_sector_regime_study",
+   "_sector_rotation_bt",
+   "_sector_rotation_gate_bt",
+   "_sector_scan",
+   "_sector_season",
+   "_select_t_combo_bt",
+   "_selection_paradigm_bt",
+   "_sentiment_factor",
+   "_session_factor",
+   "_short_gate_bt",
+   "_shrink_smallcap",
+   "_signal_ledger",
+   "_signal_list_bt",
+   "_slope_position_bt",
+   "_small_pool_trim",
+   "_sort_policy_bt",
+   "_ssa_regime_bt",
+   "_stabilize_dip_stat",
+   "_stock_archetype",
+   "_stock_chart",
+   "_stock_diag",
+   "_stock_fundflow",
+   "_stop_order",
+   "_strategy_router",
+   "_strategy_router_v2",
+   "_streak_board_bt",
+   "_style_cluster",
+   "_swing_bottom",
+   "_swing_signal_bt",
+   "_t_avg_pred",
+   "_t_batch_bt",
+   "_t_direction_gate",
+   "_t_fuse_bt",
+   "_t_overlay_bt",
+   "_t_plan_signal",
+   "_t_plan_text",
+   "_t_position",
+   "_t_position_gate_bt",
+   "_t_range",
+   "_t_replay_bt",
+   "_t_research_bt",
+   "_t_resonance",
+   "_t_sim_bt",
+   "_t_trade_backtest",
+   "_t_trade_usecase",
+   "_tail_ultra",
+   "_tail_ultra_backtest",
+   "_tech_lowpos_bt",
+   "_tech_signal_bt",
+   "_tech_signal_pos",
+   "_tech_signal_weight_fit",
+   "_technicals",
+   "_theme_scan",
+   "_today_market",
+   "_trade_params",
+   "_trend_combo_bt",
+   "_trend_pattern_signal_bt",
+   "_trend_proto",
+   "_tt_gap",
+   "_ttrade_walk_forward",
+   "_turning_d",
+   "_turning_point_bt",
+   "_tv_dialectic",
+   "_unwind",
+   "_unwind_bt",
+   "_unwind_sim_bt",
+   "_update_cache_inc",
+   "_usecase_bt_accuracy",
+   "_useful_cols",
+   "_user_timing_combo_bt",
+   "_verify_layers",
+   "_vp_pipeline",
+   "_watchlist",
+   "_wave_allow_ab",
+   "_wave_atr_exit",
+   "_wave_closed_loop_bt",
+   "_wave_combo_bt",
+   "_wave_decay",
+   "_wave_diag_buy",
+   "_wave_e2e_bt",
+   "_wave_entry_mode_bt",
+   "_wave_fill_rate_bt",
+   "_wave_filter_multidim",
+   "_wave_fractal_bt",
+   "_wave_full_flow_bt",
+   "_wave_grid_opt",
+   "_wave_group_fit",
+   "_wave_history_stats",
+   "_wave_peak_trough_core",
+   "_wave_plan_bt",
+   "_wave_plan_fast",
+   "_wave_point6",
+   "_wave_point6_bt",
+   "_wave_priority_bt",
+   "_wave_raise_verify",
+   "_wave_regime_gate_bt",
+   "_wave_sector_atr_fit",
+   "_wave_sector_fit",
+   "_wave_sell_strict",
+   "_wave_signal_grade",
+   "_wave_system_bt",
+   "_wave_trough_bt",
+   "_wave_trough_entry_bt",
+   "_wave_turn_compare",
+   "_wave_with_turn",
+   "_wave_with_turn2",
+   "_wbo_exit_opt",
+   "_wbo_managed_bt",
+   "_wbo_pick_opt",
+   "_wbo_short",
+   "_wbo_short_bt2008",
+   "_wbo_t_bt",
+   "_wbo_t_opt",
+   "_when_to_buy",
+   "_with23_backtest",
+   "_workbench",
+   "_workbench_actions",
+   "_yankuang_points",
+   "_yao_features",
+   "_yao_pattern_bt",
+   "_yao_tag",
+   "_year_backtest",
+   "backtest_guangmo",
+   "dip_rebound_stat",
+   "verify_market_db"
+  ],
+  "_drawdown_fit": [],
+  "_node_full_bt": [],
+  "_sector_crash_rotation": [],
+  "_usecase_bt_accuracy": [
+   "_mid_select_bt",
+   "_mid_six_screen_bt"
+  ],
+  "_crash_guard": [],
+  "_encrypt_secrets": [],
+  "_dragon_head": [
+   "_auction_leader",
+   "_auction_leader_bt",
+   "_dragon_head_bt",
+   "_first_limit_combo_bt",
+   "_first_limit_gap_bt",
+   "_first_limit_gate",
+   "_first_limit_gate_bt",
+   "_first_limit_open_bt",
+   "_pick_hit_rate",
+   "_publish_candidates",
+   "_shrink_smallcap"
+  ],
+  "test_em_api": [],
+  "_strategy_router_v2": [],
+  "_first_limit_gap_bt": [
+   "_first_limit_gate_bt"
+  ],
+  "_streak_rebound_bt": [],
+  "_params_compare": [],
+  "_wave_signal_grade": [
+   "_capital_backtest",
+   "_huagong_check",
+   "_resonance_executor",
+   "_wave_alert_export"
+  ],
+  "_t_replay_bt": [
+   "_t_position_gate_bt"
+  ],
+  "_scan_week": [],
+  "_phase_core": [
+   "_july2026_abc_bt",
+   "_phase_factor_bt",
+   "_phase_gate_bt",
+   "_phase_loser_mine"
+  ],
+  "_phase_gate_bt": [],
+  "_pick_accuracy_real": [],
+  "_distribution_risk_bt": [],
+  "_wf_2008_report": [],
+  "_bt_2020": [
+   "_board_pos_coef_bt",
+   "_bt_d5",
+   "_phase_coef_bt",
+   "_phase_factor_bt",
+   "_phase_gate_bt",
+   "_regime_coef_bt",
+   "_signal_bonus_bt"
+  ],
+  "_point6_by_market": [],
+  "_dragon_head_bt": [],
+  "_env_hint": [
+   "_publish_candidates"
+  ],
+  "_filter_compare": [],
+  "_midlong_res_bt": [],
+  "_overseas_fetch": [
+   "_etf_holdings",
+   "_market_scan"
+  ],
+  "_dag_node_params": [
+   "_export_dag_params",
+   "dag_selection"
+  ],
+  "_arch_map": [],
+  "_wave_boost": [
+   "_resonance_executor",
+   "_selection_paradigm_bt"
+  ],
+  "_secure_files": [],
+  "_etf_fund_stat": [],
+  "_exchange": [
+   "_full_cycle_backtest"
+  ],
+  "_dividend_long_bt": [],
+  "_regime_exit_bt": [],
+  "_mf_focus_backtest": [],
+  "_gate_isolation_intraday": [],
+  "_intraday_segment_backtest": [],
+  "_node_ablation_bt": [
+   "_leader_obv_bt",
+   "_node_full_bt",
+   "_node_impact_bt",
+   "_obv_plus_bt",
+   "_obv_sector_bt"
+  ],
+  "_mf_weight_backtest": [],
+  "_resonance_bt": [],
+  "_intraday_realtime_t": [
+   "_t_trade_usecase"
+  ],
+  "_agent_score_calib": [],
+  "_minute_archive": [
+   "_publish_candidates"
+  ],
+  "_t_position": [
+   "_algo_ab_bt",
+   "_strategy_router",
+   "_t_plan_text",
+   "_t_range",
+   "_t_replay_bt"
+  ],
+  "_sl_tune": [],
+  "_vp_pipeline": [
+   "_backtest_mainforce",
+   "_backtest_pipeline"
+  ],
+  "_turning_point_bt": [],
+  "_pick_grade": [
+   "_dividend_long_bt",
+   "_pick_hit_rate",
+   "_streak_board_bt"
+  ],
+  "_wave_allow_ab": [],
+  "_yankuang_points": [],
+  "_gap_t_study": [],
+  "_sector_scan": [],
+  "_push_bt_result": [],
+  "_wave_sector_atr_fit": [
+   "_ambush_forward_bt2",
+   "_capital_backtest",
+   "_deep_final_bt",
+   "_dual_strategy_by_board",
+   "_exit_rules_bt",
+   "_final_method_stats",
+   "_gate_cut_analysis",
+   "_huagong_2026",
+   "_huagong_check",
+   "_kechuang_gate_verify",
+   "_loss_detail_export",
+   "_loss_resonance_analysis",
+   "_market_index_gate",
+   "_point6_boost_test",
+   "_point6_by_market",
+   "_pullback_gate_bt",
+   "_sector_rotation_gate_bt",
+   "_turning_point_bt",
+   "_wave_filter_multidim",
+   "_wave_point6_bt",
+   "_wave_regime_gate_bt",
+   "_wave_turn_compare",
+   "_wave_with_turn",
+   "_wave_with_turn2",
+   "_yankuang_points"
+  ],
+  "_unwind_sim_bt": [],
+  "_ab_fit_vs_default_select": [],
+  "_wbo_pick_opt": [],
+  "_atr_adaptive_tp": [],
+  "_t_ledger": [],
+  "_wave_regime_gate_bt": [
+   "_gate_cut_analysis",
+   "_pullback_gate_bt",
+   "_strategy_router_v2"
+  ],
+  "_resonance_trend_filter_ab": [],
+  "_session_factor": [
+   "_market_scan"
+  ],
+  "_bull_bear_anchor": [],
+  "_resonance_pnl_method": [],
+  "_fit_driver": [],
+  "_t_decision": [
+   "_holdings_mgmt",
+   "_t_position_gate_bt",
+   "_t_range",
+   "_t_replay_bt",
+   "_tt_gap"
+  ],
+  "_probe_dip_rebound": [],
+  "_pick_hit_rate": [
+   "_dividend_long_bt",
+   "_streak_board_bt"
+  ],
+  "_qmt_minute_sync": [],
+  "_mid_anchor_abc": [],
+  "_sector_launch": [
+   "_phase_core",
+   "_phase_factor_bt"
+  ],
+  "_d5_system": [
+   "_bt_d5",
+   "_push_bt_d5"
+  ],
+  "_huagong_check": [],
+  "_wave_full_flow_bt": [
+   "_wave_closed_loop_bt"
+  ],
+  "_resonance_order_bt": [],
+  "_daily_active_pool": [],
+  "_kline_add_codes": [],
+  "_capital_backtest": [],
+  "_review_backtest": [],
+  "_stock_fundflow": [],
+  "_kline_repair_adj": [],
+  "_overseas_factor": [],
+  "_psy_pos_bt": [],
+  "_trade_calendar": [
+   "_auto_sell",
+   "_calendar_season",
+   "_daemon_ctl",
+   "_market_scan",
+   "_publish_candidates",
+   "_t_trade_usecase"
+  ],
+  "_e2e_click_test": [],
+  "_push_replay": [],
+  "_lhb": [],
+  "_pick_alpha_diag": [
+   "_pick_quality_gate"
+  ],
+  "_bb_family": [
+   "_bb_family_bt",
+   "_bb_pick_boost"
+  ],
+  "_resonance_trade": [
+   "_resonance_ambush",
+   "_resonance_dedupe_ab",
+   "_resonance_executor",
+   "_resonance_order_bt",
+   "_resonance_short_bt",
+   "_resonance_trend_filter_ab",
+   "_selection_paradigm_bt",
+   "_sort_policy_bt",
+   "_wave_allow_ab",
+   "_wave_priority_bt"
+  ],
+  "_select_t_combo_bt": [],
+  "_walk_forward": [
+   "_ab_fit_vs_default_select",
+   "_august_report",
+   "_august_selection",
+   "_export_params",
+   "_filter_compare",
+   "_fit_select_v2",
+   "_hindsight_report",
+   "_overseas_factor",
+   "_refit_experiment",
+   "_scan_week",
+   "_six_month_review"
+  ],
+  "_wbo_t_bt": [
+   "_wbo_t_opt"
+  ],
+  "_t_trade_usecase": [
+   "_holdings_mgmt",
+   "_t_scale_grid",
+   "_t_trade_backtest",
+   "_tt_gap"
+  ],
+  "_wave_with_turn2": [],
+  "_wave_system_bt": [
+   "_highyield_intraday_t",
+   "_highyield_t_bt",
+   "_highyield_t_bt2",
+   "_highyield_t_bt3",
+   "_keep_nodes_bt",
+   "_loss_filter_bt",
+   "_market_regime_boost",
+   "_mid_leader_bt",
+   "_midlong_res_bt",
+   "_multi_algo_bt",
+   "_obv_plus_bt",
+   "_obv_sector_bt",
+   "_position_risk",
+   "_position_signal_bt",
+   "_qingshan_case",
+   "_wave_diag_buy",
+   "_wave_fractal_bt",
+   "_wave_main_battle",
+   "_wave_peak_trough_core",
+   "_wave_plan_bt",
+   "_wave_plan_fast",
+   "_wave_raise_verify",
+   "_wave_trough_entry_bt",
+   "_wbo_managed_bt",
+   "_wbo_short"
+  ],
+  "_audit_leaders": [],
+  "_order_pos_gate_bt": [],
+  "_ambush_leader_fwd5_bt": [],
+  "_control_backtest": [],
+  "_qmt_sim_to_view": [
+   "_qmt_sim_positions"
+  ],
+  "_sort_policy_bt": [],
+  "_fetch_leaders": [],
+  "_review_nodes": [
+   "_main_force_profile",
+   "_publish_candidates",
+   "_review_backtest"
+  ],
+  "_tencent_q": [
+   "_etf_flow",
+   "_stock_diag"
+  ],
+  "_recent_regime": [],
+  "_highyield_cycle_bt": [],
+  "_hot_universe": [],
+  "_mid_node_ablation": [],
+  "_premkt_brief": [],
+  "_wave_fractal_bt": [
+   "_highyield_intraday_t",
+   "_highyield_t_bt2",
+   "_highyield_t_bt3",
+   "_position_signal_bt",
+   "_wave_main_battle",
+   "_wave_plan_bt",
+   "_wave_plan_fast"
+  ],
+  "_add_mlcc": [],
+  "_smoke_exe_ui": [],
+  "_prod_paths": [
+   "_apk_picks",
+   "_bootstrap",
+   "_daily_intel"
+  ],
+  "_backtest_mainforce": [],
+  "secrets_util": [
+   "_encrypt_secrets",
+   "_secure_files",
+   "cos_utils"
+  ],
+  "_dead_cat": [
+   "_phase_factors"
+  ],
+  "_diag_no_pick": [],
+  "_wave_turn_compare": [],
+  "_sync_remote_picks": [],
+  "_huagong_2026": [],
+  "_golden_pit_trigger": [],
+  "_backtest_bottom_reversal": [],
+  "_market_reversal_notify": [],
+  "pipeline_visualizer": [
+   "generate_cs_architecture",
+   "generate_diagrams",
+   "generate_full_architecture"
+  ],
+  "_stock_archetype": [
+   "_archetype_signal",
+   "_t_trade_usecase",
+   "_wave_group_profile"
+  ],
+  "_holdings_sync": [
+   "_holdings_mirror_apply"
+  ],
+  "_index_crash_streak_stats": [],
+  "_cmd_tplan_trim": [],
+  "_crash_playbook_check": [],
+  "_loss_detail_export": [],
+  "_quad_refresh": [],
+  "_intraday_today": [],
+  "_super_holder_backtest": [],
+  "_paper_sim": [],
+  "_resonance_executor": [
+   "_bt_regression_select",
+   "_diag_main_buy",
+   "_diag_no_pick",
+   "_publish_candidates",
+   "_qmt_demo_flow",
+   "_qmt_fills_apply",
+   "_qmt_preflight",
+   "_wave_alert_export",
+   "_wbo_short"
+  ],
+  "_huabao_bb_bt": [],
+  "_t_sim_bt": [],
+  "_fund_holder_top10": [],
+  "_remote_cmd": [
+   "_auto_sell"
+  ],
+  "_regime_exit_monitor": [
+   "_holdings_flow_daemon",
+   "_holdings_mgmt",
+   "_regime_exit_board_exp"
+  ],
+  "_sel_top3_check": [],
+  "_bt_all": [],
+  "_candidate_resonance_filter": [
+   "_bt_regression_select",
+   "_publish_candidates"
+  ],
+  "_msg_responder": [],
+  "_bt_d5": [
+   "_push_bt_d5"
+  ],
+  "_resonance_signals": [
+   "_ambush_leader_fwd5_bt",
+   "_atr_adaptive_tp",
+   "_bench_gate",
+   "_bt_regression_select",
+   "_bugfix_ab_bt",
+   "_candidate_resonance_filter",
+   "_crash_circuit_bt",
+   "_diag_main_buy",
+   "_diag_no_pick",
+   "_huabao_bb_bt",
+   "_july2026_abc_bt",
+   "_limit_up_resonance_bt",
+   "_midlong_res_bt",
+   "_multi_algo_bt",
+   "_position_risk",
+   "_qingshan_case",
+   "_resonance_ambush",
+   "_resonance_dedupe_ab",
+   "_resonance_executor",
+   "_resonance_gate",
+   "_resonance_hold_vs_t",
+   "_resonance_order_bt",
+   "_resonance_pnl_method",
+   "_resonance_short_bt",
+   "_resonance_trade",
+   "_resonance_trend_filter_ab",
+   "_select_t_combo_bt",
+   "_selection_paradigm_bt",
+   "_sort_policy_bt",
+   "_trend_pattern_signal_bt",
+   "_user_timing_combo_bt",
+   "_wave_allow_ab",
+   "_wave_closed_loop_bt",
+   "_wave_combo_bt",
+   "_wave_e2e_bt",
+   "_wave_entry_mode_bt",
+   "_wave_fill_rate_bt",
+   "_wave_filter_multidim",
+   "_wave_full_flow_bt",
+   "_wave_grid_opt",
+   "_wave_group_fit",
+   "_wave_history_stats",
+   "_wave_priority_bt",
+   "_wave_sector_atr_fit",
+   "_wave_trough_bt"
+  ],
+  "_midcore_detect": [],
+  "_swing_indicators": [
+   "_archetype_bt",
+   "_archetype_signal",
+   "_lowvol_obv_study",
+   "_sector_entry",
+   "_sector_rally_lifecycle",
+   "_sector_regime_study",
+   "_style_cluster",
+   "_style_profile",
+   "_swing_signal",
+   "_swing_signal_bt",
+   "_t_manual_gate",
+   "_t_trade_usecase"
+  ],
+  "_chip_dist": [
+   "_backtest5d",
+   "_backtest_mainforce",
+   "_backtest_pipeline",
+   "_bt_d5",
+   "_bt_failcases",
+   "_control_chart",
+   "_control_identify",
+   "_cost_floor",
+   "_cost_ma",
+   "_engine_compare",
+   "_launch_signal",
+   "_main_force",
+   "_main_force_profile",
+   "_phase_factors",
+   "_phase_trace",
+   "_pick_card",
+   "_pick_journal",
+   "_publish_candidates",
+   "_review_tools",
+   "_stock_brief",
+   "_trade_workbench",
+   "_vp_pipeline"
+  ],
+  "_xml_node_doc": [],
+  "_yang_bao_yin": [],
+  "_bt_failcases": [],
+  "_portfolio_sim": [],
+  "_lgb_rank": [],
+  "_theme_scan": [],
+  "_user_timing_combo_bt": [],
+  "_market_support": [
+   "_dip_confirm",
+   "_dip_scan",
+   "_trade_params"
+  ],
+  "_refine_picks": [],
+  "_rebound_chase_bt": [],
+  "_holdings_daily_mail": [
+   "_holdings_mgmt",
+   "_publish_candidates"
+  ],
+  "_mid_select_bt": [],
+  "_nine_turn": [],
+  "_bb_pick_boost": [
+   "_resonance_executor",
+   "_selection_paradigm_bt"
+  ],
+  "_midcore_index": [],
+  "_postmortem_agents": [],
+  "_event_kb": [
+   "_holdings_flow_daemon",
+   "_holdings_mgmt",
+   "_publish_candidates"
+  ],
+  "_nodes_exec_report": [],
+  "_bypass_lab": [],
+  "_xml_graph_audit": [],
+  "_dip_confirm": [
+   "_dip_scan"
+  ],
+  "_wave_raise_verify": [],
+  "_optimize_short": [],
+  "_verify_workbench": [],
+  "_main_force_profile": [],
+  "_regime_exit_board_exp": [],
+  "_long_full_bt": [
+   "_long_cycle_pos_bt"
+  ],
+  "_wave_e2e_bt": [],
+  "_unwind": [
+   "_holdings_flow_daemon",
+   "_review_tools",
+   "_unwind_bt",
+   "_unwind_sim_bt",
+   "_workbench_actions"
+  ],
+  "_contract_scan": [
+   "_publish_candidates"
+  ],
+  "_placement_gate": [],
+  "_resonance_quality": [
+   "_resonance_executor",
+   "_select_t_combo_bt",
+   "_selection_paradigm_bt",
+   "_sort_policy_bt"
+  ],
+  "_swing_signal_bt": [],
+  "_wave_diag_buy": [],
+  "_phase4_detector": [
+   "_phase4_bt",
+   "_selection_paradigm_bt",
+   "_wave_full_flow_bt"
+  ],
+  "_pullback_strategy": [],
+  "_limit_streak_coverage": [],
+  "_algo_ab_bt": [],
+  "_exit_rules_bt": [],
+  "_index_track": [],
+  "_profit_backtest": [
+   "_optimize_short",
+   "_profit_analyze"
+  ],
+  "dip_rebound_stat": [],
+  "_wave_sell_strict": [
+   "_wave_closed_loop_bt"
+  ],
+  "backtest_guangmo": [
+   "_ab_fit_vs_default_select",
+   "_add_gold_pharma",
+   "_add_leaders",
+   "_add_mlcc",
+   "_add_sector_cores",
+   "_analysis_today",
+   "_august_diag",
+   "_august_fit",
+   "_august_selection",
+   "_bt_2020",
+   "_cybc_cache",
+   "_daily_intel",
+   "_debug_verify",
+   "_etf_buy",
+   "_export_params",
+   "_extend_cache",
+   "_extend_history_2008",
+   "_feature_gap",
+   "_fit_select_v2",
+   "_full_cycle_backtest",
+   "_hindsight_report",
+   "_idx_trend",
+   "_index_chart",
+   "_index_market_chart",
+   "_init_pool_sectors",
+   "_long_param_exp",
+   "_loss_diagnose",
+   "_microcap_today",
+   "_mid_six_screen_bt",
+   "_multi_source",
+   "_multiday_backtest",
+   "_optimize_short",
+   "_phase_core",
+   "_profit_analyze",
+   "_profit_backtest",
+   "_psy_pos_bt",
+   "_refit_experiment",
+   "_sector_quote",
+   "_trend_proto",
+   "_tune_filters",
+   "_update_cache_inc",
+   "_walk_forward",
+   "_walk_forward_2020",
+   "_with23_backtest",
+   "_year_backtest",
+   "dag_backtest",
+   "dag_selection"
+  ],
+  "_engulf_bull": [
+   "_phase_core",
+   "_yang_bao_yin"
+  ],
+  "_verify_9grid": [],
+  "_qmt_data_source": [
+   "_kline_dual_source",
+   "_update_cache_inc"
+  ],
+  "_update_cache_inc": [
+   "_multi_source"
+  ],
+  "_dual_strategy_by_board": [],
+  "_news_fetch": [],
+  "_market_regime": [],
+  "_first_limit_combo_bt": [],
+  "_sector_forecast": [],
+  "_calib_yankuang": [],
+  "_enrich_holdings_dividend": [],
+  "_phase_c_tune": [],
+  "_t_plan_signal": [
+   "_t_trade_usecase"
+  ],
+  "_final_method_stats": [],
+  "_add_rotation_sectors": [],
+  "_name_filter": [
+   "_review_tools"
+  ],
+  "_agent_score_calib_nightly": [],
+  "_position_risk": [
+   "_position_diag",
+   "_resonance_executor"
+  ],
+  "_etf_holdings": [
+   "_holder_signals",
+   "_national_flow",
+   "_national_flow_detail",
+   "_national_flow_fit",
+   "_publish_candidates",
+   "_push_replay"
+  ],
+  "_dividend_hold": [],
+  "_qmt_fills_apply": [
+   "_holdings_flow_daemon"
+  ],
+  "_phase_attr": [
+   "_phase_early_attr"
+  ],
+  "_resonance_gate": [
+   "_bt_regression_select",
+   "_keep_nodes_bt",
+   "_multi_algo_bt",
+   "_resonance_gate_run",
+   "_resonance_pipeline_bt",
+   "_resonance_timing_bt",
+   "_wbo_short"
+  ],
+  "_short_gate_bt": [],
+  "_market_snapshot": [],
+  "_phase_trace": [
+   "_case_study",
+   "_crash_recovery",
+   "_pre_launch_scanner"
+  ],
+  "_bt_2020_llm_hook": [
+   "_bt_2020"
+  ],
+  "_d5_isolation": [],
+  "_volume_confirm": [
+   "_etf_holdings",
+   "_response_fit"
+  ],
+  "cos_utils": [
+   "_ambush_rank",
+   "_apk_log_fetch",
+   "_dividend_hold",
+   "_dividend_watch",
+   "_placement_gate",
+   "_postmortem_agents",
+   "_publish_candidates",
+   "_push_bundle",
+   "_review_bundle",
+   "_secure_files",
+   "_stats_workbench",
+   "_upload_params_cos",
+   "_watchlist_sync",
+   "cloud_download",
+   "cloud_upload_db",
+   "cloud_upload_params",
+   "verify_cos_sign"
+  ],
+  "_add_gold_pharma": [],
+  "_state3_attr": [
+   "_state3_ab_bt"
+  ],
+  "_step2_signal_strength": [],
+  "_oversold_alert": [],
+  "_pick_codes": [
+   "_pick_card",
+   "_remote_cmd"
+  ],
+  "_first_limit_gate": [
+   "_first_limit_gate_bt",
+   "_publish_candidates"
+  ],
+  "_left_low_bt": [],
+  "_review_tools": [
+   "_apk_picks",
+   "_crash_guard",
+   "_emotion_leader_bt",
+   "_engine_compare",
+   "_fetch_leaders",
+   "_qingshan_case",
+   "_stats_workbench",
+   "_stock_brief",
+   "_sync_remote_picks",
+   "_t_ledger",
+   "_t_range",
+   "_t_trade_usecase"
+  ],
+  "_tt_gap": [
+   "_publish_candidates"
+  ],
+  "_vp": [
+   "_backtest5d",
+   "_launch_signal",
+   "_vp_pipeline"
+  ],
+  "_kline_sanitize": [],
+  "_main_force": [
+   "_agent_score_layer",
+   "_control_backtest",
+   "_holdings_flow_daemon",
+   "_launch_signal",
+   "_main_force_profile",
+   "_mf_dump_backtest",
+   "_mf_focus_backtest",
+   "_mf_weight_backtest",
+   "_phase_factors",
+   "_phase_gate_bt",
+   "_phase_trace",
+   "_position_diag",
+   "_publish_candidates",
+   "_review_backtest",
+   "_stock_brief"
+  ],
+  "_export_dag_params": [],
+  "_morph_chart": [],
+  "_qmt_import": [],
+  "_wbo_short_bt2008": [],
+  "_microcap_today": [],
+  "_qmt_store_sync": [
+   "_publish_candidates"
+  ],
+  "_intraday_t_signal": [
+   "_intraday_realtime_t",
+   "_t_trade_usecase"
+  ],
+  "_rotation_engine": [
+   "_add_rotation_sectors",
+   "_market_scan",
+   "_publish_candidates"
+  ],
+  "_ambush_forward_bt2": [],
+  "_find_flat_friday_bounce": [],
+  "_wave_direction": [
+   "_resonance_executor"
+  ],
+  "dag_backtest": [],
+  "_holdings_mirror_apply": [
+   "cloud_download"
+  ],
+  "_atr_stop_backtest": [],
+  "_momentum_chase": [],
+  "_t_resonance": [
+   "_resonance_ambush",
+   "_t_decision"
+  ],
+  "_wbo_short": [
+   "_wbo_managed_bt",
+   "_wbo_short_bt2008"
+  ],
+  "_automations_ctl": [],
+  "_e2e_profile": [],
+  "_inst_holdings": [
+   "_publish_candidates"
+  ],
+  "_tech_signal_weight_fit": [
+   "_tech_lowpos_bt"
+  ],
+  "_quant_positions": [],
+  "_resonance_short_bt": [
+   "_resonance_dedupe_ab"
+  ],
+  "_pick_card": [],
+  "_limit_stats": [
+   "_publish_candidates",
+   "_regime_exit_board_exp",
+   "_regime_exit_bt",
+   "_regime_exit_monitor"
+  ],
+  "_macro_env_score": [
+   "_publish_candidates"
+  ],
+  "_board_peg_report": [
+   "_engine_compare",
+   "_etf_holdings",
+   "_fund_guard",
+   "_holdings_flow_daemon",
+   "_launch_signal",
+   "_loss_vs_quality_bt",
+   "_publish_candidates",
+   "_review_tools",
+   "_stock_brief"
+  ],
+  "_loss_filter_bt": [],
+  "_compare_fit_export": [],
+  "_midcore_history_report": [],
+  "_yao_tag": [],
+  "_wbo_managed_report": [],
+  "_resonance_pipeline_bt": [],
+  "_eod_reflect": [
+   "_publish_candidates"
+  ],
+  "_pick_attribution": [],
+  "_phase_registry": [],
+  "_phase_loser_mine": [],
+  "_daily_intel": [
+   "_msg_responder",
+   "_offhour_watch",
+   "_publish_candidates",
+   "_push_bt_d5",
+   "_push_bt_result"
+  ],
+  "_dilution_feed": [
+   "_dividend_watch"
+  ],
+  "_qmt_sim_positions": [],
+  "_midlong_ceiling": [],
+  "_stats_workbench": [],
+  "_t_range": [
+   "_amp_regime_env_bt",
+   "_amp_regime_wf_bt",
+   "_ask_data",
+   "_dip_scan",
+   "_holdings_flow_daemon",
+   "_holdings_mgmt",
+   "_publish_candidates",
+   "_select_t_combo_bt",
+   "_strategy_router",
+   "_t_fuse_bt",
+   "_t_ledger",
+   "_t_overlay_bt",
+   "_t_plan_text",
+   "_t_position",
+   "_t_range_audit",
+   "_t_research_bt",
+   "_t_sim_bt",
+   "_t_trade_usecase",
+   "_trade_params",
+   "_tt_gap",
+   "_unwind",
+   "_useful_cols",
+   "_watchlist"
+  ],
+  "_market_regime_boost": [
+   "_wbo_short"
+  ],
+  "_bear_sector_bt": [],
+  "_broker_bank_lead": [],
+  "_proc_lock": [
+   "_resonance_executor"
+  ],
+  "_daemon_ctl": [
+   "_watchdog"
+  ],
+  "_kline_dual_source": [
+   "_ambush_leader_fwd5_bt"
+  ],
+  "_ai_position_sizer": [
+   "_resonance_executor"
+  ],
+  "_tech_signal_bt": [],
+  "svg_to_png": [
+   "generate_cs_architecture"
+  ],
+  "_bench_gate": [
+   "_bt_regression_select",
+   "_resonance_ambush",
+   "_t_decision",
+   "_t_range"
+  ],
+  "_resonance_range": [
+   "_resonance_executor",
+   "_resonance_order",
+   "_resonance_pnl_method"
+  ],
+  "_when_to_buy": [],
+  "_ledger_bucket_calib": [],
+  "_national_flow_detail": [],
+  "_ruixinwei_obv": [],
+  "mcp_stock_server": [],
+  "_kline_expand_highdiv": [],
+  "push_channel": [
+   "_agent_score_calib_nightly",
+   "_auto_sell",
+   "_board_peg_report",
+   "_daily_intel",
+   "_dividend_watch",
+   "_dragon_head",
+   "_holdings_daily_mail",
+   "_holdings_flow_daemon",
+   "_inbox_analyze",
+   "_macro_oil_gold_review",
+   "_market_scan",
+   "_msg_responder",
+   "_offhour_watch",
+   "_patrol_recent",
+   "_pick_card",
+   "_pick_journal",
+   "_premkt_brief",
+   "_publish_candidates",
+   "_push_bt_d5",
+   "_push_bt_result",
+   "_push_drill",
+   "_push_holdings",
+   "_push_qq",
+   "_push_replay",
+   "_push_text_cli",
+   "_regime_exit_monitor",
+   "_review_tools",
+   "_self_review",
+   "_weekly_refit",
+   "_wf_2008_report",
+   "publish_close_round"
+  ],
+  "_diag_long": [],
+  "_fourier_cycle": [],
+  "_inbox_analyze": [
+   "_publish_candidates"
+  ],
+  "_fund_plan_bt": [],
+  "_amp_regime_stats": [],
+  "_fix_cache_names": [
+   "_cybc_pool"
+  ],
+  "_backtest_pipeline": [],
+  "_trade_params": [],
+  "_sector_flow_strength": [
+   "_publish_candidates",
+   "_sector_flow_bt",
+   "_sector_flow_reverse"
+  ],
+  "_fed_cycle_bt": [],
+  "_sector_cycle_probe": [],
+  "_long_value_table": [],
+  "_wave_point6": [
+   "_calib_yankuang",
+   "_dual_strategy_by_board",
+   "_final_method_stats",
+   "_highyield_cycle_bt",
+   "_huagong_2026",
+   "_huagong_check",
+   "_keep_nodes_bt",
+   "_leaders_wbo_bt",
+   "_leaders_wbo_bt2",
+   "_mid_leader_bt",
+   "_midlong_res_bt",
+   "_multi_algo_bt",
+   "_point6_boost_test",
+   "_point6_by_market",
+   "_qingshan_case",
+   "_resonance_executor",
+   "_turning_point_bt",
+   "_wave_combo_bt",
+   "_wave_diag_buy",
+   "_wave_peak_trough_core",
+   "_wave_plan_bt",
+   "_wave_plan_fast",
+   "_wave_point6_bt",
+   "_wave_raise_verify",
+   "_wave_system_bt",
+   "_wave_trough_entry_bt",
+   "_wbo_short",
+   "_when_to_buy",
+   "_yankuang_points"
+  ],
+  "generate_cs_architecture": [],
+  "_export_ml_model": [],
+  "_push_text_cli": [
+   "_eod_reflect",
+   "_publish_candidates"
+  ],
+  "_streak_board_bt": [],
+  "_psych_factor_bt": [],
+  "_resonance_timing_bt": [],
+  "_hindsight_report": [],
+  "_patch_sell_rules": [],
+  "_bear_rebound_bt": [
+   "_bear_sector_bt"
+  ],
+  "_sector_entry": [
+   "_resonance_executor"
+  ],
+  "_node_impact_bt": [
+   "_node_full_bt"
+  ],
+  "_tdx_import": [],
+  "_dividend_cycle_bt": [],
+  "_tech_lowpos_bt": [],
+  "_long_chain_ab": [],
+  "_workbench_actions": [
+   "_verify_workbench"
+  ],
+  "_qmt_history_sync": [],
+  "_index_chart": [],
+  "_workbench": [],
+  "_technicals": [
+   "_engine_compare",
+   "_etf_holdings",
+   "_launch_signal",
+   "_pattern_winrate",
+   "_publish_candidates"
+  ],
+  "generate_full_architecture": [],
+  "_cost_ma": [],
+  "_market_gate_prod": [
+   "_capital_backtest",
+   "_final_method_stats",
+   "_huagong_check",
+   "_resonance_executor",
+   "_turning_point_bt",
+   "_wave_signal_grade",
+   "_when_to_buy"
+  ],
+  "_wave_trough_bt": [
+   "_midlong_res_bt",
+   "_obv_plus_bt",
+   "_qingshan_case",
+   "_wave_combo_bt",
+   "_wave_diag_buy",
+   "_wave_fractal_bt",
+   "_wave_peak_trough_core",
+   "_wave_plan_bt",
+   "_wave_plan_fast",
+   "_wave_raise_verify",
+   "_wave_system_bt",
+   "_wave_trough_entry_bt"
+  ],
+  "_auto_orders": [
+   "_publish_candidates"
+  ],
+  "_backtest5d": [],
+  "_backtest_dip_rebound": [
+   "_probe_dip_rebound"
+  ],
+  "_qmt_demo_flow": [],
+  "_board_ab": [],
+  "_consensus_bt": [],
+  "_wave_group_profile": [
+   "_resonance_executor",
+   "_strategy_router_v2",
+   "_wave_group_fit",
+   "_wave_sector_fit"
+  ],
+  "_dividend_watch": [
+   "_div_fin_ratio",
+   "_dividend_hold",
+   "_dividend_long_bt",
+   "_pick_hit_rate",
+   "_publish_candidates",
+   "_sector_season"
+  ],
+  "_wave_plan_bt": [],
+  "_market_reversal_live": [],
+  "_t_scale_grid": [],
+  "_analysis_today": [],
+  "_refit_experiment": [],
+  "_bt_2015_rebound": [],
+  "_phase4_indicators": [
+   "_atr_adaptive_tp",
+   "_exit_rules_bt",
+   "_gate_cut_analysis",
+   "_kechuang_gate_verify",
+   "_loss_detail_export",
+   "_loss_resonance_analysis",
+   "_market_gate_prod",
+   "_market_index_gate",
+   "_payoff_winrate_pareto",
+   "_phase4_bt",
+   "_phase4_detector",
+   "_pullback_gate_bt",
+   "_ruixinwei_obv",
+   "_sector_rotation_gate_bt",
+   "_selection_paradigm_bt",
+   "_strategy_router_v2",
+   "_t_batch_bt",
+   "_trend_combo_bt",
+   "_turning_d",
+   "_wave_atr_exit",
+   "_wave_closed_loop_bt",
+   "_wave_decay",
+   "_wave_e2e_bt",
+   "_wave_entry_mode_bt",
+   "_wave_fill_rate_bt",
+   "_wave_filter_multidim",
+   "_wave_full_flow_bt",
+   "_wave_grid_opt",
+   "_wave_group_fit",
+   "_wave_point6",
+   "_wave_regime_gate_bt",
+   "_wave_sector_atr_fit",
+   "_wave_sell_strict",
+   "_wave_turn_compare",
+   "_wave_with_turn",
+   "_wave_with_turn2",
+   "_when_to_buy"
+  ],
+  "_intraday_tencent": [],
+  "_mainforce_defense": []
+ }
+}

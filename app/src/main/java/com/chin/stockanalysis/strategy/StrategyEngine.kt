@@ -258,7 +258,6 @@ class StrategyEngine(
     private fun getMaxAgeForStrategy(strategyId: String): Long {
         val strategy = strategies[strategyId] ?: return StrategySignal.DEFAULT_MAX_AGE_MS
         return when (strategy.defaultPeriod) {
-            HoldingPeriod.ULTRA_SHORT -> StrategySignal.ULTRA_SHORT_MAX_AGE_MS
             HoldingPeriod.SHORT -> StrategySignal.SHORT_MAX_AGE_MS
             HoldingPeriod.MID -> StrategySignal.MID_MAX_AGE_MS
             HoldingPeriod.LONG -> StrategySignal.LONG_MAX_AGE_MS

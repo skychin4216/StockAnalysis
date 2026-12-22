@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  四相五层 · 长线·上升期（2026-11-01）
+
+  **结构就是 5 个层文件**，本文件只声明「哪个周期 + 哪种行情」：
+    period -> _phase_core.PERIOD_TUNE 档位（截断数 / 追高阈值 / 经验因子强度）
+    stake  -> 仓位上限与止损档（留空 = 用 A 相实测 regime）
+
+  要加/换/删算法：改对应那一层的 pipeline XML，不要动这个文件。
+  层与层的输入输出见各层文件头部注释。
+-->
+<usecase id="phase_long_bullish" name="四相·长线·上升期" category="picking">
+  <description>四相五层（长线·上升期）：A 先验 -> B 粗筛 -> C 打分 -> D 否决 -> E 执行。</description>
+  <steps>
+    <pipeline ref="usecases/phase_a_prior_pipeline.xml" name="A相·先验" />
+    <pipeline ref="usecases/phase_b_screen_pipeline.xml" name="B相·粗筛" />
+    <pipeline ref="usecases/phase_c_score_long_pipeline.xml" name="C相·打分(长线价值)" />
+    <pipeline ref="usecases/phase_d_veto_long_pipeline.xml" name="D相·否决(长线价值)" />
+    <pipeline ref="usecases/phase_e_exec_pipeline.xml" name="E相·执行" />
+  </steps>
+  <config>
+    <param name="period" value="long" />
+    <param name="stake" value="bullish" />
+    <param name="orderType" value="LongTermQuant" />
+    <!-- 2026-12-01 分状态持仓数（实证：smalltools/_long_cycle_pos_bt.py，114 隔月锚点 2008-01~2026-11，候选级 收盘→收盘）
+         牛市：k1 f60 +6.82%/53.6%，k3 +8.39%/57.1%，k5 +8.39%/60.7% → 取 3~5，选 3 兼顾集中与样本 -->
+    <param name="maxHoldings" value="3" />
+    <param name="maxStocksPerStrategy" value="15" />
+    <param name="holdingPeriod" value="long" />
+    <param name="positionCap" value="0.15" />
+    <param name="stopLossPct" value="-12.0" />
+    <param name="takeProfitPct" value="12.0" />
+  </config>
+</usecase>

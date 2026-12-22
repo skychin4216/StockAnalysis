@@ -118,9 +118,21 @@ class LeaderStockPool(private val context: Context) {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         /** 加载配置（首次使用默认值） */
+        // 2026-10-07 性能：getAllConfigs() 会被逐只股票调用（自选/AI精选/备选池各跑一遍），
+        // 原实现每次都重读 SharedPreferences + 全量 org.json 解析，
+        // 列表越长越慢。这里按配置原文缓存解析结果。
+        private var _cfgCache: List<SectorConfig>? = null
+        private var _cfgJsonKey: String? = null
+        private var _cfgCacheTs: Long = 0L
+        private const val CFG_CACHE_TTL_MS = 60_000L
         fun loadConfigs(context: Context): MutableList<SectorConfig> {
             val prefs = getPrefs(context)
             val json = prefs.getString(KEY_CONFIGS, null)
+            if (_cfgJsonKey == json && _cfgCache != null
+                && (System.currentTimeMillis() - _cfgCacheTs) < CFG_CACHE_TTL_MS
+            ) {
+                return _cfgCache!!.toMutableList()
+            }
             return if (json != null) {
                 try {
                     parseConfigs(json)
@@ -129,10 +141,34 @@ class LeaderStockPool(private val context: Context) {
                     DEFAULT_CONFIGS.toMutableList()
                 }
             } else {
-                Log.i(TAG, "首次启动，使用默认龙头股配置")
-                DEFAULT_CONFIGS.toMutableList()
+                // 2026-10-09：优先用 bundled candidate_universe.json（对齐 PC 口径），缺失才退回硬编码
+                val bundled = loadBundledLeaders(context)
+                if (bundled != null) {
+                    Log.i(TAG, "首次启动，使用 bundled candidate_universe.json 龙头配置(${bundled.size}板块)")
+                    bundled.toMutableList()
+                } else {
+                    Log.i(TAG, "首次启动，使用默认龙头股配置")
+                    DEFAULT_CONFIGS.toMutableList()
+                }
             }
         }
+
+        /** 从 APK assets/data/candidate_universe.json 加载 PC 权威龙头（与 PC 选股 universe 同源） */
+        fun loadBundledLeaders(context: Context): List<SectorConfig>? = try {
+            val txt = context.assets.open("data/candidate_universe.json").bufferedReader().use { it.readText() }
+            val root = JSONObject(txt)
+            val arr = root.getJSONArray("leaders")
+            val list = mutableListOf<SectorConfig>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val name = o.getString("sector")
+                val codes = mutableListOf<String>()
+                val ca = o.getJSONArray("codes")
+                for (k in 0 until ca.length()) codes.add(ca.getString(k))
+                list.add(SectorConfig(name, listOf(SubSector(name, codes))))
+            }
+            list
+        } catch (_: Exception) { null }
 
         /** 保存配置 */
         fun saveConfigs(context: Context, configs: List<SectorConfig>) {

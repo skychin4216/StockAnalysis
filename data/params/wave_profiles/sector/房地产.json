@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-房地产",
+  "sector": "房地产",
+  "n": 3,
+  "win": 56.4,
+  "pl": 2.26,
+  "avg": 6.54,
+  "avg_win": 17.6,
+  "avg_loss": 7.77,
+  "signals": 39,
+  "days": 21.3,
+  "params": {
+    "wave_disc_pct": 4.0,
+    "wave_first_atr": 4,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

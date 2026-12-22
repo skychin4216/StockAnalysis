@@ -1,0 +1,34 @@
+{
+  "note": "wave_allow特征票主动优先验证: wave=下跌趋势+共振>=3+折价>=1.5%; normal=非下跌趋势共振买点; 同退出规则; 2024起全池",
+  "spread_wave_minus_normal_avg": 0.639,
+  "groups": {
+    "wave": {
+      "n": 553,
+      "win_rate": 53.16,
+      "avg_ret": 1.661,
+      "median_ret": 0.615,
+      "pl_ratio": 1.34,
+      "avg_ret_clipped": 1.383,
+      "avg_loss": -6.709
+    },
+    "normal": {
+      "n": 13339,
+      "win_rate": 42.74,
+      "avg_ret": 1.022,
+      "median_ret": -0.759,
+      "pl_ratio": 1.9,
+      "avg_ret_clipped": 0.606,
+      "avg_loss": -4.14
+    },
+    "down_no_discount": {
+      "n": 8216,
+      "win_rate": 51.72,
+      "avg_ret": 0.967,
+      "median_ret": 0.25,
+      "pl_ratio": 1.22,
+      "avg_ret_clipped": 0.716,
+      "avg_loss": -6.276
+    }
+  },
+  "conclusion": "wave组均收益高于normal +0.639% -> 支持主动优先找wave特征票"
+}

@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 /**
  * ## 通知中心账本（2026-09-25 用户需求）
@@ -35,8 +36,8 @@ data class NotifEntity(
     val kindLabel: String
         get() = when (kind) {
             "t_trade" -> "做T"
-            "autoquant" -> "AutoQuant"
-            "pc_push" -> "PC推送"
+            "autoquant" -> "自主决策"
+            "pc_push" -> "云端推送"
             "intel" -> "情报"
             "review" -> "复盘"
             "signal" -> "信号"
@@ -53,6 +54,12 @@ interface NotifDao {
     @Query("SELECT * FROM notif_record ORDER BY ts DESC LIMIT :limit")
     suspend fun recent(limit: Int = 200): List<NotifEntity>
 
+    @Query("SELECT * FROM notif_record ORDER BY ts DESC LIMIT :limit")
+    fun recentFlow(limit: Int = 200): Flow<List<NotifEntity>>
+
+    @Query("SELECT * FROM notif_record WHERE kind = :kind ORDER BY ts DESC LIMIT :limit")
+    suspend fun listByKind(kind: String, limit: Int = 50): List<NotifEntity>
+
     @Query("SELECT * FROM notif_record WHERE id = :id")
     suspend fun byId(id: Long): NotifEntity?
 
@@ -67,6 +74,9 @@ interface NotifDao {
 
     @Query("SELECT COUNT(*) FROM notif_record WHERE read = 0")
     suspend fun unreadCount(): Int
+
+    @Query("SELECT COUNT(*) FROM notif_record WHERE read = 0 AND kind NOT IN (:kinds)")
+    suspend fun unreadCountExcluding(kinds: List<String>): Int
 
     /** 只保留最近 N 天，避免无限膨胀 */
     @Query("DELETE FROM notif_record WHERE ts < :before")

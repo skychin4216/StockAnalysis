@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.analysis.TechTags
+import com.chin.stockanalysis.strategy.trade.MarketComposite
+import com.chin.stockanalysis.strategy.techsignal.ElliotWave
 import com.chin.stockanalysis.strategy.topology.core.BaseNode
 import com.chin.stockanalysis.strategy.topology.core.NodeType
 import com.chin.stockanalysis.strategy.topology.core.PipelineContext
@@ -37,43 +39,79 @@ import kotlin.math.min
  *     BULLISH 正常/放宽 · OSCILLATION 提门槛并只接更深回撤 · BEARISH 暂停开仓仅观察；
  *   - etf_holdings_rank 是**覆盖度排行榜**（观察清单），不做大盘择时。
  *
- * 数据资产：`assets/data/_etf_holdings.json`（季报级 funds/stocks 覆盖矩阵，PC 生成）。
+ * 数据资产：`assets/data/etf_holdings.json`（季报级 funds/stocks 覆盖矩阵，PC 生成）。
  */
 object EtfHoldingsStore {
-    private const val ASSET = "data/_etf_holdings.json"
-    private const val FILE_NAME = "_etf_holdings.json"
+    private const val ASSET = "data/etf_holdings.json"
+    private const val FILE_NAME = "etf_holdings.json"
 
     @Volatile private var cachedKey: String? = null
     @Volatile private var cached: JSONObject? = null
+    @Volatile private var builtInCache: JSONObject? = null
+
+    /**
+     * 2026-11-08 用户口径「雷达板块只用 APK 数据」：只读打包在 APK 里的 assets 资产，
+     * **完全忽略 filesDir / externalFilesDir 里 PC 下发的 `etf_holdings.json` 覆盖副本**。
+     * ETF 页与雷达聚合器 AmbushRank 走这里；其它非雷达功能
+     * 若仍需 PC 最新持仓，继续用 [load]。
+     */
+    @Synchronized
+    fun loadBuiltIn(context: Context): JSONObject? {
+        builtInCache?.let { return it }
+        return try {
+            val j = JSONObject(context.assets.open(ASSET).bufferedReader().use { it.readText() })
+            builtInCache = j
+            j
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /** external/internal 覆盖（PC 推送最新）优先，其次内置 assets。 */
     @Synchronized
     fun load(context: Context): JSONObject? {
         val files = listOfNotNull(context.getExternalFilesDir(null), context.filesDir)
             .map { File(it, FILE_NAME) }.filter { it.isFile }
+        Log.d("EtfHoldingsStore", "候选文件: ${files.map { it.absolutePath + "(size=${it.length()})" }}")
         if (files.isNotEmpty()) {
             val key = "f|" + files.joinToString("|") { "${it.absolutePath}:${it.lastModified()}" }
-            if (cachedKey == key && cached != null) return cached
+            if (cachedKey == key && cached != null) { Log.d("EtfHoldingsStore", "命中缓存(files)"); return cached }
             for (f in files) {
                 try {
                     val text = f.readText()
                     if (text.isNotBlank()) {
                         val j = JSONObject(text)
-                        if (j.length() > 0) { cachedKey = key; cached = j; return j }
+                        // 仅当含实际持仓数据时才采用；空 funds 的陈旧副本不遮蔽 assets 里的好数据
+                        if (j.length() > 0 && hasFunds(j)) {
+                            cachedKey = key; cached = j
+                            Log.d("EtfHoldingsStore", "采用 files 副本: ${f.absolutePath}, funds=${j.optJSONArray("funds")?.length() ?: -1}, updated=${j.optString("updated")}")
+                            return j
+                        } else {
+                            Log.d("EtfHoldingsStore", "跳过 files 副本(空/无funds): ${f.absolutePath}, keys=${j.length()}")
+                        }
                     }
                 } catch (e: Exception) {
                     Log.w("EtfHoldingsStore", "解析失败 ${f.absolutePath}: ${e.message}")
                 }
             }
         }
-        if (cachedKey == "asset" && cached != null) return cached
+        if (cachedKey == "asset" && cached != null) { Log.d("EtfHoldingsStore", "命中缓存(asset)"); return cached }
         return try {
-            val j = JSONObject(context.assets.open(ASSET).bufferedReader().use { it.readText() })
-            cachedKey = "asset"; cached = j; j
+            val text = context.assets.open(ASSET).bufferedReader().use { it.readText() }
+            val j = JSONObject(text)
+            cachedKey = "asset"; cached = j
+            Log.d("EtfHoldingsStore", "回退内置 asset: funds=${j.optJSONArray("funds")?.length() ?: -1}, updated=${j.optString("updated")}")
+            j
         } catch (e: Exception) {
             Log.w("EtfHoldingsStore", "内置资产读取失败: ${e.message}")
             cachedKey = "asset"; cached = null; null
         }
+    }
+
+    /** 含实际持仓数据的 JSON 才算有效（funds 非空）。 */
+    private fun hasFunds(j: JSONObject): Boolean {
+        val f = j.optJSONArray("funds") ?: return false
+        return f.length() > 0
     }
 }
 
@@ -428,7 +466,7 @@ private suspend fun etfStockSnaps(context: PipelineContext, code6: String, minBa
 /**
  * ## ① ETF 持股 top5（module=etf_holdings_rank）
  *
- * 输入 `data/_etf_holdings.json` 覆盖矩阵；统计「哪只个股被多少只行业/主题 ETF 列入前五重仓」，
+ * 输入 `data/etf_holdings.json` 覆盖矩阵；统计「哪只个股被多少只行业/主题 ETF 列入前五重仓」，
  * 按 n↓ / 合计权重↓ / pos60↑ 排行。**不做大盘择时**（覆盖度排行榜）。
  * 输出：{as_of, updated, fundsTotal, stocksTotal, rows[], industryOnly, minCoverage, note}
  */
@@ -447,9 +485,9 @@ class EtfHoldingsRankNode(
         withContext(Dispatchers.IO) {
             val d = EtfHoldingsStore.load(context.androidContext)
             if (d == null) {
-                context.log(nodeId, "✗ 缺 data/_etf_holdings.json（ETF 持股 top5 数据资产）")
+                context.log(nodeId, "✗ 缺 data/etf_holdings.json（ETF 持股 top5 数据资产）")
                 val out = JSONObject().put("available", false).put("rows", JSONArray())
-                    .put("note", "缺 data/_etf_holdings.json：请先在 PC 生成并推送该资产")
+                    .put("note", "缺 data/etf_holdings.json：请先在 PC 生成并推送该资产")
                 context.setStageOutput(nodeId, out)
                 return@withContext out
             }
@@ -543,20 +581,26 @@ class EtfIndustryScanNode(
     private val oscScoreAdd: Double = 1.0,
     private val oscPos60Max: Double = -12.0,
     private val bearishPause: Boolean = true,
+    // 个股趋势闸（2026-09-30 用户需求）：现价 ≥ MA(trendGateMA) 且 20 日动量 ≥ trendGateMinMom20%
+    private val trendGateMA: Int = 60,
+    private val trendGateMinMom20: Double = -6.0,
     private val strategyText: String = ""
 ) : BaseNode<Any, JSONObject>("etf_industry_scan", "ETF全行业低吸扫描", NodeType.FACTOR_COMPUTE) {
 
     override suspend fun execute(context: PipelineContext, input: Any): JSONObject =
         withContext(Dispatchers.IO) {
             val cache = EtfCacheStore.load(context.androidContext)
-            val mkt = if (marketAdapt) EtfScreenMath.marketState(cache, indexCode) else "OSCILLATION"
+            val mkt = if (marketAdapt) {
+                val comp = try { MarketComposite.etfMarketState(StockDatabase.getInstance(context.androidContext)) } catch (_: Exception) { null }
+                comp ?: EtfScreenMath.marketState(cache, indexCode)
+            } else "OSCILLATION"
             val effMin = minScore + (if (mkt == "OSCILLATION") oscScoreAdd else 0.0)
             val bearPause = bearishPause && mkt == "BEARISH"
             val d = EtfHoldingsStore.load(context.androidContext)
             if (d == null) {
-                context.log(nodeId, "✗ 缺 data/_etf_holdings.json（ETF 全行业扫描数据资产）")
+                context.log(nodeId, "✗ 缺 data/etf_holdings.json（ETF 全行业扫描数据资产）")
                 val out = JSONObject().put("available", false).put("rows", JSONArray())
-                    .put("note", "缺 data/_etf_holdings.json：请先在 PC 生成并推送该资产")
+                    .put("note", "缺 data/etf_holdings.json：请先在 PC 生成并推送该资产")
                 context.setStageOutput(nodeId, out)
                 return@withContext out
             }
@@ -600,6 +644,13 @@ class EtfIndustryScanNode(
                 val ser = EtfScreenMath.series(snaps)
                 val closes = ser["closes"]!!; val opens = ser["opens"]!!
                 val highs = ser["highs"]!!; val lows = ser["lows"]!!; val vols = ser["vols"]!!
+                // 个股趋势闸（2026-09-30 用户需求）：剔除无动量的笨重 ETF 重仓（如格力），降级观察行同样剔除
+                if (trendGateMA > 0 && closes.size >= trendGateMA) {
+                    val maG = closes.takeLast(trendGateMA).sum() / trendGateMA
+                    val base = closes[closes.size - trendGateMA]
+                    val momG = if (base != 0.0) (closes.last() / base - 1.0) * 100.0 else 0.0
+                    if (closes.last() < maG || momG < trendGateMinMom20) { skipped++; continue }
+                }
                 val pos60 = if (closes.size >= 21) {
                     val hi = closes.takeLast(ddWin).max()
                     if (hi > 0) EtfScreenMath.round((closes.last() / hi - 1) * 100, 2) else null
@@ -693,6 +744,7 @@ class EtfPureScreenNode(
     private val bullHi: Double = 0.72,
     private val bullRsiHi: Double = 60.0,
     private val excludeBroadBaseBuy: Boolean = false,
+    private val wboLowBuy: Boolean = true,
     private val broadCodes: String = "510300,159915,510050,510500,510180,510880,159919,510330,510900,159901,159905,159949",
     private val strategyText: String = ""
 ) : BaseNode<Any, JSONObject>("etf_pure_screen", "纯ETF本体筛选", NodeType.FACTOR_COMPUTE) {
@@ -703,7 +755,10 @@ class EtfPureScreenNode(
             if (growthRelax) { lo = relaxLo; hi = relaxHi }
             val minB = if (minBars > 0) minBars else ddWin
             val cache = EtfCacheStore.load(context.androidContext)
-            val mkt = if (marketAdapt) EtfScreenMath.marketState(cache, indexCode) else "OSCILLATION"
+            val mkt = if (marketAdapt) {
+                val comp = try { MarketComposite.etfMarketState(StockDatabase.getInstance(context.androidContext)) } catch (_: Exception) { null }
+                comp ?: EtfScreenMath.marketState(cache, indexCode)
+            } else "OSCILLATION"
             var rsiUp = rsiHi
             if (mkt == "BULLISH") { lo = bullLo; hi = bullHi; rsiUp = bullRsiHi }
             val bearPause = bearishPause && mkt == "BEARISH"
@@ -751,15 +806,59 @@ class EtfPureScreenNode(
                     val condAmt = amtYi >= minAmountYi
                     var baseBuy = condRas && condMacd && condObv && condRsi && condPos && condAmt
                     if (bearPause) baseBuy = false
+                    // 2026-12-20：WBO 低位买点补充（距250日高回撤≥30% 且非熊市；镜像 PC _etf_pure_screen_node）
+                    var wboLowBuyHit = false
+                    if (wboLowBuy && !bearPause && dd <= 0.70 &&
+                        com.chin.stockanalysis.util.BoardUtils.isEtf(code)) {
+                        wboLowBuyHit = runCatching {
+                            val ws = ElliotWave.signals(highs, lows, closes)
+                            (closes.size - 1) in ws
+                        }.getOrDefault(false)
+                        if (wboLowBuyHit) baseBuy = true
+                    }
                     val isBroad = EtfScreenMath.code6(code) in broadSet
                     if (isBroad && excludeBroadBaseBuy) baseBuy = false
-                    val tBuy = rsi6 <= rsiLo && macdBar < prevBar
-                    val tSell = rsi6 >= rsiSell && macdBar > prevBar
+                    // 2026-12-21：KDJ(9,3,3) 叠加 ETF 做T（镜像 PC _etf_pure_screen_node）
+                    var kdjK = 50.0; var kdjD = 50.0
+                    for (ii in 0 until closes.size) {
+                        val lo9 = lows.subList(maxOf(0, ii - 8), ii + 1).min()
+                        val hi9 = highs.subList(maxOf(0, ii - 8), ii + 1).max()
+                        val rsv = if (hi9 <= lo9) 50.0 else (closes[ii] - lo9) / (hi9 - lo9) * 100.0
+                        kdjK = 2.0 / 3.0 * kdjK + 1.0 / 3.0 * rsv
+                        kdjD = 2.0 / 3.0 * kdjD + 1.0 / 3.0 * kdjK
+                    }
+                    val kdjJ = 3.0 * kdjK - 2.0 * kdjD
+                    val kdGold = kdjK > kdjD
+                    val macdState = when {
+                        prevBar > 0 && macdBar <= 0 -> "red_to_green"
+                        prevBar <= 0 && macdBar > 0 -> "green_to_red"
+                        macdBar > 0 -> "red"
+                        else -> "green"
+                    }
+                    val ma20 = if (closes.size >= 20) closes.takeLast(20).average() else c
+                    // 2026-12-20 用户口径：ETF 做T仅大盘震荡/向上；下跌趋势（BEARISH）禁 tBuy，直接清仓信号
+                    var tBuy: Boolean
+                    var tSell: Boolean
+                    if (mkt == "BEARISH") {
+                        tBuy = false; tSell = true
+                    } else {
+                        val kdjBuyOk = kdjJ <= 20.0 || kdGold
+                        val kdjSellOk = if (macdBar > 0) (kdjJ >= 80.0 || kdGold)
+                                        else (kdjJ <= 20.0 || !kdGold)
+                        tBuy = rsi6 <= rsiLo && macdBar < prevBar && kdjBuyOk
+                        tSell = rsi6 >= rsiSell && macdBar > prevBar && kdjSellOk
+                        if (macdState == "red_to_green") tSell = true
+                    }
+                    val etfClear = mkt == "BEARISH" || (macdBar <= 0 && c < ma20)
+                    val positionHint = if (macdBar <= 0 && c < ma20) "清仓（绿柱跌破MA20）"
+                        else if (macdState == "red_to_green") "卖多留少（红转绿降仓）"
+                        else if (macdState == "green_to_red") "转红分批加回（优先回原仓，单次≤3成）" else ""
                     val posScore = if (condPos) {
                         when { dd <= lo + 0.08 -> 2.0; dd <= lo + 0.16 -> 1.5; else -> 1.0 }
                     } else 0.0
                     val score = (if (g2r) 2.0 else 0.0) + (if (dif.last() > dea.last()) 2.0 else 0.0) +
-                        (if (obvT == "OBV上行") 1.5 else 0.0) + (if (condRsi) 1.0 else 0.0) + posScore
+                        (if (obvT == "OBV上行") 1.5 else 0.0) + (if (condRsi) 1.0 else 0.0) + posScore +
+                        (if (wboLowBuyHit) 2.0 else 0.0)
                     rows.add(JSONObject()
                         .put("code", code).put("name", cache.optJSONObject(code)?.optString("name") ?: code)
                         .put("date", snaps.optJSONObject(snaps.length() - 1)?.optString("date") ?: "")
@@ -769,8 +868,14 @@ class EtfPureScreenNode(
                         .put("rasGreen2Red", g2r)
                         .put("rasSlope", if (slopes.isNotEmpty()) EtfScreenMath.round(slopes.last(), 6) else JSONObject.NULL)
                         .put("amountYi", EtfScreenMath.round(amtYi, 2)).put("minAmountYi", minAmountYi)
-                        .put("broad", isBroad).put("baseBuy", baseBuy).put("tBuy", tBuy).put("tSell", tSell)
+                        .put("broad", isBroad).put("baseBuy", baseBuy).put("wboLowBuy", wboLowBuyHit)
+                        .put("tBuy", tBuy).put("tSell", tSell).put("clear", etfClear).put("etfRegime", mkt)
                         .put("score", EtfScreenMath.round(score, 2))
+                        .put("macdState", macdState)
+                        .put("kdjK", EtfScreenMath.round(kdjK, 1))
+                        .put("kdjD", EtfScreenMath.round(kdjD, 1))
+                        .put("kdjJ", EtfScreenMath.round(kdjJ, 1))
+                        .put("positionHint", positionHint)
                         .put("gates", JSONObject().put("ras", condRas).put("macd", condMacd)
                             .put("obv", condObv).put("rsi", condRsi).put("pos", condPos).put("amount", condAmt))
                         .put("kline", TechTags.klineDesc(closes, closes.size - 1))

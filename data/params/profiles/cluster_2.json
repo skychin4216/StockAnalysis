@@ -1,0 +1,42 @@
+{
+  "name": "上升趋势型(类2)",
+  "source": "sz300033",
+  "fitted_at": "2026-11-21 23:05:50",
+  "features": {},
+  "params": {
+    "bb_n": 20,
+    "bb_k": 2.0,
+    "bbma_n": 3,
+    "wr1_n": 10,
+    "wr2_n": 6,
+    "macd_fast": 12,
+    "macd_slow": 26,
+    "macd_signal": 9,
+    "rsi1_n": 6,
+    "rsi2_n": 12,
+    "rsi3_n": 24,
+    "bias1_n": 6,
+    "bias2_n": 12,
+    "bias3_n": 24,
+    "obv_ma": 10,
+    "sell_clear": 5,
+    "sell_half": 4,
+    "sell_t": 2,
+    "buy_build": 5,
+    "buy_probe": 4,
+    "buy_t": 2,
+    "obv_below_days": 2,
+    "bb_clear": 30
+  },
+  "backtest": {
+    "fit_score": 1.361,
+    "bars": 2913,
+    "n_signals": 4430
+  },
+  "cluster": {
+    "id": 2,
+    "name": "上升趋势型",
+    "n": 12,
+    "representative": "s"
+  }
+}

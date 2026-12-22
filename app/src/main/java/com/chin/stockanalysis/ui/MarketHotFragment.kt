@@ -40,35 +40,45 @@ class MarketHotFragment : Fragment() {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         }
         tabLayout = TabLayout(requireContext()).apply {
-            // 5 个子 Tab（走势已合入轮动 2026-09-06），可横向滚动避免文本被挤压
-            tabMode = TabLayout.MODE_SCROLLABLE
+            // 2026-11-05 UI 重排：固定 4 个 Tab（行业/概念/指数/龙头），MODE_FIXED 均分铺满，
+            // 不再 SCROLLABLE 横向挤（4 个短词完全可以均分，滑动手感也没了）
+            tabMode = TabLayout.MODE_FIXED
+            tabGravity = TabLayout.GRAVITY_FILL
             setSelectedTabIndicatorColor(Color.parseColor("#E65100"))
-            setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
+            setTabTextColors(Color.parseColor("#8A94A6"), Color.parseColor("#E65100"))
             setBackgroundColor(Color.WHITE)
+            setPadding(0, 0, 0, 0)
         }
-        root.addView(tabLayout)
+        root.addView(tabLayout, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        val indexContainer = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL; setPadding(8, 4, 8, 4) }
-        indexRow = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT) }
-        indexContainer.addView(indexRow)
-        root.addView(HorizontalScrollView(requireContext()).apply { isHorizontalScrollBarEnabled = false; addView(indexContainer) })
-
-        // 📌 市场状态栏（上证指数和板块之间）（东方财富风格）
-        marketStatusBar = LinearLayout(requireContext()).apply {
+        // ── 指数条 + 市场状态**合并成一行**（原先是两条：指数行 + 黄色状态条，白占一屏高度）──
+        val headerRow = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(12, 3, 12, 3)
-            setBackgroundColor(Color.parseColor("#FFF3E0"))
+            setBackgroundColor(Color.WHITE)
+            setPadding(8, 2, 8, 3)
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
         }
         marketStatusTv = TextView(requireContext()).apply {
-            text = A股TradingHours.获取状态摘要()
-            textSize = 10f; setTextColor(Color.parseColor("#E65100"))
-            maxLines = 2
-            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            text = buildStatusLine()
+            textSize = 9f; setTextColor(Color.parseColor("#E65100"))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, 0, 8, 0)
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
         }
-        marketStatusBar.addView(marketStatusTv)
-        root.addView(marketStatusBar)
+        headerRow.addView(marketStatusTv)
+        indexRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+        }
+        headerRow.addView(HorizontalScrollView(requireContext()).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(indexRow)
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        })
+        marketStatusBar = headerRow
+        root.addView(headerRow)
 
         viewPager = ViewPager2(requireContext()).apply {
             adapter = SectorTabAdapter(this@MarketHotFragment)
@@ -76,9 +86,13 @@ class MarketHotFragment : Fragment() {
         }
         root.addView(viewPager, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         TabLayoutMediator(tabLayout, viewPager) { tab, pos ->
-            // 2026-09-22：「🔄 轮动」已迁到「股票 → K线趋势」页，与趋势图并列（用户要求）。
-            // 2026-09-24：热力图由「K线趋势」迁回本页，与「龙头」并列（用户要求）。
-            tab.text = when(pos) { 0 -> "行业" 1 -> "概念" 2 -> "指数" 3 -> "龙头" 4 -> "热力图" else -> "" }
+            // 2026-11-06 用户反馈「热力图还没有实现，以前实现过后来改坏了」：
+            //   代码一直完整，是 2026-10-25 把入口从本页迁到「股票 → K线趋势」后**找不到**了。
+            //   资金流是主线板块判定的核心输入，这里恢复一个明确入口（K线趋势页仍保留）。
+            tab.text = when(pos) {
+                0 -> "行业"; 1 -> "概念"; 2 -> "指数"; 3 -> "龙头"; 4 -> "🔥热力"
+                else -> ""
+            }
         }.attach()
 
         startPoolScheduler(lifecycleScope)
@@ -87,12 +101,12 @@ class MarketHotFragment : Fragment() {
     }
 
     private class SectorTabAdapter(f: Fragment) : FragmentStateAdapter(f) {
-        override fun getItemCount() = 5      // 轮动已迁至「K线趋势」页；热力图并入本页（与龙头并列）
+        override fun getItemCount() = 5      // 2026-11-06：热力图 Tab 恢复（与 K线趋势 页并存）
         override fun createFragment(pos: Int) = when(pos) {
             0 -> SectorTabFragment.newInstance(2)
             1 -> SectorTabFragment.newInstance(3)
             2 -> SectorTabFragment.newInstance(1)
-            3 -> SectorLeaderMapFragment()
+            3 -> SectorLeaderMapFragment.newInstance("行业龙头（打分）")
             4 -> SectorFlowHeatmapFragment()
             else -> SectorTabFragment.newInstance(2)
         }
@@ -140,17 +154,17 @@ class MarketHotFragment : Fragment() {
         }
     }
 
-    /** 统一状态行：A 股{状态} | 更新{yyyy-MM-dd HH:mm:ss}（时间=指数数据最近一次拉取时刻） */
+    /** 紧凑状态行：{状态} {HH:mm:ss}（2026-11-05：原两条栏合并成一行，去掉日期省宽度） */
     private fun buildStatusLine(): String {
         val statusText = when (A股TradingHours.a股状态()) {
-            A股TradingHours.MarketStatus.交易中 -> "A 股交易中"
-            A股TradingHours.MarketStatus.已收盘 -> "A 股已收盘"
-            A股TradingHours.MarketStatus.未开盘 -> "A 股未开盘"
-            else -> "A 股休市"
+            A股TradingHours.MarketStatus.交易中 -> "交易中"
+            A股TradingHours.MarketStatus.已收盘 -> "已收盘"
+            A股TradingHours.MarketStatus.未开盘 -> "未开盘"
+            else -> "休市"
         }
         val ts = if (lastIndexFetchTime > 0) lastIndexFetchTime else System.currentTimeMillis()
-        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-        return "$statusText | 更新${fmt.format(java.util.Date(ts))}"
+        val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+        return "$statusText ${fmt.format(java.util.Date(ts))}"
     }
 
     private fun updateIndexRow(indices: List<EastMoneyHotSectorSource.GlobalIndex>) {
@@ -162,11 +176,13 @@ class MarketHotFragment : Fragment() {
         }
         for (idx in indices) {
             val card = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(12, 4, 12, 4)
-                setBackgroundColor(Color.parseColor("#F8F9FC")); (layoutParams as? LayoutParams)?.setMargins(3, 0, 3, 0)
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(8, 1, 8, 1)
+                setBackgroundColor(Color.parseColor("#F8F9FC"))
+                layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+                    .apply { setMargins(2, 0, 2, 0) }
             }
-            card.addView(TextView(requireContext()).apply{text=idx.name;textSize=10f;setTextColor(Color.parseColor("#666666"))})
-            card.addView(TextView(requireContext()).apply{text=String.format("%.0f",idx.price);textSize=13f;setTextColor(Color.parseColor("#1A1A2E"));setTypeface(null,Typeface.BOLD)})
+            card.addView(TextView(requireContext()).apply{text=idx.name;textSize=9f;setTextColor(Color.parseColor("#8A94A6"))})
+            card.addView(TextView(requireContext()).apply{text=String.format("%.0f",idx.price);textSize=12f;setTextColor(Color.parseColor("#1A1A2E"));setTypeface(null,Typeface.BOLD)})
             card.addView(TextView(requireContext()).apply{
                 val sign=if(idx.changePercent>=0) "+" else ""
                 text="$sign${"%.2f".format(idx.changePercent)}%";textSize=10f

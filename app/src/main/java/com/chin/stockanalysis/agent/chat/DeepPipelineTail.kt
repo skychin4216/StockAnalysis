@@ -8,6 +8,7 @@ import com.chin.stockanalysis.strategy.HoldingPeriod
 import com.chin.stockanalysis.strategy.Strategy
 import com.chin.stockanalysis.strategy.StrategyEngineHolder
 import com.chin.stockanalysis.strategy.topology.pipelines.OrderGenerationResult
+import com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution
 import com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -36,14 +37,38 @@ object DeepPipelineTail {
     suspend fun run(
         ctx: Context,
         userText: String,
+        focusStocks: List<String> = emptyList(),
+        saveToAi: Boolean = true,
         onProgress: (String) -> Unit = {}
     ): String {
         val t0 = System.currentTimeMillis()
         return try {
-            val (sectors, codes) = QuickBuildExpertRunner.parseFocus(ctx, userText)
+            val (sectors, codes) = if (focusStocks.isNotEmpty()) {
+                // 个股聚焦：直接用已解析 code，并尝试反查其所属板块（闭环可借此聚焦）
+                val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                val secs = focusStocks.mapNotNull { code ->
+                    runCatching { db.sectorStockDao().getSectorNamesByStockCode(code).firstOrNull() }.getOrNull()
+                }.filterNotNull().distinct()
+                secs to focusStocks
+            } else QuickBuildExpertRunner.parseFocus(ctx, userText)
             if (sectors.isEmpty() && codes.isEmpty()) {
                 Log.i(TAG, "无可用板块/个股输入，跳过深度尾段")
                 return ""
+            }
+
+            // 单只个股聚焦（无板块）：直接跑个股多周期深度分析，不进全市场闭环
+            // （闭环是全市场选股，不会锁定单只个股，必然空返——这里改为针对该个股给出深度评估）
+            if (codes.isNotEmpty() && sectors.isEmpty()) {
+                onProgress("个股多周期深度分析（${codes.size} 只）...")
+                val sb = StringBuilder()
+                sb.appendLine("⤵ 深度分析 · 个股多周期深度评估")
+                for (c in codes.take(5)) {
+                    runCatching {
+                        val res = UseCaseExecution.runStockQuickAnalysis(ctx, c)
+                        sb.appendLine(res.report)
+                    }.onFailure { sb.appendLine("   ⚠️ ${c} 深度分析失败：${it.message?.take(50)}") }
+                }
+                return sb.toString()
             }
 
             // ① 注入关注板块（user_focus_sectors 表 active=1，候选池/公共研判优先匹配）
@@ -68,6 +93,7 @@ object DeepPipelineTail {
             val tradeDate = LocalDate.now().format(DATE_FMT)
 
             // ③ 市场公共研判（判断适合短线还是中线）
+            // 2026-12-20：老「完整闭环」usecase 已删除，深度模式统一走四周期选股链。
             onProgress("① 市场公共研判（大盘→风格→板块）执行中...")
             val common = UseCaseLoader.run("common", tradeDate, onNodeProgress = { _, node ->
                 onProgress("公共研判 · $node")
@@ -114,7 +140,7 @@ object DeepPipelineTail {
                     reason = o.reason.take(60)
                 )
             }
-            AppBackgroundRunner.saveAiSelectedStocks(ctx, entities)
+            if (saveToAi) AppBackgroundRunner.saveAiSelectedStocks(ctx, entities)
 
             // ⑥ 汇总文本
             val elapsed = (System.currentTimeMillis() - t0) / 1000.0

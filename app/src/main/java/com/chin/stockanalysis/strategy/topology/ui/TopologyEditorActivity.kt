@@ -42,7 +42,7 @@ import org.xmlpull.v1.XmlPullParserFactory
  * ### 布局结构
  * ```
  * ┌───────────────────────────────────────────────────────────┐
- * │ [✕]  超短线量化          ultra_short_pipeline.xml        │ ← 悬浮顶部工具条
+ * │ [✕]  短线量化          short_term_pipeline.xml        │ ← 悬浮顶部工具条
  * │       ▶ UseCase · 15 节点 · 12 连线                        │    (半透明深色渐变)
  * ├───────────────────────────────────────────────────────────┤
  * │                                                           │
@@ -630,17 +630,15 @@ class TopologyEditorActivity : AppCompatActivity() {
 
     /**
      * 根据 usecase id 加载对应 UseCase 文件。
-     * 支持 "ultra_short" / "short_term" / "mid_term" / "long_term" / "real_holding" 等周期 id。
+     * 支持 "short_term" / "short_term" / "mid_term" / "long_term" / "real_holding" 等周期 id。
      */
     private fun loadUseCase(usecaseId: String) {
         val id = usecaseId.trim().lowercase()
         val usecaseFile = when (id) {
             "mid_term", "midterm" -> "mid_term_usecase.xml"
             "short_term", "shortterm" -> "short_term_usecase.xml"
-            "ultra_short", "ultrashort" -> "ultra_short_usecase.xml"
-            "long_term", "longterm" -> "long_term_usecase.xml"
+            "long_term", "longterm" -> "phase_long_oscillation_usecase.xml"
             "real_holding", "realholding", "real_hold" -> "real_holding_usecase.xml"
-            "screening" -> "screening_usecase.xml"
             else -> if (id.endsWith(".xml")) id else "${id}_usecase.xml"
         }
         currentUseCaseId = id

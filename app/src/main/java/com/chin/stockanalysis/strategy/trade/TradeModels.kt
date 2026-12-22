@@ -203,6 +203,10 @@ interface StrategyTradeOrderDao {
     suspend fun updateStockName(id: Long, name: String)
     @androidx.room.Query("UPDATE strategy_trade_orders SET reason = :reason WHERE id = :id")
     suspend fun updateReason(id: Long, reason: String)
+
+    /** 2026-10-14：移仓（改订单周期），用于短线到期但仍在涨 → 移交中线管理 */
+    @androidx.room.Query("UPDATE strategy_trade_orders SET order_type = :orderType WHERE id = :id")
+    suspend fun updateOrderType(id: Long, orderType: String)
 }
 
 // ═══ 周期持有收益摘要 Entity（每个周期独立固化） ═══
@@ -210,10 +214,10 @@ interface StrategyTradeOrderDao {
 /**
  * ## 周期持有收益摘要实体
  *
- * 每次刷新持仓时，将各周期（超短/短/中/长线）的持有收益固化到此表。
+ * 每次刷新持仓时，将各周期（短/中/长线）的持有收益固化到此表。
  * 同一周期同一交易日只保留一条记录（REPLACE 策略）。
  *
- * @property periodType  周期类型（UltraShortQuant / ShortTermQuant / MidTermQuant / LongTermQuant）
+ * @property periodType  周期类型（ShortTermQuant / MidTermQuant / LongTermQuant）
  * @property tradeDate   交易日
  * @property holdingCount 持仓股票数量
  * @property totalCost   总买入成本

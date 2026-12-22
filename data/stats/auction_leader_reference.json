@@ -1,0 +1,32 @@
+{
+ "min_gap": 2.0,
+ "max_gap": 7.0,
+ "min_score": 6,
+ "max_direct": 20,
+ "stable_glue_max": 4.0,
+ "leader_boost_default": false,
+ "regime_valid_from": "2024-01-01",
+ "block_phases": [],
+ "require_breadth": 0.0,
+ "require_no_streak": true,
+ "weights": {
+  "glue": 3,
+  "gap": 2,
+  "streak": 3,
+  "sector_rank": 1,
+  "sector_breadth": 1,
+  "vol": 1
+ },
+ "note": "由 _auction_leader_bt.py 生成；min_gap/max_gap/min_score 为 9:25 竞价口径",
+ "generated_at": "2026-11-06 00:13:05",
+ "calibrated_from": "E:\\Android\\StockAnalysis\\data\\stats_archive\\auction_leader_bt.json",
+ "evidence": {
+  "direct_n": 4201,
+  "direct_t5": 3.28,
+  "direct_win": 50.2,
+  "direct_pl": 2.04,
+  "baseline_n": 49958,
+  "baseline_t5": 1.25,
+  "baseline_win": 48.2
+ }
+}

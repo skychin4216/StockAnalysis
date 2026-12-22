@@ -16,7 +16,6 @@ import kotlin.math.max
  * - 触发条件：当前价 < 止损线 → 卖出
  *
  * 不同周期 N 值：
- * - ULTRA_SHORT: 1.5（紧贴，快速止损）
  * - SHORT: 2.0
  * - MID: 2.5
  * - LONG: 3.0（宽容，避免被洗出）
@@ -130,7 +129,8 @@ object ATRTrailingStop {
             val history = db.dailySnapshotDao().getByCode(stockCode, 20)
             if (history.size < 15) return Triple(false, 0.0, "")
 
-            val sorted = history.sortedBy { it.date }
+            // 2026-11-20：统一消毒——脏 high(如11-13串码3634)会让 ATR 爆到4320%，止损价失真
+            val sorted = com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(history.sortedBy { it.date })
             val highs = sorted.map { it.high }
             val lows = sorted.map { it.low }
             val closes = sorted.map { it.close }
@@ -145,7 +145,6 @@ object ATRTrailingStop {
     }
 
     private fun getMultiplier(period: HoldingPeriod): Double = when (period) {
-        HoldingPeriod.ULTRA_SHORT -> 1.5
         HoldingPeriod.SHORT -> 2.0
         HoldingPeriod.MID -> 2.5
         HoldingPeriod.LONG -> 3.0

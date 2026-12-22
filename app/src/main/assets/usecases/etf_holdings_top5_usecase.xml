@@ -8,11 +8,11 @@
       → 输出观察清单 + 每只附多理论投票止损参数。
       与 ETF全行业扫描 的差别：全行业扫描是「个股低吸择时」，本 usecase 是「资金共识覆盖度」。
 
-  数据资产：data/_etf_holdings.json（季报级 funds[27]+stocks[193] 矩阵；APK 内置同名资产）
+  数据资产：data/etf_holdings.json（季报级 funds[27]+stocks[193] 矩阵；APK 内置同名资产）
   双端共用：APK UseCaseLoader 直接加载执行；usecase_pipeline.py 解析同一份 XML。
   参数全部在 pipeline XML（etf_holdings_top5_pipeline.xml）。
 -->
-<usecase id="etf_holdings_top5" name="ETF持股Top5">
+<usecase id="etf_holdings_top5" name="ETF持股Top5" category="选股类">
   <description>ETF前五重仓覆盖矩阵 → 覆盖度排行top10(行业ETF优先) → 观察清单 → 多理论投票止损</description>
   <steps>
     <pipeline ref="usecases/etf_holdings_top5_pipeline.xml" name="etf_holdings_top5_dag" />

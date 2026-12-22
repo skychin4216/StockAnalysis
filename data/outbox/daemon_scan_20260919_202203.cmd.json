@@ -1,0 +1,31 @@
+{
+ "type": "text",
+ "name": "daemon_scan_20260919_202203.cmd",
+ "lines": 1,
+ "non_empty_lines": 1,
+ "chars": 65,
+ "num_count": 6,
+ "num_sample": [
+  "2026",
+  "-09",
+  "-19",
+  "20",
+  "22",
+  "03.006823"
+ ],
+ "price_count": 0,
+ "price_sample": [],
+ "keyword_high": {},
+ "keyword_finance": {},
+ "keyword_error": {},
+ "keyword_sector": {},
+ "stack_trace": [],
+ "first_15_lines": [
+  "{\"to\": \"scan\", \"cmd\": \"ping\", \"at\": \"2026-09-19T20:22:03.006823\"}"
+ ],
+ "last_5_lines": [],
+ "time_stamps": [
+  "2026-09-19T20:22:03"
+ ],
+ "processed_at": "2026-09-21 08:00:00"
+}

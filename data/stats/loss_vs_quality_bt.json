@@ -1,0 +1,15 @@
+{
+  "ts": "2026-11-03",
+  "name": "loss_vs_quality_bt",
+  "cmd": "python smalltools/_loss_vs_quality_bt.py --hist --start 2018-01-01",
+  "mode": "hist",
+  "min_dd60": -25.0,
+  "n_stocks": 707,
+  "rows": [
+    {"fwd": 5, "loss": {"n": 22573, "win": 50.8, "mean": 0.92}, "quality": {"n": 17111, "win": 49.8, "mean": 1.89}, "base": {"n": 200591, "win": 52.4, "mean": 1.81}},
+    {"fwd": 10, "loss": {"n": 22477, "win": 52.2, "mean": 1.81}, "quality": {"n": 16951, "win": 50.3, "mean": 2.80}, "base": {"n": 199297, "win": 53.4, "mean": 3.00}},
+    {"fwd": 20, "loss": {"n": 22358, "win": 54.7, "mean": 3.74}, "quality": {"n": 16706, "win": 50.7, "mean": 3.38}, "base": {"n": 197312, "win": 54.7, "mean": 5.06}},
+    {"fwd": 60, "loss": {"n": 21720, "win": 55.8, "mean": 9.84}, "quality": {"n": 16193, "win": 53.8, "mean": 17.11}, "base": {"n": 187288, "win": 55.3, "mean": 12.43}}
+  ],
+  "conclusion": "横截面(当时业绩)下，超跌反弹(dd60<=-25%)：fwd20 亏损+3.74% vs 绩优+3.38%(spread+0.36pp,几乎无差异)；fwd60 亏损+9.84% vs 绩优+17.11%(spread-7.27pp,绩优更强)。短期反弹与基本面无关，中期质量因子回归。注:横截面≠周期股铁律(铁律是同一只票生命周期择时)，且kline_store仅存续票有幸存者偏差。"
+}

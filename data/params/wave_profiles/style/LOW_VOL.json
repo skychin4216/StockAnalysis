@@ -1,0 +1,16 @@
+{
+  "name": "走势-LOW_VOL",
+  "style": "LOW_VOL",
+  "n": 46,
+  "win": 93.7,
+  "avg": 5.93,
+  "signals": 1502,
+  "params": {
+    "wave_disc_pct": 4.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 15,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

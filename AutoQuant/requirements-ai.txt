@@ -1,0 +1,4 @@
+# AI 助手依赖
+-r requirements.txt
+anthropic>=0.18.0
+openai>=1.0.0

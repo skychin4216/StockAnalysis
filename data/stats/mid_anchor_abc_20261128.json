@@ -1,0 +1,744 @@
+{
+ "ts": 1795881869.4685128,
+ "elapsed": 1.2,
+ "rows": [
+  {
+   "start": "2024-01-22",
+   "end": "2024-02-27",
+   "index_fwd20": 9.4,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sz000333",
+     "top_name": "美的集团",
+     "top_chg": 14.73,
+     "sector_avg": 3.54,
+     "excess": 11.19,
+     "lead": true,
+     "second": "上汽集团"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sh688617",
+     "top_name": "惠泰医疗",
+     "top_chg": 32.12,
+     "sector_avg": 4.3,
+     "excess": 27.82,
+     "lead": true,
+     "second": "翰宇药业"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sh688256",
+     "top_name": "寒武纪",
+     "top_chg": 30.7,
+     "sector_avg": 8.84,
+     "excess": 21.85,
+     "lead": true,
+     "second": "海光信息"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz300308",
+     "top_name": "中际旭创",
+     "top_chg": 46.39,
+     "sector_avg": 34.03,
+     "excess": 12.36,
+     "lead": true,
+     "second": "中科曙光"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sz002747",
+     "top_name": "埃斯顿",
+     "top_chg": 23.74,
+     "sector_avg": 14.97,
+     "excess": 8.78,
+     "lead": true,
+     "second": "汇川技术"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sz300476",
+     "top_name": "胜宏科技",
+     "top_chg": 49.11,
+     "sector_avg": 20.22,
+     "excess": 28.89,
+     "lead": true,
+     "second": "深南电路"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sh603993",
+     "top_name": "洛阳钼业",
+     "top_chg": 25.42,
+     "sector_avg": 9.95,
+     "excess": 15.47,
+     "lead": true,
+     "second": "中金黄金"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh601666",
+     "top_name": "平煤股份",
+     "top_chg": 39.28,
+     "sector_avg": 23.14,
+     "excess": 16.14,
+     "lead": true,
+     "second": "兖矿能源"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  },
+  {
+   "start": "2024-09-13",
+   "end": "2024-10-22",
+   "index_fwd20": 21.51,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sz300972",
+     "top_name": "万辰集团",
+     "top_chg": 105.65,
+     "sector_avg": 33.41,
+     "excess": 72.25,
+     "lead": true,
+     "second": "君亭酒店"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sz300122",
+     "top_name": "智飞生物",
+     "top_chg": 56.84,
+     "sector_avg": 28.83,
+     "excess": 28.01,
+     "lead": true,
+     "second": "科源制药"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sh688981",
+     "top_name": "中芯国际",
+     "top_chg": 126.51,
+     "sector_avg": 61.63,
+     "excess": 64.88,
+     "lead": true,
+     "second": "寒武纪"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz300394",
+     "top_name": "天孚通信",
+     "top_chg": 64.24,
+     "sector_avg": 49.51,
+     "excess": 14.73,
+     "lead": true,
+     "second": "中科曙光"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sh688017",
+     "top_name": "绿的谐波",
+     "top_chg": 52.11,
+     "sector_avg": 36.22,
+     "excess": 15.89,
+     "lead": true,
+     "second": "鸣志电器"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sh688183",
+     "top_name": "生益电子",
+     "top_chg": 88.85,
+     "sector_avg": 41.82,
+     "excess": 47.03,
+     "lead": true,
+     "second": "胜宏科技"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sz000506",
+     "top_name": "招金黄金",
+     "top_chg": 49.23,
+     "sector_avg": 28.47,
+     "excess": 20.76,
+     "lead": true,
+     "second": "天山铝业"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh600256",
+     "top_name": "广汇能源",
+     "top_chg": 51.23,
+     "sector_avg": 23.12,
+     "excess": 28.11,
+     "lead": true,
+     "second": "平煤股份"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  },
+  {
+   "start": "2025-01-13",
+   "end": "2025-02-18",
+   "index_fwd20": 5.18,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sh603501",
+     "top_name": "豪威集团",
+     "top_chg": 44.28,
+     "sector_avg": 6.83,
+     "excess": 37.45,
+     "lead": true,
+     "second": "万辰集团"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sh688131",
+     "top_name": "皓元医药",
+     "top_chg": 24.63,
+     "sector_avg": 7.49,
+     "excess": 17.14,
+     "lead": true,
+     "second": "凯赛生物"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sh688008",
+     "top_name": "澜起科技",
+     "top_chg": 14.51,
+     "sector_avg": 4.03,
+     "excess": 10.48,
+     "lead": true,
+     "second": "芯原股份"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz000977",
+     "top_name": "浪潮信息",
+     "top_chg": 35.66,
+     "sector_avg": 14.66,
+     "excess": 21.0,
+     "lead": true,
+     "second": "中科曙光"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sh603728",
+     "top_name": "鸣志电器",
+     "top_chg": 34.3,
+     "sector_avg": 23.17,
+     "excess": 11.13,
+     "lead": true,
+     "second": "拓普集团"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sh600183",
+     "top_name": "生益科技",
+     "top_chg": 39.59,
+     "sector_avg": 19.01,
+     "excess": 20.57,
+     "lead": true,
+     "second": "景旺电子"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sz000506",
+     "top_name": "招金黄金",
+     "top_chg": 23.46,
+     "sector_avg": 3.31,
+     "excess": 20.14,
+     "lead": true,
+     "second": "赤峰黄金"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh600256",
+     "top_name": "广汇能源",
+     "top_chg": 2.98,
+     "sector_avg": -2.36,
+     "excess": 5.33,
+     "lead": true,
+     "second": "三峡能源"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  },
+  {
+   "start": "2025-04-07",
+   "end": "2025-05-08",
+   "index_fwd20": 8.25,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sz300972",
+     "top_name": "万辰集团",
+     "top_chg": 56.24,
+     "sector_avg": 12.32,
+     "excess": 43.92,
+     "lead": true,
+     "second": "九洲集团"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sh688136",
+     "top_name": "科兴制药",
+     "top_chg": 56.35,
+     "sector_avg": 10.83,
+     "excess": 45.52,
+     "lead": true,
+     "second": "花园生物"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sh688256",
+     "top_name": "寒武纪",
+     "top_chg": 24.5,
+     "sector_avg": 14.03,
+     "excess": 10.46,
+     "lead": true,
+     "second": "兆易创新"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz300502",
+     "top_name": "新易盛",
+     "top_chg": 46.61,
+     "sector_avg": 17.3,
+     "excess": 29.31,
+     "lead": true,
+     "second": "中际旭创"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sh688017",
+     "top_name": "绿的谐波",
+     "top_chg": 25.41,
+     "sector_avg": 13.4,
+     "excess": 12.01,
+     "lead": true,
+     "second": "机器人"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sh688183",
+     "top_name": "生益电子",
+     "top_chg": 44.97,
+     "sector_avg": 19.21,
+     "excess": 25.76,
+     "lead": true,
+     "second": "胜宏科技"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sz000506",
+     "top_name": "招金黄金",
+     "top_chg": 31.79,
+     "sector_avg": 10.98,
+     "excess": 20.82,
+     "lead": true,
+     "second": "赤峰黄金"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh600256",
+     "top_name": "广汇能源",
+     "top_chg": 6.49,
+     "sector_avg": 3.75,
+     "excess": 2.74,
+     "lead": true,
+     "second": "中煤能源"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  },
+  {
+   "start": "2025-06-20",
+   "end": "2025-07-18",
+   "index_fwd20": 5.2,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sh600141",
+     "top_name": "兴发集团",
+     "top_chg": 18.48,
+     "sector_avg": 5.63,
+     "excess": 12.86,
+     "lead": true,
+     "second": "九洲集团"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sh688136",
+     "top_name": "科兴制药",
+     "top_chg": 33.16,
+     "sector_avg": 11.26,
+     "excess": 21.9,
+     "lead": true,
+     "second": "皓元医药"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sz002156",
+     "top_name": "通富微电",
+     "top_chg": 10.08,
+     "sector_avg": 4.99,
+     "excess": 5.09,
+     "lead": true,
+     "second": "赛微电子"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz300502",
+     "top_name": "新易盛",
+     "top_chg": 66.33,
+     "sector_avg": 26.14,
+     "excess": 40.2,
+     "lead": true,
+     "second": "中际旭创"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sz002747",
+     "top_name": "埃斯顿",
+     "top_chg": 12.33,
+     "sector_avg": 9.42,
+     "excess": 2.9,
+     "lead": true,
+     "second": "三花智控"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sh603228",
+     "top_name": "景旺电子",
+     "top_chg": 73.55,
+     "sector_avg": 34.53,
+     "excess": 39.02,
+     "lead": true,
+     "second": "胜宏科技"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sz000506",
+     "top_name": "招金黄金",
+     "top_chg": 24.86,
+     "sector_avg": 8.29,
+     "excess": 16.57,
+     "lead": true,
+     "second": "天齐锂业"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh601001",
+     "top_name": "晋控煤业",
+     "top_chg": 10.05,
+     "sector_avg": 2.74,
+     "excess": 7.31,
+     "lead": true,
+     "second": "平煤股份"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  },
+  {
+   "start": "2025-08-01",
+   "end": "2025-08-29",
+   "index_fwd20": 8.37,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sz300972",
+     "top_name": "万辰集团",
+     "top_chg": 46.79,
+     "sector_avg": 10.89,
+     "excess": 35.9,
+     "lead": true,
+     "second": "三环集团"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sh688331",
+     "top_name": "荣昌生物",
+     "top_chg": 44.97,
+     "sector_avg": 3.13,
+     "excess": 41.84,
+     "lead": true,
+     "second": "翰宇药业"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sh688256",
+     "top_name": "寒武纪",
+     "top_chg": 116.84,
+     "sector_avg": 42.58,
+     "excess": 74.26,
+     "lead": true,
+     "second": "澜起科技"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz300502",
+     "top_name": "新易盛",
+     "top_chg": 95.04,
+     "sector_avg": 51.96,
+     "excess": 43.07,
+     "lead": true,
+     "second": "天孚通信"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sh601689",
+     "top_name": "拓普集团",
+     "top_chg": 37.4,
+     "sector_avg": 19.77,
+     "excess": 17.63,
+     "lead": true,
+     "second": "三花智控"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sh688183",
+     "top_name": "生益电子",
+     "top_chg": 48.65,
+     "sector_avg": 32.89,
+     "excess": 15.76,
+     "lead": true,
+     "second": "深南电路"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sh603993",
+     "top_name": "洛阳钼业",
+     "top_chg": 38.88,
+     "sector_avg": 13.0,
+     "excess": 25.88,
+     "lead": true,
+     "second": "江西铜业"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh600188",
+     "top_name": "兖矿能源",
+     "top_chg": 2.13,
+     "sector_avg": -0.35,
+     "excess": 2.48,
+     "lead": true,
+     "second": "陕西煤业"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  },
+  {
+   "start": "2025-12-16",
+   "end": "2026-01-15",
+   "index_fwd20": 7.52,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sh600141",
+     "top_name": "兴发集团",
+     "top_chg": 32.85,
+     "sector_avg": 4.68,
+     "excess": 28.17,
+     "lead": true,
+     "second": "君亭酒店"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sz300765",
+     "top_name": "石药创新",
+     "top_chg": 39.93,
+     "sector_avg": 11.26,
+     "excess": 28.67,
+     "lead": true,
+     "second": "华绿生物"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sh688521",
+     "top_name": "芯原股份",
+     "top_chg": 40.79,
+     "sector_avg": 20.08,
+     "excess": 20.71,
+     "lead": true,
+     "second": "兆易创新"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz300442",
+     "top_name": "润泽科技",
+     "top_chg": 58.0,
+     "sector_avg": 16.82,
+     "excess": 41.18,
+     "lead": true,
+     "second": "光迅科技"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sh688017",
+     "top_name": "绿的谐波",
+     "top_chg": 33.36,
+     "sector_avg": 17.9,
+     "excess": 15.46,
+     "lead": true,
+     "second": "三花智控"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sh600183",
+     "top_name": "生益科技",
+     "top_chg": 11.25,
+     "sector_avg": 6.52,
+     "excess": 4.73,
+     "lead": true,
+     "second": "沪电股份"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sh600362",
+     "top_name": "江西铜业",
+     "top_chg": 53.65,
+     "sector_avg": 26.58,
+     "excess": 27.07,
+     "lead": true,
+     "second": "天山铝业"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh600188",
+     "top_name": "兖矿能源",
+     "top_chg": 6.09,
+     "sector_avg": 2.24,
+     "excess": 3.85,
+     "lead": true,
+     "second": "中国神华"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  },
+  {
+   "start": "2026-03-23",
+   "end": "2026-04-21",
+   "index_fwd20": 7.13,
+   "anchors": [
+    {
+     "sector": "消费",
+     "top_code": "sz300408",
+     "top_name": "三环集团",
+     "top_chg": 29.54,
+     "sector_avg": 5.71,
+     "excess": 23.84,
+     "lead": true,
+     "second": "天邦食品"
+    },
+    {
+     "sector": "医药",
+     "top_code": "sz300970",
+     "top_name": "华绿生物",
+     "top_chg": 51.16,
+     "sector_avg": 10.73,
+     "excess": 40.43,
+     "lead": true,
+     "second": "百洋制药"
+    },
+    {
+     "sector": "半导体",
+     "top_code": "sh688256",
+     "top_name": "寒武纪",
+     "top_chg": 36.99,
+     "sector_avg": 19.73,
+     "excess": 17.26,
+     "lead": true,
+     "second": "赛微电子"
+    },
+    {
+     "sector": "CPO算力",
+     "top_code": "sz002281",
+     "top_name": "光迅科技",
+     "top_chg": 54.15,
+     "sector_avg": 26.94,
+     "excess": 27.2,
+     "lead": true,
+     "second": "中际旭创"
+    },
+    {
+     "sector": "机器人",
+     "top_code": "sh688017",
+     "top_name": "绿的谐波",
+     "top_chg": 17.96,
+     "sector_avg": 5.97,
+     "excess": 11.98,
+     "lead": true,
+     "second": "三花智控"
+    },
+    {
+     "sector": "PCB",
+     "top_code": "sh688183",
+     "top_name": "生益电子",
+     "top_chg": 39.56,
+     "sector_avg": 27.55,
+     "excess": 12.01,
+     "lead": true,
+     "second": "生益科技"
+    },
+    {
+     "sector": "有色",
+     "top_code": "sz002466",
+     "top_name": "天齐锂业",
+     "top_chg": 44.31,
+     "sector_avg": 16.89,
+     "excess": 27.41,
+     "lead": true,
+     "second": "永杉锂业"
+    },
+    {
+     "sector": "煤炭能源",
+     "top_code": "sh601001",
+     "top_name": "晋控煤业",
+     "top_chg": -2.54,
+     "sector_avg": -7.33,
+     "excess": 4.79,
+     "lead": true,
+     "second": "三峡能源"
+    }
+   ],
+   "lead_count": 8,
+   "total": 8,
+   "lead_pct": 100.0
+  }
+ ],
+ "note": "反弹段=指数阶段低点后20日涨>=5%; 龙头=板块内涨幅第1; 领涨=涨幅>板块等权",
+ "user_cases_check": {
+  "sh600410": {
+   "in_pool": false
+  },
+  "sz300413": {
+   "in_pool": true
+  },
+  "sh600825": {
+   "in_pool": false
+  },
+  "sz002579": {
+   "in_pool": true
+  },
+  "sh600127": {
+   "in_pool": true
+  }
+ }
+}

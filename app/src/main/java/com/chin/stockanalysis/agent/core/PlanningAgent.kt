@@ -110,7 +110,7 @@ class PlanningAgent(private val appContext: Context) {
                         }
 
                         规则：
-                        - depth=QUICK：超短线/日内交易，只需技术面+资金面
+                        - depth=QUICK：短线/日内交易，只需技术面+资金面
                         - depth=STANDARD：短线/中线，技术+基本面+资金面
                         - depth=DEEP：长线/价值投资，全维度+产业链+同业对比
                         - focus：只选需要的维度，不要全选

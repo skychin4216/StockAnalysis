@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "stocks": 294,
+    "since": "2018-01-01",
+    "cost": 0.2,
+    "t_ratio": 0.3333333333333333,
+    "caliber": "盘前历史指标挂单,触发后尾盘收盘平T仓(无high/low顺序假设),底仓永留"
+  },
+  "base_avg": 320.62,
+  "strategies": {
+    "T0_hold": {
+      "n_trades": 0,
+      "per_trade_avg": 0,
+      "per_trade_win": 0,
+      "per_trade_pl": 0,
+      "t_sum_per_stock": 0,
+      "total_avg": 320.62090450062817
+    },
+    "T1_wr": {
+      "n_trades": 64208,
+      "per_trade_avg": -0.219,
+      "per_trade_win": 37.3,
+      "per_trade_pl": 0.95,
+      "t_sum_per_stock": -47.75,
+      "total_avg": 272.88
+    },
+    "T2_wr_bb": {
+      "n_trades": 54227,
+      "per_trade_avg": -0.22,
+      "per_trade_win": 37.5,
+      "per_trade_pl": 0.95,
+      "t_sum_per_stock": -40.65,
+      "total_avg": 279.97
+    },
+    "T3_wr_bb_obv": {
+      "n_trades": 6297,
+      "per_trade_avg": -0.206,
+      "per_trade_win": 35.2,
+      "per_trade_pl": 1.03,
+      "t_sum_per_stock": -4.4,
+      "total_avg": 316.22
+    },
+    "T4_full_atr": {
+      "n_trades": 6059,
+      "per_trade_avg": -0.205,
+      "per_trade_win": 35.6,
+      "per_trade_pl": 1.02,
+      "t_sum_per_stock": -4.22,
+      "total_avg": 316.4
+    },
+    "T5_full_amp": {
+      "n_trades": 4814,
+      "per_trade_avg": -0.216,
+      "per_trade_win": 36.6,
+      "per_trade_pl": 1.0,
+      "t_sum_per_stock": -3.53,
+      "total_avg": 317.09
+    },
+    "T6_random": {
+      "n_trades": 147113,
+      "per_trade_avg": -0.244,
+      "per_trade_win": 35.2,
+      "per_trade_pl": 0.9,
+      "t_sum_per_stock": -121.94,
+      "total_avg": 198.68
+    }
+  }
+}

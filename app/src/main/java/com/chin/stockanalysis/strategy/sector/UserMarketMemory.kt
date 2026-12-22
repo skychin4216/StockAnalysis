@@ -17,6 +17,10 @@ class UserMarketMemory(context: Context) {
         const val KEY_LAST_CHECK_DATE = "last_check_date"
         const val KEY_SECTOR_ALERTS = "sector_alerts"
         private const val MIGRATED_KEY = "focus_sectors_migrated_v20"
+
+        /** 2026-10-29：启用板块的**同步**缓存（\u0001 分隔），供 UI 同步打标用（DAO 只能 suspend 读） */
+        private const val KEY_ACTIVE_CACHE = "active_sectors_cache"
+        private const val SEP = "\u0001"
     }
 
     /** AI 检测的板块大年结论 */
@@ -35,10 +39,28 @@ class UserMarketMemory(context: Context) {
         prefs.edit().putBoolean(MIGRATED_KEY, true).apply()
     }
 
-    /** 获取当前启用的关注板块列表 */
+    /** 获取当前启用的关注板块列表（顺带刷新同步缓存） */
     suspend fun getActiveSectors(): List<String> {
         migrateIfNeeded()
-        return db.userFocusSectorDao().getActiveNames()
+        val list = db.userFocusSectorDao().getActiveNames()
+        prefs.edit().putString(KEY_ACTIVE_CACHE, list.joinToString(SEP)).apply()
+        return list
+    }
+
+    /**
+     * 同步读取「启用中的关注板块」（prefs 缓存）。
+     *
+     * 2026-10-29：抄底页给候选打「★近期重点关注」标签是同步渲染循环里做的，
+     * 不能每次去 await DAO，所以额外维护这一份缓存；任何增删/启停都会刷新它。
+     */
+    fun activeSectorsCached(): List<String> =
+        prefs.getString(KEY_ACTIVE_CACHE, "")?.split(SEP)?.map { it.trim() }?.filter { it.isNotBlank() }
+            ?: emptyList()
+
+    /** 增删/启停之后刷新同步缓存 */
+    private suspend fun refreshActiveCache() {
+        val list = db.userFocusSectorDao().getActiveNames()
+        prefs.edit().putString(KEY_ACTIVE_CACHE, list.joinToString(SEP)).apply()
     }
 
     /** 获取所有关注板块（含已停用），用于 UI 展示 */
@@ -56,16 +78,19 @@ class UserMarketMemory(context: Context) {
         } else {
             dao.insert(UserFocusSectorEntity(sectorName = name))
         }
+        refreshActiveCache()
     }
 
     /** 切换板块启用/停用 */
     suspend fun toggleSector(name: String, active: Boolean) {
         db.userFocusSectorDao().setActive(name, active)
+        refreshActiveCache()
     }
 
     /** 删除板块 */
     suspend fun removeSector(name: String) {
         db.userFocusSectorDao().delete(name)
+        refreshActiveCache()
     }
 
     /** 获取用户关注板块的权重加成（用于策略选股） */

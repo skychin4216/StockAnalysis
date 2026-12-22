@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  D 相 · 否决（长线专用副本，2026-11-29）
+
+  只给 phase_long_*_usecase.xml 使用。与共享版唯一差别：
+    srcNode 从 n_channel_weave 改为 n_vp。
+  长线 C 相副本已删除 n_boost/n_reversal/n_channel_weave（§139.4），
+  且价值闸已前移到 C 相首位，末节点是 n_vp（量价加权）。
+  其余硬否决（下跌趋势/孤龙/追高）与轮次闸门 gate 保持原口径。
+-->
+<DagPipeline id="phase_d_veto_long" name="D相·否决(长线价值)"
+             description="下跌趋势/孤龙/追高否决 + 轮次闸门">
+  <NodeList>
+    <Node id="n_veto" name="D相·否决环" module="phase_veto">
+      <config>
+        <param name="srcNode" value="n_vp" />
+        <param name="priorNode" value="n_prior" />
+        <param name="dropDowntrend" value="true" />
+        <param name="dropLoneLeader" value="true" />
+        <param name="gate" value="true" />
+      </config>
+    </Node>
+  </NodeList>
+  <Links>
+  </Links>
+</DagPipeline>

@@ -37,17 +37,17 @@ python -m PyInstaller --onefile --noconfirm --noconsole ^
   --exclude-module PySide6 ^
   --hidden-import backtest_selection ^
   --hidden-import charset_normalizer ^
-  --hidden-import autoquant.ai_config ^
-  --hidden-import autoquant.ai_client ^
-  --hidden-import autoquant.agent_tools ^
-  --hidden-import autoquant.agent_loop ^
-  --hidden-import autoquant.gui.agent_tab ^
+  --hidden-import ui.ai_config ^
+  --hidden-import ui.ai_client ^
+  --hidden-import ui.agent_tools ^
+  --hidden-import ui.agent_loop ^
+  --hidden-import ui.gui.agent_tab ^
   --hidden-import smalltools.cos_utils ^
   --hidden-import smalltools.cloud_download ^
   --hidden-import smalltools.cloud_upload_params ^
   --hidden-import smalltools.build_app_params ^
   --hidden-import smalltools.auto_cloud_pipeline ^
-  --hidden-import smalltools.secrets_util ^
+  --hidden-import smalltools.util.secrets_util ^
   --hidden-import auto_fit_backtest ^
   --paths "%ROOT%smalltools" ^
   --hidden-import _full_cycle_backtest ^

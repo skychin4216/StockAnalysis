@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-07",
+ "created_at": "2026-12-07 08:17:59",
+ "reason": "算法大幅调整，清空全部历史持仓记录后重新记录",
+ "backup": "tmp/holdings_backup_20261207",
+ "cleared": [
+  "data/_holdings.json",
+  "data/holdings_accounts.json",
+  "data/quant_holdings.json",
+  "data/_auto_positions.json",
+  "data/auto_positions.json.enc",
+  "data/records/holdings_synced.flag",
+  "data/holdings_daily_latest.json",
+  "data/holdings_daily_parts.json",
+  "data/stats/holdings_daily_state.json",
+  "data/qmt_bridge/positions_export.json",
+  "data/qmt_bridge/sim_positions.json",
+  "AutoQuant/holdings.csv"
+ ]
+}

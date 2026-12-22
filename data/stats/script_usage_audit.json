@@ -1,0 +1,401 @@
+{
+ "generated": "2026-12-07 01:05:19",
+ "total_modules": 466,
+ "reachable": 291,
+ "unreachable": 175,
+ "by_dir": {
+  "tools": {
+   "used": 19,
+   "unused": 29
+  },
+  "bt": {
+   "used": 11,
+   "unused": 36
+  },
+  "screen": {
+   "used": 25,
+   "unused": 8
+  },
+  "signals": {
+   "used": 23,
+   "unused": 3
+  },
+  "qmt": {
+   "used": 22,
+   "unused": 3
+  },
+  "ingest": {
+   "used": 10,
+   "unused": 5
+  },
+  "t": {
+   "used": 11,
+   "unused": 4
+  },
+  "market": {
+   "used": 12,
+   "unused": 2
+  },
+  "util": {
+   "used": 14,
+   "unused": 0
+  },
+  "resonance": {
+   "used": 11,
+   "unused": 1
+  },
+  "wave": {
+   "used": 11,
+   "unused": 1
+  },
+  "leader": {
+   "used": 2,
+   "unused": 9
+  },
+  "workbench": {
+   "used": 5,
+   "unused": 6
+  },
+  "ai": {
+   "used": 6,
+   "unused": 3
+  },
+  "report": {
+   "used": 6,
+   "unused": 3
+  },
+  "holding": {
+   "used": 7,
+   "unused": 1
+  },
+  "kline": {
+   "used": 6,
+   "unused": 2
+  },
+  "live": {
+   "used": 3,
+   "unused": 5
+  },
+  "phase": {
+   "used": 4,
+   "unused": 4
+  },
+  "pick": {
+   "used": 4,
+   "unused": 4
+  },
+  "sector": {
+   "used": 7,
+   "unused": 1
+  },
+  "securities": {
+   "used": 2,
+   "unused": 6
+  },
+  "cloud": {
+   "used": 6,
+   "unused": 1
+  },
+  "first_limit": {
+   "used": 4,
+   "unused": 3
+  },
+  "news": {
+   "used": 5,
+   "unused": 1
+  },
+  "push": {
+   "used": 5,
+   "unused": 1
+  },
+  "term": {
+   "used": 2,
+   "unused": 4
+  },
+  "crash": {
+   "used": 5,
+   "unused": 0
+  },
+  "daemon": {
+   "used": 4,
+   "unused": 1
+  },
+  "review": {
+   "used": 4,
+   "unused": 1
+  },
+  "stats": {
+   "used": 1,
+   "unused": 4
+  },
+  "trade": {
+   "used": 5,
+   "unused": 0
+  },
+  "dip": {
+   "used": 2,
+   "unused": 2
+  },
+  "dividend": {
+   "used": 3,
+   "unused": 1
+  },
+  "fund_etf": {
+   "used": 1,
+   "unused": 3
+  },
+  "macro": {
+   "used": 2,
+   "unused": 2
+  },
+  "backtest": {
+   "used": 1,
+   "unused": 2
+  },
+  "intraday": {
+   "used": 3,
+   "unused": 0
+  },
+  "loss": {
+   "used": 0,
+   "unused": 3
+  },
+  "node": {
+   "used": 2,
+   "unused": 1
+  },
+  "stock": {
+   "used": 3,
+   "unused": 0
+  },
+  "swing": {
+   "used": 3,
+   "unused": 0
+  },
+  "wbo": {
+   "used": 1,
+   "unused": 2
+  },
+  "flow": {
+   "used": 1,
+   "unused": 1
+  },
+  "nine_turn": {
+   "used": 1,
+   "unused": 1
+  },
+  "regime": {
+   "used": 0,
+   "unused": 2
+  },
+  "tech": {
+   "used": 1,
+   "unused": 1
+  },
+  "(root)": {
+   "used": 1,
+   "unused": 0
+  },
+  "august": {
+   "used": 0,
+   "unused": 1
+  },
+  "dragon": {
+   "used": 1,
+   "unused": 0
+  },
+  "futures": {
+   "used": 1,
+   "unused": 0
+  },
+  "trace": {
+   "used": 1,
+   "unused": 0
+  },
+  "unwind": {
+   "used": 1,
+   "unused": 0
+  },
+  "records": {
+   "used": 0,
+   "unused": 1
+  }
+ },
+ "unreachable_list": [
+  "records.factor_score_bt",
+  "ai.export_ml_model",
+  "ai.ml_3y",
+  "ai.ml_predict",
+  "august.august_selection",
+  "backtest.backtest_bottom_reversal",
+  "backtest.backtest_dip_v3",
+  "bt.ab.algo_ab_bt",
+  "bt.ab.resonance_hold_vs_t",
+  "bt.agent_score_backtest",
+  "bt.backtest5d",
+  "bt.channel_weave_bt",
+  "bt.consensus_bt",
+  "bt.dip_crossstar_stat",
+  "bt.distribution_risk",
+  "bt.feature_mining",
+  "bt.fit.phase_gate_grid",
+  "bt.fit.tech_signal_weight_fit",
+  "bt.forward.ambush_leader_fwd5_bt",
+  "bt.forward.bt_d5",
+  "bt.forward.d5_system",
+  "bt.forward.streak_rebound_bt",
+  "bt.forward.super_holder_backtest",
+  "bt.forward.ttrade_walk_forward",
+  "bt.gap_t_study",
+  "bt.gate_isolation_intraday",
+  "bt.intraday_pull_backtest",
+  "bt.keep_nodes_bt",
+  "bt.left_low_bt",
+  "bt.long_full_bt",
+  "bt.ma_stack_bt",
+  "bt.multi_algo_bt",
+  "bt.obv_plus_bt",
+  "bt.order_pos_gate_bt",
+  "bt.pattern.auction_leader_bt",
+  "bt.pattern.auction_strict_ab",
+  "bt.phase_attr",
+  "bt.psy_pos_bt",
+  "bt.regime.cycle_stats",
+  "bt.regime.sector_rotation_gate_bt",
+  "bt.resonance_timing_bt",
+  "bt.slope_position_bt",
+  "bt.t_avg_pred",
+  "cloud.remote_cmd",
+  "daemon.watchdog",
+  "dip.dip_rebound_stat",
+  "dip.dip_right_side_bt",
+  "dividend.dividend_cycle_bt",
+  "first_limit.auction_gap_bt",
+  "first_limit.benign_shakeout_bt",
+  "first_limit.ma_slope_limit_bt",
+  "flow.mf_weight_backtest",
+  "fund_etf.etf_publish",
+  "fund_etf.etf_share_flow",
+  "fund_etf.etf_strategy_lab",
+  "holding.holder_signals",
+  "ingest.ask_data",
+  "ingest.baostock_import",
+  "ingest.expand_kstore",
+  "ingest.extend_cache",
+  "ingest.extend_history_2008",
+  "kline.kline_dual_source",
+  "kline.minute_history_fetch",
+  "leader.leader_age",
+  "leader.leader_age_bt",
+  "leader.leader_diffusion_bt",
+  "leader.leader_feature_ic",
+  "leader.leader_pattern_bt",
+  "leader.leader_realness_bt",
+  "leader.leader_start_features",
+  "leader.reg_gate_bt",
+  "leader.theme_leader_tag",
+  "live.auto_sell",
+  "live.order_dynamic_bt",
+  "live.paper_sim",
+  "live.stop_order",
+  "live.trading_api",
+  "loss.loss_detail_export",
+  "loss.loss_diagnose",
+  "loss.loss_filter_bt",
+  "macro.macro_gold_chain",
+  "macro.macro_oil_gold_review",
+  "market.index_track",
+  "market.market_snapshot",
+  "news.premkt_brief",
+  "nine_turn.nine_turn_market_bt",
+  "node.node_ablation_bt",
+  "phase.phase_chain_bt",
+  "phase.phase_coef_bt",
+  "phase.phase_factor_bt",
+  "phase.phase_gate_bt",
+  "pick.pick_accuracy_real",
+  "pick.pick_alpha_diag",
+  "pick.pick_quality_gate",
+  "pick.week_pick_bt",
+  "push.push_drill",
+  "qmt.qmt_history_probe",
+  "qmt.qmt_meta_sim",
+  "qmt.qmt_minute_history",
+  "regime.regime_coef_bt",
+  "regime.regime_exit_bt",
+  "report.hindsight_report",
+  "report.nodes_exec_report",
+  "report.refit_experiment",
+  "resonance.resonance_short_bt",
+  "review.review_backtest",
+  "screen.ambush_bt",
+  "screen.big_yang_low_pos",
+  "screen.daily_active_pool",
+  "screen.exit_atr_bt",
+  "screen.exit_rule_bt",
+  "screen.low_rev_event_bt",
+  "screen.momentum_chase",
+  "screen.resonance_age_bt",
+  "sector.sector_momentum_backtest",
+  "securities.channels",
+  "securities.contract",
+  "securities.feeds",
+  "securities.national_flow",
+  "securities.registry",
+  "securities.virtual_trading",
+  "signals.div_fin_ratio",
+  "signals.lhb_daily",
+  "signals.oversold_alert",
+  "stats.param_stats",
+  "stats.stabilize_dip_stat",
+  "stats.state3_ab_bt",
+  "stats.state3_attr",
+  "t.t_intraday_bt",
+  "t.t_position_gate_bt",
+  "t.t_replay_bt",
+  "t.t_trade_backtest",
+  "tech.tech_signal_bt",
+  "term.leader_combo_bt",
+  "term.long_chain_ab",
+  "term.long_cycle_pos_bt",
+  "term.long_value_table",
+  "tools.arch.arch_map",
+  "tools.arch.gen_env_pipelines",
+  "tools.arch.generate_diagrams",
+  "tools.cli_smoke",
+  "tools.data.add_kline_codes",
+  "tools.data.add_leaders",
+  "tools.data.add_rotation_sectors",
+  "tools.data.div_market",
+  "tools.data.gen_candidate_universe",
+  "tools.data.kline_sanitize",
+  "tools.data.open_lock_leader",
+  "tools.idea_scan",
+  "tools.mcp_stock_server",
+  "tools.params_by_stake",
+  "tools.phase_migration_map",
+  "tools.pick_attribution",
+  "tools.publish_close_round",
+  "tools.refine_picks",
+  "tools.tdx_import",
+  "tools.verify.deadcode_cleanup",
+  "tools.verify.git_prep_switch",
+  "tools.verify.inspect_market_db",
+  "tools.verify.run_all_scripts",
+  "tools.verify.script_usage_audit",
+  "tools.verify.verify_market_db",
+  "tools.verify.verify_parity",
+  "tools.verify.xml_sync_audit",
+  "tools.vpaper",
+  "tools.xml_node_doc",
+  "wave.wave_plan_bt",
+  "wbo.breakout_launch_bt",
+  "wbo.wbo_sell_cooldown_bt",
+  "workbench.bypass_lab",
+  "workbench.history_dag_run",
+  "workbench.inbox_analyze",
+  "workbench.kotlin_feats",
+  "workbench.pipeline_visualizer",
+  "workbench.sl_tune"
+ ]
+}

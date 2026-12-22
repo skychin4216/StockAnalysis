@@ -18,7 +18,7 @@ import com.chin.stockanalysis.stock.database.StockDatabase
  * |---|---|---|
  * | 趋势图(↑上涨·形态) / RSI6 / SAR / MACD / OBV / 跌后K / 距60日高 | [PickTechTable.buildRow] | **盘中选股推送表**同一套 TechTags |
  * | 机构股(A·机构加仓/B·机构参与/C·散户票) | [InstHoldingsStore.gradeLabel] | PC `_publish_candidates._inst_cell` |
- * | 所属 ETF | `data/_etf_holdings.json`（[EtfHoldingsStore]） | PC `_etf_holdings.py` 生成的前五重仓覆盖 |
+ * | 所属 ETF | `data/etf_holdings.json`（[EtfHoldingsStore]） | PC `_etf_holdings.py` 生成的前五重仓覆盖 |
  * | VOL 量比 / 成交额 | `TechTags.volumeRatio` + `daily_snapshot.amount` | — |
  * | 主力成本 | **20 日成交量加权均价 VWAP20**（本地 K 线估算，标注口径） | PC 精确口径见 `smalltools/_vp.py` |
  * | 主力净流入 | `daily_snapshot.main_net_inflow`（万元） | 东财口径 |
@@ -41,7 +41,7 @@ object TTradeNotifyCard {
         sb.appendLine("📌 ${signal.stockName}（$code6）· $periodLabel")
 
         // 本地 K 线（做T周期票一般都有；缺了后面的技术行会自动跳过）
-        val snaps = loadCandles(ctx, signal.stockCode, 30)
+        val snaps = loadCandles(ctx, signal.stockCode, 120)   // 提到120日，使「主力成本」为120日筹码口径（与持仓成本页/解套页一致）
         val last = snaps.lastOrNull()
         // 库里真实 code（sh600519 形式）——做T信号可能只带 6 位，技术表要用库内格式
         val dbCode = last?.code ?: signal.stockCode
@@ -91,16 +91,14 @@ object TTradeNotifyCard {
             sb.appendLine("VOL 量比 %.2f".format(signal.volumeRatio))
         }
 
-        // ── ⑤ 主力成本（20日 VWAP 估算）+ 主力净流入 ──
+        // ── ⑤ 主力成本（动态口径：按行情阶段切换算法，与持仓/解套页同口径）+ 主力净流入 ──
         if (snaps.size >= 5) {
-            val win = snaps.takeLast(20)
-            val amountSum = win.sumOf { it.close * it.volume }
-            val volSum = win.sumOf { it.volume.toDouble() }
-            if (volSum > 0) {
-                val vwap = amountSum / volSum
+            val mc = CostMetrics.dynamicMainCostForStock(StockDatabase.getInstance(ctx), signal.stockCode, snaps)
+            if (mc > 0) {
                 val cur = last?.close ?: 0.0
-                val dev = if (vwap > 0) (cur - vwap) / vwap * 100 else 0.0
-                sb.appendLine("主力成本(20日VWAP) %.2f（现价 %+.1f%%）".format(vwap, dev))
+                val dev = (cur - mc) / mc * 100
+                sb.appendLine("主力成本(动态) %.2f（现价 %+.1f%%）".format(mc, dev))
+                sb.appendLine(CostMetrics.dataAsOfLabel(snaps))
             }
         }
         val flow = last?.mainNetInflow ?: 0.0
@@ -150,7 +148,7 @@ object TTradeNotifyCard {
     }
 
     /**
-     * 个股「所属 ETF」：读 `data/_etf_holdings.json`（PC `_etf_holdings.py` 生成）
+     * 个股「所属 ETF」：读 `data/etf_holdings.json`（PC `_etf_holdings.py` 生成）
      * 的 `stocks[code].funds` 反查基金名称，最多列 [max] 只。
      */
     private fun etfNamesOf(ctx: Context, code6: String, max: Int = 3): String = try {

@@ -1,0 +1,82 @@
+graph TD
+
+    %% 中线量化DAG Pipeline | id=mid_term_dag
+    %% 多周期热门→板块精选→策略筛选→合并增强→跨日聚合→主力过滤→新闻拦截→AI精选→订单生成→持仓合并/腾龙换鸟/拟合保存（公共 L0/L1 由 stock_picking_common_pipeline.xml 提供）
+
+    %% ===== Layer 0 =====
+    subgraph L0["Layer 0"]
+        n_multihot[["多周期热门股聚合"]]:::enrichment
+        n_sector_pool(["板块精选池"]):::dataSource
+        n_heat[["热度计算"]]:::enrichment
+        n_defensive[["防守高息"]]:::enrichment
+    end
+
+    %% ===== Layer 1 =====
+    subgraph L1["Layer 1"]
+        n_cand(["候选池过滤"]):::dataSource
+        n_news_str[["新闻力度计算"]]:::enrichment
+        n_newsguard["新闻拦截+技术过滤"]:::filter
+    end
+
+    %% ===== Layer 2 =====
+    subgraph L2["Layer 2"]
+        n_merge[("信号合并")]:::aggregation
+        n_candle{"K线形态侦测"}:::factorCompute
+        n_mf_consol[/"主力建仓+机构资金加权"\]:::dataTransform
+    end
+
+    %% ===== Layer 3 =====
+    subgraph L3["Layer 3"]
+        n_base_guard["打底仓守门"]:::filter
+        n_ai("AI精选"):::aiPrediction
+    end
+
+    %% ===== Layer 4 =====
+    subgraph L4["Layer 4"]
+        n_inst_tips[["机构线索加分"]]:::enrichment
+        n_orders(("买入订单生成")):::tradeAction
+    end
+
+    %% ===== Layer 5 =====
+    subgraph L5["Layer 5"]
+        n_pe_peer[/"行业相对估值"\]:::dataTransform
+        n_swap(("腾龙换鸟")):::tradeAction
+    end
+
+    %% ===== Layer 6 =====
+    subgraph L6["Layer 6"]
+        n_merge_pos(("持仓合并")):::tradeAction
+    end
+
+    %% ===== Layer 7 =====
+    subgraph L7["Layer 7"]
+        n_crosstab(("跨Tab发布")):::tradeAction
+    end
+
+    %% ===== 連線 =====
+    n_sector_pool --> n_cand
+    n_cand --> n_merge
+    n_defensive --> n_merge
+    n_newsguard --> n_mf_consol
+    n_mf_consol --> n_ai
+    n_swap --> n_merge_pos
+    n_merge_pos --> n_crosstab
+    n_orders --> n_swap
+    n_ai --> n_orders
+    n_merge --> n_base_guard
+    n_base_guard --> n_inst_tips
+    n_inst_tips --> n_pe_peer
+    n_heat --> n_news_str
+    n_heat --> n_candle
+    n_news_str --> n_candle
+    n_heat --> n_newsguard
+
+    %% ===== 樣式定義 =====
+    classDef dataSource fill:#059669,stroke:#ffffff,stroke-width:1px,color:#ffffff
+    classDef filter fill:#DC2626,stroke:#ffffff,stroke-width:1px,color:#ffffff
+    classDef aiPrediction fill:#2563EB,stroke:#ffffff,stroke-width:1px,color:#ffffff
+    classDef enrichment fill:#0891B2,stroke:#ffffff,stroke-width:1px,color:#ffffff
+    classDef aggregation fill:#4F46E5,stroke:#ffffff,stroke-width:1px,color:#ffffff
+    classDef tradeAction fill:#D97706,stroke:#ffffff,stroke-width:1px,color:#ffffff
+    classDef factorCompute fill:#0D9488,stroke:#ffffff,stroke-width:1px,color:#ffffff
+    classDef dataTransform fill:#6B7280,stroke:#ffffff,stroke-width:1px,color:#ffffff

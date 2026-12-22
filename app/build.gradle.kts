@@ -23,6 +23,35 @@ val hasReleaseSigning = keystorePropsFile.exists() &&
 // 用于解密 assets/data/secrets.enc 中的云端密钥（该密文可安全提交 git）
 val secretMasterKey = keystoreProps.getProperty("secret.masterKey", "")
 
+// ── 版本号：按天计数（中间位=距基准日天数，末位=当日构建次数，封顶 99）──
+val versionMetaFile = file("version_meta.json")
+data class VersionMeta(val day: Int, val count: Int)
+fun readVersionMeta(): VersionMeta = try {
+    val lines = versionMetaFile.readLines()
+    VersionMeta(lines.getOrNull(0)?.toIntOrNull() ?: 0, lines.getOrNull(1)?.toIntOrNull() ?: 0)
+} catch (_: Exception) { VersionMeta(0, 0) }
+fun writeVersionMeta(m: VersionMeta) = try {
+    versionMetaFile.writeText("${m.day}\n${m.count}")
+} catch (_: Exception) {}
+val VERSION_BASE_EPOCH = 1790812800000L // 2026-10-01 00:00:00 UTC（基准日取本月1号，中间位=距本月的天数，数值更小）
+val versionNow = System.currentTimeMillis()
+val versionDays = ((versionNow - VERSION_BASE_EPOCH) / 86400000L).toInt()
+val VERSION_CAP = 99
+val versionPrev = readVersionMeta()
+val versionCount = if (versionPrev.day == versionDays) minOf(versionPrev.count + 1, VERSION_CAP) else 1
+val versionMinor = if (versionPrev.day == versionDays && versionPrev.count >= VERSION_CAP) versionDays + 1 else versionDays
+val versionPatch = if (versionPrev.day == versionDays && versionPrev.count >= VERSION_CAP) 1 else versionCount
+val versionCodeValue = versionMinor * 1000 + versionPatch
+val versionNameValue = "1.$versionMinor.$versionPatch"
+// 仅在真正打包（assemble）时落盘自增，避免 gradle 同步等调用也自增
+afterEvaluate {
+    tasks.register("persistVersionMeta") {
+        doLast { writeVersionMeta(VersionMeta(versionDays, versionPatch)) }
+    }
+    tasks.named("assembleDebug") { finalizedBy("persistVersionMeta") }
+    tasks.named("assembleRelease") { finalizedBy("persistVersionMeta") }
+}
+
 android {
     namespace = "com.chin.stockanalysis"
     compileSdk = 34
@@ -32,8 +61,8 @@ android {
         //minSdk = 21
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = versionCodeValue
+        versionName = versionNameValue
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 密钥加密主密钥（本地 keystore.properties，不进 git）
         buildConfigField("String", "SECRET_MASTER_KEY", "\"$secretMasterKey\"")
@@ -97,6 +126,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")   // 2026-11-09 统计页下拉刷新
 
     // WorkManager（OS 级定时兜底：实仓日K 每日 11:35/15:05 收盘自动补齐）
     implementation("androidx.work:work-runtime-ktx:2.9.1")
@@ -144,8 +174,8 @@ dependencies {
     implementation("io.noties.markwon:ext-latex:4.6.2")
 
     // ML Kit 文字識別（截圖OCR導入持倉）
-    implementation("com.google.mlkit:text-recognition:16.0.0")
-    implementation("com.google.mlkit:text-recognition-chinese:16.0.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
 
     // 协程（由 fragment-ktx 等 AndroidX 库间接依赖，无需显式声明版本）
     // 如果需要显式指定，可取消下面两行注释，并确保网络能访问 Maven Central

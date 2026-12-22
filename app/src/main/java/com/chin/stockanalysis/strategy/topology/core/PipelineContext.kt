@@ -305,7 +305,33 @@ data class PipelineConfig(
     val enableAIPrediction: Boolean = true,
     val customScoreThreshold: Int? = null,
     val maxSignalsPerStrategy: Int = 20,
-    val saveAsAiOnly: Boolean = false
+    val saveAsAiOnly: Boolean = false,
+    /**
+     * 周期档位（2026-11-01 四相链）：`short` / `mid` / `long`。
+     *
+     * 来自 usecase XML 的 `<param name="period">`。四相链的 5 个层 pipeline
+     * **故意不写** minBars/maxDrop20/c1MaxOut/chasePos/expScale/wLaunch，
+     * 全部由这个值走 `PhaseAlgo.PERIOD_TUNE` / `PERIOD_DEF` 档位，
+     * 与 PC 侧 `_phase_core` 的 `ctx.usecase_cfg["period"]` 一致。
+     * 空串 = 各节点自行回落到 short。
+     */
+    val period: String = "",
+    /**
+     * 三态声明（2026-11-01 四相链）：`bullish` / `oscillation` / `bearish` / 空。
+     *
+     * 来自 usecase XML 的 `<param name="stake">`。声明值只决定 **A 相的仓位上限**
+     * （该 usecase 是为哪种行情设计的）；实测 regime 仍以 `state3` 为准并写进
+     * `regime`，两者不一致时 A 相输出 `stakeMismatch=true` 供上层告警，不擅自改执行。
+     */
+    val stake: String = "",
+    /**
+     * 四相闸门模式（2026-11-01）：`stock` / `etf` / `dividend` / `dip`。
+     *
+     * 同一份「大盘 × 科创50」状态，四种策略的闸门规则不同（见 `PhaseAlgo.gateOf`）：
+     * 个股在科创空头时必须空仓；抄底恰恰只在恐慌时开仓；高息永不空仓只调权重。
+     * 来自 usecase XML 的 `<param name="gateMode">`，空串 = stock。
+     */
+    val gateMode: String = ""
 )
 
 /**

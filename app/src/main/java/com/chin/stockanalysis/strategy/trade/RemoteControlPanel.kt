@@ -30,14 +30,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * 远程控制面板（C/S · APK 客户端 · 可复用 View）
  *
- * 同一套面板可内嵌在两种入口：
- * - RemoteControlDialog（全屏）：AI 对话框「📡 远程」按钮等打开，含任务列表
+ * 同一套面板可内嵌（RemoteControlDialog 已于 2026-11-08 清理）：
+ * - MainActivity 底部「📡 远程」Tab（RemoteTabFragment）
  * - StrategyImportFragment「🎛 远程」卡片（compact=true）：数据→PC参数 页
  *
  * ## 布局（2026-09-22 精简版）
@@ -81,10 +82,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private var msgPollJob: Job? = null
 
     private var statusTv: TextView? = null
-    private var taskListBox: LinearLayout? = null
     private var syncTv: TextView? = null   // 设备·同步时间文本（2026-09-24 起作为「快捷任务」区标题常驻显示）
-    // 2026-09-22：任务区块从「任务」Tab 回归底部。默认 GONE，只在真有任务时显示。
-    private var taskBlock: ScrollView? = null
 
     // 会话区（对话 / 日志 / 全部 / 任务 —— 四个 Tab 各自一套独立滚动容器）
     private var msgInput: EditText? = null
@@ -92,6 +90,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     /** Tab 类别 -> 该 Tab 的滚动容器 / 内容盒子。四者互不干扰，各自保留滚动位置。 */
     private val chatScrolls = mutableMapOf<String, ScrollView>()
+    /** ★ bodyHost 的**直接子 View**（横向滚动容器，带 weight=1）。
+     *  切 Tab 时必须连同它一起 GONE，否则 4 个容器会一直平分 bodyHost 高度。 */
+    private val chatHosts = mutableMapOf<String, HorizontalScrollView>()
     private val chatBoxes = mutableMapOf<String, LinearLayout>()
     private val filterTabs = mutableMapOf<String, TextView>()
     /** Tab 上的计数（对话=N / 日志=N / 全部=N / 任务=N） */
@@ -108,7 +109,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private companion object {
         const val CAT_CHAT = "chat"   // 对话（我 / CodeBuddy）
         const val CAT_LOG = "log"     // PC 端 exe 任务日志
-        const val CAT_ALL = "all"     // 全部（对话+日志的完整时间线）
+            const val CAT_ALL = "all"     // 全部（对话+日志的完整时间线）
         const val CAT_TASK = "task"   // 任务列表（原底部区块，已收编为 Tab）
         const val CAT_STOCK = "stock" // ★ 选到的股票（2026-09-22 新增，持久化保存选股结果）
 
@@ -117,8 +118,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         /** 「股票」Tab 的来源标签；PC 推送的选股结果用它标记。 */
 
-        /** PC 端「正在分析」占位文案（与 _msg_responder.py 的 ACK 保持一致）。 */
-        const val PC_ANALYZING = "收到，正在执行…"
+        /** 占位气泡前缀：APK 据此识别「正在执行」占位行，结果到达时原地替换。
+         *  ★ 2026-10-07 两段式状态：PC 回「执行{任务名}任务（真正执行）」作为占位，
+         *    并以 endsWith("（真正执行）") 精确识别；「收到{任务名}任务（命令到达）」为普通消息。 */
+        const val PC_ANALYZING = "执行"
         const val STOCK_PREFIX = "🎯"
 
         /**
@@ -140,16 +143,32 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 注：PC 推送的已读游标由 CosRelayClient 内部维护（KEY_PUSH_SEQ），
         //     本面板不另存，避免两处游标不一致导致漏消费或重复消费。
         const val PREF_STOCKS = "stocks"        // ★ 选股结果单独持久化（不与会话共用上限）
+        const val PREF_LAST_PURGE = "last_purge_day"
         const val HISTORY_MAX = 300      // 超过则丢弃最旧的，避免无限膨胀
         const val STOCK_MAX = 500        // 「股票」Tab 最多保留的条数
+        // 跨日环形缓存：每日自动清空(PREF_HISTORY/PREF_STOCKS)时保留最近 N 条，
+        // 让「对话/日志/推送明细/精选」跨天仍有内容（手动清空仍会清掉）。
+        const val PREF_PUSH_CACHE = "push_cache"
+        const val PUSH_CACHE_MAX = 300
+        const val PREF_STOCK_CACHE = "stock_cache"
+        const val STOCK_CACHE_MAX = 500
+        // 2026-11-13：跨日清空窗口改为「次日早上 8:00~9:00」。
+        // 原实现一过 00:00 打开面板就清（今天 00:15 那次），凌晨/早盘前用户看不到昨夜推送。
+        const val PURGE_HOUR_START = 8
+        const val PURGE_HOUR_END = 9
 
         /**
          * 手机上**内联显示**的关键列（按名在表头里定位）。
          *
-         * 完整表有 29 列，手机上横着放会滚到看不见「股票名称」。
-         * 所以内联只放最常扫的几列，**点行**再看全部字段。
-         * 兜底：若 PC 改了表头导致这些列都找不到，则用前 8 列。
+         * 2026-11-07 用户口径：所有股票表统一按 `_useful_cols.COLS` 19 列展示，
+         * 但 36 列归档表仍保留（它是 PC 侧 csv_meta 的数据源）→ 双轨兼容：
+         * 命中 >=4 个 19 列列名就用新列组，否则回落到旧归档列组。
+         * 手机上横着放会滚到看不见「名称」，故内联只放最常扫的几列，
+         * **点行**再看全部字段；两组都找不到时兜底前 8 列。
          */
+        val TABLE_INLINE_COLS_19 = listOf(
+            "名称", "代码", "成本", "低吸", "高抛", "振幅%", "仓位建议/止损", "距60日高", "入选理由"
+        )
         val TABLE_INLINE_COLS = listOf(
             "股票名称", "代码", "主力成本", "机构股", "国家队", "PE静", "距60日高", "今日", "备注"
         )
@@ -163,9 +182,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
          * **「🗑 清空」被挤出屏幕右侧 → 用户反馈"清空控件没有显示"**。
          * 减到 3 个后留白充足，清空稳定可见（这是本次改动的直接目的）。
          *
-         * - 「任务」→ 移出 Tab，改为**底部常驻区块**（`taskBlock`）。注意它**不能直接删**：
-         *   里面有「取消任务」按钮，关系到真金白银的撤单/止损。为不浪费空间，
-         *   该区块**只在真有任务时才显示**（见 `refreshTasks`）。
+         * - 「任务」→ 2026-10-28 用户口径：底部「共 N 个任务（最近）| 中继」区块**整体删除**
+         *   （连同 taskBlock / taskListBox / taskCard / refreshTasks）。提交任务的即时反馈
+         *   改由命令页顶部一行轻量 statusTv 承载。
          * - 「全部」→ 容器保留并照常累积（完整时间线，内部排查用），只是不再显示。
          */
         val TAB_ORDER = listOf(CAT_CHAT, CAT_STOCK, CAT_LOG)
@@ -189,12 +208,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // buildView() 内部已把子视图 addView 到 this（root），这里不能再 addView 返回值，
         // 否则会把自己添加为自己，形成父子循环引用 → resetResolvedLayoutDirection 无限递归 → StackOverflowError
         buildView()
+        // 2026-11-13：跨日清空只在次日早上 8:00~9:00 窗口执行；清空后 restoreHistory
+        // 会自动从跨日环形缓存回放最近记录，面板不会突然变空。
+        dailyPurge()
         restoreHistory()   // 恢复上一次的聊天/日志记录（2026-09-21：不要每次打开都从零开始）
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        refreshTasks()
         startMsgPolling()
     }
 
@@ -238,6 +259,54 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cfgBox.addView(headRow)
         root.addView(cfgBox)
 
+        // ── 2026-10-28 用户口径：远程页拆成三页 ──
+        //   ①「命令」= 快捷任务 + 风控闸门 + 会话区（原全部内容）
+        //   ②「下载」= PC→APK 各数据包（选股候选/复盘/统计/股息/参数/行情库/量化持仓）
+        //   ③「下载」= PC→APK 各数据包（选股候选/复盘/统计/股息/参数/行情库/量化持仓）
+        // 原来散落在工作台各页的「☁ 云同步」与「我的」页「云端数据同步」分区统一收口到这里。
+        val cmdPage = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fun mkPage() = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val uploadPage = mkPage()
+        val downloadPage = mkPage()
+        val pageBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
+            setBackgroundColor(0xFFF3E5F5.toInt())
+        }
+        fun mkSwitch(t: String) = TextView(context).apply {
+            text = t; textSize = 12.5f; gravity = Gravity.CENTER
+            setPadding(12.dp(), 5.dp(), 12.dp(), 5.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = 6.dp() }
+        }
+        val switchCmd = mkSwitch("⚡ 消息")
+        val switchUp = mkSwitch("📤 上传")
+        val switchDown = mkSwitch("📥 下载")
+        val pages = listOf(cmdPage, downloadPage, uploadPage)
+        val switchViews = listOf(switchCmd, switchDown, switchUp)
+        fun applyPage(idx: Int) {
+            pages.forEachIndexed { i, v -> v.visibility = if (i == idx) View.VISIBLE else View.GONE }
+            switchViews.forEachIndexed { i, v ->
+                val on = i == idx
+                v.background = rnd(if (on) 0xFF4527A0.toInt() else 0xFFDDDDDD.toInt(), 12.dp())
+                v.setTextColor(if (on) Color.WHITE else 0xFF4527A0.toInt())
+            }
+        }
+        switchViews.forEachIndexed { i, v -> v.setOnClickListener { applyPage(i) } }
+        switchViews.forEach { pageBar.addView(it) }
+        // 2026-11-12 用户口径：远程页默认停在「📥 下载」（pages[1]），不再默认「⚡ 命令」
+        applyPage(1)
+        root.addView(pageBar, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(cmdPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        root.addView(uploadPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        root.addView(downloadPage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        uploadPage.addView(buildSyncPage(upload = true))
+        downloadPage.addView(buildSyncPage(upload = false))
+
         // ── 快捷任务按钮 ──
         val quick = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -252,28 +321,65 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTypeface(null, Typeface.BOLD)
         }
         quick.addView(syncTv)
-        quick.addView(flowRow(arrayOf(
-            "📊 每日选股+发布" to "select.run",
-            "📈 滚动回测" to "backtest.walk",
-            "⚙ 自动拟合参数" to "fit.auto",
-            "🗄 刷新K线缓存" to "data.refresh",
-            // 2026-09-26 更名：传的是「拟合参数 backtest_params.json」，
-            // 与「📊 每日选股+发布」（选股+推送+顺带传候选）不是一回事
-            "☁ 上传拟合参数" to "cloud.upload",
-            "📋 季度复盘" to "backtest.quarter",
-            // 2026-09-26 新增（用户需求③）：对应 PC 侧 TASK_TYPES 的 data.backfill /
-            //   backtest.dump / holdings.sync / tplan.batch
-            "🗂 强制拉全历史" to "data.backfill",
-            "🚦 DUMP出货回测" to "backtest.dump",
-            "📥 同步APK持仓" to "holdings.sync",
-            "🎯 生成做T计划" to "tplan.batch",
-        )) { submit(it) })
-        root.addView(quick)
+        // 2026-11-24 用户重做：紧凑网格 2行×3列 —— 选股/加仓/减仓/紧急停手/一键清仓
+        // 实盘由PC+QMT决定，这里只发操作意图；加仓/减仓弹持仓选择+数量
+        val grid = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8.dp(), 6.dp(), 8.dp(), 6.dp())
+        }
+        fun cmdBtn(label: String, color: Int, action: () -> Unit): TextView =
+            TextView(context).apply {
+                text = label; textSize = 12.5f; setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER; setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
+                minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+                background = rnd(color, 8.dp())
+                setOnClickListener { v ->
+                    v.isEnabled = false
+                    (v as TextView).background = rnd(0xFF90A4AE.toInt(), 8.dp())
+                    action()
+                    v.postDelayed({
+                        v.isEnabled = true
+                        v.background = rnd(color, 8.dp())
+                    }, 1200)
+                }
+            }
+        val row1 = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        row1.addView(cmdBtn("📊 选股", 0xFF00838F.toInt()) { submit("select.run") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row1.addView(cmdBtn("➕ 加仓", 0xFF2E7D32.toInt()) { showTradeDialog("buy") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row1.addView(cmdBtn("➖ 减仓", 0xFFEF6C00.toInt()) { showTradeDialog("sell") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        grid.addView(row1)
+        val row2 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 6.dp(), 0, 0)
+        }
+        row2.addView(cmdBtn("🛑 紧急停手", 0xFFC62828.toInt()) { submit("trade.emergency_stop") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row2.addView(cmdBtn("🗑 一键清仓", 0xFFB71C1C.toInt()) { submit("trade.close_all") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        // 2026-11-25 用户要求：锁仓/解锁（锁定=程序完全不碰，防止误操作）
+        row2.addView(cmdBtn("🔒 锁仓/解锁", 0xFF6A1B9A.toInt()) { showLockDialog() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        grid.addView(row2)
+        // 第3行：同步持仓（操作前拉最新PC/QMT持仓，避免基于陈旧数据决策）
+        val row3 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 6.dp(), 0, 0)
+        }
+        row3.addView(cmdBtn("📋 同步持仓", 0xFF00838F.toInt()) { submit("holdings.sync") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 4.dp() })
+        row3.addView(cmdBtn("🔄 刷新数据", 0xFF455A64.toInt()) { submit("data.refresh") },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        grid.addView(row3)
+        quick.addView(grid)
+        cmdPage.addView(quick)
 
         // ── 🛡 交易风控闸门（2026-09-26 用户需求）──
         //    单一事实源在 PC（data/trade_guard.json，smalltools/_trade_guard.py），
         //    这里只是遥控器：改完保存即写 PC，PC/APK 执行层下次读取即生效。
-        root.addView(buildGuardBox())
+        // 2026-11-24 用户要求：删除实盘闸/风控闸（实盘由PC+QMT决定），只保留操作按钮
 
         // ── 💬 会话区（微信/QQ 气泡式：对话记录 + PC 端 exe 日志；输入框在下方） ──
         val msgPanel = LinearLayout(context).apply {
@@ -284,7 +390,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // ── 三个 Tab（2026-09-22 精简）：内容**完全隔离**，各自一套容器 ──
         //   对话 = 我 ↔ CodeBuddy 的双向问答（结论，一行摘要）
         //   股票 = ★ 选到的股票（PC 推送的选股结果，本地持久化）
-        //   日志 = 仅 PC 端 exe 任务输出（🖥），不含聊天
+        //   推送明细 = 仅 PC 端推送明细（选股/情报/复盘等，🖥），不含聊天
+        //   守护日志 = PC 守护 stdout（独立中继下发，不进推送明细/全部）
         //
         // 「任务」「全部」已移出 Tab 行（见 TAB_ORDER 注释：5 个 Tab 会把行尾
         // 「清空」挤出屏幕）。Tab 内边距同时从 14dp 收到 11dp，进一步留出余量，
@@ -293,10 +400,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        // 2026-10-29 用户口径：Tab 文案改短（对话 / 精选 / 推送明细 / 日志），
+        // 全部纯文字不带图标；文字后的条数徽标保留（"$label N"）。
         listOf(
             "对话" to CAT_CHAT,
-            "量化精选" to CAT_STOCK,
-            "日志" to CAT_LOG,
+            "精选" to CAT_STOCK,
+            "推送明细" to CAT_LOG,
         ).forEach { (label, cat) ->
             tabs.addView(TextView(context).apply {
                 text = "$label 0"
@@ -317,7 +426,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         tabs.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))   // 柔性间距，把它推到最右
         var clearArmed = false
         tabs.addView(TextView(context).apply {
-            text = "🗑 清空"
+            text = "清空"
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
@@ -327,12 +436,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 // 防误触：第一次点击进入「待确认」状态，3 秒内再点一次才真正清空
                 if (!clearArmed) {
                     clearArmed = true
-                    text = "🗑 再点确认"
-                    postDelayed({ clearArmed = false; text = "🗑 清空" }, 3000)
+                    text = "再点确认"
+                    postDelayed({ clearArmed = false; text = "清空" }, 3000)
                     return@setOnClickListener
                 }
                 clearArmed = false
-                text = "🗑 清空"
+                text = "清空"
                 clearHistory()
                 Toast.makeText(context, "已清空（任务列表保留）", Toast.LENGTH_SHORT).show()
             }
@@ -350,7 +459,18 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
         // 每个 Tab 一套**独立的** ScrollView + 内容盒：各自累积、各自保留滚动位置，
         // 同一时刻只显示当前 Tab 的那一个 —— 内容真正隔离，不会互相挤到一起。
-        val bodyHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val bodyHost = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // 兜底：若上层容器给的是 UNSPECIFIED（部分嵌入式宿主 / 键盘弹起瞬间），
+            // LinearLayout 的 weight 会失效，内容区会塌成一小条。给一个屏高 35% 的下限，
+            // 保证「Tab 标题行 → 输入框」之间始终有一整块可见区域。
+            minimumHeight = maxOf(240.dp(), (resources.displayMetrics.heightPixels * 0.35f).toInt())
+        }
+        // 2026-10-29 用户口径：会话区要能**上下 + 左右**滚（表格行/日志行超宽时滑到最右看全）。
+        // 结构 = HorizontalScrollView(横) > ScrollView(竖) > box(内容)。
+        // box 的 minimumWidth = 屏宽 - 左右 padding：默认正好贴满整屏（观感不变），
+        // 只有内容超宽时才横向溢出 → 此时才有左右滚动。
+        val bodyMinWidth = resources.displayMetrics.widthPixels - 12.dp()
         TAB_ORDER.forEach { cat ->
             val sv = ScrollView(context).apply {
                 isFillViewport = true
@@ -360,20 +480,50 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             val box = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(6.dp(), 6.dp(), 6.dp(), 6.dp())
+                minimumWidth = bodyMinWidth
+                // 2026-11-01 用户口径：对话内容要「下移」贴在底部（像微信），
+                // 内容不足一屏时从底部往上堆，而不是孤零零挂在这块区域的最上面。
+                gravity = Gravity.BOTTOM
             }
-            sv.addView(box, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            sv.addView(box, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            // 让内容盒至少和可视区一样高，配合 gravity=BOTTOM 才能真正沉底。
+            // ★ 2026-11-05：原来只在 sv.post{} 里同步一次，切 Tab / 键盘弹出 / 高度变化后
+            //   box.minimumHeight 还停在旧值（甚至旧值只有 1/4 屏），内容就沉不到真正的底部。
+            //   改成长监听：任何一次布局高度变化都对齐到当前可视高度。
+            sv.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                val h = v.height
+                if (h > 0 && box.minimumHeight != h) {
+                    v.post { if (box.minimumHeight != h) box.minimumHeight = h }
+                }
+            }
+            val hsv = HorizontalScrollView(context).apply {
+                isFillViewport = true
+                isHorizontalScrollBarEnabled = true
+                // ★ 初始就只留当前 Tab 可见；否则 4 个 weight=1 的容器会平分高度
+                visibility = if (cat == chatFilter) View.VISIBLE else View.GONE
+                addView(sv, ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT
+                ))
+            }
             chatScrolls[cat] = sv
+            chatHosts[cat] = hsv
             chatBoxes[cat] = box
-            bodyHost.addView(sv, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            bodyHost.addView(hsv, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
         // 隐藏容器：不进 bodyHost（不占显示），但必须存在以承接写入 —— 否则
         // 「全部」时间线会在 addTo 时静默丢弃，出问题时无从追溯。
         HIDDEN_CATS.forEach { cat ->
             chatBoxes[cat] = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         }
+        // 2026-11-01 用户口径：「推送明细 / 日志」区太矮，看不清。
+        // compact（嵌在设置页卡片里）原来写死 160dp → 改为按屏高 40%（最少 260dp）；
+        // 非 compact（远程页 / 全屏 Dialog）继续用 weight 吃掉全部剩余空间。
+        val compactBodyH = maxOf(260.dp(), (resources.displayMetrics.heightPixels * 0.40f).toInt())
         msgPanel.addView(
             bodyHost,
-            LinearLayout.LayoutParams(MATCH_PARENT, if (compact) 160.dp() else 0, 1f)
+            LinearLayout.LayoutParams(MATCH_PARENT, if (compact) compactBodyH else 0, 1f)
         )
         renderTabs()
 
@@ -397,41 +547,644 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             leftMargin = 6.dp()
         })
-        msgPanel.addView(inputRow, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = 6.dp()
-        })
-        root.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
-
-        // ── 任务区块（2026-09-22 从「任务」Tab 回归底部）──
-        // 移出 Tab 的原因见 TAB_ORDER 注释（5 个 Tab 会把行尾「清空」挤出屏幕）。
-        // **不能直接删除** —— 这里有「取消任务」按钮，关系到真金白银的撤单/止损。
-        // 为不白占空间，默认 GONE，**只在真有任务时才显示**（见 refreshTasks）。
-        statusTv = TextView(context).apply {
-            setPadding(4.dp(), 3.dp(), 4.dp(), 3.dp())
+        // ★ 2026-11-06 用户口径：「输入框(发送)」与底部「对话/远程/股票/量化选股/我的」之间
+        //   有一块空白 → 输入框要下移贴底。
+        //   原顺序：msgPanel(weight) 内 tabs → bodyHost(weight) → inputRow，
+        //   之后 cmdPage 还有一个**空 statusTv 常占一行**；weight 链一旦在 AT_MOST 测量下失效
+        //   （键盘弹起 / 嵌入式宿主），inputRow 就被钉在屏高中部，下方整片留白。
+        //   现改为：statusTv 提到 msgPanel 顶部做轻量状态行，inputRow 脱离 msgPanel 的 weight 链、
+        //   作为 cmdPage 最后一个子 View，由 msgPanel(weight) 把剩余空间吃满 → 必然贴页面底部。
+        val st = TextView(context).apply {
+            setPadding(14.dp(), 1.dp(), 14.dp(), 1.dp())
             textSize = 11f
             setTextColor(0xFF546E7A.toInt())
-            text = "连接中…"
+            text = ""
         }
-        taskListBox = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(6.dp(), 2.dp(), 6.dp(), 4.dp())
-        }
-        taskBlock = ScrollView(context).apply {
-            isFillViewport = true
-            visibility = View.GONE
-            setBackgroundColor(0xFFFAFAFA.toInt())
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(statusTv)
-                addView(taskListBox, LinearLayout.LayoutParams(
-                    MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        root.addView(taskBlock, LinearLayout.LayoutParams(MATCH_PARENT, 92.dp()))
+        statusTv = st
+        msgPanel.addView(st, 0, LinearLayout.LayoutParams(
+            MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        cmdPage.addView(msgPanel, LinearLayout.LayoutParams(MATCH_PARENT, 0, if (compact) 1f else 2f))
+        cmdPage.addView(inputRow, LinearLayout.LayoutParams(
+            MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 6.dp() })
 
         // 注1：原先这里还有一个独立的深色「日志区」—— 已并入会话区，成为「日志」Tab。
         // 注2：「任务」原收编为 Tab，2026-09-22 因 Tab 行溢出而回归底部，改为按需显示。
         return root
+    }
+
+    /**
+     * 📥 同步中心（2026-10-28 用户口径）。
+     *
+     * 背景：原来「☁ 云同步」按钮散落在工作台选股页/持仓页、复盘页、股息页，
+     * 用户觉得乱。现在统一收到远程页第 2 页：
+     * - **PC → APK**：各数据包一键下载（选股候选/复盘/统计/高股息/参数/行情库/量化持仓）
+     * - **APK → PC**：只上传值得做对比的 6 类（选股、做T、持仓、回测、AI精选、高股息自算）
+     */
+    /**
+     * 🔒 锁定/解锁持仓（2026-11-14 用户需求：远程命令页也要能改）。
+     *
+     * 直接写 `real_positions.is_core`（与「★ 核心仓」勾选同一字段），**不经过 PC** ——
+     * 即使 PC 没开也能立刻让执行器停下：`AutoTradeExecutor` 的止损止盈 / 做T / 超限削仓
+     * 三处都读 isCore（见 lockedBare()）。
+     */
+    /**
+     * 2026-11-24：加仓/减仓命令弹窗。
+     * 手输代码+数量（PC 是持仓事实源），发 PC 同步命令；实盘由PC+QMT决定。
+     * 支持 1/5~4/5 快捷比例（按 PC 持仓自动算）。
+     */
+    /**
+     * 2026-11-24 用户要求：加仓/减仓【弹QMT持仓表格】，不用手输代码。
+     * 数据源 = PC 推送到本地 Room 的 qmt_live 账户持仓（股票名称+代码+数量）。
+     * 选中股票 → 输入加仓数量 或 选减仓比例 → 发 PC 命令（实盘由PC+QMT决定）。
+     */
+    private fun showTradeDialog(side: String) {
+        val ctx = context.applicationContext
+        val isBuy = side == "buy"
+        // 异步读 QMT 持仓（Room DAO 是 suspend，必须在 IO 线程）
+        CoroutineScope(Dispatchers.IO).launch {
+            val pos = try {
+                val dao = com.chin.stockanalysis.stock.database.StockDatabase
+                    .getInstance(ctx).realPositionDao()
+                val qmt = dao.getAllActiveByAccount(
+                    com.chin.stockanalysis.strategy.trade.HoldingsAccountStore.ID_QMT_LIVE)
+                // QMT 无持仓时回退到全部持仓（用户可能还没同步 QMT）
+                (if (qmt.isNotEmpty()) qmt else dao.getAllActive()).filter { it.quantity > 0 }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "读持仓失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                if (pos.isEmpty()) {
+                    Toast.makeText(context, "暂无持仓，请先同步PC/QMT持仓", Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                // 表格化列表：名称(代码) + 持仓数量 —— 用户一眼看到有什么票、多少股
+                val rows = pos.map { p ->
+                    "${p.stockName.padEnd(8)} ${p.stockCode.takeLast(6)}  ×${p.quantity}股"
+                }.toTypedArray()
+                val qtyEt = EditText(context).apply {
+                    inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                    hint = if (isBuy) "加仓数量（股）" else "减仓数量（股，或选下方比例）"
+                }
+                val container = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(12.dp(), 6.dp(), 12.dp(), 6.dp())
+                    addView(TextView(context).apply {
+                        text = "选择持仓股票："; textSize = 11f
+                        setTextColor(0xFF546E7A.toInt()); setPadding(0, 0, 0, 3.dp())
+                    })
+                }
+                var picked = 0
+                val ratios = arrayOf("全仓", "4/5", "3/5", "2/5", "1/5")
+                if (!isBuy) {
+                    val ratioRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                    ratios.forEachIndexed { i, r ->
+                        val tv = TextView(context).apply {
+                            text = r; textSize = 11f; setTextColor(Color.WHITE)
+                            gravity = Gravity.CENTER; setPadding(8.dp(), 3.dp(), 8.dp(), 3.dp())
+                            background = rnd(if (i == 0) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
+                            setOnClickListener {
+                                picked = -1 - i  // 比例模式
+                                qtyEt.setText(listOf("ALL", "0.8", "0.6", "0.4", "0.2")[i])
+                                for (k in 0 until ratioRow.childCount) {
+                                    val c = ratioRow.getChildAt(k) as TextView
+                                    c.background = rnd(if (k == i) 0xFFC62828.toInt() else 0xFF757575.toInt(), 6.dp())
+                                }
+                            }
+                        }
+                        ratioRow.addView(tv, LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 3.dp() })
+                    }
+                    container.addView(ratioRow)
+                }
+                container.addView(qtyEt)
+                android.app.AlertDialog.Builder(context)
+                    .setTitle(if (isBuy) "➕ 加仓（QMT持仓选择）" else "➖ 减仓（QMT持仓选择）")
+                    .setSingleChoiceItems(rows, 0) { _, which ->
+                        if (picked < -1) picked = which  // 切回按股数模式时记忆选中行
+                        else picked = which
+                        qtyEt.hint = "${pos[which].stockName} 当前${pos[which].quantity}股 · 输入数量"
+                    }
+                    .setView(container)
+                    .setPositiveButton("发送命令") { _, _ ->
+                        val idx = if (picked < 0) 0 else picked
+                        val p = pos[idx]
+                        val qty = qtyEt.text.toString().trim()
+                        if (qty.isBlank()) {
+                            Toast.makeText(context, "请输入数量或选比例", Toast.LENGTH_SHORT).show()
+                            return@setPositiveButton
+                        }
+                        submit("trade.adjust", mapOf(
+                            "side" to side,
+                            "code" to p.stockCode,
+                            "name" to p.stockName,
+                            "qty" to qty,
+                            "held" to p.quantity.toString()))
+                    }
+                    .setNegativeButton("取消", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun showLockDialog() {
+        val ctx = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            val pos = try {
+                com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                    .realPositionDao().getAllActive().filter { it.quantity > 0 }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "读持仓失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            withContext(Dispatchers.Main) {
+                if (pos.isEmpty()) {
+                    Toast.makeText(context, "当前没有持仓", Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                val names = pos.map {
+                    "%s %s".format(it.stockName, it.stockCode.takeLast(6)) +
+                        (if (it.isCore) "（已锁定）" else "")
+                }.toTypedArray()
+                val checked = BooleanArray(pos.size) { pos[it].isCore }
+                android.app.AlertDialog.Builder(context)
+                    .setTitle("选择要锁定的持仓（勾选=程序不碰）")
+                    .setMultiChoiceItems(names, checked) { _, which, isChecked -> checked[which] = isChecked }
+                    .setPositiveButton("保存") { _, _ ->
+                        val db = com.chin.stockanalysis.stock.database.StockDatabase.getInstance(ctx)
+                        CoroutineScope(Dispatchers.IO).launch {
+                            var n = 0
+                            pos.forEachIndexed { i, p ->
+                                if (p.isCore == checked[i]) return@forEachIndexed
+                                try {
+                                    db.realPositionDao().updatePosition(
+                                        p.id, p.quantity, p.avgBuyPrice, p.stockName,
+                                        p.sector, p.notes, checked[i]
+                                    )
+                                    n++
+                                } catch (_: Exception) {
+                                }
+                            }
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, "已更新 $n 只的锁定状态", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    .setNegativeButton("取消", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun buildSyncPage(upload: Boolean): View {
+        val ctx = context
+        val cloud = com.chin.stockanalysis.cloud.CloudSyncManager(ctx)
+        val cfg = cloud.loadConfig()
+        val ok = cloud.isConfigured(cfg)
+        val sv = ScrollView(ctx).apply {
+            isFillViewport = true
+            setBackgroundColor(0xFFF2F3F5.toInt())
+        }
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 8.dp(), 12.dp(), 16.dp())
+        }
+        sv.addView(box, ViewGroup.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val hint = TextView(ctx).apply {
+            text = when {
+                !ok -> "⚠️ 云同步未配置：请到 设置 → 云端同步 填写 COS 参数"
+                upload -> "上传 / 交 PC 处理：把 APK 数据推给 PC 做对比（选股 / 做T / 回测 / AI精选 / 持仓 / 高股息），并让 PC 跑拟合与回测"
+                else -> "下载中心：把 PC 数据拉到本机，之后到对应页面查看（复盘 / 统计 / 股息 / 持仓）"
+            }
+            textSize = 11.5f
+            setTextColor(if (ok) 0xFF546E7A.toInt() else 0xFFC62828.toInt())
+            setPadding(0, 0, 0, 8.dp())
+        }
+        box.addView(hint)
+
+        fun section(t: String) {
+            box.addView(TextView(ctx).apply {
+                text = t; textSize = 13f; setTypeface(null, Typeface.BOLD)
+                setTextColor(0xFF1E88E5.toInt())
+                setPadding(0, 12.dp(), 0, 4.dp())
+            })
+        }
+
+        fun fmtMtime(name: String?): String {
+            if (name == null) return ""
+            val f = java.io.File(ctx.filesDir, name)
+            if (!f.exists() || f.length() == 0L) return "未同步"
+            return "上次 " + SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(f.lastModified()))
+        }
+
+        /** 2026-10-29：下载完成后显示的「内容摘要」——直接告诉用户下载到了什么。 */
+        fun brief(name: String?): String {
+            if (name == null || !name.endsWith(".json")) return ""
+            val f = java.io.File(ctx.filesDir, name)
+            if (!f.exists() || f.length() == 0L) return ""
+            return try {
+                val j = JSONObject(f.readText())
+                val parts = ArrayList<String>()
+                j.optString("date").takeIf { it.isNotBlank() }?.let { parts.add(it) }
+                j.optString("generated_at").takeIf { it.isNotBlank() }?.let { parts.add(it) }
+                if (j.has("groups")) {
+                    val g = j.optJSONObject("groups")
+                    var total = 0
+                    if (g != null) {
+                        for (k in g.keys().asSequence().toList()) {
+                            val c = g.optJSONArray(k)?.length() ?: 0
+                            total += c
+                            if (c > 0) parts.add("$k $c")
+                        }
+                    }
+                    val prep = j.optJSONArray("prepared")?.length() ?: 0
+                    if (prep > 0) parts.add("预备 $prep")
+                    parts.add("共 $total 只")
+                } else if (j.has("items")) {
+                    val it = j.optJSONObject("items")
+                    if (it != null && it.length() > 0) {
+                        parts.add("含 " + it.keys().asSequence().toList().joinToString("/"))
+                    }
+                } else if (j.has("funds")) {
+                    parts.add("ETF " + (j.optJSONArray("funds")?.length() ?: 0) + " 只")
+                } else {
+                    val rows = j.optJSONArray("rows") ?: j.optJSONArray("list")
+                        ?: j.optJSONArray("hits")
+                    if (rows != null) parts.add("${rows.length()} 条")
+                    if (parts.size <= 2) {
+                        parts.add("字段 " + j.keys().asSequence().toList().take(5).joinToString("/"))
+                    }
+                }
+                parts.joinToString(" · ").take(110)
+            } catch (_: Exception) { "" }
+        }
+
+        fun row(label: String, note: String, btnText: String, file: String? = null,
+                requireCloud: Boolean = true,
+                cosKey: String? = null, cosKeyAlt: String? = null,
+                pushFile: String? = null,
+                run: suspend () -> Result<String>) {
+            val card = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+                setBackgroundColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { bottomMargin = 6.dp() }
+            }
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(ctx).apply {
+                text = label; textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+                setTextColor(0xFF212121.toInt())
+            })
+            col.addView(TextView(ctx).apply {
+                text = note; textSize = 10.5f; setTextColor(0xFF757575.toInt())
+            })
+            val timeTv = TextView(ctx).apply {
+                text = fmtMtime(file); textSize = 10f; setTextColor(0xFF9E9E9E.toInt())
+            }
+            col.addView(timeTv)
+            // 2026-10-29 用户口径：下载完要能直接看到「下载到了什么」，不只是落个文件
+            val detailTv = TextView(ctx).apply {
+                textSize = 10.5f
+                setTextColor(0xFF37474F.toInt())
+                setPadding(0, 2.dp(), 0, 0)
+                visibility = View.GONE
+            }
+            col.addView(detailTv)
+            card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val btn = TextView(ctx).apply {
+                text = btnText; textSize = 12f; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(14.dp(), 6.dp(), 14.dp(), 6.dp())
+                background = rnd(0xFF2E7D32.toInt(), 8.dp())
+            }
+            // 2026-11-12 用户口径：点一次「下载/上传」后出现「⏸ 暂停 / ✕ 取消」两个控件。
+            // 说明：OkHttp 同步请求无法真正挂起，「暂停」= 中断本次传输并保留「▶ 继续」重跑；
+            // 取消后不写盘、不弹结果视图、不刷新 mtime（配合 CloudSyncManager 原子写保护）。
+            val ctrlBox = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                visibility = View.GONE
+            }
+            fun smallBtn(t: String, color: Int) = TextView(ctx).apply {
+                text = t; textSize = 11f; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding(8.dp(), 5.dp(), 8.dp(), 5.dp())
+                background = rnd(color, 6.dp())
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = 4.dp() }
+            }
+            val pauseBtn = smallBtn("⏸ 暂停", 0xFFF57C00.toInt())
+            val cancelBtn = smallBtn("✕ 取消", 0xFFC62828.toInt())
+            val resumeBtn = smallBtn("▶ 继续", 0xFF2E7D32.toInt()).apply { isEnabled = false }
+            ctrlBox.addView(pauseBtn)
+            ctrlBox.addView(cancelBtn)
+            ctrlBox.addView(resumeBtn)
+            var job: kotlinx.coroutines.Job? = null
+            var paused = false
+            fun updBtn() {
+                pauseBtn.isEnabled = !paused
+                resumeBtn.isEnabled = paused
+            }
+
+            fun restore() {
+                btn.visibility = View.VISIBLE
+                btn.isEnabled = true
+                btn.text = btnText
+                ctrlBox.visibility = View.GONE
+                pauseBtn.text = "⏸ 暂停"
+                paused = false
+                updBtn()
+                job = null
+            }
+
+            fun start() {
+                btn.visibility = View.GONE
+                ctrlBox.visibility = View.GONE
+                pauseBtn.text = "⏸ 暂停"
+                paused = false
+                updBtn()
+                hint.text = "$label：执行中…"
+                val dl = scope.launch {
+                    // 2026-11-13 用户口径：下载很快（<5s）时不显示 暂停/取消 控件，
+                    // 只有超过 5s 仍未完成的「长下载」才把这两个控件亮出来。
+                    val ctrlJob = launch {
+                        delay(5000)
+                        // ctrlJob 是 dl 的子协程：dl 完成即被取消 → isActive 仍可正确判断下载仍在进行
+                        if (isActive) ctrlBox.visibility = View.VISIBLE
+                    }
+                    val r = runCatching { run() }.getOrElse { Result.failure(it) }
+                    ctrlJob.cancel()
+                    // 被暂停/取消：UI 由两个控件自己管理，这里不 restore、不展示结果
+                    if (!isActive) return@launch
+                    val msg = r.getOrNull() ?: (r.exceptionOrNull()?.message ?: "失败")
+                    // 2026-11-01 用户口径：**不要显示 JSON 文件名/字段** —— 下载只负责落到本机，
+                    // 结果一律由 DownloadResultView 转成表格展示；卡片上只留一句「已保存」。
+                    hint.text = if (r.isSuccess) "$label：✅ 已保存到本机"
+                                else "$label：❌ ${msg.take(80)}"
+                    if (r.isSuccess) {
+                        timeTv.text = fmtMtime(file)
+                        detailTv.visibility = View.GONE
+                        try {
+                            com.chin.stockanalysis.strategy.trade.ui.DownloadResultView.show(
+                                ctx, label, file, msg
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "下载结果弹窗失败: ${e.message}")
+                        }
+                    } else {
+                        Toast.makeText(ctx, "$label 下载失败：${msg.take(80)}", Toast.LENGTH_LONG).show()
+                    }
+                    Log.i(TAG, "同步 $label → $msg")
+                    restore()
+                }
+                job = dl
+            }
+
+            // 2026-11-13 用户口径（修订）：已下载过（本机有缓存）时，先比对远端修改时间 ——
+            // 远端更新了（时间不一样）才重新下载；没更新就直接用缓存打开，不重复下载。
+            // 长按 = 强制刷新（忽略远端时间，必定重新下载）。
+            fun openCache(fname: String, lbl: String) {
+                val mt = fmtMtime(fname)
+                hint.text = "$lbl：📂 使用本机缓存${mt.removePrefix("上次 ")}"
+                try {
+                    com.chin.stockanalysis.strategy.trade.ui.DownloadResultView.show(
+                        ctx, lbl, fname, "已使用本机缓存（$mt）"
+                    )
+                } catch (e: Exception) {
+                    Log.w(TAG, "缓存打开失败: ${e.message}")
+                }
+            }
+
+            btn.setOnClickListener {
+                // 走中继（如「同步 APK 持仓」）的行不依赖 COS 配置，不受云同步门禁限制
+                if (requireCloud && !ok) {
+                    Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                // 2026-11-15：走「命名 push」的行（pushFile 有值）且电脑已 push 好文件 → 直接 start() 导入，
+                // 跳过「缓存 vs 远端时间」比对，否则本地有旧 kline_store.db 时会误用缓存、不读新 push 文件。
+                val pushReady = pushFile != null &&
+                    java.io.File(com.chin.stockanalysis.cloud.CloudSyncManager.pushDir(), pushFile)
+                        .let { it.exists() && it.length() > 4096L }
+                // 2026-11-13 用户口径（修订）：仅「有远端 COS key」的下载行做"缓存 vs 重新下载"判断；
+                // 中继/本地型行（无 cosKey，如同步 APK 持仓、选股/做T推送表）一律走原逻辑 start()。
+                if (file != null && cosKey != null && !pushReady) {
+                    val fname = file
+                    val cached = java.io.File(ctx.filesDir, fname)
+                    if (cached.exists() && cached.length() > 0L) {
+                        // 异步比对远端最后修改时间，决定「下载」还是「用缓存」（避免 130MB 行情库无谓重拉）
+                        scope.launch {
+                            val remoteMt = withContext(Dispatchers.IO) {
+                                cloud.remoteLastModified(cfg, cosKey, cosKeyAlt)
+                            }
+                            withContext(Dispatchers.Main) {
+                                val localMt = cached.lastModified()
+                                if (remoteMt == null || remoteMt <= localMt) {
+                                    openCache(fname, label)
+                                } else {
+                                    hint.text = "$label：🌐 远端已更新，重新下载…"
+                                    start()
+                                }
+                            }
+                        }
+                        return@setOnClickListener
+                    }
+                }
+                start()
+            }
+            btn.setOnLongClickListener {
+                if (requireCloud && !ok) {
+                    Toast.makeText(ctx, "云同步未配置（设置 → 云端同步）", Toast.LENGTH_SHORT).show()
+                    return@setOnLongClickListener true
+                }
+                hint.text = "$label：🔄 强制刷新（忽略远端时间）…"
+                start()
+                true
+            }
+            pauseBtn.setOnClickListener {
+                if (job?.isActive == true) {
+                    job?.cancel()
+                    paused = true
+                    hint.text = "$label：⏸ 已暂停（本次传输已中断，点继续重跑）"
+                    updBtn()
+                }
+            }
+            resumeBtn.setOnClickListener {
+                if (paused) {
+                    hint.text = "$label：▶ 继续（重新下载）…"
+                    start()
+                }
+            }
+            cancelBtn.setOnClickListener {
+                job?.cancel()
+                restore()
+                hint.text = "$label：✕ 已取消"
+            }
+            card.addView(btn)
+            card.addView(ctrlBox)
+            box.addView(card)
+        }
+
+        if (!upload) {
+        section("PC → APK（下载）")
+        // 2026-11-09 用户需求⑥：「PC 选股候选」行已删（candidates.json 通道整体下线）。
+        // PC 每轮精选 = push_latest.json 的 items.picks，后台 15s 自动并入 pc 精选（PushBundleIngest），
+        // 不再需要手动下载候选。
+        // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
+        // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
+        row("选股结果/做T消息", "只取 picks + tplan → pc 精选 + 做T计划", "下载", "push_latest.json") {
+            val (n, m) = com.chin.stockanalysis.daemon.PushBundleIngest.ingestLite(ctx, force = true)
+            Result.success("已下载选股/做T轻量包 · pc 精选 $n 只 · 做T消息 $m 条")
+        }
+        // 2026-12-09：原来整包里的雷达/板块池/期货/长线价值表另开一项，
+        // 只在需要这些数据时下载，避免「选股/做T」被大包拖慢。
+        row("雷达/板块/长线数据包", "整包 → 雷达统计/板块池/期货/长线价值表", "下载", "push_latest.json") {
+            val n = com.chin.stockanalysis.daemon.PushBundleIngest.ingest(ctx, force = true)
+            Result.success("已下载完整数据包 · 候选 $n 只 + 雷达/板块/期货/长线数据")
+        }
+        // 2026-12-09：竞价龙头（PC 09:25 推「推送明细」消息，这里补可回看的下载项）
+        row("竞价龙头", "auction_leaders → 09:25 竞价榜（可回看）", "下载", "auction_leaders.json") {
+            val r = cloud.downloadAuctionLeaders(cfg)
+            if (!r.isSuccess) return@row Result.failure(
+                r.exceptionOrNull() ?: RuntimeException("竞价龙头下载失败"))
+            val doc = org.json.JSONObject(r.getOrNull().orEmpty())
+            val arr = doc.optJSONArray("leaders") ?: org.json.JSONArray()
+            // 2026-12-11：老包只有代码没有名称，用本地 push_latest 主表补名，避免下载后只显示代码。
+            val nameMap = mutableMapOf<String, String>()
+            runCatching {
+                val pf = java.io.File(ctx.filesDir, "push_latest.json")
+                if (pf.isFile) {
+                    val pj = org.json.JSONObject(pf.readText())
+                    val rows = (pj.optJSONObject("items")?.optJSONObject("picks")?.optJSONArray("rows"))
+                    if (rows != null) for (i in 0 until rows.length()) {
+                        val row = rows.optJSONArray(i) ?: continue
+                        val nm = row.optString(0)
+                        val cd = row.optString(1).takeLast(6)
+                        if (nm.isNotBlank() && cd.isNotBlank()) nameMap[cd] = nm
+                    }
+                }
+            }
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optString("name").isBlank()) {
+                    o.put("name", nameMap[o.optString("code").takeLast(6)] ?: o.optString("code").takeLast(6))
+                }
+            }
+            ctx.openFileOutput("auction_leaders.json", Context.MODE_PRIVATE).use {
+                it.write(doc.toString().toByteArray())
+            }
+            // 2026-12-15：PC 涨停池真龙头（9:25秒板+零炸板，每板块top2）随文件下发，
+            // 这里只报数量（完整字段已随 doc.toString() 落盘，APK 只展示不宣称必涨）。
+            val luN = doc.optJSONArray("limit_up_leaders")?.length() ?: 0
+            Result.success("已下载竞价龙头 ${arr.length()} 只 · 秒板零炸板候选 $luN 只" +
+                "（asof=${doc.optString("asof")}）")
+        }
+
+        row("工作台统计", "workbench_stats → 统计页", "下载", "workbench_stats.json",
+            cosKey = "workbench_stats.json") {
+            cloud.downloadWorkbenchStats(cfg)
+        }
+        // 2026-11-14 用户口径（更正）：远程页**保留**「多Agent复盘」下载 —— PC 的 LLM 多角色归因
+        //   仍是本机规则复盘补充不了的部分；本机复盘另有「APK → PC 上传」行，两者互不覆盖。
+        row("多Agent复盘", "postmortem → 统计页末尾（PC 多角色 + 进化提案）", "下载", "postmortem.json",
+            cosKey = "postmortem.json") {
+            cloud.downloadPostmortem(cfg)
+        }
+        row("高息扫描", "dividend_watch → 高息页", "下载", "dividend_watch.json",
+            cosKey = cfg.dividendKey) {
+            cloud.downloadDividend(cfg)
+        }
+        // 2026-11-05：📡 雷达 TOP10（PC smalltools/_ambush_rank.py --save --upload）→ 策略页「📡雷达」
+        row("雷达TOP10", "ambush_top5 → 雷达页", "下载", "ambush_top5.json",
+            cosKey = cfg.ambushTop5Key) {
+            cloud.downloadAmbushTop5(cfg)
+        }
+        // 2026-12-14 用户口径：康波周期**按需下载**（不随每日推送；PC kondratieff.py --upload）
+        row("康波周期", "kondratieff → 统计页「十一、🌊 康波周期」+ 波形页（约 30KB，点了才拉）",
+            "下载", "kondratieff.json",
+            cosKey = cfg.kondratieffKey) {
+            cloud.downloadKondratieff(cfg)
+        }
+        // 2026-11-08：板块位置闸两个包（PC smalltools/_sector_flow_strength.py --upload）
+        //   board_pos_map → 「板块位置」胶囊的档位/加减分；sector_flow_strength → 板块强度快照
+        row("板块位置映射", "board_pos_map → 板块位置（低位 +8 / 中位 −4 / 高位 −12）",
+            "下载", "board_pos_map.json",
+            cosKey = cfg.boardPosKey) {
+            cloud.downloadBoardPosMap(cfg)
+        }
+        row("板块资金流强度", "板块强度/位置快照（PC 收盘跑 _sector_flow_strength.py 自动上传）",
+            "下载", "sector_flow_strength.json",
+            cosKey = cfg.sectorFlowStrengthKey) {
+            cloud.downloadSectorFlowStrength(cfg)
+        }
+        // 2026-10-31：事件拦截表（定增/减持/问询/立案）→ GenerateOrdersNode 直接拦单
+        row("事件拦截表", "placement_plan → 下单前拦截（定增/减持/问询/立案）", "下载", "placement_plan.json",
+            cosKey = cfg.placementKey) {
+            cloud.downloadPlacement(cfg)
+        }
+        row("拟合参数", "backtest_params → 导入并立即生效", "下载", "cloud_backtest_params.json",
+            cosKey = cfg.paramsKey) {
+            cloud.downloadParams(cfg)
+        }
+        row("行情库", "只走电脑 USB push 的 market_data.db（>1MB 不再上传/下载 COS，省钱）；无 push 文件会提示，不联网", "下载", null,
+            requireCloud = false, pushFile = com.chin.stockanalysis.cloud.CloudSyncManager.PUSH_DB_NAME) {
+            // 2026-11-15 用户硬口径：>1MB 大文件**完全不走 COS**（上传/下载都不做，浪费钱）。
+            // 只从电脑 adb push 的固定目录导入；无文件明确报错，不回落 COS。
+            cloud.importMarketDbFromPush { hint.text = it }
+        }
+        row("PC 自动量化持仓", "PC 虚拟盘【已成交记账】(数量/成本/买入日) → 直接写入 real_positions，非券商实盘", "下载", "quant_holdings.json",
+            cosKey = cfg.quantKey) {
+            cloud.downloadQuantHoldings(cfg)
+        }
+
+        } else {
+        section("APK → PC（上传）")
+        // 2026-10-29 用户口径：原在「命令」页的「同步APK持仓」移到上传页（它就属于 APK→PC）。
+        row("同步 APK 持仓", "让 PC 立刻按手机最新持仓重算（盘中守护 ≤10 分钟也会自动感知）",
+            "同步", requireCloud = false) {
+            submitAwait("holdings.sync")
+        }
+        row("上传对比包", "选股 / 做T / 回测 / AI精选 / 持仓（5 张表）", "上传") {
+            cloud.uploadData(cfg, force = true)
+        }
+        row("高息自算结果", "dividend_apk → 与 PC 高息操盘做差异对比", "上传", "dividend_local.json") {
+            val f = java.io.File(ctx.filesDir, "dividend_local.json")
+            if (!f.exists() || f.length() == 0L)
+                Result.failure(IllegalStateException("本机还没生成：先到高息页点 ⟳ 刷新"))
+            else cloud.uploadDividendApk(cfg, f.readText())
+        }
+        // 2026-11-14 用户需求：本机自动复盘结论上行 PC（与 PC 自己的 postmortem.json 分开两个 key）
+        row("本机复盘结论", "postmortem_local → PC 复盘 Tab「本机复盘(APK)」", "上传", "postmortem_local.json") {
+            val raw = com.chin.stockanalysis.strategy.review.LocalPostmortem.cachedJson(ctx)
+            if (raw == null) Result.failure(IllegalStateException("本机还没生成：收盘后自动生成，或到「对话」说「复盘」"))
+            else com.chin.stockanalysis.cloud.CloudSyncManager(ctx).uploadPostmortemLocal(cfg, raw)
+        }
+        }
+        // ── 批处理任务（2026-10-29 从「命令」页下沉）──
+        // 2026-10-31 用户口径：删掉「☁ 上传拟合参数 / 📈 滚动回测 / 📋 季度复盘 / 🚦 DUMP出货回测」
+        // 四个「交给 PC 处理」的入口 —— 这些都是 PC 自己按定时任务跑的，手机上是重复入口。
+        // 2026-10-31 二次：下载页「数据维护（刷新K线缓存 / 强制拉全历史）」同样是让 PC 干活，
+        // 合并到上传页「⚙ 自动拟合参数」旁边，下载页不再重复出现。
+        if (upload) {
+            section("交给 PC 处理（批处理）")
+            box.addView(flowRow(arrayOf(
+                "⚙ 自动拟合参数" to "fit.auto",
+                "🗄 刷新K线缓存" to "data.refresh",
+                "🗂 强制拉全历史" to "data.backfill",
+            )) { submit(it) })
+        }
+        return sv
     }
 
     /**
@@ -447,12 +1200,28 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setPadding(12.dp(), 6.dp(), 12.dp(), 8.dp())
             setBackgroundColor(0xFFFFF8E1.toInt())
         }
+        // 2026-11-01 用户口径：风控闸门默认**收起**（只留一行标题，点标题展开/收起），
+        // 把省下来的高度让给下面的「对话 / 推送明细 / 日志」区 —— 原来它只有 ~160dp，太矮。
+        // 按 apk-ui-style：折叠区点标题即切换，不加 ▶/▼ 三角。
+        val gBody = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
         box.addView(TextView(context).apply {
-            text = "🛡 交易风控闸门（自动买卖 · 单笔股数/单价上限）"
+            text = "🛡 交易风控闸门（点标题展开设置）"
             textSize = 12f
             setTextColor(0xFF6D4C41.toInt())
             setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, 0)
+            setOnClickListener {
+                val show = gBody.visibility != View.VISIBLE
+                gBody.visibility = if (show) View.VISIBLE else View.GONE
+                (it as TextView).text = if (show)
+                    "🛡 交易风控闸门（点标题收起）"
+                else "🛡 交易风控闸门（点标题展开设置）"
+            }
         })
+        box.addView(gBody)
 
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -476,7 +1245,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row.addView(swAuto)
         row.addView(etQty)
         row.addView(etAmount)
-        box.addView(row)
+        gBody.addView(row)
 
         val status = TextView(context).apply {
             text = "…读取中"; textSize = 11f
@@ -490,7 +1259,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setPadding(14.dp(), 8.dp(), 14.dp(), 8.dp())
             background = rnd(0xFF00897B.toInt(), 6.dp())
-            setOnClickListener {
+            setOnClickListener { self ->
                 val patch = JSONObject()
                     .put("enabled", swAuto.isChecked)
                     .put("maxOrderQty",
@@ -498,6 +1267,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     .put("maxOrderAmount",
                         etAmount.text.toString().trim().toDoubleOrNull() ?: 0.0)
                 status.text = "保存中…"
+                self.isEnabled = false
+                self.background = rnd(0xFF26A69A.toInt(), 6.dp())
                 scope.launch {
                     try {
                         val j = JSONObject(PcBridgeClient.guardSet(patch))
@@ -506,6 +1277,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         else "❌ " + j.optString("error", "保存失败")
                     } catch (e: Exception) {
                         status.text = "❌ 保存失败：${e.message}"
+                    } finally {
+                        self.isEnabled = true
+                        self.background = rnd(0xFF00897B.toInt(), 6.dp())
                     }
                 }
             }
@@ -518,12 +1292,133 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = 6.dp() }
-            setOnClickListener { loadGuard(swAuto, etQty, etAmount, status) }
+            setOnClickListener { v ->
+                val tv = v as TextView
+                tv.isEnabled = false
+                tv.background = rnd(0xFF9FA8DA.toInt(), 6.dp())
+                tv.postDelayed({
+                    tv.isEnabled = true
+                    tv.background = rnd(0xFF5C6BC0.toInt(), 6.dp())
+                }, 1500)
+                loadGuard(swAuto, etQty, etAmount, status)
+            }
         })
-        box.addView(btnRow)
-        box.addView(status)
+        gBody.addView(btnRow)
+        gBody.addView(status)
         loadGuard(swAuto, etQty, etAmount, status)
         return box
+    }
+
+    /**
+     * 2026-11-20：实盘三闸（手机远程紧急停手）。
+     * 单一事实源在 PC data/live_trade_flags.json；这里只读状态 + 一键停/开，
+     * 与「交易风控闸门」(trade_guard.json) 是两套独立配置，不可混淆。
+     */
+    private fun buildGateBox(): LinearLayout {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12.dp(), 6.dp(), 12.dp(), 8.dp())
+            setBackgroundColor(0xFFFDE7E7.toInt())
+        }
+        val title = TextView(context).apply {
+            text = "🔴 实盘三闸（点标题展开 · 紧急停手）"
+            textSize = 12f; setTextColor(0xFFB71C1C.toInt())
+            setTypeface(null, Typeface.BOLD)
+        }
+        val body = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        title.setOnClickListener {
+            body.visibility = if (body.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        box.addView(title)
+        box.addView(body)
+        val status = TextView(context).apply {
+            text = "…读取中"; textSize = 11f; setTextColor(0xFF8E0000.toInt())
+            setPadding(0, 4.dp(), 0, 4.dp())
+        }
+        body.addView(status)
+
+        fun applyPatch(patch: JSONObject, tip: String) {
+            status.text = tip
+            scope.launch {
+                try {
+                    val j = JSONObject(PcBridgeClient.gateSet(patch))
+                    if (j.optBoolean("ok")) showGateStatus(j.optJSONObject("gates"), status)
+                    else status.text = "❌ " + j.optString("error", "写入失败")
+                } catch (e: Exception) {
+                    status.text = "❌ ${e.message}"
+                }
+            }
+        }
+        val btnRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        btnRow.addView(TextView(context).apply {
+            text = "🔴 一键开实盘"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
+            background = rnd(0xFFC62828.toInt(), 6.dp())
+            setOnClickListener {
+                applyPatch(JSONObject()
+                    .put("TRADE_LIVE", true).put("LIVE_RESONANCE", true)
+                    .put("LIVE_STOCK", true).put("LIVE_FUND", true), "开启中…")
+            }
+        })
+        btnRow.addView(TextView(context).apply {
+            text = "🛑 紧急停手"; textSize = 12f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 6.dp() }
+            background = rnd(0xFF2E7D32.toInt(), 6.dp())
+            setOnClickListener {
+                applyPatch(JSONObject()
+                    .put("TRADE_LIVE", false).put("LIVE_RESONANCE", false)
+                    .put("LIVE_STOCK", false).put("LIVE_FUND", false), "停手中…")
+            }
+        })
+        btnRow.addView(TextView(context).apply {
+            text = "🔄"; textSize = 13f; setTextColor(0xFF1565C0.toInt()); gravity = Gravity.CENTER
+            setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 6.dp() }
+            setOnClickListener { loadGateStatus(status, title) }
+        })
+        body.addView(btnRow)
+        body.addView(TextView(context).apply {
+            text = "⚠ 开闸后 PC 共振/三周期/基金可真实下单；APK 永远虚拟盘。"; textSize = 10f
+            setTextColor(0xFF8E0000.toInt())
+        })
+        loadGateStatus(status, title)
+        return box
+    }
+
+    /** 拉 PC 实盘闸状态 → 更新标题色 + 状态文本。 */
+    private fun loadGateStatus(status: TextView, title: TextView) {
+        scope.launch {
+            try {
+                val j = JSONObject(PcBridgeClient.gateGet())
+                if (j.optBoolean("ok")) showGateStatus(j.optJSONObject("gates"), status, title)
+                else status.text = "❌ " + j.optString("error", "读取失败")
+            } catch (e: Exception) {
+                status.text = "❌ 读取失败：${e.message}"
+            }
+        }
+    }
+
+    private fun showGateStatus(g: JSONObject?, status: TextView, title: TextView? = null) {
+        if (g == null) { status.text = "⚠ PC 未返回闸状态"; return }
+        val eff = g.optJSONObject("effective") ?: JSONObject()
+        val live = listOf("resonance", "stock", "fund").any { eff.optBoolean(it, false) }
+        title?.setTextColor(if (live) 0xFFC62828.toInt() else 0xFF2E7D32.toInt())
+        title?.text = if (live) "🔴 实盘已开（点标题展开 · 紧急停手）"
+                      else "🔒 实盘全关（点标题展开 · 一键开）"
+        val sub = g.optJSONObject("sub") ?: JSONObject()
+        status.text = "总闸 ${if (g.optBoolean("TRADE_LIVE")) "开" else "关"} · " +
+            "共振${if (sub.optBoolean("resonance")) "开" else "关"} / " +
+            "三周期${if (sub.optBoolean("stock")) "开" else "关"} / " +
+            "基金${if (sub.optBoolean("fund")) "开" else "关"} · " +
+            "生效 ${if (live) "🔴允许真单" else "🔒模拟"}"
     }
 
     /** 读 PC 风控闸门并回填控件。 */
@@ -546,7 +1441,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     status.text = "❌ " + j.optString("error", "读取失败")
                 }
             } catch (e: Exception) {
-                status.text = "❌ 读取失败（中继不可达）：${e.message}"
+                // 2026-10-07：此处失败仅代表「风控参数」这一项读取失败，
+                // 与「任务提交/执行」走不同通道——绝不能写成「中继不可达」误导用户以为命令没发出去。
+                status.text = "⚠️ 风控参数读取失败（中继暂不可达，点「读取」可重试；任务提交与执行不受影响）"
             }
         }
     }
@@ -576,8 +1473,20 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 setPadding(0, 9.dp(), 0, 9.dp())
-                background = rnd(if (type.contains("select")) 0xFF00838F.toInt() else 0xFF4527A0.toInt(), 6.dp())
-                setOnClickListener { onClick(type) }
+                val baseColor = if (type.contains("select")) 0xFF00838F.toInt() else 0xFF4527A0.toInt()
+                background = rnd(baseColor, 6.dp())
+                setOnClickListener { v ->
+                    // 即时视觉反馈：变灰+禁用 1.5s + toast，避免“点了没反应”
+                    val tv = v as TextView
+                    tv.isEnabled = false
+                    tv.background = rnd(0xFF90A4AE.toInt(), 6.dp())
+                    Toast.makeText(context, "已提交：$label", Toast.LENGTH_SHORT).show()
+                    tv.postDelayed({
+                        tv.isEnabled = true
+                        tv.background = rnd(baseColor, 6.dp())
+                    }, 1500)
+                    onClick(type)
+                }
             }
             val box = if (i < half) left else right
             box.addView(btn, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -612,7 +1521,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 statusTv?.text = "✅ 中继已连通 ${j.optString("server", "PC")}"
                 syncTv?.text = syncStatusText()      // 刷新「设备 · 同步时间」
                 Toast.makeText(context, "✅ 中继已连通", Toast.LENGTH_SHORT).show()
-                refreshTasks()
                 startMsgPolling()
             } catch (e: Exception) {
                 statusTv?.text = "❌ 中继连接失败: ${e.message}"
@@ -678,9 +1586,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         // ★ 2026-09-23 用户口径：去掉「CodeBuddy:」前缀；PC 的
                         //   「收到，正在执行…」占位行在结果到达时**原地更新**（微信式）。
                         val text = m.optString("content")
-                        if (text == PC_ANALYZING && pendingAnalysisRefs != null) {
-                            // 重复占位，忽略
-                        } else if (text == PC_ANALYZING) {
+                        if (text.startsWith(PC_ANALYZING) && text.endsWith("（真正执行）") && pendingAnalysisRefs != null) {
+                            // 重复占位（含具体任务名），忽略
+                        } else if (text.startsWith(PC_ANALYZING) && text.endsWith("（真正执行）")) {
                             // 占位行：不持久化（结果到达时原地更新并另行落历史）
                             pendingAnalysisRefs = addMsgRow(text, prefix = "",
                                 category = CAT_CHAT, fromApk = false, persist = false)
@@ -700,9 +1608,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         }
                         val detail = m.optString("detail")
                         if (detail.isNotBlank()) {
-                            detail.split("\n").filter { it.isNotBlank() }.forEach { line ->
-                                addMsgRow(line, prefix = "🖥 明细:", category = CAT_LOG)
-                            }
+                            addMsgRow(detail, prefix = "🖥 明细:", category = CAT_LOG)
                         }
                     }
                     lastReplySeq = j.optInt("after", lastReplySeq)
@@ -721,7 +1627,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 } catch (e: Exception) {
                     Log.w(TAG, "拉取推送失败: ${e.message}")
                 }
-                delay(3000)
+                // 2026-11-25：3秒→10秒。原3秒=每分钟20个msg.replies任务，
+                // relay_worker处理不过来导致 pc/outbox 堆积→任务提交超时90s。
+                delay(10000)
             }
         }
     }
@@ -750,9 +1658,31 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         val params = p.optJSONObject("params") ?: return
         val title = params.optString("title")
         val content = params.optString("content")
+        // ③ APK 内联渲染：PC 减仓决策推送 → 解析逐标的建议并缓存（供持仓页展示）
+        try {
+            val trimText = title + "\n" + content
+            if (trimText.contains("持仓减仓决策")) TrimAdviceCache.ingest(trimText, context)
+        } catch (_: Exception) {
+        }
+        // ③ 今日做T计划区间推送 → 解析逐标的「低吸/高抛」并缓存（供持仓统一表展示，覆盖全部持仓含微利票）
+        try {
+            val tplanText = title + "\n" + content
+            // 2026-10-31：PC 做T推送标题改为「持仓做T计划」（用户指定排版），旧标题「今日做T计划」兼容保留
+            if (tplanText.contains("做T计划")) TPlanCache.ingest(tplanText, context)
+        } catch (_: Exception) {
+        }
         val payload = params.optJSONObject("payload")
         val stamp = p.optLong("ts", System.currentTimeMillis() / 1000) * 1000
         val ts = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(stamp))
+
+        // 2026-11-07：PC 每轮 candidates 中继前已把同一份 19 列主表写到 COS；
+        // APK 收到推送后立刻下载 push_latest.json → 写入「持仓 → pc 精选」，无需用户点下载。
+        if (kind in STOCK_KINDS) {
+            scope.launch {
+                runCatching { com.chin.stockanalysis.daemon.PushBundleIngest.ingest(context) }
+                    .onFailure { Log.w(TAG, "PC candidates 推送消费失败: ${it.message}") }
+            }
+        }
 
         // ★ 2026-09-22：非选股类推送（情报 / 信号 / 复盘 / 盘中总结…）改投**日志 Tab**。
         //   原先一律进「对话」，而盘中每 10 分钟一轮选股/情报，把对话刷得看不见真正问答
@@ -796,10 +1726,19 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     addStockPick(code = it.toString(), ts = ts)
                 }
             }
-            // 一行摘要也进**日志**（不进对话）—— 让「对话」只剩真正的问答。
-            if (title.isNotBlank()) {
-                addMsgRow("$title（${list.length()} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
-                    category = CAT_LOG, fromApk = false)
+            // 2026-11-18 用户Q2/Q3：批量候选**一次性汇总展示**在「推送明细」，
+            // 不再只写一行"见量化精选Tab"（用户找不到、且每次一行要向上翻）。
+            if (title.isNotBlank() && !title.contains("竞价")) {
+                val names = (0 until list.length()).joinToString("、") { i ->
+                    val it = list.get(i)
+                    if (it is JSONObject) {
+                        val nm = it.optString("name").ifBlank { it.optString("code") }
+                        val cd = it.optString("code").ifBlank { it.optString("symbol") }.takeLast(6)
+                        "$nm($cd)"
+                    } else it.toString()
+                }
+                addMsgRow("$title（${list.length()} 只）：\n$names\n👉 完整卡片见「精选」Tab",
+                    prefix = STOCK_PREFIX, category = CAT_LOG, fromApk = false)
             }
             // ★ 2026-09-22：附件（合并长图 PNG / XLSX）—— 这是本轮新增的主通道。
             //   企业微信被屏蔽后，图片/文件**只有企微支持**，所以 APK 这条才是主通道。
@@ -810,13 +1749,39 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 无结构化清单时也要处理附件（有些推送只带文件不带 list）
         appendStockFiles(payload, ts)
 
-        // ② 没有结构化清单 → 正文按行退化解析，至少不让选股结果丢掉
-        val lines = content.split("\n").map { it.trim() }.filter { it.isNotBlank() }
+        // ② 没有结构化清单 → 只收真股票行；标题/详情/报告说明一律不进「精选」
+        val lines = content.split("\n").map { it.trim() }
+            .filter { it.isNotBlank(); looksLikeStockLine(it) }
         if (lines.isEmpty()) return
-        for (line in lines) addStockPick(code = line, ts = ts)
+        for (line in lines) {
+            val c6 = codeOf(line)
+            val lp = localPick(c6)
+            val nm = lp?.optString("name")?.takeIf { it.isNotBlank() }
+                ?: Regex("([^ (]{2,10})[(][a-z]{0,2}[0-9]{6}[)]").find(line)?.groupValues?.get(1)
+                ?: c6
+            val sector = lp?.optString("sector")?.takeIf { it.isNotBlank() } ?: "—"
+            val bits = mutableListOf<String>()
+            bits.add("板块:$sector")
+            lp?.optString("reason")?.takeIf { it.isNotBlank() }?.let { bits.add("入选理由:$it") }
+            lp?.optString("buy")?.takeIf { it.isNotBlank() }?.let { bits.add("低吸:$it") }
+            lp?.optString("sell")?.takeIf { it.isNotBlank() }?.let { bits.add("高抛:$it") }
+            // 19 列主表：资金/筹码 + BB/WR 买卖点参考 + 股息率 + 仓位建议
+            listOf(
+                "mainCost" to "主力成本", "inst" to "机构/国家队",
+                "bb" to "BB", "wr" to "WR", "div" to "股息%", "posAdvice" to "仓位"
+            ).forEach { (k, label) ->
+                lp?.optString(k)?.takeIf { it.isNotBlank() && it != "—" }
+                    ?.let { bits.add("$label:$it") }
+            }
+            bits.add("原文:$line")
+            addStockPick(code = c6, name = nm,
+                price = lp?.optString("price")?.takeIf { it.isNotBlank() } ?: "",
+                pct = "", reason = bits.joinToString(" / "), ts = ts)
+        }
         if (title.isNotBlank()) {
-            addMsgRow("$title（${lines.size} 只）→ 见「量化精选」Tab", prefix = STOCK_PREFIX,
-                category = CAT_LOG, fromApk = false)
+            // 2026-11-18 用户Q3：推送明细里直接列出全部股票名，不再只写"见量化精选Tab"
+            addMsgRow("$title（${lines.size} 只）：\n${lines.joinToString("\n")}\n👉 完整卡片见「精选」Tab",
+                prefix = STOCK_PREFIX, category = CAT_LOG, fromApk = false)
         }
     }
 
@@ -894,18 +1859,20 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                               fromApk: Boolean, card: Boolean = false, ts: String = "") {
         try {
             var arr = loadHistory()
-            arr.put(JSONObject().apply {
+            val obj = JSONObject().apply {
                 put("t", text); put("p", prefix)
                 put("c", category); put("me", fromApk)
                 if (card) put("card", true)
                 put("ts", ts.ifBlank { nowTs() })
-            })
+            }
+            arr.put(obj)
             if (arr.length() > HISTORY_MAX) {          // 超出上限 → 丢弃最旧的
                 val trimmed = JSONArray()
                 for (i in arr.length() - HISTORY_MAX until arr.length()) trimmed.put(arr.get(i))
                 arr = trimmed
             }
             prefs().edit().putString(PREF_HISTORY, arr.toString()).apply()
+            appendRing(PREF_PUSH_CACHE, obj, PUSH_CACHE_MAX)
         } catch (_: Exception) {
             // 持久化失败不应影响 UI 正常使用
         }
@@ -915,7 +1882,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     private fun restoreHistory() {
         restoring = true
         try {
-            val arr = loadHistory()
+            var arr = loadHistory()
+            if (arr.length() == 0) arr = loadRing(PREF_PUSH_CACHE)   // 跨日缓存兜底
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 addMsgRow(o.optString("t"), o.optString("p"),
@@ -931,14 +1899,22 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         renderTabs()
     }
 
+    /** 2026-11-06：对话/精选/推送明细/日志每天自动清空一次（保留已读游标）。 */
+    private fun dailyPurge() {
+        val sp = prefs()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+            .format(java.util.Date())
+        if (sp.getString(PREF_LAST_PURGE, "") == today) return
+        sp.edit().putString(PREF_LAST_PURGE, today).apply()
+        clearHistory(keepSeq = true)
+    }
+
     /** 清空历史（同时重置 Tab 计数与容器；**「任务」Tab 不受影响**）。 */
-    fun clearHistory() {
-        prefs().edit()
-            .remove(PREF_HISTORY)
-            .remove(PREF_STOCKS)
-            .putInt(PREF_SEQ, 0)
-            .apply()
-        lastReplySeq = 0
+    fun clearHistory(keepSeq: Boolean = false) {
+        val ed = prefs().edit().remove(PREF_HISTORY).remove(PREF_STOCKS)
+        if (!keepSeq) ed.remove(PREF_PUSH_CACHE).remove(PREF_STOCK_CACHE).putInt(PREF_SEQ, 0)
+        ed.apply()
+        if (!keepSeq) lastReplySeq = 0
         chatBoxes.forEach { (cat, box) -> if (cat != CAT_TASK) box.removeAllViews() }
         TAB_ORDER.forEach { cat -> if (cat != CAT_TASK) tabCounts[cat] = 0 }
         renderTabs()
@@ -951,21 +1927,90 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     // 进这个 Tab —— 情报/信号等其他通知不进来，免得把选股淹没。
     // 本地用 SharedPreferences 持久化，关掉面板/重启进程都还在。
 
+    // 2026-11-06：精选只收股票行；名称/板块/区间/理由从本地推送表补
+    private val stockCodeRe = Regex("([0-9]{6})")
+
+    private fun looksLikeStockLine(line: String): Boolean {
+        if (!stockCodeRe.containsMatchIn(line)) return false
+        val bad = listOf("daily_auto", "每日自动分析", "详情:", "报告", "口径:", "说明:", "合计", "生成于")
+        return bad.none { line.contains(it) }
+    }
+
+    private fun codeOf(line: String): String =
+        stockCodeRe.find(line)?.groupValues?.get(1) ?: ""
+
+    private fun localPick(c6: String): JSONObject? {
+        if (c6.isBlank()) return null
+        return try {
+            val f = java.io.File(context.filesDir, "push_latest.json")
+            if (!f.exists()) return null
+            val sec = JSONObject(f.readText()).optJSONObject("items")?.optJSONObject("picks") ?: return null
+            val hdr = sec.optJSONArray("header") ?: return null
+            val rows = sec.optJSONArray("rows") ?: return null
+            val idx = HashMap<String, Int>()
+            for (i in 0 until hdr.length()) idx[hdr.optString(i)] = i
+            fun cell(r: JSONArray, key: String) = r.optString(idx[key] ?: -1)
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONArray(i) ?: continue
+                val codeCell = cell(r, "代码")
+                if (listOf(codeCell == c6, codeCell.endsWith(c6)).any { it }) {
+                    return JSONObject().apply {
+                        // 2026-12-02：主表名称列可能缺失/写成代码，统一过更名表。
+                        put("name", com.chin.stockanalysis.util.StockNameFix.nameOf(
+                            c6, cell(r, "名称")))
+                        put("sector", cell(r, "板块"))
+                        put("reason", cell(r, "入选理由"))
+                        put("buy", cell(r, "低吸"))
+                        put("sell", cell(r, "高抛"))
+                        put("price", cell(r, "入选价"))
+                        // 2026-11-07：19 列主表新增字段，一律按列名取值，
+                        // 列顺序调整或旧 13 列兜底表都不会崩（缺列返回空串）。
+                        put("mainCost", cell(r, "主力成本"))
+                        put("inst", cell(r, "机构/国家队"))
+                        put("bb", cell(r, "BB(BOLL)"))
+                        put("wr", cell(r, "WR(10)"))
+                        put("div", cell(r, "股息率%"))
+                        put("posAdvice", cell(r, "仓位建议/止损"))
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) { null }
+    }
+
+
+    /**
+     * 2026-12-02：远程「精选」只有代码没有名称的统一兜底。
+     * 优先级：已知更名表 > 本地 push_latest 主表「名称」列 > 原值/代码。
+     * 这里刻意不联网，推送到达时 push_latest 已在本地，避免在主线程卡 UI。
+     */
+    private fun normalizeRemoteName(code: String, supplied: String?): String {
+        val c6 = code.takeLast(6)
+        val fixed = com.chin.stockanalysis.util.StockNameFix.nameOf(c6, supplied)
+        if (!com.chin.stockanalysis.stock.database.StockNameResolver
+                .looksLikeCodeName(fixed, c6)) return fixed
+        val pushed = localPick(c6)?.optString("name").orEmpty()
+        val fromPush = com.chin.stockanalysis.util.StockNameFix.nameOf(c6, pushed)
+        return if (!com.chin.stockanalysis.stock.database.StockNameResolver
+                .looksLikeCodeName(fromPush, c6)) fromPush else fixed
+    }
+
     /** 追加一条选股结果：完整卡片进「股票」Tab，一行摘要进「全部」。 */
     private fun addStockPick(
         code: String, name: String = "", price: String = "", pct: String = "",
         reason: String = "", ts: String = "", persist: Boolean = true
     ) {
         val t = ts.ifBlank { nowTs() }
+        val finalName = normalizeRemoteName(code, name)
         chatBoxes[CAT_STOCK]?.addView(
-            buildStockCard(code, name, price, pct, reason, t),
+            buildStockCard(code, finalName, price, pct, reason, t),
             LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { bottomMargin = 4.dp() })
-        val one = listOf(code, name, price, pct).filter { it.isNotBlank() }.joinToString(" ")
+        val one = listOf(code, finalName, price, pct).filter { it.isNotBlank() }.joinToString(" ")
         addTo(CAT_ALL, one, STOCK_PREFIX, CAT_STOCK, false, t, null)
         bump(CAT_STOCK)
         bump(CAT_ALL)
-        if (persist) appendStock(code, name, price, pct, reason, t)
+        if (persist) appendStock(code, finalName, price, pct, reason, t)
         renderTabs()
         autoScroll()
     }
@@ -1000,8 +2045,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             if (rowsArr.length() == 0) continue
             val head = (0 until headArr.length()).map { headArr.optString(it) }
 
-            // 内联列：按名定位；一个都没命中就用前 8 列
-            var cols = TABLE_INLINE_COLS.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
+            // 内联列：19 列统一口径优先（命中 >=4 列），否则回落 36 列归档列组；
+            // 两组都没命中就用前 8 列。
+            val modern = TABLE_INLINE_COLS_19.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
+            var cols = if (modern.size >= 4) modern
+            else TABLE_INLINE_COLS.mapNotNull { w -> head.indexOf(w).takeIf { it >= 0 } }
             if (cols.isEmpty()) cols = (0 until minOf(head.size, 8)).toList()
 
             val card = LinearLayout(context).apply {
@@ -1017,20 +2065,33 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 enableCopy()
             })
 
-            // 表体：横向滚动（列多时必然超宽）
-            val hsv = HorizontalScrollView(context).apply { setPadding(0, 4.dp(), 0, 0) }
-            val table = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            table.addView(buildTableRow(cols.map { head.getOrElse(it) { "" } }, isHead = true))
+            // 2026-12-10 用户口径：推送不再出表格，只出可点击文字行。
             for (r in 0 until rowsArr.length()) {
                 val cells = rowsArr.optJSONArray(r) ?: continue
                 val vals = cols.map { i -> if (i < cells.length()) cells.optString(i) else "" }
-                val rowView = buildTableRow(vals, isHead = false)
-                rowView.setOnClickListener { showRowDetail(sec.optString("title"), head, cells) }
-                table.addView(rowView)
+                val line = vals.filter { it.isNotBlank() }.joinToString("  ")
+                val codeIdx = head.indexOfFirst { it == "代码" || it == "股票代码" }
+                val code = if (codeIdx >= 0 && codeIdx < cells.length()) cells.optString(codeIdx) else ""
+                val nameIdx = head.indexOf("名称")
+                val name = if (nameIdx >= 0 && nameIdx < cells.length()) cells.optString(nameIdx) else ""
+                card.addView(TextView(context).apply {
+                    text = line
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#1565C0"))
+                    setPadding(0, 3.dp(), 0, 3.dp())
+                    isClickable = true
+                    setOnClickListener {
+                        var c: android.content.Context? = context
+                        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                        val act = c as? androidx.fragment.app.FragmentActivity
+                        if (act != null && code.isNotBlank()) {
+                            com.chin.stockanalysis.ui.StockDetailNavigator.navigateFromActivity(act, code, name)
+                        } else if (act != null) {
+                            showRowDetail(sec.optString("title"), head, cells)
+                        }
+                    }
+                })
             }
-            hsv.addView(table)
-            card.addView(hsv, LinearLayout.LayoutParams(
-                MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             card.addView(TextView(context).apply {
                 text = "点击任意行 → 查看全部 ${head.size} 个字段（长按可复制）"
                 textSize = 10f
@@ -1309,13 +2370,104 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     ): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
+        // 2026-11-25 用户要求：点击精选卡片直接进股票详情页
+        // 注意：子TextView setTextIsSelectable 会吞父点击 → 子view也绑定同一跳转
+        fun jumpDetail() {
+            try {
+                // ContextThemeWrapper 要逐层 unwrap 才能拿到 Activity
+                var ctx: android.content.Context? = context
+                while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+                    ctx = ctx.baseContext
+                }
+                val act = ctx as? androidx.fragment.app.FragmentActivity
+                val frag = act?.supportFragmentManager?.fragments
+                    ?.firstOrNull { it is com.chin.stockanalysis.ui.RemoteTabFragment }
+                if (frag != null) {
+                    com.chin.stockanalysis.ui.StockDetailNavigator
+                        .navigateFromFragment(frag, code, name)
+                } else if (act != null) {
+                    com.chin.stockanalysis.ui.StockDetailNavigator
+                        .navigateFromActivity(act, code, name)
+                }
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(context, "打开详情失败: ${e.message}",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        setOnClickListener { jumpDetail() }
+        // 子view可复制会拦截点击，给所有子TextView单独绑定
         background = rnd(0xFFE3F2FD.toInt(), 8.dp())
         addView(TextView(context).apply {
-            text = listOf(code, name).filter { it.isNotBlank() }.joinToString(" ")
+            // 2026-12-02：名称在前、代码在后，且名称是代码样式时不再重复显示两遍代码。
+            val shownName = name.takeIf {
+                !com.chin.stockanalysis.stock.database.StockNameResolver
+                    .looksLikeCodeName(it, code)
+            }
+            text = if (shownName.isNullOrBlank()) code else "$shownName  $code"
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
             setTextColor(0xFF0D47A1.toInt())
             enableCopy()                        // ★ 代码/名称可复制
+        })
+        // 2026-11-25 用户要求：加六维波谷/Wave共振分级 + 高胜率特殊标志
+        // 数据源：push_latest.json 顶层 wave_alerts（PC推送的S/A/B/C分级）
+        val alert = runCatching {
+            com.chin.stockanalysis.daemon.PcCandidateBridge
+                .readWaveAlerts(context.applicationContext)
+        }.getOrNull()?.let { wa ->
+            (wa.alerts + wa.watch).firstOrNull { a ->
+                a.code.takeLast(6) == code.takeLast(6)
+            }
+        }
+        // 优先用PC推送的分级；没有则本机算（六维+Wave共振+市场闸门+D型）
+        val gradeTxt: String
+        val gradeColor: String
+        var waveTxt = ""
+        if (alert != null) {
+            val special = when (alert.grade) {
+                "S" -> "⚡极好·建议重仓"; "A" -> "🔥很好·建议多买"
+                "B" -> "✅较好·正常仓"; else -> "○普通·小仓"
+            }
+            gradeTxt = "$special  六维胜率${alert.win.toInt()}%/期望${alert.avg}%"
+            gradeColor = when (alert.grade) {
+                "S" -> "#D32F2F"; "A" -> "#F57C00"
+                "B" -> "#1976D2"; else -> "#757575"
+            }
+            // 2026-11-25 双向 wave：明确显示向上/向下 + 拐头动作 + 留仓做T
+            if (alert.waveWhy.isNotBlank()) {
+                val dirEmoji = when (alert.waveDir) { "UP" -> "📈"; "DOWN" -> "📉"; else -> "➖" }
+                waveTxt = "$dirEmoji ${alert.waveWhy}" +
+                    (if (alert.buyType.isNotBlank()) " · ${alert.buyType}" else "")
+            }
+            // 2026-12-13 主战场特殊标记（改名后）：B=ZigZag陡拐 / A=分形突破；缠论档已删
+            if (alert.mainFlag.isNotBlank()) {
+                waveTxt = "${alert.mainFlag}  $waveTxt"
+            }
+            // 2026-11-26 题材龙头标记（🔥题材龙头可入手 / 🎯游资龙头高风险 / 🔄反包龙头 / 📈趋势龙头）
+            if (alert.themeTag.isNotBlank()) {
+                waveTxt = "${alert.themeTag}  $waveTxt"
+            }
+        } else {
+            // 本机兜底：不阻塞查库，显示提示（完整六维判定见埋伏面板「本地」列/详情页）
+            gradeTxt = "○ 六维/Wave：本机判定见埋伏面板·详情页"
+            gradeColor = "#90A4AE"
+        }
+        addView(TextView(context).apply {
+            text = gradeTxt
+            textSize = 10.5f
+            setTextColor(android.graphics.Color.parseColor(gradeColor))
+            setPadding(0, 2.dp(), 0, 0)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            enableCopy()
+            setOnClickListener { jumpDetail() }
+        })
+        if (waveTxt.isNotBlank()) addView(TextView(context).apply {
+            text = waveTxt
+            textSize = 10f
+            setTextColor(android.graphics.Color.parseColor("#26C6DA"))
+            setPadding(0, 2.dp(), 0, 0)
+            enableCopy()
+            setOnClickListener { jumpDetail() }
         })
         val mid = listOf(price, pct).filter { it.isNotBlank() }.joinToString("   ")
         if (mid.isNotBlank()) addView(TextView(context).apply {
@@ -1324,6 +2476,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTextColor(0xFF37474F.toInt())
             setPadding(0, 2.dp(), 0, 0)
             enableCopy()
+            setOnClickListener { jumpDetail() }
         })
         if (reason.isNotBlank()) addView(TextView(context).apply {
             text = reason
@@ -1333,6 +2486,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setSingleLine(false)
             setHorizontallyScrolling(true)      // 长理由不撑破布局，可横向拖
             enableCopy()
+            setOnClickListener { jumpDetail() }
         })
         addView(TextView(context).apply {
             text = ts
@@ -1340,6 +2494,7 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setTextColor(0xFF90A4AE.toInt())
             setPadding(0, 3.dp(), 0, 0)
             enableCopy()
+            setOnClickListener { jumpDetail() }
         })
     }
 
@@ -1347,14 +2502,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                             reason: String, ts: String) {
         try {
             val arr = loadStocks()
-            arr.put(JSONObject().apply {
+            val obj = JSONObject().apply {
                 put("code", code); put("name", name); put("price", price)
                 put("pct", pct); put("reason", reason); put("ts", ts)
-            })
+            }
+            arr.put(obj)
             val trimmed = JSONArray()
             val from = if (arr.length() > STOCK_MAX) arr.length() - STOCK_MAX else 0
             for (i in from until arr.length()) trimmed.put(arr.get(i))
             prefs().edit().putString(PREF_STOCKS, trimmed.toString()).apply()
+            appendRing(PREF_STOCK_CACHE, obj, STOCK_CACHE_MAX)
         } catch (_: Exception) {
             // 持久化失败不影响 UI
         }
@@ -1365,11 +2522,46 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         return try { JSONArray(s) } catch (_: Exception) { JSONArray() }
     }
 
+    /** 读取跨日环形缓存。 */
+    private fun loadRing(key: String): JSONArray {
+        val s = prefs().getString(key, null) ?: return JSONArray()
+        return try { JSONArray(s) } catch (_: Exception) { JSONArray() }
+    }
+
+    /** 环形追加（按 ts+text+code 去重，超过 max 丢弃最旧）。 */
+    private fun appendRing(key: String, obj: JSONObject, max: Int) {
+        try {
+            val arr = loadRing(key)
+            val sig = obj.optString("t") + "|" + obj.optString("ts") + "|" + obj.optString("code")
+            for (i in 0 until arr.length()) {
+                val ex = arr.getJSONObject(i)
+                if (ex.optString("t") + "|" + ex.optString("ts") + "|" + ex.optString("code") == sig) {
+                    arr.remove(i); break
+                }
+            }
+            arr.put(obj)
+            val trimmed = JSONArray()
+            val from = if (arr.length() > max) arr.length() - max else 0
+            for (i in from until arr.length()) trimmed.put(arr.get(i))
+            prefs().edit().putString(key, trimmed.toString()).apply()
+        } catch (_: Exception) { }
+    }
+
     /** 回放已保存的选股结果（panel 创建时调用）。 */
     private fun restoreStocks() {
         try {
             val arr = loadStocks()
             if (arr.length() == 0) {
+                val cache = loadRing(PREF_STOCK_CACHE)
+                if (cache.length() > 0) {
+                    for (i in 0 until cache.length()) {
+                        val o = cache.getJSONObject(i)
+                        addStockPick(o.optString("code"), o.optString("name"),
+                            o.optString("price"), o.optString("pct"),
+                            o.optString("reason"), o.optString("ts"), persist = false)
+                    }
+                    return
+                }
                 chatBoxes[CAT_STOCK]?.addView(TextView(context).apply {
                     text = "暂无量化精选记录。\nPC 端推送选股结果（kind=candidates）后会自动出现在这里，并保留在本地。"
                     textSize = 11f
@@ -1446,7 +2638,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         status: String?
     ): RowRef {
         val bubble = TextView(context).apply {
-            this.text = if (prefix.isBlank()) text else "$prefix $text"
+            // 2026-11-24：老推送写「量化精选」，APK 实际 Tab 叫「精选」→ 统一显示名，避免找不到
+            val fixedText = text.replace("量化精选", "精选")
+            this.text = if (prefix.isBlank()) fixedText else "$prefix $fixedText"
             textSize = 12f
             setTextColor(
                 if (fromApk) Color.WHITE
@@ -1465,6 +2659,17 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             setSingleLine(false)
             setHorizontallyScrolling(true)
             enableCopy()                        // ★ 长按可选中/复制
+            // 2026-11-24 用户反馈：「见量化精选Tab」提示点不了且Tab实际叫「精选」。
+            // 在渲染层统一处理（覆盖实时推送 + 历史回放两条路径）。
+            if ((text.contains("量化精选") || text.contains("见「精选」Tab")) &&
+                category != CAT_STOCK) {
+                setTextColor(0xFF4DD0E1.toInt())
+                setOnClickListener {
+                    chatFilter = CAT_STOCK
+                    renderTabs()
+                    autoScroll()
+                }
+            }
         }
         val hsv = HorizontalScrollView(context).apply {
             isFillViewport = false              // 短气泡保持内容宽度，长气泡才横向滚
@@ -1540,12 +2745,17 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
 
     private fun setChatFilter(cat: String) {
         chatFilter = cat
-        chatScrolls.forEach { (c, sv) -> sv.visibility = if (c == cat) View.VISIBLE else View.GONE }
         renderTabs()
         autoScroll()
     }
 
-    /** 渲染 Tab：高亮当前项 + 显示各自条数（全部 12 / 对话 3 / 日志 9）。 */
+    /** 渲染 Tab：高亮当前项 + 显示各自条数（对话 3 / 精选 N / 推送明细 N / 日志 N）。
+     *
+     *  ★ 2026-11-05 修「四个 Tab 内容区很矮」：bodyHost 里装的是 **HorizontalScrollView**
+     *    （每个 weight=1），以前这里只切了内层 ScrollView 的 VISIBLE/GONE，外层 4 个容器
+     *    始终全 VISIBLE → LinearLayout 把高度平分成 4 份，当前 Tab 只占 1/4，其余 3/4 空白。
+     *    现在外层容器一起切，当前 Tab 独占从 Tab 标题行到输入框的全部剩余高度。
+     */
     private fun renderTabs() {
         filterTabs.forEach { (cat, tv) ->
             val on = (cat == chatFilter)
@@ -1553,7 +2763,20 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             tv.setTextColor(if (on) Color.WHITE else 0xFF546E7A.toInt())
             tv.background = rnd(if (on) 0xFF4527A0.toInt() else 0xFFDDDDDD.toInt(), 12.dp())
         }
-        chatScrolls.forEach { (c, sv) -> sv.visibility = if (c == chatFilter) View.VISIBLE else View.GONE }
+        chatScrolls.forEach { (c, sv) ->
+            sv.visibility = if (c == chatFilter) View.VISIBLE else View.GONE
+        }
+        chatHosts.forEach { (c, hsv) ->
+            hsv.visibility = if (c == chatFilter) View.VISIBLE else View.GONE
+        }
+        // 切 Tab 时先把内容盒高度对齐到整块内容区，避免「先出现在中部、再跳到底部」。
+        // 首次构造时 bodyHost.height=0（还没布局），交给上面的 OnLayoutChangeListener 兜底。
+        val hostH = (chatHosts[chatFilter]?.parent as? View)?.height ?: 0
+        if (hostH > 0) {
+            chatBoxes[chatFilter]?.let { box ->
+                if (box.minimumHeight != hostH) box.minimumHeight = hostH
+            }
+        }
     }
 
     /** 把**当前可见**的 Tab 滚到底部（隐藏的 Tab 不打扰，各自保留自己的滚动位置）。 */
@@ -1571,16 +2794,17 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         return "$dev · 同步时间 $t"
     }
 
-    private fun submit(taskType: String) {
+    private fun submit(taskType: String, params: Map<String, String> = emptyMap()) {
         statusTv?.text = "提交任务 $taskType …"
         scope.launch {
             try {
-                val r = PcBridgeClient.submitTask(taskType = taskType)
+                val pj = org.json.JSONObject()
+                params.forEach { (k, v) -> pj.put(k, v) }
+                val r = PcBridgeClient.submitTask(taskType = taskType, params = pj)
                 val j = JSONObject(r)
                 if (j.optBoolean("ok", false)) {
                     Toast.makeText(context, "任务已提交: ${j.optString("task_id")}", Toast.LENGTH_SHORT).show()
                     startPolling(j.optString("task_id"))
-                    refreshTasks()
                 } else {
                     statusTv?.text = "❌ ${j.optString("error", "提交失败")}"
                 }
@@ -1590,110 +2814,26 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         }
     }
 
-    private fun refreshTasks() {
-        if (compact) return
-        scope.launch {
-            try {
-                val r = PcBridgeClient.listTasks()
-                val tasks = JSONObject(r).optJSONArray("tasks") ?: JSONArray()
-                taskListBox?.removeAllViews()
-                for (i in 0 until tasks.length()) {
-                    taskListBox?.addView(taskCard(tasks.getJSONObject(i)))
-                }
-                statusTv?.text = "共 ${tasks.length()} 个任务（最近） | 中继"
-                tabCounts[CAT_TASK] = tasks.length()
-                // 2026-09-22：任务区块已移出 Tab、常驻底部 —— **只在真有任务时才占位**，
-                // 平时完全隐藏（不白占 92dp），但「取消任务」在任何时刻都能找到。
-                taskBlock?.visibility = if (tasks.length() > 0) View.VISIBLE else View.GONE
-                renderTabs()
-            } catch (e: Exception) {
-                statusTv?.text = "⚠ 获取任务列表失败: ${e.message}"
-            }
+    /**
+     * 与 [submit] 同效，但**同步返回结果**（供同步页 row 的 suspend 回调复用）。
+     * 中继调用放 IO 线程，避免主线程阻塞。
+     */
+    private suspend fun submitAwait(taskType: String): Result<String> = try {
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            PcBridgeClient.submitTask(taskType = taskType)
         }
+        val j = JSONObject(r)
+        if (j.optBoolean("ok", false)) {
+            val tid = j.optString("task_id")
+            startPolling(tid)
+            Result.success("已提交（任务 $tid）")
+        } else {
+            Result.failure(IllegalStateException(j.optString("error", "提交失败")))
+        }
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
-    private fun taskCard(t: JSONObject): View {
-        val id = t.optString("id")
-        val state = t.optString("state")
-        val color = when (state) {
-            "success" -> 0xFF2E7D32.toInt()
-            "failed" -> 0xFFC62828.toInt()
-            "running" -> 0xFFEF6C00.toInt()
-            "queued" -> 0xFF1565C0.toInt()
-            else -> 0xFF757575.toInt()
-        }
-        val name = t.optString("name")
-        val type = t.optString("type")
-        val exit = t.optInt("exit_code", 0)
-        // 注：原先这里还会把 `log_tail` 渲染成 3 行预览 —— 与「日志」Tab 内容重复，
-        // 已按需求移除；要看完整日志请点卡片上的「📜 日志」，结果会进「日志」Tab。
-
-        val card = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(10.dp(), 8.dp(), 10.dp(), 8.dp())
-            setBackgroundColor(0xFFF5F5F5.toInt())
-            setOnClickListener { startPolling(id); showLogs(id) }
-        }
-        val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(TextView(context).apply {
-            text = "$name  [$state]"
-            textSize = 13f
-            setTextColor(color)
-            setTypeface(null, Typeface.BOLD)
-            enableCopy()                        // ★ 任务名/状态可复制
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(TextView(context).apply {
-            text = if (state == "success") "退出$exit" else if (state == "failed") "失败" else t.optString("created_at", "").takeLast(8)
-            textSize = 11f
-            setTextColor(0xFF90A4AE.toInt())
-            enableCopy()
-        })
-        card.addView(head)
-        card.addView(TextView(context).apply {
-            text = "$type | ${t.optString("finished_at", "运行中").takeLast(8)}"
-            textSize = 10f
-            setTextColor(0xFF90A4AE.toInt())
-            enableCopy()                        // ★ 任务 ID 常在这里，务必可复制
-        })
-        val ops = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        if (state == "running" || state == "queued") {
-            ops.addView(TextView(context).apply {
-                text = "⏹ 取消"
-                textSize = 12f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
-                background = rnd(0xFFC62828.toInt(), 4.dp())
-                setOnClickListener {
-                    scope.launch {
-                        PcBridgeClient.cancelTask(taskId = id)
-                        refreshTasks()
-                    }
-                }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                rightMargin = 6.dp()
-            })
-        }
-        ops.addView(TextView(context).apply {
-            text = "📜 日志"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(10.dp(), 4.dp(), 10.dp(), 4.dp())
-            background = rnd(0xFF1565C0.toInt(), 4.dp())
-            setOnClickListener { showLogs(id); startPolling(id) }
-        })
-        card.addView(ops, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = 4.dp()
-        })
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 2.dp(), 0, 2.dp())
-            addView(card)
-        }
-    }
-
-    /** 拉取某任务的完整日志，作为「日志」行并入会话流（`🖥` = PC 端 exe 输出）。 */
     private fun showLogs(taskId: String) {
         scope.launch {
             try {
@@ -1732,7 +2872,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     val state = j.optString("state")
                     if (state == "success" || state == "failed" || state == "cancelled") {
                         statusTv?.text = "任务 $taskId 结束: $state"
-                        refreshTasks()
                         break
                     }
                 } catch (_: Exception) {

@@ -44,12 +44,17 @@ release/cos_config.json
 # AI 工具工作区（记忆等，不入库）
 .workbuddy/
 
-# AutoQuant 独立仓库（内含 .git，需删除其 .git 后才可并入主仓库；待批准合并）
+# AutoQuant 2026-09-28 用户决定：并入主仓库（不再作为独立仓库）。
+# 已把 AutoQuant/.git 备份为 AutoQuant/.git_bak_20260928（可随时恢复），
+# 大件（build/ dist/ data/ backtest_logs/）与明文凭证由 AutoQuant/.gitignore 自行排除。
+# 独立仓库历史备份（恢复时改回 .git 即可）不入库：
+AutoQuant/.git_bak*/
 # 注意：必须锚定根目录，否则会误伤 skills/autoquant 架构 skill（Windows core.ignorecase=true）
-/AutoQuant/
 
 # 公共市场数据库（SQLite 生成物，由 smalltools/_market_db.py 建库/增量维护）
 data/market_data.db
+data/first_limit_pool.db
+data/first_limit_pool.db-journal
 data/market_data.db.bak
 
 # 本地 K 线/新闻/公告缓存（可随时由 smalltools 重新抓取，不入库）
@@ -69,19 +74,19 @@ smalltools/o.txt
 smalltools/o_imp.txt
 smalltools/t_out.txt
 smalltools/e_imp.txt
-smalltools/_refit_out.txt
+smalltools/refit_out.txt
 smalltools/_portfolio_sim.txt
 
 # 守护运行态 / 一次性探针 / 临时产物（不入库）
 smalltools/*.pid
-smalltools/_daemon_rhythm.json
+smalltools/daemon_rhythm.json
 smalltools/_daemon_ops.jsonl
 smalltools/_etf_cache.json
-smalltools/_news_watch_snap.json
+smalltools/news_watch_snap.json
 smalltools/_kline_cache.backup_*.json
 smalltools/_probe*.py
 smalltools/_tmp_chart.*
-smalltools/_ref/
+smalltools/ref/
 
 # 系统文件
 .DS_Store
@@ -92,13 +97,13 @@ smalltools/_ref/
 .vscode/
 __pycache__/
 *.pyc
-smalltools/data/_index_market.html
-smalltools/_records/cloud/
+smalltools/data/index_market.html
+smalltools/records/cloud/
 
 # 审计 / 复盘 / 回放产物（可随时由 smalltools 重跑生成，不入库）
 smalltools/data/review_tables/
 smalltools/data/round_tables/
-smalltools/_records/replay/
+smalltools/records/replay/
 data/_index_market_replay_*.png
 /_s*.png
 
@@ -112,6 +117,7 @@ data/kline_store.json
 
 # 用户实仓（敏感信息）
 data/_holdings.json
+data/holdings.json
 
 # 会话批量导出 / 日志归档 / 临时探针
 会话批量导出-*/
@@ -121,7 +127,7 @@ smalltools/_tmp*.py
 
 # inbox 工作流运行目录（INBOX.md 文档入库，产物不入库）
 data/_outbox/
-data/_processed/
+data/processed/
 
 # 复盘表格 PNG/CSV（_review_tools.py 可重跑生成）
 data/review_tables/
@@ -129,30 +135,30 @@ data/review_tables/
 # 每日缓存 / 探针产物（可重抓重算）
 data/_em_perf_*.json
 data/_inst_buy_recent_*.json
-data/_apk_candidates_today.json
+data/apk_candidates_today.json
 data/_ibr_hist_cache.json
 data/_probe_*.json
 data/_etf_share_alert.json
 data/_dip_v3_summary.json
 data/board_index.json
 data/board_peg/
-data/_cybc_pool.json
+data/cybc_pool.json
 smalltools/_news_authoritative.json
 smalltools/data/_contract_cache.json
-smalltools/data/_cybc_pool_month.json
-smalltools/data/_dip_backtest_summary.json
+smalltools/data/cybc_pool_month.json
+smalltools/data/dip_backtest_summary.json
 smalltools/data/_kline_cybc.json
 smalltools/data/_probe_*.json
 
-# 守护运行态记录（smalltools/_records/ 下新增的状态/池文件）
-smalltools/_records/_holdings_flow_last.json
-smalltools/_records/_holdings_flow_state.json
-smalltools/_records/_news_links.jsonl
-smalltools/_records/_offhour_news_pool.jsonl
-smalltools/_records/_offhour_state.json
-smalltools/_records/_push_queue.jsonl
-smalltools/_records/_review_tails.json
-smalltools/_records/_trade_calendar.json
+# 守护运行态记录（smalltools/records/ 下新增的状态/池文件）
+smalltools/records/holdings_flow_last.json
+smalltools/records/holdings_flow_state.json
+smalltools/records/news_links.jsonl
+smalltools/records/offhour_news_pool.jsonl
+smalltools/records/offhour_state.json
+smalltools/records/push_queue.jsonl
+smalltools/records/review_tails.json
+smalltools/records/trade_calendar.json
 
 # ===== 2026-09-20 补充：构建日志 / 备份 / 可再生产物（不入库） =====
 
@@ -169,8 +175,8 @@ smalltools/_wf_report.log
 
 # 参数与记录备份（跑前快照，不入库）
 *.bak_2026*
-smalltools/_records_bak_*/
-smalltools/_records_rebuild/
+smalltools/records_bak_*/
+smalltools/records_rebuild/
 
 # 一次性临时清单（代码里的临时输入，可重生成）
 smalltools/_codes_2020.txt
@@ -181,7 +187,7 @@ data/intraday_tdx/
 data/intraday_qmt/
 
 # 回溯报告产物（xlsx/png，可由 _wf_2008_report.py 重出）
-data/wf_2008/
+data/backtest/wf_2008/
 
 # 守护 inbox 运行目录
 data/_inbox/
@@ -222,8 +228,153 @@ smalltools/_daemon_*.pid
 smalltools/market_data.db
 smalltools/market_data.db.bak
 data/_intraday_*.json
-smalltools/_records/selected_*.json
-smalltools/_records/_news_accum_*.jsonl
+smalltools/records/selected_*.json
+smalltools/records/news_accum_*.jsonl
 smalltools/_daemon_*.meta.json
 smalltools/_daemon_*.deps.json
-smalltools/_records/_relay_status.json
+smalltools/records/relay_status.json
+
+# 2026-10-07 外部目录 junction 集成（ai_backend/codebuddy_backend/codebuddy_bridge），含 API key，不入库
+_integration/
+
+
+# external third-party backends/bridges (source only, exclude deps/secrets/logs)
+external/**/node_modules/
+external/**/.env
+external/**/*.env
+external/**/*apiKey*.csv
+external/**/*.log
+external/**/bridge.err
+external/**/__pycache__/
+external/**/*.tsbuildinfo
+external/**/dist/
+external/**/build/
+external/**/.git/
+# 运行时 SQLite 数据库（chat.db / -shm / -wal），运行时产物且可能含会话记录，不入库
+external/**/data/
+
+# temp/scratch (e.g. data/kline_store.json.tmp ~213MB)
+*.tmp
+# 2026-12-02 用户口径：临时脚本/截图/日志统一放 tmp/，不再散落根目录
+/tmp/
+
+# runtime logs / push state / backtest scratch (not committed)
+data/_t_push*.txt
+data/_t_trade_push.txt
+data/_factor_snap.jsonl
+smalltools/records/bt_*.txt
+smalltools/records/_daemon_log_relay.json
+smalltools/records/_t_trade_push_state.json
+
+smalltools/last_scan.json
+smalltools/_macro_sentinel_cache.json
+
+# ── 2026-10-11：编译/构建日志统一放 output/ 目录 ──
+# 约定：gradle/构建输出一律重定向到 output/（该目录已被 /output/ 忽略）。
+# 根目录若仍散落这些副本，一并忽略，避免误入库。
+/build_log*.txt
+/build_apk_log.txt
+/build_apk.txt
+/build_gui.txt
+
+# 2026-10-30: pickle 二级缓存（155MB x2，本地生成物，不入库）
+data/kline_store.json.pkl
+data/kline_store.json.pklcache
+# 2026-12-12: 按票分片缓存（data/kline_shards/，27MB，可由 kline_store 重建，不入库）
+data/kline_shards/
+data/qmt_bridge/kline_shards/
+# 2026-12-01 大件派生缓存（可由脚本重建，体积 5~253MB，不入库）
+data/_kline_raw_cache.json
+data/_midcore_board_index.json
+data/_qmt_bridge/qmt_kline_store.json
+data/_qmt_bridge/qmt_kline_store.json.pklcache
+data/_qmt_bridge/kline_history_export.json
+# 2026-11-01 分相运行日志（生成物，一天一相一个文件，天天增长不入库）。
+# 参数不另存：XML 仍是唯一参数源，不落 data/_params/ 之类派生物。
+data/_logs/
+
+# 用户加密保险箱（绝不入库）
+data/.user_vault.enc
+AutoQuant/.secret_pass
+
+# QMT 文件桥接运行态：订单/成交/心跳/快照/HMAC 密钥/模拟态均为本地生成物，不入库
+data/_qmt_bridge/
+
+# QMT 安装目录只读软链（本地引用，不入库）
+_qmt_readonly/
+
+# 远程会话令牌/任务（本地运行态，敏感，不入库）
+data/remote_token.txt
+data/remote_tasks.json
+
+# 统一临时目录：纯可重建产物（临时日志/缓存/导出），不入库；仓库仅此一个 tmp/
+/tmp/
+
+# ===== 2026-12-02 临时调试物不入库（截图/一次性输出/锁/备份） =====
+# 调试截图与 E2E 截图
+data/_*.png
+data/stats_archive/e2e_shots/
+data/shot*.png
+smalltools/_jumpdetail.png
+# 一次性运行报告/输出日志（脚本重跑会重建）
+data/_*.txt
+smalltools/_tmp*.txt
+smalltools/backtest_result.txt
+smalltools/_verify_out.txt
+smalltools/_ambush_bt_out.txt
+AutoQuant/test_output.txt
+# 运行时锁、历史备份、错误输出
+*.lock
+*.bak
+*.err
+
+# ── 2026-12-03 数据目录整洁化 ─────────────────────────────
+# 运行期备份/临时件不要入库（data/ 只放生产数据；临时产物请写 output/）
+data/*.bak_*
+data/*.tmp
+data/*.bak
+data/kline_store.json.bak_*
+data/records/*.flag
+output/*
+!output/README.md
+!output/diagrams/
+
+# 运行期大文件（不入库）
+smalltools/daemon/run/_daemon_ops.jsonl
+smalltools/daemon/run/*.log
+data/qmt_bridge/*.json
+data/qmt_bridge/*.csv
+data/qmt_bridge/data_source.flag
+
+# 缓存目录：可再生成，不入库（大文件会被 GitHub 拒收）
+data/cache/*.json
+data/cache/*.jsonl
+# ── 2026-12-06 回测逐锚点中间产物（可复现，不入库）──────────
+data/backtest/accuracy/_partial_*.jsonl
+
+# 2026-12-13：下划线改名后补等价忽略（这些文件原为 data/_xxx 明文/运行期产物）
+data/pick_codes.json
+data/auto_positions.json
+data/trade_orders.json
+data/paper_account.json
+data/signal_ledger.jsonl
+data/t_*.txt
+smalltools/records/*.jsonl
+smalltools/records/*.json
+smalltools/daemon/run/
+data/qmt_bridge/*.key
+data/qmt_bridge/*.flag
+data/qmt_bridge/*.pklcache
+data/qmt_bridge/*.probe_archive
+data/qmt_bridge/*.simtest_*
+data/qmt_bridge/*.strategy_selftest
+
+data/em_perf_*.json
+data/em_perf_hist.json
+data/factor_snap.jsonl
+data/inst_raw.json.gz
+data/backtest/accuracy/partial_*.jsonl
+# 2026-12-13：个股资金流当日缓存（stock_fundflow.py 运行产物，可重算）
+data/_stock_fflow_*.json
+# 2026-12-13：康波模块的原始抓取缓存（世界银行年度序列，可重抓；结论见 macro_kondratieff.json）
+data/macro_kondratieff_src.json

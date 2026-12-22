@@ -2,7 +2,7 @@
 
 > **工程位置：`e:/Android/alpha-quant-trading-system/AutoQuant/`（独立 git 仓库，主仓库 .gitignore 排除）**
 > 语言：Python + PyQt5 + matplotlib；APK 对应 Kotlin（`app/`）。
-> 双端总览拓扑：见 `docs/architecture/dual-end-overview.md`（mermaid）。
+> 双端总览拓扑：见 `docs/architecture/双端总览.md`（mermaid）。
 > 接任务先看本文件定位入口，再进入具体模块——不要每次重新遍历整个工程。
 
 ---
@@ -24,7 +24,7 @@ GUI (gui/app.py MainWindow，右侧 11 页签 QTabWidget)
    ├── 📈 回测结果 / 📋 策略列表
    ├── 💬 消息消费 MsgConsumerTab   （APK📡远程发消息 → AI 回复回传 APK）
    ├── 💼 持仓评估
-   ├── 🧲 ETF低位 EtfTab            （读 smalltools data/_etf_live_picks.json + 一键重扫）
+   ├── 🧲 ETF低位 EtfTab            （读 smalltools data/picks/etf_live_picks.json + 一键重扫）
    ├── 🔥 板块热度 MarketHotTab     （东财板块实时榜+成分龙头，双击开本地K线，2026-09）
    ├── 📊 股票 StockTab             （K线趋势扫描+形态检测 / 龙头自选，双击开 KlineDialog）
    ├── 🎯 选股建仓                  （多周期选股 → 整手订单 → ⏰选股推送守护）
@@ -116,7 +116,7 @@ JSON 区块：`sell_rules`（四周期×状态）、`rank_factors`、`select_par
 
 ```
 smalltools/_etf_buy.py v0.3（2015→今 13 只宽基/行业 ETF 全历史拟合）
-   └── python _etf_buy.py --live ──> smalltools/data/_etf_live_picks.json
+   └── python _etf_buy.py --live ──> smalltools/data/picks/etf_live_picks.json
          ├── exe gui/etf_tab.py 直读 + 一键后台重扫
          ├── exe data_service.py GET /etf_live（提供 APK）
          └── APK 工作台 EtfDipFragment（PC 桥 /etf_live，失败显示本地缓存）
@@ -133,7 +133,7 @@ smalltools/_etf_buy.py v0.3（2015→今 13 只宽基/行业 ETF 全历史拟合
   每个子 Agent 独立上下文执行（可调 agent_tools 工具），最后由父级汇总 conclusion。
 - **内置子 Agent 池**：板块/选股/持仓/复盘/新闻…（文本中带 `<agent_role>` 时按角色注入工具子集）。
 - **接线**：`gui/agent_tab.py`（勾选「🤖 多Agent」模式）与 `gui/app.py` ChatWidget（消息前缀 `多Agent:`）均调用。
-- 对齐 CodeBuddy 范式（父规划 + 子 Agent 委派 + 汇总）；详见 `docs/ai-multi-agent-chat-architecture.md`。
+- 对齐 CodeBuddy 范式（父规划 + 子 Agent 委派 + 汇总）；详见 `docs/多智能体对话架构.md`。
 
 ---
 

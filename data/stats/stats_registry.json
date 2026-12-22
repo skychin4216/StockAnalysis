@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "generated": "2026-10-15",
+    "author": "StockAnalysis Agent",
+    "description": "StockAnalysis 历史统计/回测硬结论固化（供脚本与 Agent 引用）。每个条目含 numbers + source。完整推导见 docs/ 下对应手册，本表只收可量化、可复用的结论。",
+    "categories": [
+      "regime_holiday（大盘环境/节日/背离/变盘/选股闸门）",
+      "macro_war_oil_gold_rate（战争/油价/黄金/美元/加息）",
+      "national_team_etf（国家队宽基ETF救市）",
+      "t_range_system（做T次日范围/台账）",
+      "mainforce_control（控盘/主力画像/DUMP回测）",
+      "selection_backtest（选股回测/共识/超短隔离）",
+      "theme_score（题材打分 agent-as-scorer）",
+      "phase_fund_lock（战役相位/基金锁仓死扛）",
+      "dividend（分红填权贴权）"
+    ]
+  },
+  "stats": {
+    "regime_holiday": [
+      {"key": "divergence_top", "conclusion": "顶背离后不据此减仓——动量延续，反涨概率高", "numbers": "期望 0.40→0.27（变盘就砍是错的）", "source": "docs/大盘环境与节日统计手册.md"},
+      {"key": "divergence_bottom", "conclusion": "底背离无超额，不据此抄底", "numbers": "无显著超额收益", "source": "docs/大盘环境与节日统计手册.md"},
+      {"key": "changelong_cut", "conclusion": "变盘信号出现就砍仓是错的", "numbers": "期望 0.40→0.27", "source": "docs/大盘环境与节日统计手册.md"},
+      {"key": "spring_festival", "conclusion": "春节持股过节占优", "numbers": "节后5日 +1.77%，胜率 74%", "source": "docs/大盘环境与节日统计手册.md"},
+      {"key": "national_day", "conclusion": "国庆后持股占优", "numbers": "节后5日 +1.14%，胜率 78%", "source": "docs/大盘环境与节日统计手册.md"},
+      {"key": "oil_to_usd", "conclusion": "油价与美元弱负相关，不能据油价交易美元", "numbers": "月度 r=-0.36, n=248, 同号率仅40%", "source": "docs/战争油价黄金美元加息统计.md"},
+      {"key": "gold_drivers", "conclusion": "金价由美元指数与实际利率驱动，做黄金盯二者", "numbers": "美元 r=-0.23, 10Y实际利率 r=-0.24", "source": "docs/战争油价黄金美元加息统计.md"},
+      {"key": "index_coverage", "conclusion": "A股指数历史口径差异大，回测需注意样本期", "numbers": "上证/创业板全历史(2008+)，科创50自2019，沪深300仅 data/index_market.json(~1.7年,近2025事件)", "source": "docs/大盘环境与节日统计手册.md"},
+      {"key": "geopolitical_shock", "conclusion": "地缘冲突对A股是风险偏好脉冲非趋势驱动", "numbers": "俄乌(2022-02-24)/加息(2022-23)仅沪+创业板+科创50样本；美伊(2025-06-13)四指数齐", "source": "docs/大盘环境与节日统计手册.md"}
+    ],
+    "macro_war_oil_gold_rate": [
+      {"key": "oil_cpi_chain", "conclusion": "油→CPI 成立，但油→金、加息→金 链不成立（市场提前反应）", "numbers": "油→CPI变化 +0.38", "source": "docs/战争油价黄金美元加息统计.md"},
+      {"key": "fed_hike_first_week", "conclusion": "美联储首加息后首周勿恐慌", "numbers": "首周 ±1%", "source": "docs/战争油价黄金美元加息统计.md"},
+      {"key": "fed_hike_valuation_kill", "conclusion": "首加息后 T+10~60 杀估值期，对 PE>50/亏损持仓推提示", "numbers": "T+10~60 杀估值", "source": "docs/战争油价黄金美元加息统计.md / memory 15267683"},
+      {"key": "fed_hike_recovery", "conclusion": "加息后修复节奏：沪约5周~2.4年，创业板最长2.3年；C3对标C2（沪强成长弱）", "numbers": "沪5周~2.4年；创业板最长2.3年", "source": "docs/战争油价黄金美元加息统计.md"},
+      {"key": "xinghua_st", "conclusion": "兴化股份已变 ST兴化（PE-10 亏损），属案例提醒", "numbers": "PE -10", "source": "memory 15267683"}
+    ],
+    "national_team_etf": {
+      "summary": "宽基ETF份额(申赎)是跟踪国家队(汇金)进出的直接计量；kline_store 仅有上证/创业板/科创50全历史可作价格代理。",
+      "backtest_source": "data/stats/national_team_bt.json",
+      "method": "8 次历史救市日 → 上证前向 5/10/20/60/120 交易日收益 + 120日内峰值",
+      "episodes_avg_上证": {"d5_pct": 5.88, "d10_pct": 5.78, "d20_pct": 4.79, "d60_pct": 4.46, "d120_pct": 5.78, "peak_avg_pct": 14.66},
+      "lessons": [
+        "国家队买入≠立即反转：2015-07-06 证金入市后 d20 -4%、d60 -19%（越买越跌，杠杆出清未完）",
+        "政策拐点+买入才引爆：2024-09-24 政策组合拳 d5 +21.9%、d120 +17.8%；2024-02-05 雪球敲入汇金扩容 d20 +13%、d60 +16%",
+        "慢牛式：2018-10-19 质押危机 d120 +27.9%（峰在120日，慢磨）",
+        "无效：2023 两次汇金增持（d120 -0.99%/-2.69%）——无增量政策配合则托盘失效",
+        "峰日分布极散：5日~120日不等，中位数约 50~77 日；不能假定'买完就涨'"
+      ],
+      "current_2026_10": {
+        "confirmed_buying": "日频份额 10/8→10/13 确认进场：588000 +12.2%、159915 +11.9%、510310 +6.8%、510300 +3.5%",
+        "price_action": "同期指数反向下跌：上证 -2.8%、创业板 -8.6%、科创50 -6.7% → 典型『边买边跌/托盘』",
+        "read": "形态更接近 2015-07（买入+仍在跌）而非 2024-02/09（政策拐点）。短期5-20日仍可能震荡/继续探底，需观察是否有政策配合才确认反转。",
+        "index_levels": {"上证_2026_10_15": 3707.48, "创业板_2026_10_15": 2783.17, "科创50_2026_10_15": 1359.52}
+      }
+    },
+    "t_range_system": [
+      {"key": "predict_range", "conclusion": "做T次日范围用近20日真实振幅中位数 + up_share=(high-open)/(high-low) 非对称分配，无未来函数", "numbers": "实测：晋控17.34~18.04 / 兖矿19.32~20.09 / 兴发27.56~28.27 / 海南橡胶6.31~6.75 / 隆平8.51~8.89（振幅均≥2.55%）", "source": "smalltools/_t_range.py / memory 17237255"},
+      {"key": "env_multi_factor", "conclusion": "predict_range 多因子环境偏移（2026-10-15并入，向后兼容默认0）", "numbers": "权重 market_bias0.6 > sentiment0.25 > capital_flow0.18 > macro_risk0.12；gap_open 今开缺口非对称修正", "source": "smalltools/_t_range.py"},
+      {"key": "tiers", "conclusion": "分档：低吸档落区间下半部、高抛档落上半部", "numbers": "修过两档都挤中位的bug", "source": "smalltools/_t_range.py"},
+      {"key": "cycle_stock_rule", "conclusion": "周期股铁律：买在PE高(利润低/亏损)、卖在PE低(利润爆表)", "numbers": "晋控/兖矿(煤炭)用户自买，靠做T摊成本", "source": "memory 17237255"},
+      {"key": "low_win_high_rr", "conclusion": "短线靠赔率+纪律不靠胜率", "numbers": "紧止损 sl=-3~5 把每笔期望 +0.72%→+3.3~3.6%（≈4.6倍）；超短回测仍负(候选池弱)", "source": "memory 97006359 / 56198155"}
+    ],
+    "mainforce_control": [
+      {"key": "control_label_timing", "conclusion": "控盘标签是时机/波动信号非方向信号", "numbers": "高控盘无超额(均5 0.46≈基线0.48)；游资最稳(六年均5全正)；机构票最弱(均60 1.75 vs基线5.54)；多主力博弈胜率最低43.6%", "source": "memory 64492609 / data/stats/control_backtest.json"},
+      {"key": "control_amplitude", "conclusion": "高控盘价值在振幅(做T)", "numbers": "低位振幅20 6.82%>基线4.33%；高控盘+低位+出货均60 -41.65=最危险格必回避", "source": "memory 64492609"},
+      {"key": "dump_backtest", "conclusion": "DUMP一律否决是错的", "numbers": "DUMP组 fwd5 +0.81%/跌49.4% 优于基线(+0.03%/52.3%)；低位缓跌放量(祖训11) fwd5 +1.08%；高位chg20>=20+放量滞涨 conf>=0.8 n=105 fwd5 -3.12%", "source": "memory 52280045 / data/stats/mf_dump_bt.json"},
+      {"key": "dump_apply", "conclusion": "APK MainForceScoreNode DELTA[DUMP] 由 -100 改为 -8，仅高位放量滞涨硬剔除", "numbers": "HARD_DUMP_CHG20=20/HARD_DUMP_CONF=0.8", "source": "memory 52280045"}
+    ],
+    "selection_backtest": [
+      {"key": "bt2020", "conclusion": "2020起全覆盖walk-forward回测（81月样本）", "numbers": "长线det 91笔72.5%/+6.41%/盈亏比3.73；中线22笔77.3%/+3.46%/2.25；短线75笔34.7%/+1.55%/2.93；超短12笔25.0%/-1.34%/1.08", "source": "memory 56198155 / data/_bt2020.log"},
+      {"key": "sl_profile", "conclusion": "已精选池(中长线)应松止损；近随机池(超短/短线)才紧止损", "numbers": "中线最优sl=-12(+5.95%)；长线sl=-12(+11.22%)；超短sl=-3~5", "source": "memory 97006359"},
+      {"key": "consensus", "conclusion": "技术信号共识(交集)不提升精度、严格档会空池", "numbers": "union(任一)胜38%/+0.63%/盈亏比1.24 > ∩≥2 33.6%/+0.42%/1.10；∩≥3/≥4 空池", "source": "memory 63409212"},
+      {"key": "d5_isolation", "conclusion": "D5硬否决在丢好票，改软模式(veto=false)只加分", "numbers": "被硬否决FAIL子集 fwd胜率(47-48%) > 通过PASS(45-47%)", "source": "memory 67688404"},
+      {"key": "ultra_short_removed", "conclusion": "超短线(ultra_short)周期已于 2026-10-13 彻底删除；消费端对不在PERIODS的周期过滤跳过", "numbers": "PERIODS 不含 '超短'/'抄底'", "source": "memory 72744764"}
+    ],
+    "theme_score": [
+      {"key": "agent_scorer", "conclusion": "agent-as-scorer 定性打分有方向性增益", "numbers": "LLM版高分桶前向+9.99% vs 低分-0.88%(spread+10.86%)；启发式版-6%", "source": "memory 43457786 / 14088829"},
+      {"key": "theme_weights", "conclusion": "题材维度权重", "numbers": "卖水人0.30/隐形冠军0.25/产能壁垒0.15/业绩兑现0.15/控盘时机0.15", "source": "memory 14088829"},
+      {"key": "theme_cycle_gate", "conclusion": "题材生命周期(LLM叙事阶段) + 高潮硬闸补纯价格闸抓不到的题材顶", "numbers": "权重 theme_cycle.10", "source": "memory 32753777"}
+    ],
+    "phase_fund_lock": [
+      {"key": "phase_forward", "conclusion": "全样本前向收益（307652窗口/708票，均60日前向）", "numbers": "游资试盘11.54%>基金锁仓9.50%>洗盘7.63%>套牢6.21%>震荡4.09%>主升3.80%>拉升2.81%", "source": "memory 13835642 / smalltools/_phase_trace.py"},
+      {"key": "phase_insight", "conclusion": "早期相位(试盘/锁仓/洗盘)介入做T优于乱动；主升/拉升反而最弱=突破确认即高潮追高亏", "numbers": "单窗口真出货vs震仓不可靠(出货相位仍+12%)", "source": "memory 13835642"},
+      {"key": "fund_lock_vs_dead", "conclusion": "基金被套死扛vs锁仓的真正分水岭=被套后有无新资金放量承接", "numbers": "放量上涨(ushare>0.55)=+42.9%/胜73%最强；缩量反弹(ushare<0.45)=+24.2%；沉寂=+1.28%/胜43.7%最弱", "source": "memory 13835642"}
+    ],
+    "dividend": [
+      {"key": "dividend_fill_ex", "conclusion": "分红填权/贴权统计（完整推导见文档）", "numbers": "详见 docs/分红填权贴权统计.md", "source": "docs/分红填权贴权统计.md"}
+    ]
+  }
+}

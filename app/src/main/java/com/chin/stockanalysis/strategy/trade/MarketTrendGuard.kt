@@ -6,6 +6,9 @@ import android.util.Log
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 
+/** 行情四阶段（驱动主力成本算法动态切换：上升/震荡/下跌/暴跌） */
+enum class MarketRegime { UPTREND, OSCILLATION, DOWNTREND, CRASH }
+
 /**
  * ## 大盘转弱离场保护（Market Trend Guard）
  *
@@ -38,15 +41,17 @@ object MarketTrendGuard {
     private const val KEY_LAST_DATE = "risk_off_last_date_"
     private const val KEY_STREAK = "risk_off_streak_"
 
-    /** 上证指数（沪深主板默认） */
+    /** 上证指数（沪市主板默认） */
     const val INDEX_SH = "sh000001"
+    /** 深证成指（深市主板/中小板） */
+    const val INDEX_SZ = "sz399001"
     /** 科创50 指数（科创板） */
     const val INDEX_STAR = "sh000688"
     /** 创业板指（创业板） */
     const val INDEX_GEM = "sz399006"
 
-    /** 覆盖三类指数，供批量扫描 */
-    val ALL_INDICES = listOf(INDEX_SH, INDEX_STAR, INDEX_GEM)
+    /** 覆盖四类核心指数，供批量扫描与合成大盘态 */
+    val ALL_INDICES = listOf(INDEX_SH, INDEX_SZ, INDEX_STAR, INDEX_GEM)
 
     /** 单个大跌日阈值（%） */
     private const val BIG_DOWN_DAY_PCT = 2.0
@@ -88,14 +93,39 @@ object MarketTrendGuard {
         return when {
             c.startsWith("sh688") -> INDEX_STAR       // 科创板
             c.startsWith("sz300") || c.startsWith("sz301") -> INDEX_GEM  // 创业板
-            else -> INDEX_SH                          // 沪深主板/其他
+            c.startsWith("sz") -> INDEX_SZ            // 深市主板/中小板 → 深证成指
+            else -> INDEX_SH                          // 沪市主板/其他 → 上证指数
         }
     }
 
     fun indexName(indexCode: String): String = when (indexCode) {
+        INDEX_SZ -> "深证成指"
         INDEX_STAR -> "科创50"
         INDEX_GEM -> "创业板指"
         else -> "上证指数"
+    }
+
+    /**
+     * 行情四阶段判定（2026-10-24）：上升/震荡/下跌/暴跌。
+     * 供 CostMetrics.dynamicMainCost 动态切换主力成本算法。
+     */
+    fun regimeOf(snaps: List<DailySnapshotEntity>): MarketRegime {
+        if (snaps.size < 20) return MarketRegime.OSCILLATION
+        val closes = snaps.map { it.close }
+        val last = closes.last()
+        val ma5 = closes.takeLast(5).average()
+        val ma10 = closes.takeLast(10).average()
+        val ma20 = closes.takeLast(20).average()
+        val todayChg = snaps.last().changePct
+        val near5 = closes.takeLast(5)
+        val drop5 = if (near5.size >= 2) (last - near5.first()) / near5.first() * 100 else 0.0
+        // 暴跌：单日暴力下杀 或 近5日累计深跌（一波拉升后的急杀）
+        if (todayChg <= -CRASH_DAY_PCT || drop5 <= -CONSEC_DROP_SUM_PCT * 2) return MarketRegime.CRASH
+        // 下跌：均线空头排列且现价低于 MA20
+        if (last < ma5 && ma5 < ma10 && ma10 < ma20) return MarketRegime.DOWNTREND
+        // 上升：均线多头排列且现价高于 MA20
+        if (last > ma5 && ma5 > ma10 && ma10 > ma20) return MarketRegime.UPTREND
+        return MarketRegime.OSCILLATION
     }
 
     // ═══════════════════════════════════════════════════

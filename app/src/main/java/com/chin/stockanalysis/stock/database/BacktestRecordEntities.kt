@@ -10,7 +10,7 @@ import androidx.room.PrimaryKey
  *
  * - backtest_meta：按周期记录「最后已回溯的信号日」，实现增量回溯；也存拟合参数矩阵 JSON。
  * - backtest_selected_stock：每次回溯选中的股票记录。
- *   中/长线长期保留；超短/短线只保留最近 30 天（由引擎定期清理）。
+ *   中/长线长期保留；短线只保留最近 30 天（由引擎定期清理）。
  */
 @Entity(tableName = "backtest_meta")
 data class BacktestMetaEntity(

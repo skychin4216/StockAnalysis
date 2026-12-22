@@ -5,7 +5,7 @@ import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
 /**
  * ## 打底仓条件分析工具
  *
- * 总纲：长线看势，中线看价，短线看量，超短看情绪
+ * 总纲：长线看势，中线看价，短线看量，看情绪
  * 逃顶要快，抄底要慢
  *
  * 抄底 / 打底仓两条件：

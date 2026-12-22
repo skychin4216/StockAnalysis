@@ -51,10 +51,10 @@ cd <repo root>
 python smalltools/cloud_download.py --max 5 --secret-id "<tencent.secretId>" --secret-key "<tencent.secretKey>"
 
 # 2) 查看数据包表结构与字段（snake_case）
-python -c "import json,os; d=json.load(open(os.path.join('smalltools','_records','cloud','phone_YYYYMMDD_HHMMSS','data.json'),encoding='utf-8')); [print(k, len(v)) for k,v in d.items()]"
+python -c "import json,os; d=json.load(open(os.path.join('smalltools','records','cloud','phone_YYYYMMDD_HHMMSS','data.json'),encoding='utf-8')); [print(k, len(v)) for k,v in d.items()]"
 ```
 
-> `cloud_download.py` 下载到 `smalltools/_records/cloud/<phone_xxx>/`，支持 `--max/--date` 过滤。
+> `cloud_download.py` 下载到 `smalltools/records/cloud/<phone_xxx>/`，支持 `--max/--date` 过滤。
 
 ## 已知注意点（避免踩坑）
 

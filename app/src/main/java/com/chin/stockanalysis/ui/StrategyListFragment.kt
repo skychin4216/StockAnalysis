@@ -58,8 +58,10 @@ class StrategyListFragment : Fragment() {
     private var browsingDate: LocalDate = TradingDayPickerView.recentTradingDay()
     private var isBrowsing = false
 
-    // 分组折叠状态：key = "platform"（平台策略，默认展开）或 HoldingPeriod.name（周期，默认折叠）
+    // 分组折叠状态：key = "platform"（平台策略）或 HoldingPeriod.name（周期）；默认全部折叠
     private val collapsedKeys = mutableSetOf<String>().apply {
+        // 2026-11-26：平台策略已拆成 platform_wbo/fund/t_trade/phase_long/dividend/other
+        addAll(com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.PLATFORM_GROUPS.map { "platform_${it.first}" })
         addAll(HoldingPeriod.values().map { it.name })
     }
     // 平台策略执行进度/结果弹窗
@@ -92,7 +94,96 @@ class StrategyListFragment : Fragment() {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F5F6FA"))
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         }
-        initEngine(); buildUI(); return layout
+        initEngine(); buildUI()
+        // 2026-11-08：策略库升级为「策略 + 经验笔记」两个页签（笔记从「统计」页搬过来，见 StrategyFragment Tab2）
+        return wrapWithNotesTabs(layout)
+    }
+
+    /**
+     * 在外面套一层 TabLayout：0 = 策略（原策略库全部内容），1 = 经验笔记（EtfNotesPanel）。
+     * 直接返回外层 root，`layout` 本身不改动，避免动到 buildUI 里那一大堆既有控件。
+     */
+    private fun wrapWithNotesTabs(strategyRoot: View): View {
+        val ctx = requireContext()
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F5F6FA"))
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        }
+        // 2026-11-08（用户需求）：**不再用 Material TabLayout**（高度 48dp，两个页签占掉一大条）。
+        // 2026-11-08 二次（用户需求「略/经验笔记字体太小」）：改成与工作台顶部一级导航
+        // （选股 / 持仓 / 回测 …）**完全同规格**——高度 dp(32)、等分屏宽(weight=1)、textSize=10f、
+        // 选中实心主题色 + 白字加粗，未选中浅灰底 + 灰字；不再插 "|" 分隔符（等分后无需）。
+        val tabRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+        }
+        val labels = listOf("策略", "回测", "经验笔记")
+        val tabViews = labels.map { label ->
+            TextView(ctx).apply {
+                text = label
+                textSize = 10f
+                gravity = Gravity.CENTER
+                isClickable = true
+            }
+        }
+        tabViews.forEach { tv ->
+            tabRow.addView(tv, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                leftMargin = dp(1); rightMargin = dp(1)
+            })
+        }
+        root.addView(tabRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+        val frame = FrameLayout(ctx)
+        frame.addView(strategyRoot, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val notes = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            visibility = View.GONE
+            addView(com.chin.stockanalysis.strategy.trade.ui.EtfNotesPanel.buildNotesPage(this@StrategyListFragment))
+        }
+        frame.addView(notes, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        // 2026-12-18：回测（StrategyImportFragment backtestOnly，原工作台隐藏入口）并入策略库
+        val backtestPage = FrameLayout(ctx).apply {
+            id = View.generateViewId()
+            visibility = View.GONE
+        }
+        frame.addView(backtestPage, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root.addView(frame, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+
+        fun select(i: Int) {
+            tabViews.forEachIndexed { idx, tv ->
+                val on = idx == i
+                // 与一级导航圆钮同款实心块：选中 = #E65100 底 + 白字加粗；未选中 = 浅灰底 + 灰字
+                tv.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = dp(7).toFloat()
+                    setColor(Color.parseColor(if (on) "#E65100" else "#F1F3F5"))
+                }
+                tv.setTextColor(if (on) Color.WHITE else Color.parseColor("#607D8B"))
+                tv.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+            }
+            val showBacktest = i == 1
+            val showNotes = i == 2
+            strategyRoot.visibility = if (i == 0) View.VISIBLE else View.GONE
+            notes.visibility = if (showNotes) View.VISIBLE else View.GONE
+            backtestPage.visibility = if (showBacktest) View.VISIBLE else View.GONE
+            if (showBacktest && childFragmentManager.findFragmentById(backtestPage.id) == null) {
+                val frag = StrategyImportFragment().apply {
+                    arguments = Bundle().apply { putBoolean("backtestOnly", true) }
+                }
+                childFragmentManager.beginTransaction()
+                    .add(backtestPage.id, frag, "strategy_backtest")
+                    .commitAllowingStateLoss()
+            }
+        }
+        tabViews.forEachIndexed { i, tv -> tv.setOnClickListener { select(i) } }
+        select(0)
+        return root
     }
 
     private fun initEngine() {
@@ -114,7 +205,7 @@ class StrategyListFragment : Fragment() {
         }
         preloadSectorLabelMap()
         // 2026-09-16 修复：冷启动直接进「策略」Tab 时 UseCaseLoader 未初始化 →
-        // 平台策略分组（含豆包完整闭环 complete_closed_loop）整组不显示。
+        // 平台策略分组整组不显示。
         // 此前依赖工作台/AI 对话等入口先跑 init，直接进本页就"策略消失"。
         // initLoader 内含 NodeRegistry.init（读 assets XML），放 IO 协程完成后刷新列表。
         lifecycleScope.launch(Dispatchers.IO) {
@@ -187,10 +278,11 @@ class StrategyListFragment : Fragment() {
         resetBtn = Button(requireContext()).apply { text = "重置"; textSize = 11f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#EF6C00")); setPadding(dp(4),dp(0),dp(4),dp(0)); setMinWidth(0); setMinimumWidth(0); visibility = View.GONE; layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(20)).apply { marginStart = 2 }; setOnClickListener { resetToRecent() } }; hotSectorRow.addView(resetBtn)
         // 主板开关
         val mainBoardSwitch = Switch(requireContext()).apply {
-            text = "主板"; textSize = 10f; isChecked = true; setPadding(dp(2),0,0,0); setMinWidth(0); setMinimumWidth(0)
+            text = "主板"; textSize = 10f; setPadding(dp(2),0,0,0); setMinWidth(0); setMinimumWidth(0)
             setTextColor(Color.parseColor("#999999")); layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(20)).apply { marginStart = 2 }
             tag = "mainBoardSwitch"
         }; hotSectorRow.addView(mainBoardSwitch)
+        com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.bindMainBoardSwitch(mainBoardSwitch)
         header.addView(hotSectorRow)
         layout.addView(header)
 
@@ -256,7 +348,7 @@ class StrategyListFragment : Fragment() {
     private fun resetToRecent() { browsingDate = TradingDayPickerView.recentTradingDay(); isBrowsing = false; datePicker.selectedDate = browsingDate; refreshDateUI() }
     private fun refreshDateUI() { resetBtn.visibility = if (isBrowsing) View.VISIBLE else View.GONE }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
-    private fun isMainBoard(code: String): Boolean = !(code.startsWith("sz300") || code.startsWith("sz301") || code.startsWith("sh688") || code.startsWith("bj"))
+    private fun isMainBoard(code: String): Boolean = com.chin.stockanalysis.util.BoardUtils.isMainBoard(code)
     private val sectorLabelCache = object : LinkedHashMap<String, String>(200, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 200
     }
@@ -395,6 +487,7 @@ class StrategyListFragment : Fragment() {
 
     private fun runSelectedStrategies() {
         val eng = engine ?: return
+        runThreePeriodsAndEtf()   // 选股刷新：自动补跑 短/中/长 三周期 + ETF 选股
         val nowMs = System.currentTimeMillis()
         val selectedDate = browsingDate.toString(); val sectorLabel = currentHotSectors.take(3).joinToString("\u3001").ifEmpty { "全市场" }
         val withinCacheWindow = (nowMs - lastExecTimeMs) < 600_000L
@@ -422,6 +515,30 @@ class StrategyListFragment : Fragment() {
                 }
                 doExecute(eng, db, snapshots, selectedDate, sectorLabel)
             } catch (e: Exception) { withContext(Dispatchers.Main) { scanBtn.isEnabled = true; scanBtn.text = "执行策略"; progressBar.visibility = View.GONE; statusTv.text = "  执行失败: ${e.message}" } }
+        }
+    }
+
+    /** 选股刷新（执行策略）除跑已选策略外，自动补跑 短/中/长 三周期 + ETF 选股（三周期+ETF 共用流水线）。 */
+    private fun runThreePeriodsAndEtf() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val ctx = requireContext()
+                com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.initLoader(ctx)
+                val ids = listOf("short_term_period", "mid_term_period", "long_term_period", "etf_dip")
+                for (id in ids) {
+                    withContext(Dispatchers.Main) { statusTv.text = "  补充跑 $id ..." }
+                    com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution.runAndSummarize(ctx, id) { _, _ -> }
+                }
+                withContext(Dispatchers.Main) { statusTv.text = "  三周期+ETF 选股已触发，开始一键建仓..." }
+                // 顺带触发一键建仓（公共研判 + 三周期并行 seed，候选落 AI 精选）
+                val build = com.chin.stockanalysis.agent.chat.QuickBuildExpertRunner.run(ctx, emptyList(), emptyList()) { _ -> }
+                withContext(Dispatchers.Main) {
+                    statusTv.text = if (build.ok) "  选股+一键建仓完成（${build.periods.sumOf { it.orders.size }} 单已入 AI 精选）"
+                    else "  选股完成，一键建仓失败: ${build.message.take(40)}"
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { statusTv.text = "  三周期+ETF 触发失败: ${e.message}" }
+            }
         }
     }
 
@@ -457,7 +574,7 @@ class StrategyListFragment : Fragment() {
         // 合并股票池：热门 + 用户关注 + 回弹
         val allSectorCodes = sectorStockCodes + userFocusCodes + bounceCodes
 
-        val onlyMainBoard = (view?.findViewWithTag<Switch>("mainBoardSwitch")?.isChecked == true)
+        val onlyMainBoard = com.chin.stockanalysis.strategy.trade.QuantWorkbenchState.mainBoardOnly
         val feed = com.chin.stockanalysis.strategy.data.StrategyDataFeed(requireContext())
         val allStocks = feed.convertSnapshots(effectiveSnapshots, com.chin.stockanalysis.strategy.data.StrategyDataFeed.DataFeedConfig(onlyMainBoard = onlyMainBoard))
         val stockList = if (allSectorCodes.isEmpty()) allStocks else allStocks.filter { it.code in allSectorCodes }
@@ -601,16 +718,20 @@ class StrategyListFragment : Fragment() {
 
     private fun refreshList() {
         engine?.let { eng ->
-            // 分组：平台策略（默认展开）+ 超短/短/中/长（默认折叠）
+            // 分组：平台策略（默认展开）+ 短/中/长（默认折叠）
             val items = mutableListOf<SectionItem>()
+            // 2026-11-26 用户要求：平台策略按用途分类（基金/做T/长线/高息分开）
             val platformCases = UseCaseExecution.listPlatformUseCases()
-            if (platformCases.isNotEmpty()) {
-                items.add(SectionItem(
-                    key = "platform",
-                    title = "🛡 平台策略",
-                    isPlatform = true,
-                    useCases = platformCases
-                ))
+            UseCaseExecution.PLATFORM_GROUPS.forEach { (key, title) ->
+                val group = platformCases.filter { UseCaseExecution.platformGroupOf(it.id) == key }
+                if (group.isNotEmpty()) {
+                    items.add(SectionItem(
+                        key = "platform_$key",
+                        title = title,
+                        isPlatform = true,
+                        useCases = group
+                    ))
+                }
             }
             HoldingPeriod.values().forEach { period ->
                 val list = eng.getStrategiesByPeriod(period)
@@ -698,7 +819,7 @@ class StrategyListFragment : Fragment() {
         }
     }
 
-    /** 一个分组：平台策略 或 超短/短/中/长 周期分组 */
+    /** 一个分组：平台策略 或 短/中/长 周期分组 */
     private data class SectionItem(
         val key: String,               // "platform" 或 period.name（折叠状态标识）
         val title: String,             // 分组标题
@@ -708,9 +829,9 @@ class StrategyListFragment : Fragment() {
     )
 
     /**
-     * 策略列表适配器：平台策略（默认展开）+ 超短/短/中/长（默认折叠）。
+     * 策略列表适配器：平台策略（默认展开）+ 短/中/长（默认折叠）。
      * 沙盒只读模式：保留点击策略执行与启用开关（参与执行过滤），不提供任何买入按钮。
-     * 周期分组标题使用文字标签（超短线 / 短线 / 中线 / 长线）；平台策略卡片提供「运行此方案」按钮。
+     * 周期分组标题使用文字标签（短线 / 短线 / 中线 / 长线）；平台策略卡片提供「运行此方案」按钮。
      */
     private inner class GroupedStrategyAdapter(
         private val items: List<SectionItem>,
@@ -777,7 +898,7 @@ class StrategyListFragment : Fragment() {
         }
 
         private fun makePlatformCard(ctx: android.content.Context, info: UseCaseLoader.UseCaseInfo): LinearLayout {
-            val highlight = info.id == "complete_closed_loop"
+            val highlight = info.id == "wbo_short"
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(if (highlight) Color.parseColor("#FFF8E1") else Color.parseColor("#F8F9FC"))
@@ -788,7 +909,7 @@ class StrategyListFragment : Fragment() {
                 }
             }
             card.addView(TextView(ctx).apply {
-                text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (highlight) "（豆包体系）" else "")
+                text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (info.category.isNotBlank()) "  〔" + info.category + "〕" else "")
                 textSize = 15f; setTextColor(Color.parseColor("#222222")); setTypeface(null, Typeface.BOLD)
             })
             card.addView(TextView(ctx).apply {
@@ -924,7 +1045,7 @@ class StrategyListFragment : Fragment() {
 
         inner class SectionVH(val section: LinearLayout) : RecyclerView.ViewHolder(section)
     }
-    private fun openResultDialog(result: ScreeningResult) { StrategyResultDialogFragment().apply { this.result = result; onAskQuestion = { q -> val ctx = buildString { appendLine("基于以下策略扫描结果，请回答用户问题："); appendLine("策略: ${result.strategyName} | 扫描: ${result.totalScanned}只 | 命中: ${result.hitCount}只"); for ((i, s) in result.signals.take(10).withIndex()) appendLine("| ${i + 1} | ${s.stockName} | ${s.stockCode.takeLast(6)} | ${s.signalStrength}% | ${"%.2f".format(s.currentPrice)} | ${"%.2f".format(s.changePercent)}% |"); appendLine(); appendLine("用户问题: $q") }; if (activity is MainActivity) (activity as MainActivity).switchToChatAndSend(ctx) else Toast.makeText(requireContext(), "提问已记录: $q", Toast.LENGTH_SHORT).show() } }.show(parentFragmentManager, "result") }
+    private fun openResultDialog(result: ScreeningResult) { StrategyResultDialogFragment().apply { this.result = result; onAskQuestion = { q -> val ctx = buildString { appendLine("基于以下策略扫描结果，请回答用户问题："); appendLine("策略: ${result.strategyName} | 扫描: ${result.totalScanned}只 | 命中: ${result.hitCount}只"); for ((i, s) in result.signals.take(10).withIndex()) appendLine("| ${i + 1} | ${s.stockName} | ${s.stockCode.takeLast(6)} | ${s.signalStrength}% | ${"%.2f".format(s.currentPrice)} | ${"%.2f".format(s.changePercent)}% |"); appendLine(); appendLine("用户问题: $q") }; (activity as? androidx.fragment.app.FragmentActivity)?.let { com.chin.stockanalysis.ui.AiChatLauncher.open(it, ctx) } ?: Toast.makeText(requireContext(), "提问已记录: $q", Toast.LENGTH_SHORT).show() } }.show(parentFragmentManager, "result") }
     private fun showAddDialog() { val name = EditText(requireContext()).apply { hint = "策略名称"; setSingleLine() }; val desc = EditText(requireContext()).apply { hint = "策略描述"; setSingleLine() }; AlertDialog.Builder(requireContext()).setTitle("添加自定义策略").setView(LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 16, 32, 8); addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 12 }); addView(desc, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }).setPositiveButton("创建") { _, _ -> val n = name.text.toString().trim(); if (n.isNotBlank()) { val id = "custom_${System.currentTimeMillis()}"; engine?.registerStrategy(object : Strategy { override val id = id; override var name = n; override var description = desc.text.toString().trim().ifEmpty { "自定义策略" }; override val category = StrategyCategory.CUSTOM; override val config = StrategyConfig.fullMarket(20); override var weightFactors = listOf(WeightFactor("default", "综合评分", 100, "默认权重")); override val source = StrategySource.USER_CUSTOM; override suspend fun screen() = Result.success(ScreeningResult(strategyId = id, strategyName = n, category = StrategyCategory.CUSTOM, signals = emptyList(), totalScanned = 0, scanTimeMs = 0)); override suspend fun isAvailable() = false }); refreshList(); strategyCount = engine?.getStrategies()?.size ?: strategyCount } }.setNegativeButton("取消", null).show() }
     /** 导出策略报告 */
     private fun exportStrategyReport() {

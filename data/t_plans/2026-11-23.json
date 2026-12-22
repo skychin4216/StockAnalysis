@@ -1,0 +1,329 @@
+{
+  "date": "2026-11-23",
+  "plans": {
+    "sz159928": {
+      "base": 0.704,
+      "pred_low": 0.698,
+      "pred_high": 0.71,
+      "amp_pct": 1.7,
+      "up_share": 0.537,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.11,
+        "a20": 1.71,
+        "zone": "高位",
+        "pos60": -1.1,
+        "t_ok": false,
+        "note": "高位+极静：无人问津易阴跌（60日 -5.14%%），做T空间也不足"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-20",
+      "buy_tiers": [
+        0.7,
+        0.701,
+        0.702
+      ],
+      "sell_tiers": [
+        0.706,
+        0.707,
+        0.708
+      ],
+      "code": "sz159928",
+      "name": "",
+      "created_at": "2026-11-23 15:20:03",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "接近 60 日高位"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 接近 60 日高位",
+        "label": "中线",
+        "mkt5": -1.77,
+        "weak_mkt": true,
+        "price": 0.704,
+        "slope_stage": "上涨加速",
+        "slope": 1.733,
+        "slope_prev": 1.256,
+        "vol_ratio": 0.89,
+        "idx_code": "sh000001",
+        "idx_name": "上证",
+        "idx_label": "中线",
+        "trend": "上升",
+        "ma5": 0.708,
+        "ma10": 0.7021999999999999,
+        "ma20": 0.6928,
+        "ma60": 0.67215,
+        "ma20_slope": 1.7327459618208474,
+        "chg5": 0.2849002849002913,
+        "chg20": 6.184012066364986,
+        "pos60": 0.908,
+        "from_high": -0.8450704225352101
+      },
+      "algo": {
+        "algo": "INTRA_T",
+        "algo_cn": "只做日内T（底仓不动，高抛低吸）",
+        "keep_pct": 0.7,
+        "cap_pct": 0.016,
+        "add_plan": "不加仓（指数未强势，只做日内T）",
+        "line": "🧭 算法：只做日内T（底仓不动，高抛低吸） ｜留7成｜不加仓（指数未强势，只做日内T） ← 上涨加速但上证指数仅中线：持有+高抛低吸",
+        "stage": "上涨加速",
+        "idx_name": "上证",
+        "idx_label": "中线"
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh510500": {
+      "base": 6.053,
+      "pred_low": 5.977,
+      "pred_high": 6.125,
+      "amp_pct": 2.44,
+      "up_share": 0.487,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.07,
+        "a20": 2.45,
+        "zone": "低位",
+        "pos60": -24.4,
+        "t_ok": false,
+        "note": "振幅 A20=2.45% < 2.5%：空间不足，不建议做T"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-20",
+      "buy_tiers": [
+        5.995,
+        6.014,
+        6.033
+      ],
+      "sell_tiers": [
+        6.069,
+        6.088,
+        6.107
+      ],
+      "code": "sh510500",
+      "name": "",
+      "created_at": "2026-11-23 15:20:09",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.3,
+        "keep_pct": 0.7,
+        "action_cn": "减仓",
+        "reasons": [
+          "放量破位(量比2.6)：恐慌盘后反弹概率大，卖3成、当日低吸回补（§64）"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖3成/留7成 ← 放量破位(量比2.6)：恐慌盘后反弹概率大，卖3成、当日低吸回补（§64）",
+        "label": "中线",
+        "mkt5": -1.77,
+        "weak_mkt": true,
+        "price": 6.053,
+        "slope_stage": "破位",
+        "slope": -2.112,
+        "slope_prev": -1.275,
+        "vol_ratio": 2.63,
+        "idx_code": "sh000001",
+        "idx_name": "上证",
+        "idx_label": "中线",
+        "trend": "下跌",
+        "ma5": 6.2598,
+        "ma10": 6.4452,
+        "ma20": 6.505799999999999,
+        "ma60": 7.173416666666666,
+        "ma20_slope": -2.111748907262123,
+        "chg5": -6.805234795996928,
+        "chg20": -11.72524427592242,
+        "pos60": 0.0,
+        "from_high": -24.081274300765077
+      },
+      "algo": {
+        "algo": "PANIC_REBOUND",
+        "algo_cn": "恐慌反弹博弈（破位放量，卖3成当日回补、收回MA20再转趋势）",
+        "keep_pct": 0.7,
+        "cap_pct": 0.038,
+        "add_plan": "当日回补做T，**站回 MA20 前别死拿、站回后按趋势持有**（不要机械 T+1 出）",
+        "line": "🧭 算法：恐慌反弹博弈（破位放量，卖3成当日回补、收回MA20再转趋势） ｜留7成｜当日回补做T，**站回 MA20 前别死拿、站回后按趋势持有**（不要机械 T+1 出） ← 放量破位(量比2.6)=恐慌盘：实测隔日卖仅 +0.10%、拿 5 日 +0.95%",
+        "stage": "破位",
+        "idx_name": "上证",
+        "idx_label": "中线"
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz000001": {
+      "base": 12.22,
+      "pred_low": 12.107,
+      "pred_high": 12.387,
+      "amp_pct": 2.29,
+      "up_share": 0.597,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.36,
+        "a20": 2.3,
+        "zone": "高位",
+        "pos60": -0.8,
+        "t_ok": false,
+        "note": "常态+高位：多为派发/高潮，只做反T高抛不格局（20日 -0.68%/胜率41.1%）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-20",
+      "buy_tiers": [
+        12.142,
+        12.177,
+        12.212
+      ],
+      "sell_tiers": [
+        12.282,
+        12.317,
+        12.352
+      ],
+      "code": "sz000001",
+      "name": "",
+      "created_at": "2026-11-23 15:20:16",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.7,
+        "keep_pct": 0.3,
+        "action_cn": "减仓",
+        "reasons": [
+          "接近 60 日高位"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖7成/留3成 ← 接近 60 日高位",
+        "label": "中线",
+        "mkt5": -1.77,
+        "weak_mkt": true,
+        "price": 12.22,
+        "slope_stage": "上涨加速",
+        "slope": 1.728,
+        "slope_prev": 0.699,
+        "vol_ratio": 1.19,
+        "idx_code": "sh000001",
+        "idx_name": "上证",
+        "idx_label": "中线",
+        "trend": "上升",
+        "ma5": 12.202,
+        "ma10": 12.033,
+        "ma20": 11.8045,
+        "ma60": 11.584233333333334,
+        "ma20_slope": 1.7278524646673565,
+        "chg5": 1.2427506213753103,
+        "chg20": 9.107142857142868,
+        "pos60": 0.93,
+        "from_high": -0.6504065040650375
+      },
+      "algo": {
+        "algo": "INTRA_T",
+        "algo_cn": "只做日内T（底仓不动，高抛低吸）",
+        "keep_pct": 0.7,
+        "cap_pct": 0.016,
+        "add_plan": "不加仓（指数未强势，只做日内T）",
+        "line": "🧭 算法：只做日内T（底仓不动，高抛低吸） ｜留7成｜不加仓（指数未强势，只做日内T） ← 上涨加速但上证指数仅中线：持有+高抛低吸",
+        "stage": "上涨加速",
+        "idx_name": "上证",
+        "idx_label": "中线"
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz159915": {
+      "base": 2.23,
+      "pred_low": 2.192,
+      "pred_high": 2.271,
+      "amp_pct": 3.56,
+      "up_share": 0.515,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 1.14,
+        "a20": 3.64,
+        "zone": "低位",
+        "pos60": -37.7,
+        "t_ok": true,
+        "note": "常态+低位：振幅 3.64%（自身常态 1.14 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-11-20",
+      "buy_tiers": [
+        2.202,
+        2.212,
+        2.222
+      ],
+      "sell_tiers": [
+        2.241,
+        2.251,
+        2.261
+      ],
+      "code": "sz159915",
+      "name": "",
+      "created_at": "2026-11-23 15:20:23",
+      "pos_advice": {
+        "ok": true,
+        "action": "SELL",
+        "sell_pct": 0.4,
+        "keep_pct": 0.6,
+        "action_cn": "减仓",
+        "reasons": [
+          "破位但未放量：卖4成，不砍最低点，收回MA20再回补（§64）"
+        ],
+        "line": "⚖ 仓位建议：减仓  卖4成/留6成 ← 破位但未放量：卖4成，不砍最低点，收回MA20再回补（§64）",
+        "label": "中线",
+        "mkt5": -1.77,
+        "weak_mkt": true,
+        "price": 2.23,
+        "slope_stage": "破位",
+        "slope": -3.921,
+        "slope_prev": -3.576,
+        "vol_ratio": 1.37,
+        "idx_code": "sh000001",
+        "idx_name": "上证",
+        "idx_label": "中线",
+        "trend": "下跌",
+        "ma5": 2.302,
+        "ma10": 2.4047,
+        "ma20": 2.46905,
+        "ma60": 2.9601166666666665,
+        "ma20_slope": -3.9205385633123035,
+        "chg5": -8.681408681408687,
+        "chg20": -17.46854182087343,
+        "pos60": 0.0,
+        "from_high": -37.35955056179775
+      },
+      "algo": {
+        "algo": "LEFT_DIP_WAIT",
+        "algo_cn": "左侧等右侧（破位未放量，卖4成等收回MA20）",
+        "keep_pct": 0.6,
+        "cap_pct": 0.038,
+        "add_plan": "等收回MA20再谈加仓",
+        "line": "🧭 算法：左侧等右侧（破位未放量，卖4成等收回MA20） ｜留6成｜等收回MA20再谈加仓 ← 跌破MA20且MA20下行但未放量（实测 5日 +0.55%，不砍最低点）",
+        "stage": "破位",
+        "idx_name": "上证",
+        "idx_label": "中线"
+      },
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 2026-11-08：长按桌面图标一键重开后台悬浮提醒 -->
+    <shortcut
+        android:shortcutId="open_pick_overlay"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/overlay_shortcut_short"
+        android:shortcutLongLabel="@string/overlay_shortcut_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.chin.stockanalysis"
+            android:targetClass="com.chin.stockanalysis.service.OverlayLaunchActivity" />
+    </shortcut>
+</shortcuts>

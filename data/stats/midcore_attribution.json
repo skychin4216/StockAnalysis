@@ -1,0 +1,244 @@
+{
+  "name": "中军特征归因（2024起）",
+  "cmd": "python smalltools/_midcore_index.py && python smalltools/_midcore_detect.py && python smalltools/_midcore_profile.py",
+  "n": 3139,
+  "n_leaders": 1461,
+  "n_others": 1678,
+  "caliber": "启动段之前特征，无未来函数；板块由成分股等权合成；ROE/营收取start前最近报告期",
+  "compare": [
+    {
+      "field": "pre20",
+      "leader_n": 1461,
+      "leader_med": -0.0159,
+      "other_n": 1678,
+      "other_med": -0.0152
+    },
+    {
+      "field": "pre60",
+      "leader_n": 1461,
+      "leader_med": -0.0135,
+      "other_n": 1678,
+      "other_med": -0.0146
+    },
+    {
+      "field": "pre120",
+      "leader_n": 1461,
+      "leader_med": 0.0508,
+      "other_n": 1678,
+      "other_med": 0.0513
+    },
+    {
+      "field": "vol60",
+      "leader_n": 1461,
+      "leader_med": 0.0296,
+      "other_n": 1678,
+      "other_med": 0.03
+    },
+    {
+      "field": "pos60",
+      "leader_n": 1461,
+      "leader_med": -0.1566,
+      "other_n": 1678,
+      "other_med": -0.1467
+    },
+    {
+      "field": "vr",
+      "leader_n": 1461,
+      "leader_med": 0.991,
+      "other_n": 1678,
+      "other_med": 0.9855
+    },
+    {
+      "field": "bunch",
+      "leader_n": 1461,
+      "leader_med": 0.0924,
+      "other_n": 1678,
+      "other_med": 0.0923
+    },
+    {
+      "field": "ma20_slope",
+      "leader_n": 1461,
+      "leader_med": -0.001,
+      "other_n": 1678,
+      "other_med": -0.0009
+    },
+    {
+      "field": "roe",
+      "leader_n": 1408,
+      "leader_med": 3.85,
+      "other_n": 1648,
+      "other_med": 3.965
+    },
+    {
+      "field": "ystz",
+      "leader_n": 1409,
+      "leader_med": 9.24,
+      "other_n": 1648,
+      "other_med": 11.2475
+    },
+    {
+      "field": "seg_ret",
+      "leader_n": 1461,
+      "leader_med": 0.4135,
+      "other_n": 1678,
+      "other_med": 0.267
+    },
+    {
+      "field": "fwd20",
+      "leader_n": 1456,
+      "leader_med": -0.0176,
+      "other_n": 1669,
+      "other_med": -0.0267
+    }
+  ],
+  "buckets": [
+    {
+      "field": "pre20",
+      "bucket": "低",
+      "n": 485,
+      "fwd20_med": 0.0029,
+      "fwd20_win": 0.5113
+    },
+    {
+      "field": "pre20",
+      "bucket": "中",
+      "n": 485,
+      "fwd20_med": -0.0239,
+      "fwd20_win": 0.4351
+    },
+    {
+      "field": "pre20",
+      "bucket": "高",
+      "n": 486,
+      "fwd20_med": -0.0396,
+      "fwd20_win": 0.4115
+    },
+    {
+      "field": "pos60",
+      "bucket": "低",
+      "n": 485,
+      "fwd20_med": -0.0163,
+      "fwd20_win": 0.4536
+    },
+    {
+      "field": "pos60",
+      "bucket": "中",
+      "n": 485,
+      "fwd20_med": -0.0092,
+      "fwd20_win": 0.4722
+    },
+    {
+      "field": "pos60",
+      "bucket": "高",
+      "n": 486,
+      "fwd20_med": -0.0255,
+      "fwd20_win": 0.4321
+    },
+    {
+      "field": "vol60",
+      "bucket": "低",
+      "n": 485,
+      "fwd20_med": -0.014,
+      "fwd20_win": 0.4536
+    },
+    {
+      "field": "vol60",
+      "bucket": "中",
+      "n": 485,
+      "fwd20_med": -0.0293,
+      "fwd20_win": 0.4268
+    },
+    {
+      "field": "vol60",
+      "bucket": "高",
+      "n": 486,
+      "fwd20_med": -0.0109,
+      "fwd20_win": 0.4774
+    },
+    {
+      "field": "vr",
+      "bucket": "低",
+      "n": 485,
+      "fwd20_med": -0.014,
+      "fwd20_win": 0.4639
+    },
+    {
+      "field": "vr",
+      "bucket": "中",
+      "n": 485,
+      "fwd20_med": -0.0198,
+      "fwd20_win": 0.4577
+    },
+    {
+      "field": "vr",
+      "bucket": "高",
+      "n": 486,
+      "fwd20_med": -0.0242,
+      "fwd20_win": 0.4362
+    },
+    {
+      "field": "bunch",
+      "bucket": "低",
+      "n": 485,
+      "fwd20_med": -0.0221,
+      "fwd20_win": 0.4268
+    },
+    {
+      "field": "bunch",
+      "bucket": "中",
+      "n": 485,
+      "fwd20_med": -0.001,
+      "fwd20_win": 0.4969
+    },
+    {
+      "field": "bunch",
+      "bucket": "高",
+      "n": 486,
+      "fwd20_med": -0.0271,
+      "fwd20_win": 0.4342
+    },
+    {
+      "field": "roe",
+      "bucket": "低",
+      "n": 468,
+      "fwd20_med": 0.0003,
+      "fwd20_win": 0.5021
+    },
+    {
+      "field": "roe",
+      "bucket": "中",
+      "n": 468,
+      "fwd20_med": -0.0034,
+      "fwd20_win": 0.4915
+    },
+    {
+      "field": "roe",
+      "bucket": "高",
+      "n": 469,
+      "fwd20_med": -0.0341,
+      "fwd20_win": 0.3859
+    },
+    {
+      "field": "ystz",
+      "bucket": "低",
+      "n": 468,
+      "fwd20_med": -0.0133,
+      "fwd20_win": 0.4722
+    },
+    {
+      "field": "ystz",
+      "bucket": "中",
+      "n": 468,
+      "fwd20_med": -0.0248,
+      "fwd20_win": 0.4167
+    },
+    {
+      "field": "ystz",
+      "bucket": "高",
+      "n": 470,
+      "fwd20_med": -0.0027,
+      "fwd20_win": 0.4894
+    }
+  ],
+  "conclusion": "见 docs/量化统计与算法手册.md"
+}

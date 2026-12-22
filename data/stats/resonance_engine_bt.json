@@ -1,0 +1,124 @@
+{
+  "desc": "共振信号（忠实移植 APK TechSignalEngine 7 信号）全市场回测",
+  "tol_days": 2,
+  "stocks": 720,
+  "buy_resonance_fwd": {
+    "3": {
+      "n": 456319,
+      "win": 50.1,
+      "mean": 0.75,
+      "avgWin": 5.59,
+      "avgLoss": -4.12,
+      "pf": 1.36
+    },
+    "5": {
+      "n": 456190,
+      "win": 49.8,
+      "mean": 1.07,
+      "avgWin": 7.46,
+      "avgLoss": -5.28,
+      "pf": 1.41
+    },
+    "10": {
+      "n": 454690,
+      "win": 49.5,
+      "mean": 1.6,
+      "avgWin": 10.68,
+      "avgLoss": -7.31,
+      "pf": 1.46
+    }
+  },
+  "sell_resonance_fwd": {
+    "3": {
+      "n": 471115,
+      "win": 48.3,
+      "mean": 0.77,
+      "avgWin": 6.02,
+      "avgLoss": -4.12,
+      "pf": 1.46
+    },
+    "5": {
+      "n": 470397,
+      "win": 49.0,
+      "mean": 1.21,
+      "avgWin": 8.01,
+      "avgLoss": -5.33,
+      "pf": 1.5
+    }
+  },
+  "single_signal_fwd5": {
+    "MACD": {
+      "n": 188495,
+      "win": 51.0,
+      "mean": 1.36,
+      "avgWin": 7.84,
+      "avgLoss": -5.39,
+      "pf": 1.45
+    },
+    "WR": {
+      "n": 144761,
+      "win": 50.5,
+      "mean": 1.7,
+      "avgWin": 8.41,
+      "avgLoss": -5.14,
+      "pf": 1.64
+    },
+    "RSI": {
+      "n": 151726,
+      "win": 50.4,
+      "mean": 0.75,
+      "avgWin": 6.69,
+      "avgLoss": -5.3,
+      "pf": 1.26
+    },
+    "OBV": {
+      "n": 91754,
+      "win": 49.3,
+      "mean": 0.74,
+      "avgWin": 6.91,
+      "avgLoss": -5.24,
+      "pf": 1.32
+    },
+    "SKDJ": {
+      "n": 151728,
+      "win": 49.5,
+      "mean": 1.05,
+      "avgWin": 7.54,
+      "avgLoss": -5.32,
+      "pf": 1.42
+    },
+    "BIAS": {
+      "n": 237459,
+      "win": 50.6,
+      "mean": 0.89,
+      "avgWin": 6.93,
+      "avgLoss": -5.31,
+      "pf": 1.3
+    },
+    "BOLL": {
+      "n": 142601,
+      "win": 51.7,
+      "mean": 1.19,
+      "avgWin": 7.22,
+      "avgLoss": -5.25,
+      "pf": 1.38
+    }
+  },
+  "tt_roundtrip_buyRes_to_sellRes_10d": {
+    "n": 438979,
+    "win": 42.8,
+    "mean": 1.05,
+    "avgWin": 6.52,
+    "avgLoss": -3.05,
+    "pf": 2.14,
+    "avgHold": 3.1,
+    "holdSameDays_3d": {
+      "n": 456319,
+      "win": 50.1,
+      "mean": 0.75,
+      "avgWin": 5.59,
+      "avgLoss": -4.12,
+      "pf": 1.36
+    }
+  }
+}

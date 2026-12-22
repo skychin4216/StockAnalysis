@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-有色金属",
+  "sector": "有色金属",
+  "n": 5,
+  "win": 63.3,
+  "pl": 1.4,
+  "avg": 6.63,
+  "avg_win": 17.81,
+  "avg_loss": 12.69,
+  "signals": 60,
+  "days": 17.9,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_first_atr": 2,
+    "wave_trail_atr": 1.5,
+    "wave_stop_atr": 1.5,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

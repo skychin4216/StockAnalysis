@@ -32,9 +32,10 @@ data class TTradeRecordEntity(
     val profit: Double = 0.0,        // 本次T交易盈亏
     val profitPct: Double = 0.0,     // 盈亏百分比
     val status: String = "OPEN",     // OPEN=未配对, CLOSED=已配对完成
-    val periodType: String,          // "UltraShortQuant" / "ShortTermQuant" / "MidTermQuant" / "LongTermQuant"
+    val periodType: String,          // "ShortTermQuant" / "ShortTermQuant" / "MidTermQuant" / "LongTermQuant"
     val basePositionQty: Int = 0,    // 当时的底仓数量
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "source") val source: String = "REAL"   // REAL=真实持仓 / SIM=模拟跟随（2026-10-11）
 )
 
 @Dao
@@ -51,14 +52,35 @@ interface TTradeRecordDao {
     @Query("SELECT * FROM t_trade_records WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TTradeRecordEntity?
 
+    /** 2026-12-19 做T巡诊：本机全部做T执行记录（按日期倒序，轻量上限）。 */
+    @Query("SELECT * FROM t_trade_records ORDER BY tradeDate DESC, createdAt DESC LIMIT :limit")
+    suspend fun getRecentAll(limit: Int = 1000): List<TTradeRecordEntity>
+
     @Query("SELECT * FROM t_trade_records WHERE periodType = :period AND status = 'OPEN' ORDER BY tradeDate DESC")
     suspend fun getOpenTrades(period: String): List<TTradeRecordEntity>
+
+    /** 2026-10-11：模拟跟随的未配对做T腿 */
+    @Query("SELECT * FROM t_trade_records WHERE source = 'SIM' AND status = 'OPEN' ORDER BY tradeDate DESC")
+    suspend fun getOpenSimTrades(): List<TTradeRecordEntity>
+
+    @Query("SELECT SUM(profit) FROM t_trade_records WHERE source = 'SIM' AND status = 'CLOSED'")
+    suspend fun getSimTotalProfit(): Double?
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE source = 'SIM' AND status = 'CLOSED' AND profit > 0")
+    suspend fun getSimWinCount(): Int
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE source = 'SIM' AND status = 'CLOSED'")
+    suspend fun getSimClosedCount(): Int
 
     @Query("SELECT * FROM t_trade_records WHERE periodType = :period AND tradeDate = :date ORDER BY createdAt DESC")
     suspend fun getByPeriodAndDate(period: String, date: String): List<TTradeRecordEntity>
 
     @Query("SELECT * FROM t_trade_records WHERE periodType = :period AND tradeDate >= :startDate ORDER BY tradeDate DESC")
     suspend fun getRecentByPeriod(period: String, startDate: String): List<TTradeRecordEntity>
+
+    /** 2026-11-14：本机自动复盘用 —— 全周期已配对记录（不区分 periodType）。 */
+    @Query("SELECT * FROM t_trade_records WHERE status = 'CLOSED' AND tradeDate >= :startDate ORDER BY tradeDate DESC")
+    suspend fun getClosedSince(startDate: String): List<TTradeRecordEntity>
 
     @Query("UPDATE t_trade_records SET status = 'CLOSED', pairedPrice = :pairedPrice, profit = :profit, profitPct = :profitPct WHERE id = :id")
     suspend fun closeTrade(id: Long, pairedPrice: Double, profit: Double, profitPct: Double)
@@ -74,6 +96,25 @@ interface TTradeRecordDao {
 
     @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED'")
     suspend fun getTotalClosedCount(period: String): Int
+
+    // 2026-11-12：做T/反T 分开统计（开仓腿承载 profit：正T=T_BUY，反T=RT_SELL，避免双腿重复计）
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'T_BUY'")
+    suspend fun getTCloseCount(period: String): Int
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'T_BUY' AND profit > 0")
+    suspend fun getTWinCount(period: String): Int
+
+    @Query("SELECT SUM(profit) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'T_BUY'")
+    suspend fun getTTotalProfit(period: String): Double?
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'RT_SELL'")
+    suspend fun getRtCloseCount(period: String): Int
+
+    @Query("SELECT COUNT(*) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'RT_SELL' AND profit > 0")
+    suspend fun getRtWinCount(period: String): Int
+
+    @Query("SELECT SUM(profit) FROM t_trade_records WHERE periodType = :period AND status = 'CLOSED' AND tradeType = 'RT_SELL'")
+    suspend fun getRtTotalProfit(period: String): Double?
 
     @Query("DELETE FROM t_trade_records")
     suspend fun deleteAll()
@@ -114,10 +155,12 @@ data class TTradeRecommendationEntity(
     @ColumnInfo(name = "target_price") val targetPrice: Double,       // 目标配对价格
     @ColumnInfo(name = "quantity") val quantity: Int,                 // 建议数量
     @ColumnInfo(name = "expected_profit_pct") val expectedProfitPct: Double, // 预期收益率
+    @ColumnInfo(name = "range_pos") val rangePos: Double? = null,          // 区间位置%(近10日高低区间 0~100)，复刻 PC range_context
+    @ColumnInfo(name = "range_timing") val rangeTiming: String? = null,    // 做T时机提示(上下影主导)
     @ColumnInfo(name = "reason") val reason: String = "",             // 推荐原因
     @ColumnInfo(name = "status") val status: String = "PENDING",      // PENDING / EXECUTED / IGNORED / EXPIRED / TARGET_HIT / TARGET_MISSED
     @ColumnInfo(name = "source") val source: String = "REAL",         // REAL=真实持仓 / SIMULATED=模拟持仓
-    @ColumnInfo(name = "period_type") val periodType: String = "",    // 所属周期：UltraShortQuant / ShortTermQuant / MidTermQuant / LongTermQuant / RealPosition
+    @ColumnInfo(name = "period_type") val periodType: String = "",    // 所属周期：ShortTermQuant / MidTermQuant / LongTermQuant / RealPosition
     @ColumnInfo(name = "executed_price") val executedPrice: Double = 0.0, // 实际执行价格
     @ColumnInfo(name = "executed_at") val executedAt: Long = 0,       // 执行时间戳
     @ColumnInfo(name = "peak_price_after") val peakPriceAfter: Double = 0.0,  // 推荐后最高价（T_BUY/RT_SELL用）
@@ -134,6 +177,10 @@ interface TTradeRecommendationDao {
 
     @Query("SELECT * FROM t_trade_recommendations WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TTradeRecommendationEntity?
+
+    /** 2026-12-19 做T巡诊：本机全部做T推荐记录（按日期倒序，轻量上限）。 */
+    @Query("SELECT * FROM t_trade_recommendations ORDER BY trade_date DESC, created_at DESC LIMIT :limit")
+    suspend fun getRecentAll(limit: Int = 1000): List<TTradeRecommendationEntity>
 
     @Query("SELECT * FROM t_trade_recommendations WHERE trade_date = :date AND status = 'PENDING' ORDER BY created_at DESC")
     suspend fun getPendingByDate(date: String): List<TTradeRecommendationEntity>
@@ -155,6 +202,13 @@ interface TTradeRecommendationDao {
 
     @Query("UPDATE t_trade_recommendations SET status = 'EXPIRED' WHERE status = 'PENDING' AND trade_date < :today")
     suspend fun expireOld(today: String): Int
+
+    /** 取出所有早于今日的待处理推荐（由调用方按交易日历二次过滤，避免长假被误判过期） */
+    @Query("SELECT * FROM t_trade_recommendations WHERE status = 'PENDING' AND trade_date < :today")
+    suspend fun getPendingBefore(today: String): List<TTradeRecommendationEntity>
+
+    @Query("UPDATE t_trade_recommendations SET status = 'EXPIRED' WHERE id = :id")
+    suspend fun markExpired(id: Long)
 
     @Query("SELECT COUNT(*) FROM t_trade_recommendations WHERE status = 'PENDING' AND trade_date = :date")
     suspend fun getPendingCount(date: String): Int
@@ -240,6 +294,17 @@ interface TTradeRecommendationDao {
 
     @Query("DELETE FROM t_trade_recommendations WHERE period_type = :periodType")
     suspend fun deleteByPeriod(periodType: String)
+
+    /** 取某来源的全部推荐（如 source="TT_GAP" 的开盘跳空缺口做T信号）。 */
+    @Query("SELECT * FROM t_trade_recommendations WHERE source = :source ORDER BY trade_date DESC, created_at DESC")
+    suspend fun getBySource(source: String): List<TTradeRecommendationEntity>
+
+    /** 清空某来源的全部推荐（tt_gap 每日覆盖前调用）。 */
+    @Query("DELETE FROM t_trade_recommendations WHERE source = :source")
+    suspend fun deleteBySource(source: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(recommendations: List<TTradeRecommendationEntity>)
 }
 
 /** 推荐结果统计（DAO 查询返回行） */
@@ -276,3 +341,70 @@ data class SuccessRateStatsRow(
     @ColumnInfo(name = "t_hit") val tHit: Int,
     @ColumnInfo(name = "rt_hit") val rtHit: Int
 )
+
+/**
+ * 解套成交表（2026-10-12）
+ * 记录「解套信号」给出的操作建议（做T降本 / 反弹减仓 / 继续持有 / 加仓匀成本），
+ * 供统计解套策略真实准确率。signal_unwind 运行即落库（source=SIM 虚拟跟随）。
+ */
+@Entity(
+    tableName = "t_unwind_records",
+    indices = [Index(value = ["stockCode", "tradeDate", "action"], unique = true)]
+)
+data class TUnwindRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val stockCode: String,
+    val stockName: String = "",
+    val tradeDate: String,                 // yyyy-MM-dd
+    val action: String = "HOLD",           // TT=做T降本 / REDUCE=反弹减仓 / HOLD=继续持有 / ADD=加仓匀成本
+    val quantity: Int = 0,
+    val price: Double = 0.0,               // 信号时现价
+    val pairedPrice: Double = 0.0,
+    val profit: Double = 0.0,
+    val profitPct: Double = 0.0,
+    val status: String = "OPEN",           // OPEN=未闭合 / CLOSED=已闭合
+    val periodType: String = "",
+    val basePositionQty: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "source") val source: String = "SIM"
+)
+
+@Dao
+interface TUnwindRecordDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(record: TUnwindRecordEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(records: List<TUnwindRecordEntity>)
+
+    @Query("SELECT * FROM t_unwind_records ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int = 50): List<TUnwindRecordEntity>
+
+    @Query("SELECT * FROM t_unwind_records WHERE stockCode = :code ORDER BY tradeDate DESC LIMIT :limit")
+    suspend fun getByCode(code: String, limit: Int = 50): List<TUnwindRecordEntity>
+
+    @Query("SELECT COUNT(*) FROM t_unwind_records WHERE source='SIM' AND status='CLOSED' AND profit>0")
+    suspend fun getSimWinCount(): Int
+
+    @Query("SELECT COUNT(*) FROM t_unwind_records WHERE source='SIM' AND status='CLOSED'")
+    suspend fun getSimClosedCount(): Int
+
+    @Query("SELECT SUM(profit) FROM t_unwind_records WHERE source='SIM' AND status='CLOSED'")
+    suspend fun getSimTotalProfit(): Double?
+
+    // 2026-10-12：真实卖出/减仓后自动闭合 SIM 解套记录，回填 profit 算真实胜率
+    @Query("UPDATE t_unwind_records SET status='CLOSED', profit=:profit, profitPct=:profitPct WHERE id=:id")
+    suspend fun closeUnwind(id: Long, profit: Double, profitPct: Double)
+
+    @Query("SELECT * FROM t_unwind_records WHERE stockCode=:code AND source='SIM' AND status='OPEN' ORDER BY tradeDate DESC")
+    suspend fun getOpenSimByCode(code: String): List<TUnwindRecordEntity>
+
+    @Query("SELECT COUNT(*) FROM t_unwind_records WHERE action = :action")
+    suspend fun countByAction(action: String): Int
+
+    @Query("SELECT COUNT(*) FROM t_unwind_records")
+    suspend fun countAll(): Int
+
+    @Query("DELETE FROM t_unwind_records")
+    suspend fun deleteAll()
+}

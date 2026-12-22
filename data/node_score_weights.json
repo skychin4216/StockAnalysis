@@ -1,0 +1,79 @@
+{
+ "ts": 1795863185.548249,
+ "src": "node_full_bt",
+ "universe": 771,
+ "fwd": "f10",
+ "base_win": 48.63,
+ "base_avg": 0.329,
+ "GAIN_K": 2.0,
+ "AVG_K": 0.5,
+ "weights": {
+  "rsilt30": 1.233,
+  "rsigt70": 1.097,
+  "wrgt80": 0.935,
+  "mabull": 0.981,
+  "season": 1.261,
+  "lowpe": 1.389,
+  "idiom": 0.697,
+  "ancestral": 1.126
+ },
+ "detail": {
+  "rsilt30": {
+   "win": 48.29,
+   "avg": 0.761,
+   "dwin_pp": -0.34,
+   "davg_pp": 0.432,
+   "weight": 1.233
+  },
+  "rsigt70": {
+   "win": 49.18,
+   "avg": 0.377,
+   "dwin_pp": 0.55,
+   "davg_pp": 0.048,
+   "weight": 1.097
+  },
+  "wrgt80": {
+   "win": 45.62,
+   "avg": 0.373,
+   "dwin_pp": -3.01,
+   "davg_pp": 0.044,
+   "weight": 0.935
+  },
+  "mabull": {
+   "win": 48.51,
+   "avg": 0.32,
+   "dwin_pp": -0.12,
+   "davg_pp": -0.009,
+   "weight": 0.981
+  },
+  "season": {
+   "win": 48.84,
+   "avg": 0.632,
+   "dwin_pp": 0.21,
+   "davg_pp": 0.303,
+   "weight": 1.261
+  },
+  "lowpe": {
+   "win": 51.34,
+   "avg": 0.703,
+   "dwin_pp": 2.71,
+   "davg_pp": 0.374,
+   "weight": 1.389
+  },
+  "idiom": {
+   "win": 46.92,
+   "avg": 0.119,
+   "dwin_pp": -1.71,
+   "davg_pp": -0.21,
+   "weight": 0.697
+  },
+  "ancestral": {
+   "win": 49.45,
+   "avg": 0.388,
+   "dwin_pp": 0.82,
+   "davg_pp": 0.059,
+   "weight": 1.126
+  }
+ },
+ "conclusion": "胜率增幅越大权重越高；负贡献节点权重<1自然降权，不硬删"
+}

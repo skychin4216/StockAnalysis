@@ -1,6 +1,7 @@
 package com.chin.stockanalysis.strategy.topology.nodes
 
 import android.util.Log
+import com.chin.stockanalysis.config.DataModes
 import com.chin.stockanalysis.stock.StockRealtime
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.topology.pipelines.PositionMergeResult
@@ -310,17 +311,17 @@ class SectorStockPoolNode(
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  4. T1AutoSellNode (TRADE_ACTION) — 补齐超短线 T+1 自动卖出
+//  4. T1AutoSellNode (TRADE_ACTION) — 补齐短线 T+1 自动卖出
 // ════════════════════════════════════════════════════════════════════════════
 
 /**
  * ## T+1 自动卖出节点
  *
- * 对超短线持仓执行 T+1 强制清仓逻辑：
+ * 对短线持仓执行 T+1 强制清仓逻辑：
  * - T+1 到期的持仓 → 无论盈亏强制卖出
  * - 当日建仓 → 仅止损/止盈触发
  *
- * 补齐超短线 Hardcode 路径中的 checkT1AutoSell() 步骤。
+ * 补齐短线 Hardcode 路径中的 checkT1AutoSell() 步骤。
  *
  * XML 用法：
  * ```xml
@@ -345,20 +346,25 @@ class T1AutoSellNode(
             val db = StockDatabase.getInstance(context.androidContext)
             val today = context.tradeDate
 
-            // 获取所有超短线活跃持仓
+            // 2026-10-10：已下线，T+1 自动卖出无适用持仓，直接跳过
+            context.log(nodeId, "T+1 自动卖出：已下线，跳过")
+            return T1AutoSellResult(0, 0, 0.0)
+
+            // 获取所有活跃持仓（下线后不可达，保留供后续复用）
             val orders = db.strategyTradeOrderDao().getRecent(100)
-                .filter { orderTypePeriod(it.orderType) == "ultra_short" &&
-                    (it.status == "BUYING" || it.status == "PENDING") }
+                .filter { (it.status == "BUYING" || it.status == "PENDING") }
 
             if (orders.isEmpty()) {
-                context.log(nodeId, "无超短线持仓，跳过 T+1 卖出")
+                context.log(nodeId, "无短线持仓，跳过 T+1 卖出")
                 return T1AutoSellResult(0, 0, 0.0)
             }
 
-            // 获取实时价格
-            val repo = StockDataSourceFactory.createDefaultRepository(context.androidContext)
+            // 2026-10-10 统一走 DataModes.resolveRealtime（LIVE=券商实时价, BACKTEST=最新K收盘）
             val realtime = try {
-                repo.getRealtime(orders.map { it.stockCode })
+                orders.associate { o ->
+                    val latest = db.dailySnapshotDao().getByCode(o.stockCode, 1).sortedBy { it.date }.lastOrNull()
+                    o.stockCode to DataModes.resolveRealtime(o.stockCode, latest?.close ?: 0.0, latest?.volume ?: 0L)
+                }
             } catch (e: Exception) {
                 context.log(nodeId, "实时行情获取失败: ${e.message}")
                 emptyMap()

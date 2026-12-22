@@ -1,0 +1,13 @@
+{
+  "ts": "2026-12-06 21:50:00",
+  "name": "长线 usecase 回测口径修复 A/B（state3 三态路由 vs 写死震荡链）",
+  "cmd": "DATA_SOURCE=OFFLINE python smalltools/bt/usecase_bt_accuracy.py --start 2008-01-01 --step 12 --types 长线 --no-save  /  BT_LONG_USECASE=fixed 同命令",
+  "n": 19,
+  "rows": [
+    {"arm": "fixed 旧口径（全部 phase_long_oscillation, maxHoldings=1）", "n": 9, "wr": 100.0, "avg": 27.27, "pf": null, "cum": 245.43, "mdd": 0.00},
+    {"arm": "state 新口径（bullish=3 / oscillation=1 / bearish=5）", "n": 18, "wr": 88.9, "avg": 24.56, "pf": 67.57, "cum": 442.00, "mdd": -5.02}
+  ],
+  "conclusion": "旧回测把 2008 年以来所有锚点写死 phase_long_oscillation（震荡档每轮 1 只），导致 19 锚点只成交 9 笔、正确率虚高到 100%、回撤 0。按生产 state3 三态路由后成交 18 笔（2 倍覆盖），累计 +442.00%（vs +245.43%），但正确率降到 88.9%、出现 -5.02% 回撤。已把 PERIODS 的长线兼容位在 run_anchor 里按 dir_of(state) 覆盖，并保留 BT_LONG_USECASE=fixed 做同窗口 A/B。",
+  "limits": "同窗口同 step 才可比；仅 19 个锚点，长线单笔持有期长、样本独立性差；PF=67.57 由极少亏损笔造成，不可外推。",
+  "source_logs": ["output/long_state_20261206.log", "output/long_fixed_20261206.log"]
+}

@@ -1,0 +1,88 @@
+{
+ "asof": "2026-12-17",
+ "days": 10,
+ "rows": [
+  {
+   "code": "sh600460",
+   "name": "士兰微",
+   "last_limit_date": "2026-12-08",
+   "limit_close": 24.49,
+   "close": 23.4,
+   "pullback_pct": -4.45,
+   "stars": 2,
+   "star_state": "盘中/尾盘封板"
+  },
+  {
+   "code": "sz300859",
+   "name": "西域旅游",
+   "last_limit_date": "2026-12-10",
+   "limit_close": 24.53,
+   "close": 22.5,
+   "pullback_pct": -8.28,
+   "stars": 2,
+   "star_state": "盘中/尾盘封板"
+  },
+  {
+   "code": "sh601127",
+   "name": "赛力斯",
+   "last_limit_date": "2026-12-15",
+   "limit_close": 45.38,
+   "close": 43.1,
+   "pullback_pct": -5.02,
+   "stars": 2,
+   "star_state": "盘中/尾盘封板"
+  },
+  {
+   "code": "sz002881",
+   "name": "美格智能",
+   "last_limit_date": "2026-12-17",
+   "limit_close": 43.05,
+   "close": 40.78,
+   "pullback_pct": -5.27,
+   "stars": 2,
+   "star_state": "盘中/尾盘封板"
+  },
+  {
+   "code": "sz002679",
+   "name": "福建金森",
+   "last_limit_date": "2026-12-10",
+   "limit_close": 9.96,
+   "close": 8.81,
+   "pullback_pct": -11.55,
+   "stars": 1,
+   "star_state": "炸板未回封"
+  },
+  {
+   "code": "sz002534",
+   "name": "西子洁能",
+   "last_limit_date": "2026-12-14",
+   "limit_close": 15.3,
+   "close": 13.72,
+   "pullback_pct": -10.33,
+   "stars": 1,
+   "star_state": "炸板未回封"
+  },
+  {
+   "code": "sz002281",
+   "name": "光迅科技",
+   "last_limit_date": "2026-12-15",
+   "limit_close": 111.96,
+   "close": 104.38,
+   "pullback_pct": -6.77,
+   "stars": 1,
+   "star_state": "炸板未回封"
+  },
+  {
+   "code": "sh603690",
+   "name": "至纯科技",
+   "last_limit_date": "2026-12-16",
+   "limit_close": 20.96,
+   "close": 19.57,
+   "pullback_pct": -6.63,
+   "stars": 1,
+   "star_state": "炸板未回封"
+  }
+ ],
+ "n": 8,
+ "source": "sqlite"
+}

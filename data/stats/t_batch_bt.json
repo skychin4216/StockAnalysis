@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "codes": [
+      "sh600188"
+    ],
+    "cost_side": 0.1,
+    "t_ratio": 0.3333333333333333,
+    "note": "日线OHLC分批模拟=上限估计,分时历史不足"
+  },
+  "strategies": {
+    "T0_hold": {
+      "n_days": 2439,
+      "active_days": 0,
+      "t_avg": 0.0,
+      "t_sum": 0.0,
+      "t_win": 0.0,
+      "base": 587.42
+    },
+    "T1_once": {
+      "n_days": 2439,
+      "active_days": 2231,
+      "t_avg": 1.98,
+      "t_sum": 4829.6,
+      "t_win": 96.0,
+      "base": 587.42
+    },
+    "T3_batch3": {
+      "n_days": 2439,
+      "active_days": 2232,
+      "t_avg": 1.577,
+      "t_sum": 3845.3,
+      "t_win": 99.9,
+      "base": 587.42
+    },
+    "T3_wr_kdj": {
+      "n_days": 2439,
+      "active_days": 1799,
+      "t_avg": 1.264,
+      "t_sum": 3083.7,
+      "t_win": 99.8,
+      "base": 587.42
+    },
+    "T4_wr_reverse": {
+      "n_days": 2439,
+      "active_days": 2232,
+      "t_avg": 1.577,
+      "t_sum": 3845.3,
+      "t_win": 99.9,
+      "base": 587.42
+    },
+    "T5_batch5": {
+      "n_days": 2439,
+      "active_days": 2232,
+      "t_avg": 1.992,
+      "t_sum": 4859.2,
+      "t_win": 100.0,
+      "base": 587.42
+    }
+  }
+}

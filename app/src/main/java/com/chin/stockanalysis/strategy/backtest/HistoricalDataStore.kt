@@ -162,6 +162,35 @@ interface DailySnapshotDao {
     @Query("SELECT * FROM daily_snapshot WHERE code = :code ORDER BY date DESC LIMIT :limit")
     suspend fun getByCode(code: String, limit: Int = 100): List<DailySnapshotEntity>
 
+    // ── 2026-12-04 冷热分层（HistoryTrim 使用）──────────────────────
+    /** 把 date < cutoff 的行搬进冷表；返回插入行数。 */
+    @Query(
+        "INSERT OR IGNORE INTO daily_snapshot_archive " +
+            "(code,name,date,open,close,high,low,volume,amount,change_pct,turnover_rate," +
+            " main_net_inflow,pe,pb,market_cap,roe_ttm,gross_margin_ttm,debt_to_asset,operating_cash_flow) " +
+            "SELECT code,name,date,open,close,high,low,volume,amount,change_pct,turnover_rate," +
+            " main_net_inflow,pe,pb,market_cap,roe_ttm,gross_margin_ttm,debt_to_asset,operating_cash_flow " +
+            "FROM daily_snapshot WHERE date < :cutoff"
+    )
+    suspend fun archiveBefore(cutoff: String): Long
+
+    /** 2026-12-05：本机选股统计 —— 某票 from 之后的收盘序列（升序）。 */
+    /** 2026-12-06：有足够 K 线的股票代码（扫描池只要能立即扫描的票）。 */
+    @Query("SELECT code AS code, COUNT(*) AS n FROM daily_snapshot GROUP BY code HAVING n >= 120")
+    suspend fun codesWithKline(): List<CodeCount>
+
+    @Query("SELECT date, close, high FROM daily_snapshot WHERE code = :code AND date >= :from ORDER BY date LIMIT :limit")
+    suspend fun getClosesAfter(code: String, from: String, limit: Int = 12): List<ClosePoint>
+
+    @Query("DELETE FROM daily_snapshot WHERE date < :cutoff")
+    suspend fun deleteHotBefore(cutoff: String): Int
+
+    @Query("SELECT COUNT(*) FROM daily_snapshot")
+    suspend fun countHot(): Int
+
+    @Query("SELECT COUNT(*) FROM daily_snapshot_archive")
+    suspend fun countArchive(): Int
+
     /** 获取最近N个交易日的所有数据 */
     @Query("SELECT * FROM daily_snapshot WHERE date IN (SELECT DISTINCT date FROM daily_snapshot ORDER BY date DESC LIMIT :days)")
     suspend fun getRecentDays(days: Int = 100): List<DailySnapshotEntity>
@@ -182,6 +211,14 @@ interface DailySnapshotDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(snapshots: List<DailySnapshotEntity>)
 
+    /** 2026-11-18 用户Q5：删除某票全部日线（ST/退市垃圾股清理，扫描时发现即删） */
+    @Query("DELETE FROM daily_snapshot WHERE code = :code")
+    suspend fun deleteByCode(code: String): Int
+
+    /** 2026-11-19：自愈——删除某票指定日期的脏数据（指数/个股串码污染，如 sz000001 的 11-13 = 上证指数） */
+    @Query("DELETE FROM daily_snapshot WHERE code = :code AND date = :date")
+    suspend fun deleteByCodeAndDate(code: String, date: String): Int
+
     /** Pipeline 回溯用：获取最近的交易日列表 */
     @Query("SELECT DISTINCT date FROM daily_snapshot ORDER BY date DESC LIMIT :limit")
     suspend fun getRecentTradeDates(limit: Int = 30): List<String>
@@ -189,6 +226,10 @@ interface DailySnapshotDao {
     /** Pipeline 回溯用：获取某日所有股票代码 */
     @Query("SELECT DISTINCT code FROM daily_snapshot WHERE date = :date")
     suspend fun getStockCodesByDate(date: String): List<String>
+
+    /** 取 daily_snapshot 中全部有数据的代码（等价于 PC 推的 kline_universe.txt 全样本宇宙）。 */
+    @Query("SELECT DISTINCT code FROM daily_snapshot")
+    suspend fun getAllCodes(): List<String>
 
     /** Pipeline 回溯用：获取某日之前（含）的数据 */
     @Query("SELECT * FROM daily_snapshot WHERE code = :code AND date <= :beforeDate ORDER BY date DESC LIMIT :limit")
@@ -201,6 +242,14 @@ interface DailySnapshotDao {
     /** 删除超过N天的旧数据 */
     @Query("DELETE FROM daily_snapshot WHERE date < :beforeDate")
     suspend fun deleteOlderThan(beforeDate: String): Int
+
+    /**
+     * 2026-11-08 一次性修复：历史 amount 被放大 1e4 倍
+     * （EastMoney clist 的 f6 本来就是「元」，旧代码又乘了 10000）。
+     * 判据：单只股票/指数单日成交额不可能 ≥ 1 万亿元，命中即视为 ×1e4 脏数据。
+     */
+    @Query("UPDATE daily_snapshot SET amount = amount / 10000.0 WHERE amount >= 1e12")
+    suspend fun repairInflatedAmounts(): Int
 
     /** 批量更新股票名称（覆盖空名和错名） */
     @Query("UPDATE daily_snapshot SET name = :name WHERE code = :code")
@@ -349,3 +398,50 @@ data class StrategyAccuracyStat(
 ) {
     val accuracy: Float get() = if (total > 0) correct_count.toFloat() / total else 0f
 }
+
+/**
+ * ## 每日行情快照 · 冷表（2026-12-04 冷热分层）
+ *
+ * 与 [DailySnapshotEntity] 列结构完全一致，表名 `daily_snapshot_archive`。
+ * 超过热窗口（默认 3 年）的行由 `storage/HistoryTrim.trim()` 搬进来：
+ * 热表只留近 3 年（回测/选股查询更快），历史仍保留，深回测时可查冷表。
+ */
+@Entity(
+    tableName = "daily_snapshot_archive",
+    indices = [Index(value = ["date"]), Index(value = ["code", "date"], unique = true)]
+)
+data class DailySnapshotArchiveEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "code") val code: String,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "open") val open: Double,
+    @ColumnInfo(name = "close") val close: Double,
+    @ColumnInfo(name = "high") val high: Double,
+    @ColumnInfo(name = "low") val low: Double,
+    @ColumnInfo(name = "volume") val volume: Long,
+    @ColumnInfo(name = "amount") val amount: Double,
+    @ColumnInfo(name = "change_pct") val changePct: Double,
+    @ColumnInfo(name = "turnover_rate") val turnoverRate: Double = 0.0,
+    @ColumnInfo(name = "main_net_inflow") val mainNetInflow: Double = 0.0,
+    @ColumnInfo(name = "pe") val pe: Double = 0.0,
+    @ColumnInfo(name = "pb") val pb: Double = 0.0,
+    @ColumnInfo(name = "market_cap") val marketCap: Double = 0.0,
+    @ColumnInfo(name = "roe_ttm") val roeTTM: Double = 0.0,
+    @ColumnInfo(name = "gross_margin_ttm") val grossMarginTTM: Double = 0.0,
+    @ColumnInfo(name = "debt_to_asset") val debtToAsset: Double = 0.0,
+    @ColumnInfo(name = "operating_cash_flow") val operatingCashFlow: Double = 0.0
+)
+
+/** 2026-12-05：本机选股统计用的轻量投影（date + close）。 */
+data class ClosePoint(
+    @ColumnInfo(name = "date") val date: String,
+    @ColumnInfo(name = "close") val close: Double,
+    @ColumnInfo(name = "high") val high: Double = 0.0
+)
+
+/** 代码 + K线根数（扫描池过滤用）。 */
+data class CodeCount(
+    @ColumnInfo(name = "code") val code: String,
+    @ColumnInfo(name = "n") val n: Int
+)

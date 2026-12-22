@@ -1,0 +1,271 @@
+{
+  "date": "2026-10-27",
+  "plans": {
+    "sh601398": {
+      "base": 8.58,
+      "pred_low": 8.516,
+      "pred_high": 8.671,
+      "amp_pct": 1.81,
+      "up_share": 0.586,
+      "enough": false,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 0.99,
+        "a20": 1.81,
+        "zone": "高位",
+        "pos60": -0.8,
+        "t_ok": false,
+        "note": "高位+极静：无人问津易阴跌（60日 -5.14%%），做T空间也不足"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-10-26",
+      "buy_tiers": [
+        8.535,
+        8.555,
+        8.574
+      ],
+      "sell_tiers": [
+        8.613,
+        8.632,
+        8.652
+      ],
+      "code": "sh601398",
+      "name": "",
+      "created_at": "2026-10-27 15:21:42",
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh603986": {
+      "base": 276.45,
+      "pred_low": 268.165,
+      "pred_high": 281.331,
+      "amp_pct": 4.76,
+      "up_share": 0.371,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 0.87,
+        "a20": 4.95,
+        "zone": "低位",
+        "pos60": -39.3,
+        "t_ok": true,
+        "note": "常态+低位：振幅 4.95%（自身常态 0.87 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-10-26",
+      "buy_tiers": [
+        269.811,
+        271.457,
+        273.102
+      ],
+      "sell_tiers": [
+        276.394,
+        278.04,
+        279.685
+      ],
+      "code": "sh603986",
+      "name": "",
+      "created_at": "2026-10-27 15:21:43",
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh600188": {
+      "base": 18.32,
+      "pred_low": 18.043,
+      "pred_high": 18.658,
+      "amp_pct": 3.36,
+      "up_share": 0.549,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 0.79,
+        "a20": 3.35,
+        "zone": "低位",
+        "pos60": -23.1,
+        "t_ok": true,
+        "note": "常态+低位：振幅 3.35%（自身常态 0.79 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-10-26",
+      "buy_tiers": [
+        18.12,
+        18.197,
+        18.274
+      ],
+      "sell_tiers": [
+        18.427,
+        18.504,
+        18.581
+      ],
+      "code": "sh600188",
+      "name": "",
+      "created_at": "2026-10-27 15:21:44",
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz002156": {
+      "base": 44.56,
+      "pred_low": 43.179,
+      "pred_high": 45.349,
+      "amp_pct": 4.87,
+      "up_share": 0.363,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 0.88,
+        "a20": 4.91,
+        "zone": "低位",
+        "pos60": -41.9,
+        "t_ok": true,
+        "note": "常态+低位：振幅 4.91%（自身常态 0.88 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-10-26",
+      "buy_tiers": [
+        43.45,
+        43.721,
+        43.993
+      ],
+      "sell_tiers": [
+        44.535,
+        44.806,
+        45.078
+      ],
+      "code": "sz002156",
+      "name": "",
+      "created_at": "2026-10-27 15:21:45",
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz000977": {
+      "base": 57.16,
+      "pred_low": 56.069,
+      "pred_high": 57.964,
+      "amp_pct": 3.32,
+      "up_share": 0.424,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 0.68,
+        "a20": 3.32,
+        "zone": "低位",
+        "pos60": -35.9,
+        "t_ok": true,
+        "note": "常态+低位：振幅 3.32%（自身常态 0.68 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-10-26",
+      "buy_tiers": [
+        56.306,
+        56.543,
+        56.78
+      ],
+      "sell_tiers": [
+        57.253,
+        57.49,
+        57.727
+      ],
+      "code": "sz000977",
+      "name": "",
+      "created_at": "2026-10-27 15:21:46",
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sh600460": {
+      "base": 24.95,
+      "pred_low": 24.372,
+      "pred_high": 25.314,
+      "amp_pct": 3.78,
+      "up_share": 0.386,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 0.95,
+        "a20": 3.79,
+        "zone": "低位",
+        "pos60": -33.3,
+        "t_ok": true,
+        "note": "常态+低位：振幅 3.79%（自身常态 0.95 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-10-26",
+      "buy_tiers": [
+        24.49,
+        24.608,
+        24.725
+      ],
+      "sell_tiers": [
+        24.961,
+        25.078,
+        25.196
+      ],
+      "code": "sh600460",
+      "name": "",
+      "created_at": "2026-10-27 15:21:46",
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    },
+    "sz002837": {
+      "base": 42.97,
+      "pred_low": 41.741,
+      "pred_high": 43.531,
+      "amp_pct": 4.17,
+      "up_share": 0.313,
+      "enough": true,
+      "amp_regime": {
+        "grp": "常态",
+        "rel": 0.82,
+        "a20": 4.21,
+        "zone": "低位",
+        "pos60": -39.2,
+        "t_ok": true,
+        "note": "常态+低位：振幅 4.21%（自身常态 0.82 倍）"
+      },
+      "market_shift": 0.0,
+      "env_bias": 0.0,
+      "asof": "2026-10-26",
+      "buy_tiers": [
+        41.965,
+        42.188,
+        42.412
+      ],
+      "sell_tiers": [
+        42.86,
+        43.084,
+        43.307
+      ],
+      "code": "sz002837",
+      "name": "",
+      "created_at": "2026-10-27 15:21:47",
+      "regime": {
+        "down_streak": 2,
+        "up_streak": 3,
+        "label": "震荡"
+      }
+    }
+  }
+}

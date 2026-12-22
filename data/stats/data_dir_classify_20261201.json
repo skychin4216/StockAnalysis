@@ -1,0 +1,320 @@
+{
+  "note": "data/ 目录用途归类盘点（2026-12-01）。class 仅为建议去向；物理搬迁前置=先把写/读路径常量收口到统一 paths 模块，再批量改引用并冒烟。",
+  "class_summary": {
+    "ignore": {
+      "dirs": 1,
+      "files": 1,
+      "mb": 0.0
+    },
+    "log": {
+      "dirs": 3,
+      "files": 214,
+      "mb": 174.39
+    },
+    "cache_temp": {
+      "dirs": 16,
+      "files": 276,
+      "mb": 20.84
+    },
+    "runtime": {
+      "dirs": 1,
+      "files": 24,
+      "mb": 168.37
+    },
+    "ledger": {
+      "dirs": 7,
+      "files": 105,
+      "mb": 34.04
+    },
+    "backtest": {
+      "dirs": 7,
+      "files": 465,
+      "mb": 18.95
+    },
+    "review_chart": {
+      "dirs": 4,
+      "files": 1261,
+      "mb": 667.06
+    }
+  },
+  "dirs": [
+    {
+      "dir": "__pycache__",
+      "class": "ignore",
+      "files": 1,
+      "mb": 0.0
+    },
+    {
+      "dir": "_apk_logs",
+      "class": "log",
+      "files": 2,
+      "mb": 6.06
+    },
+    {
+      "dir": "auction",
+      "class": "cache_temp",
+      "files": 1,
+      "mb": 0.0
+    },
+    {
+      "dir": "auction_leaders",
+      "class": "cache_temp",
+      "files": 7,
+      "mb": 1.79
+    },
+    {
+      "dir": "_deleted_20261104",
+      "class": "cache_temp",
+      "files": 6,
+      "mb": 0.07
+    },
+    {
+      "dir": "_inbox",
+      "class": "cache_temp",
+      "files": 0,
+      "mb": 0.0
+    },
+    {
+      "dir": "_intraday_minute",
+      "class": "cache_temp",
+      "files": 0,
+      "mb": 0.0
+    },
+    {
+      "dir": "_locks",
+      "class": "cache_temp",
+      "files": 1,
+      "mb": 0.0
+    },
+    {
+      "dir": "_logs",
+      "class": "log",
+      "files": 204,
+      "mb": 166.25
+    },
+    {
+      "dir": "_outbox",
+      "class": "cache_temp",
+      "files": 6,
+      "mb": 0.01
+    },
+    {
+      "dir": "postmortem",
+      "class": "cache_temp",
+      "files": 2,
+      "mb": 0.01
+    },
+    {
+      "dir": "_processed",
+      "class": "cache_temp",
+      "files": 3,
+      "mb": 0.0
+    },
+    {
+      "dir": "_qmt_bridge",
+      "class": "runtime",
+      "files": 24,
+      "mb": 168.37
+    },
+    {
+      "dir": "records",
+      "class": "ledger",
+      "files": 13,
+      "mb": 0.05
+    },
+    {
+      "dir": "stats_archive",
+      "class": "backtest",
+      "files": 295,
+      "mb": 13.8
+    },
+    {
+      "dir": "apk_picks",
+      "class": "ledger",
+      "files": 2,
+      "mb": 0.07
+    },
+    {
+      "dir": "backtest_accuracy",
+      "class": "backtest",
+      "files": 25,
+      "mb": 0.59
+    },
+    {
+      "dir": "board_peg",
+      "class": "cache_temp",
+      "files": 27,
+      "mb": 1.54
+    },
+    {
+      "dir": "cache",
+      "class": "cache_temp",
+      "files": 156,
+      "mb": 4.53
+    },
+    {
+      "dir": "charts",
+      "class": "review_chart",
+      "files": 1,
+      "mb": 0.05
+    },
+    {
+      "dir": "combo_picks",
+      "class": "ledger",
+      "files": 2,
+      "mb": 0.02
+    },
+    {
+      "dir": "control_charts",
+      "class": "review_chart",
+      "files": 2,
+      "mb": 0.14
+    },
+    {
+      "dir": "cycle",
+      "class": "backtest",
+      "files": 103,
+      "mb": 0.6
+    },
+    {
+      "dir": "intraday",
+      "class": "cache_temp",
+      "files": 1,
+      "mb": 5.34
+    },
+    {
+      "dir": "logs",
+      "class": "log",
+      "files": 8,
+      "mb": 2.08
+    },
+    {
+      "dir": "minute_history",
+      "class": "cache_temp",
+      "files": 1,
+      "mb": 0.7
+    },
+    {
+      "dir": "morph",
+      "class": "ledger",
+      "files": 18,
+      "mb": 0.33
+    },
+    {
+      "dir": "params",
+      "class": "cache_temp",
+      "files": 51,
+      "mb": 6.84
+    },
+    {
+      "dir": "pick_charts",
+      "class": "review_chart",
+      "files": 15,
+      "mb": 1.17
+    },
+    {
+      "dir": "quad_refresh",
+      "class": "cache_temp",
+      "files": 13,
+      "mb": 0.01
+    },
+    {
+      "dir": "refer_docs",
+      "class": "cache_temp",
+      "files": 1,
+      "mb": 0.0
+    },
+    {
+      "dir": "reports",
+      "class": "backtest",
+      "files": 21,
+      "mb": 3.09
+    },
+    {
+      "dir": "review_history",
+      "class": "backtest",
+      "files": 16,
+      "mb": 0.21
+    },
+    {
+      "dir": "review_tables",
+      "class": "review_chart",
+      "files": 1243,
+      "mb": 665.7
+    },
+    {
+      "dir": "selection_records",
+      "class": "ledger",
+      "files": 25,
+      "mb": 33.21
+    },
+    {
+      "dir": "sim_picks",
+      "class": "ledger",
+      "files": 1,
+      "mb": 0.0
+    },
+    {
+      "dir": "stats",
+      "class": "backtest",
+      "files": 1,
+      "mb": 0.1
+    },
+    {
+      "dir": "t_plans",
+      "class": "ledger",
+      "files": 44,
+      "mb": 0.36
+    },
+    {
+      "dir": "wf_2008",
+      "class": "backtest",
+      "files": 4,
+      "mb": 0.56
+    }
+  ],
+  "top_level_files": {
+    "count": 742,
+    "by_ext": {
+      ".json": 449,
+      ".log": 103,
+      ".txt": 41,
+      ".png": 31,
+      ".jsonl": 30,
+      ".err": 14,
+      ".md": 11,
+      ".xml": 11,
+      ".csv": 6,
+      ".html": 5,
+      ".enc": 4,
+      ".py": 4,
+      ".flag": 3,
+      ".cs": 2,
+      ".bak_20261106": 2,
+      ".tmp": 2,
+      ".xlsx": 2,
+      ".bak_20261129": 1,
+      ".bak_20261130_010101": 1,
+      ".bak_20261130_013035": 1,
+      ".bak_20261130_013302": 1,
+      ".bak_20261130_021906": 1,
+      ".bak_20261130_023508": 1,
+      ".pklcache": 1,
+      ".db": 1,
+      ".svg": 1,
+      ".bak_2026-10-12": 1,
+      ".bak_20260925180549": 1,
+      ".bak_20260926001456": 1,
+      ".bak_20260926001535": 1,
+      ".bak_20261006230557": 1,
+      ".bak_20261006230603": 1,
+      ".bak_20261104231111": 1,
+      ".bak_20261106122928": 1,
+      ".bak_20261109170843": 1,
+      ".gz": 1,
+      ".apk": 1,
+      ".jpg": 1,
+      ".stale_20261130": 1
+    }
+  }
+}

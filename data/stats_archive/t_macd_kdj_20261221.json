@@ -1,0 +1,1024 @@
+{
+ "generated_at": "2026-12-21 00:54:25",
+ "window": "kline_shards 350 bars (~2025-06~2026-12), daily MACD(12,26,9)+KDJ(9,3,3) asof t-1",
+ "intraday_t": {
+  "etf": {
+   "red": {
+    "all": {
+     "n": 727,
+     "win": 63.0,
+     "mean": 0.2079,
+     "avg_win": 1.145,
+     "avg_loss": -1.388,
+     "pf": 1.405,
+     "pf_unweighted": 1.405,
+     "sum_w": 151.17,
+     "wsum": 727.0
+    },
+    "sell_first": {
+     "n": 382,
+     "win": 62.8,
+     "mean": 0.073,
+     "avg_win": 1.117,
+     "avg_loss": -1.692,
+     "pf": 1.116,
+     "pf_unweighted": 1.116,
+     "sum_w": 27.89,
+     "wsum": 382.0
+    },
+    "buy_first": {
+     "n": 345,
+     "win": 63.2,
+     "mean": 0.3573,
+     "avg_win": 1.176,
+     "avg_loss": -1.049,
+     "pf": 1.926,
+     "pf_unweighted": 1.926,
+     "sum_w": 123.28,
+     "wsum": 345.0
+    }
+   },
+   "red|超买J>=80": {
+    "all": {
+     "n": 390,
+     "win": 65.6,
+     "mean": 0.3538,
+     "avg_win": 1.168,
+     "avg_loss": -1.202,
+     "pf": 1.857,
+     "pf_unweighted": 1.857,
+     "sum_w": 137.97,
+     "wsum": 390.0
+    },
+    "sell_first": {
+     "n": 207,
+     "win": 66.7,
+     "mean": 0.3101,
+     "avg_win": 1.15,
+     "avg_loss": -1.37,
+     "pf": 1.679,
+     "pf_unweighted": 1.679,
+     "sum_w": 64.2,
+     "wsum": 207.0
+    },
+    "buy_first": {
+     "n": 183,
+     "win": 64.5,
+     "mean": 0.4032,
+     "avg_win": 1.189,
+     "avg_loss": -1.023,
+     "pf": 2.11,
+     "pf_unweighted": 2.11,
+     "sum_w": 73.78,
+     "wsum": 183.0
+    }
+   },
+   "red|超卖J<=20": {
+    "all": {
+     "n": 53,
+     "win": 71.7,
+     "mean": 0.0617,
+     "avg_win": 1.219,
+     "avg_loss": -2.87,
+     "pf": 1.076,
+     "pf_unweighted": 1.076,
+     "sum_w": 3.27,
+     "wsum": 53.0
+    },
+    "sell_first": {
+     "n": 27,
+     "win": 70.4,
+     "mean": -0.3731,
+     "avg_win": 1.147,
+     "avg_loss": -3.984,
+     "pf": 0.684,
+     "pf_unweighted": 0.684,
+     "sum_w": -10.07,
+     "wsum": 27.0
+    },
+    "buy_first": {
+     "n": 26,
+     "win": 73.1,
+     "mean": 0.5132,
+     "avg_win": 1.291,
+     "avg_loss": -1.598,
+     "pf": 2.193,
+     "pf_unweighted": 2.193,
+     "sum_w": 13.34,
+     "wsum": 26.0
+    }
+   },
+   "red|中性": {
+    "all": {
+     "n": 284,
+     "win": 57.7,
+     "mean": 0.0349,
+     "avg_win": 1.093,
+     "avg_loss": -1.411,
+     "pf": 1.059,
+     "pf_unweighted": 1.059,
+     "sum_w": 9.93,
+     "wsum": 284.0
+    },
+    "sell_first": {
+     "n": 148,
+     "win": 56.1,
+     "mean": -0.1773,
+     "avg_win": 1.055,
+     "avg_loss": -1.751,
+     "pf": 0.77,
+     "pf_unweighted": 0.77,
+     "sum_w": -26.23,
+     "wsum": 148.0
+    },
+    "buy_first": {
+     "n": 136,
+     "win": 59.6,
+     "mean": 0.2659,
+     "avg_win": 1.132,
+     "avg_loss": -1.009,
+     "pf": 1.651,
+     "pf_unweighted": 1.651,
+     "sum_w": 36.16,
+     "wsum": 136.0
+    }
+   },
+   "red|KD金叉": {
+    "all": {
+     "n": 466,
+     "win": 64.8,
+     "mean": 0.3249,
+     "avg_win": 1.139,
+     "avg_loss": -1.174,
+     "pf": 1.786,
+     "pf_unweighted": 1.786,
+     "sum_w": 151.4,
+     "wsum": 466.0
+    },
+    "sell_first": {
+     "n": 243,
+     "win": 66.3,
+     "mean": 0.2667,
+     "avg_win": 1.121,
+     "avg_loss": -1.411,
+     "pf": 1.56,
+     "pf_unweighted": 1.56,
+     "sum_w": 64.8,
+     "wsum": 243.0
+    },
+    "buy_first": {
+     "n": 223,
+     "win": 63.2,
+     "mean": 0.3884,
+     "avg_win": 1.159,
+     "avg_loss": -0.937,
+     "pf": 2.128,
+     "pf_unweighted": 2.128,
+     "sum_w": 86.6,
+     "wsum": 223.0
+    }
+   },
+   "red|KD死叉": {
+    "all": {
+     "n": 261,
+     "win": 59.8,
+     "mean": -0.0009,
+     "avg_win": 1.158,
+     "avg_loss": -1.723,
+     "pf": 0.999,
+     "pf_unweighted": 0.999,
+     "sum_w": -0.23,
+     "wsum": 261.0
+    },
+    "sell_first": {
+     "n": 139,
+     "win": 56.8,
+     "mean": -0.2655,
+     "avg_win": 1.109,
+     "avg_loss": -2.075,
+     "pf": 0.704,
+     "pf_unweighted": 0.704,
+     "sum_w": -36.91,
+     "wsum": 139.0
+    },
+    "buy_first": {
+     "n": 122,
+     "win": 63.1,
+     "mean": 0.3006,
+     "avg_win": 1.208,
+     "avg_loss": -1.253,
+     "pf": 1.651,
+     "pf_unweighted": 1.651,
+     "sum_w": 36.68,
+     "wsum": 122.0
+    }
+   },
+   "green": {
+    "all": {
+     "n": 828,
+     "win": 65.8,
+     "mean": 0.3531,
+     "avg_win": 1.179,
+     "avg_loss": -1.238,
+     "pf": 1.835,
+     "pf_unweighted": 1.835,
+     "sum_w": 292.38,
+     "wsum": 828.0
+    },
+    "sell_first": {
+     "n": 422,
+     "win": 62.3,
+     "mean": 0.1946,
+     "avg_win": 1.157,
+     "avg_loss": -1.398,
+     "pf": 1.37,
+     "pf_unweighted": 1.37,
+     "sum_w": 82.14,
+     "wsum": 422.0
+    },
+    "buy_first": {
+     "n": 406,
+     "win": 69.5,
+     "mean": 0.5178,
+     "avg_win": 1.2,
+     "avg_loss": -1.033,
+     "pf": 2.641,
+     "pf_unweighted": 2.641,
+     "sum_w": 210.24,
+     "wsum": 406.0
+    }
+   },
+   "green|超买J>=80": {
+    "all": {
+     "n": 44,
+     "win": 59.1,
+     "mean": 0.0099,
+     "avg_win": 1.096,
+     "avg_loss": -1.559,
+     "pf": 1.015,
+     "pf_unweighted": 1.015,
+     "sum_w": 0.43,
+     "wsum": 44.0
+    },
+    "sell_first": {
+     "n": 25,
+     "win": 56.0,
+     "mean": -0.0679,
+     "avg_win": 1.06,
+     "avg_loss": -1.504,
+     "pf": 0.897,
+     "pf_unweighted": 0.897,
+     "sum_w": -1.7,
+     "wsum": 25.0
+    },
+    "buy_first": {
+     "n": 19,
+     "win": 63.2,
+     "mean": 0.1122,
+     "avg_win": 1.137,
+     "avg_loss": -1.644,
+     "pf": 1.185,
+     "pf_unweighted": 1.185,
+     "sum_w": 2.13,
+     "wsum": 19.0
+    }
+   },
+   "green|超卖J<=20": {
+    "all": {
+     "n": 426,
+     "win": 70.4,
+     "mean": 0.4555,
+     "avg_win": 1.224,
+     "avg_loss": -1.374,
+     "pf": 2.121,
+     "pf_unweighted": 2.121,
+     "sum_w": 194.06,
+     "wsum": 426.0
+    },
+    "sell_first": {
+     "n": 217,
+     "win": 68.7,
+     "mean": 0.3641,
+     "avg_win": 1.2,
+     "avg_loss": -1.468,
+     "pf": 1.792,
+     "pf_unweighted": 1.792,
+     "sum_w": 79.01,
+     "wsum": 217.0
+    },
+    "buy_first": {
+     "n": 209,
+     "win": 72.2,
+     "mean": 0.5505,
+     "avg_win": 1.247,
+     "avg_loss": -1.264,
+     "pf": 2.57,
+     "pf_unweighted": 2.57,
+     "sum_w": 115.06,
+     "wsum": 209.0
+    }
+   },
+   "green|中性": {
+    "all": {
+     "n": 358,
+     "win": 61.2,
+     "mean": 0.2734,
+     "avg_win": 1.128,
+     "avg_loss": -1.073,
+     "pf": 1.656,
+     "pf_unweighted": 1.656,
+     "sum_w": 97.88,
+     "wsum": 358.0
+    },
+    "sell_first": {
+     "n": 180,
+     "win": 55.6,
+     "mean": 0.0268,
+     "avg_win": 1.107,
+     "avg_loss": -1.323,
+     "pf": 1.046,
+     "pf_unweighted": 1.046,
+     "sum_w": 4.83,
+     "wsum": 180.0
+    },
+    "buy_first": {
+     "n": 178,
+     "win": 66.9,
+     "mean": 0.5228,
+     "avg_win": 1.146,
+     "avg_loss": -0.734,
+     "pf": 3.149,
+     "pf_unweighted": 3.149,
+     "sum_w": 93.05,
+     "wsum": 178.0
+    }
+   },
+   "green|KD金叉": {
+    "all": {
+     "n": 255,
+     "win": 60.8,
+     "mean": 0.1987,
+     "avg_win": 1.139,
+     "avg_loss": -1.258,
+     "pf": 1.403,
+     "pf_unweighted": 1.403,
+     "sum_w": 50.68,
+     "wsum": 255.0
+    },
+    "sell_first": {
+     "n": 129,
+     "win": 56.6,
+     "mean": -0.0558,
+     "avg_win": 1.109,
+     "avg_loss": -1.574,
+     "pf": 0.918,
+     "pf_unweighted": 0.918,
+     "sum_w": -7.2,
+     "wsum": 129.0
+    },
+    "buy_first": {
+     "n": 126,
+     "win": 65.1,
+     "mean": 0.4594,
+     "avg_win": 1.165,
+     "avg_loss": -0.856,
+     "pf": 2.536,
+     "pf_unweighted": 2.536,
+     "sum_w": 57.88,
+     "wsum": 126.0
+    }
+   },
+   "green|KD死叉": {
+    "all": {
+     "n": 573,
+     "win": 68.1,
+     "mean": 0.4218,
+     "avg_win": 1.195,
+     "avg_loss": -1.227,
+     "pf": 2.077,
+     "pf_unweighted": 2.077,
+     "sum_w": 241.7,
+     "wsum": 573.0
+    },
+    "sell_first": {
+     "n": 293,
+     "win": 64.8,
+     "mean": 0.3049,
+     "avg_win": 1.176,
+     "avg_loss": -1.302,
+     "pf": 1.666,
+     "pf_unweighted": 1.666,
+     "sum_w": 89.34,
+     "wsum": 293.0
+    },
+    "buy_first": {
+     "n": 280,
+     "win": 71.4,
+     "mean": 0.5441,
+     "avg_win": 1.214,
+     "avg_loss": -1.13,
+     "pf": 2.685,
+     "pf_unweighted": 2.685,
+     "sum_w": 152.36,
+     "wsum": 280.0
+    }
+   }
+  },
+  "stock": {
+   "red": {
+    "all": {
+     "n": 155990,
+     "win": 79.5,
+     "mean": 0.5362,
+     "avg_win": 1.294,
+     "avg_loss": -2.393,
+     "pf": 2.09,
+     "pf_unweighted": 2.09,
+     "sum_w": 83645.95,
+     "wsum": 155990.0
+    },
+    "sell_first": {
+     "n": 79377,
+     "win": 79.0,
+     "mean": 0.4506,
+     "avg_win": 1.288,
+     "avg_loss": -2.697,
+     "pf": 1.795,
+     "pf_unweighted": 1.795,
+     "sum_w": 35769.15,
+     "wsum": 79377.0
+    },
+    "buy_first": {
+     "n": 76613,
+     "win": 79.9,
+     "mean": 0.6249,
+     "avg_win": 1.299,
+     "avg_loss": -2.063,
+     "pf": 2.51,
+     "pf_unweighted": 2.51,
+     "sum_w": 47876.79,
+     "wsum": 76613.0
+    }
+   },
+   "red|超买J>=80": {
+    "all": {
+     "n": 66378,
+     "win": 80.2,
+     "mean": 0.5365,
+     "avg_win": 1.297,
+     "avg_loss": -2.538,
+     "pf": 2.066,
+     "pf_unweighted": 2.066,
+     "sum_w": 35611.66,
+     "wsum": 66378.0
+    },
+    "sell_first": {
+     "n": 33627,
+     "win": 79.9,
+     "mean": 0.4617,
+     "avg_win": 1.295,
+     "avg_loss": -2.849,
+     "pf": 1.806,
+     "pf_unweighted": 1.806,
+     "sum_w": 15526.11,
+     "wsum": 33627.0
+    },
+    "buy_first": {
+     "n": 32751,
+     "win": 80.4,
+     "mean": 0.6133,
+     "avg_win": 1.3,
+     "avg_loss": -2.211,
+     "pf": 2.418,
+     "pf_unweighted": 2.418,
+     "sum_w": 20085.54,
+     "wsum": 32751.0
+    }
+   },
+   "red|超卖J<=20": {
+    "all": {
+     "n": 12025,
+     "win": 78.5,
+     "mean": 0.5464,
+     "avg_win": 1.292,
+     "avg_loss": -2.182,
+     "pf": 2.166,
+     "pf_unweighted": 2.166,
+     "sum_w": 6570.46,
+     "wsum": 12025.0
+    },
+    "sell_first": {
+     "n": 5994,
+     "win": 78.9,
+     "mean": 0.4956,
+     "avg_win": 1.286,
+     "avg_loss": -2.46,
+     "pf": 1.955,
+     "pf_unweighted": 1.955,
+     "sum_w": 2970.83,
+     "wsum": 5994.0
+    },
+    "buy_first": {
+     "n": 6031,
+     "win": 78.1,
+     "mean": 0.5969,
+     "avg_win": 1.299,
+     "avg_loss": -1.914,
+     "pf": 2.427,
+     "pf_unweighted": 2.427,
+     "sum_w": 3599.63,
+     "wsum": 6031.0
+    }
+   },
+   "red|中性": {
+    "all": {
+     "n": 77587,
+     "win": 79.0,
+     "mean": 0.5344,
+     "avg_win": 1.291,
+     "avg_loss": -2.31,
+     "pf": 2.101,
+     "pf_unweighted": 2.101,
+     "sum_w": 41463.83,
+     "wsum": 77587.0
+    },
+    "sell_first": {
+     "n": 39756,
+     "win": 78.2,
+     "mean": 0.4345,
+     "avg_win": 1.284,
+     "avg_loss": -2.613,
+     "pf": 1.763,
+     "pf_unweighted": 1.763,
+     "sum_w": 17272.21,
+     "wsum": 39756.0
+    },
+    "buy_first": {
+     "n": 37831,
+     "win": 79.8,
+     "mean": 0.6395,
+     "avg_win": 1.299,
+     "avg_loss": -1.965,
+     "pf": 2.611,
+     "pf_unweighted": 2.611,
+     "sum_w": 24191.62,
+     "wsum": 37831.0
+    }
+   },
+   "red|KD金叉": {
+    "all": {
+     "n": 99145,
+     "win": 79.4,
+     "mean": 0.5264,
+     "avg_win": 1.292,
+     "avg_loss": -2.418,
+     "pf": 2.054,
+     "pf_unweighted": 2.054,
+     "sum_w": 52185.66,
+     "wsum": 99145.0
+    },
+    "sell_first": {
+     "n": 50511,
+     "win": 78.9,
+     "mean": 0.4436,
+     "avg_win": 1.288,
+     "avg_loss": -2.72,
+     "pf": 1.774,
+     "pf_unweighted": 1.774,
+     "sum_w": 22404.28,
+     "wsum": 50511.0
+    },
+    "buy_first": {
+     "n": 48634,
+     "win": 79.8,
+     "mean": 0.6124,
+     "avg_win": 1.296,
+     "avg_loss": -2.09,
+     "pf": 2.45,
+     "pf_unweighted": 2.45,
+     "sum_w": 29781.38,
+     "wsum": 48634.0
+    }
+   },
+   "red|KD死叉": {
+    "all": {
+     "n": 56845,
+     "win": 79.6,
+     "mean": 0.5534,
+     "avg_win": 1.296,
+     "avg_loss": -2.35,
+     "pf": 2.156,
+     "pf_unweighted": 2.156,
+     "sum_w": 31460.29,
+     "wsum": 56845.0
+    },
+    "sell_first": {
+     "n": 28866,
+     "win": 79.1,
+     "mean": 0.463,
+     "avg_win": 1.289,
+     "avg_loss": -2.657,
+     "pf": 1.833,
+     "pf_unweighted": 1.833,
+     "sum_w": 13364.88,
+     "wsum": 28866.0
+    },
+    "buy_first": {
+     "n": 27979,
+     "win": 80.2,
+     "mean": 0.6467,
+     "avg_win": 1.304,
+     "avg_loss": -2.016,
+     "pf": 2.621,
+     "pf_unweighted": 2.621,
+     "sum_w": 18095.41,
+     "wsum": 27979.0
+    }
+   },
+   "green": {
+    "all": {
+     "n": 151455,
+     "win": 78.9,
+     "mean": 0.5452,
+     "avg_win": 1.287,
+     "avg_loss": -2.227,
+     "pf": 2.16,
+     "pf_unweighted": 2.16,
+     "sum_w": 82577.53,
+     "wsum": 151455.0
+    },
+    "sell_first": {
+     "n": 76279,
+     "win": 78.9,
+     "mean": 0.4939,
+     "avg_win": 1.277,
+     "avg_loss": -2.428,
+     "pf": 1.962,
+     "pf_unweighted": 1.962,
+     "sum_w": 37677.75,
+     "wsum": 76279.0
+    },
+    "buy_first": {
+     "n": 75176,
+     "win": 78.9,
+     "mean": 0.5973,
+     "avg_win": 1.297,
+     "avg_loss": -2.023,
+     "pf": 2.401,
+     "pf_unweighted": 2.401,
+     "sum_w": 44899.78,
+     "wsum": 75176.0
+    }
+   },
+   "green|超买J>=80": {
+    "all": {
+     "n": 5994,
+     "win": 79.2,
+     "mean": 0.4975,
+     "avg_win": 1.288,
+     "avg_loss": -2.507,
+     "pf": 1.953,
+     "pf_unweighted": 1.953,
+     "sum_w": 2982.18,
+     "wsum": 5994.0
+    },
+    "sell_first": {
+     "n": 3120,
+     "win": 79.9,
+     "mean": 0.4478,
+     "avg_win": 1.287,
+     "avg_loss": -2.895,
+     "pf": 1.771,
+     "pf_unweighted": 1.771,
+     "sum_w": 1397.13,
+     "wsum": 3120.0
+    },
+    "buy_first": {
+     "n": 2874,
+     "win": 78.3,
+     "mean": 0.5515,
+     "avg_win": 1.29,
+     "avg_loss": -2.117,
+     "pf": 2.202,
+     "pf_unweighted": 2.202,
+     "sum_w": 1585.06,
+     "wsum": 2874.0
+    }
+   },
+   "green|超卖J<=20": {
+    "all": {
+     "n": 84280,
+     "win": 79.4,
+     "mean": 0.568,
+     "avg_win": 1.289,
+     "avg_loss": -2.211,
+     "pf": 2.246,
+     "pf_unweighted": 2.246,
+     "sum_w": 47866.98,
+     "wsum": 84280.0
+    },
+    "sell_first": {
+     "n": 42061,
+     "win": 79.3,
+     "mean": 0.529,
+     "avg_win": 1.279,
+     "avg_loss": -2.349,
+     "pf": 2.089,
+     "pf_unweighted": 2.089,
+     "sum_w": 22250.63,
+     "wsum": 42061.0
+    },
+    "buy_first": {
+     "n": 42219,
+     "win": 79.5,
+     "mean": 0.6067,
+     "avg_win": 1.3,
+     "avg_loss": -2.073,
+     "pf": 2.425,
+     "pf_unweighted": 2.425,
+     "sum_w": 25616.36,
+     "wsum": 42219.0
+    }
+   },
+   "green|中性": {
+    "all": {
+     "n": 61181,
+     "win": 78.2,
+     "mean": 0.5186,
+     "avg_win": 1.283,
+     "avg_loss": -2.222,
+     "pf": 2.07,
+     "pf_unweighted": 2.07,
+     "sum_w": 31728.36,
+     "wsum": 61181.0
+    },
+    "sell_first": {
+     "n": 31098,
+     "win": 78.1,
+     "mean": 0.4512,
+     "avg_win": 1.274,
+     "avg_loss": -2.485,
+     "pf": 1.829,
+     "pf_unweighted": 1.829,
+     "sum_w": 14030.0,
+     "wsum": 31098.0
+    },
+    "buy_first": {
+     "n": 30083,
+     "win": 78.3,
+     "mean": 0.5883,
+     "avg_win": 1.293,
+     "avg_loss": -1.949,
+     "pf": 2.389,
+     "pf_unweighted": 2.389,
+     "sum_w": 17698.37,
+     "wsum": 30083.0
+    }
+   },
+   "green|KD金叉": {
+    "all": {
+     "n": 51515,
+     "win": 78.2,
+     "mean": 0.5196,
+     "avg_win": 1.281,
+     "avg_loss": -2.203,
+     "pf": 2.08,
+     "pf_unweighted": 2.08,
+     "sum_w": 26768.12,
+     "wsum": 51515.0
+    },
+    "sell_first": {
+     "n": 26468,
+     "win": 78.2,
+     "mean": 0.4557,
+     "avg_win": 1.272,
+     "avg_loss": -2.473,
+     "pf": 1.845,
+     "pf_unweighted": 1.845,
+     "sum_w": 12060.45,
+     "wsum": 26468.0
+    },
+    "buy_first": {
+     "n": 25047,
+     "win": 78.1,
+     "mean": 0.5872,
+     "avg_win": 1.29,
+     "avg_loss": -1.919,
+     "pf": 2.397,
+     "pf_unweighted": 2.397,
+     "sum_w": 14707.67,
+     "wsum": 25047.0
+    }
+   },
+   "green|KD死叉": {
+    "all": {
+     "n": 99940,
+     "win": 79.3,
+     "mean": 0.5584,
+     "avg_win": 1.29,
+     "avg_loss": -2.24,
+     "pf": 2.203,
+     "pf_unweighted": 2.203,
+     "sum_w": 55809.41,
+     "wsum": 99940.0
+    },
+    "sell_first": {
+     "n": 49811,
+     "win": 79.2,
+     "mean": 0.5143,
+     "avg_win": 1.28,
+     "avg_loss": -2.402,
+     "pf": 2.029,
+     "pf_unweighted": 2.029,
+     "sum_w": 25617.3,
+     "wsum": 49811.0
+    },
+    "buy_first": {
+     "n": 50129,
+     "win": 79.3,
+     "mean": 0.6023,
+     "avg_win": 1.3,
+     "avg_loss": -2.079,
+     "pf": 2.403,
+     "pf_unweighted": 2.403,
+     "sum_w": 30192.11,
+     "wsum": 50129.0
+    }
+   }
+  }
+ },
+ "red_to_green_trim5": {
+  "etf": {
+   "ALL": {
+    "trim5": {
+     "n": 73,
+     "win": 54.8,
+     "mean": 0.7144,
+     "avg_win": 3.296,
+     "avg_loss": -2.415,
+     "pf": 1.654,
+     "pf_unweighted": 1.654,
+     "sum_w": 52.15,
+     "wsum": 73.0
+    },
+    "fwd5_mean": -0.897
+   },
+   "J<=20": {
+    "trim5": {
+     "n": 35,
+     "win": 60.0,
+     "mean": 0.7256,
+     "avg_win": 2.928,
+     "avg_loss": -2.577,
+     "pf": 1.704,
+     "pf_unweighted": 1.704,
+     "sum_w": 25.4,
+     "wsum": 35.0
+    },
+    "fwd5_mean": -0.987
+   },
+   "J>=80": {
+    "trim5": {
+     "n": 1,
+     "win": 100.0,
+     "mean": 5.2861,
+     "avg_win": 5.286,
+     "avg_loss": 0.0,
+     "pf": 0.0,
+     "pf_unweighted": 0.0,
+     "sum_w": 5.29,
+     "wsum": 1.0
+    },
+    "fwd5_mean": -3.456
+   },
+   "J20-80": {
+    "trim5": {
+     "n": 37,
+     "win": 48.6,
+     "mean": 0.5802,
+     "avg_win": 3.615,
+     "avg_loss": -2.295,
+     "pf": 1.492,
+     "pf_unweighted": 1.492,
+     "sum_w": 21.47,
+     "wsum": 37.0
+    },
+    "fwd5_mean": -0.744
+   },
+   "KD死叉": {
+    "trim5": {
+     "n": 67,
+     "win": 52.2,
+     "mean": 0.6311,
+     "avg_win": 3.484,
+     "avg_loss": -2.49,
+     "pf": 1.531,
+     "pf_unweighted": 1.531,
+     "sum_w": 42.28,
+     "wsum": 67.0
+    },
+    "fwd5_mean": -0.889
+   },
+   "KD金叉": {
+    "trim5": {
+     "n": 6,
+     "win": 83.3,
+     "mean": 1.6441,
+     "avg_win": 1.977,
+     "avg_loss": -0.018,
+     "pf": 545.489,
+     "pf_unweighted": 545.489,
+     "sum_w": 9.86,
+     "wsum": 6.0
+    },
+    "fwd5_mean": -0.997
+   }
+  },
+  "stock": {
+   "ALL": {
+    "trim5": {
+     "n": 8914,
+     "win": 53.1,
+     "mean": -0.2824,
+     "avg_win": 5.858,
+     "avg_loss": -7.236,
+     "pf": 0.917,
+     "pf_unweighted": 0.917,
+     "sum_w": -2517.56,
+     "wsum": 8914.0
+    },
+    "fwd5_mean": 0.033
+   },
+   "J<=20": {
+    "trim5": {
+     "n": 5610,
+     "win": 51.2,
+     "mean": -0.3753,
+     "avg_win": 5.828,
+     "avg_loss": -6.892,
+     "pf": 0.888,
+     "pf_unweighted": 0.888,
+     "sum_w": -2105.31,
+     "wsum": 5610.0
+    },
+    "fwd5_mean": 0.113
+   },
+   "J>=80": {
+    "trim5": {
+     "n": 31,
+     "win": 51.6,
+     "mean": -0.0288,
+     "avg_win": 7.01,
+     "avg_loss": -7.537,
+     "pf": 0.992,
+     "pf_unweighted": 0.992,
+     "sum_w": -0.89,
+     "wsum": 31.0
+    },
+    "fwd5_mean": -0.325
+   },
+   "J20-80": {
+    "trim5": {
+     "n": 3273,
+     "win": 56.3,
+     "mean": -0.1257,
+     "avg_win": 5.893,
+     "avg_loss": -7.893,
+     "pf": 0.964,
+     "pf_unweighted": 0.964,
+     "sum_w": -411.36,
+     "wsum": 3273.0
+    },
+    "fwd5_mean": -0.099
+   },
+   "KD死叉": {
+    "trim5": {
+     "n": 8404,
+     "win": 53.0,
+     "mean": -0.2666,
+     "avg_win": 5.853,
+     "avg_loss": -7.178,
+     "pf": 0.921,
+     "pf_unweighted": 0.921,
+     "sum_w": -2240.89,
+     "wsum": 8404.0
+    },
+    "fwd5_mean": 0.025
+   },
+   "KD金叉": {
+    "trim5": {
+     "n": 510,
+     "win": 54.3,
+     "mean": -0.5425,
+     "avg_win": 5.923,
+     "avg_loss": -8.229,
+     "pf": 0.856,
+     "pf_unweighted": 0.856,
+     "sum_w": -276.67,
+     "wsum": 510.0
+    },
+    "fwd5_mean": 0.172
+   }
+  }
+ }
+}

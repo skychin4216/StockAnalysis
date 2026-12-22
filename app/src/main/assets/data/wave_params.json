@@ -1,0 +1,346 @@
+{
+  "updated": "2026-11-22",
+  "global": {
+    "wave_disc_pct": 4.5,
+    "wave_first_atr": 3.0,
+    "wave_trail_atr": 2.0,
+    "wave_stop_atr": 2.0,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "sector": {
+    "中药": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "乘用车": {
+      "wave_disc_pct": 2.5,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "传媒": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "传媒文化": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "保险": {
+      "wave_disc_pct": 2.5,
+      "wave_first_atr": 3,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "光通信": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "军工": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "农业种植": {
+      "wave_disc_pct": 3.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "创新药": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 3,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "券商": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 3,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "化学制药": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "化工": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 3,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "医疗器械": {
+      "wave_disc_pct": 2.5,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "半导体": {
+      "wave_disc_pct": 4.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "家电": {
+      "wave_disc_pct": 2.5,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "房地产": {
+      "wave_disc_pct": 4.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "有色金属": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "机器人": {
+      "wave_disc_pct": 4.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "林业": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "水泥建材": {
+      "wave_disc_pct": 2.5,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "汽车整车": {
+      "wave_disc_pct": 2.5,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "渔业": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "煤炭": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "生猪养殖": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 3,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "电力": {
+      "wave_disc_pct": 4.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "电网设备": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "白色家电": {
+      "wave_disc_pct": 2.5,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "白酒": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "端侧AI": {
+      "wave_disc_pct": 3.5,
+      "wave_first_atr": 3,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "证券": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 3,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "贵金属": {
+      "wave_disc_pct": 5.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "银行": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 4,
+      "wave_trail_atr": 2,
+      "wave_stop_atr": 2,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    },
+    "锂电池": {
+      "wave_disc_pct": 2.0,
+      "wave_first_atr": 2,
+      "wave_trail_atr": 1.5,
+      "wave_stop_atr": 1.5,
+      "wave_hold_max": 25,
+      "wave_res_min": 2
+    }
+  },
+  "style": {
+    "LOW_VOL": {
+      "wave_disc_pct": 4.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "MID_VOL": {
+      "wave_disc_pct": 5.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    },
+    "VOLATILE": {
+      "wave_disc_pct": 6.0,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 10,
+      "wave_res_min": 2
+    },
+    "WEAVE": {
+      "wave_disc_pct": 2.5,
+      "wave_take_profit_pct": 0.6,
+      "wave_stop_pct": 10,
+      "wave_hold_max": 15,
+      "wave_res_min": 2
+    }
+  },
+  "reliable": {
+    "中药": false,
+    "乘用车": false,
+    "传媒": true,
+    "传媒文化": true,
+    "保险": true,
+    "光通信": true,
+    "军工": true,
+    "农业种植": true,
+    "创新药": true,
+    "券商": true,
+    "化学制药": true,
+    "化工": true,
+    "医疗器械": true,
+    "半导体": true,
+    "家电": true,
+    "房地产": true,
+    "有色金属": true,
+    "机器人": true,
+    "林业": true,
+    "水泥建材": true,
+    "汽车整车": false,
+    "渔业": true,
+    "煤炭": true,
+    "生猪养殖": true,
+    "电力": true,
+    "电网设备": true,
+    "白色家电": true,
+    "白酒": true,
+    "端侧AI": true,
+    "证券": true,
+    "贵金属": true,
+    "银行": true,
+    "锂电池": true,
+    "LOW_VOL": true,
+    "MID_VOL": true,
+    "VOLATILE": true,
+    "WEAVE": true
+  }
+}

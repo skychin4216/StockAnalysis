@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<DagPipeline id="signal_unwind_dag" name="signal_unwind_pipeline" description="unwind">
+  <NodeList>
+    <Node id="signal_load" module="signal_load"/>
+    <Node id="signal_un_compute" module="signal_un_compute"/>
+    <Node id="signal_un_output" module="signal_un_output"/>
+  </NodeList>
+  <Links>
+    <Link><SourceNodeId>signal_load</SourceNodeId><TargetNodeId>signal_un_compute</TargetNodeId></Link>
+    <Link><SourceNodeId>signal_un_compute</SourceNodeId><TargetNodeId>signal_un_output</TargetNodeId></Link>
+  </Links>
+</DagPipeline>

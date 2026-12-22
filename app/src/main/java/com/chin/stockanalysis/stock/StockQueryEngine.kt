@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  *
  * ### v4.0 新增：后台预取（Prefetch）
  *
- * 为了像豆包一样快速响应，引入了**预测性缓存预热**机制：
+ * 为了像一样快速响应，引入了**预测性缓存预热**机制：
  * 1. `UserQueryHistory` 记录用户查询的高频股票/主题，持久化到 SharedPreferences
  * 2. `StockPrefetchScheduler` 在后台周期性（活跃时段5分钟/非活跃30分钟）拉取高频数据
  * 3. 预取数据以 10 分钟 TTL 写入缓存（而非交易中的 1s TTL）

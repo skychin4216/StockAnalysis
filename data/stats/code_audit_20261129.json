@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-29",
+  "repo": "e:/Android/StockAnalysis",
+  "scope": "2026-11-28~29 改动文件审查（任务4）",
+  "issues": [
+    {
+      "id": 1,
+      "type": "双端不一致",
+      "severity": "高",
+      "status": "fixed",
+      "file": "app/src/main/java/com/chin/stockanalysis/strategy/techsignal/WboShort.kt",
+      "location": "regimeBonus()",
+      "detail": "APK 用指数近20日涨跌±10%判市场档，PC _market_env.state3 用 chg5<=-4% 或 (c<MA60 且 pos60<=20 且 chg20<=-5%) 判跌透、c>MA20>MA60 且 chg20>=3% 判强势；档位不同导致 +5/+6/+2/+3 全线错位。",
+      "fix": "APK 改为取60根上证算 ret5/ret20/ma20/ma60/pos60，按 state3 同阈值判档。"
+    },
+    {
+      "id": 2,
+      "type": "双端不一致",
+      "severity": "中",
+      "status": "fixed",
+      "file": "app/src/main/java/com/chin/stockanalysis/strategy/techsignal/WboShort.kt",
+      "location": "regimeBonus() 中线档",
+      "detail": "PC 中线档有 up 且 peak6 则 +3，APK 完全缺失该分支。",
+      "fix": "APK 新增 peak6()（WboCore.turnMaps 的 sell 近2日），中线档补齐 +3。"
+    },
+    {
+      "id": 3,
+      "type": "双端不一致",
+      "severity": "中",
+      "status": "fixed",
+      "file": "app/src/main/java/com/chin/stockanalysis/strategy/techsignal/WboShort.kt",
+      "location": "kdjJ()",
+      "detail": "PC kdj_j 从第8根递归平滑到买点 i；APK 只从 max(8,i-8) 迭代9次，K/D 起点恒50导致 J 值偏差，熊市 J<20 的 +5 误判。",
+      "fix": "APK 改为 for(t in 8..i) 完整历史递归。"
+    },
+    {
+      "id": 4,
+      "type": "双端不一致",
+      "severity": "高",
+      "status": "fixed",
+      "file": "app/src/main/java/com/chin/stockanalysis/strategy/techsignal/WboShort.kt",
+      "location": "共振+8 判定",
+      "detail": "APK 误用做T强共振闸 ResonanceAlgo.resonance(win=3 最近一次动作口径)，PC 用 _resonance_gate.state_of_snaps(±TOL2 扩散+fresh10+activeBuy)，信号集合与档位不同。",
+      "fix": "APK 新增 resStrongBuy() 镜像 PC state_of_snaps / ResonanceGateNode.stateOf（末2日档>=3 且近10日无卖抵消买共振），替换 ResonanceAlgo 调用。"
+    },
+    {
+      "id": 5,
+      "type": "逻辑bug",
+      "severity": "中",
+      "status": "fixed",
+      "file": "smalltools/_market_regime_boost.py",
+      "location": "chg20()",
+      "detail": "字符串 close='0' 为 truthy 可通过上层 s.get('close') 过滤，c[i]/c[i-20] 除零。",
+      "fix": "加 c[i-20]<=0 返回 0.0 保护。"
+    },
+    {
+      "id": 6,
+      "type": "死代码",
+      "severity": "低",
+      "status": "fixed",
+      "file": "smalltools/_wbo_short.py + app/.../WboShort.kt",
+      "detail": "_mid_ma_bull/_obv_not_down 与 midMaBull/obvNotDown 自 §120 移除后无引用（全仓搜索仅定义处）。",
+      "fix": "双端删除。"
+    },
+    {
+      "id": 7,
+      "type": "死代码",
+      "severity": "低",
+      "status": "fixed",
+      "file": "smalltools/_find_july_aretrace.py",
+      "detail": "排序 key 残留 (-x['vol_ratio'] if False else x['drawdown'])。",
+      "fix": "简化为 x['drawdown']，语义不变。"
+    },
+    {
+      "id": 8,
+      "type": "行尾检查",
+      "severity": "信息",
+      "status": "checked_no_change",
+      "detail": "_wbo_short.py/WboShort.kt 为纯LF，git show HEAD 证实原本即LF（非本次改坏）；其余5个新建脚本为CRLF，正常。"
+    },
+    {
+      "id": 9,
+      "type": "性能评估",
+      "severity": "信息",
+      "status": "evaluated_no_change",
+      "detail": "peak6() 每次 build_turn_maps(snaps[:i+1]) 仅在中线档且 chg20>10% 时触发，单票最多一次，全池约几十万次操作(<1s)，非明显瓶颈；state_of_snaps 每票一次无循环内重复加载。未优化。"
+    },
+    {
+      "id": 10,
+      "type": "已知遗留差异",
+      "severity": "低",
+      "status": "pending",
+      "detail": "PC scan_short 从 data/picks/resonance_ambush.json 读共振埋伏 +20，APK 无该本地数据源，未实现。属数据可得性差异，不在本次双端口径清单。",
+      "fix": "待定：若需一致，需 PC 把共振埋伏候选随 push_latest.json 下发 APK。"
+    }
+  ],
+  "verification": {
+    "python_py_compile": "PASS 7/7",
+    "gradle_compileDebugKotlin": "BUILD SUCCESSFUL in 1m45s (21 tasks, 3 executed)"
+  },
+  "summary": {"found": 10, "fixed": 7, "checked_no_change": 1, "evaluated_no_change": 1, "pending": 1}
+}

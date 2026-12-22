@@ -1,0 +1,9 @@
+# 阿里云百炼 AccessKey —— 已从本文件移除（2026-12-13 安全告警）
+# 泄露的 AK ID LTAI5t9**************** 已在 GitHub 公开，必须立即在阿里云控制台：
+#   1) 禁用/删除该 AccessKey（不要只改本文件）
+#   2) 新建 AccessKey，Secret 只放本地 secrets 文件或环境变量，禁止提交 git
+#
+# 正确做法：
+#   export ALIBABA_CLOUD_ACCESS_KEY_ID=<新AK>
+#   export ALIBABA_CLOUD_ACCESS_KEY_SECRET=<新Secret>
+# 或写入仓库外受保护文件（如 ~/.alibabacloud/credentials），并在 .gitignore 排除。

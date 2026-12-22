@@ -1,0 +1,226 @@
+# -*- coding: utf-8 -*-
+"""通用命令表（2026-12-16）：数据驱动的命令清单，供 exe「🧰 工具 → 命令表」页渲染执行。
+
+设计要点（回应「StockAnalysis 应该在主 UI 之内、主 UI 包含很多 exe」的顾虑）：
+  · **组件宿主无关**：本模块只定义「命令表长什么样 + 占位符怎么替换」，不含任何
+    StockAnalysis 业务逻辑。别的 exe / 别的项目可以自带一份同格式的 JSON 命令表，
+    通过环境变量 `AQ_TOOL_COMMANDS`（分号分隔）挂进来，同一个页面合并展示。
+  · **命令表外置可编辑**：加载顺序 = 内置（本文件）→ 仓库 `data/tool_commands.json`
+    → 环境变量指向的外部表。外部表里可以写任意绝对路径的脚本/exe（如 D:\\QMT、
+    AlphaQuantSystem），于是「代码都在 StockAnalysis 下」的别扭自然消失。
+  · **不重写算法**：所有命令都是调用 smalltools 现有脚本 / gradle / adb / git，
+    exe 只做编排 + 展示（与 py_runner 纪律一致）。
+
+命令条目 schema：
+    {
+      "group":   "APK",              # 分组名（表格第一列）
+      "name":    "编译 APK",          # 显示名
+      "desc":    "gradlew assembleDebug",  # 说明（表格第二列）
+      "argv":    ["cmd.exe", "/c", "gradlew.bat", ":app:assembleDebug", "--no-daemon"],
+      "cwd":     "{repo}",            # 工作目录（占位符可写），空=继承 exe 目录
+      "shell":   False,              # True → 走 cmd.exe /c（.bat 用）
+      "danger":  False,              # True → 运行按钮标红 + 二次确认
+    }
+占位符（执行前替换）：
+    {python} 当前解释器（exe 模式自动找系统 python）· {repo} 仓库根
+    {smalltools} smalltools 目录 · {data} data 目录 · {exe} exe 所在目录
+"""
+import json
+import os
+
+# ── 内置命令表（StockAnalysis 自带工具）────────────────────────────────
+BUILTIN_COMMANDS = [
+    # APK：编译 / 只安装 / 编译安装 / 设备
+    {"group": "APK", "name": "编译 APK",
+     "desc": "gradlew :app:assembleDebug（cwd=仓库根）",
+     "argv": ["cmd.exe", "/c", "gradlew.bat", ":app:assembleDebug", "--no-daemon"],
+     "cwd": "{repo}", "shell": True},
+    # 2026-12-20：CodeBuddy 已编译好 APK 时，直接点这条安装，不再耗时重编译
+    {"group": "APK", "name": "安装 APK",
+     "desc": "只装已编译的 app-debug.apk（不重新编译）",
+     "argv": ["{python}", "{smalltools}/build_install_apk.py", "--install-only"],
+     "cwd": "{repo}", "danger": True},
+    # 2026-12-17：编译+安装一条龙（原来单独的「安装 APK 到手机」只装不编译）
+    {"group": "APK", "name": "编译安装 APK",
+     "desc": "assembleDebug + adb install -r 一条龙",
+     "argv": ["{python}", "{smalltools}/build_install_apk.py"],
+     "cwd": "{repo}", "danger": True},
+    {"group": "APK", "name": "查设备",
+     "desc": "adb devices（在线设备与授权状态）",
+     "argv": ["{adb}", "devices"], "cwd": "{repo}"},
+    {"group": "APK", "name": "抓取 APK 日志",
+     "desc": "logcat 过滤 StockAnalysis 崩溃栈",
+     "argv": ["{adb}", "logcat", "-d", "-t", "300",
+              "AndroidRuntime:E", "com.chin.stockanalysis:V", "*:S"],
+     "cwd": "{repo}"},
+
+    # 守护：统一走 smalltools/daemon/daemon_ctl.py
+    {"group": "守护", "name": "守护状态",
+     "desc": "daemon_ctl status（存活/心跳/日志新鲜度）",
+     "argv": ["{python}", "{smalltools}/daemon/daemon_ctl.py", "status"],
+     "cwd": "{repo}"},
+    {"group": "守护", "name": "守护健康体检",
+     "desc": "daemon_ctl health（探针自检 + 失败退避表 + 最近运维留痕）",
+     "argv": ["{python}", "{smalltools}/daemon/daemon_ctl.py", "health"],
+     "cwd": "{repo}"},
+    {"group": "守护", "name": "拉起全部守护",
+     "desc": "daemon_ctl start all（休市日请带 --force）",
+     "argv": ["{python}", "{smalltools}/daemon/daemon_ctl.py", "start", "all"],
+     "cwd": "{repo}"},
+    {"group": "守护", "name": "重启全部守护",
+     "desc": "daemon_ctl restart all（改代码后加载新逻辑）",
+     "argv": ["{python}", "{smalltools}/daemon/daemon_ctl.py", "restart", "all"],
+     "cwd": "{repo}", "danger": True},
+    {"group": "守护", "name": "publish 守护日志",
+     "desc": "daemon_ctl logs publish 80",
+     "argv": ["{python}", "{smalltools}/daemon/daemon_ctl.py", "logs", "publish", "80"],
+     "cwd": "{repo}"},
+
+    # 数据：体检与补数
+    {"group": "数据", "name": "QMT 日线新鲜度体检",
+     "desc": "qmt_dat_import --check（看 DAT 落后到哪天）",
+     "argv": ["{python}", "{smalltools}/qmt/qmt_dat_import.py", "--check"],
+     "cwd": "{repo}"},
+    {"group": "数据", "name": "K 线复权体检",
+     "desc": "kline_rebuild --audit（价格事实源健康度）",
+     "argv": ["{python}", "{smalltools}/kline/kline_rebuild.py", "--audit"],
+     "cwd": "{repo}"},
+    {"group": "数据", "name": "增量更新行情缓存",
+     "desc": "update_cache_inc.py（守护平时也在跑，盘中慎用）",
+     "argv": ["{python}", "{smalltools}/ingest/update_cache_inc.py"],
+     "cwd": "{repo}"},
+    {"group": "数据", "name": "K 线覆盖统计",
+     "desc": "看全池日线覆盖与缺口票",
+     "argv": ["{python}", "{smalltools}/kline/kline_store.py", "--coverage"],
+     "cwd": "{repo}"},
+
+    # Git
+    # ⚠ 2026-12-16 实测：IDE 安全沙箱内，exe 派生的 **git 子进程会被拦**
+    #   （git status → rc=5 ERROR_ACCESS_DENIED；git log → 输出串到别的仓）。
+    #   adb / python / smalltools 脚本不受影响（实测 rc=0 且输出正确）。
+    #   ⇒ git 类命令保留但注明限制，并提供「打开仓库终端」作为可靠替代。
+    {"group": "Git", "name": "git status",
+     "desc": "工作区改动（沙箱内可能 rc=5，失败请用「打开仓库终端」）",
+     "argv": ["git", "status", "--short"], "cwd": "{repo}"},
+    {"group": "Git", "name": "git log",
+     "desc": "最近 20 条提交（沙箱内可能串仓，建议用终端）",
+     "argv": ["git", "log", "--oneline", "-20"], "cwd": "{repo}"},
+    {"group": "Git", "name": "git diff --stat",
+     "desc": "当前未提交改动的文件统计（沙箱内可能 rc=5）",
+     "argv": ["git", "diff", "--stat"], "cwd": "{repo}"},
+    {"group": "Git", "name": "打开仓库终端",
+     "desc": "新开 cmd 窗口停在仓库根（沙箱内跑 git 的可靠替代）",
+     "argv": ["cmd.exe", "/c", "start", "", "cmd", "/k", "cd {repo}"], "cwd": "{repo}"},
+    {"group": "Git", "name": "推送到 alpha dev",
+     "desc": "git push alpha dev（主线仓库；沙箱内建议在终端执行）",
+     "argv": ["git", "push", "alpha", "dev"], "cwd": "{repo}", "danger": True},
+
+    # 构建（2026-12-17：删除「APK 编译（Kotlin）」—— 与「编译 APK」重复）
+    {"group": "构建", "name": "打包 exe（onedir）",
+     "desc": "build.py --mode 1 —— 会先关掉正在运行的 exe",
+     "argv": ["{python}", "{repo}/AutoQuant/build.py", "--mode", "1",
+              "--no-pause", "--kill"],
+     "cwd": "{repo}", "danger": True},
+]
+
+
+def _adb_path() -> str:
+    """adb 可执行：PATH → ANDROID_HOME/SDK platform-tools。"""
+    import shutil
+    p = shutil.which("adb")
+    if p:
+        return p
+    for base in (os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT"),
+                 os.path.join(os.environ.get("LOCALAPPDATA", ""), "Android", "Sdk")):
+        if base:
+            cand = os.path.join(base, "platform-tools", "adb.exe")
+            if os.path.isfile(cand):
+                return cand
+    return "adb"
+
+
+def placeholders() -> dict:
+    """占位符 → 实际路径。exe 模式下 python_exe 会去找系统 python。"""
+    ph = {"{exe}": os.path.dirname(os.path.abspath(__file__))}
+    try:
+        from ui.gui import py_runner as _pr
+        ph["{python}"] = _pr.python_exe() or "python"
+        ph["{repo}"] = _pr.repo_root() or ""
+        ph["{smalltools}"] = _pr.smalltools_dir() or ""
+        ph["{data}"] = _pr.data_dir() or ""
+    except Exception:                                        # noqa: BLE001
+        import sys
+        ph.setdefault("{python}", sys.executable)
+    ph["{adb}"] = _adb_path()
+    return ph
+
+
+def expand(text: str, ph: dict) -> str:
+    if not isinstance(text, str):
+        return text
+    for k, v in ph.items():
+        if k in text:
+            text = text.replace(k, v or "")
+    return text
+
+
+def command_sources() -> list:
+    """返回 [(来源标签, 文件路径)]：内置不算文件，外部表按加载顺序列出。"""
+    out = []
+    root = ""
+    try:
+        from ui.gui import py_runner as _pr
+        root = _pr.repo_root() or ""
+    except Exception:                                        # noqa: BLE001
+        pass
+    if root:
+        p = os.path.join(root, "data", "tool_commands.json")
+        if os.path.isfile(p):
+            out.append(("仓库 data/tool_commands.json", p))
+    for raw in (os.environ.get("AQ_TOOL_COMMANDS") or "").split(";"):
+        p = raw.strip()
+        if p and os.path.isfile(p):
+            out.append(("外部：" + p, p))
+    return out
+
+
+def load_commands() -> tuple:
+    """加载全部命令。返回 (commands, sources) —— sources 为已加载来源描述。"""
+    cmds = [dict(c) for c in BUILTIN_COMMANDS]
+    srcs = ["内置命令表（%d 条）" % len(cmds)]
+    for label, path in command_sources():
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            items = data.get("commands") if isinstance(data, dict) else data
+            if not isinstance(items, list):
+                continue
+            n = 0
+            for it in items:
+                if not isinstance(it, dict) or not it.get("argv"):
+                    continue
+                row = dict(it)
+                row.setdefault("group", "自定义")
+                row.setdefault("name", row["argv"][-1])
+                row.setdefault("desc", "")
+                cmds.append(row)
+                n += 1
+            srcs.append("%s（%d 条）" % (label, n))
+        except Exception as e:                               # noqa: BLE001
+            srcs.append("%s ⚠ 读取失败：%s" % (label, e))
+    return cmds, srcs
+
+
+def build_argv(cmd: dict, ph: dict) -> list:
+    """把命令条目展开成可执行 argv（shell=True 时交给 cmd.exe /c 拼成一行）。"""
+    argv = [expand(str(a), ph) for a in (cmd.get("argv") or [])]
+    if cmd.get("shell"):
+        line = " ".join(_quote(a) for a in argv)
+        return ["cmd.exe", "/c", line]
+    return argv
+
+
+def _quote(s: str) -> str:
+    if not s or any(c in s for c in ' \t"'):
+        return '"%s"' % s.replace('"', '\\"')
+    return s

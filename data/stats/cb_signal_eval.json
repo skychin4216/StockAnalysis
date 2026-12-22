@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-12-21 00:27:07",
+  "asof": "2026-12-20",
+  "live": false,
+  "caliber": "T+0 当日回转：止盈+2%/止损-3%（WBO_CB.py 同参数）；建仓价=信号tick价；分钟K从信号时刻后算先到止盈还是止损；无分钟K记待定。有效胜率=止盈/(止盈+止损)；盈亏比=平均有利/平均不利。",
+  "sample_n": 0,
+  "minute_codes": 0,
+  "t0_summary": {
+    "n": 0,
+    "win": null,
+    "mean": null,
+    "pl": null
+  },
+  "by_code": {},
+  "daily_status": "pending: CB 无日线分片，D+1/D+5 待 QMT 日线同步后自动生效",
+  "detail": []
+}

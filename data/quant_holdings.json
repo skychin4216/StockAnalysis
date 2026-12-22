@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "account": "quant_auto",
+  "updated_at": "2026-12-21 11:21:42",
+  "virtual_capital": 50000.0,
+  "positions": [
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sz000721",
+      "stockName": "西安饮食",
+      "quantity": 900,
+      "avgBuyPrice": 10.43,
+      "buyDate": "2026-12-18",
+      "periodType": "短线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    },
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sz002475",
+      "stockName": "立讯精密",
+      "quantity": 200,
+      "avgBuyPrice": 49.0,
+      "buyDate": "2026-12-21",
+      "periodType": "中线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    },
+    {
+      "accountId": "quant_auto",
+      "stockCode": "sz002475",
+      "stockName": "立讯精密",
+      "quantity": 200,
+      "avgBuyPrice": 49.0,
+      "buyDate": "2026-12-21",
+      "periodType": "中线",
+      "source": "auto_trader",
+      "t_phase": "hold"
+    }
+  ]
+}

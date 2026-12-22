@@ -12,8 +12,8 @@ import java.io.File
 /**
  * ## 国家队 / 大基金持有进出 usecase 的 APK 侧节点（2026-09-13 新增）
  *
- * 规则出处：`E:\Android\work\dev\选股思路\national_flow_research.md`、
- * `institutional_breakout_guide.md`（§8 FundFlowAnalyzer 流入/流出扫描）、
+ * 规则出处：`E:\Android\work\dev\选股思路\国家队资金研究.md`、
+ * `机构突破指南.md`（§8 FundFlowAnalyzer 流入/流出扫描）、
  * `institutional_breakout.py`（NATIONAL_AUTHORITY 权威性加权 / 连续两期确认）。
  *
  * 与 Python 引擎 `app/src/main/assets/usecases/usecase_pipeline.py` 的 `national_flow` 节点
@@ -22,7 +22,7 @@ import java.io.File
  *   · `etf_industry_scan_pipeline.xml`（阶段3，annotate）
  *   · `inst_holding_pipeline.xml`（filter 用法，覆盖「三周期选股 + 两个 ETF 链 + 实仓」汇总池）
  *
- * ★ 判定算法**单一事实源** = `smalltools/_national_flow.py`；资产 `data/_national_flow_hist.json`
+ * ★ 判定算法**单一事实源** = `smalltools/_national_flow.py`；资产 `data/national_flow_hist.json`
  *   内已含 `snap`（当前时点判定结果），双端**只读不算**，避免 Python / Kotlin / 推送表三处口径漂移。
  *
  * ★ 三条**直接持股**通道（2026-09-13 v2，回答「国家队/社保会不会直接买某只股票」）：
@@ -44,7 +44,7 @@ import java.io.File
  *   「退出」= 曾进前十大、现**连续 ≥2 期缺席**（每季披露，连续缺席即已退出）；
  *   否则会把 2015 年的一次新进一路带到 2026 年（实测 002371 国家队披露停在 2021Q1）。
  *
- * 数据资产：`data/_national_flow_hist.json`
+ * 数据资产：`data/national_flow_hist.json`
  *   （由 `smalltools/_national_flow.py --build` 抓取并同步到 assets，双端同源）
  */
 
@@ -56,7 +56,7 @@ private object NationalFlowStore {
 
     @Synchronized
     fun load(context: Context): JSONObject? {
-        val asset = "data/_national_flow_hist.json"
+        val asset = "data/national_flow_hist.json"
         val name = asset.substringAfterLast('/')
         val files = listOfNotNull(context.getExternalFilesDir(null), context.filesDir)
             .map { File(it, "data/$name") }.filter { it.isFile }
@@ -142,10 +142,10 @@ class NationalFlowNode(
 
         val snap = NationalFlowStore.snap(context.androidContext)
         if (snap == null || snap.length() == 0) {
-            context.log(nodeId, "✗ 缺 data/_national_flow_hist.json（国家队/大基金数据资产）")
+            context.log(nodeId, "✗ 缺 data/national_flow_hist.json（国家队/大基金数据资产）")
             val out = JSONObject(srcObj.toString())
                 .put("available", false)
-                .put("note", "缺 data/_national_flow_hist.json；先跑 smalltools/_national_flow.py --build")
+                .put("note", "缺 data/national_flow_hist.json；先跑 smalltools/_national_flow.py --build")
             context.setStageOutput(nodeId, out)
             return out
         }

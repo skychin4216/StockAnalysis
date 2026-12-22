@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2026-11-08：与「雷达」二级页搜索按钮同款（实心 #1565C0 + 白字，圆角 8dp） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#1565C0" />
+    <corners android:radius="8dp" />
+</shape>

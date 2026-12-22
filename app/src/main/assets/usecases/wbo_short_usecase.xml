@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WBO 短线主战场 usecase（2026-11-26），平台策略分组置顶 -->
+<usecase id="wbo_short" name="WBO主战场·波谷共振" category="选股类">
+  <description>Wave+BB+OBV 三源联合：波谷形态+谷拐上买，波峰形态+峰拐下卖。六维做精选标记，不做硬门槛。</description>
+  <steps>
+    <pipeline ref="usecases/wbo_short_pipeline.xml" name="WBO短线主战场" />
+  </steps>
+  <config>
+    <param name="orderType" value="ShortTermQuant" />
+    <param name="maxHoldings" value="6" />
+    <param name="holdingPeriod" value="short" />
+  </config>
+</usecase>

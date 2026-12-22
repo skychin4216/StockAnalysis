@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-贵金属",
+  "sector": "贵金属",
+  "n": 5,
+  "win": 64.8,
+  "pl": 1.32,
+  "avg": 6.56,
+  "avg_win": 17.21,
+  "avg_loss": 13.04,
+  "signals": 71,
+  "days": 16.5,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_first_atr": 2,
+    "wave_trail_atr": 1.5,
+    "wave_stop_atr": 1.5,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

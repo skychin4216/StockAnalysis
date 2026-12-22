@@ -1,0 +1,48 @@
+{
+ "ts": "2026-10-28",
+ "name": "exchange_cost_model",
+ "cmd": "BT_EXCHANGE=0/1 python smalltools/_bt_2020.py --types 短线,中线 --months 81 --sample 4",
+ "anchors": 21,
+ "cost_per_trade_pct": 0.35,
+ "old": {
+  "短线_det": {
+   "n": 76,
+   "avg": 1.5,
+   "wr": 34.2,
+   "pf": 1.54
+  },
+  "短线_raw": {
+   "n": 130,
+   "avg": 0.17,
+   "wr": 26.9,
+   "pf": 1.06
+  },
+  "中线_det": {
+   "n": 23,
+   "avg": 1.51,
+   "wr": 60.9,
+   "pf": 2.28
+  }
+ },
+ "new": {
+  "短线_det": {
+   "n": 76,
+   "avg": 1.16,
+   "wr": 32.9,
+   "pf": 1.38
+  },
+  "短线_raw": {
+   "n": 130,
+   "avg": -0.17,
+   "wr": 26.2,
+   "pf": 0.95
+  },
+  "中线_det": {
+   "n": 23,
+   "avg": 1.13,
+   "wr": 56.5,
+   "pf": 1.85
+  }
+ },
+ "conclusion": "成本0.35%/笔把短线raw从+0.17%打成-0.17%(负期望)；det层仍有+1.16%"
+}

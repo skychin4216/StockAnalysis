@@ -48,6 +48,7 @@ object NodeRegistry {
             MacroEventBiasNode(boostScale = scale)
         }
         register("bounce_reversal") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.BounceReversalNode() }
+        register("reversal_pick") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.ReversalPickNode() }
         // 2026-09-07 量价因子（相对沪深300强度 + 缩量档位/无量扣分 + 低价龙头加分）
         // 参数与 pipeline XML config 严格一致（Python 端 usecase_pipeline 同构）
         register("volume_price_factor") { _, config ->
@@ -65,14 +66,164 @@ object NodeRegistry {
                 shrinkPenalty = config["shrinkPenalty"]?.toDoubleOrNull() ?: -2.0,
                 lowPriceMax = config["lowPriceMax"]?.toDoubleOrNull() ?: 10.0,
                 leaderTopK = config["leaderTopK"]?.toIntOrNull() ?: 5,
-                leaderBonus = config["leaderBonus"]?.toDoubleOrNull() ?: 3.0
+                leaderBonus = config["leaderBonus"]?.toDoubleOrNull() ?: 3.0,
+                deadCatEnabled = config["deadCatEnabled"]?.toBooleanStrictOrNull() ?: true,
+                deadCatPenalty = config["deadCatPenalty"]?.toDoubleOrNull() ?: -8.0,
+                deadCatWeakMax = config["deadCatWeakMax"]?.toDoubleOrNull() ?: 0.015,
+                deadCatMaxGap = config["deadCatMaxGap"]?.toIntOrNull() ?: 5,
+                applyResonance = config["applyResonance"]?.toBooleanStrictOrNull() ?: true,
+                resonanceBuyBonus = config["resonanceBuyBonus"]?.toDoubleOrNull() ?: 3.0,
+                resonanceSellPenalty = config["resonanceSellPenalty"]?.toDoubleOrNull() ?: -3.0
             )
         }
         register("ancestral_rules") { _, config ->
             val period = config["holdingPeriod"] ?: "SHORT"
             com.chin.stockanalysis.strategy.topology.nodes.AncestralRulesNode(holdingPeriod = period)
         }
-        // 2026-09-12 K 线口诀（《常见K线图.txt》口诀五条 + 经典/大型形态；Python 端 kline_idiom 同构）
+        // 2026-09-27 短线买点质量闸门（d5_gate，即 D+5 数据修正版买点闸门；Python 端 usecase_pipeline._d5_gate 同构）
+        //   ① 水下：现价 < 市场加权平均买入价(avg)/主力成本(main)  ← 实测期望 +1.34%→+2.25%
+        //   ② 否决：低波动/无动量/缩量/深回调/20日大跌/高开过多
+        //   ③ 加分：放量/强动量/贴新高/连涨/小幅低开
+        register("d5_gate") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.D5GateNode(
+                amp20Min = config["amp20Min"]?.toDoubleOrNull() ?: 2.46,
+                gain5Min = config["gain5Min"]?.toDoubleOrNull() ?: 0.30,
+                volrMin = config["volrMin"]?.toDoubleOrNull() ?: 1.00,
+                pull20Max = config["pull20Max"]?.toDoubleOrNull() ?: 10.0,
+                gain20Min = config["gain20Min"]?.toDoubleOrNull() ?: -11.0,
+                gapMax = config["gapMax"]?.toDoubleOrNull() ?: 0.50,
+                bonus = config["bonus"]?.toDoubleOrNull() ?: 12.0,
+                // 2026-09-29：veto/penalty 必须透传，否则 XML 写 veto=false（只加分不硬否决）
+                // 在 APK 端不生效 → 双端行为不一致（APK 仍是硬否决）。
+                penalty = config["penalty"]?.toDoubleOrNull() ?: 0.0,
+                veto = (config["veto"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                belowCost = config["belowCost"] ?: ""
+            )
+        }
+        // 2026-10-11 上升通道破位(regime-conditional) + 日线织布机 软罚分（与 Python 端 usecase_pipeline._channel_weave_filter 同构）
+        //   回测(smalltools/_channel_weave_bt.py)：织布机短/中线显著弱→软罚；通道破位在恐慌/科创50超卖 regime 反而最弱
+        //   → 破位罚分在 buy_dip 时放大(非放宽)。
+        register("channel_weave_filter") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.ChannelWeaveNode(
+                enabled = (config["enabled"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                channelWin = config["channelWin"]?.toIntOrNull() ?: 120,
+                channelPenalty = config["channelPenalty"]?.toDoubleOrNull() ?: 4.0,
+                channelBuyDipMult = config["channelBuyDipMult"]?.toDoubleOrNull() ?: 1.5,
+                weaveWin = config["weaveWin"]?.toIntOrNull() ?: 10,
+                weaveAmpMax = config["weaveAmpMax"]?.toDoubleOrNull() ?: 2.5,
+                weaveRevRatio = config["weaveRevRatio"]?.toDoubleOrNull() ?: 0.5,
+                weavePenalty = config["weavePenalty"]?.toDoubleOrNull() ?: 5.0,
+                weavePeriods = config["weavePeriods"] ?: "short,mid"
+            )
+        }
+        // 2026-12-20：control_identify 老 usecase 已删，节点注册同步移除（实现文件保留供回溯）。
+
+        // ══════════ 四相选股链（2026-11-01，PC 侧 assets/usecases/phase_*.xml 的镜像）══════════
+        // 5 个层 pipeline 是两端共用的一份 XML：A 先验 -> B 粗筛 -> C 打分(C1/C2) -> D 否决 -> E 执行。
+        // E 相复用既有 generate_orders/position_merge/swap_weak/crosstab_publish，无需新节点。
+        // 算法单一事实源仍是 smalltools/（_phase_core/_phase_factors/_sector_launch），
+        // Kotlin 侧只在 PhaseAlgo.kt 做一比一镜像 —— 改算法请先改 Python 并跑回测。
+        register("phase_prior") { _, config ->
+            PhasePriorNode(
+                maxBoards = config["maxBoards"]?.toIntOrNull() ?: 12,
+                maxStocks = config["maxStocks"]?.toIntOrNull() ?: 30
+            )
+        }
+        register("phase_screen") { _, config ->
+            PhaseScreenNode(
+                minPrice = config["minPrice"]?.toDoubleOrNull() ?: 2.0,
+                period = config["period"] ?: ""
+            )
+        }
+        register("phase_score") { _, config ->
+            PhaseScoreNode(
+                stage = config["stage"] ?: "all",
+                srcNode = config["srcNode"] ?: "",
+                priorNode = config["priorNode"] ?: "n_prior",
+                useFactors = (config["useFactors"] ?: "true").lowercase() != "false",
+                factorOff = (config["factorOff"] ?: "")
+                    .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+                wLaunchCfg = config["wLaunch"]?.toDoubleOrNull(),
+                wGspCfg = config["wGsp"]?.toDoubleOrNull(),
+                expScaleCfg = config["expScale"]?.toDoubleOrNull(),
+                launchSignCfg = config["launchSign"]?.toDoubleOrNull(),
+                maxOutCfg = config["maxOut"]?.toIntOrNull(),
+                periodCfg = config["period"] ?: "",
+                minScoreCfg = config["minScore"]?.toDoubleOrNull(),
+                scorePctCfg = config["scorePct"]?.toDoubleOrNull(),
+                useAnalyze = (config["useAnalyze"] ?: "true").lowercase() != "false",
+                momentumW = config["momentumW"]?.toDoubleOrNull() ?: 10.0
+            )
+        }
+        register("phase_veto") { _, config ->
+            PhaseVetoNode(
+                srcNode = config["srcNode"] ?: "n_score2",
+                priorNode = config["priorNode"] ?: "n_prior",
+                dropDowntrend = (config["dropDowntrend"] ?: "true").lowercase() != "false",
+                dropLoneLeader = (config["dropLoneLeader"] ?: "true").lowercase() != "false",
+                dropChannelWeave = (config["dropChannelWeave"] ?: "true").lowercase() != "false",
+                dropChaseLoose = (config["dropChaseLoose"] ?: "true").lowercase() != "false",
+                dropInstitution = (config["dropInstitution"] ?: "true").lowercase() != "false",
+                chasePosCfg = config["chasePos"]?.toDoubleOrNull(),
+                chaseChgCfg = config["chaseChg"]?.toDoubleOrNull(),
+                periodCfg = config["period"] ?: "",
+                // 顶层轮次闸门：大盘 × 科创50 不满足 → 整轮空仓（不是每天都买）
+                gate = (config["gate"] ?: "true").lowercase() != "false"
+            )
+        }
+        // 通用轮次闸门：ETF / 高息 / 抄底 等非四相链复用同一份大盘×科创判定
+        register("phase_gate") { _, config ->
+            PhaseGateNode(
+                priorNode = config["priorNode"] ?: "n_prior",
+                modeCfg = config["mode"] ?: "",
+                dropAll = (config["dropAll"] ?: "true").lowercase() != "false",
+                emptyAsJson = (config["emptyAs"] ?: "").lowercase() == "json"
+            )
+        }
+        // 2026-10-30 技术指标多信号打分（6 信号 x 20 分，移植 maosheng 分支 TechSignalEngine）
+        // ⚠ 只扫描/展示，不含订单；回测结论见 docs/量化统计与算法手册.md §17
+        register("tech_signal_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.TechSignalScoreNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                topN = config["topN"]?.toIntOrNull() ?: 50,
+                minScore = config["minScore"]?.toIntOrNull() ?: 0
+            )
+        }
+        register("quant_volume") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantVolumeGateNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                dojiBody = config["dojiBody"]?.toDoubleOrNull() ?: 1.5,
+                upDnVol = config["upDnVol"]?.toDoubleOrNull() ?: 1.4,
+                minTurnover = config["minTurnover"]?.toDoubleOrNull() ?: 1.5,
+                minAmount = config["minAmount"]?.toDoubleOrNull() ?: 8.0e7,
+                maxAmount = config["maxAmount"]?.toDoubleOrNull() ?: 1.0e9,
+                pullbackDd = config["pullbackDd"]?.toDoubleOrNull() ?: 0.04
+            )
+        }
+        register("quant_flow") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantFlowGateNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_vol",
+                underwaterDip = (config["underwaterDip"] ?: "true") != "false"
+            )
+        }
+        register("quant_herding") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantHerdingNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_flow",
+                speculativePenalty = config["speculativePenalty"]?.toDoubleOrNull() ?: 0.5
+            )
+        }
+        register("quant_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.QuantScoreNode(
+                sourceNode = config["sourceNode"] ?: "n_qp_herd",
+                wEnv = config["wEnv"]?.toDoubleOrNull() ?: 0.20,
+                wFlow = config["wFlow"]?.toDoubleOrNull() ?: 0.30,
+                wVol = config["wVol"]?.toDoubleOrNull() ?: 0.20,
+                wHerd = config["wHerd"]?.toDoubleOrNull() ?: 0.15,
+                wEvt = config["wEvt"]?.toDoubleOrNull() ?: 0.10,
+                wMom = config["wMom"]?.toDoubleOrNull() ?: 0.05,
+                maxPerRound = config["maxPerRound"]?.toIntOrNull() ?: 1
+            )
+        }
         register("kline_idiom") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.KlineIdiomNode(
                 bullBoost = config["bullBoost"]?.toDoubleOrNull() ?: 0.6,
@@ -100,7 +251,7 @@ object NodeRegistry {
         }
         // ══════════ 机构持续加仓 usecase（2026-09-12；《机构持续加仓自动选股池.txt》） ══════════
         // 链：inst_pool_build（三大周期选股+ETF全行业扫描+ETF top5+实仓汇总）→ inst_holding_judge
-        //     （贴 A 精选/B 观察/C 散户票，读 data/_inst_holdings.json）→ stop_loss_vote（多理论止损）。
+        //     （贴 A 精选/B 观察/C 散户票，读 data/inst_holdings.json）→ stop_loss_vote（多理论止损）。
         // 参数全部在 inst_holding_pipeline.xml（双端同源）；判定算法单一事实源 = smalltools/_inst_holdings.py。
         register("inst_pool_build") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.InstPoolBuildNode(
@@ -110,15 +261,9 @@ object NodeRegistry {
                 barsLimit = config["barsLimit"]?.toIntOrNull() ?: 140
             )
         }
-        register("inst_holding_judge") { _, config ->
-            com.chin.stockanalysis.strategy.topology.nodes.InstHoldingJudgeNode(
-                sourceNode = config["sourceNode"] ?: "n_inst_pool",
-                gradeFilter = config["gradeFilter"] ?: "",
-                maxRows = config["maxRows"]?.toIntOrNull() ?: 200
-            )
-        }
-        // ══════════ 国家队 / 大基金持有进出（2026-09-13；national_flow_research.md + institutional_breakout_guide.md） ══════════
-        // 数据资产 data/_national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
+        // 2026-12-20：inst_holding 老 usecase 已删，inst_holding_judge 节点注册同步移除。
+        // ══════════ 国家队 / 大基金持有进出（2026-09-13；国家队资金研究.md + 机构突破指南.md） ══════════
+        // 数据资产 data/national_flow_hist.json（smalltools/_national_flow.py --build 产出并同步 assets）。
         // 判定算法单一事实源 = smalltools/_national_flow.py；资产内 snap 已含结果，双端只读不算，避免口径漂移。
         // 已挂入：etf_holdings_top5_pipeline.xml（阶段2）/ etf_industry_scan_pipeline.xml（阶段3）/
         //         inst_holding_pipeline.xml（filter：三周期选股 + 两条 ETF 链 + 实仓汇总池）。
@@ -142,7 +287,7 @@ object NodeRegistry {
             )
         }
         // ══════════ 国家队（汇金）宽基 ETF 份额动向（2026-09-13；national_etf_share） ══════════
-        // 数据资产 data/_etf_share_signal.json（当日信号）+ data/_etf_share_hist.json（逐只份额四象限）。
+        // 数据资产 data/etf_share_signal.json（当日信号）+ data/etf_share_hist.json（逐只份额四象限）。
         // 与 national_flow 的分工：national_flow 读「十大流通股东」=个股级、季报滞后；
         // 本节点读「宽基 ETF 份额(申赎)」=市场/宽基级、每日可观测（汇金 2015 后主要借道宽基 ETF）。
         // 判定算法单一事实源 = smalltools/_etf_share_flow.py；资产内 judge 已含结论，双端只读不算。
@@ -187,6 +332,8 @@ object NodeRegistry {
                 oscScoreAdd = config["oscScoreAdd"]?.toDoubleOrNull() ?: 1.0,
                 oscPos60Max = config["oscPos60Max"]?.toDoubleOrNull() ?: -12.0,
                 bearishPause = config["bearishPause"]?.toBooleanStrictOrNull() ?: true,
+                trendGateMA = config["trendGateMA"]?.toIntOrNull() ?: 60,
+                trendGateMinMom20 = config["trendGateMinMom20"]?.toDoubleOrNull() ?: -6.0,
                 strategyText = config["strategyText"] ?: ""
             )
         }
@@ -218,9 +365,14 @@ object NodeRegistry {
                 bullHi = config["bullHi"]?.toDoubleOrNull() ?: 0.72,
                 bullRsiHi = config["bullRsiHi"]?.toDoubleOrNull() ?: 60.0,
                 excludeBroadBaseBuy = config["excludeBroadBaseBuy"]?.toBooleanStrictOrNull() ?: false,
+                wboLowBuy = config["wboLowBuy"]?.toBooleanStrictOrNull() ?: true,
                 broadCodes = config["broadCodes"] ?: "",
                 strategyText = config["strategyText"] ?: ""
             )
+        }
+        // 大涨前四特征通用 Pipeline 节点（2026-12-20）
+        register("rally4_scan") { _, _ ->
+            com.chin.stockanalysis.strategy.topology.nodes.Rally4ScanNode()
         }
         register("inst_tips") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.InstitutionalTipsNode() }
         register("ma_convergence") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.MaConvergenceNode() }
@@ -276,8 +428,15 @@ object NodeRegistry {
 
         // 过滤（主力资金）
         register("smart_money_filter") { ctx, config ->
-            val minSignalStrength = config["minSignalStrength"]?.toIntOrNull() ?: 55
-            SmartMoneyFilterNode(minSignalStrength)
+            // 2026-09-29 修（死键）：XML 里写的键名是 minScore，而这里只读 minSignalStrength，
+            // 导致所有周期的 minScore 从未生效、实际阈值恒为 55 —— 想放宽到 30、
+            // 中线/长线想收紧到 60 全部落空（配置意图 ≠ 实际行为）。现两个键名都认。
+            val minSignalStrength = (config["minSignalStrength"] ?: config["minScore"])?.toIntOrNull() ?: 55
+            SmartMoneyFilterNode(
+                minSignalStrength = minSignalStrength,
+                penalty = config["penalty"]?.toDoubleOrNull() ?: 0.0,
+                veto = (config["veto"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
+            )
         }
 
         // K线形态侦测（非关键，透传输入）
@@ -286,14 +445,30 @@ object NodeRegistry {
         }
 
         // AI
-        register("ai_predict") { _, _ -> AIPredictNode() }
+        // 2026-11-30 中线四臂：fallbackOrder 决定 n_ai 兜底顺序（def_first/merge_first/legacy），
+        // 与 PC `usecase_pipeline._AI_FALLBACK_ORDERS` 同表；XML 不写时默认 def_first（生产口径）。
+        register("ai_predict") { _, config ->
+            AIPredictNode(fallbackOrder = config["fallbackOrder"] ?: "def_first")
+        }
+        // 2026-10-13 Agent 打分节点（题材维度 5 维 = 深度/专家/智能体 multi-agent）。
+        // 与 Python usecase_pipeline._agent_score 同构、双端同读 usecases/agent_score_*.xml（单一事实源）。
+        register("agent_score") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.AgentScoreNode(
+                mode = config["mode"] ?: "expert",
+                topK = config["top_k"]?.toIntOrNull() ?: 20,
+                useLlm = config["use_llm"] ?: "auto"
+            )
+        }
 
-        // ══════════ 财务健康筛选（豆包第五部分：排雷 + 优选） ══════════
+        // ══════════ 财务健康筛选（第五部分：排雷 + 优选） ══════════
         register("financial_health") { _, config ->
             val minScore = config["minScore"]?.toIntOrNull() ?: 60
             val maxDebt = config["maxDebtRatio"]?.toDoubleOrNull() ?: 70.0
+            // 2026-09-29：透传 veto/penalty，否则 XML 写 veto=false（短线放宽到45且不剔除）不生效
             com.chin.stockanalysis.strategy.topology.nodes.FinancialHealthNode(
-                minScore = minScore, maxDebtRatio = maxDebt
+                minScore = minScore, maxDebtRatio = maxDebt,
+                penalty = config["penalty"]?.toDoubleOrNull() ?: 0.0,
+                veto = (config["veto"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
             )
         }
 
@@ -357,10 +532,55 @@ object NodeRegistry {
         // ══════════ 中线补齐 Node ══════════
 
         register("heat_score") { ctx, _ -> HeatScoreNode() }
+        // §37 B 连板闸门（2026-11-05）：config 必须显式逐个透传，否则 XML 参数在 APK 静默失效。
+        register("streak_gate") { _, config ->
+            StreakGateNode(
+                mode = config["mode"] ?: "on",
+                sourceNode = config["sourceNode"] ?: "n_ai",
+                allowN3 = (config["allowN3"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                hardFilter = (config["hardFilter"] ?: "true").lowercase() !in listOf("0", "false", "no", "off")
+            )
+        }
+        // 个股买共振闸（2026-11-17）：PC smalltools/_resonance_gate(.py)/_resonance_gate_run.py 镜像。
+        // 用户口径「买共振出现后还没出现卖点共振」；mode 默认 report（XML 内定）。
+        register("resonance_gate") { _, config ->
+            ResonanceGateNode(
+                mode = config["mode"] ?: "report",
+                sourceNode = config["sourceNode"] ?: "n_d5gate",
+                minStrong = config["minStrong"]?.toIntOrNull() ?: 3,
+                fresh = config["fresh"]?.toIntOrNull() ?: 10,
+                resBuyBonus = config["resBuyBonus"]?.toDoubleOrNull() ?: 3.0,
+                resPenalty = config["resPenalty"]?.toDoubleOrNull() ?: 0.0
+            )
+        }
+        // 2026-11-18 审查修 P0：leader_concept_boost 此前 APK 未注册 → 三条短线链解析时
+        // 跳过节点但保留 Link → 幽灵入度 → 拓扑排序失败 → 整链 0 订单。
+        // APK 暂用透传节点保链路可跑（PC 端仍有完整加分逻辑），将来可镜像真实加分。
+        register("leader_concept_boost") { _, config ->
+            LeaderConceptBoostNode(
+                sourceNode = config["sourceNode"] ?: "n_resgate",
+                enabled = (config["enabled"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                mode = config["mode"] ?: "priority"
+            )
+        }
+        // 2026-12-20：board_pos_gate 老 usecase 已删，节点注册同步移除。
+        // 绿盘强势筛选（2026-11-08）：PC `_green_strong_screen` 的 APK 镜像；
+        // config 必须显式逐个透传，否则 XML 参数在 APK 静默失效。
+        register("green_strong_screen") { _, config ->
+            GreenStrongScreenNode(
+                sourceNode = config["sourceNode"] ?: "n_pool",
+                maxChg = config["maxChg"]?.toDoubleOrNull() ?: 0.5,
+                maTol = config["maTol"]?.toDoubleOrNull() ?: 0.98,
+                requireMa60Up = (config["requireMa60Up"] ?: "true").lowercase() !in listOf("0", "false", "no", "off"),
+                requireFundamental = (config["requireFundamental"] ?: "false").lowercase() in listOf("1", "true", "yes", "on"),
+                bonus = config["bonus"]?.toDoubleOrNull() ?: 0.0,
+                dropUnhit = (config["dropUnhit"] ?: "false").lowercase() in listOf("1", "true", "yes", "on")
+            )
+        }
         register("generate_orders") { ctx, config ->
             val maxH = config["maxHoldings"]?.toIntOrNull() ?: 5
             val orderType = config["orderType"] ?: "MidTermQuant"
-            // 豆包体系四周期差异化仓位（账户%）：超短15/3、短波25/6、中线40/10、长线50/15
+            // 体系四周期差异化仓位（账户%）：15/3、短波25/6、中线40/10、长线50/15
             val totalRatio = config["totalCapRatio"]?.toDoubleOrNull() ?: 12.5
             val singleRatio = config["singlePositionRatio"]?.toDoubleOrNull() ?: 5.0
             GenerateOrdersNode(
@@ -373,7 +593,11 @@ object NodeRegistry {
                 // 2026-09-19：bypass（可跳过 trend/pattern/idiom 拦截）+ maxPos60（高位追高闸）
                 bypass = (config["bypass"] ?: "").split(",")
                     .map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet(),
-                maxPos60 = config["maxPos60"]?.toDoubleOrNull()
+                maxPos60 = config["maxPos60"]?.toDoubleOrNull(),
+                // 2026-11-01 四相链：E 相是根节点（无入边），必须按 sourceNode 取上游；
+                // orderType 未显式给出时回落到 usecase 声明（9 个 usecase 各不同）
+                sourceNode = config["sourceNode"] ?: "",
+                orderTypeExplicit = config["orderType"]
             )
         }
         register("position_merge") { ctx, _ -> PositionMergeNode() }
@@ -390,6 +614,13 @@ object NodeRegistry {
                 sourceNode = config["sourceNode"] ?: "n_direction",
                 topN = config["topN"]?.toIntOrNull() ?: 120,
                 withFlow = (config["withFlow"] ?: "1") != "0"
+            )
+        }
+
+        // 主力连续性二次过滤（2026-10-12 用户需求）：PC 引擎执行真实过滤，APK 端为安全透传桥节点
+        register("main_force_continuity") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.MainForceContinuityNode(
+                sourceNode = config["sourceNode"] ?: "n_smart"
             )
         }
 
@@ -550,7 +781,7 @@ object NodeRegistry {
             )
         }
 
-        // T+1 自动卖出（超短线专用）
+        // T+1 自动卖出（短线专用）
         register("t1_auto_sell") { _, config ->
             val stopLoss = config["stopLossPct"]?.toDoubleOrNull() ?: -2.0
             val takeProfit = config["takeProfitPct"]?.toDoubleOrNull() ?: 3.0
@@ -608,14 +839,149 @@ object NodeRegistry {
         register("market_direction") { _, _ ->
             com.chin.stockanalysis.strategy.topology.nodes.MarketDirectionNode()
         }
+        // 2026-09-29 四指数起点归一化偏离检测（Python 端 usecase_pipeline._index_deviation 同构）
+        //   科创50/创业板 相对上证累计偏离 → 科技仓位倾斜（REDUCE 降仓 / ADD 加仓 / NEUTRAL）
+        //   APK 本地无指数日K时该节点优雅降级返回 NEUTRAL，不阻塞主链。
+        register("index_deviation") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.IndexDeviationNode(
+                base = config["base"] ?: "sh000001",
+                tech = config["tech"] ?: "sh000688,sz399006",
+                thrHot = config["thrHot"]?.toDoubleOrNull() ?: 10.0,
+                thrCold = config["thrCold"]?.toDoubleOrNull() ?: -8.0,
+                slopeDays = config["slopeDays"]?.toIntOrNull() ?: 20
+            )
+        }
+        // 2026-11-15 三维背离检测（Python 端 smalltools/_divergence.py 同构）
+        //   价格↔MACD(DIF)/OBV/RSI(6) 三维顶/底背离；输出 stageOutputs["n_divergence"]，供选股打分节点消费。
+        //   code 留空则从 input（候选代码）取；缺日K/不足 40 根优雅降级。
+        register("divergence") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.DivergenceNode(
+                code = config["code"] ?: "",
+                maxBars = config["maxBars"]?.toIntOrNull() ?: 260
+            )
+        }
+        // 2026-11-20 拉高出货风险识别（Python _distribution_risk.py 镜像，供多 usecase 共用）
+        register("distribution_risk") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.DistributionRiskNode(
+                mode = config["mode"] ?: "report",
+                sourceNode = config["sourceNode"] ?: "",
+                highCut = config["highCut"]?.toDoubleOrNull() ?: 5.0,
+                midCut = config["midCut"]?.toDoubleOrNull() ?: 2.5
+            )
+        }
         register("stock_deep_analysis") { _, _ ->
             com.chin.stockanalysis.strategy.topology.nodes.StockDeepAnalysisNode()
         }
         register("t_trade_eval") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TTradeEvalNode() }
+
+        // ══════════ 持仓管理最大闭环（holdings_management usecase · 2026-10-11） ══════════
+        // 与 PC 端 smalltools/_holdings_mgmt.py 同源（同一份 usecases/holdings_management_usecase.xml）。
+        // 做T信号由 t_trade_pipeline 步骤（TTradeEngine/DagTradeExecutor）产出，已在后台常驻；
+        // 以下覆盖持仓侧节点：载入/阈值/减仓/解套/加仓/板块/主力/加息闸/变盘闸/出口管制闸/清仓闸/同步/推送。
+        register("hm_load_holdings") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmLoadHoldingsNode() }
+        register("hm_holding_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmHoldingCheckNode() }
+        register("hm_mainforce_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmMainforceCheckNode() }
+        register("hm_trim_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmTrimCheckNode() }
+        register("hm_unwind_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmUnwindCheckNode() }
+        register("hm_add_signal") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmAddSignalNode() }
+        register("hm_sector_check") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmSectorCheckNode() }
+        register("hm_fedhike_gate") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmFedhikeGateNode() }
+        register("hm_regime_gate") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmRegimeGateNode() }
+        register("hm_export_gate") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmExportGateNode() }
+        register("hm_force_clear") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmForceClearNode() }
+        register("hm_sync") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmSyncNode() }
+        register("hm_publish") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HmPublishNode() }
+
+        // ══════════ 持仓信号三合一（signal_*_pipeline.xml，2026-10-11，exe/apk 通用） ══════════
+        register("signal_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalLoadNode() }
+        register("signal_sel_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalSelComputeNode() }
+        register("signal_sel_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalSelOutputNode() }
+        register("signal_tt_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalTtComputeNode() }
+        register("signal_tt_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalTtOutputNode() }
+        register("signal_un_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnComputeNode() }
+        register("signal_un_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SignalUnOutputNode() }
+
+        // ══════════ 开盘跳空缺口做T信号（tt_gap_pipeline.xml，2026-10-21；exe/apk 共用）═══════════
+        // C(缺口规则 gapTDecision) 为核心 + A(技术面快照) 反向否决，与 PC smalltools/_tt_gap.py 同一公式（回测最优 ENS_CA）。
+        // 三节点：载入(复用 signal_load 同口径) → 计算 → 输出(落库 source=TT_GAP)，APK 端可独立生成信号。
+        register("tt_gap_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TtGapLoadNode() }
+        register("tt_gap_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TtGapComputeNode() }
+        register("tt_gap_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.TtGapOutputNode() }
+
+        // ══════════ 波段底线扫描（swing_bottom_pipeline.xml，2026-10-22；exe/apk 共用）═══════════
+        register("swing_bottom_load") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomLoadNode() }
+        register("swing_bottom_compute") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomComputeNode() }
+        register("swing_bottom_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SwingBottomOutputNode() }
+
+        // ══════════ WBO 短线主战场（wbo_short_pipeline.xml，2026-11-26；exe/apk 共用）═══════════
+        // 2026-12-08：PC 短线也改走 UseCaseRunner("wbo_short") → XML 参数成为两端唯一事实源，
+        // 这里必须把 config 透传给节点（旧版 `{ _, _ -> WboLoadNode() }` 丢弃参数）。
+        register("wbo_load") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.WboLoadNode(
+                lookbackDays = config["lookbackDays"]?.toIntOrNull() ?: 3,
+                maxItems = config["maxItems"]?.toIntOrNull() ?: 5,
+                mainBoardOnly = (config["mainBoardOnly"] ?: "true").lowercase() != "false"
+            )
+        }
+        register("wbo_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboScanNode() }
+        register("wbo_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.WboOutputNode() }
+        // 2026-12-06 P0：三条 short_term_*_pipeline.xml 的 wbo_load→n_ambush_pool→wbo_scan
+        // 之前在 APK 没有注册 → createNode 返回 null、短线链断链。PC 同式镜像见 AmbushPoolNode。
+        register("ambush_pool") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.AmbushPoolNode(
+                minPool = config["minPool"]?.toIntOrNull() ?: 3,
+                requireResonance = (config["requireResonance"] ?: "true").lowercase() != "false",
+                enabled = (config["enabled"] ?: "true").lowercase() != "false"
+            )
+        }
+    // 高股息周期股埋伏（2026-10-27）：读 PC 同步的 data/dividend_watch.json 缓存展示
+    register("dividend_scan") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendScanNode() }
+    register("dividend_output") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.DividendOutputNode() }
+    // 长线价值闸（2026-11-29）：PC _long_value_gate.py 的 Kotlin 镜像，phase_c_score_long_pipeline.xml 使用
+    register("long_value_gate") { _, config ->
+        com.chin.stockanalysis.strategy.topology.nodes.LongValueGateNode(
+            sourceNode = config["sourceNode"] ?: "n_screen",
+            minDivYield = config["minDivYield"]?.toDoubleOrNull() ?: 4.0,
+            minDivFinRatio = config["minDivFinRatio"]?.toDoubleOrNull() ?: 1.0,
+            // 2026-12-01 起缺参默认 false（生产已放开行业限定，手册 §148.9）
+            cyclicalOnly = (config["cyclicalOnly"] ?: "false").lowercase() != "false",
+            sectorBlacklist = (config["sectorBlacklist"] ?: "").split(",")
+                .map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        )
+    }
+
+        // ══════════ 九转 + 大盘闸（nine_turn_pipeline.xml，2026-10-25；exe/apk 共用）═══════════
+        // 统计依据：TD9 基础 T+5 胜率 53.1%，但指数 MA20 上方 44.6%/-0.41%（负期望）→
+        // requireBelowMa20=true 硬拦；当日跌>2% 盈亏比仅 0.75 → maxDayDrop 排除自由落体。
+        // 详见 docs/经验笔记.md 第七节 / smalltools/_nine_turn.py。
+        register("nine_turn_scan") { _, config ->
+            com.chin.stockanalysis.strategy.topology.nodes.NineTurnScanNode(
+                minTd = config["minTd"]?.toIntOrNull() ?: 9,
+                topN = config["topN"]?.toIntOrNull() ?: 6,
+                indexCode = config["indexCode"] ?: "sh000001",
+                requireBelowMa20 = (config["requireBelowMa20"] ?: "true").lowercase() != "false",
+                maxDayDrop = config["maxDayDrop"]?.toDoubleOrNull() ?: -3.5,
+                indexTdBonus = config["indexTdBonus"]?.toIntOrNull() ?: 7
+            )
+        }
+
+        // ══════════ 启动前扫描 + 暴跌后龙头恢复（pre_launch/crash_recovery；PC 预计算 JSON 镜像，APK 展示）═══════════
+        register("pre_launch_load") { _, _ -> PreLaunchLoadNode() }
+        register("pre_launch_compute") { _, _ -> PreLaunchComputeNode() }
+        register("pre_launch_output") { _, _ -> PreLaunchOutputNode() }
+        register("crash_recovery_load") { _, _ -> CrashRecoveryLoadNode() }
+        register("crash_recovery_compute") { _, _ -> CrashRecoveryComputeNode() }
+        register("crash_recovery_output") { _, _ -> CrashRecoveryOutputNode() }
+
         register("holding_diagnostic") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingDiagnosticNode() }
         register("holding_prediction") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.HoldingPredictionNode() }
         register("sector_leader_analysis") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.SectorLeaderAnalysisNode() }
         register("market_sector_leaders") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.MarketSectorLeadersNode() }
+
+        // ══════════ 涨停/跌停密度变盘信号（2026-09-28；与 Python usecase_pipeline._limit_stats_node 同构）══════════
+        // 运行期用 Room daily_snapshot 算 tradeDate 当日涨跌停占比 → regime/bias/adjust；
+        // 同时由 UseCaseLoader.run() eager 注入，保证每个 usecase 都吃到（无需逐个 XML 加节点）。
+        register("limit_stats") { _, _ -> com.chin.stockanalysis.strategy.topology.nodes.LimitStatsNode() }
 
         // ══════════ ETF 低位低吸（etf_dip usecase · 与三周期同构的 XML 单一源） ══════════
         // 规则/参数在 assets/usecases/etf_dip_pipeline.xml，APK 与 AutoQuant Python 引擎共用同一 XML
@@ -657,6 +1023,11 @@ object NodeRegistry {
                 streakReq = config["streakDown"]?.toIntOrNull() ?: 3,
                 deepDrop = config["deepDrop"]?.toDoubleOrNull() ?: -6.0,
                 volShrink = config["volShrink"]?.toDoubleOrNull() ?: 0.9,
+                streakNoShrink = config["streakNoShrink"]?.toIntOrNull() ?: 0,
+                altStreak = config["altStreak"]?.toIntOrNull() ?: 0,
+                altDrop = config["altDrop"]?.toDoubleOrNull() ?: 12.0,
+                altRsiMax = config["altRsiMax"]?.toDoubleOrNull() ?: 25.0,
+                altWrMin = config["altWrMin"]?.toDoubleOrNull() ?: 80.0,
                 topN = config["topN"]?.toIntOrNull() ?: 6
             )
         }
@@ -692,24 +1063,20 @@ object NodeRegistry {
                 industryOnly = config["industryOnly"]?.toBoolean() ?: true,
                 baseThemes = config["baseThemes"] ?: "宽基",
                 excludeStar = config["excludeStar"]?.toBoolean() ?: true,
-                minETF = config["minETF"]?.toIntOrNull() ?: 1
-            )
-        }
-        register("ambush_exit_policy") { _, config ->
-            com.chin.stockanalysis.strategy.topology.nodes.AmbushExitPolicyNode(
-                tp = config["tp"]?.toDoubleOrNull() ?: 8.0,
-                sl = config["sl"]?.toDoubleOrNull() ?: -5.0,
-                hold = config["hold"]?.toIntOrNull() ?: 10,
-                strategyText = config["strategyText"] ?: ""
+                minETF = config["minETF"]?.toIntOrNull() ?: 1,
+                trendGateMA = config["trendGateMA"]?.toIntOrNull() ?: 60,
+                trendGateMinMom20 = config["trendGateMinMom20"]?.toDoubleOrNull() ?: -6.0
             )
         }
         register("etf_exit_policy") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.EtfExitPolicyNode(
-                tp = config["tp"]?.toDoubleOrNull() ?: 2.0,
-                sl = config["sl"]?.toDoubleOrNull() ?: -6.0,
+                tp = config["tp"]?.toDoubleOrNull() ?: 6.0,
+                sl = config["sl"]?.toDoubleOrNull() ?: -3.0,
                 hold = config["hold"]?.toIntOrNull() ?: 30,
-                topApproach = config["topApproach"]?.toIntOrNull() ?: 8,
-                topWatch = config["topWatch"]?.toIntOrNull() ?: 12,
+                topApproach = config["topApproach"]?.toIntOrNull() ?: 3,
+                topWatch = config["topWatch"]?.toIntOrNull() ?: 5,
+                // 2026-10-27：minScore 必须显式透传，否则 XML 里的质量分门槛在 APK 端静默失效
+                minScore = config["minScore"]?.toDoubleOrNull() ?: 55.0,
                 strategyText = config["strategyText"] ?: ""
             )
         }

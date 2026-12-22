@@ -1,0 +1,33 @@
+{
+  "updated": "2026-12-21 20:14",
+  "kc_dev": -0.5,
+  "alerts": [],
+  "watch": [
+    {
+      "code": "sh600895",
+      "name": "张江高科",
+      "grade": "C",
+      "label": "○ 普通",
+      "disc": -1.6,
+      "win": 55.0,
+      "avg": 4.1,
+      "action": "小仓观察",
+      "reason": "折价-1.6%，上证指数0.3%（非最有利区间）",
+      "price": 26.986,
+      "wave_dir": "FLAT",
+      "wave_action": "HOLD",
+      "wave_why": "",
+      "wave_keep_ratio": 0.0,
+      "buy_type": "趋势回踩",
+      "main_flag": null,
+      "main_scheme": null,
+      "main_color": null,
+      "theme_tag": "",
+      "theme_buyable": false,
+      "leader_tag": "",
+      "leader_role": "",
+      "leader_score": 22.8,
+      "leader_reason": ""
+    }
+  ]
+}

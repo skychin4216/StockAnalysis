@@ -184,11 +184,17 @@ class ChatAgent(context: Context) : AgentBase(
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.QUICK -> com.chin.stockanalysis.agent.core.AnalysisMode.QUICK
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.DEEP -> com.chin.stockanalysis.agent.core.AnalysisMode.DEEP
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.EXPERT -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.AGENT,
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.UNIFIED -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.MAINLINE -> com.chin.stockanalysis.agent.core.AnalysisMode.EXPERT
                     }
                     val modeLabel = when (analysisMode) {
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.QUICK -> "⚡ 快速分析"
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.DEEP -> "🔍 多 agent 流水线深度分析"
                         com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.EXPERT -> "📊 个股全周期深度分析"
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.AGENT -> "🤖 智能体共识分析"
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.UNIFIED -> "🧠 统一分析（深度+专家+智能体）"
+                        com.chin.stockanalysis.ui.ChatTabFragment.AnalysisMode.MAINLINE -> "📊 主线研究"
                     }
 
                     if (entities.size == 1) {
@@ -298,7 +304,7 @@ class ChatAgent(context: Context) : AgentBase(
 
     /**
      * 构建机构推荐板块分析回复
-     * 包含：检测到的板块、股票归属、大盘趋势判断、超短/短线跟进建议
+     * 包含：检测到的板块、股票归属、大盘趋势判断、短线跟进建议
      */
     private suspend fun buildInstitutionalSectorAnalysis(
         extraction: InstitutionalTipExtraction,
@@ -840,7 +846,7 @@ class AiSelectionTool(private val ctx: Context) : AgentTool {
                 val scan = classifier.classifyAll()
                 if (scan.byPeriod.isEmpty()) return@withContext "当前无候选股通过筛选"
                 val periodLabels = mapOf(
-                    "ultra_short" to "短线⚡(极速档)", "short" to "短线",
+                    "short" to "短线",
                     "mid" to "中线", "long" to "长线")
                 buildString {
                     appendLine("🎯 AI 一键选股结果（候选 ${scan.candidates.size} 只，命中 ${scan.classified.size} 只）:")
@@ -894,7 +900,7 @@ class SectorRotationTool(private val ctx: Context) : AgentTool {
 /** 持仓健康度工具：盈亏 / 建议 / 组合警告 */
 class PortfolioHealthTool(private val ctx: Context) : AgentTool {
     override val name = "portfolio_health"
-    override val description = "持仓评估：输出当前持仓盈亏、健康度、操作建议与组合警告。参数: period(可选，限定周期 ultra_short/short/mid/long，默认全部)"
+    override val description = "持仓评估：输出当前持仓盈亏、健康度、操作建议与组合警告。参数: period(可选，限定周期 short_term/short/mid/long，默认全部)"
     override val parameters = listOf("period")
 
     override suspend fun execute(params: Map<String, String>, agentCtx: AgentContext): String {

@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.topology.xml.UseCaseExecution
 import com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,7 @@ import kotlinx.coroutines.launch
 /**
  * ## 选股系统 Tab（工作台第 5 个页签）
  *
- * 集中展示可运行的选股 UseCase（豆包体系"完整闭环交易系统"排第一），
+ * 集中展示可运行的选股 UseCase（体系"完整闭环交易系统"排第一），
  * 点击即可执行：进度实时显示 → 结果弹窗（买入信号 / 错误 / 耗时）。
  * 后续可在 assets/usecases/ 下新增 _usecase.xml 扩展更多选股方案。
  */
@@ -64,7 +65,7 @@ class StockSelectionSystemFragment : Fragment() {
 
         val infos = UseCaseLoader.listUseCases()
             .filter { it.id != "common" && !it.id.endsWith("_period") }
-            .sortedBy { if (it.id == "complete_closed_loop") 0 else 1 }
+            .sortedBy { if (it.id == "wbo_short") 0 else 1 }
         if (infos.isEmpty()) {
             list.addView(TextView(requireContext()).apply {
                 text = "暂无可用选股方案（UseCaseLoader 未初始化）"
@@ -76,12 +77,46 @@ class StockSelectionSystemFragment : Fragment() {
         } else {
             infos.forEach { list.addView(buildCard(it)) }
         }
+        // 2026-10-15：顶部「🔄 刷新 + 成功率」行（刷新=重跑精选方案；成功率=整体配对做T胜率）
+        val highlightInfo = infos.firstOrNull { it.id == "wbo_short" } ?: infos.firstOrNull()
+        val topRow = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8)); setBackgroundColor(Color.WHITE)
+        }
+        val refreshBtn = TextView(requireContext()).apply {
+            text = "🔄 刷新"; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#1E88E5")); setPadding(dp(16), dp(6), dp(16), dp(6)); isClickable = true
+            setOnClickListener { highlightInfo?.let { info -> runUseCase(info) } }
+        }
+        val rateTv = TextView(requireContext()).apply {
+            text = "成功率 —"; textSize = 12f; setTextColor(Color.parseColor("#2E7D32")); setPadding(dp(16), 0, 0, 0)
+        }
+        topRow.addView(refreshBtn); topRow.addView(rateTv)
+        root.addView(topRow, 2)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val wr = overallWinRate()
+            val txt = if (wr != null) "成功率 %.0f%%".format(wr.first * 100.0 / wr.second) else "成功率 —"
+            lifecycleScope.launch(Dispatchers.Main) { rateTv.text = txt }
+        }
         return root
+    }
+
+    /** 整体配对做T胜率：所有持仓票 CLOSED 配对交易盈利笔数占比（供「成功率」展示）。 */
+    private suspend fun overallWinRate(): Pair<Int, Int>? {
+        val db = StockDatabase.getInstance(requireContext())
+        val positions = runCatching { db.realPositionDao().getAllActive() }.getOrDefault(emptyList())
+        val codes = positions.map { it.stockCode }.distinct()
+        var win = 0; var total = 0
+        for (c in codes) {
+            val recs = runCatching { db.tTradeRecordDao().getByCode(c, 300) }.getOrDefault(emptyList())
+            for (r in recs) if (r.status == "CLOSED") { total++; if (r.profit > 0) win++ }
+        }
+        return if (total > 0) Pair(win, total) else null
     }
 
     /** 构建单个选股方案卡片 */
     private fun buildCard(info: UseCaseLoader.UseCaseInfo): View {
-        val highlight = info.id == "complete_closed_loop"
+        val highlight = info.id == "wbo_short"
         val card = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(if (highlight) Color.parseColor("#FFF8E1") else Color.WHITE)
@@ -92,7 +127,7 @@ class StockSelectionSystemFragment : Fragment() {
             ).apply { setMargins(dp(12), dp(8), dp(12), 0) }
         }
         card.addView(TextView(requireContext()).apply {
-            text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (highlight) "（豆包体系）" else "")
+            text = (if (highlight) "🌟 " else "📊 ") + info.name + (if (info.category.isNotBlank()) "  〔" + info.category + "〕" else "")
             textSize = 14f
             setTextColor(Color.parseColor("#1A1A2E"))
             setTypeface(null, android.graphics.Typeface.BOLD)

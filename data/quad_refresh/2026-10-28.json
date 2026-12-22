@@ -1,0 +1,43 @@
+{
+ "asof": "2026-10-28",
+ "state": "BEARISH",
+ "engine_fp": "b5802e7fcfabc3fe",
+ "generated_at": "2026-10-28T15:35:40",
+ "types": {
+  "短线": [
+   {
+    "code": "sh600089",
+    "name": "",
+    "score": 14.0,
+    "price": null,
+    "reason": "pipeline"
+   },
+   {
+    "code": "sz000568",
+    "name": "",
+    "score": 4.0,
+    "price": null,
+    "reason": "pipeline"
+   }
+  ],
+  "中线": [
+   {
+    "code": "sh601898",
+    "name": "",
+    "score": 25.0,
+    "price": null,
+    "reason": "pipeline"
+   }
+  ],
+  "长线": [
+   {
+    "code": "sh601898",
+    "name": "",
+    "score": 25.0,
+    "price": null,
+    "reason": "pipeline"
+   }
+  ]
+ },
+ "elapsed_s": 74.6
+}

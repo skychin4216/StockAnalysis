@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "updated": "2026-11-21 23:07:42",
+  "profiles": {
+    "cluster_0": {
+      "file": "profiles/cluster_0.json",
+      "name": "高波动急拉急跌型(类0)",
+      "source": "sz000001",
+      "features": {},
+      "fit_score": 0.484
+    },
+    "cluster_1": {
+      "file": "profiles/cluster_1.json",
+      "name": "低波动稳健型(类1)",
+      "source": "sz300832",
+      "features": {},
+      "fit_score": 0.389
+    },
+    "cluster_2": {
+      "file": "profiles/cluster_2.json",
+      "name": "上升趋势型(类2)",
+      "source": "sz300033",
+      "features": {},
+      "fit_score": 1.361
+    },
+    "cluster_3": {
+      "file": "profiles/cluster_3.json",
+      "name": "下降趋势型(类3)",
+      "source": "sz300418",
+      "features": {},
+      "fit_score": 0.007
+    },
+    "sh601229": {
+      "file": "profiles/sh601229.json",
+      "name": "sh601229走势模板",
+      "source": "sh601229",
+      "features": {
+        "vol_ann": 24.46,
+        "atr_pct": 2.09,
+        "amp20_med": 9.85,
+        "bbw_pct": 96.4,
+        "ma20_slope": -3.96,
+        "limitup_freq": 0
+      },
+      "fit_score": 0.311
+    },
+    "sh603893": {
+      "file": "profiles/sh603893.json",
+      "name": "sh603893走势模板",
+      "source": "sh603893",
+      "features": {
+        "vol_ann": 57.43,
+        "atr_pct": 6.67,
+        "amp20_med": 21.54,
+        "bbw_pct": 96.8,
+        "ma20_slope": 4.61,
+        "limitup_freq": 7
+      },
+      "fit_score": 1.052
+    }
+  }
+}

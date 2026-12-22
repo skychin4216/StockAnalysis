@@ -1,5 +1,6 @@
 package com.chin.stockanalysis.strategy.gsp
 
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -122,15 +123,18 @@ object SectorResonanceEngine {
         val w = GspEngine.buildAdjacency(residuals, window)
         val l = GspEngine.normalizedLaplacian(w)
         val lmax = GspEngine.lambdaMax(l)
-        val tau = GspEngine.decayTau(l, 0, order)
+        val tau = GspEngine.decayTau(l, 0, order, lmax)
 
         // 逐日拆分共模/残差（最近 K 日用于斜率，全历史用于分位）
+        // 算子只建一次：λmax 与切比雪夫系数与 t 无关，循环内重建会慢一个数量级
+        val splitOp = GspEngine.planWith(lmax, order) { lambda -> exp(-lambda) }
         val kDays = min(20, D - 1)
         val commonLast = Array(nS) { DoubleArray(kDays) }
         val spec = Array(nS) { DoubleArray(D) }
+        val vec = DoubleArray(N)
         for (t in 0 until D) {
-            val vec = DoubleArray(N) { residuals[it][t] }
-            val (common, specific) = GspEngine.split(l, vec, order)
+            for (it in 0 until N) vec[it] = residuals[it][t]
+            val (common, specific) = GspEngine.split(l, vec, splitOp)
             for (i in 0 until nS) {
                 spec[i][t] = specific[i + 1]
                 if (t >= D - kDays) commonLast[i][t - (D - kDays)] = common[i + 1]
@@ -183,7 +187,10 @@ object SectorResonanceEngine {
             GspEngine.leaderScores(DoubleArray(nS) { deg[it + 1] }, turning)
         }
         val leaderIdx = (0 until nS).maxByOrNull { leaderSc[it] } ?: 0
-        val f = GspEngine.diffuse(l, leaderIdx + 1, diffuseT, order)
+        val f = GspEngine.diffuse(
+            l, leaderIdx + 1,
+            GspEngine.planWith(lmax, order) { lambda -> exp(-diffuseT * lambda) }
+        )
         val diffusion = GspEngine.classifyDiffusion(f, leaderIdx + 1)
         val fMax = f.copyOfRange(1, N).maxOrNull()?.coerceAtLeast(1e-9) ?: 1e-9
 

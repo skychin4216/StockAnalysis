@@ -1,0 +1,23 @@
+{
+ "tag": "deep",
+ "panic_days": 131,
+ "signals": 20,
+ "hold": 3,
+ "tp": 0.04,
+ "sl": -0.025,
+ "overall": {
+  "n": 20,
+  "win": 75.0,
+  "mean": 3.45,
+  "pf": 3.58
+ },
+ "by_panic": {
+  "single": null,
+  "streak": {
+   "n": 20,
+   "win": 75.0,
+   "mean": 3.45,
+   "pf": 3.58
+  }
+ }
+}

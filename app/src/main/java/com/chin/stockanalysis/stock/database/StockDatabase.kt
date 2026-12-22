@@ -62,6 +62,8 @@ interface SectorStockDao {
     @Query("SELECT stock_code FROM sector_stocks") suspend fun getAllStockCodes(): List<String>
     @Query("SELECT DISTINCT sector_name FROM sector_stocks WHERE stock_code = :stockCode LIMIT 3") suspend fun getSectorNamesByStockCode(stockCode: String): List<String>
     @Query("SELECT stock_code, sector_name FROM sector_stocks GROUP BY stock_code") suspend fun getAllStockSectorPairs(): List<StockSectorPair>
+    /** 2026-10-10：快照反推板块热度用——返回 股票代码→板块键→板块名 三元组 */
+    @Query("SELECT stock_code, sector_key, sector_name FROM sector_stocks") suspend fun getAllStockSectorTriples(): List<StockSectorTriple>
     /** 差集清理：删除该板块下已不在指定成分列表中的旧行（含历史错配脏数据） */
     @Query("DELETE FROM sector_stocks WHERE sector_key = :sectorKey AND stock_code NOT IN (:keepCodes)")
     suspend fun pruneSectorKeyNotIn(sectorKey: String, keepCodes: List<String>)
@@ -71,6 +73,7 @@ interface SectorStockDao {
 }
 
 data class StockSectorPair(val stock_code: String, val sector_name: String)
+data class StockSectorTriple(val stock_code: String, val sector_key: String, val sector_name: String)
 
 @Dao
 interface WeightCalibrationDao {
@@ -108,6 +111,8 @@ interface AiSelectedStockDao {
     @Query("DELETE FROM ai_selected_stock WHERE selected_date < :minDate") suspend fun deleteBeforeDate(minDate: String)
     @Query("SELECT * FROM ai_selected_stock WHERE selected_date >= :minDate ORDER BY created_at DESC")
     suspend fun getRecentDays(minDate: String): List<AiSelectedStockEntity>
+    @Query("SELECT * FROM ai_selected_stock WHERE selected_date = (SELECT MAX(selected_date) FROM ai_selected_stock) ORDER BY created_at DESC")
+    suspend fun getLatestBatch(): List<AiSelectedStockEntity>
     @Query("DELETE FROM ai_selected_stock") suspend fun clearAll()
     @Query("DELETE FROM ai_selected_stock WHERE selected_date = :date") suspend fun deleteByDate(date: String)
     @Query("DELETE FROM ai_selected_stock WHERE selected_date = :date AND source LIKE :prefix") suspend fun deleteByDateAndSourcePrefix(date: String, prefix: String)
@@ -123,6 +128,7 @@ interface AiSelectedStockDao {
         com.chin.stockanalysis.conversation.ConversationEntity::class,
         com.chin.stockanalysis.memory.KeyMemoryEntity::class,
         com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity::class,
+        com.chin.stockanalysis.strategy.backtest.DailySnapshotArchiveEntity::class,
         com.chin.stockanalysis.strategy.backtest.StrategyPredictionEntity::class,
         com.chin.stockanalysis.strategy.backtest.StrategyWeightSnapshotEntity::class,
         com.chin.stockanalysis.strategy.backtest.SectorDailyRecordEntity::class,
@@ -139,6 +145,7 @@ interface AiSelectedStockDao {
         com.chin.stockanalysis.strategy.trade.PeriodHoldingProfitEntity::class,
         com.chin.stockanalysis.strategy.trade.TTradeRecordEntity::class,
         com.chin.stockanalysis.strategy.trade.TTradeRecommendationEntity::class,
+        com.chin.stockanalysis.strategy.trade.TUnwindRecordEntity::class,
         com.chin.stockanalysis.strategy.trade.RealPositionEntity::class,
         com.chin.stockanalysis.strategy.backtest.SectorPeriodSummaryEntity::class,
         com.chin.stockanalysis.strategy.sector.UserFocusSectorEntity::class,
@@ -148,9 +155,10 @@ interface AiSelectedStockDao {
         BacktestSelectedStockEntity::class,
         DailyIntelEntity::class,
         PushRecordEntity::class,
-        com.chin.stockanalysis.notification.NotifEntity::class
+        com.chin.stockanalysis.notification.NotifEntity::class,
+        com.chin.stockanalysis.strategy.trade.PickPatrolEntity::class
     ],
-    version = 32,
+    version = 39,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -176,6 +184,7 @@ abstract class StockDatabase : RoomDatabase() {
     abstract fun periodHoldingProfitDao(): com.chin.stockanalysis.strategy.trade.PeriodHoldingProfitDao
     abstract fun tTradeRecordDao(): com.chin.stockanalysis.strategy.trade.TTradeRecordDao
     abstract fun tTradeRecommendationDao(): com.chin.stockanalysis.strategy.trade.TTradeRecommendationDao
+    abstract fun tUnwindRecordDao(): com.chin.stockanalysis.strategy.trade.TUnwindRecordDao
     abstract fun realPositionDao(): com.chin.stockanalysis.strategy.trade.RealPositionDao
     abstract fun userFocusSectorDao(): com.chin.stockanalysis.strategy.sector.UserFocusSectorDao
     abstract fun intradayKlineDao(): com.chin.stockanalysis.strategy.backtest.IntradayKlineDao
@@ -189,6 +198,9 @@ abstract class StockDatabase : RoomDatabase() {
 
     // 通知中心（2026-09-25：通知历史落库，点击通知可看详情）
     abstract fun notifDao(): com.chin.stockanalysis.notification.NotifDao
+
+    // 超仓仅巡诊候选（2026-12-19：按日期入库，替代 pick_patrol.json）
+    abstract fun pickPatrolDao(): com.chin.stockanalysis.strategy.trade.PickPatrolDao
 
     companion object {
         const val DATABASE_NAME = "stock_analysis.db"
@@ -347,6 +359,17 @@ abstract class StockDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `t_trade_recommendations` ADD COLUMN `target_hit` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `t_trade_recommendations` ADD COLUMN `virtual_profit_pct` REAL NOT NULL DEFAULT 0.0")
                 Log.i(TAG, "✅ v17→v18 迁移完成：做T推荐新增跟踪字段（period_type, peak/trough, target_hit, virtual_profit）")
+            }
+        }
+
+        /**
+         * 2026-11-18 审查修：v18 → v19 迁移断链。旧版 addMigrations 缺 18→19，
+         * v18 用户覆盖安装到 v34 时 Room 找不到路径 → fallbackToDestructiveMigration 清库，
+         * 自选股/持仓全丢。当前 18→19 无 schema 变更（版本 bump 用于其它用途），补空迁移即可保住数据。
+         */
+        private val MIGRATION_18_19 = object : androidx.room.migration.Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // v18→v19 无表结构变更：显式空迁移，阻止 destructive fallback 清库
             }
         }
 
@@ -595,47 +618,195 @@ abstract class StockDatabase : RoomDatabase() {
         }
 
         /**
-         * v30 → v31 迁移：修复 daily_snapshot 成交量单位混乱（纯数据修复，无表结构变更）。
-         * 历史东财K线路径 f56(手)未×100 直接入库，与新浪/clist 路径(股)混存，同一只票前后差 100 倍，
-         * 导致 OBV/量价速率等量纲图表失真。
-         * 判定：amount(元) ≈ close×volume(股) → 比值≈100 的行为「手」→ ×100 统一成股。
-         * 幂等：修复后比值≈1，不会重复命中；amount 缺失的行（IF_MAIN 等）不动。
+         * v30→v31：实仓增加「核心仓」标记 `is_core`（组合纪律个性化上限用）。
+         * 默认 0（否），不破坏老数据。
          */
         private val MIGRATION_30_31 = object : androidx.room.migration.Migration(30, 31) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("""
-                    UPDATE daily_snapshot SET volume = volume * 100
-                    WHERE volume > 0 AND close > 0 AND amount > 1000
-                      AND amount / (close * volume) BETWEEN 50 AND 200
-                """.trimIndent())
-                Log.i(TAG, "✅ v30→v31 迁移完成：daily_snapshot 成交量单位已统一为股")
+                // 包 try/catch：兼容上次崩溃残留的半迁移库（is_core 列已存在），避免 "duplicate column" 二次崩溃
+                try {
+                    db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `is_core` INTEGER NOT NULL DEFAULT 0")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v30→v31 迁移：is_core 列已存在（半迁移残留），跳过 ADD COLUMN")
+                }
+                Log.i(TAG, "✅ v30→v31 迁移完成：real_positions +is_core（核心仓标记→组合纪律个性化单票上限）")
             }
         }
 
         /**
-         * v31 → v32 迁移：补齐 dev 线 27→28 遗留的列（本地线的 v28 是成交量修复，未加这些列）。
-         * 幂等：列已存在则跳过，避免从 dev 线升级的老用户重复 ALTER 报错。
-         * 不加这步的话，从本地线 v28 升级上来的库会因为 sector_daily_record/real_positions 缺列而
-         * 在打开「股票」页时报 Migration didn't properly handle 崩溃。
+         * v31→v32：做T推荐表增加区间位置 + 时机（复刻 PC range_context，本地做T引擎计算）。
+         * 默认 NULL（历史记录无该数据不报错）。
          */
         private val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE `t_trade_recommendations` ADD COLUMN `range_pos` REAL")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v31→v32 迁移：range_pos 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `t_trade_recommendations` ADD COLUMN `range_timing` TEXT")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v31→v32 迁移：range_timing 列已存在（半迁移残留），跳过")
+                }
+                Log.i(TAG, "✅ v31→v32 迁移完成：t_trade_recommendations +range_pos +range_timing")
+            }
+        }
+
+        private val MIGRATION_32_33 = object : androidx.room.migration.Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 2026-10-11：t_trade_records 增加 source 列，区分真实持仓(REAL)与模拟跟随(SIM)
+                db.execSQL("ALTER TABLE t_trade_records ADD COLUMN source TEXT NOT NULL DEFAULT 'REAL'")
+            }
+        }
+
+        /**
+         * v33→v34：新增 t_unwind_records 表（解套成交表，统计解套策略真实准确率）
+         */
+        private val MIGRATION_33_34 = object : androidx.room.migration.Migration(33, 34) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `t_unwind_records` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `stockCode` TEXT NOT NULL,
+                        `stockName` TEXT NOT NULL DEFAULT '',
+                        `tradeDate` TEXT NOT NULL,
+                        `action` TEXT NOT NULL DEFAULT 'HOLD',
+                        `quantity` INTEGER NOT NULL DEFAULT 0,
+                        `price` REAL NOT NULL DEFAULT 0.0,
+                        `pairedPrice` REAL NOT NULL DEFAULT 0.0,
+                        `profit` REAL NOT NULL DEFAULT 0.0,
+                        `profitPct` REAL NOT NULL DEFAULT 0.0,
+                        `status` TEXT NOT NULL DEFAULT 'OPEN',
+                        `periodType` TEXT NOT NULL DEFAULT '',
+                        `basePositionQty` INTEGER NOT NULL DEFAULT 0,
+                        `createdAt` INTEGER NOT NULL DEFAULT 0,
+                        `source` TEXT NOT NULL DEFAULT 'SIM'
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_t_unwind_records_stockCode_tradeDate_action` ON `t_unwind_records` (`stockCode`, `tradeDate`, `action`)")
+                Log.i(TAG, "✅ v33→v34 迁移完成：已创建 t_unwind_records 表（解套成交表，统计解套真实准确率）")
+            }
+        }
+
+        /**
+         * v34→v35：ai_selected_stock 增加结构化基本信息列
+         * （六维波谷级别 wave_level / 股息档位 dividend_tier / 共振标记 resonance / 共振强度 resonance_strength）。
+         * 历史记录默认空/0，弹窗检测到空值自动不展示，不破坏旧台账。
+         */
+        /** 2026-12-04：冷热分层 —— 新增日线冷表（与热表同列）。 */
+        private val MIGRATION_35_36 = object : androidx.room.migration.Migration(35, 36) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `daily_snapshot_archive` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `code` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `date` TEXT NOT NULL, `open` REAL NOT NULL, " +
+                        "`close` REAL NOT NULL, `high` REAL NOT NULL, `low` REAL NOT NULL, " +
+                        "`volume` INTEGER NOT NULL, `amount` REAL NOT NULL, `change_pct` REAL NOT NULL, " +
+                        "`turnover_rate` REAL NOT NULL, `main_net_inflow` REAL NOT NULL, `pe` REAL NOT NULL, " +
+                        "`pb` REAL NOT NULL, `market_cap` REAL NOT NULL, `roe_ttm` REAL NOT NULL, " +
+                        "`gross_margin_ttm` REAL NOT NULL, `debt_to_asset` REAL NOT NULL, " +
+                        "`operating_cash_flow` REAL NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_daily_snapshot_archive_date` ON `daily_snapshot_archive` (`date`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_daily_snapshot_archive_code_date` ON `daily_snapshot_archive` (`code`, `date`)")
+            }
+        }
+
+        private val MIGRATION_34_35 = object : androidx.room.migration.Migration(34, 35) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `wave_level` TEXT NOT NULL DEFAULT ''")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：wave_level 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `dividend_tier` TEXT NOT NULL DEFAULT ''")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：dividend_tier 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `resonance` INTEGER NOT NULL DEFAULT 0")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：resonance 列已存在（半迁移残留），跳过")
+                }
+                try {
+                    db.execSQL("ALTER TABLE `ai_selected_stock` ADD COLUMN `resonance_strength` REAL NOT NULL DEFAULT 0")
+                } catch (_: Exception) {
+                    Log.w(TAG, "⚠️ v34→v35：resonance_strength 列已存在（半迁移残留），跳过")
+                }
+                Log.i(TAG, "✅ v34→v35 迁移完成：ai_selected_stock +wave_level/dividend_tier/resonance/resonance_strength")
+            }
+        }
+
+        private val MIGRATION_36_37 = object : androidx.room.migration.Migration(36, 37) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 2026-12-11：修代码前缀串码（如 sh300548 实为深市创业板）。
+                // 先删与正确前缀重复的旧行，再把剩余错前缀改为正确前缀；否则详情页会拿到停更的旧K线，
+                // 表现为「最后一根长柱子/价格不更新」。
+                val wrong = "(code LIKE 'sh3%' OR code LIKE 'sh002%' OR code LIKE 'sh003%' OR code LIKE 'sz6%' OR code LIKE 'sz688%')"
+                db.execSQL("DELETE FROM `daily_snapshot` WHERE $wrong AND EXISTS " +
+                    "(SELECT 1 FROM `daily_snapshot` d2 WHERE d2.code = " +
+                    "CASE WHEN substr(`daily_snapshot`.code,1,2)='sh' THEN 'sz' ELSE 'sh' END || " +
+                    "substr(`daily_snapshot`.code,3))")
+                db.execSQL("UPDATE `daily_snapshot` SET code = " +
+                    "CASE WHEN substr(code,1,2)='sh' THEN 'sz' ELSE 'sh' END || substr(code,3) WHERE $wrong")
+                Log.i(TAG, "✅ v36→v37：daily_snapshot 代码前缀归一化")
+            }
+        }
+
+        private val MIGRATION_37_38 = object : androidx.room.migration.Migration(37, 38) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `pick_patrol` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`date` TEXT NOT NULL, `code` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                    "`score` INTEGER NOT NULL, `price` REAL NOT NULL, `reason` TEXT NOT NULL, " +
+                    "`held` INTEGER NOT NULL, `created_at` INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_pick_patrol_date_code` " +
+                    "ON `pick_patrol` (`date`, `code`)")
+                Log.i(TAG, "✅ v37→v38：新增 pick_patrol（超仓仅巡诊候选）表")
+            }
+        }
+
+        /**
+         * v38 → v39：并入 maosheng 线两项变更（本机线 v31/v32 曾单独占用版本号，dev 线未包含）：
+         * ① daily_snapshot 成交量单位统一为「股」（东财 f56 为手，与新浪/clist 股混存差 100 倍）；
+         * ② 补齐本地线曾加的列（is_core / market_cap / turnover_rate / pb / range_pos / range_timing），
+         *    dev 线的 30→31、31→32 对本地线老库不会执行，故在此幂等补齐，避免 schema 校验失败走 destructive 清库。
+         */
+        private val MIGRATION_38_39 = object : androidx.room.migration.Migration(38, 39) {
             private fun hasColumn(db: SupportSQLiteDatabase, table: String, col: String): Boolean {
                 db.query("PRAGMA table_info(`$table`)").use { c ->
-                    val idx = c.getColumnIndex("name")
+                    val i = c.getColumnIndex("name")
                     while (c.moveToNext()) {
-                        if (idx >= 0 && c.getString(idx) == col) return true
+                        if (i >= 0 && c.getString(i) == col) return true
                     }
                 }
                 return false
             }
+
+            private fun addColumn(db: SupportSQLiteDatabase, table: String, col: String, ddl: String) {
+                if (!hasColumn(db, table, col)) {
+                    runCatching { db.execSQL("ALTER TABLE `$table` ADD COLUMN $ddl") }
+                        .onFailure { Log.w(TAG, "⚠️ v38→v39：$table.$col 已存在，跳过") }
+                }
+            }
+
             override fun migrate(db: SupportSQLiteDatabase) {
-                if (!hasColumn(db, "sector_daily_record", "market_cap"))
-                    db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `market_cap` REAL NOT NULL DEFAULT 0")
-                if (!hasColumn(db, "sector_daily_record", "turnover_rate"))
-                    db.execSQL("ALTER TABLE `sector_daily_record` ADD COLUMN `turnover_rate` REAL NOT NULL DEFAULT 0")
-                if (!hasColumn(db, "real_positions", "pb"))
-                    db.execSQL("ALTER TABLE `real_positions` ADD COLUMN `pb` REAL NOT NULL DEFAULT 0")
-                Log.i(TAG, "✅ v31→v32 迁移完成：补齐 sector_daily_record(market_cap/turnover_rate) 与 real_positions(pb) 缺列")
+                // ① 成交量单位修复（幂等：修复后比值≈1，不再命中；amount 缺失的行不动）
+                db.execSQL(
+                    "UPDATE daily_snapshot SET volume = volume * 100 " +
+                        "WHERE volume > 0 AND close > 0 AND amount > 1000 " +
+                        "AND amount / (close * volume) BETWEEN 50 AND 200"
+                )
+                // ② 补齐本地线新增列
+                addColumn(db, "real_positions", "is_core", "`is_core` INTEGER NOT NULL DEFAULT 0")
+                addColumn(db, "real_positions", "pb", "`pb` REAL NOT NULL DEFAULT 0")
+                addColumn(db, "sector_daily_record", "market_cap", "`market_cap` REAL NOT NULL DEFAULT 0")
+                addColumn(db, "sector_daily_record", "turnover_rate", "`turnover_rate` REAL NOT NULL DEFAULT 0")
+                addColumn(db, "t_trade_recommendations", "range_pos", "`range_pos` REAL")
+                addColumn(db, "t_trade_recommendations", "range_timing", "`range_timing` TEXT")
+                Log.i(TAG, "✅ v38→v39：成交量单位归一股 + 本地线列补齐")
             }
         }
 
@@ -646,7 +817,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()

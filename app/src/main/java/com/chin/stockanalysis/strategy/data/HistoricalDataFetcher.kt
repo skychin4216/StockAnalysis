@@ -219,7 +219,9 @@ class HistoricalDataFetcher(private val context: Context) {
         try {
             val realtimeUrl = "${DataConfig.eastmoneyPush2}/clist/get?" +
                     "pn=1&pz=200&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23" +
-                    "&fields=f2,f3,f4,f5,f6,f8,f9,f12,f14,f15,f16,f17,f18,f20,f23"
+                    // 2026-11-08 加 f13（市场：1=沪 0=深）：原来只按代码首字母判前缀，
+                    // 上证指数 000001 被写成 sz000001 → 与平安银行同码互相覆盖（平安银行价格一度变成 3649）。
+                    "&fields=f2,f3,f4,f5,f6,f8,f9,f12,f13,f14,f15,f16,f17,f18,f20,f23"
             val req = Request.Builder().url(realtimeUrl)
                 .addHeader("User-Agent", "Mozilla/5.0")
                 .addHeader("Referer", DataConfig.eastmoneyQuote)
@@ -237,7 +239,11 @@ class HistoricalDataFetcher(private val context: Context) {
                     for (i in 0 until diffList.length()) {
                         val item = diffList.getJSONObject(i)
                         val code = item.optString("f12", "")
+                        // f13: 1=沪 0=深；缺失(-1)时退回按代码首字母判断
+                        val mkt = item.optInt("f13", -1)
                         val prefix = when {
+                            mkt == 1 -> "sh"
+                            mkt == 0 -> "sz"
                             code.startsWith("6") || code.startsWith("9") -> "sh"
                             code.startsWith("4") || code.startsWith("8") -> "bj"
                             else -> "sz"
@@ -255,8 +261,10 @@ class HistoricalDataFetcher(private val context: Context) {
                             close = item.optDouble("f2", 0.0),
                             high = item.optDouble("f15", 0.0),
                             low = item.optDouble("f16", 0.0),
-                            volume = item.optLong("f5", 0L) * 100,
-                            amount = item.optDouble("f6", 0.0) * 10000,
+                            volume = item.optLong("f5", 0L) * 100,   // f5=手 → 股
+                            // 2026-11-08 修：f6 本身就是「元」（实测 闽发铝业 f6=5.39e8 ↔ 5.01×1.077亿股），
+                            // 原 *10000 把成交额放大 1e4 倍（工作台一度显示「成交 5.39万亿」）。
+                            amount = item.optDouble("f6", 0.0),
                             changePct = item.optDouble("f3", 0.0),
                             turnoverRate = item.optDouble("f8", 0.0),
                             mainNetInflow = 0.0,
@@ -414,7 +422,14 @@ class HistoricalDataFetcher(private val context: Context) {
             try {
                 val positions = db.realPositionDao().getAllActive()
                 for (p in positions) {
-                    val q = quotes[p.stockCode] ?: continue
+                    // 2026-12-16：行情源返回的 key 一律带前缀（sh600127），
+                    // 而 real_positions.stockCode 常是**裸 6 位**（qmt_live 入库 takeLast(6)）
+                    // → 直接查永远 miss → currentPrice 恒为 0 → 通知里显示「无实时价」。
+                    // 这里按裸码兜底匹配。
+                    val bare = p.stockCode.takeLast(6)
+                    val q = quotes[p.stockCode]
+                        ?: quotes.entries.firstOrNull { it.key.takeLast(6) == bare }?.value
+                        ?: continue
                     db.realPositionDao().updateMarketData(
                         id = p.id,
                         currentPrice = q.price,
@@ -427,9 +442,14 @@ class HistoricalDataFetcher(private val context: Context) {
                 Log.w(TAG, "refreshTodayRealtime: 实仓同步失败 ${e.message}")
             }
             for (q in quotes.values) {
+                // 2026-12-10：实时接口 low/high=0 直接入库会在 K 线画出整根假影线。
+                val qc = q.price
+                val qo = if (q.open > 0.0) q.open else qc
+                val qh = maxOf(if (q.high > 0.0) q.high else maxOf(qo, qc), qo, qc)
+                val ql = minOf(if (q.low > 0.0) q.low else minOf(qo, qc), qo, qc)
                 val affected = db.dailySnapshotDao().updateQuote(
                     code = q.code, date = todayStr,
-                    open = q.open, close = q.price, high = q.high, low = q.low,
+                    open = qo, close = qc, high = qh, low = ql,
                     volume = q.volume, amount = q.amount,
                     changePct = q.changePercent, turnoverRate = q.turnoverRate,
                     pe = q.pe, pb = q.pb, marketCap = q.marketCap
@@ -439,7 +459,7 @@ class HistoricalDataFetcher(private val context: Context) {
                     db.dailySnapshotDao().insertAll(listOf(
                         DailySnapshotEntity(
                             code = q.code, name = q.name, date = todayStr,
-                            open = q.open, close = q.price, high = q.high, low = q.low,
+                            open = qo, close = qc, high = qh, low = ql,
                             volume = q.volume, amount = q.amount,
                             changePct = q.changePercent, turnoverRate = q.turnoverRate,
                             mainNetInflow = 0.0, pe = q.pe, pb = q.pb, marketCap = q.marketCap
@@ -758,12 +778,18 @@ class HistoricalDataFetcher(private val context: Context) {
             val start = end.minusDays((days * 1.5).toLong())
             val (records, name) = fetchOneStock(code, start, end)
             if (records.isEmpty()) return@withContext false
+            // 2026-11-12：验收数据源**实际**最新日期。旧逻辑只判 records 非空就写
+            // sync_upto=期望日并返回 true，接口只回到 11-10 也会被当成「已同步」，
+            // 配合扫描内存池把陈旧日线永久固化（保利发展问题的第二个断点）。
+            val actualMax = records.maxOfOrNull { it.date }.orEmpty()
+            val expectedDay = TradingDayPickerView.recentTradingDay().format(STORE_FMT)
+            if (actualMax.isBlank() || actualMax < expectedDay) {
+                Log.w(TAG, "fetchStockLatest $code 数据源最新 $actualMax < 期望 $expectedDay，判为未同步")
+                return@withContext false
+            }
             db.dailySnapshotDao().insertAll(records)
             val prefs = context.getSharedPreferences("data_import", Context.MODE_PRIVATE)
-            prefs.edit().putString(
-                "sync_upto_${records.first().code}",
-                TradingDayPickerView.recentTradingDay().format(STORE_FMT)
-            ).apply()
+            prefs.edit().putString("sync_upto_${records.first().code}", actualMax).apply()
             if (name.isNotBlank()) {
                 try {
                     db.stockBasicDao().insert(StockBasicEntity(code = records.first().code, name = name, business = ""))
@@ -780,6 +806,9 @@ class HistoricalDataFetcher(private val context: Context) {
         val normalizedCode = StockAnalysisAgent.normalizeStockCode(code)
         val emResults = fetchFromEastMoney(normalizedCode, startDate, endDate)
         if (emResults != null) return emResults
+        // 2026-10-24 兜底：腾讯 K 线（设备端最稳，App 实时价同源），东财拉不到时自刷新
+        val txResults = fetchFromTencent(normalizedCode, startDate, endDate)
+        if (txResults.isNotEmpty()) return Pair(txResults, "")
         val sinaResults = fetchFromSina(normalizedCode, startDate, endDate)
         if (sinaResults.isNotEmpty()) {
             val name = sinaResults.firstOrNull()?.name ?: ""
@@ -794,6 +823,36 @@ class HistoricalDataFetcher(private val context: Context) {
      * 单次 lmt=300 上限约 1.2 年交易日；工作台「回溯+拟合」需 2 年回看，
      * 因此从 endDate 向前分段抓取直到覆盖 startDate，再按日期去重合并。
      */
+    /**
+     * 腾讯 K 线兜底（web.ifzq.gtimg.cn）。设备端东财 push2his/新浪常被墙时，
+     * 用腾讯源补拉历史日 K，保证持仓/做T/解套页的 主力成本 等基于最新快照而非冻结值。
+     * 返回格式：data.<code>.qfqday = [[日期, 开, 收, 高, 低, 量], ...]
+     */
+    private suspend fun fetchFromTencent(code: String, startDate: LocalDate, endDate: LocalDate): List<DailySnapshotEntity> {
+        val tc = code.lowercase()
+        val url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${tc},day," +
+                "${startDate.format(DATE_FMT)},${endDate.format(DATE_FMT)},320,qfq"
+        val body = retryHttp(url, maxRetries = 2, delayMs = 500) ?: return emptyList()
+        return try {
+            val data = JSONObject(body).optJSONObject("data") ?: return emptyList()
+            val node = data.optJSONObject(tc) ?: return emptyList()
+            val arr = node.optJSONArray("qfqday") ?: node.optJSONArray("day") ?: return emptyList()
+            val out = mutableListOf<DailySnapshotEntity>()
+            for (i in 0 until arr.length()) {
+                val p = arr.getString(i).split(",")
+                if (p.size < 6) continue
+                val date = try { LocalDate.parse(p[0].trim(), DATE_FMT).format(STORE_FMT) } catch (_: Exception) { continue }
+                val open = p[1].toDoubleOrNull() ?: continue
+                val close = p[2].toDoubleOrNull() ?: continue
+                val high = p[3].toDoubleOrNull() ?: continue
+                val low = p[4].toDoubleOrNull() ?: continue
+                val vol = p[5].toDoubleOrNull() ?: 0.0
+                out.add(DailySnapshotEntity(code = code, name = "", date = date, open = open, close = close, high = high, low = low, volume = vol.toLong(), amount = 0.0, changePct = 0.0))
+            }
+            out
+        } catch (_: Exception) { emptyList() }
+    }
+
     private suspend fun fetchFromEastMoney(code: String, startDate: LocalDate, endDate: LocalDate): Pair<List<DailySnapshotEntity>, String>? {
         val market = if (code.startsWith("sh")) 1 else if (code.startsWith("bj")) 1 else 0
         val pureCode = code.removePrefix("sh").removePrefix("sz").removePrefix("bj")
@@ -847,6 +906,17 @@ class HistoricalDataFetcher(private val context: Context) {
                 val stockName = if (rawName.startsWith("XD") || rawName.startsWith("XR") || rawName.startsWith("DR")) {
                     rawName.removePrefix("XD").removePrefix("XR").removePrefix("DR").trim()
                 } else rawName.takeIf { it.isNotBlank() && it.length < 20 } ?: ""
+                // 2026-11-19 防串码：请求个股却返回指数名称（如 sz000001 返回"上证指数"）
+                // → 丢弃整批，绝不让指数数据(~3600)污染个股日线(~12)。
+                val isRequestedIndex = (pureCode.startsWith("000") && code.startsWith("sh")) ||
+                    pureCode.startsWith("399") || pureCode == "000688"
+                val looksIndexName = stockName.contains("指数") || stockName.contains("上证") ||
+                    stockName.contains("深证") || stockName.contains("创业") ||
+                    stockName.contains("科创") || stockName.contains("综指")
+                if (looksIndexName && !isRequestedIndex) {
+                    Log.w(TAG, "⛔ 串码防护：请求 $code 却返回指数「$stockName」，丢弃整批")
+                    return Pair(emptyList(), "")
+                }
                 val results = mutableListOf<DailySnapshotEntity>()
                 for (i in 0 until klines.length()) {
                     val line = klines.getString(i)

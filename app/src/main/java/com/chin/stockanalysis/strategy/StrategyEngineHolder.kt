@@ -32,33 +32,21 @@ object StrategyEngineHolder {
         if (engine != null) return
         val repo = StockDataSourceFactory.createDefaultRepository(context.applicationContext)
         val screener = StockScreener(repo, context.applicationContext)
+        // 2026-11-26 用户定稿：删除11个旧短线策略（放量突破/高开高走/早盘追涨/龙头轮动/
+        // 板块轮动/热点驱动/尾盘低吸/情绪周期/换手活跃/K线形态/趋势加减分），
+        // 它们的功能已由 WBO 主战场 + 股池龙头/行业/概念页覆盖。只保留中长线策略。
         engine = StrategyEngine(context.applicationContext, screener).apply {
             registerStrategy(MovingAverageStrategy(screener))
-            registerStrategy(VolumeBreakStrategy(screener))
             registerStrategy(LowValuationStrategy(screener))
-            registerStrategy(GapUpMomentumStrategy(screener))
-            registerStrategy(TurnoverFilterStrategy(screener))
             registerStrategy(BollingerBandStrategy(screener))
             registerStrategy(RSIDivergenceStrategy(screener))
             registerStrategy(FundamentalFilterStrategy(screener))
-            registerStrategy(EarlyMorningChaseStrategy(screener))
-            registerStrategy(TailLowPickStrategy(screener, context.applicationContext))
             registerStrategy(AIPredictionStrategy(context.applicationContext))
-            registerStrategy(HotSpotDrivenStrategy(screener))
-            registerStrategy(DragonHeadDipStrategy(context.applicationContext, screener))
             registerStrategy(InstitutionalAccumulationStrategy(screener))
             registerStrategy(MoatLeaderStrategy(screener))
-            // ── v1.1 新增策略 ──
             registerStrategy(TrendFollowingStrategy(context.applicationContext, screener))
-            registerStrategy(SectorRotationStrategy(context.applicationContext, screener))
-            registerStrategy(MarketSentimentStrategy(context.applicationContext, screener))
-            // ── v1.2 趋势加减分策略（不过滤标的，只加减分）──
-            registerStrategy(TrendScoreStrategy(context.applicationContext, screener))
-            // ── v1.3 周期低位策略（长线左侧布局，防暴雷+52周低位）──
             registerStrategy(CyclicalLowPositionStrategy(context.applicationContext, screener))
-            // ── v1.4 Pipeline-based 策略（复用 DAG 分析工具）──
             registerStrategy(StrictSelectionStrategy(screener, context.applicationContext))
-            registerStrategy(CandlePatternStrategy(screener, context.applicationContext))
             registerStrategy(InstitutionalIntentStrategy(screener, context.applicationContext))
             // 启动时清理过期信号缓存
             cleanExpiredResults()

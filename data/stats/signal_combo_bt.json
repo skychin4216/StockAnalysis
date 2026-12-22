@@ -1,0 +1,141 @@
+{
+ "ts": "2026-12-11 02:29:32",
+ "name": "六维/共振/强势/D型四信号组合前向统计",
+ "cmd": "python smalltools/resonance/signal_combo_bt.py",
+ "n": 53205,
+ "universe": "kline_store 全池（剔除指数），锚点每5根取样",
+ "window": "全历史 2008-2026（以 kline_store 实际范围为准）",
+ "flags": {
+  "P6": "六维买点 ok",
+  "RES": "同日共振买>=3",
+  "STR": "MA5>MA10>MA20 + pos20>=0.5 + 10日涨幅>0",
+  "D": "turning_d_signal"
+ },
+ "rows": {
+  "by_count": [
+   {
+    "flags": 3,
+    "n": 19,
+    "win5": 52.63,
+    "avg_close5": 0.723,
+    "avg_maxhi5": 6.546,
+    "pl": 1.19
+   },
+   {
+    "flags": 2,
+    "n": 2201,
+    "win5": 55.47,
+    "avg_close5": 1.179,
+    "avg_maxhi5": 6.946,
+    "pl": 1.23
+   },
+   {
+    "flags": 1,
+    "n": 23281,
+    "win5": 48.16,
+    "avg_close5": 0.334,
+    "avg_maxhi5": 6.141,
+    "pl": 1.22
+   },
+   {
+    "flags": 0,
+    "n": 27704,
+    "win5": 48.52,
+    "avg_close5": 0.241,
+    "avg_maxhi5": 5.509,
+    "pl": 1.16
+   }
+  ],
+  "by_combo": [
+   {
+    "combo": "none",
+    "n": 27704,
+    "win5": 48.52,
+    "avg_close5": 0.241,
+    "avg_maxhi5": 5.509,
+    "pl": 1.16
+   },
+   {
+    "combo": "STR",
+    "n": 14236,
+    "win5": 46.71,
+    "avg_close5": 0.254,
+    "avg_maxhi5": 6.42,
+    "pl": 1.25
+   },
+   {
+    "combo": "P6",
+    "n": 4682,
+    "win5": 48.42,
+    "avg_close5": 0.135,
+    "avg_maxhi5": 5.416,
+    "pl": 1.12
+   },
+   {
+    "combo": "RES",
+    "n": 3619,
+    "win5": 49.99,
+    "avg_close5": 0.509,
+    "avg_maxhi5": 5.75,
+    "pl": 1.21
+   },
+   {
+    "combo": "RES+STR",
+    "n": 957,
+    "win5": 51.52,
+    "avg_close5": 0.811,
+    "avg_maxhi5": 7.327,
+    "pl": 1.23
+   },
+   {
+    "combo": "D",
+    "n": 744,
+    "win5": 65.59,
+    "avg_close5": 2.244,
+    "avg_maxhi5": 7.276,
+    "pl": 1.32
+   },
+   {
+    "combo": "RES+D",
+    "n": 591,
+    "win5": 67.34,
+    "avg_close5": 2.554,
+    "avg_maxhi5": 7.552,
+    "pl": 1.36
+   },
+   {
+    "combo": "P6+RES",
+    "n": 340,
+    "win5": 50.29,
+    "avg_close5": 0.305,
+    "avg_maxhi5": 5.549,
+    "pl": 1.12
+   },
+   {
+    "combo": "P6+STR",
+    "n": 221,
+    "win5": 47.51,
+    "avg_close5": 0.11,
+    "avg_maxhi5": 5.848,
+    "pl": 1.15
+   },
+   {
+    "combo": "P6+D",
+    "n": 89,
+    "win5": 58.43,
+    "avg_close5": 1.602,
+    "avg_maxhi5": 6.531,
+    "pl": 1.43
+   },
+   {
+    "combo": "P6+RES+STR",
+    "n": 18,
+    "win5": 55.56,
+    "avg_close5": 0.898,
+    "avg_maxhi5": 6.674,
+    "pl": 1.12
+   }
+  ]
+ },
+ "conclusion": "四信号全满足 n=0；按满足个数比较，优先看 win5/avg_close5；具体组合表见 rows.combo"
+}

@@ -169,6 +169,13 @@ class AiSelectedStocksFragment : Fragment() {
 
                 withContext(Dispatchers.Main) {
                     renderStockList()
+                    // 2026-12-05：本机选股成绩单（Room 一次查询，不需要 PC 统计）
+                    lifecycleScope.launch {
+                        runCatching {
+                            val sum = com.chin.stockanalysis.strategy.pick.LocalPickStats.compute(requireContext())
+                            if (isAdded) lastUpdateTv.text = sum.line()
+                        }
+                    }
                     val dates = aiStocks.map { it.selectedDate }.distinct().sortedDescending()
                     statusTv.text = if (aiStocks.isNotEmpty())
                         "✅ 共 ${aiStocks.size} 只 AI 精选股（${dates.size} 天）"

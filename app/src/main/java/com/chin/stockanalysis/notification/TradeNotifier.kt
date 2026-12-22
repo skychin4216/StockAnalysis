@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
 import com.chin.stockanalysis.R
 import com.chin.stockanalysis.config.DataConfig
@@ -55,6 +56,21 @@ object TradeNotifier {
     const val KIND_INTEL = "intel"
     const val KIND_REVIEW = "review"
     const val KIND_SIGNAL = "signal"
+
+    /**
+     * 通知类型 → 工作台顶部视图模式（与 QuantWorkbenchFragment.setViewMode 对应）：
+     * 0选股 / 1做T / 2解套 / 3回测 / 4SSA / 5统计
+     * 点击通知后回到主界面并直接切到对应 tab，不再打开全屏通知中心。
+     */
+    fun kindToMode(kind: String): Int = when (kind) {
+        KIND_T_TRADE -> 1
+        KIND_SIGNAL -> 2
+        KIND_AUTOQUANT -> 1
+        KIND_REVIEW -> 5
+        KIND_INTEL -> 5
+        KIND_PC_PUSH -> 0
+        else -> 1
+    }
 
     // ═══════════════════════════════════════
     //  偏好设置
@@ -102,7 +118,9 @@ object TradeNotifier {
 
     fun isAutoExecuteEnabled(ctx: Context): Boolean =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_AUTO_EXECUTE, false)
+            // 2026-12-20：APK 账户=本机模拟盘（executeTTrade 只落 t_trade_records，不接券商），
+            // 用户口径「模拟账户默认打开」→ 默认 true；用户可在设置页关闭。
+            .getBoolean(KEY_AUTO_EXECUTE, true)
 
     fun setAutoExecuteEnabled(ctx: Context, enabled: Boolean) =
         ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -149,9 +167,11 @@ object TradeNotifier {
      */
     suspend fun send(ctx: Context, title: String, body: String, tag: String = "", kind: String = KIND_NOTICE) {
         val appCtx = ctx.applicationContext
+        // 2026-10-12：始终落库通知中心（与系统通知开关无关，否则关闭系统通知后历史全空）
+        val rowId = record(appCtx, title, body, tag, kind)
         // 1. Android 系统通知
         if (isSystemEnabled(appCtx)) {
-            sendSystemNotification(appCtx, title, body, tag, kind)
+            sendSystemNotification(appCtx, title, body, tag, kind, rowId)
         }
         // 2. 微信推送
         if (isWechatEnabled(appCtx)) {
@@ -178,8 +198,9 @@ object TradeNotifier {
         kind: String = KIND_NOTICE
     ) {
         val appCtx = ctx.applicationContext
+        val rowId = record(appCtx, title, body, tag, kind)
         if (isSystemEnabled(appCtx)) {
-            sendSystemNotification(appCtx, title, body, tag, kind)
+            sendSystemNotification(appCtx, title, body, tag, kind, rowId)
         }
     }
 
@@ -194,7 +215,6 @@ object TradeNotifier {
         if (signals.isEmpty()) return
         val appCtx = ctx.applicationContext
         val periodLabel = when (periodType) {
-            "UltraShortQuant" -> "超短线"
             "ShortTermQuant" -> "短线"
             "MidTermQuant" -> "中线"
             "LongTermQuant" -> "长线"
@@ -245,13 +265,11 @@ object TradeNotifier {
         title: String,
         body: String,
         tag: String,
-        kind: String = KIND_NOTICE
+        kind: String = KIND_NOTICE,
+        rowId: Long = -1L
     ) {
         try {
             ensureChannel(ctx)
-
-            // 2026-09-25：先落库拿 id → 点击通知时直接定位到这条详情
-            val rowId = record(ctx, title, body, tag, kind)
 
             // 检查通知权限（Android 13+）
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -262,15 +280,42 @@ object TradeNotifier {
                 }
             }
 
-            // 点击通知后打开通知中心并定位到这条（2026-09-25：以前只回主界面，看不到详情）
-            val intent = Intent(ctx, NotificationCenterActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(NotificationCenterActivity.EXTRA_NOTIF_ID, rowId)
+            // 点击通知后的跳转目标（统一用 TaskStackBuilder 补 MainActivity 根，
+            // 保证从通知栏冷启也能「立即进入对应页面」，且返回键回到 App 主界面）：
+            // - 做T信号(KIND_T_TRADE)：独立结果界面 TradeResultActivity
+            // - 其它信息类：独立详情界面 PushDetailActivity（直接展示全文，不进主界面）
+            // - 建仓信号(KIND_SIGNAL)：回到主界面并切到对应工作台 tab
+            val target = if (kind == KIND_T_TRADE) {
+                Intent(ctx, com.chin.stockanalysis.strategy.trade.TradeResultActivity::class.java).apply {
+                    putExtra(com.chin.stockanalysis.strategy.trade.TradeResultActivity.EXTRA_USECASE, "signal_ttrade")
+                }
+            } else if (kind != KIND_SIGNAL) {
+                Intent(ctx, PushDetailActivity::class.java).apply {
+                    putExtra(PushDetailActivity.EXTRA_TITLE, title)
+                    putExtra(PushDetailActivity.EXTRA_BODY, body)
+                }
+            } else {
+                Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
+                    putExtra(com.chin.stockanalysis.ui.MainActivity.EXTRA_TRADE_MODE, kindToMode(kind))
+                }
             }
-            val pendingIntent = PendingIntent.getActivity(
-                ctx, rowId.toInt(), intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+
+            val pendingIntent = if (kind == KIND_SIGNAL) {
+                PendingIntent.getActivity(
+                    ctx, rowId.toInt(), target,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            } else {
+                val stackBuilder = androidx.core.app.TaskStackBuilder.create(ctx)
+                stackBuilder.addNextIntent(Intent(ctx, com.chin.stockanalysis.ui.MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                stackBuilder.addNextIntent(target)
+                stackBuilder.getPendingIntent(
+                    rowId.toInt(),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
 
             val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
@@ -284,7 +329,7 @@ object TradeNotifier {
 
             NotificationManagerCompat.from(ctx).notify(
                 tag.ifBlank { title },
-                NOTIFICATION_ID_BASE + title.hashCode() % 1000,
+                NOTIFICATION_ID_BASE + (rowId % 100000).toInt(),
                 notification
             )
             Log.i(TAG, "系统通知已发送: $title")
@@ -303,7 +348,7 @@ object TradeNotifier {
      * 用户在 https://sct.ftqq.com 注册获取 SendKey，
      * 关注「ServerChan」公众号即可收到微信推送。
      */
-    private suspend fun sendServerChan(sendKey: String, title: String, body: String) = withContext(Dispatchers.IO) {
+    private suspend fun sendServerChan(sendKey: String, title: String, body: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL("${DataConfig.notifyServerchanUrl}/$sendKey.send")
             val conn = url.openConnection() as HttpURLConnection
@@ -324,12 +369,22 @@ object TradeNotifier {
 
             if (code == 200 && resp.contains("\"code\":0")) {
                 Log.i(TAG, "ServerChan 推送成功: $title")
+                true
             } else {
                 Log.w(TAG, "ServerChan 推送失败: $code $resp")
+                false
             }
         } catch (e: Exception) {
             Log.w(TAG, "ServerChan 推送异常: ${e.message}")
+            false
         }
+    }
+
+    /** 测试 ServerChan 推送（不依赖微信总开关，便于校验 SendKey）。返回是否发送成功。 */
+    suspend fun testServerChan(ctx: Context): Boolean {
+        val key = getServerChanKey(ctx.applicationContext)
+        if (key.isBlank()) return false
+        return sendServerChan(key, "✅ 测试推送", "ServerChan 微信推送配置成功（${System.currentTimeMillis()}）")
     }
 
     // ═══════════════════════════════════════
@@ -342,7 +397,7 @@ object TradeNotifier {
      * 用户在 PushPlus 注册获取 Token，
      * 关注「pushplus推送助手」公众号即可收到微信推送。
      */
-    private suspend fun sendPushPlus(token: String, title: String, body: String) = withContext(Dispatchers.IO) {
+    private suspend fun sendPushPlus(token: String, title: String, body: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL(DataConfig.notifyPushplusUrl)
             val conn = url.openConnection() as HttpURLConnection
@@ -363,12 +418,24 @@ object TradeNotifier {
 
             if (code == 200 && resp.contains("\"code\":200")) {
                 Log.i(TAG, "PushPlus 推送成功: $title")
+                true
             } else {
                 Log.w(TAG, "PushPlus 推送失败: $code $resp")
+                false
             }
         } catch (e: Exception) {
             Log.w(TAG, "PushPlus 推送异常: ${e.message}")
+            false
         }
+    }
+
+    /** 测试 PushPlus 推送（需先开启 PushPlus 开关并填 Token）。返回是否发送成功。 */
+    suspend fun testPushPlus(ctx: Context): Boolean {
+        val appCtx = ctx.applicationContext
+        if (!isPushPlusEnabled(appCtx)) return false
+        val token = getPushPlusToken(appCtx)
+        if (token.isBlank()) return false
+        return sendPushPlus(token, "✅ 测试推送", "PushPlus 微信推送配置成功（${System.currentTimeMillis()}）")
     }
 
     /**

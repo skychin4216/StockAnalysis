@@ -3,7 +3,12 @@ package com.chin.stockanalysis.stock.database
 import android.content.Context
 import android.util.Log
 import com.chin.stockanalysis.stock.data.sources.EastMoneyHotSectorSource
+import com.chin.stockanalysis.strategy.topology.nodes.EtfHoldingsStore
+import com.chin.stockanalysis.strategy.topology.nodes.EtfScreenMath
+import com.chin.stockanalysis.ui.TradingDayPickerView
 import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -24,6 +29,15 @@ object AppBackgroundRunner {
 
     /** 盘中实时行情轻量刷新间隔(毫秒) = 30 分钟 */
     private const val INTRADAY_REFRESH_INTERVAL = 30 * 60 * 1000L
+
+    /** 全量 K 线回填分块大小（每批处理的股票数） */
+    private const val UNIVERSE_KLINE_CHUNK = 15
+    /** 分块之间的节流延时（毫秒），降低源站请求密度 */
+    private const val UNIVERSE_KLINE_BATCH_DELAY_MS = 300L
+    /** 连续失败熔断阈值：达到则暂停冷却，避免被源站封禁 */
+    private const val UNIVERSE_KLINE_CIRCUIT_FAILS = 20
+    /** 熔断冷却时长（毫秒） */
+    private const val UNIVERSE_KLINE_COOLDOWN_MS = 60_000L
 
     /** 量化选股运行时设为 true，后台 AI 相关任务应暂停 */
     @Volatile
@@ -126,17 +140,7 @@ object AppBackgroundRunner {
      * 优先池 = 基本股票池 + 板块龙头 + 近5天AI精选 + 自选股 + 真实持仓（去重）
      */
     private suspend fun refreshPriorityPool(context: Context) {
-        val codes = mutableSetOf<String>()
-        try { codes.addAll(com.chin.stockanalysis.strategy.data.HistoricalDataFetcher.getCoreStockPool(context)) } catch (_: Exception) {}
-        try { codes.addAll(com.chin.stockanalysis.strategy.data.LeaderStockPool.getMainlineCodes(context)) } catch (_: Exception) {}
-        try {
-            val db = StockDatabase.getInstance(context)
-            db.aiSelectedStockDao()
-                .getRecentDays(LocalDate.now().minusDays(5).format(DATE_FMT))
-                .forEach { codes.add(it.stockCode) }
-            db.userWatchlistDao().getAll().forEach { codes.add(it.stockCode) }
-            db.realPositionDao().getAllActive().forEach { codes.add(it.stockCode) }
-        } catch (_: Exception) {}
+        val codes = buildFullUniverse(context)
         if (codes.isEmpty()) return
         val start = System.currentTimeMillis()
         val updated = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(context)
@@ -144,13 +148,145 @@ object AppBackgroundRunner {
         Log.i(TAG, "⏱️ 盘中优先池刷新: ${codes.size}只 更新$updated 耗时${System.currentTimeMillis() - start}ms")
     }
 
+    /** 公开入口：对全量 universe 刷新当日实时行情（供 AutoPickScheduler 每轮选股前调用，严格绑定每次选股执行）。 */
+    suspend fun refreshRealtimeForUniverse(context: Context) {
+            val codes = buildFullUniverse(context)
+            if (codes.isEmpty()) return
+            val start = System.currentTimeMillis()
+            val updated = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(context)
+                .refreshTodayRealtime(codes.toList())
+            Log.i(TAG, "⏱️ 全量实时刷新: ${codes.size}只 更新$updated 耗时${System.currentTimeMillis() - start}ms")
+        }
+
+        /**
+         * 全量刷新 universe（2026-10-24）：实仓 + AI精选(近5天) + 自选 + 基本股票池 + 板块龙头 + ETF成分股。
+         * 实时报价与 K 线回填共用，确保「所有展示中的票」都在刷新集内。
+         */
+        private suspend fun buildFullUniverse(context: Context): Set<String> {
+            val codes = mutableSetOf<String>()
+            try { codes.addAll(com.chin.stockanalysis.strategy.data.HistoricalDataFetcher.getCoreStockPool(context)) } catch (_: Exception) {}
+            try { codes.addAll(com.chin.stockanalysis.strategy.data.LeaderStockPool.getMainlineCodes(context)) } catch (_: Exception) {}
+            try {
+                val db = StockDatabase.getInstance(context)
+                db.aiSelectedStockDao()
+                    .getRecentDays(LocalDate.now().minusDays(5).format(DATE_FMT))
+                    .forEach { codes.add(it.stockCode) }
+                db.userWatchlistDao().getAll().forEach { codes.add(it.stockCode) }
+                db.realPositionDao().getAllActive().forEach { codes.add(it.stockCode) }
+            } catch (_: Exception) {}
+            // ETF 成分股（核心指数ETF前十大重仓覆盖矩阵）
+            try {
+                val j = EtfHoldingsStore.load(context)
+                val funds = (j?.optJSONArray("funds")
+                    ?: j?.optJSONObject("data")?.optJSONArray("funds")) as? JSONArray
+                funds?.let { f ->
+                    for (i in 0 until f.length()) {
+                        val top = f.optJSONObject(i)?.optJSONArray("top") ?: continue
+                        for (k in 0 until top.length()) {
+                            val c = top.optJSONObject(k)?.optString("code") ?: continue
+                            if (c.isNotBlank()) codes.add(EtfScreenMath.prefixed(c))
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            // 核心指数（上证/深证成指/科创50/创业板）纳入刷新集，保障 MarketComposite 合成大盘态有新鲜数据
+    try { codes.addAll(com.chin.stockanalysis.strategy.trade.MarketTrendGuard.ALL_INDICES) } catch (_: Exception) {}
+    return codes
+    }
+
+    /**
+    * 全量 K 线回填（2026-10-24）：对 universe 内每只票按「本地最后快照日+1 → 最近交易日」增量补拉日K。
+     * 分块节流 + 连续失败熔断（达到阈值暂停冷却，避免被源站封禁）。
+     * 稳态下每只票仅补 0-1 天；首次进入 universe 的票才补满 120 天。
+     */
+    private suspend fun backfillUniverseDailyKline(context: Context) {
+        try {
+            val ctx = context.applicationContext
+            val db = StockDatabase.getInstance(ctx)
+            val fetcher = com.chin.stockanalysis.strategy.data.HistoricalDataFetcher(ctx)
+            val codes = buildFullUniverse(ctx)
+            if (codes.isEmpty()) return
+            val target = try { TradingDayPickerView.recentTradingDay() } catch (_: Exception) { LocalDate.now() }
+            var done = 0
+            var fails = 0
+            val chunks = codes.chunked(UNIVERSE_KLINE_CHUNK)
+            for (chunk in chunks) {
+                if (fails >= UNIVERSE_KLINE_CIRCUIT_FAILS) {
+                    Log.w(TAG, "🔌 全量K线回填熔断：连续失败$fails，冷却${UNIVERSE_KLINE_COOLDOWN_MS}ms")
+                    kotlinx.coroutines.delay(UNIVERSE_KLINE_COOLDOWN_MS)
+                    fails = 0
+                }
+                for (code in chunk) {
+                    try {
+                        val lastBar = db.dailySnapshotDao().getByCode(code, 1).firstOrNull()
+                        val lastDate = lastBar?.date?.let { runCatching { LocalDate.parse(it, DATE_FMT) }.getOrNull() }
+                        val start = (lastDate ?: LocalDate.now().minusDays(120)).plusDays(1)
+                        if (!start.isAfter(target)) {
+                            val (records, _) = fetcher.fetchOneStock(code, start, target)
+                            if (records.isNotEmpty()) {
+                                db.dailySnapshotDao().insertAll(records)
+                                done++
+                            }
+                        } else { done++ }
+                    } catch (e: Exception) {
+                        fails++
+                        Log.w(TAG, "全量K线回填失败 $code: ${e.message}")
+                    }
+                }
+                kotlinx.coroutines.delay(UNIVERSE_KLINE_BATCH_DELAY_MS)
+            }
+            Log.i(TAG, "📊 全量K线回填完成：$done/${codes.size} 只（含熔断兜底）")
+        } catch (e: Exception) {
+            Log.w(TAG, "全量K线回填异常: ${e.message}")
+        }
+    }
+
+    /**
+     * 全量 K 线每日 3 次回填调度（2026-10-24）：开盘(09:35)/午盘(11:35)/收盘(15:15) 各一次，
+     * 当日同一 slot 只跑一次。配合实时报价(refreshPriorityPool)保证「全量每日多次新鲜」。
+     * 被墙兜底：fetchOneStock 内部已做 东财→新浪 源轮换；本层再加分块节流 + 连续失败熔断。
+     */
+    private fun startUniverseKlineRefresh(context: Context, scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            val doneSlots = mutableSetOf<String>()
+            var cleanDate = ""
+            while (isActive) {
+                try {
+                    val today = LocalDate.now().format(DATE_FMT)
+                    if (today != cleanDate) { doneSlots.clear(); cleanDate = today }
+                    val now = java.time.LocalTime.now()
+                    val slot = when {
+                        now.isAfter(java.time.LocalTime.of(9, 30)) && now.isBefore(java.time.LocalTime.of(11, 30)) -> "open"
+                        now.isAfter(java.time.LocalTime.of(13, 0)) && now.isBefore(java.time.LocalTime.of(15, 0)) -> "mid"
+                        now.isAfter(java.time.LocalTime.of(15, 5)) -> "close"
+                        else -> null
+                    }
+                    if (slot != null && doneSlots.add("$today@$slot")) {
+                        backfillUniverseDailyKline(context.applicationContext)
+                    }
+                } catch (_: Exception) {}
+                kotlinx.coroutines.delay(5 * 60 * 1000L)
+            }
+        }
+    }
+
+    /** 2026-11-19 修 APK 双开：原子守卫，多入口并发调用只启动一次。 */
+    private val started = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun start(context: Context, scope: CoroutineScope) {
+        if (!started.compareAndSet(false, true)) return
         Log.i(TAG, "🚀 启动后台任务")
         EastMoneyHotSectorSource.startPoolScheduler(scope)
         StockDataCenter.init(context.applicationContext, scope)
+        // 事件拦截闸（2026-10-31）：后台跑 pipeline 时也要能读到 filesDir/placement_plan.json
+        try {
+            com.chin.stockanalysis.strategy.trade.trading.PlacementGate.init(context.applicationContext)
+        } catch (e: Exception) {
+            Log.w(TAG, "事件拦截闸初始化失败: ${e.message}")
+        }
         _appScope = scope
 
-        // 启动盘中自动四周期选股（交易时段每 15 分钟一轮，结果仅系统通知栏）
+        // 启动盘中自动四周期选股（交易时段每 10 分钟一轮，结果仅系统通知栏）
         try {
             AutoPickScheduler.start(context.applicationContext, scope)
         } catch (e: Exception) {
@@ -173,13 +309,37 @@ object AppBackgroundRunner {
             } catch (_: Exception) {}
         }
 
-        // 启动时增量同步 daily_snapshot（拉取缺失的交易日数据）
+        // 启动时一次性修复历史成交额被放大 1e4 倍（2026-11-08，EastMoney f6 本就是元却被乘了 10000）
+        scope.launch(Dispatchers.IO) {
+            try {
+                val prefs = context.getSharedPreferences("data_import", Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("amount_repair_v1", false)) {
+                    val n = StockDatabase.getInstance(context.applicationContext)
+                        .dailySnapshotDao().repairInflatedAmounts()
+                    prefs.edit().putBoolean("amount_repair_v1", true).apply()
+                    Log.i(TAG, "💰 daily_snapshot 成交额清洗完成: $n 行（÷10000）")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "成交额清洗失败: ${e.message}")
+            }
+        }
+
+        // 启动时增量同步 daily_snapshot（拉取缺失的交易日数据），并据此反推板块每日热度
         scope.launch(Dispatchers.IO) {
             syncMissingTradingDays(context.applicationContext)
+            try {
+                com.chin.stockanalysis.strategy.backtest.SectorRotationEngine(context.applicationContext)
+                    .rebuildSectorDailyFromSnapshots(60)
+            } catch (e: Exception) {
+                Log.w(TAG, "启动板块热度反推失败: ${e.message}")
+            }
         }
 
         // 盘中(9:30-11:30/13:00-15:00)每 30 分钟轻量刷新优先池当日行情
         startIntradayPriorityRefresh(context.applicationContext, scope)
+
+        // 全量(实仓+AI精选+候选+ETF成分股)K线每日3次回填（开盘/午盘/收盘），源轮换+分块节流+熔断兜底
+        startUniverseKlineRefresh(context.applicationContext, scope)
 
         // 启动时收集全球 Top10 机构研报新闻因子（每日一次，多调用方共享同一 job）
         scope.launch(Dispatchers.IO) {
@@ -195,6 +355,13 @@ object AppBackgroundRunner {
         // 启动时监控真实持仓做T机会（后台自动生成推荐）
         scope.launch(Dispatchers.IO) {
             monitorTTradeOpportunities(context.applicationContext)
+            // 持仓管理最大闭环（与 PC 端 _holdings_mgmt.py 同源：做T+持仓/板块监控/清仓闸）
+            // 改为按盘前双窗口触发：若启动时恰在窗口内则补一次，否则等循环到窗口再发，避免每次启动都推送
+            maybeRunHoldingsMonitor(
+                context.applicationContext,
+                java.time.LocalDate.now().format(DATE_FMT),
+                java.time.LocalDateTime.now()
+            )
         }
 
         // 启动时更新板块周期摘要（每周/每月主要板块追踪）
@@ -233,6 +400,16 @@ object AppBackgroundRunner {
         scope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(20_000) // 等持仓/板块数据就绪
             com.chin.stockanalysis.agent.autoquant.AutoQuantAgentRunner.start(
+                context.applicationContext,
+                scope
+            )
+        }
+
+        // 2026-10-31：全自动做T执行器（无 UI 开关）。收盘复盘参数落库 → 次日按做T区间自动下单
+        // → 成交经 PositionSync 自动回写 real_positions。行情只取实时，取不到就跳过（不回落缓存）。
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(25_000) // 等持仓/做T计划缓存就绪
+            com.chin.stockanalysis.strategy.trade.trading.AutoTradeExecutor.start(
                 context.applicationContext,
                 scope
             )
@@ -528,14 +705,14 @@ object AppBackgroundRunner {
 
             // 1. strategy_trade_orders
             val ordersMissing = db.strategyTradeOrderDao().getRecent(200)
-                .filter { it.stockName.isBlank() }
+                .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                 .map { it.id to it.stockCode }
             allMissingCodes += ordersMissing.map { it.second }
 
             // 2. user_watchlist
             val watchlistMissing = try {
                 db.userWatchlistDao().getAll()
-                    .filter { it.stockName.isBlank() }
+                    .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                     .map { it.stockCode to it.stockCode }
             } catch (_: Exception) { emptyList() }
             allMissingCodes += watchlistMissing.map { it.first }
@@ -543,7 +720,7 @@ object AppBackgroundRunner {
             // 3. ai_selected_stock
             val aiMissing = try {
                 db.aiSelectedStockDao().getAll()
-                    .filter { it.stockName.isBlank() }
+                    .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                     .map { it.id to it.stockCode }
             } catch (_: Exception) { emptyList() }
             allMissingCodes += aiMissing.map { it.second }
@@ -552,7 +729,7 @@ object AppBackgroundRunner {
             val today = LocalDate.now().format(DATE_FMT)
             val tipsMissing = try {
                 db.institutionalTipDao().getActiveTips(today)
-                    .filter { it.stockName.isBlank() }
+                    .filter { StockNameResolver.looksLikeCodeName(it.stockName, it.stockCode) }
                     .map { it.id to it.stockCode }
             } catch (_: Exception) { emptyList() }
             allMissingCodes += tipsMissing.map { it.second }
@@ -565,19 +742,26 @@ object AppBackgroundRunner {
             val nameMap = StockNameResolver.resolveBatch(context, allMissingCodes.toList())
             Log.i(TAG, "  StockNameResolver 解析命中: ${nameMap.size}/${allMissingCodes.size}")
 
+            // 兼容带前缀 / 裸码两种 key；解析结果仍是代码样式则视为未命中
+            fun lookupName(code: String): String? {
+                val bare = code.removePrefix("sh").removePrefix("sz").removePrefix("bj")
+                val name = nameMap[code] ?: nameMap[bare]
+                return name?.takeIf { !StockNameResolver.looksLikeCodeName(it, code) }
+            }
+
             // 回写各表
             var fixed = 0
 
             // strategy_trade_orders
             for ((id, code) in ordersMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 db.strategyTradeOrderDao().updateStockName(id, name)
                 fixed++
             }
 
             // user_watchlist（用 insert REPLACE 覆盖）
             for ((code, _) in watchlistMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 try {
                     val existing = db.userWatchlistDao().getByCode(code)
                     if (existing != null) {
@@ -589,7 +773,7 @@ object AppBackgroundRunner {
 
             // ai_selected_stock
             for ((id, code) in aiMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 try {
                     val entity = db.aiSelectedStockDao().getAll().find { it.id == id } ?: continue
                     db.aiSelectedStockDao().insert(entity.copy(stockName = name))
@@ -599,7 +783,7 @@ object AppBackgroundRunner {
 
             // institutional_tips
             for ((id, code) in tipsMissing) {
-                val name = nameMap[code] ?: continue
+                val name = lookupName(code) ?: continue
                 try {
                     val tip = db.institutionalTipDao().getActiveTips(today).find { it.id == id } ?: continue
                     db.institutionalTipDao().insert(tip.copy(stockName = name))
@@ -613,15 +797,50 @@ object AppBackgroundRunner {
         }
     }
 
+    /** 持仓监控（含板块监控推送）每日已推送日期：每交易日仅一次，避免频繁打扰 */
+    private var lastHmMonitorDate: String? = null
+    /** 持仓/板块监控通知（HmPublishNode）发送栏：每交易日只在「上午盘前」「下午盘前」各一次 */
+    private var lastHmAmDate: String? = null
+    private var lastHmPmDate: String? = null
+
+    /**
+     * 持仓/板块监控（holdings_management 闭环）只在交易日的两个盘前窗口触发，每窗口至多一次：
+     *  · 上午盘前 08:00~09:30（开盘前）
+     *  · 下午盘前 11:30~13:00（午后开盘前）
+     * 其余时间（盘中/盘后/非交易日）不触发，避免像"每次启动/每5分钟"那样频繁推送打扰。
+     */
+    private suspend fun maybeRunHoldingsMonitor(context: Context, todayStr: String, now: java.time.LocalDateTime) {
+        val m = now.hour * 60 + now.minute
+        val inAm = m in 8 * 60..9 * 30
+        val inPm = m in 11 * 60 + 30..13 * 60
+        if (inAm && lastHmAmDate != todayStr) {
+            runHoldingsManagement(context); lastHmAmDate = todayStr
+        } else if (inPm && lastHmPmDate != todayStr) {
+            runHoldingsManagement(context); lastHmPmDate = todayStr
+        }
+    }
+
     private fun startPositionMonitor(context: Context, scope: CoroutineScope) {
         monitorJob?.cancel()
         monitorJob = scope.launch(Dispatchers.IO) {
             while (isActive) {
-                try { monitorWatchlist(context) }
-                catch (e: Exception) { Log.w(TAG, "监控异常: ${e.message}") }
-                // 每5分钟同时检查做T机会
-                try { monitorTTradeOpportunities(context) }
-                catch (e: Exception) { Log.w(TAG, "做T监控异常: ${e.message}") }
+                try {
+                    val today = LocalDate.now()
+                    // 非交易日（周末/节假日）不监控、不推送持仓信息
+                    if (TradingDayPickerView.isTradingDay(today)) {
+                        val todayStr = today.format(DATE_FMT)
+                        val now = java.time.LocalDateTime.now()
+                        // 持仓/板块监控通知：仅交易日「上午盘前 / 下午盘前」各一次（见 maybeRunHoldingsMonitor）
+                        maybeRunHoldingsMonitor(context, todayStr, now)
+                        // 持仓监控：每个交易日只发一次（当日首轮，通常在开盘前）
+                        if (lastHmMonitorDate != todayStr) {
+                            monitorWatchlist(context)
+                            lastHmMonitorDate = todayStr
+                        }
+                        // 做T机会监控：盘中持续
+                        monitorTTradeOpportunities(context)
+                    }
+                } catch (e: Exception) { Log.w(TAG, "监控异常: ${e.message}") }
                 delay(5 * 60 * 1000L)
             }
         }
@@ -667,34 +886,19 @@ object AppBackgroundRunner {
     }
 
     /**
-     * 保留最近 5 天的 AI 精选记录，超出的迁移到自选股后删除
+     * 保留最近 5 天的 AI 精选记录，超出的**直接清理**。
+     *
+     * ⚠️ 2026-10-31 用户口径修正：**不再把 AI 精选迁移进自选股**。
+     * 自选只应保存「用户自己搜索 / 在 AI 分析里主动查询，且符合买入或基本面好」的票。
+     * 原实现会把选出来的票（含基金）自动塞进自选，导致「股票 → 自选」被污染。
      */
     private suspend fun migrateOldAiPicksToWatchlist(context: Context, db: StockDatabase, today: String) {
         val aiDao = db.aiSelectedStockDao()
         val minDate = java.time.LocalDate.now().minusDays(5).format(DATE_FMT)
-        val allAiStocks = aiDao.getAll()
-        val oldStocks = allAiStocks.filter { it.selectedDate < minDate }
-        if (oldStocks.isEmpty()) return
-
-        Log.i(TAG, "🔄 迁移 ${oldStocks.size} 只超 5 天 AI 精选股到自选股...")
-        val watchlistDao = db.userWatchlistDao()
-        for (stock in oldStocks) {
-            val existing = watchlistDao.getByCode(stock.stockCode)
-            if (existing == null) {
-                watchlistDao.insert(UserWatchlistEntity(
-                    stockCode = stock.stockCode,
-                    stockName = stock.stockName,
-                    source = "ai_${stock.source}",
-                    addedDate = today,
-                    status = "WATCHING",
-                    scoreAtAdd = stock.score
-                ))
-                Log.i(TAG, "  ➕ ${stock.stockName}(${stock.stockCode}) → 自选股")
-            }
-        }
-        // 删除超过 5 天的记录
+        val oldCount = aiDao.getAll().count { it.selectedDate < minDate }
+        if (oldCount <= 0) return
         aiDao.deleteBeforeDate(minDate)
-        Log.i(TAG, "✅ AI 精选迁移完成，保留近 5 天数据")
+        Log.i(TAG, "🧹 清理 $oldCount 只超 5 天 AI 精选（不再自动进自选，用户口径 2026-10-31）")
     }
 
     /**
@@ -712,30 +916,17 @@ object AppBackgroundRunner {
         var buySignals = 0
         for (stock in aiStocks) {
             val snap = snapMap[stock.stockCode] ?: continue
-            val changePct = snap.changePct
-
-            // AI 精选当天涨幅 > 2% → 自动加入自选股并标记为 BOUGHT
-            if (changePct > 2.0) {
-                val watchlistDao = db.userWatchlistDao()
-                val existing = watchlistDao.getByCode(stock.stockCode)
-                if (existing == null) {
-                    watchlistDao.insert(UserWatchlistEntity(
-                        stockCode = stock.stockCode,
-                        stockName = stock.stockName,
-                        source = "ai_${stock.source}",
-                        addedDate = today,
-                        status = "BOUGHT",
-                        buyPrice = snap.close,
-                        buyDate = today,
-                        scoreAtAdd = stock.score
-                    ))
-                    buySignals++
-                    Log.i(TAG, "🤖 AI精选自动买入: ${stock.stockName}(${stock.stockCode})")
-                }
+            // ⚠️ 2026-10-31 用户口径：**不再把 AI 精选当天涨 >2% 的票自动塞进自选**。
+            // 自选 = 用户主动搜索 / AI 分析里自己认定基本面好的票，不是选股结果回收站。
+            // 这里只做统计日志（后续要复盘的「入选后表现」走复盘页 D+1~D+5，不占用自选）。
+            if (snap.changePct > 2.0) {
+                buySignals++
+                Log.i(TAG, "🤖 AI精选当日强势: ${stock.stockName}(${stock.stockCode}) +%.2f%%（不入自选）"
+                    .format(snap.changePct))
             }
         }
         if (buySignals > 0)
-            Log.i(TAG, "📊 AI监控: ${aiStocks.size}只精选 买入${buySignals}")
+            Log.i(TAG, "📊 AI监控: ${aiStocks.size}只精选，当日走强 ${buySignals} 只（均不入自选）")
     }
 
     /** 将策略精选股添加到自选股 */
@@ -784,6 +975,22 @@ object AppBackgroundRunner {
      *
      * 用户可在「做T」面板查看推荐历史和执行状态。
      */
+    /**
+     * 持仓管理最大闭环（holdings_management usecase）后台常驻：
+     * 跑 t_trade（做T信号，与 monitorTTradeOpportunities 同源、幂等、通知去重）+ 持仓/板块监控/清仓闸，
+     * 由 HmPublishNode 汇总持仓级告警通知。宏观闸（加息/变盘/出口管制/主力）PC 守护为事实源并已推送 APK 中继。
+     */
+    private suspend fun runHoldingsManagement(appContext: Context) {
+        try {
+            val today = java.time.LocalDate.now().toString()
+            Log.i(TAG, "持仓管理闭环开始: $today")
+            com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run("holdings_management", today)
+            Log.i(TAG, "持仓管理闭环完成")
+        } catch (e: Exception) {
+            Log.w(TAG, "持仓管理闭环失败: ${e.message}")
+        }
+    }
+
     private suspend fun monitorTTradeOpportunities(context: Context) {
         val db = StockDatabase.getInstance(context)
         val tEngine = com.chin.stockanalysis.strategy.trade.TTradeEngine(context)
@@ -827,7 +1034,7 @@ object AppBackgroundRunner {
         }
 
         // 3. 透过做T Pipeline 进行多维度分析（日K机构意图 + 外盘情绪 + 板块新闻）
-        val periodTypes = listOf("UltraShortQuant", "ShortTermQuant", "MidTermQuant", "LongTermQuant")
+        val periodTypes = listOf("ShortTermQuant", "MidTermQuant", "LongTermQuant")
         var totalSaved = 0
         var totalSignals = 0
 
@@ -853,6 +1060,14 @@ object AppBackgroundRunner {
             }
         } catch (e: Exception) {
             Log.w(TAG, "做T Pipeline[RealPosition] 失败: ${e.message}")
+        }
+
+        // 4.5 开盘跳空缺口做T信号（tt_gap）独立生成并落库（source=TT_GAP），供「信号」视图与通知消费
+        try {
+            com.chin.stockanalysis.strategy.topology.xml.UseCaseLoader.run("tt_gap", today)
+            Log.i(TAG, "开盘跳空缺口做T信号(tt_gap) 已生成")
+        } catch (e: Exception) {
+            Log.w(TAG, "开盘跳空缺口做T信号(tt_gap) 生成失败: ${e.message}")
         }
 
         // 5. 跟踪已有推荐的价格轨迹（使用 daily snapshot 收盘价）
@@ -882,6 +1097,18 @@ object AppBackgroundRunner {
                     val trimmed = updatedNotified.toList().takeLast(200).toSet()
                     prefs.edit().putStringSet("notified_rec_ids", trimmed).apply()
 
+                    // 2026-12-17：盘段守护发的做T通知，点开结果页（TradeResultActivity）
+                    // 读的是 TradeSignalCache（原来只有工作台手动「执行」才写）→
+                    // 后台通知点开必然空白。这里把本轮新推荐同步写进缓存。
+                    val cacheLines = newRecs.map { rec ->
+                        val nm = rec.stockName.ifBlank { rec.stockCode }
+                        "${nm}(${rec.stockCode}) ${rec.signalType} 价${"%.2f".format(rec.suggestedPrice)} → 目标${"%.2f".format(rec.targetPrice)} | ${rec.reason}"
+                    }
+                    try {
+                        com.chin.stockanalysis.strategy.trade.TradeSignalCache.save(
+                            context, "signal_ttrade", cacheLines)
+                    } catch (_: Exception) {}
+
                     val notifier = com.chin.stockanalysis.notification.TradeNotifier
                     for (rec in newRecs) {
                         val signalLabel = when (rec.signalType) {
@@ -892,7 +1119,6 @@ object AppBackgroundRunner {
                             else -> rec.signalType
                         }
                         val periodLabel = when (rec.periodType) {
-                            "UltraShortQuant" -> "超短"
                             "ShortTermQuant" -> "短线"
                             "MidTermQuant" -> "中线"
                             "LongTermQuant" -> "长线"
@@ -913,7 +1139,7 @@ object AppBackgroundRunner {
                                 }
                             } catch (_: Exception) {}
                         }.trim()
-                        notifier.send(context, title, body, "TREC_${rec.id}")
+                        notifier.send(context, title, body, "TREC_${rec.id}", com.chin.stockanalysis.notification.TradeNotifier.KIND_T_TRADE)
                         // 自动执行（置信度超阈值时自动买卖）
                         autoExecuteIfEligible(context, rec, tEngine, title)
                     }

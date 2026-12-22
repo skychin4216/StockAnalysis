@@ -1,0 +1,16 @@
+{
+  "name": "走势-VOLATILE",
+  "style": "VOLATILE",
+  "n": 154,
+  "win": 93.0,
+  "avg": 8.97,
+  "signals": 2178,
+  "params": {
+    "wave_disc_pct": 6.0,
+    "wave_take_profit_pct": 0.6,
+    "wave_stop_pct": 10,
+    "wave_hold_max": 10,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

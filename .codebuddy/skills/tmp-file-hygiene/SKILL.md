@@ -1,19 +1,31 @@
 ---
 name: tmp-file-hygiene
-description: 一次性/探针脚本（smalltools/_tmp*.py、_probe*.py）的收尾处置策略：任务做完先判定“转正 or 删除”，需要转正的改名为正式脚本并登记 SCRIPTS.md，一次性脚本由 AI 自行判断并直接删除，禁止等待用户审批。当用户说“清理临时文件”“一次性文件怎么处理”“_tmp 要不要留”“帮我删探针脚本”等时使用。
+description: 一次性/探针脚本的收尾处置策略（2026-12-03 起：临时脚本统一放仓库根 tmp/、测试输出放 output/，新增文件/文件夹一律不得以下划线 _ 开头，新增数据文件一律 .json 禁止新建 .jsonl）。任务做完先判定“转正 or 删除”，需要转正的移到 smalltools/<功能>/ 并登记，一次性脚本由 AI 自行判断并直接删除，禁止等待用户审批。当用户说“清理临时文件”“一次性文件怎么处理”“tmp 要不要留”“帮我删探针脚本”“新脚本放哪”等时使用。
 ---
 
 # 一次性/探针脚本收尾策略
 
-## 规则（2026-09-06 制定，2026-09-11 修订）
+## 规则（2026-09-06 制定，2026-09-11 修订，2026-12-03 改口径）
 
-1. **命名即声明**：只跑一次、任务性、验证性的脚本必须用前缀 `_tmp*` / `_probe*`，放 `smalltools/`。
-2. **任务收尾必审**：每轮改动结束前，遍历本次产生的 `_tmp*.py`/`_probe*.py`，逐个判定：
-   - **后续还要用（含要复用的采集能力）→ 转正**：改名为正式名（去前缀），补完整 docstring，并在
-     `smalltools/SCRIPTS.md`（及对应 `skills/<模块>/README.md`）登记用法。仓库既有先例：
-     `_tmp_dbschema.py → inspect_market_db.py`、`_tmp_dbverify.py → verify_market_db.py`（SCRIPTS.md 内注明“由 _tmp_xxx.py 转正”）。
-   - **一次性/已被正式代码取代 → 直接删除，不用问用户**。
-3. **删除自行决定，不得等待审批（2026-09-11 用户明确授权）**：
+1. **位置即声明（2026-12-03 起）**：只跑一次、任务性、验证性的脚本一律放**仓库根 `tmp/`**
+   （`E:\Android\StockAnalysis\tmp\`），**禁止**再放 `smalltools/` 下（`smalltools/tmp/` 已删除）。
+   测试输出 / 跑批日志 / 图表同理放仓库根 `output/`（图表落 `output/diagrams/`），不要写进 `smalltools/`。
+2. **命名铁律（2026-12-03 用户要求，2026-12-19 强化）**：**新增文件、文件夹一律不得以下划线 `_` 开头**——
+   **文件与文件夹都算**（`_root_cleanup_20261219/` 这类目录名同样违规）。
+   临时脚本用 `probe_xxx.py` / `try_xxx.py` / `check_xxx.py`；禁止再用 `_tmp_`、`_probe_`、`_xxx` 这类前缀。
+   历史遗留的 `smalltools/records/`、`data/stats_archive/`、`data/_kline_*.json` 等是既有资产，**保留参考、不再扩写**。
+   - ⚠ **违例教训（2026-12-19）**：本 AI 清理根目录时新建了 `tmp/_root_cleanup_20261219/` 暂存文件夹，
+     被用户当场指出违反铁律并改名为 `tmp/root_cleanup_20261219/`。**任何新建目录（含暂存/归档/备份）一律不带下划线前缀**。
+2b. **禁止新建 `.jsonl` 文件（2026-12-19 用户要求）**：**新增数据文件一律用 `.json`**（含台账、复盘、表格化数据，
+   表格式用 `{"columns":[...],"rows":[...]}`），**禁止再创建 `.jsonl` 后缀的新文件**。
+   - 既有 `.jsonl`（`pick_signals.jsonl`、`pick_history_ledger.jsonl`、`radar_top10_hist.jsonl`、`lhb_history.jsonl`
+     等追加台账）**保留并继续正常运行**（守护照常追加），只是**不再新造 jsonl 类型的文件**。
+   - 复盘报告/分析结果这类一次性产物：**写 `.json`，不写 `.md`、不写 `.jsonl`**（见 stats-knowledge-base 的机器可读副本要求）。
+3. **任务收尾必审**：每轮改动结束前，遍历本次产生的临时脚本（`tmp/*.py` 及误放 smalltools 的），逐个判定：
+   - **后续还要用（含要复用的采集能力）→ 转正**：去掉 `probe_`/`try_` 前缀，移入 `smalltools/<功能>/`，
+     补完整 docstring，并在该目录 `README.md` 登记（旧例：`dbschema 探针 → tools/data/inspect_market_db.py`）。
+   - **一次性 / 已被正式代码取代 → 直接删除，不用问用户**。
+4. **删除自行决定，不得等待审批（2026-09-11 用户明确授权）**：
    删除临时文件是**收尾动作的默认一部分**，AI 必须自行判断并直接执行，**不要**先问用户“要不要删”、
    **不要**列清单等用户批准、**不要**把“等审批”当成收尾方式。
    - 优先用 `delete_file` 工具删除；被拒绝或超时就改用 `Remove-Item -Force -ErrorAction SilentlyContinue` 批量删。
@@ -21,16 +33,16 @@ description: 一次性/探针脚本（smalltools/_tmp*.py、_probe*.py）的收�
      无引用 → 删；有引用 → 说明它其实已在用，走“转正”路径而不是删。
    - 只有**确实删不掉**（权限/审批超时都失败）时，才在回复末尾附一条汇总 PowerShell 命令，
      并明确说明“删除未成功”，不要含糊带过。
-4. 数据产物（json/db/图片）不是脚本，不在本策略内；但**由一次性脚本生成、且已被正式实现取代的中间产物**
-   可随脚本一并清理（如 `_probe_boards_tmp.json`、`_holder_progress.json`）。
+5. 数据产物（json/db/图片）不是脚本，不在本策略内；但**由一次性脚本生成、且已被正式实现取代的中间产物**
+   可随脚本一并清理。新产物写 `output/`，文件名同样**不要带下划线前缀**。
 
 ## 流程速查
 
 ```
-改动收尾 → 列出本轮新增/遗留的 _tmp* / _probe*
+改动收尾 → 列出本轮新增/遗留的临时脚本（tmp/*.py 及误放 smalltools 的）
         → 逐个 search_content 查引用
         → 无引用 → delete_file（失败则 Remove-Item）
-        → 有复用价值 → 转正 + 登记 SCRIPTS.md
+        → 有复用价值 → 去掉 probe_/try_ 前缀，转正到 smalltools/<功能>/ 并登记该目录 README
         → 在总结里一句话交代“删了什么 / 转正了什么”
 ```
 

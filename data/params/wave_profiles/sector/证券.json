@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-券商",
+  "sector": "券商",
+  "n": 4,
+  "win": 62.5,
+  "pl": 1.0,
+  "avg": 3.02,
+  "avg_win": 12.04,
+  "avg_loss": 12.03,
+  "signals": 32,
+  "days": 21.4,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_first_atr": 3,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}

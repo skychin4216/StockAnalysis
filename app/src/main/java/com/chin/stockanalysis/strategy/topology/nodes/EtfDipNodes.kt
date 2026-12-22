@@ -2,6 +2,7 @@ package com.chin.stockanalysis.strategy.topology.nodes
 
 import android.content.Context
 import android.util.Log
+import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.analysis.TechTags
 import com.chin.stockanalysis.strategy.topology.core.BaseNode
 import com.chin.stockanalysis.strategy.topology.core.NodeType
@@ -97,6 +98,21 @@ class EtfGateNode(
 ) : BaseNode<Any, JSONObject>("etf_gate", "沪深300结构多头门控", NodeType.DATA_SOURCE) {
 
     override suspend fun execute(context: PipelineContext, input: Any): JSONObject {
+        val db = try { StockDatabase.getInstance(context.androidContext) } catch (_: Exception) { null }
+        // 主信号：合成大盘态（上证+深证成指+科创50+创业板 加权投票），系统性急杀/空头直接关门
+        val composite = try {
+            db?.let { com.chin.stockanalysis.strategy.trade.MarketComposite.compositeRegime(it) }
+        } catch (_: Exception) { null }
+        if (composite != null && composite != com.chin.stockanalysis.strategy.trade.MarketRegime.OSCILLATION) {
+            val ok = composite == com.chin.stockanalysis.strategy.trade.MarketRegime.UPTREND
+            val date = try { db?.dailySnapshotDao()?.getAvailableDates(1)?.firstOrNull() ?: "" } catch (_: Exception) { "" }
+            val note = "合成大盘态=${composite.name}（上证+深证成指+科创50+创业板 加权）" + if (ok) "" else "，低吸暂停"
+            context.log(nodeId, if (ok) "✅ $note" else "⛔ $note")
+            return JSONObject().put("ok", ok).put("date", date)
+                .put("state", if (ok) "bull" else if (composite == com.chin.stockanalysis.strategy.trade.MarketRegime.CRASH) "bear" else "mixed")
+                .put("note", note).put("available", true)
+        }
+        // 震荡态或合成态不可得 → 退回沪深300 结构多头门控（保守兜底，保留原逻辑）
         val cache = EtfCacheStore.load(context.androidContext)
         val ent = cache?.optJSONObject(indexCode)
         val snaps = ent?.optJSONArray("snaps")
@@ -111,8 +127,6 @@ class EtfGateNode(
         val maF = TechTags.sma(closes, maFast)
         val maS = TechTags.sma(closes, maSlow)
         // 2026-09-09 修复：门控只判【最新交易日】是否结构多头（close>MA20>MA60）。
-        // 原实现从末端回溯到"最近一个历史多头日"，导致空头行情仍显示旧日期
-        // （如 2026.07.01）并误报"可低吸"。回测口径 apply_gate 同样按信号日判定。
         val j = snaps.length() - 1
         if (j >= maSlow && closes[j] > maF[j] && maF[j] > maS[j]) {
             val note = "沪深300 close(${fmt0(closes[j])})>MA$maFast(${fmt0(maF[j])})>MA$maSlow(${fmt0(maS[j])})"
@@ -121,7 +135,6 @@ class EtfGateNode(
                 .put("state", "bull").put("note", note).put("available", true)
         }
         val lastDate = snaps.optJSONObject(snaps.length() - 1).optString("date")
-        // 2026-09-09 三态化显示：非多头 ≠ 一律叫"空头"（可能是均线纠缠），按实际排列给标签
         val bear = j >= maSlow && closes[j] < maF[j] && maF[j] < maS[j]
         val note = if (bear)
             "沪深300 空头排列 close(${fmt0(closes[j])})<MA$maFast(${fmt0(maF[j])})<MA$maSlow(${fmt0(maS[j])})"
@@ -161,6 +174,12 @@ class EtfDipSignalNode(
                 "本地无 ETF 行情缓存(etf_cache.json)。请先在 PC 盘后推送行情，或连接 PC 拉取后重试。"
             )
         }
+        // 领涨指数偏好：顺势给"领涨指数对应 ETF"打标，供下游优先选入
+        val leadEtfs = try {
+            com.chin.stockanalysis.strategy.trade.MarketComposite.leadingEtfs(
+                StockDatabase.getInstance(context.androidContext)
+            ).toSet()
+        } catch (_: Exception) { emptySet<String>() }
         val rows = JSONArray()
         var asOf: String? = null
         val it = cache.keys()
@@ -170,19 +189,20 @@ class EtfDipSignalNode(
             val ent = cache.optJSONObject(code) ?: continue
             val snaps = ent.optJSONArray("snaps") ?: continue
             if (snaps.length() < minSnapshots) continue
-            val row = scanRow(context, snaps, code, ent.optString("name").ifBlank { code }, gateOk) ?: continue
+            val row = scanRow(context, snaps, code, ent.optString("name").ifBlank { code }, gateOk, leadEtfs) ?: continue
             val d = row.optString("date", "")
             if (d > (asOf ?: "")) asOf = d
             rows.put(row)
         }
+        val leadN = (0 until rows.length()).count { rows.optJSONObject(it).optBoolean("lead") }
         val out = JSONObject()
         out.put("as_of", asOf ?: "")
         out.put("rows", rows)
-        context.log(nodeId, "✓ 扫描完成：${rows.length()} 只 ETF（数据截至 $asOf）")
+        context.log(nodeId, "✓ 扫描完成：${rows.length()} 只 ETF（数据截至 $asOf，领涨指数偏好 $leadN 只）")
         return out
     }
 
-    private fun scanRow(context: PipelineContext, snaps: JSONArray, code: String, name: String, gateOk: Boolean): JSONObject? {
+    private fun scanRow(context: PipelineContext, snaps: JSONArray, code: String, name: String, gateOk: Boolean, leadSet: Set<String>): JSONObject? {
         val n = snaps.length()
         val closes = ArrayList<Double>(n)
         val opens = ArrayList<Double>(n)
@@ -239,9 +259,11 @@ class EtfDipSignalNode(
         row.put("rsi_turn", rsiTurn)
         row.put("not_new5", notNew5)
         row.put("gate", gateOk)
-        row.put("dip", dipOk && gateOk)   // 仅门控开时才视为可买信号（UI 绿标）
+        row.put("dip", (dipOk || watchOk) && gateOk)   // 仅门控开时才视为可买信号（UI 绿标）；2026-10-11 watch 票一并并入低吸候选
         row.put("dip_ok", dipOk)
         row.put("watch_ok", watchOk)
+        // 领涨指数偏好标记：该 ETF 跟踪的指数当前领涨 → 顺势优先选入
+        row.put("lead", leadSet.contains(code))
         // 2026-09-10 新增：趋势图列（方向 + 经典K线形态），与 PC 引擎 usecase_pipeline 同列名
         row.put("trend", trendLabel(closes, opens, highs, lows))
         return row
@@ -272,34 +294,87 @@ class EtfDipSignalNode(
 
 /** 阶段3：离场策略 + 发布口径打包（tp/sl/hold 发布参数取自 XML） */
 class EtfExitPolicyNode(
-    private val tp: Double = 2.0,
-    private val sl: Double = -6.0,
+    // 2026-10-27：默认出场改 +6%/-3%（原 +2%/-6% 胜率68%但期望 -0.53%，
+    // 依据 smalltools/_etf_fund_stat.py 出场扫描；XML 里同值）
+    private val tp: Double = 6.0,
+    private val sl: Double = -3.0,
     private val hold: Int = 30,
-    private val topApproach: Int = 8,
-    private val topWatch: Int = 12,
+    /** 2026-10-27：用户「每天可低吸的太多」→ 由 8/12 收到 3/5，并加质量分门槛 */
+    private val topApproach: Int = 3,
+    private val topWatch: Int = 5,
+    private val minScore: Double = 55.0,
     private val strategyText: String = ""
 ) : BaseNode<JSONObject, JSONObject>("etf_exit_policy", "ETF低吸离场策略与发布打包", NodeType.ENRICHMENT) {
 
     override suspend fun execute(context: PipelineContext, input: JSONObject): JSONObject {
         val gate = context.stageOutputs["n_etf_gate"] as? JSONObject ?: JSONObject()
-        val signal = input ?: JSONObject()
+        // 2026-10-11：消费埋伏三信号（n_sector_ambush / n_etf_ambush / n_cyclical_ambush 的 rows），
+        // 与 ETF 低吸候选做「持仓代码重叠 / 板块名」匹配，命中则标记 ambush_match 并优先排序。
+        val ambushCodes = LinkedHashSet<String>()
+        val ambushSectors = LinkedHashSet<String>()
+        for (stage in listOf("n_sector_ambush", "n_etf_ambush", "n_cyclical_ambush")) {
+            val jo = context.getStageOutput<JSONObject>(stage)
+            val rows = jo?.optJSONArray("rows") ?: continue
+            for (i in 0 until rows.length()) {
+                val r = rows.optJSONObject(i) ?: continue
+                val c = r.optString("code", "").replace(Regex("^(sh|sz|bj)"), "")
+                if (c.isNotBlank()) ambushCodes.add(c)
+                val sec = r.optString("sector", "")
+                if (sec.isNotBlank()) ambushSectors.add(sec)
+            }
+        }
+        val etfHolds = buildEtfHoldMap(context)
+        // 显式从 n_etf_signal 读信号（不依赖 DAG 多前驱时的主 input 解析，避免误把 ambush 扫描输出当信号）
+        val signal = context.stageOutputs["n_etf_signal"] as? JSONObject ?: input ?: JSONObject()
         val asOf = signal.optString("as_of", "")
         val rows = signal.optJSONArray("rows") ?: JSONArray()
         val approach = ArrayList<JSONObject>()
         val watch = ArrayList<JSONObject>()
+        val matched = StringBuilder()
         for (i in 0 until rows.length()) {
             val r = rows.optJSONObject(i) ?: continue
+            if (ambushCodes.isNotEmpty() || ambushSectors.isNotEmpty()) {
+                val (hit, n) = ambushHit(r, etfHolds, ambushCodes, ambushSectors)
+                if (hit) {
+                    r.put("ambush_match", true)
+                    r.put("ambush_hits", n)
+                    matched.append("${r.optString("name")}(${r.optString("code")})×$n ")
+                }
+            }
             when {
-                r.optBoolean("dip_ok") -> approach.add(r)
+                r.optBoolean("dip") -> approach.add(r)
                 r.optBoolean("watch_ok") -> watch.add(r)
             }
         }
-        approach.sortWith(compareBy { it.optDouble("dd60", 0.0) })
-        watch.sortWith(compareBy { it.optDouble("dd60", 0.0) })
+        // 埋伏命中优先（同档再按 dd60 升序）
+        approach.sortWith(compareByDescending<JSONObject> { it.optBoolean("ambush_match", false) }.thenBy { it.optDouble("dd60", 0.0) })
+        watch.sortWith(compareByDescending<JSONObject> { it.optBoolean("ambush_match", false) }.thenBy { it.optDouble("dd60", 0.0) })
+        if (matched.isNotEmpty()) {
+            context.log(nodeId, "🎯 埋伏共振加权 ETF：${matched.toString().trim()}")
+        } else if (ambushCodes.isNotEmpty()) {
+            context.log(nodeId, "ℹ️ 埋伏三信号 ${ambushCodes.size} 只，无与 ETF 持仓重叠")
+        }
+        // 2026-10-27：低吸「质量分」+ 分档输出（用户：每天可低吸的太多了）
+        //   分 = 回撤深度30 + RSI 25 + 非5日新低15 + 收阳10 + RSI拐头10 + 领涨10 + 埋伏共振15
+        //   dip 且 ≥minScore → signal_today（只取 topApproach 只）；其余（含 watch 档）→ approach
         val signalToday = JSONArray()
-        approach.take(topApproach).forEach { signalToday.put(it) }
         val watchArr = JSONArray()
-        watch.take(topWatch).forEach { watchArr.put(it) }
+        for (r in approach) {
+            r.put("tier", "buy")
+            r.put("dip_score", r1(dipScore(r)))
+        }
+        for (r in watch) {
+            r.put("tier", "watch")
+            r.put("dip_score", r1(dipScore(r)))
+        }
+        val strong = approach.filter { dipScore(it) >= minScore }
+            .sortedWith(compareByDescending { dipScore(it) })
+        val weak = approach.filter { dipScore(it) < minScore } + watch
+        strong.take(topApproach).forEach { signalToday.put(it) }
+        weak.sortedWith(compareByDescending { dipScore(it) })
+            .take(topWatch).forEach { watchArr.put(it) }
+        context.log(nodeId, "低吸分档：强信号 ${strong.size} 只→取 ${signalToday.length()}；" +
+            "观察 ${weak.size} 只→取 ${watchArr.length()}（minScore=${minScore.toInt()}）")
 
         val now = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val payload = JSONObject()
@@ -314,5 +389,76 @@ class EtfExitPolicyNode(
         })
         payload.put("exit", JSONObject().put("tp", tp).put("sl", sl).put("hold", hold))
         return payload
+    }
+
+    /**
+     * 低吸质量分（0~100，2026-10-27 新增）——用来把「一屏几十只」压成真正值得做的几只。
+     *
+     * 口径（与 PC `usecase_pipeline._etf_dip_score` 完全一致）：
+     *   回撤深度 30（越深越好，超过 -25% 说明是真崩，不再加分）
+     * + RSI6 25（越低越好）
+     * + 非 5 日新低 15（已止跌，不接飞刀）
+     * + 当日收阳 10 / RSI 拐头 10（企稳确认）
+     * + 领涨指数偏好 10 / 埋伏共振 15
+     */
+    private fun dipScore(r: JSONObject): Double {
+        var s = 0.0
+        val dd = r.optDouble("dd60", 0.0)
+        s += when {
+            dd <= -20 -> 30.0
+            dd <= -16 -> 24.0
+            dd <= -12 -> 18.0
+            dd <= -8 -> 8.0
+            else -> 0.0
+        }
+        val r6 = r.optDouble("rsi6", 50.0)
+        s += when {
+            r6 < 20 -> 25.0
+            r6 < 25 -> 20.0
+            r6 < 30 -> 14.0
+            r6 < 40 -> 6.0
+            else -> 0.0
+        }
+        if (r.optBoolean("not_new5", false)) s += 15.0
+        if (r.optBoolean("up_close", false)) s += 10.0
+        if (r.optBoolean("rsi_turn", false)) s += 10.0
+        if (r.optBoolean("lead", false)) s += 10.0
+        if (r.optBoolean("ambush_match", false)) s += 15.0
+        return minOf(100.0, s)
+    }
+
+    private fun r1(v: Double): Double = Math.round(v * 10) / 10.0
+
+    /** ETF code → 前 N 重仓代码（来自 EtfHoldingsStore / etf_holdings.json）。 */
+    private fun buildEtfHoldMap(context: PipelineContext): Map<String, List<String>> {
+        val d = EtfHoldingsStore.load(context.androidContext) ?: return emptyMap()
+        val fundArr = d.optJSONArray("funds") ?: return emptyMap()
+        val map = HashMap<String, List<String>>()
+        for (i in 0 until fundArr.length()) {
+            val f = fundArr.optJSONObject(i) ?: continue
+            val code = f.optString("code", "").replace(Regex("^(sh|sz|bj)"), "")
+            val top = f.optJSONArray("top") ?: continue
+            val holds = ArrayList<String>()
+            for (k in 0 until top.length()) {
+                val c = top.optJSONObject(k)?.optString("code", "")?.replace(Regex("^(sh|sz|bj)"), "") ?: continue
+                if (c.isNotBlank()) holds.add(c)
+            }
+            if (code.isNotBlank()) map[code] = holds
+        }
+        return map
+    }
+
+    /** ETF 候选是否命中埋伏：①任一重仓股在 ambush 命中代码集；②ETF 名含 ambush 板块名。 */
+    private fun ambushHit(
+        r: JSONObject, etfHolds: Map<String, List<String>>,
+        ambushCodes: Set<String>, ambushSectors: Set<String>
+    ): Pair<Boolean, Int> {
+        val code = r.optString("code", "").replace(Regex("^(sh|sz|bj)"), "")
+        val holds = etfHolds[code] ?: emptyList()
+        val n = holds.count { it in ambushCodes }
+        if (n > 0) return true to n
+        val name = r.optString("name", "")
+        if (ambushSectors.any { it.isNotBlank() && name.contains(it) }) return true to 1
+        return false to 0
     }
 }

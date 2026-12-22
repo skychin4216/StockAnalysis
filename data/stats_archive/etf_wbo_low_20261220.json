@@ -1,0 +1,26 @@
+{
+  "ts": "2026-12-20",
+  "name": "ETF五条件 + WBO低位买点 A/B（2026-12-20）",
+  "data": "data/cache/_etf_cache.json (13只ETF, 2015-01-05~2026-12-17)",
+  "method": "etf_strategy_lab 同口径：T日收盘信号、T+1开盘成交、tp/sl/hold、cool=30；沪深300门控可选",
+  "variants": {
+    "etf_strict_gate": {"n": 0, "wr": 0.0, "avg": 0.0, "pf": 0.0},
+    "etf_strict_no_gate": {"n": 1, "wr": 100.0, "avg": 5.6, "pf": 99.0},
+    "wbo_wave_gate_tp2_sl-6_h30": {"n": 162, "wr": 68.5, "pf": 1.07, "total_ret": 6.3, "mdd": -50.9, "avg_days": 13.4},
+    "wbo_wave_no_gate_tp2_sl-6_h30": {"n": 407, "wr": 68.1, "pf": 1.05, "total_ret": -2.6, "mdd": -80.6, "avg_days": 11.2},
+    "wbo_low_dd30_no_gate_tp2_sl-6_h30": {"n": 38, "wr": 86.8, "pf": 3.13, "total_ret": 105.7, "mdd": -13.7, "avg_days": 5.4},
+    "wbo_low_dd30_no_gate_tp5_sl-8_h60": {"n": 38, "wr": 84.2, "pf": 5.18, "total_ret": 317.3, "mdd": -10.2, "avg_days": 18.5},
+    "wbo_low_dd30_osc_bull_tp5_sl-8_h60": {"n": 31, "wr": 87.1, "pf": 9.32, "total_ret": 291.9, "mdd": -8.5, "avg_days": 17.9},
+    "wbo_low_dd30_osc_only_tp5_sl-8_h60": {"n": 29, "wr": 89.7, "pf": 9.92, "total_ret": 273.4, "mdd": -8.5, "avg_days": 17.0}
+  },
+  "production": {
+    "pc": "app/src/main/assets/usecases/usecase_pipeline.py::_etf_pure_screen_node -> wboLowBuy (dd<=0.70 且非熊市 且 is_etf)",
+    "apk": "EtfScreenNodes.kt::EtfPureScreenNode wboLowBuy + NodeRegistry",
+    "xml": "app/src/main/assets/usecases/etf_pure_screen_pipeline.xml param wboLowBuy=true",
+    "note": "WBO 低位路径仅在距250日高回撤≥30%且非BEARISH生效；五条件原口径保留；可按 XML 关闭"
+  },
+  "limitations": [
+    "ETF 池仅13只、样本集中于 2016(16笔)/2022(11笔) 底部，有效独立事件约3段，不能当稳定长期期望",
+    "ETF五条件 strict + 沪深300门控在本地13只池 11 年 n=0（门控与深回撤天然冲突）"
+  ]
+}

@@ -67,8 +67,9 @@ class HistoricalBacktestEngine(private val context: Context) {
     ): HistoricalBacktestReport = withContext(Dispatchers.IO) {
         Log.i(TAG, "━━━ 开始历史回测: ${tradingDays}个交易日, ${strategies.size}个策略 ━━━")
 
-        // 获取可用日期
-        val allDates = db.dailySnapshotDao().getAvailableDates(tradingDays + 1)
+        // 获取可用日期（targetDate 非空时锚定回溯终点，只取该日及之前的交易日）
+        val fetched = db.dailySnapshotDao().getAvailableDates(tradingDays + 1)
+        val allDates = if (targetDate != null) fetched.filter { it <= targetDate } else fetched
         if (allDates.size < 2) {
             Log.w(TAG, "历史数据不足: 至少需要2个交易日")
             return@withContext HistoricalBacktestReport.EMPTY
@@ -208,7 +209,8 @@ class HistoricalBacktestEngine(private val context: Context) {
                 if (daySignals > 0) {
                     dayDetails.add(DayBacktestDetail(
                         date = today, buys = daySignals, correct = daySignalCorrect,
-                        avgReturn = if (totalBuys > 0) totalReturn / totalBuys else actualReturnForDay(dayBuys, dayCorrect, signals, tomorrowSnapshots)
+                        avgReturn = if (totalBuys > 0) totalReturn / totalBuys else actualReturnForDay(dayBuys, dayCorrect, signals, tomorrowSnapshots),
+                        stocks = signals.map { "${it.stockCode} ${it.stockName}" }
                     ))
                 }
             } catch (e: Exception) {
@@ -315,5 +317,6 @@ data class DayBacktestDetail(
     val date: String,
     val buys: Int,
     val correct: Int,
-    val avgReturn: Double
+    val avgReturn: Double,
+    val stocks: List<String> = emptyList()
 )

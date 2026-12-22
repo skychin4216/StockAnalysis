@@ -15,7 +15,7 @@
   参数全部在 pipeline XML（etf_industry_scan_pipeline.xml），改参数只改那一处。
   规则出处：E:\Android\work\dev\选股思路\ETF选股思路.txt + smalltools/_etf_holdings.py
 -->
-<usecase id="etf_industry_scan" name="ETF全行业扫描">
+<usecase id="etf_industry_scan" name="ETF全行业扫描" category="选股类">
   <description>行业/主题ETF → 前五重仓股 → 低吸打分(SAR红硬门控+转折确认) → top10 → 多理论投票止损</description>
   <steps>
     <pipeline ref="usecases/etf_industry_scan_pipeline.xml" name="etf_industry_scan_dag" />

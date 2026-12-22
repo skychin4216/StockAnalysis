@@ -1,0 +1,26 @@
+graph TD
+
+    %% WBO短线主战场·牛市 | id=short_term_dag_bullish
+    %% WBO波谷+BB/OBV谷拐上买，波峰+峰拐下卖（原牛市三态链已替换）
+
+    %% ===== Layer 0 =====
+    subgraph L0["Layer 0"]
+        wbo_load[/"股池+K线载入"\]:::dataTransform
+    end
+
+    %% ===== Layer 1 =====
+    subgraph L1["Layer 1"]
+        wbo_scan[/"WBO波谷共振判定"\]:::dataTransform
+    end
+
+    %% ===== Layer 2 =====
+    subgraph L2["Layer 2"]
+        wbo_output[/"候选输出"\]:::dataTransform
+    end
+
+    %% ===== 連線 =====
+    wbo_load --> wbo_scan
+    wbo_scan --> wbo_output
+
+    %% ===== 樣式定義 =====
+    classDef dataTransform fill:#6B7280,stroke:#ffffff,stroke-width:1px,color:#ffffff

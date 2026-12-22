@@ -1,0 +1,52 @@
+{
+  "ts": "2026-11-18 02:27:14",
+  "start": "2022-01-01",
+  "n_codes": 150,
+  "conclusion": "对比有效性过滤前后，动态挂单(等卖共振)的真实收益",
+  "group_all": {
+    "close": {
+      "n": 8568,
+      "win_pct": 39.4,
+      "avg_pct": 0.504
+    },
+    "t1open": {
+      "n": 8568,
+      "win_pct": 40.4,
+      "avg_pct": 0.614
+    },
+    "order": {
+      "n": 2579,
+      "win_pct": 54.2,
+      "avg_pct": 1.712
+    },
+    "low": {
+      "n": 8568,
+      "win_pct": 81.3,
+      "avg_pct": 5.112
+    },
+    "fill_rate": 30.1
+  },
+  "group_valid_only": {
+    "close": {
+      "n": 6778,
+      "win_pct": 40.3,
+      "avg_pct": 0.653
+    },
+    "t1open": {
+      "n": 6778,
+      "win_pct": 41.4,
+      "avg_pct": 0.772
+    },
+    "order": {
+      "n": 2113,
+      "win_pct": 54.3,
+      "avg_pct": 1.85
+    },
+    "low": {
+      "n": 6778,
+      "win_pct": 81.8,
+      "avg_pct": 5.336
+    },
+    "fill_rate": 31.2
+  }
+}

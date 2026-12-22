@@ -1,0 +1,65 @@
+{
+ "type": "text",
+ "name": "选股问题.txt",
+ "lines": 9,
+ "non_empty_lines": 8,
+ "chars": 365,
+ "num_count": 13,
+ "num_sample": [
+  "603083",
+  "+11.6%",
+  "+8.4%",
+  "27.6",
+  "2026",
+  "-09",
+  "-14",
+  "09",
+  "30",
+  "00",
+  "10",
+  "42",
+  "603083"
+ ],
+ "price_count": 0,
+ "price_sample": [],
+ "keyword_high": {},
+ "keyword_finance": {},
+ "keyword_error": {
+  "error": 2,
+  "ERROR": 2,
+  "Error": 2,
+  "traceback": 1,
+  "Traceback": 1
+ },
+ "keyword_sector": {
+  "AI": 1,
+  "PCB": 1,
+  "光模块": 1,
+  "医药": 2
+ },
+ "stack_trace": [
+  "Traceback"
+ ],
+ "first_15_lines": [
+  "今天中际旭创(sh603083)为什么没入选？是不是因为美元加息影响光模块板块？",
+  "另外板块猎手提示今天 PCB 涨势不错，崇达技术 +11.6%、长飞光纤 +8.4%。",
+  "今天主力资金 27.6 亿流入医药生物，凯莱英是医药核心股，2026-09-14 09:30:00 入了池。",
+  "",
+  "ERROR: akshareConnectTimeout: timeout=10",
+  "Traceback (most recent call last):",
+  "  File \"/opt/akshare/stock.py\", line 42, in <module>",
+  "    df = ak.stock_zh_a_hist(symbol=\"603083\", period=\"daily\")",
+  "ConnectionError: 远程主机强迫关闭了一个现有的连接。"
+ ],
+ "last_5_lines": [
+  "ERROR: akshareConnectTimeout: timeout=10",
+  "Traceback (most recent call last):",
+  "  File \"/opt/akshare/stock.py\", line 42, in <module>",
+  "    df = ak.stock_zh_a_hist(symbol=\"603083\", period=\"daily\")",
+  "ConnectionError: 远程主机强迫关闭了一个现有的连接。"
+ ],
+ "time_stamps": [
+  "2026-09-14 09:30:00"
+ ],
+ "processed_at": "2026-09-15 09:14:04"
+}

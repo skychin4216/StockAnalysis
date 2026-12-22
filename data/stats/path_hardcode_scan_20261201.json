@@ -1,0 +1,765 @@
+{
+  "summary": [
+    {
+      "dir": "stats_archive",
+      "files": 191,
+      "refs": 210
+    },
+    {
+      "dir": "records",
+      "files": 71,
+      "refs": 83
+    },
+    {
+      "dir": "params",
+      "files": 50,
+      "refs": 99
+    },
+    {
+      "dir": "selection_records",
+      "files": 29,
+      "refs": 39
+    },
+    {
+      "dir": "cache",
+      "files": 21,
+      "refs": 35
+    },
+    {
+      "dir": "_qmt_bridge",
+      "files": 21,
+      "refs": 27
+    },
+    {
+      "dir": "backtest_logs",
+      "files": 13,
+      "refs": 16
+    },
+    {
+      "dir": "stats",
+      "files": 9,
+      "refs": 35
+    },
+    {
+      "dir": "apk_picks",
+      "files": 9,
+      "refs": 10
+    },
+    {
+      "dir": "review_tables",
+      "files": 9,
+      "refs": 9
+    },
+    {
+      "dir": "cycle",
+      "files": 7,
+      "refs": 13
+    },
+    {
+      "dir": "logs",
+      "files": 6,
+      "refs": 18
+    },
+    {
+      "dir": "reports",
+      "files": 6,
+      "refs": 11
+    },
+    {
+      "dir": "minute_history",
+      "files": 6,
+      "refs": 6
+    },
+    {
+      "dir": "t_plans",
+      "files": 6,
+      "refs": 6
+    },
+    {
+      "dir": "intraday",
+      "files": 5,
+      "refs": 10
+    },
+    {
+      "dir": "auction_leaders",
+      "files": 5,
+      "refs": 5
+    },
+    {
+      "dir": "backtest_accuracy",
+      "files": 3,
+      "refs": 4
+    },
+    {
+      "dir": "postmortem",
+      "files": 3,
+      "refs": 3
+    },
+    {
+      "dir": "_inbox",
+      "files": 2,
+      "refs": 2
+    },
+    {
+      "dir": "refer_docs",
+      "files": 2,
+      "refs": 2
+    },
+    {
+      "dir": "quad_refresh",
+      "files": 2,
+      "refs": 2
+    },
+    {
+      "dir": "morph",
+      "files": 2,
+      "refs": 2
+    },
+    {
+      "dir": "review_history",
+      "files": 1,
+      "refs": 2
+    },
+    {
+      "dir": "_logs",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "_apk_logs",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "_locks",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "_outbox",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "_processed",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "_intraday_minute",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "auction",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "board_peg",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "combo_picks",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "sim_picks",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "wf_2008",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "pick_charts",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "charts",
+      "files": 1,
+      "refs": 1
+    },
+    {
+      "dir": "control_charts",
+      "files": 1,
+      "refs": 1
+    }
+  ],
+  "files": {
+    "_logs": [
+      "smalltools\\_phase_registry.py"
+    ],
+    "logs": [
+      "AutoQuant\\test_remote_http.py",
+      "AutoQuant\\autoquant\\logger.py",
+      "AutoQuant\\autoquant\\remote_control.py",
+      "AutoQuant\\verify_exe.py",
+      "smalltools\\_daemon_ctl.py",
+      "smalltools\\_pick_archive.py"
+    ],
+    "_apk_logs": [
+      "smalltools\\_apk_log_fetch.py"
+    ],
+    "cache": [
+      "AutoQuant\\self_fit_pipeline.py",
+      "AutoQuant\\wf_vp_hist.py",
+      "AutoQuant\\autoquant\\gui\\dividend_tab.py",
+      "AutoQuant\\autoquant\\gui\\market_hot_tab.py",
+      "AutoQuant\\autoquant\\gui\\stock_tab.py",
+      "AutoQuant\\autoquant\\macro_pipeline.py",
+      "AutoQuant\\backtest_selection.py",
+      "AutoQuant\\fetch_reference_pools.py",
+      "AutoQuant\\fit_rerank.py",
+      "AutoQuant\\fix_div_index.py",
+      "AutoQuant\\hindsight_design.py",
+      "AutoQuant\\ml_predict.py",
+      "AutoQuant\\ttrade_walk_forward.py",
+      "AutoQuant\\verify_parity.py",
+      "smalltools\\_crash_dashboard.py",
+      "smalltools\\_index_market_chart.py",
+      "smalltools\\_long_value_gate.py",
+      "smalltools\\_pool_filters.py",
+      "smalltools\\_resonance_gate_run.py",
+      "smalltools\\_resonance_pipeline_bt.py",
+      "smalltools\\_wbo_short.py"
+    ],
+    "_locks": [
+      "smalltools\\_proc_lock.py"
+    ],
+    "_inbox": [
+      "smalltools\\_daemon_ctl.py",
+      "smalltools\\_inbox_analyze.py"
+    ],
+    "_outbox": [
+      "smalltools\\_inbox_analyze.py"
+    ],
+    "_processed": [
+      "smalltools\\_inbox_analyze.py"
+    ],
+    "intraday": [
+      "AutoQuant\\autoquant\\gui\\strategy_list_tab.py",
+      "smalltools\\_baostock_import.py",
+      "smalltools\\_resonance_trade.py",
+      "smalltools\\_t_replay_bt.py",
+      "smalltools\\_t_trade_usecase.py"
+    ],
+    "minute_history": [
+      "core\\qmt\\WBO.py",
+      "smalltools\\_minute_archive.py",
+      "smalltools\\_minute_history_fetch.py",
+      "smalltools\\_minute_sanitize.py",
+      "smalltools\\_qmt_minute_sync.py",
+      "smalltools\\_session_profile.py"
+    ],
+    "_intraday_minute": [
+      "smalltools\\_intraday_segment_backtest.py"
+    ],
+    "auction": [
+      "smalltools\\auction.py"
+    ],
+    "auction_leaders": [
+      "smalltools\\_auction_leader.py",
+      "smalltools\\_auction_leader_bt.py",
+      "smalltools\\_hot_stock_pool.py",
+      "smalltools\\_hot_universe.py",
+      "smalltools\\_publish_candidates.py"
+    ],
+    "board_peg": [
+      "smalltools\\_board_peg_report.py"
+    ],
+    "params": [
+      "AutoQuant\\test_exe_bridge.py",
+      "AutoQuant\\test_remote_http.py",
+      "AutoQuant\\autoquant\\auto_jobs.py",
+      "AutoQuant\\autoquant\\cos_relay.py",
+      "AutoQuant\\autoquant\\data_service.py",
+      "AutoQuant\\autoquant\\gui\\app.py",
+      "AutoQuant\\autoquant\\gui\\auto_trade_tab.py",
+      "AutoQuant\\autoquant\\gui\\etf_lab_dialog.py",
+      "AutoQuant\\autoquant\\gui\\holdings_merged_tab.py",
+      "AutoQuant\\autoquant\\gui\\pipeline_tab.py",
+      "AutoQuant\\autoquant\\gui\\stats_tab.py",
+      "AutoQuant\\autoquant\\gui\\trade_tab.py",
+      "AutoQuant\\autoquant\\relay_worker.py",
+      "AutoQuant\\autoquant\\remote_control.py",
+      "AutoQuant\\cloudsync\\auto_cloud_pipeline.py",
+      "AutoQuant\\cloudsync\\cloud_download.py",
+      "AutoQuant\\cloudsync\\cloud_upload_params.py",
+      "AutoQuant\\export_params.py",
+      "AutoQuant\\selfcheck.py",
+      "AutoQuant\\ttrade_walk_forward.py",
+      "AutoQuant\\verify_exe_bridge.py",
+      "core\\qmt\\WBO.py",
+      "smalltools\\_archetype_bt.py",
+      "smalltools\\_archetype_fetch.py",
+      "smalltools\\_big_yang_low_pos.py",
+      "smalltools\\_bt_all.py",
+      "smalltools\\_dividend_watch.py",
+      "smalltools\\_etf_five_condition_bt.py",
+      "smalltools\\_etf_strategy_lab.py",
+      "smalltools\\_export_params.py",
+      "smalltools\\_lgb_rank.py",
+      "smalltools\\_longterm_universe.py",
+      "smalltools\\_pick_archive.py",
+      "smalltools\\_pick_history.py",
+      "smalltools\\_probe_dip_rebound.py",
+      "smalltools\\_resonance_executor.py",
+      "smalltools\\_sector_entry.py",
+      "smalltools\\_stock_archetype.py",
+      "smalltools\\_style_cluster.py",
+      "smalltools\\_style_profile.py",
+      "smalltools\\_t_trade_usecase.py",
+      "smalltools\\_trade_params.py",
+      "smalltools\\_ttrade_walk_forward.py",
+      "smalltools\\_upload_params_cos.py",
+      "smalltools\\_wave_full_flow_bt.py",
+      "smalltools\\_wave_group_fit.py",
+      "smalltools\\_wave_group_profile.py",
+      "smalltools\\_wave_sector_atr_fit.py",
+      "smalltools\\_wave_sector_fit.py",
+      "smalltools\\mcp_stock_server.py"
+    ],
+    "refer_docs": [
+      "smalltools\\_postmortem_agents.py",
+      "smalltools\\_refer_docs_watch.py"
+    ],
+    "quad_refresh": [
+      "AutoQuant\\autoquant\\gui\\refresh_tab.py",
+      "smalltools\\_quad_refresh.py"
+    ],
+    "postmortem": [
+      "AutoQuant\\autoquant\\gui\\review_tab.py",
+      "smalltools\\_postmortem_agents.py",
+      "smalltools\\cloud_download.py"
+    ],
+    "selection_records": [
+      "AutoQuant\\autoquant\\auto_jobs.py",
+      "AutoQuant\\autoquant\\gui\\review_tab.py",
+      "AutoQuant\\autoquant\\gui\\strategy_list_tab.py",
+      "smalltools\\_agent_score_layer.py",
+      "smalltools\\_bt_failcases.py",
+      "smalltools\\_bypass_lab.py",
+      "smalltools\\_core_pick_bt.py",
+      "smalltools\\_daily_intel.py",
+      "smalltools\\_engine_compare.py",
+      "smalltools\\_eod_reflect.py",
+      "smalltools\\_fail_mine_short.py",
+      "smalltools\\_first_limit_gate_bt.py",
+      "smalltools\\_hot_universe.py",
+      "smalltools\\_ledger_bucket_calib.py",
+      "smalltools\\_limit_streak_coverage.py",
+      "smalltools\\_param_stats.py",
+      "smalltools\\_patrol_history_bt.py",
+      "smalltools\\_pick_accuracy_real.py",
+      "smalltools\\_pick_archive.py",
+      "smalltools\\_pick_history.py",
+      "smalltools\\_pick_journal.py",
+      "smalltools\\_postmortem_agents.py",
+      "smalltools\\_push_bundle.py",
+      "smalltools\\_recent3_fit.py",
+      "smalltools\\_review_bundle.py",
+      "smalltools\\_review_tools.py",
+      "smalltools\\_self_review.py",
+      "smalltools\\_stats_workbench.py",
+      "smalltools\\_swap_gate_bt.py"
+    ],
+    "apk_picks": [
+      "AutoQuant\\autoquant\\gui\\review_tab.py",
+      "smalltools\\_apk_picks.py",
+      "smalltools\\_ledger_bucket_calib.py",
+      "smalltools\\_param_stats.py",
+      "smalltools\\_pick_accuracy_real.py",
+      "smalltools\\_postmortem_agents.py",
+      "smalltools\\_recent3_fit.py",
+      "smalltools\\_t_ledger.py",
+      "smalltools\\_trade_params.py"
+    ],
+    "combo_picks": [
+      "smalltools\\_agent_score_layer.py"
+    ],
+    "sim_picks": [
+      "smalltools\\_refine_picks.py"
+    ],
+    "t_plans": [
+      "smalltools\\_holdings_daily_mail.py",
+      "smalltools\\_push_bundle.py",
+      "smalltools\\_t_plan_text.py",
+      "smalltools\\_t_range.py",
+      "smalltools\\_trade_params.py",
+      "smalltools\\_useful_cols.py"
+    ],
+    "morph": [
+      "smalltools\\_failure_mine.py",
+      "smalltools\\_morph_chart.py"
+    ],
+    "records": [
+      "AutoQuant\\autoquant\\gui\\watchlist_tab.py",
+      "AutoQuant\\ml_predict.py",
+      "core\\records\\_init__.py",
+      "smalltools\\_apk_picks.py",
+      "smalltools\\_atr_stop_backtest.py",
+      "smalltools\\_august_report.py",
+      "smalltools\\_auto_orders.py",
+      "smalltools\\_board_ab.py",
+      "smalltools\\_bt_2020.py",
+      "smalltools\\_crash_auto_exit.py",
+      "smalltools\\_daemon_ctl.py",
+      "smalltools\\_daily_intel.py",
+      "smalltools\\_eod_reflect.py",
+      "smalltools\\_etf_walk_forward.py",
+      "smalltools\\_export_ml_model.py",
+      "smalltools\\_factor_gate_backtest.py",
+      "smalltools\\_fit_driver.py",
+      "smalltools\\_fund_gate_backtest.py",
+      "smalltools\\_holdings_flow_daemon.py",
+      "smalltools\\_holdings_mgmt.py",
+      "smalltools\\_holdings_sync.py",
+      "smalltools\\_low_win_recon.py",
+      "smalltools\\_mainforce_defense.py",
+      "smalltools\\_maintain_caliber.py",
+      "smalltools\\_market_context.py",
+      "smalltools\\_market_reversal_live.py",
+      "smalltools\\_market_scan.py",
+      "smalltools\\_merge_id1.py",
+      "smalltools\\_ml_ensemble.py",
+      "smalltools\\_ml_predict.py",
+      "smalltools\\_news_watch.py",
+      "smalltools\\_offhour_watch.py",
+      "smalltools\\_order_pos_gate_bt.py",
+      "smalltools\\_paper_sim.py",
+      "smalltools\\_params_compare.py",
+      "smalltools\\_patrol_recent.py",
+      "smalltools\\_phase_coef_bt.py",
+      "smalltools\\_phase_factor_bt.py",
+      "smalltools\\_pick_archive.py",
+      "smalltools\\_pick_history.py",
+      "smalltools\\_publish_candidates.py",
+      "smalltools\\_push_bundle.py",
+      "smalltools\\_push_replay.py",
+      "smalltools\\_qmt_fills_apply.py",
+      "smalltools\\_recent_regime.py",
+      "smalltools\\_refit_experiment.py",
+      "smalltools\\_regime_coef_bt.py",
+      "smalltools\\_resonance_executor.py",
+      "smalltools\\_resonance_short_bt.py",
+      "smalltools\\_sel_top3_check.py",
+      "smalltools\\_self_review.py",
+      "smalltools\\_sentiment_factor.py",
+      "smalltools\\_session_profile.py",
+      "smalltools\\_sl_tune.py",
+      "smalltools\\_stats_workbench.py",
+      "smalltools\\_t_plan_text.py",
+      "smalltools\\_t_position_gate_bt.py",
+      "smalltools\\_t_replay_bt.py",
+      "smalltools\\_t_trade_usecase.py",
+      "smalltools\\_trade_calendar.py",
+      "smalltools\\_ttrade_walk_forward.py",
+      "smalltools\\_usecase_scan.py",
+      "smalltools\\_verify_9grid.py",
+      "smalltools\\_walk_forward.py",
+      "smalltools\\_wave_alert_export.py",
+      "smalltools\\_weekly_refit.py",
+      "smalltools\\_wf_2008_report.py",
+      "smalltools\\_winrate_gate.py",
+      "smalltools\\_yao_tag.py",
+      "smalltools\\cloud_download.py",
+      "smalltools\\push_channel.py"
+    ],
+    "backtest_accuracy": [
+      "AutoQuant\\autoquant\\gui\\stats_tab.py",
+      "smalltools\\_first_limit_gap_bt.py",
+      "smalltools\\_usecase_bt_accuracy.py"
+    ],
+    "wf_2008": [
+      "smalltools\\_wf_2008_report.py"
+    ],
+    "cycle": [
+      "core\\qmt\\WBO.py",
+      "smalltools\\_cycle_regime_bt.py",
+      "smalltools\\_cycle_stats.py",
+      "smalltools\\_dividend_stats.py",
+      "smalltools\\_eod_reflect.py",
+      "smalltools\\_long_value_gate.py",
+      "smalltools\\_resonance_executor.py"
+    ],
+    "stats": [
+      "AutoQuant\\autoquant\\auto_jobs.py",
+      "AutoQuant\\autoquant\\data_service.py",
+      "AutoQuant\\autoquant\\gui\\auto_trade_tab.py",
+      "AutoQuant\\autoquant\\gui\\etf_lab_dialog.py",
+      "smalltools\\_build_board_index.py",
+      "smalltools\\_etf_strategy_lab.py",
+      "smalltools\\_pick_attribution.py",
+      "smalltools\\_signal_list_bt.py",
+      "smalltools\\_stats_workbench.py"
+    ],
+    "stats_archive": [
+      "AutoQuant\\autoquant\\gui\\stats_tab.py",
+      "smalltools\\_algo_ab_bt.py",
+      "smalltools\\_ambush_forward_bt.py",
+      "smalltools\\_archetype_bt.py",
+      "smalltools\\_atr_adaptive_tp.py",
+      "smalltools\\_auction_leader.py",
+      "smalltools\\_auction_leader_bt.py",
+      "smalltools\\_bb_family_bt.py",
+      "smalltools\\_bear_sector_bt.py",
+      "smalltools\\_board_pos_coef_bt.py",
+      "smalltools\\_broker_bank_lead.py",
+      "smalltools\\_bugfix_ab_bt.py",
+      "smalltools\\_bull_bear_anchor.py",
+      "smalltools\\_capital_backtest.py",
+      "smalltools\\_crash_circuit_bt.py",
+      "smalltools\\_dag_vs_phase_stats.py",
+      "smalltools\\_deep_final_bt.py",
+      "smalltools\\_dip_right_side_bt.py",
+      "smalltools\\_distribution_risk_bt.py",
+      "smalltools\\_dividend_defense_bt.py",
+      "smalltools\\_dividend_long_bt.py",
+      "smalltools\\_dividend_trend_timing.py",
+      "smalltools\\_dragon_head_bt.py",
+      "smalltools\\_dual_strategy_by_board.py",
+      "smalltools\\_e2e_click_test.py",
+      "smalltools\\_e2e_profile.py",
+      "smalltools\\_emotion_leader_bt.py",
+      "smalltools\\_exit_rules_bt.py",
+      "smalltools\\_fed_cycle_bt.py",
+      "smalltools\\_final_method_stats.py",
+      "smalltools\\_find_flat_friday_bounce.py",
+      "smalltools\\_find_july_aretrace.py",
+      "smalltools\\_first_limit_bins.py",
+      "smalltools\\_first_limit_bt.py",
+      "smalltools\\_first_limit_combo_bt.py",
+      "smalltools\\_first_limit_gap_bt.py",
+      "smalltools\\_first_limit_gate_bt.py",
+      "smalltools\\_first_limit_open_bt.py",
+      "smalltools\\_fourier_cycle.py",
+      "smalltools\\_gate_cut_analysis.py",
+      "smalltools\\_highyield_cycle_bt.py",
+      "smalltools\\_highyield_intraday_t.py",
+      "smalltools\\_highyield_t_bt.py",
+      "smalltools\\_highyield_t_bt2.py",
+      "smalltools\\_highyield_t_bt3.py",
+      "smalltools\\_huabao_bb_bt.py",
+      "smalltools\\_index_year_overlay.py",
+      "smalltools\\_july2026_abc_bt.py",
+      "smalltools\\_kc_dump_sector.py",
+      "smalltools\\_kechuang_gate_verify.py",
+      "smalltools\\_keep_nodes_bt.py",
+      "smalltools\\_kline_rootcause_report.py",
+      "smalltools\\_leader_diffusion_bt.py",
+      "smalltools\\_leader_obv_bt.py",
+      "smalltools\\_leader_priority_bt.py",
+      "smalltools\\_leaders_wbo_bt.py",
+      "smalltools\\_leaders_wbo_bt2.py",
+      "smalltools\\_ledger_bucket_calib.py",
+      "smalltools\\_limit_streak_bt.py",
+      "smalltools\\_limit_streak_coverage.py",
+      "smalltools\\_limit_up_resonance_bt.py",
+      "smalltools\\_long_cycle_pos_bt.py",
+      "smalltools\\_long_node_ablation.py",
+      "smalltools\\_loss_detail_export.py",
+      "smalltools\\_loss_filter_bt.py",
+      "smalltools\\_loss_resonance_analysis.py",
+      "smalltools\\_ma_stack_bt.py",
+      "smalltools\\_market_index_gate.py",
+      "smalltools\\_market_reversal_live.py",
+      "smalltools\\_market_reversal_notify.py",
+      "smalltools\\_mid_anchor_abc.py",
+      "smalltools\\_mid_anchor_bt.py",
+      "smalltools\\_mid_leader_bt.py",
+      "smalltools\\_mid_node_ablation.py",
+      "smalltools\\_mid_select_bt.py",
+      "smalltools\\_mid_six_screen_bt.py",
+      "smalltools\\_midcore_history_report.py",
+      "smalltools\\_midcore_history_scan.py",
+      "smalltools\\_midcore_profile.py",
+      "smalltools\\_midcore_report.py",
+      "smalltools\\_midlong_ceiling.py",
+      "smalltools\\_midlong_res_bt.py",
+      "smalltools\\_multi_algo_bt.py",
+      "smalltools\\_node_ablation_bt.py",
+      "smalltools\\_node_full_bt.py",
+      "smalltools\\_node_impact_bt.py",
+      "smalltools\\_node_score_weights.py",
+      "smalltools\\_nshape_break.py",
+      "smalltools\\_obv_plus_bt.py",
+      "smalltools\\_obv_sector_bt.py",
+      "smalltools\\_param_stats.py",
+      "smalltools\\_patrol_history_bt.py",
+      "smalltools\\_payoff_winrate_pareto.py",
+      "smalltools\\_period_bt_2008.py",
+      "smalltools\\_phase4_bt.py",
+      "smalltools\\_phase_attr.py",
+      "smalltools\\_phase_c_tune.py",
+      "smalltools\\_phase_gate_bt.py",
+      "smalltools\\_phase_gate_grid.py",
+      "smalltools\\_pick_accuracy_real.py",
+      "smalltools\\_pick_alpha_diag.py",
+      "smalltools\\_pick_hit_rate.py",
+      "smalltools\\_pick_quality_gate.py",
+      "smalltools\\_point6_boost_test.py",
+      "smalltools\\_point6_by_market.py",
+      "smalltools\\_position_diag.py",
+      "smalltools\\_position_signal_bt.py",
+      "smalltools\\_psy_pos_bt.py",
+      "smalltools\\_psych_factor_bt.py",
+      "smalltools\\_pullback_gate_bt.py",
+      "smalltools\\_push_drill.py",
+      "smalltools\\_rebound_chase_bt.py",
+      "smalltools\\_rebound_since2008.py",
+      "smalltools\\_recent3_fit.py",
+      "smalltools\\_resonance_bt.py",
+      "smalltools\\_resonance_dedupe_ab.py",
+      "smalltools\\_resonance_engine_bt.py",
+      "smalltools\\_resonance_hold_vs_t.py",
+      "smalltools\\_resonance_order_bt.py",
+      "smalltools\\_resonance_pipeline_bt.py",
+      "smalltools\\_resonance_pnl_method.py",
+      "smalltools\\_resonance_short_bt.py",
+      "smalltools\\_resonance_timing_bt.py",
+      "smalltools\\_resonance_trend_filter_ab.py",
+      "smalltools\\_reversal_signal_bt.py",
+      "smalltools\\_sector_cycle_probe.py",
+      "smalltools\\_sector_flow_bt.py",
+      "smalltools\\_sector_flow_reverse.py",
+      "smalltools\\_sector_forecast.py",
+      "smalltools\\_sector_rally_lifecycle.py",
+      "smalltools\\_sector_regime_study.py",
+      "smalltools\\_sector_rotation_bt.py",
+      "smalltools\\_sector_rotation_gate_bt.py",
+      "smalltools\\_select_t_combo_bt.py",
+      "smalltools\\_selection_paradigm_bt.py",
+      "smalltools\\_short_bt2008_report.py",
+      "smalltools\\_short_gate_bt.py",
+      "smalltools\\_signal_bonus_bt.py",
+      "smalltools\\_signal_ledger.py",
+      "smalltools\\_signal_list_bt.py",
+      "smalltools\\_slope_position_bt.py",
+      "smalltools\\_sort_policy_bt.py",
+      "smalltools\\_ssa_regime_bt.py",
+      "smalltools\\_state3_ab_bt.py",
+      "smalltools\\_state3_attr.py",
+      "smalltools\\_stats_workbench.py",
+      "smalltools\\_streak_board_bt.py",
+      "smalltools\\_style_cluster.py",
+      "smalltools\\_swap_gate_bt.py",
+      "smalltools\\_swing_signal_bt.py",
+      "smalltools\\_t_batch_bt.py",
+      "smalltools\\_tech_lowpos_bt.py",
+      "smalltools\\_tech_signal_weight_fit.py",
+      "smalltools\\_theme_scan.py",
+      "smalltools\\_trend_combo_bt.py",
+      "smalltools\\_trend_pattern_signal_bt.py",
+      "smalltools\\_turning_point_bt.py",
+      "smalltools\\_user_timing_combo_bt.py",
+      "smalltools\\_wave_allow_ab.py",
+      "smalltools\\_wave_boost.py",
+      "smalltools\\_wave_closed_loop_bt.py",
+      "smalltools\\_wave_combo_bt.py",
+      "smalltools\\_wave_diag_buy.py",
+      "smalltools\\_wave_e2e_bt.py",
+      "smalltools\\_wave_entry_mode_bt.py",
+      "smalltools\\_wave_fill_rate_bt.py",
+      "smalltools\\_wave_filter_multidim.py",
+      "smalltools\\_wave_fractal_bt.py",
+      "smalltools\\_wave_full_flow_bt.py",
+      "smalltools\\_wave_grid_opt.py",
+      "smalltools\\_wave_history_stats.py",
+      "smalltools\\_wave_peak_trough_core.py",
+      "smalltools\\_wave_plan_bt.py",
+      "smalltools\\_wave_plan_fast.py",
+      "smalltools\\_wave_point6_bt.py",
+      "smalltools\\_wave_priority_bt.py",
+      "smalltools\\_wave_raise_verify.py",
+      "smalltools\\_wave_regime_gate_bt.py",
+      "smalltools\\_wave_sector_atr_fit.py",
+      "smalltools\\_wave_sector_fit.py",
+      "smalltools\\_wave_system_bt.py",
+      "smalltools\\_wave_trough_bt.py",
+      "smalltools\\_wave_trough_entry_bt.py",
+      "smalltools\\_wbo_ddgate_grid.py",
+      "smalltools\\_wbo_exit_opt.py",
+      "smalltools\\_wbo_managed_report.py",
+      "smalltools\\_wbo_pick_opt.py",
+      "smalltools\\_wbo_t_bt.py",
+      "smalltools\\_wbo_t_opt.py",
+      "smalltools\\_yao_features.py",
+      "smalltools\\_yao_pattern_bt.py"
+    ],
+    "reports": [
+      "smalltools\\_crash_dashboard.py",
+      "smalltools\\_index_year_overlay.py",
+      "smalltools\\_kc_dump_sector.py",
+      "smalltools\\_market_scan.py",
+      "smalltools\\_publish_candidates.py",
+      "smalltools\\_sector_crash_rotation.py"
+    ],
+    "review_history": [
+      "smalltools\\_review_bundle.py"
+    ],
+    "review_tables": [
+      "AutoQuant\\autoquant\\gui\\strategy_list_tab.py",
+      "smalltools\\_apk_picks.py",
+      "smalltools\\_dag_vs_phase_stats.py",
+      "smalltools\\_daily_intel.py",
+      "smalltools\\_fed_cycle_bt.py",
+      "smalltools\\_index_track.py",
+      "smalltools\\_review_tools.py",
+      "smalltools\\_sector_forecast.py",
+      "smalltools\\_t_ledger.py"
+    ],
+    "pick_charts": [
+      "smalltools\\_stock_chart.py"
+    ],
+    "charts": [
+      "smalltools\\_sector_heatmap.py"
+    ],
+    "control_charts": [
+      "smalltools\\_control_chart.py"
+    ],
+    "backtest_logs": [
+      "AutoQuant\\wf_vp_hist.py",
+      "AutoQuant\\analyze_selection.py",
+      "AutoQuant\\auto_fit_backtest.py",
+      "AutoQuant\\export_params.py",
+      "AutoQuant\\fit_experiments.py",
+      "AutoQuant\\fit_rerank.py",
+      "AutoQuant\\hindsight_agent.py",
+      "AutoQuant\\hindsight_design.py",
+      "AutoQuant\\hindsight_report.py",
+      "AutoQuant\\ttrade_walk_forward.py",
+      "smalltools\\_stabilize_dip_stat.py",
+      "smalltools\\dip_crossstar_stat.py",
+      "smalltools\\dip_rebound_stat.py"
+    ],
+    "_qmt_bridge": [
+      "core\\qmt\\WBO.py",
+      "smalltools\\_auto_orders.py",
+      "smalltools\\_intraday_t_signal.py",
+      "smalltools\\_kline_store.py",
+      "smalltools\\_minute_archive.py",
+      "smalltools\\_minute_history_fetch.py",
+      "smalltools\\_qmt_data_source.py",
+      "smalltools\\_qmt_fills_apply.py",
+      "smalltools\\_qmt_history_probe.py",
+      "smalltools\\_qmt_history_sync.py",
+      "smalltools\\_qmt_inner_config.py",
+      "smalltools\\_qmt_minute_sync.py",
+      "smalltools\\_qmt_pool_export.py",
+      "smalltools\\_qmt_preflight.py",
+      "smalltools\\_qmt_request.py",
+      "smalltools\\_qmt_sim_audit.py",
+      "smalltools\\_qmt_sim_positions.py",
+      "smalltools\\_qmt_sim_to_view.py",
+      "smalltools\\_qmt_snapshot.py",
+      "smalltools\\_qmt_status.py",
+      "smalltools\\_qmt_store_sync.py"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "K线脏数据根因链与根治",
+  "n_codes": 851,
+  "n_from_2008": 235,
+  "src_dist": {
+    "tencent_raw_qcf": 846,
+    "tencent0": 5
+  },
+  "extreme_jumps": 1,
+  "neg_close": 0,
+  "high_below_low": 0,
+  "adj_steps_21_50pct": 409,
+  "conclusion": "见 docs/量化统计与算法手册.md §146"
+}

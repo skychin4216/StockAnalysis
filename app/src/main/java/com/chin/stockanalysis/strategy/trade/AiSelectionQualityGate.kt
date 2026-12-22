@@ -27,10 +27,27 @@ object AiSelectionQualityGate {
 
     private const val TAG = "AiSelectionQualityGate"
 
-    /** 四周期 useCaseId（一键建仓并行模式的周期专属 pipeline） */
-    private val EXPECTED_PERIODS = setOf(
-        "ultra_short_period", "short_term_period", "mid_term_period", "long_term_period"
+    /**
+     * 三周期 useCaseId。
+     * 2026-11-01 四相链切换：id = `phase_{period}_{stake}`，stake（bullish/oscillation/bearish）
+     * 每天按大盘 regime 变，所以按**周期前缀**判是否到齐；旧 `*_period` 仍兼容（回退用）。
+     */
+    private val PERIOD_PREFIXES = listOf("phase_short_", "phase_mid_", "phase_long_")
+    private val LEGACY_PERIODS = setOf(
+        "short_term_period", "mid_term_period", "long_term_period"
     )
+
+    // 2026-11-12 B4：按**周期语义**归一，兼容混合链
+    // （short_term_period + mid_term_period + phase_long_{stake} 是 11-04 后的生产口径）
+    private fun periodOf(id: String): String? = when {
+        id.startsWith("phase_short_") || id == "short_term_period" || id == "wbo_short" -> "short"
+        id.startsWith("phase_mid_") || id == "mid_term_period" || id == "wbo_mid" -> "mid"
+        id.startsWith("phase_long_") || id == "long_term_period" -> "long"
+        else -> null
+    }
+
+    /** 该 useCaseId 是否属于「该到齐」的三周期之一 */
+    private fun isPeriodUseCase(id: String): Boolean = periodOf(id) != null
 
     /** 单周期高分即入库的最低分（DAG 综合分达标） */
     private const val GATE_SCORE = 85
@@ -74,6 +91,15 @@ object AiSelectionQualityGate {
         source: String,
         codeScores: Map<String, Int>
     ) {
+        // 2026-11-10 回归修复：本闸门只服务「三/四周期一键建仓」的聚合过滤。
+        // 单周期选股（如切页自动选股传的 short_term/mid_term/long_term/etf_five_condition）
+        // 若也登记，recordedSources 里永远凑不齐 LEGACY_PERIODS → shouldFinalize 的
+        // allReady 恒 false，12 分钟后 stale 分支触发 finalizeGate，共振<3 且分<85 时
+        // 会 dao.deleteByDate(tradeDate) 清空当天**全部** AI 精选（含 PC 主算/手动建仓）。
+        if (!isPeriodUseCase(source)) {
+            Log.i(TAG, "[$tradeDate] 非周期来源($source)不登记质量闸门，避免误清空当天 AI 精选")
+            return
+        }
         var ready: Boolean
         synchronized(lock) {
             startMs.putIfAbsent(tradeDate, System.currentTimeMillis())
@@ -103,7 +129,10 @@ object AiSelectionQualityGate {
         val recordedSources = day.keys
         val start = startMs[date] ?: System.currentTimeMillis()
         val stale = System.currentTimeMillis() - start > STALE_MS
-        val allReady = EXPECTED_PERIODS.all { it in recordedSources }
+        // B4：旧写法要求「全 phase_* 前缀」或「全 *_period 三件套」，混合链两条件永假
+        // → 只能等 12 分钟 stale，随后可能 deleteByDate 清空当天 AI 精选。
+        val seen = recordedSources.mapNotNull { periodOf(it) }.toSet()
+        val allReady = setOf("short", "mid", "long").all { it in seen }
         return allReady || (stale && recordedSources.isNotEmpty())
     }
 
@@ -127,8 +156,10 @@ object AiSelectionQualityGate {
             // 趋势加权（SAR 状态机，对应“中长线趋势权重更高；低权重因素不硬拦截，看多则放行”）：
             // - 趋势偏多 → +1 权重；若该股同时被中线/长线周期选中 → +2
             // - 通过条件 = 共振数 + 趋势权重 >= RESONANCE（或单周期高分），弱票不再被一刀切拦截
-            val midLong = (day["mid_term_period"] ?: emptySet()) +
-                    (day["long_term_period"] ?: emptySet())
+            // B4：四相链 key 是 phase_long_{stake}，旧硬编码 mid_term_period/long_term_period
+            // 永远取不到 → 趋势加权 +2 分支失效。
+            val midLong = day.filterKeys { periodOf(it) == "mid" || periodOf(it) == "long" }
+                .values.flatten().toSet()
             // 先找出未达基础通过条件、需要趋势加权的候选
             val needTrend = mutableListOf<String>()
             for (row in rows) {
@@ -146,10 +177,17 @@ object AiSelectionQualityGate {
             }
 
             val passed = mutableListOf<com.chin.stockanalysis.stock.database.AiSelectedStockEntity>()
+            // B4：本轮没登记的来源（PC 主算 auto_pc_* / 手动 / 首板 / 竞价）不参与裁决，
+            // 且必须在 deleteByDate 后原样插回，否则一次质量闸门就清空当天全部精选。
+            val untouched = mutableListOf<com.chin.stockanalysis.stock.database.AiSelectedStockEntity>()
             // code -> (共振周期数, 最高分, 趋势权重)
             val dropped = mutableListOf<Triple<String, Int, Int>>()
             var trendPassed = 0
             for (row in rows) {
+                if (day.keys.none { row.source.contains(it) }) {
+                    untouched.add(row)
+                    continue
+                }
                 val resonance = day.count { (_, codes) -> row.stockCode in codes }
                 val best = scores[row.stockCode] ?: row.score
                 val basePass = resonance >= RESONANCE || best >= GATE_SCORE
@@ -166,7 +204,8 @@ object AiSelectionQualityGate {
             // 重新写回：先删当天再插入通过的（REPLACE 语义下保持唯一索引不冲突）
             if (dropped.isNotEmpty()) {
                 dao.deleteByDate(tradeDate)
-                if (passed.isNotEmpty()) dao.insertAll(passed)
+                val keep = passed + untouched
+                if (keep.isNotEmpty()) dao.insertAll(keep)
             }
             val summary = "AI精选质量闸门：保留 ${passed.size} 只（共振≥$RESONANCE/分≥$GATE_SCORE，趋势加权放行 $trendPassed 只），剔除 ${dropped.size} 只弱票"
             Log.i(TAG, "[$tradeDate] $summary")

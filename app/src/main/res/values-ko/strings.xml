@@ -3,10 +3,10 @@
     <string name="app_name">주식 분석</string>
 
     <!-- 하단 네비게이션 -->
-    <string name="nav_chat">채팅</string>
+    <string name="nav_holdings">보유종목</string>
     <string name="nav_agent">에이전트</string>
-    <string name="nav_stock">주식</string>
-    <string name="nav_strategy">퀀트 선정</string>
+    <string name="nav_stock">종목풀</string>
+    <string name="nav_strategy">워크벤치</string>
     <string name="nav_mine">나의</string>
 
     <!-- AI 채팅 -->
@@ -43,6 +43,8 @@
     <string name="tab_short">단기</string>
     <string name="tab_mid">중기</string>
     <string name="tab_long">장기</string>
+    <string name="tab_etf">ETF</string>
+    <string name="tab_fund">펀드</string>
     <string name="tab_real">실계좌</string>
     <string name="tab_stock_picking">퀀트</string>
     <string name="tab_strategy">전략</string>

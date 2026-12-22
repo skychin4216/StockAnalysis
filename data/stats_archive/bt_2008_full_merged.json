@@ -1,0 +1,77 @@
+{
+ "ts": "2026-12-15 22:25:21",
+ "name": "2008 起四周期+基金全量回测基线",
+ "cmd": "python smalltools/bt/usecase_bt_accuracy.py --reuse-partial --partial data/backtest/accuracy/_partial_2026-12-15_merged_all_2008.jsonl --json-out data/stats/bt_2008_full_merged.json",
+ "n": 946,
+ "anchors": 225,
+ "window": {
+  "start": "2020-01-01",
+  "end": "2026-12-14",
+  "step": 1,
+  "anchor": "month"
+ },
+ "engine_fp": "46d7ed0ec7e4c7bd",
+ "rows": [
+  {
+   "type": "短线",
+   "n": 473,
+   "wr": 34.9,
+   "avg": 0.27,
+   "pf": 1.1,
+   "cum": 126.6,
+   "mdd": -303.47,
+   "avg_days": 2.7,
+   "median_days": 2,
+   "qual_peak": 96.2,
+   "peak3": 66.2,
+   "avg_hi": 6.97,
+   "peak_n": 473
+  },
+  {
+   "type": "中线",
+   "n": 165,
+   "wr": 67.9,
+   "avg": 6.37,
+   "pf": 3.13,
+   "cum": 1050.83,
+   "mdd": -79.91,
+   "avg_days": 32.8,
+   "median_days": 45,
+   "qual_peak": 97.0,
+   "peak3": 49.7,
+   "avg_hi": 4.96,
+   "peak_n": 165
+  },
+  {
+   "type": "长线",
+   "n": 275,
+   "wr": 76.7,
+   "avg": 13.5,
+   "pf": 4.64,
+   "cum": 3711.49,
+   "mdd": -132.81,
+   "avg_days": 154.6,
+   "median_days": 180,
+   "qual_peak": 94.2,
+   "peak3": 37.1,
+   "avg_hi": 3.33,
+   "peak_n": 275
+  },
+  {
+   "type": "基金",
+   "n": 33,
+   "wr": 51.5,
+   "avg": 4.75,
+   "pf": 2.06,
+   "cum": 156.76,
+   "mdd": -37.09,
+   "avg_days": 27.9,
+   "median_days": 27,
+   "qual_peak": 87.9,
+   "peak3": 39.4,
+   "avg_hi": 4.49,
+   "peak_n": 33
+  }
+ ],
+ "conclusion": "225 锚点 / 2008-02-14~2026-12-14：短线 n=473 收盘正确率 34.9% 但**峰值合格率 96.2%**、峰值≥3% 66.2%、PF 1.10；中线 n=165 67.9%/PF3.13；长线 n=275 76.7%/PF4.64；基金 n=33 51.5%/PF2.06。短线 2008-2015 段 PF 仅 0.57（负期望），2015 后转正。短线的价值在盘中峰值兑现，收盘正确率低是口径产物。"
+}

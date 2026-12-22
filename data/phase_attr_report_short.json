@@ -1,0 +1,39 @@
+{
+ "period": "short",
+ "n": 226,
+ "kill": {
+  "n_score1": {
+   "n": 43,
+   "mean_fwd": 11.200891395188908
+  },
+  "n_score2": {
+   "n": 28,
+   "mean_fwd": 15.889626035566335
+  },
+  "B相之前(未入池)": {
+   "n": 6,
+   "mean_fwd": 28.01386159034733
+  }
+ },
+ "admit": {
+  "n_screen": {
+   "n": 24,
+   "passed": {
+    "n_cyc_tag": 23,
+    "n_mf_score": 23,
+    "n_veto": 24,
+    "n_orders": 24,
+    "n_merge_pos": 24,
+    "n_swap": 24,
+    "n_idiom": 1,
+    "n_ai": 1
+   }
+  }
+ },
+ "failed": {
+  "phase:n_direction": 226,
+  "phase:n_d5gate": 226,
+  "legacy:n_direction": 226,
+  "legacy:n_d5gate": 226
+ }
+}

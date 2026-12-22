@@ -1,0 +1,48 @@
+# StockAnalysis 运行环境依赖（pip install -r requirements.txt）
+# 系统级工具（Python 3.10+、pandoc、JDK17、Android SDK、Gradle）见 TOOLS.md，
+# 由 setup_env.ps1（Windows）/ setup_env.sh（Linux/macOS）自动安装。
+
+# ── 核心数值 / 数据 ──
+numpy>=1.24.0
+pandas>=1.5.0
+scipy>=1.10.0
+scikit-learn>=1.2.0
+
+# ── 网络请求（行情抓取 / 推送）──
+requests>=2.28.0
+
+# ── 后台守护运维（进程状态 / 进程树管理，_daemon_ctl.py 硬依赖）──
+psutil>=5.9.0
+
+# ── 图表 / 报表 ──
+matplotlib>=3.7.0
+plotly>=5.15.0
+openpyxl>=3.1.0
+Pillow>=9.5.0
+
+# ── 加解密（密钥 AES-GCM）──
+cryptography>=42.0.0
+
+# ── 文档解析（PDF / DOCX / XLSX / HTML）──
+pdfplumber>=0.11.0
+python-docx>=1.1.0
+pypdf>=4.0.0
+PyMuPDF>=2.0.0
+lxml>=4.9.0
+beautifulsoup4>=4.12.0
+
+# ── 行情数据源（本机网络常被限，按需启用）──
+akshare>=1.10.0
+# tushare
+# yfinance
+
+# ── 配置解析 ──
+pyyaml>=6.0.0
+
+# ── 自动交易（AutoQuant「🤖 自动交易」Tab）──
+# xtquant = 迅投 QMT 的 Python 交易接口（PyPI 可装，纯 Python wheel）。
+# 只需装它就能用 QMT 网关；**真实报单还需本机 QMT 客户端已登录**
+# （券商版 QMT/MiniQMT，安装后把 userdata_mini 路径配到 QMT_PATH 或代码默认值）。
+# 只用模拟盘（paper）则完全不需要它。
+# 非 Windows 平台自动跳过（QMT 仅 Windows）。
+xtquant>=250807.1.2 ; sys_platform == "win32"

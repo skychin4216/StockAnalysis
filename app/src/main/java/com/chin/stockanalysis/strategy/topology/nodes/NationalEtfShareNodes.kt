@@ -12,8 +12,8 @@ import java.io.File
 /**
  * ## 国家队（汇金）宽基 ETF 份额动向的 APK 侧节点（2026-09-13 新增）
  *
- * 规则出处：`E:\Android\work\dev\选股思路\national_flow_research.md`、
- * `institutional_breakout_guide.md`（§8 FundFlowAnalyzer 流入/流出扫描）。
+ * 规则出处：`E:\Android\work\dev\选股思路\国家队资金研究.md`、
+ * `机构突破指南.md`（§8 FundFlowAnalyzer 流入/流出扫描）。
  *
  * 与 Python 引擎 `app/src/main/assets/usecases/usecase_pipeline.py` 的 `national_etf_share`
  * 节点逐字段同口径；参数全部走 pipeline XML（单一事实源）。
@@ -25,7 +25,7 @@ import java.io.File
  *   两者互补，勿合并。
  *
  * ★ 判定算法**单一事实源** = `smalltools/_etf_share_flow.py`；资产
- *   `data/_etf_share_signal.json` 内已含 `judge`（当前时点结论），双端**只读不算**，
+ *   `data/etf_share_signal.json` 内已含 `judge`（当前时点结论），双端**只读不算**，
  *   避免 Python / Kotlin / 推送表三处口径漂移。
  *
  * ★ 四象限（份额 vs 单位净值）：
@@ -37,8 +37,8 @@ import java.io.File
  *
  * ★ 本节点是**市场级横幅**：只贴标签、保持上游顺序、不筛行；缺资产时透传上游不阻断链路。
  *
- * 数据资产：`data/_etf_share_signal.json`（当日信号）
- *          `data/_etf_share_hist.json`（逐只 ETF 份额四象限 + 持有人，可选）
+ * 数据资产：`data/etf_share_signal.json`（当日信号）
+ *          `data/etf_share_hist.json`（逐只 ETF 份额四象限 + 持有人，可选）
  *   （由 `smalltools/_etf_share_flow.py` 抓取并同步到 assets，双端同源）
  */
 
@@ -82,11 +82,11 @@ private class EtfShareAsset(private val asset: String) {
     }
 }
 
-/** 当日拐点信号资产（data/_etf_share_signal.json）。 */
-private val ETF_SHARE_SIGNAL = EtfShareAsset("data/_etf_share_signal.json")
+/** 当日拐点信号资产（data/etf_share_signal.json）。 */
+private val ETF_SHARE_SIGNAL = EtfShareAsset("data/etf_share_signal.json")
 
-/** 份额历史 + 持有人资产（data/_etf_share_hist.json）。 */
-private val ETF_SHARE_HIST = EtfShareAsset("data/_etf_share_hist.json")
+/** 份额历史 + 持有人资产（data/etf_share_hist.json）。 */
+private val ETF_SHARE_HIST = EtfShareAsset("data/etf_share_hist.json")
 
 /**
  * ## national_etf_share：国家队（汇金）宽基 ETF 份额动向
@@ -118,7 +118,7 @@ class NationalEtfShareNode(
         val judge = sig?.optJSONObject("judge")
         val lines = judge?.optJSONArray("lines")
         if (sig == null || judge == null || lines == null || lines.length() == 0) {
-            context.log(nodeId, "✗ 缺 data/_etf_share_signal.json（国家队ETF份额资产）")
+            context.log(nodeId, "✗ 缺 data/etf_share_signal.json（国家队ETF份额资产）")
             out.put("available", false)
                 .put("note", "缺数据资产：先跑 smalltools/_etf_share_flow.py（或 --snap）")
             context.setStageOutput(nodeId, out)

@@ -14,7 +14,7 @@
 
 **为什么拆开**：行情源可以多路并联（腾讯/东财/券商），交易通道通常只有一个
 （你的账户）。把它们合成一个"Broker"会导致换行情源就要动交易代码。
-`_trade_gateway.py` 只做了交易这一半，本框架把行情这一半补齐。
+`trade_gateway.py` 只做了交易这一半，本框架把行情这一半补齐。
 
 ## 能力声明（capabilities）
 
@@ -110,7 +110,7 @@ class QuoteSource(ABC):
 class TradeChannel(ABC):
     """交易通道抽象。
 
-    与现有 `smalltools/_trade_gateway.py` 的 `TradeGateway` 是**同一层**，
+    与现有 `smalltools/trade/trade_gateway.py` 的 `TradeGateway` 是**同一层**，
     但补了：能力声明、统一 Fill 回执、以及"未实现时明确报错"而不是静默。
 
     迁移策略：`PaperChannel` 直接适配现有 `PaperGateway`（不重写），
@@ -157,13 +157,19 @@ class TradeChannel(ABC):
 class MarketClock:
     """交易时段判定（框架层给一个够用的默认实现）。
 
-    A 股：09:30–11:30、13:00–15:00。集合竞价 09:15–09:25 可下单但不连续成交，
-    这里简单起见只分「可连续交易 / 不可」。虚拟交易的撮合循环应该按它节流，
-    否则非盘段也会不停"成交"。
+    A 股时段（2026-10-28 补齐集合竞价，原实现把 09:15–09:25 直接当"不可交易"跳过）：
+    - 开盘集合竞价 09:15–09:25（09:20 前可撤单，09:20–09:25 只收不撤），09:25 撮合出开盘价
+    - 连续竞价 09:30–11:30、13:00–15:00
+    - 收盘集合竞价 14:57–15:00（沪深都有，沪市 2018-08-20 起）
+    → `is_trading_time()` 仍是"连续竞价"语义（撮合循环按它节流，否则非盘段会乱成交）；
+      `is_auction()` / `can_submit()` 用于报单与竞价因子采集，两者别混用。
     """
 
     MORNING = (9 * 60 + 30, 11 * 60 + 30)
-    AFTERNOON = (13 * 60, 15 * 60)
+    AFTERNOON = (13 * 60, 14 * 60 + 57)           # 连续竞价到 14:57，之后是收盘集合竞价
+    AUCTION_OPEN = (9 * 60 + 15, 9 * 60 + 25)     # 开盘集合竞价（可报单，09:25 成交）
+    AUCTION_CLOSE = (14 * 60 + 57, 15 * 60)       # 收盘集合竞价
+    AUCTION_OPEN_FREEZE = 9 * 60 + 20             # 09:20 后不可撤单
 
     def __init__(self, now_fn=None):
         self._now_fn = now_fn or time.localtime
@@ -176,23 +182,46 @@ class MarketClock:
         return self._now_fn().tm_wday >= 5
 
     def is_trading_time(self) -> bool:
-        """是否处于连续竞价时段（不含节假日判断，需上层接交易日历）。"""
+        """是否处于**连续竞价**时段（不含节假日判断，需上层接交易日历）。"""
         if self.is_weekend():
             return False
         hm = self._hm()
         return self.MORNING[0] <= hm < self.MORNING[1] or self.AFTERNOON[0] <= hm < self.AFTERNOON[1]
 
+    def is_auction(self) -> bool:
+        """是否处于集合竞价时段（开盘 09:15–09:25 或收盘 14:57–15:00）。"""
+        if self.is_weekend():
+            return False
+        hm = self._hm()
+        return (self.AUCTION_OPEN[0] <= hm < self.AUCTION_OPEN[1]
+                or self.AUCTION_CLOSE[0] <= hm < self.AUCTION_CLOSE[1])
+
+    def auction_cancelable(self) -> bool:
+        """开盘竞价期间是否还能撤单（09:20 之后不能撤；收盘竞价不可撤单）。"""
+        hm = self._hm()
+        if self.AUCTION_CLOSE[0] <= hm < self.AUCTION_CLOSE[1]:
+            return False
+        return self.AUCTION_OPEN[0] <= hm < self.AUCTION_OPEN_FREEZE
+
+    def can_submit(self) -> bool:
+        """能否报单 = 连续竞价 或 集合竞价（集合竞价只暂存、09:25/15:00 撮合）。"""
+        return self.is_trading_time() or self.is_auction()
+
     def session(self) -> str:
-        """当前盘段：pre / am / noon / pm / post。"""
+        """当前盘段：pre / auction_am / am / noon / pm / auction_pm / post。"""
         if self.is_weekend():
             return "post"
         hm = self._hm()
-        if hm < 9 * 60 + 15:
+        if hm < self.AUCTION_OPEN[0]:
             return "pre"
+        if hm < self.AUCTION_OPEN[1]:
+            return "auction_am"
         if hm < self.MORNING[1]:
             return "am"
         if hm < self.AFTERNOON[0]:
             return "noon"
-        if hm < self.AFTERNOON[1]:
+        if hm < self.AUCTION_CLOSE[0]:
             return "pm"
+        if hm < self.AUCTION_CLOSE[1]:
+            return "auction_pm"
         return "post"

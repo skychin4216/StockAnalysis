@@ -1,0 +1,125 @@
+{
+  "note": "Wave买卖闭环:卖价>买价即成功(卖后继续涨也算); 用户点名票",
+  "stocks": [
+    {
+      "name": "兖矿能源",
+      "strict": {
+        "name": "兖矿能源",
+        "n": 67,
+        "win_rate": 46.3,
+        "avg_pnl": -0.25,
+        "median_pnl": -0.89,
+        "avg_days": 4.3,
+        "small_win": 4.5
+      },
+      "loose": {
+        "name": "兖矿能源",
+        "n": 66,
+        "win_rate": 47.0,
+        "avg_pnl": 0.07,
+        "median_pnl": -0.88,
+        "avg_days": 4.9,
+        "small_win": 4.5
+      },
+      "fixed3": {
+        "name": "兖矿能源",
+        "n": 69,
+        "win_rate": 49.3,
+        "avg_pnl": 1.51,
+        "median_pnl": -0.37,
+        "avg_days": 2.8,
+        "small_win": 2.9
+      }
+    },
+    {
+      "name": "晋控煤业",
+      "strict": {
+        "name": "晋控煤业",
+        "n": 106,
+        "win_rate": 62.3,
+        "avg_pnl": 1.15,
+        "median_pnl": 1.52,
+        "avg_days": 4.2,
+        "small_win": 8.5
+      },
+      "loose": {
+        "name": "晋控煤业",
+        "n": 105,
+        "win_rate": 62.9,
+        "avg_pnl": 1.73,
+        "median_pnl": 1.52,
+        "avg_days": 4.6,
+        "small_win": 9.5
+      },
+      "fixed3": {
+        "name": "晋控煤业",
+        "n": 107,
+        "win_rate": 64.5,
+        "avg_pnl": 2.21,
+        "median_pnl": 2.45,
+        "avg_days": 2.9,
+        "small_win": 5.6
+      }
+    },
+    {
+      "name": "陕西煤业",
+      "strict": {
+        "name": "陕西煤业",
+        "n": 38,
+        "win_rate": 52.6,
+        "avg_pnl": -0.55,
+        "median_pnl": 0.67,
+        "avg_days": 4.1,
+        "small_win": 5.3
+      },
+      "loose": {
+        "name": "陕西煤业",
+        "n": 39,
+        "win_rate": 59.0,
+        "avg_pnl": 0.94,
+        "median_pnl": 1.13,
+        "avg_days": 4.6,
+        "small_win": 7.7
+      },
+      "fixed3": {
+        "name": "陕西煤业",
+        "n": 40,
+        "win_rate": 57.5,
+        "avg_pnl": 1.32,
+        "median_pnl": 2.38,
+        "avg_days": 2.8,
+        "small_win": 5.0
+      }
+    },
+    {
+      "name": "格力电器",
+      "strict": {
+        "name": "格力电器",
+        "n": 31,
+        "win_rate": 67.7,
+        "avg_pnl": 2.05,
+        "median_pnl": 1.96,
+        "avg_days": 3.7,
+        "small_win": 3.2
+      },
+      "loose": {
+        "name": "格力电器",
+        "n": 31,
+        "win_rate": 67.7,
+        "avg_pnl": 2.32,
+        "median_pnl": 1.96,
+        "avg_days": 4.0,
+        "small_win": 3.2
+      },
+      "fixed3": {
+        "name": "格力电器",
+        "n": 31,
+        "win_rate": 71.0,
+        "avg_pnl": 2.59,
+        "median_pnl": 1.96,
+        "avg_days": 2.9,
+        "small_win": 6.5
+      }
+    }
+  ]
+}

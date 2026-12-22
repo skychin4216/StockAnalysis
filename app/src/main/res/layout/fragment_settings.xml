@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/white">
@@ -98,239 +99,112 @@
             android:background="@android:color/darker_gray"
             android:layout_marginBottom="16dp" />
 
-        <TextView
+        <!-- 2026-10-29 用户口径：原来的独立灰底标题条已删除，标题并入下方卡片首行，
+             与「推送渠道 / 自动执行」同一张卡片，不再两层框套框。 -->
+
+        <!-- 全局模式/模块级/周期级路线选择已移除：统一 AGENT 框架（2026-10-25） -->
+
+        <!-- 做T 微信通知 & 自动执行（可折叠，用框框装起来） -->
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Agent Framework"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_marginBottom="16dp"
+            app:cardElevation="2dp"
+            app:cardCornerRadius="10dp"
+            app:contentPadding="10dp"
+            app:strokeColor="#E0E0E0"
+            app:strokeWidth="1dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="全局模式"
-            android:textSize="13sp"
-            android:textColor="@android:color/darker_gray"
-            android:layout_marginBottom="4dp" />
-
-        <RadioGroup
-            android:id="@+id/rgGlobalMode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="12dp">
-
-            <RadioButton
-                android:id="@+id/rbOldSystem"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Legacy"
-                android:textSize="12sp" />
-
-            <RadioButton
-                android:id="@+id/rbNewAgent"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Agent"
-                android:textSize="12sp" />
-
-            <RadioButton
-                android:id="@+id/rbPerModule"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Hybrid"
-                android:textSize="12sp" />
-        </RadioGroup>
-
-        <TextView
-            android:id="@+id/tvModuleConfigTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="模块级别配置"
-            android:textSize="13sp"
-            android:textColor="@android:color/darker_gray"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swStockPicking"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="选股模块（AI Pipeline）"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swStockAnalysis"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="分析模块（单股深度分析）"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swTradeExecution"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="交易模块（买卖执行）"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swChat"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="对话模块（AI 聊天）"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swNewsMonitor"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="新闻监控模块"
-            android:textSize="14sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swRiskManagement"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:text="风控模块"
-            android:textSize="14sp"
-            android:layout_marginBottom="16dp" />
-
-        <!-- 週期級別路線（Phase 10） -->
-        <TextView
-            android:id="@+id/tvPeriodRouteTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="週期級別路線（策略執行）"
-            android:textSize="13sp"
-            android:textColor="@android:color/darker_gray"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swRouteUltraShort"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:text="超短線 → Agent(QUICK)"
-            android:textSize="13sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swRouteShort"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:text="短線 → Agent(QUICK)"
-            android:textSize="13sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swRouteMid"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:text="中線 → Agent(PIPELINE)"
-            android:textSize="13sp"
-            android:layout_marginBottom="4dp" />
-
-        <Switch
-            android:id="@+id/swRouteLong"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:text="長線 → Agent(V2)"
-            android:textSize="13sp"
-            android:layout_marginBottom="24dp" />
-
-        <!-- 做T 微信通知 & 自动执行（可折叠） -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@android:color/darker_gray"
-            android:layout_marginBottom="16dp" />
-
-        <TextView
-            android:id="@+id/tvWechatSectionHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="▶ 做T 微信通知 &amp; 自动执行"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:padding="8dp"
-            android:background="#F5F5F5"
-            android:layout_marginBottom="4dp" />
-
-        <LinearLayout
-            android:id="@+id/layoutWechatContent"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="做T信号出现时推送微信，置信度超阈值可自动执行买卖"
-                android:textSize="12sp"
-                android:textColor="@android:color/darker_gray"
-                android:layout_marginBottom="12dp" />
+                android:orientation="vertical">
 
-            <Switch
-                android:id="@+id/swWechatEnabled"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="ServerChan 微信通知"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
+                <!-- 2026-10-29：标题即卡片首行，点标题展开/收起（不再加 ▶/▼ 三角） -->
+                <TextView
+                    android:id="@+id/tvWechatSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="微信通知和自动执行"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="6dp" />
 
-            <EditText
-                android:id="@+id/etServerChanKey"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:hint="ServerChan SendKey（https://sct.ftqq.com 获取）"
-                android:textSize="12sp"
-                android:inputType="text"
-                android:padding="8dp"
-                android:layout_marginBottom="8dp" />
+                <LinearLayout
+                    android:id="@+id/layoutWechatContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingTop="4dp">
 
-            <Switch
-                android:id="@+id/swPushPlusEnabled"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="PushPlus 微信通知"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
+                    <!-- 2026-10-29 用户口径：「📨 推送渠道」子标题+说明已删，控件直接并入本卡片 -->
+                    <Switch
+                        android:id="@+id/swWechatEnabled"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:text="ServerChan 微信通知"
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp" />
 
-            <EditText
-                android:id="@+id/etPushPlusToken"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:hint="PushPlus Token（https://www.pushplus.plus 获取）"
-                android:textSize="12sp"
-                android:inputType="text"
-                android:padding="8dp"
-                android:layout_marginBottom="8dp" />
+                    <EditText
+                        android:id="@+id/etServerChanKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:hint="ServerChan SendKey（https://sct.ftqq.com 获取）"
+                        android:textSize="12sp"
+                        android:inputType="text"
+                        android:padding="8dp"
+                        android:layout_marginBottom="8dp" />
 
-            <Switch
-                android:id="@+id/swAutoExecute"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="自动执行（置信度超阈值自动买卖）"
-                android:textSize="14sp"
-                android:layout_marginBottom="4dp" />
+                    <Switch
+                        android:id="@+id/swPushPlusEnabled"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:text="PushPlus 微信通知"
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp" />
 
-            <EditText
-                android:id="@+id/etAutoExecThreshold"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:hint="自动执行置信度阈值（默认 0.7，范围 0~1）"
-                android:textSize="12sp"
-                android:inputType="numberDecimal"
-                android:padding="8dp"
-                android:layout_marginBottom="24dp" />
-        </LinearLayout>
+                    <EditText
+                        android:id="@+id/etPushPlusToken"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:hint="PushPlus Token（https://www.pushplus.plus 获取）"
+                        android:textSize="12sp"
+                        android:inputType="text"
+                        android:padding="8dp"
+                        android:layout_marginBottom="12dp" />
+
+                    <!-- 2026-10-29 用户口径：「⚙️ 自动交易」子标题+说明已删，用一条细线分隔即可 -->
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="#EEEEEE"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginBottom="6dp" />
+
+                    <Switch
+                        android:id="@+id/swAutoExecute"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:text="自动执行"
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <EditText
+                        android:id="@+id/etAutoExecThreshold"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:hint="自动执行置信度阈值（0~1，默认 0.7）"
+                        android:textSize="12sp"
+                        android:inputType="numberDecimal"
+                        android:padding="8dp"
+                        android:layout_marginBottom="8dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- 语言设置 -->
         <View
@@ -462,7 +336,9 @@
             android:textSize="14sp"
             android:layout_marginBottom="24dp" />
 
-        <!-- 云端数据同步（腾讯云 COS，可折叠） -->
+        <!-- 2026-10-28：云端数据同步分区已整体迁到「远程 → 📥 上传 / 📥 下载」两页 -->
+
+        <!-- 产业链打分标注（Agent 2 卖水人，可折叠） -->
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
@@ -471,10 +347,10 @@
             android:layout_marginTop="16dp" />
 
         <TextView
-            android:id="@+id/tvCloudSectionHeader"
+            android:id="@+id/tvAgent2SectionHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="▶ 云端数据同步（腾讯云 COS）"
+            android:text="Agent2ScoreBridge（产业链卖水人打分）"
             android:textSize="16sp"
             android:textStyle="bold"
             android:padding="8dp"
@@ -482,7 +358,7 @@
             android:layout_marginBottom="4dp" />
 
         <LinearLayout
-            android:id="@+id/layoutCloudContent"
+            android:id="@+id/layoutAgent2Content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
@@ -490,43 +366,18 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="将每日策略结果打包上传 COS，供 PC 回溯拟合；也可下载 PC 拟合好的最新参数并立即生效。"
+                android:text="开启后，DAG 生成订单前调用 Agent2ScoreBridge 给候选票打「产业链卖水人」分（0-100），归一化后按 0.25 权重并入 compositeScore 重排。校准显示该分 20 日维度为负 alpha，故默认关；开启需自担排序影响并配合回测验证，且会消耗 LLM 配额。"
                 android:textSize="12sp"
                 android:textColor="@android:color/darker_gray"
                 android:layout_marginBottom="12dp" />
 
-            <TextView
-                android:id="@+id/tvCloudStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="云端同步未配置"
-                android:textSize="13sp"
-                android:textColor="@android:color/darker_gray"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnCloudUpload"
+            <Switch
+                android:id="@+id/swAgent2Explain"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:text="上传今日数据到 COS"
+                android:text="启用 Agent2ScoreBridge（产业链分 0.25 重排）"
                 android:textSize="14sp"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnCloudDownloadParams"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="下载最新拟合参数"
-                android:textSize="14sp"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnCloudDownloadDb"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="下载云端行情库（PC 市场库）"
-                android:textSize="14sp"
-                android:layout_marginBottom="24dp" />
+                android:layout_marginBottom="4dp" />
         </LinearLayout>
 
         <!-- About -->

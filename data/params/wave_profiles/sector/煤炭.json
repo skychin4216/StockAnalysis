@@ -1,0 +1,21 @@
+{
+  "name": "板块-ATR-煤炭",
+  "sector": "煤炭",
+  "n": 4,
+  "win": 70.0,
+  "pl": 1.45,
+  "avg": 14.63,
+  "avg_win": 29.68,
+  "avg_loss": 20.48,
+  "signals": 60,
+  "days": 22.1,
+  "params": {
+    "wave_disc_pct": 5.0,
+    "wave_first_atr": 4,
+    "wave_trail_atr": 2,
+    "wave_stop_atr": 2,
+    "wave_hold_max": 25,
+    "wave_res_min": 2
+  },
+  "updated": "2026-11-22"
+}
