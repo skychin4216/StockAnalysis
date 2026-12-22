@@ -106,6 +106,19 @@ def _pin_repo_root():
         return ''
     if os.environ.get('STOCKANALYSIS_ROOT'):
         return os.environ['STOCKANALYSIS_ROOT']
+    # 2026-12-22：换电脑时用户在 exe「我的→设置」保存的仓库根（%APPDATA%/AutoQuant/paths.json）最优先
+    try:
+        import json as _json
+        _cfg = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'),
+                            'AutoQuant', 'paths.json')
+        if os.path.isfile(_cfg):
+            _r = str((_json.load(open(_cfg, encoding='utf-8')) or {}).get('repo_root') or '').strip()
+            if _r and os.path.isfile(os.path.join(_r, 'core', 'qmt', 'WBO.py')) \
+                    and os.path.isdir(os.path.join(_r, 'data')):
+                os.environ['STOCKANALYSIS_ROOT'] = os.path.normpath(_r)
+                return os.environ['STOCKANALYSIS_ROOT']
+    except Exception:  # noqa: BLE001
+        pass
     exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     cands = [exe_dir]
     for up in (2, 3, 4, 5):

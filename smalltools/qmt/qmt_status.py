@@ -49,7 +49,12 @@ if not getattr(sys, 'frozen', False):
             sys.path.insert(0, _p)
 HERE = _TOOLS
 BR = os.path.join(ROOT, 'data', 'qmt_bridge')
-QMT_LOG_GLOB = r'D:\QMT\userdata\log\XtClient_FormulaOutput_*.log'
+try:
+    from util import bootstrap as _bsq
+    _QMT_LOG_DIR = os.path.join(_bsq.qmt_root(), 'userdata', 'log')
+except Exception:  # noqa: BLE001
+    _QMT_LOG_DIR = r'D:\QMT\userdata\log'
+QMT_LOG_GLOB = os.path.join(_QMT_LOG_DIR, 'XtClient_FormulaOutput_*.log')
 
 KEYWORDS = ('QMT_HIST', 'KLINE_EXPORT', 'MINUTE_EXPORT', 'POSITIONS_EXPORT',
             'HISTORY_EXPORT', 'WBO_BUILD', 'SUBMIT', 'SUBMIT_RESULT',

@@ -32,23 +32,63 @@ _REPO_MARKERS = (
 )
 
 
+def user_config_path():
+    """用户级路径配置（与 ui/paths.py 同一份 %APPDATA%/AutoQuant/paths.json）。"""
+    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "AutoQuant", "paths.json")
+
+
+def user_paths():
+    import json
+    try:
+        with open(user_config_path(), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def configured_repo_root():
+    r = str(user_paths().get("repo_root") or "").strip()
+    if r and os.path.isfile(os.path.join(r, "core", "qmt", "WBO.py")) \
+            and os.path.isdir(os.path.join(r, "data")):
+        return os.path.normpath(r)
+    return ""
+
+
+def qmt_root():
+    """QMT 安装目录：env QMT_HOME/QMT_ROOT > paths.json qmt_dir > D:\\QMT。"""
+    for k in ("QMT_HOME", "QMT_ROOT"):
+        v = str(os.environ.get(k) or "").strip()
+        if v and os.path.isdir(v):
+            return os.path.normpath(v)
+    v = str(user_paths().get("qmt_dir") or "").strip()
+    if v and os.path.isdir(v):
+        return os.path.normpath(v)
+    return r"D:\QMT"
+
+
 def repo_root():
     """返回仓库根绝对路径（与本文件目录深度无关）。
 
-    优先级：环境变量 STOCKANALYSIS_ROOT → frozen exe 目录 → 向上探测标记文件 →
-    回退 smalltools 上一级。
+    优先级：环境变量 STOCKANALYSIS_ROOT → 用户配置 paths.json 的 repo_root（仅 frozen）→
+    frozen exe 向上探测 → 向上探测标记文件 → 回退 smalltools 上一级。
     """
     env = os.environ.get("STOCKANALYSIS_ROOT")
     if env and os.path.isdir(env):
         return os.path.normpath(env)
     if getattr(sys, "frozen", False):
+        # 2026-12-22：换电脑时用户在 exe「我的→设置」选的仓库根（paths.json）
+        cfg = configured_repo_root()
+        if cfg:
+            return cfg
         # 2026-12-12：exe 在 AutoQuant/dist/AutoQuant-GUI，dirname(exe) 不是仓库根；
         # 先向上找真实仓库（core/qmt/WBO.py + data/kline_store.json），否则才回落 exe 目录。
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
-        cands = [exe_dir,
-                 os.path.abspath(os.path.join(exe_dir, "..", "..", "..")),
-                 os.path.abspath(os.path.join(exe_dir, "..", "..", "..", "..")),
-                 r"E://Android//StockAnalysis", r"D://StockAnalysis"]
+        cands = [exe_dir]
+        for up in (2, 3, 4, 5):
+            cands.append(os.path.abspath(os.path.join(exe_dir, *([".."] * up))))
+        cands += [r"E://Android//StockAnalysis", r"D://StockAnalysis"]
         for c in cands:
             if c and os.path.isdir(os.path.join(c, "data")) \
                     and os.path.isfile(os.path.join(c, "core", "qmt", "WBO.py")):

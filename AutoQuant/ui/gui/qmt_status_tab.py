@@ -38,7 +38,11 @@ SKIP_SUBSTR = ("kline", "minute", "auction_snapshot", "probe_archive",
                "simtest", "strategy_selftest")
 MAX_BYTES = 900 * 1024
 MAX_CHARS = 9000
-_LOG_DIR = "D:/QMT/userdata/log"
+try:
+    from ui.paths import qmt_root as _qmt_root
+    _LOG_DIR = os.path.join(_qmt_root(), "userdata", "log")
+except Exception:  # noqa: BLE001
+    _LOG_DIR = "D:/QMT/userdata/log"
 
 
 def _find_repo():

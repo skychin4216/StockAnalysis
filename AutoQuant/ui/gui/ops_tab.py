@@ -794,7 +794,11 @@ class QmtPanel(_DropdownPanel):
         day = datetime.datetime.now().strftime("%Y%m%d")
         stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         root = py_runner.repo_root() or os.getcwd()
-        logdir = r"D:\QMT\userdata\log"
+        try:
+            from ui.paths import qmt_root as _qmt_root
+            logdir = os.path.join(_qmt_root(), "userdata", "log")
+        except Exception:  # noqa: BLE001
+            logdir = r"D:\QMT\userdata\log"
         zip_path = os.path.join(root, "output", "qmt_export_%s.zip" % stamp)
         TAIL = 8000
         items = []

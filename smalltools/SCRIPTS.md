@@ -2261,3 +2261,9 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 
 ## exe 冻结版读写路径统一仓库 data/（2026-12-22）
 `ui/paths.py`（`_find_repo_root` 上溯 7 层 + `app_path` frozen 优先 `repo/AutoQuant`）、`ui/data.py`、`ui/board_search.py`、`ui/memory_body.py`、`cloudsync/cos_utils.py`、`gui/{auto_trade,qmt_monitor,qmt_status}_tab.py`，以及 smalltools 进程内模块（`live_trade_switch/auto_orders/trade_gateway/trade_guard/dividend_watch/dividend_hold/watchlist/nl_t_plan/ambush_rank/market_support/market_db/rt_quote/qmt_live/qmt_snapshot/qmt_inner_config/qmt_sim_to_view/kline_store/virtual_trading/vnpy_broker/data_root/prod_paths/code_name/push_bundle/review_tools/dip_scan/t_position`）统一在 frozen 时走 `bootstrap.repo_root()/data`，找不到仓库才回退 exe 同级 data。修「任务管理实盘闸门/自动单参数重开丢设置、exe 读旧静态 data」。手册 §30。
+
+## market/volume_timing_stats.py（2026-12-22 新增，成交量×时段统计）
+新浪 30m K（约128交易日）统计 4 大指数+588170：开盘30m量能×方向→当日收阳/10点后收益/正T反T环境；各时段放量→下一时段/至收盘收益；上午累计量能→午后强弱；日高/日低时段分布。产物 `data/stats/volume_timing_stats_latest.json` + `data/stats_archive/volume_timing_stats.json`；手册 §31。被 `signals/volume_market_signal.py` 消费（并新增冰点/沸点 breadth 与重写 10点量=上证30m首根/前20日均量）。
+
+## exe 路径设置 + QMT 目录可配（2026-12-22）
+`ui/paths.py`（`paths.json` 于 `%APPDATA%\AutoQuant`、`qmt_root()`）、`run_gui._pin_repo_root`、`smalltools/util/bootstrap.py`（`qmt_root/configured_repo_root`）、`py_runner`；`我的→设置` 新增仓库根目录/QMT 安装目录选择框；`qmt_dat_import/qmt_force_select/qmt_order_watch/qmt_order_keepalive/qmt_sim_audit/qmt_status/qmt_instance_ctl/qmt_wbo_version/qmt_status_tab/ops_tab` 改走 `qmt_root()`；`review_tab.show_volume_signal` 增宽度/时段环境行。手册 §31。

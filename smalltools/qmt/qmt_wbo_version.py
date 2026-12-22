@@ -32,9 +32,17 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ENC_DIR = r"D:\QMT\python"
+_TOOLS_Q = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _TOOLS_Q not in sys.path:
+    sys.path.insert(0, _TOOLS_Q)
+try:
+    from util import bootstrap as _bsq
+    ENC_DIR = os.path.join(_bsq.qmt_root(), 'python')
+except Exception:  # noqa: BLE001
+    ENC_DIR = r'D:\QMT\python'
 BACKUP_DIR = os.path.join(ENC_DIR, "WBO_versions")
 
 TARGETS = [

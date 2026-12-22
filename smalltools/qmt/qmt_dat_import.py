@@ -40,7 +40,12 @@ import time
 
 ROOT = _ROOT
 STORE = os.path.join(ROOT, "data", "kline_store.json")
-DAT_ROOT = r"D:\QMT\datadir"
+try:
+    from util import bootstrap as _bsq
+    _QMT_HOME = _bsq.qmt_root()
+except Exception:  # noqa: BLE001
+    _QMT_HOME = r"D:\QMT"
+DAT_ROOT = os.path.join(_QMT_HOME, "datadir")
 EPOCH = datetime.date(1970, 1, 2)
 
 

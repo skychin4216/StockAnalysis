@@ -64,7 +64,11 @@ from qmt_force_select import qmt_log_diag  # noqa: E402  实例判定复用单�
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
     if os.name == "nt" else 0
 
-QMT_ROOT = r'D:\QMT'
+try:
+    from util import bootstrap as _bsq
+    QMT_ROOT = _bsq.qmt_root()
+except Exception:  # noqa: BLE001
+    QMT_ROOT = r'D:\QMT'
 CLIENT_EXE = os.path.join(QMT_ROOT, 'bin.x64', 'XtItClient.exe')
 LOG_DIR = os.path.join(QMT_ROOT, 'userdata', 'log')
 CONFIG = os.path.join(QMT_ROOT, 'config', 'indexUserConfig.xml')
