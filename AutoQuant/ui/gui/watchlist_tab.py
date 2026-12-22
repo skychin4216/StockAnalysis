@@ -12,12 +12,14 @@ import sys
 import json
 
 from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QColor
 from ui.gui import py_runner
 from util.code_name import resolve_name
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTableWidget,
-    QTableWidgetItem, QLabel, QHeaderView,
+    QTableWidgetItem, QLabel, QHeaderView, QLineEdit, QCheckBox,
 )
+from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "smalltools")),
@@ -85,6 +87,75 @@ def _full_code(code):
     return c
 
 
+def _tech_score(snaps):
+    """本地日K 技术评分（0~100，缺数据返回 None）：趋势/位置/振幅/动量综合，仅供备选池展示排序。"""
+    try:
+        cl = [float(x.get("close") or 0) for x in snaps if float(x.get("close") or 0) > 0]
+        if len(cl) < 22:
+            return None
+        px = cl[-1]
+        ma20 = sum(cl[-20:]) / 20.0
+        ma20p = sum(cl[-25:-5]) / 20.0 if len(cl) >= 25 else ma20
+        ma60 = sum(cl[-60:]) / 60.0 if len(cl) >= 60 else sum(cl) / len(cl)
+        hi = max(cl[-60:]); lo = min(cl[-60:])
+        pos = ((px - lo) / (hi - lo)) if hi > lo else 0.5
+        amps = []
+        for i in range(max(1, len(snaps) - 14), len(snaps)):
+            try:
+                h, l, pc = float(snaps[i].get("high") or 0), float(snaps[i].get("low") or 0), float(snaps[i - 1].get("close") or 0)
+                if h > 0 and l > 0 and pc > 0:
+                    amps.append((h - l) / pc * 100.0)
+            except Exception:  # noqa: BLE001
+                pass
+        atr = sum(amps) / len(amps) if amps else 0.0
+        sc = 50.0
+        if px > ma20:
+            sc += 8
+        if ma20 > ma60:
+            sc += 8
+        if ma20 > ma20p * 1.005:
+            sc += 6
+        if 2.0 <= atr <= 7.0:
+            sc += 8
+        elif atr > 0:
+            sc += 2
+        if 0.15 <= pos <= 0.70:
+            sc += 8
+        chg20 = (px / cl[-21] - 1) * 100 if len(cl) > 21 and cl[-21] > 0 else 0.0
+        sc += max(-12.0, min(12.0, chg20 * 0.6))
+        return int(max(0, min(100, round(sc))))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _snap_stats(snaps):
+    """(现价, 涨幅%, ATR%, pos60) — 本地日K 末根；缺失返回 None 项。"""
+    try:
+        if not snaps:
+            return None, None, None, None
+        px = float(snaps[-1].get("close") or 0) or None
+        pc = float(snaps[-2].get("close") or 0) if len(snaps) >= 2 else 0
+        chg = ((px / pc - 1) * 100) if (px and pc) else None
+        amps = []
+        for i in range(max(1, len(snaps) - 14), len(snaps)):
+            try:
+                h, l, p0 = float(snaps[i].get("high") or 0), float(snaps[i].get("low") or 0), float(snaps[i - 1].get("close") or 0)
+                if h > 0 and l > 0 and p0 > 0:
+                    amps.append((h - l) / p0 * 100.0)
+            except Exception:  # noqa: BLE001
+                pass
+        atr = (sum(amps) / len(amps)) if amps else None
+        cl = [float(x.get("close") or 0) for x in snaps if float(x.get("close") or 0) > 0]
+        pos = None
+        if len(cl) >= 20:
+            hi = max(cl[-60:]) if len(cl) >= 60 else max(cl[-20:])
+            lo = min(cl[-60:]) if len(cl) >= 60 else min(cl[-20:])
+            pos = ((cl[-1] - lo) / (hi - lo)) if hi > lo else 0.5
+        return px, chg, atr, pos
+    except Exception:  # noqa: BLE001
+        return None, None, None, None
+
+
 class WatchlistTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -93,6 +164,7 @@ class WatchlistTab(QWidget):
         self.ai_data = []
         self.wl_data = []
         self._rows = []
+        self._counts = {}
         self._init_ui()
         # 纯本地 JSON 读取，无算法/无网络：进入页面立即显示（用户 2026-12-22 口径）。
         self.refresh()
@@ -112,30 +184,91 @@ class WatchlistTab(QWidget):
         self.status_lbl = QLabel("")
         self.status_lbl.setStyleSheet("color:#8A8F98; font-size:11px;")
         top.addWidget(self.status_lbl, 1)
+        self.search_edit = QLineEdit("")
+        self.search_edit.setPlaceholderText("代码/名称/板块/来源 搜索")
+        self.search_edit.setMinimumHeight(28)
+        self.search_edit.setMaximumWidth(240)
+        self.search_edit.textChanged.connect(lambda *_: self._render(self._rows, self._counts))
+        top.addWidget(self.search_edit)
+        self.chk_main = QCheckBox("仅主板")
+        self.chk_main.setToolTip("只显示主板（60/00）；关=含创业板/科创板")
+        self.chk_main.stateChanged.connect(lambda *_: self._render(self._rows, self._counts))
+        top.addWidget(self.chk_main)
         self.btn_refresh = QPushButton("🔄 刷新")
         self.btn_refresh.setToolTip("重读备选池（PC 统一池 + 手机云同步镜像）")
         self.btn_refresh.clicked.connect(self.refresh)
         top.addWidget(self.btn_refresh)
         root.addLayout(top)
 
-        self.table = QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["代码", "名称", "来源", "日期", "评分", "备注"])
+        self.HEAD = ["代码", "名称", "板块", "现价", "涨幅%", "ATR%", "评分", "来源", "日期", "备注"]
+        self.W = (78, 96, 84, 68, 66, 60, 52, 120, 86)
+        self.table = QTableWidget(0, len(self.HEAD))
+        self.table.setHorizontalHeaderLabels(self.HEAD)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setStyleSheet(
+            "QTableWidget{background:#0F141B;color:#E6EDF3;gridline-color:#232B36;}"
+            "QTableWidget::item:selected{background:#1E3A5F;color:#FFFFFF;}"
+            "QHeaderView::section{background:#141A24;color:#CFE3F2;border:1px solid #232B36;}"
+            "QHeaderView::section:hover{background:#1B2733;}")
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.Interactive)
         hh.setStretchLastSection(True)
-        for i, w in enumerate((80, 100, 130, 92, 62)):
+        for i, w in enumerate(self.W):
             self.table.setColumnWidth(i, w)
+        enable_sort(self.table, 6, True)
         root.addWidget(self.table, 1)
+        self._rows = []
+        self._counts = {}
 
     # ── 数据加载 ──
     def refresh(self):
         self.ai_data, self.wl_data = self._load_cloud_data()
         rows, counts = self._build_pool_rows()
+        rows = self._enrich_rows(rows)
         self._rows = rows
+        self._counts = counts
         self._render(rows, counts)
+
+    def _enrich_rows(self, rows):
+        """补现价/涨幅/ATR%/技术评分/板块/更完整备注（本地 kline 分片，不联网）。"""
+        codes = [r["code"] for r in rows]
+        store = {}
+        try:
+            from kline.kline_store import load_store_for
+            store = load_store_for(codes, bars=65) or {}
+        except Exception:  # noqa: BLE001
+            store = {}
+        by6 = {str(k)[-6:]: v for k, v in (store or {}).items()}
+        for r in rows:
+            it0 = by6.get(str(r["code"])[-6:]) or {}
+            if not r.get("sector"):
+                r["sector"] = str(it0.get("industry") or "")
+            snaps = it0.get("snaps") or []
+            px, chg, atr, pos = _snap_stats(snaps)
+            r["px"] = px; r["chg"] = chg; r["atr"] = atr; r["pos"] = pos
+            if not str(r.get("score") or "").strip():
+                sc = _tech_score(snaps)
+                r["score"] = str(sc) if sc is not None else "—"
+            try:
+                if float(r.get("score")) > 100:
+                    r["score"] = "100"
+            except (TypeError, ValueError):
+                pass
+            # 备注合并：原备注 + 板块/来源补充（内容不再是空或只一项）
+            parts = []
+            if r.get("note"):
+                parts.append(str(r["note"]))
+            if r.get("sector") and r["sector"] not in parts:
+                parts.append(str(r["sector"]))
+            if pos is not None:
+                parts.append("60日位置%.0f%%" % (pos * 100))
+            for sname in (r.get("sources") or []):
+                if sname in ("中盘", "强势股", "ETF", "热门股", "ETF热门", "涨停回调", "核心龙头", "关注", "实仓", "自选"):
+                    continue
+            r["note2"] = " · ".join(dict.fromkeys([x for x in parts if x])) or "—"
+        return rows
 
     def _load_cloud_data(self):
         # 2026-12-18 冻结包路径修复：__file__ 在 _MEI 里不能用，统一走 py_runner.repo_root()
@@ -174,7 +307,7 @@ class WatchlistTab(QWidget):
             r = rows.get(bare)
             if r is None:
                 r = {"code": full, "name": "", "sources": [], "date": "",
-                     "score": "", "note": "", "prio": prio}
+                     "score": "", "note": "", "sector": "", "prio": prio}
                 rows[bare] = r
                 order.append(bare)
             if name and not r["name"]:
@@ -207,24 +340,28 @@ class WatchlistTab(QWidget):
                 if isinstance(v, dict) and str(v.get("trend") or "") == "down":
                     trend_down.add(str(k)[-6:])
 
-        def add_pool(code, source, note="", score="", prio=10, name=""):
+        def add_pool(code, source, note="", score="", prio=10, name="", sector=""):
             if str(code)[-6:] in trend_down:
                 return
             add(code, source, name=name or _name_of(code), date=updated,
                 score=score, note=note, prio=prio)
+            if sector:
+                rr = rows.get(str(code)[-6:])
+                if rr is not None and not rr.get("sector"):
+                    rr["sector"] = sector
 
         # 1) 核心龙头
         for x in (cand.get("leaders") or []):
             sec = x.get("sector") or ""
             for c in (x.get("codes") or []):
-                add_pool(c, "核心龙头", note=sec, prio=1)
+                add_pool(c, "核心龙头", note=sec, prio=1, sector=sec)
         # 2) 中盘
         for c in (cand.get("midcap") or []):
             add_pool(c, "中盘", prio=2)
         # 3) ETF 每板块 top10
         for sec, codes in (cand.get("etf_top10") or {}).items():
             for c in (codes or [])[:10]:
-                add_pool(c, "ETF", note=str(sec), prio=3)
+                add_pool(c, "ETF", note=str(sec), prio=3, sector=str(sec))
         # 4) 关注 / 实仓
         for c in (cand.get("watch") or []):
             add_pool(c, "关注", prio=4)
@@ -302,15 +439,59 @@ class WatchlistTab(QWidget):
 
     # ── 渲染 ──
     def _render(self, rows, counts):
+        q = (self.search_edit.text() if hasattr(self, "search_edit") else "").strip().lower()
+        only_main = bool(self.chk_main.isChecked()) if hasattr(self, "chk_main") else False
+        view = []
+        for r in rows or []:
+            code6 = str(r.get("code") or "")[-6:]
+            if only_main and not (code6.startswith("60") or code6.startswith("00")):
+                continue
+            if q:
+                hay = " ".join([str(r.get("code") or ""), resolve_name(r.get("code"), fallback=r.get("name")),
+                                str(r.get("sector") or ""), str(r.get("note") or ""),
+                                "·".join(r.get("sources") or [])]).lower()
+                if q not in hay:
+                    continue
+            view.append(r)
         self.status_lbl.setText(
-            "备选池 %d 只（统一池 %d + 云同步 AI精选 %d / 自选 %d，按代码去重）"
-            % (counts["total"], counts["pool"], counts["ai"], counts["wl"]))
-        self.table.setRowCount(len(rows))
-        for i, r in enumerate(rows):
-            vals = [r["code"], resolve_name(r["code"], fallback=r["name"]),
-                    "·".join(r["sources"]), r["date"], r["score"], r["note"]]
+            "备选池 %d 只（显示 %d ｜统一池 %d + 云同步 AI精选 %d / 自选 %d，按代码去重）"
+            % (counts.get("total", len(rows or [])), len(view), counts.get("pool", 0),
+               counts.get("ai", 0), counts.get("wl", 0)))
+        _done = begin_fill(self.table)
+        self.table.setRowCount(len(view))
+        for i, r in enumerate(view):
+            def _f(v, nd=2):
+                try:
+                    return ("%%.%df" % nd) % float(v) if v is not None else "—"
+                except (TypeError, ValueError):
+                    return "—"
+            try:
+                z = float(r.get("chg")) if r.get("chg") is not None else None
+            except (TypeError, ValueError):
+                z = None
+            vals = [str(r.get("code") or "")[-6:],
+                    resolve_name(r.get("code"), fallback=r.get("name")),
+                    r.get("sector") or "—",
+                    _f(r.get("px"), 2),
+                    ("%+.2f%%" % z) if z is not None else "—",
+                    ("%.1f" % r["atr"]) if r.get("atr") is not None else "—",
+                    str(r.get("score") or "—"),
+                    "·".join(r.get("sources") or []),
+                    r.get("date") or "",
+                    r.get("note2") or r.get("note") or "—"]
             for c, v in enumerate(vals):
-                it = QTableWidgetItem(str(v))
-                if c in (0, 3, 4):
+                it = NumItem(str(v))
+                if c in (0, 3, 4, 5, 6, 8):
                     it.setTextAlignment(Qt.AlignCenter)
+                if c == 4 and z is not None:
+                    it.setForeground(QColor("#FF6B6B" if z > 0 else ("#4CD97B" if z < 0 else "#E6EDF3")))
+                if c == 6 and str(v) not in ("—", ""):
+                    try:
+                        sv = float(v)
+                        it.setForeground(QColor("#FFD54F" if sv >= 65 else ("#B0BEC5" if sv < 50 else "#E6EDF3")))
+                    except ValueError:
+                        pass
+                if c == 10 and v:
+                    it.setToolTip(str(v))
                 self.table.setItem(i, c, it)
+        _done()

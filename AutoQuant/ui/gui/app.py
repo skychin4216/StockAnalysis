@@ -625,6 +625,32 @@ class HoldingWorker(QThread):
             end = pd.Timestamp.today().strftime('%Y-%m-%d')
             start = (pd.Timestamp.today() - pd.Timedelta(days=600)).strftime('%Y-%m-%d')
             prices = feed.get_prices([h.symbol for h in holdings], start, end)
+            # 2026-12-23：CSV 缓存只覆盖少数票 → 缺价用本地 kline 分片补（与持仓页同一数据源）
+            try:
+                miss = [h.symbol for h in holdings
+                        if (prices.get(h.symbol) is None or len(prices.get(h.symbol)) == 0)]
+                if miss:
+                    from kline.kline_store import load_store_for
+                    st = load_store_for(miss, bars=400)
+                    for sym in miss:
+                        it = st.get(sym)
+                        if not it:
+                            for k, v in (st or {}).items():
+                                if str(k)[-6:] == str(sym)[-6:]:
+                                    it = v
+                                    break
+                        snaps = (it or {}).get("snaps") or []
+                        if snaps:
+                            prices[sym] = pd.DataFrame([
+                                {"date": pd.to_datetime(x.get("date")),
+                                 "open": float(x.get("open") or x.get("close") or 0),
+                                 "high": float(x.get("high") or x.get("close") or 0),
+                                 "low": float(x.get("low") or x.get("close") or 0),
+                                 "close": float(x.get("close") or 0),
+                                 "volume": float(x.get("volume") or 0),
+                                 "symbol": sym} for x in snaps if x.get("close")])
+            except Exception:  # noqa: BLE001
+                pass
             evaluator = HoldingEvaluator(period=self.period)
             evaluations = evaluator.evaluate(holdings, prices)
             warnings = evaluator.portfolio_warnings(evaluations)
@@ -1943,7 +1969,10 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(widget)
 
         controls = QHBoxLayout()
-        self.holdings_file_edit = QLineEdit(app_path("holdings.csv"))
+        controls.addWidget(QLabel("持仓来源:"))
+        self.holdings_file_edit = QLineEdit("")
+        self.holdings_file_edit.setPlaceholderText("默认：当前持仓账户（data/holdings.json）；也可选择导出的 CSV 文件")
+        self.holdings_file_edit.setMinimumWidth(320)
         controls.addWidget(self.holdings_file_edit)
         self.holding_browse_btn = QPushButton("📂 选择文件")
         self.holding_browse_btn.clicked.connect(self.browse_holdings_file)
@@ -2044,16 +2073,41 @@ class MainWindow(QMainWindow):
             names = {}
         dlg = ManualHoldingsDialog(self, names=names)
         if dlg.exec_():
-            self.holdings_file_edit.setText(app_path("holdings.csv"))
+            self.holdings_file_edit.setText("")
             self.hold_status_label.setText("持仓已更新，点击「评估持仓」开始评估")
 
     def run_holding_eval(self):
-        """启动持仓评估。"""
+        """启动持仓评估：默认评估当前持仓账户（data/holdings.json），选了文件才用文件。"""
         holdings_file = self.holdings_file_edit.text().strip()
         period = self.hold_period_combo.currentText()
         data_dir = resource_path('data')
-        if not holdings_file or not os.path.exists(holdings_file):
-            self.hold_status_label.setText("持仓文件不存在，请先选择 holdings.csv")
+        if not holdings_file:
+            try:
+                import csv as _csv
+                import tempfile as _tf
+                from trade import trade_params as _tp
+                hs = _tp.load_holdings() or []
+                if not hs:
+                    self.hold_status_label.setText("当前没有持仓（data/holdings.json 为空）")
+                    return
+                holdings_file = os.path.join(_tf.gettempdir(), "aq_eval_holdings.csv")
+                with open(holdings_file, "w", encoding="utf-8-sig", newline="") as fh:
+                    w = _csv.writer(fh)
+                    w.writerow(["symbol", "name", "quantity", "avg_cost", "buy_date", "sector"])
+                    for h in hs:
+                        c = str(h.get("code") or "")
+                        if not c:
+                            continue
+                        if len(c) == 6 and c.isdigit():
+                            c = ("sh" if c[0] in "69" else "sz") + c
+                        w.writerow([c, h.get("name") or "", int(float(h.get("qty") or 0)),
+                                    float(h.get("avg") or 0), h.get("buy_date") or "",
+                                    h.get("sector") or ""])
+            except Exception as e:  # noqa: BLE001
+                self.hold_status_label.setText("读取当前持仓失败: %s" % e)
+                return
+        if not os.path.exists(holdings_file):
+            self.hold_status_label.setText("持仓文件不存在，请重新选择 CSV")
             return
         self.hold_run_btn.setEnabled(False)
         self.hold_status_label.setText("评估中…")

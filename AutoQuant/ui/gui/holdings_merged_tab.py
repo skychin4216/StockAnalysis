@@ -146,11 +146,10 @@ class PositionEditDialog(QDialog):
         code = self.ed_code.text().strip()
         if not code or self.ed_name.text().strip():
             return
+        # 2026-12-23：不再构造 review_tools._Bars()（会解析大库，GUI 线程卡死）→ 只查轻量名称表
         try:
-            from review import review_tools as RT 
-            bars = RT._Bars()
-            nm = bars.name(code) if hasattr(bars, "name") else ""
-            if nm:
+            nm = resolve_name(code, fallback="")
+            if nm and not str(nm).startswith(code):
                 self.ed_name.setText(str(nm))
         except Exception:  # noqa: BLE001
             pass
@@ -232,9 +231,9 @@ class AccountOverviewTab(QWidget):
         self.btn_edit.setToolTip("编辑选中持仓")
         self.btn_edit.clicked.connect(self._edit_selected)
         top.addWidget(self.btn_edit)
-        self.btn_manage = QPushButton("账户")
-        self.btn_manage.setToolTip("账户管理")
-        self.btn_manage.clicked.connect(self._goto_manage)
+        self.btn_manage = QPushButton("＋ 新增持仓")
+        self.btn_manage.setToolTip("新增一条持仓（写入 data/holdings.json；原「账户管理」CSV 文本框已废弃）")
+        self.btn_manage.clicked.connect(self._add_holding)
         top.addWidget(self.btn_manage)
         self.btn_eval = QPushButton("买卖评估")
         self.btn_eval.clicked.connect(self._open_eval)
@@ -247,8 +246,8 @@ class AccountOverviewTab(QWidget):
         self.btn_mode.setToolTip("设置选中持仓的操作方式：手动（不自动交易）/ 做T / 解套 / 波段")
         self.btn_mode.clicked.connect(self._set_mode)
         top.addWidget(self.btn_mode)
-        self.btn_live = QPushButton("逐票实盘")
-        self.btn_live.setToolTip("切换选中持仓的模拟/实盘（唯一逐票开关；写 holdings.json 的 live 字段，默认模拟）")
+        self.btn_live = QPushButton("切实盘")
+        self.btn_live.setToolTip("逐票实盘：把选中这只票的自动委托切到实盘（默认模拟）；再点一次切回模拟")
         self.btn_live.clicked.connect(self._toggle_live)
         top.addWidget(self.btn_live)
         self.btn_nl = QPushButton("自然语言")
@@ -277,6 +276,7 @@ class AccountOverviewTab(QWidget):
             self.table.setColumnWidth(i, w)
         self.table.itemDoubleClicked.connect(self._on_double)
         self.table.cellClicked.connect(self._on_click)
+        self.table.currentCellChanged.connect(lambda *_: self._update_toolbar_state())
         root.addWidget(self.table)
 
     # ── 数据 ────────────────────────────────────────────────────────
@@ -495,6 +495,7 @@ class AccountOverviewTab(QWidget):
             for r in g["rows"]:
                 self._fill_stock(i, gi, r)
                 i += 1
+        self._update_toolbar_state()
 
     def _fill_account(self, row, gi, g):
         rs = g["rows"]
@@ -558,15 +559,19 @@ class AccountOverviewTab(QWidget):
         _name_s = ("%s(%s)" % (name, code[-6:]) if name else "(%s)" % code[-6:])
         if _live:
             _name_s = "🔴" + _name_s
+        _amp_raw = str(r.get("amp") or "").strip()
+        _amp_s = ("%.1f" % amp) if amp > 0 else (_amp_raw if _amp_raw in ("无K线", "—") else "—")
+        _no_kline = (_amp_raw == "无K线")
         cells = [
             ("  " + _name_s),
-            str(r.get("action") or "—"),
+            str(r.get("action") or ("无K线数据（补日线后计算）" if _no_kline else "—")),
             "%d股" % int(self._f(r.get("qty"))),
-            "%s\n成本%.2f" % (("%.2f" % self._f(r.get("cur"))), self._f(r.get("cost"))),
-            "%+.2f%%" % self._f(r.get("pnl")),
-            ("%.1f" % amp) if amp > 0 else "—",
-            "锁定" if locked else ("可T" if amp >= 2.0 else "观望"),
-            str(r.get("params") or "—"),
+            "%s\n成本%.2f" % (("%.2f" % self._f(r.get("cur"))) if self._f(r.get("cur")) > 0 else "—",
+                             self._f(r.get("cost"))),
+            ("%+.2f%%" % self._f(r.get("pnl"))) if (self._f(r.get("cur")) > 0 and self._f(r.get("cost")) > 0) else "—",
+            "无K线" if _no_kline else _amp_s,
+            "锁定" if locked else ("无K线" if _no_kline else ("可T" if amp >= 2.0 else "观望")),
+            str(r.get("params") or ("无K线数据（QMT/本地未覆盖）" if _no_kline else "—")),
             ("锁定不动 · " + note) if locked else (note or "—"),
         ]
         for c, txt in enumerate(cells):
@@ -637,6 +642,40 @@ class AccountOverviewTab(QWidget):
         if "(" in txt and txt.endswith(")"):
             return txt[txt.rfind("(") + 1:-1]
         return None
+
+    def _update_toolbar_state(self):
+        """2026-12-23：选中票时锁定/实盘按钮文案随状态切换（已锁定→「解锁」，模拟→「切实盘」）。"""
+        code = self._selected_code()
+        locked = bool(code and code[-6:] in self._locked)
+        live = False
+        if code:
+            try:
+                for h in tp.load_holdings():
+                    if str(h.get("code") or "")[-6:] == code[-6:]:
+                        live = bool(h.get("live"))
+                        break
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            self.btn_lock.setText("解锁" if locked else "锁定")
+            self.btn_live.setText("切模拟" if live else "切实盘")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _add_holding(self):
+        """新增持仓（替代旧「账户管理」CSV 文本框；直接写 data/holdings.json）。"""
+        holdings = tp.load_holdings()
+        dlg = PositionEditDialog(self, item=None,
+                                 accounts=list({str(h.get("account") or "main")
+                                                for h in holdings}) + ["main"])
+        if dlg.exec_() != QDialog.Accepted:
+            return
+        v = dlg.value()
+        if not v["code"]:
+            QMessageBox.warning(self, "缺少代码", "请填写股票代码")
+            return
+        self._save_holding(v, old_code=None)
+        self.refresh()
 
     def _edit_selected(self):
         """编辑持仓：选中股票行直接改；未选中则按代码查找。"""
@@ -1014,37 +1053,14 @@ class HoldingsMergedTab(QTabWidget):
         # 2026-12-13 用户口径：APK 合并持仓只有 账户/做T/解套/通知（HoldingsMergedFragment
         # TITLES 四子页），没有「观察池」页 → PC 同步删除，保持两端一致。
 
-        # 账户管理（APK 已删除独立页 → 降级为「账户」工具条弹出的对话框）
-        self.manage = AccountManageTab()
-        self.overview._on_goto_manage = self._show_manage_dialog
+        # 2026-12-23：「账户」按钮改为「＋ 新增持仓」（直接写 holdings.json）；旧 CSV 账户管理弹窗废弃
         self.overview._on_open_eval = self._show_eval_dialog
 
-    def _show_manage_dialog(self):
-        try:
-            if self._manage_dlg is not None:
-                self._manage_dlg.raise_()
-                self._manage_dlg.show()
-                return
-            dlg = QDialog(self)
-            dlg.setWindowTitle("账户管理")
-            dlg.resize(620, 480)
-            lay = QVBoxLayout(dlg)
-            lay.setContentsMargins(6, 6, 6, 6)
-            if self.manage.parent() is not None:
-                self.manage.setParent(None)
-            lay.addWidget(self.manage)
-            self.manage._load()
-            dlg.finished.connect(lambda _r: setattr(self, "_manage_dlg", None))
-            self._manage_dlg = dlg
-            dlg.show()
-        except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "账户管理", str(e))
-
     def _show_eval_dialog(self):
+        """买卖评估：模态单实例（重复点击不会叠窗/卡死；评估默认当前持仓账户）。"""
         try:
             if self._eval_dlg is not None:
                 self._eval_dlg.raise_()
-                self._eval_dlg.show()
                 return
             if self._eval_widget is None:
                 if callable(self._eval_factory):
@@ -1054,14 +1070,17 @@ class HoldingsMergedTab(QTabWidget):
             dlg = QDialog(self)
             dlg.setWindowTitle("买卖评估")
             dlg.resize(980, 620)
+            dlg.setModal(True)
             lay = QVBoxLayout(dlg)
             lay.setContentsMargins(6, 6, 6, 6)
             if self._eval_widget.parent() is not None:
                 self._eval_widget.setParent(None)
             lay.addWidget(self._eval_widget)
-            dlg.finished.connect(lambda _r: setattr(self, "_eval_dlg", None))
             self._eval_dlg = dlg
-            dlg.show()
+            try:
+                dlg.exec_()
+            finally:
+                self._eval_dlg = None
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "买卖评估", str(e))
 

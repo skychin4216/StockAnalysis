@@ -150,6 +150,10 @@ class TPatrolTab(QWidget):
 
         split = QSplitter(Qt.Horizontal)
         self.summary = QTableWidget(0, 8)
+        self.summary.setStyleSheet(
+            "QTableWidget{background:#0F141B;color:#E6EDF3;gridline-color:#232B36;}"
+            "QTableWidget::item:selected{background:#1E3A5F;color:#FFFFFF;}"
+            "QHeaderView::section{background:#141A24;color:#CFE3F2;border:1px solid #232B36;}")
         self.summary.setHorizontalHeaderLabels(
             ["代码", "名称", "T信号", "已配对", "胜率%", "累计盈亏", "今日盈亏", "最近T时间"])
         self.summary.horizontalHeader().setSectionResizeMode(3, 1)
@@ -165,7 +169,12 @@ class TPatrolTab(QWidget):
         rv.addWidget(self.trend, 1)
         self.detail = QTableWidget(0, 7)
         self.detail.setHorizontalHeaderLabels(
-            ["时间", "方向", "价格", "数量", "配对价", "盈亏", "状态"])
+            ["时间", "方向", "价格", "数量", "目标价/配对价", "盈亏", "状态"])
+        self.detail.setStyleSheet(
+            "QTableWidget{background:#0F141B;color:#E6EDF3;gridline-color:#232B36;}"
+            "QTableWidget::item:selected{background:#1E3A5F;color:#FFFFFF;}"
+            "QHeaderView::section{background:#141A24;color:#CFE3F2;border:1px solid #232B36;}")
+
         self.detail.setEditTriggers(QTableWidget.NoEditTriggers)
         rv.addWidget(self.detail, 1)
         split.addWidget(right)
@@ -210,7 +219,7 @@ class TPatrolTab(QWidget):
                                                     "orders_history.jsonl"))]
         agg = {}
         today = time.strftime("%Y-%m-%d")
-        for r in signals + orders:
+        for r in signals:
             code = str(r.get("stock_code") or r.get("qmt_code") or r.get("code") or "")
             if not code:
                 continue
@@ -218,7 +227,39 @@ class TPatrolTab(QWidget):
                                       "signals": 0, "closed": 0, "win": 0, "profit": 0.0,
                                       "today": 0.0, "last": "", "records": []})
             d["signals"] += 1
-            d["last"] = max(d["last"], str(r.get("trade_date") or r.get("ts") or "")[:19])
+            _td = str(r.get("trade_date") or r.get("ts") or "")[:19]
+            d["last"] = max(d["last"], _td)
+            # 2026-12-23：信号也要进明细（原来只统计 t_trades，导致除万通发展外点开全是空）
+            d["records"].append({
+                "trade_date": _td,
+                "trade_type": str(r.get("signal_type") or r.get("trade_type") or "SIGNAL"),
+                "price": r.get("suggested_price") or r.get("price"),
+                "quantity": r.get("quantity"),
+                "paired_price": r.get("target_price"),
+                "profit": 0.0,
+                "status": str(r.get("status") or "SIGNAL"),
+                "_kind": "signal",
+            })
+        for r in orders:
+            code = str(r.get("stock_code") or r.get("qmt_code") or r.get("code") or "")
+            if not code:
+                continue
+            d = agg.setdefault(code, {"code": code, "name": r.get("stock_name") or r.get("name") or "",
+                                      "signals": 0, "closed": 0, "win": 0, "profit": 0.0,
+                                      "today": 0.0, "last": "", "records": []})
+            d["signals"] += 1
+            _td = str(r.get("trade_date") or r.get("ts") or "")[:19]
+            d["last"] = max(d["last"], _td)
+            d["records"].append({
+                "trade_date": _td,
+                "trade_type": str(r.get("side") or r.get("trade_type") or "ORDER").upper(),
+                "price": r.get("price"),
+                "quantity": r.get("qty") or r.get("quantity"),
+                "paired_price": "",
+                "profit": 0.0,
+                "status": ("ORDER:" + str(r.get("source") or r.get("reason") or ""))[:36],
+                "_kind": "order",
+            })
         for r in trades:
             code = str(r.get("stock_code") or "")
             if not code:
@@ -233,7 +274,9 @@ class TPatrolTab(QWidget):
             if str(r.get("trade_date") or "")[:10] == today:
                 d["today"] += pf
             d["last"] = max(d["last"], str(r.get("trade_date") or "")[:19])
-            d["records"].append(r)
+            rec = dict(r)
+            rec["_kind"] = "trade"
+            d["records"].append(rec)
         self.rows = sorted(agg.values(), key=lambda x: (-x["closed"], -x["signals"]))
         # 落盘供回测/统计消费
         os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -258,7 +301,7 @@ class TPatrolTab(QWidget):
                 if c in (5, 6):
                     try:
                         f = float(str(x))
-                        it.setForeground(QColor("#C62828" if f > 0 else ("#1B7A3D" if f < 0 else "#333")))
+                        it.setForeground(QColor("#FF6B6B" if f > 0 else ("#4CD97B" if f < 0 else "#E6EDF3")))
                     except ValueError:
                         pass
                 self.summary.setItem(i, c, it)
