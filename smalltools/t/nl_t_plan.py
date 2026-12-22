@@ -32,6 +32,13 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.dirname(_HERE)
 _ROOT = os.path.dirname(_TOOLS)
+try:
+    from util import bootstrap as _bs_root
+    _r = _bs_root.repo_root()
+    if _r and os.path.isdir(os.path.join(_r, "data")):
+        _ROOT = _r
+except Exception:  # noqa: BLE001
+    pass
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)

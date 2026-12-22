@@ -365,7 +365,7 @@ class _ResultRunner(QWidget):
         self.batch_ok = 0
         self.batch_fail = 0
         self.status = QLabel("（暂无结果）")
-        self.status.setStyleSheet("color:#666;")
+        self.status.setStyleSheet("color:#B0BEC5;")
         self.status.setWordWrap(True)
         v = QVBoxLayout(self)
         v.setContentsMargins(2, 2, 2, 2)
@@ -461,7 +461,7 @@ class _ResultRunner(QWidget):
             self.cards.append(card)
             self.vbox.addWidget(card["frame"])
         self.vbox.addStretch(1)
-        self.status.setStyleSheet("color:#666;")
+        self.status.setStyleSheet("color:#B0BEC5;")
         self.status.setText("⏳ 准备执行 %d 个步骤…" % len(steps))
         QTimer.singleShot(0, self._start_next)
 
@@ -525,7 +525,7 @@ class _ResultRunner(QWidget):
         card["raw"].appendPlainText("$ " + full)
         self.status.setText("⏳ 运行中 %d/%d：%s" % (self.batch_done + 1, self.batch_total,
                                                    step.get("title") or ""))
-        self.status.setStyleSheet("color:#666;")
+        self.status.setStyleSheet("color:#B0BEC5;")
         self.proc = QProcess(self)
         self.proc.setWorkingDirectory(st)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
@@ -635,7 +635,7 @@ class TradeOpsTab(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         self.intro = QLabel()
         self.intro.setWordWrap(True)
-        self.intro.setStyleSheet("color:#555;")
+        self.intro.setStyleSheet("color:#B0BEC5;")
         self.intro.setVisible(False)
         v.addWidget(self.intro)
         chips = QHBoxLayout()
@@ -677,7 +677,7 @@ class TradeOpsTab(QWidget):
         self.cloud_btn.clicked.connect(self._run_cloud_sync)
         quick.addWidget(self.cloud_btn)
         self.cloud_status = QLabel("就绪")
-        self.cloud_status.setStyleSheet("color:#555;")
+        self.cloud_status.setStyleSheet("color:#B0BEC5;")
         quick.addWidget(self.cloud_status, 1)
         v.addLayout(quick)
 

@@ -43,10 +43,30 @@ if getattr(sys, "frozen", False):
     _SOURCE_ROOT = getattr(sys, "_MEIPASS", _SOURCE_ROOT)
 
 
+def _frozen_repo_root():
+    """2026-12-22：frozen 时找真实仓库根（含 core/qmt/WBO.py + data/），避免读写 exe 旁旧 data。"""
+    cands = [os.environ.get("STOCKANALYSIS_ROOT", "")]
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    cur = exe_dir
+    for _ in range(7):
+        cands.append(cur)
+        nxt = os.path.dirname(cur)
+        if nxt == cur:
+            break
+        cur = nxt
+    cands += [r"E:\Android\StockAnalysis", r"D:\StockAnalysis"]
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, "core", "qmt", "WBO.py")) \
+                and os.path.isdir(os.path.join(c, "data")):
+            return os.path.normpath(c)
+    return ""
+
+
 def base_dir():
-    """可写数据根目录：打包成 exe 时为 exe 所在目录，源码运行时为项目根。"""
+    """可写数据根目录：打包成 exe 时优先真实仓库根（与源码/守护同一份 data/），
+    找不到仓库才回退 exe 所在目录。"""
     if getattr(sys, "frozen", False):
-        return os.path.dirname(sys.executable)
+        return _frozen_repo_root() or os.path.dirname(sys.executable)
     return _SOURCE_ROOT
 
 

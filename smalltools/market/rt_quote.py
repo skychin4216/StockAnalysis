@@ -15,6 +15,13 @@ import time
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
+try:
+    from util import bootstrap as _bs_root
+    _r = _bs_root.repo_root()
+    if _r and os.path.isdir(os.path.join(_r, "data")):
+        ROOT = _r
+except Exception:  # noqa: BLE001
+    pass
 sys.path.insert(0, TOOLS)
 import re
 

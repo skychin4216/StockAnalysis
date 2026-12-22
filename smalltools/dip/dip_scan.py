@@ -33,6 +33,7 @@ for _p in (HERE, ROOT):
 try:
     from util import bootstrap as _bs_path 
     _bs_path.ensure_path()
+    ROOT = _bs_path.repo_root()
 except Exception:
     pass
 

@@ -1,43 +1,45 @@
 ---
 name: exe-manual-refresh
-description: StockAnalysis/AutoQuant exe 页面禁止自动刷新/自动取数/自动执行；必须提供显式刷新控件，用户点击后才执行（后台自动选股、自动做T、QMT挂单监控等守护进程除外）。当你要给 exe 新加/修改页面、Tab、LazyTab 预热、QTimer 定时刷新、showEvent 自动加载，或排查「打开 exe 卡在加载中 / 切页很慢 / 网络一直请求」时使用。
+description: StockAnalysis/AutoQuant exe 页面刷新纪律（2026-12-22 修订）：只有需要算法计算/联网扫描的页面才等用户点刷新；纯本地 JSON/本地状态/实时行情读取的页面进入或切换即显示，同时保留右上角「🔄 刷新」强制刷新（后台自动选股、自动做T、QMT挂单监控等守护进程除外）。当你要给 exe 新加/修改页面、Tab、LazyTab、showEvent 自动加载、QTimer 定时刷新、刷新按钮位置或排查「打开 exe 卡在加载中 / 切页很慢 / 页面空白」时使用。
 ---
 
-# exe 端手动刷新纪律（2026-12-22 用户明确要求）
+# exe 端刷新纪律（2026-12-22 用户最终口径）
 
-## 规则
+## 核心规则
 
-1. **exe 页面打开/切页/showEvent 不得自动刷新或自动执行算法**：
-   - 禁止 `QTimer` 周期刷新（`self._timer.start()` / `timeout -> refresh`）。
-   - 禁止 `QTimer.singleShot(0/400/1500/2500, self.refresh)` 这类「先画页面再自动加载」的旧写法。
-   - 禁止 `showEvent` 里自动 `refresh()` / `reload()` / `_compute()` / 起 QThread 取数。
-   - 禁止启动后自动预热页面（`app.py` 的 `_prewarm_common_tabs` 已移除；它会在 GUI 线程同步构造页面，导致首屏停在「加载中：四周期刷新…」）。
-   - 禁止构造时自动跑 `load_store()` / `quad_refresh` / 联网拉取 / 全池扫描等重操作。
-2. **每个需要数据的 exe 页面必须提供显式刷新控件**（`刷新` / `重算` / `计算` / `重新加载`），数据/算法只在按钮的 click 槽里执行。
-   - 页面初始态显示占位提示（如「点击右上角「刷新」加载」）或纯本地缓存文本；缓存文案不得写「后台刷新中」。
-   - 刷新期间按钮置灰 + 文案反馈（`刷新中…`），完成后恢复。
-3. **允许保留的自动行为（仅限静态/本地、无重计算）**：
-   - 纯 UI 构建、读取极小本地配置/门控状态用于回显（如任务管理的任务列表、实盘闸门勾选状态）。
-   - 用户点击后才启动的显式开关（如任务管理「⏱ 自动运行」复选框、实盘闸门勾选），这是用户主动选择，不是页面自动刷新。
-   - 用户点击动作后的收尾刷新（如点了「写入订单」后刷新列表）。
-4. **不受此规则约束（继续自动运行）**：
-   - 后台守护进程：`publish`（自动选股/推送）、`scan`、`holdings_flow`、`bridge`、`qmt_heartbeat`、`qmt_order_monitor`（自动做T/反T监控）、`responder`、`watchdog`。
-   - 退出 exe 不影响这些守护；exe 只是查看/操作前端。
-5. **自动交易组页面导航（2026-12-22 定稿）**：
-   - `交易与运维`：单页（无内嵌子页签），5 个场景按钮 + 右侧 `📖 README`；不再放实盘闸门。
-   - `任务管理`：实盘闸门（TRADE_LIVE + 四周期）+ 任务列表 + 任务设置/执行流水/运行日志（原 `模拟盘任务管理`）。
-   - `QMT` 与 `模拟盘` 同级并列：QMT=实盘账户；模拟盘=paper 账户/持仓/执行流水。
-   - `QMT系统状态`：桥接文件卡片 + 日志，手动刷新，双击卡片放大。
+1. **只有需要算法/重计算的页面才手动刷新**（不自动跑）：
+   - 做T / 波段 / 解套（`trade_params` + `t_position.advice` 算法）
+   - 抄底扫描（`dip_scan.scan` 联网+全池计算；但进入先显示上次扫描缓存）
+   - 因子体检 / LGBM 回测（`factor_tab` 按钮）
+   - 选股刷新（`refresh_tab` 四周期）、池扫描（`stock_tab` scan）、回测/拟合
+   - 这些页面禁止在构造/`showEvent`/QTimer 里自动执行算法；必须有显式刷新按钮。
+2. **纯本地读取/本地状态/实时报价的页面进入或切换即显示**（允许构造或 `showEvent` 自动刷新，同时保留右上角「🔄 刷新」强制刷新）：
+   - 备选池、雷达 top10、ETF（本地 `etf_live_picks.json`）、高息（缓存）、抄底（仅上次缓存）
+   - 股池 行业/概念（`market_hot_tab`：先读磁盘缓存，再后台线程刷新；不阻塞显示）
+   - 行情（`market_overview_tab`）、持仓账户/通知/做T巡诊、QMT（先显示缓存再后台刷新）、QMT系统状态、模拟盘、任务管理、守护状态
+   - 命令表、经验笔记、热点新闻、策略清单、Pipeline 列表、设置、统计与信号（本地 JSON/目录读取）
+   - 判断标准：不跑算法、不扫全池、不阻塞主线程；耗时读取放 QThread/后台线程，不阻塞页面切换。
+3. **禁止**：
+   - 禁止 `QTimer` 周期刷新（除非用户显式勾选的「自动运行」开关）。
+   - 禁止启动时同步预热页面（`_prewarm_common_tabs` 已删除）；禁止在 GUI 线程同步 `load_store()` / 全池扫描 / 4s 网络请求（如 `rt_quote` 必须放后台线程）。
+   - 缓存文案不得写「后台刷新中」；可以显示「缓存时间 + 右上角可刷新」。
+4. **刷新控件位置**：所有页面的刷新控件放**页面右上角**（顶行最右）；若是子页签（如 持仓 → 账户/做T/波段/解套/通知/做T巡诊），用 `QTabWidget.setCornerWidget(btn, Qt.TopRightCorner)` 与页签同一水平线，不要另起一行放在左上。
+5. **字体可读性**：深色页按钮/表格文字避免 10px 暗灰（如 `#5F6B7A/#555/#666`）；QMT 工具栏按钮 12px/600/白字、分组标签 `#C5D0DC`；表格显式高对比样式。
+6. **不受此规则约束（继续自动运行）**：
+   - 后台守护进程：`publish`、`scan`、`holdings_flow`、`bridge`、`qmt_heartbeat`、`qmt_order_monitor`、`responder`、`watchdog`。
+7. **自动交易组页面导航（2026-12-22 定稿）**：
+   - `交易与运维`：单页，5 场景 + `📖 README`，无实盘闸门。
+   - `任务管理`：实盘闸门 + 任务列表/设置/流水/日志 + 选股自动单参数。
+   - `QMT`（实盘账户）与 `模拟盘`（paper 账户）同级；`QMT系统状态` 独立页。
 
 ## 改完怎么验
 
 ```bash
-# 1) 扫残留：除用户显式开关/本地静态渲染外，应无自动刷新触发
-grep -rn "QTimer.singleShot\|_timer.start\|auto_chk\|自动刷新" AutoQuant/ui/gui/*.py | grep -v "#"
-# 2) 语法 + 离屏实例化（构造时不得卡顿/起线程/联网）
 python -m py_compile AutoQuant/ui/gui/<改动文件>.py
-# 3) 打包后 UIA 验证：首次切页不自动加载，点「刷新」后才有状态变化/数据出现
-python smalltools/tools/exe_ui_click_probe.py "E:/Android/StockAnalysis/AutoQuant/dist/AutoQuant-GUI/AutoQuant-GUI.exe"
+# 离屏实例化：纯本地页面应立即有数据，算法页面不得自动起线程/扫描
+QT_QPA_PLATFORM=offscreen python -c "import sys; sys.path.insert(0,'AutoQuant'); from PyQt5.QtWidgets import QApplication; app=QApplication([]); from ui.gui.<tab> import <Cls>; w=<Cls>()"
+# 打包后 UIA：切页即显示本地数据；算法页初始不计算；右上角刷新按钮存在
+python AutoQuant/build.py --mode 1 --no-pause --kill
 ```
 
-历史教训：2026-12-22 用户在 `自动交易` 页面看到一直停在「加载中：四周期刷新…」——根因是 `app.py` 启动 2.5s 后在 GUI 线程 `_prewarm_common_tabs()` 同步构造 12 个页面（含 refresh_tab/trade_ops/qmt_monitor 等），页面自身又带 2s/15s/30s 自动刷新定时器。现已全部改为手动刷新。
+历史教训：2026-12-22 早先一刀切禁止所有自动刷新，导致备选池/行业概念/持仓/系统状态等纯读取页进入空白，用户明确纠正「不需要算法就能显示的立即显示，只有算法页才点刷新」；另 `ambush_tab` 曾因 `_data_dir()` frozen 路径指向 exe/data 而读不到 `picks/ambush_top5.json`，`rt_quote` 同步调用阻塞 4s —— 均已修复（后台线程 + 仓库 data 优先）。

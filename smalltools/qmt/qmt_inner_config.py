@@ -28,6 +28,11 @@ for _p in (_TOOLS, _ROOT):
         sys.path.insert(0, _p)
 HERE = _TOOLS
 ROOT = _ROOT
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 CFG_PATH = os.path.join(ROOT, "data", "qmt_inner_config.json")
 BRIDGE_DIR = os.path.join(ROOT, "data", "qmt_bridge")
 ORDERS_PATH = os.path.join(BRIDGE_DIR, "orders.json")

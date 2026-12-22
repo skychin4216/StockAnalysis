@@ -34,6 +34,13 @@ sys.path.insert(0, TOOLS)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
+try:
+    from util import bootstrap as _bs_root
+    _r = _bs_root.repo_root()
+    if _r and os.path.isdir(os.path.join(_r, "data")):
+        ROOT = _r
+except Exception:  # noqa: BLE001
+    pass
 PATH = os.path.join(ROOT, "data", "picks", "watchlist.json")
 
 # 距离低吸区多近算「接近」(%)

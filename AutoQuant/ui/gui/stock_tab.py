@@ -661,13 +661,13 @@ class StockTab(QWidget):
 
         # 2026-12-18 用户口径：APK 五个股池页都有下拉刷新 → exe 每页给显式刷新控件
         top = QHBoxLayout()
-        self.btn_refresh = QPushButton("刷新")
-        self.btn_refresh.setToolTip("重扫股票池（与 APK 下拉刷新同口径）")
-        self.btn_refresh.clicked.connect(self._refresh_all)
-        top.addWidget(self.btn_refresh)
         self.refresh_status = QLabel("")
         self.refresh_status.setStyleSheet("color:#8A8F98;")
         top.addWidget(self.refresh_status, 1)
+        self.btn_refresh = QPushButton("🔄 刷新")
+        self.btn_refresh.setToolTip("重扫股票池（与 APK 下拉刷新同口径）")
+        self.btn_refresh.clicked.connect(self._refresh_all)
+        top.addWidget(self.btn_refresh)
         layout.addLayout(top)
 
         inner = QTabWidget()

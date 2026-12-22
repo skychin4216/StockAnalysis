@@ -31,6 +31,11 @@ from datetime import datetime
 import requests
 
 ROOT = os.path.dirname(HERE)
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 DATA = os.path.join(ROOT, "data")
 LEDGER = os.path.join(HERE, "..", "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 HOLDINGS = os.path.join(DATA, "holdings.json")

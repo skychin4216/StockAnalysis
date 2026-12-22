@@ -42,6 +42,13 @@ def _fmt(v, nd=2):
 
 def find_repo_root():
     """定位仓库根（含 core/qmt/WBO.py）：源码/onedir/多盘符通用。"""
+    try:
+        from ui.paths import _find_repo_root
+        r = _find_repo_root()
+        if r:
+            return r
+    except Exception:  # noqa: BLE001
+        pass
     cands = [os.environ.get("STOCKANALYSIS_ROOT", "")]
     here = os.path.dirname(os.path.abspath(__file__))
     cands += [os.path.normpath(os.path.join(here, "..", "..", "..")),
@@ -694,6 +701,14 @@ class AutoTradeTab(QWidget):
         self.running = False
         self._build()
         self._init_engine()
+        self._last_auto_ts = 0.0
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # 本地任务/账户/配置读取（非算法），切换进入自动刷新显示；右上角「🔄 刷新」可强制刷新。
+        if time.time() - self._last_auto_ts > 3:
+            self._last_auto_ts = time.time()
+            self.refresh_all()
 
     # ── 构建 ──
     def _build(self):
@@ -727,7 +742,7 @@ class AutoTradeTab(QWidget):
         self.stop_btn.clicked.connect(self._kill_switch)
         head.addWidget(self.stop_btn)
 
-        self.refresh_btn = QPushButton("刷新")
+        self.refresh_btn = QPushButton("🔄 刷新")
         self.refresh_btn.clicked.connect(self.refresh_all)
         head.addWidget(self.refresh_btn)
         root.addLayout(head)

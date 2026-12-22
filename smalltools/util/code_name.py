@@ -39,6 +39,11 @@ _ROOT = os.path.dirname(_TOOLS)
 for _p in (_TOOLS, _ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+try:
+    from util import bootstrap as _bootstrap
+    _ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 
 NAMES_JSON = os.path.join(_ROOT, "data", "code_names.json")
 

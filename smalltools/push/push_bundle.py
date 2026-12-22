@@ -34,6 +34,11 @@ import re
 import time
 
 ROOT = ROOT
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 OUT = os.path.join(ROOT, "data", "push_latest.json")
 # 2026-12-09：静态大块（长线价值表/板块成分/周更宇宙）拆到独立包，主包只留动态段
 STATIC_OUT = os.path.join(ROOT, "data", "push_static.json")

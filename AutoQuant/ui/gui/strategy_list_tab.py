@@ -106,7 +106,8 @@ class StrategyListTab(QWidget):
         self._items = []          # [(group, usecase_id, path)]
         self._proc = None
         self._build()
-        self.status.setText("点击「刷新列表」加载策略清单")
+        # 本地 XML 列表，进入即显示；右上角「🔄 刷新列表」可重读。
+        self.reload_strategies()
 
     # ────────────────────────── UI ──────────────────────────
     def _build(self):
@@ -143,10 +144,10 @@ class StrategyListTab(QWidget):
         self.main_board_chk = QCheckBox("仅主板")
         self.main_board_chk.setChecked(True)
         row1.addWidget(self.main_board_chk)
-        self.reload_list_btn = QPushButton("刷新列表")
+        row1.addStretch(1)
+        self.reload_list_btn = QPushButton("🔄 刷新列表")
         self.reload_list_btn.clicked.connect(self.reload_strategies)
         row1.addWidget(self.reload_list_btn)
-        row1.addStretch(1)
         v.addLayout(row1)
 
         # 按钮行（与 APK 文案/顺序一致）

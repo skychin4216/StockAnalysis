@@ -36,12 +36,12 @@ class NewsTab(QWidget):
         self.status = QLabel("读 smalltools/news_authoritative.json")
         self.status.setStyleSheet("color:#666;")
         top.addWidget(self.status, 1)
-        self.reload_btn = QPushButton("重新读取")
-        self.reload_btn.clicked.connect(self.reload)
-        top.addWidget(self.reload_btn)
         self.collect_btn = QPushButton("重新采集（六类权威源）")
         self.collect_btn.clicked.connect(self.collect)
         top.addWidget(self.collect_btn)
+        self.reload_btn = QPushButton("🔄 重新读取")
+        self.reload_btn.clicked.connect(self.reload)
+        top.addWidget(self.reload_btn)
         lay.addLayout(top)
 
         self.tabs = QTabWidget()
@@ -56,8 +56,8 @@ class NewsTab(QWidget):
             self.lists[key] = lst
             self.tabs.addTab(lst, title)
         lay.addWidget(self.tabs, 1)
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「重新读取」再加载。
-        self.status.setText("点击「重新读取」加载 smalltools/news_authoritative.json")
+        # 2026-12-22：本地 smalltools/news_authoritative.json，进入即显示；右上角「🔄 重新读取」可重读。
+        self.reload()
 
     # ──────────────── 数据 ────────────────
     def _json_path(self):

@@ -49,7 +49,13 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 if getattr(sys, "frozen", False):
-    DATA_DIR = os.path.join(os.path.dirname(sys.executable), "data")
+    try:
+        from util import bootstrap as _bs_root
+        _r = _bs_root.repo_root()
+        DATA_DIR = os.path.join(_r, "data") if (_r and os.path.isdir(os.path.join(_r, "data"))) \
+            else os.path.join(os.path.dirname(sys.executable), "data")
+    except Exception:  # noqa: BLE001
+        DATA_DIR = os.path.join(os.path.dirname(sys.executable), "data")
 else:
     DATA_DIR = os.path.join(os.path.dirname(HERE), "data")
 CFG_PATH = os.path.join(DATA_DIR, "_vnpy_cfg.json")

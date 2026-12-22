@@ -57,7 +57,19 @@ def data_dir():
     if env:
         d = env
     elif getattr(sys, "frozen", False):
-        d = os.path.join(os.path.dirname(sys.executable), "data")
+        # 2026-12-22：优先仓库 data/（run_gui 启动已 pin STOCKANALYSIS_ROOT），
+        # 避免 exe 内 __file__ 落在 _internal 时读写打包那天的静态 data 副本。
+        d = ""
+        try:
+            from util import bootstrap as _bs_root
+            r = _bs_root.repo_root()
+            if r and os.path.isfile(os.path.join(r, "core", "qmt", "WBO.py")) \
+                    and os.path.isdir(os.path.join(r, "data")):
+                d = os.path.join(r, "data")
+        except Exception:  # noqa: BLE001
+            d = ""
+        if not d:
+            d = os.path.join(os.path.dirname(sys.executable), "data")
     else:
         d = os.path.join(ROOT, "data")
     try:

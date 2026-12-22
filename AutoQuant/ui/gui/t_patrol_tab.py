@@ -114,13 +114,14 @@ class _TrendWidget(QWidget):
 
 
 class TPatrolTab(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, show_refresh=True):
         super().__init__(parent)
         self.rows = []
         self.cur_code = ""
+        self._show_refresh = show_refresh
         self._init_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再加载。
-        self.status.setText("点击「刷新」加载做T巡诊")
+        # 2026-12-22：本地台账+分片读取，进入即显示；右上角「🔄 刷新」可重算。
+        self.refresh()
 
     def _init_ui(self):
         v = QVBoxLayout(self)
@@ -139,11 +140,12 @@ class TPatrolTab(QWidget):
         v.addLayout(row)
 
         top = QHBoxLayout()
-        self.btn_refresh = QPushButton("刷新")
-        self.btn_refresh.clicked.connect(self.refresh)
-        top.addWidget(self.btn_refresh)
         self.status = QLabel("")
         top.addWidget(self.status, 1)
+        self.btn_refresh = QPushButton("🔄 刷新")
+        self.btn_refresh.clicked.connect(self.refresh)
+        if self._show_refresh:
+            top.addWidget(self.btn_refresh)
         v.addLayout(top)
 
         split = QSplitter(Qt.Horizontal)
@@ -171,7 +173,12 @@ class TPatrolTab(QWidget):
         v.addWidget(split, 1)
 
     def showEvent(self, e):
-        super().showEvent(e)  # 2026-12-22：不自动刷新（点「刷新」）
+        super().showEvent(e)
+        # 本地台账+分片读取，切换进入即刷新显示。
+        try:
+            self.refresh()
+        except Exception:  # noqa: BLE001
+            pass
 
     def hideEvent(self, e):
         super().hideEvent(e)

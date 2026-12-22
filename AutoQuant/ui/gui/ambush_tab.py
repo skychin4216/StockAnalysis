@@ -18,7 +18,7 @@ import json
 import os
 import sys
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QPushButton,
@@ -35,6 +35,23 @@ if _SMALLTOOLS not in sys.path:
 _HEADER = ["#", "名称", "代码", "埋伏分", "趋势", "强势", "现价", "参考买区", "依据（命中来源）", "巡诊信号"]
 
 
+class _LiveQuoteWorker(QThread):
+    done = pyqtSignal(dict)
+
+    def __init__(self, codes, parent=None):
+        super().__init__(parent)
+        self._codes = list(codes or [])
+
+    def run(self):
+        q = {}
+        try:
+            from market.rt_quote import rt_quote
+            q = rt_quote(self._codes) or {}
+        except Exception:  # noqa: BLE001
+            q = {}
+        self.done.emit(q)
+
+
 def _patrol_text(t):
     """D+1~D+5 最高价巡诊：≥5% 达标 / ≥1% 尚可 / 否则未保本。"""
     if not t or not t.get("listed_date"):
@@ -48,6 +65,14 @@ def _patrol_text(t):
 
 
 def _data_dir():
+    # 2026-12-22 冻结版修：优先仓库 data/（exe 同级 data 只有 kline_shards，缺 picks/ambush_top5.json）
+    try:
+        from ui.gui import py_runner
+        d = py_runner.data_dir()
+        if d and os.path.isdir(d):
+            return d
+    except Exception:  # noqa: BLE001
+        pass
     if getattr(sys, "frozen", False):
         return os.path.join(os.path.dirname(sys.executable), "data")
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "data"))
@@ -70,8 +95,8 @@ class AmbushTab(QWidget):
         super().__init__(parent)
         self._root_getter = root_getter
         self._build_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」/「重算」再加载。
-        self.status.setText("点击「刷新」加载雷达名单（或点「重算」生成）")
+        # 2026-12-22：雷达名单是本地 JSON 读取（非算法），进入即显示；右上角「刷新」可重读。
+        self.reload()
 
     # ── UI ────────────────────────────────────────────────────────────
     def _build_ui(self):
@@ -238,16 +263,8 @@ class AmbushTab(QWidget):
             self.status.setText("读取失败：%s" % e)
             return
         items = list(data.get("items") or [])
+        # 2026-12-22：先渲染本地名单（秒开），实时价放后台线程补，不阻塞进入页面。
         # 2026-12-09：现价走实时行情覆盖旧源价（与 APK 股池巡诊口径一致），取不到再回落表内价。
-        try:
-            from market.rt_quote import rt_quote
-            _q = rt_quote([r.get("code") for r in items]) or {}
-            for _r in items:
-                _d = _q.get(_r.get("code")) or {}
-                if float(_d.get("price") or 0) > 0:
-                    _r["price"] = float(_d["price"])
-        except Exception:  # noqa: BLE001
-            pass
         # 2026-12-05：与 APK 雷达页同步 —— 顶部显示信号效益（D+1~D+5 最高价口径）
         _track = {}   # 外层 try 失败时也要有值，避免渲染行报 UnboundLocalError
         try:
@@ -319,6 +336,27 @@ class AmbushTab(QWidget):
                             % (data.get("generated_at", "—"), len(items),
                                data.get("note", ""), _ins_txt,
                                (" ｜ " + sh) if sh else ""))
+        # 后台补实时价（更新「现价」列，不重排）
+        codes = [str(r.get("code") or "") for r in items if r.get("code")]
+        if codes:
+            try:
+                self._quote_worker = _LiveQuoteWorker(codes, self)
+                self._quote_worker.done.connect(self._apply_live_quotes)
+                self._quote_worker.start()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _apply_live_quotes(self, q):
+        if not isinstance(q, dict) or not q:
+            return
+        for i in range(self.table.rowCount()):
+            it_code = self.table.item(i, 2)
+            if it_code is None:
+                continue
+            d = q.get(it_code.text()) or {}
+            px = float((d or {}).get("price") or 0)
+            if px > 0:
+                self.table.setItem(i, 6, QTableWidgetItem("%.2f" % px))
 
     def rebuild(self):
         self.status.setText("正在重算雷达 TOP10…")

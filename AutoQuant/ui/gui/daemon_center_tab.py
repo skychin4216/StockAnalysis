@@ -16,6 +16,7 @@ ps1 或 codebuddy skill 管；exe 里只能看到「选股推送」那一个（�
 """
 import os
 import sys
+import time
 
 from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QGroupBox, QHBoxLayout,
@@ -62,7 +63,16 @@ class DaemonCenterTab(QWidget):
         self._timer = QTimer(self)
         self._timer.setInterval(10000)
         self._timer.timeout.connect(self.refresh)
+        # 2026-12-22：守护状态是本地文件读取（非算法），进入即显示/刷新；右上角可强制刷新。
+        self._last_auto_ts = 0.0
         self._init_ui()
+        self.refresh()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if time.time() - self._last_auto_ts > 3:
+            self._last_auto_ts = time.time()
+            self.refresh()
 
     # ── UI ────────────────────────────────────────────────
     def _init_ui(self):
@@ -80,10 +90,6 @@ class DaemonCenterTab(QWidget):
 
         # 控制行
         ctl = QHBoxLayout()
-        self.refresh_btn = QPushButton("刷新")
-        self.refresh_btn.clicked.connect(self.refresh)
-        ctl.addWidget(self.refresh_btn)
-        ctl.addStretch()
         for text, slot, tip_ in (
                 ("▶ 全部启动", self.start_all, "启动 4 个守护（已在运行的不动）"),
                 ("⏹ 全部停止", self.stop_all, "停止 4 个守护"),
@@ -94,6 +100,10 @@ class DaemonCenterTab(QWidget):
             b.setToolTip(tip_)
             b.clicked.connect(slot)
             ctl.addWidget(b)
+        ctl.addStretch()
+        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn.clicked.connect(self.refresh)
+        ctl.addWidget(self.refresh_btn)
         layout.addLayout(ctl)
 
         # 状态表

@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QHeaderView, QCheckBox, QMessageBox, QApplication, QLabel
 )
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from ui.gui import py_runner
 from ui import board_search as BS
 
 
@@ -85,16 +86,49 @@ class DipTab(QWidget):
         super().__init__(parent)
         self._worker = None
         self._init_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再扫描。
+        # 2026-12-22：扫描是算法（联网+全池计算）不自动跑；先显示上次扫描缓存，
+        # 用户点右上角「刷新」再重新扫描。
+        self._load_cache_show()
         if auto_refresh:
             self.refresh()
 
+    def _cache_path(self):
+        d = py_runner.data_dir() or os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data"))
+        return os.path.join(d, "cache", "dip_scan_last.json")
+
+    def _load_cache_show(self):
+        try:
+            p = self._cache_path()
+            if not os.path.isfile(p):
+                self.market_label.setText("大盘定档：点击「刷新」扫描（含联网，约 10~20 秒）")
+                return
+            with open(p, encoding="utf-8") as f:
+                obj = json.load(f)
+            rows = obj.get("rows") or []
+            self._last_rows = rows
+            self._fill(rows)
+            self.market_label.setText(
+                "上次扫描 %s · %d 条 · 点「刷新」更新" % (obj.get("ts") or "—", len(rows)))
+        except Exception:  # noqa: BLE001
+            self.market_label.setText("大盘定档：点击「刷新」扫描（含联网，约 10~20 秒）")
+
+    def _save_cache(self, rows):
+        try:
+            p = self._cache_path()
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"ts": __import__("time").strftime("%Y-%m-%d %H:%M:%S"),
+                           "rows": rows}, f, ensure_ascii=False)
+            os.replace(tmp, p)
+        except Exception:  # noqa: BLE001
+            pass
+
     def _deferred_refresh(self):
-        # 兼容旧入口：不再自动触发
         return
 
     def showEvent(self, ev):
-        super().showEvent(ev)  # 2026-12-22：不自动刷新
+        super().showEvent(ev)  # 2026-12-22：扫描需算法，不自动刷新（显示缓存）
 
     def _init_ui(self):
         root = QVBoxLayout(self)
@@ -158,6 +192,7 @@ class DipTab(QWidget):
             rows = []
         else:
             rows = result or []
+            self._save_cache(rows)
         self._last_rows = rows
         self._refresh_market_label()
         self._fill(rows)
@@ -173,7 +208,8 @@ class DipTab(QWidget):
     def _holdings_codes(self):
         try:
             import json
-            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "holdings.json"))
+            base = py_runner.data_dir() or os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data"))
+            p = os.path.join(base, "holdings.json")
             if os.path.exists(p):
                 with open(p, encoding="utf-8") as f:
                     d = json.load(f)

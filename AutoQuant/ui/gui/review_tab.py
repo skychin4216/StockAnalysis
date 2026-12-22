@@ -31,7 +31,14 @@ _TOOL = os.path.join(_SMALLTOOLS, "review/review_tools.py")
 
 
 def _data_dir():
-    """data/ 目录：开发态=仓库 data/；frozen=exe 同级 data/（与 _kline_store 同口径）。"""
+    """data/ 目录：优先仓库 data/（frozen 也能读到最新落盘数据），否则回退 exe 同级 data/。"""
+    try:
+        from ui.gui import py_runner
+        d = py_runner.data_dir()
+        if d and os.path.isdir(d):
+            return d
+    except Exception:  # noqa: BLE001
+        pass
     if getattr(sys, "frozen", False):
         return os.path.join(os.path.dirname(sys.executable), "data")
     return os.path.abspath(os.path.join(

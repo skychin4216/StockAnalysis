@@ -29,6 +29,13 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 
 
 def _data_dir():
+    try:
+        from ui.paths import repo_data_dir
+        d = repo_data_dir()
+        if d and os.path.isdir(d):
+            return d
+    except Exception:  # noqa: BLE001
+        pass
     if getattr(sys, "frozen", False):
         return os.path.join(os.path.dirname(sys.executable), "data")
     return os.path.join(_ROOT, "data")

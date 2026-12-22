@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.dirname(HERE)
 from util import bootstrap as _bootstrap # noqa: E402
 _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸名可解析
+ROOT = _bootstrap.repo_root()  # 2026-12-22：frozen 下 ROOT 指向 _internal/exe 会读写错 data/
 PUSH = os.path.join(ROOT, 'data', 'push_latest.json')
 ORDERS = os.path.join(ROOT, 'data', 'qmt_bridge', 'orders.json')
 FILLS = os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')

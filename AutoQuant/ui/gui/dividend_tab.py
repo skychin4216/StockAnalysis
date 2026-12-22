@@ -225,6 +225,8 @@ class DividendTab(QWidget):
 
     # ── 扫描 ──
     def load_cached_or_scan(self):
+        """2026-12-22：先显示本地缓存（即使不是今天），不自动跑扫描算法；
+        用户点右上角「刷新」再重新扫描。"""
         try:
             DW = _dw()
             path = DW.CACHE
@@ -232,13 +234,12 @@ class DividendTab(QWidget):
                 import json
                 with open(path, encoding="utf-8") as f:
                     res = json.load(f)
-                if res.get("generated_at", "")[:10] == time.strftime("%Y-%m-%d"):
-                    self.result = res
-                    self._render(res, cached=True)
-                    return
+                self.result = res
+                self._render(res, cached=True)
+                return
         except Exception:  # noqa: BLE001
             pass
-        self.scan(force=False)
+        self.summary.setText("状态: 暂无缓存 · 点击右上角「🔄 刷新」扫描")
 
     def scan(self, force=False):
         if self.worker is not None and self.worker.isRunning():
@@ -334,7 +335,14 @@ class DividendTab(QWidget):
     def _holdings_codes(self):
         try:
             import json
-            p = os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "holdings.json"))
+            try:
+                from ui.gui import py_runner as _pr
+                base = _pr.data_dir() or os.path.normpath(os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data"))
+            except Exception:  # noqa: BLE001
+                base = os.path.normpath(os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data"))
+            p = os.path.join(base, "holdings.json")
             if os.path.exists(p):
                 with open(p, encoding="utf-8") as f:
                     d = json.load(f)

@@ -29,6 +29,11 @@ sys.path.insert(0, TOOLS)
 import time
 
 ROOT = os.path.dirname(HERE)
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(DATA, "picks", "ambush_top5.json")
 

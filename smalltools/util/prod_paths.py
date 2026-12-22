@@ -119,6 +119,14 @@ def root_dir():
     if env:
         return env
     if getattr(sys, "frozen", False):
+        try:
+            from util import bootstrap as _bs_root
+            r = _bs_root.repo_root()
+            if r and os.path.isfile(os.path.join(r, "core", "qmt", "WBO.py")) \
+                    and os.path.isdir(os.path.join(r, "data")):
+                return r
+        except Exception:  # noqa: BLE001
+            pass
         return os.path.dirname(os.path.abspath(sys.executable))
     return os.path.dirname(_HERE)
 
@@ -132,7 +140,7 @@ def tmp_dir(*parts):
     if env:
         base = env
     elif getattr(sys, "frozen", False):
-        base = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "tmp")
+        base = os.path.join(root_dir(), "tmp")
     else:
         base = os.path.join(root_dir(), "tmp")
     return os.path.join(base, *parts) if parts else base

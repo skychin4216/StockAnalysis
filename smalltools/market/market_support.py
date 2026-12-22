@@ -35,6 +35,11 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 for _p in (HERE, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+try:
+    from util import bootstrap as _bootstrap
+    ROOT = _bootstrap.repo_root()
+except Exception:  # noqa: BLE001
+    pass
 
 OUT = os.path.join(ROOT, "data", "market_support.json")
 INDEX = "sh000001"

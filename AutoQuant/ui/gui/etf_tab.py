@@ -21,13 +21,26 @@ from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
                              QWidget)
 
 from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from ui.gui import py_runner
 from ui import board_search as BS
 from util.code_name import resolve_name  # 2026-12-13 统一补名
 
-_SMALLTOOLS = os.path.abspath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
-                 "smalltools"))
-_LIVE_JSON = os.path.join(_SMALLTOOLS, "data", "picks", "etf_live_picks.json")
+try:
+    _SMALLTOOLS = py_runner.smalltools_dir() or os.path.abspath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "smalltools"))
+except Exception:  # noqa: BLE001
+    _SMALLTOOLS = os.path.abspath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "smalltools"))
+_LIVE_JSON = ""
+try:
+    _d = py_runner.data_dir()
+    if _d:
+        _LIVE_JSON = os.path.join(_d, "picks", "etf_live_picks.json")
+except Exception:  # noqa: BLE001
+    _LIVE_JSON = ""
+if not _LIVE_JSON:
+    _LIVE_JSON = os.path.abspath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data", "picks", "etf_live_picks.json"))
 
 
 class EtfRefreshWorker(QThread):
@@ -37,7 +50,8 @@ class EtfRefreshWorker(QThread):
 
     def run(self):
         try:
-            cmd = [sys.executable, os.path.join(_SMALLTOOLS, "screen/etf_buy.py"), "--live"]
+            cmd = [py_runner.python_exe() or sys.executable,
+                   os.path.join(_SMALLTOOLS, "screen/etf_buy.py"), "--live"]
             proc = subprocess.run(cmd, cwd=_SMALLTOOLS, capture_output=True,
                                   text=True, encoding="utf-8", timeout=120, creationflags=getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000))
             if proc.returncode != 0:
@@ -55,13 +69,14 @@ class EtfTab(QWidget):
         super().__init__(parent)
         self.worker = None
         self._init_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再生成/读取。
+        # 2026-12-22：etf_live_picks.json 是本地缓存，进入即显示；缺文件才后台生成。
+        self.refresh()
 
     def _deferred_refresh(self):
         return
 
     def showEvent(self, ev):
-        super().showEvent(ev)  # 2026-12-22：不自动刷新
+        super().showEvent(ev)
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
@@ -180,9 +195,9 @@ class EtfTab(QWidget):
 
     def _holdings_codes(self):
         try:
-            with open(os.path.normpath(os.path.join(
-                    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
-                    "data", "holdings.json")), encoding="utf-8") as f:
+            base = py_runner.data_dir() or os.path.normpath(os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data"))
+            with open(os.path.join(base, "holdings.json"), encoding="utf-8") as f:
                 d = json.load(f)
             return set(str(r.get("code", "")) for r in d if isinstance(r, dict))
         except Exception:  # noqa: BLE001

@@ -16,6 +16,7 @@ APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
 """
 import os
 import sys
+import time
 
 from PyQt5.QtCore import Qt, QTimer, QTime, QThread, pyqtSignal
 from PyQt5.QtGui import QFont, QColor
@@ -195,7 +196,7 @@ class AccountOverviewTab(QWidget):
     HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "参数", "备注", "操作方式"]
     WIDTH = [110, 130, 55, 80, 60, 55, 90, 150, 150, 100]
 
-    def __init__(self, parent=None, auto_refresh=False):
+    def __init__(self, parent=None, auto_refresh=False, show_refresh=True):
         super().__init__(parent)
         self.rows = []          # 股票行（按账户顺序）
         self.groups = []        # [{label, rate, codes, rows, collapsed}]
@@ -203,23 +204,30 @@ class AccountOverviewTab(QWidget):
         self._on_goto_manage = None
         self._on_open_eval = None
         self._loaded = False
+        self._last_auto_ts = 0.0
         self._locked = set()    # 裸码集合：锁定仓（locked/core）→ 不做T、不自动买卖
+        self._show_refresh = show_refresh
         self._init_ui()
-        # 2026-12-22 用户口径：exe 页面不自动刷新，仅保留「刷新」按钮手动执行。
-        self.lbl.setText("账户数据 · 点击「刷新」加载")
-        self.table.setRowCount(0)
-        self.setToolTip("点击「刷新」加载（约数秒）")
+        self.lbl.setText("账户数据 · 加载中…")
+        self.setToolTip("点击右上角「刷新」强制刷新")
+        if auto_refresh:
+            self.refresh()
 
     def ensure_loaded(self):
-        """手动刷新制：不再自动加载（保留方法仅为旧调用兼容，不执行）。"""
         return
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # 持仓账户是本地数据读取（后台线程，不阻塞），切换进来立即显示/刷新。
+        if not getattr(self, "_loading", False) and time.time() - self._last_auto_ts > 3:
+            self._last_auto_ts = time.time()
+            self.refresh()
 
     def _init_ui(self):
         root = QVBoxLayout(self)
         top = QHBoxLayout()
         self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.clicked.connect(self.refresh)
-        top.addWidget(self.btn_refresh)
         self.btn_edit = QPushButton("编辑")
         self.btn_edit.setToolTip("编辑选中持仓")
         self.btn_edit.clicked.connect(self._edit_selected)
@@ -248,6 +256,8 @@ class AccountOverviewTab(QWidget):
         self.btn_nl.clicked.connect(self._nl_t_plan)
         top.addWidget(self.btn_nl)
         top.addStretch()
+        if self._show_refresh:
+            top.addWidget(self.btn_refresh)
         root.addLayout(top)
         # 2026-12-21：时间戳单独一行（自动刷新已移除，手动点击「刷新」）
         sub = QHBoxLayout()
@@ -968,34 +978,38 @@ class HoldingsMergedTab(QTabWidget):
         self._eval_factory = fn
 
     def _init_ui(self):
-        # 账户概览（同样懒加载：构造时只搭 UI）
-        self.overview = AccountOverviewTab(auto_refresh=False)
+        # 账户概览（本地数据，进入自动显示；右上角统一刷新）
+        self.overview = AccountOverviewTab(auto_refresh=False, show_refresh=False)
         self.addTab(self.overview, "账户")
 
-        # 做T / 解套（复用既有 TradeWorkbenchTab，单模式）
-        # 2026-10-29：auto_refresh=False —— 首次 refresh 会 load_store()（kline_store 20s 级），
-        # 构造时不做，等用户真正切到该页再加载（见 _on_tab_changed）。
+        # 做T / 波段 / 解套（需要算法计算，手动点右上角「🔄 刷新」再执行）
         from ui.gui.trade_tab import TradeWorkbenchTab
-        self.tt_tab = TradeWorkbenchTab(mode="tt", auto_refresh=False)
-        self.swing_tab = TradeWorkbenchTab(mode="swing", auto_refresh=False)
-        self.un_tab = TradeWorkbenchTab(mode="un", auto_refresh=False)
+        self.tt_tab = TradeWorkbenchTab(mode="tt", auto_refresh=False, show_refresh=False)
+        self.swing_tab = TradeWorkbenchTab(mode="swing", auto_refresh=False, show_refresh=False)
+        self.un_tab = TradeWorkbenchTab(mode="un", auto_refresh=False, show_refresh=False)
         self.addTab(self.tt_tab, "做T")
         self.addTab(self.swing_tab, "波段")
         self.addTab(self.un_tab, "解套")
 
-        # 通知（2026-12-17：从工作台移入持仓页，第4个子Tab）
+        # 通知（本地 notify_history.jsonl，进入自动显示）
         from ui.gui.notification_tab import NotificationPanelTab
-        self.notify_tab = NotificationPanelTab()
+        self.notify_tab = NotificationPanelTab(show_refresh=False)
         self.addTab(self.notify_tab, "通知")
 
-        # 2026-12-18 用户新增：做T巡诊（四大指数 + 逐票做T时刻/价格/当日走势 + 盈亏）
+        # 做T巡诊（本地台账+分片，进入自动显示）
         try:
             from ui.gui.apk_layout import LazyTab
             from ui.gui.t_patrol_tab import TPatrolTab
-            self.t_patrol_tab = LazyTab(lambda: TPatrolTab(), "做T巡诊")
+            self.t_patrol_tab = LazyTab(lambda: TPatrolTab(show_refresh=False), "做T巡诊")
             self.addTab(self.t_patrol_tab, "做T巡诊")
         except Exception as _e:  # noqa: BLE001
             print("[holdings] 做T巡诊 tab 加载失败: %s" % _e)
+
+        # 2026-12-22 用户口径：刷新控件放页面右上角，与子页签同一水平线。
+        self.corner_refresh = QPushButton("🔄 刷新")
+        self.corner_refresh.setToolTip("刷新当前子页（账户/通知/做T巡诊为本地数据；做T/波段/解套需要算法计算）")
+        self.corner_refresh.clicked.connect(self._refresh_current)
+        self.setCornerWidget(self.corner_refresh, Qt.TopRightCorner)
 
         # 2026-12-13 用户口径：APK 合并持仓只有 账户/做T/解套/通知（HoldingsMergedFragment
         # TITLES 四子页），没有「观察池」页 → PC 同步删除，保持两端一致。
@@ -1060,8 +1074,24 @@ class HoldingsMergedTab(QTabWidget):
             fn()
 
     def _on_tab_changed(self, idx):
-        """2026-12-22：不再自动加载（手动点各页「刷新」）。"""
-        return
+        """本地子页进入即刷新；做T/波段/解套为算法页，保持手动刷新。"""
+        w = self.widget(idx)
+        if w in (self.overview, self.notify_tab):
+            try:
+                w.refresh()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _refresh_current(self):
+        w = self.currentWidget()
+        if w is None:
+            return
+        try:
+            fn = getattr(w, "refresh", None)
+            if callable(fn):
+                fn()
+        except Exception as e:  # noqa: BLE001
+            print("[holdings] 刷新失败: %s" % e)
 
     def refresh_all(self):
         for w in (self.overview, self.tt_tab, self.un_tab, self.notify_tab):

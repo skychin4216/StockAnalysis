@@ -2250,3 +2250,14 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 
 ## exe 构造期自动加载残留清理 + 冻结路径修复（2026-12-22）
 `ambush_tab/market_hot_tab/news_tab/notes_tab/pipeline_tab/strategy_list_tab/stats_tab/t_patrol_tab/settings_tab` 去构造期自动 reload/refresh，补状态提示与「刷新列表/重新读取/刷新」按钮；`app.py` 删除 `_prewarm_common_tabs` 死代码；`t_patrol_tab` 删除未启动 QTimer。修 frozen 版 `strategy_list_tab._app_root()` / `pipeline_tab.USECASE_DIR` 路径（策略页曾 0 条、Pipeline 列表为空），`_preview_flow` 改 `ui.gui.pipeline_flow` 导入，`pipeline_flow.PREVIEW_OUT` 改用 `repo_data_dir()`，`strategy_list_tab.run_selected()` 改用 `py_runner.python_exe()`。最终 UIA 实测：策略 33 条、Pipeline 65 条、做T巡诊 37 只，日志无异常。
+
+## market/ice_boil_stats.py（2026-12-22 新增，冰点/沸点统计）
+统计今日全市场涨跌家数/涨跌停/成交额（新浪 hs_a + 腾讯指数/ETF）、本地池 2010-2026 宽度分桶（冰点/偏冷/中性/偏热/沸点 + 冰点按量能拆分）、上证 2008-2026 指数冰点/沸点前向收益、588170 当前条件（自身跌>=4%/科创50跌>=2%/宽度冰点）未来上升概率。输出 `data/stats_archive/ice_boil_stats.json` + `data/stats/ice_boil_stats_latest.json`；手册 §28。命令：`python smalltools/market/ice_boil_stats.py`（约 80s，--no-fetch 可跳过今日网络抓取）。
+
+## exe UI 立即显示 + 刷新右上角 + 备选池完整池（2026-12-22）
+- `watchlist_tab.py`：备选池改为完整 CandidatePool 口径（candidate_universe+强势股+涨停回调+热门股/ETF热门+云同步，762 只），列拆「评分」「备注」两列，进入即显示。
+- 立即显示（本地/实时读取，非算法）：`ambush_tab`（雷达top10+实时价后台补）、`etf_tab`（修 frozen 路径）、`dividend_tab`（有缓存即显示）、`dip_tab`（显示上次扫描缓存）、`market_hot_tab`（缓存+后台刷新）、`market_overview_tab`、`holdings_merged_tab`（账户自动/通知自动）、`t_patrol_tab`、`qmt_status_tab`、`paper_monitor_tab`、`qmt_monitor_tab`（缓存+后台刷新）、`auto_trade_tab`、`daemon_center_tab`、`notes/news/tools/strategy_list/pipeline/stats/settings`。
+- 手动刷新仅保留算法页：做T/波段/解套、抄底扫描、因子体检/ML、回测、选股四周期、池扫描。刷新控件统一顶行右上角；持仓子页用 `QTabWidget.setCornerWidget` 与页签同水平线。QMT/交易运维字体提亮放大（12px/600/白字 + 表格高对比）。
+
+## exe 冻结版读写路径统一仓库 data/（2026-12-22）
+`ui/paths.py`（`_find_repo_root` 上溯 7 层 + `app_path` frozen 优先 `repo/AutoQuant`）、`ui/data.py`、`ui/board_search.py`、`ui/memory_body.py`、`cloudsync/cos_utils.py`、`gui/{auto_trade,qmt_monitor,qmt_status}_tab.py`，以及 smalltools 进程内模块（`live_trade_switch/auto_orders/trade_gateway/trade_guard/dividend_watch/dividend_hold/watchlist/nl_t_plan/ambush_rank/market_support/market_db/rt_quote/qmt_live/qmt_snapshot/qmt_inner_config/qmt_sim_to_view/kline_store/virtual_trading/vnpy_broker/data_root/prod_paths/code_name/push_bundle/review_tools/dip_scan/t_position`）统一在 frozen 时走 `bootstrap.repo_root()/data`，找不到仓库才回退 exe 同级 data。修「任务管理实盘闸门/自动单参数重开丢设置、exe 读旧静态 data」。手册 §30。

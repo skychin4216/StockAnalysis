@@ -188,8 +188,8 @@ class NotesTab(QWidget):
             "QTextBrowser{background:#12171D;color:%s;border:1px solid %s;padding:8px;}"
             % (_TXT, _BORDER))
         lay.addWidget(self.view, 1)
-        # 2026-12-22 用户口径：exe 页面不自动刷新；点「重新读取」再加载。
-        self.hint.setText("点击「重新读取」加载经验笔记")
+        # 2026-12-22：经验笔记是本地 JSON，进入即显示；右上角「重新读取」可重读。
+        self.reload()
 
     # ────────────────────────── 数据 ──────────────────────────
     def reload(self):

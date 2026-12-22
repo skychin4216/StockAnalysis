@@ -29,8 +29,15 @@ MANUAL_CATS = ("sector", "stock_focus", "direction")
 
 
 def data_dir() -> str:
-    """data/ 目录：开发态=仓库 data/；frozen=exe 同级 data/（与 _kline_store 同口径）。"""
+    """data/ 目录：开发态=仓库 data/；frozen 优先仓库 data/（与守护同一份），否则 exe 同级 data/。"""
     if getattr(sys, "frozen", False):
+        try:
+            from ui.paths import repo_data_dir
+            d = repo_data_dir()
+            if d and os.path.isdir(d):
+                return d
+        except Exception:  # noqa: BLE001
+            pass
         return os.path.join(os.path.dirname(sys.executable), "data")
     return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
 
