@@ -231,8 +231,112 @@ class WatchlistTab(QWidget):
         self._counts = counts
         self._render(rows, counts)
 
+    @staticmethod
+    def _sector_map():
+        """6 位代码 → 板块名（dragon_sector_map / board_pos_map 兜底，仅本地 JSON）。"""
+        out = {}
+        for rel, key in (("data/dragon_sector_map.json", None),
+                         ("data/board_pos_map.json", "codes")):
+            d = _load_first_json([rel]) or {}
+            if key:
+                d = d.get(key) or {}
+            if not isinstance(d, dict):
+                continue
+            for k, v in d.items():
+                arr = v if isinstance(v, list) else (
+                    (v or {}).get("boards") if isinstance(v, dict) else [])
+                arr = [x for x in (arr or []) if x and "ETF" not in str(x)]
+                if arr and str(k)[-6:] not in out:
+                    out[str(k)[-6:]] = str(arr[0])
+        return out
+
+    def _fill_missing_klines(self, missing):
+        """缺日线的备选票：先从短线库(kline_store_short.json)找，再从腾讯拉一次（失败按 6h 冷却）。
+
+        2026-12-23 用户反馈备选池「现价/涨幅/ATR 很多空白」：根因是这 36 只不在主库分片里。
+        """
+        if not missing:
+            return {}
+        out = {}
+        short = _load_first_json(["data/kline_store_short.json"]) or {}
+        if isinstance(short, dict):
+            for k, v in short.items():
+                out.setdefault(str(k)[-6:], v)
+        still = [c for c in missing if c not in out and str(c)[-6:] not in out]
+        if not still:
+            return out
+        # 冷却：失败过的票 6 小时内不再重复联网
+        root = ""
+        try:
+            from ui.gui import py_runner as _pr
+            root = _pr.repo_root() or ""
+        except Exception:  # noqa: BLE001
+            root = ""
+        cache_p = os.path.join(root, "data", "cache", "watchlist_kline_fill.json") if root else ""
+        state = {}
+        if cache_p and os.path.isfile(cache_p):
+            try:
+                with open(cache_p, encoding="utf-8") as f:
+                    state = json.load(f) or {}
+            except Exception:  # noqa: BLE001
+                state = {}
+        now = __import__("time").time()
+        failed = {k: float(v) for k, v in (state.get("failed") or {}).items()
+                  if now - float(v) < 6 * 3600}
+        todo = [c for c in still if c[-6:] not in failed]
+        if todo:
+            # 逐票拉取（每轮预算 8s，约补 5~6 只；未轮到的下轮继续，不记失败冷却）
+            try:
+                import time as _time
+                from ingest import dynamic_kline as _DK
+                _ks = _find_data_file("data/kline_store_short.json")
+                short_raw = {}
+                if _ks:
+                    try:
+                        with open(_ks, encoding="utf-8") as f:
+                            short_raw = json.load(f) or {}
+                    except Exception:  # noqa: BLE001
+                        short_raw = {}
+                if not isinstance(short_raw, dict):
+                    short_raw = {}
+                end = _time.strftime("%Y%m%d")
+                t0 = _time.monotonic()
+                dirty = False
+                for c in todo:
+                    if _time.monotonic() - t0 > 8.0:
+                        break
+                    full = _full_code(c)
+                    sn = _DK.fetch_light(full, end)
+                    if sn and len(sn) >= 25:
+                        short_raw[full] = {"name": "", "industry": "", "snaps": sn,
+                                           "src": "watchlist_fill"}
+                        out[str(full)[-6:]] = short_raw[full]
+                        dirty = True
+                    else:
+                        failed[str(c)[-6:]] = now
+                if dirty and _ks:
+                    try:
+                        tmp = _ks + ".tmp"
+                        with open(tmp, "w", encoding="utf-8") as f:
+                            json.dump(short_raw, f, ensure_ascii=False)
+                        os.replace(tmp, _ks)
+                    except Exception:  # noqa: BLE001
+                        pass
+            except Exception:  # noqa: BLE001
+                pass
+            if cache_p:
+                try:
+                    os.makedirs(os.path.dirname(cache_p), exist_ok=True)
+                    tmp = cache_p + ".tmp"
+                    with open(tmp, "w", encoding="utf-8") as f:
+                        json.dump({"ts": now, "failed": failed}, f, ensure_ascii=False)
+                    os.replace(tmp, cache_p)
+                except Exception:  # noqa: BLE001
+                    pass
+        return out
+
     def _enrich_rows(self, rows):
-        """补现价/涨幅/ATR%/技术评分/板块/更完整备注（本地 kline 分片，不联网）。"""
+        """补现价/涨幅/ATR%/技术评分/板块/更完整备注（本地 kline 分片 + 缺票短线库/腾讯一次补拉）。"""
         codes = [r["code"] for r in rows]
         store = {}
         try:
@@ -241,12 +345,46 @@ class WatchlistTab(QWidget):
         except Exception:  # noqa: BLE001
             store = {}
         by6 = {str(k)[-6:]: v for k, v in (store or {}).items()}
+        # 缺主库分片的票：短线库/腾讯轻量补一次（写 kline_store_short.json，下次直接命中）
+        missing = [str(r["code"]) for r in rows
+                   if not (by6.get(str(r["code"])[-6:]) or {}).get("snaps")]
+        try:
+            extra = self._fill_missing_klines(missing)
+            for k6, v in (extra or {}).items():
+                if k6 not in by6 or not (by6.get(k6) or {}).get("snaps"):
+                    by6[k6] = v
+        except Exception:  # noqa: BLE001
+            pass
+        sec_map = {}
+        try:
+            sec_map = self._sector_map()
+        except Exception:  # noqa: BLE001
+            sec_map = {}
+        # 仍无行情的票：腾讯实时批量补现价/涨幅（一次请求，失败不阻塞）
+        still_px = [str(r["code"]) for r in rows
+                    if not (by6.get(str(r["code"])[-6:]) or {}).get("snaps")]
+        rt = {}
+        if still_px:
+            try:
+                from market import rt_quote as _RT
+                rt = _RT.rt_quote(still_px) or {}
+            except Exception:  # noqa: BLE001
+                rt = {}
+        rt6 = {str(k)[-6:]: v for k, v in rt.items() if not str(k).startswith("_")}
         for r in rows:
-            it0 = by6.get(str(r["code"])[-6:]) or {}
-            if not r.get("sector"):
-                r["sector"] = str(it0.get("industry") or "")
+            c6 = str(r["code"])[-6:]
+            it0 = by6.get(c6) or {}
+            if not r.get("sector") or r.get("sector") == "—":
+                r["sector"] = str(it0.get("industry") or sec_map.get(c6) or "")
             snaps = it0.get("snaps") or []
             px, chg, atr, pos = _snap_stats(snaps)
+            if px is None and c6 in rt6:
+                q = rt6[c6]
+                px = float(q.get("price") or 0) or None
+                pre = float(q.get("pre_close") or 0)
+                chg = ((px / pre - 1) * 100) if (px and pre > 0) else None
+                if q.get("chg_pct") is not None and chg is None:
+                    chg = float(q.get("chg_pct"))
             r["px"] = px; r["chg"] = chg; r["atr"] = atr; r["pos"] = pos
             if not str(r.get("score") or "").strip():
                 sc = _tech_score(snaps)

@@ -387,8 +387,10 @@ class QmtStatusTab(QWidget):
     def _chip(self, text):
         w = QLabel(text)
         w.setStyleSheet(
-            "color:#E6F1FA;background:#111923;border:1px solid #2A3A4C;"
-            "border-radius:10px;padding:4px 12px;font-size:12px;font-family:Consolas;")
+            "color:#E6F1FA;background:#111923;border:1px solid #2E4A60;"
+            "border-radius:12px;padding:8px 16px;font-size:15px;font-weight:700;"
+            "font-family:Consolas;")
+        w.setMinimumHeight(36)
         return w
 
     def _build_ui(self):
@@ -406,23 +408,30 @@ class QmtStatusTab(QWidget):
         self.chip_log = self._chip("日志 —")
         self.chip_acct = self._chip("账户 —")
         self.chip_flow = self._chip("闸门 —")
-        for c in (self.chip_src, self.chip_banner, self.chip_hb, self.chip_log,
-                  self.chip_acct, self.chip_flow):
-            head.addWidget(c)
         head.addStretch(1)
         self.upd_lbl = QLabel("未刷新")
-        self.upd_lbl.setStyleSheet("color:#B0BEC5;font-size:12px;")
+        self.upd_lbl.setStyleSheet("color:#B0BEC5;font-size:13px;")
         self.upd_lbl.setToolTip("双击任意卡片可放大查看完整内容")
         head.addWidget(self.upd_lbl)
         b = QPushButton("🔄 刷新")
         b.setCursor(Qt.PointingHandCursor)
         b.setStyleSheet(
             "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
-            "border-radius:6px;padding:5px 14px;font-size:13px;font-weight:600;}"
+            "border-radius:6px;padding:6px 16px;font-size:14px;font-weight:600;}"
             "QPushButton:hover{background:#1976D2;}")
         b.clicked.connect(self.refresh)
         head.addWidget(b)
         root.addLayout(head)
+        # 2026-12-23 用户口径：数据源/版本/心跳/日志/账户/闸门是核心状态，单独 3×2 大字号网格，不再挤在一行
+        chips_grid = QGridLayout()
+        chips_grid.setHorizontalSpacing(8)
+        chips_grid.setVerticalSpacing(6)
+        for idx, c in enumerate((self.chip_src, self.chip_banner, self.chip_hb,
+                                 self.chip_log, self.chip_acct, self.chip_flow)):
+            chips_grid.addWidget(c, idx // 3, idx % 3)
+        for col in range(3):
+            chips_grid.setColumnStretch(col, 1)
+        root.addLayout(chips_grid)
 
         # 2026-12-23：路径设置从「我的→设置」移到 QMT 系统状态（换电脑/换盘符时在这里改）
         prow = QHBoxLayout()
@@ -641,8 +650,9 @@ class QmtStatusTab(QWidget):
             col = "#FFB74D"
         lab.setText(text)
         lab.setStyleSheet(
-            "color:%s;background:#111923;border:1px solid #223040;"
-            "border-radius:10px;padding:3px 10px;font-size:10px;font-family:Consolas;" % col)
+            "color:%s;background:#111923;border:1px solid #2E4A60;"
+            "border-radius:12px;padding:8px 16px;font-size:15px;font-weight:700;"
+            "font-family:Consolas;" % col)
 
     def _show_big(self, title, summary, text):
         """放大查看窗口：大字号等宽文本 + 顶部状态摘要 + 复制。"""

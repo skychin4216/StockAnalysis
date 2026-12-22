@@ -175,13 +175,24 @@ class TradeWorkbenchTab(QWidget):
         self.rows_swing = []
         self._loaded = False
         self._show_refresh = show_refresh
+        self._last_auto_ts = 0.0
         self._init_ui()
-        # 做T/波段/解套需要算法计算：不自动跑，用户点右上角「🔄 刷新」后再计算。
-        self.btn_refresh.setToolTip("点击「刷新」加载本页数据（后台计算约 1~2 秒）")
+        # 2026-12-23 用户口径：做T/波段/解套进入或切到本页即自动加载对应 mode 的持仓（不再需要点刷新）
+        self.btn_refresh.setToolTip("重新计算本页（进入页面已自动加载）")
 
     def ensure_loaded(self):
-        """手动刷新制：不再自动加载（保留方法仅为旧调用兼容，不执行）。"""
-        return
+        """显示即加载（旧调用兼容）。"""
+        if not self._loaded and not getattr(self, "_loading", False):
+            self.refresh()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if getattr(self, "_loading", False):
+            return
+        now = time.time()
+        if not self._loaded or (now - getattr(self, "_last_auto_ts", 0.0)) > 15:
+            self._last_auto_ts = now
+            self.refresh()
 
     # ───────────── UI ─────────────
     def _init_ui(self):
@@ -192,9 +203,9 @@ class TradeWorkbenchTab(QWidget):
         self.btn_refresh.setFixedWidth(90)
         self.btn_refresh.clicked.connect(self.refresh)
         # 大盘支撑位说明（与 APK/PC _market_support 同口径，每日计算；点刷新后更新）
-        self.market_label = QLabel("大盘支撑：点击「刷新」计算")
+        self.market_label = QLabel("大盘支撑：加载中…")
         top.addWidget(self.market_label)
-        self.lbl = QLabel("最近刷新 —（点击刷新）")
+        self.lbl = QLabel("最近刷新 —（自动加载）")
         self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
         top.addWidget(self.lbl)
         top.addStretch()

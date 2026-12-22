@@ -105,15 +105,36 @@ def load_store_slim(codes=None, bars: int = SHARD_BARS) -> dict:
     真需要全库的调用方请显式调 `load_store()`。
     """
     want = list(codes or []) + [c for c in INDEX_CODES if c not in (codes or [])]
+    out = {}
     try:
         from kline.kline_store import load_store_for  # type: ignore
-        return load_store_for(want, bars=bars)
+        out = load_store_for(want, bars=bars) or {}
     except Exception as _e:
         try:
             print("[trade] 按票分片读取失败(不回落全量，避免 400MB 全库): %s" % _e)
         except Exception:
             pass
-        return {}
+        out = {}
+    # 2026-12-23：主库分片未覆盖的持仓（如 002172/603319）回落短线库（备选池补拉写入，
+    # 只读该小 JSON，不解析 400MB 全库）→ 持仓/做T/波段/解套也能出振幅/低吸高抛。
+    _by6 = {str(k)[-6:]: k for k in out}
+    try:
+        _sp = os.path.join(ROOT, "data", "kline_store_short.json")
+        if os.path.isfile(_sp):
+            with open(_sp, encoding="utf-8") as f:
+                _short = json.load(f) or {}
+            if isinstance(_short, dict):
+                for c in (codes or []):
+                    c6 = str(c)[-6:]
+                    if c6 in _by6:
+                        continue
+                    k = next((kk for kk in _short
+                              if str(kk)[-6:] == c6), None)
+                    if k and (_short[k] or {}).get("snaps"):
+                        out[c] = _short[k]
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def full_code(code):

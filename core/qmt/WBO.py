@@ -1047,6 +1047,81 @@ def _export_positions(ContextInfo):
         _log('POSITIONS_SKIP', err=str(e)[:80])
 
 
+def _export_account(ContextInfo):
+    """2026-12-23：导出账户资金口径 → data/qmt_bridge/account.json。
+
+    PC 仓位额度模块（smalltools/live/position_quota.py）下单前读它校验总资产/可用资金/市值。
+    QMT 公式取 get_trade_detail_data(ACCOUNT_ID, 'stock', 'account')；字段名兜底多种写法，
+    另把全部数值型属性写入 raw 便于以后核对映射。10 秒节流，只读查询不下单。
+    """
+    now = time.time()
+    if getattr(ContextInfo, '_last_acct', 0) and now - ContextInfo._last_acct < 10:
+        return
+    ContextInfo._last_acct = now
+    try:
+        _fn = globals().get('get_trade_detail_data')
+        if _fn is None:
+            _log('ACCOUNT_SKIP', reason='no get_trade_detail_data in globals')
+            return
+        data = _fn(ACCOUNT_ID, 'stock', 'account')
+        if not data:
+            _log('ACCOUNT_SKIP', reason='empty account data')
+            return
+        d = data[0] if isinstance(data, (list, tuple)) else data
+
+        def _g(*names):
+            for n in names:
+                try:
+                    v = getattr(d, n, None)
+                except Exception:
+                    v = None
+                if isinstance(v, (int, float)):
+                    return float(v)
+            return 0.0
+
+        raw = {}
+        try:
+            for k in dir(d):
+                if k.startswith('_'):
+                    continue
+                if not (k.startswith('m_d') or k.startswith('m_n')):
+                    continue
+                v = getattr(d, k, None)
+                if isinstance(v, (int, float)):
+                    raw[k] = float(v)
+        except Exception:
+            pass
+        available = _g('m_dAvailable', 'm_dAvailableCash', 'm_dCashAvailable')
+        balance = _g('m_dBalance', 'm_dCash', 'm_dTotalAsset')
+        frozen = _g('m_dFrozenCash', 'm_dFrozenBalance')
+        market_value = _g('m_dInstrumentValue', 'm_dMarketValue', 'm_dStockValue')
+        total_asset = _g('m_dTotalAsset', 'm_dBalance', 'm_dTotalEquity')
+        if total_asset <= 0:
+            total_asset = max(available + market_value, market_value, balance)
+        profit = _g('m_dPositionProfit', 'm_dPositionProfitBalance')
+        out = {
+            'ts': now,
+            'date': time.strftime('%Y-%m-%d %H:%M:%S'),
+            'total_asset': round(total_asset, 2),
+            'available_cash': round(available, 2),
+            'cash': round(available, 2),
+            'frozen_cash': round(frozen, 2),
+            'market_value': round(market_value, 2),
+            'balance': round(balance, 2),
+            'position_profit': round(profit, 2),
+            'raw': raw,
+        }
+        p = os.path.join(_bridge_dir(), 'account.json')
+        tmp = p + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(out, f, ensure_ascii=False)
+        os.replace(tmp, p)
+        _log('ACCOUNT_EXPORT', total_asset=out['total_asset'],
+             available=out['available_cash'], mv=out['market_value'], path=p)
+    except Exception as e:  # noqa: BLE001
+        _log('ACCOUNT_SKIP', err=str(e)[:120])
+
+
 def _export_deals(ContextInfo):
     """真实成交明细导出（2026-12-13，持仓归因/巡诊用）。
 
@@ -1659,6 +1734,7 @@ def resonance_poll(ContextInfo):
     _export_extended(ContextInfo)
     _export_contract_meta(ContextInfo)  # 2026-12-06：合约/状态/股东/板块元数据（10 分钟节流）
     _export_positions(ContextInfo)
+    _export_account(ContextInfo)       # 2026-12-23：账户资金口径（PC 仓位额度校验用）
     _export_deals(ContextInfo)         # 2026-12-13：真实成交明细（持仓归因/巡诊用）
     _export_orders(ContextInfo)        # 2026-12-21：当前委托+状态（挂单实时监控/自动撤单用）
     _export_tick(ContextInfo)          # 2026-12-13：全池逐票实时快照（PC 实时价优先读它）

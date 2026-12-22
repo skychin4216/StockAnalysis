@@ -389,6 +389,12 @@ object AutoTradeExecutor {
             }
         }
         var done = ordersToday(ctx)
+        // 2026-12-23：做T下单前也看账户额度（持仓市值/总权益分层上限 + 可用现金）
+        val tQuota = runCatching {
+            val a = gw.account()
+            val br = MarketBreadth.current(ctx)
+            com.chin.stockanalysis.strategy.trade.PositionQuota.compute(a.total, a.marketValue, a.cash, br)
+        }.getOrNull()
         val st2 = marketState3(ctx)     // 当日三态：决定低吸/高抛档位偏置
         val fillsAll = mutableListOf<TradeFill>()
         val lockedT = lockedBare(ctx)
@@ -535,6 +541,15 @@ object AutoTradeExecutor {
             if (qty <= 0) {
                 it.status = "skipped"; it.note = "无可卖数量"
                 continue
+            }
+            if (it.side == "buy" && tQuota != null) {
+                val (okBuy, whyBuy) = com.chin.stockanalysis.strategy.trade.PositionQuota
+                    .checkBuy(tQuota, qty * q.price)
+                if (!okBuy) {
+                    it.status = "skipped"; it.note = "仓位额度：$whyBuy"
+                    Log.d(TAG, "额度闸跳过 ${it.code} 买腿: $whyBuy")
+                    continue
+                }
             }
             val order = TradeOrder(
                 code = PositionSync.full(it.code), side = it.side, qty = qty,
@@ -865,21 +880,25 @@ object AutoTradeExecutor {
             Log.i(TAG, "自动买入：虚拟盘可用资金 0，跳过")
             return@withContext 0
         }
-        // 2026-11-27 与 PC auto_trader 对齐的仓位纪律：最多3只 + 6层仓(3万) + 单票≤20%(1万)
+        // 2026-12-23：仓位上限按市场宽度分层（冰点80/偏冷65/中性50/偏热40/沸点30），与 PC position_quota 同口径
+        val brCap = runCatching { MarketBreadth.current(ctx) }.getOrNull()
+        val tierCap = com.chin.stockanalysis.strategy.trade.PositionQuota.tierCap(brCap?.regime ?: "")
+        val capLabel = if (brCap != null && brCap.ok) "宽度${brCap.regime}" else "宽度未知"
+        // 2026-11-27 与 PC auto_trader 对齐的仓位纪律：最多3只 + 分层仓位上限 + 单票≤20%(1万)
         if (held.size >= MAX_TOTAL_POSITIONS) {
             Log.i(TAG, "自动买入：已持 ${held.size} 只 ≥ 上限 $MAX_TOTAL_POSITIONS，跳过（选股信号仅巡诊不建仓）")
             recordPickPatrol(ctx, "持仓超标 ${held.size}/${MAX_TOTAL_POSITIONS}·仅巡诊", cands, held.size)
             return@withContext 0
         }
         val capital = TradingApi.INITIAL_CASH
-        val maxTotalValue = capital * MAX_POSITION_RATIO
+        val maxTotalValue = capital * tierCap
         val maxSingleValue = capital * MAX_SINGLE_RATIO
         val curValue = runCatching {
             db.realPositionDao().getAllActive().sumOf { it.quantity * it.currentPrice }
         }.getOrDefault(0.0)
         if (curValue >= maxTotalValue) {
             Log.i(TAG, "自动买入：当前持仓市值 %.0f ≥ 6层仓上限 %.0f，跳过（选股信号仅巡诊不建仓）".format(curValue, maxTotalValue))
-            recordPickPatrol(ctx, "仓位超标 %.0f/%.0f·仅巡诊".format(curValue, maxTotalValue), cands, held.size)
+            recordPickPatrol(ctx, "仓位超标 %.0f/%.0f（${capLabel}上限%.0f%%）·仅巡诊".format(curValue, maxTotalValue, tierCap * 100), cands, held.size)
             return@withContext 0
         }
         // 2026-11-20 暴跌熔断：熔断中停止一切新买入（清仓由 autoRiskExit 执行）
