@@ -56,7 +56,8 @@ class NewsTab(QWidget):
             self.lists[key] = lst
             self.tabs.addTab(lst, title)
         lay.addWidget(self.tabs, 1)
-        self.reload()
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「重新读取」再加载。
+        self.status.setText("点击「重新读取」加载 smalltools/news_authoritative.json")
 
     # ──────────────── 数据 ────────────────
     def _json_path(self):

@@ -121,7 +121,6 @@ class SettingsTab(QWidget):
         super().__init__(parent)
         self.probe = None
         self._init_ui()
-        self.refresh()
 
     def _init_ui(self):
         root = QVBoxLayout(self)
@@ -146,6 +145,9 @@ class SettingsTab(QWidget):
         self.btn_probe = QPushButton("🔍 测试连接")
         self.btn_probe.clicked.connect(self.probe_conn)
         row.addWidget(self.btn_probe)
+        self.btn_refresh = QPushButton("🔄 刷新")
+        self.btn_refresh.clicked.connect(self.refresh)
+        row.addWidget(self.btn_refresh)
         row.addStretch()
         lay.addLayout(row)
 

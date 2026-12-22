@@ -49,13 +49,6 @@ class StatsTab(QWidget):
         self.st_dir = py_runner.smalltools_dir()
         self.py = py_runner.python_exe()
         self.data = py_runner.data_dir()
-        self.reload_baseline()
-        self.reload_bt()
-        self.reload_scan()
-        self.reload_mid()
-        self.reload_signal_eff()
-        self.reload_qmt_pos()
-        self.reload_archive()
 
     # ══════════════════════ 子页0：2008-2026 基线（2026-12-21 重置）══════════════════════
     # 汇总近期落盘的 2008~2026 长周期回测基线：四周期全量（225 锚点/946 笔）、

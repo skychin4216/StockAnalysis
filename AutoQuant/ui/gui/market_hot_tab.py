@@ -225,7 +225,8 @@ class MarketHotTab(QWidget):
         self._board_worker = None
         self._stocks_worker = None
         self._init_ui()
-        self.refresh()
+        # 2026-12-22 用户口径：exe 页面不自动刷新（原构造期自动联网取板块）；点「刷新」再执行。
+        self.status.setText("状态: 点击「刷新」加载板块热度")
 
     # ── UI ──────────────────────────────────────────────────────────
     def _init_ui(self):

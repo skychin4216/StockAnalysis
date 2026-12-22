@@ -24,8 +24,13 @@ from collections import deque
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # gui → ui → AutoQuant → StockAnalysis（3 层）
 _ROOT = os.path.normpath(os.path.join(_HERE, "..", "..", ".."))
+try:
+    from ui.paths import repo_data_dir
+    _DATA_ROOT = repo_data_dir() or os.path.join(_ROOT, "data")
+except Exception:  # noqa: BLE001
+    _DATA_ROOT = os.path.join(_ROOT, "data")
 USECASE_DIR = os.path.join(_ROOT, "app", "src", "main", "assets", "usecases")
-PREVIEW_OUT = os.path.normpath(os.path.join(_ROOT, "data", "pipeline_flow_preview.html"))
+PREVIEW_OUT = os.path.normpath(os.path.join(_DATA_ROOT, "pipeline_flow_preview.html"))
 
 # 分类配色（深色主题，卡片渐变起点 + 中文标签）
 CATS = {

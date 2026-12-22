@@ -119,7 +119,8 @@ class TPatrolTab(QWidget):
         self.rows = []
         self.cur_code = ""
         self._init_ui()
-        self.refresh()
+        # 2026-12-22 用户口径：exe 页面不自动刷新；点「刷新」再加载。
+        self.status.setText("点击「刷新」加载做T巡诊")
 
     def _init_ui(self):
         v = QVBoxLayout(self)
@@ -144,10 +145,6 @@ class TPatrolTab(QWidget):
         self.status = QLabel("")
         top.addWidget(self.status, 1)
         v.addLayout(top)
-
-        self.timer = QTimer(self)
-        self.timer.setInterval(30000)
-        self.timer.timeout.connect(self._on_timer)
 
         split = QSplitter(Qt.Horizontal)
         self.summary = QTableWidget(0, 8)
