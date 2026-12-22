@@ -11,6 +11,7 @@ QMT/vnpy 桥接、下单风控、模拟盘、交易自检
 | 脚本 | 说明 | 可直接运行 |
 |---|---|---|
 | `auto_orders.py` | 候选自动写 orders.json 给 QMT 模拟下单（2026-11-26 用户定稿）。 | `python smalltools/live/auto_orders.py` |
+| `position_quota.py` | 账户级仓位额度（2026-12-23）：宽度分层总仓位上限（冰点80/偏冷65/中性50/偏热40/沸点30）+ 单票20%/前2大55%/可用现金/持仓只数，下单前统一校验；读 `data/qmt_bridge/account.json`（WBO 导出） | `python smalltools/live/position_quota.py` |
 | `auto_sell.py` | T+1 自动止盈止损守护（2026-09-21 用户需求 · Q2） | `python smalltools/live/auto_sell.py` |
 | `live_trade_switch.py` | 统一实盘交易开关（2026-11-18，券商 API 接入准备）——三周期选股 + 基金 + 共振买卖单一来源。 | `python smalltools/live/live_trade_switch.py` |
 | `paper_sim.py` | 模拟交易引擎 —— 评估「T+1 止盈止损」策略（2026-09-21） | `python smalltools/live/paper_sim.py` |

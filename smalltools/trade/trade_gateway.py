@@ -106,6 +106,28 @@ def risk_check(orders, positions, account):
     gross = sum(mv.values())
     # 2026-10-31：下跌期收紧要半仓（浮亏 ≤ -3% 时总仓位上限 35%，否则 50%）
     cap_gross = RISK_MAX_GROSS_DOWN if dd <= RISK_DOWN_DD else RISK_MAX_GROSS
+    # 2026-12-23：接入账户级仓位额度（市场宽度分层：冰点80/偏冷65/中性50/偏热40/沸点30 + 回撤收紧）
+    _cash = float((account or {}).get("cash") or 0)
+    _cash_known = bool((account or {}).get("cash_known")) or _cash > 0
+    try:
+        from live import position_quota as _PQ
+        _snap = {"ok": total > 0, "total": total, "market_value": gross,
+                 "cash": _cash, "cash_known": _cash_known, "drawdown": dd,
+                 "positions": [{"code": _PQ._norm(k), "market_value": v,
+                                "qty": 0, "can_use": 0, "price": 0}
+                               for k, v in mv.items()]}
+        _st = _PQ.quota_state(snap=_snap)
+        cap_gross = min(cap_gross, float(_st.get("cap_ratio") or cap_gross)) \
+            if float(_st.get("cap_ratio") or 0) > 0 else cap_gross
+        if _st.get("no_new_reason"):
+            for o in orders:
+                if o.side == "buy":
+                    rejects.append((o, _st["no_new_reason"]))
+                else:
+                    ok.append(o)
+            return ok, rejects
+    except Exception:  # noqa: BLE001
+        _st = None
     for o in orders:
         if o.side != "buy":
             ok.append(o)
@@ -121,6 +143,13 @@ def risk_check(orders, positions, account):
             rejects.append((o, "单票占比将达 %.1f%% > %.0f%%"
                             % (after / total * 100, RISK_SINGLE_MAX * 100)))
             continue
+        # 2026-12-23：可用现金校验（账户有现金口径时才校验；留 0.5% 手续费缓冲）
+        if _cash_known and total > 0:
+            _spent = sum((oo.qty * (oo.price or 0)) for oo in ok if oo.side == "buy")
+            if add > max(0.0, _cash * 0.995 - _spent) + 1e-6:
+                rejects.append((o, "可用现金不足：需%.0f 剩余%.0f"
+                                % (add, max(0.0, _cash * 0.995 - _spent))))
+                continue
         top2 = sorted([v for k, v in mv.items() if k != o.symbol] + [after],
                       reverse=True)[:2]
         if total > 0 and sum(top2) / total > RISK_TOP2_MAX:
@@ -427,7 +456,21 @@ class QmtGateway(TradeGateway):
         if self._trader is None:
             self.connect()
         if getattr(self, "_bridged", False):
-            # 文件桥拿不到资金口径（QMT 策略未导出）→ 用持仓市值汇总，不猜现金
+            # 2026-12-23：优先读 QMT 策略导出的 account.json（总资产/可用资金/市值）；
+            # 缺文件才回落旧口径（仅持仓市值，cash 不可得，不猜）。
+            try:
+                with open(os.path.join(ROOT, "data", "qmt_bridge", "account.json"),
+                          encoding="utf-8") as _f:
+                    _a = json.load(_f) or {}
+                if float(_a.get("total_asset") or 0) > 0:
+                    return {"total_value": float(_a.get("total_asset") or 0),
+                            "cash": float(_a.get("available_cash",
+                                                 _a.get("cash", 0)) or 0),
+                            "market_value": float(_a.get("market_value") or 0),
+                            "cash_known": True, "drawdown": 0.0,
+                            "source": "qmt_bridge_account", "ts": _a.get("ts")}
+            except Exception:  # noqa: BLE001
+                pass
             mv = 0.0
             try:
                 for p in self._bridge_positions():

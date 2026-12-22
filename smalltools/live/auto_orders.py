@@ -529,6 +529,18 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     _n_auto_today = len(state.get('sent') or [])
     _daily_blocked = bool(_daily_cap and _n_auto_today >= _daily_cap)
     orders = []
+    # 2026-12-23：账户级仓位额度（总仓位分层上限/单票20%/前2大55%/可用现金/持仓只数）
+    # 下单前先读 QMT account.json + positions_export.json 计算额度，逐单累计扣减。
+    _qst = None
+    _qbrief = ""
+    try:
+        from live import position_quota as _PQ
+        _qst = _PQ.quota_state()
+        _qbrief = _qst.get("brief") or ""
+        print('[auto_orders] 仓位额度: %s' % _qbrief)
+    except Exception as _qe:  # noqa: BLE001
+        _qst = None
+        print('[auto_orders] 仓位额度模块不可用，按旧逻辑: %s' % str(_qe)[:100])
     # 2026-12-16：逐票过滤原因台账（0 单时也能说清「为什么没单」）
     _skip = []   # [(code, name, reason)]
     if _daily_blocked:
@@ -585,7 +597,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         _qty = qty if qty else (_cfg_qty if _cfg_qty else qty_for(px))
         if risk_scale != 1.0:
             _qty = max(100, int((_qty * risk_scale) // 100) * 100)
-        orders.append({
+        _new = {
             'id': 'AUTO|%s|%s' % (today, bare),
             'qmt_code': full, 'code': full, 'name': name, 'side': 'buy',
             'price': round(px, 2), 'order_type': 'limit',
@@ -595,7 +607,14 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'source': 'auto_orders',
             'tag': 'WBO_AUTO',
             'sim': False,   # 实盘账户：仅放行的周期新开仓买单，显式实盘
-        })
+        }
+        if _qst is not None:
+            _ok, _rej, _qst = _PQ.check_buy([_new], st=_qst)
+            if not _ok:
+                _why = _rej[0][1] if _rej else '仓位额度不足'
+                _skip.append((str(code), str(name), '仓位额度：%s' % _why))
+                continue
+        orders.append(_new)
         sent.add(bare)
         if len(orders) >= max_orders: break
     # 2026-12-22 回撤控制（观察/CRASH 分档）：CRASH 时中线半仓 + 同锚点上限2只（其余周期不动）
@@ -618,7 +637,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             'allowed_periods': sorted(allowed_periods),
             'sent_count': len(sent),
             'skipped': _skip[:50], 'skip_count': len(_skip),
-            'reason': '无候选通过过滤',
+            'reason': '无候选通过过滤', 'quota': _qbrief,
             'push_asof': str(push.get('asof') or ''),
         })
         print('[auto_orders] 本轮 0 单（候选 %d，通过 0）；已记执行台账 %s'
@@ -633,7 +652,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             'allowed_periods': sorted(allowed_periods),
             'sent_count': len(sent),
             'skipped': _skip[:50], 'skip_count': len(_skip),
-            'reason': '预览（未写盘）',
+            'reason': '预览（未写盘）', 'quota': _qbrief,
             'push_asof': str(push.get('asof') or ''),
         })
         print('[auto_orders] 预览 %d 笔（未写盘）' % len(orders))
@@ -663,7 +682,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         'allowed_periods': sorted(allowed_periods),
         'sent_count': len(sent),
         'skipped': _skip[:50], 'skip_count': len(_skip),
-        'reason': '已写入 orders.json（四周期开关放行·实盘）',
+        'reason': '已写入 orders.json（四周期开关放行·实盘）', 'quota': _qbrief,
         'selection_live': True,
         'push_asof': str(push.get('asof') or ''),
         'orders': [{'code': o.get('code'), 'name': o.get('name'),
