@@ -161,11 +161,129 @@ def find_cases(snaps, code, name, start, end):
     return out
 
 
+def pre_board_features(snaps, i0):
+    """首板前 T-5..T-1（不含涨停日）的蓄势/洗盘特征，仅用截至 T-1 数据。"""
+    cl = [_f(s.get("close")) for s in snaps]
+    op = [_f(s.get("open")) or _f(s.get("close")) for s in snaps]
+    hi = [_f(s.get("high")) or _f(s.get("close")) for s in snaps]
+    lo = [_f(s.get("low")) or _f(s.get("close")) for s in snaps]
+    vol = [_f(s.get("volume")) for s in snaps]
+    if i0 < 6 or i0 >= len(cl):
+        return None
+    w = list(range(max(0, i0 - 5), i0))
+    prev_base = cl[i0 - 6]
+    if prev_base <= 0:
+        return None
+    amps, rets = [], []
+    for k in w:
+        if k > 0 and cl[k - 1] > 0:
+            amps.append((hi[k] - lo[k]) / cl[k - 1] * 100.0)
+            rets.append((cl[k] / cl[k - 1] - 1.0) * 100.0)
+    pvol = [vol[k] for k in w if vol[k] > 0]
+    v_p5 = sum(pvol) / len(pvol) if pvol else 0.0
+    b0 = max(0, i0 - 15)
+    bvol = [vol[k] for k in range(b0, max(b0, i0 - 5)) if vol[k] > 0]
+    v_p10 = sum(bvol) / len(bvol) if bvol else 0.0
+    hi5 = max(hi[k] for k in w)
+    lo5 = min(lo[k] for k in w)
+    c_end = cl[i0 - 1]
+    ma10 = sum(cl[i0 - 10:i0]) / 10.0 if i0 >= 10 else c_end
+    ma20 = sum(cl[i0 - 20:i0]) / 20.0 if i0 >= 20 else c_end
+    ma5 = sum(cl[i0 - 5:i0]) / 5.0
+    consec_down = 0
+    for r in reversed(rets):
+        if r < 0:
+            consec_down += 1
+        else:
+            break
+    sig_v = vol[i0] if vol[i0] > 0 else 0.0
+    return {
+        "pre5_ret": round((c_end / prev_base - 1.0) * 100.0, 2),
+        "pre5_amp": round(statistics.median(amps), 2) if amps else 0.0,
+        "pre5_up_days": sum(1 for r in rets if r > 0),
+        "pre5_down_days": sum(1 for r in rets if r < 0),
+        "pre5_range_pos": round((c_end - lo5) / (hi5 - lo5), 3) if hi5 > lo5 else 0.5,
+        "pre5_low_ret": round((lo5 / prev_base - 1.0) * 100.0, 2),
+        "pre5_vr_prev10": round(v_p5 / v_p10, 2) if v_p10 > 0 else 0.0,
+        "pre5_vol_trend": round(vol[i0 - 1] / v_p5, 2) if v_p5 > 0 else 0.0,
+        "pre5_dist_ma10": round((c_end / ma10 - 1.0) * 100.0, 2) if ma10 > 0 else 0.0,
+        "pre5_dist_ma20": round((c_end / ma20 - 1.0) * 100.0, 2) if ma20 > 0 else 0.0,
+        "pre5_ma_spread": round((ma5 / ma20 - 1.0) * 100.0, 2) if ma20 > 0 else 0.0,
+        "pre5_consec_down": consec_down,
+        "sig_vol_ratio_pre": round(sig_v / v_p5, 2) if v_p5 > 0 else 0.0,
+    }
+
+
+PRE_NUMERIC = ["pre5_ret", "pre5_amp", "pre5_up_days", "pre5_down_days",
+               "pre5_range_pos", "pre5_low_ret", "pre5_vr_prev10", "pre5_vol_trend",
+               "pre5_dist_ma10", "pre5_dist_ma20", "pre5_ma_spread",
+               "pre5_consec_down", "sig_vol_ratio_pre"]
+
+
+def find_first_boards(snaps, code, name, start, end):
+    """窗口内首板（前 5 日无涨停）+ T-1 前特征 + 首板后是否直接连板（>=2 连板）。"""
+    cl = [_f(s.get("close")) for s in snaps]
+    dt = [str(s.get("date") or "") for s in snaps]
+    thr = limit_thr(code, name)
+    lu = set()
+    for i in range(1, len(cl)):
+        if cl[i - 1] > 0 and (cl[i] / cl[i - 1] - 1.0) * 100.0 >= thr:
+            lu.add(i)
+    out = []
+    for i0 in sorted(lu):
+        if not (start <= dt[i0] <= end) or i0 < 6:
+            continue
+        if any(k in lu for k in range(max(0, i0 - 5), i0)):
+            continue
+        consec = 1
+        k = i0
+        while (k + 1) in lu:
+            k += 1
+            consec += 1
+        feat = pre_board_features(snaps, i0)
+        if not feat:
+            continue
+        out.append({
+            "code": code, "name": name, "date": dt[i0], "consec": consec,
+            "direct": bool(consec >= 2), "features": feat,
+        })
+    return out
+
+
 NUMERIC = ["wash_days", "wash_vr_prev5", "wash_vr_signal", "wash_amp", "wash_ret",
            "wash_low_ret", "wash_range_pos", "wash_down_days", "wash_up_days",
            "wash_shrink", "dist_ma5_w", "dist_ma10_w", "dist_ma20_w",
            "sig_vol_ratio", "sig_big_yang"]
 BOOLS = ["above_ma10_w", "above_ma20_w"]
+
+
+def fit_pre_lift(rows, target_key="direct"):
+    """首板前特征对「直接连板(>=2)」的单特征 lift 排名（简单分位切分）。"""
+    base = sum(1 for r in rows if r.get(target_key)) / max(1, len(rows))
+    out = []
+    for f in PRE_NUMERIC:
+        vals = sorted(r["features"].get(f, 0.0) for r in rows)
+        if len(vals) < 10:
+            continue
+        best = None
+        for qn, q in (("median", 0.5), ("p60", 0.6), ("p40", 0.4)):
+            thr = vals[min(len(vals) - 1, int(len(vals) * q))]
+            for op in (">=", "<"):
+                sub = [r for r in rows if
+                       ((r["features"].get(f, 0.0) >= thr) if op == ">=" else
+                        (r["features"].get(f, 0.0) < thr))]
+                if len(sub) < 5:
+                    continue
+                rate = sum(1 for r in sub if r.get(target_key)) / len(sub)
+                lift = rate - base
+                if best is None or lift > best["lift"]:
+                    best = {"feature": f, "op": op, "threshold": round(thr, 4),
+                            "q": qn, "rate": round(rate * 100, 1), "n": len(sub),
+                            "lift": round(lift * 100, 2)}
+        if best and best["lift"] > 0.2:
+            out.append(best)
+    out.sort(key=lambda x: -x["lift"])
+    return out, base
 
 
 def fit_weights(rows):
@@ -223,10 +341,13 @@ def main():
              if not str(c).startswith(("sh000", "sz399")) and not _is_etf(c)
              and len((e or {}).get("snaps") or []) >= 80]
     rows = []
+    first_rows = []
     for code in codes:
         ent = store.get(code) or {}
         snaps = [s for s in (ent.get("snaps") or []) if _f(s.get("close")) > 0]
-        rows.extend(find_cases(snaps, code, ent.get("name") or code, start, end))
+        name = ent.get("name") or code
+        rows.extend(find_cases(snaps, code, name, start, end))
+        first_rows.extend(find_first_boards(snaps, code, name, start, end))
     # 同一股票同信号日去重
     seen = set()
     uniq = []
@@ -237,6 +358,76 @@ def main():
         seen.add(k)
         uniq.append(r)
     rows = uniq
+    # 首板去重（同码同日）
+    seen_fb = set()
+    fb = []
+    for r in first_rows:
+        k = (r["code"], r["date"])
+        if k in seen_fb:
+            continue
+        seen_fb.add(k)
+        fb.append(r)
+    first_rows = fb
+    # 首板归类：直接连板 / 首板→洗盘→目标 / 首板→洗盘→未达标 / 无后续
+    wash_map = {(r["code"], r["signal_date"]): r for r in rows}
+    cat = {"direct": [], "wash_target": [], "wash_other": [], "no_follow": []}
+    for r in first_rows:
+        if r["direct"]:
+            cat["direct"].append(r)
+            continue
+        w = wash_map.get((r["code"], r["date"]))
+        if w is not None:
+            cat["wash_target" if w["target"] else "wash_other"].append(r)
+        else:
+            cat["no_follow"].append(r)
+    n_fb = len(first_rows)
+    n_direct = len(cat["direct"])
+    n_ge3 = sum(1 for r in cat["direct"] if r["consec"] >= 3)
+    n_ge4 = sum(1 for r in cat["direct"] if r["consec"] >= 4)
+    consec_dist = {}
+    for r in cat["direct"]:
+        k = str(r["consec"]) if r["consec"] <= 4 else "5+"
+        consec_dist[k] = consec_dist.get(k, 0) + 1
+    # 首板前特征对比（直接连板 vs 洗盘达标 vs 其他）
+    def _grp_cmp(g1, g2, g3):
+        out = {}
+        for f in PRE_NUMERIC:
+            a = [r["features"].get(f, 0.0) for r in g1]
+            b = [r["features"].get(f, 0.0) for r in g2]
+            c = [r["features"].get(f, 0.0) for r in g3]
+            if not a:
+                continue
+            out[f] = {
+                "direct_mean": round(statistics.mean(a), 3) if a else None,
+                "direct_median": round(statistics.median(a), 3) if a else None,
+                "wash_target_mean": round(statistics.mean(b), 3) if b else None,
+                "other_mean": round(statistics.mean(c), 3) if c else None,
+                "diff_direct_wash_target": round(statistics.mean(a) - statistics.mean(b), 3)
+                if (a and b) else None,
+                "diff_direct_other": round(statistics.mean(a) - statistics.mean(c), 3)
+                if (a and c) else None,
+            }
+        return out
+    other_all = cat["wash_target"] + cat["wash_other"] + cat["no_follow"]
+    pre_cmp = _grp_cmp(cat["direct"], cat["wash_target"], other_all)
+    pre_lift, pre_base = fit_pre_lift(first_rows, "direct")
+    first_board_doc = {
+        "first_boards": n_fb,
+        "direct_ge2": n_direct,
+        "direct_ge2_rate": round(100.0 * n_direct / max(1, n_fb), 2),
+        "direct_ge3": n_ge3,
+        "direct_ge4": n_ge4,
+        "consec_dist": consec_dist,
+        "category_counts": {k: len(v) for k, v in cat.items()},
+        "category_rates": {k: round(100.0 * len(v) / max(1, n_fb), 2)
+                           for k, v in cat.items()},
+        "pre_feature_cmp": pre_cmp,
+        "pre_feature_lift": pre_lift,
+        "direct_examples": [
+            {"code": r["code"], "name": r["name"], "date": r["date"],
+             "consec": r["consec"]}
+            for r in sorted(cat["direct"], key=lambda x: (-x["consec"], x["date"]))[:40]],
+    }
     weights, base = fit_weights(rows)
     pats = [r for r in rows if r["target"]]
     ctrl = [r for r in rows if not r["target"]]
@@ -280,6 +471,7 @@ def main():
         "weights": weights,
         "forward": {"target": {"5d": fwd(pats, 5), "10d": fwd(pats, 10)},
                     "control": {"5d": fwd(ctrl, 5), "10d": fwd(ctrl, 10)}},
+        "first_board_continuation": first_board_doc,
         "target_list": [{"code": r["code"], "name": r["name"],
                          "signal": r["signal_date"], "resume": r["resume_date"],
                          "wash_days": r["wash_days"], "p1": r["p1"], "p2": r["p2"],
@@ -307,6 +499,24 @@ def main():
               % (w["feature"], w["op"], w["threshold"], w["rate"], w["n"],
                  w["lift"], w["points"]))
     print("前向（调整结束日收盘后）:", json.dumps(doc["forward"], ensure_ascii=False))
+    print("--- 首板后直接连板 vs 洗盘后再板 ---")
+    fb_doc = first_board_doc
+    print("首板 %d 段｜直接连板(>=2) %d 段(%.1f%%)｜≥3连板 %d｜≥4连板 %d｜分布 %s"
+          % (fb_doc["first_boards"], fb_doc["direct_ge2"], fb_doc["direct_ge2_rate"],
+             fb_doc["direct_ge3"], fb_doc["direct_ge4"],
+             json.dumps(fb_doc["consec_dist"], ensure_ascii=False)))
+    print("归类:", json.dumps(fb_doc["category_counts"], ensure_ascii=False),
+          "占比:", json.dumps(fb_doc["category_rates"], ensure_ascii=False))
+    print("直接连板前特征 lift（基准 %.1f%%）:" % (pre_base * 100.0))
+    for w in pre_lift[:8]:
+        print("  %-18s %s %-7s rate=%5.1f%% n=%-4d lift=%+.1f"
+              % (w["feature"], w["op"], w["threshold"], w["rate"], w["n"], w["lift"]))
+    print("首板前特征（直接连板 vs 其他首板）:")
+    for f, v in sorted(pre_cmp.items(),
+                       key=lambda kv: -abs(kv[1]["diff_direct_other"] or 0))[:8]:
+        print("  %-18s 直接均%8.3f | 洗盘达标%8.3f | 其他%8.3f | 差%+8.3f"
+              % (f, v["direct_mean"], v["wash_target_mean"], v["other_mean"],
+                 v["diff_direct_other"]))
     print("落盘", OUT)
 
 

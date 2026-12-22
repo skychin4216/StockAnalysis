@@ -806,14 +806,34 @@ def main():
         return 0
     end = time.time() + a.minutes * 60 if a.minutes and a.minutes > 0 else 0
     print("[qmt_order_monitor] 启动 mode=%s interval=%.0fs" % (cfg.get("mode"), cfg.get("interval_sec") or 5), flush=True)
+
+    def _heartbeat(phase="running", extra=None):
+        """写独立心跳（daemon_health）：启动即刻写，之后每轮循环写。
+        2026-12-22：之前本守护从未写心跳 → watchdog 启动自验 25s 必杀（反复重启）。"""
+        try:
+            from daemon import daemon_health as _DH
+            fields = {"mode": str(cfg.get("mode") or ""), "phase": phase,
+                      "trade_window": bool(in_trade_window())}
+            if extra:
+                fields.update(extra)
+            _DH.write_heartbeat("qmt_order_monitor", **fields)
+        except Exception:  # noqa: BLE001
+            pass
+
+    _heartbeat("starting")
     while True:
+        _heartbeat("running")
         try:
             if in_trade_window() or os.environ.get("QMT_ORDER_MONITOR_ANYTIME") == "1":
                 s = run_once(cfg)
+                _heartbeat("running", {"pending": len(s.get("pending") or [])
+                                       if isinstance(s.get("pending"), list)
+                                       else int(s.get("pending") or 0)})
                 if s["cancels"] or s["replaces"] or s["reverse_t"] or s["alerts"]:
                     print(json.dumps(s, ensure_ascii=False), flush=True)
         except Exception as e:  # noqa: BLE001
             print("[qmt_order_monitor] 异常: %s" % str(e)[:200], flush=True)
+            _heartbeat("error", {"error": str(e)[:120]})
         if end and time.time() >= end:
             break
         time.sleep(float(cfg.get("interval_sec") or 5))

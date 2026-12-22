@@ -690,7 +690,7 @@ class AutoTradeTab(QWidget):
         root.addLayout(head)
 
         # ①b 实盘闸门（2026-12-22 四周期开关版）：总闸 TRADE_LIVE + 短线/中线/长线/基金
-        gate_box = QGroupBox("实盘闸门（总闸 TRADE_LIVE + 四周期开关：只拦新开仓买单）")
+        gate_box = QGroupBox("实盘闸门（仅对 QMT 实盘报单生效；模拟盘/选股统计始终运行；只拦新开仓买单）")
         gate_lay = QHBoxLayout(gate_box)
         gate_lay.setContentsMargins(8, 4, 8, 4)
         gate_lay.setSpacing(10)

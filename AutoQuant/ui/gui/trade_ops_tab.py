@@ -741,7 +741,7 @@ class TradeOpsTab(QWidget):
         outer.addWidget(self.main_tabs, 1)
 
     def _build_gate_box(self):
-        box = QGroupBox("实盘闸门（总闸 TRADE_LIVE + 四周期开关：只拦新开仓买单）")
+        box = QGroupBox("实盘闸门（仅对 QMT 实盘报单生效；模拟盘/选股统计始终运行；只拦新开仓买单）")
         lay = QHBoxLayout(box)
         lay.setContentsMargins(8, 4, 8, 4)
         lay.setSpacing(10)

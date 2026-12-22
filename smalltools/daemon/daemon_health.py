@@ -90,6 +90,7 @@ DAEMON_KEYS = {
     "publish": ["publish_candidates.py"],
     "holdings_flow": ["holdings_flow_daemon.py", "daemon.holdings_flow_daemon"],
     "qmt_heartbeat": ["qmt_heartbeat_daemon.py", "daemon.qmt_heartbeat_daemon"],
+    "qmt_order_monitor": ["qmt_order_monitor.py", "qmt.qmt_order_monitor"],
     "responder": ["msg_responder.py", "daemon.msg_responder"],
     "watchdog": ["watchdog.py", "daemon.watchdog"],
 }
