@@ -194,6 +194,58 @@ def configured_max_orders(default=5):
     return max(1, min(cap, 20))
 
 
+def configured_daily_max_orders(default=0):
+    """单日最多下几笔（0=不限制）：配置文件 daily_max_orders > 环境变量 AUTO_ORDERS_DAILY_MAX。
+
+    2026-12-22 用户口径「早上限制一只，只买一手」：max_orders=1 只限单轮，
+    多轮推送时仍会继续取下一只；要全天只买 1 只就同时设 daily_max_orders=1。
+    """
+    cap = default
+    try:
+        cfg = _load(AUTO_ORDERS_CONFIG, {})
+        if isinstance(cfg, dict) and cfg.get("daily_max_orders") is not None:
+            cap = int(cfg["daily_max_orders"])
+    except (TypeError, ValueError):
+        pass
+    try:
+        env = os.environ.get("AUTO_ORDERS_DAILY_MAX")
+        if env not in (None, ""):
+            cap = int(env)
+    except (TypeError, ValueError):
+        pass
+    return max(0, int(cap or 0))
+
+
+def configured_order_qty(default=None):
+    """每单股数覆盖（2026-12-22）：auto_orders_config.qty / AUTO_ORDERS_QTY。
+
+    None=按风险预算 qty_for(px)；设 100 即固定「一手」（A 股 1 手=100 股，非整百向下取整）。
+    用户口径「只买一手」→ data/qmt_bridge/auto_orders_config.json 写 {"qty": 100}。
+    """
+    q = default
+    try:
+        cfg = _load(AUTO_ORDERS_CONFIG, {})
+        if isinstance(cfg, dict) and cfg.get("qty") is not None:
+            q = cfg.get("qty")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        env = os.environ.get("AUTO_ORDERS_QTY")
+        if env not in (None, ""):
+            q = env
+    except Exception:  # noqa: BLE001
+        pass
+    if q is None:
+        return None
+    try:
+        v = int(float(q))
+    except (TypeError, ValueError):
+        return None
+    if v <= 0:
+        return None
+    return max(100, (v // 100) * 100)
+
+
 def purge_stale_orders(reason='cross-day purge'):
     """下一个交易日开始前清掉跨日未消费旧单（2026-12-07 用户问「会不会误买」）。
 
@@ -470,10 +522,18 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     if state.get('date') != today:
         state = {'date': today, 'sent': []}
     sent.update(state.get('sent') or [])
+    # 2026-12-22 单日总上限（0=不限）：全天只买 N 只，跨多轮推送也生效。
+    # 只数 state['sent']（auto_orders 自己已提交的），不把其它策略/手动成交算进来。
+    _daily_cap = configured_daily_max_orders()
+    _n_auto_today = len(state.get('sent') or [])
+    _daily_blocked = bool(_daily_cap and _n_auto_today >= _daily_cap)
     orders = []
     # 2026-12-16：逐票过滤原因台账（0 单时也能说清「为什么没单」）
     _skip = []   # [(code, name, reason)]
-    for row in rows:
+    if _daily_blocked:
+        _skip.append(('', '', '今日已达单日上限 %d 只（已自动下 %d 只）'
+                      % (_daily_cap, _n_auto_today)))
+    for row in ([] if _daily_blocked else rows):
         if len(row) < 5:
             _skip.append(('', '', '列数不足')); continue
         _mx = max(I_NAME, I_CODE, I_SRC, I_BOARD, I_PERIOD)
@@ -519,7 +579,9 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             print('[auto_orders] %s 无有效价，跳过' % full)
             continue
         # 2026-12-06：动态闸的风险预算必须真正落到股数上（否则只打印不算数）。
-        _qty = qty if qty else qty_for(px)
+        # 2026-12-22：配置 qty=100 时固定一手（覆盖风险预算 sizing）。
+        _cfg_qty = configured_order_qty()
+        _qty = qty if qty else (_cfg_qty if _cfg_qty else qty_for(px))
         if risk_scale != 1.0:
             _qty = max(100, int((_qty * risk_scale) // 100) * 100)
         orders.append({

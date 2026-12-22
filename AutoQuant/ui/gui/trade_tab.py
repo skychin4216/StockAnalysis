@@ -81,12 +81,13 @@ class _TradeRefreshThread(QThread):
         self.mode = mode
 
     @staticmethod
-    def _adv_text(snaps, r, mkt_label, bench, code, mode="manual", cost=0.0):
+    def _adv_text(snaps, r, mkt_label, bench, code, mode="manual", cost=0.0, store=None):
         try:
             from t import t_position as tpos
             a = tpos.advice(snaps, price=float(r.get("cur") or 0) or None,
                             label=mkt_label, bench=bench, code=code, mode=mode,
-                            cost=cost, now_hhmm=datetime.datetime.now().strftime("%H:%M"),
+                            cost=cost, store=store,
+                            now_hhmm=datetime.datetime.now().strftime("%H:%M"),
                             day_max_gain_pct=_timing_day_gain(snaps, r.get("cur")))
             if a.get("ok"):
                 pct = float(a.get("sell_pct") or 0)
@@ -137,7 +138,8 @@ class _TradeRefreshThread(QThread):
                 snaps = ((store.get(full) or {}).get("snaps") or [])
                 adv_map[code] = self._adv_text(snaps, r, mkt_label, bench, code,
                                                mode=str(r.get("mode") or "manual"),
-                                               cost=float(r.get("cost") or 0))
+                                               cost=float(r.get("cost") or 0),
+                                               store=store)
             mkt_txt = ""
             try:
                 from market import market_support as ms
@@ -276,6 +278,11 @@ class TradeWorkbenchTab(QWidget):
         if getattr(self, "_loading", False):
             return
         self._loading = True
+        if not getattr(self, "_rows_loaded", False):
+            try:
+                self.lbl.setText("后台计算中…")
+            except Exception:  # noqa: BLE001
+                pass
         self.btn_refresh.setEnabled(False)
         self.btn_refresh.setText("刷新中…")
         th = _TradeRefreshThread(self.mode, self)
@@ -286,6 +293,7 @@ class TradeWorkbenchTab(QWidget):
 
     def _apply_refresh(self, payload):
         self._loading = False
+        self._rows_loaded = True
         try:
             self.store = payload.get("store") or {}
             self._bench = payload.get("bench") or []
@@ -352,6 +360,7 @@ class TradeWorkbenchTab(QWidget):
                             bench=getattr(self, "_bench", []), code=code,
                             mode=str(r.get("mode") or "manual"),
                             cost=float(r.get("cost") or 0),
+                            store=getattr(self, "store", None),
                             now_hhmm=datetime.datetime.now().strftime("%H:%M"),
                             day_max_gain_pct=_timing_day_gain(snaps, r.get("cur")))
             if a.get("ok"):

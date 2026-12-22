@@ -1,5 +1,5 @@
 {
- "ts": "2026-12-22 01:06:55",
+ "ts": "2026-12-22 09:00:09",
  "window": {
   "start": "2026-02-19",
   "end": "2026-12-21",
@@ -290,6 +290,489 @@
     "win": 65.5
    }
   }
+ },
+ "first_board_continuation": {
+  "first_boards": 1274,
+  "direct_ge2": 168,
+  "direct_ge2_rate": 13.19,
+  "direct_ge3": 28,
+  "direct_ge4": 14,
+  "consec_dist": {
+   "2": 140,
+   "3": 14,
+   "4": 7,
+   "5+": 7
+  },
+  "category_counts": {
+   "direct": 168,
+   "wash_target": 67,
+   "wash_other": 208,
+   "no_follow": 831
+  },
+  "category_rates": {
+   "direct": 13.19,
+   "wash_target": 5.26,
+   "wash_other": 16.33,
+   "no_follow": 65.23
+  },
+  "pre_feature_cmp": {
+   "pre5_ret": {
+    "direct_mean": -3.393,
+    "direct_median": -3.035,
+    "wash_target_mean": 0.612,
+    "other_mean": -1.254,
+    "diff_direct_wash_target": -4.005,
+    "diff_direct_other": -2.138
+   },
+   "pre5_amp": {
+    "direct_mean": 6.12,
+    "direct_median": 6.255,
+    "wash_target_mean": 6.556,
+    "other_mean": 6.006,
+    "diff_direct_wash_target": -0.435,
+    "diff_direct_other": 0.115
+   },
+   "pre5_up_days": {
+    "direct_mean": 2.262,
+    "direct_median": 2.0,
+    "wash_target_mean": 2.478,
+    "other_mean": 2.33,
+    "diff_direct_wash_target": -0.216,
+    "diff_direct_other": -0.068
+   },
+   "pre5_down_days": {
+    "direct_mean": 2.702,
+    "direct_median": 3.0,
+    "wash_target_mean": 2.478,
+    "other_mean": 2.64,
+    "diff_direct_wash_target": 0.225,
+    "diff_direct_other": 0.062
+   },
+   "pre5_range_pos": {
+    "direct_mean": 0.398,
+    "direct_median": 0.345,
+    "wash_target_mean": 0.494,
+    "other_mean": 0.439,
+    "diff_direct_wash_target": -0.096,
+    "diff_direct_other": -0.04
+   },
+   "pre5_low_ret": {
+    "direct_mean": -9.166,
+    "direct_median": -7.765,
+    "wash_target_mean": -7.084,
+    "other_mean": -7.808,
+    "diff_direct_wash_target": -2.082,
+    "diff_direct_other": -1.358
+   },
+   "pre5_vr_prev10": {
+    "direct_mean": 1.084,
+    "direct_median": 0.94,
+    "wash_target_mean": 1.157,
+    "other_mean": 1.121,
+    "diff_direct_wash_target": -0.074,
+    "diff_direct_other": -0.038
+   },
+   "pre5_vol_trend": {
+    "direct_mean": 1.009,
+    "direct_median": 0.93,
+    "wash_target_mean": 1.063,
+    "other_mean": 1.042,
+    "diff_direct_wash_target": -0.053,
+    "diff_direct_other": -0.032
+   },
+   "pre5_dist_ma10": {
+    "direct_mean": -1.946,
+    "direct_median": -2.09,
+    "wash_target_mean": 1.084,
+    "other_mean": -1.013,
+    "diff_direct_wash_target": -3.029,
+    "diff_direct_other": -0.933
+   },
+   "pre5_dist_ma20": {
+    "direct_mean": -1.365,
+    "direct_median": -1.84,
+    "wash_target_mean": 2.844,
+    "other_mean": -0.945,
+    "diff_direct_wash_target": -4.209,
+    "diff_direct_other": -0.42
+   },
+   "pre5_ma_spread": {
+    "direct_mean": -0.569,
+    "direct_median": -1.345,
+    "wash_target_mean": 2.688,
+    "other_mean": -0.475,
+    "diff_direct_wash_target": -3.257,
+    "diff_direct_other": -0.094
+   },
+   "pre5_consec_down": {
+    "direct_mean": 1.089,
+    "direct_median": 0.0,
+    "wash_target_mean": 0.881,
+    "other_mean": 1.08,
+    "diff_direct_wash_target": 0.209,
+    "diff_direct_other": 0.009
+   },
+   "sig_vol_ratio_pre": {
+    "direct_mean": 1.524,
+    "direct_median": 1.29,
+    "wash_target_mean": 1.396,
+    "other_mean": 1.814,
+    "diff_direct_wash_target": 0.128,
+    "diff_direct_other": -0.289
+   }
+  },
+  "pre_feature_lift": [
+   {
+    "feature": "sig_vol_ratio_pre",
+    "op": "<",
+    "threshold": 1.48,
+    "q": "median",
+    "rate": 16.6,
+    "n": 633,
+    "lift": 3.4
+   },
+   {
+    "feature": "pre5_vr_prev10",
+    "op": "<",
+    "threshold": 0.99,
+    "q": "median",
+    "rate": 15.9,
+    "n": 622,
+    "lift": 2.73
+   },
+   {
+    "feature": "pre5_ret",
+    "op": "<",
+    "threshold": -1.3,
+    "q": "median",
+    "rate": 15.7,
+    "n": 637,
+    "lift": 2.51
+   },
+   {
+    "feature": "pre5_up_days",
+    "op": "<",
+    "threshold": 2,
+    "q": "median",
+    "rate": 15.5,
+    "n": 297,
+    "lift": 2.3
+   },
+   {
+    "feature": "pre5_vol_trend",
+    "op": "<",
+    "threshold": 0.98,
+    "q": "median",
+    "rate": 15.3,
+    "n": 634,
+    "lift": 2.11
+   },
+   {
+    "feature": "pre5_low_ret",
+    "op": "<",
+    "threshold": -6.57,
+    "q": "median",
+    "rate": 15.1,
+    "n": 637,
+    "lift": 1.88
+   },
+   {
+    "feature": "pre5_amp",
+    "op": ">=",
+    "threshold": 5.72,
+    "q": "median",
+    "rate": 15.0,
+    "n": 638,
+    "lift": 1.86
+   },
+   {
+    "feature": "pre5_dist_ma10",
+    "op": "<",
+    "threshold": -0.77,
+    "q": "median",
+    "rate": 14.8,
+    "n": 637,
+    "lift": 1.57
+   },
+   {
+    "feature": "pre5_ma_spread",
+    "op": "<",
+    "threshold": -0.6,
+    "q": "median",
+    "rate": 14.8,
+    "n": 637,
+    "lift": 1.57
+   },
+   {
+    "feature": "pre5_range_pos",
+    "op": "<",
+    "threshold": 0.4,
+    "q": "median",
+    "rate": 14.4,
+    "n": 634,
+    "lift": 1.17
+   },
+   {
+    "feature": "pre5_dist_ma20",
+    "op": "<",
+    "threshold": -1.1,
+    "q": "median",
+    "rate": 13.8,
+    "n": 637,
+    "lift": 0.63
+   },
+   {
+    "feature": "pre5_consec_down",
+    "op": "<",
+    "threshold": 1,
+    "q": "median",
+    "rate": 13.7,
+    "n": 630,
+    "lift": 0.46
+   }
+  ],
+  "direct_examples": [
+   {
+    "code": "sh600265",
+    "name": "*ST景谷",
+    "date": "2026-05-26",
+    "consec": 7
+   },
+   {
+    "code": "sz000017",
+    "name": "深中华A",
+    "date": "2026-08-20",
+    "consec": 7
+   },
+   {
+    "code": "sz002242",
+    "name": "九阳股份",
+    "date": "2026-09-28",
+    "consec": 6
+   },
+   {
+    "code": "sh603960",
+    "name": "克来机电",
+    "date": "2026-11-20",
+    "consec": 6
+   },
+   {
+    "code": "sz000020",
+    "name": "深华发Ａ",
+    "date": "2026-03-16",
+    "consec": 5
+   },
+   {
+    "code": "sz002579",
+    "name": "中京电子",
+    "date": "2026-11-19",
+    "consec": 5
+   },
+   {
+    "code": "sz002261",
+    "name": "拓维信息",
+    "date": "2026-11-26",
+    "consec": 5
+   },
+   {
+    "code": "sh603399",
+    "name": "永杉锂业",
+    "date": "2026-04-28",
+    "consec": 4
+   },
+   {
+    "code": "sz002491",
+    "name": "通鼎互联",
+    "date": "2026-05-07",
+    "consec": 4
+   },
+   {
+    "code": "sh603989",
+    "name": "艾华集团",
+    "date": "2026-06-16",
+    "consec": 4
+   },
+   {
+    "code": "sz000593",
+    "name": "德龙汇能",
+    "date": "2026-07-31",
+    "consec": 4
+   },
+   {
+    "code": "sh601700",
+    "name": "风范股份",
+    "date": "2026-08-03",
+    "consec": 4
+   },
+   {
+    "code": "sh600127",
+    "name": "金健米业",
+    "date": "2026-08-17",
+    "consec": 4
+   },
+   {
+    "code": "sz002281",
+    "name": "光迅科技",
+    "date": "2026-11-27",
+    "consec": 4
+   },
+   {
+    "code": "sh600498",
+    "name": "烽火通信",
+    "date": "2026-02-26",
+    "consec": 3
+   },
+   {
+    "code": "sz002124",
+    "name": "天邦食品",
+    "date": "2026-04-13",
+    "consec": 3
+   },
+   {
+    "code": "sh603618",
+    "name": "杭电股份",
+    "date": "2026-05-06",
+    "consec": 3
+   },
+   {
+    "code": "sz002579",
+    "name": "中京电子",
+    "date": "2026-05-26",
+    "consec": 3
+   },
+   {
+    "code": "sh603618",
+    "name": "杭电股份",
+    "date": "2026-06-15",
+    "consec": 3
+   },
+   {
+    "code": "sz300684",
+    "name": "中石科技",
+    "date": "2026-08-14",
+    "consec": 3
+   },
+   {
+    "code": "sh600103",
+    "name": "青山纸业",
+    "date": "2026-08-25",
+    "consec": 3
+   },
+   {
+    "code": "sz002679",
+    "name": "福建金森",
+    "date": "2026-08-28",
+    "consec": 3
+   },
+   {
+    "code": "sh600127",
+    "name": "金健米业",
+    "date": "2026-09-17",
+    "consec": 3
+   },
+   {
+    "code": "sz000011",
+    "name": "深物业A",
+    "date": "2026-09-28",
+    "consec": 3
+   },
+   {
+    "code": "sz002086",
+    "name": "东方海洋",
+    "date": "2026-11-20",
+    "consec": 3
+   },
+   {
+    "code": "sh600722",
+    "name": "金牛化工",
+    "date": "2026-11-24",
+    "consec": 3
+   },
+   {
+    "code": "sh603186",
+    "name": "华正新材",
+    "date": "2026-11-27",
+    "consec": 3
+   },
+   {
+    "code": "sh600198",
+    "name": "大唐电信",
+    "date": "2026-12-02",
+    "consec": 3
+   },
+   {
+    "code": "sz000545",
+    "name": "金浦钛业",
+    "date": "2026-02-24",
+    "consec": 2
+   },
+   {
+    "code": "sz000636",
+    "name": "风华高科",
+    "date": "2026-02-24",
+    "consec": 2
+   },
+   {
+    "code": "sh600096",
+    "name": "云天化",
+    "date": "2026-02-24",
+    "consec": 2
+   },
+   {
+    "code": "sz000960",
+    "name": "锡业股份",
+    "date": "2026-02-27",
+    "consec": 2
+   },
+   {
+    "code": "sz002155",
+    "name": "湖南黄金",
+    "date": "2026-02-27",
+    "consec": 2
+   },
+   {
+    "code": "sz300483",
+    "name": "首华燃气",
+    "date": "2026-03-02",
+    "consec": 2
+   },
+   {
+    "code": "sh600028",
+    "name": "中国石化",
+    "date": "2026-03-02",
+    "consec": 2
+   },
+   {
+    "code": "sh601857",
+    "name": "中国石油",
+    "date": "2026-03-02",
+    "consec": 2
+   },
+   {
+    "code": "sh600938",
+    "name": "中国海油",
+    "date": "2026-03-02",
+    "consec": 2
+   },
+   {
+    "code": "sh600583",
+    "name": "海油工程",
+    "date": "2026-03-02",
+    "consec": 2
+   },
+   {
+    "code": "sh600256",
+    "name": "广汇能源",
+    "date": "2026-03-02",
+    "consec": 2
+   },
+   {
+    "code": "sz002339",
+    "name": "积成电子",
+    "date": "2026-03-04",
+    "consec": 2
+   }
+  ]
  },
  "target_list": [
   {

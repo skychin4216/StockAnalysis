@@ -2219,10 +2219,22 @@ QMT 挂单实时监控状态机：买入挂单遇暴跌/破位/超时/收盘前�
 回撤观察层：`--check` 打印市场状态+QMT持仓观察信号；`exit_mode=report` 只写 data/records/drawdown_guard.jsonl；`apply_open_policy` 对 CRASH 状态中线新开仓半仓+同锚点上限2只（短/长/基金默认不动）。接入 auto_orders + qmt_order_monitor(5分钟观察)。配置 data/drawdown_guard_config.json。
 
 ## leader/limit_adjust_pattern.py（2026-12-22 新增）
-首板→调整段(1~8日)→连板/强势四日：P1 连续两日涨停 / P2 4日弱日≤1且涨停≥2；分析洗盘段量能/振幅/回撤/均线特征。产物 data/stats_archive/limit_adjust_pattern.json + data/leader/limit_adjust_weights.json。用法：`python smalltools/leader/limit_adjust_pattern.py`。
+首板→调整段(1~8日)→连板/强势四日：P1 连续两日涨停 / P2 4日弱日≤1且涨停≥2；分析洗盘段量能/振幅/回撤/均线特征。2026-12-22 扩展：新增首板后直接连板统计（首板→≥2连板 168/1274=13.2%，≥3连板 28）与首板前 T-5~T-1 特征（直接连板更多来自缩量阴跌低位首板），写入归档 `first_board_continuation`。产物 data/stats_archive/limit_adjust_pattern.json + data/leader/limit_adjust_weights.json。用法：`python smalltools/leader/limit_adjust_pattern.py`。
+
+## leader/limit_adjust_bt.py（2026-12-22 新增）
+洗盘段打分权重回测验证（接生产前）：用 `data/leader/limit_adjust_weights.json` 对 `find_cases` 样本打分，评估 insample / oos_pre(2024-01-01~2026-02-18) / y2025 / walk_forward(2024-01~2025-06 拟合→2025-07~2026-02 测试) 的 AUC、Top10/20/30% 命中提升、分桶与前向 5/10 日收益。结果：OOS top 有提升但前向收益不稳定 → 暂不接生产。归档 `data/stats_archive/limit_adjust_weights_bt.json`。用法：`python smalltools/leader/limit_adjust_bt.py`。
 
 ## strategy/trade/TTradeDiscipline.kt（2026-12-22 新增，APK）
 做T纪律闸：单票每日2次 / 预期差价<1.5%不触发 / 单日亏损后停手；TTradeEngine 查 Room t_trade_records，AutoTradeExecutor 用 pref 台账（TTradeDiscipline.checkPlan/recordFill），与 PC qmt_order_monitor 同口径。
 
 ## ui/gui/qmt_status_tab.py（2026-12-22 新增，exe 独立页）
-QMT系统状态独立页（自动交易组 QMT 页旁边）：顶部状态 chips + 3列卡片网格实时显示全部桥接文件内容（2s刷新）+ 关键日志；不再嵌在 QMT 页分段，不再弹窗。
+QMT系统状态独立页（自动交易组 QMT 页旁边）：顶部状态 chips（含总闸/订单摘要）+ 3列卡片网格实时显示全部桥接文件（2s刷新）+ 关键日志；每卡第一行增加可读状态摘要（订单数/live/token、成交最新状态、心跳 age 等），双击卡片或日志弹出 1180×820 大字号等宽放大窗（可复制），不再嵌在 QMT 页分段。
+
+## ui/gui/holdings_merged_tab.py + trade_tab.py（2026-12-22 exe 修正）
+账户概览工具条「买卖评估/操作方式/逐票实盘/自然语言」等四字按钮移除固定宽度按文字自适应；做T/波段/解套后台建议调用 `t_position.advice(..., store=store)` 传入分片缓存，修复 `board_state` 回退加载整库导致的首次切换 7.9s 卡顿（现单票 0.004s），首次加载即时显示「后台计算中…」。
+
+## qmt/qmt_order_monitor.py + daemon/daemon_health.py（2026-12-22 心跳修复）
+常驻循环新增 `daemon_health.write_heartbeat("qmt_order_monitor", ...)`（启动即刻+每轮写入 mode/phase/trade_window/pending），`DAEMON_KEYS` 登记 `qmt_order_monitor` cmdline 关键字；修复 watchdog 启动自验「25s 未建立心跳」反复终止重拉。验证：`python smalltools/daemon/daemon_ctl.py start qmt_order_monitor` → 已启动（心跳已建立）。
+
+## live/auto_orders.py 数量参数（2026-12-22）
+`data/qmt_bridge/auto_orders_config.json` 新增读取 `qty`（固定每单股数，如 100=一手；覆盖风险预算 sizing，env `AUTO_ORDERS_QTY`）与 `daily_max_orders`（全天 auto_orders 自动单上限；env `AUTO_ORDERS_DAILY_MAX`），与 `max_orders`（每轮上限）配合。当前设置 `max_orders=1 / daily_max_orders=1 / qty=100 / enabled=true`（早盘只取 1 只、每只 1 手、全天只 1 笔；实盘真下单仍受 TRADE_LIVE+四周期闸控制）。

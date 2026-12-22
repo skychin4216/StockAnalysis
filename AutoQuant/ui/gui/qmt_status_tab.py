@@ -15,10 +15,10 @@ import re
 import sys
 import time
 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import Qt, QEvent, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
@@ -78,12 +78,187 @@ def _read_json(path, default=None):
         return default
 
 
+def _fmt_ts(v):
+    try:
+        f = float(v)
+    except Exception:  # noqa: BLE001
+        return str(v or "—")
+    if f > 1e12:
+        f /= 1000.0
+    if f > 1e9:
+        return time.strftime("%m-%d %H:%M:%S", time.localtime(f))
+    return str(v)
+
+
+def _sec_age(v):
+    try:
+        f = float(v)
+    except Exception:  # noqa: BLE001
+        return None
+    if f > 1e12:
+        f /= 1000.0
+    if f <= 0:
+        return None
+    return max(0.0, time.time() - f)
+
+
+def _count_items(obj):
+    if isinstance(obj, list):
+        return len(obj)
+    if isinstance(obj, dict):
+        for k in ("rows", "items", "orders", "deals", "positions", "data", "list",
+                  "symbols", "codes"):
+            v = obj.get(k)
+            if isinstance(v, (list, dict)):
+                return len(v)
+        return len(obj)
+    return 0
+
+
+def _summarize(name, obj, raw=""):
+    """把桥接文件压成一句可读的状态摘要（显示在卡片第一行/放大窗第一行）。"""
+    low = str(name or "").lower()
+    try:
+        if low == "orders.json" and isinstance(obj, dict):
+            orders = obj.get("orders") or []
+            meta = obj.get("meta") or {}
+            tail = []
+            if meta.get("live"):
+                tail.append("实盘单已解锁")
+            if meta.get("token"):
+                tail.append("token已签")
+            if obj.get("updated"):
+                tail.append("更新 " + str(obj.get("updated")))
+            return "订单 %d 笔 · live=%s · token=%s%s" % (
+                len(orders), "开" if meta.get("live") else "关",
+                "有" if meta.get("token") else "无",
+                (" · " + " · ".join(tail)) if tail else "")
+        if low == "fills.json" and isinstance(obj, dict):
+            fills = obj.get("fills") or []
+            cnt = {}
+            for it in fills:
+                st = str((it or {}).get("status") or "?")
+                cnt[st] = cnt.get(st, 0) + 1
+            top = " ".join("%s×%d" % (k, v)
+                           for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])[:3])
+            last = fills[-1] if fills else {}
+            return "成交回报 %d 条 · 最新 %s %s%s" % (
+                len(fills), last.get("ts") or "—", last.get("status") or "—",
+                (" · " + top) if top else "")
+        if low == "live_heartbeat.json" and isinstance(obj, dict):
+            age = _sec_age(obj.get("ts"))
+            return "心跳 %s%s" % ("LIVE" if obj.get("live") else "OFF",
+                                 (" · %ds 前" % int(age)) if age is not None else " · ts=—")
+        if low == "sim_mode.flag" and isinstance(obj, dict):
+            return "模拟模式 %s" % ("开" if obj.get("sim") else "关（实盘账号）")
+        if low == "sim_positions.json" and isinstance(obj, dict):
+            ps = obj.get("positions")
+            n = len(ps) if isinstance(ps, (dict, list)) else 0
+            return "模拟持仓 %d 只 · %s" % (n, _fmt_ts(obj.get("ts")))
+        if low == "auto_orders_config.json" and isinstance(obj, dict):
+            q = obj.get("qty")
+            dm = obj.get("daily_max_orders")
+            return "选股自动单 %s · 每轮上限 %s 只 · 每单 %s%s" % (
+                "开" if obj.get("enabled") else "关",
+                obj.get("max_orders") or "—",
+                ("%s 股" % q) if q else "按风险预算",
+                (" · 全天上限 %s 只" % dm) if dm else "")
+        if low == "data_source.flag" and isinstance(obj, dict):
+            return "数据源 %s" % (obj.get("mode") or obj.get("data_source") or "—")
+        if low == "market_snapshot.json" and isinstance(obj, dict):
+            def _p(k):
+                x = obj.get(k) or {}
+                return x.get("last") or x.get("price") or "—"
+            return "行情快照 %s · 上证 %s · 深成 %s · 创业板 %s" % (
+                obj.get("time") or _fmt_ts(obj.get("ts")), _p("index_000001"),
+                _p("index_399001"), _p("index_399006"))
+        if low == "sim_audit.json" and isinstance(obj, dict):
+            rows = obj.get("rows") or []
+            fs = obj.get("fills_status") or {}
+            return "审计 %d 条 · 成交回报 %s · %s" % (
+                len(rows), fs or "—", _fmt_ts(obj.get("ts")))
+        if low == "short_t_exit_pending.json":
+            n = len(obj) if isinstance(obj, (list, dict)) else 0
+            return "待回补/待退出 %d 项" % n
+        if low in ("orders_export.json", "deals_export.json", "positions_export.json",
+                   "extended_export.json", "financial_export.json", "cb_export.json",
+                   "meta_full_export.json", "pool_export.json",
+                   "period_history_export.json"):
+            n = _count_items(obj)
+            tm = ""
+            if isinstance(obj, dict):
+                tm = obj.get("time") or obj.get("updated") or obj.get("ts")
+            return "导出 %s 条%s" % (n, (" · " + _fmt_ts(tm)) if tm else "")
+        if low == "cancel_orders.json":
+            return "撤单队列 %s 条" % _count_items(obj)
+        if low == "order_events.jsonl":
+            n = len([x for x in (raw or "").splitlines() if x.strip()])
+            return "订单事件 %d 行" % n
+        if low in ("cb_state.json", "cb_signals.json"):
+            return "可转债信号 %s 条" % _count_items(obj)
+    except Exception:  # noqa: BLE001
+        pass
+    if isinstance(obj, dict):
+        keys = list(obj.keys())
+        return "JSON %d 键 · %s" % (len(keys), "、".join(str(k) for k in keys[:6]))
+    if isinstance(obj, list):
+        return "JSON 数组 %d 项" % len(obj)
+    txt = (raw or "").strip()
+    return "文本 %d 字符" % len(txt)
+
+
+class _DblLabel(QLabel):
+    """支持双击回调的 QLabel（卡片摘要/标题点两下即可放大）。"""
+
+    def __init__(self, text="", parent=None):
+        super().__init__(text, parent)
+        self.on_double = None
+
+    def mousePressEvent(self, e):
+        # 必须接收按下事件，否则事件冒泡给滚动区，双击不会回到本控件
+        if callable(self.on_double) and e.button() == Qt.LeftButton:
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if callable(self.on_double) and e.button() == Qt.LeftButton:
+            e.accept()
+            return
+        super().mouseReleaseEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        if callable(self.on_double):
+            self.on_double()
+            e.accept()
+            return
+        super().mouseDoubleClickEvent(e)
+
+
+class _OpenText(QPlainTextEdit):
+    """只读文本框：双击触发回调（放大查看）。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.on_double = None
+        self.viewport().installEventFilter(self)
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.MouseButtonDblClick and callable(self.on_double):
+            self.on_double()
+            return True
+        return super().eventFilter(obj, ev)
+
+
 class _FileCard(QFrame):
     def __init__(self, name, parent=None):
         super().__init__(parent)
         self.name = name
         self._sig = None
+        self.on_open = None
+        self._summary = "—"
         self.setObjectName("fileCard")
+        self.setToolTip("双击放大查看")
         self.setStyleSheet(
             "QFrame#fileCard{background:#111923;border:1px solid #223040;border-radius:10px;}"
             "QFrame#fileCard:hover{border-color:#2f8fbf;}")
@@ -95,7 +270,8 @@ class _FileCard(QFrame):
         self.dot = QLabel("●")
         self.dot.setStyleSheet("color:#69F0AE;font-size:10px;")
         head.addWidget(self.dot)
-        self.title = QLabel(name)
+        self.title = _DblLabel(name)
+        self.title.on_double = self._open
         self.title.setStyleSheet("color:#9FE7FF;font-size:11px;font-weight:bold;"
                                  "font-family:Consolas;")
         head.addWidget(self.title, 1)
@@ -103,17 +279,33 @@ class _FileCard(QFrame):
         self.meta.setStyleSheet("color:#7E8D9F;font-size:9px;font-family:Consolas;")
         head.addWidget(self.meta)
         v.addLayout(head)
-        self.body = QPlainTextEdit()
+        # 第一行状态摘要（人话），原始 JSON 在下方
+        self.summary = _DblLabel("状态读取中…")
+        self.summary.on_double = self._open
+        self.summary.setStyleSheet("color:#E6F1FA;font-size:11px;font-weight:bold;"
+                                   "font-family:Consolas;")
+        self.summary.setWordWrap(True)
+        v.addWidget(self.summary)
+        self.body = _OpenText()
         self.body.setReadOnly(True)
         self.body.setLineWrapMode(QPlainTextEdit.NoWrap)
-        self.body.setMinimumHeight(130)
-        self.body.setMaximumHeight(240)
+        self.body.setMinimumHeight(120)
+        self.body.setMaximumHeight(230)
+        self.body.on_double = self._open
         self.body.setStyleSheet(
             "QPlainTextEdit{background:#0B1016;color:#CFE3F2;border:1px solid #1A2430;"
             "border-radius:6px;font-family:Consolas;font-size:10px;padding:4px;}"
             "QScrollBar:vertical{background:#0B1016;width:7px;}"
             "QScrollBar::handle:vertical{background:#25465C;border-radius:3px;}")
         v.addWidget(self.body, 1)
+
+    def _open(self):
+        if callable(self.on_open):
+            self.on_open(self.name)
+
+    def mouseDoubleClickEvent(self, e):
+        self._open()
+        super().mouseDoubleClickEvent(e)
 
     def update_file(self, path):
         try:
@@ -122,6 +314,8 @@ class _FileCard(QFrame):
             self._sig = None
             self.dot.setStyleSheet("color:#FF5252;font-size:10px;")
             self.meta.setText("缺失")
+            self._summary = "文件不存在"
+            self.summary.setText(self._summary)
             self.body.setPlainText("（文件不存在）")
             return
         sig = (st.st_mtime_ns, st.st_size)
@@ -134,6 +328,8 @@ class _FileCard(QFrame):
             return
         self._sig = sig
         text = ""
+        obj = None
+        raw_s = ""
         try:
             if st.st_size > MAX_BYTES:
                 text = "（文件较大 %s，仅显示大小/更新时间）" % _fmt_size(st.st_size)
@@ -153,6 +349,9 @@ class _FileCard(QFrame):
         except Exception as e:  # noqa: BLE001
             text = "读取失败: %s" % e
         self.body.setPlainText(text)
+        self._summary = _summarize(self.name, obj, raw_s)
+        self.summary.setText(self._summary)
+        self.summary.setToolTip("双击放大查看 · %s" % self._summary)
 
 
 class QmtStatusTab(QWidget):
@@ -190,11 +389,14 @@ class QmtStatusTab(QWidget):
         self.chip_hb = self._chip("心跳 —")
         self.chip_log = self._chip("日志 —")
         self.chip_acct = self._chip("账户 —")
-        for c in (self.chip_src, self.chip_banner, self.chip_hb, self.chip_log, self.chip_acct):
+        self.chip_flow = self._chip("闸门 —")
+        for c in (self.chip_src, self.chip_banner, self.chip_hb, self.chip_log,
+                  self.chip_acct, self.chip_flow):
             head.addWidget(c)
         head.addStretch(1)
         self.upd_lbl = QLabel("—")
         self.upd_lbl.setStyleSheet("color:#7E8D9F;font-size:10px;")
+        self.upd_lbl.setToolTip("双击任意卡片可放大查看完整内容")
         head.addWidget(self.upd_lbl)
         self.auto_chk = QCheckBox("实时 2s")
         self.auto_chk.setChecked(True)
@@ -234,13 +436,15 @@ class QmtStatusTab(QWidget):
         log_cap = QLabel("QMT 关键工作日志（WBO_BUILD / SUBMIT / PASSORDER / DEAL / BLOCKED / ORDERS_EXPORT）")
         log_cap.setStyleSheet("color:#4FC3F7;font-size:11px;font-weight:bold;")
         v.addWidget(log_cap)
-        self.log_box = QPlainTextEdit()
+        self.log_box = _OpenText()
         self.log_box.setReadOnly(True)
         self.log_box.setMaximumBlockCount(600)
         self.log_box.setMinimumHeight(220)
+        self.log_box.on_double = self._open_log_big
         self.log_box.setStyleSheet(
             "QPlainTextEdit{background:#0B1016;color:#FFCF8A;border:1px solid #223040;"
             "border-radius:10px;font-family:Consolas;font-size:10px;padding:6px;}")
+        self.log_box.setToolTip("双击放大查看")
         v.addWidget(self.log_box)
         scroll.setWidget(host)
         root.addWidget(scroll, 1)
@@ -296,6 +500,7 @@ class QmtStatusTab(QWidget):
         cols = 3
         for idx, n in enumerate(names):
             card = _FileCard(n, self.grid_host)
+            card.on_open = self._open_file_big
             self.grid.addWidget(card, idx // cols, idx % cols)
             self._cards[n] = card
         for c in range(cols):
@@ -367,6 +572,73 @@ class QmtStatusTab(QWidget):
             "color:%s;background:#111923;border:1px solid #223040;"
             "border-radius:10px;padding:3px 10px;font-size:10px;font-family:Consolas;" % col)
 
+    def _show_big(self, title, summary, text):
+        """放大查看窗口：大字号等宽文本 + 顶部状态摘要 + 复制。"""
+        dlg = QDialog(self)
+        dlg.setWindowTitle(title)
+        dlg.resize(1180, 820)
+        lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(10, 8, 10, 8)
+        lay.setSpacing(6)
+        lab = QLabel(summary)
+        lab.setStyleSheet("color:#E6F1FA;font-size:14px;font-weight:bold;"
+                          "font-family:Consolas;")
+        lab.setWordWrap(True)
+        lay.addWidget(lab)
+        box = QPlainTextEdit()
+        box.setReadOnly(True)
+        box.setLineWrapMode(QPlainTextEdit.NoWrap)
+        box.setPlainText(text)
+        box.setStyleSheet(
+            "QPlainTextEdit{background:#0B1016;color:#CFE3F2;border:1px solid #223040;"
+            "border-radius:8px;font-family:Consolas;font-size:14px;padding:8px;}"
+            "QScrollBar:vertical{background:#0B1016;width:8px;}"
+            "QScrollBar::handle:vertical{background:#25465C;border-radius:4px;}")
+        lay.addWidget(box, 1)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        bc = QPushButton("复制内容")
+        bc.clicked.connect(lambda: QApplication.clipboard().setText(text))
+        row.addWidget(bc)
+        bclose = QPushButton("关闭")
+        bclose.clicked.connect(dlg.accept)
+        row.addWidget(bclose)
+        lay.addLayout(row)
+        dlg.setAttribute(Qt.WA_DeleteOnClose, True)
+        self._big_dlg = dlg
+        dlg.show()
+
+    def _open_file_big(self, name):
+        path = os.path.join(_BRIDGE, name)
+        text = ""
+        obj = None
+        try:
+            if os.path.isfile(path):
+                with io.open(path, "r", encoding="utf-8", errors="replace") as f:
+                    raw = f.read(2000000)
+                raw_s = raw.strip()
+                if name.endswith(".json") or raw_s[:1] in ("{", "["):
+                    try:
+                        obj = json.loads(raw_s)
+                        raw = json.dumps(obj, ensure_ascii=False, indent=2)
+                    except Exception:  # noqa: BLE001
+                        pass
+                text = raw[:400000]
+            else:
+                text = "（文件不存在）"
+        except Exception as e:  # noqa: BLE001
+            text = "读取失败: %s" % e
+        summ = _summarize(name, obj, text)
+        self._show_big("%s · 放大查看" % name, "状态：%s" % summ, text)
+
+    def _open_log_big(self):
+        lc = self._log_cache
+        lines = lc.get("lines") or []
+        text = "\n".join(lines) or "（暂无关键日志）"
+        summ = "版本 %s · 日志文件 %s · %d 行" % (
+            lc.get("banner") or "—", lc.get("file") or "—", len(lines))
+        self._show_big("QMT 关键日志 · 放大查看", summ, text)
+
     def refresh(self):
         try:
             self._read_log()
@@ -419,7 +691,30 @@ class QmtStatusTab(QWidget):
             for n in names:
                 self._cards[n].update_file(os.path.join(_BRIDGE, n))
             self.log_box.setPlainText("\n".join(lc.get("lines") or []) or "（暂无关键日志）")
-            self.upd_lbl.setText("更新 %s" % time.strftime("%H:%M:%S"))
+            # 总闸/四周期 + 订单/成交一行摘要（页面第一行 chips 内）
+            try:
+                flags = _read_json(_FLAGS, {}) or {}
+                order_obj = _read_json(os.path.join(_BRIDGE, "orders.json"), {}) or {}
+                fills_obj = _read_json(os.path.join(_BRIDGE, "fills.json"), {}) or {}
+                p_open = sum(1 for k in ("LIVE_SHORT", "LIVE_MID", "LIVE_LONG", "LIVE_FUND")
+                             if flags.get(k))
+                gate_on = bool(flags.get("TRADE_LIVE"))
+                n_orders = len(order_obj.get("orders") or []) \
+                    if isinstance(order_obj, dict) else 0
+                fl = (fills_obj.get("fills") or [{}]) if isinstance(fills_obj, dict) else [{}]
+                f_last = fl[-1] if fl else {}
+                ftxt = "实盘闸 %s·周期%d/4 · 订单 %d · 成交%s" % (
+                    "开" if gate_on else "关", p_open, n_orders,
+                    f_last.get("status") or "—")
+                if gate_on:
+                    self._set_chip(self.chip_flow, ftxt, warn=True)
+                elif n_orders:
+                    self._set_chip(self.chip_flow, ftxt, ok=False)
+                else:
+                    self._set_chip(self.chip_flow, ftxt, ok=True)
+            except Exception:  # noqa: BLE001
+                self._set_chip(self.chip_flow, "闸门 —")
+            self.upd_lbl.setText("更新 %s · 双击卡片放大" % time.strftime("%H:%M:%S"))
         except Exception as e:  # noqa: BLE001
             try:
                 self.upd_lbl.setText("刷新异常: %s" % str(e)[:80])
