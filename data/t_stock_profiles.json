@@ -3,6 +3,32 @@
   "spread": 0.01,
   "lot": 20000,
   "rebuy": "auto",
-  "updated_at": "2026-12-23 10:30:00"
+  "updated_at": "2026-12-23 22:54:20",
+  "window": [
+   "09:30",
+   "14:30"
+  ],
+  "backtest": {
+   "win_120d": "2026-07-01~2026-12-23",
+   "best_profit": {
+    "step": 0.02,
+    "lot": 40000,
+    "hit_rate": 44.2,
+    "profit": 41171.2
+   },
+   "best_balance": {
+    "step": 0.01,
+    "lot": 20000,
+    "hit_rate": 72.5,
+    "profit": 16429
+   },
+   "best_hit_rate": {
+    "step": 0.005,
+    "lot": 40000,
+    "hit_rate": 87.5
+   },
+   "session_hint": "13:00-14:00 低点最多(2/2日)，09:30-10:30 易冲高",
+   "source": "data/stats_archive/etf_t_backtest_588170.json"
+  }
  }
 }

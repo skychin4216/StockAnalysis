@@ -1,0 +1,390 @@
+{
+ "code": "588170",
+ "name": "科创半导体ETF华夏",
+ "daily_window": "2026-07-01~2026-12-23(120日)",
+ "minute_days": [
+  "2026-12-18",
+  "2026-12-19"
+ ],
+ "fee": "单边万3，单轮最低6元，ETF免印花税",
+ "caliber": "保守：高抛=开盘+step/2，回落至高抛-step接回；当日high≥高抛且low≤接回才算完成",
+ "by_step_lot20000": [
+  {
+   "step": 0.005,
+   "lot": 20000,
+   "days": 120,
+   "hit": 105,
+   "hit_rate_pct": 87.5,
+   "no_high": 5,
+   "sell_no_rebuy": 10,
+   "profit": 9350.0,
+   "profit_per_day": 77.92
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "days": 120,
+   "hit": 87,
+   "hit_rate_pct": 72.5,
+   "no_high": 14,
+   "sell_no_rebuy": 19,
+   "profit": 16428.8,
+   "profit_per_day": 136.91
+  },
+  {
+   "step": 0.015,
+   "lot": 20000,
+   "days": 120,
+   "hit": 70,
+   "hit_rate_pct": 58.3,
+   "no_high": 19,
+   "sell_no_rebuy": 31,
+   "profit": 20204.4,
+   "profit_per_day": 168.37
+  },
+  {
+   "step": 0.02,
+   "lot": 20000,
+   "days": 120,
+   "hit": 53,
+   "hit_rate_pct": 44.2,
+   "no_high": 30,
+   "sell_no_rebuy": 37,
+   "profit": 20585.6,
+   "profit_per_day": 171.55
+  },
+  {
+   "step": 0.025,
+   "lot": 20000,
+   "days": 120,
+   "hit": 39,
+   "hit_rate_pct": 32.5,
+   "no_high": 40,
+   "sell_no_rebuy": 41,
+   "profit": 19035.3,
+   "profit_per_day": 158.63
+  },
+  {
+   "step": 0.03,
+   "lot": 20000,
+   "days": 120,
+   "hit": 26,
+   "hit_rate_pct": 21.7,
+   "no_high": 47,
+   "sell_no_rebuy": 47,
+   "profit": 15274.7,
+   "profit_per_day": 127.29
+  }
+ ],
+ "grid": {
+  "0.005|10000": {
+   "step": 0.005,
+   "lot": 10000,
+   "days": 120,
+   "hit": 105,
+   "hit_rate_pct": 87.5,
+   "no_high": 5,
+   "sell_no_rebuy": 10,
+   "profit": 4598.6,
+   "profit_per_day": 38.32
+  },
+  "0.005|20000": {
+   "step": 0.005,
+   "lot": 20000,
+   "days": 120,
+   "hit": 105,
+   "hit_rate_pct": 87.5,
+   "no_high": 5,
+   "sell_no_rebuy": 10,
+   "profit": 9350.0,
+   "profit_per_day": 77.92
+  },
+  "0.005|30000": {
+   "step": 0.005,
+   "lot": 30000,
+   "days": 120,
+   "hit": 105,
+   "hit_rate_pct": 87.5,
+   "no_high": 5,
+   "sell_no_rebuy": 10,
+   "profit": 14025.1,
+   "profit_per_day": 116.88
+  },
+  "0.005|40000": {
+   "step": 0.005,
+   "lot": 40000,
+   "days": 120,
+   "hit": 105,
+   "hit_rate_pct": 87.5,
+   "no_high": 5,
+   "sell_no_rebuy": 10,
+   "profit": 18700.0,
+   "profit_per_day": 155.83
+  },
+  "0.010|10000": {
+   "step": 0.01,
+   "lot": 10000,
+   "days": 120,
+   "hit": 87,
+   "hit_rate_pct": 72.5,
+   "no_high": 14,
+   "sell_no_rebuy": 19,
+   "profit": 8158.0,
+   "profit_per_day": 67.98
+  },
+  "0.010|20000": {
+   "step": 0.01,
+   "lot": 20000,
+   "days": 120,
+   "hit": 87,
+   "hit_rate_pct": 72.5,
+   "no_high": 14,
+   "sell_no_rebuy": 19,
+   "profit": 16428.8,
+   "profit_per_day": 136.91
+  },
+  "0.010|30000": {
+   "step": 0.01,
+   "lot": 30000,
+   "days": 120,
+   "hit": 87,
+   "hit_rate_pct": 72.5,
+   "no_high": 14,
+   "sell_no_rebuy": 19,
+   "profit": 24643.2,
+   "profit_per_day": 205.36
+  },
+  "0.010|40000": {
+   "step": 0.01,
+   "lot": 40000,
+   "days": 120,
+   "hit": 87,
+   "hit_rate_pct": 72.5,
+   "no_high": 14,
+   "sell_no_rebuy": 19,
+   "profit": 32857.7,
+   "profit_per_day": 273.81
+  },
+  "0.015|10000": {
+   "step": 0.015,
+   "lot": 10000,
+   "days": 120,
+   "hit": 70,
+   "hit_rate_pct": 58.3,
+   "no_high": 19,
+   "sell_no_rebuy": 31,
+   "profit": 10060.1,
+   "profit_per_day": 83.83
+  },
+  "0.015|20000": {
+   "step": 0.015,
+   "lot": 20000,
+   "days": 120,
+   "hit": 70,
+   "hit_rate_pct": 58.3,
+   "no_high": 19,
+   "sell_no_rebuy": 31,
+   "profit": 20204.4,
+   "profit_per_day": 168.37
+  },
+  "0.015|30000": {
+   "step": 0.015,
+   "lot": 30000,
+   "days": 120,
+   "hit": 70,
+   "hit_rate_pct": 58.3,
+   "no_high": 19,
+   "sell_no_rebuy": 31,
+   "profit": 30306.6,
+   "profit_per_day": 252.56
+  },
+  "0.015|40000": {
+   "step": 0.015,
+   "lot": 40000,
+   "days": 120,
+   "hit": 70,
+   "hit_rate_pct": 58.3,
+   "no_high": 19,
+   "sell_no_rebuy": 31,
+   "profit": 40408.8,
+   "profit_per_day": 336.74
+  },
+  "0.020|10000": {
+   "step": 0.02,
+   "lot": 10000,
+   "days": 120,
+   "hit": 53,
+   "hit_rate_pct": 44.2,
+   "no_high": 30,
+   "sell_no_rebuy": 37,
+   "profit": 10263.4,
+   "profit_per_day": 85.53
+  },
+  "0.020|20000": {
+   "step": 0.02,
+   "lot": 20000,
+   "days": 120,
+   "hit": 53,
+   "hit_rate_pct": 44.2,
+   "no_high": 30,
+   "sell_no_rebuy": 37,
+   "profit": 20585.6,
+   "profit_per_day": 171.55
+  },
+  "0.020|30000": {
+   "step": 0.02,
+   "lot": 30000,
+   "days": 120,
+   "hit": 53,
+   "hit_rate_pct": 44.2,
+   "no_high": 30,
+   "sell_no_rebuy": 37,
+   "profit": 30878.3,
+   "profit_per_day": 257.32
+  },
+  "0.020|40000": {
+   "step": 0.02,
+   "lot": 40000,
+   "days": 120,
+   "hit": 53,
+   "hit_rate_pct": 44.2,
+   "no_high": 30,
+   "sell_no_rebuy": 37,
+   "profit": 41171.2,
+   "profit_per_day": 343.09
+  },
+  "0.025|10000": {
+   "step": 0.025,
+   "lot": 10000,
+   "days": 120,
+   "hit": 39,
+   "hit_rate_pct": 32.5,
+   "no_high": 40,
+   "sell_no_rebuy": 41,
+   "profit": 9497.5,
+   "profit_per_day": 79.15
+  },
+  "0.025|20000": {
+   "step": 0.025,
+   "lot": 20000,
+   "days": 120,
+   "hit": 39,
+   "hit_rate_pct": 32.5,
+   "no_high": 40,
+   "sell_no_rebuy": 41,
+   "profit": 19035.3,
+   "profit_per_day": 158.63
+  },
+  "0.025|30000": {
+   "step": 0.025,
+   "lot": 30000,
+   "days": 120,
+   "hit": 39,
+   "hit_rate_pct": 32.5,
+   "no_high": 40,
+   "sell_no_rebuy": 41,
+   "profit": 28552.9,
+   "profit_per_day": 237.94
+  },
+  "0.025|40000": {
+   "step": 0.025,
+   "lot": 40000,
+   "days": 120,
+   "hit": 39,
+   "hit_rate_pct": 32.5,
+   "no_high": 40,
+   "sell_no_rebuy": 41,
+   "profit": 38070.5,
+   "profit_per_day": 317.25
+  },
+  "0.030|10000": {
+   "step": 0.03,
+   "lot": 10000,
+   "days": 120,
+   "hit": 26,
+   "hit_rate_pct": 21.7,
+   "no_high": 47,
+   "sell_no_rebuy": 47,
+   "profit": 7626.1,
+   "profit_per_day": 63.55
+  },
+  "0.030|20000": {
+   "step": 0.03,
+   "lot": 20000,
+   "days": 120,
+   "hit": 26,
+   "hit_rate_pct": 21.7,
+   "no_high": 47,
+   "sell_no_rebuy": 47,
+   "profit": 15274.7,
+   "profit_per_day": 127.29
+  },
+  "0.030|30000": {
+   "step": 0.03,
+   "lot": 30000,
+   "days": 120,
+   "hit": 26,
+   "hit_rate_pct": 21.7,
+   "no_high": 47,
+   "sell_no_rebuy": 47,
+   "profit": 22912.0,
+   "profit_per_day": 190.93
+  },
+  "0.030|40000": {
+   "step": 0.03,
+   "lot": 40000,
+   "days": 120,
+   "hit": 26,
+   "hit_rate_pct": 21.7,
+   "no_high": 47,
+   "sell_no_rebuy": 47,
+   "profit": 30549.3,
+   "profit_per_day": 254.58
+  }
+ },
+ "best_profit": {
+  "step": 0.02,
+  "lot": 40000,
+  "days": 120,
+  "hit": 53,
+  "hit_rate_pct": 44.2,
+  "no_high": 30,
+  "sell_no_rebuy": 37,
+  "profit": 41171.2,
+  "profit_per_day": 343.09
+ },
+ "best_hit_rate": {
+  "step": 0.005,
+  "lot": 40000,
+  "days": 120,
+  "hit": 105,
+  "hit_rate_pct": 87.5,
+  "no_high": 5,
+  "sell_no_rebuy": 10,
+  "profit": 18700.0,
+  "profit_per_day": 155.83
+ },
+ "minute_session": {
+  "09:30-10:30": {
+   "days": 2,
+   "high_here": 1,
+   "low_here": 0
+  },
+  "10:30-11:30": {
+   "days": 2,
+   "high_here": 0,
+   "low_here": 0
+  },
+  "13:00-14:00": {
+   "days": 2,
+   "high_here": 1,
+   "low_here": 2
+  },
+  "14:00-15:00": {
+   "days": 2,
+   "high_here": 0,
+   "low_here": 1
+  }
+ },
+ "ts": "2026-12-23 22:54:09"
+}
