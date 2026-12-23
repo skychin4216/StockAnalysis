@@ -756,7 +756,7 @@ class TradeOpsTab(QWidget):
             box = QPlainTextEdit()
             box.setReadOnly(True)
             box.setPlainText(self._readme_text())
-            box.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:11px;")
+            box.setStyleSheet("background:#121A24; color:#CFD8E3; font-family:Consolas; font-size:15px;")
             lay.addWidget(box, 1)
             row = QHBoxLayout()
             row.addStretch(1)

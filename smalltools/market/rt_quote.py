@@ -157,6 +157,96 @@ def _qmt_ticks(max_age=180.0):
     return ticks
 
 
+_QMT_SRC_CACHE = {}
+
+
+def _qmt_live_map(max_age=180.0):
+    """聚合 QMT 本地实时源（用户口径：**PC 所有数据 QMT 优先**）。
+
+    按新鲜度/精度优先级：
+      1. tick_export.json      —— QMT 逐票 get_full_tick 实时快照（盘中每 5s）
+      2. market_snapshot.json  —— QMT 指数 + 观测股实时快照（每 ~10s）
+      3. kline_export.json     —— QMT 当日日线 bar 的 close（仅 date==今天才算实时）
+    返回 {code6: {price, pre_close, open, high, low, volume, src}}。
+    """
+    import datetime as _dt
+    import io as _io
+    import json as _json
+    now = time.time()
+    today = _dt.date.today().isoformat().replace("-", "")
+    out = {}
+
+    def _fresh(p, age):
+        try:
+            return now - os.path.getmtime(p) <= age
+        except OSError:
+            return False
+
+    # 1) tick_export.json
+    p_tick = os.path.join(ROOT, "data", "qmt_bridge", "tick_export.json")
+    if _fresh(p_tick, max_age):
+        try:
+            doc = _json.load(_io.open(p_tick, encoding="utf-8"))
+            for k, t in (doc.get("ticks") or {}).items():
+                px = float(t.get("price") or 0)
+                if px <= 0:
+                    continue
+                out["".join(ch for ch in str(k) if ch.isdigit())[-6:]] = {
+                    "price": px, "pre_close": float(t.get("pre_close") or 0),
+                    "open": float(t.get("open") or 0), "high": float(t.get("high") or px),
+                    "low": float(t.get("low") or px), "volume": float(t.get("volume") or 0),
+                    "src": "qmt_tick", "time": str(t.get("time") or "")}
+        except Exception:  # noqa: BLE001
+            pass
+
+    # 2) market_snapshot.json（指数 index_XXXXXX / 个股 stock_XXXXXX）
+    p_sn = os.path.join(ROOT, "data", "qmt_bridge", "market_snapshot.json")
+    if _fresh(p_sn, max_age):
+        try:
+            doc = _json.load(_io.open(p_sn, encoding="utf-8"))
+            for k, t in (doc.get("ticks") or {}).items():
+                pass
+            for k, v in doc.items():
+                if not (k.startswith("index_") or k.startswith("stock_")) or not isinstance(v, dict):
+                    continue
+                px = float(v.get("last") or 0)
+                if px <= 0:
+                    continue
+                c6 = "".join(ch for ch in k if ch.isdigit())[-6:]
+                out.setdefault(c6, {
+                    "price": px, "pre_close": float(v.get("pre_close") or 0),
+                    "open": float(v.get("open") or 0), "high": float(v.get("high") or px),
+                    "low": float(v.get("low") or px), "volume": float(v.get("volume") or 0),
+                    "src": "qmt_snapshot"})
+        except Exception:  # noqa: BLE001
+            pass
+
+    # 3) kline_export.json 当日 bar（严格 date==今天，绝不用旧收盘当实时价）
+    p_ke = os.path.join(ROOT, "data", "qmt_bridge", "kline_export.json")
+    if _fresh(p_ke, max(600.0, max_age)):
+        try:
+            doc = _json.load(_io.open(p_ke, encoding="utf-8"))
+            for k, arr in (doc.get("bars") or {}).items():
+                if not arr:
+                    continue
+                last = arr[-1]
+                d = str(last.get("date") or "").replace("-", "")
+                if d != today:
+                    continue
+                px = float(last.get("close") or 0)
+                if px <= 0:
+                    continue
+                c6 = str(k).split(".")[0][-6:]
+                out.setdefault(c6, {
+                    "price": px, "pre_close": 0.0,
+                    "open": float(last.get("open") or 0), "high": float(last.get("high") or px),
+                    "low": float(last.get("low") or px), "volume": float(last.get("volume") or 0),
+                    "src": "qmt_kline_today"})
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
 def rt_quote(codes):
     """codes: 6 位或 sh/sz/bj 前缀。返回 {归一代码: {...实时字段...}}。
 
@@ -186,28 +276,28 @@ def rt_quote(codes):
     now = time.time()
     ttl = _ttl()
     need, out = [], {}
-    # 0) QMT 源优先（有 QMT 且快照新鲜时不再打外网；缺的票仍走腾讯）
+    # 0) QMT 源优先（tick_export / market_snapshot / kline_export 当日）——用户强制口径
     if str(os.environ.get('QMT_TICK_FIRST', 'on')).strip().lower() not in ('0', 'off', 'false', 'no'):
-        qm = _qmt_ticks()
-        if qm:
-            for c in codes:
-                k = _norm(c)
-                t = qm.get(k) or qm.get(k[-6:])
-                if not t:
-                    continue
-                px = float(t.get('price') or 0)
-                if px <= 0:
-                    continue
-                out[k] = {'name': '', 'price': px,
-                          'pre_close': float(t.get('pre_close') or 0),
-                          'open': float(t.get('open') or 0),
-                          'high': float(t.get('high') or px),
-                          'low': float(t.get('low') or px),
-                          'volume': float(t.get('volume') or 0),
-                          'amount': float(t.get('amount') or 0),
-                          'chg_pct': ((px / float(t.get('pre_close') or px) - 1) * 100)
-                          if float(t.get('pre_close') or 0) > 0 else 0.0,
-                          'time': str(t.get('time') or ''), 'src': 'qmt'}
+        qm = _qmt_live_map()
+        for c in codes:
+            k = _norm(c)
+            t = qm.get(k[-6:])
+            if not t:
+                continue
+            px = float(t.get('price') or 0)
+            if px <= 0:
+                continue
+            pre = float(t.get('pre_close') or 0)
+            out[k] = {'name': '', 'price': px,
+                      'pre_close': pre,
+                      'open': float(t.get('open') or 0),
+                      'high': float(t.get('high') or px),
+                      'low': float(t.get('low') or px),
+                      'volume': float(t.get('volume') or 0),
+                      'amount': float(t.get('amount') or 0),
+                      'chg_pct': ((px / pre - 1) * 100) if pre > 0 else 0.0,
+                      'time': str(t.get('time') or ''), 'src': t.get('src', 'qmt')}
+        out['_qmt_hits'] = len(out)
     with _LOCK:
         for c in codes:
             k = _norm(c)
@@ -251,6 +341,8 @@ def rt_quote(codes):
             keep = sorted(_CACHE.items(), key=lambda kv: -kv[1][0])[:2000]
             _CACHE.clear()
             _CACHE.update(dict(keep))
+    for _k, _d in parsed.items():
+        _d['src'] = 'tencent'
     out.update(parsed)
     return out
 

@@ -62,11 +62,11 @@ class ToolsTab(QWidget):
 
         top = QHBoxLayout()
         title = QLabel("🧰 命令中心")
-        title.setStyleSheet("font-weight:bold;color:#FFD54F;font-size:13px;")
+        title.setStyleSheet("font-weight:bold;color:#FFD54F;font-size:15px;")
         top.addWidget(title)
         self.info = QLabel("")
         self.info.setWordWrap(True)
-        self.info.setStyleSheet("color:#90A4AE;font-size:11px;")
+        self.info.setStyleSheet("color:#90A4AE;font-size:15px;")
         top.addWidget(self.info, 1)
         self.btn_selfcheck = QPushButton("🔍 环境自检")
         self.btn_selfcheck.setMinimumHeight(30)
@@ -103,11 +103,11 @@ class ToolsTab(QWidget):
         rv.setSpacing(5)
 
         self.detail_title = QLabel("选择左侧命令")
-        self.detail_title.setStyleSheet("font-weight:bold;font-size:13px;")
+        self.detail_title.setStyleSheet("font-weight:bold;font-size:15px;")
         rv.addWidget(self.detail_title)
         self.detail_desc = QLabel("")
         self.detail_desc.setWordWrap(True)
-        self.detail_desc.setStyleSheet("color:#8A94A6;font-size:11px;")
+        self.detail_desc.setStyleSheet("color:#8A94A6;font-size:15px;")
         rv.addWidget(self.detail_desc)
 
         row_func = QHBoxLayout()
@@ -166,7 +166,7 @@ class ToolsTab(QWidget):
         rv.addLayout(row_free)
 
         self.status = QLabel("就绪")
-        self.status.setStyleSheet("color:#666;font-size:11px;")
+        self.status.setStyleSheet("color:#666;font-size:15px;")
         rv.addWidget(self.status)
 
         self.log = QPlainTextEdit()
@@ -456,7 +456,7 @@ class ToolsTab(QWidget):
             penv = {}
         self._busy = True
         self.btn_run.setEnabled(False)
-        self.status.setStyleSheet("color:#E65100;font-size:11px;")
+        self.status.setStyleSheet("color:#E65100;font-size:15px;")
         self.status.setText("⏳ 运行中：%s" % label)
         self.log.appendPlainText("\n$ %s %s" % (exe, " ".join(str(a) for a in args)))
         proc = QProcess(self)
@@ -491,7 +491,7 @@ class ToolsTab(QWidget):
         self.btn_run.setEnabled(self._cur is not None)
         ok = (code == 0)
         self.status.setText(("✅ 完成（rc=%s）" % code) if ok else ("❌ 失败（rc=%s）" % code))
-        self.status.setStyleSheet("color:%s;font-size:11px;"
+        self.status.setStyleSheet("color:%s;font-size:15px;"
                                   % ("#2ecc71" if ok else "#ff5252"))
         proc = self._proc
         self._proc = None
@@ -578,4 +578,4 @@ class ToolsTab(QWidget):
             pass
         self.log.appendPlainText("\n" + "\n".join(lines))
         self.status.setText("✅ 环境自检完成")
-        self.status.setStyleSheet("color:#2ecc71;font-size:11px;")
+        self.status.setStyleSheet("color:#2ecc71;font-size:15px;")

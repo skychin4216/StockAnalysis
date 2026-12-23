@@ -117,7 +117,7 @@ class StrategyListTab(QWidget):
 
         # 标题行
         self.title = QLabel("策略清单")
-        self.title.setStyleSheet("font-size:14px;font-weight:bold;color:#FFB74D;")
+        self.title.setStyleSheet("font-size:15px;font-weight:bold;color:#FFB74D;")
         v.addWidget(self.title)
 
         # 控制条：热门周期 | 交易日 | 重置 | 仅主板
@@ -165,7 +165,7 @@ class StrategyListTab(QWidget):
 
         # 状态 + 进度
         self.status = QLabel("就绪")
-        self.status.setStyleSheet("color:#8A8F98;font-size:11px;")
+        self.status.setStyleSheet("color:#8A8F98;font-size:15px;")
         v.addWidget(self.status)
         self.progress = QProgressBar()
         self.progress.setMaximumHeight(6)
@@ -181,12 +181,14 @@ class StrategyListTab(QWidget):
         self.tree.setColumnWidth(1, 70)
         self.tree.setColumnWidth(2, 90)
         self.tree.itemChanged.connect(self._on_item_changed)
+        # 2026-12-23：点具体策略 → 像选股 Pipeline 那样显示该 usecase 对应的 pipeline 图
+        self.tree.itemClicked.connect(self._on_item_clicked)
         split.addWidget(self.tree)
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(4000)
-        self.log.setStyleSheet("font-family:Consolas,monospace;font-size:11px;")
+        self.log.setStyleSheet("font-family:Consolas,monospace;font-size:15px;")
         split.addWidget(self.log)
         split.setSizes([420, 220])
         v.addWidget(split, 1)
@@ -195,7 +197,7 @@ class StrategyListTab(QWidget):
     def _btn(text, color, slot):
         b = QPushButton(text)
         b.setStyleSheet(
-            "QPushButton{background:%s;color:white;font-size:11px;padding:4px 10px;border-radius:6px;}"
+            "QPushButton{background:%s;color:white;font-size:15px;padding:4px 10px;border-radius:6px;}"
             "QPushButton:hover{opacity:.9;}" % color
         )
         b.clicked.connect(slot)
@@ -247,6 +249,48 @@ class StrategyListTab(QWidget):
                 top.addChild(it)
             top.setExpanded(True)
         self.tree.blockSignals(False)
+
+    def _on_item_clicked(self, item, _col):
+        """点某个 usecase → 渲染其引用的 pipeline 流程图（HTML，系统浏览器打开）。"""
+        if item is None or item.childCount() > 0:
+            return
+        name = str(item.text(0) or "").strip()
+        if not name:
+            return
+        try:
+            from ui.gui import pipeline_flow as PF
+            usdir = _usecases_dir()
+            # 找 <name>_usecase.xml
+            up = os.path.join(usdir, name + "_usecase.xml")
+            if not os.path.isfile(up):
+                cands = [os.path.join(usdir, f) for f in os.listdir(usdir)
+                         if f.endswith("_usecase.xml") and name in f]
+                up = cands[0] if cands else ""
+            if not up or not os.path.isfile(up):
+                self._log("未找到 %s 对应的 usecase XML" % name)
+                return
+            import xml.etree.ElementTree as _ET
+            root = _ET.parse(up).getroot()
+            pipelines = []
+            refs = [pl.get("ref") or "" for pl in root.iter("pipeline")]
+            for ref in refs:
+                rp = os.path.join(os.path.dirname(os.path.dirname(_usecases_dir())), ref)
+                if not os.path.isfile(rp):
+                    rp = os.path.join(_usecases_dir(), os.path.basename(ref))
+                if os.path.isfile(rp):
+                    pipelines.extend(PF.parse_pipeline(rp))
+            if not pipelines:
+                pipelines = PF.parse_pipeline(up)
+            html, nn, ee = PF.build_usecase_html(pipelines, name)
+            out = os.path.join(os.path.dirname(_usecases_dir()), "data", "cache", "strategy_pipeline_preview.html")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            open(out, "w", encoding="utf-8").write(html)
+            import webbrowser
+            webbrowser.open("file:///" + out.replace("\\", "/"))
+            self._log("已展示 %s pipeline：%d 段 / %d 节点 / %d 连线"
+                      % (name, len(pipelines), nn, ee))
+        except Exception as e:  # noqa: BLE001
+            self._log("展示 pipeline 失败：%s" % str(e)[:160])
 
     def _checked_usecases(self):
         out = []

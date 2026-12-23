@@ -119,7 +119,7 @@ class AmbushTab(QWidget):
 
         top = QHBoxLayout()
         title = QLabel("雷达 TOP10（抄底 × ETF持仓 × 高息 × ETF低吸）")
-        title.setStyleSheet("font-weight:bold; font-size:13px; color:#FFB74D;")
+        title.setStyleSheet("font-weight:bold; font-size:15px; color:#FFB74D;")
         top.addWidget(title)
         top.addStretch(1)
         self.btn_rank = QPushButton("重算")
@@ -131,12 +131,12 @@ class AmbushTab(QWidget):
         self.p120_cb.stateChanged.connect(lambda _s: self.reload())
 
         self.status = QLabel("")
-        self.status.setStyleSheet("color:#90A4AE; font-size:11px;")
+        self.status.setStyleSheet("color:#90A4AE; font-size:15px;")
         lay.addWidget(self.status)
 
         # 2026-12-11：信号效益独立一行（原来写进 self.status，末尾被「生成时间…」覆盖看不见）
         self.eff = QLabel("")
-        self.eff.setStyleSheet("color:#FFB74D; font-size:11px;")
+        self.eff.setStyleSheet("color:#FFB74D; font-size:15px;")
         lay.addWidget(self.eff)
 
         self.table = QTableWidget(0, len(_HEADER))
@@ -169,7 +169,7 @@ class AmbushTab(QWidget):
 
         self.note = QLabel("打分口径：smalltools/screen/ambush_rank.py（展示层排序，不影响选股链）；"
                            "强势列＝APK WboShort 趋势标签（c>MA20>MA60 且 20 日涨幅≥3%）")
-        self.note.setStyleSheet("color:#78909C; font-size:10px;")
+        self.note.setStyleSheet("color:#78909C; font-size:15px;")
         lay.addWidget(self.note)
 
     # ── 行为 ──────────────────────────────────────────────────────────

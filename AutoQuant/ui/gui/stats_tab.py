@@ -78,16 +78,20 @@ class StatsTab(QWidget):
         hh.setMinimumSectionSize(38)
 
     def _fit_cols(self, table, caps=None, stretch_col=None):
-        """紧凑列宽：按内容自适应后逐列设上限（用户口径：原 Stretch 列太宽）。"""
+        """列宽按【表头字数】+内容自适应（2026-12-23：峰值合格率/最大回撤/峰值等标题不能被截断）。"""
         try:
             hh = table.horizontalHeader()
             hh.setSectionResizeMode(QHeaderView.Interactive)
             hh.setStretchLastSection(False)
+            hh.setMinimumSectionSize(56)
             table.resizeColumnsToContents()
             for c in range(table.columnCount()):
-                w = table.columnWidth(c)
-                cap = (caps or {}).get(c, 96)
-                table.setColumnWidth(c, max(40, min(w + 8, cap)))
+                hw = table.horizontalHeaderItem(c)
+                title = str(hw.text() if hw else "")
+                tw = sum(15 if ord(ch) > 127 else 8.5 for ch in title) + 18
+                content = table.columnWidth(c) + 10
+                cap = max((caps or {}).get(c, 130), tw)
+                table.setColumnWidth(c, int(max(56, min(max(tw, content), max(cap, 160)))))
             if stretch_col is not None:
                 hh.setSectionResizeMode(stretch_col, QHeaderView.Stretch)
         except Exception:  # noqa: BLE001
@@ -545,7 +549,7 @@ class StatsTab(QWidget):
             cv.setContentsMargins(10, 6, 10, 6)
             cv.setSpacing(2)
             ttl = QLabel("%s · n=%s" % (t, s.get("n", "—")))
-            ttl.setStyleSheet("color:#555; font-size:11px; font-weight:bold; border:none;")
+            ttl.setStyleSheet("color:#555; font-size:15px; font-weight:bold; border:none;")
             qp = s.get("qual_peak")
             if isinstance(qp, (int, float)):
                 main_txt = "合格率 %.1f%%" % qp
@@ -565,7 +569,7 @@ class StatsTab(QWidget):
             sub_lines.append("均收益 %+.2f%% · 盈亏比 %s · 持有 %s 天"
                              % (avg, pf, s.get("avg_days", "—")))
             sub = QLabel("\n".join(sub_lines))
-            sub.setStyleSheet("color:#555; font-size:10px; border:none;")
+            sub.setStyleSheet("color:#555; font-size:15px; border:none;")
             cv.addWidget(ttl)
             cv.addWidget(main)
             cv.addWidget(sub)

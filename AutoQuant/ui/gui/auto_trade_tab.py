@@ -767,7 +767,7 @@ class AutoTradeTab(QWidget):
             self._gate_checks[_key] = cb
             gate_lay.addWidget(cb)
         self.gate_lbl = QLabel("实盘闸门：—")
-        self.gate_lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.gate_lbl.setStyleSheet("color:#8A8F98; font-size:15px;")
         gate_lay.addWidget(self.gate_lbl)
         gate_lay.addStretch()
         root.addWidget(gate_box)
@@ -924,7 +924,7 @@ class AutoTradeTab(QWidget):
         self.ao_save_btn.clicked.connect(self._save_auto_orders_cfg)
         lay.addWidget(self.ao_save_btn)
         self.ao_status = QLabel("—")
-        self.ao_status.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.ao_status.setStyleSheet("color:#8A8F98; font-size:15px;")
         self.ao_status.setToolTip("配置文件：" + auto_orders_cfg_path())
         lay.addWidget(self.ao_status)
         lay.addStretch()
@@ -1047,8 +1047,8 @@ class AutoTradeTab(QWidget):
             txt += "｜⚠ 环境变量覆盖: " + ",".join(envs.keys())
         self.gate_lbl.setText(txt)
         self.gate_lbl.setStyleSheet(
-            "color:#C62828; font-size:10px; font-weight:bold;" if st.get("TRADE_LIVE")
-            else "color:#8A8F98; font-size:10px;")
+            "color:#C62828; font-size:15px; font-weight:bold;" if st.get("TRADE_LIVE")
+            else "color:#8A8F98; font-size:15px;")
 
     def _on_gate_toggled(self, key, on):
         if getattr(self, "_gate_syncing", False):

@@ -52,14 +52,14 @@ _BORDER = "#2E3B46"
 def _table_html(head, rows):
     """生成斑马纹 HTML 表格（深色）：首列左对齐，其余右对齐（数值列更易横比）。"""
     css_td = ("border:1px solid %s;padding:4px 9px;color:%s;"
-              "font-family:Consolas,'Microsoft YaHei',monospace;font-size:12px;"
+              "font-family:Consolas,'Microsoft YaHei',monospace;font-size:15px;"
               % (_BORDER, _TXT))
     out = ['<table cellspacing="0" cellpadding="0" '
            'style="border-collapse:collapse;margin:8px 0;">']
     out.append("<tr>")
     for c in head:
         out.append('<th style="%sbackground:#1F2A33;color:#E8EEF4;'
-                   'padding:5px 9px;font-size:12px;text-align:left;">%s</th>'
+                   'padding:5px 9px;font-size:15px;text-align:left;">%s</th>'
                    % (css_td, html.escape(c)))
     out.append("</tr>")
     for i, r in enumerate(rows):
@@ -229,7 +229,7 @@ class NotesTab(QWidget):
         x = self.notes[idx]
         head = (
             '<div style="font-size:15px;font-weight:bold;margin-bottom:2px;">%s</div>'
-            '<div style="color:#888;font-size:12px;margin-bottom:6px;">%s</div>'
+            '<div style="color:#888;font-size:15px;margin-bottom:6px;">%s</div>'
             '<hr style="border:none;border-top:1px solid #ddd;"/>'
             % (html.escape(str(x.get("title") or "")),
                html.escape(str(x.get("date") or ""))))

@@ -347,7 +347,7 @@ class ChatWidget(QWidget):
                 '<span style="display:inline-block; background:#1B3A5C; color:#E0E0E0; '
                 'padding:7px 11px; border-radius:10px; max-width:80%; text-align:left; '
                 'white-space:pre-wrap;">' + self._esc(message) + '</span>'
-                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">'
+                '<div style="color:#8A8F98; font-size:15px; margin-top:2px;">'
                 + timestamp + '</div></div>')
         else:
             bubble = (
@@ -355,7 +355,7 @@ class ChatWidget(QWidget):
                 '<span style="display:inline-block; background:#171E28; color:' + color + '; '
                 'padding:7px 11px; border-radius:10px; max-width:80%; border:1px solid #232B36; '
                 'white-space:pre-wrap;">' + self._esc(message) + '</span>'
-                '<div style="color:#8A8F98; font-size:9px; margin-top:2px;">'
+                '<div style="color:#8A8F98; font-size:15px; margin-top:2px;">'
                 + sender + ' · ' + timestamp + '</div></div>')
         self.chat_display.append(bubble)
         self.chat_display.moveCursor(QTextCursor.End)
@@ -1647,6 +1647,36 @@ class MainWindow(QMainWindow):
         
         # 状态栏
         import logging as _logging
+        # 2026-12-23：APK 备选池/雷达/龙头/板块都有「埋伏」按钮（点开强共振埋伏扫描面板），
+        # exe 同步：这四个页面顶部统一加「🎯埋伏」按钮，跳到「股池埋伏巡诊」并触发扫描。
+        def _goto_ambush():
+            try:
+                idx = right_panel.indexOf(self.ambush_patrol_tab)
+                if idx < 0:
+                    return
+                right_panel.setCurrentIndex(idx)
+                self.ambush_patrol_tab.rescan()
+            except Exception:  # noqa: BLE001
+                pass
+        for _tab in (getattr(self, "watchlist_tab", None),
+                     getattr(self, "ambush_tab", None),
+                     getattr(self, "market_hot_tab", None),
+                     getattr(self, "sector_board_tab", None)):
+            if _tab is None:
+                continue
+            try:
+                _host = _tab.layout()
+                if _host is None or _host.count() == 0:
+                    continue
+                _first = _host.itemAt(0)
+                if isinstance(_first, QHBoxLayout):
+                    _b = QPushButton("🎯 埋伏")
+                    _b.setToolTip("强共振埋伏扫描（与 APK 备选池/雷达/龙头/板块 埋伏同功能）")
+                    _b.setStyleSheet("background:#6A1B9A;color:#fff;font-size:15px;padding:4px 10px;border-radius:6px;")
+                    _b.clicked.connect(_goto_ambush)
+                    _first.addWidget(_b)
+            except Exception:  # noqa: BLE001
+                pass
         _mark("其余页(工作台/因子/股息/自动交易/实盘/设置)")
         _logging.getLogger('AutoQuant.gui').info(
             f"界面第二阶段构建完成, 耗时 {_time.perf_counter()-_t0:.2f}s"
@@ -2391,7 +2421,7 @@ class MainWindow(QMainWindow):
         self.wf_log.setReadOnly(True)
         self.wf_log.setMaximumHeight(130)
         self.wf_log.setStyleSheet("background-color:#2d2d2d; color:#9cdcfe;"
-                                  "font-family:Consolas, monospace; font-size:12px;")
+                                  "font-family:Consolas, monospace; font-size:15px;")
         layout.addWidget(self.wf_log)
 
         # 对比表：每窗口 拟合前 vs 拟合后

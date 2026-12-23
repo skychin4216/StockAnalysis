@@ -290,16 +290,16 @@ def _card(title, score, label, reason):
     v = QVBoxLayout(w)
     v.setSpacing(4)
     t = QLabel(title)
-    t.setStyleSheet("color:#FFB74D;font-weight:bold;font-size:13px;")
+    t.setStyleSheet("color:#FFB74D;font-weight:bold;font-size:15px;")
     v.addWidget(t)
     sc = QLabel("—" if score is None else "%.0f" % score)
     sc.setStyleSheet("color:%s;font-weight:bold;font-size:30px;" % _color_of(label))
     v.addWidget(sc)
     lb = QLabel(label)
-    lb.setStyleSheet("color:%s;font-size:13px;" % _color_of(label))
+    lb.setStyleSheet("color:%s;font-size:15px;" % _color_of(label))
     v.addWidget(lb)
     rs = QLabel(reason or "")
-    rs.setStyleSheet("color:#90A4AE;font-size:10px;")
+    rs.setStyleSheet("color:#90A4AE;font-size:15px;")
     rs.setWordWrap(True)
     v.addWidget(rs)
     return w
@@ -337,7 +337,7 @@ class IndicatorTab(QWidget):
         root.addWidget(row2)
 
         self.header = QLabel("指标（六信号打分）")
-        self.header.setStyleSheet("font-weight:bold;font-size:13px;color:#FFB74D;")
+        self.header.setStyleSheet("font-weight:bold;font-size:15px;color:#FFB74D;")
         root.addWidget(self.header)
 
         # 六信号卡片（3 列 × 2 行）
@@ -348,7 +348,7 @@ class IndicatorTab(QWidget):
         self.note = QLabel(
             "口径：主力=_main_force.detect；动量/资金流/情绪/技术=kline_store 离线算；"
             "基本面=联网(_sector_quote)取不到显示「—」。打分为可视化参考，非买卖建议。")
-        self.note.setStyleSheet("color:#78909C;font-size:10px;")
+        self.note.setStyleSheet("color:#78909C;font-size:15px;")
         self.note.setWordWrap(True)
         root.addWidget(self.note)
 

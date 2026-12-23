@@ -13,7 +13,7 @@ QTabWidget::pane {
 }
 QTabBar::tab {
     background: #141A24;
-    color: #8A8F98;
+    color: #B0BEC5;
     padding: 6px 14px;
     border-top-left-radius: 4px;
     border-top-right-radius: 4px;
@@ -33,7 +33,7 @@ QPushButton {
     border: 1px solid #38465A;
     border-radius: 6px;
     padding: 5px 12px;
-    font-size: 11px;
+    font-size:15px;
 }
 QPushButton:hover {
     background: #33445A;
@@ -76,13 +76,13 @@ QHeaderView::section {
     background: #3B5B92;
     color: #FFFFFF;
     font-weight: bold;
-    font-size: 11px;
+    font-size:15px;
     padding: 5px 4px;
     border: none;
 }
 QTableWidget::item {
     color: #E0E0E0;
-    font-size: 11px;
+    font-size:15px;
     padding: 4px;
 }
 QTableWidget::item:selected {
@@ -95,7 +95,7 @@ QTextEdit {
     border: 1px solid #232B36;
     border-radius: 4px;
     font-family: Consolas, Menlo, monospace;
-    font-size: 10pt;
+    font-size:15px;
 }
 
 QLineEdit {
@@ -104,7 +104,7 @@ QLineEdit {
     border: 1px solid #2A3645;
     border-radius: 4px;
     padding: 5px 8px;
-    font-size: 12px;
+    font-size:15px;
 }
 
 QComboBox {
@@ -113,7 +113,7 @@ QComboBox {
     border: 1px solid #2A3645;
     border-radius: 4px;
     padding: 3px 6px;
-    font-size: 11px;
+    font-size:15px;
 }
 QComboBox QAbstractItemView {
     background: #141A24;
@@ -122,8 +122,8 @@ QComboBox QAbstractItemView {
 }
 
 QCheckBox {
-    color: #8A8F98;
-    font-size: 11px;
+    color: #B0BEC5;
+    font-size:15px;
     spacing: 4px;
 }
 QCheckBox::indicator {
@@ -144,7 +144,7 @@ QDateEdit {
     border: 1px solid #2A3645;
     border-radius: 4px;
     padding: 2px 6px;
-    font-size: 11px;
+    font-size:15px;
 }
 
 QTreeWidget {

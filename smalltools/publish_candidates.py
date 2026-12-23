@@ -6261,6 +6261,13 @@ def run_lunch_snapshot(log=print, stop_check=None):
         ops_note("lunch_snap_fail", "午间实时快照选股失败(退回T-1主线)")
         return False
     log("[11:31 快照] 午间实时快照完成 → %s" % DAG_LUNCH_FILE)
+    # 2026-12-23：午间收盘自动生成复盘缓存（exe「统计→复盘」打开即显示）
+    try:
+        from review import review_auto as _RA
+        _d = _RA.build("午间收盘")
+        log("[11:31 复盘] 午间复盘缓存已生成 %d 行" % len(_d.get("rows") or []))
+    except Exception as _e:  # noqa: BLE001
+        log("[11:31 复盘] 生成失败: %s" % str(_e)[:100])
     return True
 
 
@@ -8092,6 +8099,13 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     if _rev_ok or dry:
                         rhythm_mark_flag("rev")
                         log("✓ 15:20 复盘邮件已停用，执行收盘数据任务")
+                        # 2026-12-23：下午收盘自动生成复盘缓存（exe 打开即显示）
+                        try:
+                            from review import review_auto as _RA
+                            _d = _RA.build("下午收盘")
+                            log("[15:20 复盘] 下午复盘缓存已生成 %d 行" % len(_d.get("rows") or []))
+                        except Exception as _e:  # noqa: BLE001
+                            log("[15:20 复盘] 生成失败: %s" % str(_e)[:100])
                         # 2026-09-29：收盘复盘不再单独发指数图（收盘总结已含），避免重复
                         # 2026-09-25 用户需求：收盘后为持仓票生成「次日做T交易范围」
                         # （T-1 预测；次日开盘前用大盘缺口/板块情绪修正 = _t_range.refine）

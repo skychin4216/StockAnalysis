@@ -102,11 +102,11 @@ class ApkBuildTab(QWidget):
     def _init_ui(self):
         v = QVBoxLayout(self)
         title = QLabel("📱 APK 编译 / 安装（gradlew assembleDebug → adb install -r）")
-        title.setStyleSheet("font-weight:bold;color:#FFD54F;font-size:13px;")
+        title.setStyleSheet("font-weight:bold;color:#FFD54F;font-size:15px;")
         v.addWidget(title)
         self.info = QLabel("")
         self.info.setWordWrap(True)
-        self.info.setStyleSheet("color:#90A4AE;font-size:11px;")
+        self.info.setStyleSheet("color:#90A4AE;font-size:15px;")
         v.addWidget(self.info)
 
         box = QGroupBox("操作")
@@ -123,7 +123,7 @@ class ApkBuildTab(QWidget):
         v.addWidget(box)
 
         self.status = QLabel("就绪")
-        self.status.setStyleSheet("color:#2ecc71;font-size:11px;")
+        self.status.setStyleSheet("color:#2ecc71;font-size:15px;")
         v.addWidget(self.status)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -184,7 +184,7 @@ class ApkBuildTab(QWidget):
         if code == 5 and self._retry_left > 0:
             self._retry_left -= 1
             self.status.setText("🔁 子进程被环境拦（rc=5），自动重试…")
-            self.status.setStyleSheet("color:#FFD54F;font-size:11px;")
+            self.status.setStyleSheet("color:#FFD54F;font-size:15px;")
             self.log.appendPlainText(
                 "\n⚠ 上一次以 exit=5 结束（Windows 拒绝创建子进程，杀软/受控台瞬时冲突），"
                 "自动重试一次…")
@@ -194,7 +194,7 @@ class ApkBuildTab(QWidget):
             b.setEnabled(True)
         ok = (code == 0)
         self.status.setText(("✅ 完成（rc=%d）" % code) if ok else ("❌ 失败（rc=%d）" % code))
-        self.status.setStyleSheet("color:%s;font-size:11px;" % ("#2ecc71" if ok else "#ff5252"))
+        self.status.setStyleSheet("color:%s;font-size:15px;" % ("#2ecc71" if ok else "#ff5252"))
         if not ok:
             # 2026-12-16：把最常见的两种失败原因直接说清楚，别让用户猜
             txt = self.log.toPlainText()

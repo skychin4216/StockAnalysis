@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel,
 
 from ui.gui import py_runner
 from util.code_name import resolve_name  # 2026-12-13 统一补名
+from ui.gui.sort_item import NumItem, autosize_columns, begin_fill, enable_sort  # noqa: E402
 
 _TYPES = ["短线", "中线", "长线", "基金"]
 _PATROL_KEEP = 120          # 巡诊表最多行数
@@ -194,7 +195,8 @@ class RefreshTab(QWidget):
 
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(["类型", "代码", "名称", "评分", "现价", "备注"])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        enable_sort(self.table, 3, True)
         split.addWidget(self.table)
 
         patrol_box = QWidget()
@@ -212,7 +214,8 @@ class RefreshTab(QWidget):
         self.patrol_table.setHorizontalHeaderLabels(
             ["选股日", "类型", "代码", "名称", "入选价", "D+1最高%", "D+3最高%",
              "D+5最高%", "D+5收盘%", "判定"])
-        self.patrol_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.patrol_table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        enable_sort(self.patrol_table, 0, True)
         pl.addWidget(self.patrol_table)
         split.addWidget(patrol_box)
 
@@ -227,6 +230,12 @@ class RefreshTab(QWidget):
         lay.addWidget(split, 1)
 
         self._check_env()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # 2026-12-23：进入即显示现价 + 巡诊数据（本地读取，无需点按钮）
+        self.load_result("")
+        self.refresh_patrol()
 
     # ────────────────────────── 环境 ──────────────────────────
     def _check_env(self):
@@ -367,20 +376,40 @@ class RefreshTab(QWidget):
             self.status.setText("读结果失败: %r" % (e,))
             return
         rows = []
+        codes = []
         for t, picks in (obj.get("types") or {}).items():
             for p in picks or []:
+                codes.append(str(p.get("code") or ""))
                 rows.append((t, p.get("code") or "", resolve_name(p.get("code"), fallback=p.get("name")),
                              p.get("score"), p.get("price"), p.get("reason") or ""))
+        # 2026-12-23 用户口径：现价必须实时（QMT 优先），取不到显示错误，不用选股当日价
+        rt = {}
+        if codes:
+            try:
+                from market.rt_quote import rt_quote
+                rt = rt_quote(codes) or {}
+            except Exception:  # noqa: BLE001
+                rt = {}
+        rt6 = {str(k)[-6:]: v for k, v in rt.items() if not str(k).startswith("_")}
+        _done = begin_fill(self.table)
         self.table.setRowCount(0)
         for r in rows:
             i = self.table.rowCount()
             self.table.insertRow(i)
-            for c, v in enumerate(r):
-                it = QTableWidgetItem("" if v is None else str(v))
+            q = rt6.get(str(r[1])[-6:]) or {}
+            px = float(q.get("price") or 0)
+            vals = [r[0], r[1], r[2], r[3],
+                    ("%.3f" % px) if px > 0 else "⚠无实时价", r[5]]
+            for c, v in enumerate(vals):
+                it = NumItem("" if v is None else str(v))
                 it.setTextAlignment(Qt.AlignCenter)
                 if c == 0:
                     it.setForeground(QColor("#1565C0"))
+                if c == 4 and px <= 0:
+                    it.setForeground(QColor("#FF5252"))
                 self.table.setItem(i, c, it)
+        _done()
+        autosize_columns(self.table, min_w=80, max_w=420)
         self._last_asof = obj.get("asof") or ""
         if self.proc is None or self.proc.state() == QProcess.NotRunning:
             self.status.setText("上次结果 %s · 大盘 %s · %d 条"
@@ -402,12 +431,13 @@ class RefreshTab(QWidget):
             rows, s = payload
         except Exception:  # noqa: BLE001
             return
+        _done = begin_fill(self.patrol_table)
         self.patrol_table.setRowCount(0)
         for r in rows:
             i = self.patrol_table.rowCount()
             self.patrol_table.insertRow(i)
             for c, v in enumerate(r):
-                it = QTableWidgetItem("" if v is None else str(v))
+                it = NumItem("" if v is None else str(v))
                 it.setTextAlignment(Qt.AlignCenter)
                 if c == 9:
                     if "走强" in str(v):
@@ -428,4 +458,5 @@ class RefreshTab(QWidget):
                   s.get("watch", 0), hi_avg, c5_avg))
         if s.get("error"):
             txt += " ｜ " + s["error"]
+        autosize_columns(self.patrol_table, min_w=76, max_w=360)
         self.patrol_status.setText(txt)

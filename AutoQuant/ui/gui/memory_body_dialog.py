@@ -70,7 +70,7 @@ class MemoryBodyDialog(QDialog):
         lay.addWidget(self.table, 1)
 
         self.hint = QLabel("")
-        self.hint.setStyleSheet("color:#888; font-size:11px;")
+        self.hint.setStyleSheet("color:#888; font-size:15px;")
         lay.addWidget(self.hint)
 
         bottom = QHBoxLayout()

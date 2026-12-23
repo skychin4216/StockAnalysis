@@ -88,7 +88,7 @@ class DaemonTab(QWidget):
             "APK「PC候选 / 远程」实时可见）。本面板与守护总控只是同一守护的两个前端，不会双开。\n"
             "exe 启动不会自动拉起守护；退出 exe 也不影响已在跑的守护进程。")
         tip.setWordWrap(True)
-        tip.setStyleSheet("color:#8A8F98; font-size:11px;")
+        tip.setStyleSheet("color:#8A8F98; font-size:15px;")
         layout.addWidget(tip)
 
         ctl = QHBoxLayout()

@@ -83,7 +83,7 @@ class WorkbenchHomeTab(QWidget):
             btn.setObjectName("wbAction")
             btn.setStyleSheet(
                 f"QPushButton#wbAction{{background:{color};color:white;border-radius:29px;"
-                f"font-size:13px;font-weight:bold;border:none;}}"
+                f"font-size:15px;font-weight:bold;border:none;}}"
                 f"QPushButton#wbAction:hover{{background:{color};opacity:0.85;}}"
                 f"QPushButton#wbAction:disabled{{background:#555;}}")
             btn.clicked.connect(lambda _, k=key: self.on_action(k))
