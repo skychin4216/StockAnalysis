@@ -1,0 +1,275 @@
+{
+ "ts": "2026-12-23 23:27:39",
+ "name": "588170 做T卖飞归因与近价买回 A/B",
+ "cmd": "python smalltools/bt/etf_t_sellfly_ab.py",
+ "n": 120,
+ "daily_window": "2026-07-01~2026-12-23(120日)",
+ "caliber": "高抛=开盘+step/2，完整轮=high≥高抛且low≤高抛-step，双边费=max(6,lot*sell*0.0006)；日线口径无法验证先高后低，近价买回为上限估计",
+ "rows": [
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "near_delta": 0.0,
+   "days": 120,
+   "hit": 87,
+   "hit_rate_pct": 72.5,
+   "sell_no_rebuy": 19,
+   "no_high": 14,
+   "profit": 16428.8,
+   "profit_per_day": 136.91
+  },
+  {
+   "step": 0.02,
+   "lot": 20000,
+   "near_delta": 0.0,
+   "days": 120,
+   "hit": 53,
+   "hit_rate_pct": 44.2,
+   "sell_no_rebuy": 37,
+   "no_high": 30,
+   "profit": 20585.6,
+   "profit_per_day": 171.55
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "near_delta": 0.0,
+   "days": 120,
+   "hit": 53,
+   "hit_rate_pct": 44.2,
+   "sell_no_rebuy": 37,
+   "no_high": 30,
+   "profit": 41171.2,
+   "profit_per_day": 343.09
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "near_delta": 0.002,
+   "days": 120,
+   "hit": 90,
+   "hit_rate_pct": 75.0,
+   "sell_no_rebuy": 0,
+   "no_high": 30,
+   "profit": 43378.0,
+   "profit_per_day": 361.48
+  }
+ ],
+ "near_rebuy_ab": [
+  {
+   "step": 0.01,
+   "near_delta": 0.001,
+   "hit_rate_pct": 88.3,
+   "profit": 16626.2,
+   "delta_profit": 197.4
+  },
+  {
+   "step": 0.01,
+   "near_delta": 0.002,
+   "hit_rate_pct": 88.3,
+   "profit": 17006.2,
+   "delta_profit": 577.4
+  },
+  {
+   "step": 0.01,
+   "near_delta": 0.003,
+   "hit_rate_pct": 88.3,
+   "profit": 17386.2,
+   "delta_profit": 957.4
+  },
+  {
+   "step": 0.01,
+   "near_delta": 0.005,
+   "hit_rate_pct": 88.3,
+   "profit": 18146.2,
+   "delta_profit": 1717.4
+  },
+  {
+   "step": 0.02,
+   "near_delta": 0.001,
+   "hit_rate_pct": 75.0,
+   "profit": 20949.0,
+   "delta_profit": 363.4
+  },
+  {
+   "step": 0.02,
+   "near_delta": 0.002,
+   "hit_rate_pct": 75.0,
+   "profit": 21689.0,
+   "delta_profit": 1103.4
+  },
+  {
+   "step": 0.02,
+   "near_delta": 0.003,
+   "hit_rate_pct": 75.0,
+   "profit": 22429.0,
+   "delta_profit": 1843.4
+  },
+  {
+   "step": 0.02,
+   "near_delta": 0.005,
+   "hit_rate_pct": 75.0,
+   "profit": 23909.0,
+   "delta_profit": 3323.4
+  }
+ ],
+ "fly_profile": [
+  {
+   "step": 0.01,
+   "hit_avg": {
+    "day_chg": -0.23,
+    "hi_pct": 3.34,
+    "lo_pct": -3.08,
+    "sh_chg": 0.06,
+    "kc_chg": -0.51
+   },
+   "fly_avg": {
+    "day_chg": 4.85,
+    "hi_pct": 6.57,
+    "lo_pct": -0.27,
+    "sh_chg": 0.55,
+    "kc_chg": 2.6
+   },
+   "buckets": [
+    {
+     "bucket": "kc>=+1%",
+     "trigger": 34,
+     "sell_fly": 12,
+     "sell_fly_pct": 35.3
+    },
+    {
+     "bucket": "kc<=-1%",
+     "trigger": 40,
+     "sell_fly": 0,
+     "sell_fly_pct": 0.0
+    },
+    {
+     "bucket": "sh>=+0.5%",
+     "trigger": 30,
+     "sell_fly": 8,
+     "sell_fly_pct": 26.7
+    },
+    {
+     "bucket": "sh<=-0.5%",
+     "trigger": 22,
+     "sell_fly": 0,
+     "sell_fly_pct": 0.0
+    }
+   ]
+  },
+  {
+   "step": 0.02,
+   "hit_avg": {
+    "day_chg": -0.83,
+    "hi_pct": 3.4,
+    "lo_pct": -3.64,
+    "sh_chg": -0.04,
+    "kc_chg": -0.88
+   },
+   "fly_avg": {
+    "day_chg": 4.36,
+    "hi_pct": 5.99,
+    "lo_pct": -0.52,
+    "sh_chg": 0.51,
+    "kc_chg": 2.25
+   },
+   "buckets": [
+    {
+     "bucket": "kc>=+1%",
+     "trigger": 33,
+     "sell_fly": 22,
+     "sell_fly_pct": 66.7
+    },
+    {
+     "bucket": "kc<=-1%",
+     "trigger": 29,
+     "sell_fly": 1,
+     "sell_fly_pct": 3.4
+    },
+    {
+     "bucket": "sh>=+0.5%",
+     "trigger": 28,
+     "sell_fly": 15,
+     "sell_fly_pct": 53.6
+    },
+    {
+     "bucket": "sh<=-0.5%",
+     "trigger": 18,
+     "sell_fly": 3,
+     "sell_fly_pct": 16.7
+    }
+   ]
+  }
+ ],
+ "market_filter_diagnostic": [
+  {
+   "step": 0.01,
+   "skip_kc_ge": 0.5,
+   "skipped_days": 43,
+   "hit": 60,
+   "profit": 11320.4
+  },
+  {
+   "step": 0.01,
+   "skip_kc_ge": 1.0,
+   "skipped_days": 34,
+   "hit": 65,
+   "profit": 12264.4
+  },
+  {
+   "step": 0.01,
+   "skip_kc_ge": 1.5,
+   "skipped_days": 28,
+   "hit": 70,
+   "profit": 13210.5
+  },
+  {
+   "step": 0.02,
+   "skip_kc_ge": 0.5,
+   "skipped_days": 43,
+   "hit": 39,
+   "profit": 15143.0
+  },
+  {
+   "step": 0.02,
+   "skip_kc_ge": 1.0,
+   "skipped_days": 34,
+   "hit": 42,
+   "profit": 16308.8
+  },
+  {
+   "step": 0.02,
+   "skip_kc_ge": 1.5,
+   "skipped_days": 28,
+   "hit": 45,
+   "profit": 17476.6
+  }
+ ],
+ "minute_session": {
+  "minute_history_files": 7,
+  "high_half_hour": {
+   "09:30-10:00": 57,
+   "10:00-10:30": 13,
+   "10:30-11:00": 10,
+   "11:00-11:30": 8,
+   "14:00-14:30": 5,
+   "13:00-13:30": 3,
+   "13:30-14:00": 3
+  },
+  "low_half_hour": {
+   "09:30-10:00": 36,
+   "14:00-14:30": 22,
+   "10:00-10:30": 11,
+   "13:30-14:00": 9,
+   "13:00-13:30": 8,
+   "10:30-11:00": 6,
+   "11:00-11:30": 5,
+   "14:30-15:00": 2
+  },
+  "588170_dat_days": [
+   "2026-12-18",
+   "2026-12-19"
+  ]
+ },
+ "conclusion": "卖飞集中在单边走强日（科创50开→收+2.3~2.6%、588170当日+4.4~4.9%）；100%卖飞日 low≤卖价-0.001 → 近价买回1~5 tick 可把完成率 72.5%→88.3%(0.01) / 44.2%→75.0%(0.02)，净利增 197~1717 / 363~3323 元(lot=20000)；排除大盘强势日虽提高完成率但显著降低总收益，不建议硬排除，改为动态选稳健/激进档。"
+}

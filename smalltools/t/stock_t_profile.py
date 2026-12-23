@@ -12,7 +12,7 @@
 操作某只票时 `profile(code)` 返回合并后的参数 → 供 etf_t / t_decision / UI 使用，
 提高逐票正确率。全部为本地计算，无未来函数（动态量只用 T-1 及之前收盘）。
 """
-import argparse, json, os, sys, time
+import argparse, json, math, os, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = os.path.join(ROOT, 'smalltools')
 for _p in (TOOLS, ROOT):
@@ -219,6 +219,95 @@ def backtest_best(code, lookback=120, lot=20000, steps=(0.005, 0.01, 0.015, 0.02
             best_p, best, best_hr = gross, step, round(hit / len(snaps) * 100, 1)
     return {'code': c6, 'spread': best, 'lot': lot, 'hit_rate_pct': best_hr,
             'profit_120d': round(best_p, 1), 'days': len(snaps)}
+
+
+def near_rebuy_delta(px, lot=20000, step=None, fee_rate=0.0003, fee_min=6.0,
+                     max_ticks=5, min_profit_yuan=None):
+    """反T「卖飞」后的近价买回折价（2026-12-23 用户诉求：卖价减一点点买回，至少挣回手续费）。
+
+    按当时股价定 tick（ETF <1元=0.001，A股 ≥1元=0.01）：
+      · 最低折价 = 向上取整到 tick 的「双边费/股 + 最小利润/股」；
+      · 上限 = min(max_ticks×tick, step/3)（有 step 时避免侵蚀主差价），故落在 1~5 tick。
+    588170 @0.75 / lot=20000：费 9 元(0.00045/股)，折价 0.001 → 净 +11 元；
+    002123 @6.74 / lot=20000：费 80.88 元(0.00404/股)，折价 0.01 → 净 +119 元。
+    返回 (delta, rebuy_price, why)。
+    """
+    px = float(px or 0)
+    if px <= 0:
+        return 0.0, 0.0, '无有效价格'
+    tick = 0.001 if px < 1 else 0.01
+    lot = max(100, int(lot or 20000))
+    fee = max(float(fee_min), round(lot * px * float(fee_rate) * 2, 2))
+    min_profit = float(min_profit_yuan if min_profit_yuan is not None else max(2.0, fee * 0.15))
+    need_ps = (fee + min_profit) / lot
+    need_ticks = max(1, int(math.ceil((need_ps - 1e-9) / tick)))
+    cap_ticks = int(max_ticks)
+    if step and float(step) > 0:
+        cap_ticks = min(cap_ticks, int(math.floor(float(step) / 3.0 / tick + 1e-9)))
+    n_ticks = min(need_ticks, max(1, cap_ticks))
+    d = round(n_ticks * tick, 3)
+    nd = 3 if tick < 0.01 else 2
+    return d, round(px - d, nd), ('近价折价%.3f元(%d tick)≥双边费%.2f元/轮，净利≈%.1f元'
+                                  % (d, int(round(d / tick)), fee, d * lot - fee))
+
+
+def pick_tier(code, quotes=None):
+    """按大盘(上证)+关联指数+个股实时走势，在稳健 0.01×20000 / 激进 0.02×40000 间给建议。
+
+    全部为当前实时价，无未来函数；只产出建议档位，不自动改档案（待用户确认后接线）。
+    稳健 = 0.01×20000（120日完成率72.5%/净利16429元）；
+    激进 = 0.02×40000（120日完成率44.2%/净利41171元）。
+    """
+    prof = profile(code)
+    dyn = prof.get('dynamic') or {}
+    bench = prof.get('bench') or 'sh000001'
+    c6 = str(code)[-6:]
+    full = code if str(code).startswith(('sh', 'sz', 'bj')) else (
+        'sh' if c6[0] in '569' else ('bj' if c6[0] in '48' else 'sz')) + c6
+    q = quotes if quotes is not None else {}
+    if not q:
+        try:
+            from market.rt_quote import rt_quote
+            q = rt_quote([full, bench, 'sh000001']) or {}
+        except Exception:  # noqa: BLE001
+            q = {}
+
+    def _chg(key):
+        r = q.get(key) or {}
+        try:
+            pc = float(r.get('pre_close') or 0)
+            o = float(r.get('open') or 0)
+            p = float(r.get('price') or 0)
+            if p <= 0:
+                return None
+            if pc > 0:
+                return round((p / pc - 1) * 100, 2)
+            if o > 0:
+                return round((p / o - 1) * 100, 2)
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+
+    sh, bc, sc = _chg('sh000001'), _chg(bench), _chg(full)
+    amp = float(dyn.get('amp_med') or 0)
+    trend = str(dyn.get('trend') or 'FLAT')
+    strong = (sh is not None and bc is not None and sc is not None
+              and sh >= -0.3 and bc >= 0.5 and sc >= 1.0
+              and trend != 'DOWN' and amp >= 3.0)
+    weak = (sh is not None and sh <= -1.0) or (bc is not None and bc <= -1.0) or trend == 'DOWN'
+    tier = 'aggressive' if strong and not weak else 'steady'
+    out = {'code': c6, 'tier': tier,
+           'spread': 0.02 if tier == 'aggressive' else 0.01,
+           'lot': 40000 if tier == 'aggressive' else 20000,
+           'sh_chg': sh, 'bench': bench, 'bench_chg': bc, 'stock_chg': sc,
+           'trend': trend, 'amp_med': amp,
+           'why': ('大盘强(上证%+.2f%%/%s%+.2f%%)+个股%+.2f%%+振幅%.2f%%→激进0.02×40000'
+                   if tier == 'aggressive' else
+                   '大盘弱或振幅不足(上证%s%%/%s%s%%/个股%s%%/振幅%.2f%%)→稳健0.01×20000')
+                  % ((sh if sh is not None else 0), bench, (bc if bc is not None else 0),
+                     (sc if sc is not None else 0), amp),
+           'ts': time.strftime('%Y-%m-%d %H:%M:%S')}
+    return out
 
 
 def main():

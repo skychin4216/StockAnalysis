@@ -86,6 +86,10 @@ DEFAULTS = {
     "reverse_t_pullback_pct": 1.5,
     "reverse_t_chase_pct": 2.5,
     "reverse_t_timeout_min": 90,
+    # 2026-12-23 备选：卖飞后按「卖价 - 1~5 tick（按价格/手续费动态算）」近价买回；
+    # 默认关（需用户确认后才写 data/qmt_order_monitor.json 开启）
+    "reverse_t_near_rebuy": False,
+    "reverse_t_near_rebuy_max_ticks": 5,
     # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
     "reverse_t_cutoff_time": "14:40",
     # 2026-12-22 T仓纪律闸（公开做T铁律落地）：单票每日上限 / 预期差价<1.5%不触发 / 单日亏损后停手
@@ -436,6 +440,20 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
     if near_cutoff or mins >= float(cfg.get("reverse_t_timeout_min") or 90):
         return {"action": "expire", "reason": "反T截止/超时(卖价%.2f 现价%.2f %+.1f%% 截止%s)"
                                               % (sell_px, cur, chg, rt_cutoff)}
+    # 2026-12-23 备选：卖飞后「卖价减一点点买回」，折价按当时股价/最小tick/双边费动态算
+    if cfg.get("reverse_t_near_rebuy"):
+        try:
+            from t import stock_t_profile as STP
+            _delta, _rb, _why = STP.near_rebuy_delta(
+                sell_px, lot=int(entry.get("qty") or 20000),
+                max_ticks=int(cfg.get("reverse_t_near_rebuy_max_ticks") or 5))
+        except Exception:  # noqa: BLE001
+            _delta, _rb, _why = 0.0, 0.0, ''
+        if _delta > 0 and cur <= _rb:
+            _nd = 3 if sell_px < 1 else 2
+            return {"action": "buyback",
+                    "new_price": min(_rb, round(cur * 1.003, _nd)),
+                    "reason": "反T·近价买回(%s，现价%.3f≤%.3f)" % (_why, cur, _rb)}
     if chg >= float(cfg.get("reverse_t_chase_pct") or 2.5):
         if cfg.get("allow_chase_rebuy", True):
             return {"action": "rebuy_chase",

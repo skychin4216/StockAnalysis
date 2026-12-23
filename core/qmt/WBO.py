@@ -1687,7 +1687,9 @@ def _export_minute(ContextInfo):
                 _c=str((_r or {}).get("code") or (_r or {}).get("stock_code") or "")
                 _c="".join(ch for ch in _c if ch.isdigit())[-6:]
                 if len(_c)==6:
-                    _full=_c+(".SH" if _c[0] in "69" else (".BJ" if _c[0] in "48" else ".SZ"))
+                    # 2026-12-23修：沪市 5xxxxx ETF/基金（如 588170）原按 "69" 判成 .SZ，
+                    # 导致持仓 588170 分钟线恒取空（日志 GMD2_AFTER_DL_EMPTY first=588170.SZ）。
+                    _full=_c+(".SH" if _c[0] in "569" else (".BJ" if _c[0] in "48" else ".SZ"))
                     if _full not in codes: codes.append(_full)
         except Exception:
             pass

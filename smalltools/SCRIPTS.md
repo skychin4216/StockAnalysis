@@ -2267,3 +2267,6 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 
 ## exe 路径设置 + QMT 目录可配（2026-12-22）
 `ui/paths.py`（`paths.json` 于 `%APPDATA%\AutoQuant`、`qmt_root()`）、`run_gui._pin_repo_root`、`smalltools/util/bootstrap.py`（`qmt_root/configured_repo_root`）、`py_runner`；`我的→设置` 新增仓库根目录/QMT 安装目录选择框；`qmt_dat_import/qmt_force_select/qmt_order_watch/qmt_order_keepalive/qmt_sim_audit/qmt_status/qmt_instance_ctl/qmt_wbo_version/qmt_status_tab/ops_tab` 改走 `qmt_root()`；`review_tab.show_volume_signal` 增宽度/时段环境行。手册 §31。
+
+## bt/etf_t_sellfly_ab.py（2026-12-23 新增，卖飞归因 + 近价买回 A/B）
+复算 588170 近 120 日「卖飞」与当日大盘(科创50/上证)关系、卖价−1~5 tick 近价买回的完成率/净利增量、分钟高/低点半小时内分布；产物 `data/stats_archive/etf_t_sellfly_ab.json`，手册 §230。命令：`python smalltools/bt/etf_t_sellfly_ab.py`（约 1.5s，全本地无外网）。配套纯函数：`smalltools/t/stock_t_profile.py` 的 `near_rebuy_delta()`（按 tick/双边费算折价）与 `pick_tier()`（按上证+关联指数+个股实时走势给稳健/激进档建议）；`smalltools/qmt/qmt_order_monitor.py` 的 `reverse_t_near_rebuy`（默认 False，待确认开启）。
