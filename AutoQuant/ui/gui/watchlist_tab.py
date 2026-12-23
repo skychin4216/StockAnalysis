@@ -250,28 +250,139 @@ class WatchlistTab(QWidget):
                     out[str(k)[-6:]] = str(arr[0])
         return out
 
-    def _fill_missing_klines(self, missing):
-        """缺日线的备选票：先从短线库(kline_store_short.json)找，再从腾讯拉一次（失败按 6h 冷却）。
+    _QMT_BARS_CACHE = {}
 
-        2026-12-23 用户反馈备选池「现价/涨幅/ATR 很多空白」：根因是这 36 只不在主库分片里。
+    @classmethod
+    def _qmt_export_bars(cls):
+        """QMT 桥接 K 线导出（kline_export.json / qmt_kline_store.json，按 mtime 缓存）。"""
+        out = {}
+        for rel in ("data/qmt_bridge/kline_export.json",
+                    "data/qmt_bridge/qmt_kline_store.json"):
+            p = _find_data_file(rel)
+            if not p:
+                continue
+            try:
+                mt = os.path.getmtime(p)
+            except OSError:
+                continue
+            ck = cls._QMT_BARS_CACHE.get(rel)
+            if ck and ck[0] == mt:
+                out.update(ck[1])
+                continue
+            try:
+                with open(p, encoding="utf-8") as f:
+                    doc = json.load(f) or {}
+                bars = doc.get("bars") or {}
+                norm = {}
+                for k, arr in bars.items():
+                    if not isinstance(arr, list) or len(arr) < 25:
+                        continue
+                    k6 = str(k).split(".")[0][-6:]
+                    snaps = []
+                    for x in arr:
+                        try:
+                            d = str(x.get("date") or "")
+                            if len(d) == 8 and d.isdigit():
+                                d = "%s-%s-%s" % (d[:4], d[4:6], d[6:])
+                            snaps.append({"date": d, "open": float(x.get("open") or 0),
+                                          "high": float(x.get("high") or 0),
+                                          "low": float(x.get("low") or 0),
+                                          "close": float(x.get("close") or 0),
+                                          "volume": float(x.get("volume") or 0)})
+                        except Exception:  # noqa: BLE001
+                            continue
+                    if snaps:
+                        norm[k6] = {"name": "", "industry": "", "snaps": snaps,
+                                    "src": "qmt_export"}
+                cls._QMT_BARS_CACHE[rel] = (mt, norm)
+                out.update(norm)
+            except Exception:  # noqa: BLE001
+                continue
+        return out
+
+    def _qmt_dat_bars(self, code):
+        """QMT 客户端本地 datadir/{SH,SZ}/86400/<code>.DAT 日线（不需要网络）。"""
+        try:
+            from qmt import qmt_dat_import as _QDI
+            full = _full_code(code)
+            sn = _QDI.parse_dat(full)
+            if sn and len(sn) >= 25:
+                return {"name": "", "industry": "", "snaps": sn, "src": "qmt_dat"}
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+
+    def _fill_missing_klines(self, missing):
+        """缺主库分片的备选票补 K 线 —— 数据源优先级：QMT 优先，腾讯仅兜底。
+
+        顺序：短线库已有 → QMT 桥接导出(kline_export/qmt_kline_store) → QMT 本地 datadir 日线 DAT
+              → 仍缺才腾讯 fqkline 轻量拉（每轮 8s 预算，失败 6h 冷却）。
+        补到的统一写 data/kline_store_short.json（src=qmt_export/qmt_dat/tencent_fill）。
         """
         if not missing:
             return {}
         out = {}
-        short = _load_first_json(["data/kline_store_short.json"]) or {}
-        if isinstance(short, dict):
-            for k, v in short.items():
-                out.setdefault(str(k)[-6:], v)
-        still = [c for c in missing if c not in out and str(c)[-6:] not in out]
-        if not still:
-            return out
-        # 冷却：失败过的票 6 小时内不再重复联网
         root = ""
         try:
             from ui.gui import py_runner as _pr
             root = _pr.repo_root() or ""
         except Exception:  # noqa: BLE001
             root = ""
+        short_p = _find_data_file("data/kline_store_short.json")
+        short_raw = {}
+        if short_p:
+            try:
+                with open(short_p, encoding="utf-8") as f:
+                    short_raw = json.load(f) or {}
+            except Exception:  # noqa: BLE001
+                short_raw = {}
+        if not isinstance(short_raw, dict):
+            short_raw = {}
+        for k, v in short_raw.items():
+            out.setdefault(str(k)[-6:], v)
+
+        def _save_short():
+            if not short_p:
+                return
+            try:
+                tmp = short_p + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(short_raw, f, ensure_ascii=False)
+                os.replace(tmp, short_p)
+            except Exception:  # noqa: BLE001
+                pass
+
+        def _put(code, entry):
+            full = _full_code(code)
+            c6 = str(code)[-6:]
+            short_raw[full] = entry
+            out[c6] = entry
+
+        # ① QMT 桥接导出（kline_export / qmt_kline_store）
+        still = []
+        qmt_exp = self._qmt_export_bars()
+        for c in missing:
+            c6 = str(c)[-6:]
+            cur = out.get(c6)
+            if cur and cur.get("src", "").startswith("qmt"):
+                continue
+            hit = qmt_exp.get(c6)
+            if hit:
+                _put(c, dict(hit))
+            else:
+                still.append(c)
+        # ② QMT 本地 datadir 日线 DAT
+        still2 = []
+        for c in still:
+            c6 = str(c)[-6:]
+            if out.get(c6) and out[c6].get("src", "").startswith("qmt"):
+                continue
+            ent = self._qmt_dat_bars(c)
+            if ent:
+                _put(c, ent)
+            else:
+                still2.append(c)
+        # ③ 腾讯兜底（只对 QMT 也没有的票；冷却 6h）
         cache_p = os.path.join(root, "data", "cache", "watchlist_kline_fill.json") if root else ""
         state = {}
         if cache_p and os.path.isfile(cache_p):
@@ -283,45 +394,25 @@ class WatchlistTab(QWidget):
         now = __import__("time").time()
         failed = {k: float(v) for k, v in (state.get("failed") or {}).items()
                   if now - float(v) < 6 * 3600}
-        todo = [c for c in still if c[-6:] not in failed]
+        todo = [c for c in still2
+                if not (out.get(str(c)[-6:]) or {}).get("snaps")
+                and str(c)[-6:] not in failed]
         if todo:
-            # 逐票拉取（每轮预算 8s，约补 5~6 只；未轮到的下轮继续，不记失败冷却）
             try:
                 import time as _time
                 from ingest import dynamic_kline as _DK
-                _ks = _find_data_file("data/kline_store_short.json")
-                short_raw = {}
-                if _ks:
-                    try:
-                        with open(_ks, encoding="utf-8") as f:
-                            short_raw = json.load(f) or {}
-                    except Exception:  # noqa: BLE001
-                        short_raw = {}
-                if not isinstance(short_raw, dict):
-                    short_raw = {}
                 end = _time.strftime("%Y%m%d")
                 t0 = _time.monotonic()
-                dirty = False
                 for c in todo:
                     if _time.monotonic() - t0 > 8.0:
                         break
                     full = _full_code(c)
                     sn = _DK.fetch_light(full, end)
                     if sn and len(sn) >= 25:
-                        short_raw[full] = {"name": "", "industry": "", "snaps": sn,
-                                           "src": "watchlist_fill"}
-                        out[str(full)[-6:]] = short_raw[full]
-                        dirty = True
+                        _put(c, {"name": "", "industry": "", "snaps": sn,
+                                 "src": "tencent_fill"})
                     else:
                         failed[str(c)[-6:]] = now
-                if dirty and _ks:
-                    try:
-                        tmp = _ks + ".tmp"
-                        with open(tmp, "w", encoding="utf-8") as f:
-                            json.dump(short_raw, f, ensure_ascii=False)
-                        os.replace(tmp, _ks)
-                    except Exception:  # noqa: BLE001
-                        pass
             except Exception:  # noqa: BLE001
                 pass
             if cache_p:
@@ -333,6 +424,7 @@ class WatchlistTab(QWidget):
                     os.replace(tmp, cache_p)
                 except Exception:  # noqa: BLE001
                     pass
+        _save_short()
         return out
 
     def _enrich_rows(self, rows):
@@ -360,14 +452,14 @@ class WatchlistTab(QWidget):
             sec_map = self._sector_map()
         except Exception:  # noqa: BLE001
             sec_map = {}
-        # 仍无行情的票：腾讯实时批量补现价/涨幅（一次请求，失败不阻塞）
-        still_px = [str(r["code"]) for r in rows
-                    if not (by6.get(str(r["code"])[-6:]) or {}).get("snaps")]
+        # 实时价/涨幅：全部票统一批量取（rt_quote 内部 QMT tick 优先 → 腾讯兜底，TTL 缓存）
+        # 2026-12-23 用户口径：备选池现价/涨幅/ATR 必须 **QMT 优先**，腾讯只作兜底。
+        all_px = [str(r["code"]) for r in rows]
         rt = {}
-        if still_px:
+        if all_px:
             try:
                 from market import rt_quote as _RT
-                rt = _RT.rt_quote(still_px) or {}
+                rt = _RT.rt_quote(all_px) or {}
             except Exception:  # noqa: BLE001
                 rt = {}
         rt6 = {str(k)[-6:]: v for k, v in rt.items() if not str(k).startswith("_")}
@@ -378,12 +470,13 @@ class WatchlistTab(QWidget):
                 r["sector"] = str(it0.get("industry") or sec_map.get(c6) or "")
             snaps = it0.get("snaps") or []
             px, chg, atr, pos = _snap_stats(snaps)
-            if px is None and c6 in rt6:
-                q = rt6[c6]
-                px = float(q.get("price") or 0) or None
+            q = rt6.get(c6) or {}
+            qpx = float(q.get("price") or 0)
+            if qpx > 0:
+                px = qpx
                 pre = float(q.get("pre_close") or 0)
-                chg = ((px / pre - 1) * 100) if (px and pre > 0) else None
-                if q.get("chg_pct") is not None and chg is None:
+                chg = ((px / pre - 1) * 100) if pre > 0 else None
+                if chg is None and q.get("chg_pct") is not None:
                     chg = float(q.get("chg_pct"))
             r["px"] = px; r["chg"] = chg; r["atr"] = atr; r["pos"] = pos
             if not str(r.get("score") or "").strip():

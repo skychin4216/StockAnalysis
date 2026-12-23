@@ -969,10 +969,11 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     private fun showAccountOps(b: AccBlock) {
         val ctx = requireContext()
         val writable = ManualAddStockDialog.isWritable(b.id)
+        // 2026-12-23 用户口径：账户级操作方式 —— 设一次，账户内全部持仓统一按该方式执行
         val ops = if (writable)
-            arrayOf("➕ 添加股票到该账户", "账户设置（改名/资金）", "清空账户持仓")
+            arrayOf("➕ 添加股票到该账户", "操作方式（账户内全部持仓）", "账户设置（改名/资金）", "清空账户持仓")
         else
-            arrayOf("账户设置（改名/资金）", "清空账户持仓")
+            arrayOf("操作方式（账户内全部持仓）", "账户设置（改名/资金）", "清空账户持仓")
         AlertDialog.Builder(ctx)
             .setTitle("账户操作 · ${b.label}")
             .setItems(ops) { _, which ->
@@ -990,8 +991,9 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
                     return@setItems
                 }
                 when (which - base) {
-                    0 -> showAccountSettings(b)
-                    1 -> AlertDialog.Builder(ctx)
+                    0 -> showAccountModeDialog(b)
+                    1 -> showAccountSettings(b)
+                    2 -> AlertDialog.Builder(ctx)
                         .setTitle("确认清空 · ${b.label}")
                         .setMessage("将删除该账户全部持仓记录（不可恢复）。")
                         .setPositiveButton("清空") { _, _ ->
@@ -1014,6 +1016,28 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
     }
 
     /** 账户设置（长按账户名）：改名 + 总资金。替代已删除的「账户管理」页。 */
+    /** 2026-12-23：账户级操作方式（与 PC 账户行下拉同口径：设置一次 → 账户内全部持仓统一）。 */
+    private fun showAccountModeDialog(b: AccBlock) {
+        val ctx = requireContext()
+        val modes = listOf(
+            HoldMode.MANUAL to "手动（不自动交易）",
+            HoldMode.TT to "做T（动态分仓滚动）",
+            HoldMode.UN to "解套（滚动T·小批加仓·回本清理）",
+            HoldMode.SWING to "波段（趋势持有·见顶分批清）"
+        )
+        val cur = b.positions.map { HoldMode.modeOf(ctx, it.stockCode) }.distinct()
+        val checked = if (cur.size == 1) modes.indexOfFirst { it.first == cur[0] }.coerceAtLeast(0) else 0
+        AlertDialog.Builder(ctx)
+            .setTitle("操作方式 · ${b.label}（${b.positions.size}只）")
+            .setSingleChoiceItems(modes.map { it.second }.toTypedArray(), checked) { dlg, which ->
+                b.positions.forEach { HoldMode.setMode(ctx, it.stockCode, modes[which].first) }
+                dlg.dismiss()
+                refresh()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     private fun showAccountSettings(b: AccBlock) {
         val ctx = requireContext()
         val fixed = HoldingsAccountStore.isFixed(b.id)

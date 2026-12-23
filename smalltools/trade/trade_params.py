@@ -666,7 +666,11 @@ def build_rows(is_tt=True, store=None, only_mode=None):
                 if not _c6.isdigit():
                     continue
                 _row = {"code": _c6, "name": p.get("name") or "",
-                        "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0)}
+                        "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0),
+                        "account": "qmt_live"}
+                for _k in ("mode", "locked", "core", "live"):
+                    if _k in p:
+                        _row[_k] = p[_k]
                 _old = _qmt_old.get(_c6) or {}
                 for _k in ("mode", "locked", "core", "live"):
                     if _k in _old:
@@ -676,24 +680,22 @@ def build_rows(is_tt=True, store=None, only_mode=None):
     except Exception:  # noqa: BLE001
         pass
     # 2026-12-11：本机 kline_store 未收录的票（如 ETF/新股）不要显示现价 0 / 盈亏 -100%，
-    # 用腾讯实时批量兜底；仍取不到则现价为空、盈亏 0，绝不伪造 -100%。
-    # 2026-12-16：原来把**全部持仓**都塞进 missing → 每次刷新都联网（实测 1.85s，
-    # 网络/DNS 异常时 10s+ 且**阻塞 GUI 主线程** → 「工作台→持仓→账户 很久不显示」）。
-    # 改为**只对本机 K 线拿不到收盘价的票**联网：分片已覆盖时 missing 为空 → 零网络请求。
+    # 用 TENcent/实时批量兜底；仍取不到则现价为空、盈亏 0，绝不伪造 -100%。
+    # 2026-12-16：原只对缺 K 线票联网，避免拖慢 GUI（已改后台线程 + 3~5s timeout）。
+    # 2026-12-23 用户反馈「QMT 实盘 588170 实际亏、PC 显示盈」：根因此前只在无分片时取实时价，
+    # 有旧分片（588170 停在 12-21 收 0.798）就用陈旧收盘价 → 盈亏反号。现在**所有持仓票**
+    # 统一批量取实时价（QMT tick 优先→腾讯，TTL 缓存），取到就覆盖旧 K 线收盘价。
     rt = {}
     try:
         from market.rt_quote import rt_quote
-        missing = []
+        _all = []
         for _hs in by_acc.values():
             for _h in _hs:
                 _c = str(_h.get("code") or "")
-                if not _c:
-                    continue
-                _sn = snaps_of(store, _c, 250)
-                if not _sn or _f(_sn[-1], "close") <= 0:
-                    missing.append(_c)
-        if missing:
-            rt = rt_quote(missing) or {}
+                if _c and _c not in _all:
+                    _all.append(_c)
+        if _all:
+            rt = rt_quote(_all) or {}
     except Exception:
         rt = {}
 
@@ -727,9 +729,10 @@ def build_rows(is_tt=True, store=None, only_mode=None):
         for h in hs:
             code = h["code"]
             snaps = snaps_of(store, code, 250)
-            cur = _f(snaps[-1], "close") if snaps else 0.0
+            # 2026-12-23：实时价优先（含收盘后最新价）；取不到才用本地 K 线末根收盘
+            cur = _realtime(code)
             if cur <= 0:
-                cur = _realtime(code)
+                cur = _f(snaps[-1], "close") if snaps else 0.0
             avg = _f(h, "avg", "avg_buy_price", "avgBuyPrice")
             qty = int(_f(h, "qty", "quantity"))
             pnl = ((cur - avg) / avg * 100) if (avg > 0 and cur > 0) else 0.0

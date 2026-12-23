@@ -445,12 +445,47 @@ class AccountOverviewTab(QWidget):
         self.setToolTip("%s %s" % ("已切实盘" if newv else "已切模拟", code))
         self.refresh()
 
+    def _selected_account_row(self):
+        """当前选中行若为账户行，返回 (group_index, group) 否则 None。"""
+        it = self.table.currentItem()
+        if it is None:
+            return None
+        row = it.row()
+        if row < 0 or row >= len(self._row_owner) or self._row_owner[row] != -1:
+            return None
+        gi = sum(1 for x in self._row_owner[:row + 1] if x == -1) - 1
+        if 0 <= gi < len(self.groups):
+            return gi, self.groups[gi]
+        return None
+
     def _set_mode(self):
-        """快捷设置选中持仓的操作方式：做T / 解套 / 波段。"""
+        """快捷设置选中持仓/账户的操作方式：做T / 解套 / 波段。"""
         from PyQt5.QtWidgets import QInputDialog
         code = self._selected_code()
         if not code:
-            QMessageBox.information(self, "先选一只", "请先在表里点一只股票行")
+            sel_acc = self._selected_account_row()
+            if sel_acc is None:
+                QMessageBox.information(self, "先选一只", "请先在表里点一只股票行或账户行")
+                return
+            gi, g = sel_acc
+            vals = [x[1] for x in _mode_items()]
+            items = [x[0] for x in _mode_items()]
+            acc = next((str(r.get("account") or "") for r in g["rows"]
+                        if r.get("account")), "main")
+            txt, ok = QInputDialog.getItem(
+                self, "账户操作方式",
+                "%s（%d只持仓一起设置）" % (g.get("label") or acc, len(g["rows"])),
+                items, 0, False)
+            if not ok:
+                return
+            val = vals[items.index(txt)]
+            n = self._persist_account_mode(
+                acc, [r.get("code") for r in g["rows"] if r.get("code")], val)
+            if not n:
+                QMessageBox.warning(self, "找不到", "账户 %s 没有可写入的持仓" % acc)
+                return
+            self.setToolTip("账户 %s 全部 %d 只操作方式：%s" % (g.get("label") or acc, n, txt))
+            self.refresh()
             return
         vals = [x[1] for x in _mode_items()]
         items = [x[0] for x in _mode_items()]
@@ -539,8 +574,90 @@ class AccountOverviewTab(QWidget):
                 it.setForeground(QColor("#1B7A3D"))
             self.table.setItem(row, c, it)
         self._row_owner.append(-1)
-        self.table.setCellWidget(row, 9, None)
+        # 2026-12-23 用户口径：账户行也可选操作方式 —— 选一次，账户内全部持仓按该方式执行
+        combo = QComboBox()
+        modes = {_norm_mode(x) for x in rs}
+        if len(modes) > 1:
+            combo.addItem("按票各自（混合）", "")
+        for _lbl, _val in _mode_items():
+            combo.addItem(_lbl, _val)
+        combo.blockSignals(True)
+        if len(modes) == 1:
+            combo.setCurrentIndex(max(0, combo.findData(next(iter(modes)))))
+        else:
+            combo.setCurrentIndex(0)
+        combo.blockSignals(False)
+        combo.setToolTip("账户级操作方式：修改后本账户全部 %d 只持仓一起生效" % n)
+        combo.currentIndexChanged.connect(
+            lambda _idx, _g=gi, _cb=combo: self._on_account_mode_changed(_g, _cb))
+        self.table.setCellWidget(row, 9, combo)
         self.table.setRowHidden(row, False)
+
+    def _on_account_mode_changed(self, gi, combo):
+        val = combo.currentData()
+        if not val:
+            return
+        if not (0 <= gi < len(self.groups)):
+            return
+        g = self.groups[gi]
+        acc = next((str(r.get("account") or "") for r in g["rows"]
+                    if r.get("account")), "main")
+        codes = [r.get("code") for r in g["rows"] if r.get("code")]
+        n = self._persist_account_mode(acc, codes, val)
+        if not n:
+            QMessageBox.warning(self, "保存失败", "账户 %s 没有可写入的持仓" % acc)
+            self.refresh()
+            return
+        self.setToolTip("账户 %s 全部 %d 只持仓操作方式：%s" % (
+            g.get("label") or acc, n, _mode_label(val)))
+        QTimer.singleShot(0, self.refresh)
+
+    def _persist_account_mode(self, account, codes, val):
+        """账户级操作方式：一次原子写 data/holdings.json 该账户下全部持仓的 mode。
+
+        qmt_live 账户同时写 data/_qmt_live_positions.json（trade_params 读取时合并）。
+        """
+        import json
+        p = tp.HOLDINGS
+        data = tp.load_holdings()
+        acc = str(account or "main")
+        c6 = {str(c)[-6:] for c in (codes or []) if c}
+        n = 0
+        for h in data:
+            if str(h.get("account") or "main") != acc:
+                continue
+            if c6 and str(h.get("code") or "")[-6:] not in c6:
+                continue
+            h["mode"] = _norm_mode({"mode": val})
+            for _k in ("t_ratio", "no_cut", "add_cap_pct"):
+                h.pop(_k, None)
+            n += 1
+        if n:
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, p)
+        if acc == "qmt_live":
+            try:
+                qp = os.path.join(tp.ROOT, "data", "_qmt_live_positions.json")
+                if os.path.isfile(qp):
+                    with open(qp, encoding="utf-8") as f:
+                        qd = json.load(f) or {}
+                    changed = False
+                    for pos in (qd.get("positions") or []):
+                        if c6 and str(pos.get("code") or pos.get("secid") or "")[-6:] not in c6:
+                            continue
+                        pos["mode"] = _norm_mode({"mode": val})
+                        changed = True
+                        n = max(n, 1)
+                    if changed:
+                        tmp = qp + ".tmp"
+                        with open(tmp, "w", encoding="utf-8") as f:
+                            json.dump(qd, f, ensure_ascii=False, indent=1)
+                        os.replace(tmp, qp)
+            except Exception:  # noqa: BLE001
+                pass
+        return n
 
     def _fill_stock(self, row, gi, r):
         code = str(r.get("code") or "")
