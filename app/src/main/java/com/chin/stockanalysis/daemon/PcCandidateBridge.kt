@@ -38,7 +38,13 @@ object PcCandidateBridge {
         val price: Double,
         val auction: Boolean = false,
         /** PC 推送的 pick_meta.picked_at 转毫秒；0 = 老推包无该字段，回落落库时刻 */
-        val pickedAtMs: Long = 0L
+        val pickedAtMs: Long = 0L,
+        /** 2026-12-23 硬门槛：买/卖共振信号数、K线末根日期、信号时间/价格 */
+        val buyResonance: Int = 0,
+        val sellResonance: Int = 0,
+        val klineDate: String = "",
+        val signalTime: String = "",
+        val signalPrice: Double = 0.0
     )
 
     /**
@@ -195,9 +201,40 @@ object PcCandidateBridge {
             val period = col(r, "周期", "持仓周期").ifBlank { defaultPeriod }
             // 竞价直达票用 auto_auction_ 前缀单独记账（旧代码 auction 恒 false，该分支是死的）
             val auction = col(r, "来源", "信号来源").contains("竞价")
-            if (!out.containsKey(code)) out[code] = Pick(code, name, period, score, price, auction, pickedAtMs(code))
+            // 2026-12-23 用户硬门槛：买共振≥3 且 K线末根=最近交易日（PC push_bundle 已落这些字段）
+            val meta = pickMeta?.optJSONObject(code)
+            val buyRes = meta?.optInt("buy_resonance", -1) ?: -1
+            val sellRes = meta?.optInt("sell_resonance", 0) ?: 0
+            val kd = meta?.optString("kline_date", "")?.take(10)?.replace("-", "") ?: ""
+            val minCompact = minDay.replace("-", "")
+            if (buyRes in 0..2) continue
+            if (kd.isNotBlank() && kd < minCompact) continue
+            val sigTime = meta?.optString("signal_time", "") ?: ""
+            val sigPrice = try { meta?.optDouble("signal_price", 0.0) ?: 0.0 } catch (_: Exception) { 0.0 }
+            if (!out.containsKey(code)) out[code] = Pick(
+                code, name, period, score, price, auction, pickedAtMs(code),
+                if (buyRes > 0) buyRes else 0, sellRes, kd, sigTime, if (sigPrice > 0) sigPrice else price
+            )
         }
         return out.values.toList().takeIf { it.isNotEmpty() }
+    }
+
+    /** 2026-12-23：买/卖信号的时间点与价格落 APK 台账（filesDir/resonance_signals.jsonl）。 */
+    fun recordSignals(c: Context, picks: List<Pick>, side: String = "buy") {
+        if (picks.isEmpty()) return
+        runCatching {
+            val f = File(c.filesDir, "resonance_signals.jsonl")
+            val exist = if (f.exists()) f.readLines().takeLast(400).toSet() else emptySet()
+            val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(java.util.Date())
+            val lines = picks.map { p ->
+                val time = p.signalTime.ifBlank { ts }
+                val px = if (p.signalPrice > 0) p.signalPrice else p.price
+                """{"ts":"$time","date":"${time.take(10)}","code":"${p.code}","side":"$side","price":$px,"buy_resonance":${p.buyResonance},"sell_resonance":${p.sellResonance},"kline_date":"${p.klineDate}","src":"pc_push"}"""
+            }.filterNot { exist.contains(it) }
+            if (lines.isNotEmpty()) {
+                f.appendText(lines.joinToString("\n") + "\n")
+            }
+        }
     }
 
     /**
@@ -216,15 +253,18 @@ object PcCandidateBridge {
                 (w.alerts + w.watch).associate { it.code.takeLast(6) to it.grade }
             }
         }.getOrNull().orEmpty()
+        recordSignals(c, pc)
         dao.insertAll(pc.map { q ->
             com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
                 stockCode = q.code, stockName = q.name,
                 source = (if (q.auction) "auto_auction_" else "auto_pc_") + q.period,
                 selectedDate = today, score = q.score,
-                reason = "PC主算 push_latest.json",
-                buyPrice = q.price,
+                reason = "PC主算 push_latest.json｜买共振${q.buyResonance}/卖共振${q.sellResonance}｜K线${q.klineDate}",
+                buyPrice = if (q.signalPrice > 0) q.signalPrice else q.price,
                 createdAt = if (q.pickedAtMs > 0) q.pickedAtMs else System.currentTimeMillis(),
-                waveLevel = waGrade[q.code.takeLast(6)].orEmpty()
+                waveLevel = waGrade[q.code.takeLast(6)].orEmpty(),
+                resonance = if (q.buyResonance >= 3) 1 else 0,
+                resonanceStrength = q.buyResonance.toDouble()
             )
         })
         return pc.size

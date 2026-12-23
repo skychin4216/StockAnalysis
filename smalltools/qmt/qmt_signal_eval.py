@@ -67,8 +67,10 @@ OUT_PATH = os.path.join(OUT_DIR, "qmt_signal_eval.json")
 KL_SRC = os.path.join(ROOT, "data", "kline_store.json")
 
 NEUTRAL_PCT = 1.0
-HORIZONS = (1, 3, 5, 10)
+# 2026-12-23 用户口径：委托(操作)后必须覆盖 D+0 ~ D+5（保留 D+10 作长窗口参考）
+HORIZONS = (0, 1, 2, 3, 4, 5, 10)
 SPAN_N = 5
+_MIN_CACHE = {}
 BIG = 5.0
 
 
@@ -171,6 +173,45 @@ def load_orders():
         except Exception:
             continue
     return [o for k, o in merged.items() if k]
+
+
+def _d0_close(code, day, when, idx, bars):
+    """D+0：委托时刻之后到当日收盘的价格（分钟末根优先，日线收盘兜底）。
+
+    盘后委托（≥15:00）无当日可交易时段，返回 (None, None)，D+0 不计入样本。
+    """
+    if idx < 0 or idx >= len(bars) or str(bars[idx].get("date") or "")[:10] != day:
+        return None, None
+    hm = str(when or "")[11:16]
+    hhmm = None
+    if len(hm) >= 5 and hm[:2].isdigit() and hm[3:5].isdigit():
+        hhmm = int(hm[:2]) * 100 + int(hm[3:5])
+        if hhmm >= 1500:
+            return None, None
+    compact = day.replace("-", "")
+    d6 = _norm_code(code)[-6:]
+    if compact not in _MIN_CACHE:
+        doc = {}
+        for p in (os.path.join(ROOT, "data", "minute_history", compact + ".json"),
+                  os.path.join(BR, "minute_export.json")):
+            if not os.path.isfile(p):
+                continue
+            try:
+                d = json.load(open(p, encoding="utf-8")) or {}
+                for k, arr in (d.get("bars") or {}).items():
+                    if compact not in k and compact not in str(arr[:1]):
+                        continue
+                    doc.setdefault(str(k)[-6:], []).extend(arr or [])
+            except Exception:  # noqa: BLE001
+                continue
+        _MIN_CACHE[compact] = doc
+    arr = _MIN_CACHE[compact].get(d6) or []
+    ok = [r for r in arr if str(r.get("t") or "")[:8] == compact
+          and (hhmm is None or int(str(r.get("t") or "")[8:12]) >= hhmm)
+          and float(r.get("c") or 0) > 0]
+    if ok:
+        return float(ok[-1]["c"]), "minute"
+    return float(bars[idx].get("close") or 0) or None, "daily"
 
 
 def _entry_index(bars, day):
@@ -339,7 +380,8 @@ def evaluate(neutral=NEUTRAL_PCT):
         if len(code) < 8:
             skipped["无代码"] += 1
             continue
-        day = _parse_day(o.get("ts") or o.get("archived_at"))
+        when = o.get("ts") or o.get("archived_at")
+        day = _parse_day(when)
         if not day:
             skipped["无日期"] += 1
             continue
@@ -360,6 +402,13 @@ def evaluate(neutral=NEUTRAL_PCT):
                "name": str(o.get("name") or ""), "subject": _subject(o),
                "raw": {}, "dir": {}, "fav": None, "adv": None}
         for h in HORIZONS:
+            if h == 0:
+                c0, _src = _d0_close(code, day, when, idx, bars)
+                if c0 and c0 > 0:
+                    r = (c0 / base - 1) * 100
+                    rec["raw"][0] = r
+                    rec["dir"][0] = r * sign
+                continue
             if len(fut) >= h:
                 c = float(fut[h - 1].get("close") or 0)
                 if c > 0:
@@ -429,7 +478,7 @@ def evaluate(neutral=NEUTRAL_PCT):
         if key is None:
             key = code
             by_code[key] = {"n": 0, "name": "", "buy": 0, "sell": 0, "subject": [],
-                            "D+1": None, "D+3": None, "D+5": None, "D+10": None, "fav_avg": None}
+                            **{"D+%d" % h: None for h in HORIZONS}, "fav_avg": None}
         by_code[key].update(ex)
 
     favs = [r["fav"] for r in samples if r.get("fav") is not None]
@@ -456,7 +505,8 @@ def evaluate(neutral=NEUTRAL_PCT):
     days = sorted({r["day"] for r in samples})
     return {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "caliber": ("QMT 委托=策略信号；基准=委托价；方向收益：买入=涨为正、卖出=跌为正；"
+        "caliber": ("QMT 委托=策略信号；基准=委托价；D+0=委托时刻后至当日收盘（分钟末根优先、日线收盘兜底）；"
+                    "D+1~D+5=后续第1~5交易日收盘；方向收益：买入=涨为正、卖出=跌为正；"
                     "中性区间 ±%.1f%% 忽略（平不计胜负）" % neutral),
         "neutral_pct": neutral,
         "orders_total": len(orders),

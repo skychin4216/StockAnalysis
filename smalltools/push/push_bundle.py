@@ -959,6 +959,18 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=
             print("[push_latest] 本轮无候选，保留今日 %d 行主表" % len(_prev_picks.get("rows") or []))
     except Exception:
         pass
+    # 2026-12-23 用户硬门槛：买共振≥3 + K线末根当日 + 记录买/卖信号时间价
+    try:
+        from push import pick_quality_gate as _PQG
+        _doc, _rej = _PQG.filter_rows(doc)
+        doc = _doc
+        with open(OUT, "w", encoding="utf-8") as _f:
+            json.dump(doc, _f, ensure_ascii=False)
+        if _rej:
+            print("[pick_quality_gate] 过滤 %d 只: %s" % (
+                len(_rej), [(x['code'], x['reason']) for x in _rej[:6]]))
+    except Exception as _e:  # noqa: BLE001
+        print("[pick_quality_gate] 门槛异常:", _e)
     # 2026-12-07 用户要求：每轮选股记「具体时刻(到秒/分钟)+实时价」，
     # 同时把 pick_meta 挂到推包供 APK 落 ai_selected_stock 的 created_at/buy_price。
     try:

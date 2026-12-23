@@ -219,8 +219,23 @@ class TPatrolTab(QWidget):
                                                     "orders_history.jsonl"))]
         agg = {}
         today = time.strftime("%Y-%m-%d")
+
+        def _norm_c(raw):
+            """统一 sh/sz/bj + 6 位（信号=sh600246、委托=000593.SZ 原口径不一致）"""
+            s = str(raw or "").strip().lower()
+            d = "".join(ch for ch in s if ch.isdigit())[-6:]
+            if len(d) != 6:
+                return ""
+            if s.startswith("sh") or s.endswith(".sh"):
+                return "sh" + d
+            if s.startswith("sz") or s.endswith(".sz"):
+                return "sz" + d
+            if s.startswith("bj") or s.endswith(".bj"):
+                return "bj" + d
+            return ("sh" if d[0] in "569" else ("bj" if d[0] in "48" else "sz")) + d
+
         for r in signals:
-            code = str(r.get("stock_code") or r.get("qmt_code") or r.get("code") or "")
+            code = _norm_c(r.get("stock_code") or r.get("qmt_code") or r.get("code"))
             if not code:
                 continue
             d = agg.setdefault(code, {"code": code, "name": r.get("stock_name") or r.get("name") or "",
@@ -241,7 +256,7 @@ class TPatrolTab(QWidget):
                 "_kind": "signal",
             })
         for r in orders:
-            code = str(r.get("stock_code") or r.get("qmt_code") or r.get("code") or "")
+            code = _norm_c(r.get("stock_code") or r.get("qmt_code") or r.get("code"))
             if not code:
                 continue
             d = agg.setdefault(code, {"code": code, "name": r.get("stock_name") or r.get("name") or "",
@@ -261,7 +276,7 @@ class TPatrolTab(QWidget):
                 "_kind": "order",
             })
         for r in trades:
-            code = str(r.get("stock_code") or "")
+            code = _norm_c(r.get("stock_code") or r.get("qmt_code") or r.get("code"))
             if not code:
                 continue
             d = agg.setdefault(code, {"code": code, "name": r.get("stock_name") or "",
@@ -293,7 +308,8 @@ class TPatrolTab(QWidget):
             vals = [r["code"][-6:],
                     resolve_name(r["code"], fallback=r["name"]),
                     r["signals"], r["closed"],
-                    ("%.0f" % (r["win"] / r["closed"] * 100)) if r["closed"] else "—",
+                    ("%.0f%%" % (r["win"] / r["closed"] * 100)) if r["closed"] else (
+                        "待配对" if r["records"] else "—"),
                     "%+.2f" % r["profit"], "%+.2f" % r["today"], r["last"][:16]]
             for c, x in enumerate(vals):
                 it = QTableWidgetItem(str(x))

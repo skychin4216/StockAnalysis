@@ -84,22 +84,22 @@ class PaperMonitorTab(QWidget):
             kpis.addWidget(w, 1)
         root.addLayout(kpis)
 
-        hint = QLabel("与「任务管理」同源的 paper 模拟账户（切换进入自动显示，右上角可强制刷新）")
+        hint = QLabel("只记录策略发出的信号（不含手动买入、QMT实盘持仓与做T）；右上角「刷新」重新读取")
         hint.setStyleSheet("color:#78909C;font-size:15px;")
         root.addWidget(hint)
 
-        cap1 = QLabel("模拟盘持仓")
+        cap1 = QLabel("模拟盘持仓（策略信号重建）")
         cap1.setStyleSheet("font-weight:bold;color:#FFB74D;font-size:15px;")
         root.addWidget(cap1)
         self.pos_table = self._make_table(
             ["代码", "名称", "持仓股数", "成本价", "成本市值", "备注"])
         root.addWidget(self.pos_table, 1)
 
-        cap2 = QLabel("最近执行流水（paper 模拟成交）")
+        cap2 = QLabel("最近执行流水（策略信号）")
         cap2.setStyleSheet("font-weight:bold;color:#FFB74D;font-size:15px;")
         root.addWidget(cap2)
         self.log_table = self._make_table(
-            ["时间", "任务", "标的", "动作", "价格", "数量", "结果", "说明"])
+            ["时间", "任务", "代码", "名称", "动作", "价格", "数量", "结果", "说明"])
         root.addWidget(self.log_table, 1)
 
         self.status = QLabel("就绪 · 点击「刷新」加载")
@@ -149,8 +149,14 @@ class PaperMonitorTab(QWidget):
         return self._engine
 
     def _shadow_data(self):
-        """2026-12-23：模拟盘独立跟随策略信号 —— 无论 QMT 实盘是否开启，
-        模拟盘记录数 >= QMT 实盘（合并策略信号台账 + QMT 成交/委托作影子流水与持仓）。"""
+        """2026-12-23 修订：模拟盘**只记录策略发出的信号**（选股/条件单），
+        不含手动买入、QMT 实盘持仓同步与做T/反T/止损等操作。
+
+        数据源：
+          · data/records/auto_orders_exec.jsonl：id=AUTO| / tag=WBO_AUTO 的选股信号；
+          · data/qmt_bridge/fills.json：仅 BS|/SS| 模拟策略成交或 AUTO| 策略触发成交；
+          · 持仓由上述策略买入/卖出信号重建，绝不并入 holdings.json 的 qmt_live 实盘持仓。
+        """
         import json as _json
         root = ""
         try:
@@ -160,42 +166,84 @@ class PaperMonitorTab(QWidget):
             pass
         base = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         fills, pos, logs = [], {}, []
+
+        def _canon(raw):
+            """'002475.SZ'/'sz002475'/'02475.SZ' → 'sz002475'（修掉 [-8:] 截断首字符的 bug）"""
+            s = str(raw or "").strip().lower()
+            d = "".join(ch for ch in s if ch.isdigit())[-6:]
+            if len(d) != 6:
+                return ""
+            if s.startswith("sh") or s.endswith(".sh"):
+                return "sh" + d
+            if s.startswith("sz") or s.endswith(".sz"):
+                return "sz" + d
+            if s.startswith("bj") or s.endswith(".bj"):
+                return "bj" + d
+            return ("sh" if d[0] in "569" else ("bj" if d[0] in "48" else "sz")) + d
+
+        def _is_strategy_signal(o):
+            txt = " ".join(str(o.get(k) or "") for k in ("id", "tag", "source", "remark", "order_id"))
+            if any(x in txt for x in ("STEXIT", "REVT", "ETF反T", "做T", "T_", "T|", "CB|", "FORCE|")):
+                return False
+            return ("AUTO|" in txt or "WBO_AUTO" in txt or "BS|" in txt or "SS|" in txt
+                    or "策略信号" in txt or str(o.get("source") or "") == "auto_orders")
+
+        def _apply(code, side, qty, px, name=""):
+            qty = int(qty or 0)
+            px = float(px or 0)
+            if not code or qty <= 0:
+                return
+            p = pos.setdefault(code, {"qty": 0, "cost": 0.0, "name": name})
+            if p.get("name") in ("", None):
+                p["name"] = name
+            if side == "buy":
+                old = int(p.get("qty") or 0)
+                new = old + qty
+                p["cost"] = ((old * float(p.get("cost") or 0)) + qty * px) / new if (new and px > 0) else float(p.get("cost") or 0)
+                p["qty"] = new
+            elif side == "sell":
+                p["qty"] = max(0, int(p.get("qty") or 0) - qty)
+                if p["qty"] == 0:
+                    p["cost"] = 0.0
+
+        # 1) 策略选股信号台账（保留 name，不截断代码）
+        try:
+            ep = os.path.join(base, "data", "records", "auto_orders_exec.jsonl")
+            if os.path.isfile(ep):
+                for ln in open(ep, encoding="utf-8").read().splitlines()[-200:]:
+                    d = _json.loads(ln)
+                    for o in (d.get("orders") or []):
+                        if not _is_strategy_signal(o):
+                            continue
+                        code = _canon(o.get("code"))
+                        side = "sell" if str(o.get("side") or "").lower().startswith("s") else "buy"
+                        name = o.get("name") or ""
+                        _apply(code, side, o.get("qty"), o.get("price"), name)
+                        logs.append({"ts": d.get("ts") or "", "job": "策略信号",
+                                     "symbol": code, "name": name, "side": side,
+                                     "price": o.get("price") or 0, "qty": o.get("qty") or 0,
+                                     "result": "SIGNAL", "note": "选股信号（模拟盘跟随）"})
+        except Exception:  # noqa: BLE001
+            pass
+        # 2) QMT 策略模拟成交（BS|/SS| 或 AUTO|，排除做T/手动/实盘同步）
         try:
             d = _json.load(open(os.path.join(base, "data", "qmt_bridge", "fills.json"),
                                encoding="utf-8")) or {}
             fills = d.get("fills") or []
         except Exception:  # noqa: BLE001
             pass
-        try:
-            for h in _json.load(open(os.path.join(base, "data", "holdings.json"),
-                                    encoding="utf-8")) or []:
-                if h.get("account") == "qmt_live" and h.get("code"):
-                    pos[str(h["code"])] = {"qty": int(h.get("qty") or 0),
-                                           "cost": float(h.get("avg") or h.get("cost") or 0),
-                                           "name": h.get("name") or "", "shadow": True}
-        except Exception:  # noqa: BLE001
-            pass
-        # 影子流水：QMT DEAL/SENT + 策略信号台账（去重）
         for r in reversed(fills):
-            if r.get("status") in ("DEAL", "SENT"):
-                logs.append({"ts": r.get("ts") or "", "job": "影子·QMT",
-                             "symbol": str(r.get("code") or r.get("remark") or "")[-8:],
-                             "side": "sell" if "SELL" in str(r.get("remark") or "").upper() else "buy",
-                             "price": r.get("price") or 0, "qty": r.get("qty") or 0,
-                             "result": r.get("status"), "note": "模拟盘跟随（QMT 实盘信号）"})
-        try:
-            ep = os.path.join(base, "data", "records", "auto_orders_exec.jsonl")
-            if os.path.isfile(ep):
-                for ln in open(ep, encoding="utf-8").read().splitlines()[-100:]:
-                    d = _json.loads(ln)
-                    for o in (d.get("orders") or []):
-                        logs.append({"ts": d.get("ts") or "", "job": "策略信号",
-                                     "symbol": str(o.get("code") or "")[-8:],
-                                     "side": "buy", "price": o.get("price") or 0,
-                                     "qty": o.get("qty") or 0, "result": "SIGNAL",
-                                     "note": "模拟盘跟随（策略信号台账）"})
-        except Exception:  # noqa: BLE001
-            pass
+            remark = str(r.get("remark") or "")
+            if r.get("status") not in ("DEAL", "SENT") or not _is_strategy_signal(r):
+                continue
+            code = _canon(r.get("code") or remark)
+            side = "sell" if ("SELL" in remark.upper() or remark.startswith("SS|") or "S|" in remark) else "buy"
+            _apply(code, side, r.get("qty"), r.get("price"))
+            logs.append({"ts": r.get("ts") or "", "job": "策略成交",
+                         "symbol": code, "name": "", "side": side,
+                         "price": r.get("price") or 0, "qty": r.get("qty") or 0,
+                         "result": r.get("status"), "note": "模拟策略成交"})
+        pos = {k: v for k, v in pos.items() if int(v.get("qty") or 0) > 0}
         return pos, logs
 
     def refresh(self):
@@ -248,15 +296,17 @@ class PaperMonitorTab(QWidget):
         self.log_table.setRowCount(len(rows))
         for i, r in enumerate(rows):
             side = {"buy": "买入 ▲", "sell": "卖出 ▼"}.get(r.get("side"), "—")
-            vals = [r.get("ts") or "", r.get("job") or "", r.get("symbol") or "",
-                    side, _fmt(r.get("price")), str(r.get("qty") or ""),
+            sym = str(r.get("symbol") or "")
+            nm = r.get("name") or resolve_name(sym, fallback=sym)
+            vals = [r.get("ts") or "", r.get("job") or "", sym,
+                    nm, side, _fmt(r.get("price")), str(r.get("qty") or ""),
                     r.get("result") or "",
                     r.get("note") or r.get("reason") or r.get("error") or ""]
             for c, tx in enumerate(vals):
                 it = QTableWidgetItem(str(tx))
-                if c in (0, 2, 3, 4, 5, 6):
+                if c in (0, 2, 4, 5, 6, 7):
                     it.setTextAlignment(Qt.AlignCenter)
                 self.log_table.setItem(i, c, it)
 
-        self.status.setText("最近刷新 %s ｜ 持仓 %d 只 ｜ 流水 %d 条（含影子跟随，>= QMT 实盘）"
+        self.status.setText("最近刷新 %s ｜ 持仓 %d 只 ｜ 流水 %d 条（仅策略信号，不含手动/QMT实盘/做T）"
                             % (time.strftime("%H:%M:%S"), len(positions), len(rows)))

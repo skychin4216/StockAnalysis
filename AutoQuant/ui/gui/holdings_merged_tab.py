@@ -193,7 +193,7 @@ class AccountOverviewTab(QWidget):
     """
 
     HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "参数", "备注", "操作方式"]
-    WIDTH = [110, 130, 55, 80, 60, 55, 90, 150, 150, 100]
+    WIDTH = [110, 150, 55, 80, 60, 55, 90, 220, 230, 140]
 
     def __init__(self, parent=None, auto_refresh=False, show_refresh=True):
         super().__init__(parent)
@@ -391,6 +391,15 @@ class AccountOverviewTab(QWidget):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
         os.replace(tmp, p)
+        # 操作方式变更后立即作废旧缓存，切回做T/波段/解套页不再显示旧记录
+        try:
+            par = self.parent()
+            while par is not None and not hasattr(par, "_invalidate_trade_tabs"):
+                par = par.parent()
+            if par is not None:
+                par._invalidate_trade_tabs()
+        except Exception:  # noqa: BLE001
+            pass
         return True
 
     def _on_mode_combo(self, code, combo, account=None):
@@ -1243,6 +1252,7 @@ class HoldingsMergedTab(QTabWidget):
         self.corner_refresh.setToolTip("刷新当前子页（账户/通知/做T巡诊为本地数据；做T/波段/解套需要算法计算）")
         self.corner_refresh.clicked.connect(self._refresh_current)
         self.setCornerWidget(self.corner_refresh, Qt.TopRightCorner)
+        self.currentChanged.connect(self._on_tab_changed)
 
         # 2026-12-13 用户口径：APK 合并持仓只有 账户/做T/解套/通知（HoldingsMergedFragment
         # TITLES 四子页），没有「观察池」页 → PC 同步删除，保持两端一致。
@@ -1286,6 +1296,20 @@ class HoldingsMergedTab(QTabWidget):
         if callable(fn):
             fn()
 
+    def _invalidate_trade_tabs(self):
+        """改 mode 后清掉算法页缓存与已加载标记，切页即按新口径重算。"""
+        try:
+            from ui.gui import trade_tab as TT
+            TT._BUNDLE_CACHE.clear()
+        except Exception:  # noqa: BLE001
+            pass
+        for w in (getattr(self, "tt_tab", None), getattr(self, "swing_tab", None),
+                  getattr(self, "un_tab", None)):
+            if w is None:
+                continue
+            w._loaded = False
+            w._last_auto_ts = 0.0
+
     def _on_tab_changed(self, idx):
         """本地子页进入即刷新；做T/波段/解套为算法页，保持手动刷新。"""
         w = self.widget(idx)
@@ -1307,7 +1331,7 @@ class HoldingsMergedTab(QTabWidget):
             print("[holdings] 刷新失败: %s" % e)
 
     def refresh_all(self):
-        for w in (self.overview, self.tt_tab, self.un_tab, self.notify_tab):
+        for w in (self.overview, self.tt_tab, self.swing_tab, self.un_tab, self.notify_tab):
             try:
                 if hasattr(w, "_loaded"):
                     w._loaded = True

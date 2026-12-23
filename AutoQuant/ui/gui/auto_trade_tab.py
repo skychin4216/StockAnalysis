@@ -88,13 +88,38 @@ def save_auto_orders_cfg(updates):
     return p, cfg
 
 
+class _QuoteWorker(QThread):
+    """后台取实时价，避免 3/5s 超时阻塞 GUI 线程（2026-12-23 卡顿修复）。"""
+    done = pyqtSignal(object, object, object)
+
+    def __init__(self, code, parent=None):
+        super().__init__(parent)
+        self.code = code
+
+    def run(self):
+        try:
+            q = AJ._rt_quote([self.code]) or {}
+        except Exception as e:  # noqa: BLE001
+            self.done.emit(None, None, "行情不可用: %s" % str(e)[:80])
+            return
+        if q.get("_err"):
+            self.done.emit(None, None, "行情不可用: %s" % q["_err"])
+            return
+        if not q:
+            self.done.emit(None, None, "查询无结果")
+            return
+        sym, d = list(q.items())[0]
+        self.done.emit(float(d.get("price") or 0), sym, d)
+
+
 class _QuoteBtn(QPushButton):
-    """查现价按钮（腾讯实时），供各表单复用。"""
+    """查现价按钮（腾讯实时，后台线程），供各表单复用。"""
 
     def __init__(self, get_code, on_price, parent=None):
         super().__init__("🔍 查现价", parent)
         self._get_code = get_code
         self._on_price = on_price
+        self._worker = None
         self.setFixedWidth(96)
         self.clicked.connect(self._query)
 
@@ -103,15 +128,16 @@ class _QuoteBtn(QPushButton):
         if not code:
             self._on_price(None, None, "未填写代码")
             return
-        q = AJ._rt_quote([code])
-        if q.get("_err"):
-            self._on_price(None, None, "行情不可用: %s" % q["_err"])
-            return
-        if not q:
-            self._on_price(None, None, "查询无结果")
-            return
-        sym, d = list(q.items())[0]
-        self._on_price(float(d.get("price") or 0), sym, d)
+        self.setEnabled(False)
+        self._worker = _QuoteWorker(code, self)
+
+        def _finish(price, sym, d):
+            self.setEnabled(True)
+            self._on_price(price, sym, d)
+            self._worker = None
+
+        self._worker.done.connect(_finish)
+        self._worker.start()
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -699,9 +725,9 @@ class AutoTradeTab(QWidget):
         self.current_id = None
         self.tick_thread = None
         self.running = False
+        self._last_auto_ts = time.time()   # _init_engine() 已刷新一次，防止 showEvent 立即二次全量刷新
         self._build()
         self._init_engine()
-        self._last_auto_ts = 0.0
 
     def showEvent(self, ev):
         super().showEvent(ev)

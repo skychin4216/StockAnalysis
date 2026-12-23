@@ -2273,3 +2273,6 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 
 ## qmt/qmt_minute_dat_import.py + bt/etf_t_fly_nextopen.py（2026-12-23 新增，分钟历史/卖飞次日概率）
 `qmt_minute_dat_import.py` 从本地 QMT `datadir/{SH,SZ}/60/*.DAT` 导入全池 1m 历史到 `data/minute_history/YYYYMMDD.json`（2642 只/157 日/106 万根，不开代理；`--all` / `--from-export` / `--probe CODE`）；`etf_t_fly_nextopen.py` 统计卖飞日成交量倍数、次日开盘>尾盘概率与分钟级严格「先高后低」，产物 `data/stats_archive/etf_t_fly_nextopen.json`，手册 §231。配套生产开关已写 `data/qmt_order_monitor.json`（近价买回+卖飞延期、不追高）；`stock_t_profile.predict_next_open()` 读统计基线给次日高开预测。
+
+## push/pick_quality_gate.py（2026-12-23 新增，选股共振≥3 + K线当日硬门槛）
+单一事实源：合并主库分片/短线库/QMT `kline_export.json` 取最新日线，要求末根日期=asof 且 `resonance_gate.state_of_snaps` 买共振≥3+active_buy；把买/卖信号时间、价格、买卖共振数写 `data/records/resonance_signals.jsonl` 并挂 `push_latest.pick_meta.items[code]`。已接 `push_bundle.py` 与 `wbo_short.py`，APK `PcCandidateBridge`/`AutoPickScheduler` 同步消费。手册 §232。命令：`python smalltools/push/pick_quality_gate.py --check 300674,003021,002432`。

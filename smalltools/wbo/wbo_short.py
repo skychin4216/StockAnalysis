@@ -535,9 +535,9 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         # 回退对照：WBO_RES_REQUIRE=0（恢复「不删票、只加分」）。
         # 2026-12-15：E 档（深跌长下影 + 右侧确认）豁免此闸 —— 它自带形态确认
         #   （回测右侧确认组 PF6.77/兑现82.5%），不依赖共振打分；否则 E 档会被全灭。
+        # 2026-12-23 用户定稿：共振买信号数必须>=3，E 档/共振埋伏(+20)不再豁免
         if (str(os.environ.get('WBO_RES_REQUIRE', '1')).strip().lower()
-                not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0 or _bonus > 0) \
-                and _mk_scheme != 'E':
+                not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0):
             continue
         # 2026-12-08 用户反馈「金健米业不是上升趋势，为啥会选到」：
         # WBO 是波谷拐上（均值回归），但**明显下降趋势的接飞刀**必须排除：
@@ -747,6 +747,13 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             if _leaders:
                 _rest = [x for x in c if (x.get('extra') or {}).get('wbo_scheme') != 'LEADER_L3']
                 c = _leaders + _rest
+    except Exception:
+        pass
+    # 2026-12-23 用户硬门槛：共振买信号≥3 且 K线末根=当日（E档/埋伏加分不再豁免）
+    try:
+        from push import pick_quality_gate as _PQG
+        _asof = str(asof or '')[:10] or None
+        c = [x for x in c if _PQG.check(x.get('code'), _asof)['ok']]
     except Exception:
         pass
     return four_index_gate(c[:max_items], store, asof)

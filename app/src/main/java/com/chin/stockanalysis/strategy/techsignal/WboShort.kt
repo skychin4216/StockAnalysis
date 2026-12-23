@@ -434,7 +434,8 @@ object WboShort {
             // 与 PC wbo_short.py 的 WBO_RES_REQUIRE=1 同口径。
             // 2026-12-15：E 档（深跌长下影 + 右侧确认）豁免此闸 —— 它自带形态确认
             //   （回测右侧确认组 PF6.77/兑现82.5%），不依赖共振打分；否则 E 档会被全灭。
-            if (RES_REQUIRE && resActive == 0 && ambushBonus == 0 && scheme != "E") continue
+            // 2026-12-23 用户定稿：选出的票共振信号数必须≥3，E档/共振埋伏不再豁免
+            if (RES_REQUIRE && resActive == 0) continue
             // 2026-12-08 用户反馈「金健米业不是上升趋势」→ 明显下降趋势不选（同 PC WBO_FALLING_GATE）：
             // 近 20 日 ≤ -15% 且 收盘 < MA60 = 接飞刀，直接跳过。
             // 2026-12-15：E 档右侧确认已站回 MA5/10/20 → 不属于接飞刀，跳过此闸；

@@ -107,8 +107,10 @@ def _minute_confirm(code, day, target):
 
 
 def _forward_stats(code, price, entry_time, extended=False):
+    """D+0(当日收盘) + D+1~D+5 最高% + 1分钟确认 + 盈亏比（2026-12-23 用户口径补齐）。"""
+    n_base = 8
     if not code or not price or price <= 0:
-        return ['—'] * (6 if extended else 4)
+        return ['—'] * (n_base + (2 if extended else 0))
     try:
         bars = _load_kl_code(code)
         day = str(entry_time or '')[:10]
@@ -116,25 +118,31 @@ def _forward_stats(code, price, entry_time, extended=False):
         for i, b in enumerate(bars):
             if str(b.get('date') or '') < day:
                 idx = i
-        fut = bars[idx + 1: idx + 6]
+        fut = bars[idx + 1: idx + 6]     # D+1 ~ D+5
         if not fut:
-            return ['—'] * (6 if extended else 4)
-        d1 = (float(fut[0].get('high') or 0) / price - 1) * 100
+            return ['—'] * (n_base + (2 if extended else 0))
+        # D+0：委托当日收盘相对委托价（盘后委托不计）
+        hm = str(entry_time or '')[11:16]
+        d0 = '—'
+        if idx >= 0 and str(bars[idx].get('date') or '')[:10] == day and (not hm or hm < '15:00'):
+            c0 = float(bars[idx].get('close') or 0)
+            if c0 > 0:
+                d0 = '%+.2f%%' % ((c0 / price - 1) * 100)
+        ds = ['%+.2f%%' % ((float(b.get('high') or 0) / price - 1) * 100) for b in fut]
         best = max(fut, key=lambda b: float(b.get('high') or 0))
         hi = float(best.get('high') or 0)
         lo = min(float(b.get('low') or 0) for b in fut)
         d5 = (hi / price - 1) * 100
         loss = (lo / price - 1) * 100
         ratio = d5 / abs(loss) if loss < 0 else (99.99 if d5 > 0 else 0)
-        out = ['%+.2f%%' % d1, '%+.2f%%' % d5,
-               _minute_confirm(code, best.get('date'), hi), '%.2f' % ratio]
+        out = [d0] + ds + [_minute_confirm(code, best.get('date'), hi), '%.2f' % ratio]
         if extended:
             close5 = float(fut[-1].get('close') or 0)
             out += ['%+.2f%%' % ((close5 / price - 1) * 100) if close5 else '—',
                     '%+.2f%%' % loss]
         return out
     except Exception:  # noqa: BLE001
-        return ['—'] * (6 if extended else 4)
+        return ['—'] * (n_base + (2 if extended else 0))
 
 
 def _norm_kl_code(code):
@@ -495,8 +503,10 @@ class QmtMonitorTab(QWidget):
         # 再后台自动刷新一次；右上角「🔄 刷新」可强制刷新。
         if self._last is None:
             self._load_cache_show()
+        # 2026-12-23：collect() 要解析 93MB qmt_kline_store + 逐笔巡诊，自动刷新节流提高到 90s，
+        # 避免频繁切页触发重活拖慢点击；手动「🔄 刷新」不受限。
         if (self._worker is None or not self._worker.isRunning()) and \
-                time.time() - self._last_refresh_ts > 10:
+                time.time() - self._last_refresh_ts > 90:
             self.refresh(manual=False)
 
     # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
@@ -708,7 +718,8 @@ class QmtMonitorTab(QWidget):
         self.ord_tbl = self._mk_table(
             ["委托时间", "证券代码", "股票名称", "买卖", "委托价", "委托量",
              "已成交", "委托金额", "状态", "标记", "备注",
-             "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比"])
+             "D+0收盘%", "D+1最高%", "D+2最高%", "D+3最高%", "D+4最高%", "D+5最高%",
+             "1分钟确认", "盈亏比"])
         self.fill_tbl = self._mk_table(
             ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "触发方式", "执行主体"])
         self.receipt_tbl = self._mk_table(
@@ -716,7 +727,8 @@ class QmtMonitorTab(QWidget):
         self.patrol_tbl = self._mk_table(
             ["委托日", "代码", "股票名称", "执行主体", "委托价",
              "D+0最高%", "D+0高时点", "D+0最低%", "D+0低时点",
-             "D+1最高%", "D+5最高%", "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
+             "D+0收盘%", "D+1最高%", "D+2最高%", "D+3最高%", "D+4最高%", "D+5最高%",
+             "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
         # 2026-12-13 用户口径：每只持仓回答「什么时候/什么价买的、哪个周期选股、现在盈亏」
         self.attr_tbl = self._mk_table(
             ["代码", "股票名称", "真实/模拟", "买入时间", "买入价", "现价",
@@ -932,8 +944,7 @@ class QmtMonitorTab(QWidget):
             self.status.setText("刷新中…（上一轮尚未完成）")
             return
         self.status.setText("正在刷新持仓/委托/成交…")
-        if manual:
-            QApplication.processEvents()
+        # 2026-12-23 移除 processEvents() 嵌套事件循环（点击重入/卡顿来源）
         self._worker = _QmtWorker('refresh', self)
         self._worker.done.connect(self._on_worker_done)
         self._worker.start()
@@ -1037,7 +1048,7 @@ class QmtMonitorTab(QWidget):
 
         hz = ev.get("horizons") or {}
         rows = []
-        for h in ("D+1", "D+3", "D+5", "D+10"):
+        for h in ("D+0", "D+1", "D+2", "D+3", "D+4", "D+5", "D+10"):
             x = hz.get(h)
             if not isinstance(x, dict):
                 rows.append([h, 0, "—", "—", "—", "—", "—", "—", "—", "—", "—"])
@@ -1325,7 +1336,7 @@ class QmtMonitorTab(QWidget):
             [[o['time'], o['code'], o['name'], o['side'], '%.3f' % o['price'],
               o['qty'], dealt.get(o['code'], 0), '%.0f' % o['amount'],
               o['status'], o['tag'], o['reason']]
-             + (d.get('_forward') or {}).get(o['code'], ['—'] * 4)
+             + (d.get('_forward') or {}).get(o['code'], ['—'] * 8)
              for o in orows],
             _ord_color)
 

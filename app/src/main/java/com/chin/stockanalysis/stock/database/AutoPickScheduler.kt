@@ -205,24 +205,48 @@ object AutoPickScheduler {
                 if (pc != null) {
                     try {
                         db.aiSelectedStockDao().deleteByDateAndSourcePrefix(today, "$AUTO_PREFIX%")
+                        // 2026-12-23 用户硬门槛：每只票本机日线必须到当日 + 买共振≥3
+                        val fresh = pc.filter { q ->
+                            val hasToday = try {
+                                db.dailySnapshotDao().getByDateAndCode(today, q.code) != null
+                            } catch (_: Exception) { false }
+                            val resOk = q.buyResonance <= 0 || q.buyResonance >= 3
+                            if (!hasToday || !resOk)
+                                Log.i(TAG, "⛔ 剔除 ${q.code}：当日K线=$hasToday 买共振=${q.buyResonance}")
+                            hasToday && resOk
+                        }
+                        if (fresh.isEmpty()) {
+                            Log.i(TAG, "☁ PC 主算候选全被硬门槛剔除（日线未到当日/共振<3）→ 转本地 DAG")
+                            return
+                        }
+                        com.chin.stockanalysis.daemon.PcCandidateBridge.recordSignals(context, fresh)
                         // 关联 PC 推送的 wave 分级（wave_alerts 顶层结构），按代码归一化取级别
                         val waGrade = runCatching {
                             com.chin.stockanalysis.daemon.PcCandidateBridge.readWaveAlerts(context)
                                 ?.let { w -> (w.alerts + w.watch).associate { it.code.takeLast(6) to it.grade } }
                         }.getOrNull().orEmpty()
-                        db.aiSelectedStockDao().insertAll(pc.map { q ->
+                        db.aiSelectedStockDao().insertAll(fresh.map { q ->
+                            val sigMs = try {
+                                if (q.signalTime.length >= 19)
+                                    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINA)
+                                        .parse(q.signalTime)?.time ?: 0L else 0L
+                            } catch (_: Exception) { 0L }
                             com.chin.stockanalysis.stock.database.AiSelectedStockEntity(
                                 stockCode = q.code, stockName = q.name,
                                 source = (if (q.auction) "auto_auction_" else "auto_pc_") + q.period,
                                 selectedDate = today, score = q.score,
-                                reason = "PC主算 push_latest.json", buyPrice = q.price,
+                                reason = "PC主算 push_latest.json｜买共振${q.buyResonance}/卖共振${q.sellResonance}｜K线${q.klineDate}",
+                                buyPrice = if (q.signalPrice > 0) q.signalPrice else q.price,
                                 // 2026-12-07：用 PC pick_meta 的真实入选时刻落库（到秒/分钟），
-                                // 旧推包无该字段时沿用当前落库时刻。
-                                createdAt = if (q.pickedAtMs > 0) q.pickedAtMs else System.currentTimeMillis(),
-                                waveLevel = waGrade[q.code.takeLast(6)].orEmpty()
+                                // 2026-12-23：优先用共振信号发生时刻 signal_time。
+                                createdAt = if (sigMs > 0) sigMs else
+                                    (if (q.pickedAtMs > 0) q.pickedAtMs else System.currentTimeMillis()),
+                                waveLevel = waGrade[q.code.takeLast(6)].orEmpty(),
+                                resonance = if (q.buyResonance >= 3) 1 else 0,
+                                resonanceStrength = q.buyResonance.toDouble()
                             )
                         })
-                        Log.i(TAG, "☁ PC 主算候选 " + pc.size + " 只已落库（跳过本地 DAG）")
+                        Log.i(TAG, "☁ PC 主算候选 " + fresh.size + " 只已落库（跳过本地 DAG）")
                         // 2026-11-11 用户口径：选股（含跟随 PC 主算）与「APK 精选」账户解耦，
                         // 只落 AI 精选候选池 + 上行 PC 台账，不再自动 refine 进账户。
                         uploadApkPicksToCos(context, db, today)
