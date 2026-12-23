@@ -466,7 +466,7 @@ def _build_bridge_order(r):
 
 
 def _is_etf(c6):
-    """ETF/LOF/基金/债券：不做超短止盈/止损；2026-12-23 起允许小仓位滚动反T（见 t/etf_t.py）。
+    """ETF/LOF/基金/债券：不做超短止盈/止损；2026-12-24 起与个股共用 t/rolling_t.py。
 
     2026-12-08 用户原话：「科创半导体ETF华夏，我感觉没有必要卖出，因为 ETF 我们不是做超短线的，
     我感觉趋势还在」。A 股 ETF 代码：sh 51x/56x/58x/588、sz 15x/16x/18x；可转债 11x/12x。
@@ -519,9 +519,9 @@ def run(apply=False, live=False, log=print):
         cost = float(h.get("cost") or h.get("avg") or 0)
         if _is_etf(c6):
             # 2026-12-23 用户口径放宽：ETF 不做超短止盈/止损，但允许小仓位滚动反T
-            #（高抛→回落接回，REVT 标记保证可买回；价格/数量全由 t/etf_t.py 算法给出）
+            #（高抛→回落接回，REVT 标记保证可买回；价格/数量全由 t/rolling_t.py 算法给出）
             try:
-                from t import etf_t as _ET
+                from t import rolling_t as _ET
                 _ep = _ET.plan_etf(h)
             except Exception:  # noqa: BLE001
                 _ep = None
@@ -680,7 +680,7 @@ def run(apply=False, live=False, log=print):
         #（风控优先：仅在旧逻辑判 HOLD 且未命中已启用的灾难止损时接管；止损/涨停破位不覆盖）
         if _mode == "tt" and act == "HOLD" and not (g.get("hit") and gmode == "on"):
             try:
-                from t import etf_t as _ET
+                from t import rolling_t as _ET
                 _ep = _ET.plan_t(h)
             except Exception:  # noqa: BLE001
                 _ep = None

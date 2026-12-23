@@ -6,7 +6,7 @@ description: StockAnalysis 个股/ETF 做T参数方案生成与落地手册。�
 # 做T参数方案生成手册（StockAnalysis，2026-12-23 定稿）
 
 ## 0. 一句话口径
-**框架、参数库、REVT 完全统一；数值与风控不照搬。** 任何 ETF/个股走同一份 `data/t_stock_profiles.json` + `smalltools/t/etf_t.plan_t` + `smalltools/qmt/qmt_order_monitor.decide_reverse_t`，只按「当时股价 / 最小报价单位 / 双边费 / 振幅 / 持仓量」生成不同数值。
+**框架、参数库、REVT 完全统一；数值与风控不照搬。** 任何 ETF/个股走同一份 `data/t_stock_profiles.json` + `smalltools/t/rolling_t.plan_t`（旧 `etf_t.py` 保留兼容垫片）+ `smalltools/qmt/qmt_order_monitor.decide_reverse_t`，只按「当时股价 / 最小报价单位 / 双边费 / 振幅 / 持仓量」生成不同数值。
 
 ## 1. 何时使用与输出物
 触发：用户点名某只票（如「给 588170 / 601001 配做T」）或要求「把做T参数扩展到全池」。
@@ -22,7 +22,7 @@ description: StockAnalysis 个股/ETF 做T参数方案生成与落地手册。�
 | 层 | 文件 | 职责 |
 |---|---|---|
 | 参数库 | `smalltools/t/stock_t_profile.py` | 静态 `spread/lot/rebuy/window/dir_bias/enabled/dynamic_tier` + 动态 `amp_med/chg5/chg20/trend/bench/best_spread`，`profile(code)` 合并；`pick_tier()` 动态选档；`near_rebuy_delta()` 近价折价；`predict_next_open()` 次日高开概率 |
-| 定价 | `smalltools/t/etf_t.py`（`plan_t = plan_etf`） | 现价 ±step/2 高抛/低吸，tick 对齐，费用下限，20% 持仓上限，`_rebuy_decision` 决定 REVT/NET_REDUCE |
+| 定价 | `smalltools/t/rolling_t.py`（`plan_t`，旧 `etf_t.py` 垫片） | 现价 ±step/2 高抛/低吸，tick 对齐，费用下限，20% 持仓上限，`_rebuy_decision` 决定 REVT/NET_REDUCE |
 | 消费端 | `smalltools/live/short_t_exit.py` | `mode=tt` 的个股与 ETF 同走 `plan_t`；风控优先（止损/涨停破位不覆盖） |
 | 回补 | `smalltools/qmt/qmt_order_monitor.py` | `decide_reverse_t`：深回落回补 → 近价买回（step/2，净利≥50元）→ 亏损>50元/差价不足则 `defer` 只记录；`reverse_t_near_rebuy` 等开关在 `data/qmt_order_monitor.json` |
 | 回测/证据 | `smalltools/bt/etf_t_backtest.py`、`etf_t_sellfly_ab.py`、`etf_t_fly_nextopen.py` | 120/400 日网格、卖飞画像、次日开盘概率、分钟级严格「先高后低」 |
