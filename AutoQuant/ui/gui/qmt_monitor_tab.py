@@ -514,7 +514,7 @@ class QmtMonitorTab(QWidget):
         self._build_views(lay)
 
         self.status = QLabel("就绪")
-        self.status.setStyleSheet("color:#B0BEC5; font-size:11px;")
+        self.status.setStyleSheet("color:#B0BEC5; font-size:15px;")
         lay.addWidget(self.status)
 
     def _build_header(self):
@@ -550,7 +550,7 @@ class QmtMonitorTab(QWidget):
     def _chip_style(self, ok):
         color = "#69F0AE" if ok else "#FF8A80"
         return ("color:%s; background:#141A24; border:1px solid #232B36;"
-                "border-radius:10px; padding:2px 9px; font-size:10px;" % color)
+                "border-radius:10px; padding:2px 9px; font-size:15px;" % color)
 
     def _btn(self, text, kind="ghost"):
         colors = {
@@ -565,7 +565,7 @@ class QmtMonitorTab(QWidget):
         b.setCursor(Qt.PointingHandCursor)
         b.setStyleSheet(
             "QPushButton{background:%s;color:#FFFFFF;border:1px solid #3A4B5C;"
-            "border-radius:6px;padding:4px 12px;font-size:12px;font-weight:600;}"
+            "border-radius:6px;padding:4px 12px;font-size:15px;font-weight:600;}"
             "QPushButton:hover{background:%s;border-color:#5A7085;}"
             "QPushButton:disabled{background:#151A21;color:#5A636D;border-color:#232B36;}"
             % (bg, hover))
@@ -592,11 +592,11 @@ class QmtMonitorTab(QWidget):
         v.setContentsMargins(10, 7, 10, 7)
         v.setSpacing(1)
         t = QLabel(title)
-        t.setStyleSheet("color:#A8B6C4;font-size:11px;")
+        t.setStyleSheet("color:#A8B6C4;font-size:15px;")
         val = QLabel("—")
         val.setStyleSheet("color:#F2F6FA;font-size:18px;font-weight:bold;")
         sub = QLabel("")
-        sub.setStyleSheet("color:#8A9BAE;font-size:11px;")
+        sub.setStyleSheet("color:#8A9BAE;font-size:15px;")
         v.addWidget(t)
         v.addWidget(val)
         v.addWidget(sub)
@@ -613,7 +613,7 @@ class QmtMonitorTab(QWidget):
 
         def group(label, buttons):
             lab = QLabel(label)
-            lab.setStyleSheet("color:#C5D0DC;font-size:12px;font-weight:bold;")
+            lab.setStyleSheet("color:#C5D0DC;font-size:15px;font-weight:bold;")
             h.addWidget(lab)
             for b in buttons:
                 h.addWidget(b)
@@ -669,7 +669,7 @@ class QmtMonitorTab(QWidget):
             b.setObjectName("segBtn")
             b.setStyleSheet(
                 "QPushButton#segBtn{background:transparent;color:#8A8F98;border:none;"
-                "border-bottom:2px solid transparent;padding:6px 16px;font-size:12px;}"
+                "border-bottom:2px solid transparent;padding:6px 16px;font-size:15px;}"
                 "QPushButton#segBtn:hover{color:#CFD8E3;}"
                 "QPushButton#segBtn:checked{color:#4FC3F7;border-bottom:2px solid #4FC3F7;"
                 "font-weight:bold;}")
@@ -693,7 +693,7 @@ class QmtMonitorTab(QWidget):
             b.setCursor(Qt.PointingHandCursor)
             b.setStyleSheet(
                 "QPushButton{background:#1f242b;color:#9aa0a6;border:1px solid #2b3138;"
-                "border-radius:9px;padding:2px 10px;font-size:11px;}"
+                "border-radius:9px;padding:2px 10px;font-size:15px;}"
                 "QPushButton:checked{background:#123a4d;color:#4FC3F7;border-color:#4FC3F7;}")
             b.clicked.connect(lambda _=False, k=key: self._set_pos_filter(k))
             self.filter_btns.append(b)
@@ -724,7 +724,7 @@ class QmtMonitorTab(QWidget):
         # 2026-12-18：策略信号效果（QMT 委托 = 策略信号；生成后涨跌 + 中性区间 ±1% 忽略）
         self.ev_summary = QLabel("策略效果：等待统计…")
         self.ev_summary.setWordWrap(True)
-        self.ev_summary.setStyleSheet("color:#CFD8E3;font-size:11px;")
+        self.ev_summary.setStyleSheet("color:#CFD8E3;font-size:15px;")
         self.ev_tbl = self._mk_table(
             ["周期", "样本n", "涨(对)", "平(忽略)", "跌(错)", "有效胜率%",
              "均涨%", "均跌%", "盈亏比", "均值%", "期望%"])
@@ -770,7 +770,7 @@ class QmtMonitorTab(QWidget):
         cb.setContentsMargins(0, 4, 0, 0)
         self.cb_summary = QLabel("可转债T+0：等待统计…")
         self.cb_summary.setWordWrap(True)
-        self.cb_summary.setStyleSheet("color:#CFD8E3;font-size:11px;")
+        self.cb_summary.setStyleSheet("color:#CFD8E3;font-size:15px;")
         self.cb_code_tbl = self._mk_table(
             ["代码", "名称", "信号数", "T+0成功率%", "T+0均值%", "T+0盈亏比", "D+1%", "D+5%"])
         self.cb_detail_tbl = self._mk_table(
@@ -800,7 +800,7 @@ class QmtMonitorTab(QWidget):
         else:
             tb.setPlainText(text)
         tb.setStyleSheet("QTextBrowser{background:#0E1116;color:#CFD8E3;border:none;"
-                         "font-size:12px;padding:6px;}")
+                         "font-size:15px;padding:6px;}")
         v.addWidget(tb, 1)
         row = QHBoxLayout()
         row.addStretch(1)
@@ -827,10 +827,10 @@ class QmtMonitorTab(QWidget):
         hh.setDefaultSectionSize(100)
         t.setStyleSheet(
             "QTableWidget{background:#141A24;alternate-background-color:#171E28;"
-            "color:#E6EDF3;gridline-color:#2A3542;border:1px solid #232B36;font-size:12px;}"
+            "color:#E6EDF3;gridline-color:#2A3542;border:1px solid #232B36;font-size:15px;}"
             "QTableWidget::item{color:#E6EDF3;padding:4px;}"
             "QHeaderView::section{background:#1B2733;color:#DCE6F0;font-weight:bold;"
-            "font-size:11px;padding:5px;border:1px solid #2A3542;}")
+            "font-size:15px;padding:5px;border:1px solid #2A3542;}")
         return t
 
     def _set_pos_filter(self, key):
@@ -1268,10 +1268,10 @@ class QmtMonitorTab(QWidget):
         self.kpi_mv_s.setText("%d 只（%s）" % (len(pos), _src_txt) if pos else "0 只")
         self.kpi_mv_s.setToolTip(_meta_tip)
         if _stale:
-            self.kpi_mv_s.setStyleSheet("color:#ffb74d;font-size:10px;")
+            self.kpi_mv_s.setStyleSheet("color:#ffb74d;font-size:15px;")
         self.kpi_pnl_v.setText(_fmt_money(tot_pnl))
         self.kpi_pnl_v.setStyleSheet("color:%s;font-size:18px;font-weight:bold;" % pnl_color)
-        self.kpi_pnl_s.setStyleSheet("color:%s;font-size:10px;" % pnl_color)
+        self.kpi_pnl_s.setStyleSheet("color:%s;font-size:15px;" % pnl_color)
         self.kpi_pnl_s.setText(("%+.2f%%" % (tot_pnl / tot_cost * 100)) if tot_cost else "—")
         self.kpi_ord_v.setText(str(len(orows)))
         self.kpi_ord_s.setText("待执行 %d" % pend)

@@ -102,10 +102,10 @@ class NotificationPanelTab(QWidget):
 
         bar = QHBoxLayout()
         self.title_lbl = QLabel("通知")
-        self.title_lbl.setStyleSheet("font-weight:bold;font-size:13px;color:#FFB74D;")
+        self.title_lbl.setStyleSheet("font-weight:bold;font-size:15px;color:#FFB74D;")
         bar.addWidget(self.title_lbl)
         self.status = QLabel("")
-        self.status.setStyleSheet("color:#90A4AE;font-size:10px;")
+        self.status.setStyleSheet("color:#90A4AE;font-size:15px;")
         bar.addWidget(self.status, 1)
         self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.clicked.connect(self.refresh)
@@ -158,7 +158,7 @@ class NotificationPanelTab(QWidget):
         rows = self._rows
         if not rows:
             empty = QLabel("（暂无通知）")
-            empty.setStyleSheet("color:#999999;font-size:11px;")
+            empty.setStyleSheet("color:#999999;font-size:15px;")
             self.vbox.addWidget(empty)
             self.status.setText("共 0 条")
             self.vbox.addStretch(1)

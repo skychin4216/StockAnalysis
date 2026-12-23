@@ -261,7 +261,7 @@ class AccountOverviewTab(QWidget):
         # 2026-12-21：时间戳单独一行（自动刷新已移除，手动点击「刷新」）
         sub = QHBoxLayout()
         self.lbl = QLabel("账户数据 · 点击「刷新」加载")
-        self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.lbl.setStyleSheet("color:#8A8F98; font-size:15px;")
         sub.addWidget(self.lbl)
         sub.addStretch()
         root.addLayout(sub)
@@ -683,9 +683,9 @@ class AccountOverviewTab(QWidget):
             ("  " + _name_s),
             str(r.get("action") or ("无K线数据（补日线后计算）" if _no_kline else "—")),
             "%d股" % int(self._f(r.get("qty"))),
-            "%s\n成本%.2f" % (("%.2f" % self._f(r.get("cur"))) if self._f(r.get("cur")) > 0 else "—",
+            "%s\n成本%.2f" % (("⚠无实时价" if r.get("rt_error") else ("%.2f" % self._f(r.get("cur")))) if self._f(r.get("cur")) > 0 else "⚠无实时价",
                              self._f(r.get("cost"))),
-            ("%+.2f%%" % self._f(r.get("pnl"))) if (self._f(r.get("cur")) > 0 and self._f(r.get("cost")) > 0) else "—",
+            ("⚠" if r.get("rt_error") else ("%+.2f%%" % self._f(r.get("pnl")))) if (self._f(r.get("cur")) > 0 and self._f(r.get("cost")) > 0) else "—",
             "无K线" if _no_kline else _amp_s,
             "锁定" if locked else ("无K线" if _no_kline else ("可T" if amp >= 2.0 else "观望")),
             str(r.get("params") or ("无K线数据（QMT/本地未覆盖）" if _no_kline else "—")),
@@ -1030,7 +1030,7 @@ class WatchlistTab(QWidget):
         self.btn_del.clicked.connect(self._del)
         top.addWidget(self.btn_del)
         self.lbl = QLabel("观察池 = 看好但还没买的票；进低吸区才提示买（与做T计划同口径）")
-        self.lbl.setStyleSheet("color:#546E7A;font-size:11px;")
+        self.lbl.setStyleSheet("color:#546E7A;font-size:15px;")
         top.addWidget(self.lbl)
         top.addStretch()
         root.addLayout(top)

@@ -67,3 +67,37 @@ def begin_fill(table):
             if 0 <= col < table.columnCount():
                 table.sortItems(col, order)
     return done
+
+
+def autosize_columns(table, min_w=90, pad=26, max_w=460, font_px=15):
+    """按表头字数 + 内容长度自适应列宽（2026-12-23 用户口径：峰值合格率/最大回撤等别截断）。
+
+    15px 字体下每个汉字约 15px、ASCII 约 8px；取表头与内容最大宽度，设合理上下限，
+    并把表头设为 Interactive（可左右拖动），横向可滚动。
+    """
+    from PyQt5.QtWidgets import QHeaderView
+    from PyQt5.QtCore import Qt
+    try:
+        hh = table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Interactive)
+        hh.setMinimumSectionSize(60)
+        table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+        table.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        ncol = table.columnCount()
+        for c in range(ncol):
+            hw = table.horizontalHeaderItem(c)
+            title = str(hw.text() if hw else "")
+            # 估算：中文按 font_px，ASCII 按 0.58*font_px
+            tw = sum(font_px if ord(ch) > 127 else font_px * 0.58 for ch in title)
+            cw = tw
+            for r in range(min(table.rowCount(), 200)):
+                it = table.item(r, c)
+                if it is None:
+                    continue
+                txt = str(it.text() or "").split("\n")[0]
+                w = sum(font_px if ord(ch) > 127 else font_px * 0.58 for ch in txt)
+                if w > cw:
+                    cw = w
+            table.setColumnWidth(c, int(max(min_w, min(max_w, cw + pad))))
+    except Exception:  # noqa: BLE001
+        pass

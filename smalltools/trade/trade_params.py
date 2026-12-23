@@ -729,10 +729,12 @@ def build_rows(is_tt=True, store=None, only_mode=None):
         for h in hs:
             code = h["code"]
             snaps = snaps_of(store, code, 250)
-            # 2026-12-23：实时价优先（含收盘后最新价）；取不到才用本地 K 线末根收盘
+            # 2026-12-23 用户强制口径：现价**必须实时**（QMT 优先→实时行情），
+            # 取不到就明确报错标记 rt_error，**绝不回落旧 K 线收盘**（避免 588170 盈亏反号）。
             cur = _realtime(code)
-            if cur <= 0:
-                cur = _f(snaps[-1], "close") if snaps else 0.0
+            rt_error = (cur <= 0)
+            if rt_error:
+                cur = 0.0
             avg = _f(h, "avg", "avg_buy_price", "avgBuyPrice")
             qty = int(_f(h, "qty", "quantity"))
             pnl = ((cur - avg) / avg * 100) if (avg > 0 and cur > 0) else 0.0
@@ -780,7 +782,7 @@ def build_rows(is_tt=True, store=None, only_mode=None):
             rows.append({
                 "kind": "row", "name": h.get("name") or code, "code": code,
                 "account": acc,
-                "qty": qty, "cost": avg, "cur": cur, "pnl": pnl,
+                "qty": qty, "cost": avg, "cur": cur, "pnl": pnl, "rt_error": rt_error,
                 "low": low_s, "high": high_s, "amp": amp_s,
                 "mode": _mode,
                 "mode_cn": {"manual": "手动", "un": "解套", "swing": "波段"}.get(_mode, "做T"),

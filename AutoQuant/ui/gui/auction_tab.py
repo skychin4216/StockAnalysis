@@ -81,10 +81,10 @@ class AuctionPatrolTab(QWidget):
 
         top = QHBoxLayout()
         title = QLabel("🎯 竞价龙头巡诊（D+1~D+5）")
-        title.setStyleSheet("font-weight:bold; font-size:13px; color:#FF8A50;")
+        title.setStyleSheet("font-weight:bold; font-size:15px; color:#FF8A50;")
         top.addWidget(title)
         self.meta = QLabel("")
-        self.meta.setStyleSheet("color:#8A8F98; font-size:11px;")
+        self.meta.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.meta)
         top.addStretch(1)
         self.btn = QPushButton("🔄 刷新")
@@ -95,18 +95,18 @@ class AuctionPatrolTab(QWidget):
 
         self.sum = QLabel("读取中…")
         self.sum.setWordWrap(True)
-        self.sum.setStyleSheet("color:#FFD54F; font-size:11px; background:#141A24; padding:5px;")
+        self.sum.setStyleSheet("color:#FFD54F; font-size:15px; background:#141A24; padding:5px;")
         lay.addWidget(self.sum)
 
         self.status = QLabel("")
-        self.status.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.status.setStyleSheet("color:#8A8F98; font-size:15px;")
         lay.addWidget(self.status)
 
         self.cur_host, self.cur = table(_HEAD_CUR, _W_CUR, DARK)
         lay.addWidget(self.cur_host, 3)
 
         self.his_title = QLabel("📚 历史台账（收盘口径 r1/r3/r5）")
-        self.his_title.setStyleSheet("color:#64B5F6; font-size:11px;")
+        self.his_title.setStyleSheet("color:#64B5F6; font-size:15px;")
         lay.addWidget(self.his_title)
         self.his_host, self.his = table(_HEAD_HIS, _W_HIS, DARK)
         lay.addWidget(self.his_host, 2)
@@ -116,7 +116,7 @@ class AuctionPatrolTab(QWidget):
             "后续不足 5 根时只填有数据的档，期末收盘=最后一根。结论阈值与 APK 一致"
             "（最高≥5% 达标 / ≥1% 尚可 / 否则未保本）。历史台账为回测产出的收盘收益 r1/r3/r5，仅作长期参考。")
         self.note.setWordWrap(True)
-        self.note.setStyleSheet("color:#6E7683; font-size:10px;")
+        self.note.setStyleSheet("color:#6E7683; font-size:15px;")
         lay.addWidget(self.note)
 
     # ── 数据 ────────────────────────────────────────────────────────

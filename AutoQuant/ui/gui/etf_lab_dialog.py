@@ -172,7 +172,7 @@ class EtfLabDialog(QDialog):
 
         self.gate_label = QLabel("大盘门控: —")
         self.gate_label.setWordWrap(True)
-        self.gate_label.setStyleSheet("font-size:13px;font-weight:bold;padding:2px 6px;")
+        self.gate_label.setStyleSheet("font-size:15px;font-weight:bold;padding:2px 6px;")
         root.addWidget(self.gate_label)
 
         self.tabs = QTabWidget()
@@ -181,7 +181,7 @@ class EtfLabDialog(QDialog):
         self.tab_backtest = QTextEdit()
         for t in (self.tab_params, self.tab_signals, self.tab_backtest):
             t.setReadOnly(True)
-            t.setStyleSheet("font-family:Consolas,monospace;font-size:12px;")
+            t.setStyleSheet("font-family:Consolas,monospace;font-size:15px;")
         self.tab_picks = self._table(
             ["名称", "代码", "收盘", "回撤250%", "RSI6", "RS", "MACD", "OBV", "命中", "状态"])
         self.tab_fits = self._table(
@@ -249,7 +249,7 @@ class EtfLabDialog(QDialog):
         ok = bool(r.get("gate_ok"))
         self.gate_label.setText("大盘门控: " + str(r.get("gate_note", "-")))
         self.gate_label.setStyleSheet(
-            "font-size:13px;font-weight:bold;padding:2px 6px;background:%s;"
+            "font-size:15px;font-weight:bold;padding:2px 6px;background:%s;"
             % ("#1d3a1d" if ok else "#3a1d1d"))
 
         # ① 参数

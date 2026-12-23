@@ -179,10 +179,10 @@ class WatchlistTab(QWidget):
 
         top = QHBoxLayout()
         title = QLabel("备选池")
-        title.setStyleSheet("font-weight:bold; font-size:13px; color:#FFB74D;")
+        title.setStyleSheet("font-weight:bold; font-size:15px; color:#FFB74D;")
         top.addWidget(title)
         self.status_lbl = QLabel("")
-        self.status_lbl.setStyleSheet("color:#8A8F98; font-size:11px;")
+        self.status_lbl.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.status_lbl, 1)
         self.search_edit = QLineEdit("")
         self.search_edit.setPlaceholderText("代码/名称/板块/来源 搜索")

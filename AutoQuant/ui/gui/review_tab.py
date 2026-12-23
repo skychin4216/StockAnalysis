@@ -165,6 +165,37 @@ class ReviewTab(QWidget):
         self.last_png = ""
         self._init_ui()
 
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # 2026-12-23 用户口径：复盘数据由守护在 11:31 午间 / 15:20 收盘自动生成，
+        # 打开即显示最近一份，无需再点按钮。
+        self._load_auto_review()
+
+    def _load_auto_review(self):
+        """读守护生成的复盘缓存（中午/下午收盘各一次），打开即显示。"""
+        import json as _json
+        p = os.path.join(_data_dir(), "stats", "review_auto.json")
+        if not os.path.isfile(p):
+            return
+        try:
+            d = _json.load(open(p, encoding="utf-8")) or {}
+        except Exception:  # noqa: BLE001
+            return
+        rows = d.get("rows") or []
+        if not rows:
+            return
+        cols = d.get("cols") or ["时间", "来源", "代码", "名称", "现价", "涨幅%", "盈亏%", "结论"]
+        self.table.setColumnCount(len(cols))
+        self.table.setHorizontalHeaderLabels(cols)
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for c, v in enumerate(r):
+                self.table.setItem(i, c, QTableWidgetItem("" if v is None else str(v)))
+        self.status.setText("自动复盘 %s（%s）：%s ｜ %d 行"
+                            % (d.get("generated_at") or "", d.get("session") or "",
+                               d.get("summary") or "", len(rows)))
+        self.note.setText("守护在 11:31 午间 / 15:20 收盘自动生成，打开即显示")
+
     def _init_ui(self):
         layout = QVBoxLayout(self)
 

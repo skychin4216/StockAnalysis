@@ -77,11 +77,12 @@ def repo_root():
     env = os.environ.get("STOCKANALYSIS_ROOT")
     if env and os.path.isdir(env):
         return os.path.normpath(env)
+    # 2026-12-23：exe 与后台进程读同一份 %APPDATA%/AutoQuant/paths.json，
+    # 不再仅在 frozen 读 —— 保证 exe、daemon、smalltools 仓库根完全一致。
+    cfg = configured_repo_root()
+    if cfg:
+        return cfg
     if getattr(sys, "frozen", False):
-        # 2026-12-22：换电脑时用户在 exe「我的→设置」选的仓库根（paths.json）
-        cfg = configured_repo_root()
-        if cfg:
-            return cfg
         # 2026-12-12：exe 在 AutoQuant/dist/AutoQuant-GUI，dirname(exe) 不是仓库根；
         # 先向上找真实仓库（core/qmt/WBO.py + data/kline_store.json），否则才回落 exe 目录。
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))

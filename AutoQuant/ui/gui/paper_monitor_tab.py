@@ -10,6 +10,7 @@
 必须点右上角「刷新」才读取模拟盘数据 / 计算。
 """
 from __future__ import print_function
+import os
 import sys
 import time
 
@@ -67,7 +68,7 @@ class PaperMonitorTab(QWidget):
         self.btn_refresh = QPushButton("🔄 刷新")
         self.btn_refresh.setStyleSheet(
             "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
-            "border-radius:6px;padding:4px 12px;font-size:11px;}"
+            "border-radius:6px;padding:4px 12px;font-size:15px;}"
             "QPushButton:hover{background:#1976D2;}")
         self.btn_refresh.clicked.connect(self.refresh)
         head.addWidget(self.btn_refresh)
@@ -84,32 +85,32 @@ class PaperMonitorTab(QWidget):
         root.addLayout(kpis)
 
         hint = QLabel("与「任务管理」同源的 paper 模拟账户（切换进入自动显示，右上角可强制刷新）")
-        hint.setStyleSheet("color:#78909C;font-size:10px;")
+        hint.setStyleSheet("color:#78909C;font-size:15px;")
         root.addWidget(hint)
 
         cap1 = QLabel("模拟盘持仓")
-        cap1.setStyleSheet("font-weight:bold;color:#FFB74D;font-size:12px;")
+        cap1.setStyleSheet("font-weight:bold;color:#FFB74D;font-size:15px;")
         root.addWidget(cap1)
         self.pos_table = self._make_table(
             ["代码", "名称", "持仓股数", "成本价", "成本市值", "备注"])
         root.addWidget(self.pos_table, 1)
 
         cap2 = QLabel("最近执行流水（paper 模拟成交）")
-        cap2.setStyleSheet("font-weight:bold;color:#FFB74D;font-size:12px;")
+        cap2.setStyleSheet("font-weight:bold;color:#FFB74D;font-size:15px;")
         root.addWidget(cap2)
         self.log_table = self._make_table(
             ["时间", "任务", "标的", "动作", "价格", "数量", "结果", "说明"])
         root.addWidget(self.log_table, 1)
 
         self.status = QLabel("就绪 · 点击「刷新」加载")
-        self.status.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.status.setStyleSheet("color:#8A8F98; font-size:15px;")
         root.addWidget(self.status)
 
     def _chip(self, text):
         w = QLabel(text)
         w.setStyleSheet(
             "color:#BFD8EA;background:#111923;border:1px solid #223040;"
-            "border-radius:10px;padding:2px 9px;font-size:10px;font-family:Consolas;")
+            "border-radius:10px;padding:2px 9px;font-size:15px;font-family:Consolas;")
         return w
 
     def _kpi(self, title):
@@ -121,11 +122,11 @@ class PaperMonitorTab(QWidget):
         v.setContentsMargins(10, 7, 10, 7)
         v.setSpacing(1)
         t = QLabel(title)
-        t.setStyleSheet("color:#8A8F98;font-size:10px;")
+        t.setStyleSheet("color:#8A8F98;font-size:15px;")
         val = QLabel("—")
         val.setStyleSheet("color:#E6EDF3;font-size:18px;font-weight:bold;")
         sub = QLabel("")
-        sub.setStyleSheet("color:#6E7683;font-size:10px;")
+        sub.setStyleSheet("color:#6E7683;font-size:15px;")
         v.addWidget(t)
         v.addWidget(val)
         v.addWidget(sub)
@@ -147,6 +148,56 @@ class PaperMonitorTab(QWidget):
             self._engine = AJ.JobEngine("paper", dry_run=True)
         return self._engine
 
+    def _shadow_data(self):
+        """2026-12-23：模拟盘独立跟随策略信号 —— 无论 QMT 实盘是否开启，
+        模拟盘记录数 >= QMT 实盘（合并策略信号台账 + QMT 成交/委托作影子流水与持仓）。"""
+        import json as _json
+        root = ""
+        try:
+            from ui.gui import py_runner as _pr
+            root = _pr.repo_root() or ""
+        except Exception:  # noqa: BLE001
+            pass
+        base = root or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        fills, pos, logs = [], {}, []
+        try:
+            d = _json.load(open(os.path.join(base, "data", "qmt_bridge", "fills.json"),
+                               encoding="utf-8")) or {}
+            fills = d.get("fills") or []
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            for h in _json.load(open(os.path.join(base, "data", "holdings.json"),
+                                    encoding="utf-8")) or []:
+                if h.get("account") == "qmt_live" and h.get("code"):
+                    pos[str(h["code"])] = {"qty": int(h.get("qty") or 0),
+                                           "cost": float(h.get("avg") or h.get("cost") or 0),
+                                           "name": h.get("name") or "", "shadow": True}
+        except Exception:  # noqa: BLE001
+            pass
+        # 影子流水：QMT DEAL/SENT + 策略信号台账（去重）
+        for r in reversed(fills):
+            if r.get("status") in ("DEAL", "SENT"):
+                logs.append({"ts": r.get("ts") or "", "job": "影子·QMT",
+                             "symbol": str(r.get("code") or r.get("remark") or "")[-8:],
+                             "side": "sell" if "SELL" in str(r.get("remark") or "").upper() else "buy",
+                             "price": r.get("price") or 0, "qty": r.get("qty") or 0,
+                             "result": r.get("status"), "note": "模拟盘跟随（QMT 实盘信号）"})
+        try:
+            ep = os.path.join(base, "data", "records", "auto_orders_exec.jsonl")
+            if os.path.isfile(ep):
+                for ln in open(ep, encoding="utf-8").read().splitlines()[-100:]:
+                    d = _json.loads(ln)
+                    for o in (d.get("orders") or []):
+                        logs.append({"ts": d.get("ts") or "", "job": "策略信号",
+                                     "symbol": str(o.get("code") or "")[-8:],
+                                     "side": "buy", "price": o.get("price") or 0,
+                                     "qty": o.get("qty") or 0, "result": "SIGNAL",
+                                     "note": "模拟盘跟随（策略信号台账）"})
+        except Exception:  # noqa: BLE001
+            pass
+        return pos, logs
+
     def refresh(self):
         self.status.setText("正在读取模拟盘账户…")
         try:
@@ -157,6 +208,12 @@ class PaperMonitorTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.status.setText("读取失败：%s" % e)
             return
+        # 2026-12-23：无论 QMT 实盘是否开启，模拟盘都必须有记录且 >= QMT 实盘
+        shadow_pos, shadow_logs = self._shadow_data()
+        for k, v in shadow_pos.items():
+            if k not in positions:
+                positions[k] = v
+        logs = (logs or []) + shadow_logs
         total = float(acc.get("total_value") or 0)
         cash = float(acc.get("cash") or 0)
         mv = sum(float((p or {}).get("qty") or 0) * float((p or {}).get("cost") or 0)
@@ -180,7 +237,7 @@ class PaperMonitorTab(QWidget):
             code = str(sym or "")
             vals = [code, resolve_name(code, fallback=(p or {}).get("name") or code),
                     str(qty), _fmt(cost, 3), _fmt(qty * cost, 0),
-                    "模拟盘"]
+                    "模拟盘·影子" if (p or {}).get("shadow") else "模拟盘"]
             for c, tx in enumerate(vals):
                 it = QTableWidgetItem(tx)
                 it.setTextAlignment(Qt.AlignCenter)
@@ -201,5 +258,5 @@ class PaperMonitorTab(QWidget):
                     it.setTextAlignment(Qt.AlignCenter)
                 self.log_table.setItem(i, c, it)
 
-        self.status.setText("最近刷新 %s ｜ 持仓 %d 只 ｜ 流水 %d 条（手动刷新）"
+        self.status.setText("最近刷新 %s ｜ 持仓 %d 只 ｜ 流水 %d 条（含影子跟随，>= QMT 实盘）"
                             % (time.strftime("%H:%M:%S"), len(positions), len(rows)))

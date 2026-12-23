@@ -105,7 +105,7 @@ class EtfTab(QWidget):
 
         self.gate_label = QLabel("大盘门控: —")
         self.gate_label.setStyleSheet(
-            "font-size:14px;font-weight:bold;padding:2px 8px;")
+            "font-size:15px;font-weight:bold;padding:2px 8px;")
         layout.addWidget(self.gate_label)
         self.status = QLabel("状态: —")
         layout.addWidget(self.status)
@@ -178,7 +178,7 @@ class EtfTab(QWidget):
         self.gate_label.setText(
             f"大盘门控: {'结构多头（可低吸）' if ok else '空头（暂停低吸）'}  {gate.get('date', '')}")
         self.gate_label.setStyleSheet(
-            "font-size:14px;font-weight:bold;padding:2px 8px;background:%s;"
+            "font-size:15px;font-weight:bold;padding:2px 8px;background:%s;"
             % ("#1d3a1d" if ok else "#3a1d1d"))
         self.status.setText(f"状态: 数据截至 {data.get('as_of', '-')} "
                             f"({data.get('generated_at', '')} 生成)")

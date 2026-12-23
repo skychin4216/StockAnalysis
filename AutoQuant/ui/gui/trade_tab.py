@@ -206,7 +206,7 @@ class TradeWorkbenchTab(QWidget):
         self.market_label = QLabel("大盘支撑：加载中…")
         top.addWidget(self.market_label)
         self.lbl = QLabel("最近刷新 —（自动加载）")
-        self.lbl.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.lbl.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.lbl)
         top.addStretch()
         if self._show_refresh:

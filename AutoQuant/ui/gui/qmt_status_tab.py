@@ -279,21 +279,21 @@ class _FileCard(QFrame):
         head = QHBoxLayout()
         head.setSpacing(6)
         self.dot = QLabel("●")
-        self.dot.setStyleSheet("color:#69F0AE;font-size:12px;")
+        self.dot.setStyleSheet("color:#69F0AE;font-size:15px;")
         head.addWidget(self.dot)
         self.title = _DblLabel(name)
         self.title.on_double = self._open
-        self.title.setStyleSheet("color:#9FE7FF;font-size:14px;font-weight:bold;"
+        self.title.setStyleSheet("color:#9FE7FF;font-size:15px;font-weight:bold;"
                                  "font-family:Consolas;")
         head.addWidget(self.title, 1)
         self.meta = QLabel("")
-        self.meta.setStyleSheet("color:#B0BEC5;font-size:11px;font-family:Consolas;")
+        self.meta.setStyleSheet("color:#B0BEC5;font-size:15px;font-family:Consolas;")
         head.addWidget(self.meta)
         v.addLayout(head)
         # 第一行状态摘要（人话），原始 JSON 在下方
         self.summary = _DblLabel("状态读取中…")
         self.summary.on_double = self._open
-        self.summary.setStyleSheet("color:#F2F8FF;font-size:14px;font-weight:bold;"
+        self.summary.setStyleSheet("color:#F2F8FF;font-size:15px;font-weight:bold;"
                                    "font-family:Consolas;")
         self.summary.setWordWrap(True)
         v.addWidget(self.summary)
@@ -305,7 +305,7 @@ class _FileCard(QFrame):
         self.body.on_double = self._open
         self.body.setStyleSheet(
             "QPlainTextEdit{background:#0B1016;color:#E6F1FA;border:1px solid #1A2430;"
-            "border-radius:6px;font-family:Consolas;font-size:12px;padding:6px;}"
+            "border-radius:6px;font-family:Consolas;font-size:15px;padding:6px;}"
             "QScrollBar:vertical{background:#0B1016;width:7px;}"
             "QScrollBar::handle:vertical{background:#25465C;border-radius:3px;}")
         v.addWidget(self.body, 1)
@@ -323,7 +323,7 @@ class _FileCard(QFrame):
             st = os.stat(path)
         except OSError:
             self._sig = None
-            self.dot.setStyleSheet("color:#FF5252;font-size:10px;")
+            self.dot.setStyleSheet("color:#FF5252;font-size:15px;")
             self.meta.setText("缺失")
             self._summary = "文件不存在"
             self.summary.setText(self._summary)
@@ -334,7 +334,7 @@ class _FileCard(QFrame):
         fresh_col = "#69F0AE" if age <= 120 else ("#FFB74D" if age <= 900 else "#FF8A80")
         self.meta.setText("%s · %s" % (_fmt_size(st.st_size),
                                       time.strftime("%H:%M:%S", time.localtime(st.st_mtime))))
-        self.dot.setStyleSheet("color:%s;font-size:10px;" % fresh_col)
+        self.dot.setStyleSheet("color:%s;font-size:15px;" % fresh_col)
         if sig == self._sig:
             return
         self._sig = sig
@@ -410,14 +410,14 @@ class QmtStatusTab(QWidget):
         self.chip_flow = self._chip("闸门 —")
         head.addStretch(1)
         self.upd_lbl = QLabel("未刷新")
-        self.upd_lbl.setStyleSheet("color:#B0BEC5;font-size:13px;")
+        self.upd_lbl.setStyleSheet("color:#B0BEC5;font-size:15px;")
         self.upd_lbl.setToolTip("双击任意卡片可放大查看完整内容")
         head.addWidget(self.upd_lbl)
         b = QPushButton("🔄 刷新")
         b.setCursor(Qt.PointingHandCursor)
         b.setStyleSheet(
             "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
-            "border-radius:6px;padding:6px 16px;font-size:14px;font-weight:600;}"
+            "border-radius:6px;padding:6px 16px;font-size:15px;font-weight:600;}"
             "QPushButton:hover{background:#1976D2;}")
         b.clicked.connect(self.refresh)
         head.addWidget(b)
@@ -440,7 +440,7 @@ class QmtStatusTab(QWidget):
         self.repo_edit = QLineEdit(_up._find_repo_root() or "")
         self.repo_edit.setPlaceholderText(r"仓库根目录（含 core\qmt\WBO.py + data\）")
         self.repo_edit.setStyleSheet("background:#111923;color:#E6F1FA;border:1px solid #2A3A4C;"
-                                     "border-radius:6px;padding:4px 8px;font-size:12px;")
+                                     "border-radius:6px;padding:4px 8px;font-size:15px;")
         self.repo_edit.setMinimumWidth(260)
         prow.addWidget(QLabel("仓库:"))
         prow.addWidget(self.repo_edit, 1)
@@ -461,13 +461,13 @@ class QmtStatusTab(QWidget):
         self.btn_save_paths = QPushButton("💾 保存路径")
         self.btn_save_paths.setStyleSheet(
             "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
-            "border-radius:6px;padding:5px 12px;font-size:12px;font-weight:600;}"
+            "border-radius:6px;padding:5px 12px;font-size:15px;font-weight:600;}"
             "QPushButton:hover{background:#1976D2;}")
         self.btn_save_paths.clicked.connect(self._save_paths)
         prow.addWidget(self.btn_save_paths)
         root.addLayout(prow)
         self.path_status = QLabel("")
-        self.path_status.setStyleSheet("color:#B0BEC5;font-size:12px;")
+        self.path_status.setStyleSheet("color:#B0BEC5;font-size:15px;")
         root.addWidget(self.path_status)
         self.hint = QLabel("")
         self.hint.setVisible(False)
@@ -493,7 +493,7 @@ class QmtStatusTab(QWidget):
         v.addWidget(self.grid_host)
 
         log_cap = QLabel("QMT 关键工作日志（WBO_BUILD / SUBMIT / PASSORDER / DEAL / BLOCKED / ORDERS_EXPORT）")
-        log_cap.setStyleSheet("color:#4FC3F7;font-size:14px;font-weight:bold;")
+        log_cap.setStyleSheet("color:#4FC3F7;font-size:15px;font-weight:bold;")
         v.addWidget(log_cap)
         self.log_box = _OpenText()
         self.log_box.setReadOnly(True)
@@ -502,7 +502,7 @@ class QmtStatusTab(QWidget):
         self.log_box.on_double = self._open_log_big
         self.log_box.setStyleSheet(
             "QPlainTextEdit{background:#0B1016;color:#FFCF8A;border:1px solid #223040;"
-            "border-radius:10px;font-family:Consolas;font-size:13px;padding:8px;}")
+            "border-radius:10px;font-family:Consolas;font-size:15px;padding:8px;}")
         self.log_box.setToolTip("双击放大查看")
         v.addWidget(self.log_box)
         scroll.setWidget(host)
@@ -663,7 +663,7 @@ class QmtStatusTab(QWidget):
         lay.setContentsMargins(10, 8, 10, 8)
         lay.setSpacing(6)
         lab = QLabel(summary)
-        lab.setStyleSheet("color:#E6F1FA;font-size:14px;font-weight:bold;"
+        lab.setStyleSheet("color:#E6F1FA;font-size:15px;font-weight:bold;"
                           "font-family:Consolas;")
         lab.setWordWrap(True)
         lay.addWidget(lab)
@@ -673,7 +673,7 @@ class QmtStatusTab(QWidget):
         box.setPlainText(text)
         box.setStyleSheet(
             "QPlainTextEdit{background:#0B1016;color:#CFE3F2;border:1px solid #223040;"
-            "border-radius:8px;font-family:Consolas;font-size:14px;padding:8px;}"
+            "border-radius:8px;font-family:Consolas;font-size:15px;padding:8px;}"
             "QScrollBar:vertical{background:#0B1016;width:8px;}"
             "QScrollBar::handle:vertical{background:#25465C;border-radius:4px;}")
         lay.addWidget(box, 1)

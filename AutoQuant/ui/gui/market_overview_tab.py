@@ -127,14 +127,50 @@ def _fetch_indices():
 
 
 def _fetch_turnover_yuan():
-    """沪深成交额（元）= 上证指数(沪全量) + 深证综指(深市全量) 成交额(万元)×1e4。"""
+    """沪深成交额（元）= 上证指数(沪全量) + 深证综指(深市全量)。
+
+    2026-12-23 用户口径「行情→成交实时显示」：先读 QMT 导出的成交额
+    （market_snapshot.json 的 index_000001/399001 amount），QMT 未导出 amount 时
+    用实时指数成交额兜底（腾讯 amount 已是元，深证综指口径与原逻辑一致）。
+    """
+    import json as _json
+    import time as _time
+    # ① QMT 优先：market_snapshot / tick_export 的指数 amount
     try:
-        from market.rt_quote import rt_quote
-        q = rt_quote(["sh000001", "sz399106"]) or {}
+        for nm in ("market_snapshot.json", "tick_export.json"):
+            p = os.path.join(_data_dir(), "qmt_bridge", nm)
+            if not os.path.isfile(p) or _time.time() - os.path.getmtime(p) > 300:
+                continue
+            d = _json.load(open(p, encoding="utf-8")) or {}
+            src = d.get("ticks") if nm == "tick_export.json" else d
+            src = src or {}
+            sh = float(((src.get("index_000001") or src.get("sh000001") or {}).get("amount") or 0))
+            sz = float(((src.get("index_399106") or src.get("sz399106") or {}).get("amount") or 0))
+            if sh > 0 and sz > 0:
+                return (sh + sz) if sh > 1e8 else (sh + sz) * 1e4
+    except Exception:  # noqa: BLE001
+        pass
+    # ② 实时指数成交额兜底（QMT snapshot 未导出 amount 字段时，两市同走腾讯保持口径一致）
+    try:
+        from market import rt_quote as _RQ
+        q = _RQ.rt_quote(["sh000001", "sz399106"]) or {}
         sh = float((q.get("sh000001") or {}).get("amount") or 0)
         sz = float((q.get("sz399106") or {}).get("amount") or 0)
+        if sh <= 0:
+            # sh000001 命中 QMT snapshot（无 amount）→ 单独取腾讯指数成交额
+            try:
+                import requests as _rq
+                r = _rq.get("https://qt.gtimg.cn/q=s_sh000001,s_sz399106", timeout=3)
+                r.encoding = "gbk"
+                for line in r.text.strip().split(";"):
+                    if "s_sh000001" in line:
+                        sh = float(line.split("~")[7]) or 0   # 成交额(万元)
+                    elif "s_sz399106" in line:
+                        sz = float(line.split("~")[7]) or 0
+            except Exception:  # noqa: BLE001
+                pass
         if sh > 0 and sz > 0:
-            return (sh + sz) * 1e4
+            return (sh + sz) * 1e4 if sh < 1e8 else (sh + sz)
     except Exception:  # noqa: BLE001
         pass
     return 0.0
@@ -212,7 +248,7 @@ class MarketOverviewTab(QWidget):
 
         top = QHBoxLayout()
         self.status = QLabel("—")
-        self.status.setStyleSheet("font-weight:bold;color:#455A64;font-size:12px;")
+        self.status.setStyleSheet("font-weight:bold;color:#455A64;font-size:15px;")
         top.addWidget(self.status)
         top.addStretch(1)
         self.btn_refresh = QPushButton("刷新")
@@ -225,7 +261,7 @@ class MarketOverviewTab(QWidget):
         root.addWidget(self.turnover)
 
         sec1 = QLabel("全球指数")
-        sec1.setStyleSheet("font-weight:bold;font-size:12px;color:#FFB74D;")
+        sec1.setStyleSheet("font-weight:bold;font-size:15px;color:#FFB74D;")
         root.addWidget(sec1)
 
         self.index_scroll = QScrollArea()
@@ -240,7 +276,7 @@ class MarketOverviewTab(QWidget):
         root.addWidget(self.index_scroll)
 
         sec2 = QLabel("要闻 · 投研机构 / 名人 / 政经")
-        sec2.setStyleSheet("font-weight:bold;font-size:12px;color:#FFB74D;")
+        sec2.setStyleSheet("font-weight:bold;font-size:15px;color:#FFB74D;")
         root.addWidget(sec2)
 
         self.news_scroll = QScrollArea()
@@ -261,7 +297,7 @@ class MarketOverviewTab(QWidget):
         label, color, interval = _market_status()
         self._interval = interval
         self.status.setText("%s  %s" % (label, time.strftime("%H:%M:%S")))
-        self.status.setStyleSheet("font-weight:bold;color:%s;font-size:12px;" % color)
+        self.status.setStyleSheet("font-weight:bold;color:%s;font-size:15px;" % color)
 
     def _fill_headlines(self):
         while self.news_box.count():
@@ -271,7 +307,7 @@ class MarketOverviewTab(QWidget):
         rows = _load_headlines(8)
         if not rows:
             lbl = QLabel("暂无要闻")
-            lbl.setStyleSheet("color:#90A4AE;font-size:11px;")
+            lbl.setStyleSheet("color:#90A4AE;font-size:15px;")
             self.news_box.addWidget(lbl)
             self.news_box.addStretch(1)
             return
@@ -285,10 +321,10 @@ class MarketOverviewTab(QWidget):
             t = QLabel(r["title"])
             t.setWordWrap(True)
             t.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            t.setStyleSheet("color:#D6DEE6;font-size:12px;border:none;")
+            t.setStyleSheet("color:#D6DEE6;font-size:15px;border:none;")
             v.addWidget(t)
             meta = QLabel("%s · %s" % (r["tag"], r["time"]))
-            meta.setStyleSheet("color:#90A4AE;font-size:10px;border:none;")
+            meta.setStyleSheet("color:#90A4AE;font-size:15px;border:none;")
             v.addWidget(meta)
             self.news_box.addWidget(card)
         self.news_box.addStretch(1)
@@ -320,7 +356,7 @@ class MarketOverviewTab(QWidget):
                 it.widget().deleteLater()
         if not self._indices:
             lbl = QLabel("暂无指数数据")
-            lbl.setStyleSheet("color:#90A4AE;font-size:11px;")
+            lbl.setStyleSheet("color:#90A4AE;font-size:15px;")
             self.index_row.addWidget(lbl)
             self.index_row.addStretch(1)
             return
@@ -333,7 +369,7 @@ class MarketOverviewTab(QWidget):
             v.setContentsMargins(10, 6, 10, 6)
             v.setSpacing(1)
             nm = QLabel(str(idx.get("name") or ""))
-            nm.setStyleSheet("color:#8A94A6;font-size:10px;border:none;")
+            nm.setStyleSheet("color:#8A94A6;font-size:15px;border:none;")
             v.addWidget(nm)
             try:
                 price = float(idx.get("price") or 0)
@@ -341,10 +377,10 @@ class MarketOverviewTab(QWidget):
             except (TypeError, ValueError):
                 price, pct = 0.0, 0.0
             pv = QLabel("%.0f" % price)
-            pv.setStyleSheet("color:#E6EDF3;font-size:14px;font-weight:bold;border:none;")
+            pv.setStyleSheet("color:#E6EDF3;font-size:15px;font-weight:bold;border:none;")
             v.addWidget(pv)
             pct_lbl = QLabel("%s%.2f%%" % ("+" if pct >= 0 else "", pct))
-            pct_lbl.setStyleSheet("color:%s;font-size:11px;border:none;"
+            pct_lbl.setStyleSheet("color:%s;font-size:15px;border:none;"
                                   % ("#E53935" if pct >= 0 else "#43A047"))
             v.addWidget(pct_lbl)
             self.index_row.addWidget(card)

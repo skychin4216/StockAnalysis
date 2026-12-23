@@ -155,7 +155,7 @@ class DipTab(QWidget):
         # 2026-10-29：左侧低吸统计结论（smalltools/left_low_bt.py 落 data/stats/left_low_bt.json）
         self.stat_label = QLabel(_stat_text())
         self.stat_label.setWordWrap(True)
-        self.stat_label.setStyleSheet("color:#8A9BA8;font-size:11px;")
+        self.stat_label.setStyleSheet("color:#8A9BA8;font-size:15px;")
         root.addWidget(self.stat_label)
 
         self.table = QTableWidget(0, len(HEAD))

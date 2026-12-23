@@ -101,13 +101,13 @@ def title_row(title: str, subtitle: str = None, trailing: str = None,
     h.addWidget(t)
     if subtitle:
         s = QLabel(subtitle)
-        s.setStyleSheet("font-size:10px; color:%s;" % p.subText)
+        s.setStyleSheet("font-size:15px; color:%s;" % p.subText)
         h.addWidget(s)
     else:
         h.addStretch(1)
     if trailing:
         tr = QLabel(trailing)
-        tr.setStyleSheet("font-size:12px; color:%s;" % p.accent)
+        tr.setStyleSheet("font-size:15px; color:%s;" % p.accent)
         if trailing_cb:
             tr.setCursor(Qt.PointingHandCursor)
             tr.mousePressEvent = lambda _e, cb=trailing_cb: cb()
@@ -151,7 +151,7 @@ def chip(text: str, ok: bool, p: Palette = DARK) -> QLabel:
     else:
         bg = "#E8F5E9" if ok else "#FDECEA"
         fg = p.text
-    lab.setStyleSheet("font-size:10px; color:%s; background:%s; border-radius:6px;"
+    lab.setStyleSheet("font-size:15px; color:%s; background:%s; border-radius:6px;"
                       "padding:2px 8px;" % (fg, bg))
     return lab
 
@@ -163,7 +163,7 @@ def button(text: str, color_hex: str, p: Palette = DARK, weight: int = 0) -> QPu
     b = QPushButton(text)
     b.setStyleSheet(
         "QPushButton{background:%s; color:#FFFFFF; border:none; border-radius:6px;"
-        "font-size:11px; padding:4px 12px;}"
+        "font-size:15px; padding:4px 12px;}"
         "QPushButton:hover{background:%s;}"
         "QPushButton:disabled{background:#333333; color:#777777;}"
         % (color_hex, _lighten(color_hex)))
@@ -213,8 +213,8 @@ def _table_style(p: Palette) -> str:
     return (
         "QTableWidget{background:%s; gridline-color:%s; border:none;}"
         "QHeaderView::section{background:%s; color:#FFFFFF; font-weight:bold;"
-        "font-size:11px; padding:5px 4px; border:none;}"
-        "QTableWidget::item{color:%s; font-size:11px; padding:4px;}"
+        "font-size:15px; padding:5px 4px; border:none;}"
+        "QTableWidget::item{color:%s; font-size:15px; padding:4px;}"
         % (p.card, "#232B36" if p.dark else "#DDDDDD", p.headerBg, p.text))
 
 
@@ -322,12 +322,12 @@ def control_bar(only_main: bool = True, date_text: str = "",
     h.setContentsMargins(0, 0, 0, 6)
     sw = QCheckBox("仅主板")
     sw.setChecked(main_board_only())
-    sw.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    sw.setStyleSheet("font-size:15px; color:%s;" % p.subText)
     sw.stateChanged.connect(lambda _s: set_main_board_only(sw.isChecked()))
     observe_main_board(lambda v: sw.setChecked(v) if sw.isChecked() != v else None)
     h.addWidget(sw)
     date_lbl = QLabel(date_text or datetime.date.today().isoformat())
-    date_lbl.setStyleSheet("font-size:11px; color:%s; padding-left:8px;" % p.subText)
+    date_lbl.setStyleSheet("font-size:15px; color:%s; padding-left:8px;" % p.subText)
     h.addWidget(date_lbl)
     h.addStretch(1)
     btn = button("刷新", "#1565C0", p=p)
@@ -356,14 +356,14 @@ def radar_top_bar(p: Palette = DARK, date_text: str = "", only_main: bool = True
     h = QHBoxLayout(r1)
     h.setContentsMargins(0, 0, 0, 0)
     date = QLabel(date_text or datetime.date.today().isoformat())
-    date.setStyleSheet("font-size:11px; color:%s; padding-right:8px;" % p.subText)
+    date.setStyleSheet("font-size:15px; color:%s; padding-right:8px;" % p.subText)
     h.addWidget(date)
     # 2026-11-08 用户口径：与 APK 的胶囊开关同款 —— 文案直接写「开/关」，点一次翻转。
     # 仍是 QCheckBox，业务侧 om.isChecked() / p120.isChecked() 不用改。
     _om0 = main_board_only()
     om = QCheckBox("仅主板 开" if _om0 else "仅主板 关")
     om.setChecked(_om0)
-    om.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    om.setStyleSheet("font-size:15px; color:%s;" % p.subText)
     om.stateChanged.connect(
         lambda _s: om.setText("仅主板 开" if om.isChecked() else "仅主板 关"))
     # 2026-11-12：仅主板全局唯一状态（pos120 保持本页独立，不动）
@@ -373,7 +373,7 @@ def radar_top_bar(p: Palette = DARK, date_text: str = "", only_main: bool = True
     p120 = QCheckBox("pos120 开" if pos120 else "pos120 关")
     p120.setChecked(pos120)
     p120.setToolTip("只保留 pos120 < 0.5（剔除高位票）")
-    p120.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+    p120.setStyleSheet("font-size:15px; color:%s;" % p.subText)
     p120.stateChanged.connect(
         lambda _s: p120.setText("pos120 开" if p120.isChecked() else "pos120 关"))
     h.addWidget(p120)
@@ -381,7 +381,7 @@ def radar_top_bar(p: Palette = DARK, date_text: str = "", only_main: bool = True
     sr, et = search_bar(p=p, submit_cb=search_submit, text_cb=search_text_cb)
     sr.setVisible(False)
     search_toggle = QLabel("搜索")
-    search_toggle.setStyleSheet("font-size:11px; color:%s; padding:2px 8px;" % p.accent)
+    search_toggle.setStyleSheet("font-size:15px; color:%s; padding:2px 8px;" % p.accent)
     search_toggle.setCursor(Qt.PointingHandCursor)
     search_toggle.mousePressEvent = lambda _e: sr.setVisible(not sr.isVisible())
     h.addWidget(search_toggle)
@@ -407,7 +407,7 @@ def radar_tab_row(p: Palette = DARK, toggles=None, extras=None):
     for label, checked, slot in (toggles or []):
         cb = QCheckBox(label)
         cb.setChecked(checked)
-        cb.setStyleSheet("font-size:11px; color:%s;" % p.subText)
+        cb.setStyleSheet("font-size:15px; color:%s;" % p.subText)
         if slot:
             cb.stateChanged.connect(slot)
         h.addWidget(cb)
@@ -425,17 +425,17 @@ def search_bar(p: Palette = DARK, submit_cb=None, text_cb=None,
     h = QHBoxLayout(row)
     h.setContentsMargins(0, 0, 0, 6)
     lab = QLabel(label)
-    lab.setStyleSheet("font-size:11px; color:#90A4AE;")
+    lab.setStyleSheet("font-size:15px; color:#90A4AE;")
     h.addWidget(lab)
     et = QLineEdit()
     et.setStyleSheet(
         "QLineEdit{background:#1B2430; color:#E0E0E0; border:1px solid #2A3645;"
-        "border-radius:4px; padding:5px 8px; font-size:12px;}")
+        "border-radius:4px; padding:5px 8px; font-size:15px;}")
     et.setPlaceholderText("代码/名称 · 输入即筛选")
     h.addWidget(et, 1)
     btn = QLabel("🔍")
     btn.setAlignment(Qt.AlignCenter)
-    btn.setStyleSheet("font-size:14px; color:#FFFFFF; background:#1565C0;"
+    btn.setStyleSheet("font-size:15px; color:#FFFFFF; background:#1565C0;"
                       "padding:6px 12px; border-radius:4px;")
     btn.setCursor(Qt.PointingHandCursor)
     h.addWidget(btn)

@@ -243,23 +243,23 @@ def build_usecase_html(pipelines, use_case_id):
       body{background:#1A1D29;color:#E6EDF7;font-family:-apple-system,Segoe UI,Roboto,'Microsoft YaHei',sans-serif;margin:0;padding:18px;}
       h2{font-size:15px;text-align:center;color:#7EB6FF;margin:0 0 6px;}
       .legend{text-align:center;margin:4px 0 14px;}
-      .lg{display:inline-block;color:#fff;font-size:11px;padding:2px 10px;border-radius:10px;margin:0 4px;}
-      .stg{text-align:center;color:#9FB4D6;font-size:12px;font-weight:700;margin:18px 0 8px;letter-spacing:1px;}
+      .lg{display:inline-block;color:#fff;font-size:15px;padding:2px 10px;border-radius:10px;margin:0 4px;}
+      .stg{text-align:center;color:#9FB4D6;font-size:15px;font-weight:700;margin:18px 0 8px;letter-spacing:1px;}
       /* 2026-12-06：默认可读优先，长链不再整页缩到 0.3；改为可读缩放 + 横向滚动看全貌 */
       .fit{width:100%;overflow-x:auto;overflow-y:hidden;position:relative;}
       .stagewrap{position:absolute;left:0;top:0;margin:0;transform-origin:top left;}
       .zoombar{display:inline-flex;gap:6px;align-items:center;background:#141824;
                padding:4px 6px;border-radius:8px;margin:6px 0 10px;border:1px solid #33415C;}
       .zoombar button{color:#E6EDF7;background:#2D4263;border:1px solid #4A6A99;
-               border-radius:6px;font-size:12px;padding:2px 9px;cursor:pointer;}
-      .zoomtip{color:#8FA3C0;font-size:10px;margin-right:4px;white-space:nowrap;}
+               border-radius:6px;font-size:15px;padding:2px 9px;cursor:pointer;}
+      .zoomtip{color:#8FA3C0;font-size:15px;margin-right:4px;white-space:nowrap;}
       svg{position:absolute;left:0;top:0;}
       .edge{fill:none;stroke:#6E92C0;stroke-width:1.7;opacity:.72;}
       .node{position:absolute;border-radius:11px;padding:6px 9px;color:#fff;
             box-shadow:0 3px 8px rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.20);
             display:flex;flex-direction:column;justify-content:center;overflow:hidden;}
-      .node .nm{font-size:12px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-      .node .sub{font-size:9px;opacity:.82;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .node .nm{font-size:15px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .node .sub{font-size:15px;opacity:.82;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .cat-data{background:linear-gradient(160deg,#2D6A4F,#1E4D39);}
       .cat-env{background:linear-gradient(160deg,#1B4965,#123247);}
       .cat-pool{background:linear-gradient(160deg,#6C4AB6,#4A3180);}

@@ -100,10 +100,10 @@ class AmbushPatrolTab(QWidget):
 
         top = QHBoxLayout()
         title = QLabel("🧲 股池（备选池）埋伏巡诊 · D+1~D+5")
-        title.setStyleSheet("font-weight:bold; font-size:13px; color:#FF8A50;")
+        title.setStyleSheet("font-weight:bold; font-size:15px; color:#FF8A50;")
         top.addWidget(title)
         self.meta = QLabel("")
-        self.meta.setStyleSheet("color:#8A8F98; font-size:11px;")
+        self.meta.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.meta)
         top.addStretch(1)
         self.btn_scan = QPushButton("重算全池")
@@ -119,18 +119,18 @@ class AmbushPatrolTab(QWidget):
 
         self.sum = QLabel("读取中…")
         self.sum.setWordWrap(True)
-        self.sum.setStyleSheet("color:#FFD54F; font-size:11px; background:#141A24; padding:5px;")
+        self.sum.setStyleSheet("color:#FFD54F; font-size:15px; background:#141A24; padding:5px;")
         lay.addWidget(self.sum)
 
         self.status = QLabel("")
-        self.status.setStyleSheet("color:#8A8F98; font-size:10px;")
+        self.status.setStyleSheet("color:#8A8F98; font-size:15px;")
         lay.addWidget(self.status)
 
         self.main_host, self.main = table(_HEAD, _W, DARK)
         lay.addWidget(self.main_host, 4)
 
         self.watch_title = QLabel("👀 观察区")
-        self.watch_title.setStyleSheet("color:#90A4AE; font-size:11px;")
+        self.watch_title.setStyleSheet("color:#90A4AE; font-size:15px;")
         lay.addWidget(self.watch_title)
         self.watch_host, self.watch = table(_HEAD_WATCH, _W_WATCH, DARK)
         lay.addWidget(self.watch_host, 2)
@@ -142,7 +142,7 @@ class AmbushPatrolTab(QWidget):
             "结论阈值：最高≥5% 达标 / ≥1% 尚可 / 否则未保本。"
             "PC 侧为全池（kline_store 800+ 只）扫描，APK 备选池只扫本机池范围，命中名单可能更少。")
         self.note.setWordWrap(True)
-        self.note.setStyleSheet("color:#6E7683; font-size:10px;")
+        self.note.setStyleSheet("color:#6E7683; font-size:15px;")
         lay.addWidget(self.note)
 
     # ── 数据 ────────────────────────────────────────────────────────
