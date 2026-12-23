@@ -747,13 +747,16 @@ class AccountOverviewTab(QWidget):
             if 0 <= idx < len(self.groups) and self.groups[idx]["rows"]:
                 self._show_history(self.groups[idx]["label"], self.groups[idx]["codes"])
             return
-        # 股票行 → 历史做T明细
+        # 股票行 → 做T模式双击弹配置框；其他模式仍看历史做T明细
         for g in self.groups:
             for r in g["rows"]:
                 if str(r.get("code") or "")[-6:] == str(
                         self.table.item(row, 0).text()).split("(")[-1].rstrip(")"):
-                    self._show_history("%s(%s)" % (resolve_name(r.get("code"), fallback=r.get("name")), str(r.get("code"))[-6:]),
-                                       [r.get("code")])
+                    if str(r.get("mode") or "").strip().lower() == "tt":
+                        self._edit_t_profile(code=str(r.get("code"))[-6:])
+                    else:
+                        self._show_history("%s(%s)" % (resolve_name(r.get("code"), fallback=r.get("name")), str(r.get("code"))[-6:]),
+                                           [r.get("code")])
                     return
 
     def _selected_code(self):
@@ -902,12 +905,17 @@ class AccountOverviewTab(QWidget):
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "保存失败", str(e))
 
-    def _edit_t_profile(self):
-        """个股专属做T参数对话框（读写 data/t_stock_profiles.json）。"""
-        code = self._selected_code()
+    def _edit_t_profile(self, code=None):
+        """个股专属做T参数对话框（读写 data/t_stock_profiles.json）。
+
+        mode=做T 的股票双击直接弹出；允许手设 spread/lot/rebuy/window/dir_bias，
+        回测最佳时段/差价由回测该股得出（只读展示，可一键应用）。
+        """
+        code = code or self._selected_code()
         if not code:
             QMessageBox.information(self, "先选一只", "请先在表里点一只股票行")
             return
+        code = str(code)[-6:]
         try:
             from t import stock_t_profile as STP
             prof = STP.profile(code)
@@ -932,11 +940,28 @@ class AccountOverviewTab(QWidget):
         ed["enabled"] = QCheckBox(); ed["enabled"].setChecked(bool(prof.get("enabled", True)))
         form.addRow("启用做T", ed["enabled"])
         dyn = prof.get("dynamic", {})
+        bt_lbl = QLabel("回测最佳：点「回测」按该股近120日算最优差价/时段")
+        form.addRow("回测参考(只读)", bt_lbl)
+        btn_bt = QPushButton("🔬 回测该股最佳参数")
+        def _do_bt():
+            try:
+                from t import stock_t_profile as STP
+                res = STP.backtest_best(code, lot=max(1000, int(ed["lot"].value() or 20000)))
+                if res.get("error"):
+                    bt_lbl.setText(res["error"]); return
+                bt_lbl.setText("最优差价 %.3f元｜完成率 %.1f%%｜120日净利 %.0f元（时段参考 09:30-10:30冲高 / 13:00-14:00回落）"
+                               % (res["spread"], res["hit_rate_pct"], res["profit_120d"]))
+                bt_lbl.setProperty("bt_spread", res["spread"])
+            except Exception as e:  # noqa: BLE001
+                bt_lbl.setText("回测失败: %s" % str(e)[:80])
+        btn_bt.clicked.connect(_do_bt)
+        form.addRow(btn_bt)
         form.addRow(QLabel("动态：振幅%.2f%%｜趋势%s｜关联%s｜最优差价%.3f元" % (
             float(dyn.get("amp_med") or 0), dyn.get("trend") or "—",
             dyn.get("bench") or "—", float(dyn.get("best_spread") or 0))))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(d.accept); bb.rejected.connect(d.reject); form.addRow(bb)
+        _do_bt()   # 打开即先算一次回测参考
         if d.exec_() != QDialog.Accepted:
             return
         patch = {

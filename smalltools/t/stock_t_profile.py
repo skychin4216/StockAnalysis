@@ -34,11 +34,23 @@ DEFAULTS = {
 }
 
 
+_CACHE = {"mtime": None, "doc": None}
+
+
 def _load():
+    """进程内 mtime 缓存：单 JSON 全池约 0.5MB，无需 DB；同一进程只读盘一次。"""
     try:
-        return json.load(open(DB, encoding='utf-8')) or {}
-    except Exception:  # noqa: BLE001
+        mt = os.path.getmtime(DB)
+    except OSError:
         return {}
+    if _CACHE["mtime"] == mt and _CACHE["doc"] is not None:
+        return _CACHE["doc"]
+    try:
+        doc = json.load(open(DB, encoding='utf-8')) or {}
+    except Exception:  # noqa: BLE001
+        doc = {}
+    _CACHE["mtime"], _CACHE["doc"] = mt, doc
+    return doc
 
 
 def _save(doc):
@@ -46,6 +58,7 @@ def _save(doc):
     tmp = DB + '.tmp'
     json.dump(doc, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     os.replace(tmp, DB)
+    _CACHE["mtime"], _CACHE["doc"] = os.path.getmtime(DB), doc
 
 
 def _snaps(code, n=120):
@@ -176,6 +189,36 @@ def refresh_all(codes=None):
             out[c] = d
     _save(doc)
     return out
+
+
+def backtest_best(code, lookback=120, lot=20000, steps=(0.005, 0.01, 0.015, 0.02, 0.025, 0.03)):
+    """单股近 lookback 日做T回测 → 推荐 {spread, lot, hit_rate, profit, session}。
+
+    保守口径：高抛=开盘+step/2，回落高抛-step 接回；high≥高抛且 low≤接回才算完成；
+    双边费=max(6, lot*px*0.0006)。无未来函数。
+    """
+    c6 = str(code)[-6:]
+    full = c6 if str(code).startswith(('sh', 'sz', 'bj')) else (
+        'sh' if c6[0] in '569' else ('bj' if c6[0] in '48' else 'sz')) + c6
+    snaps = _snaps(full)[-lookback:]
+    if len(snaps) < 25:
+        return {'error': '日线不足(%d根)' % len(snaps)}
+    best, best_p, best_hr = steps[0], -1e9, None
+    for step in steps:
+        hit = 0; gross = 0.0
+        for b in snaps:
+            o, h, l = float(b.get('open') or 0), float(b.get('high') or 0), float(b.get('low') or 0)
+            if o <= 0:
+                continue
+            sell = round(o + step / 2.0, 3) if o < 1 else round(o + step / 2.0, 2)
+            buy = round(sell - step, 3) if o < 1 else round(sell - step, 2)
+            if h >= sell and l <= buy:
+                hit += 1
+                gross += step * lot - max(6.0, lot * sell * 0.0006)
+        if gross > best_p:
+            best_p, best, best_hr = gross, step, round(hit / len(snaps) * 100, 1)
+    return {'code': c6, 'spread': best, 'lot': lot, 'hit_rate_pct': best_hr,
+            'profit_120d': round(best_p, 1), 'days': len(snaps)}
 
 
 def main():
