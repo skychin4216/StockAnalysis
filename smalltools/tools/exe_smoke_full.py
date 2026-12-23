@@ -467,8 +467,9 @@ def main():
         assert okc and getattr(q, "_refreshed_at", "—") != "—", "QMT 刷新未完成（状态=%s）" % q.status.text()
         assert q.ev_tbl.rowCount() >= 1, "策略效果表为空"
         assert q.ev_code_tbl.rowCount() >= 1, "逐票策略效果表为空"
-        assert q.patrol_tbl.columnCount() == 15, q.patrol_tbl.columnCount()
-        assert "D+0最高%" in [q.patrol_tbl.horizontalHeaderItem(i).text() for i in range(15)]
+        assert q.patrol_tbl.columnCount() == 19, q.patrol_tbl.columnCount()
+        _phdr = [q.patrol_tbl.horizontalHeaderItem(i).text() for i in range(q.patrol_tbl.columnCount())]
+        assert "D+0最高%" in _phdr and "D+0收盘%" in _phdr and "D+5最高%" in _phdr, _phdr
         assert "策略信号" in q.ev_summary.text(), q.ev_summary.text()
         return "刷新=%s | 8分段(含策略效果%d行[%s]) | CB:%s | 行数=%s" % (
             q._refreshed_at, q.ev_tbl.rowCount(), q.seg_btns[6].text(),
