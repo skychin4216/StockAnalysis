@@ -93,7 +93,10 @@ DEFAULTS = {
     "reverse_t_near_rebuy": True,
     "reverse_t_near_rebuy_max_ticks": 10,
     "reverse_t_near_rebuy_min_profit_yuan": 50.0,
-    "reverse_t_max_loss_yuan": 50.0,
+    # 2026-12-24 用户口径：不用「50元」拍脑袋，改用「卖价上方最多允许上浮%」+ 次日上涨预测双闸；
+    # 默认 0.0 = 绝不高于卖价买回（只做盈利滚动T）；若开启需同时满足预测次日涨概率高。
+    "reverse_t_max_chase_pct": 0.0,
+    "reverse_t_chase_require_p_up": 55.0,
     "reverse_t_defer_on_fly": True,
     # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
     "reverse_t_cutoff_time": "14:40",
@@ -458,15 +461,30 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
     # 2026-12-23 回测定稿：目标折价=step/2（收益最大），且净利/亏损双闸；不满足只记录不买回
     qty = int(entry.get("qty") or 20000)
     _nd = 3 if sell_px < 1 else 2
-    _max_loss = float(cfg.get("reverse_t_max_loss_yuan") or 50.0)
+    _max_chase = float(cfg.get("reverse_t_max_chase_pct") or 0.0)
+    _req_pup = float(cfg.get("reverse_t_chase_require_p_up") or 55.0)
     _min_profit = float(cfg.get("reverse_t_near_rebuy_min_profit_yuan") or 50.0)
 
     def _loss_guard(new_price, why):
-        loss = (new_price - sell_px) * qty
-        if loss > _max_loss:
-            return {"action": "defer", "new_price": new_price, "loss_yuan": round(loss, 1),
-                    "reason": "反T·买回%.3f高于卖价%.3f(亏%.0f元>%g元)→不买回并记录(%s)"
-                              % (new_price, sell_px, loss, _max_loss, why)}
+        """高于卖价买回的唯一标准：允许上浮比例% + 次日上涨概率 + 趋势确认，默认全禁。"""
+        if new_price <= sell_px:
+            return None
+        prem = (new_price / sell_px - 1.0) * 100.0
+        try:
+            from t import stock_t_profile as STP
+            pr = STP.predict_next_open()
+        except Exception:  # noqa: BLE001
+            pr = {"pred": "down", "p_up": 39.2, "votes": {}}
+        ok = (_max_chase > 0 and prem <= _max_chase
+              and pr.get("pred") == "up" and float(pr.get("p_up") or 0) >= _req_pup)
+        if not ok:
+            return {"action": "defer", "new_price": new_price, "premium_pct": round(prem, 3),
+                    "loss_yuan": round((new_price - sell_px) * qty, 1),
+                    "p_up": pr.get("p_up"), "votes": pr.get("votes"),
+                    "reason": "反T·买回%.3f高于卖价%.3f(上浮%.2f%%>上限%.2f%%，次日高开概率%.1f%%<%g%%/趋势%s)→不买回并记录(%s)"
+                              % (new_price, sell_px, prem, _max_chase,
+                                 float(pr.get("p_up") or 0), _req_pup,
+                                 pr.get("votes") or {}, why)}
         return None
 
     if cfg.get("reverse_t_near_rebuy"):
@@ -503,7 +521,10 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
                 return _g
             return {"action": "rebuy_chase", "new_price": _np,
                     "reason": "反T·价格涨破卖价%+.1f%%→撤低吸单追回防卖飞" % chg}
-        return {"action": "alert", "reason": "反T·价格已涨破卖价%+.1f%%，回补困难" % chg}
+        _g = _loss_guard(round(cur * 1.005, _nd), "涨破不追回")
+        return _g or {"action": "defer", "new_price": round(cur * 1.005, _nd),
+                      "premium_pct": round(chg, 3),
+                      "reason": "反T·价格已涨破卖价%+.1f%%→不买回只记录" % chg}
     _min_sp = max(float(cfg.get("reverse_t_pullback_pct") or 1.5),
                   float(cfg.get("t_min_spread_pct") or 1.5))
     if chg <= -_min_sp:

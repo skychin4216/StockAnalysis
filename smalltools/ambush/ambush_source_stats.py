@@ -74,21 +74,23 @@ def today_sources():
     for x in (ra.get('watching') or []):
         rrows.append(_row(x.get('code'), x.get('name'), x.get('price') or x.get('close'), ra.get('updated')))
     add('共振埋伏', rrows)
-    # 抄底
-    dip = _load('data/picks/dip_rebound_pick.json') or _load('data/picks/dip_universe_cache.json') or {}
+    # 抄底（ambush_rank 真实源 = data/dip_rebound_pick.json 的 rows）
+    dip = _load('data/dip_rebound_pick.json') or _load('data/picks/dip_rebound_pick.json') or {}
     drows = dip.get('picks') or dip.get('rows') or dip.get('candidates') or []
-    add('抄底', [_row(x.get('code'), x.get('name'), x.get('price') or x.get('close'), dip.get('as_of') or dip.get('asof'))
+    add('抄底', [_row(x.get('code'), x.get('name'), x.get('price') or x.get('close'),
+                      dip.get('generated_at') or dip.get('as_of') or dip.get('asof'))
                  for x in drows if isinstance(x, dict)])
-    # ETF
+    # ETF（gate 不通过时 signal_today 为空属正常空仓）
     etf = _load('data/picks/etf_live_picks.json') or {}
-    erows = etf.get('picks') or etf.get('items') or etf.get('rows') or []
+    erows = etf.get('signal_today') or etf.get('picks') or etf.get('items') or etf.get('rows') or []
     add('ETF', [_row(x.get('code'), x.get('name'), x.get('price'), etf.get('as_of')) for x in erows if isinstance(x, dict)])
     # 高息
     div = _load('data/picks/dividend_selection.json') or {}
     add('高息', [_row(x.get('code'), x.get('name'), x.get('price'), div.get('updated')) for x in (div.get('picks') or [])])
     # 因子
     frows = []
-    for p in sorted(glob.glob(os.path.join(ROOT, 'data', 'picks', '*factor*.json')))[-3:]:
+    for p in sorted(glob.glob(os.path.join(ROOT, 'data', '*factor*.json')) +
+                    glob.glob(os.path.join(ROOT, 'data', 'picks', '*factor*.json')))[-3:]:
         fdoc = _load(p) or {}
         for x in (fdoc.get('picks') or fdoc.get('rows') or fdoc.get('items') or []):
             if isinstance(x, dict):

@@ -1,0 +1,194 @@
+{
+ "ts": "2026-12-24 01:08:31",
+ "asof": "2026-12-23",
+ "name": "统一做T算法（ETF+个股）120日复测",
+ "cmd": "python smalltools/bt/t_unified_retest.py",
+ "n": 4,
+ "rows": [
+  {
+   "code": "sh588170",
+   "name": "科创半导体ETF华夏",
+   "kind": "ETF",
+   "bars": 120,
+   "last_date": "2026-12-23",
+   "step": 0.01,
+   "lot": 20000,
+   "near_delta": 0.005,
+   "near_why": "近价折价0.005元(5 tick, 目标半差价0.005) 净利≈91.2元(双边费8.80)",
+   "pred_next_open": {
+    "pred": "down",
+    "p_up": 38.1,
+    "signals_hit": [],
+    "votes": {
+     "macd60": "down",
+     "obv": "down",
+     "bb": "down",
+     "kdj": "up",
+     "ma60": "down"
+    },
+    "bull_votes": 1,
+    "source": "data/stats_archive/etf_t_fly_nextopen.json"
+   },
+   "none": {
+    "sold": 106,
+    "hit": 88,
+    "hit_rate_pct": 83.0,
+    "profit": 16208.9,
+    "skip": 18
+   },
+   "tick1": {
+    "sold": 106,
+    "hit": 105,
+    "hit_rate_pct": 99.1,
+    "profit": 16388.0,
+    "skip": 1
+   },
+   "half": {
+    "sold": 106,
+    "hit": 105,
+    "hit_rate_pct": 99.1,
+    "profit": 17748.0,
+    "skip": 1
+   }
+  },
+  {
+   "code": "sh601001",
+   "name": "晋控煤业",
+   "kind": "个股",
+   "bars": 120,
+   "last_date": "2026-12-23",
+   "step": 0.23,
+   "lot": 100,
+   "near_delta": 0.1,
+   "near_why": "近价折价0.100元(10 tick, 目标半差价0.115) 净利≈1792.9元(双边费207.12)",
+   "pred_next_open": {
+    "pred": "down",
+    "p_up": 38.1,
+    "signals_hit": [],
+    "votes": {
+     "macd60": "down",
+     "obv": "up",
+     "bb": "up",
+     "kdj": "down",
+     "ma60": "up"
+    },
+    "bull_votes": 3,
+    "source": "data/stats_archive/etf_t_fly_nextopen.json"
+   },
+   "none": {
+    "sold": 107,
+    "hit": 75,
+    "hit_rate_pct": 70.1,
+    "profit": 1275.0,
+    "skip": 32
+   },
+   "tick1": {
+    "sold": 107,
+    "hit": 107,
+    "hit_rate_pct": 100.0,
+    "profit": 1115.0,
+    "skip": 0
+   },
+   "half": {
+    "sold": 107,
+    "hit": 75,
+    "hit_rate_pct": 70.1,
+    "profit": 1275.0,
+    "skip": 32
+   }
+  },
+  {
+   "code": "sh600127",
+   "name": "金健米业",
+   "kind": "个股",
+   "bars": 120,
+   "last_date": "2026-12-23",
+   "step": 0.12,
+   "lot": 200,
+   "near_delta": 0.06,
+   "near_why": "近价折价0.060元(6 tick, 目标半差价0.060) 净利≈1094.9元(双边费105.12)",
+   "pred_next_open": {
+    "pred": "down",
+    "p_up": 38.1,
+    "signals_hit": [],
+    "votes": {
+     "macd60": "down",
+     "obv": "down",
+     "bb": "down",
+     "kdj": "up",
+     "ma60": "down"
+    },
+    "bull_votes": 1,
+    "source": "data/stats_archive/etf_t_fly_nextopen.json"
+   },
+   "none": {
+    "sold": 102,
+    "hit": 73,
+    "hit_rate_pct": 71.6,
+    "profit": 1314.0,
+    "skip": 29
+   },
+   "tick1": {
+    "sold": 102,
+    "hit": 102,
+    "hit_rate_pct": 100.0,
+    "profit": 1198.0,
+    "skip": 0
+   },
+   "half": {
+    "sold": 102,
+    "hit": 73,
+    "hit_rate_pct": 71.6,
+    "profit": 1314.0,
+    "skip": 29
+   }
+  },
+  {
+   "code": "sz002086",
+   "name": "东方海洋",
+   "kind": "个股",
+   "bars": 120,
+   "last_date": "2026-12-23",
+   "step": 0.09,
+   "lot": 200,
+   "near_delta": 0.04,
+   "near_why": "近价折价0.040元(4 tick, 目标半差价0.045) 净利≈717.0元(双边费83.04)",
+   "pred_next_open": {
+    "pred": "down",
+    "p_up": 38.1,
+    "signals_hit": [],
+    "votes": {
+     "macd60": "down",
+     "obv": "down",
+     "bb": "up",
+     "kdj": "down",
+     "ma60": "up"
+    },
+    "bull_votes": 2,
+    "source": "data/stats_archive/etf_t_fly_nextopen.json"
+   },
+   "none": {
+    "sold": 69,
+    "hit": 33,
+    "hit_rate_pct": 47.8,
+    "profit": 396.0,
+    "skip": 36
+   },
+   "tick1": {
+    "sold": 69,
+    "hit": 69,
+    "hit_rate_pct": 100.0,
+    "profit": 252.0,
+    "skip": 0
+   },
+   "half": {
+    "sold": 69,
+    "hit": 33,
+    "hit_rate_pct": 47.8,
+    "profit": 396.0,
+    "skip": 36
+   }
+  }
+ ],
+ "conclusion": "ETF与个股共用 plan_t/stock_t_profile/decide_reverse_t 一套脚本；仅 tick(0.001/0.01)、印花税与价格比例换算不同；近价买回 step/2 且净利≥50元，高于卖价一律 defer 不产生亏损。"
+}

@@ -147,8 +147,13 @@ def record_signal(code, side, price, ts, buy_strength, sell_strength,
     rec = {'ts': ts, 'date': str(signal_date or ts)[:10], 'code': full_code(code),
            'side': side, 'price': float(price or 0), 'buy_strength': int(buy_strength or 0),
            'sell_strength': int(sell_strength or 0), 'src': src}
+    line = json.dumps(rec, ensure_ascii=False)
+    if os.path.isfile(LEDGER):
+        with open(LEDGER, encoding='utf-8') as f:
+            if line in f.read():
+                return rec
     with open(LEDGER, 'a', encoding='utf-8') as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+        f.write(line + '\n')
     return rec
 
 

@@ -313,13 +313,13 @@ def pick_tier(code, quotes=None):
     return out
 
 
-def predict_next_open():
-    """卖飞后「次日开盘是否高于当日尾盘」概率预测（2026-12-23 统计口径）。
+def predict_next_open(code=None, snaps=None):
+    """卖飞后「次日开盘是否高于当日尾盘」概率预测 + 60 MACD/OBV/BB/KDJ 趋势确认。
 
-    证据来自 data/stats_archive/etf_t_fly_nextopen.json：全样本 418 日基线约 38%，
-    放量/尾盘强/大盘强等信号桶均未达 55% 正向阈值 → 默认 'down'，即记录卖飞、
-    不强制当天追回、也不预设次日高开买入。若后续样本出现 n≥30 且 >55% 的正向桶，
-    自动切 'up' 并给出命中信号。
+    统计证据（588170 400 日）：次日开盘>当日尾盘基线 39.2%（均值 -0.27%）；
+    单指标 MACD/OBV/BB/KDJ/MA60 均未过 50%，仅 `MACD死叉+BB下轨` n=37 达 56.8%
+    （小样本，仅参考）。故默认 'down'：不高于卖价买回；仅当统计桶 n≥30 且 >55%
+    且 5 项趋势确认中至少 4 项偏多时才切 'up'。
     """
     p = os.path.join(ROOT, 'data', 'stats_archive', 'etf_t_fly_nextopen.json')
     try:
@@ -328,10 +328,47 @@ def predict_next_open():
         base = float(pred.get('base_next_open_gt_tail_pct') or 38.0)
         hits = [s for s in (pred.get('signals') or [])
                 if int(s.get('n') or 0) >= 30 and float(s.get('next_open_gt_tail_pct') or 0) >= 55.0]
-        return {'pred': 'up' if hits else 'down', 'p_up': base,
-                'signals_hit': [s.get('signal') for s in hits], 'source': 'data/stats_archive/etf_t_fly_nextopen.json'}
     except Exception:  # noqa: BLE001
-        return {'pred': 'down', 'p_up': 38.0, 'signals_hit': [], 'source': 'default_baseline'}
+        base, hits = 38.0, []
+    bars = snaps if snaps is not None else (_snaps(code) if code else [])
+    votes = {}
+    if bars and len(bars) >= 61:
+        cl = [float(s.get('close') or 0) for s in bars]
+        hi = [float(s.get('high') or 0) for s in bars]
+        lo = [float(s.get('low') or 0) for s in bars]
+        vol = [float(s.get('volume') or 0) for s in bars]
+        if min(cl) > 0:
+            def _ema(xs, n):
+                a, e, out = 2.0 / (n + 1), xs[0], []
+                for x in xs:
+                    e = x * a + e * (1 - a)
+                    out.append(e)
+                return out
+            dif = [a - b for a, b in zip(_ema(cl, 12), _ema(cl, 26))]
+            dea = _ema(dif, 9)
+            macd_up = dif[-1] > dea[-1] and (dif[-1] - dea[-1]) > (dif[-2] - dea[-2])
+            obv = [0.0] * len(cl)
+            for i in range(1, len(cl)):
+                obv[i] = obv[i - 1] + (vol[i] if cl[i] > cl[i - 1] else (-vol[i] if cl[i] < cl[i - 1] else 0))
+            obv_up = obv[-1] > sum(obv[-6:-1])
+            w = cl[-20:]
+            m = sum(w) / 20
+            sd = (sum((x - m) ** 2 for x in w) / 20) ** 0.5
+            pb = (cl[-1] - m) / (2 * sd) if sd > 1e-9 else 0
+            hh, ll = max(hi[-9:]), min(lo[-9:])
+            kdj_j = (cl[-1] - ll) / (hh - ll) * 100 if hh > ll else 50
+            votes = {
+                'macd60': 'up' if macd_up else 'down',
+                'obv': 'up' if obv_up else 'down',
+                'bb': 'up' if pb >= 0 else 'down',
+                'kdj': 'up' if kdj_j <= 50 else 'down',
+                'ma60': 'up' if cl[-1] > sum(cl[-60:]) / 60 else 'down',
+            }
+    bull = sum(1 for v in votes.values() if v == 'up')
+    up = bool(hits) and bull >= 4
+    return {'pred': 'up' if up else 'down', 'p_up': base,
+            'signals_hit': [s.get('signal') for s in hits], 'votes': votes,
+            'bull_votes': bull, 'source': 'data/stats_archive/etf_t_fly_nextopen.json'}
 
 
 def main():

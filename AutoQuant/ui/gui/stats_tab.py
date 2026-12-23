@@ -12,7 +12,7 @@
 import json
 import os
 
-from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt
+from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QHeaderView, QLabel,
                              QPlainTextEdit, QPushButton, QSpinBox, QTabWidget,
@@ -80,19 +80,23 @@ class StatsTab(QWidget):
         """列宽按【表头字数】+内容自适应（2026-12-23：峰值合格率/最大回撤/峰值等标题不能被截断）。"""
         try:
             hh = table.horizontalHeader()
-            hh.setSectionResizeMode(QHeaderView.Interactive)
-            hh.setStretchLastSection(False)
-            hh.setMinimumSectionSize(56)
-            table.resizeColumnsToContents()
-            for c in range(table.columnCount()):
-                hw = table.horizontalHeaderItem(c)
-                title = str(hw.text() if hw else "")
-                tw = sum(15 if ord(ch) > 127 else 8.5 for ch in title) + 18
-                content = table.columnWidth(c) + 10
-                cap = max((caps or {}).get(c, 130), tw)
-                table.setColumnWidth(c, int(max(56, min(max(tw, content), max(cap, 160)))))
-            if stretch_col is not None:
-                hh.setSectionResizeMode(stretch_col, QHeaderView.Stretch)
+            hh.blockSignals(True)   # 初始化列宽不触发两表列宽联动（避免构造期递归/崩溃）
+            try:
+                hh.setSectionResizeMode(QHeaderView.Interactive)
+                hh.setStretchLastSection(False)
+                hh.setMinimumSectionSize(56)
+                table.resizeColumnsToContents()
+                for c in range(table.columnCount()):
+                    hw = table.horizontalHeaderItem(c)
+                    title = str(hw.text() if hw else "")
+                    tw = sum(15 if ord(ch) > 127 else 8.5 for ch in title) + 18
+                    content = table.columnWidth(c) + 10
+                    cap = max((caps or {}).get(c, 130), tw)
+                    table.setColumnWidth(c, int(max(56, min(max(tw, content), max(cap, 160)))))
+                if stretch_col is not None:
+                    hh.setSectionResizeMode(stretch_col, QHeaderView.Stretch)
+            finally:
+                hh.blockSignals(False)
         except Exception:  # noqa: BLE001
             pass
 
@@ -171,10 +175,36 @@ class StatsTab(QWidget):
         return w
 
     def _sync_hscroll(self, a, b):
-        """两张表横向滚动条双向联动（拖动任一分隔线，另一张跟随）。"""
+        """两张表横向滚动条 + 列宽分隔线双向联动（拖动任一分隔线，另一张跟随）。"""
         ba, bb = a.horizontalScrollBar(), b.horizontalScrollBar()
         ba.valueChanged.connect(lambda v: bb.setValue(v) if bb.value() != v else None)
         bb.valueChanged.connect(lambda v: ba.setValue(v) if ba.value() != v else None)
+        self._col_sync_busy = False
+        # 槽里不访问 QWidget 闭包参数（PyQt5 在 sectionResized 栈内访问会段错误），只记源表序号
+        a.horizontalHeader().sectionResized.connect(lambda i, o, n: self._queue_col_sync(0))
+        b.horizontalHeader().sectionResized.connect(lambda i, o, n: self._queue_col_sync(1))
+
+    def _queue_col_sync(self, src_idx):
+        if getattr(self, "_col_sync_busy", False):
+            return
+        self._col_sync_busy = True
+        src = (self.bl_full if src_idx == 0 else self.bl_engine).horizontalHeader()
+        dst_idx = 1 - src_idx
+        sizes = [src.sectionSize(i) for i in range(src.count())]
+        QTimer.singleShot(0, lambda: self._apply_col_sync(dst_idx, sizes))
+
+    def _apply_col_sync(self, dst_idx, sizes):
+        try:
+            dst = (self.bl_full if dst_idx == 0 else self.bl_engine).horizontalHeader()
+            dst.blockSignals(True)
+            try:
+                for i, w in enumerate(sizes[:dst.count()]):
+                    if dst.sectionSize(i) != w:
+                        dst.resizeSection(i, w)
+            finally:
+                dst.blockSignals(False)
+        finally:
+            self._col_sync_busy = False
 
     def _fill_bl_table(self, table, rows, peak_types=None, anchors=None):
         table.setRowCount(0)

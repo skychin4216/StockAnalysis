@@ -2,7 +2,8 @@
  "reverse_t_near_rebuy": true,
  "reverse_t_near_rebuy_max_ticks": 10,
  "reverse_t_near_rebuy_min_profit_yuan": 50.0,
- "reverse_t_max_loss_yuan": 50.0,
+ "reverse_t_max_chase_pct": 0.0,
+ "reverse_t_chase_require_p_up": 55.0,
  "reverse_t_defer_on_fly": true,
  "allow_chase_rebuy": false
 }

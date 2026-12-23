@@ -1,5 +1,5 @@
 {
- "ts": "2026-12-24 00:45:32",
+ "ts": "2026-12-24 01:09:17",
  "asof": "2026-12-24",
  "name": "PC当日股池埋伏结果 + 各来源准确率",
  "cmd": "python smalltools/ambush/ambush_source_stats.py",
@@ -214,8 +214,39 @@
   },
   {
    "name": "抄底",
-   "today_n": 0,
-   "today": [],
+   "today_n": 5,
+   "today": [
+    {
+     "code": "sz301207",
+     "name": "华兰疫苗",
+     "price": 13.95,
+     "date": "2026-10-30"
+    },
+    {
+     "code": "sz300765",
+     "name": "石药创新",
+     "price": 32.35,
+     "date": "2026-10-30"
+    },
+    {
+     "code": "sh688521",
+     "name": "芯原股份",
+     "price": 98.19,
+     "date": "2026-10-30"
+    },
+    {
+     "code": "sh688248",
+     "name": "南网科技",
+     "price": 35.88,
+     "date": "2026-10-30"
+    },
+    {
+     "code": "sz300757",
+     "name": "罗博特科",
+     "price": 296.0,
+     "date": "2026-10-30"
+    }
+   ],
    "hist": {
     "n": 0,
     "win5_pct": null,
@@ -536,6 +567,7 @@
  "ranking": [
   {
    "name": "扫描股票池·波段低吸",
+   "today_n": 0,
    "win5_pct": 54.6,
    "avg5_pct": 0.56,
    "pf": 1.06,
@@ -544,6 +576,7 @@
   },
   {
    "name": "扫描股票池·下降优先",
+   "today_n": 0,
    "win5_pct": 50.2,
    "avg5_pct": 0.11,
    "pf": 1.04,
@@ -552,6 +585,7 @@
   },
   {
    "name": "扫描股票池·上升优先",
+   "today_n": 0,
    "win5_pct": 46.6,
    "avg5_pct": -0.1,
    "pf": 1.09,
@@ -560,6 +594,7 @@
   },
   {
    "name": "扫描股票池·wave谷双拐",
+   "today_n": 0,
    "win5_pct": 45.0,
    "avg5_pct": -0.62,
    "pf": 0.93,
@@ -568,6 +603,7 @@
   },
   {
    "name": "扫描股票池·波段高抛",
+   "today_n": 0,
    "win5_pct": 42.2,
    "avg5_pct": -0.62,
    "pf": 1.01,
@@ -576,6 +612,7 @@
   },
   {
    "name": "股池埋伏(雷达TOP10)",
+   "today_n": 10,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,
@@ -584,6 +621,7 @@
   },
   {
    "name": "共振埋伏",
+   "today_n": 31,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,
@@ -592,6 +630,7 @@
   },
   {
    "name": "抄底",
+   "today_n": 5,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,
@@ -600,6 +639,7 @@
   },
   {
    "name": "ETF",
+   "today_n": 0,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,
@@ -608,6 +648,7 @@
   },
   {
    "name": "高息",
+   "today_n": 10,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,
@@ -616,6 +657,7 @@
   },
   {
    "name": "因子",
+   "today_n": 0,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,
@@ -624,6 +666,7 @@
   },
   {
    "name": "龙头",
+   "today_n": 11,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,
@@ -632,6 +675,7 @@
   },
   {
    "name": "板块",
+   "today_n": 8,
    "win5_pct": null,
    "avg5_pct": null,
    "pf": null,

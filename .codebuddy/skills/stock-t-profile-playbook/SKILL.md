@@ -42,9 +42,10 @@ description: StockAnalysis 个股/ETF 做T参数方案生成与落地手册。�
   - `step 0.01×20000`：折价 0.005 → 完成 98%、净利/轮 91 元、累计 17970（120日）/46229（400日）；折价 0.001 仅净 11 元/轮。
   - `step 0.02×40000`：折价 0.010 → 完成 100%、净利/轮 382 元、累计 55218/115517；折价 0.001 仅 22 元/轮。
   - 规则实现在 `stock_t_profile.near_rebuy_delta(px, lot, step, min_profit_yuan=50, max_ticks=10)`：目标 `step/2`，下限 `(双边费+50元)/lot` 向上取整到 tick，上限 `min(max_ticks*tick, step/2)`；目标达不到下限 → 返回 0（不买回并记录）。
-- **买回价风控双闸**（`decide_reverse_t`）：
-  1. 近价买回价必须 `≤ sell_px - delta`，禁止以高于卖价的价格回补；
-  2. 净利 `<50元` 或任何买回价高于卖价导致亏损 `>50元`（40000 股 ≈ 0.00125 元/股）→ `action=defer`，写 `fly_deferred`（含 `sell_price/cur_price/new_price/loss_yuan/profit_yuan`），**不追单、不强行买回**。
+- **买回价风控双闸**（`decide_reverse_t`，2026-12-24 修订）：
+  1. 近价买回价必须 `≤ sell_px - delta`，净利 `<50元` 则不买回（50 元是「最低净利」而非「最大亏损」）；
+  2. **高于卖价买回的唯一标准 = 上浮比例% + 次日上涨概率**（不再用「亏 50 元」拍脑袋）：`reverse_t_max_chase_pct` 默认 **0.0**（绝不高于卖价买回，只做盈利滚动 T）；若显式开启（如 0.3%），还必须同时满足 `stock_t_profile.predict_next_open()` 返回 `pred='up'`（统计桶 n≥30 且 >55%，且 60 MACD/OBV/BB/KDJ/MA60 五项至少 4 项偏多）。不满足一律 `action=defer`，写 `fly_deferred`（含 `premium_pct/p_up/votes/loss_yuan`），**不追单、不强行买回**。
+  - 统计证据（588170 400 日）：次日开盘>当日尾盘基线 39.2%（均 −0.27%），单指标 MACD/OBV/BB/KDJ/MA60 均未过 50%，仅 `MACD死叉+BB下轨` n=37 达 56.8%（小样本仅参考）→ 默认 `down`。
 - **严禁的写法**：`new_price = sell_px - delta`（忽略现价直接挂在卖价下方固定价，会在深回落时买贵）；正确是 `min(sell_px - delta, cur * 1.003)`，即以当前价略高挂单，且以上限 `sell_px - delta` 封顶。
 
 ## 5. 时段与方向
