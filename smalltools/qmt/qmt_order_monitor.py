@@ -73,7 +73,9 @@ DEFAULTS = {
     "mode": "auto_cancel",
     "interval_sec": 5,
     "allow_place": True,
-    "allow_chase_rebuy": True,
+    # 2026-12-23 用户口径：卖飞不追高；概率统计显示次日开盘>当日尾盘仅38%，
+    # 改为记录观察（若预测次日高开则由 next_open_buys 次日开盘买回）
+    "allow_chase_rebuy": False,
     "cancel_on_breakdown": True,
     "cancel_on_timeout": True,
     "buy_timeout_min": 30,
@@ -88,8 +90,9 @@ DEFAULTS = {
     "reverse_t_timeout_min": 90,
     # 2026-12-23 备选：卖飞后按「卖价 - 1~5 tick（按价格/手续费动态算）」近价买回；
     # 默认关（需用户确认后才写 data/qmt_order_monitor.json 开启）
-    "reverse_t_near_rebuy": False,
+    "reverse_t_near_rebuy": True,
     "reverse_t_near_rebuy_max_ticks": 5,
+    "reverse_t_defer_on_fly": True,
     # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
     "reverse_t_cutoff_time": "14:40",
     # 2026-12-22 T仓纪律闸（公开做T铁律落地）：单票每日上限 / 预期差价<1.5%不触发 / 单日亏损后停手
@@ -438,8 +441,18 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
     near_cutoff = str(now_hms) >= rt_cutoff
     chg = (cur / sell_px - 1.0) * 100.0
     if near_cutoff or mins >= float(cfg.get("reverse_t_timeout_min") or 90):
-        return {"action": "expire", "reason": "反T截止/超时(卖价%.2f 现价%.2f %+.1f%% 截止%s)"
-                                              % (sell_px, cur, chg, rt_cutoff)}
+        reason = "反T截止/超时(卖价%.2f 现价%.2f %+.1f%% 截止%s)" % (sell_px, cur, chg, rt_cutoff)
+        if cfg.get("reverse_t_defer_on_fly", True):
+            try:
+                from t import stock_t_profile as STP
+                pred = STP.predict_next_open()
+            except Exception:  # noqa: BLE001
+                pred = {"pred": "down", "p_up": 38.0, "signals_hit": []}
+            return {"action": "expire", "defer_next_open": True,
+                    "next_open_pred": pred["pred"], "p_up": pred["p_up"],
+                    "reason": reason + "｜次日高开概率%.1f%%→%s" % (
+                        pred["p_up"], "预测高开·次日开盘买回" if pred["pred"] == "up" else "记录卖飞·不强制当天追回")}
+        return {"action": "expire", "reason": reason}
     # 2026-12-23 备选：卖飞后「卖价减一点点买回」，折价按当时股价/最小tick/双边费动态算
     if cfg.get("reverse_t_near_rebuy"):
         try:
@@ -631,7 +644,27 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
     rt = state.setdefault("reverse_t", {})
     active_rt = [v for v in rt.values() if v.get("status") in ("wait", "buyback_pending")]
     codes.update(_norm_code(v.get("code")) for v in active_rt if v.get("code"))
+    codes.update(_norm_code(v.get("code")) for v in (state.get("next_open_buys") or [])
+                 if v.get("status") == "pending" and str(v.get("date") or "") < today)
     quotes = quotes_override if quotes_override is not None else get_quotes(sorted(codes))
+
+    # 2026-12-23：仅当预测次日高开(pred=up)才登记的卖飞候选 → 次日 09:30~09:35 按开盘价买回
+    _hms_c = now_hms.replace(":", "")
+    if "0930" <= _hms_c <= "0935":
+        for nb in (state.get("next_open_buys") or []):
+            if nb.get("status") != "pending" or str(nb.get("date") or "") >= today:
+                continue
+            _nc = _norm_code(nb.get("code"))
+            _nq = float((quotes or {}).get(_nc) or {}).get("price") or 0
+            if _nc and _nq > 0:
+                _nd = 3 if _nq < 1 else 2
+                _res = _do_place(_nc, "buy", int(nb.get("qty") or 0),
+                                 round(_nq * 1.002, _nd), "反T次日开盘买回", cfg, tag="REVT_NEXTOPEN")
+                nb["status"] = "placed" if _res.get("ok") else "failed"
+                _rec = {"event": "fly_next_open_buy", "code": _nc, "price": _nq, "res": _res}
+                summary["reverse_t"].append(_rec)
+                if not dry_log:
+                    log_event(_rec)
 
     for o in pending:
         code = _norm_code(o.get("code"))
@@ -776,6 +809,21 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
             summary["reverse_t"].append(rec)
             if not dry_log:
                 log_event(rec)
+            if dec.get("defer_next_open"):
+                fly = {"event": "fly_deferred", "code": code, "date": today,
+                       "sell_price": ent.get("sell_price"), "cur_price": (quotes or {}).get(code, {}).get("price"),
+                       "qty": ent.get("qty"), "p_up": dec.get("p_up"),
+                       "next_open_pred": dec.get("next_open_pred"), "reason": dec["reason"]}
+                summary["reverse_t"].append(fly)
+                if not dry_log:
+                    log_event(fly)
+                if dec.get("next_open_pred") == "up":
+                    state.setdefault("next_open_buys", []).append(
+                        {"date": today, "code": code, "qty": ent.get("qty"),
+                         "sell_price": ent.get("sell_price"), "status": "pending"})
+                    if not dry_log:
+                        log_event({"event": "fly_next_open_plan", "code": code, "date": today,
+                                   "qty": ent.get("qty"), "reason": "预测次日高开→挂次日开盘买回计划"})
         elif dec["action"] == "alert":
             if ent.get("last_alert") != dec["reason"]:
                 ent["last_alert"] = dec["reason"]

@@ -1,0 +1,6 @@
+{
+ "reverse_t_near_rebuy": true,
+ "reverse_t_near_rebuy_max_ticks": 5,
+ "reverse_t_defer_on_fly": true,
+ "allow_chase_rebuy": false
+}

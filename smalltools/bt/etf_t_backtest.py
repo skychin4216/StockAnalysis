@@ -51,7 +51,7 @@ def bars_minute():
         return []
     d = open(p, 'rb').read()
     n = (len(d) - 8) // 64
-    EPOCH = datetime.date(1970, 1, 2)
+    EPOCH = datetime.date(1970, 1, 1)   # 2026-12-23校准：原 1970-01-02 +8h 会把日期整体多算1天
     out = []
     for i in range(n):
         t, o, h, l, c = struct.unpack_from('<5i', d, 8 + i * 64)

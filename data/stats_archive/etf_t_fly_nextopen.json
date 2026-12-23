@@ -1,0 +1,382 @@
+{
+ "ts": "2026-12-23 23:49:42",
+ "name": "588170 卖飞日成交量/次日开盘概率 + 分钟级先高后低验证",
+ "cmd": "python smalltools/bt/etf_t_fly_nextopen.py",
+ "n": 418,
+ "daily_window": "2025-04-08~2026-12-23(418日)",
+ "daily_stats": [
+  {
+   "window": 120,
+   "step": 0.01,
+   "groups": {
+    "hit": {
+     "n": 82,
+     "vr5_med": 1.0,
+     "vr10_med": 1.03,
+     "chg_open_avg": -0.2,
+     "kc_chg_avg": -0.48,
+     "next_open_gt_tail_pct": 39.5,
+     "next_open_vs_tail_avg": -0.448,
+     "next_open_gt_sell_pct": 35.8,
+     "next_open_vs_sell_avg": -1.247
+    },
+    "fly": {
+     "n": 19,
+     "vr5_med": 1.0,
+     "vr10_med": 1.01,
+     "chg_open_avg": 4.85,
+     "kc_chg_avg": 2.6,
+     "next_open_gt_tail_pct": 42.1,
+     "next_open_vs_tail_avg": -0.503,
+     "next_open_gt_sell_pct": 89.5,
+     "next_open_vs_sell_avg": 3.633
+    },
+    "nohigh": {
+     "n": 14,
+     "vr5_med": 0.86,
+     "vr10_med": 0.9,
+     "chg_open_avg": -4.03,
+     "kc_chg_avg": -2.29,
+     "next_open_gt_tail_pct": 57.1,
+     "next_open_vs_tail_avg": -0.415,
+     "next_open_gt_sell_pct": 0.0,
+     "next_open_vs_sell_avg": -5.004
+    }
+   },
+   "fly_by_volume": [
+    {
+     "bucket": "vr5<1.0",
+     "n": 9,
+     "next_open_gt_tail_pct": 44.4,
+     "next_open_vs_tail_avg": -0.127,
+     "next_open_gt_sell_pct": 77.8
+    },
+    {
+     "bucket": "1.0~1.5",
+     "n": 6,
+     "next_open_gt_tail_pct": 50.0,
+     "next_open_vs_tail_avg": -0.476,
+     "next_open_gt_sell_pct": 100.0
+    },
+    {
+     "bucket": "1.5~2.0",
+     "n": 3,
+     "next_open_gt_tail_pct": 33.3,
+     "next_open_vs_tail_avg": 0.025,
+     "next_open_gt_sell_pct": 100.0
+    },
+    {
+     "bucket": "vr5>=2.0",
+     "n": 1,
+     "next_open_gt_tail_pct": 0.0,
+     "next_open_vs_tail_avg": -5.632,
+     "next_open_gt_sell_pct": 100.0
+    }
+   ]
+  },
+  {
+   "window": 120,
+   "step": 0.02,
+   "groups": {
+    "hit": {
+     "n": 49,
+     "vr5_med": 1.03,
+     "vr10_med": 1.09,
+     "chg_open_avg": -0.71,
+     "kc_chg_avg": -0.8,
+     "next_open_gt_tail_pct": 38.8,
+     "next_open_vs_tail_avg": -0.645,
+     "next_open_gt_sell_pct": 24.5,
+     "next_open_vs_sell_avg": -2.449
+    },
+    "fly": {
+     "n": 36,
+     "vr5_med": 1.03,
+     "vr10_med": 1.04,
+     "chg_open_avg": 4.33,
+     "kc_chg_avg": 2.27,
+     "next_open_gt_tail_pct": 41.7,
+     "next_open_vs_tail_avg": -0.507,
+     "next_open_gt_sell_pct": 77.8,
+     "next_open_vs_sell_avg": 2.496
+    },
+    "nohigh": {
+     "n": 30,
+     "vr5_med": 0.88,
+     "vr10_med": 0.89,
+     "chg_open_avg": -3.4,
+     "kc_chg_avg": -2.14,
+     "next_open_gt_tail_pct": 48.3,
+     "next_open_vs_tail_avg": -0.063,
+     "next_open_gt_sell_pct": 3.4,
+     "next_open_vs_sell_avg": -4.738
+    }
+   },
+   "fly_by_volume": [
+    {
+     "bucket": "vr5<1.0",
+     "n": 17,
+     "next_open_gt_tail_pct": 41.2,
+     "next_open_vs_tail_avg": -0.173,
+     "next_open_gt_sell_pct": 64.7
+    },
+    {
+     "bucket": "1.0~1.5",
+     "n": 13,
+     "next_open_gt_tail_pct": 53.8,
+     "next_open_vs_tail_avg": -0.196,
+     "next_open_gt_sell_pct": 84.6
+    },
+    {
+     "bucket": "1.5~2.0",
+     "n": 4,
+     "next_open_gt_tail_pct": 25.0,
+     "next_open_vs_tail_avg": -0.629,
+     "next_open_gt_sell_pct": 100.0
+    },
+    {
+     "bucket": "vr5>=2.0",
+     "n": 2,
+     "next_open_gt_tail_pct": 0.0,
+     "next_open_vs_tail_avg": -5.118,
+     "next_open_gt_sell_pct": 100.0
+    }
+   ]
+  },
+  {
+   "window": 400,
+   "step": 0.01,
+   "groups": {
+    "hit": {
+     "n": 186,
+     "vr5_med": 1.02,
+     "vr10_med": 1.08,
+     "chg_open_avg": 0.24,
+     "kc_chg_avg": -0.21,
+     "next_open_gt_tail_pct": 33.0,
+     "next_open_vs_tail_avg": -0.843,
+     "next_open_gt_sell_pct": 34.1,
+     "next_open_vs_sell_avg": -1.299
+    },
+    "fly": {
+     "n": 118,
+     "vr5_med": 1.03,
+     "vr10_med": 1.09,
+     "chg_open_avg": 2.76,
+     "kc_chg_avg": 2.08,
+     "next_open_gt_tail_pct": 44.9,
+     "next_open_vs_tail_avg": 0.084,
+     "next_open_gt_sell_pct": 72.9,
+     "next_open_vs_sell_avg": 1.924
+    },
+    "nohigh": {
+     "n": 91,
+     "vr5_med": 0.91,
+     "vr10_med": 0.92,
+     "chg_open_avg": -1.87,
+     "kc_chg_avg": -1.98,
+     "next_open_gt_tail_pct": 39.6,
+     "next_open_vs_tail_avg": -0.093,
+     "next_open_gt_sell_pct": 2.2,
+     "next_open_vs_sell_avg": -2.807
+    }
+   },
+   "fly_by_volume": [
+    {
+     "bucket": "vr5<1.0",
+     "n": 53,
+     "next_open_gt_tail_pct": 43.4,
+     "next_open_vs_tail_avg": 0.011,
+     "next_open_gt_sell_pct": 54.7
+    },
+    {
+     "bucket": "1.0~1.5",
+     "n": 46,
+     "next_open_gt_tail_pct": 47.8,
+     "next_open_vs_tail_avg": 0.253,
+     "next_open_gt_sell_pct": 91.3
+    },
+    {
+     "bucket": "1.5~2.0",
+     "n": 12,
+     "next_open_gt_tail_pct": 50.0,
+     "next_open_vs_tail_avg": 0.178,
+     "next_open_gt_sell_pct": 83.3
+    },
+    {
+     "bucket": "vr5>=2.0",
+     "n": 7,
+     "next_open_gt_tail_pct": 28.6,
+     "next_open_vs_tail_avg": -0.644,
+     "next_open_gt_sell_pct": 71.4
+    }
+   ]
+  },
+  {
+   "window": 400,
+   "step": 0.02,
+   "groups": {
+    "hit": {
+     "n": 78,
+     "vr5_med": 1.06,
+     "vr10_med": 1.17,
+     "chg_open_avg": -0.18,
+     "kc_chg_avg": -0.48,
+     "next_open_gt_tail_pct": 37.2,
+     "next_open_vs_tail_avg": -0.695,
+     "next_open_gt_sell_pct": 26.9,
+     "next_open_vs_sell_avg": -1.998
+    },
+    "fly": {
+     "n": 140,
+     "vr5_med": 1.07,
+     "vr10_med": 1.14,
+     "chg_open_avg": 3.14,
+     "kc_chg_avg": 1.97,
+     "next_open_gt_tail_pct": 43.6,
+     "next_open_vs_tail_avg": -0.085,
+     "next_open_gt_sell_pct": 63.6,
+     "next_open_vs_sell_avg": 1.382
+    },
+    "nohigh": {
+     "n": 177,
+     "vr5_med": 0.92,
+     "vr10_med": 0.92,
+     "chg_open_avg": -1.27,
+     "kc_chg_avg": -1.58,
+     "next_open_gt_tail_pct": 34.1,
+     "next_open_vs_tail_avg": -0.502,
+     "next_open_gt_sell_pct": 1.7,
+     "next_open_vs_sell_avg": -3.489
+    }
+   },
+   "fly_by_volume": [
+    {
+     "bucket": "vr5<1.0",
+     "n": 54,
+     "next_open_gt_tail_pct": 42.6,
+     "next_open_vs_tail_avg": -0.173,
+     "next_open_gt_sell_pct": 46.3
+    },
+    {
+     "bucket": "1.0~1.5",
+     "n": 62,
+     "next_open_gt_tail_pct": 48.4,
+     "next_open_vs_tail_avg": 0.135,
+     "next_open_gt_sell_pct": 67.7
+    },
+    {
+     "bucket": "1.5~2.0",
+     "n": 15,
+     "next_open_gt_tail_pct": 33.3,
+     "next_open_vs_tail_avg": -0.155,
+     "next_open_gt_sell_pct": 100.0
+    },
+    {
+     "bucket": "vr5>=2.0",
+     "n": 9,
+     "next_open_gt_tail_pct": 33.3,
+     "next_open_vs_tail_avg": -0.958,
+     "next_open_gt_sell_pct": 77.8
+    }
+   ]
+  }
+ ],
+ "next_open_predictor": {
+  "n": 417,
+  "base_next_open_gt_tail_pct": 38.1,
+  "base_next_open_vs_tail_avg": -0.368,
+  "signals": [
+   {
+    "signal": "vr5>=1.8",
+    "n": 22,
+    "next_open_gt_tail_pct": 27.3,
+    "next_open_vs_tail_avg": -0.789
+   },
+   {
+    "signal": "tail>=0.8",
+    "n": 108,
+    "next_open_gt_tail_pct": 38.0,
+    "next_open_vs_tail_avg": -0.212
+   },
+   {
+    "signal": "chg>=+3%",
+    "n": 80,
+    "next_open_gt_tail_pct": 40.0,
+    "next_open_vs_tail_avg": -0.215
+   },
+   {
+    "signal": "kc>=+1%",
+    "n": 67,
+    "next_open_gt_tail_pct": 37.3,
+    "next_open_vs_tail_avg": -0.419
+   },
+   {
+    "signal": "vr5>=1.3 & tail>=0.8",
+    "n": 32,
+    "next_open_gt_tail_pct": 25.0,
+    "next_open_vs_tail_avg": -0.534
+   },
+   {
+    "signal": "vr5>=1.3 & tail>=0.8 & kc>=+1%",
+    "n": 15,
+    "next_open_gt_tail_pct": 26.7,
+    "next_open_vs_tail_avg": -1.005
+   }
+  ],
+  "conclusion": "全样本次日开盘>尾盘概率<50%，且放量/尾盘强/大盘强组合未出现>55%的正向信号；故不预测次日高开，卖飞默认记录不强制当天追回"
+ },
+ "minute_ordering": [
+  {
+   "day": "20261210",
+   "codes": 2489,
+   "dict": {
+    "total": 2489,
+    "sell": 1349,
+    "near_only": 580,
+    "no_touch": 1140,
+    "full_pullback": 548,
+    "unresolved": 189,
+    "chase_only": 32
+   },
+   "full_pct_of_sell": 40.6,
+   "full_plus_near_pct_of_sell": 83.6,
+   "sell_time_half_hour": {
+    "11:00-11:30": 944,
+    "13:00-13:30": 236,
+    "14:00-14:30": 61,
+    "13:30-14:00": 53,
+    "other": 27,
+    "14:30-15:00": 23,
+    "10:30-11:00": 3,
+    "09:30-10:00": 2
+   }
+  },
+  {
+   "day": "20261211",
+   "codes": 2545,
+   "dict": {
+    "total": 2545,
+    "no_touch": 308,
+    "sell": 2237,
+    "near_only": 1009,
+    "full_pullback": 752,
+    "unresolved": 209,
+    "chase_only": 267
+   },
+   "full_pct_of_sell": 33.6,
+   "full_plus_near_pct_of_sell": 78.7,
+   "sell_time_half_hour": {
+    "09:30-10:00": 1859,
+    "13:00-13:30": 121,
+    "13:30-14:00": 77,
+    "10:00-10:30": 72,
+    "14:30-15:00": 47,
+    "14:00-14:30": 25,
+    "10:30-11:00": 21,
+    "11:00-11:30": 15
+   }
+  }
+ ],
+ "conclusion": "卖飞日成交量并不显著放大（vr5中位1.00~1.07，≥2倍仅1~7天）；卖飞日次日开盘>当日尾盘仅42~45%、全样本400日仅38.3%（均-0.38%），放量/尾盘强/大盘强组合也未>50% → 不预测次日高开，卖飞默认记录、不强制当天追回；分钟级严格先高后低验证：近价买回把可完成比例从约34~41%提到约79~83%，确认日线结论非虚高。"
+}

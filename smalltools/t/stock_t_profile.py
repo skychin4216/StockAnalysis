@@ -310,6 +310,27 @@ def pick_tier(code, quotes=None):
     return out
 
 
+def predict_next_open():
+    """卖飞后「次日开盘是否高于当日尾盘」概率预测（2026-12-23 统计口径）。
+
+    证据来自 data/stats_archive/etf_t_fly_nextopen.json：全样本 418 日基线约 38%，
+    放量/尾盘强/大盘强等信号桶均未达 55% 正向阈值 → 默认 'down'，即记录卖飞、
+    不强制当天追回、也不预设次日高开买入。若后续样本出现 n≥30 且 >55% 的正向桶，
+    自动切 'up' 并给出命中信号。
+    """
+    p = os.path.join(ROOT, 'data', 'stats_archive', 'etf_t_fly_nextopen.json')
+    try:
+        doc = json.load(open(p, encoding='utf-8')) or {}
+        pred = doc.get('next_open_predictor') or {}
+        base = float(pred.get('base_next_open_gt_tail_pct') or 38.0)
+        hits = [s for s in (pred.get('signals') or [])
+                if int(s.get('n') or 0) >= 30 and float(s.get('next_open_gt_tail_pct') or 0) >= 55.0]
+        return {'pred': 'up' if hits else 'down', 'p_up': base,
+                'signals_hit': [s.get('signal') for s in hits], 'source': 'data/stats_archive/etf_t_fly_nextopen.json'}
+    except Exception:  # noqa: BLE001
+        return {'pred': 'down', 'p_up': 38.0, 'signals_hit': [], 'source': 'default_baseline'}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--code', help='查看某只票的专属参数')

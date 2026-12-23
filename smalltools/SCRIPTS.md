@@ -2270,3 +2270,6 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 
 ## bt/etf_t_sellfly_ab.py（2026-12-23 新增，卖飞归因 + 近价买回 A/B）
 复算 588170 近 120 日「卖飞」与当日大盘(科创50/上证)关系、卖价−1~5 tick 近价买回的完成率/净利增量、分钟高/低点半小时内分布；产物 `data/stats_archive/etf_t_sellfly_ab.json`，手册 §230。命令：`python smalltools/bt/etf_t_sellfly_ab.py`（约 1.5s，全本地无外网）。配套纯函数：`smalltools/t/stock_t_profile.py` 的 `near_rebuy_delta()`（按 tick/双边费算折价）与 `pick_tier()`（按上证+关联指数+个股实时走势给稳健/激进档建议）；`smalltools/qmt/qmt_order_monitor.py` 的 `reverse_t_near_rebuy`（默认 False，待确认开启）。
+
+## qmt/qmt_minute_dat_import.py + bt/etf_t_fly_nextopen.py（2026-12-23 新增，分钟历史/卖飞次日概率）
+`qmt_minute_dat_import.py` 从本地 QMT `datadir/{SH,SZ}/60/*.DAT` 导入全池 1m 历史到 `data/minute_history/YYYYMMDD.json`（2642 只/157 日/106 万根，不开代理；`--all` / `--from-export` / `--probe CODE`）；`etf_t_fly_nextopen.py` 统计卖飞日成交量倍数、次日开盘>尾盘概率与分钟级严格「先高后低」，产物 `data/stats_archive/etf_t_fly_nextopen.json`，手册 §231。配套生产开关已写 `data/qmt_order_monitor.json`（近价买回+卖飞延期、不追高）；`stock_t_profile.predict_next_open()` 读统计基线给次日高开预测。

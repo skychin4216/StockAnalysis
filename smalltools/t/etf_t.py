@@ -147,7 +147,13 @@ def _rebuy_decision(prof, dyn):
 
 
 def plan_etf(h, state=None, lot=LOT):
-    """单只 ETF/个股的小仓位滚动做T计划（读取专属参数库，返回 dict 或 None）。"""
+    """单只持仓（ETF 或个股统一）的小仓位滚动做T计划（读取专属参数库，返回 dict 或 None）。
+
+    2026-12-23 用户定稿：所有 mode=做T 持仓共用同一套框架；
+      · 动态档位 pick_tier() 按上证+关联指数+个股实时走势选 稳健 0.01×20000 / 激进 0.02×40000；
+        ETF(<1元)沿用绝对元差价，高价股按 px/0.75 比例换算并取 tick 整数倍（个股印花税+佣金更高）；
+      · 手设 profile['dynamic_tier']=False 可退回静态 spread/lot。
+    """
     state = state if state is not None else {}
     c6 = str(h.get('code') or '')[-6:]
     full = ('sh' if c6[0] in '569' else ('bj' if c6[0] in '48' else 'sz')) + c6
@@ -178,41 +184,67 @@ def plan_etf(h, state=None, lot=LOT):
     lv = _levels(full, px, snaps)
     if not lv:
         return None
-    # 差价：用户 UI 静态 spread > 动态最优 best_spread > 算法振幅半幅
+    # 档位：默认动态 pick_tier（稳健/激进）；dynamic_tier=False 退回静态档案
     dyn = prof.get('dynamic') or {}
-    step = prof.get('spread') or dyn.get('best_spread')
+    tier = None
+    if prof.get('dynamic_tier', True):
+        try:
+            tier = STP.pick_tier(full)
+        except Exception:  # noqa: BLE001
+            tier = None
+    nd = 3 if px < 1 else 2
+    tick = 0.001 if px < 1 else 0.01
+    step = None
+    q_pref = None
+    if tier:
+        base_step = float(tier.get('spread') or 0.01)
+        # 0.75 元 ETF 用原绝对档；高价股按价格比例放大并取 tick 整数倍
+        step = base_step if px < 1 else max(2 * tick, round(px * base_step / 0.75 / tick) * tick)
+        q_pref = int(tier.get('lot') or 0)
+    else:
+        step = prof.get('spread') or dyn.get('best_spread')
+        q_pref = int(prof.get('lot') or 0)
     if step and step > 0:
-        # 小差价档（用户口径 0.01 就有利润）：高抛=现价+step/2，低吸=高抛-step
-        sell = round(px + step / 2.0, 3) if px < 1 else round(px + step / 2.0, 2)
-        buy = round(sell - step, 3) if px < 1 else round(sell - step, 2)
+        # 高抛=现价+step/2，低吸=高抛-step，按最小报价单位对齐
+        sell = round(round(px + step / 2.0, nd) / tick) * tick
+        sell = round(sell, nd)
+        buy = round(round(sell - step, nd) / tick) * tick
+        buy = round(buy, nd)
         if buy <= 0:
             sell, buy = lv['sell'], lv['buy']
     else:
         sell, buy = lv['sell'], lv['buy']
+        step = sell - buy
     spread = (sell - buy) / px * 100.0
-    if spread < float(prof.get('min_spread_pct') or 1.0):
-        return None
-    # 小仓位滚动：静态 lot > 默认 lot > 持仓×lot_ratio，且 ≤ 持仓20%、≤ can_use
+    # 费用下限：个股双边印花税+佣金约 0.11%，至少留 1% 空间
     can_use = int(h.get('can_use') or qty)
-    q = int(prof.get('lot') or lot or (qty * float(prof.get('lot_ratio') or 0.05)))
+    q = q_pref or int(lot or (qty * float(prof.get('lot_ratio') or 0.05)))
     q = min(q, int(qty * MAX_RATIO), can_use)
     q = (q // 100) * 100
     if q < 100:
         return None
-    if sell <= px:
+    fee = max(6.0, q * px * (0.0003 if px < 1 else 0.0006))
+    min_sp = max(float(prof.get('min_spread_pct') or 1.0), (2 * fee + 2.0) / (q * px) * 100)
+    if spread < min_sp or sell <= px:
         return None
     tag, rebuy_why = _rebuy_decision(prof, dyn)
+    tier_why = ('动态档%s(上证%s/关联%s%s)' % (
+        tier['tier'], tier.get('sh_chg'), tier.get('bench'), tier.get('bench_chg'))) if tier else '静态档案'
     return {
         'code': c6, 'name': h.get('name') or c6, 'qty': q,
         'price': px, 'price_src': src, 'cost': cost,
         'sell_price': sell, 'buy_price': buy, 'spread_pct': round(spread, 2),
-        'spread_yuan': round(sell - buy, 3),
+        'spread_yuan': round(sell - buy, nd),
         'action': 'ETF_REV', 'tag': tag, 'rebuy': prof.get('rebuy', 'auto'),
+        'tier': (tier or {}).get('tier') or 'static', 'tier_why': tier_why,
         'bench': dyn.get('bench'), 'trend': dyn.get('trend'),
-        'why': ('%s小仓位滚动反T：现价%.3f 高抛%.3f→低吸%.3f(差价%.3f元/%.2f%%) 每次%d股(占底仓%.1f%%)；'
-                '%s' % (c6, px, sell, buy, sell - buy, spread, q, q / qty * 100, rebuy_why)),
+        'why': ('%s小仓位滚动反T[%s]：现价%.3f 高抛%.3f→低吸%.3f(差价%.3f元/%.2f%%) 每次%d股(占底仓%.1f%%)；'
+                '%s' % (c6, tier_why, px, sell, buy, sell - buy, spread, q, q / qty * 100, rebuy_why)),
         'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
     }
+
+
+plan_t = plan_etf   # 统一入口别名：ETF 与个股同框架
 
 
 def make_plan(lot=LOT):
@@ -221,18 +253,15 @@ def make_plan(lot=LOT):
     rows = []
     for h in holds:
         c6 = str(h.get('code') or '')[-6:]
-        try :
-            from util.stock_filter import is_etf as _is_etf
-            _ok_etf = _is_etf(c6)
+        mode = str(h.get('mode') or '').strip().lower()
+        if mode not in ('', 'tt', 't'):
+            continue
+        try:
+            p = plan_t(h, state, lot=lot)
+            if p:
+                rows.append(p)
         except Exception:  # noqa: BLE001
-            _ok_etf = c6[0] in '51'
-        if _ok_etf:
-            try:
-                p = plan_etf(h, state, lot=lot)
-                if p:
-                    rows.append(p)
-            except Exception:  # noqa: BLE001
-                continue
+            continue
     doc = {'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'lot': lot, 'rows': rows}
     _dump(PLAN, doc)
     return doc
@@ -243,12 +272,15 @@ def submit(rows, live=False):
     from live import qmt_bridge_order as QBO
     orders = []
     for r in rows:
+        _tag = r.get('tag') or 'REVT'
+        _kind = 'ETF_T' if float(r.get('price') or 0) < 1 else 'STOCK_T'
         o = QBO.build_order(r['code'], r.get('name'), 'sell',
                             r['qty'], r['sell_price'],
-                            reason='ETF反T|REVT|低吸%.3f' % r['buy_price'],
+                            reason='%s反T|%s|低吸%.3f' % ('ETF' if _kind == 'ETF_T' else '个股',
+                                                       _tag, r['buy_price']),
                             sim=(not live))
         if o:
-            o['tag'] = 'REVT|ETF_T'
+            o['tag'] = '%s|%s' % (_tag, _kind)
             o['buy_price'] = r['buy_price']
             orders.append(o)
     if not orders:

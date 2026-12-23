@@ -454,10 +454,11 @@ def _build_bridge_order(r):
     """计划行 → QMT 文件桥接卖单（None 表示该行不可下单）。"""
     try:
         from live import qmt_bridge_order as _QBO
+        _kind = "ETF反T" if float(r.get("cur_price") or r.get("price") or 1) < 1 else "个股滚动T"
         return _QBO.build_order(
             r.get("code"), r.get("name"), "sell",
             int(r.get("sell_qty") or 0), float(r.get("price") or 0),
-            reason=(("ETF反T|%s|低吸%.3f:" % (r.get("tag") or "REVT", r.get("buy_price") or 0))
+            reason=(("%s|%s|低吸%.3f:" % (_kind, r.get("tag") or "REVT", r.get("buy_price") or 0))
                     if r.get("action") == "ETF_REV" else "短T:") + str(r.get("why") or "")[:20],
             sim=(not bool(r.get("live"))))
     except Exception:  # noqa: BLE001
@@ -528,7 +529,8 @@ def run(apply=False, live=False, log=print):
                 plan.append({"code": c6, "name": h.get("name"), "price": _ep["sell_price"],
                              "cur_price": _ep["price"], "cost": cost, "qty": _qty_all, "action": "ETF_REV",
                              "sell_ratio": round(_ep["qty"] / max(1, _qty_all), 3),
-                             "sell_qty": _ep["qty"], "tag": "REVT",
+                             "sell_qty": _ep["qty"], "tag": _ep.get("tag") or "REVT",
+                             "tier": _ep.get("tier"),
                              "buy_price": _ep["buy_price"], "spread_pct": _ep["spread_pct"],
                              "live": bool(h.get("live")), "why": _ep["why"]})
             else:
@@ -674,6 +676,24 @@ def run(apply=False, live=False, log=print):
                        "limit_market": lg.get("market_note"),
                        "partial": _act_p, "partial_why": _why_p,
                        "used": emode, "ts": time.strftime("%Y-%m-%d %H:%M:%S")})
+        # 2026-12-23 用户定稿：mode=tt 的个股与 ETF 统一走专属参数库 + 小仓位滚动反T
+        #（风控优先：仅在旧逻辑判 HOLD 且未命中已启用的灾难止损时接管；止损/涨停破位不覆盖）
+        if _mode == "tt" and act == "HOLD" and not (g.get("hit") and gmode == "on"):
+            try:
+                from t import etf_t as _ET
+                _ep = _ET.plan_t(h)
+            except Exception:  # noqa: BLE001
+                _ep = None
+            if _ep:
+                _qty_all = int(h.get("qty") or 0)
+                plan.append({"code": c6, "name": h.get("name"), "price": _ep["sell_price"],
+                             "cur_price": _ep["price"], "cost": cost, "qty": _qty_all,
+                             "sell_ratio": round(_ep["qty"] / max(1, _qty_all), 3),
+                             "sell_qty": _ep["qty"], "action": "ETF_REV",
+                             "tag": _ep.get("tag") or "REVT", "tier": _ep.get("tier"),
+                             "buy_price": _ep["buy_price"], "spread_pct": _ep["spread_pct"],
+                             "live": bool(h.get("live")), "why": _ep["why"]})
+                continue
         qty = int(h.get("qty") or 0)
         plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
                      "qty": qty, "stage": stage, "action": act,
