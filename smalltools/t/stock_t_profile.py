@@ -313,6 +313,33 @@ def pick_tier(code, quotes=None):
     return out
 
 
+def chase_cost_limit(sell_px, qty=20000, fee_rate=None, fee_min=6.0,
+                     buffer_pct=0.05, cap_pct=0.0):
+    """高于卖价买回的动态上浮上限（按本次股数×单价×双边费计算，而非统一比例）。
+
+    盈亏平衡上浮比例 = 双边费 / (股数×卖价) × 100%；再留 buffer_pct 个点余量，
+    并受 cap_pct 总闸约束（cap_pct<=0 表示禁止高于卖价买回）。
+    例：588170 40000×0.759 ETF 双边费 18.22 元 → 0.06%+0.05%=0.11%（≈33 元）；
+        002123 40000×6.74 个股双边费 296.6 元 → 0.11%+0.05%=0.16%（≈432 元）。
+    """
+    sell_px, qty = float(sell_px or 0), max(100, int(qty or 20000))
+    if sell_px <= 0:
+        return {'limit_pct': 0.0, 'limit_yuan': 0.0, 'fee': 0.0, 'breakeven_pct': 0.0,
+                'max_buy_px': 0.0}
+    if fee_rate is None:
+        fee_rate = 0.0006 if sell_px < 1 else 0.0011   # ETF 万3双边；个股含印花税约0.11%
+    notional = qty * sell_px
+    fee = max(float(fee_min), round(notional * float(fee_rate), 2))
+    breakeven = fee / notional * 100.0
+    limit = breakeven + float(buffer_pct)
+    if cap_pct and float(cap_pct) > 0:
+        limit = min(limit, float(cap_pct))
+    limit = round(limit, 4)
+    return {'limit_pct': limit, 'limit_yuan': round(notional * limit / 100.0, 2),
+            'fee': fee, 'breakeven_pct': round(breakeven, 4),
+            'max_buy_px': round(sell_px * (1 + limit / 100.0), 3 if sell_px < 1 else 2)}
+
+
 def predict_next_open(code=None, snaps=None):
     """卖飞后「次日开盘是否高于当日尾盘」概率预测 + 60 MACD/OBV/BB/KDJ 趋势确认。
 

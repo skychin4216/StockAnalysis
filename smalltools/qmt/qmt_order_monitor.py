@@ -95,7 +95,8 @@ DEFAULTS = {
     "reverse_t_near_rebuy_min_profit_yuan": 50.0,
     # 2026-12-24 用户口径：不用「50元」拍脑袋，改用「卖价上方最多允许上浮%」+ 次日上涨预测双闸；
     # 默认 0.0 = 绝不高于卖价买回（只做盈利滚动T）；若开启需同时满足预测次日涨概率高。
-    "reverse_t_max_chase_pct": 0.0,
+    "reverse_t_max_chase_pct": 0.0,        # 总闸：<=0 禁止高于卖价买回；>0 时按动态费用上限与总闸取小
+    "reverse_t_chase_fee_buffer_pct": 0.05,  # 双边费盈亏平衡上浮后再留 0.05 个点
     "reverse_t_chase_require_p_up": 55.0,
     "reverse_t_defer_on_fly": True,
     # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
@@ -472,18 +473,25 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
         prem = (new_price / sell_px - 1.0) * 100.0
         try:
             from t import stock_t_profile as STP
+            lim = STP.chase_cost_limit(
+                sell_px, qty, buffer_pct=float(cfg.get("reverse_t_chase_fee_buffer_pct") or 0.05),
+                cap_pct=_max_chase)
             pr = STP.predict_next_open()
         except Exception:  # noqa: BLE001
+            lim = {"limit_pct": 0.0, "limit_yuan": 0.0, "fee": 0.0}
             pr = {"pred": "down", "p_up": 39.2, "votes": {}}
-        ok = (_max_chase > 0 and prem <= _max_chase
+        loss_y = round((new_price - sell_px) * qty, 1)
+        ok = (_max_chase > 0 and lim["limit_pct"] > 0 and prem <= lim["limit_pct"]
+              and loss_y <= lim["limit_yuan"]
               and pr.get("pred") == "up" and float(pr.get("p_up") or 0) >= _req_pup)
         if not ok:
             return {"action": "defer", "new_price": new_price, "premium_pct": round(prem, 3),
-                    "loss_yuan": round((new_price - sell_px) * qty, 1),
-                    "p_up": pr.get("p_up"), "votes": pr.get("votes"),
-                    "reason": "反T·买回%.3f高于卖价%.3f(上浮%.2f%%>上限%.2f%%，次日高开概率%.1f%%<%g%%/趋势%s)→不买回并记录(%s)"
-                              % (new_price, sell_px, prem, _max_chase,
-                                 float(pr.get("p_up") or 0), _req_pup,
+                    "limit_pct": lim["limit_pct"], "limit_yuan": lim["limit_yuan"],
+                    "loss_yuan": loss_y, "p_up": pr.get("p_up"), "votes": pr.get("votes"),
+                    "reason": "反T·买回%.3f高于卖价%.3f(上浮%.3f%%/亏%.1f元>动态上限%.3f%%/%.1f元[费%.2f]，"
+                              "次日高开概率%.1f%%<%g%%/趋势%s)→不买回并记录(%s)"
+                              % (new_price, sell_px, prem, loss_y, lim["limit_pct"], lim["limit_yuan"],
+                                 lim["fee"], float(pr.get("p_up") or 0), _req_pup,
                                  pr.get("votes") or {}, why)}
         return None
 

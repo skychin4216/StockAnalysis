@@ -41,7 +41,7 @@ class StatsTab(QWidget):
         self.inner.addTab(self._build_baseline(), "2008-2026基线")
         self.inner.addTab(self._build_bt(), "正确率基线")
         self.inner.addTab(self._build_scan(), "低位大阳线")
-        self.inner.addTab(self._build_mid(), "中线选股回测")
+        self.inner.addTab(self._build_mid(), "三周期选股回测")
         self.inner.addTab(self._build_signal_eff(), "策略信号效率")
         # 2026-12-23 用户口径：QMT 持仓已有独立 QMT 页，统计与信号只保留选股正确率/盈亏比/算法效率
         self.inner.addTab(self._build_archive(), "统计档案")
@@ -1044,7 +1044,8 @@ class StatsTab(QWidget):
         self.mid_proc.start(self.py, [script,
                                       "--start", "2008-01-01",
                                       "--step", str(self.mid_step.value()),
-                                      "--k", str(self.mid_k.value())])
+                                      "--k", str(self.mid_k.value()),
+                                      "--periods", "short,mid,long"])
 
     def _mid_out(self):
         raw = bytes(self.mid_proc.readAllStandardOutput()).decode("utf-8", "replace")
@@ -1054,11 +1055,14 @@ class StatsTab(QWidget):
         self.mid_log.verticalScrollBar().setValue(self.mid_log.verticalScrollBar().maximum())
 
     def reload_mid(self):
-        path = os.path.join(self.data or "", "stats_archive", "mid_select_bt.json")
+        # 2026-12-24：优先读三周期产物，兼容旧中线五臂产物
+        path = os.path.join(self.data or "", "stats", "period_select_bt.json")
         if not os.path.isfile(path):
-            alt = os.path.join(self.data or "", "stats", "mid_select_bt.json")
-            if os.path.isfile(alt):
-                path = alt
+            for alt in (os.path.join(self.data or "", "stats_archive", "mid_select_bt.json"),
+                        os.path.join(self.data or "", "stats", "mid_select_bt.json")):
+                if os.path.isfile(alt):
+                    path = alt
+                    break
         if not os.path.isfile(path):
             self.mid_status.setText("未找到 %s（点「▶ 跑回测」）" % path)
             self.mid_table.setRowCount(0)
@@ -1072,6 +1076,15 @@ class StatsTab(QWidget):
             return
         arms = obj.get("arms") or {}
         by_state = obj.get("by_state") or {}
+        if obj.get("periods"):
+            pn = {"short": "短线", "mid": "中线", "long": "长线"}
+            arms, by_state = {}, {}
+            for p, pod in (obj.get("periods") or {}).items():
+                for k, v in (pod.get("arms") or {}).items():
+                    arms["%s·%s" % (pn.get(p, p), k)] = v
+                for st, sub in (pod.get("by_state") or {}).items():
+                    by_state.setdefault(st, {}).update(
+                        {"%s·%s" % (pn.get(p, p), k): v for k, v in sub.items()})
 
         def _cell(txt, val=None, center=True):
             it = QTableWidgetItem("" if txt is None else str(txt))

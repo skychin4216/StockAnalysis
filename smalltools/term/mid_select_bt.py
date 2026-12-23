@@ -86,6 +86,8 @@ def main():
     ap.add_argument("--step", type=int, default=4)
     ap.add_argument("--k", type=int, default=3, help="每种思路取前 k 只")
     ap.add_argument("--fwd", default="5,20,60")
+    ap.add_argument("--periods", default="mid",
+                    help="逗号分隔周期：short/mid/long 或 all；默认 mid（保持历史产物口径）")
     ap.add_argument("--out", default="",
                     help="产物路径（默认 data/stats/mid_select_bt.json；"
                          "小样本冒烟测试请指到别的文件，否则会覆盖全量结果）")
@@ -107,97 +109,102 @@ def main():
     date_to_idx = {d: i for i, d in enumerate(all_dates)}
     anchors = month_anchors(all_dates, args.start, end, args.step)
     fwds = [int(x) for x in args.fwd.split(",") if x.strip()]
-    print("池 %d 只 | 交易日 %s~%s | 锚点 %d 个 | step=%d | k=%d | fwd=%s"
+    periods = (["short", "mid", "long"] if args.periods.strip().lower() == "all"
+               else [x.strip().lower() for x in args.periods.split(",") if x.strip()])
+    if not out_json:
+        out_json = os.path.join(ROOT, "data", "stats",
+                                "period_select_bt.json" if len(periods) > 1 else "mid_select_bt.json")
+    print("池 %d 只 | 交易日 %s~%s | 锚点 %d 个 | step=%d | k=%d | fwd=%s | 周期=%s"
           % (len(cache), all_dates[0] if all_dates else "-", end, len(anchors),
-             args.step, args.k, fwds))
+             args.step, args.k, fwds, ",".join(periods)))
 
     idx_snaps = {s: cache.get(s, {}).get("snaps", []) for s in INDEXES}
     idx_snaps = {k: v for k, v in idx_snaps.items() if v}
 
     rows = []
-    per_arm = {a: {n: [] for n in fwds} for a in MID_ARMS}
+    arm_names = {p: (list(MID_ARMS) + ["prod"] if p == "mid" else ["prod"]) for p in periods}
+    per_arm = {(p, a): {n: [] for n in fwds} for p in periods for a in arm_names[p]}
     agree_hist = {}
     for i, asof in enumerate(anchors, 1):
         try:
             a_cache = asof_slice(cache, asof)
             state = market_state(idx_snaps, asof, all_dates, date_to_idx)
             seed = {"n_market_direction": {"direction": dir_of(state), "state": state}}
-            r = UseCaseRunner("mid", cache=a_cache, asof=asof, period="mid",
-                              seed_stage_outputs=seed)
-            r.run()
-            arms = eval_mid_arms(r.ctx)
         except Exception as e:  # noqa: BLE001
-            print("  [%d/%d] %s 失败: %s" % (i, len(anchors), asof, str(e)[:90]))
+            print("  [%d/%d] %s 准备失败: %s" % (i, len(anchors), asof, str(e)[:90]))
             continue
-        if not arms:
-            print("  [%d/%d] %s 五种思路重算为空（缺 last_orders_cfg）" % (i, len(anchors), asof))
-            continue
-        cnt = {}
-        anchor_rows = []
-        for arm, orders in arms.items():
-            cnt[arm] = len(orders or [])
-            for o in (orders or [])[:args.k]:
-                code = o.get("secid") or o.get("code")
-                if not code:
-                    continue
-                snaps = cache.get(code, {}).get("snaps") or []
-                rec = {"asof": asof, "state": state, "arm": arm, "code": code,
-                       "arm_tag": o.get("arm")}
-                for n in fwds:
-                    v = _fwd_ret(snaps, asof, n)
-                    rec["f%d" % n] = v
-                    if v is not None:
-                        per_arm[arm][n].append(v)
-                anchor_rows.append(rec)
-        rows.extend(anchor_rows)
-        for rec in anchor_rows:
-            agree_hist[rec["arm_tag"]] = agree_hist.get(rec["arm_tag"], 0) + 1
-        # 逐锚点增量落盘（JSONL），长跑被中断也能聚合
-        try:
-            os.makedirs(os.path.dirname(out_json), exist_ok=True)
-            with io.open(out_json.replace(".json", ".jsonl"), "a", encoding="utf-8") as _f:
-                for rec in anchor_rows:
-                    _f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        except Exception:  # noqa: BLE001
-            pass
-        print("  [%d/%d] %s %s 各思路票数 %s" % (i, len(anchors), asof, state, cnt))
-
-    res = {"cmd": " ".join(sys.argv), "anchors": len(anchors), "k": args.k,
-           "fwd": fwds, "arms": {},
-           "note": "候选级 收盘→收盘；不可与 §140.12 次开买入+做T 逐笔口径横减"}
-    for arm in MID_ARMS:
-        res["arms"][arm] = {"desc": MID_ARMS[arm]["desc"],
-                            "stat": {"f%d" % n: _stat(per_arm[arm][n]) for n in fwds}}
-        s20 = res["arms"][arm]["stat"]["f20"]
-        print("%s %-28s n=%-4d f20 胜%5.1f%% 均%+6.2f%% PF%5.2f"
-              % (arm, MID_ARMS[arm]["desc"], s20["n"], s20["win"] * 100,
-                 s20["avg"], s20["pf"]))
-    res["overlap"] = agree_hist
-    res["rows"] = rows
-
-    # 2026-12-01：按行情状态分组汇总（用户口径「牛市/震荡/熊市各用哪个思路」）
-    # 主口径优先 f20；若 --fwd 里没有 20 则退到最大的 fwd，避免小窗口跑出空表
+        for period in periods:
+            try:
+                # 2026-12-24：短/中/长三周期完整 pipeline 同锚点对照
+                r = UseCaseRunner(period, cache=a_cache, asof=asof, period=period,
+                                  seed_stage_outputs=seed)
+                r.run()
+                arms = dict(eval_mid_arms(r.ctx) or {}) if period == "mid" else {}
+                arms["prod"] = list(getattr(r.ctx, "orders", None) or [])
+            except Exception as e:  # noqa: BLE001
+                print("  [%d/%d] %s/%s 失败: %s" % (i, len(anchors), asof, period, str(e)[:90]))
+                continue
+            if not arms:
+                print("  [%d/%d] %s/%s 思路重算为空" % (i, len(anchors), asof, period))
+                continue
+            cnt = {}
+            anchor_rows = []
+            for arm, orders in arms.items():
+                cnt[arm] = len(orders or [])
+                for o in (orders or [])[:args.k]:
+                    code = o.get("secid") or o.get("code")
+                    if not code:
+                        continue
+                    snaps = cache.get(code, {}).get("snaps") or []
+                    rec = {"period": period, "asof": asof, "state": state, "arm": arm,
+                           "code": code, "arm_tag": o.get("arm")}
+                    for n in fwds:
+                        v = _fwd_ret(snaps, asof, n)
+                        rec["f%d" % n] = v
+                        if v is not None:
+                            per_arm[(period, arm)][n].append(v)
+                    anchor_rows.append(rec)
+            rows.extend(anchor_rows)
+            for rec in anchor_rows:
+                agree_hist[rec["arm_tag"]] = agree_hist.get(rec["arm_tag"], 0) + 1
     _bk = "f%d" % (20 if 20 in fwds else max(fwds))
-    by_state = {}
-    for st in ("BULLISH", "OSCILLATION", "BEARISH", "CRASH"):
-        sub = {}
-        for arm in MID_ARMS:
-            vals = [r[_bk] for r in rows
-                    if r.get("state") == st and r.get("arm") == arm
-                    and r.get(_bk) is not None]
-            if vals:
-                sub[arm] = _stat(vals)
-        if sub:
-            by_state[st] = sub
-    res["by_state"] = by_state
-    res["by_state_fwd"] = _bk
-    print("\n分状态主口径 = %s" % _bk)
-    if by_state:
-        print("\n按行情状态（f20 胜率/均值，n=样本笔数）：")
-        for st, sub in by_state.items():
-            print("  %-12s %s" % (st, "  ".join(
-                "%s(n%d) %4.0f%% %+5.2f%%" % (a, s["n"], s["win"] * 100, s["avg"])
-                for a, s in sub.items())))
+
+    def _build_res(period, prows):
+        arms = arm_names[period]
+        out = {"period": period, "arms": {}, "overlap": agree_hist, "rows": prows}
+        for arm in arms:
+            desc = MID_ARMS[arm]["desc"] if arm in MID_ARMS else "生产pipeline"
+            out["arms"][arm] = {"desc": desc,
+                                "stat": {"f%d" % n: _stat(per_arm[(period, arm)][n]) for n in fwds}}
+            s = out["arms"][arm]["stat"][_bk]
+            print("  %-6s %-28s n=%-4d 胜%5.1f%% 均%+6.2f%% PF%5.2f"
+                  % (period, (arm + " " + desc)[:28], s["n"], s["win"] * 100, s["avg"], s["pf"]))
+        by_state = {}
+        for st in ("BULLISH", "OSCILLATION", "BEARISH", "CRASH"):
+            sub = {}
+            for arm in arms:
+                vals = [r[_bk] for r in prows
+                        if r.get("state") == st and r.get("arm") == arm
+                        and r.get(_bk) is not None]
+                if vals:
+                    sub[arm] = _stat(vals)
+            if sub:
+                by_state[st] = sub
+        out["by_state"] = by_state
+        out["by_state_fwd"] = _bk
+        return out
+
+    if len(periods) == 1:
+        res = {"cmd": " ".join(sys.argv), "anchors": len(anchors), "k": args.k,
+               "fwd": fwds,
+               "note": "候选级 收盘→收盘；不可与 §140.12 次开买入+做T 逐笔口径横减"}
+        res.update(_build_res(periods[0], rows))
+    else:
+        res = {"cmd": " ".join(sys.argv), "anchors": len(anchors), "k": args.k,
+               "fwd": fwds, "periods": {}, "rows": rows, "overlap": agree_hist,
+               "note": "短/中/长三周期完整 pipeline 同锚点对照；候选级 收盘→收盘"}
+        for p in periods:
+            res["periods"][p] = _build_res(p, [r for r in rows if r.get("period") == p])
 
     os.makedirs(os.path.dirname(out_json), exist_ok=True)
     with io.open(out_json, "w", encoding="utf-8") as f:

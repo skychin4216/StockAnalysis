@@ -200,7 +200,7 @@ def main():
         pages["stats"] = stats
         inner = stats.inner
         names = tabs_of(inner)
-        assert names == ["正确率基线", "低位大阳线", "中线选股回测", "策略信号效率", "统计档案"], names
+        assert names == ["正确率基线", "低位大阳线", "三周期选股回测", "策略信号效率", "统计档案"], names
         out = []
         for i, nm in enumerate(names):
             inner.setCurrentIndex(i)
