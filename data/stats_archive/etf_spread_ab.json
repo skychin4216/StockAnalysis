@@ -1,0 +1,44 @@
+{
+ "code": "588170",
+ "name": "科创半导体ETF华夏",
+ "window": "2026-07-01~2026-12-23(120日)",
+ "lot": 20000,
+ "fee_per_round": 6.0,
+ "steps": {
+  "0.005": {
+   "hit_days": 106,
+   "hit_rate_pct": 88.3,
+   "profit_per_round": 94.0,
+   "total_profit": 9964.0,
+   "avg_profit_per_day": 83.0
+  },
+  "0.010": {
+   "hit_days": 90,
+   "hit_rate_pct": 75.0,
+   "profit_per_round": 194.0,
+   "total_profit": 17460.0,
+   "avg_profit_per_day": 145.5
+  },
+  "0.015": {
+   "hit_days": 73,
+   "hit_rate_pct": 60.8,
+   "profit_per_round": 294.0,
+   "total_profit": 21462.0,
+   "avg_profit_per_day": 178.8
+  },
+  "0.020": {
+   "hit_days": 64,
+   "hit_rate_pct": 53.3,
+   "profit_per_round": 394.0,
+   "total_profit": 25216.0,
+   "avg_profit_per_day": 210.1
+  },
+  "0.030": {
+   "hit_days": 44,
+   "hit_rate_pct": 36.7,
+   "profit_per_round": 594.0,
+   "total_profit": 26136.0,
+   "avg_profit_per_day": 217.8
+  }
+ }
+}

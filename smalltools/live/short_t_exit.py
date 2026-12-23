@@ -457,7 +457,8 @@ def _build_bridge_order(r):
         return _QBO.build_order(
             r.get("code"), r.get("name"), "sell",
             int(r.get("sell_qty") or 0), float(r.get("price") or 0),
-            reason=("ETF反T|REVT|低吸%.3f:" % (r.get("buy_price") or 0) if r.get("action") == "ETF_REV" else "短T:") + str(r.get("why") or "")[:20],
+            reason=(("ETF反T|%s|低吸%.3f:" % (r.get("tag") or "REVT", r.get("buy_price") or 0))
+                    if r.get("action") == "ETF_REV" else "短T:") + str(r.get("why") or "")[:20],
             sim=(not bool(r.get("live"))))
     except Exception:  # noqa: BLE001
         return None

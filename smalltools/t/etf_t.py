@@ -116,14 +116,55 @@ def _daily_allowed(code6, state):
     return int(d.get(code6) or 0) < 3, d
 
 
+def _in_window(window):
+    try:
+        hhmm = int(time.strftime('%H%M'))
+        lo = int(str(window[0]).replace(':', ''))
+        hi = int(str(window[1]).replace(':', ''))
+        return lo <= hhmm <= hi
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _rebuy_decision(prof, dyn):
+    """买回策略（用户 2026-12-23 口径：看好反弹则当天买回；判断下跌难反弹可不全部买回）。
+
+    auto   = 趋势 DOWN 且近5日跌幅>3% → 不强制当天买回（net_reduce，可净减仓）；
+             否则 always 买回；
+    always = 始终 REVT 保证当天买回；
+    never  = 不强制买回（高抛即减仓）。
+    """
+    mode = str(prof.get('rebuy') or 'auto').lower()
+    if mode == 'always':
+        return 'REVT', '看好反弹·强制当天买回'
+    if mode == 'never':
+        return 'NET_REDUCE', '看空·高抛减仓不强制买回'
+    trend = str(dyn.get('trend') or 'FLAT')
+    chg5 = float(dyn.get('chg5_pct') or 0)
+    if trend == 'DOWN' and chg5 <= -3.0:
+        return 'NET_REDUCE', '趋势向下(近5日%+.1f%%)·不强制当天买回' % chg5
+    return 'REVT', 'auto·趋势%s·当天买回' % trend
+
+
 def plan_etf(h, state=None, lot=LOT):
-    """单只 ETF 的小仓位滚动反T计划。返回 dict 或 None。"""
+    """单只 ETF/个股的小仓位滚动做T计划（读取专属参数库，返回 dict 或 None）。"""
     state = state if state is not None else {}
     c6 = str(h.get('code') or '')[-6:]
     full = ('sh' if c6[0] in '569' else ('bj' if c6[0] in '48' else 'sz')) + c6
     qty = int(h.get('qty') or 0)
     cost = float(h.get('avg') or h.get('cost') or 0)
     if qty < 100:
+        return None
+    try:
+        from t import stock_t_profile as STP
+        prof = STP.profile(c6)
+    except Exception:  # noqa: BLE001
+        prof = dict(DEFAULTS if 'DEFAULTS' in globals() else {})
+        prof.setdefault('window', ['09:45', '14:30'])
+        prof.setdefault('lot_ratio', 0.05)
+    if not prof.get('enabled', True):
+        return None
+    if not _in_window(prof.get('window') or ['09:45', '14:30']):
         return None
     ok, d = _daily_allowed(c6, state)
     if not ok:
@@ -137,26 +178,39 @@ def plan_etf(h, state=None, lot=LOT):
     lv = _levels(full, px, snaps)
     if not lv:
         return None
-    sell, buy = lv['sell'], lv['buy']
+    # 差价：用户 UI 静态 spread > 动态最优 best_spread > 算法振幅半幅
+    dyn = prof.get('dynamic') or {}
+    step = prof.get('spread') or dyn.get('best_spread')
+    if step and step > 0:
+        # 小差价档（用户口径 0.01 就有利润）：高抛=现价+step/2，低吸=高抛-step
+        sell = round(px + step / 2.0, 3) if px < 1 else round(px + step / 2.0, 2)
+        buy = round(sell - step, 3) if px < 1 else round(sell - step, 2)
+        if buy <= 0:
+            sell, buy = lv['sell'], lv['buy']
+    else:
+        sell, buy = lv['sell'], lv['buy']
     spread = (sell - buy) / px * 100.0
-    if spread < MIN_SPREAD_PCT:
+    if spread < float(prof.get('min_spread_pct') or 1.0):
         return None
-    # 小仓位滚动：默认固定 lot 股，且不超过持仓 20%、可卖数量
+    # 小仓位滚动：静态 lot > 默认 lot > 持仓×lot_ratio，且 ≤ 持仓20%、≤ can_use
     can_use = int(h.get('can_use') or qty)
-    q = min(int(lot), int(qty * MAX_RATIO), can_use)
+    q = int(prof.get('lot') or lot or (qty * float(prof.get('lot_ratio') or 0.05)))
+    q = min(q, int(qty * MAX_RATIO), can_use)
     q = (q // 100) * 100
     if q < 100:
         return None
-    # 只在高抛价高于现价、且明显有利时给反T卖单（不追跌高抛）
     if sell <= px:
         return None
+    tag, rebuy_why = _rebuy_decision(prof, dyn)
     return {
         'code': c6, 'name': h.get('name') or c6, 'qty': q,
         'price': px, 'price_src': src, 'cost': cost,
         'sell_price': sell, 'buy_price': buy, 'spread_pct': round(spread, 2),
-        'action': 'ETF_REV', 'tag': 'REVT',
-        'why': ('ETF小仓位滚动反T：现价%.3f 高抛%.3f→低吸%.3f(差价%.2f%%) 每次%d股(占底仓%.1f%%)；'
-                '卖出后由反T回补闸保证买回' % (px, sell, buy, spread, q, q / qty * 100)),
+        'spread_yuan': round(sell - buy, 3),
+        'action': 'ETF_REV', 'tag': tag, 'rebuy': prof.get('rebuy', 'auto'),
+        'bench': dyn.get('bench'), 'trend': dyn.get('trend'),
+        'why': ('%s小仓位滚动反T：现价%.3f 高抛%.3f→低吸%.3f(差价%.3f元/%.2f%%) 每次%d股(占底仓%.1f%%)；'
+                '%s' % (c6, px, sell, buy, sell - buy, spread, q, q / qty * 100, rebuy_why)),
         'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
     }
 

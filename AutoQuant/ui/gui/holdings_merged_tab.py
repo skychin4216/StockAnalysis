@@ -250,6 +250,11 @@ class AccountOverviewTab(QWidget):
         self.btn_live.setToolTip("逐票实盘：把选中这只票的自动委托切到实盘（默认模拟）；再点一次切回模拟")
         self.btn_live.clicked.connect(self._toggle_live)
         top.addWidget(self.btn_live)
+        # 2026-12-23：个股专属做T参数（差价/仓位/买回策略/时段/关联大盘，动态自适应）
+        self.btn_tprof = QPushButton("做T参数")
+        self.btn_tprof.setToolTip("设置选中持仓的专属做T参数（差价、每次股数、买回策略、时段等）")
+        self.btn_tprof.clicked.connect(self._edit_t_profile)
+        top.addWidget(self.btn_tprof)
         self.btn_nl = QPushButton("自然语言")
         self.btn_nl.setToolTip("自然语言做T：输入如「10点冲高减仓神州数码，14点低点接回」→ 解析成逐票做T计划")
         self.btn_nl.clicked.connect(self._nl_t_plan)
@@ -896,6 +901,53 @@ class AccountOverviewTab(QWidget):
             self.setToolTip("已保存 %s → %s" % (v["code"], p))
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "保存失败", str(e))
+
+    def _edit_t_profile(self):
+        """个股专属做T参数对话框（读写 data/t_stock_profiles.json）。"""
+        code = self._selected_code()
+        if not code:
+            QMessageBox.information(self, "先选一只", "请先在表里点一只股票行")
+            return
+        try:
+            from t import stock_t_profile as STP
+            prof = STP.profile(code)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "参数库不可用", str(e)[:120])
+            return
+        d = QDialog(self); d.setWindowTitle("做T参数 · %s %s" % (code, prof.get("dynamic", {}).get("bench") or ""))
+        form = QFormLayout(d)
+        ed = {}
+        ed["spread"] = QDoubleSpinBox(); ed["spread"].setRange(0, 100); ed["spread"].setDecimals(3)
+        ed["spread"].setValue(float(prof.get("spread") or prof.get("dynamic", {}).get("best_spread") or 0.01))
+        form.addRow("最小差价(元，0=自动)", ed["spread"])
+        ed["lot"] = QSpinBox(); ed["lot"].setRange(0, 10000000); ed["lot"].setSingleStep(100)
+        ed["lot"].setValue(int(prof.get("lot") or 0))
+        form.addRow("每次股数(0=按持仓比例)", ed["lot"])
+        ed["rebuy"] = QComboBox(); ed["rebuy"].addItems(["auto(按趋势)", "always(必买回)", "never(高抛减仓)"])
+        ed["rebuy"].setCurrentIndex({"auto": 0, "always": 1, "never": 2}.get(prof.get("rebuy", "auto"), 0))
+        form.addRow("买回策略", ed["rebuy"])
+        ed["dir_bias"] = QComboBox(); ed["dir_bias"].addItems(["auto", "rts(先卖)", "tbuy(先买)"])
+        ed["dir_bias"].setCurrentIndex({"auto": 0, "rts": 1, "tbuy": 2}.get(prof.get("dir_bias", "auto"), 0))
+        form.addRow("方向偏置", ed["dir_bias"])
+        ed["enabled"] = QCheckBox(); ed["enabled"].setChecked(bool(prof.get("enabled", True)))
+        form.addRow("启用做T", ed["enabled"])
+        dyn = prof.get("dynamic", {})
+        form.addRow(QLabel("动态：振幅%.2f%%｜趋势%s｜关联%s｜最优差价%.3f元" % (
+            float(dyn.get("amp_med") or 0), dyn.get("trend") or "—",
+            dyn.get("bench") or "—", float(dyn.get("best_spread") or 0))))
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(d.accept); bb.rejected.connect(d.reject); form.addRow(bb)
+        if d.exec_() != QDialog.Accepted:
+            return
+        patch = {
+            "spread": (ed["spread"].value() or None),
+            "lot": (ed["lot"].value() or None),
+            "rebuy": ["auto", "always", "never"][ed["rebuy"].currentIndex()],
+            "dir_bias": ["auto", "rts", "tbuy"][ed["dir_bias"].currentIndex()],
+            "enabled": ed["enabled"].isChecked(),
+        }
+        STP.update(code, patch)
+        self.setToolTip("%s 做T参数已保存" % code)
 
     def _show_history(self, label, codes):
         """双击账户行 → 弹出该账户历史做T记录（与 APK 点「成功率」弹历史一致）。"""
