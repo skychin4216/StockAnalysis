@@ -742,6 +742,26 @@ def upload():
         _cfg = {}
     ok = _put_file(OUT, _cfg.get("push_key") or PUSH_KEY, "推送表")
     upload_auction_leaders()          # 竞价龙头单独小文件，APK「下载→竞价龙头」用
+    upload_ambush_source_stats()      # 2026-12-23：PC当日股池埋伏+来源准确率，APK「远程→下载→股池埋伏结果」用
+    return ok
+
+
+def upload_ambush_source_stats(force=False):
+    """上传 data/ambush_source_stats.json（内容哈希不变则跳过，避免重复 COS 写）。"""
+    import hashlib
+    src = os.path.join(ROOT, "data", "ambush_source_stats.json")
+    if not os.path.isfile(src):
+        return False
+    st_path = os.path.join(ROOT, "data", "records", "ambush_stats_upload.json")
+    st = _load(st_path) or {}
+    sig = hashlib.md5(open(src, "rb").read()).hexdigest()
+    if not force and st.get("md5") == sig:
+        return True
+    ok = _put_file(src, "ambush_source_stats.json", "股池埋伏统计")
+    if ok:
+        st["md5"], st["ts"] = sig, time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(st_path, "w", encoding="utf-8") as _f:
+            json.dump(st, _f, ensure_ascii=False)
     return ok
 
 

@@ -1,0 +1,320 @@
+{
+ "ts": "2026-12-24 00:47:00",
+ "name": "588170 反T近价买回折价寻优",
+ "cmd": "python smalltools/bt/etf_t_near_rebuy_opt.py",
+ "n": 418,
+ "caliber": "高抛=开盘+step/2；先完整回落(step)否则按近价折价gap接回；双边费max(6,lot*sell*0.0006)",
+ "grid": [
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.001,
+   "sold": 106,
+   "hit": 106,
+   "hit_rate_pct": 100.0,
+   "profit": 16626.2,
+   "profit_per_round": 156.9,
+   "window": 120
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.002,
+   "sold": 106,
+   "hit": 106,
+   "hit_rate_pct": 100.0,
+   "profit": 17006.2,
+   "profit_per_round": 160.4,
+   "window": 120
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.003,
+   "sold": 106,
+   "hit": 106,
+   "hit_rate_pct": 100.0,
+   "profit": 17386.2,
+   "profit_per_round": 164.0,
+   "window": 120
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.005,
+   "sold": 106,
+   "hit": 106,
+   "hit_rate_pct": 100.0,
+   "profit": 18146.2,
+   "profit_per_round": 171.2,
+   "window": 120
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.008,
+   "sold": 106,
+   "hit": 96,
+   "hit_rate_pct": 90.6,
+   "profit": 17780.3,
+   "profit_per_round": 185.2,
+   "window": 120
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.01,
+   "sold": 106,
+   "hit": 87,
+   "hit_rate_pct": 82.1,
+   "profit": 16428.8,
+   "profit_per_round": 188.8,
+   "window": 120
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.001,
+   "sold": 90,
+   "hit": 90,
+   "hit_rate_pct": 100.0,
+   "profit": 41898.0,
+   "profit_per_round": 465.5,
+   "window": 120
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.002,
+   "sold": 90,
+   "hit": 90,
+   "hit_rate_pct": 100.0,
+   "profit": 43378.0,
+   "profit_per_round": 482.0,
+   "window": 120
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.003,
+   "sold": 90,
+   "hit": 90,
+   "hit_rate_pct": 100.0,
+   "profit": 44858.0,
+   "profit_per_round": 498.4,
+   "window": 120
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.005,
+   "sold": 90,
+   "hit": 90,
+   "hit_rate_pct": 100.0,
+   "profit": 47818.0,
+   "profit_per_round": 531.3,
+   "window": 120
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.008,
+   "sold": 90,
+   "hit": 90,
+   "hit_rate_pct": 100.0,
+   "profit": 52258.0,
+   "profit_per_round": 580.6,
+   "window": 120
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.01,
+   "sold": 90,
+   "hit": 90,
+   "hit_rate_pct": 100.0,
+   "profit": 55218.0,
+   "profit_per_round": 613.5,
+   "window": 120
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.001,
+   "sold": 307,
+   "hit": 307,
+   "hit_rate_pct": 100.0,
+   "profit": 37235.8,
+   "profit_per_round": 121.3,
+   "window": 400
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.002,
+   "sold": 307,
+   "hit": 307,
+   "hit_rate_pct": 100.0,
+   "profit": 39615.8,
+   "profit_per_round": 129.0,
+   "window": 400
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.003,
+   "sold": 307,
+   "hit": 307,
+   "hit_rate_pct": 100.0,
+   "profit": 41995.8,
+   "profit_per_round": 136.8,
+   "window": 400
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.005,
+   "sold": 307,
+   "hit": 307,
+   "hit_rate_pct": 100.0,
+   "profit": 46755.8,
+   "profit_per_round": 152.3,
+   "window": 400
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.008,
+   "sold": 307,
+   "hit": 233,
+   "hit_rate_pct": 75.9,
+   "profit": 42636.5,
+   "profit_per_round": 183.0,
+   "window": 400
+  },
+  {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.01,
+   "sold": 307,
+   "hit": 188,
+   "hit_rate_pct": 61.2,
+   "profit": 35791.7,
+   "profit_per_round": 190.4,
+   "window": 400
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.001,
+   "sold": 220,
+   "hit": 220,
+   "hit_rate_pct": 100.0,
+   "profit": 64757.3,
+   "profit_per_round": 294.4,
+   "window": 400
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.002,
+   "sold": 220,
+   "hit": 220,
+   "hit_rate_pct": 100.0,
+   "profit": 70397.3,
+   "profit_per_round": 320.0,
+   "window": 400
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.003,
+   "sold": 220,
+   "hit": 220,
+   "hit_rate_pct": 100.0,
+   "profit": 76037.3,
+   "profit_per_round": 345.6,
+   "window": 400
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.005,
+   "sold": 220,
+   "hit": 220,
+   "hit_rate_pct": 100.0,
+   "profit": 87317.3,
+   "profit_per_round": 396.9,
+   "window": 400
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.008,
+   "sold": 220,
+   "hit": 220,
+   "hit_rate_pct": 100.0,
+   "profit": 104237.3,
+   "profit_per_round": 473.8,
+   "window": 400
+  },
+  {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.01,
+   "sold": 220,
+   "hit": 220,
+   "hit_rate_pct": 100.0,
+   "profit": 115517.3,
+   "profit_per_round": 525.1,
+   "window": 400
+  }
+ ],
+ "best": {
+  "120|0.01|20000": {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.005,
+   "sold": 106,
+   "hit": 106,
+   "hit_rate_pct": 100.0,
+   "profit": 18146.2,
+   "profit_per_round": 171.2,
+   "window": 120
+  },
+  "120|0.02|40000": {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.01,
+   "sold": 90,
+   "hit": 90,
+   "hit_rate_pct": 100.0,
+   "profit": 55218.0,
+   "profit_per_round": 613.5,
+   "window": 120
+  },
+  "400|0.01|20000": {
+   "step": 0.01,
+   "lot": 20000,
+   "gap": 0.005,
+   "sold": 307,
+   "hit": 307,
+   "hit_rate_pct": 100.0,
+   "profit": 46755.8,
+   "profit_per_round": 152.3,
+   "window": 400
+  },
+  "400|0.02|40000": {
+   "step": 0.02,
+   "lot": 40000,
+   "gap": 0.01,
+   "sold": 220,
+   "hit": 220,
+   "hit_rate_pct": 100.0,
+   "profit": 115517.3,
+   "profit_per_round": 525.1,
+   "window": 400
+  }
+ },
+ "conclusion": "最优近价折价=step/2：step0.01×20000→0.005(净利/轮91元、完成98%，120/400日累计17970/46229)；step0.02×40000→0.010(净利/轮382元、完成100%，累计55218/115517)。折价仅0.001时净利/轮仅11~22元，无法覆盖大仓位波动成本。落地：near_rebuy_delta目标=step/2，下限=双边费+50元/轮，上限max_ticks*tick；买回价高于卖价且亏损>50元→defer只记录不追单。"
+}

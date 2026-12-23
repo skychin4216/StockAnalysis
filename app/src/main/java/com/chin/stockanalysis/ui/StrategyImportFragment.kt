@@ -1107,10 +1107,12 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         val swipe = androidx.swiperefreshlayout.widget.SwipeRefreshLayout(requireContext()).apply {
             addView(scroll, ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            setOnRefreshListener { fetchWorkbenchStats() }
+            // 2026-12-23：切页先显示本机缓存，只有下拉才拉云端最新 workbench_stats.json
+            setOnRefreshListener { fetchWorkbenchStats(forceDownload = true) }
         }
         statsSwipe = swipe
         showStatsDataTime()
+        fetchWorkbenchStats(forceDownload = false)
         return swipe
     }
 
@@ -1320,7 +1322,30 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         }
     }
 
-    private fun fetchWorkbenchStats() {
+    /** 2026-12-23：默认只读本机缓存；下拉(forceDownload=true)才从 COS 拉最新再渲染。 */
+    private fun fetchWorkbenchStats(forceDownload: Boolean = false) {
+        if (!forceDownload) {
+            loadCachedWorkbenchStats()
+            return
+        }
+        statsSwipe?.isRefreshing = true
+        lifecycleScope.launch {
+            runCatching {
+                val cloud = com.chin.stockanalysis.cloud.CloudSyncManager(requireContext())
+                val cfg = cloud.loadConfig()
+                if (cloud.isConfigured(cfg)) {
+                    val res = cloud.downloadWorkbenchStats(cfg)
+                    if (res.isFailure)
+                        statsStatusTv.text = "下载失败，显示本机缓存（${res.exceptionOrNull()?.message?.take(30)}）"
+                } else {
+                    statsStatusTv.text = "云同步未配置，显示本机缓存"
+                }
+            }
+            loadCachedWorkbenchStats()
+        }
+    }
+
+    private fun loadCachedWorkbenchStats() {
         // 2026-12-05：本机统计卡（选股 + 雷达埋伏效益，全部本地计算，不依赖 PC 下发）
         renderLocalStatsCard()
         // 2026-12-05：本机选股成绩单（Room 一次查询，不需要 PC 统计文件）
@@ -1354,7 +1379,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
         }
         setBusy(true, "📊 读取本地工作台统计…")
         // 2026-10-29 用户口径：统计页要合并「本机 APK 精选 / 实仓镜像」→ 渲染改成协程（内部读 DB 日线）
-        viewLifecycleOwner.lifecycleScope.launch {
+        lifecycleScope.launch {
             try {
                 val txt = withContext(Dispatchers.IO) { f.readText() }
                 renderWorkbenchStats(txt)
@@ -1661,19 +1686,47 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 "  赚率" + String.format("%.1f", o.optDouble("win%")) + "%" +
                 "  合格" + String.format("%.1f", o.optDouble("qual%")) + "%" +
                 "  盈亏比" + plText(o) +
-                "  均收益" + String.format("%.2f", o.optDouble("avg%")) + "%" + (if (!o.optBoolean("reliable", true)) "  ⚠" + o.optString("hint") else ""))
+                "  均收益" + String.format("%.2f", o.optDouble("avg%")) + "%" +
+                "  赚N=" + o.optInt("win_n") + " 合格N=" + o.optInt("qual_n") +
+                " 亏均" + String.format("%.2f", o.optDouble("loss_avg%")) + "%" +
+                (if (!o.optBoolean("reliable", true)) "  ⚠" + o.optString("hint") else ""))
         }
         if (bp == null || bp.length() == 0) line("· （PC 未返回 by_period 数据：检查 workbench_stats 生成端）")
 
-        // 二、ETF（含板块埋伏）
+        // 二、ETF（含板块埋伏）+ 雷达/埋伏档位效益（2026-12-23 与 PC 工作台统计对齐）
         section("二、ETF")
         val amb = obj.optJSONObject("ambush")
         val etf = amb?.optJSONObject("etf")
         val sec = amb?.optJSONObject("sector")
-        line("· ETF 埋伏: " + (if (etf != null) "N=" + etf.optInt("n") +
-            " 赚率" + String.format("%.1f", etf.optDouble("win%")) + "% 盈亏比" + plText(etf) else "无数据"))
-        line("· 板块埋伏: " + (if (sec != null) "N=" + sec.optInt("n") +
-            " 赚率" + String.format("%.1f", sec.optDouble("win%")) + "% 盈亏比" + plText(sec) else "无数据"))
+        fun ambLine(name: String, o: org.json.JSONObject?): String = if (o == null) "· $name: 无数据" else
+            "· $name: N=" + o.optInt("n") +
+            " 赚率" + String.format("%.1f", o.optDouble("win%")) + "%" +
+            " 合格" + String.format("%.1f", o.optDouble("qual%")) + "%" +
+            " 均收益" + String.format("%.2f", o.optDouble("avg%")) + "%" +
+            " 盈亏比" + plText(o) +
+            " 亏均" + String.format("%.2f", o.optDouble("loss_avg%")) + "%"
+        line(ambLine("ETF 埋伏", etf))
+        line(ambLine("板块埋伏", sec))
+        val re = obj.optJSONObject("radar_eff")
+        if (re != null) {
+            val sb = StringBuilder("· 雷达档位效益:")
+            for (k in listOf("1", "2", "3", "5")) {
+                val e = re.optJSONObject(k) ?: continue
+                sb.append(" ${k}档 N=${e.optInt("n")} 高胜${String.format("%.1f", e.optDouble("high_win%"))}%")
+                    .append(" 均${String.format("%.2f", e.optDouble("high_avg%"))}% 盈亏比${String.format("%.2f", e.optDouble("pl"))}")
+            }
+            line(sb.toString())
+        }
+        val ae = obj.optJSONObject("ambush_eff")?.optJSONObject("groups")
+        if (ae != null) {
+            val sb = StringBuilder("· 埋伏来源效益(D+5/10):")
+            for (g in listOf("dip", "reso", "both")) {
+                val grp = ae.optJSONObject(g) ?: continue
+                val h5 = grp.optJSONObject("5")
+                if (h5 != null) sb.append(" $g N=${h5.optInt("n")} 胜${String.format("%.1f", h5.optDouble("win"))}% 均${String.format("%.2f", h5.optDouble("avg"))}% PF${String.format("%.2f", h5.optDouble("pl"))}")
+            }
+            line(sb.toString())
+        }
 
         // 三、高股息：优先用 PC 包 dividend 摘要（与 PC 侧同口径），否则读本机自算结果
         section("三、高股息")

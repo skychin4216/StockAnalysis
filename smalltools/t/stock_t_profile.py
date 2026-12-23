@@ -222,14 +222,16 @@ def backtest_best(code, lookback=120, lot=20000, steps=(0.005, 0.01, 0.015, 0.02
 
 
 def near_rebuy_delta(px, lot=20000, step=None, fee_rate=0.0003, fee_min=6.0,
-                     max_ticks=5, min_profit_yuan=None):
-    """反T「卖飞」后的近价买回折价（2026-12-23 用户诉求：卖价减一点点买回，至少挣回手续费）。
+                     max_ticks=10, min_profit_yuan=50.0):
+    """反T「卖飞」后的近价买回折价（2026-12-23 回测定稿：目标=step/2，且净利≥阈值）。
 
-    按当时股价定 tick（ETF <1元=0.001，A股 ≥1元=0.01）：
-      · 最低折价 = 向上取整到 tick 的「双边费/股 + 最小利润/股」；
-      · 上限 = min(max_ticks×tick, step/3)（有 step 时避免侵蚀主差价），故落在 1~5 tick。
-    588170 @0.75 / lot=20000：费 9 元(0.00045/股)，折价 0.001 → 净 +11 元；
-    002123 @6.74 / lot=20000：费 80.88 元(0.00404/股)，折价 0.01 → 净 +119 元。
+    实证（588170 120/400 日 + 分钟级先高后低）：近价买回折价在 step/2 时累计净利最大
+      · step 0.01×20000：0.005 → 净利/轮 91 元、完成 98%（0.001 仅 11 元/轮）；
+      · step 0.02×40000：0.010 → 净利/轮 382 元、完成 100%（0.001 仅 22 元/轮）。
+    规则：目标折价 = step/2（无 step 取 ≥3 tick），下限 = 覆盖双边费 + min_profit_yuan，
+    上限 = min(max_ticks×tick, step/2)，并按 tick（ETF 0.001 / 个股 0.01）取整。
+    若目标折价连下限都达不到（如高价股 20000 股双边费 240 元而 1 tick 仅 200 元），
+    返回 0 → 不买回并做记录（避免「赚不到手续费还承担波动」）。
     返回 (delta, rebuy_price, why)。
     """
     px = float(px or 0)
@@ -238,17 +240,18 @@ def near_rebuy_delta(px, lot=20000, step=None, fee_rate=0.0003, fee_min=6.0,
     tick = 0.001 if px < 1 else 0.01
     lot = max(100, int(lot or 20000))
     fee = max(float(fee_min), round(lot * px * float(fee_rate) * 2, 2))
-    min_profit = float(min_profit_yuan if min_profit_yuan is not None else max(2.0, fee * 0.15))
-    need_ps = (fee + min_profit) / lot
-    need_ticks = max(1, int(math.ceil((need_ps - 1e-9) / tick)))
-    cap_ticks = int(max_ticks)
-    if step and float(step) > 0:
-        cap_ticks = min(cap_ticks, int(math.floor(float(step) / 3.0 / tick + 1e-9)))
-    n_ticks = min(need_ticks, max(1, cap_ticks))
+    min_profit = float(min_profit_yuan)
+    min_ticks = int(math.ceil(((fee + min_profit) / lot - 1e-9) / tick))
+    target = float(step) / 2.0 if step and float(step) > 0 else max(3 * tick, min_ticks * tick)
+    cap_ticks = min(int(max_ticks), int(math.floor(target / tick + 1e-9)))
+    if cap_ticks < min_ticks:
+        return 0.0, 0.0, ('折价上限%.3f元不足以覆盖双边费%.2f元+目标净利%.0f元→不买回并记录'
+                          % (cap_ticks * tick, fee, min_profit))
+    n_ticks = max(min_ticks, cap_ticks)
     d = round(n_ticks * tick, 3)
     nd = 3 if tick < 0.01 else 2
-    return d, round(px - d, nd), ('近价折价%.3f元(%d tick)≥双边费%.2f元/轮，净利≈%.1f元'
-                                  % (d, int(round(d / tick)), fee, d * lot - fee))
+    return d, round(px - d, nd), ('近价折价%.3f元(%d tick, 目标半差价%.3f) 净利≈%.1f元(双边费%.2f)'
+                                  % (d, n_ticks, target, d * lot - fee, fee))
 
 
 def pick_tier(code, quotes=None):

@@ -43,7 +43,7 @@ class StatsTab(QWidget):
         self.inner.addTab(self._build_scan(), "低位大阳线")
         self.inner.addTab(self._build_mid(), "中线选股回测")
         self.inner.addTab(self._build_signal_eff(), "策略信号效率")
-        self.inner.addTab(self._build_qmt_pos(), "QMT持仓统计")
+        # 2026-12-23 用户口径：QMT 持仓已有独立 QMT 页，统计与信号只保留选股正确率/盈亏比/算法效率
         self.inner.addTab(self._build_archive(), "统计档案")
         lay.addWidget(self.inner)
         self.st_dir = py_runner.smalltools_dir()
@@ -55,7 +55,6 @@ class StatsTab(QWidget):
         self.reload_scan()
         self.reload_mid()
         self.reload_signal_eff()
-        self.reload_qmt_pos()
         self.reload_archive()
 
     # ══════════════════════ 子页0：2008-2026 基线（2026-12-21 重置）══════════════════════
@@ -124,7 +123,8 @@ class StatsTab(QWidget):
 
     def _mk_bt_table(self):
         cols = ["周期", "n", "收盘正确率%", "均收益%", "盈亏比", "峰值合格率%",
-                "峰值≥3%", "峰值>5%", "均最高%", "累计%", "最大回撤%", "均持日", "中位持日"]
+                "峰值≥3%", "峰值>5%", "均最高%", "累计%", "最大回撤%", "均持日", "中位持日",
+                "每锚点笔数", "收益/回撤", "调整胜率%", "持仓效率%/日", "峰值命中n"]
         t = QTableWidget(0, len(cols))
         t.setHorizontalHeaderLabels(cols)
         self._prep_table(t)
@@ -152,6 +152,8 @@ class StatsTab(QWidget):
         v.addWidget(self._sec_label("② 最新引擎抽样基线（2008-01-01 ~ 2026-12-18 · 19 锚点 · step=12）"))
         self.bl_engine = self._mk_bt_table()
         v.addWidget(self.bl_engine, 3)
+        # 2026-12-23：两张基线表横向拖动分隔线联动
+        self._sync_hscroll(self.bl_full, self.bl_engine)
 
         v.addWidget(self._sec_label("③ 近期专项统计基线（2026-12-19 ~ 12-21 落盘）"))
         self.bl_spec = QTableWidget(0, 4)
@@ -168,7 +170,13 @@ class StatsTab(QWidget):
         v.addWidget(self.bl_note)
         return w
 
-    def _fill_bl_table(self, table, rows, peak_types=None):
+    def _sync_hscroll(self, a, b):
+        """两张表横向滚动条双向联动（拖动任一分隔线，另一张跟随）。"""
+        ba, bb = a.horizontalScrollBar(), b.horizontalScrollBar()
+        ba.valueChanged.connect(lambda v: bb.setValue(v) if bb.value() != v else None)
+        bb.valueChanged.connect(lambda v: ba.setValue(v) if ba.value() != v else None)
+
+    def _fill_bl_table(self, table, rows, peak_types=None, anchors=None):
         table.setRowCount(0)
         for s in rows:
             if not isinstance(s, dict):
@@ -182,11 +190,28 @@ class StatsTab(QWidget):
                 v = s.get(k)
                 return pk.get(k) if v is None else v
 
+            def _num(x):
+                try:
+                    return float(x)
+                except (TypeError, ValueError):
+                    return None
+
+            n_v, wr_v, pf_v = _num(s.get("n")), _num(g("wr")), _num(g("pf"))
+            cum_v, mdd_v, days_v = _num(g("cum")), _num(g("mdd")), _num(g("avg_days"))
+            anch = _num(anchors)
+            per_anchor = round(n_v / anch, 2) if (n_v is not None and anch and anch > 0) else None
+            ret_dd = round(cum_v / abs(mdd_v), 2) if (cum_v is not None and mdd_v and abs(mdd_v) > 1e-9) else None
+            adj_wr = round(wr_v - (100 - wr_v) / pf_v, 1) if (wr_v is not None and pf_v and pf_v > 0) else None
+            eff_day = round(cum_v / days_v, 2) if (cum_v is not None and days_v and days_v > 0) else None
             vals = [t, s.get("n"),
                     self._f1(g("wr")), self._f2(g("avg")), self._f2(g("pf")),
                     self._f1(g("qual_peak")), self._f1(g("peak3")), self._f1(g("peak5")),
                     self._f2(g("avg_hi")), self._f2(g("cum")), self._f1(g("mdd")),
-                    self._f1(g("avg_days")), self._f1(g("median_days"))]
+                    self._f1(g("avg_days")), self._f1(g("median_days")),
+                    per_anchor if per_anchor is not None else "—",
+                    ret_dd if ret_dd is not None else "—",
+                    adj_wr if adj_wr is not None else "—",
+                    eff_day if eff_day is not None else "—", s.get("peak_n", "—")]
             i = table.rowCount()
             table.insertRow(i)
             for c, val in enumerate(vals):
@@ -204,7 +229,8 @@ class StatsTab(QWidget):
                     pass
                 table.setItem(i, c, it)
         self._fit_cols(table, {0: 56, 1: 48, 2: 86, 3: 66, 4: 56, 5: 86,
-                               6: 64, 7: 64, 8: 66, 9: 70, 10: 80, 11: 56, 12: 64})
+                               6: 64, 7: 64, 8: 66, 9: 70, 10: 80, 11: 56, 12: 64,
+                               13: 80, 14: 78, 15: 80, 16: 90, 17: 72})
 
     def reload_baseline(self):
         if not hasattr(self, "bl_full"):
@@ -215,10 +241,10 @@ class StatsTab(QWidget):
                                    "stats/peak_bucket_2008.json")
         eng = self._load_json_rel("stats_archive/usecase_bt_2008_20261218.json")
         peak_types = peak.get("types") or {}
-        self._fill_bl_table(self.bl_full, full.get("rows") or [], peak_types)
+        self._fill_bl_table(self.bl_full, full.get("rows") or [], peak_types, full.get("anchors"))
         eng_rows = [dict(v, type=k) for k, v in (eng.get("types") or {}).items()
                     if isinstance(v, dict)]
-        self._fill_bl_table(self.bl_engine, eng_rows, None)
+        self._fill_bl_table(self.bl_engine, eng_rows, None, eng.get("anchors"))
 
         # ③ 近期专项统计
         spec = []

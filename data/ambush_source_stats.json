@@ -1,0 +1,644 @@
+{
+ "ts": "2026-12-24 00:45:32",
+ "asof": "2026-12-24",
+ "name": "PC当日股池埋伏结果 + 各来源准确率",
+ "cmd": "python smalltools/ambush/ambush_source_stats.py",
+ "sources": [
+  {
+   "name": "股池埋伏(雷达TOP10)",
+   "today_n": 10,
+   "today": [
+    {
+     "code": "sh688521",
+     "name": "芯原股份",
+     "price": 83.72,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz301207",
+     "name": "华兰疫苗",
+     "price": 12.89,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh600549",
+     "name": "厦门钨业",
+     "price": 34.8,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh688008",
+     "name": "澜起科技",
+     "price": 138.05,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz300757",
+     "name": "罗博特科",
+     "price": 208.2,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002050",
+     "name": "三花智控",
+     "price": 34.57,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601689",
+     "name": "拓普集团",
+     "price": 50.82,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh688017",
+     "name": "绿的谐波",
+     "price": 298.57,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002460",
+     "name": "赣锋锂业",
+     "price": 33.58,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002709",
+     "name": "天赐材料",
+     "price": 24.1,
+     "date": "2026-12-23"
+    }
+   ],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "共振埋伏",
+   "today_n": 31,
+   "today": [
+    {
+     "code": "sh688581",
+     "name": "安杰思",
+     "price": 54.36,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh688128",
+     "name": "中国电研",
+     "price": 23.03,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz300761",
+     "name": "立华股份",
+     "price": 22.68,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002507",
+     "name": "涪陵榨菜",
+     "price": 12.26,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601166",
+     "name": "兴业银行",
+     "price": 19.79,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz301109",
+     "name": "军信股份",
+     "price": 15.51,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002078",
+     "name": "太阳纸业",
+     "price": 14.25,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601225",
+     "name": "陕西煤业",
+     "price": 29.4,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh600060",
+     "name": "海信视像",
+     "price": 30.63,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002244",
+     "name": "滨江集团",
+     "price": 8.91,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz000568",
+     "name": "泸州老窖",
+     "price": 91.6,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002086",
+     "name": "东方海洋",
+     "price": 6.92,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz000333",
+     "name": "美的集团",
+     "price": 94.02,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601088",
+     "name": "中国神华",
+     "price": 51.68,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601229",
+     "name": "上海银行",
+     "price": 8.57,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz300024",
+     "name": "机器人",
+     "price": 13.22,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz301376",
+     "name": "致欧科技",
+     "price": 23.9,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh600895",
+     "name": "张江高科",
+     "price": 29.78,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz300017",
+     "name": "网宿科技",
+     "price": 19.19,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh600699",
+     "name": "均胜电子",
+     "price": 19.89,
+     "date": "2026-12-23"
+    }
+   ],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "抄底",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "ETF",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "高息",
+   "today_n": 10,
+   "today": [
+    {
+     "code": "sh601600",
+     "name": "中国铝业",
+     "price": 7.71,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh600938",
+     "name": "中国海油",
+     "price": 30.68,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz000568",
+     "name": "泸州老窖",
+     "price": 91.6,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz000807",
+     "name": "云铝股份",
+     "price": 20.15,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh600016",
+     "name": "民生银行",
+     "price": 3.49,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz000651",
+     "name": "格力电器",
+     "price": 39.36,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601838",
+     "name": "成都银行",
+     "price": 21.12,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601229",
+     "name": "上海银行",
+     "price": 8.57,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601328",
+     "name": "交通银行",
+     "price": 8.74,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh600011",
+     "name": "华能国际",
+     "price": 7.4,
+     "date": "2026-12-23"
+    }
+   ],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "因子",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "龙头",
+   "today_n": 11,
+   "today": [
+    {
+     "code": "sz300674",
+     "name": "300674",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sh600536",
+     "name": "600536",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sh688131",
+     "name": "688131",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sz300768",
+     "name": "300768",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sz002491",
+     "name": "002491",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sz002230",
+     "name": "002230",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sz002410",
+     "name": "002410",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sz300118",
+     "name": "300118",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sh688222",
+     "name": "688222",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sz301520",
+     "name": "301520",
+     "price": 0.0,
+     "date": "2026-12-21"
+    },
+    {
+     "code": "sh688543",
+     "name": "688543",
+     "price": 0.0,
+     "date": "2026-12-21"
+    }
+   ],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "板块",
+   "today_n": 8,
+   "today": [
+    {
+     "code": "sh600162",
+     "name": "sh600162",
+     "price": 0.0,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz003021",
+     "name": "兆威机电",
+     "price": 0.0,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz301080",
+     "name": "百普赛斯",
+     "price": 0.0,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002432",
+     "name": "九安医疗",
+     "price": 0.0,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz300674",
+     "name": "宇信科技",
+     "price": 0.0,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sz002230",
+     "name": "科大讯飞",
+     "price": 0.0,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601088",
+     "name": "中国神华",
+     "price": 0.0,
+     "date": "2026-12-23"
+    },
+    {
+     "code": "sh601166",
+     "name": "兴业银行",
+     "price": 0.0,
+     "date": "2026-12-23"
+    }
+   ],
+   "hist": {
+    "n": 0,
+    "win5_pct": null,
+    "avg5_pct": null,
+    "pf": null,
+    "reliable": false
+   },
+   "score": 0.0
+  },
+  {
+   "name": "扫描股票池·波段低吸",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 1664,
+    "win5_pct": 54.6,
+    "avg5_pct": 0.56,
+    "pf": 1.06,
+    "reliable": true
+   },
+   "score": 54.6
+  },
+  {
+   "name": "扫描股票池·波段高抛",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 1665,
+    "win5_pct": 42.2,
+    "avg5_pct": -0.62,
+    "pf": 1.01,
+    "reliable": true
+   },
+   "score": 42.2
+  },
+  {
+   "name": "扫描股票池·上升优先",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 2652,
+    "win5_pct": 46.6,
+    "avg5_pct": -0.1,
+    "pf": 1.09,
+    "reliable": true
+   },
+   "score": 46.6
+  },
+  {
+   "name": "扫描股票池·下降优先",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 2361,
+    "win5_pct": 50.2,
+    "avg5_pct": 0.11,
+    "pf": 1.04,
+    "reliable": true
+   },
+   "score": 50.2
+  },
+  {
+   "name": "扫描股票池·wave谷双拐",
+   "today_n": 0,
+   "today": [],
+   "hist": {
+    "n": 111,
+    "win5_pct": 45.0,
+    "avg5_pct": -0.62,
+    "pf": 0.93,
+    "reliable": true
+   },
+   "score": 45.0
+  }
+ ],
+ "ranking": [
+  {
+   "name": "扫描股票池·波段低吸",
+   "win5_pct": 54.6,
+   "avg5_pct": 0.56,
+   "pf": 1.06,
+   "n": 1664,
+   "reliable": true
+  },
+  {
+   "name": "扫描股票池·下降优先",
+   "win5_pct": 50.2,
+   "avg5_pct": 0.11,
+   "pf": 1.04,
+   "n": 2361,
+   "reliable": true
+  },
+  {
+   "name": "扫描股票池·上升优先",
+   "win5_pct": 46.6,
+   "avg5_pct": -0.1,
+   "pf": 1.09,
+   "n": 2652,
+   "reliable": true
+  },
+  {
+   "name": "扫描股票池·wave谷双拐",
+   "win5_pct": 45.0,
+   "avg5_pct": -0.62,
+   "pf": 0.93,
+   "n": 111,
+   "reliable": true
+  },
+  {
+   "name": "扫描股票池·波段高抛",
+   "win5_pct": 42.2,
+   "avg5_pct": -0.62,
+   "pf": 1.01,
+   "n": 1665,
+   "reliable": true
+  },
+  {
+   "name": "股池埋伏(雷达TOP10)",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  },
+  {
+   "name": "共振埋伏",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  },
+  {
+   "name": "抄底",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  },
+  {
+   "name": "ETF",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  },
+  {
+   "name": "高息",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  },
+  {
+   "name": "因子",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  },
+  {
+   "name": "龙头",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  },
+  {
+   "name": "板块",
+   "win5_pct": null,
+   "avg5_pct": null,
+   "pf": null,
+   "n": 0,
+   "reliable": false
+  }
+ ],
+ "recommendation": "优先引用：扫描股票池·波段低吸、扫描股票池·下降优先、扫描股票池·上升优先",
+ "note": "今日名单=PC本地已落地埋伏产物；历史胜率=signal_review已结算D+5（n<8标仅参考）；扫描股票池五条件为PC同口径镜像（本地日线，非APK实时扫描）。"
+}

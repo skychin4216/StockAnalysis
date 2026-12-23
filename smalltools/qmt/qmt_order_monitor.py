@@ -91,7 +91,9 @@ DEFAULTS = {
     # 2026-12-23 备选：卖飞后按「卖价 - 1~5 tick（按价格/手续费动态算）」近价买回；
     # 默认关（需用户确认后才写 data/qmt_order_monitor.json 开启）
     "reverse_t_near_rebuy": True,
-    "reverse_t_near_rebuy_max_ticks": 5,
+    "reverse_t_near_rebuy_max_ticks": 10,
+    "reverse_t_near_rebuy_min_profit_yuan": 50.0,
+    "reverse_t_max_loss_yuan": 50.0,
     "reverse_t_defer_on_fly": True,
     # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
     "reverse_t_cutoff_time": "14:40",
@@ -453,31 +455,63 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
                     "reason": reason + "｜次日高开概率%.1f%%→%s" % (
                         pred["p_up"], "预测高开·次日开盘买回" if pred["pred"] == "up" else "记录卖飞·不强制当天追回")}
         return {"action": "expire", "reason": reason}
-    # 2026-12-23 备选：卖飞后「卖价减一点点买回」，折价按当时股价/最小tick/双边费动态算
+    # 2026-12-23 回测定稿：目标折价=step/2（收益最大），且净利/亏损双闸；不满足只记录不买回
+    qty = int(entry.get("qty") or 20000)
+    _nd = 3 if sell_px < 1 else 2
+    _max_loss = float(cfg.get("reverse_t_max_loss_yuan") or 50.0)
+    _min_profit = float(cfg.get("reverse_t_near_rebuy_min_profit_yuan") or 50.0)
+
+    def _loss_guard(new_price, why):
+        loss = (new_price - sell_px) * qty
+        if loss > _max_loss:
+            return {"action": "defer", "new_price": new_price, "loss_yuan": round(loss, 1),
+                    "reason": "反T·买回%.3f高于卖价%.3f(亏%.0f元>%g元)→不买回并记录(%s)"
+                              % (new_price, sell_px, loss, _max_loss, why)}
+        return None
+
     if cfg.get("reverse_t_near_rebuy"):
         try:
             from t import stock_t_profile as STP
             _delta, _rb, _why = STP.near_rebuy_delta(
-                sell_px, lot=int(entry.get("qty") or 20000),
-                max_ticks=int(cfg.get("reverse_t_near_rebuy_max_ticks") or 5))
+                sell_px, lot=qty, step=float(entry.get("step") or 0),
+                max_ticks=int(cfg.get("reverse_t_near_rebuy_max_ticks") or 10),
+                min_profit_yuan=_min_profit)
         except Exception:  # noqa: BLE001
             _delta, _rb, _why = 0.0, 0.0, ''
-        if _delta > 0 and cur <= _rb:
-            _nd = 3 if sell_px < 1 else 2
-            return {"action": "buyback",
-                    "new_price": min(_rb, round(cur * 1.003, _nd)),
-                    "reason": "反T·近价买回(%s，现价%.3f≤%.3f)" % (_why, cur, _rb)}
+        if _delta <= 0:
+            return {"action": "defer", "reason": "反T·近价折价不足覆盖双边费+净利%g元→不买回并记录(%s)"
+                    % (_min_profit, _why)}
+        if cur <= _rb:
+            _np = min(_rb, round(cur * 1.003, _nd))
+            _g = _loss_guard(_np, _why)
+            if _g:
+                return _g
+            _fee = max(6.0, round(qty * sell_px * 0.0006, 2))
+            _net = (sell_px - _np) * qty - _fee
+            if _net < _min_profit:
+                return {"action": "defer", "new_price": _np, "profit_yuan": round(_net, 1),
+                        "reason": "反T·近价%.3f净利%.0f元<%g元→不买回并记录(%s)"
+                                  % (_np, _net, _min_profit, _why)}
+            return {"action": "buyback", "new_price": _np,
+                    "reason": "反T·近价买回(%s，现价%.3f≤%.3f，净利≈%.0f元)"
+                              % (_why, cur, _rb, _net)}
     if chg >= float(cfg.get("reverse_t_chase_pct") or 2.5):
         if cfg.get("allow_chase_rebuy", True):
-            return {"action": "rebuy_chase",
-                    "new_price": round(cur * 1.005, 2) if cur >= 1 else round(cur * 1.005, 3),
+            _np = round(cur * 1.005, _nd)
+            _g = _loss_guard(_np, "涨破追回")
+            if _g:
+                return _g
+            return {"action": "rebuy_chase", "new_price": _np,
                     "reason": "反T·价格涨破卖价%+.1f%%→撤低吸单追回防卖飞" % chg}
         return {"action": "alert", "reason": "反T·价格已涨破卖价%+.1f%%，回补困难" % chg}
     _min_sp = max(float(cfg.get("reverse_t_pullback_pct") or 1.5),
                   float(cfg.get("t_min_spread_pct") or 1.5))
     if chg <= -_min_sp:
-        return {"action": "buyback",
-                "new_price": round(cur * 1.005, 2) if cur >= 1 else round(cur * 1.005, 3),
+        _np = round(cur * 1.005, _nd)
+        _g = _loss_guard(_np, "深回落回补")
+        if _g:
+            return _g
+        return {"action": "buyback", "new_price": _np,
                 "reason": "反T·回落到卖价下方%+.1f%%(≥%.1f%%)→回补" % (chg, _min_sp)}
     return {"action": "hold", "reason": "反T等待(卖价%.2f 现价%.2f %+.1f%%)" % (sell_px, cur, chg)}
 
@@ -583,8 +617,12 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40"):
         if key in seen:
             continue
         seen.add(key)
+        import re as _re
+        _m = _re.search(r"低吸\s*([0-9.]+)", remark)
+        _buy = float(_m.group(1)) if _m else 0.0
         out.append({"code": code, "sell_price": px, "qty": qty, "key": key,
-                    "source": "fills", "remark": remark})
+                    "source": "fills", "remark": remark,
+                    "step": round(px - _buy, 3) if px > _buy > 0 else 0.0})
     for d in (deals_doc.get("deals") or []):
         if str(d.get("side") or "").lower() != "sell":
             continue
@@ -740,7 +778,8 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
             rt[rk] = {"code": nf["code"], "sell_price": nf["sell_price"],
                       "qty": nf["qty"], "created_ts": now_ts,
                       "created_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now_ts)),
-                      "status": "wait", "source": nf.get("source")}
+                      "status": "wait", "source": nf.get("source"),
+                      "step": nf.get("step") or 0.0}
             tday["counts"][_code] = int(tday["counts"].get(_code) or 0) + 1
             summary["reverse_t"].append({"event": "register", "code": nf["code"],
                                          "sell_price": nf["sell_price"], "qty": nf["qty"],
@@ -824,6 +863,18 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
                     if not dry_log:
                         log_event({"event": "fly_next_open_plan", "code": code, "date": today,
                                    "qty": ent.get("qty"), "reason": "预测次日高开→挂次日开盘买回计划"})
+        elif dec["action"] == "defer":
+            # 2026-12-23：差价/亏损不满足买回条件 → 只记录，不追单、不强行回补
+            ent["status"] = "deferred"
+            ent["last_action"] = dec["reason"]
+            rec = {"event": "fly_deferred", "code": code, "date": today,
+                   "sell_price": ent.get("sell_price"), "cur_price": (quotes or {}).get(code, {}).get("price"),
+                   "new_price": dec.get("new_price"), "qty": ent.get("qty"),
+                   "loss_yuan": dec.get("loss_yuan"), "profit_yuan": dec.get("profit_yuan"),
+                   "reason": dec["reason"]}
+            summary["reverse_t"].append(rec)
+            if not dry_log:
+                log_event(rec)
         elif dec["action"] == "alert":
             if ent.get("last_alert") != dec["reason"]:
                 ent["last_alert"] = dec["reason"]

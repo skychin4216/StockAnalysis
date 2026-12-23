@@ -1095,6 +1095,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = "workbench_stats.json") {
             cloud.downloadWorkbenchStats(cfg)
         }
+        // 2026-12-23：PC 当日股池埋伏结果 + 各来源 D+5 准确率排名，下载后落 filesDir 供 APK 消费
+        row("股池埋伏结果", "PC当日埋伏名单 + 各来源准确率 → 埋伏/雷达页", "下载", "ambush_source_stats.json",
+            cosKey = "ambush_source_stats.json") {
+            cloud.downloadJsonTo(cfg, "ambush_source_stats.json", "ambush_source_stats.json", "股池埋伏结果")
+        }
         // 2026-11-14 用户口径（更正）：远程页**保留**「多Agent复盘」下载 —— PC 的 LLM 多角色归因
         //   仍是本机规则复盘补充不了的部分；本机复盘另有「APK → PC 上传」行，两者互不覆盖。
         row("多Agent复盘", "postmortem → 统计页末尾（PC 多角色 + 进化提案）", "下载", "postmortem.json",

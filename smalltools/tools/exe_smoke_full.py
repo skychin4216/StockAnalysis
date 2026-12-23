@@ -200,7 +200,7 @@ def main():
         pages["stats"] = stats
         inner = stats.inner
         names = tabs_of(inner)
-        assert names == ["正确率基线", "低位大阳线", "中线选股回测", "策略信号效率", "QMT持仓统计", "统计档案"], names
+        assert names == ["正确率基线", "低位大阳线", "中线选股回测", "策略信号效率", "统计档案"], names
         out = []
         for i, nm in enumerate(names):
             inner.setCurrentIndex(i)
@@ -235,12 +235,8 @@ def main():
         after = stats.se_status.text()
         assert stats.se_table.rowCount() > 0, "重算后表为空: " + after
         out.append("信号效率:" + after[:46])
-        # QMT持仓统计
+        # 统计档案：逐个切换落盘 json（2026-12-23 移除 QMT持仓统计 后索引前移）
         inner.setCurrentIndex(4); pump(100)
-        stats.qm_reload.click(); pump(100)
-        out.append("QMT持仓:" + stats.qm_table.rowCount().__str__())
-        # 统计档案：逐个切换落盘 json
-        inner.setCurrentIndex(5); pump(100)
         n_ar = stats.ar_file.count()
         hit = 0
         for k in range(n_ar):

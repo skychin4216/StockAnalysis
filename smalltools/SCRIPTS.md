@@ -2276,3 +2276,6 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 
 ## push/pick_quality_gate.py（2026-12-23 新增，选股共振≥3 + K线当日硬门槛）
 单一事实源：合并主库分片/短线库/QMT `kline_export.json` 取最新日线，要求末根日期=asof 且 `resonance_gate.state_of_snaps` 买共振≥3+active_buy；把买/卖信号时间、价格、买卖共振数写 `data/records/resonance_signals.jsonl` 并挂 `push_latest.pick_meta.items[code]`。已接 `push_bundle.py` 与 `wbo_short.py`，APK `PcCandidateBridge`/`AutoPickScheduler` 同步消费。手册 §232。命令：`python smalltools/push/pick_quality_gate.py --check 300674,003021,002432`。
+
+## bt/etf_t_near_rebuy_opt.py + ambush/ambush_source_stats.py（2026-12-24 新增）
+`etf_t_near_rebuy_opt.py`：588170 近价买回折价寻优，证明最优折价=step/2（0.005/0.010），产物 `data/stats_archive/etf_t_near_rebuy_opt.json`，手册 §233；`ambush_source_stats.py`：聚合 PC 当日 8 类股池埋伏名单 + 扫描股票池五条件 D+5 准确率排名，产物 `data/ambush_source_stats.json`，由 `push_bundle.upload()` 上传 COS，APK「远程→下载→股池埋伏结果」消费。做T参数完整方法论见 `.codebuddy/skills/stock-t-profile-playbook/SKILL.md`。
