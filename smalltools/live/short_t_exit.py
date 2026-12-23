@@ -457,14 +457,14 @@ def _build_bridge_order(r):
         return _QBO.build_order(
             r.get("code"), r.get("name"), "sell",
             int(r.get("sell_qty") or 0), float(r.get("price") or 0),
-            reason="短T:" + str(r.get("why") or "")[:20],
+            reason=("ETF反T|REVT|低吸%.3f:" % (r.get("buy_price") or 0) if r.get("action") == "ETF_REV" else "短T:") + str(r.get("why") or "")[:20],
             sim=(not bool(r.get("live"))))
     except Exception:  # noqa: BLE001
         return None
 
 
 def _is_etf(c6):
-    """ETF/LOF/基金/债券：用户口径「ETF 不做超短线」→ 不做分档兑现/短T止损，趋势持有。
+    """ETF/LOF/基金/债券：不做超短止盈/止损；2026-12-23 起允许小仓位滚动反T（见 t/etf_t.py）。
 
     2026-12-08 用户原话：「科创半导体ETF华夏，我感觉没有必要卖出，因为 ETF 我们不是做超短线的，
     我感觉趋势还在」。A 股 ETF 代码：sh 51x/56x/58x/588、sz 15x/16x/18x；可转债 11x/12x。
@@ -516,11 +516,25 @@ def run(apply=False, live=False, log=print):
         px = quotes.get(sec) or 0.0
         cost = float(h.get("cost") or h.get("avg") or 0)
         if _is_etf(c6):
-            # ETF 不做超短：不执行分档兑现、不触发短T止损，只记录（趋势持有）
-            plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
-                         "action": "SKIP_ETF", "sell_ratio": 0.0, "sell_qty": 0,
-                         "guard": "", "guard_mode": _guard_mode(),
-                         "why": "ETF 趋势持有（不做短T分档/止损）"})
+            # 2026-12-23 用户口径放宽：ETF 不做超短止盈/止损，但允许小仓位滚动反T
+            #（高抛→回落接回，REVT 标记保证可买回；价格/数量全由 t/etf_t.py 算法给出）
+            try:
+                from t import etf_t as _ET
+                _ep = _ET.plan_etf(h)
+            except Exception:  # noqa: BLE001
+                _ep = None
+            if _ep:
+                plan.append({"code": c6, "name": h.get("name"), "price": _ep["sell_price"],
+                             "cur_price": _ep["price"], "cost": cost, "qty": _qty_all, "action": "ETF_REV",
+                             "sell_ratio": round(_ep["qty"] / max(1, _qty_all), 3),
+                             "sell_qty": _ep["qty"], "tag": "REVT",
+                             "buy_price": _ep["buy_price"], "spread_pct": _ep["spread_pct"],
+                             "live": bool(h.get("live")), "why": _ep["why"]})
+            else:
+                plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                             "action": "HOLD", "sell_ratio": 0.0, "sell_qty": 0,
+                             "guard": "", "guard_mode": _guard_mode(),
+                             "why": "ETF 滚动反T无触发（价差/次数/时段不满足）"})
             continue
         if px <= 0 or cost <= 0:
             plan.append({"code": c6, "name": h.get("name"), "action": "HOLD",

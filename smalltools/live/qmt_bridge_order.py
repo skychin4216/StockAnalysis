@@ -106,7 +106,8 @@ def build_order(code6, name, side, qty, price, reason="", sim=None):
         "name": name or "",
         "side": side,
         "qty": qty,
-        "price": round(price, 2),
+        # 2026-12-23：ETF/低价股最小变动单位 0.001，保留 3 位（0.759 不能被 round(...,2) 抹成 0.76）
+        "price": round(price, 3) if price < 10 else round(price, 2),
         "order_type": "limit",
         "reason": reason[:60],
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),

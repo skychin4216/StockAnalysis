@@ -1490,10 +1490,10 @@ def _fetch_minute_history(ContextInfo):
         _done = 0
         for _c in _codes[:int(_rd.get("limit", 50))]:
             try:
-                # same signature as proven _get_mdata_range: subscribe=False, fill_data=True
-                _ori = _ctx.get_market_data2(
-                    _fields, [_c], "1m", _start, _end, -1, "none", False, True)
-                _rows = (_ori or {}).get(_c)
+                # 2026-12-23：区间(start/end)模式在极简版返回空 → 改用已验证的 count 模式
+                # _get_mdata(count=240, subscribe=False)（_export_minute 同款，实测可取当日 1m）
+                _d = _get_mdata(ContextInfo, _fields, [_c], "1m", 240, False)
+                _rows = (_d or {}).get(_c)
                 if _rows is None:
                     continue
                 _iter = []
@@ -1520,6 +1520,8 @@ def _fetch_minute_history(ContextInfo):
                         continue
                     if _px <= 0:
                         continue
+                    if _start and _day < _start: continue
+                    if _end and _day > _end: continue
                     _byday.setdefault(_day, []).append({
                         "t": _digits[:12] + "00",
                         "c": _px, "o": float(_r.get("open") or _px),

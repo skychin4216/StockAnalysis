@@ -1550,7 +1550,7 @@ def _ensure_daily_kline_once():
 def _trail_alert_once(dry=False):
     """持仓冲高回落提醒（2026-12-13）。
 
-    `short_t_exit` 只做个股短T（ETF/LOF/可转债显式跳过），像 588170 这类 ETF 冲高
+    `short_t_exit` 2026-12-23 起 ETF 走小仓位滚动反T（t/etf_t.py），本函数仅补冲高峰值提醒
     没有任何信号；这里用实时价 + 跨日累积的持仓峰值补一个提醒，只提醒不下单。
     开关 `TRAIL_ALERT=off` 可关。
     """
@@ -1561,16 +1561,17 @@ def _trail_alert_once(dry=False):
         P.run(push=not dry)
     except Exception as e:  # noqa: BLE001
         print("[trail] 提醒失败:", type(e).__name__, str(e)[:120])
-    # ETF/LOF 专用做T信号（2026-12-13 用户口径：不再一律跳过，模拟盘可直接执行）
+    # ETF/LOF 做T信号（2026-12-23 起仅保留提醒；下单统一走 short_t_exit 的
+    # t/etf_t.py 小仓位滚动反T带 REVT 保证回补，避免与旧 ETF_T 双轨重复下单）
     try:
         from live import etf_t_signal as ETF
-        ETF.run(push=not dry, exec_orders=not dry)
+        ETF.run(push=not dry, exec_orders=False)
     except Exception as e:  # noqa: BLE001
         print("[etf_t] 信号失败:", type(e).__name__, str(e)[:120])
 
 
 def _short_t_exit_once(dry=False):
-    """短T出场（分批兑现/止损/防误卖豁免）。交易时段外不动；ETF 由 short_t_exit 内部跳过。
+    """短T出场（分批兑现/止损/防误卖豁免）。交易时段外不动；ETF 走小仓位滚动反T（t/etf_t.py，REVT 保证回补）。
 
     开关：`SHORT_T_EXIT_AUTO=report|on|off`（默认 on=按规则执行，真正卖出仍需 TRADE_LIVE=1）。
     """
