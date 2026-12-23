@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== 版本号（唯一来源；改版本只改这一行） =====
-WBO_VERSION = 'v20261221d'
+WBO_VERSION = 'v20261223a'
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
 #           日志横幅 [WBO_BUILD] 直接打印本常量；日志里没有该行 = QMT 跑的还是旧代码。
