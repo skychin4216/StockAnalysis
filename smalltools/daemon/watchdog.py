@@ -124,6 +124,13 @@ def main():
                 # 2026-12-16：watchdog 自己也写独立心跳（否则启动自验会误判它「未建立心跳」
                 # → 把它当卡死杀掉。自验是「进程活着且在推进」，watchdog 每轮写一次即达标）。
                 DH.write_heartbeat("watchdog", probe_fail_streak=_probe_fail_streak)
+                # 2026-12-23：每轮推进 QMT 全池 1m 分钟历史补数（幂等，pending 时等待，
+                # done 时发下一批；从今天起逐日累积，供时段做T方向 A/B）
+                try:
+                    from qmt import qmt_minute_backfill as _MB
+                    _MB.step()
+                except Exception:  # noqa: BLE001
+                    pass
                 # 2026-12-16 ① 探针自检门槛 —— 「探不到」绝不等于「进程死了」。
                 # 探针失效时本轮**完全不动手**（不拉起、不重启），只写告警：
                 # 否则会重演 2026-12-15 的重复拉起事故（每 60s 派生注定秒退的实例）。
