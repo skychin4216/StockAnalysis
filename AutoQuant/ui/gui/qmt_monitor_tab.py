@@ -1910,9 +1910,22 @@ class QmtMonitorTab(QWidget):
             return None
 
         self._pos_color_of = _pos_color
+        # 2026-12-27：同类回执折叠（488 条同文案 CANCEL_FAILED 合并成 1 行 ×488，避免刷屏）
+        receipts = [f for f in frows if not str(f.get('status') or '').startswith('DEAL')]
+        agg_receipts = []
+        for f in receipts:
+            key = (f.get('status'), f.get('reason'))
+            if (agg_receipts and getattr(self, 'receipt_merge_chk', None) is not None
+                    and self.receipt_merge_chk.isChecked()
+                    and agg_receipts[-1][0] == key):
+                agg_receipts[-1][1]['_dup'] = int(agg_receipts[-1][1].get('_dup') or 1) + 1
+            else:
+                agg_receipts.append((key, dict(f)))
+        receipts = [x[1] for x in agg_receipts]
+        _receipts_shown = len(receipts)
         self._render_scope(d, {
             'orows': orows, 'frows': frows, 'pend': pend, 'today_deal': _today_deal,
-            'deals_n': deals_n, 'receipts_n': receipts_n,
+            'deals_n': deals_n, 'receipts_n': _receipts_shown,
             'diag': _diag + ("；异常回执 %d" % abnormal if abnormal else ""),
             '_meta_tip': _meta_tip, '_stale': _stale,
         })
@@ -1948,18 +1961,6 @@ class QmtMonitorTab(QWidget):
         self._fill_table(self.ord_tbl, all_ord, _ord_color)
 
         deals = [f for f in frows if str(f.get('status') or '').startswith('DEAL')]
-        receipts = [f for f in frows if not str(f.get('status') or '').startswith('DEAL')]
-        # 2026-12-27：同类回执折叠（488 条同文案 CANCEL_FAILED 合并成 1 行 ×488，避免刷屏）
-        agg_receipts = []
-        for f in receipts:
-            key = (f.get('status'), f.get('reason'))
-            if (agg_receipts and getattr(self, 'receipt_merge_chk', None) is not None
-                    and self.receipt_merge_chk.isChecked()
-                    and agg_receipts[-1][0] == key):
-                agg_receipts[-1][1]['_dup'] = int(agg_receipts[-1][1].get('_dup') or 1) + 1
-            else:
-                agg_receipts.append((key, dict(f)))
-        receipts = [x[1] for x in agg_receipts]
 
         def _deal_color(j, v, r):
             if j == 3:
@@ -2002,8 +2003,7 @@ class QmtMonitorTab(QWidget):
              for f in reversed(receipts)],
             _fill_color)
         self.seg_btns[2].setText("✅ 成交 %d" % deals_n)
-        self.seg_btns[3].setText("🧾 回执 %d" % (len(receipts) if getattr(self, 'receipt_merge_chk', None) is not None
-                                           and self.receipt_merge_chk.isChecked() else receipts_n))
+        self.seg_btns[3].setText("🧾 回执 %d" % _receipts_shown)
         # 2026-12-17：状态栏显示各数据源新鲜度（用户反馈"很多是12.16的数据"——
         # 根因是 fills.json / sim_positions.json 等桥接文件旧，但页面只显示日志 mtime，无法分辨）。
         _fresh = []

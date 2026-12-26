@@ -35,6 +35,7 @@ LOG_PATH = app_path(os.path.join("data", "auto_jobs_log.jsonl"))
 # 2026-12-25：任务执行通道（默认 paper 模拟盘；qmt=实盘，须二次确认 + 逐任务白名单）
 CHANNEL_PATH = app_path(os.path.join("data", "auto_jobs_channel.json"))
 RISK_PATH = app_path(os.path.join("data", "auto_jobs_risk.json"))
+PAPER_ORDERS_PATH = app_path(os.path.join("data", "auto_jobs_paper_orders.json"))
 LIVE_ALLOWED_TEMPLATES = ("single_buy",)   # 最小风险：仅「单票条件买入」可进实盘
 DEFAULT_CHANNEL = {"channel": "paper", "live_daily_max": 1, "daily_loss_limit": 1000.0}  # 实盘单日最多1笔；日亏损熔断1000元
 _INJECTED_LIVE_ENV = False
@@ -433,16 +434,65 @@ def reset_daily_loss():
     return st
 
 
+def _load_paper_orders():
+    try:
+        with open(PAPER_ORDERS_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        return list(d.get("orders") or []) if isinstance(d, dict) else []
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _save_paper_orders(rows):
+    try:
+        os.makedirs(os.path.dirname(PAPER_ORDERS_PATH), exist_ok=True)
+        tmp = PAPER_ORDERS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"orders": rows}, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, PAPER_ORDERS_PATH)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _quote_px(quote):
+    if isinstance(quote, dict):
+        for k in ("last", "price", "close", "last_price"):
+            try:
+                v = float(quote.get(k) or 0)
+                if v > 0:
+                    return v
+            except (TypeError, ValueError):
+                continue
+    try:
+        return float(quote or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _marketable(side, limit_px, quote):
+    q = _quote_px(quote)
+    if q <= 0 or not limit_px:
+        return True       # 无实时价时按原即时成交口径，保证离线/测试可用
+    return (q <= limit_px) if side == "buy" else (q >= limit_px)
+
+
 def pending_orders():
-    """在途委托：result=submitted 且未被 cancelled/filled/amended 撤销的流水。"""
+    """在途委托：paper 在途单簿 + 实盘 submitted 流水（排除已撤/已改）。"""
     closed = set()
     logs = _all_logs()
     for r in logs:
         if r.get("cancels_order"):
             closed.add(str(r["cancels_order"]))
     out = []
+    for po in _load_paper_orders():
+        if po.get("status") == "pending":
+            item = dict(po)
+            item["result"] = "submitted"
+            item["paper_order_id"] = po.get("order_id")
+            out.append(item)
     for idx, r in enumerate(logs):
-        if r.get("result") == "submitted" and str(r.get("ts")) not in closed:
+        if r.get("result") == "submitted" and str(r.get("ts")) not in closed \
+                and not r.get("paper_order_id"):
             item = dict(r)
             item["_log_idx"] = idx
             out.append(item)
@@ -450,25 +500,35 @@ def pending_orders():
 
 
 def cancel_order(rec, reason="人工撤单"):
-    """撤单：优先写 QMT 文件桥 cancel_orders.json，再记任务流水；paper 即时成交无在途单。"""
+    """撤单：paper 撤在途单簿；实盘按 order_id 写 QMT 桥 cancel_orders.json。"""
     rec = rec or {}
     ans = {"ok": False, "reason": ""}
-    order_id = str(rec.get("order_id") or "")
+    order_id = str(rec.get("paper_order_id") or rec.get("order_id") or "")
     symbol = rec.get("symbol") or ""
-    bridge = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__)))), "data", "qmt_bridge", "orders.json")
-    if order_id and os.path.isfile(bridge):
-        try:
-            from live import qmt_bridge_order as _QBO  # noqa: PLC0415
-            r = _QBO.submit_cancel_by_order_id([order_id], reason=reason)
-            ans = {"ok": True, "reason": "已写 QMT 撤单桥接：%s（%s）"
-                   % (order_id, str(r)[:80])}
-        except Exception as e:  # noqa: BLE001
-            ans = {"ok": False, "reason": "撤单桥接失败：%s" % str(e)[:100]}
+    rows = _load_paper_orders()
+    hit = [p for p in rows if p.get("order_id") == order_id and p.get("status") == "pending"]
+    if hit:
+        for p in hit:
+            p["status"] = "cancelled"
+            p["cancel_ts"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        _save_paper_orders(rows)
+        ans = {"ok": True, "reason": "模拟盘在途单已撤销：%s（%s %s）"
+               % (order_id, symbol, hit[0].get("side"))}
     elif rec.get("live"):
-        ans = {"ok": False, "reason": "无 order_id，无法定位 QMT 在途单"}
+        bridge = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))), "data", "qmt_bridge", "orders.json")
+        if order_id and os.path.isfile(bridge):
+            try:
+                from live import qmt_bridge_order as _QBO  # noqa: PLC0415
+                r = _QBO.submit_cancel_by_order_id([order_id], reason=reason)
+                ans = {"ok": True, "reason": "已写 QMT 撤单桥接：%s（%s）"
+                       % (order_id, str(r)[:80])}
+            except Exception as e:  # noqa: BLE001
+                ans = {"ok": False, "reason": "撤单桥接失败：%s" % str(e)[:100]}
+        else:
+            ans = {"ok": False, "reason": "无 order_id，无法定位 QMT 在途单"}
     else:
-        ans = {"ok": False, "reason": "paper 模拟盘即时成交，无在途单可撤（可改任务参数重新触发）"}
+        ans = {"ok": False, "reason": "该模拟单已即时成交或无在途单（可在任务设置改参数重新触发）"}
     if ans["ok"]:
         append_log({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     "job_id": rec.get("job_id"), "job": rec.get("job"),
@@ -479,12 +539,23 @@ def cancel_order(rec, reason="人工撤单"):
 
 
 def amend_order(rec, price=None, qty=None, reason="人工改单"):
-    """改单 = 撤原单（若在途）+ 记录新参数；paper 下直接改任务参数等待下轮触发。"""
+    """改单 = 撤原单 + 改价/量：paper 直接改在途单簿；实盘撤原单并记新参数。"""
     rec = rec or {}
-    c = cancel_order(rec, reason=reason + "（撤原单）") if rec.get("result") == "submitted" \
-        else {"ok": True, "reason": "无在途单"}
     new_px = float(price) if price is not None else float(rec.get("price") or 0)
     new_qty = int(qty) if qty is not None else int(rec.get("qty") or 0)
+    order_id = str(rec.get("paper_order_id") or rec.get("order_id") or "")
+    rows = _load_paper_orders()
+    hit = [p for p in rows if p.get("order_id") == order_id and p.get("status") == "pending"]
+    if hit:
+        for p in hit:
+            p["price"] = new_px
+            p["qty"] = new_qty
+            p["amend_ts"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        _save_paper_orders(rows)
+        c = {"ok": True, "reason": "模拟盘在途单已改价/改量"}
+    else:
+        c = cancel_order(rec, reason=reason + "（撤原单）") \
+            if rec.get("result") == "submitted" else {"ok": True, "reason": "无在途单"}
     append_log({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "job_id": rec.get("job_id"), "job": rec.get("job"),
                 "symbol": rec.get("symbol"), "side": rec.get("side"),
@@ -986,6 +1057,7 @@ class JobEngine(object):
             return {"ok": False, "skipped": "行情不可用：%s" % quotes["_err"],
                     "orders": [], "ts": self.last_ts}
         self.last_quotes = quotes
+        self._match_paper_orders(quotes)
         positions = self.positions()
         done = []
         for job in jobs:
@@ -1002,13 +1074,14 @@ class JobEngine(object):
                 sym = it.get("symbol") or job.get("symbol")
                 if not sym:
                     continue
-                self._place(job, sym, it, done)
-                # 一轮内更新持仓快照，避免同 tick 重复买入
-                pos = positions.setdefault(sym, {"symbol": sym, "qty": 0, "cost": 0})
-                if it["side"] == "buy":
-                    pos["qty"] = int(pos.get("qty") or 0) + int(it["qty"])
-                else:
-                    pos["qty"] = max(0, int(pos.get("qty") or 0) - int(it["qty"]))
+                rec = self._place(job, sym, it, done)
+                # 一轮内更新持仓快照，避免同 tick 重复买入（挂在途单未成交不计持仓）
+                if rec and rec.get("result") == "filled":
+                    pos = positions.setdefault(sym, {"symbol": sym, "qty": 0, "cost": 0})
+                    if it["side"] == "buy":
+                        pos["qty"] = int(pos.get("qty") or 0) + int(it["qty"])
+                    else:
+                        pos["qty"] = max(0, int(pos.get("qty") or 0) - int(it["qty"]))
         self.save()
         return {"ok": True, "orders": done, "ts": self.last_ts, "quotes": len(quotes),
                 "live": bool(self.live), "gateway": self.gateway_name}
@@ -1036,6 +1109,34 @@ class JobEngine(object):
             return "实盘单日上限已达（%d/%d 笔）" % (used, cap)
         return ""
 
+    def _match_paper_orders(self, quotes):
+        """模拟盘在途单按实时价撮合：买价≥限价 / 卖价≤限价即成交。"""
+        rows = _load_paper_orders()
+        if not rows:
+            return
+        changed = False
+        now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        for p in rows:
+            if p.get("status") != "pending":
+                continue
+            q = (quotes or {}).get(p.get("symbol"))
+            if not _marketable(p.get("side"), float(p.get("price") or 0), q):
+                continue
+            o = self._tg.Order(p["symbol"], p["side"], int(p["qty"]),
+                               float(p.get("price") or 0), "limit", reason=p.get("note") or "paper挂单成交")
+            res = self.gw.place([o], reason="auto_job_paper_match")
+            if res.get("ok"):
+                p["status"] = "filled"
+                p["fill_ts"] = now_ts
+                changed = True
+                append_log({"ts": now_ts, "job_id": p.get("job_id"), "job": p.get("job"),
+                            "template": p.get("template"), "symbol": p.get("symbol"),
+                            "side": p.get("side"), "qty": p.get("qty"), "price": p.get("price"),
+                            "note": "模拟盘在途单触发成交", "result": "filled",
+                            "paper_order_id": p.get("order_id"), "fills_order": p.get("ts")})
+        if changed:
+            _save_paper_orders(rows)
+
     def _place(self, job, symbol, intent, done):
         ok_loss, why_loss = check_daily_loss()
         if not ok_loss:
@@ -1062,6 +1163,26 @@ class JobEngine(object):
                                intent.get("price") or 0.0, "limit",
                                reason="[%s] %s" % (job.get("name") or job.get("id"),
                                                    intent.get("note") or ""))
+        # 模拟盘限价单：触发价已过限价即时成交，否则进在途单簿（可撤/改，下轮按实时价撮合）
+        if not self.live and not _marketable(intent["side"], float(intent.get("price") or 0),
+                                             (self.last_quotes or {}).get(symbol)):
+            oid = "P%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"), uuid.uuid4().hex[:6])
+            rows = _load_paper_orders()
+            rows = [p for p in rows if p.get("status") == "pending"][-199:]
+            rows.append({"order_id": oid, "ts": self.last_ts, "job_id": job.get("id"),
+                         "job": job.get("name"), "template": job.get("template"),
+                         "symbol": symbol, "side": intent["side"], "qty": intent["qty"],
+                         "price": float(intent.get("price") or 0),
+                         "note": intent.get("note") or "", "status": "pending"})
+            _save_paper_orders(rows)
+            rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
+                   "template": job.get("template"), "symbol": symbol, "side": intent["side"],
+                   "qty": intent["qty"], "price": intent.get("price"),
+                   "note": intent.get("note"), "dry_run": True, "live": False,
+                   "paper_order_id": oid, "order_id": oid, "result": "submitted"}
+            append_log(rec)
+            done.append(rec)
+            return rec
         res = self.gw.place([order], reason="auto_job")
         route, order_id = "", ""
         try:

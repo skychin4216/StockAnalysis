@@ -972,7 +972,7 @@ class AutoTradeTab(QWidget):
         log_v = QVBoxLayout(log_page)
         log_v.setContentsMargins(0, 0, 0, 0)
         log_bar = QHBoxLayout()
-        self.log_bar_lbl = QLabel("选中「已报(submitted)」流水可撤单/改单；paper 即时成交无在途单")
+        self.log_bar_lbl = QLabel("选中「已报(submitted)」流水可撤单/改单；paper 限价未触及时挂在途单，下轮按实时价撮合")
         self.log_bar_lbl.setStyleSheet("color:#8A8F98;")
         log_bar.addWidget(self.log_bar_lbl, 1)
         b_cancel = QPushButton("❌ 撤单")
