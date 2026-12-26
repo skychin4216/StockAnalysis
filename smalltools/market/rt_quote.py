@@ -160,6 +160,16 @@ def _qmt_ticks(max_age=180.0):
 _QMT_SRC_CACHE = {}
 
 
+def _in_a_session():
+    """A股交易时段（工作日 09:15~15:05）；非交易时段现价可用最近交易日收盘。"""
+    import datetime as _dt
+    now = _dt.datetime.now()
+    if now.weekday() >= 5:
+        return False
+    hhmm = now.hour * 100 + now.minute
+    return 915 <= hhmm <= 1505
+
+
 def _qmt_live_map(max_age=180.0):
     """聚合 QMT 本地实时源（用户口径：**PC 所有数据 QMT 优先**）。
 
@@ -221,9 +231,12 @@ def _qmt_live_map(max_age=180.0):
         except Exception:  # noqa: BLE001
             pass
 
-    # 3) kline_export.json 当日 bar（严格 date==今天，绝不用旧收盘当实时价）
+    # 3) kline_export.json 当日 bar（交易时段严格 date==今天，绝不用旧收盘当实时价）
+    # 2026-12-25：非交易时段（含凌晨/盘前/周末）用 QMT 最近交易日收盘，避免为拿收盘价
+    # 走外网 rt_quote（首次 requests 导入+SSL 在后台线程持 GIL，切持仓页卡 1~2s）。
     p_ke = os.path.join(ROOT, "data", "qmt_bridge", "kline_export.json")
-    if _fresh(p_ke, max(600.0, max_age)):
+    in_sess = _in_a_session()
+    if in_sess and _fresh(p_ke, max(600.0, max_age)):
         try:
             doc = _json.load(_io.open(p_ke, encoding="utf-8"))
             for k, arr in (doc.get("bars") or {}).items():
@@ -244,6 +257,25 @@ def _qmt_live_map(max_age=180.0):
                     "src": "qmt_kline_today"})
         except Exception:  # noqa: BLE001
             pass
+    elif not in_sess:
+        try:
+            if os.path.isfile(p_ke) and now - os.path.getmtime(p_ke) <= 3 * 86400:
+                doc = _json.load(_io.open(p_ke, encoding="utf-8"))
+                for k, arr in (doc.get("bars") or {}).items():
+                    if not arr:
+                        continue
+                    last = arr[-1]
+                    px = float(last.get("close") or 0)
+                    if px <= 0:
+                        continue
+                    c6 = str(k).split(".")[0][-6:]
+                    out.setdefault(c6, {
+                        "price": px, "pre_close": 0.0,
+                        "open": float(last.get("open") or 0), "high": float(last.get("high") or px),
+                        "low": float(last.get("low") or px), "volume": float(last.get("volume") or 0),
+                        "src": "qmt_kline_last", "time": str(last.get("date") or "")})
+        except Exception:  # noqa: BLE001
+            pass
     return out
 
 
@@ -257,21 +289,11 @@ def rt_quote(codes):
         做T/解套/账户/委托多处取价不重复打网络。
     返回值结构不变；失败时若仍有旧缓存则回旧价（UI 不至于空表）。
     """
-    import requests
-    from ingest.data_mode import check_live
-    check_live("tencent")
     if isinstance(codes, str):
         codes = [codes]
     codes = [c for c in (codes or []) if c]
     if not codes:
         return {}
-
-    global _SESSION
-    if _SESSION is None:
-        _SESSION = requests.Session()
-        _SESSION.headers.update({
-            "User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
-    sess = _SESSION
 
     now = time.time()
     ttl = _ttl()
@@ -310,6 +332,17 @@ def rt_quote(codes):
                 need.append(k)
     if not need:
         return out
+
+    # 2026-12-25：requests / 外网校验延迟到真正需要联网才加载（QMT 已覆盖时零 import 开销）
+    import requests
+    from ingest.data_mode import check_live
+    check_live("tencent")
+    global _SESSION
+    if _SESSION is None:
+        _SESSION = requests.Session()
+        _SESSION.headers.update({
+            "User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"})
+    sess = _SESSION
 
     url = "https://qt.gtimg.cn/q=" + ",".join(need)
     try:

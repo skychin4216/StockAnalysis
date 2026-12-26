@@ -1011,9 +1011,8 @@ object NodeRegistry {
         // 恐慌日抄底 dip_buy（规则/参数在 assets/usecases/dip_buy_pipeline.xml，双端同源）
         register("dip_market_gate") { _, config ->
             com.chin.stockanalysis.strategy.topology.nodes.DipMarketGateNode(
-                streakReq = config["streakDown"]?.toIntOrNull() ?: 3,
-                p5Drop = config["p5Drop"]?.toDoubleOrNull() ?: -6.0,
-                dayDrop = config["dayDrop"]?.toDoubleOrNull() ?: -1.5
+                mode = config["mode"] ?: "three_buy_points",
+                source = config["source"] ?: "market/buy_point_signal.py"
             )
         }
         register("dip_stock_signal") { _, config ->

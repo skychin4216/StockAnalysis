@@ -72,6 +72,15 @@ class PaperMonitorTab(QWidget):
             "QPushButton:hover{background:#1976D2;}")
         self.btn_refresh.clicked.connect(self.refresh)
         head.addWidget(self.btn_refresh)
+        # 2026-12-24：模拟盘巡诊统一走 QMT 页「模拟账户」视角（三账户互斥切换）
+        self.btn_patrol = QPushButton("📈 信号巡诊")
+        self.btn_patrol.setToolTip("切到 QMT 页 → 模拟账户 → 巡诊（D+1~D+5 后续价格）")
+        self.btn_patrol.setStyleSheet(
+            "QPushButton{background:#123a4d;color:#4FC3F7;border:1px solid #4FC3F7;"
+            "border-radius:6px;padding:4px 12px;font-size:15px;}"
+            "QPushButton:hover{background:#1b526d;}")
+        self.btn_patrol.clicked.connect(self._goto_sim_patrol)
+        head.addWidget(self.btn_patrol)
         root.addLayout(head)
 
         kpis = QHBoxLayout()
@@ -310,3 +319,41 @@ class PaperMonitorTab(QWidget):
 
         self.status.setText("最近刷新 %s ｜ 持仓 %d 只 ｜ 流水 %d 条（仅策略信号，不含手动/QMT实盘/做T）"
                             % (time.strftime("%H:%M:%S"), len(positions), len(rows)))
+
+    def _goto_sim_patrol(self):
+        """跳到 QMT 页并切「模拟账户」→「📈 巡诊」（跨嵌套 TabWidget + LazyTab）。"""
+        from PyQt5.QtWidgets import QTabWidget
+        top = self
+        while top.parent() is not None:
+            top = top.parent()
+        tabs_all = [top] + top.findChildren(QTabWidget)
+        for tw in tabs_all:
+            if not isinstance(tw, QTabWidget):
+                continue
+            for i in range(tw.count()):
+                t = tw.widget(i)
+                try:
+                    real = getattr(t, "_lazy_real", None)
+                    if real is None and hasattr(t, "_ensure_real"):
+                        real = t._ensure_real()
+                    if real is None:
+                        real = t
+                    if hasattr(real, "scope_btns") and hasattr(real, "seg_btns"):
+                        # 逐层把父 TabWidget 切到含目标页的那一项
+                        # （QTabWidget 的页面实际挂在内部 QStackedWidget 下，须沿 parent 链找）
+                        node = t.parent()
+                        while node is not None:
+                            if isinstance(node, QTabWidget):
+                                j = node.indexOf(t)
+                                if j >= 0:
+                                    node.setCurrentIndex(j)
+                            node = node.parent()
+                        real._set_scope("sim")
+                        for j, b in enumerate(real.seg_btns):
+                            if "巡诊" in b.text():
+                                real.stack.setCurrentIndex(j)
+                                break
+                        return
+                except Exception as e:  # noqa: BLE001
+                    print('[paper_monitor] 跳转巡诊失败: %s' % e, file=sys.stderr, flush=True)
+                    continue

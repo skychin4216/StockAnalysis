@@ -42,6 +42,8 @@ object ResonanceAmbushKit {
     // （原 LOOKBACK_DAYS=0 只看当天，信号一出隔天就消失、无法回看）
     const val LOOKBACK_DAYS = 5
     const val MIN_RESONANCE = 3       // ≥3 个信号同日共振才显示
+    /** 2026-12-25 严格共振闸门；12-26 细化：信号日当天 买>=3 且 卖=0（同日卖点失效；次日卖点+下跌失效）。 */
+    const val MIN_NET_RESONANCE = 3
     /** P0 修复：埋伏扫描与详情页「指标信号」页必须同根数，否则 MACD/RSI/OBV 递推到末根的值不同 → 圈对不上。 */
     const val RESONANCE_BARS = 80
 
@@ -79,6 +81,27 @@ object ResonanceAmbushKit {
     )
 
     data class Group(val date: String, val hits: List<Hit>)
+
+    /**
+     * 逐日「同向不同指标信号数」原始计数（不做 >=2 共振截断），与 PC
+     * `resonance_signals._signal_points` 的 buy/sell 集合口径完全一致，
+     * 用来判「信号日当天 买>=3 且 卖=0」的严格共振闸门。
+     */
+    private fun rawSignalCounts(
+        outcome: com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Outcome,
+        n: Int
+    ): Pair<Map<Int, Int>, Map<Int, Int>> {
+        fun one(sel: (com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Plot) -> List<Int>): Map<Int, Int> {
+            val cnt = HashMap<Int, MutableSet<com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig>>()
+            outcome.plots.forEach { (sig, pl) ->
+                sel(pl).forEach { idx ->
+                    if (idx in 0 until n) cnt.getOrPut(idx) { HashSet() }.add(sig)
+                }
+            }
+            return cnt.mapValues { it.value.size }
+        }
+        return one { it.buys } to one { it.sells }
+    }
 
     /** 2026-11-18 用户Q5：垃圾股过滤单一来源（埋伏/备选池共用）。
      *  ST、*ST、退市、北交、ETF 一律不展示（与 PC _pool_filters.is_tradeable_code 对齐）。
@@ -276,10 +299,24 @@ object ResonanceAmbushKit {
             val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
                 .evaluate(bars, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
                 ?: continue
-            // 2026-11-16 用户最终口径：埋伏 = 当日 **≥3 信号共振买** 且 **无卖共振**；不看涨幅。
-            val (buyMap, sellMap) = TechChartKit.resonanceOf(outcome, n)
+            // 2026-12-25：净共振用逐信号原始计数（与 PC _signal_points 同口径）。
+            val (rawBuy, rawSell) = rawSignalCounts(outcome, n)
+            // 2026-12-26 信号日口径（细化）：当天买>=3 且当天无卖点（同日卖点→买点失效）；
+            //   次日出现卖点且收盘下跌→前一日买点失效。信号日后不再做无卖共振后视过滤。
+            fun signalDayOk(d: Int): Boolean {
+                val b = rawBuy[d] ?: 0
+                val s = rawSell[d] ?: 0
+                return s == 0 && b >= MIN_RESONANCE
+            }
+            fun nextDayInvalid(d: Int): Boolean {
+                if (d + 1 >= n) return false
+                val s1 = rawSell[d + 1] ?: 0
+                val c0 = bars[d].close.toDouble()
+                val c1 = bars[d + 1].close.toDouble()
+                return s1 > 0 && c0 > 0.0 && c1 > 0.0 && c1 < c0
+            }
             val lowest = maxOf(0, n - 1 - LOOKBACK_DAYS)
-            val lastBuy = (n - 1 downTo lowest).firstOrNull { (buyMap[it] ?: 0) >= MIN_RESONANCE }
+            val lastBuy = (n - 1 downTo lowest).firstOrNull { d -> signalDayOk(d) && !nextDayInvalid(d) }
             // 2026-12-14 用户需求：增第四路「MACD 从股池筛选从绿翻红的票」。
             // 与共振同表（新增 MACD 列），互不排斥：共振命中时也标 MACD 状态。
             val macdR = runCatching {
@@ -289,11 +326,8 @@ object ResonanceAmbushKit {
             val d: Int
             val trendLabel: String
             if (lastBuy != null) {
-                // 2026-11-19 审查修：卖共振阈值与详情页K线统一到 ≥2（K线 green 点=2信号卖共振）。
-                // 旧版用 ≥3，导致"买3+卖2同日"埋伏列出、详情页却画绿点，视觉对不上。
-                // 且用户口径是"买入强共振后没有卖出信号" → 买日及之后有任何 ≥2 卖共振就排除。
-                val hasSellAfter = (lastBuy until n).any { (sellMap[it] ?: 0) >= 2 }
-                if (hasSellAfter) continue
+                // 2026-12-26：信号日当天已按 signalDayOk 判定；信号日之后不再做「无卖共振」后视过滤
+                // （之后的卖共振由退出/反T处理，不是否决买入信号的理由）。
                 // 2026-11-17 趋势必要条件（用户口径）：共振≥3 还不够，趋势必须向上/有支撑。
                 // 剑桥科技这类中枢持续下移的票，即使最低位共振买也不入选 —— 风险太大。
                 val trend = com.chin.stockanalysis.strategy.gate.TrendGate.evaluate(bars)
@@ -306,7 +340,7 @@ object ResonanceAmbushKit {
                 }
                 // 2026-11-18 用户口径①：历史「买共振后均收益≤0」的票不能买（有效性过滤）。
                 // 样本不足(<2笔)保守放行，不误杀新票；已验证无效的进观察区标注。
-                val eff = ResonanceTradeAlgo.effectiveness(bars, buyMap, sellMap, code)
+                val eff = ResonanceTradeAlgo.effectiveness(bars, rawBuy, rawSell, code)
                 if (eff.n >= 2 && !eff.valid) {
                     if (code in allWatch) weakTrend.add(code to
                         "共振历史均收益${"%.2f".format(eff.avgPct)}%·胜率${"%.0f".format(eff.winPct)}%（买入无效）")
@@ -320,7 +354,7 @@ object ResonanceAmbushKit {
                 d = n - 1 - (macdR?.daysAgo ?: 0)
                 trendLabel = "MACD绿翻红"
             }
-            val strength = buyMap[d] ?: 0
+            val strength = rawBuy[d] ?: 0
             val sigDate = snaps[d].date
             val sigClose = snaps[d].close
             val gain = if (d >= 1 && sigClose > 0 && snaps[d - 1].close > 0) {
@@ -387,6 +421,12 @@ object ResonanceAmbushKit {
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
         val hitCodes = hits.map { it.code }.toSet()
         val weakTrendMap = weakTrend.toMap()
+        // 2026-12-24：自选票的历史信号日记录在 notes（共振埋伏(信号YYYY-MM-DD)），
+        // 观察区按该信号日补算 D+1~D+10（原来观察区一律给 10 个 null，前几天埋伏选中的票
+        // 华微电子/海峡创新等巡诊数据全空）。
+        val watchNotes: Map<String, String> = runCatching {
+            db.userWatchlistDao().getAll().associate { it.stockCode to (it.notes ?: "") }
+        }.getOrDefault(emptyMap())
         val watching = mutableListOf<Hit>()
         for (wc in allWatch) {
             if (wc in hitCodes) continue
@@ -406,8 +446,59 @@ object ResonanceAmbushKit {
             val g = if (prev > 0) (last.close / prev - 1.0) * 100.0 else 0.0
             val watchNote = weakTrendMap[wc]?.let { "共振达标·$it（趋势闸拦截）" }
                 ?: "当日无≥${MIN_RESONANCE}买共振"
-            // 信号价 = 当前实时价(用户口径)；D+1~D+10 是未来数据，今日信号还没有未来根，
-            // 显式给5个null显示"—"（原循环 k=size-1+d 恒越界，是死逻辑）。
+            // 2026-12-24：定位历史信号日（优先 notes 里记的日期，其次在近 60 根里找最近一次 ≥3 买共振），
+            // 用信号日收盘作信号价补算 D+1~D+10 最高/最低涨幅，旧的观察中票也能看到巡诊数据。
+            var si = -1
+            var wBuyCount = 0
+            val noteSig = Regex("信号(\\d{4}-\\d{2}-\\d{2})")
+                .find(watchNotes[wc] ?: "")?.groupValues?.getOrNull(1) ?: ""
+            if (noteSig.isNotBlank()) si = sn.indexOfFirst { it.date == noteSig }
+            try {
+                val wbars = TechChartKit.barsOf(com.chin.stockanalysis.util.DailySnapshotSanitizer.sanitize(sn))
+                val wout = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
+                    .evaluate(wbars, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
+                if (wout != null) {
+                    val (wbm, _wsm) = TechChartKit.resonanceOf(wout, sn.size)
+                    if (si >= 0) {
+                        wBuyCount = wbm[si] ?: 0
+                    } else {
+                        val lo = maxOf(0, sn.size - 1 - 60)
+                        for (i in (sn.size - 1) downTo lo) {
+                            val bc = wbm[i] ?: 0
+                            if (bc >= MIN_RESONANCE) { si = i; wBuyCount = bc; break }
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+            if (si >= 0 && sn[si].close > 0) {
+                val sigPx = sn[si].close
+                val dn = mutableListOf<Pair<Double, Double>?>()
+                for (d in 1..10) {
+                    val j = si + d
+                    if (j < sn.size) {
+                        val day = sn[j]
+                        val hi = if (day.high > 0) day.high else day.close
+                        val lo = if (day.low > 0) day.low else day.close
+                        dn.add((hi / sigPx - 1.0) * 100.0 to (lo / sigPx - 1.0) * 100.0)
+                    } else dn.add(null)
+                }
+                val wSigDate = sn[si].date
+                val wGain = if (si >= 1 && sn[si - 1].close > 0) {
+                    (sigPx / sn[si - 1].close - 1.0) * 100.0
+                } else 0.0
+                val seenW = firstSeen["$wc|$wSigDate"]
+                val wMacd = runCatching {
+                    MacdTurnAlgo.hit(sn.map { it.close }, MacdTurnAlgo.LOOKBACK)
+                }.getOrNull()?.takeIf { it.hit }?.text() ?: ""
+                watching.add(Hit(wc, last.name, last.close, wSigDate, wGain,
+                    wBuyCount, watchNote,
+                    latestGainPct = g, trendLabel = "观察中", signalPrice = sigPx,
+                    dnRange = dn, macdTurn = wMacd,
+                    signalTime = seenW?.time ?: "",
+                    hitPrice = seenW?.price ?: sigPx))
+                continue
+            }
+            // 无历史共振记录：维持原逻辑（当前观察中，D 列留空）
             val dn = List(10) { null as Pair<Double, Double>? }
             // 2026-12-14：观察中票也带 MACD 绿翻红标注（自选里同样需要看这个状态）
             val wMacd = runCatching {
@@ -438,8 +529,8 @@ object ResonanceAmbushKit {
         val macdNote = if (macdN > 0) " · 其中 MACD绿翻红 $macdN 只" else ""
         val poolNote = if (poolFallback) " · 股池未生成→回落全量(${allCodes.size})" else " · 股池${poolCodes.size}只"
         val note = if (groups.isEmpty())
-            "今日无「≥${MIN_RESONANCE}信号共振买且无卖」或「MACD绿翻红」的票$replenishNote$poolNote"
-        else "扫描 ${scanned} 只 · 今日命中 ${hits.size} 只（≥${MIN_RESONANCE}信号共振买且无卖" +
+            "今日无「信号日买≥${MIN_RESONANCE}且卖=0」共振买或「MACD绿翻红」的票$replenishNote$poolNote"
+        else "扫描 ${scanned} 只 · 今日命中 ${hits.size} 只（信号日买≥${MIN_RESONANCE}且卖=0" +
             " 或 MACD绿翻红）$macdNote$replenishNote$poolNote"
         if (timeDirty) saveFirstSeen(ctx, firstSeen)   // 首次命中时刻落盘，跨刷新/跨天保留
         ScanResult(groups, scanned, note, watching)
@@ -517,7 +608,7 @@ object ResonanceAmbushKit {
 
         box.addView(TextView(ctx).apply {
             text = "🔥 共振埋伏 + 强势龙头 + MACD翻红 · ${r.note}\n" +
-                "共振≥${MIN_RESONANCE}买信号 + 无卖出；强势=10日≥5板/连板，或首板/回踩·强分 · 两列都有值=双命中\n" +
+                "共振：信号日买≥${MIN_RESONANCE}且当天卖点=0（同日卖点→买点失效；次日卖点+下跌则前日失效）；强势=10日≥5板/连板，或首板/回踩·强分 · 两列都有值=双命中\n" +
                 "MACD=12/26/9 绿翻红（近3日金叉+当前红柱+站上MA20）：翻红=今日金叉 / 金叉D+n=距金叉n日\n" +
                 "强分=启动前特征分(0~100)：一字首板13%成强票、缩量首板7%、连跌≥5后4.9%、断板1~3日守MA5回撤≤15%达7~24%\n" +
                 "六维: C级·数字=六维分(≥5优) │ D型=超卖+前低+阳线+次日确认(四项同时,罕见) · D+n=当日最高/最低涨幅\n"

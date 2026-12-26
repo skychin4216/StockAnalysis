@@ -13,12 +13,15 @@
 <DagPipeline id="dip_buy_dag" name="dip_buy_pipeline" description="恐慌日抄底(超短线): 指数恐慌门控 → 热门跌透龙头扫描 → 离场参数打包">
 
   <NodeList>
-    <Node id="n_dip_gate" name="大盘恐慌门控" module="dip_market_gate">
+    <!-- 2026-12-26 改版（用户口径）：原「上证/科创50 连跌≥3+5日跌≥4%」门控 → 三类买点任一成立
+         ①恐慌性买点（跌停家数TOP3且倍增至2x + 全池均跌幅TOP3且倍增至2x）
+         ②左侧共振买点（四指数连续3日不创新低+收阳止跌）
+         ③右侧确认买点（左侧后5日内上证中阳≥1% + 多数指数放量≥1.2×前5日均量）
+         单一事实源 smalltools/market/buy_point_signal.py；APK 镜像 BuyPointGate.kt。 -->
+    <Node id="n_dip_gate" name="大盘三类买点门控" module="dip_market_gate">
       <config>
-        <param name="indexCodes" value="sh000001,sh000688" />
-        <param name="streakDown" value="3" />
-        <param name="p5Drop" value="-6.0" />
-        <param name="dayDrop" value="-1.5" />
+        <param name="mode" value="three_buy_points" />
+        <param name="source" value="market/buy_point_signal.py" />
       </config>
     </Node>
 

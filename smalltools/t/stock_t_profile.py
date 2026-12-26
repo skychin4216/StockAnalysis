@@ -31,7 +31,56 @@ DEFAULTS = {
     'bench': None,           # 关联大盘，None=自动按相关性选
     'dir_bias': 'auto',      # auto / rts(先卖) / tbuy(先买)
     'min_spread_pct': 1.0,   # 差价下限%（防止费用吃掉）
+    'lotMode': 'static',     # static=固定 lot / dynamic=分仓滚动(上限20%持仓) / full_roll=满仓滚动(有卖必买回)
 }
+
+
+ETF_PREFIXES = ('51', '52', '56', '58', '15', '16')
+_DIVIDEND_POOL = None
+
+
+def is_etf_code(code):
+    """ETF/LOF 代码口径（588/589/51x/15x/56x/16x）。"""
+    c6 = str(code)[-6:]
+    return c6.startswith(ETF_PREFIXES)
+
+
+def is_dividend_code(code):
+    """高息周期股池（dividend_watch.POOL_GROUPS），用于满仓滚动默认对象。"""
+    global _DIVIDEND_POOL
+    c6 = str(code)[-6:]
+    if _DIVIDEND_POOL is None:
+        pool = set()
+        try:
+            from dividend import dividend_watch as DW
+            for grp in (DW.POOL_GROUPS or {}).values():
+                for c in str(grp or "").split():
+                    pool.add(str(c)[-6:])
+        except Exception:  # noqa: BLE001
+            pass
+        _DIVIDEND_POOL = pool
+    return c6 in _DIVIDEND_POOL
+
+
+def default_roll_mode(code):
+    """2026-12-26 用户口径：满仓滚动专用于 ETF 与高息股票；其余默认分仓/静态。"""
+    return 'full_roll' if (is_etf_code(code) or is_dividend_code(code)) else 'static'
+
+
+def roll_mode(code):
+    """返回有效滚动模式 full_roll / dynamic / static（档案显式优先，否则按品种默认）。"""
+    try:
+        rec = dict((_load().get(str(code)[-6:]) or {}))
+    except Exception:  # noqa: BLE001
+        rec = {}
+    m = str(rec.get('lotMode') or '').strip().lower()
+    if m in ('full', 'full_roll', '满仓滚动'):
+        return 'full_roll'
+    if m in ('dynamic', '分仓滚动'):
+        return 'dynamic'
+    if m in ('static', '固定股数'):
+        return 'static'
+    return default_roll_mode(code)
 
 
 _CACHE = {"mtime": None, "doc": None}
@@ -158,6 +207,10 @@ def profile(code, refresh=False):
     merged.update({k: v for k, v in rec.items() if k != 'dynamic'})
     merged['dynamic'] = dyn
     merged['code'] = c6
+    merged['is_etf'] = is_etf_code(c6)
+    merged['is_dividend'] = is_dividend_code(c6)
+    if 'lotMode' not in rec:
+        merged['lotMode'] = default_roll_mode(c6)
     return merged
 
 
@@ -377,7 +430,7 @@ def predict_next_open(code=None, snaps=None):
             obv = [0.0] * len(cl)
             for i in range(1, len(cl)):
                 obv[i] = obv[i - 1] + (vol[i] if cl[i] > cl[i - 1] else (-vol[i] if cl[i] < cl[i - 1] else 0))
-            obv_up = obv[-1] > sum(obv[-6:-1])
+            obv_up = obv[-1] > sum(obv[-11:]) / 10.0 and obv[-1] > obv[-6]
             w = cl[-20:]
             m = sum(w) / 20
             sd = (sum((x - m) ** 2 for x in w) / 20) ** 0.5

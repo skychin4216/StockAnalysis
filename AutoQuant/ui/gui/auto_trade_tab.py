@@ -21,7 +21,8 @@ import time
 from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
+    QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+    QFormLayout, QGroupBox, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea,
     QSpinBox, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem,
     QTabWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget,
@@ -725,6 +726,7 @@ class AutoTradeTab(QWidget):
         self.current_id = None
         self.tick_thread = None
         self.running = False
+        self._channel = AJ.load_channel().get("channel", "paper")
         self._last_auto_ts = time.time()   # _init_engine() 已刷新一次，防止 showEvent 立即二次全量刷新
         self._build()
         self._init_engine()
@@ -742,23 +744,22 @@ class AutoTradeTab(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # ① 顶部：模式 + 账户 + 控制（2026-12-20：本页只跑模拟盘；实盘闸门在 QMT 页）
+        # ① 顶部控制行（2026-12-26 用户口径：删「任务管理 总资产…」与「交易通道」两行，
+        # 页面顶部已有具体账户展示；保留控件属性以免刷新/通道回调 AttributeError）
         head = QHBoxLayout()
         self.mode_lbl = QLabel("任务管理")
-        self.mode_lbl.setStyleSheet("font-weight:bold; color:#4FC3F7;")
-        self.mode_lbl.setFixedWidth(100)
-        head.addWidget(self.mode_lbl)
-
+        self.mode_lbl.hide()
         self.acct_lbl = QLabel("账户 —")
-        self.acct_lbl.setStyleSheet("font-weight:bold;")
-        head.addWidget(self.acct_lbl)
+        self.acct_lbl.hide()
         head.addStretch()
 
         self.run_chk = QCheckBox("⏱ 自动运行（交易时段每 20 秒判一次）")
+        self.run_chk.setToolTip("仅 paper 模拟盘（dry_run）：不会写 QMT orders.json、不会真实报单")
         self.run_chk.toggled.connect(self._toggle_run)
         head.addWidget(self.run_chk)
 
         self.tick_btn = QPushButton("⏭ 手动跑一轮")
+        self.tick_btn.setToolTip("仅 paper 模拟盘（dry_run），不报真单")
         self.tick_btn.clicked.connect(lambda: self._tick(force=True))
         head.addWidget(self.tick_btn)
 
@@ -773,41 +774,103 @@ class AutoTradeTab(QWidget):
         head.addWidget(self.refresh_btn)
         root.addLayout(head)
 
-        # ①b 实盘闸门（2026-12-22 四周期开关版）：总闸 TRADE_LIVE + 短线/中线/长线/基金
-        gate_box = QGroupBox("实盘闸门（仅对 QMT 实盘报单生效；模拟盘/选股统计始终运行；只拦新开仓买单）")
-        gate_lay = QHBoxLayout(gate_box)
-        gate_lay.setContentsMargins(8, 4, 8, 4)
-        gate_lay.setSpacing(10)
-        self._gate_checks = {}
-        self._gate_syncing = False
+        # ①0 交易通道（2026-12-25 实盘开关，最小风险）：
+        #     默认 paper 模拟盘；切 QMT 实盘须 TRADE_LIVE + 交易闸门 + 二次确认，
+        #     且只有勾选「允许实盘」的单票条件买入任务才会真实报单。
+        chan_box = QGroupBox("交易通道（默认 paper 模拟盘；QMT 实盘需二次确认 + 逐任务「允许实盘」白名单）")
+        chan_lay = QHBoxLayout(chan_box)
+        chan_lay.setContentsMargins(8, 4, 8, 4)
+        chan_lay.setSpacing(6)
+        self.chan_group = QButtonGroup(self)
+        self.chan_group.setExclusive(True)
+        self.chan_btns = {}
         for _key, _label, _tip in (
-            ("TRADE_LIVE", "总闸 TRADE_LIVE", "全局唯一总闸：关闭时所有真实报单都不允许（全模拟统计）"),
-            ("LIVE_SHORT", "短线 LIVE_SHORT", "短线选股新开仓买单放行"),
-            ("LIVE_MID", "中线 LIVE_MID", "中线选股新开仓买单放行"),
-            ("LIVE_LONG", "长线 LIVE_LONG", "长线选股新开仓买单放行"),
-            ("LIVE_FUND", "基金 LIVE_FUND", "基金新开仓买单放行"),
+            ("paper", "🧪 paper 模拟盘", "只落模拟账户 data/_paper_account.json，不发真单"),
+            ("qmt", "⚡ QMT 实盘", "真实报单：须通过总闸/闸门校验 + 二次确认；仅勾选「允许实盘」的单票条件买入会执行"),
         ):
-            cb = QCheckBox(_label)
-            cb.setToolTip(_tip)
-            cb.toggled.connect(lambda on, k=_key: self._on_gate_toggled(k, on))
-            self._gate_checks[_key] = cb
-            gate_lay.addWidget(cb)
-        self.gate_lbl = QLabel("实盘闸门：—")
-        self.gate_lbl.setStyleSheet("color:#8A8F98; font-size:15px;")
-        gate_lay.addWidget(self.gate_lbl)
-        gate_lay.addStretch()
-        root.addWidget(gate_box)
+            _b = QPushButton(_label)
+            _b.setCheckable(True)
+            _b.setCursor(Qt.PointingHandCursor)
+            _b.setToolTip(_tip)
+            _b.setStyleSheet(
+                "QPushButton{background:#1f242b;color:#9aa0a6;border:1px solid #2b3138;"
+                "border-radius:9px;padding:2px 10px;font-size:15px;}"
+                "QPushButton:checked{background:#123a4d;color:#4FC3F7;border-color:#4FC3F7;"
+                "font-weight:bold;}")
+            _b.clicked.connect(lambda _=False, k=_key: self._on_channel_click(k))
+            self.chan_group.addButton(_b)
+            self.chan_btns[_key] = _b
+            chan_lay.addWidget(_b)
+        chan_lay.addWidget(QLabel("实盘单日上限"))
+        self.live_cap = QSpinBox()
+        self.live_cap.setRange(1, 20)
+        self.live_cap.setValue(1)
+        self.live_cap.setSuffix(" 笔")
+        self.live_cap.setToolTip("实盘通道每交易日最多提交的实盘笔数（默认 1，仅统计 result=submitted/filled 的实盘单）")
+        self.live_cap.valueChanged.connect(self._on_live_cap_changed)
+        chan_lay.addWidget(self.live_cap)
+        self.chan_lbl = QLabel("🧪 当前：paper 模拟盘 · 不下真单")
+        self.chan_lbl.setStyleSheet("color:#66BB6A; font-weight:bold;")
+        chan_lay.addWidget(self.chan_lbl)
+        chan_lay.addStretch()
+        self.chan_box = chan_box
+        chan_box.setParent(self)
+        chan_box.hide()   # 2026-12-26 用户口径：删「交易通道」行（通道仍由 QMT系统状态页/回调维护）
 
-        # ①c 选股自动单参数（2026-12-22：与 data/qmt_bridge/auto_orders_config.json 同一份；
-        # 今天早盘设置的 max_orders / daily_max_orders / qty / enabled 在这里可直接改并覆盖保存）
-        root.addWidget(self._build_auto_order_box())
+        # ①a 2026-12-24 用户口径：默认不再显示 auto_jobs.json 里的「高息埋伏」任务，
+        # 改为「雷达top10 / 备选池埋伏 / 选股结果」三互斥来源；点击股票后在右侧设置下单触发条件。
+        src_row = QHBoxLayout()
+        src_row.setContentsMargins(0, 0, 0, 0)
+        src_row.setSpacing(6)
+        src_row.addWidget(QLabel("候选来源"))
+        self.cand_source = "radar"
+        self.cand_group = QButtonGroup(self)
+        self.cand_group.setExclusive(True)
+        self.cand_btns = {}
+        for key, label, tip in (
+            ("radar", "雷达top10", "data/picks/ambush_top5.json（雷达 TOP10 综合分）"),
+            ("ambush", "备选池埋伏", "data/picks/resonance_ambush.json（强共振埋伏）"),
+            ("picks", "选股结果", "后台自动选股推送结果（pick_ledger.jsonl 最近一轮）"),
+        ):
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.setChecked(key == self.cand_source)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(tip)
+            b.setStyleSheet(
+                "QPushButton{background:#1f242b;color:#9aa0a6;border:1px solid #2b3138;"
+                "border-radius:9px;padding:2px 12px;font-size:15px;}"
+                "QPushButton:checked{background:#123a4d;color:#4FC3F7;border-color:#4FC3F7;"
+                "font-weight:bold;}")
+            b.clicked.connect(lambda _=False, k=key: self._set_cand_source(k))
+            self.cand_group.addButton(b)
+            self.cand_btns[key] = b
+            src_row.addWidget(b)
+        self.jobs_view_btn = QPushButton("📋 已存任务")
+        self.jobs_view_btn.setCheckable(True)
+        self.jobs_view_btn.setToolTip("切回原条件单任务列表（auto_jobs.json）")
+        self.jobs_view_btn.clicked.connect(self._toggle_jobs_view)
+        src_row.addWidget(self.jobs_view_btn)
+        self.cand_meta = QLabel("")
+        self.cand_meta.setStyleSheet("color:#8A8F98; font-size:15px;")
+        src_row.addWidget(self.cand_meta)
+        src_row.addStretch()
+        root.addLayout(src_row)
 
+        # ①b 实盘闸门（2026-12-22 四周期开关版）已迁至「QMT系统状态」页（2026-12-26 用户口径）
+        #    本页只保留候选来源/任务模板/通道切换与下单任务设置。
+
+        # ①c 选股自动单参数已迁至右侧平级 Tab「🎯 选股自动单」（2026-12-26 用户口径）
         # ② 主体
         split = QSplitter(Qt.Horizontal)
 
         left = QWidget()
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
+        self.left_stack = QStackedWidget()
+        jobs_pane = QWidget()
+        jv = QVBoxLayout(jobs_pane)
+        jv.setContentsMargins(0, 0, 0, 0)
         toolbar = QHBoxLayout()
         self.new_btn = QToolButton()
         self.new_btn.setText("＋ 新建任务")
@@ -829,18 +892,40 @@ class AutoTradeTab(QWidget):
         self.del_btn.clicked.connect(self._del_job)
         toolbar.addWidget(self.del_btn)
         toolbar.addStretch()
-        lv.addLayout(toolbar)
+        jv.addLayout(toolbar)
 
-        self.job_table = QTableWidget(0, 7)
+        self.job_table = QTableWidget(0, 8)
         self.job_table.setHorizontalHeaderLabels(
-            ["状态", "名称", "标的", "模板", "触发条件", "今日/累计", "上次动作"])
+            ["状态", "名称", "标的", "模板", "触发条件", "实盘", "今日/累计", "上次动作"])
         self.job_table.verticalHeader().setVisible(False)
         self.job_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.job_table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.job_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.job_table.horizontalHeader().setStretchLastSection(True)
         self.job_table.itemSelectionChanged.connect(self._on_select)
-        lv.addWidget(self.job_table, 1)
+        jv.addWidget(self.job_table, 1)
+        self.left_stack.addWidget(jobs_pane)
+
+        cand_pane = QWidget()
+        cv = QVBoxLayout(cand_pane)
+        cv.setContentsMargins(0, 0, 0, 0)
+        self.cand_table = QTableWidget(0, 7)
+        self.cand_table.setHorizontalHeaderLabels(
+            ["代码", "名称", "参考价", "评分/共振", "周期/来源", "入选依据", "入选日"])
+        self.cand_table.verticalHeader().setVisible(False)
+        self.cand_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.cand_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.cand_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.cand_table.horizontalHeader().setStretchLastSection(True)
+        self.cand_table.itemSelectionChanged.connect(self._on_cand_select)
+        cv.addWidget(self.cand_table, 1)
+        tip = QLabel("点选中任意股票 → 右侧「任务设置」自动带入代码，设置下单触发条件后点「💾 保存任务」并「▶ 启用」")
+        tip.setStyleSheet("color:#8A8F98; font-size:15px;")
+        tip.setWordWrap(True)
+        cv.addWidget(tip)
+        self.left_stack.addWidget(cand_pane)
+        self.left_stack.setCurrentIndex(1)
+        lv.addWidget(self.left_stack, 1)
         split.addWidget(left)
 
         right = QTabWidget()
@@ -856,6 +941,14 @@ class AutoTradeTab(QWidget):
         self.save_btn.clicked.connect(self._save_job)
         top.addWidget(self.save_btn)
         pv.addLayout(top)
+        live_row = QHBoxLayout()
+        self.live_chk = QCheckBox("⚡ 允许实盘（仅「单票条件买入」支持；默认不勾=只模拟/拦截）")
+        self.live_chk.setToolTip(
+            "勾选后，本任务在 QMT 实盘通道下才会真实报单；未勾选时即使切到实盘也会被拦截并记流水")
+        self.live_chk.setChecked(False)
+        live_row.addWidget(self.live_chk)
+        live_row.addStretch()
+        pv.addLayout(live_row)
 
         self.stack = QStackedWidget()
         self.forms = {}
@@ -871,16 +964,44 @@ class AutoTradeTab(QWidget):
         self.tpl_lbl.setStyleSheet("color:#888;")
         pv.addWidget(self.tpl_lbl)
         right.addTab(page, "任务设置")
+        # 2026-12-26 用户口径：选股自动单参数与「任务设置」平级，放右侧独立页面 Tab
+        right.addTab(self._build_auto_order_box(), "🎯 选股自动单")
 
-        # 流水
+        # 流水（2026-12-27：补撤单/改单工具条）
+        log_page = QWidget()
+        log_v = QVBoxLayout(log_page)
+        log_v.setContentsMargins(0, 0, 0, 0)
+        log_bar = QHBoxLayout()
+        self.log_bar_lbl = QLabel("选中「已报(submitted)」流水可撤单/改单；paper 即时成交无在途单")
+        self.log_bar_lbl.setStyleSheet("color:#8A8F98;")
+        log_bar.addWidget(self.log_bar_lbl, 1)
+        b_cancel = QPushButton("❌ 撤单")
+        b_cancel.clicked.connect(self._on_cancel_order)
+        b_amend = QPushButton("✏️ 改单")
+        b_amend.clicked.connect(self._on_amend_order)
+        log_bar.addWidget(b_cancel); log_bar.addWidget(b_amend)
+        log_v.addLayout(log_bar)
         self.log_table = QTableWidget(0, 8)
         self.log_table.setHorizontalHeaderLabels(
             ["时间", "任务", "标的", "动作", "价格", "数量", "结果", "说明"])
         self.log_table.verticalHeader().setVisible(False)
+        self.log_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.log_table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.log_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.log_table.horizontalHeader().setStretchLastSection(True)
-        right.addTab(self.log_table, "📜 执行流水")
+        log_v.addWidget(self.log_table, 1)
+        right.addTab(log_page, "📜 执行流水")
+
+        # 2026-12-27：按任务绩效归因（FIFO 已实现盈亏 / 胜率 / 触发次数）
+        self.attr_job_table = QTableWidget(0, 7)
+        self.attr_job_table.setHorizontalHeaderLabels(
+            ["任务", "模板", "触发数", "平仓数", "胜率%", "已实现盈亏", "最近触发"])
+        self.attr_job_table.verticalHeader().setVisible(False)
+        self.attr_job_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.attr_job_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.attr_job_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.attr_job_table.horizontalHeader().setStretchLastSection(True)
+        right.addTab(self.attr_job_table, "📊 任务绩效归因")
 
         # 运行日志
         self.run_log = QTextEdit()
@@ -899,28 +1020,396 @@ class AutoTradeTab(QWidget):
 
     # ── 初始化 ──
     def _init_engine(self):
+        ch = AJ.load_channel()
+        self._channel = ch.get("channel") or "paper"
+        jobs = AJ.load_jobs()
         try:
-            self.engine = AJ.JobEngine("paper", dry_run=True)
-            self._log("交易网关就绪：paper 模拟盘（%s）" % AJ.JOBS_PATH)
+            if self._channel == "qmt":
+                try:
+                    self.engine = AJ.JobEngine("qmt", dry_run=False, jobs=jobs)
+                    self._log("交易网关就绪：⚡ QMT 实盘通道（单日上限 %d 笔，仅勾选「允许实盘」的单票条件买入会下真单）｜界面 v20261225a"
+                              % int(ch.get("live_daily_max") or 1))
+                except Exception as e:  # noqa: BLE001
+                    AJ.save_channel({"channel": "paper"})
+                    AJ.release_live_env()
+                    self._channel = "paper"
+                    self.engine = AJ.JobEngine("paper", dry_run=True, jobs=jobs)
+                    self._log("⚠ 上次的 QMT 实盘通道恢复失败（%s）→ 已自动回退 paper 模拟盘" % str(e)[:120])
+            else:
+                self.engine = AJ.JobEngine("paper", dry_run=True, jobs=jobs)
+                self._log("交易网关就绪：paper 模拟盘（%s）｜界面 v20261225a" % AJ.JOBS_PATH)
         except Exception as e:  # noqa: BLE001
             self.engine = None
             self._log("交易网关初始化失败：%s" % e)
             self.run_chk.setEnabled(False)
             self.tick_btn.setEnabled(False)
+        self._refresh_channel_ui()
         self.refresh_all()
+
+    # ── 交易通道（paper 模拟盘 / QMT 实盘）──
+    def _live_preflight(self):
+        """切 QMT 实盘前的硬校验：返回 (ok, blockers, notes)。任何一项不过 fail-closed。"""
+        blockers, notes = [], []
+        try:
+            from live import live_trade_switch as _lts
+            st = _lts.status()
+        except Exception as e:  # noqa: BLE001
+            return False, ["✗ 实盘开关模块不可用：%s" % e], []
+        if not st.get("TRADE_LIVE"):
+            blockers.append("✗ 总闸 TRADE_LIVE 未开启（data/live_trade_flags.json 或「QMT系统状态」页实盘闸门）")
+        else:
+            notes.append("✓ 总闸 TRADE_LIVE 已开启")
+        try:
+            from trade import trade_guard as _tg
+            g = _tg.load()
+        except Exception as e:  # noqa: BLE001
+            g = None
+            blockers.append("✗ 交易闸门 trade_guard 不可用：%s" % e)
+        if g is not None:
+            if not g.get("enabled"):
+                blockers.append("✗ 交易闸门 enabled=false（总开关关闭，真单会被拒）")
+            else:
+                notes.append("✓ 交易闸门 enabled=true")
+            if g.get("dryRun"):
+                blockers.append("✗ 交易闸门仍为影子模式 dryRun=true（真单会被拦下只记审计）\n"
+                                "   先运行：python smalltools/trade/trade_guard.py --set dryRun=false")
+            else:
+                notes.append("✓ 交易闸门 dryRun=false（真单放行，仍受单笔股数/金额/日笔数约束）")
+            notes.append("   闸门约束：单笔≤%s股 · 单笔金额≤%s · 每日≤%s笔"
+                         % (g.get("maxOrderQty"), g.get("maxOrderAmount") or "不限",
+                            g.get("dailyMaxOrders")))
+        try:
+            from core.broker_api.qmt_channels import qmt_channels
+            ch = qmt_channels() or {}
+            notes.append("· QMT 执行路径：%s（%s）"
+                         % (ch.get("preferred") or "—", str(ch.get("reason") or "")[:80]))
+        except Exception:  # noqa: BLE001
+            pass
+        jobs = self.engine.jobs if self.engine else AJ.load_jobs()
+        n_live = sum(1 for j in jobs if j.get("enabled") and j.get("allow_live")
+                     and j.get("template") in AJ.LIVE_ALLOWED_TEMPLATES)
+        n_blk = sum(1 for j in jobs if j.get("enabled") and not (
+            j.get("allow_live") and j.get("template") in AJ.LIVE_ALLOWED_TEMPLATES))
+        notes.append("· 已启用任务：允许实盘 %d 个 / 会被拦截 %d 个" % (n_live, n_blk))
+        if n_live == 0:
+            notes.append("⚠ 当前没有勾选「允许实盘」的已启用任务 → 切到实盘后也不会下真单")
+        notes.append("· 单日实盘上限：%d 笔（今日已下 %d 笔）"
+                     % (int(AJ.load_channel().get("live_daily_max") or 1), AJ.live_orders_today()))
+        return (not blockers), blockers, notes
+
+    def _on_channel_click(self, key):
+        if key == getattr(self, "_channel", "paper"):
+            self._refresh_channel_ui()
+            return
+        if key == "paper":
+            self._switch_channel("paper")
+            return
+        ok, blockers, notes = self._live_preflight()
+        if not ok:
+            QMessageBox.warning(self, "无法切换到 QMT 实盘",
+                                "以下前置条件未满足：\n\n" + "\n".join(blockers + [""] + notes))
+            self._refresh_channel_ui()
+            return
+        msg = ("确认切换到 QMT 实盘通道（真实报单）？\n\n" + "\n".join(notes) + "\n\n"
+               "切换后：\n"
+               "· 只有已启用且勾选「允许实盘」的单票条件买入任务会下真单\n"
+               "· 其它任务触发会被拦截并记流水（不会报单）\n"
+               "· 立即点「🛑 全部急停」= 暂停全部任务并切回 paper")
+        if QMessageBox.question(self, "切换 QMT 实盘", msg,
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) \
+                != QMessageBox.Yes:
+            self._refresh_channel_ui()
+            return
+        self._switch_channel("qmt")
+
+    def _switch_channel(self, key):
+        if self.engine:
+            try:
+                self.engine.save()
+            except Exception:  # noqa: BLE001
+                pass
+        jobs = self.engine.jobs if self.engine else AJ.load_jobs()
+        if key == "qmt":
+            try:
+                eng = AJ.JobEngine("qmt", dry_run=False, jobs=jobs)
+            except Exception as e:  # noqa: BLE001
+                AJ.save_channel({"channel": "paper"})
+                AJ.release_live_env()
+                QMessageBox.warning(self, "通道切换失败", str(e))
+                self._log("⚠ 切换到 QMT 实盘失败（已保持 paper）：%s" % str(e)[:160])
+                self._channel = "paper"
+                self._refresh_channel_ui()
+                return
+            AJ.save_channel({"channel": "qmt"})
+            self.engine = eng
+            self._channel = "qmt"
+            self._log("⚡ 已切换：QMT 实盘通道（单日上限 %d 笔；仅勾选「允许实盘」的单票条件买入会下真单）"
+                      % int(AJ.load_channel().get("live_daily_max") or 1))
+        else:
+            AJ.release_live_env()
+            AJ.save_channel({"channel": "paper"})
+            try:
+                self.engine = AJ.JobEngine("paper", dry_run=True, jobs=jobs)
+            except Exception as e:  # noqa: BLE001
+                self._log("⚠ 切回 paper 失败：%s" % str(e)[:160])
+            self._channel = "paper"
+            self._log("🧪 已切换：paper 模拟盘通道（不下真单）")
+        self._refresh_channel_ui()
+        self._refresh_jobs()
+        self._refresh_account()
+
+    def _on_live_cap_changed(self, v):
+        if getattr(self, "_chan_syncing", False):
+            return
+        AJ.save_channel({"live_daily_max": int(v)})
+        self._refresh_channel_ui()
+        self._log("实盘单日上限 → %d 笔" % int(v))
+
+    def _refresh_channel_ui(self):
+        if not hasattr(self, "chan_btns"):
+            return
+        ch = getattr(self, "_channel", "paper")
+        live = (ch == "qmt")
+        cap = max(1, int(AJ.load_channel().get("live_daily_max") or 1))
+        self._chan_syncing = True
+        try:
+            for k, b in self.chan_btns.items():
+                b.blockSignals(True)
+                b.setChecked(k == ch)
+                b.blockSignals(False)
+            if int(self.live_cap.value()) != cap:
+                self.live_cap.blockSignals(True)
+                self.live_cap.setValue(cap)
+                self.live_cap.blockSignals(False)
+        finally:
+            self._chan_syncing = False
+        if live:
+            self.chan_lbl.setStyleSheet("color:#FF5252; font-weight:bold;")
+            self.chan_lbl.setText("⚡ 当前：QMT 实盘 · 真实报单 · 单日上限 %d 笔 · 今日已下 %d 笔"
+                                  % (cap, AJ.live_orders_today()))
+        else:
+            self.chan_lbl.setStyleSheet("color:#66BB6A; font-weight:bold;")
+            self.chan_lbl.setText("🧪 当前：paper 模拟盘 · 不下真单")
+        tip = ("当前 QMT 实盘通道（dry_run=False）：仅勾选「允许实盘」的单票条件买入会真实报单"
+               if live else "当前 paper 模拟盘（dry_run）：不会写 QMT orders.json、不会真实报单")
+        self.run_chk.setToolTip(tip)
+        self.tick_btn.setToolTip(tip)
 
     def refresh_all(self):
         self._refresh_jobs()
+        self._refresh_candidates()
         self._refresh_account()
         self._refresh_log()
-        self._refresh_gates()
         self._refresh_auto_orders_cfg()
+
+    # ── 候选来源（雷达top10 / 备选池埋伏 / 选股结果）──
+    def _set_cand_source(self, key):
+        if key not in self.cand_btns:
+            return
+        self.cand_source = key
+        for k, b in self.cand_btns.items():
+            b.setChecked(k == key)
+        self.jobs_view_btn.setChecked(False)
+        self.left_stack.setCurrentIndex(1)
+        self._refresh_candidates()
+
+    def _toggle_jobs_view(self):
+        show_jobs = self.jobs_view_btn.isChecked()
+        self.left_stack.setCurrentIndex(0 if show_jobs else 1)
+        if show_jobs:
+            if not self.current_id and self.job_table.rowCount():
+                self.job_table.selectRow(0)
+        else:
+            self._refresh_candidates()
+
+    def _candidate_rows(self):
+        root = find_repo_root()
+        key = self.cand_source
+        rows = []
+        meta = ""
+        if key == "radar":
+            p = os.path.join(root, "data", "picks", "ambush_top5.json")
+            if os.path.isfile(p):
+                try:
+                    d = json.load(open(p, encoding="utf-8")) or {}
+                    items = d.get("items") or []
+                    for o in items:
+                        rows.append([o.get("code") or "", o.get("name") or "",
+                                     _fmt(o.get("price"), 3),
+                                     _fmt(o.get("score"), 1), "雷达TOP10",
+                                     str(o.get("reason") or " / ".join(o.get("sources") or []))[:90],
+                                     str(d.get("generated_at") or "")[:10]])
+                    meta = "雷达TOP10 %d 只 · %s" % (len(rows), str(d.get("generated_at") or "")[:16])
+                except Exception:  # noqa: BLE001
+                    pass
+        elif key == "ambush":
+            p = os.path.join(root, "data", "picks", "resonance_ambush.json")
+            if os.path.isfile(p):
+                try:
+                    d = json.load(open(p, encoding="utf-8")) or {}
+                    for g in (d.get("groups") or []):
+                        day = str(g.get("date") or "")
+                        for o in (g.get("hits") or []):
+                            rows.append([o.get("code") or "", o.get("name") or "",
+                                         _fmt(o.get("price"), 3),
+                                         ("共振%d" % int(o.get("buy_count") or 0)),
+                                         "埋伏",
+                                         str(o.get("trend_label") or o.get("bench") or "")[:90],
+                                         day])
+                    meta = "备选池埋伏 %d 只 · 更新 %s" % (len(rows), str(d.get("updated") or "")[:16])
+                except Exception:  # noqa: BLE001
+                    pass
+        else:
+            # 2026-12-25 修：原读 pick_ledger.jsonl 只有 短线 dag / dag+round。
+            # 「选股结果」改为四周期（短线/中线/长线/基金）：优先取最新四周期
+            # quad_refresh 或后台推送 last_publish（按 asof 选较新者），缺的周期补空。
+            periods = ("短线", "中线", "长线", "基金")
+            qdir = os.path.join(root, "data", "quad_refresh")
+            qdoc, qasof = {}, ""
+            try:
+                cand_files = sorted(
+                    [f for f in os.listdir(qdir) if f.endswith(".json") and f[:2] == "20"],
+                    reverse=True) if os.path.isdir(qdir) else []
+            except Exception:  # noqa: BLE001
+                cand_files = []
+            for fn in cand_files:
+                try:
+                    d = json.load(open(os.path.join(qdir, fn), encoding="utf-8")) or {}
+                except Exception:  # noqa: BLE001
+                    continue
+                if isinstance(d.get("types"), dict) and d.get("types"):
+                    qdoc = d
+                    qasof = str(d.get("asof") or fn[:10])
+                    break
+            lpub, lasof = {}, ""
+            lp = os.path.join(root, "data", "last_publish.json")
+            if os.path.isfile(lp):
+                try:
+                    d = json.load(open(lp, encoding="utf-8")) or {}
+                    g = d.get("groups") or {}
+                    if isinstance(g, dict) and g:
+                        lpub = g
+                        lasof = str(d.get("asof") or "")
+                except Exception:  # noqa: BLE001
+                    pass
+            if qdoc and (not lpub or qasof >= lasof):
+                groups = {k: ((qdoc.get("types") or {}).get(k) or []) for k in periods}
+                asof, src_lbl = qasof, "四周期"
+            elif lpub:
+                groups = {k: (lpub.get(k) or []) for k in periods}
+                asof, src_lbl = lasof, "后台推送"
+            else:
+                groups = {k: [] for k in periods}
+                asof, src_lbl = "", "无"
+            counts = {k: len(v) for k, v in groups.items()}
+            seen = set()
+            for pname in periods:
+                for o in groups.get(pname) or []:
+                    code = str(o.get("secid") or o.get("code") or "")
+                    if not code or (pname, code) in seen:
+                        continue
+                    seen.add((pname, code))
+                    nm = str(o.get("name") or "")
+                    if not nm or nm == code:
+                        try:
+                            from util.code_name import resolve_name
+                            nm = resolve_name(code, fallback=code, strict=False)
+                        except Exception:  # noqa: BLE001
+                            nm = code
+                            if len(nm) > 8 and nm[:2].lower() in ("sh", "sz", "bj"):
+                                nm = nm[2:8]
+                    detail = []
+                    if o.get("src_label"):
+                        detail.append(str(o["src_label"]))
+                    if o.get("wbo_flag"):
+                        detail.append("WBO·%s" % o["wbo_flag"])
+                    if o.get("board"):
+                        detail.append(str(o["board"]))
+                    if o.get("reason"):
+                        detail.append(str(o["reason"]))
+                    rows.append([code, nm,
+                                 _fmt(o.get("close") or o.get("price"), 3),
+                                 _fmt(o.get("score") or o.get("ratio"), 1),
+                                 pname,
+                                 " · ".join(detail)[:90], asof])
+            meta = ("%s选股结果 %s · 短线%d 中线%d 长线%d 基金%d"
+                    % (src_lbl, asof or "—", counts.get("短线", 0), counts.get("中线", 0),
+                       counts.get("长线", 0), counts.get("基金", 0)))
+        return rows, meta
+
+    def _refresh_candidates(self):
+        if not hasattr(self, "cand_table"):
+            return
+        rows, meta = self._candidate_rows()
+        self.cand_meta.setText(meta or "暂无候选")
+        self.cand_table.blockSignals(True)
+        self.cand_table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for c, v in enumerate(r):
+                self.cand_table.setItem(i, c, QTableWidgetItem(str(v)))
+        self.cand_table.clearSelection()
+        self.cand_table.blockSignals(False)
+
+    def _on_cand_select(self):
+        sel = self.cand_table.selectionModel().selectedRows()
+        if not sel:
+            return
+        row = sel[0].row()
+        if row >= self.cand_table.rowCount():
+            return
+        code = (self.cand_table.item(row, 0).text() or "").strip()
+        name = (self.cand_table.item(row, 1).text() or "").strip()
+        price = (self.cand_table.item(row, 2).text() or "").strip()
+        if not code:
+            return
+        frm = self.forms.get("single_buy")
+        if frm is None:
+            return
+        # 2026-12-25：点候选股 = 新建草稿（不立刻落盘 auto_jobs.json），点保存才生成任务
+        self.current_id = None
+        self.stack.setCurrentWidget(frm)
+        self.live_chk.setEnabled(True)
+        self.live_chk.setChecked(False)
+        frm.code.setText(code)
+        try:
+            if price and float(price) > 0:
+                frm.target.setValue(float(price))
+        except (TypeError, ValueError):
+            pass
+        frm.price_lbl.setText("参考 %s" % (price or "—"))
+        self.name_edit.setText("条件单-%s" % (name or code))
+        self.tpl_lbl.setText("已带入 %s %s｜在右侧设置下单触发条件后点「💾 保存任务」并「▶ 启用」"
+                             % (code, name))
+        self.tpl_lbl.setStyleSheet("color:#4FC3F7;")
 
     # ── 选股自动单参数（auto_orders_config.json，与后台同一份）──
     def _build_auto_order_box(self):
-        box = QGroupBox("选股自动单参数（后台选股推送后自动生成 QMT 订单；保存即生效，无需重启 publish）")
-        lay = QHBoxLayout(box)
-        lay.setContentsMargins(8, 4, 8, 4)
+        box = QGroupBox("选股自动单参数（后台选股推送后自动生成 QMT 订单；改完点「💾 保存」即时生效，无需重启 publish）")
+        box_v = QVBoxLayout(box)
+        box_v.setContentsMargins(8, 4, 8, 4)
+        box_v.setSpacing(4)
+        # 2026-12-27：运行控制集成到「选股自动单」Tab（与主控制条同一状态源）
+        ctrl = QHBoxLayout()
+        ctrl.setSpacing(6)
+        self.ao_run_chk = QCheckBox("⏱ 自动运行")
+        self.ao_run_chk.setToolTip(self.run_chk.toolTip())
+        self.ao_run_chk.setChecked(bool(self.run_chk.isChecked()))
+        self.ao_run_chk.toggled.connect(lambda on: self.run_chk.setChecked(on))
+        self.run_chk.toggled.connect(lambda on: self.ao_run_chk.setChecked(on))
+        b_tick = QPushButton("⏭ 手动跑一轮")
+        b_tick.setToolTip(self.tick_btn.toolTip())
+        b_tick.clicked.connect(lambda: self._tick(force=True))
+        b_stop = QPushButton("🛑 全部急停")
+        b_stop.setStyleSheet("QPushButton{background:#8b1a1a;}")
+        b_stop.setToolTip(self.stop_btn.toolTip())
+        b_stop.clicked.connect(self._kill_switch)
+        b_ref = QPushButton("🔄 刷新")
+        b_ref.clicked.connect(self.refresh_all)
+        for _w in (self.ao_run_chk, b_tick, b_stop, b_ref):
+            ctrl.addWidget(_w)
+        ctrl.addStretch(1)
+        box_v.addLayout(ctrl)
+        lay = QHBoxLayout()
         lay.setSpacing(10)
         self.ao_enabled = QCheckBox("启用")
         self.ao_enabled.setToolTip("对应 auto_orders_config.json 的 enabled：关闭则后台选股推送不生成任何自动单")
@@ -928,16 +1417,32 @@ class AutoTradeTab(QWidget):
         lay.addWidget(QLabel("每轮上限"))
         self.ao_max_orders = QSpinBox()
         self.ao_max_orders.setRange(1, 20)
-        self.ao_max_orders.setValue(1)
+        self.ao_max_orders.setValue(2)
         self.ao_max_orders.setSuffix(" 只")
         lay.addWidget(self.ao_max_orders)
         lay.addWidget(QLabel("全天上限"))
         self.ao_daily_max = QSpinBox()
         self.ao_daily_max.setRange(0, 50)
-        self.ao_daily_max.setValue(0)
+        self.ao_daily_max.setValue(2)
         self.ao_daily_max.setSpecialValueText("不限")
-        self.ao_daily_max.setToolTip("对应 daily_max_orders：0=不限；1=全天最多 1 笔自动单（跨多轮推送）")
+        self.ao_daily_max.setSuffix(" 只")
+        self.ao_daily_max.setToolTip("对应 daily_max_orders：默认 2 只；0=不限（由 ETF/股票分类上限控制）")
         lay.addWidget(self.ao_daily_max)
+        # 2026-12-24 用户口径：ETF 每日 1~2（现 1）、股票每日 1~3（现 1），分开计数
+        lay.addWidget(QLabel("ETF日限"))
+        self.ao_daily_etf = QSpinBox()
+        self.ao_daily_etf.setRange(0, 5)
+        self.ao_daily_etf.setValue(1)
+        self.ao_daily_etf.setSuffix(" 只")
+        self.ao_daily_etf.setToolTip("对应 daily_max_etf_orders：0=不限；默认每交易日最多下 1 只 ETF")
+        lay.addWidget(self.ao_daily_etf)
+        lay.addWidget(QLabel("股票日限"))
+        self.ao_daily_stock = QSpinBox()
+        self.ao_daily_stock.setRange(0, 5)
+        self.ao_daily_stock.setValue(1)
+        self.ao_daily_stock.setSuffix(" 只")
+        self.ao_daily_stock.setToolTip("对应 daily_max_stock_orders：0=不限；默认每交易日最多下 1 只股票")
+        lay.addWidget(self.ao_daily_stock)
         lay.addWidget(QLabel("每单股数"))
         self.ao_qty = QSpinBox()
         self.ao_qty.setRange(0, 500000)
@@ -946,33 +1451,149 @@ class AutoTradeTab(QWidget):
         self.ao_qty.setToolTip("对应 qty：0=按风险预算；100=一手（固定股数，非整百自动向下取整到百股）")
         lay.addWidget(self.ao_qty)
         lay.addWidget(QLabel("股"))
+        lay.addStretch(1)
+        box_v.addLayout(lay)
+        # 2026-12-27：日亏损熔断（按任务流水 FIFO 已实现盈亏，触及即暂停全部任务下单）
+        rk = QHBoxLayout()
+        rk.setSpacing(8)
+        rk.addWidget(QLabel("日亏损熔断"))
+        self.ao_loss_limit = QDoubleSpinBox()
+        self.ao_loss_limit.setRange(0, 100000)
+        self.ao_loss_limit.setDecimals(0)
+        self.ao_loss_limit.setValue(1000)
+        self.ao_loss_limit.setSuffix(" 元(0=关)")
+        self.ao_loss_limit.setToolTip("今日任务已实现亏损达到该值即熔断，禁止一切任务下单；次日自动恢复")
+        rk.addWidget(self.ao_loss_limit)
+        b_trip = QPushButton("🛑 手动熔断")
+        b_trip.clicked.connect(self._on_trip_loss)
+        b_reset = QPushButton("↺ 解除熔断")
+        b_reset.clicked.connect(self._on_reset_loss)
+        rk.addWidget(b_trip); rk.addWidget(b_reset)
+        self.ao_risk_lbl = QLabel("—")
+        self.ao_risk_lbl.setWordWrap(True)
+        rk.addWidget(self.ao_risk_lbl, 1)
+        box_v.addLayout(rk)
+        row2 = QHBoxLayout()
+        row2.setSpacing(10)
         self.ao_save_btn = QPushButton("💾 保存自动单参数")
+        self.ao_save_btn.setMinimumHeight(28)
+        self.ao_save_btn.setCursor(Qt.PointingHandCursor)
         self.ao_save_btn.clicked.connect(self._save_auto_orders_cfg)
-        lay.addWidget(self.ao_save_btn)
+        row2.addWidget(self.ao_save_btn)
         self.ao_status = QLabel("—")
+        self.ao_status.setWordWrap(True)
         self.ao_status.setStyleSheet("color:#8A8F98; font-size:15px;")
         self.ao_status.setToolTip("配置文件：" + auto_orders_cfg_path())
-        lay.addWidget(self.ao_status)
-        lay.addStretch()
+        row2.addWidget(self.ao_status, 1)
+        box_v.addLayout(row2)
         self._ao_syncing = False
-        self._refresh_auto_orders_cfg()
+        self.ao_dirty = False
+        for wdg in (self.ao_max_orders, self.ao_daily_max, self.ao_daily_etf,
+                    self.ao_daily_stock, self.ao_qty):
+            wdg.valueChanged.connect(lambda _v: self._on_ao_changed())
+        self.ao_enabled.stateChanged.connect(lambda _s: self._on_ao_changed())
+        self._refresh_auto_orders_cfg(force=True)
         return box
 
-    def _refresh_auto_orders_cfg(self):
+    def _on_ao_changed(self):
+        if getattr(self, "_ao_syncing", False):
+            return
+        self.ao_dirty = True
+        self.ao_status.setStyleSheet("color:#FFB74D; font-size:15px; font-weight:bold;")
+        self.ao_save_btn.setStyleSheet(
+            "QPushButton{background:#E65100;color:#fff;font-weight:bold;"
+            "border:1px solid #FFB74D;border-radius:5px;padding:4px 12px;font-size:15px;}")
+        self.ao_status.setText("⚠ 有未保存修改 —— 点「💾 保存自动单参数」后立即生效")
+        self.ao_save_btn.setText("💾 保存自动单参数 *")
+
+    def _ao_sent_today(self):
+        try:
+            sp = os.path.join(find_repo_root(), "data", "records", "auto_orders_state.json")
+            with open(sp, encoding="utf-8") as f:
+                st = json.load(f) or {}
+            if str(st.get("date") or "") == time.strftime("%Y-%m-%d"):
+                return len(st.get("sent") or [])
+        except Exception:  # noqa: BLE001
+            pass
+        return 0
+
+    def _ao_status_text(self):
+        qv = int(self.ao_qty.value())
+        qtxt = ("%d 股" % qv) if qv > 0 else "按风险预算"
+        dmax = int(self.ao_daily_max.value())
+        return ("%s · 每轮≤%d只 · 每单%s · 全天%s · ETF日限%s · 股票日限%s · 今日已下%d只"
+                % ("启用" if self.ao_enabled.isChecked() else "关闭",
+                   int(self.ao_max_orders.value()), qtxt,
+                   ("≤%d只" % dmax) if dmax else "不限",
+                   ("≤%d只" % int(self.ao_daily_etf.value())) if int(self.ao_daily_etf.value()) else "不限",
+                   ("≤%d只" % int(self.ao_daily_stock.value())) if int(self.ao_daily_stock.value()) else "不限",
+                   self._ao_sent_today()))
+
+    def _refresh_risk_status(self):
+        if not hasattr(self, "ao_risk_lbl"):
+            return
+        try:
+            cfg = AJ.load_channel()
+            if not getattr(self, "ao_dirty", False):
+                self._ao_syncing = True
+                self.ao_loss_limit.setValue(float(cfg.get("daily_loss_limit") or 0))
+                self._ao_syncing = False
+            st = AJ.risk_status()
+            lim = float(cfg.get("daily_loss_limit") or 0)
+            txt = ("🛑 已熔断｜今日 %.2f 元 / 线 %.0f 元｜%s"
+                   if st.get("tripped") else "今日已实现 %+.2f 元 / 熔断线 %s")
+            if st.get("tripped"):
+                self.ao_risk_lbl.setText(txt % (float(st.get("pnl") or 0), lim, st.get("reason") or ""))
+                self.ao_risk_lbl.setStyleSheet("color:#FF5252;font-weight:bold;")
+            else:
+                self.ao_risk_lbl.setText(txt % (float(st.get("pnl") or 0),
+                                                ("%.0f 元" % lim) if lim > 0 else "关闭"))
+                self.ao_risk_lbl.setStyleSheet("color:#8A8F98;")
+        except Exception as e:  # noqa: BLE001
+            self.ao_risk_lbl.setText("熔断状态读失败：%s" % str(e)[:80])
+
+    def _on_trip_loss(self):
+        try:
+            st = AJ.trip_daily_loss("人工熔断")
+            self._log("🛑 已手动触发日亏损熔断（今日 %+.2f 元）" % float(st.get("pnl") or 0))
+            self._refresh_risk_status()
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "熔断失败", str(e)[:120])
+
+    def _on_reset_loss(self):
+        try:
+            AJ.reset_daily_loss()
+            self._log("↺ 已解除日亏损熔断")
+            self._refresh_risk_status()
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "解除失败", str(e)[:120])
+
+    def _refresh_auto_orders_cfg(self, force=False):
+        self._refresh_risk_status()
         if not hasattr(self, "ao_enabled"):
             return
+        if getattr(self, "ao_dirty", False) and not force:
+            return  # 保留用户尚未保存的界面修改
         cfg = load_auto_orders_cfg()
         self._ao_syncing = True
         try:
             self.ao_enabled.setChecked(bool(cfg.get("enabled", True)))
             try:
-                self.ao_max_orders.setValue(max(1, int(cfg.get("max_orders") or 1)))
+                self.ao_max_orders.setValue(max(1, int(cfg.get("max_orders") or 2)))
             except Exception:  # noqa: BLE001
-                self.ao_max_orders.setValue(1)
+                self.ao_max_orders.setValue(2)
             try:
-                self.ao_daily_max.setValue(max(0, int(cfg.get("daily_max_orders") or 0)))
+                self.ao_daily_max.setValue(max(0, int(cfg.get("daily_max_orders", 2))))
             except Exception:  # noqa: BLE001
-                self.ao_daily_max.setValue(0)
+                self.ao_daily_max.setValue(2)
+            try:
+                self.ao_daily_etf.setValue(max(0, int(cfg.get("daily_max_etf_orders", 1))))
+            except Exception:  # noqa: BLE001
+                self.ao_daily_etf.setValue(1)
+            try:
+                self.ao_daily_stock.setValue(max(0, int(cfg.get("daily_max_stock_orders", 1))))
+            except Exception:  # noqa: BLE001
+                self.ao_daily_stock.setValue(1)
             q = cfg.get("qty")
             try:
                 self.ao_qty.setValue(int(float(q)) if q not in (None, "") else 0)
@@ -980,22 +1601,14 @@ class AutoTradeTab(QWidget):
                 self.ao_qty.setValue(0)
         finally:
             self._ao_syncing = False
-        sent_today = 0
-        try:
-            sp = os.path.join(find_repo_root(), "data", "records", "auto_orders_state.json")
-            with open(sp, encoding="utf-8") as f:
-                st = json.load(f) or {}
-            if str(st.get("date") or "") == time.strftime("%Y-%m-%d"):
-                sent_today = len(st.get("sent") or [])
-        except Exception:  # noqa: BLE001
-            pass
-        qv = int(self.ao_qty.value())
-        qtxt = ("%d 股" % qv) if qv > 0 else "按风险预算"
-        dmax = int(self.ao_daily_max.value())
-        self.ao_status.setText("生效：%s · 每轮≤%d只 · 每单%s · 全天%s · 今日已下%d只"
-                               % ("启用" if self.ao_enabled.isChecked() else "关闭",
-                                  int(self.ao_max_orders.value()), qtxt,
-                                  ("≤%d只" % dmax) if dmax else "不限", sent_today))
+        self.ao_dirty = False
+        self.ao_save_btn.setText("💾 保存自动单参数")
+        self.ao_save_btn.setStyleSheet(
+            "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
+            "border-radius:5px;padding:4px 12px;font-size:15px;}"
+            "QPushButton:hover{background:#1976D2;}")
+        self.ao_status.setStyleSheet("color:#8A8F98; font-size:15px;")
+        self.ao_status.setText("已生效：%s" % self._ao_status_text())
 
     def _save_auto_orders_cfg(self):
         if getattr(self, "_ao_syncing", False):
@@ -1003,6 +1616,8 @@ class AutoTradeTab(QWidget):
         try:
             max_o = max(1, int(self.ao_max_orders.value()))
             daily = max(0, int(self.ao_daily_max.value()))
+            daily_etf = max(0, int(self.ao_daily_etf.value()))
+            daily_stock = max(0, int(self.ao_daily_stock.value()))
             qty = int(self.ao_qty.value())
             if qty > 0:
                 qty = max(100, (qty // 100) * 100)
@@ -1011,9 +1626,12 @@ class AutoTradeTab(QWidget):
                 "enabled": bool(self.ao_enabled.isChecked()),
                 "max_orders": max_o,
                 "daily_max_orders": daily,
+                "daily_max_etf_orders": daily_etf,
+                "daily_max_stock_orders": daily_stock,
             }
             if qty > 0:
                 updates["qty"] = qty
+            AJ.save_channel({"daily_loss_limit": float(self.ao_loss_limit.value())})
             cfg = load_auto_orders_cfg()
             if qty <= 0 and "qty" in cfg:
                 cfg.pop("qty", None)
@@ -1027,15 +1645,19 @@ class AutoTradeTab(QWidget):
                 os.replace(tmp, p)
             else:
                 save_auto_orders_cfg(updates)
-            self._log("选股自动单参数已保存：%s 每轮≤%d只 每单%s 全天%s"
+            self._log("选股自动单参数已保存：%s 每轮≤%d只 每单%s 全天%s ETF日限%s 股票日限%s"
                       % ("启用" if updates["enabled"] else "关闭", max_o,
                          ("%d股" % qty) if qty > 0 else "风险预算",
-                         ("≤%d只" % daily) if daily else "不限"))
+                         ("≤%d只" % daily) if daily else "不限",
+                         ("≤%d只" % daily_etf) if daily_etf else "不限",
+                         ("≤%d只" % daily_stock) if daily_stock else "不限"))
         except Exception as e:  # noqa: BLE001
             self.ao_status.setText("❌ 保存失败: %s" % str(e)[:80])
             return
-        self._refresh_auto_orders_cfg()
-        self.ao_status.setText(self.ao_status.text() + "（已保存）")
+        self._refresh_auto_orders_cfg(force=True)
+        self.ao_status.setStyleSheet("color:#66BB6A; font-size:15px; font-weight:bold;")
+        self.ao_status.setText("✅ 已保存 %s · 即时生效｜%s"
+                               % (time.strftime("%H:%M:%S"), self._ao_status_text()))
 
     # ── 实盘闸门（TRADE_LIVE + 四周期开关）──
     def _gate_status(self):
@@ -1101,6 +1723,7 @@ class AutoTradeTab(QWidget):
                 j.get("symbol") or "—",
                 AJ.TEMPLATES.get(j.get("template"), {}).get("label", j.get("template")),
                 _summary(j),
+                ("⚡允许" if j.get("allow_live") else "—"),
                 "%d / %d" % (int(st.get("fired_today") or 0), int(stats.get("fires") or 0)),
                 st.get("last_action") or "—",
             ]
@@ -1108,39 +1731,141 @@ class AutoTradeTab(QWidget):
                 it = QTableWidgetItem(text)
                 if c == 0:
                     it.setForeground(QColor("#2ecc71" if enabled else "#888888"))
+                elif c == 5 and j.get("allow_live"):
+                    it.setForeground(QColor("#FFAB40"))
                 self.job_table.setItem(i, c, it)
         self.job_table.blockSignals(False)
-        if jobs and not self.current_id:
-            self.job_table.selectRow(0)      # 首次自动选中第一条，之后不打断正在编辑的项
+        n_en = sum(1 for j in jobs if j.get("enabled"))
+        self.jobs_view_btn.setText("📋 已存任务 %d（启用 %d）" % (len(jobs), n_en))
+        if jobs and not self.current_id and self.left_stack.currentIndex() == 0:
+            # 仅在「已存任务」视角自动选中首条；默认候选来源视角不预填高息埋伏任务
+            self.job_table.selectRow(0)
+        self._update_toggle_text()
+
+    def _focus_job(self, job_id):
+        """切到「已存任务」视图并选中指定任务（保存/新建/复制后让用户直接看到记录）。"""
+        self.jobs_view_btn.blockSignals(True)
+        self.jobs_view_btn.setChecked(True)
+        self.jobs_view_btn.blockSignals(False)
+        self.left_stack.setCurrentIndex(0)
+        jobs = self.engine.jobs if self.engine else []
+        for i, j in enumerate(jobs):
+            if j.get("id") == job_id:
+                self.job_table.blockSignals(True)
+                self.job_table.selectRow(i)
+                self.job_table.blockSignals(False)
+                try:
+                    self.job_table.scrollToItem(self.job_table.item(i, 0))
+                except Exception:  # noqa: BLE001
+                    pass
+                break
         self._update_toggle_text()
 
     def _refresh_account(self):
         if not self.engine:
             self.acct_lbl.setText("账户 —（网关不可用）")
             return
+        live = getattr(self, "_channel", "paper") == "qmt"
+        self.acct_lbl.setStyleSheet(
+            "font-weight:bold; color:#FF5252;" if live else "font-weight:bold;")
         acc = self.engine.account()
         pos = self.engine.positions()
         mv = sum(float((p or {}).get("market_value") or 0) for p in pos.values())
         self.acct_lbl.setText(
-            "总资产 %s ｜ 可用 %s ｜ 持仓 %d 只（成本市值 %s）｜ 组合浮亏 %s"
+            "总资产 %s ｜ 可用 %s ｜ 持仓 %d 只（成本市值 %s）｜ 组合浮亏 %s ｜ %s"
             % (_fmt(acc.get("total_value"), 0), _fmt(acc.get("cash"), 0), len(pos),
-               _fmt(mv, 0), _fmt(float(acc.get("drawdown") or 0) * 100, 2) + "%"))
+               _fmt(mv, 0), _fmt(float(acc.get("drawdown") or 0) * 100, 2) + "%",
+               "⚡ QMT 实盘通道·真实报单" if live else "paper模拟盘·不下真单"))
 
     def _refresh_log(self):
         rows = AJ.read_log(200)
+        self._log_recs = list(reversed(rows))
         self.log_table.setRowCount(len(rows))
         for i, r in enumerate(reversed(rows)):
             sym = r.get("symbol") or ""
             side = {"buy": "买入 ▲", "sell": "卖出 ▼"}.get(r.get("side"), r.get("error") and "异常" or "—")
+            res_txt = r.get("result") or ""
+            if r.get("live"):
+                res_txt = "⚡" + res_txt
+            detail = r.get("note") or r.get("reason") or r.get("error") or ""
+            if r.get("route"):
+                detail = ("%s ｜route=%s" % (detail, r["route"])).strip(" ｜")
             items = [r.get("ts") or "", r.get("job") or "", sym, side,
                      _fmt(r.get("price")), str(r.get("qty") or ""),
-                     r.get("result") or "", r.get("note") or r.get("reason") or r.get("error") or ""]
+                     res_txt, detail]
             for c, text in enumerate(items):
                 it = QTableWidgetItem(text)
                 if c == 3:
                     it.setForeground(QColor("#e74c3c" if r.get("side") == "buy"
                                             else "#2ecc71" if r.get("side") == "sell" else "#888888"))
+                elif c == 6 and r.get("live"):
+                    it.setForeground(QColor("#FF5252" if res_txt in ("⚡submitted", "⚡filled")
+                                            else "#FFAB40"))
                 self.log_table.setItem(i, c, it)
+        self._refresh_job_attribution()
+
+    def _refresh_job_attribution(self):
+        if not hasattr(self, "attr_job_table"):
+            return
+        items = AJ.job_attribution()
+        self.attr_job_table.setRowCount(len(items))
+        for i, (_jid, st) in enumerate(items):
+            wr = ("%.0f%%" % (st["win"] / st["closed"] * 100)) if st["closed"] else "—"
+            vals = [st["name"], st["template"], st["fires"], st["closed"], wr,
+                    "%+.2f" % st["pnl"], st["last"][:19]]
+            for c, v in enumerate(vals):
+                it = QTableWidgetItem(str(v))
+                if c == 5:
+                    it.setForeground(QColor("#FF6B6B" if st["pnl"] > 0
+                                            else "#4CD97B" if st["pnl"] < 0 else "#E6EDF3"))
+                self.attr_job_table.setItem(i, c, it)
+
+    # ── 撤单 / 改单 ──
+    def _selected_log_rec(self):
+        rows = self.log_table.selectionModel().selectedRows() if hasattr(self.log_table, "selectionModel") else []
+        if not rows:
+            QMessageBox.information(self, "撤单/改单", "请先在「📜 执行流水」选中一条委托记录")
+            return None
+        recs = getattr(self, "_log_recs", [])
+        idx = rows[0].row()
+        return recs[idx] if 0 <= idx < len(recs) else None
+
+    def _on_cancel_order(self):
+        rec = self._selected_log_rec()
+        if not rec:
+            return
+        if rec.get("result") != "submitted":
+            QMessageBox.information(self, "撤单", "仅「submitted（已报）」委托可撤；当前状态：%s"
+                                    % (rec.get("result") or "—"))
+            return
+        ans = AJ.cancel_order(rec)
+        self._log(("✅ " if ans.get("ok") else "⚠ ") + ans.get("reason", ""))
+        if not ans.get("ok"):
+            QMessageBox.information(self, "撤单", ans.get("reason", ""))
+        self.refresh_all()
+
+    def _on_amend_order(self):
+        rec = self._selected_log_rec()
+        if not rec:
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle("改单（撤原单 + 新价/新量）")
+        dlg.resize(380, 150)
+        form = QFormLayout(dlg)
+        ed_px = QDoubleSpinBox(); ed_px.setRange(0, 100000); ed_px.setDecimals(3)
+        ed_px.setValue(float(rec.get("price") or 0))
+        ed_qty = QSpinBox(); ed_qty.setRange(0, 1000000)
+        ed_qty.setValue(int(rec.get("qty") or 0))
+        form.addRow("新价格", ed_px); form.addRow("新数量", ed_qty)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(dlg.accept); bb.rejected.connect(dlg.reject)
+        form.addRow(bb)
+        if dlg.exec_() != QDialog.Accepted:
+            return
+        ans = AJ.amend_order(rec, price=ed_px.value(), qty=ed_qty.value())
+        self._log("✏️ 改单：%s %s → %.3f × %d" % (
+            rec.get("job") or "", rec.get("symbol") or "", ans["price"], ans["qty"]))
+        self.refresh_all()
 
     # ── 任务编辑 ──
     def _current(self):
@@ -1168,6 +1893,9 @@ class AutoTradeTab(QWidget):
             return
         self.stack.setCurrentWidget(frm)
         self.name_edit.setText(job.get("name") or "")
+        _can_live = tpl in AJ.LIVE_ALLOWED_TEMPLATES
+        self.live_chk.setEnabled(_can_live)
+        self.live_chk.setChecked(bool(job.get("allow_live")) and _can_live)
         frm.load(job)
         self.tpl_lbl.setText("%s —— %s" % (
             AJ.TEMPLATES.get(tpl, {}).get("label", tpl),
@@ -1181,13 +1909,25 @@ class AutoTradeTab(QWidget):
         self.current_id = job["id"]
         self._refresh_jobs()
         self._load_job(job)
+        self._focus_job(job["id"])
         self._log("＋ 已新建任务：%s（记得点「💾 保存任务」并「▶ 启用」）" % AJ.TEMPLATES[template]["label"])
 
     def _save_job(self):
         job = self._current()
         if not job:
-            QMessageBox.information(self, "提示", "先新建或选择左侧一个任务")
-            return
+            # 候选股点击后是「未保存草稿」：首次保存时才创建任务记录
+            if not self.engine:
+                return
+            cur = self.stack.currentWidget()
+            tmpl = None
+            for k, f in self.forms.items():
+                if f is cur:
+                    tmpl = k
+                    break
+            tmpl = tmpl or "single_buy"
+            job = AJ.new_job(tmpl)
+            self.engine.jobs.append(job)
+            self.current_id = job["id"]
         frm = self.forms.get(job.get("template"))
         if frm is None:
             return
@@ -1202,9 +1942,13 @@ class AutoTradeTab(QWidget):
         job["name"] = name
         job["symbol"] = sym.lower()
         job["params"] = frm.dump()
+        job["allow_live"] = bool(self.live_chk.isChecked()) and \
+            job.get("template") in AJ.LIVE_ALLOWED_TEMPLATES
         self.engine.save()
         self._refresh_jobs()
-        self._log("💾 已保存：%s" % name)
+        self._focus_job(job["id"])
+        self._log("💾 已保存：%s（已切到「已存任务」列表，可编辑/启停/删除）%s"
+                  % (name, "｜⚡ 已允许实盘" if job.get("allow_live") else ""))
 
     def _toggle_job(self):
         job = self._current()
@@ -1228,12 +1972,14 @@ class AutoTradeTab(QWidget):
         dup["id"] = AJ.new_job(job["template"])["id"]
         dup["name"] = (job.get("name") or "") + " 副本"
         dup["enabled"] = False
+        dup["allow_live"] = False   # 复制出的副本不继承实盘白名单，必须重新显式勾选+保存
         dup["state"] = AJ.new_job(job["template"])["state"]
         dup["stats"] = {"fires": 0, "buys": 0, "sells": 0}
         self.engine.add(dup)
         self.current_id = dup["id"]
         self._refresh_jobs()
         self._load_job(dup)
+        self._focus_job(dup["id"])
 
     def _del_job(self):
         job = self._current()
@@ -1261,12 +2007,16 @@ class AutoTradeTab(QWidget):
     def _kill_switch(self):
         if not self.engine:
             return
-        if QMessageBox.question(self, "全部急停", "把所有任务置为暂停？") != QMessageBox.Yes:
+        was_live = getattr(self, "_channel", "paper") == "qmt"
+        msg = "把所有任务置为暂停？" + ("\n同时关闭 QMT 实盘通道，切回 paper 模拟盘。" if was_live else "")
+        if QMessageBox.question(self, "全部急停", msg) != QMessageBox.Yes:
             return
         self.engine.pause_all()
         self.run_chk.setChecked(False)
+        if was_live:
+            self._switch_channel("paper")
         self._refresh_jobs()
-        self._log("🛑 全部急停：所有任务已暂停")
+        self._log("🛑 全部急停：所有任务已暂停" + ("，实盘通道已关闭（paper）" if was_live else ""))
 
     def _tick(self, force=False):
         if not self.engine:
@@ -1283,13 +2033,18 @@ class AutoTradeTab(QWidget):
         if res.get("skipped"):
             self._log("· %s" % res["skipped"])
         for rec in res.get("orders") or []:
-            self._log("· %s %s %s %s股 @%s → %s ｜ %s"
-                      % (rec.get("ts", ""), rec.get("job", ""), rec.get("symbol", ""),
+            tag = "⚡实盘" if rec.get("live") else "paper"
+            detail = rec.get("note") or rec.get("reason") or ""
+            if rec.get("route"):
+                detail = ("%s ｜route=%s" % (detail, rec["route"])).strip(" ｜")
+            self._log("· %s [%s] %s %s %s股 @%s → %s ｜ %s"
+                      % (rec.get("ts", ""), tag, rec.get("job", ""), rec.get("symbol", ""),
                          rec.get("qty"), _fmt(rec.get("price")),
-                         rec.get("result"), rec.get("note") or rec.get("reason") or ""))
+                         rec.get("result"), detail))
         self._refresh_jobs()
         self._refresh_account()
         self._refresh_log()
+        self._refresh_channel_ui()
 
     def _log(self, msg):
         from datetime import datetime

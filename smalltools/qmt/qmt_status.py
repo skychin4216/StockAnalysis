@@ -33,9 +33,16 @@ def _find_root():
     cands += [os.path.abspath(os.path.join(exe_dir, '..', '..', '..')),
               os.path.abspath(os.path.join(exe_dir, '..', '..', '..', '..')),
               r'E://Android//StockAnalysis', r'D://StockAnalysis']
+    def _ok(c):
+        if not c or not os.path.isdir(os.path.join(c, 'data')):
+            return False
+        if os.path.isfile(os.path.join(c, 'core', 'qmt', 'WBO.py')):
+            return True
+        # 2026-12-26 兜底：缺 core 时用 smalltools+data+AutoQuant 识别仓库根
+        return (os.path.isdir(os.path.join(c, 'smalltools'))
+                and os.path.isdir(os.path.join(c, 'AutoQuant')))
     for c in cands:
-        if c and os.path.isfile(os.path.join(c, 'core', 'qmt', 'WBO.py')) \
-                and os.path.isdir(os.path.join(c, 'data', 'qmt_bridge')):
+        if _ok(c):
             return c
     return _SRC_ROOT
 
@@ -175,22 +182,35 @@ def _code_name(code):
 
 
 def _order_source(o):
-    """执行主体：选股 / 做T / 短T止损 / 远程命令 / 可转债T+0 / 未标注。"""
+    """执行主体：选股 / 做T / 远程命令 / 可转债T+0 / 未标注。
+
+    2026-12-25：QMT 报单的 remark / user_order_id 带方向前缀（实盘 B|/S|、模拟 BS|/SS|），
+    如 588170 成交 remark='S|STEXIT|ETF反T|NET_REDUCE|...'。旧实现只判
+    remark.startswith('STEXIT|')，被前缀挡住后落到 S| 分支误标成「选股」。
+    现先剥前缀再分类，STEXIT（做T/解套/波段 pipeline）统一归「做T」。
+    """
     tag = str((o or {}).get('tag') or '')
     oid = str((o or {}).get('id') or '')
     remark = str((o or {}).get('remark') or '')
-    if tag.startswith('CB|') or oid.startswith('CB|'):
+
+    def strip_pfx(s):
+        for p in ('BS|', 'SS|', 'B|', 'S|'):
+            if s.startswith(p):
+                return s[len(p):], p
+        return s, ''
+
+    rmp, pfx = strip_pfx(remark)
+    idp, _ = strip_pfx(oid)
+    tagp, _ = strip_pfx(tag)
+    if any(x.startswith('CB|') for x in (tag, oid, rmp, idp, tagp)):
         return '可转债T+0'
-    if 'FORCE' in tag or oid.startswith('FORCE|') or remark.startswith('FORCE|'):
+    if any('FORCE' in x or x.startswith('FORCE|') for x in (tag, oid, remark, rmp, idp)):
         return '远程命令'
-    if tag.startswith('STEXIT') or oid.startswith('STEXIT|') or remark.startswith('STEXIT|'):
-        return '短T止损'
-    if 'T' in tag.split('|')[:1] or 'T_' in tag or '做T' in tag or oid.startswith('T|') or remark.startswith('T|'):
+    if (any(x.startswith(('STEXIT', 'T|')) or 'STEXIT|' in x for x in (tagp, idp, rmp, tag, oid, remark))
+            or 'T_' in tag or '做T' in tag or '做T' in remark):
         return '做T'
-    if oid.startswith('AUTO|') or remark.startswith('AUTO|') or tag in ('WBO主循环', 'dag', '选股'):
-        return '选股'
-    if (tag.startswith('BS|') or tag.startswith('SS|') or tag.startswith('B|') or tag.startswith('S|')
-            or remark.startswith(('BS|', 'SS|', 'B|', 'S|'))):
+    if (any(x.startswith('AUTO|') for x in (oid, remark, idp, rmp))
+            or tag in ('WBO主循环', 'dag', '选股') or pfx):
         return '选股'
     return '未标注'
 
@@ -445,6 +465,58 @@ _FILL_REASON_CN = {
 }
 
 
+def _clean_reason(status, raw):
+    """回执原因统一可读化：把 C++ 签名堆栈压成一句中文，避免「全是统一错误」刷屏。"""
+    k = str(status or '')
+    if k in _FILL_REASON_CN:
+        return _FILL_REASON_CN[k]
+    s = ' '.join(str(raw or '').split()).strip()
+    if not s:
+        return '—'
+    if 'C++ signature' in s or 'did not match' in s or 'None.None' in s:
+        return 'xtquant 撤单接口 C++ 签名不匹配（历史批量撤单失败，非策略信号）'
+    return s[:100]
+
+
+def _sim_fills(limit=300):
+    """模拟盘成交（做T / 条件单）：orders_history.jsonl 中 consumed=True 的委托。
+
+    QMT 客户端未运行时 deals_export 为空，但模拟盘成交已由守护写进历史委托台账；
+    合并进「成交」页，避免「昨天做T成功却显示成交 0」。
+    """
+    out = []
+    hist = os.path.join(BR, 'orders_history.jsonl')
+    if os.path.isfile(hist):
+        try:
+            with io.open(hist, encoding='utf-8') as f:
+                for ln in f.readlines()[-1000:]:
+                    try:
+                        o = json.loads(ln)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if not (o.get('consumed') or o.get('filled')):
+                        continue
+                    code = _norm_code(o.get('qmt_code') or o.get('code'))
+                    if not code:
+                        continue
+                    src = _order_source(o)
+                    out.append({
+                        'time': str(o.get('ts') or ''), 'code': code,
+                        'name': o.get('name') or _code_name(code),
+                        'source': src or '模拟盘', 'origin': '策略触发',
+                        'subject': src or '模拟做T',
+                        'status': 'DEAL_SIM', 'status_cn': '模拟成交',
+                        'side': str(o.get('side') or '').lower(),
+                        'price': float(o.get('price') or 0),
+                        'qty': int(o.get('qty') or 0),
+                        'reason': '模拟盘成交（%s）' % (src or '条件单'),
+                    })
+        except Exception:  # noqa: BLE001
+            pass
+    out.sort(key=lambda x: str(x.get('time') or ''), reverse=True)
+    return out[:limit]
+
+
 def _deal_sig(row):
     """DEAL 去重签名：时间(到秒)+代码+方向+价+量（同笔成交只保留一条）。"""
     ts = str(row.get('ts') or row.get('time') or '')[:19]
@@ -460,7 +532,7 @@ def _deal_sig(row):
     return (ts, _norm_code(row.get('code')), side, px, qty)
 
 
-def fills_detail(limit=200):
+def fills_detail(limit=500):
     """成交/执行回执（fills.json）：DEAL 才是真成交，BLOCKED/EXPIRED 是没执行。
 
     QMT 端 reason 是乱码（WBO.py 中文在导入时被破坏），这里按状态给可读中文说明，
@@ -576,24 +648,58 @@ def fills_detail(limit=200):
                     raw_code = seg
                     break
         _is_deal = str(k).startswith('DEAL')
+        _code = _norm_code(raw_code)
+        _rmk = str(f.get('remark') or '')
+        # 2026-12-27：CANCEL_FAILED/SENT 等回执常缺代码/方向/价/量，按 remark 或时间从委托台账回填
+        _ref = None
+        if not _is_deal and _strat_orders:
+            for _o in reversed(_strat_orders):
+                if _rmk and (_rmk == str(_o.get('id') or '') or
+                             _rmk in str(_o.get('id') or '') or
+                             str(_o.get('id') or '') in _rmk):
+                    _ref = _o
+                    break
+                if (_code and _norm_code(_o.get('qmt_code') or _o.get('code')) == _code
+                        and str(_o.get('ts') or '')[:16] == str(f.get('ts') or '')[:16]):
+                    _ref = _o
+                    break
+        if _ref:
+            _code = _code or _norm_code(_ref.get('qmt_code') or _ref.get('code'))
         if _is_deal:
             _origin, _subject = _classify_deal(f)
         else:
-            _origin, _subject = '', _order_source(f)
+            _origin, _subject = '', (_ref.get('source') if _ref else None) or _order_source(f)
         rows.append({'time': f.get('ts') or '',
-                     'code': _norm_code(raw_code),
-                     'name': f.get('name') or _code_name(raw_code)
-                     or name_hint.get(_norm_code(raw_code), ''),
+                     'code': _code,
+                     'name': f.get('name') or _code_name(raw_code or _code)
+                     or name_hint.get(_code, '') or (_ref.get('name') if _ref else ''),
                      'source': _subject if _is_deal else _order_source(f),
                      'origin': _origin,
                      'subject': _subject,
                      'status': k,
                      'status_cn': _FILL_STATUS_CN.get(k, k or '?'),
-                     'side': f.get('side') or '',
-                     'price': float(f.get('price') or 0),
-                     'qty': int(f.get('qty') or 0),
-                     'reason': _FILL_REASON_CN.get(k) or (f.get('reason') or '')[:40]})
-    return {'rows': rows, 'counts': counts, 'n': len(fills)}
+                     'side': f.get('side') or ((_ref or {}).get('side') or ''),
+                     'price': float(f.get('price') or (_ref or {}).get('price') or 0),
+                     'qty': int(f.get('qty') or (_ref or {}).get('qty') or 0),
+                     'reason': _clean_reason(k, f.get('reason') or (_ref or {}).get('reason'))})
+    # 2026-12-27：合并模拟盘做T/条件单成交（与 QMT DEAL 去重）
+    _sim = _sim_fills(limit=limit)
+    _seen = {(str(r.get('time') or '')[:19], r.get('code'), str(r.get('side') or '').lower(),
+              round(float(r.get('price') or 0), 3), int(r.get('qty') or 0)) for r in rows}
+    for r in _sim:
+        _sig = (str(r.get('time') or '')[:19], r.get('code'), str(r.get('side') or '').lower(),
+                round(float(r.get('price') or 0), 3), int(r.get('qty') or 0))
+        if _sig in _seen:
+            continue
+        _seen.add(_sig)
+        rows.append(r)
+        counts['DEAL_SIM'] = int(counts.get('DEAL_SIM') or 0) + 1
+    rows.sort(key=lambda x: str(x.get('time') or ''), reverse=True)
+    # 成交与回执各自保留最近 limit 条，避免 488 条同类撤单失败把做T成交挤出窗口
+    _deals = [x for x in rows if str(x.get('status') or '').startswith('DEAL')][:limit]
+    _recs = [x for x in rows if not str(x.get('status') or '').startswith('DEAL')][:limit]
+    rows = _deals + _recs
+    return {'rows': rows, 'counts': counts, 'n': len(fills) + len(_sim)}
 
 
 def collect():

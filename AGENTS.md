@@ -97,7 +97,10 @@ XML DAG 是选股主线（`usecases/*.xml` + `usecase_pipeline.py`），
   ↔ `FourIndexGate.kt`（APK 镜像），开关 `SHORT_IDX_GATE=on|report|off`、`SHORT_IDX_GATE_UP=2`。
   实测 183 笔短线：**合格率（D+1~D+5 峰值 ≥ 买入+0.2%）96.2%**，四大指数走强只影响
   「峰值≥3% 兑现率」（UP4 55.9% vs UP0 69.3%），**不影响合格率** →
-  闸门默认 **`report` 只标注不拦截**（短线含龙头竞价追涨，不能一刀切空仓）。
+  历史默认 **`report` 只标注不拦截**（短线含龙头竞价追涨，不能一刀切空仓）；
+  **2026-12-26 用户确认改为 `on`**（PC/APK 双端默认），使「三类买点豁免四指数闸、打底仓」
+  真正改变短线选票；若需回退只标注/不干预，显式设 `SHORT_IDX_GATE=report|off`
+  （APK `FourIndexGate.setMode`）。
 
 - **选股主链**：XML DAG = 单一事实源；Kotlin/PC 双端读同一份 XML。
 - **短线统一入口（2026-12-08，用户要求「APK 和 PC 才能更好地同步」）**：PC `AutoQuant/usecase_screen.py`

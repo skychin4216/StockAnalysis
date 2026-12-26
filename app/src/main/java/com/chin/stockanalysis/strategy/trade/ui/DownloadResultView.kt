@@ -530,7 +530,7 @@ object DownloadResultView {
 
     // ── UI ──
 
-    /** 选股结果/做T消息：只读 items.picks + items.tplan，纯文字，可点名称/代码进详情。 */
+    /** 选股结果：只读 items.picks + items.tplan，纯文字，可点名称/代码进详情。 */
     private fun renderPickText(ctx: Context, root: JSONObject, body: LinearLayout) {
         val items = root.optJSONObject("items")
         body.addView(TextView(ctx).apply {
@@ -605,7 +605,10 @@ object DownloadResultView {
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val code = o.optString("code").ifBlank { o.optString("secid") }
-            val name = o.optString("name").ifBlank { code.takeLast(6) }
+            val rawName = o.optString("name")
+            val name = if (rawName.isBlank() || rawName == code.takeLast(6))
+                com.chin.stockanalysis.util.StockNameFix.nameOf(code, code.takeLast(6))
+            else rawName
             val gap = o.opt("gap_pct")
             val fwd = o.optJSONObject("fwd")
             val line = buildString {

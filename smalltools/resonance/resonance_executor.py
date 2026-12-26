@@ -250,12 +250,10 @@ def candidates(store, max_items=5, min_strong=None):
                 _main_mark = _MB.mark(snaps)
         except Exception:  # noqa: BLE001
             _main_buy = False
-        if buy.get(last, 0) < min_strong and not _main_buy:
-            continue
-        # 2026-11-26 修：卖共振与主战场(价格形态+BB/OBV拐头)口径不同，
-        # 弱市里卖共振会误杀所有买点（实测12只通过买门槛被14只卖共振全否）。
-        # 主战场买点不再受卖共振否决；纯共振买点保持原约束。
-        if sell.get(last, 0) >= min_strong and not _main_buy:
+        # 2026-12-26 信号日细化（与埋伏/选股统一）：当天买>=min 且当天无卖点（同日卖点→买点失效）；主战场买不受此闸。
+        _b_n, _s_n = buy.get(last, 0), sell.get(last, 0)
+        _buy_day_ok = (_s_n == 0 and _b_n >= min_strong)
+        if not _buy_day_ok and not _main_buy:
             continue
         win = snaps[-80:]
         # 2026-11-25 P0审查：所有分支变量必须每票初始化，否则「有效票」走else分支
@@ -285,7 +283,7 @@ def candidates(store, max_items=5, min_strong=None):
             # 2026-11-18：wave_allow GUI 开关必须生效（之前无条件放行，取消勾选仍买下跌票）。
             # 2026-11-26 修：主战场买点(_main_buy)不受「向下趋势」拦截，
             # 因为主战场本身就是「波谷+谷拐上」的低吸逻辑（数据胜59.1%）。
-            if bool(c["wave_allow"]) and order.get("trend") == "向下" and (buy.get(last, 0) >= min_strong or _main_buy):
+            if bool(c["wave_allow"]) and order.get("trend") == "向下" and (_buy_day_ok or _main_buy):
                 cur = float(win[-1]["close"])
                 # 2026-11-22 网格回测(data/stats/wave_grid_opt.json, 300只n=13720)：
                 # 3.0%低吸折扣+1.5%止盈 胜率88.1%，优于原1.5%折扣。
@@ -806,8 +804,9 @@ def sell_candidates(store):
         if len(snaps) < 30:
             continue
         sig = _signal_points(snaps)
-        sell = {}
-        for name, (_, ss) in sig.items():
+        buy = {}; sell = {}
+        for name, (bs, ss) in sig.items():
+            for i in bs: buy[i] = buy.get(i, 0) + 1
             for i in ss: sell[i] = sell.get(i, 0) + 1
         last = len(snaps) - 1
         # 2026-11-25 用户定稿：卖点 = 波峰形态 + BB/OBV峰拐下 → 清仓（不留 T）
@@ -838,7 +837,10 @@ def sell_candidates(store):
                 "reason": "主战场卖：波峰+BB/OBV峰拐下→减仓(长线留一手)",
             })
             continue
-        if sell.get(last, 0) >= 3:
+        # 2026-12-26 信号日细化（卖侧对称）：当天卖>=3 且当天无买点（同日买点→卖点失效）
+        _s_n2, _b_n2 = sell.get(last, 0), buy.get(last, 0)
+        _sell_day_ok = (_b_n2 == 0 and _s_n2 >= 3)
+        if _sell_day_ok:
             _px = float(snaps[last]["close"])
             _held = int(p.get("qty") or 0)
             # 长线软信号必须有 R1/R2 硬确认，否则只减半（手册 §139.6 三档分批）。

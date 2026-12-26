@@ -498,8 +498,11 @@ class QmtGateway(TradeGateway):
         except Exception:  # noqa: BLE001
             from smalltools.live import qmt_bridge_order as _QBO
         code6 = str(order.symbol)[-6:]
+        # 2026-12-25：选股单（任意周期）显式标注 AUTO| / trade_gateway，
+        # 与做T/解套的 STEXIT| 区分，避免被 QMT 侧「仅限 QMT 已入选股票」闸误拦
         o = _QBO.build_order(code6, "", order.side, order.qty, order.price,
-                              reason=order.reason or "trade_gateway")
+                              reason=order.reason or "trade_gateway",
+                              source="trade_gateway", tag_prefix="AUTO")
         if not o:
             return {"ok": False, "error": "构造桥接订单失败（代码/数量/价格非法）"}
         res = _QBO.submit_sell_orders([o], reason=order.reason or "trade_gateway")

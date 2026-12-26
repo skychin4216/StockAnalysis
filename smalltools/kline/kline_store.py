@@ -497,7 +497,12 @@ def refresh_shards(store: dict, bars: int = SHARD_BARS, src: str = None,
         snaps = item.get("snaps") or []
         last = str((snaps[-1] or {}).get("date") or "") if snaps else ""
         prev = (old.get(code) or {})
-        need = (not prev) or prev.get("last") != last or prev.get("n", 0) > len(snaps)
+        # 2026-12-25：旧判定只看「末根日期变化 / 根数变少」——补历史后某票分片
+        # 从 9 根变 640 根（末根仍 12-24、根数变多）永远不刷新 → 做T计划报
+        # 「K线不足（需 22+ 日）」（实测 603319/603683 主库 640 根、分片仅 9 根）。
+        _want_n = min(len(snaps), int(bars))
+        need = ((not prev) or prev.get("last") != last
+                or int(prev.get("n") or 0) != _want_n)
         if need:
             n = _write_shard(code, item, bars, src)
             if not n:

@@ -36,8 +36,9 @@ object FourIndexGate {
         val ok: Boolean get() = detail.isNotEmpty()
     }
 
+    // 2026-12-26 用户确认：默认 on（与 PC wbo_short._idx_mode 同源），使三类买点豁免真正改变短线选票
     fun mode(c: Context): String =
-        (c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(K_MODE, "report") ?: "report").lowercase()
+        (c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(K_MODE, "on") ?: "on").lowercase()
 
     fun setMode(c: Context, m: String) {
         c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(K_MODE, m.lowercase()).apply()
@@ -78,6 +79,12 @@ object FourIndexGate {
         State(up, detail)
     }
 
+    /** 2026-12-26 抄底/回补前置闸：四大指数至少 minUp 个共振向上（UP 判据同 state）。 */
+    suspend fun revUp(ctx: Context, minUp: Int = 3, asof: String? = null): Boolean {
+        val st = state(ctx, asof)
+        return st.detail.size >= 2 && st.up >= minUp
+    }
+
     /**
      * D 型直达单的大盘闸（2026-12-15 回测 market_gate_bt，与 PC wbo_short._d_market_ok 同式）。
      * · 四大指数全 UP（≈PC state3「强势」）→ 禁 D（回测 D 在强势区 PF0.89）
@@ -104,7 +111,7 @@ object FourIndexGate {
         return true
     }
 
-    /** 按四大指数状态裁剪短线候选：report=只标注（默认）/ on=整轮不新开 / off=不干预。 */
+    /** 按四大指数状态裁剪短线候选：on=整轮不新开（默认）/ report=只标注 / off=不干预。 */
     suspend fun apply(ctx: Context, picks: List<WboShort.Pick>, asof: String? = null): List<WboShort.Pick> {
         val m = mode(ctx)
         if (m == "off" || picks.isEmpty()) return picks

@@ -1506,20 +1506,17 @@ class MainWindow(QMainWindow):
         try:
             from ui.gui.apk_layout import LazyTab
             from ui.gui.qmt_monitor_tab import QmtMonitorTab as _QmtMonitorTab
-            self.qmt_monitor_tab = LazyTab(lambda: _QmtMonitorTab(), "QMT监控")
-            right_panel.addTab(self.qmt_monitor_tab, "QMT监控")
+            # 2026-12-25 用户口径：QMT 页改名「账户管理」，内含 QMT / 模拟盘 / PC账户 三视角；
+            # 原「模拟盘」独立页删除（模拟盘数据已并入账户管理）。
+            self.qmt_monitor_tab = LazyTab(lambda: _QmtMonitorTab(), "账户管理")
+            right_panel.addTab(self.qmt_monitor_tab, "账户管理")
             from ui.gui.qmt_status_tab import QmtStatusTab as _QmtStatusTab
             self.qmt_status_tab = LazyTab(lambda: _QmtStatusTab(), "QMT系统状态")
             right_panel.addTab(self.qmt_status_tab, "QMT系统状态")
-            # 2026-12-22 用户口径：任务管理（原模拟盘任务管理）与模拟盘页提升到与 QMT 同级
-            from ui.gui.auto_trade_tab import AutoTradeTab as _AutoTradeTab
-            self.auto_trade_tab = LazyTab(lambda: _AutoTradeTab(), "任务管理")
-            right_panel.addTab(self.auto_trade_tab, "任务管理")
-            from ui.gui.paper_monitor_tab import PaperMonitorTab as _PaperMonitorTab
-            self.paper_tab = LazyTab(lambda: _PaperMonitorTab(), "模拟盘")
-            right_panel.addTab(self.paper_tab, "模拟盘")
+            # 2026-12-26 用户口径：任务管理并入「账户管理」页（可转债T+0 之后新增分段 tab），
+            # 不再单独占顶级 Tab；嵌入实现在 qmt_monitor_tab._build_views 内完成。
         except Exception as _e:
-            print(f"[gui] QMT监控 tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 账户管理 tab 加载失败(不影响其它页): {_e}")
 
         # 交易与运维（2026-12-09）：把原「自动交易」+「运维命令」并成一个场景化页面。
         # 按「什么时候用 → 点哪里 → 执行什么命令 → 结果怎么读」组织；
@@ -1530,7 +1527,7 @@ class MainWindow(QMainWindow):
             right_panel.addTab(self.trade_ops_tab, "交易与运维")
         except Exception as _e:
             print(f"[gui] 交易与运维 tab 加载失败(不影响其它页): {_e}")
-        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/QMT监控/交易与运维")
+        _mark("新闻/复盘/笔记/刷新/统计/股票/守护/账户管理/交易与运维")
         
         # 2026-12-18 用户口径：取消「四周期刷新 / 选股建仓」两页区分 → 只保留单页选股（RefreshTab：
         # 刷新/停止/清空日志 + 选股结果保留 + 巡诊记录）。原选股建仓页不再上屏（方法保留，不挂 Tab）。
@@ -1595,7 +1592,7 @@ class MainWindow(QMainWindow):
         try:
             from ui.gui.live_tab import LiveTab, vnpy_available
             if getattr(sys, "frozen", False) and not vnpy_available():
-                print("[gui] 实盘监控 tab 跳过：冻结包未内置 vnpy（A股实盘用「QMT监控」）")
+                print("[gui] 实盘监控 tab 跳过：冻结包未内置 vnpy（A股实盘用「账户管理」）")
             else:
                 self.live_tab = LazyTab(lambda: LiveTab(), "实盘监控")
                 right_panel.addTab(self.live_tab, "实盘监控")
@@ -1658,25 +1655,61 @@ class MainWindow(QMainWindow):
                 self.ambush_patrol_tab.rescan()
             except Exception:  # noqa: BLE001
                 pass
-        for _tab in (getattr(self, "watchlist_tab", None),
-                     getattr(self, "ambush_tab", None),
-                     getattr(self, "market_hot_tab", None),
-                     getattr(self, "sector_board_tab", None)):
-            if _tab is None:
-                continue
-            try:
-                _host = _tab.layout()
-                if _host is None or _host.count() == 0:
+        # 2026-12-24 修：上面的 tab 全是 LazyTab，直接取 .layout() 只会拿到「加载中」占位布局，
+        # 按钮从未真正挂上；改为包一层 factory，保持惰性加载的同时覆盖股池 5 页（含「扫描」）。
+        from PyQt5.QtWidgets import QVBoxLayout as _QVBox
+        def _first_hbox(layout, depth=0):
+            """在前两层布局里找第一条横向控制条（兼容 QWidget/QVBoxLayout 包装）。"""
+            if layout is None or depth > 2:
+                return None
+            for i in range(layout.count()):
+                it = layout.itemAt(i)
+                if it is None:
                     continue
-                _first = _host.itemAt(0)
-                if isinstance(_first, QHBoxLayout):
-                    _b = QPushButton("🎯 埋伏")
-                    _b.setToolTip("强共振埋伏扫描（与 APK 备选池/雷达/龙头/板块 埋伏同功能）")
-                    _b.setStyleSheet("background:#6A1B9A;color:#fff;font-size:15px;padding:4px 10px;border-radius:6px;")
-                    _b.clicked.connect(_goto_ambush)
-                    _first.addWidget(_b)
+                if isinstance(it, QHBoxLayout):
+                    return it
+                w = it.widget()
+                if w is not None:
+                    found = _first_hbox(w.layout(), depth + 1)
+                    if found is not None:
+                        return found
+                elif isinstance(it, _QVBox):
+                    found = _first_hbox(it, depth + 1)
+                    if found is not None:
+                        return found
+            return None
+
+        def _attach_ambush(_real):
+            try:
+                _target = _first_hbox(_real.layout())
+                if _target is None:
+                    return
+                _b = QPushButton("🎯 埋伏")
+                _b.setObjectName("ambush_entry_btn")
+                _b.setToolTip("强共振埋伏扫描（与 APK 备选池/雷达/扫描/龙头/板块 埋伏同功能）")
+                _b.setStyleSheet("background:#6A1B9A;color:#fff;font-size:15px;padding:4px 10px;border-radius:6px;")
+                _b.clicked.connect(_goto_ambush)
+                _target.addWidget(_b)
             except Exception:  # noqa: BLE001
                 pass
+        for _tab in (getattr(self, "watchlist_tab", None),     # 备选池
+                     getattr(self, "ambush_tab", None),        # 雷达
+                     getattr(self, "stock_tab", None),         # 扫描
+                     getattr(self, "market_hot_tab", None),    # 龙头
+                     getattr(self, "sector_board_tab", None)): # 板块
+            if _tab is None or not hasattr(_tab, "_lazy_factory"):
+                continue
+            _old_fac = _tab._lazy_factory
+            def _wrap(fac=_old_fac):
+                def _make():
+                    real = fac()
+                    _attach_ambush(real)
+                    return real
+                return _make
+            _tab._lazy_factory = _wrap()
+            # 已在 _goto_ambush 之前构造过的页，直接补挂
+            if getattr(_tab, "_lazy_real", None) is not None:
+                _attach_ambush(_tab._lazy_real)
         _mark("其余页(工作台/因子/股息/自动交易/实盘/设置)")
         _logging.getLogger('AutoQuant.gui').info(
             f"界面第二阶段构建完成, 耗时 {_time.perf_counter()-_t0:.2f}s"

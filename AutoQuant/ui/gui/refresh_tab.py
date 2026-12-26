@@ -16,7 +16,7 @@ import time
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, QThread, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel,
+from PyQt5.QtWidgets import (QButtonGroup, QHBoxLayout, QHeaderView, QLabel,
                              QPlainTextEdit, QPushButton, QSplitter,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -49,7 +49,7 @@ def _load_bars(code):
 
 
 def _patrol_stats(code, asof, price=None):
-    """单只票入选后走势：返回 dict(anchor, d1, d3, d5, close5, days, verdict)。"""
+    """单只票入选后走势：返回 dict(anchor, d1..d5, close5, days, verdict)。"""
     bars = _load_bars(code)
     if not bars:
         return None
@@ -90,7 +90,8 @@ def _patrol_stats(code, asof, price=None):
             verdict = "观察中"
     else:
         verdict = "观察中 %d/5" % days if days else "观察中 0/5"
-    return {"anchor": base, "d1": _hi(1), "d3": _hi(3), "d5": d5, "close5": close5,
+    return {"anchor": base, "d1": _hi(1), "d2": _hi(2), "d3": _hi(3),
+            "d4": _hi(4), "d5": d5, "close5": close5,
             "days": days, "verdict": verdict}
 
 
@@ -126,7 +127,7 @@ class _PatrolWorker(QThread):
                             summary["n"] += 1
                             if st is None:
                                 summary["watch"] += 1
-                                rows.append([asof, ptype, code, name, "—", "—", "—", "—",
+                                rows.append([asof, ptype, code, name, "—", "—", "—", "—", "—", "—",
                                              "—", "无行情"])
                                 continue
                             if st["days"] >= 5:
@@ -147,8 +148,9 @@ class _PatrolWorker(QThread):
                                 summary["hi_n"] += 1
                             fmt = lambda v: ("%+.2f%%" % v) if v is not None else "—"  # noqa: E731
                             rows.append([asof, ptype, code, name, "%.2f" % st["anchor"],
-                                         fmt(st["d1"]), fmt(st["d3"]), fmt(st["d5"]),
-                                         fmt(st["close5"]), st["verdict"]])
+                                         fmt(st["d1"]), fmt(st["d2"]), fmt(st["d3"]),
+                                         fmt(st["d4"]), fmt(st["d5"]), fmt(st["close5"]),
+                                         st["verdict"]])
                             if len(rows) >= _PATROL_KEEP:
                                 break
                         if len(rows) >= _PATROL_KEEP:
@@ -168,6 +170,7 @@ class RefreshTab(QWidget):
         self._patrol_worker = None
         self._log_file = None
         self._data_dir = py_runner.data_dir() or ""
+        self._patrol_payload = None
         if self._data_dir:
             self._log_file = os.path.join(self._data_dir, "quad_refresh", "run_log.txt")
 
@@ -191,6 +194,24 @@ class RefreshTab(QWidget):
         top.addWidget(self.run_btn)
         lay.addLayout(top)
 
+        # 2026-12-26：四周期筛选（后台仍一次跑全四周期，此处按短/中/长/基金切换查看）
+        frow = QHBoxLayout()
+        frow.addWidget(QLabel("选股周期"))
+        self.period_filter = "全部"
+        self.period_btns = {}
+        _pgrp = QButtonGroup(self)
+        _pgrp.setExclusive(True)
+        for _k in ("全部",) + tuple(_TYPES):
+            _b = QPushButton(_k)
+            _b.setCheckable(True)
+            _b.setChecked(_k == self.period_filter)
+            _b.clicked.connect(lambda _=False, k=_k: self._set_period_filter(k))
+            _pgrp.addButton(_b)
+            self.period_btns[_k] = _b
+            frow.addWidget(_b)
+        frow.addStretch(1)
+        lay.addLayout(frow)
+
         split = QSplitter(Qt.Vertical)
 
         self.table = QTableWidget(0, 6)
@@ -210,10 +231,10 @@ class RefreshTab(QWidget):
         self.btn_patrol.clicked.connect(self.refresh_patrol)
         patrol_head.addWidget(self.btn_patrol)
         pl.addLayout(patrol_head)
-        self.patrol_table = QTableWidget(0, 10)
+        self.patrol_table = QTableWidget(0, 12)
         self.patrol_table.setHorizontalHeaderLabels(
-            ["选股日", "类型", "代码", "名称", "入选价", "D+1最高%", "D+3最高%",
-             "D+5最高%", "D+5收盘%", "判定"])
+            ["选股日", "类型", "代码", "名称", "入选价", "D+1最高%", "D+2最高%",
+             "D+3最高%", "D+4最高%", "D+5最高%", "D+5收盘%", "判定"])
         self.patrol_table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         enable_sort(self.patrol_table, 0, True)
         pl.addWidget(self.patrol_table)
@@ -233,7 +254,16 @@ class RefreshTab(QWidget):
 
     def showEvent(self, ev):
         super().showEvent(ev)
+        # 2026-12-27：切页先让界面绘制完成再读盘（避免「持仓→股池」卡顿），并节流 3s
+        now = time.time()
+        if now - getattr(self, "_last_show_load", 0.0) < 3.0:
+            return
+        self._last_show_load = now
+        from PyQt5.QtCore import QTimer
+        QTimer.singleShot(0, self._show_load)
         # 2026-12-23：进入即显示现价 + 巡诊数据（本地读取，无需点按钮）
+
+    def _show_load(self):
         self.load_result("")
         self.refresh_patrol()
 
@@ -378,6 +408,8 @@ class RefreshTab(QWidget):
         rows = []
         codes = []
         for t, picks in (obj.get("types") or {}).items():
+            if self.period_filter != "全部" and t != self.period_filter:
+                continue
             for p in picks or []:
                 codes.append(str(p.get("code") or ""))
                 rows.append((t, p.get("code") or "", resolve_name(p.get("code"), fallback=p.get("name")),
@@ -426,11 +458,45 @@ class RefreshTab(QWidget):
         self._patrol_worker.done.connect(self._on_patrol_done)
         self._patrol_worker.start()
 
+    def _set_period_filter(self, key):
+        self.period_filter = key
+        self.load_result()
+        if self._patrol_payload is not None:
+            self._render_patrol(self._patrol_payload)
+
     def _on_patrol_done(self, payload):
+        self._patrol_payload = payload
+        self._render_patrol(payload)
+
+    def _render_patrol(self, payload):
         try:
             rows, s = payload
         except Exception:  # noqa: BLE001
             return
+        if self.period_filter != "全部":
+            rows = [r for r in rows if len(r) > 1 and r[1] == self.period_filter]
+            s = {"n": len(rows), "strong": 0, "flat": 0, "weak": 0, "watch": 0,
+                 "hi_sum": 0.0, "hi_n": 0, "c5_sum": 0.0, "c5_n": 0}
+            for r in rows:
+                v = str(r[11])
+                if "走强" in v:
+                    s["strong"] += 1
+                elif "走弱" in v:
+                    s["weak"] += 1
+                elif "持平" in v:
+                    s["flat"] += 1
+                else:
+                    s["watch"] += 1
+                try:
+                    s["hi_sum"] += float(str(r[9]).replace("%", "").replace("+", ""))
+                    s["hi_n"] += 1
+                except Exception:
+                    pass
+                try:
+                    s["c5_sum"] += float(str(r[10]).replace("%", "").replace("+", ""))
+                    s["c5_n"] += 1
+                except Exception:
+                    pass
         _done = begin_fill(self.patrol_table)
         self.patrol_table.setRowCount(0)
         for r in rows:
@@ -439,12 +505,12 @@ class RefreshTab(QWidget):
             for c, v in enumerate(r):
                 it = NumItem("" if v is None else str(v))
                 it.setTextAlignment(Qt.AlignCenter)
-                if c == 9:
+                if c == 11:
                     if "走强" in str(v):
                         it.setForeground(QColor("#C62828"))
                     elif "走弱" in str(v):
                         it.setForeground(QColor("#1B7A3D"))
-                elif c in (5, 6, 7, 8):
+                elif c in (5, 6, 7, 8, 9, 10):
                     try:
                         x = float(str(v).replace("%", "").replace("+", ""))
                         it.setForeground(QColor("#C62828" if x > 0 else ("#1B7A3D" if x < 0 else "#333")))

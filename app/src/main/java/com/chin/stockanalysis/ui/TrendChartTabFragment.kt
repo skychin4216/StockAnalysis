@@ -110,6 +110,8 @@ class TrendChartTabFragment : Fragment() {
     private var downModeOn = false
     // 2026-12-19：wave谷双拐优先（BB谷拐+OBV谷拐+买点≥3）toggle
     private var waveModeOn = false
+    // 2026-12-25：股池→埋伏精选 TOP10（按评分最高前10）裸码集合，用于收敛扫描显示
+    private var ambushTop10Codes: Set<String> = emptySet()
     private fun updateToggleStyle(btn: TextView?, on: Boolean, label: String) {
         btn ?: return
         btn.text = (if (on) "☑ " else "☐ ") + label
@@ -127,6 +129,12 @@ class TrendChartTabFragment : Fragment() {
 
     // ── 扫描结果落盘缓存 ──
     private fun scanCacheFile() = java.io.File(requireContext().filesDir, "trend_scan_cache.json")
+    private suspend fun refreshAmbushTop10(ctx: android.content.Context) {
+        ambushTop10Codes = runCatching {
+            com.chin.stockanalysis.strategy.trade.AmbushRank.rank(ctx, 10)
+                .map { it.code.takeLast(6) }.toSet()
+        }.getOrDefault(emptySet())
+    }
 
     /** BB/OBV 拐头状态：+1=波谷拐头向上，-1=波峰拐头向下，0=无拐头 */
     data class TurnInfo(val bbPct: Double?, val obvAbove: Boolean?, val obvUp: Boolean?,
@@ -658,6 +666,15 @@ class TrendChartTabFragment : Fragment() {
             if (!isAdded) return@runOnUiThread
             val listBox = scanListBox ?: return@runOnUiThread
             scanSerial++
+            // 2026-12-25 用户口径：只显示两类结果（其余不铺行）：
+            //   ① 股池→埋伏精选 TOP10（超过10只取评分最高前10）；
+            //   ② 同时满足「波段低吸」+「wave谷·双拐买」。
+            val buyScoreNow = (if (obvTurn == 1) 2 else 0) + (if (bbTurn == 1) 1 else 0) +
+                              (if (obvAbove == true) 1 else 0)
+            val waveValleyNow = bbTurn == 1 && obvTurn == 1 && buyScoreNow >= 3
+            val lowBuyNow = buyScoreNow >= 2
+            val keep = code.takeLast(6) in ambushTop10Codes || (lowBuyNow && waveValleyNow)
+            if (!keep) return@runOnUiThread
             // 2026-11-08 用户反馈「结果只有代码、没有股票名称」：
             // 名称为空时明确写「名称待补」，不再把代码塞进名称列造成「两列都是代码」的错觉。
             val displayName = name.ifBlank { "名称待补" }
@@ -1576,6 +1593,7 @@ class TrendChartTabFragment : Fragment() {
         val ctx = requireContext()
         status("📡 正在整合 7 类股票池…")
         lifecycleScope.launch(Dispatchers.IO) {
+            refreshAmbushTop10(ctx)
             val db = StockDatabase.getInstance(ctx)
             // ① 统一池整合：自选/AI精选/备选池/龙头池/实仓/持仓 + 板块精选池(每板块5大+5小) → 去重
             val pool = try {
@@ -2186,7 +2204,7 @@ class TrendChartTabFragment : Fragment() {
             for (h in hits) {
                 // 2026-11-23：连带存 BB/OBV，供开关切换后重绘
                 val _asc = h.candles.sortedBy { it.date }
-                val (bbP, obvA, obvU) = calcBbObv(_asc)
+                val (bbP, obvA, obvU, bbT, obvT) = calcBbObv(_asc)
                 arr.put(JSONObject()
                     .put("code", h.code)
                     .put("name", h.name)
@@ -2197,7 +2215,10 @@ class TrendChartTabFragment : Fragment() {
                     .put("asof_date", h.candles.maxOfOrNull { it.date } ?: "")
                     .put("bb_pct", bbP ?: JSONObject.NULL)
                     .put("obv_above", obvA ?: JSONObject.NULL)
-                    .put("obv_up", obvU ?: JSONObject.NULL))
+                    .put("obv_up", obvU ?: JSONObject.NULL)
+                    // 2026-12-25：收敛显示依赖 bb_turn/obv_turn，必须随缓存落盘
+                    .put("bb_turn", bbT)
+                    .put("obv_turn", obvT))
             }
             val stamp = java.text.SimpleDateFormat(
                 "yyyy-MM-dd HH:mm", java.util.Locale.CHINA
@@ -2211,6 +2232,7 @@ class TrendChartTabFragment : Fragment() {
     private fun restoreScanCache() {
         val appCtx = requireContext().applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
+            refreshAmbushTop10(appCtx)
             // 2026-11-12：缓存日期之外再校验本机日线日期。
             // 旧逻辑只看 as_of 是不是今天 → 「今天早些时候扫过 + 日线停在昨天」会一直铺旧结果。
             val fresh = com.chin.stockanalysis.strategy.data.DataFreshness.check(appCtx)
@@ -2240,7 +2262,8 @@ class TrendChartTabFragment : Fragment() {
                 val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
                     .format(java.util.Date())
                 val cacheDate = stamp.take(10)
-                val needRescan = cacheDate != today || !fresh.fresh
+                val needRescan = cacheDate != today || !fresh.fresh ||
+                    cached.any { !it.has("bb_turn") || !it.has("obv_turn") }
                 if (needRescan) {
                     box.removeAllViews()
                     val why = when {
@@ -2266,10 +2289,12 @@ class TrendChartTabFragment : Fragment() {
                         extra = "数据 $asofDate",
                         bbPct = if (c.isNull("bb_pct")) null else c.optDouble("bb_pct"),
                         obvAbove = if (c.isNull("obv_above")) null else c.optBoolean("obv_above"),
-                        obvUp = if (c.isNull("obv_up")) null else c.optBoolean("obv_up")
+                        obvUp = if (c.isNull("obv_up")) null else c.optBoolean("obv_up"),
+                        bbTurn = c.optInt("bb_turn", 0),
+                        obvTurn = c.optInt("obv_turn", 0)
                     )
                 }
-                status("已载入上次扫描 ${cached.size} 只 · $stamp · 点「扫描」重算")
+                status("已载入上次扫描（收敛后 ${box.childCount} 只 / 缓存 ${cached.size} 只）· $stamp · 点「扫描」重算")
             }
         }
     }

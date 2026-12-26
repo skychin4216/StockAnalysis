@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-21 19:56:00",
- "as_of": "2026-12-21",
+ "generated_at": "2026-12-25 12:59:37",
+ "as_of": "2026-12-25",
  "stale_days": 0.0,
  "stale": false,
  "proxy": "etf",
@@ -9,232 +9,232 @@
   "半导体": {
    "etf": "sz159995",
    "etf_name": "芯片ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.88,
-   "ma5": 0.8776,
-   "ma20": 0.8745,
-   "ma20_prev": 0.8619
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.79,
+   "ma5": 0.8226,
+   "ma20": 0.8765,
+   "ma20_prev": 0.8712
   },
   "证券": {
    "etf": "sh512880",
    "etf_name": "证券ETF",
-   "asof": "2026-12-21",
+   "asof": "2026-12-25",
    "trend": "down",
-   "close": 0.966,
-   "ma5": 0.9612,
-   "ma20": 0.9697,
-   "ma20_prev": 0.9753
+   "close": 0.961,
+   "ma5": 0.958,
+   "ma20": 0.9672,
+   "ma20_prev": 0.9705
   },
   "银行": {
    "etf": "sh512800",
    "etf_name": "银行ETF",
-   "asof": "2026-12-21",
+   "asof": "2026-12-25",
    "trend": "down",
-   "close": 0.89,
-   "ma5": 0.8914,
-   "ma20": 0.9033,
-   "ma20_prev": 0.9098
+   "close": 0.92,
+   "ma5": 0.9048,
+   "ma20": 0.9008,
+   "ma20_prev": 0.9046
   },
   "白酒": {
    "etf": "sh512690",
    "etf_name": "酒ETF",
-   "asof": "2026-12-21",
+   "asof": "2026-12-25",
    "trend": "flat",
-   "close": 0.46,
-   "ma5": 0.4678,
-   "ma20": 0.4589,
-   "ma20_prev": 0.4514
+   "close": 0.47,
+   "ma5": 0.4706,
+   "ma20": 0.4669,
+   "ma20_prev": 0.4575
   },
   "化学制药": {
    "etf": "sz159992",
    "etf_name": "创新药ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.798,
-   "ma5": 0.7886,
-   "ma20": 0.788,
-   "ma20_prev": 0.784
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.776,
+   "ma5": 0.7854,
+   "ma20": 0.7908,
+   "ma20_prev": 0.7869
   },
   "医疗服务": {
    "etf": "sh512010",
    "etf_name": "医药ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.39,
-   "ma5": 0.3848,
-   "ma20": 0.3843,
-   "ma20_prev": 0.3826
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.38,
+   "ma5": 0.3838,
+   "ma20": 0.3851,
+   "ma20_prev": 0.3837
   },
   "光伏设备": {
    "etf": "sh515790",
    "etf_name": "光伏ETF",
-   "asof": "2026-12-21",
+   "asof": "2026-12-25",
    "trend": "down",
-   "close": 0.656,
-   "ma5": 0.6496,
-   "ma20": 0.6504,
-   "ma20_prev": 0.6511
+   "close": 0.617,
+   "ma5": 0.6324,
+   "ma20": 0.6484,
+   "ma20_prev": 0.6498
   },
   "电池": {
    "etf": "sz159755",
    "etf_name": "电池ETF",
-   "asof": "2026-12-21",
+   "asof": "2026-12-25",
    "trend": "down",
-   "close": 0.704,
-   "ma5": 0.6966,
-   "ma20": 0.6899,
-   "ma20_prev": 0.6938
+   "close": 0.688,
+   "ma5": 0.691,
+   "ma20": 0.692,
+   "ma20_prev": 0.6899
   },
   "航天航空": {
    "etf": "sh512660",
    "etf_name": "军工ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.979,
-   "ma5": 0.9578,
-   "ma20": 0.9549,
-   "ma20_prev": 0.9474
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.939,
+   "ma5": 0.9524,
+   "ma20": 0.962,
+   "ma20_prev": 0.9514
   },
   "工业金属": {
    "etf": "sh512400",
    "etf_name": "有色金属ETF",
-   "asof": "2026-12-21",
-   "trend": "flat",
-   "close": 1.33,
-   "ma5": 1.33,
-   "ma20": 1.3112,
-   "ma20_prev": 1.3001
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 1.3,
+   "ma5": 1.3116,
+   "ma20": 1.3225,
+   "ma20_prev": 1.3088
   },
   "煤炭行业": {
    "etf": "sh515220",
    "etf_name": "煤炭ETF",
-   "asof": "2026-12-21",
+   "asof": "2026-12-25",
    "trend": "flat",
-   "close": 1.21,
-   "ma5": 1.2132,
-   "ma20": 1.1694,
-   "ma20_prev": 1.1576
+   "close": 1.2,
+   "ma5": 1.2102,
+   "ma20": 1.1826,
+   "ma20_prev": 1.1663
   },
   "房地产开发": {
    "etf": "sh512200",
    "etf_name": "房地产ETF",
-   "asof": "2026-12-21",
-   "trend": "flat",
-   "close": 1.06,
-   "ma5": 1.062,
-   "ma20": 1.0535,
-   "ma20_prev": 1.0504
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 1.0,
+   "ma5": 1.0294,
+   "ma20": 1.0576,
+   "ma20_prev": 1.0514
   },
   "通信设备": {
    "etf": "sh515880",
    "etf_name": "通信ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.43,
-   "ma5": 0.4214,
-   "ma20": 0.4161,
-   "ma20_prev": 0.4048
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.37,
+   "ma5": 0.388,
+   "ma20": 0.4136,
+   "ma20_prev": 0.4136
   },
   "软件开发": {
    "etf": "sh512720",
    "etf_name": "计算机ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 1.02,
-   "ma5": 0.99,
-   "ma20": 0.9836,
-   "ma20_prev": 0.9722
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.98,
+   "ma5": 0.9866,
+   "ma20": 0.9972,
+   "ma20_prev": 0.9788
   },
   "游戏": {
    "etf": "sh516010",
    "etf_name": "游戏ETF",
-   "asof": "2026-12-21",
+   "asof": "2026-12-25",
    "trend": "down",
-   "close": 0.922,
-   "ma5": 0.908,
-   "ma20": 0.9067,
-   "ma20_prev": 0.9092
+   "close": 0.895,
+   "ma5": 0.9144,
+   "ma20": 0.9117,
+   "ma20_prev": 0.9059
   },
   "文化传媒": {
    "etf": "sh512980",
    "etf_name": "传媒ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.765,
-   "ma5": 0.748,
-   "ma20": 0.7466,
-   "ma20_prev": 0.7455
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.732,
+   "ma5": 0.7518,
+   "ma20": 0.751,
+   "ma20_prev": 0.7453
   },
   "白色家电": {
    "etf": "sz159996",
    "etf_name": "家电ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 1.43,
-   "ma5": 1.4292,
-   "ma20": 1.4097,
-   "ma20_prev": 1.3959
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 1.396,
+   "ma5": 1.412,
+   "ma20": 1.4183,
+   "ma20_prev": 1.4067
   },
   "汽车整车": {
    "etf": "sh516110",
    "etf_name": "汽车ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 1.071,
-   "ma5": 1.0636,
-   "ma20": 1.0265,
-   "ma20_prev": 1.0192
+   "asof": "2026-12-25",
+   "trend": "flat",
+   "close": 1.067,
+   "ma5": 1.0698,
+   "ma20": 1.0394,
+   "ma20_prev": 1.0246
   },
   "人工智能": {
    "etf": "sh562500",
    "etf_name": "机器人ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.918,
-   "ma5": 0.8944,
-   "ma20": 0.8543,
-   "ma20_prev": 0.83
+   "asof": "2026-12-25",
+   "trend": "flat",
+   "close": 0.902,
+   "ma5": 0.9026,
+   "ma20": 0.8751,
+   "ma20_prev": 0.8492
   },
   "互联网服务": {
    "etf": "sh513050",
    "etf_name": "中概互联网ETF",
-   "asof": "2026-12-21",
-   "trend": "down",
-   "close": 0.882,
-   "ma5": 0.868,
-   "ma20": 0.8693,
-   "ma20_prev": 0.8726
+   "asof": "2026-12-25",
+   "trend": "up",
+   "close": 0.887,
+   "ma5": 0.8838,
+   "ma20": 0.874,
+   "ma20_prev": 0.8684
   },
   "宽基": {
    "etf": "sh588000",
    "etf_name": "科创50ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 1.42,
-   "ma5": 1.4182,
-   "ma20": 1.4146,
-   "ma20_prev": 1.388
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 1.3,
+   "ma5": 1.3428,
+   "ma20": 1.4166,
+   "ma20_prev": 1.4085
   },
   "化学制品": {
    "etf": "sz159870",
    "etf_name": "化学制品ETF",
-   "asof": "2026-12-21",
-   "trend": "up",
-   "close": 0.661,
-   "ma5": 0.6592,
-   "ma20": 0.6471,
-   "ma20_prev": 0.6445
+   "asof": "2026-12-25",
+   "trend": "down",
+   "close": 0.651,
+   "ma5": 0.6546,
+   "ma20": 0.6523,
+   "ma20_prev": 0.6461
   },
   "电网设备": {
    "etf": "sh561580",
    "etf_name": "电网设备ETF",
-   "asof": "2026-12-21",
-   "trend": "down",
-   "close": 1.28,
-   "ma5": 1.2884,
-   "ma20": 1.2888,
-   "ma20_prev": 1.2895
+   "asof": "2026-12-25",
+   "trend": "up",
+   "close": 1.3,
+   "ma5": 1.2956,
+   "ma20": 1.2923,
+   "ma20_prev": 1.289
   }
  },
  "stock_overrides": {
@@ -245,56 +245,56 @@
   },
   "688256": {
    "trend": "down",
-   "sector": "宽基",
-   "etf": "sh510300"
+   "sector": "半导体",
+   "etf": "sz159995"
   },
   "002371": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
-   "etf": "sh512480"
+   "etf": "sz159995"
   },
   "688008": {
    "trend": "down",
-   "sector": "宽基",
-   "etf": "sh510050"
+   "sector": "半导体",
+   "etf": "sz159995"
   },
   "688012": {
    "trend": "down",
-   "sector": "宽基",
-   "etf": "sh510050"
+   "sector": "半导体",
+   "etf": "sz159995"
   },
   "688041": {
    "trend": "down",
-   "sector": "宽基",
-   "etf": "sh510050"
+   "sector": "半导体",
+   "etf": "sz159995"
   },
   "688981": {
    "trend": "down",
-   "sector": "宽基",
-   "etf": "sh510050"
+   "sector": "半导体",
+   "etf": "sz159995"
   },
   "688525": {
-   "trend": "up",
-   "sector": "半导体",
-   "etf": "sh512480"
+   "trend": "down",
+   "sector": "宽基",
+   "etf": "sh588000"
   },
   "688072": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
-   "etf": "sh512480"
+   "etf": "sz159995"
   },
   "688521": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
-   "etf": "sh512480"
+   "etf": "sz159995"
   },
   "688498": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "300604": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
@@ -449,97 +449,97 @@
    "etf": "sh512690"
   },
   "603259": {
-   "trend": "up",
-   "sector": "化学制药",
-   "etf": "sz159992"
+   "trend": "down",
+   "sector": "医疗服务",
+   "etf": "sh512010"
   },
   "600276": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "002422": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "002821": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "300759": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "688578": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "688235": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "600196": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "300347": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "000963": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制药",
    "etf": "sz159992"
   },
   "300760": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
-   "etf": "sh512170"
+   "etf": "sh512010"
   },
   "688271": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
-   "etf": "sh512170"
+   "etf": "sh512010"
   },
   "300015": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
-   "etf": "sh512170"
+   "etf": "sh512010"
   },
   "688301": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
-   "etf": "sh512170"
+   "etf": "sh512010"
   },
   "002432": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
-   "etf": "sh512170"
+   "etf": "sh512010"
   },
   "300677": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
-   "etf": "sh512170"
+   "etf": "sh512010"
   },
   "002001": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
    "etf": "sh512010"
   },
   "000538": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
    "etf": "sh512010"
   },
   "600436": {
-   "trend": "up",
+   "trend": "down",
    "sector": "医疗服务",
    "etf": "sh512010"
   },
@@ -615,18 +615,18 @@
   },
   "600549": {
    "trend": "down",
-   "sector": "电池",
-   "etf": "sz159755"
+   "sector": "工业金属",
+   "etf": "sh512400"
   },
   "603799": {
    "trend": "down",
-   "sector": "电池",
-   "etf": "sz159755"
+   "sector": "工业金属",
+   "etf": "sh512400"
   },
   "002460": {
    "trend": "down",
-   "sector": "电池",
-   "etf": "sz159755"
+   "sector": "工业金属",
+   "etf": "sh512400"
   },
   "002709": {
    "trend": "down",
@@ -644,52 +644,52 @@
    "etf": "sz159755"
   },
   "600150": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "002179": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "688002": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "600879": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "300395": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "002625": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "600893": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "600118": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "600760": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
   "601698": {
-   "trend": "up",
+   "trend": "down",
    "sector": "航天航空",
    "etf": "sh512660"
   },
@@ -699,32 +699,32 @@
    "etf": "sh510300"
   },
   "603993": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "600111": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "000657": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "601600": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "002466": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "000408": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
@@ -779,152 +779,152 @@
    "etf": "sh515220"
   },
   "600895": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "600048": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "600246": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "001979": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "000002": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "000620": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "600208": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "002244": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "601155": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "600064": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "房地产开发",
    "etf": "sh512200"
   },
   "300502": {
    "trend": "down",
-   "sector": "宽基",
-   "etf": "sh510300"
+   "sector": "通信设备",
+   "etf": "sh515880"
   },
   "300308": {
    "trend": "down",
-   "sector": "宽基",
-   "etf": "sh510300"
+   "sector": "通信设备",
+   "etf": "sh515880"
   },
   "601138": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "600487": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "300394": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "600522": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "002281": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "000063": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "300136": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "600105": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "301308": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "603019": {
-   "trend": "up",
-   "sector": "软件开发",
-   "etf": "sh512720"
+   "trend": "down",
+   "sector": "人工智能",
+   "etf": "sh515070"
   },
   "002415": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "300857": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "002230": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "300033": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "000977": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "000021": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "300442": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "000938": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
@@ -979,37 +979,37 @@
    "etf": "sh516010"
   },
   "300058": {
-   "trend": "up",
+   "trend": "down",
    "sector": "文化传媒",
    "etf": "sh512980"
   },
   "002027": {
-   "trend": "up",
+   "trend": "down",
    "sector": "文化传媒",
    "etf": "sh512980"
   },
   "002195": {
-   "trend": "up",
+   "trend": "down",
    "sector": "文化传媒",
    "etf": "sh512980"
   },
   "300418": {
-   "trend": "up",
+   "trend": "down",
    "sector": "文化传媒",
    "etf": "sh512980"
   },
   "002131": {
-   "trend": "up",
+   "trend": "down",
    "sector": "文化传媒",
    "etf": "sh512980"
   },
   "300364": {
-   "trend": "up",
+   "trend": "down",
    "sector": "文化传媒",
    "etf": "sh512980"
   },
   "000651": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
@@ -1019,167 +1019,167 @@
    "etf": "sh510300"
   },
   "600690": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
   "002851": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
   "600839": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
   "002429": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
   "600060": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
   "688169": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
   "300342": {
-   "trend": "up",
+   "trend": "down",
    "sector": "白色家电",
    "etf": "sz159996"
   },
   "600660": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "601127": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "601689": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "600104": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "002126": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "600066": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "000625": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "601058": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "603129": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "汽车整车",
    "etf": "sh516110"
   },
   "002008": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "人工智能",
    "etf": "sh562500"
   },
   "300124": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "人工智能",
    "etf": "sh562500"
   },
   "688777": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "人工智能",
    "etf": "sh562500"
   },
   "601100": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "人工智能",
    "etf": "sh562500"
   },
   "688017": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "人工智能",
    "etf": "sh562500"
   },
   "002236": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "人工智能",
    "etf": "sh562500"
   },
   "002472": {
-   "trend": "up",
+   "trend": "flat",
    "sector": "人工智能",
    "etf": "sh562500"
   },
   "00700": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "09988": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "PDD": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "03690": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "01810": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "09999": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "09618": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "09888": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "09961": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
   "01024": {
-   "trend": "down",
+   "trend": "up",
    "sector": "互联网服务",
    "etf": "sh513050"
   },
@@ -1189,202 +1189,202 @@
    "etf": "sh510300"
   },
   "300476": {
-   "trend": "up",
+   "trend": "down",
    "sector": "宽基",
    "etf": "sz159915"
   },
   "300408": {
-   "trend": "up",
+   "trend": "down",
    "sector": "宽基",
    "etf": "sz159915"
   },
   "688347": {
-   "trend": "up",
+   "trend": "down",
    "sector": "宽基",
    "etf": "sh588000"
   },
   "603501": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "600131": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "600160": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制品",
    "etf": "sz159870"
   },
   "600219": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "600312": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "600338": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "600362": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "600378": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制品",
    "etf": "sz159870"
   },
   "600406": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "600497": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "600498": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "600517": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "600536": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "600584": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "600703": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "600745": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "600746": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制品",
    "etf": "sz159870"
   },
   "600973": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "601700": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "601869": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "603160": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "603290": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "603618": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "603650": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制品",
    "etf": "sz159870"
   },
   "603690": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "688111": {
-   "trend": "up",
+   "trend": "down",
    "sector": "软件开发",
    "etf": "sh512720"
   },
   "688313": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   },
   "688396": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "000545": {
-   "trend": "up",
+   "trend": "down",
    "sector": "化学制品",
    "etf": "sz159870"
   },
   "000630": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "000758": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "000807": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "000960": {
-   "trend": "flat",
+   "trend": "down",
    "sector": "工业金属",
    "etf": "sh512400"
   },
   "002049": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "002156": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "002168": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
   "002339": {
-   "trend": "down",
+   "trend": "up",
    "sector": "电网设备",
    "etf": "sh561580"
   },
@@ -1404,12 +1404,12 @@
    "etf": "sh515790"
   },
   "300236": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "300661": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
@@ -1419,15 +1419,15 @@
    "etf": "sh515790"
   },
   "300782": {
-   "trend": "up",
+   "trend": "down",
    "sector": "半导体",
    "etf": "sz159995"
   },
   "300548": {
-   "trend": "up",
+   "trend": "down",
    "sector": "通信设备",
    "etf": "sh515880"
   }
  },
- "down_n": 85
+ "down_n": 184
 }

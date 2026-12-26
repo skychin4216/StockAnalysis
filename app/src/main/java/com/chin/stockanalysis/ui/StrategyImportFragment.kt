@@ -34,7 +34,6 @@ import com.chin.stockanalysis.strategy.trade.StrategyTradeBacktestEntity
 import com.chin.stockanalysis.strategy.trade.HoldingsAccountStore
 import com.chin.stockanalysis.strategy.trade.PickTechTable
 import com.chin.stockanalysis.strategy.trade.ui.EtfNotesPanel
-import com.chin.stockanalysis.strategy.trade.ui.MiniTrendView
 import com.chin.stockanalysis.common.StockDataService
 import com.chin.stockanalysis.common.FundamentalFetcher
 import com.chin.stockanalysis.cloud.CloudSyncManager
@@ -1439,6 +1438,26 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             }
         }
 
+    /** D+1~D+n 最低价（2026-12-25 成本表改「盈亏最低~最高」数字口径）。 */
+    private suspend fun dNLows(code: String, asof: String?, n: Int): List<Double?> =
+        withContext(Dispatchers.IO) {
+            try {
+                val dao = StockDatabase.getInstance(requireContext()).dailySnapshotDao()
+                var bars = dao.getByCode(code, 40)
+                if (bars.isEmpty()) bars = dao.getByCode(code.takeLast(6), 40)
+                val sorted = bars.sortedBy { it.date }
+                if (sorted.isEmpty()) return@withContext List(n) { null }
+                val from = if (asof.isNullOrBlank()) sorted.size - n
+                else sorted.indexOfFirst { it.date > asof }.let { if (it < 0) sorted.size else it }
+                (0 until n).map { k ->
+                    val idx = from + k
+                    if (idx in sorted.indices) sorted[idx].low else null
+                }
+            } catch (e: Exception) {
+                List(n) { null }
+            }
+        }
+
     /** 本机最新收盘（daily_snapshot），取不到返回 0.0。 */
     private suspend fun localLastClose(code: String): Double {
         val ds = dNCloses(code, null, 1)
@@ -1517,64 +1536,94 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             }
             return wrap
         }
+        data class TrendRange(
+            val entry: Double, val lows: List<Double?>,
+            val highs: List<Double?>, val closes: List<Double?>
+        )
+
         /**
-         * 2026-11-08 用户口径：把「入选价 → D+1~D+5」的 5 个数字列压成 1 列迷你走势图。
-         * 黑线=入选价；当日最高价高于入选价画红柱、低于画绿柱；白点=当日收盘；点图看精确值。
+         * 2026-12-25 用户口径：成本 → D+1~D+10 不再画柱状走势图（撑高行高、列被压成三行），
+         * 改为「盈亏最低 ~ 最高」纯数字列（正 + / 负 -），点该格看逐日明细。
          */
         fun statsTrendTable(
             headers: List<String>,
             rows: List<List<String>>,
             colW: List<Int>,
-            tracks: List<Triple<Double, List<Double?>, List<Double?>>>
+            ranges: List<TrendRange>
         ): View {
             val ctx = requireContext()
             val table = TableLayout(ctx)
             val availPx = resources.displayMetrics.widthPixels - dp(24)
             val totalDp = colW.sum()
             val totalPx = dp(totalDp)
-            val scale = if (totalPx in 1 until availPx) availPx.toFloat() / totalPx else 1f
-            val ws = colW.map { (it * scale).toInt() }
-            fun addRow(cells: List<String>, header: Boolean, bg: Int, trend: View?) {
+            val scale = if (totalPx > availPx) availPx.toFloat() / totalPx else 1f
+            val ws = colW.map { dp((it * scale).toInt()).coerceAtLeast(dp(24)) }
+            val textHeaders = headers.dropLast(1)
+            val rangeHeader = headers.lastOrNull() ?: ""
+            fun addRow(cells: List<String>, header: Boolean, bg: Int, range: View?) {
                 val tr = TableRow(ctx)
                 cells.forEachIndexed { i, c ->
                     val tv = TextView(ctx).apply {
-                        text = c; textSize = 11f
+                        text = c; textSize = 10f
                         setTypeface(null, if (header) Typeface.BOLD else Typeface.NORMAL)
                         setTextColor(if (header) Color.WHITE else Color.parseColor("#212121"))
                         setBackgroundColor(bg)
                         gravity = Gravity.CENTER
-                        setPadding(dp(6), dp(4), dp(6), dp(4))
+                        setPadding(dp(2), dp(4), dp(2), dp(4))
                     }
-                    val w = if (i < ws.size) ws[i] else 72
-                    tr.addView(tv, TableRow.LayoutParams(w, TableRow.LayoutParams.WRAP_CONTENT))
+                    val w = ws.getOrNull(i) ?: dp(72)
+                    tr.addView(tv, TableRow.LayoutParams(w, TableRow.LayoutParams.MATCH_PARENT))
                 }
-                // 最后一列：走势图（表头用占位保持列宽）
-                tr.addView(trend ?: View(ctx),
-                    TableRow.LayoutParams(ws.lastOrNull() ?: dp(150), dp(40)))
+                val lastW = ws.lastOrNull() ?: dp(150)
+                if (header) {
+                    tr.addView(TextView(ctx).apply {
+                        text = rangeHeader; textSize = 10f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.WHITE)
+                        setBackgroundColor(bg)
+                        gravity = Gravity.CENTER
+                        setPadding(dp(4), dp(4), dp(4), dp(4))
+                    }, TableRow.LayoutParams(lastW, dp(36)))
+                } else {
+                    tr.addView(range ?: View(ctx), TableRow.LayoutParams(lastW, dp(36)))
+                }
                 table.addView(tr)
             }
-            addRow(headers, true, Color.parseColor("#1565C0"), null)
+            addRow(textHeaders, true, Color.parseColor("#1565C0"), null)
             rows.forEachIndexed { idx, r ->
-                val t = tracks.getOrNull(idx)
-                val chart = if (t == null) null else MiniTrendView(ctx).apply {
-                    setEntryTrack(t.first, t.second, t.third)
-                    setOnClickListener {
-                        val d = t.third.mapIndexed { i, v ->
+                val t = ranges.getOrNull(idx)
+                val entry = t?.entry ?: 0.0
+                val loPcts = t?.lows?.mapNotNull { v -> if (entry > 0 && v != null && v > 0) (v / entry - 1) * 100 else null }.orEmpty()
+                val hiPcts = t?.highs?.mapNotNull { v -> if (entry > 0 && v != null && v > 0) (v / entry - 1) * 100 else null }.orEmpty()
+                val lo = loPcts.minOrNull()
+                val hi = hiPcts.maxOrNull()
+                val rangeText = if (lo == null && hi == null) "—"
+                                else String.format("%+.1f~%+.1f%%", lo ?: 0.0, hi ?: 0.0)
+                val cell = TextView(ctx).apply {
+                    text = rangeText; textSize = 10f
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), dp(4), dp(2), dp(4))
+                    setTextColor(if (lo == null) Color.parseColor("#607D8B")
+                                 else if (lo >= 0) Color.parseColor("#D32F2F")
+                                 else if ((hi ?: 0.0) <= 0) Color.parseColor("#2E7D32")
+                                 else Color.parseColor("#455A64"))
+                    if (t != null) setOnClickListener {
+                        val d = t.closes.mapIndexed { i, v ->
                             "D+${i + 1} 收" + (v?.let { "%.2f".format(it) } ?: "—") +
-                                " 高" + (t.second.getOrNull(i)?.let { "%.2f".format(it) } ?: "—")
+                                " 低" + (t.lows.getOrNull(i)?.let { "%.2f".format(it) } ?: "—") +
+                                " 高" + (t.highs.getOrNull(i)?.let { "%.2f".format(it) } ?: "—")
                         }.joinToString("  ")
                         android.widget.Toast.makeText(
-                            ctx, "入选价 %.2f\n$d".format(t.first),
+                            ctx, "成本 %.2f\n$d".format(entry),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
                 }
                 addRow(r, false,
-                    if (idx % 2 == 0) Color.WHITE else Color.parseColor("#EEF3F8"), chart)
+                    if (idx % 2 == 0) Color.WHITE else Color.parseColor("#EEF3F8"), cell)
             }
             if (totalDp > statsMaxWidthDp) statsMaxWidthDp = totalDp
-            table.layoutParams = ViewGroup.LayoutParams(
-                if (scale > 1f) availPx else dp(totalDp), ViewGroup.LayoutParams.WRAP_CONTENT)
+            table.layoutParams = ViewGroup.LayoutParams(ws.sum(), ViewGroup.LayoutParams.WRAP_CONTENT)
             return HorizontalScrollView(ctx).apply {
                 isHorizontalScrollBarEnabled = true
                 isScrollbarFadingEnabled = false
@@ -1957,15 +2006,16 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             ))
             for (r in patrolDedup.take(10)) statsContainer.addView(patrolBlock(r))
         }
-        // ③ 入选价 → D+1~D+5 收盘价（2026-10-31 用户需求：巡诊要看到「入选后逐日价格」，
-        //    不只看最高/最低/回撤。全部由本机 daily_snapshot 补算，不依赖 PC 包字段。）
-        subTitle("③ 成本 → D+1~D+10 走势（本机日线补算 · 近10个交易日价格）")
-        // 2026-11-08 用户口径：5 个数字列压成 1 列迷你走势图（沿用信号巡诊的思路）。
+        // ③ 成本 → D+1~D+10 盈亏最低~最高（2026-12-25 用户口径：改纯数字显示，不画柱状图）
+        subTitle("③ 成本 → D+1~D+10 盈亏最低~最高（本机日线补算）")
+        // 2026-12-25：同一只票（跨 PC/APK 源）只显示一行，保留最近一次入选，
+        //   名称后加 (N) 标注入选次数（如「光迅科技(2)」= 入选过 2 次）。
         // 2026-11-09 用户口径：同一只票（跨 PC/APK 源）只显示一行，保留最近一次入选，
         //   名称后加 (N) 标注入选次数（如「光迅科技(2)」= 入选过 2 次）。
         data class TrackCand(
             val name: String, val bare: String, val src: String, val stamp: String,
-            val entry: Double, val highs: List<Double?>, val closes: List<Double?>, val ord: Int
+            val entry: Double, val lows: List<Double?>, val highs: List<Double?>,
+            val closes: List<Double?>, val ord: Int
         )
         val trackCands = mutableListOf<TrackCand>()
         val hhmm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.CHINA)
@@ -1978,7 +2028,8 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             val stamp = asof.take(10) + if (tm.isNotBlank()) " " + tm else ""
             trackCands.add(TrackCand(
                 r.optString("name", "?"), code.takeLast(6), "PC", stamp, entry,
-                dNHighs(code, asof, 10), dNCloses(code, asof, 10), tOrd++
+                dNLows(code, asof, 10), dNHighs(code, asof, 10),
+                dNCloses(code, asof, 10), tOrd++
             ))
         }
         val apkAi = withContext(Dispatchers.IO) {
@@ -1992,12 +2043,13 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
             trackCands.add(TrackCand(
                 a.stockName.take(6), a.stockCode.takeLast(6),
                 if (a.source.startsWith("auto_")) "自动" else "精选", stamp, a.buyPrice,
+                dNLows(a.stockCode, a.selectedDate, 10),
                 dNHighs(a.stockCode, a.selectedDate, 10),
                 dNCloses(a.stockCode, a.selectedDate, 10), tOrd++
             ))
         }
         val trackRows = mutableListOf<List<String>>()
-        val trackCharts = mutableListOf<Triple<Double, List<Double?>, List<Double?>>>()
+        val trackRanges = mutableListOf<TrendRange>()
         for ((_, g) in trackCands.groupBy { it.bare }) {
             val pick = g.maxByOrNull { it.stamp + it.ord.toString().padStart(4, '0') } ?: continue
             val nm = if (g.size > 1) pick.name + "(${g.size})" else pick.name
@@ -2007,7 +2059,7 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                     if (pick.entry > 0) String.format("%.2f", pick.entry) else "—"
                 )
             )
-            trackCharts.add(Triple(pick.entry, pick.highs, pick.closes))
+            trackRanges.add(TrendRange(pick.entry, pick.lows, pick.highs, pick.closes))
         }
         if (trackRows.isEmpty()) {
             line("   · 近 5 交易日无入选记录")
@@ -2019,12 +2071,12 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 .map { it.bare }
             val sortedIdx = order.map { bare -> trackRows.indexOfFirst { it[1] == bare } }.filter { it >= 0 }
             val sRows = sortedIdx.map { trackRows[it] }
-            val sCharts = sortedIdx.map { trackCharts[it] }
+            val sRanges = sortedIdx.map { trackRanges[it] }
             statsContainer.addView(statsTrendTable(
-                listOf("名称", "代码", "源", "入选日时", "成本", "走势 D+1~D+10"),
-                sRows, listOf(110, 68, 52, 124, 64, 220), sCharts
+                listOf("名称", "代码", "源", "入选日时", "成本", "盈亏% 低~高"),
+                sRows, listOf(145, 96, 62, 185, 90, 165), sRanges
             ))
-            line("   · 黑色横线=入选价；当日最高价高于入选价画红柱、低于画绿柱；白点=当日收盘。点走势图看精确值。")
+            line("   · 盈亏%按成本价与 D+1~D+10 最低/最高价计算（正+ / 负-）；点数字看逐日低/高/收明细。")
             line("   · 同一只票多次入选只显示最近一次，名称后 (N)=入选次数；与 ①APK精选 的区别：① 是【当前持仓视角的盈亏】；③ 是【逐票入场后 10 个交易日价格轨迹】。")
         }
         // 六、信号类型对照（2026-10-31 用户口径：抄底/ETF低吸/埋伏/高息/因子Top 的前向表现）

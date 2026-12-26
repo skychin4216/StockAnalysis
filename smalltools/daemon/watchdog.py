@@ -57,6 +57,22 @@ _SKIP_MSGS = ("已在运行", "已在运行(接管)", "已在运行(锁内复核
 
 _restart_ts = {}           # name -> 上次重启 epoch
 
+# 2026-12-24：防止 Windows Modern Standby（空闲超时）冻结全部守护。
+# 当天 13:29:56 系统进入 Modern Standby，20:40:43 才唤醒 → 8 个守护 14:32~14:34 集体停跳，
+# 且无 Python 崩溃日志。SetThreadExecutionState 不需要管理员权限，仅交易日保活。
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+
+
+def keep_awake(active):
+    """交易日阻止系统进入现代待机；休市日释放。返回是否调用成功。"""
+    try:
+        import ctypes
+        flags = ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if active else 0)
+        return bool(ctypes.windll.kernel32.SetThreadExecutionState(flags))
+    except Exception:  # noqa: BLE001
+        return False
+
 
 def _already_running():
     """尝试获取单例锁；拿到锁返回 (False, lockfile)；否则 (True, None)。"""
@@ -152,6 +168,7 @@ def main():
                 # 2026-12-14：休市日只守夜不动手（等 rest_day() 翻 False）；盘段型守护
                 # 还要等到当天 08:00 —— 这两条就是「周末退出后周一没人拉起」的根治点。
                 rest = dc.rest_day()
+                keep_awake(not rest)
                 now = _dt.datetime.now()
                 early = now.hour < _START_HOUR
                 for d in dc.DAEMONS:
@@ -230,6 +247,7 @@ def main():
                 traceback.print_exc()
             time.sleep(INTERVAL)
     finally:
+        keep_awake(False)
         try:
             if lk is not None:
                 import msvcrt

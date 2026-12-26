@@ -5,9 +5,9 @@
 当前 `_push_main_candidates` 把三周期 17 只全推 APK，未做共振/趋势筛选。
 
 本模块是**单一事实源**：
-  - 买共振 >= MIN_RES（默认3，同日不压缩，与 APK resonanceOf / _resonance_executor 同口径）
+  - 信号日口径（2026-12-26 细化）：信号日当天 买共振 >= MIN_RES（默认3，同日不压缩，
+    与 APK resonanceOf / _resonance_executor 同口径）且 当天无卖点（同日有卖点→买点失效）
   - 趋势必要条件：TrendGate（MA10 站上且不下行，与 APK TrendGate.kt 同口径）
-  - 无强卖共振
 不过滤时（无日线/数据不足）默认**保留**候选并标注 reason，避免误杀；
 环境变量 CAND_RES_FILTER=0 可整体关闭（回退旧行为，供A/B对照）。
 
@@ -97,15 +97,20 @@ def filter_items(items, store=None, log=None):
             continue
         buy, sell = _buy_sell_resonance(snaps)
         trend_ok, trend_label = _trend_ok(snaps)
-        scored.append((buy, trend_ok, it))
-        if buy >= MIN_RES and sell < MIN_RES and trend_ok:
+        # 2026-12-26 信号日细化：当天买>=MIN 且当天无卖点（同日卖点→买点失效）
+        net = buy if sell == 0 else max(0, buy - sell)
+        scored.append((net, trend_ok, it))
+        if sell == 0 and buy >= MIN_RES and trend_ok:
             it2 = dict(it, res_filter="共振%d·趋势%s" % (buy, trend_label or "OK"))
             kept.append(it2)
             by_reason["pass"] = by_reason.get("pass", 0) + 1
         else:
-            why = ("共振%d<%d" % (buy, MIN_RES) if buy < MIN_RES else
-                   "有强卖%d" % sell if sell >= MIN_RES else
-                   "趋势弱(%s)" % trend_label)
+            if sell > 0:
+                why = "同日有卖点%d→买点失效" % sell
+            elif buy < MIN_RES:
+                why = "共振%d<%d" % (buy, MIN_RES)
+            else:
+                why = "趋势弱(%s)" % trend_label
             by_reason[why] = by_reason.get(why, 0) + 1
             if log:
                 log("  过滤 %s %s：%s" % (code, it.get("name", ""), why))

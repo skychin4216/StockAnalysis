@@ -11,6 +11,7 @@
 
 数据全部来自 smalltools/qmt/qmt_status.py（与 CLI 单一事实源），不另写取数逻辑。
 """
+import glob
 import importlib.util
 import io
 import json
@@ -24,7 +25,8 @@ from PyQt5.QtGui import QBrush, QColor
 from PyQt5.QtWidgets import (QCheckBox, QFrame, QHBoxLayout,
                              QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
-                             QButtonGroup, QDialog, QStackedWidget, QTextBrowser)
+                             QButtonGroup, QDialog, QStackedWidget, QTextBrowser, QMenu,
+                             QTabWidget, QSplitter, QComboBox)
 from util.code_name import resolve_name  # 2026-12-13 统一补名
 
 # ── 委托单前向巡诊（2026-12-09）：D+1~D+5 最高盈利 / 1分钟维持 / 盈亏比 ──
@@ -128,7 +130,10 @@ def _forward_stats(code, price, entry_time, extended=False):
             c0 = float(bars[idx].get('close') or 0)
             if c0 > 0:
                 d0 = '%+.2f%%' % ((c0 / price - 1) * 100)
-        ds = ['%+.2f%%' % ((float(b.get('high') or 0) / price - 1) * 100) for b in fut]
+        ds = ['%.3f(%+.1f%%)' % (float(b.get('high') or 0),
+                                 (float(b.get('high') or 0) / price - 1) * 100)
+              for b in fut]
+        ds += ['—'] * (5 - len(ds))   # 固定 D+1~D+5 五列，避免未来K线不足时列错位
         best = max(fut, key=lambda b: float(b.get('high') or 0))
         hi = float(best.get('high') or 0)
         lo = min(float(b.get('low') or 0) for b in fut)
@@ -212,6 +217,71 @@ def _d0_stats(raw_code, when, price):
         return na
 
 
+_PATROL_CYCLE_CACHE = {}
+
+
+def _patrol_cycle_map():
+    """从 data/quad_refresh/*.json 建 code -> 选股周期（短线/中线/长线/基金）映射。"""
+    sig = tuple(sorted((p, os.path.getmtime(p)) for p in glob.glob(
+        os.path.join(_REPO, 'data', 'quad_refresh', '*.json'))))
+    if _PATROL_CYCLE_CACHE.get('sig') == sig:
+        return _PATROL_CYCLE_CACHE['map']
+    cmap = {}
+    for p in sorted(glob.glob(os.path.join(_REPO, 'data', 'quad_refresh', '*.json'))):
+        try:
+            with open(p, encoding='utf-8') as f:
+                d = json.load(f)
+            for cyc, items in ((d.get('types') or {}).items()):
+                for it in (items or []):
+                    c = str(it.get('code') or '')[-6:]
+                    if len(c) == 6:
+                        cmap[c] = 'ETF' if cyc == '基金' else cyc
+        except Exception:  # noqa: BLE001
+            continue
+    _PATROL_CYCLE_CACHE['sig'] = sig
+    _PATROL_CYCLE_CACHE['map'] = cmap
+    return cmap
+
+
+def _patrol_t_mode(order=None):
+    """做T单按 reason/tag 判具体 mode（短T出场/ETF反T/个股滚动T/灾难止损/解套回本等）。"""
+    o = order or {}
+    text = ' '.join(str(o.get(k) or '') for k in ('tag', 'source', 'reason', 'id', 'note'))
+    if not (any(x in text for x in ('STEXIT', 'T_', '短T', 'ETF反T', '个股滚动T', '做T'))
+            or str(o.get('source') or '').startswith('short_t')):
+        return ''
+    for kw, mode in (('ETF反T', '做T·ETF反T'), ('个股滚动T', '做T·个股滚动T'),
+                     ('EXIT_CAP', '做T·清仓上限'), ('清仓上限', '做T·清仓上限'),
+                     ('灾难止损', '做T·灾难止损'), ('解套回本', '做T·解套回本'),
+                     ('APITEST', '做T·API测试'), ('停手', '做T·停手'),
+                     ('短T', '做T·短T出场'), ('NET_REDUCE', '做T·净减仓'),
+                     ('REVT', '做T·滚动反T')):
+        if kw in text:
+            return mode
+    return '做T·其他'
+
+
+def _patrol_cycle_of(day, code, order=None):
+    """判巡诊行所属策略周期/做T模式：短线 / 中线 / 长线 / ETF / 做T·<mode> / 未标注。"""
+    t_mode = _patrol_t_mode(order)
+    if t_mode:
+        return t_mode
+    c6 = str(code or '')[-6:]
+    if len(c6) == 6 and (c6[0] in '515568' or c6.startswith('15') or c6.startswith('56')):
+        return 'ETF'
+    cmap = _patrol_cycle_map()
+    if c6 in cmap:
+        return cmap[c6]
+    text = ' '.join(str((order or {}).get(k) or '') for k in ('tag', 'source', 'reason', 'id'))
+    if 'ETF' in text or '基金' in text or 'FUND' in text.upper():
+        return 'ETF'
+    for kw, cyc in (('中线', '中线'), ('长线', '长线'), ('短线', '短线'),
+                    ('MID', '中线'), ('LONG', '长线'), ('SHORT', '短线')):
+        if kw in text:
+            return cyc
+    return '未标注'
+
+
 def _patrol_rows():
     """历史委托巡诊：归档委托 + 今日委托合并，逐笔算 D+1~D+5 最高/收盘/回撤/盈亏比。
 
@@ -269,12 +339,61 @@ def _patrol_rows():
         when = str(o.get('ts') or o.get('archived_at') or '')[:19]
         stats = _forward_stats(code, px, when, extended=True)
         d0 = _d0_stats(raw, when, px)
-        tag = str(o.get('tag') or o.get('id') or '')
+        # 2026-12-25：委托 remark/id 带 B|/S| 方向前缀，剥掉后再判 pipeline，
+        # 让 STEXIT（做T/解套/波段）在巡诊页同样显示「做T」而非「选股」。
+        tag = str(o.get('tag') or o.get('id') or o.get('remark') or '')
+        for pfx in ('BS|', 'SS|', 'B|', 'S|'):
+            if tag.startswith(pfx):
+                tag = tag[len(pfx):]
+                break
         subject = ('可转债T+0' if tag.startswith('CB|') else
                    '远程命令' if 'FORCE' in tag else
-                   '做T' if 'T_' in tag or '做T' in tag else '选股')
+                   '做T' if tag.startswith('STEXIT') or 'STEXIT|' in tag
+                   or 'T_' in tag or '做T' in tag or tag.startswith('T|') else '选股')
         out.append([when[:10], code[-6:], resolve_name(code, fallback=o.get('name')),
-                    subject, ('%.3f' % px) if px else '—'] + d0 + stats)
+                    subject, ('%.3f' % px) if px else '—',
+                    _patrol_cycle_of(when[:10], code, o)] + d0 + stats)
+    return out
+
+
+def _scope_patrol_rows(scope):
+    """模拟账户 / PC台账的巡诊行（与 QMT _patrol_rows 同 19 列格式）。"""
+    out = []
+    seen = set()
+    if scope == 'sim':
+        # 策略信号执行台账：AUTO| / WBO_AUTO 的选股信号
+        p = os.path.join(_REPO, 'data', 'records', 'auto_orders_exec.jsonl')
+        rows = []
+        if os.path.isfile(p):
+            try:
+                with open(p, encoding='utf-8') as f:
+                    for ln in f:
+                        ln = ln.strip()
+                        if ln:
+                            try:
+                                rows.append(json.loads(ln))
+                            except Exception:  # noqa: BLE001
+                                pass
+            except Exception:  # noqa: BLE001
+                pass
+        for d in reversed(rows[-40:]):
+            day = str(d.get('ts') or '')[:10]
+            for o in (d.get('orders') or []):
+                raw = o.get('code') or ''
+                code = _norm_kl_code(raw)
+                if not code or code in seen:
+                    continue
+                seen.add(code)
+                px = float(o.get('price') or 0)
+                stats = _forward_stats(code, px, str(d.get('ts') or '')[:19], extended=True)
+                out.append([day, code[-6:], resolve_name(code, fallback=o.get('name')),
+                            '模拟·选股信号', ('%.3f' % px) if px else '—',
+                            _patrol_cycle_of(day, code, o)]
+                           + ['—'] * 4 + stats)
+    elif scope == 'pc':
+        # 2026-12-26 用户口径：雷达top10 / 备选池埋伏 / 选股结果不放进账户管理
+        # （它们属于本页「🧰 任务管理」分段的候选来源，账户管理持仓/台账列不混入）。
+        pass
     return out
 
 
@@ -304,8 +423,11 @@ _SMALL = os.path.join(_REPO, 'smalltools')
 _QMT = os.path.join(_SMALL, 'qmt')
 WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
 _README_PATH = os.path.join(_REPO, 'docs', 'QMT监控页说明.md')
-_README_FALLBACK = """QMT 交易监控 · 使用说明
+_README_FALLBACK = """账户管理（QMT / 模拟盘 / PC账户）· 使用说明
 ════════════════════════════════════════
+
+【账户视角】
+  QMT / 模拟盘 / PC账户 三互斥：账户金额、持仓市值、持仓与巡诊只显示当前所选账户。
 
 【数据源】
   smalltools/qmt/qmt_status.py（与命令行 qmt_status 同一事实源）
@@ -477,6 +599,8 @@ class QmtMonitorTab(QWidget):
         self._worker = None
         self._action_status = ""      # 2026-12-12：动作结果文案（refresh 后补回状态栏）
         self._last_refresh_ts = 0.0
+        self.acct_scope = "qmt"
+        self._scope_cache = {}
         self._init_ui()
         # 2026-12-22 用户口径：exe 页面不自动刷新/不自动加载；点「🔄 刷新」才取数。
         self.status.setText("就绪 · 点击「🔄 刷新」加载最新持仓/委托/成交")
@@ -518,6 +642,7 @@ class QmtMonitorTab(QWidget):
         lay.setSpacing(8)
 
         lay.addLayout(self._build_header())
+        lay.addLayout(self._build_account_scope())
         lay.addLayout(self._build_kpis())
         lay.addWidget(self._build_actions())
         lay.addWidget(self._build_segments())
@@ -552,6 +677,52 @@ class QmtMonitorTab(QWidget):
         row.addWidget(self.btn_refresh)
         return row
 
+    def _build_account_scope(self):
+        """2026-12-25 用户口径：账户管理内含 QMT / 模拟盘 / PC账户 三互斥切换。
+
+        选中某一账户后，账户金额、持仓市值、持仓表与巡诊表只显示该账户信息；
+        不再把 PC 台账与 QMT 实盘持仓混在一起。
+        """
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        row.addWidget(QLabel("账户视角"))
+        self.scope_group = QButtonGroup(self)
+        self.scope_group.setExclusive(True)
+        self.scope_btns = {}
+        for key, label, tip in (
+            ("qmt", "QMT", "只看 QMT 账户的持仓、金额与委托巡诊"),
+            ("sim", "模拟盘", "只看模拟盘（策略信号持仓、金额与巡诊）"),
+            ("pc", "PC账户", "只看 PC 账户持仓台账（选股候选/加任务去本页「🧰 任务管理」分段）"),
+        ):
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.setChecked(key == self.acct_scope)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(tip)
+            b.setStyleSheet(
+                "QPushButton{background:#1f242b;color:#9aa0a6;border:1px solid #2b3138;"
+                "border-radius:9px;padding:2px 12px;font-size:15px;}"
+                "QPushButton:checked{background:#123a4d;color:#4FC3F7;border-color:#4FC3F7;"
+                "font-weight:bold;}")
+            b.clicked.connect(lambda _=False, k=key: self._set_scope(k))
+            self.scope_group.addButton(b)
+            self.scope_btns[key] = b
+            row.addWidget(b)
+        self.scope_note = QLabel("")
+        self.scope_note.setStyleSheet("color:#8A9BAE;font-size:15px;")
+        row.addWidget(self.scope_note)
+        row.addStretch(1)
+        return row
+
+    def _set_scope(self, key):
+        if key not in self.scope_btns or key == self.acct_scope:
+            return
+        self.acct_scope = key
+        for k, b in self.scope_btns.items():
+            b.setChecked(k == key)
+        if isinstance(getattr(self, "_last", None), dict):
+            self._render_scope(self._last)
+
     def _chip(self, text):
         lab = QLabel(text)
         lab.setStyleSheet(self._chip_style(True))
@@ -585,11 +756,12 @@ class QmtMonitorTab(QWidget):
     def _build_kpis(self):
         row = QHBoxLayout()
         row.setSpacing(8)
+        self.kpi_amt, self.kpi_amt_v, self.kpi_amt_s = self._kpi("账户金额")
         self.kpi_mv, self.kpi_mv_v, self.kpi_mv_s = self._kpi("持仓市值")
         self.kpi_pnl, self.kpi_pnl_v, self.kpi_pnl_s = self._kpi("浮动盈亏")
         self.kpi_ord, self.kpi_ord_v, self.kpi_ord_s = self._kpi("委托")
         self.kpi_fill, self.kpi_fill_v, self.kpi_fill_s = self._kpi("今日成交")
-        for w in (self.kpi_mv, self.kpi_pnl, self.kpi_ord, self.kpi_fill):
+        for w in (self.kpi_amt, self.kpi_mv, self.kpi_pnl, self.kpi_ord, self.kpi_fill):
             row.addWidget(w, 1)
         return row
 
@@ -672,7 +844,7 @@ class QmtMonitorTab(QWidget):
         self.seg_group = QButtonGroup(self)
         self.seg_group.setExclusive(True)
         self.seg_btns = []
-        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "🔎 持仓归因", "📊 策略效果", "💴 可转债T+0")):
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "📊 策略效果", "💴 可转债T+0", "🧰 任务管理")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -689,68 +861,57 @@ class QmtMonitorTab(QWidget):
             h.addWidget(b)
         h.addStretch(1)
         self.seg_btns[0].setChecked(True)
-        # 2026-12-13 用户口径：账户维度过滤 chips（真实账户 / 模拟信号 / 未成交台账）
+        # 2026-12-25：账户维度过滤改由顶部「QMT / 模拟盘 / PC账户」三互斥控件统一承担，
+        # 本行不再重复放 4 个 chips；保留属性以兼容旧调用。
         self.pos_row_filter = "all"
         self._pos_color_of = None
         self._pos_rows_cache = []
-        self._attr_rows_cache = []
         self.filter_btns = []
-        for key, label in (("all", "全部"), ("real", "真实账户"),
-                           ("sim", "模拟信号"), ("pending", "未成交台账")):
-            b = QPushButton(label)
-            b.setCheckable(True)
-            b.setChecked(key == "all")
-            b.setCursor(Qt.PointingHandCursor)
-            b.setStyleSheet(
-                "QPushButton{background:#1f242b;color:#9aa0a6;border:1px solid #2b3138;"
-                "border-radius:9px;padding:2px 10px;font-size:15px;}"
-                "QPushButton:checked{background:#123a4d;color:#4FC3F7;border-color:#4FC3F7;}")
-            b.clicked.connect(lambda _=False, k=key: self._set_pos_filter(k))
-            self.filter_btns.append(b)
-            h.addWidget(b)
         return bar
 
     def _build_views(self, lay):
         self.stack = QStackedWidget()
+        # 2026-12-25 修：证券代码 / 股票名称 / 持仓 / 可用 / 成本 / 现价 … 各自独立成列，不合并
         self.pos_tbl = self._mk_table(
             ["证券代码", "股票名称", "持仓", "可用", "成本", "现价", "市值",
-             "浮动盈亏", "盈亏%", "今日涨跌", "来源"])
+             "浮动盈亏", "盈亏%", "今日涨跌", "来源",
+             "买入时间", "买入价", "持日", "选股周期", "信号来源", "委托标记"])
         self.ord_tbl = self._mk_table(
             ["委托时间", "证券代码", "股票名称", "买卖", "委托价", "委托量",
              "已成交", "委托金额", "状态", "标记", "备注",
-             "D+0收盘%", "D+1最高%", "D+2最高%", "D+3最高%", "D+4最高%", "D+5最高%",
+             "D+0收盘%", "D+1最高价/涨%", "D+2最高价/涨%", "D+3最高价/涨%", "D+4最高价/涨%", "D+5最高价/涨%",
              "1分钟确认", "盈亏比"])
         self.fill_tbl = self._mk_table(
             ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "触发方式", "执行主体"])
         self.receipt_tbl = self._mk_table(
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
         self.patrol_tbl = self._mk_table(
-            ["委托日", "代码", "股票名称", "执行主体", "委托价",
+            ["委托日", "代码", "股票名称", "执行主体", "委托价", "选股周期/做T模式",
              "D+0最高%", "D+0高时点", "D+0最低%", "D+0低时点",
-             "D+0收盘%", "D+1最高%", "D+2最高%", "D+3最高%", "D+4最高%", "D+5最高%",
+             "D+0收盘%", "D+1最高价/涨%", "D+2最高价/涨%", "D+3最高价/涨%", "D+4最高价/涨%", "D+5最高价/涨%",
              "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
-        # 2026-12-13 用户口径：每只持仓回答「什么时候/什么价买的、哪个周期选股、现在盈亏」
-        self.attr_tbl = self._mk_table(
-            ["代码", "股票名称", "真实/模拟", "买入时间", "买入价", "现价",
-             "盈亏%", "持日", "选股周期", "信号来源", "委托标记", "说明"])
+        # 2026-12-25：账户管理双击股票 → 与持仓页一致的做T参数弹窗（含当天预测/走势/回溯）
+        self.pos_tbl.setToolTip("双击持仓行查看做T参数；右键设置「选股自动单」")
+        self.pos_tbl.itemDoubleClicked.connect(self._open_t_profile_row)
+        # 2026-12-27 用户口径：账户管理→持仓表右键「选股自动单」（条件单）
+        self.pos_tbl.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.pos_tbl.customContextMenuRequested.connect(self._on_pos_context_menu)
         # 2026-12-18：策略信号效果（QMT 委托 = 策略信号；生成后涨跌 + 中性区间 ±1% 忽略）
-        self.ev_summary = QLabel("策略效果：等待统计…")
-        self.ev_summary.setWordWrap(True)
-        self.ev_summary.setStyleSheet("color:#CFD8E3;font-size:15px;")
         self.ev_tbl = self._mk_table(
             ["周期", "样本n", "涨(对)", "平(忽略)", "跌(错)", "有效胜率%",
              "均涨%", "均跌%", "盈亏比", "均值%", "期望%"])
         self.ev_side_tbl = self._mk_table(
             ["方向/执行主体", "n", "D+1有效胜率%", "D+1均值%", "D+5有效胜率%", "D+5均值%", "D+5盈亏比"])
         self.ev_code_tbl = self._mk_table(
-            ["代码", "名称", "信号数", "买/卖", "D+1有效胜率%", "D+1均值%",
+            ["代码", "名称", "选股周期", "信号数", "买/卖", "D+1有效胜率%", "D+1均值%",
              "D+5有效胜率%", "D+5均值%", "D+5盈亏比", "D+1~5有利均%",
              "做T信号数", "做T成功率%", "选股次数", "选股成功率%"])
         self.ev_bucket_tbl = self._mk_table(["D+5 分桶", "只数", "占比%"])
         self._patrol_rows_cache = []
-        self.patrol_group = "time"
+        self.patrol_group = "code"
+        self.patrol_cycles = set()
         for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl,
-                  self.patrol_tbl, self.attr_tbl):
+                  self.patrol_tbl):
             page = QWidget()
             v = QVBoxLayout(page)
             v.setContentsMargins(0, 4, 0, 0)
@@ -763,18 +924,65 @@ class QmtMonitorTab(QWidget):
                     b.setChecked(key == self.patrol_group)
                     b.clicked.connect(lambda _=False, k=key: self._set_patrol_group(k))
                     grp.addWidget(b)
+                grp.addSpacing(12)
+                self.patrol_cycle_btns = {}
+                for cyc in ("短线", "中线", "长线", "ETF"):
+                    b = QPushButton(cyc)
+                    b.setCheckable(True)
+                    b.clicked.connect(lambda _=False, k=cyc: self._toggle_patrol_cycle(k))
+                    self.patrol_cycle_btns[cyc] = b
+                    grp.addWidget(b)
+                b_all = QPushButton("全部策略")
+                b_all.clicked.connect(lambda _=False: self._reset_patrol_cycles())
+                grp.addWidget(b_all)
                 grp.addStretch(1)
                 v.addLayout(grp)
+            if t is self.receipt_tbl:
+                self.receipt_merge_chk = QCheckBox("合并同类回执")
+                self.receipt_merge_chk.setChecked(True)
+                self.receipt_merge_chk.stateChanged.connect(lambda _s: self._render(self._last or {}))
+                v.addWidget(self.receipt_merge_chk)
             v.addWidget(t)
             self.stack.addWidget(page)
+        # 2026-12-27：策略效果 4 表改为「分段 Tab + 可拖分隔线」，并加选股周期/时间段/删行/清空
         ev_page = QWidget()
         ev = QVBoxLayout(ev_page)
         ev.setContentsMargins(0, 4, 0, 0)
+        self.ev_summary = QLabel("策略效果：等待统计…")
+        self.ev_summary.setWordWrap(True)
+        self.ev_summary.setStyleSheet("color:#CFD8E3;font-size:15px;")
         ev.addWidget(self.ev_summary)
-        ev.addWidget(self.ev_tbl, 2)
-        ev.addWidget(self.ev_side_tbl, 2)
-        ev.addWidget(self.ev_code_tbl, 3)
-        ev.addWidget(self.ev_bucket_tbl, 1)
+        ev_ctrl = QHBoxLayout()
+        ev_ctrl.setSpacing(6)
+        ev_ctrl.addWidget(QLabel("时间段"))
+        self.ev_range = QComboBox()
+        self.ev_range.addItems(["全部", "近7日", "近30日", "近90日"])
+        self.ev_range.currentIndexChanged.connect(lambda _i: self._render_signal_eval(self._ev_full))
+        ev_ctrl.addWidget(self.ev_range)
+        ev_ctrl.addWidget(QLabel("选股周期"))
+        self.ev_cycle = QComboBox()
+        self.ev_cycle.addItems(["全部", "短线", "中线", "长线", "ETF", "基金"])
+        self.ev_cycle.currentIndexChanged.connect(lambda _i: self._render_signal_eval(self._ev_full))
+        ev_ctrl.addWidget(self.ev_cycle)
+        b_del = QPushButton("🗑 删除选中行")
+        b_del.clicked.connect(self._ev_delete_selected)
+        b_clr = QPushButton("🧹 清空")
+        b_clr.clicked.connect(self._ev_clear)
+        ev_ctrl.addWidget(b_del); ev_ctrl.addWidget(b_clr)
+        ev_ctrl.addStretch(1)
+        ev.addLayout(ev_ctrl)
+        self.ev_tabs = QTabWidget()
+        # ① 按天数（D+0..D+10）
+        self.ev_tabs.addTab(self.ev_tbl, "📅 按天数 D+0~D+10")
+        # ② 方向/执行主体 + D+5 分桶（可自由拖动分隔线）
+        sp_side = QSplitter(Qt.Vertical)
+        sp_side.addWidget(self.ev_side_tbl)
+        sp_side.addWidget(self.ev_bucket_tbl)
+        sp_side.setSizes([260, 200])
+        self.ev_tabs.addTab(sp_side, "⚖ 方向·主体·D+5分桶")
+        # ③ 逐票效果（含选股周期列，支持时间段/周期筛选与删行）
+        self.ev_tabs.addTab(self.ev_code_tbl, "🔎 逐票效果（含周期）")
+        ev.addWidget(self.ev_tabs, 1)
         self.stack.addWidget(ev_page)
         # 2026-12-19：可转债 T+0 信号效果（WBO_CB）——止盈+2%/止损-3%，重点统计做T成功率与盈亏比
         cb_page = QWidget()
@@ -787,11 +995,99 @@ class QmtMonitorTab(QWidget):
             ["代码", "名称", "信号数", "T+0成功率%", "T+0均值%", "T+0盈亏比", "D+1%", "D+5%"])
         self.cb_detail_tbl = self._mk_table(
             ["日期", "代码", "名称", "方向", "建仓价", "数量", "观察/实盘", "T+0结果", "有利%", "不利%"])
-        cb.addWidget(self.cb_summary)
-        cb.addWidget(self.cb_code_tbl, 2)
-        cb.addWidget(self.cb_detail_tbl, 3)
+        cb_tabs = QTabWidget()
+        cb_t0 = QWidget()
+        cb_t0_lay = QVBoxLayout(cb_t0)
+        cb_t0_lay.setContentsMargins(0, 2, 0, 0)
+        cb_t0_lay.addWidget(self.cb_summary)
+        cb_t0_lay.addWidget(self.cb_code_tbl, 2)
+        cb_t0_lay.addWidget(self.cb_detail_tbl, 3)
+        cb_pick = QWidget()
+        cb_pick_lay = QVBoxLayout(cb_pick)
+        cb_pick_lay.setContentsMargins(0, 2, 0, 0)
+        self.cb_pick_summary = QLabel("可转债选股：加载中…")
+        self.cb_pick_summary.setWordWrap(True)
+        self.cb_pick_summary.setStyleSheet("color:#CFD8E3;font-size:15px;")
+        self.cb_pick_tbl = self._mk_table(
+            ["日期", "代码", "名称", "环节", "状态", "触发方式", "说明"])
+        cb_pick_lay.addWidget(self.cb_pick_summary)
+        cb_pick_lay.addWidget(self.cb_pick_tbl, 1)
+        cb_tabs.addTab(cb_t0, "⚡ 可转债做T（T+0）")
+        cb_tabs.addTab(cb_pick, "🎯 可转债选股")
+        cb.addWidget(cb_tabs)
         self.stack.addWidget(cb_page)
+        # 2026-12-26 用户口径：任务管理并入账户管理页（可转债T+0 之后新增一个分段 tab），
+        # 不再占顶级「任务管理」页；直接嵌入原 AutoTradeTab（单一实现不复制）。
+        self.auto_trade_tab = None
+        try:
+            from ui.gui.auto_trade_tab import AutoTradeTab as _AutoTradeTab
+            self.auto_trade_tab = _AutoTradeTab()
+            task_page = QWidget()
+            tsk = QVBoxLayout(task_page)
+            tsk.setContentsMargins(0, 4, 0, 0)
+            tsk.addWidget(self.auto_trade_tab)
+            self.stack.addWidget(task_page)
+        except Exception as _e:  # noqa: BLE001
+            print("[qmt] 任务管理分段加载失败: %s" % _e)
+            self.stack.addWidget(QLabel("任务管理加载失败：%s" % str(_e)[:120]))
         lay.addWidget(self.stack, 1)
+
+    def show_task_segment(self):
+        """2026-12-26：跳转/切换到本页「任务管理」分段（可转债T+0 之后的第 9 个分段 tab）。"""
+        try:
+            for i, b in enumerate(self.seg_btns):
+                if "任务管理" in b.text():
+                    self.stack.setCurrentIndex(i)
+                    self.seg_btns[i].setChecked(True)
+                    return True
+        except Exception:  # noqa: BLE001
+            pass
+        return False
+
+    def _open_t_profile_row(self, item):
+        """账户管理持仓表双击 → 打开做T参数（复用持仓页弹窗：预测区间/走势/回溯）。"""
+        try:
+            tbl = item.tableWidget() if hasattr(item, "tableWidget") else None
+            row = item.row() if hasattr(item, "row") else -1
+            if tbl is None or row < 0 or tbl.item(row, 0) is None:
+                return
+            raw = str(tbl.item(row, 0).text() or "")
+            code6 = "".join(ch for ch in raw if ch.isdigit())[-6:]
+            if len(code6) != 6:
+                return
+            from ui.gui.holdings_merged_tab import open_t_profile_dialog
+            open_t_profile_dialog(self, code6)
+        except Exception as e:  # noqa: BLE001
+            print("[qmt] 打开做T参数失败: %s" % e)
+
+    def _on_pos_context_menu(self, pos):
+        """账户管理持仓表右键：选股自动单（条件单）/ 做T参数。"""
+        it = self.pos_tbl.itemAt(pos)
+        if it is None or it.row() < 0:
+            return
+        row = it.row()
+        raw = str(self.pos_tbl.item(row, 0).text() or "")
+        c6 = "".join(ch for ch in raw if ch.isdigit())[-6:]
+        if len(c6) != 6:
+            return
+        name = str(self.pos_tbl.item(row, 1).text() or "") if self.pos_tbl.columnCount() > 1 else ""
+        menu = QMenu(self)
+        a_order = menu.addAction("🎯 选股自动单（条件单）…")
+        a_tprof = menu.addAction("⚙ 做T参数…")
+        act = menu.exec_(self.pos_tbl.viewport().mapToGlobal(pos))
+        if act == a_order:
+            try:
+                from ui.gui.holdings_merged_tab import open_holding_auto_order_dialog
+                full = c6 + (".SH" if c6[0] in "569" else ".SZ")
+                open_holding_auto_order_dialog(self, full, name)
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "打开失败", str(e)[:160])
+        elif act == a_tprof:
+            try:
+                from ui.gui.holdings_merged_tab import open_t_profile_dialog
+                open_t_profile_dialog(self, c6)
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "打开失败", str(e)[:160])
 
     def _readme_text(self):
         try:
@@ -846,7 +1142,7 @@ class QmtMonitorTab(QWidget):
         return t
 
     def _set_pos_filter(self, key):
-        """账户维度过滤：只作用于「持仓」与「持仓归因」两张表。"""
+        """账户维度过滤：只作用于「持仓」表。"""
         self.pos_row_filter = key
         for b in getattr(self, "filter_btns", []):
             b.setChecked(False)
@@ -867,13 +1163,12 @@ class QmtMonitorTab(QWidget):
         return "台账" in str(kind) and "未成交" in str(kind)
 
     def _apply_pos_filter(self):
-        key = getattr(self, "pos_row_filter", "all")
-        pos_rows = [r for r, k in self._pos_rows_cache if self._kind_ok(k, key)]
-        attr_rows = [r for r, k in self._attr_rows_cache if self._kind_ok(k, key)]
+        sc = (getattr(self, "_scope_cache", {}) or {}).get(self.acct_scope) or {}
+        pos_rows = sc.get("pos_rows") or []
+        self._pos_rows_cache = pos_rows
         self._fill_table(self.pos_tbl, pos_rows,
                          getattr(self, "_pos_color_of", None))
-        self._fill_table(self.attr_tbl, attr_rows,
-                         getattr(self, "_attr_color_of", None))
+        self.seg_btns[0].setText("📦 持仓 %d" % len(pos_rows))
 
     def _set_patrol_group(self, key):
         """巡诊按时间 / 按代码分组切换（同一只票的历史 D+0/D+5 放一起看）。"""
@@ -882,19 +1177,41 @@ class QmtMonitorTab(QWidget):
         self.patrol_code_btn.setChecked(key == "code")
         self._render_patrol()
 
+    def _toggle_patrol_cycle(self, cyc):
+        """短线/中线/长线/ETF 多选过滤（同时显示勾选的策略；全不选=全部）。"""
+        if cyc in self.patrol_cycles:
+            self.patrol_cycles.discard(cyc)
+        else:
+            self.patrol_cycles.add(cyc)
+        for k, b in (getattr(self, "patrol_cycle_btns", {}) or {}).items():
+            b.setChecked(k in self.patrol_cycles)
+        self._render_patrol()
+
+    def _reset_patrol_cycles(self):
+        self.patrol_cycles.clear()
+        for b in (getattr(self, "patrol_cycle_btns", {}) or {}).values():
+            b.setChecked(False)
+        self._render_patrol()
+
     def _render_patrol(self):
-        rows = list(getattr(self, "_patrol_rows_cache", []) or [])
+        sc = (getattr(self, "_scope_cache", {}) or {}).get(self.acct_scope) or {}
+        rows = list(sc.get("patrol_rows") or getattr(self, "_patrol_rows_cache", []) or [])
         if self.patrol_group == "code" and rows:
-            # 代码升序，同票内按委托日倒序
-            rows.sort(key=lambda r: (str(r[1]), str(r[0])), reverse=False)
-            grouped = {}
-            for r in rows:
-                grouped.setdefault(str(r[1]), []).append(r)
+            # 2026-12-24 用户口径：按入选日分隔，同一天同一只票只占一行，
+            # D+1~D+5 列更新入选后的价格与涨跌幅，不再逐笔重复刷屏。
+            seen = set()
             out = []
-            for code in sorted(grouped, key=lambda c: (-len(grouped[c]), c)):
-                out.extend(sorted(grouped[code], key=lambda r: str(r[0]), reverse=True))
+            for r in rows:
+                key = (str(r[0]), str(r[1]))
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append(r)
             rows = out
+        if getattr(self, "patrol_cycles", None) and rows:
+            rows = [r for r in rows if len(r) > 5 and str(r[5]) in self.patrol_cycles]
         self._fill_table(self.patrol_tbl, rows)
+        self.seg_btns[4].setText("📈 巡诊 %d" % len(rows))
 
     def _live_gate_status(self):
         try:
@@ -918,7 +1235,7 @@ class QmtMonitorTab(QWidget):
             "止损/解套/反T等减仓卖单: 由个股 mode/手动开关控制，不受周期开关限制",
         ]
         if not live:
-            lines += ["", "开启位置：自动交易 → 交易与运维 页面顶部「实盘闸门」",
+            lines += ["", "开启位置：自动交易 → QMT系统状态 页顶部「实盘闸门」",
                       "勾选 总闸 TRADE_LIVE + 四个周期开关（不需要二次确认）。"]
         QMessageBox.information(self, "实盘闸门", "\n".join(lines))
 
@@ -943,6 +1260,13 @@ class QmtMonitorTab(QWidget):
         if self._worker is not None and self._worker.isRunning():
             self.status.setText("刷新中…（上一轮尚未完成）")
             return
+        # 2026-12-26：嵌入的「任务管理」分段同步刷新（本地任务/账户/配置读取，非算法）
+        _att = getattr(self, "auto_trade_tab", None)
+        if _att is not None:
+            try:
+                _att.refresh_all()
+            except Exception as _e:  # noqa: BLE001
+                print("[qmt] 任务管理分段刷新失败: %s" % _e)
         self.status.setText("正在刷新持仓/委托/成交…")
         # 2026-12-23 移除 processEvents() 嵌套事件循环（点击重入/卡顿来源）
         self._worker = _QmtWorker('refresh', self)
@@ -1019,24 +1343,75 @@ class QmtMonitorTab(QWidget):
         self._last_refresh_ts = time.time()
         self._render(result)
 
+    def _ev_delete_selected(self):
+        """删除当前策略效果 Tab 中选中行（仅当前视图，刷新/筛选后恢复）。"""
+        cur = getattr(self, "ev_tabs", None)
+        w = cur.currentWidget() if cur else None
+        tables = (([w] if isinstance(w, QTableWidget) else []) +
+                  (list(w.findChildren(QTableWidget)) if w is not None else [])
+                  or [self.ev_code_tbl])
+        removed = 0
+        for t in tables:
+            rows = sorted({i.row() for i in t.selectedIndexes()}, reverse=True)
+            for r in rows:
+                t.removeRow(r)
+            removed += len(rows)
+        if removed:
+            self._ev_deleted = int(getattr(self, "_ev_deleted", 0)) + removed
+            self.ev_summary.setText((self.ev_summary.text() or "").split(" ｜已隐藏")[0]
+                                    + " ｜已隐藏 %d 行（刷新恢复）" % self._ev_deleted)
+
+    def _ev_clear(self):
+        """清空当前策略效果 Tab（或全部策略效果表，刷新后恢复）。"""
+        cur = getattr(self, "ev_tabs", None)
+        w = cur.currentWidget() if cur else None
+        tables = (([w] if isinstance(w, QTableWidget) else []) +
+                  (list(w.findChildren(QTableWidget)) if w is not None else [])
+                  or [self.ev_tbl, self.ev_side_tbl, self.ev_code_tbl, self.ev_bucket_tbl])
+        for t in tables:
+            t.setRowCount(0)
+        self.ev_summary.setText("策略效果已清空（点页面「🔄 刷新」恢复统计）")
+
     def _render_signal_eval(self, ev):
-        """渲染策略效果表（2026-12-18）：QMT 委托 = 策略信号 → 生成后涨跌效果。"""
+        """渲染策略效果表（2026-12-27：分段 Tab + 时间段/选股周期筛选 + 删行/清空）。"""
         if not isinstance(ev, dict):
             return
+        self._ev_full = ev
         if ev.get("error"):
             self.ev_summary.setText("策略效果统计失败：%s" % str(ev.get("error"))[:160])
             return
         neut = ev.get("neutral_pct")
         sc = ev.get("side_counts") or {}
         win = ev.get("window") or {}
+        # 时间段 + 选股周期筛选（基于 samples 明细）
+        rng = getattr(self, "ev_range", None)
+        cyc = getattr(self, "ev_cycle", None)
+        rkey = rng.currentText() if rng else "全部"
+        ckey = cyc.currentText() if cyc else "全部"
+        samples = list(ev.get("samples") or [])
+        if rkey != "全部" and samples:
+            import datetime as _dt
+            days = sorted({str(s.get("day") or "")[:10] for s in samples if s.get("day")})
+            n_day = {"近7日": 7, "近30日": 30, "近90日": 90}.get(rkey, 0)
+            if days and n_day:
+                end = _dt.date.fromisoformat(days[-1])
+                lo = (end - _dt.timedelta(days=n_day)).isoformat()
+                samples = [s for s in samples if str(s.get("day") or "")[:10] >= lo]
+        if ckey != "全部" and samples:
+            samples = [s for s in samples if s.get("cycle") == ckey]
+        code_cycles = {}
+        for s in samples:
+            cc = s.get("cycle") or "未标注"
+            code_cycles.setdefault(s.get("code"), set()).add(cc)
         self.ev_summary.setText(
-            "QMT 委托 = 策略信号｜买入看涨 / 卖出（止损·做T）看跌；" 
-            "中性区间 ±%.1f%% 忽略不计胜负｜样本 %d 笔（买入 %d / 卖出 %d）｜%s ~ %s｜生成 %s"
+            "QMT 委托 = 策略信号｜买入看涨 / 卖出看跌；中性 ±%.1f%% 忽略｜"
+            "全量 %d 笔（买 %d / 卖 %d）｜筛选[%s / %s] %d 笔｜%s ~ %s｜生成 %s"
             % (float(neut or 1.0), int(ev.get("sample_n") or 0),
                int(sc.get("买入信号") or 0), int(sc.get("卖出信号") or 0),
+               rkey, ckey, len(samples),
                win.get("first") or "—", win.get("last") or "—",
                (ev.get("generated_at") or "—")[11:]))
-        self.seg_btns[6].setText("📊 策略效果 %d" % int(ev.get("sample_n") or 0))
+        self.seg_btns[5].setText("📊 策略效果 %d" % int(ev.get("sample_n") or 0))
 
         def _n(v, fmt="%+.2f", none="—"):
             if v is None:
@@ -1081,15 +1456,20 @@ class QmtMonitorTab(QWidget):
             srows.append(_row("· " + str(subj), y.get("n", 0), y.get("D+1"), y.get("D+5")))
         self._fill_table(self.ev_side_tbl, srows)
 
-        # 逐票效果（同一策略对不同股票效果不同）：按 D+5 均值、D+1 均值排序
+        # 逐票效果（含选股周期列）：按 D+5 均值、D+1 均值排序，支持时间段/周期筛选
         crows = []
+        allowed = {s.get("code") for s in samples} if (rkey != "全部" or ckey != "全部") else None
         for code, c in (ev.get("by_code") or {}).items():
             if not isinstance(c, dict):
+                continue
+            if allowed is not None and code not in allowed:
                 continue
             d1 = c.get("D+1") or {}
             d5 = c.get("D+5") or {}
             nm = resolve_name(code, fallback=c.get("name"), strict=False)
+            cyc_txt = "/".join(sorted(code_cycles.get(code) or ())) or "未标注"
             crows.append((code, (nm if nm and nm != code else c.get("name") or code),
+                          cyc_txt,
                           c.get("n", 0), "%d/%d" % (int(c.get("buy") or 0), int(c.get("sell") or 0)),
                           _n(d1.get("win_eff_pct"), "%.1f"), _n(d1.get("avg")),
                           _n(d5.get("win_eff_pct"), "%.1f"), _n(d5.get("avg")),
@@ -1102,14 +1482,17 @@ class QmtMonitorTab(QWidget):
                     return float(str(x).replace("%", "").replace("+", ""))
                 except Exception:  # noqa: BLE001
                     return -999.0
-            return (_num(row[7]), _num(row[5]), int(row[2] or 0))
+            return (_num(row[8]), _num(row[6]), int(row[3] or 0))
         crows.sort(key=_sort_key, reverse=True)
         self._fill_table(self.ev_code_tbl, crows)
 
         bk_h = next((h for h in (5, 3, 10, 1) if hz.get("buckets_D+%d" % h)), None)
         bk = hz.get("buckets_D+%d" % bk_h) if bk_h else {}
         self.ev_bucket_tbl.setHorizontalHeaderLabels(
-            ["D+%d 分桶" % bk_h if bk_h else "分桶", "只数", "占比%"])
+            ["D+%d 分桶" % (bk_h or 5), "只数", "占比%"])
+        # 四张表统一列宽基线，视觉上对齐（用户拖动后保留各自宽度）
+        for _t in (self.ev_tbl, self.ev_side_tbl, self.ev_code_tbl, self.ev_bucket_tbl):
+            _t.horizontalHeader().setDefaultSectionSize(110)
         brows = []
         for key, label in (("big_up_ge5", "大涨 ≥+5%"), ("small_up", "小涨 +1~5%"),
                            ("flat", "平 ±%.1f%%（忽略）" % float(neut or 1.0)),
@@ -1117,6 +1500,25 @@ class QmtMonitorTab(QWidget):
             v = (bk or {}).get(key) or {}
             brows.append([label, v.get("count", 0) if bk else "—", _n(v.get("pct"), "%.1f")])
         self._fill_table(self.ev_bucket_tbl, brows)
+        self._align_eval_widths()
+
+    def _align_eval_widths(self):
+        """策略效果 4 张表总宽度对齐（避免长短不一、分桶文字被截断）。"""
+        tabs = [self.ev_tbl, self.ev_side_tbl, self.ev_code_tbl, self.ev_bucket_tbl]
+        specs = []
+        for t in tabs:
+            hh = t.horizontalHeader()
+            ws = [max(95, hh.sectionSize(i)) for i in range(t.columnCount())]
+            specs.append((t, ws))
+        if not specs:
+            return
+        total = max(sum(ws) for _, ws in specs)
+        total = max(1300, min(total, 2200))
+        for t, ws in specs:
+            hh = t.horizontalHeader()
+            cur = float(sum(ws)) or 1.0
+            for i, w in enumerate(ws):
+                hh.resizeSection(i, max(95, int(round(w * total / cur))))
 
     def _render_cb(self):
         """2026-12-19：可转债 T+0 信号效果（WBO_CB），读 cb_signal_eval 落盘结果。"""
@@ -1140,7 +1542,7 @@ class QmtMonitorTab(QWidget):
             (res.get("sample_n") or 0, "观察" if not res.get("live") else "实盘",
              res.get("minute_codes") or 0, _n(t0.get("win"), "%.1f"),
              _n(t0.get("mean")), _n(t0.get("pl"), "%.2f"), res.get("daily_status") or ""))
-        self.seg_btns[7].setText("💴 可转债T+0 %d" % int(res.get("sample_n") or 0))
+        self.seg_btns[6].setText("💴 可转债T+0 %d" % int(res.get("sample_n") or 0))
         crows = []
         for code, row in (res.get("by_code") or {}).items():
             x = row.get("t0") or {}
@@ -1165,6 +1567,187 @@ class QmtMonitorTab(QWidget):
                           "实盘" if det.get("live") else "观察", p.get("result") or "待数据",
                           _n(p.get("fav")), _n(p.get("adv"))])
         self._fill_table(self.cb_detail_tbl, drows)
+        self._render_cb_picks()
+
+    def _render_cb_picks(self):
+        """可转债选股记录：cb_export.json 候选池 + cb_state.json 已买 + cb_signals.json 信号。"""
+        try:
+            br = os.path.join(_REPO, 'data', 'qmt_bridge')
+            def _jload(name):
+                p = os.path.join(br, name)
+                if os.path.isfile(p):
+                    with io.open(p, encoding='utf-8') as f:
+                        return json.load(f) or {}
+                return {}
+            exp = _jload('cb_export.json')
+            state = _jload('cb_state.json')
+            sig = _jload('cb_signals.json')
+            asof = str(exp.get('asof') or state.get('day') or '—')[:10]
+            codes = exp.get('codes') or {}
+            bought = state.get('last_ts') or {}
+            sigs = sig.get('signals') or []
+            rows = []
+            for code, obj in codes.items():
+                det = (obj.get('get_instrument_detail') or {}) if isinstance(obj, dict) else {}
+                nm = det.get('InstrumentName') or (obj.get('name') if isinstance(obj, dict) else '') or code
+                rows.append([asof, code, nm, '选股候选',
+                             '已买' if code in bought else '候选',
+                             'QMT CB_EXPORT', '可转债池 %d/%d 只' %
+                             (int(exp.get('count') or 0), int(exp.get('total_codes') or 0))])
+            for s in sigs:
+                if isinstance(s, dict):
+                    rows.append([str(s.get('asof') or asof)[:10], s.get('code') or '—',
+                                 s.get('name') or '—', '选股信号',
+                                 s.get('live') and '实盘' or '观察',
+                                 s.get('source') or 'WBO_CB', str(s.get('reason') or '')[:80]])
+            if not rows:
+                rows.append(['—', '—', '—', '无记录', '—', '—',
+                             'WBO_CB 暂未产出选股信号（cb_export/cb_signals 为空）'])
+            self.cb_pick_summary.setText(
+                "可转债选股｜候选池 %d 只、已买 %d 只、信号 %d 条｜asof %s｜"
+                "与「可转债做T（T+0）」分开统计" %
+                (len(codes), len(bought), len(sigs), asof))
+            self._fill_table(self.cb_pick_tbl, rows)
+        except Exception as _e:  # noqa: BLE001
+            self.cb_pick_summary.setText("可转债选股读取失败：%s" % str(_e)[:120])
+
+    def _scope_payloads(self, d, ctx):
+        """按 QMT / 模拟盘 / PC账户 分别组装持仓、巡诊与金额。"""
+        all_pos = d.get('positions') or []
+        all_attr = d.get('pos_patrol') or []
+        is_qmt = lambda r: bool(r.get('real')) or 'QMT' in str(r.get('source') or '')
+        qmt_pos = [p for p in all_pos if is_qmt(p)]
+        qmt_attr = [r for r in all_attr if is_qmt(r)]
+        pc_pos = [p for p in all_pos if not is_qmt(p)]
+        pc_attr = [r for r in all_attr if not is_qmt(r)]
+        pm = d.get('positions_meta') or {}
+
+        def _attr_map(rows):
+            m = {}
+            for r in rows:
+                c = str(r.get('code') or '')[-6:]
+                if c:
+                    m[c] = r
+            return m
+        qmt_amap, pc_amap = _attr_map(qmt_attr), _attr_map(pc_attr)
+
+        def pos_row(p, src=None, amap=None):
+            a = (amap or {}).get(str(p.get('code') or '')[-6:]) or {}
+            return ([p['code'], p['name'], p['qty'], p['can_use'],
+                     '%.3f' % p['avg'], '%.3f' % p['price'], '%.0f' % p['mkt_val'],
+                     '%+.2f' % p['pnl'], '%+.2f%%' % p['pnl_pct'], '%+.2f%%' % p['chg_pct'],
+                     src or p['source'],
+                     a.get('buy_time') or '—',
+                     ('%.3f' % a['buy_price']) if a.get('buy_price') else '—',
+                     '-' if a.get('hold_days') is None else a['hold_days'],
+                     a.get('period') or '—', a.get('pick_source') or '—',
+                     a.get('order_tag') or '—'], p.get('source') or '')
+
+        out = {
+            'qmt': {
+                'pos_rows': [pos_row(p, amap=qmt_amap)[0] for p in qmt_pos],
+                'patrol_rows': list(d.get('_patrol') or []),
+                'amount': sum(float(p.get('mkt_val') or 0) for p in qmt_pos),
+                'amount_sub': "QMT %s · 现金未导出" % (pm.get('account') or '—'),
+                'mv': sum(float(p.get('mkt_val') or 0) for p in qmt_pos),
+                'pnl': sum(float(p.get('pnl') or 0) for p in qmt_pos),
+                'cost': sum(float(p.get('avg') or 0) * float(p.get('qty') or 0) for p in qmt_pos),
+                'ord_n': len(ctx['orows']), 'ord_sub': "待执行 %d" % ctx['pend'],
+                'fill_n': ctx['today_deal'], 'fill_sub': "累计成交 %d · 回执 %d" % (ctx['deals_n'], ctx['receipts_n']),
+                'note': "QMT 账户（%s）" % (pm.get('account') or '—'),
+                'meta_tip': ctx['_meta_tip'],
+            },
+            'pc': {
+                'pos_rows': [pos_row(p, amap=pc_amap)[0] for p in pc_pos],
+                'patrol_rows': _scope_patrol_rows('pc'),
+                'amount': sum(float(p.get('mkt_val') or 0) for p in pc_pos),
+                'amount_sub': "PC 台账（未成交持仓）",
+                'mv': sum(float(p.get('mkt_val') or 0) for p in pc_pos),
+                'pnl': sum(float(p.get('pnl') or 0) for p in pc_pos),
+                'cost': sum(float(p.get('avg') or 0) * float(p.get('qty') or 0) for p in pc_pos),
+                'ord_n': len(pc_pos), 'ord_sub': "台账条目",
+                'fill_n': 0, 'fill_sub': "台账不接成交",
+                'note': "PC账户（未成交持仓台账；选股结果/候选来源在本页「🧰 任务管理」分段）",
+                'meta_tip': "PC账户与 QMT 账户已分离。",
+            },
+        }
+        # 模拟账户：paper 账户 + 策略信号影子持仓
+        sim_pos, sim_logs = {}, []
+        sim_total, sim_cash = 0.0, 0.0
+        try:
+            from ui.gui.paper_monitor_tab import PaperMonitorTab
+            sim_pos, sim_logs = PaperMonitorTab._shadow_data(None)
+            from ui import auto_jobs as AJ
+            acc = AJ.JobEngine('paper', dry_run=True).account() or {}
+            sim_total = float(acc.get('total_value') or 0)
+            sim_cash = float(acc.get('cash') or 0)
+        except Exception:  # noqa: BLE001
+            pass
+        srows, smv = [], 0.0
+        for code, p in sorted((sim_pos or {}).items()):
+            qty = int(p.get('qty') or 0)
+            cost = float(p.get('cost') or 0)
+            if qty <= 0:
+                continue
+            smv += qty * cost
+            nm = resolve_name(code, fallback=p.get('name') or code, strict=False)
+            srows.append([code, nm, qty, qty, '%.3f' % cost, '%.3f' % cost,
+                          '%.0f' % (qty * cost), '—', '—', '—', '模拟盘']
+                         + ['—'] * 6)
+        out['sim'] = {
+            'pos_rows': srows,
+            'patrol_rows': _scope_patrol_rows('sim'),
+            'amount': sim_total,
+            'amount_sub': "可用 %s" % _fmt_money(sim_cash),
+            'mv': smv, 'pnl': 0.0, 'cost': smv,
+            'ord_n': len(sim_logs), 'ord_sub': "策略信号",
+            'fill_n': sum(1 for r in sim_logs if str(r.get('side') or '') == 'buy'),
+            'fill_sub': "买入信号 %d" % sum(1 for r in sim_logs if str(r.get('side') or '') == 'buy'),
+            'note': "模拟盘（仅策略信号，不含手动/QMT/做T）",
+            'meta_tip': "模拟盘仅记录策略信号；与 QMT、PC账户严格分离。",
+        }
+        return out
+
+    def _render_scope(self, d, ctx=None):
+        """按当前三账户视角渲染金额 / 市值 / 持仓 / 巡诊。"""
+        d = d if isinstance(d, dict) else {}
+        if ctx is None:
+            orows = ((d.get('orders') or {}).get('rows') or [])
+            frows = ((d.get('fills') or {}).get('rows') or [])
+            pm = d.get('positions_meta') or {}
+            _today = time.strftime("%Y-%m-%d")
+            ctx = {
+                'orows': orows, 'frows': frows, 'pend': sum(1 for o in orows if o.get('status') == '待执行'),
+                'today_deal': sum(1 for f in frows if str(f.get('status') or '').startswith('DEAL')
+                                  and str(f.get('time') or '')[:10] == _today),
+                'deals_n': sum(1 for f in frows if str(f.get('status') or '').startswith('DEAL')),
+                'receipts_n': sum(1 for f in frows if not str(f.get('status') or '').startswith('DEAL')),
+                'diag': '', '_meta_tip': 'QMT 账户', '_stale': False,
+            }
+        self._scope_cache = self._scope_payloads(d, ctx)
+        sc = self._scope_cache.get(self.acct_scope) or self._scope_cache['qmt']
+        mv, pnl, cost = float(sc['mv'] or 0), float(sc['pnl'] or 0), float(sc['cost'] or 0)
+        pnl_color = "#FF8A80" if pnl > 0 else ("#64B5F6" if pnl < 0 else "#E6EDF3")
+        self.kpi_amt_v.setText(_fmt_money(sc['amount']))
+        self.kpi_amt_s.setText(str(sc['amount_sub']))
+        self.kpi_mv_v.setText(_fmt_money(mv))
+        self.kpi_mv_s.setText("%d 只" % len(sc['pos_rows']))
+        self.kpi_mv_s.setToolTip(sc['meta_tip'])
+        self.kpi_mv_s.setStyleSheet("color:#ffb74d;font-size:15px;" if ctx.get('_stale')
+                                    else "color:#8A9BAE;font-size:15px;")
+        self.kpi_pnl_v.setText(_fmt_money(pnl))
+        self.kpi_pnl_v.setStyleSheet("color:%s;font-size:18px;font-weight:bold;" % pnl_color)
+        self.kpi_pnl_s.setStyleSheet("color:%s;font-size:15px;" % pnl_color)
+        self.kpi_pnl_s.setText(("%+.2f%%" % (pnl / cost * 100)) if cost else "—")
+        self.kpi_ord_v.setText(str(sc['ord_n']))
+        self.kpi_ord_s.setText(str(sc['ord_sub']))
+        self.kpi_fill_v.setText(str(sc['fill_n']))
+        self.kpi_fill_s.setText(str(sc['fill_sub']))
+        self.kpi_fill_s.setToolTip(ctx.get('diag') or "")
+        self.scope_note.setText(sc['note'])
+        self.seg_btns[0].setToolTip(sc['meta_tip'])
+        self._apply_pos_filter()
+        self._render_patrol()
 
     def _render(self, d):
         hb = d.get('heartbeat') or {}
@@ -1176,7 +1759,25 @@ class QmtMonitorTab(QWidget):
             fresh = age is not None and float(age) <= 90
         except (TypeError, ValueError):
             fresh = False
-        self.chip_hb.setText("心跳 %ss" % age if age is not None else "心跳 —")
+        def _age_human(sec):
+            sec = int(float(sec))
+            if sec < 3600:
+                return "%d分钟" % max(1, sec // 60)
+            if sec < 86400:
+                return "%.1f小时" % (sec / 3600.0)
+            return "%.1f天" % (sec / 86400.0)
+        hb_txt = (("心跳正常 %ds" % int(float(age)))) if fresh and age is not None else (
+            ("心跳过期 %s·QMT未运行" % _age_human(age)) if age is not None else "心跳异常·无心跳")
+        self.chip_hb.setText(hb_txt)
+        hb_ts = (hb.get('ts') or hb.get('last_ts') or '')
+        try:
+            hb_ts = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(float(hb_ts)))
+        except (TypeError, ValueError):
+            pass
+        self.chip_hb.setToolTip(
+            "QMT 授权心跳（data/qmt_bridge/live_heartbeat.json）新鲜度阈值 90 秒；\n"
+            "最后心跳：%s\n过期说明 QMT 客户端/策略未在运行，新单会被 fail-closed 拦截（BLOCKED），"
+            "重新启动 QMT 策略后自动恢复。" % (hb_ts or '—'))
         self.chip_hb.setStyleSheet(self._chip_style(fresh))
         self.chip_log.setText("日志 %s" % (lg.get('last_mtime') or '—'))
         log_age = lg.get('age_min')
@@ -1192,28 +1793,7 @@ class QmtMonitorTab(QWidget):
         except Exception:  # noqa: BLE001
             self.btn_live.setText("总实盘闸 —")
 
-        patrol = d.get('_patrol') or []
-        self._patrol_rows_cache = patrol
-        self._render_patrol()
-        self.seg_btns[4].setText("📈 巡诊 %d" % len(patrol))
-        attr = d.get('pos_patrol') or []
-        self.seg_btns[5].setText("🔎 持仓归因 %d" % len(attr))
-        self._attr_color_of = (
-            # 2026-12-17 修：_fill_table 的 color_of 第三参是「行列表」而非 dict，
-            # 第 2 列本身就是 真实/模拟 值（v），直接判 v 即可（原 rr.get 会抛 AttributeError）。
-            lambda j, v, rr: ('#ff5252' if str(v) == '真实' else '#9aa0a6')
-            if j == 2 else (None if j != 6 else
-                            ('#ff5252' if str(v).startswith('+') else '#26a69a')))
-        self._attr_rows_cache = [
-            ([r['code'], r['name'], r.get('kind') or r['source'],
-              r.get('buy_time') or '—', '%.3f' % r['buy_price'], '%.3f' % r['price'],
-              '%+.2f' % r['pnl_pct'],
-              '-' if r.get('hold_days') is None else r['hold_days'],
-              r.get('period') or '—', r.get('pick_source') or '—',
-              r.get('order_tag') or '—',
-              ('' if r.get('has_order') else '无成交记录（QMT 未导出 deals_export.json 或非本策略下单）')],
-             r.get('kind') or r['source'])
-            for r in attr]
+        self._patrol_rows_cache = d.get('_patrol') or []
         self._refreshed_at = lg.get('last_mtime') or '—'
         self._render_ledger(d)
         try:
@@ -1225,6 +1805,46 @@ class QmtMonitorTab(QWidget):
         except Exception as _e:  # noqa: BLE001
             print('[qmt] 可转债T+0渲染失败: %s' % _e)
         _save_mon_cache(d)
+
+    @staticmethod
+    def _job_order_rows(limit=200):
+        """任务管理条件单执行记录（auto_jobs_log.jsonl）→ 委托表行，对齐 19 列。"""
+        try:
+            from ui import auto_jobs as AJ
+            p = AJ.LOG_PATH
+            if not os.path.isfile(p):
+                return []
+            with io.open(p, encoding='utf-8') as f:
+                lines = f.readlines()[-limit:]
+            out = []
+            for ln in lines:
+                try:
+                    r = json.loads(ln)
+                except Exception:  # noqa: BLE001
+                    continue
+                sym = str(r.get('symbol') or '')
+                if not sym or sym.startswith(('_', 'sh000', 'sz399')):
+                    continue
+                side = str(r.get('side') or '').lower()
+                if side not in ('buy', 'sell'):
+                    continue
+                px = float(r.get('price') or 0)
+                qty = int(r.get('qty') or 0)
+                res = str(r.get('result') or '')
+                st = ('已成交' if res == 'filled' else
+                      '已报' if res == 'submitted' else
+                      '被拒' if res == 'rejected' else '条件单')
+                out.append([
+                    r.get('ts') or '', sym, r.get('job') or '',
+                    '买入' if side == 'buy' else '卖出',
+                    '%.3f' % px if px else '—', qty,
+                    qty if res == 'filled' else 0, '%.0f' % (px * qty),
+                    st, '条件单',
+                    str(r.get('note') or r.get('reason') or '')[:60],
+                ] + ['—'] * 8)
+            return out
+        except Exception:  # noqa: BLE001
+            return []
 
     def _render_ledger(self, d):
         """持仓 / 委托 / 成交三表（2026-12-01：列对齐 QMT 交易终端）。"""
@@ -1250,9 +1870,6 @@ class QmtMonitorTab(QWidget):
             _meta_tip = ("⚠ 该快照已 %.1f 天未更新（QMT 客户端/策略没在跑），"
                          "不是当前实盘持仓\n" % (float(_age_min) / 1440.0)) + _meta_tip
 
-        tot_mv = sum(p['mkt_val'] for p in pos)
-        tot_pnl = sum(p['pnl'] for p in pos)
-        tot_cost = sum(p['avg'] * p['qty'] for p in pos)
         pend = sum(1 for o in orows if o.get('status') == '待执行')
         # 2026-12-11：明确区分「没发信号」和「发了但未成交」。
         _today = time.strftime("%Y-%m-%d")
@@ -1262,35 +1879,23 @@ class QmtMonitorTab(QWidget):
         _today_deal = sum(1 for f in frows
                           if str(f.get('status') or '').startswith('DEAL')
                           and str(f.get('time') or '')[:10] == _today)
+        _sim_today = sum(1 for f in frows
+                         if str(f.get('status') or '') == 'DEAL_SIM'
+                         and str(f.get('time') or '')[:10] == _today)
         _diag = ""
         if _today_sent and not _today_deal:
-            _diag = ("今日诊断：已发出 %d 笔、DEAL 成交 0 笔（成交页为空是正常的：SENT=已报未成交，不是没发信号）"
+            _diag = ("今日诊断：已发出 %d 笔、QMT DEAL 0 笔（SENT=已报未成交）"
                      % _today_sent)
         elif _today_deal:
-            _diag = "今日诊断：已报 %d 笔，成交 %d 笔" % (_today_sent, _today_deal)
+            _diag = "今日诊断：已报 %d 笔，QMT 成交 %d 笔" % (_today_sent, _today_deal)
+        if _sim_today:
+            _diag += ("；模拟盘做T/条件单成交 %d 笔（已并入成交页）" % _sim_today)
 
         deals_n = sum(1 for f in frows if str(f.get('status') or '').startswith('DEAL'))
         receipts_n = len(frows) - deals_n
         abnormal = sum(1 for f in frows
                        if str(f.get('status_cn') or f.get('status') or '') in
                        ('已拦截', '跨日过期', '下单失败', '异常', '被拒', '撤单失败'))
-        pnl_color = "#FF8A80" if tot_pnl > 0 else ("#64B5F6" if tot_pnl < 0 else "#E6EDF3")
-        self.kpi_mv_v.setText(_fmt_money(tot_mv))
-        self.kpi_mv_s.setText("%d 只（%s）" % (len(pos), _src_txt) if pos else "0 只")
-        self.kpi_mv_s.setToolTip(_meta_tip)
-        if _stale:
-            self.kpi_mv_s.setStyleSheet("color:#ffb74d;font-size:15px;")
-        self.kpi_pnl_v.setText(_fmt_money(tot_pnl))
-        self.kpi_pnl_v.setStyleSheet("color:%s;font-size:18px;font-weight:bold;" % pnl_color)
-        self.kpi_pnl_s.setStyleSheet("color:%s;font-size:15px;" % pnl_color)
-        self.kpi_pnl_s.setText(("%+.2f%%" % (tot_pnl / tot_cost * 100)) if tot_cost else "—")
-        self.kpi_ord_v.setText(str(len(orows)))
-        self.kpi_ord_s.setText("待执行 %d" % pend)
-        self.kpi_fill_v.setText(str(_today_deal))
-        self.kpi_fill_s.setText("累计成交 %d · 回执 %d" % (deals_n, receipts_n))
-        self.kpi_fill_s.setToolTip(_diag + ("；异常回执 %d" % abnormal if abnormal else ""))
-        self.seg_btns[0].setText("📦 持仓 %d" % len(pos))
-        self.seg_btns[0].setToolTip(_meta_tip)
         self.seg_btns[1].setText("📋 委托 %d" % len(orows))
         self.seg_btns[2].setText("✅ 成交 %d" % deals_n)
         self.seg_btns[3].setText("🧾 回执 %d" % receipts_n)
@@ -1305,13 +1910,12 @@ class QmtMonitorTab(QWidget):
             return None
 
         self._pos_color_of = _pos_color
-        self._pos_rows_cache = [
-            ([p['code'], p['name'], p['qty'], p['can_use'],
-              '%.3f' % p['avg'], '%.3f' % p['price'], '%.0f' % p['mkt_val'],
-              '%+.2f' % p['pnl'], '%+.2f%%' % p['pnl_pct'], '%+.2f%%' % p['chg_pct'],
-              p['source']], p.get('source') or '')
-            for p in pos]
-        self._apply_pos_filter()
+        self._render_scope(d, {
+            'orows': orows, 'frows': frows, 'pend': pend, 'today_deal': _today_deal,
+            'deals_n': deals_n, 'receipts_n': receipts_n,
+            'diag': _diag + ("；异常回执 %d" % abnormal if abnormal else ""),
+            '_meta_tip': _meta_tip, '_stale': _stale,
+        })
 
         def _ord_color(j, v, r):
             if j == 8:
@@ -1331,17 +1935,31 @@ class QmtMonitorTab(QWidget):
             if str(f.get('status') or '').startswith('DEAL') and f.get('code'):
                 dealt[f['code']] = dealt.get(f['code'], 0) + int(f.get('qty') or 0)
 
-        self._fill_table(
-            self.ord_tbl,
-            [[o['time'], o['code'], o['name'], o['side'], '%.3f' % o['price'],
-              o['qty'], dealt.get(o['code'], 0), '%.0f' % o['amount'],
-              o['status'], o['tag'], o['reason']]
-             + (d.get('_forward') or {}).get(o['code'], ['—'] * 8)
-             for o in orows],
-            _ord_color)
+        # 2026-12-27：任务管理里添加的「条件单」委托也并入委托页（来源标「条件单」）
+        job_rows = self._job_order_rows()
+        all_ord = [[o['time'], o['code'], o['name'], o['side'], '%.3f' % o['price'],
+                    o['qty'], dealt.get(o['code'], 0), '%.0f' % o['amount'],
+                    o['status'], o['tag'], o['reason']]
+                   + (d.get('_forward') or {}).get(o['code'], ['—'] * 8)
+                   for o in orows]
+        all_ord += job_rows
+        all_ord.sort(key=lambda r: str(r[0] or ''), reverse=True)
+        self.seg_btns[1].setText("📋 委托 %d" % len(all_ord))
+        self._fill_table(self.ord_tbl, all_ord, _ord_color)
 
         deals = [f for f in frows if str(f.get('status') or '').startswith('DEAL')]
         receipts = [f for f in frows if not str(f.get('status') or '').startswith('DEAL')]
+        # 2026-12-27：同类回执折叠（488 条同文案 CANCEL_FAILED 合并成 1 行 ×488，避免刷屏）
+        agg_receipts = []
+        for f in receipts:
+            key = (f.get('status'), f.get('reason'))
+            if (agg_receipts and getattr(self, 'receipt_merge_chk', None) is not None
+                    and self.receipt_merge_chk.isChecked()
+                    and agg_receipts[-1][0] == key):
+                agg_receipts[-1][1]['_dup'] = int(agg_receipts[-1][1].get('_dup') or 1) + 1
+            else:
+                agg_receipts.append((key, dict(f)))
+        receipts = [x[1] for x in agg_receipts]
 
         def _deal_color(j, v, r):
             if j == 3:
@@ -1353,7 +1971,8 @@ class QmtMonitorTab(QWidget):
 
         self._fill_table(
             self.fill_tbl,
-            [[f['time'], f['code'] or '—', resolve_name(f.get('code'), fallback=f.get('name'), strict=False), f['side'],
+            [[f['time'], f['code'] or '—',
+              resolve_name(f.get('code'), fallback=f.get('name'), strict=False), f['side'],
               ('%.3f' % f['price']) if f['price'] else '—',
               f['qty'] or '', f.get('origin') or '—', f.get('subject') or f.get('source') or '—']
              for f in reversed(deals)],
@@ -1372,12 +1991,19 @@ class QmtMonitorTab(QWidget):
 
         self._fill_table(
             self.receipt_tbl,
-            [[f['time'], f['code'] or '—', resolve_name(f.get('code'), fallback=f.get('name'), strict=False),
-              f.get('status_cn') or f['status'], f['side'],
+            [[f['time'], f['code'] or '—',
+              resolve_name(f.get('code'), fallback=f.get('name'), strict=False),
+              f.get('status_cn') or f['status'], f['side'] or '—',
               ('%.3f' % f['price']) if f['price'] else '—',
-              f['qty'] or '', f['reason'], f.get('source') or '—']
+              f['qty'] or '',
+              ('%s%s' % (('×%d ' % f['_dup']) if f.get('_dup') else '',
+                         f.get('reason') or '—')),
+              f.get('subject') or f.get('source') or '—']
              for f in reversed(receipts)],
             _fill_color)
+        self.seg_btns[2].setText("✅ 成交 %d" % deals_n)
+        self.seg_btns[3].setText("🧾 回执 %d" % (len(receipts) if getattr(self, 'receipt_merge_chk', None) is not None
+                                           and self.receipt_merge_chk.isChecked() else receipts_n))
         # 2026-12-17：状态栏显示各数据源新鲜度（用户反馈"很多是12.16的数据"——
         # 根因是 fills.json / sim_positions.json 等桥接文件旧，但页面只显示日志 mtime，无法分辨）。
         _fresh = []

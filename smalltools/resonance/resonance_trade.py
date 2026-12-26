@@ -187,10 +187,14 @@ def eval_effectiveness(snaps, min_strong=3, max_hold=10, code=""):
             buy[i] = buy.get(i, 0) + 1
         for i in ss:
             sell[i] = sell.get(i, 0) + 1
-    sell_idx = sorted(i for i, v in sell.items() if v >= min_strong)
+    # 2026-12-26 信号日细化（与埋伏/选股统一）：当天出现买点后同日出现卖点 → 买点失效（日线无先后，保守按同日有卖点即失效）；
+    #   卖点日对称（同日有买点→卖点失效）；买入时点也应用了次日卖点+下跌失效（见 resonance_gate.next_day_invalid）。
+    def _sig_day_ok(main_n, opp_n):
+        return int(opp_n or 0) == 0 and int(main_n or 0) >= int(min_strong)
+    sell_idx = sorted(i for i, v in sell.items() if _sig_day_ok(v, buy.get(i, 0)))
     rets = []
     n = len(snaps)
-    for b in sorted(i for i, v in buy.items() if v >= min_strong):
+    for b in sorted(i for i, v in buy.items() if _sig_day_ok(v, sell.get(i, 0))):
         ok, entry, _ = plan_entry(snaps, b, code)
         if not ok or entry <= 0:
             continue

@@ -89,7 +89,7 @@ class DragonStockFilter:
     # 主板股票代码规则
     # 沪市主板: 600xxx, 601xxx, 603xxx (不含688科创板)
     # 深市主板: 000xxx, 001xxx, 002xxx (002中小板已并入主板，不含300创业板、688科创板)
-    MAIN_BOARD_PREFIXES = ['600', '601', '603', '000', '001', '002']
+    MAIN_BOARD_PREFIXES = ['600', '601', '603', '605', '000', '001', '002', '003']
     
     def __init__(self, config: StockFilterConfig = None):
         self.config = config or StockFilterConfig()
@@ -127,6 +127,8 @@ class DragonStockFilter:
                 if full_symbol in HOT_SECTOR_LEADERS:
                     return True
         
+        # 2026-12-24 用户定稿：主板股票 / 指数 / ETF 三分类独立，本函数只认主板股票
+        # （ETF 无财务数据，不走龙头股筛选；可买判据另由 stock_filter.is_buyable 提供）
         # 检查前缀
         for prefix in DragonStockFilter.MAIN_BOARD_PREFIXES:
             if code.startswith(prefix):

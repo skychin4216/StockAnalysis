@@ -23,54 +23,29 @@ import java.util.Locale
  */
 private const val TAG = "DipBuy"
 
-private val GATE_INDEX = arrayOf("sh000001", "sh000688") // 上证 / 科创50
-
-/** 阶段1：大盘恐慌门控（上证/科创50 连跌≥streakDown 且5日跌≥4%、或5日≤p5Drop、或当日大跌且已连跌） */
+/** 阶段1：大盘买点门控（2026-12-26 改版：三类买点任一成立——恐慌 / 左侧共振 / 右侧确认）
+ *  单一事实源 smalltools/market/buy_point_signal.py；本类调用 BuyPointGate（同口径镜像）。 */
 class DipMarketGateNode(
-    private val streakReq: Int = 3,
-    private val p5Drop: Double = -6.0,
-    private val dayDrop: Double = -1.5
-) : BaseNode<Any, JSONObject>("dip_market_gate", "大盘恐慌门控", NodeType.DATA_SOURCE) {
+    private val mode: String = "three_buy_points",
+    private val source: String = "market/buy_point_signal.py"
+) : BaseNode<Any, JSONObject>("dip_market_gate", "大盘三类买点门控", NodeType.DATA_SOURCE) {
 
     override suspend fun execute(context: PipelineContext, input: Any): JSONObject {
-        val db = StockDatabase.getInstance(context.androidContext)
-        val notes = ArrayList<String>()
-        val fired = ArrayList<String>()
-        var asOf = ""
-        var maxStreak = 0
-        for (code in GATE_INDEX) {
-            val snaps = try {
-                db.dailySnapshotDao().getByCode(code, 90).sortedBy { it.date }
-            } catch (e: Exception) {
-                Log.w(TAG, "$code 读取失败: ${e.message}")
-                continue
-            }
-            if (snaps.size < 25) continue
-            val s = snaps.last()
-            asOf = s.date
-            // streak：自末根起连续收跌天数
-            var streak = 0
-            for (j in snaps.indices.reversed()) {
-                if ((snaps[j].changePct ?: 0.0) < 0) streak++ else break
-            }
-            maxStreak = maxOf(maxStreak, streak)
-            val day = s.changePct ?: 0.0
-            val c5 = if (snaps.size >= 6) snaps[snaps.size - 6].close else 0.0
-            val p5 = if (c5 > 0) (s.close / c5 - 1.0) * 100.0 else 0.0
-            val tag = if (code == "sh000001") "上证" else "科创50"
-            val hit = (streak >= streakReq && p5 <= -4.0) || p5 <= p5Drop ||
-                (day <= dayDrop && streak >= streakReq - 1)
-            notes.add("${tag}连跌${streak}天/5日${fmt(p5)}%/当日${fmt(day)}%→${if (hit) "触发" else "未触发"}")
-            if (hit) fired.add(tag)
-        }
-        val ok = fired.isNotEmpty()
-        val note = notes.joinToString(" | ")
-        context.log(nodeId, if (ok) "🔥 恐慌日触发: $note" else "⛔ 无恐慌信号: $note")
-        return JSONObject().put("ok", ok).put("date", asOf).put("streak", maxStreak)
-            .put("fired", JSONArray(fired)).put("note", note)
+        val st = com.chin.stockanalysis.strategy.techsignal.BuyPointGate.evaluate(
+            context.androidContext, context.tradeDate
+        )
+        val note = if (st.anyOk) "买点:${st.label}(${st.date}) | ${st.note}" else "无买点: ${st.note}"
+        context.log(nodeId, if (st.anyOk) "🔥 $note" else "⛔ $note")
+        return JSONObject()
+            .put("ok", st.anyOk)
+            .put("date", st.date)
+            .put("streak", 0)
+            .put("fired", JSONArray(st.types))
+            .put("note", note)
+            .put("label", st.label)
+            .put("types", JSONArray(st.types))
+            .put("points", JSONObject().put("panic", st.panic).put("left", st.left).put("right", st.right))
     }
-
-    private fun fmt(v: Double): String = String.format(Locale.US, "%+.1f", v)
 }
 
 /** 阶段2：热门跌透龙头扫描（门控 ok 才执行；逻辑对齐 usecase_pipeline.py dip_stock_signal） */

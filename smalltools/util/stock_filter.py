@@ -12,43 +12,15 @@
 from __future__ import print_function
 
 
-def is_main_board(code):
-    """主板判定（**全仓唯一来源**；与 APK `util/BoardUtils.isMainBoard` 同式）。
-
-    2026-12-13 用户口径：「创业板 300 / 301 开头的票我不能买」。
-    此前多处私有实现写成 `not code.startswith(('sz300','sz301','sh688','bj'))`，
-    传**裸六位码**（300750）时前缀匹配不到 → 直接被当主板放行。这里统一先归一化再判：
-
-      主板 = 排除 创业板(300/301)、科创板(688/689)、北交所(bj 前缀 或 43/83/87/92 开头)
-             B 股(sh900 / sz200)、指数(sh000 / sz399)
-      入参兼容 sz300750 / sh688981 / 300750 三种写法
-    """
+def is_index(code):
+    """指数判定（sh000xxx / sz399xxx / 000001.SH / 399006.SZ；裸码 000001 = 平安银行，非指数）。"""
     c = str(code or "").strip().lower()
     if not c:
         return False
-    if c.startswith("bj"):
-        return False
     if "." in c:
-        # QMT 格式 600519.SH / 000001.SH(指数) / 900901.SH(沪B) / 399006.SZ(指数) / 200011.SZ(深B)
         num, mkt = c.split(".", 1)
-        if mkt == "sh" and num[:3] in ("000", "900"):
-            return False
-        if mkt == "sz" and num[:3] in ("399", "200"):
-            return False
-        bare = num[-6:]
-    else:
-        # 带前缀的指数 / B 股先剔掉（裸码 000001 是平安银行，不能误杀）
-        if c.startswith(("sh000", "sz399", "sh900", "sz200")):
-            return False
-        bare = c[-6:] if len(c) >= 6 else c
-    if len(bare) < 6:
-        return True
-    # ETF/LOF/基金（沪 51/56/58，深 15/16/18）不是可下单的个股
-    if bare[:2] in ("51", "56", "58", "15", "16", "18"):
-        return False
-    return not (bare.startswith("300") or bare.startswith("301") or bare.startswith("688")
-                or bare.startswith("43") or bare.startswith("83")
-                or bare.startswith("87") or bare.startswith("92"))
+        return (mkt == "sh" and num[:3] == "000") or (mkt == "sz" and num[:3] == "399")
+    return c.startswith(("sh000", "sz399"))
 
 
 def is_etf(code):
@@ -68,6 +40,51 @@ def is_etf(code):
     if len(bare) < 6:
         return False
     return bare[:2] in ("51", "56", "58", "15", "16", "18")
+
+
+SH_MAIN_PREFIX = ("600", "601", "603", "605")
+SZ_MAIN_PREFIX = ("000", "001", "002", "003")
+
+
+def is_main_board(code):
+    """沪深主板**股票**判定（**全仓唯一来源**；与 APK `BoardUtils.isMainBoard` / QMT `_is_main_board` 同式）。
+
+    2026-12-24 用户定稿：「主板就是只上证、深圳两个股票，指数是指数，ETF 是 ETF，
+    三者不需要交叉，也没有必要交叉」——本函数只认主板股票，无交叉开关：
+      · 沪主板 600/601/603/605，深主板 000/001/002/003；
+      · 指数（is_index）、ETF（is_etf）、双创(300/301/688/689)、北交、B 股一律 False。
+    裸码 000001 = 平安银行（True），000001.SH = 上证指数（False）。
+    下单端「可买」判据用 `is_buyable()` = `is_main_board() or is_etf()`。
+    """
+    c = str(code or "").strip().lower()
+    if not c:
+        return False
+    market, bare = "", ""
+    if "." in c:
+        num, market = c.split(".", 1)
+        bare = num[-6:]
+    elif len(c) >= 8 and c[:2] in ("sh", "sz", "bj"):
+        market, bare = c[:2], c[-6:]
+    else:
+        bare = c[-6:] if len(c) >= 6 else c
+    if len(bare) != 6 or is_index(c) or is_etf(c):
+        return False
+    if market == "sh":
+        return bare.startswith(SH_MAIN_PREFIX)
+    if market == "sz":
+        return bare.startswith(SZ_MAIN_PREFIX)
+    if market == "bj":
+        return False
+    return bare.startswith(SH_MAIN_PREFIX + SZ_MAIN_PREFIX)
+
+
+def is_buyable(code):
+    """可买品种（主板股票 + ETF；买不了双创/北交/指数/B股）。
+
+    用户口径：「能买主板的人可以买 ETF，但是买不了双创」。
+    可转债另有独立白名单 `core/qmt/WBO.py::_is_convertible_bond`。
+    """
+    return is_main_board(code) or is_etf(code)
 
 
 def is_st_name(name):

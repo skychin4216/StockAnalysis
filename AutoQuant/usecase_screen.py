@@ -633,6 +633,45 @@ def screen_dag(asof=None, out=None, prescreen_only=False, codes=None,
     if snapshot_meta:
         payload["mode"] = "snapshot_intraday"
         payload["snapshot"] = snapshot_meta
+    # 2026-12-26 用户口径：三类买点接入短线选股——出现买点时一定要打一个底仓，归档/通知标注买点
+    try:
+        from market import buy_point_signal as _BPS
+        _bp_ok, _bp = _BPS.gate_ok(asof=asof)
+    except Exception as _e:  # noqa: BLE001
+        _bp_ok, _bp = False, {"label": "无买点", "note": str(_e)[:80]}
+    payload["buy_point"] = {
+        "ok": bool(_bp_ok), "date": _bp.get("date") or asof,
+        "label": _bp.get("label") or ("三类买点" if _bp_ok else "无买点"),
+        "types": _bp.get("types") or [], "note": _bp.get("note") or "",
+    }
+    if _bp_ok:
+        _bp_label = payload["buy_point"]["label"]
+        _bp_tag = '🟢 三类买点·%s(%s) → 强制打底仓' % (_bp_label, payload["buy_point"]["date"])
+        _short = result.setdefault("短线", [])
+        for _i, _it in enumerate(_short[:3]):
+            _ex = _it.setdefault("extra", {})
+            _ex.update(buy_point_base=True, base_position=True, buy_point_label=_bp_label,
+                       buy_point_types=payload["buy_point"]["types"],
+                       buy_point_date=payload["buy_point"]["date"])
+            _it["reason"] = ('%s ｜%s·底仓' % (_it.get("reason") or "", _bp_tag)).strip()
+        if not _short:
+            # 当日 WBO 闸后为空：沿用最近一次归档的短线候选 top3 作底仓，保证买点日不空仓
+            try:
+                out = out or DEFAULT_OUT
+                if os.path.exists(out):
+                    _prev = json.load(open(out, encoding="utf-8")) or {}
+                    for _it in (((_prev.get("result") or {}).get("短线") or [])[:3]):
+                        _ex = _it.setdefault("extra", {})
+                        _ex.update(buy_point_base=True, base_position=True, buy_point_label=_bp_label,
+                                   buy_point_types=payload["buy_point"]["types"],
+                                   buy_point_date=payload["buy_point"]["date"])
+                        _it["reason"] = ('%s ｜%s·底仓(沿用前次候选)' % (
+                            _it.get("reason") or "", _bp_tag)).strip()
+                        _short.append(_it)
+            except Exception:  # noqa: BLE001
+                pass
+        notes_all.append("[三类买点] %s → 短线打底仓 %d 只" % (_bp_label, len(_short[:3])))
+        print("[三类买点] %s → 短线强制打底仓 %d 只" % (_bp_label, len(_short[:3])))
     out = out or DEFAULT_OUT
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

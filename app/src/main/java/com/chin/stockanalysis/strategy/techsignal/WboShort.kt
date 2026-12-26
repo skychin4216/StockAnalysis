@@ -170,7 +170,8 @@ object WboShort {
 
     /**
      * 买共振状态（镜像 PC _resonance_gate.state_of_snaps / ResonanceGateNode.stateOf）：
-     * 7 信号点 ±TOL(2) 日扩散不压缩，末2日档>=3 且近 fresh(10) 日内存在无卖抵消的买共振。
+     * 近 fresh(10) 日内存在信号日：当天买共振>=3 且当天无卖点；
+     * 次日若出现卖点且收盘下跌（次日收盘<信号日收盘）→ 前一日买点失效。
      * @return Triple(active, buyStrength, freshness)
      */
     private fun resStrongBuy(bars: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>,
@@ -196,11 +197,26 @@ object WboShort {
         }
         val strength = (maxOf(0, hi - 2)..hi).map { bm[it]?.size ?: 0 }.maxOrNull() ?: 0
         if (strength < 3) return Triple(false, strength, 0)
+        // 2026-12-26 信号日细化：信号日当天原始计数（不扩散）
+        val rawB = HashMap<Int, Int>()
+        val rawS = HashMap<Int, Int>()
+        outcome.plots.forEach { (_, pl) ->
+            pl.buys.distinct().forEach { idx -> if (idx in 0..hi) rawB[idx] = (rawB[idx] ?: 0) + 1 }
+            pl.sells.distinct().forEach { idx -> if (idx in 0..hi) rawS[idx] = (rawS[idx] ?: 0) + 1 }
+        }
         for (t0 in hi downTo maxOf(0, hi - 10)) {
-            if ((bm[t0]?.size ?: 0) < 3) continue
-            var sold = false
-            for (t in (t0 + 1)..hi) if ((sm[t]?.size ?: 0) >= 3) { sold = true; break }
-            if (!sold) return Triple(true, strength, hi - t0)
+            val sb = rawB[t0] ?: 0
+            val ss = rawS[t0] ?: 0
+            // 当天买>=3 且 当天无卖点（同日卖点→买点失效）
+            if (!(ss == 0 && sb >= 3)) continue
+            // 次日出现卖点且收盘下跌→前一日失效
+            if (t0 + 1 <= hi) {
+                val s1 = rawS[t0 + 1] ?: 0
+                val c0 = tb[t0].close.toDouble()
+                val c1 = tb[t0 + 1].close.toDouble()
+                if (s1 > 0 && c0 > 0.0 && c1 > 0.0 && c1 < c0) continue
+            }
+            return Triple(true, strength, hi - t0)
         }
         return Triple(false, strength, 0)
     }
@@ -333,9 +349,21 @@ object WboShort {
                         val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine
                             .evaluate(com.chin.stockanalysis.strategy.trade.ui.TechChartKit.barsOf(sub),
                                 com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
-                        val bm = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.resonanceOf(
-                            outcome ?: return@runCatching false, sub.size).first
-                        (maxOf(0, sub.size - 3) until sub.size).any { (bm[it] ?: 0) >= 3 }
+                        val (rawB, rawS) = com.chin.stockanalysis.strategy.trade.ui.TechChartKit
+                            .rawResonanceCounts(outcome ?: return@runCatching false, sub.size)
+                        // 2026-12-26 信号日细化：当天买>=3 且 当天无卖点；次日卖点+收盘下跌→前日失效
+                        (maxOf(0, sub.size - 3) until sub.size).any { ix ->
+                            val b = rawB[ix] ?: 0
+                            val s = rawS[ix] ?: 0
+                            if (!(s == 0 && b >= 3)) return@any false
+                            if (ix + 1 < sub.size) {
+                                val s1 = rawS[ix + 1] ?: 0
+                                val c0 = sub[ix].close
+                                val c1 = sub[ix + 1].close
+                                if (s1 > 0 && c0 > 0.0 && c1 > 0.0 && c1 < c0) return@any false
+                            }
+                            true
+                        }
                     }.getOrDefault(false)
                     val macdOk = if (!resOk) false else runCatching {
                         MacdTurnAlgo.hit(cl.subList(0, i + 1)).hit
@@ -517,6 +545,15 @@ object WboShort {
             ))
         }
         out.sortByDescending { it.score }
+        // 2026-12-27 三类买点是「四个大盘」信号：大盘买点日按 WBO 打分巡诊最佳票入手（top3 强制打底仓），
+        // 与 PC wbo_short.four_index_gate 同口径（WBO 排序已按 score 降序）。
+        val bp = runCatching { BuyPointGate.evaluate(ctx, asof) }.getOrNull()
+        if (bp != null && bp.anyOk) {
+            val tag = "🟢 三类买点·${bp.label}(${bp.date}) → 大盘买点日 WBO 巡诊最佳票·强制打底仓"
+            return@withContext out.take(maxItems).mapIndexed { i, p ->
+                p.copy(reason = "${p.reason} ｜$tag${if (i < 3) "·底仓" else ""}")
+            }
+        }
         // 2026-12-13：四大指数闸（PC wbo_short.four_index_gate 同式）。
         // 短线是低吸型，四大指数集体走强（UP>=阈值）＝位置高，本轮不新开。
         val trimmed = FourIndexGate.apply(ctx, out.take(maxItems), asof)

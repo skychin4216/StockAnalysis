@@ -113,7 +113,7 @@ Selftest 失败必须修到通过，再做 `py_compile` / `compileDebugKotlin` /
 ### 新增文件放哪 / 怎么命名（2026-12-03 用户要求）
 
 - 算法脚本 → `smalltools/<功能>/`（如 `signals/` `screen/` `phase/` `t/`），每个目录有 `README.md`。
-- **新增文件、文件夹一律不得以下划线 `_` 开头**。历史遗留（`records/`、`data/stats_archive/` 等）保留参考、不再扩写。
+- **新增文件、文件夹、变量、函数、类、字段、参数一律不得以下划线 `_` 开头**（2026-12-24 扩展到代码标识符，详见 `tmp-file-hygiene`）。历史遗留（旧 `_xxx` 文件名与标识符、`records/`、`data/stats_archive/` 等）保留兼容、不主动全仓改名。
 - 临时脚本 → 仓库根 `tmp/`；测试输出/日志/图表 → 仓库根 `output/`（图落 `output/diagrams/`）；**禁止**再写进 `smalltools/`。
 - 路径常量只用 `TOOLS`（smalltools 根）/ `ROOT`（仓库根），不要写 `os.path.dirname(__file__)`。
 

@@ -104,16 +104,45 @@ def confirm_label(sent):
     return "中性"
 
 
+def index_gate(store=None, asof=None):
+    """2026-12-26 用户口径（改版）：抄底前置闸改为三类买点任一成立——
+    恐慌性买点 / 左侧共振买点（四指数连续3日不创新低+收阳止跌）/ 右侧确认买点（中阳放量）。
+    单一事实源 `smalltools/market/buy_point_signal.py`，APK 镜像 `BuyPointGate.kt`。
+    """
+    try:
+        from market import buy_point_signal as BPS
+        ok, state = BPS.gate_ok(store=store, asof=asof)
+        return bool(ok), state
+    except Exception as e:  # noqa: BLE001
+        return False, {"ok": False, "any_ok": False, "types": [], "label": "无数据",
+                       "up": 0, "total": 0, "detail": {},
+                       "note": "买点判定失败:%s" % str(e)[:80]}
+
+
 def confirm_dips(rows, store):
-    """给 rows 附加 mkt_sentiment / index_regime / confirm。返回 (rows, sent, label, info)。"""
+    """给 rows 附加 mkt_sentiment / index_regime / confirm / dip_gate_ok。返回 (rows, sent, label, info)。"""
     sent, info = market_sentiment(store)
     lab = confirm_label(sent)
+    gate_ok, idx = index_gate(store)
+    info["buy_point"] = idx
+    info["dip_gate_ok"] = bool(gate_ok)
+    bp_label = str(idx.get("label") or "无买点")
+    bp_types = idx.get("types") or []
     for r in rows:
         r["mkt_sentiment"] = round(sent, 2)
         r["index_regime"] = info["tiers"]
         # 深超跌（段跌≥18%）即便谨慎也给小仓机会
         r["confirm"] = (lab if not (lab == "谨慎" and r.get("drop", 0) >= 18)
                         else "谨慎(深超跌可小仓)")
+        r["buy_point_types"] = bp_types
+        r["buy_point_label"] = bp_label
+        r["buy_point_note"] = str(idx.get("note") or "")
+        r["dip_gate_ok"] = bool(gate_ok)
+        if not gate_ok:
+            r["confirm"] = "等待三类买点"
+            r["advice"] = "仅观察·等恐慌/左侧共振/右侧确认买点"
+        elif bp_label != "无买点":
+            r["advice"] = "买点:%s·分批小仓" % bp_label
     return rows, sent, lab, info
 
 
@@ -121,10 +150,15 @@ def summary_text(rows, store):
     """顶部一行：指数定档 + 情绪分 + 抄底口径。"""
     sent, info = market_sentiment(store)
     lab = confirm_label(sent)
+    gate_ok, idx = index_gate(store)
     tier_txt = "  ".join(
         "%s%s" % (name, ("↑" if d == "上行" else "↓" if d == "下行" else "—"))
         for (name, _, d) in info["tiers"].values())
-    return "大盘定档 %s ｜ 情绪分 %+.2f ｜ 抄底口径：%s" % (tier_txt, sent, lab)
+    bp_label = str((idx or {}).get("label") or "无买点")
+    bp_note = str((idx or {}).get("note") or "")
+    return "大盘定档 %s ｜ 情绪分 %+.2f ｜ 抄底口径：%s ｜ 买点闸%s（%s）" % (
+        tier_txt, sent, lab, "通过:" + bp_label if gate_ok else "未通过",
+        bp_note[:90])
 
 
 def _main():

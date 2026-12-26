@@ -240,9 +240,25 @@ object ResonanceTradeAlgo {
         bars: List<TechBar>, buyMap: Map<Int, Int>, sellMap: Map<Int, Int>,
         code: String, minStrong: Int = 3, maxHold: Int = 10
     ): EffectiveResult {
-        val sells = sellMap.filter { it.value >= minStrong }.keys.sorted()
+        // 2026-12-26 信号日细化口径（与埋伏/选股/共振闸统一）：
+        //   ① 信号日当天必须 主方向>=minStrong 且 当天无反向点（同日反向→失效）；
+        //   ② 次日出现反向点且价格反向运行（买：次日收盘<信号日收盘；卖：次日收盘>信号日收盘）→ 前一日失效。
+        //   信号日之后不再做「无卖共振/无买共振」后视过滤。
+        fun dayOk(mainN: Int, oppN: Int): Boolean = oppN == 0 && mainN >= minStrong
+        fun nextInvalid(d: Int, oppMap: Map<Int, Int>, sellSide: Boolean): Boolean {
+            if (d < 0 || d + 1 >= bars.size) return false
+            val opp1 = oppMap[d + 1] ?: 0
+            if (opp1 <= 0) return false
+            val c0 = bars[d].close.toDouble()
+            val c1 = bars[d + 1].close.toDouble()
+            if (c0 <= 0.0 || c1 <= 0.0) return false
+            return if (sellSide) c1 > c0 else c1 < c0
+        }
+        val sells = sellMap.filter { (d, v) ->
+            dayOk(v, buyMap[d] ?: 0) && !nextInvalid(d, buyMap, true)
+        }.keys.sorted()
         val rets = mutableListOf<Double>()
-        for (b in buyMap.filter { it.value >= minStrong }.keys.sorted()) {
+        for (b in buyMap.filter { (d, v) -> dayOk(v, sellMap[d] ?: 0) && !nextInvalid(d, sellMap, false) }.keys.sorted()) {
             val e = planEntry(bars, b, code)
             if (!e.ok || e.price <= 0) continue
             val s = sells.firstOrNull { it > b && it <= b + maxHold }

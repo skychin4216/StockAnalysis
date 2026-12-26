@@ -36,8 +36,9 @@ description: 「四大指数」口径与大闸（上证 sh000001 / 科创50 sh00
 | 3 | 16 | 100% | 68.8% | +3.95% | -1.05% |
 | 4 | 34 | 97.1% | 55.9% | +4.23% | -0.66% |
 
-→ 因此闸门**默认 `report`（只标注不拦截）**，不因为指数强就整轮空仓
-（会把龙头竞价追涨一并砍掉）。要收紧再显式 `SHORT_IDX_GATE=on`。
+→ 历史默认 `report`（只标注不拦截），**2026-12-26 用户确认改为默认 `on`**（PC/APK 双端），
+使「三类买点豁免四指数闸、强制打底仓」真正改变短线选票。要放宽可显式设 `report`/`off`；
+隔离归因见手册 §257.7（`report→on` 短/中线各少 3 笔，中线正确率 -2.9pp）。
 
 ## 代码位置（双端必须同式）
 
@@ -53,7 +54,7 @@ APK `WboShort.scan()` 的 `val trimmed = FourIndexGate.apply(ctx, out.take(maxIt
 
 - PC 环境变量：`SHORT_IDX_GATE=on|report|off`（默认 `on`）、`SHORT_IDX_GATE_UP=2`（阈值，默认 2）
 - APK SharedPreferences：`quant_strategy/short_idx_gate`（字符串，默认 `on`）、`quant_strategy/short_idx_gate_up`（int，默认 2）
-- `report`（默认）= 只标注 `extra.idx_gate` / reason 追加 `⚠四大指数UP n/4`；`on` = 整轮不新开；`off` = 不干预
+- `on`（默认）= 整轮不新开；`report` = 只标注 `extra.idx_gate` / reason 追加 `⚠四大指数UP n/4`；`off` = 不干预
 
 ## 回测依据（2026-12-13，48 锚点 2015-01~2026-12 step3，183 笔短线）
 
@@ -83,3 +84,11 @@ APK `WboShort.scan()` 的 `val trimmed = FourIndexGate.apply(ctx, out.take(maxIt
 python smalltools/bt/four_index_stat.py        # 按四大指数状态重算短线胜率/均值
 ```
 （读 `data/backtest/accuracy/_partial_2026-12-08_all-s3.jsonl`；换基线时改脚本里的 PART 常量）
+
+---
+
+## 2026-12-26 改版提示
+
+- 抄底 / 回补 / 动态分仓的前置闸已由「四指数≥3 UP + 宽度冰点」切换为**三类买点**（恐慌性 / 左侧共振 / 右侧确认 + 2026-12-27 新增「右侧入场确认」：中阳后次日 A 缩量小阴冲高回落 / B 放量低开探底回升），见 `.codebuddy/skills/market-buy-points/SKILL.md` 与 `smalltools/market/buy_point_signal.py`（APK `BuyPointGate.kt`）。
+- 三类买点是**四个大盘**信号：大盘买点日当天通过 WBO 巡诊最佳票入手（top3 打底仓，标 `buy_point_patrol/wbo_patrol`；候选被硬门槛砍空时放宽再巡诊），PC `wbo_short.four_index_gate` / APK `WboShort.scan` 同口径，手册 §257.8。
+- `FourIndexGate` / `breadth_regime.four_index_up_ok` 保留：仍用于短线 WBO 四指数状态/闸门与旧报告对照，不再作为抄底/回补前置闸（`revUp` 保留兼容）。

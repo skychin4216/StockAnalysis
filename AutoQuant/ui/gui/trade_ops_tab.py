@@ -14,7 +14,7 @@
   左栏：当前场景的步骤卡（QCheckBox 勾选）；右栏：每个勾选步骤各一张结果卡
         （结论 + 状态 + 原始输出折叠 + 复制；顺序执行互不覆盖）
   说明：2026-12-22 扁平化 —— 不再内嵌「操作台 / README / 模拟盘任务管理」子页签；
-        实盘闸门与任务设置已移到「自动交易 → 任务管理」，本页只保留运维与 README。
+        任务设置与候选来源在「自动交易 → 账户管理 → 🧰 任务管理分段」，实盘闸门在「自动交易 → QMT系统状态」，本页只保留运维与 README。
         「全部命令」已并入一级「命令表 → 命令中心」（ToolsTab）。
 
 命令表 SCENARIOS 是单一事实源；所有 smalltools 脚本路径与原运维页完全一致。
@@ -110,7 +110,7 @@ SCENARIOS = [
     {
         "key": "jobs", "title": "③ 自动交易任务", "when": "想让条件单自己盯盘时（默认模拟盘）",
         "intro": "引擎默认 paper + dry_run，绝不会自动下真单；要真单必须另设 TRADE_LIVE=1。"
-                 "这里只看状态；新建/编辑任务到「自动交易 → 任务管理」。",
+                 "这里只看状态；新建/编辑任务到「自动交易 → 账户管理 → 🧰 任务管理」。",
         "steps": [
             _step("看任务清单（本地读取）", "读 AutoQuant/data/auto_jobs.json，列出任务、模板、启用状态。",
                   "（本地读取 AutoQuant/data/auto_jobs.json，不执行命令）", local="jobs",
@@ -121,9 +121,9 @@ SCENARIOS = [
             _step("网关风控自检", "检查 paper/qmt 网关、持仓/资金、风控常量（单票30%、总仓位50%、浮亏−8%禁开）。",
                   "python smalltools/trade/trade_gateway.py --check", "trade/trade_gateway.py", ["--check"],
                   "网关可用且风控常量符合预期。", "gateway"),
-            _step("打开任务管理", "跳转到「自动交易 → 任务管理」页（新建/保存/启停任务、实盘闸门、下单任务设置）。",
+            _step("打开任务管理", "跳转到「账户管理」页并切到 🧰 任务管理分段（可转债T+0 之后；候选来源/新建/保存/启停任务/下单任务设置）。",
                   "（只切换页面，不执行命令）", local="advanced_trade",
-                  expect="切到「任务管理」页。", analysis="generic"),
+                  expect="切到「账户管理 → 🧰 任务管理」。", analysis="generic"),
         ],
     },
     {
@@ -607,8 +607,8 @@ class _ResultRunner(QWidget):
                                                            r.get("action", ""), r.get("result", "")))
                     lines.append("解读：filled 在 paper 下是模拟成交；真实下单请到「成交对账」看 SENT/DEAL。")
             elif what == "advanced_trade":
-                lines.append("任务管理在「自动交易 → 任务管理」页（与 QMT / 模拟盘 / QMT系统状态同级），"
-                             "点上方标签即可切换；实盘闸门与下单任务设置都在那里。")
+                lines.append("任务管理在「自动交易 → 账户管理 → 🧰 任务管理」分段（可转债T+0 之后），"
+                             "点上方标签切到账户管理再点分段即可；下单任务设置在那里，实盘闸门在「QMT系统状态」页。")
         except Exception as e:  # noqa: BLE001
             lines, color, ok = ["❌ 本地读取失败：%s" % e], _BAD, False
         return lines, color, ok
@@ -735,10 +735,9 @@ class TradeOpsTab(QWidget):
             "【自动交易页导航】\n"
             "  交易与运维　本页（运维命令 + README）\n"
             "  实盘监控　　CTP 期货实盘监控\n"
-            "  任务管理　　实盘闸门 + 下单任务设置 / 执行流水 / 运行日志\n"
-            "  QMT　　　　 实盘持仓 / 委托 / 成交 / 回执 / 巡诊\n"
-            "  模拟盘　　　paper 模拟账户 / 持仓 / 执行流水（对应 QMT）\n"
-            "  QMT系统状态　桥接文件与关键日志（双击卡片放大）")
+            "  QMT系统状态　实盘闸门(总闸 TRADE_LIVE + 四周期开关) / 桥接状态 / 关键日志\n"
+            "  账户管理　　QMT / 模拟盘 / PC账户 三视角切换（持仓/委托/成交/回执/巡诊）\n"
+            "              🧰 任务管理分段（可转债T+0 之后）：候选来源(雷达top10/备选池埋伏/选股结果) + 下单任务设置 / 执行流水")
 
 
     def _show_readme(self):
@@ -841,7 +840,7 @@ class TradeOpsTab(QWidget):
             self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 
     def _goto_tab(self, title=None):
-        """跳到兄弟 Tab（默认「任务管理」）：沿父级 QTabWidget 查找。"""
+        """跳到兄弟 Tab（默认任务管理=「账户管理」→ 🧰 任务管理分段）：沿父级 QTabWidget 查找。"""
         target = title or "任务管理"
         w = self
         for _ in range(8):
@@ -850,13 +849,23 @@ class TradeOpsTab(QWidget):
                 break
             if isinstance(w, QTabWidget):
                 for i in range(w.count()):
-                    if w.tabText(i) == target:
+                    tname = w.tabText(i)
+                    if tname == target:
                         w.setCurrentIndex(i)
+                        return True
+                    if target == "任务管理" and tname == "账户管理":
+                        w.setCurrentIndex(i)
+                        try:
+                            page = w.widget(i)
+                            if hasattr(page, "show_task_segment"):
+                                page.show_task_segment()
+                        except Exception:  # noqa: BLE001
+                            pass
                         return True
         return False
 
     def _open_advanced(self, title=None):
-        """兼容旧入口：改为切到「任务管理」Tab（不再开独立窗口）。"""
+        """兼容旧入口：改为切到「账户管理 → 🧰 任务管理」分段（不再开独立窗口）。"""
         self._goto_tab(title)
 
     def select_scene(self, key):

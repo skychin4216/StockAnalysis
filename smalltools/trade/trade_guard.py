@@ -15,7 +15,9 @@
 | `dryRun` | 影子模式：仍走全流程但不真下单（先看几天信号质量） | true |
 | `maxOrderQty` | 单笔最大股数 | 500 |
 | `maxOrderAmount` | 单笔**总价**上限（股数×单价，0=不限制） | 0.0 |
-| `maxPositions` | 最多同时持仓只数 | 8 |
+| `maxPositions` | 最多同时持仓只数（总闸） | 8 |
+| `maxEtfPositions` | 最多同时持有 ETF 只数（2026-12-24） | 1 |
+| `maxStockPositions` | 最多同时持有股票只数（2026-12-24） | 1 |
 | `maxSingleRatio` | 单票占总仓位上限 % | 20.0 |
 | `dailyMaxOrders` | 每日最多下单笔数 | 5 |
 | `allowBuy` / `allowSell` | 买/卖分开的总闸 | true |
@@ -52,13 +54,16 @@ DEFAULTS = {
     "allowSell": True,
     "maxOrderQty": 500,        # 单笔最大股数
     "maxOrderAmount": 0.0,     # 单笔总价上限（0=不限制）
-    "maxPositions": 8,         # 最多持仓只数
+    "maxPositions": 8,         # 最多持仓只数（总闸）
+    "maxEtfPositions": 1,      # 最多同时持有 ETF 只数（0~2，0=禁止新开 ETF；现先 1）
+    "maxStockPositions": 1,    # 最多同时持有股票只数（0~4，0=禁止新开股票；现先 1）
     "maxSingleRatio": 20.0,    # 单票占总仓位上限 %
     "dailyMaxOrders": 5,       # 每日最多下单笔数
 }
 
 _BOOL_KEYS = {"enabled", "dryRun", "allowBuy", "allowSell"}
-_INT_KEYS = {"maxOrderQty", "maxPositions", "dailyMaxOrders"}
+_INT_KEYS = {"maxOrderQty", "maxPositions", "dailyMaxOrders",
+             "maxEtfPositions", "maxStockPositions"}
 _FLOAT_KEYS = {"maxOrderAmount", "maxSingleRatio"}
 
 

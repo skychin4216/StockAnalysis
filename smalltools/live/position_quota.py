@@ -81,10 +81,23 @@ def tier_cap(regime: str) -> float:
 
 def _guard():
     g = _load(GUARD_FILE, {}) or {}
+    # 2026-12-24 用户口径：ETF 0~2 / 股票 0~4，0=禁止该类新开仓（不能当成缺省 1）
+    def _int_key(key, default):
+        return int(g[key]) if key in g and g[key] is not None else default
     return {
         "maxPositions": int(g.get("maxPositions") or 8),
+        "maxEtfPositions": _int_key("maxEtfPositions", 1),
+        "maxStockPositions": _int_key("maxStockPositions", 1),
         "maxSingleRatio": float(g.get("maxSingleRatio") or (SINGLE_CAP * 100)),
     }
+
+
+def _is_etf_code(code: str) -> bool:
+    try:
+        from util.stock_filter import is_etf
+        return bool(is_etf(code))
+    except Exception:  # noqa: BLE001
+        return str(code or "")[-6:][:2] in ("51", "56", "58", "15", "16", "18")
 
 
 def _norm(code: str) -> str:
@@ -216,6 +229,8 @@ def quota_state(snap=None, breadth=None):
     cash_budget = max(0.0, cash * (1.0 - CASH_BUFFER)) if snap.get("cash_known") else None
     budget = headroom if cash_budget is None else min(headroom, cash_budget)
     held_codes = [p["code"] for p in (snap.get("positions") or [])]
+    held_etf = [c for c in held_codes if _is_etf_code(c)]
+    held_stock = [c for c in held_codes if not _is_etf_code(c)]
     no_new = dd_note if dd <= DD_NO_NEW else ""
     trim_target = None
     if total > 0 and gross_ratio > cap_ratio + 0.005:
@@ -226,7 +241,10 @@ def quota_state(snap=None, breadth=None):
         "total": total, "market_value": mv, "headroom": headroom,
         "cash": cash, "cash_known": bool(snap.get("cash_known")),
         "budget": budget, "max_positions": g["maxPositions"],
+        "max_etf_positions": g["maxEtfPositions"],
+        "max_stock_positions": g["maxStockPositions"],
         "held_count": len(held_codes), "held_codes": held_codes,
+        "held_etf": held_etf, "held_stock": held_stock,
         "single_cap": min(0.30, g["maxSingleRatio"] / 100.0),
         "top2_cap": TOP2_CAP, "drawdown": dd, "no_new_reason": no_new,
         "trim_target": trim_target, "source": snap.get("source"),
@@ -250,6 +268,10 @@ def brief(st, breadth_note=None, dd_note=None):
         s += "｜⚠ 超过上限建议减仓%.0f元" % st.get("trim_target")
     if st.get("held_count") is not None:
         s += "｜持仓%d/%d只" % (st.get("held_count", 0), st.get("max_positions", 0))
+    if st.get("max_etf_positions") is not None:
+        s += "（ETF %d/%d · 股票 %d/%d）" % (
+            len(st.get("held_etf") or []), st.get("max_etf_positions", 0),
+            len(st.get("held_stock") or []), st.get("max_stock_positions", 0))
     return s
 
 
@@ -285,6 +307,17 @@ def check_buy(orders, st=None, snap=None, update=True):
         if code not in st["held_codes"] and st["held_count"] + len(st["counts"]) >= st["max_positions"]:
             rej.append((o, "持仓只数已达上限 %d 只" % st["max_positions"]))
             continue
+        # 2026-12-24 分品类持仓只数上限（ETF / 股票分别由 trade_guard 控制）
+        is_etf = _is_etf_code(code)
+        held_kind = st.setdefault("held_etf" if is_etf else "held_stock", [])
+        cap_kind = st.get("max_etf_positions" if is_etf else "max_stock_positions")
+        cap_kind = int(cap_kind) if cap_kind is not None else None
+        if cap_kind is not None and code not in held_kind and len(held_kind) >= cap_kind:
+            rej.append((o, "%s%s" % (
+                "ETF" if is_etf else "股票",
+                "持仓上限为 0（禁止新开仓）" if cap_kind == 0
+                else "持仓已达上限 %d 只" % cap_kind)))
+            continue
         # 单票占比（现有持仓 + 本轮已放行）
         cur_code = sum(p["market_value"] for p in pos if p["code"] == code)
         after_code = cur_code + amt + st["counts"].get(code, 0.0)
@@ -317,8 +350,9 @@ def check_buy(orders, st=None, snap=None, update=True):
         ok.append(o)
         if update:
             st["counts"][code] = st["counts"].get(code, 0.0) + amt
-            st["counts"]  # 同一 code 叠加
             add_total += amt
+            if code not in held_kind:
+                held_kind.append(code)
             if code in st["held_codes"] and cur_code == 0:
                 st["held_count"] += 1
     st["headroom"] = max(0.0, total * st["cap_ratio"] - (mv + add_total)) if total > 0 else 0.0

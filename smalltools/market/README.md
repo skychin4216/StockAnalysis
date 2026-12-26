@@ -26,3 +26,6 @@
 | `overseas_factor.py` | 隔夜外围因子：韩股/纳指前一日大跌时，A股开盘信号降权/禁开仓。 | `python smalltools/market/overseas_factor.py` |
 | `regime_exit_monitor.py` | 大盘变盘「提前止损」自动判定（2026-09-29）。 | `python smalltools/market/regime_exit_monitor.py` |
 | `rt_quote.py` | 实时行情（腾讯 qt.gtimg.cn）批量抓取 —— 永远取最新价，不读 kline 缓存昨收。 | `python smalltools/market/rt_quote.py` |
+
+| `buy_point_signal.py` | 三类买点单一事实源（恐慌性/左侧共振/右侧确认，2026-12-26）；已替换抄底/回补/动态分仓旧闸（宽度冰点+四指数≥3UP） | `python smalltools/market/buy_point_signal.py` |
+| `buy_point_stats.py` | 三类买点 2008-2026 回测（D+1~D+5 胜率/盈亏比/PF、分段、旧闸对照）→ `data/stats_archive/three_buy_points_2008.json` | `python smalltools/market/buy_point_stats.py` |

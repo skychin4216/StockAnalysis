@@ -1080,7 +1080,7 @@ def _record_notify(title, content, kind="notice"):
 
 
 def push(title, content, cfg, kind="notice", relay=True, payload=None,
-         email_fallback=True):
+         email_fallback=True, force=False):
     """统一微信推送入口。渠道顺序：企业微信机器人 > pushplus > serverchan。
 
     cfg 为 app_config.json 的 notify 段（dict）。返回是否至少一路发送成功。
@@ -1105,7 +1105,7 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None,
     # 是企微被屏蔽后唯一合规的文件通道。
     # ★ 推送时间门控（Task1 2026-10-24）：默认仅 08:00~15:30 推例行消息；
     #   夜间重大利好/利空或调试模式(PUSH_DEBUG=1)仍可推。
-    _gate_ok, _gate_reason = push_gate_ok(title, content)
+    _gate_ok, _gate_reason = push_gate_ok(title, content, force=force)
     if not _gate_ok:
         print("[推送门控] 跳过非交易时段例行推送: %s | %s" % (title, _gate_reason))
         return False
@@ -1146,7 +1146,7 @@ def push(title, content, cfg, kind="notice", relay=True, payload=None,
     # P3：并联中继箱。**无论企微成功与否都要写** —— 两者是互补通道，
     # 企微失败（限流/未配置）时 APK 更要能拿到消息。
     if relay:
-        relay_push(title, content, cfg, kind=kind, payload=payload)
+        relay_push(title, content, cfg, kind=kind, payload=payload, force=force)
     _record_notify(title, content, kind)
     return sent
 

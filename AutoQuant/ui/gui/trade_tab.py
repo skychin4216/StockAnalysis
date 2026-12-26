@@ -15,7 +15,7 @@ import os
 import sys
 import time
 
-from PyQt5.QtCore import Qt, QTimer, QTime, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, QObject, QTimer, QTime, QThread, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
@@ -27,7 +27,27 @@ from PyQt5.QtWidgets import (
 AUTO_REFRESH_MS = 30000
 # 2026-12-20：做T/波段/解套三个子页共用一份 store+全 mode rows 缓存，
 # 避免每次切换都各自 load_store_slim + build_rows + advice（首次约数秒）。
-_BUNDLE_CACHE = {"key": None, "payload": None}
+_BUNDLE_CACHE = {"key": None, "payload": None, "ts": 0.0}
+_BUNDLE_TTL = 60.0     # 缓存新鲜期：期内切页直接复用，不重复起线程
+
+
+def reset_bundle_cache():
+    _BUNDLE_CACHE.update({"key": None, "payload": None, "ts": 0.0})
+
+
+def _bundle_key():
+    """持仓/QMT 导出文件 mtime：任一变即视为旧缓存需后台重算。"""
+    try:
+        hm = os.path.getmtime(tp.HOLDINGS)
+    except OSError:
+        hm = 0.0
+    qm = 0.0
+    try:
+        from qmt import qmt_live as _ql
+        qm = os.path.getmtime(_ql.EXPORT)
+    except Exception:  # noqa: BLE001
+        qm = 0.0
+    return (hm, qm)
 
 # 让 exe 也能 import 到 smalltools/trade/trade_params.py
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,14 +130,6 @@ class _TradeRefreshThread(QThread):
 
     def run(self):
         try:
-            try:
-                _mt = os.path.getmtime(tp.HOLDINGS)
-            except OSError:
-                _mt = 0.0
-            key = (_mt, int(time.time() // 20))
-            if _BUNDLE_CACHE.get("key") == key and _BUNDLE_CACHE.get("payload"):
-                self.done.emit(_BUNDLE_CACHE["payload"])
-                return
             store = tp.load_store_slim(tp.needed_codes())
             bench = ((store.get("sh000001") or {}).get("snaps") or [])
             try:
@@ -156,11 +168,52 @@ class _TradeRefreshThread(QThread):
             payload = {"store": store, "bench": bench, "mkt_label": mkt_label,
                        "rows_tt": rows_tt, "rows_un": rows_un, "rows_swing": rows_sw,
                        "adv_map": adv_map, "mkt_txt": mkt_txt}
-            _BUNDLE_CACHE["key"] = key
-            _BUNDLE_CACHE["payload"] = payload
             self.done.emit(payload)
         except Exception as e:  # noqa: BLE001
             self.failed.emit("%s: %s" % (type(e).__name__, e))
+
+
+class _BundleBus(QObject):
+    """主线程总线：后台算完一次，广播给三个子页（做T/波段/解套共用一份）。"""
+    done = pyqtSignal(object)
+    failed = pyqtSignal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.thread = None
+
+    def publish(self, payload):
+        _BUNDLE_CACHE.update({"key": _bundle_key(), "payload": payload,
+                              "ts": time.time()})
+        self.thread = None
+        self.done.emit(payload)
+
+    def publish_failed(self, msg):
+        self.thread = None
+        self.failed.emit(msg)
+
+
+_BUS = None
+
+
+def _bus():
+    global _BUS
+    if _BUS is None:
+        _BUS = _BundleBus()
+    return _BUS
+
+
+def _start_bundle():
+    """启动/复用一个后台加载线程（三页共享，避免并发重复计算）。"""
+    bus = _bus()
+    th = bus.thread
+    if th is not None and th.isRunning():
+        return
+    t = _TradeRefreshThread("both")
+    bus.thread = t
+    t.done.connect(bus.publish)
+    t.failed.connect(bus.publish_failed)
+    t.start()
 
 
 class TradeWorkbenchTab(QWidget):
@@ -176,23 +229,22 @@ class TradeWorkbenchTab(QWidget):
         self._loaded = False
         self._show_refresh = show_refresh
         self._last_auto_ts = 0.0
+        self._loading = False
+        self._rows_loaded = False
         self._init_ui()
-        # 2026-12-23 用户口径：做T/波段/解套进入或切到本页即自动加载对应 mode 的持仓（不再需要点刷新）
-        self.btn_refresh.setToolTip("重新计算本页（进入页面已自动加载）")
+        _bus().done.connect(self._apply_refresh)
+        _bus().failed.connect(self._apply_failed)
+        self.btn_refresh.setToolTip("重新计算本页（手动刷新）")
 
     def ensure_loaded(self):
-        """显示即加载（旧调用兼容）。"""
-        if not self._loaded and not getattr(self, "_loading", False):
+        """切到本页时：缓存新鲜直接套用；否则先立刻填本地持仓再后台更新。"""
+        if not self._loaded:
             self.refresh()
 
     def showEvent(self, ev):
         super().showEvent(ev)
-        if getattr(self, "_loading", False):
-            return
-        now = time.time()
-        if not self._loaded or (now - getattr(self, "_last_auto_ts", 0.0)) > 15:
-            self._last_auto_ts = now
-            self.refresh()
+        # 2026-12-25：切页立刻显示（走缓存/本地持仓占位 + 后台线程），不再空白等结果
+        self.ensure_loaded()
 
     # ───────────── UI ─────────────
     def _init_ui(self):
@@ -201,11 +253,11 @@ class TradeWorkbenchTab(QWidget):
         top = QHBoxLayout()
         self.btn_refresh = QPushButton("刷新")
         self.btn_refresh.setFixedWidth(90)
-        self.btn_refresh.clicked.connect(self.refresh)
+        self.btn_refresh.clicked.connect(lambda *_: self.refresh(force=True))
         # 大盘支撑位说明（与 APK/PC _market_support 同口径，每日计算；点刷新后更新）
-        self.market_label = QLabel("大盘支撑：加载中…")
+        self.market_label = QLabel("大盘支撑：—")
         top.addWidget(self.market_label)
-        self.lbl = QLabel("最近刷新 —（自动加载）")
+        self.lbl = QLabel("最近刷新 —")
         self.lbl.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.lbl)
         top.addStretch()
@@ -238,24 +290,73 @@ class TradeWorkbenchTab(QWidget):
         return t
 
     # ───────────── 数据 ─────────────
-    def refresh(self):
-        """后台取数 + 算建议；主线程只回填，切页不再卡（2026-12-18）。"""
+    def refresh(self, force=False):
+        """切页/刷新：缓存或本地持仓先出表（毫秒级），再后台补算建议（2026-12-25）。"""
         self._loaded = True
-        if getattr(self, "_loading", False):
+        key = _bundle_key()
+        payload = _BUNDLE_CACHE.get("payload")
+        same = payload is not None and _BUNDLE_CACHE.get("key") == key
+        if not force and same:
+            self._apply_refresh(payload)
+            if time.time() - float(_BUNDLE_CACHE.get("ts") or 0) < _BUNDLE_TTL:
+                return
+        elif not self._rows_loaded:
+            self._quick_fill()
+        if getattr(self, "_loading", False) and not force:
             return
         self._loading = True
-        if not getattr(self, "_rows_loaded", False):
-            try:
-                self.lbl.setText("后台计算中…")
-            except Exception:  # noqa: BLE001
-                pass
         self.btn_refresh.setEnabled(False)
         self.btn_refresh.setText("刷新中…")
-        th = _TradeRefreshThread(self.mode, self)
-        th.done.connect(self._apply_refresh)
-        th.failed.connect(self._apply_failed)
-        self._th = th
-        th.start()
+        _start_bundle()
+
+    def _quick_rows(self):
+        """本地 holdings.json 直接出股票行（不联网、不算建议）——切页首帧立即有内容。"""
+        out = {"tt": [], "un": [], "swing": []}
+        try:
+            hs = tp.load_holdings() or []
+        except Exception:  # noqa: BLE001
+            hs = []
+        by_acc = {}
+        for h in hs:
+            if not isinstance(h, dict) or not str(h.get("code") or ""):
+                continue
+            by_acc.setdefault(h.get("account") or "main", []).append(h)
+        for m in ("tt", "un", "swing"):
+            for acc, arr0 in by_acc.items():
+                arr = [h for h in arr0
+                       if str(h.get("mode") or "").strip().lower() == m]
+                if not arr:
+                    continue
+                try:
+                    lab = tp.account_label(acc)
+                except Exception:  # noqa: BLE001
+                    lab = acc
+                out[m].append({"kind": "account", "label": lab, "count": len(arr),
+                               "rate": "—", "codes": [x.get("code") for x in arr]})
+                for h in arr:
+                    out[m].append({
+                        "kind": "row", "name": h.get("name") or h.get("code"),
+                        "code": h.get("code"),
+                        "qty": int(float(h.get("qty") or 0)),
+                        "cost": float(h.get("avg") or 0), "cur": 0.0, "pnl": 0.0,
+                        "amp": "…", "action": "…", "params": "…", "note": "…",
+                        "live": bool(h.get("live")), "mode": m, "_quick": True})
+        return out
+
+    def _quick_fill(self):
+        try:
+            qr = self._quick_rows()
+            if self.mode in ("both", "tt"):
+                self.rows_tt = qr["tt"]
+                self._fill(self.table_tt, self.rows_tt, HEAD_TT)
+            if self.mode in ("both", "un"):
+                self.rows_un = qr["un"]
+                self._fill(self.table_un, self.rows_un, HEAD_UN)
+            if self.mode in ("both", "swing"):
+                self.rows_swing = qr["swing"]
+                self._fill(self.table_swing, self.rows_swing, HEAD_SWING)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _apply_refresh(self, payload):
         self._loading = False
@@ -311,6 +412,8 @@ class TradeWorkbenchTab(QWidget):
 
     def _adv_text(self, r):
         """仓位建议（2026-11-02）：高位大胆多卖 / 下跌趋势不长期持有 / 确定上涨少卖防踏空。"""
+        if r.get("_quick"):
+            return "…"
         code = str(r.get("code") or "")
         cache = getattr(self, "_adv_cache", None)
         if cache is None:
@@ -366,18 +469,25 @@ class TradeWorkbenchTab(QWidget):
                 continue
             action = r["action"]
             _live_tag = " ·实盘" if r.get("live") else ""
-            vals = [
-                "%s(%s)%s" % (r["name"], r["code"], _live_tag),
-                action,
-                str(r["qty"]),
-                "%.2f" % r["cost"],
-                "%.2f" % r["cur"],
-                "%.2f" % r["pnl"],
-                r["amp"],
-                r["params"],
-                r["note"],
-                self._adv_text(r),
-            ]
+            if r.get("_quick"):
+                vals = [
+                    "%s(%s)%s" % (r["name"], r["code"], _live_tag),
+                    "…", str(r["qty"]), "%.2f" % r["cost"],
+                    "…", "…", "…", "…", "…", "…",
+                ]
+            else:
+                vals = [
+                    "%s(%s)%s" % (r["name"], r["code"], _live_tag),
+                    action,
+                    str(r["qty"]),
+                    "%.2f" % r["cost"],
+                    "%.2f" % r["cur"],
+                    "%.2f" % r["pnl"],
+                    r["amp"],
+                    r["params"],
+                    r["note"],
+                    self._adv_text(r),
+                ]
             for c, v in enumerate(vals):
                 it = QTableWidgetItem(v)
                 if c == 5:  # 盈亏%：涨红跌绿

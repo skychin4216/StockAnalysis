@@ -746,6 +746,14 @@ def upload():
     return ok
 
 
+def load_json(path, default=None):
+    """读小 JSON（不存在/损坏返回 default），供上传状态去重使用。"""
+    try:
+        return json.load(open(path, encoding="utf-8")) or default
+    except Exception:  # noqa: BLE001
+        return default
+
+
 def upload_ambush_source_stats(force=False):
     """上传 data/ambush_source_stats.json（内容哈希不变则跳过，避免重复 COS 写）。"""
     import hashlib
@@ -753,7 +761,7 @@ def upload_ambush_source_stats(force=False):
     if not os.path.isfile(src):
         return False
     st_path = os.path.join(ROOT, "data", "records", "ambush_stats_upload.json")
-    st = _load(st_path) or {}
+    st = load_json(st_path, {})
     sig = hashlib.md5(open(src, "rb").read()).hexdigest()
     if not force and st.get("md5") == sig:
         return True
@@ -765,6 +773,8 @@ def upload_ambush_source_stats(force=False):
     return ok
 
 
+
+
 def _auction_fwd(doc):
     """给竞价龙头补 D+1~D+5 巡诊（2026-12-11）。
 
@@ -773,6 +783,20 @@ def _auction_fwd(doc):
     """
     if not doc or not doc.get("leaders"):
         return doc
+    # 2026-12-25：QMT 竞价快照无 name，score_quotes 用裸码占位 → 上传前统一补中文名
+    try:
+        _np = os.path.join(ROOT, "data", "code_names.json")
+        _names = json.load(open(_np, encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001
+        _names = {}
+    for _arr_key in ("leaders", "limit_up_leaders"):
+        for _ld in (doc.get(_arr_key) or []):
+            if not isinstance(_ld, dict):
+                continue
+            _c6 = str(_ld.get("code") or "")[-6:]
+            _nm = str(_ld.get("name") or "").strip()
+            if (not _nm or _nm == _c6) and _c6 in _names:
+                _ld["name"] = _names[_c6]
     def _code(c):
         s = str(c or '').strip().lower()
         d = ''.join(x for x in s if x.isdigit())
@@ -979,7 +1003,7 @@ def publish_push_bundle(reason, codes=None, force=False, dedupe_sec=300.0, asof=
             print("[push_latest] 本轮无候选，保留今日 %d 行主表" % len(_prev_picks.get("rows") or []))
     except Exception:
         pass
-    # 2026-12-23 用户硬门槛：买共振≥3 + K线末根当日 + 记录买/卖信号时间价
+    # 2026-12-26 用户硬门槛（信号日细化）：信号日买>=3且卖=0（同日卖点失效；次日卖点+下跌失效）+ K线末根当日 + 记录买/卖信号时间价
     try:
         from push import pick_quality_gate as _PQG
         _doc, _rej = _PQG.filter_rows(doc)

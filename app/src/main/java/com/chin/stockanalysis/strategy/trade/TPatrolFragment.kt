@@ -32,7 +32,7 @@ import java.util.Locale
  *
  * 把「做T」与「巡诊」结合，服务反复做T的持仓票：
  *  - 四大指数卡：上证 sh000001 / 科创50 sh000688 / 创业板 sz399006 / 深证成指 sz399001；
- *  - 逐票：T信号数、已配对、胜率%、累计盈亏、今日盈亏、最近T时间；
+ *  - 逐票：T信号数、已配对、胜率%、盈亏（统计做T盈亏数额）、最近T时间；
  *  - 点行 → 明细（时间/方向/价格/数量/配对价/盈亏/状态）+ 近60日收盘走势（红买绿卖标记）。
  * 数据全部为 APK 本机 Room（t_trade_records + t_trade_recommendations + daily_snapshot），
  * 不读 PC 推送包/COS（遵守 apk-pc-data-scope）。
@@ -303,17 +303,18 @@ class TPatrolFragment : Fragment(), WorkbenchRefreshable {
 
     private fun renderSummary() {
         summaryTable.removeAllViews()
-        val head = listOf("代码", "名称", "T信号", "已配对", "胜率%", "累计盈亏", "今日盈亏", "最近T时间")
+        // 2026-12-27 与 PC t_patrol_tab 同口径：只保留一列「盈亏」（统计做T盈亏数额）
+        val head = listOf("代码", "名称", "T信号", "已配对", "胜率%", "盈亏", "最近T时间")
         summaryTable.addView(tableRow(head, SUM_W, header = true, onClick = null))
         for (r in rows) {
             val wr = if (r.closed > 0) "%.0f".format(Locale.US, r.win * 100.0 / r.closed) else "—"
             val cells = listOf(
                 r.code, r.name, r.signals.toString(), r.closed.toString(), wr,
-                "%+.2f".format(Locale.US, r.profit), "%+.2f".format(Locale.US, r.today),
+                "%+.2f".format(Locale.US, r.profit),
                 r.last.take(16)
             )
             summaryTable.addView(tableRow(cells, SUM_W, header = false, onClick = { selectRow(r) },
-                colorCol = mapOf(5 to r.profit, 6 to r.today),
+                colorCol = mapOf(5 to r.profit),
                 highlight = r.code == curCode))
         }
     }
@@ -422,7 +423,7 @@ class TPatrolFragment : Fragment(), WorkbenchRefreshable {
             "上证" to "sh000001", "科创50" to "sh000688",
             "创业板" to "sz399006", "深证成指" to "sz399001"
         )
-        private val SUM_W = intArrayOf(58, 76, 46, 46, 46, 62, 62, 98)
+        private val SUM_W = intArrayOf(58, 76, 46, 46, 46, 74, 98)
         private val DET_W = intArrayOf(92, 62, 56, 50, 56, 58, 56)
     }
 }

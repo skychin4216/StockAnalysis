@@ -9,7 +9,8 @@ import com.chin.stockanalysis.strategy.trade.ui.TechChartKit
  *
  * 口径与 PC `screen/ambush_pool.reso_score` 一致：
  *   TechChartKit.barsOf + TechSignalEngine.evaluate + resonanceOf
- *   当日买共振 >=3 且卖共振 ==0 才放行；近 3 日涨停的龙头豁免（v3.0 口径）。
+ *   当日买共振 >=3 且当天无卖点才放行（同日卖点→买点失效）；
+ *   近 3 日涨停的龙头豁免（v3.0 口径）。
  *
  * 用法（各页埋伏模式的数据过滤处）：
  *   rows = rows.filter { ResonanceGate.pass(ctx, it.code) }
@@ -29,9 +30,12 @@ object ResonanceGate {
             if (recent.any { it.changePct >= limitPct }) return true   // 龙头豁免
             val tb = TechChartKit.barsOf(bars)
             val outcome = TechSignalEngine.evaluate(tb, TechSignalEngine.Sig.values().toSet()) ?: return false
-            val (bm, sm) = TechChartKit.resonanceOf(outcome, tb.size)
+            val (bm, sm) = TechChartKit.rawResonanceCounts(outcome, tb.size)
             val i = tb.size - 1
-            (bm[i] ?: 0) >= 3 && (sm[i] ?: 0) == 0
+            val b = bm[i] ?: 0
+            val s = sm[i] ?: 0
+            // 2026-12-26 信号日细化：当日买共振>=3 且 当天无卖点（同日卖点→买点失效）
+            s == 0 && b >= 3
         } catch (_: Exception) {
             false
         }

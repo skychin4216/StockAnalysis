@@ -40,7 +40,7 @@ _bootstrap.ensure_path()  # 2026-12-02：QMT 子目录迁入 qmt/ 后仍需裸�
 
 from holding.holdings_sync import (
     ACCOUNTS, HOLDINGS, acct_key, code6, latest_mirror,
-    load_exclude, read_mirror, secid_of,
+    load_exclude, mirror_buy_dates, read_mirror, secid_of,
 )
 
 FALLBACK_LABEL = {
@@ -114,6 +114,7 @@ def apply(mirror=None, log=print):
         except (OSError, ValueError):
             cur = []
     old_map = _cur_map(cur)
+    buy_dates = mirror_buy_dates(mir)
     ex = load_exclude()
     labels, deleted = _labels_of(mir)
     # 2026-12-21：APK 逐票实盘/模拟（stock_live: {code6: bool}）同步到 PC holdings.json
@@ -154,9 +155,21 @@ def apply(mirror=None, log=print):
             "thresholds": old.get("thresholds") or [],
             "account": acct,
         })
+        # 2026-12-25：真实买入日 → entered_date（原重建丢 buy_date，short_t_exit 只能
+        # 把首次见到日期写成 entered_date=12-23，hold5 天数从第2日重算、永不到期）
+        _bd = buy_dates.get((c6, acct)) or buy_dates.get((c6, "")) or old.get("entered_date")
+        if _bd:
+            out[-1]["entered_date"] = _bd
         # APK 上行 true 或 PC 原值 true 都保留；APK 旧包/默认 false 不会抹掉 PC 已授权实盘
         if stock_live.get(c6) or old.get("live"):
             out[-1]["live"] = True
+        # 2026-12-24 P0：APK 镜像里存在 qmt_live 票时，下面 171 行的「缺行保留」不会触发，
+        # 必须在此逐字段透传本地 UI/做T 状态，否则 588170 的 mode/live/清仓上限被抹掉 → 次日打模拟单。
+        for _wk in ("mode", "locked", "core", "exit_cap_done", "exit_cap_keep",
+                    "exit_cap_price", "exit_cap_ratio", "wave_sold_ratio", "wave_peak",
+                    "wave_half_sold", "wave_pending_exit", "wave_t_keep"):
+            if _wk in old:
+                out[-1][_wk] = old[_wk]
         g = groups.setdefault(acct, {"label": _label(acct, labels), "positions": []})
         g["positions"].append({"code": c6, "name": name or c6, "qty": qty, "avg": avg})
 

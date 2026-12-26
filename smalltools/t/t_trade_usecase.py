@@ -1106,6 +1106,14 @@ def _tt_render(results, asof, slot_label=''):
         L.append('')
     return '\n'.join(L)
 
+def _tt_plan_of(snaps, price):
+    """盘前计划保留作参考（不主导决策）；t_plan_signal 已迁出，缺模块时不阻断 DAG。"""
+    try:
+        return __import__('t_plan_signal', fromlist=['plan']).plan(snaps[-120:], price)
+    except (ImportError, AttributeError, Exception):  # noqa: BLE001
+        return {}
+
+
 def _tt_stage(ctx, key):
     try:
         return ctx.stage_outputs.get(key)
@@ -1272,8 +1280,8 @@ def _tt_n_signal_synthesize(ctx, node, inputs):
                 index_snaps=(lambda: __import__('kline_store',fromlist=['load_store']).load_store()
                              .get('sh000001',{}).get('snaps') or [])()))(),
             # 盘前计划保留作参考（不主导决策）
-            't_plan': __import__('t_plan_signal', fromlist=['plan']).plan(
-                h.get('snaps', [])[-120:], (cur_map.get(h['code']) or {}).get('price')),
+            't_plan': _tt_plan_of(h.get('snaps', []),
+                                  (cur_map.get(h['code']) or {}).get('price')),
         }
         rec = _tt_synthesize({'code': h['code'], 'name': h['name'], 'qty': h.get('qty', 0), 'sector': h.get('sector', '')},
                              h.get('basics'), intent_t, h.get('snaps', []), asof, extra)
@@ -1388,8 +1396,8 @@ def run_t_trade(asof=None, use_realtime=None):
                 snaps=live,
                 index_snaps=(__import__('kline_store',fromlist=['load_store']).load_store()
                              .get('sh000001',{}).get('snaps') or [])),
-            't_plan': __import__('t_plan_signal', fromlist=['plan']).plan(
-                live[-120:], (cur_map.get(h.get('code')) or {}).get('price')),
+            't_plan': _tt_plan_of(live, (cur_map.get(h['code']) or {}).get('price')),  #
+                # t_plan_signal 已迁出，不再调用
         }
         results.append(_tt_synthesize(h, basics, it, live, asof, extra))
     _tt_persist(asof, results)

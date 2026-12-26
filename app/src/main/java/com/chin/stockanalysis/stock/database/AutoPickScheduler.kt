@@ -210,9 +210,10 @@ object AutoPickScheduler {
                             val hasToday = try {
                                 db.dailySnapshotDao().getByDateAndCode(today, q.code) != null
                             } catch (_: Exception) { false }
-                            val resOk = q.buyResonance <= 0 || q.buyResonance >= 3
+                            // 2026-12-26 信号日细化：买共振≥3 且 当日卖点=0（同日卖点→买点失效）
+                            val resOk = q.sellResonance <= 0 && (q.buyResonance <= 0 || q.buyResonance >= 3)
                             if (!hasToday || !resOk)
-                                Log.i(TAG, "⛔ 剔除 ${q.code}：当日K线=$hasToday 买共振=${q.buyResonance}")
+                                Log.i(TAG, "⛔ 剔除 ${q.code}：当日K线=$hasToday 买共振=${q.buyResonance} 卖共振=${q.sellResonance}")
                             hasToday && resOk
                         }
                         if (fresh.isEmpty()) {

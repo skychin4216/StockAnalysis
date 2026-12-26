@@ -172,7 +172,9 @@ FOUR_IDX = (('sh000001', '上证'), ('sh000688', '科创50'),
 
 
 def _idx_mode():
-    return (os.environ.get('SHORT_IDX_GATE') or 'report').strip().lower()
+    # 2026-12-26 用户确认：默认 on 使「三类买点豁免四指数闸」真正改变短线选票；
+    # report=只标注 / off=不干预 仍可用环境变量显式回退。
+    return (os.environ.get('SHORT_IDX_GATE') or 'on').strip().lower()
 
 
 def _idx_up_threshold():
@@ -207,9 +209,63 @@ def four_index_state(store, asof=None):
 
 
 def four_index_gate(items, store, asof=None):
-    """四大指数闸：report=只标注（默认）/ on=整轮不新开 / off=不干预。"""
+    """四大指数闸：on=整轮不新开（默认）/ report=只标注 / off=不干预。
+
+    2026-12-26 用户口径：三类买点（恐慌/左侧共振/右侧确认）任一成立 → 豁免四指数闸，
+    结合短线选股**强制打底仓**（top3 标 buy_point_base/base_position），通知同步标注买点。
+    与 APK `BuyPointGate.evaluate` + `FourIndexGate.apply` 同口径。
+    """
     mode = _idx_mode()
     if mode == 'off' or not items:
+        return items
+    if str(os.environ.get('SHORT_BUY_POINT_BASE', '1') or '1').strip().lower() in ('0', 'off', 'false', 'no'):
+        buy_ok, bp = False, {}
+    else:
+        try:
+            from market import buy_point_signal as BPS
+            # 使用全池默认 store（与抄底/回补闸一致），短线宇宙子集会低估恐慌跌停家数
+            buy_ok, bp = BPS.gate_ok(asof=asof)
+        except Exception:  # noqa: BLE001
+            pass
+    if buy_ok:
+        label = bp.get('label') or '三类买点'
+        tag = '🟢 三类买点·%s(%s) → 大盘买点日 WBO 巡诊最佳票·强制打底仓' % (
+            label, bp.get('date') or '')
+        # 2026-12-27 用户口径：三类买点是「四个大盘」信号，不是个股信号；
+        # 大盘买点日当天按 WBO 打分巡诊最佳票入手（不是只豁免指数闸）。
+        if not items:
+            # 硬门槛把候选全砍空时，放宽 pick_quality_gate/四指数闸再跑一次 WBO 巡诊
+            _old = {k: os.environ.get(k) for k in
+                    ('SHORT_IDX_GATE', 'SHORT_BUY_POINT_BASE', 'PICK_QUALITY_GATE')}
+            try:
+                os.environ['SHORT_IDX_GATE'] = 'off'
+                os.environ['SHORT_BUY_POINT_BASE'] = '0'
+                os.environ['PICK_QUALITY_GATE'] = 'off'
+                items = scan_short(store, asof=asof, max_items=max(5, len(items) + 5),
+                                   main_board=True)
+                for _it in items:
+                    _it.setdefault('extra', {})['buy_point_patrol_fallback'] = True
+            except Exception:  # noqa: BLE001
+                items = []
+            finally:
+                for k, v in _old.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+        items.sort(key=lambda x: (-(x.get('score') or 0), x.get('code') or ''))
+        for i, it in enumerate(items):
+            ex = it.setdefault('extra', {})
+            ex['buy_point_base'] = i < 3
+            ex['buy_point_patrol'] = True
+            ex['wbo_patrol'] = True
+            ex['buy_point_label'] = label
+            ex['buy_point_types'] = bp.get('types') or []
+            ex['buy_point_date'] = bp.get('date') or ''
+            if i < 3:
+                ex['base_position'] = True
+            it['reason'] = ('%s ｜%s%s' % (it.get('reason') or '', tag,
+                                          '·底仓' if i < 3 else '')).strip()
         return items
     up, detail = four_index_state(store, asof)
     if up is None:
@@ -286,6 +342,46 @@ def _schemes_allow():
     """
     raw = (os.environ.get('WBO_SCHEMES') or 'A').replace(' ', '')
     return {x.upper() for x in raw.split(',') if x}
+
+
+def wave_valley_hit(snaps, hit=None):
+    """wave谷双拐（单一事实源，PC 短线 WBO 与 APK WboShort 同口径）。
+
+    判据与 `ambush/ambush_source_stats.py` 五条件之一 / `bt/ambush_compare_bt.py` ⑫ 一致：
+      ① 收盘上穿 BOLL 下轨：`close[t-1] <= ma20-2sd` 且 `close[t] > ma20-2sd`；
+      ② OBV 谷拐上：`obv[t] > obv[t-1]` 且 `obv[t-1] <= min(obv[t-4:t])`；
+      ③ 信号日口径（2026-12-26 细化）：当天买共振>=3 且 当天无卖点
+         （resonance_gate._res_maps 同日原始计数）。
+    只用 `snaps[:hit+1]`（无未来函数）；便宜判据先算，命中才会做重的共振计算。
+    """
+    bars = list(snaps[:hit + 1]) if hit is not None else list(snaps or [])
+    n = len(bars)
+    if n < 25:
+        return False
+    cl = [float(s.get('close') or 0) for s in bars]
+    vol = [float(s.get('volume') or 0) for s in bars]
+    if min(cl) <= 0:
+        return False
+    w = cl[-20:]
+    m = sum(w) / 20.0
+    sd = (sum((x - m) ** 2 for x in w) / 20.0) ** 0.5
+    if sd <= 1e-9:
+        return False
+    dn = m - 2 * sd
+    if not (cl[-2] <= dn and cl[-1] > dn):
+        return False
+    obv = [0.0] * n
+    for i in range(1, n):
+        obv[i] = obv[i - 1] + (vol[i] if cl[i] > cl[i - 1] else
+                               (-vol[i] if cl[i] < cl[i - 1] else 0.0))
+    if not (obv[-1] > obv[-2] and obv[-2] <= min(obv[-5:-1])):
+        return False
+    try:
+        from resonance.resonance_gate import _res_maps, signal_day_ok
+        bm, sm = _res_maps(bars, 0, 1)
+        return signal_day_ok(bm.get(n - 1, 0), sm.get(n - 1, 0), 3)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
@@ -419,9 +515,20 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                     if i < 30: break
                     _sub = snaps[max(0, i - 60):i + 1]
                     _bm = {}
+                    _sm = {}
                     for _nm, (_bb, _ss) in _sp(_sub).items():
                         for _j in _bb: _bm[_j] = _bm.get(_j, 0) + 1
-                    _res = max((_bm.get(len(_sub) - 1 - d, 0) for d in range(3)), default=0) >= 3
+                        for _j in _ss: _sm[_j] = _sm.get(_j, 0) + 1
+                    # 2026-12-26 信号日细化：买>=3 且当天无卖点（同日卖点→买点失效）
+                    _nb = len(_sub)
+                    _res = False
+                    for _d in range(3):
+                        _ix = _nb - 1 - _d
+                        _b = _bm.get(_ix, 0)
+                        _s = _sm.get(_ix, 0)
+                        if (_s == 0 and _b >= 3):
+                            _res = True
+                            break
                     _macd_ok = (_hist[i] > 0 and any(_hist[j] > 0 and _hist[j-1] <= 0
                                                       for j in range(i, max(1, i-5)-1, -1)))
                     if _res and _macd_ok:
@@ -525,9 +632,10 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
             try:
                 from resonance.resonance_gate import state_of_snaps as _state_of
                 _st = _state_of(snaps[:hit+1], min_strong=3, fresh=10)
-                if _st and _st.get('buy_strength', 0) >= 3 and _st.get('active_buy'):
+                # 2026-12-26 信号日细化：active_buy 已按「信号日当天买>=3且卖=0（同日卖点失效；次日卖点+下跌失效）」判定
+                if _st and _st.get('active_buy'):
                     _res_bonus = 8
-                    _res_note = ' +共振%d' % _st['buy_strength']
+                    _res_note = ' +共振%d' % (_st.get('signal_buy') or _st.get('buy_strength') or 0)
             except Exception:
                 pass
         # 2026-12-07 用户口径（覆盖 2026-11-29 §126）：**买点共振是充要条件**，
@@ -536,6 +644,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         # 2026-12-15：E 档（深跌长下影 + 右侧确认）豁免此闸 —— 它自带形态确认
         #   （回测右侧确认组 PF6.77/兑现82.5%），不依赖共振打分；否则 E 档会被全灭。
         # 2026-12-23 用户定稿：共振买信号数必须>=3，E 档/共振埋伏(+20)不再豁免
+        # 2026-12-26 信号日口径统一：只看信号日当天 买>=3 且 当天无卖点
         if (str(os.environ.get('WBO_RES_REQUIRE', '1')).strip().lower()
                 not in ('0', 'off', 'false', 'no')) and not (_res_bonus > 0):
             continue
@@ -635,17 +744,26 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
         _base_score = {'E': (95 if (_e_extra or {}).get('confirmed') else 72),
                        'B': 90, 'C': 85, 'A': 80, 'D': 75}.get(
             str(mark.get('scheme') or 'A').upper(), 70)
+        # 2026-12-24：wave谷双拐接入短线的 A/B 开关（默认 0=不接入）。
+        # WBO_WAVE_VALLEY_BONUS=20 时给命中票加分并排序优先；A/B 结论为正才把默认值打开。
+        _wv_bonus, _wv_note = 0.0, ''
+        try:
+            _wvb = float(os.environ.get('WBO_WAVE_VALLEY_BONUS', '0') or 0)
+        except (TypeError, ValueError):
+            _wvb = 0.0
+        if _wvb > 0 and wave_valley_hit(snaps, hit):
+            _wv_bonus, _wv_note = _wvb, ' +wave谷双拐'
         c.append({
             'code': code, 'name': item.get('name') or code,
             'score': _base_score
                      + _bonus + _deep_bonus + _res_bonus + _rg_bonus + _vol_bonus + _chan3_bonus
-                     + _e_bonus
+                     + _e_bonus + _wv_bonus
                      + _vol_pen
                      - _report_penalty,
-            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s%s%s' % (
+            'reason': 'WBO主战场买(%s) %s %s%s%s%s%s%s%s%s%s%s%s' % (
                 mark.get('scheme', 'A'), snaps[hit]['date'], mark.get('flag', ''),
                 ' +共振埋伏' if _bonus else '', _pos_note, _res_note, _rg_note,
-                _vol_note, _vol_pen_note, _chan3_note, _reason_note, _e_note),
+                _vol_note, _vol_pen_note, _chan3_note, _reason_note, _e_note, _wv_note),
             'extra': {
                 'wbo_scheme': mark.get('scheme'),
                 'wbo_pipeline': 'wbo_short_dag',
@@ -653,6 +771,7 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
                 'wbo_signal_date': snaps[hit]['date'], 'pool_source': source,
                 'resonance_bonus': _bonus, 'pos60': round(_pos*100, 1), 'deep_bonus': _deep_bonus,
                 'res_strong': _res_bonus > 0, 'res_bonus': _res_bonus,
+                'wave_valley': _wv_bonus > 0, 'wave_valley_bonus': _wv_bonus,
                 'vol_bonus': _vol_bonus,
                 'vol_penalty': _vol_pen,
                 'vol_climax_stall': bool(_vol_stall),
@@ -750,12 +869,55 @@ def scan_short(store, asof=None, max_items=5, lookback_days=3, main_board=True):
     except Exception:
         pass
     # 2026-12-23 用户硬门槛：共振买信号≥3 且 K线末根=当日（E档/埋伏加分不再豁免）
-    try:
-        from push import pick_quality_gate as _PQG
-        _asof = str(asof or '')[:10] or None
-        c = [x for x in c if _PQG.check(x.get('code'), _asof)['ok']]
-    except Exception:
-        pass
+    # 2026-12-26 归因隔离开关 PICK_QUALITY_GATE=off 可单独关闭本硬门槛（默认 on）
+    if str(os.environ.get('PICK_QUALITY_GATE', '1') or '1').strip().lower() not in (
+            '0', 'off', 'false', 'no'):
+        try:
+            from push import pick_quality_gate as _PQG
+            _asof = str(asof or '')[:10] or None
+            # 传入 asof 切片 store 的日线：回测历史锚点不再读最新全量库（未来函数 + 全灭），
+            # 生产当日 asof 时与 _merge_snaps 等价（store 已含短线库/QMT 当日补数）。
+            def _gated(x):
+                _cd = x.get('code') or ''
+                _sn = [s for s in ((store.get(_cd) or {}).get('snaps') or [])
+                       if s.get('close') and (not _asof or str(s.get('date'))[:10] <= _asof)]
+                return _PQG.check(_cd, _asof, snaps=_sn)['ok']
+            c = [x for x in c if _gated(x)]
+        except Exception:
+            pass
+    # 2026-12-24：候选不足时用「wave谷双拐」全池补入（WBO_WAVE_FILL_POOL=1 才启用，默认 off）
+    # 只补空缺，不挤出已有 WBO 候选；仍过同一道 pick_quality_gate 与四大指数闸。
+    if str(os.environ.get('WBO_WAVE_FILL_POOL', '0') or '0').lower() in ('1', 'on', 'true'):
+        try:
+            need = max(0, int(max_items) - len(c))
+            if need > 0:
+                from push import pick_quality_gate as PQG
+                from resonance.resonance_executor import is_main_board
+                taken = {x.get('code') for x in c}
+                asof_day = str(asof or '')[:10] or None
+                fills = []
+                for code, item in (store or {}).items():
+                    if len(fills) >= need:
+                        break
+                    if code in taken or (main_board and not is_main_board(code)):
+                        continue
+                    snaps = [s for s in ((item or {}).get('snaps') or [])
+                             if s.get('close') and (asof is None or str(s.get('date') or '')[:10] <= asof)]
+                    if len(snaps) < 60 or not wave_valley_hit(snaps):
+                        continue
+                    if not PQG.check(code, asof_day, snaps=snaps)['ok']:
+                        continue
+                    fills.append({'code': code,
+                                  'name': (item or {}).get('name') or '',
+                                  'score': 60,
+                                  'reason': 'WBO主战场买(wave谷双拐补池) 收盘上穿BOLL下轨+OBV谷拐+买共振≥3',
+                                  'extra': {'wbo_scheme': 'WAVE_VALLEY_FILL',
+                                            'wave_valley': True, 'wave_valley_bonus': 0.0},
+                                  'limit_up': False})
+                    taken.add(code)
+                c = c + fills
+        except Exception:
+            pass
     return four_index_gate(c[:max_items], store, asof)
 
 

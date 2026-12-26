@@ -304,9 +304,15 @@ class DipPageFragment : Fragment() {
             val rows = LinkedHashMap<String, DipRow>()
             var launchPicks = emptyList<LaunchSignal.Pick>()
             var poolSize = 0          // 状态行展示用（pool 在 try 内声明）
+            // 2026-12-26 改版：抄底前置闸 = 三类买点任一成立（恐慌 / 左侧共振 / 右侧确认）
+            val bpState = runCatching {
+                com.chin.stockanalysis.strategy.techsignal.BuyPointGate.evaluate(ctx)
+            }.getOrNull()
+            val dipGateOk = bpState?.anyOk == true
+            val bpLabel = bpState?.label ?: "无数据"
             try {
                 val db = StockDatabase.getInstance(ctx)
-            val idx = IndexBeta.series(ctx)   // 上证指数序列（叠加上证算高低点）
+                val idx = IndexBeta.series(ctx)   // 上证指数序列（叠加上证算高低点）
                 // ── ① 热门池：ETF持仓 ∪ 近一年成交额Top ──
                 val etfFundsOf = HashMap<String, List<String>>()
                 val etfSectorOf = HashMap<String, List<String>>()
@@ -436,6 +442,7 @@ class DipPageFragment : Fragment() {
                     val rightSideNow = ma5Now > 0 && ck > ma5Now && lastChgPct > -1.0
                     val confirm = (if (rightSideNow) "右·" else "左·") +
                         (if (dc.label == "谨慎" && drop >= 18.0) "谨慎(深超跌可小仓)" else dc.label)
+                    val confirmShow = if (dipGateOk) confirm else "待三类买点"
                     // 长线页「连跌榜」曾展示的 收盘/量比/近期低，这里一并算出，保证抄底页可完整查看
                     val end = snaps.size - 1
                     val s1 = (end - streak + 1).coerceAtLeast(0)
@@ -453,7 +460,7 @@ class DipPageFragment : Fragment() {
                         etfFundsOf[bare] ?: emptyList(), etfSectorOf[bare] ?: emptyList(),
                         streak, drop, rsi, wr, amtYi, ck, vr, recentLow,
                         "%.2f~%.2f".format(lo, center), "%.2f~%.2f".format(center, hi), amp,
-                        confirm,
+                        confirmShow,
                         high52Adj = adj?.high52Adj, low52Adj = adj?.low52Adj,
                         categories = cacheCats?.get(bare) ?: emptyList()
                     )
@@ -473,12 +480,33 @@ class DipPageFragment : Fragment() {
 
             val list = rows.values.sortedWith(
                 compareByDescending<DipRow> { it.sources.size }.thenByDescending { it.drop })
+            // 2026-12-26 改版：抄底信号 → 通知（三类买点闸通过 + 同日同名单去重）
+            if (dipGateOk && list.isNotEmpty()) {
+                runCatching {
+                    val prefs = ctx.getSharedPreferences("dip_notify", Context.MODE_PRIVATE)
+                    val today = java.time.LocalDate.now().toString()
+                    val key = today + "|" + list.take(12).joinToString(",") { it.code }
+                    if (prefs.getString("last_key", "") != key) {
+                        val title = "🔻 抄底信号 $today（${list.size}只｜$bpLabel）"
+                        val body = "买点: $bpLabel (${bpState?.date ?: ""})\n${bpState?.note ?: ""}\n" + list.take(10).mapIndexed { i, r ->
+                            "${i + 1}. ${r.code} ${r.name} 连跌${r.streak} 段跌${
+                                "%.1f".format(r.drop)
+                            }% RSI${"%.1f".format(r.rsi)} 低吸${r.low} 高抛${r.high}"
+                        }.joinToString("\n")
+                        com.chin.stockanalysis.notification.TradeNotifier.send(
+                            ctx, title, body, tag = "dip_$today",
+                            kind = com.chin.stockanalysis.notification.TradeNotifier.KIND_SIGNAL)
+                        prefs.edit().putString("last_key", key).apply()
+                    }
+                }
+            }
             withContext(Dispatchers.Main) {
                 val dc = MarketSupport.dipConfirm(ctx)
                 // 2026-11-08：状态行只报本机扫描口径（雷达全部本机自算，不再读 PC 收盘缓存）
                 val gHint = com.chin.stockanalysis.strategy.gate.BoardPosGate.statusHint(requireContext())
                 statusTv.text = dc.note() +
                     "\n本机扫描（全样本 $poolSize 只）：命中 ${list.size} 只（连跌≥5 / 超跌 / 短线连跌）· 短线反弹持≤3日" +
+                    (if (dipGateOk) " · 买点:$bpLabel" else " · ⚠无三类买点(恐慌/左侧共振/右侧确认)") +
                     (if (gHint.isNotBlank()) "\n$gHint" else "")
                 dipAllRows = rows
                 dipLaunchPicks = launchPicks
@@ -615,9 +643,13 @@ class DipPageFragment : Fragment() {
         val outcome = com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.evaluate(
             tb, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
             ?: return false
-        val (bm, sm) = com.chin.stockanalysis.strategy.trade.ui.TechChartKit.resonanceOf(outcome, tb.size)
+        val (bm, sm) = com.chin.stockanalysis.strategy.trade.ui.TechChartKit
+            .rawResonanceCounts(outcome, tb.size)
         val i = tb.size - 1
-            return (bm[i] ?: 0) >= 3 && (sm[i] ?: 0) == 0
+            val b = bm[i] ?: 0
+            val s = sm[i] ?: 0
+            // 2026-12-26 信号日细化：当日买>=3 且 当天无卖点（同日卖点→买点失效）
+            return s == 0 && b >= 3
         } catch (_: Exception) {
             return false
         }

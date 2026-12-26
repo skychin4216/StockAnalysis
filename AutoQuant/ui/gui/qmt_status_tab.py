@@ -173,7 +173,9 @@ def _summarize(name, obj, raw=""):
                 "开" if obj.get("enabled") else "关",
                 obj.get("max_orders") or "—",
                 ("%s 股" % q) if q else "按风险预算",
-                (" · 全天上限 %s 只" % dm) if dm else "")
+                (" · 全天上限 %s 只" % dm) if dm else "",
+                (" · ETF日限 %s" % obj.get("daily_max_etf_orders")) if obj.get("daily_max_etf_orders") is not None else "",
+                (" · 股票日限 %s" % obj.get("daily_max_stock_orders")) if obj.get("daily_max_stock_orders") is not None else "")
         if low == "data_source.flag" and isinstance(obj, dict):
             return "数据源 %s" % (obj.get("mode") or obj.get("data_source") or "—")
         if low == "market_snapshot.json" and isinstance(obj, dict):
@@ -433,6 +435,9 @@ class QmtStatusTab(QWidget):
             chips_grid.setColumnStretch(col, 1)
         root.addLayout(chips_grid)
 
+        # 2026-12-26 用户口径：实盘闸门（总闸 TRADE_LIVE + 四周期开关）移到 QMT 系统状态
+        self._build_gate_box(root)
+
         # 2026-12-23：路径设置从「我的→设置」移到 QMT 系统状态（换电脑/换盘符时在这里改）
         prow = QHBoxLayout()
         prow.setSpacing(6)
@@ -507,6 +512,84 @@ class QmtStatusTab(QWidget):
         v.addWidget(self.log_box)
         scroll.setWidget(host)
         root.addWidget(scroll, 1)
+
+    def _build_gate_box(self, root):
+        """实盘闸门（仅对 QMT 实盘报单生效；模拟盘/选股统计始终运行；只拦新开仓买单）。"""
+        box = QFrame()
+        box.setStyleSheet(
+            "QFrame{background:#101720;border:1px solid #2A3A4C;border-radius:8px;}"
+            "QCheckBox{color:#E6F1FA;font-size:15px;}"
+            "QLabel{color:#8A9BAE;font-size:15px;}")
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(10, 6, 10, 6)
+        lay.setSpacing(10)
+        lay.addWidget(QLabel("实盘闸门"))
+        self._gate_checks = {}
+        self._gate_syncing = False
+        for key, label, tip in (
+            ("TRADE_LIVE", "总闸 TRADE_LIVE", "全局唯一总闸：关闭时所有真实报单都不允许（全模拟统计）"),
+            ("LIVE_SHORT", "短线 LIVE_SHORT", "短线选股新开仓买单放行"),
+            ("LIVE_MID", "中线 LIVE_MID", "中线选股新开仓买单放行"),
+            ("LIVE_LONG", "长线 LIVE_LONG", "长线选股新开仓买单放行"),
+            ("LIVE_FUND", "基金 LIVE_FUND", "基金新开仓买单放行"),
+        ):
+            cb = QCheckBox(label)
+            cb.setToolTip(tip)
+            cb.toggled.connect(lambda on, k=key: self._on_gate_toggled(k, on))
+            self._gate_checks[key] = cb
+            lay.addWidget(cb)
+        self.gate_lbl = QLabel("实盘闸门：—")
+        lay.addWidget(self.gate_lbl)
+        lay.addStretch(1)
+        root.addWidget(box)
+
+    def _gate_status(self):
+        try:
+            from live import live_trade_switch as _lts
+            return _lts.status()
+        except Exception as e:  # noqa: BLE001
+            return {"TRADE_LIVE": False, "periods": {}, "effective": {},
+                    "flags": {}, "env_overrides": {}, "note": str(e)}
+
+    def _refresh_gates(self):
+        if not hasattr(self, "_gate_checks"):
+            return
+        st = self._gate_status()
+        self._gate_syncing = True
+        try:
+            self._gate_checks["TRADE_LIVE"].setChecked(bool(st.get("TRADE_LIVE")))
+            periods = st.get("periods") or st.get("sub") or {}
+            for _k, _cb in self._gate_checks.items():
+                if _k == "TRADE_LIVE":
+                    continue
+                _p = {"LIVE_SHORT": "short", "LIVE_MID": "mid",
+                      "LIVE_LONG": "long", "LIVE_FUND": "fund"}.get(_k)
+                _cb.setChecked(bool(periods.get(_p)))
+        finally:
+            self._gate_syncing = False
+        eff = st.get("effective") or {}
+        envs = st.get("env_overrides") or {}
+        lbl = {"short": "短线", "mid": "中线", "long": "长线", "fund": "基金"}
+        txt = "总闸=%s｜%s" % (
+            "开" if st.get("TRADE_LIVE") else "关",
+            "、".join("%s=%s" % (lbl.get(k, k), "实盘" if v else "模拟")
+                     for k, v in eff.items()) or "—")
+        if envs:
+            txt += "｜⚠ 环境变量覆盖: " + ",".join(envs.keys())
+        self.gate_lbl.setText(txt)
+        self.gate_lbl.setStyleSheet(
+            "color:#FF8A80;font-size:15px;font-weight:bold;" if st.get("TRADE_LIVE")
+            else "color:#8A9BAE;font-size:15px;")
+
+    def _on_gate_toggled(self, key, on):
+        if getattr(self, "_gate_syncing", False):
+            return
+        try:
+            from live import live_trade_switch as _lts
+            _lts.set_flags({key: bool(on)})
+        except Exception as e:  # noqa: BLE001
+            self.upd_lbl.setText("实盘闸门写入失败: %s" % str(e)[:60])
+        self._refresh_gates()
 
     def _browse_repo(self):
         d = QFileDialog.getExistingDirectory(self, "选择 StockAnalysis 仓库根目录",
@@ -722,6 +805,10 @@ class QmtStatusTab(QWidget):
         self._show_big("QMT 关键日志 · 放大查看", summ, text)
 
     def refresh(self):
+        try:
+            self._refresh_gates()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             self._read_log()
             lc = self._log_cache

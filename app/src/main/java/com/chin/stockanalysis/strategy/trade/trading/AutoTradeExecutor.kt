@@ -5,6 +5,7 @@ import android.util.Log
 import com.chin.stockanalysis.notification.TradeNotifier
 import com.chin.stockanalysis.stock.database.StockDatabase
 import com.chin.stockanalysis.strategy.ResonanceAlgo
+import com.chin.stockanalysis.strategy.trade.TPreflight
 import com.chin.stockanalysis.strategy.trade.HoldMode
 import com.chin.stockanalysis.strategy.trade.MarketBreadth
 import com.chin.stockanalysis.strategy.trade.PickPatrolEntity
@@ -207,13 +208,15 @@ object AutoTradeExecutor {
         var filledQty: Int = 0,
         var note: String = "",
         val tranche: Int = 0,        // 分仓滚动第几批（0-based，2026-12-19）
-        val trancheN: Int = 1        // 共几批
+        val trancheN: Int = 1,       // 共几批
+        val fullRoll: Boolean = false // 满仓滚动（2026-12-26）：有卖必买回，总股数不变
     ) {
         fun toJson(): JSONObject = JSONObject().apply {
             put("code", code); put("name", name); put("side", side); put("qty", qty)
             put("low", low); put("high", high); put("status", status)
             put("filledPrice", filledPrice); put("filledQty", filledQty); put("note", note)
             put("tranche", tranche); put("trancheN", trancheN)
+            put("fullRoll", fullRoll)
         }
 
         companion object {
@@ -226,7 +229,8 @@ object AutoTradeExecutor {
                 filledQty = o.optInt("filledQty", 0),
                 note = o.optString("note"),
                 tranche = o.optInt("tranche", 0),
-                trancheN = o.optInt("trancheN", 1)
+                trancheN = o.optInt("trancheN", 1),
+                fullRoll = o.optBoolean("fullRoll", false)
             )
         }
     }
@@ -258,6 +262,95 @@ object AutoTradeExecutor {
             atomicWrite(planFile(ctx), o.toString())
         } catch (e: Exception) {
             Log.w(TAG, "计划写盘失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 满仓滚动对象（2026-12-26 用户口径）：ETF 与高息股票（与 PC `stock_t_profile.default_roll_mode` 同源）。
+     * 高息池取 PC 下发 `filesDir/dividend_watch.json` 的 rows（本机扫描页同文件）。
+     */
+    private fun isFullRollCode(ctx: Context, code: String): Boolean {
+        val bare = PositionSync.bare(code)
+        if (com.chin.stockanalysis.util.BoardUtils.isEtf(bare)) return true
+        return runCatching {
+            val f = java.io.File(ctx.filesDir, "dividend_watch.json")
+            if (!f.exists()) return@runCatching false
+            val arr = JSONObject(f.readText()).optJSONArray("rows") ?: return@runCatching false
+            for (i in 0 until arr.length()) {
+                val c = arr.optJSONObject(i)?.optString("code") ?: continue
+                if (PositionSync.bare(c) == bare) return@runCatching true
+            }
+            false
+        }.getOrDefault(false)
+    }
+
+    /** 满仓滚动尾盘放弃买回配置（默认关，与 PC qmt_order_monitor.adaptive_abandon_threshold 同口径）。 */
+    private data class AbandonCfg(
+        val mode: String = "off", val abandonPct: Double = 0.0,
+        val ticks: Double = 0.0, val capPct: Double = 0.2,
+        val capTicks: Double = 0.0, val maxWait: Int = 5)
+
+    private fun fullRollAbandonCfg(ctx: Context, code: String = ""): AbandonCfg {
+        val def = AbandonCfg()
+        val f = java.io.File(ctx.filesDir, "full_roll_abandon.json")
+        if (!f.exists()) return def
+        return runCatching {
+            val o = JSONObject(f.readText())
+            val ov = if (code.isNotBlank())
+                o.optJSONObject("byCode")?.optJSONObject(PositionSync.bare(code)) else null
+            fun str(k: String, fb: String) = ov?.optString(k, fb) ?: o.optString(k, fb)
+            fun dbl(k: String, fb: Double) = ov?.optDouble(k, fb) ?: o.optDouble(k, fb)
+            fun intv(k: String, fb: Int) = ov?.optInt(k, fb) ?: o.optInt(k, fb)
+            AbandonCfg(str("mode", "off").lowercase(), dbl("abandonPct", 0.0),
+                dbl("ticks", 0.0), dbl("capPct", 0.2), dbl("capTicks", 0.0),
+                intv("maxWait", 5))
+        }.getOrDefault(def)
+    }
+
+    /** 按 tick / 近20日振幅自适应算放弃差价与补回上限；返回 Triple(放弃差价元, 补回上限价, 超期日数)。 */
+    private fun resolveAbandon(
+        cfg: AbandonCfg, code: String, sellPx: Double,
+        snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>
+    ): Triple<Double, Double, Int>? {
+        if (cfg.mode == "off" || sellPx <= 0) return null
+        val bare = PositionSync.bare(code)
+        val tick = if (bare.take(2) in listOf("51", "52", "56", "58", "15", "16")) 0.001 else 0.01
+        val nd = if (tick < 0.01) 3 else 2
+        val amps = snaps.takeLast(20).mapNotNull { s ->
+            val h = s.high.toDouble(); val l = s.low.toDouble()
+            if (h > l && l > 0) h - l else null
+        }.sorted()
+        val amp20 = if (amps.isNotEmpty()) amps[amps.size / 2] else sellPx * 0.02
+        val t = when {
+            cfg.mode == "ticks" || cfg.ticks > 0 -> maxOf(1.0, cfg.ticks)
+            cfg.mode == "pct" || cfg.abandonPct > 0 ->
+                maxOf(1.0, Math.round(sellPx * cfg.abandonPct / 100.0 / tick).toDouble())
+            else -> maxOf(1.0, Math.round(
+                maxOf(2 * tick, minOf(amp20 * 0.12, sellPx * 0.01)) / tick).toDouble())
+        }
+        val yuan = java.math.BigDecimal.valueOf(t * tick).setScale(4, java.math.RoundingMode.HALF_UP).toDouble()
+        val capT = (if (cfg.capTicks > 0) cfg.capTicks else maxOf(1.0, Math.round(t * 0.25).toDouble()))
+        val cap = java.math.BigDecimal.valueOf(sellPx + capT * tick)
+            .setScale(nd, java.math.RoundingMode.HALF_UP).toDouble()
+        return Triple(yuan, cap, cfg.maxWait)
+    }
+
+    private fun readFullRollDefers(ctx: Context): MutableList<JSONObject> {
+        val f = java.io.File(ctx.filesDir, "full_roll_defers.json")
+        if (!f.exists()) return mutableListOf()
+        return runCatching {
+            val arr = JSONObject(f.readText()).optJSONArray("defers")
+                ?: return@runCatching mutableListOf<JSONObject>()
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.toMutableList()
+        }.getOrDefault(mutableListOf())
+    }
+
+    private fun writeFullRollDefers(ctx: Context, rows: List<JSONObject>) {
+        runCatching {
+            val arr = org.json.JSONArray()
+            rows.forEach { arr.put(it) }
+            atomicWrite(java.io.File(ctx.filesDir, "full_roll_defers.json"),
+                JSONObject().put("defers", arr).toString())
         }
     }
 
@@ -299,6 +392,7 @@ object AutoTradeExecutor {
             val db = StockDatabase.getInstance(ctx)
             val positions = db.realPositionDao().getAllActive()
             val items = mutableListOf<Item>()
+            val pendingDefers = readFullRollDefers(ctx)
             for (pos in positions) {
                 if (pos.quantity <= 0) continue
                 val pair = TPlanCache.pairFor(pos.stockCode) ?: continue
@@ -319,22 +413,28 @@ object AutoTradeExecutor {
                     PositionAdvice.TPlan(mode, p.tQtyRatio.coerceIn(0.05, 1.0), 1,
                         p.tQtyRatio, 0.0, "无日线", "")
                 }
+                val fullRoll = isFullRollCode(ctx, pos.stockCode)
+                if (fullRoll && pendingDefers.any {
+                        it.optString("status") == "pending" &&
+                            PositionSync.bare(it.optString("code")) == PositionSync.bare(pos.stockCode)
+                    }) continue   // 已有 FULL_ROLL_DEFER 待补回 → 暂停新开卖单
                 val keepOneLot = if (com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)) 100 else 0
                 val sellableQty = maxOf(0, pos.quantity - keepOneLot)
-                val totalQty = minOf(((pos.quantity * plan.ratio).toInt() / 100) * 100,
-                    (sellableQty / 100) * 100)
+                // 满仓滚动：单次高抛/低吸 = 全部可卖持仓，有卖必买回，总股数不变；不拆批、不受动态分仓上限约束
+                val totalQty = if (fullRoll) (sellableQty / 100) * 100 else
+                    minOf(((pos.quantity * plan.ratio).toInt() / 100) * 100, (sellableQty / 100) * 100)
                 if (totalQty < 100) continue
-                val tranches = splitTranches(totalQty, plan.trancheN, pos.quantity)
+                val tranches = if (fullRoll) listOf(totalQty) else splitTranches(totalQty, plan.trancheN, pos.quantity)
                 if (tranches.isEmpty()) continue
                 for ((ti, q) in tranches.withIndex()) {
                     items.add(Item(pos.stockCode, pos.stockName, "buy", q, low, high,
-                        tranche = ti, trancheN = tranches.size))
+                        tranche = ti, trancheN = tranches.size, fullRoll = fullRoll))
                     // 高抛腿与低吸腿等量（滚动；解套模式=净仓位不增，不重仓加）
                     val sq = minOf(q, pos.quantity)
                     if (sq > 0) items.add(Item(pos.stockCode, pos.stockName, "sell", sq, low, high,
-                        tranche = ti, trancheN = tranches.size))
+                        tranche = ti, trancheN = tranches.size, fullRoll = fullRoll))
                 }
-                Log.i(TAG, "做T计划 ${pos.stockCode}[$mode] 总${totalQty}股 分${tranches.size}批(${tranches.joinToString("/")})｜${plan.line}")
+                Log.i(TAG, "做T计划 ${pos.stockCode}[$mode${if (fullRoll) "·满仓滚动" else ""}] 总${totalQty}股 分${tranches.size}批(${tranches.joinToString("/")})｜${plan.line}")
             }
             if (items.isEmpty()) {
                 Log.i(TAG, "无做T计划区间（TPlanCache 为空），不生成计划")
@@ -389,6 +489,47 @@ object AutoTradeExecutor {
             }
         }
         var done = ordersToday(ctx)
+        val nowMin = java.time.LocalTime.now().let { t -> t.hour * 60 + t.minute }
+        val abandonCfg = fullRollAbandonCfg(ctx)
+        // 满仓滚动 FULL_ROLL_DEFER 标记补回（默认关；与 PC qmt_order_monitor 同口径）
+        val defers = readFullRollDefers(ctx)
+        var deferChanged = false
+        for (df in defers) {
+            if (df.optString("status") != "pending") continue
+            val dc = PositionSync.bare(df.optString("code"))
+            val cap = df.optDouble("capPrice", 0.0)
+            val qd = TradingApi.RealtimeQuoteProvider.quote(dc) ?: continue
+            val mw = df.optInt("maxWait", abandonCfg.maxWait)
+            val age = runCatching {
+                java.time.temporal.ChronoUnit.DAYS.between(
+                    LocalDate.parse(df.optString("date")), LocalDate.now()).toInt()
+            }.getOrDefault(0)
+            val forced = age >= mw
+            if (!forced && (qd.price > cap || nowMin < 9 * 60 + 30 || nowMin > 14 * 60 + 40)) continue
+            val nd = if (cap < 1) 3 else 2
+            val bp = java.math.BigDecimal.valueOf(if (forced) qd.price * 1.003 else cap)
+                .setScale(nd, java.math.RoundingMode.HALF_UP).toDouble()
+            val order = TradeOrder(PositionSync.full(dc), "buy", df.optInt("qty", 0), bp,
+                orderType = if (forced) "market" else "limit",
+                reason = if (forced) "满仓滚动超期强制补回·FULL_ROLL_DEFER"
+                         else "满仓滚动标记补回·FULL_ROLL_DEFER")
+            val fl = runCatching { gw.submit(listOf(order), "full_roll_defer") }.getOrNull().orEmpty()
+            val f0 = fl.firstOrNull()
+            if (f0?.status == "filled" || f0?.status == "pending") {
+                df.put("status", if (f0.status == "filled") "placed" else "pending")
+                    .put("placedPrice", bp).put("placedAt", LocalDate.now().toString())
+                deferChanged = true
+                if (f0.status == "filled") {
+                    PositionSync.applyFills(ctx, listOf(f0), mapOf(dc to df.optString("name", dc)))
+                    addTodayBuy(ctx, dc, f0.qty)
+                    done++
+                }
+            } else if (forced) {
+                df.put("status", "forced_failed").put("placedPrice", bp)
+                deferChanged = true
+            }
+        }
+        if (deferChanged) writeFullRollDefers(ctx, defers)
         // 2026-12-23：做T下单前也看账户额度（持仓市值/总权益分层上限 + 可用现金）
         val tQuota = runCatching {
             val a = gw.account()
@@ -400,6 +541,13 @@ object AutoTradeExecutor {
         val lockedT = lockedBare(ctx)
         for (it in items) {
             if (it.status != "pending") continue
+            // 满仓滚动截止强制买回（2026-12-26）：已成交高抛腿而对应低吸腿未成交，14:40 起豁免各准入闸
+            // 按市价买回同等股数，保证总股数不变（与 PC qmt_order_monitor.decide_reverse_t full_roll 同口径）
+            val forceBuyback = it.fullRoll && it.side == "buy" && nowMin >= 14 * 60 + 40 &&
+                items.any { o -> o.code == it.code && o.side == "sell" && o.status == "filled" }
+            if (forceBuyback) {
+                it.note = "满仓滚动·截止强制买回保总股数"
+            }
             if (PositionSync.bare(it.code) in lockedT) {
                 it.note = "🔒 已锁定（核心仓），程序不做T"
                 continue
@@ -424,7 +572,34 @@ object AutoTradeExecutor {
                     StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode(full, 120)
                         .sortedBy { it.date })
             }.getOrNull() ?: emptyList()
-            if (it.side == "buy" && snaps.size >= 25 && !ma20NotDown(snaps)) {
+            // 2026-12-27 满仓滚动尾盘放弃买回：按 tick/近20日振幅自适应，支持 byCode 单票覆盖
+            if (forceBuyback) {
+                val abCfg = fullRollAbandonCfg(ctx, it.code)
+                val sellPx = items.firstOrNull { o ->
+                    o.code == it.code && o.side == "sell" && o.status == "filled"
+                }?.filledPrice ?: 0.0
+                val ab = resolveAbandon(abCfg, it.code, sellPx, snaps)
+                if (ab != null && (q.price - sellPx) >= ab.first - 1e-9) {
+                    val chg = (q.price / sellPx - 1.0) * 100.0
+                    val cap = ab.second
+                    defers.add(JSONObject()
+                        .put("code", PositionSync.bare(it.code))
+                        .put("name", it.name)
+                        .put("qty", it.qty)
+                        .put("sellPrice", sellPx)
+                        .put("capPrice", cap)
+                        .put("maxWait", ab.third)
+                        .put("date", today)
+                        .put("status", "pending")
+                        .put("mark", "FULL_ROLL_DEFER"))
+                    writeFullRollDefers(ctx, defers)
+                    it.status = "deferred"
+                    it.note = "满仓滚动·尾盘高于卖价%.3f元(%+.1f%%)→放弃当天买回 FULL_ROLL_DEFER(≤%.3f低点补回)".format(q.price - sellPx, chg, cap)
+                    Log.i(TAG, it.note)
+                    continue
+                }
+            }
+            if (!forceBuyback && it.side == "buy" && snaps.size >= 25 && !ma20NotDown(snaps)) {
                 it.status = "skipped"
                 it.note = "个股MA20下行(趋势向下)，低吸腿暂缓"
                 Log.d(TAG, "MA20闸跳过 ${it.code}: ${it.note}")
@@ -436,7 +611,7 @@ object AutoTradeExecutor {
             val bgT = runCatching {
                 com.chin.stockanalysis.strategy.gate.BenchGate.evaluate(ctx, it.code, "")
             }.getOrNull()
-            if (bgT != null && !bgT.above && bgT.strength < 2) {
+            if (!forceBuyback && bgT != null && !bgT.above && bgT.strength < 2) {
                 it.status = "skipped"
                 it.note = "大盘闸：${bgT.text}（弱势不做T）"
                 Log.d(TAG, "大盘闸跳过做T ${it.code}: ${it.note}")
@@ -451,13 +626,13 @@ object AutoTradeExecutor {
                         .sortedBy { it.date })
             }.getOrNull() ?: emptyList()
             val dg = TDirectionGate.direction(snaps, idxSnaps)
-            if (!dg.allow) {
+            if (!forceBuyback && !dg.allow) {
                 it.status = "skipped"
                 it.note = "方向闸：${dg.reason}"
                 Log.d(TAG, "方向闸跳过做T ${it.code}: ${it.note}")
                 continue
             }
-            if (dg.prefer == "RTS" && it.side == "buy") {
+            if (!forceBuyback && dg.prefer == "RTS" && it.side == "buy") {
                 it.status = "skipped"
                 it.note = "反T(先卖后买)：高抛后才低吸，低吸腿暂缓"
                 continue
@@ -467,10 +642,41 @@ object AutoTradeExecutor {
                 it.note = "正T(先买后卖)：低吸后才高抛，高抛腿暂缓"
                 continue
             }
+            // 2026-12-26 做T前预检（PC t_preflight 同口径）：高开+T-1异动/MA5走弱才做反T；
+            // 低开禁止反T（改正T）；平开/高开横盘观望（588170 243日实证，手册 §253 / 笔记第十四节）。
+            val pf = runCatching {
+                val today = LocalDate.now().toString()
+                val stockT1 = snaps.filter { it.date < today }.map { it.close }
+                if (stockT1.size < 6) return@runCatching null
+                val todayBar = snaps.lastOrNull { it.date == today }
+                if (todayBar == null || todayBar.open <= 0.0) return@runCatching null
+                val (benchCode, _) = TPreflight.benchOf(full)
+                val dao = StockDatabase.getInstance(ctx).dailySnapshotDao()
+                val benchT1 = dao.getByCode(benchCode, 40).sortedBy { it.date }
+                    .filter { it.date < today }.map { it.close }
+                val shT1 = dao.getByCode("sh000001", 40).sortedBy { it.date }
+                    .filter { it.date < today }.map { it.close }
+                TPreflight.evaluate(full, stockT1, benchT1, shT1, todayBar.open, stockT1.last())
+            }.getOrNull()
+            if (!forceBuyback && pf != null) {
+                val block = when {
+                    it.side == "sell" && !pf.allowReverseT ->
+                        "反T预检未过(${pf.mode}/${pf.gapKind}/${pf.regime})"
+                    it.side == "buy" && pf.mode == "REVERSE_T" -> "高开反T日：高抛后再低吸，低吸腿暂缓"
+                    it.side == "buy" && pf.mode == "NO_T" -> "预检观望(${pf.gapKind}/${pf.regime})"
+                    else -> null
+                }
+                if (block != null) {
+                    it.status = "skipped"
+                    it.note = "做T预检：$block"
+                    Log.d(TAG, "做T预检跳过 ${it.code}${it.side}: ${it.note}")
+                    continue
+                }
+            }
             val res = if (snaps.size >= 35) runCatching {
                 ResonanceAlgo.resonance(ResonanceAlgo.toBars(snaps))
             }.getOrNull() else null
-            if (res != null) {
+            if (!forceBuyback && res != null) {
                 val need = if (it.side == "buy") res.strongBuy else res.strongSell
                 if (!need) {
                     it.status = "skipped"
@@ -511,7 +717,7 @@ object AutoTradeExecutor {
                 "buy" -> q.price <= buyLv * (1 + params.buyTol)
                 else -> q.price >= sellLv * (1 - params.sellTol)
             }
-            if (!trigger) continue
+            if (!forceBuyback && !trigger) continue
             // 2026-12-19：条件概率做T择时（首次通过/风险率，资产 intraday_timing.json）：
             // 高抛腿触发时若「尚未拉升且剩余时段达 +1% 概率仍高」→ 暂缓卖出，等后续高概率时段再挂；
             // 其余情况（概率已衰减）照常按规则执行。买入腿不受影响（低吸提前成交无碍）。
@@ -530,7 +736,7 @@ object AutoTradeExecutor {
                 }
             }
             // 2026-12-22 T纪律闸（镜像 PC）：单票每日2次 / 差价<1.5%不触发 / 单日亏损后停手
-            val tBlock = TTradeDiscipline.checkPlan(ctx, it.code, buyLv, sellLv)
+            val tBlock = if (!forceBuyback) TTradeDiscipline.checkPlan(ctx, it.code, buyLv, sellLv) else null
             if (tBlock != null) {
                 it.status = "skipped"
                 it.note = "T纪律：$tBlock"
@@ -542,7 +748,7 @@ object AutoTradeExecutor {
                 it.status = "skipped"; it.note = "无可卖数量"
                 continue
             }
-            if (it.side == "buy" && tQuota != null) {
+            if (!forceBuyback && it.side == "buy" && tQuota != null) {
                 val (okBuy, whyBuy) = com.chin.stockanalysis.strategy.trade.PositionQuota
                     .checkBuy(tQuota, qty * q.price)
                 if (!okBuy) {
@@ -553,8 +759,10 @@ object AutoTradeExecutor {
             }
             val order = TradeOrder(
                 code = PositionSync.full(it.code), side = it.side, qty = qty,
-                price = q.price, orderType = "limit",
-                reason = "auto_t_plan ${it.side}区间[%.2f~%.2f]".format(it.low, it.high)
+                price = if (forceBuyback) q.price * 1.003 else q.price,
+                orderType = if (forceBuyback) "market" else "limit",
+                reason = if (forceBuyback) "满仓滚动截止强制买回·保总股数"
+                         else "auto_t_plan ${it.side}区间[%.2f~%.2f]".format(it.low, it.high)
             )
             val fills = try { gw.submit(listOf(order), "auto_t_plan") } catch (e: Exception) {
                 Log.w(TAG, "下单异常 ${it.code}: ${e.message}")
@@ -1088,8 +1296,8 @@ object AutoTradeExecutor {
             val bare = PositionSync.bare(pos.stockCode)
             if (bare in locked) continue                // 🔒 锁定仓：程序不碰
             if (HoldMode.modeOf(ctx, pos.stockCode) == HoldMode.MANUAL) continue  // 手动·不自动交易
-            if (acted[bare]?.startsWith(today) == true) continue  // 今日已动作过（含 :trim 待加回标记，防同日重复减半）
             val q = TradingApi.RealtimeQuoteProvider.quote(pos.stockCode) ?: continue
+            if (acted[bare]?.startsWith(today) == true) continue  // 今日已动作过（含 :trim 待加回标记，防同日重复减半）
             val pnl = (q.price / pos.avgBuyPrice - 1) * 100
             // ★ A 表 ①②（2026-11-01）：先判交易纪律（试仓3日未浮盈 / 曾浮盈转亏），再判硬止损止盈。
             //   两条纪律的自动清仓都只在「建仓不久」的窗口内生效（见 HoldDiscipline 注释），
@@ -1144,9 +1352,13 @@ object AutoTradeExecutor {
             var ttPeak = q.price
             var ttDd = 0.0
             var ttTrailPct = 2.0
+            // 2026-12-24 用户口径：趋势走坏 + 浮盈 → 按 MACD/KDJ/OBV/BOLL/BBI 确认提前卖大部分
+            var trendBreakHit = false
+            var trendBreakRatio = 0.0
+            var trendBreakWhy = ""
             if (mode == "tt") {
                 val tbars = runCatching {
-                    dao.getByCode(PositionSync.full(pos.stockCode), 30).sortedBy { it.date }
+                    dao.getByCode(PositionSync.full(pos.stockCode), 80).sortedBy { it.date }
                 }.getOrDefault(emptyList())
                 val pks = tbars.takeLast(15).map { it.high }.filter { it > 0 }
                 ttPeak = maxOf(q.price, pks.maxOrNull() ?: 0.0)
@@ -1164,6 +1376,20 @@ object AutoTradeExecutor {
                 ttDd = if (ttPeak > 0) (ttPeak - q.price) / ttPeak * 100.0 else 0.0
                 ttTrailHit = peakGain >= p.takeProfitPct && ttDd >= ttTrailPct
                 if (limitStrongHit) ttTrailHit = false
+                val tbDone = ctx.getSharedPreferences("auto_trade_state", Context.MODE_PRIVATE)
+                    .getStringSet("trend_break_done", emptySet()) ?: emptySet()
+                val tbKey = "$bare|${pos.buyDate}"
+                if (!limitStrongHit && tbKey !in tbDone && !com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)) {
+                    val tb = runCatching {
+                        com.chin.stockanalysis.strategy.trade.trading.TrendBreakExit.evaluate(
+                            tbars, q.price, pos.avgBuyPrice, ttPeak)
+                    }.getOrDefault(com.chin.stockanalysis.strategy.trade.trading.TrendBreakExit.Result())
+                    if (tb.hit) {
+                        trendBreakHit = true
+                        trendBreakRatio = tb.ratio
+                        trendBreakWhy = tb.why
+                    }
+                }
             }
             var qty = 0
             var reason = ""
@@ -1203,6 +1429,7 @@ object AutoTradeExecutor {
                     stopHit && isDividend -> 0                       // 吃息票：豁免短线止损
                     stopHit && isLongHold -> ((pos.quantity / 2) / 100) * 100  // 中长线：减半（待修复加回）
                     stopHit -> pos.quantity                          // 短线：清仓
+                    trendBreakHit -> (((pos.quantity * trendBreakRatio) / 100).toInt() / 100) * 100  // 趋势走坏提前卖大部分
                     ttTrailHit -> ((pos.quantity / 2) / 100) * 100   // 移动止盈减半（吊灯）
                     else -> 0
                 }
@@ -1215,6 +1442,7 @@ object AutoTradeExecutor {
                     disc != null -> disc
                     stopHit && isLongHold -> "auto_risk 盈亏%.2f%% 触发中长线减半(待修复加回)".format(pnl)
                     stopHit -> "auto_risk 盈亏%.2f%% 触发止损".format(pnl)
+                    trendBreakHit -> trendBreakWhy
                     ttTrailHit -> "移动止盈减半 峰值%.2f 回撤%.1f%%≥%.1f%% 现盈亏%.2f%%".format(
                         ttPeak, ttDd, ttTrailPct, pnl)
                     else -> "auto_risk 盈亏%.2f%% 止盈减半".format(pnl)
@@ -1258,6 +1486,11 @@ object AutoTradeExecutor {
                     acted["_stopCount"] = (curCnt + 1).toString()
                 }
                 acted[bare] = if (trimmed) "$today:trim" else today
+                if (trendBreakHit) {
+                    val sp = ctx.getSharedPreferences("auto_trade_state", Context.MODE_PRIVATE)
+                    val oldSet = sp.getStringSet("trend_break_done", emptySet()) ?: emptySet()
+                    sp.edit().putStringSet("trend_break_done", oldSet + "$bare|${pos.buyDate}").apply()
+                }
             } else {
                 Log.i(TAG, "自动减仓未成交 ${pos.stockCode}: ${f.status} ${f.error}")
             }

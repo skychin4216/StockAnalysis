@@ -91,8 +91,12 @@ def main():
     ap.add_argument("--out", default="",
                     help="产物路径（默认 data/stats/mid_select_bt.json；"
                          "小样本冒烟测试请指到别的文件，否则会覆盖全量结果）")
+    ap.add_argument("--codes", default="",
+                    help="2026-12-24：限定股票池（逗号分隔代码，指数自动保留），用于小样本验证")
     args = ap.parse_args()
-    out_json = args.out or OUT_JSON
+    # 2026-12-24 修：多周期默认落 period_select_bt.json（原 out_json 先取 OUT_JSON 导致
+    # 下面的 periods>1 默认分支成死代码，exe 跑完三周期却写进旧 mid_select_bt.json）。
+    out_json = args.out
 
     # 回测口径：关掉 n_orders 的 agent 打分（可能走 LLM，每锚点 3s+×5 臂，且与选股成员无关）
     os.environ.setdefault("AGENT_ORDER_SCORE", "off")
@@ -103,6 +107,20 @@ def main():
     from bt.regime.full_cycle_backtest import market_state
 
     cache = KS.load_store() or {}
+    if args.codes.strip():
+        def _full(c6):
+            c6 = "".join(ch for ch in str(c6) if ch.isdigit())[-6:]
+            if len(c6) != 6:
+                return ""
+            if c6[0] in "69":
+                return "sh" + c6
+            if c6[0] in "48":
+                return "bj" + c6
+            return "sz" + c6
+        _want = {_full(x) for x in args.codes.split(",") if str(x).strip()}
+        _want = {x for x in _want if x}
+        cache = {k: v for k, v in cache.items()
+                 if k in _want or str(k).startswith(("sh000", "sz399", "bj899"))}
     all_dates = sorted({s.get("date") for e in cache.values()
                         for s in e.get("snaps") or [] if s.get("date")})
     end = args.end or (all_dates[-1] if all_dates else "")

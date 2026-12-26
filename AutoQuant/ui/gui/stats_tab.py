@@ -965,7 +965,7 @@ class StatsTab(QWidget):
         v.setContentsMargins(4, 4, 4, 4)
 
         top = QHBoxLayout()
-        self.mid_status = QLabel("读 data/stats/mid_select_bt.json")
+        self.mid_status = QLabel("读 data/stats/period_select_bt.json（兼容旧 mid_select_bt.json）")
         self.mid_status.setStyleSheet("color:#666;")
         top.addWidget(self.mid_status, 1)
         top.addWidget(QLabel("步长"))
@@ -1137,8 +1137,8 @@ class StatsTab(QWidget):
                                                         (s.get("pf") or 0) - 1))
 
         self.mid_status.setText(
-            "产物 data/stats/mid_select_bt.json · 锚点 %d 个 · 每种思路取 %s 只 · %s"
-            % (obj.get("anchors") or 0, obj.get("k") or 0,
+            "产物 %s · 锚点 %d 个 · 每种思路取 %s 只 · %s"
+            % (os.path.basename(path), obj.get("anchors") or 0, obj.get("k") or 0,
                "含分状态汇总" if by_state else "旧产物无分状态（点「▶ 跑回测」重出）"))
         self._fit_cols(self.mid_table, {0: 110, 1: 280, 2: 48, 3: 76, 4: 78, 5: 78, 6: 78, 7: 78})
         self._fit_cols(self.mid_state_table, {0: 66, 1: 110, 2: 48, 3: 66, 4: 78, 5: 64})

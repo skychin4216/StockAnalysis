@@ -14,6 +14,7 @@ APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
 
 计算口径全部复用 smalltools/trade/trade_params.py（与 APK TradeTechExtras / localTRange 同口径）。
 """
+import json
 import os
 import sys
 import time
@@ -24,11 +25,15 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QTextEdit, QLabel,
     QDialog, QFormLayout, QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox,
-    QDialogButtonBox, QComboBox, QInputDialog,
+    QDialogButtonBox, QComboBox, QInputDialog, QGroupBox, QMenu,
 )
 
 # 2026-12-15：持仓页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
 AUTO_REFRESH_MS = 30000
+
+
+# 2026-12-25：持仓导出未变化时不重复 sync（避免每次切页都读/合并/名称查询）
+EXPORT_SYNC_STATE = {"mtime": None}
 
 
 class _RefreshThread(QThread):
@@ -53,7 +58,13 @@ class _RefreshThread(QThread):
             # 这里随 30s 自动刷新主动拉一次（有 sig 变化才写盘，无变化零开销）。
             try:
                 from qmt import qmt_live as _QL
-                _QL.sync_from_export()
+                try:
+                    _mt = os.path.getmtime(_QL.EXPORT)
+                except OSError:
+                    _mt = None
+                if _mt is not None and EXPORT_SYNC_STATE.get("mtime") != _mt:
+                    _QL.sync_from_export()
+                    EXPORT_SYNC_STATE["mtime"] = _mt
                 _QL.merge_into_view()
             except Exception:  # noqa: BLE001  QMT 未登录/桥文件缺失时静默用现有持仓
                 pass
@@ -126,6 +137,17 @@ class PositionEditDialog(QDialog):
         _cur_mode = _norm_mode(item)
         _mi = self.cb_mode.findData(_cur_mode)
         self.cb_mode.setCurrentIndex(_mi if _mi >= 0 else 0)
+        # 2026-12-24 用户口径：清仓上限价/比例在编辑持仓弹窗里逐票设置，代码不硬编码目标价
+        self.sp_cap_price = QDoubleSpinBox()
+        self.sp_cap_price.setDecimals(3)
+        self.sp_cap_price.setRange(0.0, 100000.0)
+        self.sp_cap_price.setValue(float(item.get("exit_cap_price") or 0))
+        self.sp_cap_price.setSuffix(" 元(0=不启用)")
+        self.sp_cap_ratio = QDoubleSpinBox()
+        self.sp_cap_ratio.setDecimals(0)
+        self.sp_cap_ratio.setRange(0.0, 100.0)
+        self.sp_cap_ratio.setValue(float(item.get("exit_cap_ratio") or 90))
+        self.sp_cap_ratio.setSuffix("%")
         form.addRow("代码", self.ed_code)
         form.addRow("名称", self.ed_name)
         form.addRow("数量", self.sp_qty)
@@ -134,6 +156,8 @@ class PositionEditDialog(QDialog):
         form.addRow("板块", self.ed_sector)
         form.addRow("备注", self.ed_note)
         form.addRow("操作方式", self.cb_mode)
+        form.addRow("清仓上限价", self.sp_cap_price)
+        form.addRow("触发卖出比例", self.sp_cap_ratio)
         form.addRow("", self.ck_core)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
@@ -163,6 +187,8 @@ class PositionEditDialog(QDialog):
                 "sector": self.ed_sector.text().strip(),
                 "note": self.ed_note.text().strip(),
                 "mode": str(self.cb_mode.currentData() or "manual"),
+                "exit_cap_price": round(self.sp_cap_price.value(), 3),
+                "exit_cap_ratio": round(self.sp_cap_ratio.value(), 1),
                 "core": self.ck_core.isChecked()}
 
 
@@ -182,18 +208,628 @@ def _mode_label(v):
     return dict(_mode_items()).get(str(v or "manual"), "手动（不自动交易）")
 
 
+def load_stock_snaps(code6, bars=260):
+    """读个股 + 上证日线（按票分片，缺票返回空）。"""
+    snaps, idx = [], []
+    try:
+        from kline import kline_store as KS
+        full = str(code6)[-6:]
+        full = full + (".SH" if full[0] in "569" else ".SZ")
+        st = KS.load_store_for([full], bars=bars) or {}
+        for k, v in st.items():
+            if "".join(ch for ch in str(k) if ch.isdigit())[-6:] == str(code6)[-6:]:
+                snaps = (v or {}).get("snaps") or []
+                break
+        st2 = KS.load_store_for(["sh000001"], bars=bars) or {}
+        for k, v in st2.items():
+            if "".join(ch for ch in str(k) if ch.isdigit())[-6:] == "000001":
+                idx = (v or {}).get("snaps") or []
+                break
+    except Exception:  # noqa: BLE001
+        pass
+    return snaps, idx
+
+
+def profile_plan_map(code6):
+    """读 data/t_plans/*.json → {asof_date: plan_entry}（仅该票有效计划）。"""
+    out = {}
+    try:
+        pdir = os.path.join(tp.ROOT, "data", "t_plans")
+        files = sorted(
+            [f for f in os.listdir(pdir) if f.endswith(".json") and f[:2] == "20"],
+            reverse=True)[:60] if os.path.isdir(pdir) else []
+    except Exception:  # noqa: BLE001
+        return out
+    for fn in files:
+        try:
+            doc = json.load(open(os.path.join(pdir, fn), encoding="utf-8")) or {}
+        except Exception:  # noqa: BLE001
+            continue
+        pl = doc.get("plans") or {}
+        e = pl.get(code6)
+        if not e:
+            for k, v in pl.items():
+                if str(k)[-6:] == str(code6)[-6:]:
+                    e = v
+                    break
+        if not isinstance(e, dict) or e.get("error"):
+            continue
+        if not (e.get("pred_low") and e.get("pred_high")):
+            continue
+        asof = str(e.get("asof") or fn[:10])[:10]
+        out.setdefault(asof, e)
+    return out
+
+
+def profile_today_context(code6):
+    """当天预测区间 + 大盘/个股走势 + 近8个交易日回溯（无未来函数）。"""
+    code6 = str(code6)[-6:]
+    snaps, idx_snaps = load_stock_snaps(code6)
+    plan_map = profile_plan_map(code6)
+    base_date = str((snaps[-1] if snaps else {}).get("date") or "")[:10]
+    try:
+        from t import t_range as TR
+    except Exception:  # noqa: BLE001
+        TR = None
+    pred, pred_src = {}, "无"
+    if base_date and plan_map.get(base_date):
+        pred = dict(plan_map[base_date])
+        pred_src = "T-1计划(%s)" % base_date
+    elif TR is not None and snaps:
+        try:
+            r = TR.predict_range(snaps) or {}
+            if r:
+                pred = dict(r)
+                if pred.get("pred_low") and pred.get("pred_high"):
+                    try:
+                        t = TR.tiers({"pred_low": pred["pred_low"], "pred_high": pred["pred_high"]})
+                        pred.update(t)
+                    except Exception:  # noqa: BLE001
+                        pass
+                pred_src = "本机预测"
+        except Exception:  # noqa: BLE001
+            pass
+    # 大盘走势（上证）
+    mkt = {}
+    try:
+        from market import market_env as ME
+        mkt = dict(ME.state3(idx_snaps) or {})
+        if idx_snaps:
+            c = float(idx_snaps[-1].get("close") or 0)
+            pc = float(idx_snaps[-2].get("close") or 0) if len(idx_snaps) > 1 else 0
+            mkt["close"] = c
+            mkt["chg1"] = ((c / pc - 1) * 100.0) if pc else None
+    except Exception:  # noqa: BLE001
+        pass
+    # 个股走势
+    stock = {}
+    try:
+        from t import t_position as TPOS
+        stock = dict(TPOS.trend_of(snaps) or {})
+        if snaps:
+            c = float(snaps[-1].get("close") or 0)
+            pc = float(snaps[-2].get("close") or 0) if len(snaps) > 1 else 0
+            stock["close"] = c
+            stock["chg1"] = ((c / pc - 1) * 100.0) if pc else None
+    except Exception:  # noqa: BLE001
+        pass
+    # 历史回溯：近 8 个交易日预测区间 vs 实际高低收 + 大盘/个股当日
+    hist = []
+    for i in range(max(1, len(snaps) - 8), len(snaps)):
+        bar, prev = snaps[i], snaps[i - 1]
+        d = str(bar.get("date") or "")[:10]
+        pv = str(prev.get("date") or "")[:10]
+        pe = plan_map.get(pv)
+        if pe:
+            plo, phi, psrc = float(pe.get("pred_low") or 0), float(pe.get("pred_high") or 0), "T-1计划"
+        elif TR is not None:
+            try:
+                r2 = TR.predict_range(snaps[:i]) or {}
+                plo, phi, psrc = float(r2.get("pred_low") or 0), float(r2.get("pred_high") or 0), "本机预测"
+            except Exception:  # noqa: BLE001
+                plo = phi = 0.0
+                psrc = "—"
+        else:
+            plo = phi = 0.0
+            psrc = "—"
+        o, h, l, c = [float(bar.get(k) or 0) for k in ("open", "high", "low", "close")]
+        prevc = float(prev.get("close") or 0)
+        chg = ((c / prevc - 1) * 100.0) if prevc else None
+        try:
+            from t import t_position as TPOS
+            tr = TPOS.trend_of(snaps[:i + 1]).get("trend")
+        except Exception:  # noqa: BLE001
+            tr = None
+        mkt_chg, mkt_lbl = None, ""
+        try:
+            for j in range(len(idx_snaps) - 1, 0, -1):
+                if str(idx_snaps[j].get("date") or "")[:10] == d:
+                    ic, ip = float(idx_snaps[j].get("close") or 0), float(idx_snaps[j - 1].get("close") or 0)
+                    mkt_chg = ((ic / ip - 1) * 100.0) if ip else None
+                    from market import market_env as ME
+                    mkt_lbl = ME.state3(idx_snaps[:j + 1]).get("label") or ""
+                    break
+        except Exception:  # noqa: BLE001
+            pass
+        hist.append({"date": d, "pred_low": plo, "pred_high": phi, "pred_src": psrc,
+                     "open": o, "high": h, "low": l, "close": c, "chg": chg,
+                     "hit_low": bool(plo and l <= plo), "hit_high": bool(phi and h >= phi),
+                     "trend": tr or "—", "mkt_chg": mkt_chg, "mkt_lbl": mkt_lbl})
+    hist.reverse()
+    return {"code": code6, "base_date": base_date, "pred": pred, "pred_src": pred_src,
+            "market": mkt, "stock": stock, "history": hist}
+
+
+def _fmt_pct(v, nd=2):
+    return "—" if v is None else ("%+." + str(nd) + "f%%") % float(v)
+
+
+def _abandon_cfg_path():
+    try:
+        from qmt import qmt_order_monitor as QM
+        return QM.CONFIG_PATH
+    except Exception:  # noqa: BLE001
+        return os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "qmt_order_monitor.json"))
+
+
+def load_full_roll_abandon_cfg(code6):
+    """读单票满仓滚动放弃买回配置（data/qmt_order_monitor.json.full_roll_abandon_by_code）。"""
+    c6 = str(code6 or "")[-6:]
+    try:
+        with open(_abandon_cfg_path(), encoding="utf-8") as f:
+            doc = json.load(f)
+        return dict(((doc.get("full_roll_abandon_by_code") or {}).get(c6) or {}))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def save_full_roll_abandon_cfg(code6, patch):
+    """写单票满仓滚动放弃买回配置（不影响其它票与全局默认关）。"""
+    c6 = str(code6 or "")[-6:]
+    if not c6:
+        return
+    path = _abandon_cfg_path()
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+        if not isinstance(doc, dict):
+            doc = {}
+    except Exception:  # noqa: BLE001
+        doc = {}
+    by = doc.setdefault("full_roll_abandon_by_code", {})
+    row = dict(by.get(c6) or {})
+    row.update(patch)
+    by[c6] = row
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _full_code(code):
+    """裸码/全码 → 带市场前缀全码（sh/sz/bj）。"""
+    c = str(code or "").strip().lower()
+    if not c:
+        return ""
+    c6 = c[-6:]
+    if c[:2] in ("sh", "sz", "bj"):
+        return c[:2] + c6
+    return ("sh" if c6[:1] in ("5", "6", "9") else "sz") + c6
+
+
+def open_holding_auto_order_dialog(parent, code, name=""):
+    """持仓右键「选股自动单」：给该票创建/编辑单票条件单（写 auto_jobs.json）。
+
+    两层语义：
+      · 持仓操作方式（_holdings.json 的 mode: manual/tt/un/swing）管「持仓页自动买卖」；
+      · 选股自动单（auto_jobs.json 的 task）管「自动交易页条件单」，两者独立，可按需同步切换。
+    """
+    from ui import auto_jobs as AJ
+    sym = _full_code(code)
+    c6 = sym[-6:]
+    if not c6:
+        return
+    disp_name = name or resolve_name(sym, fallback="")
+    existing = {}
+    for j in AJ.load_jobs():
+        if str(j.get("symbol") or "")[-6:] == c6:
+            existing[j.get("template")] = j
+    hold_mode = "manual"
+    try:
+        _h = next((h for h in tp.load_holdings()
+                   if str(h.get("code") or "")[-6:] == c6), {})
+        hold_mode = _norm_mode(_h)
+    except Exception:  # noqa: BLE001
+        pass
+    d = QDialog(parent)
+    d.setWindowTitle("选股自动单 · %s %s" % (sym, disp_name))
+    d.setMinimumWidth(540)
+    form = QFormLayout(d)
+    form.addRow(QLabel("持仓操作方式：%s ｜ 条件单在「自动交易」任务中独立执行" % _mode_label(hold_mode)))
+    cb_tpl = QComboBox()
+    cb_tpl.addItem("持仓 T+0 网格（区间低吸高抛）", "t_grid")
+    cb_tpl.addItem("单票条件买入（价格触发）", "single_buy")
+    cb_tpl.addItem("持仓止盈止损", "stop_take")
+    form.addRow("条件单类型", cb_tpl)
+
+    # ── T+0 网格 ──
+    grp_grid = QGroupBox("网格参数（mode=手动 时可自定低吸/高抛区间）")
+    gl = QFormLayout(grp_grid)
+    cb_mode = QComboBox()
+    cb_mode.addItem("手动区间（mode=manual）", "manual")
+    cb_mode.addItem("自动预测（T-1 区间 + 分档）", "auto")
+    gl.addRow("区间来源", cb_mode)
+    row_lh = QHBoxLayout()
+    sp_low = QDoubleSpinBox(); sp_low.setRange(0, 99999); sp_low.setDecimals(3)
+    sp_high = QDoubleSpinBox(); sp_high.setRange(0, 99999); sp_high.setDecimals(3)
+    btn_pred = QPushButton("T-1 预测填充")
+    row_lh.addWidget(QLabel("下沿")); row_lh.addWidget(sp_low)
+    row_lh.addWidget(QLabel("上沿")); row_lh.addWidget(sp_high)
+    row_lh.addWidget(btn_pred)
+    gl.addRow("价格区间", row_lh)
+    sp_tiers = QSpinBox(); sp_tiers.setRange(1, 5); sp_tiers.setValue(3)
+    sp_qty = QSpinBox(); sp_qty.setRange(100, 100000); sp_qty.setSingleStep(100); sp_qty.setValue(200)
+    sp_rounds = QSpinBox(); sp_rounds.setRange(1, 20); sp_rounds.setValue(2)
+    ck_eod = QCheckBox("尾盘归位（卖回当日买入量）"); ck_eod.setChecked(True)
+    ed_eod = QLineEdit("14:50"); ed_eod.setFixedWidth(80)
+    gl.addRow("分档数", sp_tiers)
+    gl.addRow("每档股数", sp_qty)
+    gl.addRow("日内最多往返", sp_rounds)
+    gl.addRow("", ck_eod)
+    gl.addRow("归位时间", ed_eod)
+    form.addRow(grp_grid)
+
+    # ── 单票条件买入 ──
+    grp_buy = QGroupBox("单票条件买入")
+    bl = QFormLayout(grp_buy)
+    cb_trig = QComboBox()
+    cb_trig.addItem("价格 ≤ 目标价", "price_le")
+    cb_trig.addItem("价格 ≥ 目标价", "price_ge")
+    cb_trig.addItem("回踩 MA20 买入", "ma20_touch")
+    sp_target = QDoubleSpinBox(); sp_target.setRange(0, 99999); sp_target.setDecimals(3)
+    sp_max_qty = QSpinBox(); sp_max_qty.setRange(100, 100000); sp_max_qty.setSingleStep(100); sp_max_qty.setValue(500)
+    sp_amount = QDoubleSpinBox(); sp_amount.setRange(0, 10000000); sp_amount.setSingleStep(1000); sp_amount.setValue(20000)
+    ck_add = QCheckBox("已持仓时仍允许加仓")
+    bl.addRow("触发条件", cb_trig)
+    bl.addRow("目标价", sp_target)
+    bl.addRow("最大股数", sp_max_qty)
+    bl.addRow("最大金额(元)", sp_amount)
+    bl.addRow("", ck_add)
+    form.addRow(grp_buy)
+
+    # ── 止盈止损 ──
+    grp_stop = QGroupBox("持仓止盈止损")
+    sl = QFormLayout(grp_stop)
+    sp_cost = QDoubleSpinBox(); sp_cost.setRange(0, 99999); sp_cost.setDecimals(3)
+    sp_sl = QDoubleSpinBox(); sp_sl.setRange(-50, 0); sp_sl.setDecimals(2); sp_sl.setValue(-6.0)
+    sp_tp = QDoubleSpinBox(); sp_tp.setRange(0, 200); sp_tp.setDecimals(2); sp_tp.setValue(10.0)
+    sp_frac = QDoubleSpinBox(); sp_frac.setRange(0.1, 1.0); sp_frac.setDecimals(2); sp_frac.setValue(1.0)
+    sl.addRow("成本价(0=自动)", sp_cost)
+    sl.addRow("止损%", sp_sl)
+    sl.addRow("止盈%", sp_tp)
+    sl.addRow("卖出比例", sp_frac)
+    form.addRow(grp_stop)
+
+    def _on_tpl(*_):
+        t = cb_tpl.currentData()
+        grp_grid.setVisible(t == "t_grid")
+        grp_buy.setVisible(t == "single_buy")
+        grp_stop.setVisible(t == "stop_take")
+        _on_mode()
+    def _on_mode(*_):
+        _manual = cb_mode.currentData() == "manual"
+        for _w in (sp_low, sp_high):
+            _w.setEnabled(_manual)
+    cb_tpl.currentIndexChanged.connect(lambda _i: _on_tpl())
+    cb_mode.currentIndexChanged.connect(lambda _i: _on_mode())
+    def _predict():
+        plan = AJ._build_t_plan(sym)
+        lo, hi = plan.get("pred_low"), plan.get("pred_high")
+        if lo and hi:
+            sp_low.setValue(float(lo)); sp_high.setValue(float(hi))
+            cb_mode.setCurrentIndex(0)      # 切手动并填入预测值
+            QMessageBox.information(d, "已填充", "T-1 预测区间 %.3f ~ %.3f，可再手动微调" % (float(lo), float(hi)))
+        else:
+            QMessageBox.information(d, "无预测", "暂无 T-1 预测区间：%s" % str(plan.get("error") or "数据不足")[:80])
+    btn_pred.clicked.connect(_predict)
+
+    # 载入该票已有的同类型任务
+    _j = existing.get("t_grid") or {}
+    _p = _j.get("params") or {}
+    cb_mode.setCurrentIndex(0 if (_p.get("mode") or "manual") == "manual" else 1)
+    sp_low.setValue(float(_p.get("low") or 0))
+    sp_high.setValue(float(_p.get("high") or 0))
+    sp_tiers.setValue(int(_p.get("tiers") or 3))
+    sp_qty.setValue(int(_p.get("qty_per_tier") or 200))
+    sp_rounds.setValue(int(_p.get("max_rounds") or 2))
+    ck_eod.setChecked(bool(_p.get("eod_flat", True)))
+    ed_eod.setText(str(_p.get("eod_time") or "14:50"))
+    _p = (existing.get("single_buy") or {}).get("params") or {}
+    cb_trig.setCurrentIndex({"price_le": 0, "price_ge": 1, "ma20_touch": 2}.get(_p.get("trigger"), 0))
+    sp_target.setValue(float(_p.get("target") or 0))
+    sp_max_qty.setValue(int(_p.get("max_qty") or 500))
+    sp_amount.setValue(float(_p.get("max_amount") or 20000))
+    ck_add.setChecked(bool(_p.get("allow_add")))
+    _p = (existing.get("stop_take") or {}).get("params") or {}
+    sp_cost.setValue(float(_p.get("cost") or 0))
+    sp_sl.setValue(float(_p.get("stop_loss_pct") or -6.0))
+    sp_tp.setValue(float(_p.get("take_profit_pct") or 10.0))
+    sp_frac.setValue(float(_p.get("sell_frac") or 1.0))
+    _on_tpl()
+
+    ck_enabled = QCheckBox("保存后立即启用该条件单")
+    ck_enabled.setChecked(bool(_j.get("enabled")))
+    form.addRow("", ck_enabled)
+    ck_hold_tt = QCheckBox("同时把持仓操作方式切为「做T」")
+    ck_hold_tt.setVisible(hold_mode == "manual")
+    form.addRow("", ck_hold_tt)
+    row_btn = QHBoxLayout()
+    btn_del = QPushButton("🗑 删除该票全部条件单")
+    btn_del.setEnabled(bool(existing))
+    def _del():
+        if QMessageBox.question(d, "确认删除", "删除 %s 的全部自动条件单？" % sym) != QMessageBox.Yes:
+            return
+        jobs = [j for j in AJ.load_jobs() if str(j.get("symbol") or "")[-6:] != c6]
+        AJ.save_jobs(jobs)
+        QMessageBox.information(d, "已删除", "%s 的条件单已删除" % sym)
+        d.reject()
+    btn_del.clicked.connect(_del)
+    row_btn.addWidget(btn_del); row_btn.addStretch(1)
+    form.addRow(row_btn)
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.accepted.connect(d.accept); bb.rejected.connect(d.reject)
+    form.addRow(bb)
+    if d.exec_() != QDialog.Accepted:
+        return
+    tpl = cb_tpl.currentData()
+    if tpl == "t_grid":
+        params = {"mode": cb_mode.currentData(), "low": sp_low.value(), "high": sp_high.value(),
+                  "tiers": sp_tiers.value(), "qty_per_tier": sp_qty.value(),
+                  "max_rounds": sp_rounds.value(), "min_amp_pct": 2.0,
+                  "eod_flat": ck_eod.isChecked(), "eod_time": ed_eod.text().strip() or "14:50",
+                  "auto_refresh": True}
+    elif tpl == "single_buy":
+        params = {"trigger": cb_trig.currentData(), "target": sp_target.value(),
+                  "order_type": "limit", "slippage_pct": 0.2, "max_qty": sp_max_qty.value(),
+                  "max_amount": sp_amount.value(), "allow_add": ck_add.isChecked(),
+                  "valid_days": 5, "max_per_day": 1, "cooldown_min": 30, "note": ""}
+    else:
+        params = {"cost": sp_cost.value(), "stop_loss_pct": sp_sl.value(),
+                  "take_profit_pct": sp_tp.value(), "trailing_pct": 0.0,
+                  "sell_frac": sp_frac.value(), "pause_after": True}
+    jobs = AJ.load_jobs()
+    old = next((j for j in jobs if str(j.get("symbol") or "")[-6:] == c6
+                and j.get("template") == tpl), None)
+    if old:
+        old["params"] = params
+        old["enabled"] = ck_enabled.isChecked()
+    else:
+        job = AJ.new_job(tpl, name="%s %s" % (c6, disp_name), symbol=sym, params=params)
+        job["enabled"] = ck_enabled.isChecked()
+        jobs.append(job)
+    AJ.save_jobs(jobs)
+    if ck_hold_tt.isChecked() and hasattr(parent, "_persist_mode") and hold_mode == "manual":
+        parent._persist_mode(sym, "tt")
+    if hasattr(parent, "setToolTip"):
+        parent.setToolTip("%s 条件单已保存（%s）" % (sym, "启用" if ck_enabled.isChecked() else "停用"))
+
+
+def open_t_profile_dialog(parent, code6):
+    """个股做T参数弹窗（持仓页 / 账户管理双击共用）：参数 + 当天预测区间 + 大盘/个股走势 + 回溯。"""
+    code = str(code6 or "")[-6:]
+    if not code:
+        return
+    try:
+        from t import stock_t_profile as STP
+        prof = STP.profile(code)
+    except Exception as e:  # noqa: BLE001
+        QMessageBox.warning(parent, "参数库不可用", str(e)[:120])
+        return
+    d = QDialog(parent)
+    d.setWindowTitle("做T参数 · %s %s" % (code, prof.get("dynamic", {}).get("bench") or ""))
+    d.setMinimumWidth(560)
+    form = QFormLayout(d)
+    ed = {}
+    ed["spread"] = QDoubleSpinBox(); ed["spread"].setRange(0, 100); ed["spread"].setDecimals(3)
+    ed["spread"].setValue(float(prof.get("spread") or prof.get("dynamic", {}).get("best_spread") or 0.01))
+    form.addRow("最小差价(元，0=自动)", ed["spread"])
+    ed["lot"] = QSpinBox(); ed["lot"].setRange(0, 10000000); ed["lot"].setSingleStep(100)
+    ed["lot"].setValue(int(prof.get("lot") or 0))
+    form.addRow("每次股数(0=按持仓比例)", ed["lot"])
+    ed["rebuy"] = QComboBox(); ed["rebuy"].addItems(["auto(按趋势)", "always(必买回)", "never(高抛减仓)"])
+    ed["rebuy"].setCurrentIndex({"auto": 0, "always": 1, "never": 2}.get(prof.get("rebuy", "auto"), 0))
+    form.addRow("买回策略", ed["rebuy"])
+    ed["dir_bias"] = QComboBox(); ed["dir_bias"].addItems(["auto", "rts(先卖)", "tbuy(先买)"])
+    ed["dir_bias"].setCurrentIndex({"auto": 0, "rts": 1, "tbuy": 2}.get(prof.get("dir_bias", "auto"), 0))
+    form.addRow("方向偏置", ed["dir_bias"])
+    ed["enabled"] = QCheckBox(); ed["enabled"].setChecked(bool(prof.get("enabled", True)))
+    form.addRow("启用做T", ed["enabled"])
+    # 2026-12-25：动态仓位（当日已实现盈利+趋势未破放大到上限20%底仓）此前只有 JSON 无 UI
+    ed["lotMode"] = QComboBox()
+    ed["lotMode"].addItems([
+        "固定股数 (static)",
+        "分仓滚动 (dynamic · 结合三类买点/大盘/仓位管理，上限20%持仓)",
+        "满仓滚动 (full_roll · 有卖必买回，总股数不变，找当天高低点)",
+    ])
+    ed["lotMode"].setCurrentIndex(
+        {"static": 0, "dynamic": 1, "full_roll": 2}.get(str(prof.get("lotMode") or "static").lower(), 0))
+    ed["lotMode"].setToolTip(
+        "满仓滚动：专用于 ETF/高息股，单次高抛=全部可卖持仓、有卖必买回，只赚当天高低差、总股数不变；"
+        "分仓滚动：结合三类买点/大盘走势/仓位管理，当日已实现盈利且 MA20 未破 → 20%；盈利但趋势破 → 10%；"
+        "无闭环盈亏 → 10%（趋势破 5%）；三类买点成立 → 封顶 5% 防卖飞；亏损停手 → 0%")
+    form.addRow("仓位模式", ed["lotMode"])
+    form.addRow(QLabel("动态档位：盈利+趋势未破 20%｜盈利趋势破 10%｜无盈亏未破 10%｜无盈亏已破/亏损 5%｜亏损停手 0%"))
+    # ── 2026-12-25：当天预测价格范围 + 大盘/个股走势 + 历史回溯 ──
+    try:
+        ctx = profile_today_context(code)
+    except Exception as e:  # noqa: BLE001
+        ctx = {"pred": {}, "pred_src": "失败:%s" % str(e)[:40], "market": {}, "stock": {}, "history": []}
+    rng = ctx.get("pred") or {}
+    if rng.get("pred_low") and rng.get("pred_high"):
+        tiers_b = "/".join("%.3f" % float(x) for x in (rng.get("buy_tiers") or [])) or "—"
+        tiers_s = "/".join("%.3f" % float(x) for x in (rng.get("sell_tiers") or [])) or "—"
+        pred_txt = ("基准日 %s 收 %.3f｜预测区间 %.3f ~ %.3f（振幅 %s%%）\n低吸档 %s ｜ 高抛档 %s\n来源：%s"
+                    % (ctx.get("base_date") or "—", float(rng.get("base") or 0),
+                       float(rng["pred_low"]), float(rng["pred_high"]),
+                       rng.get("amp_pct") if rng.get("amp_pct") is not None else "—",
+                       tiers_b, tiers_s, ctx.get("pred_src") or "—"))
+    else:
+        pred_txt = "暂无预测区间（%s）" % (ctx.get("pred_src") or "数据不足")
+    pred_lbl = QLabel(pred_txt); pred_lbl.setWordWrap(True)
+    form.addRow("当天预测区间", pred_lbl)
+    # ── 2026-12-27：满仓滚动尾盘放弃买回（tick / 近20日振幅自适应，按票可改） ──
+    _ab = load_full_roll_abandon_cfg(code)
+    try:
+        from qmt import qmt_order_monitor as QM
+        _ref_px = float((ctx.get("stock") or {}).get("close") or 0) or \
+            float((rng.get("base") or 0)) or 1.0
+        _rec = QM.adaptive_abandon_threshold(code, _ref_px, {"full_roll_abandon_mode": "auto"})
+        _amp, _tick = _rec["amp20"], _rec["tick"]
+        _rec_txt = ("参考：近20日振幅 %.3f元(%.0ftick) → 自动放弃 %.0ftick≈%.3f元(%.2f%%)，"
+                    "后续补回≤卖价+%.0ftick(+%.3f元)"
+                    % (_amp, _amp / _tick, _rec["ticks"], _rec["yuan"], _rec["pct"],
+                       _rec["cap_ticks"], _rec["cap_ticks"] * _tick))
+    except Exception as e:  # noqa: BLE001
+        _rec_txt = "自动阈值参考不可用：%s" % str(e)[:60]
+    ab_grp = QGroupBox("满仓滚动·尾盘放弃买回（默认关；按 tick / 振幅自适应）")
+    ab_lay = QFormLayout(ab_grp)
+    ed["abandonMode"] = QComboBox()
+    ed["abandonMode"].addItems(["关闭（当天必买回）", "自动（按振幅+tick）", "手动 tick 数", "手动百分比"])
+    ed["abandonMode"].setCurrentIndex(
+        {"off": 0, "auto": 1, "ticks": 2, "pct": 3}.get(str(_ab.get("mode") or "off").lower(), 0))
+    ab_lay.addRow("放弃条件", ed["abandonMode"])
+    ab_row = QHBoxLayout()
+    ed["abandonTicks"] = QDoubleSpinBox(); ed["abandonTicks"].setRange(0, 50); ed["abandonTicks"].setDecimals(0)
+    ed["abandonTicks"].setValue(float(_ab.get("ticks") or 0))
+    ed["abandonTicks"].setSuffix(" tick")
+    ed["abandonPct"] = QDoubleSpinBox(); ed["abandonPct"].setRange(0, 10); ed["abandonPct"].setDecimals(2)
+    ed["abandonPct"].setValue(float(_ab.get("pct") or 0))
+    ed["abandonPct"].setSuffix(" %")
+    ed["deferCapTicks"] = QSpinBox(); ed["deferCapTicks"].setRange(0, 30)
+    ed["deferCapTicks"].setValue(int(_ab.get("cap_ticks") or 0))
+    ed["deferCapTicks"].setSuffix(" tick(0=自动)")
+    ed["deferMaxWait"] = QSpinBox(); ed["deferMaxWait"].setRange(1, 20)
+    ed["deferMaxWait"].setValue(int(_ab.get("max_wait") or 5))
+    ed["deferMaxWait"].setSuffix(" 日")
+    for _lbl, _w in (("tick", ed["abandonTicks"]), ("%", ed["abandonPct"]),
+                     ("补回上限", ed["deferCapTicks"]), ("超期", ed["deferMaxWait"])):
+        ab_row.addWidget(QLabel(_lbl)); ab_row.addWidget(_w)
+    ab_lay.addRow("手动参数", ab_row)
+    ab_lay.addRow(QLabel(_rec_txt))
+    def _ab_mode_changed(*_):
+        _m = ["off", "auto", "ticks", "pct"][ed["abandonMode"].currentIndex()]
+        ed["abandonTicks"].setEnabled(_m == "ticks")
+        ed["abandonPct"].setEnabled(_m == "pct")
+        ed["deferCapTicks"].setEnabled(_m != "off")
+        ed["deferMaxWait"].setEnabled(_m != "off")
+    ed["abandonMode"].currentIndexChanged.connect(lambda _i: _ab_mode_changed())
+    _ab_mode_changed()
+    form.addRow(ab_grp)
+    st = ctx.get("stock") or {}
+    st_txt = ("趋势 %s｜最新 %s（%s）｜MA20 %s / MA60 %s\n5日 %s｜20日 %s｜60日位置 %s%%｜距60日高 %s"
+              % (st.get("trend") or "—",
+                 ("%.3f" % float(st.get("close") or 0)) if st.get("close") else "—",
+                 _fmt_pct(st.get("chg1")),
+                 ("%.3f" % float(st["ma20"])) if st.get("ma20") else "—",
+                 ("%.3f" % float(st["ma60"])) if st.get("ma60") else "—",
+                 _fmt_pct(st.get("chg5")), _fmt_pct(st.get("chg20")),
+                 ("%.0f" % (float(st.get("pos60") or 0) * 100)) if st.get("pos60") is not None else "—",
+                 _fmt_pct(st.get("from_high"))))
+    stock_lbl = QLabel(st_txt); stock_lbl.setWordWrap(True)
+    form.addRow("个股走势", stock_lbl)
+    mk = ctx.get("market") or {}
+    mk_txt = ("上证 %s（%s）｜三态 %s｜5日 %s｜20日 %s｜60日位置 %s%%\n%s"
+              % (("%.2f" % float(mk["close"])) if mk.get("close") else "—",
+                 _fmt_pct(mk.get("chg1")), mk.get("label") or "—",
+                 _fmt_pct(mk.get("chg5")), _fmt_pct(mk.get("chg20")),
+                 ("%.0f" % float(mk.get("pos60"))) if mk.get("pos60") is not None else "—",
+                 mk.get("note") or ""))
+    market_lbl = QLabel(mk_txt); market_lbl.setWordWrap(True)
+    form.addRow("大盘走势", market_lbl)
+    hist = ctx.get("history") or []
+    if hist:
+        cb_hist = QComboBox()
+        cb_hist.addItems([h["date"] for h in hist])
+        hist_lbl = QLabel(""); hist_lbl.setWordWrap(True)
+
+        def _upd_hist():
+            i = cb_hist.currentIndex()
+            if i < 0 or i >= len(hist):
+                return
+            h = hist[i]
+            pr = ("%.3f ~ %.3f" % (h["pred_low"], h["pred_high"])) if (h["pred_low"] and h["pred_high"]) else "—"
+            hist_lbl.setText(
+                "%s：预测 %s（%s）\n实际 开%.3f 高%.3f 低%.3f 收%.3f（%s）｜触低吸 %s / 触高抛 %s\n个股趋势 %s｜大盘 %s（%s）"
+                % (h["date"], pr, h["pred_src"], h["open"], h["high"], h["low"], h["close"],
+                   _fmt_pct(h["chg"]), "✓" if h["hit_low"] else "✗", "✓" if h["hit_high"] else "✗",
+                   h["trend"], _fmt_pct(h["mkt_chg"]), h["mkt_lbl"] or "—"))
+        cb_hist.currentIndexChanged.connect(lambda _i: _upd_hist())
+        form.addRow("回溯日期", cb_hist)
+        form.addRow("回溯详情", hist_lbl)
+        _upd_hist()
+    else:
+        form.addRow("回溯日期", QLabel("暂无历史日线"))
+    dyn = prof.get("dynamic", {})
+    bt_lbl = QLabel("回测最佳：点「回测」按该股近120日算最优差价/时段")
+    form.addRow("回测参考(只读)", bt_lbl)
+    btn_bt = QPushButton("🔬 回测该股最佳参数")
+    def _do_bt():
+        try:
+            from t import stock_t_profile as STP
+            res = STP.backtest_best(code, lot=max(1000, int(ed["lot"].value() or 20000)))
+            if res.get("error"):
+                bt_lbl.setText(res["error"]); return
+            bt_lbl.setText("最优差价 %.3f元｜完成率 %.1f%%｜120日净利 %.0f元（时段参考 09:30-10:30冲高 / 13:00-14:00回落）"
+                           % (res["spread"], res["hit_rate_pct"], res["profit_120d"]))
+            bt_lbl.setProperty("bt_spread", res["spread"])
+        except Exception as e:  # noqa: BLE001
+            bt_lbl.setText("回测失败: %s" % str(e)[:80])
+    btn_bt.clicked.connect(_do_bt)
+    form.addRow(btn_bt)
+    form.addRow(QLabel("动态：振幅%.2f%%｜趋势%s｜关联%s｜最优差价%.3f元" % (
+        float(dyn.get("amp_med") or 0), dyn.get("trend") or "—",
+        dyn.get("bench") or "—", float(dyn.get("best_spread") or 0))))
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.accepted.connect(d.accept); bb.rejected.connect(d.reject); form.addRow(bb)
+    _do_bt()   # 打开即先算一次回测参考
+    if d.exec_() != QDialog.Accepted:
+        return
+    patch = {
+        "spread": (ed["spread"].value() or None),
+        "lot": (ed["lot"].value() or None),
+        "rebuy": ["auto", "always", "never"][ed["rebuy"].currentIndex()],
+        "dir_bias": ["auto", "rts", "tbuy"][ed["dir_bias"].currentIndex()],
+        "enabled": ed["enabled"].isChecked(),
+        "lotMode": ["static", "dynamic", "full_roll"][ed["lotMode"].currentIndex()],
+    }
+    try:
+        STP.update(code, patch)
+        save_full_roll_abandon_cfg(code, {
+            "mode": ["off", "auto", "ticks", "pct"][ed["abandonMode"].currentIndex()],
+            "ticks": ed["abandonTicks"].value(),
+            "pct": ed["abandonPct"].value(),
+            "cap_ticks": ed["deferCapTicks"].value(),
+            "max_wait": ed["deferMaxWait"].value(),
+        })
+        if hasattr(parent, "setToolTip"):
+            parent.setToolTip("%s 做T参数已保存" % code)
+    except Exception as e:  # noqa: BLE001
+        QMessageBox.warning(parent, "保存失败", str(e)[:120])
+
+
 class AccountOverviewTab(QWidget):
     """账户工作台（2026-11-02 按 APK 账户页 9 列改版）。
 
     对齐 APK `UnwindWorkbenchFragment`：
-      · 表头 9 列：账户 | 操作 | 持仓 | 成本 | 盈亏 | 振幅 | 适宜度 | 参数 | 备注；
+      · 表头 9 列：账户 | 操作 | 持仓 | 成本 | 盈亏 | 振幅 | 适宜度 | 操作方式 | 参数 | 备注；
       · 账户行 = 账户级汇总（持仓N只 / 加权成本 / 账户盈亏% / 振幅均值 / 可T只数 / 成功率）；
       · 双击「账户名」→ 账户编辑；点账户行其它列 → 折叠/展开下面股票行（不加三角）；
       · 双击股票行 → 该票历史做T明细。
     """
 
-    HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "参数", "备注", "操作方式"]
-    WIDTH = [110, 150, 55, 80, 60, 55, 90, 220, 230, 140]
+    HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "操作方式", "参数", "备注"]
+    WIDTH = [110, 150, 55, 80, 60, 55, 90, 140, 260, 270]
 
     def __init__(self, parent=None, auto_refresh=False, show_refresh=True):
         super().__init__(parent)
@@ -217,8 +853,9 @@ class AccountOverviewTab(QWidget):
 
     def showEvent(self, ev):
         super().showEvent(ev)
-        # 持仓账户是本地数据读取（后台线程，不阻塞），切换进来立即显示/刷新。
-        if not getattr(self, "_loading", False) and time.time() - self._last_auto_ts > 3:
+        # 2026-12-25：切页刷新节流 30s（原来 3s 导致来回切页反复起后台线程）
+        if (not getattr(self, "_loading", False)
+                and time.time() - self._last_auto_ts > AUTO_REFRESH_MS / 1000.0):
             self._last_auto_ts = time.time()
             self.refresh()
 
@@ -280,6 +917,9 @@ class AccountOverviewTab(QWidget):
         for i, w in enumerate(self.WIDTH):
             self.table.setColumnWidth(i, w)
         self.table.itemDoubleClicked.connect(self._on_double)
+        # 2026-12-27 持仓右键 → 选股自动单 / 做T参数 / 切换持仓操作方式
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._on_context_menu)
         self.table.cellClicked.connect(self._on_click)
         self.table.currentCellChanged.connect(lambda *_: self._update_toolbar_state())
         root.addWidget(self.table)
@@ -295,6 +935,7 @@ class AccountOverviewTab(QWidget):
         """
         if getattr(self, "_loading", False):
             return
+        self._last_auto_ts = time.time()
         self._loading = True
         try:
             self.btn_refresh.setEnabled(False)
@@ -586,7 +1227,7 @@ class AccountOverviewTab(QWidget):
                 it.setForeground(QColor("#C62828"))
             elif c == 4 and txt.startswith("-"):
                 it.setForeground(QColor("#1B7A3D"))
-            self.table.setItem(row, c, it)
+            self.table.setItem(row, c if c <= 6 else c + 1, it)
         self._row_owner.append(-1)
         # 2026-12-23 用户口径：账户行也可选操作方式 —— 选一次，账户内全部持仓按该方式执行
         combo = QComboBox()
@@ -604,7 +1245,7 @@ class AccountOverviewTab(QWidget):
         combo.setToolTip("账户级操作方式：修改后本账户全部 %d 只持仓一起生效" % n)
         combo.currentIndexChanged.connect(
             lambda _idx, _g=gi, _cb=combo: self._on_account_mode_changed(_g, _cb))
-        self.table.setCellWidget(row, 9, combo)
+        self.table.setCellWidget(row, 7, combo)
         self.table.setRowHidden(row, False)
 
     def _on_account_mode_changed(self, gi, combo):
@@ -686,6 +1327,15 @@ class AccountOverviewTab(QWidget):
             note = "解套（滚动T+小批加仓→回本清仓） · " + note
         elif _m == "swing":
             note = "波段（趋势持有·见顶分批清） · " + note
+        try:
+            from t import stock_t_profile as STP
+            _lm = str(STP.profile(code[-6:]).get("lotMode") or "static").lower()
+            if _lm == "dynamic":
+                note = "分仓滚动(上限20%底仓) · " + note
+            elif _lm == "full_roll":
+                note = "满仓滚动(有卖必买回) · " + note
+        except Exception:  # noqa: BLE001
+            pass
         _live = bool(r.get("live"))
         _name_s = ("%s(%s)" % (name, code[-6:]) if name else "(%s)" % code[-6:])
         if _live:
@@ -714,7 +1364,7 @@ class AccountOverviewTab(QWidget):
             if locked and c in (0, 6, 8):
                 it.setForeground(QColor("#6A1B9A"))
                 it.setToolTip("🔒 已锁定：程序不做T、不自动买卖、不参与削仓（点锁定/解锁 可解）")
-            self.table.setItem(row, c, it)
+            self.table.setItem(row, c if c <= 6 else c + 1, it)
         combo = QComboBox()
         for _lbl, _val in _mode_items():
             combo.addItem(_lbl, _val)
@@ -725,7 +1375,7 @@ class AccountOverviewTab(QWidget):
         _acc = r.get("account")
         combo.currentIndexChanged.connect(
             lambda _idx, _c=code, _cb=combo, _a=_acc: self._on_mode_combo(_c, _cb, account=_a))
-        self.table.setCellWidget(row, 9, combo)
+        self.table.setCellWidget(row, 7, combo)
         self._row_owner.append(gi)
         self.table.setRowHidden(row, False)
 
@@ -743,6 +1393,41 @@ class AccountOverviewTab(QWidget):
         if 0 <= gi < len(self.groups):
             self.groups[gi]["collapsed"] = not self.groups[gi]["collapsed"]
             self._fill()
+
+    def _on_context_menu(self, pos):
+        """持仓股票行右键：选股自动单（条件单）/ 做T参数 / 切换持仓操作方式。"""
+        it = self.table.itemAt(pos)
+        if it is None:
+            return
+        row = it.row()
+        if row >= len(self._row_owner) or self._row_owner[row] == -1:
+            return
+        txt = str(self.table.item(row, 0).text() or "")
+        if "(" not in txt or not txt.endswith(")"):
+            return
+        code = txt[txt.rfind("(") + 1:-1]
+        if not code:
+            return
+        name = resolve_name(code, fallback="")
+        menu = QMenu(self)
+        # 2026-12-27：「选股自动单」入口在「自动交易→账户管理→持仓表」右键（本页不重复）
+        a_tprof = menu.addAction("⚙ 做T参数…")
+        m_mode = menu.addMenu("切换持仓操作方式")
+        mode_acts = {}
+        for _lbl, _val in _mode_items():
+            _a = m_mode.addAction(_lbl)
+            mode_acts[_a] = _val
+        menu.addSeparator()
+        a_hist = menu.addAction("📜 查看历史做T明细")
+        act = menu.exec_(self.table.viewport().mapToGlobal(pos))
+        if act == a_tprof:
+            self._edit_t_profile(code=code)
+        elif act == a_hist:
+            self._show_history("%s(%s)" % (name, code), [code])
+        elif act in mode_acts:
+            self._persist_mode(code, mode_acts[act])
+            self.setToolTip("%s 操作方式：%s" % (code, _mode_label(mode_acts[act])))
+            self.refresh()
 
     def _on_double(self, item):
         if item is None:
@@ -891,6 +1576,9 @@ class AccountOverviewTab(QWidget):
             rec["note"] = v["note"]
         # 2026-12-19 用户口径：逐票操作方式 做T/解套/波段；旧 t_ratio/no_cut/add_cap_pct 清理
         rec["mode"] = _norm_mode(v)
+        # 2026-12-24：逐票清仓上限 UI 参数（0=不启用；qmt_live 白名单保留，避免同步时被抹掉）
+        rec["exit_cap_price"] = round(float(v.get("exit_cap_price") or 0), 3)
+        rec["exit_cap_ratio"] = round(float(v.get("exit_cap_ratio") or 0), 1)
         # 2026-11-14：锁定标记必须**双向**写（否则取消勾选后旧值还在）
         rec["locked"] = bool(v.get("locked") or v.get("core"))
         rec["core"] = bool(v.get("locked") or v.get("core"))
@@ -915,73 +1603,12 @@ class AccountOverviewTab(QWidget):
             QMessageBox.warning(self, "保存失败", str(e))
 
     def _edit_t_profile(self, code=None):
-        """个股专属做T参数对话框（读写 data/t_stock_profiles.json）。
-
-        mode=做T 的股票双击直接弹出；允许手设 spread/lot/rebuy/window/dir_bias，
-        回测最佳时段/差价由回测该股得出（只读展示，可一键应用）。
-        """
+        """个股做T参数（双击/弹窗）；实现复用模块级 open_t_profile_dialog（含当天预测/走势/回溯）。"""
         code = code or self._selected_code()
         if not code:
             QMessageBox.information(self, "先选一只", "请先在表里点一只股票行")
             return
-        code = str(code)[-6:]
-        try:
-            from t import stock_t_profile as STP
-            prof = STP.profile(code)
-        except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "参数库不可用", str(e)[:120])
-            return
-        d = QDialog(self); d.setWindowTitle("做T参数 · %s %s" % (code, prof.get("dynamic", {}).get("bench") or ""))
-        form = QFormLayout(d)
-        ed = {}
-        ed["spread"] = QDoubleSpinBox(); ed["spread"].setRange(0, 100); ed["spread"].setDecimals(3)
-        ed["spread"].setValue(float(prof.get("spread") or prof.get("dynamic", {}).get("best_spread") or 0.01))
-        form.addRow("最小差价(元，0=自动)", ed["spread"])
-        ed["lot"] = QSpinBox(); ed["lot"].setRange(0, 10000000); ed["lot"].setSingleStep(100)
-        ed["lot"].setValue(int(prof.get("lot") or 0))
-        form.addRow("每次股数(0=按持仓比例)", ed["lot"])
-        ed["rebuy"] = QComboBox(); ed["rebuy"].addItems(["auto(按趋势)", "always(必买回)", "never(高抛减仓)"])
-        ed["rebuy"].setCurrentIndex({"auto": 0, "always": 1, "never": 2}.get(prof.get("rebuy", "auto"), 0))
-        form.addRow("买回策略", ed["rebuy"])
-        ed["dir_bias"] = QComboBox(); ed["dir_bias"].addItems(["auto", "rts(先卖)", "tbuy(先买)"])
-        ed["dir_bias"].setCurrentIndex({"auto": 0, "rts": 1, "tbuy": 2}.get(prof.get("dir_bias", "auto"), 0))
-        form.addRow("方向偏置", ed["dir_bias"])
-        ed["enabled"] = QCheckBox(); ed["enabled"].setChecked(bool(prof.get("enabled", True)))
-        form.addRow("启用做T", ed["enabled"])
-        dyn = prof.get("dynamic", {})
-        bt_lbl = QLabel("回测最佳：点「回测」按该股近120日算最优差价/时段")
-        form.addRow("回测参考(只读)", bt_lbl)
-        btn_bt = QPushButton("🔬 回测该股最佳参数")
-        def _do_bt():
-            try:
-                from t import stock_t_profile as STP
-                res = STP.backtest_best(code, lot=max(1000, int(ed["lot"].value() or 20000)))
-                if res.get("error"):
-                    bt_lbl.setText(res["error"]); return
-                bt_lbl.setText("最优差价 %.3f元｜完成率 %.1f%%｜120日净利 %.0f元（时段参考 09:30-10:30冲高 / 13:00-14:00回落）"
-                               % (res["spread"], res["hit_rate_pct"], res["profit_120d"]))
-                bt_lbl.setProperty("bt_spread", res["spread"])
-            except Exception as e:  # noqa: BLE001
-                bt_lbl.setText("回测失败: %s" % str(e)[:80])
-        btn_bt.clicked.connect(_do_bt)
-        form.addRow(btn_bt)
-        form.addRow(QLabel("动态：振幅%.2f%%｜趋势%s｜关联%s｜最优差价%.3f元" % (
-            float(dyn.get("amp_med") or 0), dyn.get("trend") or "—",
-            dyn.get("bench") or "—", float(dyn.get("best_spread") or 0))))
-        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.accepted.connect(d.accept); bb.rejected.connect(d.reject); form.addRow(bb)
-        _do_bt()   # 打开即先算一次回测参考
-        if d.exec_() != QDialog.Accepted:
-            return
-        patch = {
-            "spread": (ed["spread"].value() or None),
-            "lot": (ed["lot"].value() or None),
-            "rebuy": ["auto", "always", "never"][ed["rebuy"].currentIndex()],
-            "dir_bias": ["auto", "rts", "tbuy"][ed["dir_bias"].currentIndex()],
-            "enabled": ed["enabled"].isChecked(),
-        }
-        STP.update(code, patch)
-        self.setToolTip("%s 做T参数已保存" % code)
+        open_t_profile_dialog(self, str(code)[-6:])
 
     def _show_history(self, label, codes):
         """双击账户行 → 弹出该账户历史做T记录（与 APK 点「成功率」弹历史一致）。"""
@@ -1300,7 +1927,10 @@ class HoldingsMergedTab(QTabWidget):
         """改 mode 后清掉算法页缓存与已加载标记，切页即按新口径重算。"""
         try:
             from ui.gui import trade_tab as TT
-            TT._BUNDLE_CACHE.clear()
+            if hasattr(TT, "reset_bundle_cache"):
+                TT.reset_bundle_cache()
+            else:
+                TT._BUNDLE_CACHE.clear()
         except Exception:  # noqa: BLE001
             pass
         for w in (getattr(self, "tt_tab", None), getattr(self, "swing_tab", None),
@@ -1308,14 +1938,20 @@ class HoldingsMergedTab(QTabWidget):
             if w is None:
                 continue
             w._loaded = False
+            w._rows_loaded = False
             w._last_auto_ts = 0.0
 
     def _on_tab_changed(self, idx):
-        """本地子页进入即刷新；做T/波段/解套为算法页，保持手动刷新。"""
-        w = self.widget(idx)
-        if w in (self.overview, self.notify_tab):
+        """2026-12-25：切到做T/波段/解套即触发首载（本地持仓瞬时出表 + 后台补算）；
+        账户/通知/做T巡诊在各自 showEvent 处理，这里不重复刷新。"""
+        try:
+            w = self.widget(idx)
+        except Exception:  # noqa: BLE001
+            return
+        if w in (getattr(self, "tt_tab", None), getattr(self, "swing_tab", None),
+                 getattr(self, "un_tab", None)):
             try:
-                w.refresh()
+                w.ensure_loaded()
             except Exception:  # noqa: BLE001
                 pass
 
@@ -1326,7 +1962,14 @@ class HoldingsMergedTab(QTabWidget):
         try:
             fn = getattr(w, "refresh", None)
             if callable(fn):
-                fn()
+                from ui.gui.trade_tab import TradeWorkbenchTab
+                if isinstance(w, TradeWorkbenchTab):
+                    try:
+                        fn(force=True)
+                    except TypeError:
+                        fn()
+                else:
+                    fn()
         except Exception as e:  # noqa: BLE001
             print("[holdings] 刷新失败: %s" % e)
 
@@ -1335,6 +1978,10 @@ class HoldingsMergedTab(QTabWidget):
             try:
                 if hasattr(w, "_loaded"):
                     w._loaded = True
-                w.refresh()
+                if hasattr(w, "refresh"):
+                    try:
+                        w.refresh(force=True)
+                    except TypeError:
+                        w.refresh()
             except Exception:  # noqa: BLE001
                 pass

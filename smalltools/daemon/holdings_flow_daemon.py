@@ -1531,26 +1531,29 @@ def _ensure_daily_kline_once():
             return
     except Exception:  # noqa: BLE001
         pass
+    ok = False
     try:
         import subprocess
-        script = os.path.join(TOOLS, "tools", "data", "add_kline_codes.py")
+        script = os.path.join(HERE, "tools", "data", "add_kline_codes.py")
         r = subprocess.run([sys.executable, script, "--all"], creationflags=_NOWIN, timeout=900,
                            capture_output=True, text=True)
         tail = (r.stdout or "").strip().splitlines()[-2:]
         print("[kline] 自动补日线:", " | ".join(tail) or "无输出")
+        ok = (r.returncode == 0)
     except Exception as e:  # noqa: BLE001
         print("[kline] 自动补日线失败:", type(e).__name__, str(e)[:120])
-    try:
-        os.makedirs(os.path.dirname(flag), exist_ok=True)
-        io.open(flag, "w", encoding="utf-8").write(today)
-    except Exception:  # noqa: BLE001
-        pass
+    if ok:
+        try:
+            os.makedirs(os.path.dirname(flag), exist_ok=True)
+            io.open(flag, "w", encoding="utf-8").write(today)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _trail_alert_once(dry=False):
     """持仓冲高回落提醒（2026-12-13）。
 
-    `short_t_exit` 2026-12-23 起 ETF 走小仓位滚动反T（t/etf_t.py），本函数仅补冲高峰值提醒
+    `short_t_exit` 2026-12-23 起 ETF 走小仓位滚动反T（t/rolling_t.py），本函数仅补冲高峰值提醒
     没有任何信号；这里用实时价 + 跨日累积的持仓峰值补一个提醒，只提醒不下单。
     开关 `TRAIL_ALERT=off` 可关。
     """
@@ -1562,7 +1565,7 @@ def _trail_alert_once(dry=False):
     except Exception as e:  # noqa: BLE001
         print("[trail] 提醒失败:", type(e).__name__, str(e)[:120])
     # ETF/LOF 做T信号（2026-12-23 起仅保留提醒；下单统一走 short_t_exit 的
-    # t/etf_t.py 小仓位滚动反T带 REVT 保证回补，避免与旧 ETF_T 双轨重复下单）
+    # t/rolling_t.py 小仓位滚动反T带 REVT 保证回补，避免与旧 ETF_T 双轨重复下单）
     try:
         from live import etf_t_signal as ETF
         ETF.run(push=not dry, exec_orders=False)
@@ -1571,7 +1574,7 @@ def _trail_alert_once(dry=False):
 
 
 def _short_t_exit_once(dry=False):
-    """短T出场（分批兑现/止损/防误卖豁免）。交易时段外不动；ETF 走小仓位滚动反T（t/etf_t.py，REVT 保证回补）。
+    """短T出场（分批兑现/止损/防误卖豁免）。交易时段外不动；ETF 走小仓位滚动反T（t/rolling_t.py，REVT 保证回补）。
 
     开关：`SHORT_T_EXIT_AUTO=report|on|off`（默认 on=按规则执行，真正卖出仍需 TRADE_LIVE=1）。
     """

@@ -112,8 +112,11 @@ BUILTIN_COMMANDS = [
      "desc": "新开 cmd 窗口停在仓库根（沙箱内跑 git 的可靠替代）",
      "argv": ["cmd.exe", "/c", "start", "", "cmd", "/k", "cd {repo}"], "cwd": "{repo}"},
     {"group": "Git", "name": "推送到 alpha dev",
-     "desc": "git push alpha dev（主线仓库；沙箱内建议在终端执行）",
+     "desc": "git push alpha dev（AlphaQuantSystem 仓库；沙箱内建议在终端执行）",
      "argv": ["git", "push", "alpha", "dev"], "cwd": "{repo}", "danger": True},
+    {"group": "Git", "name": "推送到 StockAnalysis (origin dev)",
+     "desc": "git push origin dev（StockAnalysis 仓库；当前分支 dev，沙箱拦截时请在终端执行）",
+     "argv": ["git", "push", "origin", "dev"], "cwd": "{repo}", "danger": True},
 
     # 网络（2026-12-21）：push 流程/代理客户端（XSUS 等）可能打开系统代理导致「连上 Wi-Fi 但上不了网」
     {"group": "网络", "name": "网络体检（代理/VPN/连通性）",
@@ -126,8 +129,13 @@ BUILTIN_COMMANDS = [
      "cwd": "{repo}", "danger": True},
 
     # 构建（2026-12-17：删除「APK 编译（Kotlin）」—— 与「编译 APK」重复）
-    {"group": "构建", "name": "打包 exe（onedir）",
-     "desc": "build.py --mode 1 —— 会先关掉正在运行的 exe",
+    {"group": "构建", "name": "打包 exe（并存新版，不关当前 exe）",
+     "desc": "python AutoQuant/build.py --mode 1 --no-pause —— 当前 exe 在跑时自动顺延 AutoQuant-GUI1.exe..GUI9.exe 并存，不打断现有窗口",
+     "argv": ["{python}", "{repo}/AutoQuant/build.py", "--mode", "1",
+              "--no-pause"],
+     "cwd": "{repo}", "danger": True},
+    {"group": "构建", "name": "打包 exe（覆盖默认名，--kill）",
+     "desc": "python AutoQuant/build.py --mode 1 --no-pause --kill —— 自动关闭 AutoQuant-GUI.exe 后覆盖原目录",
      "argv": ["{python}", "{repo}/AutoQuant/build.py", "--mode", "1",
               "--no-pause", "--kill"],
      "cwd": "{repo}", "danger": True},

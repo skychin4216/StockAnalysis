@@ -5,8 +5,10 @@
 - 7 信号：趋势类 = MACD/OBV/BOLL；买卖点类 = WR/RSI/SKDJ/BIAS。
 - 把「买点」「卖点」分别统计近 WIN 日内**有多少个不同信号**出了同向点 →
   buy_count / sell_count（与 APK 详情页「信号共振」卡同源：≥3 同向=强共振🔥）。
-- 强共振买🔥 = buy_count ≥ MIN 且 sell_count == 0（无反向抵消）；
-- 强共振卖🔥 = sell_count ≥ MIN 且 buy_count == 0；
+- 强共振买🔥 = 信号日当天 买>=MIN 且 当天卖点=0（同日出现卖点→买点失效）；
+  次日若出现卖点且收盘下跌（次日收盘<信号日收盘）→ 前一日买点失效；
+- 强共振卖🔥 = 信号日当天 卖>=MIN 且 当天买点=0；次日出现买点且收盘上涨→前一日失效；
+- 只看信号日当天及次日失效判定，信号日之后不做「无卖共振」后视过滤。
 - 做T 方向必须与共振方向一致，否则降级为 HOLD（既降频、又提正确率）。
 
 复用 smalltools/_resonance_engine_bt.signal_points（忠实移植 APK 的 7 信号买卖点）。
@@ -49,9 +51,27 @@ def recent_resonance(buys, sells, n, win=WIN):
     return buy_count, sell_count
 
 
-def resonance_gate(snaps, win=WIN, min_strong=MIN_STRONG, bar=None):
-    """对最近一根 K 线计算买/卖共振计数与强共振判定。
+def _day_counts(buys, sells, n):
+    """逐日「不同信号」原始买/卖计数（当日、不扩散）。"""
+    bc = [0] * (n + 1)
+    sc = [0] * (n + 1)
+    for pts in buys.values():
+        for i in pts:
+            if 0 <= i <= n:
+                bc[i] += 1
+    for pts in sells.values():
+        for i in pts:
+            if 0 <= i <= n:
+                sc[i] += 1
+    return bc, sc
 
+
+def resonance_gate(snaps, win=WIN, min_strong=MIN_STRONG, bar=None):
+    """对 bar（默认末根）计算信号日买/卖共振计数与强共振判定。
+
+    2026-12-26 细化口径：
+      买：当天 卖=0 且 买>=min_strong；次日若出现卖点且收盘下跌 → 前一日买点失效。
+      卖：当天 买=0 且 卖>=min_strong；次日若出现买点且收盘上涨 → 前一日卖点失效。
     返回 dict：buy_count/sell_count/strong_buy/strong_sell/bar/n/ok。
     ok=False 表示数据不足，调用方应视为「不构成强共振」（保守降级）。
     """
@@ -64,12 +84,25 @@ def resonance_gate(snaps, win=WIN, min_strong=MIN_STRONG, bar=None):
     cl = [float(s["close"]) for s in ss]
     vo = [float(s.get("volume") or 0) for s in ss]
     buys, sells = signal_points(hi, lo, cl, vo)
-    n = (len(ss) - 1) if bar is None else bar
-    bc, sc = recent_resonance(buys, sells, n, win)
+    last = len(ss) - 1
+    n = last if bar is None else max(0, min(int(bar), last))
+    bc, sc = _day_counts(buys, sells, last)
+    b_now, s_now = bc[n], sc[n]
+    # 信号日当天：卖=0 且 买>=min（卖侧对称）
+    buy_ok = (s_now == 0 and b_now >= min_strong)
+    sell_ok = (b_now == 0 and s_now >= min_strong)
+    # 次日失效：买点→次日卖点且收盘下跌；卖点→次日买点且收盘上涨
+    if n + 1 <= last:
+        c0, c1 = cl[n], cl[n + 1]
+        if c0 > 0 and c1 > 0:
+            if buy_ok and sc[n + 1] > 0 and c1 < c0:
+                buy_ok = False
+            if sell_ok and bc[n + 1] > 0 and c1 > c0:
+                sell_ok = False
     return {
-        "buy_count": bc, "sell_count": sc,
-        "strong_buy": bc >= min_strong and sc == 0,
-        "strong_sell": sc >= min_strong and bc == 0,
+        "buy_count": b_now, "sell_count": s_now,
+        "strong_buy": buy_ok,
+        "strong_sell": sell_ok,
         "bar": n, "n": len(ss), "ok": True,
     }
 

@@ -195,7 +195,7 @@ def configured_max_orders(default=5):
     return max(1, min(cap, 20))
 
 
-def configured_daily_max_orders(default=0):
+def configured_daily_max_orders(default=2):
     """单日最多下几笔（0=不限制）：配置文件 daily_max_orders > 环境变量 AUTO_ORDERS_DAILY_MAX。
 
     2026-12-22 用户口径「早上限制一只，只买一手」：max_orders=1 只限单轮，
@@ -212,6 +212,30 @@ def configured_daily_max_orders(default=0):
         env = os.environ.get("AUTO_ORDERS_DAILY_MAX")
         if env not in (None, ""):
             cap = int(env)
+    except (TypeError, ValueError):
+        pass
+    return max(0, int(cap or 0))
+
+
+def configured_daily_max_by_kind(kind, default=1):
+    """单日分品类最多下几只（0=不限）：ETF daily_max_etf_orders / 股票 daily_max_stock_orders。
+
+    2026-12-24 用户口径：「每一个交易日 ETF 下单数控制在 1~2（目前先 1），
+    股票下单控制在 1~3 只（目前先 1）」。配置数据与 exe「选股自动单参数」同一份。
+    """
+    key = 'daily_max_etf_orders' if kind == 'etf' else 'daily_max_stock_orders'
+    env = 'AUTO_ORDERS_DAILY_MAX_ETF' if kind == 'etf' else 'AUTO_ORDERS_DAILY_MAX_STOCK'
+    cap = default
+    try:
+        cfg = _load(AUTO_ORDERS_CONFIG, {})
+        if isinstance(cfg, dict) and cfg.get(key) is not None:
+            cap = int(cfg[key])
+    except (TypeError, ValueError):
+        pass
+    try:
+        v = os.environ.get(env)
+        if v not in (None, ''):
+            cap = int(v)
     except (TypeError, ValueError):
         pass
     return max(0, int(cap or 0))
@@ -528,6 +552,19 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     _daily_cap = configured_daily_max_orders()
     _n_auto_today = len(state.get('sent') or [])
     _daily_blocked = bool(_daily_cap and _n_auto_today >= _daily_cap)
+    # 2026-12-24 分品类单日上限（ETF / 股票分别计数，0=不限；与 auto_orders_config.json 同一份）
+    try:
+        from util.stock_filter import is_etf as _is_etf
+    except Exception:  # noqa: BLE001
+        _is_etf = lambda c: str(c)[-6:][:2] in ('51', '56', '58', '15', '16', '18')  # noqa: E731
+    _sent_auto = [str(c).replace('.SH', '').replace('.SZ', '')
+                  for c in (state.get('sent') or [])]
+    _kind_sent = {
+        'etf': sum(1 for c in _sent_auto if _is_etf(c)),
+        'stock': sum(1 for c in _sent_auto if not _is_etf(c)),
+    }
+    _kind_cap = {'etf': configured_daily_max_by_kind('etf'),
+                 'stock': configured_daily_max_by_kind('stock')}
     orders = []
     # 2026-12-23：账户级仓位额度（总仓位分层上限/单票20%/前2大55%/可用现金/持仓只数）
     # 下单前先读 QMT account.json + positions_export.json 计算额度，逐单累计扣减。
@@ -565,6 +602,13 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         bare = str(code).replace('.SH','').replace('.SZ','')
         if bare in sent:
             _skip.append((str(code), str(name), '今日已下单（去重）')); continue
+        kind = 'etf' if _is_etf(bare) else 'stock'
+        kcap = _kind_cap.get(kind) or 0
+        if kcap and _kind_sent[kind] >= kcap:
+            _skip.append((str(code), str(name),
+                          '今日%s下单已达上限 %d 只'
+                          % ('ETF' if kind == 'etf' else '股票', kcap)))
+            continue
         # 2026-12-22 四周期开关：只拦新开仓买单；开关未开的周期只模拟统计，不写 QMT。
         period_key = _PKEY.get(str(period).strip(), '')
         try:
@@ -616,6 +660,7 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
                 continue
         orders.append(_new)
         sent.add(bare)
+        _kind_sent[kind] += 1
         if len(orders) >= max_orders: break
     # 2026-12-22 回撤控制（观察/CRASH 分档）：CRASH 时中线半仓 + 同锚点上限2只（其余周期不动）
     try:

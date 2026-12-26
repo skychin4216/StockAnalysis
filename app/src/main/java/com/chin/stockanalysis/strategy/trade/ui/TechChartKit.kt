@@ -214,6 +214,23 @@ object TechChartKit {
         return one { it.buys } to one { it.sells }
     }
 
+    /**
+     * 2026-12-26：逐日原始信号计数（不做 >=2 截断）。
+     * 供「信号日当天买>=3且卖=0」判定使用（PC `_signal_points` 同口径）。
+     */
+    fun rawResonanceCounts(outcome: Outcome, n: Int): Pair<Map<Int, Int>, Map<Int, Int>> {
+        fun one(sel: (Plot) -> List<Int>): Map<Int, Int> {
+            val cnt = HashMap<Int, MutableSet<Sig>>()
+            outcome.plots.forEach { (sig, pl) ->
+                sel(pl).forEach { idx ->
+                    if (idx in 0 until n) cnt.getOrPut(idx) { HashSet() }.add(sig)
+                }
+            }
+            return cnt.mapValues { it.value.size }
+        }
+        return one { it.buys } to one { it.sells }
+    }
+
     /** 由日线快照直接构造与详情页同源的 bars（open==0 兜底 close），供埋伏扫描调用以对齐末根。 */
     fun barsOf(snaps: List<com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity>): List<TechBar> =
         snaps.map { b ->
@@ -435,7 +452,8 @@ object TechChartKit {
         val pairedBuyText = pairedStats(buyRes, code)
         // 2026-11-18：有效性结论上卡片——历史「买共振→T+1开盘→卖共振/到期」均收益≤0 的票
         // （如兖矿持续阴跌）直接标"共振买入无效"，与埋伏扫描口径一致，避免用户误买。
-        val eff = ResonanceTradeAlgo.effectiveness(bars, resBuyMap, resSellMap, code)
+        val (rawEffBuy, rawEffSell) = rawResonanceCounts(outcome, n)
+        val eff = ResonanceTradeAlgo.effectiveness(bars, rawEffBuy, rawEffSell, code)
         val effWarning = if (eff.n >= 2 && !eff.valid)
             "⛔ 共振买入无效：历史 ${eff.n} 笔均收益 ${"%.2f".format(eff.avgPct)}% / 胜率 ${"%.0f".format(eff.winPct)}%，此票不适合按共振买（持续下跌风险）"
         else ""

@@ -167,8 +167,10 @@ def _live_map(plans):
         px = q.get("price")
         if not px:
             continue
-        lv = TR.live_levels(p, px, label=label,
-                            prev_close=q.get("pre_close"), now_open=q.get("open"))
+        # 2026-12-24：改走 live_tiers（同一份当日修正区间 + 三档低吸/高抛），
+        # 与 t/rolling_t.plan_t 实盘挂单价共用单一事实源。
+        lv = TR.live_tiers(p, px, label=label,
+                           prev_close=q.get("pre_close"), now_open=q.get("open"))
         if lv:
             lv["price"] = px
             lv["time"] = q.get("time") or ""
@@ -338,6 +340,9 @@ def render(plans, gen_date="", only_enough=False, live_map=None):
         if lv:
             lines.append("  ⚡ 当日修正（%s）：低吸 %.2f / 高抛 %.2f  ← 现价 %.2f"
                          % (lv.get("label") or "盘中", lv["low"], lv["high"], lv.get("price") or 0))
+            if lv.get("buy_tiers") and lv.get("sell_tiers"):
+                lines.append("  ↳ 档位 " + "/".join(_fmt(x) for x in lv["buy_tiers"]) +
+                             " ｜ " + "/".join(_fmt(x) for x in lv["sell_tiers"]))
         _tl = stock_timing_line(c6)
         if _tl:
             lines.append(_tl)

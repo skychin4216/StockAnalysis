@@ -20,11 +20,10 @@ import kotlin.math.min
  *   买共振后未出卖共振的票 f5 +2.3~2.7%/胜率 59~62%，
  *   已出卖共振的票 +0.1~0.5%/47%（约等于基线）→「未卖」过滤成立。
  *
- * 口径与 PC `_resonance_gate.state_of_snaps` 完全一致：
- *   7 信号（TechSignalEngine 同判据），每个信号点向 ±TOL(2) 日扩散标记（不 compress），
- *   当日不同信号数 >=2 算共振；
- *   activeBuy = 最近 [fresh] 日内存在 t0 使 buyStrength(t0)>=minStrong
- *             且 (t0, 末根] 无卖点共振。
+ * 口径与 PC `_resonance_gate.state_of_snaps` 完全一致（2026-12-26 信号日细化）：
+ *   7 信号（TechSignalEngine 同判据）逐日原始计数（当日、不扩散），
+ *   activeBuy = 最近 [fresh] 日内存在 t0 满足：t0 当天买>=minStrong 且当天无卖点，
+ *               且 t0+1 若出现卖点则其收盘 >= t0 收盘（次日卖点+下跌→前日失效）。
  *
  * mode：report(只记日志) / boost(activeBuy +resBuyBonus / 其它 -resPenalty) /
  *       filter(硬过滤，空池自动回退) / off。
@@ -56,24 +55,33 @@ class ResonanceGateNode(
         val outcome = TechSignalEngine.evaluate(bars, TechSignalEngine.Sig.values().toSet())
             ?: return null
         val hi = n - 1
-        // ±TOL 扩散计数（不 compress）——与 PC _resonance_gate.res_maps 同口径
-        val bm = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
-        val sm = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
+        // 2026-12-26 信号日细化：逐日原始计数（同日、不扩散），供信号日/次日失效判定
+        val dayBuy = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
+        val daySell = HashMap<Int, MutableSet<TechSignalEngine.Sig>>()
         outcome.plots.forEach { (sig, pl) ->
             pl.buys.forEach { idx ->
-                if (idx in 0..hi) for (d in max(0, idx - TOL)..min(hi, idx + TOL))
-                    bm.getOrPut(d) { HashSet() }.add(sig)
+                if (idx in 0..hi) dayBuy.getOrPut(idx) { HashSet() }.add(sig)
             }
             pl.sells.forEach { idx ->
-                if (idx in 0..hi) for (d in max(0, idx - TOL)..min(hi, idx + TOL))
-                    sm.getOrPut(d) { HashSet() }.add(sig)
+                if (idx in 0..hi) daySell.getOrPut(idx) { HashSet() }.add(sig)
             }
         }
+        // ① 信号日当天：买>=minStrong 且 当天无卖点（同日卖点→买点失效）
+        // ② 次日出现卖点且收盘下跌（次日收盘<信号日收盘）→ 前一日失效
+        fun dayValid(t0: Int): Boolean {
+            val sb = dayBuy[t0]?.size ?: 0
+            val ss = daySell[t0]?.size ?: 0
+            if (!(ss == 0 && sb >= minStrong)) return false
+            if (t0 + 1 <= hi) {
+                val s1 = daySell[t0 + 1]?.size ?: 0
+                val c0 = bars[t0].close.toDouble()
+                val c1 = bars[t0 + 1].close.toDouble()
+                if (s1 > 0 && c0 > 0.0 && c1 > 0.0 && c1 < c0) return false
+            }
+            return true
+        }
         for (t0 in hi downTo max(0, hi - fresh)) {
-            if ((bm[t0]?.size ?: 0) < minStrong) continue
-            var sold = false
-            for (t in (t0 + 1)..hi) if ((sm[t]?.size ?: 0) >= minStrong) { sold = true; break }
-            if (!sold) return true to (hi - t0)
+            if (dayValid(t0)) return true to (hi - t0)
         }
         return false to -1
     }

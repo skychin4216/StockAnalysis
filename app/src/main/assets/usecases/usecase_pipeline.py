@@ -7188,43 +7188,38 @@ def _dip_row_at(ctx, snaps):
 
 @register("dip_market_gate")
 def _dip_market_gate(ctx, node, inputs):
-    """大盘恐慌门控：上证/科创50 连跌≥streakDown 且5日跌≥4% / 5日跌幅≤p5Drop / 当日大跌(dayDrop)且已连跌≥streakDown-1。"""
-    cfg = node.config
-    idx_codes = [c for c in cfg.get("indexCodes", "sh000001,sh000688").split(",") if c]
-    streak_req = int(cfg.get("streakDown", 3))
-    p5_drop = float(cfg.get("p5Drop", -6.0))
-    day_drop = float(cfg.get("dayDrop", -1.5))
-    cache = ctx.cache or {}
-    note, asof, streak_max = [], None, 0
-    fired = []
-    for code in idx_codes:
-        snaps = (cache.get(code) or {}).get("snaps") or []
-        i = _dip_row_at(ctx, snaps)
-        if i < 20:
-            continue
-        s = snaps[i]
-        asof = s.get("date", asof)
-        chgs = [x.get("changePct") for x in snaps[i - 9:i + 1]]
-        chgs = [c for c in chgs if c is not None]
-        streak = 0
-        for c in reversed(chgs):
-            if c < 0:
-                streak += 1
-            else:
-                break
-        streak_max = max(streak_max, streak)
-        day = s.get("changePct") or 0.0
-        c5 = snaps[i - 5]["close"] if snaps[i - 5].get("close") else 0
-        p5 = (s["close"] / c5 - 1) * 100 if c5 else 0.0
-        tag = "上证" if code == "sh000001" else "科创50"
-        hit = (streak >= streak_req and p5 <= -4.0) or p5 <= p5_drop \
-            or (day <= day_drop and streak >= max(1, streak_req - 1))
-        note.append("%s连跌%d天/5日%+.1f%%/当日%+.1f%%→%s" % (tag, streak, p5, day, "触发" if hit else "未触发"))
-        if hit:
-            fired.append(tag)
-    ok = len(fired) > 0
-    ctx.notes.append("[%s] 大盘恐慌门控: %s" % (node.id, " | ".join(note)))
-    return {"ok": ok, "date": asof, "streak": streak_max, "fired": fired, "note": " | ".join(note)}
+    """大盘买点闸（2026-12-26 改版）：三类买点任一成立即放行抄底——
+    ① 恐慌性买点（跌停家数 TOP3+成倍 / 全池跌幅 TOP3+成倍）
+    ② 左侧共振买点（四指数连续3日不创新低+收阳止跌）
+    ③ 右侧确认买点（左侧后5日内上证中阳>=1% + 多数指数放量>=1.2倍）
+    单一事实源 smalltools/market/buy_point_signal.py；APK 镜像 BuyPointGate.kt。
+    """
+    asof = getattr(ctx, "asof", None)
+    store = ctx.cache or {}
+    if not store:
+        try:
+            from kline import kline_store as KS
+            store = KS.load_store()
+        except Exception:  # noqa: BLE001
+            store = {}
+    try:
+        from market import buy_point_signal as BPS
+        state = BPS.evaluate(store=store, asof=asof)
+    except Exception as exc:  # noqa: BLE001
+        note = "买点判定失败:%s" % str(exc)[:80]
+        ctx.notes.append("[%s] %s" % (node.id, note))
+        return {"ok": False, "date": "", "streak": 0, "fired": [], "note": note,
+                "label": "无数据", "types": [], "points": {}}
+    ok = bool(state.get("any_ok"))
+    label = state.get("label") or "无买点"
+    types = state.get("types") or []
+    note = state.get("note") or label
+    ctx.notes.append("[%s] 大盘买点闸:%s | %s" % (node.id, "触发 " + label if ok else "未触发", note))
+    return {"ok": ok, "date": state.get("date") or "", "streak": 0, "fired": types,
+            "note": note, "label": label, "types": types,
+            "points": {"panic": state.get("panic") or {},
+                       "left": state.get("left") or {},
+                       "right": state.get("right") or {}}}
 
 
 @register("dip_stock_signal")

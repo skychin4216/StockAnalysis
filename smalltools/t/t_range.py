@@ -75,11 +75,22 @@ def full_code(code):
 
 
 def snaps_of(code, days=160):
+    """按票取最近 days 根日线（kline_store 分片优先，绝不静默回退全量）。
+
+    2026-12-24 修：原实现经 `review.review_tools._Bars` 取数，该模块导入
+    `report.table_img` 在 bootstrap 改写 sys.path 后失败，异常被这里静默吞掉
+    → build_plan / batch / refine 全部返回「K线不足」，T-1 做T区间计划落盘为空
+    （data/t_plans/2026-12-23.json 只剩 error）。改走单一事实源 kline_store
+    的分片接口，缺票就是缺票，不付 400MB 全量代价。
+    """
     try:
-        from review.review_tools import _Bars
-        return (_Bars().snaps(full_code(code)) or [])[-days:]
+        from kline.kline_store import load_store_for
+        st = load_store_for([full_code(code)], bars=days) or {}
+        for _k, v in st.items():
+            return (v or {}).get("snaps") or []
     except Exception:  # noqa: BLE001
         return []
+    return []
 
 
 def _median(xs):
@@ -529,9 +540,35 @@ def tiers(rng, n=3):
     }
 
 
+def live_tiers(plan, price, label="", prev_close=None, now_open=None, n=3):
+    """盘中档位单一事实源（2026-12-24 用户口径：预测区间档位 = 实盘挂单价）。
+
+    `live_levels` 给当日修正后的 [low, high]，再按 `tiers()` 切 n 档低吸 / n 档高抛；
+    返回同时含 low/high/amp_pct/bias/gap_pct/label 与 buy_tiers/sell_tiers，
+    供 `t_plan_text._live_map`（计划书）与 `t/rolling_t.plan_t`（实盘挂单）共用，
+    避免「计划书一套档位、QMT 挂单另一套」。
+    """
+    lv = live_levels(plan, price, label=label, prev_close=prev_close, now_open=now_open)
+    if not lv:
+        return None
+    t = tiers({"pred_low": lv["low"], "pred_high": lv["high"]}, n=n)
+    out = dict(lv)
+    out.update(t)
+    out["price"] = round(float(price), 3)
+    return out
+
+
 def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
-           state="OSCILLATION", slot="", down_streak=None, up_streak=None, snaps=None):
-    """T 日早盘修正：情绪(+大盘多日regime) → 区间；再交 _t_decision 定方向。"""
+           state="OSCILLATION", slot="", down_streak=None, up_streak=None, snaps=None,
+           code=None):
+    """T 日早盘修正：情绪(+大盘多日regime) → 区间；再交 _t_decision 定方向。
+
+    code：标的代码（可传裸码或带前缀）。2026-12-24 修：原实现内部用了未定义的
+    `code` 变量，异常被 `except Exception: pass` 静默吞掉 → 除权检测恒不生效、
+    大盘闸恒用上证（688/创业板票没有按 bench_of 选所属板块指数）。
+    未显式传时回落到 build_plan 产物里的 rng["code"]。
+    """
+    _code = str(code or rng.get("code") or "")
     if down_streak is None or up_streak is None:
         try:
             _ms = market_streak()
@@ -548,16 +585,21 @@ def refine(rng, stock_open, market_gap=0.0, sector_chg=0.0, breadth=None,
     try:
         from t.t_decision import decide
         ex_div = False
-        try:
-            from dividend.dividend_drift import ex_div_check
-            ctx = ex_div_check(full_code(code), snaps)
-            ex_div = bool(ctx.get("is_ex_div"))
-        except Exception:
-            pass
+        _snaps = snaps
+        if _code:
+            try:
+                from dividend.dividend_drift import ex_div_check
+                if not _snaps:
+                    _snaps = snaps_of(_code)
+                ctx = ex_div_check(full_code(_code), _snaps or [])
+                ex_div = bool(ctx.get("is_ex_div"))
+            except Exception:
+                pass
         _bc = "sh000001"
         try:
             from screen.bench_gate import bench_of
-            _bc = bench_of(full_code(code))
+            if _code:
+                _bc = bench_of(full_code(_code))
         except Exception:
             pass
         d = decide(rng["base"], stock_open, state=state, slot=slot,
@@ -900,7 +942,8 @@ def main():
 
     if args.open > 0:
         plan["refined"] = refine(plan, args.open, args.market_gap, args.sector,
-                                 args.breadth or None, args.state, args.slot)
+                                 args.breadth or None, args.state, args.slot,
+                                 code=args.code)
 
     if args.save:
         plan["_saved"] = save_plan(plan)

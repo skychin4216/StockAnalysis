@@ -32,6 +32,77 @@ from ui.paths import app_path
 # ── 路径 ──────────────────────────────────────────────────────────────
 JOBS_PATH = app_path(os.path.join("data", "auto_jobs.json"))
 LOG_PATH = app_path(os.path.join("data", "auto_jobs_log.jsonl"))
+# 2026-12-25：任务执行通道（默认 paper 模拟盘；qmt=实盘，须二次确认 + 逐任务白名单）
+CHANNEL_PATH = app_path(os.path.join("data", "auto_jobs_channel.json"))
+RISK_PATH = app_path(os.path.join("data", "auto_jobs_risk.json"))
+LIVE_ALLOWED_TEMPLATES = ("single_buy",)   # 最小风险：仅「单票条件买入」可进实盘
+DEFAULT_CHANNEL = {"channel": "paper", "live_daily_max": 1, "daily_loss_limit": 1000.0}  # 实盘单日最多1笔；日亏损熔断1000元
+_INJECTED_LIVE_ENV = False
+
+
+def load_channel():
+    cfg = dict(DEFAULT_CHANNEL)
+    try:
+        with open(CHANNEL_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            if d.get("channel") in ("paper", "qmt"):
+                cfg["channel"] = d.get("channel")
+            try:
+                cfg["live_daily_max"] = max(1, int(d.get("live_daily_max") or 1))
+            except (TypeError, ValueError):
+                pass
+            try:
+                cfg["daily_loss_limit"] = max(0.0, float(d.get("daily_loss_limit") or 0))
+            except (TypeError, ValueError):
+                pass
+    except Exception:  # noqa: BLE001
+        pass
+    return cfg
+
+
+def save_channel(patch):
+    cfg = load_channel()
+    for k, v in (patch or {}).items():
+        if k == "channel" and v in ("paper", "qmt"):
+            cfg["channel"] = v
+        elif k == "live_daily_max":
+            try:
+                cfg["live_daily_max"] = max(1, min(50, int(v)))
+            except (TypeError, ValueError):
+                pass
+        elif k == "daily_loss_limit":
+            try:
+                cfg["daily_loss_limit"] = max(0.0, min(1000000.0, float(v)))
+            except (TypeError, ValueError):
+                pass
+    try:
+        os.makedirs(os.path.dirname(CHANNEL_PATH), exist_ok=True)
+        tmp = CHANNEL_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, CHANNEL_PATH)
+    except Exception:  # noqa: BLE001
+        pass
+    return cfg
+
+
+def _ensure_live_env():
+    """进程内把 TRADE_LIVE 置 1（仅限本进程显式创建实盘引擎时；文件总闸须已开）。"""
+    global _INJECTED_LIVE_ENV
+    v = (os.environ.get("TRADE_LIVE") or "").strip().lower()
+    if v in ("1", "true", "yes"):
+        return
+    os.environ["TRADE_LIVE"] = "1"
+    _INJECTED_LIVE_ENV = True
+
+
+def release_live_env():
+    """撤销本进程注入的 TRADE_LIVE（切回 paper / 急停时调用）。"""
+    global _INJECTED_LIVE_ENV
+    if _INJECTED_LIVE_ENV:
+        os.environ.pop("TRADE_LIVE", None)
+        _INJECTED_LIVE_ENV = False
 
 TEMPLATES = {
     "single_buy": {
@@ -130,6 +201,8 @@ def new_job(template, name="", symbol="", params=None):
         "template": template,
         "symbol": symbol,
         "enabled": False,
+        # 2026-12-25：实盘白名单（默认 False；仅 single_buy 可勾，在 QMT 实盘通道下才下真单）
+        "allow_live": False,
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "params": params or default_params(template),
         "state": {"day": "", "fired_today": 0, "bought_today": 0, "rounds_today": 0,
@@ -173,6 +246,7 @@ def load_jobs():
                 j["id"] = "j_%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"),
                                        uuid.uuid4().hex[:8])
             seen.add(j["id"])
+            j["allow_live"] = bool(j.get("allow_live")) and j.get("template") in LIVE_ALLOWED_TEMPLATES
         return jobs
     except Exception:  # noqa: BLE001
         return []
@@ -212,6 +286,259 @@ def read_log(n=200):
     except Exception:  # noqa: BLE001
         pass
     return out
+
+
+def live_orders_today():
+    """今日已提交的实盘单数（result=submitted/filled 且 live=True）。"""
+    today = _today()
+    n = 0
+    try:
+        if not os.path.isfile(LOG_PATH):
+            return 0
+        with open(LOG_PATH, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if r.get("live") and str(r.get("ts") or "")[:10] == today \
+                        and r.get("result") in ("submitted", "filled"):
+                    n += 1
+    except Exception:  # noqa: BLE001
+        pass
+    return n
+
+
+# ── 2026-12-27：日亏损熔断 / 撤单改单 / 按任务绩效归因 ─────────────────
+def _all_logs():
+    try:
+        if not os.path.isfile(LOG_PATH):
+            return []
+        with open(LOG_PATH, encoding="utf-8") as f:
+            out = []
+            for ln in f:
+                ln = ln.strip()
+                if ln:
+                    try:
+                        out.append(json.loads(ln))
+                    except ValueError:
+                        pass
+            return out
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def daily_pnl(today=None):
+    """按 FIFO 配对当日已实现卖出盈亏（仅任务管理流水范围，不含 QMT 手动成交）。"""
+    today = today or _today()
+    fifo = {}
+    pnl = 0.0
+    for r in _all_logs():
+        if r.get("result") not in ("filled", "submitted"):
+            continue
+        sym = r.get("symbol")
+        qty = int(r.get("qty") or 0)
+        px = float(r.get("price") or 0)
+        if not sym or qty <= 0 or px <= 0:
+            continue
+        side = r.get("side")
+        q = fifo.setdefault(sym, [])
+        if side == "buy":
+            q.append([qty, px])
+        elif side == "sell":
+            left = qty
+            while left > 0 and q:
+                bq, bpx = q[0]
+                take = min(left, bq)
+                if str(r.get("ts") or "")[:10] == today:
+                    pnl += (px - bpx) * take
+                left -= take
+                bq -= take
+                if bq <= 0:
+                    q.pop(0)
+                else:
+                    q[0][0] = bq
+    return round(pnl, 2)
+
+
+def _load_risk():
+    try:
+        with open(RISK_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            return d
+    except Exception:  # noqa: BLE001
+        pass
+    return {}
+
+
+def _save_risk(st):
+    try:
+        os.makedirs(os.path.dirname(RISK_PATH), exist_ok=True)
+        tmp = RISK_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, RISK_PATH)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def risk_status():
+    """日亏损熔断状态：limit<=0=关闭；tripped=True 时禁止一切任务下单。"""
+    cfg = load_channel()
+    limit = float(cfg.get("daily_loss_limit") or 0)
+    st = _load_risk()
+    today = _today()
+    if st.get("date") != today:
+        st = {"date": today, "tripped": False, "pnl": 0.0, "limit": limit,
+              "reason": "", "ts": ""}
+        _save_risk(st)
+    pnl = daily_pnl(today)
+    st["pnl"] = pnl
+    st["limit"] = limit
+    if limit > 0 and pnl <= -limit and not st.get("tripped"):
+        st["tripped"] = True
+        st["reason"] = "今日已实现亏损 %.2f 元 ≤ -%.2f 元熔断线" % (pnl, limit)
+        st["ts"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        _save_risk(st)
+    return st
+
+
+def check_daily_loss():
+    """下单前调用：返回 (是否允许, 拦截原因)。"""
+    st = risk_status()
+    if st.get("tripped"):
+        return False, "🛑 日亏损熔断：%s（到次日或手动解除后恢复）" % st.get("reason")
+    return True, ""
+
+
+def trip_daily_loss(reason="人工熔断"):
+    st = risk_status()
+    st["tripped"] = True
+    st["reason"] = reason
+    st["ts"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    _save_risk(st)
+    return st
+
+
+def reset_daily_loss():
+    st = risk_status()
+    st["tripped"] = False
+    st["reason"] = ""
+    st["ts"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    _save_risk(st)
+    return st
+
+
+def pending_orders():
+    """在途委托：result=submitted 且未被 cancelled/filled/amended 撤销的流水。"""
+    closed = set()
+    logs = _all_logs()
+    for r in logs:
+        if r.get("cancels_order"):
+            closed.add(str(r["cancels_order"]))
+    out = []
+    for idx, r in enumerate(logs):
+        if r.get("result") == "submitted" and str(r.get("ts")) not in closed:
+            item = dict(r)
+            item["_log_idx"] = idx
+            out.append(item)
+    return out
+
+
+def cancel_order(rec, reason="人工撤单"):
+    """撤单：优先写 QMT 文件桥 cancel_orders.json，再记任务流水；paper 即时成交无在途单。"""
+    rec = rec or {}
+    ans = {"ok": False, "reason": ""}
+    order_id = str(rec.get("order_id") or "")
+    symbol = rec.get("symbol") or ""
+    bridge = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))), "data", "qmt_bridge", "orders.json")
+    if order_id and os.path.isfile(bridge):
+        try:
+            from live import qmt_bridge_order as _QBO  # noqa: PLC0415
+            r = _QBO.submit_cancel_by_order_id([order_id], reason=reason)
+            ans = {"ok": True, "reason": "已写 QMT 撤单桥接：%s（%s）"
+                   % (order_id, str(r)[:80])}
+        except Exception as e:  # noqa: BLE001
+            ans = {"ok": False, "reason": "撤单桥接失败：%s" % str(e)[:100]}
+    elif rec.get("live"):
+        ans = {"ok": False, "reason": "无 order_id，无法定位 QMT 在途单"}
+    else:
+        ans = {"ok": False, "reason": "paper 模拟盘即时成交，无在途单可撤（可改任务参数重新触发）"}
+    if ans["ok"]:
+        append_log({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "job_id": rec.get("job_id"), "job": rec.get("job"),
+                    "symbol": symbol, "side": rec.get("side"),
+                    "result": "cancelled", "cancels_order": str(rec.get("ts") or ""),
+                    "order_id": order_id, "reason": ans["reason"]})
+    return ans
+
+
+def amend_order(rec, price=None, qty=None, reason="人工改单"):
+    """改单 = 撤原单（若在途）+ 记录新参数；paper 下直接改任务参数等待下轮触发。"""
+    rec = rec or {}
+    c = cancel_order(rec, reason=reason + "（撤原单）") if rec.get("result") == "submitted" \
+        else {"ok": True, "reason": "无在途单"}
+    new_px = float(price) if price is not None else float(rec.get("price") or 0)
+    new_qty = int(qty) if qty is not None else int(rec.get("qty") or 0)
+    append_log({"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "job_id": rec.get("job_id"), "job": rec.get("job"),
+                "symbol": rec.get("symbol"), "side": rec.get("side"),
+                "price": new_px, "qty": new_qty,
+                "result": "amended", "cancels_order": str(rec.get("ts") or ""),
+                "reason": "%s：价 %.3f → 量 %d；%s"
+                          % (reason, new_px, new_qty, c.get("reason") or "")})
+    return {"ok": True, "price": new_px, "qty": new_qty, "cancel": c}
+
+
+def job_attribution(limit=200):
+    """按任务绩效归因：每任务触发数、已实现盈亏、胜率、最近触发。"""
+    jobs = {}
+    for j in load_jobs():
+        jobs[str(j.get("id"))] = {"name": j.get("name") or "", "template": j.get("template") or "",
+                                  "fires": 0, "closed": 0, "win": 0, "pnl": 0.0, "last": ""}
+    fifo = {}
+    for r in _all_logs()[-limit:]:
+        jid = str(r.get("job_id") or "")
+        if r.get("result") not in ("filled", "submitted"):
+            continue
+        if jid and jid not in jobs:
+            jobs[jid] = {"name": r.get("job") or jid, "template": r.get("template") or "",
+                         "fires": 0, "closed": 0, "win": 0, "pnl": 0.0, "last": ""}
+        st = jobs.get(jid)
+        if not st:
+            continue
+        st["fires"] += 1
+        st["last"] = max(st["last"], str(r.get("ts") or ""))
+        sym = r.get("symbol")
+        qty = int(r.get("qty") or 0)
+        px = float(r.get("price") or 0)
+        if not sym or qty <= 0 or px <= 0:
+            continue
+        q = fifo.setdefault(sym, [])
+        if r.get("side") == "buy":
+            q.append([qty, px])
+        elif r.get("side") == "sell":
+            left, pnl = qty, 0.0
+            while left > 0 and q:
+                bq, bpx = q[0]
+                take = min(left, bq)
+                pnl += (px - bpx) * take
+                left -= take
+                bq -= take
+                if bq <= 0:
+                    q.pop(0)
+                else:
+                    q[0][0] = bq
+            st["closed"] += 1
+            st["win"] += 1 if pnl > 0 else 0
+            st["pnl"] = round(st["pnl"] + pnl, 2)
+    return [(jid, st) for jid, st in jobs.items()
+            if st["fires"] or st["closed"] or st["pnl"]]
 
 
 # ── 小工具 ────────────────────────────────────────────────────────────
@@ -567,7 +894,21 @@ class JobEngine(object):
             raise RuntimeError("交易网关不可用（smalltools/trade/trade_gateway.py 未找到）")
         self._tg = tg
         self.gateway_name = gateway
+        if gateway == "qmt" and not dry_run:
+            # 2026-12-25 实盘通道（最小风险）：必须总闸 TRADE_LIVE=1，
+            # 且 gateway 最终确认 dry_run=False（否则拒绝创建实盘引擎，fail-closed）。
+            try:
+                from live import live_trade_switch as _lts  # noqa: PLC0415
+                st = _lts.status()
+            except Exception as e:  # noqa: BLE001
+                raise RuntimeError("实盘开关模块不可用：%s" % e)
+            if not st.get("TRADE_LIVE"):
+                raise RuntimeError("实盘总闸 TRADE_LIVE 未开启（data/live_trade_flags.json TRADE_LIVE=false）")
+            _ensure_live_env()
         self.gw = tg.build(gateway, dry_run=dry_run)
+        if gateway == "qmt" and not dry_run and getattr(self.gw, "dry_run", True):
+            raise RuntimeError("网关仍为 dry_run（TRADE_LIVE 未生效）：拒绝创建实盘引擎")
+        self.live = bool(gateway == "qmt" and not getattr(self.gw, "dry_run", True))
         self.jobs = load_jobs() if jobs is None else jobs
         self.last_quotes = {}
         self.last_ts = ""
@@ -636,6 +977,9 @@ class JobEngine(object):
         jobs = [j for j in self.jobs if j.get("enabled")]
         if not jobs:
             return {"ok": True, "skipped": "无启用中的任务", "orders": [], "ts": self.last_ts}
+        ok_loss, why_loss = check_daily_loss()
+        if not ok_loss:
+            return {"ok": False, "skipped": why_loss, "orders": [], "ts": self.last_ts}
         codes = self._codes()
         quotes = _rt_quote(codes) if codes else {}
         if quotes.get("_err"):
@@ -666,20 +1010,79 @@ class JobEngine(object):
                 else:
                     pos["qty"] = max(0, int(pos.get("qty") or 0) - int(it["qty"]))
         self.save()
-        return {"ok": True, "orders": done, "ts": self.last_ts, "quotes": len(quotes)}
+        return {"ok": True, "orders": done, "ts": self.last_ts, "quotes": len(quotes),
+                "live": bool(self.live), "gateway": self.gateway_name}
+
+    def _live_block_reason(self, job):
+        """实盘通道下单前的逐任务闸：返回非空=拦截原因。fail-closed。"""
+        try:
+            from live import live_trade_switch as _lts  # noqa: PLC0415
+            st = _lts.status()
+            if not st.get("TRADE_LIVE"):
+                return "TRADE_LIVE 总闸已关闭"
+            ok, why = _lts.should_live_non_period()
+            if not ok:
+                return why
+        except Exception as e:  # noqa: BLE001
+            return "实盘开关不可用：%s" % e
+        tpl = job.get("template")
+        if tpl not in LIVE_ALLOWED_TEMPLATES:
+            return "仅「单票条件买入」模板允许实盘（当前 %s）" % tpl
+        if not job.get("allow_live"):
+            return "该任务未勾选「允许实盘」"
+        cap = int(load_channel().get("live_daily_max") or 1)
+        used = live_orders_today()
+        if used >= cap:
+            return "实盘单日上限已达（%d/%d 笔）" % (used, cap)
+        return ""
 
     def _place(self, job, symbol, intent, done):
+        ok_loss, why_loss = check_daily_loss()
+        if not ok_loss:
+            rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
+                   "template": job.get("template"), "symbol": symbol,
+                   "side": intent["side"], "qty": intent["qty"],
+                   "price": intent.get("price"), "result": "blocked", "reason": why_loss}
+            append_log(rec)
+            done.append(rec)
+            return rec
+        if self.live:
+            why = self._live_block_reason(job)
+            if why:
+                rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
+                       "template": job.get("template"), "symbol": symbol,
+                       "side": intent["side"], "qty": intent["qty"],
+                       "price": intent.get("price"), "note": intent.get("note"),
+                       "dry_run": False, "live": True,
+                       "result": "blocked", "reason": why}
+                append_log(rec)
+                done.append(rec)
+                return rec
         order = self._tg.Order(symbol, intent["side"], intent["qty"],
                                intent.get("price") or 0.0, "limit",
                                reason="[%s] %s" % (job.get("name") or job.get("id"),
                                                    intent.get("note") or ""))
         res = self.gw.place([order], reason="auto_job")
+        route, order_id = "", ""
+        try:
+            _r0 = ((res.get("ok") or [{}])[0]).get("result") or {}
+            route = _r0.get("route") or ""
+            order_id = _r0.get("order_id") or ""
+        except Exception:  # noqa: BLE001
+            pass
         rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
                "template": job.get("template"), "symbol": symbol, "side": intent["side"],
                "qty": intent["qty"], "price": intent.get("price"),
-               "note": intent.get("note"), "dry_run": res.get("dry_run")}
+               "note": intent.get("note"), "dry_run": res.get("dry_run"),
+               "live": bool(self.live and not res.get("dry_run"))}
         if res.get("ok"):
-            rec["result"] = "filled"
+            if res.get("dry_run"):
+                rec["result"] = "filled"
+            else:
+                rec["result"] = "submitted"
+                rec["route"] = route or "direct"
+                if order_id:
+                    rec["order_id"] = order_id
             _mark_fire(job, intent.get("note") or intent["side"], int(intent["qty"]),
                        intent["side"])
             job.setdefault("stats", {})["fires"] = job.get("stats", {}).get("fires", 0) + 1

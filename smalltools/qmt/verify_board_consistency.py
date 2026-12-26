@@ -26,7 +26,9 @@ TOOLS = os.path.join(ROOT, 'smalltools')
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
-from util.stock_filter import is_main_board as pc_main_board  # noqa: E402
+from util.stock_filter import (is_main_board as pc_main_board,  # noqa: E402
+                               is_index as pc_is_index, is_etf as pc_is_etf,
+                               is_buyable as pc_is_buyable)
 
 QMT_SRC = os.path.join(ROOT, 'core', 'qmt', 'WBO.py')
 
@@ -52,35 +54,47 @@ CASES = [
 ]
 
 
-def load_qmt_func():
-    """从 core/qmt/WBO.py 源码里抽出 `_is_main_board` 并 exec 出来。"""
+def load_qmt_funcs():
+    """从 core/qmt/WBO.py 源码抽出 is_index / is_etf / _is_main_board / is_buyable 并 exec。"""
     src = open(QMT_SRC, encoding='utf-8').read()
-    m = re.search(r'^def _is_main_board\(code\):\n(?:.*\n)*?(?=^\S)', src, re.M)
-    if not m:
-        raise SystemExit('找不到 core/qmt/WBO.py::_is_main_board')
     ns = {}
-    exec(compile(m.group(0), '<qmt_is_main_board>', 'exec'), ns)
-    return ns['_is_main_board']
+    for name in ('is_index', 'is_etf', '_is_main_board', 'is_buyable'):
+        m = re.search(r'^def %s\(.*?\):\n(?:.*\n)*?(?=^\S)' % name, src, re.M)
+        if not m:
+            raise SystemExit('找不到 core/qmt/WBO.py::%s' % name)
+        exec(compile(m.group(0), '<qmt_%s>' % name, 'exec'), ns)
+    return ns['is_index'], ns['is_etf'], ns['_is_main_board'], ns['is_buyable']
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')
     args = ap.parse_args()
-    qmt = load_qmt_func()
+    qmt_index, qmt_etf, qmt_main, qmt_buyable = load_qmt_funcs()
     bad = []
-    for c in CASES:
-        a = bool(pc_main_board(c))
-        b = bool(qmt(c))
-        if a != b:
-            bad.append((c, a, b))
-        if args.verbose or a != b:
-            print('%-12s PC=%-5s QMT=%-5s %s' % (c, a, b, '' if a == b else '<<< 漂移'))
-    print('\n用例 %d 条，漂移 %d 条' % (len(CASES), len(bad)))
+    # 2026-12-24 用户定稿：主板股票 / 指数 / ETF 三分类独立，无交叉开关；
+    # 下单可买判据 is_buyable = 主板股票 ∪ ETF。
+    variants = [
+        ("is_main_board 主板股票", pc_main_board, qmt_main),
+        ("is_index 指数", pc_is_index, qmt_index),
+        ("is_etf ETF", pc_is_etf, qmt_etf),
+        ("is_buyable 可买(主板∪ETF)", pc_is_buyable, qmt_buyable),
+    ]
+    for label, pcf, qmtf in variants:
+        vbad = 0
+        for c in CASES:
+            a, b = bool(pcf(c)), bool(qmtf(c))
+            if a != b:
+                bad.append((label, c, a, b))
+                vbad += 1
+            if args.verbose or a != b:
+                print('%-32s %-12s PC=%-5s QMT=%-5s %s' % (
+                    label, c, a, b, '' if a == b else '<<< 漂移'))
+        print('%-32s 用例 %d 条，漂移 %d 条' % (label, len(CASES), vbad))
     if bad:
-        print('请把 core/qmt/WBO.py::_is_main_board 改成与 stock_filter.is_main_board 同判据')
+        print('请把 core/qmt/WBO.py 判据改成与 stock_filter 同口径')
         sys.exit(1)
-    print('✅ PC / QMT 主板判据一致')
+    print('✅ PC / QMT 三分类独立判据一致（主板股票 / 指数 / ETF / 可买）')
 
 
 if __name__ == '__main__':

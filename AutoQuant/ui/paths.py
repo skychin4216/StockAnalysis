@@ -48,10 +48,21 @@ def save_user_paths(patch: dict) -> str:
     return p
 
 
+def _looks_like_repo_root(p) -> bool:
+    """仓库根判定（2026-12-26）：缺 core 时用 smalltools+data+AutoQuant 兜底。"""
+    if not p or not os.path.isdir(p):
+        return False
+    if os.path.isfile(os.path.join(p, 'core', 'qmt', 'WBO.py')):
+        return True
+    return (os.path.isdir(os.path.join(p, 'smalltools'))
+            and os.path.isdir(os.path.join(p, 'data'))
+            and os.path.isdir(os.path.join(p, 'AutoQuant')))
+
+
 def configured_repo_root() -> str:
-    """配置里保存的仓库根（校验含 core/qmt/WBO.py）。"""
+    """配置里保存的仓库根（含 core/qmt/WBO.py 或兜底三目录）。"""
     r = str(load_user_paths().get('repo_root') or '').strip()
-    if r and os.path.isfile(os.path.join(r, 'core', 'qmt', 'WBO.py')):
+    if _looks_like_repo_root(r):
         return os.path.normpath(r)
     return ''
 
@@ -111,7 +122,7 @@ def _find_repo_root() -> str:
         cur = nxt
     cands += [r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
     for root in cands:
-        if root and os.path.isfile(os.path.join(root, 'core', 'qmt', 'WBO.py')):
+        if _looks_like_repo_root(root):
             return os.path.normpath(root)
     return ''
 

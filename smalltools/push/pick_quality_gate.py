@@ -5,10 +5,14 @@
   「选出来的股票，共振信号数目必须大于等于 3，并且 K 线数据一定要更新到当日。
    并且你要记录买入信号（或者卖出信号）的时间点和价格。」
 
+用户口径（2026-12-25 收紧）：「不能出现卖信号吧，必须只有买入信号，且买入信号 ≥ 3」。
+用户口径（2026-12-26 信号日细化）：信号日当天「买信号>=3 且 当天无卖点」；同日出现卖点→买点失效；
+  次日出现卖点信号且价格下跌（次日收盘<信号日收盘）→前一日买点失效。K线末根=当日。
+
 单一事实源，PC 选股（wbo_short / push_bundle）与 APK 消费共用：
   · check(code, asof)：合并主库分片 + 短线库 + QMT 当日 kline_export，取最新日线；
-    末根日期必须等于 asof（最近交易日），且 resonance_gate.state_of_snaps 的
-    buy_strength ≥ 3 且 active_buy=True（近端无卖共振抵消）。
+    末根日期必须等于 asof（最近交易日），且 resonance_gate.state_of_snaps 满足
+    信号日口径 + active_buy=True。
   · filter_rows(doc)：过滤 push_latest.items.picks.rows，并把每只入选票的
     「信号时间 + 信号价 + 买卖共振数 + K线日期」写进 data/records/resonance_signals.jsonl
     与 doc['pick_meta']['items'][c6]，供 APK 落表/展示。
@@ -31,6 +35,8 @@ BR = os.path.join(ROOT, 'data', 'qmt_bridge')
 LEDGER = os.path.join(ROOT, 'data', 'records', 'resonance_signals.jsonl')
 MIN_BUY = 3
 _CACHE = {}
+_CACHE_AT = {}
+_CACHE_TTL = 60.0   # 秒：常驻进程里当日 K 线盘中会更新，不能一次缓存管一整天
 
 
 def full_code(code):
@@ -55,7 +61,7 @@ def _iso(d):
 def _merge_snaps(code, asof):
     """主库分片 + 短线库 + QMT 当日导出，按日期取并集（最新优先），日期统一 YYYY-MM-DD。"""
     key = (code, _iso(asof))
-    if key in _CACHE:
+    if key in _CACHE and time.time() - _CACHE_AT.get(key, 0.0) < _CACHE_TTL:
         return _CACHE[key]
     by = {}
 
@@ -104,19 +110,26 @@ def _merge_snaps(code, asof):
         if float(r.get('close') or 0) > 0:
             snaps.append(r)
     _CACHE[key] = snaps
+    _CACHE_AT[key] = time.time()
     return snaps
 
 
-def check(code, asof=None, min_buy=MIN_BUY):
-    """返回硬门槛判定 + 买卖共振数 + K线日期 + 信号价。"""
+def check(code, asof=None, min_buy=MIN_BUY, snaps=None):
+    """返回硬门槛判定 + 买卖共振数 + K线日期 + 信号价。
+
+    2026-12-26：新增可选 `snaps`（调用方传入 asof 切片日线）。生产不传时仍走
+    `_merge_snaps` 最新合并口径；回测传 asof 切片，杜绝读最新全量库造成未来函数/全灭。
+    """
     full = full_code(code)
     if not full:
         return {'ok': False, 'reason': '代码非法', 'buy_strength': 0, 'sell_strength': 0}
-    snaps = _merge_snaps(full, asof)
+    snaps = list(snaps) if snaps is not None else _merge_snaps(full, asof)
+    if asof:
+        snaps = [r for r in snaps if _iso(r.get('date')) <= _iso(asof)]
     if len(snaps) < 40:
         return {'ok': False, 'reason': '日线不足(%d根)' % len(snaps), 'buy_strength': 0, 'sell_strength': 0}
-    last = str(snaps[-1].get('date') or '')[:10]
-    asof = str(asof or last)[:10]
+    last = _iso(snaps[-1].get('date')) or str(snaps[-1].get('date') or '')[:10]
+    asof = _iso(asof) or last
     if last != asof:
         return {'ok': False, 'reason': 'K线未更新到当日(%s<%s)' % (last, asof),
                 'kline_date': last, 'buy_strength': 0, 'sell_strength': 0}
@@ -131,9 +144,24 @@ def check(code, asof=None, min_buy=MIN_BUY):
                 'buy_strength': 0, 'sell_strength': 0}
     buy, sell = int(st.get('buy_strength') or 0), int(st.get('sell_strength') or 0)
     active = bool(st.get('active_buy'))
-    ok = buy >= min_buy and active
-    return {'ok': ok, 'reason': ('OK买共振%d' % buy) if ok else
-            ('买共振%d<%d或已被卖共振%d抵消' % (buy, min_buy, sell)),
+    sig_buy = int(st.get('signal_buy') or 0)
+    sig_sell = int(st.get('signal_sell') or 0)
+    # 2026-12-26 信号日口径（细化）：当天卖=0且买>=3，且次日未出现「有卖点且收盘下跌」→ 失效。
+    # active_buy 已按同口径判定「近 fresh 日内存在合格信号日」（只看信号日当天，后视镜不检查）。
+    ok = active and RG.signal_day_ok(sig_buy, sig_sell, min_buy)
+    if ok:
+        reason = ('OK买共振%d/卖0' % sig_buy) if sig_sell == 0 else (
+            'OK买%d-卖%d=%d' % (sig_buy, sig_sell, sig_buy - sig_sell))
+    elif not active:
+        if sell > 0:
+            reason = '当日窗口含卖点(卖%d)→同日买点失效' % sell
+        elif buy < min_buy:
+            reason = '买共振%d<%d' % (buy, min_buy)
+        else:
+            reason = '买共振已过期或次日卖点+下跌失效(active_buy=False)'
+    else:
+        reason = '信号日共振未达口径(买%d/卖%d)' % (sig_buy, sig_sell)
+    return {'ok': ok, 'reason': reason,
             'code': full, 'kline_date': last, 'buy_strength': buy, 'sell_strength': sell,
             'active_buy': active, 'freshness': st.get('freshness'),
             'signal_date': snaps[-1].get('date'),
@@ -196,7 +224,7 @@ def filter_rows(doc):
                       signal_date=chk.get('signal_date'), src='push_latest')
     sec['rows'] = kept
     sec['note'] = (str(sec.get('note') or '') +
-                   ' ｜ 硬门槛：买共振≥3 且 K线末根=当日；过滤 %d 只' % len(rejects))
+                   ' ｜ 硬门槛：信号日买≥3且同日卖点=0（次日卖点+下跌则前日失效）、K线末根=当日；过滤 %d 只' % len(rejects))
     doc.setdefault('pick_meta', {}).setdefault('items', {}).update(metas)
     doc['pick_quality'] = {'asof': asof, 'kept': len(kept), 'rejected': rejects,
                            'ts': time.strftime('%Y-%m-%d %H:%M:%S')}

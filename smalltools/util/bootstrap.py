@@ -48,12 +48,60 @@ def user_paths():
         return {}
 
 
+def looks_like_repo_root(p):
+    """仓库根判定：有 core/qmt/WBO.py 为强标记；2026-12-26 增兜底——
+    缺 core（如用户只下载了 AutoQuant/smalltools/data）时用 smalltools+data+AutoQuant 三目录识别。"""
+    if not p or not os.path.isdir(p):
+        return False
+    if os.path.isfile(os.path.join(p, "core", "qmt", "WBO.py")) \
+            and os.path.isdir(os.path.join(p, "data")):
+        return True
+    return (os.path.isdir(os.path.join(p, "smalltools"))
+            and os.path.isdir(os.path.join(p, "data"))
+            and os.path.isdir(os.path.join(p, "AutoQuant")))
+
+
 def configured_repo_root():
     r = str(user_paths().get("repo_root") or "").strip()
-    if r and os.path.isfile(os.path.join(r, "core", "qmt", "WBO.py")) \
-            and os.path.isdir(os.path.join(r, "data")):
+    if r and looks_like_repo_root(r):
         return os.path.normpath(r)
     return ""
+
+
+def qmt_present():
+    """QMT 是否存在/可用（纯探测，不连接 xtquant、不需 core）。
+
+    @return dict(installed_dir, datadir, xtquant_module, bridge_dir, bridge_live)
+      installed_dir  QMT 安装目录是否存在（qmt_root() 默认 D:\\QMT）
+      datadir        <qmt_root>/datadir 是否存在（分钟/DAT 历史）
+      xtquant_module 能否 import xtquant
+      bridge_dir     <repo>/data/qmt_bridge 是否存在
+      bridge_live    文件桥心跳 live_heartbeat.json 是否 <=60s 新鲜
+    """
+    import time as _time
+    q = qmt_root()
+    bridge = os.path.join(repo_root(), "data", "qmt_bridge")
+    live = False
+    try:
+        import json as _json
+        with open(os.path.join(bridge, "live_heartbeat.json"), encoding="utf-8") as f:
+            ts = float((_json.load(f) or {}).get("ts") or 0)
+        live = bool(ts and (_time.time() - ts) <= 60)
+    except Exception:  # noqa: BLE001
+        live = False
+    try:
+        import importlib.util as _iu
+        has_xt = _iu.find_spec("xtquant") is not None
+    except Exception:  # noqa: BLE001
+        has_xt = False
+    return {
+        "installed_dir": os.path.isdir(q),
+        "qmt_root": q,
+        "datadir": os.path.isdir(os.path.join(q, "datadir")),
+        "xtquant_module": has_xt,
+        "bridge_dir": os.path.isdir(bridge),
+        "bridge_live": live,
+    }
 
 
 def qmt_root():
@@ -91,9 +139,8 @@ def repo_root():
             cands.append(os.path.abspath(os.path.join(exe_dir, *([".."] * up))))
         cands += [r"E://Android//StockAnalysis", r"D://StockAnalysis"]
         for c in cands:
-            if c and os.path.isdir(os.path.join(c, "data")) \
-                    and os.path.isfile(os.path.join(c, "core", "qmt", "WBO.py")):
-                return c
+            if looks_like_repo_root(c):
+                return os.path.normpath(c)
         return exe_dir
     cur = _SMALLTOOLS_ROOT
     for _ in range(6):

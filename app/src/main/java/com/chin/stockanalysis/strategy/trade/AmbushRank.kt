@@ -570,12 +570,13 @@ object AmbushRank {
                         tbars, com.chin.stockanalysis.strategy.techsignal.TechSignalEngine.Sig.values().toSet())
                     if (outcome != null) {
                         val (bm, sm) = com.chin.stockanalysis.strategy.trade.ui.TechChartKit
-                            .resonanceOf(outcome, tbars.size)
+                            .rawResonanceCounts(outcome, tbars.size)
                         val lastIdx = tbars.size - 1
-                        // 买共振必须没被同日卖共振抵消
-                        if ((bm[lastIdx] ?: 0) >= 3 && (sm[lastIdx] ?: 0) == 0) {
-                            resonanceBuy = bm[lastIdx] ?: 0
-                        }
+                        // 2026-12-26 信号日细化：当日买共振>=3 且当天无卖点（同日卖点→买点失效）
+                        val b = bm[lastIdx] ?: 0
+                        val s = sm[lastIdx] ?: 0
+                        val ok = (s == 0 && b >= 3)
+                        if (ok) resonanceBuy = b
                     }
                 } catch (_: Exception) { }
                 val consolidation = consolidationOf(bars, code)

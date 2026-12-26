@@ -114,6 +114,31 @@ def latest_mirror():
     return None
 
 
+def mirror_buy_dates(path):
+    """从手机镜像 real_positions 取真实买入日：{(code6, account): buy_date}。
+
+    2026-12-25：此前重建 holdings.json 时把 buy_date 丢掉，short_t_exit 只能把
+    「首次见到该票的日期」写成 entered_date（实测全部变 12-23）→ hold5 持有天数从
+    第2日起算，12-16 买入的票到第6日仍未触发到期卖出。这里读回真实 buy_date。
+    """
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        return out
+    for r in (j.get("real_positions") or []):
+        if not isinstance(r, dict):
+            continue
+        c6 = code6(r.get("stock_code"))
+        bd = str(r.get("buy_date") or r.get("buyDate") or r.get("entered_date") or "").strip()
+        if c6 and len(bd) >= 10:
+            acct = str(r.get("account_id") or r.get("account") or "main").strip() or "main"
+            out[(c6, acct)] = bd[:10]
+            out.setdefault((c6, ""), bd[:10])
+    return out
+
+
 def read_mirror(path):
     """→ [(code6, name, qty, avg, account)]
 
@@ -249,6 +274,7 @@ def main():
                   % "、".join("%s %s" % (c, n) for c, n, _, _, _ in skipped))
 
     inds = industry_map()
+    buy_dates = mirror_buy_dates(mir)
     # 2026-11-22：同(code,account)去重并合并qty（镜像重复行曾导致159915出现两条，
     # 熔断清仓重复处理）。不同账户的同一票是合法分仓，保留。
     merged = {}
@@ -280,6 +306,9 @@ def main():
             # 消费端不识该字段时忽略即可，不影响原有平铺口径
             "account": acct,
         }
+        _bd = buy_dates.get((c6, acct)) or buy_dates.get((c6, "")) or old.get("entered_date")
+        if _bd:
+            item["entered_date"] = _bd
         out.append(item)
 
     # ── 按账户分组（2026-09-28 用户需求：各 tab 是不同实仓镜像，须分批分析）──

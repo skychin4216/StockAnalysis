@@ -17,13 +17,24 @@
 python build.py                # 交互选择
 python build.py --mode 1       # 直接 onedir
 python build.py --mode 2 --no-pause
+python build.py --mode 1 --no-pause --name AutoQuant-GUI1   # 指定并存名
+python build.py --mode 1 --no-pause --kill                  # 覆盖默认名（关旧 exe）
 build.bat                      # 双击（等同交互选择）
+
+> 2026-12-27 并存打包：默认**不关正在运行的 exe**。若 `dist/AutoQuant-GUI/AutoQuant-GUI.exe`
+> 正在跑，自动顺延到 `AutoQuant-GUI1.exe` … `AutoQuant-GUI9.exe`（各自独立目录），
+> 新旧版可同时运行；只有显式 `--kill` 才关闭同名旧 exe 覆盖打包。
 ```
 
 ## 注意
 - 清理 `build/`、`dist/AutoQuant-GUI/` 时若被安全软件/沙箱拦住，只告警不中断。
 - onedir 打包后自动把 `app/src/main/assets/usecases/*.xml` 同步进产物（否则 exe 用旧选股链）。
 - 打包前会检查 kline_store.json / pklcache / usecases 是否存在。
+- 2026-12-24 外置源码模式：`run_gui.py::_enable_external_source()` 在冻结 exe 启动时把
+  PathFinder 提到 PyiFrozenImporter 之前，优先从 `STOCKANALYSIS_ROOT` 仓库加载
+  `smalltools/` 与 `AutoQuant/ui/` 源码 → 改 Python 代码只需重启 exe，无需重打包；
+  `AQ_EXTERNAL_SRC=0` 或仓库缺失时回退内置冻结版。因此**只有改 run_gui.py / 依赖库/
+  打包数据时才需要重打包**。
 """
 from __future__ import print_function
 
@@ -118,44 +129,102 @@ def _sync_usecases(dist_dir):
 
 
 def _running_exe_pids():
+    """返回 {exe名: [pid,...]}，覆盖 AutoQuant-GUI.exe / AutoQuant-GUI1.exe ... AutoQuant-GUIX.exe。"""
     try:
         out = subprocess.check_output(
-            ["tasklist", "/FI", "IMAGENAME eq AutoQuant-GUI.exe", "/FO", "CSV", "/NH"],
+            ["tasklist", "/FO", "CSV", "/NH"],
             stderr=subprocess.DEVNULL, text=True, encoding="mbcs", errors="replace")
     except Exception:
-        return []
-    return [line.split(",")[1].strip('"') for line in out.splitlines()
-            if line.lower().startswith('"autoquant-gui.exe"')]
+        return {}
+    found = {}
+    for line in out.splitlines():
+        parts = line.split(",")
+        if len(parts) < 2:
+            continue
+        img = parts[0].strip('"')
+        low = img.lower()
+        if not (low.startswith("autoquant-gui") and low.endswith(".exe")):
+            continue
+        stem = low[:-4]
+        if stem != "autoquant-gui" and not stem[len("autoquant-gui"):].isdigit():
+            continue
+        found.setdefault(img, []).append(parts[1].strip('"'))
+    return found
 
 
-def _ensure_exe_closed(kill=False):
-    """打包前必须关掉正在运行的 exe，否则 Windows 锁住 dist 里的 exe，PyInstaller 会失败。"""
-    pids = _running_exe_pids()
+def _target_name(requested=None, kill=False):
+    """2026-12-27：选一个不冲突的产物名，默认目标正在运行时自动顺延 AutoQuant-GUI1..9。
+
+    这样正在运行的 exe 不会被关闭，也不必等它退出；新包落在 dist/AutoQuant-GUI1/ 等并存目录。
+    """
+    running = _running_exe_pids()
+    if requested:
+        exe_name = requested + ".exe"
+        pids = running.get(exe_name) or []
+        if pids and not kill:
+            print("  [阻断] %s 正在运行（PID %s）；请加 --kill 关闭它，或去掉 --name 自动并存打包。"
+                  % (exe_name, ", ".join(pids)))
+            return None
+        return requested
+    for i in range(0, 10):
+        name = "AutoQuant-GUI" if i == 0 else "AutoQuant-GUI%d" % i
+        exe_name = name + ".exe"
+        pids = running.get(exe_name) or []
+        target = os.path.join(HERE, "dist", name, exe_name)
+        # 目标 exe 没在跑，但目录里已有同名 exe 且被占用（锁文件）时也顺延
+        if pids:
+            if kill:
+                print("  [ok] --kill：关闭 %s（PID %s）" % (exe_name, ", ".join(pids)))
+                try:
+                    subprocess.call(["taskkill", "/IM", exe_name, "/F"],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception as e:  # noqa: BLE001
+                    print("  [warn] taskkill 失败: %s" % e)
+                time.sleep(1.0)
+                return name
+            print("  [并存] %s 正在运行（PID %s）→ 改用 %s.exe，不关闭当前 exe"
+                  % (exe_name, ", ".join(pids), "AutoQuant-GUI%d" % (i + 1)))
+            continue
+        if i == 0 and os.path.isfile(target):
+            try:
+                with open(target, "rb"):
+                    pass
+                os.rename(target, target + ".lockprobe")
+                os.rename(target + ".lockprobe", target)
+            except Exception:
+                print("  [并存] %s 被占用 → 改用 AutoQuant-GUI1.exe" % exe_name)
+                continue
+        return name
+    print("  [FAIL] AutoQuant-GUI~AutoQuant-GUI9 均在占用，请手动清理或指定 --name")
+    return None
+
+
+def _ensure_exe_closed(name, kill=False):
+    """目标 exe 若正在运行，则按 kill 决定关闭或阻断（并存模式下目标名本就空闲）。"""
+    pids = (_running_exe_pids().get(name + ".exe") or [])
     if not pids:
         return True
-    print("  [阻断] 检测到 AutoQuant-GUI.exe 正在运行（PID %s）。" % ", ".join(pids))
-    print("         Windows 会锁住 dist/AutoQuant-GUI 里的 exe，直接打包必然失败。")
+    print("  [阻断] %s.exe 正在运行（PID %s）。" % (name, ", ".join(pids)))
     if not kill and sys.stdin and sys.stdin.isatty():
         try:
-            ans = input("         关闭它继续编译？[Y/n]：").strip().lower()
+            ans = input("         关闭它继续覆盖打包？[Y/n]：").strip().lower()
             kill = ans not in ("n", "no")
         except (EOFError, KeyboardInterrupt):
             kill = False
     if not kill:
-        print("  [FAIL] 请先关闭 exe，或加 --kill 让脚本自动关闭后重试。")
+        print("  [FAIL] 请加 --kill 关闭它，或去掉 --name 让脚本自动并存打包。")
         return False
     try:
-        subprocess.call(["taskkill", "/IM", "AutoQuant-GUI.exe", "/F"],
+        subprocess.call(["taskkill", "/IM", name + ".exe", "/F"],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception as e:  # noqa: BLE001
         print("  [FAIL] taskkill 失败: %s" % e)
         return False
-    import time
     time.sleep(1.5)
-    if _running_exe_pids():
+    if _running_exe_pids().get(name + ".exe"):
         print("  [FAIL] exe 仍在运行，请手动关闭后重试。")
         return False
-    print("  [OK] 已关闭旧 exe")
+    print("  [OK] 已关闭 %s.exe" % name)
     return True
 
 
@@ -192,8 +261,12 @@ def _sync_kline_assets(dist_dir):
             print("  [warn] 分片缓存同步失败(%s): %s" % (os.path.relpath(dst, HERE), e))
 
 
-def run(mode=1, kill=False):
-    if not _ensure_exe_closed(kill=kill):
+def run(mode=1, kill=False, name=None):
+    t0 = time.time()
+    target = _target_name(requested=name, kill=kill)
+    if not target:
+        return 2
+    if not _ensure_exe_closed(target, kill=kill):
         return 2
     opts = MINIMAL if mode == 3 else FULL
     if mode == 2 and "--onedir" in opts:
@@ -202,14 +275,14 @@ def run(mode=1, kill=False):
         opts = opts.replace("--onefile", "--onedir")
     label = {1: "onedir 完整版（推荐）", 2: "onefile 单文件",
              3: "onefile 精简（不推荐）"}.get(mode, "?")
-    print("== 打包模式 %d：%s" % (mode, label))
+    print("== 打包模式 %d：%s → %s.exe" % (mode, label, target))
     _prepare_data()
     if not _rm(os.path.join(HERE, "build")):
         return 3
-    if not _rm(os.path.join(HERE, "dist", "AutoQuant-GUI")):
+    if not _rm(os.path.join(HERE, "dist", target)):
         return 3
     args = ([sys.executable, "-m", "PyInstaller"] + split_args(opts)
-            + ["--name", "AutoQuant-GUI", "run_gui.py"])
+            + ["--name", target, "run_gui.py"])
     print("  PyInstaller 参数 %d 个，开始（onedir 约 8~12 分钟）…" % len(args))
     rc = subprocess.call(args, cwd=HERE)
     if rc != 0:
@@ -217,22 +290,25 @@ def run(mode=1, kill=False):
         return rc
     pc = os.path.join(HERE, "..", "data", "kline_store.json.pklcache")
     if os.path.exists(pc):
-        dst_dir = os.path.join(HERE, "dist", "AutoQuant-GUI", "_internal", "data")
+        dst_dir = os.path.join(HERE, "dist", target, "_internal", "data")
         try:
             os.makedirs(dst_dir, exist_ok=True)
             shutil.copy2(pc, os.path.join(dst_dir, "kline_store.json.pklcache"))
         except Exception as e:  # noqa: BLE001
             print("  [warn] pklcache 兜底复制失败: " + str(e))
     if mode == 1:
-        _sync_usecases(os.path.join("dist", "AutoQuant-GUI"))
-        _sync_kline_assets(os.path.join("dist", "AutoQuant-GUI"))
-        exe = os.path.join(HERE, "dist", "AutoQuant-GUI", "AutoQuant-GUI.exe")
+        _sync_usecases(os.path.join("dist", target))
+        _sync_kline_assets(os.path.join("dist", target))
+        exe = os.path.join(HERE, "dist", target, target + ".exe")
     else:
-        exe = os.path.join(HERE, "dist", "AutoQuant-GUI.exe")
+        exe = os.path.join(HERE, "dist", target + ".exe")
     if os.path.exists(exe):
-        print("  [OK] %s  (%d MB)" % (exe, os.path.getsize(exe) // 1024 // 1024))
+        print("  [OK] %s  (%d MB)  耗时 %.1f 秒（%.1f 分钟）"
+              % (exe, os.path.getsize(exe) // 1024 // 1024, time.time() - t0, (time.time() - t0) / 60.0))
+        if target != "AutoQuant-GUI":
+            print("  旧版 AutoQuant-GUI.exe 未受影响；新版请用：%s" % exe)
         return 0
-    print("  [FAIL] 未找到产物 exe")
+    print("  [FAIL] 未找到产物 exe（耗时 %.1f 秒）" % (time.time() - t0))
     return 1
 
 
@@ -260,15 +336,18 @@ def main():
     ap = argparse.ArgumentParser(description="AutoQuant exe 打包（合并原 3 个 bat）")
     ap.add_argument("--mode", type=int, choices=(0, 1, 2, 3), default=None)
     ap.add_argument("--no-pause", action="store_true")
-    ap.add_argument("--kill", action="store_true", help="自动关闭正在运行的 exe 后打包")
+    ap.add_argument("--kill", action="store_true", help="关闭同名正在运行的 exe 后覆盖打包（默认不关旧 exe，自动并存新版本）")
+    ap.add_argument("--name", default=None, help="指定产物名（如 AutoQuant-GUI1）；默认自动选空闲名并存")
     a = ap.parse_args()
+    t_all = time.time()
     if a.mode is not None:
         modes = [1, 2, 3] if a.mode == 0 else [a.mode]
         rc = 0
         for m in modes:
-            rc = run(m, kill=a.kill or m != modes[0])
+            rc = run(m, kill=a.kill or m != modes[0], name=a.name)
             if rc != 0:
                 break
+        print("== 总计耗时 %.1f 秒（%.1f 分钟）" % (time.time() - t_all, (time.time() - t_all) / 60.0))
         return rc
     # 交互模式：每次编译完回到选择界面，允许连续编译。
     rc = 0
@@ -279,12 +358,13 @@ def main():
             break
         modes = [1, 2, 3] if mode == 0 else [mode]
         for m in modes:
-            rc = run(m, kill=(not first) or a.kill)
+            rc = run(m, kill=(not first) or a.kill, name=a.name)
             if rc == 2:
                 break
             first = False
         try:
-            ans = input("\n编译结束。回车返回选择界面，输入 q 退出：").strip().lower()
+            ans = input("\n编译结束（累计 %.1f 秒）。回车返回选择界面，输入 q 退出："
+                        % (time.time() - t_all)).strip().lower()
         except (EOFError, KeyboardInterrupt):
             break
         if ans == "q":

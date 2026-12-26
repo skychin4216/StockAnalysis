@@ -207,7 +207,8 @@ object PcCandidateBridge {
             val sellRes = meta?.optInt("sell_resonance", 0) ?: 0
             val kd = meta?.optString("kline_date", "")?.take(10)?.replace("-", "") ?: ""
             val minCompact = minDay.replace("-", "")
-            if (buyRes in 0..2) continue
+            // 2026-12-26 信号日细化：买共振≥3 且 当日卖点=0（同日卖点→买点失效）
+            if (sellRes > 0 || buyRes in 0..2) continue
             if (kd.isNotBlank() && kd < minCompact) continue
             val sigTime = meta?.optString("signal_time", "") ?: ""
             val sigPrice = try { meta?.optDouble("signal_price", 0.0) ?: 0.0 } catch (_: Exception) { 0.0 }

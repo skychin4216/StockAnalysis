@@ -52,6 +52,8 @@ for _p in (_TOOLS, _ROOT):
 BRIDGE_DIR = os.path.join(_ROOT, "data", "qmt_bridge")
 ORDERS_PATH = os.path.join(BRIDGE_DIR, "orders.json")
 PENDING_PATH = os.path.join(BRIDGE_DIR, "short_t_exit_pending.json")
+# 2026-12-25：非 QMT 账户的「仅本地」做T/解套/波段信号留痕台账（供巡诊/复盘，禁止新建 .jsonl）
+LOCAL_ONLY_PATH = os.path.join(_ROOT, "data", "records", "local_only_orders.json")
 
 TAG_PREFIX = "STEXIT"
 SOURCE = "short_t_exit"
@@ -88,8 +90,13 @@ def _xt_code(c6):
     return c6 + (".SH" if c6[0] in "69" else ".BJ" if c6[0] in "48" else ".SZ")
 
 
-def build_order(code6, name, side, qty, price, reason="", sim=None):
-    """构造一条桥接卖单（未落盘）。sim=None 走全局账号属性；True/False 为该单显式模拟/实盘。"""
+def build_order(code6, name, side, qty, price, reason="", sim=None,
+                source=SOURCE, tag_prefix=TAG_PREFIX):
+    """构造一条桥接单（未落盘）。sim=None 走全局账号属性；True/False 为该单显式模拟/实盘。
+
+    2026-12-25：source / tag_prefix 可覆写，供 trade_gateway 的选股单标注为 AUTO|，
+    避免与做T/解套 pipeline（STEXIT| / short_t_exit）混淆。
+    """
     c6 = str(code6 or "")[-6:]
     qty = int(qty or 0)
     price = float(price or 0)
@@ -100,7 +107,7 @@ def build_order(code6, name, side, qty, price, reason="", sim=None):
         return None
     today = time.strftime("%Y-%m-%d")
     _o = {
-        "id": "%s|%s|%s|%s" % (TAG_PREFIX, today, c6, reason[:24] or "sell"),
+        "id": "%s|%s|%s|%s" % (tag_prefix, today, c6, reason[:24] or "sell"),
         "qmt_code": xt,
         "code": xt,
         "name": name or "",
@@ -111,8 +118,8 @@ def build_order(code6, name, side, qty, price, reason="", sim=None):
         "order_type": "limit",
         "reason": reason[:60],
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "source": SOURCE,
-        "tag": "%s|%s" % (TAG_PREFIX, reason[:24] or "sell"),
+        "source": source,
+        "tag": "%s|%s" % (tag_prefix, reason[:24] or "sell"),
     }
     if sim is not None:
         _o["sim"] = bool(sim)
@@ -191,19 +198,125 @@ def merge_orders(new_orders, token=None):
     return []
 
 
+def qmt_selected_codes():
+    """QMT 已入选股票（真实持仓 positions_export + 模拟持仓 sim_positions）code6 集合。
+
+    2026-12-25 用户口径：做T/解套等操作只针对 QMT 已经入选的股票（模拟或实盘都行），
+    但选股（任意周期）可以推送到 QMT 下单。此函数是做T/解套执行侧的唯一白名单。
+    """
+    out = set()
+    p = os.path.join(BRIDGE_DIR, "positions_export.json")
+    try:
+        doc = _load(p, {}) or {}
+        for x in (doc.get("positions") or []):
+            if not isinstance(x, dict):
+                continue
+            c6 = "".join(ch for ch in str(x.get("code") or "") if ch.isdigit())[-6:]
+            if len(c6) == 6:
+                out.add(c6)
+    except (OSError, ValueError):
+        pass
+    p2 = os.path.join(BRIDGE_DIR, "sim_positions.json")
+    try:
+        doc2 = _load(p2, {}) or {}
+        pos = doc2.get("positions") or {}
+        keys = pos.keys() if isinstance(pos, dict) else [
+            str(x.get("code") or "") for x in pos if isinstance(x, dict)]
+        for k in keys:
+            c6 = "".join(ch for ch in str(k) if ch.isdigit())[-6:]
+            if len(c6) == 6:
+                out.add(c6)
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def is_t_pipeline_order(o):
+    """是否做T/解套/波段 pipeline 的下单（区别于任意周期的选股单）。"""
+    o = o or {}
+    tag = str(o.get("tag") or o.get("id") or "")
+    return (str(o.get("source") or "") == SOURCE
+            or tag.startswith("STEXIT")
+            or "STEXIT|" in tag
+            or str(o.get("id") or "").startswith("STEXIT|"))
+
+
+def record_local_only(orders, reason=""):
+    """非 QMT 账户的做T/解套/波段信号留痕（所有账户本地执行，仅 QMT 账户推 QMT）。
+
+    2026-12-25 用户定稿：落 data/records/local_only_orders.json（禁止新建 .jsonl），
+    供后续巡诊/复盘；绝不发 QMT、不落待补单。
+    """
+    rows = [o for o in (orders or []) if o]
+    if not rows:
+        return 0
+    try:
+        os.makedirs(os.path.dirname(LOCAL_ONLY_PATH), exist_ok=True)
+        doc = _load(LOCAL_ONLY_PATH, {})
+        if not isinstance(doc, dict):
+            doc = {}
+        saved = list(doc.get("records") or [])
+        key_field = lambda o: str(o.get("id") or o.get("recorded_ts") or id(o))
+        have = {key_field(x) for x in saved}
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        added = 0
+        for o in rows:
+            rec = dict(o)
+            rec.update({"route": "local_only", "recorded_ts": ts,
+                        "source": SOURCE, "bridge_reason": reason or "",
+                        "no_qmt": True})
+            if key_field(rec) in have:
+                continue
+            saved.append(rec)
+            have.add(key_field(rec))
+            added += 1
+        doc["records"] = saved[-1000:]
+        doc["updated"] = ts
+        doc["columns"] = ["recorded_ts", "ts", "account", "code", "name", "side",
+                          "qty", "price", "reason", "route"]
+        _atomic_write(LOCAL_ONLY_PATH, doc)
+        return added
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def local_only_orders(n=0):
+    """读本地留痕台账（巡诊/复盘用）；n<=0 返回全部。"""
+    doc = _load(LOCAL_ONLY_PATH, {})
+    rows = list(doc.get("records") or []) if isinstance(doc, dict) else []
+    return rows if n <= 0 else rows[-n:]
+
+
 def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
     """提交卖单到 QMT 文件桥接。
 
-    返回 dict：{'ok', 'submitted', 'route', 'reasons', 'pending'}
+    返回 dict：{'ok', 'submitted', 'route', 'reasons', 'pending', 'local_only'}
 
     - ok=True：单已进 orders.json，等 QMT 策略下一轮 passorder
     - ok=False：单已落盘到 short_t_exit_pending.json（待补单），reasons 说明原因
+    - route='local_only'：非 QMT 账户的做T/解套/波段信号，仅写 local_only_orders.json
     """
     orders = [o for o in (orders or []) if o]
+    # 2026-12-25 用户定稿：
+    #   · 选股（任意周期）与账户无交集，一律可推 QMT；
+    #   · 做T/解套/波段所有账户都执行（本地留痕），但只把 qmt_live 账户信号推 QMT。
+    mirror = [o for o in orders
+              if is_t_pipeline_order(o)
+              and str(o.get("account") or "") not in ("", "qmt_live")]
+    local_n = record_local_only(mirror, reason)
+    if mirror:
+        orders = [o for o in orders if o not in mirror]
+        if not orders:
+            return {"ok": True, "submitted": 0, "route": "local_only",
+                    "reasons": ["非 QMT 账户做T/解套/波段 %d 笔仅本地执行留痕（local_only_orders.json），未发 QMT"
+                                % local_n],
+                    "pending": 0, "local_only": local_n}
     if not orders:
-        return {"ok": True, "submitted": 0, "route": "none", "reasons": [], "pending": 0}
+        return {"ok": True, "submitted": 0, "route": "none", "reasons": [],
+                "pending": 0, "local_only": local_n}
 
-    reasons = []
+    reasons = (["非 QMT 账户做T/解套/波段 %d 笔仅本地执行留痕（local_only_orders.json），未发 QMT"
+                % local_n] if mirror else [])
     token = ""
     try:
         from qmt import qmt_inner_config as _QC
@@ -218,7 +331,7 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
             "单已落盘待补单，不会丢失。")
         _save_pending(orders, reasons)
         return {"ok": False, "submitted": 0, "route": "pending",
-                "reasons": reasons, "pending": len(orders)}
+                "reasons": reasons, "pending": len(orders), "local_only": local_n}
 
     try:
         added = merge_orders(orders, token=token)
@@ -226,7 +339,7 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
         reasons.append("写 orders.json 失败：%s" % str(e)[:120])
         _save_pending(orders, reasons)
         return {"ok": False, "submitted": 0, "route": "pending",
-                "reasons": reasons, "pending": len(orders)}
+                "reasons": reasons, "pending": len(orders), "local_only": local_n}
 
     if not added:
         reasons.append("orders.json 里已存在同 id 的单（疑似重复提交），未重复写入")
@@ -242,7 +355,7 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
 
     _clear_pending(added)
     return {"ok": True, "submitted": len(added), "route": "bridge",
-            "reasons": reasons, "pending": _pending_count()}
+            "reasons": reasons, "pending": _pending_count(), "local_only": local_n}
 
 
 def _save_pending(orders, reasons):
@@ -523,10 +636,20 @@ if __name__ == "__main__":
     ap.add_argument("--status", action="store_true", help="查订单现状（含 remark）")
     ap.add_argument("--cancel-status", action="store_true", help="查撤单请求状态")
     ap.add_argument("--fills", type=int, default=0, help="查最近成交/回写（--fills 20）")
+    ap.add_argument("--local-only", type=int, default=0,
+                    help="查仅本地留痕的非QMT账户信号（--local-only 20，0=全部）")
     ap.add_argument("--cancel", action="append", default=[],
                     help="按订单 id 撤单（可重复：--cancel ID1 --cancel ID2）")
     a = ap.parse_args()
-    if a.pending:
+    if a.local_only or "--local-only" in sys.argv:
+        rows = local_only_orders(a.local_only)
+        print("local_only 留痕 %d 笔:" % len(rows))
+        for r in rows:
+            print("  %s %s %s %s %s %s @%s account=%s %s" % (
+                r.get("recorded_ts"), r.get("ts"), r.get("code"), r.get("name"),
+                r.get("side"), r.get("qty"), r.get("price"),
+                r.get("account") or "-", r.get("reason") or ""))
+    elif a.pending:
         rows = pending_orders()
         print("待补单 %d 笔:" % len(rows))
         for r in rows:

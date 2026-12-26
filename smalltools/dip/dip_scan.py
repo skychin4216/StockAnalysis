@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import sys
+import time
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
@@ -79,7 +80,7 @@ def _streak(bars):
     return n
 
 
-def scan(store=None, use_activity=True, with_usecases=False):
+def scan(store=None, use_activity=True, with_usecases=False, notify=False):
     """返回 list[dict]：四源合并后的抄底候选。
 
     with_usecases=False 时只做本地连跌榜/超跌扫描（快、不走网络）；
@@ -230,16 +231,99 @@ def scan(store=None, use_activity=True, with_usecases=False):
     except Exception:
         pass
 
-    return sorted(rows_list,
-                  key=lambda r: (-len(r["sources"]), -r["drop"]))
+    rows_list = sorted(rows_list,
+                       key=lambda r: (-len(r["sources"]), -r["drop"]))
+    if notify:
+        try:
+            notify_signals(rows_list)
+        except Exception:
+            pass
+    return rows_list
+
+
+# ── 抄底信号 → 通知（2026-12-26 改版：三类买点闸通过 + 出现信号推通知）──
+DIP_NOTIFY_STATE = os.path.join(ROOT, "data", "stats", "dip_notify_state.json")
+
+
+def notify_signals(rows, asof=None, force=False):
+    """三类买点闸通过的抄底信号推送通知（同一天同名单去重）。
+
+    未通过买点闸（恐慌性 / 左侧共振 / 右侧确认买点均未出现）时不推送、也不视为抄底信号。
+    """
+    eligible = [r for r in (rows or []) if r.get("dip_gate_ok")]
+    if not eligible:
+        try:
+            from dip.dip_confirm import index_gate
+            ok, idx = index_gate()
+        except Exception:  # noqa: BLE001
+            ok, idx = False, {}
+        return {"ok": False, "skipped": True,
+                "why": "三类买点闸未通过(%s)" % ((idx or {}).get("note") or (idx or {}).get("label") or "无买点")}
+    eligible = sorted(eligible, key=lambda r: (-len(r.get("sources") or []),
+                                               -float(r.get("drop") or 0)))[:12]
+    day = str(asof or eligible[0].get("date") or "")
+    if not day:
+        try:
+            import datetime
+            day = datetime.date.today().isoformat()
+        except Exception:  # noqa: BLE001
+            day = ""
+    key = "%s|%s" % (day, ",".join(sorted(str(r.get("code") or "") for r in eligible)))
+    state = {}
+    try:
+        with open(DIP_NOTIFY_STATE, encoding="utf-8") as f:
+            state = json.load(f) or {}
+    except Exception:  # noqa: BLE001
+        state = {}
+    if not force and state.get("last_key") == key:
+        return {"ok": False, "skipped": True, "why": "同日同名单已通知"}
+    bp_label = eligible[0].get("buy_point_label") or "买点"
+    bp_note = eligible[0].get("buy_point_note") or ""
+    title = "🔻 抄底信号 %s（%d只｜%s）" % (day or "今日", len(eligible), bp_label)
+    lines = [
+        "买点闸通过：%s（%s）" % (bp_label, bp_note),
+        "抄底候选 %d 只（仅信号·非自动下单；左侧小仓/右侧确认后分批）：" % len(eligible),
+    ]
+    for i, r in enumerate(eligible, 1):
+        lines.append("%d. %s %s 连跌%s 段跌%.1f%% RSI%.1f WR%.1f 低吸%s 高抛%s ｜%s" % (
+            i, r.get("code") or "", r.get("name") or "",
+            r.get("streak"), float(r.get("drop") or 0), float(r.get("rsi") or 0),
+            float(r.get("wr") or 0), r.get("low") or "—", r.get("high") or "—",
+            "+".join(r.get("sources") or [])))
+    content = "\n".join(lines)
+    sent = False
+    try:
+        from push import push_channel as PC
+        cfg = PC.load_notify_cfg() or {}
+        sent = bool(PC.push(title, content, cfg, kind="signal", relay=False, force=bool(force)))
+        if not sent:
+            try:
+                PC._record_notify(title, content, "signal")
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            PC.relay_push(title, content, cfg, kind="signal", force=True)
+        except Exception:  # noqa: BLE001
+            pass
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)[:120], "title": title}
+    try:
+        os.makedirs(os.path.dirname(DIP_NOTIFY_STATE), exist_ok=True)
+        with open(DIP_NOTIFY_STATE, "w", encoding="utf-8") as f:
+            json.dump({"last_key": key, "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                       "title": title}, f, ensure_ascii=False, indent=1)
+    except Exception:  # noqa: BLE001
+        pass
+    return {"ok": True, "title": title, "content": content, "sent": sent}
 
 
 def _main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--notify", action="store_true", help="出现抄底信号推送到通知")
     ap.add_argument("--with-usecase", action="store_true", help="额外跑 etf_dip/sector_ambush 打来源标记（联网，慢）")
     a = ap.parse_args()
-    rows = scan(with_usecases=a.with_usecase)
+    rows = scan(with_usecases=a.with_usecase, notify=a.notify)
     if a.json:
         print(json.dumps(rows, ensure_ascii=False, indent=1))
         return

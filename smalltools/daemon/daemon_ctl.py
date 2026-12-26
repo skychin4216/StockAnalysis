@@ -560,8 +560,22 @@ def start_one(d, force=False):
                 if os.name == "nt":
                     _flags = (subprocess.CREATE_NEW_PROCESS_GROUP
                               | subprocess.DETACHED_PROCESS | _NOWIN)
-                p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
-                                     env=_env, creationflags=_flags)
+                # 2026-12-25 事故根因：DETACHED_PROCESS 只脱离**控制台会话**，不脱离
+                # **Windows 作业对象(Job Object)**。从 IDE/工具的终端会话拉起守护时，
+                # 守护仍挂在该会话的 Job 里；08:51:23 会话关闭清场 → 8 个守护
+                #（publish/scan/holdings_flow/bridge/responder/qmt_heartbeat/
+                #  qmt_order_monitor/watchdog）在同一秒全部消失且无任何异常日志。
+                # CREATE_BREAKAWAY_FROM_JOB 让新进程**不加入父进程所在 Job**，
+                # 合成 Job(KILL_ON_JOB_CLOSE) 实测：关闭 Job 后子进程存活。
+                # 若宿主 Job 不允许 breakaway（CreateProcess 拒绝 0xC0000022），
+                # 回退原标志，不阻断启动。
+                _breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0x01000000)
+                try:
+                    p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
+                                         env=_env, creationflags=_flags | _breakaway)
+                except OSError:
+                    p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
+                                         env=_env, creationflags=_flags)
             with open(_pid_file(tag), "w", encoding="utf-8") as f:
                 f.write(str(p.pid))
             # 记录启动时间 → status 用它做「代码比进程新吗」的粗判（覆盖所有守护，

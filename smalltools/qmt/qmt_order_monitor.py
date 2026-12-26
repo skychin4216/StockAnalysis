@@ -105,6 +105,18 @@ DEFAULTS = {
     "t_max_per_stock_day": 2,
     "t_min_spread_pct": 1.5,
     "t_daily_loss_stop": True,
+    # 2026-12-27 满仓滚动尾盘放弃买回（默认关：588170 实测放弃会暴露隔夜跳空，
+    # 尾部亏损 -2000~-8000 元/笔，远劣于 +0.5% 认错买回；仅作可选兜底）。
+    # 阈值按 tick/元差价/近20日振幅自适应（低价 ETF 1%≈7tick 过高），支持按票覆盖：
+    #   mode: off / auto / ticks / pct；by_code: {"588170": {"mode":"ticks","ticks":4,"cap_ticks":1}}
+    "full_roll_abandon_mode": "off",
+    "full_roll_abandon_ticks": 0.0,
+    "full_roll_abandon_pct": 0.0,
+    "full_roll_abandon_by_code": {},
+    "full_roll_defer_cap_ticks": 0.0,   # 0=自动(≈放弃阈值的1/4，至少1tick)
+    "full_roll_defer_cap_pct": 0.2,     # 兼容旧百分比口径
+    "full_roll_defer_max_wait": 5,
+    "vp_quadrant_gate": False,
     "max_cancel_retry_sec": 25,
     "export_stale_sec": 300,
 }
@@ -183,7 +195,8 @@ def _norm_code(code):
     if c.startswith(("sh", "sz", "bj")):
         return c
     c6 = c[-6:]
-    if c6.startswith(("6", "9")):
+    # 2026-12-25 修：588170/510300 等 5 开头 ETF 属上交所，原落 sz 导致行情/分片查不到
+    if c6.startswith(("5", "6", "9")):
         return "sh" + c6
     if c6.startswith(("8", "4")):
         return "bj" + c6
@@ -231,6 +244,83 @@ def get_bars(code, ttl=60):
     snaps = [s for s in snaps if float(s.get("close") or 0) > 0]
     _BARS_CACHE[code] = (now, snaps)
     return snaps
+
+
+def tick_of(code):
+    """A股最小变动价位：ETF/LOF 0.001 元，股票 0.01 元。"""
+    c = str(code or "")[-6:]
+    return 0.001 if c[:2] in ("51", "52", "56", "58", "15", "16") else 0.01
+
+
+def amp20_yuan_of(code, sell_px=0.0, bars=None):
+    """近 20 日日内（高-低）中位振幅（元），取不到按卖价 2% 兜底。"""
+    arr = bars if bars is not None else get_bars(code)
+    amps = []
+    for s in (arr or [])[-20:]:
+        h = float(s.get("high") or 0)
+        l = float(s.get("low") or 0)
+        if h > l > 0:
+            amps.append(h - l)
+    if amps:
+        amps.sort()
+        return amps[len(amps) // 2]
+    return round(float(sell_px or 0) * 0.02, 4)
+
+
+def adaptive_abandon_threshold(code, sell_px, cfg=None, bars=None):
+    """满仓滚动尾盘放弃买回阈值：tick / 元差价优先，按近20日振幅自适应。
+
+    precedence: by_code 单票覆盖 > 全局 mode > 兼容旧 full_roll_abandon_pct。
+    返回 dict(enabled, ticks, yuan, pct, cap_ticks, cap_price, amp20, tick, source)。
+    """
+    cfg = cfg or {}
+    c6 = str(code or "")[-6:]
+    tick = tick_of(c6)
+    sell_px = float(sell_px or 0)
+    nd = 3 if tick < 0.01 else 2
+    amp20 = amp20_yuan_of(c6, sell_px=sell_px, bars=bars)
+    ov = ((cfg.get("full_roll_abandon_by_code") or {}).get(c6) or {})
+    if not isinstance(ov, dict):
+        ov = {}
+    mode = str(ov.get("mode") or cfg.get("full_roll_abandon_mode") or "off").strip().lower()
+    ticks = float(ov.get("ticks") if ov.get("ticks") is not None else
+                  (cfg.get("full_roll_abandon_ticks") or 0.0))
+    pct = float(ov.get("pct") if ov.get("pct") is not None else
+                (cfg.get("full_roll_abandon_pct") or 0.0))
+    source = "global"
+    if ov:
+        source = "by_code"
+    if mode == "off" or (mode not in ("auto", "ticks", "pct") and ticks <= 0 and pct <= 0):
+        return {"enabled": False, "ticks": 0.0, "yuan": 0.0, "pct": 0.0,
+                "cap_ticks": 0.0, "cap_price": 0.0,
+                "amp20": amp20, "tick": tick, "source": source}
+    if mode == "ticks" or ticks > 0:
+        t = max(1.0, ticks)
+        yuan = round(t * tick, 4)
+        pct = (yuan / sell_px * 100.0) if sell_px > 0 else 0.0
+        src = "manual_ticks"
+    elif mode == "pct" or pct > 0:
+        yuan = round(sell_px * pct / 100.0, 4)
+        t = max(1.0, round(yuan / tick))
+        yuan = round(t * tick, 4)
+        pct = (yuan / sell_px * 100.0) if sell_px > 0 else 0.0
+        src = "manual_pct"
+    else:
+        # auto：放弃阈值 ≈ 近20日振幅中位的 12%，下限 2 tick、上限卖价 1%；
+        # 低价 ETF 自然落在 3~5 tick，高价股按振幅同比例缩放（不被 8tick 上限压扁）
+        _auto_yuan = max(2 * tick, min(amp20 * 0.12, sell_px * 0.01))
+        t = float(max(1, int(round(_auto_yuan / tick))))
+        yuan = round(t * tick, 4)
+        pct = (yuan / sell_px * 100.0) if sell_px > 0 else 0.0
+        src = "auto_amp20"
+    cap_ticks = float(ov.get("cap_ticks") if ov.get("cap_ticks") is not None else
+                      (cfg.get("full_roll_defer_cap_ticks") or 0.0))
+    if cap_ticks <= 0:
+        cap_ticks = float(max(1, int(round(t * 0.25))))
+    cap_price = round(sell_px + cap_ticks * tick, nd)
+    return {"enabled": True, "ticks": t, "yuan": yuan, "pct": pct,
+            "cap_ticks": cap_ticks, "cap_price": cap_price,
+            "amp20": amp20, "tick": tick, "source": src + "/" + source}
 
 
 def trend_metrics(snaps, cur=0.0):
@@ -422,6 +512,17 @@ def _t_day_state(state, today):
     return td
 
 
+def _strong_next_now(code):
+    """2026-12-26：该票当前是否处于「强次日」 regime（T-1 板块涨>+0.3% / 齐涨/K涨S跌）。
+    只读 T-1 已知日线（t_preflight 单一事实源）；异常保守返回 False。"""
+    try:
+        from t import t_preflight as TPF
+        pre = TPF.analyze(TPF._norm(code))
+        return bool(pre.get("strong_next"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _t_gate(cfg, td, code):
     """T 仓新开/加腿纪律闸。返回 (允许: bool, 原因)。"""
     if cfg.get("t_daily_loss_stop", True) and td.get("loss_stop"):
@@ -446,8 +547,62 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
     rt_cutoff = str(cfg.get("reverse_t_cutoff_time") or "14:40")
     near_cutoff = str(now_hms) >= rt_cutoff
     chg = (cur / sell_px - 1.0) * 100.0
+    _nd = 3 if sell_px < 1 else 2
+    # 2026-12-26 满仓滚动 mode（ETF/高息股）：总股数不变，只在当天找高低点做差价；
+    # 卖出后等回落到低吸目标买回，涨破卖价+0.5%认错买回，截止/超时当天市价买回，绝不 defer/expire。
+    # 可选兜底：full_roll_abandon_pct>0 时，尾盘高于卖价达该阈值可放弃当天买回，
+    # 登记 FULL_ROLL_DEFER 并在后续 max_wait 日内按 cap_price 限价补回（默认关，见 §257.5）。
+    if bool(entry.get("full_roll")):
+        _stop_pct = float(entry.get("stop_up_pct") or (cfg.get("strong_next_stop_up_pct") or 0.5)) or 0.5
+        _cut = near_cutoff or mins >= float(cfg.get("reverse_t_timeout_min") or 90)
+        _ab = adaptive_abandon_threshold(entry.get("code"), sell_px, cfg)
+        if _ab["enabled"] and _cut and (cur - sell_px) >= _ab["yuan"] - 1e-9:
+            _cap = _ab["cap_price"]
+            _cap_pct = (_cap / sell_px - 1.0) * 100.0 if sell_px > 0 else 0.0
+            return {"action": "defer_full_roll", "cap_price": _cap,
+                    "cap_pct": _cap_pct, "cap_ticks": _ab["cap_ticks"],
+                    "abandon_ticks": _ab["ticks"], "abandon_yuan": _ab["yuan"],
+                    "abandon_pct": _ab["pct"], "abandon_source": _ab["source"],
+                    "max_wait": int(cfg.get("full_roll_defer_max_wait") or 5),
+                    "reason": "满仓滚动·尾盘高于卖价%.3f元(%+.1f%%≥%.0ftick/%.3f元)→放弃当天买回，"
+                              "标记FULL_ROLL_DEFER；后续≤%.3f(卖价+%.0ftick/+%.1f%%)低点补回，超期强制补回"
+                              % (cur - sell_px, chg, _ab["ticks"], _ab["yuan"],
+                                 _cap, _ab["cap_ticks"], _cap_pct)}
+        if chg >= _stop_pct:
+            _np = round(max(sell_px * (1.0 + _stop_pct / 100.0), cur * 1.002), _nd)
+            return {"action": "buyback", "new_price": _np,
+                    "reason": "满仓滚动·涨破卖价%+.1f%%(≥%.1f%%)→提前认错买回保总股数"
+                              % (chg, _stop_pct)}
+        if _cut:
+            _np = round(cur * 1.003, _nd)
+            return {"action": "buyback", "new_price": _np,
+                    "reason": "满仓滚动·截止/超时(%s)→当天市价买回保总股数(现价%.3f→买%.3f)"
+                              % (rt_cutoff, cur, _np)}
+        _step = float(entry.get("step") or 0.0)
+        _target = round(sell_px - (_step / 2.0 if _step > 0 else max(0.003, sell_px * 0.005)), _nd)
+        if cur <= _target:
+            _np = round(min(_target, cur * 1.002), _nd)
+            return {"action": "buyback", "new_price": _np,
+                    "reason": "满仓滚动·回落到低吸目标%.3f(现价%.3f %+.1f%%)→买回保总股数"
+                              % (_target, cur, chg)}
+        return {"action": "hold", "reason": "满仓滚动·等回落至%.3f(现价%.3f %+.1f%%)；截止%s必买回"
+                                            % (_target, cur, chg, rt_cutoff)}
+    # 2026-12-26 强次日（T-1 板块/上证偏强）买回规则：卖价上方 +0.5% 提前认错买回；
+    # 超时/截止不再延后到次日开盘，必须当天买回（否则次日偏强易卖飞）。
+    _strong = bool(entry.get("strong_next"))
+    _stop_pct = float(entry.get("stop_up_pct") or (cfg.get("strong_next_stop_up_pct") or 0.0))
+    if _strong and _stop_pct > 0 and chg >= _stop_pct:
+        _np = round(max(sell_px * (1.0 + _stop_pct / 100.0), cur * 1.002), _nd)
+        return {"action": "buyback", "new_price": _np,
+                "reason": "反T·强次日涨破卖价%+.1f%%(≥%.1f%%)→提前认错买回防卖飞(卖%.3f→买%.3f)"
+                          % (chg, _stop_pct, sell_px, _np)}
     if near_cutoff or mins >= float(cfg.get("reverse_t_timeout_min") or 90):
         reason = "反T截止/超时(卖价%.2f 现价%.2f %+.1f%% 截止%s)" % (sell_px, cur, chg, rt_cutoff)
+        if _strong:
+            _np = round(cur * 1.003, _nd)
+            return {"action": "buyback", "new_price": _np,
+                    "reason": reason + "｜强次日(板块涨)·不延后到次日·强制当天市价买回(现价%.3f→买%.3f)"
+                              % (cur, _np)}
         if cfg.get("reverse_t_defer_on_fly", True):
             try:
                 from t import stock_t_profile as STP
@@ -461,7 +616,6 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
         return {"action": "expire", "reason": reason}
     # 2026-12-23 回测定稿：目标折价=step/2（收益最大），且净利/亏损双闸；不满足只记录不买回
     qty = int(entry.get("qty") or 20000)
-    _nd = 3 if sell_px < 1 else 2
     _max_chase = float(cfg.get("reverse_t_max_chase_pct") or 0.0)
     _req_pup = float(cfg.get("reverse_t_chase_require_p_up") or 55.0)
     _min_profit = float(cfg.get("reverse_t_near_rebuy_min_profit_yuan") or 50.0)
@@ -476,7 +630,7 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
             lim = STP.chase_cost_limit(
                 sell_px, qty, buffer_pct=float(cfg.get("reverse_t_chase_fee_buffer_pct") or 0.05),
                 cap_pct=_max_chase)
-            pr = STP.predict_next_open()
+            pr = STP.predict_next_open(code=entry.get("code"))
         except Exception:  # noqa: BLE001
             lim = {"limit_pct": 0.0, "limit_yuan": 0.0, "fee": 0.0}
             pr = {"pred": "down", "p_up": 39.2, "votes": {}}
@@ -495,6 +649,15 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
                                  pr.get("votes") or {}, why)}
         return None
 
+    # 2026-12-24：量价四象限软闸（默认 off；开 cfg.vp_quadrant_gate=true 才拦买回）
+    if cfg.get("vp_quadrant_gate"):
+        try:
+            from t import vp_quadrant_gate as VQ
+            _vq = VQ.check_buyback(entry.get("code"))
+            if _vq and _vq.get("block"):
+                return {"action": "defer", "reason": "量价四象限闸：%s→不买回并记录" % _vq["reason"]}
+        except Exception:  # noqa: BLE001
+            pass
     if cfg.get("reverse_t_near_rebuy"):
         try:
             from t import stock_t_profile as STP
@@ -608,7 +771,62 @@ def _do_place(code, side, qty, price, reason, cfg, tag="ORDMON"):
         return {"ok": False, "why": str(e)[:120]}
 
 
-def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40"):
+def _trading_days_between(d0, d1):
+    """估算两日期之间经过的工作日数（不含节假日历，仅用于 FULL_ROLL_DEFER 超期判定）。"""
+    try:
+        a = datetime.datetime.strptime(str(d0)[:10], "%Y-%m-%d").date()
+        b = datetime.datetime.strptime(str(d1)[:10], "%Y-%m-%d").date()
+        n, cur = 0, a
+        while cur < b:
+            cur += datetime.timedelta(days=1)
+            if cur.weekday() < 5:
+                n += 1
+        return n
+    except Exception:  # noqa: BLE001
+        try:
+            return max(0, (datetime.datetime.strptime(str(d1)[:10], "%Y-%m-%d").date() -
+                           datetime.datetime.strptime(str(d0)[:10], "%Y-%m-%d").date()).days)
+        except Exception:
+            return 0
+
+
+def _full_roll_code(code):
+    """ETF/高息股默认满仓滚动（有卖必买回，总股数不变）；档案显式优先。"""
+    try:
+        from t import stock_t_profile as STP
+        return STP.roll_mode(code) == "full_roll"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def net_reduce_rebuy_allowed(code, sell_px=0.0, cfg=None):
+    """2026-12-26 改版（用户口径：用三类买点替换「冰点+四指数≥3UP」）：
+
+    NET_REDUCE 默认**不买回**（趋势向下/近5日≤-3% → 净减仓、不强制当天买回）；
+    **仅当**三类买点任一成立才允许登记回补（需要买回）：
+      ① 恐慌性买点：跌停家数 TOP3 且 >=前20日均值×2 + 全池跌幅 TOP3 且 >=前20日均值×2；
+      ② 左侧共振买点：四指数连续3日不创新低（low 逐日抬高）+ 收阳止跌；
+      ③ 右侧确认买点：左侧后5日内上证中阳(>=1.0%) + 多数指数放量(>=1.2×前5日均量)。
+    单一事实源 `market.buy_point_signal`（APK 镜像 BuyPointGate.kt）。
+    EXIT_CAP（逐票清仓上限）仍绝不回补。回补数量按 cfg['net_reduce_rebuy_ratio']
+    （默认 0.5）减半，仍受 decide_reverse_t 回落价差与亏损闸约束。
+    """
+    cfg = cfg or {}
+    if str(cfg.get("net_reduce_rebuy", "1")).strip().lower() in ("0", "false", "no", "off"):
+        return False, "net_reduce_rebuy=false"
+    try:
+        from market import buy_point_signal as BPS
+        ok, st = BPS.gate_ok()
+    except Exception as e:  # noqa: BLE001
+        return False, "三类买点读取失败:%s" % e
+    if ok:
+        return True, "买点闸通过(%s %s: %s) → 允许登记回补" % (
+            (st or {}).get("date") or "", (st or {}).get("label") or "",
+            (st or {}).get("note") or "")
+    return False, "无三类买点(%s)" % ((st or {}).get("note") or (st or {}).get("label") or "无买点")
+
+
+def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40", cfg=None):
     """把新出现的卖成交登记为反T候选（按 remark/order_id+价格+数量 去重）。"""
     seen = set(state.get("seen_fills") or [])
     today = time.strftime("%Y-%m-%d")
@@ -637,11 +855,23 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40"):
         side = str(f.get("side") or "").lower()
         if side != "sell" and not remark.startswith(("S|", "SS|", "STEXIT|")):
             continue
+        # 2026-12-24：EXIT_CAP（逐票清仓上限）绝不回补，避免把刚清掉的仓位买回来；
+        # 2026-12-26 改版：NET_REDUCE 仅「三类买点任一成立（恐慌/左侧共振/右侧确认）」时允许回补。
+        if "EXIT_CAP" in remark:
+            continue
+        net_reduce = "NET_REDUCE" in remark
         code = _norm_code(f.get("code") or "")
         px = float(f.get("price") or 0)
         qty = int(f.get("qty") or 0)
         if not code or px <= 0 or qty <= 0:
             continue
+        full_roll = ("FULL_ROLL" in remark) or _full_roll_code(code)
+        if full_roll:
+            net_reduce = False   # 满仓滚动有卖必买回，不转净减仓
+        if net_reduce:
+            ok_nr, why_nr = net_reduce_rebuy_allowed(code, px, cfg)
+            if not ok_nr:
+                continue
         key = "F|%s|%.3f|%d|%s|%s" % (code, px, qty, remark, ts[:19])
         if key in seen:
             continue
@@ -650,7 +880,8 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40"):
         _m = _re.search(r"低吸\s*([0-9.]+)", remark)
         _buy = float(_m.group(1)) if _m else 0.0
         out.append({"code": code, "sell_price": px, "qty": qty, "key": key,
-                    "source": "fills", "remark": remark,
+                    "source": "fills", "remark": remark, "net_reduce": net_reduce,
+                    "full_roll": full_roll,
                     "step": round(px - _buy, 3) if px > _buy > 0 else 0.0})
     for d in (deals_doc.get("deals") or []):
         if str(d.get("side") or "").lower() != "sell":
@@ -660,8 +891,17 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40"):
         qty = int(d.get("qty") or 0)
         tm = str(d.get("time") or "")
         oid = str(d.get("order_id") or "")
+        if "EXIT_CAP" in oid:
+            continue   # 清仓上限不登记反T（与 fills 分支同口径）
+        net_reduce = "NET_REDUCE" in oid
         if not code or px <= 0 or qty <= 0:
             continue
+        if _full_roll_code(code):
+            net_reduce = False
+        if net_reduce:
+            ok_nr, why_nr = net_reduce_rebuy_allowed(code, px, cfg)
+            if not ok_nr:
+                continue
         try:
             dsec = int(tm[:2]) * 3600 + int(tm[2:4]) * 60 + int(tm[4:6])
             now_dt = datetime.datetime.fromtimestamp(now_ts)
@@ -677,7 +917,8 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40"):
             continue
         seen.add(key)
         out.append({"code": code, "sell_price": px, "qty": qty, "key": key,
-                    "source": "deals", "remark": ""})
+                    "source": "deals", "remark": "", "net_reduce": net_reduce,
+                    "full_roll": _full_roll_code(code)})
     state["seen_fills"] = list(seen)[-400:]
     return out
 
@@ -792,7 +1033,7 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
     # 新卖成交 → 登记反T（report 模式只读不写状态）
     if cfg.get("allow_place", True) and str(cfg.get("mode") or "").lower() != "report":
         for nf in _detect_sell_fills(fills_doc, deals_doc, state, now_ts,
-                                     cutoff=str(cfg.get("reverse_t_cutoff_time") or "14:40")):
+                                     cutoff=str(cfg.get("reverse_t_cutoff_time") or "14:40"), cfg=cfg):
             rk = nf["key"]
             if rk in rt:
                 continue
@@ -804,17 +1045,63 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
                 if not dry_log:
                     log_event(_a)
                 continue
+            _sn = _strong_next_now(_code)
+            _fr = bool(nf.get("full_roll")) or _full_roll_code(_code)
+            if _fr and any(x.get("status") == "pending" and _norm_code(x.get("code")) == _code
+                           for x in (state.get("full_roll_defers") or [])):
+                _a = {"event": "full_roll_defer_block", "code": _code,
+                      "reason": "满仓滚动已有FULL_ROLL_DEFER待补回标记→暂停新开卖单避免叠加空头敞口"}
+                summary["alerts"].append({"code": _code, "reason": _a["reason"]})
+                if not dry_log:
+                    log_event(_a)
+                continue
             rt[rk] = {"code": nf["code"], "sell_price": nf["sell_price"],
                       "qty": nf["qty"], "created_ts": now_ts,
                       "created_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now_ts)),
                       "status": "wait", "source": nf.get("source"),
-                      "step": nf.get("step") or 0.0}
+                      "net_reduce": bool(nf.get("net_reduce")),
+                      "full_roll": _fr,
+                      "step": nf.get("step") or 0.0,
+                      "strong_next": _sn,
+                      "stop_up_pct": (float(cfg.get("strong_next_stop_up_pct") or 0.5)
+                                      if (_sn or _fr) else 0.0)}
             tday["counts"][_code] = int(tday["counts"].get(_code) or 0) + 1
             summary["reverse_t"].append({"event": "register", "code": nf["code"],
                                          "sell_price": nf["sell_price"], "qty": nf["qty"],
                                          "day_count": tday["counts"][_code]})
             if not dry_log:
                 log_event(summary["reverse_t"][-1])
+    # 2026-12-26 满仓滚动 FULL_ROLL_DEFER 标记补回：后续交易日低点触及 cap_price 限价补回；
+    # 超 max_wait 交易日未补回 → 按现价强制补回并告警（避免无限期裸空敞口）。
+    defers = state.setdefault("full_roll_defers", [])
+    _hms_num = int(now_hms.replace(":", ""))
+    for df in list(defers):
+        if df.get("status") != "pending":
+            continue
+        _dc = _norm_code(df.get("code"))
+        _dq = float(((quotes or {}).get(_dc) or {}).get("price") or 0)
+        _cap = float(df.get("cap_price") or 0)
+        if not _dc or _dq <= 0 or _cap <= 0:
+            continue
+        _nd = 3 if _cap < 1 else 2
+        _mw = int(df.get("max_wait") or cfg.get("full_roll_defer_max_wait") or 5)
+        _age = _trading_days_between(df.get("date") or today, today)
+        _forced = _age >= _mw
+        if not _forced and (_dq > _cap or not (930 <= _hms_num <= 1440)):
+            continue
+        _bp = round(_cap if not _forced else _dq * 1.003, _nd)
+        _res = _do_place(_dc, "buy", int(df.get("qty") or 0), _bp,
+                         "满仓滚动超期强制补回·FULL_ROLL_DEFER" if _forced else
+                         "满仓滚动标记补回·FULL_ROLL_DEFER", cfg, tag="REVT_DEFER")
+        df["status"] = "placed" if _res.get("ok") else ("pending" if not _forced else "forced_failed")
+        df["placed_price"] = _bp
+        df["placed_at"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now_ts))
+        _rec = {"event": "full_roll_defer_forced" if _forced else "full_roll_defer_fill",
+                "code": _dc, "qty": df.get("qty"), "sell_price": df.get("sell_price"),
+                "cap_price": _cap, "buy_price": _bp, "wait_days": _age, "res": _res}
+        summary["reverse_t"].append(_rec)
+        if not dry_log:
+            log_event(_rec)
     # 反T决策
     for rk, ent in list(rt.items()):
         if ent.get("status") not in ("wait", "buyback_pending"):
@@ -823,8 +1110,14 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
         q = (quotes or {}).get(code) or {}
         dec = decide_reverse_t(ent, q, cfg, now_ts=now_ts, now_hms=now_hms)
         if dec["action"] == "buyback":
-            res = _do_place(code, "buy", int(ent.get("qty") or 0), dec.get("new_price"),
-                            "反T回补", cfg, tag="REVT")
+            buy_qty = int(ent.get("qty") or 0)
+            if ent.get("net_reduce") and not ent.get("full_roll"):
+                ratio = float(cfg.get("net_reduce_rebuy_ratio") or 0.5)
+                ratio = max(0.1, min(1.0, ratio))
+                buy_qty = max(100, min(buy_qty, int(buy_qty * ratio // 100) * 100))
+            _remark = ("满仓滚动回补·保总股数" if ent.get("full_roll") else
+                       ("反T回补·NET_REDUCE三类买点" if ent.get("net_reduce") else "反T回补"))
+            res = _do_place(code, "buy", buy_qty, dec.get("new_price"), _remark, cfg, tag="REVT")
             ent["status"] = "buyback_pending" if res.get("ok") else "wait"
             ent["buyback_price"] = dec.get("new_price")
             ent["buyback_order_id"] = res.get("order_id") or ent.get("buyback_order_id")
@@ -892,6 +1185,35 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
                     if not dry_log:
                         log_event({"event": "fly_next_open_plan", "code": code, "date": today,
                                    "qty": ent.get("qty"), "reason": "预测次日高开→挂次日开盘买回计划"})
+        elif dec["action"] == "defer_full_roll":
+            # 2026-12-26 满仓滚动尾盘放弃买回（可选）：标记 FULL_ROLL_DEFER，后续低点补回；
+            # 未补回期间禁止同票新开满仓滚动卖单。
+            if ent.get("buyback_order_id"):
+                try:
+                    _do_cancel({"id": ent.get("buyback_order_id"), "code": code},
+                               {"first_seen": now_ts}, "满仓滚动放弃当天买回·撤回补单", cfg, now_ts)
+                except Exception:
+                    pass
+            ent["status"] = "deferred"
+            ent["last_action"] = dec["reason"]
+            state.setdefault("full_roll_defers", []).append({
+                "code": code, "qty": int(ent.get("qty") or 0),
+                "sell_price": ent.get("sell_price"), "cap_price": dec.get("cap_price"),
+                "cap_ticks": dec.get("cap_ticks"), "abandon_ticks": dec.get("abandon_ticks"),
+                "abandon_yuan": dec.get("abandon_yuan"), "abandon_pct": dec.get("abandon_pct"),
+                "abandon_source": dec.get("abandon_source"),
+                "max_wait": dec.get("max_wait"), "date": today,
+                "created_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now_ts)),
+                "status": "pending", "mark": "FULL_ROLL_DEFER", "reason": dec["reason"]})
+            rec = {"event": "full_roll_defer", "code": code, "date": today,
+                   "sell_price": ent.get("sell_price"), "cap_price": dec.get("cap_price"),
+                   "cap_ticks": dec.get("cap_ticks"), "abandon_ticks": dec.get("abandon_ticks"),
+                   "abandon_yuan": dec.get("abandon_yuan"), "abandon_pct": dec.get("abandon_pct"),
+                   "abandon_source": dec.get("abandon_source"),
+                   "max_wait": dec.get("max_wait"), "reason": dec["reason"]}
+            summary["reverse_t"].append(rec)
+            if not dry_log:
+                log_event(rec)
         elif dec["action"] == "defer":
             # 2026-12-23：差价/亏损不满足买回条件 → 只记录，不追单、不强行回补
             ent["status"] = "deferred"

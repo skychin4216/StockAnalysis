@@ -44,6 +44,8 @@ OUT = os.path.join(ROOT, "data", "picks", "resonance_ambush.json")
 LOOKBACK_DAYS = 5
 MAX_GAIN_PCT = 3.0
 MIN_RESONANCE = 3   # ≥3 信号同日共振才显示（与 APK ResonanceAmbushKit 一致）
+# 2026-12-25 用户口径：埋伏显示的共振信号必须「卖=0 且 买共振-卖共振 >= 3」
+MIN_NET_RESONANCE = 3
 
 
 def _bench_of(code):
@@ -101,7 +103,7 @@ def scan(store=None, max_codes=0):
         except Exception:
             _p6ind, _piind = None, None
         # 2026-11-16 用户最终口径（与 APK ResonanceAmbushKit 完全一致）：
-        #   同日 ≥3 个不同指标共振买 + 最近共振事件是买（无卖抵消）+ 只看最近3日 + 不看涨幅。
+        #   2026-12-26 细化：只看信号日当天（买>=3且卖=0；同日卖点失效；次日卖点+下跌失效）；
         #   逐日同日信号数（不 compress / 不 ±2 扩散）—— 避免簇代表日漂移误判窗口。
         win = snaps[-80:]
         sig = _signal_points(win)
@@ -114,13 +116,32 @@ def scan(store=None, max_codes=0):
             for i in ss2:
                 sell[i].add(name)
         lowest = max(0, m - 1 - LOOKBACK_DAYS)
-        last_buy = next((d for d in range(m - 1, lowest - 1, -1)
-                         if len(buy[d]) >= MIN_RESONANCE), None)
+        # 2026-12-26 信号日口径（细化）：
+        #   · 信号日当天：买信号>=3 且 当天无卖点（同日出现卖点→买点失效；日线无先后时刻，保守判失效）
+        #   · 次日失效：d+1 出现卖点信号 且 次日收盘<信号日收盘 → d 日买点失效
+        #   · 信号日之后不再做「其后无卖共振」后视过滤（之后的卖点由退出/反T处理）
+        def _signal_day_ok(bn, sn):
+            return int(sn or 0) == 0 and int(bn or 0) >= MIN_RESONANCE
+
+        def _next_day_invalid(d):
+            if d + 1 >= m:
+                return False
+            try:
+                c0 = float(win[d].get("close") or 0)
+                c1 = float(win[d + 1].get("close") or 0)
+            except (TypeError, ValueError):
+                return False
+            return (len(sell.get(d + 1, ())) > 0) and c0 > 0 and c1 > 0 and c1 < c0
+
+        last_buy = None
+        for d in range(m - 1, lowest - 1, -1):
+            if not _signal_day_ok(len(buy[d]), len(sell.get(d, ()))):
+                continue
+            if _next_day_invalid(d):
+                continue
+            last_buy = d
+            break
         if last_buy is None:
-            continue
-        # 2026-11-19 与 APK 埋伏统一：卖共振阈值≥2（K线绿点=2信号卖共振），
-        # 且"买日及之后有任何卖共振"就排除（用户口径：买入强共振后没有卖出信号）。
-        if any(len(sell.get(d, ())) >= 2 for d in range(last_buy, m)):
             continue
         # 2026-11-17 趋势必要条件（与 APK TrendGate.kt 同口径）：共振≥3 还不够，
         # 趋势必须向上/有支撑；剑桥科技这类中枢持续下移的票即使最低位共振也不入选。
@@ -158,6 +179,8 @@ def scan(store=None, max_codes=0):
             "signal_date": sig.get("date") or "",
             "signal_gain_pct": round(gain, 3),
             "buy_count": len(buy[d]),
+            "sell_count": len(sell.get(d, ())),
+            "net_buy": len(buy[d]) - len(sell.get(d, ())),
             "bench": bench_cache[bc],
             "trend_label": trend_label,
             "six_ok": _six_ok, "d_type": _d_ok,
@@ -187,6 +210,7 @@ def scan(store=None, max_codes=0):
         "lookback_days": LOOKBACK_DAYS,
         "max_gain_pct": MAX_GAIN_PCT,
         "min_resonance": MIN_RESONANCE,
+        "min_net_resonance": MIN_NET_RESONANCE,
         "scanned": scanned,
         "hit_count": len(hits),
         "groups": groups,

@@ -2,7 +2,7 @@
 
 一次性结论脚本（AB/网格/前向收益/特征挖掘），命名按主题，结论落 docs 手册
 
-- 脚本数：**32**
+- 脚本数：**36**
 - 索引：上级 [`../README.md`](../README.md)、架构 [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
 - 约定：一次性/试验脚本请放 [`../tmp/`](../tmp/README.md)，不要放本目录
 
@@ -43,6 +43,11 @@
 | `self_optimizer.py` | **回测自分析 + 自动寻优引擎（2026-12-16，手册 §190）**：诊断 → 假设生成 → **组合级**网格搜索 → 贪心迭代 → 落盘。三条硬纪律：组合级（生产同款 scan_short + top5 重排，防选择效应）/ 双口径同向（收盘 fwd5 与峰值 peak5 同时改善）/ 不删票不加负增量；另加**分段稳健 + 年度一致性 + 单年主导**三道防过拟合门槛。**只输出建议，不改生产**。 | `python smalltools/bt/self_optimizer.py --start 2008-01-01 --step 10` / `--from-json data/stats/self_optimizer.json`（复用已采集 rows 离线重搜） |
 | `slope_position_bt.py` | 「K 线走平/破位 → 该降多少仓」与「大盘按板块选基准指数」回测（2026-11-14）。 | `python smalltools/bt/slope_position_bt.py` |
 | `t_avg_pred.py` | 交易日均价(VWAP代理)预测 + 均价上下做T + 量化V/倒V 收割（2026-10-14 新增） | `python smalltools/bt/t_avg_pred.py` |
+| `t_buy_point_ab.py` | 做T × 三类买点 A/B（2026-12-26，手册 §257）：满仓滚动(有卖必买回) vs 分仓滚动、预检准入对照、三类买点分桶，落 `data/stats_archive/t_buy_point_ab.json`。 | `python smalltools/bt/t_buy_point_ab.py` |
+| `t_full_roll_defer_bt.py` | 满仓滚动「尾盘放弃买回 + 次日/后续低点补回」阈值网格回测（2026-12-26，手册 §257.5）：认错买回 vs 尾盘放弃 vs 日内放弃，落 `data/stats_archive/t_full_roll_defer_bt.json`。 | `python smalltools/bt/t_full_roll_defer_bt.py` |
+| `limit_trend_d1_d5_bt.py` | 涨停强趋势 D+1~D+5 盈利概率专项回测（2026-12-26，手册 §257.6）：信号日收盘 / 次日开盘两种入场，逐日胜率与「任一 D 盈利」概率，落 `data/stats_archive/limit_trend_d1_d5_bt.json`。 | `python smalltools/bt/limit_trend_d1_d5_bt.py --start 2023-01-01` |
+| `gate_isolation_ab.py` | 短中线回落的闸门隔离归因（2026-12-26，手册 §257.7）：`PICK_QUALITY_GATE` / `WBO_RES_REQUIRE` / `SHORT_IDX_GATE` / 三类买点逐项开关 A/B，落 `data/stats_archive/gate_isolation_ab.json`。 | `python smalltools/bt/gate_isolation_ab.py` |
+| `right_confirm_bt.py` | 三类买点右侧入场确认 A/B 形态回测 + 满仓滚动自适应放弃阈值分档表（2026-12-27，手册 §257.8），落 `data/stats_archive/right_confirm_bt.json`。 | `python smalltools/bt/right_confirm_bt.py` |
 | `t_exit_guard_bt.py` | 短T出场「防误卖」A/B：BASELINE(+1%/3% 分档+1.5% 回撤) vs 龙头/强趋势/wave 刚启动豁免（2026-12-08） | `python smalltools/bt/t_exit_guard_bt.py [--days 500 --offset 0]` |
 | `t_exit_portfolio_bt.py` | 短T出场「四层递进」第2/3层：**组合级 A/B**（真实资金/仓位/流动性约束 + 一字板卖不掉，逐日盯市净值曲线）+ **分层选参**（大盘三态×β档×龙头强趋势，样本内选参→样本外检验）。双口径输出：受约束（真实组合）/ 无约束（所有信号都成交，臂之间可比）。手册 §193。 | `python smalltools/bt/t_exit_portfolio_bt.py [--days 500 --offset 0]` |
 | `usecase_bt_accuracy.py` | 最新 XML usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增） | `python smalltools/bt/usecase_bt_accuracy.py` |

@@ -269,9 +269,11 @@ def hm_add_signal(ctx, node, inputs):
             rng = predict_range(snaps)
         except Exception:
             continue
+        if not rng:
+            continue
         # 简单规则：现价贴近区间下沿 + 大盘非 BEARISH → 可加仓摊低成本
-        low = rng.get("low")
-        high = rng.get("high")
+        low = rng.get("pred_low") or rng.get("low")
+        high = rng.get("pred_high") or rng.get("high")
         if not low or not high:
             continue
         pos = (cur - low) / (high - low) if high > low else 0.5

@@ -345,6 +345,10 @@ class TTradeEngine(private val context: Context) {
 
         // 趋势方向判断
         val trendDir = analyzeTrendDirection(snaps, ma5, ma10, ma20, rsi, topPattern)
+        // 2026-12-26 回测（smalltools/bt/t_patrol_bt.py，t_recs 85 条）：
+        //   T_BUY 支撑低吸 3日 -2.10%/方向胜43%；其中趋势「下跌中」n=17 均 -6.37%（胜17.6%），
+        //   剔除后其余 T_BUY n=36 均 -0.08%（胜55.6%）→ 只在止跌企稳区做正T低吸，不接下跌中飞刀。
+        val tBuyTrendOk = trendDir != "下跌中"
 
         // 做T数量：底仓的 tQtyRatio（默认 40%），四舍五入到整手；不足一手或底仓不足一手时不触发
         val tQty = if (basePositionQty >= 100) {
@@ -363,7 +367,7 @@ class TTradeEngine(private val context: Context) {
         // ── 做T买入信号 ──
         if (supportPrice > 0) {
             val priceToSupport = (latest.close - supportPrice) / supportPrice
-            if (priceToSupport < p.nearSupportThreshold && tQty > 0) {
+            if (priceToSupport < p.nearSupportThreshold && tQty > 0 && tBuyTrendOk) {
                 val targetPrice = ma5
                 val expectedPct = (targetPrice - latest.close) / latest.close * 100
                 if (expectedPct > p.minExpectedProfitPct) {
@@ -552,10 +556,13 @@ class TTradeEngine(private val context: Context) {
         // ── ≥3 强共振做T触发（2026-11-15）：末根 ±2 日内 ≥3 指标同向给买/卖点 = 强共振（胜率55~59%、盈亏比1.5~1.6，强于单信号）──
         // 作独立做T触发：即使不在严格支撑/阻力位，强共振也触发正T低吸(T_BUY)/反T高抛(RT_SELL)。复用 TechSignalEngine 7 信号（与共振卡/PC 同口径）。
         val (resBuyN, resSellN) = resonanceAtLast(snaps)
+        // 2026-12-26 信号日细化口径：买腿 当天买>=3 且当天卖=0（同日卖点→买点失效）；卖腿对称
+        val resBuyOk = resSellN == 0 && resBuyN >= RESONANCE_MIN_SIGNALS
+        val resSellOk = resBuyN == 0 && resSellN >= RESONANCE_MIN_SIGNALS
         if (tQty > 0) {
             val alreadyTBuy = signals.any { it.signalType == TTradeType.T_BUY }
             val alreadyRTSell = signals.any { it.signalType == TTradeType.RT_SELL }
-            if (resBuyN >= RESONANCE_MIN_SIGNALS && !alreadyTBuy) {
+            if (resBuyOk && !alreadyTBuy && tBuyTrendOk) {
                 val conf = (60 + (resBuyN - RESONANCE_MIN_SIGNALS) * 8).coerceIn(0, 95)
                 val ePct = if (ma5 > 0) (ma5 - latest.close) / latest.close * 100 else p.minExpectedProfitPct
                 if (ePct > p.minExpectedProfitPct) {
@@ -570,7 +577,7 @@ class TTradeEngine(private val context: Context) {
                     ))
                 }
             }
-            if (resSellN >= RESONANCE_MIN_SIGNALS && !alreadyRTSell) {
+            if (resSellOk && !alreadyRTSell) {
                 val conf = (60 + (resSellN - RESONANCE_MIN_SIGNALS) * 8).coerceIn(0, 95)
                 val ePct = if (ma5 > 0) (latest.close - ma5) / latest.close * 100 else p.minExpectedProfitPct
                 // 2026-12-16：原来这里用 tQty（总仓 40%）→ **绕过 T+1 可卖底仓限制**。
@@ -601,9 +608,10 @@ class TTradeEngine(private val context: Context) {
     }
 
     /**
-     * 末根 ±2 日内有多少不同指标给买/卖点（= 强共振强度）。
-     * 复用 TechSignalEngine 7 信号（与 APK 指标共振卡 / PC smalltools/_resonance_engine_bt.py 同口径），
-     * 用于做T触发：末根附近 ≥3 信号同向 = 强共振（回测胜率 55~59%）。
+     * 末根（信号日当天）有多少不同指标给买/卖点（= 强共振强度，原始同日计数不扩散）。
+     * 复用 TechSignalEngine 7 信号（与 APK 指标共振卡 / PC smalltools/_resonance_gate 同口径），
+     * 2026-12-26 细化：只看信号日当天（当天买>=3且卖=0 → 强共振买；卖侧对称），
+     * 不做「近3日」窗口聚合，也不做信号日之后的后视过滤。
      */
     private fun resonanceAtLast(snaps: List<DailySnapshotEntity>): Pair<Int, Int> {
         if (snaps.size < 35) return 0 to 0
@@ -612,15 +620,14 @@ class TTradeEngine(private val context: Context) {
                 low = it.low, close = it.close, volume = it.volume.toDouble())
         }
         val outcome = TechSignalEngine.evaluate(bars, TechSignalEngine.Sig.values().toSet(), null) ?: return 0 to 0
-        val n = bars.size; val tol = 2
-        fun pivotStrength(sel: (TechSignalEngine.Plot) -> List<Int>): Int {
-            val set = HashSet<TechSignalEngine.Sig>()
-            outcome.plots.forEach { (sig, pl) ->
-                if (sel(pl).any { idx -> idx in maxOf(0, n - 1 - tol)..(n - 1) }) set.add(sig)
-            }
-            return set.size
+        val hi = bars.size - 1
+        val buy = HashSet<TechSignalEngine.Sig>()
+        val sell = HashSet<TechSignalEngine.Sig>()
+        outcome.plots.forEach { (sig, pl) ->
+            if (pl.buys.any { idx -> idx == hi }) buy.add(sig)
+            if (pl.sells.any { idx -> idx == hi }) sell.add(sig)
         }
-        return pivotStrength { it.buys } to pivotStrength { it.sells }
+        return buy.size to sell.size
     }
 
     /**

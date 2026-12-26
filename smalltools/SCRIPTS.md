@@ -1280,6 +1280,8 @@ min_strong=3 / fresh=10 / lookback=120，与 APK TechSignalEngine 同判据）�
 DAG 适配 = resonance_gate_run.py（resonance_gate 节点，mode=report/boost/filter，env RESONANCE_GATE 覆盖）；
 APK 镜像 = strategy/topology/nodes/ResonanceGateNode.kt + NodeRegistry 注册。
 接线：三条三态短线链 n_d5gate -> n_resgate -> n_lc_boost（默认 report 只记录）。
+2026-12-26 信号日口径统一（二次细化）：`signal_day_ok`（**信号日当天 买>=min 且 当天卖=0**；同日出现卖点→买点失效），`next_day_invalid`（次日出现卖点且收盘下跌<信号日收盘→前日买点失效）；卖侧对称（卖>=min且当天买=0；次日买点+上涨失效）。只看信号日当天，信号日之后不做「无卖共振」后视过滤。state_of_snaps 用原始逐日计数（_res_maps(min_cnt=1)）判 active_buy 并返回 signal_buy/signal_sell；APK ResonanceAlgo/ResonanceGate/ResonanceGateNode/WboShort/ResonanceAmbushKit/ResonanceTradeAlgo/TTradeEngine/AutoPickScheduler 同口径（gradlew compileDebugKotlin 通过）。
+2026-12-26 三次修正（时间差 Δ，覆盖「整天反向=0」）：不是整天买/卖=0，而是**出现共振时刻 T±Δ 分钟内反向=0**；同日 Δ 外的反向信号允许（不同时刻、另一段日内节奏，不否决先前共振）。`TIME_DELTA_MIN=10`（≈2×5min K 周期，env `RES_TIME_DELTA_MIN` 覆盖），PC `resonance_gate.signal_ok_timed` + `resonance/resonance_time_gate.py`（QMT 60s DAT 重采样 5min K，同 7 信号），APK `ResonanceAlgo.TIME_DELTA_MIN/signalOkTimed` 镜像；日线无时间戳时保守退回当天反向=0。标定产物 `data/stats_archive/resonance_time_delta_588170.json`，手册 §252 第1条。
 
 ### resonance_timing_bt.py  共振买入时效 x 保鲜期全市场回测（2026-11-17）
 回答「买共振出现后多少天内买入最优」「未卖共振过滤是否有增益」。全池 95 万事件，
@@ -2275,7 +2277,67 @@ exe 页面禁止自动刷新/自动取数/自动执行算法（去 QTimer 周期
 `qmt_minute_dat_import.py` 从本地 QMT `datadir/{SH,SZ}/60/*.DAT` 导入全池 1m 历史到 `data/minute_history/YYYYMMDD.json`（2642 只/157 日/106 万根，不开代理；`--all` / `--from-export` / `--probe CODE`）；`etf_t_fly_nextopen.py` 统计卖飞日成交量倍数、次日开盘>尾盘概率与分钟级严格「先高后低」，产物 `data/stats_archive/etf_t_fly_nextopen.json`，手册 §231。配套生产开关已写 `data/qmt_order_monitor.json`（近价买回+卖飞延期、不追高）；`stock_t_profile.predict_next_open()` 读统计基线给次日高开预测。
 
 ## push/pick_quality_gate.py（2026-12-23 新增，选股共振≥3 + K线当日硬门槛）
-单一事实源：合并主库分片/短线库/QMT `kline_export.json` 取最新日线，要求末根日期=asof 且 `resonance_gate.state_of_snaps` 买共振≥3+active_buy；把买/卖信号时间、价格、买卖共振数写 `data/records/resonance_signals.jsonl` 并挂 `push_latest.pick_meta.items[code]`。已接 `push_bundle.py` 与 `wbo_short.py`，APK `PcCandidateBridge`/`AutoPickScheduler` 同步消费。手册 §232。命令：`python smalltools/push/pick_quality_gate.py --check 300674,003021,002432`。
+单一事实源：合并主库分片/短线库/QMT `kline_export.json` 取最新日线，要求末根日期=asof 且 `resonance_gate.state_of_snaps` 满足信号日细化口径（当天买>=3且卖=0；同日卖点失效、次日卖点+下跌失效）+ active_buy；把买/卖信号时间、价格、买卖共振数写 `data/records/resonance_signals.jsonl` 并挂 `push_latest.pick_meta.items[code]`。已接 `push_bundle.py` 与 `wbo_short.py`，APK `PcCandidateBridge`/`AutoPickScheduler` 同步消费（2026-12-26 信号日口径细化）。手册 §232/§251。命令：`python smalltools/push/pick_quality_gate.py --check 300674,003021,002432`。
 
 ## bt/etf_t_near_rebuy_opt.py + ambush/ambush_source_stats.py（2026-12-24 新增）
 `etf_t_near_rebuy_opt.py`：588170 近价买回折价寻优，证明最优折价=step/2（0.005/0.010），产物 `data/stats_archive/etf_t_near_rebuy_opt.json`，手册 §233；`bt/t_unified_retest.py`：ETF 与个股统一 doT 脚本 120 日复测，产物 `data/stats_archive/t_unified_retest_20261224.json`，手册 §234；`ambush_source_stats.py`：聚合 PC 当日 8 类股池埋伏名单 + 扫描股票池五条件 D+5 准确率排名，产物 `data/ambush_source_stats.json`，由 `push_bundle.upload()` 上传 COS，APK「远程→下载→股池埋伏结果」消费。做T参数完整方法论见 `.codebuddy/skills/stock-t-profile-playbook/SKILL.md`。
+
+## bt/ambush_compare_bt.py + bt/t_10x10_val.py + bt/pick_and_t_10x10.py（2026-12-24 新增）
+- `bt/ambush_compare_bt.py`：股池埋伏各口径横向回测（2016-2026，835 只，去重 5 日）：共振≥3 / +卖过滤 / +趋势闸 / +有效性 / 完整共振埋伏 / MACD绿翻红 / 抄底 / 波段低吸/高抛/上升优先/下降优先/wave谷双拐；输出 `data/stats_archive/ambush_compare_bt.json`（D+5 胜率/均值/盈亏比、D+1~D+5 最高/最低）。命令：`python smalltools/bt/ambush_compare_bt.py --start 2016-01-01`（全量约 25 分钟）。
+- `bt/t_10x10_val.py`：统一做T小样本验证（10 个股 + 10 ETF，重点 588170），日线 OHLC 保守口径（高抛=开盘+step/2，回落=高抛-step 或 step/2 近价买回净利≥50），输出 `data/stats_archive/t_10x10_val_20261224.json`。命令：`python smalltools/bt/t_10x10_val.py`。
+- `bt/pick_and_t_10x10.py`：选股验证（最近 10 只有 D+5 前向数据的台账入选股）+ 引用做T结果，输出 `data/stats_archive/pick_and_t_10x10_20261224.json`。命令：`python smalltools/bt/pick_and_t_10x10.py`。
+- `term/mid_select_bt.py` 新增 `--codes` 限定股票池（指数自动保留，小样本验证用；默认多周期产物修正为 `data/stats/period_select_bt.json`）。
+
+## bt/wave_valley_short_ab.py（2026-12-24 新增）
+生产链 `wbo_short.scan_short` 的同候选配对 A/B（基线 vs `WBO_WAVE_VALLEY_BONUS` 加分），输出 `data/stats_archive/wave_valley_short_ab.json`（锚点明细 + 基线/处理组 D+5 胜率/均值/PF + 配对差）。命令：`python smalltools/bt/wave_valley_short_ab.py --start 2023-01-01 --step 10 --bonus 20`（97 锚点约 5.6 分钟）。结论（噪声级提升、不接入生产）与逐票清仓上限/档位统一见手册 §237。
+
+## qmt/qmt_dat_highdiv_fill.py + bt/wave_valley_fill_ab.py（2026-12-24 新增）
+- `qmt/qmt_dat_highdiv_fill.py`：从 `D:/QMT/datadir/{SH,SZ}/86400/*.DAT` 补齐高息池缺席票，经 `kline_rebuild.rebuild_qcf` + 东财送转记录还原前复权后写回 `kline_store.json` 并重建分片（891→919 只，高息池覆盖 88/94=93.6%）；产物 `data/stats_archive/qmt_highdiv_backfill.json`。命令：`python smalltools/qmt/qmt_dat_highdiv_fill.py`（dry）/ `--apply`（写回）。手册 §239。
+- `bt/wave_valley_fill_ab.py`：验证 `wbo_short.WBO_WAVE_FILL_POOL=1`（WBO 候选不足 top5 时用 wave谷双拐全池补空缺，默认 off），同锚点两次生产扫描组合级 A/B，产物 `data/stats_archive/wave_valley_fill_ab.json`。命令：`python smalltools/bt/wave_valley_fill_ab.py --start 2023-01-01 --step 10`。97 锚点约 17.8 分钟，结论：补池 +95 票次但均收益 1.530→1.292%/PF 1.476→1.467、最高价配对 −0.600pp，配对 12 赢 12 负属噪声 → 维持默认 off、不接生产，见手册 §239 第 9 条。
+
+## bt/etf_intraday_volume_price.py（2026-12-24 新增）
+用 `data/minute_history/*.json` + 当日 `data/qmt_bridge/minute_export.json` 的 1 分钟 OHLCV 验证早盘放量下跌 / 上午放量上涨+下午缩量 / 尾盘放量下跌三组量价规律，统计高后回撤、低点时段与次日表现，并逐日复盘 588170。产物 `data/stats_archive/etf_intraday_volume_price.json`。命令：`python smalltools/bt/etf_intraday_volume_price.py`。结论（588170 仅 3 天、全池 81% 偏 12/11 单日，不能拟合生产参数；首要阻塞是 QMT 拒 ETF）见手册 §240 第 3 条。配套修复：`core/qmt/WBO.py::WBO_VERSION=v20261224a` + `data/qmt_bridge/etf_allow.json`（ETF 窄白名单，后于 v20261224b 撤除并删除）、`short_t_exit._build_bridge_order`（大单拆成 ≤3 万）、`push_bundle.load_json`、`holdings_flow_daemon` / `t_trade_usecase` / `holdings_mgmt` / `position_trail_alert` 四处守护 DAG 真 bug。
+
+## t/dynamic_position_lot.py（2026-12-24 新增）
+滚动T动态仓位模式：`data/t_stock_profiles.json` 设 `lotMode="dynamic"` 生效（588170 已开），当日已实现盈利且 MA20 未破 → 单次量放大到上限 20% 底仓，趋势破 10%、无闭环盈亏 10%/5%、亏损或 `t_day.loss_stop` → 0%；盈亏读 `data/records/qmt_order_monitor.jsonl` 事件，回落 `fills.json` REVT 配对。接线于 `rolling_t.plan_t()`，不改变挂单价与买回策略。手册 §242。
+
+## bt/intraday_vp_quadrant.py + t/vp_quadrant_gate.py + qmt/qmt_minute_sync.py（2026-12-24 新增）
+- `bt/intraday_vp_quadrant.py`：分时量价四象限（放量拉升/放量下跌/缩量拉升/缩量下跌，量比+价格方向+当日分位+PV_corr+CMF）统计，输出 `data/stats_archive/intraday_vp_quadrant.json`（159 天 / 35605 窗，含位置交叉与 588170 复盘）。命令：`python smalltools/bt/intraday_vp_quadrant.py`。
+- `t/vp_quadrant_gate.py`：只读象限标注（接 `rolling_t.plan_t`）+ 可选买回软闸（`data/qmt_order_monitor.json::vp_quadrant_gate`，默认 off；分钟线 >5 分钟不新鲜不拦）。
+- `qmt/qmt_minute_sync.py`：新增 `--codes` / `--download`，配合 WBO `v20261224d` 调 QMT 内置 `download_history_data` 补 1m 历史。命令：`python smalltools/qmt/qmt_minute_sync.py --download --codes 588170.SH 1 20251201 20261224`。手册 §243。
+
+## bt/rolling_t_588170_vp.py（2026-12-25 新增）
+588170 滚动做T × 分时量价四象限回测：4 天 1m 事件驱动（开盘锚定、step 网格、每日≤3轮、14:45 强平、qty=20000），基线 vs 量价闸 A/B；产物 `data/stats_archive/rolling_t_588170_vp.json`。命令：`python smalltools/bt/rolling_t_588170_vp.py`。结果：最优 step 0.008 共 7 轮 +656 元，量价闸 4 天触发 0 次与基线相同（588170 30m 多为平量/震荡）。同批修复 `bt/intraday_vp_quadrant.py::load_days()` 把 minute_export 按导出时刻误标新交易日的 bug（恢复 159 天）。详见手册 §245。
+
+## bt/vp_quadrant_t_ab.py（2026-12-24 新增）
+量价四象限软闸接入做T买回的 A/B 回测（159 天 30m 窗、30164 笔、触发 376 笔），产物 `data/stats_archive/vp_quadrant_t_ab.json`。命令：`python smalltools/bt/vp_quadrant_t_ab.py`。结论：均收益 +8.06 元/笔（+0.05%）但胜率/PF 略降、588170 无变化 → 维持 `vp_quadrant_gate=false` 不接生产，详见手册 §244。
+
+## bt/t_patrol_bt.py（2026-12-26 新增，做T巡诊回测）
+读取 `data/apk_picks/t_recs.jsonl` + `kline_store` 分片，统计 T_BUY/RT_SELL 前向3日收益/方向胜/hit1% 分桶（下跌中/支撑低吸/低开/早盘冲高/高开/阻力/拉升中），并对比巡诊配对旧 FIFO vs「同日优先+LIFO」；产物 `data/stats_archive/t_patrol_bt.json`，手册 §251；方法论/结论见 `.codebuddy/skills/t-patrol-backtest/SKILL.md`。命令：`python smalltools/bt/t_patrol_bt.py`（约1s，全本地）。**已接入每日收盘守护**：`publish_candidates.daemon_serve` 15:35 槽位（rhythm flag `tpatrol`，等 15:25 K线库更新后）进程内调用 `t_patrol_bt.run(quiet=True)`，失败按退避重试、不阻塞后续。
+
+## bt/t_time_opt_588170.py（2026-12-26 新增，588170 最新做T算法分钟级时间/买卖/成功率/盈亏比回测）
+读 `D:/QMT/datadir/SH/60/588170.DAT`（QMT 60s，实测 243 个完整交易日 / 2025-12-24~2026-12-24，每日 241 根），按 588170 当前参数与最新滚动反T算法（锚=启动时价格，高抛=锚+step/2，近价买回=高抛-step/2 且 `near_rebuy_delta` 覆盖双边费+净利≥50元/轮，每日≤2轮、14:30后不新开、14:40截止、90min超时按截止分钟收盘盯市；不追高）逐日回测：稳健档 `step=0.01×20000` 与激进对照 `0.02×40000`；输出触发/完成/超时卖飞拆分、盈亏比/PF、卖点分时桶、启动时段网格、日内高低点时点、成交偏移。产物 `data/stats_archive/t_time_opt_588170.json`，手册 §251 第10条。命令：`python smalltools/bt/t_time_opt_588170.py`（约10s，全本地）。结论：稳健档 243日净利 -23,823 元/PF0.52（已完成193笔 +133元/笔 vs 超时卖飞73笔 -678元/笔→亏在卖飞），09:30 启动最大亏损，10:00/13:30/14:00 相对最优但仍为负。
+
+## bt/t_588170_param_lab.py（2026-12-26 新增，588170 参数实验室：轮次上限/小仓位/买回/时段）
+在 `t_time_opt_588170.py` 基础上做 180 组 start×step×lot×买回网格（243 日 60s DAT），验证：①每日≤2轮来自纪律闸而非寻优，放宽到4/8/99轮亏损扩大；②1000份受 ETF 双边最低费6元约束，净利目标按 `max(2, lot×0.0025)` 缩放；③卖飞已按 90min/14:40 收盘买回兑现，大仓位用「卖价+0.5%提前认错买回」少亏38%；④唯一正收益区 14:00 启动 + step≥0.03 + lot≥5000（PF1.27~1.57，小样本，未改生产）。产物 `data/stats_archive/t_588170_param_lab.json`；经验笔记 `docs/archive/经验归档/经验笔记.md` 第十二节；手册 §252 第2条。命令：`python smalltools/bt/t_588170_param_lab.py`。
+
+## bt/ice_boil_four_index_swing_bt.py（2026-12-26 新增，冰点/沸点与四指数三共振波段统计）
+本地池 882 只 / 宽度 3877 日（2010-12~2026-12），统计冰点(<=20%)/沸点(>=80%)、四指数 UP 组合（含「上证UP且≥3UP」）的 H=5/10/20/60 个股/上证/池等权胜率、均值、盈亏比、PF，以及「冰点买→首沸点卖」「沸点卖→首冰点买」配对波段。结论：宽度切换做波段不成立（冰点→沸点 PF1.06 扣费转负、反向 PF0.79）；上证+≥3UP 买指数/宽基正期望（上证 fwd20 PF2.02、4/4UP PF2.72）；冰点+上证UP且≥3UP（45日）个股 fwd10 59.9%/+3.38%/PF2.76 仅适 5~10 日短波段。产物 `data/stats_archive/ice_boil_four_index_swing.json`；经验笔记第十三节；手册 §252 第3条。命令：`python smalltools/bt/ice_boil_four_index_swing_bt.py`（约30s）。
+
+## bt/t_micro_588170.py（2026-12-26 新增，588170 做T微观结构：5/10日线/板块×上证/缺口/高频step/时段）
+数据 588170 60s DAT 243 日 + kline_store 指数日线。输出：①长历史板块(科创50/创业板)与上证背离/同步的次日胜率盈亏比；②588170 开盘缺口（高开/平开/低开）情绪与 T 结果；③昨日振幅→今日振幅回归/分档；④30min 时段涨跌与高低点分布（按上证涨跌分组）；⑤step 0.005~0.02 高频对照（cutoff/stop_up）；⑥5/10 日线/双指数过滤。产物 `data/stats_archive/t_micro_588170.json`；经验笔记第十四节；手册 §253。命令：`python smalltools/bt/t_micro_588170.py`（约15s）。
+关键结论：反T只在空头/昨收<MA5（-23,823→-4,203/PF0.75）；「板块涨上证跌」长历史次日偏强（证伪回落猜测），真正不稳是「板块跌上证涨」；高开日反T +1,829/PF1.26；step0.005 提频完成78.4%但胜率47.6%更差；09:30-10:00 占全天高低点 42%/42%，上证涨日早盘低点+尾盘冲高，上证跌日早盘高点+尾盘见低。
+
+## t/t_preflight.py（2026-12-26 新增，做T前预检单一事实源；APK 镜像 TPreflight.kt）
+只用 T-1 已知日线 + 当日开盘缺口：输出 mode(REVERSE_T/FORWARD_T/NO_T/WAIT)、allow_reverse_t、strong_next、stop_up_pct、step_range(0.01~0.02)、reasons。规则：高开>=+0.3% 且 (T-1板块/上证|涨跌|>=0.3% 或 昨收<MA5 或 MA5<MA10) → 反T允许（实测 n=69 胜87.0% 净利+5,113 PF3.02）；低开 → 禁反T、改正T（正T实测 +7,206/+13,346）；平开/高开横盘 → NO_T。强次日(T-1板块涨>+0.3%/K涨S跌/齐涨) → 卖价上方+0.5%提前认错买回、超时/14:40不再延后到次日。已接入 `t/rolling_t.plan_t`（预检不过不出单；make_plan 记 preflight_skips；step clamp；强次日强制 REVT）与 `qmt/qmt_order_monitor.decide_reverse_t`（登记 strong_next；强次日提前买回/截止当天买回）。命令：`python smalltools/t/t_preflight.py --code 588170`。skill：`.codebuddy/skills/t-preflight-stats/SKILL.md`；手册 §254；笔记 14.7。
+
+## bt/t_588170_strategy_opt.py（2026-12-26 新增，588170 做T策略优化：T-1对齐×缺口/强次日买回/正T）
+T-1 板块&上证 × 当日缺口、T-1 MA×缺口、强次日买回规则（cutoff/stop_up0.5%/force30m/force60m/step4折价）、step 0.01/0.015/0.02、低开正T 对照；产物 `data/stats_archive/t_588170_strategy_opt.json`；手册 §254；笔记 14.7。命令：`python smalltools/bt/t_588170_strategy_opt.py`。
+同批：`market/breadth_regime.py` 新增 `four_index_up/up_ok`、`ice_notification_text/notify_ice`（宽度冰点通知，含缩量/平量/放量冰点历史 split）；`market/ice_boil_stats.py` `--notify` + 今日量能定性 + Sina 分页重试；`dip/dip_confirm.py` 四指数≥3 UP 抄底闸、`dip/dip_scan.py::notify_signals` 抄底信号通知；`qmt/qmt_order_monitor.py::net_reduce_rebuy_allowed` 回退为仅放量冰点或四指数≥3 UP 可回补；`t/dynamic_position_lot.market_guard` 冰点/四指数≥3UP 封顶5%。
+
+## dividend/dividend_entry_bt.py（2026-12-26 新增，红利低波ETF + 高息周期股 入场位置统计）
+回答「低波红利ETF买哪些/何时入手」「高息周期股买哪些/何时入手」：12 只主力红利/低波 ETF（2015 起，腾讯 newfqkline 前复权日线缓存 `data/cache/dividend_etf_kline.json`，名单/成交额缓存 `data/cache/dividend_etf_list.json`）× 高息周期池 6 行业 28 只中的 26 只（2021 起，store + `data/cache/_dividend_cache.json` TTM股息率≥4%，无未来函数），按上证 pos60/pos250/距250日高/年线 × 自身 pos60/pos250/回撤/年线分桶，输出 H=20/60/120/250 均值/中位/胜率/相对上证超额与当前快照。产物 `data/stats_archive/dividend_lowvol_etf_entry.json`、`data/stats_archive/dividend_cyclical_stock_entry.json`；手册 §255。命令：`python smalltools/dividend/dividend_entry_bt.py --refresh-etf`（首次抓 ETF 日线，约1分钟）；之后 `python smalltools/dividend/dividend_entry_bt.py`（全本地约10秒）。结论：ETF 自身贴年高 60日仅 +0.74%/胜52.3%，回撤10-15% +3.85%/71.7%、15-20% +5.31%/79.9%；高息周期股 上证 pos250<20% 历史 60日 +12.63%/胜80.8%、个股 pos60<20% 60日 +6.92%/胜67.6%，但指数回撤10-20% 时买最深低位超额为负（-1.29%）而相对抗跌股（pos60 60-80%）超额+4.76%。
+
+
+## market/buy_point_signal.py + market/buy_point_stats.py（2026-12-26 新增，三类买点单一事实源 + 2008-2026回测；替换旧「冰点+四指数≥3UP」闸）
+`buy_point_signal.py`：三类买点规则（恐慌性=跌停家数TOP3且≥前20日均值×2 + 全池等跌幅TOP3且≥前20日均值×2；左侧共振=可用指数连续3日low逐日抬高+收阳止跌；右侧确认=左侧后5日内上证中阳≥1.0%+多数指数放量≥1.2×前5日均量）。接口 `evaluate(store,asof)` / `gate_ok()` / `compute_flags()` / `state_on()`（近110根指数快算+结果缓存）。APK 镜像 `strategy/techsignal/BuyPointGate.kt`。已接线：`dip/dip_confirm.py`（index_gate/confirm_dips/summary_text）、`dip/dip_scan.py::notify_signals`、`publish_candidates._panic_dip_section`、`app/.../usecase_pipeline.py::_dip_market_gate` + `usecases/dip_buy_pipeline.xml n_dip_gate`、`qmt/qmt_order_monitor.net_reduce_rebuy_allowed`、`t/dynamic_position_lot.market_guard`；APK `DipPageFragment.kt` / `DipBuyNodes.kt::DipMarketGateNode` / `NodeRegistry.kt`。`buy_point_stats.py`：2008-2026（4614交易日）D+1~D+5 指数/全池等权胜率/均值/盈亏比/PF、分段2008-15/2016-26、旧闸对照；产物 `data/stats_archive/three_buy_points_2008.json`；手册 §256；经验笔记 §十七；skill `market-buy-points`。命令：`python smalltools/market/buy_point_signal.py`（当前状态）；`python smalltools/market/buy_point_stats.py`（约10s）。核心：右侧确认全池 D+1 胜72.8%/D+3 76.7%/D+5 69.9% 均+1.74%/盈亏比1.4~1.6；左侧共振全池 D+3/D+5 胜67.7/65.7%两段一致；恐慌买点 D+1 胜67~74% 但盈亏比0.67~0.74（小仓短打3~5日）；旧四指数≥3UP全池D+5胜59.3%/+0.63%较弱被替换。

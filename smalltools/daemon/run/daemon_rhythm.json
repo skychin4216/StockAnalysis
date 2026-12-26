@@ -1,45 +1,25 @@
 {
- "date": "2026-12-21",
+ "date": "2026-12-25",
  "prep": {
-  "am": true
+  "pm": true
  },
- "round_at": {
-  "am": "11:23:50"
- },
- "rounds": {
-  "am": 5
- },
+ "round_at": {},
+ "rounds": {},
  "pre": false,
- "tail": true,
+ "tail": false,
  "learn": false,
- "sum": true,
- "etf": true,
- "hit": {
-  "短线": {
-   "sz002475": 5
-  },
-  "中线": {
-   "sz002475": 3
-  },
-  "长线": {
-   "sh601699": 3
-  }
- },
- "hit_name": {
-  "sz002475": "立讯精密",
-  "sh601699": "潞安环能"
- },
- "lunch": true,
- "lunch_snap": true,
+ "sum": false,
+ "etf": false,
+ "hit": {},
+ "hit_name": {},
+ "lunch": false,
+ "lunch_snap": false,
  "snap_at": {
-  "am": "11:20:19"
+  "pm": "13:02:47"
  },
  "cfz": false,
- "cand_sig": "短线[sz002475]\n中线[sz002475]\n长线[sh601699]\n预[]\n仓[601001:持有观察|000593:持有观察|600127:持有观察|002086:止损警戒|000034:持有观察|002432:持有观察|588170:数据不足]",
- "push_seg": "am",
+ "cand_sig": "",
+ "push_seg": "",
  "pre8": true,
- "last_full_push_at": "2026-12-21 11:23:04",
- "dw_lunch": true,
- "rev": true,
- "kls": true
+ "quad": false
 }

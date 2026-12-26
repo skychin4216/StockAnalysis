@@ -95,6 +95,17 @@ def _setup_qt_message_log():
         return False
 
 
+def _looks_like_repo(p):
+    """仓库根判定：有 core/qmt/WBO.py 为强标记；缺 core 时用三目录兜底。"""
+    if not p or not os.path.isdir(p):
+        return False
+    if os.path.isfile(os.path.join(p, 'core', 'qmt', 'WBO.py')):
+        return True
+    return (os.path.isdir(os.path.join(p, 'smalltools'))
+            and os.path.isdir(os.path.join(p, 'data'))
+            and os.path.isdir(os.path.join(p, 'AutoQuant')))
+
+
 def _pin_repo_root():
     """冻结 exe：把 STOCKANALYSIS_ROOT 钉到真实仓库根。
 
@@ -113,8 +124,7 @@ def _pin_repo_root():
                             'AutoQuant', 'paths.json')
         if os.path.isfile(_cfg):
             _r = str((_json.load(open(_cfg, encoding='utf-8')) or {}).get('repo_root') or '').strip()
-            if _r and os.path.isfile(os.path.join(_r, 'core', 'qmt', 'WBO.py')) \
-                    and os.path.isdir(os.path.join(_r, 'data')):
+            if _looks_like_repo(_r):
                 os.environ['STOCKANALYSIS_ROOT'] = os.path.normpath(_r)
                 return os.environ['STOCKANALYSIS_ROOT']
     except Exception:  # noqa: BLE001
@@ -126,8 +136,7 @@ def _pin_repo_root():
     cands += [r'E:\Android\StockAnalysis', r'D:\StockAnalysis']
     for c in cands:
         try:
-            if os.path.isfile(os.path.join(c, 'core', 'qmt', 'WBO.py')) \
-                    and os.path.isdir(os.path.join(c, 'data')):
+            if _looks_like_repo(c):
                 os.environ['STOCKANALYSIS_ROOT'] = c
                 return c
         except OSError:
@@ -138,9 +147,55 @@ def _pin_repo_root():
 _REPO_ROOT = _pin_repo_root()
 _mark('repo_root=%s' % (_REPO_ROOT or '(未命中)'))
 
+
+def enable_external_source(repo):
+    """2026-12-24 外置源码模式：冻结 exe 优先加载仓库 smalltools / AutoQuant/ui 源码，
+    改代码只重启 exe、不再重打包；仓库缺失或 AQ_EXTERNAL_SRC=0 时回退内置冻结版。
+
+    PyInstaller 的 PyiFrozenImporter 位于 sys.meta_path 且优先于 PathFinder，
+    仅插 sys.path 不足以覆盖 PYZ 内模块 → 必须把 PathFinder 提到最前。
+    """
+    if not getattr(sys, 'frozen', False) or not repo:
+        return False
+    if os.environ.get('AQ_EXTERNAL_SRC', '1').strip().lower() in ('0', 'off', 'false', 'no'):
+        return False
+    autoquant_dir = os.path.join(repo, 'AutoQuant')
+    smalltools_dir = os.path.join(repo, 'smalltools')
+    if not (os.path.isdir(os.path.join(autoquant_dir, 'ui'))
+            and os.path.isdir(os.path.join(smalltools_dir, 'util'))):
+        return False
+    try:
+        from importlib.machinery import PathFinder
+        pf = next((m for m in sys.meta_path if m is PathFinder
+                   or type(m).__name__ == 'PathFinder'), None)
+        if pf is not None and sys.meta_path[0] is not pf:
+            sys.meta_path.remove(pf)
+            sys.meta_path.insert(0, pf)
+    except Exception:  # noqa: BLE001
+        pass
+    for p in (autoquant_dir, os.path.join(autoquant_dir, 'ui'),
+              smalltools_dir, os.path.join(smalltools_dir, 'qmt'),
+              os.path.join(smalltools_dir, 'tools'),
+              os.path.join(smalltools_dir, 'holding'),
+              os.path.join(smalltools_dir, 'cloud'), repo):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    os.environ['STOCKANALYSIS_ROOT'] = repo
+    return True
+
+
+EXTERNAL_SRC = enable_external_source(_REPO_ROOT)
+_mark('external_source=%s' % EXTERNAL_SRC)
+
 # 添加项目路径
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-_mark('sys.path ready')
+# 外置源码优先：上一行会把 _internal 顶到 sys.path[0]，这里把仓库 AutoQuant/smalltools
+# 重新顶回最前，确保 import ui.gui.* / smalltools.* 命中仓库源码而非 PYZ 冻结副本。
+if EXTERNAL_SRC and _REPO_ROOT:
+    sys.path.insert(0, os.path.join(_REPO_ROOT, 'smalltools'))
+    sys.path.insert(0, os.path.join(_REPO_ROOT, 'AutoQuant'))
+_mark('sys.path ready (external=%s, first=%s, meta=%s)'
+      % (EXTERNAL_SRC, sys.path[0], [type(m).__name__ for m in sys.meta_path]))
 
 # ── 远程任务分发入口（PyInstaller onefile 模式下，C/S 远程控制通过
 #    [exe --aq-task <task_type> <params_file>] 复用以 exe 执行任务，不启动 GUI）──
@@ -247,7 +302,9 @@ except Exception:
 try:
     _mark('importing ui.gui.app ...')
     from ui.gui.app import main
-    _mark('ui.gui.app imported')
+    _mark('ui.gui.app imported | ui.__file__=%s | auto_trade_tab=%s'
+          % (getattr(sys.modules.get('ui'), '__file__', '?'),
+             getattr(sys.modules.get('ui.gui.auto_trade_tab'), '__file__', 'lazy')))
     if logger:
         logger.info("GUI启动中...")
     main()

@@ -1043,15 +1043,16 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 不再需要手动下载候选。
         // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
         // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
-        row("选股结果/做T消息", "只取 picks + tplan → pc 精选 + 做T计划", "下载", "push_latest.json") {
+        row("选股结果", "只取 picks + tplan → pc 精选 + 做T计划", "下载", "push_latest.json") {
             val (n, m) = com.chin.stockanalysis.daemon.PushBundleIngest.ingestLite(ctx, force = true)
-            Result.success("已下载选股/做T轻量包 · pc 精选 $n 只 · 做T消息 $m 条")
+            Result.success("已下载选股结果 · pc 精选 $n 只 · 做T消息 $m 条")
         }
         // 2026-12-09：原来整包里的雷达/板块池/期货/长线价值表另开一项，
         // 只在需要这些数据时下载，避免「选股/做T」被大包拖慢。
-        row("雷达/板块/长线数据包", "整包 → 雷达统计/板块池/期货/长线价值表", "下载", "push_latest.json") {
+        // 2026-12-25 用户口径：面向 QMT/APK 精选与 PC 账户的做T消息整包。
+        row("做T消息", "push_latest → 远程推送精选 + 持仓做T计划 + QMT实盘持仓", "下载", "push_latest.json") {
             val n = com.chin.stockanalysis.daemon.PushBundleIngest.ingest(ctx, force = true)
-            Result.success("已下载完整数据包 · 候选 $n 只 + 雷达/板块/期货/长线数据")
+            Result.success("已下载做T消息 · 候选 $n 只")
         }
         // 2026-12-09：竞价龙头（PC 09:25 推「推送明细」消息，这里补可回看的下载项）
         row("竞价龙头", "auction_leaders → 09:25 竞价榜（可回看）", "下载", "auction_leaders.json") {
@@ -1077,8 +1078,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             }
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                if (o.optString("name").isBlank()) {
-                    o.put("name", nameMap[o.optString("code").takeLast(6)] ?: o.optString("code").takeLast(6))
+                val bare = o.optString("code").takeLast(6)
+                val nm = o.optString("name")
+                if (nm.isBlank() || nm == bare) {
+                    o.put("name", nameMap[bare] ?: bare)
                 }
             }
             ctx.openFileOutput("auction_leaders.json", Context.MODE_PRIVATE).use {
@@ -1095,11 +1098,6 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = "workbench_stats.json") {
             cloud.downloadWorkbenchStats(cfg)
         }
-        // 2026-12-23：PC 当日股池埋伏结果 + 各来源 D+5 准确率排名，下载后落 filesDir 供 APK 消费
-        row("股池埋伏结果", "PC当日埋伏名单 + 各来源准确率 → 埋伏/雷达页", "下载", "ambush_source_stats.json",
-            cosKey = "ambush_source_stats.json") {
-            cloud.downloadJsonTo(cfg, "ambush_source_stats.json", "ambush_source_stats.json", "股池埋伏结果")
-        }
         // 2026-11-14 用户口径（更正）：远程页**保留**「多Agent复盘」下载 —— PC 的 LLM 多角色归因
         //   仍是本机规则复盘补充不了的部分；本机复盘另有「APK → PC 上传」行，两者互不覆盖。
         row("多Agent复盘", "postmortem → 统计页末尾（PC 多角色 + 进化提案）", "下载", "postmortem.json",
@@ -1114,6 +1112,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row("雷达TOP10", "ambush_top5 → 雷达页", "下载", "ambush_top5.json",
             cosKey = cfg.ambushTop5Key) {
             cloud.downloadAmbushTop5(cfg)
+        }
+        // 2026-12-24：与「高息扫描 / 雷达TOP10」并列；只突出验证最优的「扫描股票池·波段低吸」
+        row("扫描股票池 + 波段低吸", "PC 股池波段低吸扫描(D+5 54.6% / PF1.06 最优) + 当日埋伏名单 → 埋伏/雷达页",
+            "下载", "ambush_source_stats.json", cosKey = "ambush_source_stats.json") {
+            cloud.downloadJsonTo(cfg, "ambush_source_stats.json", "ambush_source_stats.json", "扫描股票池 + 波段低吸")
         }
         // 2026-12-14 用户口径：康波周期**按需下载**（不随每日推送；PC kondratieff.py --upload）
         row("康波周期", "kondratieff → 统计页「十一、🌊 康波周期」+ 波形页（约 30KB，点了才拉）",
@@ -1252,6 +1255,25 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         row.addView(etAmount)
         gBody.addView(row)
 
+        // 2026-12-24：分品类持仓只数上限（ETF 1~2 / 股票 1~4，现先各 1）
+        val etEtfPos = EditText(context).apply {
+            hint = "ETF持仓≤"; textSize = 12f; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val etStockPos = EditText(context).apply {
+            hint = "股票持仓≤"; textSize = 12f; isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val posRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        posRow.addView(etEtfPos)
+        posRow.addView(etStockPos)
+        gBody.addView(posRow)
+
         val status = TextView(context).apply {
             text = "…读取中"; textSize = 11f
             setTextColor(0xFF795548.toInt())
@@ -1271,6 +1293,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                         etQty.text.toString().trim().toIntOrNull() ?: 500)
                     .put("maxOrderAmount",
                         etAmount.text.toString().trim().toDoubleOrNull() ?: 0.0)
+                    .put("maxEtfPositions",
+                        (etEtfPos.text.toString().trim().toIntOrNull() ?: 1).coerceIn(0, 2))
+                    .put("maxStockPositions",
+                        (etStockPos.text.toString().trim().toIntOrNull() ?: 1).coerceIn(0, 4))
                 status.text = "保存中…"
                 self.isEnabled = false
                 self.background = rnd(0xFF26A69A.toInt(), 6.dp())
@@ -1305,12 +1331,12 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     tv.isEnabled = true
                     tv.background = rnd(0xFF5C6BC0.toInt(), 6.dp())
                 }, 1500)
-                loadGuard(swAuto, etQty, etAmount, status)
+                loadGuard(swAuto, etQty, etAmount, etEtfPos, etStockPos, status)
             }
         })
         gBody.addView(btnRow)
         gBody.addView(status)
-        loadGuard(swAuto, etQty, etAmount, status)
+        loadGuard(swAuto, etQty, etAmount, etEtfPos, etStockPos, status)
         return box
     }
 
@@ -1434,6 +1460,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         swAuto: android.widget.Switch,
         etQty: EditText,
         etAmount: EditText,
+        etEtfPos: EditText,
+        etStockPos: EditText,
         status: TextView
     ) {
         scope.launch {
@@ -1444,6 +1472,8 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                     swAuto.isChecked = g.optBoolean("enabled", false)
                     etQty.setText(g.optInt("maxOrderQty", 500).toString())
                     etAmount.setText(g.optDouble("maxOrderAmount", 0.0).toString())
+                    etEtfPos.setText(g.optInt("maxEtfPositions", 1).toString())
+                    etStockPos.setText(g.optInt("maxStockPositions", 1).toString())
                     status.text = "PC 当前：" + describeGuard(g)
                 } else {
                     status.text = "❌ " + j.optString("error", "读取失败")
@@ -1459,12 +1489,14 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
     /** 把闸门 JSON 压成一行人话。 */
     private fun describeGuard(g: JSONObject?): String {
         if (g == null) return "—"
-        return "%s · 影子模式%s · 单笔≤%d股 · 总价≤%.0f · 每日≤%d笔（%s）".format(
+        return "%s · 影子模式%s · 单笔≤%d股 · 总价≤%.0f · 每日≤%d笔 · 持仓ETF≤%d/股票≤%d（%s）".format(
             if (g.optBoolean("enabled", false)) "自动买卖：开" else "自动买卖：关",
             if (g.optBoolean("dryRun", true)) "开" else "关",
             g.optInt("maxOrderQty", 0),
             g.optDouble("maxOrderAmount", 0.0),
             g.optInt("dailyMaxOrders", 0),
+            g.optInt("maxEtfPositions", 1),
+            g.optInt("maxStockPositions", 1),
             g.optString("updatedAt", "未更新"),
         )
     }

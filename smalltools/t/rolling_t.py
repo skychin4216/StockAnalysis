@@ -17,7 +17,7 @@
   python smalltools/t/rolling_t.py --apply               # 走桥接下反T卖单（REVT）
   python smalltools/t/rolling_t.py --apply --live        # 实盘（TRADE_LIVE=1）
 """
-import argparse, json, os, sys, time
+import argparse, glob, json, os, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = os.path.join(ROOT, 'smalltools')
 for _p in (TOOLS, ROOT):
@@ -26,6 +26,7 @@ for _p in (TOOLS, ROOT):
 
 HOLDINGS = os.path.join(ROOT, 'data', 'holdings.json')
 PLAN = os.path.join(ROOT, 'data', 't_plans', 'etf_t_plan.json')
+PLAN_DIR = os.path.join(ROOT, 'data', 't_plans')   # T-1 做T区间计划（15:20 守护批跑）
 STATE = os.path.join(ROOT, 'data', 'cache', 'etf_t_state.json')
 LOT = 20000          # 每次固定小仓位（股/份）
 MAX_RATIO = 0.20     # 单次不超过持仓 20%
@@ -43,7 +44,7 @@ def _dump(p, obj):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = p + '.tmp'
     json.dump(obj, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
-    os.replace(tmp, obj_path) if False else os.replace(tmp, p)
+    os.replace(tmp, p)
 
 
 def _snaps(code):
@@ -71,12 +72,39 @@ def _price(code):
     return 0.0, ''
 
 
-def _levels(code, px, snaps):
-    """ETF 滚动做T档位：近20日日内振幅中位驱动，差价落在 1.2%~2.5%（一天可滚动多次）。
+def _t_plan_of(code):
+    """读最近一份 T-1 区间计划（与计划书/推送同一份），没有则返回 None 由调用方回退。
 
-    大仓位 ETF 不追求单笔大差价（用户口径：0.763 卖 / 0.750 买，靠数量取胜），
-    故用「日内振幅中位 × 系数」而非 t_range 的全幅预测区间（那样差价 4%+ 一天碰不到）。
-    仍结合 t_range 方向偏置（跌透/强势）微调高抛/低吸的不对称。
+    2026-12-24 用户口径：预测区间档位与实盘挂单价统一成一条链路。
+    """
+    c6 = str(code)[-6:]
+    try:
+        files = sorted(glob.glob(os.path.join(PLAN_DIR, '20??-??-??.json')), reverse=True)[:8]
+    except Exception:  # noqa: BLE001
+        return None
+    for p in files:
+        try:
+            doc = json.load(open(p, encoding='utf-8')) or {}
+        except Exception:  # noqa: BLE001
+            continue
+        pl = doc.get('plans') or {}
+        e = pl.get(str(code)) or pl.get(c6)
+        if not e:
+            for k, v in pl.items():
+                if str(k)[-6:] == c6:
+                    e = v
+                    break
+        if isinstance(e, dict) and not e.get('error') and float(e.get('amp_pct') or 0) > 0:
+            return e
+    return None
+
+
+def _levels(code, px, snaps):
+    """ETF/个股滚动做T档位（2026-12-24 改为与 T-1 区间计划/盘中修正同源）。
+
+    优先读 T-1 计划（`data/t_plans/YYYY-MM-DD.json`），经 `t_range.live_tiers`
+    按实时价 + 当日缺口 + 大盘三态重算三档低吸/高抛；实盘挂单价再从这些档位取。
+    无计划文件时回退本机 `predict_range(snaps)`；再不行才用旧的 half_pct 对称档。
     """
     from t import t_range as TR
     amps = []
@@ -102,10 +130,25 @@ def _levels(code, px, snaps):
     else:
         sell = round(sell, 2)
         buy = round(buy, 2)
-    rng = TR.predict_range(snaps)
+    _plan = _t_plan_of(code)
+    _src = 'T-1计划'
+    if not _plan:
+        _plan = TR.predict_range(snaps)
+        _src = '本机预测'
+    _label = '中线'
+    try:
+        from market import market_env as ME
+        _label = ME.state3(TR.bench_snaps() or []).get('label') or '中线'
+    except Exception:  # noqa: BLE001
+        pass
+    lt = TR.live_tiers(_plan, px, label=_label) if _plan else None
     return {'sell': sell, 'buy': buy, 'amp_pct': round(amp, 2),
             'half_pct': round(half_pct, 2),
-            'pred_low': (rng or {}).get('pred_low'), 'pred_high': (rng or {}).get('pred_high')}
+            'pred_low': (_plan or {}).get('pred_low'), 'pred_high': (_plan or {}).get('pred_high'),
+            'buy_tiers': (lt or {}).get('buy_tiers') or [],
+            'sell_tiers': (lt or {}).get('sell_tiers') or [],
+            'low': (lt or {}).get('low'), 'high': (lt or {}).get('high'),
+            'tier_src': _src if lt else '本机对称档'}
 
 
 def _daily_allowed(code6, state):
@@ -124,14 +167,18 @@ def _in_window(window):
         return True
 
 
-def _rebuy_decision(prof, dyn):
-    """买回策略（用户 2026-12-23 口径：看好反弹则当天买回；判断下跌难反弹可不全部买回）。
-
+def _rebuy_decision(prof, dyn, pre=None):
+    """买回策略（用户 2026-12-23 口径 + 2026-12-26 强次日买回）：
     auto   = 趋势 DOWN 且近5日跌幅>3% → 不强制当天买回（net_reduce，可净减仓）；
              否则 always 买回；
     always = 始终 REVT 保证当天买回；
     never  = 不强制买回（高抛即减仓）。
+    2026-12-26 预检：T-1 板块涨>+0.3（强次日）→ 强制 REVT 当天买回，覆盖 auto 的 net_reduce。
     """
+    if str(prof.get('lotMode') or '').lower() in ('full', 'full_roll'):
+        return 'REVT', '满仓滚动·有卖必买回(总股数不变，只赚当天高低差；尾盘放弃需显式开启full_roll_abandon_pct)'
+    if pre and pre.get('strong_next'):
+        return 'REVT', '强次日(板块涨)·强制当天买回防卖飞'
     mode = str(prof.get('rebuy') or 'auto').lower()
     if mode == 'always':
         return 'REVT', '看好反弹·强制当天买回'
@@ -144,13 +191,18 @@ def _rebuy_decision(prof, dyn):
     return 'REVT', 'auto·趋势%s·当天买回' % trend
 
 
-def plan_t(h, state=None, lot=LOT):
+def plan_t(h, state=None, lot=LOT, diag=None):
     """单只持仓（ETF 或个股统一）的小仓位滚动做T计划（读取专属参数库，返回 dict 或 None）。
 
     2026-12-23 用户定稿：所有 mode=做T 持仓共用同一套框架；
       · 动态档位 pick_tier() 按上证+关联指数+个股实时走势选 稳健 0.01×20000 / 激进 0.02×40000；
         ETF(<1元)沿用绝对元差价，高价股按 px/0.75 比例换算并取 tick 整数倍（个股印花税+佣金更高）；
       · 手设 profile['dynamic_tier']=False 可退回静态 spread/lot。
+    2026-12-26：先走 `t_preflight.analyze()` 做T前预检（T-1板块/上证 + MA5/10 + 当日缺口）：
+      · 只允许 高开(>=+0.3%) 且 (T-1板块/上证异动 或 MA5走弱) 时做反T；
+      · 低开→反T 禁止（改做正T，由独立正T流程处理）；平开/缺失→观望；
+      · 强次日(板块T-1涨>+0.3%)→ 计划带 strong_next/stop_up_pct=0.5，要求当天买回不延后；
+      · 低价 ETF step 夹在 0.01~0.02。
     """
     state = state if state is not None else {}
     c6 = str(h.get('code') or '')[-6:]
@@ -179,6 +231,17 @@ def plan_t(h, state=None, lot=LOT):
     snaps = _snaps(full)
     if len(snaps) < 25:
         return None
+    try:
+        from t import t_preflight as TPF
+        pre = TPF.analyze(full, snaps=snaps, price=px)
+    except Exception:  # noqa: BLE001
+        pre = None
+    if pre is not None and not pre.get('allow_reverse_t'):
+        if diag is not None:
+            diag.append({'code': c6, 'mode': pre.get('mode'),
+                         'gap': pre.get('gap'), 't1': pre.get('t1'),
+                         'reasons': pre.get('reasons')})
+        return None
     lv = _levels(full, px, snaps)
     if not lv:
         return None
@@ -202,12 +265,27 @@ def plan_t(h, state=None, lot=LOT):
     else:
         step = prof.get('spread') or dyn.get('best_spread')
         q_pref = int(prof.get('lot') or 0)
+    # 2026-12-26 预检：588170 等低价 ETF 的 step 统一限定 0.01~0.02（0.005 提频不提胜率）
+    try:
+        from t import t_preflight as TPF
+        step = TPF.clamp_step(full, px, step)
+    except Exception:  # noqa: BLE001
+        pass
     if step and step > 0:
         # 高抛=现价+step/2，低吸=高抛-step，按最小报价单位对齐
         sell = round(round(px + step / 2.0, nd) / tick) * tick
         sell = round(sell, nd)
         buy = round(round(sell - step, nd) / tick) * tick
         buy = round(buy, nd)
+        # 2026-12-24：挂单价对齐到 T-1 区间 + 盘中修正后的卖档（与计划书同一份 live_tiers）。
+        # 高抛 = 不低于「现价+step/2」的最小卖档；低吸仍 = 高抛-step，保留已回测最优的
+        # step/2 近价买回差价（§233/§234），不把差价拉成全幅区间。
+        _st = lv.get('sell_tiers') or []
+        _above = [x for x in _st if x >= sell]
+        if _above:
+            sell = min(_above)
+            buy = round(round(sell - step, nd) / tick) * tick
+            buy = round(buy, nd)
         if buy <= 0:
             sell, buy = lv['sell'], lv['buy']
     else:
@@ -215,9 +293,32 @@ def plan_t(h, state=None, lot=LOT):
         step = sell - buy
     spread = (sell - buy) / px * 100.0
     # 费用下限：个股双边印花税+佣金约 0.11%，至少留 1% 空间
-    can_use = int(h.get('can_use') or qty)
-    q = q_pref or int(lot or (qty * float(prof.get('lot_ratio') or 0.05)))
-    q = min(q, int(qty * MAX_RATIO), can_use)
+    can_use_raw = h.get('can_use')
+    can_use = qty if can_use_raw is None else int(can_use_raw)
+    dyn_lot = None
+    full_roll = str(prof.get('lotMode') or 'static').lower() in ('full', 'full_roll')
+    if full_roll:
+        # 已有 FULL_ROLL_DEFER 待补回标记 → 暂停新开卖单，避免叠加空头敞口
+        if any(x.get('status') == 'pending' and str(x.get('code') or '')[-6:] == c6
+               for x in (state.get('full_roll_defers') or [])):
+            if diag is not None:
+                diag.append({'code': c6, 'mode': 'FULL_ROLL_DEFER_WAIT',
+                             'reasons': ['满仓滚动已有FULL_ROLL_DEFER待补回标记→暂停新开卖单']})
+            return None
+        # 满仓滚动：单次高抛/低吸 = 全部可卖持仓，有卖必买回，总股数不变；
+        # 不调用 dynamic_position_lot（不受三类买点 5% 封顶与当日盈亏缩仓影响）。
+        q = can_use
+    elif str(prof.get('lotMode') or 'static').lower() == 'dynamic':
+        try:
+            from t import dynamic_position_lot as DPL
+            dyn_lot = DPL.decide(c6, qty, snaps)
+            q = dyn_lot['qty']
+        except Exception:  # noqa: BLE001
+            dyn_lot = None
+            q = q_pref or int(lot or (qty * float(prof.get('lot_ratio') or 0.05)))
+    else:
+        q = q_pref or int(lot or (qty * float(prof.get('lot_ratio') or 0.05)))
+    q = min(q, can_use) if full_roll else min(q, int(qty * MAX_RATIO), can_use)
     q = (q // 100) * 100
     if q < 100:
         return None
@@ -225,9 +326,22 @@ def plan_t(h, state=None, lot=LOT):
     min_sp = max(float(prof.get('min_spread_pct') or 1.0), (2 * fee + 2.0) / (q * px) * 100)
     if spread < min_sp or sell <= px:
         return None
-    tag, rebuy_why = _rebuy_decision(prof, dyn)
+    tag, rebuy_why = _rebuy_decision(prof, dyn, pre)
     tier_why = ('动态档%s(上证%s/关联%s%s)' % (
         tier['tier'], tier.get('sh_chg'), tier.get('bench'), tier.get('bench_chg'))) if tier else '静态档案'
+    vp_tag = None
+    try:
+        from t import vp_quadrant_gate as VQ
+        vp_tag = VQ.quadrant(c6)
+    except Exception:  # noqa: BLE001
+        pass
+    vp_text = ('量价%s·%s(量比%.2f)' % (vp_tag['bucket'], vp_tag['label'], vp_tag['vr'])) if vp_tag else ''
+    pre_text = ''
+    try:
+        from t import t_preflight as TPF
+        pre_text = TPF.text_of(pre) if pre else ''
+    except Exception:  # noqa: BLE001
+        pass
     return {
         'code': c6, 'name': h.get('name') or c6, 'qty': q,
         'price': px, 'price_src': src, 'cost': cost,
@@ -236,8 +350,23 @@ def plan_t(h, state=None, lot=LOT):
         'action': 'ETF_REV', 'tag': tag, 'rebuy': prof.get('rebuy', 'auto'),
         'tier': (tier or {}).get('tier') or 'static', 'tier_why': tier_why,
         'bench': dyn.get('bench'), 'trend': dyn.get('trend'),
-        'why': ('%s小仓位滚动反T[%s]：现价%.3f 高抛%.3f→低吸%.3f(差价%.3f元/%.2f%%) 每次%d股(占底仓%.1f%%)；'
-                '%s' % (c6, tier_why, px, sell, buy, sell - buy, spread, q, q / qty * 100, rebuy_why)),
+        'tier_src': lv.get('tier_src'), 'sell_tiers': lv.get('sell_tiers'),
+        'buy_tiers': lv.get('buy_tiers'), 'low': lv.get('low'), 'high': lv.get('high'),
+        'lotMode': 'full_roll' if full_roll else ('dynamic' if dyn_lot else 'static'),
+        'full_roll': full_roll,
+        'dynamic_lot': dyn_lot,
+        'vp_quadrant': vp_tag,
+        'preflight': pre,
+        'strong_next': bool((pre or {}).get('strong_next')),
+        'stop_up_pct': max(float((pre or {}).get('stop_up_pct') or 0.0), 0.5 if full_roll else 0.0),
+        'no_defer': bool((pre or {}).get('strong_next') or full_roll),
+        'abandon_enabled': False,   # FULL_ROLL_DEFER 尾盘放弃由 qmt_order_monitor.full_roll_abandon_pct 控制(默认关)
+        'why': ('%s%s[%s]：现价%.3f 高抛%.3f→低吸%.3f(差价%.3f元/%.2f%%) 每次%d股(占底仓%.1f%%)；'
+                '%s；%s；%s；%s' % (c6,
+                                   '满仓滚动反T(有卖必买回)' if full_roll else '小仓位滚动反T',
+                                   tier_why, px, sell, buy, sell - buy, spread, q,
+                                   q / qty * 100, rebuy_why,
+                                   (dyn_lot or {}).get('why') or '', vp_text, pre_text)),
         'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
     }
 
@@ -249,18 +378,20 @@ def make_plan(lot=LOT):
     holds = _load(HOLDINGS, []) or []
     state = _load(STATE) or {}
     rows = []
+    skips = []
     for h in holds:
         c6 = str(h.get('code') or '')[-6:]
         mode = str(h.get('mode') or '').strip().lower()
         if mode not in ('', 'tt', 't'):
             continue
         try:
-            p = plan_t(h, state, lot=lot)
+            p = plan_t(h, state, lot=lot, diag=skips)
             if p:
                 rows.append(p)
         except Exception:  # noqa: BLE001
             continue
-    doc = {'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'lot': lot, 'rows': rows}
+    doc = {'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'lot': lot, 'rows': rows,
+           'preflight_skips': skips}
     _dump(PLAN, doc)
     return doc
 
@@ -271,6 +402,8 @@ def submit(rows, live=False):
     orders = []
     for r in rows:
         _tag = r.get('tag') or 'REVT'
+        if r.get('full_roll'):
+            _tag = '%s|FULL_ROLL' % _tag
         _kind = 'ETF_T' if float(r.get('price') or 0) < 1 else 'STOCK_T'
         o = QBO.build_order(r['code'], r.get('name'), 'sell',
                             r['qty'], r['sell_price'],

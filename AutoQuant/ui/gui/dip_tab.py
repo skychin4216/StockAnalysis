@@ -36,7 +36,7 @@ class _DipScanWorker(QThread):
 
     def run(self):
         try:
-            self.done.emit(_dip_scan.scan(with_usecases=self._wu))
+            self.done.emit(_dip_scan.scan(with_usecases=self._wu, notify=True))
         except Exception as e:  # noqa: BLE001
             self.done.emit(e)
 

@@ -113,6 +113,18 @@ def _names_for(secids):
                 out[s] = names[s]
     except (OSError, ValueError):
         pass
+    # 2026-12-25 修：先用本地名称库补齐（此前 588170 不在 candidate names →
+    # 每次持仓页刷新都同步发起腾讯实时请求，单次 ~1.8s，切页卡顿主因）。
+    try:
+        from util.code_name import resolve_name
+        for s in list(secids):
+            if s in out:
+                continue
+            nm = resolve_name(s, fallback="", strict=False)
+            if nm:
+                out[s] = nm
+    except Exception:  # noqa: BLE001
+        pass
     missing = [s for s in secids if s not in out and len(s) >= 8]
     if missing:
         try:
@@ -287,7 +299,9 @@ def merge_into_view(log=None):
                 "thresholds": [], "account": ACCOUNT_ID,
             }
             for _wk in ("wave_sold_ratio", "wave_peak", "wave_half_sold", "wave_pending_exit",
-                        "wave_t_keep", "mode", "locked", "core", "live"):
+                        "wave_t_keep", "mode", "locked", "core", "live",
+                        "exit_cap_done", "exit_cap_keep",
+                        "exit_cap_price", "exit_cap_ratio"):  # 2026-12-24 逐票清仓上限 UI 参数与状态
                 if _wk in _ow:
                     _item[_wk] = _ow[_wk]
             kept.append(_item)

@@ -151,7 +151,30 @@ def record(doc=None, reason='', log=print):
 
 
 def attach(doc, meta):
-    """把 pick_meta 挂到推包（APK 端据此取真实入选时刻/价格）。"""
-    if meta and isinstance(doc, dict):
-        doc['pick_meta'] = meta
+    """把 pick_meta 挂到推包（APK 端据此取真实入选时刻/价格）。
+
+    2026-12-25：必须 **合并** 而非覆盖 —— pick_quality_gate.filter_rows 已先写入
+    buy_resonance/sell_resonance/kline_date/signal_time/signal_price，直接
+    doc['pick_meta'] = meta 会抹掉共振字段，导致 APK 读到 buyResonance=-1。
+    """
+    if not meta or not isinstance(doc, dict):
+        return doc
+    old = doc.get('pick_meta')
+    if not isinstance(old, dict):
+        old = {}
+        doc['pick_meta'] = old
+    items = old.get('items')
+    if not isinstance(items, dict):
+        items = {}
+        old['items'] = items
+    for k, v in (meta.get('items') or {}).items():
+        if not isinstance(v, dict):
+            continue
+        cur = items.get(k)
+        if not isinstance(cur, dict):
+            cur = {}
+            items[k] = cur
+        cur.update(v)
+    if meta.get('updated'):
+        old['updated'] = meta['updated']
     return doc

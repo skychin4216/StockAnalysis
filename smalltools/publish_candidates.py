@@ -48,6 +48,27 @@ from daemon import daemon_health as DH # noqa: E402
 # GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) \
     if os.name == "nt" else 0
+
+
+def launch_workbench_stats(log, tag="lunch"):
+    """2026-12-24：工作台统计每日只后台跑一次，输出落文件（原 DEVNULL 静默失败→停在 12-17）。"""
+    flag = os.path.join(ROOT, "data", "records",
+                        "workbench_stats_launch_%s.done" % datetime.date.today().strftime("%Y%m%d"))
+    if os.path.isfile(flag):
+        log("✓ 工作台统计今日已启动过，跳过重复子进程")
+        return False
+    os.makedirs(os.path.dirname(flag), exist_ok=True)
+    with open(flag, "w", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
+    log_path = os.path.join(ROOT, "smalltools", "daemon", "run", "workbench_stats.log")
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
+    with open(log_path, "a", encoding="utf-8") as lf:
+        lf.write("\n=== 工作台统计启动 %s (%s) ===\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), tag))
+        lf.flush()
+        subprocess.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"),
+                          "--upload"], creationflags=_NOWIN, cwd=HERE,
+                         stdout=lf, stderr=subprocess.STDOUT)
+    return True
 # 技术指标(零依赖纯 Python)：SAR/MACD/KDJ/RSI/CCI/OBV/ATR/MA 单行摘要。
 # exe(frozen) 未打包该模块时静默降级，不影响主流程。
 try:  # noqa: E402
@@ -1115,7 +1136,8 @@ def build_auction_925_ledger(log=print):
             for _h in hits[:10]:
                 _code = str(_h.get("secid") or "")[-6:]
                 _gap = _h.get("gap_pct")
-                _nm = (_h.get("name") or _names.get(_code) or _code)
+                _h_name = str(_h.get("name") or "").strip()
+                _nm = (_names.get(_code) or (_h_name if _h_name and _h_name != _code else None) or _code)
                 _md.append("%s  %s  %s" % (
                     _nm, _code,
                     ("%+.2f%%" % _gap) if isinstance(_gap, (int, float)) else "—"))
@@ -1530,6 +1552,19 @@ def load_notify_cfg():
     return push_channel.load_notify_cfg()
 
 
+def _buy_point_banner(asof=None):
+    """通知统一标注当日三类买点（恐慌性/左侧共振/右侧确认）；无买点返回空串不打扰。"""
+    try:
+        from market import buy_point_signal as BPS
+        ok, st = BPS.gate_ok(asof=asof)
+        if ok:
+            return "🟢 当日三类买点：%s（%s）→ 短线打底仓" % (
+                st.get("label") or "三类买点", st.get("date") or "")
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 def send_wechat(new_data, old_data, cfg):
     """推送新买入点。支持 pushplus(优先) / serverchan。返回是否已发送。"""
     added = {}
@@ -1547,8 +1582,10 @@ def send_wechat(new_data, old_data, cfg):
         for it in items[:6]:
             body.append("%s %s(%s) %s" % (it["name"], it["board"], it["secid"][2:], it["industry"]))
         lines.append(head + "\n" + "\n".join("  " + b for b in body))
-    title = "📈 新买入点 %s 共%d只" % (new_data["asof"], sum(len(v) for v in added.values()))
-    content = ("大盘:%s | 池:%d只\n" % (new_data["market_state"], new_data["pool_total"])
+    _bp = _buy_point_banner(new_data.get("asof"))
+    title = "📈 新买入点 %s 共%d只%s" % (
+        new_data["asof"], sum(len(v) for v in added.values()), (" · " + _bp) if _bp else "")
+    content = ("大盘:%s | 池:%d只\n%s\n" % (new_data["market_state"], new_data["pool_total"], _bp)
                + "\n".join(lines))
     # 2026-11-19：板块轮动文案段已删（APK 板块页东财直连，不消费 PC 轮动分析）
     return _push_wechat(title, content, cfg)
@@ -1678,10 +1715,12 @@ def send_wechat_timed(data, cfg):
                 for it in items[:5]]
         lines.append(head + "\n" + "\n".join(body))
     # 2026-11-19：板块轮动文案段已删
-    title = "⏰ 定时选股 %s %s" % (
+    _bp = _buy_point_banner(data.get("asof"))
+    title = "⏰ 定时选股 %s %s%s" % (
         data.get("asof", ""),
-        datetime.datetime.now().strftime("%H:%M"))
-    content = ("大盘:%s | 池:%d只\n" % (data["market_state"], data["pool_total"])
+        datetime.datetime.now().strftime("%H:%M"),
+        (" · " + _bp) if _bp else "")
+    content = ("大盘:%s | 池:%d只\n%s\n" % (data["market_state"], data["pool_total"], _bp)
                + "\n".join(lines))
     return _push_wechat(title, content, cfg)
 
@@ -4103,6 +4142,16 @@ def _panic_dip_section(cache, asof, ctx=None):
     gate = stages.get("n_dip_gate") or {}
     if not gate.get("ok"):
         return None
+    # 2026-12-26 改版：抄底前置闸 = 三类买点（恐慌 / 左侧共振 / 右侧确认）任一成立
+    try:
+        from market import buy_point_signal as _BPS
+        _dip_ok, _idx = _BPS.gate_ok(store=cache, asof=asof)
+        if not _dip_ok:
+            print("[抄底] 三类买点闸未通过：%s → 跳过抄底段" % (_idx or {}).get("note", ""))
+            return None
+    except Exception as _e:  # noqa: BLE001
+        print("[抄底] 三类买点闸读取失败(%s) → 保守跳过" % str(_e)[:60])
+        return None
     sig = stages.get("n_dip_signal") or {}
     rows = sig.get("rows") or []
     if not rows:
@@ -4126,8 +4175,9 @@ def _panic_dip_section(cache, asof, ctx=None):
     tp = exit_info.get("tp"); sl = exit_info.get("sl"); hold = exit_info.get("hold")
     if tp is not None:
         strat += "（止盈+%.1f%%/止损%.1f%%/持有≤%s日）" % (tp, sl, hold)
+    bp_label = str((_idx or {}).get("label") or "买点")
     return _tag_section({
-        "title": "🔻 恐慌日抄底（%d只·%s）" % (len(out_rows), gate.get("note", "")),
+        "title": "🔻 抄底买点·%s（%d只·%s）" % (bp_label, len(out_rows), (_idx or {}).get("note") or gate.get("note", "")),
         "rows": out_rows, "note": strat}, "p1")
 
 
@@ -5354,6 +5404,8 @@ def _load_rhythm():
     d.setdefault("lunch_snap", False)  # 11:31 午间实时快照选股是否已跑(每日一次, 失败不再重试)
     d.setdefault("snap_at", {})   # 各盘段最近一次盘中实时快照时刻 {"am":"HH:MM:SS"}(节流用)
     d.setdefault("cfz", False)    # 15:00 尾盘后的收盘定格全池重选是否完成(2026-09-10)
+    d.setdefault("quad", False)   # 15:26 四周期选股刷新 data/quad_refresh/<today>.json(2026-12-25)
+    d.setdefault("tpatrol", False)  # 15:35 做T巡诊回测 data/stats_archive/t_patrol_bt.json(2026-12-26)
     d.setdefault("cand_sig", "")  # 候选构成/实仓建议指纹（10分钟轮推送闸门）
     d.setdefault("push_seg", "")  # 上次微信推送所在盘段（换盘段首轮必推）
     return d
@@ -6283,6 +6335,64 @@ def run_close_freeze(log=print, stop_check=None):
         return False
     log("[15:00 定格] 收盘定格重选完成 → %s" % DAG_SCREEN_FILE)
     return True
+
+
+def run_quad_refresh(log=print, stop_check=None):
+    """15:26 四周期选股刷新（短线/中线/长线/基金）→ data/quad_refresh/<today>.json。
+
+    2026-12-25：此前 quad_refresh 只由 exe「四周期刷新」手动触发，守护从不自动跑，
+    收盘后当日文件永远缺失 → 工作台选股/巡诊/任务管理选股结果停在上一交易日。
+    失败不阻塞后续收盘流程（退避重试由调用方处理）。
+    """
+    script = os.path.join(HERE, "workbench", "quad_refresh.py")
+    if not os.path.isfile(script):
+        log("[四周期] 脚本不存在：%s" % script)
+        return False
+    extra = ["--types", "短线,中线,长线,基金"]
+    log("[四周期] 刷新短线/中线/长线/基金 → data/quad_refresh/…")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8",
+           "AGENT_ORDER_SCORE": "off", "AGENT_SCORE_LLM": "false"}
+    try:
+        proc = subprocess.Popen(
+            [_py_exe(), "-u", script] + extra, creationflags=_NOWIN, cwd=HERE,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            encoding="utf-8", errors="replace", bufsize=1, env=env)
+        try:
+            out = proc.communicate(timeout=600)[0] or ""
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            log("[四周期] 子进程超时 600s，已终止")
+            return False
+        for line in out.splitlines():
+            if line.strip():
+                log("    | " + line.rstrip()[:300])
+        if proc.returncode == 0:
+            return True
+        log("[四周期] 子进程退出码=%d，改进程内执行…" % proc.returncode)
+    except Exception as e:  # noqa: BLE001
+        log("[四周期] 子进程异常：%s" % str(e)[:140])
+    # 2026-12-11 同款兜底：IDE/守护沙箱拦子进程(exit=5)时进程内直接跑
+    old_argv, old_env = sys.argv[:], {k: os.environ.get(k) for k in ("AGENT_ORDER_SCORE", "AGENT_SCORE_LLM")}
+    try:
+        import runpy as _runpy
+        os.environ["AGENT_ORDER_SCORE"] = "off"
+        os.environ["AGENT_SCORE_LLM"] = "false"
+        sys.argv = [script] + extra
+        _runpy.run_path(script, run_name="__main__")
+        return True
+    except SystemExit as e:  # noqa: BLE001
+        return getattr(e, "code", 0) in (0, None)
+    except Exception as e:  # noqa: BLE001
+        log("[四周期] 进程内执行失败：%s %s" % (type(e).__name__, str(e)[:140]))
+        return False
+    finally:
+        sys.argv = old_argv
+        for k, v in old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
 def run_self_review(log=print, stop_check=None):
@@ -7998,10 +8108,8 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     log("午间高息扫描失败（不阻塞）：%s %s" % (type(_e5).__name__, _e5))
                 if _dw_ok:
                     try:
-                        import subprocess as _sp
-                        _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"), "--upload"],
-                                  creationflags=_NOWIN, cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
-                        log("✓ 午间工作台统计重生成已后台启动")
+                        if launch_workbench_stats(log, tag="lunch"):
+                            log("✓ 午间工作台统计重生成已后台启动")
                     except Exception as _e6:  # noqa: BLE001
                         log("午间工作台统计启动失败（不阻塞）：%s %s" % (type(_e6).__name__, _e6))
                     rhythm_mark_flag("dw_lunch")
@@ -8236,11 +8344,8 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                                 % (type(_e4).__name__, _e4))
                         if not dry:
                             try:
-                                import subprocess as _sp
-                                _sp.Popen([_py_exe(), "-u", os.path.join(HERE, "workbench/stats_workbench.py"),
-                                           "--upload"],
-                                          creationflags=_NOWIN, cwd=HERE, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
-                                log("✓ 工作台统计重生成已后台启动（含高息精选跟踪 + 雷达 TOP10 走势）")
+                                if launch_workbench_stats(log, tag="close"):
+                                    log("✓ 工作台统计重生成已后台启动（含高息精选跟踪 + 雷达 TOP10 走势）")
                             except Exception as _e4:  # noqa: BLE001
                                 log("工作台统计重生成启动失败（不阻塞）：%s %s" % (type(_e4).__name__, _e4))
 
@@ -8308,6 +8413,23 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                     _interruptible_sleep(300, stop_check)
                 continue
 
+            # 2026-12-25：15:26 四周期选股刷新（工作台选股/巡诊/任务管理选股结果数据源
+            # data/quad_refresh/<today>.json）。K线库 15:25 更新后再跑，当日文件不再缺失。
+            if rhythm_need_flag("quad"):
+                if hm < 15 * 60 + 26:
+                    _sleep_until(_today_at(15, 26), stop_check)
+                    continue
+                if run_quad_refresh(log=log, stop_check=stop_check):
+                    rhythm_mark_flag("quad")
+                    log("✓ 四周期选股刷新完成（短线/中线/长线/基金）")
+                    DH.backoff_clear("publish.quad")
+                else:
+                    _n_try = DH.backoff_fail("publish.quad")
+                    log("四周期选股刷新失败（第 %d 次），%.0f 秒后重试" % (
+                        _n_try, min(900, 60 * (2 ** (_n_try - 1)))))
+                    _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
+                continue
+
             # 15:30：月度池刷新（每月首个守护日；幂等，用户 2026-09-16 需求）
             if rhythm_need_flag("pool"):
                 if hm < 15 * 60 + 30:
@@ -8346,6 +8468,29 @@ def daemon_serve(prep=True, interval=300, dry=False, use_ctx=True,
                 except Exception as _ed:                          # noqa: BLE001
                     log("涨停池真龙头失败(不阻塞)：%s %s" % (type(_ed).__name__, _ed))
                 rhythm_mark_flag("dragon")
+                continue
+            # 2026-12-26：15:35 做T巡诊回测（为什么做T决策会错 + 配对口径修正前后对照）
+            #   等 15:25 K线库更新后再跑；结果写 data/stats_archive/t_patrol_bt.json。
+            if rhythm_need_flag("tpatrol"):
+                if hm < 15 * 60 + 35:
+                    _sleep_until(_today_at(15, 35), stop_check)
+                    continue
+                if dry:
+                    log("做T巡诊回测：dry 模式跳过")
+                    rhythm_mark_flag("tpatrol")
+                else:
+                    try:
+                        from bt import t_patrol_bt as _tpb
+                        _tpo = _tpb.run(quiet=True)
+                        rhythm_mark_flag("tpatrol")
+                        DH.backoff_clear("publish.tpatrol")
+                        log("✓ 做T巡诊回测完成 n=%d（配对修正增益 %+.2f 元）"
+                            % (int(_tpo.get("n") or 0), float(_tpo.get("pairing_delta") or 0)))
+                    except Exception as _et:  # noqa: BLE001
+                        _n_try = DH.backoff_fail("publish.tpatrol")
+                        log("做T巡诊回测失败（第 %d 次），%.0f 秒后重试：%s" % (
+                            _n_try, min(900, 60 * (2 ** (_n_try - 1))), _et))
+                        _interruptible_sleep(min(900, 60 * (2 ** (_n_try - 1))), stop_check)
                 continue
             # 当日流程完毕 → 非交易时间每小时宏观哨兵，直到次日 08:00 盘前情报
             # （2026-09-17 用户需求：大宏观事件先分析再选股并推送，1h 间隔）
@@ -8387,7 +8532,7 @@ def main():
     if args.daemon:
         print("盘段守护 v4：08:00 盘前情报 → 09:00 预热/亚太情报 → 09:20 盘前速览 → "
               "09:30 起每10分选股 → 11:31 午间总结 → 13:00 起每10分 → 15:00 尾盘 → "
-              "15:10 收盘总结 → 15:20 表格化复盘")
+              "15:10 收盘总结 → 15:20 表格化复盘 → 15:35 做T巡诊回测")
         daemon_serve(prep=not args.no_prep, interval=args.interval,
                      dry=args.dry, use_ctx=not args.no_ctx)
         return 0

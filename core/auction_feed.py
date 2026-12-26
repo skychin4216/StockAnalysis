@@ -56,6 +56,21 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
       "Referer": "https://quote.eastmoney.com/"}
 PX = {"http": None, "https": None}          # 本机环境代理会重置连接，强制直连
 
+_CODE_NAMES = None
+
+
+def _name_of(code):
+    """按裸码查 data/code_names.json（QMT 竞价快照只有代码没有名称）。"""
+    global _CODE_NAMES
+    if _CODE_NAMES is None:
+        try:
+            import json
+            with open(os.path.join(DATA, "code_names.json"), encoding="utf-8") as f:
+                _CODE_NAMES = json.load(f) or {}
+        except Exception:  # noqa: BLE001
+            _CODE_NAMES = {}
+    return _CODE_NAMES.get(str(code or "")[-6:], "")
+
 
 # ══════════════════════════ 统一契约 ══════════════════════════
 
@@ -440,7 +455,8 @@ class QmtBridgeAuctionSource(AuctionSource):
                 extra["bidvol%d" % lv] = float(t.get("bidvol%d" % lv) or 0)
                 extra["askvol%d" % lv] = float(t.get("askvol%d" % lv) or 0)
             out.append(AuctionQuote(
-                code=code, ts=str(t.get("time") or d.get("time") or ""),
+                code=code, name=t.get("name") or _name_of(code),
+                ts=str(t.get("time") or d.get("time") or ""),
                 pre_close=pre, auction_price=px,
                 gap_pct=round((px / pre - 1) * 100, 3),
                 auction_vol=round(float(t.get("volume") or 0) / 100.0, 2),  # 股→手

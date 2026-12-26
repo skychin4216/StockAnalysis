@@ -61,19 +61,25 @@ def fetch_sina_snapshot():
            "Market_Center.getHQNodeData")
     rows, page = [], 1
     while page <= 80:
-        try:
-            r = s.get(url, params={"page": page, "num": 100, "sort": "symbol",
-                                   "asc": 1, "node": "hs_a", "symbol": "",
-                                   "_s_r_a": "page"},
-                      timeout=20, headers={**UA, "Referer": "https://finance.sina.com.cn/"})
-            d = r.json()
-        except Exception as e:  # noqa: BLE001
-            print("[warn] sina page %d failed: %s" % (page, e))
+        d = None
+        for attempt in range(3):
+            try:
+                r = s.get(url, params={"page": page, "num": 100, "sort": "symbol",
+                                       "asc": 1, "node": "hs_a", "symbol": "",
+                                       "_s_r_a": "page"},
+                          timeout=20, headers={**UA, "Referer": "https://finance.sina.com.cn/"})
+                d = r.json()
+                break
+            except Exception as e:  # noqa: BLE001
+                print("[warn] sina page %d failed(attempt %d): %s" % (page, attempt + 1, e))
+                time.sleep(0.8)
+        if d is None:
             break
         if not d:
             break
         rows += d
         page += 1
+        time.sleep(0.05)
     out = []
     for x in rows:
         sym = str(x.get("symbol") or "")
@@ -111,6 +117,15 @@ def fetch_tencent(codes):
             "pct": f(32), "high": f(33), "low": f(34),
         }
     return out
+
+
+def _quote_date(quotes):
+    """用指数行情时间取交易日（周末/盘后抓最近快照时不把日期误写成今天）。"""
+    for c in ("sh000001", "sz399001"):
+        t = str((quotes or {}).get(c, {}).get("time") or "")
+        if len(t) >= 8 and t[:8].isdigit():
+            return "%s-%s-%s" % (t[:4], t[4:6], t[6:8])
+    return time.strftime("%Y-%m-%d")
 
 
 def classify_today(rows, quotes):
@@ -158,7 +173,7 @@ def classify_today(rows, quotes):
         if q:
             idx[c] = q
     return {
-        "date": time.strftime("%Y-%m-%d"),
+        "date": _quote_date(quotes),
         "n": tot, "up": up, "down": down, "flat": flat,
         "up_ratio": round(up_ratio, 4), "down_ratio": round(down / (up + down), 4) if (up + down) else 0.0,
         "limit_up": lu, "limit_down": ld,
@@ -486,6 +501,12 @@ def fmt_fwd(rec, key="fwd5"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-fetch", action="store_true")
+    ap.add_argument("--notify", action="store_true",
+                    help="若为宽度冰点，推到通知（--force-push 绕过周末/时段门控）")
+    ap.add_argument("--force-push", action="store_true",
+                    help="与 --notify 同用：强制发微信/APK 中继（不看时段门控）")
+    ap.add_argument("--no-notify", action="store_true",
+                    help="自动通知开关关闭（默认今日为冰点时自动去重通知）")
     args = ap.parse_args()
 
     print("[1/4] 加载行情库...")
@@ -511,6 +532,23 @@ def main():
     bstats = breadth_stats(store)
     istats = index_long_stats()
     etf = etf_588170_stats(store, breadth, quotes)
+    # 今日量能定性（与历史 split 同口径：本地池当日总量 / 前20日均量）
+    if today:
+        d = str(today.get("date") or "")
+        dates = sorted(breadth)
+        if d in breadth and d in dates:
+            i = dates.index(d)
+            if i >= 20:
+                base = sum(breadth[x]["vol"] for x in dates[i - 20:i]) / 20.0
+                vr = (breadth[d]["vol"] / base) if base > 0 else None
+                if vr is not None:
+                    today["vol_ratio20"] = round(vr, 2)
+                    if float(today.get("up_ratio") or 1) <= 0.20:
+                        today["vol_kind"] = ("缩量冰点" if vr < 0.8 else
+                                             ("放量冰点" if vr >= 1.2 else "平量冰点"))
+                    else:
+                        today["vol_kind"] = ("缩量" if vr < 0.8 else
+                                             ("放量" if vr >= 1.2 else "平量"))
 
     print("[4/4] 输出结论...")
     out = {
@@ -535,6 +573,9 @@ def main():
                today.get("indices", {}).get("sh000001", {}).get("pct", 0),
                today.get("indices", {}).get("sz399006", {}).get("pct", 0),
                today.get("indices", {}).get("sh000688", {}).get("pct", 0)))
+        if today.get("vol_kind"):
+            con.append("今日量能定性：%s（量比20日 %s）→ 历史同口径：缩量冰点 n=58 43.1%%/-0.64%%、平量冰点 n=309 54.7%%/+0.22%%、放量冰点 n=84 64.3%%/+1.42%%。"
+                       % (today.get("vol_kind"), today.get("vol_ratio20")))
         if today["up_ratio"] <= 0.20 or today["up"] <= 1000:
             con.append("按宽度口径属于冰点（上涨家数<=1000 或 上涨占比<=20%）。")
         elif today["up_ratio"] <= 0.25 or today["down"] >= 4000:
@@ -571,6 +612,21 @@ def main():
     with open(OUT_CACHE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     print("saved:", OUT_JSON)
+
+    # 2026-12-26：今日为宽度冰点时自动进入「通知」（同日同量能去重；--notify 强制本次发送）
+    if not args.no_notify and today:
+        try:
+            from market import breadth_regime as _BR
+            _res = _BR.notify_ice(force=bool(args.notify and args.force_push),
+                                  repeat=bool(args.force_push and args.notify))
+            if _res.get("ok"):
+                print("通知已推送：%s" % _res.get("title"))
+            elif _res.get("skipped"):
+                print("通知跳过：%s" % _res.get("why"))
+            else:
+                print("通知失败：%s" % _res.get("error"))
+        except Exception as _e:  # noqa: BLE001
+            print("通知异常：%s" % str(_e)[:120])
 
     print("\n=== 今日 ===")
     if today:

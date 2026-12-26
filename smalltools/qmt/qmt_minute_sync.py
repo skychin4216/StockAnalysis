@@ -78,11 +78,12 @@ def _priority_codes():
     return codes
 
 
-def request(limit=60, start='20261102', end='20261127'):
-    codes = _priority_codes()
+def request(limit=60, start='20261102', end='20261127', codes=None, download=False):
+    codes = [c for c in (codes or _priority_codes()) if c]
     req = {'status': 'pending', 'start': str(start), 'end': str(end),
            'limit': int(limit), 'codes': codes, 'n': len(codes), 'ts': time.time(),
-           'note': 'priority: holdings+leaders+pool'}
+           'download': bool(download),
+           'note': 'priority: holdings+leaders+pool' if not codes else 'explicit codes'}
     if not os.path.isdir(BRIDGE):
         os.makedirs(BRIDGE)
     json.dump(req, open(REQ, 'w', encoding='utf-8'), ensure_ascii=False)
@@ -107,11 +108,19 @@ if __name__ == '__main__':
     else:
         lim = 60
         st, en = '20261102', '20261127'
-        nums = [x for x in a if not x.startswith('--')]
+        codes = None
+        download = '--download' in a
+        if '--codes' in a:
+            i = a.index('--codes')
+            if i + 1 < len(a):
+                codes = [x.strip() for x in a[i + 1].split(',') if x.strip()]
+            lim = max(lim, len(codes or []))
+        nums = [x for x in a if not x.startswith('--')
+                and (not codes or x not in codes)]
         if len(nums) >= 1:
             lim = int(nums[0])
         if len(nums) >= 2:
             st = nums[1]
         if len(nums) >= 3:
             en = nums[2]
-        request(lim, st, en)
+        request(lim, st, en, codes=codes, download=download)

@@ -97,7 +97,8 @@ def load_holdings():
         cost = float(h.get('cost') or 0)
         if c and qty > 0:
             out.append({'code': c, 'name': h.get('name') or c,
-                        'qty': qty, 'cost': cost, 'account': h.get('account') or ''})
+                        'qty': qty, 'cost': cost, 'account': h.get('account') or '',
+                        'mode': str(h.get('mode') or 'manual').strip().lower()})
     return out
 
 

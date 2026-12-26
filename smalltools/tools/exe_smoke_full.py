@@ -454,10 +454,10 @@ def main():
                          and q.ev_code_tbl.rowCount() > 0, 25000, 200)
         pump(300)
         segs = getattr(q, "seg_btns", [])
-        assert len(segs) == 8, "segments=%d" % len(segs)  # 2026-12-19 +可转债T+0
+        assert len(segs) == 9, "segments=%d" % len(segs)  # 2026-12-26 +任务管理分段
         for b in segs:
             b.click(); pump(70)
-        assert q.stack.count() == 8, q.stack.count()
+        assert q.stack.count() == 9, q.stack.count()
         counts = [q.pos_tbl.rowCount(), q.ord_tbl.rowCount(), q.fill_tbl.rowCount(),
                   q.receipt_tbl.rowCount(), q.patrol_tbl.rowCount()]
         assert okc and getattr(q, "_refreshed_at", "—") != "—", "QMT 刷新未完成（状态=%s）" % q.status.text()
@@ -467,10 +467,10 @@ def main():
         _phdr = [q.patrol_tbl.horizontalHeaderItem(i).text() for i in range(q.patrol_tbl.columnCount())]
         assert "D+0最高%" in _phdr and "D+0收盘%" in _phdr and "D+5最高%" in _phdr, _phdr
         assert "策略信号" in q.ev_summary.text(), q.ev_summary.text()
-        return "刷新=%s | 8分段(含策略效果%d行[%s]) | CB:%s | 行数=%s" % (
+        return "刷新=%s | 9分段(含策略效果%d行[%s]) | CB:%s | 任务:%s | 行数=%s" % (
             q._refreshed_at, q.ev_tbl.rowCount(), q.seg_btns[6].text(),
-            q.seg_btns[7].text(), counts)
-    check("12 自动交易·QMT(8分段+策略效果+可转债T+0)", t_qmt)
+            q.seg_btns[7].text(), q.seg_btns[8].text(), counts)
+    check("12 自动交易·QMT(9分段+策略效果+可转债T+0+任务管理)", t_qmt)
 
     def t_live():
         w = sm.leaf(["自动交易", "实盘监控"], pump_ms=150)

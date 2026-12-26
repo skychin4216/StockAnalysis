@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== 版本号（唯一来源；改版本只改这一行） =====
-WBO_VERSION = 'v20261223a'
+WBO_VERSION = 'v20261225c'
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
 #           日志横幅 [WBO_BUILD] 直接打印本常量；日志里没有该行 = QMT 跑的还是旧代码。
@@ -87,41 +87,56 @@ def _bridge_dir():
     return os.path.join(RECORDED_REPO, subs[0])
 
 
+def is_index(code):
+    """指数判定（sh000xxx / sz399xxx / 000001.SH / 399006.SZ）。"""
+    c = str(code or '').strip().lower()
+    if '.' in c:
+        num, mkt = c.split('.', 1)
+        return (mkt == 'sh' and num[:3] == '000') or (mkt == 'sz' and num[:3] == '399')
+    return c.startswith(('sh000', 'sz399'))
+
+
+def is_etf(code):
+    """ETF/LOF/基金判定（沪 51/56/58，深 15/16/18）。"""
+    c = str(code or '').strip().lower()
+    if '.' in c:
+        bare = c.split('.', 1)[0][-6:]
+    else:
+        bare = c[-6:]
+    return len(bare) >= 6 and bare[:2] in ('51', '56', '58', '15', '16', '18')
+
+
 def _is_main_board(code):
-    """主板判定（与 PC `smalltools/util/stock_filter.py::is_main_board()` 同判据）。
+    """沪深主板**股票**判定（与 PC `stock_filter.is_main_board()` 同判据，三分类独立、无交叉开关）。
 
-    QMT 策略是**加密单文件**、跑在 QMT 自己的 Python 环境里，不能 import 仓库模块，
-    所以这里保留一份等价实现；两边是否漂移由
-    `python smalltools/qmt/verify_board_consistency.py` 用同一组用例自动比对。
-
-    入参兼容 QMT 格式 `600519.SH` 与仓库格式 `sh600519` / 裸码 `600519`：
-      主板 = 排除 创业板(300/301)、科创板(688/689)、北交所(bj / 43/83/87/92)、
-             B 股(sh900 / sz200)、指数(sh000 / sz399)
+    2026-12-24 用户定稿：「主板就是只上证、深圳两个股票，指数是指数，ETF 是 ETF」。
+    两边是否漂移由 `python smalltools/qmt/verify_board_consistency.py` 自动比对。
     """
     c = str(code or '').strip().lower()
     if not c:
         return False
-    if c.startswith('bj'):
-        return False
-    if '.' in c:                      # 600519.SH / 300750.SZ
-        num, mkt = c.split('.', 1)
-        if mkt == 'sh' and num[:3] in ('000', '900'):
-            return False              # 上证指数 / 沪B
-        if mkt == 'sz' and num[:3] in ('399', '200'):
-            return False              # 深证指数 / 深B
+    market, bare = '', ''
+    if '.' in c:
+        num, market = c.split('.', 1)
         bare = num[-6:]
+    elif len(c) >= 8 and c[:2] in ('sh', 'sz', 'bj'):
+        market, bare = c[:2], c[-6:]
     else:
-        if c.startswith(('sh000', 'sz399', 'sh900', 'sz200')):
-            return False
-        bare = c[-6:]
-    if len(bare) < 6:
-        return True
-    # ETF/LOF/基金（沪 51/56/58，深 15/16/18）不是可下单的个股
-    if bare[:2] in ('51', '56', '58', '15', '16', '18'):
+        bare = c[-6:] if len(c) >= 6 else c
+    if len(bare) != 6 or is_index(c) or is_etf(c):
         return False
-    return not (bare.startswith('300') or bare.startswith('301') or bare.startswith('688')
-                or bare.startswith('43') or bare.startswith('83')
-                or bare.startswith('87') or bare.startswith('92'))
+    if market == 'sh':
+        return bare.startswith(('600', '601', '603', '605'))
+    if market == 'sz':
+        return bare.startswith(('000', '001', '002', '003'))
+    if market == 'bj':
+        return False
+    return bare.startswith(('600', '601', '603', '605', '000', '001', '002', '003'))
+
+
+def is_buyable(code):
+    """可买品种 = 主板股票 ∪ ETF（买不了双创/北交/指数/B股）。"""
+    return _is_main_board(code) or is_etf(code)
 
 
 def _is_convertible_bond(code):
@@ -784,7 +799,7 @@ def _probe_cancel_capability():
             _t.start()
             if _t.connect() == 0:
                 fn = lambda oid, acct, ctx=None: _t.cancel_order_stock(  # noqa: E731
-                    _XT.StockAccount(acct, 'STOCK'), oid)
+                    _XT.StockAccount(acct, 'STOCK'), int(oid))
         except Exception as e:
             _log('CANCEL_PROBE_FAIL', err=str(e)[:100])
     _CANCEL_CAP.fn = fn
@@ -801,14 +816,26 @@ def _resolve_cancel_fn():
 
 
 def _call_cancel_fn(fn, order_id, ctx):
-    """按 QMT 公式 CANCEL(orderId, accountID, accountType) 调用；兼容旧三参签名。"""
+    """按 QMT 内置 LuaFormula::cancel(str, str, str, int) 四参调用。
+
+    2026-12-25：从 datacenter_shared.dll 实测 C++ 签名为
+      int cancel(const string& orderID, const string& accountID,
+                 const string& accountType, int bar)
+    旧代码只试了三参/两参 → Boost.Python 持续报
+      "None.None(str, str) did not match C++ signature"，48168 旧卖单撤不掉。
+    四参优先，失败再兼容旧三参/两参（xttrader 直连 lambda 等）。
+    """
+    oid = str(order_id)
+    bar = int(getattr(ctx, 'barpos', 0) or 0)
     try:
-        return fn(order_id, ACCOUNT_ID, 'STOCK')
-    except TypeError:
-        try:
-            return fn(order_id, ACCOUNT_ID, ctx)
-        except TypeError:
-            return fn(order_id, ACCOUNT_ID)
+        return fn(oid, ACCOUNT_ID, 'STOCK', bar)
+    except TypeError as e4:
+        for args in ((oid, ACCOUNT_ID, 'STOCK'), (oid, ACCOUNT_ID, ctx), (oid, ACCOUNT_ID)):
+            try:
+                return fn(*args)
+            except TypeError:
+                continue
+        raise e4
 
 
 def _refresh_order_id_map(ContextInfo):
@@ -911,8 +938,8 @@ def process_cancels(ContextInfo):
             c['consumed'] = True
             changed = True
         except Exception as e:
-            _log('CANCEL_ERROR', remark=remark, err=str(e)[:80])
-            _append_fill({'status': 'CANCEL_FAILED', 'remark': remark, 'reason': str(e)[:120]})
+            _log('CANCEL_ERROR', remark=remark, err=str(e)[:200])
+            _append_fill({'status': 'CANCEL_FAILED', 'remark': remark, 'reason': str(e)[:300]})
             c['consumed'] = True
             changed = True
     if changed:
@@ -1488,12 +1515,30 @@ def _fetch_minute_history(ContextInfo):
             os.makedirs(_dir)
         _fields = ["close", "open", "high", "low", "volume"]
         _done = 0
+        # 2026-12-24：download=true 时用 QMT 内置全局 download_history_data 补 1m 历史，
+        # 再用区间 get_market_data2 读取；未下载成功仍回落 count=240 当日模式。
+        do_download = bool(_rd.get("download"))
+        download_fn = globals().get("download_history_data")
         for _c in _codes[:int(_rd.get("limit", 50))]:
             try:
-                # 2026-12-23：区间(start/end)模式在极简版返回空 → 改用已验证的 count 模式
-                # _get_mdata(count=240, subscribe=False)（_export_minute 同款，实测可取当日 1m）
-                _d = _get_mdata(ContextInfo, _fields, [_c], "1m", 240, False)
-                _rows = (_d or {}).get(_c)
+                _rows = None
+                if do_download and download_fn:
+                    try:
+                        download_fn(_c, "1m", _start, _end)
+                    except Exception as _de:
+                        print("[StockAnalysis][MINUTE_DL_ERR] [分钟历史下载异常] %s %s" % (_c, str(_de)[:80]))
+                    try:
+                        _gmd = getattr(getattr(ContextInfo, "context", None), "get_market_data2", None)
+                        if _gmd:
+                            _range_data = _gmd(_fields, [_c], "1m", _start, _end, -1, "none", False, False)
+                            _rows = (_range_data or {}).get(_c)
+                    except Exception as _re:
+                        print("[StockAnalysis][MINUTE_RANGE_ERR] [分钟区间读取异常] %s %s" % (_c, str(_re)[:80]))
+                if _rows is None:
+                    # 2026-12-23：区间(start/end)模式在极简版返回空 → 改用已验证的 count 模式
+                    # _get_mdata(count=240, subscribe=False)（_export_minute 同款，实测可取当日 1m）
+                    _d = _get_mdata(ContextInfo, _fields, [_c], "1m", 240, False)
+                    _rows = (_d or {}).get(_c)
                 if _rows is None:
                     continue
                 _iter = []
@@ -1852,6 +1897,8 @@ def resonance_poll(ContextInfo):
         key = str(o.get('id') or (str(o.get('qmt_code')) + str(o.get('price')) + str(o.get('qty'))))
         if key in ContextInfo.processed or o.get('consumed'):
             continue
+        # 2026-12-25 用户定稿：WBO.py 只是策略执行器，不添加任何业务限制；
+        # 账户筛选（仅 QMT 账户信号推 QMT）在 PC 侧完成。
         # 2026-11-23 P1-5WBO--WBO
         _ots = str(o.get('ts') or '')
         if _ots:
@@ -1872,7 +1919,7 @@ def resonance_poll(ContextInfo):
             ContextInfo.processed.add(key); consumed_now.add(key); continue
         _tag = str(o.get('tag') or '')
         _cb_allowed = _tag.startswith('CB|') and _is_convertible_bond(code)
-        if MAIN_BOARD_ONLY and not _is_main_board(code) and not _cb_allowed:
+        if MAIN_BOARD_ONLY and not is_buyable(code) and not _cb_allowed:
             _append_fill({'id': key, 'status': 'REJECTED', 'reason': 'WBOUI WBO',
                           'code': code, 'qty': qty, 'price': price})
             ContextInfo.processed.add(key); consumed_now.add(key); continue

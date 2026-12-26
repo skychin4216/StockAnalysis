@@ -106,6 +106,16 @@ def _subject(o):
     return "未标注"
 
 
+def _cycle(o):
+    """从委托 tag/reason 推断选股周期（短线/中线/长线/ETF/基金），供策略效果按周期筛选。"""
+    txt = "%s %s %s" % (o.get("tag") or "", o.get("reason") or "", o.get("id") or "")
+    for kw, label in (("短线", "短线"), ("中线", "中线"), ("长线", "长线"),
+                      ("基金", "基金"), ("ETF", "ETF"), ("etf", "ETF")):
+        if kw in txt:
+            return label
+    return "未标注"
+
+
 _BARS_CACHE = {}
 
 
@@ -399,7 +409,7 @@ def evaluate(neutral=NEUTRAL_PCT):
         fut = bars[idx + 1:] if idx >= 0 else bars
         sign = 1.0 if is_buy else -1.0
         rec = {"code": code, "day": day, "base": base, "side": "buy" if is_buy else "sell",
-               "name": str(o.get("name") or ""), "subject": _subject(o),
+               "name": str(o.get("name") or ""), "subject": _subject(o), "cycle": _cycle(o),
                "raw": {}, "dir": {}, "fav": None, "adv": None}
         for h in HORIZONS:
             if h == 0:
@@ -521,6 +531,9 @@ def evaluate(neutral=NEUTRAL_PCT):
         "by_subject": by_subject,
         "by_code": by_code,
         "span_d1_d5": span,
+        "samples": [{"day": r["day"], "code": r["code"], "name": r["name"],
+                     "side": r["side"], "subject": r["subject"], "cycle": r["cycle"]}
+                    for r in samples],
     }
 
 

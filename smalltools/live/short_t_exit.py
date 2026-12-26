@@ -56,6 +56,66 @@ def _secid_of(c6, given=""):
             pass
     return ("sh" if c6[0] in "569" else "sz") + c6
 PLAN = os.path.join(ROOT, "data", "_short_t_plan.json")
+# 逐票清仓上限：目标价/比例由持仓编辑弹窗写入 holdings.json（不硬编码具体价格）
+EXIT_CAP = os.path.join(ROOT, "data", "t_exit_cap.json")
+
+
+def exit_cap_of(code, holding=None):
+    """读逐票清仓上限：优先 holdings.json 的 UI 字段，回落可选 t_exit_cap.json。"""
+    h = holding or {}
+    try:
+        price = float(h.get("exit_cap_price") or 0)
+        ratio = float(h.get("exit_cap_ratio") or 0)
+    except (TypeError, ValueError):
+        price, ratio = 0.0, 0.0
+    if ratio > 1.0:
+        ratio /= 100.0
+    if price > 0 and 0 < ratio <= 1.0:
+        return {"price": price, "ratio": ratio, "note": ""}
+    try:
+        doc = json.load(open(EXIT_CAP, encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001
+        return None
+    c6 = str(code or "")[-6:]
+    e = doc.get(c6) or doc.get(str(code or "")) or {}
+    if not isinstance(e, dict) or not e.get("enabled", False):
+        return None
+    try:
+        price, ratio = float(e.get("price") or 0), float(e.get("ratio") or 0)
+    except (TypeError, ValueError):
+        return None
+    if price <= 0 or not (0 < ratio <= 1):
+        return None
+    return {"price": price, "ratio": ratio, "note": str(e.get("note") or "")}
+
+
+def exit_cap_check(code, px, qty, can_use=0, done_date="", keep=0, holding=None):
+    """命中清仓上限 → (sell_qty, why, keep)；未命中/当日已执行 → (0, '', keep)。
+
+    优先于止损/移动止盈/趋势减仓/小仓位滚动反T：显式逐票上限是用户硬指令。
+    keep = 目标最终剩余股数（首次触发 = qty×(1-ratio) 取整到 100）；若 T+1 可卖
+    不足当日卖不满，次日按 `qty - keep` 补足，不会「每天再卖 90%」越卖越多。
+    数量受可卖数量（T+1）限制，至少 100 股才下；当日只触发一次。
+    """
+    e = exit_cap_of(code, holding)
+    if not e or float(px or 0) < e["price"]:
+        return 0, "", keep
+    today = time.strftime("%Y-%m-%d")
+    if str(done_date or "") == today:
+        return 0, "", keep
+    qty = int(qty or 0)
+    keep = int(keep or 0) or int(qty * (1.0 - e["ratio"]) / 100) * 100
+    q = int((qty - keep) / 100) * 100
+    cu = int(can_use or 0)
+    if cu > 0:
+        q = min(q, cu)
+    if q < 100:
+        return 0, "", keep
+    why = ("逐票清仓上限：现价%.3f≥目标%.3f → 卖%d股(目标留%d股/%.0f%%%s)%s"
+           % (float(px), e["price"], q, keep, e["ratio"] * 100,
+              "，受可卖%d股限制" % cu if cu > 0 and q == cu else "",
+              "｜" + e["note"] if e["note"] else ""))
+    return q, why, keep
 # 2026-12-16：PC 直连不可用时的待补单落盘位置（卖单不许静默消失）
 PENDING_ORDERS = os.path.join(ROOT, "data", "qmt_bridge", "short_t_exit_pending.json")
 
@@ -254,6 +314,79 @@ def decide_hold(px, cost, days, target, guard=False, stop=None):
         "?" if days is None else days, target or "?", chg * 100, tag)
 
 
+def trend_break_reduce(px, cost, snaps, peak_px=0.0, min_peak_profit=0.05):
+    """趋势走坏·浮盈提前减仓（2026-12-24 用户口径，PC/APK 同口径）。
+
+    买卖评估已判「走势走坏」（收盘/现价 < MA20 且 MA20 < MA60 或 MA20 下行）时，
+    若持仓仍有浮盈且此前峰值浮盈 ≥5%，不等 5 日到期/不靠小仓位滚动T，
+    按 MACD/KDJ/OBV/BOLL/BBI 五指标确认（≥2 项偏空）提前卖出大部分（峰值≥10% 卖 80%，否则 70%）。
+    返回 (hit, sell_ratio, why)。
+    """
+    try:
+        bars = [s for s in (snaps or []) if float(s.get("close") or 0) > 0]
+        if len(bars) < 60 or not px or not cost or float(cost) <= 0:
+            return False, 0.0, ""
+        px = float(px)
+        cost = float(cost)
+        cl = [float(s["close"]) for s in bars]
+        hi = [float(s.get("high") or s["close"]) for s in bars]
+        v = [float(s.get("volume") or 0) for s in bars]
+        ma20 = sum(cl[-20:]) / 20.0
+        ma60 = sum(cl[-60:]) / 60.0
+        ma20_prev = sum(cl[-25:-5]) / 20.0
+        broken = px < ma20 and (ma20 < ma60 or ma20 < ma20_prev)
+        if not broken:
+            return False, 0.0, ""
+        chg = px / cost - 1.0
+        pk = max(float(peak_px or 0), max(hi[-15:]), px)
+        peak_chg = pk / cost - 1.0
+        if chg <= 0 or peak_chg < float(min_peak_profit):
+            return False, 0.0, ""
+        votes = {}
+        # MACD 12/26/9
+        def _ema(xs, n):
+            a, e, out = 2.0 / (n + 1), xs[0], []
+            for x in xs:
+                e = x * a + e * (1 - a)
+                out.append(e)
+            return out
+        dif = [a - b for a, b in zip(_ema(cl, 12), _ema(cl, 26))]
+        dea = _ema(dif, 9)
+        hist = [(a - b) * 2 for a, b in zip(dif, dea)]
+        votes["MACD"] = (dif[-1] < dea[-1]) or (hist[-1] < hist[-2])
+        # KDJ 9,3,3
+        k = d = 50.0
+        for i in range(max(8, len(cl) - 30), len(cl)):
+            hh = max(hi[i - 8:i + 1])
+            ll = min(float(bars[j].get("low") or bars[j]["close"]) for j in range(i - 8, i + 1))
+            rsv = (cl[i] - ll) / (hh - ll) * 100.0 if hh > ll else 50.0
+            k = 2.0 / 3.0 * k + rsv / 3.0
+            d = 2.0 / 3.0 * d + k / 3.0
+        jv = 3 * k - 2 * d
+        votes["KDJ"] = (k < d) or (jv < 20)
+        # OBV 跌破10日均量线或低于5日前
+        obv = [0.0] * len(cl)
+        for i in range(1, len(cl)):
+            obv[i] = obv[i - 1] + (v[i] if cl[i] > cl[i - 1] else (-v[i] if cl[i] < cl[i - 1] else 0.0))
+        votes["OBV"] = obv[-1] < sum(obv[-10:]) / 10.0 or obv[-1] < obv[-6]
+        # BOLL 中轨下行
+        votes["BOLL"] = ma20 < ma20_prev
+        # BBI 多空指标
+        bbi = (sum(cl[-3:]) / 3.0 + sum(cl[-6:]) / 6.0 + sum(cl[-12:]) / 12.0 + sum(cl[-24:]) / 24.0) / 4.0
+        votes["BBI"] = px < bbi
+        bear = sum(1 for x in votes.values() if x)
+        if bear < 2:
+            return False, 0.0, ""
+        ratio = 0.8 if peak_chg >= 0.10 else 0.7
+        on = ",".join(k2 for k2, ok in votes.items() if ok)
+        why = ("趋势走坏·浮盈提前减仓：现价%.2f<MA20 %.2f 且MA20<MA60 %.2f/下行，"
+               "峰值浮盈%.1f%% 现浮盈%+.1f%% → 卖%.0f%%（%s 确认%d/5）"
+               % (px, ma20, ma60, peak_chg * 100, chg * 100, ratio * 100, on, bear))
+        return True, ratio, why
+    except Exception:  # noqa: BLE001
+        return False, 0.0, ""
+
+
 def _hold_guard_mode():
     """T_EXIT_HOLD_GUARD：report=只标注（默认，不改卖出动作）/ on=真应用 P5 守护臂 / off=关。
 
@@ -450,19 +583,62 @@ def limit_strong_info(store, secid, px=0.0):
         return {"hit": False, "why": "limit_guard 不可用"}
 
 
+BRIDGE_MAX_ORDER_AMOUNT = 30000.0   # 与 core/qmt/WBO.py::MAX_ORDER_AMOUNT 同值
+
+
 def _build_bridge_order(r):
-    """计划行 → QMT 文件桥接卖单（None 表示该行不可下单）。"""
+    """计划行 → QMT 文件桥接卖单列表（空列表表示该行不可下单）。
+
+    2026-12-24：WBO 侧有单笔金额上限（默认 3 万），588170 0.92 清仓上限
+    246300×0.92≈22.7 万会被 WBO REJECTED；这里按 100 股整数倍拆单，
+    每笔金额 ≤ 上限，ID 带 #i/N 后缀保证唯一且不重复报单。
+    """
     try:
         from live import qmt_bridge_order as _QBO
         _kind = "ETF反T" if float(r.get("cur_price") or r.get("price") or 1) < 1 else "个股滚动T"
-        return _QBO.build_order(
-            r.get("code"), r.get("name"), "sell",
-            int(r.get("sell_qty") or 0), float(r.get("price") or 0),
-            reason=(("%s|%s|低吸%.3f:" % (_kind, r.get("tag") or "REVT", r.get("buy_price") or 0))
-                    if r.get("action") == "ETF_REV" else "短T:") + str(r.get("why") or "")[:20],
-            sim=(not bool(r.get("live"))))
+        qty = int(r.get("sell_qty") or 0)
+        price = float(r.get("price") or 0)
+        reason = ((("%s|%s|低吸%.3f:" % (_kind, r.get("tag") or "REVT", r.get("buy_price") or 0))
+                   if r.get("action") == "ETF_REV" else
+                   ("EXIT_CAP|清仓上限:" if r.get("tag") == "EXIT_CAP" else "短T:"))
+                  + str(r.get("why") or "")[:20])
+        sim = not bool(r.get("live"))
+        one = _QBO.build_order(r.get("code"), r.get("name"), "sell", qty, price,
+                               reason=reason, sim=sim)
+        if not one:
+            return []
+        one["account"] = str(r.get("account") or "")
+        if qty * price <= BRIDGE_MAX_ORDER_AMOUNT:
+            return [one]
+        lot = max(100, int(BRIDGE_MAX_ORDER_AMOUNT // price // 100 * 100))
+        out, left, idx = [], qty, 1
+        total = (qty + lot - 1) // lot
+        while left > 0:
+            part = min(lot, left)
+            chunk = dict(one)
+            chunk["id"] = "%s#%d/%d" % (one["id"], idx, total)
+            chunk["qty"] = part
+            chunk["reason"] = "%s#%d/%d" % (reason[:50], idx, total)
+            out.append(chunk)
+            left -= part
+            idx += 1
+        return out
     except Exception:  # noqa: BLE001
-        return None
+        return []
+
+
+def _qmt_position_codes():
+    """QMT 已入选股票 code6 集合（真实持仓 + 模拟持仓，单一事实源在 qmt_bridge_order）。
+
+    2026-12-25：holdings.json 同时含 APK 镜像账户（apk精选/中线量化等模拟盘）。
+    做T/解套等操作只针对 QMT 已入选的股票（模拟或实盘都行），其他账户仅留本地建议；
+    选股（任意周期）不受此限。
+    """
+    try:
+        from live import qmt_bridge_order as _QBO
+        return _QBO.qmt_selected_codes()
+    except Exception:  # noqa: BLE001
+        return set()
 
 
 def _is_etf(c6):
@@ -498,8 +674,10 @@ def run(apply=False, live=False, log=print):
     store = {}
     if gmode != "off" or hgmode != "off" or _limit_guard_mode() != "off":
         try:
-            from kline.kline_store import load_store
-            store = load_store() or {}
+            from kline.kline_store import load_store_for
+            from live import limit_guard as _LG
+            need = list(dict.fromkeys(secids + list(_LG.INDEX_CODES)))
+            store = load_store_for(need, bars=400) or {}
             try:
                 from ingest import dynamic_kline as _DK
                 for _sc, _se in (_DK.load_short_store() or {}).items():
@@ -514,15 +692,34 @@ def run(apply=False, live=False, log=print):
             continue
         if _locked(h):
             continue
+        _qty_all = int(h.get("qty") or 0)
         sec = _secid_of(c6, h.get("secid") or "")
         px = quotes.get(sec) or 0.0
         cost = float(h.get("cost") or h.get("avg") or 0)
+        # 2026-12-24 用户口径：逐票清仓上限必须排在 ETF 分支之前——
+        # 588170 是 ETF，旧位置会被 `if _is_etf(c6): ... continue` 吞掉，永不触发。
+        # 当日只触发一次（exit_cap_done 写回持仓，qmt_live 白名单保留）。
+        _cap_qty, _cap_why, _cap_keep = exit_cap_check(
+            c6, px, int(h.get("qty") or 0), h.get("can_use"),
+            h.get("exit_cap_done"), h.get("exit_cap_keep"), holding=h)
+        if _cap_qty > 0:
+            h["exit_cap_done"] = time.strftime("%Y-%m-%d")
+            h["exit_cap_keep"] = _cap_keep
+            dirty = True
+            _q_all = int(h.get("qty") or 0)
+            plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                         "qty": _q_all, "action": "SELL_PARTIAL",
+                         "sell_ratio": round(_cap_qty / max(1, _q_all), 3),
+                         "sell_qty": _cap_qty, "tag": "EXIT_CAP",
+                         "mode": str(h.get("mode") or ""),
+                         "live": bool(h.get("live")), "why": _cap_why})
+            continue
         if _is_etf(c6):
             # 2026-12-23 用户口径放宽：ETF 不做超短止盈/止损，但允许小仓位滚动反T
             #（高抛→回落接回，REVT 标记保证可买回；价格/数量全由 t/rolling_t.py 算法给出）
             try:
                 from t import rolling_t as _ET
-                _ep = _ET.plan_etf(h)
+                _ep = _ET.plan_t(h)
             except Exception:  # noqa: BLE001
                 _ep = None
             if _ep:
@@ -547,7 +744,6 @@ def run(apply=False, live=False, log=print):
         # un 解套：不触发短T分档/灾难止损；现价≥成本才清仓（把本收回来）。
         # swing 波段：不走短T止损/分档（波段见顶减仓另由波段规则处理）。
         _mode = str(h.get("mode") or "manual").strip().lower() or "manual"
-        _qty_all = int(h.get("qty") or 0)
         if _mode == "manual":
             plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
                          "qty": _qty_all, "action": "HOLD", "sell_ratio": 0.0,
@@ -661,6 +857,19 @@ def run(apply=False, live=False, log=print):
                                    time.strftime("%Y-%m-%d"), act)
                 except Exception:
                     pass
+        # 2026-12-24 用户口径：mode=tt 持仓若买卖评估已判「走势走坏」且仍有浮盈（曾≥5%），
+        # 按 MACD/KDJ/OBV/BOLL/BBI 确认后提前卖出大部分（不等 hold5 到期，也不被小仓位滚动反T顶掉）。
+        if (_mode == "tt" and act == "HOLD" and store
+                and not bool(h.get("trend_reduced"))):
+            _tb_snaps = [x for x in ((store.get(sec) or {}).get("snaps") or [])
+                         if float(x.get("close") or 0) > 0]
+            _tb_hit, _tb_ratio, _tb_why = trend_break_reduce(
+                px, cost, _tb_snaps, peak_px=float(h.get("wave_peak") or 0) or new_peak)
+            if _tb_hit and not lg.get("hit"):
+                act, ratio, why = "SELL_PARTIAL", _tb_ratio, _tb_why
+                if str(h.get("account") or "") == "qmt_live":
+                    h["trend_reduced"] = time.strftime("%Y-%m-%d")
+                    dirty = True
         # 模拟期双轨记录：同一只持仓同时算 hold5 与 partial 的决策，落影子台账供事后比优劣
         shadow.append({"code": c6, "name": h.get("name"), "px": px, "cost": cost,
                        "days": _days, "guard": g.get("tag") if g.get("hit") else "",
@@ -716,11 +925,20 @@ def run(apply=False, live=False, log=print):
                      "live": bool(h.get("live")),
                      "why": why})
         if act != "HOLD":
-            new_stage = 2 if act == "SELL_ALL" else stage + 1
-            h["wave_sold_ratio"] = min(1.0, round((2 if new_stage >= 2 else new_stage) * STEP, 3))
-            if act == "SELL_ALL":
-                h["wave_sold_ratio"] = 1.0
-            dirty = True
+            # 2026-12-25：只有 QMT 实盘持仓会真正下单；镜像/模拟账户只出建议，
+            # 不写 wave_sold_ratio（否则「建议」被记成已卖，后续不再提示）
+            if str(h.get("account") or "") == "qmt_live":
+                new_stage = 2 if act == "SELL_ALL" else stage + 1
+                h["wave_sold_ratio"] = min(1.0, round((2 if new_stage >= 2 else new_stage) * STEP, 3))
+                if act == "SELL_ALL":
+                    h["wave_sold_ratio"] = 1.0
+                dirty = True
+    # 2026-12-25：计划行统一带 account（holdings.json 混装 qmt_live 与 APK 镜像账户），
+    # 后续只放行 qmt_live，镜像账户一律仅记录本地建议。
+    _acct_by_code = {str(x.get("code") or "")[-6:]: str(x.get("account") or "")
+                     for x in holds if isinstance(x, dict)}
+    for _r in plan:
+        _r.setdefault("account", _acct_by_code.get(str(_r.get("code") or "")[-6:], ""))
     _shadow_append(shadow)
     _dump(PLAN, {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "price_src": px_src,
                  "guard_mode": gmode, "hold_guard_mode": hgmode,
@@ -743,8 +961,32 @@ def run(apply=False, live=False, log=print):
                                      r["action"], (" " + r["why"]) if r.get("why") else "",
                                      tail, hg_tail))
     todo = [r for r in plan if r["action"] != "HOLD" and r.get("sell_qty", 0) > 0]
+    _todo_n0 = len(todo)
+    if todo and apply:
+        # 2026-12-25 用户定稿：所有账户都执行做T/解套/波段（本地留痕），
+        # 但只把 qmt_live 账户的策略信号推送到 QMT；WBO.py 不添加任何业务限制。
+        can_push_qmt = lambda r: str(r.get("account") or "") == "qmt_live"
+        advice = [r for r in todo if not can_push_qmt(r)]
+        if advice:
+            try:
+                from live import qmt_bridge_order as _QBO
+                advice_rows = []
+                for r in advice:
+                    advice_rows.extend(_build_bridge_order(r) or [])
+                if advice_rows:
+                    _QBO.record_local_only(advice_rows, "短T出场·非QMT账户本地执行")
+            except Exception:  # noqa: BLE001
+                pass
+            for r in advice:
+                log("  · 本地执行（非 QMT 账户，不推 QMT，已留痕）：%s %s %s %s股 account=%s"
+                    % (r.get("code"), r.get("name") or "", r.get("action"),
+                       r.get("sell_qty"), r.get("account") or "-"))
+            todo = [r for r in todo if can_push_qmt(r)]
     if not todo:
-        log("  无触发；仅更新 wave_peak")
+        if _todo_n0 and apply:
+            log("  无可向 QMT 推送的卖单（非 QMT 账户已本地执行并留痕）")
+        else:
+            log("  无触发；仅更新 wave_peak")
     if dirty:
         _dump(HOLDINGS, holds)
     if not apply:
@@ -760,9 +1002,7 @@ def run(apply=False, live=False, log=print):
         #   ③PC 直连作为最后兜底（xttrader 可用时才走）
         _orders = []
         for r in todo:
-            _o = _build_bridge_order(r)
-            if _o:
-                _orders.append(_o)
+            _orders.extend(_build_bridge_order(r) or [])
         if _orders:
             try:
                 from live import qmt_bridge_order as _QBO
@@ -795,8 +1035,9 @@ def run(apply=False, live=False, log=print):
                 log("  下单失败：%s" % str(e)[:200])
                 try:
                     from live import qmt_bridge_order as _QBO
-                    _fo = [_build_bridge_order(r) for r in todo]
-                    _fo = [x for x in _fo if x]
+                    _fo = []
+                    for r in todo:
+                        _fo.extend(_build_bridge_order(r) or [])
                     if _fo:
                         _QBO.submit_sell_orders(_fo, reason="短T出场")
                         log("  → 已落盘待补单 %d 笔 → %s" % (len(_fo), PENDING_ORDERS))
