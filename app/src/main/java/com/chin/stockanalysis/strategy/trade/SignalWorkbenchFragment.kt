@@ -204,7 +204,21 @@ class SignalWorkbenchFragment : Fragment(), WorkbenchRefreshable {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        if (signalOnly) loadSignals() else refresh()
+        // 2026-12-27：做T/解套页优先显示 PC 推送的本机缓存建议卡（通知格式），
+        // 避免 APK 本地无分时/K线时反复提示「无K线」；无卡时回落本机信号计算。
+        if (signalOnly) {
+            val cards = PcTradeCardsStore.renderView(requireContext(), signalFilter)
+            if (cards != null) {
+                intradayCard.visibility = View.GONE
+                signalWrap.removeAllViews()
+                signalWrap.addView(cards, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            } else {
+                loadSignals()
+            }
+        } else {
+            refresh()
+        }
     }
 
     private fun barButton(text: String, color: String, onClick: () -> Unit): TextView =

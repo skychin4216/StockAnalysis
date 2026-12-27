@@ -131,6 +131,56 @@ def import_all(min_bars_per_day=100):
             'total_bars': sum(x['bars'] for x in written.values())}
 
 
+def import_codes(codes, min_bars_per_day=100):
+    """只导入指定代码的 60s DAT（避免全池 --all 的数百个文件 IO）。"""
+    os.makedirs(HIST, exist_ok=True)
+    by_day = collections.defaultdict(lambda: collections.defaultdict(dict))
+    for raw in codes:
+        s = str(raw or '').strip().lower()
+        digits = ''.join(ch for ch in s if ch.isdigit())[-6:]
+        if len(digits) != 6:
+            continue
+        if s.startswith('sh') or s.endswith('.sh'):
+            mkt = 'SH'
+        elif s.startswith('sz') or s.endswith('.sz'):
+            mkt = 'SZ'
+        else:
+            mkt = 'SH' if digits[0] in '569' else ('BJ' if digits[0] in '48' else 'SZ')
+        rows = parse_minute_dat(digits, mkt)
+        sym = _sym(digits, mkt)
+        for day, hhmm, o, h, l, c, v in rows:
+            ts = '%s%04d00' % (day, hhmm)
+            by_day[day][sym][ts] = {'t': ts, 'o': o, 'h': h, 'l': l, 'c': c, 'v': v}
+    written = {}
+    for day, syms in sorted(by_day.items()):
+        fp = os.path.join(HIST, day + '.json')
+        doc = {'date': day, 'ts': time.time(), 'bars': {}}
+        if os.path.isfile(fp):
+            try:
+                doc = json.load(open(fp, encoding='utf-8')) or doc
+            except Exception:
+                pass
+        bars = doc.setdefault('bars', {})
+        added = 0
+        for sym, seq in syms.items():
+            cur = bars.get(sym) or []
+            have = {r['t'] for r in cur}
+            new = [r for k, r in sorted(seq.items()) if k not in have]
+            if new:
+                cur.extend(new)
+                cur.sort(key=lambda r: r['t'])
+                bars[sym] = cur
+                added += len(new)
+        doc['bars'] = {k: v for k, v in bars.items() if len(v) >= min_bars_per_day}
+        tmp = fp + '.tmp'
+        json.dump(doc, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
+        os.replace(tmp, fp)
+        written[day] = {'codes': len(doc['bars']), 'bars': sum(len(v) for v in doc['bars'].values()),
+                        'added': added}
+    return {'codes': len(codes), 'days': len(written), 'by_day': written,
+            'total_bars': sum(x['bars'] for x in written.values())}
+
+
 def import_export(min_bars_per_day=100):
     """把 QMT 实时导出 minute_export.json 合并进 minute_history（补当日持仓/池票）。"""
     fp = os.path.join(ROOT, 'data', 'qmt_bridge', 'minute_export.json')
@@ -177,9 +227,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--probe', help='探单一只 60s DAT')
     ap.add_argument('--all', action='store_true', help='导入全部 60s DAT 到 minute_history')
+    ap.add_argument('--codes', help='只导入指定代码（逗号分隔，如 588170,002123）')
     ap.add_argument('--from-export', action='store_true', help='合并 QMT minute_export.json 当日分钟')
     ap.add_argument('--min-bars', type=int, default=100)
     a = ap.parse_args()
+    if a.codes:
+        res = import_codes([x.strip() for x in a.codes.split(',') if x.strip()], a.min_bars)
+        print('codes', res['codes'], 'days', res['days'], 'bars', res['total_bars'])
+        for d, x in sorted(res['by_day'].items()):
+            print(' ', d, 'codes=%d bars=%d added=%d' % (x['codes'], x['bars'], x['added']))
+        return
     if a.from_export:
         print(json.dumps(import_export(a.min_bars), ensure_ascii=False, indent=1))
         return

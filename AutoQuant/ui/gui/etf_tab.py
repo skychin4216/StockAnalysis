@@ -21,7 +21,7 @@ from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton,
                              QWidget)
 from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
 
-from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from ui.gui.gui_kit import DARK, apk_pool_bar
 from ui.gui import py_runner
 from ui import board_search as BS
 from util.code_name import resolve_name  # 2026-12-13 统一补名
@@ -81,27 +81,27 @@ class EtfTab(QWidget):
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
-        # 第一行（APK §9 雷达统一模板）：时间 | 仅主板 | pos120 | 搜索 | 刷新
-        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row, self.search_et,
-         _, self.refresh_btn) = radar_top_bar(
-            p=DARK, refresh_cb=self.refresh,
-            search_submit=self._on_search, search_text_cb=self._on_search)
-        layout.addWidget(bar)
-        # 第二行（2026-12-27 同步 APK EtfHoldingsFragment）：持仓成分 | 可以埋伏
-        # APK 已无「思路实验室」「票↔ETF」两个额外按钮；删除以对齐 APK 控制条。
-        row2, self.toggles = radar_tab_row(
+        # 2026-12-27：对齐 APK：埋伏 | 持仓成分 | 仅主板 | pos120 | 搜索
+        (bar, self.om_cb, self.p120_cb, _, self.search_row, self.search_et,
+         self.toggles, _) = apk_pool_bar(
             p=DARK,
             toggles=[("持仓成分", False, self._on_filter_change),
                      ("可以埋伏", False, self._on_filter_change)],
-            extras=[])
-        layout.addWidget(row2)
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        layout.addWidget(bar)
         self.om_cb.stateChanged.connect(self._on_filter_change)
         self.p120_cb.stateChanged.connect(self._on_filter_change)
 
         self.gate_label = QLabel("大盘门控: —")
         self.gate_label.setStyleSheet(
             "font-size:15px;font-weight:bold;padding:2px 8px;")
-        layout.addWidget(self.gate_label)
+        gate_row = QHBoxLayout()
+        gate_row.addWidget(self.gate_label, 1)
+        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn.setToolTip("一键刷新 ETF 低吸数据")
+        self.refresh_btn.clicked.connect(self.refresh)
+        gate_row.addWidget(self.refresh_btn)
+        layout.addLayout(gate_row)
         self.status = QLabel("状态: —")
         layout.addWidget(self.status)
 

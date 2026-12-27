@@ -1680,9 +1680,11 @@ class MainWindow(QMainWindow):
                         return found
             return None
 
+        self._goto_ambush_global = _goto_ambush
         def _attach_ambush(_real):
             try:
-                _target = _first_hbox(_real.layout())
+                # 2026-12-27：扫描页删除顶部空白行后，埋伏并入 K 线趋势行（trend_row，位于刷新之后）
+                _target = getattr(_real, "trend_row", None) or _first_hbox(_real.layout())
                 if _target is None:
                     return
                 _b = QPushButton("🎯 埋伏")
@@ -1693,9 +1695,8 @@ class MainWindow(QMainWindow):
                 _target.addWidget(_b)
             except Exception:  # noqa: BLE001
                 pass
-        for _tab in (getattr(self, "watchlist_tab", None),     # 备选池
-                     getattr(self, "ambush_tab", None),        # 雷达
-                     getattr(self, "stock_tab", None),         # 扫描
+        # 备选池/雷达五页已直接用 gui_kit.apk_pool_bar 内建「埋伏」，不再由这里重复注入
+        for _tab in (getattr(self, "stock_tab", None),         # 扫描
                      getattr(self, "market_hot_tab", None),    # 龙头
                      getattr(self, "sector_board_tab", None)): # 板块
             if _tab is None or not hasattr(_tab, "_lazy_factory"):

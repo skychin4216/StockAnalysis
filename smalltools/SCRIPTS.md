@@ -2349,3 +2349,7 @@ T-1 板块&上证 × 当日缺口、T-1 MA×缺口、强次日买回规则（cut
 ## qmt/qmt_bridge_flow_sim.py + qmt/qmt_deals_recover.py（2026-12-27 新增，桥接全链路模拟 + 真实成交历史恢复）
 `qmt_bridge_flow_sim.py` 在 `output/qmt_bridge_sim_root` 隔离目录模拟 `build_order → submit_sell/buy_orders → B|/S| remark → WBO.resonance_poll/passorder → SENT/DEAL → _export_deals/deals_history → submit_cancels/process_cancels → orders_export`，13/13 通过（跨日调用前须重置 `ctx._last_deal = 0` 绕过 60s 节流）。命令：`python smalltools/qmt/qmt_bridge_flow_sim.py`。
 `qmt_deals_recover.py` 从 QMT 客户端 `D:/QMT/userdata/users/<acct>/XtTradeData/*.ldb` 解析「限价买入/卖出成交」日志（含 Unix 秒时间戳），去重合并进 `data/qmt_bridge/deals_history.json`，已恢复 12-25 的 8 笔 588170 真实成交（含 14:29:58 卖 0.714×23500）。命令：`python smalltools/qmt/qmt_deals_recover.py [--dry]`。配套：`core/qmt/WBO.py::_export_deals` 累积 `deals_history.json`（需 QMT「模型交易」重载生效）；`AutoQuant/ui/gui/qmt_data_tab.py` 当日为空时回退历史成交。手册 §267，产物 `data/stats_archive/qmt_bridge_sim_20261227.json`。
+
+## bt/stock_t_stats.py + qmt/qmt_minute_dat_import.py --codes（2026-12-28 新增，单票一年做T统计 + 定向 1m DAT 导入）
+`qmt_minute_dat_import.py` 新增 `--codes 588170,002123` 只导入指定票 QMT 60s DAT（避免全池数百文件 IO）；588170 实测导入一年 244 日 / 58554 根。命令：`python smalltools/qmt/qmt_minute_dat_import.py --codes 588170,002123`。
+`stock_t_stats.py` 单票一年日K限价单做T统计（T-1 锚，低开正T/高开反T，双边最低5元佣金+卖出万5印花税），网格 `entry/tgt` 六档 + 买入持有/MA20/pos60；支持 `--codes`/`--qty`/`--start`。命令：`python smalltools/bt/stock_t_stats.py --codes sh588170,sz002123 --qty 20000,1000`。产物 `data/stats_archive/stock_t_stats_20261228.json`；手册 §268。

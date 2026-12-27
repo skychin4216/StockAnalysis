@@ -394,6 +394,83 @@ def radar_top_bar(p: Palette = DARK, date_text: str = "", only_main: bool = True
     return container, date, om, p120, sr, et, search_toggle, refresh
 
 
+def apk_pool_bar(p: Palette = DARK, ambush_cb=None, toggles=None, extras=None,
+                 only_main: bool = True, pos120: bool = False,
+                 search_submit=None, search_text_cb=None):
+    """APK 备选池/雷达五页统一控制条（单行，2026-12-27）。
+
+    顺序严格对齐 APK：埋伏 | 持仓成分 | 仅主板 开/关 | pos120 开/关 | ... | 搜索
+    「重算/刷新」移入各页标题/状态行，不再占控制条。
+    返回 (container, om, p120, search_toggle, search_row, search_et, boxes, ambush_btn)。
+    """
+    container = QWidget()
+    v = QVBoxLayout(container)
+    v.setContentsMargins(0, 0, 0, 4)
+    v.setSpacing(3)
+    r1 = QWidget()
+    h = QHBoxLayout(r1)
+    h.setContentsMargins(0, 0, 0, 0)
+
+    if ambush_cb is None:
+        def _default_ambush(_checked=False):
+            from PyQt5.QtWidgets import QApplication
+            for w in QApplication.topLevelWidgets():
+                cb = getattr(w, "_goto_ambush_global", None)
+                if callable(cb):
+                    cb()
+                    return
+        ambush_cb = _default_ambush
+    ambush_btn = QPushButton("🎯 埋伏")
+    ambush_btn.setObjectName("ambush_entry_btn")
+    ambush_btn.setToolTip("强共振埋伏扫描（与 APK 备选池/雷达/扫描/龙头/板块 埋伏同功能）")
+    ambush_btn.setStyleSheet(
+        "background:#6A1B9A;color:#fff;font-size:15px;padding:4px 10px;border-radius:6px;")
+    ambush_btn.clicked.connect(lambda _=False: ambush_cb())
+    h.addWidget(ambush_btn)
+
+    boxes = {}
+    for label, checked, slot in (toggles or []):
+        cb = QCheckBox(label)
+        cb.setChecked(checked)
+        cb.setStyleSheet("font-size:15px; color:%s;" % p.subText)
+        if slot:
+            cb.stateChanged.connect(slot)
+        h.addWidget(cb)
+        boxes[label] = cb
+
+    om0 = main_board_only() if only_main else False
+    om = QCheckBox("仅主板 开" if om0 else "仅主板 关")
+    om.setChecked(om0)
+    om.setStyleSheet("font-size:15px; color:%s;" % p.subText)
+    om.stateChanged.connect(lambda _s: om.setText("仅主板 开" if om.isChecked() else "仅主板 关"))
+    # 仅主板全局唯一状态（与 APK 开关同步）
+    om.stateChanged.connect(lambda _s: set_main_board_only(om.isChecked()))
+    observe_main_board(lambda val: om.setChecked(val) if om.isChecked() != val else None)
+    h.addWidget(om)
+
+    p120 = QCheckBox("pos120 开" if pos120 else "pos120 关")
+    p120.setChecked(pos120)
+    p120.setToolTip("只保留 pos120 < 0.5（剔除高位票）")
+    p120.setStyleSheet("font-size:15px; color:%s;" % p.subText)
+    p120.stateChanged.connect(lambda _s: p120.setText("pos120 开" if p120.isChecked() else "pos120 关"))
+    h.addWidget(p120)
+
+    for w in (extras or []):
+        h.addWidget(w)
+    h.addStretch(1)
+
+    sr, et = search_bar(p=p, submit_cb=search_submit, text_cb=search_text_cb)
+    sr.setVisible(False)
+    search_toggle = QLabel("搜索")
+    search_toggle.setStyleSheet("font-size:15px; color:%s; padding:2px 8px;" % p.accent)
+    search_toggle.setCursor(Qt.PointingHandCursor)
+    search_toggle.mousePressEvent = lambda _e: sr.setVisible(not sr.isVisible())
+    h.addWidget(search_toggle)
+    v.addWidget(r1)
+    v.addWidget(sr)
+    return container, om, p120, search_toggle, sr, et, boxes, ambush_btn
+
+
 def radar_tab_row(p: Palette = DARK, toggles=None, extras=None):
     """雷达子页第二行（APK §9 统一模板）：持仓成分 | 可以埋伏 (+ 页专属 extras)。
 

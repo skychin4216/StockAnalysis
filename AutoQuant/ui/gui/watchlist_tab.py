@@ -177,6 +177,16 @@ class WatchlistTab(QWidget):
         root.setContentsMargins(8, 6, 8, 6)
         root.setSpacing(4)
 
+        # 2026-12-27：对齐 APK 备选池：埋伏 | 持仓成分 | 仅主板 | pos120 | 搜索
+        from ui.gui.gui_kit import DARK, apk_pool_bar
+        _slot = lambda *_: self._render(self._rows, self._counts)
+        (bar, self.chk_main, self.chk_pos120, _, _, self.search_edit,
+         self.toggles, _) = apk_pool_bar(
+            p=DARK, toggles=[("持仓成分", False, _slot)],
+            search_text_cb=lambda *_: _slot())
+        root.addWidget(bar)
+        self.chk_main.stateChanged.connect(_slot)
+        self.chk_pos120.stateChanged.connect(_slot)
         top = QHBoxLayout()
         title = QLabel("备选池")
         title.setStyleSheet("font-weight:bold; font-size:15px; color:#FFB74D;")
@@ -184,16 +194,6 @@ class WatchlistTab(QWidget):
         self.status_lbl = QLabel("")
         self.status_lbl.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.status_lbl, 1)
-        self.search_edit = QLineEdit("")
-        self.search_edit.setPlaceholderText("代码/名称/板块/来源 搜索")
-        self.search_edit.setMinimumHeight(28)
-        self.search_edit.setMaximumWidth(240)
-        self.search_edit.textChanged.connect(lambda *_: self._render(self._rows, self._counts))
-        top.addWidget(self.search_edit)
-        self.chk_main = QCheckBox("仅主板")
-        self.chk_main.setToolTip("只显示主板（60/00）；关=含创业板/科创板")
-        self.chk_main.stateChanged.connect(lambda *_: self._render(self._rows, self._counts))
-        top.addWidget(self.chk_main)
         self.btn_refresh = QPushButton("🔄 刷新")
         self.btn_refresh.setToolTip("重读备选池（PC 统一池 + 手机云同步镜像）")
         self.btn_refresh.clicked.connect(self.refresh)
@@ -685,10 +685,32 @@ class WatchlistTab(QWidget):
     def _render(self, rows, counts):
         q = (self.search_edit.text() if hasattr(self, "search_edit") else "").strip().lower()
         only_main = bool(self.chk_main.isChecked()) if hasattr(self, "chk_main") else False
+        pos120 = bool(self.chk_pos120.isChecked()) if hasattr(self, "chk_pos120") else False
+        hold_only = bool((self.toggles or {}).get("持仓成分", QCheckBox()).isChecked())
+        hold_codes = set()
+        if hold_only:
+            try:
+                import json as _json
+                base = py_runner.data_dir() or os.path.normpath(
+                    os.path.join(os.path.dirname(__file__), "..", "..", "..", "data"))
+                hp = os.path.join(base, "holdings.json")
+                for h in (_json.load(open(hp, encoding="utf-8")) or []):
+                    if isinstance(h, dict) and h.get("code"):
+                        hold_codes.add(str(h["code"])[-6:])
+            except Exception:  # noqa: BLE001
+                pass
         view = []
         for r in rows or []:
             code6 = str(r.get("code") or "")[-6:]
             if only_main and not (code6.startswith("60") or code6.startswith("00")):
+                continue
+            if pos120 and r.get("pos120") is not None:
+                try:
+                    if float(r.get("pos120") or 0) >= 0.5:
+                        continue
+                except (TypeError, ValueError):
+                    pass
+            if hold_only and code6 not in hold_codes:
                 continue
             if q:
                 hay = " ".join([str(r.get("code") or ""), resolve_name(r.get("code"), fallback=r.get("name")),

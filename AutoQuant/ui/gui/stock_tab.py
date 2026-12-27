@@ -659,16 +659,12 @@ class StockTab(QWidget):
     def _build_ui(self):
         layout = QVBoxLayout(self)
 
-        # 2026-12-18 用户口径：APK 五个股池页都有下拉刷新 → exe 每页给显式刷新控件
-        top = QHBoxLayout()
+        # 2026-12-27 用户口径：删除原第一行空白状态条，把「刷新 / 埋伏」并入 K 线趋势行
         self.refresh_status = QLabel("")
         self.refresh_status.setStyleSheet("color:#8A8F98;")
-        top.addWidget(self.refresh_status, 1)
         self.btn_refresh = QPushButton("🔄 刷新")
         self.btn_refresh.setToolTip("重扫股票池（与 APK 下拉刷新同口径）")
         self.btn_refresh.clicked.connect(self._refresh_all)
-        top.addWidget(self.btn_refresh)
-        layout.addLayout(top)
 
         inner = QTabWidget()
         inner.addTab(self._build_trend_tab(), "K线趋势（扫描+标签）")
@@ -721,6 +717,9 @@ class StockTab(QWidget):
         self.trend_status.setStyleSheet("color:#9aa0a6;")
         row.addWidget(self.trend_status)
         row.addStretch()
+        row.addWidget(self.refresh_status)
+        row.addWidget(self.btn_refresh)
+        self.trend_row = row
         lay.addLayout(row)
 
         self.trend_table = QTableWidget(0, 8)

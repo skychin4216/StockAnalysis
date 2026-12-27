@@ -386,9 +386,6 @@ class MarketOverviewTab(QWidget):
             self.index_row.addWidget(card)
         self.index_row.addStretch(1)
 
-    def showEvent(self, e):
-        super().showEvent(e)  # 2026-12-22：不自动刷新（点「刷新」）
-
     def hideEvent(self, e):
         self._timer.stop()
         super().hideEvent(e)

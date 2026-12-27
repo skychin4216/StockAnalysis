@@ -20,7 +20,7 @@ from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton,
                              QSpinBox, QComboBox, QTableWidget, QTableWidgetItem,
                              QTabWidget, QTextEdit, QVBoxLayout, QWidget)
-from ui.gui.gui_kit import DARK, radar_top_bar
+from ui.gui.gui_kit import DARK, apk_pool_bar
 from ui import board_search as BS
 
 SMALLTOOLS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
@@ -91,10 +91,11 @@ class FactorTab(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # 2026-11-12 §9 统一模板（与 APK 雷达子页一致）：时间 | 仅主板 | pos120 | 搜索 | 刷新
-        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row,
-         self.search_et, _, self.radar_refresh) = radar_top_bar(
-            p=DARK, refresh_cb=lambda _=False: self.refreshWorkbench(),
+        # 2026-12-27：对齐 APK：埋伏 | 持仓成分 | 仅主板 | pos120 | 搜索
+        (bar, self.om_cb, self.p120_cb, _, self.search_row,
+         self.search_et, self.toggles, _) = apk_pool_bar(
+            p=DARK,
+            toggles=[("持仓成分", False, lambda _s=0: None)],
             search_submit=self._on_search, search_text_cb=self._on_search)
         root.addWidget(bar)
         self._query = ""
@@ -104,6 +105,10 @@ class FactorTab(QWidget):
         title.setStyleSheet("font-size:15px;font-weight:bold;")
         head.addWidget(title)
         head.addStretch()
+        self.radar_refresh = QPushButton("🔄 刷新")
+        self.radar_refresh.setToolTip("刷新因子页")
+        self.radar_refresh.clicked.connect(lambda _=False: self.refreshWorkbench())
+        head.addWidget(self.radar_refresh)
 
         head.addWidget(QLabel("样本"))
         self.sample = QSpinBox()

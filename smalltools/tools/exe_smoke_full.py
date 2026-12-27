@@ -205,7 +205,7 @@ def main():
         assert isinstance(radar, QTabWidget), type(radar)
         assert tabs_of(radar) == ["雷达top10", "抄底", "ETF", "高息", "因子"], tabs_of(radar)
         hd = child("持仓")
-        assert tabs_of(hd) == ["账户", "做T", "波段", "解套", "通知", "做T巡诊"], tabs_of(hd)
+        assert tabs_of(hd) == ["账户", "做T", "波段", "解套", "通知"], tabs_of(hd)
         rm = child("远程")
         assert tabs_of(rm) == ["消息消费", "守护"], tabs_of(rm)
         at = child("自动交易")
@@ -395,7 +395,8 @@ def main():
     # ── 10. 持仓四页 ──────────────────────────────────────────────
     def t_holdings():
         w = sm.leaf(["持仓"], pump_ms=200)
-        assert isinstance(w, QTabWidget) and tabs_of(w) == ["账户", "做T", "波段", "解套", "通知", "做T巡诊"], tabs_of(w)
+        # 2026-12-27：做T巡诊并入「做T」（二级切换 做T信号 | 做T巡诊），持仓 6→5 页
+        assert isinstance(w, QTabWidget) and tabs_of(w) == ["账户", "做T", "波段", "解套", "通知"], tabs_of(w)
         pages["holdings"] = w
         # 账户
         w.setCurrentIndex(0); pump(900)
@@ -424,13 +425,15 @@ def main():
         wait_until(lambda: w.un_tab._loaded and not getattr(w.un_tab, "_loading", False), 15000, 150)
         pump(200)
         un_rows = max(len(w.un_tab.rows_un), w.un_tab.table_un.rowCount())
-        # 做T巡诊（四大指数 + 逐票T盈亏 + 走势）
-        w.setCurrentIndex(5); pump(500)
-        tp = resolve(w.widget(5))
+        # 做T巡诊（四大指数 + 逐票T盈亏 + 走势）：已并入「做T」页二级切换
+        w.setCurrentIndex(1); pump(200)
+        w.tt_host.btn_patrol.click(); pump(500)
+        tp = resolve(w.t_patrol_tab)
         assert hasattr(tp, "summary") and hasattr(tp, "trend"), type(tp)
         patrol_ok = wait_until(lambda: tp.summary.rowCount() > 0, 12000, 150)
         assert patrol_ok, "做T巡诊无票: " + tp.status.text()
         t_rows = tp.summary.rowCount()
+        w.tt_host.btn_signal.click(); pump(100)
         # 通知
         w.setCurrentIndex(4); pump(350)
         nt = w.notify_tab

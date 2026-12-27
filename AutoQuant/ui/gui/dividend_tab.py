@@ -23,7 +23,7 @@ from PyQt5.QtWidgets import (QCheckBox, QDialog, QDoubleSpinBox, QFileDialog, QH
                              QTableWidget, QTableWidgetItem, QTextEdit,
                              QVBoxLayout, QWidget)
 
-from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from ui.gui.gui_kit import DARK, apk_pool_bar
 from ui import board_search as BS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -124,13 +124,7 @@ class DividendTab(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # 第一行（APK §9 雷达统一模板）：时间 | 仅主板 | pos120 | 搜索 | 刷新
-        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row, self.search_et,
-         _, self.refresh_btn) = radar_top_bar(
-            p=DARK, refresh_cb=self.scan,
-            search_submit=self._on_search, search_text_cb=self._on_search)
-        root.addWidget(bar)
-        # 第二行（APK §9）：持仓成分 | 可以埋伏 （高息追加：精选 分红操作）
+        # 2026-12-27：对齐 APK：埋伏 | 持仓成分 | 仅主板 | pos120 | 搜索
         self.hold_btn = QPushButton("分红操作")
         self.hold_btn.setToolTip("对实仓（data/holdings.json）出一张分红操盘卡：下次除权日、"
                                  "每股派息、税后到手、除权参考价、填权概率、做T摊薄所需次数")
@@ -139,12 +133,14 @@ class DividendTab(QWidget):
         self.essence_btn.setCheckable(True)
         self.essence_btn.setToolTip("只显示 S/A 级精选候选")
         self.essence_btn.toggled.connect(self._on_filter_change)
-        row2, self.toggles = radar_tab_row(
+        (bar, self.om_cb, self.p120_cb, _, self.search_row, self.search_et,
+         self.toggles, _) = apk_pool_bar(
             p=DARK,
             toggles=[("持仓成分", False, self._on_filter_change),
                      ("可以埋伏", False, self._on_filter_change)],
-            extras=[self.essence_btn, self.hold_btn])
-        root.addWidget(row2)
+            extras=[self.essence_btn, self.hold_btn],
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        root.addWidget(bar)
         self.om_cb.stateChanged.connect(self._on_filter_change)
         self.p120_cb.stateChanged.connect(self._on_filter_change)
 
@@ -153,6 +149,10 @@ class DividendTab(QWidget):
         title.setStyleSheet("font-size:15px;font-weight:bold;")
         head.addWidget(title)
         head.addStretch()
+        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn.setToolTip("重新扫描高息池")
+        self.refresh_btn.clicked.connect(self.scan)
+        head.addWidget(self.refresh_btn)
 
         head.addWidget(QLabel("总资金:"))
         self.capital = QDoubleSpinBox()

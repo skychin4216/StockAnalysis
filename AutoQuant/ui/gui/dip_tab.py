@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QHeaderView, QCheckBox, QMessageBox, QApplication, QLabel
 )
 from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
-from ui.gui.gui_kit import DARK, radar_top_bar, radar_tab_row
+from ui.gui.gui_kit import DARK, apk_pool_bar
 from ui.gui import py_runner
 from ui import board_search as BS
 
@@ -133,24 +133,26 @@ class DipTab(QWidget):
 
     def _init_ui(self):
         root = QVBoxLayout(self)
-        # 第一行（APK §9 雷达统一模板）：时间 | 仅主板 | pos120 | 搜索 | 刷新
-        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row,
-         self.search_et, _, self.refresh_btn) = radar_top_bar(
-            p=DARK, refresh_cb=self.refresh,
-            search_submit=self._on_search, search_text_cb=self._on_search)
-        root.addWidget(bar)
-        # 第二行（APK §9）：持仓成分 | 可以埋伏
-        row2, self.toggles = radar_tab_row(
+        # 2026-12-27：对齐 APK：埋伏 | 持仓成分 | 仅主板 | pos120 | 搜索
+        (bar, self.om_cb, self.p120_cb, _, self.search_row,
+         self.search_et, self.toggles, _) = apk_pool_bar(
             p=DARK,
             toggles=[("持仓成分", False, self._on_filter_change),
-                     ("可以埋伏", False, self._on_filter_change)])
-        root.addWidget(row2)
+                     ("可以埋伏", False, self._on_filter_change)],
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        root.addWidget(bar)
         self.om_cb.stateChanged.connect(self._on_filter_change)
         self.p120_cb.stateChanged.connect(self._on_filter_change)
 
         # 大盘定档 / 情绪分 / 抄底口径（与 APK MarketSupport.dipConfirm 同口径）
+        mk = QHBoxLayout()
         self.market_label = QLabel("大盘定档：计算中…")
-        root.addWidget(self.market_label)
+        mk.addWidget(self.market_label, 1)
+        self.refresh_btn = QPushButton("🔄 刷新")
+        self.refresh_btn.setToolTip("重新扫描抄底（含联网）")
+        self.refresh_btn.clicked.connect(self.refresh)
+        mk.addWidget(self.refresh_btn)
+        root.addLayout(mk)
 
         # 2026-10-29：左侧低吸统计结论（smalltools/left_low_bt.py 落 data/stats/left_low_bt.json）
         self.stat_label = QLabel(_stat_text())

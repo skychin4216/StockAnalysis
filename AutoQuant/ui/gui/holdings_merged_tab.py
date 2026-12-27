@@ -2,7 +2,7 @@
 """合并持仓页（PyQt 镜像 APK HoldingsMergedFragment）。
 
 APK 对应实现：com.chin.stockanalysis.strategy.trade.HoldingsMergedFragment
-  （2026-12-19：账户 / 做T / 波段 / 解套 / 通知 / 做T巡诊 六个子 Tab；账户管理页已删除，
+  （2026-12-27：账户 / 做T / 波段 / 解套 / 通知 五个子 Tab；做T巡诊并入「做T」二级切换；账户管理页已删除，
    增删改并入「账户」工具条/对话框；买卖评估入口在「账户」工具条）。
 
 本页把 PyQt 既有的 做T/解套工作台 + 账户概览 + 通知面板 收敛为一个 QTabWidget：
@@ -22,7 +22,7 @@ import time
 from PyQt5.QtCore import Qt, QTimer, QTime, QThread, pyqtSignal
 from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
+    QWidget, QVBoxLayout, QHBoxLayout, QStackedLayout, QTabWidget, QTableWidget,
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QTextEdit, QLabel,
     QDialog, QFormLayout, QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox,
     QDialogButtonBox, QComboBox, QInputDialog, QGroupBox, QMenu, QTimeEdit,
@@ -2186,6 +2186,60 @@ class WatchlistTab(QWidget):
         self.refresh()
 
 
+class _TTWithPatrolWidget(QWidget):
+    """做T复合页：二级切换「做T信号 | 做T巡诊」（2026-12-27，持仓 6→5 页）。"""
+
+    def __init__(self, tt_tab, patrol_tab, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(6, 2, 6, 2)
+        self.btn_signal = QPushButton("做T信号")
+        self.btn_patrol = QPushButton("做T巡诊")
+        for b in (self.btn_signal, self.btn_patrol):
+            b.setCheckable(True)
+            b.setObjectName("tt_subtab_btn")
+            b.setStyleSheet(
+                "QPushButton{border:none;background:#141A24;color:#8A8F98;font-size:15px;padding:4px 10px;}"
+                "QPushButton:checked{border-bottom:2px solid #E65100;color:#FF8A50;font-weight:bold;}")
+            bar.addWidget(b)
+        bar.addStretch(1)
+        lay.addLayout(bar)
+
+        self.stack = QStackedLayout()
+        self.stack.addWidget(tt_tab)
+        self._patrol = patrol_tab
+        if patrol_tab is not None:
+            self.stack.addWidget(patrol_tab)
+            self.btn_patrol.clicked.connect(lambda: self._switch(1))
+        else:
+            self.btn_patrol.setEnabled(False)
+        self.btn_signal.clicked.connect(lambda: self._switch(0))
+        lay.addLayout(self.stack, 1)
+        self._switch(0)
+
+    def _switch(self, idx):
+        self.stack.setCurrentIndex(idx)
+        self.btn_signal.setChecked(idx == 0)
+        self.btn_patrol.setChecked(idx == 1)
+
+    def refresh(self, force=False):
+        w = self.stack.currentWidget()
+        fn = getattr(w, "refresh", None)
+        if callable(fn):
+            try:
+                return fn(force=True) if force else fn()
+            except TypeError:
+                return fn()
+
+    def ensure_loaded(self):
+        fn = getattr(self.stack.widget(0), "ensure_loaded", None)
+        if callable(fn):
+            fn()
+
+
 class HoldingsMergedTab(QTabWidget):
     """合并持仓页（PyQt 镜像 APK HoldingsMergedFragment）：账户 / 做T / 解套 / 通知。"""
 
@@ -2213,7 +2267,15 @@ class HoldingsMergedTab(QTabWidget):
         self.tt_tab = TradeWorkbenchTab(mode="tt", auto_refresh=False, show_refresh=False)
         self.swing_tab = TradeWorkbenchTab(mode="swing", auto_refresh=False, show_refresh=False)
         self.un_tab = TradeWorkbenchTab(mode="un", auto_refresh=False, show_refresh=False)
-        self.addTab(self.tt_tab, "做T")
+        # 2026-12-27：做T巡诊并入「做T」（二级切换 做T信号 | 做T巡诊），持仓 6→5 页
+        self.t_patrol_tab = None
+        try:
+            from ui.gui.t_patrol_tab import TPatrolTab
+            self.t_patrol_tab = TPatrolTab(show_refresh=False)
+        except Exception as _e:  # noqa: BLE001
+            print("[holdings] 做T巡诊加载失败: %s" % _e)
+        self.tt_host = _TTWithPatrolWidget(self.tt_tab, self.t_patrol_tab)
+        self.addTab(self.tt_host, "做T")
         self.addTab(self.swing_tab, "波段")
         self.addTab(self.un_tab, "解套")
 
@@ -2221,15 +2283,6 @@ class HoldingsMergedTab(QTabWidget):
         from ui.gui.notification_tab import NotificationPanelTab
         self.notify_tab = NotificationPanelTab(show_refresh=False)
         self.addTab(self.notify_tab, "通知")
-
-        # 做T巡诊（本地台账+分片，进入自动显示）
-        try:
-            from ui.gui.apk_layout import LazyTab
-            from ui.gui.t_patrol_tab import TPatrolTab
-            self.t_patrol_tab = LazyTab(lambda: TPatrolTab(show_refresh=False), "做T巡诊")
-            self.addTab(self.t_patrol_tab, "做T巡诊")
-        except Exception as _e:  # noqa: BLE001
-            print("[holdings] 做T巡诊 tab 加载失败: %s" % _e)
 
         # 2026-12-22 用户口径：刷新控件放页面右上角，与子页签同一水平线。
         self.corner_refresh = QPushButton("🔄 刷新")
@@ -2305,8 +2358,8 @@ class HoldingsMergedTab(QTabWidget):
             w = self.widget(idx)
         except Exception:  # noqa: BLE001
             return
-        if w in (getattr(self, "tt_tab", None), getattr(self, "swing_tab", None),
-                 getattr(self, "un_tab", None)):
+        if w in (getattr(self, "tt_host", None), getattr(self, "tt_tab", None),
+                 getattr(self, "swing_tab", None), getattr(self, "un_tab", None)):
             try:
                 w.ensure_loaded()
             except Exception:  # noqa: BLE001
@@ -2315,6 +2368,12 @@ class HoldingsMergedTab(QTabWidget):
     def _refresh_current(self):
         w = self.currentWidget()
         if w is None:
+            return
+        if w is getattr(self, "tt_host", None):
+            try:
+                w.refresh(force=True)
+            except Exception as e:  # noqa: BLE001
+                print("[holdings] 刷新失败: %s" % e)
             return
         try:
             fn = getattr(w, "refresh", None)

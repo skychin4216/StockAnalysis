@@ -1,5 +1,6 @@
 # `core/` —— 量化交易核心层
 
+> 2026-12-27 用户口径：`core/` **只提交到 AlphaQuantSystem（`alpha` 远端），不同步到 StockAnalysis（`origin` 远端，含 dev/main 镜像分支）**；提交前确认 `git push alpha dev`，不要 push 到 `origin`。
 > 2026-09-24 重组：把"券商接口 / 实盘记录 / 算法 / 复盘"四类能力收口到统一命名空间。
 > `exe/` 与 `smalltools/` 后期统一从 `core.*` 取接口去实盘操作，不再直接依赖具体券商 SDK 或散落脚本。
 

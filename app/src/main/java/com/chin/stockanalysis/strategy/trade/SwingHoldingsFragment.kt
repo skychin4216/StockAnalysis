@@ -57,6 +57,11 @@ class SwingHoldingsFragment : Fragment(), WorkbenchRefreshable {
             setPadding(dp(2), dp(2), 0, dp(4))
         }
         root.addView(statusTv)
+        // 2026-12-27：PC 波段建议卡（本机缓存，通知格式），优先于本机空态显示
+        PcTradeCardsStore.renderView(ctx, "swing")?.let { cards ->
+            root.addView(cards, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
         val scroll = ScrollView(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }

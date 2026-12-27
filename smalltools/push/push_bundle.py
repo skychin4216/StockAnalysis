@@ -370,7 +370,9 @@ def tplan_section():
     except ImportError:
         def resolve_name(code, fallback=None):
             return fallback or code
-    fs = sorted(glob.glob(os.path.join(TPLAN_DIR, "*.json")))
+    # 只取日期命名计划（排除 etf_t_plan.json 等无 plans 键的特殊文件，否则最新文件选错导致 rows=0）
+    fs = sorted(p for p in glob.glob(os.path.join(TPLAN_DIR, "????-??-??.json"))
+                if len(os.path.basename(p)) == 15)
     if not fs:
         return {"title": "⏱ 持仓做T计划（结构化）", "header": [], "rows": []}
     try:
@@ -430,6 +432,108 @@ def tplan_section():
             "header": header, "rows": rows, "total": len(rows),
             "note": "源：data/t_plans 最新文件；列出全部持仓（主账户/QMT实盘等，账户列区分）；"
                     "风险级由复盘包 holdings 表合并。"}
+
+
+def t_cards_section():
+    """持仓操作建议卡（通知格式，2026-12-27）。
+
+    按用户口径把 PC 端「做T / 波段 / 解套」结果渲染成通知卡文本，供 APK
+    「远程→下载→做T消息」落入本机 Room，再由持仓三页优先展示（不破坏
+    apk-pc-data-scope：展示页只读本机数据）。
+
+    格式：
+        12-27 11:46 反T 买回 - 晋控煤业（601001）
+        [持仓] 16.99 -> 目标 17.20
+        建议 200 股 | 预期 1.24%
+    """
+    try:
+        from util.code_name import resolve_name
+    except ImportError:
+        def resolve_name(code, fallback=None):
+            return fallback or code
+    fs = sorted(p for p in glob.glob(os.path.join(TPLAN_DIR, "????-??-??.json"))
+                if len(os.path.basename(p)) == 15)
+    plans = {}
+    if fs:
+        try:
+            with open(fs[-1], encoding="utf-8") as f:
+                plans = (json.load(f) or {}).get("plans") or {}
+        except (OSError, ValueError):
+            plans = {}
+    try:
+        holds = json.load(open(os.path.join(ROOT, "data", "holdings.json"), encoding="utf-8")) or []
+    except (OSError, ValueError):
+        holds = []
+    mode_label = {"tt": "反T", "swing": "波段", "un": "解套"}
+    try:
+        profiles = json.load(open(os.path.join(ROOT, "data", "t_stock_profiles.json"),
+                                  encoding="utf-8")) or {}
+    except (OSError, ValueError):
+        profiles = {}
+    cards = []
+    for h in holds:
+        if not isinstance(h, dict):
+            continue
+        mode = str(h.get("mode") or "")
+        if mode not in mode_label:
+            continue
+        c6 = str(h.get("code") or "")[-6:]
+        if not c6:
+            continue
+        p = None
+        for secid, v in plans.items():
+            if str(secid)[-6:] == c6 and isinstance(v, dict):
+                p = v
+                break
+        # 无 PC 做T计划就不造卡（避免拿成本价当现价生成 0.00% 假建议）
+        if not p:
+            continue
+        qty = int(float(h.get("qty") or 0) or 0)
+        name = str(h.get("name") or "").strip() or resolve_name(c6)
+        base = float(p.get("base") or 0)
+        if base <= 0:
+            continue
+        ts = str(p.get("created_at") or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        hm = ts[5:16]
+        prof = profiles.get(c6) or {}
+        if mode == "tt":
+            target = ((p.get("sell_tiers") or [None])[0])
+            # 尊重用户个股最低卖出价（如 588170=0.735），不推会被生产闸门拒绝的高抛
+            min_sell = float(prof.get("min_sell_price") or 0) if isinstance(prof, dict) else 0
+            if min_sell > 0:
+                target = max(float(target or 0), min_sell)
+            action = "高抛" if target and target > base else ("买回" if target and target < base else "观望")
+        elif mode == "swing":
+            _ph = p.get("pred_high")
+            _st = p.get("sell_tiers") or []
+            target = _ph if _ph is not None else (_st[0] if _st else None)
+            action = "见顶减半" if target and target >= base else "趋势持有"
+        else:
+            target = ((p.get("buy_tiers") or [None])[0])
+            action = "低位摊薄" if target and target <= base else "等反弹"
+        if not target:
+            continue
+        lot = p.get("pos_advice") or {}
+        tranche = (lot.get("t_plan") or {}).get("tranche_ratio") if isinstance(lot, dict) else None
+        prof_lot = int(float(prof.get("lot") or 0)) if isinstance(prof, dict) else 0
+        try:
+            lot_qty = (max(100, prof_lot // 100 * 100) if prof_lot else
+                       (max(100, int(qty * float(tranche) / 100.0) * 100) if tranche
+                        else max(100, min(qty, 200))))
+        except (TypeError, ValueError):
+            lot_qty = max(100, min(qty, 200))
+        pct = ((float(target) / base - 1.0) * 100.0) if base > 0 else 0.0
+        if abs(pct) < 0.1:
+            continue
+        pf = (lambda x: "%.3f" % x) if base < 1 else (lambda x: "%.2f" % x)
+        text = ("%s %s %s - %s（%s）\n[持仓] %s -> 目标 %s\n建议 %d 股 | 预期 %+.2f%%"
+                % (hm, mode_label[mode], action, name, c6, pf(base), pf(float(target)), lot_qty, pct))
+        cards.append({
+            "mode": mode, "code": c6, "name": name, "time": hm,
+            "action": action, "base": round(base, 3), "target": round(float(target), 3),
+            "qty": lot_qty, "pct": round(pct, 2), "text": text,
+        })
+    return {"title": "⏱ 持仓操作建议卡（做T/波段/解套）", "cards": cards, "total": len(cards)}
 
 
 def accounts_section():
@@ -587,6 +691,7 @@ def build(skip_picks=False):
     items = {
         "picks": empty_picks if skip_picks else pick_section(),
         "tplan": tplan_section(),
+        "t_cards": t_cards_section(),
     }
     # 2026-11-19：QMT 实盘持仓段（像 PC 精选一样推给 APK，但按真实数量/成本只读展示）
     try:

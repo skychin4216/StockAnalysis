@@ -47,3 +47,15 @@ def short_term_factors():
     """短线多因子（环境+动量+资金流+事件催化，委托 core.algorithms.short_term_factors）。"""
     from core.algorithms.short_term_factors import short_term_score, event_map
     return {"short_term_score": short_term_score, "event_map": event_map}
+
+
+def t_trading_api():
+    """做T / 波段 / 解套算法门面（薄 re-export smalltools/t，零行为变化）。"""
+    from core.algorithms import t_trading as _m
+    return {k: getattr(_m, k) for k in _m.__all__ if k != "module"}
+
+
+def selection_api():
+    """选股核心算法门面（薄 re-export，含雷达聚合与 XML 选股链目录）。"""
+    from core.algorithms import selection as _m
+    return {k: getattr(_m, k) for k in _m.__all__}

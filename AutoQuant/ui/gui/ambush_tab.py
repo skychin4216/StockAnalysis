@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import (
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
-from ui.gui.gui_kit import DARK, radar_tab_row, radar_top_bar
+from ui.gui.gui_kit import DARK, apk_pool_bar
 from ui import board_search as BS
 
 _SMALLTOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "smalltools"))
@@ -105,16 +105,12 @@ class AmbushTab(QWidget):
         lay.setContentsMargins(8, 6, 8, 6)
         lay.setSpacing(6)
 
-        # 2026-11-12 §9 统一模板（与 APK 雷达页一致）：时间 | 仅主板 | pos120 | 搜索 | 刷新
-        (bar, self.date_lbl, self.om_cb, self.p120_cb, self.search_row,
-         self.search_et, _, self.radar_refresh) = radar_top_bar(
-            p=DARK, refresh_cb=lambda _=False: self.reload(),
+        # 2026-12-27：雷达页控制条严格对齐 APK：埋伏 | 持仓成分 | 仅主板 | pos120 | 搜索
+        (bar, self.om_cb, self.p120_cb, _, self.search_row,
+         self.search_et, self.toggles, _) = apk_pool_bar(
+            p=DARK, toggles=[("持仓成分", False, lambda _s=0: self.reload())],
             search_submit=self._on_search, search_text_cb=self._on_search)
         lay.addWidget(bar)
-        # 2026-12-23：APK 雷达控制条第二行「持仓成分」（PC 原缺，§32 同步）
-        row2, self.toggles = radar_tab_row(
-            p=DARK, toggles=[("持仓成分", False, lambda _s=0: self.reload())])
-        lay.addWidget(row2)
         self._query = ""
 
         top = QHBoxLayout()
@@ -122,6 +118,10 @@ class AmbushTab(QWidget):
         title.setStyleSheet("font-weight:bold; font-size:15px; color:#FFB74D;")
         top.addWidget(title)
         top.addStretch(1)
+        self.radar_refresh = QPushButton("🔄 刷新")
+        self.radar_refresh.setToolTip("重读雷达名单（本地 JSON）")
+        self.radar_refresh.clicked.connect(lambda _=False: self.reload())
+        top.addWidget(self.radar_refresh)
         self.btn_rank = QPushButton("重算")
         self.btn_rank.setToolTip("跑 smalltools/screen/ambush_rank.py 重新聚合打分并落盘 data/picks/ambush_top5.json")
         self.btn_rank.clicked.connect(self.rebuild)

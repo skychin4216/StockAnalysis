@@ -46,6 +46,7 @@ object PushBundleIngest {
             }
             val n = SimulatedPickEngine.consumePushBundlePicks(ctx)
             val m = consumeTPlan(ctx, text)
+            consumeTCards(ctx, text)
             com.chin.stockanalysis.ui.CrossTabBus.postHoldingsChanged()
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
             prefs.edit().putString(KEY_SIG_LITE, sig)
@@ -55,6 +56,21 @@ object PushBundleIngest {
         } catch (e: Exception) {
             Log.w(TAG, "轻量包消费失败: ${e.message}")
             0 to 0
+        }
+    }
+
+    /** items.t_cards → filesDir/push_t_cards.json（PC 做T/波段/解套建议卡，本机缓存）。 */
+    fun consumeTCards(ctx: Context, text: String): Int {
+        try {
+            val root = org.json.JSONObject(text)
+            val cards = (root.optJSONObject("items") ?: return 0).optJSONObject("t_cards") ?: return 0
+            ctx.openFileOutput("push_t_cards.json", Context.MODE_PRIVATE).use {
+                it.write(cards.toString().toByteArray())
+            }
+            return cards.optInt("total", 0)
+        } catch (e: Exception) {
+            Log.w(TAG, "t_cards 落盘失败: ${e.message}")
+            return 0
         }
     }
 
@@ -98,6 +114,7 @@ object PushBundleIngest {
             val selN = runCatching { PcCandidateBridge.persistTodayToSelected(ctx) }.getOrDefault(0)
             // 2026-11-19：QMT 实盘持仓（qmt_live）按真实数量/成本只读写入（不走 refine 模拟建仓）
             val qmtN = SimulatedPickEngine.consumePushQmtHoldings(ctx)
+            consumeTCards(ctx, text)
             // 2026-11-29 §128：共振埋伏候选落盘，供 WboShort.scan 读（与PC +20口径一致）
             consumeResonanceAmbush(ctx, text)
             // 2026-12-21：PC WBO 股池落盘（WboUniverse 读 filesDir/wbo_pool.json）
