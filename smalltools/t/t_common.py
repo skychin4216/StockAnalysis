@@ -42,7 +42,7 @@ REVERSE_T_NO_NEW_AFTER_HM = 1430 # 14:30 后不再新开反T轮次
 REVERSE_T_TIMEOUT_MIN = 90       # 单轮持有超时分钟
 REVERSE_T_MAX_ROUNDS = 2         # 单票每日最多轮次
 REVERSE_T_MAX_CHASE_PCT = 0.0    # 绝不高于卖价追回
-FEE_RATE = 0.0003                # ETF 双边单边费率（万3）
+FEE_RATE = 0.0001                # ETF 单边佣金费率（万1，2026-12-28 用户实际券商口径）
 FEE_MIN = 6.0                    # 单轮最低佣金
 
 # 分桶候选粒度（分钟）：统计分桶（3/5/10/15/30）与斜率决策窗口分开定义

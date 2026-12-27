@@ -2843,8 +2843,10 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
                 val r = PcBridgeClient.submitTask(taskType = taskType, params = pj)
                 val j = JSONObject(r)
                 if (j.optBoolean("ok", false)) {
-                    Toast.makeText(context, "任务已提交: ${j.optString("task_id")}", Toast.LENGTH_SHORT).show()
-                    startPolling(j.optString("task_id"))
+                    val tid = j.optString("task_id")
+                    statusTv?.text = "✅ 已提交 $taskType（$tid）"
+                    Toast.makeText(context, "任务已提交: $tid", Toast.LENGTH_SHORT).show()
+                    startPolling(tid)
                 } else {
                     statusTv?.text = "❌ ${j.optString("error", "提交失败")}"
                 }

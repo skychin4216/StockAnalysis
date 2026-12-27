@@ -14,7 +14,7 @@ object TCommon {
     const val REVERSE_T_TIMEOUT_MIN = 90
     const val REVERSE_T_MAX_ROUNDS = 2
     const val REVERSE_T_MAX_CHASE_PCT = 0.0
-    const val FEE_RATE = 0.0003
+    const val FEE_RATE = 0.0001   // 万1（2026-12-28 用户实际券商口径）
     const val FEE_MIN = 6.0
     const val DECISION_COST_PCT = 0.3
 

@@ -1,0 +1,24 @@
+{
+  "ts": "2026-12-28",
+  "name": "588170 万3 vs 万1 佣金 A/B（1m 真实路径 20000 份）",
+  "cmd": "python smalltools/bt/stock_t_stats.py --minute --codes sh588170 --qty 20000 --min-comm 5 --comm-rate 0.0001",
+  "n": 243,
+  "data": "data/minute_history/ 一年 1m（243 交易日），限价挂单每日最多一轮、无未来函数",
+  "rows": [
+    {"fee": "万3+最低5(旧)", "step_pair": "0.005/0.010", "n": 172, "fill_rate": 0.779, "win_rate": 0.802, "net": 7520.31, "pf": 1.27},
+    {"fee": "万3+最低5(旧)", "step_pair": "0.010/0.015", "n": 133, "fill_rate": 0.602, "win_rate": 0.699, "net": 5310.29, "pf": 1.17},
+    {"fee": "万3+最低5(旧)", "step_pair": "0.015/0.025", "n": 98,  "fill_rate": 0.367, "win_rate": 0.490, "net": -3309.53, "pf": 0.91},
+    {"fee": "万1+最低5(新)", "step_pair": "0.005/0.010", "n": 172, "fill_rate": 0.779, "win_rate": 0.802, "net": 8795.69, "pf": 1.32},
+    {"fee": "万1+最低5(新)", "step_pair": "0.010/0.015", "n": 133, "fill_rate": 0.602, "win_rate": 0.699, "net": 6355.47, "pf": 1.21},
+    {"fee": "万1+最低5(新)", "step_pair": "0.015/0.025", "n": 98,  "fill_rate": 0.367, "win_rate": 0.490, "net": -2540.04, "pf": 0.93},
+    {"fee": "万1免5",       "step_pair": "0.005/0.010", "n": 172, "fill_rate": 0.779, "win_rate": 0.802, "net": 9562.54, "pf": 1.35}
+  ],
+  "near_rebuy": {
+    "call": "near_rebuy_delta(0.706, lot=20000, step=0.01)",
+    "result_万3": [0.005, 0.701],
+    "result_万1": [0.005, 0.701],
+    "double_side_fee_万3": 8.47,
+    "double_side_fee_万1": 6.00
+  },
+  "conclusion": "佣金从万3降到万1只抬升净利（0.005/0.010 档 +7520.31→+8795.69 元，PF 1.27→1.32），不改变最优档位、股数与时段；588170 做T决策参数无需修改，只需把生产费用常量同步为 FEE_RATE=0.0001（t_common.py + TCommon.kt + stock_t_profile.near_rebuy_delta 运行时读取）。"
+}

@@ -170,7 +170,26 @@ if __name__ == "__main__":
     ap.add_argument("--set", nargs="*", default=None,
                     help="设置开关，如 --set TRADE_LIVE=1 LIVE_SHORT=1 LIVE_MID=1")
     ap.add_argument("--off", action="store_true", help="全部关闭（紧急停手）")
+    ap.add_argument("--guard-order", nargs=2, metavar=("ACTION", "PARAMS_FILE"),
+                    help="APK 远程报单安全护栏：接收并留痕，但不自动下真实单")
     a = ap.parse_args()
+    if a.guard_order:
+        action, pfile = a.guard_order
+        try:
+            with open(pfile, encoding="utf-8") as f:
+                payload = json.load(f)
+            params = (payload or {}).get("params") or {}
+        except Exception as e:  # noqa: BLE001
+            params = {"_read_error": str(e)}
+        print(json.dumps({
+            "ok": False,
+            "action": action,
+            "received_params": params,
+            "gate": status().get("effective"),
+            "reason": "APK 远程指令已到达 PC 并留痕；真实清仓/加减仓涉及实盘报单，"
+                      "须在 PC/exe 逐票确认后执行（安全护栏，禁止手机一键自动报单）",
+        }, ensure_ascii=False, indent=2))
+        sys.exit(2)
     if a.off:
         set_flags({n: False for n in (ENV_TRADE_LIVE,) + tuple(PERIOD_FLAGS.values())})
     elif a.set:

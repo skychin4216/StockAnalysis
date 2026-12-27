@@ -284,7 +284,7 @@ def backtest_best(code, lookback=120, lot=20000, steps=(0.005, 0.01, 0.015, 0.02
             'profit_120d': round(best_p, 1), 'days': len(snaps)}
 
 
-def near_rebuy_delta(px, lot=20000, step=None, fee_rate=0.0003, fee_min=6.0,
+def near_rebuy_delta(px, lot=20000, step=None, fee_rate=None, fee_min=6.0,
                      max_ticks=10, min_profit_yuan=50.0):
     """反T「卖飞」后的近价买回折价（2026-12-23 回测定稿：目标=step/2，且净利≥阈值）。
 
@@ -300,6 +300,9 @@ def near_rebuy_delta(px, lot=20000, step=None, fee_rate=0.0003, fee_min=6.0,
     px = float(px or 0)
     if px <= 0:
         return 0.0, 0.0, '无有效价格'
+    if fee_rate is None:
+        from t import t_common as TC
+        fee_rate = TC.FEE_RATE
     tick = 0.001 if px < 1 else 0.01
     lot = max(100, int(lot or 20000))
     fee = max(float(fee_min), round(lot * px * float(fee_rate) * 2, 2))

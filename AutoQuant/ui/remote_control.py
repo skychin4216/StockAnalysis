@@ -157,6 +157,29 @@ TASK_TYPES: Dict[str, Dict] = {
         'cmd': None,  # 动态构造
         'long_running': False,
     },
+    # ── 2026-12-28：APK「远程→消息」九宫格命令在 PC 端的接收缺口 ──
+    #   之前 APK 点了只被 data_service 以「未知任务类型」拒掉，任务队列无留痕。
+    #   emergency_stop 是真实安全动作（关实盘总闸/四周期闸，不下单）；
+    #   close_all / adjust 属真实报单，先落安全护栏（接收并留痕，拒绝自动报单）。
+    'trade.emergency_stop': {
+        'name': '紧急停手',
+        'desc': '运行 live_trade_switch.py --off：关闭实盘总闸与四周期闸（不下单）',
+        'cmd': [sys.executable, os.path.join(SMALLTOOLS_DIR, 'live', 'live_trade_switch.py'), '--off'],
+        'cwd': SMALLTOOLS_DIR,
+        'long_running': False,
+    },
+    'trade.close_all': {
+        'name': '一键清仓',
+        'desc': '接收 APK 清仓指令并留痕；真实卖单需 PC 逐票确认（安全护栏）',
+        'cmd': None,  # 动态构造
+        'long_running': False,
+    },
+    'trade.adjust': {
+        'name': '远程加减仓',
+        'desc': '接收 APK 加仓/减仓指令并留痕；真实报单需 PC 确认（安全护栏）',
+        'cmd': None,  # 动态构造
+        'long_running': False,
+    },
 }
 
 # 注册可自定义命令的任务类型（params.command 覆盖默认 cmd）
@@ -370,6 +393,7 @@ class RemoteControl:
             t['state'] = 'running'
             t['started_at'] = datetime.now().isoformat()
             self._append_log(tid, '任务启动')
+            _save_tasks(self.tasks)
             try:
                 if self.svc is not None:
                     self.svc.post_apk_status("执行%s任务（真正执行）" % t['name'])
@@ -415,6 +439,11 @@ class RemoteControl:
         if spec:
             if task_type == 'adb.apk_refresh':
                 return self._build_adb_cmd(params), AUTOQUANT_DIR
+            if task_type in ('trade.close_all', 'trade.adjust'):
+                pfile = self._dump_params(task_type, params)
+                return [sys.executable,
+                        os.path.join(SMALLTOOLS_DIR, 'live', 'live_trade_switch.py'),
+                        '--guard-order', task_type, pfile], SMALLTOOLS_DIR
             if IS_FROZEN:
                 # onefile exe：通过 --aq-task 让 exe 自身分发执行（模块在 _MEIPASS 内）
                 pfile = self._dump_params(task_type, params)
@@ -511,8 +540,10 @@ class RemoteControl:
                     self.svc.post_apk_status("⚠️ %s任务失败：%s" % (name, (error or '未知错误')[:60]))
         except Exception:  # noqa: BLE001
             pass
-            self._append_log(tid, f"任务结束 exit_code={code}" + (f" error={error}" if error else ''))
-            _save_tasks(self.tasks)
+        # 2026-12-28 修：原两行误缩进在 except 的 pass 之后成为死代码，
+        # 导致 remote_tasks.json 里的状态永远停在 queued、日志也不落盘。
+        self._append_log(tid, f"任务结束 exit_code={code}" + (f" error={error}" if error else ''))
+        _save_tasks(self.tasks)
 
     @staticmethod
     def _public(t: Dict) -> Dict:
