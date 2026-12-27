@@ -67,6 +67,42 @@ DEAD = "dead"
 UNKNOWN = "unknown"
 
 HEARTBEAT_DIR = os.path.join(RUN, "heartbeat")
+STOP_DIR = os.path.join(RUN, "stop")
+
+
+def stop_flag_path(tag):
+    return os.path.join(STOP_DIR, "stop_%s.flag" % tag)
+
+
+def request_stop(tag, child_pid=0):
+    """写协作停止标记（由 daemon_shim 轮询消费，无需 taskkill）。"""
+    import json as _json
+    os.makedirs(STOP_DIR, exist_ok=True)
+    p = stop_flag_path(tag)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        _json.dump({"tag": tag, "pid": int(child_pid or 0), "ts": time.time()}, f)
+    os.replace(tmp, p)
+    return p
+
+
+def stop_requested(tag, child_pid=0):
+    """守护 shim  polls：标记存在且 pid 匹配（或标记未指定 pid）即请求停止。"""
+    import json as _json
+    try:
+        with open(stop_flag_path(tag), encoding="utf-8") as f:
+            d = _json.load(f) or {}
+    except (OSError, ValueError):
+        return False
+    want = int(d.get("pid") or 0)
+    return (not want) or (not child_pid) or (want == int(child_pid))
+
+
+def clear_stop(tag):
+    try:
+        os.remove(stop_flag_path(tag))
+    except OSError:
+        pass
 
 # 退出码分类表
 _EXIT_KINDS = {

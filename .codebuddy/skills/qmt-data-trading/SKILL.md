@@ -422,6 +422,30 @@ python smalltools/daemon/daemon_ctl.py restart watchdog
 ```
 
 - 改了守护加载的代码后 `status` 会提示「代码陈旧」，需 restart 才生效。
-- 沙箱内 `taskkill` 会被拒（`rc=255 Access is denied`），`daemon_ctl.py::stop_one` 已修正为**如实回报停止失败**、
-  `restart` 在停止失败时不再盲目 start 误报「已在运行」。遇到该报错请在**系统终端**执行上述两条命令，
-  或在 设置 → 安全中心 关闭沙箱后重试。
+- 2026-12-28 根治：新增 `daemon/daemon_shim.py` 协作式监督进程，`start_one` 经 shim 派生守护，
+  `stop_one` 先写 `run/stop/stop_<tag>.flag` 让 shim 只终止自己派生的子进程（不调用 taskkill），
+  沙箱内 `restart` 已实测成功；旧守护需在 shim 上线后再手动 restart 一次纳入监督。
+- 沙箱内 `taskkill` 仍会被拒（`rc=255 Access is denied`），遇到旧进程停止失败请在**系统终端**执行。
+
+### 15.6 一年 1m 历史定向补数（`download=true`）与导出设置默认路径
+
+**补某只票一年 1m（QMT 内置下载 → 本地 DAT → minute_history）**：
+```python
+# 写 data/qmt_bridge/minute_history_request.json（status=pending, download=true）
+{"status":"pending","codes":["002123.SZ"],"start":"20251225","end":"20261228",
+ "limit":1,"period":"1m","download":true}
+```
+- WBO `_fetch_minute_history` 调内置 `download_history_data` 把 1m 写进 `D:/QMT/datadir/SZ/60/<code>.DAT`；
+  `_fetch_minute_history` 的 `n_days` 可能为 0（极简版区间 `get_market_data2` 返回空），但 DAT 已落全量，
+  随后执行 `python smalltools/qmt/qmt_minute_dat_import.py --codes 002123` 导入 `data/minute_history/`。
+- 实测 002123 DAT 15KB→3.72MB，导入 242 日 / 57828 根；588170 已有 245 日 / 58889 根。
+
+**QMT 导出设置默认路径（别混）**：
+- `系统设置 → 导出设置` 默认导出目录 = `D:\QMT\export_data`（Stock/Credit/SGT/StockOption/HGT 子目录），
+  例如 `D:\QMT\export_data\SGT\PositionStatics.csv`。
+- `D:\QMT\datadir\{SH,SZ}\{86400,60,300}\*.DAT` 是 QMT 内部行情库，「数据管理 → 历史数据下载」自动写这里，
+  与导出设置无关；StockAnalysis 的 `qmt_dat_import.py` / `qmt_minute_dat_import.py` 只读 datadir。
+- 若误把 `ExportSetting` 默认路径改成工作区 `qmt_export`，配置在
+  `D:/QMT/userdata/users/<acct>/Config.xml` 的 `<ExportSetting>`（`path_*` 全被填充 + `is_defaultpath="1"`），
+  按全局模板 `D:/QMT/config/xtuserconfig.xml` 纯字节级清空 `path_*` / `defaultexportpath` 并置 `is_defaultpath="0"` 恢复默认，
+  改前备份 `Config.xml.export_bak_*`；QMT 运行中需重启 QMT 让内存配置同步。

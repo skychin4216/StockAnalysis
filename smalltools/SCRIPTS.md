@@ -2352,4 +2352,7 @@ T-1 板块&上证 × 当日缺口、T-1 MA×缺口、强次日买回规则（cut
 
 ## bt/stock_t_stats.py + qmt/qmt_minute_dat_import.py --codes（2026-12-28 新增，单票一年做T统计 + 定向 1m DAT 导入）
 `qmt_minute_dat_import.py` 新增 `--codes 588170,002123` 只导入指定票 QMT 60s DAT（避免全池数百文件 IO）；588170 实测导入一年 244 日 / 58554 根。命令：`python smalltools/qmt/qmt_minute_dat_import.py --codes 588170,002123`。
-`stock_t_stats.py` 单票一年日K限价单做T统计（T-1 锚，低开正T/高开反T，双边最低5元佣金+卖出万5印花税），网格 `entry/tgt` 六档 + 买入持有/MA20/pos60；支持 `--codes`/`--qty`/`--start`。命令：`python smalltools/bt/stock_t_stats.py --codes sh588170,sz002123 --qty 20000,1000`。产物 `data/stats_archive/stock_t_stats_20261228.json`；手册 §268。
+`stock_t_stats.py` 单票一年日K/1m限价单做T统计（T-1 锚，低开正T/高开反T，佣金万1可配、最低5元可配、卖出万5印花税），网格 `entry/tgt` 六档 + 买入持有/MA20/pos60；支持 `--codes`/`--qty`/`--start`/`--minute`/`--min-comm`/`--comm-rate`/`--stamp-rate`。命令：`python smalltools/bt/stock_t_stats.py --codes sh588170,sz002123 --qty 20000,1000`、`python smalltools/bt/stock_t_stats.py --minute --codes sz002123 --qty 300 --min-comm 5 --comm-rate 0.0001`。产物 `data/stats_archive/stock_t_stats_20261228.json`、`stock_t_minute_stats_20261228.json`；手册 §268/§269。
+
+## daemon/daemon_shim.py（2026-12-28 新增，协作式停止，沙箱免 taskkill）
+`daemon_ctl.start_one()` 经 shim 派生真正守护，`daemon_health.request_stop/stop_requested/clear_stop` 用 `run/stop/stop_<tag>.flag` 通知 shim 只终止自己派生的子进程；`stop_one` 优先协作停止，失败才回落 taskkill。实测运行中 `restart scan` 协作重启成功。命令：`python smalltools/daemon/daemon_ctl.py restart <name|all>`。手册 §269。

@@ -510,6 +510,12 @@ def start_one(d, force=False):
                 return {"name": tag, "ok": False, "msg": "脚本不存在: %s" % script}
             cmd = [sys.executable, "-u", script] + list(d["args"])
             cwd = HERE
+        # 2026-12-28：经 daemon_shim 派生真正守护，支持协作式停止（无需 taskkill）。
+        # 子进程命令行仍含原 module/script，probe_alive 的 cmdline 匹配不受影响。
+        shim = os.path.join(HERE, "daemon_shim.py")
+        if os.path.isfile(shim):
+            kind, target = ("--module", d["module"]) if "module" in d else ("--script", d["script"])
+            cmd = [sys.executable, "-u", shim, tag, kind, target] + list(d.get("args") or [])
         log = _log_file(tag)
         # 2026-12-08：publish 日志一天涨到 59MB（每轮 DAG 全量日志），启动前按大小截断，
         # 只留尾部 5MB（保留最近排障信息，避免无限增长）。
@@ -676,6 +682,31 @@ def stop_one(d):
         except OSError:
             pass
         return {"name": tag, "ok": True, "msg": "未在运行"}
+    # 2026-12-28：优先走协作停止（写 run/stop/stop_<tag>.flag，由 daemon_shim 消费）。
+    # 只终止 shim 自己派生的子进程，不调用 taskkill → IDE 沙箱下也能 restart。
+    try:
+        from daemon import daemon_health as DH
+        DH.request_stop(tag, pid)
+        for _ in range(16):
+            if not _alive(pid):
+                break
+            time.sleep(0.5)
+        if not _alive(pid):
+            spid = _read_pid(tag)
+            if spid and spid != pid:
+                for _ in range(8):
+                    if not _alive(spid):
+                        break
+                    time.sleep(0.5)
+            try:
+                os.remove(_pid_file(tag))
+            except OSError:
+                pass
+            DH.clear_stop(tag)
+            return {"name": tag, "ok": True, "msg": "已停止（协作式）"}
+        DH.clear_stop(tag)
+    except Exception:  # noqa: BLE001
+        pass
     try:
         if os.name == "nt":
             r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
