@@ -11,7 +11,7 @@
   1) 反T滚动：锚定当前价 A（本回测=当日开盘/启动时段首分钟开盘），高抛 sell=round(A+step/2, tick)；
   2) 高抛触发后，近价买回目标=step/2（stock_t_profile.near_rebuy_delta：需覆盖双边费+净利≥50元），
      价格回落至 sell-delta 即买回；买回后锚点重置为买回价，继续下一轮；
-     单票每日最多 2 轮（qmt_order_monitor.t_max_per_stock_day=2）；14:30 后不再新开、14:40 截止；
+     单票每日最多 2 轮（qmt_order_monitor.t_max_per_stock_day=2）；14:30 后不再新开、14:45 截止；
      持有 ≥90 分钟未回落/14:40 未回补 → 记「超时/卖飞」（按截止分钟收盘价盯市计盈亏，计入盈亏比）；
   3) 不做高于卖价追回（reverse_t_max_chase_pct=0）。
 输出：`data/stats_archive/t_time_opt_588170.json`
@@ -36,15 +36,18 @@ ROOT = os.path.dirname(TOOLS)
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+from t import t_common as TC  # noqa: E402  做T公共制度参数单一事实源
+
 CODE = "588170"
 OUT = os.path.join(ROOT, "data", "stats_archive", "t_time_opt_588170.json")
-FEE_RATE = 0.0003
-FEE_MIN = 6.0
-MAX_ROUNDS = 2
-END_HM = 1430
-CUTOFF_HM = 1440
-TIMEOUT_MIN = 90
-MAX_CHASE = 0.0
+# 2026-12-27：全局制度参数统一收口到 t.t_common，本脚本仅保留别名兼容既有调用方
+FEE_RATE = TC.FEE_RATE
+FEE_MIN = TC.FEE_MIN
+MAX_ROUNDS = TC.REVERSE_T_MAX_ROUNDS
+END_HM = TC.REVERSE_T_NO_NEW_AFTER_HM
+CUTOFF_HM = TC.REVERSE_T_CUTOFF_HM      # 14:45
+TIMEOUT_MIN = TC.REVERSE_T_TIMEOUT_MIN
+MAX_CHASE = TC.REVERSE_T_MAX_CHASE_PCT
 BUCKETS = [
     ("09:30-09:45", 930, 945), ("09:45-10:00", 945, 1000),
     ("10:00-10:15", 1000, 1015), ("10:15-10:30", 1015, 1030),
@@ -123,7 +126,7 @@ def near_rebuy_delta(step, lot, sell_px, min_profit=50.0, max_ticks=10):
     return round(max(min_ticks, cap_ticks) * tick, 3 if tick < 0.01 else 2)
 
 
-def sim_day(bars, start_i, step, lot):
+def sim_day(bars, start_i, step, lot, cutoff_hm=None):
     """单日反T滚动模拟（无未来数据，按分钟先后）。返回该日全部触发记录与该日盈亏。"""
     out = []
     if start_i >= len(bars) or start_i < 0:
@@ -139,6 +142,7 @@ def sim_day(bars, start_i, step, lot):
     sell_hm = 0
     delta = 0.0
     day_open = float(bars[0]["o"]) or anchor
+    _cut = CUTOFF_HM if cutoff_hm is None else cutoff_hm
     for i in range(start_i, len(bars)):
         b = bars[i]
         hm = b["hm"]
@@ -178,8 +182,8 @@ def sim_day(bars, start_i, step, lot):
             anchor = buy_px
             sold = False
             continue
-        # 超时 / 14:40 截止未回补：按当前分钟收盘价盯市（latest 规则：不高于卖价追回）
-        if hm >= CUTOFF_HM or (_wall_min(hm) - _wall_min(sell_hm)) >= TIMEOUT_MIN:
+        # 超时 / 14:45 截止未回补：按当前分钟收盘价盯市（latest 规则：不高于卖价追回）
+        if hm >= _cut or (_wall_min(hm) - _wall_min(sell_hm)) >= TIMEOUT_MIN:
             mark = float(b["c"])
             fee = _fee(lot, sell_px)
             pnl = (sell_px - mark) * lot - fee

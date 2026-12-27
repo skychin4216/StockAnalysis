@@ -56,8 +56,14 @@ MIN_BARS = 25
 def _thr(code, name=""):
     c = str(code or "")[-6:]
     nm = str(name or "").upper().replace("*", "")
-    if nm.startswith("ST") or "退" in str(name or ""):
-        return 4.8
+    # 2026-12-27：ST/*ST/PT/退 一律不管理、不进涨停池（原按 4.8% 算涨停会漏进 *ST泉为）
+    try:
+        from tools.name_filter import is_excluded_code
+        if is_excluded_code(code, name):
+            return None
+    except Exception:  # noqa: BLE001
+        if nm.startswith("ST") or "退" in str(name or ""):
+            return None
     if c.startswith(("30", "68")):
         return 19.0
     if c.startswith(("8", "4")):
@@ -175,6 +181,8 @@ def build_context(store, asof=None, start=None, with_turnover=True, codes=None):
         snaps = (ent or {}).get("snaps") or []
         name = (ent or {}).get("name") or ""
         thr = _thr(code, name)
+        if thr is None:
+            continue
         prev_c = 0.0
         prev_d = ""
         for s in snaps:
@@ -240,6 +248,8 @@ def eval_code(code, name, snaps, asof=None, i=None, ctx=None):
     vol = [_f(s, "volume") for s in rows]
     dt = [str(s.get("date") or "") for s in rows]
     thr = _thr(code, name)
+    if thr is None:
+        return None
 
     # 近 10 日最后一次涨停
     lu = None

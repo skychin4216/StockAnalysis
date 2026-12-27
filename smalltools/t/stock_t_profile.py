@@ -32,6 +32,16 @@ DEFAULTS = {
     'dir_bias': 'auto',      # auto / rts(先卖) / tbuy(先买)
     'min_spread_pct': 1.0,   # 差价下限%（防止费用吃掉）
     'lotMode': 'static',     # static=固定 lot / dynamic=分仓滚动(上限20%持仓) / full_roll=满仓滚动(有卖必买回)
+    # 2026-12-27 用户自定义价位/股数覆盖（UI 可编辑，优先于模型档位）
+    'min_sell_price': None,  # 绝对最低卖出价/低档卖价：模型卖档低于本价时抬高到本价（反弹预期）
+    'sell_price_hi': None,   # 高档卖价：卖价达到本价时按 sell_qty_range 高档股数卖出（如 0.750）
+    'sell_qty_range': None,  # [低档卖量, 高档卖量]，按卖价在 min_sell_price~sell_price_hi 间插值，非强制最低卖出量
+    'daily_max_sell_qty': None,  # 当日累计最多卖出股数（含反T+正T）
+    'buyback_target_price': None,  # 绝对买回目标价（优先于 rebuy_step 算出的买回价）
+    'rebuy_step': None,      # 卖后近价买回差价(元)，None=沿用 step
+    'fwd_buy_below': None,   # 低开正T触发价：现价低于本价且 2min 斜率不下行→先买后卖
+    'fwd_qty': None,         # 正T买入股数（如 20000）
+    'fwd_sell_price': None,  # 正T预期卖出价（区间如 0.710~0.715 取 0.712）
 }
 
 

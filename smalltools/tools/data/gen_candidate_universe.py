@@ -114,17 +114,36 @@ def main():
     except Exception as _e:  # noqa: BLE001
         print('[warn] names 映射失败:', _e)
 
-    # 2026-12-10：*ST闻泰 从 ETF/龙头成分漏进备选池 → 生成时统一剔除 ST/退。
-    _bad = {c for c, n in names.items() if ('ST' in str(n).upper() or '退' in str(n))}
-    if _bad:
-        names = {c: n for c, n in names.items() if c not in _bad}
+    # 2026-12-27：改用 name_filter 单一事实源 + code_names.json（原依赖空的 market_snapshot.json 导致闸门失效）
+    try:
+        from tools import name_filter as NF
+        _all_names = dict(NF.load_names())
+        _all_names.update(names)
+        _bad = {str(c)[-6:] for c in _all_names if NF.is_excluded(_all_names[c])}
+        # 名称表里未收录但代码在列表里的票也逐只核验
+        for _pool in (midcap, watch, holding):
+            for _c in _pool:
+                if NF.is_excluded_code(_c, names=_all_names):
+                    _bad.add(str(_c)[-6:])
         for _b in leaders:
-            _b['codes'] = [c for c in (_b.get('codes') or []) if str(c)[-6:] not in _bad]
-        midcap = [c for c in midcap if str(c)[-6:] not in _bad]
-        etf_top10 = {k: [c for c in v if str(c)[-6:] not in _bad] for k, v in etf_top10.items()}
-        watch = [c for c in watch if str(c)[-6:] not in _bad]
-        holding = [c for c in holding if str(c)[-6:] not in _bad]
-        print('[ST] 剔除 %d 只 ST/退: %s' % (len(_bad), ','.join(sorted(_bad)[:10])))
+            for _c in (_b.get('codes') or []):
+                if NF.is_excluded_code(_c, names=_all_names):
+                    _bad.add(str(_c)[-6:])
+        for _v in etf_top10.values():
+            for _c in _v:
+                if NF.is_excluded_code(_c, names=_all_names):
+                    _bad.add(str(_c)[-6:])
+        if _bad:
+            names = {c: n for c, n in names.items() if str(c)[-6:] not in _bad}
+            for _b in leaders:
+                _b['codes'] = [c for c in (_b.get('codes') or []) if str(c)[-6:] not in _bad]
+            midcap = [c for c in midcap if str(c)[-6:] not in _bad]
+            etf_top10 = {k: [c for c in v if str(c)[-6:] not in _bad] for k, v in etf_top10.items()}
+            watch = [c for c in watch if str(c)[-6:] not in _bad]
+            holding = [c for c in holding if str(c)[-6:] not in _bad]
+            print('[ST] 剔除 %d 只 ST/退: %s' % (len(_bad), ','.join(sorted(_bad)[:10])))
+    except Exception as _e:  # noqa: BLE001
+        print('[warn] ST 过滤失败:', _e)
 
     out = {
         'names': names,

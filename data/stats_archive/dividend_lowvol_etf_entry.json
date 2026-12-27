@@ -1,0 +1,5428 @@
+{
+ "ts": "2026-12-26 19:46:33",
+ "name": "红利/低波 ETF 入场位置统计（上证位置 × ETF自身位置）",
+ "cmd": "python smalltools/dividend/dividend_entry_bt.py",
+ "asof": "2026-12-25",
+ "index": {
+  "date": "2026-12-25",
+  "close": 3557.74,
+  "pos60": 0.243,
+  "pos250": 0.128,
+  "dd250": -0.164,
+  "above250": false,
+  "ma20": 3625.04,
+  "ma60": 3655.29,
+  "ma250": 3929.45,
+  "ret20": -1.35,
+  "ret60": -8.5,
+  "ret250": -8.01,
+  "zone": {
+   "pos60": "20-40%",
+   "pos250": "0-20%",
+   "dd250": "回撤15-20%",
+   "above250": "年线下方"
+  }
+ },
+ "universe": "红利/低波 ETF（主力 12 只，2015-01 起每 5 日采样）",
+ "n_rows": 2765,
+ "skipped_bad_windows": 0,
+ "snapshot": [
+  {
+   "code": "sh512890",
+   "name": "红利低波ETF华泰柏瑞",
+   "group": "低波红利",
+   "asof": "2026-12-25",
+   "bars": 1924,
+   "bars_start": "2019-01-18",
+   "close": 1.25,
+   "ret20": 0.24,
+   "ret60": 5.49,
+   "ret250": 6.38,
+   "pos60": 0.763,
+   "pos250": 0.891,
+   "dd250": -0.018,
+   "above250": true,
+   "ma20": 1.242,
+   "ma60": 1.235,
+   "ma250": 1.185,
+   "vol20": 8.7,
+   "turnover_yi": 4.91,
+   "since_listing_ann": 12.59
+  },
+  {
+   "code": "sh515100",
+   "name": "红利低波100ETF景顺",
+   "group": "低波红利",
+   "asof": "2026-12-25",
+   "bars": 1574,
+   "bars_start": "2020-07-03",
+   "close": 1.458,
+   "ret20": 2.89,
+   "ret60": 8.72,
+   "ret250": 4.59,
+   "pos60": 0.785,
+   "pos250": 0.868,
+   "dd250": -0.023,
+   "above250": true,
+   "ma20": 1.446,
+   "ma60": 1.416,
+   "ma250": 1.387,
+   "vol20": 10.9,
+   "turnover_yi": 1.24,
+   "since_listing_ann": 19.55
+  },
+  {
+   "code": "sh515450",
+   "name": "红利低波50ETF南方",
+   "group": "低波红利",
+   "asof": "2026-12-25",
+   "bars": 1660,
+   "bars_start": "2020-02-26",
+   "close": 1.533,
+   "ret20": 2.27,
+   "ret60": 12.06,
+   "ret250": 13.98,
+   "pos60": 0.918,
+   "pos250": 0.95,
+   "dd250": -0.01,
+   "above250": true,
+   "ma20": 1.515,
+   "ma60": 1.469,
+   "ma250": 1.39,
+   "vol20": 10.9,
+   "turnover_yi": 3.02,
+   "since_listing_ann": 17.9
+  },
+  {
+   "code": "sh563020",
+   "name": "红利低波ETF易方达",
+   "group": "低波红利",
+   "asof": "2026-12-25",
+   "bars": 735,
+   "bars_start": "2023-12-14",
+   "close": 1.214,
+   "ret20": 0.17,
+   "ret60": 5.38,
+   "ret250": 6.12,
+   "pos60": 0.74,
+   "pos250": 0.88,
+   "dd250": -0.02,
+   "above250": true,
+   "ma20": 1.207,
+   "ma60": 1.201,
+   "ma250": 1.155,
+   "vol20": 8.8,
+   "turnover_yi": 2.54,
+   "since_listing_ann": 12.37
+  },
+  {
+   "code": "sz159547",
+   "name": "红利低波ETF华夏",
+   "group": "低波红利",
+   "asof": "2026-12-25",
+   "bars": 695,
+   "bars_start": "2024-02-06",
+   "close": 1.249,
+   "ret20": -0.32,
+   "ret60": 5.31,
+   "ret250": 6.93,
+   "pos60": 0.727,
+   "pos250": 0.8,
+   "dd250": -0.036,
+   "above250": true,
+   "ma20": 1.242,
+   "ma60": 1.237,
+   "ma250": 1.187,
+   "vol20": 8.9,
+   "turnover_yi": 1.28,
+   "since_listing_ann": 10.36
+  },
+  {
+   "code": "sz159307",
+   "name": "红利低波100ETF博时",
+   "group": "低波红利",
+   "asof": "2026-12-25",
+   "bars": 649,
+   "bars_start": "2024-04-25",
+   "close": 1.075,
+   "ret20": 2.77,
+   "ret60": 8.7,
+   "ret250": 5.29,
+   "pos60": 0.811,
+   "pos250": 0.886,
+   "dd250": -0.019,
+   "above250": true,
+   "ma20": 1.065,
+   "ma60": 1.043,
+   "ma250": 1.021,
+   "vol20": 11.5,
+   "turnover_yi": 1.68,
+   "since_listing_ann": 8.65
+  },
+  {
+   "code": "sh515300",
+   "name": "300红利低波ETF嘉实",
+   "group": "低波红利",
+   "asof": "2026-12-25",
+   "bars": 1762,
+   "bars_start": "2019-09-19",
+   "close": 1.371,
+   "ret20": 1.63,
+   "ret60": 10.21,
+   "ret250": 10.92,
+   "pos60": 0.959,
+   "pos250": 0.977,
+   "dd250": -0.004,
+   "above250": true,
+   "ma20": 1.354,
+   "ma60": 1.327,
+   "ma250": 1.259,
+   "vol20": 10.0,
+   "turnover_yi": 1.23,
+   "since_listing_ann": 12.08
+  },
+  {
+   "code": "sh510880",
+   "name": "红利ETF华泰柏瑞",
+   "group": "普通红利",
+   "asof": "2026-12-25",
+   "bars": 4793,
+   "bars_start": "2007-01-18",
+   "close": 3.47,
+   "ret20": 2.21,
+   "ret60": 3.37,
+   "ret250": 14.71,
+   "pos60": 0.791,
+   "pos250": 0.898,
+   "dd250": -0.018,
+   "above250": true,
+   "ma20": 3.427,
+   "ma60": 3.409,
+   "ma250": 3.266,
+   "vol20": 9.7,
+   "turnover_yi": 3.61,
+   "since_listing_ann": 11.63
+  },
+  {
+   "code": "sh515080",
+   "name": "中证红利ETF招商",
+   "group": "普通红利",
+   "asof": "2026-12-25",
+   "bars": 1696,
+   "bars_start": "2019-12-27",
+   "close": 1.565,
+   "ret20": 2.29,
+   "ret60": 2.89,
+   "ret250": 6.68,
+   "pos60": 0.79,
+   "pos250": 0.765,
+   "dd250": -0.038,
+   "above250": true,
+   "ma20": 1.546,
+   "ma60": 1.543,
+   "ma250": 1.528,
+   "vol20": 10.5,
+   "turnover_yi": 2.62,
+   "since_listing_ann": 15.59
+  },
+  {
+   "code": "sh515180",
+   "name": "红利ETF易方达",
+   "group": "普通红利",
+   "asof": "2026-12-25",
+   "bars": 1701,
+   "bars_start": "2019-12-20",
+   "close": 1.388,
+   "ret20": 2.21,
+   "ret60": 2.97,
+   "ret250": 6.77,
+   "pos60": 0.767,
+   "pos250": 0.773,
+   "dd250": -0.037,
+   "above250": true,
+   "ma20": 1.372,
+   "ma60": 1.369,
+   "ma250": 1.354,
+   "vol20": 10.5,
+   "turnover_yi": 3.05,
+   "since_listing_ann": 12.93
+  },
+  {
+   "code": "sh510720",
+   "name": "红利国企ETF国泰",
+   "group": "普通红利",
+   "asof": "2026-12-25",
+   "bars": 638,
+   "bars_start": "2024-05-15",
+   "close": 0.995,
+   "ret20": -0.5,
+   "ret60": -3.49,
+   "ret250": 7.45,
+   "pos60": 0.18,
+   "pos250": 0.527,
+   "dd250": -0.095,
+   "above250": true,
+   "ma20": 0.994,
+   "ma60": 1.01,
+   "ma250": 0.989,
+   "vol20": 8.5,
+   "turnover_yi": 1.27,
+   "since_listing_ann": 4.15
+  },
+  {
+   "code": "sh561580",
+   "name": "央企红利ETF华泰柏瑞",
+   "group": "普通红利",
+   "asof": "2026-12-25",
+   "bars": 869,
+   "bars_start": "2023-05-30",
+   "close": 1.305,
+   "ret20": 1.79,
+   "ret60": 5.5,
+   "ret250": 12.5,
+   "pos60": 0.976,
+   "pos250": 0.988,
+   "dd250": -0.002,
+   "above250": true,
+   "ma20": 1.293,
+   "ma60": 1.278,
+   "ma250": 1.216,
+   "vol20": 7.9,
+   "turnover_yi": 0.75,
+   "since_listing_ann": 13.65
+  }
+ ],
+ "timing": {
+  "全部": {
+   "by_index_pos60": {
+    "20-40%": {
+     "h20": {
+      "n": 561,
+      "mean": 0.89,
+      "median": 0.37,
+      "win": 52.6,
+      "excess": 1.16,
+      "excess_win": 60.2
+     },
+     "h60": {
+      "n": 523,
+      "mean": 1.65,
+      "median": 1.65,
+      "win": 59.8,
+      "excess": 1.95,
+      "excess_win": 63.1
+     },
+     "h120": {
+      "n": 472,
+      "mean": 5.25,
+      "median": 4.0,
+      "win": 68.6,
+      "excess": 4.21,
+      "excess_win": 72.5
+     },
+     "h250": {
+      "n": 439,
+      "mean": 12.77,
+      "median": 11.55,
+      "win": 93.4,
+      "excess": 9.9,
+      "excess_win": 83.6
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 479,
+      "mean": 1.56,
+      "median": 1.31,
+      "win": 59.3,
+      "excess": 1.04,
+      "excess_win": 56.6
+     },
+     "h60": {
+      "n": 479,
+      "mean": 3.94,
+      "median": 3.72,
+      "win": 71.4,
+      "excess": 4.08,
+      "excess_win": 73.3
+     },
+     "h120": {
+      "n": 418,
+      "mean": 6.95,
+      "median": 6.53,
+      "win": 77.3,
+      "excess": 6.22,
+      "excess_win": 73.4
+     },
+     "h250": {
+      "n": 362,
+      "mean": 12.38,
+      "median": 10.89,
+      "win": 91.7,
+      "excess": 8.42,
+      "excess_win": 71.3
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 549,
+      "mean": 0.19,
+      "median": 0.09,
+      "win": 50.3,
+      "excess": 0.8,
+      "excess_win": 55.6
+     },
+     "h60": {
+      "n": 549,
+      "mean": 2.47,
+      "median": 1.81,
+      "win": 60.8,
+      "excess": 2.55,
+      "excess_win": 67.2
+     },
+     "h120": {
+      "n": 549,
+      "mean": 4.68,
+      "median": 3.99,
+      "win": 73.2,
+      "excess": 4.54,
+      "excess_win": 69.4
+     },
+     "h250": {
+      "n": 419,
+      "mean": 9.24,
+      "median": 8.33,
+      "win": 87.4,
+      "excess": 5.28,
+      "excess_win": 59.1
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 421,
+      "mean": 1.66,
+      "median": 1.04,
+      "win": 58.2,
+      "excess": 0.1,
+      "excess_win": 49.6
+     },
+     "h60": {
+      "n": 363,
+      "mean": 5.13,
+      "median": 4.07,
+      "win": 73.0,
+      "excess": 1.07,
+      "excess_win": 57.3
+     },
+     "h120": {
+      "n": 331,
+      "mean": 8.37,
+      "median": 7.95,
+      "win": 84.6,
+      "excess": 2.41,
+      "excess_win": 59.8
+     },
+     "h250": {
+      "n": 324,
+      "mean": 16.18,
+      "median": 15.53,
+      "win": 95.7,
+      "excess": 3.33,
+      "excess_win": 62.3
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 755,
+      "mean": 0.91,
+      "median": 0.93,
+      "win": 59.1,
+      "excess": 0.53,
+      "excess_win": 55.9
+     },
+     "h60": {
+      "n": 755,
+      "mean": 2.21,
+      "median": 1.66,
+      "win": 64.9,
+      "excess": 0.37,
+      "excess_win": 53.1
+     },
+     "h120": {
+      "n": 755,
+      "mean": 3.05,
+      "median": 2.36,
+      "win": 67.3,
+      "excess": 0.67,
+      "excess_win": 53.7
+     },
+     "h250": {
+      "n": 669,
+      "mean": 6.17,
+      "median": 5.74,
+      "win": 75.3,
+      "excess": 4.79,
+      "excess_win": 60.2
+     }
+    }
+   },
+   "by_index_pos250": {
+    "20-40%": {
+     "h20": {
+      "n": 381,
+      "mean": 0.39,
+      "median": -0.13,
+      "win": 48.0,
+      "excess": 0.34,
+      "excess_win": 47.8
+     },
+     "h60": {
+      "n": 381,
+      "mean": 4.26,
+      "median": 4.16,
+      "win": 71.9,
+      "excess": 1.89,
+      "excess_win": 58.5
+     },
+     "h120": {
+      "n": 333,
+      "mean": 7.86,
+      "median": 7.54,
+      "win": 77.8,
+      "excess": 4.44,
+      "excess_win": 69.4
+     },
+     "h250": {
+      "n": 333,
+      "mean": 15.87,
+      "median": 13.8,
+      "win": 97.9,
+      "excess": 8.73,
+      "excess_win": 77.5
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 581,
+      "mean": 1.31,
+      "median": 1.1,
+      "win": 58.9,
+      "excess": 1.14,
+      "excess_win": 60.2
+     },
+     "h60": {
+      "n": 581,
+      "mean": 1.94,
+      "median": 2.38,
+      "win": 63.5,
+      "excess": 3.83,
+      "excess_win": 74.7
+     },
+     "h120": {
+      "n": 503,
+      "mean": 4.61,
+      "median": 4.62,
+      "win": 77.7,
+      "excess": 3.86,
+      "excess_win": 69.2
+     },
+     "h250": {
+      "n": 503,
+      "mean": 11.47,
+      "median": 10.33,
+      "win": 90.9,
+      "excess": 6.32,
+      "excess_win": 62.6
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 277,
+      "mean": 3.08,
+      "median": 2.16,
+      "win": 71.1,
+      "excess": 1.6,
+      "excess_win": 63.9
+     },
+     "h60": {
+      "n": 181,
+      "mean": 8.67,
+      "median": 8.86,
+      "win": 79.6,
+      "excess": 1.62,
+      "excess_win": 65.2
+     },
+     "h120": {
+      "n": 181,
+      "mean": 13.7,
+      "median": 14.91,
+      "win": 88.4,
+      "excess": 5.3,
+      "excess_win": 77.3
+     },
+     "h250": {
+      "n": 181,
+      "mean": 22.18,
+      "median": 18.51,
+      "win": 97.8,
+      "excess": 7.33,
+      "excess_win": 85.1
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 783,
+      "mean": 0.97,
+      "median": 0.91,
+      "win": 59.4,
+      "excess": 0.99,
+      "excess_win": 62.2
+     },
+     "h60": {
+      "n": 783,
+      "mean": 2.14,
+      "median": 2.3,
+      "win": 65.9,
+      "excess": 1.54,
+      "excess_win": 62.7
+     },
+     "h120": {
+      "n": 765,
+      "mean": 4.66,
+      "median": 4.28,
+      "win": 73.1,
+      "excess": 2.75,
+      "excess_win": 61.6
+     },
+     "h250": {
+      "n": 698,
+      "mean": 7.6,
+      "median": 7.62,
+      "win": 84.2,
+      "excess": 3.05,
+      "excess_win": 54.0
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 743,
+      "mean": 0.3,
+      "median": -0.25,
+      "win": 48.3,
+      "excess": 0.02,
+      "excess_win": 47.0
+     },
+     "h60": {
+      "n": 743,
+      "mean": 2.2,
+      "median": 1.14,
+      "win": 59.4,
+      "excess": 0.8,
+      "excess_win": 52.8
+     },
+     "h120": {
+      "n": 743,
+      "mean": 2.74,
+      "median": 1.63,
+      "win": 63.0,
+      "excess": 2.56,
+      "excess_win": 59.7
+     },
+     "h250": {
+      "n": 498,
+      "mean": 5.94,
+      "median": 5.13,
+      "win": 75.1,
+      "excess": 8.81,
+      "excess_win": 75.3
+     }
+    }
+   },
+   "by_index_dd250": {
+    "回撤10-15%": {
+     "h20": {
+      "n": 660,
+      "mean": 0.96,
+      "median": 0.56,
+      "win": 54.4,
+      "excess": 0.55,
+      "excess_win": 51.7
+     },
+     "h60": {
+      "n": 595,
+      "mean": 3.92,
+      "median": 3.49,
+      "win": 74.3,
+      "excess": 1.53,
+      "excess_win": 64.4
+     },
+     "h120": {
+      "n": 572,
+      "mean": 6.63,
+      "median": 6.51,
+      "win": 83.2,
+      "excess": 2.23,
+      "excess_win": 63.3
+     },
+     "h250": {
+      "n": 572,
+      "mean": 14.48,
+      "median": 13.25,
+      "win": 96.2,
+      "excess": 1.8,
+      "excess_win": 52.4
+     }
+    },
+    "回撤5-10%": {
+     "h20": {
+      "n": 936,
+      "mean": 1.59,
+      "median": 1.35,
+      "win": 63.0,
+      "excess": 1.75,
+      "excess_win": 68.1
+     },
+     "h60": {
+      "n": 935,
+      "mean": 2.74,
+      "median": 2.57,
+      "win": 62.6,
+      "excess": 2.9,
+      "excess_win": 68.3
+     },
+     "h120": {
+      "n": 814,
+      "mean": 6.11,
+      "median": 4.88,
+      "win": 77.5,
+      "excess": 3.39,
+      "excess_win": 63.8
+     },
+     "h250": {
+      "n": 755,
+      "mean": 9.2,
+      "median": 8.52,
+      "win": 89.8,
+      "excess": 5.19,
+      "excess_win": 61.1
+     }
+    },
+    "回撤15-20%": {
+     "h20": {
+      "n": 190,
+      "mean": 2.63,
+      "median": 2.26,
+      "win": 67.4,
+      "excess": -0.07,
+      "excess_win": 40.5
+     },
+     "h60": {
+      "n": 160,
+      "mean": 6.17,
+      "median": 6.53,
+      "win": 79.4,
+      "excess": 0.68,
+      "excess_win": 46.9
+     },
+     "h120": {
+      "n": 160,
+      "mean": 11.98,
+      "median": 11.16,
+      "win": 85.6,
+      "excess": 7.02,
+      "excess_win": 78.8
+     },
+     "h250": {
+      "n": 160,
+      "mean": 19.39,
+      "median": 16.92,
+      "win": 99.4,
+      "excess": 14.05,
+      "excess_win": 88.1
+     }
+    },
+    "距年高<5%": {
+     "h20": {
+      "n": 888,
+      "mean": 0.08,
+      "median": -0.35,
+      "win": 46.5,
+      "excess": 0.15,
+      "excess_win": 49.9
+     },
+     "h60": {
+      "n": 888,
+      "mean": 1.73,
+      "median": 1.31,
+      "win": 60.6,
+      "excess": 1.69,
+      "excess_win": 58.5
+     },
+     "h120": {
+      "n": 888,
+      "mean": 2.2,
+      "median": 1.46,
+      "win": 60.6,
+      "excess": 3.86,
+      "excess_win": 65.7
+     },
+     "h250": {
+      "n": 635,
+      "mean": 5.46,
+      "median": 4.77,
+      "win": 72.8,
+      "excess": 10.27,
+      "excess_win": 81.6
+     }
+    },
+    "回撤>20%": {
+     "h20": {
+      "n": 91,
+      "mean": 0.53,
+      "median": 2.18,
+      "win": 61.5,
+      "excess": -0.99,
+      "excess_win": 51.6
+     },
+     "h60": {
+      "n": 91,
+      "mean": 2.28,
+      "median": 2.13,
+      "win": 57.1,
+      "excess": -1.95,
+      "excess_win": 47.3
+     },
+     "h120": {
+      "n": 91,
+      "mean": 4.2,
+      "median": 9.11,
+      "win": 60.4,
+      "excess": -2.12,
+      "excess_win": 47.3
+     },
+     "h250": {
+      "n": 91,
+      "mean": 16.85,
+      "median": 14.88,
+      "win": 80.2,
+      "excess": 2.2,
+      "excess_win": 63.7
+     }
+    }
+   },
+   "by_index_above250": {
+    "年线下": {
+     "h20": {
+      "n": 1058,
+      "mean": 1.09,
+      "median": 0.66,
+      "win": 55.1,
+      "excess": 0.94,
+      "excess_win": 57.1
+     },
+     "h60": {
+      "n": 962,
+      "mean": 3.83,
+      "median": 3.41,
+      "win": 67.7,
+      "excess": 2.72,
+      "excess_win": 67.9
+     },
+     "h120": {
+      "n": 845,
+      "mean": 7.6,
+      "median": 6.54,
+      "win": 79.4,
+      "excess": 4.34,
+      "excess_win": 74.0
+     },
+     "h250": {
+      "n": 845,
+      "mean": 15.91,
+      "median": 14.03,
+      "win": 96.9,
+      "excess": 8.48,
+      "excess_win": 77.2
+     }
+    },
+    "年线上": {
+     "h20": {
+      "n": 1707,
+      "mean": 0.93,
+      "median": 0.74,
+      "win": 56.4,
+      "excess": 0.61,
+      "excess_win": 55.1
+     },
+     "h60": {
+      "n": 1707,
+      "mean": 2.31,
+      "median": 1.92,
+      "win": 64.0,
+      "excess": 1.42,
+      "excess_win": 58.9
+     },
+     "h120": {
+      "n": 1680,
+      "mean": 3.93,
+      "median": 3.17,
+      "win": 69.4,
+      "excess": 2.81,
+      "excess_win": 60.0
+     },
+     "h250": {
+      "n": 1368,
+      "mean": 7.23,
+      "median": 7.03,
+      "win": 80.6,
+      "excess": 4.91,
+      "excess_win": 60.3
+     }
+    }
+   },
+   "by_etf_pos60": {
+    "20-40%": {
+     "h20": {
+      "n": 498,
+      "mean": 1.45,
+      "median": 0.94,
+      "win": 57.4,
+      "excess": 0.95,
+      "excess_win": 56.4
+     },
+     "h60": {
+      "n": 489,
+      "mean": 3.7,
+      "median": 3.18,
+      "win": 74.2,
+      "excess": 3.38,
+      "excess_win": 74.8
+     },
+     "h120": {
+      "n": 476,
+      "mean": 6.69,
+      "median": 6.07,
+      "win": 78.6,
+      "excess": 5.33,
+      "excess_win": 70.8
+     },
+     "h250": {
+      "n": 381,
+      "mean": 14.64,
+      "median": 13.37,
+      "win": 93.2,
+      "excess": 7.73,
+      "excess_win": 70.1
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 615,
+      "mean": 0.75,
+      "median": 0.52,
+      "win": 54.1,
+      "excess": 0.22,
+      "excess_win": 51.4
+     },
+     "h60": {
+      "n": 601,
+      "mean": 1.79,
+      "median": 1.22,
+      "win": 59.1,
+      "excess": 1.2,
+      "excess_win": 59.7
+     },
+     "h120": {
+      "n": 584,
+      "mean": 4.84,
+      "median": 3.78,
+      "win": 72.1,
+      "excess": 3.8,
+      "excess_win": 69.8
+     },
+     "h250": {
+      "n": 505,
+      "mean": 11.92,
+      "median": 10.5,
+      "win": 91.3,
+      "excess": 7.32,
+      "excess_win": 68.7
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 636,
+      "mean": 0.62,
+      "median": 0.4,
+      "win": 52.5,
+      "excess": 1.14,
+      "excess_win": 60.2
+     },
+     "h60": {
+      "n": 606,
+      "mean": 2.71,
+      "median": 1.51,
+      "win": 58.9,
+      "excess": 2.44,
+      "excess_win": 63.0
+     },
+     "h120": {
+      "n": 540,
+      "mean": 3.71,
+      "median": 2.77,
+      "win": 67.6,
+      "excess": 2.57,
+      "excess_win": 65.4
+     },
+     "h250": {
+      "n": 495,
+      "mean": 8.52,
+      "median": 7.79,
+      "win": 85.7,
+      "excess": 7.97,
+      "excess_win": 72.6
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 321,
+      "mean": 3.35,
+      "median": 2.61,
+      "win": 70.4,
+      "excess": 1.82,
+      "excess_win": 63.6
+     },
+     "h60": {
+      "n": 317,
+      "mean": 7.09,
+      "median": 6.18,
+      "win": 88.3,
+      "excess": 3.93,
+      "excess_win": 70.0
+     },
+     "h120": {
+      "n": 317,
+      "mean": 9.98,
+      "median": 9.81,
+      "win": 89.9,
+      "excess": 7.52,
+      "excess_win": 71.9
+     },
+     "h250": {
+      "n": 248,
+      "mean": 17.74,
+      "median": 16.98,
+      "win": 95.2,
+      "excess": 5.76,
+      "excess_win": 65.3
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 695,
+      "mean": 0.12,
+      "median": 0.32,
+      "win": 52.8,
+      "excess": 0.15,
+      "excess_win": 51.9
+     },
+     "h60": {
+      "n": 656,
+      "mean": 1.3,
+      "median": 1.6,
+      "win": 59.3,
+      "excess": -0.08,
+      "excess_win": 50.4
+     },
+     "h120": {
+      "n": 608,
+      "mean": 3.03,
+      "median": 2.46,
+      "win": 64.5,
+      "excess": -0.24,
+      "excess_win": 50.7
+     },
+     "h250": {
+      "n": 584,
+      "mean": 5.33,
+      "median": 5.59,
+      "win": 76.4,
+      "excess": 3.24,
+      "excess_win": 58.8
+     }
+    }
+   },
+   "by_etf_pos250": {
+    "20-40%": {
+     "h20": {
+      "n": 187,
+      "mean": 3.74,
+      "median": 3.82,
+      "win": 72.2,
+      "excess": 1.79,
+      "excess_win": 58.8
+     },
+     "h60": {
+      "n": 187,
+      "mean": 6.15,
+      "median": 6.73,
+      "win": 81.8,
+      "excess": 3.49,
+      "excess_win": 69.5
+     },
+     "h120": {
+      "n": 167,
+      "mean": 8.48,
+      "median": 8.74,
+      "win": 83.2,
+      "excess": 5.93,
+      "excess_win": 76.0
+     },
+     "h250": {
+      "n": 148,
+      "mean": 17.98,
+      "median": 15.97,
+      "win": 93.9,
+      "excess": 7.9,
+      "excess_win": 65.5
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 713,
+      "mean": 1.35,
+      "median": 1.43,
+      "win": 63.8,
+      "excess": 0.76,
+      "excess_win": 60.3
+     },
+     "h60": {
+      "n": 704,
+      "mean": 3.51,
+      "median": 3.49,
+      "win": 75.4,
+      "excess": 2.72,
+      "excess_win": 69.2
+     },
+     "h120": {
+      "n": 657,
+      "mean": 5.8,
+      "median": 5.45,
+      "win": 82.5,
+      "excess": 3.01,
+      "excess_win": 63.2
+     },
+     "h250": {
+      "n": 598,
+      "mean": 12.71,
+      "median": 11.32,
+      "win": 95.5,
+      "excess": 2.66,
+      "excess_win": 52.8
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 1007,
+      "mean": 0.63,
+      "median": 0.32,
+      "win": 51.9,
+      "excess": 0.52,
+      "excess_win": 54.0
+     },
+     "h60": {
+      "n": 966,
+      "mean": 2.11,
+      "median": 1.63,
+      "win": 61.6,
+      "excess": 1.69,
+      "excess_win": 60.0
+     },
+     "h120": {
+      "n": 906,
+      "mean": 4.16,
+      "median": 3.17,
+      "win": 68.5,
+      "excess": 3.27,
+      "excess_win": 65.9
+     },
+     "h250": {
+      "n": 756,
+      "mean": 9.29,
+      "median": 7.91,
+      "win": 86.0,
+      "excess": 6.42,
+      "excess_win": 68.8
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 102,
+      "mean": 4.29,
+      "median": 4.57,
+      "win": 73.5,
+      "excess": 3.48,
+      "excess_win": 65.7
+     },
+     "h60": {
+      "n": 102,
+      "mean": 10.22,
+      "median": 7.95,
+      "win": 84.3,
+      "excess": 4.28,
+      "excess_win": 77.5
+     },
+     "h120": {
+      "n": 100,
+      "mean": 19.07,
+      "median": 16.96,
+      "win": 96.0,
+      "excess": 10.48,
+      "excess_win": 80.0
+     },
+     "h250": {
+      "n": 72,
+      "mean": 30.88,
+      "median": 29.98,
+      "win": 100.0,
+      "excess": 12.03,
+      "excess_win": 93.1
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 756,
+      "mean": 0.01,
+      "median": -0.26,
+      "win": 47.4,
+      "excess": 0.35,
+      "excess_win": 52.1
+     },
+     "h60": {
+      "n": 710,
+      "mean": 1.31,
+      "median": 0.65,
+      "win": 53.4,
+      "excess": 0.56,
+      "excess_win": 54.0
+     },
+     "h120": {
+      "n": 695,
+      "mean": 3.04,
+      "median": 2.17,
+      "win": 63.2,
+      "excess": 2.03,
+      "excess_win": 59.7
+     },
+     "h250": {
+      "n": 639,
+      "mean": 5.98,
+      "median": 6.96,
+      "win": 76.7,
+      "excess": 8.5,
+      "excess_win": 74.9
+     }
+    }
+   },
+   "by_etf_dd250": {
+    "回撤10-15%": {
+     "h20": {
+      "n": 665,
+      "mean": 1.47,
+      "median": 1.18,
+      "win": 59.8,
+      "excess": 1.13,
+      "excess_win": 58.9
+     },
+     "h60": {
+      "n": 665,
+      "mean": 3.85,
+      "median": 2.78,
+      "win": 71.7,
+      "excess": 2.38,
+      "excess_win": 65.4
+     },
+     "h120": {
+      "n": 649,
+      "mean": 6.52,
+      "median": 5.35,
+      "win": 80.3,
+      "excess": 3.56,
+      "excess_win": 65.0
+     },
+     "h250": {
+      "n": 626,
+      "mean": 12.18,
+      "median": 10.98,
+      "win": 91.7,
+      "excess": 3.93,
+      "excess_win": 55.9
+     }
+    },
+    "回撤5-10%": {
+     "h20": {
+      "n": 865,
+      "mean": 0.96,
+      "median": 0.9,
+      "win": 55.5,
+      "excess": 0.57,
+      "excess_win": 55.5
+     },
+     "h60": {
+      "n": 836,
+      "mean": 2.94,
+      "median": 2.75,
+      "win": 69.1,
+      "excess": 2.21,
+      "excess_win": 64.1
+     },
+     "h120": {
+      "n": 760,
+      "mean": 5.11,
+      "median": 4.57,
+      "win": 73.9,
+      "excess": 3.94,
+      "excess_win": 68.2
+     },
+     "h250": {
+      "n": 608,
+      "mean": 10.03,
+      "median": 9.35,
+      "win": 89.0,
+      "excess": 6.71,
+      "excess_win": 71.5
+     }
+    },
+    "回撤15-20%": {
+     "h20": {
+      "n": 219,
+      "mean": 3.58,
+      "median": 3.22,
+      "win": 77.2,
+      "excess": 1.88,
+      "excess_win": 61.2
+     },
+     "h60": {
+      "n": 219,
+      "mean": 5.31,
+      "median": 4.45,
+      "win": 79.9,
+      "excess": 4.04,
+      "excess_win": 69.4
+     },
+     "h120": {
+      "n": 217,
+      "mean": 8.56,
+      "median": 7.32,
+      "win": 87.1,
+      "excess": 6.09,
+      "excess_win": 72.8
+     },
+     "h250": {
+      "n": 214,
+      "mean": 15.86,
+      "median": 13.92,
+      "win": 93.0,
+      "excess": 7.0,
+      "excess_win": 62.1
+     }
+    },
+    "距年高<5%": {
+     "h20": {
+      "n": 883,
+      "mean": -0.14,
+      "median": -0.26,
+      "win": 46.8,
+      "excess": 0.29,
+      "excess_win": 52.1
+     },
+     "h60": {
+      "n": 816,
+      "mean": 0.74,
+      "median": 0.48,
+      "win": 52.3,
+      "excess": 0.73,
+      "excess_win": 55.3
+     },
+     "h120": {
+      "n": 766,
+      "mean": 2.44,
+      "median": 1.71,
+      "win": 61.6,
+      "excess": 1.9,
+      "excess_win": 59.0
+     },
+     "h250": {
+      "n": 632,
+      "mean": 5.96,
+      "median": 6.58,
+      "win": 78.8,
+      "excess": 7.7,
+      "excess_win": 73.1
+     }
+    },
+    "回撤>20%": {
+     "h20": {
+      "n": 133,
+      "mean": 2.07,
+      "median": 3.14,
+      "win": 64.7,
+      "excess": 0.84,
+      "excess_win": 59.4
+     },
+     "h60": {
+      "n": 133,
+      "mean": 6.43,
+      "median": 6.29,
+      "win": 65.4,
+      "excess": 0.97,
+      "excess_win": 64.3
+     },
+     "h120": {
+      "n": 133,
+      "mean": 8.9,
+      "median": 12.77,
+      "win": 69.9,
+      "excess": 2.28,
+      "excess_win": 63.6
+     },
+     "h250": {
+      "n": 133,
+      "mean": 18.39,
+      "median": 15.67,
+      "win": 82.7,
+      "excess": 7.53,
+      "excess_win": 73.6
+     }
+    }
+   },
+   "by_etf_above250": {
+    "年线下": {
+     "h20": {
+      "n": 452,
+      "mean": 3.18,
+      "median": 2.88,
+      "win": 70.4,
+      "excess": 1.76,
+      "excess_win": 61.5
+     },
+     "h60": {
+      "n": 446,
+      "mean": 6.54,
+      "median": 6.46,
+      "win": 80.3,
+      "excess": 3.81,
+      "excess_win": 73.5
+     },
+     "h120": {
+      "n": 385,
+      "mean": 11.39,
+      "median": 11.33,
+      "win": 87.0,
+      "excess": 7.18,
+      "excess_win": 77.7
+     },
+     "h250": {
+      "n": 308,
+      "mean": 21.65,
+      "median": 18.76,
+      "win": 95.5,
+      "excess": 10.24,
+      "excess_win": 77.3
+     }
+    },
+    "年线上": {
+     "h20": {
+      "n": 2313,
+      "mean": 0.56,
+      "median": 0.4,
+      "win": 53.1,
+      "excess": 0.53,
+      "excess_win": 54.8
+     },
+     "h60": {
+      "n": 2223,
+      "mean": 2.12,
+      "median": 1.76,
+      "win": 62.3,
+      "excess": 1.5,
+      "excess_win": 59.9
+     },
+     "h120": {
+      "n": 2140,
+      "mean": 4.04,
+      "median": 3.36,
+      "win": 70.2,
+      "excess": 2.63,
+      "excess_win": 62.4
+     },
+     "h250": {
+      "n": 1905,
+      "mean": 8.75,
+      "median": 8.37,
+      "win": 85.5,
+      "excess": 5.64,
+      "excess_win": 65.1
+     }
+    }
+   },
+   "cross_index_pos60_x_etf_pos250": {
+    "中位30-60% × ETF 中位30-60%": {
+     "h20": {
+      "n": 277,
+      "mean": 2.09,
+      "median": 2.27,
+      "win": 71.8,
+      "excess": 1.14,
+      "excess_win": 61.7
+     },
+     "h60": {
+      "n": 277,
+      "mean": 4.48,
+      "median": 4.65,
+      "win": 81.2,
+      "excess": 4.83,
+      "excess_win": 79.8
+     },
+     "h120": {
+      "n": 244,
+      "mean": 7.49,
+      "median": 7.0,
+      "win": 85.7,
+      "excess": 6.13,
+      "excess_win": 74.6
+     },
+     "h250": {
+      "n": 225,
+      "mean": 13.98,
+      "median": 12.33,
+      "win": 96.0,
+      "excess": 6.53,
+      "excess_win": 63.6
+     }
+    },
+    "偏高60-80% × ETF 中位30-60%": {
+     "h20": {
+      "n": 179,
+      "mean": 0.51,
+      "median": 0.78,
+      "win": 59.8,
+      "excess": 1.1,
+      "excess_win": 64.2
+     },
+     "h60": {
+      "n": 179,
+      "mean": 1.53,
+      "median": 2.28,
+      "win": 60.3,
+      "excess": 2.57,
+      "excess_win": 70.9
+     },
+     "h120": {
+      "n": 179,
+      "mean": 4.64,
+      "median": 4.77,
+      "win": 82.1,
+      "excess": 2.41,
+      "excess_win": 59.2
+     },
+     "h250": {
+      "n": 150,
+      "mean": 11.56,
+      "median": 10.44,
+      "win": 96.7,
+      "excess": 0.25,
+      "excess_win": 35.3
+     }
+    },
+    "偏高60-80% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 221,
+      "mean": 0.08,
+      "median": -0.45,
+      "win": 45.7,
+      "excess": 0.1,
+      "excess_win": 49.8
+     },
+     "h60": {
+      "n": 221,
+      "mean": 3.64,
+      "median": 1.64,
+      "win": 62.4,
+      "excess": 2.61,
+      "excess_win": 68.3
+     },
+     "h120": {
+      "n": 221,
+      "mean": 5.0,
+      "median": 3.35,
+      "win": 70.1,
+      "excess": 4.7,
+      "excess_win": 72.5
+     },
+     "h250": {
+      "n": 163,
+      "mean": 8.29,
+      "median": 6.72,
+      "win": 81.0,
+      "excess": 5.77,
+      "excess_win": 61.3
+     }
+    },
+    "低位<30% × ETF 低位<30%": {
+     "h20": {
+      "n": 65,
+      "mean": 5.19,
+      "median": 4.88,
+      "win": 76.9,
+      "excess": 0.43,
+      "excess_win": 50.8
+     },
+     "h60": {
+      "n": 65,
+      "mean": 8.86,
+      "median": 8.77,
+      "win": 75.4,
+      "excess": 1.95,
+      "excess_win": 61.5
+     },
+     "h120": {
+      "n": 61,
+      "mean": 18.6,
+      "median": 20.63,
+      "win": 86.9,
+      "excess": 3.06,
+      "excess_win": 63.9
+     },
+     "h250": {
+      "n": 61,
+      "mean": 27.95,
+      "median": 23.72,
+      "win": 100.0,
+      "excess": 7.61,
+      "excess_win": 77.0
+     }
+    },
+    "中位30-60% × ETF 低位<30%": {
+     "h20": {
+      "n": 61,
+      "mean": 3.86,
+      "median": 3.54,
+      "win": 68.9,
+      "excess": 3.43,
+      "excess_win": 62.3
+     },
+     "h60": {
+      "n": 61,
+      "mean": 11.35,
+      "median": 9.51,
+      "win": 88.5,
+      "excess": 4.98,
+      "excess_win": 80.3
+     },
+     "h120": {
+      "n": 54,
+      "mean": 17.03,
+      "median": 14.35,
+      "win": 98.1,
+      "excess": 10.91,
+      "excess_win": 92.6
+     },
+     "h250": {
+      "n": 37,
+      "mean": 24.63,
+      "median": 27.9,
+      "win": 97.3,
+      "excess": 9.32,
+      "excess_win": 89.2
+     }
+    },
+    "高位>=80% × ETF 中位30-60%": {
+     "h20": {
+      "n": 132,
+      "mean": 1.44,
+      "median": 1.51,
+      "win": 62.9,
+      "excess": 0.65,
+      "excess_win": 59.1
+     },
+     "h60": {
+      "n": 132,
+      "mean": 2.55,
+      "median": 2.16,
+      "win": 78.8,
+      "excess": 0.75,
+      "excess_win": 59.1
+     },
+     "h120": {
+      "n": 132,
+      "mean": 4.1,
+      "median": 4.44,
+      "win": 76.5,
+      "excess": 1.09,
+      "excess_win": 59.8
+     },
+     "h250": {
+      "n": 113,
+      "mean": 11.13,
+      "median": 8.44,
+      "win": 95.6,
+      "excess": 4.59,
+      "excess_win": 57.5
+     }
+    },
+    "高位>=80% × ETF 高位>=80%": {
+     "h20": {
+      "n": 362,
+      "mean": -0.11,
+      "median": -0.05,
+      "win": 49.4,
+      "excess": -0.06,
+      "excess_win": 47.2
+     },
+     "h60": {
+      "n": 362,
+      "mean": 1.39,
+      "median": 0.81,
+      "win": 55.5,
+      "excess": 0.02,
+      "excess_win": 51.7
+     },
+     "h120": {
+      "n": 362,
+      "mean": 1.38,
+      "median": 1.22,
+      "win": 59.7,
+      "excess": 0.05,
+      "excess_win": 49.9
+     },
+     "h250": {
+      "n": 338,
+      "mean": 2.75,
+      "median": 3.49,
+      "win": 65.1,
+      "excess": 5.48,
+      "excess_win": 64.9
+     }
+    },
+    "偏高60-80% × ETF 高位>=80%": {
+     "h20": {
+      "n": 123,
+      "mean": 0.03,
+      "median": -1.07,
+      "win": 43.9,
+      "excess": 0.86,
+      "excess_win": 52.8
+     },
+     "h60": {
+      "n": 123,
+      "mean": 1.21,
+      "median": 0.67,
+      "win": 52.8,
+      "excess": 1.65,
+      "excess_win": 56.1
+     },
+     "h120": {
+      "n": 123,
+      "mean": 2.61,
+      "median": 2.45,
+      "win": 61.0,
+      "excess": 4.54,
+      "excess_win": 75.6
+     },
+     "h250": {
+      "n": 100,
+      "mean": 6.52,
+      "median": 7.33,
+      "win": 84.0,
+      "excess": 12.13,
+      "excess_win": 90.0
+     }
+    },
+    "中位30-60% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 280,
+      "mean": 0.26,
+      "median": -0.27,
+      "win": 45.7,
+      "excess": 0.55,
+      "excess_win": 53.2
+     },
+     "h60": {
+      "n": 279,
+      "mean": 1.44,
+      "median": 1.65,
+      "win": 59.1,
+      "excess": 2.93,
+      "excess_win": 63.1
+     },
+     "h120": {
+      "n": 237,
+      "mean": 2.85,
+      "median": 1.58,
+      "win": 59.5,
+      "excess": 4.65,
+      "excess_win": 71.7
+     },
+     "h250": {
+      "n": 205,
+      "mean": 10.06,
+      "median": 8.35,
+      "win": 88.3,
+      "excess": 11.05,
+      "excess_win": 85.4
+     }
+    },
+    "中位30-60% × ETF 高位>=80%": {
+     "h20": {
+      "n": 129,
+      "mean": -0.45,
+      "median": -0.84,
+      "win": 35.7,
+      "excess": 0.39,
+      "excess_win": 58.1
+     },
+     "h60": {
+      "n": 129,
+      "mean": 0.27,
+      "median": -1.18,
+      "win": 42.6,
+      "excess": 1.05,
+      "excess_win": 58.9
+     },
+     "h120": {
+      "n": 116,
+      "mean": 4.14,
+      "median": 1.27,
+      "win": 59.5,
+      "excess": 3.78,
+      "excess_win": 64.7
+     },
+     "h250": {
+      "n": 109,
+      "mean": 8.5,
+      "median": 8.03,
+      "win": 89.0,
+      "excess": 12.83,
+      "excess_win": 89.9
+     }
+    },
+    "低位<30% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 255,
+      "mean": 0.43,
+      "median": -0.25,
+      "win": 46.7,
+      "excess": 0.29,
+      "excess_win": 47.5
+     },
+     "h60": {
+      "n": 215,
+      "mean": 0.65,
+      "median": 0.54,
+      "win": 54.0,
+      "excess": 0.66,
+      "excess_win": 58.6
+     },
+     "h120": {
+      "n": 197,
+      "mean": 4.79,
+      "median": 4.54,
+      "win": 73.1,
+      "excess": 3.02,
+      "excess_win": 66.0
+     },
+     "h250": {
+      "n": 180,
+      "mean": 11.75,
+      "median": 11.4,
+      "win": 95.0,
+      "excess": 6.22,
+      "excess_win": 75.6
+     }
+    },
+    "高位>=80% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 251,
+      "mean": 1.73,
+      "median": 1.97,
+      "win": 69.7,
+      "excess": 1.09,
+      "excess_win": 65.3
+     },
+     "h60": {
+      "n": 251,
+      "mean": 2.74,
+      "median": 2.05,
+      "win": 70.1,
+      "excess": 0.4,
+      "excess_win": 50.4
+     },
+     "h120": {
+      "n": 251,
+      "mean": 4.17,
+      "median": 2.91,
+      "win": 72.1,
+      "excess": 0.89,
+      "excess_win": 54.4
+     },
+     "h250": {
+      "n": 208,
+      "mean": 7.18,
+      "median": 5.3,
+      "win": 79.8,
+      "excess": 2.51,
+      "excess_win": 52.2
+     }
+    },
+    "低位<30% × ETF 高位>=80%": {
+     "h20": {
+      "n": 142,
+      "mean": 0.72,
+      "median": 0.41,
+      "win": 55.6,
+      "excess": 0.93,
+      "excess_win": 58.5
+     },
+     "h60": {
+      "n": 96,
+      "mean": 2.53,
+      "median": 2.27,
+      "win": 60.4,
+      "excess": 0.55,
+      "excess_win": 53.1
+     },
+     "h120": {
+      "n": 94,
+      "mean": 8.65,
+      "median": 7.3,
+      "win": 84.0,
+      "excess": 4.12,
+      "excess_win": 70.2
+     },
+     "h250": {
+      "n": 92,
+      "mean": 14.27,
+      "median": 14.17,
+      "win": 96.7,
+      "excess": 10.37,
+      "excess_win": 77.2
+     }
+    },
+    "低位<30% × ETF 中位30-60%": {
+     "h20": {
+      "n": 252,
+      "mean": 2.28,
+      "median": 1.89,
+      "win": 63.9,
+      "excess": 0.89,
+      "excess_win": 58.7
+     },
+     "h60": {
+      "n": 243,
+      "mean": 5.27,
+      "median": 4.35,
+      "win": 81.5,
+      "excess": 1.83,
+      "excess_win": 61.7
+     },
+     "h120": {
+      "n": 218,
+      "mean": 6.23,
+      "median": 7.43,
+      "win": 82.1,
+      "excess": 2.68,
+      "excess_win": 61.9
+     },
+     "h250": {
+      "n": 216,
+      "mean": 14.59,
+      "median": 14.57,
+      "win": 93.1,
+      "excess": 2.12,
+      "excess_win": 57.4
+     }
+    },
+    "偏高60-80% × ETF 低位<30%": {
+     "h20": {
+      "n": 26,
+      "mean": -0.2,
+      "median": 1.46,
+      "win": 53.8,
+      "excess": 4.3,
+      "excess_win": 57.7
+     },
+     "h60": {
+      "n": 26,
+      "mean": 4.92,
+      "median": 6.7,
+      "win": 88.5,
+      "excess": 6.25,
+      "excess_win": 84.6
+     },
+     "h120": {
+      "n": 26,
+      "mean": 12.06,
+      "median": 12.19,
+      "win": 96.2,
+      "excess": 17.82,
+      "excess_win": 84.6
+     },
+     "h250": {
+      "n": 6,
+      "mean": 22.28,
+      "median": 30.67,
+      "win": 83.3,
+      "excess": 3.72,
+      "excess_win": 83.3
+     }
+    },
+    "高位>=80% × ETF 低位<30%": {
+     "h20": {
+      "n": 10,
+      "mean": 10.11,
+      "median": 11.65,
+      "win": 90.0,
+      "excess": 5.8,
+      "excess_win": 90.0
+     },
+     "h60": {
+      "n": 10,
+      "mean": 13.93,
+      "median": 15.2,
+      "win": 90.0,
+      "excess": 7.18,
+      "excess_win": 90.0
+     },
+     "h120": {
+      "n": 10,
+      "mean": 21.27,
+      "median": 19.66,
+      "win": 100.0,
+      "excess": 11.88,
+      "excess_win": 90.0
+     },
+     "h250": {
+      "n": 10,
+      "mean": 44.92,
+      "median": 46.93,
+      "win": 100.0,
+      "excess": 31.29,
+      "excess_win": 100.0
+     }
+    }
+   }
+  },
+  "低波红利": {
+   "by_index_pos60": {
+    "20-40%": {
+     "h20": {
+      "n": 277,
+      "mean": 0.78,
+      "median": 0.51,
+      "win": 52.7,
+      "excess": 1.32,
+      "excess_win": 58.1
+     },
+     "h60": {
+      "n": 254,
+      "mean": 1.42,
+      "median": 1.65,
+      "win": 58.3,
+      "excess": 2.2,
+      "excess_win": 64.2
+     },
+     "h120": {
+      "n": 227,
+      "mean": 4.75,
+      "median": 4.18,
+      "win": 63.4,
+      "excess": 4.14,
+      "excess_win": 69.2
+     },
+     "h250": {
+      "n": 207,
+      "mean": 14.26,
+      "median": 13.56,
+      "win": 95.7,
+      "excess": 12.13,
+      "excess_win": 87.0
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 259,
+      "mean": 1.6,
+      "median": 1.29,
+      "win": 59.5,
+      "excess": 1.2,
+      "excess_win": 57.9
+     },
+     "h60": {
+      "n": 259,
+      "mean": 4.19,
+      "median": 3.84,
+      "win": 71.8,
+      "excess": 4.57,
+      "excess_win": 73.7
+     },
+     "h120": {
+      "n": 222,
+      "mean": 7.33,
+      "median": 6.45,
+      "win": 76.1,
+      "excess": 6.92,
+      "excess_win": 71.2
+     },
+     "h250": {
+      "n": 189,
+      "mean": 13.12,
+      "median": 11.13,
+      "win": 94.2,
+      "excess": 9.68,
+      "excess_win": 73.5
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 294,
+      "mean": 0.54,
+      "median": 0.25,
+      "win": 52.4,
+      "excess": 1.07,
+      "excess_win": 56.5
+     },
+     "h60": {
+      "n": 294,
+      "mean": 2.94,
+      "median": 2.13,
+      "win": 62.6,
+      "excess": 3.23,
+      "excess_win": 71.8
+     },
+     "h120": {
+      "n": 294,
+      "mean": 5.79,
+      "median": 4.89,
+      "win": 75.9,
+      "excess": 5.64,
+      "excess_win": 72.1
+     },
+     "h250": {
+      "n": 218,
+      "mean": 10.22,
+      "median": 8.18,
+      "win": 89.9,
+      "excess": 6.39,
+      "excess_win": 61.0
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 209,
+      "mean": 1.69,
+      "median": 0.79,
+      "win": 57.4,
+      "excess": -0.15,
+      "excess_win": 45.9
+     },
+     "h60": {
+      "n": 176,
+      "mean": 5.51,
+      "median": 4.45,
+      "win": 76.1,
+      "excess": 1.14,
+      "excess_win": 58.5
+     },
+     "h120": {
+      "n": 156,
+      "mean": 10.22,
+      "median": 10.28,
+      "win": 85.9,
+      "excess": 3.78,
+      "excess_win": 60.9
+     },
+     "h250": {
+      "n": 150,
+      "mean": 19.38,
+      "median": 17.63,
+      "win": 99.3,
+      "excess": 6.18,
+      "excess_win": 64.7
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 384,
+      "mean": 0.87,
+      "median": 0.89,
+      "win": 60.4,
+      "excess": 0.35,
+      "excess_win": 56.2
+     },
+     "h60": {
+      "n": 384,
+      "mean": 1.86,
+      "median": 1.14,
+      "win": 60.9,
+      "excess": -0.02,
+      "excess_win": 51.0
+     },
+     "h120": {
+      "n": 384,
+      "mean": 2.95,
+      "median": 1.64,
+      "win": 64.6,
+      "excess": 0.18,
+      "excess_win": 50.5
+     },
+     "h250": {
+      "n": 337,
+      "mean": 6.78,
+      "median": 4.86,
+      "win": 70.9,
+      "excess": 4.09,
+      "excess_win": 59.9
+     }
+    }
+   },
+   "by_index_pos250": {
+    "20-40%": {
+     "h20": {
+      "n": 203,
+      "mean": 0.4,
+      "median": -0.1,
+      "win": 49.3,
+      "excess": 0.44,
+      "excess_win": 46.8
+     },
+     "h60": {
+      "n": 203,
+      "mean": 4.99,
+      "median": 4.67,
+      "win": 72.9,
+      "excess": 2.63,
+      "excess_win": 63.5
+     },
+     "h120": {
+      "n": 176,
+      "mean": 10.06,
+      "median": 10.63,
+      "win": 76.7,
+      "excess": 6.35,
+      "excess_win": 67.0
+     },
+     "h250": {
+      "n": 176,
+      "mean": 19.34,
+      "median": 19.05,
+      "win": 98.9,
+      "excess": 12.6,
+      "excess_win": 81.8
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 302,
+      "mean": 1.65,
+      "median": 1.09,
+      "win": 60.6,
+      "excess": 1.42,
+      "excess_win": 61.3
+     },
+     "h60": {
+      "n": 302,
+      "mean": 3.44,
+      "median": 3.63,
+      "win": 68.9,
+      "excess": 5.41,
+      "excess_win": 84.8
+     },
+     "h120": {
+      "n": 256,
+      "mean": 7.47,
+      "median": 6.67,
+      "win": 84.0,
+      "excess": 6.33,
+      "excess_win": 78.5
+     },
+     "h250": {
+      "n": 256,
+      "mean": 14.99,
+      "median": 13.59,
+      "win": 96.9,
+      "excess": 10.55,
+      "excess_win": 73.4
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 125,
+      "mean": 3.95,
+      "median": 2.76,
+      "win": 83.2,
+      "excess": 2.56,
+      "excess_win": 68.0
+     },
+     "h60": {
+      "n": 69,
+      "mean": 10.22,
+      "median": 11.93,
+      "win": 89.9,
+      "excess": 3.01,
+      "excess_win": 66.7
+     },
+     "h120": {
+      "n": 69,
+      "mean": 14.64,
+      "median": 16.65,
+      "win": 88.4,
+      "excess": 8.56,
+      "excess_win": 78.3
+     },
+     "h250": {
+      "n": 69,
+      "mean": 25.08,
+      "median": 25.9,
+      "win": 100.0,
+      "excess": 11.76,
+      "excess_win": 87.0
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 419,
+      "mean": 1.17,
+      "median": 0.95,
+      "win": 61.6,
+      "excess": 1.11,
+      "excess_win": 62.1
+     },
+     "h60": {
+      "n": 419,
+      "mean": 2.53,
+      "median": 2.66,
+      "win": 66.8,
+      "excess": 1.63,
+      "excess_win": 63.2
+     },
+     "h120": {
+      "n": 408,
+      "mean": 5.21,
+      "median": 4.92,
+      "win": 76.2,
+      "excess": 2.88,
+      "excess_win": 61.5
+     },
+     "h250": {
+      "n": 363,
+      "mean": 7.48,
+      "median": 7.16,
+      "win": 82.9,
+      "excess": 2.26,
+      "excess_win": 54.0
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 374,
+      "mean": -0.22,
+      "median": -0.64,
+      "win": 43.0,
+      "excess": -0.55,
+      "excess_win": 43.9
+     },
+     "h60": {
+      "n": 374,
+      "mean": 0.48,
+      "median": 0.09,
+      "win": 50.3,
+      "excess": -0.47,
+      "excess_win": 44.9
+     },
+     "h120": {
+      "n": 374,
+      "mean": 0.85,
+      "median": 0.4,
+      "win": 52.4,
+      "excess": 0.78,
+      "excess_win": 51.3
+     },
+     "h250": {
+      "n": 237,
+      "mean": 4.91,
+      "median": 3.36,
+      "win": 70.9,
+      "excess": 6.28,
+      "excess_win": 68.8
+     }
+    }
+   },
+   "by_index_dd250": {
+    "回撤10-15%": {
+     "h20": {
+      "n": 349,
+      "mean": 1.13,
+      "median": 0.9,
+      "win": 58.2,
+      "excess": 0.76,
+      "excess_win": 52.7
+     },
+     "h60": {
+      "n": 310,
+      "mean": 4.6,
+      "median": 3.89,
+      "win": 76.8,
+      "excess": 2.08,
+      "excess_win": 70.0
+     },
+     "h120": {
+      "n": 294,
+      "mean": 8.39,
+      "median": 7.85,
+      "win": 89.8,
+      "excess": 3.45,
+      "excess_win": 67.3
+     },
+     "h250": {
+      "n": 294,
+      "mean": 17.34,
+      "median": 16.21,
+      "win": 99.7,
+      "excess": 4.55,
+      "excess_win": 58.2
+     }
+    },
+    "回撤5-10%": {
+     "h20": {
+      "n": 511,
+      "mean": 1.61,
+      "median": 1.27,
+      "win": 64.8,
+      "excess": 1.8,
+      "excess_win": 67.1
+     },
+     "h60": {
+      "n": 511,
+      "mean": 2.79,
+      "median": 3.29,
+      "win": 64.6,
+      "excess": 3.34,
+      "excess_win": 68.9
+     },
+     "h120": {
+      "n": 443,
+      "mean": 6.07,
+      "median": 5.29,
+      "win": 76.5,
+      "excess": 3.62,
+      "excess_win": 63.0
+     },
+     "h250": {
+      "n": 406,
+      "mean": 9.52,
+      "median": 8.63,
+      "win": 87.9,
+      "excess": 5.37,
+      "excess_win": 63.3
+     }
+    },
+    "回撤15-20%": {
+     "h20": {
+      "n": 100,
+      "mean": 2.69,
+      "median": 2.09,
+      "win": 66.0,
+      "excess": -0.06,
+      "excess_win": 42.0
+     },
+     "h60": {
+      "n": 83,
+      "mean": 7.52,
+      "median": 8.15,
+      "win": 78.3,
+      "excess": 1.81,
+      "excess_win": 61.4
+     },
+     "h120": {
+      "n": 83,
+      "mean": 15.83,
+      "median": 18.56,
+      "win": 80.7,
+      "excess": 10.72,
+      "excess_win": 78.3
+     },
+     "h250": {
+      "n": 83,
+      "mean": 24.93,
+      "median": 26.12,
+      "win": 100.0,
+      "excess": 20.68,
+      "excess_win": 95.2
+     }
+    },
+    "距年高<5%": {
+     "h20": {
+      "n": 455,
+      "mean": -0.12,
+      "median": -0.59,
+      "win": 43.7,
+      "excess": -0.12,
+      "excess_win": 47.9
+     },
+     "h60": {
+      "n": 455,
+      "mean": 0.99,
+      "median": 0.5,
+      "win": 54.3,
+      "excess": 0.93,
+      "excess_win": 53.4
+     },
+     "h120": {
+      "n": 455,
+      "mean": 1.36,
+      "median": 0.42,
+      "win": 53.4,
+      "excess": 2.79,
+      "excess_win": 59.3
+     },
+     "h250": {
+      "n": 310,
+      "mean": 5.12,
+      "median": 3.52,
+      "win": 70.6,
+      "excess": 8.73,
+      "excess_win": 76.8
+     }
+    },
+    "回撤>20%": {
+     "h20": {
+      "n": 8,
+      "mean": 6.07,
+      "median": 7.09,
+      "win": 87.5,
+      "excess": -3.38,
+      "excess_win": 25.0
+     },
+     "h60": {
+      "n": 8,
+      "mean": 8.66,
+      "median": 9.59,
+      "win": 75.0,
+      "excess": -4.79,
+      "excess_win": 12.5
+     },
+     "h120": {
+      "n": 8,
+      "mean": 6.23,
+      "median": 3.89,
+      "win": 62.5,
+      "excess": 1.42,
+      "excess_win": 50.0
+     },
+     "h250": {
+      "n": 8,
+      "mean": 29.15,
+      "median": 27.02,
+      "win": 100.0,
+      "excess": 12.07,
+      "excess_win": 75.0
+     }
+    }
+   },
+   "by_index_above250": {
+    "年线下": {
+     "h20": {
+      "n": 549,
+      "mean": 1.21,
+      "median": 0.97,
+      "win": 58.3,
+      "excess": 1.2,
+      "excess_win": 57.6
+     },
+     "h60": {
+      "n": 493,
+      "mean": 4.21,
+      "median": 4.02,
+      "win": 69.8,
+      "excess": 3.69,
+      "excess_win": 73.8
+     },
+     "h120": {
+      "n": 426,
+      "mean": 8.64,
+      "median": 7.57,
+      "win": 78.4,
+      "excess": 6.22,
+      "excess_win": 75.4
+     },
+     "h250": {
+      "n": 426,
+      "mean": 18.96,
+      "median": 17.53,
+      "win": 98.6,
+      "excess": 12.79,
+      "excess_win": 82.4
+     }
+    },
+    "年线上": {
+     "h20": {
+      "n": 874,
+      "mean": 0.93,
+      "median": 0.54,
+      "win": 55.6,
+      "excess": 0.5,
+      "excess_win": 54.1
+     },
+     "h60": {
+      "n": 874,
+      "mean": 2.2,
+      "median": 1.72,
+      "win": 62.0,
+      "excess": 1.22,
+      "excess_win": 57.2
+     },
+     "h120": {
+      "n": 857,
+      "mean": 4.03,
+      "median": 2.87,
+      "win": 68.1,
+      "excess": 2.5,
+      "excess_win": 57.8
+     },
+     "h250": {
+      "n": 675,
+      "mean": 7.08,
+      "median": 6.51,
+      "win": 80.0,
+      "excess": 3.84,
+      "excess_win": 59.3
+     }
+    }
+   },
+   "by_etf_pos60": {
+    "20-40%": {
+     "h20": {
+      "n": 249,
+      "mean": 1.39,
+      "median": 0.72,
+      "win": 55.4,
+      "excess": 0.88,
+      "excess_win": 54.2
+     },
+     "h60": {
+      "n": 249,
+      "mean": 3.65,
+      "median": 3.13,
+      "win": 72.7,
+      "excess": 3.51,
+      "excess_win": 76.7
+     },
+     "h120": {
+      "n": 242,
+      "mean": 7.31,
+      "median": 6.05,
+      "win": 79.3,
+      "excess": 6.39,
+      "excess_win": 69.8
+     },
+     "h250": {
+      "n": 180,
+      "mean": 15.95,
+      "median": 14.27,
+      "win": 96.7,
+      "excess": 9.62,
+      "excess_win": 68.3
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 332,
+      "mean": 0.97,
+      "median": 0.54,
+      "win": 56.3,
+      "excess": 0.6,
+      "excess_win": 55.1
+     },
+     "h60": {
+      "n": 327,
+      "mean": 2.09,
+      "median": 1.3,
+      "win": 59.6,
+      "excess": 1.93,
+      "excess_win": 65.1
+     },
+     "h120": {
+      "n": 315,
+      "mean": 4.77,
+      "median": 3.17,
+      "win": 69.2,
+      "excess": 4.35,
+      "excess_win": 71.7
+     },
+     "h250": {
+      "n": 272,
+      "mean": 12.58,
+      "median": 10.99,
+      "win": 91.2,
+      "excess": 9.0,
+      "excess_win": 71.0
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 320,
+      "mean": 0.47,
+      "median": 0.33,
+      "win": 53.4,
+      "excess": 0.99,
+      "excess_win": 56.6
+     },
+     "h60": {
+      "n": 305,
+      "mean": 2.4,
+      "median": 1.51,
+      "win": 56.7,
+      "excess": 2.61,
+      "excess_win": 60.0
+     },
+     "h120": {
+      "n": 260,
+      "mean": 3.61,
+      "median": 2.02,
+      "win": 60.4,
+      "excess": 2.37,
+      "excess_win": 57.3
+     },
+     "h250": {
+      "n": 239,
+      "mean": 9.2,
+      "median": 8.07,
+      "win": 83.3,
+      "excess": 8.54,
+      "excess_win": 72.8
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 160,
+      "mean": 3.2,
+      "median": 2.51,
+      "win": 70.6,
+      "excess": 1.8,
+      "excess_win": 63.7
+     },
+     "h60": {
+      "n": 160,
+      "mean": 6.73,
+      "median": 4.85,
+      "win": 88.8,
+      "excess": 4.15,
+      "excess_win": 73.8
+     },
+     "h120": {
+      "n": 160,
+      "mean": 11.47,
+      "median": 11.16,
+      "win": 93.1,
+      "excess": 9.55,
+      "excess_win": 78.8
+     },
+     "h250": {
+      "n": 114,
+      "mean": 19.84,
+      "median": 19.81,
+      "win": 98.2,
+      "excess": 9.24,
+      "excess_win": 72.8
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 362,
+      "mean": 0.4,
+      "median": 0.48,
+      "win": 54.4,
+      "excess": 0.2,
+      "excess_win": 51.9
+     },
+     "h60": {
+      "n": 326,
+      "mean": 1.82,
+      "median": 1.74,
+      "win": 59.8,
+      "excess": -0.25,
+      "excess_win": 48.8
+     },
+     "h120": {
+      "n": 306,
+      "mean": 3.57,
+      "median": 2.82,
+      "win": 66.0,
+      "excess": -0.88,
+      "excess_win": 47.7
+     },
+     "h250": {
+      "n": 296,
+      "mean": 7.09,
+      "median": 6.72,
+      "win": 76.7,
+      "excess": 2.58,
+      "excess_win": 60.1
+     }
+    }
+   },
+   "by_etf_pos250": {
+    "20-40%": {
+     "h20": {
+      "n": 71,
+      "mean": 2.9,
+      "median": 3.2,
+      "win": 63.4,
+      "excess": 1.42,
+      "excess_win": 53.5
+     },
+     "h60": {
+      "n": 71,
+      "mean": 7.5,
+      "median": 6.73,
+      "win": 85.9,
+      "excess": 4.29,
+      "excess_win": 78.9
+     },
+     "h120": {
+      "n": 59,
+      "mean": 15.03,
+      "median": 11.98,
+      "win": 98.3,
+      "excess": 11.54,
+      "excess_win": 86.4
+     },
+     "h250": {
+      "n": 45,
+      "mean": 25.95,
+      "median": 30.49,
+      "win": 100.0,
+      "excess": 16.47,
+      "excess_win": 75.6
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 335,
+      "mean": 1.82,
+      "median": 1.77,
+      "win": 69.9,
+      "excess": 1.13,
+      "excess_win": 61.8
+     },
+     "h60": {
+      "n": 331,
+      "mean": 4.85,
+      "median": 4.22,
+      "win": 78.5,
+      "excess": 4.24,
+      "excess_win": 81.9
+     },
+     "h120": {
+      "n": 295,
+      "mean": 8.23,
+      "median": 7.13,
+      "win": 86.1,
+      "excess": 5.24,
+      "excess_win": 70.2
+     },
+     "h250": {
+      "n": 254,
+      "mean": 16.26,
+      "median": 13.41,
+      "win": 99.2,
+      "excess": 5.92,
+      "excess_win": 57.9
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 571,
+      "mean": 0.88,
+      "median": 0.55,
+      "win": 54.5,
+      "excess": 0.7,
+      "excess_win": 56.2
+     },
+     "h60": {
+      "n": 554,
+      "mean": 2.3,
+      "median": 1.74,
+      "win": 63.0,
+      "excess": 1.9,
+      "excess_win": 59.7
+     },
+     "h120": {
+      "n": 522,
+      "mean": 4.27,
+      "median": 3.21,
+      "win": 67.8,
+      "excess": 3.12,
+      "excess_win": 63.4
+     },
+     "h250": {
+      "n": 434,
+      "mean": 10.22,
+      "median": 8.86,
+      "win": 85.9,
+      "excess": 6.39,
+      "excess_win": 68.4
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 36,
+      "mean": 5.86,
+      "median": 6.81,
+      "win": 80.6,
+      "excess": 6.72,
+      "excess_win": 72.2
+     },
+     "h60": {
+      "n": 36,
+      "mean": 9.4,
+      "median": 8.08,
+      "win": 100.0,
+      "excess": 8.45,
+      "excess_win": 91.7
+     },
+     "h120": {
+      "n": 34,
+      "mean": 19.28,
+      "median": 13.77,
+      "win": 100.0,
+      "excess": 21.46,
+      "excess_win": 94.1
+     },
+     "h250": {
+      "n": 13,
+      "mean": 33.02,
+      "median": 35.34,
+      "win": 100.0,
+      "excess": 21.75,
+      "excess_win": 84.6
+     }
+    },
+    "80-100%": {
+     "h20": {
+      "n": 410,
+      "mean": -0.12,
+      "median": -0.34,
+      "win": 45.6,
+      "excess": -0.06,
+      "excess_win": 48.0
+     },
+     "h60": {
+      "n": 375,
+      "mean": 0.66,
+      "median": -0.15,
+      "win": 48.0,
+      "excess": -0.48,
+      "excess_win": 46.1
+     },
+     "h120": {
+      "n": 373,
+      "mean": 2.51,
+      "median": 1.31,
+      "win": 58.4,
+      "excess": 0.55,
+      "excess_win": 52.3
+     },
+     "h250": {
+      "n": 355,
+      "mean": 7.58,
+      "median": 7.4,
+      "win": 78.0,
+      "excess": 7.7,
+      "excess_win": 73.8
+     }
+    }
+   },
+   "by_etf_dd250": {
+    "回撤10-15%": {
+     "h20": {
+      "n": 347,
+      "mean": 1.91,
+      "median": 1.77,
+      "win": 66.6,
+      "excess": 1.48,
+      "excess_win": 58.8
+     },
+     "h60": {
+      "n": 347,
+      "mean": 4.05,
+      "median": 3.62,
+      "win": 74.6,
+      "excess": 3.36,
+      "excess_win": 73.8
+     },
+     "h120": {
+      "n": 336,
+      "mean": 7.72,
+      "median": 7.04,
+      "win": 84.5,
+      "excess": 4.95,
+      "excess_win": 69.3
+     },
+     "h250": {
+      "n": 321,
+      "mean": 14.4,
+      "median": 12.13,
+      "win": 93.1,
+      "excess": 5.55,
+      "excess_win": 56.7
+     }
+    },
+    "回撤5-10%": {
+     "h20": {
+      "n": 511,
+      "mean": 0.96,
+      "median": 1.04,
+      "win": 57.1,
+      "excess": 0.65,
+      "excess_win": 56.8
+     },
+     "h60": {
+      "n": 502,
+      "mean": 3.22,
+      "median": 2.79,
+      "win": 69.9,
+      "excess": 2.5,
+      "excess_win": 65.7
+     },
+     "h120": {
+      "n": 454,
+      "mean": 5.08,
+      "median": 4.16,
+      "win": 70.7,
+      "excess": 3.82,
+      "excess_win": 66.1
+     },
+     "h250": {
+      "n": 357,
+      "mean": 10.7,
+      "median": 9.72,
+      "win": 87.7,
+      "excess": 6.68,
+      "excess_win": 70.6
+     }
+    },
+    "回撤15-20%": {
+     "h20": {
+      "n": 74,
+      "mean": 4.53,
+      "median": 3.5,
+      "win": 79.7,
+      "excess": 2.95,
+      "excess_win": 71.6
+     },
+     "h60": {
+      "n": 74,
+      "mean": 9.44,
+      "median": 9.59,
+      "win": 91.9,
+      "excess": 7.17,
+      "excess_win": 90.5
+     },
+     "h120": {
+      "n": 73,
+      "mean": 16.58,
+      "median": 15.54,
+      "win": 98.6,
+      "excess": 14.41,
+      "excess_win": 90.4
+     },
+     "h250": {
+      "n": 72,
+      "mean": 23.55,
+      "median": 26.66,
+      "win": 98.6,
+      "excess": 18.17,
+      "excess_win": 84.7
+     }
+    },
+    "距年高<5%": {
+     "h20": {
+      "n": 488,
+      "mean": -0.1,
+      "median": -0.29,
+      "win": 45.3,
+      "excess": 0.03,
+      "excess_win": 49.0
+     },
+     "h60": {
+      "n": 441,
+      "mean": 0.5,
+      "median": -0.27,
+      "win": 46.5,
+      "excess": -0.19,
+      "excess_win": 47.2
+     },
+     "h120": {
+      "n": 417,
+      "mean": 2.22,
+      "median": 0.96,
+      "win": 57.1,
+      "excess": 0.66,
+      "excess_win": 51.3
+     },
+     "h250": {
+      "n": 348,
+      "mean": 7.51,
+      "median": 7.23,
+      "win": 78.7,
+      "excess": 7.15,
+      "excess_win": 73.0
+     }
+    },
+    "回撤>20%": {
+     "h20": {
+      "n": 3,
+      "mean": 12.7,
+      "median": 13.19,
+      "win": 100.0,
+      "excess": 5.57,
+      "excess_win": 100.0
+     },
+     "h60": {
+      "n": 3,
+      "mean": 17.41,
+      "median": 18.44,
+      "win": 100.0,
+      "excess": 6.7,
+      "excess_win": 100.0
+     },
+     "h120": {
+      "n": 3,
+      "mean": 32.18,
+      "median": 42.96,
+      "win": 100.0,
+      "excess": 22.22,
+      "excess_win": 100.0
+     },
+     "h250": {
+      "n": 3,
+      "mean": 34.84,
+      "median": 40.71,
+      "win": 100.0,
+      "excess": 25.54,
+      "excess_win": 66.7
+     }
+    }
+   },
+   "by_etf_above250": {
+    "年线下": {
+     "h20": {
+      "n": 236,
+      "mean": 2.59,
+      "median": 1.96,
+      "win": 66.1,
+      "excess": 1.93,
+      "excess_win": 61.0
+     },
+     "h60": {
+      "n": 232,
+      "mean": 6.32,
+      "median": 5.44,
+      "win": 82.8,
+      "excess": 5.52,
+      "excess_win": 83.6
+     },
+     "h120": {
+      "n": 179,
+      "mean": 13.19,
+      "median": 11.83,
+      "win": 92.2,
+      "excess": 11.8,
+      "excess_win": 86.6
+     },
+     "h250": {
+      "n": 116,
+      "mean": 25.91,
+      "median": 28.29,
+      "win": 100.0,
+      "excess": 18.16,
+      "excess_win": 82.8
+     }
+    },
+    "年线上": {
+     "h20": {
+      "n": 1187,
+      "mean": 0.73,
+      "median": 0.51,
+      "win": 54.8,
+      "excess": 0.54,
+      "excess_win": 54.3
+     },
+     "h60": {
+      "n": 1135,
+      "mean": 2.23,
+      "median": 1.72,
+      "win": 61.1,
+      "excess": 1.41,
+      "excess_win": 59.0
+     },
+     "h120": {
+      "n": 1104,
+      "mean": 4.33,
+      "median": 3.21,
+      "win": 68.2,
+      "excess": 2.43,
+      "excess_win": 59.9
+     },
+     "h250": {
+      "n": 985,
+      "mean": 10.0,
+      "median": 8.97,
+      "win": 85.7,
+      "excess": 6.02,
+      "excess_win": 66.5
+     }
+    }
+   },
+   "cross_index_pos60_x_etf_pos250": {
+    "中位30-60% × ETF 中位30-60%": {
+     "h20": {
+      "n": 145,
+      "mean": 2.26,
+      "median": 2.27,
+      "win": 74.5,
+      "excess": 1.53,
+      "excess_win": 62.8
+     },
+     "h60": {
+      "n": 145,
+      "mean": 5.69,
+      "median": 5.42,
+      "win": 82.8,
+      "excess": 5.86,
+      "excess_win": 85.5
+     },
+     "h120": {
+      "n": 118,
+      "mean": 10.17,
+      "median": 9.06,
+      "win": 91.5,
+      "excess": 7.44,
+      "excess_win": 75.4
+     },
+     "h250": {
+      "n": 107,
+      "mean": 17.38,
+      "median": 13.8,
+      "win": 99.1,
+      "excess": 9.27,
+      "excess_win": 64.5
+     }
+    },
+    "偏高60-80% × ETF 中位30-60%": {
+     "h20": {
+      "n": 77,
+      "mean": 0.93,
+      "median": 1.21,
+      "win": 66.2,
+      "excess": 1.11,
+      "excess_win": 66.2
+     },
+     "h60": {
+      "n": 77,
+      "mean": 3.56,
+      "median": 3.65,
+      "win": 64.9,
+      "excess": 3.63,
+      "excess_win": 88.3
+     },
+     "h120": {
+      "n": 77,
+      "mean": 7.85,
+      "median": 6.0,
+      "win": 93.5,
+      "excess": 4.72,
+      "excess_win": 72.7
+     },
+     "h250": {
+      "n": 61,
+      "mean": 13.51,
+      "median": 9.48,
+      "win": 100.0,
+      "excess": 3.54,
+      "excess_win": 44.3
+     }
+    },
+    "偏高60-80% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 142,
+      "mean": 0.61,
+      "median": 0.14,
+      "win": 50.7,
+      "excess": 0.67,
+      "excess_win": 53.5
+     },
+     "h60": {
+      "n": 142,
+      "mean": 2.87,
+      "median": 1.67,
+      "win": 62.0,
+      "excess": 2.76,
+      "excess_win": 66.9
+     },
+     "h120": {
+      "n": 142,
+      "mean": 4.85,
+      "median": 3.52,
+      "win": 71.1,
+      "excess": 4.05,
+      "excess_win": 69.0
+     },
+     "h250": {
+      "n": 107,
+      "mean": 8.95,
+      "median": 6.81,
+      "win": 84.1,
+      "excess": 4.78,
+      "excess_win": 56.1
+     }
+    },
+    "低位<30% × ETF 低位<30%": {
+     "h20": {
+      "n": 21,
+      "mean": 6.75,
+      "median": 4.88,
+      "win": 81.0,
+      "excess": 1.11,
+      "excess_win": 42.9
+     },
+     "h60": {
+      "n": 21,
+      "mean": 13.27,
+      "median": 12.82,
+      "win": 100.0,
+      "excess": 4.33,
+      "excess_win": 66.7
+     },
+     "h120": {
+      "n": 18,
+      "mean": 24.62,
+      "median": 22.29,
+      "win": 100.0,
+      "excess": 10.34,
+      "excess_win": 77.8
+     },
+     "h250": {
+      "n": 18,
+      "mean": 32.2,
+      "median": 33.13,
+      "win": 100.0,
+      "excess": 16.62,
+      "excess_win": 72.2
+     }
+    },
+    "中位30-60% × ETF 低位<30%": {
+     "h20": {
+      "n": 25,
+      "mean": 4.44,
+      "median": 6.84,
+      "win": 72.0,
+      "excess": 5.71,
+      "excess_win": 68.0
+     },
+     "h60": {
+      "n": 25,
+      "mean": 8.79,
+      "median": 7.48,
+      "win": 100.0,
+      "excess": 7.85,
+      "excess_win": 96.0
+     },
+     "h120": {
+      "n": 21,
+      "mean": 17.57,
+      "median": 13.59,
+      "win": 100.0,
+      "excess": 20.31,
+      "excess_win": 100.0
+     },
+     "h250": {
+      "n": 8,
+      "mean": 28.12,
+      "median": 32.2,
+      "win": 100.0,
+      "excess": 21.43,
+      "excess_win": 100.0
+     }
+    },
+    "高位>=80% × ETF 中位30-60%": {
+     "h20": {
+      "n": 51,
+      "mean": 1.88,
+      "median": 1.91,
+      "win": 68.6,
+      "excess": 1.94,
+      "excess_win": 72.5
+     },
+     "h60": {
+      "n": 51,
+      "mean": 2.82,
+      "median": 1.64,
+      "win": 72.5,
+      "excess": 4.32,
+      "excess_win": 86.3
+     },
+     "h120": {
+      "n": 51,
+      "mean": 4.09,
+      "median": 4.07,
+      "win": 70.6,
+      "excess": 6.14,
+      "excess_win": 78.4
+     },
+     "h250": {
+      "n": 33,
+      "mean": 14.84,
+      "median": 9.61,
+      "win": 97.0,
+      "excess": 10.92,
+      "excess_win": 69.7
+     }
+    },
+    "高位>=80% × ETF 高位>=80%": {
+     "h20": {
+      "n": 187,
+      "mean": -0.0,
+      "median": 0.0,
+      "win": 49.7,
+      "excess": -0.75,
+      "excess_win": 42.2
+     },
+     "h60": {
+      "n": 187,
+      "mean": 1.09,
+      "median": 0.35,
+      "win": 52.4,
+      "excess": -1.05,
+      "excess_win": 45.5
+     },
+     "h120": {
+      "n": 187,
+      "mean": 1.73,
+      "median": 0.7,
+      "win": 56.1,
+      "excess": -1.96,
+      "excess_win": 40.1
+     },
+     "h250": {
+      "n": 182,
+      "mean": 5.31,
+      "median": 3.05,
+      "win": 65.4,
+      "excess": 4.07,
+      "excess_win": 60.4
+     }
+    },
+    "偏高60-80% × ETF 高位>=80%": {
+     "h20": {
+      "n": 59,
+      "mean": -0.09,
+      "median": -2.49,
+      "win": 37.3,
+      "excess": 1.01,
+      "excess_win": 50.8
+     },
+     "h60": {
+      "n": 59,
+      "mean": 1.97,
+      "median": 1.2,
+      "win": 54.2,
+      "excess": 2.25,
+      "excess_win": 54.2
+     },
+     "h120": {
+      "n": 59,
+      "mean": 3.59,
+      "median": 3.95,
+      "win": 57.6,
+      "excess": 5.46,
+      "excess_win": 71.2
+     },
+     "h250": {
+      "n": 50,
+      "mean": 8.94,
+      "median": 8.44,
+      "win": 90.0,
+      "excess": 13.32,
+      "excess_win": 92.0
+     }
+    },
+    "中位30-60% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 144,
+      "mean": 0.75,
+      "median": -0.2,
+      "win": 45.8,
+      "excess": 0.63,
+      "excess_win": 54.2
+     },
+     "h60": {
+      "n": 144,
+      "mean": 2.49,
+      "median": 2.37,
+      "win": 64.6,
+      "excess": 3.6,
+      "excess_win": 63.9
+     },
+     "h120": {
+      "n": 120,
+      "mean": 3.64,
+      "median": 1.7,
+      "win": 55.8,
+      "excess": 4.7,
+      "excess_win": 65.8
+     },
+     "h250": {
+      "n": 102,
+      "mean": 12.65,
+      "median": 10.97,
+      "win": 94.1,
+      "excess": 12.09,
+      "excess_win": 85.3
+     }
+    },
+    "中位30-60% × ETF 高位>=80%": {
+     "h20": {
+      "n": 65,
+      "mean": -1.33,
+      "median": -0.85,
+      "win": 29.2,
+      "excess": -0.25,
+      "excess_win": 50.8
+     },
+     "h60": {
+      "n": 65,
+      "mean": -1.71,
+      "median": -1.9,
+      "win": 29.2,
+      "excess": -1.08,
+      "excess_win": 43.1
+     },
+     "h120": {
+      "n": 65,
+      "mean": 0.41,
+      "median": -1.08,
+      "win": 46.2,
+      "excess": 1.23,
+      "excess_win": 55.4
+     },
+     "h250": {
+      "n": 63,
+      "mean": 7.92,
+      "median": 7.2,
+      "win": 88.9,
+      "excess": 12.15,
+      "excess_win": 95.2
+     }
+    },
+    "低位<30% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 139,
+      "mean": 0.48,
+      "median": 0.0,
+      "win": 49.6,
+      "excess": 0.27,
+      "excess_win": 48.2
+     },
+     "h60": {
+      "n": 122,
+      "mean": 1.13,
+      "median": 0.62,
+      "win": 56.6,
+      "excess": 1.41,
+      "excess_win": 63.1
+     },
+     "h120": {
+      "n": 114,
+      "mean": 4.41,
+      "median": 4.36,
+      "win": 69.3,
+      "excess": 3.24,
+      "excess_win": 65.8
+     },
+     "h250": {
+      "n": 103,
+      "mean": 13.18,
+      "median": 13.69,
+      "win": 96.1,
+      "excess": 7.33,
+      "excess_win": 78.6
+     }
+    },
+    "高位>=80% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 146,
+      "mean": 1.64,
+      "median": 1.79,
+      "win": 71.2,
+      "excess": 1.2,
+      "excess_win": 68.5
+     },
+     "h60": {
+      "n": 146,
+      "mean": 2.52,
+      "median": 1.77,
+      "win": 67.8,
+      "excess": -0.22,
+      "excess_win": 45.9
+     },
+     "h120": {
+      "n": 146,
+      "mean": 4.13,
+      "median": 2.89,
+      "win": 73.3,
+      "excess": 0.83,
+      "excess_win": 54.1
+     },
+     "h250": {
+      "n": 122,
+      "mean": 6.8,
+      "median": 4.67,
+      "win": 72.1,
+      "excess": 2.26,
+      "excess_win": 56.6
+     }
+    },
+    "低位<30% × ETF 高位>=80%": {
+     "h20": {
+      "n": 99,
+      "mean": 0.43,
+      "median": 0.33,
+      "win": 53.5,
+      "excess": 0.73,
+      "excess_win": 55.6
+     },
+     "h60": {
+      "n": 64,
+      "mean": 0.6,
+      "median": 0.0,
+      "win": 48.4,
+      "excess": -0.71,
+      "excess_win": 43.8
+     },
+     "h120": {
+      "n": 62,
+      "mean": 6.06,
+      "median": 6.22,
+      "win": 79.0,
+      "excess": 2.75,
+      "excess_win": 67.7
+     },
+     "h250": {
+      "n": 60,
+      "mean": 12.97,
+      "median": 14.05,
+      "win": 95.0,
+      "excess": 9.37,
+      "excess_win": 76.7
+     }
+    },
+    "低位<30% × ETF 中位30-60%": {
+     "h20": {
+      "n": 107,
+      "mean": 2.55,
+      "median": 1.86,
+      "win": 65.4,
+      "excess": 0.7,
+      "excess_win": 53.3
+     },
+     "h60": {
+      "n": 103,
+      "mean": 6.48,
+      "median": 5.3,
+      "win": 87.4,
+      "excess": 2.24,
+      "excess_win": 68.0
+     },
+     "h120": {
+      "n": 87,
+      "mean": 10.89,
+      "median": 11.67,
+      "win": 86.2,
+      "excess": 4.5,
+      "excess_win": 62.1
+     },
+     "h250": {
+      "n": 85,
+      "mean": 20.57,
+      "median": 19.76,
+      "win": 100.0,
+      "excess": 5.76,
+      "excess_win": 61.2
+     }
+    },
+    "偏高60-80% × ETF 低位<30%": {
+     "h20": {
+      "n": 16,
+      "mean": 0.45,
+      "median": 1.46,
+      "win": 56.2,
+      "excess": 4.7,
+      "excess_win": 56.2
+     },
+     "h60": {
+      "n": 16,
+      "mean": 4.3,
+      "median": 4.17,
+      "win": 87.5,
+      "excess": 9.16,
+      "excess_win": 100.0
+     },
+     "h120": {
+      "n": 16,
+      "mean": 12.31,
+      "median": 12.07,
+      "win": 100.0,
+      "excess": 24.77,
+      "excess_win": 100.0
+     }
+    }
+   }
+  },
+  "普通红利": {
+   "by_index_pos60": {
+    "80-100%": {
+     "h20": {
+      "n": 371,
+      "mean": 0.95,
+      "median": 0.97,
+      "win": 57.7,
+      "excess": 0.71,
+      "excess_win": 55.5
+     },
+     "h60": {
+      "n": 371,
+      "mean": 2.57,
+      "median": 2.17,
+      "win": 69.0,
+      "excess": 0.78,
+      "excess_win": 55.2
+     },
+     "h120": {
+      "n": 371,
+      "mean": 3.15,
+      "median": 3.3,
+      "win": 70.1,
+      "excess": 1.19,
+      "excess_win": 57.0
+     },
+     "h250": {
+      "n": 332,
+      "mean": 5.56,
+      "median": 5.98,
+      "win": 79.8,
+      "excess": 5.52,
+      "excess_win": 60.4
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 255,
+      "mean": -0.21,
+      "median": -0.34,
+      "win": 47.8,
+      "excess": 0.48,
+      "excess_win": 54.5
+     },
+     "h60": {
+      "n": 255,
+      "mean": 1.92,
+      "median": 1.39,
+      "win": 58.8,
+      "excess": 1.76,
+      "excess_win": 61.9
+     },
+     "h120": {
+      "n": 255,
+      "mean": 3.4,
+      "median": 3.12,
+      "win": 70.2,
+      "excess": 3.25,
+      "excess_win": 66.3
+     },
+     "h250": {
+      "n": 201,
+      "mean": 8.17,
+      "median": 8.66,
+      "win": 84.6,
+      "excess": 4.05,
+      "excess_win": 57.1
+     }
+    },
+    "20-40%": {
+     "h20": {
+      "n": 284,
+      "mean": 1.01,
+      "median": 0.32,
+      "win": 52.5,
+      "excess": 1.0,
+      "excess_win": 62.3
+     },
+     "h60": {
+      "n": 269,
+      "mean": 1.86,
+      "median": 1.62,
+      "win": 61.3,
+      "excess": 1.71,
+      "excess_win": 62.1
+     },
+     "h120": {
+      "n": 245,
+      "mean": 5.7,
+      "median": 3.99,
+      "win": 73.5,
+      "excess": 4.27,
+      "excess_win": 75.5
+     },
+     "h250": {
+      "n": 232,
+      "mean": 11.43,
+      "median": 9.94,
+      "win": 91.4,
+      "excess": 7.91,
+      "excess_win": 80.6
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 212,
+      "mean": 1.63,
+      "median": 1.24,
+      "win": 59.0,
+      "excess": 0.34,
+      "excess_win": 53.3
+     },
+     "h60": {
+      "n": 187,
+      "mean": 4.77,
+      "median": 3.6,
+      "win": 70.1,
+      "excess": 1.01,
+      "excess_win": 56.1
+     },
+     "h120": {
+      "n": 175,
+      "mean": 6.72,
+      "median": 6.95,
+      "win": 83.4,
+      "excess": 1.18,
+      "excess_win": 58.9
+     },
+     "h250": {
+      "n": 174,
+      "mean": 13.42,
+      "median": 12.52,
+      "win": 92.5,
+      "excess": 0.87,
+      "excess_win": 60.3
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 220,
+      "mean": 1.52,
+      "median": 1.36,
+      "win": 59.1,
+      "excess": 0.85,
+      "excess_win": 55.0
+     },
+     "h60": {
+      "n": 220,
+      "mean": 3.64,
+      "median": 3.66,
+      "win": 70.9,
+      "excess": 3.49,
+      "excess_win": 72.7
+     },
+     "h120": {
+      "n": 196,
+      "mean": 6.52,
+      "median": 6.61,
+      "win": 78.6,
+      "excess": 5.42,
+      "excess_win": 76.0
+     },
+     "h250": {
+      "n": 173,
+      "mean": 11.58,
+      "median": 10.79,
+      "win": 89.0,
+      "excess": 7.05,
+      "excess_win": 68.8
+     }
+    }
+   },
+   "by_index_pos250": {
+    "80-100%": {
+     "h20": {
+      "n": 369,
+      "mean": 0.82,
+      "median": 0.57,
+      "win": 53.7,
+      "excess": 0.6,
+      "excess_win": 50.1
+     },
+     "h60": {
+      "n": 369,
+      "mean": 3.95,
+      "median": 2.67,
+      "win": 68.6,
+      "excess": 2.11,
+      "excess_win": 60.9
+     },
+     "h120": {
+      "n": 369,
+      "mean": 4.65,
+      "median": 3.51,
+      "win": 73.7,
+      "excess": 4.4,
+      "excess_win": 68.3
+     },
+     "h250": {
+      "n": 261,
+      "mean": 6.86,
+      "median": 6.92,
+      "win": 78.9,
+      "excess": 11.19,
+      "excess_win": 81.3
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 364,
+      "mean": 0.74,
+      "median": 0.78,
+      "win": 56.9,
+      "excess": 0.86,
+      "excess_win": 62.4
+     },
+     "h60": {
+      "n": 364,
+      "mean": 1.7,
+      "median": 2.08,
+      "win": 64.8,
+      "excess": 1.43,
+      "excess_win": 62.1
+     },
+     "h120": {
+      "n": 357,
+      "mean": 4.04,
+      "median": 3.17,
+      "win": 69.5,
+      "excess": 2.6,
+      "excess_win": 61.6
+     },
+     "h250": {
+      "n": 335,
+      "mean": 7.72,
+      "median": 8.52,
+      "win": 85.7,
+      "excess": 3.9,
+      "excess_win": 54.0
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 279,
+      "mean": 0.94,
+      "median": 1.12,
+      "win": 57.0,
+      "excess": 0.83,
+      "excess_win": 59.1
+     },
+     "h60": {
+      "n": 279,
+      "mean": 0.31,
+      "median": 1.51,
+      "win": 57.7,
+      "excess": 2.12,
+      "excess_win": 63.8
+     },
+     "h120": {
+      "n": 247,
+      "mean": 1.65,
+      "median": 3.34,
+      "win": 71.3,
+      "excess": 1.31,
+      "excess_win": 59.5
+     },
+     "h250": {
+      "n": 247,
+      "mean": 7.82,
+      "median": 7.67,
+      "win": 84.6,
+      "excess": 1.94,
+      "excess_win": 51.4
+     }
+    },
+    "20-40%": {
+     "h20": {
+      "n": 178,
+      "mean": 0.38,
+      "median": -0.3,
+      "win": 46.6,
+      "excess": 0.24,
+      "excess_win": 48.9
+     },
+     "h60": {
+      "n": 178,
+      "mean": 3.42,
+      "median": 3.49,
+      "win": 70.8,
+      "excess": 1.05,
+      "excess_win": 52.8
+     },
+     "h120": {
+      "n": 157,
+      "mean": 5.4,
+      "median": 5.75,
+      "win": 79.0,
+      "excess": 2.29,
+      "excess_win": 72.0
+     },
+     "h250": {
+      "n": 157,
+      "mean": 11.99,
+      "median": 10.63,
+      "win": 96.8,
+      "excess": 4.39,
+      "excess_win": 72.6
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 152,
+      "mean": 2.37,
+      "median": 1.13,
+      "win": 61.2,
+      "excess": 0.81,
+      "excess_win": 60.5
+     },
+     "h60": {
+      "n": 112,
+      "mean": 7.72,
+      "median": 7.65,
+      "win": 73.2,
+      "excess": 0.76,
+      "excess_win": 64.3
+     },
+     "h120": {
+      "n": 112,
+      "mean": 13.12,
+      "median": 13.64,
+      "win": 88.4,
+      "excess": 3.3,
+      "excess_win": 76.8
+     },
+     "h250": {
+      "n": 112,
+      "mean": 20.39,
+      "median": 16.55,
+      "win": 96.4,
+      "excess": 4.6,
+      "excess_win": 83.9
+     }
+    }
+   },
+   "by_index_dd250": {
+    "距年高<5%": {
+     "h20": {
+      "n": 433,
+      "mean": 0.29,
+      "median": -0.09,
+      "win": 49.4,
+      "excess": 0.43,
+      "excess_win": 52.0
+     },
+     "h60": {
+      "n": 433,
+      "mean": 2.52,
+      "median": 2.11,
+      "win": 67.2,
+      "excess": 2.5,
+      "excess_win": 64.0
+     },
+     "h120": {
+      "n": 433,
+      "mean": 3.09,
+      "median": 2.7,
+      "win": 68.1,
+      "excess": 4.99,
+      "excess_win": 72.5
+     },
+     "h250": {
+      "n": 325,
+      "mean": 5.79,
+      "median": 6.62,
+      "win": 74.8,
+      "excess": 11.75,
+      "excess_win": 86.3
+     }
+    },
+    "回撤5-10%": {
+     "h20": {
+      "n": 425,
+      "mean": 1.57,
+      "median": 1.4,
+      "win": 60.9,
+      "excess": 1.69,
+      "excess_win": 69.2
+     },
+     "h60": {
+      "n": 424,
+      "mean": 2.68,
+      "median": 2.07,
+      "win": 60.1,
+      "excess": 2.36,
+      "excess_win": 67.5
+     },
+     "h120": {
+      "n": 371,
+      "mean": 6.16,
+      "median": 4.45,
+      "win": 78.7,
+      "excess": 3.11,
+      "excess_win": 64.8
+     },
+     "h250": {
+      "n": 349,
+      "mean": 8.82,
+      "median": 8.34,
+      "win": 92.0,
+      "excess": 4.97,
+      "excess_win": 58.4
+     }
+    },
+    "回撤10-15%": {
+     "h20": {
+      "n": 311,
+      "mean": 0.77,
+      "median": 0.09,
+      "win": 50.2,
+      "excess": 0.31,
+      "excess_win": 50.5
+     },
+     "h60": {
+      "n": 285,
+      "mean": 3.19,
+      "median": 2.53,
+      "win": 71.6,
+      "excess": 0.93,
+      "excess_win": 58.2
+     },
+     "h120": {
+      "n": 278,
+      "mean": 4.77,
+      "median": 4.95,
+      "win": 76.3,
+      "excess": 0.93,
+      "excess_win": 59.0
+     },
+     "h250": {
+      "n": 278,
+      "mean": 11.45,
+      "median": 11.0,
+      "win": 92.4,
+      "excess": -1.11,
+      "excess_win": 46.4
+     }
+    },
+    "回撤>20%": {
+     "h20": {
+      "n": 83,
+      "mean": -0.01,
+      "median": 1.74,
+      "win": 59.0,
+      "excess": -0.76,
+      "excess_win": 54.2
+     },
+     "h60": {
+      "n": 83,
+      "mean": 1.67,
+      "median": 1.95,
+      "win": 55.4,
+      "excess": -1.68,
+      "excess_win": 50.6
+     },
+     "h120": {
+      "n": 83,
+      "mean": 4.0,
+      "median": 10.45,
+      "win": 60.2,
+      "excess": -2.46,
+      "excess_win": 47.0
+     },
+     "h250": {
+      "n": 83,
+      "mean": 15.67,
+      "median": 12.95,
+      "win": 78.3,
+      "excess": 1.25,
+      "excess_win": 62.7
+     }
+    },
+    "回撤15-20%": {
+     "h20": {
+      "n": 90,
+      "mean": 2.58,
+      "median": 2.33,
+      "win": 68.9,
+      "excess": -0.08,
+      "excess_win": 38.9
+     },
+     "h60": {
+      "n": 77,
+      "mean": 4.72,
+      "median": 4.68,
+      "win": 80.5,
+      "excess": -0.53,
+      "excess_win": 31.2
+     },
+     "h120": {
+      "n": 77,
+      "mean": 7.84,
+      "median": 7.35,
+      "win": 90.9,
+      "excess": 3.03,
+      "excess_win": 79.2
+     },
+     "h250": {
+      "n": 77,
+      "mean": 13.41,
+      "median": 11.88,
+      "win": 98.7,
+      "excess": 6.91,
+      "excess_win": 80.5
+     }
+    }
+   },
+   "by_index_above250": {
+    "年线上": {
+     "h20": {
+      "n": 833,
+      "mean": 0.94,
+      "median": 0.97,
+      "win": 57.3,
+      "excess": 0.72,
+      "excess_win": 56.2
+     },
+     "h60": {
+      "n": 833,
+      "mean": 2.44,
+      "median": 2.14,
+      "win": 66.1,
+      "excess": 1.63,
+      "excess_win": 60.7
+     },
+     "h120": {
+      "n": 823,
+      "mean": 3.82,
+      "median": 3.47,
+      "win": 70.7,
+      "excess": 3.14,
+      "excess_win": 62.4
+     },
+     "h250": {
+      "n": 693,
+      "mean": 7.38,
+      "median": 7.57,
+      "win": 81.2,
+      "excess": 5.98,
+      "excess_win": 61.4
+     }
+    },
+    "年线下": {
+     "h20": {
+      "n": 509,
+      "mean": 0.95,
+      "median": 0.29,
+      "win": 51.7,
+      "excess": 0.65,
+      "excess_win": 56.6
+     },
+     "h60": {
+      "n": 469,
+      "mean": 3.43,
+      "median": 2.48,
+      "win": 65.5,
+      "excess": 1.7,
+      "excess_win": 61.6
+     },
+     "h120": {
+      "n": 419,
+      "mean": 6.54,
+      "median": 5.39,
+      "win": 80.4,
+      "excess": 2.43,
+      "excess_win": 72.6
+     },
+     "h250": {
+      "n": 419,
+      "mean": 12.8,
+      "median": 10.92,
+      "win": 95.2,
+      "excess": 4.11,
+      "excess_win": 71.8
+     }
+    }
+   },
+   "by_etf_pos60": {
+    "80-100%": {
+     "h20": {
+      "n": 333,
+      "mean": -0.18,
+      "median": 0.2,
+      "win": 51.1,
+      "excess": 0.1,
+      "excess_win": 52.0
+     },
+     "h60": {
+      "n": 330,
+      "mean": 0.78,
+      "median": 1.31,
+      "win": 58.8,
+      "excess": 0.09,
+      "excess_win": 52.0
+     },
+     "h120": {
+      "n": 302,
+      "mean": 2.48,
+      "median": 2.28,
+      "win": 62.9,
+      "excess": 0.42,
+      "excess_win": 53.7
+     },
+     "h250": {
+      "n": 288,
+      "mean": 3.52,
+      "median": 4.74,
+      "win": 76.0,
+      "excess": 3.92,
+      "excess_win": 57.3
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 316,
+      "mean": 0.76,
+      "median": 0.49,
+      "win": 51.6,
+      "excess": 1.3,
+      "excess_win": 63.9
+     },
+     "h60": {
+      "n": 301,
+      "mean": 3.02,
+      "median": 1.52,
+      "win": 61.1,
+      "excess": 2.26,
+      "excess_win": 66.1
+     },
+     "h120": {
+      "n": 280,
+      "mean": 3.81,
+      "median": 3.71,
+      "win": 74.3,
+      "excess": 2.76,
+      "excess_win": 73.0
+     },
+     "h250": {
+      "n": 256,
+      "mean": 7.88,
+      "median": 7.53,
+      "win": 87.9,
+      "excess": 7.43,
+      "excess_win": 72.4
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 283,
+      "mean": 0.5,
+      "median": 0.41,
+      "win": 51.6,
+      "excess": -0.23,
+      "excess_win": 47.0
+     },
+     "h60": {
+      "n": 274,
+      "mean": 1.44,
+      "median": 1.21,
+      "win": 58.4,
+      "excess": 0.33,
+      "excess_win": 53.1
+     },
+     "h120": {
+      "n": 269,
+      "mean": 4.93,
+      "median": 4.1,
+      "win": 75.5,
+      "excess": 3.15,
+      "excess_win": 67.5
+     },
+     "h250": {
+      "n": 233,
+      "mean": 11.16,
+      "median": 10.16,
+      "win": 91.4,
+      "excess": 5.34,
+      "excess_win": 65.9
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 161,
+      "mean": 3.5,
+      "median": 3.0,
+      "win": 70.2,
+      "excess": 1.85,
+      "excess_win": 63.4
+     },
+     "h60": {
+      "n": 157,
+      "mean": 7.46,
+      "median": 6.68,
+      "win": 87.9,
+      "excess": 3.71,
+      "excess_win": 66.2
+     },
+     "h120": {
+      "n": 157,
+      "mean": 8.45,
+      "median": 7.99,
+      "win": 86.6,
+      "excess": 5.45,
+      "excess_win": 65.0
+     },
+     "h250": {
+      "n": 134,
+      "mean": 15.96,
+      "median": 15.35,
+      "win": 92.5,
+      "excess": 2.8,
+      "excess_win": 59.0
+     }
+    },
+    "20-40%": {
+     "h20": {
+      "n": 249,
+      "mean": 1.52,
+      "median": 1.22,
+      "win": 59.4,
+      "excess": 1.01,
+      "excess_win": 58.6
+     },
+     "h60": {
+      "n": 240,
+      "mean": 3.75,
+      "median": 3.21,
+      "win": 75.8,
+      "excess": 3.25,
+      "excess_win": 72.9
+     },
+     "h120": {
+      "n": 234,
+      "mean": 6.05,
+      "median": 6.34,
+      "win": 77.8,
+      "excess": 4.23,
+      "excess_win": 71.8
+     },
+     "h250": {
+      "n": 201,
+      "mean": 13.46,
+      "median": 12.78,
+      "win": 90.0,
+      "excess": 6.04,
+      "excess_win": 71.6
+     }
+    }
+   },
+   "by_etf_pos250": {
+    "80-100%": {
+     "h20": {
+      "n": 346,
+      "mean": 0.16,
+      "median": -0.11,
+      "win": 49.4,
+      "excess": 0.85,
+      "excess_win": 56.9
+     },
+     "h60": {
+      "n": 335,
+      "mean": 2.05,
+      "median": 1.57,
+      "win": 59.4,
+      "excess": 1.74,
+      "excess_win": 62.8
+     },
+     "h120": {
+      "n": 322,
+      "mean": 3.66,
+      "median": 3.33,
+      "win": 68.6,
+      "excess": 3.77,
+      "excess_win": 68.5
+     },
+     "h250": {
+      "n": 284,
+      "mean": 3.98,
+      "median": 6.4,
+      "win": 75.0,
+      "excess": 9.52,
+      "excess_win": 76.3
+     }
+    },
+    "60-80%": {
+     "h20": {
+      "n": 436,
+      "mean": 0.3,
+      "median": -0.24,
+      "win": 48.6,
+      "excess": 0.29,
+      "excess_win": 51.1
+     },
+     "h60": {
+      "n": 412,
+      "mean": 1.85,
+      "median": 1.52,
+      "win": 59.7,
+      "excess": 1.42,
+      "excess_win": 60.3
+     },
+     "h120": {
+      "n": 384,
+      "mean": 4.01,
+      "median": 3.15,
+      "win": 69.5,
+      "excess": 3.46,
+      "excess_win": 69.2
+     },
+     "h250": {
+      "n": 322,
+      "mean": 8.03,
+      "median": 6.92,
+      "win": 86.0,
+      "excess": 6.46,
+      "excess_win": 69.2
+     }
+    },
+    "40-60%": {
+     "h20": {
+      "n": 378,
+      "mean": 0.94,
+      "median": 1.04,
+      "win": 58.5,
+      "excess": 0.43,
+      "excess_win": 59.0
+     },
+     "h60": {
+      "n": 373,
+      "mean": 2.32,
+      "median": 2.71,
+      "win": 72.7,
+      "excess": 1.37,
+      "excess_win": 57.9
+     },
+     "h120": {
+      "n": 362,
+      "mean": 3.83,
+      "median": 4.3,
+      "win": 79.6,
+      "excess": 1.19,
+      "excess_win": 57.5
+     },
+     "h250": {
+      "n": 344,
+      "mean": 10.1,
+      "median": 10.53,
+      "win": 92.7,
+      "excess": 0.25,
+      "excess_win": 49.1
+     }
+    },
+    "20-40%": {
+     "h20": {
+      "n": 116,
+      "mean": 4.26,
+      "median": 4.24,
+      "win": 77.6,
+      "excess": 2.02,
+      "excess_win": 62.1
+     },
+     "h60": {
+      "n": 116,
+      "mean": 5.33,
+      "median": 6.63,
+      "win": 79.3,
+      "excess": 2.99,
+      "excess_win": 63.8
+     },
+     "h120": {
+      "n": 108,
+      "mean": 4.91,
+      "median": 6.65,
+      "win": 75.0,
+      "excess": 2.86,
+      "excess_win": 70.4
+     },
+     "h250": {
+      "n": 103,
+      "mean": 14.49,
+      "median": 14.27,
+      "win": 91.3,
+      "excess": 4.16,
+      "excess_win": 61.2
+     }
+    },
+    "0-20%": {
+     "h20": {
+      "n": 66,
+      "mean": 3.43,
+      "median": 3.49,
+      "win": 69.7,
+      "excess": 1.7,
+      "excess_win": 62.1
+     },
+     "h60": {
+      "n": 66,
+      "mean": 10.67,
+      "median": 7.86,
+      "win": 75.8,
+      "excess": 2.01,
+      "excess_win": 69.7
+     },
+     "h120": {
+      "n": 66,
+      "mean": 18.96,
+      "median": 18.5,
+      "win": 93.9,
+      "excess": 4.82,
+      "excess_win": 72.7
+     },
+     "h250": {
+      "n": 59,
+      "mean": 30.41,
+      "median": 29.83,
+      "win": 100.0,
+      "excess": 9.89,
+      "excess_win": 94.9
+     }
+    }
+   },
+   "by_etf_dd250": {
+    "距年高<5%": {
+     "h20": {
+      "n": 395,
+      "mean": -0.18,
+      "median": -0.19,
+      "win": 48.6,
+      "excess": 0.62,
+      "excess_win": 55.9
+     },
+     "h60": {
+      "n": 375,
+      "mean": 1.01,
+      "median": 1.6,
+      "win": 59.2,
+      "excess": 1.83,
+      "excess_win": 64.8
+     },
+     "h120": {
+      "n": 349,
+      "mean": 2.7,
+      "median": 2.79,
+      "win": 67.0,
+      "excess": 3.39,
+      "excess_win": 68.1
+     },
+     "h250": {
+      "n": 284,
+      "mean": 4.06,
+      "median": 6.01,
+      "win": 78.9,
+      "excess": 8.37,
+      "excess_win": 73.1
+     }
+    },
+    "回撤10-15%": {
+     "h20": {
+      "n": 318,
+      "mean": 0.99,
+      "median": 0.54,
+      "win": 52.5,
+      "excess": 0.74,
+      "excess_win": 59.1
+     },
+     "h60": {
+      "n": 318,
+      "mean": 3.62,
+      "median": 2.04,
+      "win": 68.6,
+      "excess": 1.3,
+      "excess_win": 56.1
+     },
+     "h120": {
+      "n": 313,
+      "mean": 5.23,
+      "median": 4.29,
+      "win": 75.7,
+      "excess": 2.04,
+      "excess_win": 60.2
+     },
+     "h250": {
+      "n": 305,
+      "mean": 9.84,
+      "median": 9.9,
+      "win": 90.2,
+      "excess": 2.2,
+      "excess_win": 55.1
+     }
+    },
+    "回撤>20%": {
+     "h20": {
+      "n": 130,
+      "mean": 1.83,
+      "median": 3.06,
+      "win": 63.8,
+      "excess": 0.74,
+      "excess_win": 58.5
+     },
+     "h60": {
+      "n": 130,
+      "mean": 6.18,
+      "median": 5.5,
+      "win": 64.6,
+      "excess": 0.84,
+      "excess_win": 63.5
+     },
+     "h120": {
+      "n": 130,
+      "mean": 8.37,
+      "median": 12.7,
+      "win": 69.2,
+      "excess": 1.8,
+      "excess_win": 62.7
+     },
+     "h250": {
+      "n": 130,
+      "mean": 18.01,
+      "median": 15.11,
+      "win": 82.3,
+      "excess": 7.1,
+      "excess_win": 73.8
+     }
+    },
+    "回撤5-10%": {
+     "h20": {
+      "n": 354,
+      "mean": 0.94,
+      "median": 0.61,
+      "win": 53.1,
+      "excess": 0.46,
+      "excess_win": 53.7
+     },
+     "h60": {
+      "n": 334,
+      "mean": 2.51,
+      "median": 2.75,
+      "win": 68.0,
+      "excess": 1.77,
+      "excess_win": 61.7
+     },
+     "h120": {
+      "n": 306,
+      "mean": 5.14,
+      "median": 5.06,
+      "win": 78.8,
+      "excess": 4.12,
+      "excess_win": 71.2
+     },
+     "h250": {
+      "n": 251,
+      "mean": 9.09,
+      "median": 8.98,
+      "win": 90.8,
+      "excess": 6.75,
+      "excess_win": 72.9
+     }
+    },
+    "回撤15-20%": {
+     "h20": {
+      "n": 145,
+      "mean": 3.09,
+      "median": 2.96,
+      "win": 75.9,
+      "excess": 1.33,
+      "excess_win": 55.9
+     },
+     "h60": {
+      "n": 145,
+      "mean": 3.2,
+      "median": 2.97,
+      "win": 73.8,
+      "excess": 2.44,
+      "excess_win": 58.6
+     },
+     "h120": {
+      "n": 144,
+      "mean": 4.49,
+      "median": 3.78,
+      "win": 81.2,
+      "excess": 1.87,
+      "excess_win": 63.9
+     },
+     "h250": {
+      "n": 142,
+      "mean": 11.96,
+      "median": 12.1,
+      "win": 90.1,
+      "excess": 1.33,
+      "excess_win": 50.7
+     }
+    }
+   },
+   "by_etf_above250": {
+    "年线上": {
+     "h20": {
+      "n": 1126,
+      "mean": 0.39,
+      "median": 0.27,
+      "win": 51.3,
+      "excess": 0.52,
+      "excess_win": 55.2
+     },
+     "h60": {
+      "n": 1088,
+      "mean": 2.01,
+      "median": 1.82,
+      "win": 63.6,
+      "excess": 1.6,
+      "excess_win": 60.7
+     },
+     "h120": {
+      "n": 1036,
+      "mean": 3.73,
+      "median": 3.43,
+      "win": 72.3,
+      "excess": 2.84,
+      "excess_win": 65.0
+     },
+     "h250": {
+      "n": 920,
+      "mean": 7.41,
+      "median": 7.75,
+      "win": 85.2,
+      "excess": 5.23,
+      "excess_win": 63.6
+     }
+    },
+    "年线下": {
+     "h20": {
+      "n": 216,
+      "mean": 3.83,
+      "median": 3.78,
+      "win": 75.0,
+      "excess": 1.57,
+      "excess_win": 62.0
+     },
+     "h60": {
+      "n": 214,
+      "mean": 6.78,
+      "median": 7.41,
+      "win": 77.6,
+      "excess": 1.96,
+      "excess_win": 62.6
+     },
+     "h120": {
+      "n": 206,
+      "mean": 9.83,
+      "median": 10.9,
+      "win": 82.5,
+      "excess": 3.16,
+      "excess_win": 69.9
+     },
+     "h250": {
+      "n": 192,
+      "mean": 19.08,
+      "median": 15.67,
+      "win": 92.7,
+      "excess": 5.46,
+      "excess_win": 74.0
+     }
+    }
+   },
+   "cross_index_pos60_x_etf_pos250": {
+    "高位>=80% × ETF 高位>=80%": {
+     "h20": {
+      "n": 175,
+      "mean": -0.22,
+      "median": -0.13,
+      "win": 49.1,
+      "excess": 0.68,
+      "excess_win": 52.6
+     },
+     "h60": {
+      "n": 175,
+      "mean": 1.72,
+      "median": 1.17,
+      "win": 58.9,
+      "excess": 1.19,
+      "excess_win": 58.5
+     },
+     "h120": {
+      "n": 175,
+      "mean": 1.02,
+      "median": 2.04,
+      "win": 63.4,
+      "excess": 2.26,
+      "excess_win": 60.6
+     },
+     "h250": {
+      "n": 156,
+      "mean": -0.23,
+      "median": 4.03,
+      "win": 64.7,
+      "excess": 7.18,
+      "excess_win": 70.2
+     }
+    },
+    "偏高60-80% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 79,
+      "mean": -0.87,
+      "median": -1.23,
+      "win": 36.7,
+      "excess": -0.92,
+      "excess_win": 43.0
+     },
+     "h60": {
+      "n": 79,
+      "mean": 5.03,
+      "median": 1.64,
+      "win": 63.3,
+      "excess": 2.33,
+      "excess_win": 71.1
+     },
+     "h120": {
+      "n": 79,
+      "mean": 5.27,
+      "median": 3.09,
+      "win": 68.4,
+      "excess": 5.91,
+      "excess_win": 78.9
+     },
+     "h250": {
+      "n": 56,
+      "mean": 7.02,
+      "median": 5.27,
+      "win": 75.0,
+      "excess": 7.78,
+      "excess_win": 71.7
+     }
+    },
+    "高位>=80% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 105,
+      "mean": 1.85,
+      "median": 2.27,
+      "win": 67.6,
+      "excess": 0.94,
+      "excess_win": 61.0
+     },
+     "h60": {
+      "n": 105,
+      "mean": 3.05,
+      "median": 2.48,
+      "win": 73.3,
+      "excess": 1.26,
+      "excess_win": 56.7
+     },
+     "h120": {
+      "n": 105,
+      "mean": 4.23,
+      "median": 3.21,
+      "win": 70.5,
+      "excess": 0.98,
+      "excess_win": 54.8
+     },
+     "h250": {
+      "n": 86,
+      "mean": 7.72,
+      "median": 5.48,
+      "win": 90.7,
+      "excess": 2.87,
+      "excess_win": 45.9
+     }
+    },
+    "偏高60-80% × ETF 高位>=80%": {
+     "h20": {
+      "n": 64,
+      "mean": 0.14,
+      "median": 0.04,
+      "win": 50.0,
+      "excess": 0.72,
+      "excess_win": 54.7
+     },
+     "h60": {
+      "n": 64,
+      "mean": 0.52,
+      "median": 0.32,
+      "win": 51.6,
+      "excess": 1.1,
+      "excess_win": 57.8
+     },
+     "h120": {
+      "n": 64,
+      "mean": 1.7,
+      "median": 2.38,
+      "win": 64.1,
+      "excess": 3.69,
+      "excess_win": 79.7
+     },
+     "h250": {
+      "n": 50,
+      "mean": 4.11,
+      "median": 5.72,
+      "win": 78.0,
+      "excess": 10.93,
+      "excess_win": 88.0
+     }
+    },
+    "中位30-60% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 136,
+      "mean": -0.27,
+      "median": -0.4,
+      "win": 45.6,
+      "excess": 0.48,
+      "excess_win": 52.2
+     },
+     "h60": {
+      "n": 135,
+      "mean": 0.31,
+      "median": 0.5,
+      "win": 53.3,
+      "excess": 2.23,
+      "excess_win": 62.2
+     },
+     "h120": {
+      "n": 117,
+      "mean": 2.03,
+      "median": 1.56,
+      "win": 63.2,
+      "excess": 4.6,
+      "excess_win": 77.8
+     },
+     "h250": {
+      "n": 103,
+      "mean": 7.49,
+      "median": 5.99,
+      "win": 82.5,
+      "excess": 10.03,
+      "excess_win": 85.4
+     }
+    },
+    "低位<30% × ETF 中位30-60%": {
+     "h20": {
+      "n": 145,
+      "mean": 2.08,
+      "median": 1.97,
+      "win": 62.8,
+      "excess": 1.03,
+      "excess_win": 62.8
+     },
+     "h60": {
+      "n": 140,
+      "mean": 4.39,
+      "median": 3.87,
+      "win": 77.1,
+      "excess": 1.52,
+      "excess_win": 57.1
+     },
+     "h120": {
+      "n": 131,
+      "mean": 3.14,
+      "median": 5.4,
+      "win": 79.4,
+      "excess": 1.47,
+      "excess_win": 61.8
+     },
+     "h250": {
+      "n": 131,
+      "mean": 10.71,
+      "median": 12.05,
+      "win": 88.5,
+      "excess": -0.24,
+      "excess_win": 55.0
+     }
+    },
+    "中位30-60% × ETF 中位30-60%": {
+     "h20": {
+      "n": 132,
+      "mean": 1.91,
+      "median": 2.27,
+      "win": 68.9,
+      "excess": 0.72,
+      "excess_win": 60.6
+     },
+     "h60": {
+      "n": 132,
+      "mean": 3.14,
+      "median": 3.97,
+      "win": 79.5,
+      "excess": 3.69,
+      "excess_win": 73.5
+     },
+     "h120": {
+      "n": 126,
+      "mean": 4.98,
+      "median": 4.44,
+      "win": 80.2,
+      "excess": 4.9,
+      "excess_win": 73.8
+     },
+     "h250": {
+      "n": 118,
+      "mean": 10.89,
+      "median": 11.7,
+      "win": 93.2,
+      "excess": 4.04,
+      "excess_win": 62.7
+     }
+    },
+    "偏高60-80% × ETF 中位30-60%": {
+     "h20": {
+      "n": 102,
+      "mean": 0.19,
+      "median": 0.65,
+      "win": 54.9,
+      "excess": 1.1,
+      "excess_win": 62.7
+     },
+     "h60": {
+      "n": 102,
+      "mean": -0.01,
+      "median": 1.27,
+      "win": 56.9,
+      "excess": 1.77,
+      "excess_win": 57.8
+     },
+     "h120": {
+      "n": 102,
+      "mean": 2.21,
+      "median": 3.03,
+      "win": 73.5,
+      "excess": 0.66,
+      "excess_win": 49.0
+     },
+     "h250": {
+      "n": 89,
+      "mean": 10.23,
+      "median": 10.68,
+      "win": 94.4,
+      "excess": -2.01,
+      "excess_win": 29.2
+     }
+    },
+    "高位>=80% × ETF 中位30-60%": {
+     "h20": {
+      "n": 81,
+      "mean": 1.16,
+      "median": 1.43,
+      "win": 59.3,
+      "excess": -0.16,
+      "excess_win": 50.6
+     },
+     "h60": {
+      "n": 81,
+      "mean": 2.38,
+      "median": 2.71,
+      "win": 82.7,
+      "excess": -1.49,
+      "excess_win": 42.0
+     },
+     "h120": {
+      "n": 81,
+      "mean": 4.11,
+      "median": 4.51,
+      "win": 80.2,
+      "excess": -2.09,
+      "excess_win": 48.1
+     },
+     "h250": {
+      "n": 80,
+      "mean": 9.59,
+      "median": 7.99,
+      "win": 95.0,
+      "excess": 1.99,
+      "excess_win": 52.5
+     }
+    },
+    "偏高60-80% × ETF 低位<30%": {
+     "h20": {
+      "n": 10,
+      "mean": -1.23,
+      "median": 2.64,
+      "win": 50.0,
+      "excess": 3.67,
+      "excess_win": 60.0
+     },
+     "h60": {
+      "n": 10,
+      "mean": 5.93,
+      "median": 7.49,
+      "win": 90.0,
+      "excess": 1.6,
+      "excess_win": 60.0
+     },
+     "h120": {
+      "n": 10,
+      "mean": 11.66,
+      "median": 14.62,
+      "win": 90.0,
+      "excess": 6.69,
+      "excess_win": 60.0
+     },
+     "h250": {
+      "n": 6,
+      "mean": 22.28,
+      "median": 30.67,
+      "win": 83.3,
+      "excess": 3.72,
+      "excess_win": 83.3
+     }
+    },
+    "低位<30% × ETF 低位<30%": {
+     "h20": {
+      "n": 44,
+      "mean": 4.45,
+      "median": 4.92,
+      "win": 75.0,
+      "excess": 0.11,
+      "excess_win": 54.5
+     },
+     "h60": {
+      "n": 44,
+      "mean": 6.75,
+      "median": 3.11,
+      "win": 63.6,
+      "excess": 0.81,
+      "excess_win": 59.1
+     },
+     "h120": {
+      "n": 43,
+      "mean": 16.08,
+      "median": 16.95,
+      "win": 81.4,
+      "excess": 0.02,
+      "excess_win": 58.1
+     },
+     "h250": {
+      "n": 43,
+      "mean": 26.17,
+      "median": 20.95,
+      "win": 100.0,
+      "excess": 3.84,
+      "excess_win": 79.1
+     }
+    },
+    "中位30-60% × ETF 低位<30%": {
+     "h20": {
+      "n": 36,
+      "mean": 3.45,
+      "median": 2.06,
+      "win": 66.7,
+      "excess": 1.84,
+      "excess_win": 58.3
+     },
+     "h60": {
+      "n": 36,
+      "mean": 13.12,
+      "median": 16.06,
+      "win": 80.6,
+      "excess": 2.99,
+      "excess_win": 69.4
+     },
+     "h120": {
+      "n": 33,
+      "mean": 16.68,
+      "median": 14.65,
+      "win": 97.0,
+      "excess": 4.92,
+      "excess_win": 87.9
+     },
+     "h250": {
+      "n": 29,
+      "mean": 23.67,
+      "median": 22.35,
+      "win": 96.6,
+      "excess": 5.98,
+      "excess_win": 86.2
+     }
+    },
+    "高位>=80% × ETF 低位<30%": {
+     "h20": {
+      "n": 10,
+      "mean": 10.11,
+      "median": 11.65,
+      "win": 90.0,
+      "excess": 5.8,
+      "excess_win": 90.0
+     },
+     "h60": {
+      "n": 10,
+      "mean": 13.93,
+      "median": 15.2,
+      "win": 90.0,
+      "excess": 7.18,
+      "excess_win": 90.0
+     },
+     "h120": {
+      "n": 10,
+      "mean": 21.27,
+      "median": 19.66,
+      "win": 100.0,
+      "excess": 11.88,
+      "excess_win": 90.0
+     },
+     "h250": {
+      "n": 10,
+      "mean": 44.92,
+      "median": 46.93,
+      "win": 100.0,
+      "excess": 31.29,
+      "excess_win": 100.0
+     }
+    },
+    "低位<30% × ETF 偏高60-80%": {
+     "h20": {
+      "n": 116,
+      "mean": 0.36,
+      "median": -0.47,
+      "win": 43.1,
+      "excess": 0.32,
+      "excess_win": 46.6
+     },
+     "h60": {
+      "n": 93,
+      "mean": 0.02,
+      "median": 0.17,
+      "win": 50.5,
+      "excess": -0.33,
+      "excess_win": 52.7
+     },
+     "h120": {
+      "n": 83,
+      "mean": 5.32,
+      "median": 4.92,
+      "win": 78.3,
+      "excess": 2.73,
+      "excess_win": 66.3
+     },
+     "h250": {
+      "n": 77,
+      "mean": 9.84,
+      "median": 10.02,
+      "win": 93.5,
+      "excess": 4.75,
+      "excess_win": 71.4
+     }
+    },
+    "低位<30% × ETF 高位>=80%": {
+     "h20": {
+      "n": 43,
+      "mean": 1.39,
+      "median": 0.47,
+      "win": 60.5,
+      "excess": 1.38,
+      "excess_win": 65.1
+     },
+     "h60": {
+      "n": 32,
+      "mean": 6.4,
+      "median": 7.93,
+      "win": 84.4,
+      "excess": 3.06,
+      "excess_win": 71.9
+     },
+     "h120": {
+      "n": 32,
+      "mean": 13.68,
+      "median": 11.49,
+      "win": 93.8,
+      "excess": 6.79,
+      "excess_win": 75.0
+     },
+     "h250": {
+      "n": 32,
+      "mean": 16.7,
+      "median": 15.76,
+      "win": 100.0,
+      "excess": 12.22,
+      "excess_win": 78.1
+     }
+    },
+    "中位30-60% × ETF 高位>=80%": {
+     "h20": {
+      "n": 64,
+      "mean": 0.44,
+      "median": -0.54,
+      "win": 42.2,
+      "excess": 1.05,
+      "excess_win": 65.6
+     },
+     "h60": {
+      "n": 64,
+      "mean": 2.29,
+      "median": 2.37,
+      "win": 56.2,
+      "excess": 3.21,
+      "excess_win": 75.0
+     },
+     "h120": {
+      "n": 51,
+      "mean": 8.89,
+      "median": 6.94,
+      "win": 76.5,
+      "excess": 7.02,
+      "excess_win": 76.5
+     },
+     "h250": {
+      "n": 46,
+      "mean": 9.3,
+      "median": 8.55,
+      "win": 89.1,
+      "excess": 13.76,
+      "excess_win": 82.6
+     }
+    }
+   }
+  }
+ },
+ "conclusion": [
+  "样本：红利/低波 ETF（主力 12 只，2015-01 起每 5 日采样）；共 2765 条 ETF-日样本（每 5 个交易日采样，n 为样本日非独立笔数）。",
+  "当前上证 2026-12-25 收 3557.74：pos60=0.243、pos250=0.128、距250日高 -0.164、年线下方。",
+  "持有120日 | 上证位置(pos60) → 0-20%: n=331 均8.37% 胜84.6% 超额2.41%；20-40%: n=472 均5.25% 胜68.6% 超额4.21%；40-60%: n=418 均6.95% 胜77.3% 超额6.22%；60-80%: n=549 均4.68% 胜73.2% 超额4.54%；80-100%: n=755 均3.05% 胜67.3% 超额0.67%",
+  "持有120日 | ETF自身位置(pos250) → 0-20%: n=100 均19.07% 胜96.0% 超额10.48%；20-40%: n=167 均8.48% 胜83.2% 超额5.93%；40-60%: n=657 均5.80% 胜82.5% 超额3.01%；60-80%: n=906 均4.16% 胜68.5% 超额3.27%；80-100%: n=695 均3.04% 胜63.2% 超额2.03%",
+  "持有120日 | ETF回撤(距250日高) → 距年高<5%: n=766 均2.44% 胜61.6% 超额1.90%；回撤5-10%: n=760 均5.11% 胜73.9% 超额3.94%；回撤10-15%: n=649 均6.52% 胜80.3% 超额3.56%；回撤15-20%: n=217 均8.56% 胜87.1% 超额6.09%；回撤>20%: n=133 均8.90% 胜69.9% 超额2.28%"
+ ],
+ "caveat": [
+  "ETF 前复权日线来自腾讯 newfqkline，前复权含分红回补；不扣交易费用。",
+  "2015 起每 5 个交易日采样一次，持有窗口重叠导致 n 非独立，只能看方向不能做显著性检验。",
+  "跨 ETF 高度相关（同指数/同风格），合并样本的 n 不能当独立交易数。",
+  "新 ETF 历史短（2023~2024 上市），近年行情占比高，结论需随样本外滚动复核。"
+ ]
+}

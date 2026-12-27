@@ -14,7 +14,7 @@
   左栏：当前场景的步骤卡（QCheckBox 勾选）；右栏：每个勾选步骤各一张结果卡
         （结论 + 状态 + 原始输出折叠 + 复制；顺序执行互不覆盖）
   说明：2026-12-22 扁平化 —— 不再内嵌「操作台 / README / 模拟盘任务管理」子页签；
-        任务设置与候选来源在「自动交易 → 账户管理 → 🧰 任务管理分段」，实盘闸门在「自动交易 → QMT系统状态」，本页只保留运维与 README。
+        任务设置与候选来源在「自动交易 → 任务管理」，实盘闸门在「自动交易 → QMT系统状态」，本页只保留运维与 README。
         「全部命令」已并入一级「命令表 → 命令中心」（ToolsTab）。
 
 命令表 SCENARIOS 是单一事实源；所有 smalltools 脚本路径与原运维页完全一致。
@@ -29,6 +29,7 @@ import re
 import sys
 import time
 
+from PyQt5 import sip
 from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QGroupBox, QHBoxLayout, QLabel,
@@ -43,9 +44,10 @@ _BAD = QColor("#C62828")
 
 
 def _step(title, why, cmd, script=None, args=(), expect="", analysis="generic",
-          confirm=False, local=None):
+          confirm=False, local=None, default_checked=True):
     return {"title": title, "why": why, "cmd": cmd, "script": script, "args": list(args),
-            "expect": expect, "analysis": analysis, "confirm": confirm, "local": local}
+            "expect": expect, "analysis": analysis, "confirm": confirm, "local": local,
+            "default_checked": default_checked}
 
 
 # ═══════════════ 场景 = 人要做的事，不是脚本清单 ═══════════════
@@ -53,31 +55,31 @@ SCENARIOS = [
     {
         "key": "daily", "title": "① 日常巡检", "when": "每天开盘前 08:30 / 收盘后 15:30",
         "intro": "先确认后台守护在跑、QMT 链路通、数据源档位对，再看今天有哪些候选。"
-                 "任何一步异常，先处理异常再做推单。",
+                 "休市日 DAEMON_SKIP_NONTRADING=1 时守护显示 rest 属正常，交易日自动恢复。",
         "steps": [
-            _step("看后台守护有没有在跑", "选股、情报、手机桥、持仓监控、消息应答、QMT心跳、watchdog 共 7 个守护。"
-                  "只要有一个 stopped，当天选股/推送/QMT授权就可能缺轮（心跳停会让推单预检 BLOCKED）。",
+            _step("看后台守护有没有在跑", "选股、情报、手机桥、持仓监控、消息应答、QMT心跳、watchdog 等守护。"
+                  "交易日若有 stopped，当天选股/推送/QMT授权就可能缺轮（心跳停会让推单预检 BLOCKED）。",
                   "python smalltools/daemon/daemon_ctl.py status",
                   "daemon/daemon_ctl.py", ["status"],
-                  "7 个守护都显示 running；stopped 的要看日志心跳时间。", "daemon"),
-            _step("守护健康体检（探针/心跳/退避）", "2026-12-16 新增的统一体检：探针自检是否可用、"
+                  "交易日守护都显示 running；休市日 rest 正常；stopped 的要看日志心跳时间。", "daemon"),
+            _step("守护健康体检（探针/心跳/退避）", "统一体检：探针自检是否可用、"
                   "每个守护的存活三态 + 独立心跳年龄、失败退避表、最近运维留痕。"
                   "探针自检❌时说明当前会话探测不可信，**不要照着「stopped」去手工拉起**。",
                   "python smalltools/daemon/daemon_ctl.py health",
                   "daemon/daemon_ctl.py", ["health"],
                   "① 探针自检 ✅；② 关键守护 running 且心跳 < 2 分钟；③ 退避表为空；④ 无 start_no_heartbeat。",
                   "daemon_health"),
-            _step("🔄 刷新授权心跳（应急）", "若下面预检报「心跳过期」：立即重签 token+刷新心跳（≈1秒）。"
+            _step("🔄 刷新授权心跳（应急）", "若预检报「心跳过期」：立即重签 token+刷新心跳（≈1秒）。"
                   "根治靠常驻守护 `daemon_ctl.py start qmt_heartbeat`（开机自启已含）；巡检本身只检查不续期。",
                   "python smalltools/daemon/qmt_heartbeat_daemon.py --once",
                   "daemon/qmt_heartbeat_daemon.py", ["--once"],
-                  "输出 [once] OK 已签发新 token + 刷新心跳。", "generic"),
+                  "输出 [once] OK 已签发新 token + 刷新心跳。", "generic", default_checked=False),
             _step("QMT 开盘预检", "检查 QMT 进程、桥接文件、心跳、账号、模拟盘开关，逐项给 ✅/❌。",
                   "python smalltools/qmt/qmt_preflight.py", "qmt/qmt_preflight.py", [],
                   "最后一行应为「预检结论: ✅全部通过」；有 ❌ 先按提示处理。", "preflight"),
-            _step("QMT 全景状态（机器可读）", "一屏看数据源档位、心跳 age、未消费订单、成交回执分布、"
-                  "日志 banner、元数据新鲜度。",
-                  "python smalltools/qmt/qmt_status.py --json", "qmt/qmt_status.py", ["--json"],
+            _step("QMT 全景状态（精简 JSON）", "一屏看数据源档位、心跳 age、未消费订单、成交回执分布、"
+                  "日志 banner、元数据新鲜度（不含 150KB fills 明细，避免结果卡撑爆）。",
+                  "python smalltools/qmt/qmt_status.py --brief", "qmt/qmt_status.py", ["--brief"],
                   "看解读区给出的档位 / 心跳 / BLOCKED 数 / 建议。", "qmt_status"),
             _step("今天选了哪些票（本地读取）", "读 push_latest.json 的 picks 段，这是 APK「PC 精选」看到的同一份候选。",
                   "（本地读取 data/push_latest.json，不执行命令）", local="picks",
@@ -86,7 +88,8 @@ SCENARIOS = [
     },
     {
         "key": "push", "title": "② 强制推单", "when": "想把今天的候选送进 QMT 模拟盘时",
-        "intro": "推荐顺序：先预览 → 再推单+保活 → 最后对账。\n"
+        "intro": "当前分工：选股恒走 paper 模拟盘，QMT 通道只做持仓做T/条件单；强推仅作应急。\n"
+                 "推荐顺序：先预览 →（确认要写 orders.json 时）再推单+保活 → 最后对账。\n"
                  "不要点「推单+不保活」：QMT 轮询一轮 70~140 秒，而 token 只活 30 秒，"
                  "不保活的订单几乎必然 BLOCKED。",
         "steps": [
@@ -98,7 +101,7 @@ SCENARIOS = [
                   "覆盖 QMT 至少两轮轮询；六道安全闸（live/token/心跳/HMAC/主板/3万）一个不放宽。",
                   "python smalltools/qmt/qmt_force_select.py --push --keepalive 300",
                   "qmt/qmt_force_select.py", ["--push", "--keepalive", "300"],
-                  "输出 SENT/DEAL 表示 QMT 已接收；BLOCKED 表示令牌过期。", "force"),
+                  "输出 SENT/DEAL 表示 QMT 已接收；BLOCKED 表示令牌过期。", "force", default_checked=False),
             _step("成交对账", "从 fills.json + QMT 日志重建模拟持仓，核对已报未成交/已成交。",
                   "python smalltools/qmt/qmt_sim_audit.py", "qmt/qmt_sim_audit.py", [],
                   "每笔订单给出阶段：成交 / 已报未成交 / 已下发未执行 / 待下发。", "audit"),
@@ -110,7 +113,7 @@ SCENARIOS = [
     {
         "key": "jobs", "title": "③ 自动交易任务", "when": "想让条件单自己盯盘时（默认模拟盘）",
         "intro": "引擎默认 paper + dry_run，绝不会自动下真单；要真单必须另设 TRADE_LIVE=1。"
-                 "这里只看状态；新建/编辑任务到「自动交易 → 账户管理 → 🧰 任务管理」。",
+                 "这里只看状态；新建/编辑任务到「自动交易 → 任务管理」。",
         "steps": [
             _step("看任务清单（本地读取）", "读 AutoQuant/data/auto_jobs.json，列出任务、模板、启用状态。",
                   "（本地读取 AutoQuant/data/auto_jobs.json，不执行命令）", local="jobs",
@@ -121,14 +124,15 @@ SCENARIOS = [
             _step("网关风控自检", "检查 paper/qmt 网关、持仓/资金、风控常量（单票30%、总仓位50%、浮亏−8%禁开）。",
                   "python smalltools/trade/trade_gateway.py --check", "trade/trade_gateway.py", ["--check"],
                   "网关可用且风控常量符合预期。", "gateway"),
-            _step("打开任务管理", "跳转到「账户管理」页并切到 🧰 任务管理分段（可转债T+0 之后；候选来源/新建/保存/启停任务/下单任务设置）。",
+            _step("打开任务管理", "跳转到「自动交易 → 任务管理」独立页（候选来源/新建/保存/启停任务/撤改单/绩效归因/日亏损熔断）。",
                   "（只切换页面，不执行命令）", local="advanced_trade",
-                  expect="切到「账户管理 → 🧰 任务管理」。", analysis="generic"),
+                  expect="切到「自动交易 → 任务管理」。", analysis="generic"),
         ],
     },
     {
         "key": "data", "title": "④ 数据维护", "when": "K 线不新鲜、推送包没更新、事件库要刷新时",
-        "intro": "都只是数据准备，不会下单。体检不写盘；只有「重建」「上传」才会改文件或推云端。",
+        "intro": "都只是数据准备，不会下单。体检不写盘；只有「重建」「上传」才会改文件或推云端。\n"
+                 "若启用了持仓优先分级刷新，需在 QMT「模型交易」重新加载 core/qmt/WBO.py 才生效。",
         "steps": [
             _step("K 线库体检（不写盘）", "查 data/kline_store.json 的脏点/重复键/截断，不做任何修改。",
                   "python smalltools/kline/kline_rebuild.py --audit", "kline/kline_rebuild.py", ["--audit"],
@@ -301,7 +305,8 @@ def interpret(step, text, code):
             out.append("⚠ PC 授权心跳已陈旧 %.1f 小时：QMT 与守护都需检查。"
                        % (age / 3600.0))
         out.append("成交回执：%s；未消费订单：%s 条。"
-                   % (fills.get("counts") or {}, len(orders.get("rows") or [])))
+                   % (d.get("fills_counts") or fills.get("counts") or {},
+                      len(orders.get("rows") or [])))
         out.append("回执是 fills.json 滚动最近 500 条，不全是今天的；"
                    "要按日看请用「强制推单 → 成交对账」。")
         if meta.get("stale"):
@@ -527,7 +532,8 @@ class _ResultRunner(QWidget):
                                                    step.get("title") or ""))
         self.status.setStyleSheet("color:#B0BEC5;")
         self.proc = QProcess(self)
-        self.proc.setWorkingDirectory(st)
+        # cwd 用仓库根，与展示/复制的 `python smalltools/...` 命令完全一致
+        self.proc.setWorkingDirectory(py_runner.repo_root() or st)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
         py_runner.hide_qprocess_window(self.proc)
         penv = QProcessEnvironment.systemEnvironment()
@@ -607,7 +613,7 @@ class _ResultRunner(QWidget):
                                                            r.get("action", ""), r.get("result", "")))
                     lines.append("解读：filled 在 paper 下是模拟成交；真实下单请到「成交对账」看 SENT/DEAL。")
             elif what == "advanced_trade":
-                lines.append("任务管理在「自动交易 → 账户管理 → 🧰 任务管理」分段（可转债T+0 之后），"
+                lines.append("任务管理在「自动交易 → 任务管理」独立页，"
                              "点上方标签切到账户管理再点分段即可；下单任务设置在那里，实盘闸门在「QMT系统状态」页。")
         except Exception as e:  # noqa: BLE001
             lines, color, ok = ["❌ 本地读取失败：%s" % e], _BAD, False
@@ -723,7 +729,7 @@ class TradeOpsTab(QWidget):
             "  三个策略版本统一 v20261209a；只改 PC 源码不生效，必须重粘进 QMT。\n"
             "\n"
             "【五个场景】\n"
-            "  ① 日常巡检　确认 5 个守护在跑、QMT 链路通、数据源档位对，再看今日候选。\n"
+            "  ① 日常巡检　确认守护在跑（休市日 rest 正常）、QMT 链路通、数据源档位对，再看今日候选。\n"
             "  ② 强制推单　仅在候选/QMT/风控都正常时用；「预览订单」只算不写盘，「写入订单」才写盘。\n"
             "  ③ 自动任务　自动买卖/持仓同步/日切等常驻任务，非必要不手点。\n"
             "  ④ 数据维护　K线/板块/研报等补数；源码改动后守护需 restart 才生效。\n"
@@ -736,8 +742,10 @@ class TradeOpsTab(QWidget):
             "  交易与运维　本页（运维命令 + README）\n"
             "  实盘监控　　CTP 期货实盘监控\n"
             "  QMT系统状态　实盘闸门(总闸 TRADE_LIVE + 四周期开关) / 桥接状态 / 关键日志\n"
-            "  账户管理　　QMT / 模拟盘 / PC账户 三视角切换（持仓/委托/成交/回执/巡诊）\n"
-            "              🧰 任务管理分段（可转债T+0 之后）：候选来源(雷达top10/备选池埋伏/选股结果) + 下单任务设置 / 执行流水")
+            "  账户管理　　QMT / 模拟盘 / PC账户 三账户切换（持仓/委托/成交/回执/巡诊/策略效果/可转债T+0）\n"
+            "  QMT数据　　10 类数据页签 + 刷新旁「📂 打开文件夹」\n"
+            "  任务管理　　条件单引擎、运行控制、撤改单、绩效归因、日亏损熔断；「⚙ 自动选股配置」管执行层\n"
+            "  巡诊　　　　竞价龙头巡诊 / 股池埋伏巡诊")
 
 
     def _show_readme(self):
@@ -840,7 +848,7 @@ class TradeOpsTab(QWidget):
             self.runner.status.setText("❌ 复制 %s 失败：%s" % (name, e))
 
     def _goto_tab(self, title=None):
-        """跳到兄弟 Tab（默认任务管理=「账户管理」→ 🧰 任务管理分段）：沿父级 QTabWidget 查找。"""
+        """跳到兄弟 Tab（默认「任务管理」）：沿父级 QTabWidget 查找。"""
         target = title or "任务管理"
         w = self
         for _ in range(8):
@@ -849,23 +857,13 @@ class TradeOpsTab(QWidget):
                 break
             if isinstance(w, QTabWidget):
                 for i in range(w.count()):
-                    tname = w.tabText(i)
-                    if tname == target:
+                    if w.tabText(i) == target:
                         w.setCurrentIndex(i)
-                        return True
-                    if target == "任务管理" and tname == "账户管理":
-                        w.setCurrentIndex(i)
-                        try:
-                            page = w.widget(i)
-                            if hasattr(page, "show_task_segment"):
-                                page.show_task_segment()
-                        except Exception:  # noqa: BLE001
-                            pass
                         return True
         return False
 
     def _open_advanced(self, title=None):
-        """兼容旧入口：改为切到「账户管理 → 🧰 任务管理」分段（不再开独立窗口）。"""
+        """兼容旧入口：切到「自动交易 → 任务管理」独立页（不再开独立窗口）。"""
         self._goto_tab(title)
 
     def select_scene(self, key):
@@ -874,10 +872,9 @@ class TradeOpsTab(QWidget):
         for s in SCENARIOS:
             getattr(self, "_chip_" + s["key"]).setChecked(s["key"] == key)
         self.intro.setText("适用：%s\n%s" % (scene["when"], scene["intro"]))
-        while self.step_layout.count():
-            it = self.step_layout.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
+        # 2026-12-27：同时清理控件与子布局（操作栏是 addLayout 加入的 QHBoxLayout，
+        # 只删 widget 会让每切一个场景就残留一套「执行勾选的步骤」等按钮）
+        self._clear_layout(self.step_layout)
         for i, step in enumerate(scene["steps"], 1):
             self.step_layout.addWidget(self._card(i, step))
         # 2026-12-17：执行/复制统一放在步骤列表末尾（原每卡一个按钮太散）
@@ -899,6 +896,18 @@ class TradeOpsTab(QWidget):
         self.step_layout.addLayout(bar)
         self.step_layout.addStretch(1)
 
+    def _clear_layout(self, lay):
+        """递归清空布局中的控件与子布局（sip.delete 立即释放，避免切场景残留旧操作栏）。"""
+        while lay.count():
+            it = lay.takeAt(0)
+            w = it.widget()
+            sub = it.layout()
+            if sub is not None:
+                self._clear_layout(sub)
+                sip.delete(sub)
+            elif w is not None:
+                sip.delete(w)
+
     def _card(self, idx, step):
         card = QFrame()
         card.setFrameShape(QFrame.StyledPanel)
@@ -907,7 +916,7 @@ class TradeOpsTab(QWidget):
         lay.setContentsMargins(8, 3, 8, 3)
         lay.setSpacing(2)
         title = QCheckBox("%d. %s" % (idx, step["title"]))
-        title.setChecked(True)
+        title.setChecked(bool(step.get("default_checked", True)))
         title.setStyleSheet("font-weight:bold;")
         # 2026-12-18 用户口径：步骤说明（为什么/预期）不常驻，鼠标悬停才显示，列表更清爽
         tip = step["why"] + ("\n预期：" + step["expect"] if step.get("expect") else "")
@@ -936,12 +945,16 @@ class TradeOpsTab(QWidget):
                 s["_chk"].setChecked(on)
 
     def _copy_checked(self):
-        cmds = [s["cmd"] for s in self._checked_steps() if s.get("cmd")]
+        # 只复制真正可执行的命令，跳过「本地读取 / 只切换页面」这类非命令步骤说明
+        steps = self._checked_steps()
+        cmds = [s["cmd"] for s in steps if s.get("cmd") and not s.get("local")]
+        skipped = len(steps) - len(cmds)
         if not cmds:
-            self.runner.status.setText("未勾选任何命令")
+            self.runner.status.setText("勾选步骤中没有可复制的命令" + ("（跳过 %d 条本地步骤）" % skipped if skipped else ""))
             return
         QApplication.clipboard().setText("\n".join(cmds))
-        self.runner.status.setText("已复制 %d 条勾选的命令" % len(cmds))
+        self.runner.status.setText("已复制 %d 条勾选的命令%s" % (len(cmds),
+                                   ("（跳过 %d 条本地步骤）" % skipped if skipped else "")))
 
     def _run_checked(self):
         steps = self._checked_steps()

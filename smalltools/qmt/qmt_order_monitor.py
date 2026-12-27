@@ -59,6 +59,8 @@ for _p in (SMALL, ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from t import t_common as TC  # noqa: E402  做T公共制度参数单一事实源
+
 BRIDGE_DIR = os.path.join(ROOT, "data", "qmt_bridge")
 ORDERS_EXPORT = os.path.join(BRIDGE_DIR, "orders_export.json")
 ORDERS_JSON = os.path.join(BRIDGE_DIR, "orders.json")
@@ -71,54 +73,71 @@ LOG_PATH = os.path.join(ROOT, "data", "records", "qmt_order_monitor.jsonl")
 DEFAULTS = {
     "enabled": True,
     "mode": "auto_cancel",
-    "interval_sec": 5,
-    "allow_place": True,
+    "interval_sec": TC.MONITOR_INTERVAL_SEC,
+    "allow_place": TC.ALLOW_PLACE,
     # 2026-12-23 用户口径：卖飞不追高；概率统计显示次日开盘>当日尾盘仅38%，
     # 改为记录观察（若预测次日高开则由 next_open_buys 次日开盘买回）
-    "allow_chase_rebuy": False,
-    "cancel_on_breakdown": True,
-    "cancel_on_timeout": True,
-    "buy_timeout_min": 30,
-    "sell_timeout_min": 20,
-    "close_cancel_time": "14:50",
-    "breakdown_day_pct": -4.0,
-    "breakdown_below_ma10_pct": -2.0,
-    "breakdown_below_ma20_pct": -1.0,
-    "stale_surge_pct": 6.0,
-    "reverse_t_pullback_pct": 1.5,
-    "reverse_t_chase_pct": 2.5,
-    "reverse_t_timeout_min": 90,
+    "allow_chase_rebuy": TC.ALLOW_CHASE_REBUY,
+    "cancel_on_breakdown": TC.CANCEL_ON_BREAKDOWN,
+    "cancel_on_timeout": TC.CANCEL_ON_TIMEOUT,
+    "buy_timeout_min": TC.BUY_TIMEOUT_MIN,
+    "sell_timeout_min": TC.SELL_TIMEOUT_MIN,
+    "close_cancel_time": TC.CLOSE_CANCEL_TIME,
+    "breakdown_day_pct": TC.BREAKDOWN_DAY_PCT,
+    "breakdown_below_ma10_pct": TC.BREAKDOWN_BELOW_MA10_PCT,
+    "breakdown_below_ma20_pct": TC.BREAKDOWN_BELOW_MA20_PCT,
+    "stale_surge_pct": TC.STALE_SURGE_PCT,
+    "reverse_t_pullback_pct": TC.REVERSE_T_PULLBACK_PCT,
+    "reverse_t_chase_pct": TC.REVERSE_T_CHASE_PCT,
+    "reverse_t_timeout_min": TC.REVERSE_T_TIMEOUT_MIN,
     # 2026-12-23 备选：卖飞后按「卖价 - 1~5 tick（按价格/手续费动态算）」近价买回；
     # 默认关（需用户确认后才写 data/qmt_order_monitor.json 开启）
-    "reverse_t_near_rebuy": True,
-    "reverse_t_near_rebuy_max_ticks": 10,
-    "reverse_t_near_rebuy_min_profit_yuan": 50.0,
+    "reverse_t_near_rebuy": TC.REVERSE_T_NEAR_REBUY,
+    "reverse_t_near_rebuy_max_ticks": TC.REVERSE_T_NEAR_REBUY_MAX_TICKS,
+    "reverse_t_near_rebuy_min_profit_yuan": TC.REVERSE_T_NEAR_REBUY_MIN_PROFIT_YUAN,
     # 2026-12-24 用户口径：不用「50元」拍脑袋，改用「卖价上方最多允许上浮%」+ 次日上涨预测双闸；
     # 默认 0.0 = 绝不高于卖价买回（只做盈利滚动T）；若开启需同时满足预测次日涨概率高。
-    "reverse_t_max_chase_pct": 0.0,        # 总闸：<=0 禁止高于卖价买回；>0 时按动态费用上限与总闸取小
-    "reverse_t_chase_fee_buffer_pct": 0.05,  # 双边费盈亏平衡上浮后再留 0.05 个点
-    "reverse_t_chase_require_p_up": 55.0,
-    "reverse_t_defer_on_fly": True,
-    # 2026-12-21 用户口径：14:40 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
-    "reverse_t_cutoff_time": "14:40",
+    "reverse_t_max_chase_pct": TC.REVERSE_T_MAX_CHASE_PCT,  # 总闸：<=0 禁止高于卖价买回
+    "reverse_t_chase_fee_buffer_pct": TC.REVERSE_T_CHASE_FEE_BUFFER_PCT,  # 双边费盈亏平衡上浮后再留 0.05 个点
+    "reverse_t_chase_require_p_up": TC.REVERSE_T_CHASE_REQUIRE_P_UP,
+    "reverse_t_defer_on_fly": TC.REVERSE_T_DEFER_ON_FLY,
+    # 2026-12-21 用户口径：14:45 后不再新开/继续反T（先卖后买），尾盘少做、当日T当日了结
+    # 2026-12-27：收敛到 t.t_common.REVERSE_T_CUTOFF_HM（与 PC 回测、APK 同一事实源）
+    "reverse_t_cutoff_time": TC.reverse_t_cutoff_time(),
     # 2026-12-22 T仓纪律闸（公开做T铁律落地）：单票每日上限 / 预期差价<1.5%不触发 / 单日亏损后停手
-    "t_max_per_stock_day": 2,
-    "t_min_spread_pct": 1.5,
-    "t_daily_loss_stop": True,
+    "t_max_per_stock_day": TC.REVERSE_T_MAX_ROUNDS,
+    "t_min_spread_pct": TC.T_MIN_SPREAD_PCT,
+    "t_daily_loss_stop": TC.T_DAILY_LOSS_STOP,
     # 2026-12-27 满仓滚动尾盘放弃买回（默认关：588170 实测放弃会暴露隔夜跳空，
     # 尾部亏损 -2000~-8000 元/笔，远劣于 +0.5% 认错买回；仅作可选兜底）。
     # 阈值按 tick/元差价/近20日振幅自适应（低价 ETF 1%≈7tick 过高），支持按票覆盖：
     #   mode: off / auto / ticks / pct；by_code: {"588170": {"mode":"ticks","ticks":4,"cap_ticks":1}}
-    "full_roll_abandon_mode": "off",
-    "full_roll_abandon_ticks": 0.0,
-    "full_roll_abandon_pct": 0.0,
-    "full_roll_abandon_by_code": {},
-    "full_roll_defer_cap_ticks": 0.0,   # 0=自动(≈放弃阈值的1/4，至少1tick)
-    "full_roll_defer_cap_pct": 0.2,     # 兼容旧百分比口径
-    "full_roll_defer_max_wait": 5,
-    "vp_quadrant_gate": False,
-    "max_cancel_retry_sec": 25,
-    "export_stale_sec": 300,
+    "full_roll_abandon_mode": TC.FULL_ROLL_ABANDON_MODE,
+    "full_roll_abandon_ticks": TC.FULL_ROLL_ABANDON_TICKS,
+    "full_roll_abandon_pct": TC.FULL_ROLL_ABANDON_PCT,
+    "full_roll_abandon_by_code": dict(TC.FULL_ROLL_ABANDON_BY_CODE),
+    "full_roll_defer_cap_ticks": TC.FULL_ROLL_DEFER_CAP_TICKS,   # 0=自动(≈放弃阈值的1/4，至少1tick)
+    "full_roll_defer_cap_pct": TC.FULL_ROLL_DEFER_CAP_PCT,       # 兼容旧百分比口径
+    "full_roll_defer_max_wait": TC.FULL_ROLL_DEFER_MAX_WAIT,
+    "vp_quadrant_gate": TC.VP_QUADRANT_GATE,
+    "max_cancel_retry_sec": TC.MAX_CANCEL_RETRY_SEC,
+    "export_stale_sec": TC.EXPORT_STALE_SEC,
+    # 2026-12-27：未成交挂单的「价格斜率」持续方向判断（逐轮采样价序列，不依赖额外数据源）
+    # 全部收口到 t.t_common（2min 窗口 / 0.30% / 70% 一致性 / 卖单下移 1tick）
+    # 买单斜率向上=低吸越来越远→撤单放弃（不追高）；斜率向下=正在接近挂价→继续等回踩；
+    # 卖单斜率向下=离挂价越来越远→下移改价保离场；斜率向上=即将触及挂价→保持挂单不降价。
+    "slope_enabled": TC.SLOPE_ENABLED,
+    "slope_window_min": TC.SLOPE_WINDOW_MIN,
+    "slope_min_samples": TC.SLOPE_MIN_SAMPLES,
+    "slope_min_span_sec": TC.SLOPE_MIN_SPAN_SEC,
+    "slope_min_pct": TC.SLOPE_MIN_PCT,
+    "slope_min_consistency": TC.SLOPE_MIN_CONSISTENCY,
+    "slope_buy_up_cancel": TC.SLOPE_BUY_UP_CANCEL,
+    "slope_sell_down_replace": TC.SLOPE_SELL_DOWN_REPLACE,
+    "sell_replace_mode": TC.SELL_REPLACE_MODE,
+    "sell_replace_ticks": TC.SELL_REPLACE_TICKS,
+    "sell_replace_max_pct": TC.SELL_REPLACE_MAX_PCT,
+    "close_sell_replace_pct": TC.CLOSE_SELL_REPLACE_PCT,
 }
 
 ACTIVE_STATUS = {48, 49, 50, 51, 52, 55}      # 未报/待报/已报/已报待撤/部成待撤/部成
@@ -147,6 +166,13 @@ def _atomic_write(path, doc):
 
 def load_config():
     cfg = dict(DEFAULTS)
+    # 用户可在「做T参数 → 全局参数」覆盖统计自动结论（data/t_timing_config.json）
+    _tm = TC.effective_timing()
+    cfg["reverse_t_cutoff_time"] = _tm["cutoff_time"]
+    for _k in ("slope_window_min", "slope_min_pct", "slope_min_consistency",
+               "slope_min_span_sec", "sell_replace_mode", "sell_replace_ticks",
+               "sell_replace_max_pct"):
+        cfg[_k] = _tm[_k]
     raw = _load(CONFIG_PATH, {})
     if isinstance(raw, dict):
         cfg.update({k: v for k, v in raw.items() if v is not None})
@@ -432,10 +458,59 @@ def load_pending_orders(fills_doc, cfg):
     return rows
 
 
+def _is_fwd_t_order(order):
+    """低开正T（FWD_T）订单由 t.etf_forward_t 状态机单独管辖，监控器不重复撤改。"""
+    txt = " ".join(str((order or {}).get(k) or "") for k in ("remark", "tag", "reason", "id", "source"))
+    return "FWD_T" in txt
+
+
 def _is_reverse_t_order(order):
-    """是否带反T标记的订单（remark/tag/reason/id 含 REVT / 反T / |T|）。"""
+    """是否带反T标记的订单（remark/tag/reason/id 含 REVT / 反T / |T|；正T FWD_T 归正T状态机）。"""
+    if _is_fwd_t_order(order):
+        return False
     txt = " ".join(str((order or {}).get(k) or "") for k in ("remark", "tag", "reason", "id", "source"))
     return ("REVT" in txt) or ("反T" in txt) or ("|T|" in txt) or ("_T|" in txt)
+
+
+def price_slope(st_row, cur, now_ts, cfg):
+    """用状态机逐轮采样的价格序列算近 N 分钟斜率（%）与方向一致性。
+
+    不读全量行情库、不需要分钟线文件：每轮 run_once 把 (now_ts, cur) 追加到
+    st_row['px_hist']，只保留 slope_window_min 分钟内的样本（上限 30 个）。
+    返回 None 表示样本不足，否则 {pct, consistency, n, dir}。
+    """
+    win = float(cfg.get("slope_window_min") or TC.SLOPE_WINDOW_MIN)
+    min_n = int(cfg.get("slope_min_samples") or TC.SLOPE_MIN_SAMPLES)
+    min_span = float(cfg.get("slope_min_span_sec", TC.SLOPE_MIN_SPAN_SEC))
+    hist = [h for h in (st_row.get("px_hist") or [])
+            if isinstance(h, (list, tuple)) and len(h) >= 2]
+    hist = [h for h in hist if now_ts - float(h[0]) <= win * 60 + 1]
+    hist.append([now_ts, cur])
+    st_row["px_hist"] = hist[-30:]
+    if len(hist) < min_n or now_ts - float(hist[0][0]) < min_span:
+        return None
+    p0, p1 = float(hist[0][1]), float(hist[-1][1])
+    if p0 <= 0:
+        return None
+    pct = (p1 / p0 - 1.0) * 100.0
+    if abs(pct) < 1e-9:
+        return {"pct": 0.0, "consistency": 0.0, "n": len(hist), "dir": "flat"}
+    diffs = [float(hist[i][1]) - float(hist[i - 1][1]) for i in range(1, len(hist))]
+    up = pct > 0
+    same = sum(1 for d in diffs if (d > 0) == up and abs(d) > 1e-9)
+    return {"pct": pct, "consistency": same / max(1, len(diffs)),
+            "n": len(hist), "dir": "up" if up else "down"}
+
+
+def _sustained_slope(sl, cfg):
+    """是否构成「持续上涨/持续下跌」：幅度 + 方向一致性双闸。"""
+    if not sl or sl["dir"] == "flat":
+        return None
+    if abs(sl["pct"]) < float(cfg.get("slope_min_pct", TC.SLOPE_MIN_PCT)):
+        return None
+    if sl["consistency"] < float(cfg.get("slope_min_consistency", TC.SLOPE_MIN_CONSISTENCY)):
+        return None
+    return sl["dir"]
 
 
 # ── 决策（纯函数，便于测试）──────────────────────────────────────────────
@@ -456,9 +531,16 @@ def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
     first = float(st_row.get("first_seen") or now_ts)
     mins = (now_ts - first) / 60.0
     near_close = str(now_hms) >= str(cfg.get("close_cancel_time") or "14:50")
-    rt_cutoff = str(cfg.get("reverse_t_cutoff_time") or "14:40")
+    rt_cutoff = str(cfg.get("reverse_t_cutoff_time") or "14:45")
     is_revt = _is_reverse_t_order(order)
     mode = str(cfg.get("mode") or "auto_cancel").lower()
+    sl = price_slope(st_row, cur, now_ts, cfg) if cfg.get("slope_enabled", True) else None
+    sdir = _sustained_slope(sl, cfg)
+    slope_note = ""
+    if sdir == "down":
+        slope_note = "斜率持续下行(%+.2f%%,一致%.0f%%)" % (sl["pct"], sl["consistency"] * 100)
+    elif sdir == "up":
+        slope_note = "斜率持续上行(%+.2f%%,一致%.0f%%)" % (sl["pct"], sl["consistency"] * 100)
 
     if is_revt and str(now_hms) >= rt_cutoff:
         return {"action": "cancel",
@@ -476,6 +558,10 @@ def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
             return {"action": "cancel",
                     "reason": "买入挂单·趋势暴跌/破位(日%+.1f%% 现价%.2f MA10 %.2f 近5低 %.2f)"
                               % (day_chg, cur, ma10, low5)}
+        # 斜率向上 = 价格越走越远离低吸挂价：提前撤单放弃（不追高）
+        if cfg.get("slope_buy_up_cancel", True) and sdir == "up":
+            return {"action": "cancel",
+                    "reason": "买入挂单·%s 低吸单失效不追高" % slope_note}
         if day_chg >= float(cfg.get("stale_surge_pct") or 6.0) and price > 0 and price < cur * 0.95:
             return {"action": "cancel",
                     "reason": "买入挂单·标的已大涨日%+.1f%% 低吸单失效" % day_chg}
@@ -484,21 +570,37 @@ def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
         if cfg.get("cancel_on_timeout", True) and mins >= float(cfg.get("buy_timeout_min") or 30):
             return {"action": "cancel",
                     "reason": "买入挂单·超时%.0f分钟未成交" % mins}
+        # 斜率向下 = 正向挂价靠拢：不撤，等回踩成交（仅超时/收盘/破位才撤）
+        if sdir == "down":
+            return {"action": "hold", "reason": "买入挂单·%s 接近挂价等回踩(日%+.1f%%,%.0f分)"
+                    % (slope_note, day_chg, mins)}
         return {"action": "hold", "reason": "买入挂单持有等待(日%+.1f%%,%.0f分)" % (day_chg, mins)}
 
-    # sell
+    # sell：改价统一走 t.t_common.sell_replace_price（1 tick，不再是 cur*0.995）
     below_ma10 = ma10 > 0 and cur < ma10 * 0.99
     weak = day_chg <= -3.0 or (below_ma10 and day_chg < 0)
-    new_price = round(cur * 0.995, 2) if cur >= 1 else round(cur * 0.995, 3)
+    _tick = tick_of(order.get("code"))
+    new_price = TC.sell_replace_price(
+        cur, tick=_tick, mode=cfg.get("sell_replace_mode"),
+        ticks=cfg.get("sell_replace_ticks"), max_pct=cfg.get("sell_replace_max_pct"))
     if near_close:
-        return {"action": "replace", "new_price": round(cur * 0.99, 2) if cur >= 1 else round(cur * 0.99, 3),
+        _cp = float(cfg.get("close_sell_replace_pct", TC.CLOSE_SELL_REPLACE_PCT))
+        return {"action": "replace", "new_price": round(cur * (1.0 - _cp), 3 if cur < 10 else 2),
                 "reason": "卖出挂单·临近收盘(%s)未成交改价确保离场" % now_hms}
+    # 斜率向下 = 离卖价越来越远：提前下移改价保离场（比日跌 -3% 更早）
+    if cfg.get("slope_sell_down_replace", True) and sdir == "down":
+        return {"action": "replace", "new_price": new_price,
+                "reason": "卖出挂单·%s 改价下移保离场" % slope_note}
     if weak:
         return {"action": "replace", "new_price": new_price,
                 "reason": "卖出挂单·趋势转弱/大跌(日%+.1f%%)改价下移" % day_chg}
     if mins >= float(cfg.get("sell_timeout_min") or 20) and price > cur * 1.03:
         return {"action": "replace", "new_price": new_price,
                 "reason": "卖出挂单·超时%.0f分钟未成交且挂价高于现价3%%→改价" % mins}
+    # 斜率向上 = 正在接近卖价：保持挂单不降价、不追卖
+    if sdir == "up":
+        return {"action": "hold", "reason": "卖出挂单·%s 接近挂价保持不降价(日%+.1f%%,%.0f分)"
+                % (slope_note, day_chg, mins)}
     return {"action": "hold", "reason": "卖出挂单持有等待(日%+.1f%%,%.0f分)" % (day_chg, mins)}
 
 
@@ -544,7 +646,7 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
         return {"action": "hold", "reason": "无实时价"}
     created = float(entry.get("created_ts") or now_ts)
     mins = (now_ts - created) / 60.0
-    rt_cutoff = str(cfg.get("reverse_t_cutoff_time") or "14:40")
+    rt_cutoff = str(cfg.get("reverse_t_cutoff_time") or "14:45")
     near_cutoff = str(now_hms) >= rt_cutoff
     chg = (cur / sell_px - 1.0) * 100.0
     _nd = 3 if sell_px < 1 else 2
@@ -826,7 +928,7 @@ def net_reduce_rebuy_allowed(code, sell_px=0.0, cfg=None):
     return False, "无三类买点(%s)" % ((st or {}).get("note") or (st or {}).get("label") or "无买点")
 
 
-def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40", cfg=None):
+def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:45", cfg=None):
     """把新出现的卖成交登记为反T候选（按 remark/order_id+价格+数量 去重）。"""
     seen = set(state.get("seen_fills") or [])
     today = time.strftime("%Y-%m-%d")
@@ -850,15 +952,15 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40", cfg=
         if fts <= 0 or abs(now_ts - fts) > 900:
             continue
         if len(ts) >= 16 and ts[11:16] >= str(cutoff):
-            continue   # 14:40 后成交的卖单不登记反T（尾盘不做T）
+            continue   # 14:45 后成交的卖单不登记反T（尾盘不做T）
         remark = str(f.get("remark") or "")
         side = str(f.get("side") or "").lower()
         if side != "sell" and not remark.startswith(("S|", "SS|", "STEXIT|")):
             continue
         # 2026-12-24：EXIT_CAP（逐票清仓上限）绝不回补，避免把刚清掉的仓位买回来；
         # 2026-12-26 改版：NET_REDUCE 仅「三类买点任一成立（恐慌/左侧共振/右侧确认）」时允许回补。
-        if "EXIT_CAP" in remark:
-            continue
+        if "EXIT_CAP" in remark or "FWD_T" in remark:
+            continue   # FWD_T 正T止盈卖单由 etf_forward_t 闭环管辖，不登记反T回补
         net_reduce = "NET_REDUCE" in remark
         code = _norm_code(f.get("code") or "")
         px = float(f.get("price") or 0)
@@ -891,8 +993,8 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:40", cfg=
         qty = int(d.get("qty") or 0)
         tm = str(d.get("time") or "")
         oid = str(d.get("order_id") or "")
-        if "EXIT_CAP" in oid:
-            continue   # 清仓上限不登记反T（与 fills 分支同口径）
+        if "EXIT_CAP" in oid or "FWD_T" in oid:
+            continue   # 清仓上限/正T闭环不登记反T（与 fills 分支同口径）
         net_reduce = "NET_REDUCE" in oid
         if not code or px <= 0 or qty <= 0:
             continue
@@ -975,6 +1077,8 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
                     log_event(_rec)
 
     for o in pending:
+        if _is_fwd_t_order(o):
+            continue   # 正T买卖闭环由 t.etf_forward_t 单独管辖，避免双主体撤改同一张单
         code = _norm_code(o.get("code"))
         if not code:
             continue
@@ -993,11 +1097,21 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
         else:
             bars = get_bars(code)
         met = trend_metrics(bars, float(q.get("price") or 0))
+        prev_decision = st_row.get("last_decision")
         dec = decide_order(o, q, met, st_row, cfg, now_ts=now_ts, now_hms=now_hms)
         st_row["last_decision"] = dec.get("action")
         st_row["last_reason"] = dec.get("reason")
         if dec["action"] == "cancel":
             res = _do_cancel(o, st_row, dec["reason"], cfg, now_ts)
+            # 2026-12-27：撤单已发但 QMT 未消费时每 5s 刷同一条 cancel 日志（实盘 sh588170 实测），
+            # 仅抑制「连续同单 + 冷却中/已在撤单队列」的重复日志，轮询仍继续，不漏真实撤单。
+            res_txt = str(res.get("why") or "") + " " + " ".join(str(x) for x in (res.get("reasons") or []))
+            dup_wait = (prev_decision == "cancel" and
+                        ("冷却中" in res_txt or "已在撤单队列" in res_txt))
+            if dup_wait:
+                st_row["cancel_wait_ticks"] = int(st_row.get("cancel_wait_ticks") or 0) + 1
+                continue
+            st_row["cancel_wait_ticks"] = 0
             rec = {"event": "cancel", "code": code, "side": o.get("side"),
                    "price": o.get("price"), "reason": dec["reason"], "res": res}
             summary["cancels"].append(rec)
@@ -1033,7 +1147,7 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
     # 新卖成交 → 登记反T（report 模式只读不写状态）
     if cfg.get("allow_place", True) and str(cfg.get("mode") or "").lower() != "report":
         for nf in _detect_sell_fills(fills_doc, deals_doc, state, now_ts,
-                                     cutoff=str(cfg.get("reverse_t_cutoff_time") or "14:40"), cfg=cfg):
+                                     cutoff=str(cfg.get("reverse_t_cutoff_time") or "14:45"), cfg=cfg):
             rk = nf["key"]
             if rk in rt:
                 continue
@@ -1087,7 +1201,9 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
         _mw = int(df.get("max_wait") or cfg.get("full_roll_defer_max_wait") or 5)
         _age = _trading_days_between(df.get("date") or today, today)
         _forced = _age >= _mw
-        if not _forced and (_dq > _cap or not (930 <= _hms_num <= 1440)):
+        _cut_hms = str(cfg.get("reverse_t_cutoff_time") or "14:45").replace(":", "")
+        _cut_num = int(_cut_hms) if _cut_hms.isdigit() else 1445
+        if not _forced and (_dq > _cap or not (930 <= _hms_num <= _cut_num)):
             continue
         _bp = round(_cap if not _forced else _dq * 1.003, _nd)
         _res = _do_place(_dc, "buy", int(df.get("qty") or 0), _bp,

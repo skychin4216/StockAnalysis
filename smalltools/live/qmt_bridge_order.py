@@ -238,7 +238,8 @@ def is_t_pipeline_order(o):
     return (str(o.get("source") or "") == SOURCE
             or tag.startswith("STEXIT")
             or "STEXIT|" in tag
-            or str(o.get("id") or "").startswith("STEXIT|"))
+            or "FWD_T|" in tag
+            or str(o.get("id") or "").startswith(("STEXIT|", "FWD_T|")))
 
 
 def record_local_only(orders, reason=""):
@@ -356,6 +357,11 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
     _clear_pending(added)
     return {"ok": True, "submitted": len(added), "route": "bridge",
             "reasons": reasons, "pending": _pending_count(), "local_only": local_n}
+
+
+def submit_buy_orders(orders, reason="低开正T买入", keepalive_sec=300):
+    """提交买单到同一文件桥（与 submit_sell_orders 同通道，仅语义别名）。"""
+    return submit_sell_orders(orders, reason=reason, keepalive_sec=keepalive_sec)
 
 
 def _save_pending(orders, reasons):

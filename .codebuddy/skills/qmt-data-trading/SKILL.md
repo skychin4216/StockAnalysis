@@ -1,12 +1,12 @@
 ---
 name: qmt-data-trading
-description: QMT（迅投极简版 XtItClient）数据获取、历史补全、桥接与下单执行的总入口。当用户说「QMT 数据/拉数据/历史不全/卡在140/830/xtdata连不上/DAT怎么读」「QMT 状态/心跳/下单没反应/废单/撤单」「DATA_SOURCE 怎么切/only-QMT/周末backup」「QMT 桥接文件在哪/怎么导出K线/分钟线/财务/持仓」或要跑任何 smalltools/qmt/_qmt*.py 时使用。核心：**只用 QMT 内置策略文件桥接（ContextInfo / 全局内置 API / 本地 DAT）**；外部 xtquant / xtdata 已确认不可用，后续禁止再尝试。
+description: QMT（迅投极简版 XtItClient）数据获取、按需分时下载、历史补全、桥接与下单执行的总入口。当用户说「QMT 数据/拉数据/下载分时/历史不全/卡在140/830/xtdata连不上/DAT怎么读」「QMT 状态/心跳/下单没反应/废单/撤单/真实成交无记录」「DATA_SOURCE 怎么切/only-QMT/周末backup」「QMT 桥接文件在哪/怎么导出K线/分钟线/财务/持仓」或要跑任何 smalltools/qmt/qmt_*.py 时使用。核心：**只用 QMT 内置策略文件桥接（ContextInfo / 全局内置 API / 本地 DAT）**；外部 xtquant / xtdata 已确认不可用，后续禁止再尝试。
 ---
 
 # QMT 数据与交易技能（StockAnalysis）
 
 > 单一事实源。任何 QMT 相关问题先读本 skill，再按需查 `docs/architecture/exeqmt_bridge_architecture.md`
-> 与 `docs/QMT接入操作手册.md`。最后更新：2026-12-21（明确禁用 xtquant/xtdata，补内置下载 API 与本地分钟 DAT）。
+> 与 `docs/QMT接入操作手册.md`。最后更新：2026-12-27（补按需分时下载/自然语言请求、ST 总闸、WBO 部署重载、真实成交恢复与桥接全链路模拟）。
 
 ## 0. 三十秒判断：你现在该走哪条路
 
@@ -22,6 +22,11 @@ description: QMT（迅投极简版 XtItClient）数据获取、历史补全、�
 | 模型交易里僵死实例 UI 停不掉 / 两个模型周期怎么设 | `python smalltools/qmt/qmt_instance_ctl.py --status` / `--show-period`（§13） |
 | WBO_Meta 在跑但没有 `META_FULL_EXPORT` | 直接覆盖 `D://QMT//python//WBO_Meta.py`（明文，见上条部署方式）后重载策略 |
 | 想跑 2008 起全池回测 | `DATA_SOURCE=OFFLINE` 用 `data/kline_store.json`（839 只）；QMT 档只有 140 只且断链即抛 |
+| 下载某几只票 / 雷达 top10 / 竞价龙头的分时数据 | **本 skill §15.1**：`python smalltools/qmt/qmt_minute_backfill.py --codes/--text` |
+| 备选池/分钟历史混入 ST、要清理 | `python smalltools/qmt/qmt_minute_backfill.py --purge-st`（§15.2） |
+| 「真实成交」显示无记录但明明成交过 | **§15.3**：`qmt_deals_recover.py` 恢复 + QMT 重载新版 WBO |
+| 验证下单/撤单/成交导出链路函数是否正常 | **§15.4**：`python smalltools/qmt/qmt_bridge_flow_sim.py`（13/13） |
+| WBO 改完没生效 / 心跳看门狗代码陈旧要重启 | **§15.5**：覆盖 `D:/QMT/python/WBO.py` + 重载；`daemon_ctl.py restart`（沙箱会拦，需在系统终端跑） |
 
 ## 1. 两套通道（最重要，别混）
 
@@ -339,3 +344,84 @@ python smalltools/qmt/qmt_force_select.py              # 强制选择链路诊�
   （12-07 日志里该实例 print 为 0），与模型周期是 1m 还是日线**无关**。
   所以 `init()` 首导出是唯一稳定来源；要刷新就在 QMT「模型交易」重新运行该模型，
   或重启客户端让 startupAutorun 自启，不要等「明天」。
+
+## 15. 按需分时下载 / ST 总闸 / 成交恢复 / 桥接自检（2026-12-27）
+
+### 15.1 如何运行 QMT 下载分时数据（用户描述或个股代码）
+
+单一入口 `smalltools/qmt/qmt_minute_backfill.py`，走 QMT 文件桥请求队列
+（`minute_history_request.json` → WBO `_fetch_minute_history` 内置下载 → `minute_export.json`
+→ `data/minute_history/YYYYMMDD.json`），**不是外部 xtquant**。
+
+```bash
+# 先看备选池覆盖状态（哪些已下载/缺哪些）
+python smalltools/qmt/qmt_minute_backfill.py --pool-status
+
+# 指定个股（逗号/空格/换行均可，支持 6 位码与 sh/sz/bj 前缀）
+python smalltools/qmt/qmt_minute_backfill.py --codes "588170,002475"
+
+# 自然语言描述：识别个股代码 + 来源 + 日期（今天/昨天/YYYYMMDD）
+python smalltools/qmt/qmt_minute_backfill.py --text "帮忙下载今天 雷达top10 的分时数据"
+python smalltools/qmt/qmt_minute_backfill.py --text "帮忙下载今天竞价龙头的分时数据" --dry
+
+# 备选池全量补数 / 只下缺的
+python smalltools/qmt/qmt_minute_backfill.py --pool --pool-only
+```
+
+- 来源解析：`雷达/top10` → `data/radar_top10_hist.jsonl` 最新或指定日 top10；
+  `竞价龙头` → `data/auction_leaders/YYYY-MM-DD.jsonl` 按 `score` 降序取前 10（**不是全量 50 行快照**，且排除 `leaders_history.jsonl`）；
+  另支持 高息 / 持仓 / 备选池 / 强势股 / 涨停回调 / 热门 / 全池。
+- `--dry` 只打印解析结果（`codes`/`sources`/`day_hint`），不写请求队列，先 dry 再实跑。
+- exe 命令表「做T复现 → 备选池分时图下载（可输入个股/描述）」把用户输入作为 `{args}` 传给 `--text`；
+  留空默认「备选池」。命令中心同样支持条件搜索定位该命令。
+- QMT 客户端手工补历史（内置下载 API 之外）：数据管理 → 历史数据下载；
+  若 UI 找不到，用命令表搜索「历史数据下载」或在 WBO 内调 `download_history_data`（§3.3）。
+
+### 15.2 ST 总闸（备选池与分时队列一律不过 ST）
+
+- 唯一判定：`tools.name_filter.is_excluded_code()`；`pool_codes()` / `priority_pool()` /
+  `request_codes()` 全部经此闸，ST 不进下载队列、不进备选池、不进选股。
+- 清理历史残留：`python smalltools/qmt/qmt_minute_backfill.py --purge-st`
+  （从 `data/minute_history/*.json`、state、request 删除 ST；实测清掉 600079/600265/300716）。
+
+### 15.3 「真实成交 无记录」根因与恢复
+
+- 根因：`WBO._export_deals()` 调 `get_trade_detail_data(ACCOUNT_ID,'stock','deal')` **只返回当日成交**，
+  次日 `n=0` 覆盖 `deals_export.json`（12-25 `n=8` 含 588170，12-27 `n=0`）；
+  `fills.json` 500 条环形又被 488 条 `CANCEL_FAILED` 冲掉 DEAL。
+- 已落地：`core/qmt/WBO.py::_export_deals()` 在 rows 非空时按
+  `(code,time,price,qty,side,order_id,remark)` 去重累积 `deals_history.json`（滚动 2000 条，日志 `[DEALS_HISTORY]`）；
+  `AutoQuant/ui/gui/qmt_data_tab.py` 当日为空自动回退显示历史成交。
+- **部署与重载（必须两步）**：
+  1. 复制 `core/qmt/WBO.py` → `D:/QMT/python/WBO.py`（直接覆盖明文，覆盖前备份旧文件）；
+  2. 在 QMT「模型交易」**重新运行/重载 WBO**，确认 `D:/QMT/userdata/log/XtClient_FormulaOutput_*.log`
+     出现 `[DEALS_HISTORY]` 与 `[WBO_BUILD]`。仅覆盖磁盘文件不会改变已在内存中运行的策略。
+- 恢复旧成交：`python smalltools/qmt/qmt_deals_recover.py [--dry]`
+  从 `D:/QMT/userdata/users/<account>/XtTradeData/*.ldb` 的「账号[..] 限价买入/卖出成交 名称(代码) 价格元*数量份」
+  日志还原（含 HH:MM:SS 与 Unix 秒戳），去重合并进 `deals_history.json`。
+  已恢复 12-25 的 8 笔 588170（含 14:29:58 卖 0.714×23500），与日志 `n=8` 精确对应。手册 §267。
+
+### 15.4 下单/撤单/成交导出全链路隔离模拟
+
+```bash
+python smalltools/qmt/qmt_bridge_flow_sim.py
+```
+
+- 在 `output/qmt_bridge_sim_root/data/qmt_bridge` 隔离跑：
+  `build_order → submit_sell/buy_orders → B|/S| remark → WBO.resonance_poll → passorder(op=23/24)`
+  → `SENT/DEAL → _export_deals / deals_history → submit_cancels → process_cancels → orders_export`，**13/13 通过**。
+- ⚠ `_export_deals` 有 60 秒节流（`ContextInfo._last_deal`），模拟跨日连续调用前需 `ctx._last_deal = 0`；
+  这是模拟侧重置，不是生产逻辑问题。
+
+### 15.5 守护重启与沙箱限制
+
+```bash
+python smalltools/daemon/daemon_ctl.py status
+python smalltools/daemon/daemon_ctl.py restart qmt_heartbeat
+python smalltools/daemon/daemon_ctl.py restart watchdog
+```
+
+- 改了守护加载的代码后 `status` 会提示「代码陈旧」，需 restart 才生效。
+- 沙箱内 `taskkill` 会被拒（`rc=255 Access is denied`），`daemon_ctl.py::stop_one` 已修正为**如实回报停止失败**、
+  `restart` 在停止失败时不再盲目 start 误报「已在运行」。遇到该报错请在**系统终端**执行上述两条命令，
+  或在 设置 → 安全中心 关闭沙箱后重试。

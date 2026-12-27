@@ -232,6 +232,35 @@ def default_params(template):
             "once_per_day": True}
 
 
+def ensure_daily_pick_paper_job():
+    """2026-12-27 用户口径：模拟盘跑每日选股策略，QMT 持仓跑做T/条件单。
+
+    幂等创建/启用一条 `pick_auto` 任务（「模拟盘每日选股」），恒走 paper 网关、
+    `allow_live=False`，且每交易日只触发一次。不会改动用户的其它任务。
+    """
+    jobs = load_jobs()
+    job = next((j for j in jobs if j.get("template") == "pick_auto"
+                and "模拟盘每日选股" in str(j.get("name") or "")), None)
+    if job is None:
+        job = new_job("pick_auto", "模拟盘每日选股",
+                      params=dict(default_params("pick_auto"), note="模拟盘每日选股（paper）"))
+        job["enabled"] = True
+        job["allow_live"] = False
+        jobs.append(job)
+        save_jobs(jobs)
+        return job, "created"
+    changed = False
+    if not job.get("enabled"):
+        job["enabled"] = True
+        changed = True
+    if job.get("allow_live"):
+        job["allow_live"] = False
+        changed = True
+    if changed:
+        save_jobs(jobs)
+    return job, ("updated" if changed else "exists")
+
+
 def load_jobs():
     try:
         with open(JOBS_PATH, encoding="utf-8") as f:
@@ -980,6 +1009,10 @@ class JobEngine(object):
         if gateway == "qmt" and not dry_run and getattr(self.gw, "dry_run", True):
             raise RuntimeError("网关仍为 dry_run（TRADE_LIVE 未生效）：拒绝创建实盘引擎")
         self.live = bool(gateway == "qmt" and not getattr(self.gw, "dry_run", True))
+        # 2026-12-27：选股策略恒走 paper 模拟盘，即使当前交易通道切到 QMT（做T/条件单），
+        # pick_auto 也绝不会写 QMT 桥 orders.json。撮合在途单同样只能用 paper 网关。
+        self.paper_gw = (self.gw if gateway == "paper" and dry_run
+                         else tg.build("paper", dry_run=True))
         self.jobs = load_jobs() if jobs is None else jobs
         self.last_quotes = {}
         self.last_ts = ""
@@ -1124,7 +1157,7 @@ class JobEngine(object):
                 continue
             o = self._tg.Order(p["symbol"], p["side"], int(p["qty"]),
                                float(p.get("price") or 0), "limit", reason=p.get("note") or "paper挂单成交")
-            res = self.gw.place([o], reason="auto_job_paper_match")
+            res = self.paper_gw.place([o], reason="auto_job_paper_match")
             if res.get("ok"):
                 p["status"] = "filled"
                 p["fill_ts"] = now_ts
@@ -1138,6 +1171,10 @@ class JobEngine(object):
             _save_paper_orders(rows)
 
     def _place(self, job, symbol, intent, done):
+        # 2026-12-27 分工：选股策略恒走 paper 模拟盘；QMT 通道只做持仓做T/条件单
+        paper_only = (job.get("template") == "pick_auto")
+        use_live = bool(self.live and not paper_only)
+        gw = self.paper_gw if paper_only else self.gw
         ok_loss, why_loss = check_daily_loss()
         if not ok_loss:
             rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
@@ -1147,7 +1184,7 @@ class JobEngine(object):
             append_log(rec)
             done.append(rec)
             return rec
-        if self.live:
+        if use_live:
             why = self._live_block_reason(job)
             if why:
                 rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
@@ -1164,8 +1201,8 @@ class JobEngine(object):
                                reason="[%s] %s" % (job.get("name") or job.get("id"),
                                                    intent.get("note") or ""))
         # 模拟盘限价单：触发价已过限价即时成交，否则进在途单簿（可撤/改，下轮按实时价撮合）
-        if not self.live and not _marketable(intent["side"], float(intent.get("price") or 0),
-                                             (self.last_quotes or {}).get(symbol)):
+        if not use_live and not _marketable(intent["side"], float(intent.get("price") or 0),
+                                            (self.last_quotes or {}).get(symbol)):
             oid = "P%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"), uuid.uuid4().hex[:6])
             rows = _load_paper_orders()
             rows = [p for p in rows if p.get("status") == "pending"][-199:]
@@ -1183,7 +1220,7 @@ class JobEngine(object):
             append_log(rec)
             done.append(rec)
             return rec
-        res = self.gw.place([order], reason="auto_job")
+        res = gw.place([order], reason="auto_job")
         route, order_id = "", ""
         try:
             _r0 = ((res.get("ok") or [{}])[0]).get("result") or {}
@@ -1191,11 +1228,12 @@ class JobEngine(object):
             order_id = _r0.get("order_id") or ""
         except Exception:  # noqa: BLE001
             pass
-        rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
-               "template": job.get("template"), "symbol": symbol, "side": intent["side"],
-               "qty": intent["qty"], "price": intent.get("price"),
-               "note": intent.get("note"), "dry_run": res.get("dry_run"),
-               "live": bool(self.live and not res.get("dry_run"))}
+            rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
+                   "template": job.get("template"), "symbol": symbol, "side": intent["side"],
+                   "qty": intent["qty"], "price": intent.get("price"),
+                   "note": intent.get("note"), "dry_run": res.get("dry_run"),
+                   "live": bool(use_live and not res.get("dry_run")),
+                   "channel": "paper_pick" if paper_only else ("qmt" if use_live else "paper")}
         if res.get("ok"):
             if res.get("dry_run"):
                 rec["result"] = "filled"

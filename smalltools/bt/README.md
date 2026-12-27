@@ -51,3 +51,5 @@
 | `t_exit_guard_bt.py` | 短T出场「防误卖」A/B：BASELINE(+1%/3% 分档+1.5% 回撤) vs 龙头/强趋势/wave 刚启动豁免（2026-12-08） | `python smalltools/bt/t_exit_guard_bt.py [--days 500 --offset 0]` |
 | `t_exit_portfolio_bt.py` | 短T出场「四层递进」第2/3层：**组合级 A/B**（真实资金/仓位/流动性约束 + 一字板卖不掉，逐日盯市净值曲线）+ **分层选参**（大盘三态×β档×龙头强趋势，样本内选参→样本外检验）。双口径输出：受约束（真实组合）/ 无约束（所有信号都成交，臂之间可比）。手册 §193。 | `python smalltools/bt/t_exit_portfolio_bt.py [--days 500 --offset 0]` |
 | `usecase_bt_accuracy.py` | 最新 XML usecase 回测（三周期 + 基金）→ 正确率归档 + 与历史对比（2026-10-25 新增） | `python smalltools/bt/usecase_bt_accuracy.py` |
+| `t_588170_dynamic_switch.py` | 588170 做T动态切换（2026-12-27，手册 §258）：按 T-1+缺口每日一档，复算 5 个候选档位 + 反T高胜率负净利归因 + 动态A/B/C 组合，落 `data/stats_archive/t_588170_dynamic_switch.json`。 | `python smalltools/bt/t_588170_dynamic_switch.py` |
+| `t_588170_expired_audit.py` | 588170 反T 73 笔超时/卖飞逐笔归因（2026-12-27，手册 §259）：卖点是否当日高点、高点后回落幅度/时点、大盘齐涨/科创强占比、现行 +0.5% 认错买回对照，落 `data/stats_archive/t_588170_expired_audit.json`。 | `python smalltools/bt/t_588170_expired_audit.py` |

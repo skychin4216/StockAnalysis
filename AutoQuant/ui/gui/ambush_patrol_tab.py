@@ -22,7 +22,8 @@ import sys
 from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QTableWidgetItem, QVBoxLayout, QWidget,
+    QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidgetItem,
+    QVBoxLayout, QWidget,
 )
 
 from ui.gui import py_runner
@@ -36,7 +37,7 @@ if _SMALLTOOLS not in sys.path:
 
 _HEAD = ["#", "信号日", "名称", "代码", "现价", "信号价", "信号日涨幅%", "共振", "趋势", "六维/D", "强势",
          "D+1", "D+2", "D+3", "D+4", "D+5", "后5最高%", "后5最低%", "收盘%", "结论"]
-_W = [34, 74, 86, 72, 60, 64, 74, 40, 112, 56, 44, 88, 88, 88, 88, 88, 76, 76, 70, 72]
+_W = [28, 74, 86, 72, 60, 64, 74, 40, 112, 56, 44, 88, 88, 88, 88, 88, 76, 76, 70, 72]
 _HEAD_WATCH = ["名称", "代码", "现价", "当日涨幅%", "说明"]
 _W_WATCH = [90, 74, 64, 84, 320]
 
@@ -127,6 +128,12 @@ class AmbushPatrolTab(QWidget):
         lay.addWidget(self.status)
 
         self.main_host, self.main = table(_HEAD, _W, DARK)
+        # 2026-12-27：序号列固定窄宽，其余列改为可拖动分隔线（gui_kit 默认 ResizeToContents 会忽略 setColumnWidth）
+        _hh = self.main.horizontalHeader()
+        _hh.setSectionResizeMode(0, QHeaderView.Fixed)
+        for _i in range(1, len(_HEAD)):
+            _hh.setSectionResizeMode(_i, QHeaderView.Interactive)
+        self.main.setColumnWidth(0, 28)
         lay.addWidget(self.main_host, 4)
 
         self.watch_title = QLabel("👀 观察区")

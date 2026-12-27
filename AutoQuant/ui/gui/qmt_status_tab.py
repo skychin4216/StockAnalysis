@@ -18,8 +18,10 @@ import time
 from PyQt5.QtCore import Qt, QEvent, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QAbstractItemView, QApplication, QCheckBox, QDialog, QFileDialog, QFrame,
+    QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit,
+    QPushButton, QScrollArea, QSplitter, QStackedWidget, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 _FROZEN = bool(getattr(sys, "frozen", False))
@@ -169,13 +171,16 @@ def _summarize(name, obj, raw=""):
         if low == "auto_orders_config.json" and isinstance(obj, dict):
             q = obj.get("qty")
             dm = obj.get("daily_max_orders")
-            return "选股自动单 %s · 每轮上限 %s 只 · 每单 %s%s" % (
+            return ("选股自动单 %s · 通道 %s · 每轮上限 %s 只 · 每单 %s" % (
                 "开" if obj.get("enabled") else "关",
+                "paper模拟盘" if obj.get("selection_target") == "paper" else "QMT桥",
                 obj.get("max_orders") or "—",
-                ("%s 股" % q) if q else "按风险预算",
-                (" · 全天上限 %s 只" % dm) if dm else "",
-                (" · ETF日限 %s" % obj.get("daily_max_etf_orders")) if obj.get("daily_max_etf_orders") is not None else "",
-                (" · 股票日限 %s" % obj.get("daily_max_stock_orders")) if obj.get("daily_max_stock_orders") is not None else "")
+                ("%s 股" % q) if q else "按风险预算")
+                + ((" · 全天上限 %s 只" % dm) if dm else "")
+                + ((" · ETF日限 %s" % obj.get("daily_max_etf_orders"))
+                   if obj.get("daily_max_etf_orders") is not None else "")
+                + ((" · 股票日限 %s" % obj.get("daily_max_stock_orders"))
+                   if obj.get("daily_max_stock_orders") is not None else ""))
         if low == "data_source.flag" and isinstance(obj, dict):
             return "数据源 %s" % (obj.get("mode") or obj.get("data_source") or "—")
         if low == "market_snapshot.json" and isinstance(obj, dict):
@@ -218,6 +223,51 @@ def _summarize(name, obj, raw=""):
         return "JSON 数组 %d 项" % len(obj)
     txt = (raw or "").strip()
     return "文本 %d 字符" % len(txt)
+
+
+def _cell_text(v, limit=90):
+    if v is None:
+        return "—"
+    if isinstance(v, (dict, list, tuple)):
+        s = json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    else:
+        s = str(v)
+    return s if len(s) <= limit else s[:limit - 1] + "…"
+
+
+def _json_table(obj, max_rows=200, max_cols=12):
+    """把桥接 JSON 转成 (表头, 行) 供卡片表格显示；无结构化记录时回落键值表。"""
+    if not isinstance(obj, (dict, list)):
+        return None, None
+    rows = None
+    if isinstance(obj, list):
+        rows = obj
+    elif isinstance(obj, dict):
+        for k in ("orders", "fills", "positions", "rows", "items", "deals",
+                  "data", "list", "ticks", "bars", "records", "events", "reports"):
+            v = obj.get(k)
+            if isinstance(v, list) and v and isinstance(v[0], dict):
+                rows = v
+                break
+            if isinstance(v, dict) and v and isinstance(next(iter(v.values())), dict):
+                # 如 bars: {"588170.SH": [...]} 由下方原样键值表显示更清晰
+                continue
+    if rows:
+        recs = [r for r in rows[:max_rows] if isinstance(r, dict)]
+        if recs:
+            keys = []
+            for r in recs[:40]:
+                for k in r.keys():
+                    if k not in keys:
+                        keys.append(k)
+            keys = keys[:max_cols]
+            head = [str(k) for k in keys]
+            body = [[_cell_text(r.get(k)) for k in keys] for r in recs]
+            return head, body
+    if isinstance(obj, dict):
+        return ["字段", "值"], [[str(k), _cell_text(v, 180)]
+                                for k, v in list(obj.items())[:max_rows]]
+    return None, None
 
 
 class _DblLabel(QLabel):
@@ -299,6 +349,27 @@ class _FileCard(QFrame):
                                    "font-family:Consolas;")
         self.summary.setWordWrap(True)
         v.addWidget(self.summary)
+        # 2026-12-27：JSON 结构化内容以表格展示，双击卡片/表行再显示原 JSON 文本
+        self.view_stack = QStackedWidget()
+        self.tbl = QTableWidget()
+        self.tbl.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tbl.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.tbl.setAlternatingRowColors(True)
+        self.tbl.verticalHeader().setVisible(False)
+        self.tbl.horizontalHeader().setStretchLastSection(True)
+        self.tbl.horizontalHeader().setDefaultSectionSize(110)
+        self.tbl.setMinimumHeight(120)
+        self.tbl.setMaximumHeight(230)
+        self.tbl.doubleClicked.connect(self._open)
+        self.tbl.setStyleSheet(
+            "QTableWidget{background:#0B1016;color:#E6F1FA;border:1px solid #1A2430;"
+            "border-radius:6px;font-family:Consolas;font-size:15px;gridline-color:#1A2430;}"
+            "QHeaderView::section{background:#152230;color:#9FE7FF;font-weight:bold;"
+            "font-family:Consolas;font-size:15px;padding:4px 6px;border:1px solid #1A2430;}"
+            "QTableWidget::item{padding:2px 6px;}"
+            "QScrollBar:vertical{background:#0B1016;width:7px;}"
+            "QScrollBar::handle:vertical{background:#25465C;border-radius:3px;}")
+        self.view_stack.addWidget(self.tbl)
         self.body = _OpenText()
         self.body.setReadOnly(True)
         self.body.setLineWrapMode(QPlainTextEdit.NoWrap)
@@ -310,7 +381,22 @@ class _FileCard(QFrame):
             "border-radius:6px;font-family:Consolas;font-size:15px;padding:6px;}"
             "QScrollBar:vertical{background:#0B1016;width:7px;}"
             "QScrollBar::handle:vertical{background:#25465C;border-radius:3px;}")
-        v.addWidget(self.body, 1)
+        self.view_stack.addWidget(self.body)
+        self.view_stack.setCurrentWidget(self.body)
+        v.addWidget(self.view_stack, 1)
+
+    def _fill_table(self, head, body):
+        self.tbl.setRowCount(0)
+        self.tbl.setColumnCount(0)
+        if not head:
+            return False
+        self.tbl.setColumnCount(len(head))
+        self.tbl.setHorizontalHeaderLabels(head)
+        self.tbl.setRowCount(len(body))
+        for r, row in enumerate(body):
+            for c, val in enumerate(row):
+                self.tbl.setItem(r, c, QTableWidgetItem(str(val)))
+        return True
 
     def _open(self):
         if callable(self.on_open):
@@ -329,6 +415,7 @@ class _FileCard(QFrame):
             self.meta.setText("缺失")
             self._summary = "文件不存在"
             self.summary.setText(self._summary)
+            self.view_stack.setCurrentWidget(self.body)
             self.body.setPlainText("（文件不存在）")
             return
         sig = (st.st_mtime_ns, st.st_size)
@@ -362,9 +449,16 @@ class _FileCard(QFrame):
         except Exception as e:  # noqa: BLE001
             text = "读取失败: %s" % e
         self.body.setPlainText(text)
+        head, body_rows = _json_table(obj) if obj is not None else (None, None)
+        if head and self._fill_table(head, body_rows):
+            self.view_stack.setCurrentWidget(self.tbl)
+            self.setToolTip("双击行/标题放大查看原 JSON")
+        else:
+            self.view_stack.setCurrentWidget(self.body)
+            self.setToolTip("双击放大查看")
         self._summary = _summarize(self.name, obj, raw_s)
         self.summary.setText(self._summary)
-        self.summary.setToolTip("双击放大查看 · %s" % self._summary)
+        self.summary.setToolTip("双击查看原 JSON · %s" % self._summary)
 
 
 class QmtStatusTab(QWidget):
@@ -400,20 +494,41 @@ class QmtStatusTab(QWidget):
         root.setContentsMargins(10, 8, 10, 8)
         root.setSpacing(8)
 
+        # 2026-12-27 用户口径：删首行大标题，路径设置与「更新/刷新」同放第一行
         head = QHBoxLayout()
-        title = QLabel("QMT 系统状态")
-        title.setStyleSheet("font-weight:bold;font-size:19px;color:#4FC3F7;")
-        head.addWidget(title)
-        self.chip_src = self._chip("数据源 —")
-        self.chip_banner = self._chip("版本 —")
-        self.chip_hb = self._chip("心跳 —")
-        self.chip_log = self._chip("日志 —")
-        self.chip_acct = self._chip("账户 —")
-        self.chip_flow = self._chip("闸门 —")
+        head.setSpacing(6)
+        from ui import paths as _up
+        self.repo_edit = QLineEdit(_up._find_repo_root() or "")
+        self.repo_edit.setPlaceholderText(r"仓库根目录（含 core\qmt\WBO.py + data\）")
+        self.repo_edit.setStyleSheet("background:#111923;color:#E6F1FA;border:1px solid #2A3A4C;"
+                                     "border-radius:6px;padding:4px 8px;font-size:15px;")
+        self.repo_edit.setMinimumWidth(220)
+        head.addWidget(QLabel("仓库:"))
+        head.addWidget(self.repo_edit, 1)
+        b_repo = QPushButton("📁")
+        b_repo.setToolTip("选择仓库根目录")
+        b_repo.clicked.connect(self._browse_repo)
+        head.addWidget(b_repo)
+        self.qmt_edit = QLineEdit(_up.qmt_root() or "")
+        self.qmt_edit.setPlaceholderText(r"QMT 安装目录（如 D://QMT）")
+        self.qmt_edit.setStyleSheet(self.repo_edit.styleSheet())
+        self.qmt_edit.setMinimumWidth(150)
+        head.addWidget(QLabel("QMT:"))
+        head.addWidget(self.qmt_edit, 1)
+        b_qmt = QPushButton("📁")
+        b_qmt.setToolTip("选择 QMT 安装目录")
+        b_qmt.clicked.connect(self._browse_qmt)
+        head.addWidget(b_qmt)
+        self.btn_save_paths = QPushButton("💾 保存路径")
+        self.btn_save_paths.setStyleSheet(
+            "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
+            "border-radius:6px;padding:5px 12px;font-size:15px;font-weight:600;}"
+            "QPushButton:hover{background:#1976D2;}")
+        self.btn_save_paths.clicked.connect(self._save_paths)
+        head.addWidget(self.btn_save_paths)
         head.addStretch(1)
         self.upd_lbl = QLabel("未刷新")
         self.upd_lbl.setStyleSheet("color:#B0BEC5;font-size:15px;")
-        self.upd_lbl.setToolTip("双击任意卡片可放大查看完整内容")
         head.addWidget(self.upd_lbl)
         b = QPushButton("🔄 刷新")
         b.setCursor(Qt.PointingHandCursor)
@@ -424,10 +539,22 @@ class QmtStatusTab(QWidget):
         b.clicked.connect(self.refresh)
         head.addWidget(b)
         root.addLayout(head)
+        self.path_status = QLabel("")
+        self.path_status.setStyleSheet("color:#69F0AE;font-size:15px;")
+        self.path_status.setVisible(False)
+        self.hint = QLabel("")
+        self.hint.setVisible(False)
+
         # 2026-12-23 用户口径：数据源/版本/心跳/日志/账户/闸门是核心状态，单独 3×2 大字号网格，不再挤在一行
         chips_grid = QGridLayout()
         chips_grid.setHorizontalSpacing(8)
         chips_grid.setVerticalSpacing(6)
+        self.chip_src = self._chip("数据源 —")
+        self.chip_banner = self._chip("版本 —")
+        self.chip_hb = self._chip("心跳 —")
+        self.chip_log = self._chip("日志 —")
+        self.chip_acct = self._chip("账户 —")
+        self.chip_flow = self._chip("闸门 —")
         for idx, c in enumerate((self.chip_src, self.chip_banner, self.chip_hb,
                                  self.chip_log, self.chip_acct, self.chip_flow)):
             chips_grid.addWidget(c, idx // 3, idx % 3)
@@ -437,45 +564,6 @@ class QmtStatusTab(QWidget):
 
         # 2026-12-26 用户口径：实盘闸门（总闸 TRADE_LIVE + 四周期开关）移到 QMT 系统状态
         self._build_gate_box(root)
-
-        # 2026-12-23：路径设置从「我的→设置」移到 QMT 系统状态（换电脑/换盘符时在这里改）
-        prow = QHBoxLayout()
-        prow.setSpacing(6)
-        from ui import paths as _up
-        self.repo_edit = QLineEdit(_up._find_repo_root() or "")
-        self.repo_edit.setPlaceholderText(r"仓库根目录（含 core\qmt\WBO.py + data\）")
-        self.repo_edit.setStyleSheet("background:#111923;color:#E6F1FA;border:1px solid #2A3A4C;"
-                                     "border-radius:6px;padding:4px 8px;font-size:15px;")
-        self.repo_edit.setMinimumWidth(260)
-        prow.addWidget(QLabel("仓库:"))
-        prow.addWidget(self.repo_edit, 1)
-        b_repo = QPushButton("📁")
-        b_repo.setToolTip("选择仓库根目录")
-        b_repo.clicked.connect(self._browse_repo)
-        prow.addWidget(b_repo)
-        self.qmt_edit = QLineEdit(_up.qmt_root() or "")
-        self.qmt_edit.setPlaceholderText(r"QMT 安装目录（如 D://QMT）")
-        self.qmt_edit.setStyleSheet(self.repo_edit.styleSheet())
-        self.qmt_edit.setMinimumWidth(180)
-        prow.addWidget(QLabel("QMT:"))
-        prow.addWidget(self.qmt_edit, 1)
-        b_qmt = QPushButton("📁")
-        b_qmt.setToolTip("选择 QMT 安装目录")
-        b_qmt.clicked.connect(self._browse_qmt)
-        prow.addWidget(b_qmt)
-        self.btn_save_paths = QPushButton("💾 保存路径")
-        self.btn_save_paths.setStyleSheet(
-            "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
-            "border-radius:6px;padding:5px 12px;font-size:15px;font-weight:600;}"
-            "QPushButton:hover{background:#1976D2;}")
-        self.btn_save_paths.clicked.connect(self._save_paths)
-        prow.addWidget(self.btn_save_paths)
-        root.addLayout(prow)
-        self.path_status = QLabel("")
-        self.path_status.setStyleSheet("color:#B0BEC5;font-size:15px;")
-        root.addWidget(self.path_status)
-        self.hint = QLabel("")
-        self.hint.setVisible(False)
 
         # 页面纵向滚动只用于浏览全部卡片（不用于“选文件”）
         scroll = QScrollArea()
@@ -490,12 +578,23 @@ class QmtStatusTab(QWidget):
         v.setContentsMargins(0, 0, 4, 4)
         v.setSpacing(8)
 
-        self.grid_host = QWidget()
-        self.grid = QGridLayout(self.grid_host)
-        self.grid.setContentsMargins(0, 0, 0, 0)
-        self.grid.setHorizontalSpacing(8)
-        self.grid.setVerticalSpacing(8)
-        v.addWidget(self.grid_host)
+        # 2026-12-27 用户口径：卡片列分隔线可拖动（QSplitter 三列，替代等宽 QGridLayout）
+        self.splitter = QSplitter(Qt.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(6)
+        self.splitter.setStyleSheet("QSplitter::handle{background:#1B2A38;}")
+        self._cols = []
+        for _ in range(3):
+            col_host = QWidget()
+            col_host.setStyleSheet("background:transparent;")
+            hl = QVBoxLayout(col_host)
+            hl.setContentsMargins(0, 0, 0, 0)
+            hl.setSpacing(8)
+            hl.addStretch(1)
+            self.splitter.addWidget(col_host)
+            self._cols.append(hl)
+        self.splitter.setSizes([1, 1, 1])
+        v.addWidget(self.splitter, 1)
 
         log_cap = QLabel("QMT 关键工作日志（WBO_BUILD / SUBMIT / PASSORDER / DEAL / BLOCKED / ORDERS_EXPORT）")
         log_cap.setStyleSheet("color:#4FC3F7;font-size:15px;font-weight:bold;")
@@ -623,7 +722,8 @@ class QmtStatusTab(QWidget):
             global _LOG_DIR
             _LOG_DIR = os.path.join(qmt, "userdata", "log")
         try:
-            self.path_status.setText("已保存：%s（重启 exe 后全部页面生效）" % p)
+            self.path_status.setText("已保存：%s（重启 exe 后生效）" % p)
+            self.path_status.setVisible(True)
         except Exception:  # noqa: BLE001
             pass
         QMessageBox.information(self, "路径已保存", "已保存到：\n%s\n\n重启 exe 后全部页面生效。" % p)
@@ -655,20 +755,20 @@ class QmtStatusTab(QWidget):
     def _sync_cards(self, names):
         if names == self._order:
             return
-        # 重建网格（仅文件集合变化时）
-        for i in reversed(range(self.grid.count())):
-            w = self.grid.itemAt(i).widget()
-            if w is not None:
-                w.setParent(None)
+        # 仅文件集合变化时重建三列卡片
+        for hl in self._cols:
+            for i in reversed(range(hl.count())):
+                w = hl.itemAt(i).widget()
+                if w is not None:
+                    w.setParent(None)
         self._cards = {}
-        cols = 3
+        cols = len(self._cols)
         for idx, n in enumerate(names):
-            card = _FileCard(n, self.grid_host)
+            hl = self._cols[idx % cols]
+            card = _FileCard(n, hl.parent())
             card.on_open = self._open_file_big
-            self.grid.addWidget(card, idx // cols, idx % cols)
+            hl.insertWidget(hl.count() - 1, card)
             self._cards[n] = card
-        for c in range(cols):
-            self.grid.setColumnStretch(c, 1)
         self._order = list(names)
 
     def _read_log(self):
@@ -737,8 +837,8 @@ class QmtStatusTab(QWidget):
             "border-radius:12px;padding:8px 16px;font-size:15px;font-weight:700;"
             "font-family:Consolas;" % col)
 
-    def _show_big(self, title, summary, text):
-        """放大查看窗口：大字号等宽文本 + 顶部状态摘要 + 复制。"""
+    def _show_big(self, title, summary, text, table=None):
+        """放大查看窗口：默认原 JSON 文本，可一键切到完整表格。"""
         dlg = QDialog(self)
         dlg.setWindowTitle(title)
         dlg.resize(1180, 820)
@@ -750,6 +850,7 @@ class QmtStatusTab(QWidget):
                           "font-family:Consolas;")
         lab.setWordWrap(True)
         lay.addWidget(lab)
+        stack = QStackedWidget()
         box = QPlainTextEdit()
         box.setReadOnly(True)
         box.setLineWrapMode(QPlainTextEdit.NoWrap)
@@ -759,9 +860,34 @@ class QmtStatusTab(QWidget):
             "border-radius:8px;font-family:Consolas;font-size:15px;padding:8px;}"
             "QScrollBar:vertical{background:#0B1016;width:8px;}"
             "QScrollBar::handle:vertical{background:#25465C;border-radius:4px;}")
-        lay.addWidget(box, 1)
+        stack.addWidget(box)
+        if table and table[0]:
+            head, body_rows = table
+            tbl = QTableWidget()
+            tbl.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            tbl.setSelectionBehavior(QAbstractItemView.SelectRows)
+            tbl.setAlternatingRowColors(True)
+            tbl.verticalHeader().setVisible(False)
+            tbl.horizontalHeader().setStretchLastSection(True)
+            tbl.horizontalHeader().setDefaultSectionSize(130)
+            tbl.setColumnCount(len(head))
+            tbl.setHorizontalHeaderLabels(head)
+            tbl.setRowCount(len(body_rows))
+            for r, row in enumerate(body_rows):
+                for c, val in enumerate(row):
+                    tbl.setItem(r, c, QTableWidgetItem(str(val)))
+            stack.addWidget(tbl)
+        lay.addWidget(stack, 1)
         row = QHBoxLayout()
         row.addStretch(1)
+        if stack.count() > 1:
+            bt = QPushButton("📋 表格视图")
+            def _toggle():
+                to_tbl = stack.currentWidget() is box
+                stack.setCurrentWidget(stack.widget(1) if to_tbl else box)
+                bt.setText("📄 原 JSON" if to_tbl else "📋 表格视图")
+            bt.clicked.connect(_toggle)
+            row.addWidget(bt)
         bc = QPushButton("复制内容")
         bc.clicked.connect(lambda: QApplication.clipboard().setText(text))
         row.addWidget(bc)
@@ -794,7 +920,8 @@ class QmtStatusTab(QWidget):
         except Exception as e:  # noqa: BLE001
             text = "读取失败: %s" % e
         summ = _summarize(name, obj, text)
-        self._show_big("%s · 放大查看" % name, "状态：%s" % summ, text)
+        table = _json_table(obj, max_rows=1000, max_cols=24) if obj is not None else (None, None)
+        self._show_big("%s · 放大查看" % name, "状态：%s" % summ, text, table=table)
 
     def _open_log_big(self):
         lc = self._log_cache
@@ -883,7 +1010,7 @@ class QmtStatusTab(QWidget):
                     self._set_chip(self.chip_flow, ftxt, ok=True)
             except Exception:  # noqa: BLE001
                 self._set_chip(self.chip_flow, "闸门 —")
-            self.upd_lbl.setText("更新 %s · 双击卡片放大" % time.strftime("%H:%M:%S"))
+            self.upd_lbl.setText("更新 %s" % time.strftime("%H:%M:%S"))
         except Exception as e:  # noqa: BLE001
             try:
                 self.upd_lbl.setText("刷新异常: %s" % str(e)[:80])

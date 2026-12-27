@@ -1,0 +1,358 @@
+{
+ "ts": "2026-12-26 23:07:52",
+ "name": "短中线回落闸门隔离归因",
+ "cmd": "python smalltools/bt/gate_isolation_ab.py",
+ "window": {
+  "start": "2024-01-01",
+  "end": "2026-12-21",
+  "step": 2,
+  "anchor": "month"
+ },
+ "anchors": 18,
+ "engine_fp": "7c3382597d51a76f",
+ "rows": {
+  "BASE": {
+   "env": {},
+   "engine_fp": "7c3382597d51a76f",
+   "window": {
+    "start": "2024-01-01",
+    "end": "2026-12-21",
+    "step": 2,
+    "anchor": "month"
+   },
+   "anchors": 18,
+   "types": {
+    "短线": {
+     "n": 35,
+     "wr": 51.4,
+     "avg": 3.18,
+     "pf": 2.68,
+     "cum": 111.17,
+     "mdd": -32.88,
+     "avg_days": 3.4,
+     "median_days": 3,
+     "qual_peak": 91.4,
+     "peak3": 65.7,
+     "peak0": 94.3,
+     "peak1": 77.1,
+     "peak2": 65.7,
+     "peak5": 51.4,
+     "avg_hi": 8.53,
+     "med_hi": 5.81,
+     "peak_n": 35,
+     "delta_n_vs_base": 0,
+     "delta_wr_vs_base": 0.0
+    },
+    "中线": {
+     "n": 35,
+     "wr": 62.9,
+     "avg": 6.1,
+     "pf": 2.37,
+     "cum": 213.54,
+     "mdd": -61.66,
+     "avg_days": 22.9,
+     "median_days": 18,
+     "qual_peak": 91.4,
+     "peak3": 65.7,
+     "peak0": 94.3,
+     "peak1": 77.1,
+     "peak2": 65.7,
+     "peak5": 51.4,
+     "avg_hi": 8.53,
+     "med_hi": 5.81,
+     "peak_n": 35,
+     "delta_n_vs_base": 0,
+     "delta_wr_vs_base": 0.0
+    }
+   }
+  },
+  "NO_PQG": {
+   "env": {
+    "PICK_QUALITY_GATE": "off"
+   },
+   "engine_fp": "7c3382597d51a76f",
+   "window": {
+    "start": "2024-01-01",
+    "end": "2026-12-21",
+    "step": 2,
+    "anchor": "month"
+   },
+   "anchors": 18,
+   "types": {
+    "短线": {
+     "n": 36,
+     "wr": 50.0,
+     "avg": 3.1,
+     "pf": 2.64,
+     "cum": 111.78,
+     "mdd": -32.88,
+     "avg_days": 3.4,
+     "median_days": 4,
+     "qual_peak": 91.7,
+     "peak3": 63.9,
+     "peak0": 94.4,
+     "peak1": 75.0,
+     "peak2": 63.9,
+     "peak5": 50.0,
+     "avg_hi": 8.47,
+     "med_hi": 5.81,
+     "peak_n": 36,
+     "delta_n_vs_base": 1,
+     "delta_wr_vs_base": -1.4
+    },
+    "中线": {
+     "n": 36,
+     "wr": 63.9,
+     "avg": 6.67,
+     "pf": 2.52,
+     "cum": 240.17,
+     "mdd": -68.63,
+     "avg_days": 21.9,
+     "median_days": 22,
+     "qual_peak": 91.7,
+     "peak3": 63.9,
+     "peak0": 94.4,
+     "peak1": 75.0,
+     "peak2": 63.9,
+     "peak5": 50.0,
+     "avg_hi": 8.47,
+     "med_hi": 5.81,
+     "peak_n": 36,
+     "delta_n_vs_base": 1,
+     "delta_wr_vs_base": 1.0
+    }
+   }
+  },
+  "NO_RES_REQ": {
+   "env": {
+    "WBO_RES_REQUIRE": "0"
+   },
+   "engine_fp": "7c3382597d51a76f",
+   "window": {
+    "start": "2024-01-01",
+    "end": "2026-12-21",
+    "step": 2,
+    "anchor": "month"
+   },
+   "anchors": 18,
+   "types": {
+    "短线": {
+     "n": 35,
+     "wr": 51.4,
+     "avg": 3.18,
+     "pf": 2.68,
+     "cum": 111.17,
+     "mdd": -32.88,
+     "avg_days": 3.4,
+     "median_days": 3,
+     "qual_peak": 91.4,
+     "peak3": 65.7,
+     "peak0": 94.3,
+     "peak1": 77.1,
+     "peak2": 65.7,
+     "peak5": 51.4,
+     "avg_hi": 8.53,
+     "med_hi": 5.81,
+     "peak_n": 35,
+     "delta_n_vs_base": 0,
+     "delta_wr_vs_base": 0.0
+    },
+    "中线": {
+     "n": 35,
+     "wr": 62.9,
+     "avg": 6.1,
+     "pf": 2.37,
+     "cum": 213.54,
+     "mdd": -61.66,
+     "avg_days": 22.9,
+     "median_days": 18,
+     "qual_peak": 91.4,
+     "peak3": 65.7,
+     "peak0": 94.3,
+     "peak1": 77.1,
+     "peak2": 65.7,
+     "peak5": 51.4,
+     "avg_hi": 8.53,
+     "med_hi": 5.81,
+     "peak_n": 35,
+     "delta_n_vs_base": 0,
+     "delta_wr_vs_base": 0.0
+    }
+   }
+  },
+  "NO_BOTH": {
+   "env": {
+    "PICK_QUALITY_GATE": "off",
+    "WBO_RES_REQUIRE": "0"
+   },
+   "engine_fp": "7c3382597d51a76f",
+   "window": {
+    "start": "2024-01-01",
+    "end": "2026-12-21",
+    "step": 2,
+    "anchor": "month"
+   },
+   "anchors": 18,
+   "types": {
+    "短线": {
+     "n": 40,
+     "wr": 52.5,
+     "avg": 3.1,
+     "pf": 2.6,
+     "cum": 124.15,
+     "mdd": -35.51,
+     "avg_days": 3.4,
+     "median_days": 4,
+     "qual_peak": 92.5,
+     "peak3": 70.0,
+     "peak0": 97.5,
+     "peak1": 80.0,
+     "peak2": 70.0,
+     "peak5": 55.0,
+     "avg_hi": 9.47,
+     "med_hi": 6.94,
+     "peak_n": 40,
+     "delta_n_vs_base": 5,
+     "delta_wr_vs_base": 1.1
+    },
+    "中线": {
+     "n": 40,
+     "wr": 65.0,
+     "avg": 7.1,
+     "pf": 2.67,
+     "cum": 284.1,
+     "mdd": -59.82,
+     "avg_days": 21.9,
+     "median_days": 18,
+     "qual_peak": 92.5,
+     "peak3": 70.0,
+     "peak0": 97.5,
+     "peak1": 80.0,
+     "peak2": 70.0,
+     "peak5": 55.0,
+     "avg_hi": 9.47,
+     "med_hi": 6.94,
+     "peak_n": 40,
+     "delta_n_vs_base": 5,
+     "delta_wr_vs_base": 2.1
+    }
+   }
+  },
+  "REPORT_IDX": {
+   "env": {
+    "SHORT_IDX_GATE": "report"
+   },
+   "engine_fp": "7c3382597d51a76f",
+   "window": {
+    "start": "2024-01-01",
+    "end": "2026-12-21",
+    "step": 2,
+    "anchor": "month"
+   },
+   "anchors": 18,
+   "types": {
+    "短线": {
+     "n": 38,
+     "wr": 50.0,
+     "avg": 3.03,
+     "pf": 2.6,
+     "cum": 115.25,
+     "mdd": -30.95,
+     "avg_days": 3.3,
+     "median_days": 3,
+     "qual_peak": 92.1,
+     "peak3": 63.2,
+     "peak0": 94.7,
+     "peak1": 78.9,
+     "peak2": 68.4,
+     "peak5": 50.0,
+     "avg_hi": 8.5,
+     "med_hi": 5.81,
+     "peak_n": 38,
+     "delta_n_vs_base": 3,
+     "delta_wr_vs_base": -1.4
+    },
+    "中线": {
+     "n": 38,
+     "wr": 65.8,
+     "avg": 6.87,
+     "pf": 2.68,
+     "cum": 260.9,
+     "mdd": -61.66,
+     "avg_days": 23.6,
+     "median_days": 23,
+     "qual_peak": 92.1,
+     "peak3": 63.2,
+     "peak0": 94.7,
+     "peak1": 78.9,
+     "peak2": 68.4,
+     "peak5": 50.0,
+     "avg_hi": 8.5,
+     "med_hi": 5.81,
+     "peak_n": 38,
+     "delta_n_vs_base": 3,
+     "delta_wr_vs_base": 2.9
+    }
+   }
+  },
+  "NO_BP": {
+   "env": {
+    "SHORT_BUY_POINT_BASE": "off"
+   },
+   "engine_fp": "7c3382597d51a76f",
+   "window": {
+    "start": "2024-01-01",
+    "end": "2026-12-21",
+    "step": 2,
+    "anchor": "month"
+   },
+   "anchors": 18,
+   "types": {
+    "短线": {
+     "n": 35,
+     "wr": 51.4,
+     "avg": 3.18,
+     "pf": 2.68,
+     "cum": 111.17,
+     "mdd": -32.88,
+     "avg_days": 3.4,
+     "median_days": 3,
+     "qual_peak": 91.4,
+     "peak3": 65.7,
+     "peak0": 94.3,
+     "peak1": 77.1,
+     "peak2": 65.7,
+     "peak5": 51.4,
+     "avg_hi": 8.53,
+     "med_hi": 5.81,
+     "peak_n": 35,
+     "delta_n_vs_base": 0,
+     "delta_wr_vs_base": 0.0
+    },
+    "中线": {
+     "n": 35,
+     "wr": 62.9,
+     "avg": 6.1,
+     "pf": 2.37,
+     "cum": 213.54,
+     "mdd": -61.66,
+     "avg_days": 22.9,
+     "median_days": 18,
+     "qual_peak": 91.4,
+     "peak3": 65.7,
+     "peak0": 94.3,
+     "peak1": 77.1,
+     "peak2": 65.7,
+     "peak5": 51.4,
+     "avg_hi": 8.53,
+     "med_hi": 5.81,
+     "peak_n": 35,
+     "delta_n_vs_base": 0,
+     "delta_wr_vs_base": 0.0
+    }
+   }
+  }
+ },
+ "conclusion": "主因是 SHORT_IDX_GATE 从 report 改为 on（四大指数 UP>=2 整轮不新开）：短线/中线各少 3 笔（n38->35），短线正确率 +1.4pp(50.0->51.4)，中线 -2.9pp(65.8->62.9)、累计 -47.4pp；这是本轮短中线回落的最大单一杠杆。次因是 12-23 上线的 pick_quality_gate 硬门槛（共振买>=3+末根=当日）：单独关掉只多 1 笔且中线正确率 +1.0pp，非主因。WBO_RES_REQUIRE(scan_short 内 active_buy 充要条件)单独关掉零差异——下游 pick_quality_gate 用同款 signal_day_ok 复盖了同一判据；两道共振硬门槛同时关才多 5 笔(n35->40)，短线 52.5%、中线 65.0%/+7.10%/累计+284.1%，说明共振信号日口径确实是第二道硬闸。三类买点豁免 on/off 零差异（NO_BP==BASE），与 12-26 之前 report 模式结论一致。用户直觉「不是共振信号修改而是硬门槛」部分成立：最大杠杆是四大指数闸，其次才是共振硬门槛叠加效应。",
+ "limits": "仅 18 锚点（step=2）短/中线；未含长线/基金；正确率差值受小样本波动影响，主要用于定位「哪道闸砍了多少笔」，不宜当精确参数优化结论。"
+}

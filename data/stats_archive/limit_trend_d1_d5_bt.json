@@ -1,0 +1,773 @@
+{
+ "ts": "2026-12-26 22:56:41",
+ "name": "涨停强趋势 D+1~D+5 盈利概率专项回测",
+ "cmd": "python smalltools/bt/limit_trend_d1_d5_bt.py --start 2023-01-01",
+ "start": "2023-01-01",
+ "end": "数据末端",
+ "n_signals_all": 23590,
+ "n_nonoverlap": 3850,
+ "entry_defs": {
+  "信号日收盘买": "以信号日 close 为成本，D+1..D+5 每日 close 比较",
+  "次日开盘买": "以 D+1 open 为成本，D+1..D+5 每日 close 比较"
+ },
+ "groups": {
+  "all": {
+   "信号日收盘买": {
+    "n": 3850,
+    "any_close_win_pct": 73.5,
+    "any_close_ge2_pct": 62.0,
+    "max_hi_ge2_pct": 82.1,
+    "daily": {
+     "D+1": {
+      "n": 3850,
+      "win_pct": 53.5,
+      "ge2_pct": 38.0,
+      "ge5_pct": 24.2,
+      "le_m5_pct": 12.8,
+      "mean": 1.355,
+      "median": 0.467
+     },
+     "D+2": {
+      "n": 3850,
+      "win_pct": 50.1,
+      "ge2_pct": 38.6,
+      "ge5_pct": 25.8,
+      "le_m5_pct": 20.1,
+      "mean": 1.435,
+      "median": 0.058
+     },
+     "D+3": {
+      "n": 3850,
+      "win_pct": 48.4,
+      "ge2_pct": 38.3,
+      "ge5_pct": 26.0,
+      "le_m5_pct": 26.2,
+      "mean": 1.173,
+      "median": -0.281
+     },
+     "D+4": {
+      "n": 3850,
+      "win_pct": 45.9,
+      "ge2_pct": 37.2,
+      "ge5_pct": 27.2,
+      "le_m5_pct": 30.8,
+      "mean": 0.968,
+      "median": -1.002
+     },
+     "D+5": {
+      "n": 3850,
+      "win_pct": 45.5,
+      "ge2_pct": 37.3,
+      "ge5_pct": 27.0,
+      "le_m5_pct": 32.5,
+      "mean": 0.99,
+      "median": -0.998
+     }
+    }
+   },
+   "次日开盘买": {
+    "n": 3850,
+    "any_close_win_pct": 65.5,
+    "any_close_ge2_pct": 55.3,
+    "max_hi_ge2_pct": 82.6,
+    "daily": {
+     "D+1": {
+      "n": 3850,
+      "win_pct": 47.2,
+      "ge2_pct": 35.1,
+      "ge5_pct": 21.2,
+      "le_m5_pct": 21.1,
+      "mean": 0.326,
+      "median": -0.305
+     },
+     "D+2": {
+      "n": 3850,
+      "win_pct": 44.6,
+      "ge2_pct": 33.9,
+      "ge5_pct": 23.0,
+      "le_m5_pct": 28.4,
+      "mean": 0.073,
+      "median": -0.855
+     },
+     "D+3": {
+      "n": 3850,
+      "win_pct": 44.1,
+      "ge2_pct": 35.0,
+      "ge5_pct": 24.1,
+      "le_m5_pct": 32.7,
+      "mean": -0.104,
+      "median": -1.291
+     },
+     "D+4": {
+      "n": 3850,
+      "win_pct": 43.0,
+      "ge2_pct": 34.2,
+      "ge5_pct": 24.3,
+      "le_m5_pct": 34.8,
+      "mean": -0.098,
+      "median": -1.53
+     },
+     "D+5": {
+      "n": 3850,
+      "win_pct": 42.3,
+      "ge2_pct": 34.9,
+      "ge5_pct": 25.2,
+      "le_m5_pct": 37.2,
+      "mean": -0.288,
+      "median": -1.913
+     }
+    }
+   }
+  },
+  "buy_signal": {
+   "信号日收盘买": {
+    "n": 1047,
+    "any_close_win_pct": 67.1,
+    "any_close_ge2_pct": 54.3,
+    "max_hi_ge2_pct": 75.5,
+    "daily": {
+     "D+1": {
+      "n": 1047,
+      "win_pct": 43.5,
+      "ge2_pct": 27.7,
+      "ge5_pct": 15.5,
+      "le_m5_pct": 14.6,
+      "mean": -0.11,
+      "median": -0.694
+     },
+     "D+2": {
+      "n": 1047,
+      "win_pct": 41.4,
+      "ge2_pct": 30.5,
+      "ge5_pct": 18.4,
+      "le_m5_pct": 24.2,
+      "mean": -0.305,
+      "median": -1.0
+     },
+     "D+3": {
+      "n": 1047,
+      "win_pct": 42.1,
+      "ge2_pct": 31.1,
+      "ge5_pct": 18.7,
+      "le_m5_pct": 29.6,
+      "mean": -0.493,
+      "median": -1.403
+     },
+     "D+4": {
+      "n": 1047,
+      "win_pct": 39.7,
+      "ge2_pct": 31.4,
+      "ge5_pct": 22.0,
+      "le_m5_pct": 34.0,
+      "mean": -0.506,
+      "median": -2.026
+     },
+     "D+5": {
+      "n": 1047,
+      "win_pct": 39.6,
+      "ge2_pct": 32.1,
+      "ge5_pct": 22.1,
+      "le_m5_pct": 36.8,
+      "mean": -0.623,
+      "median": -2.209
+     }
+    }
+   },
+   "次日开盘买": {
+    "n": 1047,
+    "any_close_win_pct": 66.0,
+    "any_close_ge2_pct": 54.7,
+    "max_hi_ge2_pct": 81.7,
+    "daily": {
+     "D+1": {
+      "n": 1047,
+      "win_pct": 46.2,
+      "ge2_pct": 32.7,
+      "ge5_pct": 18.7,
+      "le_m5_pct": 18.8,
+      "mean": 0.323,
+      "median": -0.282
+     },
+     "D+2": {
+      "n": 1047,
+      "win_pct": 44.3,
+      "ge2_pct": 33.4,
+      "ge5_pct": 21.2,
+      "le_m5_pct": 25.4,
+      "mean": 0.133,
+      "median": -0.925
+     },
+     "D+3": {
+      "n": 1047,
+      "win_pct": 43.4,
+      "ge2_pct": 33.3,
+      "ge5_pct": 23.0,
+      "le_m5_pct": 29.9,
+      "mean": 0.122,
+      "median": -1.336
+     },
+     "D+4": {
+      "n": 1047,
+      "win_pct": 43.4,
+      "ge2_pct": 34.0,
+      "ge5_pct": 22.3,
+      "le_m5_pct": 32.8,
+      "mean": 0.003,
+      "median": -1.333
+     },
+     "D+5": {
+      "n": 1047,
+      "win_pct": 43.2,
+      "ge2_pct": 35.2,
+      "ge5_pct": 24.1,
+      "le_m5_pct": 35.3,
+      "mean": 0.022,
+      "median": -1.647
+     }
+    }
+   }
+  },
+  "涨停强趋势": {
+   "信号日收盘买": {
+    "n": 1747,
+    "any_close_win_pct": 78.3,
+    "any_close_ge2_pct": 69.7,
+    "max_hi_ge2_pct": 88.6,
+    "daily": {
+     "D+1": {
+      "n": 1747,
+      "win_pct": 63.0,
+      "ge2_pct": 50.9,
+      "ge5_pct": 36.7,
+      "le_m5_pct": 13.1,
+      "mean": 2.94,
+      "median": 2.15
+     },
+     "D+2": {
+      "n": 1747,
+      "win_pct": 57.5,
+      "ge2_pct": 47.6,
+      "ge5_pct": 34.7,
+      "le_m5_pct": 19.0,
+      "mean": 3.159,
+      "median": 1.435
+     },
+     "D+3": {
+      "n": 1747,
+      "win_pct": 52.9,
+      "ge2_pct": 44.4,
+      "ge5_pct": 32.5,
+      "le_m5_pct": 26.3,
+      "mean": 2.548,
+      "median": 0.761
+     },
+     "D+4": {
+      "n": 1747,
+      "win_pct": 48.1,
+      "ge2_pct": 41.1,
+      "ge5_pct": 32.2,
+      "le_m5_pct": 30.7,
+      "mean": 2.212,
+      "median": -0.556
+     },
+     "D+5": {
+      "n": 1747,
+      "win_pct": 49.1,
+      "ge2_pct": 41.2,
+      "ge5_pct": 31.7,
+      "le_m5_pct": 31.7,
+      "mean": 2.411,
+      "median": -0.28
+     }
+    }
+   },
+   "次日开盘买": {
+    "n": 1747,
+    "any_close_win_pct": 62.7,
+    "any_close_ge2_pct": 54.4,
+    "max_hi_ge2_pct": 83.0,
+    "daily": {
+     "D+1": {
+      "n": 1747,
+      "win_pct": 46.4,
+      "ge2_pct": 36.9,
+      "ge5_pct": 24.0,
+      "le_m5_pct": 26.6,
+      "mean": 0.077,
+      "median": -0.615
+     },
+     "D+2": {
+      "n": 1747,
+      "win_pct": 42.0,
+      "ge2_pct": 32.9,
+      "ge5_pct": 23.8,
+      "le_m5_pct": 35.3,
+      "mean": -0.514,
+      "median": -1.642
+     },
+     "D+3": {
+      "n": 1747,
+      "win_pct": 41.3,
+      "ge2_pct": 33.4,
+      "ge5_pct": 24.2,
+      "le_m5_pct": 39.4,
+      "mean": -0.789,
+      "median": -2.237
+     },
+     "D+4": {
+      "n": 1747,
+      "win_pct": 39.7,
+      "ge2_pct": 32.6,
+      "ge5_pct": 24.7,
+      "le_m5_pct": 40.5,
+      "mean": -0.621,
+      "median": -2.445
+     },
+     "D+5": {
+      "n": 1747,
+      "win_pct": 38.9,
+      "ge2_pct": 32.8,
+      "ge5_pct": 25.5,
+      "le_m5_pct": 43.3,
+      "mean": -0.903,
+      "median": -3.108
+     }
+    }
+   }
+  },
+  "market_up>=3": {
+   "信号日收盘买": {
+    "n": 1873,
+    "any_close_win_pct": 75.5,
+    "any_close_ge2_pct": 65.3,
+    "max_hi_ge2_pct": 84.4,
+    "daily": {
+     "D+1": {
+      "n": 1873,
+      "win_pct": 56.8,
+      "ge2_pct": 41.9,
+      "ge5_pct": 28.0,
+      "le_m5_pct": 12.3,
+      "mean": 1.878,
+      "median": 0.865
+     },
+     "D+2": {
+      "n": 1873,
+      "win_pct": 52.9,
+      "ge2_pct": 40.8,
+      "ge5_pct": 27.2,
+      "le_m5_pct": 19.5,
+      "mean": 1.885,
+      "median": 0.46
+     },
+     "D+3": {
+      "n": 1873,
+      "win_pct": 50.2,
+      "ge2_pct": 39.5,
+      "ge5_pct": 26.6,
+      "le_m5_pct": 25.3,
+      "mean": 1.34,
+      "median": 0.077
+     },
+     "D+4": {
+      "n": 1873,
+      "win_pct": 45.3,
+      "ge2_pct": 37.5,
+      "ge5_pct": 27.5,
+      "le_m5_pct": 30.3,
+      "mean": 0.973,
+      "median": -1.031
+     },
+     "D+5": {
+      "n": 1873,
+      "win_pct": 45.5,
+      "ge2_pct": 37.7,
+      "ge5_pct": 28.0,
+      "le_m5_pct": 31.3,
+      "mean": 1.204,
+      "median": -0.96
+     }
+    }
+   },
+   "次日开盘买": {
+    "n": 1873,
+    "any_close_win_pct": 63.2,
+    "any_close_ge2_pct": 53.4,
+    "max_hi_ge2_pct": 81.5,
+    "daily": {
+     "D+1": {
+      "n": 1873,
+      "win_pct": 45.4,
+      "ge2_pct": 34.1,
+      "ge5_pct": 20.4,
+      "le_m5_pct": 23.4,
+      "mean": -0.051,
+      "median": -0.615
+     },
+     "D+2": {
+      "n": 1873,
+      "win_pct": 42.3,
+      "ge2_pct": 31.2,
+      "ge5_pct": 21.1,
+      "le_m5_pct": 31.9,
+      "mean": -0.567,
+      "median": -1.358
+     },
+     "D+3": {
+      "n": 1873,
+      "win_pct": 40.9,
+      "ge2_pct": 33.0,
+      "ge5_pct": 22.7,
+      "le_m5_pct": 36.0,
+      "mean": -0.877,
+      "median": -1.98
+     },
+     "D+4": {
+      "n": 1873,
+      "win_pct": 39.8,
+      "ge2_pct": 32.0,
+      "ge5_pct": 23.0,
+      "le_m5_pct": 37.3,
+      "mean": -0.677,
+      "median": -2.261
+     },
+     "D+5": {
+      "n": 1873,
+      "win_pct": 40.4,
+      "ge2_pct": 33.0,
+      "ge5_pct": 24.6,
+      "le_m5_pct": 39.2,
+      "mean": -0.844,
+      "median": -2.429
+     }
+    }
+   }
+  },
+  "score>=85": {
+   "信号日收盘买": {
+    "n": 60,
+    "any_close_win_pct": 80.0,
+    "any_close_ge2_pct": 76.7,
+    "max_hi_ge2_pct": 95.0,
+    "daily": {
+     "D+1": {
+      "n": 60,
+      "win_pct": 73.3,
+      "ge2_pct": 53.3,
+      "ge5_pct": 33.3,
+      "le_m5_pct": 5.0,
+      "mean": 3.227,
+      "median": 2.557
+     },
+     "D+2": {
+      "n": 60,
+      "win_pct": 63.3,
+      "ge2_pct": 48.3,
+      "ge5_pct": 31.7,
+      "le_m5_pct": 11.7,
+      "mean": 3.306,
+      "median": 1.718
+     },
+     "D+3": {
+      "n": 60,
+      "win_pct": 55.0,
+      "ge2_pct": 46.7,
+      "ge5_pct": 35.0,
+      "le_m5_pct": 28.3,
+      "mean": 3.013,
+      "median": 1.765
+     },
+     "D+4": {
+      "n": 60,
+      "win_pct": 40.0,
+      "ge2_pct": 38.3,
+      "ge5_pct": 31.7,
+      "le_m5_pct": 25.0,
+      "mean": 3.267,
+      "median": -1.495
+     },
+     "D+5": {
+      "n": 60,
+      "win_pct": 50.0,
+      "ge2_pct": 45.0,
+      "ge5_pct": 35.0,
+      "le_m5_pct": 33.3,
+      "mean": 4.148,
+      "median": -0.273
+     }
+    }
+   },
+   "次日开盘买": {
+    "n": 60,
+    "any_close_win_pct": 66.7,
+    "any_close_ge2_pct": 56.7,
+    "max_hi_ge2_pct": 88.3,
+    "daily": {
+     "D+1": {
+      "n": 60,
+      "win_pct": 48.3,
+      "ge2_pct": 35.0,
+      "ge5_pct": 21.7,
+      "le_m5_pct": 16.7,
+      "mean": 0.373,
+      "median": -0.21
+     },
+     "D+2": {
+      "n": 60,
+      "win_pct": 50.0,
+      "ge2_pct": 40.0,
+      "ge5_pct": 25.0,
+      "le_m5_pct": 31.7,
+      "mean": 0.002,
+      "median": -0.019
+     },
+     "D+3": {
+      "n": 60,
+      "win_pct": 40.0,
+      "ge2_pct": 33.3,
+      "ge5_pct": 31.7,
+      "le_m5_pct": 43.3,
+      "mean": 0.164,
+      "median": -2.5
+     },
+     "D+4": {
+      "n": 60,
+      "win_pct": 43.3,
+      "ge2_pct": 35.0,
+      "ge5_pct": 25.0,
+      "le_m5_pct": 40.0,
+      "mean": 0.93,
+      "median": -0.794
+     },
+     "D+5": {
+      "n": 60,
+      "win_pct": 41.7,
+      "ge2_pct": 33.3,
+      "ge5_pct": 25.0,
+      "le_m5_pct": 40.0,
+      "mean": 0.588,
+      "median": -2.334
+     }
+    }
+   }
+  },
+  "score75-85": {
+   "信号日收盘买": {
+    "n": 704,
+    "any_close_win_pct": 81.2,
+    "any_close_ge2_pct": 72.7,
+    "max_hi_ge2_pct": 90.1,
+    "daily": {
+     "D+1": {
+      "n": 704,
+      "win_pct": 67.0,
+      "ge2_pct": 53.7,
+      "ge5_pct": 39.2,
+      "le_m5_pct": 10.4,
+      "mean": 3.532,
+      "median": 2.803
+     },
+     "D+2": {
+      "n": 704,
+      "win_pct": 58.9,
+      "ge2_pct": 49.1,
+      "ge5_pct": 34.9,
+      "le_m5_pct": 17.8,
+      "mean": 3.334,
+      "median": 1.79
+     },
+     "D+3": {
+      "n": 704,
+      "win_pct": 54.5,
+      "ge2_pct": 45.0,
+      "ge5_pct": 32.5,
+      "le_m5_pct": 24.3,
+      "mean": 2.14,
+      "median": 1.175
+     },
+     "D+4": {
+      "n": 704,
+      "win_pct": 47.7,
+      "ge2_pct": 40.5,
+      "ge5_pct": 31.5,
+      "le_m5_pct": 29.5,
+      "mean": 1.632,
+      "median": -0.786
+     },
+     "D+5": {
+      "n": 704,
+      "win_pct": 48.0,
+      "ge2_pct": 40.6,
+      "ge5_pct": 31.7,
+      "le_m5_pct": 30.1,
+      "mean": 1.891,
+      "median": -0.355
+     }
+    }
+   },
+   "次日开盘买": {
+    "n": 704,
+    "any_close_win_pct": 58.9,
+    "any_close_ge2_pct": 51.4,
+    "max_hi_ge2_pct": 78.8,
+    "daily": {
+     "D+1": {
+      "n": 704,
+      "win_pct": 43.9,
+      "ge2_pct": 35.8,
+      "ge5_pct": 22.9,
+      "le_m5_pct": 29.8,
+      "mean": -0.484,
+      "median": -1.083
+     },
+     "D+2": {
+      "n": 704,
+      "win_pct": 39.3,
+      "ge2_pct": 29.8,
+      "ge5_pct": 20.6,
+      "le_m5_pct": 40.2,
+      "mean": -1.624,
+      "median": -2.512
+     },
+     "D+3": {
+      "n": 704,
+      "win_pct": 38.6,
+      "ge2_pct": 31.0,
+      "ge5_pct": 21.4,
+      "le_m5_pct": 41.9,
+      "mean": -2.007,
+      "median": -2.803
+     },
+     "D+4": {
+      "n": 704,
+      "win_pct": 35.9,
+      "ge2_pct": 30.0,
+      "ge5_pct": 22.9,
+      "le_m5_pct": 43.3,
+      "mean": -1.805,
+      "median": -3.11
+     },
+     "D+5": {
+      "n": 704,
+      "win_pct": 36.2,
+      "ge2_pct": 31.0,
+      "ge5_pct": 25.0,
+      "le_m5_pct": 46.0,
+      "mean": -2.196,
+      "median": -3.894
+     }
+    }
+   }
+  },
+  "score<75": {
+   "信号日收盘买": {
+    "n": 3086,
+    "any_close_win_pct": 71.5,
+    "any_close_ge2_pct": 59.2,
+    "max_hi_ge2_pct": 80.0,
+    "daily": {
+     "D+1": {
+      "n": 3086,
+      "win_pct": 50.0,
+      "ge2_pct": 34.1,
+      "ge5_pct": 20.5,
+      "le_m5_pct": 13.5,
+      "mean": 0.822,
+      "median": 0.0
+     },
+     "D+2": {
+      "n": 3086,
+      "win_pct": 47.8,
+      "ge2_pct": 36.0,
+      "ge5_pct": 23.6,
+      "le_m5_pct": 20.8,
+      "mean": 0.966,
+      "median": -0.308
+     },
+     "D+3": {
+      "n": 3086,
+      "win_pct": 46.9,
+      "ge2_pct": 36.6,
+      "ge5_pct": 24.4,
+      "le_m5_pct": 26.6,
+      "mean": 0.917,
+      "median": -0.662
+     },
+     "D+4": {
+      "n": 3086,
+      "win_pct": 45.7,
+      "ge2_pct": 36.5,
+      "ge5_pct": 26.2,
+      "le_m5_pct": 31.2,
+      "mean": 0.771,
+      "median": -1.014
+     },
+     "D+5": {
+      "n": 3086,
+      "win_pct": 44.8,
+      "ge2_pct": 36.4,
+      "ge5_pct": 25.8,
+      "le_m5_pct": 33.0,
+      "mean": 0.723,
+      "median": -1.154
+     }
+    }
+   },
+   "次日开盘买": {
+    "n": 3086,
+    "any_close_win_pct": 67.0,
+    "any_close_ge2_pct": 56.2,
+    "max_hi_ge2_pct": 83.3,
+    "daily": {
+     "D+1": {
+      "n": 3086,
+      "win_pct": 47.9,
+      "ge2_pct": 34.9,
+      "ge5_pct": 20.8,
+      "le_m5_pct": 19.2,
+      "mean": 0.51,
+      "median": -0.204
+     },
+     "D+2": {
+      "n": 3086,
+      "win_pct": 45.7,
+      "ge2_pct": 34.7,
+      "ge5_pct": 23.6,
+      "le_m5_pct": 25.6,
+      "mean": 0.462,
+      "median": -0.56
+     },
+     "D+3": {
+      "n": 3086,
+      "win_pct": 45.4,
+      "ge2_pct": 35.9,
+      "ge5_pct": 24.6,
+      "le_m5_pct": 30.4,
+      "mean": 0.324,
+      "median": -1.019
+     },
+     "D+4": {
+      "n": 3086,
+      "win_pct": 44.6,
+      "ge2_pct": 35.2,
+      "ge5_pct": 24.7,
+      "le_m5_pct": 32.8,
+      "mean": 0.272,
+      "median": -1.103
+     },
+     "D+5": {
+      "n": 3086,
+      "win_pct": 43.7,
+      "ge2_pct": 35.8,
+      "ge5_pct": 25.3,
+      "le_m5_pct": 35.2,
+      "mean": 0.13,
+      "median": -1.419
+     }
+    }
+   }
+  }
+ },
+ "conclusion": "见 groups 各分组信号日收盘买 / 次日开盘买的 D+1~D+5 逐日胜率与「任一 D 收盘盈利」概率；涨停强趋势入选多≠逐日胜率高，需结合 D+1 追高溢价与 max_hi_ge2_pct 决定是否等回踩兑现。",
+ "limits": "非重叠臂同票10交易日只取首信号；脏点整笔剔除；未扣手续费/印花税与打板滑点；次日开盘买未过滤一字板不可成交情形，属乐观上界。"
+}

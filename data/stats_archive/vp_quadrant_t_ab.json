@@ -1,0 +1,52 @@
+{
+ "asof": "2026-12-25 01:15:39",
+ "source": "data/minute_history/*.json + data/qmt_bridge/minute_export.json",
+ "rule": "高抛(窗高×0.999)→下窗低吸(低×1.001)；B 组在下窗放量下跌·高位/中位时改收盘买回",
+ "qty": 10000,
+ "fee_rate": 0.0006,
+ "min_fee": 6.0,
+ "day_count": 159,
+ "blocked_count": 376,
+ "baseline": {
+  "n": 30164,
+  "total_yuan": 473568677.6,
+  "avg_yuan": 15699.8,
+  "win_rate": 89.4,
+  "avg_win": 19656.31,
+  "avg_loss": -17603.85,
+  "pf": 9.399,
+  "max_dd_yuan": -936224.6
+ },
+ "vp_quadrant_gate": {
+  "n": 30164,
+  "total_yuan": 473812012.5,
+  "avg_yuan": 15707.86,
+  "win_rate": 89.3,
+  "avg_win": 19697.19,
+  "avg_loss": -17420.05,
+  "pf": 9.39,
+  "max_dd_yuan": -936224.6
+ },
+ "focus_588170": {
+  "baseline": {
+   "n": 18,
+   "total_yuan": 1351.5,
+   "avg_yuan": 75.08,
+   "win_rate": 94.4,
+   "avg_win": 82.48,
+   "avg_loss": -50.59,
+   "pf": 27.715,
+   "max_dd_yuan": -50.6
+  },
+  "vp_quadrant_gate": {
+   "n": 18,
+   "total_yuan": 1351.5,
+   "avg_yuan": 75.08,
+   "win_rate": 94.4,
+   "avg_win": 82.48,
+   "avg_loss": -50.59,
+   "pf": 27.715,
+   "max_dd_yuan": -50.6
+  }
+ }
+}

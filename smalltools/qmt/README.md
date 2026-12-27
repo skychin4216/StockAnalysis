@@ -39,3 +39,4 @@ DAT 导入、历史补全、心跳状态、模拟持仓与成交回写
 | `qmt_store_sync.py` | QMT 当日实时 → 本地 kline_store 单一写回（2026-11-26 用户定稿架构）。 | `python smalltools/qmt/qmt_store_sync.py` |
 | `qmt_instance_ctl.py` | QMT 客户端 / 策略实例运维（2026-12-06）：盘点活跃/僵死 reqid、开机自启、模型周期与历史起始；清僵死实例只能重启客户端（无 PC 侧停止运行中策略的 SDK 接口）。`--show-period` / `--set-period WBO_Meta 1d` 默认只读，加 `--apply` 才走「停→备份→写 peroid→启→核对 doRun m_period」。进程控制在 IDE 沙箱会被拦，须系统终端执行；exe「QMT 强制选择 → ⑦ 实例运维与周期」。 | `python smalltools/qmt/qmt_instance_ctl.py --status` |
 | `qmt_contract_meta.py` | QMT 合约/状态元数据 + WBO_Meta 全量 API 探测 + 可转债 T+0 数据的 PC 唯一消费端（2026-12-06）。 | `python smalltools/qmt/qmt_contract_meta.py --check` / `--full` / `--cb` |
+| `order_lifecycle_sim.py` | 交易挂单全生命周期离线模拟 + 日志核查（2026-12-27）：下单/撤单/未成交斜率涨跌/破位/超时/收盘/反T截止/重挂上限/冷却/桥接调用，隔离日志 `output/order_lifecycle_sim.jsonl`，绝不碰真实 QMT 队列。 | `python smalltools/qmt/order_lifecycle_sim.py` |

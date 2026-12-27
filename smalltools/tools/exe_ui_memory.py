@@ -43,7 +43,8 @@ def find_win():
     from pywinauto import Desktop
     for w in Desktop(backend="uia").windows():
         try:
-            if "智能量化交易系统" in w.window_text():
+            t = w.window_text()
+            if "智能量化交易系统" in t or (w.class_name() == "MainWindow" and "AutoQuant" in t):
                 return w
         except Exception:
             pass

@@ -87,18 +87,13 @@ class EtfTab(QWidget):
             p=DARK, refresh_cb=self.refresh,
             search_submit=self._on_search, search_text_cb=self._on_search)
         layout.addWidget(bar)
-        # 第二行（APK §9）：持仓成分 | 可以埋伏 + 页专属 extras
-        self.search_btn = QPushButton("票↔ETF")
-        self.search_btn.setToolTip("票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/etf_holdings.json）")
-        self.search_btn.clicked.connect(self.open_search)
-        self.lab_btn = QPushButton("思路实验室")
-        self.lab_btn.setToolTip("打开「ETF 选股思路实验室」")
-        self.lab_btn.clicked.connect(self.open_lab)
+        # 第二行（2026-12-27 同步 APK EtfHoldingsFragment）：持仓成分 | 可以埋伏
+        # APK 已无「思路实验室」「票↔ETF」两个额外按钮；删除以对齐 APK 控制条。
         row2, self.toggles = radar_tab_row(
             p=DARK,
             toggles=[("持仓成分", False, self._on_filter_change),
                      ("可以埋伏", False, self._on_filter_change)],
-            extras=[self.lab_btn, self.search_btn])
+            extras=[])
         layout.addWidget(row2)
         self.om_cb.stateChanged.connect(self._on_filter_change)
         self.p120_cb.stateChanged.connect(self._on_filter_change)
@@ -236,18 +231,3 @@ class EtfTab(QWidget):
             out.append(r)
         return out
 
-    def open_search(self):
-        """票 ↔ ETF 互查（与 APK ETF 页搜索同源：data/etf_holdings.json）。"""
-        try:
-            from ui.gui.etf_search_dialog import EtfSearchDialog
-        except ImportError:  # 独立运行时兜底
-            from etf_search_dialog import EtfSearchDialog  # type: ignore
-        EtfSearchDialog(self).exec_()
-
-    def open_lab(self):
-        """打开「ETF 选股思路实验室」（五条件选股 + 买卖/做T + 回测 + 网格拟合）。"""
-        try:
-            from ui.gui.etf_lab_dialog import EtfLabDialog
-        except ImportError:  # 独立运行时兜底
-            from etf_lab_dialog import EtfLabDialog  # type: ignore
-        EtfLabDialog(self).exec_()

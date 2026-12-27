@@ -19,8 +19,8 @@ from PyQt5.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel,
                              QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
-                             QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
-                             QWidget)
+                             QSplitter, QTabWidget, QTreeWidget, QTreeWidgetItem,
+                             QVBoxLayout, QWidget)
 
 
 def _args_list(a):
@@ -38,6 +38,41 @@ def _rel_script(s):
         if pre in s:
             return s.split(pre, 1)[1]
     return s
+
+
+# 别名 → 页面路径：用户常找的「数据管理 → 历史数据下载」是 QMT 客户端菜单，
+# 对应 exe 侧的「自动交易 → QMT数据」页（可看 DAT 覆盖/补数状态）。
+PAGE_ALIASES = {
+    "数据管理 → 历史数据下载": "自动交易 → QMT数据",
+    "历史数据下载": "自动交易 → QMT数据",
+    "QMT 历史数据下载": "自动交易 → QMT数据",
+    "QMT datadir": "自动交易 → QMT数据",
+}
+
+
+def page_index():
+    """从 apk_layout.TREE 生成 [(显示路径, 匹配文本)]，供命令中心搜索页面。"""
+    try:
+        from ui.gui import apk_layout as AL
+        tree = AL.TREE
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+
+    def walk(nodes, prefix):
+        for title, spec in nodes:
+            path = prefix + [title]
+            blob = " / ".join(path)
+            if isinstance(spec, str):
+                blob += " / " + spec
+            out.append((" → ".join(path), blob))
+            if isinstance(spec, list):
+                walk(spec, path)
+
+    walk(tree, [])
+    for alias, target in PAGE_ALIASES.items():
+        out.append((target, alias + " / " + target))
+    return out
 
 
 class ToolsTab(QWidget):
@@ -83,13 +118,23 @@ class ToolsTab(QWidget):
         lv = QVBoxLayout(left)
         lv.setContentsMargins(0, 0, 0, 0)
         lv.setSpacing(4)
+        # 2026-12-27：条件搜索 = 范围（全部/命令/页面）+ 关键字，页面命中可直接跳转
+        search = QHBoxLayout()
+        search.setSpacing(4)
+        self.scope_combo = QComboBox()
+        self.scope_combo.addItems(["全部", "命令", "页面"])
+        self.scope_combo.setMinimumHeight(28)
+        self.scope_combo.setToolTip("搜索范围：命令 / exe 页面（含 QMT 历史数据下载等入口）")
+        self.scope_combo.currentIndexChanged.connect(self._render_tree)
+        search.addWidget(self.scope_combo)
         self.filter_edit = QLineEdit()
-        self.filter_edit.setPlaceholderText("过滤命令 / 分组 / 参数")
+        self.filter_edit.setPlaceholderText("搜索命令 / 页面 / 分组 / 参数")
         self.filter_edit.setMinimumHeight(28)
         self.filter_edit.textChanged.connect(self._render_tree)
-        lv.addWidget(self.filter_edit)
+        search.addWidget(self.filter_edit, 1)
+        lv.addLayout(search)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["命令", "类型"])
+        self.tree.setHeaderLabels(["命令 / 页面", "类型"])
         self.tree.setColumnWidth(0, 250)
         self.tree.header().setStretchLastSection(True)
         self.tree.setMinimumWidth(300)
@@ -195,6 +240,7 @@ class ToolsTab(QWidget):
         self.args_edit.hide()
         self.preview_label.setText("")
         self.detail_text.setPlainText("")
+        self.btn_run.setText("▶ 执行")
         self.btn_run.setEnabled(False)
         self.btn_copy.setEnabled(False)
 
@@ -264,29 +310,54 @@ class ToolsTab(QWidget):
 
     def _render_tree(self, *_):
         kw = (self.filter_edit.text() or "").strip().lower()
+        scope = self.scope_combo.currentText()
         self.tree.blockSignals(True)
         self.tree.clear()
         groups = {}
         pick_item = None
-        for e in self.entries:
-            if not self._match(e, kw):
-                continue
-            g = e["group"]
-            parent = groups.get(g)
-            if parent is None:
-                parent = QTreeWidgetItem([g, ""])
+        show_cmd = scope in ("全部", "命令")
+        show_page = scope in ("全部", "页面") and bool(kw)
+        if show_page:
+            hits = {}
+            for path, blob in page_index():
+                if kw in blob.lower() and path not in hits:
+                    hits[path] = blob
+            if hits:
+                parent = QTreeWidgetItem(["📄 页面", "%d" % len(hits)])
                 parent.setFlags(parent.flags() & ~Qt.ItemIsSelectable)
-                parent.setForeground(0, QColor("#FFB74D"))
-                groups[g] = parent
+                parent.setForeground(0, QColor("#4FC3F7"))
                 self.tree.addTopLevelItem(parent)
-            child = QTreeWidgetItem([e["name"], e.get("source") or ""])
-            child.setData(0, Qt.UserRole, e)
-            child.setToolTip(0, e.get("desc") or e["name"])
-            if e.get("danger"):
-                child.setForeground(0, QColor("#ff5252"))
-            parent.addChild(child)
-            if self._cur is not None and e is self._cur:
-                pick_item = child
+                for path, blob in hits.items():
+                    pe = {"kind": "page", "group": "📄 页面",
+                          "name": path, "desc": "跳转到 exe 页面：%s" % path,
+                          "path": path, "source": "页面"}
+                    child = QTreeWidgetItem([path, "页面"])
+                    child.setData(0, Qt.UserRole, pe)
+                    child.setToolTip(0, blob)
+                    parent.addChild(child)
+                    if self._cur is not None and self._cur.get("kind") == "page" \
+                            and self._cur.get("path") == path:
+                        pick_item = child
+        if show_cmd:
+            for e in self.entries:
+                if not self._match(e, kw):
+                    continue
+                g = e["group"]
+                parent = groups.get(g)
+                if parent is None:
+                    parent = QTreeWidgetItem([g, ""])
+                    parent.setFlags(parent.flags() & ~Qt.ItemIsSelectable)
+                    parent.setForeground(0, QColor("#FFB74D"))
+                    groups[g] = parent
+                    self.tree.addTopLevelItem(parent)
+                child = QTreeWidgetItem([e["name"], e.get("source") or ""])
+                child.setData(0, Qt.UserRole, e)
+                child.setToolTip(0, e.get("desc") or e["name"])
+                if e.get("danger"):
+                    child.setForeground(0, QColor("#ff5252"))
+                parent.addChild(child)
+                if self._cur is not None and e is self._cur:
+                    pick_item = child
         self.tree.expandAll()
         self.tree.blockSignals(False)
         if pick_item is not None:
@@ -303,6 +374,17 @@ class ToolsTab(QWidget):
         self.detail_title.setText("%s / %s" % (e["group"], e["name"]))
         self.detail_desc.setText(e.get("desc") or "")
         self._pending_generic = None
+        if e["kind"] == "page":
+            self.func_combo.hide()
+            self.args_edit.hide()
+            self.preview_label.setText("跳转到：%s" % e["path"])
+            self.detail_text.setPlainText(e["desc"])
+            self.status.setText("已选页面：%s" % e["name"])
+            self.btn_run.setText("▶ 跳转")
+            self.btn_run.setEnabled(True)
+            self.btn_copy.setEnabled(True)
+            return
+        self.btn_run.setText("▶ 执行")
         if e["kind"] == "terminal":
             funcs = e.get("funcs") or []
             self.func_combo.blockSignals(True)
@@ -328,7 +410,7 @@ class ToolsTab(QWidget):
             try:
                 from ui.gui import tool_commands as tc
                 from ui.gui import py_runner
-                ph = tc.placeholders()
+                ph = tc.placeholders(self.args_edit.text())
                 argv = tc.build_argv(e, ph)
                 cwd = tc.expand(e.get("cwd") or "", ph) or (py_runner.repo_root() or "")
                 self._pending_generic = (argv, cwd)
@@ -369,8 +451,15 @@ class ToolsTab(QWidget):
             else:
                 self.preview_label.setText(("python smalltools/%s %s" % (e["script"], args)).rstrip())
         else:
-            if self._pending_generic:
+            try:
+                from ui.gui import tool_commands as tc
+                ph = tc.placeholders(self.args_edit.text())
+                self._pending_generic = (tc.build_argv(e, ph),
+                                         (self._pending_generic or (None, ""))[1])
                 self.preview_label.setText(" ".join(self._pending_generic[0]))
+            except Exception:  # noqa: BLE001
+                if self._pending_generic:
+                    self.preview_label.setText(" ".join(self._pending_generic[0]))
 
     # ── 执行 ──────────────────────────────────────────────────────
     def _full_terminal_cmd(self):
@@ -385,10 +474,60 @@ class ToolsTab(QWidget):
             self.status.setText("参数引号不配对：%s" % ex)
             return full, None
 
+    def _root_tabs(self):
+        """向上找 APK 结构主 QTabWidget（命令中心自身也嵌在标签树里）。"""
+        w = self.parent()
+        while w is not None:
+            if isinstance(w, QTabWidget) and w.count() >= 3:
+                tops = [w.tabText(i) for i in range(w.count())]
+                if "工作台" in tops or "股池" in tops:
+                    return w
+            w = w.parent()
+        return None
+
+    def _goto_page(self, path):
+        """按「一级 → 二级 → 三级」路径逐级跳转（与 apk_layout.goto_deep 同源）。"""
+        try:
+            from ui.gui import apk_layout as AL
+        except Exception as ex:  # noqa: BLE001
+            self.status.setText("❌ 页面跳转不可用：%s" % ex)
+            return False
+        root = self._root_tabs()
+        if root is None:
+            self.status.setText("❌ 未找到主标签树，无法跳转")
+            return False
+        cur = root
+        segs = [x.strip() for x in str(path).split("→") if x.strip()]
+        for seg in segs:
+            hit = None
+            for i in range(cur.count()):
+                if cur.tabText(i) == seg:
+                    hit = i
+                    break
+            if hit is None:
+                for i in range(cur.count()):
+                    if seg in cur.tabText(i):
+                        hit = i
+                        break
+            if hit is None:
+                ok = AL.goto_deep(cur, seg)
+                self.status.setText(("✅ 已跳转：%s" % path) if ok
+                                    else ("❌ 未找到页面：%s" % path))
+                return ok
+            cur.setCurrentIndex(hit)
+            w = cur.widget(hit)
+            if isinstance(w, QTabWidget):
+                cur = w
+        self.status.setText("✅ 已跳转：%s" % path)
+        return True
+
     def run_cur(self):
         if self._busy or not self._cur:
             return
         e = self._cur
+        if e["kind"] == "page":
+            self._goto_page(e["path"])
+            return
         if e["kind"] == "generic":
             if not self._pending_generic:
                 self.status.setText("命令不可用")
@@ -430,6 +569,10 @@ class ToolsTab(QWidget):
     def copy_cur(self):
         e = self._cur
         if not e:
+            return
+        if e["kind"] == "page":
+            QApplication.clipboard().setText(e["path"])
+            self.status.setText("⧉ 已复制页面路径：%s" % e["path"])
             return
         if e["kind"] == "generic":
             full = " ".join(self._pending_generic[0]) if self._pending_generic else ""

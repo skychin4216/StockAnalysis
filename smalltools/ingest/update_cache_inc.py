@@ -20,6 +20,7 @@ v5 (2026-09-10 决策):
     「低位埋伏/深跌」通道本来要买的票，与低吸通道天然冲突。
     盘段任何时候都拉全池 —— 宁可本轮晚到，不可丢票。
 """
+import gc
 import json
 import os
 import re
@@ -409,6 +410,8 @@ def main(argv=None):
             if conn:
                 _market_db.set_meta(conn, "latest_date", ds[-1])
                 conn.close()
+            del cache
+            gc.collect()
             return
         print(f"⚠ 全池最新 {ds[-1]}，但有 {len(stale)} 只落后 → 逐只补拉（目标 {ds[-1]}）：")
         for secid, last in stale[:30]:
@@ -427,6 +430,8 @@ def main(argv=None):
         if left:
             print(f"⚠ 仍落后 {len(left)} 只（源无目标日数据/停牌，需人工确认）：{left[:10]}")
         print(f"新日期范围: {nd[0]} ~ {nd[-1]} 共 {len(nd)} 交易日")
+        del cache
+        gc.collect()
         return
 
     # 判断是否「仅缺当日收盘根」→ 走批量实时快路径（224只 ≈ 8请求 ~20s）
@@ -528,6 +533,11 @@ def main(argv=None):
         conn.close()
     print(f"\n完成。失败 {len(fail)} 只: {fail[:10]}")
     print(f"新日期范围: {nd[0]} ~ {nd[-1]} 共 {len(nd)} 交易日, 总耗时 {time.time()-t0:.0f}s")
+    # 2026-12-27 内存纪律：exe 冻结态 CACHE_FILE=90MB qmt_kline_store.json，
+    # json.load 后 Python 对象约 474MB（解析峰值 ~1.4GB）。写盘后立刻释放，
+    # 避免后台保鲜线程结束前 GUI 长期挂在高位。
+    del cache
+    gc.collect()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,195 @@
+{
+ "ts": "2026-12-26 21:55:42",
+ "name": "t_patrol_bt",
+ "cmd": "python smalltools/bt/t_patrol_bt.py",
+ "n": 85,
+ "window": [
+  "2026-08-12",
+  "2026-12-21"
+ ],
+ "detail": "t_recs.jsonl 信号（剔除指数/误标 sz000001>100）；前向=信号日后第3交易日收盘/信号价-1；hit1%=未来3日最高/最低相对信号价>=1%",
+ "rows": [
+  {
+   "bucket": "T_BUY 全部",
+   "n": 53,
+   "mean_cl3": -2.1,
+   "median_cl3": -2.45,
+   "dir_win_pct": 43.4,
+   "hit1_pct": 49.1
+  },
+  {
+   "bucket": "T_BUY 剔除「趋势:下跌中」",
+   "n": 36,
+   "mean_cl3": -0.08,
+   "median_cl3": 0.55,
+   "dir_win_pct": 55.6,
+   "hit1_pct": 61.1
+  },
+  {
+   "bucket": "T_BUY 含「趋势:下跌中」(剔除)",
+   "n": 17,
+   "mean_cl3": -6.37,
+   "median_cl3": -8.59,
+   "dir_win_pct": 17.6,
+   "hit1_pct": 23.5
+  },
+  {
+   "bucket": "T_BUY 支撑低吸",
+   "n": 47,
+   "mean_cl3": -2.41,
+   "median_cl3": -3.07,
+   "dir_win_pct": 40.4,
+   "hit1_pct": 46.8
+  },
+  {
+   "bucket": "T_BUY 低开缺口",
+   "n": 6,
+   "mean_cl3": 0.3,
+   "median_cl3": 1.78,
+   "dir_win_pct": 66.7,
+   "hit1_pct": 66.7
+  },
+  {
+   "bucket": "RT_SELL 全部",
+   "n": 32,
+   "mean_cl3": -4.37,
+   "median_cl3": -3.23,
+   "dir_win_pct": 71.9,
+   "hit1_pct": 87.5
+  },
+  {
+   "bucket": "RT_SELL 早盘冲高",
+   "n": 12,
+   "mean_cl3": -8.92,
+   "median_cl3": -7.95,
+   "dir_win_pct": 100.0,
+   "hit1_pct": 100.0
+  },
+  {
+   "bucket": "RT_SELL 高开缺口",
+   "n": 12,
+   "mean_cl3": -6.81,
+   "median_cl3": -5.54,
+   "dir_win_pct": 91.7,
+   "hit1_pct": 91.7
+  },
+  {
+   "bucket": "RT_SELL 阻力高抛",
+   "n": 20,
+   "mean_cl3": -2.9,
+   "median_cl3": -2.26,
+   "dir_win_pct": 60.0,
+   "hit1_pct": 85.0
+  },
+  {
+   "bucket": "RT_SELL 机构:拉升中",
+   "n": 5,
+   "mean_cl3": -0.79,
+   "median_cl3": 0.07,
+   "dir_win_pct": 40.0,
+   "hit1_pct": 100.0
+  }
+ ],
+ "pairing": {
+  "fifo_old": {
+   "n": 20,
+   "win": 15,
+   "win_pct": 75.0,
+   "profit": 1138.79,
+   "same_day_pairs": 2,
+   "worst": [
+    {
+     "code": "sz002837",
+     "n": 1,
+     "win": 0,
+     "profit": -814.84,
+     "win_pct": 0.0,
+     "same_day_pairs": 0
+    },
+    {
+     "code": "sh600141",
+     "n": 3,
+     "win": 0,
+     "profit": -744.0,
+     "win_pct": 0.0,
+     "same_day_pairs": 0
+    },
+    {
+     "code": "sh600712",
+     "n": 1,
+     "win": 0,
+     "profit": -45.0,
+     "win_pct": 0.0,
+     "same_day_pairs": 1
+    },
+    {
+     "code": "sh510500",
+     "n": 1,
+     "win": 1,
+     "profit": 19.51,
+     "win_pct": 100.0,
+     "same_day_pairs": 0
+    },
+    {
+     "code": "sz159915",
+     "n": 2,
+     "win": 2,
+     "profit": 26.98,
+     "win_pct": 100.0,
+     "same_day_pairs": 0
+    }
+   ]
+  },
+  "sameday_lifo_new": {
+   "n": 20,
+   "win": 16,
+   "win_pct": 80.0,
+   "profit": 1620.35,
+   "same_day_pairs": 4,
+   "worst": [
+    {
+     "code": "sh600141",
+     "n": 3,
+     "win": 1,
+     "profit": -514.0,
+     "win_pct": 33.3,
+     "same_day_pairs": 1
+    },
+    {
+     "code": "sz002837",
+     "n": 1,
+     "win": 0,
+     "profit": -508.84,
+     "win_pct": 0.0,
+     "same_day_pairs": 0
+    },
+    {
+     "code": "sh600712",
+     "n": 1,
+     "win": 0,
+     "profit": -45.0,
+     "win_pct": 0.0,
+     "same_day_pairs": 1
+    },
+    {
+     "code": "sh510500",
+     "n": 1,
+     "win": 1,
+     "profit": 19.51,
+     "win_pct": 100.0,
+     "same_day_pairs": 0
+    },
+    {
+     "code": "sz159915",
+     "n": 2,
+     "win": 2,
+     "profit": 26.98,
+     "win_pct": 100.0,
+     "same_day_pairs": 0
+    }
+   ]
+  }
+ },
+ "pairing_delta": 481.56,
+ "conclusion": "T_BUY 整体3日-2.10%胜43.4%，主要来自「趋势:下跌中」-6.37%；剔除后-0.08%；RT_SELL 方向胜71.9%/hit187.5%；巡诊配对旧FIFO 1138.79元 → 同日优先+LIFO 1620.35元（差+481.56）"
+}

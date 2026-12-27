@@ -1,0 +1,466 @@
+{
+ "code": "588170",
+ "bar_min": 5,
+ "days": 244,
+ "window": [
+  "2025-12-23",
+  "2026-12-24"
+ ],
+ "deltas": {
+  "5": {
+   "clusters": 5351,
+   "valid": 1587,
+   "invalidated": 3764,
+   "same_day_opposite_outside_delta_valid": 1587,
+   "groups": {
+    "有效": {
+     "fwd30": {
+      "n": 1587,
+      "win_pct": 57.4,
+      "avg_pct": 0.245,
+      "median_pct": 0.164,
+      "payoff_ratio": 1.5,
+      "profit_factor": 2.03
+     },
+     "fwd60": {
+      "n": 1587,
+      "win_pct": 54.8,
+      "avg_pct": 0.203,
+      "median_pct": 0.124,
+      "payoff_ratio": 1.31,
+      "profit_factor": 1.59
+     },
+     "fwd_close": {
+      "n": 1587,
+      "win_pct": 53.3,
+      "avg_pct": 0.243,
+      "median_pct": 0.114,
+      "payoff_ratio": 1.21,
+      "profit_factor": 1.38
+     }
+    },
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 3764,
+      "win_pct": 47.2,
+      "avg_pct": -0.018,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.07,
+      "profit_factor": 0.95
+     },
+     "fwd60": {
+      "n": 3764,
+      "win_pct": 46.7,
+      "avg_pct": -0.047,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.04,
+      "profit_factor": 0.91
+     },
+     "fwd_close": {
+      "n": 3764,
+      "win_pct": 47.1,
+      "avg_pct": -0.098,
+      "median_pct": -0.0,
+      "payoff_ratio": 0.99,
+      "profit_factor": 0.88
+     }
+    }
+   }
+  },
+  "8": {
+   "clusters": 5351,
+   "valid": 1587,
+   "invalidated": 3764,
+   "same_day_opposite_outside_delta_valid": 1587,
+   "groups": {
+    "有效": {
+     "fwd30": {
+      "n": 1587,
+      "win_pct": 57.4,
+      "avg_pct": 0.245,
+      "median_pct": 0.164,
+      "payoff_ratio": 1.5,
+      "profit_factor": 2.03
+     },
+     "fwd60": {
+      "n": 1587,
+      "win_pct": 54.8,
+      "avg_pct": 0.203,
+      "median_pct": 0.124,
+      "payoff_ratio": 1.31,
+      "profit_factor": 1.59
+     },
+     "fwd_close": {
+      "n": 1587,
+      "win_pct": 53.3,
+      "avg_pct": 0.243,
+      "median_pct": 0.114,
+      "payoff_ratio": 1.21,
+      "profit_factor": 1.38
+     }
+    },
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 3764,
+      "win_pct": 47.2,
+      "avg_pct": -0.018,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.07,
+      "profit_factor": 0.95
+     },
+     "fwd60": {
+      "n": 3764,
+      "win_pct": 46.7,
+      "avg_pct": -0.047,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.04,
+      "profit_factor": 0.91
+     },
+     "fwd_close": {
+      "n": 3764,
+      "win_pct": 47.1,
+      "avg_pct": -0.098,
+      "median_pct": -0.0,
+      "payoff_ratio": 0.99,
+      "profit_factor": 0.88
+     }
+    }
+   }
+  },
+  "10": {
+   "clusters": 7262,
+   "valid": 600,
+   "invalidated": 6662,
+   "same_day_opposite_outside_delta_valid": 600,
+   "groups": {
+    "有效": {
+     "fwd30": {
+      "n": 600,
+      "win_pct": 56.7,
+      "avg_pct": 0.253,
+      "median_pct": 0.167,
+      "payoff_ratio": 1.49,
+      "profit_factor": 1.95
+     },
+     "fwd60": {
+      "n": 600,
+      "win_pct": 54.7,
+      "avg_pct": 0.218,
+      "median_pct": 0.154,
+      "payoff_ratio": 1.31,
+      "profit_factor": 1.58
+     },
+     "fwd_close": {
+      "n": 600,
+      "win_pct": 52.0,
+      "avg_pct": 0.249,
+      "median_pct": 0.103,
+      "payoff_ratio": 1.25,
+      "profit_factor": 1.35
+     }
+    },
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 6662,
+      "win_pct": 48.3,
+      "avg_pct": 0.024,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.15,
+      "profit_factor": 1.07
+     },
+     "fwd60": {
+      "n": 6662,
+      "win_pct": 47.5,
+      "avg_pct": -0.005,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.09,
+      "profit_factor": 0.99
+     },
+     "fwd_close": {
+      "n": 6662,
+      "win_pct": 48.1,
+      "avg_pct": -0.015,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.06,
+      "profit_factor": 0.98
+     }
+    }
+   }
+  },
+  "12": {
+   "clusters": 7262,
+   "valid": 600,
+   "invalidated": 6662,
+   "same_day_opposite_outside_delta_valid": 600,
+   "groups": {
+    "有效": {
+     "fwd30": {
+      "n": 600,
+      "win_pct": 56.7,
+      "avg_pct": 0.253,
+      "median_pct": 0.167,
+      "payoff_ratio": 1.49,
+      "profit_factor": 1.95
+     },
+     "fwd60": {
+      "n": 600,
+      "win_pct": 54.7,
+      "avg_pct": 0.218,
+      "median_pct": 0.154,
+      "payoff_ratio": 1.31,
+      "profit_factor": 1.58
+     },
+     "fwd_close": {
+      "n": 600,
+      "win_pct": 52.0,
+      "avg_pct": 0.249,
+      "median_pct": 0.103,
+      "payoff_ratio": 1.25,
+      "profit_factor": 1.35
+     }
+    },
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 6662,
+      "win_pct": 48.3,
+      "avg_pct": 0.024,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.15,
+      "profit_factor": 1.07
+     },
+     "fwd60": {
+      "n": 6662,
+      "win_pct": 47.5,
+      "avg_pct": -0.005,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.09,
+      "profit_factor": 0.99
+     },
+     "fwd_close": {
+      "n": 6662,
+      "win_pct": 48.1,
+      "avg_pct": -0.015,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.06,
+      "profit_factor": 0.98
+     }
+    }
+   }
+  },
+  "15": {
+   "clusters": 8417,
+   "valid": 226,
+   "invalidated": 8191,
+   "same_day_opposite_outside_delta_valid": 226,
+   "groups": {
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 8191,
+      "win_pct": 47.8,
+      "avg_pct": 0.013,
+      "median_pct": -0.0,
+      "payoff_ratio": 1.13,
+      "profit_factor": 1.04
+     },
+     "fwd60": {
+      "n": 8191,
+      "win_pct": 47.4,
+      "avg_pct": -0.008,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.09,
+      "profit_factor": 0.98
+     },
+     "fwd_close": {
+      "n": 8191,
+      "win_pct": 48.0,
+      "avg_pct": -0.005,
+      "median_pct": -0.0,
+      "payoff_ratio": 1.07,
+      "profit_factor": 0.99
+     }
+    },
+    "有效": {
+     "fwd30": {
+      "n": 226,
+      "win_pct": 49.1,
+      "avg_pct": 0.116,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.44,
+      "profit_factor": 1.39
+     },
+     "fwd60": {
+      "n": 226,
+      "win_pct": 45.1,
+      "avg_pct": 0.089,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.47,
+      "profit_factor": 1.21
+     },
+     "fwd_close": {
+      "n": 226,
+      "win_pct": 43.8,
+      "avg_pct": -0.04,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.22,
+      "profit_factor": 0.95
+     }
+    }
+   }
+  },
+  "30": {
+   "clusters": 9509,
+   "valid": 31,
+   "invalidated": 9478,
+   "same_day_opposite_outside_delta_valid": 31,
+   "groups": {
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 9478,
+      "win_pct": 46.0,
+      "avg_pct": -0.012,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.13,
+      "profit_factor": 0.97
+     },
+     "fwd60": {
+      "n": 9478,
+      "win_pct": 45.8,
+      "avg_pct": -0.028,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.11,
+      "profit_factor": 0.94
+     },
+     "fwd_close": {
+      "n": 9478,
+      "win_pct": 46.8,
+      "avg_pct": -0.025,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.1,
+      "profit_factor": 0.97
+     }
+    },
+    "有效": {
+     "fwd30": {
+      "n": 31,
+      "win_pct": 29.0,
+      "avg_pct": -0.394,
+      "median_pct": 0.0,
+      "payoff_ratio": 0.47,
+      "profit_factor": 0.19
+     },
+     "fwd60": {
+      "n": 31,
+      "win_pct": 29.0,
+      "avg_pct": -0.5,
+      "median_pct": 0.0,
+      "payoff_ratio": 0.39,
+      "profit_factor": 0.16
+     },
+     "fwd_close": {
+      "n": 31,
+      "win_pct": 25.8,
+      "avg_pct": -0.996,
+      "median_pct": -0.0,
+      "payoff_ratio": 0.27,
+      "profit_factor": 0.1
+     }
+    }
+   }
+  },
+  "45": {
+   "clusters": 9710,
+   "valid": 3,
+   "invalidated": 9707,
+   "same_day_opposite_outside_delta_valid": 3,
+   "groups": {
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 9707,
+      "win_pct": 45.7,
+      "avg_pct": -0.015,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.14,
+      "profit_factor": 0.96
+     },
+     "fwd60": {
+      "n": 9707,
+      "win_pct": 45.6,
+      "avg_pct": -0.027,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.12,
+      "profit_factor": 0.94
+     },
+     "fwd_close": {
+      "n": 9707,
+      "win_pct": 46.6,
+      "avg_pct": -0.025,
+      "median_pct": -0.0,
+      "payoff_ratio": 1.11,
+      "profit_factor": 0.97
+     }
+    },
+    "有效": {
+     "fwd30": {
+      "n": 3,
+      "win_pct": 0.0,
+      "avg_pct": -0.628,
+      "median_pct": -0.0,
+      "payoff_ratio": 0.0,
+      "profit_factor": 0.0
+     },
+     "fwd60": {
+      "n": 3,
+      "win_pct": 0.0,
+      "avg_pct": -0.68,
+      "median_pct": -0.0,
+      "payoff_ratio": 0.0,
+      "profit_factor": 0.0
+     },
+     "fwd_close": {
+      "n": 3,
+      "win_pct": 0.0,
+      "avg_pct": -1.446,
+      "median_pct": -0.0,
+      "payoff_ratio": 0.0,
+      "profit_factor": 0.0
+     }
+    }
+   }
+  },
+  "60": {
+   "clusters": 9759,
+   "valid": 0,
+   "invalidated": 9759,
+   "same_day_opposite_outside_delta_valid": 0,
+   "groups": {
+    "失效(时间差内反向)": {
+     "fwd30": {
+      "n": 9759,
+      "win_pct": 45.6,
+      "avg_pct": -0.014,
+      "median_pct": -0.0,
+      "payoff_ratio": 1.14,
+      "profit_factor": 0.96
+     },
+     "fwd60": {
+      "n": 9759,
+      "win_pct": 45.6,
+      "avg_pct": -0.026,
+      "median_pct": 0.0,
+      "payoff_ratio": 1.12,
+      "profit_factor": 0.94
+     },
+     "fwd_close": {
+      "n": 9759,
+      "win_pct": 46.5,
+      "avg_pct": -0.025,
+      "median_pct": -0.0,
+      "payoff_ratio": 1.11,
+      "profit_factor": 0.97
+     }
+    }
+   }
+  }
+ },
+ "recommended_delta_min": 10
+}

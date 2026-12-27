@@ -1,0 +1,163 @@
+{
+  "date": "2026-12-27",
+  "method": "三类买点右侧确认 A/B 形态回测（上证中阳 D0 后 D1 入场确认）+ 满仓滚动自适应阈值分档",
+  "rules": {
+    "A_缩量小阴冲高回落": "实体<=0.8%、量<=中阳量×0.85、high>中阳收盘",
+    "B_放量低开探底回升": "平/低开<=1.003×中阳收、high<=1.015×中阳收、low<开盘×0.990、close>low×1.003、量>=中阳量"
+  },
+  "sh_groups": {
+    "BASE": {
+      "n": 254,
+      "sh_d1_mean": -0.082,
+      "sh_d1_win": 50.8,
+      "sh_d3_mean": 0.204,
+      "sh_d3_win": 51.6,
+      "sh_d5_mean": 0.183,
+      "pool5_cum": 0.722
+    },
+    "A": {
+      "n": 21,
+      "sh_d1_mean": 0.215,
+      "sh_d1_win": 66.7,
+      "sh_d3_mean": 0.478,
+      "sh_d3_win": 61.9,
+      "sh_d5_mean": 0.117,
+      "pool5_cum": 0.216
+    },
+    "B": {
+      "n": 6,
+      "sh_d1_mean": 1.257,
+      "sh_d1_win": 66.7,
+      "sh_d3_mean": 0.184,
+      "sh_d3_win": 50.0,
+      "sh_d5_mean": -2.171,
+      "pool5_cum": -1.806
+    },
+    "NEITHER": {
+      "n": 227,
+      "sh_d1_mean": -0.145,
+      "sh_d1_win": 48.9,
+      "sh_d3_mean": 0.179,
+      "sh_d3_win": 50.7,
+      "sh_d5_mean": 0.251,
+      "pool5_cum": 0.836
+    }
+  },
+  "four_index_confirm_days": 143,
+  "four_index_kind_hits": {
+    "A": 68,
+    "B": 75
+  },
+  "recent_confirm_examples": [
+    [
+      "2025-06-10",
+      [
+        "B放量探底回升"
+      ]
+    ],
+    [
+      "2025-08-26",
+      [
+        "A缩量冲高回落"
+      ]
+    ],
+    [
+      "2025-09-02",
+      [
+        "B放量探底回升"
+      ]
+    ],
+    [
+      "2025-09-08",
+      [
+        "B放量探底回升"
+      ]
+    ],
+    [
+      "2025-10-16",
+      [
+        "A缩量冲高回落"
+      ]
+    ],
+    [
+      "2026-01-13",
+      [
+        "B放量探底回升"
+      ]
+    ],
+    [
+      "2026-05-08",
+      [
+        "B放量探底回升"
+      ]
+    ],
+    [
+      "2026-09-21",
+      [
+        "A缩量冲高回落"
+      ]
+    ]
+  ],
+  "adaptive_abandon_samples": [
+    {
+      "code": "sh588170",
+      "price": 0.706,
+      "tick": 0.001,
+      "amp20_yuan": 0.036,
+      "abandon_ticks": 4.0,
+      "abandon_yuan": 0.004,
+      "abandon_pct": 0.57,
+      "cap_ticks": 1.0,
+      "cap_price": 0.707,
+      "source": "manual_ticks/by_code"
+    },
+    {
+      "code": "sh512880",
+      "price": 0.961,
+      "tick": 0.001,
+      "amp20_yuan": 0.01,
+      "abandon_ticks": 2.0,
+      "abandon_yuan": 0.002,
+      "abandon_pct": 0.21,
+      "cap_ticks": 1.0,
+      "cap_price": 0.962,
+      "source": "auto_amp20/global"
+    },
+    {
+      "code": "sh510300",
+      "price": 3.99,
+      "tick": 0.001,
+      "amp20_yuan": 0.043,
+      "abandon_ticks": 5.0,
+      "abandon_yuan": 0.005,
+      "abandon_pct": 0.13,
+      "cap_ticks": 1.0,
+      "cap_price": 3.991,
+      "source": "auto_amp20/global"
+    },
+    {
+      "code": "sh601398",
+      "price": 9.0,
+      "tick": 0.01,
+      "amp20_yuan": 0.18,
+      "abandon_ticks": 2.0,
+      "abandon_yuan": 0.02,
+      "abandon_pct": 0.22,
+      "cap_ticks": 1.0,
+      "cap_price": 9.01,
+      "source": "auto_amp20/global"
+    },
+    {
+      "code": "sh600519",
+      "price": 1531.44,
+      "tick": 0.01,
+      "amp20_yuan": 32.74,
+      "abandon_ticks": 393.0,
+      "abandon_yuan": 3.93,
+      "abandon_pct": 0.26,
+      "cap_ticks": 98.0,
+      "cap_price": 1532.42,
+      "source": "auto_amp20/global"
+    }
+  ]
+}

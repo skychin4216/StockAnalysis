@@ -1,0 +1,88 @@
+{
+ "ts": "2026-12-26 22:24:15",
+ "name": "三周期选股同窗口回归 + 三类买点接短线 on/off A/B（2026-12-26）",
+ "cmd": "python smalltools/bt/usecase_bt_accuracy.py --start 2024-01-01 --end 2026-12-21 --step 2",
+ "window": {
+  "start": "2024-01-01",
+  "end": "2026-12-21",
+  "step": 2,
+  "anchor": "month"
+ },
+ "engine_fp": {
+  "baseline_20261221": "5630ca3e4380f415",
+  "current": "7c3382597d51a76f"
+ },
+ "n": 18,
+ "rows": [
+  {
+   "period": "短线",
+   "n": 38,
+   "wr": 50.0,
+   "avg": 3.03,
+   "pf": 2.6,
+   "cum": 115.25,
+   "mdd": -30.95,
+   "wr_delta_pp": -5.8,
+   "avg_delta_pp": -0.83,
+   "n_delta": -5
+  },
+  {
+   "period": "中线",
+   "n": 38,
+   "wr": 65.8,
+   "avg": 6.87,
+   "pf": 2.68,
+   "cum": 260.9,
+   "mdd": -61.66,
+   "wr_delta_pp": -2.4,
+   "avg_delta_pp": -1.38,
+   "n_delta": -6
+  },
+  {
+   "period": "长线",
+   "n": 11,
+   "wr": 81.8,
+   "avg": 16.75,
+   "pf": 12.45,
+   "cum": 184.27,
+   "mdd": -9.39,
+   "wr_delta_pp": -2.8,
+   "avg_delta_pp": 1.77,
+   "n_delta": -2
+  },
+  {
+   "period": "基金",
+   "n": 2,
+   "wr": 100.0,
+   "avg": 20.94,
+   "pf": null,
+   "cum": 41.87,
+   "mdd": 0.0,
+   "wr_delta_pp": 0.0,
+   "avg_delta_pp": 0.0,
+   "n_delta": 0
+  }
+ ],
+ "short_buy_point_ab": {
+  "on": {
+   "n": 38,
+   "wr": 50.0,
+   "avg": 3.03,
+   "pf": 2.6,
+   "cum": 115.25,
+   "mdd": -30.95
+  },
+  "off": {
+   "n": 38,
+   "wr": 50.0,
+   "avg": 3.03,
+   "pf": 2.6,
+   "cum": 115.25,
+   "mdd": -30.95
+  },
+  "cmd_off": "SHORT_BUY_POINT_BASE=off python smalltools/bt/usecase_bt_accuracy.py --start 2024-01-01 --end 2026-12-21 --step 2 --types 短线 --no-save",
+  "delta": "0.0pp / 0 笔差异"
+ },
+ "conclusion": "同窗口同 step 但 engine_fp 不同，pp 差值只看方向：短线 55.8%→50.0%(-5.8pp)、均+3.86%→+3.03%、PF3.61→2.60；中线 68.2%→65.8%(-2.4pp)、均+8.25%→+6.87%、累计+363.18%→+260.90%；长线/基金不变。回落主要来自 12-25/26 的共振信号日口径细化 + pick_quality_gate 硬门槛等选股改动（非本轮三类买点/满仓滚动接入）。三类买点接短线 on/off 在 18 锚点上完全零差异：当前 SHORT_IDX_GATE 默认 report 本就不清空候选，三类买点主要生效为底仓标注 + 闸后空仓兜底，以及 SHORT_IDX_GATE=on 时的豁免。另修复 pick_quality_gate 历史锚点读最新全量 K 线导致回测全灭/未来函数的 bug（生产当日口径等价）。",
+ "limits": "18 锚点（2024-01-01~2026-12-21 step2）；engine_fp 变更，不可把 pp 当精确提升；未扣手续费/滑点。"
+}

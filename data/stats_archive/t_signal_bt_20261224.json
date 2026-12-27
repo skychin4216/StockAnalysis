@@ -1,0 +1,20 @@
+{
+  "ts": "2026-12-24 12:35:00",
+  "name": "做T定性引擎信号 vs 无脑每日做T（限价单口径）",
+  "cmd": "python smalltools/t/t_trade_backtest.py --sample 30",
+  "window": "2024-01-01 ~ 2026-12-23",
+  "params": {"sample": 30, "entry_offset": 0.01, "target_pct": 0.015, "cost_pct": 0.15},
+  "n_signals": 12179,
+  "rows": [
+    {"arm": "正T(信号)", "n": 3711, "win_pct": 76.2, "avg_pct": 0.5759, "pf": 0.77},
+    {"arm": "无脑正T(基线)", "n": 12096, "win_pct": 78.4, "avg_pct": 0.6133, "pf": 0.71},
+    {"arm": "反T(信号)", "n": 3441, "win_pct": 77.3, "avg_pct": 0.4814, "pf": 0.58},
+    {"arm": "无脑反T(基线)", "n": 12709, "win_pct": 76.6, "avg_pct": 0.4727, "pf": 0.60}
+  ],
+  "conclusion": "信号筛选相对无脑每日做T没有明显超额：正T胜率76.2%<78.4%、均值0.5759<0.6133，仅PF 0.77>0.71；反T胜率/均值略高0.7pp/0.0087pp但PF 0.58<0.60。收益主要来自日内波动与固定价差/费用结构，而非择时信号；生产应把闸门重点放在差价≥费用、T+1、单日次数与亏损停手，而不是继续叠加择时条件。",
+  "limits": [
+    "日线 OHLC 限价单模拟，无法判定日内 high/low 先后顺序，成交与完成率偏乐观",
+    "成本 0.15 个百分点为固定假设，未逐票按 tick/最低 6 元费用建模",
+    "日志含 bootstrap 警告「t_trade modules register skipped: register_t_trade_modules」，属 import 顺序成环（见 ARCHITECTURE.md:185），不影响本回测纯函数口径"
+  ]
+}

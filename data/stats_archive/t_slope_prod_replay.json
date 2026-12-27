@@ -1,0 +1,72 @@
+{
+ "generated": "2026-12-27 20:33:01",
+ "date": "20261225",
+ "code": "588170.SH",
+ "n_minutes": 240,
+ "prod_config": {
+  "slope_enabled": true,
+  "slope_window_min": 2.0,
+  "slope_min_samples": 3,
+  "slope_min_span_sec": 60,
+  "slope_min_pct": 0.3,
+  "slope_min_consistency": 0.7,
+  "sell_replace_mode": "ticks",
+  "sell_replace_ticks": 1,
+  "sell_replace_max_pct": 0.0015
+ },
+ "sides": {
+  "buy": {
+   "actions": {
+    "hold": 28,
+    "cancel": 212
+   },
+   "slope_triggers": {
+    "cancel:上": 6,
+    "hold:下": 5
+   },
+   "slope_replace_samples": []
+  },
+  "sell": {
+   "actions": {
+    "hold": 61,
+    "replace": 179
+   },
+   "slope_triggers": {
+    "hold:上": 3,
+    "replace:下": 21
+   },
+   "slope_replace_samples": [
+    {
+     "hm": "09:42",
+     "cur": 0.735,
+     "new_price": 0.734
+    },
+    {
+     "hm": "09:43",
+     "cur": 0.734,
+     "new_price": 0.733
+    },
+    {
+     "hm": "09:44",
+     "cur": 0.731,
+     "new_price": 0.73
+    },
+    {
+     "hm": "09:53",
+     "cur": 0.731,
+     "new_price": 0.73
+    },
+    {
+     "hm": "09:54",
+     "cur": 0.73,
+     "new_price": 0.729
+    },
+    {
+     "hm": "10:01",
+     "cur": 0.731,
+     "new_price": 0.73
+    }
+   ]
+  }
+ }
+}

@@ -81,6 +81,17 @@ BUILTIN_COMMANDS = [
      "desc": "qmt_dat_import --check（看 DAT 落后到哪天）",
      "argv": ["{python}", "{smalltools}/qmt/qmt_dat_import.py", "--check"],
      "cwd": "{repo}"},
+    # 2026-12-27：用户找不到 QMT 客户端「数据管理 → 历史数据下载」。
+    # 该菜单在 QMT 客户端内（极简版旧区间 1m 只能手工补），exe 侧提供直达数据目录入口；
+    # 命令中心搜「历史数据下载」也能命中并跳转到 自动交易→QMT数据 页。
+    {"group": "数据", "name": "打开 QMT 数据目录（历史数据下载）",
+     "desc": "打开 D:\\QMT\\datadir；旧区间1m/日线缺口需在 QMT 客户端「数据管理 → 历史数据下载」手工补",
+     "argv": ["cmd.exe", "/c", "start", "", "D:\\QMT\\datadir"],
+     "cwd": "{repo}"},
+    {"group": "数据", "name": "交易挂单全生命周期模拟",
+     "desc": "order_lifecycle_sim.py —— 下单/撤单/未成交斜率涨跌/超时/冷却/日志全场景离线验证（不碰真实QMT队列）",
+     "argv": ["{python}", "{smalltools}/qmt/order_lifecycle_sim.py"],
+     "cwd": "{repo}"},
     {"group": "数据", "name": "K 线复权体检",
      "desc": "kline_rebuild --audit（价格事实源健康度）",
      "argv": ["{python}", "{smalltools}/kline/kline_rebuild.py", "--audit"],
@@ -139,6 +150,56 @@ BUILTIN_COMMANDS = [
      "argv": ["{python}", "{repo}/AutoQuant/build.py", "--mode", "1",
               "--no-pause", "--kill"],
      "cwd": "{repo}", "danger": True},
+
+    # 做T / 分时 / 冒烟复现命令（2026-12-27）
+    {"group": "做T复现", "name": "588170 动态切换回测",
+     "desc": "t_588170_dynamic_switch.py —— T-1+缺口每日一档动态切换，输出胜率/净利/PF/回撤到 stats_archive",
+     "argv": ["{python}", "{smalltools}/bt/t_588170_dynamic_switch.py"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "588170 策略优化回测",
+     "desc": "t_588170_strategy_opt.py —— T-1指数/MA×缺口×强次日买回×正T对照（243日1m）",
+     "argv": ["{python}", "{smalltools}/bt/t_588170_strategy_opt.py"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "588170 做T预检",
+     "desc": "t_preflight.py --code 588170 —— 当前缺口/T-1指数/MA5·10 → REVERSE_T/FORWARD_T/NO_T",
+     "argv": ["{python}", "{smalltools}/t/t_preflight.py", "--code", "588170"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "红利ETF+高息股 1m 分时下载",
+     "desc": "dividend_minute_fetch.py —— 12红利ETF+94高息股分时落 data/minute_history/dividend_t/，供做T模拟",
+     "argv": ["{python}", "{smalltools}/dividend/dividend_minute_fetch.py"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "QMT 分钟补数状态",
+     "desc": "qmt_minute_backfill.py --status —— 全池1m滚动补数进度与当日落盘数",
+     "argv": ["{python}", "{smalltools}/qmt/qmt_minute_backfill.py", "--status"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "备选池分时图下载（可输入个股/描述）",
+     "desc": "参数留空=备选池；可输入 588170,002475 或「安装今天雷达top10的分时数据」「安装今天竞价龙头的分时数据」",
+     "argv": ["{python}", "{smalltools}/qmt/qmt_minute_backfill.py", "--text", "{args}"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "备选池分时覆盖",
+     "desc": "qmt_minute_backfill.py --pool-status —— 备选池1m覆盖率与缺失票",
+     "argv": ["{python}", "{smalltools}/qmt/qmt_minute_backfill.py", "--pool-status"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "QMT 全景状态",
+     "desc": "qmt_status.py —— QMT版本/心跳/K线导出/桥接文件新鲜度",
+     "argv": ["{python}", "{smalltools}/qmt/qmt_status.py"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "exe 全UI离屏冒烟",
+     "desc": "exe_smoke_full.py —— 15组页面/按钮检查 + 模态弹窗自动确认，输出 output/exe_smoke_report.json",
+     "argv": ["{python}", "{smalltools}/tools/exe_smoke_full.py"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "exe 实机UIA全控件冒烟",
+     "desc": "exe_ui_smoke_sweep.py —— 自动启动exe+UIA点遍页签/安全按钮+同PID弹窗自动点OK",
+     "argv": ["{python}", "{smalltools}/tools/exe_ui_smoke_sweep.py"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "588170 时段桶粒度与14:45 A/B",
+     "desc": "t_588170_bucket_granularity.py —— 3/5/15/30min桶画像+5min启动网格+14:40→14:45对照",
+     "argv": ["{python}", "{smalltools}/bt/t_588170_bucket_granularity.py"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "做T时段参数（统计结论）",
+     "desc": "t/t_common.py —— 显示 14:45 截止/统计自动分桶与最佳启动窗口（可在做T参数弹窗覆盖）",
+     "argv": ["{python}", "{smalltools}/t/t_common.py"],
+     "cwd": "{repo}"},
 ]
 
 
@@ -157,9 +218,13 @@ def _adb_path() -> str:
     return "adb"
 
 
-def placeholders() -> dict:
-    """占位符 → 实际路径。exe 模式下 python_exe 会去找系统 python。"""
-    ph = {"{exe}": os.path.dirname(os.path.abspath(__file__))}
+def placeholders(args: str = "") -> dict:
+    """占位符 → 实际路径。exe 模式下 python_exe 会去找系统 python。
+
+    `{args}` = 命令表「参数」框输入；留空默认「备选池」（按需下载命令空输入即补备选池）。
+    """
+    ph = {"{exe}": os.path.dirname(os.path.abspath(__file__)),
+          "{args}": (args or "").strip() or "备选池"}
     try:
         from ui.gui import py_runner as _pr
         ph["{python}"] = _pr.python_exe() or "python"

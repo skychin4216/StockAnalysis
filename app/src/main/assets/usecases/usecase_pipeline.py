@@ -608,9 +608,9 @@ def _stock_pool(ctx, node, inputs):
         pool = [cid for cid in ctx.cache
                 if not cid.startswith(("sh000", "sz399", "sh880", "bj"))
                 and len(ctx.cache[cid].get("snaps", [])) >= 20]
-        black = ("ST", "退", "北交")
+        black = ("ST", "PT", "退", "北交")
         pool = [c for c in pool
-                if not any(b in (ctx.cache[c].get("name") or "") for b in black)]
+                if not any(b in (ctx.cache[c].get("name") or "").upper() for b in black)]
         ctx.stock_pool = pool
     return ctx.stock_pool
 

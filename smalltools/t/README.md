@@ -25,3 +25,4 @@
 | `t_trade_backtest.py` | 做T定性引擎（_t_trade_usecase）历史回测（2026-10-07 新增）。 | `python smalltools/t/t_trade_backtest.py` |
 | `t_trade_usecase.py` | PC 端做T定性引擎（2026-10-07 移植自 APK TTradePipelineNodes.kt / TInstIntentNode / TSign | `python smalltools/t/t_trade_usecase.py` |
 | `tt_gap.py` | 开盘跳空缺口做T信号算法(tt_gap)（2026-10-21 整合）。 | `python smalltools/t/tt_gap.py` |
+| `t_common.py` | 做T算法公共制度参数单一事实源（2026-12-27）：反T截止 14:45 / 超时 90 分 / ≤2 轮 / 不追高 / 费用模型 / 分桶候选；统计自动结论 `data/t_timing_auto.json` + 可选 UI 覆盖 `data/t_timing_config.json`；APK `AutoTradeExecutor.REVERSE_T_CUTOFF_MIN` 镜像同口径。 | `python smalltools/t/t_common.py` |

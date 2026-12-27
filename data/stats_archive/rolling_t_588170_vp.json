@@ -1,0 +1,698 @@
+{
+ "asof": "2026-12-25 01:08:51",
+ "code": "588170",
+ "source": "data/minute_history/20261217,18,23,24.json (+minute_export)",
+ "days": [
+  "20261217",
+  "20261218",
+  "20261223",
+  "20261224"
+ ],
+ "caliber": "1m 事件驱动反T：锚定当日开盘，高抛=开盘+step/2 → 回落 高抛-step 买回；每日≤3轮、窗口09:30~14:30、14:45后未回落强平；qty=20000；费=2×max(6, qty×px×0.0003)",
+ "vp_rules": "买回：放量下跌·高位/中位 → 暂不低吸；高抛：缩量拉升·低位 → 暂缓高抛",
+ "steps": [
+  "0.004",
+  "0.006",
+  "0.008",
+  "0.010",
+  "0.012",
+  "0.015"
+ ],
+ "variants": {
+  "0.004": {
+   "baseline": {
+    "step": 0.004,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 10,
+    "forced": 1,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 440.0,
+    "per_day_yuan": 110.0,
+    "rounds_per_day": 2.5,
+    "forced_rate": 10.0,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 204.0,
+      "rounds": 3,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 204.0,
+      "rounds": 3,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 68.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -36.0,
+      "rounds": 3,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   },
+   "vp_gate": {
+    "step": 0.004,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 10,
+    "forced": 1,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 440.0,
+    "per_day_yuan": 110.0,
+    "rounds_per_day": 2.5,
+    "forced_rate": 10.0,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 204.0,
+      "rounds": 3,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 204.0,
+      "rounds": 3,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 68.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -36.0,
+      "rounds": 3,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   }
+  },
+  "0.006": {
+   "baseline": {
+    "step": 0.006,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 9,
+    "forced": 2,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 592.0,
+    "per_day_yuan": 148.0,
+    "rounds_per_day": 2.25,
+    "forced_rate": 22.2,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 184.0,
+      "rounds": 3,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 324.0,
+      "rounds": 3,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 108.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -24.0,
+      "rounds": 2,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   },
+   "vp_gate": {
+    "step": 0.006,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 9,
+    "forced": 2,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 592.0,
+    "per_day_yuan": 148.0,
+    "rounds_per_day": 2.25,
+    "forced_rate": 22.2,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 184.0,
+      "rounds": 3,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 324.0,
+      "rounds": 3,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 108.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -24.0,
+      "rounds": 2,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   }
+  },
+  "0.008": {
+   "baseline": {
+    "step": 0.008,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 7,
+    "forced": 3,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 656.0,
+    "per_day_yuan": 164.0,
+    "rounds_per_day": 1.75,
+    "forced_rate": 42.9,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 108.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 384.0,
+      "rounds": 3,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 148.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": 16.0,
+      "rounds": 2,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   },
+   "vp_gate": {
+    "step": 0.008,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 7,
+    "forced": 3,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 656.0,
+    "per_day_yuan": 164.0,
+    "rounds_per_day": 1.75,
+    "forced_rate": 42.9,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 108.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 384.0,
+      "rounds": 3,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 148.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": 16.0,
+      "rounds": 2,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   }
+  },
+  "0.010": {
+   "baseline": {
+    "step": 0.01,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 4,
+    "forced": 2,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 472.0,
+    "per_day_yuan": 118.0,
+    "rounds_per_day": 1.0,
+    "forced_rate": 50.0,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 128.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 188.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 188.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -32.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   },
+   "vp_gate": {
+    "step": 0.01,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 4,
+    "forced": 2,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 472.0,
+    "per_day_yuan": 118.0,
+    "rounds_per_day": 1.0,
+    "forced_rate": 50.0,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 128.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 188.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 188.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -32.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   }
+  },
+  "0.012": {
+   "baseline": {
+    "step": 0.012,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 4,
+    "forced": 2,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 592.0,
+    "per_day_yuan": 148.0,
+    "rounds_per_day": 1.0,
+    "forced_rate": 50.0,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 148.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 228.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 228.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -12.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   },
+   "vp_gate": {
+    "step": 0.012,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 4,
+    "forced": 2,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 592.0,
+    "per_day_yuan": 148.0,
+    "rounds_per_day": 1.0,
+    "forced_rate": 50.0,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 148.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 228.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 228.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": -12.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   }
+  },
+  "0.015": {
+   "baseline": {
+    "step": 0.015,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 3,
+    "forced": 1,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 584.0,
+    "per_day_yuan": 146.0,
+    "rounds_per_day": 0.75,
+    "forced_rate": 33.3,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 0.0,
+      "rounds": 0,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 288.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 288.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": 8.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   },
+   "vp_gate": {
+    "step": 0.015,
+    "lot": 20000,
+    "days": 4,
+    "rounds": 3,
+    "forced": 1,
+    "blocked_buy": 0,
+    "deferred_sell": 0,
+    "total_yuan": 584.0,
+    "per_day_yuan": 146.0,
+    "rounds_per_day": 0.75,
+    "forced_rate": 33.3,
+    "by_day": [
+     {
+      "day": "20261217",
+      "pnl": 0.0,
+      "rounds": 0,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261218",
+      "pnl": 288.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261223",
+      "pnl": 288.0,
+      "rounds": 1,
+      "forced": 0,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     },
+     {
+      "day": "20261224",
+      "pnl": 8.0,
+      "rounds": 1,
+      "forced": 1,
+      "blocked_buy": 0,
+      "deferred_sell": 0
+     }
+    ]
+   }
+  }
+ },
+ "best_step": "0.008",
+ "summary": {
+  "baseline": {
+   "step": 0.008,
+   "lot": 20000,
+   "days": 4,
+   "rounds": 7,
+   "forced": 3,
+   "blocked_buy": 0,
+   "deferred_sell": 0,
+   "total_yuan": 656.0,
+   "per_day_yuan": 164.0,
+   "rounds_per_day": 1.75,
+   "forced_rate": 42.9,
+   "by_day": [
+    {
+     "day": "20261217",
+     "pnl": 108.0,
+     "rounds": 1,
+     "forced": 1,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    },
+    {
+     "day": "20261218",
+     "pnl": 384.0,
+     "rounds": 3,
+     "forced": 1,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    },
+    {
+     "day": "20261223",
+     "pnl": 148.0,
+     "rounds": 1,
+     "forced": 0,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    },
+    {
+     "day": "20261224",
+     "pnl": 16.0,
+     "rounds": 2,
+     "forced": 1,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    }
+   ]
+  },
+  "vp_gate": {
+   "step": 0.008,
+   "lot": 20000,
+   "days": 4,
+   "rounds": 7,
+   "forced": 3,
+   "blocked_buy": 0,
+   "deferred_sell": 0,
+   "total_yuan": 656.0,
+   "per_day_yuan": 164.0,
+   "rounds_per_day": 1.75,
+   "forced_rate": 42.9,
+   "by_day": [
+    {
+     "day": "20261217",
+     "pnl": 108.0,
+     "rounds": 1,
+     "forced": 1,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    },
+    {
+     "day": "20261218",
+     "pnl": 384.0,
+     "rounds": 3,
+     "forced": 1,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    },
+    {
+     "day": "20261223",
+     "pnl": 148.0,
+     "rounds": 1,
+     "forced": 0,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    },
+    {
+     "day": "20261224",
+     "pnl": 16.0,
+     "rounds": 2,
+     "forced": 1,
+     "blocked_buy": 0,
+     "deferred_sell": 0
+    }
+   ]
+  },
+  "delta_yuan": 0.0
+ },
+ "caveat": "仅 588170 4 个交易日分钟线（12/17 10:58 起、12/23 到 14:47），样本极小；结论只作方向参考，不能据此调参。"
+}

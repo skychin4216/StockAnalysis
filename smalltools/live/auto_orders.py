@@ -173,6 +173,24 @@ def auto_orders_enabled():
     return True
 
 
+def selection_target():
+    """2026-12-27 分工：选股走 paper 模拟盘还是 QMT 桥。
+
+    `auto_orders_config.json` 的 `selection_target`：
+      · "paper"（默认）：选股由 exe 任务管理 `pick_auto` 恒走 paper 模拟盘，
+        本模块不写 QMT orders.json；QMT 通道只处理持仓做T/条件单。
+      · "qmt"：保留旧行为，按候选生成 orders.json 交 QMT 执行。
+    未配置时回落 "qmt" 以保持旧部署兼容。
+    """
+    try:
+        cfg = _load(AUTO_ORDERS_CONFIG, {})
+        if isinstance(cfg, dict) and cfg.get("selection_target"):
+            return str(cfg.get("selection_target")).strip().lower()
+    except Exception:  # noqa: BLE001
+        pass
+    return "qmt"
+
+
 def configured_max_orders(default=5):
     """单轮最多推几笔：配置文件 > 环境变量 > 默认 5（2026-12-07）。
 
@@ -477,6 +495,12 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             'reason': '选股自动下单已关闭（enabled=false）',
         })
         return 0
+    if selection_target() == "paper":
+        # 2026-12-27 用户口径：模拟盘跑每日选股，QMT 持仓跑做T
+        reason = "选股走 paper 模拟盘（exe pick_auto），QMT 仅处理持仓做T/条件单"
+        print('[auto_orders] %s，本轮不写 orders.json' % reason)
+        _log_early('paper', reason)
+        return 0
     if max_orders is None:
         max_orders = configured_max_orders()
     # 2026-12-07：跨交易日旧单主动清空（QMT 侧另有 EXPIRED 被动闸，双保险）。
@@ -525,7 +549,17 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     I_PRICE = _ci(['低吸区', '买入区', '现价'], 11)
     # 允许的周期（2026-12-22 四周期开关版）：默认四个周期都参与；真正放行由
     # live_trade_switch.should_live_period(周期) 决定（TRADE_LIVE + 该周期开关）。
-    _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线,中线,长线,基金').strip() or '短线,中线,长线,基金'
+    # 2026-12-27：允许周期由「工作台→选股→⚙ 下单参数」写入 auto_orders_config.json
+    # 的 allowed_periods 控制；未配置时回落环境变量 / 默认四周期。
+    _cfg_p = _load(AUTO_ORDERS_CONFIG, {})
+    _cfg_periods = _cfg_p.get('allowed_periods') if isinstance(_cfg_p, dict) else None
+    if isinstance(_cfg_periods, (list, tuple)):
+        _periods = ','.join(str(x) for x in _cfg_periods)
+    elif _cfg_periods:
+        _periods = str(_cfg_periods)
+    else:
+        _periods = os.environ.get('AUTO_ORDERS_PERIODS', '短线,中线,长线,基金')
+    _periods = _periods.strip() or '短线,中线,长线,基金'
     allowed_periods = {x.strip() for x in _periods.split(',') if x.strip()}
     _PKEY = {'短线': 'short', '中线': 'mid', '长线': 'long', '基金': 'fund',
              'short': 'short', 'mid': 'mid', 'long': 'long', 'fund': 'fund'}

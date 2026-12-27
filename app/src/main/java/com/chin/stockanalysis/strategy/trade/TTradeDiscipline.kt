@@ -17,9 +17,9 @@ import java.time.LocalDate
  */
 object TTradeDiscipline {
     private const val TAG = "TTradeDiscipline"
-    const val MAX_PER_STOCK_DAY = 2
-    const val MIN_SPREAD_PCT = 1.5
-    const val DAILY_LOSS_STOP = true
+    const val MAX_PER_STOCK_DAY = TCommon.REVERSE_T_MAX_ROUNDS
+    const val MIN_SPREAD_PCT = TCommon.T_MIN_SPREAD_PCT
+    const val DAILY_LOSS_STOP = TCommon.T_DAILY_LOSS_STOP
     private const val PREF = "t_discipline_pref"
 
     private fun today(): String = LocalDate.now().toString()

@@ -1,0 +1,1999 @@
+{
+ "asof": "2026-12-18",
+ "generated_at": "2026-12-18 15:05:52",
+ "summary": {
+  "n": 71,
+  "win5": 0.0,
+  "avg5": 0.0
+ },
+ "rows": [
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "盘中选股",
+   "time": "2026-12-18 10:16",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600338",
+   "name": "西藏珠峰",
+   "source": "盘中选股",
+   "time": "2026-12-18 10:16",
+   "entry": 10.05,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 10.1,
+    "high": 10.25,
+    "low": 9.98,
+    "close": 9.99
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.17,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601699",
+   "name": "潞安环能",
+   "source": "盘中选股",
+   "time": "2026-12-18 10:16",
+   "entry": 12.93,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.99,
+    "high": 13.03,
+    "low": 12.82,
+    "close": 12.83
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.09,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600176",
+   "name": "中国巨石",
+   "source": "盘中选股",
+   "time": "2026-12-18 10:16",
+   "entry": 28.6,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 29.04,
+    "high": 29.18,
+    "low": 28.25,
+    "close": 28.26
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -0.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "盘中选股",
+   "time": "2026-12-18 10:16",
+   "entry": 12.29,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -0.86,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600131",
+   "name": "国网信通",
+   "source": "盘中选股",
+   "time": "2026-12-18 10:16",
+   "entry": 13.17,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 13.32,
+    "high": 13.34,
+    "low": 13.08,
+    "close": 13.08
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.3,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600985",
+   "name": "淮北矿业",
+   "source": "盘中选股",
+   "time": "2026-12-18 10:16",
+   "entry": 14.41,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 14.39,
+    "high": 14.5,
+    "low": 14.26,
+    "close": 14.29
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.18,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "远程推送",
+   "time": "2026-12-18 10:33",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600338",
+   "name": "西藏珠峰",
+   "source": "远程推送",
+   "time": "2026-12-18 10:33",
+   "entry": 10.03,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 10.1,
+    "high": 10.25,
+    "low": 9.98,
+    "close": 9.99
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.97,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601699",
+   "name": "潞安环能",
+   "source": "远程推送",
+   "time": "2026-12-18 10:33",
+   "entry": 12.93,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.99,
+    "high": 13.03,
+    "low": 12.82,
+    "close": 12.83
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.09,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600176",
+   "name": "中国巨石",
+   "source": "远程推送",
+   "time": "2026-12-18 10:33",
+   "entry": 28.5,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 29.04,
+    "high": 29.18,
+    "low": 28.25,
+    "close": 28.26
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -0.4,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "远程推送",
+   "time": "2026-12-18 10:33",
+   "entry": 12.27,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -1.02,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600131",
+   "name": "国网信通",
+   "source": "远程推送",
+   "time": "2026-12-18 10:33",
+   "entry": 13.18,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 13.32,
+    "high": 13.34,
+    "low": 13.08,
+    "close": 13.08
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.38,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600985",
+   "name": "淮北矿业",
+   "source": "远程推送",
+   "time": "2026-12-18 10:33",
+   "entry": 14.41,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 14.39,
+    "high": 14.5,
+    "low": 14.26,
+    "close": 14.29
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.18,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "远程推送",
+   "time": "2026-12-18 13:09",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600338",
+   "name": "西藏珠峰",
+   "source": "远程推送",
+   "time": "2026-12-18 13:09",
+   "entry": 10.0,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 10.1,
+    "high": 10.25,
+    "low": 9.98,
+    "close": 9.99
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.66,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601699",
+   "name": "潞安环能",
+   "source": "远程推送",
+   "time": "2026-12-18 13:09",
+   "entry": 12.84,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.99,
+    "high": 13.03,
+    "low": 12.82,
+    "close": 12.83
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 0.39,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600176",
+   "name": "中国巨石",
+   "source": "远程推送",
+   "time": "2026-12-18 13:09",
+   "entry": 28.32,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 29.04,
+    "high": 29.18,
+    "low": 28.25,
+    "close": 28.26
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -1.03,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "远程推送",
+   "time": "2026-12-18 13:09",
+   "entry": 12.23,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -1.34,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600131",
+   "name": "国网信通",
+   "source": "远程推送",
+   "time": "2026-12-18 13:09",
+   "entry": 13.13,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 13.32,
+    "high": 13.34,
+    "low": 13.08,
+    "close": 13.08
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 0.99,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600985",
+   "name": "淮北矿业",
+   "source": "远程推送",
+   "time": "2026-12-18 13:09",
+   "entry": 14.26,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 14.39,
+    "high": 14.5,
+    "low": 14.26,
+    "close": 14.29
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.11,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:21",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000721",
+   "name": "西安饮食",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:21",
+   "entry": 10.43,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 9.0,
+    "high": 10.43,
+    "low": 8.88,
+    "close": 10.43
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 46.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002475",
+   "name": "立讯精密",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:21",
+   "entry": 48.95,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 49.72,
+    "high": 50.7,
+    "low": 48.75,
+    "close": 48.96
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.65,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601699",
+   "name": "潞安环能",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:21",
+   "entry": 12.86,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.99,
+    "high": 13.03,
+    "low": 12.82,
+    "close": 12.83
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 0.55,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:21",
+   "entry": 12.26,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -1.1,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600456",
+   "name": "宝钛股份",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:21",
+   "entry": 22.95,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 22.86,
+    "high": 23.15,
+    "low": 22.78,
+    "close": 22.87
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.41,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000983",
+   "name": "山西焦煤",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:21",
+   "entry": 6.3,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 6.33,
+    "high": 6.35,
+    "low": 6.29,
+    "close": 6.31
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.5,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000721",
+   "name": "西安饮食",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 10.43,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 9.0,
+    "high": 10.43,
+    "low": 8.88,
+    "close": 10.43
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 46.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002475",
+   "name": "立讯精密",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 48.9,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 49.72,
+    "high": 50.7,
+    "low": 48.75,
+    "close": 48.96
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.55,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601699",
+   "name": "潞安环能",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 12.85,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.99,
+    "high": 13.03,
+    "low": 12.82,
+    "close": 12.83
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 0.47,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601138",
+   "name": "工业富联",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 38.36,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 39.89,
+    "high": 39.96,
+    "low": 38.32,
+    "close": 38.39
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -4.24,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 12.29,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -0.86,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600456",
+   "name": "宝钛股份",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 22.88,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 22.86,
+    "high": 23.15,
+    "low": 22.78,
+    "close": 22.87
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.1,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000983",
+   "name": "山西焦煤",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:41",
+   "entry": 6.32,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 6.33,
+    "high": 6.35,
+    "low": 6.29,
+    "close": 6.31
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.82,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000721",
+   "name": "西安饮食",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 10.43,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 9.0,
+    "high": 10.43,
+    "low": 8.88,
+    "close": 10.43
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 46.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002475",
+   "name": "立讯精密",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 48.98,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 49.72,
+    "high": 50.7,
+    "low": 48.75,
+    "close": 48.96
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.72,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601969",
+   "name": "海南矿业",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 7.28,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 7.15,
+    "high": 7.42,
+    "low": 7.15,
+    "close": 7.29
+   },
+   "signals": {
+    "resonance": 4,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.86,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601138",
+   "name": "工业富联",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 38.36,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 39.89,
+    "high": 39.96,
+    "low": 38.32,
+    "close": 38.39
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -4.24,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 12.29,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -0.86,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600456",
+   "name": "宝钛股份",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 22.9,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 22.86,
+    "high": 23.15,
+    "low": 22.78,
+    "close": 22.87
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000983",
+   "name": "山西焦煤",
+   "source": "盘中选股",
+   "time": "2026-12-18 13:55",
+   "entry": 6.32,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 6.33,
+    "high": 6.35,
+    "low": 6.29,
+    "close": 6.31
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.82,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000721",
+   "name": "西安饮食",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 10.43,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 9.0,
+    "high": 10.43,
+    "low": 8.88,
+    "close": 10.43
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 46.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002475",
+   "name": "立讯精密",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 48.85,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 49.72,
+    "high": 50.7,
+    "low": 48.75,
+    "close": 48.96
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.45,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601969",
+   "name": "海南矿业",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 7.29,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 7.15,
+    "high": 7.42,
+    "low": 7.15,
+    "close": 7.29
+   },
+   "signals": {
+    "resonance": 4,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.0,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601138",
+   "name": "工业富联",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 38.34,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 39.89,
+    "high": 39.96,
+    "low": 38.32,
+    "close": 38.39
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -4.29,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 12.29,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -0.86,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600456",
+   "name": "宝钛股份",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 22.89,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 22.86,
+    "high": 23.15,
+    "low": 22.78,
+    "close": 22.87
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.15,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000983",
+   "name": "山西焦煤",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:08",
+   "entry": 6.31,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 6.33,
+    "high": 6.35,
+    "low": 6.29,
+    "close": 6.31
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.66,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000721",
+   "name": "西安饮食",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 10.43,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 9.0,
+    "high": 10.43,
+    "low": 8.88,
+    "close": 10.43
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 46.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002475",
+   "name": "立讯精密",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 49.0,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 49.72,
+    "high": 50.7,
+    "low": 48.75,
+    "close": 48.96
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.76,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601969",
+   "name": "海南矿业",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 7.27,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 7.15,
+    "high": 7.42,
+    "low": 7.15,
+    "close": 7.29
+   },
+   "signals": {
+    "resonance": 4,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.72,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601138",
+   "name": "工业富联",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 38.4,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 39.89,
+    "high": 39.96,
+    "low": 38.32,
+    "close": 38.39
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -4.14,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 12.28,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 12.1,
+    "high": 12.37,
+    "low": 12.02,
+    "close": 12.3
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": true,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -0.94,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600456",
+   "name": "宝钛股份",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 22.88,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 22.86,
+    "high": 23.15,
+    "low": 22.78,
+    "close": 22.87
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.1,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000983",
+   "name": "山西焦煤",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:20",
+   "entry": 6.31,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 6.33,
+    "high": 6.35,
+    "low": 6.29,
+    "close": 6.31
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.66,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:34",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000721",
+   "name": "西安饮食",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:34",
+   "entry": 10.43,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 9.0,
+    "high": 10.43,
+    "low": 8.88,
+    "close": 10.43
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 46.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002475",
+   "name": "立讯精密",
+   "source": "盘中选股",
+   "time": "2026-12-18 14:34",
+   "entry": 48.94,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 49.72,
+    "high": 50.7,
+    "low": 48.75,
+    "close": 48.96
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.63,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603668",
+   "name": "天马科技",
+   "source": "远程推送",
+   "time": "2026-12-18 14:42",
+   "entry": 5.09,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 4.64,
+    "high": 5.09,
+    "low": 4.64,
+    "close": 5.09
+   },
+   "signals": {
+    "resonance": 5,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.05,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000721",
+   "name": "西安饮食",
+   "source": "远程推送",
+   "time": "2026-12-18 14:42",
+   "entry": 10.43,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 9.0,
+    "high": 10.43,
+    "low": 8.88,
+    "close": 10.43
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 46.19,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002475",
+   "name": "立讯精密",
+   "source": "远程推送",
+   "time": "2026-12-18 14:42",
+   "entry": 48.83,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 49.72,
+    "high": 50.7,
+    "low": 48.75,
+    "close": 48.96
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.4,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600127",
+   "name": "金健米业",
+   "source": "holding_T",
+   "time": "2026-12-18 15:00",
+   "entry": 8.63,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 8.82,
+    "high": 9.18,
+    "low": 8.71,
+    "close": 8.73
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -4.83,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh588170",
+   "name": "科创半导体ETF华夏",
+   "source": "holding_T",
+   "time": "2026-12-18 15:00",
+   "entry": 0.791,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 0.81,
+    "high": 0.821,
+    "low": 0.802,
+    "close": 0.804
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.56,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000034",
+   "name": "神州数码",
+   "source": "holding_T",
+   "time": "2026-12-18 15:00",
+   "entry": 27.275,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 24.64,
+    "high": 24.7,
+    "low": 23.23,
+    "close": 23.39
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 13.43,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002123",
+   "name": "梦网科技",
+   "source": "holding_T",
+   "time": "2026-12-18 15:00",
+   "entry": 7.874,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 6.87,
+    "high": 6.96,
+    "low": 6.67,
+    "close": 6.74
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 11.4,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002261",
+   "name": "拓维信息",
+   "source": "holding_T",
+   "time": "2026-12-18 15:00",
+   "entry": 45.504,
+   "bar": {
+    "date": "2026-12-18",
+    "open": 26.25,
+    "high": 26.45,
+    "low": 25.6,
+    "close": 25.71
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 66.72,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  }
+ ]
+}

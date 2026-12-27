@@ -1,0 +1,231 @@
+{
+ "ts": "2026-12-24 02:24:49",
+ "asof": "2026-12-23",
+ "cmd": "python smalltools/bt/pick_and_t_10x10.py",
+ "selection_10": {
+  "rows": [
+   {
+    "asof": "2026-11-27",
+    "code": "sh600048",
+    "name": "保利发展",
+    "period": "短线",
+    "entry": 5.1,
+    "maxhi": 4.12,
+    "minlo": -1.37,
+    "close5": -0.39,
+    "win5": false,
+    "ge1": true,
+    "ge3": true,
+    "ge5": false,
+    "d_hi": [
+     0.2,
+     4.12,
+     2.16,
+     2.16,
+     1.76
+    ]
+   },
+   {
+    "asof": "2026-11-27",
+    "code": "sh600150",
+    "name": "中国船舶",
+    "period": "短线",
+    "entry": 35.29,
+    "maxhi": 1.64,
+    "minlo": -1.96,
+    "close5": 0.45,
+    "win5": true,
+    "ge1": true,
+    "ge3": false,
+    "ge5": false,
+    "d_hi": [
+     1.64,
+     1.62,
+     0.65,
+     0.23,
+     0.68
+    ]
+   },
+   {
+    "asof": "2026-11-27",
+    "code": "sh600436",
+    "name": "片仔癀",
+    "period": "短线",
+    "entry": 130.16,
+    "maxhi": 1.02,
+    "minlo": -3.2,
+    "close5": -0.12,
+    "win5": false,
+    "ge1": true,
+    "ge3": false,
+    "ge5": false,
+    "d_hi": [
+     0.98,
+     -0.74,
+     -0.51,
+     -1.25,
+     1.02
+    ]
+   },
+   {
+    "asof": "2026-11-27",
+    "code": "sh600703",
+    "name": "三安光电",
+    "period": "短线",
+    "entry": 8.0,
+    "maxhi": 5.62,
+    "minlo": -1.75,
+    "close5": -1.5,
+    "win5": false,
+    "ge1": true,
+    "ge3": true,
+    "ge5": true,
+    "d_hi": [
+     5.62,
+     5.62,
+     5.0,
+     5.5,
+     5.62
+    ]
+   },
+   {
+    "asof": "2026-12-16",
+    "code": "sh600160",
+    "name": "巨化股份",
+    "period": "短线",
+    "entry": 26.95,
+    "maxhi": 1.63,
+    "minlo": -4.75,
+    "close5": -4.71,
+    "win5": false,
+    "ge1": true,
+    "ge3": false,
+    "ge5": false,
+    "d_hi": [
+     0.48,
+     -1.48,
+     1.63,
+     -1.37,
+     -1.3
+    ]
+   },
+   {
+    "asof": "2026-12-16",
+    "code": "sh601001",
+    "name": "晋控煤业",
+    "period": "短线",
+    "entry": 16.88,
+    "maxhi": 3.61,
+    "minlo": -2.55,
+    "close5": 2.07,
+    "win5": true,
+    "ge1": true,
+    "ge3": true,
+    "ge5": false,
+    "d_hi": [
+     1.84,
+     -0.47,
+     2.9,
+     1.36,
+     3.61
+    ]
+   },
+   {
+    "asof": "2026-12-16",
+    "code": "sh601700",
+    "name": "风范股份",
+    "period": "短线",
+    "entry": 4.88,
+    "maxhi": 3.28,
+    "minlo": -2.66,
+    "close5": -2.46,
+    "win5": false,
+    "ge1": true,
+    "ge3": true,
+    "ge5": false,
+    "d_hi": [
+     1.84,
+     2.05,
+     3.28,
+     2.05,
+     -1.02
+    ]
+   },
+   {
+    "asof": "2026-12-16",
+    "code": "sz000593",
+    "name": "德龙汇能",
+    "period": "短线",
+    "entry": 20.62,
+    "maxhi": 3.98,
+    "minlo": -6.64,
+    "close5": 1.6,
+    "win5": true,
+    "ge1": true,
+    "ge3": true,
+    "ge5": false,
+    "d_hi": [
+     0.82,
+     -1.55,
+     0.58,
+     1.84,
+     3.98
+    ]
+   },
+   {
+    "asof": "2026-12-16",
+    "code": "sz002086",
+    "name": "东方海洋",
+    "period": "短线",
+    "entry": 6.98,
+    "maxhi": 3.01,
+    "minlo": -19.2,
+    "close5": -0.86,
+    "win5": false,
+    "ge1": true,
+    "ge3": true,
+    "ge5": false,
+    "d_hi": [
+     3.01,
+     0.29,
+     -11.17,
+     -9.74,
+     -0.86
+    ]
+   },
+   {
+    "asof": "2026-12-16",
+    "code": "sz300483",
+    "name": "首华燃气",
+    "period": "长线",
+    "entry": 18.4,
+    "maxhi": 5.22,
+    "minlo": -2.55,
+    "close5": 2.99,
+    "win5": true,
+    "ge1": true,
+    "ge3": true,
+    "ge5": true,
+    "d_hi": [
+     2.66,
+     0.92,
+     3.26,
+     4.62,
+     5.22
+    ]
+   }
+  ],
+  "summary": {
+   "n": 10,
+   "win5_pct": 40.0,
+   "avg5_pct": -0.29,
+   "pf": 1.06,
+   "maxhi_avg": 3.31,
+   "minlo_avg": -4.66,
+   "hit_ge1_pct": 100.0,
+   "hit_ge3_pct": 70.0,
+   "hit_ge5_pct": 20.0
+  }
+ },
+ "note": "选股=台账近两日 10 只入选股 D+1~D+5 巡诊口径（入选日收盘基准）；做T 结果见 data/stats_archive/t_10x10_val_20261224.json（由 t_10x10_val.py 产出）"
+}

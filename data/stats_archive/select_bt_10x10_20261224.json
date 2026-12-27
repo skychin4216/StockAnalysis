@@ -1,0 +1,177 @@
+{
+ "cmd": "smalltools/term/mid_select_bt.py --codes sh600160,sh601001,sh601700,sz000593,sz002086,sz300483,sh600338,sh600378,sh600456,sh600938,sh588170,sh512480,sz159995,sh512800,sh512880,sh515790,sh512660,sh512400,sh515220,sh512170 --periods all --start 2026-09-01 --step 15 --k 3 --fwd 5,20 --out data/stats_archive/select_bt_10x10_20261224.json",
+ "anchors": 1,
+ "k": 3,
+ "fwd": [
+  5,
+  20
+ ],
+ "periods": {
+  "short": {
+   "period": "short",
+   "arms": {
+    "prod": {
+     "desc": "生产pipeline",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    }
+   },
+   "overlap": {},
+   "rows": [],
+   "by_state": {},
+   "by_state_fwd": "f20"
+  },
+  "mid": {
+   "period": "mid",
+   "arms": {
+    "A": {
+     "desc": "修前基线（兜底缺4键）",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    },
+    "B": {
+     "desc": "兜底补齐+merge先+保留高位闸",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    },
+    "C": {
+     "desc": "B+牛市关高位闸",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    },
+    "D": {
+     "desc": "防御池先+关高位闸（生产）",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    },
+    "E": {
+     "desc": "D 折中：高位闸 -3",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    },
+    "prod": {
+     "desc": "生产pipeline",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    }
+   },
+   "overlap": {},
+   "rows": [],
+   "by_state": {},
+   "by_state_fwd": "f20"
+  },
+  "long": {
+   "period": "long",
+   "arms": {
+    "prod": {
+     "desc": "生产pipeline",
+     "stat": {
+      "f5": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      },
+      "f20": {
+       "n": 0,
+       "win": 0.0,
+       "avg": 0.0,
+       "pf": 0.0
+      }
+     }
+    }
+   },
+   "overlap": {},
+   "rows": [],
+   "by_state": {},
+   "by_state_fwd": "f20"
+  }
+ },
+ "rows": [],
+ "overlap": {},
+ "note": "短/中/长三周期完整 pipeline 同锚点对照；候选级 收盘→收盘"
+}

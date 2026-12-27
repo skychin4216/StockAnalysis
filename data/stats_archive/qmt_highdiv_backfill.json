@@ -1,0 +1,215 @@
+{
+  "ts": "2026-12-24 12:29:17",
+  "name": "QMT DAT 补齐高息池缺席票",
+  "cmd": "python smalltools/qmt/qmt_dat_highdiv_fill.py --apply",
+  "source": "D:/QMT/datadir/{SH,SZ}/86400/*.DAT + 东财送转记录前复权(qmt_raw_qcf)",
+  "n": 34,
+  "patched": 28,
+  "no_qmt_dat": [
+    "sz000898",
+    "sz000709",
+    "sz000883",
+    "sz000685",
+    "sz000028",
+    "sz000559"
+  ],
+  "rows": [
+    {
+      "code": "sh601988",
+      "bars": 453,
+      "filtered": 0,
+      "first": "2025-02-05",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601818",
+      "bars": 443,
+      "filtered": 0,
+      "first": "2025-02-19",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601998",
+      "bars": 248,
+      "filtered": 0,
+      "first": "2025-12-04",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600015",
+      "bars": 47,
+      "filtered": 0,
+      "first": "2026-10-08",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601169",
+      "bars": 116,
+      "filtered": 0,
+      "first": "2026-06-25",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600926",
+      "bars": 461,
+      "filtered": 0,
+      "first": "2025-01-16",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601658",
+      "bars": 199,
+      "filtered": 0,
+      "first": "2026-02-13",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601916",
+      "bars": 203,
+      "filtered": 0,
+      "first": "2026-02-09",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600971",
+      "bars": 353,
+      "filtered": 0,
+      "first": "2025-07-02",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600886",
+      "bars": 215,
+      "filtered": 0,
+      "first": "2026-01-22",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600795",
+      "bars": 37,
+      "filtered": 0,
+      "first": "2026-10-22",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600548",
+      "bars": 495,
+      "filtered": 0,
+      "first": "2024-11-28",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601518",
+      "bars": 15,
+      "filtered": 0,
+      "first": "2026-11-23",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600377",
+      "bars": 205,
+      "filtered": 0,
+      "first": "2026-02-05",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600018",
+      "bars": 266,
+      "filtered": 0,
+      "first": "2025-11-10",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601018",
+      "bars": 297,
+      "filtered": 0,
+      "first": "2025-09-18",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601006",
+      "bars": 427,
+      "filtered": 0,
+      "first": "2025-03-13",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601333",
+      "bars": 342,
+      "filtered": 0,
+      "first": "2025-07-17",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600125",
+      "bars": 375,
+      "filtered": 0,
+      "first": "2025-05-30",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601158",
+      "bars": 43,
+      "filtered": 0,
+      "first": "2026-10-14",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600461",
+      "bars": 284,
+      "filtered": 0,
+      "first": "2025-10-15",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601098",
+      "bars": 413,
+      "filtered": 0,
+      "first": "2025-04-02",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601928",
+      "bars": 96,
+      "filtered": 0,
+      "first": "2026-07-23",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600373",
+      "bars": 267,
+      "filtered": 0,
+      "first": "2025-11-07",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601900",
+      "bars": 15,
+      "filtered": 0,
+      "first": "2026-11-23",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh601607",
+      "bars": 202,
+      "filtered": 0,
+      "first": "2026-02-10",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600998",
+      "bars": 393,
+      "filtered": 0,
+      "first": "2025-05-06",
+      "last": "2026-12-11"
+    },
+    {
+      "code": "sh600741",
+      "bars": 181,
+      "filtered": 0,
+      "first": "2026-03-19",
+      "last": "2026-12-11"
+    }
+  ],
+  "conclusion": "QMT 本地 DAT 补齐 28/34 只，其余 6 只 QMT 未下载日线，需用户在 QMT 客户端「数据管理→历史数据下载」补拉后再跑本脚本。"
+}

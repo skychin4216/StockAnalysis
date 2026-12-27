@@ -1,0 +1,4280 @@
+{
+ "ts": "2026-12-26 00:59:45",
+ "name": "588170 做T时间/买卖/成功率/盈亏比分钟级回测（最新算法×588170参数）",
+ "cmd": "python smalltools/bt/t_time_opt_588170.py",
+ "code": "588170",
+ "source": "D:/QMT/datadir/SH/60/588170.DAT (QMT 60s, 243完整日, 09:30-15:00)",
+ "days": 243,
+ "window": [
+  "2025-12-24",
+  "2026-12-24"
+ ],
+ "caliber": "最新反T滚动算法：锚定启动时价格，高抛=锚+step/2；近价买回=高抛-step/2（目标折价cover双边费+净利≥50元/轮，near_rebuy_delta）；单日≤2轮；14:30后不新开、14:40截止；90min未回补→超时/卖飞，按截止分钟收盘价盯市计入盈亏；不高于卖价追回；ETF费=max(6, lot×px×0.0006)。",
+ "params": {
+  "primary": {
+   "step": 0.01,
+   "lot": 20000,
+   "window": [
+    "09:30",
+    "14:30"
+   ],
+   "rebuy": "auto(near step/2)"
+  },
+  "aggressive_compare": {
+   "step": 0.02,
+   "lot": 40000
+  }
+ },
+ "primary": {
+  "label": "稳健（588170当前参数）",
+  "step": 0.01,
+  "lot": 20000,
+  "summary": {
+   "triggers": 266,
+   "completed": 193,
+   "expired": 73,
+   "completion_pct": 72.6,
+   "win_pct": 75.6,
+   "profit": -23823.21,
+   "completed_profit": 25668.52,
+   "completed_avg": 133.0,
+   "expired_profit": -49491.73,
+   "expired_avg": -677.97,
+   "avg_pnl": -89.56,
+   "avg_win": 128.93,
+   "avg_loss": -765.2,
+   "payoff_ratio": 0.17,
+   "profit_factor": 0.52,
+   "avg_round_profit": 133.0,
+   "days_with_trigger": 203,
+   "days": 243,
+   "profit_per_day": -98.04
+  },
+  "price_offsets": {
+   "median_sell_vs_anchor_pct": 0.511,
+   "median_sell_vs_open_pct": 0.51,
+   "median_buy_vs_open_pct": 0.0,
+   "median_buy_vs_sell_pct": -0.532,
+   "rule": "高抛=锚+step/2；近价买回=高抛-step/2（净利≥50元/轮）；锚=启动时价格"
+  },
+  "by_sell_bucket": [
+   {
+    "bucket": "09:30-09:45",
+    "triggers": 222,
+    "completed": 166,
+    "expired": 56,
+    "completion_pct": 74.8,
+    "win_pct": 76.6,
+    "profit": -17196.91,
+    "completed_profit": 22728.06,
+    "completed_avg": 136.92,
+    "expired_profit": -39924.97,
+    "expired_avg": -712.95,
+    "avg_pnl": -77.46,
+    "avg_win": 134.41,
+    "avg_loss": -770.14,
+    "payoff_ratio": 0.17,
+    "profit_factor": 0.57,
+    "avg_round_profit": 136.92
+   },
+   {
+    "bucket": "09:45-10:00",
+    "triggers": 19,
+    "completed": 15,
+    "expired": 4,
+    "completion_pct": 78.9,
+    "win_pct": 78.9,
+    "profit": -2355.95,
+    "completed_profit": 1528.45,
+    "completed_avg": 101.9,
+    "expired_profit": -3884.4,
+    "expired_avg": -971.1,
+    "avg_pnl": -124.0,
+    "avg_win": 101.9,
+    "avg_loss": -971.1,
+    "payoff_ratio": 0.1,
+    "profit_factor": 0.39,
+    "avg_round_profit": 101.9
+   },
+   {
+    "bucket": "10:00-10:15",
+    "triggers": 10,
+    "completed": 7,
+    "expired": 3,
+    "completion_pct": 70.0,
+    "win_pct": 70.0,
+    "profit": -1278.82,
+    "completed_profit": 963.03,
+    "completed_avg": 137.58,
+    "expired_profit": -2241.85,
+    "expired_avg": -747.28,
+    "avg_pnl": -127.88,
+    "avg_win": 137.58,
+    "avg_loss": -747.28,
+    "payoff_ratio": 0.18,
+    "profit_factor": 0.43,
+    "avg_round_profit": 137.58
+   },
+   {
+    "bucket": "10:15-10:30",
+    "triggers": 2,
+    "completed": 2,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 179.25,
+    "completed_profit": 179.25,
+    "completed_avg": 89.62,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 89.62,
+    "avg_win": 89.62,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 89.62
+   },
+   {
+    "bucket": "10:30-10:45",
+    "triggers": 2,
+    "completed": 0,
+    "expired": 2,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": -1361.72,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": -1361.72,
+    "expired_avg": -680.86,
+    "avg_pnl": -680.86,
+    "avg_win": 0.0,
+    "avg_loss": -680.86,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "10:45-11:00",
+    "triggers": 2,
+    "completed": 1,
+    "expired": 1,
+    "completion_pct": 50.0,
+    "win_pct": 50.0,
+    "profit": -291.4,
+    "completed_profit": 91.16,
+    "completed_avg": 91.16,
+    "expired_profit": -382.56,
+    "expired_avg": -382.56,
+    "avg_pnl": -145.7,
+    "avg_win": 91.16,
+    "avg_loss": -382.56,
+    "payoff_ratio": 0.24,
+    "profit_factor": 0.24,
+    "avg_round_profit": 91.16
+   },
+   {
+    "bucket": "11:00-11:15",
+    "triggers": 1,
+    "completed": 0,
+    "expired": 1,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": -1781.52,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": -1781.52,
+    "expired_avg": -1781.52,
+    "avg_pnl": -1781.52,
+    "avg_win": 0.0,
+    "avg_loss": -1781.52,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "11:15-11:30",
+    "triggers": 3,
+    "completed": 0,
+    "expired": 3,
+    "completion_pct": 0.0,
+    "win_pct": 66.7,
+    "profit": 52.94,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": 52.94,
+    "expired_avg": 17.65,
+    "avg_pnl": 17.65,
+    "avg_win": 40.67,
+    "avg_loss": -28.4,
+    "payoff_ratio": 1.43,
+    "profit_factor": 2.86,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "13:00-13:15",
+    "triggers": 1,
+    "completed": 1,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 90.28,
+    "completed_profit": 90.28,
+    "completed_avg": 90.28,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 90.28,
+    "avg_win": 90.28,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 90.28
+   },
+   {
+    "bucket": "13:15-13:30",
+    "triggers": 1,
+    "completed": 0,
+    "expired": 1,
+    "completion_pct": 0.0,
+    "win_pct": 100.0,
+    "profit": 31.64,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": 31.64,
+    "expired_avg": 31.64,
+    "avg_pnl": 31.64,
+    "avg_win": 31.64,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "13:30-13:45",
+    "triggers": 1,
+    "completed": 1,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 88.29,
+    "completed_profit": 88.29,
+    "completed_avg": 88.29,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 88.29,
+    "avg_win": 88.29,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 88.29
+   },
+   {
+    "bucket": "13:45-14:00",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   },
+   {
+    "bucket": "14:00-14:15",
+    "triggers": 1,
+    "completed": 0,
+    "expired": 1,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": -10.45,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": -10.45,
+    "expired_avg": -10.45,
+    "avg_pnl": -10.45,
+    "avg_win": 0.0,
+    "avg_loss": -10.45,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "14:15-14:30",
+    "triggers": 1,
+    "completed": 0,
+    "expired": 1,
+    "completion_pct": 0.0,
+    "win_pct": 100.0,
+    "profit": 11.16,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": 11.16,
+    "expired_avg": 11.16,
+    "avg_pnl": 11.16,
+    "avg_win": 11.16,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "14:30-14:45",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   },
+   {
+    "bucket": "14:45-15:00",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   }
+  ],
+  "by_buy_bucket": [
+   {
+    "bucket": "09:30-09:45",
+    "triggers": 131,
+    "completed": 131,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 17933.29,
+    "completed_profit": 17933.29,
+    "completed_avg": 136.9,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 136.9,
+    "avg_win": 136.9,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 136.9
+   },
+   {
+    "bucket": "09:45-10:00",
+    "triggers": 23,
+    "completed": 23,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 2673.43,
+    "completed_profit": 2673.43,
+    "completed_avg": 116.24,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 116.24,
+    "avg_win": 116.24,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 116.24
+   },
+   {
+    "bucket": "10:00-10:15",
+    "triggers": 22,
+    "completed": 22,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 2838.09,
+    "completed_profit": 2838.09,
+    "completed_avg": 129.0,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 129.0,
+    "avg_win": 129.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 129.0
+   },
+   {
+    "bucket": "10:15-10:30",
+    "triggers": 6,
+    "completed": 6,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 815.95,
+    "completed_profit": 815.95,
+    "completed_avg": 135.99,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 135.99,
+    "avg_win": 135.99,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 135.99
+   },
+   {
+    "bucket": "10:30-10:45",
+    "triggers": 4,
+    "completed": 4,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 613.59,
+    "completed_profit": 613.59,
+    "completed_avg": 153.4,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 153.4,
+    "avg_win": 153.4,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 153.4
+   },
+   {
+    "bucket": "10:45-11:00",
+    "triggers": 4,
+    "completed": 4,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 524.44,
+    "completed_profit": 524.44,
+    "completed_avg": 131.11,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 131.11,
+    "avg_win": 131.11,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 131.11
+   },
+   {
+    "bucket": "11:00-11:15",
+    "triggers": 56,
+    "completed": 0,
+    "expired": 56,
+    "completion_pct": 0.0,
+    "win_pct": 7.1,
+    "profit": -39924.97,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": -39924.97,
+    "expired_avg": -712.95,
+    "avg_pnl": -712.95,
+    "avg_win": 30.52,
+    "avg_loss": -770.14,
+    "payoff_ratio": 0.04,
+    "profit_factor": 0.0,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "11:15-11:30",
+    "triggers": 5,
+    "completed": 1,
+    "expired": 4,
+    "completion_pct": 20.0,
+    "win_pct": 20.0,
+    "profit": -3793.24,
+    "completed_profit": 91.16,
+    "completed_avg": 91.16,
+    "expired_profit": -3884.4,
+    "expired_avg": -971.1,
+    "avg_pnl": -758.65,
+    "avg_win": 91.16,
+    "avg_loss": -971.1,
+    "payoff_ratio": 0.09,
+    "profit_factor": 0.02,
+    "avg_round_profit": 91.16
+   },
+   {
+    "bucket": "13:00-13:15",
+    "triggers": 10,
+    "completed": 1,
+    "expired": 9,
+    "completion_pct": 10.0,
+    "win_pct": 30.0,
+    "profit": -5075.11,
+    "completed_profit": 90.28,
+    "completed_avg": 90.28,
+    "expired_profit": -5165.39,
+    "expired_avg": -573.93,
+    "avg_pnl": -507.51,
+    "avg_win": 57.21,
+    "avg_loss": -749.53,
+    "payoff_ratio": 0.08,
+    "profit_factor": 0.03,
+    "avg_round_profit": 90.28
+   },
+   {
+    "bucket": "13:15-13:30",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   },
+   {
+    "bucket": "13:30-13:45",
+    "triggers": 1,
+    "completed": 1,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 88.29,
+    "completed_profit": 88.29,
+    "completed_avg": 88.29,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 88.29,
+    "avg_win": 88.29,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 88.29
+   },
+   {
+    "bucket": "13:45-14:00",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   },
+   {
+    "bucket": "14:00-14:15",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   },
+   {
+    "bucket": "14:15-14:30",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   },
+   {
+    "bucket": "14:30-14:45",
+    "triggers": 3,
+    "completed": 0,
+    "expired": 3,
+    "completion_pct": 0.0,
+    "win_pct": 66.7,
+    "profit": 32.35,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": 32.35,
+    "expired_avg": 10.78,
+    "avg_pnl": 10.78,
+    "avg_win": 21.4,
+    "avg_loss": -10.45,
+    "payoff_ratio": 2.05,
+    "profit_factor": 4.1,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "14:45-15:00",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   }
+  ],
+  "start_grid": [
+   {
+    "triggers": 266,
+    "completed": 193,
+    "expired": 73,
+    "completion_pct": 72.6,
+    "win_pct": 75.6,
+    "profit": -23823.21,
+    "completed_profit": 25668.52,
+    "completed_avg": 133.0,
+    "expired_profit": -49491.73,
+    "expired_avg": -677.97,
+    "avg_pnl": -89.56,
+    "avg_win": 128.93,
+    "avg_loss": -765.2,
+    "payoff_ratio": 0.17,
+    "profit_factor": 0.52,
+    "avg_round_profit": 133.0,
+    "start": "09:30",
+    "profit_per_day": -98.04
+   },
+   {
+    "triggers": 248,
+    "completed": 184,
+    "expired": 64,
+    "completion_pct": 74.2,
+    "win_pct": 76.2,
+    "profit": -14113.96,
+    "completed_profit": 25279.27,
+    "completed_avg": 137.39,
+    "expired_profit": -39393.23,
+    "expired_avg": -615.52,
+    "avg_pnl": -56.91,
+    "avg_win": 134.5,
+    "avg_loss": -670.09,
+    "payoff_ratio": 0.2,
+    "profit_factor": 0.64,
+    "avg_round_profit": 137.39,
+    "start": "09:45",
+    "profit_per_day": -58.08
+   },
+   {
+    "triggers": 247,
+    "completed": 178,
+    "expired": 69,
+    "completion_pct": 72.1,
+    "win_pct": 77.3,
+    "profit": -4832.69,
+    "completed_profit": 23707.23,
+    "completed_avg": 133.19,
+    "expired_profit": -28539.92,
+    "expired_avg": -413.62,
+    "avg_pnl": -19.57,
+    "avg_win": 127.71,
+    "avg_loss": -521.88,
+    "payoff_ratio": 0.24,
+    "profit_factor": 0.83,
+    "avg_round_profit": 133.19,
+    "start": "10:00",
+    "profit_per_day": -19.89
+   },
+   {
+    "triggers": 222,
+    "completed": 136,
+    "expired": 86,
+    "completion_pct": 61.3,
+    "win_pct": 67.1,
+    "profit": -17193.73,
+    "completed_profit": 19183.47,
+    "completed_avg": 141.05,
+    "expired_profit": -36377.2,
+    "expired_avg": -422.99,
+    "avg_pnl": -77.45,
+    "avg_win": 133.59,
+    "avg_loss": -508.2,
+    "payoff_ratio": 0.26,
+    "profit_factor": 0.54,
+    "avg_round_profit": 141.05,
+    "start": "10:30",
+    "profit_per_day": -70.76
+   },
+   {
+    "triggers": 213,
+    "completed": 124,
+    "expired": 89,
+    "completion_pct": 58.2,
+    "win_pct": 66.7,
+    "profit": -6402.75,
+    "completed_profit": 16840.75,
+    "completed_avg": 135.81,
+    "expired_profit": -23243.5,
+    "expired_avg": -261.16,
+    "avg_pnl": -30.06,
+    "avg_win": 126.16,
+    "avg_loss": -342.5,
+    "payoff_ratio": 0.37,
+    "profit_factor": 0.74,
+    "avg_round_profit": 135.81,
+    "start": "11:00",
+    "profit_per_day": -26.35
+   },
+   {
+    "triggers": 198,
+    "completed": 115,
+    "expired": 83,
+    "completion_pct": 58.1,
+    "win_pct": 64.1,
+    "profit": -19160.51,
+    "completed_profit": 15247.72,
+    "completed_avg": 132.59,
+    "expired_profit": -34408.23,
+    "expired_avg": -414.56,
+    "avg_pnl": -96.77,
+    "avg_win": 125.71,
+    "avg_loss": -494.72,
+    "payoff_ratio": 0.25,
+    "profit_factor": 0.45,
+    "avg_round_profit": 132.59,
+    "start": "13:00",
+    "profit_per_day": -78.85
+   },
+   {
+    "triggers": 187,
+    "completed": 114,
+    "expired": 73,
+    "completion_pct": 61.0,
+    "win_pct": 68.4,
+    "profit": -1769.82,
+    "completed_profit": 15159.42,
+    "completed_avg": 132.98,
+    "expired_profit": -16929.24,
+    "expired_avg": -231.91,
+    "avg_pnl": -9.46,
+    "avg_win": 124.56,
+    "avg_loss": -300.22,
+    "payoff_ratio": 0.41,
+    "profit_factor": 0.9,
+    "avg_round_profit": 132.98,
+    "start": "13:30",
+    "profit_per_day": -7.28
+   },
+   {
+    "triggers": 141,
+    "completed": 69,
+    "expired": 72,
+    "completion_pct": 48.9,
+    "win_pct": 58.2,
+    "profit": -1517.96,
+    "completed_profit": 9239.91,
+    "completed_avg": 133.91,
+    "expired_profit": -10757.87,
+    "expired_avg": -149.41,
+    "avg_pnl": -10.77,
+    "avg_win": 121.48,
+    "avg_loss": -194.57,
+    "payoff_ratio": 0.62,
+    "profit_factor": 0.87,
+    "avg_round_profit": 133.91,
+    "start": "14:00",
+    "profit_per_day": -6.25
+   },
+   {
+    "triggers": 112,
+    "completed": 38,
+    "expired": 74,
+    "completion_pct": 33.9,
+    "win_pct": 50.9,
+    "profit": -4563.76,
+    "completed_profit": 5384.12,
+    "completed_avg": 141.69,
+    "expired_profit": -9947.88,
+    "expired_avg": -134.43,
+    "avg_pnl": -40.75,
+    "avg_win": 113.35,
+    "avg_loss": -200.45,
+    "payoff_ratio": 0.57,
+    "profit_factor": 0.59,
+    "avg_round_profit": 141.69,
+    "start": "14:15",
+    "profit_per_day": -18.78
+   },
+   {
+    "triggers": 21,
+    "completed": 8,
+    "expired": 13,
+    "completion_pct": 38.1,
+    "win_pct": 57.1,
+    "profit": -402.56,
+    "completed_profit": 1228.74,
+    "completed_avg": 153.59,
+    "expired_profit": -1631.3,
+    "expired_avg": -125.48,
+    "avg_pnl": -19.17,
+    "avg_win": 121.72,
+    "avg_loss": -207.02,
+    "payoff_ratio": 0.59,
+    "profit_factor": 0.78,
+    "avg_round_profit": 153.59,
+    "start": "14:30",
+    "profit_per_day": -1.66
+   }
+  ],
+  "by_day": [
+   {
+    "date": "2025-12-24",
+    "triggers": 1,
+    "pnl": 181.52
+   },
+   {
+    "date": "2025-12-25",
+    "triggers": 1,
+    "pnl": 181.52
+   },
+   {
+    "date": "2025-12-26",
+    "triggers": 1,
+    "pnl": 101.52
+   },
+   {
+    "date": "2025-12-29",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2025-12-30",
+    "triggers": 1,
+    "pnl": 1.88
+   },
+   {
+    "date": "2025-12-31",
+    "triggers": 1,
+    "pnl": 181.64
+   },
+   {
+    "date": "2026-01-05",
+    "triggers": 1,
+    "pnl": -758.36
+   },
+   {
+    "date": "2026-01-06",
+    "triggers": 1,
+    "pnl": -919.08
+   },
+   {
+    "date": "2026-01-07",
+    "triggers": 1,
+    "pnl": 179.84
+   },
+   {
+    "date": "2026-01-08",
+    "triggers": 1,
+    "pnl": 179.0
+   },
+   {
+    "date": "2026-01-09",
+    "triggers": 1,
+    "pnl": 179.36
+   },
+   {
+    "date": "2026-01-12",
+    "triggers": 1,
+    "pnl": 179.0
+   },
+   {
+    "date": "2026-01-13",
+    "triggers": 1,
+    "pnl": 179.0
+   },
+   {
+    "date": "2026-01-14",
+    "triggers": 1,
+    "pnl": -1680.16
+   },
+   {
+    "date": "2026-01-15",
+    "triggers": 1,
+    "pnl": 179.48
+   },
+   {
+    "date": "2026-01-16",
+    "triggers": 1,
+    "pnl": 177.92
+   },
+   {
+    "date": "2026-01-19",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-01-20",
+    "triggers": 2,
+    "pnl": 354.88
+   },
+   {
+    "date": "2026-01-21",
+    "triggers": 1,
+    "pnl": -662.2
+   },
+   {
+    "date": "2026-01-22",
+    "triggers": 1,
+    "pnl": 176.96
+   },
+   {
+    "date": "2026-01-23",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-01-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-01-27",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-01-28",
+    "triggers": 1,
+    "pnl": 177.32
+   },
+   {
+    "date": "2026-01-29",
+    "triggers": 2,
+    "pnl": 354.88
+   },
+   {
+    "date": "2026-01-30",
+    "triggers": 1,
+    "pnl": 178.4
+   },
+   {
+    "date": "2026-02-02",
+    "triggers": 1,
+    "pnl": 178.64
+   },
+   {
+    "date": "2026-02-03",
+    "triggers": 1,
+    "pnl": 179.0
+   },
+   {
+    "date": "2026-02-04",
+    "triggers": 1,
+    "pnl": 179.0
+   },
+   {
+    "date": "2026-02-05",
+    "triggers": 1,
+    "pnl": 179.48
+   },
+   {
+    "date": "2026-02-06",
+    "triggers": 1,
+    "pnl": -420.76
+   },
+   {
+    "date": "2026-02-09",
+    "triggers": 1,
+    "pnl": 178.76
+   },
+   {
+    "date": "2026-02-10",
+    "triggers": 1,
+    "pnl": 178.64
+   },
+   {
+    "date": "2026-02-11",
+    "triggers": 1,
+    "pnl": 178.64
+   },
+   {
+    "date": "2026-02-12",
+    "triggers": 1,
+    "pnl": 178.76
+   },
+   {
+    "date": "2026-02-13",
+    "triggers": 1,
+    "pnl": -961.12
+   },
+   {
+    "date": "2026-02-24",
+    "triggers": 1,
+    "pnl": 178.52
+   },
+   {
+    "date": "2026-02-25",
+    "triggers": 1,
+    "pnl": -1521.6
+   },
+   {
+    "date": "2026-02-26",
+    "triggers": 1,
+    "pnl": -382.56
+   },
+   {
+    "date": "2026-02-27",
+    "triggers": 1,
+    "pnl": 177.44
+   },
+   {
+    "date": "2026-03-02",
+    "triggers": 1,
+    "pnl": -161.84
+   },
+   {
+    "date": "2026-03-03",
+    "triggers": 1,
+    "pnl": 178.04
+   },
+   {
+    "date": "2026-03-04",
+    "triggers": 1,
+    "pnl": -0.52
+   },
+   {
+    "date": "2026-03-05",
+    "triggers": 1,
+    "pnl": 179.0
+   },
+   {
+    "date": "2026-03-06",
+    "triggers": 1,
+    "pnl": -120.52
+   },
+   {
+    "date": "2026-03-09",
+    "triggers": 1,
+    "pnl": 180.2
+   },
+   {
+    "date": "2026-03-10",
+    "triggers": 1,
+    "pnl": 179.6
+   },
+   {
+    "date": "2026-03-11",
+    "triggers": 1,
+    "pnl": 179.6
+   },
+   {
+    "date": "2026-03-12",
+    "triggers": 1,
+    "pnl": 179.96
+   },
+   {
+    "date": "2026-03-13",
+    "triggers": 1,
+    "pnl": 180.32
+   },
+   {
+    "date": "2026-03-16",
+    "triggers": 1,
+    "pnl": 180.44
+   },
+   {
+    "date": "2026-03-17",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-03-18",
+    "triggers": 1,
+    "pnl": 180.44
+   },
+   {
+    "date": "2026-03-19",
+    "triggers": 1,
+    "pnl": 180.56
+   },
+   {
+    "date": "2026-03-20",
+    "triggers": 1,
+    "pnl": -99.32
+   },
+   {
+    "date": "2026-03-23",
+    "triggers": 1,
+    "pnl": 181.28
+   },
+   {
+    "date": "2026-03-24",
+    "triggers": 1,
+    "pnl": 181.4
+   },
+   {
+    "date": "2026-03-25",
+    "triggers": 1,
+    "pnl": -238.96
+   },
+   {
+    "date": "2026-03-26",
+    "triggers": 1,
+    "pnl": 181.04
+   },
+   {
+    "date": "2026-03-27",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-03-30",
+    "triggers": 1,
+    "pnl": -738.96
+   },
+   {
+    "date": "2026-03-31",
+    "triggers": 1,
+    "pnl": 180.32
+   },
+   {
+    "date": "2026-04-01",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-02",
+    "triggers": 1,
+    "pnl": 180.68
+   },
+   {
+    "date": "2026-04-03",
+    "triggers": 1,
+    "pnl": -38.96
+   },
+   {
+    "date": "2026-04-07",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-08",
+    "triggers": 1,
+    "pnl": -459.68
+   },
+   {
+    "date": "2026-04-09",
+    "triggers": 1,
+    "pnl": -1160.04
+   },
+   {
+    "date": "2026-04-10",
+    "triggers": 1,
+    "pnl": -80.76
+   },
+   {
+    "date": "2026-04-13",
+    "triggers": 1,
+    "pnl": 179.48
+   },
+   {
+    "date": "2026-04-14",
+    "triggers": 1,
+    "pnl": -780.64
+   },
+   {
+    "date": "2026-04-15",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-16",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-17",
+    "triggers": 1,
+    "pnl": 179.24
+   },
+   {
+    "date": "2026-04-20",
+    "triggers": 1,
+    "pnl": 179.12
+   },
+   {
+    "date": "2026-04-21",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-22",
+    "triggers": 1,
+    "pnl": -541.0
+   },
+   {
+    "date": "2026-04-23",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-24",
+    "triggers": 1,
+    "pnl": -461.36
+   },
+   {
+    "date": "2026-04-27",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-28",
+    "triggers": 1,
+    "pnl": -282.8
+   },
+   {
+    "date": "2026-04-29",
+    "triggers": 1,
+    "pnl": 177.56
+   },
+   {
+    "date": "2026-04-30",
+    "triggers": 1,
+    "pnl": 177.2
+   },
+   {
+    "date": "2026-05-06",
+    "triggers": 1,
+    "pnl": 175.64
+   },
+   {
+    "date": "2026-05-07",
+    "triggers": 1,
+    "pnl": 175.88
+   },
+   {
+    "date": "2026-05-08",
+    "triggers": 1,
+    "pnl": 175.76
+   },
+   {
+    "date": "2026-05-11",
+    "triggers": 1,
+    "pnl": -1824.6
+   },
+   {
+    "date": "2026-05-12",
+    "triggers": 1,
+    "pnl": -1425.68
+   },
+   {
+    "date": "2026-05-13",
+    "triggers": 1,
+    "pnl": -706.04
+   },
+   {
+    "date": "2026-05-14",
+    "triggers": 1,
+    "pnl": 171.92
+   },
+   {
+    "date": "2026-05-15",
+    "triggers": 1,
+    "pnl": 172.16
+   },
+   {
+    "date": "2026-05-18",
+    "triggers": 2,
+    "pnl": 341.44
+   },
+   {
+    "date": "2026-05-19",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-05-20",
+    "triggers": 1,
+    "pnl": -1610.48
+   },
+   {
+    "date": "2026-05-21",
+    "triggers": 1,
+    "pnl": 166.88
+   },
+   {
+    "date": "2026-05-22",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-05-25",
+    "triggers": 1,
+    "pnl": 169.52
+   },
+   {
+    "date": "2026-05-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-05-27",
+    "triggers": 2,
+    "pnl": 335.92
+   },
+   {
+    "date": "2026-05-28",
+    "triggers": 1,
+    "pnl": 169.64
+   },
+   {
+    "date": "2026-05-29",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-06-01",
+    "triggers": 2,
+    "pnl": 341.92
+   },
+   {
+    "date": "2026-06-02",
+    "triggers": 1,
+    "pnl": 172.16
+   },
+   {
+    "date": "2026-06-03",
+    "triggers": 1,
+    "pnl": -1968.08
+   },
+   {
+    "date": "2026-06-04",
+    "triggers": 1,
+    "pnl": -3328.2
+   },
+   {
+    "date": "2026-06-05",
+    "triggers": 1,
+    "pnl": 170.36
+   },
+   {
+    "date": "2026-06-08",
+    "triggers": 1,
+    "pnl": -1027.96
+   },
+   {
+    "date": "2026-06-09",
+    "triggers": 1,
+    "pnl": 171.08
+   },
+   {
+    "date": "2026-06-10",
+    "triggers": 1,
+    "pnl": -1670.12
+   },
+   {
+    "date": "2026-06-11",
+    "triggers": 1,
+    "pnl": -2251.08
+   },
+   {
+    "date": "2026-06-12",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-06-15",
+    "triggers": 2,
+    "pnl": -804.56
+   },
+   {
+    "date": "2026-06-16",
+    "triggers": 1,
+    "pnl": 166.28
+   },
+   {
+    "date": "2026-06-17",
+    "triggers": 1,
+    "pnl": -2753.24
+   },
+   {
+    "date": "2026-06-18",
+    "triggers": 1,
+    "pnl": 163.28
+   },
+   {
+    "date": "2026-06-22",
+    "triggers": 1,
+    "pnl": 162.08
+   },
+   {
+    "date": "2026-06-23",
+    "triggers": 1,
+    "pnl": 161.84
+   },
+   {
+    "date": "2026-06-24",
+    "triggers": 2,
+    "pnl": -1916.08
+   },
+   {
+    "date": "2026-06-25",
+    "triggers": 1,
+    "pnl": 158.84
+   },
+   {
+    "date": "2026-06-26",
+    "triggers": 2,
+    "pnl": -1623.04
+   },
+   {
+    "date": "2026-06-29",
+    "triggers": 2,
+    "pnl": 311.92
+   },
+   {
+    "date": "2026-06-30",
+    "triggers": 2,
+    "pnl": 304.48
+   },
+   {
+    "date": "2026-07-01",
+    "triggers": 1,
+    "pnl": 149.84
+   },
+   {
+    "date": "2026-07-02",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-03",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-06",
+    "triggers": 1,
+    "pnl": 185.36
+   },
+   {
+    "date": "2026-07-07",
+    "triggers": 1,
+    "pnl": 185.96
+   },
+   {
+    "date": "2026-07-08",
+    "triggers": 1,
+    "pnl": 185.12
+   },
+   {
+    "date": "2026-07-09",
+    "triggers": 1,
+    "pnl": 184.28
+   },
+   {
+    "date": "2026-07-10",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-13",
+    "triggers": 1,
+    "pnl": -354.88
+   },
+   {
+    "date": "2026-07-14",
+    "triggers": 1,
+    "pnl": 185.6
+   },
+   {
+    "date": "2026-07-15",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-16",
+    "triggers": 1,
+    "pnl": 187.04
+   },
+   {
+    "date": "2026-07-17",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-20",
+    "triggers": 2,
+    "pnl": 176.02
+   },
+   {
+    "date": "2026-07-21",
+    "triggers": 2,
+    "pnl": 178.04
+   },
+   {
+    "date": "2026-07-22",
+    "triggers": 1,
+    "pnl": -312.36
+   },
+   {
+    "date": "2026-07-23",
+    "triggers": 1,
+    "pnl": 187.64
+   },
+   {
+    "date": "2026-07-24",
+    "triggers": 2,
+    "pnl": -763.06
+   },
+   {
+    "date": "2026-07-27",
+    "triggers": 2,
+    "pnl": 336.02
+   },
+   {
+    "date": "2026-07-28",
+    "triggers": 1,
+    "pnl": 7.76
+   },
+   {
+    "date": "2026-07-29",
+    "triggers": 2,
+    "pnl": 176.58
+   },
+   {
+    "date": "2026-07-30",
+    "triggers": 2,
+    "pnl": 176.88
+   },
+   {
+    "date": "2026-07-31",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-08-03",
+    "triggers": 2,
+    "pnl": 178.52
+   },
+   {
+    "date": "2026-08-04",
+    "triggers": 2,
+    "pnl": 179.82
+   },
+   {
+    "date": "2026-08-05",
+    "triggers": 1,
+    "pnl": -1290.44
+   },
+   {
+    "date": "2026-08-06",
+    "triggers": 1,
+    "pnl": -1231.05
+   },
+   {
+    "date": "2026-08-07",
+    "triggers": 2,
+    "pnl": 176.6
+   },
+   {
+    "date": "2026-08-10",
+    "triggers": 1,
+    "pnl": 187.76
+   },
+   {
+    "date": "2026-08-11",
+    "triggers": 1,
+    "pnl": 187.64
+   },
+   {
+    "date": "2026-08-12",
+    "triggers": 1,
+    "pnl": -252.36
+   },
+   {
+    "date": "2026-08-13",
+    "triggers": 1,
+    "pnl": 187.28
+   },
+   {
+    "date": "2026-08-14",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-08-17",
+    "triggers": 1,
+    "pnl": -932.24
+   },
+   {
+    "date": "2026-08-18",
+    "triggers": 1,
+    "pnl": -12.96
+   },
+   {
+    "date": "2026-08-19",
+    "triggers": 1,
+    "pnl": 187.16
+   },
+   {
+    "date": "2026-08-20",
+    "triggers": 1,
+    "pnl": 187.52
+   },
+   {
+    "date": "2026-08-21",
+    "triggers": 1,
+    "pnl": 187.76
+   },
+   {
+    "date": "2026-08-24",
+    "triggers": 1,
+    "pnl": 187.76
+   },
+   {
+    "date": "2026-08-25",
+    "triggers": 2,
+    "pnl": 176.34
+   },
+   {
+    "date": "2026-08-26",
+    "triggers": 2,
+    "pnl": -363.54
+   },
+   {
+    "date": "2026-08-27",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-08-28",
+    "triggers": 1,
+    "pnl": 187.64
+   },
+   {
+    "date": "2026-08-31",
+    "triggers": 2,
+    "pnl": 176.56
+   },
+   {
+    "date": "2026-09-01",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-02",
+    "triggers": 2,
+    "pnl": 177.18
+   },
+   {
+    "date": "2026-09-03",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-04",
+    "triggers": 1,
+    "pnl": 88.65
+   },
+   {
+    "date": "2026-09-07",
+    "triggers": 2,
+    "pnl": 177.96
+   },
+   {
+    "date": "2026-09-08",
+    "triggers": 2,
+    "pnl": 177.48
+   },
+   {
+    "date": "2026-09-09",
+    "triggers": 2,
+    "pnl": 177.68
+   },
+   {
+    "date": "2026-09-10",
+    "triggers": 2,
+    "pnl": -81.86
+   },
+   {
+    "date": "2026-09-11",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-14",
+    "triggers": 1,
+    "pnl": -170.62
+   },
+   {
+    "date": "2026-09-15",
+    "triggers": 1,
+    "pnl": -670.64
+   },
+   {
+    "date": "2026-09-16",
+    "triggers": 1,
+    "pnl": -791.09
+   },
+   {
+    "date": "2026-09-17",
+    "triggers": 2,
+    "pnl": 176.62
+   },
+   {
+    "date": "2026-09-18",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-21",
+    "triggers": 1,
+    "pnl": 187.64
+   },
+   {
+    "date": "2026-09-22",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-23",
+    "triggers": 1,
+    "pnl": -52.04
+   },
+   {
+    "date": "2026-09-24",
+    "triggers": 2,
+    "pnl": 296.05
+   },
+   {
+    "date": "2026-09-28",
+    "triggers": 2,
+    "pnl": 176.56
+   },
+   {
+    "date": "2026-09-29",
+    "triggers": 2,
+    "pnl": 177.36
+   },
+   {
+    "date": "2026-09-30",
+    "triggers": 1,
+    "pnl": 88.6
+   },
+   {
+    "date": "2026-10-08",
+    "triggers": 2,
+    "pnl": 178.0
+   },
+   {
+    "date": "2026-10-09",
+    "triggers": 2,
+    "pnl": 79.1
+   },
+   {
+    "date": "2026-10-12",
+    "triggers": 2,
+    "pnl": 179.34
+   },
+   {
+    "date": "2026-10-13",
+    "triggers": 2,
+    "pnl": -120.12
+   },
+   {
+    "date": "2026-10-14",
+    "triggers": 2,
+    "pnl": 178.98
+   },
+   {
+    "date": "2026-10-15",
+    "triggers": 2,
+    "pnl": 180.44
+   },
+   {
+    "date": "2026-10-16",
+    "triggers": 1,
+    "pnl": 29.72
+   },
+   {
+    "date": "2026-10-19",
+    "triggers": 1,
+    "pnl": 90.0
+   },
+   {
+    "date": "2026-10-20",
+    "triggers": 2,
+    "pnl": -178.74
+   },
+   {
+    "date": "2026-10-21",
+    "triggers": 2,
+    "pnl": 181.04
+   },
+   {
+    "date": "2026-10-22",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-23",
+    "triggers": 2,
+    "pnl": 182.76
+   },
+   {
+    "date": "2026-10-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-27",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-28",
+    "triggers": 2,
+    "pnl": 184.02
+   },
+   {
+    "date": "2026-10-29",
+    "triggers": 1,
+    "pnl": 91.98
+   },
+   {
+    "date": "2026-10-30",
+    "triggers": 2,
+    "pnl": 185.46
+   },
+   {
+    "date": "2026-11-02",
+    "triggers": 2,
+    "pnl": 185.7
+   },
+   {
+    "date": "2026-11-03",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-04",
+    "triggers": 2,
+    "pnl": -194.04
+   },
+   {
+    "date": "2026-11-05",
+    "triggers": 1,
+    "pnl": -908.02
+   },
+   {
+    "date": "2026-11-06",
+    "triggers": 2,
+    "pnl": 183.4
+   },
+   {
+    "date": "2026-11-09",
+    "triggers": 1,
+    "pnl": 91.4
+   },
+   {
+    "date": "2026-11-10",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-11",
+    "triggers": 2,
+    "pnl": 63.2
+   },
+   {
+    "date": "2026-11-12",
+    "triggers": 1,
+    "pnl": -448.71
+   },
+   {
+    "date": "2026-11-13",
+    "triggers": 2,
+    "pnl": 182.24
+   },
+   {
+    "date": "2026-11-16",
+    "triggers": 2,
+    "pnl": 183.3
+   },
+   {
+    "date": "2026-11-17",
+    "triggers": 1,
+    "pnl": -527.93
+   },
+   {
+    "date": "2026-11-18",
+    "triggers": 2,
+    "pnl": 123.28
+   },
+   {
+    "date": "2026-11-19",
+    "triggers": 2,
+    "pnl": 183.28
+   },
+   {
+    "date": "2026-11-20",
+    "triggers": 2,
+    "pnl": 143.24
+   },
+   {
+    "date": "2026-11-23",
+    "triggers": 2,
+    "pnl": 183.82
+   },
+   {
+    "date": "2026-11-24",
+    "triggers": 2,
+    "pnl": 182.92
+   },
+   {
+    "date": "2026-11-25",
+    "triggers": 2,
+    "pnl": 183.84
+   },
+   {
+    "date": "2026-11-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-27",
+    "triggers": 1,
+    "pnl": -547.52
+   },
+   {
+    "date": "2026-11-30",
+    "triggers": 2,
+    "pnl": 181.92
+   },
+   {
+    "date": "2026-12-01",
+    "triggers": 2,
+    "pnl": 180.92
+   },
+   {
+    "date": "2026-12-02",
+    "triggers": 2,
+    "pnl": 181.02
+   },
+   {
+    "date": "2026-12-03",
+    "triggers": 2,
+    "pnl": -279.16
+   },
+   {
+    "date": "2026-12-04",
+    "triggers": 2,
+    "pnl": 180.18
+   },
+   {
+    "date": "2026-12-07",
+    "triggers": 1,
+    "pnl": -289.4
+   },
+   {
+    "date": "2026-12-08",
+    "triggers": 2,
+    "pnl": -458.64
+   },
+   {
+    "date": "2026-12-09",
+    "triggers": 1,
+    "pnl": -149.55
+   },
+   {
+    "date": "2026-12-10",
+    "triggers": 1,
+    "pnl": -909.95
+   },
+   {
+    "date": "2026-12-11",
+    "triggers": 2,
+    "pnl": 180.72
+   },
+   {
+    "date": "2026-12-14",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-12-15",
+    "triggers": 1,
+    "pnl": -469.48
+   },
+   {
+    "date": "2026-12-16",
+    "triggers": 2,
+    "pnl": -259.54
+   },
+   {
+    "date": "2026-12-17",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-12-18",
+    "triggers": 1,
+    "pnl": 90.22
+   },
+   {
+    "date": "2026-12-21",
+    "triggers": 1,
+    "pnl": 90.28
+   },
+   {
+    "date": "2026-12-22",
+    "triggers": 1,
+    "pnl": 90.36
+   },
+   {
+    "date": "2026-12-23",
+    "triggers": 1,
+    "pnl": 10.93
+   },
+   {
+    "date": "2026-12-24",
+    "triggers": 2,
+    "pnl": 102.32
+   }
+  ]
+ },
+ "aggressive": {
+  "label": "激进档（对照）",
+  "step": 0.02,
+  "lot": 40000,
+  "summary": {
+   "triggers": 311,
+   "completed": 215,
+   "expired": 96,
+   "completion_pct": 69.1,
+   "win_pct": 72.3,
+   "profit": -32693.26,
+   "completed_profit": 77133.11,
+   "completed_avg": 358.76,
+   "expired_profit": -109826.37,
+   "expired_avg": -1144.02,
+   "avg_pnl": -105.12,
+   "avg_win": 352.51,
+   "avg_loss": -1302.41,
+   "payoff_ratio": 0.27,
+   "profit_factor": 0.71,
+   "avg_round_profit": 358.76,
+   "days_with_trigger": 199,
+   "days": 243,
+   "profit_per_day": -134.54
+  },
+  "price_offsets": {
+   "median_sell_vs_anchor_pct": 0.644,
+   "median_sell_vs_open_pct": 0.648,
+   "median_buy_vs_open_pct": 0.024,
+   "median_buy_vs_sell_pct": -0.541,
+   "rule": "高抛=锚+step/2；近价买回=高抛-step/2（净利≥50元/轮）；锚=启动时价格"
+  },
+  "by_sell_bucket": [
+   {
+    "bucket": "09:30-09:45",
+    "triggers": 194,
+    "completed": 144,
+    "expired": 50,
+    "completion_pct": 74.2,
+    "win_pct": 75.8,
+    "profit": -22662.86,
+    "completed_profit": 51666.53,
+    "completed_avg": 358.8,
+    "expired_profit": -74329.39,
+    "expired_avg": -1486.59,
+    "avg_pnl": -116.82,
+    "avg_win": 355.81,
+    "avg_loss": -1595.05,
+    "payoff_ratio": 0.22,
+    "profit_factor": 0.7,
+    "avg_round_profit": 358.8
+   },
+   {
+    "bucket": "09:45-10:00",
+    "triggers": 45,
+    "completed": 29,
+    "expired": 16,
+    "completion_pct": 64.4,
+    "win_pct": 66.7,
+    "profit": -7518.71,
+    "completed_profit": 10422.35,
+    "completed_avg": 359.39,
+    "expired_profit": -17941.06,
+    "expired_avg": -1121.32,
+    "avg_pnl": -167.08,
+    "avg_win": 350.01,
+    "avg_loss": -1201.27,
+    "payoff_ratio": 0.29,
+    "profit_factor": 0.58,
+    "avg_round_profit": 359.39
+   },
+   {
+    "bucket": "10:00-10:15",
+    "triggers": 26,
+    "completed": 23,
+    "expired": 3,
+    "completion_pct": 88.5,
+    "win_pct": 88.5,
+    "profit": 4016.61,
+    "completed_profit": 8143.54,
+    "completed_avg": 354.07,
+    "expired_profit": -4126.93,
+    "expired_avg": -1375.64,
+    "avg_pnl": 154.49,
+    "avg_win": 354.07,
+    "avg_loss": -1375.64,
+    "payoff_ratio": 0.26,
+    "profit_factor": 1.97,
+    "avg_round_profit": 354.07
+   },
+   {
+    "bucket": "10:15-10:30",
+    "triggers": 5,
+    "completed": 1,
+    "expired": 4,
+    "completion_pct": 20.0,
+    "win_pct": 40.0,
+    "profit": -491.39,
+    "completed_profit": 377.37,
+    "completed_avg": 377.37,
+    "expired_profit": -868.76,
+    "expired_avg": -217.19,
+    "avg_pnl": -98.28,
+    "avg_win": 267.81,
+    "avg_loss": -342.33,
+    "payoff_ratio": 0.78,
+    "profit_factor": 0.52,
+    "avg_round_profit": 377.37
+   },
+   {
+    "bucket": "10:30-10:45",
+    "triggers": 7,
+    "completed": 2,
+    "expired": 5,
+    "completion_pct": 28.6,
+    "win_pct": 28.6,
+    "profit": -3127.42,
+    "completed_profit": 685.28,
+    "completed_avg": 342.64,
+    "expired_profit": -3812.7,
+    "expired_avg": -762.54,
+    "avg_pnl": -446.77,
+    "avg_win": 342.64,
+    "avg_loss": -762.54,
+    "payoff_ratio": 0.45,
+    "profit_factor": 0.18,
+    "avg_round_profit": 342.64
+   },
+   {
+    "bucket": "10:45-11:00",
+    "triggers": 4,
+    "completed": 2,
+    "expired": 2,
+    "completion_pct": 50.0,
+    "win_pct": 50.0,
+    "profit": -424.5,
+    "completed_profit": 757.47,
+    "completed_avg": 378.74,
+    "expired_profit": -1181.97,
+    "expired_avg": -590.99,
+    "avg_pnl": -106.13,
+    "avg_win": 378.74,
+    "avg_loss": -590.99,
+    "payoff_ratio": 0.64,
+    "profit_factor": 0.64,
+    "avg_round_profit": 378.74
+   },
+   {
+    "bucket": "11:00-11:15",
+    "triggers": 3,
+    "completed": 1,
+    "expired": 2,
+    "completion_pct": 33.3,
+    "win_pct": 33.3,
+    "profit": -2883.2,
+    "completed_profit": 361.84,
+    "completed_avg": 361.84,
+    "expired_profit": -3245.04,
+    "expired_avg": -1622.52,
+    "avg_pnl": -961.07,
+    "avg_win": 361.84,
+    "avg_loss": -1622.52,
+    "payoff_ratio": 0.22,
+    "profit_factor": 0.11,
+    "avg_round_profit": 361.84
+   },
+   {
+    "bucket": "11:15-11:30",
+    "triggers": 5,
+    "completed": 1,
+    "expired": 4,
+    "completion_pct": 20.0,
+    "win_pct": 100.0,
+    "profit": 1400.2,
+    "completed_profit": 356.8,
+    "completed_avg": 356.8,
+    "expired_profit": 1043.4,
+    "expired_avg": 260.85,
+    "avg_pnl": 280.04,
+    "avg_win": 280.04,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 356.8
+   },
+   {
+    "bucket": "13:00-13:15",
+    "triggers": 7,
+    "completed": 3,
+    "expired": 4,
+    "completion_pct": 42.9,
+    "win_pct": 42.9,
+    "profit": -3442.28,
+    "completed_profit": 1088.64,
+    "completed_avg": 362.88,
+    "expired_profit": -4530.92,
+    "expired_avg": -1132.73,
+    "avg_pnl": -491.75,
+    "avg_win": 362.88,
+    "avg_loss": -1132.73,
+    "payoff_ratio": 0.32,
+    "profit_factor": 0.24,
+    "avg_round_profit": 362.88
+   },
+   {
+    "bucket": "13:15-13:30",
+    "triggers": 6,
+    "completed": 6,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 2200.49,
+    "completed_profit": 2200.49,
+    "completed_avg": 366.75,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 366.75,
+    "avg_win": 366.75,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 366.75
+   },
+   {
+    "bucket": "13:30-13:45",
+    "triggers": 4,
+    "completed": 0,
+    "expired": 4,
+    "completion_pct": 0.0,
+    "win_pct": 25.0,
+    "profit": -534.54,
+    "completed_profit": 0,
+    "completed_avg": 0.0,
+    "expired_profit": -534.54,
+    "expired_avg": -133.64,
+    "avg_pnl": -133.64,
+    "avg_win": 263.15,
+    "avg_loss": -265.9,
+    "payoff_ratio": 0.99,
+    "profit_factor": 0.33,
+    "avg_round_profit": 0.0
+   },
+   {
+    "bucket": "13:45-14:00",
+    "triggers": 1,
+    "completed": 1,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 358.24,
+    "completed_profit": 358.24,
+    "completed_avg": 358.24,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 358.24,
+    "avg_win": 358.24,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 358.24
+   },
+   {
+    "bucket": "14:00-14:15",
+    "triggers": 2,
+    "completed": 1,
+    "expired": 1,
+    "completion_pct": 50.0,
+    "win_pct": 50.0,
+    "profit": 240.8,
+    "completed_profit": 360.16,
+    "completed_avg": 360.16,
+    "expired_profit": -119.36,
+    "expired_avg": -119.36,
+    "avg_pnl": 120.4,
+    "avg_win": 360.16,
+    "avg_loss": -119.36,
+    "payoff_ratio": 3.02,
+    "profit_factor": 3.02,
+    "avg_round_profit": 360.16
+   },
+   {
+    "bucket": "14:15-14:30",
+    "triggers": 1,
+    "completed": 1,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 354.4,
+    "completed_profit": 354.4,
+    "completed_avg": 354.4,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 354.4,
+    "avg_win": 354.4,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 354.4
+   },
+   {
+    "bucket": "14:30-14:45",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   },
+   {
+    "bucket": "14:45-15:00",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   }
+  ],
+  "by_buy_bucket": [
+   {
+    "bucket": "09:30-09:45",
+    "triggers": 94,
+    "completed": 94,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 33685.08,
+    "completed_profit": 33685.08,
+    "completed_avg": 358.35,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 358.35,
+    "avg_win": 358.35,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 358.35
+   },
+   {
+    "bucket": "09:45-10:00",
+    "triggers": 39,
+    "completed": 39,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 13975.11,
+    "completed_profit": 13975.11,
+    "completed_avg": 358.34,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 358.34,
+    "avg_win": 358.34,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 358.34
+   },
+   {
+    "bucket": "10:00-10:15",
+    "triggers": 33,
+    "completed": 33,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 11706.34,
+    "completed_profit": 11706.34,
+    "completed_avg": 354.74,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 354.74,
+    "avg_win": 354.74,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 354.74
+   },
+   {
+    "bucket": "10:15-10:30",
+    "triggers": 11,
+    "completed": 11,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 4021.57,
+    "completed_profit": 4021.57,
+    "completed_avg": 365.6,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 365.6,
+    "avg_win": 365.6,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 365.6
+   },
+   {
+    "bucket": "10:30-10:45",
+    "triggers": 6,
+    "completed": 6,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 2110.75,
+    "completed_profit": 2110.75,
+    "completed_avg": 351.79,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 351.79,
+    "avg_win": 351.79,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 351.79
+   },
+   {
+    "bucket": "10:45-11:00",
+    "triggers": 12,
+    "completed": 12,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 4325.62,
+    "completed_profit": 4325.62,
+    "completed_avg": 360.47,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 360.47,
+    "avg_win": 360.47,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 360.47
+   },
+   {
+    "bucket": "11:00-11:15",
+    "triggers": 53,
+    "completed": 3,
+    "expired": 50,
+    "completion_pct": 5.7,
+    "win_pct": 11.3,
+    "profit": -73226.37,
+    "completed_profit": 1103.02,
+    "completed_avg": 367.67,
+    "expired_profit": -74329.39,
+    "expired_avg": -1486.59,
+    "avg_pnl": -1381.63,
+    "avg_win": 290.14,
+    "avg_loss": -1595.05,
+    "payoff_ratio": 0.18,
+    "profit_factor": 0.02,
+    "avg_round_profit": 367.67
+   },
+   {
+    "bucket": "11:15-11:30",
+    "triggers": 20,
+    "completed": 4,
+    "expired": 16,
+    "completion_pct": 20.0,
+    "win_pct": 25.0,
+    "profit": -16459.21,
+    "completed_profit": 1481.85,
+    "completed_avg": 370.46,
+    "expired_profit": -17941.06,
+    "expired_avg": -1121.32,
+    "avg_pnl": -822.96,
+    "avg_win": 311.97,
+    "avg_loss": -1201.27,
+    "payoff_ratio": 0.26,
+    "profit_factor": 0.09,
+    "avg_round_profit": 370.46
+   },
+   {
+    "bucket": "13:00-13:15",
+    "triggers": 22,
+    "completed": 1,
+    "expired": 21,
+    "completion_pct": 4.5,
+    "win_pct": 27.3,
+    "profit": -12010.46,
+    "completed_profit": 360.64,
+    "completed_avg": 360.64,
+    "expired_profit": -12371.1,
+    "expired_avg": -589.1,
+    "avg_pnl": -545.93,
+    "avg_win": 260.38,
+    "avg_loss": -848.3,
+    "payoff_ratio": 0.31,
+    "profit_factor": 0.12,
+    "avg_round_profit": 360.64
+   },
+   {
+    "bucket": "13:15-13:30",
+    "triggers": 3,
+    "completed": 3,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 1076.62,
+    "completed_profit": 1076.62,
+    "completed_avg": 358.87,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 358.87,
+    "avg_win": 358.87,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 358.87
+   },
+   {
+    "bucket": "13:30-13:45",
+    "triggers": 1,
+    "completed": 1,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 383.7,
+    "completed_profit": 383.7,
+    "completed_avg": 383.7,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 383.7,
+    "avg_win": 383.7,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 383.7
+   },
+   {
+    "bucket": "13:45-14:00",
+    "triggers": 2,
+    "completed": 2,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 753.85,
+    "completed_profit": 753.85,
+    "completed_avg": 376.92,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 376.92,
+    "avg_win": 376.92,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 376.92
+   },
+   {
+    "bucket": "14:00-14:15",
+    "triggers": 1,
+    "completed": 1,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 351.52,
+    "completed_profit": 351.52,
+    "completed_avg": 351.52,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 351.52,
+    "avg_win": 351.52,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 351.52
+   },
+   {
+    "bucket": "14:15-14:30",
+    "triggers": 2,
+    "completed": 2,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 718.4,
+    "completed_profit": 718.4,
+    "completed_avg": 359.2,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 359.2,
+    "avg_win": 359.2,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 359.2
+   },
+   {
+    "bucket": "14:30-14:45",
+    "triggers": 11,
+    "completed": 2,
+    "expired": 9,
+    "completion_pct": 18.2,
+    "win_pct": 27.3,
+    "profit": -4467.62,
+    "completed_profit": 717.2,
+    "completed_avg": 358.6,
+    "expired_profit": -5184.82,
+    "expired_avg": -576.09,
+    "avg_pnl": -406.15,
+    "avg_win": 326.78,
+    "avg_loss": -681.0,
+    "payoff_ratio": 0.48,
+    "profit_factor": 0.18,
+    "avg_round_profit": 358.6
+   },
+   {
+    "bucket": "14:45-15:00",
+    "triggers": 0,
+    "completed": 0,
+    "expired": 0,
+    "completion_pct": 0.0,
+    "win_pct": 0.0,
+    "profit": 0.0,
+    "avg_pnl": 0.0,
+    "avg_win": 0.0,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 0.0
+   }
+  ],
+  "start_grid": [
+   {
+    "triggers": 311,
+    "completed": 215,
+    "expired": 96,
+    "completion_pct": 69.1,
+    "win_pct": 72.3,
+    "profit": -32693.26,
+    "completed_profit": 77133.11,
+    "completed_avg": 358.76,
+    "expired_profit": -109826.37,
+    "expired_avg": -1144.02,
+    "avg_pnl": -105.12,
+    "avg_win": 352.51,
+    "avg_loss": -1302.41,
+    "payoff_ratio": 0.27,
+    "profit_factor": 0.71,
+    "avg_round_profit": 358.76,
+    "start": "09:30",
+    "profit_per_day": -134.54
+   },
+   {
+    "triggers": 271,
+    "completed": 176,
+    "expired": 95,
+    "completion_pct": 64.9,
+    "win_pct": 70.5,
+    "profit": -35396.87,
+    "completed_profit": 62671.75,
+    "completed_avg": 356.09,
+    "expired_profit": -98068.62,
+    "expired_avg": -1032.3,
+    "avg_pnl": -130.62,
+    "avg_win": 338.56,
+    "avg_loss": -1250.78,
+    "payoff_ratio": 0.27,
+    "profit_factor": 0.65,
+    "avg_round_profit": 356.09,
+    "start": "09:45",
+    "profit_per_day": -145.67
+   },
+   {
+    "triggers": 242,
+    "completed": 141,
+    "expired": 101,
+    "completion_pct": 58.3,
+    "win_pct": 65.7,
+    "profit": -46775.82,
+    "completed_profit": 49884.68,
+    "completed_avg": 353.79,
+    "expired_profit": -96660.5,
+    "expired_avg": -957.03,
+    "avg_pnl": -193.29,
+    "avg_win": 332.73,
+    "avg_loss": -1200.96,
+    "payoff_ratio": 0.28,
+    "profit_factor": 0.53,
+    "avg_round_profit": 353.79,
+    "start": "10:00",
+    "profit_per_day": -192.49
+   },
+   {
+    "triggers": 209,
+    "completed": 110,
+    "expired": 99,
+    "completion_pct": 52.6,
+    "win_pct": 60.3,
+    "profit": -37685.74,
+    "completed_profit": 38713.55,
+    "completed_avg": 351.94,
+    "expired_profit": -76399.29,
+    "expired_avg": -771.71,
+    "avg_pnl": -180.31,
+    "avg_win": 325.81,
+    "avg_loss": -948.65,
+    "payoff_ratio": 0.34,
+    "profit_factor": 0.52,
+    "avg_round_profit": 351.94,
+    "start": "10:30",
+    "profit_per_day": -155.09
+   },
+   {
+    "triggers": 192,
+    "completed": 92,
+    "expired": 100,
+    "completion_pct": 47.9,
+    "win_pct": 60.9,
+    "profit": -18479.15,
+    "completed_profit": 32365.24,
+    "completed_avg": 351.8,
+    "expired_profit": -50844.39,
+    "expired_avg": -508.44,
+    "avg_pnl": -96.25,
+    "avg_win": 306.4,
+    "avg_loss": -724.37,
+    "payoff_ratio": 0.42,
+    "profit_factor": 0.66,
+    "avg_round_profit": 351.8,
+    "start": "11:00",
+    "profit_per_day": -76.05
+   },
+   {
+    "triggers": 162,
+    "completed": 78,
+    "expired": 84,
+    "completion_pct": 48.1,
+    "win_pct": 58.6,
+    "profit": -34669.83,
+    "completed_profit": 27648.03,
+    "completed_avg": 354.46,
+    "expired_profit": -62317.86,
+    "expired_avg": -741.88,
+    "avg_pnl": -214.01,
+    "avg_win": 317.51,
+    "avg_loss": -967.66,
+    "payoff_ratio": 0.33,
+    "profit_factor": 0.47,
+    "avg_round_profit": 354.46,
+    "start": "13:00",
+    "profit_per_day": -142.67
+   },
+   {
+    "triggers": 134,
+    "completed": 73,
+    "expired": 61,
+    "completion_pct": 54.5,
+    "win_pct": 63.4,
+    "profit": -9321.03,
+    "completed_profit": 25540.25,
+    "completed_avg": 349.87,
+    "expired_profit": -34861.28,
+    "expired_avg": -571.5,
+    "avg_pnl": -69.56,
+    "avg_win": 313.88,
+    "avg_loss": -734.71,
+    "payoff_ratio": 0.43,
+    "profit_factor": 0.74,
+    "avg_round_profit": 349.87,
+    "start": "13:30",
+    "profit_per_day": -38.36
+   },
+   {
+    "triggers": 80,
+    "completed": 38,
+    "expired": 42,
+    "completion_pct": 47.5,
+    "win_pct": 56.2,
+    "profit": -1660.93,
+    "completed_profit": 13020.61,
+    "completed_avg": 342.65,
+    "expired_profit": -14681.54,
+    "expired_avg": -349.56,
+    "avg_pnl": -20.76,
+    "avg_win": 304.05,
+    "avg_loss": -438.38,
+    "payoff_ratio": 0.69,
+    "profit_factor": 0.89,
+    "avg_round_profit": 342.65,
+    "start": "14:00",
+    "profit_per_day": -6.84
+   },
+   {
+    "triggers": 55,
+    "completed": 21,
+    "expired": 34,
+    "completion_pct": 38.2,
+    "win_pct": 56.4,
+    "profit": -4780.92,
+    "completed_profit": 7166.95,
+    "completed_avg": 341.28,
+    "expired_profit": -11947.87,
+    "expired_avg": -351.41,
+    "avg_pnl": -86.93,
+    "avg_win": 273.92,
+    "avg_loss": -553.01,
+    "payoff_ratio": 0.5,
+    "profit_factor": 0.64,
+    "avg_round_profit": 341.28,
+    "start": "14:15",
+    "profit_per_day": -19.67
+   },
+   {
+    "triggers": 2,
+    "completed": 2,
+    "expired": 0,
+    "completion_pct": 100.0,
+    "win_pct": 100.0,
+    "profit": 614.96,
+    "completed_profit": 614.96,
+    "completed_avg": 307.48,
+    "expired_profit": 0,
+    "expired_avg": 0.0,
+    "avg_pnl": 307.48,
+    "avg_win": 307.48,
+    "avg_loss": 0.0,
+    "payoff_ratio": 0.0,
+    "profit_factor": 99.0,
+    "avg_round_profit": 307.48,
+    "start": "14:30",
+    "profit_per_day": 2.53
+   }
+  ],
+  "by_day": [
+   {
+    "date": "2025-12-24",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2025-12-25",
+    "triggers": 1,
+    "pnl": 362.8
+   },
+   {
+    "date": "2025-12-26",
+    "triggers": 1,
+    "pnl": 203.04
+   },
+   {
+    "date": "2025-12-29",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2025-12-30",
+    "triggers": 1,
+    "pnl": 363.52
+   },
+   {
+    "date": "2025-12-31",
+    "triggers": 2,
+    "pnl": 726.56
+   },
+   {
+    "date": "2026-01-05",
+    "triggers": 1,
+    "pnl": -1516.72
+   },
+   {
+    "date": "2026-01-06",
+    "triggers": 1,
+    "pnl": -1838.16
+   },
+   {
+    "date": "2026-01-07",
+    "triggers": 2,
+    "pnl": -2560.64
+   },
+   {
+    "date": "2026-01-08",
+    "triggers": 2,
+    "pnl": 715.52
+   },
+   {
+    "date": "2026-01-09",
+    "triggers": 2,
+    "pnl": 717.44
+   },
+   {
+    "date": "2026-01-12",
+    "triggers": 2,
+    "pnl": 716.0
+   },
+   {
+    "date": "2026-01-13",
+    "triggers": 2,
+    "pnl": 716.0
+   },
+   {
+    "date": "2026-01-14",
+    "triggers": 1,
+    "pnl": -2960.56
+   },
+   {
+    "date": "2026-01-15",
+    "triggers": 2,
+    "pnl": 717.92
+   },
+   {
+    "date": "2026-01-16",
+    "triggers": 2,
+    "pnl": -1248.32
+   },
+   {
+    "date": "2026-01-19",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-01-20",
+    "triggers": 2,
+    "pnl": 709.76
+   },
+   {
+    "date": "2026-01-21",
+    "triggers": 1,
+    "pnl": -924.64
+   },
+   {
+    "date": "2026-01-22",
+    "triggers": 1,
+    "pnl": 353.92
+   },
+   {
+    "date": "2026-01-23",
+    "triggers": 2,
+    "pnl": 711.2
+   },
+   {
+    "date": "2026-01-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-01-27",
+    "triggers": 2,
+    "pnl": 713.12
+   },
+   {
+    "date": "2026-01-28",
+    "triggers": 2,
+    "pnl": 708.8
+   },
+   {
+    "date": "2026-01-29",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-01-30",
+    "triggers": 2,
+    "pnl": 193.12
+   },
+   {
+    "date": "2026-02-02",
+    "triggers": 1,
+    "pnl": 357.28
+   },
+   {
+    "date": "2026-02-03",
+    "triggers": 2,
+    "pnl": -164.0
+   },
+   {
+    "date": "2026-02-04",
+    "triggers": 2,
+    "pnl": 715.52
+   },
+   {
+    "date": "2026-02-05",
+    "triggers": 2,
+    "pnl": 37.44
+   },
+   {
+    "date": "2026-02-06",
+    "triggers": 1,
+    "pnl": -841.52
+   },
+   {
+    "date": "2026-02-09",
+    "triggers": 1,
+    "pnl": 357.28
+   },
+   {
+    "date": "2026-02-10",
+    "triggers": 2,
+    "pnl": 714.56
+   },
+   {
+    "date": "2026-02-11",
+    "triggers": 1,
+    "pnl": 357.28
+   },
+   {
+    "date": "2026-02-12",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-02-13",
+    "triggers": 1,
+    "pnl": -1922.24
+   },
+   {
+    "date": "2026-02-24",
+    "triggers": 2,
+    "pnl": 713.6
+   },
+   {
+    "date": "2026-02-25",
+    "triggers": 1,
+    "pnl": -3043.2
+   },
+   {
+    "date": "2026-02-26",
+    "triggers": 1,
+    "pnl": -765.12
+   },
+   {
+    "date": "2026-02-27",
+    "triggers": 1,
+    "pnl": 354.88
+   },
+   {
+    "date": "2026-03-02",
+    "triggers": 1,
+    "pnl": 276.08
+   },
+   {
+    "date": "2026-03-03",
+    "triggers": 1,
+    "pnl": 356.08
+   },
+   {
+    "date": "2026-03-04",
+    "triggers": 1,
+    "pnl": 358.72
+   },
+   {
+    "date": "2026-03-05",
+    "triggers": 1,
+    "pnl": 357.76
+   },
+   {
+    "date": "2026-03-06",
+    "triggers": 1,
+    "pnl": 158.72
+   },
+   {
+    "date": "2026-03-09",
+    "triggers": 2,
+    "pnl": 720.32
+   },
+   {
+    "date": "2026-03-10",
+    "triggers": 2,
+    "pnl": 718.4
+   },
+   {
+    "date": "2026-03-11",
+    "triggers": 1,
+    "pnl": 359.2
+   },
+   {
+    "date": "2026-03-12",
+    "triggers": 1,
+    "pnl": 359.68
+   },
+   {
+    "date": "2026-03-13",
+    "triggers": 2,
+    "pnl": 721.28
+   },
+   {
+    "date": "2026-03-16",
+    "triggers": 2,
+    "pnl": -718.24
+   },
+   {
+    "date": "2026-03-17",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-03-18",
+    "triggers": 2,
+    "pnl": 241.28
+   },
+   {
+    "date": "2026-03-19",
+    "triggers": 2,
+    "pnl": 722.24
+   },
+   {
+    "date": "2026-03-20",
+    "triggers": 2,
+    "pnl": 722.24
+   },
+   {
+    "date": "2026-03-23",
+    "triggers": 2,
+    "pnl": 724.64
+   },
+   {
+    "date": "2026-03-24",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-03-25",
+    "triggers": 1,
+    "pnl": -38.16
+   },
+   {
+    "date": "2026-03-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-03-27",
+    "triggers": 2,
+    "pnl": -874.88
+   },
+   {
+    "date": "2026-03-30",
+    "triggers": 1,
+    "pnl": -1477.92
+   },
+   {
+    "date": "2026-03-31",
+    "triggers": 1,
+    "pnl": 360.64
+   },
+   {
+    "date": "2026-04-01",
+    "triggers": 1,
+    "pnl": 360.88
+   },
+   {
+    "date": "2026-04-02",
+    "triggers": 2,
+    "pnl": 722.72
+   },
+   {
+    "date": "2026-04-03",
+    "triggers": 1,
+    "pnl": -77.92
+   },
+   {
+    "date": "2026-04-07",
+    "triggers": 2,
+    "pnl": 723.68
+   },
+   {
+    "date": "2026-04-08",
+    "triggers": 1,
+    "pnl": -919.36
+   },
+   {
+    "date": "2026-04-09",
+    "triggers": 1,
+    "pnl": -1880.32
+   },
+   {
+    "date": "2026-04-10",
+    "triggers": 2,
+    "pnl": 716.48
+   },
+   {
+    "date": "2026-04-13",
+    "triggers": 2,
+    "pnl": 717.92
+   },
+   {
+    "date": "2026-04-14",
+    "triggers": 1,
+    "pnl": -1561.28
+   },
+   {
+    "date": "2026-04-15",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-16",
+    "triggers": 2,
+    "pnl": 276.48
+   },
+   {
+    "date": "2026-04-17",
+    "triggers": 2,
+    "pnl": 516.48
+   },
+   {
+    "date": "2026-04-20",
+    "triggers": 1,
+    "pnl": 78.0
+   },
+   {
+    "date": "2026-04-21",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-22",
+    "triggers": 1,
+    "pnl": -1082.0
+   },
+   {
+    "date": "2026-04-23",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-04-24",
+    "triggers": 1,
+    "pnl": -922.72
+   },
+   {
+    "date": "2026-04-27",
+    "triggers": 2,
+    "pnl": -2327.36
+   },
+   {
+    "date": "2026-04-28",
+    "triggers": 1,
+    "pnl": -205.84
+   },
+   {
+    "date": "2026-04-29",
+    "triggers": 2,
+    "pnl": 709.76
+   },
+   {
+    "date": "2026-04-30",
+    "triggers": 2,
+    "pnl": -771.2
+   },
+   {
+    "date": "2026-05-06",
+    "triggers": 2,
+    "pnl": 302.08
+   },
+   {
+    "date": "2026-05-07",
+    "triggers": 2,
+    "pnl": 703.04
+   },
+   {
+    "date": "2026-05-08",
+    "triggers": 2,
+    "pnl": 703.04
+   },
+   {
+    "date": "2026-05-11",
+    "triggers": 1,
+    "pnl": -3649.2
+   },
+   {
+    "date": "2026-05-12",
+    "triggers": 1,
+    "pnl": -2851.36
+   },
+   {
+    "date": "2026-05-13",
+    "triggers": 1,
+    "pnl": -1412.08
+   },
+   {
+    "date": "2026-05-14",
+    "triggers": 2,
+    "pnl": 687.2
+   },
+   {
+    "date": "2026-05-15",
+    "triggers": 2,
+    "pnl": 688.64
+   },
+   {
+    "date": "2026-05-18",
+    "triggers": 2,
+    "pnl": 682.88
+   },
+   {
+    "date": "2026-05-19",
+    "triggers": 2,
+    "pnl": 685.28
+   },
+   {
+    "date": "2026-05-20",
+    "triggers": 1,
+    "pnl": -2821.2
+   },
+   {
+    "date": "2026-05-21",
+    "triggers": 2,
+    "pnl": 667.52
+   },
+   {
+    "date": "2026-05-22",
+    "triggers": 2,
+    "pnl": 678.08
+   },
+   {
+    "date": "2026-05-25",
+    "triggers": 2,
+    "pnl": 677.6
+   },
+   {
+    "date": "2026-05-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-05-27",
+    "triggers": 2,
+    "pnl": 671.36
+   },
+   {
+    "date": "2026-05-28",
+    "triggers": 2,
+    "pnl": 678.56
+   },
+   {
+    "date": "2026-05-29",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-06-01",
+    "triggers": 2,
+    "pnl": 683.36
+   },
+   {
+    "date": "2026-06-02",
+    "triggers": 2,
+    "pnl": 688.64
+   },
+   {
+    "date": "2026-06-03",
+    "triggers": 1,
+    "pnl": -3536.4
+   },
+   {
+    "date": "2026-06-04",
+    "triggers": 1,
+    "pnl": -6656.4
+   },
+   {
+    "date": "2026-06-05",
+    "triggers": 2,
+    "pnl": -318.56
+   },
+   {
+    "date": "2026-06-08",
+    "triggers": 2,
+    "pnl": -1232.32
+   },
+   {
+    "date": "2026-06-09",
+    "triggers": 2,
+    "pnl": 684.32
+   },
+   {
+    "date": "2026-06-10",
+    "triggers": 1,
+    "pnl": -3340.24
+   },
+   {
+    "date": "2026-06-11",
+    "triggers": 1,
+    "pnl": -4102.4
+   },
+   {
+    "date": "2026-06-12",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-06-15",
+    "triggers": 2,
+    "pnl": -1409.6
+   },
+   {
+    "date": "2026-06-16",
+    "triggers": 2,
+    "pnl": 665.12
+   },
+   {
+    "date": "2026-06-17",
+    "triggers": 1,
+    "pnl": -4986.72
+   },
+   {
+    "date": "2026-06-18",
+    "triggers": 2,
+    "pnl": 653.12
+   },
+   {
+    "date": "2026-06-22",
+    "triggers": 2,
+    "pnl": 648.32
+   },
+   {
+    "date": "2026-06-23",
+    "triggers": 2,
+    "pnl": 647.36
+   },
+   {
+    "date": "2026-06-24",
+    "triggers": 2,
+    "pnl": -3832.16
+   },
+   {
+    "date": "2026-06-25",
+    "triggers": 2,
+    "pnl": 635.36
+   },
+   {
+    "date": "2026-06-26",
+    "triggers": 2,
+    "pnl": -2846.56
+   },
+   {
+    "date": "2026-06-29",
+    "triggers": 2,
+    "pnl": 623.84
+   },
+   {
+    "date": "2026-06-30",
+    "triggers": 2,
+    "pnl": 608.48
+   },
+   {
+    "date": "2026-07-01",
+    "triggers": 2,
+    "pnl": 598.88
+   },
+   {
+    "date": "2026-07-02",
+    "triggers": 2,
+    "pnl": 608.48
+   },
+   {
+    "date": "2026-07-03",
+    "triggers": 2,
+    "pnl": 626.72
+   },
+   {
+    "date": "2026-07-06",
+    "triggers": 2,
+    "pnl": 741.44
+   },
+   {
+    "date": "2026-07-07",
+    "triggers": 2,
+    "pnl": -1336.64
+   },
+   {
+    "date": "2026-07-08",
+    "triggers": 2,
+    "pnl": 740.48
+   },
+   {
+    "date": "2026-07-09",
+    "triggers": 2,
+    "pnl": -2342.88
+   },
+   {
+    "date": "2026-07-10",
+    "triggers": 2,
+    "pnl": 732.8
+   },
+   {
+    "date": "2026-07-13",
+    "triggers": 1,
+    "pnl": -310.0
+   },
+   {
+    "date": "2026-07-14",
+    "triggers": 2,
+    "pnl": 742.4
+   },
+   {
+    "date": "2026-07-15",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-16",
+    "triggers": 2,
+    "pnl": 107.68
+   },
+   {
+    "date": "2026-07-17",
+    "triggers": 2,
+    "pnl": 750.08
+   },
+   {
+    "date": "2026-07-20",
+    "triggers": 2,
+    "pnl": 911.9
+   },
+   {
+    "date": "2026-07-21",
+    "triggers": 2,
+    "pnl": 755.84
+   },
+   {
+    "date": "2026-07-22",
+    "triggers": 1,
+    "pnl": -624.72
+   },
+   {
+    "date": "2026-07-23",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-24",
+    "triggers": 1,
+    "pnl": -1423.18
+   },
+   {
+    "date": "2026-07-27",
+    "triggers": 2,
+    "pnl": -528.43
+   },
+   {
+    "date": "2026-07-28",
+    "triggers": 2,
+    "pnl": 750.56
+   },
+   {
+    "date": "2026-07-29",
+    "triggers": 1,
+    "pnl": 376.46
+   },
+   {
+    "date": "2026-07-30",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-07-31",
+    "triggers": 2,
+    "pnl": 751.52
+   },
+   {
+    "date": "2026-08-03",
+    "triggers": 1,
+    "pnl": 378.4
+   },
+   {
+    "date": "2026-08-04",
+    "triggers": 2,
+    "pnl": 759.4
+   },
+   {
+    "date": "2026-08-05",
+    "triggers": 1,
+    "pnl": -2381.0
+   },
+   {
+    "date": "2026-08-06",
+    "triggers": 1,
+    "pnl": -2222.22
+   },
+   {
+    "date": "2026-08-07",
+    "triggers": 2,
+    "pnl": -127.04
+   },
+   {
+    "date": "2026-08-10",
+    "triggers": 2,
+    "pnl": 750.56
+   },
+   {
+    "date": "2026-08-11",
+    "triggers": 2,
+    "pnl": 750.08
+   },
+   {
+    "date": "2026-08-12",
+    "triggers": 2,
+    "pnl": 270.08
+   },
+   {
+    "date": "2026-08-13",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-08-14",
+    "triggers": 1,
+    "pnl": 375.28
+   },
+   {
+    "date": "2026-08-17",
+    "triggers": 1,
+    "pnl": -1184.72
+   },
+   {
+    "date": "2026-08-18",
+    "triggers": 2,
+    "pnl": 747.68
+   },
+   {
+    "date": "2026-08-19",
+    "triggers": 2,
+    "pnl": 748.16
+   },
+   {
+    "date": "2026-08-20",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-08-21",
+    "triggers": 2,
+    "pnl": 751.04
+   },
+   {
+    "date": "2026-08-24",
+    "triggers": 2,
+    "pnl": 751.04
+   },
+   {
+    "date": "2026-08-25",
+    "triggers": 2,
+    "pnl": 752.44
+   },
+   {
+    "date": "2026-08-26",
+    "triggers": 1,
+    "pnl": -703.66
+   },
+   {
+    "date": "2026-08-27",
+    "triggers": 1,
+    "pnl": -544.24
+   },
+   {
+    "date": "2026-08-28",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-08-31",
+    "triggers": 2,
+    "pnl": 752.86
+   },
+   {
+    "date": "2026-09-01",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-02",
+    "triggers": 2,
+    "pnl": 634.12
+   },
+   {
+    "date": "2026-09-03",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-04",
+    "triggers": 1,
+    "pnl": 377.18
+   },
+   {
+    "date": "2026-09-07",
+    "triggers": 1,
+    "pnl": -262.15
+   },
+   {
+    "date": "2026-09-08",
+    "triggers": 1,
+    "pnl": 377.37
+   },
+   {
+    "date": "2026-09-09",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-10",
+    "triggers": 2,
+    "pnl": 236.04
+   },
+   {
+    "date": "2026-09-11",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-14",
+    "triggers": 1,
+    "pnl": -421.36
+   },
+   {
+    "date": "2026-09-15",
+    "triggers": 1,
+    "pnl": -1141.41
+   },
+   {
+    "date": "2026-09-16",
+    "triggers": 1,
+    "pnl": -1382.3
+   },
+   {
+    "date": "2026-09-17",
+    "triggers": 2,
+    "pnl": 113.0
+   },
+   {
+    "date": "2026-09-18",
+    "triggers": 1,
+    "pnl": -904.24
+   },
+   {
+    "date": "2026-09-21",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-22",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-09-23",
+    "triggers": 1,
+    "pnl": 295.81
+   },
+   {
+    "date": "2026-09-24",
+    "triggers": 1,
+    "pnl": 215.86
+   },
+   {
+    "date": "2026-09-28",
+    "triggers": 2,
+    "pnl": 752.86
+   },
+   {
+    "date": "2026-09-29",
+    "triggers": 1,
+    "pnl": 377.25
+   },
+   {
+    "date": "2026-09-30",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-08",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-09",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-12",
+    "triggers": 2,
+    "pnl": 38.44
+   },
+   {
+    "date": "2026-10-13",
+    "triggers": 2,
+    "pnl": 159.54
+   },
+   {
+    "date": "2026-10-14",
+    "triggers": 1,
+    "pnl": 378.86
+   },
+   {
+    "date": "2026-10-15",
+    "triggers": 2,
+    "pnl": 760.64
+   },
+   {
+    "date": "2026-10-16",
+    "triggers": 1,
+    "pnl": 259.31
+   },
+   {
+    "date": "2026-10-19",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-20",
+    "triggers": 1,
+    "pnl": -178.86
+   },
+   {
+    "date": "2026-10-21",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-22",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-23",
+    "triggers": 2,
+    "pnl": 765.3
+   },
+   {
+    "date": "2026-10-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-27",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-28",
+    "triggers": 2,
+    "pnl": 607.8
+   },
+   {
+    "date": "2026-10-29",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-10-30",
+    "triggers": 2,
+    "pnl": 770.68
+   },
+   {
+    "date": "2026-11-02",
+    "triggers": 2,
+    "pnl": 771.16
+   },
+   {
+    "date": "2026-11-03",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-04",
+    "triggers": 1,
+    "pnl": -654.16
+   },
+   {
+    "date": "2026-11-05",
+    "triggers": 1,
+    "pnl": -1616.15
+   },
+   {
+    "date": "2026-11-06",
+    "triggers": 2,
+    "pnl": -113.46
+   },
+   {
+    "date": "2026-11-09",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-10",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-11",
+    "triggers": 2,
+    "pnl": -193.84
+   },
+   {
+    "date": "2026-11-12",
+    "triggers": 1,
+    "pnl": -777.54
+   },
+   {
+    "date": "2026-11-13",
+    "triggers": 2,
+    "pnl": 764.24
+   },
+   {
+    "date": "2026-11-16",
+    "triggers": 1,
+    "pnl": 383.18
+   },
+   {
+    "date": "2026-11-17",
+    "triggers": 1,
+    "pnl": -855.98
+   },
+   {
+    "date": "2026-11-18",
+    "triggers": 2,
+    "pnl": 646.3
+   },
+   {
+    "date": "2026-11-19",
+    "triggers": 2,
+    "pnl": -33.7
+   },
+   {
+    "date": "2026-11-20",
+    "triggers": 2,
+    "pnl": 686.26
+   },
+   {
+    "date": "2026-11-23",
+    "triggers": 2,
+    "pnl": 207.4
+   },
+   {
+    "date": "2026-11-24",
+    "triggers": 2,
+    "pnl": 765.58
+   },
+   {
+    "date": "2026-11-25",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-26",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-11-27",
+    "triggers": 1,
+    "pnl": -975.17
+   },
+   {
+    "date": "2026-11-30",
+    "triggers": 2,
+    "pnl": -716.38
+   },
+   {
+    "date": "2026-12-01",
+    "triggers": 1,
+    "pnl": 380.8
+   },
+   {
+    "date": "2026-12-02",
+    "triggers": 2,
+    "pnl": 201.8
+   },
+   {
+    "date": "2026-12-03",
+    "triggers": 1,
+    "pnl": -459.27
+   },
+   {
+    "date": "2026-12-04",
+    "triggers": 1,
+    "pnl": 380.06
+   },
+   {
+    "date": "2026-12-07",
+    "triggers": 1,
+    "pnl": -298.91
+   },
+   {
+    "date": "2026-12-08",
+    "triggers": 1,
+    "pnl": -978.77
+   },
+   {
+    "date": "2026-12-09",
+    "triggers": 1,
+    "pnl": -99.22
+   },
+   {
+    "date": "2026-12-10",
+    "triggers": 1,
+    "pnl": -1620.02
+   },
+   {
+    "date": "2026-12-11",
+    "triggers": 2,
+    "pnl": 281.22
+   },
+   {
+    "date": "2026-12-14",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-12-15",
+    "triggers": 1,
+    "pnl": -779.08
+   },
+   {
+    "date": "2026-12-16",
+    "triggers": 1,
+    "pnl": -539.66
+   },
+   {
+    "date": "2026-12-17",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-12-18",
+    "triggers": 1,
+    "pnl": 380.32
+   },
+   {
+    "date": "2026-12-21",
+    "triggers": 0,
+    "pnl": 0
+   },
+   {
+    "date": "2026-12-22",
+    "triggers": 1,
+    "pnl": 380.61
+   },
+   {
+    "date": "2026-12-23",
+    "triggers": 1,
+    "pnl": 381.74
+   },
+   {
+    "date": "2026-12-24",
+    "triggers": 1,
+    "pnl": 382.19
+   }
+  ]
+ },
+ "high_low_time": [
+  {
+   "bucket": "09:30-09:45",
+   "high_days": 72,
+   "high_pct": 29.6,
+   "low_days": 82,
+   "low_pct": 33.7,
+   "avg_high_vs_open_pct": 1.11,
+   "avg_low_vs_open_pct": -0.79,
+   "avg_ret_at_bucket_end_pct": 0.305,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "09:45-10:00",
+   "high_days": 31,
+   "high_pct": 12.8,
+   "low_days": 19,
+   "low_pct": 7.8,
+   "avg_high_vs_open_pct": 2.33,
+   "avg_low_vs_open_pct": -1.38,
+   "avg_ret_at_bucket_end_pct": 0.399,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "10:00-10:15",
+   "high_days": 17,
+   "high_pct": 7.0,
+   "low_days": 16,
+   "low_pct": 6.6,
+   "avg_high_vs_open_pct": 1.98,
+   "avg_low_vs_open_pct": -1.91,
+   "avg_ret_at_bucket_end_pct": 0.353,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "10:15-10:30",
+   "high_days": 10,
+   "high_pct": 4.1,
+   "low_days": 6,
+   "low_pct": 2.5,
+   "avg_high_vs_open_pct": 4.8,
+   "avg_low_vs_open_pct": -1.77,
+   "avg_ret_at_bucket_end_pct": 0.377,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "10:30-10:45",
+   "high_days": 10,
+   "high_pct": 4.1,
+   "low_days": 9,
+   "low_pct": 3.7,
+   "avg_high_vs_open_pct": 2.91,
+   "avg_low_vs_open_pct": -2.05,
+   "avg_ret_at_bucket_end_pct": 0.401,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "10:45-11:00",
+   "high_days": 9,
+   "high_pct": 3.7,
+   "low_days": 4,
+   "low_pct": 1.6,
+   "avg_high_vs_open_pct": 5.15,
+   "avg_low_vs_open_pct": -2.59,
+   "avg_ret_at_bucket_end_pct": 0.432,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "11:00-11:15",
+   "high_days": 3,
+   "high_pct": 1.2,
+   "low_days": 8,
+   "low_pct": 3.3,
+   "avg_high_vs_open_pct": 4.72,
+   "avg_low_vs_open_pct": -2.23,
+   "avg_ret_at_bucket_end_pct": 0.374,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "11:15-11:30",
+   "high_days": 7,
+   "high_pct": 2.9,
+   "low_days": 7,
+   "low_pct": 2.9,
+   "avg_high_vs_open_pct": 4.11,
+   "avg_low_vs_open_pct": -2.74,
+   "avg_ret_at_bucket_end_pct": 0.489,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "13:00-13:15",
+   "high_days": 15,
+   "high_pct": 6.2,
+   "low_days": 9,
+   "low_pct": 3.7,
+   "avg_high_vs_open_pct": 5.12,
+   "avg_low_vs_open_pct": -2.92,
+   "avg_ret_at_bucket_end_pct": 0.532,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "13:15-13:30",
+   "high_days": 2,
+   "high_pct": 0.8,
+   "low_days": 9,
+   "low_pct": 3.7,
+   "avg_high_vs_open_pct": 2.72,
+   "avg_low_vs_open_pct": -2.76,
+   "avg_ret_at_bucket_end_pct": 0.548,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "13:30-13:45",
+   "high_days": 12,
+   "high_pct": 4.9,
+   "low_days": 7,
+   "low_pct": 2.9,
+   "avg_high_vs_open_pct": 4.62,
+   "avg_low_vs_open_pct": -2.4,
+   "avg_ret_at_bucket_end_pct": 0.577,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "13:45-14:00",
+   "high_days": 7,
+   "high_pct": 2.9,
+   "low_days": 4,
+   "low_pct": 1.6,
+   "avg_high_vs_open_pct": 6.23,
+   "avg_low_vs_open_pct": -4.66,
+   "avg_ret_at_bucket_end_pct": 0.582,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "14:00-14:15",
+   "high_days": 7,
+   "high_pct": 2.9,
+   "low_days": 8,
+   "low_pct": 3.3,
+   "avg_high_vs_open_pct": 4.65,
+   "avg_low_vs_open_pct": -2.7,
+   "avg_ret_at_bucket_end_pct": 0.532,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "14:15-14:30",
+   "high_days": 10,
+   "high_pct": 4.1,
+   "low_days": 8,
+   "low_pct": 3.3,
+   "avg_high_vs_open_pct": 3.15,
+   "avg_low_vs_open_pct": -3.87,
+   "avg_ret_at_bucket_end_pct": 0.575,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "14:30-14:45",
+   "high_days": 10,
+   "high_pct": 4.1,
+   "low_days": 9,
+   "low_pct": 3.7,
+   "avg_high_vs_open_pct": 4.41,
+   "avg_low_vs_open_pct": -3.96,
+   "avg_ret_at_bucket_end_pct": 0.519,
+   "n_ret_days": 243
+  },
+  {
+   "bucket": "14:45-15:00",
+   "high_days": 20,
+   "high_pct": 8.2,
+   "low_days": 37,
+   "low_pct": 15.2,
+   "avg_high_vs_open_pct": 5.96,
+   "avg_low_vs_open_pct": -4.52,
+   "avg_ret_at_bucket_end_pct": 0.564,
+   "n_ret_days": 243
+  }
+ ],
+ "conclusion": "588170 稳健（588170当前参数）（step0.01×20000）243个交易日：卖触发266次，完整买回率72.6%，总胜率(含超时盯市)75.6%，净利-23823元(日均-98元)，单轮均值-89.6元，均盈128.9/均亏-765.2→盈亏比0.17，PF0.52；其中已完成回合193笔净利25669元(均133.0元/笔)，超时/卖飞73笔按截止价盯市-49492元(均-678.0元/笔)——**亏在超时未回补（卖飞），不在已完成回合**；同期激进档(0.02×40000) 完整率69.1%/净利-32693元/PF0.71。高点最多出现在 09:30-09:45(30%日)、低点最多在 09:30-09:45(34%日)；卖点时段净利最高 10:15-10:30(净利179/PF99.00)，启动时段净利最高 14:30(净利-403/PF0.78)；典型成交：高抛≈锚+0.511%、近价买回≈锚+0.000%(高抛下方0.532%)。"
+}

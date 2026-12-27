@@ -29,11 +29,12 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 from bt import t_time_opt_588170 as BASE  # noqa: E402  复用 DAT 读取与统计
+from t import t_common as TC  # noqa: E402  做T公共制度参数单一事实源
 
 OUT = os.path.join(ROOT, "data", "stats_archive", "t_588170_param_lab.json")
-END_HM = 1430
-CUTOFF_HM = 1440
-TIMEOUT_MIN = 90
+END_HM = TC.REVERSE_T_NO_NEW_AFTER_HM
+CUTOFF_HM = TC.REVERSE_T_CUTOFF_HM
+TIMEOUT_MIN = TC.REVERSE_T_TIMEOUT_MIN
 STARTS = ["09:30", "09:45", "10:00", "10:15", "10:30", "11:00",
           "13:00", "13:30", "14:00", "14:15", "14:30"]
 

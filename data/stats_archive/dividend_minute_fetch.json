@@ -1,0 +1,39 @@
+{
+ "ts": "2026-12-27 15:54:08",
+ "cmd": "python smalltools/dividend/dividend_minute_fetch.py",
+ "universe_n": 106,
+ "etf_n": 12,
+ "stock_n": 94,
+ "latest_day": "2026-12-25",
+ "out_dir": "data\\minute_history\\dividend_t",
+ "files": {
+  "20261126": {
+   "codes": 5,
+   "bars": 645,
+   "source": "qmt_dat_60s"
+  },
+  "20261210": {
+   "codes": 77,
+   "bars": 11283,
+   "source": "qmt_dat_60s"
+  },
+  "20261211": {
+   "codes": 77,
+   "bars": 18437,
+   "source": "qmt_dat_60s"
+  },
+  "20261225": {
+   "codes": 106,
+   "bars": 25652,
+   "source": "tencent_minute_query"
+  }
+ },
+ "qmt_dat_added": {
+  "20261210": 77,
+  "20261211": 77,
+  "20261126": 5
+ },
+ "tencent_missing": [],
+ "conclusion": "红利 ETF+高息池 106 只已落 1m 分时：腾讯最新交易日 2026-12-25 106 只×242 根，QMT DAT 补足 20261210(77只)/20261211(77只)/20261126(5只)；腾讯 date= 参数被忽略故历史日不可回溯。",
+ "duration_s": 756.8
+}

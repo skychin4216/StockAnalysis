@@ -987,8 +987,11 @@ class MainBoardFilterNode : BaseNode<Any, StockPool>("main_board_filter", "主�
 class StockPoolFilterNode : BaseNode<Any, StockPool>("pool_filter", "股票池过滤(ST/科创/创业)", NodeType.FILTER) {
 
     companion object {
-        /** 判断是否为 ST / *ST 退市风险股 */
-        fun isStStock(name: String): Boolean = name.contains("ST", ignoreCase = true)
+        /** 判断是否为 ST / *ST / PT / 退市风险股（与 PC name_filter.is_excluded 同口径） */
+        fun isStStock(name: String): Boolean {
+            val n = name.trim().uppercase().replace(" ", "").replace("＊", "*")
+            return n.contains("ST") || n.contains("PT") || n.contains("退")
+        }
     }
 
     override suspend fun execute(context: PipelineContext, input: Any): StockPool {

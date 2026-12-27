@@ -30,9 +30,10 @@ ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
 import statistics
+from t import t_common as TC
 
-WR_OVERSOLD = 80.0   # WR>80 超卖(偏多)，0~100口径
-WR_OVERBOUGHT = 20.0 # WR<20 超买(偏空)
+WR_OVERSOLD = TC.WR_OVERSOLD       # WR>80 超卖(偏多)，0~100口径
+WR_OVERBOUGHT = TC.WR_OVERBOUGHT   # WR<20 超买(偏空)
 
 
 def _wr(h, l, c, t, n=10):
@@ -63,14 +64,16 @@ def direction(snaps, index_snaps=None, minute_bars=None, now_hhmm=None, breadth_
     if index_snaps and len(index_snaps)>=21:
         ic=[float(s['close']) for s in index_snaps]
         idx_dev=(ic[-1]/ic[-21]-1)*100          # 20日涨跌幅
-        idx_trend='DOWN' if idx_dev<-1 else ('UP' if idx_dev>1 else 'FLAT')
-        if idx_dev<-8:
-            return dict(empty,reason='大盘20日跌幅%.1f%%<-8%% → 全账户停做T'%idx_dev,
-                        index_trend=idx_trend)
+        _tr = TC.IDX_20D_TREND_PCT
+        idx_trend='DOWN' if idx_dev<-_tr else ('UP' if idx_dev>_tr else 'FLAT')
+        if idx_dev<TC.IDX_20D_STOP_PCT:
+            return dict(empty,reason='大盘20日跌幅%.1f%%<%.0f%% → 全账户停做T'%(
+                idx_dev,TC.IDX_20D_STOP_PCT),index_trend=idx_trend)
     # 无指数快照时用个股自身近20日方向近似（离线可用）
     else:
         idx_dev=(c[-1]/c[-21]-1)*100 if len(c)>=21 else 0
-        idx_trend='DOWN' if idx_dev<-1 else ('UP' if idx_dev>1 else 'FLAT')
+        _tr = TC.IDX_20D_TREND_PCT
+        idx_trend='DOWN' if idx_dev<-_tr else ('UP' if idx_dev>_tr else 'FLAT')
     # ── 个股趋势结构：MA20 vs MA60 ──
     ma20=sum(c[t-19:t+1])/20
     ma60=sum(c[t-59:t+1])/60
@@ -95,9 +98,12 @@ def direction(snaps, index_snaps=None, minute_bars=None, now_hhmm=None, breadth_
     # ── 时间窗（手册：9:30-10:00只观察、14:45后不开新仓）──
     import time
     hhmm=now_hhmm or int(time.strftime('%H%M'))
-    session_ok = 1000<=hhmm<=1445
+    _sess_from = TC.DIRECTION_SESSION_FROM_HM
+    _sess_to = TC.REVERSE_T_CUTOFF_HM
+    session_ok = _sess_from<=hhmm<=_sess_to
     if not session_ok:
-        return dict(empty,reason='非做T时段(%04d)：10:00-14:45才下单'%hhmm,
+        return dict(empty,reason='非做T时段(%04d)：%02d:%02d-%02d:%02d才下单'%(
+            hhmm,_sess_from//100,_sess_from%100,_sess_to//100,_sess_to%100),
                     wr=round(wr,1),pb=round(pb,1),obv_up=obv_up,obv_dn=obv_dn,
                     trend=trend,index_trend=idx_trend,session_ok=False)
     # ── 方向判定（用户定稿）──

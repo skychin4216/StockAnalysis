@@ -1,0 +1,243 @@
+{
+ "generated": "2026-12-27 20:33:19",
+ "days": 243,
+ "window": [
+  "2025-12-24",
+  "2026-12-24"
+ ],
+ "peak_drop_events": 538,
+ "peak_event_days": 169,
+ "examples": [
+  {
+   "date": "2026-01-27",
+   "peak_i": 49,
+   "peak_hm": 1019,
+   "peak_px": 1.874,
+   "drop3_pct": -0.534,
+   "day": "2026-01-27",
+   "i": 49
+  },
+  {
+   "date": "2026-05-26",
+   "peak_i": 49,
+   "peak_hm": 1019,
+   "peak_px": 2.671,
+   "drop3_pct": -0.599,
+   "day": "2026-05-26",
+   "i": 49
+  },
+  {
+   "date": "2026-07-24",
+   "peak_i": 85,
+   "peak_hm": 1055,
+   "peak_px": 1.014,
+   "drop3_pct": -0.789,
+   "day": "2026-07-24",
+   "i": 85
+  },
+  {
+   "date": "2026-09-29",
+   "peak_i": 49,
+   "peak_hm": 1019,
+   "peak_px": 0.941,
+   "drop3_pct": -0.638,
+   "day": "2026-09-29",
+   "i": 49
+  },
+  {
+   "date": "2026-10-20",
+   "peak_i": 49,
+   "peak_hm": 1019,
+   "peak_px": 0.793,
+   "drop3_pct": -0.631,
+   "day": "2026-10-20",
+   "i": 49
+  },
+  {
+   "date": "2026-10-30",
+   "peak_i": 49,
+   "peak_hm": 1019,
+   "peak_px": 0.616,
+   "drop3_pct": -0.974,
+   "day": "2026-10-30",
+   "i": 49
+  }
+ ],
+ "slope_window_ab": [
+  {
+   "window_min": 2,
+   "threshold_pct": 0.2,
+   "events": 538,
+   "caught": 466,
+   "catch_pct": 86.6,
+   "median_delay_min": 2.0,
+   "mean_delay_min": 4.04,
+   "down_hit_n": 1061,
+   "down_hit_pct": 53.3
+  },
+  {
+   "window_min": 2,
+   "threshold_pct": 0.3,
+   "events": 538,
+   "caught": 461,
+   "catch_pct": 85.7,
+   "median_delay_min": 2,
+   "mean_delay_min": 4.07,
+   "down_hit_n": 880,
+   "down_hit_pct": 54.9
+  },
+  {
+   "window_min": 2,
+   "threshold_pct": 0.5,
+   "events": 538,
+   "caught": 404,
+   "catch_pct": 75.1,
+   "median_delay_min": 2.0,
+   "mean_delay_min": 4.58,
+   "down_hit_n": 479,
+   "down_hit_pct": 58.7
+  },
+  {
+   "window_min": 3,
+   "threshold_pct": 0.2,
+   "events": 538,
+   "caught": 253,
+   "catch_pct": 47.0,
+   "median_delay_min": 3,
+   "mean_delay_min": 5.42,
+   "down_hit_n": 464,
+   "down_hit_pct": 48.9
+  },
+  {
+   "window_min": 3,
+   "threshold_pct": 0.3,
+   "events": 538,
+   "caught": 252,
+   "catch_pct": 46.8,
+   "median_delay_min": 3.0,
+   "mean_delay_min": 5.42,
+   "down_hit_n": 445,
+   "down_hit_pct": 48.3
+  },
+  {
+   "window_min": 3,
+   "threshold_pct": 0.5,
+   "events": 538,
+   "caught": 248,
+   "catch_pct": 46.1,
+   "median_delay_min": 3.0,
+   "mean_delay_min": 5.42,
+   "down_hit_n": 336,
+   "down_hit_pct": 49.1
+  },
+  {
+   "window_min": 5,
+   "threshold_pct": 0.2,
+   "events": 538,
+   "caught": 234,
+   "catch_pct": 43.5,
+   "median_delay_min": 5.0,
+   "mean_delay_min": 6.46,
+   "down_hit_n": 682,
+   "down_hit_pct": 57.8
+  },
+  {
+   "window_min": 5,
+   "threshold_pct": 0.3,
+   "events": 538,
+   "caught": 229,
+   "catch_pct": 42.6,
+   "median_delay_min": 5,
+   "mean_delay_min": 6.57,
+   "down_hit_n": 636,
+   "down_hit_pct": 57.1
+  },
+  {
+   "window_min": 5,
+   "threshold_pct": 0.5,
+   "events": 538,
+   "caught": 217,
+   "catch_pct": 40.3,
+   "median_delay_min": 5,
+   "mean_delay_min": 6.87,
+   "down_hit_n": 492,
+   "down_hit_pct": 57.9
+  },
+  {
+   "window_min": 10,
+   "threshold_pct": 0.2,
+   "events": 538,
+   "caught": 52,
+   "catch_pct": 9.7,
+   "median_delay_min": 5.0,
+   "mean_delay_min": 6.54,
+   "down_hit_n": 500,
+   "down_hit_pct": 60.6
+  },
+  {
+   "window_min": 10,
+   "threshold_pct": 0.3,
+   "events": 538,
+   "caught": 48,
+   "catch_pct": 8.9,
+   "median_delay_min": 5.0,
+   "mean_delay_min": 6.69,
+   "down_hit_n": 491,
+   "down_hit_pct": 60.9
+  },
+  {
+   "window_min": 10,
+   "threshold_pct": 0.5,
+   "events": 538,
+   "caught": 39,
+   "catch_pct": 7.2,
+   "median_delay_min": 5,
+   "mean_delay_min": 7,
+   "down_hit_n": 461,
+   "down_hit_pct": 60.3
+  }
+ ],
+ "sell_replace_ab": [
+  {
+   "mode": "cur-0.001",
+   "signals": 2712,
+   "fill_10min": 2705,
+   "fill_pct": 99.7,
+   "avg_giveup_ticks": 1.0,
+   "avg_giveup_yuan_per_round": 20.0,
+   "avg_fill_min": 1.02,
+   "avg_sell_px": 1.6381
+  },
+  {
+   "mode": "cur-0.002",
+   "signals": 2712,
+   "fill_10min": 2709,
+   "fill_pct": 99.9,
+   "avg_giveup_ticks": 2.0,
+   "avg_giveup_yuan_per_round": 40.0,
+   "avg_fill_min": 1.01,
+   "avg_sell_px": 1.6383
+  },
+  {
+   "mode": "cur*0.997",
+   "signals": 2712,
+   "fill_10min": 2712,
+   "fill_pct": 100.0,
+   "avg_giveup_ticks": 4.93,
+   "avg_giveup_yuan_per_round": 98.52,
+   "avg_fill_min": 1,
+   "avg_sell_px": 1.6363
+  },
+  {
+   "mode": "cur*0.995",
+   "signals": 2712,
+   "fill_10min": 2712,
+   "fill_pct": 100.0,
+   "avg_giveup_ticks": 8.22,
+   "avg_giveup_yuan_per_round": 164.35,
+   "avg_fill_min": 1,
+   "avg_sell_px": 1.633
+  }
+ ],
+ "elapsed_s": 1.1
+}

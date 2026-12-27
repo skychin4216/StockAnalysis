@@ -1,0 +1,117 @@
+{
+ "date": "2026-12-27",
+ "section": "§267",
+ "sim": {
+  "script": "smalltools/qmt/qmt_bridge_flow_sim.py",
+  "isolated_root": "output/qmt_bridge_sim_root",
+  "checks": [
+   "build_order 生成3笔",
+   "卖/买/待撤三单入桥",
+   "B|/S| remark 确定性派生",
+   "WBO 消费3笔并调 passorder",
+   "买 op=23 / 卖 op=24",
+   "SENT 回报落 fills",
+   "DEAL 回调写 fills",
+   "当日成交导出",
+   "deals_history 累积",
+   "次日空成交不清历史",
+   "submit_cancels 入队",
+   "WBO 消费撤单",
+   "orders_export 有委托"
+  ],
+  "passed": 13,
+  "failed": 0
+ },
+ "root_cause": "WBO._export_deals uses get_trade_detail_data('deal') = 当日成交; 12-27 n=0 覆盖 12-25 的 n=8",
+ "recovery": {
+  "source": "D:/QMT/userdata/users/910900002205/XtTradeData/*.ldb",
+  "script": "smalltools/qmt/qmt_deals_recover.py",
+  "deals": [
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 09:50:57",
+    "price": 0.73,
+    "qty": 10000,
+    "side": "buy",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   },
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 10:05:19",
+    "price": 0.73,
+    "qty": 3800,
+    "side": "buy",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   },
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 10:05:19",
+    "price": 0.73,
+    "qty": 4000,
+    "side": "buy",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   },
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 10:05:19",
+    "price": 0.73,
+    "qty": 2200,
+    "side": "buy",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   },
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 10:11:01",
+    "price": 0.73,
+    "qty": 20000,
+    "side": "buy",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   },
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 10:46:08",
+    "price": 0.718,
+    "qty": 7600,
+    "side": "buy",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   },
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 10:47:28",
+    "price": 0.718,
+    "qty": 7400,
+    "side": "buy",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   },
+   {
+    "code": "sh588170",
+    "time": "2026-12-25 14:29:58",
+    "price": 0.714,
+    "qty": 23500,
+    "side": "sell",
+    "order_id": "",
+    "remark": "QMT交易日志恢复"
+   }
+  ],
+  "n": 8
+ },
+ "fixes": [
+  "core/qmt/WBO.py deals_history",
+  "AutoQuant/ui/gui/qmt_data_tab.py fallback",
+  "smalltools/tools/exe_smoke_full.py 操作参数断言",
+  "smalltools/daemon/daemon_ctl.py stop_one rc"
+ ],
+ "regression": {
+  "py_compile": "OK",
+  "exe_smoke_full": "15/15",
+  "compileDebugKotlin": "OK"
+ },
+ "ts": 1798386429.2526157
+}

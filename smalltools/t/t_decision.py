@@ -47,9 +47,10 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(TOOLS)
 HERE = TOOLS
 sys.path.insert(0, TOOLS)
+from t import t_common as TC
 
-# ── 常量 ──────────────────────────────────────────────────────────
-COST_PCT = 0.3          # A股双边成本（佣金+印花税≈0.15%，留一倍余量）
+# ── 常量（单一事实源 t.t_common）──────────────────────────────────
+COST_PCT = TC.DECISION_COST_PCT   # A股双边成本（佣金+印花税≈0.15%，留一倍余量）
 DATA_REF = ("smalltools/bt/gap_t_study.py 实证 2020-01-01~2026-09-23 688只全池；"
             "产物 data/_gap_t_study.json")
 

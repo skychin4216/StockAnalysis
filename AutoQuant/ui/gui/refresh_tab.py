@@ -16,9 +16,10 @@ import time
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, QThread, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont
-from PyQt5.QtWidgets import (QButtonGroup, QHBoxLayout, QHeaderView, QLabel,
-                             QPlainTextEdit, QPushButton, QSplitter,
-                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QFormLayout,
+                             QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit,
+                             QPushButton, QSpinBox, QSplitter, QTableWidget,
+                             QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ui.gui import py_runner
 from util.code_name import resolve_name  # 2026-12-13 统一补名
@@ -181,6 +182,11 @@ class RefreshTab(QWidget):
         self.status = QLabel("就绪")
         self.status.setStyleSheet("color:#666;")
         top.addWidget(self.status, 1)
+        # 2026-12-27：选股生成参数（周期/每单股数/每轮与全天上限/分类日限）上移到工作台层
+        self.param_btn = QPushButton("⚙ 下单参数")
+        self.param_btn.setToolTip("选股周期 / 每单股数 / 每轮与全天上限 / ETF·股票日限")
+        self.param_btn.clicked.connect(lambda: open_order_param_dialog(self))
+        top.addWidget(self.param_btn)
         self.clear_btn = QPushButton("◻ 清空日志")
         self.clear_btn.clicked.connect(self.clear_log)
         top.addWidget(self.clear_btn)
@@ -526,3 +532,98 @@ class RefreshTab(QWidget):
             txt += " ｜ " + s["error"]
         autosize_columns(self.patrol_table, min_w=76, max_w=360)
         self.patrol_status.setText(txt)
+
+
+def open_order_param_dialog(parent=None):
+    """工作台 → 选股 的「⚙ 下单参数」单一来源弹窗（2026-12-27）。
+
+    职责边界：
+      · 工作台→选股：打开哪些周期、每单股数、每轮/全天上限、ETF/股票日限（选股生成层）；
+      · 自动交易→⚙自动选股配置：执行开关、执行通道、运行控制、日亏损熔断（执行层）；
+      · 账户管理→持仓右键：单票条件单 / 做T参数（单票执行层）。
+    写入同一份 data/qmt_bridge/auto_orders_config.json，后台 auto_orders 即时读取。
+    """
+    from ui.gui.auto_trade_tab import load_auto_orders_cfg, save_auto_orders_cfg
+    cfg = load_auto_orders_cfg()
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("选股下单参数（工作台层）")
+    dlg.setMinimumWidth(380)
+    lay = QVBoxLayout(dlg)
+    form = QFormLayout()
+
+    pw = QWidget()
+    ph = QHBoxLayout(pw)
+    ph.setContentsMargins(0, 0, 0, 0)
+    allowed = cfg.get("allowed_periods")
+    if isinstance(allowed, str):
+        allowed = [x.strip() for x in allowed.split(",") if x.strip()]
+    allowed = set(allowed or _TYPES)
+    chks = {}
+    for p in _TYPES:
+        c = QCheckBox(p)
+        c.setChecked(p in allowed)
+        chks[p] = c
+        ph.addWidget(c)
+    form.addRow("参与周期", pw)
+
+    def _spin(lo, hi, val, step=1, suffix="", special=None):
+        s = QSpinBox()
+        s.setRange(lo, hi)
+        s.setSingleStep(step)
+        s.setValue(val)
+        if suffix:
+            s.setSuffix(suffix)
+        if special:
+            s.setSpecialValueText(special)
+        return s
+
+    qty = _spin(0, 500000, int(float(cfg.get("qty") or 0)), 100, " 股", "按风险预算")
+    max_o = _spin(1, 20, max(1, int(cfg.get("max_orders") or 2)), 1, " 只")
+    daily = _spin(0, 50, max(0, int(cfg.get("daily_max_orders", 2))), 1, " 只", "不限")
+    etf = _spin(0, 5, max(0, int(cfg.get("daily_max_etf_orders", 1))), 1, " 只", "不限")
+    stock = _spin(0, 5, max(0, int(cfg.get("daily_max_stock_orders", 1))), 1, " 只", "不限")
+    form.addRow("每单股数", qty)
+    form.addRow("每轮上限", max_o)
+    form.addRow("全天上限", daily)
+    form.addRow("ETF 日限", etf)
+    form.addRow("股票日限", stock)
+    lay.addLayout(form)
+    note = QLabel("参与周期 / 执行开关 / 实盘闸门 / 通道 / 日亏损熔断 在「自动交易 → 任务管理 → 自动选股配置」同步显示；单票条件单在「账户管理 → 持仓右键」。")
+    note.setWordWrap(True)
+    note.setStyleSheet("color:#8A8F98;")
+    lay.addWidget(note)
+    btns = QHBoxLayout()
+    btns.addStretch(1)
+    ok = QPushButton("💾 保存")
+    ok.clicked.connect(dlg.accept)
+    cancel = QPushButton("取消")
+    cancel.clicked.connect(dlg.reject)
+    btns.addWidget(cancel)
+    btns.addWidget(ok)
+    lay.addLayout(btns)
+    if dlg.exec_() != QDialog.Accepted:
+        return False
+    periods = [p for p in _TYPES if chks[p].isChecked()]
+    if not periods:
+        periods = list(_TYPES)
+    updates = {
+        "allowed_periods": periods,
+        "max_orders": max_o.value(),
+        "daily_max_orders": daily.value(),
+        "daily_max_etf_orders": etf.value(),
+        "daily_max_stock_orders": stock.value(),
+    }
+    if qty.value() > 0:
+        updates["qty"] = max(100, (qty.value() // 100) * 100)
+    save_auto_orders_cfg(updates)
+    # 同步「任务管理 → 自动选股配置」里的四周期勾选（同一份配置，避免两处显示不一致）
+    try:
+        w = parent
+        while w is not None:
+            if hasattr(w, "_refresh_auto_orders_cfg"):
+                w._refresh_auto_orders_cfg(force=True)
+                break
+            w = w.parent()
+    except Exception:  # noqa: BLE001
+        pass
+    return True

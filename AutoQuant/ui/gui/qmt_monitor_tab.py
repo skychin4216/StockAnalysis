@@ -423,38 +423,36 @@ _SMALL = os.path.join(_REPO, 'smalltools')
 _QMT = os.path.join(_SMALL, 'qmt')
 WBO_PATH = os.path.join(_REPO, 'core', 'qmt', 'WBO.py')
 _README_PATH = os.path.join(_REPO, 'docs', 'QMT监控页说明.md')
-_README_FALLBACK = """账户管理（QMT / 模拟盘 / PC账户）· 使用说明
-════════════════════════════════════════
+_README_FALLBACK = """账户管理 · 使用说明
+══════════════════
 
-【账户视角】
-  QMT / 模拟盘 / PC账户 三互斥：账户金额、持仓市值、持仓与巡诊只显示当前所选账户。
+【顶部状态】
+  心跳　　data/qmt_bridge/live_heartbeat.json 新鲜度（>90s 说明 QMT 策略未续期，新单会被 BLOCKED）
+  日志　　XtClient_FormulaOutput_*.log 最后更新时间
+  总实盘闸　点击可直接勾选编辑 TRADE_LIVE 与四周期开关（与「QMT系统状态」实盘闸门同源）
+  刷新　　重取持仓 / 委托 / 成交 / 回执 / 巡诊 / 策略效果
 
-【数据源】
-  smalltools/qmt/qmt_status.py（与命令行 qmt_status 同一事实源）
-  QMT 策略 print 在 XtClient_FormulaOutput_*.log（不是 Formula.log）
+【账户切换】
+  QMT / 模拟盘 / PC账户 三互斥；持仓表与巡诊只显示当前所选账户。
 
-【按钮】
-  刷新　　　　　重取持仓 / 委托 / 成交 / 回执
-  预览订单　　　按今日候选生成订单清单，只预览，不写盘不下单
-  写入订单　　　写 data/qmt_bridge/orders.json 交给 QMT；仅交易日 09:25~15:05 放行
-  清空委托/回执 只清界面列表；选「连本地记录一起清」会先备份到
-  　　　　　　　tmp/qmt_clear_<时间>/ 再清 orders.json / fills.json
-  请求全历史　　生成 830 只 QMT 全历史请求（status=pending）
-  台账→PC银泰　 把 sim_positions.json 模拟成交桥接到 PC qmt_live 账户并推 APK
+【分段】
+  持仓　　操作方式 / 适宜度 / 参数 / 备注 + 右侧 6 列归因（买入时间/买入价/持日/选股周期/信号来源/委托标记）；
+  　　　　右键「🎯 选股自动单」「⚙ 做T参数」；QMT 视角显示真实持仓归因
+  委托　　orders.json + 条件单执行流水
+  成交　　真成交 DEAL + 模拟做T成交
+  回执　　SENT/BLOCKED/EXPIRED/CANCEL_FAILED（同类折叠）+ 执行主体
+  巡诊　　逐笔 D+1~D+5 + 短线/中线/长线/ETF 过滤与做T具体 mode
+  策略效果　按天数 / 方向·主体·D+5分桶 / 逐票效果 三个 Tab，支持时间段与选股周期筛选
+  可转债T+0　分「可转债做T」与「可转债选股」
 
-【五个视图】
-  持仓　真实+模拟合并，成本 / 现价 / 浮盈 / 今日涨跌
-  委托　orders.json，含 D+1~D+5 巡诊列
-  成交　只列 DEAL 真成交；模拟盘为空正常
-  回执　SENT/BLOCKED/EXPIRED/CANCEL_FAILED + 执行主体
-  巡诊　orders_history.jsonl 逐笔 D+1~D+5 最高/收盘/1分钟确认/盈亏比/回撤
+【任务管理】
+  自动交易 → 任务管理：条件单引擎、运行控制、撤单/改单、绩效归因、日亏损熔断；
+  「⚙ 自动选股配置」管执行层，选股下单参数在「工作台 → 选股 → ⚙ 下单参数」。
 
 【重要区分】
-  · QMT 策略在运行 ≠ PC 授权心跳新鲜；心跳停了新单会 BLOCKED
-  · SENT ≠ 成交；成交页为空可能只是已报未成交，回执页看 SENT/BLOCKED
-  · 清空默认只清界面；动磁盘前一定备份
-
-完整说明见 docs/QMT监控页说明.md。
+  · QMT 策略在运行 ≠ PC 授权心跳新鲜；心跳过期时新单 fail-closed
+  · SENT ≠ 成交；成交为空可能只是已报未成交，看回执
+  · 清空委托/回执默认只清界面；选连本地记录一起清会先备份到 tmp/qmt_clear_<时间>/
 """
 # 2026-11-28：worker 线程里 import _qmt_status/_qmt_sim_audit 依赖 smalltools 在 sys.path，
 # 必须在模块加载时就准备好（不能等 worker.run() 里才加，否则子线程首次 import 竞态失败）。
@@ -642,8 +640,8 @@ class QmtMonitorTab(QWidget):
         lay.setSpacing(8)
 
         lay.addLayout(self._build_header())
-        lay.addLayout(self._build_account_scope())
-        lay.addLayout(self._build_kpis())
+        # 2026-12-27 用户口径：删除账户金额/持仓市值等 KPI 卡行（保留属性防刷新报错）
+        self._build_kpis()
         lay.addWidget(self._build_actions())
         lay.addWidget(self._build_segments())
         self._build_views(lay)
@@ -653,19 +651,17 @@ class QmtMonitorTab(QWidget):
         lay.addWidget(self.status)
 
     def _build_header(self):
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        title = QLabel("QMT 交易监控")
-        title.setStyleSheet("font-weight:bold; font-size:15px; color:#FF8A50;")
-        row.addWidget(title)
-        self.chip_src = self._chip("数据源 —")
+        """2026-12-27 用户口径：QMT / 模拟盘 / PC账户 + 心跳 / 日志 / 总实盘闸 / 使用说明 / 刷新 同一行。"""
+        row = self._build_account_scope()
+        row.addSpacing(8)
+        self.chip_src = self._chip("数据源 —")  # 保留属性，_render 仍可写
         self.chip_hb = self._chip("心跳 —")
         self.chip_log = self._chip("日志 —")
-        for c in (self.chip_src, self.chip_hb, self.chip_log):
+        for c in (self.chip_hb, self.chip_log):
             row.addWidget(c)
-        # 2026-12-20：实盘解锁/总闸+子闸提示从「完整任务管理」移到 QMT 页
+        # 点击可直接编辑总闸 TRADE_LIVE + 四周期开关
         self.btn_live = self._btn("总实盘闸 —", "ghost")
-        self.btn_live.setToolTip("全局 TRADE_LIVE 总闸 + 四周期开关状态（只拦新开仓买单；逐票开关在 持仓→逐票实盘）")
+        self.btn_live.setToolTip("点击编辑总闸 TRADE_LIVE + 四周期开关（只拦新开仓买单）")
         self.btn_live.clicked.connect(self._show_live_gate)
         row.addWidget(self.btn_live)
         row.addStretch(1)
@@ -678,27 +674,17 @@ class QmtMonitorTab(QWidget):
         return row
 
     def _build_account_scope(self):
-        """2026-12-25 用户口径：账户管理内含 QMT / 模拟盘 / PC账户 三互斥切换。
-
-        选中某一账户后，账户金额、持仓市值、持仓表与巡诊表只显示该账户信息；
-        不再把 PC 台账与 QMT 实盘持仓混在一起。
-        """
+        """2026-12-27 用户口径：删「账户视角」标签与点击后的文字描述，只留三账户切换按钮。"""
         row = QHBoxLayout()
         row.setSpacing(6)
-        row.addWidget(QLabel("账户视角"))
         self.scope_group = QButtonGroup(self)
         self.scope_group.setExclusive(True)
         self.scope_btns = {}
-        for key, label, tip in (
-            ("qmt", "QMT", "只看 QMT 账户的持仓、金额与委托巡诊"),
-            ("sim", "模拟盘", "只看模拟盘（策略信号持仓、金额与巡诊）"),
-            ("pc", "PC账户", "只看 PC 账户持仓台账（选股候选/加任务去本页「🧰 任务管理」分段）"),
-        ):
+        for key, label in (("qmt", "QMT"), ("sim", "模拟盘"), ("pc", "PC账户")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setChecked(key == self.acct_scope)
             b.setCursor(Qt.PointingHandCursor)
-            b.setToolTip(tip)
             b.setStyleSheet(
                 "QPushButton{background:#1f242b;color:#9aa0a6;border:1px solid #2b3138;"
                 "border-radius:9px;padding:2px 12px;font-size:15px;}"
@@ -708,10 +694,10 @@ class QmtMonitorTab(QWidget):
             self.scope_group.addButton(b)
             self.scope_btns[key] = b
             row.addWidget(b)
+        # 保留属性兼容旧调用，但不显示任何账户文字说明
         self.scope_note = QLabel("")
-        self.scope_note.setStyleSheet("color:#8A9BAE;font-size:15px;")
+        self.scope_note.setVisible(False)
         row.addWidget(self.scope_note)
-        row.addStretch(1)
         return row
 
     def _set_scope(self, key):
@@ -844,7 +830,7 @@ class QmtMonitorTab(QWidget):
         self.seg_group = QButtonGroup(self)
         self.seg_group.setExclusive(True)
         self.seg_btns = []
-        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "📊 策略效果", "💴 可转债T+0", "🧰 任务管理")):
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "📊 策略效果", "💴 可转债T+0")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -1016,32 +1002,10 @@ class QmtMonitorTab(QWidget):
         cb_tabs.addTab(cb_pick, "🎯 可转债选股")
         cb.addWidget(cb_tabs)
         self.stack.addWidget(cb_page)
-        # 2026-12-26 用户口径：任务管理并入账户管理页（可转债T+0 之后新增一个分段 tab），
-        # 不再占顶级「任务管理」页；直接嵌入原 AutoTradeTab（单一实现不复制）。
-        self.auto_trade_tab = None
-        try:
-            from ui.gui.auto_trade_tab import AutoTradeTab as _AutoTradeTab
-            self.auto_trade_tab = _AutoTradeTab()
-            task_page = QWidget()
-            tsk = QVBoxLayout(task_page)
-            tsk.setContentsMargins(0, 4, 0, 0)
-            tsk.addWidget(self.auto_trade_tab)
-            self.stack.addWidget(task_page)
-        except Exception as _e:  # noqa: BLE001
-            print("[qmt] 任务管理分段加载失败: %s" % _e)
-            self.stack.addWidget(QLabel("任务管理加载失败：%s" % str(_e)[:120]))
         lay.addWidget(self.stack, 1)
 
     def show_task_segment(self):
-        """2026-12-26：跳转/切换到本页「任务管理」分段（可转债T+0 之后的第 9 个分段 tab）。"""
-        try:
-            for i, b in enumerate(self.seg_btns):
-                if "任务管理" in b.text():
-                    self.stack.setCurrentIndex(i)
-                    self.seg_btns[i].setChecked(True)
-                    return True
-        except Exception:  # noqa: BLE001
-            pass
+        """2026-12-27：任务管理已提升为「自动交易 → 任务管理」独立二级页，本页不再内嵌。"""
         return False
 
     def _open_t_profile_row(self, item):
@@ -1222,22 +1186,48 @@ class QmtMonitorTab(QWidget):
             return {"TRADE_LIVE": env_live, "periods": {}, "effective": {}, "note": ""}
 
     def _show_live_gate(self):
+        """2026-12-27 用户口径：点击「总实盘闸」直接勾选编辑（与 QMT系统状态 同源）。"""
         st = self._live_gate_status()
-        live = bool(st.get("TRADE_LIVE"))
         periods = st.get("periods") or st.get("sub") or {}
-        _lbl = {"short": "短线", "mid": "中线", "long": "长线", "fund": "基金"}
-        lines = [
-            "总闸 TRADE_LIVE: %s" % ("已开启" if live else "未开启"),
-            "四周期新开仓买单: %s" % ("、".join(
-                "%s=%s" % (_lbl.get(k, k), "实盘" if v else "模拟")
-                for k, v in periods.items()) or "无"),
-            "非周期策略(共振/高息/抄底/做T/解套/风控): 默认打开（只受总闸约束）",
-            "止损/解套/反T等减仓卖单: 由个股 mode/手动开关控制，不受周期开关限制",
-        ]
-        if not live:
-            lines += ["", "开启位置：自动交易 → QMT系统状态 页顶部「实盘闸门」",
-                      "勾选 总闸 TRADE_LIVE + 四个周期开关（不需要二次确认）。"]
-        QMessageBox.information(self, "实盘闸门", "\n".join(lines))
+        dlg = QDialog(self)
+        dlg.setWindowTitle("实盘闸门设置")
+        dlg.resize(460, 260)
+        v = QVBoxLayout(dlg)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(8)
+        checks = {}
+        cb_all = QCheckBox("总闸 TRADE_LIVE（关闭时所有真实报单都不允许）")
+        cb_all.setChecked(bool(st.get("TRADE_LIVE")))
+        v.addWidget(cb_all)
+        checks["TRADE_LIVE"] = cb_all
+        for key, label in (("LIVE_SHORT", "短线"), ("LIVE_MID", "中线"),
+                           ("LIVE_LONG", "长线"), ("LIVE_FUND", "基金")):
+            c = QCheckBox("周期 %s" % label)
+            c.setChecked(bool(periods.get(key[5:].lower())))
+            v.addWidget(c)
+            checks[key] = c
+        v.addStretch(1)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        b_ok = self._btn("💾 保存", "primary")
+        b_cancel = self._btn("取消", "ghost")
+        row.addWidget(b_ok)
+        row.addWidget(b_cancel)
+        v.addLayout(row)
+
+        def _save():
+            try:
+                from live import live_trade_switch as _lts
+                _lts.set_flags({k: c.isChecked() for k, c in checks.items()})
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "保存失败", str(e)[:160])
+                return
+            if isinstance(getattr(self, "_last", None), dict):
+                self._render(self._last)
+            dlg.accept()
+        b_ok.clicked.connect(_save)
+        b_cancel.clicked.connect(dlg.reject)
+        dlg.exec_()
 
     def _fill_table(self, table, rows, color_of=None):
         table.setRowCount(0)
@@ -1260,13 +1250,6 @@ class QmtMonitorTab(QWidget):
         if self._worker is not None and self._worker.isRunning():
             self.status.setText("刷新中…（上一轮尚未完成）")
             return
-        # 2026-12-26：嵌入的「任务管理」分段同步刷新（本地任务/账户/配置读取，非算法）
-        _att = getattr(self, "auto_trade_tab", None)
-        if _att is not None:
-            try:
-                _att.refresh_all()
-            except Exception as _e:  # noqa: BLE001
-                print("[qmt] 任务管理分段刷新失败: %s" % _e)
         self.status.setText("正在刷新持仓/委托/成交…")
         # 2026-12-23 移除 processEvents() 嵌套事件循环（点击重入/卡顿来源）
         self._worker = _QmtWorker('refresh', self)
@@ -1654,7 +1637,7 @@ class QmtMonitorTab(QWidget):
                 'cost': sum(float(p.get('avg') or 0) * float(p.get('qty') or 0) for p in qmt_pos),
                 'ord_n': len(ctx['orows']), 'ord_sub': "待执行 %d" % ctx['pend'],
                 'fill_n': ctx['today_deal'], 'fill_sub': "累计成交 %d · 回执 %d" % (ctx['deals_n'], ctx['receipts_n']),
-                'note': "QMT 账户（%s）" % (pm.get('account') or '—'),
+                'note': "QMT 账户",
                 'meta_tip': ctx['_meta_tip'],
             },
             'pc': {
@@ -1667,7 +1650,7 @@ class QmtMonitorTab(QWidget):
                 'cost': sum(float(p.get('avg') or 0) * float(p.get('qty') or 0) for p in pc_pos),
                 'ord_n': len(pc_pos), 'ord_sub': "台账条目",
                 'fill_n': 0, 'fill_sub': "台账不接成交",
-                'note': "PC账户（未成交持仓台账；选股结果/候选来源在本页「🧰 任务管理」分段）",
+                'note': "PC账户",
                 'meta_tip': "PC账户与 QMT 账户已分离。",
             },
         }
@@ -1703,7 +1686,7 @@ class QmtMonitorTab(QWidget):
             'ord_n': len(sim_logs), 'ord_sub': "策略信号",
             'fill_n': sum(1 for r in sim_logs if str(r.get('side') or '') == 'buy'),
             'fill_sub': "买入信号 %d" % sum(1 for r in sim_logs if str(r.get('side') or '') == 'buy'),
-            'note': "模拟盘（仅策略信号，不含手动/QMT/做T）",
+            'note': "模拟盘",
             'meta_tip': "模拟盘仅记录策略信号；与 QMT、PC账户严格分离。",
         }
         return out
@@ -1744,7 +1727,8 @@ class QmtMonitorTab(QWidget):
         self.kpi_fill_v.setText(str(sc['fill_n']))
         self.kpi_fill_s.setText(str(sc['fill_sub']))
         self.kpi_fill_s.setToolTip(ctx.get('diag') or "")
-        self.scope_note.setText(sc['note'])
+        # 2026-12-27：点击账户不显示文字描述
+        self.scope_note.setText("")
         self.seg_btns[0].setToolTip(sc['meta_tip'])
         self._apply_pos_filter()
         self._render_patrol()

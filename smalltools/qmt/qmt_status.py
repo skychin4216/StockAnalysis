@@ -926,9 +926,17 @@ def show(d):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--brief', action='store_true',
+                    help='精简 JSON（去掉 150KB 级 fills 明细，用于 exe 运维结果卡）')
     a = ap.parse_args()
     d = collect()
-    if a.json:
+    if a.brief:
+        brief = {k: v for k, v in d.items() if k not in ('fills', 'pos_patrol')}
+        f = d.get('fills') or {}
+        brief['fills_counts'] = {k: len(v or []) if isinstance(v, list) else v
+                                 for k, v in f.items() if k in ('rows', 'sent', 'deal', 'blocked', 'rejected')}
+        print(json.dumps(brief, ensure_ascii=False, indent=1))
+    elif a.json:
         print(json.dumps(d, ensure_ascii=False, indent=1))
     else:
         show(d)

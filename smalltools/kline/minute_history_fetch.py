@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
-"""批量补拉历史分时（腾讯 minute/query 可回溯至 2019）→ minute_history/ 归档。
+"""批量补拉最新交易日分时 → minute_history/ 归档（2026-12-27 修正解析与日期校验）。
 
 用户要求：股票备选池 + 龙头 都要有分时历史，用于时段画像/做T回测。
 数据源：https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=XXX&date=YYYY-MM-DD
-       返回 [HHMM, price, cum_vol, cum_amt]，每分钟一点，全天240根。
+       实测 date= 参数被腾讯忽略，恒返回最近交易日（node.data.date），全天 242 根
+       09:30~11:30 + 13:00~15:00；返回行既可为空格分隔字符串（现）也可为数组（旧）。
+       fetch_one 会校验返回 node.data.date == 请求日期，不符返回 []，防止把当日数据
+       写进历史日期文件；历史多日 1m 只能靠 QMT 内置下载或本地 DAT。
 用法：
   python smalltools/kline/minute_history_fetch.py --days 20 --codes 30   # 试跑
   python smalltools/kline/minute_history_fetch.py --days 60 --codes 0    # 全池+龙头
@@ -30,9 +33,33 @@ def qmt_code(code):
 
 
 def tx_code(full):
-    """600905.SH -> sh600905"""
-    n,m=full.split('.')
-    return m.lower()+n
+    """600905.SH / sh600905 / 600905 -> sh600905（5/6/9→sh，1/0/3→sz，4/8→bj）"""
+    c=str(full or '').strip().lower()
+    if '.' in c:
+        n,m=c.split('.',1)
+        return m+n
+    if c.startswith(('sh','sz','bj')):
+        return c
+    b=''.join(ch for ch in c if ch.isdigit())[-6:]
+    return ('sh' if b.startswith(('5','6','9')) else
+            ('bj' if b.startswith(('4','8')) else 'sz'))+b
+
+
+def _split_row(x):
+    """兼容腾讯 minute/query 两种行格式：
+      旧: ['0930', 0.731, 693854, 50720727.00]
+      现: '0930 0.731 693854 50720727.00'（空格分隔字符串）
+    返回 (HHMM, price, cum_vol) 或 None。
+    """
+    if isinstance(x, (list, tuple)):
+        parts = x
+    elif isinstance(x, str):
+        parts = x.split()
+    else:
+        return None
+    if len(parts) < 3:
+        return None
+    return parts[0], parts[1], parts[2]
 
 
 def fetch_one(full, date):
@@ -42,22 +69,34 @@ def fetch_one(full, date):
         r=urllib.request.urlopen(url,timeout=8).read().decode('utf-8','ignore')
         d=json.loads(r)
         node=(d.get('data') or {}).get(tx_code(full)) or {}
-        rows=(node.get('data') or {}).get('data') or []
+        sub=node.get('data') or {}
+        rows=sub.get('data') or []
         if not rows: return []
+        # 2026-12-27：腾讯对该接口忽略 date= 参数，恒返回最近交易日；
+        # 先比对返回日期，避免把当日分时写进历史日期文件造成数据污染。
+        ret_date=str(sub.get('date') or '').strip()
+        want_date=date.replace('-','')
+        if ret_date and ret_date != want_date:
+            return []
+        day=ret_date or want_date
+        if len(day)!=8 or not day.isdigit():
+            return []
+        iso_day='%s-%s-%s'%(day[:4],day[4:6],day[6:])
         out=[]
         prev_vol=0.0
         for x in rows:
-            if len(x)<3: continue
-            t=str(x[0]).zfill(4)
+            sp=_split_row(x)
+            if sp is None: continue
+            t=str(sp[0]).zfill(4)
             try: hh=int(t[:2])*100+int(t[2:])
             except Exception: continue
             # 2026-11-27：腾讯限流/异常时 rows 结构不同（时间全0000、x[1]是分钟序号
             # 而非价格）→ 严格校验，否则会污染时段画像（实测算出振幅800%）。
             if not (930<=hh<=1500): continue
-            try: px=float(x[1]); cv=float(x[2])
+            try: px=float(sp[1]); cv=float(sp[2])
             except Exception: continue
             if px<=0 or px>100000: continue
-            out.append({'t':date.replace('-','')+t+'00','c':px,'o':px,'h':px,'l':px,
+            out.append({'t':day+t+'00','c':px,'o':px,'h':px,'l':px,
                         'v':max(0.0,cv-prev_vol)})
             prev_vol=cv
         if len(out)<100: return []
@@ -66,8 +105,8 @@ def fetch_one(full, date):
             import statistics as _st
             st=json.load(open(os.path.join(ROOT,'data','kline_store.json'),encoding='utf-8'))
             bare=''.join(ch for ch in full if ch.isdigit())[-6:]
-            k=('sh' if bare.startswith(('6','9')) else 'sz')+bare
-            sn=[s for s in (st.get(k,{}).get('snaps') or []) if s.get('date')==date]
+            k=('sh' if bare.startswith(('5','6','9')) else 'sz')+bare
+            sn=[s for s in (st.get(k,{}).get('snaps') or []) if s.get('date')==iso_day]
             if sn and sn[0].get('close'):
                 ref=float(sn[0]['close'])
                 med=_st.median([b['c'] for b in out])

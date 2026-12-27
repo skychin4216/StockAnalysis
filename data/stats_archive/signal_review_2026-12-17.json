@@ -1,0 +1,95 @@
+{
+ "asof": "2026-12-17",
+ "generated_at": "2026-12-17 15:06:06",
+ "summary": {
+  "n": 3,
+  "win5": 0.0,
+  "avg5": 0.0
+ },
+ "rows": [
+  {
+   "code": "sh588170",
+   "name": "科创半导体ETF华夏",
+   "source": "holding_T",
+   "time": "2026-12-17 15:00",
+   "entry": 0.785,
+   "bar": {
+    "date": "2026-12-17",
+    "open": 0.819,
+    "high": 0.823,
+    "low": 0.8,
+    "close": 0.807
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.38,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000034",
+   "name": "神州数码",
+   "source": "holding_T",
+   "time": "2026-12-17 15:00",
+   "entry": 27.275,
+   "bar": {
+    "date": "2026-12-17",
+    "open": 24.44,
+    "high": 25.15,
+    "low": 23.8,
+    "close": 24.33
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 14.54,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002432",
+   "name": "九安医疗",
+   "source": "holding_T",
+   "time": "2026-12-17 15:00",
+   "entry": 58.23,
+   "bar": {
+    "date": "2026-12-17",
+    "open": 57.13,
+    "high": 62.6,
+    "low": 57.13,
+    "close": 62.38
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 13.67,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  }
+ ]
+}

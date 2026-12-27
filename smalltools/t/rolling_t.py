@@ -79,7 +79,9 @@ def _t_plan_of(code):
     """
     c6 = str(code)[-6:]
     try:
-        files = sorted(glob.glob(os.path.join(PLAN_DIR, '20??-??-??.json')), reverse=True)[:8]
+        # 只读最新一份计划文件：若该票在最新计划中缺失，应回退本机 T-1 预测，
+        # 绝不能拿 3 天前的旧区间（如 588170 的 0.778~0.815）当今日基准。
+        files = sorted(glob.glob(os.path.join(PLAN_DIR, '20??-??-??.json')), reverse=True)[:1]
     except Exception:  # noqa: BLE001
         return None
     for p in files:
@@ -97,6 +99,28 @@ def _t_plan_of(code):
         if isinstance(e, dict) and not e.get('error') and float(e.get('amp_pct') or 0) > 0:
             return e
     return None
+
+
+def _sold_today(c6):
+    """当日该票已成交卖出股数（fills.json，轻量读，用于「当日最多卖出」硬上限）。"""
+    try:
+        p = os.path.join(ROOT, 'data', 'qmt_bridge', 'fills.json')
+        doc = json.load(open(p, encoding='utf-8')) or {}
+        rows = doc.get('fills') if isinstance(doc, dict) else doc
+        today = time.strftime('%Y-%m-%d')
+        out = 0
+        for r in rows or []:
+            if not isinstance(r, dict):
+                continue
+            if today not in str(r.get('ts') or ''):
+                continue
+            if str(r.get('code') or r.get('id') or '')[-6:] != str(c6)[-6:]:
+                continue
+            if str(r.get('side') or '').lower() == 'sell' or 'SELL' in str(r.get('status') or ''):
+                out += int(r.get('qty') or 0)
+        return out
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def _levels(code, px, snaps):
@@ -291,6 +315,18 @@ def plan_t(h, state=None, lot=LOT, diag=None):
     else:
         sell, buy = lv['sell'], lv['buy']
         step = sell - buy
+    # 2026-12-27 用户手设价位覆盖（按反弹预期抬高卖档，模型卖价低于下限则取下限）
+    _floor = prof.get('min_sell_price')
+    _rstep = float(prof.get('rebuy_step') or step or 0.015)
+    if _floor and float(_floor) > 0 and sell < float(_floor):
+        sell = round(float(_floor), nd)
+        buy = round(round(sell - _rstep, nd) / tick) * tick
+        buy = round(buy, nd)
+        step = round(sell - buy, nd)
+    _bt = prof.get('buyback_target_price')
+    if _bt and float(_bt) > 0 and float(_bt) < sell:
+        buy = round(float(_bt), nd)
+        step = round(sell - buy, nd)
     spread = (sell - buy) / px * 100.0
     # 费用下限：个股双边印花税+佣金约 0.11%，至少留 1% 空间
     can_use_raw = h.get('can_use')
@@ -319,6 +355,24 @@ def plan_t(h, state=None, lot=LOT, diag=None):
     else:
         q = q_pref or int(lot or (qty * float(prof.get('lot_ratio') or 0.05)))
     q = min(q, can_use) if full_roll else min(q, int(qty * MAX_RATIO), can_use)
+    # 用户手设「按卖价分档」卖出量（低档卖量~高档卖量，非强制最低卖量）：
+    # 例 min_sell_price=0.735 / sell_price_hi=0.750 / sell_qty_range=[20000,40000]：
+    # 卖价 0.735 → 20000 股，0.750 → 40000 股，区间内线性插值；防 full_roll 一次卖光底仓。
+    _qr = prof.get('sell_qty_range')
+    if _qr and len(_qr) == 2:
+        _qlo, _qhi = int(_qr[0] or 0), int(_qr[1] or 0)
+        if _qhi > 0:
+            _plo = float(prof.get('min_sell_price') or 0)
+            _phi = float(prof.get('sell_price_hi') or 0)
+            if _plo > 0 and _phi > _plo:
+                _f = max(0.0, min(1.0, (sell - _plo) / (_phi - _plo)))
+                q = _qlo + (_qhi - _qlo) * _f
+            else:
+                q = _qhi
+            q = min(q, can_use)
+    _dmax = int(prof.get('daily_max_sell_qty') or 0)
+    if _dmax > 0:
+        q = min(q, max(0, _dmax - _sold_today(c6)))
     q = (q // 100) * 100
     if q < 100:
         return None
@@ -369,6 +423,59 @@ def plan_t(h, state=None, lot=LOT, diag=None):
                                    (dyn_lot or {}).get('why') or '', vp_text, pre_text)),
         'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
     }
+
+
+def plan_forward_t(h, state=None, diag=None):
+    """低开正T信号（先买后卖）：2026-12-27 用户口径。
+
+    条件：档案设 fwd_buy_below（如 0.700），当前价低于该价，且近 2min 斜率不再下行
+    （用实时分钟桥 3 根 1m 收盘判斜率，与 t_common.SLOPE_WINDOW_MIN=2.0 同口径）；
+    买 fwd_qty 股（如 20000，缺省取 sell_qty_range 低档卖量），卖目标 fwd_sell_price（如 0.712）。
+    真实买卖闭环由 t.etf_forward_t.run_once() 驱动（WAIT_BUY→WAIT_SELL→DONE）。
+    """
+    c6 = str(h.get('code') or '')[-6:]
+    full = ('sh' if c6[0] in '569' else ('bj' if c6[0] in '48' else 'sz')) + c6
+    try:
+        from t import stock_t_profile as STP
+        prof = STP.profile(c6)
+    except Exception:  # noqa: BLE001
+        return None
+    trig = float(prof.get('fwd_buy_below') or 0)
+    tgt = float(prof.get('fwd_sell_price') or 0)
+    if trig <= 0 or tgt <= 0:
+        return None
+    px, src = _price(full)
+    if px <= 0 or px >= trig:
+        return None
+    # 2min 斜率确认（3 根 1m 收盘；取不到分钟线时保守不做）
+    try:
+        import io as _io
+        import json as _json
+        _mp = os.path.join(ROOT, 'data', 'qmt_bridge', 'minute_export.json')
+        _bm = _json.load(_io.open(_mp, encoding='utf-8')).get('bars') or {}
+        _bars = _bm.get(full + '.SH') or _bm.get(c6 + '.SH')
+    except Exception:  # noqa: BLE001
+        _bars = None
+    if not _bars or len(_bars) < 3:
+        return None
+    cl = [float(b.get('c') or 0) for b in _bars[-3:]]
+    if min(cl) <= 0:
+        return None
+    slope_pct = (cl[-1] / cl[0] - 1.0) * 100.0
+    if slope_pct < -0.30:
+        return None   # 2min 仍持续下行 → 不接飞刀
+    if tgt <= px:
+        return None
+    _qr = prof.get('sell_qty_range') or [20000, 40000]
+    qty = int(prof.get('fwd_qty') or _qr[0] or 20000)
+    qty = min(qty, int(h.get('can_use') or h.get('qty') or 0))
+    qty = (qty // 100) * 100
+    if qty < 100:
+        return None
+    return {'code': c6, 'action': 'ETF_FWD', 'price': px, 'sell_price': tgt,
+            'qty': qty, 'buy_below': trig, 'slope_2min_pct': round(slope_pct, 3),
+            'price_src': src, 'why': ('低开%.3f<%.3f 且2min斜率%+.2f%%不再下行→正T买%d/卖%.3f'
+                                     % (px, trig, slope_pct, qty, tgt))}
 
 
 plan_etf = plan_t   # 兼容旧调用名

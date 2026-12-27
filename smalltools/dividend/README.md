@@ -16,3 +16,4 @@
 | `dividend_watch.py` | 高息 + 周期股「低位埋伏」每日扫描（2026-10-27；2026-10-29 更名「高股息」→「高息」） | `python smalltools/dividend/dividend_watch.py` |
 
 | `dividend_entry_bt.py` | 红利/低波 ETF + 高息周期股 入场位置统计（上证位置×自身位置分桶，2026-12-26）→ `data/stats_archive/dividend_lowvol_etf_entry.json` / `dividend_cyclical_stock_entry.json` | `python smalltools/dividend/dividend_entry_bt.py`（首次/更新加 `--refresh-etf`） |
+| `dividend_minute_fetch.py` | 12 只红利 ETF + 94 只高息池股 1m 分时下载（腾讯最新交易日 + QMT 本地 60s DAT 合并）→ `data/minute_history/dividend_t/`，供做T模拟 | `python smalltools/dividend/dividend_minute_fetch.py` |

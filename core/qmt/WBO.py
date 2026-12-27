@@ -1,6 +1,6 @@
 # coding:utf-8
 # ===== 版本号（唯一来源；改版本只改这一行） =====
-WBO_VERSION = 'v20261225c'
+WBO_VERSION = 'v20261227a'
 # 部署说明: D:/QMT/python/WBO.py 是 base64 密文（单行），**不能在里面加注释**；
 #           D 盘伴随文件 WBO.version.json + WBO.sha256 记录密文 sha256/mtime/来源 commit。
 #           日志横幅 [WBO_BUILD] 直接打印本常量；日志里没有该行 = QMT 跑的还是旧代码。
@@ -668,14 +668,27 @@ def _export_tick(ContextInfo):
     codes = [str(c) for c in (req.get('codes') or [])][:1000]
     if not codes:
         return
-    interval = float(req.get('interval') or 5.0)
-    if getattr(ContextInfo, '_last_tick', 0) and now - ContextInfo._last_tick < interval:
+    # 2026-12-27 分级刷新：三账户持仓（priority_codes）每 hot_interval 秒（默认 5s），
+    # 其他股票每 cold_interval 秒（默认 30s），合并写同一份 tick_export.json。
+    hot_interval = float(req.get('hot_interval') or req.get('interval') or 5.0)
+    cold_interval = float(req.get('cold_interval') or 30.0)
+    hot = [str(c) for c in (req.get('priority_codes') or [])]
+    hset = set(hot)
+    cold = [c for c in codes if c not in hset]
+    do_hot = (now - float(getattr(ContextInfo, '_last_tick_hot', 0) or 0)) >= hot_interval
+    do_cold = (now - float(getattr(ContextInfo, '_last_tick_cold', 0) or 0)) >= cold_interval
+    if not do_hot and not do_cold:
         return
+    batch = (hot if do_hot else []) + (cold if do_cold else [])
     ContextInfo._last_tick = now
+    if do_hot:
+        ContextInfo._last_tick_hot = now
+    if do_cold:
+        ContextInfo._last_tick_cold = now
     ticks = {}
     t0 = time.time()
-    for i in range(0, len(codes), 100):
-        part = codes[i:i + 100]
+    for i in range(0, len(batch), 100):
+        part = batch[i:i + 100]
         try:
             raw = ContextInfo.get_full_tick(part) or {}
         except Exception:
@@ -698,6 +711,7 @@ def _export_tick(ContextInfo):
         return
     doc = {'ts': now, 'time': time.strftime('%Y-%m-%d %H:%M:%S', lt),
            'source': 'qmt_tick', 'n': len(ticks), 'elapsed_ms': round((time.time() - t0) * 1000, 1),
+           'priority': hot, 'n_hot': len(hot), 'n_cold': len(cold),
            'ticks': ticks}
     try:
         path = os.path.join(_bridge_dir(), 'tick_export.json')
@@ -1195,6 +1209,37 @@ def _export_deals(ContextInfo):
         with open(tmp,"w",encoding="utf-8") as f:
             json.dump({'ts':now,'deals':rows},f,ensure_ascii=False)
         os.replace(tmp,p)
+        # 2026-12-27：get_trade_detail_data(...,'deal') 只返回「当日成交」，
+        # 次日/周末会被 n=0 覆盖（12-25 的 8 笔含 588170 即为如此）。
+        # 成交发生时按 (code,time,price,qty,side,order_id,remark) 去重累积到
+        # deals_history.json（滚动 2000 条），供 exe「真实成交」在当日为空时回退显示。
+        if rows:
+            try:
+                hp=os.path.join(_bridge_dir(),"deals_history.json")
+                try:
+                    with open(hp,"r",encoding="utf-8") as f:
+                        hdoc=json.load(f) or {}
+                except Exception:
+                    hdoc={}
+                old=list(hdoc.get('deals') or [])
+                seen=set()
+                for d in old:
+                    if isinstance(d,dict):
+                        seen.add(tuple(str(d.get(k) or '') for k in
+                                       ('code','time','price','qty','side','order_id','remark')))
+                for d in rows:
+                    k=tuple(str(d.get(kk) or '') for kk in
+                            ('code','time','price','qty','side','order_id','remark'))
+                    if k not in seen:
+                        seen.add(k); old.append(d)
+                hdoc={'updated':now,'deals':old[-2000:]}
+                htmp=hp+".tmp"
+                with open(htmp,"w",encoding="utf-8") as f:
+                    json.dump(hdoc,f,ensure_ascii=False)
+                os.replace(htmp,hp)
+                _log('DEALS_HISTORY', n=len(hdoc['deals']), added=len(hdoc['deals'])-len(old)+len(rows))
+            except Exception as _he:
+                _log('DEALS_HISTORY_SKIP', err=str(_he)[:80])
         _log('DEALS_EXPORT', n=len(rows), path=p, bytes=_fsize(p))
     except Exception as e:
         _log('DEALS_SKIP', err=str(e)[:80])
@@ -1717,56 +1762,108 @@ def _fetch_period_history(ContextInfo):
 
 
 def _export_minute(ContextInfo):
-    """2026-11-22 WBO2WBO1WBOKWBOPCT/WBO10WBO60WBO"""
+    """分时导出：持仓（三账户）高频 60s，其余股票低频 300s（2026-12-27）。
+
+    优先级：QMT 真实持仓 → tick_request.priority_codes（PC/APK/模拟持仓）→ pool_export。
+    分级间隔由 tick_request.json 的 minute_interval / minute_cold_interval 控制。
+    """
     now=time.time()
-    if getattr(ContextInfo,"_last_min",0) and now-ContextInfo._last_min<60: return
-    ContextInfo._last_min=now
     try:
+        _req={}
+        try:
+            _req=json.load(open(os.path.join(_bridge_dir(),"tick_request.json"),encoding="utf-8")) or {}
+        except Exception:
+            pass
+        _hot_sec=float(_req.get("minute_interval") or 60.0)
+        _cold_sec=float(_req.get("minute_cold_interval") or 300.0)
+        _cap=int(_req.get("minute_limit") or 20)
+        do_hot=(now-float(getattr(ContextInfo,"_last_min",0) or 0))>=_hot_sec
+        do_cold=(now-float(getattr(ContextInfo,"_last_min_cold",0) or 0))>=_cold_sec
+        if not do_hot and not do_cold:
+            return
         # 2026-11-26: holdings FIRST (T needs holdings minute bars), then pool fill.
-        codes=[]
+        hot=[]
+        def _norm_full(_raw):
+            _s=str(_raw or "").upper()
+            if "." in _s:
+                _c,_ex=_s.split(".",1)
+                _c="".join(ch for ch in _c if ch.isdigit())[-6:]
+                if len(_c)==6:
+                    return _c+("."+_ex if _ex in ("SH","SZ","BJ") else
+                               (".SH" if _c[0] in "569" else (".BJ" if _c[0] in "48" else ".SZ")))
+                return ""
+            _c="".join(ch for ch in _s if ch.isdigit())[-6:]
+            if len(_c)!=6: return ""
+            # 2026-12-23修：沪市 5xxxxx ETF/基金（如 588170）原按 "69" 判成 .SZ
+            return _c+(".SH" if _c[0] in "569" else (".BJ" if _c[0] in "48" else ".SZ"))
         try:
             pos_path=os.path.join(_bridge_dir(),"positions_export.json")
             pos=json.load(open(pos_path,encoding="utf-8"))
             rows=pos.get("positions") or pos.get("rows") or (pos if isinstance(pos,list) else [])
             for _r in rows:
-                _c=str((_r or {}).get("code") or (_r or {}).get("stock_code") or "")
-                _c="".join(ch for ch in _c if ch.isdigit())[-6:]
-                if len(_c)==6:
-                    # 2026-12-23修：沪市 5xxxxx ETF/基金（如 588170）原按 "69" 判成 .SZ，
-                    # 导致持仓 588170 分钟线恒取空（日志 GMD2_AFTER_DL_EMPTY first=588170.SZ）。
-                    _full=_c+(".SH" if _c[0] in "569" else (".BJ" if _c[0] in "48" else ".SZ"))
-                    if _full not in codes: codes.append(_full)
+                _full=_norm_full((_r or {}).get("code") or (_r or {}).get("stock_code"))
+                if _full and _full not in hot: hot.append(_full)
         except Exception:
             pass
+        for _c in (_req.get("priority_codes") or []):
+            _full=_norm_full(_c)
+            if _full and _full not in hot: hot.append(_full)
+        cold=[]
         try:
             pool_path=os.path.join(_bridge_dir(),"pool_export.json")
-            for _c in (json.load(open(pool_path,encoding="utf-8")).get("codes") or []):
-                if _c not in codes: codes.append(_c)
+            for _raw in (json.load(open(pool_path,encoding="utf-8")).get("codes") or []):
+                _full=_norm_full(_raw)
+                if _full and _full not in hot and _full not in cold: cold.append(_full)
         except Exception:
             pass
-        codes=codes[:20]
-        min_kl={}
-        for code in codes:
-            d=_get_mdata(ContextInfo,
-                ["close","open","high","low","volume"],
-                [code],"1m",240,False)
-            df=(d or {}).get(code)
-            if df is not None and len(df)>0:
-                _mins = [{"t":str(ix),"c":float(r["close"]),"o":float(r["open"]),
-                          "h":float(r["high"]),"l":float(r["low"]),"v":float(r["volume"])}
-                         for ix,r in df.iterrows()]
-                # 2026-11-28：分时版 volume>0 过滤（日K同款）。非交易时段 QMT 返回
-                # OHLC全等、volume=0 的占位分钟根，写回会污染做T/分时分析。
-                _mins = [m for m in _mins if m["v"] > 0 and m["c"] > 0]
-                if _mins:
-                    min_kl[code] = _mins
+        hot=hot[:_cap]
+        cold=cold[:max(0,_cap-len(hot))]
+        hset=set(hot)
+        if do_hot: ContextInfo._last_min=now
+        if do_cold: ContextInfo._last_min_cold=now
+        mp=os.path.join(_bridge_dir(),"minute_export.json")
+        _cold_kl=getattr(ContextInfo,"_min_cold_kl",None)
+        if _cold_kl is None:
+            # 进程重启后从上一份导出回填冷队列，避免低频票分时突然消失
+            _cold_kl={}
+            try:
+                _prev=json.load(open(mp,encoding="utf-8")).get("bars") or {}
+                for k in cold:
+                    if k in _prev and k not in hset: _cold_kl[k]=_prev[k]
+            except Exception:
+                pass
+        def _fetch(_codes):
+            _out={}
+            for code in _codes:
+                d=_get_mdata(ContextInfo,
+                    ["close","open","high","low","volume"],
+                    [code],"1m",240,False)
+                df=(d or {}).get(code)
+                if df is not None and len(df)>0:
+                    _mins = [{"t":str(ix),"c":float(r["close"]),"o":float(r["open"]),
+                              "h":float(r["high"]),"l":float(r["low"]),"v":float(r["volume"])}
+                             for ix,r in df.iterrows()]
+                    # 2026-11-28：分时版 volume>0 过滤（日K同款）。非交易时段 QMT 返回
+                    # OHLC全等、volume=0 的占位分钟根，写回会污染做T/分时分析。
+                    _mins = [m for m in _mins if m["v"] > 0 and m["c"] > 0]
+                    if _mins:
+                        _out[code] = _mins
+            return _out
+        if do_cold:
+            _cold_kl=_fetch(cold)
+            ContextInfo._min_cold_kl=_cold_kl
+        min_kl={k:v for k,v in (_cold_kl or {}).items() if k not in hset}
+        if do_hot:
+            min_kl.update(_fetch(hot))
         if min_kl:
-            mp=os.path.join(_bridge_dir(),"minute_export.json")
             tmp=mp+".tmp"
             with open(tmp,"w",encoding="utf-8") as f:
-                json.dump({"ts":now,"bars":min_kl},f,ensure_ascii=False)
+                json.dump({"ts":now,"bars":min_kl,"priority":hot,
+                           "cold":cold,"hot_sec":_hot_sec,"cold_sec":_cold_sec},
+                          f,ensure_ascii=False)
             os.replace(tmp,mp)
-            _log("MINUTE_EXPORT", n=len(min_kl), path=mp, bytes=_fsize(mp))
+            _log("MINUTE_EXPORT", n=len(min_kl), hot=len(hot), cold=len(cold),
+                 path=mp, bytes=_fsize(mp))
     except Exception:
         pass
 

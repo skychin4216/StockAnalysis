@@ -41,7 +41,8 @@ def main():
         for code,seq in bars.items():
             total+=1
             bare=''.join(ch for ch in code if ch.isdigit())[-6:]
-            full=('sh' if bare.startswith(('6','9')) else 'sz')+bare
+            # 2026-12-27：5 开头 ETF（sh588170/sh512890）此前被映射成 sz 导致参考收盘取不到、量级校验失效
+            full=('sh' if bare.startswith(('5','6','9')) else ('bj' if bare.startswith(('4','8')) else 'sz'))+bare
             sn=[s for s in (st.get(full,{}).get('snaps') or []) if s.get('date')==date]
             ref=float(sn[0]['close']) if sn and sn[0].get('close') else 0
             good=[b for b in seq if 930<=hhmm(b.get('t'))<=1500 and float(b.get('c') or 0)>0]

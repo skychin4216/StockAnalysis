@@ -1,0 +1,1125 @@
+{
+ "ts": "2026-12-26 17:52:12",
+ "days": 243,
+ "window": [
+  "2025-12-24",
+  "2026-12-24"
+ ],
+ "index_alignment": {
+  "科创50": {
+   "其它/震荡": {
+    "days": 675,
+    "next": {
+     "n": 675,
+     "win_pct": 47.4,
+     "avg_pct": -0.003,
+     "median_pct": -0.095,
+     "payoff_ratio": 1.1,
+     "profit_factor": 1.0
+    },
+    "fwd2": {
+     "n": 674,
+     "win_pct": 48.4,
+     "avg_pct": 0.016,
+     "median_pct": -0.084,
+     "payoff_ratio": 1.08,
+     "profit_factor": 1.01
+    },
+    "next_down_pct": 52.6
+   },
+   "齐涨(板块>+0.3% 上证>+0.3%)": {
+    "days": 448,
+    "next": {
+     "n": 448,
+     "win_pct": 47.3,
+     "avg_pct": 0.058,
+     "median_pct": -0.145,
+     "payoff_ratio": 1.2,
+     "profit_factor": 1.08
+    },
+    "fwd2": {
+     "n": 448,
+     "win_pct": 48.2,
+     "avg_pct": 0.111,
+     "median_pct": -0.117,
+     "payoff_ratio": 1.19,
+     "profit_factor": 1.11
+    },
+    "next_down_pct": 52.7
+   },
+   "板块涨上证跌(>+0.3% vs <-0.3%)": {
+    "days": 67,
+    "next": {
+     "n": 67,
+     "win_pct": 58.2,
+     "avg_pct": 0.661,
+     "median_pct": 0.343,
+     "payoff_ratio": 1.39,
+     "profit_factor": 1.94
+    },
+    "fwd2": {
+     "n": 67,
+     "win_pct": 59.7,
+     "avg_pct": 0.568,
+     "median_pct": 0.584,
+     "payoff_ratio": 1.05,
+     "profit_factor": 1.55
+    },
+    "next_down_pct": 41.8
+   },
+   "齐跌": {
+    "days": 423,
+    "next": {
+     "n": 423,
+     "win_pct": 53.7,
+     "avg_pct": 0.05,
+     "median_pct": 0.14,
+     "payoff_ratio": 0.92,
+     "profit_factor": 1.07
+    },
+    "fwd2": {
+     "n": 423,
+     "win_pct": 49.9,
+     "avg_pct": 0.134,
+     "median_pct": -0.005,
+     "payoff_ratio": 1.13,
+     "profit_factor": 1.13
+    },
+    "next_down_pct": 46.3
+   },
+   "板块跌上证涨": {
+    "days": 78,
+    "next": {
+     "n": 78,
+     "win_pct": 38.5,
+     "avg_pct": -0.384,
+     "median_pct": -0.363,
+     "payoff_ratio": 0.99,
+     "profit_factor": 0.62
+    },
+    "fwd2": {
+     "n": 78,
+     "win_pct": 38.5,
+     "avg_pct": -0.376,
+     "median_pct": -0.551,
+     "payoff_ratio": 1.1,
+     "profit_factor": 0.69
+    },
+    "next_down_pct": 61.5
+   }
+  },
+  "创业板": {
+   "其它/震荡": {
+    "days": 1548,
+    "next": {
+     "n": 1548,
+     "win_pct": 47.9,
+     "avg_pct": -0.05,
+     "median_pct": -0.082,
+     "payoff_ratio": 1.01,
+     "profit_factor": 0.93
+    },
+    "fwd2": {
+     "n": 1547,
+     "win_pct": 47.7,
+     "avg_pct": -0.057,
+     "median_pct": -0.121,
+     "payoff_ratio": 1.03,
+     "profit_factor": 0.94
+    },
+    "next_down_pct": 52.1
+   },
+   "板块涨上证跌(>+0.3% vs <-0.3%)": {
+    "days": 145,
+    "next": {
+     "n": 145,
+     "win_pct": 57.9,
+     "avg_pct": 0.437,
+     "median_pct": 0.538,
+     "payoff_ratio": 1.23,
+     "profit_factor": 1.69
+    },
+    "fwd2": {
+     "n": 145,
+     "win_pct": 56.6,
+     "avg_pct": 0.46,
+     "median_pct": 0.3,
+     "payoff_ratio": 1.17,
+     "profit_factor": 1.52
+    },
+    "next_down_pct": 42.1
+   },
+   "齐涨(板块>+0.3% 上证>+0.3%)": {
+    "days": 1131,
+    "next": {
+     "n": 1131,
+     "win_pct": 49.5,
+     "avg_pct": 0.119,
+     "median_pct": -0.016,
+     "payoff_ratio": 1.21,
+     "profit_factor": 1.19
+    },
+    "fwd2": {
+     "n": 1131,
+     "win_pct": 51.1,
+     "avg_pct": 0.105,
+     "median_pct": 0.062,
+     "payoff_ratio": 1.06,
+     "profit_factor": 1.11
+    },
+    "next_down_pct": 50.5
+   },
+   "齐跌": {
+    "days": 1045,
+    "next": {
+     "n": 1045,
+     "win_pct": 54.1,
+     "avg_pct": 0.115,
+     "median_pct": 0.198,
+     "payoff_ratio": 0.98,
+     "profit_factor": 1.16
+    },
+    "fwd2": {
+     "n": 1045,
+     "win_pct": 53.6,
+     "avg_pct": 0.238,
+     "median_pct": 0.213,
+     "payoff_ratio": 1.07,
+     "profit_factor": 1.24
+    },
+    "next_down_pct": 45.9
+   },
+   "板块跌上证涨": {
+    "days": 153,
+    "next": {
+     "n": 153,
+     "win_pct": 42.5,
+     "avg_pct": -0.542,
+     "median_pct": -0.488,
+     "payoff_ratio": 0.76,
+     "profit_factor": 0.56
+    },
+    "fwd2": {
+     "n": 153,
+     "win_pct": 51.6,
+     "avg_pct": -0.144,
+     "median_pct": 0.096,
+     "payoff_ratio": 0.84,
+     "profit_factor": 0.9
+    },
+    "next_down_pct": 57.5
+   }
+  },
+  "588170_按科创上证对齐的次日": {
+   "科创上证齐涨": {
+    "n": 123,
+    "win_pct": 50.4,
+    "avg_pct": -0.048,
+    "median_pct": 0.169,
+    "payoff_ratio": 0.94,
+    "profit_factor": 0.96
+   },
+   "齐跌": {
+    "n": 100,
+    "win_pct": 55.0,
+    "avg_pct": 0.563,
+    "median_pct": 0.325,
+    "payoff_ratio": 1.29,
+    "profit_factor": 1.57
+   },
+   "科创涨上证跌": {
+    "n": 12,
+    "win_pct": 58.3,
+    "avg_pct": 2.169,
+    "median_pct": 2.062,
+    "payoff_ratio": 3.09,
+    "profit_factor": 4.32
+   }
+  }
+ },
+ "gap": {
+  "平开(-0.3%~+0.3%)": {
+   "days": 39,
+   "avg_gap": 0.0,
+   "avg_range_pct": 5.14,
+   "median_range_pct": 4.53,
+   "close_gt_open_pct": 64.1,
+   "avg_close_vs_open": 1.1,
+   "avg_max_rise": 3.22,
+   "avg_max_drop": -1.92,
+   "p_touch_open_plus_005": 89.7,
+   "p_touch_open_minus_005": 82.1
+  },
+  "低开(<=-0.3%)": {
+   "days": 120,
+   "avg_gap": -2.21,
+   "avg_range_pct": 5.25,
+   "median_range_pct": 4.75,
+   "close_gt_open_pct": 57.5,
+   "avg_close_vs_open": 0.74,
+   "avg_max_rise": 3.38,
+   "avg_max_drop": -2.01,
+   "p_touch_open_plus_005": 96.7,
+   "p_touch_open_minus_005": 80.8
+  },
+  "高开(>=+0.3%)": {
+   "days": 84,
+   "avg_gap": 1.44,
+   "avg_range_pct": 5.52,
+   "median_range_pct": 4.47,
+   "close_gt_open_pct": 46.4,
+   "avg_close_vs_open": 0.07,
+   "avg_max_rise": 2.77,
+   "avg_max_drop": -2.67,
+   "p_touch_open_plus_005": 84.5,
+   "p_touch_open_minus_005": 89.3
+  }
+ },
+ "range_predict": {
+  "corr_prev_range_today_range": 0.488,
+  "prev_range_median": 4.59,
+  "today_range_median": 4.59,
+  "by_prev_range": {
+   "昨日振幅<3.20%": {
+    "days": 61,
+    "avg_today_range": 3.63,
+    "median_today_range": 3.31
+   },
+   "中间": {
+    "days": 120,
+    "avg_today_range": 5.15,
+    "median_today_range": 4.62
+   },
+   "昨日振幅>6.71%": {
+    "days": 61,
+    "avg_today_range": 7.35,
+    "median_today_range": 6.97
+   }
+  },
+  "note": "用昨日振幅线性预测今日振幅相关性≈0.49（弱），只能当范围基准，需按开盘缺口/实时波动修正"
+ },
+ "time_profile": {
+  "all": [
+   {
+    "bucket": "09:30-10:00",
+    "n": 243,
+    "avg_cum_vs_open": 0.399,
+    "avg_inc": 0.399,
+    "up_prob": 58.8,
+    "high_days_pct": 42.4,
+    "low_days_pct": 41.6
+   },
+   {
+    "bucket": "10:00-10:30",
+    "n": 243,
+    "avg_cum_vs_open": 0.377,
+    "avg_inc": -0.013,
+    "up_prob": 46.5,
+    "high_days_pct": 11.1,
+    "low_days_pct": 9.1
+   },
+   {
+    "bucket": "10:30-11:00",
+    "n": 243,
+    "avg_cum_vs_open": 0.432,
+    "avg_inc": 0.053,
+    "up_prob": 46.1,
+    "high_days_pct": 7.8,
+    "low_days_pct": 5.3
+   },
+   {
+    "bucket": "11:00-11:30",
+    "n": 243,
+    "avg_cum_vs_open": 0.513,
+    "avg_inc": 0.081,
+    "up_prob": 47.3,
+    "high_days_pct": 4.5,
+    "low_days_pct": 6.6
+   },
+   {
+    "bucket": "13:00-13:30",
+    "n": 243,
+    "avg_cum_vs_open": 0.548,
+    "avg_inc": -0.005,
+    "up_prob": 42.8,
+    "high_days_pct": 7.0,
+    "low_days_pct": 7.4
+   },
+   {
+    "bucket": "13:30-14:00",
+    "n": 243,
+    "avg_cum_vs_open": 0.582,
+    "avg_inc": 0.024,
+    "up_prob": 42.0,
+    "high_days_pct": 7.8,
+    "low_days_pct": 4.5
+   },
+   {
+    "bucket": "14:00-14:30",
+    "n": 243,
+    "avg_cum_vs_open": 0.575,
+    "avg_inc": -0.009,
+    "up_prob": 43.2,
+    "high_days_pct": 7.0,
+    "low_days_pct": 6.6
+   },
+   {
+    "bucket": "14:30-15:00",
+    "n": 243,
+    "avg_cum_vs_open": 0.564,
+    "avg_inc": -0.024,
+    "up_prob": 46.5,
+    "high_days_pct": 12.3,
+    "low_days_pct": 18.9
+   }
+  ],
+  "by_sh": {
+   "上证涨(>=+0.2%)": [
+    {
+     "bucket": "09:30-10:00",
+     "n": 91,
+     "avg_cum_vs_open": 0.555,
+     "avg_inc": 0.555,
+     "up_prob": 63.7,
+     "high_days_pct": 31.9,
+     "low_days_pct": 50.5
+    },
+    {
+     "bucket": "10:00-10:30",
+     "n": 91,
+     "avg_cum_vs_open": 0.466,
+     "avg_inc": -0.09,
+     "up_prob": 48.4,
+     "high_days_pct": 8.8,
+     "low_days_pct": 13.2
+    },
+    {
+     "bucket": "10:30-11:00",
+     "n": 91,
+     "avg_cum_vs_open": 0.858,
+     "avg_inc": 0.383,
+     "up_prob": 53.8,
+     "high_days_pct": 2.2,
+     "low_days_pct": 6.6
+    },
+    {
+     "bucket": "11:00-11:30",
+     "n": 91,
+     "avg_cum_vs_open": 1.213,
+     "avg_inc": 0.355,
+     "up_prob": 62.6,
+     "high_days_pct": 5.5,
+     "low_days_pct": 7.7
+    },
+    {
+     "bucket": "13:00-13:30",
+     "n": 91,
+     "avg_cum_vs_open": 1.498,
+     "avg_inc": 0.2,
+     "up_prob": 48.4,
+     "high_days_pct": 9.9,
+     "low_days_pct": 6.6
+    },
+    {
+     "bucket": "13:30-14:00",
+     "n": 91,
+     "avg_cum_vs_open": 1.738,
+     "avg_inc": 0.229,
+     "up_prob": 49.5,
+     "high_days_pct": 12.1,
+     "low_days_pct": 3.3
+    },
+    {
+     "bucket": "14:00-14:30",
+     "n": 91,
+     "avg_cum_vs_open": 1.915,
+     "avg_inc": 0.163,
+     "up_prob": 57.1,
+     "high_days_pct": 7.7,
+     "low_days_pct": 5.5
+    },
+    {
+     "bucket": "14:30-15:00",
+     "n": 91,
+     "avg_cum_vs_open": 2.278,
+     "avg_inc": 0.335,
+     "up_prob": 67.0,
+     "high_days_pct": 22.0,
+     "low_days_pct": 6.6
+    }
+   ],
+   "上证跌(<=-0.2%)": [
+    {
+     "bucket": "09:30-10:00",
+     "n": 88,
+     "avg_cum_vs_open": 0.356,
+     "avg_inc": 0.356,
+     "up_prob": 58.0,
+     "high_days_pct": 46.6,
+     "low_days_pct": 26.1
+    },
+    {
+     "bucket": "10:00-10:30",
+     "n": 88,
+     "avg_cum_vs_open": 0.366,
+     "avg_inc": 0.033,
+     "up_prob": 45.5,
+     "high_days_pct": 18.2,
+     "low_days_pct": 9.1
+    },
+    {
+     "bucket": "10:30-11:00",
+     "n": 88,
+     "avg_cum_vs_open": 0.187,
+     "avg_inc": -0.175,
+     "up_prob": 39.8,
+     "high_days_pct": 13.6,
+     "low_days_pct": 3.4
+    },
+    {
+     "bucket": "11:00-11:30",
+     "n": 88,
+     "avg_cum_vs_open": -0.017,
+     "avg_inc": -0.205,
+     "up_prob": 33.0,
+     "high_days_pct": 3.4,
+     "low_days_pct": 4.5
+    },
+    {
+     "bucket": "13:00-13:30",
+     "n": 88,
+     "avg_cum_vs_open": -0.321,
+     "avg_inc": -0.304,
+     "up_prob": 34.1,
+     "high_days_pct": 5.7,
+     "low_days_pct": 6.8
+    },
+    {
+     "bucket": "13:30-14:00",
+     "n": 88,
+     "avg_cum_vs_open": -0.472,
+     "avg_inc": -0.16,
+     "up_prob": 37.5,
+     "high_days_pct": 1.1,
+     "low_days_pct": 5.7
+    },
+    {
+     "bucket": "14:00-14:30",
+     "n": 88,
+     "avg_cum_vs_open": -0.709,
+     "avg_inc": -0.233,
+     "up_prob": 30.7,
+     "high_days_pct": 3.4,
+     "low_days_pct": 5.7
+    },
+    {
+     "bucket": "14:30-15:00",
+     "n": 88,
+     "avg_cum_vs_open": -1.129,
+     "avg_inc": -0.422,
+     "up_prob": 31.8,
+     "high_days_pct": 8.0,
+     "low_days_pct": 38.6
+    }
+   ],
+   "上证平": [
+    {
+     "bucket": "09:30-10:00",
+     "n": 64,
+     "avg_cum_vs_open": 0.237,
+     "avg_inc": 0.237,
+     "up_prob": 53.1,
+     "high_days_pct": 51.6,
+     "low_days_pct": 50.0
+    },
+    {
+     "bucket": "10:00-10:30",
+     "n": 64,
+     "avg_cum_vs_open": 0.265,
+     "avg_inc": 0.032,
+     "up_prob": 45.3,
+     "high_days_pct": 4.7,
+     "low_days_pct": 3.1
+    },
+    {
+     "bucket": "10:30-11:00",
+     "n": 64,
+     "avg_cum_vs_open": 0.162,
+     "avg_inc": -0.104,
+     "up_prob": 43.8,
+     "high_days_pct": 7.8,
+     "low_days_pct": 6.2
+    },
+    {
+     "bucket": "11:00-11:30",
+     "n": 64,
+     "avg_cum_vs_open": 0.247,
+     "avg_inc": 0.086,
+     "up_prob": 45.3,
+     "high_days_pct": 4.7,
+     "low_days_pct": 7.8
+    },
+    {
+     "bucket": "13:00-13:30",
+     "n": 64,
+     "avg_cum_vs_open": 0.394,
+     "avg_inc": 0.115,
+     "up_prob": 46.9,
+     "high_days_pct": 4.7,
+     "low_days_pct": 9.4
+    },
+    {
+     "bucket": "13:30-14:00",
+     "n": 64,
+     "avg_cum_vs_open": 0.386,
+     "avg_inc": -0.015,
+     "up_prob": 37.5,
+     "high_days_pct": 10.9,
+     "low_days_pct": 4.7
+    },
+    {
+     "bucket": "14:00-14:30",
+     "n": 64,
+     "avg_cum_vs_open": 0.435,
+     "avg_inc": 0.053,
+     "up_prob": 40.6,
+     "high_days_pct": 10.9,
+     "low_days_pct": 9.4
+    },
+    {
+     "bucket": "14:30-15:00",
+     "n": 64,
+     "avg_cum_vs_open": 0.454,
+     "avg_inc": 0.013,
+     "up_prob": 37.5,
+     "high_days_pct": 4.7,
+     "low_days_pct": 9.4
+    }
+   ]
+  }
+ },
+ "step_grid": [
+  {
+   "step": 0.005,
+   "triggers": 250,
+   "completed": 196,
+   "expired": 54,
+   "completion_pct": 78.4,
+   "win_pct": 47.6,
+   "profit": -26267.39,
+   "completed_profit": 9674.28,
+   "completed_avg": 49.36,
+   "expired_profit": -35941.67,
+   "expired_avg": -665.59,
+   "avg_pnl": -105.07,
+   "avg_win": 96.05,
+   "avg_loss": -287.77,
+   "payoff_ratio": 0.33,
+   "profit_factor": 0.3,
+   "avg_round_profit": 49.36,
+   "days": 243,
+   "profit_per_day": -108.1,
+   "days_with_trigger": 189,
+   "triggers_per_day": 1.03,
+   "stop_up_n": 0,
+   "stop_up_pnl": 0
+  },
+  {
+   "step": 0.008,
+   "triggers": 258,
+   "completed": 197,
+   "expired": 61,
+   "completion_pct": 76.4,
+   "win_pct": 78.3,
+   "profit": -17424.13,
+   "completed_profit": 23063.35,
+   "completed_avg": 117.07,
+   "expired_profit": -40487.48,
+   "expired_avg": -663.73,
+   "avg_pnl": -67.54,
+   "avg_win": 114.93,
+   "avg_loss": -725.71,
+   "payoff_ratio": 0.16,
+   "profit_factor": 0.57,
+   "avg_round_profit": 117.07,
+   "days": 243,
+   "profit_per_day": -71.7,
+   "days_with_trigger": 202,
+   "triggers_per_day": 1.06,
+   "stop_up_n": 0,
+   "stop_up_pnl": 0
+  },
+  {
+   "step": 0.01,
+   "triggers": 266,
+   "completed": 193,
+   "expired": 73,
+   "completion_pct": 72.6,
+   "win_pct": 75.6,
+   "profit": -23823.21,
+   "completed_profit": 25668.52,
+   "completed_avg": 133.0,
+   "expired_profit": -49491.73,
+   "expired_avg": -677.97,
+   "avg_pnl": -89.56,
+   "avg_win": 128.93,
+   "avg_loss": -765.2,
+   "payoff_ratio": 0.17,
+   "profit_factor": 0.52,
+   "avg_round_profit": 133.0,
+   "days": 243,
+   "profit_per_day": -98.04,
+   "days_with_trigger": 203,
+   "triggers_per_day": 1.09,
+   "stop_up_n": 0,
+   "stop_up_pnl": 0
+  },
+  {
+   "step": 0.015,
+   "triggers": 328,
+   "completed": 223,
+   "expired": 105,
+   "completion_pct": 68.0,
+   "win_pct": 72.9,
+   "profit": -16873.15,
+   "completed_profit": 42123.17,
+   "completed_avg": 188.89,
+   "expired_profit": -58996.32,
+   "expired_avg": -561.87,
+   "avg_pnl": -51.44,
+   "avg_win": 179.9,
+   "avg_loss": -672.69,
+   "payoff_ratio": 0.27,
+   "profit_factor": 0.72,
+   "avg_round_profit": 188.89,
+   "days": 243,
+   "profit_per_day": -69.44,
+   "days_with_trigger": 209,
+   "triggers_per_day": 1.35,
+   "stop_up_n": 0,
+   "stop_up_pnl": 0
+  },
+  {
+   "step": 0.02,
+   "triggers": 311,
+   "completed": 215,
+   "expired": 96,
+   "completion_pct": 69.1,
+   "win_pct": 72.3,
+   "profit": -16346.64,
+   "completed_profit": 38566.55,
+   "completed_avg": 179.38,
+   "expired_profit": -54913.19,
+   "expired_avg": -572.01,
+   "avg_pnl": -52.56,
+   "avg_win": 176.25,
+   "avg_loss": -651.2,
+   "payoff_ratio": 0.27,
+   "profit_factor": 0.71,
+   "avg_round_profit": 179.38,
+   "days": 243,
+   "profit_per_day": -67.27,
+   "days_with_trigger": 199,
+   "triggers_per_day": 1.28,
+   "stop_up_n": 0,
+   "stop_up_pnl": 0
+  }
+ ],
+ "step_grid_stopup": [
+  {
+   "step": 0.005,
+   "triggers": 281,
+   "completed": 146,
+   "expired": 135,
+   "completion_pct": 52.0,
+   "win_pct": 27.4,
+   "profit": -19746.75,
+   "completed_profit": 6142.0,
+   "completed_avg": 42.07,
+   "expired_profit": -25888.75,
+   "expired_avg": -191.77,
+   "avg_pnl": -70.27,
+   "avg_win": 98.2,
+   "avg_loss": -133.86,
+   "payoff_ratio": 0.73,
+   "profit_factor": 0.28,
+   "avg_round_profit": 42.07,
+   "days": 243,
+   "profit_per_day": -81.26,
+   "days_with_trigger": 189,
+   "triggers_per_day": 1.16,
+   "stop_up_n": 135,
+   "stop_up_pnl": -25888.75
+  },
+  {
+   "step": 0.008,
+   "triggers": 290,
+   "completed": 146,
+   "expired": 144,
+   "completion_pct": 50.3,
+   "win_pct": 50.3,
+   "profit": -13907.12,
+   "completed_profit": 17682.61,
+   "completed_avg": 121.11,
+   "expired_profit": -31589.73,
+   "expired_avg": -219.37,
+   "avg_pnl": -47.96,
+   "avg_win": 121.11,
+   "avg_loss": -219.37,
+   "payoff_ratio": 0.55,
+   "profit_factor": 0.56,
+   "avg_round_profit": 121.11,
+   "days": 243,
+   "profit_per_day": -57.23,
+   "days_with_trigger": 202,
+   "triggers_per_day": 1.19,
+   "stop_up_n": 144,
+   "stop_up_pnl": -31589.73
+  },
+  {
+   "step": 0.01,
+   "triggers": 299,
+   "completed": 142,
+   "expired": 157,
+   "completion_pct": 47.5,
+   "win_pct": 47.5,
+   "profit": -14788.27,
+   "completed_profit": 19415.7,
+   "completed_avg": 136.73,
+   "expired_profit": -34203.97,
+   "expired_avg": -217.86,
+   "avg_pnl": -49.46,
+   "avg_win": 136.73,
+   "avg_loss": -217.86,
+   "payoff_ratio": 0.63,
+   "profit_factor": 0.57,
+   "avg_round_profit": 136.73,
+   "days": 243,
+   "profit_per_day": -60.86,
+   "days_with_trigger": 203,
+   "triggers_per_day": 1.23,
+   "stop_up_n": 157,
+   "stop_up_pnl": -34203.97
+  },
+  {
+   "step": 0.015,
+   "triggers": 373,
+   "completed": 153,
+   "expired": 220,
+   "completion_pct": 41.0,
+   "win_pct": 42.1,
+   "profit": -19836.07,
+   "completed_profit": 28889.81,
+   "completed_avg": 188.82,
+   "expired_profit": -48725.88,
+   "expired_avg": -221.48,
+   "avg_pnl": -53.18,
+   "avg_win": 185.97,
+   "avg_loss": -227.01,
+   "payoff_ratio": 0.82,
+   "profit_factor": 0.6,
+   "avg_round_profit": 188.82,
+   "days": 243,
+   "profit_per_day": -81.63,
+   "days_with_trigger": 209,
+   "triggers_per_day": 1.53,
+   "stop_up_n": 214,
+   "stop_up_pnl": -48940.22
+  },
+  {
+   "step": 0.02,
+   "triggers": 353,
+   "completed": 155,
+   "expired": 198,
+   "completion_pct": 43.9,
+   "win_pct": 45.0,
+   "profit": -15694.52,
+   "completed_profit": 28003.32,
+   "completed_avg": 180.67,
+   "expired_profit": -43697.84,
+   "expired_avg": -220.7,
+   "avg_pnl": -44.46,
+   "avg_win": 178.37,
+   "avg_loss": -227.09,
+   "payoff_ratio": 0.79,
+   "profit_factor": 0.64,
+   "avg_round_profit": 180.67,
+   "days": 243,
+   "profit_per_day": -64.59,
+   "days_with_trigger": 199,
+   "triggers_per_day": 1.45,
+   "stop_up_n": 190,
+   "stop_up_pnl": -43849.59
+  }
+ ],
+ "filters": {
+  "全部基准": {
+   "triggers": 266,
+   "completed": 193,
+   "expired": 73,
+   "completion_pct": 72.6,
+   "win_pct": 75.6,
+   "profit": -23823.21,
+   "completed_profit": 25668.52,
+   "completed_avg": 133.0,
+   "expired_profit": -49491.73,
+   "expired_avg": -677.97,
+   "avg_pnl": -89.56,
+   "avg_win": 128.93,
+   "avg_loss": -765.2,
+   "payoff_ratio": 0.17,
+   "profit_factor": 0.52,
+   "avg_round_profit": 133.0,
+   "days": 243
+  },
+  "昨收>MA5": {
+   "triggers": 124,
+   "completed": 85,
+   "expired": 39,
+   "completion_pct": 68.5,
+   "win_pct": 71.0,
+   "profit": -19981.98,
+   "completed_profit": 12702.4,
+   "completed_avg": 149.44,
+   "expired_profit": -32684.38,
+   "expired_avg": -838.06,
+   "avg_pnl": -161.15,
+   "avg_win": 146.17,
+   "avg_loss": -912.37,
+   "payoff_ratio": 0.16,
+   "profit_factor": 0.39,
+   "avg_round_profit": 149.44,
+   "days": 243
+  },
+  "昨收<MA5": {
+   "triggers": 140,
+   "completed": 106,
+   "expired": 34,
+   "completion_pct": 75.7,
+   "win_pct": 79.3,
+   "profit": -4203.31,
+   "completed_profit": 12604.04,
+   "completed_avg": 118.91,
+   "expired_profit": -16807.35,
+   "expired_avg": -494.33,
+   "avg_pnl": -30.02,
+   "avg_win": 114.32,
+   "avg_loss": -582.51,
+   "payoff_ratio": 0.2,
+   "profit_factor": 0.75,
+   "avg_round_profit": 118.91,
+   "days": 243
+  },
+  "MA5>MA10(多头排列)": {
+   "triggers": 120,
+   "completed": 83,
+   "expired": 37,
+   "completion_pct": 69.2,
+   "win_pct": 69.2,
+   "profit": -17199.59,
+   "completed_profit": 12260.62,
+   "completed_avg": 147.72,
+   "expired_profit": -29460.21,
+   "expired_avg": -796.22,
+   "avg_pnl": -143.33,
+   "avg_win": 147.72,
+   "avg_loss": -796.22,
+   "payoff_ratio": 0.19,
+   "profit_factor": 0.42,
+   "avg_round_profit": 147.72,
+   "days": 243
+  },
+  "MA5<MA10(空头排列)": {
+   "triggers": 141,
+   "completed": 107,
+   "expired": 34,
+   "completion_pct": 75.9,
+   "win_pct": 80.1,
+   "profit": -7271.7,
+   "completed_profit": 12863.22,
+   "completed_avg": 120.22,
+   "expired_profit": -20134.92,
+   "expired_avg": -592.2,
+   "avg_pnl": -51.57,
+   "avg_win": 115.1,
+   "avg_loss": -724.21,
+   "payoff_ratio": 0.16,
+   "profit_factor": 0.64,
+   "avg_round_profit": 120.22,
+   "days": 243
+  },
+  "上证涨&科创涨(双共振)": {
+   "triggers": 111,
+   "completed": 77,
+   "expired": 34,
+   "completion_pct": 69.4,
+   "win_pct": 71.2,
+   "profit": -14903.93,
+   "completed_profit": 10120.37,
+   "completed_avg": 131.43,
+   "expired_profit": -25024.3,
+   "expired_avg": -736.01,
+   "avg_pnl": -134.27,
+   "avg_win": 128.65,
+   "avg_loss": -783.35,
+   "payoff_ratio": 0.16,
+   "profit_factor": 0.41,
+   "avg_round_profit": 131.43,
+   "days": 243
+  },
+  "上证跌&科创涨(背离)": {
+   "triggers": 29,
+   "completed": 16,
+   "expired": 13,
+   "completion_pct": 55.2,
+   "win_pct": 58.6,
+   "profit": -10917.19,
+   "completed_profit": 2486.76,
+   "completed_avg": 155.42,
+   "expired_profit": -13403.95,
+   "expired_avg": -1031.07,
+   "avg_pnl": -376.45,
+   "avg_win": 146.39,
+   "avg_loss": -1117.15,
+   "payoff_ratio": 0.13,
+   "profit_factor": 0.19,
+   "avg_round_profit": 155.42,
+   "days": 243
+  },
+  "上证跌&科创跌": {
+   "triggers": 97,
+   "completed": 76,
+   "expired": 21,
+   "completion_pct": 78.4,
+   "win_pct": 81.4,
+   "profit": -228.49,
+   "completed_profit": 9753.07,
+   "completed_avg": 128.33,
+   "expired_profit": -9981.56,
+   "expired_avg": -475.31,
+   "avg_pnl": -2.36,
+   "avg_win": 124.35,
+   "avg_loss": -558.44,
+   "payoff_ratio": 0.22,
+   "profit_factor": 0.98,
+   "avg_round_profit": 128.33,
+   "days": 243
+  },
+  "高开": {
+   "triggers": 81,
+   "completed": 66,
+   "expired": 15,
+   "completion_pct": 81.5,
+   "win_pct": 84.0,
+   "profit": 1828.68,
+   "completed_profit": 8782.75,
+   "completed_avg": 133.07,
+   "expired_profit": -6954.07,
+   "expired_avg": -463.6,
+   "avg_pnl": 22.58,
+   "avg_win": 130.06,
+   "avg_loss": -539.65,
+   "payoff_ratio": 0.24,
+   "profit_factor": 1.26,
+   "avg_round_profit": 133.07,
+   "days": 243
+  },
+  "低开": {
+   "triggers": 144,
+   "completed": 102,
+   "expired": 42,
+   "completion_pct": 70.8,
+   "win_pct": 73.6,
+   "profit": -16336.0,
+   "completed_profit": 13312.8,
+   "completed_avg": 130.52,
+   "expired_profit": -29648.8,
+   "expired_avg": -705.92,
+   "avg_pnl": -113.44,
+   "avg_win": 127.21,
+   "avg_loss": -784.75,
+   "payoff_ratio": 0.16,
+   "profit_factor": 0.45,
+   "avg_round_profit": 130.52,
+   "days": 243
+  },
+  "平开": {
+   "triggers": 41,
+   "completed": 25,
+   "expired": 16,
+   "completion_pct": 61.0,
+   "win_pct": 65.9,
+   "profit": -9315.89,
+   "completed_profit": 3572.97,
+   "completed_avg": 142.92,
+   "expired_profit": -12888.86,
+   "expired_avg": -805.55,
+   "avg_pnl": -227.22,
+   "avg_win": 132.82,
+   "avg_loss": -921.56,
+   "payoff_ratio": 0.14,
+   "profit_factor": 0.28,
+   "avg_round_profit": 142.92,
+   "days": 243
+  }
+ },
+ "filters_by_sh": {
+  "上证涨": {
+   "triggers": 99,
+   "completed": 71,
+   "expired": 28,
+   "completion_pct": 71.7,
+   "win_pct": 72.7,
+   "profit": -12190.17,
+   "completed_profit": 9596.91,
+   "completed_avg": 135.17,
+   "expired_profit": -21787.08,
+   "expired_avg": -778.11,
+   "avg_pnl": -123.13,
+   "avg_win": 133.7,
+   "avg_loss": -808.03,
+   "payoff_ratio": 0.17,
+   "profit_factor": 0.44,
+   "avg_round_profit": 135.17,
+   "days": 243
+  },
+  "上证跌": {
+   "triggers": 103,
+   "completed": 79,
+   "expired": 24,
+   "completion_pct": 76.7,
+   "win_pct": 79.6,
+   "profit": -7241.85,
+   "completed_profit": 10109.62,
+   "completed_avg": 127.97,
+   "expired_profit": -17351.47,
+   "expired_avg": -722.98,
+   "avg_pnl": -70.31,
+   "avg_win": 124.15,
+   "avg_loss": -829.61,
+   "payoff_ratio": 0.15,
+   "profit_factor": 0.58,
+   "avg_round_profit": 127.97,
+   "days": 243
+  },
+  "上证平": {
+   "triggers": 64,
+   "completed": 43,
+   "expired": 21,
+   "completion_pct": 67.2,
+   "win_pct": 73.4,
+   "profit": -4391.19,
+   "completed_profit": 5961.99,
+   "completed_avg": 138.65,
+   "expired_profit": -10353.18,
+   "expired_avg": -493.01,
+   "avg_pnl": -68.61,
+   "avg_win": 129.96,
+   "avg_loss": -617.61,
+   "payoff_ratio": 0.21,
+   "profit_factor": 0.58,
+   "avg_round_profit": 138.65,
+   "days": 243
+  }
+ }
+}

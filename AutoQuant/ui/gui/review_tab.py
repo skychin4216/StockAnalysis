@@ -17,8 +17,9 @@ from util.code_name import resolve_name  # 2026-12-13 统一补名
 import os
 import subprocess
 import sys
+import time
 
-from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QHBoxLayout,
                              QHeaderView, QLabel, QPushButton, QSpinBox,
@@ -86,25 +87,33 @@ class ReviewWorker(QThread):
         self.timeout = timeout
 
     def _run_inproc(self):
-        """frozen 态：进程内调用 _review_tools.main()（读 sys.argv、打印 __JSON__）。"""
-        import io
-        from review import review_tools as rt 
-        buf = io.StringIO()
-        old_out, old_argv = sys.stdout, sys.argv
-        sys.stdout = buf
-        sys.argv = ["review/review_tools.py"] + list(self.args)
-        try:
-            rt.main()
-        except SystemExit:
-            pass
-        finally:
-            sys.stdout = old_out
-            sys.argv = old_argv
-        for line in buf.getvalue().splitlines():
-            if line.startswith("__JSON__"):
-                return json.loads(line[len("__JSON__"):])
-        tail = buf.getvalue()[-400:]
-        raise RuntimeError("未解析到 __JSON__ 输出:\n" + tail)
+        """frozen 态异步执行：直接调 review_tools 的命令函数拿 dict。
+
+        2026-12-27 修复：旧实现在 QThread 里全局替换 sys.stdout/sys.argv 再跑 main()，
+        既污染主线程日志/参数解析，也让「信号巡诊」看起来卡死；改为直接函数调用，
+        与源码态子进程路径返回完全同形的 dict，且完全不碰全局状态。
+        """
+        from review import review_tools as rt
+        args = list(self.args)
+        cmd = args[0]
+        kw = {}
+        if "--days" in args:
+            kw["days"] = int(args[args.index("--days") + 1])
+        if "--push" in args:
+            kw["push"] = True
+        if "--xlsx" in args:
+            kw["xlsx"] = True
+        if "--universe" in args:
+            kw["universe"] = args[args.index("--universe") + 1]
+        fn_name = {"pick": "cmd_pick", "signal": "cmd_signal", "holdings": "cmd_holdings",
+                   "fedhike": "cmd_fedhike", "ambush": "cmd_ambush"}.get(cmd)
+        fn = getattr(rt, fn_name, None) if fn_name else None
+        if fn is None:
+            raise RuntimeError("未知复盘命令：%s" % cmd)
+        t0 = time.time()
+        res = fn(**kw)
+        res["elapsed_s"] = round(time.time() - t0, 1)
+        return res
 
     def run(self):
         try:
@@ -163,6 +172,9 @@ class ReviewTab(QWidget):
         super().__init__(parent)
         self.worker = None
         self.last_png = ""
+        self._start_ts = 0.0
+        self.elapsed_timer = QTimer(self)
+        self.elapsed_timer.timeout.connect(self._tick_elapsed)
         self._init_ui()
 
     def showEvent(self, ev):
@@ -278,10 +290,17 @@ class ReviewTab(QWidget):
         row2.addStretch()
         layout.addLayout(row2)
 
-        # ── 状态行 ──
+        # ── 状态行（2026-12-27：异步执行计时 + 停止按钮，可随时切其它页）──
+        row_status = QHBoxLayout()
         self.status = QLabel("状态: 待运行（数据=kline_store+腾讯行情+新浪兜底）")
         self.status.setWordWrap(True)
-        layout.addWidget(self.status)
+        row_status.addWidget(self.status, 1)
+        self.stop_btn = QPushButton("⏹ 停止")
+        self.stop_btn.setToolTip("中断正在后台运行的复盘/巡诊任务（不影响其它页面）")
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.clicked.connect(self._stop_worker)
+        row_status.addWidget(self.stop_btn)
+        layout.addLayout(row_status)
 
         # ── 结果表 ──
         self.table = QTableWidget(0, 8)
@@ -888,7 +907,7 @@ class ReviewTab(QWidget):
 
     def _run(self, args):
         if self.worker is not None and self.worker.isRunning():
-            self.status.setText("状态: ⏳ 上一个任务还在跑…")
+            self.status.setText("状态: ⏳ 上一个任务还在后台跑…（可点「⏹ 停止」）")
             return
         if not getattr(sys, "frozen", False) and not os.path.isfile(_TOOL):
             self.status.setText(
@@ -903,19 +922,47 @@ class ReviewTab(QWidget):
         self.worker.error_signal.connect(self._on_error)
         self.worker.start()
 
+    def _stop_worker(self):
+        """异步中断：仅 terminate 本页 QThread，不卡 GUI；结果回到「已停止」。"""
+        for attr in ("worker", "pm_worker"):
+            w = getattr(self, attr, None)
+            if w is not None and w.isRunning():
+                w.terminate()
+                w.wait(2000)
+                setattr(self, attr, None)
+        self._set_busy(False)
+        self.status.setText("状态: ⏹ 已停止（可继续切其它分段或页签）")
+
+    def _tick_elapsed(self):
+        if not hasattr(self, "status") or self._start_ts <= 0:
+            return
+        el = int(time.time() - self._start_ts)
+        txt = str(self.status.text() or "")
+        mark = "（已用 %ds" % el
+        if mark in txt:
+            txt = txt.split("（已用 ", 1)[0].rstrip()
+        self.status.setText("%s %s，可切其它页，点「⏹ 停止」中断）" % (txt, mark))
+
     def _set_busy(self, busy, cmd=""):
         for b in self.segs.values():
             b.setEnabled(not busy)
         seg = self.segs.get(cmd)
         if seg is not None:
             seg.setChecked(True)
+        if hasattr(self, "stop_btn"):
+            self.stop_btn.setEnabled(bool(busy))
+        self._start_ts = time.time() if busy else 0.0
+        if busy:
+            self.elapsed_timer.start(1000)
+        else:
+            self.elapsed_timer.stop()
         if busy:
             hint = {"pick": "选股复盘（读台账+拉行情，约1~2分钟）",
                     "signal": "信号票巡诊（近N日逐票基本面+涨跌，约1~2分钟）",
                     "holdings": "实仓扫描（实时PE/PB+主力成本）",
                     "fedhike": "加息影响表生成",
                     "ambush": "埋伏扫描（XML DAG 引擎，约半分钟）"}.get(cmd, cmd)
-            self.status.setText("状态: ⏳ 正在运行 %s …" % hint)
+            self.status.setText("状态: ⏳ 后台异步执行 %s（可切其它页，点「⏹ 停止」中断）" % hint)
 
     def _on_done(self, res):
         self._set_busy(False)

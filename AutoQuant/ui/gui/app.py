@@ -1440,13 +1440,8 @@ class MainWindow(QMainWindow):
         right_panel.addTab(self.sector_board_tab, "板块")
         _mark("自选/抄底/ETF/龙头/板块")
 
-        # 热点新闻（2026-10-26：对应 APK「股票 → 热点新闻」，读 smalltools/news_authoritative.json）
-        try:
-            from ui.gui.news_tab import NewsTab
-            self.news_tab = LazyTab(lambda: NewsTab(), "热点新闻")
-            right_panel.addTab(self.news_tab, "热点新闻")
-        except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 热点新闻 tab 加载失败(不影响其它页): {_e}")
+        # 2026-12-27 用户口径：热点新闻已在「行情」页，exe「我的」下不再单列热点新闻页
+        self.news_tab = None
 
         # 复盘工具台标签页（2026-09-18：选股复盘/实仓扫描/加息影响表/埋伏扫描 一键PNG；
         # 引擎 = smalltools/review/review_tools.py，GUI 与命令行同一入口）
@@ -1513,8 +1508,14 @@ class MainWindow(QMainWindow):
             from ui.gui.qmt_status_tab import QmtStatusTab as _QmtStatusTab
             self.qmt_status_tab = LazyTab(lambda: _QmtStatusTab(), "QMT系统状态")
             right_panel.addTab(self.qmt_status_tab, "QMT系统状态")
-            # 2026-12-26 用户口径：任务管理并入「账户管理」页（可转债T+0 之后新增分段 tab），
-            # 不再单独占顶级 Tab；嵌入实现在 qmt_monitor_tab._build_views 内完成。
+            # 2026-12-27 用户口径：QMT 日线/分时/账户/成交等数据单独放右侧页面
+            from ui.gui.qmt_data_tab import QmtDataTab as _QmtDataTab
+            self.qmt_data_tab = LazyTab(lambda: _QmtDataTab(), "QMT数据")
+            right_panel.addTab(self.qmt_data_tab, "QMT数据")
+            # 2026-12-27 用户口径：任务管理从账户管理分段提升为「自动交易 → 任务管理」独立二级页
+            from ui.gui.auto_trade_tab import AutoTradeTab as _AutoTradeTab
+            self.task_tab = LazyTab(lambda: _AutoTradeTab(), "任务管理")
+            right_panel.addTab(self.task_tab, "任务管理")
         except Exception as _e:
             print(f"[gui] 账户管理 tab 加载失败(不影响其它页): {_e}")
 

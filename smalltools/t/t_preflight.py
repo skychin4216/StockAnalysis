@@ -37,15 +37,17 @@ ROOT = os.path.dirname(TOOLS)
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
-# ── 阈值（与 APK TPreflight.kt 必须一致）─────────────────────────────
-GAP_HIGH_PCT = 0.3        # 高开阈值 %（gap >= +0.3%）
-GAP_LOW_PCT = -0.3        # 低开阈值 %（gap <= -0.3%）
-T1_MOVE_PCT = 0.3         # T-1 板块/上证「有明显方向」阈值 %
-STEP_MIN = 0.01           # 588170/低价 ETF 反T step 下限
-STEP_MAX = 0.02           # 上限
-STOP_UP_PCT = 0.5         # 强次日：卖价上方 +0.5% 提前认错买回
-STRONG_NEXT_BENCH_PCT = 0.3   # T-1 板块涨 > +0.3% → 次日偏强
-STRONG_NEXT_REGIMES = ("K涨S跌", "KS齐涨")
+# ── 阈值（单一事实源 t.t_common，与 APK TPreflight.kt / TCommon.kt 镜像）──
+from t import t_common as TC
+
+GAP_HIGH_PCT = TC.GAP_HIGH_PCT        # 高开阈值 %（gap >= +0.3%）
+GAP_LOW_PCT = TC.GAP_LOW_PCT          # 低开阈值 %（gap <= -0.3%）
+T1_MOVE_PCT = TC.T1_MOVE_PCT          # T-1 板块/上证「有明显方向」阈值 %
+STEP_MIN = TC.STEP_MIN                # 588170/低价 ETF 反T step 下限
+STEP_MAX = TC.STEP_MAX                # 上限
+STOP_UP_PCT = TC.STOP_UP_PCT          # 强次日：卖价上方 +0.5% 提前认错买回
+STRONG_NEXT_BENCH_PCT = TC.STRONG_NEXT_BENCH_PCT   # T-1 板块涨 > +0.3% → 次日偏强
+STRONG_NEXT_REGIMES = TC.STRONG_NEXT_REGIMES
 
 
 def _norm(code):

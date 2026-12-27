@@ -97,9 +97,15 @@ def sector_of(name):
 
 
 def is_tradeable_code(code, name):
-    """基础准入：ST 硬排除 + 主板开关（与 Kotlin StockPoolFilterNode 一致）。"""
-    if ST_FILTER and "ST" in (name or "").upper():
-        return False
+    """基础准入：ST/*ST/PT/退 硬排除 + 主板开关（与 Kotlin StockPoolFilterNode 一致）。"""
+    if ST_FILTER:
+        try:
+            from tools.name_filter import is_excluded_code
+            if is_excluded_code(code, name):
+                return False
+        except Exception:  # noqa: BLE001
+            if "ST" in (name or "").upper():
+                return False
     if MAIN_BOARD and code.startswith(("sh688", "sh689", "sz300", "sz301", "bj8", "sh51", "sh56", "sz15", "sz16")):
         return False
     return True
@@ -173,9 +179,15 @@ def extra_filter(code, name, r, period, cache, all_dates, date_to_idx, asof):
     """
     period = P2.get(period, period)
 
-    # 1) ST 无条件排除（全周期）
-    if ST_FILTER and "ST" in (name or "").upper():
-        return False
+    # 1) ST/*ST/PT/退 无条件排除（全周期，单一事实源）
+    if ST_FILTER:
+        try:
+            from tools.name_filter import is_excluded_code
+            if is_excluded_code(code, name):
+                return False
+        except Exception:  # noqa: BLE001
+            if "ST" in (name or "").upper():
+                return False
     # 2) 主板开关：排除科创/创业/北交所/ETF（全周期）
     if MAIN_BOARD and code.startswith(("sh688", "sh689", "sz300", "sz301", "bj8", "sh51", "sh56", "sz15", "sz16")):
         return False

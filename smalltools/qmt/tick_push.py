@@ -85,16 +85,75 @@ def collect_codes():
     return out
 
 
-def sync_request(codes=None, interval=5.0):
+def collect_priority_codes():
+    """2026-12-27：三账户持仓（APK 账户 / PC 账户 / QMT 账户）最高优先级。
+
+    QMT 侧据此做分级刷新：持仓 5s tick + 60s 分时；其他股票 30s tick + 更长分时。
+    """
+    out = []
+
+    def _add(c):
+        c = _norm(c)
+        if c and c not in out:
+            out.append(c)
+
+    # ① PC 账户（data/holdings.json）
+    try:
+        for h in json.load(open(os.path.join(ROOT, 'data', 'holdings.json'),
+                                encoding='utf-8')) or []:
+            _add(h.get('code'))
+    except Exception:  # noqa: BLE001
+        pass
+    # ② APK 账户（COS 手机镜像 real_positions，market_context.load_real_positions）
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from market import market_context as _mc
+        for h in (_mc.load_real_positions() or [{}])[0]:
+            _add((h or {}).get('code') or (h or {}).get('symbol'))
+    except Exception:  # noqa: BLE001
+        pass
+    # ③ QMT 账户（真实持仓 + 模拟持仓）
+    for fn in ('positions_export.json', 'sim_positions.json'):
+        try:
+            d = json.load(open(os.path.join(BR, fn), encoding='utf-8')) or {}
+            rows = d.get('positions') or d.get('rows') or (d if isinstance(d, list) else [])
+            for r in rows:
+                _add((r or {}).get('code') or (r or {}).get('stock_code'))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+def sync_request(codes=None, interval=5.0, hot_interval=5.0, cold_interval=30.0,
+                 minute_interval=60.0, minute_cold_interval=300.0, priority_codes=None):
+    """下发分级刷新清单。
+
+    priority_codes（默认三账户持仓）→ 高频：tick 每 hot_interval 秒、分时每 minute_interval 秒；
+    其余 codes → 低频：tick 每 cold_interval 秒、分时每 minute_cold_interval 秒。
+    """
     codes = codes or collect_codes()
+    hot = [c for c in (priority_codes if priority_codes is not None
+                       else collect_priority_codes()) if c]
+    hset = set(hot)
+    ordered = hot + [c for c in codes if c not in hset]
     os.makedirs(BR, exist_ok=True)
-    doc = {'ts': None, 'interval': float(interval), 'n': len(codes), 'codes': codes}
+    doc = {'ts': None,
+           'interval': float(hot_interval or interval),
+           'hot_interval': float(hot_interval or interval),
+           'cold_interval': float(cold_interval),
+           'minute_interval': float(minute_interval),
+           'minute_cold_interval': float(minute_cold_interval),
+           'priority_codes': hot,
+           'n': len(ordered), 'codes': ordered}
     tmp = REQ + '.tmp'
     json.dump(doc, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
     os.replace(tmp, REQ)
-    return len(codes)
+    return len(ordered)
 
 
 if __name__ == '__main__':
     n = sync_request()
-    print('已下发 %d 只到 tick_request.json' % n)
+    d = json.load(open(REQ, encoding='utf-8'))
+    print('已下发 %d 只到 tick_request.json（持仓优先 %d 只 @%ss，其他 @%ss）'
+          % (n, len(d.get('priority_codes') or []),
+             d.get('hot_interval'), d.get('cold_interval')))

@@ -1,0 +1,50 @@
+{
+  "generated_at": "2026-12-18 09:44:55",
+  "window": {
+    "start": "2026-12-15",
+    "end": "2026-12-18"
+  },
+  "min_date": "2026-12-15",
+  "caliber": "实际推送表 + APK订单 + 历史台账",
+  "pushed": {
+    "round_tables_files": 10,
+    "raw_rows": 57,
+    "unique_picks": 30,
+    "by_horizon": {
+      "D+1": {
+        "n": 13,
+        "dropped": 0,
+        "avg": -0.76,
+        "median": -0.58,
+        "win%": 0.0,
+        "qual%": 30.8,
+        "pl": null
+      },
+      "D+3": null,
+      "D+5": null,
+      "D+10": null
+    },
+    "by_period": {
+      "D+3": {},
+      "D+5": {}
+    },
+    "by_month": {
+      "D+3": {},
+      "D+5": {}
+    },
+    "by_src": {
+      "D+5": {}
+    },
+    "span_d1_d5": {
+      "n": 13,
+      "hi_avg": 0.82,
+      "hi_ge1": 30.8,
+      "hi_ge3": 0.0,
+      "hi_ge5": 0.0,
+      "lo_avg": -1.71,
+      "lo_le_m3": 15.4,
+      "lo_le_m5": 7.7,
+      "note": "区间最高=1~5日内 high 相对入选收盘；区间最低=low 相对入选收盘"
+    }
+  }
+}

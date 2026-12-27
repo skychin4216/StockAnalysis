@@ -1,0 +1,2807 @@
+{
+ "ts": "2026-12-26 19:46:33",
+ "name": "高息周期股入场位置统计（上证位置 × 个股位置）",
+ "cmd": "python smalltools/dividend/dividend_entry_bt.py",
+ "asof": "2026-12-25",
+ "index": {
+  "date": "2026-12-25",
+  "close": 3557.74,
+  "pos60": 0.243,
+  "pos250": 0.128,
+  "dd250": -0.164,
+  "above250": false,
+  "ma20": 3625.04,
+  "ma60": 3655.29,
+  "ma250": 3929.45,
+  "ret20": -1.35,
+  "ret60": -8.5,
+  "ret250": -8.01,
+  "zone": {
+   "pos60": "20-40%",
+   "pos250": "0-20%",
+   "dd250": "回撤15-20%",
+   "above250": "年线下方"
+  }
+ },
+ "universe": "高息周期股（煤炭/石油/钢铁/建材/化工资源/有色）",
+ "pool_total": 28,
+ "covered": 26,
+ "missing": [
+  "sz000898",
+  "sz000709"
+ ],
+ "n_rows_all_yield": 7021,
+ "n_rows_high_yield": 3376,
+ "min_yield": 4.0,
+ "window_start": "2021-01-01",
+ "skipped_bad_windows": 104,
+ "snapshot": [
+  {
+   "code": "sz000807",
+   "name": "云铝股份",
+   "sector": "有色",
+   "asof": "2026-12-25",
+   "close": 19.28,
+   "div_yield": 6.57,
+   "div_years": 6,
+   "pos60": 0.002,
+   "pos250": 0.001,
+   "dd250": -0.47,
+   "above250": false,
+   "ret20": -9.74,
+   "ret60": -23.31,
+   "ret250": -25.34,
+   "vol20": 21.1,
+   "grade_score": 87.5,
+   "grade": "S",
+   "state": "🟢 深度埋伏"
+  },
+  {
+   "code": "sh601600",
+   "name": "中国铝业",
+   "sector": "有色",
+   "asof": "2026-12-25",
+   "close": 7.51,
+   "div_yield": 5.63,
+   "div_years": 5,
+   "pos60": 0.079,
+   "pos250": 0.016,
+   "dd250": -0.503,
+   "above250": false,
+   "ret20": -3.72,
+   "ret60": -12.67,
+   "ret250": -25.25,
+   "vol20": 21.7,
+   "grade_score": 83.0,
+   "grade": "S",
+   "state": "🟢 深度埋伏"
+  },
+  {
+   "code": "sh600971",
+   "name": "恒源煤电",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 6.32,
+   "div_yield": 3.96,
+   "div_years": 8,
+   "pos60": 0.009,
+   "pos250": 0.036,
+   "dd250": -0.334,
+   "above250": false,
+   "ret20": -5.67,
+   "ret60": -25.3,
+   "ret250": 0.48,
+   "vol20": 21.4,
+   "grade_score": 77.6,
+   "grade": "S",
+   "state": "🟢 埋伏区"
+  },
+  {
+   "code": "sh600141",
+   "name": "兴发集团",
+   "sector": "化工资源",
+   "asof": "2026-12-25",
+   "close": 20.37,
+   "div_yield": 3.44,
+   "div_years": 8,
+   "pos60": 0.081,
+   "pos250": 0.021,
+   "dd250": -0.6,
+   "above250": false,
+   "ret20": -3.55,
+   "ret60": -26.45,
+   "ret250": -33.46,
+   "vol20": 31.6,
+   "grade_score": 76.9,
+   "grade": "S",
+   "state": "🟢 深度埋伏"
+  },
+  {
+   "code": "sz000630",
+   "name": "铜陵有色",
+   "sector": "有色",
+   "asof": "2026-12-25",
+   "close": 4.32,
+   "div_yield": 2.55,
+   "div_years": 9,
+   "pos60": 0.129,
+   "pos250": 0.045,
+   "dd250": -0.521,
+   "above250": false,
+   "ret20": -2.7,
+   "ret60": -25.78,
+   "ret250": -18.27,
+   "vol20": 21.8,
+   "grade_score": 72.4,
+   "grade": "S",
+   "state": "🟢 深度埋伏"
+  },
+  {
+   "code": "sh600362",
+   "name": "江西铜业",
+   "sector": "有色",
+   "asof": "2026-12-25",
+   "close": 28.58,
+   "div_yield": 2.1,
+   "div_years": 11,
+   "pos60": 0.064,
+   "pos250": 0.024,
+   "dd250": -0.59,
+   "above250": false,
+   "ret20": -3.97,
+   "ret60": -32.59,
+   "ret250": -29.56,
+   "vol20": 24.9,
+   "grade_score": 72.3,
+   "grade": "S",
+   "state": "🟢 深度埋伏"
+  },
+  {
+   "code": "sh600938",
+   "name": "中国海油",
+   "sector": "石油",
+   "asof": "2026-12-25",
+   "close": 30.83,
+   "div_yield": 4.19,
+   "div_years": 5,
+   "pos60": 0.326,
+   "pos250": 0.315,
+   "dd250": -0.279,
+   "above250": false,
+   "ret20": -0.45,
+   "ret60": -3.76,
+   "ret250": 13.38,
+   "vol20": 22.2,
+   "grade_score": 70.1,
+   "grade": "S",
+   "state": "🟢 埋伏区"
+  },
+  {
+   "code": "sh601699",
+   "name": "潞安环能",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 12.5,
+   "div_yield": 1.5,
+   "div_years": 8,
+   "pos60": 0.075,
+   "pos250": 0.115,
+   "dd250": -0.359,
+   "above250": false,
+   "ret20": -4.94,
+   "ret60": -18.57,
+   "ret250": 1.51,
+   "vol20": 23.4,
+   "grade_score": 69.4,
+   "grade": "A",
+   "state": "🟢 深度埋伏"
+  },
+  {
+   "code": "sh600019",
+   "name": "宝钢股份",
+   "sector": "钢铁",
+   "asof": "2026-12-25",
+   "close": 5.85,
+   "div_yield": 5.3,
+   "div_years": 8,
+   "pos60": 0.123,
+   "pos250": 0.341,
+   "dd250": -0.181,
+   "above250": false,
+   "ret20": -3.31,
+   "ret60": 0.17,
+   "ret250": -12.36,
+   "vol20": 10.2,
+   "grade_score": 69.1,
+   "grade": "A",
+   "state": "🟢 埋伏区"
+  },
+  {
+   "code": "sh600426",
+   "name": "华鲁恒升",
+   "sector": "化工资源",
+   "asof": "2026-12-25",
+   "close": 18.26,
+   "div_yield": 2.79,
+   "div_years": 10,
+   "pos60": 0.381,
+   "pos250": 0.078,
+   "dd250": -0.446,
+   "above250": false,
+   "ret20": 1.78,
+   "ret60": -5.58,
+   "ret250": -13.1,
+   "vol20": 32.8,
+   "grade_score": 68.7,
+   "grade": "A",
+   "state": "🟡 可小仓"
+  },
+  {
+   "code": "sh600188",
+   "name": "兖矿能源",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 17.79,
+   "div_yield": 2.92,
+   "div_years": 8,
+   "pos60": 0.395,
+   "pos250": 0.353,
+   "dd250": -0.344,
+   "above250": false,
+   "ret20": 5.39,
+   "ret60": -9.04,
+   "ret250": 37.43,
+   "vol20": 28.3,
+   "grade_score": 66.9,
+   "grade": "A",
+   "state": "🟡 可小仓"
+  },
+  {
+   "code": "sh601808",
+   "name": "中海油服",
+   "sector": "石油",
+   "asof": "2026-12-25",
+   "close": 12.67,
+   "div_yield": 2.23,
+   "div_years": 8,
+   "pos60": 0.425,
+   "pos250": 0.198,
+   "dd250": -0.407,
+   "above250": false,
+   "ret20": 3.43,
+   "ret60": 4.54,
+   "ret250": -5.84,
+   "vol20": 21.3,
+   "grade_score": 66.3,
+   "grade": "A",
+   "state": "🟡 可小仓"
+  },
+  {
+   "code": "sh600985",
+   "name": "淮北矿业",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 13.82,
+   "div_yield": 2.53,
+   "div_years": 9,
+   "pos60": 0.243,
+   "pos250": 0.385,
+   "dd250": -0.259,
+   "above250": false,
+   "ret20": -2.19,
+   "ret60": -15.66,
+   "ret250": 23.05,
+   "vol20": 36.0,
+   "grade_score": 65.9,
+   "grade": "A",
+   "state": "🟢 埋伏区"
+  },
+  {
+   "code": "sh600096",
+   "name": "云天化",
+   "sector": "化工资源",
+   "asof": "2026-12-25",
+   "close": 27.4,
+   "div_yield": 5.11,
+   "div_years": 4,
+   "pos60": 0.778,
+   "pos250": 0.185,
+   "dd250": -0.373,
+   "above250": false,
+   "ret20": 9.73,
+   "ret60": -0.58,
+   "ret250": -3.8,
+   "vol20": 22.6,
+   "grade_score": 63.1,
+   "grade": "A",
+   "state": "🔴 高位勿追"
+  },
+  {
+   "code": "sh601898",
+   "name": "中煤能源",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 13.94,
+   "div_yield": 2.88,
+   "div_years": 9,
+   "pos60": 0.472,
+   "pos250": 0.302,
+   "dd250": -0.276,
+   "above250": false,
+   "ret20": 6.17,
+   "ret60": 0.71,
+   "ret250": 9.69,
+   "vol20": 20.7,
+   "grade_score": 63.0,
+   "grade": "A",
+   "state": "⚪ 等回落"
+  },
+  {
+   "code": "sh600585",
+   "name": "海螺水泥",
+   "sector": "建材",
+   "asof": "2026-12-25",
+   "close": 17.66,
+   "div_yield": 4.19,
+   "div_years": 8,
+   "pos60": 0.493,
+   "pos250": 0.164,
+   "dd250": -0.315,
+   "above250": false,
+   "ret20": -0.56,
+   "ret60": 5.12,
+   "ret250": -17.2,
+   "vol20": 22.3,
+   "grade_score": 62.0,
+   "grade": "A",
+   "state": "⚪ 等回落"
+  },
+  {
+   "code": "sh600282",
+   "name": "南钢股份",
+   "sector": "钢铁",
+   "asof": "2026-12-25",
+   "close": 4.51,
+   "div_yield": 5.42,
+   "div_years": 8,
+   "pos60": 0.594,
+   "pos250": 0.246,
+   "dd250": -0.218,
+   "above250": false,
+   "ret20": 0.0,
+   "ret60": 2.5,
+   "ret250": -5.19,
+   "vol20": 21.2,
+   "grade_score": 61.3,
+   "grade": "A",
+   "state": "⚪ 等回落"
+  },
+  {
+   "code": "sz000983",
+   "name": "山西焦煤",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 6.21,
+   "div_yield": 1.45,
+   "div_years": 9,
+   "pos60": 0.296,
+   "pos250": 0.237,
+   "dd250": -0.219,
+   "above250": false,
+   "ret20": -1.74,
+   "ret60": -4.9,
+   "ret250": -3.97,
+   "vol20": 15.7,
+   "grade_score": 60.2,
+   "grade": "A",
+   "state": "🟢 埋伏区"
+  },
+  {
+   "code": "sh600028",
+   "name": "中国石化",
+   "sector": "石油",
+   "asof": "2026-12-25",
+   "close": 5.82,
+   "div_yield": 3.73,
+   "div_years": 9,
+   "pos60": 0.743,
+   "pos250": 0.431,
+   "dd250": -0.251,
+   "above250": true,
+   "ret20": 1.39,
+   "ret60": 11.62,
+   "ret250": 4.74,
+   "vol20": 26.5,
+   "grade_score": 59.4,
+   "grade": "A",
+   "state": "🔴 高位勿追"
+  },
+  {
+   "code": "sh601857",
+   "name": "中国石油",
+   "sector": "石油",
+   "asof": "2026-12-25",
+   "close": 12.66,
+   "div_yield": 4.03,
+   "div_years": 9,
+   "pos60": 0.565,
+   "pos250": 0.752,
+   "dd250": -0.1,
+   "above250": true,
+   "ret20": 1.2,
+   "ret60": 15.62,
+   "ret250": 40.33,
+   "vol20": 27.4,
+   "grade_score": 58.9,
+   "grade": "A",
+   "state": "⚪ 等回落"
+  },
+  {
+   "code": "sh600010",
+   "name": "包钢股份",
+   "sector": "钢铁",
+   "asof": "2026-12-25",
+   "close": 1.87,
+   "div_yield": 0.0,
+   "div_years": 4,
+   "pos60": 0.184,
+   "pos250": 0.043,
+   "dd250": -0.452,
+   "above250": false,
+   "ret20": -1.06,
+   "ret60": -10.53,
+   "ret250": -21.43,
+   "vol20": 36.3,
+   "grade_score": 57.8,
+   "grade": "A",
+   "state": "🟢 深度埋伏"
+  },
+  {
+   "code": "sh601088",
+   "name": "中国神华",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 51.63,
+   "div_yield": 3.89,
+   "div_years": 8,
+   "pos60": 0.824,
+   "pos250": 0.914,
+   "dd250": -0.026,
+   "above250": true,
+   "ret20": 1.51,
+   "ret60": 9.64,
+   "ret250": 35.26,
+   "vol20": 18.0,
+   "grade_score": 50.8,
+   "grade": "B",
+   "state": "🔴 高位勿追"
+  },
+  {
+   "code": "sh601225",
+   "name": "陕西煤业",
+   "sector": "煤炭",
+   "asof": "2026-12-25",
+   "close": 28.92,
+   "div_yield": 3.34,
+   "div_years": 8,
+   "pos60": 0.784,
+   "pos250": 0.895,
+   "dd250": -0.036,
+   "above250": true,
+   "ret20": 6.25,
+   "ret60": 12.2,
+   "ret250": 40.32,
+   "vol20": 25.4,
+   "grade_score": 50.2,
+   "grade": "B",
+   "state": "🔴 高位勿追"
+  },
+  {
+   "code": "sh600583",
+   "name": "海油工程",
+   "sector": "石油",
+   "asof": "2026-12-25",
+   "close": 7.71,
+   "div_yield": 2.54,
+   "div_years": 8,
+   "pos60": 0.967,
+   "pos250": 0.807,
+   "dd250": -0.084,
+   "above250": true,
+   "ret20": 21.8,
+   "ret60": 18.25,
+   "ret250": 47.15,
+   "vol20": 33.6,
+   "grade_score": 45.6,
+   "grade": "B",
+   "state": "🔴 高位勿追"
+  },
+  {
+   "code": "sz000792",
+   "name": "盐湖股份",
+   "sector": "化工资源",
+   "asof": "2026-12-25",
+   "close": 23.57,
+   "div_yield": 0.0,
+   "div_years": 1,
+   "pos60": 0.73,
+   "pos250": 0.132,
+   "dd250": -0.433,
+   "above250": false,
+   "ret20": 4.11,
+   "ret60": -0.55,
+   "ret250": -5.46,
+   "vol20": 21.3,
+   "grade_score": 42.1,
+   "grade": "B",
+   "state": "🔴 高位勿追"
+  },
+  {
+   "code": "sh600801",
+   "name": "华新建材",
+   "sector": "建材",
+   "asof": "2026-12-25",
+   "close": 28.8,
+   "div_yield": 2.47,
+   "div_years": 8,
+   "pos60": 0.971,
+   "pos250": 0.981,
+   "dd250": -0.009,
+   "above250": true,
+   "ret20": 7.99,
+   "ret60": 23.54,
+   "ret250": 24.21,
+   "vol20": 32.7,
+   "grade_score": 36.9,
+   "grade": "观察",
+   "state": "🔴 高位勿追"
+  }
+ ],
+ "timing": {
+  "by_index_pos60": {
+   "80-100%": {
+    "h20": {
+     "n": 823,
+     "mean": 1.99,
+     "median": 1.25,
+     "win": 57.0,
+     "excess": 1.68,
+     "excess_win": 55.8
+    },
+    "h60": {
+     "n": 823,
+     "mean": 6.1,
+     "median": 5.35,
+     "win": 66.6,
+     "excess": 5.11,
+     "excess_win": 60.1
+    },
+    "h120": {
+     "n": 823,
+     "mean": 9.94,
+     "median": 6.91,
+     "win": 64.2,
+     "excess": 8.02,
+     "excess_win": 59.8
+    },
+    "h250": {
+     "n": 778,
+     "mean": 17.18,
+     "median": 14.43,
+     "win": 67.2,
+     "excess": 14.87,
+     "excess_win": 63.2
+    }
+   },
+   "60-80%": {
+    "h20": {
+     "n": 695,
+     "mean": 1.11,
+     "median": -0.09,
+     "win": 49.8,
+     "excess": 1.68,
+     "excess_win": 51.4
+    },
+    "h60": {
+     "n": 695,
+     "mean": 3.61,
+     "median": 1.26,
+     "win": 54.1,
+     "excess": 3.81,
+     "excess_win": 53.8
+    },
+    "h120": {
+     "n": 695,
+     "mean": 7.11,
+     "median": 3.34,
+     "win": 58.4,
+     "excess": 6.54,
+     "excess_win": 55.1
+    },
+    "h250": {
+     "n": 608,
+     "mean": 22.01,
+     "median": 15.3,
+     "win": 67.9,
+     "excess": 17.85,
+     "excess_win": 60.9
+    }
+   },
+   "40-60%": {
+    "h20": {
+     "n": 581,
+     "mean": 2.27,
+     "median": 1.36,
+     "win": 56.6,
+     "excess": 1.78,
+     "excess_win": 53.4
+    },
+    "h60": {
+     "n": 581,
+     "mean": 5.33,
+     "median": 2.78,
+     "win": 59.7,
+     "excess": 5.78,
+     "excess_win": 60.8
+    },
+    "h120": {
+     "n": 547,
+     "mean": 9.13,
+     "median": 5.26,
+     "win": 62.2,
+     "excess": 8.67,
+     "excess_win": 58.5
+    },
+    "h250": {
+     "n": 504,
+     "mean": 19.43,
+     "median": 13.97,
+     "win": 68.5,
+     "excess": 15.99,
+     "excess_win": 63.3
+    }
+   },
+   "0-20%": {
+    "h20": {
+     "n": 575,
+     "mean": 2.48,
+     "median": 1.71,
+     "win": 57.7,
+     "excess": 0.55,
+     "excess_win": 51.1
+    },
+    "h60": {
+     "n": 541,
+     "mean": 6.18,
+     "median": 5.61,
+     "win": 67.1,
+     "excess": 1.23,
+     "excess_win": 49.5
+    },
+    "h120": {
+     "n": 521,
+     "mean": 10.15,
+     "median": 7.27,
+     "win": 62.6,
+     "excess": 4.17,
+     "excess_win": 52.8
+    },
+    "h250": {
+     "n": 515,
+     "mean": 15.86,
+     "median": 12.49,
+     "win": 67.8,
+     "excess": 3.3,
+     "excess_win": 51.7
+    }
+   },
+   "20-40%": {
+    "h20": {
+     "n": 702,
+     "mean": 1.19,
+     "median": 0.0,
+     "win": 49.9,
+     "excess": 1.8,
+     "excess_win": 54.0
+    },
+    "h60": {
+     "n": 680,
+     "mean": 3.82,
+     "median": 1.84,
+     "win": 56.0,
+     "excess": 4.63,
+     "excess_win": 55.6
+    },
+    "h120": {
+     "n": 656,
+     "mean": 12.82,
+     "median": 8.52,
+     "win": 66.0,
+     "excess": 12.35,
+     "excess_win": 63.4
+    },
+    "h250": {
+     "n": 633,
+     "mean": 19.47,
+     "median": 13.41,
+     "win": 68.6,
+     "excess": 17.56,
+     "excess_win": 65.6
+    }
+   }
+  },
+  "by_index_pos250": {
+   "80-100%": {
+    "h20": {
+     "n": 577,
+     "mean": 2.38,
+     "median": 1.51,
+     "win": 57.0,
+     "excess": 2.41,
+     "excess_win": 54.8
+    },
+    "h60": {
+     "n": 577,
+     "mean": 9.69,
+     "median": 7.41,
+     "win": 69.2,
+     "excess": 9.31,
+     "excess_win": 70.7
+    },
+    "h120": {
+     "n": 577,
+     "mean": 14.58,
+     "median": 10.71,
+     "win": 70.5,
+     "excess": 15.12,
+     "excess_win": 71.4
+    },
+    "h250": {
+     "n": 424,
+     "mean": 27.38,
+     "median": 24.62,
+     "win": 78.3,
+     "excess": 30.35,
+     "excess_win": 84.0
+    }
+   },
+   "60-80%": {
+    "h20": {
+     "n": 1127,
+     "mean": 0.43,
+     "median": -0.17,
+     "win": 48.9,
+     "excess": 0.7,
+     "excess_win": 50.6
+    },
+    "h60": {
+     "n": 1127,
+     "mean": 2.23,
+     "median": 0.95,
+     "win": 53.1,
+     "excess": 2.02,
+     "excess_win": 50.6
+    },
+    "h120": {
+     "n": 1112,
+     "mean": 9.54,
+     "median": 4.73,
+     "win": 61.5,
+     "excess": 7.6,
+     "excess_win": 54.3
+    },
+    "h250": {
+     "n": 1061,
+     "mean": 23.85,
+     "median": 16.0,
+     "win": 71.2,
+     "excess": 19.29,
+     "excess_win": 63.1
+    }
+   },
+   "20-40%": {
+    "h20": {
+     "n": 551,
+     "mean": 1.44,
+     "median": 0.8,
+     "win": 53.7,
+     "excess": 1.05,
+     "excess_win": 51.2
+    },
+    "h60": {
+     "n": 551,
+     "mean": 6.32,
+     "median": 4.21,
+     "win": 64.8,
+     "excess": 2.95,
+     "excess_win": 48.8
+    },
+    "h120": {
+     "n": 527,
+     "mean": 8.66,
+     "median": 5.09,
+     "win": 60.2,
+     "excess": 4.68,
+     "excess_win": 54.5
+    },
+    "h250": {
+     "n": 527,
+     "mean": 12.62,
+     "median": 11.09,
+     "win": 64.7,
+     "excess": 5.45,
+     "excess_win": 54.6
+    }
+   },
+   "40-60%": {
+    "h20": {
+     "n": 820,
+     "mean": 1.97,
+     "median": 0.8,
+     "win": 53.3,
+     "excess": 1.75,
+     "excess_win": 53.4
+    },
+    "h60": {
+     "n": 820,
+     "mean": 2.29,
+     "median": 1.86,
+     "win": 56.3,
+     "excess": 4.07,
+     "excess_win": 58.0
+    },
+    "h120": {
+     "n": 781,
+     "mean": 5.48,
+     "median": 2.6,
+     "win": 56.3,
+     "excess": 5.05,
+     "excess_win": 53.4
+    },
+    "h250": {
+     "n": 781,
+     "mean": 12.76,
+     "median": 6.38,
+     "win": 59.2,
+     "excess": 8.8,
+     "excess_win": 52.6
+    }
+   },
+   "0-20%": {
+    "h20": {
+     "n": 301,
+     "mean": 5.75,
+     "median": 5.44,
+     "win": 70.8,
+     "excess": 3.24,
+     "excess_win": 64.1
+    },
+    "h60": {
+     "n": 245,
+     "mean": 12.63,
+     "median": 11.95,
+     "win": 80.8,
+     "excess": 5.75,
+     "excess_win": 59.2
+    },
+    "h120": {
+     "n": 245,
+     "mean": 16.1,
+     "median": 14.68,
+     "win": 75.5,
+     "excess": 10.55,
+     "excess_win": 67.8
+    },
+    "h250": {
+     "n": 245,
+     "mean": 14.3,
+     "median": 15.53,
+     "win": 71.0,
+     "excess": 0.89,
+     "excess_win": 56.3
+    }
+   }
+  },
+  "by_index_dd250": {
+   "距年高<5%": {
+    "h20": {
+     "n": 792,
+     "mean": 1.53,
+     "median": 1.08,
+     "win": 55.1,
+     "excess": 2.02,
+     "excess_win": 56.1
+    },
+    "h60": {
+     "n": 792,
+     "mean": 8.63,
+     "median": 6.33,
+     "win": 66.4,
+     "excess": 9.51,
+     "excess_win": 70.8
+    },
+    "h120": {
+     "n": 792,
+     "mean": 13.74,
+     "median": 9.48,
+     "win": 69.1,
+     "excess": 16.51,
+     "excess_win": 75.0
+    },
+    "h250": {
+     "n": 632,
+     "mean": 24.33,
+     "median": 20.71,
+     "win": 75.0,
+     "excess": 30.06,
+     "excess_win": 83.5
+    }
+   },
+   "回撤5-10%": {
+    "h20": {
+     "n": 1290,
+     "mean": 2.09,
+     "median": 0.93,
+     "win": 54.5,
+     "excess": 2.46,
+     "excess_win": 56.6
+    },
+    "h60": {
+     "n": 1289,
+     "mean": 2.7,
+     "median": 1.91,
+     "win": 55.8,
+     "excess": 3.55,
+     "excess_win": 55.6
+    },
+    "h120": {
+     "n": 1225,
+     "mean": 10.71,
+     "median": 5.95,
+     "win": 64.2,
+     "excess": 9.04,
+     "excess_win": 57.0
+    },
+    "h250": {
+     "n": 1181,
+     "mean": 23.35,
+     "median": 15.77,
+     "win": 70.3,
+     "excess": 20.3,
+     "excess_win": 64.8
+    }
+   },
+   "回撤10-15%": {
+    "h20": {
+     "n": 989,
+     "mean": 0.95,
+     "median": 0.0,
+     "win": 49.9,
+     "excess": 0.29,
+     "excess_win": 48.6
+    },
+    "h60": {
+     "n": 953,
+     "mean": 4.45,
+     "median": 3.01,
+     "win": 60.9,
+     "excess": 1.85,
+     "excess_win": 48.3
+    },
+    "h120": {
+     "n": 939,
+     "mean": 5.91,
+     "median": 2.25,
+     "win": 56.2,
+     "excess": 1.24,
+     "excess_win": 47.1
+    },
+    "h250": {
+     "n": 939,
+     "mean": 11.41,
+     "median": 6.41,
+     "win": 61.1,
+     "excess": -1.59,
+     "excess_win": 42.7
+    }
+   },
+   "回撤>20%": {
+    "h20": {
+     "n": 24,
+     "mean": 8.55,
+     "median": 6.41,
+     "win": 87.5,
+     "excess": -0.67,
+     "excess_win": 41.7
+    },
+    "h60": {
+     "n": 24,
+     "mean": 10.65,
+     "median": 7.21,
+     "win": 75.0,
+     "excess": -2.75,
+     "excess_win": 37.5
+    },
+    "h120": {
+     "n": 24,
+     "mean": 7.97,
+     "median": 9.41,
+     "win": 66.7,
+     "excess": 2.42,
+     "excess_win": 58.3
+    },
+    "h250": {
+     "n": 24,
+     "mean": 11.18,
+     "median": 8.51,
+     "win": 66.7,
+     "excess": -4.96,
+     "excess_win": 45.8
+    }
+   },
+   "回撤15-20%": {
+    "h20": {
+     "n": 281,
+     "mean": 3.32,
+     "median": 2.15,
+     "win": 61.2,
+     "excess": 0.45,
+     "excess_win": 47.7
+    },
+    "h60": {
+     "n": 262,
+     "mean": 6.68,
+     "median": 5.19,
+     "win": 65.6,
+     "excess": 0.86,
+     "excess_win": 46.2
+    },
+    "h120": {
+     "n": 262,
+     "mean": 7.93,
+     "median": 5.32,
+     "win": 59.2,
+     "excess": 3.02,
+     "excess_win": 52.7
+    },
+    "h250": {
+     "n": 262,
+     "mean": 11.79,
+     "median": 11.84,
+     "win": 64.9,
+     "excess": 7.42,
+     "excess_win": 59.9
+    }
+   }
+  },
+  "by_index_above250": {
+   "年线上": {
+    "h20": {
+     "n": 1890,
+     "mean": 1.61,
+     "median": 0.66,
+     "win": 52.9,
+     "excess": 1.4,
+     "excess_win": 51.6
+    },
+    "h60": {
+     "n": 1890,
+     "mean": 4.69,
+     "median": 2.55,
+     "win": 58.5,
+     "excess": 4.2,
+     "excess_win": 56.2
+    },
+    "h120": {
+     "n": 1872,
+     "mean": 11.27,
+     "median": 6.47,
+     "win": 65.3,
+     "excess": 9.82,
+     "excess_win": 59.1
+    },
+    "h250": {
+     "n": 1668,
+     "mean": 25.56,
+     "median": 18.75,
+     "win": 73.9,
+     "excess": 22.42,
+     "excess_win": 68.0
+    }
+   },
+   "年线下": {
+    "h20": {
+     "n": 1486,
+     "mean": 1.99,
+     "median": 1.21,
+     "win": 55.7,
+     "excess": 1.69,
+     "excess_win": 55.5
+    },
+    "h60": {
+     "n": 1430,
+     "mean": 5.38,
+     "median": 4.45,
+     "win": 63.6,
+     "excess": 4.25,
+     "excess_win": 56.4
+    },
+    "h120": {
+     "n": 1370,
+     "mean": 7.82,
+     "median": 4.58,
+     "win": 59.2,
+     "excess": 5.68,
+     "excess_win": 56.9
+    },
+    "h250": {
+     "n": 1370,
+     "mean": 10.51,
+     "median": 7.7,
+     "win": 60.7,
+     "excess": 4.31,
+     "excess_win": 53.1
+    }
+   }
+  },
+  "by_stock_pos60": {
+   "20-40%": {
+    "h20": {
+     "n": 689,
+     "mean": 1.47,
+     "median": 0.68,
+     "win": 52.1,
+     "excess": 1.24,
+     "excess_win": 52.1
+    },
+    "h60": {
+     "n": 679,
+     "mean": 4.18,
+     "median": 2.08,
+     "win": 57.1,
+     "excess": 3.54,
+     "excess_win": 53.2
+    },
+    "h120": {
+     "n": 663,
+     "mean": 9.12,
+     "median": 4.1,
+     "win": 59.1,
+     "excess": 7.46,
+     "excess_win": 53.7
+    },
+    "h250": {
+     "n": 630,
+     "mean": 19.31,
+     "median": 13.61,
+     "win": 66.2,
+     "excess": 14.69,
+     "excess_win": 60.3
+    }
+   },
+   "40-60%": {
+    "h20": {
+     "n": 644,
+     "mean": 1.71,
+     "median": 0.63,
+     "win": 53.3,
+     "excess": 1.45,
+     "excess_win": 51.4
+    },
+    "h60": {
+     "n": 636,
+     "mean": 4.44,
+     "median": 2.73,
+     "win": 59.6,
+     "excess": 4.62,
+     "excess_win": 58.2
+    },
+    "h120": {
+     "n": 609,
+     "mean": 10.57,
+     "median": 7.32,
+     "win": 63.4,
+     "excess": 9.59,
+     "excess_win": 59.3
+    },
+    "h250": {
+     "n": 578,
+     "mean": 22.41,
+     "median": 16.9,
+     "win": 72.3,
+     "excess": 19.1,
+     "excess_win": 64.0
+    }
+   },
+   "60-80%": {
+    "h20": {
+     "n": 711,
+     "mean": 1.55,
+     "median": 1.03,
+     "win": 54.1,
+     "excess": 1.63,
+     "excess_win": 53.6
+    },
+    "h60": {
+     "n": 700,
+     "mean": 4.39,
+     "median": 2.64,
+     "win": 59.3,
+     "excess": 4.31,
+     "excess_win": 54.9
+    },
+    "h120": {
+     "n": 685,
+     "mean": 9.91,
+     "median": 5.22,
+     "win": 61.8,
+     "excess": 8.85,
+     "excess_win": 58.8
+    },
+    "h250": {
+     "n": 649,
+     "mean": 18.2,
+     "median": 13.02,
+     "win": 66.7,
+     "excess": 16.02,
+     "excess_win": 64.1
+    }
+   },
+   "0-20%": {
+    "h20": {
+     "n": 753,
+     "mean": 2.77,
+     "median": 2.09,
+     "win": 59.2,
+     "excess": 1.77,
+     "excess_win": 54.4
+    },
+    "h60": {
+     "n": 737,
+     "mean": 6.92,
+     "median": 5.88,
+     "win": 67.6,
+     "excess": 4.72,
+     "excess_win": 59.2
+    },
+    "h120": {
+     "n": 724,
+     "mean": 9.48,
+     "median": 5.97,
+     "win": 66.3,
+     "excess": 6.19,
+     "excess_win": 57.6
+    },
+    "h250": {
+     "n": 648,
+     "mean": 19.62,
+     "median": 15.65,
+     "win": 72.8,
+     "excess": 10.53,
+     "excess_win": 60.2
+    }
+   },
+   "80-100%": {
+    "h20": {
+     "n": 579,
+     "mean": 1.18,
+     "median": 0.45,
+     "win": 50.6,
+     "excess": 1.53,
+     "excess_win": 54.9
+    },
+    "h60": {
+     "n": 568,
+     "mean": 4.79,
+     "median": 3.39,
+     "win": 59.0,
+     "excess": 3.84,
+     "excess_win": 55.8
+    },
+    "h120": {
+     "n": 561,
+     "mean": 10.11,
+     "median": 6.72,
+     "win": 62.7,
+     "excess": 8.62,
+     "excess_win": 62.2
+    },
+    "h250": {
+     "n": 533,
+     "mean": 13.87,
+     "median": 8.11,
+     "win": 60.8,
+     "excess": 10.86,
+     "excess_win": 57.4
+    }
+   }
+  },
+  "by_stock_pos250": {
+   "60-80%": {
+    "h20": {
+     "n": 707,
+     "mean": 1.41,
+     "median": 0.32,
+     "win": 51.2,
+     "excess": 1.38,
+     "excess_win": 52.8
+    },
+    "h60": {
+     "n": 701,
+     "mean": 4.47,
+     "median": 2.56,
+     "win": 57.3,
+     "excess": 4.22,
+     "excess_win": 55.6
+    },
+    "h120": {
+     "n": 690,
+     "mean": 9.28,
+     "median": 6.3,
+     "win": 60.9,
+     "excess": 8.02,
+     "excess_win": 59.7
+    },
+    "h250": {
+     "n": 634,
+     "mean": 21.06,
+     "median": 15.74,
+     "win": 71.0,
+     "excess": 17.08,
+     "excess_win": 63.4
+    }
+   },
+   "40-60%": {
+    "h20": {
+     "n": 731,
+     "mean": 2.08,
+     "median": 1.11,
+     "win": 57.5,
+     "excess": 1.61,
+     "excess_win": 53.5
+    },
+    "h60": {
+     "n": 727,
+     "mean": 5.61,
+     "median": 2.38,
+     "win": 60.2,
+     "excess": 4.96,
+     "excess_win": 54.1
+    },
+    "h120": {
+     "n": 715,
+     "mean": 10.3,
+     "median": 4.18,
+     "win": 62.8,
+     "excess": 9.06,
+     "excess_win": 55.7
+    },
+    "h250": {
+     "n": 667,
+     "mean": 20.61,
+     "median": 16.41,
+     "win": 71.1,
+     "excess": 16.63,
+     "excess_win": 62.2
+    }
+   },
+   "80-100%": {
+    "h20": {
+     "n": 634,
+     "mean": 1.74,
+     "median": 0.8,
+     "win": 52.5,
+     "excess": 2.22,
+     "excess_win": 57.3
+    },
+    "h60": {
+     "n": 629,
+     "mean": 5.61,
+     "median": 3.4,
+     "win": 59.6,
+     "excess": 5.27,
+     "excess_win": 59.9
+    },
+    "h120": {
+     "n": 627,
+     "mean": 11.07,
+     "median": 5.65,
+     "win": 61.2,
+     "excess": 10.18,
+     "excess_win": 63.3
+    },
+    "h250": {
+     "n": 580,
+     "mean": 14.87,
+     "median": 7.9,
+     "win": 60.5,
+     "excess": 11.9,
+     "excess_win": 58.1
+    }
+   },
+   "20-40%": {
+    "h20": {
+     "n": 652,
+     "mean": 1.79,
+     "median": 0.87,
+     "win": 55.2,
+     "excess": 1.24,
+     "excess_win": 50.3
+    },
+    "h60": {
+     "n": 634,
+     "mean": 4.37,
+     "median": 4.02,
+     "win": 63.9,
+     "excess": 3.52,
+     "excess_win": 56.6
+    },
+    "h120": {
+     "n": 601,
+     "mean": 8.56,
+     "median": 3.87,
+     "win": 58.1,
+     "excess": 7.03,
+     "excess_win": 53.6
+    },
+    "h250": {
+     "n": 578,
+     "mean": 15.59,
+     "median": 8.66,
+     "win": 60.7,
+     "excess": 12.17,
+     "excess_win": 56.4
+    }
+   },
+   "0-20%": {
+    "h20": {
+     "n": 652,
+     "mean": 1.85,
+     "median": 1.14,
+     "win": 53.8,
+     "excess": 1.23,
+     "excess_win": 52.8
+    },
+    "h60": {
+     "n": 629,
+     "mean": 4.86,
+     "median": 4.59,
+     "win": 62.8,
+     "excess": 3.03,
+     "excess_win": 55.5
+    },
+    "h120": {
+     "n": 609,
+     "mean": 9.79,
+     "median": 9.59,
+     "win": 70.8,
+     "excess": 5.84,
+     "excess_win": 58.6
+    },
+    "h250": {
+     "n": 579,
+     "mean": 21.24,
+     "median": 17.67,
+     "win": 75.6,
+     "excess": 12.85,
+     "excess_win": 66.0
+    }
+   }
+  },
+  "by_stock_dd250": {
+   "回撤10-15%": {
+    "h20": {
+     "n": 518,
+     "mean": 1.86,
+     "median": 1.06,
+     "win": 55.8,
+     "excess": 1.62,
+     "excess_win": 54.1
+    },
+    "h60": {
+     "n": 513,
+     "mean": 5.7,
+     "median": 4.01,
+     "win": 63.5,
+     "excess": 5.01,
+     "excess_win": 60.2
+    },
+    "h120": {
+     "n": 506,
+     "mean": 10.52,
+     "median": 7.85,
+     "win": 65.0,
+     "excess": 8.51,
+     "excess_win": 60.9
+    },
+    "h250": {
+     "n": 466,
+     "mean": 23.8,
+     "median": 17.88,
+     "win": 73.2,
+     "excess": 19.86,
+     "excess_win": 66.1
+    }
+   },
+   "回撤5-10%": {
+    "h20": {
+     "n": 485,
+     "mean": 2.01,
+     "median": 1.54,
+     "win": 55.9,
+     "excess": 2.1,
+     "excess_win": 57.3
+    },
+    "h60": {
+     "n": 482,
+     "mean": 5.47,
+     "median": 4.23,
+     "win": 63.5,
+     "excess": 5.87,
+     "excess_win": 60.8
+    },
+    "h120": {
+     "n": 477,
+     "mean": 11.97,
+     "median": 7.32,
+     "win": 67.5,
+     "excess": 11.08,
+     "excess_win": 66.5
+    },
+    "h250": {
+     "n": 440,
+     "mean": 20.43,
+     "median": 14.95,
+     "win": 71.8,
+     "excess": 18.5,
+     "excess_win": 66.6
+    }
+   },
+   "回撤15-20%": {
+    "h20": {
+     "n": 474,
+     "mean": 1.9,
+     "median": 1.02,
+     "win": 55.1,
+     "excess": 1.47,
+     "excess_win": 52.3
+    },
+    "h60": {
+     "n": 466,
+     "mean": 4.99,
+     "median": 2.77,
+     "win": 59.7,
+     "excess": 3.38,
+     "excess_win": 51.7
+    },
+    "h120": {
+     "n": 451,
+     "mean": 10.87,
+     "median": 5.01,
+     "win": 62.3,
+     "excess": 7.86,
+     "excess_win": 53.2
+    },
+    "h250": {
+     "n": 430,
+     "mean": 19.11,
+     "median": 15.95,
+     "win": 70.2,
+     "excess": 12.39,
+     "excess_win": 55.1
+    }
+   },
+   "距年高<5%": {
+    "h20": {
+     "n": 414,
+     "mean": 1.97,
+     "median": 0.64,
+     "win": 52.2,
+     "excess": 2.51,
+     "excess_win": 58.7
+    },
+    "h60": {
+     "n": 410,
+     "mean": 7.0,
+     "median": 4.27,
+     "win": 61.2,
+     "excess": 6.03,
+     "excess_win": 61.7
+    },
+    "h120": {
+     "n": 409,
+     "mean": 11.87,
+     "median": 7.33,
+     "win": 64.3,
+     "excess": 10.88,
+     "excess_win": 66.0
+    },
+    "h250": {
+     "n": 372,
+     "mean": 14.88,
+     "median": 10.51,
+     "win": 62.6,
+     "excess": 11.04,
+     "excess_win": 59.1
+    }
+   },
+   "回撤>20%": {
+    "h20": {
+     "n": 1485,
+     "mean": 1.58,
+     "median": 0.7,
+     "win": 53.1,
+     "excess": 1.06,
+     "excess_win": 50.5
+    },
+    "h60": {
+     "n": 1449,
+     "mean": 4.01,
+     "median": 2.79,
+     "win": 58.9,
+     "excess": 3.16,
+     "excess_win": 53.3
+    },
+    "h120": {
+     "n": 1399,
+     "mean": 7.88,
+     "median": 4.1,
+     "win": 59.9,
+     "excess": 6.14,
+     "excess_win": 53.7
+    },
+    "h250": {
+     "n": 1330,
+     "mean": 17.44,
+     "median": 12.21,
+     "win": 65.6,
+     "excess": 12.38,
+     "excess_win": 60.5
+    }
+   }
+  },
+  "by_stock_above250": {
+   "年线上": {
+    "h20": {
+     "n": 1977,
+     "mean": 1.92,
+     "median": 1.0,
+     "win": 54.2,
+     "excess": 1.94,
+     "excess_win": 55.4
+    },
+    "h60": {
+     "n": 1963,
+     "mean": 5.69,
+     "median": 3.48,
+     "win": 60.9,
+     "excess": 5.47,
+     "excess_win": 58.7
+    },
+    "h120": {
+     "n": 1940,
+     "mean": 10.77,
+     "median": 5.91,
+     "win": 62.4,
+     "excess": 9.83,
+     "excess_win": 60.8
+    },
+    "h250": {
+     "n": 1794,
+     "mean": 18.99,
+     "median": 13.44,
+     "win": 68.1,
+     "excess": 15.91,
+     "excess_win": 62.3
+    }
+   },
+   "年线下": {
+    "h20": {
+     "n": 1399,
+     "mean": 1.57,
+     "median": 0.85,
+     "win": 53.9,
+     "excess": 0.96,
+     "excess_win": 50.3
+    },
+    "h60": {
+     "n": 1357,
+     "mean": 3.97,
+     "median": 3.36,
+     "win": 60.4,
+     "excess": 2.43,
+     "excess_win": 52.8
+    },
+    "h120": {
+     "n": 1302,
+     "mean": 8.38,
+     "median": 5.79,
+     "win": 63.1,
+     "excess": 5.45,
+     "excess_win": 54.3
+    },
+    "h250": {
+     "n": 1244,
+     "mean": 18.46,
+     "median": 14.41,
+     "win": 67.7,
+     "excess": 11.87,
+     "excess_win": 59.9
+    }
+   }
+  },
+  "by_yield": {
+   ">=6%": {
+    "h20": {
+     "n": 2077,
+     "mean": 1.95,
+     "median": 1.01,
+     "win": 54.7,
+     "excess": 1.71,
+     "excess_win": 54.2
+    },
+    "h60": {
+     "n": 2076,
+     "mean": 4.83,
+     "median": 3.43,
+     "win": 60.5,
+     "excess": 4.27,
+     "excess_win": 54.8
+    },
+    "h120": {
+     "n": 2074,
+     "mean": 9.61,
+     "median": 5.91,
+     "win": 62.5,
+     "excess": 8.31,
+     "excess_win": 58.4
+    },
+    "h250": {
+     "n": 2034,
+     "mean": 17.76,
+     "median": 13.43,
+     "win": 67.6,
+     "excess": 14.3,
+     "excess_win": 62.7
+    }
+   },
+   "5-6%": {
+    "h20": {
+     "n": 629,
+     "mean": 1.73,
+     "median": 0.89,
+     "win": 53.4,
+     "excess": 1.49,
+     "excess_win": 52.1
+    },
+    "h60": {
+     "n": 598,
+     "mean": 5.39,
+     "median": 2.39,
+     "win": 59.0,
+     "excess": 4.15,
+     "excess_win": 56.7
+    },
+    "h120": {
+     "n": 569,
+     "mean": 12.23,
+     "median": 7.67,
+     "win": 67.5,
+     "excess": 8.91,
+     "excess_win": 59.6
+    },
+    "h250": {
+     "n": 515,
+     "mean": 24.36,
+     "median": 18.66,
+     "win": 72.6,
+     "excess": 17.06,
+     "excess_win": 63.1
+    }
+   },
+   "4-5%": {
+    "h20": {
+     "n": 670,
+     "mean": 1.26,
+     "median": 0.7,
+     "win": 52.7,
+     "excess": 1.02,
+     "excess_win": 51.5
+    },
+    "h60": {
+     "n": 646,
+     "mean": 5.12,
+     "median": 4.04,
+     "win": 62.8,
+     "excess": 4.16,
+     "excess_win": 60.7
+    },
+    "h120": {
+     "n": 599,
+     "mean": 8.21,
+     "median": 3.69,
+     "win": 58.9,
+     "excess": 6.47,
+     "excess_win": 55.9
+    },
+    "h250": {
+     "n": 489,
+     "mean": 17.09,
+     "median": 9.63,
+     "win": 64.6,
+     "excess": 11.1,
+     "excess_win": 53.6
+    }
+   }
+  },
+  "cross_index_pos60_x_stock_pos60": {
+   "高位>=80% × 个股 中位30-60%": {
+    "h20": {
+     "n": 221,
+     "mean": 2.34,
+     "median": 1.32,
+     "win": 59.3,
+     "excess": 1.97,
+     "excess_win": 57.5
+    },
+    "h60": {
+     "n": 221,
+     "mean": 6.64,
+     "median": 6.44,
+     "win": 71.9,
+     "excess": 6.15,
+     "excess_win": 64.3
+    },
+    "h120": {
+     "n": 221,
+     "mean": 9.54,
+     "median": 7.96,
+     "win": 62.0,
+     "excess": 7.61,
+     "excess_win": 56.6
+    },
+    "h250": {
+     "n": 211,
+     "mean": 19.27,
+     "median": 18.48,
+     "win": 69.7,
+     "excess": 17.2,
+     "excess_win": 63.5
+    }
+   },
+   "高位>=80% × 个股 偏高60-80%": {
+    "h20": {
+     "n": 216,
+     "mean": 2.21,
+     "median": 1.78,
+     "win": 60.6,
+     "excess": 1.67,
+     "excess_win": 56.5
+    },
+    "h60": {
+     "n": 216,
+     "mean": 5.68,
+     "median": 4.45,
+     "win": 68.5,
+     "excess": 4.15,
+     "excess_win": 54.6
+    },
+    "h120": {
+     "n": 216,
+     "mean": 9.3,
+     "median": 5.73,
+     "win": 64.8,
+     "excess": 6.86,
+     "excess_win": 56.5
+    },
+    "h250": {
+     "n": 207,
+     "mean": 18.1,
+     "median": 14.41,
+     "win": 68.1,
+     "excess": 15.29,
+     "excess_win": 62.3
+    }
+   },
+   "偏高60-80% × 个股 低位<30%": {
+    "h20": {
+     "n": 254,
+     "mean": 1.68,
+     "median": 1.08,
+     "win": 55.5,
+     "excess": 2.4,
+     "excess_win": 56.3
+    },
+    "h60": {
+     "n": 254,
+     "mean": 4.63,
+     "median": 1.82,
+     "win": 57.9,
+     "excess": 5.33,
+     "excess_win": 60.2
+    },
+    "h120": {
+     "n": 254,
+     "mean": 8.47,
+     "median": 4.59,
+     "win": 66.5,
+     "excess": 7.62,
+     "excess_win": 58.7
+    },
+    "h250": {
+     "n": 211,
+     "mean": 21.34,
+     "median": 14.21,
+     "win": 70.1,
+     "excess": 16.24,
+     "excess_win": 60.7
+    }
+   },
+   "高位>=80% × 个股 低位<30%": {
+    "h20": {
+     "n": 162,
+     "mean": 2.35,
+     "median": 1.09,
+     "win": 55.6,
+     "excess": 2.6,
+     "excess_win": 59.3
+    },
+    "h60": {
+     "n": 162,
+     "mean": 8.08,
+     "median": 6.36,
+     "win": 65.4,
+     "excess": 8.16,
+     "excess_win": 66.0
+    },
+    "h120": {
+     "n": 162,
+     "mean": 13.41,
+     "median": 6.35,
+     "win": 63.6,
+     "excess": 12.31,
+     "excess_win": 64.2
+    },
+    "h250": {
+     "n": 148,
+     "mean": 20.51,
+     "median": 16.92,
+     "win": 66.2,
+     "excess": 18.83,
+     "excess_win": 68.9
+    }
+   },
+   "偏高60-80% × 个股 中位30-60%": {
+    "h20": {
+     "n": 236,
+     "mean": 1.16,
+     "median": 0.12,
+     "win": 50.8,
+     "excess": 1.76,
+     "excess_win": 52.1
+    },
+    "h60": {
+     "n": 236,
+     "mean": 2.7,
+     "median": 0.98,
+     "win": 53.8,
+     "excess": 3.03,
+     "excess_win": 53.8
+    },
+    "h120": {
+     "n": 236,
+     "mean": 4.76,
+     "median": 0.11,
+     "win": 50.4,
+     "excess": 4.1,
+     "excess_win": 44.5
+    },
+    "h250": {
+     "n": 214,
+     "mean": 21.46,
+     "median": 12.73,
+     "win": 64.0,
+     "excess": 15.77,
+     "excess_win": 55.6
+    }
+   },
+   "中位30-60% × 个股 中位30-60%": {
+    "h20": {
+     "n": 291,
+     "mean": 1.42,
+     "median": 0.27,
+     "win": 52.2,
+     "excess": 1.02,
+     "excess_win": 49.8
+    },
+    "h60": {
+     "n": 291,
+     "mean": 4.15,
+     "median": 2.37,
+     "win": 55.3,
+     "excess": 4.76,
+     "excess_win": 57.0
+    },
+    "h120": {
+     "n": 267,
+     "mean": 11.14,
+     "median": 5.92,
+     "win": 61.8,
+     "excess": 10.85,
+     "excess_win": 59.6
+    },
+    "h250": {
+     "n": 252,
+     "mean": 23.56,
+     "median": 16.63,
+     "win": 72.6,
+     "excess": 21.25,
+     "excess_win": 65.1
+    }
+   },
+   "低位<30% × 个股 中位30-60%": {
+    "h20": {
+     "n": 247,
+     "mean": 1.71,
+     "median": 1.13,
+     "win": 54.3,
+     "excess": 0.69,
+     "excess_win": 49.8
+    },
+    "h60": {
+     "n": 234,
+     "mean": 5.3,
+     "median": 2.39,
+     "win": 59.0,
+     "excess": 3.76,
+     "excess_win": 52.1
+    },
+    "h120": {
+     "n": 222,
+     "mean": 14.13,
+     "median": 10.62,
+     "win": 66.7,
+     "excess": 11.37,
+     "excess_win": 62.2
+    },
+    "h250": {
+     "n": 220,
+     "mean": 20.83,
+     "median": 14.73,
+     "win": 72.7,
+     "excess": 15.45,
+     "excess_win": 64.1
+    }
+   },
+   "低位<30% × 个股 高位>=80%": {
+    "h20": {
+     "n": 154,
+     "mean": 0.88,
+     "median": -0.3,
+     "win": 49.4,
+     "excess": 1.4,
+     "excess_win": 55.8
+    },
+    "h60": {
+     "n": 143,
+     "mean": 3.37,
+     "median": 2.42,
+     "win": 57.3,
+     "excess": 2.22,
+     "excess_win": 54.5
+    },
+    "h120": {
+     "n": 142,
+     "mean": 10.69,
+     "median": 7.64,
+     "win": 59.2,
+     "excess": 7.69,
+     "excess_win": 59.2
+    },
+    "h250": {
+     "n": 138,
+     "mean": 9.39,
+     "median": 1.03,
+     "win": 51.4,
+     "excess": 2.05,
+     "excess_win": 46.4
+    }
+   },
+   "中位30-60% × 个股 高位>=80%": {
+    "h20": {
+     "n": 131,
+     "mean": 2.23,
+     "median": 1.97,
+     "win": 55.7,
+     "excess": 3.91,
+     "excess_win": 67.2
+    },
+    "h60": {
+     "n": 131,
+     "mean": 7.17,
+     "median": 4.65,
+     "win": 63.4,
+     "excess": 8.44,
+     "excess_win": 63.4
+    },
+    "h120": {
+     "n": 125,
+     "mean": 13.12,
+     "median": 9.3,
+     "win": 62.4,
+     "excess": 13.74,
+     "excess_win": 62.4
+    },
+    "h250": {
+     "n": 120,
+     "mean": 16.31,
+     "median": 5.06,
+     "win": 61.7,
+     "excess": 15.77,
+     "excess_win": 59.2
+    }
+   },
+   "中位30-60% × 个股 偏高60-80%": {
+    "h20": {
+     "n": 161,
+     "mean": 2.1,
+     "median": 1.09,
+     "win": 57.8,
+     "excess": 2.56,
+     "excess_win": 56.5
+    },
+    "h60": {
+     "n": 160,
+     "mean": 4.23,
+     "median": 0.68,
+     "win": 53.8,
+     "excess": 5.33,
+     "excess_win": 57.5
+    },
+    "h120": {
+     "n": 151,
+     "mean": 8.39,
+     "median": 5.09,
+     "win": 59.6,
+     "excess": 9.11,
+     "excess_win": 58.9
+    },
+    "h250": {
+     "n": 143,
+     "mean": 17.04,
+     "median": 7.89,
+     "win": 60.8,
+     "excess": 18.03,
+     "excess_win": 65.7
+    }
+   },
+   "低位<30% × 个股 偏高60-80%": {
+    "h20": {
+     "n": 199,
+     "mean": 1.04,
+     "median": 0.26,
+     "win": 51.8,
+     "excess": 1.16,
+     "excess_win": 53.8
+    },
+    "h60": {
+     "n": 189,
+     "mean": 4.02,
+     "median": 3.46,
+     "win": 60.3,
+     "excess": 4.34,
+     "excess_win": 57.1
+    },
+    "h120": {
+     "n": 183,
+     "mean": 13.51,
+     "median": 7.29,
+     "win": 63.9,
+     "excess": 11.72,
+     "excess_win": 59.6
+    },
+    "h250": {
+     "n": 179,
+     "mean": 16.55,
+     "median": 10.13,
+     "win": 66.5,
+     "excess": 12.42,
+     "excess_win": 63.7
+    }
+   },
+   "低位<30% × 个股 低位<30%": {
+    "h20": {
+     "n": 374,
+     "mean": 2.8,
+     "median": 2.27,
+     "win": 58.0,
+     "excess": 0.57,
+     "excess_win": 50.8
+    },
+    "h60": {
+     "n": 353,
+     "mean": 6.27,
+     "median": 5.99,
+     "win": 69.1,
+     "excess": 0.6,
+     "excess_win": 47.3
+    },
+    "h120": {
+     "n": 343,
+     "mean": 7.77,
+     "median": 5.91,
+     "win": 62.1,
+     "excess": 1.23,
+     "excess_win": 49.6
+    },
+    "h250": {
+     "n": 338,
+     "mean": 17.26,
+     "median": 14.67,
+     "win": 71.6,
+     "excess": 2.66,
+     "excess_win": 50.6
+    }
+   },
+   "中位30-60% × 个股 低位<30%": {
+    "h20": {
+     "n": 301,
+     "mean": 2.4,
+     "median": 1.01,
+     "win": 54.2,
+     "excess": 1.87,
+     "excess_win": 50.8
+    },
+    "h60": {
+     "n": 301,
+     "mean": 5.04,
+     "median": 3.21,
+     "win": 60.8,
+     "excess": 5.31,
+     "excess_win": 60.8
+    },
+    "h120": {
+     "n": 291,
+     "mean": 10.37,
+     "median": 6.14,
+     "win": 70.1,
+     "excess": 9.77,
+     "excess_win": 63.2
+    },
+    "h250": {
+     "n": 262,
+     "mean": 20.15,
+     "median": 16.22,
+     "win": 73.3,
+     "excess": 16.19,
+     "excess_win": 69.1
+    }
+   },
+   "偏高60-80% × 个股 高位>=80%": {
+    "h20": {
+     "n": 70,
+     "mean": -0.08,
+     "median": -2.49,
+     "win": 38.6,
+     "excess": -0.16,
+     "excess_win": 42.9
+    },
+    "h60": {
+     "n": 70,
+     "mean": 4.09,
+     "median": 0.24,
+     "win": 50.0,
+     "excess": 1.86,
+     "excess_win": 40.0
+    },
+    "h120": {
+     "n": 70,
+     "mean": 8.95,
+     "median": 4.13,
+     "win": 60.0,
+     "excess": 8.31,
+     "excess_win": 65.7
+    },
+    "h250": {
+     "n": 63,
+     "mean": 25.8,
+     "median": 17.39,
+     "win": 66.7,
+     "excess": 25.75,
+     "excess_win": 69.8
+    }
+   },
+   "高位>=80% × 个股 高位>=80%": {
+    "h20": {
+     "n": 224,
+     "mean": 1.18,
+     "median": 0.75,
+     "win": 52.2,
+     "excess": 0.76,
+     "excess_win": 50.9
+    },
+    "h60": {
+     "n": 224,
+     "mean": 4.54,
+     "median": 3.76,
+     "win": 60.3,
+     "excess": 2.79,
+     "excess_win": 57.1
+    },
+    "h120": {
+     "n": 224,
+     "mean": 8.44,
+     "median": 7.17,
+     "win": 66.1,
+     "excess": 6.45,
+     "excess_win": 62.9
+    },
+    "h250": {
+     "n": 212,
+     "mean": 11.87,
+     "median": 11.19,
+     "win": 64.6,
+     "excess": 9.39,
+     "excess_win": 59.9
+    }
+   },
+   "偏高60-80% × 个股 偏高60-80%": {
+    "h20": {
+     "n": 135,
+     "mean": 0.58,
+     "median": -1.66,
+     "win": 43.0,
+     "excess": 1.14,
+     "excess_win": 45.2
+    },
+    "h60": {
+     "n": 135,
+     "mean": 3.03,
+     "median": -0.11,
+     "win": 49.6,
+     "excess": 3.34,
+     "excess_win": 48.9
+    },
+    "h120": {
+     "n": 135,
+     "mean": 7.7,
+     "median": 4.16,
+     "win": 56.3,
+     "excess": 7.85,
+     "excess_win": 61.5
+    },
+    "h250": {
+     "n": 120,
+     "mean": 22.21,
+     "median": 19.91,
+     "win": 71.7,
+     "excess": 20.25,
+     "excess_win": 65.8
+    }
+   }
+  },
+  "cross_index_dd250_x_stock_pos60": {
+   "距年高<10% × 个股 中位30-60%": {
+    "h20": {
+     "n": 641,
+     "mean": 1.84,
+     "median": 0.79,
+     "win": 54.4,
+     "excess": 2.18,
+     "excess_win": 55.2
+    },
+    "h60": {
+     "n": 641,
+     "mean": 4.87,
+     "median": 3.76,
+     "win": 61.2,
+     "excess": 5.94,
+     "excess_win": 62.2
+    },
+    "h120": {
+     "n": 611,
+     "mean": 11.91,
+     "median": 7.95,
+     "win": 65.6,
+     "excess": 12.0,
+     "excess_win": 61.4
+    },
+    "h250": {
+     "n": 562,
+     "mean": 25.3,
+     "median": 18.92,
+     "win": 72.2,
+     "excess": 25.24,
+     "excess_win": 69.6
+    }
+   },
+   "距年高<10% × 个股 偏高60-80%": {
+    "h20": {
+     "n": 478,
+     "mean": 1.36,
+     "median": 0.85,
+     "win": 53.6,
+     "excess": 1.83,
+     "excess_win": 54.4
+    },
+    "h60": {
+     "n": 477,
+     "mean": 3.25,
+     "median": 1.64,
+     "win": 55.3,
+     "excess": 4.12,
+     "excess_win": 54.7
+    },
+    "h120": {
+     "n": 467,
+     "mean": 10.56,
+     "median": 5.73,
+     "win": 62.3,
+     "excess": 10.11,
+     "excess_win": 61.2
+    },
+    "h250": {
+     "n": 431,
+     "mean": 22.36,
+     "median": 18.25,
+     "win": 70.5,
+     "excess": 23.19,
+     "excess_win": 72.4
+    }
+   },
+   "距年高<10% × 个股 低位<30%": {
+    "h20": {
+     "n": 623,
+     "mean": 2.91,
+     "median": 2.24,
+     "win": 59.7,
+     "excess": 3.19,
+     "excess_win": 60.5
+    },
+    "h60": {
+     "n": 623,
+     "mean": 7.06,
+     "median": 5.79,
+     "win": 65.5,
+     "excess": 8.12,
+     "excess_win": 69.2
+    },
+    "h120": {
+     "n": 605,
+     "mean": 12.16,
+     "median": 7.8,
+     "win": 69.6,
+     "excess": 13.27,
+     "excess_win": 68.6
+    },
+    "h250": {
+     "n": 514,
+     "mean": 23.54,
+     "median": 17.48,
+     "win": 73.0,
+     "excess": 22.15,
+     "excess_win": 71.8
+    }
+   },
+   "距年高<10% × 个股 高位>=80%": {
+    "h20": {
+     "n": 340,
+     "mean": 0.81,
+     "median": -0.43,
+     "win": 47.6,
+     "excess": 1.49,
+     "excess_win": 53.8
+    },
+    "h60": {
+     "n": 340,
+     "mean": 3.65,
+     "median": 1.4,
+     "win": 53.2,
+     "excess": 3.75,
+     "excess_win": 55.0
+    },
+    "h120": {
+     "n": 334,
+     "mean": 13.27,
+     "median": 7.84,
+     "win": 66.2,
+     "excess": 12.2,
+     "excess_win": 64.7
+    },
+    "h250": {
+     "n": 306,
+     "mean": 22.88,
+     "median": 15.56,
+     "win": 71.6,
+     "excess": 24.19,
+     "excess_win": 72.2
+    }
+   },
+   "回撤10-20% × 个股 高位>=80%": {
+    "h20": {
+     "n": 235,
+     "mean": 1.74,
+     "median": 1.04,
+     "win": 54.9,
+     "excess": 1.83,
+     "excess_win": 57.4
+    },
+    "h60": {
+     "n": 224,
+     "mean": 6.61,
+     "median": 6.15,
+     "win": 67.9,
+     "excess": 4.33,
+     "excess_win": 58.0
+    },
+    "h120": {
+     "n": 223,
+     "mean": 5.73,
+     "median": 4.79,
+     "win": 58.3,
+     "excess": 3.69,
+     "excess_win": 59.2
+    },
+    "h250": {
+     "n": 223,
+     "mean": 2.12,
+     "median": -2.36,
+     "win": 47.1,
+     "excess": -6.46,
+     "excess_win": 38.1
+    }
+   },
+   "回撤10-20% × 个股 中位30-60%": {
+    "h20": {
+     "n": 345,
+     "mean": 0.99,
+     "median": 0.61,
+     "win": 51.9,
+     "excess": -0.32,
+     "excess_win": 46.1
+    },
+    "h60": {
+     "n": 332,
+     "mean": 3.99,
+     "median": 1.86,
+     "win": 56.0,
+     "excess": 1.62,
+     "excess_win": 46.7
+    },
+    "h120": {
+     "n": 326,
+     "mean": 6.06,
+     "median": -0.07,
+     "win": 49.4,
+     "excess": 2.09,
+     "excess_win": 44.5
+    },
+    "h250": {
+     "n": 326,
+     "mean": 14.73,
+     "median": 10.11,
+     "win": 65.6,
+     "excess": 4.78,
+     "excess_win": 49.7
+    }
+   },
+   "回撤10-20% × 个股 偏高60-80%": {
+    "h20": {
+     "n": 230,
+     "mean": 1.85,
+     "median": 1.28,
+     "win": 54.8,
+     "excess": 1.24,
+     "excess_win": 52.2
+    },
+    "h60": {
+     "n": 220,
+     "mean": 6.68,
+     "median": 5.86,
+     "win": 67.3,
+     "excess": 4.76,
+     "excess_win": 55.0
+    },
+    "h120": {
+     "n": 215,
+     "mean": 8.39,
+     "median": 4.47,
+     "win": 60.0,
+     "excess": 6.05,
+     "excess_win": 53.0
+    },
+    "h250": {
+     "n": 215,
+     "mean": 10.07,
+     "median": 6.2,
+     "win": 59.1,
+     "excess": 2.13,
+     "excess_win": 48.4
+    }
+   },
+   "回撤>20% × 个股 中位30-60%": {
+    "h20": {
+     "n": 9,
+     "mean": 11.98,
+     "median": 8.91,
+     "win": 100.0,
+     "excess": 3.44,
+     "excess_win": 55.6
+    },
+    "h60": {
+     "n": 9,
+     "mean": 11.83,
+     "median": 6.01,
+     "win": 77.8,
+     "excess": -0.84,
+     "excess_win": 33.3
+    },
+    "h120": {
+     "n": 9,
+     "mean": 10.09,
+     "median": 13.39,
+     "win": 77.8,
+     "excess": 6.19,
+     "excess_win": 77.8
+    },
+    "h250": {
+     "n": 9,
+     "mean": 17.56,
+     "median": 20.42,
+     "win": 77.8,
+     "excess": 1.56,
+     "excess_win": 55.6
+    }
+   },
+   "回撤10-20% × 个股 低位<30%": {
+    "h20": {
+     "n": 460,
+     "mean": 1.52,
+     "median": 0.15,
+     "win": 50.4,
+     "excess": -0.4,
+     "excess_win": 43.7
+    },
+    "h60": {
+     "n": 439,
+     "mean": 3.91,
+     "median": 2.72,
+     "win": 60.6,
+     "excess": -1.29,
+     "excess_win": 39.9
+    },
+    "h120": {
+     "n": 437,
+     "mean": 5.88,
+     "median": 3.24,
+     "win": 60.2,
+     "excess": -1.95,
+     "excess_win": 43.2
+    },
+    "h250": {
+     "n": 437,
+     "mean": 14.57,
+     "median": 12.22,
+     "win": 68.2,
+     "excess": -0.29,
+     "excess_win": 47.4
+    }
+   },
+   "回撤>20% × 个股 高位>=80%": {
+    "h20": {
+     "n": 4,
+     "mean": 0.93,
+     "median": 1.0,
+     "win": 50.0,
+     "excess": -12.16,
+     "excess_win": 0.0
+    },
+    "h60": {
+     "n": 4,
+     "mean": 0.22,
+     "median": 2.23,
+     "win": 50.0,
+     "excess": -16.19,
+     "excess_win": 0.0
+    },
+    "h120": {
+     "n": 4,
+     "mean": -9.02,
+     "median": -5.81,
+     "win": 25.0,
+     "excess": -15.25,
+     "excess_win": 25.0
+    },
+    "h250": {
+     "n": 4,
+     "mean": -20.33,
+     "median": -17.56,
+     "win": 0.0,
+     "excess": -44.2,
+     "excess_win": 0.0
+    }
+   },
+   "回撤>20% × 个股 偏高60-80%": {
+    "h20": {
+     "n": 3,
+     "mean": 9.37,
+     "median": 11.11,
+     "win": 100.0,
+     "excess": -1.26,
+     "excess_win": 33.3
+    },
+    "h60": {
+     "n": 3,
+     "mean": 16.78,
+     "median": 13.59,
+     "win": 100.0,
+     "excess": 3.21,
+     "excess_win": 66.7
+    },
+    "h120": {
+     "n": 3,
+     "mean": 17.4,
+     "median": 11.47,
+     "win": 100.0,
+     "excess": 13.95,
+     "excess_win": 100.0
+    },
+    "h250": {
+     "n": 3,
+     "mean": 1.95,
+     "median": 2.62,
+     "win": 66.7,
+     "excess": -17.52,
+     "excess_win": 0.0
+    }
+   },
+   "回撤>20% × 个股 低位<30%": {
+    "h20": {
+     "n": 8,
+     "mean": 8.2,
+     "median": 8.55,
+     "win": 87.5,
+     "excess": 0.68,
+     "excess_win": 50.0
+    },
+    "h60": {
+     "n": 8,
+     "mean": 12.22,
+     "median": 14.55,
+     "win": 75.0,
+     "excess": -0.42,
+     "excess_win": 50.0
+    },
+    "h120": {
+     "n": 8,
+     "mean": 10.55,
+     "median": 9.5,
+     "win": 62.5,
+     "excess": 2.69,
+     "excess_win": 37.5
+    },
+    "h250": {
+     "n": 8,
+     "mean": 23.22,
+     "median": 15.53,
+     "win": 87.5,
+     "excess": 12.02,
+     "excess_win": 75.0
+    }
+   }
+  }
+ },
+ "conclusion": [
+  "高息周期池：28 只中 26 只有行情（缺 sz000898,sz000709）；TTM股息率≥4.0% 有效样本 3376 条（2021-01-01 起每 5 日采样）。",
+  "当前上证 pos60=0.243、pos250=0.128、距250日高=-0.164。",
+  "持有120日 | 上证位置(pos60) → 0-20%: n=521 均10.15% 胜62.6% 超额4.17%；20-40%: n=656 均12.82% 胜66.0% 超额12.35%；40-60%: n=547 均9.13% 胜62.2% 超额8.67%；60-80%: n=695 均7.11% 胜58.4% 超额6.54%；80-100%: n=823 均9.94% 胜64.2% 超额8.02%",
+  "持有120日 | 个股位置(pos60) → 0-20%: n=724 均9.48% 胜66.3% 超额6.19%；20-40%: n=663 均9.12% 胜59.1% 超额7.46%；40-60%: n=609 均10.57% 胜63.4% 超额9.59%；60-80%: n=685 均9.91% 胜61.8% 超额8.85%；80-100%: n=561 均10.11% 胜62.7% 超额8.62%",
+  "持有120日 | 个股位置(pos250) → 0-20%: n=609 均9.79% 胜70.8% 超额5.84%；20-40%: n=601 均8.56% 胜58.1% 超额7.03%；40-60%: n=715 均10.30% 胜62.8% 超额9.06%；60-80%: n=690 均9.28% 胜60.9% 超额8.02%；80-100%: n=627 均11.07% 胜61.2% 超额10.18%"
+ ],
+ "caveat": [
+  "池=dividend_watch.POOL_GROUPS 周期 6 行业 28 只，store 有行情 26 只，缺失 sz000898,sz000709。",
+  "kline_store 为前复权（qcf），收益已含分红回补；单日 |涨跌|>21%/close<=0 的持有窗口已剔除。",
+  "TTM 股息率只用除权日 <= 当日的分红记录（无未来函数）；分红缓存只覆盖池内 94 只票。",
+  "2021-01-01 起每 5 个交易日采样一次，窗口重叠导致 n 非独立，结论为方向性参考。"
+ ]
+}

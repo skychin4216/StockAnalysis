@@ -153,7 +153,7 @@ def sim_rev(bars, start_i, step, lot, max_rounds, buyback, **kw):
 
 
 def sim_forward(bars, start_i, step, lot):
-    """正T：开盘价买入，涨到 +step/2 卖出；14:40 未达按该分钟收盘卖出（无未来）。"""
+    """正T：开盘价买入，涨到 +step/2 卖出；截止(BASE.CUTOFF_HM)未达按该分钟收盘卖出（无未来）。"""
     if start_i >= len(bars):
         return []
     buy_px = float(bars[start_i]["o"])
@@ -166,7 +166,7 @@ def sim_forward(bars, start_i, step, lot):
             return [{"completed": True, "way": "completed", "buy_hm": bars[start_i]["hm"],
                      "sell_hm": b["hm"], "sell_px": target, "buy_px": buy_px,
                      "pnl": round((target - buy_px) * lot - fee, 2)}]
-        if b["hm"] >= 1440:
+        if b["hm"] >= BASE.CUTOFF_HM:
             mark = float(b["c"])
             fee = BASE._fee(lot, buy_px)
             return [{"completed": False, "way": "cutoff", "buy_hm": bars[start_i]["hm"],

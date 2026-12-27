@@ -678,9 +678,15 @@ def stop_one(d):
         return {"name": tag, "ok": True, "msg": "未在运行"}
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                           capture_output=True, timeout=15,
-                           creationflags=_NOWIN)
+            r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                               capture_output=True, timeout=15,
+                               creationflags=_NOWIN)
+            # 2026-12-27：沙箱/权限拒绝时 taskkill 返回非 0 但进程仍活，
+            # 旧逻辑吞掉 returncode 误报「已停止」→ 必须复核退出码与存活。
+            if r.returncode != 0:
+                err = (r.stderr or r.stdout or b"").decode("utf-8", "ignore").strip()[:120]
+                return {"name": tag, "ok": False,
+                        "msg": "停止失败（taskkill rc=%s，进程仍可能存活）：%s" % (r.returncode, err)}
         else:
             os.kill(pid, signal.SIGTERM)
     except Exception as e:  # noqa: BLE001
@@ -689,6 +695,9 @@ def stop_one(d):
         if not _alive(pid):
             break
         time.sleep(0.5)
+    if _alive(pid):
+        return {"name": tag, "ok": False,
+                "msg": "停止失败：pid=%s 仍存活（请检查权限/沙箱设置）" % pid}
     try:
         os.remove(_pid_file(tag))
     except OSError:
@@ -874,9 +883,12 @@ def main():
     # start / stop / restart
     out = []
     for d in resolve(a.target):
+        ok = True
         if a.cmd in ("stop", "restart"):
-            out.append(stop_one(d))
-        if a.cmd in ("start", "restart"):
+            sr = stop_one(d)
+            out.append(sr)
+            ok = sr.get("ok", False)
+        if a.cmd in ("start", "restart") and (a.cmd == "start" or ok):
             out.append(start_one(d, force=a.force))
     if a.json:
         print(json.dumps(out, ensure_ascii=False, indent=1))

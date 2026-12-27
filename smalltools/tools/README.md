@@ -24,6 +24,7 @@
 | `exe_startup_mem.py` | **exe 启动内存/耗时基线测量（2026-12-12 转正）**：启动 exe 并按秒采样工作集（tasklist CSV），输出峰值 + `alive 3s→10s` 间隔（事件循环阻塞时长），落 `output/exe_startup_mem_<ts>.json`。用它定位/验证过「合并持仓页回退全量 413MB 行情库」（1.1GB→26.8MB，间隔 33s→7s）。 | `python smalltools/tools/exe_startup_mem.py <exe> [秒]` |
 | `exe_ui_click_probe.py` | **exe 界面实机点击探针（2026-12-12 转正）**：pywinauto UIA 实机点一遍 exe 界面，验证按钮存在/点击生效/状态文案变化（承接手册 §165.5「exe 的 UI 改动必须实机点一遍」纪律）。 | `python smalltools/tools/exe_ui_click_probe.py <exe> [reuse]` |
 | `exe_ui_memory.py` | **exe UI 逐页内存 profiling（2026-12-13 转正）**：逐页点击 + 采工作集，定位「只有点开某页才触发的全量 load_store」（启动 profiling 抓不到，因 LazyTab 不点不加载）。抓出过「巡诊」+807MB /「技术扫描」+707MB 两处残留，均已改分片。 | `python smalltools/tools/exe_ui_memory.py <exe>` |
+| `exe_ui_smoke_sweep.py` | **exe 实机 UIA 全控件冒烟（2026-12-27）**：自动启动/复用 exe、按 UIA 控件树点遍所有可见 TabItem 与安全按钮、同 PID 模态弹窗自动点 OK（复用 `exe_ui_click_probe.start_dialog_watcher`），检查崩溃/错误弹窗/stderr 与内存，输出 `output/exe_ui_smoke_sweep.json`。 | `python smalltools/tools/exe_ui_smoke_sweep.py` |
 | `name_filter.py` | 名称级排除（2026-09-19 用户需求：所有 ST / *ST / 退市整理票一律剔除）。 | —（库模块） |
 | `params_by_stake.py` | 三态参数视图：`{stake}/{period}/{param}`（2026-11-01）。 | `python smalltools/tools/params_by_stake.py` |
 | `phase_migration_map.py` | 旧 DAG → 四相（5 层）DAG 映射表生成器（2026-11-01）。 | `python smalltools/tools/phase_migration_map.py` |

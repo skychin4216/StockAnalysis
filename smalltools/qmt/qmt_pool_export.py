@@ -106,6 +106,12 @@ def export(include_midcap=False, include_all=True):
         codes = {c for c in codes if
                  (c.endswith('.SH') and c[:3] in ('600', '601', '603', '605')) or
                  (c.endswith('.SZ') and c[:3] in ('000', '001', '002', '003'))}
+    # 2026-12-27 用户口径：ST/*ST/PT/退 一律不管理、不进备选池、不订阅
+    try:
+        from tools.name_filter import is_excluded_code
+        codes = {c for c in codes if not is_excluded_code(c)}
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write('[qmt_pool] ST 过滤失败 %s\n' % e)
     out = {'ts': time.time(), 'codes': sorted(codes),
            'meta': {'n': len(codes), 'main_board_only': main_only,
                     'sources': ['watch', 'leaders', 'holdings', '_watchlist',

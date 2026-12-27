@@ -1,0 +1,166 @@
+{
+ "asof": "2026-12-15",
+ "generated_at": "2026-12-17 14:18:40",
+ "summary": {
+  "n": 5,
+  "win5": 0.0,
+  "avg5": 0.0
+ },
+ "rows": [
+  {
+   "code": "sh588170",
+   "name": "科创半导体ETF华夏",
+   "source": "holding_T",
+   "time": "2026-12-15 15:00",
+   "entry": 0.776,
+   "bar": {
+    "date": "2026-12-16",
+    "open": 0.809,
+    "high": 0.8430000000000001,
+    "low": 0.806,
+    "close": 0.8150000000000001
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": {
+     "close%": 3.61,
+     "maxhi%": 6.06
+    },
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 2.95,
+   "pending": false,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000034",
+   "name": "神州数码",
+   "source": "holding_T",
+   "time": "2026-12-15 15:00",
+   "entry": 27.275,
+   "bar": {
+    "date": "2026-12-15",
+    "open": 24.9,
+    "high": 25.8,
+    "low": 23.9,
+    "close": 24.86
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": {
+     "close%": -10.39,
+     "maxhi%": -7.28
+    },
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 15.73,
+   "pending": false,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002432",
+   "name": "九安医疗",
+   "source": "holding_T",
+   "time": "2026-12-15 15:00",
+   "entry": 55.679,
+   "bar": {
+    "date": "2026-12-15",
+    "open": 60.51,
+    "high": 60.51,
+    "low": 56.02,
+    "close": 56.28
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": {
+     "close%": 2.21,
+     "maxhi%": 5.71
+    },
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 9.5,
+   "pending": false,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600127",
+   "name": "金健米业",
+   "source": "T:T_BUY",
+   "time": "2026-12-15 15:36",
+   "entry": 9.05,
+   "bar": {
+    "date": "2026-12-15",
+    "open": 9.7,
+    "high": 9.77,
+    "low": 8.91,
+    "close": 9.09
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": {
+     "close%": -2.32,
+     "maxhi%": 0.66
+    },
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.01,
+   "pending": false,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600127",
+   "name": "金健米业",
+   "source": "T:RT_SELL",
+   "time": "2026-12-15 15:36",
+   "entry": 9.6,
+   "bar": {
+    "date": "2026-12-15",
+    "open": 9.7,
+    "high": 9.77,
+    "low": 8.91,
+    "close": 9.09
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": {
+     "close%": -7.92,
+     "maxhi%": -5.1
+    },
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 7.15,
+   "pending": false,
+   "judge": "数据不足，未结算"
+  }
+ ]
+}

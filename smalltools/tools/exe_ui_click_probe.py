@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # 仓库根
@@ -30,9 +31,145 @@ def find_window():
             t = w.window_text()
         except Exception:
             continue
-        if "智能量化交易系统" in t:   # 只匹配真主窗口，排除资源管理器标题里的 "AutoQuant-GUI_old"
+        # 只匹配真主窗口；frozen exe 的 UIA 标题可能为 "AutoQuant-GUI"（非源码里的
+        # "AutoQuant - 智能量化交易系统"），需同时按 MainWindow 类名匹配。
+        if "智能量化交易系统" in t or (w.class_name() == "MainWindow" and "AutoQuant" in t):
             return w
     return None
+
+
+# ── 模态弹窗自动确认看门狗（冒烟时点按钮常弹「提示/确认」框，不点 OK 会卡死）──
+OK_LABELS = ("确定", "确认", "OK", "Ok", "ok", "是(&Y)", "是", "Yes", "知道了", "关闭")
+DISMISSED = []          # [(title, button_or_action)]
+_WATCH_STOP = threading.Event()
+_WATCH_THREAD = None
+
+
+def _dismiss_one(dlg):
+    """点击该弹窗的 OK/确定按钮；找不到则按 Enter/Esc。"""
+    import pywinauto
+    title = dlg.window_text().strip()[:100]
+    try:
+        dlg.set_focus()
+    except Exception:
+        pass
+    btns = []
+    for c in dlg.descendants():
+        try:
+            if c.friendly_class_name() == "Button":
+                btns.append((c.window_text().strip(), c))
+        except Exception:
+            pass
+    # 按优先级匹配（先 OK/确定，最后才是「关闭」），避免误点标题栏关闭钮
+    for key in OK_LABELS:
+        for t, c in btns:
+            if t == key or (key != "关闭" and key in t):
+                try:
+                    c.invoke()
+                except Exception:
+                    r = c.rectangle()
+                    p = r.mid_point()
+                    pywinauto.mouse.click(coords=(p.x, p.y))
+                    time.sleep(0.1)
+                    pywinauto.mouse.click(coords=(p.x, p.y))
+                DISMISSED.append((title, t))
+                return True
+    try:
+        dlg.type_keys("{ENTER}")
+        DISMISSED.append((title, "ENTER"))
+        return True
+    except Exception:
+        pass
+    try:
+        dlg.type_keys("{ESC}")
+        DISMISSED.append((title, "ESC"))
+        return True
+    except Exception:
+        return False
+
+
+DIALOG_CLASSES = ("QMessageBox", "QDialog", "QFileDialog", "QInputDialog", "QProgressDialog")
+
+
+def _nested_dialogs(main_win, main_handle):
+    """Qt 的 QMessageBox/QDialog 可能不是顶层窗口，而是主窗口 UIA 树里的嵌套 Dialog。
+
+    只认明确的 Qt 对话框类且含 OK/确定类按钮，避免把 tooltip 气泡误判成弹窗按 ENTER。
+    """
+    out = []
+    try:
+        for c in main_win.descendants():
+            try:
+                if c.friendly_class_name() != "Dialog":
+                    continue
+                cls = c.class_name()
+                handle = getattr(c, "handle", None)
+                if cls == "MainWindow" or handle == main_handle or cls not in DIALOG_CLASSES:
+                    continue
+                if any(x.friendly_class_name() == "Button"
+                       and any(k in x.window_text().strip() for k in OK_LABELS)
+                       for x in c.descendants()):
+                    out.append(c)
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return out
+
+
+def _watch_loop(main_pid, main_handle, interval, main_win=None):
+    from pywinauto import Desktop
+    while not _WATCH_STOP.is_set():
+        try:
+            # ① 顶层同 PID 弹窗
+            for w in Desktop(backend="uia").windows():
+                try:
+                    if w.process_id() != main_pid or w.handle == main_handle:
+                        continue
+                    if not w.is_visible():
+                        continue
+                    t = w.window_text().strip()
+                    cls = w.class_name()
+                    if not t and cls not in ("#32770", "Qt5QDialog"):
+                        continue
+                    # 只处理本 exe 进程的弹窗，不碰 IDE / QMT / 资源管理器
+                    _dismiss_one(w)
+                except Exception:
+                    continue
+            # ② 嵌套在主窗口树里的 Qt QMessageBox/QDialog（实测「预览订单」即此类）
+            if main_win is not None:
+                for dlg in _nested_dialogs(main_win, main_handle):
+                    try:
+                        _dismiss_one(dlg)
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+        _WATCH_STOP.wait(interval)
+
+
+def start_dialog_watcher(main_win, interval=0.35):
+    """启动同 PID 模态弹窗自动点 OK 看门狗；返回线程。"""
+    global _WATCH_THREAD
+    stop_dialog_watcher()
+    _WATCH_STOP.clear()
+    DISMISSED.clear()
+    try:
+        pid, handle = main_win.process_id(), main_win.handle
+    except Exception:
+        return None
+    _WATCH_THREAD = threading.Thread(target=_watch_loop,
+                                     args=(pid, handle, interval, main_win), daemon=True)
+    _WATCH_THREAD.start()
+    return _WATCH_THREAD
+
+
+def stop_dialog_watcher():
+    _WATCH_STOP.set()
+    t = _WATCH_THREAD
+    if t is not None and t.is_alive():
+        t.join(timeout=2)
+    return list(DISMISSED)
 
 
 def dump_controls(win, keys):
@@ -79,6 +216,7 @@ def main():
         print("[probe] 未找到主窗口")
         return 2
     print("[probe] 主窗口: %r" % win.window_text())
+    start_dialog_watcher(win)
     try:
         win.set_focus()
     except Exception:
@@ -144,6 +282,9 @@ def main():
         print("[probe] 点击后截图: %s" % shot)
     except Exception as e:
         print("[probe] 截图失败: %s" % e)
+    dismissed = stop_dialog_watcher()
+    if dismissed:
+        print("[probe] 自动确认弹窗 %d 个: %s" % (len(dismissed), dismissed[:5]))
     return 0
 
 

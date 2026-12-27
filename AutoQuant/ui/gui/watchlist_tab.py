@@ -254,10 +254,15 @@ class WatchlistTab(QWidget):
 
     @classmethod
     def _qmt_export_bars(cls):
-        """QMT 桥接 K 线导出（kline_export.json / qmt_kline_store.json，按 mtime 缓存）。"""
+        """QMT 桥接 K 线导出（只用当日 kline_export.json，按 mtime 缓存）。
+
+        2026-12-27 内存纪律：不要在此整份 json.load data/qmt_bridge/qmt_kline_store.json
+        （93MB JSON → ~765MB Python 对象，且被 _QMT_BARS_CACHE 长期持有，
+        实测点开「备选池」内存 114MB→879MB）。缺票的 QMT 历史改走下面的
+        _qmt_dat_bars 按票读 DAT / 主库分片 / 腾讯轻量补，均不整库加载。
+        """
         out = {}
-        for rel in ("data/qmt_bridge/kline_export.json",
-                    "data/qmt_bridge/qmt_kline_store.json"):
+        for rel in ("data/qmt_bridge/kline_export.json",):
             p = _find_data_file(rel)
             if not p:
                 continue
@@ -535,6 +540,14 @@ class WatchlistTab(QWidget):
             bare = full[-6:]
             if len(bare) != 6 or not bare.isdigit():
                 return
+            # 2026-12-27 用户口径：ST/*ST/PT/退 一律不管理、不进备选池（单点总闸）
+            try:
+                from tools import name_filter as NF
+                nm = str(name or "") or _name_of(bare) or resolve_name(bare, fallback="") or ""
+                if NF.is_excluded_code(bare, nm):
+                    return
+            except Exception:  # noqa: BLE001
+                pass
             r = rows.get(bare)
             if r is None:
                 r = {"code": full, "name": "", "sources": [], "date": "",

@@ -1,0 +1,711 @@
+{
+ "asof": "2026-12-23",
+ "generated_at": "2026-12-23 15:03:48",
+ "summary": {
+  "n": 25,
+  "win5": 0.0,
+  "avg5": 0.0
+ },
+ "rows": [
+  {
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "source": "盘中选股",
+   "time": "2026-12-23 09:41",
+   "entry": 84.7,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 87.53,
+    "high": 87.91,
+    "low": 81.89,
+    "close": 84.49
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 11.67,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "source": "盘中选股",
+   "time": "2026-12-23 10:14",
+   "entry": 84.38,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 87.53,
+    "high": 87.91,
+    "low": 81.89,
+    "close": 84.49
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 11.25,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz300473",
+   "name": "德尔股份",
+   "source": "盘中选股",
+   "time": "2026-12-23 10:14",
+   "entry": 58.36,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 60.39,
+    "high": 60.8,
+    "low": 56.95,
+    "close": 57.71
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 15.86,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "source": "远程推送",
+   "time": "2026-12-23 12:44",
+   "entry": 85.0,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 87.53,
+    "high": 87.91,
+    "low": 81.89,
+    "close": 84.49
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 12.06,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz300473",
+   "name": "德尔股份",
+   "source": "远程推送",
+   "time": "2026-12-23 12:44",
+   "entry": 57.55,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 60.39,
+    "high": 60.8,
+    "low": 56.95,
+    "close": 57.71
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 14.25,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "source": "远程推送",
+   "time": "2026-12-23 12:54",
+   "entry": 85.0,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 87.53,
+    "high": 87.91,
+    "low": 81.89,
+    "close": 84.49
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 12.06,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz300473",
+   "name": "德尔股份",
+   "source": "远程推送",
+   "time": "2026-12-23 12:54",
+   "entry": 57.55,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 60.39,
+    "high": 60.8,
+    "low": 56.95,
+    "close": 57.71
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 14.25,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "source": "盘中选股",
+   "time": "2026-12-23 13:55",
+   "entry": 3.3,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 87.53,
+    "high": 87.91,
+    "low": 81.89,
+    "close": 84.49
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -95.65,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz300674",
+   "name": "宇信科技",
+   "source": "盘中选股",
+   "time": "2026-12-23 13:55",
+   "entry": 3.0,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 18.78,
+    "high": 19.88,
+    "low": 18.11,
+    "close": 19.7
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -80.89,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002432",
+   "name": "九安医疗",
+   "source": "盘中选股",
+   "time": "2026-12-23 13:55",
+   "entry": 5.1,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 66.96,
+    "high": 71.71,
+    "low": 66.3,
+    "close": 70.11
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -90.74,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "source": "盘中选股",
+   "time": "2026-12-23 14:08",
+   "entry": 84.49,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 87.53,
+    "high": 87.91,
+    "low": 81.89,
+    "close": 84.49
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 11.39,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz300674",
+   "name": "宇信科技",
+   "source": "盘中选股",
+   "time": "2026-12-23 14:08",
+   "entry": 19.7,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 18.78,
+    "high": 19.88,
+    "low": 18.11,
+    "close": 19.7
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 25.51,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002432",
+   "name": "九安医疗",
+   "source": "盘中选股",
+   "time": "2026-12-23 14:08",
+   "entry": 70.11,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 66.96,
+    "high": 71.71,
+    "low": 66.3,
+    "close": 70.11
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 27.27,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz301080",
+   "name": "百普赛斯",
+   "source": "盘中选股",
+   "time": "2026-12-23 14:21",
+   "entry": 84.49,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 87.53,
+    "high": 87.91,
+    "low": 81.89,
+    "close": 84.49
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 11.39,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz300674",
+   "name": "宇信科技",
+   "source": "盘中选股",
+   "time": "2026-12-23 14:21",
+   "entry": 19.7,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 18.78,
+    "high": 19.88,
+    "low": 18.11,
+    "close": 19.7
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 25.51,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002432",
+   "name": "九安医疗",
+   "source": "盘中选股",
+   "time": "2026-12-23 14:21",
+   "entry": 70.11,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 66.96,
+    "high": 71.71,
+    "low": 66.3,
+    "close": 70.11
+   },
+   "signals": {
+    "resonance": 2,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 27.27,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh601001",
+   "name": "晋控煤业",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 16.87,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 17.05,
+    "high": 17.49,
+    "low": 17.04,
+    "close": 17.23
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 8.88,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002172",
+   "name": "澳洋健康",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 4.8,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 4.88,
+    "high": 5.08,
+    "low": 4.8,
+    "close": 4.99
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -3.81,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh600127",
+   "name": "金健米业",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 8.63,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 8.92,
+    "high": 9.28,
+    "low": 8.73,
+    "close": 8.76
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -5.31,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz000593",
+   "name": "德龙汇能",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 20.38,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 20.51,
+    "high": 21.44,
+    "low": 20.29,
+    "close": 20.95
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": -3.5,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603319",
+   "name": "美湖股份",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 20.39,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 20.25,
+    "high": 20.7,
+    "low": 19.6,
+    "close": 19.63
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 3.87,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh603683",
+   "name": "晶华新材",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 14.6,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 14.7,
+    "high": 15.26,
+    "low": 14.38,
+    "close": 14.38
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.53,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002086",
+   "name": "东方海洋",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 6.98,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 6.4,
+    "high": 6.92,
+    "low": 6.4,
+    "close": 6.92
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 22.36,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sz002048",
+   "name": "宁波华翔",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 19.79,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 20.33,
+    "high": 20.75,
+    "low": 19.91,
+    "close": 19.93
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": true
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 4.14,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  },
+  {
+   "code": "sh588170",
+   "name": "科创半导体ETF华夏",
+   "source": "holding_T",
+   "time": "2026-12-23 15:00",
+   "entry": 0.785,
+   "bar": {
+    "date": "2026-12-23",
+    "open": 0.751,
+    "high": 0.763,
+    "low": 0.729,
+    "close": 0.733
+   },
+   "signals": {
+    "resonance": 0,
+    "six_ok": false,
+    "d_type": false,
+    "strong": false
+   },
+   "fwd": {
+    "d1": null,
+    "d3": null,
+    "d5": null
+   },
+   "chase_pct": 1.2,
+   "pending": true,
+   "judge": "数据不足，未结算"
+  }
+ ]
+}

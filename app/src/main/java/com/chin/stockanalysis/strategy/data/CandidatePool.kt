@@ -188,16 +188,26 @@ object CandidatePool {
         // 4. 统一代码格式（资产里 ETF top10 是裸码，midcap 是 sh/sz 全码；不归一会导致匹配不到日线）
         val normalizedPool = pool.map { normalizeCode(it) }.toSet()
 
+        // 2026-12-27 用户口径：ST/*ST/PT/退 一律不管理、不进备选池（落盘前单点总闸）
+        val nameMap = uni?.names.orEmpty()
+        val stRemoved = normalizedPool.filterNot { c ->
+            val bare = c.takeLast(6)
+            val nm = nameMap[bare] ?: nameMap[c] ?: ""
+            com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.isTradeableForPool(c, nm)
+        }.toSet()
+        val cleanPool = normalizedPool - stRemoved
+        if (stRemoved.isNotEmpty()) Log.i(TAG, "🚫 ST/退剔除 ${stRemoved.size} 只: ${stRemoved.take(5)}")
+
         prefs.edit().apply {
-            putStringSet(KEY_POOL_CODES, normalizedPool)
+            putStringSet(KEY_POOL_CODES, cleanPool)
             putString(KEY_LAST_UPDATE, today)
             putStringSet(KEY_HOT_SECTORS, allSectorNames.toSet())
             putInt(KEY_POOL_VERSION, POOL_VERSION)
             apply()
         }
 
-        Log.i(TAG, "✅ 备选池刷新完成: ${normalizedPool.size}只 (核心${coreLeaders.size} + 强势${strong.size} + AI动态${normalizedPool.size - coreLeaders.size})")
-        buildSnapshotFromCodes(context, normalizedPool, allSectorNames, today)
+        Log.i(TAG, "✅ 备选池刷新完成: ${cleanPool.size}只 (核心${coreLeaders.size} + 强势${strong.size} + AI动态${cleanPool.size - coreLeaders.size})")
+        buildSnapshotFromCodes(context, cleanPool, allSectorNames, today)
     }
 
     /**
@@ -350,8 +360,12 @@ object CandidatePool {
         val arr = root.optJSONArray("rows") ?: org.json.JSONArray()
         val out = linkedSetOf<String>()
         for (i in 0 until arr.length()) {
-            val code = arr.optJSONObject(i)?.optString("code").orEmpty().trim()
-            if (code.isNotBlank()) out.add(StockNameFix.fullCode(code))
+            val obj = arr.optJSONObject(i) ?: continue
+            val code = obj.optString("code").orEmpty().trim()
+            val nm = obj.optString("name").orEmpty().trim()
+            if (code.isNotBlank() && com.chin.stockanalysis.strategy.trade.ui.ResonanceAmbushKit.isTradeableForPool(code, nm)) {
+                out.add(StockNameFix.fullCode(code))
+            }
         }
         out
     } catch (_: Exception) { emptySet() }

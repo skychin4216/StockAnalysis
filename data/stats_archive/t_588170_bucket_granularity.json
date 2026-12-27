@@ -1,0 +1,6982 @@
+{
+ "generated": "2026-12-27 17:55:24",
+ "window": [
+  "2025-12-24",
+  "2026-12-24"
+ ],
+ "days": 243,
+ "step": 0.01,
+ "lot": 20000,
+ "cutoff_default": "14:45",
+ "profiles": {
+  "3min": {
+   "minutes": 3,
+   "all": [
+    {
+     "bucket": "09:30-09:33",
+     "n": 243,
+     "avg_cum_vs_open": 0.222,
+     "avg_inc": 0.222,
+     "up_prob": 57.2,
+     "high_days_pct": 16.5,
+     "low_days_pct": 20.2
+    },
+    {
+     "bucket": "09:33-09:36",
+     "n": 243,
+     "avg_cum_vs_open": 0.264,
+     "avg_inc": 0.031,
+     "up_prob": 49.4,
+     "high_days_pct": 4.9,
+     "low_days_pct": 5.8
+    },
+    {
+     "bucket": "09:36-09:39",
+     "n": 243,
+     "avg_cum_vs_open": 0.305,
+     "avg_inc": 0.038,
+     "up_prob": 49.8,
+     "high_days_pct": 4.5,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "09:39-09:42",
+     "n": 243,
+     "avg_cum_vs_open": 0.295,
+     "avg_inc": -0.001,
+     "up_prob": 45.7,
+     "high_days_pct": 2.9,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "09:42-09:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.305,
+     "avg_inc": 0.01,
+     "up_prob": 46.5,
+     "high_days_pct": 0.8,
+     "low_days_pct": 3.7
+    },
+    {
+     "bucket": "09:45-09:48",
+     "n": 243,
+     "avg_cum_vs_open": 0.343,
+     "avg_inc": 0.041,
+     "up_prob": 47.3,
+     "high_days_pct": 4.1,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "09:48-09:51",
+     "n": 243,
+     "avg_cum_vs_open": 0.376,
+     "avg_inc": 0.035,
+     "up_prob": 49.4,
+     "high_days_pct": 2.9,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "09:51-09:54",
+     "n": 243,
+     "avg_cum_vs_open": 0.432,
+     "avg_inc": 0.062,
+     "up_prob": 48.6,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "09:54-09:57",
+     "n": 243,
+     "avg_cum_vs_open": 0.405,
+     "avg_inc": -0.029,
+     "up_prob": 37.9,
+     "high_days_pct": 2.9,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "09:57-10:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.399,
+     "avg_inc": -0.006,
+     "up_prob": 44.9,
+     "high_days_pct": 2.9,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "10:00-10:03",
+     "n": 243,
+     "avg_cum_vs_open": 0.366,
+     "avg_inc": -0.025,
+     "up_prob": 43.2,
+     "high_days_pct": 2.9,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "10:03-10:06",
+     "n": 243,
+     "avg_cum_vs_open": 0.37,
+     "avg_inc": 0.004,
+     "up_prob": 46.1,
+     "high_days_pct": 2.1,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:06-10:09",
+     "n": 243,
+     "avg_cum_vs_open": 0.394,
+     "avg_inc": 0.028,
+     "up_prob": 45.7,
+     "high_days_pct": 2.1,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "10:09-10:12",
+     "n": 243,
+     "avg_cum_vs_open": 0.343,
+     "avg_inc": -0.049,
+     "up_prob": 39.5,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "10:12-10:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.353,
+     "avg_inc": 0.01,
+     "up_prob": 45.7,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:15-10:18",
+     "n": 243,
+     "avg_cum_vs_open": 0.365,
+     "avg_inc": 0.016,
+     "up_prob": 42.4,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:18-10:21",
+     "n": 243,
+     "avg_cum_vs_open": 0.382,
+     "avg_inc": 0.019,
+     "up_prob": 43.2,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "10:21-10:24",
+     "n": 243,
+     "avg_cum_vs_open": 0.379,
+     "avg_inc": 0.004,
+     "up_prob": 41.6,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:24-10:27",
+     "n": 243,
+     "avg_cum_vs_open": 0.383,
+     "avg_inc": 0.004,
+     "up_prob": 45.3,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "10:27-10:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.377,
+     "avg_inc": 0.0,
+     "up_prob": 42.4,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:30-10:33",
+     "n": 243,
+     "avg_cum_vs_open": 0.359,
+     "avg_inc": -0.02,
+     "up_prob": 43.6,
+     "high_days_pct": 0.0,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "10:33-10:36",
+     "n": 243,
+     "avg_cum_vs_open": 0.327,
+     "avg_inc": -0.035,
+     "up_prob": 36.6,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:36-10:39",
+     "n": 243,
+     "avg_cum_vs_open": 0.389,
+     "avg_inc": 0.048,
+     "up_prob": 47.7,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:39-10:42",
+     "n": 243,
+     "avg_cum_vs_open": 0.372,
+     "avg_inc": -0.018,
+     "up_prob": 40.3,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:42-10:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.401,
+     "avg_inc": 0.03,
+     "up_prob": 44.4,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "10:45-10:48",
+     "n": 243,
+     "avg_cum_vs_open": 0.414,
+     "avg_inc": 0.014,
+     "up_prob": 44.4,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:48-10:51",
+     "n": 243,
+     "avg_cum_vs_open": 0.435,
+     "avg_inc": 0.019,
+     "up_prob": 43.2,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:51-10:54",
+     "n": 243,
+     "avg_cum_vs_open": 0.44,
+     "avg_inc": 0.005,
+     "up_prob": 42.0,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:54-10:57",
+     "n": 243,
+     "avg_cum_vs_open": 0.474,
+     "avg_inc": 0.027,
+     "up_prob": 44.0,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "10:57-11:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.432,
+     "avg_inc": -0.034,
+     "up_prob": 35.4,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "11:00-11:03",
+     "n": 243,
+     "avg_cum_vs_open": 0.435,
+     "avg_inc": 0.005,
+     "up_prob": 41.2,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "11:03-11:06",
+     "n": 243,
+     "avg_cum_vs_open": 0.415,
+     "avg_inc": -0.017,
+     "up_prob": 38.3,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "11:06-11:09",
+     "n": 243,
+     "avg_cum_vs_open": 0.406,
+     "avg_inc": -0.009,
+     "up_prob": 40.3,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "11:09-11:12",
+     "n": 243,
+     "avg_cum_vs_open": 0.406,
+     "avg_inc": -0.001,
+     "up_prob": 41.2,
+     "high_days_pct": 0.8,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "11:12-11:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.374,
+     "avg_inc": -0.03,
+     "up_prob": 35.4,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "11:15-11:18",
+     "n": 243,
+     "avg_cum_vs_open": 0.416,
+     "avg_inc": 0.036,
+     "up_prob": 43.6,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "11:18-11:21",
+     "n": 243,
+     "avg_cum_vs_open": 0.43,
+     "avg_inc": 0.009,
+     "up_prob": 43.6,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "11:21-11:24",
+     "n": 243,
+     "avg_cum_vs_open": 0.433,
+     "avg_inc": 0.004,
+     "up_prob": 40.3,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "11:24-11:27",
+     "n": 243,
+     "avg_cum_vs_open": 0.453,
+     "avg_inc": 0.023,
+     "up_prob": 46.1,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "11:27-11:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.513,
+     "avg_inc": 0.062,
+     "up_prob": 46.5,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:00-13:03",
+     "n": 243,
+     "avg_cum_vs_open": 0.545,
+     "avg_inc": -0.011,
+     "up_prob": 40.3,
+     "high_days_pct": 2.9,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "13:03-13:06",
+     "n": 243,
+     "avg_cum_vs_open": 0.55,
+     "avg_inc": 0.009,
+     "up_prob": 44.0,
+     "high_days_pct": 0.8,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "13:06-13:09",
+     "n": 243,
+     "avg_cum_vs_open": 0.554,
+     "avg_inc": 0.007,
+     "up_prob": 40.3,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "13:09-13:12",
+     "n": 243,
+     "avg_cum_vs_open": 0.538,
+     "avg_inc": -0.019,
+     "up_prob": 37.0,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "13:12-13:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.532,
+     "avg_inc": -0.006,
+     "up_prob": 43.2,
+     "high_days_pct": 2.1,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "13:15-13:18",
+     "n": 243,
+     "avg_cum_vs_open": 0.529,
+     "avg_inc": -0.003,
+     "up_prob": 43.2,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:18-13:21",
+     "n": 243,
+     "avg_cum_vs_open": 0.563,
+     "avg_inc": 0.031,
+     "up_prob": 47.7,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:21-13:24",
+     "n": 243,
+     "avg_cum_vs_open": 0.578,
+     "avg_inc": 0.02,
+     "up_prob": 38.7,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "13:24-13:27",
+     "n": 243,
+     "avg_cum_vs_open": 0.556,
+     "avg_inc": -0.026,
+     "up_prob": 39.9,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "13:27-13:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": -0.001,
+     "up_prob": 39.1,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:30-13:33",
+     "n": 243,
+     "avg_cum_vs_open": 0.576,
+     "avg_inc": 0.024,
+     "up_prob": 47.7,
+     "high_days_pct": 1.2,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "13:33-13:36",
+     "n": 243,
+     "avg_cum_vs_open": 0.589,
+     "avg_inc": 0.013,
+     "up_prob": 42.4,
+     "high_days_pct": 2.1,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "13:36-13:39",
+     "n": 243,
+     "avg_cum_vs_open": 0.583,
+     "avg_inc": -0.003,
+     "up_prob": 44.9,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "13:39-13:42",
+     "n": 243,
+     "avg_cum_vs_open": 0.602,
+     "avg_inc": 0.018,
+     "up_prob": 39.1,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "13:42-13:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.577,
+     "avg_inc": -0.021,
+     "up_prob": 40.7,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:45-13:48",
+     "n": 243,
+     "avg_cum_vs_open": 0.604,
+     "avg_inc": 0.026,
+     "up_prob": 44.0,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:48-13:51",
+     "n": 243,
+     "avg_cum_vs_open": 0.586,
+     "avg_inc": -0.014,
+     "up_prob": 37.4,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "13:51-13:54",
+     "n": 243,
+     "avg_cum_vs_open": 0.585,
+     "avg_inc": -0.007,
+     "up_prob": 40.3,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "13:54-13:57",
+     "n": 243,
+     "avg_cum_vs_open": 0.562,
+     "avg_inc": -0.026,
+     "up_prob": 34.6,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "13:57-14:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.582,
+     "avg_inc": 0.022,
+     "up_prob": 39.5,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "14:00-14:03",
+     "n": 243,
+     "avg_cum_vs_open": 0.578,
+     "avg_inc": -0.004,
+     "up_prob": 44.0,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:03-14:06",
+     "n": 243,
+     "avg_cum_vs_open": 0.581,
+     "avg_inc": -0.003,
+     "up_prob": 39.1,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:06-14:09",
+     "n": 243,
+     "avg_cum_vs_open": 0.549,
+     "avg_inc": -0.033,
+     "up_prob": 38.3,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "14:09-14:12",
+     "n": 243,
+     "avg_cum_vs_open": 0.543,
+     "avg_inc": -0.005,
+     "up_prob": 41.2,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "14:12-14:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.532,
+     "avg_inc": -0.014,
+     "up_prob": 38.3,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "14:15-14:18",
+     "n": 243,
+     "avg_cum_vs_open": 0.533,
+     "avg_inc": -0.006,
+     "up_prob": 38.7,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:18-14:21",
+     "n": 243,
+     "avg_cum_vs_open": 0.544,
+     "avg_inc": -0.001,
+     "up_prob": 38.7,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:21-14:24",
+     "n": 243,
+     "avg_cum_vs_open": 0.573,
+     "avg_inc": 0.03,
+     "up_prob": 45.3,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "14:24-14:27",
+     "n": 243,
+     "avg_cum_vs_open": 0.572,
+     "avg_inc": 0.002,
+     "up_prob": 37.9,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "14:27-14:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.575,
+     "avg_inc": 0.005,
+     "up_prob": 41.6,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:30-14:33",
+     "n": 243,
+     "avg_cum_vs_open": 0.595,
+     "avg_inc": 0.018,
+     "up_prob": 44.4,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "14:33-14:36",
+     "n": 243,
+     "avg_cum_vs_open": 0.549,
+     "avg_inc": -0.049,
+     "up_prob": 38.3,
+     "high_days_pct": 1.6,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "14:36-14:39",
+     "n": 243,
+     "avg_cum_vs_open": 0.547,
+     "avg_inc": -0.004,
+     "up_prob": 38.3,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "14:39-14:42",
+     "n": 243,
+     "avg_cum_vs_open": 0.536,
+     "avg_inc": -0.017,
+     "up_prob": 34.6,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "14:42-14:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.519,
+     "avg_inc": -0.014,
+     "up_prob": 38.7,
+     "high_days_pct": 0.8,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "14:45-14:48",
+     "n": 243,
+     "avg_cum_vs_open": 0.537,
+     "avg_inc": 0.014,
+     "up_prob": 41.2,
+     "high_days_pct": 0.4,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "14:48-14:51",
+     "n": 243,
+     "avg_cum_vs_open": 0.521,
+     "avg_inc": -0.02,
+     "up_prob": 34.2,
+     "high_days_pct": 0.8,
+     "low_days_pct": 4.5
+    },
+    {
+     "bucket": "14:51-14:54",
+     "n": 243,
+     "avg_cum_vs_open": 0.557,
+     "avg_inc": 0.029,
+     "up_prob": 46.9,
+     "high_days_pct": 0.0,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "14:54-14:57",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": -0.012,
+     "up_prob": 36.2,
+     "high_days_pct": 1.2,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "14:57-15:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.564,
+     "avg_inc": 0.006,
+     "up_prob": 42.4,
+     "high_days_pct": 5.8,
+     "low_days_pct": 4.5
+    }
+   ],
+   "by_sh": {
+    "上证涨(>=+0.2%)": [
+     {
+      "bucket": "09:30-09:33",
+      "n": 91,
+      "avg_cum_vs_open": 0.132,
+      "avg_inc": 0.132,
+      "up_prob": 57.1,
+      "high_days_pct": 7.7,
+      "low_days_pct": 22.0
+     },
+     {
+      "bucket": "09:33-09:36",
+      "n": 91,
+      "avg_cum_vs_open": 0.247,
+      "avg_inc": 0.108,
+      "up_prob": 60.4,
+      "high_days_pct": 4.4,
+      "low_days_pct": 9.9
+     },
+     {
+      "bucket": "09:36-09:39",
+      "n": 91,
+      "avg_cum_vs_open": 0.37,
+      "avg_inc": 0.122,
+      "up_prob": 57.1,
+      "high_days_pct": 2.2,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "09:39-09:42",
+      "n": 91,
+      "avg_cum_vs_open": 0.414,
+      "avg_inc": 0.054,
+      "up_prob": 48.4,
+      "high_days_pct": 3.3,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "09:42-09:45",
+      "n": 91,
+      "avg_cum_vs_open": 0.474,
+      "avg_inc": 0.062,
+      "up_prob": 52.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "09:45-09:48",
+      "n": 91,
+      "avg_cum_vs_open": 0.517,
+      "avg_inc": 0.035,
+      "up_prob": 46.2,
+      "high_days_pct": 4.4,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "09:48-09:51",
+      "n": 91,
+      "avg_cum_vs_open": 0.564,
+      "avg_inc": 0.047,
+      "up_prob": 48.4,
+      "high_days_pct": 4.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "09:51-09:54",
+      "n": 91,
+      "avg_cum_vs_open": 0.627,
+      "avg_inc": 0.074,
+      "up_prob": 44.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "09:54-09:57",
+      "n": 91,
+      "avg_cum_vs_open": 0.519,
+      "avg_inc": -0.102,
+      "up_prob": 31.9,
+      "high_days_pct": 2.2,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "09:57-10:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.555,
+      "avg_inc": 0.029,
+      "up_prob": 50.5,
+      "high_days_pct": 3.3,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "10:00-10:03",
+      "n": 91,
+      "avg_cum_vs_open": 0.52,
+      "avg_inc": -0.037,
+      "up_prob": 50.5,
+      "high_days_pct": 3.3,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:03-10:06",
+      "n": 91,
+      "avg_cum_vs_open": 0.497,
+      "avg_inc": -0.028,
+      "up_prob": 47.3,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:06-10:09",
+      "n": 91,
+      "avg_cum_vs_open": 0.514,
+      "avg_inc": 0.027,
+      "up_prob": 56.0,
+      "high_days_pct": 2.2,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "10:09-10:12",
+      "n": 91,
+      "avg_cum_vs_open": 0.467,
+      "avg_inc": -0.048,
+      "up_prob": 45.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:12-10:15",
+      "n": 91,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": -0.007,
+      "up_prob": 42.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "10:15-10:18",
+      "n": 91,
+      "avg_cum_vs_open": 0.413,
+      "avg_inc": -0.046,
+      "up_prob": 35.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:18-10:21",
+      "n": 91,
+      "avg_cum_vs_open": 0.444,
+      "avg_inc": 0.025,
+      "up_prob": 42.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:21-10:24",
+      "n": 91,
+      "avg_cum_vs_open": 0.411,
+      "avg_inc": -0.013,
+      "up_prob": 36.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "10:24-10:27",
+      "n": 91,
+      "avg_cum_vs_open": 0.417,
+      "avg_inc": 0.01,
+      "up_prob": 45.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:27-10:30",
+      "n": 91,
+      "avg_cum_vs_open": 0.466,
+      "avg_inc": 0.053,
+      "up_prob": 49.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:33",
+      "n": 91,
+      "avg_cum_vs_open": 0.499,
+      "avg_inc": 0.026,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:33-10:36",
+      "n": 91,
+      "avg_cum_vs_open": 0.475,
+      "avg_inc": -0.029,
+      "up_prob": 37.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:36-10:39",
+      "n": 91,
+      "avg_cum_vs_open": 0.593,
+      "avg_inc": 0.106,
+      "up_prob": 53.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:39-10:42",
+      "n": 91,
+      "avg_cum_vs_open": 0.62,
+      "avg_inc": 0.025,
+      "up_prob": 41.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:42-10:45",
+      "n": 91,
+      "avg_cum_vs_open": 0.718,
+      "avg_inc": 0.091,
+      "up_prob": 53.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "10:45-10:48",
+      "n": 91,
+      "avg_cum_vs_open": 0.756,
+      "avg_inc": 0.037,
+      "up_prob": 50.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:48-10:51",
+      "n": 91,
+      "avg_cum_vs_open": 0.822,
+      "avg_inc": 0.058,
+      "up_prob": 47.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:51-10:54",
+      "n": 91,
+      "avg_cum_vs_open": 0.854,
+      "avg_inc": 0.037,
+      "up_prob": 47.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:54-10:57",
+      "n": 91,
+      "avg_cum_vs_open": 0.898,
+      "avg_inc": 0.026,
+      "up_prob": 47.3,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:57-11:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.858,
+      "avg_inc": -0.027,
+      "up_prob": 36.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:00-11:03",
+      "n": 91,
+      "avg_cum_vs_open": 0.879,
+      "avg_inc": 0.029,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:03-11:06",
+      "n": 91,
+      "avg_cum_vs_open": 0.892,
+      "avg_inc": 0.017,
+      "up_prob": 41.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:06-11:09",
+      "n": 91,
+      "avg_cum_vs_open": 0.945,
+      "avg_inc": 0.041,
+      "up_prob": 54.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:09-11:12",
+      "n": 91,
+      "avg_cum_vs_open": 0.944,
+      "avg_inc": -0.003,
+      "up_prob": 45.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:12-11:15",
+      "n": 91,
+      "avg_cum_vs_open": 0.919,
+      "avg_inc": -0.026,
+      "up_prob": 44.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "11:15-11:18",
+      "n": 91,
+      "avg_cum_vs_open": 1.02,
+      "avg_inc": 0.092,
+      "up_prob": 49.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "11:18-11:21",
+      "n": 91,
+      "avg_cum_vs_open": 1.003,
+      "avg_inc": -0.019,
+      "up_prob": 46.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:21-11:24",
+      "n": 91,
+      "avg_cum_vs_open": 1.069,
+      "avg_inc": 0.063,
+      "up_prob": 51.6,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:24-11:27",
+      "n": 91,
+      "avg_cum_vs_open": 1.136,
+      "avg_inc": 0.08,
+      "up_prob": 57.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:27-11:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.213,
+      "avg_inc": 0.08,
+      "up_prob": 48.4,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:00-13:03",
+      "n": 91,
+      "avg_cum_vs_open": 1.453,
+      "avg_inc": 0.151,
+      "up_prob": 49.5,
+      "high_days_pct": 4.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:03-13:06",
+      "n": 91,
+      "avg_cum_vs_open": 1.447,
+      "avg_inc": 0.002,
+      "up_prob": 36.3,
+      "high_days_pct": 2.2,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "13:06-13:09",
+      "n": 91,
+      "avg_cum_vs_open": 1.442,
+      "avg_inc": -0.002,
+      "up_prob": 44.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:09-13:12",
+      "n": 91,
+      "avg_cum_vs_open": 1.472,
+      "avg_inc": 0.019,
+      "up_prob": 36.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:12-13:15",
+      "n": 91,
+      "avg_cum_vs_open": 1.469,
+      "avg_inc": -0.002,
+      "up_prob": 47.3,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:15-13:18",
+      "n": 91,
+      "avg_cum_vs_open": 1.474,
+      "avg_inc": 0.013,
+      "up_prob": 49.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:18-13:21",
+      "n": 91,
+      "avg_cum_vs_open": 1.459,
+      "avg_inc": -0.018,
+      "up_prob": 41.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "13:21-13:24",
+      "n": 91,
+      "avg_cum_vs_open": 1.496,
+      "avg_inc": 0.036,
+      "up_prob": 42.9,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:24-13:27",
+      "n": 91,
+      "avg_cum_vs_open": 1.483,
+      "avg_inc": -0.019,
+      "up_prob": 45.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:27-13:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.498,
+      "avg_inc": 0.019,
+      "up_prob": 44.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:30-13:33",
+      "n": 91,
+      "avg_cum_vs_open": 1.578,
+      "avg_inc": 0.081,
+      "up_prob": 57.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:33-13:36",
+      "n": 91,
+      "avg_cum_vs_open": 1.627,
+      "avg_inc": 0.045,
+      "up_prob": 48.4,
+      "high_days_pct": 3.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:36-13:39",
+      "n": 91,
+      "avg_cum_vs_open": 1.644,
+      "avg_inc": 0.014,
+      "up_prob": 49.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:39-13:42",
+      "n": 91,
+      "avg_cum_vs_open": 1.721,
+      "avg_inc": 0.069,
+      "up_prob": 49.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:42-13:45",
+      "n": 91,
+      "avg_cum_vs_open": 1.709,
+      "avg_inc": -0.006,
+      "up_prob": 40.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:45-13:48",
+      "n": 91,
+      "avg_cum_vs_open": 1.75,
+      "avg_inc": 0.036,
+      "up_prob": 48.4,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:48-13:51",
+      "n": 91,
+      "avg_cum_vs_open": 1.756,
+      "avg_inc": 0.009,
+      "up_prob": 42.9,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:51-13:54",
+      "n": 91,
+      "avg_cum_vs_open": 1.743,
+      "avg_inc": -0.027,
+      "up_prob": 38.5,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:54-13:57",
+      "n": 91,
+      "avg_cum_vs_open": 1.708,
+      "avg_inc": -0.036,
+      "up_prob": 34.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:57-14:00",
+      "n": 91,
+      "avg_cum_vs_open": 1.738,
+      "avg_inc": 0.041,
+      "up_prob": 37.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:03",
+      "n": 91,
+      "avg_cum_vs_open": 1.802,
+      "avg_inc": 0.054,
+      "up_prob": 52.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:03-14:06",
+      "n": 91,
+      "avg_cum_vs_open": 1.817,
+      "avg_inc": 0.006,
+      "up_prob": 45.1,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:06-14:09",
+      "n": 91,
+      "avg_cum_vs_open": 1.8,
+      "avg_inc": -0.016,
+      "up_prob": 45.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:09-14:12",
+      "n": 91,
+      "avg_cum_vs_open": 1.753,
+      "avg_inc": -0.046,
+      "up_prob": 36.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:12-14:15",
+      "n": 91,
+      "avg_cum_vs_open": 1.765,
+      "avg_inc": 0.006,
+      "up_prob": 39.6,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "14:15-14:18",
+      "n": 91,
+      "avg_cum_vs_open": 1.782,
+      "avg_inc": 0.016,
+      "up_prob": 44.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:18-14:21",
+      "n": 91,
+      "avg_cum_vs_open": 1.811,
+      "avg_inc": 0.019,
+      "up_prob": 41.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:21-14:24",
+      "n": 91,
+      "avg_cum_vs_open": 1.871,
+      "avg_inc": 0.058,
+      "up_prob": 53.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:24-14:27",
+      "n": 91,
+      "avg_cum_vs_open": 1.885,
+      "avg_inc": 0.02,
+      "up_prob": 39.6,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:27-14:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.915,
+      "avg_inc": 0.035,
+      "up_prob": 50.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:30-14:33",
+      "n": 91,
+      "avg_cum_vs_open": 1.972,
+      "avg_inc": 0.047,
+      "up_prob": 51.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:33-14:36",
+      "n": 91,
+      "avg_cum_vs_open": 1.984,
+      "avg_inc": 0.004,
+      "up_prob": 46.2,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:36-14:39",
+      "n": 91,
+      "avg_cum_vs_open": 2.028,
+      "avg_inc": 0.034,
+      "up_prob": 45.1,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:39-14:42",
+      "n": 91,
+      "avg_cum_vs_open": 2.058,
+      "avg_inc": 0.022,
+      "up_prob": 42.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:42-14:45",
+      "n": 91,
+      "avg_cum_vs_open": 2.081,
+      "avg_inc": 0.026,
+      "up_prob": 47.3,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:45-14:48",
+      "n": 91,
+      "avg_cum_vs_open": 2.113,
+      "avg_inc": 0.028,
+      "up_prob": 47.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:48-14:51",
+      "n": 91,
+      "avg_cum_vs_open": 2.156,
+      "avg_inc": 0.045,
+      "up_prob": 41.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:51-14:54",
+      "n": 91,
+      "avg_cum_vs_open": 2.205,
+      "avg_inc": 0.044,
+      "up_prob": 47.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:54-14:57",
+      "n": 91,
+      "avg_cum_vs_open": 2.229,
+      "avg_inc": 0.02,
+      "up_prob": 39.6,
+      "high_days_pct": 3.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:57-15:00",
+      "n": 91,
+      "avg_cum_vs_open": 2.278,
+      "avg_inc": 0.043,
+      "up_prob": 49.5,
+      "high_days_pct": 11.0,
+      "low_days_pct": 1.1
+     }
+    ],
+    "上证跌(<=-0.2%)": [
+     {
+      "bucket": "09:30-09:33",
+      "n": 88,
+      "avg_cum_vs_open": 0.36,
+      "avg_inc": 0.36,
+      "up_prob": 61.4,
+      "high_days_pct": 20.5,
+      "low_days_pct": 20.5
+     },
+     {
+      "bucket": "09:33-09:36",
+      "n": 88,
+      "avg_cum_vs_open": 0.41,
+      "avg_inc": 0.035,
+      "up_prob": 46.6,
+      "high_days_pct": 5.7,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "09:36-09:39",
+      "n": 88,
+      "avg_cum_vs_open": 0.434,
+      "avg_inc": 0.016,
+      "up_prob": 47.7,
+      "high_days_pct": 8.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "09:39-09:42",
+      "n": 88,
+      "avg_cum_vs_open": 0.393,
+      "avg_inc": -0.032,
+      "up_prob": 43.2,
+      "high_days_pct": 3.4,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "09:42-09:45",
+      "n": 88,
+      "avg_cum_vs_open": 0.375,
+      "avg_inc": -0.01,
+      "up_prob": 47.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "09:45-09:48",
+      "n": 88,
+      "avg_cum_vs_open": 0.377,
+      "avg_inc": 0.017,
+      "up_prob": 46.6,
+      "high_days_pct": 3.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "09:48-09:51",
+      "n": 88,
+      "avg_cum_vs_open": 0.365,
+      "avg_inc": -0.015,
+      "up_prob": 44.3,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "09:51-09:54",
+      "n": 88,
+      "avg_cum_vs_open": 0.39,
+      "avg_inc": 0.035,
+      "up_prob": 48.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "09:54-09:57",
+      "n": 88,
+      "avg_cum_vs_open": 0.409,
+      "avg_inc": 0.019,
+      "up_prob": 40.9,
+      "high_days_pct": 2.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "09:57-10:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.356,
+      "avg_inc": -0.045,
+      "up_prob": 37.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:00-10:03",
+      "n": 88,
+      "avg_cum_vs_open": 0.322,
+      "avg_inc": -0.012,
+      "up_prob": 37.5,
+      "high_days_pct": 4.5,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:03-10:06",
+      "n": 88,
+      "avg_cum_vs_open": 0.326,
+      "avg_inc": 0.003,
+      "up_prob": 46.6,
+      "high_days_pct": 3.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:06-10:09",
+      "n": 88,
+      "avg_cum_vs_open": 0.375,
+      "avg_inc": 0.057,
+      "up_prob": 42.0,
+      "high_days_pct": 2.3,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:09-10:12",
+      "n": 88,
+      "avg_cum_vs_open": 0.322,
+      "avg_inc": -0.048,
+      "up_prob": 38.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:12-10:15",
+      "n": 88,
+      "avg_cum_vs_open": 0.326,
+      "avg_inc": 0.008,
+      "up_prob": 45.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:15-10:18",
+      "n": 88,
+      "avg_cum_vs_open": 0.339,
+      "avg_inc": 0.029,
+      "up_prob": 42.0,
+      "high_days_pct": 2.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:18-10:21",
+      "n": 88,
+      "avg_cum_vs_open": 0.335,
+      "avg_inc": 0.005,
+      "up_prob": 44.3,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:21-10:24",
+      "n": 88,
+      "avg_cum_vs_open": 0.378,
+      "avg_inc": 0.045,
+      "up_prob": 44.3,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:24-10:27",
+      "n": 88,
+      "avg_cum_vs_open": 0.384,
+      "avg_inc": 0.003,
+      "up_prob": 43.2,
+      "high_days_pct": 2.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:27-10:30",
+      "n": 88,
+      "avg_cum_vs_open": 0.366,
+      "avg_inc": -0.008,
+      "up_prob": 39.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:33",
+      "n": 88,
+      "avg_cum_vs_open": 0.304,
+      "avg_inc": -0.058,
+      "up_prob": 40.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:33-10:36",
+      "n": 88,
+      "avg_cum_vs_open": 0.281,
+      "avg_inc": -0.027,
+      "up_prob": 37.5,
+      "high_days_pct": 2.3,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:36-10:39",
+      "n": 88,
+      "avg_cum_vs_open": 0.282,
+      "avg_inc": -0.018,
+      "up_prob": 37.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:39-10:42",
+      "n": 88,
+      "avg_cum_vs_open": 0.214,
+      "avg_inc": -0.072,
+      "up_prob": 36.4,
+      "high_days_pct": 4.5,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:42-10:45",
+      "n": 88,
+      "avg_cum_vs_open": 0.232,
+      "avg_inc": 0.016,
+      "up_prob": 42.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:45-10:48",
+      "n": 88,
+      "avg_cum_vs_open": 0.24,
+      "avg_inc": 0.01,
+      "up_prob": 45.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:48-10:51",
+      "n": 88,
+      "avg_cum_vs_open": 0.254,
+      "avg_inc": 0.014,
+      "up_prob": 45.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:51-10:54",
+      "n": 88,
+      "avg_cum_vs_open": 0.209,
+      "avg_inc": -0.037,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:54-10:57",
+      "n": 88,
+      "avg_cum_vs_open": 0.243,
+      "avg_inc": 0.036,
+      "up_prob": 43.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:57-11:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.187,
+      "avg_inc": -0.052,
+      "up_prob": 29.5,
+      "high_days_pct": 3.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:00-11:03",
+      "n": 88,
+      "avg_cum_vs_open": 0.213,
+      "avg_inc": 0.025,
+      "up_prob": 39.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:03-11:06",
+      "n": 88,
+      "avg_cum_vs_open": 0.13,
+      "avg_inc": -0.082,
+      "up_prob": 28.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:06-11:09",
+      "n": 88,
+      "avg_cum_vs_open": 0.089,
+      "avg_inc": -0.034,
+      "up_prob": 30.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:09-11:12",
+      "n": 88,
+      "avg_cum_vs_open": 0.051,
+      "avg_inc": -0.034,
+      "up_prob": 34.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:12-11:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.001,
+      "avg_inc": -0.048,
+      "up_prob": 28.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:15-11:18",
+      "n": 88,
+      "avg_cum_vs_open": -0.028,
+      "avg_inc": -0.022,
+      "up_prob": 39.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:18-11:21",
+      "n": 88,
+      "avg_cum_vs_open": -0.0,
+      "avg_inc": 0.019,
+      "up_prob": 44.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:21-11:24",
+      "n": 88,
+      "avg_cum_vs_open": -0.084,
+      "avg_inc": -0.081,
+      "up_prob": 29.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:24-11:27",
+      "n": 88,
+      "avg_cum_vs_open": -0.078,
+      "avg_inc": 0.002,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:27-11:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.017,
+      "avg_inc": 0.066,
+      "up_prob": 47.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:00-13:03",
+      "n": 88,
+      "avg_cum_vs_open": -0.176,
+      "avg_inc": -0.16,
+      "up_prob": 35.2,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:03-13:06",
+      "n": 88,
+      "avg_cum_vs_open": -0.175,
+      "avg_inc": 0.001,
+      "up_prob": 50.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:06-13:09",
+      "n": 88,
+      "avg_cum_vs_open": -0.161,
+      "avg_inc": 0.024,
+      "up_prob": 38.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:09-13:12",
+      "n": 88,
+      "avg_cum_vs_open": -0.206,
+      "avg_inc": -0.045,
+      "up_prob": 35.2,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:12-13:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.269,
+      "avg_inc": -0.056,
+      "up_prob": 36.4,
+      "high_days_pct": 3.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:15-13:18",
+      "n": 88,
+      "avg_cum_vs_open": -0.328,
+      "avg_inc": -0.065,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:18-13:21",
+      "n": 88,
+      "avg_cum_vs_open": -0.263,
+      "avg_inc": 0.067,
+      "up_prob": 53.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:21-13:24",
+      "n": 88,
+      "avg_cum_vs_open": -0.246,
+      "avg_inc": 0.026,
+      "up_prob": 33.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:24-13:27",
+      "n": 88,
+      "avg_cum_vs_open": -0.286,
+      "avg_inc": -0.035,
+      "up_prob": 35.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:27-13:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.321,
+      "avg_inc": -0.02,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:30-13:33",
+      "n": 88,
+      "avg_cum_vs_open": -0.32,
+      "avg_inc": -0.005,
+      "up_prob": 45.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:33-13:36",
+      "n": 88,
+      "avg_cum_vs_open": -0.314,
+      "avg_inc": 0.007,
+      "up_prob": 42.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:36-13:39",
+      "n": 88,
+      "avg_cum_vs_open": -0.357,
+      "avg_inc": -0.035,
+      "up_prob": 39.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:39-13:42",
+      "n": 88,
+      "avg_cum_vs_open": -0.38,
+      "avg_inc": -0.024,
+      "up_prob": 29.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:42-13:45",
+      "n": 88,
+      "avg_cum_vs_open": -0.399,
+      "avg_inc": -0.019,
+      "up_prob": 44.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:45-13:48",
+      "n": 88,
+      "avg_cum_vs_open": -0.409,
+      "avg_inc": -0.002,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "13:48-13:51",
+      "n": 88,
+      "avg_cum_vs_open": -0.453,
+      "avg_inc": -0.034,
+      "up_prob": 33.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:51-13:54",
+      "n": 88,
+      "avg_cum_vs_open": -0.473,
+      "avg_inc": -0.027,
+      "up_prob": 35.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:54-13:57",
+      "n": 88,
+      "avg_cum_vs_open": -0.492,
+      "avg_inc": -0.023,
+      "up_prob": 34.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:57-14:00",
+      "n": 88,
+      "avg_cum_vs_open": -0.472,
+      "avg_inc": 0.024,
+      "up_prob": 38.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:03",
+      "n": 88,
+      "avg_cum_vs_open": -0.538,
+      "avg_inc": -0.06,
+      "up_prob": 35.2,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "14:03-14:06",
+      "n": 88,
+      "avg_cum_vs_open": -0.535,
+      "avg_inc": -0.006,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:06-14:09",
+      "n": 88,
+      "avg_cum_vs_open": -0.589,
+      "avg_inc": -0.06,
+      "up_prob": 29.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:09-14:12",
+      "n": 88,
+      "avg_cum_vs_open": -0.547,
+      "avg_inc": 0.043,
+      "up_prob": 43.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:12-14:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.581,
+      "avg_inc": -0.039,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:15-14:18",
+      "n": 88,
+      "avg_cum_vs_open": -0.597,
+      "avg_inc": -0.023,
+      "up_prob": 35.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:18-14:21",
+      "n": 88,
+      "avg_cum_vs_open": -0.631,
+      "avg_inc": -0.043,
+      "up_prob": 34.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:21-14:24",
+      "n": 88,
+      "avg_cum_vs_open": -0.642,
+      "avg_inc": -0.009,
+      "up_prob": 37.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:24-14:27",
+      "n": 88,
+      "avg_cum_vs_open": -0.676,
+      "avg_inc": -0.034,
+      "up_prob": 34.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:27-14:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.709,
+      "avg_inc": -0.029,
+      "up_prob": 38.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:30-14:33",
+      "n": 88,
+      "avg_cum_vs_open": -0.747,
+      "avg_inc": -0.027,
+      "up_prob": 35.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:33-14:36",
+      "n": 88,
+      "avg_cum_vs_open": -0.847,
+      "avg_inc": -0.1,
+      "up_prob": 36.4,
+      "high_days_pct": 2.3,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:36-14:39",
+      "n": 88,
+      "avg_cum_vs_open": -0.883,
+      "avg_inc": -0.033,
+      "up_prob": 31.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:39-14:42",
+      "n": 88,
+      "avg_cum_vs_open": -0.944,
+      "avg_inc": -0.07,
+      "up_prob": 27.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:42-14:45",
+      "n": 88,
+      "avg_cum_vs_open": -0.985,
+      "avg_inc": -0.045,
+      "up_prob": 38.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "14:45-14:48",
+      "n": 88,
+      "avg_cum_vs_open": -0.998,
+      "avg_inc": -0.013,
+      "up_prob": 35.2,
+      "high_days_pct": 1.1,
+      "low_days_pct": 5.7
+     },
+     {
+      "bucket": "14:48-14:51",
+      "n": 88,
+      "avg_cum_vs_open": -1.068,
+      "avg_inc": -0.083,
+      "up_prob": 29.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 11.4
+     },
+     {
+      "bucket": "14:51-14:54",
+      "n": 88,
+      "avg_cum_vs_open": -1.057,
+      "avg_inc": 0.005,
+      "up_prob": 46.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "14:54-14:57",
+      "n": 88,
+      "avg_cum_vs_open": -1.104,
+      "avg_inc": -0.054,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 4.5
+     },
+     {
+      "bucket": "14:57-15:00",
+      "n": 88,
+      "avg_cum_vs_open": -1.129,
+      "avg_inc": -0.034,
+      "up_prob": 34.1,
+      "high_days_pct": 2.3,
+      "low_days_pct": 11.4
+     }
+    ],
+    "上证平": [
+     {
+      "bucket": "09:30-09:33",
+      "n": 64,
+      "avg_cum_vs_open": 0.16,
+      "avg_inc": 0.16,
+      "up_prob": 51.6,
+      "high_days_pct": 23.4,
+      "low_days_pct": 17.2
+     },
+     {
+      "bucket": "09:33-09:36",
+      "n": 64,
+      "avg_cum_vs_open": 0.088,
+      "avg_inc": -0.085,
+      "up_prob": 37.5,
+      "high_days_pct": 4.7,
+      "low_days_pct": 7.8
+     },
+     {
+      "bucket": "09:36-09:39",
+      "n": 64,
+      "avg_cum_vs_open": 0.037,
+      "avg_inc": -0.054,
+      "up_prob": 42.2,
+      "high_days_pct": 3.1,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "09:39-09:42",
+      "n": 64,
+      "avg_cum_vs_open": -0.008,
+      "avg_inc": -0.037,
+      "up_prob": 45.3,
+      "high_days_pct": 1.6,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "09:42-09:45",
+      "n": 64,
+      "avg_cum_vs_open": -0.033,
+      "avg_inc": -0.035,
+      "up_prob": 35.9,
+      "high_days_pct": 1.6,
+      "low_days_pct": 6.2
+     },
+     {
+      "bucket": "09:45-09:48",
+      "n": 64,
+      "avg_cum_vs_open": 0.048,
+      "avg_inc": 0.084,
+      "up_prob": 50.0,
+      "high_days_pct": 4.7,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "09:48-09:51",
+      "n": 64,
+      "avg_cum_vs_open": 0.123,
+      "avg_inc": 0.086,
+      "up_prob": 57.8,
+      "high_days_pct": 3.1,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "09:51-09:54",
+      "n": 64,
+      "avg_cum_vs_open": 0.213,
+      "avg_inc": 0.08,
+      "up_prob": 54.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "09:54-09:57",
+      "n": 64,
+      "avg_cum_vs_open": 0.237,
+      "avg_inc": 0.008,
+      "up_prob": 42.2,
+      "high_days_pct": 4.7,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "09:57-10:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.237,
+      "avg_inc": -0.001,
+      "up_prob": 46.9,
+      "high_days_pct": 4.7,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:00-10:03",
+      "n": 64,
+      "avg_cum_vs_open": 0.206,
+      "avg_inc": -0.026,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:03-10:06",
+      "n": 64,
+      "avg_cum_vs_open": 0.249,
+      "avg_inc": 0.05,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:06-10:09",
+      "n": 64,
+      "avg_cum_vs_open": 0.249,
+      "avg_inc": -0.008,
+      "up_prob": 35.9,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:09-10:12",
+      "n": 64,
+      "avg_cum_vs_open": 0.196,
+      "avg_inc": -0.054,
+      "up_prob": 32.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:12-10:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.246,
+      "avg_inc": 0.035,
+      "up_prob": 50.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:15-10:18",
+      "n": 64,
+      "avg_cum_vs_open": 0.331,
+      "avg_inc": 0.083,
+      "up_prob": 53.1,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:18-10:21",
+      "n": 64,
+      "avg_cum_vs_open": 0.359,
+      "avg_inc": 0.032,
+      "up_prob": 42.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:21-10:24",
+      "n": 64,
+      "avg_cum_vs_open": 0.333,
+      "avg_inc": -0.027,
+      "up_prob": 45.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:24-10:27",
+      "n": 64,
+      "avg_cum_vs_open": 0.333,
+      "avg_inc": -0.004,
+      "up_prob": 48.4,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:27-10:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.265,
+      "avg_inc": -0.063,
+      "up_prob": 35.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:33",
+      "n": 64,
+      "avg_cum_vs_open": 0.236,
+      "avg_inc": -0.033,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "10:33-10:36",
+      "n": 64,
+      "avg_cum_vs_open": 0.179,
+      "avg_inc": -0.053,
+      "up_prob": 34.4,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:36-10:39",
+      "n": 64,
+      "avg_cum_vs_open": 0.246,
+      "avg_inc": 0.055,
+      "up_prob": 53.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:39-10:42",
+      "n": 64,
+      "avg_cum_vs_open": 0.236,
+      "avg_inc": -0.003,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:42-10:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.182,
+      "avg_inc": -0.037,
+      "up_prob": 34.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "10:45-10:48",
+      "n": 64,
+      "avg_cum_vs_open": 0.167,
+      "avg_inc": -0.013,
+      "up_prob": 34.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:48-10:51",
+      "n": 64,
+      "avg_cum_vs_open": 0.133,
+      "avg_inc": -0.028,
+      "up_prob": 34.4,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:51-10:54",
+      "n": 64,
+      "avg_cum_vs_open": 0.171,
+      "avg_inc": 0.02,
+      "up_prob": 42.2,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:54-10:57",
+      "n": 64,
+      "avg_cum_vs_open": 0.189,
+      "avg_inc": 0.014,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:57-11:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.162,
+      "avg_inc": -0.018,
+      "up_prob": 42.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:00-11:03",
+      "n": 64,
+      "avg_cum_vs_open": 0.108,
+      "avg_inc": -0.055,
+      "up_prob": 32.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:03-11:06",
+      "n": 64,
+      "avg_cum_vs_open": 0.13,
+      "avg_inc": 0.025,
+      "up_prob": 46.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:06-11:09",
+      "n": 64,
+      "avg_cum_vs_open": 0.076,
+      "avg_inc": -0.044,
+      "up_prob": 32.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:09-11:12",
+      "n": 64,
+      "avg_cum_vs_open": 0.13,
+      "avg_inc": 0.048,
+      "up_prob": 45.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "11:12-11:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.113,
+      "avg_inc": -0.012,
+      "up_prob": 32.8,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:15-11:18",
+      "n": 64,
+      "avg_cum_vs_open": 0.167,
+      "avg_inc": 0.038,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "11:18-11:21",
+      "n": 64,
+      "avg_cum_vs_open": 0.207,
+      "avg_inc": 0.035,
+      "up_prob": 39.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:21-11:24",
+      "n": 64,
+      "avg_cum_vs_open": 0.242,
+      "avg_inc": 0.036,
+      "up_prob": 39.1,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:24-11:27",
+      "n": 64,
+      "avg_cum_vs_open": 0.212,
+      "avg_inc": -0.029,
+      "up_prob": 42.2,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:27-11:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.247,
+      "avg_inc": 0.03,
+      "up_prob": 42.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:00-13:03",
+      "n": 64,
+      "avg_cum_vs_open": 0.245,
+      "avg_inc": -0.035,
+      "up_prob": 34.4,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:03-13:06",
+      "n": 64,
+      "avg_cum_vs_open": 0.27,
+      "avg_inc": 0.03,
+      "up_prob": 46.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:06-13:09",
+      "n": 64,
+      "avg_cum_vs_open": 0.274,
+      "avg_inc": -0.003,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:09-13:12",
+      "n": 64,
+      "avg_cum_vs_open": 0.233,
+      "avg_inc": -0.036,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:12-13:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.3,
+      "avg_inc": 0.057,
+      "up_prob": 46.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:15-13:18",
+      "n": 64,
+      "avg_cum_vs_open": 0.363,
+      "avg_inc": 0.061,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:18-13:21",
+      "n": 64,
+      "avg_cum_vs_open": 0.424,
+      "avg_inc": 0.052,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:21-13:24",
+      "n": 64,
+      "avg_cum_vs_open": 0.408,
+      "avg_inc": -0.01,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:24-13:27",
+      "n": 64,
+      "avg_cum_vs_open": 0.395,
+      "avg_inc": -0.023,
+      "up_prob": 39.1,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:27-13:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.394,
+      "avg_inc": -0.006,
+      "up_prob": 35.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:30-13:33",
+      "n": 64,
+      "avg_cum_vs_open": 0.384,
+      "avg_inc": -0.017,
+      "up_prob": 37.5,
+      "high_days_pct": 3.1,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:33-13:36",
+      "n": 64,
+      "avg_cum_vs_open": 0.356,
+      "avg_inc": -0.025,
+      "up_prob": 34.4,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:36-13:39",
+      "n": 64,
+      "avg_cum_vs_open": 0.365,
+      "avg_inc": 0.017,
+      "up_prob": 45.3,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:39-13:42",
+      "n": 64,
+      "avg_cum_vs_open": 0.363,
+      "avg_inc": 0.001,
+      "up_prob": 37.5,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:42-13:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.309,
+      "avg_inc": -0.045,
+      "up_prob": 35.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:45-13:48",
+      "n": 64,
+      "avg_cum_vs_open": 0.368,
+      "avg_inc": 0.052,
+      "up_prob": 48.4,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:48-13:51",
+      "n": 64,
+      "avg_cum_vs_open": 0.349,
+      "avg_inc": -0.019,
+      "up_prob": 35.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:51-13:54",
+      "n": 64,
+      "avg_cum_vs_open": 0.394,
+      "avg_inc": 0.05,
+      "up_prob": 50.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:54-13:57",
+      "n": 64,
+      "avg_cum_vs_open": 0.381,
+      "avg_inc": -0.016,
+      "up_prob": 35.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:57-14:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.386,
+      "avg_inc": -0.007,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:03",
+      "n": 64,
+      "avg_cum_vs_open": 0.37,
+      "avg_inc": -0.009,
+      "up_prob": 43.8,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:03-14:06",
+      "n": 64,
+      "avg_cum_vs_open": 0.358,
+      "avg_inc": -0.011,
+      "up_prob": 34.4,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:06-14:09",
+      "n": 64,
+      "avg_cum_vs_open": 0.336,
+      "avg_inc": -0.022,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:09-14:12",
+      "n": 64,
+      "avg_cum_vs_open": 0.32,
+      "avg_inc": -0.011,
+      "up_prob": 45.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:12-14:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.311,
+      "avg_inc": -0.008,
+      "up_prob": 39.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "14:15-14:18",
+      "n": 64,
+      "avg_cum_vs_open": 0.31,
+      "avg_inc": -0.013,
+      "up_prob": 35.9,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:18-14:21",
+      "n": 64,
+      "avg_cum_vs_open": 0.357,
+      "avg_inc": 0.029,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:21-14:24",
+      "n": 64,
+      "avg_cum_vs_open": 0.397,
+      "avg_inc": 0.043,
+      "up_prob": 43.8,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:24-14:27",
+      "n": 64,
+      "avg_cum_vs_open": 0.421,
+      "avg_inc": 0.025,
+      "up_prob": 40.6,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:27-14:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.435,
+      "avg_inc": 0.009,
+      "up_prob": 32.8,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:30-14:33",
+      "n": 64,
+      "avg_cum_vs_open": 0.481,
+      "avg_inc": 0.04,
+      "up_prob": 46.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:33-14:36",
+      "n": 64,
+      "avg_cum_vs_open": 0.427,
+      "avg_inc": -0.052,
+      "up_prob": 29.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:36-14:39",
+      "n": 64,
+      "avg_cum_vs_open": 0.406,
+      "avg_inc": -0.017,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:39-14:42",
+      "n": 64,
+      "avg_cum_vs_open": 0.408,
+      "avg_inc": 0.002,
+      "up_prob": 32.8,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:42-14:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.368,
+      "avg_inc": -0.028,
+      "up_prob": 26.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:45-14:48",
+      "n": 64,
+      "avg_cum_vs_open": 0.404,
+      "avg_inc": 0.03,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:48-14:51",
+      "n": 64,
+      "avg_cum_vs_open": 0.384,
+      "avg_inc": -0.026,
+      "up_prob": 29.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:51-14:54",
+      "n": 64,
+      "avg_cum_vs_open": 0.434,
+      "avg_inc": 0.041,
+      "up_prob": 46.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:54-14:57",
+      "n": 64,
+      "avg_cum_vs_open": 0.427,
+      "avg_inc": -0.001,
+      "up_prob": 31.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "14:57-15:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": 0.011,
+      "up_prob": 43.8,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     }
+    ]
+   }
+  },
+  "5min": {
+   "minutes": 5,
+   "all": [
+    {
+     "bucket": "09:30-09:35",
+     "n": 243,
+     "avg_cum_vs_open": 0.193,
+     "avg_inc": 0.193,
+     "up_prob": 55.1,
+     "high_days_pct": 19.3,
+     "low_days_pct": 23.9
+    },
+    {
+     "bucket": "09:35-09:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.276,
+     "avg_inc": 0.085,
+     "up_prob": 49.8,
+     "high_days_pct": 6.6,
+     "low_days_pct": 4.9
+    },
+    {
+     "bucket": "09:40-09:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.305,
+     "avg_inc": 0.022,
+     "up_prob": 47.7,
+     "high_days_pct": 3.7,
+     "low_days_pct": 4.9
+    },
+    {
+     "bucket": "09:45-09:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.354,
+     "avg_inc": 0.053,
+     "up_prob": 47.3,
+     "high_days_pct": 5.8,
+     "low_days_pct": 4.1
+    },
+    {
+     "bucket": "09:50-09:55",
+     "n": 243,
+     "avg_cum_vs_open": 0.433,
+     "avg_inc": 0.079,
+     "up_prob": 50.6,
+     "high_days_pct": 2.5,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "09:55-10:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.399,
+     "avg_inc": -0.034,
+     "up_prob": 44.0,
+     "high_days_pct": 4.5,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "10:00-10:05",
+     "n": 243,
+     "avg_cum_vs_open": 0.382,
+     "avg_inc": -0.008,
+     "up_prob": 46.1,
+     "high_days_pct": 4.5,
+     "low_days_pct": 2.9
+    },
+    {
+     "bucket": "10:05-10:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.374,
+     "avg_inc": -0.013,
+     "up_prob": 44.9,
+     "high_days_pct": 2.5,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "10:10-10:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.353,
+     "avg_inc": -0.023,
+     "up_prob": 39.9,
+     "high_days_pct": 0.0,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "10:15-10:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.386,
+     "avg_inc": 0.036,
+     "up_prob": 42.8,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:20-10:25",
+     "n": 243,
+     "avg_cum_vs_open": 0.365,
+     "avg_inc": -0.017,
+     "up_prob": 38.3,
+     "high_days_pct": 0.8,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "10:25-10:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.377,
+     "avg_inc": 0.011,
+     "up_prob": 44.4,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:30-10:35",
+     "n": 243,
+     "avg_cum_vs_open": 0.346,
+     "avg_inc": -0.033,
+     "up_prob": 41.6,
+     "high_days_pct": 1.2,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "10:35-10:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.374,
+     "avg_inc": 0.028,
+     "up_prob": 44.0,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:40-10:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.401,
+     "avg_inc": 0.033,
+     "up_prob": 43.6,
+     "high_days_pct": 1.2,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "10:45-10:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.426,
+     "avg_inc": 0.024,
+     "up_prob": 43.6,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "10:50-10:55",
+     "n": 243,
+     "avg_cum_vs_open": 0.445,
+     "avg_inc": 0.013,
+     "up_prob": 40.7,
+     "high_days_pct": 1.2,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "10:55-11:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.432,
+     "avg_inc": -0.016,
+     "up_prob": 40.3,
+     "high_days_pct": 2.1,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "11:00-11:05",
+     "n": 243,
+     "avg_cum_vs_open": 0.417,
+     "avg_inc": -0.013,
+     "up_prob": 39.9,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "11:05-11:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.425,
+     "avg_inc": 0.006,
+     "up_prob": 40.7,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "11:10-11:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.374,
+     "avg_inc": -0.051,
+     "up_prob": 36.6,
+     "high_days_pct": 0.8,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "11:15-11:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.416,
+     "avg_inc": 0.037,
+     "up_prob": 45.7,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "11:20-11:25",
+     "n": 243,
+     "avg_cum_vs_open": 0.416,
+     "avg_inc": 0.004,
+     "up_prob": 43.2,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "11:25-11:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.513,
+     "avg_inc": 0.094,
+     "up_prob": 47.3,
+     "high_days_pct": 2.1,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:00-13:05",
+     "n": 243,
+     "avg_cum_vs_open": 0.554,
+     "avg_inc": -0.003,
+     "up_prob": 44.0,
+     "high_days_pct": 3.7,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "13:05-13:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.552,
+     "avg_inc": 0.002,
+     "up_prob": 43.2,
+     "high_days_pct": 0.0,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:10-13:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.532,
+     "avg_inc": -0.016,
+     "up_prob": 43.2,
+     "high_days_pct": 2.5,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "13:15-13:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.537,
+     "avg_inc": 0.004,
+     "up_prob": 42.0,
+     "high_days_pct": 0.0,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "13:20-13:25",
+     "n": 243,
+     "avg_cum_vs_open": 0.557,
+     "avg_inc": 0.016,
+     "up_prob": 40.7,
+     "high_days_pct": 0.4,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "13:25-13:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": -0.004,
+     "up_prob": 43.2,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "13:30-13:35",
+     "n": 243,
+     "avg_cum_vs_open": 0.573,
+     "avg_inc": 0.021,
+     "up_prob": 45.7,
+     "high_days_pct": 2.5,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "13:35-13:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.593,
+     "avg_inc": 0.012,
+     "up_prob": 44.4,
+     "high_days_pct": 2.1,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "13:40-13:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.577,
+     "avg_inc": -0.015,
+     "up_prob": 43.6,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "13:45-13:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.59,
+     "avg_inc": 0.013,
+     "up_prob": 39.1,
+     "high_days_pct": 1.2,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "13:50-13:55",
+     "n": 243,
+     "avg_cum_vs_open": 0.593,
+     "avg_inc": 0.004,
+     "up_prob": 40.3,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "13:55-14:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.582,
+     "avg_inc": -0.01,
+     "up_prob": 37.0,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.0
+    },
+    {
+     "bucket": "14:00-14:05",
+     "n": 243,
+     "avg_cum_vs_open": 0.574,
+     "avg_inc": -0.008,
+     "up_prob": 39.9,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:05-14:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": -0.027,
+     "up_prob": 35.0,
+     "high_days_pct": 0.8,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:10-14:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.532,
+     "avg_inc": -0.012,
+     "up_prob": 36.2,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "14:15-14:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.555,
+     "avg_inc": 0.016,
+     "up_prob": 42.0,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "14:20-14:25",
+     "n": 243,
+     "avg_cum_vs_open": 0.57,
+     "avg_inc": 0.016,
+     "up_prob": 47.3,
+     "high_days_pct": 2.1,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "14:25-14:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.575,
+     "avg_inc": 0.007,
+     "up_prob": 38.7,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:30-14:35",
+     "n": 243,
+     "avg_cum_vs_open": 0.56,
+     "avg_inc": -0.018,
+     "up_prob": 39.9,
+     "high_days_pct": 0.8,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "14:35-14:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.538,
+     "avg_inc": -0.023,
+     "up_prob": 36.6,
+     "high_days_pct": 2.5,
+     "low_days_pct": 0.8
+    },
+    {
+     "bucket": "14:40-14:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.519,
+     "avg_inc": -0.014,
+     "up_prob": 37.0,
+     "high_days_pct": 0.8,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "14:45-14:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.51,
+     "avg_inc": -0.015,
+     "up_prob": 42.8,
+     "high_days_pct": 0.8,
+     "low_days_pct": 5.8
+    },
+    {
+     "bucket": "14:50-14:55",
+     "n": 243,
+     "avg_cum_vs_open": 0.552,
+     "avg_inc": 0.042,
+     "up_prob": 44.9,
+     "high_days_pct": 0.8,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "14:55-15:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.564,
+     "avg_inc": 0.013,
+     "up_prob": 46.9,
+     "high_days_pct": 6.6,
+     "low_days_pct": 7.0
+    }
+   ],
+   "by_sh": {
+    "上证涨(>=+0.2%)": [
+     {
+      "bucket": "09:30-09:35",
+      "n": 91,
+      "avg_cum_vs_open": 0.089,
+      "avg_inc": 0.089,
+      "up_prob": 51.6,
+      "high_days_pct": 9.9,
+      "low_days_pct": 27.5
+     },
+     {
+      "bucket": "09:35-09:40",
+      "n": 91,
+      "avg_cum_vs_open": 0.338,
+      "avg_inc": 0.249,
+      "up_prob": 62.6,
+      "high_days_pct": 4.4,
+      "low_days_pct": 7.7
+     },
+     {
+      "bucket": "09:40-09:45",
+      "n": 91,
+      "avg_cum_vs_open": 0.474,
+      "avg_inc": 0.128,
+      "up_prob": 54.9,
+      "high_days_pct": 3.3,
+      "low_days_pct": 5.5
+     },
+     {
+      "bucket": "09:45-09:50",
+      "n": 91,
+      "avg_cum_vs_open": 0.586,
+      "avg_inc": 0.105,
+      "up_prob": 48.4,
+      "high_days_pct": 7.7,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "09:50-09:55",
+      "n": 91,
+      "avg_cum_vs_open": 0.557,
+      "avg_inc": -0.03,
+      "up_prob": 44.0,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "09:55-10:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.555,
+      "avg_inc": -0.002,
+      "up_prob": 41.8,
+      "high_days_pct": 4.4,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "10:00-10:05",
+      "n": 91,
+      "avg_cum_vs_open": 0.528,
+      "avg_inc": -0.029,
+      "up_prob": 51.6,
+      "high_days_pct": 4.4,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "10:05-10:10",
+      "n": 91,
+      "avg_cum_vs_open": 0.497,
+      "avg_inc": -0.034,
+      "up_prob": 49.5,
+      "high_days_pct": 3.3,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "10:10-10:15",
+      "n": 91,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": -0.029,
+      "up_prob": 39.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "10:15-10:20",
+      "n": 91,
+      "avg_cum_vs_open": 0.442,
+      "avg_inc": -0.017,
+      "up_prob": 44.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:20-10:25",
+      "n": 91,
+      "avg_cum_vs_open": 0.401,
+      "avg_inc": -0.028,
+      "up_prob": 36.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "10:25-10:30",
+      "n": 91,
+      "avg_cum_vs_open": 0.466,
+      "avg_inc": 0.065,
+      "up_prob": 52.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:35",
+      "n": 91,
+      "avg_cum_vs_open": 0.52,
+      "avg_inc": 0.048,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:35-10:40",
+      "n": 91,
+      "avg_cum_vs_open": 0.595,
+      "avg_inc": 0.079,
+      "up_prob": 49.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:40-10:45",
+      "n": 91,
+      "avg_cum_vs_open": 0.718,
+      "avg_inc": 0.122,
+      "up_prob": 51.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "10:45-10:50",
+      "n": 91,
+      "avg_cum_vs_open": 0.784,
+      "avg_inc": 0.062,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:50-10:55",
+      "n": 91,
+      "avg_cum_vs_open": 0.882,
+      "avg_inc": 0.088,
+      "up_prob": 45.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:55-11:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.858,
+      "avg_inc": -0.027,
+      "up_prob": 39.6,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:00-11:05",
+      "n": 91,
+      "avg_cum_vs_open": 0.876,
+      "avg_inc": 0.025,
+      "up_prob": 51.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:05-11:10",
+      "n": 91,
+      "avg_cum_vs_open": 0.967,
+      "avg_inc": 0.077,
+      "up_prob": 53.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:10-11:15",
+      "n": 91,
+      "avg_cum_vs_open": 0.919,
+      "avg_inc": -0.047,
+      "up_prob": 41.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "11:15-11:20",
+      "n": 91,
+      "avg_cum_vs_open": 1.012,
+      "avg_inc": 0.085,
+      "up_prob": 50.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "11:20-11:25",
+      "n": 91,
+      "avg_cum_vs_open": 1.086,
+      "avg_inc": 0.079,
+      "up_prob": 52.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:25-11:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.213,
+      "avg_inc": 0.119,
+      "up_prob": 50.5,
+      "high_days_pct": 3.3,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:00-13:05",
+      "n": 91,
+      "avg_cum_vs_open": 1.488,
+      "avg_inc": 0.185,
+      "up_prob": 52.7,
+      "high_days_pct": 6.6,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:05-13:10",
+      "n": 91,
+      "avg_cum_vs_open": 1.478,
+      "avg_inc": 0.003,
+      "up_prob": 40.7,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:10-13:15",
+      "n": 91,
+      "avg_cum_vs_open": 1.469,
+      "avg_inc": -0.004,
+      "up_prob": 49.5,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:15-13:20",
+      "n": 91,
+      "avg_cum_vs_open": 1.472,
+      "avg_inc": 0.008,
+      "up_prob": 46.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:20-13:25",
+      "n": 91,
+      "avg_cum_vs_open": 1.496,
+      "avg_inc": 0.027,
+      "up_prob": 45.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:25-13:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.498,
+      "avg_inc": 0.002,
+      "up_prob": 44.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:30-13:35",
+      "n": 91,
+      "avg_cum_vs_open": 1.591,
+      "avg_inc": 0.094,
+      "up_prob": 53.8,
+      "high_days_pct": 3.3,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:35-13:40",
+      "n": 91,
+      "avg_cum_vs_open": 1.685,
+      "avg_inc": 0.085,
+      "up_prob": 49.5,
+      "high_days_pct": 3.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:40-13:45",
+      "n": 91,
+      "avg_cum_vs_open": 1.709,
+      "avg_inc": 0.031,
+      "up_prob": 56.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:45-13:50",
+      "n": 91,
+      "avg_cum_vs_open": 1.743,
+      "avg_inc": 0.032,
+      "up_prob": 40.7,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:50-13:55",
+      "n": 91,
+      "avg_cum_vs_open": 1.761,
+      "avg_inc": 0.02,
+      "up_prob": 39.6,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:55-14:00",
+      "n": 91,
+      "avg_cum_vs_open": 1.738,
+      "avg_inc": -0.022,
+      "up_prob": 30.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:05",
+      "n": 91,
+      "avg_cum_vs_open": 1.817,
+      "avg_inc": 0.068,
+      "up_prob": 46.2,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:05-14:10",
+      "n": 91,
+      "avg_cum_vs_open": 1.769,
+      "avg_inc": -0.04,
+      "up_prob": 37.4,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:10-14:15",
+      "n": 91,
+      "avg_cum_vs_open": 1.765,
+      "avg_inc": -0.004,
+      "up_prob": 34.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "14:15-14:20",
+      "n": 91,
+      "avg_cum_vs_open": 1.794,
+      "avg_inc": 0.027,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:20-14:25",
+      "n": 91,
+      "avg_cum_vs_open": 1.871,
+      "avg_inc": 0.067,
+      "up_prob": 56.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:25-14:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.915,
+      "avg_inc": 0.048,
+      "up_prob": 46.2,
+      "high_days_pct": 3.3,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:30-14:35",
+      "n": 91,
+      "avg_cum_vs_open": 1.972,
+      "avg_inc": 0.042,
+      "up_prob": 49.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:35-14:40",
+      "n": 91,
+      "avg_cum_vs_open": 2.036,
+      "avg_inc": 0.061,
+      "up_prob": 49.5,
+      "high_days_pct": 3.3,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:40-14:45",
+      "n": 91,
+      "avg_cum_vs_open": 2.081,
+      "avg_inc": 0.052,
+      "up_prob": 48.4,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:45-14:50",
+      "n": 91,
+      "avg_cum_vs_open": 2.139,
+      "avg_inc": 0.05,
+      "up_prob": 53.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:50-14:55",
+      "n": 91,
+      "avg_cum_vs_open": 2.218,
+      "avg_inc": 0.074,
+      "up_prob": 48.4,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:55-15:00",
+      "n": 91,
+      "avg_cum_vs_open": 2.278,
+      "avg_inc": 0.06,
+      "up_prob": 57.1,
+      "high_days_pct": 13.2,
+      "low_days_pct": 1.1
+     }
+    ],
+    "上证跌(<=-0.2%)": [
+     {
+      "bucket": "09:30-09:35",
+      "n": 88,
+      "avg_cum_vs_open": 0.396,
+      "avg_inc": 0.396,
+      "up_prob": 65.9,
+      "high_days_pct": 25.0,
+      "low_days_pct": 20.5
+     },
+     {
+      "bucket": "09:35-09:40",
+      "n": 88,
+      "avg_cum_vs_open": 0.445,
+      "avg_inc": 0.053,
+      "up_prob": 45.5,
+      "high_days_pct": 9.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "09:40-09:45",
+      "n": 88,
+      "avg_cum_vs_open": 0.375,
+      "avg_inc": -0.069,
+      "up_prob": 43.2,
+      "high_days_pct": 4.5,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "09:45-09:50",
+      "n": 88,
+      "avg_cum_vs_open": 0.335,
+      "avg_inc": -0.025,
+      "up_prob": 46.6,
+      "high_days_pct": 3.4,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "09:50-09:55",
+      "n": 88,
+      "avg_cum_vs_open": 0.418,
+      "avg_inc": 0.084,
+      "up_prob": 47.7,
+      "high_days_pct": 3.4,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "09:55-10:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.356,
+      "avg_inc": -0.064,
+      "up_prob": 45.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:00-10:05",
+      "n": 88,
+      "avg_cum_vs_open": 0.347,
+      "avg_inc": 0.015,
+      "up_prob": 40.9,
+      "high_days_pct": 8.0,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "10:05-10:10",
+      "n": 88,
+      "avg_cum_vs_open": 0.371,
+      "avg_inc": 0.021,
+      "up_prob": 46.6,
+      "high_days_pct": 2.3,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:10-10:15",
+      "n": 88,
+      "avg_cum_vs_open": 0.326,
+      "avg_inc": -0.053,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:15-10:20",
+      "n": 88,
+      "avg_cum_vs_open": 0.361,
+      "avg_inc": 0.051,
+      "up_prob": 39.8,
+      "high_days_pct": 3.4,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:20-10:25",
+      "n": 88,
+      "avg_cum_vs_open": 0.395,
+      "avg_inc": 0.038,
+      "up_prob": 42.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:25-10:30",
+      "n": 88,
+      "avg_cum_vs_open": 0.366,
+      "avg_inc": -0.03,
+      "up_prob": 40.9,
+      "high_days_pct": 3.4,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:35",
+      "n": 88,
+      "avg_cum_vs_open": 0.28,
+      "avg_inc": -0.081,
+      "up_prob": 38.6,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:35-10:40",
+      "n": 88,
+      "avg_cum_vs_open": 0.24,
+      "avg_inc": -0.055,
+      "up_prob": 33.0,
+      "high_days_pct": 4.5,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "10:40-10:45",
+      "n": 88,
+      "avg_cum_vs_open": 0.232,
+      "avg_inc": -0.001,
+      "up_prob": 38.6,
+      "high_days_pct": 3.4,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:45-10:50",
+      "n": 88,
+      "avg_cum_vs_open": 0.238,
+      "avg_inc": 0.008,
+      "up_prob": 40.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:50-10:55",
+      "n": 88,
+      "avg_cum_vs_open": 0.218,
+      "avg_inc": -0.025,
+      "up_prob": 39.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:55-11:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.187,
+      "avg_inc": -0.041,
+      "up_prob": 34.1,
+      "high_days_pct": 3.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:00-11:05",
+      "n": 88,
+      "avg_cum_vs_open": 0.155,
+      "avg_inc": -0.033,
+      "up_prob": 34.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:05-11:10",
+      "n": 88,
+      "avg_cum_vs_open": 0.108,
+      "avg_inc": -0.039,
+      "up_prob": 31.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:10-11:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.001,
+      "avg_inc": -0.114,
+      "up_prob": 30.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:15-11:20",
+      "n": 88,
+      "avg_cum_vs_open": -0.03,
+      "avg_inc": -0.024,
+      "up_prob": 42.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:20-11:25",
+      "n": 88,
+      "avg_cum_vs_open": -0.112,
+      "avg_inc": -0.077,
+      "up_prob": 35.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "11:25-11:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.017,
+      "avg_inc": 0.091,
+      "up_prob": 43.2,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:00-13:05",
+      "n": 88,
+      "avg_cum_vs_open": -0.202,
+      "avg_inc": -0.187,
+      "up_prob": 37.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:05-13:10",
+      "n": 88,
+      "avg_cum_vs_open": -0.196,
+      "avg_inc": 0.007,
+      "up_prob": 43.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:10-13:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.269,
+      "avg_inc": -0.072,
+      "up_prob": 36.4,
+      "high_days_pct": 4.5,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:15-13:20",
+      "n": 88,
+      "avg_cum_vs_open": -0.332,
+      "avg_inc": -0.07,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:20-13:25",
+      "n": 88,
+      "avg_cum_vs_open": -0.28,
+      "avg_inc": 0.042,
+      "up_prob": 38.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:25-13:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.321,
+      "avg_inc": -0.029,
+      "up_prob": 42.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:30-13:35",
+      "n": 88,
+      "avg_cum_vs_open": -0.314,
+      "avg_inc": 0.001,
+      "up_prob": 40.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:35-13:40",
+      "n": 88,
+      "avg_cum_vs_open": -0.387,
+      "avg_inc": -0.083,
+      "up_prob": 31.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:40-13:45",
+      "n": 88,
+      "avg_cum_vs_open": -0.399,
+      "avg_inc": -0.014,
+      "up_prob": 40.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:45-13:50",
+      "n": 88,
+      "avg_cum_vs_open": -0.418,
+      "avg_inc": -0.012,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "13:50-13:55",
+      "n": 88,
+      "avg_cum_vs_open": -0.477,
+      "avg_inc": -0.061,
+      "up_prob": 34.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:55-14:00",
+      "n": 88,
+      "avg_cum_vs_open": -0.472,
+      "avg_inc": 0.005,
+      "up_prob": 40.9,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:05",
+      "n": 88,
+      "avg_cum_vs_open": -0.56,
+      "avg_inc": -0.082,
+      "up_prob": 30.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "14:05-14:10",
+      "n": 88,
+      "avg_cum_vs_open": -0.566,
+      "avg_inc": -0.015,
+      "up_prob": 33.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:10-14:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.581,
+      "avg_inc": -0.004,
+      "up_prob": 39.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:15-14:20",
+      "n": 88,
+      "avg_cum_vs_open": -0.584,
+      "avg_inc": -0.011,
+      "up_prob": 34.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:20-14:25",
+      "n": 88,
+      "avg_cum_vs_open": -0.677,
+      "avg_inc": -0.079,
+      "up_prob": 30.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:25-14:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.709,
+      "avg_inc": -0.034,
+      "up_prob": 29.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:30-14:35",
+      "n": 88,
+      "avg_cum_vs_open": -0.826,
+      "avg_inc": -0.107,
+      "up_prob": 30.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:35-14:40",
+      "n": 88,
+      "avg_cum_vs_open": -0.916,
+      "avg_inc": -0.095,
+      "up_prob": 29.5,
+      "high_days_pct": 2.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:40-14:45",
+      "n": 88,
+      "avg_cum_vs_open": -0.985,
+      "avg_inc": -0.066,
+      "up_prob": 31.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "14:45-14:50",
+      "n": 88,
+      "avg_cum_vs_open": -1.086,
+      "avg_inc": -0.104,
+      "up_prob": 30.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 13.6
+     },
+     {
+      "bucket": "14:50-14:55",
+      "n": 88,
+      "avg_cum_vs_open": -1.08,
+      "avg_inc": 0.004,
+      "up_prob": 45.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 5.7
+     },
+     {
+      "bucket": "14:55-15:00",
+      "n": 88,
+      "avg_cum_vs_open": -1.129,
+      "avg_inc": -0.048,
+      "up_prob": 37.5,
+      "high_days_pct": 2.3,
+      "low_days_pct": 15.9
+     }
+    ],
+    "上证平": [
+     {
+      "bucket": "09:30-09:35",
+      "n": 64,
+      "avg_cum_vs_open": 0.063,
+      "avg_inc": 0.063,
+      "up_prob": 45.3,
+      "high_days_pct": 25.0,
+      "low_days_pct": 23.4
+     },
+     {
+      "bucket": "09:35-09:40",
+      "n": 64,
+      "avg_cum_vs_open": -0.044,
+      "avg_inc": -0.104,
+      "up_prob": 37.5,
+      "high_days_pct": 6.2,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "09:40-09:45",
+      "n": 64,
+      "avg_cum_vs_open": -0.033,
+      "avg_inc": -0.003,
+      "up_prob": 43.8,
+      "high_days_pct": 3.1,
+      "low_days_pct": 9.4
+     },
+     {
+      "bucket": "09:45-09:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.05,
+      "avg_inc": 0.087,
+      "up_prob": 46.9,
+      "high_days_pct": 6.2,
+      "low_days_pct": 6.2
+     },
+     {
+      "bucket": "09:50-09:55",
+      "n": 64,
+      "avg_cum_vs_open": 0.275,
+      "avg_inc": 0.226,
+      "up_prob": 64.1,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "09:55-10:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.237,
+      "avg_inc": -0.038,
+      "up_prob": 45.3,
+      "high_days_pct": 9.4,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:00-10:05",
+      "n": 64,
+      "avg_cum_vs_open": 0.221,
+      "avg_inc": -0.011,
+      "up_prob": 45.3,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:05-10:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.205,
+      "avg_inc": -0.027,
+      "up_prob": 35.9,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:10-10:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.246,
+      "avg_inc": 0.027,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:15-10:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.339,
+      "avg_inc": 0.09,
+      "up_prob": 45.3,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:20-10:25",
+      "n": 64,
+      "avg_cum_vs_open": 0.272,
+      "avg_inc": -0.077,
+      "up_prob": 35.9,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:25-10:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.265,
+      "avg_inc": -0.009,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:35",
+      "n": 64,
+      "avg_cum_vs_open": 0.187,
+      "avg_inc": -0.081,
+      "up_prob": 35.9,
+      "high_days_pct": 3.1,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "10:35-10:40",
+      "n": 64,
+      "avg_cum_vs_open": 0.244,
+      "avg_inc": 0.073,
+      "up_prob": 51.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:40-10:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.182,
+      "avg_inc": -0.047,
+      "up_prob": 39.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "10:45-10:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.175,
+      "avg_inc": -0.005,
+      "up_prob": 40.6,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:50-10:55",
+      "n": 64,
+      "avg_cum_vs_open": 0.137,
+      "avg_inc": -0.04,
+      "up_prob": 35.9,
+      "high_days_pct": 3.1,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:55-11:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.162,
+      "avg_inc": 0.033,
+      "up_prob": 50.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:00-11:05",
+      "n": 64,
+      "avg_cum_vs_open": 0.125,
+      "avg_inc": -0.038,
+      "up_prob": 31.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:05-11:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.089,
+      "avg_inc": -0.033,
+      "up_prob": 34.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "11:10-11:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.113,
+      "avg_inc": 0.029,
+      "up_prob": 37.5,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "11:15-11:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.182,
+      "avg_inc": 0.054,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "11:20-11:25",
+      "n": 64,
+      "avg_cum_vs_open": 0.19,
+      "avg_inc": 0.01,
+      "up_prob": 40.6,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "11:25-11:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.247,
+      "avg_inc": 0.063,
+      "up_prob": 48.4,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:00-13:05",
+      "n": 64,
+      "avg_cum_vs_open": 0.264,
+      "avg_inc": -0.016,
+      "up_prob": 40.6,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:05-13:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.263,
+      "avg_inc": -0.005,
+      "up_prob": 46.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:10-13:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.3,
+      "avg_inc": 0.044,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:15-13:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.404,
+      "avg_inc": 0.1,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:20-13:25",
+      "n": 64,
+      "avg_cum_vs_open": 0.371,
+      "avg_inc": -0.037,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:25-13:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.394,
+      "avg_inc": 0.022,
+      "up_prob": 43.8,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:30-13:35",
+      "n": 64,
+      "avg_cum_vs_open": 0.346,
+      "avg_inc": -0.055,
+      "up_prob": 40.6,
+      "high_days_pct": 4.7,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:35-13:40",
+      "n": 64,
+      "avg_cum_vs_open": 0.386,
+      "avg_inc": 0.04,
+      "up_prob": 54.7,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:40-13:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.309,
+      "avg_inc": -0.08,
+      "up_prob": 29.7,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:45-13:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.336,
+      "avg_inc": 0.02,
+      "up_prob": 39.1,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:50-13:55",
+      "n": 64,
+      "avg_cum_vs_open": 0.405,
+      "avg_inc": 0.069,
+      "up_prob": 50.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:55-14:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.386,
+      "avg_inc": -0.012,
+      "up_prob": 40.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:05",
+      "n": 64,
+      "avg_cum_vs_open": 0.366,
+      "avg_inc": -0.016,
+      "up_prob": 43.8,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:05-14:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.342,
+      "avg_inc": -0.025,
+      "up_prob": 34.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:10-14:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.311,
+      "avg_inc": -0.033,
+      "up_prob": 34.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "14:15-14:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.361,
+      "avg_inc": 0.037,
+      "up_prob": 43.8,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:20-14:25",
+      "n": 64,
+      "avg_cum_vs_open": 0.435,
+      "avg_inc": 0.077,
+      "up_prob": 57.8,
+      "high_days_pct": 4.7,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "14:25-14:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.435,
+      "avg_inc": 0.005,
+      "up_prob": 40.6,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:30-14:35",
+      "n": 64,
+      "avg_cum_vs_open": 0.457,
+      "avg_inc": 0.017,
+      "up_prob": 39.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:35-14:40",
+      "n": 64,
+      "avg_cum_vs_open": 0.408,
+      "avg_inc": -0.043,
+      "up_prob": 28.1,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:40-14:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.368,
+      "avg_inc": -0.038,
+      "up_prob": 28.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:45-14:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.388,
+      "avg_inc": 0.014,
+      "up_prob": 43.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:50-14:55",
+      "n": 64,
+      "avg_cum_vs_open": 0.426,
+      "avg_inc": 0.049,
+      "up_prob": 39.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:55-15:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": 0.032,
+      "up_prob": 45.3,
+      "high_days_pct": 3.1,
+      "low_days_pct": 3.1
+     }
+    ]
+   }
+  },
+  "10min": {
+   "minutes": 10,
+   "all": [
+    {
+     "bucket": "09:30-09:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.276,
+     "avg_inc": 0.276,
+     "up_prob": 55.1,
+     "high_days_pct": 25.9,
+     "low_days_pct": 28.8
+    },
+    {
+     "bucket": "09:40-09:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.354,
+     "avg_inc": 0.071,
+     "up_prob": 49.4,
+     "high_days_pct": 9.5,
+     "low_days_pct": 9.1
+    },
+    {
+     "bucket": "09:50-10:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.399,
+     "avg_inc": 0.045,
+     "up_prob": 44.9,
+     "high_days_pct": 7.0,
+     "low_days_pct": 3.7
+    },
+    {
+     "bucket": "10:00-10:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.374,
+     "avg_inc": -0.016,
+     "up_prob": 48.1,
+     "high_days_pct": 7.0,
+     "low_days_pct": 5.3
+    },
+    {
+     "bucket": "10:10-10:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.386,
+     "avg_inc": 0.009,
+     "up_prob": 42.0,
+     "high_days_pct": 1.6,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "10:20-10:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.377,
+     "avg_inc": -0.005,
+     "up_prob": 41.2,
+     "high_days_pct": 2.5,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "10:30-10:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.374,
+     "avg_inc": -0.006,
+     "up_prob": 44.4,
+     "high_days_pct": 2.9,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "10:40-10:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.426,
+     "avg_inc": 0.057,
+     "up_prob": 45.3,
+     "high_days_pct": 1.6,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "10:50-11:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.432,
+     "avg_inc": 0.001,
+     "up_prob": 44.9,
+     "high_days_pct": 3.3,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "11:00-11:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.425,
+     "avg_inc": -0.007,
+     "up_prob": 43.6,
+     "high_days_pct": 0.4,
+     "low_days_pct": 1.2
+    },
+    {
+     "bucket": "11:10-11:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.416,
+     "avg_inc": -0.009,
+     "up_prob": 39.9,
+     "high_days_pct": 1.2,
+     "low_days_pct": 3.7
+    },
+    {
+     "bucket": "11:20-11:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.513,
+     "avg_inc": 0.1,
+     "up_prob": 49.0,
+     "high_days_pct": 2.9,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "13:00-13:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.552,
+     "avg_inc": -0.002,
+     "up_prob": 42.8,
+     "high_days_pct": 3.7,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "13:10-13:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.537,
+     "avg_inc": -0.011,
+     "up_prob": 41.6,
+     "high_days_pct": 2.5,
+     "low_days_pct": 2.9
+    },
+    {
+     "bucket": "13:20-13:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": 0.007,
+     "up_prob": 45.3,
+     "high_days_pct": 0.8,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "13:30-13:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.593,
+     "avg_inc": 0.039,
+     "up_prob": 44.0,
+     "high_days_pct": 4.5,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "13:40-13:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.59,
+     "avg_inc": -0.004,
+     "up_prob": 45.3,
+     "high_days_pct": 1.6,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "13:50-14:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.582,
+     "avg_inc": -0.008,
+     "up_prob": 41.2,
+     "high_days_pct": 1.6,
+     "low_days_pct": 0.4
+    },
+    {
+     "bucket": "14:00-14:10",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": -0.033,
+     "up_prob": 38.7,
+     "high_days_pct": 2.5,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "14:10-14:20",
+     "n": 243,
+     "avg_cum_vs_open": 0.555,
+     "avg_inc": 0.01,
+     "up_prob": 39.5,
+     "high_days_pct": 0.8,
+     "low_days_pct": 2.9
+    },
+    {
+     "bucket": "14:20-14:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.575,
+     "avg_inc": 0.021,
+     "up_prob": 41.6,
+     "high_days_pct": 3.7,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "14:30-14:40",
+     "n": 243,
+     "avg_cum_vs_open": 0.538,
+     "avg_inc": -0.042,
+     "up_prob": 39.1,
+     "high_days_pct": 3.3,
+     "low_days_pct": 2.1
+    },
+    {
+     "bucket": "14:40-14:50",
+     "n": 243,
+     "avg_cum_vs_open": 0.51,
+     "avg_inc": -0.027,
+     "up_prob": 41.2,
+     "high_days_pct": 1.6,
+     "low_days_pct": 7.4
+    },
+    {
+     "bucket": "14:50-15:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.564,
+     "avg_inc": 0.051,
+     "up_prob": 55.1,
+     "high_days_pct": 7.4,
+     "low_days_pct": 9.5
+    }
+   ],
+   "by_sh": {
+    "上证涨(>=+0.2%)": [
+     {
+      "bucket": "09:30-09:40",
+      "n": 91,
+      "avg_cum_vs_open": 0.338,
+      "avg_inc": 0.338,
+      "up_prob": 62.6,
+      "high_days_pct": 14.3,
+      "low_days_pct": 35.2
+     },
+     {
+      "bucket": "09:40-09:50",
+      "n": 91,
+      "avg_cum_vs_open": 0.586,
+      "avg_inc": 0.24,
+      "up_prob": 52.7,
+      "high_days_pct": 11.0,
+      "low_days_pct": 9.9
+     },
+     {
+      "bucket": "09:50-10:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.555,
+      "avg_inc": -0.033,
+      "up_prob": 45.1,
+      "high_days_pct": 6.6,
+      "low_days_pct": 5.5
+     },
+     {
+      "bucket": "10:00-10:10",
+      "n": 91,
+      "avg_cum_vs_open": 0.497,
+      "avg_inc": -0.059,
+      "up_prob": 54.9,
+      "high_days_pct": 7.7,
+      "low_days_pct": 6.6
+     },
+     {
+      "bucket": "10:10-10:20",
+      "n": 91,
+      "avg_cum_vs_open": 0.442,
+      "avg_inc": -0.042,
+      "up_prob": 41.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "10:20-10:30",
+      "n": 91,
+      "avg_cum_vs_open": 0.466,
+      "avg_inc": 0.037,
+      "up_prob": 41.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "10:30-10:40",
+      "n": 91,
+      "avg_cum_vs_open": 0.595,
+      "avg_inc": 0.122,
+      "up_prob": 50.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "10:40-10:50",
+      "n": 91,
+      "avg_cum_vs_open": 0.784,
+      "avg_inc": 0.184,
+      "up_prob": 49.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "10:50-11:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.858,
+      "avg_inc": 0.066,
+      "up_prob": 47.3,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:00-11:10",
+      "n": 91,
+      "avg_cum_vs_open": 0.967,
+      "avg_inc": 0.111,
+      "up_prob": 56.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:10-11:20",
+      "n": 91,
+      "avg_cum_vs_open": 1.012,
+      "avg_inc": 0.047,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 5.5
+     },
+     {
+      "bucket": "11:20-11:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.213,
+      "avg_inc": 0.203,
+      "up_prob": 61.5,
+      "high_days_pct": 4.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:00-13:10",
+      "n": 91,
+      "avg_cum_vs_open": 1.478,
+      "avg_inc": 0.18,
+      "up_prob": 51.6,
+      "high_days_pct": 6.6,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:10-13:20",
+      "n": 91,
+      "avg_cum_vs_open": 1.472,
+      "avg_inc": -0.001,
+      "up_prob": 46.2,
+      "high_days_pct": 2.2,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:20-13:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.498,
+      "avg_inc": 0.028,
+      "up_prob": 45.1,
+      "high_days_pct": 1.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:30-13:40",
+      "n": 91,
+      "avg_cum_vs_open": 1.685,
+      "avg_inc": 0.187,
+      "up_prob": 54.9,
+      "high_days_pct": 6.6,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:40-13:50",
+      "n": 91,
+      "avg_cum_vs_open": 1.743,
+      "avg_inc": 0.062,
+      "up_prob": 53.8,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:50-14:00",
+      "n": 91,
+      "avg_cum_vs_open": 1.738,
+      "avg_inc": -0.004,
+      "up_prob": 39.6,
+      "high_days_pct": 3.3,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:10",
+      "n": 91,
+      "avg_cum_vs_open": 1.769,
+      "avg_inc": 0.022,
+      "up_prob": 41.8,
+      "high_days_pct": 2.2,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:10-14:20",
+      "n": 91,
+      "avg_cum_vs_open": 1.794,
+      "avg_inc": 0.023,
+      "up_prob": 44.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "14:20-14:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.915,
+      "avg_inc": 0.111,
+      "up_prob": 49.5,
+      "high_days_pct": 4.4,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "14:30-14:40",
+      "n": 91,
+      "avg_cum_vs_open": 2.036,
+      "avg_inc": 0.102,
+      "up_prob": 52.7,
+      "high_days_pct": 4.4,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "14:40-14:50",
+      "n": 91,
+      "avg_cum_vs_open": 2.139,
+      "avg_inc": 0.104,
+      "up_prob": 54.9,
+      "high_days_pct": 3.3,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "14:50-15:00",
+      "n": 91,
+      "avg_cum_vs_open": 2.278,
+      "avg_inc": 0.131,
+      "up_prob": 62.6,
+      "high_days_pct": 14.3,
+      "low_days_pct": 2.2
+     }
+    ],
+    "上证跌(<=-0.2%)": [
+     {
+      "bucket": "09:30-09:40",
+      "n": 88,
+      "avg_cum_vs_open": 0.445,
+      "avg_inc": 0.445,
+      "up_prob": 55.7,
+      "high_days_pct": 34.1,
+      "low_days_pct": 22.7
+     },
+     {
+      "bucket": "09:40-09:50",
+      "n": 88,
+      "avg_cum_vs_open": 0.335,
+      "avg_inc": -0.108,
+      "up_prob": 46.6,
+      "high_days_pct": 8.0,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "09:50-10:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.356,
+      "avg_inc": 0.021,
+      "up_prob": 39.8,
+      "high_days_pct": 4.5,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:00-10:10",
+      "n": 88,
+      "avg_cum_vs_open": 0.371,
+      "avg_inc": 0.037,
+      "up_prob": 47.7,
+      "high_days_pct": 10.2,
+      "low_days_pct": 5.7
+     },
+     {
+      "bucket": "10:10-10:20",
+      "n": 88,
+      "avg_cum_vs_open": 0.361,
+      "avg_inc": -0.019,
+      "up_prob": 39.8,
+      "high_days_pct": 3.4,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "10:20-10:30",
+      "n": 88,
+      "avg_cum_vs_open": 0.366,
+      "avg_inc": 0.008,
+      "up_prob": 44.3,
+      "high_days_pct": 4.5,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:40",
+      "n": 88,
+      "avg_cum_vs_open": 0.24,
+      "avg_inc": -0.123,
+      "up_prob": 39.8,
+      "high_days_pct": 5.7,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:40-10:50",
+      "n": 88,
+      "avg_cum_vs_open": 0.238,
+      "avg_inc": 0.005,
+      "up_prob": 44.3,
+      "high_days_pct": 3.4,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:50-11:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.187,
+      "avg_inc": -0.055,
+      "up_prob": 43.2,
+      "high_days_pct": 4.5,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:00-11:10",
+      "n": 88,
+      "avg_cum_vs_open": 0.108,
+      "avg_inc": -0.081,
+      "up_prob": 35.2,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:10-11:20",
+      "n": 88,
+      "avg_cum_vs_open": -0.03,
+      "avg_inc": -0.144,
+      "up_prob": 26.1,
+      "high_days_pct": 2.3,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:20-11:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.017,
+      "avg_inc": 0.017,
+      "up_prob": 37.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "13:00-13:10",
+      "n": 88,
+      "avg_cum_vs_open": -0.196,
+      "avg_inc": -0.181,
+      "up_prob": 33.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "13:10-13:20",
+      "n": 88,
+      "avg_cum_vs_open": -0.332,
+      "avg_inc": -0.136,
+      "up_prob": 30.7,
+      "high_days_pct": 4.5,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "13:20-13:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.321,
+      "avg_inc": 0.001,
+      "up_prob": 46.6,
+      "high_days_pct": 0.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "13:30-13:40",
+      "n": 88,
+      "avg_cum_vs_open": -0.387,
+      "avg_inc": -0.074,
+      "up_prob": 36.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "13:40-13:50",
+      "n": 88,
+      "avg_cum_vs_open": -0.418,
+      "avg_inc": -0.034,
+      "up_prob": 40.9,
+      "high_days_pct": 0.0,
+      "low_days_pct": 4.5
+     },
+     {
+      "bucket": "13:50-14:00",
+      "n": 88,
+      "avg_cum_vs_open": -0.472,
+      "avg_inc": -0.055,
+      "up_prob": 37.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:00-14:10",
+      "n": 88,
+      "avg_cum_vs_open": -0.566,
+      "avg_inc": -0.087,
+      "up_prob": 37.5,
+      "high_days_pct": 2.3,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "14:10-14:20",
+      "n": 88,
+      "avg_cum_vs_open": -0.584,
+      "avg_inc": -0.008,
+      "up_prob": 34.1,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:20-14:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.709,
+      "avg_inc": -0.112,
+      "up_prob": 31.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:30-14:40",
+      "n": 88,
+      "avg_cum_vs_open": -0.916,
+      "avg_inc": -0.2,
+      "up_prob": 26.1,
+      "high_days_pct": 3.4,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "14:40-14:50",
+      "n": 88,
+      "avg_cum_vs_open": -1.086,
+      "avg_inc": -0.17,
+      "up_prob": 31.8,
+      "high_days_pct": 1.1,
+      "low_days_pct": 15.9
+     },
+     {
+      "bucket": "14:50-15:00",
+      "n": 88,
+      "avg_cum_vs_open": -1.129,
+      "avg_inc": -0.049,
+      "up_prob": 47.7,
+      "high_days_pct": 3.4,
+      "low_days_pct": 21.6
+     }
+    ],
+    "上证平": [
+     {
+      "bucket": "09:30-09:40",
+      "n": 64,
+      "avg_cum_vs_open": -0.044,
+      "avg_inc": -0.044,
+      "up_prob": 43.8,
+      "high_days_pct": 31.2,
+      "low_days_pct": 28.1
+     },
+     {
+      "bucket": "09:40-09:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.05,
+      "avg_inc": 0.078,
+      "up_prob": 48.4,
+      "high_days_pct": 9.4,
+      "low_days_pct": 15.6
+     },
+     {
+      "bucket": "09:50-10:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.237,
+      "avg_inc": 0.189,
+      "up_prob": 51.6,
+      "high_days_pct": 10.9,
+      "low_days_pct": 6.2
+     },
+     {
+      "bucket": "10:00-10:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.205,
+      "avg_inc": -0.028,
+      "up_prob": 39.1,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:10-10:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.339,
+      "avg_inc": 0.12,
+      "up_prob": 45.3,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:20-10:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.265,
+      "avg_inc": -0.083,
+      "up_prob": 35.9,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:40",
+      "n": 64,
+      "avg_cum_vs_open": 0.244,
+      "avg_inc": -0.026,
+      "up_prob": 42.2,
+      "high_days_pct": 3.1,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "10:40-10:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.175,
+      "avg_inc": -0.053,
+      "up_prob": 40.6,
+      "high_days_pct": 1.6,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "10:50-11:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.162,
+      "avg_inc": -0.015,
+      "up_prob": 43.8,
+      "high_days_pct": 3.1,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "11:00-11:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.089,
+      "avg_inc": -0.074,
+      "up_prob": 37.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "11:10-11:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.182,
+      "avg_inc": 0.099,
+      "up_prob": 46.9,
+      "high_days_pct": 1.6,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "11:20-11:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.247,
+      "avg_inc": 0.067,
+      "up_prob": 46.9,
+      "high_days_pct": 3.1,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:00-13:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.263,
+      "avg_inc": -0.015,
+      "up_prob": 43.8,
+      "high_days_pct": 3.1,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:10-13:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.404,
+      "avg_inc": 0.147,
+      "up_prob": 50.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:20-13:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.394,
+      "avg_inc": -0.014,
+      "up_prob": 43.8,
+      "high_days_pct": 1.6,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "13:30-13:40",
+      "n": 64,
+      "avg_cum_vs_open": 0.386,
+      "avg_inc": -0.014,
+      "up_prob": 39.1,
+      "high_days_pct": 7.8,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "13:40-13:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.336,
+      "avg_inc": -0.055,
+      "up_prob": 39.1,
+      "high_days_pct": 3.1,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "13:50-14:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.386,
+      "avg_inc": 0.051,
+      "up_prob": 48.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:10",
+      "n": 64,
+      "avg_cum_vs_open": 0.342,
+      "avg_inc": -0.039,
+      "up_prob": 35.9,
+      "high_days_pct": 3.1,
+      "low_days_pct": 1.6
+     },
+     {
+      "bucket": "14:10-14:20",
+      "n": 64,
+      "avg_cum_vs_open": 0.361,
+      "avg_inc": 0.015,
+      "up_prob": 40.6,
+      "high_days_pct": 1.6,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "14:20-14:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.435,
+      "avg_inc": 0.077,
+      "up_prob": 43.8,
+      "high_days_pct": 6.2,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "14:30-14:40",
+      "n": 64,
+      "avg_cum_vs_open": 0.408,
+      "avg_inc": -0.031,
+      "up_prob": 37.5,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "14:40-14:50",
+      "n": 64,
+      "avg_cum_vs_open": 0.388,
+      "avg_inc": -0.019,
+      "up_prob": 34.4,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "14:50-15:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": 0.075,
+      "up_prob": 54.7,
+      "high_days_pct": 3.1,
+      "low_days_pct": 3.1
+     }
+    ]
+   }
+  },
+  "15min": {
+   "minutes": 15,
+   "all": [
+    {
+     "bucket": "09:30-09:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.305,
+     "avg_inc": 0.305,
+     "up_prob": 55.1,
+     "high_days_pct": 29.6,
+     "low_days_pct": 33.7
+    },
+    {
+     "bucket": "09:45-10:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.399,
+     "avg_inc": 0.098,
+     "up_prob": 45.3,
+     "high_days_pct": 12.8,
+     "low_days_pct": 7.8
+    },
+    {
+     "bucket": "10:00-10:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.353,
+     "avg_inc": -0.037,
+     "up_prob": 49.4,
+     "high_days_pct": 7.0,
+     "low_days_pct": 6.6
+    },
+    {
+     "bucket": "10:15-10:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.377,
+     "avg_inc": 0.028,
+     "up_prob": 44.0,
+     "high_days_pct": 4.1,
+     "low_days_pct": 2.5
+    },
+    {
+     "bucket": "10:30-10:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.401,
+     "avg_inc": 0.022,
+     "up_prob": 44.0,
+     "high_days_pct": 4.1,
+     "low_days_pct": 3.7
+    },
+    {
+     "bucket": "10:45-11:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.432,
+     "avg_inc": 0.03,
+     "up_prob": 42.8,
+     "high_days_pct": 3.7,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "11:00-11:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.374,
+     "avg_inc": -0.057,
+     "up_prob": 39.5,
+     "high_days_pct": 1.2,
+     "low_days_pct": 3.3
+    },
+    {
+     "bucket": "11:15-11:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.513,
+     "avg_inc": 0.132,
+     "up_prob": 49.0,
+     "high_days_pct": 3.3,
+     "low_days_pct": 3.3
+    },
+    {
+     "bucket": "13:00-13:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.532,
+     "avg_inc": -0.022,
+     "up_prob": 43.6,
+     "high_days_pct": 6.2,
+     "low_days_pct": 3.7
+    },
+    {
+     "bucket": "13:15-13:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": 0.015,
+     "up_prob": 43.2,
+     "high_days_pct": 0.8,
+     "low_days_pct": 3.7
+    },
+    {
+     "bucket": "13:30-13:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.577,
+     "avg_inc": 0.023,
+     "up_prob": 46.5,
+     "high_days_pct": 4.9,
+     "low_days_pct": 2.9
+    },
+    {
+     "bucket": "13:45-14:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.582,
+     "avg_inc": 0.002,
+     "up_prob": 40.7,
+     "high_days_pct": 2.9,
+     "low_days_pct": 1.6
+    },
+    {
+     "bucket": "14:00-14:15",
+     "n": 243,
+     "avg_cum_vs_open": 0.532,
+     "avg_inc": -0.049,
+     "up_prob": 38.7,
+     "high_days_pct": 2.9,
+     "low_days_pct": 3.3
+    },
+    {
+     "bucket": "14:15-14:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.575,
+     "avg_inc": 0.035,
+     "up_prob": 46.1,
+     "high_days_pct": 4.1,
+     "low_days_pct": 3.3
+    },
+    {
+     "bucket": "14:30-14:45",
+     "n": 243,
+     "avg_cum_vs_open": 0.519,
+     "avg_inc": -0.061,
+     "up_prob": 39.5,
+     "high_days_pct": 4.1,
+     "low_days_pct": 3.7
+    },
+    {
+     "bucket": "14:45-15:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.564,
+     "avg_inc": 0.034,
+     "up_prob": 51.0,
+     "high_days_pct": 8.2,
+     "low_days_pct": 15.2
+    }
+   ],
+   "by_sh": {
+    "上证涨(>=+0.2%)": [
+     {
+      "bucket": "09:30-09:45",
+      "n": 91,
+      "avg_cum_vs_open": 0.474,
+      "avg_inc": 0.474,
+      "up_prob": 59.3,
+      "high_days_pct": 17.6,
+      "low_days_pct": 40.7
+     },
+     {
+      "bucket": "09:45-10:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.555,
+      "avg_inc": 0.074,
+      "up_prob": 45.1,
+      "high_days_pct": 14.3,
+      "low_days_pct": 9.9
+     },
+     {
+      "bucket": "10:00-10:15",
+      "n": 91,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": -0.1,
+      "up_prob": 49.5,
+      "high_days_pct": 7.7,
+      "low_days_pct": 8.8
+     },
+     {
+      "bucket": "10:15-10:30",
+      "n": 91,
+      "avg_cum_vs_open": 0.466,
+      "avg_inc": 0.007,
+      "up_prob": 44.0,
+      "high_days_pct": 1.1,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "10:30-10:45",
+      "n": 91,
+      "avg_cum_vs_open": 0.718,
+      "avg_inc": 0.245,
+      "up_prob": 49.5,
+      "high_days_pct": 0.0,
+      "low_days_pct": 5.5
+     },
+     {
+      "bucket": "10:45-11:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.858,
+      "avg_inc": 0.135,
+      "up_prob": 50.5,
+      "high_days_pct": 2.2,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:00-11:15",
+      "n": 91,
+      "avg_cum_vs_open": 0.919,
+      "avg_inc": 0.065,
+      "up_prob": 54.9,
+      "high_days_pct": 1.1,
+      "low_days_pct": 4.4
+     },
+     {
+      "bucket": "11:15-11:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.213,
+      "avg_inc": 0.28,
+      "up_prob": 59.3,
+      "high_days_pct": 4.4,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:00-13:15",
+      "n": 91,
+      "avg_cum_vs_open": 1.469,
+      "avg_inc": 0.171,
+      "up_prob": 51.6,
+      "high_days_pct": 8.8,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:15-13:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.498,
+      "avg_inc": 0.032,
+      "up_prob": 42.9,
+      "high_days_pct": 1.1,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:30-13:45",
+      "n": 91,
+      "avg_cum_vs_open": 1.709,
+      "avg_inc": 0.206,
+      "up_prob": 56.0,
+      "high_days_pct": 6.6,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "13:45-14:00",
+      "n": 91,
+      "avg_cum_vs_open": 1.738,
+      "avg_inc": 0.021,
+      "up_prob": 38.5,
+      "high_days_pct": 5.5,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:15",
+      "n": 91,
+      "avg_cum_vs_open": 1.765,
+      "avg_inc": 0.018,
+      "up_prob": 45.1,
+      "high_days_pct": 3.3,
+      "low_days_pct": 2.2
+     },
+     {
+      "bucket": "14:15-14:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.915,
+      "avg_inc": 0.145,
+      "up_prob": 59.3,
+      "high_days_pct": 4.4,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "14:30-14:45",
+      "n": 91,
+      "avg_cum_vs_open": 2.081,
+      "avg_inc": 0.149,
+      "up_prob": 57.1,
+      "high_days_pct": 6.6,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "14:45-15:00",
+      "n": 91,
+      "avg_cum_vs_open": 2.278,
+      "avg_inc": 0.182,
+      "up_prob": 63.7,
+      "high_days_pct": 15.4,
+      "low_days_pct": 3.3
+     }
+    ],
+    "上证跌(<=-0.2%)": [
+     {
+      "bucket": "09:30-09:45",
+      "n": 88,
+      "avg_cum_vs_open": 0.375,
+      "avg_inc": 0.375,
+      "up_prob": 60.2,
+      "high_days_pct": 38.6,
+      "low_days_pct": 23.9
+     },
+     {
+      "bucket": "09:45-10:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.356,
+      "avg_inc": -0.006,
+      "up_prob": 43.2,
+      "high_days_pct": 8.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:00-10:15",
+      "n": 88,
+      "avg_cum_vs_open": 0.326,
+      "avg_inc": -0.009,
+      "up_prob": 52.3,
+      "high_days_pct": 10.2,
+      "low_days_pct": 6.8
+     },
+     {
+      "bucket": "10:15-10:30",
+      "n": 88,
+      "avg_cum_vs_open": 0.366,
+      "avg_inc": 0.058,
+      "up_prob": 45.5,
+      "high_days_pct": 8.0,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:30-10:45",
+      "n": 88,
+      "avg_cum_vs_open": 0.232,
+      "avg_inc": -0.13,
+      "up_prob": 40.9,
+      "high_days_pct": 9.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "10:45-11:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.187,
+      "avg_inc": -0.043,
+      "up_prob": 36.4,
+      "high_days_pct": 4.5,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "11:00-11:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.001,
+      "avg_inc": -0.189,
+      "up_prob": 27.3,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "11:15-11:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.017,
+      "avg_inc": -0.01,
+      "up_prob": 37.5,
+      "high_days_pct": 2.3,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "13:00-13:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.269,
+      "avg_inc": -0.252,
+      "up_prob": 34.1,
+      "high_days_pct": 5.7,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "13:15-13:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.321,
+      "avg_inc": -0.058,
+      "up_prob": 39.8,
+      "high_days_pct": 0.0,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "13:30-13:45",
+      "n": 88,
+      "avg_cum_vs_open": -0.399,
+      "avg_inc": -0.085,
+      "up_prob": 42.0,
+      "high_days_pct": 0.0,
+      "low_days_pct": 1.1
+     },
+     {
+      "bucket": "13:45-14:00",
+      "n": 88,
+      "avg_cum_vs_open": -0.472,
+      "avg_inc": -0.065,
+      "up_prob": 35.2,
+      "high_days_pct": 1.1,
+      "low_days_pct": 4.5
+     },
+     {
+      "bucket": "14:00-14:15",
+      "n": 88,
+      "avg_cum_vs_open": -0.581,
+      "avg_inc": -0.102,
+      "up_prob": 35.2,
+      "high_days_pct": 2.3,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "14:15-14:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.709,
+      "avg_inc": -0.136,
+      "up_prob": 30.7,
+      "high_days_pct": 1.1,
+      "low_days_pct": 2.3
+     },
+     {
+      "bucket": "14:30-14:45",
+      "n": 88,
+      "avg_cum_vs_open": -0.985,
+      "avg_inc": -0.272,
+      "up_prob": 27.3,
+      "high_days_pct": 3.4,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "14:45-15:00",
+      "n": 88,
+      "avg_cum_vs_open": -1.129,
+      "avg_inc": -0.152,
+      "up_prob": 37.5,
+      "high_days_pct": 4.5,
+      "low_days_pct": 35.2
+     }
+    ],
+    "上证平": [
+     {
+      "bucket": "09:30-09:45",
+      "n": 64,
+      "avg_cum_vs_open": -0.033,
+      "avg_inc": -0.033,
+      "up_prob": 42.2,
+      "high_days_pct": 34.4,
+      "low_days_pct": 37.5
+     },
+     {
+      "bucket": "09:45-10:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.237,
+      "avg_inc": 0.275,
+      "up_prob": 48.4,
+      "high_days_pct": 17.2,
+      "low_days_pct": 12.5
+     },
+     {
+      "bucket": "10:00-10:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.246,
+      "avg_inc": 0.014,
+      "up_prob": 45.3,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:15-10:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.265,
+      "avg_inc": 0.015,
+      "up_prob": 42.2,
+      "high_days_pct": 3.1,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "10:30-10:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.182,
+      "avg_inc": -0.085,
+      "up_prob": 40.6,
+      "high_days_pct": 3.1,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:45-11:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.162,
+      "avg_inc": -0.018,
+      "up_prob": 40.6,
+      "high_days_pct": 4.7,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "11:00-11:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.113,
+      "avg_inc": -0.049,
+      "up_prob": 34.4,
+      "high_days_pct": 1.6,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "11:15-11:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.247,
+      "avg_inc": 0.118,
+      "up_prob": 50.0,
+      "high_days_pct": 3.1,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "13:00-13:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.3,
+      "avg_inc": 0.02,
+      "up_prob": 45.3,
+      "high_days_pct": 3.1,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "13:15-13:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.394,
+      "avg_inc": 0.092,
+      "up_prob": 48.4,
+      "high_days_pct": 1.6,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "13:30-13:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.309,
+      "avg_inc": -0.089,
+      "up_prob": 39.1,
+      "high_days_pct": 9.4,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "13:45-14:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.386,
+      "avg_inc": 0.069,
+      "up_prob": 51.6,
+      "high_days_pct": 1.6,
+      "low_days_pct": 0.0
+     },
+     {
+      "bucket": "14:00-14:15",
+      "n": 64,
+      "avg_cum_vs_open": 0.311,
+      "avg_inc": -0.07,
+      "up_prob": 34.4,
+      "high_days_pct": 3.1,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "14:15-14:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.435,
+      "avg_inc": 0.113,
+      "up_prob": 48.4,
+      "high_days_pct": 7.8,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "14:30-14:45",
+      "n": 64,
+      "avg_cum_vs_open": 0.368,
+      "avg_inc": -0.07,
+      "up_prob": 31.2,
+      "high_days_pct": 1.6,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "14:45-15:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": 0.078,
+      "up_prob": 51.6,
+      "high_days_pct": 3.1,
+      "low_days_pct": 4.7
+     }
+    ]
+   }
+  },
+  "30min": {
+   "minutes": 30,
+   "all": [
+    {
+     "bucket": "09:30-10:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.399,
+     "avg_inc": 0.399,
+     "up_prob": 58.8,
+     "high_days_pct": 42.4,
+     "low_days_pct": 41.6
+    },
+    {
+     "bucket": "10:00-10:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.377,
+     "avg_inc": -0.013,
+     "up_prob": 46.5,
+     "high_days_pct": 11.1,
+     "low_days_pct": 9.1
+    },
+    {
+     "bucket": "10:30-11:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.432,
+     "avg_inc": 0.053,
+     "up_prob": 46.1,
+     "high_days_pct": 7.8,
+     "low_days_pct": 5.3
+    },
+    {
+     "bucket": "11:00-11:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.513,
+     "avg_inc": 0.081,
+     "up_prob": 47.3,
+     "high_days_pct": 4.5,
+     "low_days_pct": 6.6
+    },
+    {
+     "bucket": "13:00-13:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.548,
+     "avg_inc": -0.005,
+     "up_prob": 42.8,
+     "high_days_pct": 7.0,
+     "low_days_pct": 7.4
+    },
+    {
+     "bucket": "13:30-14:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.582,
+     "avg_inc": 0.024,
+     "up_prob": 42.0,
+     "high_days_pct": 7.8,
+     "low_days_pct": 4.5
+    },
+    {
+     "bucket": "14:00-14:30",
+     "n": 243,
+     "avg_cum_vs_open": 0.575,
+     "avg_inc": -0.009,
+     "up_prob": 43.2,
+     "high_days_pct": 7.0,
+     "low_days_pct": 6.6
+    },
+    {
+     "bucket": "14:30-15:00",
+     "n": 243,
+     "avg_cum_vs_open": 0.564,
+     "avg_inc": -0.024,
+     "up_prob": 46.5,
+     "high_days_pct": 12.3,
+     "low_days_pct": 18.9
+    }
+   ],
+   "by_sh": {
+    "上证涨(>=+0.2%)": [
+     {
+      "bucket": "09:30-10:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.555,
+      "avg_inc": 0.555,
+      "up_prob": 63.7,
+      "high_days_pct": 31.9,
+      "low_days_pct": 50.5
+     },
+     {
+      "bucket": "10:00-10:30",
+      "n": 91,
+      "avg_cum_vs_open": 0.466,
+      "avg_inc": -0.09,
+      "up_prob": 48.4,
+      "high_days_pct": 8.8,
+      "low_days_pct": 13.2
+     },
+     {
+      "bucket": "10:30-11:00",
+      "n": 91,
+      "avg_cum_vs_open": 0.858,
+      "avg_inc": 0.383,
+      "up_prob": 53.8,
+      "high_days_pct": 2.2,
+      "low_days_pct": 6.6
+     },
+     {
+      "bucket": "11:00-11:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.213,
+      "avg_inc": 0.355,
+      "up_prob": 62.6,
+      "high_days_pct": 5.5,
+      "low_days_pct": 7.7
+     },
+     {
+      "bucket": "13:00-13:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.498,
+      "avg_inc": 0.2,
+      "up_prob": 48.4,
+      "high_days_pct": 9.9,
+      "low_days_pct": 6.6
+     },
+     {
+      "bucket": "13:30-14:00",
+      "n": 91,
+      "avg_cum_vs_open": 1.738,
+      "avg_inc": 0.229,
+      "up_prob": 49.5,
+      "high_days_pct": 12.1,
+      "low_days_pct": 3.3
+     },
+     {
+      "bucket": "14:00-14:30",
+      "n": 91,
+      "avg_cum_vs_open": 1.915,
+      "avg_inc": 0.163,
+      "up_prob": 57.1,
+      "high_days_pct": 7.7,
+      "low_days_pct": 5.5
+     },
+     {
+      "bucket": "14:30-15:00",
+      "n": 91,
+      "avg_cum_vs_open": 2.278,
+      "avg_inc": 0.335,
+      "up_prob": 67.0,
+      "high_days_pct": 22.0,
+      "low_days_pct": 6.6
+     }
+    ],
+    "上证跌(<=-0.2%)": [
+     {
+      "bucket": "09:30-10:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.356,
+      "avg_inc": 0.356,
+      "up_prob": 58.0,
+      "high_days_pct": 46.6,
+      "low_days_pct": 26.1
+     },
+     {
+      "bucket": "10:00-10:30",
+      "n": 88,
+      "avg_cum_vs_open": 0.366,
+      "avg_inc": 0.033,
+      "up_prob": 45.5,
+      "high_days_pct": 18.2,
+      "low_days_pct": 9.1
+     },
+     {
+      "bucket": "10:30-11:00",
+      "n": 88,
+      "avg_cum_vs_open": 0.187,
+      "avg_inc": -0.175,
+      "up_prob": 39.8,
+      "high_days_pct": 13.6,
+      "low_days_pct": 3.4
+     },
+     {
+      "bucket": "11:00-11:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.017,
+      "avg_inc": -0.205,
+      "up_prob": 33.0,
+      "high_days_pct": 3.4,
+      "low_days_pct": 4.5
+     },
+     {
+      "bucket": "13:00-13:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.321,
+      "avg_inc": -0.304,
+      "up_prob": 34.1,
+      "high_days_pct": 5.7,
+      "low_days_pct": 6.8
+     },
+     {
+      "bucket": "13:30-14:00",
+      "n": 88,
+      "avg_cum_vs_open": -0.472,
+      "avg_inc": -0.16,
+      "up_prob": 37.5,
+      "high_days_pct": 1.1,
+      "low_days_pct": 5.7
+     },
+     {
+      "bucket": "14:00-14:30",
+      "n": 88,
+      "avg_cum_vs_open": -0.709,
+      "avg_inc": -0.233,
+      "up_prob": 30.7,
+      "high_days_pct": 3.4,
+      "low_days_pct": 5.7
+     },
+     {
+      "bucket": "14:30-15:00",
+      "n": 88,
+      "avg_cum_vs_open": -1.129,
+      "avg_inc": -0.422,
+      "up_prob": 31.8,
+      "high_days_pct": 8.0,
+      "low_days_pct": 38.6
+     }
+    ],
+    "上证平": [
+     {
+      "bucket": "09:30-10:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.237,
+      "avg_inc": 0.237,
+      "up_prob": 53.1,
+      "high_days_pct": 51.6,
+      "low_days_pct": 50.0
+     },
+     {
+      "bucket": "10:00-10:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.265,
+      "avg_inc": 0.032,
+      "up_prob": 45.3,
+      "high_days_pct": 4.7,
+      "low_days_pct": 3.1
+     },
+     {
+      "bucket": "10:30-11:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.162,
+      "avg_inc": -0.104,
+      "up_prob": 43.8,
+      "high_days_pct": 7.8,
+      "low_days_pct": 6.2
+     },
+     {
+      "bucket": "11:00-11:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.247,
+      "avg_inc": 0.086,
+      "up_prob": 45.3,
+      "high_days_pct": 4.7,
+      "low_days_pct": 7.8
+     },
+     {
+      "bucket": "13:00-13:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.394,
+      "avg_inc": 0.115,
+      "up_prob": 46.9,
+      "high_days_pct": 4.7,
+      "low_days_pct": 9.4
+     },
+     {
+      "bucket": "13:30-14:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.386,
+      "avg_inc": -0.015,
+      "up_prob": 37.5,
+      "high_days_pct": 10.9,
+      "low_days_pct": 4.7
+     },
+     {
+      "bucket": "14:00-14:30",
+      "n": 64,
+      "avg_cum_vs_open": 0.435,
+      "avg_inc": 0.053,
+      "up_prob": 40.6,
+      "high_days_pct": 10.9,
+      "low_days_pct": 9.4
+     },
+     {
+      "bucket": "14:30-15:00",
+      "n": 64,
+      "avg_cum_vs_open": 0.454,
+      "avg_inc": 0.013,
+      "up_prob": 37.5,
+      "high_days_pct": 4.7,
+      "low_days_pct": 9.4
+     }
+    ]
+   }
+  }
+ },
+ "start_grid_5min_cutoff1445": [
+  {
+   "start": "09:30",
+   "triggers": 266,
+   "completed": 193,
+   "completion_pct": 72.6,
+   "win_pct": 75.2,
+   "profit": -23863.21,
+   "expired_profit": -49531.73,
+   "profit_factor": 0.52,
+   "profit_per_day": -98.2
+  },
+  {
+   "start": "09:35",
+   "triggers": 253,
+   "completed": 181,
+   "completion_pct": 71.5,
+   "win_pct": 74.7,
+   "profit": -15803.23,
+   "expired_profit": -40226.5,
+   "profit_factor": 0.61,
+   "profit_per_day": -65.03
+  },
+  {
+   "start": "09:40",
+   "triggers": 250,
+   "completed": 183,
+   "completion_pct": 73.2,
+   "win_pct": 76.8,
+   "profit": -12683.74,
+   "expired_profit": -37809.64,
+   "profit_factor": 0.67,
+   "profit_per_day": -52.2
+  },
+  {
+   "start": "09:45",
+   "triggers": 248,
+   "completed": 184,
+   "completion_pct": 74.2,
+   "win_pct": 76.2,
+   "profit": -14073.96,
+   "expired_profit": -39353.23,
+   "profit_factor": 0.64,
+   "profit_per_day": -57.92
+  },
+  {
+   "start": "09:50",
+   "triggers": 239,
+   "completed": 178,
+   "completion_pct": 74.5,
+   "win_pct": 77.8,
+   "profit": -7174.31,
+   "expired_profit": -31323.79,
+   "profit_factor": 0.77,
+   "profit_per_day": -29.52
+  },
+  {
+   "start": "09:55",
+   "triggers": 236,
+   "completed": 164,
+   "completion_pct": 69.5,
+   "win_pct": 73.3,
+   "profit": -8012.49,
+   "expired_profit": -30811.91,
+   "profit_factor": 0.75,
+   "profit_per_day": -32.97
+  },
+  {
+   "start": "10:00",
+   "triggers": 247,
+   "completed": 179,
+   "completion_pct": 72.5,
+   "win_pct": 77.3,
+   "profit": -4812.69,
+   "expired_profit": -28609.17,
+   "profit_factor": 0.84,
+   "profit_per_day": -19.81
+  },
+  {
+   "start": "10:05",
+   "triggers": 234,
+   "completed": 159,
+   "completion_pct": 67.9,
+   "win_pct": 73.5,
+   "profit": -11658.27,
+   "expired_profit": -32912.98,
+   "profit_factor": 0.65,
+   "profit_per_day": -47.98
+  },
+  {
+   "start": "10:10",
+   "triggers": 219,
+   "completed": 147,
+   "completion_pct": 67.1,
+   "win_pct": 71.2,
+   "profit": -10359.33,
+   "expired_profit": -30605.69,
+   "profit_factor": 0.67,
+   "profit_per_day": -42.63
+  },
+  {
+   "start": "10:15",
+   "triggers": 231,
+   "completed": 148,
+   "completion_pct": 64.1,
+   "win_pct": 68.4,
+   "profit": -15848.39,
+   "expired_profit": -36377.72,
+   "profit_factor": 0.57,
+   "profit_per_day": -65.22
+  },
+  {
+   "start": "10:20",
+   "triggers": 223,
+   "completed": 144,
+   "completion_pct": 64.6,
+   "win_pct": 70.4,
+   "profit": -10349.43,
+   "expired_profit": -30503.14,
+   "profit_factor": 0.67,
+   "profit_per_day": -42.59
+  },
+  {
+   "start": "10:25",
+   "triggers": 232,
+   "completed": 153,
+   "completion_pct": 65.9,
+   "win_pct": 70.3,
+   "profit": -14423.38,
+   "expired_profit": -34705.71,
+   "profit_factor": 0.59,
+   "profit_per_day": -59.36
+  },
+  {
+   "start": "10:30",
+   "triggers": 222,
+   "completed": 136,
+   "completion_pct": 61.3,
+   "win_pct": 67.1,
+   "profit": -17073.73,
+   "expired_profit": -36257.2,
+   "profit_factor": 0.54,
+   "profit_per_day": -70.26
+  },
+  {
+   "start": "10:35",
+   "triggers": 226,
+   "completed": 141,
+   "completion_pct": 62.4,
+   "win_pct": 66.8,
+   "profit": -9197.22,
+   "expired_profit": -28289.43,
+   "profit_factor": 0.68,
+   "profit_per_day": -37.85
+  },
+  {
+   "start": "10:40",
+   "triggers": 227,
+   "completed": 142,
+   "completion_pct": 62.6,
+   "win_pct": 67.8,
+   "profit": -8053.26,
+   "expired_profit": -27396.14,
+   "profit_factor": 0.71,
+   "profit_per_day": -33.14
+  },
+  {
+   "start": "10:45",
+   "triggers": 221,
+   "completed": 128,
+   "completion_pct": 57.9,
+   "win_pct": 66.5,
+   "profit": -13749.72,
+   "expired_profit": -31134.75,
+   "profit_factor": 0.57,
+   "profit_per_day": -56.58
+  },
+  {
+   "start": "10:50",
+   "triggers": 225,
+   "completed": 141,
+   "completion_pct": 62.7,
+   "win_pct": 70.7,
+   "profit": -6463.23,
+   "expired_profit": -25861.42,
+   "profit_factor": 0.76,
+   "profit_per_day": -26.6
+  },
+  {
+   "start": "10:55",
+   "triggers": 204,
+   "completed": 120,
+   "completion_pct": 58.8,
+   "win_pct": 67.2,
+   "profit": -6047.37,
+   "expired_profit": -22569.61,
+   "profit_factor": 0.74,
+   "profit_per_day": -24.89
+  },
+  {
+   "start": "11:00",
+   "triggers": 213,
+   "completed": 125,
+   "completion_pct": 58.7,
+   "win_pct": 66.2,
+   "profit": -6282.75,
+   "expired_profit": -23212.47,
+   "profit_factor": 0.74,
+   "profit_per_day": -25.85
+  },
+  {
+   "start": "11:05",
+   "triggers": 207,
+   "completed": 107,
+   "completion_pct": 51.7,
+   "win_pct": 61.4,
+   "profit": -10027.69,
+   "expired_profit": -24489.91,
+   "profit_factor": 0.61,
+   "profit_per_day": -41.27
+  },
+  {
+   "start": "11:10",
+   "triggers": 193,
+   "completed": 95,
+   "completion_pct": 49.2,
+   "win_pct": 61.7,
+   "profit": -7900.87,
+   "expired_profit": -20241.56,
+   "profit_factor": 0.63,
+   "profit_per_day": -32.51
+  },
+  {
+   "start": "11:15",
+   "triggers": 213,
+   "completed": 104,
+   "completion_pct": 48.8,
+   "win_pct": 61.5,
+   "profit": -9167.4,
+   "expired_profit": -22569.45,
+   "profit_factor": 0.62,
+   "profit_per_day": -37.73
+  },
+  {
+   "start": "11:20",
+   "triggers": 215,
+   "completed": 105,
+   "completion_pct": 48.8,
+   "win_pct": 59.5,
+   "profit": -10595.57,
+   "expired_profit": -24328.27,
+   "profit_factor": 0.59,
+   "profit_per_day": -43.6
+  },
+  {
+   "start": "11:25",
+   "triggers": 200,
+   "completed": 97,
+   "completion_pct": 48.5,
+   "win_pct": 59.5,
+   "profit": -16728.42,
+   "expired_profit": -28776.61,
+   "profit_factor": 0.44,
+   "profit_per_day": -68.84
+  },
+  {
+   "start": "11:30",
+   "triggers": 200,
+   "completed": 99,
+   "completion_pct": 49.5,
+   "win_pct": 61.0,
+   "profit": -21342.68,
+   "expired_profit": -34164.84,
+   "profit_factor": 0.39,
+   "profit_per_day": -87.83
+  },
+  {
+   "start": "13:00",
+   "triggers": 198,
+   "completed": 116,
+   "completion_pct": 58.6,
+   "win_pct": 64.6,
+   "profit": -19220.51,
+   "expired_profit": -34557.2,
+   "profit_factor": 0.45,
+   "profit_per_day": -79.1
+  },
+  {
+   "start": "13:05",
+   "triggers": 201,
+   "completed": 129,
+   "completion_pct": 64.2,
+   "win_pct": 72.1,
+   "profit": -9480.6,
+   "expired_profit": -27273.73,
+   "profit_factor": 0.66,
+   "profit_per_day": -39.01
+  },
+  {
+   "start": "13:10",
+   "triggers": 194,
+   "completed": 113,
+   "completion_pct": 58.2,
+   "win_pct": 66.5,
+   "profit": -11710.03,
+   "expired_profit": -27174.16,
+   "profit_factor": 0.58,
+   "profit_per_day": -48.19
+  },
+  {
+   "start": "13:15",
+   "triggers": 192,
+   "completed": 112,
+   "completion_pct": 58.3,
+   "win_pct": 67.2,
+   "profit": -10417.29,
+   "expired_profit": -25443.23,
+   "profit_factor": 0.6,
+   "profit_per_day": -42.87
+  },
+  {
+   "start": "13:20",
+   "triggers": 190,
+   "completed": 117,
+   "completion_pct": 61.6,
+   "win_pct": 70.5,
+   "profit": -8899.44,
+   "expired_profit": -24785.54,
+   "profit_factor": 0.65,
+   "profit_per_day": -36.62
+  },
+  {
+   "start": "13:25",
+   "triggers": 176,
+   "completed": 105,
+   "completion_pct": 59.7,
+   "win_pct": 69.9,
+   "profit": -6852.24,
+   "expired_profit": -21102.15,
+   "profit_factor": 0.69,
+   "profit_per_day": -28.2
+  },
+  {
+   "start": "13:30",
+   "triggers": 187,
+   "completed": 116,
+   "completion_pct": 62.0,
+   "win_pct": 70.6,
+   "profit": -1569.82,
+   "expired_profit": -17000.07,
+   "profit_factor": 0.91,
+   "profit_per_day": -6.46
+  },
+  {
+   "start": "13:35",
+   "triggers": 183,
+   "completed": 116,
+   "completion_pct": 63.4,
+   "win_pct": 71.0,
+   "profit": 3.95,
+   "expired_profit": -15963.9,
+   "profit_factor": 1.0,
+   "profit_per_day": 0.02
+  },
+  {
+   "start": "13:40",
+   "triggers": 176,
+   "completed": 109,
+   "completion_pct": 61.9,
+   "win_pct": 69.3,
+   "profit": 3364.28,
+   "expired_profit": -12698.63,
+   "profit_factor": 1.25,
+   "profit_per_day": 13.84
+  },
+  {
+   "start": "13:45",
+   "triggers": 166,
+   "completed": 98,
+   "completion_pct": 59.0,
+   "win_pct": 70.5,
+   "profit": 203.23,
+   "expired_profit": -13125.75,
+   "profit_factor": 1.01,
+   "profit_per_day": 0.84
+  },
+  {
+   "start": "13:50",
+   "triggers": 145,
+   "completed": 75,
+   "completion_pct": 51.7,
+   "win_pct": 63.4,
+   "profit": -2199.71,
+   "expired_profit": -12687.34,
+   "profit_factor": 0.84,
+   "profit_per_day": -9.05
+  },
+  {
+   "start": "13:55",
+   "triggers": 134,
+   "completed": 63,
+   "completion_pct": 47.0,
+   "win_pct": 63.4,
+   "profit": -1267.87,
+   "expired_profit": -10027.36,
+   "profit_factor": 0.88,
+   "profit_per_day": -5.22
+  },
+  {
+   "start": "14:00",
+   "triggers": 141,
+   "completed": 73,
+   "completion_pct": 51.8,
+   "win_pct": 61.7,
+   "profit": -317.96,
+   "expired_profit": -10141.31,
+   "profit_factor": 0.97,
+   "profit_per_day": -1.31
+  },
+  {
+   "start": "14:05",
+   "triggers": 122,
+   "completed": 61,
+   "completion_pct": 50.0,
+   "win_pct": 61.5,
+   "profit": -894.69,
+   "expired_profit": -9602.68,
+   "profit_factor": 0.91,
+   "profit_per_day": -3.68
+  },
+  {
+   "start": "14:10",
+   "triggers": 124,
+   "completed": 58,
+   "completion_pct": 46.8,
+   "win_pct": 62.1,
+   "profit": -2433.3,
+   "expired_profit": -10275.84,
+   "profit_factor": 0.79,
+   "profit_per_day": -10.01
+  },
+  {
+   "start": "14:15",
+   "triggers": 112,
+   "completed": 42,
+   "completion_pct": 37.5,
+   "win_pct": 54.5,
+   "profit": -4443.76,
+   "expired_profit": -10517.84,
+   "profit_factor": 0.62,
+   "profit_per_day": -18.29
+  },
+  {
+   "start": "14:20",
+   "triggers": 89,
+   "completed": 39,
+   "completion_pct": 43.8,
+   "win_pct": 64.0,
+   "profit": 544.43,
+   "expired_profit": -4876.02,
+   "profit_factor": 1.09,
+   "profit_per_day": 2.24
+  },
+  {
+   "start": "14:25",
+   "triggers": 63,
+   "completed": 21,
+   "completion_pct": 33.3,
+   "win_pct": 58.7,
+   "profit": -2172.88,
+   "expired_profit": -5023.58,
+   "profit_factor": 0.65,
+   "profit_per_day": -8.94
+  },
+  {
+   "start": "14:30",
+   "triggers": 21,
+   "completed": 8,
+   "completion_pct": 38.1,
+   "win_pct": 66.7,
+   "profit": -682.56,
+   "expired_profit": -1911.3,
+   "profit_factor": 0.7,
+   "profit_per_day": -2.81
+  }
+ ],
+ "cutoff_ab": {
+  "09:30": {
+   "14:40": {
+    "triggers": 266,
+    "completed": 193,
+    "expired": 73,
+    "win_pct": 75.6,
+    "profit": -23823.21,
+    "expired_profit": -49491.73,
+    "profit_factor": 0.52
+   },
+   "14:45": {
+    "triggers": 266,
+    "completed": 193,
+    "expired": 73,
+    "win_pct": 75.2,
+    "profit": -23863.21,
+    "expired_profit": -49531.73,
+    "profit_factor": 0.52
+   }
+  },
+  "10:00": {
+   "14:40": {
+    "triggers": 247,
+    "completed": 178,
+    "expired": 69,
+    "win_pct": 77.3,
+    "profit": -4832.69,
+    "expired_profit": -28539.92,
+    "profit_factor": 0.83
+   },
+   "14:45": {
+    "triggers": 247,
+    "completed": 179,
+    "expired": 68,
+    "win_pct": 77.3,
+    "profit": -4812.69,
+    "expired_profit": -28609.17,
+    "profit_factor": 0.84
+   }
+  },
+  "13:30": {
+   "14:40": {
+    "triggers": 187,
+    "completed": 114,
+    "expired": 73,
+    "win_pct": 68.4,
+    "profit": -1769.82,
+    "expired_profit": -16929.24,
+    "profit_factor": 0.9
+   },
+   "14:45": {
+    "triggers": 187,
+    "completed": 116,
+    "expired": 71,
+    "win_pct": 70.6,
+    "profit": -1569.82,
+    "expired_profit": -17000.07,
+    "profit_factor": 0.91
+   }
+  },
+  "14:00": {
+   "14:40": {
+    "triggers": 141,
+    "completed": 69,
+    "expired": 72,
+    "win_pct": 58.2,
+    "profit": -1517.96,
+    "expired_profit": -10757.87,
+    "profit_factor": 0.87
+   },
+   "14:45": {
+    "triggers": 141,
+    "completed": 73,
+    "expired": 68,
+    "win_pct": 61.7,
+    "profit": -317.96,
+    "expired_profit": -10141.31,
+    "profit_factor": 0.97
+   }
+  }
+ }
+}

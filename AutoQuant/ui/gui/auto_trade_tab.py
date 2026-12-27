@@ -744,35 +744,20 @@ class AutoTradeTab(QWidget):
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
-        # ① 顶部控制行（2026-12-26 用户口径：删「任务管理 总资产…」与「交易通道」两行，
-        # 页面顶部已有具体账户展示；保留控件属性以免刷新/通道回调 AttributeError）
-        head = QHBoxLayout()
+        # 2026-12-27 用户口径：删除任务管理顶部重复控制行（自动运行/手动跑一轮/全部急停/刷新），
+        # 控件集中在「⚙ 自动选股配置」页；保留对象属性以免刷新/通道回调 AttributeError。
         self.mode_lbl = QLabel("任务管理")
         self.mode_lbl.hide()
         self.acct_lbl = QLabel("账户 —")
         self.acct_lbl.hide()
-        head.addStretch()
-
-        self.run_chk = QCheckBox("⏱ 自动运行（交易时段每 20 秒判一次）")
-        self.run_chk.setToolTip("仅 paper 模拟盘（dry_run）：不会写 QMT orders.json、不会真实报单")
+        self.run_chk = QCheckBox("⏱ 自动运行")
         self.run_chk.toggled.connect(self._toggle_run)
-        head.addWidget(self.run_chk)
-
         self.tick_btn = QPushButton("⏭ 手动跑一轮")
-        self.tick_btn.setToolTip("仅 paper 模拟盘（dry_run），不报真单")
         self.tick_btn.clicked.connect(lambda: self._tick(force=True))
-        head.addWidget(self.tick_btn)
-
         self.stop_btn = QPushButton("🛑 全部急停")
-        self.stop_btn.setStyleSheet("QPushButton{background:#8b1a1a;}")
-        self.stop_btn.setToolTip("把所有任务置为暂停（Kill Switch）")
         self.stop_btn.clicked.connect(self._kill_switch)
-        head.addWidget(self.stop_btn)
-
         self.refresh_btn = QPushButton("🔄 刷新")
         self.refresh_btn.clicked.connect(self.refresh_all)
-        head.addWidget(self.refresh_btn)
-        root.addLayout(head)
 
         # ①0 交易通道（2026-12-25 实盘开关，最小风险）：
         #     默认 paper 模拟盘；切 QMT 实盘须 TRADE_LIVE + 交易闸门 + 二次确认，
@@ -965,7 +950,7 @@ class AutoTradeTab(QWidget):
         pv.addWidget(self.tpl_lbl)
         right.addTab(page, "任务设置")
         # 2026-12-26 用户口径：选股自动单参数与「任务设置」平级，放右侧独立页面 Tab
-        right.addTab(self._build_auto_order_box(), "🎯 选股自动单")
+        right.addTab(self._build_auto_order_box(), "⚙ 自动选股配置")
 
         # 流水（2026-12-27：补撤单/改单工具条）
         log_page = QWidget()
@@ -1022,7 +1007,15 @@ class AutoTradeTab(QWidget):
     def _init_engine(self):
         ch = AJ.load_channel()
         self._channel = ch.get("channel") or "paper"
-        jobs = AJ.load_jobs()
+        # 2026-12-27：模拟盘跑每日选股，QMT 通道只跑持仓做T/条件单；幂等创建 paper pick_auto 任务
+        try:
+            _pk, _st = AJ.ensure_daily_pick_paper_job()
+            jobs = AJ.load_jobs()
+            self._log("分工就绪：模拟盘每日选股「%s」(%s，恒走 paper)；QMT 通道仅处理持仓做T/条件单"
+                      % (_pk.get("name"), _st))
+        except Exception as e:  # noqa: BLE001
+            jobs = AJ.load_jobs()
+            self._log("⚠ 模拟盘每日选股任务初始化失败：%s" % str(e)[:100])
         try:
             if self._channel == "qmt":
                 try:
@@ -1382,13 +1375,19 @@ class AutoTradeTab(QWidget):
                              % (code, name))
         self.tpl_lbl.setStyleSheet("color:#4FC3F7;")
 
-    # ── 选股自动单参数（auto_orders_config.json，与后台同一份）──
+    # ── 自动选股执行配置（auto_orders_config.json，与后台同一份）──
     def _build_auto_order_box(self):
-        box = QGroupBox("选股自动单参数（后台选股推送后自动生成 QMT 订单；改完点「💾 保存」即时生效，无需重启 publish）")
+        """2026-12-27：收敛为「执行 / 风控层」。
+
+        选股生成参数（每单股数、每轮/全天上限、分类日限、打开哪些周期）上移到
+        工作台 → 选股 →「⚙ 下单参数」，本页只管执行开关/通道/运行控制/日亏损熔断，
+        单票条件单在「账户管理 → 持仓右键」。
+        """
+        box = QGroupBox("自动选股配置（执行层）")
+        box.setToolTip("执行开关 / 通道 / 风控；选股下单参数在 工作台→选股→⚙ 下单参数")
         box_v = QVBoxLayout(box)
         box_v.setContentsMargins(8, 4, 8, 4)
         box_v.setSpacing(4)
-        # 2026-12-27：运行控制集成到「选股自动单」Tab（与主控制条同一状态源）
         ctrl = QHBoxLayout()
         ctrl.setSpacing(6)
         self.ao_run_chk = QCheckBox("⏱ 自动运行")
@@ -1405,55 +1404,75 @@ class AutoTradeTab(QWidget):
         b_stop.clicked.connect(self._kill_switch)
         b_ref = QPushButton("🔄 刷新")
         b_ref.clicked.connect(self.refresh_all)
-        for _w in (self.ao_run_chk, b_tick, b_stop, b_ref):
+        b_pick = QPushButton("🎯 启用每日选股")
+        b_pick.setToolTip("幂等启用「模拟盘每日选股」任务；QMT 通道只做持仓做T/条件单")
+        b_pick.clicked.connect(self._enable_daily_pick_paper)
+        for _w in (self.ao_run_chk, b_tick, b_stop, b_ref, b_pick):
             ctrl.addWidget(_w)
         ctrl.addStretch(1)
         box_v.addLayout(ctrl)
+        self.pick_split_lbl = QLabel("分工：选股策略=paper 模拟盘（每日一次）｜QMT 持仓=做T/条件单通道")
+        box_v.addWidget(self.pick_split_lbl)
+
+        # 参数行 1（2026-12-27 收拢紧凑）：启用 + 参与四周期 + 通道 + 下单参数入口
+        # 四周期与「工作台→选股 → ⚙ 下单参数」读写同一份 allowed_periods。
         lay = QHBoxLayout()
-        lay.setSpacing(10)
+        lay.setSpacing(8)
         self.ao_enabled = QCheckBox("启用")
-        self.ao_enabled.setToolTip("对应 auto_orders_config.json 的 enabled：关闭则后台选股推送不生成任何自动单")
+        self.ao_enabled.setToolTip("关闭则后台选股推送不生成自动单")
         lay.addWidget(self.ao_enabled)
-        lay.addWidget(QLabel("每轮上限"))
-        self.ao_max_orders = QSpinBox()
-        self.ao_max_orders.setRange(1, 20)
-        self.ao_max_orders.setValue(2)
-        self.ao_max_orders.setSuffix(" 只")
-        lay.addWidget(self.ao_max_orders)
-        lay.addWidget(QLabel("全天上限"))
-        self.ao_daily_max = QSpinBox()
-        self.ao_daily_max.setRange(0, 50)
-        self.ao_daily_max.setValue(2)
-        self.ao_daily_max.setSpecialValueText("不限")
-        self.ao_daily_max.setSuffix(" 只")
-        self.ao_daily_max.setToolTip("对应 daily_max_orders：默认 2 只；0=不限（由 ETF/股票分类上限控制）")
-        lay.addWidget(self.ao_daily_max)
-        # 2026-12-24 用户口径：ETF 每日 1~2（现 1）、股票每日 1~3（现 1），分开计数
-        lay.addWidget(QLabel("ETF日限"))
-        self.ao_daily_etf = QSpinBox()
-        self.ao_daily_etf.setRange(0, 5)
-        self.ao_daily_etf.setValue(1)
-        self.ao_daily_etf.setSuffix(" 只")
-        self.ao_daily_etf.setToolTip("对应 daily_max_etf_orders：0=不限；默认每交易日最多下 1 只 ETF")
-        lay.addWidget(self.ao_daily_etf)
-        lay.addWidget(QLabel("股票日限"))
-        self.ao_daily_stock = QSpinBox()
-        self.ao_daily_stock.setRange(0, 5)
-        self.ao_daily_stock.setValue(1)
-        self.ao_daily_stock.setSuffix(" 只")
-        self.ao_daily_stock.setToolTip("对应 daily_max_stock_orders：0=不限；默认每交易日最多下 1 只股票")
-        lay.addWidget(self.ao_daily_stock)
-        lay.addWidget(QLabel("每单股数"))
-        self.ao_qty = QSpinBox()
-        self.ao_qty.setRange(0, 500000)
-        self.ao_qty.setSingleStep(100)
-        self.ao_qty.setValue(100)
-        self.ao_qty.setToolTip("对应 qty：0=按风险预算；100=一手（固定股数，非整百自动向下取整到百股）")
-        lay.addWidget(self.ao_qty)
-        lay.addWidget(QLabel("股"))
+        lay.addWidget(QLabel("参与周期"))
+        cfg0 = load_auto_orders_cfg()
+        allowed0 = cfg0.get("allowed_periods")
+        if isinstance(allowed0, str):
+            allowed0 = [x.strip() for x in allowed0.split(",") if x.strip()]
+        allowed0 = set(allowed0 or ["短线", "中线", "长线", "基金"])
+        self.ao_period_chks = {}
+        for _p in ("短线", "中线", "长线", "基金"):
+            _c = QCheckBox(_p)
+            _c.setChecked(_p in allowed0)
+            _c.setToolTip("参与自动选股的周期（与 工作台→选股→⚙ 下单参数 同一份配置）")
+            _c.toggled.connect(lambda _on: self._on_ao_changed())
+            self.ao_period_chks[_p] = _c
+            lay.addWidget(_c)
+        lay.addWidget(QLabel("通道"))
+        self.ao_target = QComboBox()
+        self.ao_target.addItem("paper 模拟盘", "paper")
+        self.ao_target.addItem("QMT 桥", "qmt")
+        self.ao_target.setToolTip("paper=选股走模拟盘每日执行；QMT 桥=按候选写 orders.json")
+        self.ao_target.currentIndexChanged.connect(lambda _i: self._on_ao_changed())
+        lay.addWidget(self.ao_target)
+        b_params = QPushButton("⚙ 下单参数")
+        b_params.setToolTip("每单股数 / 每轮与全天上限 / ETF·股票日限，在「工作台 → 选股」层统一配置")
+        b_params.clicked.connect(self._open_order_params)
+        lay.addWidget(b_params)
         lay.addStretch(1)
         box_v.addLayout(lay)
-        # 2026-12-27：日亏损熔断（按任务流水 FIFO 已实现盈亏，触及即暂停全部任务下单）
+
+        # 参数行 2：实盘闸门（总闸 + 四周期，与「账户管理 → QMT系统状态」同一份 live_trade_switch）
+        gate = QHBoxLayout()
+        gate.setSpacing(8)
+        gate.addWidget(QLabel("实盘闸门"))
+        self.ao_gate_chks = {}
+        self._ao_gate_syncing = False
+        for _k, _label, _tip in (
+            ("TRADE_LIVE", "总闸", "全局唯一总闸：关闭时所有真实报单都不允许（全模拟统计）"),
+            ("LIVE_SHORT", "短线", "短线选股新开仓买单放行"),
+            ("LIVE_MID", "中线", "中线选股新开仓买单放行"),
+            ("LIVE_LONG", "长线", "长线选股新开仓买单放行"),
+            ("LIVE_FUND", "基金", "基金新开仓买单放行"),
+        ):
+            _cb = QCheckBox(_label)
+            _cb.setToolTip(_tip)
+            _cb.toggled.connect(lambda on, k=_k: self._on_ao_gate_toggled(k, on))
+            self.ao_gate_chks[_k] = _cb
+            gate.addWidget(_cb)
+        self.ao_gate_lbl = QLabel("—")
+        gate.addWidget(self.ao_gate_lbl, 1)
+        box_v.addLayout(gate)
+        self._refresh_ao_gates()
+
+        # 参数行 3：日亏损熔断（执行风控，留在本层）
         rk = QHBoxLayout()
         rk.setSpacing(8)
         rk.addWidget(QLabel("日亏损熔断"))
@@ -1462,7 +1481,7 @@ class AutoTradeTab(QWidget):
         self.ao_loss_limit.setDecimals(0)
         self.ao_loss_limit.setValue(1000)
         self.ao_loss_limit.setSuffix(" 元(0=关)")
-        self.ao_loss_limit.setToolTip("今日任务已实现亏损达到该值即熔断，禁止一切任务下单；次日自动恢复")
+        self.ao_loss_limit.setToolTip("今日任务已实现亏损达到该值即熔断；次日自动恢复")
         rk.addWidget(self.ao_loss_limit)
         b_trip = QPushButton("🛑 手动熔断")
         b_trip.clicked.connect(self._on_trip_loss)
@@ -1473,27 +1492,33 @@ class AutoTradeTab(QWidget):
         self.ao_risk_lbl.setWordWrap(True)
         rk.addWidget(self.ao_risk_lbl, 1)
         box_v.addLayout(rk)
+
         row2 = QHBoxLayout()
         row2.setSpacing(10)
-        self.ao_save_btn = QPushButton("💾 保存自动单参数")
+        self.ao_save_btn = QPushButton("💾 保存")
         self.ao_save_btn.setMinimumHeight(28)
         self.ao_save_btn.setCursor(Qt.PointingHandCursor)
         self.ao_save_btn.clicked.connect(self._save_auto_orders_cfg)
         row2.addWidget(self.ao_save_btn)
         self.ao_status = QLabel("—")
-        self.ao_status.setWordWrap(True)
         self.ao_status.setStyleSheet("color:#8A8F98; font-size:15px;")
         self.ao_status.setToolTip("配置文件：" + auto_orders_cfg_path())
         row2.addWidget(self.ao_status, 1)
         box_v.addLayout(row2)
         self._ao_syncing = False
         self.ao_dirty = False
-        for wdg in (self.ao_max_orders, self.ao_daily_max, self.ao_daily_etf,
-                    self.ao_daily_stock, self.ao_qty):
-            wdg.valueChanged.connect(lambda _v: self._on_ao_changed())
+        self.ao_loss_limit.valueChanged.connect(lambda _v: self._on_ao_changed())
         self.ao_enabled.stateChanged.connect(lambda _s: self._on_ao_changed())
         self._refresh_auto_orders_cfg(force=True)
         return box
+
+    def _open_order_params(self):
+        """打开工作台→选股的「下单参数」同源弹窗（不在此页重复配置项）。"""
+        try:
+            from ui.gui.refresh_tab import open_order_param_dialog
+            open_order_param_dialog(self)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "下单参数", "打开失败：%s" % str(e)[:120])
 
     def _on_ao_changed(self):
         if getattr(self, "_ao_syncing", False):
@@ -1503,8 +1528,8 @@ class AutoTradeTab(QWidget):
         self.ao_save_btn.setStyleSheet(
             "QPushButton{background:#E65100;color:#fff;font-weight:bold;"
             "border:1px solid #FFB74D;border-radius:5px;padding:4px 12px;font-size:15px;}")
-        self.ao_status.setText("⚠ 有未保存修改 —— 点「💾 保存自动单参数」后立即生效")
-        self.ao_save_btn.setText("💾 保存自动单参数 *")
+        self.ao_status.setText("⚠ 有未保存修改 —— 点「💾 保存」后立即生效")
+        self.ao_save_btn.setText("💾 保存 *")
 
     def _ao_sent_today(self):
         try:
@@ -1518,16 +1543,10 @@ class AutoTradeTab(QWidget):
         return 0
 
     def _ao_status_text(self):
-        qv = int(self.ao_qty.value())
-        qtxt = ("%d 股" % qv) if qv > 0 else "按风险预算"
-        dmax = int(self.ao_daily_max.value())
-        return ("%s · 每轮≤%d只 · 每单%s · 全天%s · ETF日限%s · 股票日限%s · 今日已下%d只"
+        tgt = "paper模拟盘" if str(self.ao_target.currentData() or "qmt") == "paper" else "QMT桥"
+        return ("%s · 通道 %s · 今日已下%d只"
                 % ("启用" if self.ao_enabled.isChecked() else "关闭",
-                   int(self.ao_max_orders.value()), qtxt,
-                   ("≤%d只" % dmax) if dmax else "不限",
-                   ("≤%d只" % int(self.ao_daily_etf.value())) if int(self.ao_daily_etf.value()) else "不限",
-                   ("≤%d只" % int(self.ao_daily_stock.value())) if int(self.ao_daily_stock.value()) else "不限",
-                   self._ao_sent_today()))
+                   tgt, self._ao_sent_today()))
 
     def _refresh_risk_status(self):
         if not hasattr(self, "ao_risk_lbl"):
@@ -1568,8 +1587,47 @@ class AutoTradeTab(QWidget):
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "解除失败", str(e)[:120])
 
+    def _refresh_ao_gates(self):
+        """与「账户管理 → QMT系统状态」共用 live_trade_switch 状态文件。"""
+        if not hasattr(self, "ao_gate_chks"):
+            return
+        try:
+            from live import live_trade_switch as _lts
+            st = _lts.status()
+        except Exception as e:  # noqa: BLE001
+            self.ao_gate_lbl.setText("闸门读取失败：%s" % str(e)[:60])
+            return
+        periods = st.get("periods") or st.get("sub") or {}
+        pm = {"LIVE_SHORT": "short", "LIVE_MID": "mid",
+              "LIVE_LONG": "long", "LIVE_FUND": "fund"}
+        self._ao_gate_syncing = True
+        try:
+            self.ao_gate_chks["TRADE_LIVE"].setChecked(bool(st.get("TRADE_LIVE")))
+            for k, _cb in self.ao_gate_chks.items():
+                if k != "TRADE_LIVE":
+                    _cb.setChecked(bool(periods.get(pm.get(k))))
+        finally:
+            self._ao_gate_syncing = False
+        eff = st.get("effective") or {}
+        self.ao_gate_lbl.setText("总闸=%s｜%s" % (
+            "开" if st.get("TRADE_LIVE") else "关",
+            "、".join("%s=%s" % ({"short": "短", "mid": "中", "long": "长",
+                                  "fund": "基"}.get(k, k), "实盘" if v else "模拟")
+                      for k, v in eff.items()) or "—"))
+
+    def _on_ao_gate_toggled(self, key, on):
+        if getattr(self, "_ao_gate_syncing", False):
+            return
+        try:
+            from live import live_trade_switch as _lts
+            _lts.set_flags({key: bool(on)})
+        except Exception as e:  # noqa: BLE001
+            self.ao_gate_lbl.setText("闸门写入失败：%s" % str(e)[:60])
+        self._refresh_ao_gates()
+
     def _refresh_auto_orders_cfg(self, force=False):
         self._refresh_risk_status()
+        self._refresh_ao_gates()
         if not hasattr(self, "ao_enabled"):
             return
         if getattr(self, "ao_dirty", False) and not force:
@@ -1578,31 +1636,21 @@ class AutoTradeTab(QWidget):
         self._ao_syncing = True
         try:
             self.ao_enabled.setChecked(bool(cfg.get("enabled", True)))
+            allowed = cfg.get("allowed_periods")
+            if isinstance(allowed, str):
+                allowed = [x.strip() for x in allowed.split(",") if x.strip()]
+            allowed = set(allowed or ["短线", "中线", "长线", "基金"])
+            for _p, _cb in getattr(self, "ao_period_chks", {}).items():
+                _cb.setChecked(_p in allowed)
             try:
-                self.ao_max_orders.setValue(max(1, int(cfg.get("max_orders") or 2)))
+                _ti = self.ao_target.findData(str(cfg.get("selection_target") or "qmt").lower())
+                self.ao_target.setCurrentIndex(max(0, _ti))
             except Exception:  # noqa: BLE001
-                self.ao_max_orders.setValue(2)
-            try:
-                self.ao_daily_max.setValue(max(0, int(cfg.get("daily_max_orders", 2))))
-            except Exception:  # noqa: BLE001
-                self.ao_daily_max.setValue(2)
-            try:
-                self.ao_daily_etf.setValue(max(0, int(cfg.get("daily_max_etf_orders", 1))))
-            except Exception:  # noqa: BLE001
-                self.ao_daily_etf.setValue(1)
-            try:
-                self.ao_daily_stock.setValue(max(0, int(cfg.get("daily_max_stock_orders", 1))))
-            except Exception:  # noqa: BLE001
-                self.ao_daily_stock.setValue(1)
-            q = cfg.get("qty")
-            try:
-                self.ao_qty.setValue(int(float(q)) if q not in (None, "") else 0)
-            except Exception:  # noqa: BLE001
-                self.ao_qty.setValue(0)
+                pass
         finally:
             self._ao_syncing = False
         self.ao_dirty = False
-        self.ao_save_btn.setText("💾 保存自动单参数")
+        self.ao_save_btn.setText("💾 保存")
         self.ao_save_btn.setStyleSheet(
             "QPushButton{background:#1565C0;color:#E6EDF3;border:1px solid #2E3B46;"
             "border-radius:5px;padding:4px 12px;font-size:15px;}"
@@ -1614,45 +1662,39 @@ class AutoTradeTab(QWidget):
         if getattr(self, "_ao_syncing", False):
             return
         try:
-            max_o = max(1, int(self.ao_max_orders.value()))
-            daily = max(0, int(self.ao_daily_max.value()))
-            daily_etf = max(0, int(self.ao_daily_etf.value()))
-            daily_stock = max(0, int(self.ao_daily_stock.value()))
-            qty = int(self.ao_qty.value())
-            if qty > 0:
-                qty = max(100, (qty // 100) * 100)
-                self.ao_qty.setValue(qty)
+            periods = [p for p, cb in getattr(self, "ao_period_chks", {}).items()
+                       if cb.isChecked()]
             updates = {
                 "enabled": bool(self.ao_enabled.isChecked()),
-                "max_orders": max_o,
-                "daily_max_orders": daily,
-                "daily_max_etf_orders": daily_etf,
-                "daily_max_stock_orders": daily_stock,
+                "selection_target": str(self.ao_target.currentData() or "qmt"),
+                "allowed_periods": periods or ["短线"],
             }
-            if qty > 0:
-                updates["qty"] = qty
             AJ.save_channel({"daily_loss_limit": float(self.ao_loss_limit.value())})
-            cfg = load_auto_orders_cfg()
-            if qty <= 0 and "qty" in cfg:
-                cfg.pop("qty", None)
-                # 保留其它键，原子写回删掉 qty
-                p = auto_orders_cfg_path()
-                cfg.update(updates)
-                os.makedirs(os.path.dirname(p), exist_ok=True)
-                tmp = p + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(cfg, f, ensure_ascii=False, indent=1)
-                os.replace(tmp, p)
-            else:
-                save_auto_orders_cfg(updates)
-            self._log("选股自动单参数已保存：%s 每轮≤%d只 每单%s 全天%s ETF日限%s 股票日限%s"
-                      % ("启用" if updates["enabled"] else "关闭", max_o,
-                         ("%d股" % qty) if qty > 0 else "风险预算",
-                         ("≤%d只" % daily) if daily else "不限",
-                         ("≤%d只" % daily_etf) if daily_etf else "不限",
-                         ("≤%d只" % daily_stock) if daily_stock else "不限"))
+            save_auto_orders_cfg(updates)
+            self._log("自动选股执行配置已保存：%s · 周期 %s · 通道 %s · 熔断线 %.0f 元"
+                      % ("启用" if updates["enabled"] else "关闭",
+                         "/".join(updates["allowed_periods"]), updates["selection_target"],
+                         float(self.ao_loss_limit.value())))
+            self._refresh_auto_orders_cfg(force=True)
         except Exception as e:  # noqa: BLE001
             self.ao_status.setText("❌ 保存失败: %s" % str(e)[:80])
+
+    def _enable_daily_pick_paper(self):
+        """幂等启用「模拟盘每日选股」任务并同步引擎任务列表。"""
+        try:
+            job, st = AJ.ensure_daily_pick_paper_job()
+            jobs = AJ.load_jobs()
+            if self.engine is not None:
+                self.engine.jobs = jobs
+            self.refresh_all()
+            msg = {"created": "已新建并启用", "updated": "已修复并启用",
+                   "exists": "已启用（无需改动）"}.get(st, st)
+            self._log("🎯 模拟盘每日选股：%s「%s」｜恒走 paper，每交易日一次；QMT 通道仅跑持仓做T/条件单"
+                      % (msg, job.get("name")))
+            self.pick_split_lbl.setText(
+                "分工：选股策略=paper 模拟盘（每日一次，%s）｜QMT 持仓=做T/条件单通道" % msg)
+        except Exception as e:  # noqa: BLE001
+            self._log("❌ 启用模拟盘每日选股失败：%s" % str(e)[:120])
             return
         self._refresh_auto_orders_cfg(force=True)
         self.ao_status.setStyleSheet("color:#66BB6A; font-size:15px; font-weight:bold;")

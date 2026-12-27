@@ -87,6 +87,13 @@ def apply(doc, log=None):
             continue
         name = str(r.get("stock_name") or r.get("name") or "")
         note = str(r.get("notes") or "")
+        try:
+            from tools.name_filter import is_excluded_code
+            if is_excluded_code(code, name):
+                stat["skipped"] += 1
+                continue
+        except Exception:  # noqa: BLE001
+            pass
         action = "updated" if code in existing else "added"
         try:
             W.add(code, name=name, note=note or ("APK新增:%s" % src),

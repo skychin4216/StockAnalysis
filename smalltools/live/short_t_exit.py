@@ -594,6 +594,9 @@ def _build_bridge_order(r):
     每笔金额 ≤ 上限，ID 带 #i/N 后缀保证唯一且不重复报单。
     """
     try:
+        if r.get("action") == "ETF_FWD":
+            # 低开正T当前仅产出计划/信号；买单→同日卖单闭环执行链路未接前严禁按卖单发出
+            return []
         from live import qmt_bridge_order as _QBO
         _kind = "ETF反T" if float(r.get("cur_price") or r.get("price") or 1) < 1 else "个股滚动T"
         qty = int(r.get("sell_qty") or 0)
@@ -731,10 +734,24 @@ def run(apply=False, live=False, log=print):
                              "buy_price": _ep["buy_price"], "spread_pct": _ep["spread_pct"],
                              "live": bool(h.get("live")), "why": _ep["why"]})
             else:
-                plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
-                             "action": "HOLD", "sell_ratio": 0.0, "sell_qty": 0,
-                             "guard": "", "guard_mode": _guard_mode(),
-                             "why": "ETF 滚动反T无触发（价差/次数/时段不满足）"})
+                # 2026-12-27：低开<fwd_buy_below 且 2min 斜率确认 → 正T信号（仅计划，不自动报单）
+                _fp = None
+                try:
+                    _fp = _ET.plan_forward_t(h)
+                except Exception:  # noqa: BLE001
+                    _fp = None
+                if _fp:
+                    plan.append({"code": c6, "name": h.get("name"), "price": _fp["price"],
+                                 "sell_price": _fp["sell_price"], "buy_price": _fp["sell_price"],
+                                 "cost": cost, "qty": _qty_all, "action": "ETF_FWD",
+                                 "sell_ratio": 0.0, "sell_qty": 0, "fwd_qty": _fp["qty"],
+                                 "tag": "FWD_T", "live": bool(h.get("live")),
+                                 "why": _fp["why"]})
+                else:
+                    plan.append({"code": c6, "name": h.get("name"), "price": px, "cost": cost,
+                                 "action": "HOLD", "sell_ratio": 0.0, "sell_qty": 0,
+                                 "guard": "", "guard_mode": _guard_mode(),
+                                 "why": "ETF 滚动反T无触发（价差/次数/时段不满足）"})
             continue
         if px <= 0 or cost <= 0:
             plan.append({"code": c6, "name": h.get("name"), "action": "HOLD",

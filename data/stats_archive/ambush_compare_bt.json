@@ -1,0 +1,360 @@
+{
+ "ts": "2026-12-24 02:34:40",
+ "start": "2016-01-01",
+ "step": 1,
+ "codes": 835,
+ "cmd": "python smalltools/bt/ambush_compare_bt.py --start 2016-01-01",
+ "method": "信号日收盘入场；D+1~D+5 最高/最低相对信号日收盘；D+5 收盘胜率/均值/盈亏比",
+ "rows": {
+  "⑥MACD绿翻红": {
+   "n": 64366,
+   "win5_pct": 48.1,
+   "avg5_pct": 0.37,
+   "pf": 1.26,
+   "avg_win_pct": 5.5,
+   "avg_loss_pct": -4.38,
+   "maxhi_avg": 5.51,
+   "maxhi_ge1_pct": 80.3,
+   "maxhi_ge3_pct": 54.9,
+   "maxhi_ge5_pct": 37.1,
+   "minlo_avg": -4.26,
+   "d_hi_avg": [
+    2.19,
+    2.29,
+    2.38,
+    2.43,
+    2.47
+   ]
+  },
+  "⑨波段高抛": {
+   "n": 66258,
+   "win5_pct": 46.8,
+   "avg5_pct": 0.43,
+   "pf": 1.33,
+   "avg_win_pct": 6.14,
+   "avg_loss_pct": -4.61,
+   "maxhi_avg": 6.29,
+   "maxhi_ge1_pct": 81.2,
+   "maxhi_ge3_pct": 57.9,
+   "maxhi_ge5_pct": 40.8,
+   "minlo_avg": -4.56,
+   "d_hi_avg": [
+    2.56,
+    2.65,
+    2.77,
+    2.72,
+    2.72
+   ]
+  },
+  "⑩上升优先": {
+   "n": 80133,
+   "win5_pct": 46.2,
+   "avg5_pct": 0.26,
+   "pf": 1.27,
+   "avg_win_pct": 6.35,
+   "avg_loss_pct": -4.98,
+   "maxhi_avg": 6.31,
+   "maxhi_ge1_pct": 82.0,
+   "maxhi_ge3_pct": 59.7,
+   "maxhi_ge5_pct": 42.9,
+   "minlo_avg": -5.05,
+   "d_hi_avg": [
+    2.53,
+    2.58,
+    2.62,
+    2.63,
+    2.66
+   ]
+  },
+  "①共振≥3(仅)": {
+   "n": 131965,
+   "win5_pct": 50.6,
+   "avg5_pct": 0.55,
+   "pf": 1.22,
+   "avg_win_pct": 5.4,
+   "avg_loss_pct": -4.42,
+   "maxhi_avg": 5.41,
+   "maxhi_ge1_pct": 80.9,
+   "maxhi_ge3_pct": 56.3,
+   "maxhi_ge5_pct": 38.3,
+   "minlo_avg": -4.27,
+   "d_hi_avg": [
+    2.15,
+    2.22,
+    2.34,
+    2.45,
+    2.57
+   ]
+  },
+  "②共振+卖过滤": {
+   "n": 131959,
+   "win5_pct": 50.6,
+   "avg5_pct": 0.55,
+   "pf": 1.22,
+   "avg_win_pct": 5.4,
+   "avg_loss_pct": -4.42,
+   "maxhi_avg": 5.41,
+   "maxhi_ge1_pct": 80.9,
+   "maxhi_ge3_pct": 56.3,
+   "maxhi_ge5_pct": 38.3,
+   "minlo_avg": -4.27,
+   "d_hi_avg": [
+    2.15,
+    2.22,
+    2.34,
+    2.45,
+    2.57
+   ]
+  },
+  "③共振+趋势闸": {
+   "n": 45575,
+   "win5_pct": 49.2,
+   "avg5_pct": 0.49,
+   "pf": 1.25,
+   "avg_win_pct": 5.67,
+   "avg_loss_pct": -4.52,
+   "maxhi_avg": 5.74,
+   "maxhi_ge1_pct": 81.2,
+   "maxhi_ge3_pct": 57.5,
+   "maxhi_ge5_pct": 40.0,
+   "minlo_avg": -4.38,
+   "d_hi_avg": [
+    2.31,
+    2.39,
+    2.48,
+    2.55,
+    2.62
+   ]
+  },
+  "④共振+有效性": {
+   "n": 69789,
+   "win5_pct": 49.2,
+   "avg5_pct": 0.38,
+   "pf": 1.2,
+   "avg_win_pct": 5.6,
+   "avg_loss_pct": -4.68,
+   "maxhi_avg": 5.59,
+   "maxhi_ge1_pct": 81.3,
+   "maxhi_ge3_pct": 57.4,
+   "maxhi_ge5_pct": 39.6,
+   "minlo_avg": -4.53,
+   "d_hi_avg": [
+    2.26,
+    2.29,
+    2.38,
+    2.45,
+    2.52
+   ]
+  },
+  "⑧波段低吸": {
+   "n": 62154,
+   "win5_pct": 50.3,
+   "avg5_pct": 0.32,
+   "pf": 1.14,
+   "avg_win_pct": 4.92,
+   "avg_loss_pct": -4.33,
+   "maxhi_avg": 4.54,
+   "maxhi_ge1_pct": 79.2,
+   "maxhi_ge3_pct": 49.9,
+   "maxhi_ge5_pct": 31.9,
+   "minlo_avg": -4.4,
+   "d_hi_avg": [
+    1.79,
+    1.87,
+    1.86,
+    1.91,
+    2.04
+   ]
+  },
+  "⑦抄底": {
+   "n": 32658,
+   "win5_pct": 50.4,
+   "avg5_pct": 0.52,
+   "pf": 1.2,
+   "avg_win_pct": 5.67,
+   "avg_loss_pct": -4.72,
+   "maxhi_avg": 5.47,
+   "maxhi_ge1_pct": 84.2,
+   "maxhi_ge3_pct": 57.5,
+   "maxhi_ge5_pct": 39.3,
+   "minlo_avg": -4.92,
+   "d_hi_avg": [
+    2.2,
+    2.25,
+    2.23,
+    2.38,
+    2.59
+   ]
+  },
+  "⑪下降优先": {
+   "n": 91074,
+   "win5_pct": 50.3,
+   "avg5_pct": 0.32,
+   "pf": 1.13,
+   "avg_win_pct": 4.89,
+   "avg_loss_pct": -4.32,
+   "maxhi_avg": 4.63,
+   "maxhi_ge1_pct": 78.9,
+   "maxhi_ge3_pct": 50.9,
+   "maxhi_ge5_pct": 33.1,
+   "minlo_avg": -4.26,
+   "d_hi_avg": [
+    1.79,
+    1.87,
+    1.94,
+    1.98,
+    2.09
+   ]
+  },
+  "⑫wave谷双拐": {
+   "n": 16303,
+   "win5_pct": 56.7,
+   "avg5_pct": 1.31,
+   "pf": 1.35,
+   "avg_win_pct": 5.35,
+   "avg_loss_pct": -3.98,
+   "maxhi_avg": 5.43,
+   "maxhi_ge1_pct": 82.4,
+   "maxhi_ge3_pct": 58.2,
+   "maxhi_ge5_pct": 39.5,
+   "minlo_avg": -3.91,
+   "d_hi_avg": [
+    2.12,
+    2.31,
+    2.56,
+    2.79,
+    3.16
+   ]
+  },
+  "⑤共振埋伏(完整)": {
+   "n": 27569,
+   "win5_pct": 48.8,
+   "avg5_pct": 0.48,
+   "pf": 1.26,
+   "avg_win_pct": 5.99,
+   "avg_loss_pct": -4.77,
+   "maxhi_avg": 6.06,
+   "maxhi_ge1_pct": 82.3,
+   "maxhi_ge3_pct": 59.4,
+   "maxhi_ge5_pct": 42.2,
+   "minlo_avg": -4.64,
+   "d_hi_avg": [
+    2.45,
+    2.53,
+    2.62,
+    2.67,
+    2.73
+   ]
+  }
+ },
+ "ranking": [
+  {
+   "name": "⑫wave谷双拐",
+   "n": 16303,
+   "win5_pct": 56.7,
+   "avg5_pct": 1.31,
+   "pf": 1.35,
+   "maxhi_avg": 5.43,
+   "maxhi_ge3_pct": 58.2
+  },
+  {
+   "name": "①共振≥3(仅)",
+   "n": 131965,
+   "win5_pct": 50.6,
+   "avg5_pct": 0.55,
+   "pf": 1.22,
+   "maxhi_avg": 5.41,
+   "maxhi_ge3_pct": 56.3
+  },
+  {
+   "name": "②共振+卖过滤",
+   "n": 131959,
+   "win5_pct": 50.6,
+   "avg5_pct": 0.55,
+   "pf": 1.22,
+   "maxhi_avg": 5.41,
+   "maxhi_ge3_pct": 56.3
+  },
+  {
+   "name": "⑦抄底",
+   "n": 32658,
+   "win5_pct": 50.4,
+   "avg5_pct": 0.52,
+   "pf": 1.2,
+   "maxhi_avg": 5.47,
+   "maxhi_ge3_pct": 57.5
+  },
+  {
+   "name": "⑧波段低吸",
+   "n": 62154,
+   "win5_pct": 50.3,
+   "avg5_pct": 0.32,
+   "pf": 1.14,
+   "maxhi_avg": 4.54,
+   "maxhi_ge3_pct": 49.9
+  },
+  {
+   "name": "⑪下降优先",
+   "n": 91074,
+   "win5_pct": 50.3,
+   "avg5_pct": 0.32,
+   "pf": 1.13,
+   "maxhi_avg": 4.63,
+   "maxhi_ge3_pct": 50.9
+  },
+  {
+   "name": "③共振+趋势闸",
+   "n": 45575,
+   "win5_pct": 49.2,
+   "avg5_pct": 0.49,
+   "pf": 1.25,
+   "maxhi_avg": 5.74,
+   "maxhi_ge3_pct": 57.5
+  },
+  {
+   "name": "④共振+有效性",
+   "n": 69789,
+   "win5_pct": 49.2,
+   "avg5_pct": 0.38,
+   "pf": 1.2,
+   "maxhi_avg": 5.59,
+   "maxhi_ge3_pct": 57.4
+  },
+  {
+   "name": "⑤共振埋伏(完整)",
+   "n": 27569,
+   "win5_pct": 48.8,
+   "avg5_pct": 0.48,
+   "pf": 1.26,
+   "maxhi_avg": 6.06,
+   "maxhi_ge3_pct": 59.4
+  },
+  {
+   "name": "⑥MACD绿翻红",
+   "n": 64366,
+   "win5_pct": 48.1,
+   "avg5_pct": 0.37,
+   "pf": 1.26,
+   "maxhi_avg": 5.51,
+   "maxhi_ge3_pct": 54.9
+  },
+  {
+   "name": "⑨波段高抛",
+   "n": 66258,
+   "win5_pct": 46.8,
+   "avg5_pct": 0.43,
+   "pf": 1.33,
+   "maxhi_avg": 6.29,
+   "maxhi_ge3_pct": 57.9
+  },
+  {
+   "name": "⑩上升优先",
+   "n": 80133,
+   "win5_pct": 46.2,
+   "avg5_pct": 0.26,
+   "pf": 1.27,
+   "maxhi_avg": 6.31,
+   "maxhi_ge3_pct": 59.7
+  }
+ ]
+}

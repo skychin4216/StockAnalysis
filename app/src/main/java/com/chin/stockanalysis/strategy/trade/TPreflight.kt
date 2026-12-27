@@ -13,13 +13,13 @@ package com.chin.stockanalysis.strategy.trade
  * 实证：588170 60s 243日（经验笔记第十四节 / 手册 §253）。
  */
 object TPreflight {
-    const val GAP_HIGH_PCT = 0.3
-    const val GAP_LOW_PCT = -0.3
-    const val T1_MOVE_PCT = 0.3
-    const val STOP_UP_PCT = 0.5
-    const val STRONG_NEXT_BENCH_PCT = 0.3
-    const val STEP_MIN = 0.01
-    const val STEP_MAX = 0.02
+    const val GAP_HIGH_PCT = TCommon.GAP_HIGH_PCT
+    const val GAP_LOW_PCT = TCommon.GAP_LOW_PCT
+    const val T1_MOVE_PCT = TCommon.T1_MOVE_PCT
+    const val STOP_UP_PCT = TCommon.STOP_UP_PCT
+    const val STRONG_NEXT_BENCH_PCT = TCommon.STRONG_NEXT_BENCH_PCT
+    const val STEP_MIN = TCommon.STEP_MIN
+    const val STEP_MAX = TCommon.STEP_MAX
 
     data class Result(
         val code: String,

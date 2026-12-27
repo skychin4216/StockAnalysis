@@ -1,0 +1,72 @@
+{
+ "ts": "2026-12-25 23:46:49",
+ "name": "ice_reduce_20261225",
+ "cmd": "python smalltools/market/ice_boil_stats.py",
+ "n": 5224,
+ "rows": [
+  {
+   "bucket": "今日宽度冰点",
+   "n": 5224,
+   "up": 712,
+   "down": 4450,
+   "up_ratio": 0.1379,
+   "limit_up": 33,
+   "limit_down": 139,
+   "amount_yi": 12259.4
+  },
+  {
+   "bucket": "冰点(宽度<=20%) fwd5",
+   "n": 451,
+   "win_pct": 54.3,
+   "avg_pct": 0.3,
+   "median_pct": 0.34
+  },
+  {
+   "bucket": "缩量冰点(vr<0.8) fwd5",
+   "n": 58,
+   "win_pct": 43.1,
+   "avg_pct": -0.64,
+   "median_pct": -0.36
+  },
+  {
+   "bucket": "平量冰点(0.8~1.2) fwd5",
+   "n": 309,
+   "win_pct": 54.7,
+   "avg_pct": 0.22
+  },
+  {
+   "bucket": "放量冰点(vr>=1.2) fwd5",
+   "n": 84,
+   "win_pct": 64.3,
+   "avg_pct": 1.42
+  },
+  {
+   "bucket": "588170 宽度冰点后 fwd5",
+   "n": 38,
+   "win_pct": 60.5,
+   "avg_pct": 0.89,
+   "down3_pct": 18.4
+  },
+  {
+   "bucket": "588170 自身跌>=4%且宽度冰点 fwd5",
+   "n": 13,
+   "win_pct": 53.8,
+   "avg_pct": -0.46,
+   "median_pct": 2.84
+  },
+  {
+   "bucket": "做T巡诊相邻反向配对(过滤指数)",
+   "n": 20,
+   "win": 15,
+   "non_same_day": 18,
+   "profit_yuan": 1138.79
+  },
+  {
+   "bucket": "埋伏净共振>=3且卖=0",
+   "n": 874,
+   "hits": 31,
+   "violations": 0
+  }
+ ],
+ "conclusion": "2026-12-25 宽度冰点13.8%+缩量；NET_REDUCE 在低价+冰点允许半仓回补，EXIT_CAP 仍不回补；埋伏统一买-卖>=3且卖=0"
+}

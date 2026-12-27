@@ -32,8 +32,8 @@ object TDirectionGate {
         val sessionOk: Boolean = true
     )
 
-    private const val WR_OVERSOLD = 80.0     // WR>80 超卖(偏多)
-    private const val WR_OVERBOUGHT = 20.0   // WR<20 超买(偏空)
+    private const val WR_OVERSOLD = TCommon.WR_OVERSOLD       // WR>80 超卖(偏多)
+    private const val WR_OVERBOUGHT = TCommon.WR_OVERBOUGHT   // WR<20 超买(偏空)
 
     private fun empty(reason: String, trend: String = "FLAT", indexTrend: String = "FLAT",
                       sessionOk: Boolean = true, wr: Double = 50.0, pb: Double = 50.0,

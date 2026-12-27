@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-27",
+  "topic": "正T真实买卖闭环桥接口径 + 方向化参数 + exe内存峰值定位 + QMT历史数据下载实测",
+  "forward_t_bridge": {
+    "contract": "QMT WBO.py 真实成交写 status='DEAL' + remark='B|...'/'S|...'；SENT 仅已报单；撤单写 cancel_orders.json 且必须传 remark（非订单 id）",
+    "fixed_bugs": [
+      "etf_forward_t._filled_ids 原按 id 且把 SENT 当成交 → 买单刚报就提前挂卖单、真实 DEAL 永不推进",
+      "_cancel 原传 order id → QMT 撤单匹配不到 remark",
+      "取消/拒单终态未处理 → 空等 2 分钟",
+      "qmt_order_monitor 用 '_T|' 把 FWD_T 误判成反T，可能撤改同单并错误登记反T回补"
+    ],
+    "ownership": "FWD_T 由 t.etf_forward_t 状态机单独管辖；qmt_order_monitor 跳过 FWD_T 挂单与成交",
+    "simulation": "6/6 通过（入场/止盈/每日一次/止损/买单超时/14:45截止 + 真实DEAL+SENT口径）",
+    "params_588170": {"fwd_buy_below": 0.700, "fwd_qty": 20000, "fwd_sell_price": 0.712, "stop_down_pct": 0.006, "entry_window": "09:31~09:35", "cutoff_hm": "14:45"}
+  },
+  "memory_peak": {
+    "symptom": "冻结 exe PID 37072 20:54:56 启动 ~180MB → 21:18 峰值 1,572MB（工作集 1,600,946,176 B）",
+    "root_cause": "不是 工作台/行情 页面（MarketOverviewTab 实测总 RSS 69MB / tracemalloc 15.4MB）。20:59:56 GUI 启动后台 data_freshness 线程 → ingest/update_cache_inc.main() 第396行 json.load(CACHE_FILE) 整份加载 89.1MB qmt_kline_store.json（926,072 bars）→ Python 对象 474MB、解析峰值约 1.4GB；叠加 18 分钟网络补拉与 _write_cache 写盘，刷新完成 1089s 后 gc.collect() 回落至 241MB",
+    "evidence": "AutoQuant/dist/AutoQuant-GUI/output/autoquant.log 20:59:56 开始 / 21:18:05 完成；gui_stderr.log [日K] 完成 804/921 耗时 925s、失败 117 只；逐页 UIA 采样自动交易/QMT数据 10 子页均 242~244MB",
+    "fix": "update_cache_inc.main 三条退出路径显式 del cache + gc.collect()；UI 侧不回退全量（遵守 kline-memory-discipline）"
+  },
+  "qmt_history_download": {
+    "menu_path": "QMT 客户端 设置 → 数据管理 → 补充数据（即用户口中的「数据管理→历史数据下载」；导入数据/清理数据/补充数据/导出数据/收盘清盘 五个页签）",
+    "controls": "数据选项(线段数据) / 数据范围(最近1天/1月/1年/自定义时段) / 周期选项(日线/5分钟/1分钟) / 补充指定品种(例如SH_600000) / 全选·全消·选择品种·开始(继续/暂停)·取消",
+    "dpi_note": "QMT 进程 DPI 未感知，主机 125% 缩放；外部探针须先 SetProcessDPIAware() 并用物理像素坐标",
+    "live_test": "补充数据→线段数据→1分钟数据→最近1年→上海证券交易所(SSE) 启动真实下载，进度 16→950/321,994，写出 66 个 SH/60/*.DAT（每个 3,721,352 B = 58,145 bars）；随后主动暂停并确认 0 写入",
+    "targeted_588170": "自定义时段 2025-01-01~2025-12-23 + SH_588170 + 1分钟数据 点击开始无任务：588170.DAT 首根 2025-12-23 13:09、末根 2026-12-24 15:00、58,675 根/244 交易日，上市即起点，无更早 175 日区间可补；此前「179 根」不是 QMT DAT 缺口"
+  }
+}

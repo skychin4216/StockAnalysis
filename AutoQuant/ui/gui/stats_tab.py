@@ -544,14 +544,21 @@ class StatsTab(QWidget):
         self._fit_cols(self.bt_table, {0: 120, 1: 76, 2: 150, 3: 460, 4: 64})
 
         last = entries[-1] if entries else {}
+        fb = latest.get("_fallback_periods") or []
+        fb_txt = (" ｜ %s 本期无数据，已按 latest.json 补齐"
+                  % "、".join(str(x) for x in fb)) if fb else ""
         self.bt_status.setText(
-            "共 %d 次回测 ｜ 最近 %s（%s）｜ 引擎 %s ｜ 快照日 %d 天 ｜ 当前查看 %s"
+            "共 %d 次回测 ｜ 最近 %s（%s）｜ 引擎 %s ｜ 快照日 %d 天 ｜ 当前查看 %s%s"
             % (len(entries), str(last.get("ts") or "")[:16].replace("T", " "),
                last.get("source") or "—", str(last.get("engine_fp") or "—")[:16],
-               len(days), self.bt_day.currentText() or "—"))
+               len(days), self.bt_day.currentText() or "—", fb_txt))
 
     def _load_bt_day(self, day):
-        """按交易日读基线快照；无归档回落 latest.json。"""
+        """按交易日读基线快照；无归档或单周期空数据（如短线 n=0）逐周期回落 latest.json。
+
+        2026-12-27 修复：每日快照可能是仅跑部分周期的回测（长线/基金有值、短线/中线 n=0），
+        旧逻辑只看整个 doc 是否为空，导致短线/中线卡片空白。改为按周期逐项补缺。
+        """
         doc = {}
         if day:
             p = os.path.join(getattr(self, "_bt_daily_dir", ""), day + ".json")
@@ -561,15 +568,35 @@ class StatsTab(QWidget):
                         doc = json.load(f) or {}
                 except Exception:  # noqa: BLE001
                     doc = {}
+        lp = os.path.join(self.data or "", "backtest", "accuracy", "latest.json")
+        latest = {}
+        if os.path.isfile(lp):
+            try:
+                with open(lp, encoding="utf-8") as f:
+                    latest = json.load(f) or {}
+            except Exception:  # noqa: BLE001
+                latest = {}
+        if not isinstance(latest, dict):
+            latest = {}
         if not doc:
-            lp = os.path.join(self.data or "", "backtest", "accuracy", "latest.json")
-            if os.path.isfile(lp):
-                try:
-                    with open(lp, encoding="utf-8") as f:
-                        doc = json.load(f) or {}
-                except Exception:  # noqa: BLE001
-                    pass
-        return doc if isinstance(doc, dict) else {}
+            return latest
+        if not isinstance(doc, dict):
+            return latest
+        lt = latest.get("types") or {}
+        types = dict(doc.get("types") or {})
+        filled = []
+        for k, v in lt.items():
+            cur = types.get(k)
+            empty = (not isinstance(cur, dict) or not cur.get("n")
+                     or (cur.get("wr") is None and cur.get("qual_peak") is None))
+            if empty and isinstance(v, dict) and v.get("n"):
+                types[k] = v
+                filled.append(k)
+        if filled:
+            doc = dict(doc)
+            doc["types"] = types
+            doc["_fallback_periods"] = filled
+        return doc
 
     def _on_bt_day_changed(self, day):
         """切换快照日 → 重填卡片与明细表。"""

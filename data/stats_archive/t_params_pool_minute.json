@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-27",
+  "section": "§266",
+  "topic": "卖价分档卖量语义核验 + 备选池定向1m下载 + B|/S|队列机制 + 全参数归位t_common",
+  "sell_tier_semantics": {
+    "user_correction": "卖出股数下限·上限 20000~40000 的下限不是强制最低卖量；0.735~0.750 价格卖出时可卖约 40000 股",
+    "implementation": {
+      "sell_price_hi": 0.750,
+      "min_sell_price": 0.735,
+      "sell_qty_range": [20000, 40000],
+      "rolling_t": "按卖价在 min_sell_price~sell_price_hi 间线性插值低档/高档卖量",
+      "apk_TPersonalOverride": "tierQty(sellPx) 线性插值；capQty 去掉 coerceAtLeast(qtyMin)"
+    },
+    "verification": {
+      "py_compile": "OK",
+      "compileDebugKotlin": "OK",
+      "etf_forward_t_sim": "6/6",
+      "order_lifecycle_sim": "10/10",
+      "exe_smoke_full": "15/15"
+    }
+  },
+  "pool_minute_download": {
+    "script": "smalltools/qmt/qmt_minute_backfill.py",
+    "modes": ["--pool", "--pool-only", "--pool-status"],
+    "channel": "复用 data/cache/minute_backfill_state.json + data/qmt_bridge/minute_history_request.json，不改 WBO.py、不需重启 QMT/守护",
+    "pool_sources": [
+      "candidate_universe: leaders + midcap + etf_top10 + watch + holdings",
+      "strong_leaders_since2008",
+      "recent_limit_pullback",
+      "hot_stock_pool + hot_sector_pool",
+      "phone cloud ai_selected_stock + user_watchlist",
+      "data/holdings.json"
+    ],
+    "st_exclusion": "tools/name_filter.is_excluded_code 单点总闸",
+    "target_day": "20261225",
+    "pool_n": 853,
+    "covered": 832,
+    "cover_pct": 97.5,
+    "missing": 21,
+    "queue_after_priority": 22,
+    "already_done_full_pool": 915,
+    "tool_commands_added": ["备选池分时图下载", "备选池分时覆盖"]
+  },
+  "qmt_remark_mechanism": {
+    "queues": {
+      "orders.json": "PC→QMT 待消费订单队列（orders[]，consumed 标记）",
+      "cancel_orders.json": "PC→QMT 撤单请求队列，只认 remark（user_order_id）",
+      "orders_export.json": "QMT 委托导出",
+      "fills.json": "QMT 报单/成交/撤单结果，真实成交 status=DEAL + remark",
+      "order_events.jsonl": "事件流"
+    },
+    "derivation": "qmt_bridge_order.build_order 建 id/tag/side/sim；remark_for_order 派生 B|/S|（实盘）或 BS|/SS|（模拟）；core/qmt/WBO.py passorder(op=23买/24卖, user_order_id=_pfx+tag)",
+    "conclusion": "B|/S| 不是独立业务队列，是订单的 QMT user_order_id/remark，撤单按它匹配 ORDER_ID_MAP 与 fills.remark",
+    "live_snapshot": "orders.json 1 笔（STEXIT 588170 sell 23500@0.714 consumed=true），cancel_orders/orders_export/fills/deals_export 均空"
+  },
+  "t_common_consolidation": {
+    "status": "completed",
+    "common_params_total": 68,
+    "groups": {"制度与时段": 9, "挂单斜率与撤改": 25, "反T纪律与尾部放弃": 18, "预检与方向闸门": 11, "低开正T": 5},
+    "qmt_order_monitor_defaults": {"total": 50, "TC_backed": 48, "non_numeric": ["enabled", "mode"], "hardcoded_numeric": 0},
+    "modules_aliased_to_TC": ["t_preflight.py", "t_decision.py", "t_direction_gate.py", "etf_forward_t.py", "qmt_order_monitor.py"],
+    "ui": "holdings_merged_tab.py 全局做T参数改为5组68项可搜索只读表（分组/参数/当前值/说明）+ 7项可覆盖控件",
+    "apk_mirror": "新增 strategy/trade/TCommon.kt，TPreflight/TDirectionGate/TTradeDiscipline/AutoTradeExecutor 常量全部委托 TCommon",
+    "verification": ["py_compile", "compileDebugKotlin --offline", "order_lifecycle_sim", "exe_smoke_full 15/15"]
+  }
+}

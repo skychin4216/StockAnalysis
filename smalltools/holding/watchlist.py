@@ -90,6 +90,13 @@ def add(code, name="", note="", target_low=None, target_high=None, source="manua
     b = _bare(code)
     if not b:
         return {"error": "代码为空"}
+    # 2026-12-27 用户口径：ST/*ST/PT/退 一律不管理、不进备选池
+    try:
+        from tools.name_filter import is_excluded_code
+        if is_excluded_code(b, name):
+            return {"error": "ST/退市股不入备选池：%s %s" % (b, name)}
+    except Exception:  # noqa: BLE001
+        pass
     items = load()
     for it in items:
         if _bare(it.get("code")) == b:

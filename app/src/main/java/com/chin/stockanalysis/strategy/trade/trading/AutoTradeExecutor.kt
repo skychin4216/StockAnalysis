@@ -11,6 +11,7 @@ import com.chin.stockanalysis.strategy.trade.MarketBreadth
 import com.chin.stockanalysis.strategy.trade.PickPatrolEntity
 import com.chin.stockanalysis.strategy.trade.PositionAdvice
 import com.chin.stockanalysis.strategy.trade.StrategyTradeFittingParamEntity
+import com.chin.stockanalysis.strategy.trade.TCommon
 import com.chin.stockanalysis.strategy.trade.TDirectionGate
 import com.chin.stockanalysis.strategy.trade.TPlanCache
 import com.chin.stockanalysis.strategy.trade.TTradeDiscipline
@@ -48,6 +49,8 @@ import java.time.LocalTime
 object AutoTradeExecutor {
 
     private const val TAG = "AutoTradeExecutor"
+    /** 反T截止 14:45（镜像 PC smalltools/t/t_common.py::REVERSE_T_CUTOFF_HM，双端单一口径） */
+    const val REVERSE_T_CUTOFF_MIN = TCommon.REVERSE_T_CUTOFF_MIN
     /** 2026-11-22 §66：Wave历史Top30（PC _wave_history_stats.json），APK排序加权与PC同口径。 */
     private val waveTop = setOf(
         "688825","301666","301275","688428","688722","688581","301696","688796","300747","300898",
@@ -396,8 +399,17 @@ object AutoTradeExecutor {
             for (pos in positions) {
                 if (pos.quantity <= 0) continue
                 val pair = TPlanCache.pairFor(pos.stockCode) ?: continue
-                val low = pair.first
-                val high = pair.second
+                val ov = TPersonalOverride.of(ctx, pos.stockCode)
+                var low = pair.first
+                var high = pair.second
+                // 2026-12-27 个股价位手设覆盖（与 PC rolling_t.plan_t 同口径）
+                if (ov.minSellPrice > 0 && high < ov.minSellPrice) {
+                    high = ov.minSellPrice
+                    low = if (ov.rebuyStep > 0) high - ov.rebuyStep else low
+                }
+                if (ov.buybackTargetPrice > 0 && ov.buybackTargetPrice < high) {
+                    low = ov.buybackTargetPrice
+                }
                 if (low <= 0 || high <= low) continue
                 val mode = HoldMode.modeOf(ctx, pos.stockCode)
                 if (mode == HoldMode.MANUAL) continue
@@ -421,8 +433,10 @@ object AutoTradeExecutor {
                 val keepOneLot = if (com.chin.stockanalysis.util.BoardUtils.isEtf(pos.stockCode)) 100 else 0
                 val sellableQty = maxOf(0, pos.quantity - keepOneLot)
                 // 满仓滚动：单次高抛/低吸 = 全部可卖持仓，有卖必买回，总股数不变；不拆批、不受动态分仓上限约束
-                val totalQty = if (fullRoll) (sellableQty / 100) * 100 else
+                val rawQty = if (fullRoll) (sellableQty / 100) * 100 else
                     minOf(((pos.quantity * plan.ratio).toInt() / 100) * 100, (sellableQty / 100) * 100)
+                val tierQty = ov.tierQty(high)
+                val totalQty = ov.capQty(if (tierQty > 0) tierQty else rawQty)
                 if (totalQty < 100) continue
                 val tranches = if (fullRoll) listOf(totalQty) else splitTranches(totalQty, plan.trancheN, pos.quantity)
                 if (tranches.isEmpty()) continue
@@ -505,7 +519,7 @@ object AutoTradeExecutor {
                     LocalDate.parse(df.optString("date")), LocalDate.now()).toInt()
             }.getOrDefault(0)
             val forced = age >= mw
-            if (!forced && (qd.price > cap || nowMin < 9 * 60 + 30 || nowMin > 14 * 60 + 40)) continue
+            if (!forced && (qd.price > cap || nowMin < 9 * 60 + 30 || nowMin > REVERSE_T_CUTOFF_MIN)) continue
             val nd = if (cap < 1) 3 else 2
             val bp = java.math.BigDecimal.valueOf(if (forced) qd.price * 1.003 else cap)
                 .setScale(nd, java.math.RoundingMode.HALF_UP).toDouble()
@@ -541,9 +555,9 @@ object AutoTradeExecutor {
         val lockedT = lockedBare(ctx)
         for (it in items) {
             if (it.status != "pending") continue
-            // 满仓滚动截止强制买回（2026-12-26）：已成交高抛腿而对应低吸腿未成交，14:40 起豁免各准入闸
+            // 满仓滚动截止强制买回（2026-12-26）：已成交高抛腿而对应低吸腿未成交，14:45 起豁免各准入闸
             // 按市价买回同等股数，保证总股数不变（与 PC qmt_order_monitor.decide_reverse_t full_roll 同口径）
-            val forceBuyback = it.fullRoll && it.side == "buy" && nowMin >= 14 * 60 + 40 &&
+            val forceBuyback = it.fullRoll && it.side == "buy" && nowMin >= REVERSE_T_CUTOFF_MIN &&
                 items.any { o -> o.code == it.code && o.side == "sell" && o.status == "filled" }
             if (forceBuyback) {
                 it.note = "满仓滚动·截止强制买回保总股数"
@@ -791,9 +805,12 @@ object AutoTradeExecutor {
         }
         if (fillsAll.isNotEmpty()) {
             PositionSync.applyFills(ctx, fillsAll, items.associate { it.code to it.name })
-            // §112① 买入成交累加今仓（T+1 当日不可卖）
+            // §112① 买入成交累加今仓（T+1 当日不可卖）；卖出成交累加当日已卖（dailyMaxSellQty）
             fillsAll.filter { it.status == "filled" && it.side == "buy" }.forEach {
                 addTodayBuy(ctx, it.code, it.qty)
+            }
+            fillsAll.filter { it.status == "filled" && it.side == "sell" }.forEach {
+                addTodaySell(ctx, it.code, it.qty)
             }
             saveOrdersToday(ctx, done)
             writePlan(ctx, date, params, items)
@@ -834,12 +851,36 @@ object AutoTradeExecutor {
         val longHold = per.contains("Long") || per.contains("Mid") ||
                 per.contains("长线") || per.contains("中长") ||
                 per.contains("Div") || per.contains("息")
+        // 2026-12-27 个股「当日最多卖出」硬上限（与 PC rolling_t._sold_today 同口径）
+        val ov = TPersonalOverride.of(ctx, code)
+        val wantCapped = if (ov.dailyMaxSellQty > 0) {
+            minOf(want, maxOf(0, ov.dailyMaxSellQty - (todaySells(ctx)[b] ?: 0)))
+        } else want
         // 2026-12-19 用户口径：ETF 无论如何保留一手（100股）以便持续监听、有机会做波段。
         if (longHold || com.chin.stockanalysis.util.BoardUtils.isEtf(code)) {
             if (sellable <= 100) return 0
-            return minOf(want, sellable - 100)
+            return minOf(wantCapped, sellable - 100)
         }
-        return minOf(want, sellable)
+        return minOf(wantCapped, sellable)
+    }
+
+    /** 当日各票已成交卖出股数（跨日自动清零，与 todayBuys 共用状态文件）。 */
+    private fun todaySells(ctx: Context): Map<String, Int> = try {
+        val f = stateFile(ctx)
+        if (!f.exists()) emptyMap() else {
+            val o = JSONObject(f.readText())
+            if (o.optString("date") != LocalDate.now().toString()) emptyMap()
+            else {
+                val m = o.optJSONObject("todaySells")
+                if (m == null) emptyMap() else m.keys().asSequence().associate { k -> k to m.optInt(k, 0) }
+            }
+        }
+    } catch (_: Exception) { emptyMap() }
+
+    /** 卖出成交后累加当日已卖（用于 dailyMaxSellQty）。 */
+    private fun addTodaySell(ctx: Context, code: String, qty: Int) {
+        if (qty <= 0) return
+        updateTodayState(ctx, sellCode = code, sellQty = qty)
     }
 
     /** §112① 今日各票买入股数（跨日自动清零，与 ordersToday 同一状态文件）。 */
@@ -858,6 +899,14 @@ object AutoTradeExecutor {
     /** 买入成交后累加今仓（卖出不变）。 */
     private fun addTodayBuy(ctx: Context, code: String, qty: Int) {
         if (qty <= 0) return
+        updateTodayState(ctx, buyCode = code, buyQty = qty)
+    }
+
+    /** 单文件原子合并：保留 orders / newBuys / todayBuys / todaySells，避免互相覆盖。 */
+    private fun updateTodayState(
+        ctx: Context, buyCode: String? = null, buyQty: Int = 0,
+        sellCode: String? = null, sellQty: Int = 0,
+    ) {
         try {
             val f = stateFile(ctx)
             val old = if (f.exists()) runCatching { JSONObject(f.readText()) }.getOrNull() else null
@@ -867,12 +916,25 @@ object AutoTradeExecutor {
                 put("orders", if (sameDay) old!!.optInt("orders", 0) else 0)
                 put("newBuys", if (sameDay) old!!.optInt("newBuys", 0) else 0)
                 val tb = JSONObject()
-                if (sameDay) old!!.optJSONObject("todayBuys")?.let { src ->
-                    src.keys().forEach { tb.put(it, src.optInt(it, 0)) }
+                val ts = JSONObject()
+                if (sameDay) {
+                    old!!.optJSONObject("todayBuys")?.let { src ->
+                        src.keys().forEach { tb.put(it, src.optInt(it, 0)) }
+                    }
+                    old!!.optJSONObject("todaySells")?.let { src ->
+                        src.keys().forEach { ts.put(it, src.optInt(it, 0)) }
+                    }
                 }
-                val b = PositionSync.bare(code)
-                tb.put(b, tb.optInt(b, 0) + qty)
+                if (buyCode != null && buyQty > 0) {
+                    val b = PositionSync.bare(buyCode)
+                    tb.put(b, tb.optInt(b, 0) + buyQty)
+                }
+                if (sellCode != null && sellQty > 0) {
+                    val b = PositionSync.bare(sellCode)
+                    ts.put(b, ts.optInt(b, 0) + sellQty)
+                }
                 put("todayBuys", tb)
+                put("todaySells", ts)
             }
             atomicWrite(f, merged.toString())
         } catch (_: Exception) { }
@@ -923,6 +985,7 @@ object AutoTradeExecutor {
                 put("orders", n)
                 put("newBuys", if (sameDay) old!!.optInt("newBuys", 0) else 0)
                 put("todayBuys", if (sameDay) old!!.optJSONObject("todayBuys") else null)
+                put("todaySells", if (sameDay) old!!.optJSONObject("todaySells") else null)
             }
             atomicWrite(f, merged.toString())
         } catch (_: Exception) { }
@@ -1688,6 +1751,7 @@ object AutoTradeExecutor {
                 put("orders", if (sameDay) old!!.optInt("orders", 0) else 0)
                 put("newBuys", n)
                 put("todayBuys", if (sameDay) old!!.optJSONObject("todayBuys") else null)
+                put("todaySells", if (sameDay) old!!.optJSONObject("todaySells") else null)
             }
             atomicWrite(f, o.toString())
         } catch (_: Exception) { }

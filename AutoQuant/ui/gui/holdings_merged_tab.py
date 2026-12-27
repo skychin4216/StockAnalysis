@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QTableWidget,
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QTextEdit, QLabel,
     QDialog, QFormLayout, QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox,
-    QDialogButtonBox, QComboBox, QInputDialog, QGroupBox, QMenu,
+    QDialogButtonBox, QComboBox, QInputDialog, QGroupBox, QMenu, QTimeEdit,
 )
 
 # 2026-12-15：持仓页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
@@ -356,7 +356,33 @@ def profile_today_context(code6):
                      "hit_low": bool(plo and l <= plo), "hit_high": bool(phi and h >= phi),
                      "trend": tr or "—", "mkt_chg": mkt_chg, "mkt_lbl": mkt_lbl})
     hist.reverse()
+    # 2026-12-27：开盘后修正区间（T-1 区间是昨收视角，低开/高开必须按实时价+缺口重算）
+    live, realtime = {}, {}
+    if TR is not None and pred and float(pred.get("amp_pct") or 0) > 0:
+        prev_close = float((snaps[-1] if snaps else {}).get("close") or 0)
+        rt_px, now_open = 0.0, 0.0
+        try:
+            _mp = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+                os.path.dirname(os.path.abspath(__file__))))), "data", "qmt_bridge", "minute_export.json")
+            _bm = (json.load(open(_mp, encoding="utf-8")).get("bars") or {})
+            _bs = _bm.get(code6 + ".SH") or _bm.get("sh" + code6) or _bm.get(code6) or []
+            if _bs:
+                _d = str(_bs[0].get("t") or "")[:8]
+                now_open = float(_bs[0].get("o") or 0)
+                rt_px = float(_bs[-1].get("c") or 0)
+                realtime["minute_date"] = _d
+        except Exception:  # noqa: BLE001
+            pass
+        rt_px = rt_px or prev_close
+        realtime.update({"price": rt_px, "open": now_open, "prev_close": prev_close,
+                         "gap_pct": (((now_open or rt_px) / prev_close - 1) * 100.0) if prev_close else 0.0})
+        try:
+            live = TR.live_tiers(pred, rt_px, label=mkt.get("label") or "中线",
+                                 prev_close=prev_close, now_open=(now_open or None)) or {}
+        except Exception:  # noqa: BLE001
+            live = {}
     return {"code": code6, "base_date": base_date, "pred": pred, "pred_src": pred_src,
+            "live": live, "realtime": realtime,
             "market": mkt, "stock": stock, "history": hist}
 
 
@@ -370,6 +396,44 @@ def _abandon_cfg_path():
         return QM.CONFIG_PATH
     except Exception:  # noqa: BLE001
         return os.path.normpath(os.path.join(_HERE, "..", "..", "..", "data", "qmt_order_monitor.json"))
+
+
+def _holding_op_mode(code6):
+    """读单票操作方式（单一事实源 data/holdings.json 的 mode）。"""
+    c6 = str(code6 or "")[-6:]
+    try:
+        for h in tp.load_holdings():
+            if str(h.get("code") or "")[-6:] == c6:
+                return _norm_mode(h)
+    except Exception:  # noqa: BLE001
+        pass
+    return "manual"
+
+
+def _save_holding_op_mode(code6, mode, extra=None):
+    """写单票操作方式与模式专属参数（原子写 data/holdings.json）。"""
+    c6 = str(code6 or "")[-6:]
+    if not c6 or mode not in ("manual", "tt", "un", "swing"):
+        return 0
+    data = tp.load_holdings()
+    n = 0
+    for h in data:
+        if str(h.get("code") or "")[-6:] != c6:
+            continue
+        h["mode"] = mode
+        if extra:
+            for k, v in extra.items():
+                if v is None:
+                    h.pop(k, None)
+                else:
+                    h[k] = v
+        n += 1
+    if n:
+        tmp = tp.HOLDINGS + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, tp.HOLDINGS)
+    return n
 
 
 def load_full_roll_abandon_cfg(code6):
@@ -616,7 +680,11 @@ def open_holding_auto_order_dialog(parent, code, name=""):
 
 
 def open_t_profile_dialog(parent, code6):
-    """个股做T参数弹窗（持仓页 / 账户管理双击共用）：参数 + 当天预测区间 + 大盘/个股走势 + 回溯。"""
+    """统一「操作参数」面板（持仓页 / 账户管理双击共用）：互斥操作模式 + 模式专属参数 + 做T参数/预测/回溯。
+
+    2026-12-27：原「启用做T」复选框升级为互斥四档（手动/做T/解套/波段），与持仓操作方式同一事实源；
+    同一面板按模式显示不同参数，避免再做多个弹窗。
+    """
     code = str(code6 or "")[-6:]
     if not code:
         return
@@ -627,10 +695,17 @@ def open_t_profile_dialog(parent, code6):
         QMessageBox.warning(parent, "参数库不可用", str(e)[:120])
         return
     d = QDialog(parent)
-    d.setWindowTitle("做T参数 · %s %s" % (code, prof.get("dynamic", {}).get("bench") or ""))
-    d.setMinimumWidth(560)
+    d.setWindowTitle("操作参数 · %s %s" % (code, prof.get("dynamic", {}).get("bench") or ""))
+    d.setMinimumWidth(600)
     form = QFormLayout(d)
     ed = {}
+    _cur_mode = _holding_op_mode(code)
+    ed["opMode"] = QComboBox()
+    for _lbl, _val in _mode_items():
+        ed["opMode"].addItem(_lbl, _val)
+    ed["opMode"].setCurrentIndex(max(0, ed["opMode"].findData(_cur_mode)))
+    form.addRow("操作模式", ed["opMode"])
+    _tt_start = form.rowCount()
     ed["spread"] = QDoubleSpinBox(); ed["spread"].setRange(0, 100); ed["spread"].setDecimals(3)
     ed["spread"].setValue(float(prof.get("spread") or prof.get("dynamic", {}).get("best_spread") or 0.01))
     form.addRow("最小差价(元，0=自动)", ed["spread"])
@@ -643,8 +718,8 @@ def open_t_profile_dialog(parent, code6):
     ed["dir_bias"] = QComboBox(); ed["dir_bias"].addItems(["auto", "rts(先卖)", "tbuy(先买)"])
     ed["dir_bias"].setCurrentIndex({"auto": 0, "rts": 1, "tbuy": 2}.get(prof.get("dir_bias", "auto"), 0))
     form.addRow("方向偏置", ed["dir_bias"])
-    ed["enabled"] = QCheckBox(); ed["enabled"].setChecked(bool(prof.get("enabled", True)))
-    form.addRow("启用做T", ed["enabled"])
+    ed["enabled"] = QCheckBox(); ed["enabled"].setChecked(_cur_mode == "tt")
+    ed["enabled"].hide()   # 由互斥「操作模式」决定，不再单独显示开关
     # 2026-12-25：动态仓位（当日已实现盈利+趋势未破放大到上限20%底仓）此前只有 JSON 无 UI
     ed["lotMode"] = QComboBox()
     ed["lotMode"].addItems([
@@ -659,7 +734,11 @@ def open_t_profile_dialog(parent, code6):
         "分仓滚动：结合三类买点/大盘走势/仓位管理，当日已实现盈利且 MA20 未破 → 20%；盈利但趋势破 → 10%；"
         "无闭环盈亏 → 10%（趋势破 5%）；三类买点成立 → 封顶 5% 防卖飞；亏损停手 → 0%")
     form.addRow("仓位模式", ed["lotMode"])
-    form.addRow(QLabel("动态档位：盈利+趋势未破 20%｜盈利趋势破 10%｜无盈亏未破 10%｜无盈亏已破/亏损 5%｜亏损停手 0%"))
+    form.addRow(QLabel(
+        "固定股数=按「每次股数」定量高抛/低吸，不随持仓变动，适合分批降仓；"
+        "满仓滚动=高抛全部可卖持仓、有卖必买回，总股数不变只赚当天高低差，适合 ETF/高息股。\n"
+        "动态档位：盈利+趋势未破 20%｜盈利趋势破 10%｜无盈亏未破 10%｜无盈亏已破/亏损 5%｜亏损停手 0%｜"
+        "斜率窗口 2.0分/0.30%/70% 仅判未成交挂单价格方向，与盘后统计分桶(3/5/10分)分开"))
     # ── 2026-12-25：当天预测价格范围 + 大盘/个股走势 + 历史回溯 ──
     try:
         ctx = profile_today_context(code)
@@ -669,13 +748,22 @@ def open_t_profile_dialog(parent, code6):
     if rng.get("pred_low") and rng.get("pred_high"):
         tiers_b = "/".join("%.3f" % float(x) for x in (rng.get("buy_tiers") or [])) or "—"
         tiers_s = "/".join("%.3f" % float(x) for x in (rng.get("sell_tiers") or [])) or "—"
-        pred_txt = ("基准日 %s 收 %.3f｜预测区间 %.3f ~ %.3f（振幅 %s%%）\n低吸档 %s ｜ 高抛档 %s\n来源：%s"
+        pred_txt = ("T-1 基准 %s 收 %.3f｜昨收视角区间 %.3f ~ %.3f（振幅 %s%%）\n低吸档 %s ｜ 高抛档 %s\n来源：%s"
                     % (ctx.get("base_date") or "—", float(rng.get("base") or 0),
                        float(rng["pred_low"]), float(rng["pred_high"]),
                        rng.get("amp_pct") if rng.get("amp_pct") is not None else "—",
                        tiers_b, tiers_s, ctx.get("pred_src") or "—"))
+        lv = ctx.get("live") or {}
+        rt = ctx.get("realtime") or {}
+        if lv.get("low") and lv.get("high"):
+            lb = "/".join("%.3f" % float(x) for x in (lv.get("buy_tiers") or [])) or "—"
+            ls = "/".join("%.3f" % float(x) for x in (lv.get("sell_tiers") or [])) or "—"
+            pred_txt += ("\n开盘后修正（现价 %.3f / 缺口 %+.2f%%，%s）：区间 %.3f ~ %.3f\n修正低吸档 %s ｜ 高抛档 %s"
+                         % (float(rt.get("price") or 0), float(rt.get("gap_pct") or 0),
+                            lv.get("label") or "中线", float(lv["low"]), float(lv["high"]), lb, ls))
     else:
         pred_txt = "暂无预测区间（%s）" % (ctx.get("pred_src") or "数据不足")
+    _tt_end = form.rowCount()
     pred_lbl = QLabel(pred_txt); pred_lbl.setWordWrap(True)
     form.addRow("当天预测区间", pred_lbl)
     # ── 2026-12-27：满仓滚动尾盘放弃买回（tick / 近20日振幅自适应，按票可改） ──
@@ -686,13 +774,15 @@ def open_t_profile_dialog(parent, code6):
             float((rng.get("base") or 0)) or 1.0
         _rec = QM.adaptive_abandon_threshold(code, _ref_px, {"full_roll_abandon_mode": "auto"})
         _amp, _tick = _rec["amp20"], _rec["tick"]
-        _rec_txt = ("参考：近20日振幅 %.3f元(%.0ftick) → 自动放弃 %.0ftick≈%.3f元(%.2f%%)，"
-                    "后续补回≤卖价+%.0ftick(+%.3f元)"
+        _rec_txt = ("统计估值：近20日振幅 %.3f元(%.0ftick)×12%% → 放弃 %.0ftick≈%.3f元(%.2f%%)，"
+                    "补回上限 %.0ftick(+%.3f元)；§257.5 回测显示 588170 放弃买回劣于 +0.5%% 认错买回，故默认关闭"
                     % (_amp, _amp / _tick, _rec["ticks"], _rec["yuan"], _rec["pct"],
                        _rec["cap_ticks"], _rec["cap_ticks"] * _tick))
+        _stat_est = _rec
     except Exception as e:  # noqa: BLE001
         _rec_txt = "自动阈值参考不可用：%s" % str(e)[:60]
-    ab_grp = QGroupBox("满仓滚动·尾盘放弃买回（默认关；按 tick / 振幅自适应）")
+        _stat_est = {"ticks": 0.0, "pct": 0.0, "cap_ticks": 0.0}
+    ab_grp = QGroupBox("满仓滚动·尾盘放弃买回（默认关；统计估值可一键填入）")
     ab_lay = QFormLayout(ab_grp)
     ed["abandonMode"] = QComboBox()
     ed["abandonMode"].addItems(["关闭（当天必买回）", "自动（按振幅+tick）", "手动 tick 数", "手动百分比"])
@@ -701,13 +791,14 @@ def open_t_profile_dialog(parent, code6):
     ab_lay.addRow("放弃条件", ed["abandonMode"])
     ab_row = QHBoxLayout()
     ed["abandonTicks"] = QDoubleSpinBox(); ed["abandonTicks"].setRange(0, 50); ed["abandonTicks"].setDecimals(0)
-    ed["abandonTicks"].setValue(float(_ab.get("ticks") or 0))
+    # 统计估值作为手动参数默认值（没手设过时直接显示统计结果，而非 0）
+    ed["abandonTicks"].setValue(float(_ab.get("ticks") if _ab.get("ticks") is not None else _stat_est["ticks"]))
     ed["abandonTicks"].setSuffix(" tick")
     ed["abandonPct"] = QDoubleSpinBox(); ed["abandonPct"].setRange(0, 10); ed["abandonPct"].setDecimals(2)
-    ed["abandonPct"].setValue(float(_ab.get("pct") or 0))
+    ed["abandonPct"].setValue(float(_ab.get("pct") if _ab.get("pct") is not None else _stat_est["pct"]))
     ed["abandonPct"].setSuffix(" %")
     ed["deferCapTicks"] = QSpinBox(); ed["deferCapTicks"].setRange(0, 30)
-    ed["deferCapTicks"].setValue(int(_ab.get("cap_ticks") or 0))
+    ed["deferCapTicks"].setValue(int(_ab.get("cap_ticks") if _ab.get("cap_ticks") is not None else _stat_est["cap_ticks"]))
     ed["deferCapTicks"].setSuffix(" tick(0=自动)")
     ed["deferMaxWait"] = QSpinBox(); ed["deferMaxWait"].setRange(1, 20)
     ed["deferMaxWait"].setValue(int(_ab.get("max_wait") or 5))
@@ -716,6 +807,15 @@ def open_t_profile_dialog(parent, code6):
                      ("补回上限", ed["deferCapTicks"]), ("超期", ed["deferMaxWait"])):
         ab_row.addWidget(QLabel(_lbl)); ab_row.addWidget(_w)
     ab_lay.addRow("手动参数", ab_row)
+    def _use_stat_abandon(*_):
+        ed["abandonMode"].setCurrentIndex(1)     # auto（按振幅+tick）
+        ed["abandonTicks"].setValue(float(_stat_est["ticks"]))
+        ed["abandonPct"].setValue(float(_stat_est["pct"]))
+        ed["deferCapTicks"].setValue(int(_stat_est["cap_ticks"]))
+    ed["btnStatAbandon"] = QPushButton("使用统计自动结论")
+    ed["btnStatAbandon"].setToolTip("填入上方统计估值（放弃 tick / 百分比 / 补回上限 tick）")
+    ed["btnStatAbandon"].clicked.connect(_use_stat_abandon)
+    ab_lay.addRow(ed["btnStatAbandon"])
     ab_lay.addRow(QLabel(_rec_txt))
     def _ab_mode_changed(*_):
         _m = ["off", "auto", "ticks", "pct"][ed["abandonMode"].currentIndex()]
@@ -726,6 +826,159 @@ def open_t_profile_dialog(parent, code6):
     ed["abandonMode"].currentIndexChanged.connect(lambda _i: _ab_mode_changed())
     _ab_mode_changed()
     form.addRow(ab_grp)
+    # ── 2026-12-27：方向化做T参数（反T=先卖后买 / 正T=先买后卖；0=不设，走模型）──
+    # 单一事实源 data/t_stock_profiles.json，镜像 APK assets/data/t_stock_profiles.json
+    rt_grp = QGroupBox("反T参数（先卖后买：高抛 → 买回）")
+    rt_l1 = QHBoxLayout()
+    ed["minSell"] = QDoubleSpinBox(); ed["minSell"].setRange(0, 100); ed["minSell"].setDecimals(3)
+    ed["minSell"].setValue(float(prof.get("min_sell_price") or 0))
+    ed["sellPriceHi"] = QDoubleSpinBox(); ed["sellPriceHi"].setRange(0, 100); ed["sellPriceHi"].setDecimals(3)
+    ed["sellPriceHi"].setValue(float(prof.get("sell_price_hi") or 0))
+    ed["buybackTarget"] = QDoubleSpinBox(); ed["buybackTarget"].setRange(0, 100); ed["buybackTarget"].setDecimals(3)
+    ed["buybackTarget"].setValue(float(prof.get("buyback_target_price") or 0))
+    ed["rebuyStep"] = QDoubleSpinBox(); ed["rebuyStep"].setRange(0, 2); ed["rebuyStep"].setDecimals(3)
+    ed["rebuyStep"].setValue(float(prof.get("rebuy_step") or 0))
+    for _lbl, _w in (("低档卖价", ed["minSell"]), ("高档卖价", ed["sellPriceHi"]),
+                     ("预期买回价", ed["buybackTarget"]), ("买回差价", ed["rebuyStep"])):
+        rt_l1.addWidget(QLabel(_lbl)); rt_l1.addWidget(_w)
+    rt_l2 = QHBoxLayout()
+    ed["qtyMin"] = QSpinBox(); ed["qtyMin"].setRange(0, 10000000); ed["qtyMin"].setSingleStep(100)
+    ed["qtyMin"].setValue(int((prof.get("sell_qty_range") or [0, 0])[0] or 0))
+    ed["qtyMax"] = QSpinBox(); ed["qtyMax"].setRange(0, 10000000); ed["qtyMax"].setSingleStep(100)
+    ed["qtyMax"].setValue(int((prof.get("sell_qty_range") or [0, 0])[1] or 0))
+    ed["dailyMaxSell"] = QSpinBox(); ed["dailyMaxSell"].setRange(0, 10000000); ed["dailyMaxSell"].setSingleStep(100)
+    ed["dailyMaxSell"].setValue(int(prof.get("daily_max_sell_qty") or 0))
+    for _lbl, _w in (("低档卖量", ed["qtyMin"]), ("高档卖量", ed["qtyMax"]),
+                     ("当日最多卖出", ed["dailyMaxSell"])):
+        rt_l2.addWidget(QLabel(_lbl)); rt_l2.addWidget(_w)
+    rt_lay = QFormLayout(rt_grp)
+    rt_lay.addRow(rt_l1); rt_lay.addRow(rt_l2)
+    form.addRow(rt_grp)
+
+    ft_grp = QGroupBox("正T参数（先买后卖：低开 → 买入 → 预期卖出）")
+    ft_l1 = QHBoxLayout()
+    ed["fwdBuyBelow"] = QDoubleSpinBox(); ed["fwdBuyBelow"].setRange(0, 100); ed["fwdBuyBelow"].setDecimals(3)
+    ed["fwdBuyBelow"].setValue(float(prof.get("fwd_buy_below") or 0))
+    ed["fwdQty"] = QSpinBox(); ed["fwdQty"].setRange(0, 10000000); ed["fwdQty"].setSingleStep(100)
+    ed["fwdQty"].setValue(int(prof.get("fwd_qty") or (prof.get("sell_qty_range") or [0])[0] or 0))
+    ed["fwdSellPx"] = QDoubleSpinBox(); ed["fwdSellPx"].setRange(0, 100); ed["fwdSellPx"].setDecimals(3)
+    ed["fwdSellPx"].setValue(float(prof.get("fwd_sell_price") or 0))
+    for _lbl, _w in (("低开触发价", ed["fwdBuyBelow"]), ("买入股数", ed["fwdQty"]),
+                     ("预期卖出价", ed["fwdSellPx"])):
+        ft_l1.addWidget(QLabel(_lbl)); ft_l1.addWidget(_w)
+    ft_lay = QFormLayout(ft_grp)
+    ft_lay.addRow(ft_l1)
+    ft_prev = QLabel(""); ft_prev.setWordWrap(True)
+    def _upd_ft_prev():
+        _tr, _qt, _sp = (ed["fwdBuyBelow"].value(), ed["fwdQty"].value(), ed["fwdSellPx"].value())
+        if _tr > 0 and _qt > 0 and _sp > _tr:
+            ft_prev.setText(
+                "当前闭环：低开 <%.3f → 买 %d 股(≤%.3f) → 预期卖 %.3f（%+.2f%%）"
+                % (_tr, _qt, round(_tr + 0.001, 3), _sp, (_sp / _tr - 1.0) * 100))
+        else:
+            ft_prev.setText("未启用正T（触发价 / 股数 / 预期卖价三项需均 >0 且卖价 > 触发价）")
+    for _w in (ed["fwdBuyBelow"], ed["fwdQty"], ed["fwdSellPx"]):
+        if hasattr(_w, "valueChanged"):
+            _w.valueChanged.connect(lambda _v: _upd_ft_prev())
+    _upd_ft_prev()
+    ft_lay.addRow(ft_prev)
+    ft_lay.addRow(QLabel("纪律：09:31~09:35 首根1m确认入场｜买单2分钟未成交撤单｜止损 -0.6%｜14:45 截止｜每日1次"))
+    form.addRow(ft_grp)
+    # ── 2026-12-27：全局做T公共参数（统计自动定稿 + 全部参数可见 + 可选覆盖）──
+    # 单一事实源 t.t_common：截止/超时/轮次/不追高/费用/斜率/撤单/改价一律收敛于此
+    try:
+        from t import t_common as _TC
+        _tm = _TC.effective_timing()
+        _groups = _TC.common_param_groups()
+        _params = [p for _, rows in _groups for p in rows]
+    except Exception:  # noqa: BLE001
+        _TC, _tm, _params = None, {}, []
+    if _TC:
+        tg = QGroupBox("全局做T参数（统计自动定稿，可覆盖）")
+        tl = QFormLayout(tg)
+        ed["autoTiming"] = QCheckBox("使用统计自动结论（取消勾选可手改）")
+        ed["autoTiming"].setChecked(not _tm.get("user_override"))
+        tl.addRow(ed["autoTiming"])
+        _manual_row = QHBoxLayout()
+        ed["cutoff"] = QTimeEdit(); ed["cutoff"].setDisplayFormat("HH:mm")
+        _cut = str(_tm.get("cutoff_time") or "14:45")
+        ed["cutoff"].setTime(QTime(int(_cut[:2]), int(_cut[3:])))
+        ed["bucketMin"] = QComboBox()
+        ed["bucketMin"].addItems([str(x) + " 分钟" for x in _TC.BUCKET_MINUTES_CANDIDATES])
+        try:
+            ed["bucketMin"].setCurrentIndex(
+                list(_TC.BUCKET_MINUTES_CANDIDATES).index(int(_tm.get("bucket_min") or 5)))
+        except ValueError:
+            pass
+        for _lbl, _w in (("反T截止", ed["cutoff"]), ("统计分桶", ed["bucketMin"])):
+            _manual_row.addWidget(QLabel(_lbl)); _manual_row.addWidget(_w)
+        tl.addRow(_manual_row)
+        _slope_row = QHBoxLayout()
+        ed["slopeWin"] = QDoubleSpinBox(); ed["slopeWin"].setRange(1.0, 10.0)
+        ed["slopeWin"].setDecimals(1); ed["slopeWin"].setSingleStep(0.5)
+        ed["slopeWin"].setValue(float(_tm.get("slope_window_min") or _TC.SLOPE_WINDOW_MIN))
+        ed["slopePct"] = QDoubleSpinBox(); ed["slopePct"].setRange(0.05, 2.0)
+        ed["slopePct"].setDecimals(2); ed["slopePct"].setSingleStep(0.05)
+        ed["slopePct"].setValue(float(_tm.get("slope_min_pct", _TC.SLOPE_MIN_PCT)))
+        ed["slopeCons"] = QSpinBox(); ed["slopeCons"].setRange(30, 100)
+        ed["slopeCons"].setValue(int(round(100 * float(
+            _tm.get("slope_min_consistency", _TC.SLOPE_MIN_CONSISTENCY)))))
+        for _lbl, _w in (("斜率窗口(分)", ed["slopeWin"]), ("幅度%", ed["slopePct"]),
+                         ("一致%", ed["slopeCons"])):
+            _slope_row.addWidget(QLabel(_lbl)); _slope_row.addWidget(_w)
+        tl.addRow(_slope_row)
+        _rep_row = QHBoxLayout()
+        ed["sellReplaceTicks"] = QSpinBox(); ed["sellReplaceTicks"].setRange(1, 20)
+        ed["sellReplaceTicks"].setValue(int(_tm.get("sell_replace_ticks", _TC.SELL_REPLACE_TICKS)))
+        ed["sellReplaceTicks"].setSuffix(" tick")
+        ed["sellReplaceMode"] = QComboBox()
+        ed["sellReplaceMode"].addItems(["按 tick（1tick=0.001ETF/0.01股）", "按百分比 0.5%"])
+        ed["sellReplaceMode"].setCurrentIndex(
+            1 if str(_tm.get("sell_replace_mode") or "").lower() == "pct" else 0)
+        for _lbl, _w in (("卖单改价", ed["sellReplaceTicks"]), ("模式", ed["sellReplaceMode"])):
+            _rep_row.addWidget(QLabel(_lbl)); _rep_row.addWidget(_w)
+        tl.addRow(_rep_row)
+        def _timing_auto_changed(*_):
+            _manual = not ed["autoTiming"].isChecked()
+            for _k in ("cutoff", "bucketMin", "slopeWin", "slopePct",
+                       "slopeCons", "sellReplaceTicks", "sellReplaceMode"):
+                ed[_k].setEnabled(_manual)
+        ed["autoTiming"].toggled.connect(_timing_auto_changed)
+        _timing_auto_changed()
+        _auto_txt = ("统计最佳：%s 起（净利 %.0f / PF %.2f）｜%s｜公共参数共 %d 项"
+                     % (_tm.get("best_start_hm") or "—", float(_tm.get("best_profit") or 0),
+                        float(_tm.get("best_pf") or 0), _tm.get("auto_source") or "—",
+                        len(_params)))
+        _al = QLabel(_auto_txt); _al.setWordWrap(True)
+        tl.addRow(_al)
+        # 全部公共参数按来源分组展示（单一事实源 t.t_common；可搜索过滤）
+        _pfilter = QLineEdit(); _pfilter.setPlaceholderText("搜索公共参数（中文名 / key / 分组）")
+        tl.addRow("参数检索", _pfilter)
+        _ptbl = QTableWidget(0, 4)
+        _ptbl.setHorizontalHeaderLabels(["分组", "参数", "当前值", "说明"])
+        _ptbl.verticalHeader().setVisible(False)
+        _ptbl.setEditTriggers(QTableWidget.NoEditTriggers)
+        _ptbl.setSelectionMode(QTableWidget.NoSelection)
+        _ptbl.setAlternatingRowColors(True)
+        _ptbl.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        _ptbl.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        _ptbl.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        _ptbl.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        _prows = [(grp, key, lbl, val, desc)
+                  for grp, rows in _groups for key, lbl, val, desc in rows]
+
+        def _render_params(q=""):
+            q = (q or "").strip().lower()
+            show = [r for r in _prows if not q or any(q in str(x).lower() for x in r)]
+            _ptbl.setRowCount(len(show))
+            for i, r in enumerate(show):
+                for j, cell in enumerate(r):
+                    _ptbl.setItem(i, j, QTableWidgetItem(str(cell)))
+        _render_params()
+        _pfilter.textChanged.connect(_render_params)
+        _ptbl.setMinimumHeight(180); _ptbl.setMaximumHeight(260)
+        tl.addRow(_ptbl)
+        form.addRow(tg)
     st = ctx.get("stock") or {}
     st_txt = ("趋势 %s｜最新 %s（%s）｜MA20 %s / MA60 %s\n5日 %s｜20日 %s｜60日位置 %s%%｜距60日高 %s"
               % (st.get("trend") or "—",
@@ -790,18 +1043,89 @@ def open_t_profile_dialog(parent, code6):
     form.addRow(QLabel("动态：振幅%.2f%%｜趋势%s｜关联%s｜最优差价%.3f元" % (
         float(dyn.get("amp_med") or 0), dyn.get("trend") or "—",
         dyn.get("bench") or "—", float(dyn.get("best_spread") or 0))))
+    # ── 2026-12-27：互斥模式专属参数（同一面板按模式显示不同设置）──
+    try:
+        with open(tp.HOLDINGS, encoding="utf-8") as _f:
+            _hrow = next((h for h in json.load(_f)
+                          if str(h.get("code") or "")[-6:] == code), {})
+    except Exception:  # noqa: BLE001
+        _hrow = {}
+    un_grp = QGroupBox("解套参数（滚动T降成本 + 小批加仓 → 回本清仓）")
+    un_lay = QFormLayout(un_grp)
+    ed["unTRatio"] = QDoubleSpinBox(); ed["unTRatio"].setRange(0.1, 1.0)
+    ed["unTRatio"].setDecimals(2); ed["unTRatio"].setSingleStep(0.1)
+    ed["unTRatio"].setValue(float(_hrow.get("t_ratio") or 0.4))
+    ed["unNoCut"] = QCheckBox("不止损（只降成本，不触发止损清仓）")
+    ed["unNoCut"].setChecked(bool(_hrow.get("no_cut")))
+    un_lay.addRow("滚动T仓比例", ed["unTRatio"])
+    un_lay.addRow(ed["unNoCut"])
+    un_lay.addRow(QLabel("纪律：滚动T+小批加仓摊薄成本 → 回本清仓；仅约束解套仓，不参与自动选股。"))
+    swing_grp = QGroupBox("波段参数（趋势持有 · 见顶分批清）")
+    sw_lay = QFormLayout(swing_grp)
+    ed["swCapPrice"] = QDoubleSpinBox(); ed["swCapPrice"].setRange(0, 100000); ed["swCapPrice"].setDecimals(3)
+    ed["swCapPrice"].setValue(float(_hrow.get("exit_cap_price") or 0))
+    ed["swCapRatio"] = QSpinBox(); ed["swCapRatio"].setRange(0, 100)
+    ed["swCapRatio"].setValue(int(_hrow.get("exit_cap_ratio") or 0))
+    ed["swCapRatio"].setSuffix(" %")
+    sw_lay.addRow("清仓上限价(0=不设)", ed["swCapPrice"])
+    sw_lay.addRow("触发卖出比例", ed["swCapRatio"])
+    sw_lay.addRow(QLabel("纪律：按趋势持有，见顶/触上限价分批清仓；不按日内分时频繁做T。"))
+    manual_lbl = QLabel("手动模式：程序不自动买卖、不做T、不参与削仓；保留参数供切回时沿用。")
+    manual_lbl.setWordWrap(True)
+    _mode_extra = [(un_grp, ("un",)), (swing_grp, ("swing",)), (manual_lbl, ("manual",))]
+    for _w, _ in _mode_extra:
+        form.addRow(_w)
+
+    def _apply_mode_visibility():
+        _m = ed["opMode"].currentData()
+        for _r in range(form.rowCount()):
+            _vis = True
+            if _tt_start <= _r < _tt_end:
+                _vis = (_m == "tt")
+            else:
+                _fi = form.itemAt(_r, QFormLayout.FieldRole)
+                _si = form.itemAt(_r, QFormLayout.SpanningRole)
+                _fw = _fi.widget() if _fi else (_si.widget() if _si else None)
+                for _w, _modes in _mode_extra:
+                    if _fw is _w:
+                        _vis = (_m in _modes)
+                        break
+            for _role in (QFormLayout.LabelRole, QFormLayout.FieldRole, QFormLayout.SpanningRole):
+                _it = form.itemAt(_r, _role)
+                if _it and _it.widget():
+                    _it.widget().setVisible(_vis)
+    ed["opMode"].currentIndexChanged.connect(lambda _i: _apply_mode_visibility())
+    _apply_mode_visibility()
     bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
     bb.accepted.connect(d.accept); bb.rejected.connect(d.reject); form.addRow(bb)
     _do_bt()   # 打开即先算一次回测参考
     if d.exec_() != QDialog.Accepted:
         return
+    _new_mode = ed["opMode"].currentData() or "manual"
+    _extra = {}
+    if _new_mode == "un":
+        _extra = {"t_ratio": ed["unTRatio"].value(), "no_cut": bool(ed["unNoCut"].isChecked())}
+    elif _new_mode == "swing":
+        _extra = {"exit_cap_price": (ed["swCapPrice"].value() or None),
+                  "exit_cap_ratio": (ed["swCapRatio"].value() or None)}
+    _save_holding_op_mode(code, _new_mode, _extra)
     patch = {
         "spread": (ed["spread"].value() or None),
         "lot": (ed["lot"].value() or None),
         "rebuy": ["auto", "always", "never"][ed["rebuy"].currentIndex()],
         "dir_bias": ["auto", "rts", "tbuy"][ed["dir_bias"].currentIndex()],
-        "enabled": ed["enabled"].isChecked(),
+        "enabled": (_new_mode == "tt"),
         "lotMode": ["static", "dynamic", "full_roll"][ed["lotMode"].currentIndex()],
+        "min_sell_price": (ed["minSell"].value() or None),
+        "sell_price_hi": (ed["sellPriceHi"].value() or None),
+        "sell_qty_range": ([ed["qtyMin"].value(), ed["qtyMax"].value()]
+                           if ed["qtyMax"].value() > 0 else None),
+        "daily_max_sell_qty": (ed["dailyMaxSell"].value() or None),
+        "buyback_target_price": (ed["buybackTarget"].value() or None),
+        "rebuy_step": (ed["rebuyStep"].value() or None),
+        "fwd_buy_below": (ed["fwdBuyBelow"].value() or None),
+        "fwd_qty": (ed["fwdQty"].value() or None),
+        "fwd_sell_price": (ed["fwdSellPx"].value() or None),
     }
     try:
         STP.update(code, patch)
@@ -812,6 +1136,22 @@ def open_t_profile_dialog(parent, code6):
             "cap_ticks": ed["deferCapTicks"].value(),
             "max_wait": ed["deferMaxWait"].value(),
         })
+        if _TC and "autoTiming" in ed:
+            if ed["autoTiming"].isChecked():
+                try:
+                    os.remove(_TC.TIMING_CONFIG)
+                except OSError:
+                    pass
+            else:
+                _qt = ed["cutoff"].time()
+                _TC.save_user_timing(
+                    reverse_t_cutoff_hm=_qt.hour() * 100 + _qt.minute(),
+                    bucket_min=_TC.BUCKET_MINUTES_CANDIDATES[ed["bucketMin"].currentIndex()],
+                    slope_window_min=ed["slopeWin"].value(),
+                    slope_min_pct=ed["slopePct"].value(),
+                    slope_min_consistency=ed["slopeCons"].value() / 100.0,
+                    sell_replace_ticks=ed["sellReplaceTicks"].value(),
+                    sell_replace_mode="pct" if ed["sellReplaceMode"].currentIndex() == 1 else "ticks")
         if hasattr(parent, "setToolTip"):
             parent.setToolTip("%s 做T参数已保存" % code)
     except Exception as e:  # noqa: BLE001
@@ -830,6 +1170,22 @@ class AccountOverviewTab(QWidget):
 
     HEAD = ["账户", "操作", "持仓", "成本", "盈亏", "振幅", "适宜度", "操作方式", "参数", "备注"]
     WIDTH = [110, 150, 55, 80, 60, 55, 90, 140, 260, 270]
+    # 2026-12-27：账户行按账户配色（暗色主题下浅橙底+浅灰字发白看不清），操作方式下拉同色对齐
+    ACC_COLORS = {
+        "MidTermQuant": ("#17324D", "#64B5F6"),   # 中线量化 · 深蓝
+        "main": ("#16402E", "#81C784"),           # APK精选 · 深绿
+        "qmt_live": ("#47243E", "#F48FB1"),       # QMT实盘 · 深紫红
+    }
+
+    @classmethod
+    def _acc_colors(cls, account, label=""):
+        key = str(account or "")
+        if key in cls.ACC_COLORS:
+            return cls.ACC_COLORS[key]
+        for k, v in cls.ACC_COLORS.items():
+            if k and (k.lower() in str(label or "").lower()):
+                return v
+        return ("#1B3A5C", "#64B5F6")
 
     def __init__(self, parent=None, auto_refresh=False, show_refresh=True):
         super().__init__(parent)
@@ -888,8 +1244,8 @@ class AccountOverviewTab(QWidget):
         self.btn_live.clicked.connect(self._toggle_live)
         top.addWidget(self.btn_live)
         # 2026-12-23：个股专属做T参数（差价/仓位/买回策略/时段/关联大盘，动态自适应）
-        self.btn_tprof = QPushButton("做T参数")
-        self.btn_tprof.setToolTip("设置选中持仓的专属做T参数（差价、每次股数、买回策略、时段等）")
+        self.btn_tprof = QPushButton("操作参数")
+        self.btn_tprof.setToolTip("统一操作参数面板：互斥选择手动/做T/解套/波段，并按模式显示对应参数")
         self.btn_tprof.clicked.connect(self._edit_t_profile)
         top.addWidget(self.btn_tprof)
         self.btn_nl = QPushButton("自然语言")
@@ -1214,23 +1570,28 @@ class AccountOverviewTab(QWidget):
                  ("合计市值 %.0f" % mv) if mv else "—",
                  ("持有%d只 做T成功率%s" % (n, g["rate"])),
                  "—"]
+        _acc = next((str(x.get("account") or "") for x in rs if x.get("account")), "")
+        _bg, _fg = self._acc_colors(_acc, g.get("label") or "")
         for c, txt in enumerate(cells):
             it = QTableWidgetItem(txt)
-            it.setBackground(QColor("#FFF3E0"))
+            it.setBackground(QColor(_bg))
+            it.setForeground(QColor(_fg))
             if c == 0:
                 f = QFont()
                 f.setBold(True)
                 it.setFont(f)
-                it.setForeground(QColor("#E65100"))
                 it.setToolTip("双击：编辑该账户持仓")
             if c == 4 and txt.startswith("+"):
-                it.setForeground(QColor("#C62828"))
+                it.setForeground(QColor("#FF8A80"))
             elif c == 4 and txt.startswith("-"):
-                it.setForeground(QColor("#1B7A3D"))
+                it.setForeground(QColor("#69F0AE"))
             self.table.setItem(row, c if c <= 6 else c + 1, it)
         self._row_owner.append(-1)
         # 2026-12-23 用户口径：账户行也可选操作方式 —— 选一次，账户内全部持仓按该方式执行
+        # 2026-12-27：下拉底色/文字色与账户行对齐，避免白底白字看不清
         combo = QComboBox()
+        combo.setStyleSheet("QComboBox { background:%s; color:%s; border:1px solid %s; }"
+                            % (_bg, _fg, _fg))
         modes = {_norm_mode(x) for x in rs}
         if len(modes) > 1:
             combo.addItem("按票各自（混合）", "")
@@ -1411,8 +1772,8 @@ class AccountOverviewTab(QWidget):
         name = resolve_name(code, fallback="")
         menu = QMenu(self)
         # 2026-12-27：「选股自动单」入口在「自动交易→账户管理→持仓表」右键（本页不重复）
-        a_tprof = menu.addAction("⚙ 做T参数…")
-        m_mode = menu.addMenu("切换持仓操作方式")
+        a_tprof = menu.addAction("⚙ 操作参数…")
+        m_mode = menu.addMenu("切换操作方式（手动/做T/解套/波段）")
         mode_acts = {}
         for _lbl, _val in _mode_items():
             _a = m_mode.addAction(_lbl)
@@ -1441,16 +1802,12 @@ class AccountOverviewTab(QWidget):
             if 0 <= idx < len(self.groups) and self.groups[idx]["rows"]:
                 self._show_history(self.groups[idx]["label"], self.groups[idx]["codes"])
             return
-        # 股票行 → 做T模式双击弹配置框；其他模式仍看历史做T明细
+        # 股票行 → 统一打开「操作参数」面板（手动/做T/解套/波段四档互斥）
         for g in self.groups:
             for r in g["rows"]:
                 if str(r.get("code") or "")[-6:] == str(
                         self.table.item(row, 0).text()).split("(")[-1].rstrip(")"):
-                    if str(r.get("mode") or "").strip().lower() == "tt":
-                        self._edit_t_profile(code=str(r.get("code"))[-6:])
-                    else:
-                        self._show_history("%s(%s)" % (resolve_name(r.get("code"), fallback=r.get("name")), str(r.get("code"))[-6:]),
-                                           [r.get("code")])
+                    self._edit_t_profile(code=str(r.get("code"))[-6:])
                     return
 
     def _selected_code(self):

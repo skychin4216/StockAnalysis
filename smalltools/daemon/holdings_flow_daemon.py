@@ -1593,6 +1593,20 @@ def _short_t_exit_once(dry=False):
         print("[短T出场] 失败: %s %s" % (type(e).__name__, e))
 
 
+def _fwd_t_once(dry=False):
+    """低开正T实盘闭环（09:31~09:35 入场 + 止盈/止损/截止），每 ≤25s 一轮。"""
+    try:
+        if not in_trading_time():
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from t import etf_forward_t as _FT
+        _FT.run_once(dry=dry)
+    except Exception as e:  # noqa: BLE001
+        print("[低开正T] 失败: %s %s" % (type(e).__name__, e))
+
+
 def _refresh_qmt_auth():
     """常驻续期 PC 授权令牌/心跳（2026-12-11）。
 
@@ -1608,14 +1622,15 @@ def _refresh_qmt_auth():
         print('[QMT授权续期] 跳过：%s' % str(_e)[:100], flush=True)
 
 
-def _sleep_with_heartbeat(total, hb=HB_INTERVAL):
-    """分片睡眠，每 hb 秒打一条日志；每 ≤25s 续一次 QMT 授权心跳。"""
+def _sleep_with_heartbeat(total, hb=HB_INTERVAL, dry=False):
+    """分片睡眠，每 hb 秒打一条日志；每 ≤25s 续一次 QMT 授权心跳并推进低开正T。"""
     elapsed = 0
     while elapsed < total:
         step = min(25, hb, total - elapsed)
         time.sleep(step)
         elapsed += step
         _refresh_qmt_auth()
+        _fwd_t_once(dry=dry)
         if elapsed < total and elapsed % hb < step:
             print("[心跳] 监控守护运行中 · 本轮已等 %d 分钟，约 %d 分钟后做下次检查"
                   % (elapsed // 60, (total - elapsed) // 60), flush=True)
@@ -1680,11 +1695,12 @@ def main():
                 pass
             # 短T出场：交易时段内每 ST_INTERVAL（默认10分钟）一次
             _short_t_exit_once(dry=args.dry)
+            _fwd_t_once(dry=args.dry)
             _trail_alert_once(dry=args.dry)
             left = args.interval
             while left > 0:
                 step = min(ST_INTERVAL, left)
-                _sleep_with_heartbeat(step)
+                _sleep_with_heartbeat(step, dry=args.dry)
                 left -= step
                 _short_t_exit_once(dry=args.dry)
                 _trail_alert_once(dry=args.dry)

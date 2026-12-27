@@ -204,7 +204,11 @@ class DividendTab(QWidget):
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setAlternatingRowColors(True)
         hh = self.table.horizontalHeader()
+        # 2026-12-27：首列「级」只放 S/A/B 一字符。此前 ResizeToContents 会把跨列分隔带
+        # 「✂ 高息线 …」算进第 0 列，导致级别列被撑到几百像素；固定 34px（约 2 字宽）。
         hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(0, QHeaderView.Fixed)
+        hh.resizeSection(0, 34)
         hh.setSectionResizeMode(len(cols) - 1, QHeaderView.Stretch)
         self.table.cellDoubleClicked.connect(self._open_kline)
         root.addWidget(self.table, 1)

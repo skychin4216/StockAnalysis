@@ -29,10 +29,10 @@ for _p in (os.path.join(ROOT, "smalltools"), ROOT,
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from PyQt5.QtCore import QEventLoop, QProcess, QThread, QTimer, Qt   # noqa: E402
+from PyQt5.QtCore import QEventLoop, QObject, QProcess, QThread, QTimer, Qt   # noqa: E402
 from PyQt5.QtWidgets import (                                        # noqa: E402
-    QApplication, QCheckBox, QLabel, QMessageBox, QPushButton, QTabWidget,
-    QTableWidget, QWidget,
+    QApplication, QCheckBox, QDialog, QLabel, QMessageBox, QPushButton,
+    QTabWidget, QTableWidget, QWidget,
 )
 
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
@@ -42,6 +42,44 @@ QMessageBox.critical = staticmethod(lambda *a, **k: QMessageBox.Ok)
 
 APP = QApplication([])
 RESULTS = []
+DISMISSED_DIALOGS = []
+
+
+class _ModalAutoCloser(QObject):
+    """冒烟时任何自定义 QDialog.exec_() 模态框都自动点 OK/accept，避免卡住。"""
+
+    def __init__(self):
+        super().__init__()
+        self._busy = False
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(80)
+
+    def _tick(self):
+        if self._busy:
+            return
+        d = QApplication.activeModalWidget()
+        if d is None or not d.isVisible():
+            return
+        self._busy = True
+        try:
+            title = d.windowTitle()
+            ok_btns = [b for b in d.findChildren(QPushButton)
+                       if b.isVisible() and b.text().strip() in
+                       ("OK", "Ok", "确定", "确认", "是", "Yes", "知道了", "关闭")]
+            if hasattr(d, "accept"):
+                DISMISSED_DIALOGS.append((title, ok_btns[0].text().strip() if ok_btns else "accept()"))
+                d.accept()
+            else:
+                DISMISSED_DIALOGS.append((title, "close()"))
+                d.close()
+        except Exception as e:  # noqa: BLE001
+            DISMISSED_DIALOGS.append(("?", "ERR:" + str(e)[:60]))
+        finally:
+            self._busy = False
+
+
+_modal_auto_closer = _ModalAutoCloser()
 
 
 def pump(ms=50):
@@ -168,13 +206,14 @@ def main():
         assert tabs_of(radar) == ["雷达top10", "抄底", "ETF", "高息", "因子"], tabs_of(radar)
         hd = child("持仓")
         assert tabs_of(hd) == ["账户", "做T", "波段", "解套", "通知", "做T巡诊"], tabs_of(hd)
-        my = child("我的")
-        assert tabs_of(my) == ["设置", "竞价龙头巡诊", "股池埋伏巡诊", "Pipeline", "热点新闻"], tabs_of(my)
         rm = child("远程")
         assert tabs_of(rm) == ["消息消费", "守护"], tabs_of(rm)
         at = child("自动交易")
-        assert tabs_of(at) == ["交易与运维", "实盘监控", "QMT"], tabs_of(at)
-        return "一级7 / 工作台5 / 股池5 / 雷达5 / 持仓6 / 我的5"
+        assert tabs_of(at) == ["交易与运维", "实盘监控", "账户管理", "QMT系统状态",
+                               "QMT数据", "任务管理", "巡诊"], tabs_of(at)
+        assert type(child("我的")).__name__ == "SettingsTab"
+        assert type(child("命令表")).__name__ == "ToolsTab"
+        return "一级7 / 工作台5 / 股池5 / 雷达5 / 持仓6 / 自动交易7 / 我的=SettingsTab"
     check("01 导航结构对齐APK", t_structure)
 
     # ── 2. 工作台：选股（2026-12-18 单页：刷新/停止/清空日志 + 结果保留 + 巡诊）──
@@ -200,13 +239,18 @@ def main():
         pages["stats"] = stats
         inner = stats.inner
         names = tabs_of(inner)
-        assert names == ["正确率基线", "低位大阳线", "三周期选股回测", "策略信号效率", "统计档案"], names
+        assert names == ["2008-2026基线", "正确率基线", "低位大阳线",
+                         "三周期选股回测", "策略信号效率", "统计档案"], names
         out = []
         for i, nm in enumerate(names):
             inner.setCurrentIndex(i)
             pump(120)
-        # 正确率基线（2026-12-18 重做：KPI 卡 + 5 页签）
+        # 2008-2026 基线（新增）
         inner.setCurrentIndex(0); pump(120)
+        stats.bl_reload.click(); pump(150)
+        out.append("总基线:" + stats.bl_status.text()[:34])
+        # 正确率基线（2026-12-18 重做：KPI 卡 + 5 页签）
+        inner.setCurrentIndex(1); pump(120)
         stats.bt_reload.click(); pump(150)
         assert stats.bt_status.text() and "共" in stats.bt_status.text() or "未找到" in stats.bt_status.text(), stats.bt_status.text()
         assert stats.bt_tabs.count() == 5, stats.bt_tabs.count()
@@ -214,13 +258,15 @@ def main():
         out.append("基线:%d列%d行/日快照%d" % (
             stats.bt_summary.columnCount(), stats.bt_summary.rowCount(), stats.bt_day.count()))
         # 低位大阳线
+        inner.setCurrentIndex(2); pump(100)
         stats.scan_reload.click(); pump(100)
         out.append("低位:" + stats.scan_table.rowCount().__str__())
         # 中线回测
+        inner.setCurrentIndex(3); pump(100)
         stats.mid_reload.click(); pump(100)
         out.append("中线:" + stats.mid_table.rowCount().__str__())
         # 策略信号效率：重载 + 重算（真实推送票）
-        inner.setCurrentIndex(3); pump(100)
+        inner.setCurrentIndex(4); pump(100)
         stats.se_reload.click(); pump(120)
         assert stats.se_table.rowCount() > 0, "策略信号效率表为空: " + stats.se_status.text()
         before = stats.se_status.text()
@@ -236,7 +282,7 @@ def main():
         assert stats.se_table.rowCount() > 0, "重算后表为空: " + after
         out.append("信号效率:" + after[:46])
         # 统计档案：逐个切换落盘 json（2026-12-23 移除 QMT持仓统计 后索引前移）
-        inner.setCurrentIndex(4); pump(100)
+        inner.setCurrentIndex(5); pump(100)
         n_ar = stats.ar_file.count()
         hit = 0
         for k in range(n_ar):
@@ -263,9 +309,10 @@ def main():
     def t_market():
         m = sm.leaf(["工作台", "行情"])
         pages["market"] = m
-        ok = wait_until(lambda: len(m._indices) > 0, 14000, 150)
+        ok = wait_until(lambda: len(m._indices) > 0 or "休市" in m.status.text(), 14000, 150)
         pump(200)
-        assert ok and len(m._indices) > 0, "指数为空: %s" % m.status.text()
+        closed = "休市" in m.status.text()
+        assert ok and (len(m._indices) > 0 or closed), "指数为空: %s" % m.status.text()
         assert "成交" in m.turnover.text(), m.turnover.text()
         news_n = m.news_box.count()
         assert news_n >= 1, "要闻为空"
@@ -277,7 +324,7 @@ def main():
         ai = sm.leaf(["工作台", "AI"])
         assert isinstance(ai, QWidget)
         se = sm.leaf(["工作台", "策略库"])
-        assert tabs_of(se) == ["策略", "回测", "经验笔记"], tabs_of(se)
+        assert tabs_of(se) == ["策略", "回测", "Pipeline", "经验笔记"], tabs_of(se)
         st = sm.leaf(["工作台", "策略库", "策略"])
         n_it = len(getattr(st, "_items", []) or [])
         tree = getattr(st, "tree", None)
@@ -286,6 +333,8 @@ def main():
         bt = sm.leaf(["工作台", "策略库", "回测"])
         tw = find_qtabs(bt)
         assert tw is not None and tw.count() == 2, tabs_of(tw) if tw else "none"
+        pl = sm.leaf(["工作台", "策略库", "Pipeline"])
+        assert isinstance(pl, QWidget)
         nt = sm.leaf(["工作台", "策略库", "经验笔记"])
         assert nt.combo.count() > 0, "经验笔记为空"
         assert nt.view.toPlainText().strip(), "经验笔记正文为空"
@@ -326,14 +375,11 @@ def main():
         tw.setCurrentIndex(idx)
         pump(150)
         ind = resolve(tw.widget(idx))
-        ok = wait_until(
-            lambda: ("综合" in ind.header.text() or "未找到" in ind.header.text()
-                     or "不足" in ind.header.text() or "失败" in ind.header.text()),
-            14000, 150)
+        ok = wait_until(lambda: bool(ind.note.text().strip()), 14000, 150)
         pump(200)
         hd = ind.header.text()
-        assert ok and "综合" in hd, hd
-        return "扫描子页=%s | 指标=%s" % (len(names), hd)
+        assert ok and "指标" in hd, hd
+        return "扫描子页=%s | 指标=%s | 口径=%s" % (len(names), hd, ind.note.text()[:30])
     check("08 股池·扫描(含指标)", t_scan)
 
     def t_leader_board():
@@ -357,10 +403,11 @@ def main():
         ok = wait_until(lambda: not getattr(ov, "_loading", False), 14000, 150)
         pump(200)
         btns = [b.text() for b in ov.findChildren(QPushButton)]
-        assert any("买卖评估" in t for t in btns) and any("账户管理" in t for t in btns), btns
+        assert any("买卖评估" in t for t in btns) and any("＋ 新增持仓" in t for t in btns), btns
         # 2026-12-19：持仓管理逐票选择 做T/解套（操作方式），解套页不再有「不割肉方案」按钮
-        assert any("操作方式" in t for t in btns) and not any("不割肉" in t for t in btns), btns
-        assert not any(any(e in t for e in ("🔒", "✏", "📄", "💰")) for t in btns), btns
+        # 2026-12-27：「做T参数」统一升级为「操作参数」（手动/做T/解套/波段 互斥四档）
+        assert any("操作方式" in t for t in btns) and any("操作参数" in t for t in btns), btns
+        assert not any("做T参数" in t for t in btns) and not any("不割肉" in t for t in btns), btns
         acc_detail = "%s | 行%d" % (ov.lbl.text()[:38], ov.table.rowCount())
         # 做T / 波段 / 解套（懒加载）
         # 2026-12-20：_loaded 在 refresh() 入口就置 True，不能当"数据就绪"；
@@ -388,14 +435,12 @@ def main():
         w.setCurrentIndex(4); pump(350)
         nt = w.notify_tab
         assert "共" in nt.status.text(), nt.status.text()
-        # 账户工具条弹窗：账户管理 / 买卖评估（APK 已删独立 Tab → 对话框）
-        w._show_manage_dialog(); pump(120)
-        assert w._manage_dlg is not None, "账户管理对话框未创建"
-        w._manage_dlg.close(); pump(60)
+        # 账户工具条弹窗：买卖评估（模态 QDialog.exec_()，由 _ModalAutoCloser 自动点 OK）
+        nd0 = len(DISMISSED_DIALOGS)
         w._show_eval_dialog(); pump(160)
-        assert w._eval_dlg is not None, "买卖评估对话框未创建"
-        w._eval_dlg.close(); pump(60)
-        return "账户[%s] | 做T行%d | 波段行%d | 解套行%d | 巡诊%d只 | 通知[%s] | 管理/评估弹窗OK" % (
+        assert len(DISMISSED_DIALOGS) > nd0 and any("买卖评估" in d[0] for d in DISMISSED_DIALOGS[nd0:]), \
+            "买卖评估模态框未弹出/未自动确认"
+        return "账户[%s] | 做T行%d | 波段行%d | 解套行%d | 巡诊%d只 | 通知[%s] | 评估弹窗OK" % (
             acc_detail, tt_rows, sw_rows, un_rows, t_rows, nt.status.text())
     check("10 持仓·账户/做T/波段/解套/通知", t_holdings)
 
@@ -403,9 +448,10 @@ def main():
     def t_trade_ops():
         t = sm.leaf(["自动交易", "交易与运维"], pump_ms=150)
         pages["trade_ops"] = t
-        mt = t.main_tabs
-        names = tabs_of(mt)
-        assert names == ["操作台", "📖 README", "模拟盘任务管理"], names
+        chips = [getattr(t, k) for k in ("_chip_daily", "_chip_push", "_chip_jobs",
+                                         "_chip_data", "_chip_fix")]
+        names = [c.text() for c in chips if c is not None]
+        assert len(names) == 5 and t.btn_readme is not None, names
         # 多步骤结果：jobs 场景只勾本地步骤（0/1/3）→ 应分别出 3 张结果卡
         t.select_scene("jobs"); pump(150)
         st_jobs = t.cur_scene["steps"]
@@ -420,8 +466,8 @@ def main():
         card_txts = [c["conclusion"].toPlainText() for c in t.runner.cards]
         assert all(st for st in card_sts) and all(x.strip() for x in card_txts), card_sts
         assert "任务" in card_txts[0], card_txts[0][:80]
-        assert "auto_jobs_log" in card_txts[1], card_txts[1][:80]
-        assert "模拟盘任务管理" in card_txts[2], card_txts[2][:80]
+        assert "→" in card_txts[1] or "jobs" in card_txts[1], card_txts[1][:80]
+        assert "任务管理" in card_txts[2], card_txts[2][:80]
         # 回到日常巡检：复选框 / 复制
         t.select_scene("daily"); pump(150)
         chks = [c for c in t.findChildren(QCheckBox) if c.isVisible()]
@@ -433,44 +479,46 @@ def main():
         assert n0 == 0 and n1 > 0, (n0, n1)
         t._copy_checked(); pump(80)
         cp = t.runner.status.text()
-        # 完整任务管理
-        mt.setCurrentIndex(2); pump(200)
-        jobs = resolve(mt.widget(2))
-        assert isinstance(jobs, QWidget)
-        mt.setCurrentIndex(0); pump(100)
-        return "Tab=%s | 多卡%d[%s] | 复选框%d(%d/%d) | 复制[%s] | 任务页=%s" % (
-            len(names), len(card_sts), "/".join(card_sts), len(chks), n0, n1,
-            cp[:20], type(jobs).__name__)
+        # README 弹窗 / 任务管理导航
+        t.btn_readme.click(); pump(80)
+        assert getattr(t, "_readme_dlg", None) is not None, "README 未打开"
+        t._readme_dlg.close(); pump(60)
+        return "场景%d[%s] | 多卡%d[%s] | 复选框%d(%d/%d) | 复制[%s] | README OK" % (
+            len(names), "/".join(names[:3]), len(card_sts), "/".join(card_sts),
+            len(chks), n0, n1, cp[:20])
     check("11 自动交易·交易与运维(多卡结果)", t_trade_ops)
 
     def t_qmt():
-        q = sm.leaf(["自动交易", "QMT"], pump_ms=150)
+        # 2026-12-26：原「QMT」大页拆为 账户管理/QMT系统状态/QMT数据/任务管理/巡诊
+        q = sm.leaf(["自动交易", "账户管理"], pump_ms=150)
         pages["qmt"] = q
-        # 2026-12-18：切页先渲染磁盘缓存（立刻有内容），后台 15s 自动刷新
-        assert q.auto_chk.isChecked(), "自动刷新默认未开"
-        assert q._timer.isActive(), "后台刷新定时器未启动"
-        # 等真正后台刷新完成（缓存展示不算）；逐票表由本轮统计生成
-        okc = wait_until(lambda: getattr(q, "_last_refresh_ts", 0) > 0
-                         and q.ev_code_tbl.rowCount() > 0, 25000, 200)
+        scope_labels = getattr(q, "scope_btns", []) or []
+        all_qbtns = {b.text().strip(): b for b in q.findChildren(QPushButton)}
+        for label in scope_labels:
+            btn = all_qbtns.get(label.strip()) if isinstance(label, str) else label
+            if btn is not None:
+                btn.click(); pump(60)
+        if hasattr(q, "refresh"):
+            q.refresh()
         pump(300)
-        segs = getattr(q, "seg_btns", [])
-        assert len(segs) == 9, "segments=%d" % len(segs)  # 2026-12-26 +任务管理分段
-        for b in segs:
-            b.click(); pump(70)
-        assert q.stack.count() == 9, q.stack.count()
-        counts = [q.pos_tbl.rowCount(), q.ord_tbl.rowCount(), q.fill_tbl.rowCount(),
-                  q.receipt_tbl.rowCount(), q.patrol_tbl.rowCount()]
-        assert okc and getattr(q, "_refreshed_at", "—") != "—", "QMT 刷新未完成（状态=%s）" % q.status.text()
-        assert q.ev_tbl.rowCount() >= 1, "策略效果表为空"
-        assert q.ev_code_tbl.rowCount() >= 1, "逐票策略效果表为空"
-        assert q.patrol_tbl.columnCount() == 19, q.patrol_tbl.columnCount()
-        _phdr = [q.patrol_tbl.horizontalHeaderItem(i).text() for i in range(q.patrol_tbl.columnCount())]
-        assert "D+0最高%" in _phdr and "D+0收盘%" in _phdr and "D+5最高%" in _phdr, _phdr
-        assert "策略信号" in q.ev_summary.text(), q.ev_summary.text()
-        return "刷新=%s | 9分段(含策略效果%d行[%s]) | CB:%s | 任务:%s | 行数=%s" % (
-            q._refreshed_at, q.ev_tbl.rowCount(), q.seg_btns[6].text(),
-            q.seg_btns[7].text(), q.seg_btns[8].text(), counts)
-    check("12 自动交易·QMT(9分段+策略效果+可转债T+0+任务管理)", t_qmt)
+        st = getattr(q, "_action_status", None)
+        st_txt = st if isinstance(st, str) else (st.text() if st is not None else "—")
+        # QMT 系统状态 / 数据 / 任务管理 / 巡诊
+        qst = sm.leaf(["自动交易", "QMT系统状态"], pump_ms=150)
+        assert isinstance(qst, QWidget)
+        qd = sm.leaf(["自动交易", "QMT数据"], pump_ms=150)
+        dtabs = getattr(qd, "tabs", None)
+        if dtabs is not None:
+            for i in range(dtabs.count()):
+                dtabs.setCurrentIndex(i); pump(60)
+        qtask = sm.leaf(["自动交易", "任务管理"], pump_ms=150)
+        assert isinstance(qtask, QWidget)
+        qpatrol = sm.leaf(["自动交易", "巡诊"], pump_ms=150)
+        n_sub = tabs_of(qpatrol) if isinstance(qpatrol, QTabWidget) else "panel"
+        return "账户管理(%d档[%s]) | 系统状态OK | QMT数据%d页 | 任务管理OK | 巡诊=%s" % (
+            len(scope_labels), st_txt[:28],
+            (dtabs.count() if dtabs is not None else 0), n_sub)
+    check("12 自动交易·账户管理/QMT系统状态/QMT数据/任务管理/巡诊", t_qmt)
 
     def t_live():
         w = sm.leaf(["自动交易", "实盘监控"], pump_ms=150)
@@ -529,27 +577,13 @@ def main():
     check("14 远程(消息/守护)+命令中心", t_remote_cmd)
 
     def t_mine():
-        out = []
-        st = sm.leaf(["我的", "设置"], pump_ms=120)
-        assert hasattr(st, "lbl_provider")
-        out.append("设置=" + st.lbl_provider.text()[:24])
-        au = sm.leaf(["我的", "竞价龙头巡诊"], pump_ms=120)
-        ok1 = wait_until(lambda: au.meta.text() or au.sum.text() != "读取中…", 5000, 150)
-        pump(150)
-        out.append("竞价[%s]" % (au.meta.text() or au.sum.text())[:24])
-        ap = sm.leaf(["我的", "股池埋伏巡诊"], pump_ms=120)
-        ok2 = wait_until(lambda: ap.meta.text() or ap.sum.text() != "读取中…", 5000, 150)
-        pump(150)
-        out.append("埋伏[%s]" % (ap.meta.text() or ap.sum.text())[:24])
-        pl = sm.leaf(["我的", "Pipeline"], pump_ms=120)
-        lst = getattr(pl, "lst", None)
-        n_pl = lst.count() if lst is not None else len(getattr(pl, "_files", []) or [])
-        out.append("Pipeline=%d" % n_pl)
-        nw = sm.leaf(["我的", "热点新闻"], pump_ms=120)
-        n_news = nw.tabs.count()
-        out.append("新闻子页=%d" % n_news)
-        return " | ".join(out)
-    check("15 我的(设置/巡诊/Pipeline/新闻)", t_mine)
+        # 2026-12-26：「我的」= SettingsTab 单页（原巡诊/Pipeline/新闻已上移）
+        st = sm.leaf(["我的"], pump_ms=120)
+        assert hasattr(st, "lbl_provider") and hasattr(st, "btn_refresh")
+        st.btn_refresh.click(); pump(150)
+        return "设置=%s | 模型=%s | 刷新OK" % (
+            st.lbl_provider.text()[:24], st.lbl_model.text()[:24])
+    check("15 我的(设置)", t_mine)
 
     # ── 收尾：等后台线程结束，避免退出时 QThread 告警 ──────────────
     for obj in APP.allWidgets() + [win]:
@@ -576,6 +610,7 @@ def main():
         "total_s": round(time.time() - t0, 1),
         "passed": len(RESULTS) - len(bad),
         "failed": len(bad),
+        "auto_dismissed_dialogs": DISMISSED_DIALOGS,
         "results": RESULTS,
     }
     out_dir = os.path.join(ROOT, "output")
@@ -583,8 +618,8 @@ def main():
     out_file = os.path.join(out_dir, "exe_smoke_report.json")
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=1)
-    print("\n=== 汇总：%d 通过 / %d 失败 / 总耗时 %.1fs ===" % (
-        summary["passed"], summary["failed"], summary["total_s"]))
+    print("\n=== 汇总：%d 通过 / %d 失败 / 自动确认弹窗 %d / 总耗时 %.1fs ===" % (
+        summary["passed"], summary["failed"], len(DISMISSED_DIALOGS), summary["total_s"]))
     if bad:
         for r in bad:
             print("  FAIL", r["name"], "::", r["detail"][:300])

@@ -1,0 +1,46 @@
+{
+ "588170": {
+  "spread": 0.01,
+  "lot": 20000,
+  "lotMode": "full_roll",
+  "rebuy": "auto",
+  "window": [
+   "09:30",
+   "14:30"
+  ],
+  "backtest": {
+   "win_120d": "2026-07-01~2026-12-23",
+   "best_profit": {
+    "step": 0.02,
+    "lot": 40000,
+    "hit_rate": 44.2,
+    "profit": 41171.2
+   },
+   "best_balance": {
+    "step": 0.01,
+    "lot": 20000,
+    "hit_rate": 72.5,
+    "profit": 16429
+   },
+   "best_hit_rate": {
+    "step": 0.005,
+    "lot": 40000,
+    "hit_rate": 87.5
+   },
+   "session_hint": "13:00-14:00 低点最多(2/2日)，09:30-10:30 易冲高",
+   "source": "data/stats_archive/etf_t_backtest_588170.json"
+  },
+  "dir_bias": "auto",
+  "enabled": true,
+  "min_sell_price": 0.735,
+  "sell_price_hi": 0.750,
+  "sell_qty_range": [20000, 40000],
+  "daily_max_sell_qty": 40000,
+  "buyback_target_price": 0.720,
+  "rebuy_step": 0.015,
+  "fwd_buy_below": 0.700,
+  "fwd_qty": 20000,
+  "fwd_sell_price": 0.712,
+  "updated_at": "2026-12-27 21:10:00"
+ }
+}
