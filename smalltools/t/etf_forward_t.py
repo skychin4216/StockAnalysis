@@ -37,8 +37,11 @@ from t import stock_t_profile as STP  # noqa: E402
 from t import t_common as TC  # noqa: E402
 
 STATE_PATH = os.path.join(ROOT, "data", "records", "etf_forward_t_state.json")
-PLAN_PATH = os.path.join(ROOT, "data", "short_t_plan.json")
+# 2026-12-28 修：短T出场写的是 data/_short_t_plan.json（short_t_exit.PLAN），
+# 原此处写成 data/short_t_plan.json（文件从不存在）→ 计划永远读不到、正T从未入场。
+PLAN_PATH = os.path.join(ROOT, "data", "_short_t_plan.json")
 MINUTE_PATH = os.path.join(ROOT, "data", "qmt_bridge", "minute_export.json")
+HOLDINGS_PATH = os.path.join(ROOT, "data", "holdings.json")
 ORDERS_PATH = os.path.join(ROOT, "data", "qmt_bridge", "orders.json")
 FILLS_PATH = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
 
@@ -210,7 +213,10 @@ def decide_entry(row, px, now_hms, state, dry=False, fills=None):
                      "FWD_T|BUY|低开%.3f<%.3f" % (px, trig), sim=row.get("live") is False)
     if not one:
         return None
-    _submit([one], dry=dry, reason="低开正T买入")
+    res = _submit([one], dry=dry, reason="低开正T买入")
+    print("[低开正T] %s 买 %d 股 @%.3f（低开%.3f<%.3f，卖%.3f/止损%.3f，dry=%s，桥=%s）" % (
+        c6, qty, buy_px, px, trig, sell_px, stop_px, dry,
+        (res or {}).get("route", "?") if isinstance(res, dict) else "?"), flush=True)
     state.setdefault("legs", {})[c6] = {
         "status": "WAIT_BUY", "buy_id": one["id"], "buy_px": buy_px,
         "sell_px": sell_px, "stop_px": stop_px, "qty": qty,
@@ -218,6 +224,62 @@ def decide_entry(row, px, now_hms, state, dry=False, fills=None):
         "ts_epoch": time.time(), "dry": bool(dry),
     }
     return state["legs"][c6]
+
+
+def live_plan_rows():
+    """入场窗口内按最新实时价+2min斜率现算 ETF_FWD 行（不依赖 10 分钟一轮的短T出场）。"""
+    holds = _load(HOLDINGS_PATH, []) or []
+    if not isinstance(holds, list):
+        return []
+    try:
+        from t import rolling_t as _RT
+    except Exception:  # noqa: BLE001
+        return []
+    rows = []
+    for h in holds:
+        if not isinstance(h, dict):
+            continue
+        c6 = str(h.get("code") or "")[-6:]
+        if len(c6) != 6:
+            continue
+        if str(h.get("account") or "") != "qmt_live" or h.get("live") is False:
+            continue
+        if str(h.get("mode") or "").strip().lower() not in ("", "tt", "t"):
+            continue
+        note = str(h.get("note") or "")
+        if h.get("core") or "锁仓" in note or "核心" in note:
+            continue
+        try:
+            fp = _RT.plan_forward_t(h)
+        except Exception:  # noqa: BLE001
+            continue
+        if not fp:
+            continue
+        rows.append({"code": c6, "name": h.get("name"), "action": "ETF_FWD",
+                     "account": "qmt_live", "live": True,
+                     "price": fp["price"], "sell_price": fp["sell_price"],
+                     "fwd_qty": fp["qty"], "why": fp["why"]})
+    return rows
+
+
+def _plan_rows(now_hms):
+    """入场窗口内优先实时现算，再并入当日短T出场计划文件（去重，实时优先）。"""
+    out, seen = [], set()
+    if ENTRY_FROM <= str(now_hms) <= ENTRY_TO:
+        out = live_plan_rows()
+        seen = {str(r.get("code") or "")[-6:] for r in out}
+    doc = _load(PLAN_PATH, {}) or {}
+    ts = str(doc.get("ts") or "")
+    if ts[:10] != time.strftime("%Y-%m-%d"):
+        return out
+    for r in (doc.get("rows") or []):
+        if r.get("action") != "ETF_FWD":
+            continue
+        c6 = str(r.get("code") or "")[-6:]
+        if c6 not in seen:
+            out.append(r)
+            seen.add(c6)
+    return out
 
 
 def run_once(dry=False, now_hms=None, quotes=None, fills=None, plan_rows=None, state=None):
@@ -292,7 +354,7 @@ def run_once(dry=False, now_hms=None, quotes=None, fills=None, plan_rows=None, s
                 changed = True
     # ② 新开（仅 09:31~09:35）
     if plan_rows is None:
-        plan_rows = (_load(PLAN_PATH, {}).get("rows") or [])
+        plan_rows = _plan_rows(now_hms)
     for row in plan_rows:
         if row.get("action") != "ETF_FWD":
             continue
@@ -308,7 +370,25 @@ def run_once(dry=False, now_hms=None, quotes=None, fills=None, plan_rows=None, s
 
 
 def simulate():
-    """离线全场景模拟（不写真实桥）：入场 / 止盈 / 止损 / 买单超时 / 截止 / 每日一次。"""
+    """离线全场景模拟（不写真实桥/生产状态）：入场 / 止盈 / 止损 / 买单超时 / 截止 / 每日一次。"""
+    global PLAN_PATH, STATE_PATH
+    _old_state, _old_plan = STATE_PATH, PLAN_PATH
+    from live import short_t_exit as _STE
+    assert os.path.basename(_old_plan) == os.path.basename(_STE.PLAN), "计划文件口径不一致"
+    _sim_state = os.path.join(ROOT, "data", "_sim_fwd_state.json")
+    STATE_PATH, PLAN_PATH = _sim_state, os.path.join(ROOT, "data", "_sim_fwd_plan.json")
+    try:
+        return _simulate_inner()
+    finally:
+        STATE_PATH, PLAN_PATH = _old_state, _old_plan
+        for _p in (_sim_state, PLAN_PATH):
+            try:
+                os.remove(_p)
+            except OSError:
+                pass
+
+
+def _simulate_inner():
     row = {"code": "588170", "name": "科创半导体ETF华夏", "action": "ETF_FWD",
            "account": "qmt_live", "fwd_qty": 20000, "live": True}
     bp, sp, stp = 0.695, 0.712, round(0.695 * (1 - STOP_DOWN_PCT), 3)
@@ -371,10 +451,16 @@ def simulate():
                                      "qty": 20000, "side": "buy"}]},
                    plan_rows=[], state=s11)
     assert s12["legs"]["588170"]["status"] == "WAIT_SELL"
-    print("=== 低开正T闭环离线模拟 6/6 通过 ===")
+    # 场景7：计划文件能读到当日 ETF_FWD 行（路径一致性在 simulate() 入口断言）
+    _dump(PLAN_PATH, {"ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                      "rows": [row, {"code": "600000", "action": "HOLD"}]})
+    _pr = _plan_rows("09:32")
+    assert any(r.get("code") == "588170" and r.get("action") == "ETF_FWD" for r in _pr)
+    print("=== 低开正T闭环离线模拟 7/7 通过 ===")
     print("  买 %.3f → 卖 %.3f → 止损 %.3f（20000股，每日1次，09:31~09:35入场，14:45截止）" % (
         bp, sp, stp))
     print("  真实桥口径：SENT 不推进；DEAL+remark 推进；撤单自动 id→remark；失败终态重挂")
+    print("  计划口径：与 short_t_exit.PLAN 同文件 + 入场窗口实时现算，读到当日 ETF_FWD")
     return 0
 
 
