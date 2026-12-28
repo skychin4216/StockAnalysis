@@ -1,0 +1,194 @@
+{
+ "generated": "2026-12-28 13:03:46",
+ "asof": "2026-12-28",
+ "code": "002123",
+ "name": "梦网科技",
+ "type": "股票",
+ "M1_profile": {
+  "theme": "",
+  "top_holdings": [],
+  "top10_concentration": 0,
+  "cost": 14.299,
+  "qty": 300,
+  "can_use": 300,
+  "rule": "T+1"
+ },
+ "M2_technical": {
+  "last_close": 6.22,
+  "bars": 350,
+  "last_date": "2026-12-28",
+  "ma": {
+   "5": 6.466,
+   "10": 6.725,
+   "20": 7.084,
+   "60": 7.2093
+  },
+  "ma_align": "空头",
+  "boll": {
+   "mid": 7.084,
+   "upper": 8.1604,
+   "lower": 6.0076
+  },
+  "rsi6": 32.62,
+  "macd": {
+   "dif": -0.20181,
+   "dea": -0.08753,
+   "cross": "死叉"
+  },
+  "pos60_pct": 2.9,
+  "dist60_pct": -24.61,
+  "chg20_pct": -13.73
+ },
+ "M3_segments": [
+  {
+   "start": "2026-09-22",
+   "end": "2026-10-08",
+   "from": 8.31,
+   "to": 7.4,
+   "pct": -10.95,
+   "kind": "下跌/回撤"
+  },
+  {
+   "start": "2026-10-26",
+   "end": "2026-10-30",
+   "from": 7.67,
+   "to": 7.03,
+   "pct": -8.34,
+   "kind": "下跌/回撤"
+  },
+  {
+   "start": "2026-10-30",
+   "end": "2026-11-05",
+   "from": 7.03,
+   "to": 7.65,
+   "pct": 8.82,
+   "kind": "上涨/反抽"
+  },
+  {
+   "start": "2026-11-05",
+   "end": "2026-11-25",
+   "from": 7.65,
+   "to": 6.16,
+   "pct": -19.48,
+   "kind": "下跌/回撤"
+  },
+  {
+   "start": "2026-11-25",
+   "end": "2026-12-14",
+   "from": 6.16,
+   "to": 8.25,
+   "pct": 33.93,
+   "kind": "上涨/反抽"
+  },
+  {
+   "start": "2026-12-14",
+   "end": "2026-12-28",
+   "from": 8.25,
+   "to": 6.22,
+   "pct": -24.61,
+   "kind": "下跌/回撤"
+  }
+ ],
+ "M4_industry_policy": {
+  "ok": true,
+  "source": "CodeBuddy Agent（本地 SDK 后端）",
+  "model": "glm-5.3",
+  "text": "① 梦网科技主营云通信/5G消息，需求随企业IT支出周期波动；面板未含景气数据（非本地核验）。\n\n② 科技成长股对流动性与利率敏感，宽松利好估值、收紧承压；政策利率走向未核验（非本地核验）。\n\n③ 现价6.22较成本14.299深度被套，且低于5/10/20/60全部均线；做T仅宜小仓短差降本，禁重仓摊平。\n\n④ 反抽至8.25未站稳即再跌24.61%；若有效跌破前低6.16、收不回5日线6.466，则做T持有逻辑失效。",
+  "fallback_note": ""
+ },
+ "M5_t_params": {
+  "current_profile": {
+   "spread": null,
+   "lot": null,
+   "min_sell_price": null,
+   "sell_price_hi": null,
+   "sell_qty_range": null,
+   "daily_max_sell_qty": null,
+   "fwd_buy_below": null,
+   "fwd_qty": null,
+   "fwd_sell_price": null,
+   "lotMode": "static"
+  },
+  "suggested": {
+   "spread": 0.01,
+   "lot": 20000,
+   "min_sell_price": 6.476,
+   "fwd_buy_below": 6.158,
+   "fwd_offset_ticks": 3,
+   "fwd_vr_shrink": 0.8,
+   "fwd_vr_expand": 1.3,
+   "timing_bucket_min": 5,
+   "timing_hot_amp": 1.3,
+   "timing_cold_amp": 0.7,
+   "basis": "§272/§273 588170 246日1m统计；5min放量桶后5min振幅0.69% vs 地量0.35%；量比自适应挂单"
+  },
+  "volume_top_5m": {
+   "top": [],
+   "n_days": 0
+  },
+  "volume_top_10m": {
+   "top": [],
+   "n_days": 0
+  },
+  "volume_top_30m": {
+   "top": [
+    {
+     "bucket": "09:30-10:00",
+     "vol_share_pct": 30.28,
+     "vol_mult": 3.33,
+     "day_high_pct": 42.3,
+     "day_low_pct": 41.5
+    },
+    {
+     "bucket": "10:00-10:30",
+     "vol_share_pct": 14.8,
+     "vol_mult": 1.63,
+     "day_high_pct": 11.4,
+     "day_low_pct": 8.9
+    },
+    {
+     "bucket": "14:30-15:00",
+     "vol_share_pct": 10.87,
+     "vol_mult": 1.2,
+     "day_high_pct": 12.2,
+     "day_low_pct": 19.1
+    }
+   ],
+   "n_days": 246
+  },
+  "live_5m": {
+   "code": "002123",
+   "granularity": 5,
+   "bucket": "13:00-13:05",
+   "now": "13:03",
+   "amount_yi": 0.0,
+   "bars_today": 0,
+   "vr_1m": 1.0,
+   "hist_vol_share_pct": null,
+   "hist_vol_mult": null,
+   "hist_high_pct": null,
+   "hist_low_pct": null
+  },
+  "applied": false
+ },
+ "M6_levels": {
+  "support": [
+   6.008,
+   6.16,
+   6.2
+  ],
+  "resistance": [
+   6.466,
+   6.725,
+   7.084,
+   8.16,
+   8.25
+  ],
+  "cost_zone": 14.299
+ },
+ "M7_invalidation": [
+  "跌破近60日低点 6.160 且放量 → 暂停正T低吸",
+  "右侧转强需共振：日线缩量止跌 + MACD金叉 + 主力连续回流 + 5min量能放大桶持续",
+  "5min 桶量能 amp≤0.7 的地量时段只观望，不做T"
+ ]
+}

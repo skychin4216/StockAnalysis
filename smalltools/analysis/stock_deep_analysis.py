@@ -148,7 +148,7 @@ def _top_buckets(code, gran):
              "day_low_pct": r.get("day_low_pct")} for r in rows[:3]], (doc.get("n_days") or 0)
 
 
-def _llm_view(code, fact, provider="codebuddy", timeout=35, m4_text=None):
+def _llm_view(code, fact, provider="codebuddy", timeout=90, m4_text=None):
     """M4 产业/政策：优先 CodeBuddy 输入接口 → CodeBuddy 本地桥 → doubao → 本地模板。"""
     if m4_text and str(m4_text).strip():
         return {"ok": True, "source": "CodeBuddy 输入接口",
@@ -159,11 +159,10 @@ def _llm_view(code, fact, provider="codebuddy", timeout=35, m4_text=None):
     except Exception:  # noqa: BLE001
         return {"ok": False, "source": "none", "text": "LLM 接口不可用，产业/政策段留空待人工补充。"}
     prompt = (
-        "你是A股行业研究员。结合下面已核验的本地量化事实，输出 4 条简短要点（每条≤100字）："
-        "①产业/需求周期位置；②政策与利率等主导变量；③做T与持仓纪律；④观点失效信号。"
-        "①②可基于行业常识作定性判断并注明「定性判断/非本地核验」；"
-        "③④必须严格基于下方本地事实。严禁编造任何未给出的价格、估值、成交额或事件数字，不确定写「需外部数据核验」。\n"
-        + json.dumps(fact, ensure_ascii=False)
+        "仅依据下列本地事实，输出4条中文要点，每条≤60字，编号①②③④："
+        "①产业/需求周期；②政策与利率；③做T与持仓纪律；④失效信号。"
+        "①②可作定性判断并注明「非本地核验」；③④只用下列事实；禁止编造未给出的数字。\n"
+        + json.dumps(fact, ensure_ascii=False, separators=(",", ":"))
     )
     tried = []
     for pid in ([provider] if provider == "off" else [provider, "doubao"]):
@@ -171,9 +170,6 @@ def _llm_view(code, fact, provider="codebuddy", timeout=35, m4_text=None):
             break
         try:
             cfg = A.resolve_provider(pid)
-            if pid == "codebuddy" and not os.environ.get("CODEBUDDY_API_KEY"):
-                tried.append("codebuddy: 未设 CODEBUDDY_API_KEY（桥需 /login 鉴权）")
-                continue
             url = cfg["base_url"].rstrip("/") + "/chat/completions"
             hdr = {"Content-Type": "application/json"}
             if cfg.get("api_key"):
@@ -189,7 +185,10 @@ def _llm_view(code, fact, provider="codebuddy", timeout=35, m4_text=None):
                 return {"ok": True, "source": cfg.get("name") or pid,
                         "model": cfg.get("default_model"), "text": txt.strip(),
                         "fallback_note": "; ".join(tried)}
-            tried.append("%s: %s" % (pid, (err or txt)[:100]))
+            if "Authentication required" in (err or txt) and pid == "codebuddy":
+                tried.append("codebuddy: 桥未鉴权（需设 CODEBUDDY_API_KEY 并重启 bridge 守护）")
+            else:
+                tried.append("%s: %s" % (pid, (err or txt)[:100]))
         except Exception as e:  # noqa: BLE001
             tried.append("%s: %s" % (pid, str(e)[:100]))
     return {"ok": False, "source": "local_template",
