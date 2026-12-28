@@ -472,10 +472,16 @@ def plan_forward_t(h, state=None, diag=None):
     qty = (qty // 100) * 100
     if qty < 100:
         return None
+    try:
+        from t import t_common as _TC
+        _off = int(_TC.FWD_BUY_OFFSET_TICKS)
+    except Exception:  # noqa: BLE001
+        _off = 3
+    _limit = round(min(trig, px) - _off * 0.001, 3)
     return {'code': c6, 'action': 'ETF_FWD', 'price': px, 'sell_price': tgt,
-            'qty': qty, 'buy_below': trig, 'slope_2min_pct': round(slope_pct, 3),
-            'price_src': src, 'why': ('低开%.3f<%.3f 且2min斜率%+.2f%%不再下行→正T买%d/卖%.3f'
-                                     % (px, trig, slope_pct, qty, tgt))}
+            'buy_limit': _limit, 'qty': qty, 'buy_below': trig, 'slope_2min_pct': round(slope_pct, 3),
+            'price_src': src, 'why': ('低开%.3f<%.3f 且2min斜率%+.2f%%不再下行→低吸挂买%d@%.3f/卖%.3f'
+                                     % (px, trig, slope_pct, qty, _limit, tgt))}
 
 
 plan_etf = plan_t   # 兼容旧调用名

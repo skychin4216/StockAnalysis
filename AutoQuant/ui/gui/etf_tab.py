@@ -81,6 +81,8 @@ class EtfTab(QWidget):
 
     def _init_ui(self):
         layout = QVBoxLayout(self)
+        self._last = None
+        self._query = ""
         # 2026-12-27：对齐 APK：埋伏 | 持仓成分 | 仅主板 | pos120 | 搜索
         (bar, self.om_cb, self.p120_cb, _, self.search_row, self.search_et,
          self.toggles, _) = apk_pool_bar(
@@ -104,6 +106,19 @@ class EtfTab(QWidget):
         layout.addLayout(gate_row)
         self.status = QLabel("状态: —")
         layout.addWidget(self.status)
+
+        # 2026-12-28：搜索 ETF 代码/前缀（如 588170 / 588）→ 直接列基金 + 前十大重仓
+        self.search_lbl = QLabel("")
+        self.search_lbl.setStyleSheet("font-weight:bold;padding:2px 6px;")
+        self.search_lbl.hide()
+        layout.addWidget(self.search_lbl)
+        self.search_table = QTableWidget(0, 5)
+        self.search_table.setHorizontalHeaderLabels(["类型", "代码", "名称", "主题 / 占净值%", "主要持仓 / 说明"])
+        self.search_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.search_table.verticalHeader().setVisible(False)
+        self.search_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.search_table.hide()
+        layout.addWidget(self.search_table, 2)
 
         layout.addWidget(QLabel("今日可低吸（dip_buy v0.3 信号，次日开盘可买，止盈+2%/止损-6%/30日）"))
         self.sig_table = self._make_table()
@@ -207,8 +222,79 @@ class EtfTab(QWidget):
         self._on_filter_change()
 
     def _on_filter_change(self, *_a):
+        self._render_search(self._query)
         if self._last is not None:
             self._render(self._last)
+
+    def _holdings_data(self):
+        try:
+            base = py_runner.data_dir() or os.path.normpath(os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data"))
+            p = os.path.join(base, "etf_holdings.json")
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as f:
+                    return json.load(f)
+        except Exception:  # noqa: BLE001
+            pass
+        return {}
+
+    def _add_search_row(self, vals):
+        i = self.search_table.rowCount()
+        self.search_table.insertRow(i)
+        for c, v in enumerate(vals):
+            item = NumItem(str(v))
+            item.setTextAlignment(Qt.AlignCenter)
+            self.search_table.setItem(i, c, item)
+
+    def _render_search(self, q):
+        """ETF 代码/前缀/名称 或 个股 → 列基金与其主要持仓（数据源 data/etf_holdings.json）。"""
+        if not q:
+            self.search_table.hide()
+            self.search_lbl.hide()
+            return
+        doc = self._holdings_data()
+        funds = doc.get("funds") or []
+        stocks = doc.get("stocks") or {}
+        fund_by_code = {str(f.get("code")): f for f in funds}
+        self.search_table.setRowCount(0)
+        q_up = q.upper()
+        _digit = q_up.isdigit()
+        hit_funds = [f for f in funds
+                     if (str(f.get("code", "")).startswith(q_up) if _digit else
+                         (q in str(f.get("name", "")).lower()
+                          or q in str(f.get("theme", "")).lower()
+                          or q_up in str(f.get("code", "")).upper()))]
+        lines = []
+        for f in hit_funds[:8]:
+            tops = f.get("top") or []
+            brief = "、".join("%s %.1f%%" % (t.get("name", ""), float(t.get("ratio") or 0))
+                              for t in tops[:3])
+            self._add_search_row(["基金", f.get("code", ""), f.get("name", ""),
+                                  f.get("theme", "") or "—", brief or "暂无重仓披露"])
+            for t in tops:
+                self._add_search_row(["重仓股", t.get("code", ""), t.get("name", ""),
+                                      "%.2f%%" % float(t.get("ratio") or 0),
+                                      "%s %+.2fpp" % (t.get("chg_type", ""),
+                                                      float(t.get("chg_pct") or 0))])
+            lines.append("%s %s(%d持仓)" % (f.get("code", ""), f.get("name", ""), len(tops)))
+        # 个股反查：被哪些 ETF 持有
+        hit_stocks = [(c, v) for c, v in stocks.items()
+                      if (str(c).startswith(q_up) if _digit else
+                          (q in str(v.get("name", "")).lower() or q_up in str(c).upper()))]
+        for c, v in hit_stocks[:6]:
+            for fc in (v.get("funds") or [])[:8]:
+                f = fund_by_code.get(str(fc)) or {}
+                self._add_search_row(["被持有", c, v.get("name", ""),
+                                      "%s %s" % (fc, f.get("name", "")),
+                                      "合计%.1f%%" % float(v.get("sum_ratio") or 0)])
+            lines.append("%s %s(被%d只ETF持有)" % (c, v.get("name", ""), int(v.get("n") or 0)))
+        if not lines:
+            self._add_search_row(["未命中", q_up, "—", "—",
+                                  "已载入 %d 只ETF / %d 只股票" % (len(funds), len(stocks))])
+        self.search_lbl.setText("🔍 「%s」搜索结果（%d 只基金 / %d 只个股）"
+                                % (q_up, len(hit_funds), len(hit_stocks)))
+        self.search_lbl.show()
+        self.search_table.show()
 
     def _filter(self, rows, sig):
         q = self._query

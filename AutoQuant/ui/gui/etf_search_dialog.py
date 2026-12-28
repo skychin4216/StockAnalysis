@@ -63,7 +63,7 @@ class EtfSearchDialog(QDialog):
         lay.addWidget(self.status)
 
         self.t1 = QTableWidget(0, 4)
-        self.t1.setHorizontalHeaderLabels(["ETF 代码", "ETF 名称", "主题", "占净值%"])
+        self.t1.setHorizontalHeaderLabels(["代码", "名称", "所属基金 / 主题", "占净值%"])
         self.t1.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.t1.verticalHeader().setVisible(False)
         self.t1.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -139,26 +139,26 @@ class EtfSearchDialog(QDialog):
                                    int(info.get("n") or 0), "、".join(names[:8])))
             return
 
-        # ETF 侧：代码或名称匹配
-        hit = None
-        for f in funds:
-            if str(f.get("code")) == q or q in str(f.get("name", "")):
-                hit = f
-                break
-        if hit is None:
+        # ETF 侧：代码精确/前缀/名称匹配（输入 588170 或 588 都能列出基金与前十大重仓）
+        hits = [f for f in funds
+                if str(f.get("code", "")).startswith(q)
+                or (not q.isdigit() and q in str(f.get("name", "")).lower())]
+        if not hits:
             self.status.setText("状态: 未找到「%s」（股票 %d 只 / ETF %d 只可搜）"
                                 % (q, len(stocks), len(funds)))
             return
-        tops = hit.get("top") or []
-        for t in tops:
-            self._add(self.t1, [str(t.get("code")), t.get("name", ""),
-                                str(t.get("chg_type") or ""),
-                                ("%.2f" % float(t.get("ratio") or 0))])
-        self._add(self.t2, [str(hit.get("code")), hit.get("name", ""),
-                            hit.get("theme", ""), "%d 只成分" % len(tops)])
-        self.status.setText("状态: %s(%s) %d 只成分（主题 %s）"
-                            % (hit.get("name", ""), hit.get("code"), len(tops),
-                               hit.get("theme", "-")))
+        for hit in hits[:8]:
+            tops = hit.get("top") or []
+            for t in tops:
+                self._add(self.t1, [str(t.get("code")), t.get("name", ""),
+                                    "%s %s(%s)" % (hit.get("code", ""), hit.get("name", ""),
+                                                   t.get("chg_type") or ""),
+                                    ("%.2f" % float(t.get("ratio") or 0))])
+            self._add(self.t2, [str(hit.get("code")), hit.get("name", ""),
+                                hit.get("theme", ""), "%d 只重仓" % len(tops)])
+        self.status.setText("状态: 「%s」命中 %d 只 ETF ｜ %s"
+                            % (q, len(hits), "、".join(
+                                "%s %s" % (f.get("code"), f.get("name")) for f in hits[:6])))
 
     @staticmethod
     def _add(table, vals):

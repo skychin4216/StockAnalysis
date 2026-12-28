@@ -1,0 +1,137 @@
+{
+ "generated": "2026-12-28 12:05:37",
+ "code": "588170",
+ "n_days": 246,
+ "unit": "1m bar v=份额；成交额≈v*close；按每日占比归一化后跨日平均；09:30-15:00 共11个30分钟桶",
+ "uniform_share_pct": 9.09,
+ "buckets": [
+  {
+   "bucket": "09:30-10:00",
+   "vol_share_pct": 30.28,
+   "vol_median_pct": 30.41,
+   "amt_share_pct": 30.26,
+   "vol_mult_vs_uniform": 3.33,
+   "day_high_pct": 42.3,
+   "day_low_pct": 41.5,
+   "days": 246
+  },
+  {
+   "bucket": "10:00-10:30",
+   "vol_share_pct": 14.8,
+   "vol_median_pct": 14.08,
+   "amt_share_pct": 14.79,
+   "vol_mult_vs_uniform": 1.63,
+   "day_high_pct": 11.4,
+   "day_low_pct": 8.9,
+   "days": 246
+  },
+  {
+   "bucket": "10:30-11:00",
+   "vol_share_pct": 10.59,
+   "vol_median_pct": 9.79,
+   "amt_share_pct": 10.58,
+   "vol_mult_vs_uniform": 1.16,
+   "day_high_pct": 7.7,
+   "day_low_pct": 5.3,
+   "days": 246
+  },
+  {
+   "bucket": "11:00-11:30",
+   "vol_share_pct": 8.24,
+   "vol_median_pct": 7.65,
+   "amt_share_pct": 8.23,
+   "vol_mult_vs_uniform": 0.91,
+   "day_high_pct": 4.1,
+   "day_low_pct": 6.1,
+   "days": 246
+  },
+  {
+   "bucket": "11:30-12:00",
+   "vol_share_pct": 0.26,
+   "vol_median_pct": 0.2,
+   "amt_share_pct": 0.26,
+   "vol_mult_vs_uniform": 0.03,
+   "day_high_pct": 0.4,
+   "day_low_pct": 0.4,
+   "days": 246
+  },
+  {
+   "bucket": "12:00-12:30",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "12:30-13:00",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "13:00-13:30",
+   "vol_share_pct": 9.86,
+   "vol_median_pct": 8.92,
+   "amt_share_pct": 9.88,
+   "vol_mult_vs_uniform": 1.08,
+   "day_high_pct": 7.3,
+   "day_low_pct": 7.3,
+   "days": 246
+  },
+  {
+   "bucket": "13:30-14:00",
+   "vol_share_pct": 7.78,
+   "vol_median_pct": 7.1,
+   "amt_share_pct": 7.8,
+   "vol_mult_vs_uniform": 0.86,
+   "day_high_pct": 7.7,
+   "day_low_pct": 4.9,
+   "days": 246
+  },
+  {
+   "bucket": "14:00-14:30",
+   "vol_share_pct": 7.33,
+   "vol_median_pct": 6.93,
+   "amt_share_pct": 7.33,
+   "vol_mult_vs_uniform": 0.81,
+   "day_high_pct": 6.9,
+   "day_low_pct": 6.5,
+   "days": 246
+  },
+  {
+   "bucket": "14:30-15:00",
+   "vol_share_pct": 10.87,
+   "vol_median_pct": 10.32,
+   "amt_share_pct": 10.86,
+   "vol_mult_vs_uniform": 1.2,
+   "day_high_pct": 12.2,
+   "day_low_pct": 19.1,
+   "days": 246
+  }
+ ],
+ "top_volume_buckets": [
+  "09:30-10:00",
+  "10:00-10:30",
+  "14:30-15:00",
+  "10:30-11:00"
+ ],
+ "top_high_buckets": [
+  "09:30-10:00",
+  "14:30-15:00",
+  "10:00-10:30",
+  "10:30-11:00"
+ ],
+ "top_low_buckets": [
+  "09:30-10:00",
+  "14:30-15:00",
+  "10:00-10:30",
+  "13:00-13:30"
+ ]
+}

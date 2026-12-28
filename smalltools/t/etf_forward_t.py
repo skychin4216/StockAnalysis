@@ -47,6 +47,7 @@ FILLS_PATH = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
 
 ENTRY_FROM = TC.FWD_ENTRY_FROM
 ENTRY_TO = TC.FWD_ENTRY_TO
+BUY_OFFSET_TICKS = TC.FWD_BUY_OFFSET_TICKS
 BUY_WAIT_MIN = TC.FWD_BUY_WAIT_MIN
 STOP_DOWN_PCT = TC.FWD_STOP_DOWN_PCT
 TAKE_UP_PCT = TC.FWD_TAKE_UP_PCT
@@ -201,21 +202,25 @@ def decide_entry(row, px, now_hms, state, dry=False, fills=None):
     qty = (qty // 100) * 100
     if qty < 100:
         return None
-    # 买价：现价 + 1tick 保证成交，但不高于目标卖价 - 0.010
-    buy_px = round(min(px + 0.001, (tgt_cap - 0.010) if tgt_cap > 0 else px + 0.001), 3)
-    if buy_px <= 0 or (tgt_cap > 0 and buy_px >= tgt_cap):
+    # 2026-12-28 §272 用户口径：「0.70 以下可以买，但要在低点买，给的是一个范围」
+    # 统计（t_588170_fwd_limit_ab_20261228.json，87 低开日）：09:31 直接追买 net=+3599/胜58.6%；
+    # 按首根价再下浮 3~4 tick 被动限价挂到 09:40 最优（k=3 net=+6533/胜64.4%，深低开胜70.7%）。
+    # 故不追现价，挂 min(触发价, 当前价)-3tick 的低吸限价单，09:40 未成交撤单。
+    buy_px = round(min(trig, px) - BUY_OFFSET_TICKS * 0.001, 3)
+    if buy_px <= 0 or (tgt_cap > 0 and buy_px >= tgt_cap - 0.010):
         return None
     sell_px = round(max(buy_px + TAKE_UP_PCT, (tgt_cap - 0.002) if tgt_cap > 0 else 0), 3)
     if tgt_cap > 0:
         sell_px = min(sell_px, tgt_cap)
     stop_px = round(buy_px * (1.0 - STOP_DOWN_PCT), 3)
     one = _new_order(c6, row.get("name"), "buy", qty, buy_px,
-                     "FWD_T|BUY|低开%.3f<%.3f" % (px, trig), sim=row.get("live") is False)
+                     "FWD_T|BUY|低开%.3f<%.3f 低吸限价%.3f" % (px, trig, buy_px),
+                     sim=row.get("live") is False)
     if not one:
         return None
-    res = _submit([one], dry=dry, reason="低开正T买入")
-    print("[低开正T] %s 买 %d 股 @%.3f（低开%.3f<%.3f，卖%.3f/止损%.3f，dry=%s，桥=%s）" % (
-        c6, qty, buy_px, px, trig, sell_px, stop_px, dry,
+    res = _submit([one], dry=dry, reason="低开正T低吸限价买入")
+    print("[低开正T] %s 低吸挂买 %d 股 @%.3f（低开%.3f<%.3f，卖%.3f/止损%.3f，%s前未成撤单，dry=%s，桥=%s）" % (
+        c6, qty, buy_px, px, trig, sell_px, stop_px, ENTRY_TO, dry,
         (res or {}).get("route", "?") if isinstance(res, dict) else "?"), flush=True)
     state.setdefault("legs", {})[c6] = {
         "status": "WAIT_BUY", "buy_id": one["id"], "buy_px": buy_px,
@@ -258,6 +263,7 @@ def live_plan_rows():
         rows.append({"code": c6, "name": h.get("name"), "action": "ETF_FWD",
                      "account": "qmt_live", "live": True,
                      "price": fp["price"], "sell_price": fp["sell_price"],
+                     "buy_limit": fp.get("buy_limit"),
                      "fwd_qty": fp["qty"], "why": fp["why"]})
     return rows
 
@@ -391,8 +397,7 @@ def simulate():
 def _simulate_inner():
     row = {"code": "588170", "name": "科创半导体ETF华夏", "action": "ETF_FWD",
            "account": "qmt_live", "fwd_qty": 20000, "live": True}
-    bp, sp, stp = 0.695, 0.712, round(0.695 * (1 - STOP_DOWN_PCT), 3)
-    # 场景1：09:31 低开 0.695 → 买 0.696 → 成交 → 止盈卖 0.712
+    # 场景1：09:31 低开 0.695 → 低吸限价 0.692 → 成交 → 止盈卖 0.702
     st = {"date": "2026-12-28", "done": {}, "legs": {}}
     leg = decide_entry(row, 0.695, "09:31", st, dry=True)
     assert leg and leg["status"] == "WAIT_BUY" and leg["qty"] == 20000
@@ -422,7 +427,7 @@ def _simulate_inner():
     # 场景4：买单 2 分钟未成交 → 撤单
     s6 = {"date": "2026-12-28", "done": {}, "legs": {}}
     l6 = decide_entry(row, 0.695, "09:31", s6, dry=True)
-    l6["ts_epoch"] = time.time() - 181
+    l6["ts_epoch"] = time.time() - (BUY_WAIT_MIN * 60 + 1)
     s7 = run_once(dry=True, now_hms="09:34", quotes={"588170": 0.695},
                   fills={"fills": []}, plan_rows=[], state=s6)
     assert s7["legs"]["588170"]["end"] == "buy_timeout"
@@ -457,8 +462,8 @@ def _simulate_inner():
     _pr = _plan_rows("09:32")
     assert any(r.get("code") == "588170" and r.get("action") == "ETF_FWD" for r in _pr)
     print("=== 低开正T闭环离线模拟 7/7 通过 ===")
-    print("  买 %.3f → 卖 %.3f → 止损 %.3f（20000股，每日1次，09:31~09:35入场，14:45截止）" % (
-        bp, sp, stp))
+    print("  低吸限价挂买 min(触发价,09:31价)-%dtick → 卖 +%.3f / 止损 -%.1f%%（20000股，每日1次，%s~%s挂单，14:45截止）" % (
+        BUY_OFFSET_TICKS, TAKE_UP_PCT, 100 * STOP_DOWN_PCT, ENTRY_FROM, ENTRY_TO))
     print("  真实桥口径：SENT 不推进；DEAL+remark 推进；撤单自动 id→remark；失败终态重挂")
     print("  计划口径：与 short_t_exit.PLAN 同文件 + 入场窗口实时现算，读到当日 ETF_FWD")
     return 0

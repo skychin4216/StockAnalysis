@@ -123,8 +123,9 @@ IDX_20D_STOP_PCT = -8.0            # 大盘20日跌幅<-8% 全账户停做T
 IDX_20D_TREND_PCT = 1.0
 DIRECTION_SESSION_FROM_HM = 1000   # 方向闸门：9:30-10:00 只观察
 FWD_ENTRY_FROM = "09:31"
-FWD_ENTRY_TO = "09:35"
-FWD_BUY_WAIT_MIN = 2.0             # 买单 2 分钟未成交撤单
+FWD_ENTRY_TO = "09:40"             # 2026-12-28 §272：低吸限价挂单窗口延至09:40（网格最优）
+FWD_BUY_OFFSET_TICKS = 3           # 低吸限价 = min(触发价, 09:31收盘) - 3 tick，不追价
+FWD_BUY_WAIT_MIN = 10.0            # 09:40 前未成交撤单（不追价）
 FWD_STOP_DOWN_PCT = 0.006          # 正T止损 -0.6%
 FWD_TAKE_UP_PCT = 0.010            # 正T止盈 +0.010 元
 
@@ -332,7 +333,8 @@ def common_param_groups(user_cfg=None):
         ]),
         ("低开正T", [
             ("fwd_entry_from", "入场窗口起", FWD_ENTRY_FROM, "首根1m确认，不抢开盘"),
-            ("fwd_entry_to", "入场窗口止", FWD_ENTRY_TO, "每日一次"),
+            ("fwd_entry_to", "入场窗口止", FWD_ENTRY_TO, "低吸限价挂单，每日一次"),
+            ("fwd_buy_offset_ticks", "低吸限价下浮", "%d tick" % FWD_BUY_OFFSET_TICKS, "按触发价/首根价取低再下浮"),
             ("fwd_buy_wait_min", "买单未成交撤单", "%.1f 分" % FWD_BUY_WAIT_MIN, "不追价"),
             ("fwd_stop_down_pct", "正T止损", "-%.1f%%" % (100 * FWD_STOP_DOWN_PCT), "跌破离场"),
             ("fwd_take_up_pct", "正T止盈", "+%.3f 元" % FWD_TAKE_UP_PCT, "或 14:45 强制离场"),

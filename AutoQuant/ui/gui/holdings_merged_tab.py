@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (
     QTableWidgetItem, QPushButton, QHeaderView, QMessageBox, QTextEdit, QLabel,
     QDialog, QFormLayout, QLineEdit, QDoubleSpinBox, QSpinBox, QCheckBox,
     QDialogButtonBox, QComboBox, QInputDialog, QGroupBox, QMenu, QTimeEdit,
+    QScrollArea, QSizePolicy,
 )
 
 # 2026-12-15：持仓页自动刷新间隔（毫秒）。只在本页可见时计时器才跑。
@@ -104,7 +105,10 @@ class PositionEditDialog(QDialog):
     def __init__(self, parent=None, item=None, accounts=None):
         super().__init__(parent)
         self.setWindowTitle("编辑持仓")
-        self.setMinimumWidth(380)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint)
+        self.setSizeGripEnabled(True)
+        self.setMinimumSize(420, 360)
+        self.resize(560, 460)
         item = dict(item or {})
         form = QFormLayout(self)
         self.ed_code = QLineEdit(str(item.get("code") or ""))
@@ -696,8 +700,20 @@ def open_t_profile_dialog(parent, code6):
         return
     d = QDialog(parent)
     d.setWindowTitle("操作参数 · %s %s" % (code, prof.get("dynamic", {}).get("bench") or ""))
-    d.setMinimumWidth(600)
-    form = QFormLayout(d)
+    # 2026-12-28：参数项多，允许拉伸边框/最大化满屏 + 滚动，底部常驻「💾 保存参数」
+    d.setWindowFlags(d.windowFlags() | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint)
+    d.setSizeGripEnabled(True)
+    d.setMinimumSize(760, 560)
+    d.resize(1040, 820)
+    outer = QVBoxLayout(d)
+    outer.setContentsMargins(8, 8, 8, 8)
+    _scroll = QScrollArea(d)
+    _scroll.setWidgetResizable(True)
+    _scroll.setFrameShape(QScrollArea.NoFrame)
+    _inner = QWidget(_scroll)
+    form = QFormLayout(_inner)
+    _scroll.setWidget(_inner)
+    outer.addWidget(_scroll, 1)
     ed = {}
     _cur_mode = _holding_op_mode(code)
     ed["opMode"] = QComboBox()
@@ -1043,6 +1059,11 @@ def open_t_profile_dialog(parent, code6):
     form.addRow(QLabel("动态：振幅%.2f%%｜趋势%s｜关联%s｜最优差价%.3f元" % (
         float(dyn.get("amp_med") or 0), dyn.get("trend") or "—",
         dyn.get("bench") or "—", float(dyn.get("best_spread") or 0))))
+    try:
+        from t import t_volume_profile as _VP
+        form.addRow(QLabel(_VP.summary_line(code)))
+    except Exception:  # noqa: BLE001
+        pass
     # ── 2026-12-27：互斥模式专属参数（同一面板按模式显示不同设置）──
     try:
         with open(tp.HOLDINGS, encoding="utf-8") as _f:
@@ -1096,8 +1117,15 @@ def open_t_profile_dialog(parent, code6):
                     _it.widget().setVisible(_vis)
     ed["opMode"].currentIndexChanged.connect(lambda _i: _apply_mode_visibility())
     _apply_mode_visibility()
-    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-    bb.accepted.connect(d.accept); bb.rejected.connect(d.reject); form.addRow(bb)
+    bb = QDialogButtonBox()
+    _btn_save = QPushButton("💾 保存参数")
+    _btn_save.setDefault(True)
+    _btn_cancel = QPushButton("取消")
+    bb.addButton(_btn_save, QDialogButtonBox.AcceptRole)
+    bb.addButton(_btn_cancel, QDialogButtonBox.RejectRole)
+    _btn_save.clicked.connect(d.accept)
+    _btn_cancel.clicked.connect(d.reject)
+    outer.addWidget(bb)
     _do_bt()   # 打开即先算一次回测参考
     if d.exec_() != QDialog.Accepted:
         return

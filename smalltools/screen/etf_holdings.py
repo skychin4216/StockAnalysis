@@ -75,7 +75,8 @@ BASE_FUNDS = [
 # ── 行业主题规则：(关键词元组) -> [(基金代码, 简称), ...] ──
 # 关键词对齐东财行业板块榜名（fetch_board_flow 的 key），板块名包含任一关键词即命中
 THEME_RULES = [
-    (("半导体", "芯片", "集成电路"), [("512480", "半导体ETF"), ("159995", "芯片ETF")]),
+    (("半导体", "芯片", "集成电路"), [("512480", "半导体ETF"), ("159995", "芯片ETF"),
+                                      ("588170", "科创半导体ETF华夏")]),
     (("证券", "券商"), [("512880", "证券ETF")]),
     (("银行",), [("512800", "银行ETF")]),
     (("白酒", "饮料乳品", "食品饮料"), [("512690", "酒ETF")]),
@@ -172,12 +173,18 @@ def fetch_holdings(fcode, retries=3):
         name = s.get("GPJC") or ""
         if not code or not name:
             continue
+        def _f(v):
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return 0.0   # 新基金季度变动字段为 '--'
         out.append({
             "code": code,
             "name": name,
-            "ratio": float(s.get("JZBL") or 0),           # 占净值比%
+            "ratio": _f(s.get("JZBL")),                    # 占净值比%
             "chg_type": s.get("PCTNVCHGTYPE") or "",       # 增减持
-            "chg_pct": float(s.get("PCTNVCHG") or 0),      # 季度变动pp
+            "chg_pct": _f(s.get("PCTNVCHG")),              # 季度变动pp
+            "chg_date": s.get("PCTNVCHGDATE") or "",       # 变动日期
         })
     return out
 

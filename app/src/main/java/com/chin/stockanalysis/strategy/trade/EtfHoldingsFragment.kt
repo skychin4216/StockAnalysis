@@ -252,6 +252,52 @@ class EtfHoldingsFragment : Fragment() {
         return null
     }
 
+    /**
+     * 2026-12-28：输入 ETF 代码/前缀（588170 / 588）或基金名 → 直接列基金及其前十大重仓股。
+     * 与 PC 雷达 ETF 搜索同口径；未命中 ETF 时回落「个股 → 被哪些基金持有」。
+     */
+    private fun renderFundHits(
+        container: LinearLayout,
+        q: String,
+        funds: org.json.JSONArray
+    ): Boolean {
+        val ql = q.trim().lowercase()
+        val matched = ArrayList<JSONObject>()
+        for (i in 0 until funds.length()) {
+            val f = funds.optJSONObject(i) ?: continue
+            val code = f.optString("code", "")
+            val name = f.optString("name", "")
+            val isDigit = ql.all { it.isDigit() }
+            if ((isDigit && code.startsWith(ql)) || (!isDigit && (name.lowercase().contains(ql) || code.contains(ql)))) {
+                matched.add(f)
+            }
+        }
+        if (matched.isEmpty()) return false
+        container.addView(title("🔍 「$q」命中 ${matched.size} 只基金（代码/名称/前十大重仓）"))
+        for (f in matched.take(8)) {
+            val fcode = f.optString("code", "")
+            val fname = f.optString("name", "")
+            val top = f.optJSONArray("top") ?: org.json.JSONArray()
+            container.addView(hint("$fcode $fname ｜ 主题 ${f.optString("theme", "—").ifBlank { "—" }} ｜ 重仓 ${top.length()} 只"))
+            val stbl = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+            stbl.addView(searchRow("重仓股", "占净值%", "机构增减", "变动日期", header = true))
+            for (k in 0 until top.length()) {
+                val s = top.optJSONObject(k) ?: continue
+                val ratio = s.optDouble("ratio", Double.NaN)
+                val cpct = s.optDouble("chg_pct", Double.NaN)
+                stbl.addView(searchRow(
+                    "${s.optString("code", "")} ${s.optString("name", "?")}",
+                    if (ratio.isNaN()) "—" else "%.2f%%".format(ratio),
+                    s.optString("chg_type", "") + if (cpct.isNaN()) "" else "%+.2f%%".format(cpct),
+                    s.optString("chg_date", "").ifBlank { "—" },
+                    header = false
+                ))
+            }
+            container.addView(hscroll(stbl))
+        }
+        return true
+    }
+
     /** 搜索结果：持有该股票的基金列表（基金名/占比%/机构增减/变动日期）+ 实时价/低吸区间。 */
     private fun renderSearch(j: JSONObject, container: LinearLayout, q: String) {
         container.removeAllViews()
@@ -262,6 +308,7 @@ class EtfHoldingsFragment : Fragment() {
         if (sectorLine.isNotBlank()) container.addView(title(sectorLine))
         val funds = j.optJSONArray("funds")
         if (funds == null) { container.addView(hint("无 ETF 持仓数据")); return }
+        if (renderFundHits(container, q, funds)) return
 
         val hits = ArrayList<SearchHit>()
         for (i in 0 until funds.length()) {
