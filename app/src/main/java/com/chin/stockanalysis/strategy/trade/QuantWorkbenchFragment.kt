@@ -1505,7 +1505,9 @@ class QuantWorkbenchFragment : Fragment() {
             setTabTextColors(Color.parseColor("#999999"), Color.parseColor("#E65100"))
             setBackgroundColor(Color.WHITE)
             elevation = 2f
-            tabMode = TabLayout.MODE_FIXED
+            // 2026-10-08：新增「技术指标」后共 7 个页签，窄屏下改为可横向滑动，避免末位被挤没
+            tabMode = TabLayout.MODE_SCROLLABLE
+            isTabIndicatorFullWidth = false
         }
         rootLayout.addView(periodTabLayout)
         // adapter 延后到「真正进入选股页」再设（见 ensureSelectPager），避免启动瞬间构建三周期 pager。
@@ -1629,7 +1631,10 @@ class QuantWorkbenchFragment : Fragment() {
                 0 -> getString(com.chin.stockanalysis.R.string.tab_short)
                 1 -> getString(com.chin.stockanalysis.R.string.tab_mid)
                 2 -> getString(com.chin.stockanalysis.R.string.tab_long)
+                // 2026-12-17 dev 口径：第 4 页改为基金（etf_five_condition）；
+                // 2026-12-21 合并 maosheng 线：末尾保留「技术指标」多信号选股页
                 3 -> getString(com.chin.stockanalysis.R.string.tab_fund)
+                4 -> "技术指标"
                 else -> throw IllegalStateException("period tab count mismatch: $position")
             }
         }.attach()
@@ -2130,9 +2135,10 @@ class QuantWorkbenchFragment : Fragment() {
         )
         refreshTurnover()
         childFragmentManager.executePendingTransactions()
-        for (i in 0 until 6) {
+        for (i in 0 until 5) {
             when (val f = childFragmentManager.findFragmentByTag("f$i")) {
                 is QuantFragmentBase -> f.refreshPositions()
+                is TechIndicatorQuantFragment -> f.refresh()
                 else -> Unit
             }
         }
@@ -2416,11 +2422,12 @@ class QuantWorkbenchFragment : Fragment() {
             }
     }
 
-    /** 内嵌周期页适配器：短线 / 中线 / 长线 / 基金（etf_five_condition 五条件选股）。
+    /** 内嵌周期页适配器：短线 / 中线 / 长线 / 基金（etf_five_condition 五条件选股）+ 技术指标。
      * 2026-10-24：原第 4 个「ETF」标签（EtfDipFragment）已删除，基金页改为与三周期统一的 FundQuantFragment
-     * （etf_five_condition usecase）；旧 EtfFundLabFragment / EtfStrategyLabPanel / EtfStrategyLab 已下线与删除。 */
+     * （etf_five_condition usecase）；旧 EtfFundLabFragment / EtfStrategyLabPanel / EtfStrategyLab 已下线与删除。
+     * 2026-12-21 合并 maosheng 线：末尾保留「技术指标」多信号选股页（dev 侧无等价页面）。 */
     private class PeriodTabAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
-        override fun getItemCount() = 4
+        override fun getItemCount() = 5
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
@@ -2428,6 +2435,7 @@ class QuantWorkbenchFragment : Fragment() {
                 1 -> MidTermQuantFragment()
                 2 -> LongTermQuantFragment()
                 3 -> FundQuantFragment()
+                4 -> TechIndicatorQuantFragment()
                 else -> throw IllegalStateException("Unknown position: $position")
             }
         }

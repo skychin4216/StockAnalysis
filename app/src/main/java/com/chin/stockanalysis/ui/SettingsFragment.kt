@@ -28,6 +28,7 @@ import com.chin.stockanalysis.config.FeatureFlagManager
 import com.chin.stockanalysis.config.LanguageManager
 import com.chin.stockanalysis.databinding.FragmentSettingsBinding
 import com.chin.stockanalysis.notification.TradeNotifier
+import com.chin.stockanalysis.R
 import com.chin.stockanalysis.stock.StockService
 import com.chin.stockanalysis.stock.data.StockDataSourceFactory
 import com.chin.stockanalysis.strategy.HoldingPeriod
@@ -72,6 +73,7 @@ class SettingsFragment : Fragment() {
     private fun setupUI() {
         refreshProviderInfo()
         refreshLanguageInfo()
+        setupNightMode()
         binding.apply {
             btnChangeApiKey.setOnClickListener { showApiConfigDialog() }
             btnClearCache.setOnClickListener { clearAppCache() }
@@ -81,8 +83,63 @@ class SettingsFragment : Fragment() {
         setupWechatNotification()
         setupAppUpdate()
         setupCloudSync()
+        setupNotificationCenterEntry()
         setupAgent2Explain()
         setupDaemonControls()
+    }
+
+    /** 夜间模式设置：跟随系统 / 浅色 / 深色 */
+    private fun setupNightMode() {
+        val mode = com.chin.stockanalysis.config.NightModeManager.getMode(requireContext())
+        val rbId = when (mode) {
+            com.chin.stockanalysis.config.NightModeManager.MODE_LIGHT -> R.id.rbNightLight
+            com.chin.stockanalysis.config.NightModeManager.MODE_DARK -> R.id.rbNightDark
+            else -> R.id.rbNightFollow
+        }
+        binding.rgNightMode.check(rbId)
+        binding.rgNightMode.setOnCheckedChangeListener { _, checkedId ->
+            val newMode = when (checkedId) {
+                R.id.rbNightLight -> com.chin.stockanalysis.config.NightModeManager.MODE_LIGHT
+                R.id.rbNightDark -> com.chin.stockanalysis.config.NightModeManager.MODE_DARK
+                else -> com.chin.stockanalysis.config.NightModeManager.MODE_FOLLOW_SYSTEM
+            }
+            com.chin.stockanalysis.config.NightModeManager.setMode(requireContext(), newMode)
+            // 重建 Activity 以应用主题
+            activity?.recreate()
+        }
+    }
+
+    /**
+     * 通知中心入口（2026-09-25 用户需求）：
+     * 此前系统通知点击只回主界面、看不到详情也没有历史；现在所有发出的通知都会落库，
+     * 这里给一个常驻入口翻历史（点击通知会直达对应那条）。
+     */
+    private fun setupNotificationCenterEntry() {
+        val ctx = requireContext()
+        val btn = TextView(ctx).apply {
+            text = "📬 通知中心：查看历史通知与详情"
+            textSize = 14f
+            setTextColor(Color.parseColor("#1B7A3D"))
+            setPadding(0, 4, 0, 12)
+            setOnClickListener {
+                startActivity(
+                    android.content.Intent(
+                        ctx,
+                        com.chin.stockanalysis.notification.NotificationCenterActivity::class.java
+                    )
+                )
+            }
+        }
+        binding.layoutWechatContent.addView(btn, 0)
+        lifecycleScope.launch {
+            val unread = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.chin.stockanalysis.stock.database.StockDatabase
+                        .getInstance(ctx).notifDao().unreadCount()
+                }
+            }.getOrDefault(0)
+            if (unread > 0) btn.text = "📬 通知中心：未读 $unread 条（点击查看）"
+        }
     }
 
     /** 绑定做T 微信通知 & 自动执行 配置（Phase 11，可折叠） */

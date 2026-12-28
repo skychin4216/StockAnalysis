@@ -168,7 +168,7 @@ class CloudSyncManager(private val context: Context) {
             val cfg = loadConfig()
             if (!isConfigured(cfg)) return
             val now = System.currentTimeMillis()
-            synchronized(lastAutoSyncAt) {
+            synchronized(autoSyncLock) {
                 if (now - lastAutoSyncAt < 60_000L) return
             }
             // 2026-11-18 审查修：旧版发请求前就更新 lastAutoSyncAt，失败不回滚 →
@@ -177,7 +177,7 @@ class CloudSyncManager(private val context: Context) {
                 try {
                     val r = uploadData(cfg, force = true) { }
                     if (r.isSuccess) {
-                        synchronized(lastAutoSyncAt) { lastAutoSyncAt = System.currentTimeMillis() }
+                        synchronized(autoSyncLock) { lastAutoSyncAt = System.currentTimeMillis() }
                         Log.i(TAG, "☁️ 持仓编辑自动上传成功: ${r.getOrDefault("")}")
                     } else {
                         Log.w(TAG, "☁️ 持仓编辑自动上传失败(未更新时间戳，可重试): ${r.exceptionOrNull()?.message}")
@@ -869,7 +869,7 @@ class CloudSyncManager(private val context: Context) {
             val cfg = loadConfig()
             if (!isConfigured(cfg)) return
             val now = System.currentTimeMillis()
-            synchronized(lastWatchlistSyncAt) {
+            synchronized(autoSyncLock) {
                 if (now - lastWatchlistSyncAt < 1_000L) return
                 lastWatchlistSyncAt = now
             }
@@ -1591,7 +1591,8 @@ class CloudSyncManager(private val context: Context) {
 
     companion object {
         private const val TAG = "CloudSyncManager"
-        private val PERIODS = listOf("ShortTermQuant", "MidTermQuant", "LongTermQuant")
+        private val PERIODS = listOf("UltraShortQuant", "ShortTermQuant", "MidTermQuant", "LongTermQuant")
+        private val autoSyncLock = Any()
 
         /**
          * 2026-11-19：供 UI 在用户新增股票后调用的静态入口（CloudSyncManager 是 class 非 object）。

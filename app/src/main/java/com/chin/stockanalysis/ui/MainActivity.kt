@@ -21,7 +21,9 @@ import com.chin.stockanalysis.R
 import com.chin.stockanalysis.conversation.ConversationRepository
 import com.chin.stockanalysis.databinding.ActivityMainBinding
 import com.chin.stockanalysis.news.HotSectorNewsUpdater
+import com.chin.stockanalysis.service.SsaAlertOverlayService
 import com.chin.stockanalysis.stock.database.StockDataCenter
+import com.chin.stockanalysis.strategy.ssa.SsaAlertStore
 import com.chin.stockanalysis.storage.BackupManager
 import com.chin.stockanalysis.update.AppUpdateManager
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -65,6 +67,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 应用夜间模式（跟随系统/浅色/深色），须在 super.onCreate 之前
+        com.chin.stockanalysis.config.NightModeManager.apply(this)
         super.onCreate(savedInstanceState)
         // 2026-10-24：每次构建 versionCode 递增，启动打印版本便于通过 logcat 确认装的是哪一版
         Log.i(
@@ -343,6 +347,8 @@ class MainActivity : AppCompatActivity() {
     /** App 回到前台：清扫 Provider + 收起后台悬浮提醒（maosheng 浮窗同款前后台语义）。 */
     override fun onStart() {
         super.onStart()
+        // 回到前台：收起系统悬浮小浮窗（避免遮挡）
+        SsaAlertOverlayService.stop(this)
         // App 回到前台时清扫过期 AI Provider 占用（应对系统冻结导致的释放遗漏）
         com.chin.stockanalysis.ai.AiProviderPool.sweepExpired()
         com.chin.stockanalysis.service.PickAlertOverlayService.stop(this)
@@ -360,6 +366,10 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         lifecycleScope.launch(Dispatchers.IO) {
             BackupManager.backupNow(this@MainActivity)
+        }
+        // 退出到后台：若用户已开启预警浮窗，则拉起前台服务显示系统浮窗
+        if (!isFinishing && !isChangingConfigurations && SsaAlertStore.isOverlayEnabled(this)) {
+            SsaAlertOverlayService.start(this)
         }
         // 2026-11-07：退到后台才挂浮窗（授权 + 开关自检在 start() 内，未开启不会启动）。
         com.chin.stockanalysis.service.PickAlertOverlayService.start(this)

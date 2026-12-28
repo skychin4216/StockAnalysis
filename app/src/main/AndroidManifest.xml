@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 旧版（API≤32）本机镜像备份写入 Downloads 需要；API29+ 走 MediaStore 自有文件无需授权 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -140,6 +141,16 @@
             android:name=".service.QuantForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- 预警系统悬浮窗（持仓股评分/建议），App 退到后台时显示 -->
+        <service
+            android:name=".service.SsaAlertOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="stock_alert_overlay" />
+        </service>
 
         <!-- 2026-11-06 P1: 盘段选股守护常驻服务 + 开机自启 -->
         <service

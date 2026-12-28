@@ -13,14 +13,12 @@ import java.net.URLEncoder
 /**
  * ## 即时股票资料爬虫
  *
- * 从权威来源获取最新的公告、新闻、资金流向数据，
- * 注入 AI 对话上下文，确保分析基于即时数据而非 2024 年训练数据。
+ * 数据来源（2026-11 验证可用）：
+ * 1. 东方财富公告 (`np-anotice-stock.eastmoney.com`) — 替代失效的 cninfo
+ * 2. 东方财富 web 搜索新闻 (`search-api-web.eastmoney.com`) — 替代失效的 cls/eastmoney search
+ * 3. 东方财富资金流向 (`push2delay.eastmoney.com`)
  *
- * ### 数据来源优先级
- * 1. 巨潮资讯网 (cninfo.com.cn) — 证监会官方公告
- * 2. 财联社 (cls.cn) — 7×24 即时快讯
- * 3. 东方财富 (eastmoney.com) — 行情+资金+新闻
- * 4. 雪球 (xueqiu.com) — 深度讨论
+ * 雪球/财联社接口需 Cookie/Token，已弃用。
  */
 class StockNewsFetcher {
 
@@ -28,13 +26,8 @@ class StockNewsFetcher {
         private const val TAG = "StockNewsFetcher"
     }
 
-    // 使用模拟浏览器的 client，避免 403
     private val client = HttpClientProvider.webScrapeClient
 
-    /**
-     * 为指定股票获取完整的即时数据上下文
-     * 包含：公告摘要、财联社快讯、东方财富新闻、雪球讨论、资金流向
-     */
     suspend fun fetchStockContext(
         stockCode: String,
         stockName: String
@@ -42,94 +35,94 @@ class StockNewsFetcher {
         val pureCode = stockCode.removePrefix("sh").removePrefix("sz").removePrefix("bj")
         Log.i(TAG, "开始获取 $stockName ($stockCode) 的即时数据")
 
-        val announcements = fetchAnnouncements(pureCode, stockName)
-        val clsNews = fetchClsNews(stockName)
+        val announcements = fetchAnnouncements(pureCode)
         val eastNews = fetchEastMoneyNews(stockName)
-        val xueqiu = fetchXueqiuDiscussion(stockCode, stockName)
         val capitalFlow = fetchCapitalFlow(pureCode)
 
         StockNewsContext(
             stockCode = stockCode,
             stockName = stockName,
             announcements = announcements,
-            clsNews = clsNews,
+            clsNews = emptyList(),
             eastNews = eastNews,
-            xueqiuHot = xueqiu,
+            xueqiuHot = emptyList(),
             capitalFlow = capitalFlow,
             fetchTime = System.currentTimeMillis()
         )
     }
 
     // ═══════════════════════════════════════════════════
-    // 1. 巨潮资讯网 — 证监会官方公告
+    // 1. 东方财富公告
     // ═══════════════════════════════════════════════════
 
-    private suspend fun fetchAnnouncements(stockCode: String, stockName: String): List<Announcement> {
+    private suspend fun fetchAnnouncements(stockCode: String): List<Announcement> {
         return try {
-            val url = "${DataConfig.newsCninfo}?" +
-                "stockCode=$stockCode&pageSize=5&pageNum=1"
-
+            val url = "${DataConfig.eastmoneyAnotice}?" +
+                "cb=jQuery&sr=-1&page_size=5&page_index=1" +
+                "&ann_type=A&client_source=web&stock_list=$stockCode"
             val request = Request.Builder()
                 .url(url)
-                .addHeader("Referer", DataConfig.newsCninfo)
+                .addHeader("Referer", DataConfig.eastmoneyData)
                 .build()
-
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) return emptyList()
-
             val body = response.body?.string() ?: return emptyList()
             parseAnnouncements(body)
         } catch (e: Exception) {
-            Log.w(TAG, "巨潮公告获取失败: ${e.message}")
+            Log.w(TAG, "东财公告获取失败: ${e.message}")
             emptyList()
         }
     }
 
-    // ═══════════════════════════════════════════════════
-    // 2. 财联社 — 7×24 即时快讯
-    // ═══════════════════════════════════════════════════
-
-    private suspend fun fetchClsNews(stockName: String): List<NewsItem> {
+    private fun parseAnnouncements(body: String): List<Announcement> {
         return try {
-            val encoded = URLEncoder.encode(stockName, "UTF-8")
-            // 财联社搜索 API
-            val url = "${DataConfig.newsCls}?" +
-                "q=$encoded&type=article&page=1&size=5"
-
-            val request = Request.Builder()
-                .url(url)
-                .addHeader("Referer", DataConfig.newsCls)
-                .build()
-
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) return emptyList()
-
-            val body = response.body?.string() ?: return emptyList()
-            parseClsNews(body)
-        } catch (e: Exception) {
-            Log.w(TAG, "财联社快讯获取失败: ${e.message}")
-            emptyList()
-        }
+            val json = if (body.startsWith("jQuery")) {
+                val s = body.indexOf('(')
+                val e = body.lastIndexOf(')')
+                if (s < 0 || e <= s) return emptyList()
+                body.substring(s + 1, e)
+            } else body
+            val root = JSONObject(json)
+            val list = root.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
+            val results = mutableListOf<Announcement>()
+            for (i in 0 until minOf(list.length(), 5)) {
+                val item = list.getJSONObject(i)
+                val title = item.optString("title", "").trim()
+                if (title.isBlank()) continue
+                val date = item.optString("notice_date", "").take(10)
+                results.add(Announcement(title = title, date = date, summary = ""))
+            }
+            results
+        } catch (_: Exception) { emptyList() }
     }
 
     // ═══════════════════════════════════════════════════
-    // 3. 东方财富 — 个股新闻
+    // 2. 东方财富 web 搜索新闻
     // ═══════════════════════════════════════════════════
 
     private suspend fun fetchEastMoneyNews(stockName: String): List<NewsItem> {
         return try {
             val encoded = URLEncoder.encode(stockName, "UTF-8")
-            val url = "${DataConfig.eastmoneySearchApi}?" +
-                "input=$encoded&type=8192&pageSize=5&pageIndex=1"
-
+            val param = buildString {
+                append("{")
+                append("\"uid\":\"\",")
+                append("\"keyword\":\"$stockName\",")
+                append("\"type\":[\"cmsArticleWebOld\"],")
+                append("\"client\":\"web\",\"clientType\":\"web\",\"clientVersion\":\"curr\",")
+                append("\"param\":{\"cmsArticleWebOld\":{")
+                append("\"searchScope\":\"default\",\"sort\":\"default\",")
+                append("\"pageIndex\":1,\"pageSize\":8,")
+                append("\"preTag\":\"<em>\",\"postTag\":\"</em>\"")
+                append("}}}")
+            }
+            val paramEnc = URLEncoder.encode(param, "UTF-8")
+            val url = "${DataConfig.eastmoneySearchApiWeb}?cb=jQuery&param=$paramEnc"
             val request = Request.Builder()
                 .url(url)
-                .addHeader("Referer", DataConfig.eastmoneyGuba)
+                .addHeader("Referer", "https://so.eastmoney.com")
                 .build()
-
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) return emptyList()
-
             val body = response.body?.string() ?: return emptyList()
             parseEastNews(body)
         } catch (e: Exception) {
@@ -138,38 +131,35 @@ class StockNewsFetcher {
         }
     }
 
-    // ═══════════════════════════════════════════════════
-    // 4. 雪球 — 深度讨论
-    // ═══════════════════════════════════════════════════
-
-    private suspend fun fetchXueqiuDiscussion(stockCode: String, stockName: String): List<NewsItem> {
+    private fun parseEastNews(body: String): List<NewsItem> {
         return try {
-            val symbol = if (stockCode.startsWith("sh")) "SH${stockCode.removePrefix("sh")}"
-            else "SZ${stockCode.removePrefix("sz").removePrefix("bj")}"
-
-            val url = "${DataConfig.newsXueqiu}?" +
-                "count=5&comment=0&symbol=$symbol&hl=0&source=stock&sort=time&page=1"
-
-            // 雪球需要 Cookie（先用空请求获取，再带 Cookie）
-            val request = Request.Builder()
-                .url(url)
-                .addHeader("Referer", "${DataConfig.newsXueqiuDetail}/S/$symbol")
-                .addHeader("Accept", "application/json")
-                .build()
-
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) return emptyList()
-
-            val body = response.body?.string() ?: return emptyList()
-            parseXueqiu(body)
-        } catch (e: Exception) {
-            Log.w(TAG, "雪球讨论获取失败: ${e.message}")
-            emptyList()
-        }
+            val json = if (body.startsWith("jQuery")) {
+                val s = body.indexOf('(')
+                val e = body.lastIndexOf(')')
+                if (s < 0 || e <= s) return emptyList()
+                body.substring(s + 1, e)
+            } else body
+            val root = JSONObject(json)
+            val arr = root.optJSONObject("result")?.optJSONArray("cmsArticleWebOld") ?: return emptyList()
+            val results = mutableListOf<NewsItem>()
+            for (i in 0 until minOf(arr.length(), 8)) {
+                val item = arr.getJSONObject(i)
+                val title = item.optString("title", "")
+                    .replace("<em>", "").replace("</em>", "").trim()
+                if (title.isBlank()) continue
+                results.add(NewsItem(
+                    title = title.take(100),
+                    source = item.optString("mediaName", "东方财富"),
+                    date = item.optString("date", "").take(10),
+                    url = item.optString("url", "")
+                ))
+            }
+            results
+        } catch (_: Exception) { emptyList() }
     }
 
     // ═══════════════════════════════════════════════════
-    // 5. 东方财富 — 资金流向
+    // 3. 东方财富 — 资金流向
     // ═══════════════════════════════════════════════════
 
     private suspend fun fetchCapitalFlow(stockCode: String): CapitalFlowData {
@@ -177,15 +167,12 @@ class StockNewsFetcher {
             val market: Int = if (stockCode.startsWith("6")) 1 else 0
             val url = "${DataConfig.eastmoneyPush2}/stock/fflow/kline/get?" +
                 "secid=$market.$stockCode&fields1=f1,f2,f3&fields2=f51,f52,f53,f54&klt=1&lmt=5"
-
             val request = Request.Builder()
                 .url(url)
                 .addHeader("Referer", DataConfig.eastmoneyData)
                 .build()
-
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) return CapitalFlowData()
-
             val body = response.body?.string() ?: return CapitalFlowData()
             parseCapitalFlow(body)
         } catch (e: Exception) {
@@ -194,92 +181,11 @@ class StockNewsFetcher {
         }
     }
 
-    // ═══════════════════════════════════════════════════
-    // JSON 解析
-    // ═══════════════════════════════════════════════════
-
-    private fun parseAnnouncements(json: String): List<Announcement> {
-        try {
-            val root = JSONObject(json)
-            val data = root.optJSONObject("classifiedAnnouncements") ?: return emptyList()
-            val arr = data.optJSONArray("announcements") ?: return emptyList()
-            val results = mutableListOf<Announcement>()
-            for (i in 0 until minOf(arr.length(), 5)) {
-                val item = arr.getJSONObject(i)
-                results.add(Announcement(
-                    title = item.optString("announcementTitle", ""),
-                    date = item.optString("announcementTime", "").take(10),
-                    summary = item.optString("announcementSummary", "").take(200)
-                ))
-            }
-            return results
-        } catch (_: Exception) { return emptyList() }
-    }
-
-    private fun parseClsNews(json: String): List<NewsItem> {
-        try {
-            val root = JSONObject(json)
-            val data = root.optJSONObject("data")
-            val arr = data?.optJSONArray("articles") ?: data?.optJSONArray("list") ?: return emptyList()
-            val results = mutableListOf<NewsItem>()
-            for (i in 0 until minOf(arr.length(), 5)) {
-                val item = arr.getJSONObject(i)
-                results.add(NewsItem(
-                    title = item.optString("title", "").take(100),
-                    source = "财联社",
-                    date = item.optString("ctime", "").take(10),
-                    url = "${DataConfig.newsClsDetail}/${item.optString("id", "")}"
-                ))
-            }
-            return results
-        } catch (_: Exception) { return emptyList() }
-    }
-
-    private fun parseEastNews(json: String): List<NewsItem> {
-        try {
-            val root = JSONObject(json)
-            val data = root.optJSONArray("Data") ?: return emptyList()
-            val results = mutableListOf<NewsItem>()
-            for (i in 0 until minOf(data.length(), 5)) {
-                val item = data.getJSONObject(i)
-                results.add(NewsItem(
-                    title = item.optString("Title", "").take(100),
-                    source = item.optString("Source", "东方财富"),
-                    date = item.optString("Time", "").take(10),
-                    url = item.optString("Url", "")
-                ))
-            }
-            return results
-        } catch (_: Exception) { return emptyList() }
-    }
-
-    private fun parseXueqiu(json: String): List<NewsItem> {
-        try {
-            val root = JSONObject(json)
-            val list = root.optJSONArray("list") ?: return emptyList()
-            val results = mutableListOf<NewsItem>()
-            for (i in 0 until minOf(list.length(), 5)) {
-                val item = list.getJSONObject(i)
-                val text = item.optString("text", "").take(100)
-                    .replace("\n", " ").replace("\r", "")
-                if (text.isBlank()) continue
-                results.add(NewsItem(
-                    title = text,
-                    source = "雪球",
-                    date = item.optString("created_at", "").take(10),
-                    url = "${DataConfig.newsXueqiuDetail}${item.optString("target", "")}"
-                ))
-            }
-            return results
-        } catch (_: Exception) { return emptyList() }
-    }
-
     private fun parseCapitalFlow(json: String): CapitalFlowData {
         try {
             val root = JSONObject(json)
             val data = root.optJSONObject("data") ?: return CapitalFlowData()
             val klines = data.optJSONArray("klines") ?: return CapitalFlowData()
-
             var totalMainInflow = 0.0
             var totalMainOutflow = 0.0
             for (i in 0 until klines.length()) {
@@ -321,17 +227,9 @@ class StockNewsFetcher {
 
             if (announcements.isNotEmpty()) {
                 appendLine()
-                appendLine("### 📋 巨潮资讯网公告（证监会官方）")
+                appendLine("### 📋 公告（东方财富）")
                 announcements.forEachIndexed { i, a ->
                     appendLine("${i + 1}. [${a.date}] ${a.title}")
-                }
-            }
-
-            if (clsNews.isNotEmpty()) {
-                appendLine()
-                appendLine("### ⚡ 财联社快讯（7×24小时）")
-                clsNews.forEachIndexed { i, n ->
-                    appendLine("${i + 1}. [${n.date}] ${n.title}")
                 }
             }
 
@@ -340,14 +238,6 @@ class StockNewsFetcher {
                 appendLine("### 📰 东方财富新闻")
                 eastNews.forEachIndexed { i, n ->
                     appendLine("${i + 1}. [${n.source}|${n.date}] ${n.title}")
-                }
-            }
-
-            if (xueqiuHot.isNotEmpty()) {
-                appendLine()
-                appendLine("### 💬 雪球最新讨论")
-                xueqiuHot.forEachIndexed { i, n ->
-                    appendLine("${i + 1}. ${n.title}")
                 }
             }
 

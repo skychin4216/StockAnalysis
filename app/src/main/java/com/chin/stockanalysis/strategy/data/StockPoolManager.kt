@@ -24,7 +24,7 @@ class StockPoolManager(private val context: Context) {
     companion object {
         private const val TAG = "StockPoolManager"
         private val DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-        private const val MAX_CORE = 200
+        private const val MAX_CORE = 380
         private const val MAX_HEADER = 100
         private const val ELIMINATION_WEEKS = 4
         private const val MIN_CFO_TO_NI = 0.8

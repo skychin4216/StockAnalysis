@@ -158,7 +158,7 @@ interface AiSelectedStockDao {
         com.chin.stockanalysis.notification.NotifEntity::class,
         com.chin.stockanalysis.strategy.trade.PickPatrolEntity::class
     ],
-    version = 38,
+    version = 39,
     exportSchema = false
 )
 abstract class StockDatabase : RoomDatabase() {
@@ -768,6 +768,48 @@ abstract class StockDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v38 → v39：并入 maosheng 线两项变更（本机线 v31/v32 曾单独占用版本号，dev 线未包含）：
+         * ① daily_snapshot 成交量单位统一为「股」（东财 f56 为手，与新浪/clist 股混存差 100 倍）；
+         * ② 补齐本地线曾加的列（is_core / market_cap / turnover_rate / pb / range_pos / range_timing），
+         *    dev 线的 30→31、31→32 对本地线老库不会执行，故在此幂等补齐，避免 schema 校验失败走 destructive 清库。
+         */
+        private val MIGRATION_38_39 = object : androidx.room.migration.Migration(38, 39) {
+            private fun hasColumn(db: SupportSQLiteDatabase, table: String, col: String): Boolean {
+                db.query("PRAGMA table_info(`$table`)").use { c ->
+                    val i = c.getColumnIndex("name")
+                    while (c.moveToNext()) {
+                        if (i >= 0 && c.getString(i) == col) return true
+                    }
+                }
+                return false
+            }
+
+            private fun addColumn(db: SupportSQLiteDatabase, table: String, col: String, ddl: String) {
+                if (!hasColumn(db, table, col)) {
+                    runCatching { db.execSQL("ALTER TABLE `$table` ADD COLUMN $ddl") }
+                        .onFailure { Log.w(TAG, "⚠️ v38→v39：$table.$col 已存在，跳过") }
+                }
+            }
+
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // ① 成交量单位修复（幂等：修复后比值≈1，不再命中；amount 缺失的行不动）
+                db.execSQL(
+                    "UPDATE daily_snapshot SET volume = volume * 100 " +
+                        "WHERE volume > 0 AND close > 0 AND amount > 1000 " +
+                        "AND amount / (close * volume) BETWEEN 50 AND 200"
+                )
+                // ② 补齐本地线新增列
+                addColumn(db, "real_positions", "is_core", "`is_core` INTEGER NOT NULL DEFAULT 0")
+                addColumn(db, "real_positions", "pb", "`pb` REAL NOT NULL DEFAULT 0")
+                addColumn(db, "sector_daily_record", "market_cap", "`market_cap` REAL NOT NULL DEFAULT 0")
+                addColumn(db, "sector_daily_record", "turnover_rate", "`turnover_rate` REAL NOT NULL DEFAULT 0")
+                addColumn(db, "t_trade_recommendations", "range_pos", "`range_pos` REAL")
+                addColumn(db, "t_trade_recommendations", "range_timing", "`range_timing` TEXT")
+                Log.i(TAG, "✅ v38→v39：成交量单位归一股 + 本地线列补齐")
+            }
+        }
+
         fun getInstance(context: Context): StockDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -775,7 +817,7 @@ abstract class StockDatabase : RoomDatabase() {
                     StockDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38)
+                    .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
                     .fallbackToDestructiveMigration()
                     .addCallback(destructiveCallback)
                     .build()
