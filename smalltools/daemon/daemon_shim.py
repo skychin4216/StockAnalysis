@@ -36,7 +36,15 @@ def main():
         cmd = [sys.executable, "-u", "-m", target] + args
         cwd = os.path.join(_ROOT, "AutoQuant")
     else:
-        cmd = [sys.executable, "-u", target] + args
+        # 2026-12-28 修：daemon_ctl 传的是相对 _HERE 的 script（如 publish_candidates.py /
+        # daemon/holdings_flow_daemon.py）；旧版直接把相对路径交给 cwd=_HERE 的 Popen，
+        # 解析成 smalltools/daemon/publish_candidates.py 而不存在 → 子进程秒退、
+        # watchdog 每 3 分钟「25s 未建立心跳」反复杀。统一先拼成绝对路径。
+        script = target if os.path.isabs(target) else os.path.join(_HERE, target)
+        if not os.path.isfile(script):
+            print("[shim:%s] 脚本不存在: %s" % (tag, script), flush=True)
+            return 2
+        cmd = [sys.executable, "-u", script] + args
         cwd = _HERE
     env = {**os.environ}
     env.setdefault("COS_INSECURE_TLS", "1")
