@@ -1,0 +1,42 @@
+{
+ "588170": {
+  "code": "588170",
+  "as_of": "2026-12-28",
+  "close": 0.692,
+  "calc_at": "2026-12-28 21:32:33",
+  "params": {
+   "spread": 0.02,
+   "lot": 40000,
+   "lotMode": "full_roll",
+   "rebuy": "auto",
+   "dir_bias": "auto",
+   "min_sell_price": 0.697,
+   "sell_price_hi": 0.705,
+   "sell_qty_range": [
+    40000,
+    80000
+   ],
+   "daily_max_sell_qty": 80000,
+   "buyback_target_price": null,
+   "rebuy_step": 0.01,
+   "fwd_buy_below": 0.682,
+   "fwd_qty": 40000,
+   "fwd_sell_price": 0.697,
+   "max_buy_price": null
+  },
+  "basis": "近120日回测最优差价 0.020×40000股｜区间 0.678~0.709（振幅 4.41%）｜趋势 DOWN",
+  "abandon_stat": {
+   "ticks": 4.0,
+   "pct": 0.5780346820809249,
+   "cap_ticks": 1.0
+  },
+  "timing_stat": {
+   "best_start_hm": "13:40",
+   "best_profit": 3364.28,
+   "best_pf": 1.25,
+   "bucket_min": 5,
+   "cutoff_time": "14:45",
+   "auto_source": "E:\\Android\\StockAnalysis\\data\\stats_archive\\t_588170_bucket_granularity.json"
+  }
+ }
+}

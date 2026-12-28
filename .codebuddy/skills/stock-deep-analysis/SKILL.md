@@ -51,8 +51,22 @@ python smalltools/analysis/stock_deep_analysis.py --code 002123 --all --print
 
 1. **输入接口（首选，`--m4-text` / `--m4-file`）**：在 CodeBuddy Agent 对话中按 M4 四条要求生成文本，由 Agent 直接传给脚本；报告中 source 标为「CodeBuddy 输入接口」。
 2. **本地桥（`provider='codebuddy'`）**：`AutoQuant/ui/ai_config.py::PROVIDERS["codebuddy"]` → `http://127.0.0.1:8787/v1/chat/completions`，由 `codebuddy_bridge/openai_bridge.mjs` 调 `@tencent-ai/agent-sdk`。
-   - **鉴权前置**：必须设置 `CODEBUDDY_API_KEY`（不落文件、不进 git）并在 `codebuddy_bridge/` 重启 `node openai_bridge.mjs`；否则 SDK 返回 `Authentication required. Please use /login command to sign in to your account`。
-   - 未鉴权时脚本自动在 M4 下方打印 `> CodeBuddy 桥状态：...`，并回落 doubao（不得静默冒充 CodeBuddy 输出）。
+   - **密钥获取（2026-12-28 官方文档核对）**：
+     - 中国版（本项目 `openai_bridge.mjs` 默认 `environment="internal"`）：登录 https://copilot.tencent.com/profile/ → 个人/API Key 页面创建并复制 `CODEBUDDY_API_KEY`；
+     - 海外版：https://www.codebuddy.ai/profile/keys；iOA 版：https://tencent.sso.copilot.tencent.com/profile/keys；
+     - 企业 OAuth 需旗舰版 + Client ID/Secret（走 `CODEBUDDY_AUTH_TOKEN`），个人开发用静态 API Key 即可；
+     - 若本机已执行过 `codebuddy` 交互式登录，Agent SDK 可直接复用登录凭据，无需显式 key。
+   - **设置与重启（Windows，不落文件、不进 git）**：
+     ```powershell
+     # 用户级持久化（仅当前 Windows 用户，重启后仍有效）
+     [Environment]::SetEnvironmentVariable("CODEBUDDY_API_KEY", "粘贴你的key", "User")
+     [Environment]::SetEnvironmentVariable("CODEBUDDY_INTERNET_ENVIRONMENT", "internal", "User")
+     # 当前会话生效并重启 bridge 守护
+     $env:CODEBUDDY_API_KEY = [Environment]::GetEnvironmentVariable("CODEBUDDY_API_KEY","User")
+     python smalltools/daemon/daemon_ctl.py restart bridge
+     ```
+     验证：`Invoke-RestMethod http://127.0.0.1:8787/v1/chat/completions -Method Post -ContentType "application/json" -Body '{"messages":[{"role":"user","content":"回复OK"}]}'`。
+   - 否则 SDK 返回 `Authentication required. Please use /login command to sign in to your account`；未鉴权时脚本自动在 M4 下方打印 `> CodeBuddy 桥状态：...`，并回落 doubao（不得静默冒充 CodeBuddy 输出）。
 
 ## 4. 参数应用规则（用户 2026-12-28 口径）
 

@@ -710,29 +710,61 @@ def open_t_profile_dialog(parent, code6):
     code = str(code6 or "")[-6:]
     if not code:
         return
+    AP = None
     try:
         from t import stock_t_profile as STP
+        from t import t_auto_params as AP
+        # 收盘后自动按最新已收日线重算系统自算参数（as_of 未推进时零开销）
+        if time.strftime("%H%M") >= "1500":
+            try:
+                AP.refresh([code], after_close_only=True)
+            except Exception:  # noqa: BLE001
+                pass
+        eff = AP.effective(code)
         prof = STP.profile(code)
     except Exception as e:  # noqa: BLE001
         QMessageBox.warning(parent, "参数库不可用", str(e)[:120])
         return
+    disp_name = resolve_name(code, fallback="")
     d = QDialog(parent)
-    d.setWindowTitle("操作参数 · %s %s" % (code, prof.get("dynamic", {}).get("bench") or ""))
-    # 2026-12-28：参数项多，允许拉伸边框/最大化满屏 + 滚动，底部常驻「💾 保存参数」
+    d.setWindowTitle("操作参数 · %s(%s)" % (disp_name or code, code))
     d.setWindowFlags(d.windowFlags() | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint)
     d.setSizeGripEnabled(True)
-    d.setMinimumSize(760, 560)
-    d.resize(1040, 820)
+    d.setMinimumSize(820, 600)
+    d.resize(1080, 860)
+    d.setStyleSheet(
+        "QGroupBox { font-weight:bold; margin-top:10px; padding:10px 10px 8px 10px;"
+        " border:1px solid #d0d7de; border-radius:6px; }"
+        "QGroupBox::title { subcontrol-origin:margin; left:10px; padding:0 4px; }"
+        "QFormLayout { spacing:6px; }"
+        "QDoubleSpinBox, QSpinBox, QTimeEdit, QComboBox { min-width:96px; padding:2px 4px; }")
     outer = QVBoxLayout(d)
-    outer.setContentsMargins(8, 8, 8, 8)
+    outer.setContentsMargins(10, 8, 10, 8)
+    outer.setSpacing(6)
+    # 顶部常驻栏：中文名称 + 当前生效来源 + 系统自算/用户设置切换
+    hdr = QHBoxLayout()
+    hdr_lbl = QLabel()
+    hdr_lbl.setWordWrap(True)
+    hdr_btn = QPushButton("⇄ 切换：系统自算 / 用户设置")
+    hdr_btn.setToolTip("同一组输入框来回切换显示「系统自算统计值」与「用户设置值」，保存时写回当前显示的一套")
+    hdr.addWidget(hdr_lbl, 1)
+    hdr.addWidget(hdr_btn)
+    outer.addLayout(hdr)
     _scroll = QScrollArea(d)
     _scroll.setWidgetResizable(True)
     _scroll.setFrameShape(QScrollArea.NoFrame)
     _inner = QWidget(_scroll)
     form = QFormLayout(_inner)
+    form.setContentsMargins(6, 4, 6, 4)
+    form.setHorizontalSpacing(14)
+    form.setVerticalSpacing(7)
+    form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
     _scroll.setWidget(_inner)
     outer.addWidget(_scroll, 1)
     ed = {}
+    _view = "auto" if eff.get("source") == "系统自算" else "user"
+    _user_edits = set()
+    _applying = False
     _cur_mode = _holding_op_mode(code)
     ed["opMode"] = QComboBox()
     for _lbl, _val in _mode_items():
@@ -768,11 +800,6 @@ def open_t_profile_dialog(parent, code6):
         "分仓滚动：结合三类买点/大盘走势/仓位管理，当日已实现盈利且 MA20 未破 → 20%；盈利但趋势破 → 10%；"
         "无闭环盈亏 → 10%（趋势破 5%）；三类买点成立 → 封顶 5% 防卖飞；亏损停手 → 0%")
     form.addRow("仓位模式", ed["lotMode"])
-    form.addRow(QLabel(
-        "固定股数=按「每次股数」定量高抛/低吸，不随持仓变动，适合分批降仓；"
-        "满仓滚动=高抛全部可卖持仓、有卖必买回，总股数不变只赚当天高低差，适合 ETF/高息股。\n"
-        "动态档位：盈利+趋势未破 20%｜盈利趋势破 10%｜无盈亏未破 10%｜无盈亏已破/亏损 5%｜亏损停手 0%｜"
-        "斜率窗口 2.0分/0.30%/70% 仅判未成交挂单价格方向，与盘后统计分桶(3/5/10分)分开"))
     # ── 2026-12-25：当天预测价格范围 + 大盘/个股走势 + 历史回溯 ──
     try:
         ctx = profile_today_context(code)
@@ -823,7 +850,7 @@ def open_t_profile_dialog(parent, code6):
     except Exception as e:  # noqa: BLE001
         _rec_txt = "自动阈值参考不可用：%s" % str(e)[:60]
         _stat_est = {"ticks": 0.0, "pct": 0.0, "cap_ticks": 0.0}
-    ab_grp = QGroupBox("满仓滚动·尾盘放弃买回（默认关；统计估值可一键填入）")
+    ab_grp = QGroupBox("满仓滚动·尾盘放弃买回（默认关）")
     ab_lay = QFormLayout(ab_grp)
     ed["abandonMode"] = QComboBox()
     ed["abandonMode"].addItems(["关闭（当天必买回）", "自动（按振幅+tick）", "手动 tick 数", "手动百分比"])
@@ -854,9 +881,8 @@ def open_t_profile_dialog(parent, code6):
         ed["abandonPct"].setValue(float(_stat_est["pct"]))
         ed["deferCapTicks"].setValue(int(_stat_est["cap_ticks"]))
     ed["btnStatAbandon"] = QPushButton("使用统计自动结论")
-    ed["btnStatAbandon"].setToolTip("填入上方统计估值（放弃 tick / 百分比 / 补回上限 tick）")
+    ed["btnStatAbandon"].setToolTip("全局按钮：按近20日振幅+tick 自动填入尾盘放弃阈值（放弃tick / 百分比 / 补回上限）")
     ed["btnStatAbandon"].clicked.connect(_use_stat_abandon)
-    ab_lay.addRow(ed["btnStatAbandon"])
     ab_lay.addRow(QLabel(_rec_txt))
     def _ab_mode_changed(*_):
         _m = ["off", "auto", "ticks", "pct"][ed["abandonMode"].currentIndex()]
@@ -920,7 +946,7 @@ def open_t_profile_dialog(parent, code6):
         _gate_txt = _GATE.gate_line(code)
     except Exception:  # noqa: BLE001
         _gate_txt = "下单前价格闸不可用"
-    ft_lay.addRow(QLabel("下单前价格闸（信号照发，仅 QMT 生成订单前拦截）：%s｜最低卖价取上方「低档卖价」"
+    ft_lay.addRow(QLabel("下单前价格闸（信号照发，生成订单前拦截）：%s｜最低卖价=上方「低档卖价」"
                          % _gate_txt))
     ft_prev = QLabel(""); ft_prev.setWordWrap(True)
     def _upd_ft_prev():
@@ -936,7 +962,7 @@ def open_t_profile_dialog(parent, code6):
             _w.valueChanged.connect(lambda _v: _upd_ft_prev())
     _upd_ft_prev()
     ft_lay.addRow(ft_prev)
-    ft_lay.addRow(QLabel("纪律：09:31~09:35 首根1m确认入场｜买单2分钟未成交撤单｜止损 -0.6%｜14:45 截止｜每日1次"))
+    ft_grp.setToolTip("纪律：09:31~09:35 首根1m确认入场｜买单2分钟未成交撤单｜止损 -0.6%｜14:45 截止｜每日1次")
     form.addRow(ft_grp)
     # ── 2026-12-27：全局做T公共参数（统计自动定稿 + 全部参数可见 + 可选覆盖）──
     # 单一事实源 t.t_common：截止/超时/轮次/不追高/费用/斜率/撤单/改价一律收敛于此
@@ -1139,7 +1165,7 @@ def open_t_profile_dialog(parent, code6):
     sw_lay.addRow("清仓上限价(0=不设)", ed["swCapPrice"])
     sw_lay.addRow("触发卖出比例", ed["swCapRatio"])
     sw_lay.addRow(QLabel("纪律：按趋势持有，见顶/触上限价分批清仓；不按日内分时频繁做T。"))
-    manual_lbl = QLabel("手动模式：程序不自动买卖、不做T、不参与削仓；保留参数供切回时沿用。")
+    manual_lbl = QLabel("手动模式：程序不自动买卖、不做T、不参与削仓。")
     manual_lbl.setWordWrap(True)
     _mode_extra = [(un_grp, ("un",)), (swing_grp, ("swing",)), (manual_lbl, ("manual",))]
     for _w, _ in _mode_extra:
@@ -1165,6 +1191,88 @@ def open_t_profile_dialog(parent, code6):
                     _it.widget().setVisible(_vis)
     ed["opMode"].currentIndexChanged.connect(lambda _i: _apply_mode_visibility())
     _apply_mode_visibility()
+
+    # ── 2026-12-28：系统自算 ⇄ 用户设置 双值切换（同一组显示框，仅内容切换） ──
+    _src_map = [
+        ("spread", "spread", "v"), ("lot", "lot", "v"),
+        ("lotMode", "lotMode", "i", ["static", "dynamic", "full_roll"]),
+        ("rebuy", "rebuy", "i", ["auto", "always", "never"]),
+        ("dir_bias", "dir_bias", "i", ["auto", "rts", "tbuy"]),
+        ("min_sell_price", "minSell", "v"), ("sell_price_hi", "sellPriceHi", "v"),
+        ("daily_max_sell_qty", "dailyMaxSell", "v"),
+        ("buyback_target_price", "buybackTarget", "v"), ("rebuy_step", "rebuyStep", "v"),
+        ("fwd_buy_below", "fwdBuyBelow", "v"), ("fwd_qty", "fwdQty", "v"),
+        ("fwd_sell_price", "fwdSellPx", "v"), ("max_buy_price", "maxBuy", "v"),
+    ]
+
+    def _set_field(field, spec, val):
+        key, kind = spec[1], spec[2]
+        w = ed[key]
+        if kind == "v":
+            w.setValue(int(val or 0) if isinstance(w, QSpinBox) else float(val or 0))
+        else:
+            opts = spec[3]
+            w.setCurrentIndex(opts.index(str(val or "auto").lower())
+                              if str(val or "").lower() in opts else 0)
+
+    def _get_field(spec):
+        w = ed[spec[1]]
+        if spec[2] == "v":
+            return (float(w.value() or 0) or None)
+        return spec[3][w.currentIndex()]
+
+    def _mark_edit(field):
+        if not _applying:
+            _user_edits.add(field)
+
+    for _spec in _src_map:
+        _w = ed[_spec[1]]
+        (_w.currentIndexChanged if _spec[2] == "i" else _w.valueChanged).connect(
+            lambda _v, _f=_spec[0]: _mark_edit(_f))
+    for _w in (ed["qtyMin"], ed["qtyMax"]):
+        _w.valueChanged.connect(lambda _v: _mark_edit("sell_qty_range"))
+
+    def _hdr_refresh():
+        _basis = eff.get("basis") or ""
+        hdr_lbl.setText("⚙ <b>%s(%s)</b> ｜ 当前显示：<b>%s</b> ｜ 统计日期 %s%s"
+                        % (disp_name or "—", code,
+                           "系统自算" if _view == "auto" else "用户设置",
+                           eff.get("as_of") or "—",
+                           (" ｜ " + _basis[:68]) if _basis else ""))
+        hdr_btn.setText("⇄ 切换为%s" % ("用户设置" if _view == "auto" else "系统自算"))
+
+    def _apply_view():
+        nonlocal _applying
+        _applying = True
+        try:
+            _vals = eff.get(_view) or {}
+            for _spec in _src_map:
+                _set_field(_spec[0], _spec, _vals.get(_spec[0]))
+            _qr = _vals.get("sell_qty_range") or []
+            if len(_qr) >= 2:
+                ed["qtyMin"].setValue(int(_qr[0] or 0))
+                ed["qtyMax"].setValue(int(_qr[1] or 0))
+        finally:
+            _applying = False
+        _hdr_refresh()
+
+    def _toggle_view():
+        nonlocal _view
+        _view = "user" if _view == "auto" else "auto"
+        _apply_view()
+
+    hdr_btn.clicked.connect(_toggle_view)
+    _apply_view()
+
+    def _same(a, b):
+        if a in (None, 0, 0.0, "") and b in (None, 0, 0.0, ""):
+            return True
+        if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+            return list(a) == list(b)
+        try:
+            return abs(float(a) - float(b)) < 1e-9
+        except Exception:  # noqa: BLE001
+            return str(a) == str(b)
 
     # ── 2026-12-28：单票全面分析报告（M1~M7，默认应用；用户改过参数须点「应用报告参数」） ──
     import threading
@@ -1259,6 +1367,8 @@ def open_t_profile_dialog(parent, code6):
     _btn_report = QPushButton("📋 全面分析报告")
     _btn_report.clicked.connect(_on_deep_report)
     bb.addButton(_btn_report, QDialogButtonBox.ActionRole)
+    # 2026-12-28：「使用统计自动结论」提升为全局操作，放在「保存参数」旁
+    bb.addButton(ed["btnStatAbandon"], QDialogButtonBox.ActionRole)
     _btn_save = QPushButton("💾 保存参数")
     _btn_save.setDefault(True)
     _btn_cancel = QPushButton("取消")
@@ -1297,6 +1407,25 @@ def open_t_profile_dialog(parent, code6):
         "fwd_qty": (ed["fwdQty"].value() or None),
         "fwd_sell_price": (ed["fwdSellPx"].value() or None),
     }
+    # 2026-12-28：按「系统自算 / 用户设置」来源写回参数与用户设置标记
+    if AP is not None:
+        _now = {_s[0]: _get_field(_s) for _s in _src_map}
+        _now["sell_qty_range"] = patch["sell_qty_range"]
+        _auto = eff.get("auto") or {}
+        if _view == "auto" and not _user_edits:
+            for _k in AP.USER_FIELDS:
+                if _k in _now:
+                    patch[_k] = _now[_k]
+            AP.clear_user_set(code)
+        else:
+            _changed = [k for k in AP.USER_FIELDS
+                        if k in _now and not _same(_now[k], _auto.get(k))]
+            for _k in AP.USER_FIELDS:
+                patch[_k] = _now[_k] if _k in _changed else _auto.get(_k)
+            if _changed:
+                AP.mark_user_set(code, _changed)
+            else:
+                AP.clear_user_set(code)
     try:
         STP.update(code, patch)
         save_full_roll_abandon_cfg(code, {

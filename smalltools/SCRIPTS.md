@@ -2356,3 +2356,7 @@ T-1 板块&上证 × 当日缺口、T-1 MA×缺口、强次日买回规则（cut
 
 ## daemon/daemon_shim.py（2026-12-28 新增，协作式停止，沙箱免 taskkill）
 `daemon_ctl.start_one()` 经 shim 派生真正守护，`daemon_health.request_stop/stop_requested/clear_stop` 用 `run/stop/stop_<tag>.flag` 通知 shim 只终止自己派生的子进程；`stop_one` 优先协作停止，失败才回落 taskkill。实测运行中 `restart scan` 协作重启成功。命令：`python smalltools/daemon/daemon_ctl.py restart <name|all>`。手册 §269。
+
+## t/t_auto_params.py + bt/relvol_pick_eval.py（2026-12-28 新增，做T系统自算与量能选股评估）
+`t/t_auto_params.py` 收盘后按最新已收日线+近120日回测+T-1区间分档自动重算做T参数，落 `data/t_auto_params.json`；UI 默认展示最新统计，用户当日设置优先，提供「系统自算 ⇄ 用户设置」切换；`holdings_flow_daemon` 每轮收盘后调用 `refresh()`。命令：`python smalltools/t/t_auto_params.py 588170 --force`。
+`bt/relvol_pick_eval.py` 评估「相对大盘量能≥+10% / 5日最大÷20日中位≥1.3x」用于选股的增量（58锚点×837只，结论：不进选股打分）。命令：`python smalltools/bt/relvol_pick_eval.py`，产物 `data/stats_archive/relvol_pick_eval_20261228.json`；手册 §278。

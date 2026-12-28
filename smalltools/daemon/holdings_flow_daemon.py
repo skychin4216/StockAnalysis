@@ -1635,6 +1635,17 @@ def _t_signal_push_once(dry=False):
         print("[做T信号推送] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
 
 
+def _t_auto_params_once(dry=False):
+    """2026-12-28：收盘后(>=15:00)自动重算做T系统自算参数（as_of 未推进时零开销）。"""
+    if dry:
+        return
+    try:
+        from t import t_auto_params as _AP
+        _AP.refresh(after_close_only=True)
+    except Exception as e:  # noqa: BLE001
+        print("[做T参数自算] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+
+
 def _refresh_qmt_auth():
     """常驻续期 PC 授权令牌/心跳（2026-12-11）。
 
@@ -1729,6 +1740,7 @@ def main():
             _t_timing_once(dry=args.dry)
             _fwd_t_once(dry=args.dry)
             _t_signal_push_once(dry=args.dry)
+            _t_auto_params_once(dry=args.dry)
             _trail_alert_once(dry=args.dry)
             left = args.interval
             while left > 0:
@@ -1738,6 +1750,8 @@ def main():
                 _short_t_exit_once(dry=args.dry)
                 _t_timing_once(dry=args.dry)
                 _t_signal_push_once(dry=args.dry)
+                if left <= 0:
+                    _t_auto_params_once(dry=args.dry)
                 _trail_n += 1
                 if _trail_n >= _trail_every:
                     _trail_n = 0
