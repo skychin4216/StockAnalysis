@@ -8,10 +8,48 @@
 //
 // 路由：POST /v1/chat/completions  （与 OpenAI 同路径，ai_config 的 base_url 指向 http://127.0.0.1:8787/v1/）
 import express from "express";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { query } from "@tencent-ai/agent-sdk";
 
 const app = express();
 app.use(express.json());
+
+// 2026-12-28：多账户 JSON（仓库外 ~/.codebuddy/accounts.json，不进 git）
+// 支持两种用法：① 改 active 后重启桥 → 默认用该账户；② 请求体带 account → 逐请求切换，
+// 因此 Tanks / skychin 可同时配置、同时使用。密钥只传给 SDKEnv，绝不写日志。
+const ACCOUNTS_JSON =
+  process.env.CODEBUDDY_ACCOUNTS_JSON ||
+  path.join(os.homedir(), ".codebuddy", "accounts.json");
+let accountsDoc = { active: "", environment: "internal", accounts: {} };
+function loadAccounts() {
+  try {
+    accountsDoc = JSON.parse(fs.readFileSync(ACCOUNTS_JSON, "utf8")) || accountsDoc;
+    accountsDoc.accounts = accountsDoc.accounts || {};
+  } catch (_e) {
+    // 配置文件不存在时保持空，回落进程环境变量
+  }
+}
+loadAccounts();
+// 文件变更自动重载（改 JSON 后无需重启桥）
+try { fs.watchFile(ACCOUNTS_JSON, { interval: 2000 }, loadAccounts); } catch (_e) {}
+function pickAccount(reqAccount) {
+  const name = reqAccount || process.env.CODEBUDDY_ACCOUNT || accountsDoc.active;
+  const cfg = accountsDoc.accounts && accountsDoc.accounts[name];
+  const env = String((cfg && cfg.environment) || accountsDoc.environment || "internal");
+  return {
+    name: name || "(env)",
+    environment: env,
+    apiKey: (cfg && cfg.api_key) || process.env.CODEBUDDY_API_KEY || "",
+    env: {
+      CODEBUDDY_ENVIRONMENT: env,
+      CODEBUDDY_INTERNET_ENVIRONMENT:
+        (cfg && cfg.internet_environment) || env,
+      ...(cfg && cfg.api_key ? { CODEBUDDY_API_KEY: cfg.api_key } : {}),
+    },
+  };
+}
 
 const PORT = Number(process.env.PORT) || 8787;
 const DEFAULT_MODEL = process.env.CODEBUDDY_MODEL || "glm-5.3";
@@ -21,7 +59,7 @@ const SAFE_CWD = process.env.CODEBUDDY_CWD || process.cwd();
 
 app.post("/v1/chat/completions", async (req, res) => {
   try {
-    const { messages, model, tools } = req.body || {};
+    const { messages, model, tools, account } = req.body || {};
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "messages required" });
     }
@@ -40,6 +78,10 @@ app.post("/v1/chat/completions", async (req, res) => {
         : JSON.stringify(lastUser.content)
       : JSON.stringify(messages[messages.length - 1].content);
     const selectedModel = model || DEFAULT_MODEL;
+    const acct = pickAccount(account);
+    if (account && account !== accountsDoc.active) {
+      console.log("[codebuddy-bridge] 按请求切换账户:", acct.name);
+    }
 
     // 开放式问答：不把本地工具交给 CodeBuddy（tools 忽略，直接自然语言作答）。
     let full = "";
@@ -57,7 +99,9 @@ app.post("/v1/chat/completions", async (req, res) => {
           message: "当前为纯问答模式，不允许调用工具，请直接用文字回答。",
         }),
         // 国内站(codebuddy.cn) key：environment=internal；海外站(codebuddy.ai)用 external。
-        environment: process.env.CODEBUDDY_ENVIRONMENT || "internal",
+        environment: acct.environment,
+        // 官方 SDK env 选项：逐请求注入账户密钥，避免并发请求间 process.env 互相覆盖。
+        env: acct.env,
       },
     });
 
@@ -115,10 +159,13 @@ app.post("/v1/chat/completions", async (req, res) => {
   }
 });
 
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
+app.get("/health", (_req, res) => res.json({
+  status: "ok", active: accountsDoc.active,
+  accounts: Object.keys(accountsDoc.accounts || {}),
+}));
 
 app.listen(PORT, () =>
   console.log(
-    `[codebuddy-bridge] OpenAI 兼容端点已启动: http://127.0.0.1:${PORT}/v1/chat/completions`
+    `[codebuddy-bridge] OpenAI 兼容端点已启动: http://127.0.0.1:${PORT}/v1/chat/completions｜账户JSON=${ACCOUNTS_JSON}｜默认=${accountsDoc.active || "(env)"}`
   )
 );

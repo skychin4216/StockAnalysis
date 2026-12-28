@@ -66,9 +66,19 @@ def _spawn(tag, args):
 
 
 def _spawn_node(tag, args):
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    # 2026-12-28：从 ~/.codebuddy/accounts.json 自动注入当前账户的 CodeBuddy 环境变量，
+    # 不再依赖 Windows 用户环境变量是否已刷新到守护进程。
+    try:
+        from util import codebuddy_accounts as _CA
+        if _CA.load_config().get("accounts"):
+            env.update(_CA.env_for())
+    except Exception as e:  # noqa: BLE001
+        print("[bridge] 账户JSON读取失败，沿用进程环境: %s" % str(e)[:80], flush=True)
     p = subprocess.Popen([NODE] + args, creationflags=_NOWIN, cwd=BRIDGE_DIR,
-                         env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-    print("[bridge] 子进程 %s 已启动 pid=%d (cwd=%s)" % (tag, p.pid, BRIDGE_DIR), flush=True)
+                         env=env)
+    print("[bridge] 子进程 %s 已启动 pid=%d (cwd=%s｜账户=%s)" % (
+        tag, p.pid, BRIDGE_DIR, env.get("CODEBUDDY_ACCOUNT") or "(env)"), flush=True)
     return p
 
 

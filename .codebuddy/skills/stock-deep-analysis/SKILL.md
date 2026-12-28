@@ -56,16 +56,18 @@ python smalltools/analysis/stock_deep_analysis.py --code 002123 --all --print
      - 海外版：https://www.codebuddy.ai/profile/keys；iOA 版：https://tencent.sso.copilot.tencent.com/profile/keys；
      - 企业 OAuth 需旗舰版 + Client ID/Secret（走 `CODEBUDDY_AUTH_TOKEN`），个人开发用静态 API Key 即可；
      - 若本机已执行过 `codebuddy` 交互式登录，Agent SDK 可直接复用登录凭据，无需显式 key。
-   - **设置与重启（Windows，不落文件、不进 git）**：
-     ```powershell
-     # 用户级持久化（仅当前 Windows 用户，重启后仍有效）
-     [Environment]::SetEnvironmentVariable("CODEBUDDY_API_KEY", "粘贴你的key", "User")
-     [Environment]::SetEnvironmentVariable("CODEBUDDY_INTERNET_ENVIRONMENT", "internal", "User")
-     # 当前会话生效并重启 bridge 守护
-     $env:CODEBUDDY_API_KEY = [Environment]::GetEnvironmentVariable("CODEBUDDY_API_KEY","User")
-     python smalltools/daemon/daemon_ctl.py restart bridge
+   - **多账户 JSON 配置（2026-12-28 推荐，仓库外不进 git）**：`C:\Users\<user>\.codebuddy\accounts.json`（由 `CODEBUDDY_ACCOUNTS_JSON` 覆盖），结构：
+     ```json
+     {"active":"skychin","environment":"internal",
+      "accounts":{"skychin":{"api_key":"","environment":"internal"},
+                  "Tanks":{"api_key":"","environment":"internal"}}}
      ```
-     验证：`Invoke-RestMethod http://127.0.0.1:8787/v1/chat/completions -Method Post -ContentType "application/json" -Body '{"messages":[{"role":"user","content":"回复OK"}]}'`。
+     `smalltools/util/codebuddy_accounts.py` 与 `codebuddy_bridge/openai_bridge.mjs`（同步 `external/codebuddy_bridge/`）读取同一 JSON：
+     - `--use <账户>` 切换默认账户并自动注入 `CODEBUDDY_API_KEY` / `CODEBUDDY_ENVIRONMENT` / `CODEBUDDY_INTERNET_ENVIRONMENT`；`--user-env` 仅把公共 `CODEBUDDY_ENVIRONMENT=internal` 持久化到 HKCU（key 不落注册表）；
+     - 两个账户可**同时**写在 JSON 中，请求体加 `{"account":"Tanks"}` 逐请求切换（SDK `options.env` 并发安全），`/health` 返回当前 active 与账户列表；改 JSON 后桥 2 秒自动重载；
+     - `bridge_daemon._spawn_node()` 启动桥时自动注入当前账户环境变量，不依赖 Windows 用户环境是否刷新。
+     常用命令：`python smalltools/util/codebuddy_accounts.py --init`、`--list`、`--use skychin --user-env`、`--show Tanks`；切换后 `python smalltools/daemon/daemon_ctl.py restart bridge`。
+     验证：`Invoke-RestMethod http://127.0.0.1:8787/health`。
    - 否则 SDK 返回 `Authentication required. Please use /login command to sign in to your account`；未鉴权时脚本自动在 M4 下方打印 `> CodeBuddy 桥状态：...`，并回落 doubao（不得静默冒充 CodeBuddy 输出）。
 
 ## 4. 参数应用规则（用户 2026-12-28 口径）

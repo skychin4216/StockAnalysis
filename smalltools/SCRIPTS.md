@@ -2360,3 +2360,6 @@ T-1 板块&上证 × 当日缺口、T-1 MA×缺口、强次日买回规则（cut
 ## t/t_auto_params.py + bt/relvol_pick_eval.py（2026-12-28 新增，做T系统自算与量能选股评估）
 `t/t_auto_params.py` 收盘后按最新已收日线+近120日回测+T-1区间分档自动重算做T参数，落 `data/t_auto_params.json`；UI 默认展示最新统计，用户当日设置优先，提供「系统自算 ⇄ 用户设置」切换；`holdings_flow_daemon` 每轮收盘后调用 `refresh()`。命令：`python smalltools/t/t_auto_params.py 588170 --force`。
 `bt/relvol_pick_eval.py` 评估「相对大盘量能≥+10% / 5日最大÷20日中位≥1.3x」用于选股的增量（58锚点×837只，结论：不进选股打分）。命令：`python smalltools/bt/relvol_pick_eval.py`，产物 `data/stats_archive/relvol_pick_eval_20261228.json`；手册 §278。
+
+## util/codebuddy_accounts.py（2026-12-28 新增，CodeBuddy 多账户 JSON 配置）
+配置文件在仓库外 `~/.codebuddy/accounts.json`（可 `CODEBUDDY_ACCOUNTS_JSON` 覆盖），保存 skychin / Tanks 等账户的 api_key 与 environment，不进 git；`--use <账户>` 切换默认并自动注入 `CODEBUDDY_API_KEY / CODEBUDDY_ENVIRONMENT / CODEBUDDY_INTERNET_ENVIRONMENT`，`--user-env` 仅把公共 `CODEBUDDY_ENVIRONMENT=internal` 持久化到 HKCU\Environment。命令：`python smalltools/util/codebuddy_accounts.py --init`、`--list`、`--use skychin --user-env`。桥 `openai_bridge.mjs` 读同一 JSON，支持请求体 `{"account":"Tanks"}` 逐请求切换（两账户可同时配置），改 JSON 2 秒自动重载；`bridge_daemon.py` 启动桥时注入当前账户环境。详见 `.codebuddy/skills/stock-deep-analysis/SKILL.md` §3。
