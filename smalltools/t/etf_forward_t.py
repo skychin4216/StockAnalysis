@@ -275,7 +275,8 @@ def live_plan_rows():
                      "buy_limit": fp.get("buy_limit"),
                      "vr_1m": fp.get("vr_1m"), "offset_ticks": fp.get("offset_ticks"),
                      "amount_yi": fp.get("amount_yi"), "vol_note": fp.get("vol_note"),
-                     "fwd_qty": fp["qty"], "why": fp["why"]})
+                     "fwd_qty": fp["qty"], "user_gate": fp.get("user_gate"),
+                     "why": fp["why"]})
     return rows
 
 

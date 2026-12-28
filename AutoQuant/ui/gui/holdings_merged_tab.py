@@ -375,6 +375,7 @@ def profile_today_context(code6):
                 now_open = float(_bs[0].get("o") or 0)
                 rt_px = float(_bs[-1].get("c") or 0)
                 realtime["minute_date"] = _d
+                realtime["first_bars"] = _bs[:5]
         except Exception:  # noqa: BLE001
             pass
         rt_px = rt_px or prev_close
@@ -385,8 +386,25 @@ def profile_today_context(code6):
                                  prev_close=prev_close, now_open=(now_open or None)) or {}
         except Exception:  # noqa: BLE001
             live = {}
+    # 2026-12-28 §276：低开/平开/高开三情景区间与概率；盘中按首根K线优化
+    scenario = {}
+    try:
+        from t import t_scenario as SC
+        scenario = SC.predict(code6) or {}
+        if (not scenario.get("error") and realtime.get("minute_date") == time.strftime("%Y%m%d")
+                and "09:30" <= time.strftime("%H:%M") <= "10:00"):
+            _fb = realtime.get("first_bars") or []
+            if _fb:
+                _fh = max(float(x.get("h") or 0) for x in _fb[:5]) or None
+                _fl = min(float(x.get("l") or 0) for x in _fb[:5]) or None
+                _fc = float(_fb[min(4, len(_fb) - 1)].get("c") or 0) or None
+                scenario = SC.refine_open(
+                    scenario, now_open or rt_px, first_high=_fh, first_low=_fl,
+                    first_close=_fc, bench_gap_pct=mkt.get("chg1"))
+    except Exception:  # noqa: BLE001
+        scenario = {}
     return {"code": code6, "base_date": base_date, "pred": pred, "pred_src": pred_src,
-            "live": live, "realtime": realtime,
+            "live": live, "realtime": realtime, "scenario": scenario,
             "market": mkt, "stock": stock, "history": hist}
 
 
@@ -779,6 +797,13 @@ def open_t_profile_dialog(parent, code6):
                             lv.get("label") or "中线", float(lv["low"]), float(lv["high"]), lb, ls))
     else:
         pred_txt = "暂无预测区间（%s）" % (ctx.get("pred_src") or "数据不足")
+    _scn = ctx.get("scenario") or {}
+    if _scn.get("scenarios"):
+        pred_txt += "\n三情景(%s)：" % _scn.get("stage")
+        for _s in _scn["scenarios"]:
+            pred_txt += ("\n  %s %.1f%%｜缺口%+.2f%%｜%.3f~%.3f"
+                         % (_s["key"], _s["prob"], _s["gap_pct"],
+                            _s["pred_low"], _s["pred_high"]))
     _tt_end = form.rowCount()
     pred_lbl = QLabel(pred_txt); pred_lbl.setWordWrap(True)
     form.addRow("当天预测区间", pred_lbl)
@@ -848,6 +873,8 @@ def open_t_profile_dialog(parent, code6):
     rt_l1 = QHBoxLayout()
     ed["minSell"] = QDoubleSpinBox(); ed["minSell"].setRange(0, 100); ed["minSell"].setDecimals(3)
     ed["minSell"].setValue(float(prof.get("min_sell_price") or 0))
+    ed["minSell"].setToolTip(
+        "反T低档卖价，同时是最低卖出价硬闸：策略信号照常发出，仅写 QMT 订单前拦截卖价低于此值的单")
     ed["sellPriceHi"] = QDoubleSpinBox(); ed["sellPriceHi"].setRange(0, 100); ed["sellPriceHi"].setDecimals(3)
     ed["sellPriceHi"].setValue(float(prof.get("sell_price_hi") or 0))
     ed["buybackTarget"] = QDoubleSpinBox(); ed["buybackTarget"].setRange(0, 100); ed["buybackTarget"].setDecimals(3)
@@ -879,11 +906,22 @@ def open_t_profile_dialog(parent, code6):
     ed["fwdQty"].setValue(int(prof.get("fwd_qty") or (prof.get("sell_qty_range") or [0])[0] or 0))
     ed["fwdSellPx"] = QDoubleSpinBox(); ed["fwdSellPx"].setRange(0, 100); ed["fwdSellPx"].setDecimals(3)
     ed["fwdSellPx"].setValue(float(prof.get("fwd_sell_price") or 0))
+    ed["maxBuy"] = QDoubleSpinBox(); ed["maxBuy"].setRange(0, 100); ed["maxBuy"].setDecimals(3)
+    ed["maxBuy"].setValue(float(prof.get("max_buy_price") or 0))
+    ed["maxBuy"].setToolTip(
+        "最高买入价硬闸：策略信号照常发出，仅写 QMT 订单前拦截买价高于此值的单；0=不设")
     for _lbl, _w in (("低开触发价", ed["fwdBuyBelow"]), ("买入股数", ed["fwdQty"]),
-                     ("预期卖出价", ed["fwdSellPx"])):
+                     ("预期卖出价", ed["fwdSellPx"]), ("最高买价(下单闸)", ed["maxBuy"])):
         ft_l1.addWidget(QLabel(_lbl)); ft_l1.addWidget(_w)
     ft_lay = QFormLayout(ft_grp)
     ft_lay.addRow(ft_l1)
+    try:
+        from t import t_order_gate as _GATE
+        _gate_txt = _GATE.gate_line(code)
+    except Exception:  # noqa: BLE001
+        _gate_txt = "下单前价格闸不可用"
+    ft_lay.addRow(QLabel("下单前价格闸（信号照发，仅 QMT 生成订单前拦截）：%s｜最低卖价取上方「低档卖价」"
+                         % _gate_txt))
     ft_prev = QLabel(""); ft_prev.setWordWrap(True)
     def _upd_ft_prev():
         _tr, _qt, _sp = (ed["fwdBuyBelow"].value(), ed["fwdQty"].value(), ed["fwdSellPx"].value())
@@ -1131,14 +1169,16 @@ def open_t_profile_dialog(parent, code6):
     # ── 2026-12-28：单票全面分析报告（M1~M7，默认应用；用户改过参数须点「应用报告参数」） ──
     import threading
     _orig = {"spread": float(ed["spread"].value()), "lot": int(ed["lot"].value()),
-             "minSell": float(ed["minSell"].value()), "fwdBuyBelow": float(ed["fwdBuyBelow"].value())}
+             "minSell": float(ed["minSell"].value()), "fwdBuyBelow": float(ed["fwdBuyBelow"].value()),
+             "maxBuy": float(ed["maxBuy"].value())}
     _job = {"done": False, "doc": None, "err": None, "modified": False}
 
     def _user_modified():
         return (abs(ed["spread"].value() - _orig["spread"]) > 1e-9
                 or int(ed["lot"].value()) != _orig["lot"]
                 or abs(ed["minSell"].value() - _orig["minSell"]) > 1e-9
-                or abs(ed["fwdBuyBelow"].value() - _orig["fwdBuyBelow"]) > 1e-9)
+                or abs(ed["fwdBuyBelow"].value() - _orig["fwdBuyBelow"]) > 1e-9
+                or abs(ed["maxBuy"].value() - _orig["maxBuy"]) > 1e-9)
 
     def _sync_report_ed(sugg):
         for _k, _f in (("spread", "spread"), ("lot", "lot"),
@@ -1246,6 +1286,7 @@ def open_t_profile_dialog(parent, code6):
         "enabled": (_new_mode == "tt"),
         "lotMode": ["static", "dynamic", "full_roll"][ed["lotMode"].currentIndex()],
         "min_sell_price": (ed["minSell"].value() or None),
+        "max_buy_price": (ed["maxBuy"].value() or None),
         "sell_price_hi": (ed["sellPriceHi"].value() or None),
         "sell_qty_range": ([ed["qtyMin"].value(), ed["qtyMax"].value()]
                            if ed["qtyMax"].value() > 0 else None),

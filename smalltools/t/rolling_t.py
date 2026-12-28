@@ -315,18 +315,21 @@ def plan_t(h, state=None, lot=LOT, diag=None):
     else:
         sell, buy = lv['sell'], lv['buy']
         step = sell - buy
-    # 2026-12-27 用户手设价位覆盖（按反弹预期抬高卖档，模型卖价低于下限则取下限）
+    # 2026-12-28 §275：用户手设价不再覆盖模型建议价、不再压掉信号；
+    # 模型价照常出信号（sell/buy），用户条件只作为 user_gate 元数据附上，
+    # 真正写 QMT orders.json 之前由 t_order_gate.filter_orders 决定是否拦截。
     _floor = prof.get('min_sell_price')
-    _rstep = float(prof.get('rebuy_step') or step or 0.015)
-    if _floor and float(_floor) > 0 and sell < float(_floor):
-        sell = round(float(_floor), nd)
-        buy = round(round(sell - _rstep, nd) / tick) * tick
-        buy = round(buy, nd)
-        step = round(sell - buy, nd)
+    _mxb = prof.get('max_buy_price')
     _bt = prof.get('buyback_target_price')
-    if _bt and float(_bt) > 0 and float(_bt) < sell:
-        buy = round(float(_bt), nd)
-        step = round(sell - buy, nd)
+    _floor_v = float(_floor) if _floor else 0.0
+    _mxb_v = float(_mxb) if _mxb else 0.0
+    _user_gate = {
+        'min_sell_price': _floor_v or None, 'max_buy_price': _mxb_v or None,
+        'buyback_target_price': float(_bt) if _bt else None,
+        'sell_blocked': bool(_floor_v > 0 and sell < _floor_v),
+        'buy_blocked': bool(_mxb_v > 0 and buy > _mxb_v),
+        'note': '信号照发；下单前按用户价格条件拦截' if (_floor_v or _mxb_v) else '未设用户价格闸',
+    }
     spread = (sell - buy) / px * 100.0
     # 费用下限：个股双边印花税+佣金约 0.11%，至少留 1% 空间
     can_use_raw = h.get('can_use')
@@ -415,12 +418,17 @@ def plan_t(h, state=None, lot=LOT, diag=None):
         'stop_up_pct': max(float((pre or {}).get('stop_up_pct') or 0.0), 0.5 if full_roll else 0.0),
         'no_defer': bool((pre or {}).get('strong_next') or full_roll),
         'abandon_enabled': False,   # FULL_ROLL_DEFER 尾盘放弃由 qmt_order_monitor.full_roll_abandon_pct 控制(默认关)
+        'user_gate': _user_gate,
         'why': ('%s%s[%s]：现价%.3f 高抛%.3f→低吸%.3f(差价%.3f元/%.2f%%) 每次%d股(占底仓%.1f%%)；'
-                '%s；%s；%s；%s' % (c6,
+                '%s；%s；%s；%s%s' % (c6,
                                    '满仓滚动反T(有卖必买回)' if full_roll else '小仓位滚动反T',
                                    tier_why, px, sell, buy, sell - buy, spread, q,
                                    q / qty * 100, rebuy_why,
-                                   (dyn_lot or {}).get('why') or '', vp_text, pre_text)),
+                                   (dyn_lot or {}).get('why') or '', vp_text, pre_text,
+                                   ('；⚠ 下单前闸：%s' % (
+                                       '卖价<最低卖价%.3f' % _floor_v if _user_gate['sell_blocked']
+                                       else ('买价>最高买价%.3f' % _mxb_v if _user_gate['buy_blocked']
+                                             else '条件满足可成交'))) if (_floor_v or _mxb_v) else '')),
         'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
     }
 
@@ -485,14 +493,24 @@ def plan_forward_t(h, state=None, diag=None):
     except Exception:  # noqa: BLE001
         _off, _vr, _vol_note, _amt, _bk, _bk_amp = 3, 1.0, "", 0.0, "", 0.0
     _limit = round(min(trig, px) - _off * 0.001, 3)
+    _mxb = float(prof.get('max_buy_price') or 0)
+    _msp = float(prof.get('min_sell_price') or 0)
+    _ug = {'min_sell_price': _msp or None, 'max_buy_price': _mxb or None,
+           'buy_blocked': bool(_mxb > 0 and _limit > _mxb),
+           'sell_blocked': bool(_msp > 0 and tgt < _msp),
+           'note': '信号照发；下单前按用户价格条件拦截' if (_msp or _mxb) else '未设用户价格闸'}
     return {'code': c6, 'action': 'ETF_FWD', 'price': px, 'sell_price': tgt,
             'buy_limit': _limit, 'qty': qty, 'buy_below': trig, 'slope_2min_pct': round(slope_pct, 3),
             'vr_1m': _vr, 'offset_ticks': _off, 'amount_yi': _amt, 'vol_note': _vol_note,
-            'bucket': _bk, 'bucket_amp': _bk_amp,
+            'bucket': _bk, 'bucket_amp': _bk_amp, 'user_gate': _ug,
             'price_src': src, 'why': ('低开%.3f<%.3f 且2min斜率%+.2f%%不再下行→低吸挂买%d@%.3f/卖%.3f'
-                                     '（%s，%s桶%.2fx，额%.2f亿）'
+                                     '（%s，%s桶%.2fx，额%.2f亿）%s'
                                      % (px, trig, slope_pct, qty, _limit, tgt, _vol_note,
-                                        _bk or "-", _bk_amp or 0, _amt))}
+                                        _bk or "-", _bk_amp or 0, _amt,
+                                        ('；⚠ 下单前闸：%s' % (
+                                            '买价>最高买价%.3f' % _mxb if _ug['buy_blocked']
+                                            else ('卖价<最低卖价%.3f' % _msp if _ug['sell_blocked']
+                                                  else '条件满足可成交'))) if (_msp or _mxb) else ''))}
 
 
 plan_etf = plan_t   # 兼容旧调用名

@@ -212,6 +212,14 @@ BUILTIN_COMMANDS = [
      "desc": "t/t_timing.py --code 588170 —— 读1m分时按5/10min量能桶输出 DO_T/WATCH/WAIT",
      "argv": ["{python}", "{smalltools}/t/t_timing.py", "--code", "588170"],
      "cwd": "{repo}"},
+    {"group": "做T复现", "name": "588170 三情景预测",
+     "desc": "t/t_scenario.py 588170 —— 低开/平开/高开三档区间与概率（9:25竞价/9:30开盘可修正）",
+     "argv": ["{python}", "{smalltools}/t/t_scenario.py", "588170"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "做T信号推送APK(示例)",
+     "desc": "t/t_signal_push.py --test —— 信号照发，经中继箱 signal 通道推 APK（价格条件只在下单前拦截）",
+     "argv": ["{python}", "{smalltools}/t/t_signal_push.py", "--test"],
+     "cwd": "{repo}"},
 ]
 
 

@@ -1622,6 +1622,19 @@ def _fwd_t_once(dry=False):
         print("[低开正T] 失败: %s %s" % (type(e).__name__, e))
 
 
+def _t_signal_push_once(dry=False):
+    """2026-12-28 §277：把做T策略信号推 APK（信号照发，价格条件只在下单前拦截）。
+
+    与短T出场/做T时机同节奏（默认 2 分钟一轮），内部按票 cooldown 600s 去重，
+    走 push_channel → 中继箱 signal 通道，不新增 APK 页面读 PC 缓存。
+    """
+    try:
+        from t import t_signal_push as _SP
+        _SP.push_signals(dry=dry)
+    except Exception as e:  # noqa: BLE001
+        print("[做T信号推送] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+
+
 def _refresh_qmt_auth():
     """常驻续期 PC 授权令牌/心跳（2026-12-11）。
 
@@ -1715,6 +1728,7 @@ def main():
             _short_t_exit_once(dry=args.dry)
             _t_timing_once(dry=args.dry)
             _fwd_t_once(dry=args.dry)
+            _t_signal_push_once(dry=args.dry)
             _trail_alert_once(dry=args.dry)
             left = args.interval
             while left > 0:
@@ -1723,6 +1737,7 @@ def main():
                 left -= step
                 _short_t_exit_once(dry=args.dry)
                 _t_timing_once(dry=args.dry)
+                _t_signal_push_once(dry=args.dry)
                 _trail_n += 1
                 if _trail_n >= _trail_every:
                     _trail_n = 0

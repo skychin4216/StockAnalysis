@@ -350,6 +350,12 @@ def common_param_groups(user_cfg=None):
             ("fwd_stop_down_pct", "正T止损", "-%.1f%%" % (100 * FWD_STOP_DOWN_PCT), "跌破离场"),
             ("fwd_take_up_pct", "正T止盈", "+%.3f 元" % FWD_TAKE_UP_PCT, "或 14:45 强制离场"),
         ]),
+        ("下单前价格闸（单票档案）", [
+            ("min_sell_price", "最低卖出价", "按票设置（操作参数窗→低档卖价）",
+             "信号照发；仅写 QMT 订单前拦截卖价低于此值的单，落 data/records/t_order_gate.json"),
+            ("max_buy_price", "最高买入价", "按票设置（操作参数窗→最高买价）",
+             "信号照发；仅写 QMT 订单前拦截买价高于此值的单；0=不设"),
+        ]),
     ]
 
 

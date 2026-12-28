@@ -298,6 +298,16 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
     - route='local_only'：非 QMT 账户的做T/解套/波段信号，仅写 local_only_orders.json
     """
     orders = [o for o in (orders or []) if o]
+    # 2026-12-28 §275：信号照发，用户最低卖价/最高买价只在「生成 QMT 订单之前」拦截。
+    # 放在最前面：被拦截单既不进 QMT orders.json，也不进 local_only 留痕。
+    try:
+        from t import t_order_gate as _GATE
+        orders, _blocked = _GATE.filter_orders(orders, reason=reason)
+        if _blocked:
+            print("[下单价格闸] %s 拦截 %d 笔：%s" % (
+                reason, len(_blocked), "；".join(b["block_reason"] for b in _blocked)), flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("[下单价格闸] 异常放行（不影响主链）：%s" % str(e)[:120], flush=True)
     # 2026-12-25 用户定稿：
     #   · 选股（任意周期）与账户无交集，一律可推 QMT；
     #   · 做T/解套/波段所有账户都执行（本地留痕），但只把 qmt_live 账户信号推 QMT。

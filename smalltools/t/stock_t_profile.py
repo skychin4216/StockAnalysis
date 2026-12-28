@@ -33,7 +33,8 @@ DEFAULTS = {
     'min_spread_pct': 1.0,   # 差价下限%（防止费用吃掉）
     'lotMode': 'static',     # static=固定 lot / dynamic=分仓滚动(上限20%持仓) / full_roll=满仓滚动(有卖必买回)
     # 2026-12-27 用户自定义价位/股数覆盖（UI 可编辑，优先于模型档位）
-    'min_sell_price': None,  # 绝对最低卖出价/低档卖价：模型卖档低于本价时抬高到本价（反弹预期）
+    'min_sell_price': None,  # 用户最低卖出价：仅作 QMT 下单前硬闸（信号照发，低于此价不成交）
+    'max_buy_price': None,   # 用户最高买入价：仅作 QMT 下单前硬闸（信号照发，高于此价不成交）
     'sell_price_hi': None,   # 高档卖价：卖价达到本价时按 sell_qty_range 高档股数卖出（如 0.750）
     'sell_qty_range': None,  # [低档卖量, 高档卖量]，按卖价在 min_sell_price~sell_price_hi 间插值，非强制最低卖出量
     'daily_max_sell_qty': None,  # 当日累计最多卖出股数（含反T+正T）
