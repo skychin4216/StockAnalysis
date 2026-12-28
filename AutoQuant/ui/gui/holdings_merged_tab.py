@@ -1127,7 +1127,98 @@ def open_t_profile_dialog(parent, code6):
                     _it.widget().setVisible(_vis)
     ed["opMode"].currentIndexChanged.connect(lambda _i: _apply_mode_visibility())
     _apply_mode_visibility()
+
+    # ── 2026-12-28：单票全面分析报告（M1~M7，默认应用；用户改过参数须点「应用报告参数」） ──
+    import threading
+    _orig = {"spread": float(ed["spread"].value()), "lot": int(ed["lot"].value()),
+             "minSell": float(ed["minSell"].value()), "fwdBuyBelow": float(ed["fwdBuyBelow"].value())}
+    _job = {"done": False, "doc": None, "err": None, "modified": False}
+
+    def _user_modified():
+        return (abs(ed["spread"].value() - _orig["spread"]) > 1e-9
+                or int(ed["lot"].value()) != _orig["lot"]
+                or abs(ed["minSell"].value() - _orig["minSell"]) > 1e-9
+                or abs(ed["fwdBuyBelow"].value() - _orig["fwdBuyBelow"]) > 1e-9)
+
+    def _sync_report_ed(sugg):
+        for _k, _f in (("spread", "spread"), ("lot", "lot"),
+                       ("minSell", "min_sell_price"), ("fwdBuyBelow", "fwd_buy_below")):
+            if sugg.get(_f) is not None and _k in ed:
+                ed[_k].setValue(float(sugg[_f]))
+        _orig.update(spread=float(ed["spread"].value()), lot=int(ed["lot"].value()),
+                     minSell=float(ed["minSell"].value()),
+                     fwdBuyBelow=float(ed["fwdBuyBelow"].value()))
+
+    def _on_deep_report():
+        try:
+            from analysis import stock_deep_analysis as SDA
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(d, "全面分析不可用", str(e)[:160])
+            return
+        _job.update(done=False, doc=None, err=None, modified=_user_modified())
+
+        def _run():
+            try:
+                _job["doc"] = SDA.analyze(code, apply_profile=not _job["modified"])
+            except Exception as e:  # noqa: BLE001
+                _job["err"] = str(e)
+            finally:
+                _job["done"] = True
+
+        threading.Thread(target=_run, daemon=True).start()
+        _btn_report.setEnabled(False)
+        rpt = QDialog(d)
+        rpt.setWindowTitle("全面分析报告 · %s" % code)
+        rpt.setWindowFlags(rpt.windowFlags() | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint)
+        rpt.setSizeGripEnabled(True)
+        rpt.resize(960, 740)
+        rlay = QVBoxLayout(rpt)
+        rtxt = QTextEdit(rpt)
+        rtxt.setReadOnly(True)
+        rtxt.setPlainText("⏳ 正在生成 %s 全面分析报告（本地量化 + CodeBuddy/LLM 产业段，约 10~25 秒）…" % code)
+        rlay.addWidget(rtxt, 1)
+        rbb = QDialogButtonBox()
+        _btn_apply_rpt = QPushButton("💾 应用报告参数")
+        _btn_apply_rpt.setEnabled(False)
+        _btn_close_rpt = QPushButton("关闭")
+        rbb.addButton(_btn_apply_rpt, QDialogButtonBox.AcceptRole)
+        rbb.addButton(_btn_close_rpt, QDialogButtonBox.RejectRole)
+        rlay.addWidget(rbb)
+        _btn_close_rpt.clicked.connect(rpt.reject)
+
+        def _poll():
+            if not _job["done"]:
+                return
+            _timer.stop()
+            _btn_report.setEnabled(True)
+            if _job["err"] or not _job["doc"] or _job["doc"].get("error"):
+                rtxt.setPlainText("分析失败：%s" % (_job["err"] or (_job["doc"] or {}).get("error")))
+                return
+            rtxt.setPlainText(SDA.to_markdown(_job["doc"]))
+            _btn_apply_rpt.setEnabled(True)
+            if _job["modified"]:
+                _btn_apply_rpt.setText("💾 应用报告参数（覆盖我改的值）")
+            else:
+                _btn_apply_rpt.setText("💾 应用报告参数（已默认应用）")
+
+        _timer = QTimer(rpt)
+        _timer.timeout.connect(_poll)
+        _timer.start(200)
+        rpt.exec_()
+        if rpt.result() == QDialog.Accepted and (_job.get("doc") or {}).get("M5_t_params"):
+            _sugg = _job["doc"]["M5_t_params"].get("suggested") or {}
+            _patch = {k: v for k, v in _sugg.items() if k in (
+                "spread", "lot", "min_sell_price", "fwd_buy_below",
+                "fwd_offset_ticks", "fwd_vr_shrink", "fwd_vr_expand",
+                "timing_bucket_min", "timing_hot_amp", "timing_cold_amp")}
+            if _patch:
+                STP.update(code, _patch)
+            _sync_report_ed(_patch)
+
     bb = QDialogButtonBox()
+    _btn_report = QPushButton("📋 全面分析报告")
+    _btn_report.clicked.connect(_on_deep_report)
+    bb.addButton(_btn_report, QDialogButtonBox.ActionRole)
     _btn_save = QPushButton("💾 保存参数")
     _btn_save.setDefault(True)
     _btn_cancel = QPushButton("取消")

@@ -1512,7 +1512,8 @@ def push_tplan(dry=False, log=None):
 HB_INTERVAL = 300
 # 2026-12-08 用户要求：短T出场挂进持仓管理，交易时段每 10 分钟跑一次。
 # 不提高本守护 1h 业务轮询节奏（会连带改推送/资金流频率），而是在两轮之间插入快循环。
-ST_INTERVAL = int(os.environ.get("SHORT_T_EXIT_INTERVAL", "600") or 600)
+# 2026-12-28 §274：做T轮询 10分钟→2分钟（1~3分钟区间，SHORT_T_EXIT_INTERVAL 可调 60/120/180）
+ST_INTERVAL = int(os.environ.get("SHORT_T_EXIT_INTERVAL", "120") or 120)
 
 
 def _ensure_daily_kline_once():
@@ -1591,6 +1592,20 @@ def _short_t_exit_once(dry=False):
         _STE.run(apply=(not dry), live=(str(os.environ.get("TRADE_LIVE", "0")).strip() == "1"))
     except Exception as e:  # noqa: BLE001
         print("[短T出场] 失败: %s %s" % (type(e).__name__, e))
+
+
+def _t_timing_once(dry=False):
+    """1~3 分钟做T时机评估：读分时图 + 5/10min 量能分桶，落 data/t_timing_latest.json。"""
+    try:
+        if not in_trading_time():
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from t import t_timing as _TT
+        print(_TT.line(_TT.evaluate("588170", save=not dry)), flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("[做T时机] 失败: %s %s" % (type(e).__name__, e))
 
 
 def _fwd_t_once(dry=False):
@@ -1693,8 +1708,12 @@ def main():
                 tick_push.sync_request()
             except Exception:  # noqa: BLE001
                 pass
-            # 短T出场：交易时段内每 ST_INTERVAL（默认10分钟）一次
+            # 短T出场 + 5/10min 量能时机：交易时段内每 ST_INTERVAL（默认2分钟）一次
+            # 冲高回落提醒仍按原10分钟节奏，避免2分钟轮询导致重复推送
+            _trail_every = max(1, 600 // ST_INTERVAL)
+            _trail_n = 0
             _short_t_exit_once(dry=args.dry)
+            _t_timing_once(dry=args.dry)
             _fwd_t_once(dry=args.dry)
             _trail_alert_once(dry=args.dry)
             left = args.interval
@@ -1703,7 +1722,11 @@ def main():
                 _sleep_with_heartbeat(step, dry=args.dry)
                 left -= step
                 _short_t_exit_once(dry=args.dry)
-                _trail_alert_once(dry=args.dry)
+                _t_timing_once(dry=args.dry)
+                _trail_n += 1
+                if _trail_n >= _trail_every:
+                    _trail_n = 0
+                    _trail_alert_once(dry=args.dry)
     else:
         return run_once(force_push=args.force, dry=args.dry)
 

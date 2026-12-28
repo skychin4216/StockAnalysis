@@ -478,17 +478,21 @@ def plan_forward_t(h, state=None, diag=None):
         _off = int(_TC.FWD_BUY_OFFSET_TICKS)
         _vr = _VP.intraday_vr(c6, n=int(_TC.FWD_VR_WINDOW))
         _off, _vol_note = _VP.adjust_offset(_off, _vr)
-        _snap = _VP.live_snapshot(c6)
+        _snap = _VP.live_snapshot(c6, int(_TC.T_VOL_BUCKET_MIN))
         _amt = _snap.get("amount_yi") or 0.0
+        _bk = _snap.get("bucket") or ""
+        _bk_amp = _snap.get("hist_vol_mult")
     except Exception:  # noqa: BLE001
-        _off, _vr, _vol_note, _amt = 3, 1.0, "", 0.0
+        _off, _vr, _vol_note, _amt, _bk, _bk_amp = 3, 1.0, "", 0.0, "", 0.0
     _limit = round(min(trig, px) - _off * 0.001, 3)
     return {'code': c6, 'action': 'ETF_FWD', 'price': px, 'sell_price': tgt,
             'buy_limit': _limit, 'qty': qty, 'buy_below': trig, 'slope_2min_pct': round(slope_pct, 3),
             'vr_1m': _vr, 'offset_ticks': _off, 'amount_yi': _amt, 'vol_note': _vol_note,
+            'bucket': _bk, 'bucket_amp': _bk_amp,
             'price_src': src, 'why': ('低开%.3f<%.3f 且2min斜率%+.2f%%不再下行→低吸挂买%d@%.3f/卖%.3f'
-                                     '（%s，额%.2f亿）'
-                                     % (px, trig, slope_pct, qty, _limit, tgt, _vol_note, _amt))}
+                                     '（%s，%s桶%.2fx，额%.2f亿）'
+                                     % (px, trig, slope_pct, qty, _limit, tgt, _vol_note,
+                                        _bk or "-", _bk_amp or 0, _amt))}
 
 
 plan_etf = plan_t   # 兼容旧调用名
