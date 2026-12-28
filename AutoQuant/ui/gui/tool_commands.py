@@ -204,6 +204,14 @@ BUILTIN_COMMANDS = [
      "desc": "t/t_common.py —— 显示 14:45 截止/统计自动分桶与最佳启动窗口（可在做T参数弹窗覆盖）",
      "argv": ["{python}", "{smalltools}/t/t_common.py"],
      "cwd": "{repo}"},
+    {"group": "做T复现", "name": "588170 全面分析报告",
+     "desc": "stock_deep_analysis.py --code 588170 —— M1~M7 七节报告，默认写回做T参数（M4 走 CodeBuddy/LLM）",
+     "argv": ["{python}", "{smalltools}/analysis/stock_deep_analysis.py", "--code", "588170", "--print"],
+     "cwd": "{repo}"},
+    {"group": "做T复现", "name": "588170 做T时机(5/10min桶)",
+     "desc": "t/t_timing.py --code 588170 —— 读1m分时按5/10min量能桶输出 DO_T/WATCH/WAIT",
+     "argv": ["{python}", "{smalltools}/t/t_timing.py", "--code", "588170"],
+     "cwd": "{repo}"},
 ]
 
 
