@@ -152,12 +152,21 @@ def _filled_ids(fills=None, id2rm=None):
 
 
 def _new_order(code, name, side, qty, price, reason, sim=None):
+    """构造一条低开正T桥接订单，统一交由 qmt_bridge_order.build_order 生成 id/remark。
+
+    tag_prefix='FWD_T' 使监控器能区分正T腿与反T REVT 腿；sim 非 None 时走模拟标记，
+    不污染实盘 fills.json。
+    """
     from live import qmt_bridge_order as QBO
     return QBO.build_order(str(code)[-6:], name, side, qty, price,
                            reason=reason, sim=sim, tag_prefix="FWD_T")
 
 
 def _submit(orders, dry=False, reason="低开正T"):
+    """按买卖方向把订单写进共享文件桥 orders.json（唯一入口在 qmt_bridge_order）。
+
+    买单走 submit_buy_orders、卖单走 submit_sell_orders；dry=True 只做演算不落盘。
+    """
     if not orders or dry:
         return {"ok": True, "submitted": 0, "dry": True}
     from live import qmt_bridge_order as QBO
@@ -167,6 +176,7 @@ def _submit(orders, dry=False, reason="低开正T"):
 
 
 def _cancel(remarks, dry=False, reason="低开正T超时/止损"):
+    """按 remark（user_order_id）撤单；QMT 侧只认 remark，故调用方须先做 id→remark 换算。"""
     if not remarks or dry:
         return {"ok": True, "dry": True}
     from live import qmt_bridge_order as QBO

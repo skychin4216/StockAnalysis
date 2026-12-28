@@ -5,6 +5,8 @@
   · 5min 成交额占当日累计 / 历史同桶均值 amp>=1.3 → 后5min 振幅 0.690% / 后10min 0.984%
   · amp<=0.7（地量）                          → 后5min 振幅 0.349% / 后10min 0.516%
 故：把 5/10min 量能放大桶作为「可做T时段」加分，地量桶观望；仍不做硬买卖闸。
+2026-12-28 §277：叠加「个股量能相对大盘≥+10% / 5日放量≥1.3x」日线软信号（t_rel_volume），
+仅作展示与振幅参考，不把放量做成硬闸（沿用 §272 实测结论）。
 """
 import io
 import json
@@ -78,11 +80,20 @@ def evaluate(code="588170", save=False):
     else:
         verdict, base = "WATCH", "5min量能常态(%.2fx)" % amp
     _off, vnote = VP.adjust_offset(TC.FWD_BUY_OFFSET_TICKS, vr)
+    # 2026-12-28 §277：叠加「个股量能相对大盘」日线特征（软信号，不改 verdict 硬结论）
+    try:
+        from t import t_rel_volume as RV
+        rv = RV.relative_volume(code) or {}
+    except Exception:  # noqa: BLE001
+        rv = {}
+    if rv:
+        base += "｜相对量能%+.1f%%(%s,5日最大/20日中位%.2fx)" % (
+            rv["rel_vol"], rv["label"], rv["spike"])
     doc = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"), "code": str(code)[-6:],
         "price": px, "bars_today": len(bars), "slope_2min_pct": slope2,
         "vr_1m": vr, "vol_note": vnote, "fwd_offset_ticks": _off,
-        "bucket_5m": b5, "bucket_10m": b10,
+        "bucket_5m": b5, "bucket_10m": b10, "rel_vol": rv,
         "verdict": verdict, "reason": base,
         "amount_yi": round(sum(float(b.get("v") or 0) * float(b.get("c") or 0)
                                for b in bars) / 1e8, 3),

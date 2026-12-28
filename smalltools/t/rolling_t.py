@@ -34,6 +34,7 @@ MIN_SPREAD_PCT = 1.2 # 高抛-低吸最小差价%(覆盖费用+缓冲)
 
 
 def _load(p, default=None):
+    """安全读 JSON：文件缺失/损坏时返回 default，不让单次守护轮询中断。"""
     try:
         return json.load(open(p, encoding='utf-8'))
     except Exception:  # noqa: BLE001
@@ -41,6 +42,7 @@ def _load(p, default=None):
 
 
 def _dump(p, obj):
+    """原子写 JSON：先写同目录 .tmp 再 os.replace，避免读方撞上半截文件。"""
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = p + '.tmp'
     json.dump(obj, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False)
@@ -48,6 +50,7 @@ def _dump(p, obj):
 
 
 def _snaps(code):
+    """按票分片读取近 400 根日线（kline_store.load_store_for），绝不静默回退全量库。"""
     try:
         from kline import kline_store as KS
         st = KS.load_store_for([code], bars=400) or {}
@@ -176,12 +179,21 @@ def _levels(code, px, snaps):
 
 
 def _daily_allowed(code6, state):
+    """单日轮次上限闸：同一只票一天最多 3 轮反T，防过度交易。
+
+    state 落盘在 data/cache/etf_t_state.json，按 `days[今天][code6]` 累计已开轮次；
+    返回 (是否允许开新轮, 当日计数 dict)。
+    """
     today = time.strftime('%Y-%m-%d')
     d = state.setdefault('days', {}).setdefault(today, {})
     return int(d.get(code6) or 0) < 3, d
 
 
 def _in_window(window):
+    """按单票档案 window=['09:45','14:30'] 判断当前 HHMM 是否落在允许做T时段。
+
+    解析失败时保守放行（True），由其它闸（截止/轮次/价差）继续约束。
+    """
     try:
         hhmm = int(time.strftime('%H%M'))
         lo = int(str(window[0]).replace(':', ''))
@@ -517,6 +529,11 @@ plan_etf = plan_t   # 兼容旧调用名
 
 
 def make_plan(lot=LOT):
+    """遍历 data/holdings.json 中为 tt/t（或未设操作模式）的持仓生成当日反T计划。
+
+    逐只调用 plan_t()；异常单独吞掉不影响其它票；诊断原因写入 preflight_skips；
+    最终落盘 data/t_plans/etf_t_plan.json（submit() 与计划书共用）。
+    """
     holds = _load(HOLDINGS, []) or []
     state = _load(STATE) or {}
     rows = []

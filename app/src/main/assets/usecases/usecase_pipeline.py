@@ -198,6 +198,11 @@ def _dag_ev(pipeline, node="", module="", event="", out=None, inp=None,
 # XML 解析
 # ──────────────────────────────────────────────────────────────────────────
 class Node:
+    """DAG 中的单个算法节点：id 用于 stage 输出寻址，module 分派到 NODE_IMPLS 实现。
+
+    config 来自 XML `<config><param name=... value=.../></config>`，全部为字符串，
+    由各节点实现自行转型；APK 端同名节点读同一份 XML，保证双端口径一致。
+    """
     __slots__ = ("id", "name", "module", "config")
 
     def __init__(self, node_id, name, module, config):
@@ -231,7 +236,12 @@ class Pipeline:
             self.deps.setdefault(dst, set()).add(src)
 
     def build(self):
-        """Kahn 拓扑排序（保留并行节点的稳定顺序）。"""
+        """Kahn 拓扑排序，确定节点的执行顺序 `self.order`。
+
+        入口为入度 0 的节点（无上游依赖），每执行一个节点就将其后继入度 -1；
+        同层就绪节点按 XML 中出现顺序 `_xml_index` 稳定排序，保证多次回放结果一致。
+        若最终排序数 < 节点总数，说明 XML Link 构成环，直接抛 ValueError 而非静默丢节点。
+        """
         deg = {nid: len(self.deps.get(nid, ())) for nid in self.nodes}
         out = {nid: [] for nid in self.nodes}
         for src, dst in self.links:
@@ -370,6 +380,11 @@ _DROP_SET = set(x.strip() for x in os.environ.get("PHASE_DROP", "").split(",") i
 
 
 def register(*modules):
+    """节点注册表装饰器：一个实现函数可绑定多个 XML module 名（兼容历史别名）。
+
+    注册后 `NODE_IMPLS[module] = fn(ctx, node, inputs) -> output`，
+    UseCaseRunner.run() 按拓扑序查表执行并把输出写入 ctx.stage(node.id, ...)。
+    """
     def deco(fn):
         for m in modules:
             NODE_IMPLS[m] = fn
@@ -1177,6 +1192,13 @@ def _reversal_score(snaps):
 # ──────────────────────────────────────────────────────────────────────────
 @register("volume_price_factor")
 def _volume_price_factor(ctx, node, inputs):
+    """量价因子节点：相对基准(默认沪深300)的风格强度 + 量能确认，输出 n_vp。
+
+    三类规则：① 量能确认——相对近 n_days 均量放大且成交额同步，赋予加分；
+    ② 无量/缩量或相对强弱走弱则扣分；③ 牛市(auto 模式)额外给「相对强+低价前排」
+    龙头加分。震荡/熊市 auto 只保留惩罚项（实证：追强加分在低吸链为负贡献）。
+    支持 overrides.enabled=false 做 A/B 纯透传对照，不修改 XML。
+    """
     cfg = node.config or {}
     # 对拍开关：XML 无 enabled 时默认启用；拟合实验用 overrides 注入
     # {volume_price_factor: {enabled: "false"}} 即"未加量价因子"对照组（纯透传）。
@@ -7454,6 +7476,13 @@ def _eval_if(cond, ctx):
 
 
 class UseCaseRunner:
+    """单个 usecase 的执行器：按 `<steps>` 顺序跑各 pipeline，共享同一 Ctx。
+
+    与 APK `UseCaseLoader.run()` 对齐：ctx.stage_outputs 以 node_id 为键跨 pipeline
+    传递，支持 seed_stage_outputs 预置上游结果、overrides 无侵入调参；
+    `run(with_stages=True)` 额外返回每个节点的中间输出供逐节点归因诊断。
+    """
+
     def __init__(self, usecase_id, cache=None, asof=None, all_dates=None,
                  date_to_idx=None, period="short", overrides=None,
                  seed_stage_outputs=None):

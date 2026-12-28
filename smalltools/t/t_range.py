@@ -94,6 +94,7 @@ def snaps_of(code, days=160):
 
 
 def _median(xs):
+    """中位数（做T振幅/上下影估计的抗异常值统计量），空列表返回 0.0。"""
     xs = sorted(xs)
     n = len(xs)
     if not n:
@@ -713,6 +714,7 @@ def build_plan(code, lookback=20, market_shift=None):
 
 
 def save_plan(plan):
+    """把单票次日计划并入 `data/t_plans/YYYY-MM-DD.json` 的 plans 字典（同日增量合并）。"""
     os.makedirs(PLAN_DIR, exist_ok=True)
     p = os.path.join(PLAN_DIR, "%s.json" % datetime.now().strftime("%Y-%m-%d"))
     try:

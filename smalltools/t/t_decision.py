@@ -127,6 +127,12 @@ def gap_pct(prev_close, open_):
 
 
 def _match(gap, state):
+    """按「开盘缺口 × 大盘状态」命中首条实证规则（RULES 自上而下优先级）。
+
+    gap：gap_pct() 得到的开盘缺口%，左闭右开区间 [gap_lo, gap_hi)；
+    state：大盘状态 BULLISH/OSCILLATION/BEARISH/CRASH，规则 states=None 表示全状态通用。
+    无命中时回落最后一条兜底规则（HOLD），保证任何行情都有确定动作。
+    """
     for r in RULES:
         if r["gap_lo"] <= gap < r["gap_hi"] and (r["states"] is None or state in r["states"]):
             return r
@@ -338,6 +344,12 @@ _SHADOW = [
 
 
 def _shadow_est(g):
+    """按开盘缺口分桶估计当日上下影线幅度（单位 %，由 2020 年起全池实证拟合）。
+
+    _SHADOW 每行 = (缺口下界, 缺口上界, 下影%, 上影%)：低开时下影更深（适合等回踩低吸），
+    高开时上影更长（适合冲高反T）；未落入任何桶时用 (0.9%, 1.0%) 保守默认。
+    这两个估计值决定 decide() 的 buy_zone / sell_zone 挂单价偏移。
+    """
     for lo, hi, lsh, ush in _SHADOW:
         if lo <= g < hi:
             return lsh, ush
@@ -370,6 +382,10 @@ def _kdj_last(snaps, n=9):
 
 
 def _pos_overbought_note(pos):
+    """把超买指标拼成可读依据：%b>0.85（布林上轨外）、J>100、RSI6>80。
+
+    仅用于生成决策说明文本，不参与 BUY/SELL/HOLD 判定；三项都不命中时返回「超买」。
+    """
     if not pos:
         return "超买"
     bits = []

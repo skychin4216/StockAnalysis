@@ -107,6 +107,10 @@ def _recent_drop(bench, n=5):
 
 
 def _state3(bench):
+    """调用市场三态引擎判大盘 BULLISH/OSCILLATION/BEARISH/CRASH；异常回落「中线」。
+
+    三态是 regime 系数与仓位档的单一入口，本地兜底保证选股链不会因指数缺数据中断。
+    """
     try:
         from market.market_env import state3
         return state3(bench)
@@ -115,6 +119,11 @@ def _state3(bench):
 
 
 def _pos60(snaps):
+    """60 日区间位置 = (现价 - 60日最低) / (60日最高 - 60日最低) × 100。
+
+    用于 regime 闸门的高位/低位判据（高位降系数防追高、低位放宽）；
+    少于 20 根 K 线或高低重复时返回 None 表示「样本不足，不施加该判据」。
+    """
     if not snaps or len(snaps) < 20:
         return None
     win = snaps[-60:] if len(snaps) >= 60 else snaps

@@ -149,10 +149,16 @@ def _features(snaps, bench):
 
 
 def _gap_key(gap, thr):
+    """把开盘缺口%离散成三档：低开(<=-thr) / 平开 / 高开(>=thr)。"""
     return "低开" if gap <= -thr else ("高开" if gap >= thr else "平开")
 
 
 def _gap_threshold(close):
+    """平开判定阈值%：取 0.30% 与 1.5 个最小报价单位(tick)的较大者。
+
+    低价 ETF(close<1) tick=0.001、高价股 tick=0.01，避免把 1~2 个 tick 的噪声
+    误判成「低开/高开」，导致三情景概率被无意义地翻转。
+    """
     tick = 0.001 if close < 1 else 0.01
     return max(0.30, 1.5 * tick / max(close, 0.01) * 100)
 
@@ -192,6 +198,14 @@ def _hist_gap_stats(snaps, thr):
 
 
 def _one_scenario(key, base, amp, up, gap_pct, prob, why):
+    """由「缺口锚点 + 历史振幅 + 上影占比」拼出单档情景区间与买卖分档。
+
+    anchor = 昨收 × (1 + 典型缺口%)，区间不对称分配：
+      pred_low  = anchor × (1 - amp × (1 - up))   下影方向
+      pred_high = anchor × (1 + amp × up)         上影方向
+    其中 up=(high-open)/(high-low) 来自该档历史均值，比对称 ±amp/2 更贴合真实走势；
+    小数位按价格自动取 3 位(<1元 ETF)或 2 位，并复用 t_range.tiers 生成低吸/高抛档。
+    """
     anchor = base * (1 + gap_pct / 100.0)
     lo = anchor * (1 - amp * (1 - up) / 100.0)
     hi = anchor * (1 + amp * up / 100.0)
@@ -236,10 +250,16 @@ def predict(code, stage="T-1收盘", save=False):
     f = _features(snaps, bench)
     if not f:
         return {"error": "末根日线字段不足", "code": TR.full_code(code)}
+    # 2026-12-28 §277：叠加「个股量能相对大盘」日线特征（软倾斜，不做硬闸）
+    try:
+        from t import t_rel_volume as RV
+        rv = RV.relative_volume(code) or {}
+    except Exception:  # noqa: BLE001
+        rv = {}
     base = f["prev_close"]
     thr = _gap_threshold(base)
     hist = _hist_gap_stats(snaps, thr)
-    tilt = _tilt(f)
+    tilt = _clamp(_tilt(f) + _clamp(float(rv.get("rel_vol") or 0) / 80.0, -0.2, 0.2), -1.2, 1.2)
     # 频率先验（Dirichlet 平滑）
     raw = {k: PSEUDO * PRIOR[k] + len(hist[k]["gap"]) for k in KEYS}
     # 特征倾斜（低开 × exp(-tilt)，高开 × exp(+tilt)）
@@ -250,6 +270,9 @@ def predict(code, stage="T-1收盘", save=False):
     # 量能 / 大盘波动 / 均线排列 → 振幅修正
     vr = f["vol_ratio20"]
     vol_k = _clamp(0.85 + 0.15 * vr, 0.85, 1.25)
+    if rv:
+        # 相对大盘放量 → 振幅略放大；缩量 → 略收敛（幅度控制 ±12%，仅软修正）
+        vol_k *= _clamp(1 + 0.12 * _clamp(float(rv["rel_vol"]) / 30.0, -1.0, 1.0), 0.88, 1.12)
     bench_amp = _med([(float(b.get("high") or 0) - float(b.get("low") or 0))
                       / max(float(b.get("close") or 1), 0.01) * 100
                       for b in (bench or [])[-20:] if float(b.get("high") or 0) > 0])
@@ -286,6 +309,7 @@ def predict(code, stage="T-1收盘", save=False):
         "base": base, "gap_threshold_pct": round(thr, 2),
         "dropped_incomplete_bar": dropped, "pred_for_date": "下一交易日",
         "features": f, "tilt": tilt, "bench_code": bcode,
+        "rel_vol": rv,
         "scenarios": scenarios,
         "summary": " ｜ ".join("%s %.1f%% %.3f~%.3f" % (
             s["key"], s["prob"], s["pred_low"], s["pred_high"]) for s in scenarios),
@@ -409,6 +433,7 @@ def refine_open(doc, open_px, first_high=None, first_low=None, first_close=None,
 
 
 def to_text(doc):
+    """把三情景 dict 渲染成 exe 操作参数窗/命令行可读的多行中文卡片。"""
     if not doc or doc.get("error"):
         return "三情景预测不可用：%s" % ((doc or {}).get("error") or "无数据")
     f = doc["features"]

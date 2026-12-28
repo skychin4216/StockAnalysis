@@ -212,6 +212,11 @@ ROTATION_SECTOR_IND = {
 
 
 def load_cache():
+    """加载主日线缓存并按需叠加 EXTRA 增量池。
+
+    防旧数据污染：仅当 EXTRA 中该票末根 K 线日期严格晚于主池末根日期（或主池缺失）
+    才覆盖，避免历史回测快照把最新行情盖掉。
+    """
     cache = json.load(open(CACHE, encoding="utf-8"))
     if os.path.exists(EXTRA):
         for code, ent in json.load(open(EXTRA, encoding="utf-8")).items():
@@ -224,6 +229,7 @@ def load_cache():
 
 
 def board_of(code):
+    """按代码前缀划分交易板块（688=科创板 / 300·301=创业板 / 其余=主板）。"""
     if code.startswith("688"):
         return "科创板"
     if code.startswith(("300", "301")):
