@@ -89,7 +89,8 @@ class EtfTab(QWidget):
             p=DARK,
             toggles=[("持仓成分", False, self._on_filter_change),
                      ("可以埋伏", False, self._on_filter_change)],
-            search_submit=self._on_search, search_text_cb=self._on_search)
+            search_submit=lambda q: self._on_search(q, auto_add=True),
+            search_text_cb=self._on_search)
         layout.addWidget(bar)
         self.om_cb.stateChanged.connect(self._on_filter_change)
         self.p120_cb.stateChanged.connect(self._on_filter_change)
@@ -217,8 +218,19 @@ class EtfTab(QWidget):
         except Exception:  # noqa: BLE001
             return set()
 
-    def _on_search(self, q=None):
+    def _on_search(self, q=None, auto_add=False):
         self._query = (q or "").strip().lower()
+        # 2026-12-28：回车/点搜索时自动在线发现并补充缺失 ETF（不依赖静态基金名单）
+        if auto_add and self._query:
+            try:
+                sys.path.insert(0, py_runner.smalltools_dir() or _SMALLTOOLS)
+                from screen import etf_holdings as _EH
+                _added = _EH.ensure_etf_query(self._query, max_add=3)
+                if _added:
+                    self.status.setText("状态: 自动发现并补充 %d 只 ETF（%s）" % (
+                        len(_added), "、".join(x["code"] for x in _added)))
+            except Exception:  # noqa: BLE001
+                pass
         self._on_filter_change()
 
     def _on_filter_change(self, *_a):

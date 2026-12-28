@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28 12:09",
+ "updated": "2026-12-28 12:31",
  "report_note": "前十大重仓为最新定期披露(季报级)口径，fundmob F10",
  "funds": [
   {
@@ -3322,6 +3322,354 @@
      "chg_date": ""
     }
    ]
+  },
+  {
+   "code": "589910",
+   "name": "科创半导体ETF易方达",
+   "theme": "半导体",
+   "top": [
+    {
+     "code": "688361",
+     "name": "中科飞测",
+     "ratio": 1.05,
+     "chg_type": "新增",
+     "chg_pct": 1.05,
+     "chg_date": ""
+    },
+    {
+     "code": "688072",
+     "name": "拓荆科技",
+     "ratio": 1.01,
+     "chg_type": "新增",
+     "chg_pct": 1.01,
+     "chg_date": ""
+    },
+    {
+     "code": "688012",
+     "name": "中微公司",
+     "ratio": 0.94,
+     "chg_type": "新增",
+     "chg_pct": 0.94,
+     "chg_date": ""
+    },
+    {
+     "code": "688120",
+     "name": "华海清科",
+     "ratio": 0.89,
+     "chg_type": "新增",
+     "chg_pct": 0.89,
+     "chg_date": ""
+    },
+    {
+     "code": "688126",
+     "name": "沪硅产业",
+     "ratio": 0.68,
+     "chg_type": "新增",
+     "chg_pct": 0.68,
+     "chg_date": ""
+    },
+    {
+     "code": "688037",
+     "name": "芯源微",
+     "ratio": 0.64,
+     "chg_type": "新增",
+     "chg_pct": 0.64,
+     "chg_date": ""
+    },
+    {
+     "code": "688019",
+     "name": "安集科技",
+     "ratio": 0.58,
+     "chg_type": "新增",
+     "chg_pct": 0.58,
+     "chg_date": ""
+    },
+    {
+     "code": "688082",
+     "name": "盛美上海",
+     "ratio": 0.49,
+     "chg_type": "新增",
+     "chg_pct": 0.49,
+     "chg_date": ""
+    },
+    {
+     "code": "688200",
+     "name": "华峰测控",
+     "ratio": 0.48,
+     "chg_type": "新增",
+     "chg_pct": 0.48,
+     "chg_date": ""
+    },
+    {
+     "code": "688729",
+     "name": "屹唐股份",
+     "ratio": 0.46,
+     "chg_type": "新增",
+     "chg_pct": 0.46,
+     "chg_date": ""
+    }
+   ]
+  },
+  {
+   "code": "589020",
+   "name": "科创半导体设备ETF鹏华",
+   "theme": "半导体",
+   "top": [
+    {
+     "code": "688120",
+     "name": "华海清科",
+     "ratio": 11.21,
+     "chg_type": "增持",
+     "chg_pct": 0.67,
+     "chg_date": ""
+    },
+    {
+     "code": "688361",
+     "name": "中科飞测",
+     "ratio": 10.64,
+     "chg_type": "增持",
+     "chg_pct": 1.95,
+     "chg_date": ""
+    },
+    {
+     "code": "688012",
+     "name": "中微公司",
+     "ratio": 10.11,
+     "chg_type": "增持",
+     "chg_pct": 0.16,
+     "chg_date": ""
+    },
+    {
+     "code": "688072",
+     "name": "拓荆科技",
+     "ratio": 9.4,
+     "chg_type": "增持",
+     "chg_pct": 2.86,
+     "chg_date": ""
+    },
+    {
+     "code": "688037",
+     "name": "芯源微",
+     "ratio": 6.5,
+     "chg_type": "增持",
+     "chg_pct": 0.76,
+     "chg_date": ""
+    },
+    {
+     "code": "688200",
+     "name": "华峰测控",
+     "ratio": 6.48,
+     "chg_type": "增持",
+     "chg_pct": 0.56,
+     "chg_date": ""
+    },
+    {
+     "code": "688082",
+     "name": "盛美上海",
+     "ratio": 5.22,
+     "chg_type": "增持",
+     "chg_pct": 0.09,
+     "chg_date": ""
+    },
+    {
+     "code": "688126",
+     "name": "沪硅产业",
+     "ratio": 4.8,
+     "chg_type": "减持",
+     "chg_pct": -0.64,
+     "chg_date": ""
+    },
+    {
+     "code": "688019",
+     "name": "安集科技",
+     "ratio": 4.75,
+     "chg_type": "减持",
+     "chg_pct": -0.3,
+     "chg_date": ""
+    },
+    {
+     "code": "688409",
+     "name": "富创精密",
+     "ratio": 3.81,
+     "chg_type": "减持",
+     "chg_pct": -0.82,
+     "chg_date": ""
+    }
+   ]
+  },
+  {
+   "code": "588710",
+   "name": "科创半导体设备ETF华泰柏瑞",
+   "theme": "半导体",
+   "top": [
+    {
+     "code": "688120",
+     "name": "华海清科",
+     "ratio": 11.24,
+     "chg_type": "增持",
+     "chg_pct": 0.86,
+     "chg_date": ""
+    },
+    {
+     "code": "688361",
+     "name": "中科飞测",
+     "ratio": 10.67,
+     "chg_type": "增持",
+     "chg_pct": 2.09,
+     "chg_date": ""
+    },
+    {
+     "code": "688012",
+     "name": "中微公司",
+     "ratio": 10.16,
+     "chg_type": "增持",
+     "chg_pct": 0.18,
+     "chg_date": ""
+    },
+    {
+     "code": "688072",
+     "name": "拓荆科技",
+     "ratio": 9.43,
+     "chg_type": "增持",
+     "chg_pct": 2.58,
+     "chg_date": ""
+    },
+    {
+     "code": "688037",
+     "name": "芯源微",
+     "ratio": 6.55,
+     "chg_type": "增持",
+     "chg_pct": 0.68,
+     "chg_date": ""
+    },
+    {
+     "code": "688200",
+     "name": "华峰测控",
+     "ratio": 6.49,
+     "chg_type": "增持",
+     "chg_pct": 0.34,
+     "chg_date": ""
+    },
+    {
+     "code": "688082",
+     "name": "盛美上海",
+     "ratio": 5.27,
+     "chg_type": "增持",
+     "chg_pct": 0.15,
+     "chg_date": ""
+    },
+    {
+     "code": "688126",
+     "name": "沪硅产业",
+     "ratio": 4.83,
+     "chg_type": "减持",
+     "chg_pct": -0.72,
+     "chg_date": ""
+    },
+    {
+     "code": "688019",
+     "name": "安集科技",
+     "ratio": 4.75,
+     "chg_type": "减持",
+     "chg_pct": -0.39,
+     "chg_date": ""
+    },
+    {
+     "code": "688409",
+     "name": "富创精密",
+     "ratio": 3.83,
+     "chg_type": "减持",
+     "chg_pct": -0.83,
+     "chg_date": ""
+    }
+   ]
+  },
+  {
+   "code": "563000",
+   "name": "中国A50ETF易方达",
+   "theme": "",
+   "top": [
+    {
+     "code": "300750",
+     "name": "宁德时代",
+     "ratio": 7.32,
+     "chg_type": "减持",
+     "chg_pct": -1.2,
+     "chg_date": ""
+    },
+    {
+     "code": "601899",
+     "name": "紫金矿业",
+     "ratio": 6.76,
+     "chg_type": "增持",
+     "chg_pct": 1.75,
+     "chg_date": ""
+    },
+    {
+     "code": "600519",
+     "name": "贵州茅台",
+     "ratio": 5.08,
+     "chg_type": "增持",
+     "chg_pct": 0.65,
+     "chg_date": ""
+    },
+    {
+     "code": "300308",
+     "name": "中际旭创",
+     "ratio": 4.96,
+     "chg_type": "减持",
+     "chg_pct": -2.26,
+     "chg_date": ""
+    },
+    {
+     "code": "688256",
+     "name": "寒武纪",
+     "ratio": 3.49,
+     "chg_type": "减持",
+     "chg_pct": -1.64,
+     "chg_date": ""
+    },
+    {
+     "code": "601138",
+     "name": "工业富联",
+     "ratio": 3.38,
+     "chg_type": "减持",
+     "chg_pct": -0.53,
+     "chg_date": ""
+    },
+    {
+     "code": "603993",
+     "name": "洛阳钼业",
+     "ratio": 3.25,
+     "chg_type": "增持",
+     "chg_pct": 0.29,
+     "chg_date": ""
+    },
+    {
+     "code": "600036",
+     "name": "招商银行",
+     "ratio": 3.17,
+     "chg_type": "新增",
+     "chg_pct": 3.17,
+     "chg_date": ""
+    },
+    {
+     "code": "300502",
+     "name": "新易盛",
+     "ratio": 2.98,
+     "chg_type": "减持",
+     "chg_pct": -1.36,
+     "chg_date": ""
+    },
+    {
+     "code": "688041",
+     "name": "海光信息",
+     "ratio": 2.9,
+     "chg_type": "减持",
+     "chg_pct": -1.53,
+     "chg_date": ""
+    }
+   ]
   }
  ],
  "stocks": {
@@ -3333,10 +3681,11 @@
     "515070",
     "515260",
     "510050",
-    "588000"
+    "588000",
+    "563000"
    ],
-   "sum_ratio": 43.5,
-   "n": 6,
+   "sum_ratio": 47.0,
+   "n": 7,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -3363,10 +3712,13 @@
     "159995",
     "515260",
     "588000",
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 35.5,
-   "n": 5,
+   "sum_ratio": 56.7,
+   "n": 8,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -3424,10 +3776,11 @@
     "159995",
     "515070",
     "515260",
-    "588000"
+    "588000",
+    "563000"
    ],
-   "sum_ratio": 30.0,
-   "n": 5,
+   "sum_ratio": 32.9,
+   "n": 6,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -3439,10 +3792,13 @@
     "512480",
     "159995",
     "588000",
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 21.2,
-   "n": 4,
+   "sum_ratio": 41.0,
+   "n": 7,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -3616,10 +3972,11 @@
    "funds": [
     "512800",
     "510050",
-    "510300"
+    "510300",
+    "563000"
    ],
-   "sum_ratio": 22.4,
-   "n": 3,
+   "sum_ratio": 25.6,
+   "n": 4,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -3741,10 +4098,11 @@
     "512690",
     "159928",
     "510050",
-    "510300"
+    "510300",
+    "563000"
    ],
-   "sum_ratio": 37.4,
-   "n": 4,
+   "sum_ratio": 42.5,
+   "n": 5,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -4260,10 +4618,11 @@
     "159886",
     "512580",
     "510300",
-    "159915"
+    "159915",
+    "563000"
    ],
-   "sum_ratio": 53.0,
-   "n": 5,
+   "sum_ratio": 60.3,
+   "n": 6,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -4499,10 +4858,11 @@
    "funds": [
     "512400",
     "510050",
-    "510300"
+    "510300",
+    "563000"
    ],
-   "sum_ratio": 18.4,
-   "n": 3,
+   "sum_ratio": 25.2,
+   "n": 4,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -4511,10 +4871,11 @@
   "603993": {
    "name": "洛阳钼业",
    "funds": [
-    "512400"
+    "512400",
+    "563000"
    ],
-   "sum_ratio": 7.5,
-   "n": 1,
+   "sum_ratio": 10.8,
+   "n": 2,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -4853,10 +5214,11 @@
     "515880",
     "515070",
     "510300",
-    "159915"
+    "159915",
+    "563000"
    ],
-   "sum_ratio": 33.6,
-   "n": 4,
+   "sum_ratio": 36.6,
+   "n": 5,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -4868,10 +5230,11 @@
     "515880",
     "515070",
     "510300",
-    "159915"
+    "159915",
+    "563000"
    ],
-   "sum_ratio": 37.5,
-   "n": 4,
+   "sum_ratio": 42.5,
+   "n": 5,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -4881,10 +5244,11 @@
    "name": "工业富联",
    "funds": [
     "515880",
-    "515260"
+    "515260",
+    "563000"
    ],
-   "sum_ratio": 14.8,
-   "n": 2,
+   "sum_ratio": 18.2,
+   "n": 3,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -6738,10 +7102,13 @@
    "funds": [
     "510500",
     "588000",
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 15.1,
-   "n": 3,
+   "sum_ratio": 38.4,
+   "n": 6,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -6765,10 +7132,13 @@
    "funds": [
     "510500",
     "588000",
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 14.8,
-   "n": 3,
+   "sum_ratio": 37.2,
+   "n": 6,
    "ocf": null,
    "cash_sales": null,
    "ar_yoy": null,
@@ -6909,49 +7279,74 @@
   "688037": {
    "name": "芯源微",
    "funds": [
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 6.6,
-   "n": 1
+   "sum_ratio": 20.2,
+   "n": 4
   },
   "688200": {
    "name": "华峰测控",
    "funds": [
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 6.6,
-   "n": 1
+   "sum_ratio": 20.1,
+   "n": 4
   },
   "688082": {
    "name": "盛美上海",
    "funds": [
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 5.3,
-   "n": 1
+   "sum_ratio": 16.3,
+   "n": 4
   },
   "688126": {
    "name": "沪硅产业",
    "funds": [
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 4.8,
-   "n": 1
+   "sum_ratio": 15.1,
+   "n": 4
   },
   "688019": {
    "name": "安集科技",
    "funds": [
-    "588170"
+    "588170",
+    "589910",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 4.8,
-   "n": 1
+   "sum_ratio": 14.9,
+   "n": 4
   },
   "688409": {
    "name": "富创精密",
    "funds": [
-    "588170"
+    "588170",
+    "589020",
+    "588710"
    ],
-   "sum_ratio": 3.9,
+   "sum_ratio": 11.5,
+   "n": 3
+  },
+  "688729": {
+   "name": "屹唐股份",
+   "funds": [
+    "589910"
+   ],
+   "sum_ratio": 0.5,
    "n": 1
   }
  }

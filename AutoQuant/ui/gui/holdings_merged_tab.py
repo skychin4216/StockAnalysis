@@ -1061,7 +1061,17 @@ def open_t_profile_dialog(parent, code6):
         dyn.get("bench") or "—", float(dyn.get("best_spread") or 0))))
     try:
         from t import t_volume_profile as _VP
-        form.addRow(QLabel(_VP.summary_line(code)))
+        _vol_row = QHBoxLayout()
+        ed["volGran"] = QComboBox()
+        ed["volGran"].addItems(["5 分钟桶", "10 分钟桶", "30 分钟桶"])
+        ed["volGran"].setCurrentIndex(2)
+        _vol_lbl = QLabel(_VP.summary_line(code, 30))
+        _vol_lbl.setWordWrap(True)
+        ed["volGran"].currentIndexChanged.connect(
+            lambda _i: _vol_lbl.setText(_VP.summary_line(code, (5, 10, 30)[_i])))
+        _vol_row.addWidget(QLabel("量能分桶")); _vol_row.addWidget(ed["volGran"])
+        _vol_row.addWidget(_vol_lbl, 1)
+        form.addRow(_vol_row)
     except Exception:  # noqa: BLE001
         pass
     # ── 2026-12-27：互斥模式专属参数（同一面板按模式显示不同设置）──

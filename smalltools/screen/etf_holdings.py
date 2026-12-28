@@ -1895,6 +1895,121 @@ def summary_json(limit=15):
 
 
 # ══════════════════════════════════════════
+# ETF 在线自动发现 / 按需增量补充（2026-12-28）
+# ══════════════════════════════════════════
+
+SUGGEST_API = "https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx"
+ETF_PREFIXES = ("51", "56", "58", "15")
+APK_ASSET = os.path.join(DATA_DIR, "..", "app", "src", "main", "assets", "data", "etf_holdings.json")
+
+
+def search_etf_codes(keyword, limit=30):
+    """东财基金搜索建议 → [(ETF代码, 名称)]，按代码或主题关键词自动发现新 ETF。"""
+    kw = str(keyword or "").strip()
+    if not kw:
+        return []
+    try:
+        r = requests.get(SUGGEST_API, params={"m": 1, "key": kw},
+                         headers=HEADERS, timeout=10, proxies=PROXIES)
+        ds = (r.json() or {}).get("Datas") or []
+    except Exception:  # noqa: BLE001
+        return []
+    out, seen = [], set()
+    for d in ds:
+        code = _norm6(d.get("CODE") or "")
+        name = str(d.get("NAME") or "")
+        if not code.startswith(ETF_PREFIXES) or "ETF" not in name.upper() or code in seen:
+            continue
+        seen.add(code)
+        out.append((code, name))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _theme_of(code, name=""):
+    for kws, lst in THEME_RULES:
+        if any(code == c for c, _ in lst):
+            return kws[0]
+    if any(code == c for c, _ in BASE_FUNDS):
+        return "宽基"
+    for kws, _ in THEME_RULES:
+        if any(k and k in name for k in kws):
+            return kws[0]
+    return ""
+
+
+def _save_doc(doc):
+    with open(OUT_FILE, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    # 同步 APK 资产（双端同口径）
+    try:
+        apk = os.path.normpath(APK_ASSET)
+        if os.path.isdir(os.path.dirname(apk)):
+            with open(apk, "w", encoding="utf-8") as f:
+                json.dump(doc, f, ensure_ascii=False, indent=1)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def add_etf(code, name="", save=True):
+    """按 ETF 代码在线拉前十大重仓并增量并入 etf_holdings.json（PC + APK）。"""
+    code = _norm6(code)
+    if not code.startswith(ETF_PREFIXES):
+        return None
+    try:
+        top = fetch_holdings(code)
+    except Exception:  # noqa: BLE001
+        return None
+    if not top:
+        return None
+    if not name:
+        hits = search_etf_codes(code)
+        name = next((n for c, n in hits if c == code), code)
+    doc = load_holdings() if os.path.isfile(OUT_FILE) else {"funds": [], "stocks": {}}
+    funds = [f for f in (doc.get("funds") or []) if str(f.get("code")) != code]
+    funds.append({"code": code, "name": name, "theme": _theme_of(code, name), "top": top})
+    stocks = doc.get("stocks") or {}
+    for s in top:
+        sc = s["code"]
+        ent = stocks.setdefault(sc, {"name": s["name"], "funds": [], "sum_ratio": 0.0})
+        if code not in ent["funds"]:
+            ent["funds"].append(code)
+            ent["sum_ratio"] = round(float(ent.get("sum_ratio") or 0) + float(s.get("ratio") or 0), 1)
+    for ent in stocks.values():
+        ent["n"] = len(ent["funds"])
+    doc.update({"updated": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "report_note": "前十大重仓为最新定期披露(季报级)口径，fundmob F10",
+                "funds": funds, "stocks": stocks})
+    if save:
+        _save_doc(doc)
+    return {"code": code, "name": name, "top": top, "funds": len(funds), "stocks": len(stocks)}
+
+
+def ensure_etf_query(q, max_add=3):
+    """搜索词 → 自动发现并补充缺失 ETF；返回本次新增的 [基金字典]。"""
+    q = str(q or "").strip()
+    if not q:
+        return []
+    doc = load_holdings() if os.path.isfile(OUT_FILE) else {"funds": [], "stocks": {}}
+    known = {str(f.get("code")) for f in (doc.get("funds") or [])}
+    hits = search_etf_codes(q)
+    if q.isdigit() and _norm6(q) not in known and not hits:
+        hits = [(_norm6(q), _norm6(q))]
+    added = []
+    for code, name in hits:
+        if code in known:
+            continue
+        r = add_etf(code, name)
+        if r:
+            added.append(r)
+            known.add(code)
+            if len(added) >= max_add:
+                break
+    return added
+
+
+# ══════════════════════════════════════════
 # CLI
 # ══════════════════════════════════════════
 
@@ -1902,7 +2017,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-kline", action="store_true", help="仅刷新重仓(跳过60日位置)")
     ap.add_argument("--low-buy", type=str, default="", help="读缓存+实时行情输出低吸观察, 如 '半导体,券商'")
+    ap.add_argument("--add", type=str, default="", help="自动发现并补充 ETF（代码或主题关键词，如 588170 / 科创半导体）")
     args = ap.parse_args()
+    if args.add:
+        added = ensure_etf_query(args.add)
+        print("自动发现 ETF「%s」→ 新增 %d 只" % (args.add, len(added)))
+        for r in added:
+            print("  %s %s 重仓 %d 只（总计 %d 基金 / %d 股票）"
+                  % (r["code"], r["name"], len(r["top"]), r["funds"], r["stocks"]))
+        return 0
     if args.low_buy:
         themes = [x.strip() for x in args.low_buy.split(",") if x.strip()]
         lines = low_buy_lines(themes, etf_flow=None)

@@ -1,0 +1,361 @@
+{
+ "generated": "2026-12-28 12:30:03",
+ "code": "588170",
+ "granularity_min": 10,
+ "n_days": 246,
+ "unit": "1m bar v=份额；成交额≈v*close；按每日总量/总额归一化后跨日平均；09:30-15:00",
+ "uniform_share_pct": 3.03,
+ "buckets": [
+  {
+   "bucket": "09:30-09:40",
+   "vol_share_pct": 13.6,
+   "vol_median_pct": 12.96,
+   "amt_share_pct": 13.58,
+   "vol_mult_vs_uniform": 4.49,
+   "day_high_pct": 26.0,
+   "day_low_pct": 28.9,
+   "days": 246
+  },
+  {
+   "bucket": "09:40-09:50",
+   "vol_share_pct": 9.62,
+   "vol_median_pct": 9.24,
+   "amt_share_pct": 9.62,
+   "vol_mult_vs_uniform": 3.17,
+   "day_high_pct": 9.3,
+   "day_low_pct": 8.9,
+   "days": 246
+  },
+  {
+   "bucket": "09:50-10:00",
+   "vol_share_pct": 7.06,
+   "vol_median_pct": 6.93,
+   "amt_share_pct": 7.07,
+   "vol_mult_vs_uniform": 2.33,
+   "day_high_pct": 6.9,
+   "day_low_pct": 3.7,
+   "days": 246
+  },
+  {
+   "bucket": "10:00-10:10",
+   "vol_share_pct": 5.93,
+   "vol_median_pct": 5.7,
+   "amt_share_pct": 5.93,
+   "vol_mult_vs_uniform": 1.96,
+   "day_high_pct": 6.9,
+   "day_low_pct": 5.3,
+   "days": 246
+  },
+  {
+   "bucket": "10:10-10:20",
+   "vol_share_pct": 4.76,
+   "vol_median_pct": 4.37,
+   "amt_share_pct": 4.75,
+   "vol_mult_vs_uniform": 1.57,
+   "day_high_pct": 1.6,
+   "day_low_pct": 2.0,
+   "days": 246
+  },
+  {
+   "bucket": "10:20-10:30",
+   "vol_share_pct": 4.11,
+   "vol_median_pct": 3.61,
+   "amt_share_pct": 4.11,
+   "vol_mult_vs_uniform": 1.36,
+   "day_high_pct": 2.8,
+   "day_low_pct": 1.6,
+   "days": 246
+  },
+  {
+   "bucket": "10:30-10:40",
+   "vol_share_pct": 3.97,
+   "vol_median_pct": 3.59,
+   "amt_share_pct": 3.96,
+   "vol_mult_vs_uniform": 1.31,
+   "day_high_pct": 2.8,
+   "day_low_pct": 2.0,
+   "days": 246
+  },
+  {
+   "bucket": "10:40-10:50",
+   "vol_share_pct": 3.45,
+   "vol_median_pct": 3.12,
+   "amt_share_pct": 3.45,
+   "vol_mult_vs_uniform": 1.14,
+   "day_high_pct": 1.6,
+   "day_low_pct": 1.6,
+   "days": 246
+  },
+  {
+   "bucket": "10:50-11:00",
+   "vol_share_pct": 3.17,
+   "vol_median_pct": 2.87,
+   "amt_share_pct": 3.17,
+   "vol_mult_vs_uniform": 1.04,
+   "day_high_pct": 3.3,
+   "day_low_pct": 1.6,
+   "days": 246
+  },
+  {
+   "bucket": "11:00-11:10",
+   "vol_share_pct": 2.97,
+   "vol_median_pct": 2.6,
+   "amt_share_pct": 2.97,
+   "vol_mult_vs_uniform": 0.98,
+   "day_high_pct": 0.4,
+   "day_low_pct": 1.2,
+   "days": 246
+  },
+  {
+   "bucket": "11:10-11:20",
+   "vol_share_pct": 2.66,
+   "vol_median_pct": 2.36,
+   "amt_share_pct": 2.66,
+   "vol_mult_vs_uniform": 0.88,
+   "day_high_pct": 1.2,
+   "day_low_pct": 3.7,
+   "days": 246
+  },
+  {
+   "bucket": "11:20-11:30",
+   "vol_share_pct": 2.6,
+   "vol_median_pct": 2.28,
+   "amt_share_pct": 2.6,
+   "vol_mult_vs_uniform": 0.86,
+   "day_high_pct": 2.4,
+   "day_low_pct": 1.2,
+   "days": 246
+  },
+  {
+   "bucket": "11:30-11:40",
+   "vol_share_pct": 0.26,
+   "vol_median_pct": 0.2,
+   "amt_share_pct": 0.26,
+   "vol_mult_vs_uniform": 0.09,
+   "day_high_pct": 0.4,
+   "day_low_pct": 0.4,
+   "days": 246
+  },
+  {
+   "bucket": "11:40-11:50",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "11:50-12:00",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "12:00-12:10",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "12:10-12:20",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "12:20-12:30",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "12:30-12:40",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "12:40-12:50",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "12:50-13:00",
+   "vol_share_pct": 0.0,
+   "vol_median_pct": 0.0,
+   "amt_share_pct": 0.0,
+   "vol_mult_vs_uniform": 0.0,
+   "day_high_pct": 0.0,
+   "day_low_pct": 0.0,
+   "days": 246
+  },
+  {
+   "bucket": "13:00-13:10",
+   "vol_share_pct": 3.88,
+   "vol_median_pct": 3.42,
+   "amt_share_pct": 3.9,
+   "vol_mult_vs_uniform": 1.28,
+   "day_high_pct": 3.7,
+   "day_low_pct": 2.4,
+   "days": 246
+  },
+  {
+   "bucket": "13:10-13:20",
+   "vol_share_pct": 3.01,
+   "vol_median_pct": 2.67,
+   "amt_share_pct": 3.01,
+   "vol_mult_vs_uniform": 0.99,
+   "day_high_pct": 2.8,
+   "day_low_pct": 2.8,
+   "days": 246
+  },
+  {
+   "bucket": "13:20-13:30",
+   "vol_share_pct": 2.97,
+   "vol_median_pct": 2.64,
+   "amt_share_pct": 2.98,
+   "vol_mult_vs_uniform": 0.98,
+   "day_high_pct": 0.8,
+   "day_low_pct": 2.0,
+   "days": 246
+  },
+  {
+   "bucket": "13:30-13:40",
+   "vol_share_pct": 2.87,
+   "vol_median_pct": 2.56,
+   "amt_share_pct": 2.87,
+   "vol_mult_vs_uniform": 0.95,
+   "day_high_pct": 4.5,
+   "day_low_pct": 1.6,
+   "days": 246
+  },
+  {
+   "bucket": "13:40-13:50",
+   "vol_share_pct": 2.57,
+   "vol_median_pct": 2.25,
+   "amt_share_pct": 2.58,
+   "vol_mult_vs_uniform": 0.85,
+   "day_high_pct": 1.6,
+   "day_low_pct": 2.8,
+   "days": 246
+  },
+  {
+   "bucket": "13:50-14:00",
+   "vol_share_pct": 2.34,
+   "vol_median_pct": 2.06,
+   "amt_share_pct": 2.35,
+   "vol_mult_vs_uniform": 0.77,
+   "day_high_pct": 1.6,
+   "day_low_pct": 0.4,
+   "days": 246
+  },
+  {
+   "bucket": "14:00-14:10",
+   "vol_share_pct": 2.42,
+   "vol_median_pct": 2.17,
+   "amt_share_pct": 2.43,
+   "vol_mult_vs_uniform": 0.8,
+   "day_high_pct": 2.4,
+   "day_low_pct": 1.6,
+   "days": 246
+  },
+  {
+   "bucket": "14:10-14:20",
+   "vol_share_pct": 2.47,
+   "vol_median_pct": 2.2,
+   "amt_share_pct": 2.47,
+   "vol_mult_vs_uniform": 0.81,
+   "day_high_pct": 0.8,
+   "day_low_pct": 2.8,
+   "days": 246
+  },
+  {
+   "bucket": "14:20-14:30",
+   "vol_share_pct": 2.43,
+   "vol_median_pct": 2.19,
+   "amt_share_pct": 2.43,
+   "vol_mult_vs_uniform": 0.8,
+   "day_high_pct": 3.7,
+   "day_low_pct": 2.0,
+   "days": 246
+  },
+  {
+   "bucket": "14:30-14:40",
+   "vol_share_pct": 2.89,
+   "vol_median_pct": 2.64,
+   "amt_share_pct": 2.89,
+   "vol_mult_vs_uniform": 0.95,
+   "day_high_pct": 3.7,
+   "day_low_pct": 2.4,
+   "days": 246
+  },
+  {
+   "bucket": "14:40-14:50",
+   "vol_share_pct": 3.43,
+   "vol_median_pct": 3.19,
+   "amt_share_pct": 3.42,
+   "vol_mult_vs_uniform": 1.13,
+   "day_high_pct": 1.6,
+   "day_low_pct": 7.3,
+   "days": 246
+  },
+  {
+   "bucket": "14:50-15:00",
+   "vol_share_pct": 4.56,
+   "vol_median_pct": 4.21,
+   "amt_share_pct": 4.55,
+   "vol_mult_vs_uniform": 1.5,
+   "day_high_pct": 6.9,
+   "day_low_pct": 9.3,
+   "days": 246
+  }
+ ],
+ "top_volume_buckets": [
+  "09:30-09:40",
+  "09:40-09:50",
+  "09:50-10:00",
+  "10:00-10:10",
+  "10:10-10:20"
+ ],
+ "top_high_buckets": [
+  "09:30-09:40",
+  "09:40-09:50",
+  "09:50-10:00",
+  "10:00-10:10",
+  "14:50-15:00"
+ ],
+ "top_low_buckets": [
+  "09:30-09:40",
+  "14:50-15:00",
+  "09:40-09:50",
+  "14:40-14:50",
+  "10:00-10:10"
+ ]
+}

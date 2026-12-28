@@ -104,8 +104,18 @@ class EtfSearchDialog(QDialog):
         if not q:
             self.status.setText("状态: 请输入股票代码/名称 或 ETF 代码/名称")
             return
-        funds = self._data.get("funds") or []
-        stocks = self._data.get("stocks") or {}
+        # 自动在线发现缺失 ETF（代码或主题关键词），再重载缓存
+        try:
+            from ui.gui import py_runner as _PR
+            import sys as _sys
+            _sys.path.insert(0, _PR.smalltools_dir())
+            from screen import etf_holdings as _EH
+            if _EH.ensure_etf_query(q, max_add=3):
+                self._load()
+        except Exception:  # noqa: BLE001
+            pass
+        funds = (self._data or {}).get("funds") or []
+        stocks = (self._data or {}).get("stocks") or {}
         fund_by_code = {str(f.get("code")): f for f in funds}
         # 名称 → 代码（股票）
         code = q

@@ -69,6 +69,9 @@ object TCommon {
     const val FWD_ENTRY_FROM_MIN = 9 * 60 + 31
     const val FWD_ENTRY_TO_MIN = 9 * 60 + 40
     const val FWD_BUY_OFFSET_TICKS = 3
+    const val FWD_VR_SHRINK = 0.8
+    const val FWD_VR_EXPAND = 1.3
+    const val FWD_VR_WINDOW = 5
     const val FWD_BUY_WAIT_MIN = 10.0
     const val FWD_STOP_DOWN_PCT = 0.006
     const val FWD_TAKE_UP_PCT = 0.010

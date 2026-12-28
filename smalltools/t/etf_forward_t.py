@@ -206,7 +206,14 @@ def decide_entry(row, px, now_hms, state, dry=False, fills=None):
     # 统计（t_588170_fwd_limit_ab_20261228.json，87 低开日）：09:31 直接追买 net=+3599/胜58.6%；
     # 按首根价再下浮 3~4 tick 被动限价挂到 09:40 最优（k=3 net=+6533/胜64.4%，深低开胜70.7%）。
     # 故不追现价，挂 min(触发价, 当前价)-3tick 的低吸限价单，09:40 未成交撤单。
-    buy_px = round(min(trig, px) - BUY_OFFSET_TICKS * 0.001, 3)
+    try:
+        from t import t_volume_profile as _VP
+        _vr = _VP.intraday_vr(c6, n=int(TC.FWD_VR_WINDOW))
+        _off, _vol_note = _VP.adjust_offset(BUY_OFFSET_TICKS, _vr)
+        _amt = _VP.live_snapshot(c6).get("amount_yi") or 0.0
+    except Exception:  # noqa: BLE001
+        _vr, _off, _vol_note, _amt = 1.0, BUY_OFFSET_TICKS, "", 0.0
+    buy_px = round(min(trig, px) - _off * 0.001, 3)
     if buy_px <= 0 or (tgt_cap > 0 and buy_px >= tgt_cap - 0.010):
         return None
     sell_px = round(max(buy_px + TAKE_UP_PCT, (tgt_cap - 0.002) if tgt_cap > 0 else 0), 3)
@@ -214,18 +221,20 @@ def decide_entry(row, px, now_hms, state, dry=False, fills=None):
         sell_px = min(sell_px, tgt_cap)
     stop_px = round(buy_px * (1.0 - STOP_DOWN_PCT), 3)
     one = _new_order(c6, row.get("name"), "buy", qty, buy_px,
-                     "FWD_T|BUY|低开%.3f<%.3f 低吸限价%.3f" % (px, trig, buy_px),
+                     "FWD_T|BUY|低开%.3f<%.3f 低吸限价%.3f %s 额%.2f亿" % (
+                         px, trig, buy_px, _vol_note, _amt),
                      sim=row.get("live") is False)
     if not one:
         return None
     res = _submit([one], dry=dry, reason="低开正T低吸限价买入")
-    print("[低开正T] %s 低吸挂买 %d 股 @%.3f（低开%.3f<%.3f，卖%.3f/止损%.3f，%s前未成撤单，dry=%s，桥=%s）" % (
-        c6, qty, buy_px, px, trig, sell_px, stop_px, ENTRY_TO, dry,
+    print("[低开正T] %s 低吸挂买 %d 股 @%.3f（低开%.3f<%.3f，卖%.3f/止损%.3f，%s，额%.2f亿，%s前未成撤单，dry=%s，桥=%s）" % (
+        c6, qty, buy_px, px, trig, sell_px, stop_px, _vol_note, _amt, ENTRY_TO, dry,
         (res or {}).get("route", "?") if isinstance(res, dict) else "?"), flush=True)
     state.setdefault("legs", {})[c6] = {
         "status": "WAIT_BUY", "buy_id": one["id"], "buy_px": buy_px,
         "sell_px": sell_px, "stop_px": stop_px, "qty": qty,
-        "trigger": trig, "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "trigger": trig, "vr_1m": _vr, "offset_ticks": _off, "amount_yi": _amt,
+        "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "ts_epoch": time.time(), "dry": bool(dry),
     }
     return state["legs"][c6]
@@ -264,6 +273,8 @@ def live_plan_rows():
                      "account": "qmt_live", "live": True,
                      "price": fp["price"], "sell_price": fp["sell_price"],
                      "buy_limit": fp.get("buy_limit"),
+                     "vr_1m": fp.get("vr_1m"), "offset_ticks": fp.get("offset_ticks"),
+                     "amount_yi": fp.get("amount_yi"), "vol_note": fp.get("vol_note"),
                      "fwd_qty": fp["qty"], "why": fp["why"]})
     return rows
 
@@ -420,7 +431,8 @@ def _simulate_inner():
     s4 = run_once(dry=True, now_hms="09:33", quotes={"588170": 0.690},
                   fills={"fills": [{"id": l4["buy_id"], "status": "FILLED", "qty": 20000}]},
                   plan_rows=[], state=s4)
-    s5 = run_once(dry=True, now_hms="09:34", quotes={"588170": 0.688},
+    _stop4 = float(l4["stop_px"])
+    s5 = run_once(dry=True, now_hms="09:34", quotes={"588170": round(_stop4 - 0.001, 3)},
                   fills={"fills": [{"id": l4["buy_id"], "status": "FILLED", "qty": 20000}]},
                   plan_rows=[], state=s4)
     assert s5["legs"]["588170"]["end"] == "stop_loss"
