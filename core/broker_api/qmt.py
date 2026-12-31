@@ -9,7 +9,7 @@
 - **实际报单/查询**：复用 `smalltools/_trade_gateway.QmtGateway`（xtquant 已接好：
   `XtQuantTrader.connect / subscribe / order_stock / query_stock_positions / query_stock_asset`）。
 - **本模块负责**：依赖与配置自检（**未就绪时明确报错，绝不静默**）、
-  通道工厂、以及把「交易风控闸门」`smalltools/trade/trade_guard.py` 接到下单链路上。
+  通道工厂、以及把「交易风控闸门」`smalltools/_trade_guard.py` 接到下单链路上。
 
 ### 一次性准备（用户侧）
 1. 券商开通 QMT（迅投）权限，安装并登录 **QMT 客户端（极速交易终端）**；
@@ -47,14 +47,10 @@ from securities import NotReadyError  # noqa: E402
 
 
 def probe() -> dict:
-    """体检（不连接，只查依赖与配置）→ 结构化结论，供 APK/CLI 展示。
-
-    2026-12-16：接入 QMT 通道单一事实源 `core.broker_api.qmt_channels`，
-    额外暴露三层能力（bridge/data/trade），避免"连不上 xtquant"被误解为"整套 QMT 坏了"。
-    """
+    """体检（不连接，只查依赖与配置）→ 结构化结论，供 APK/CLI 展示。"""
     out = {"xtquant": False, "path": "", "path_ok": False,
            "account": "", "live_env": os.environ.get("TRADE_LIVE") == "1",
-           "ready": False, "hint": "", "channels": {}}
+           "ready": False, "hint": ""}
     try:
         import xtquant  # noqa: F401
         out["xtquant"] = True
@@ -66,34 +62,16 @@ def probe() -> dict:
     out["path"] = path
     out["path_ok"] = os.path.isdir(path)
     out["account"] = os.environ.get("QMT_ACCOUNT") or ""
-    # 2026-12-16：QMT_PATH / QMT_ACCOUNT 只对**直连**有意义，
-    # 文件桥（orders.json）不需要它们。以前这里一失败就 early-return，
-    # 于是「路径没配」被当成「整套 QMT 不可用」——判断点与事实错位。
     if not out["path_ok"]:
-        out["hint"] = ("QMT_PATH 未指向 userdata_mini（直连需要，文件桥不需要）："
-                       "设置环境变量 QMT_PATH")
-    elif not out["account"]:
-        out["hint"] = ("未配置资金账号 QMT_ACCOUNT（直连需要，文件桥不需要）："
-                       "设置环境变量 QMT_ACCOUNT")
+        out["hint"] = "QMT 目录不存在：设置环境变量 QMT_PATH 指向 userdata_mini"
+        return out
+    if not out["account"]:
+        out["hint"] = "未配置资金账号：设置环境变量 QMT_ACCOUNT（QMT 客户端里可查）"
+        return out
     out["ready"] = True
     if not out["live_env"]:
         out["hint"] = ("依赖与配置就绪；当前 TRADE_LIVE!=1 → 通道处于 dry_run（只落盘不报单）。"
                        "要真实交易需显式 TRADE_LIVE=1")
-    # 2026-12-16：附上三层通道能力（文件桥 / xtdata / xttrader），供 UI 直接展示
-    try:
-        from core.broker_api.qmt_channels import qmt_channels
-        _c = qmt_channels()
-        out["channels"] = {
-            "bridge_ok": _c.get("bridge_ok"), "data_ok": _c.get("data_ok"),
-            "trade_ok": _c.get("trade_ok"), "preferred": _c.get("preferred"),
-            "reason": _c.get("reason"),
-        }
-        if not _c.get("trade_ok") and _c.get("bridge_ok"):
-            out["hint"] += ("｜注意：xttrader 直连不可用（%s），"
-                            "下单/撤单走文件桥（orders.json/cancel_orders.json）。"
-                            % (_c.get("trade", {}).get("error") or "未启用 xtquantservice"))
-    except Exception:  # noqa: BLE001
-        pass
     return out
 
 
@@ -102,19 +80,17 @@ def get_gateway(account_id: str = "", path: str = "", dry_run: bool = True):
     info = probe()
     if not info["ready"]:
         raise NotReadyError("QMT 未就绪：%s" % (info["hint"] or "未知原因"))
-    from trade import trade_gateway as tg # noqa: PLC0415
-    # 2026-11-11 安全修复：不能让 TRADE_LIVE 反向解除调用方显式要求的 dry_run。
-    # 未开 env → 一律 dry；开了 env 且调用方显式 dry_run=False → 才允许真实报单。
+    import _trade_gateway as tg  # noqa: PLC0415
     return tg.build("qmt",
                     account_id=account_id or info["account"],
                     path=path or info["path"],
-                    dry_run=(not info["live_env"]) or bool(dry_run))
+                    dry_run=dry_run and not info["live_env"])
 
 
 def guard_snapshot() -> dict:
     """当前交易风控闸门（与 APK 远程面板同一份 data/trade_guard.json）。"""
     try:
-        from trade import trade_guard as g # noqa: PLC0415
+        import _trade_guard as g  # noqa: PLC0415
         return g.load()
     except Exception as e:                                   # noqa: BLE001
         return {"error": "读取风控闸门失败: %s" % e}
@@ -163,22 +139,7 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true", help="依赖/配置/连接/账号 逐项体检")
     ap.add_argument("--positions", action="store_true", help="查真实持仓")
     ap.add_argument("--guard", action="store_true", help="打印交易风控闸门当前值")
-    ap.add_argument("--capabilities", action="store_true", help="列出已开放的 xtquant 原生接口")
-    ap.add_argument("--security", action="store_true", help="实盘交易安全检测报告")
-    ap.add_argument("--boll", default="", help="用 QMT 行情本地计算 BB/WR（零外部 API），如 sh600000")
     a = ap.parse_args()
-    if a.capabilities:
-        from .xtquant_full import capabilities
-        print(json.dumps(capabilities(), ensure_ascii=False, indent=2))
-        return 0
-    if a.security:
-        from core.trading.security import security_audit
-        print(json.dumps(security_audit(), ensure_ascii=False, indent=2))
-        return 0
-    if a.boll:
-        from core.algorithms.boll_signal import compute
-        print(json.dumps(compute(a.boll, source="qmt"), ensure_ascii=False, indent=2))
-        return 0
     if a.guard:
         print(json.dumps(guard_snapshot(), ensure_ascii=False, indent=2))
         return 0

@@ -1,6 +1,5 @@
 # `core/` —— 量化交易核心层
 
-> 2026-12-27 用户口径：`core/` **只提交到 AlphaQuantSystem（`alpha` 远端），不同步到 StockAnalysis（`origin` 远端，含 dev/main 镜像分支）**；提交前确认 `git push alpha dev`，不要 push 到 `origin`。
 > 2026-09-24 重组：把"券商接口 / 实盘记录 / 算法 / 复盘"四类能力收口到统一命名空间。
 > `exe/` 与 `smalltools/` 后期统一从 `core.*` 取接口去实盘操作，不再直接依赖具体券商 SDK 或散落脚本。
 
@@ -8,15 +7,15 @@
 
 ```
 core/
-├── _init__.py
+├── __init__.py
 ├── broker_api/         # 券商接口层（行情 + 交易）
-│   └── _init__.py        get_quote_source() / get_trade_channel()
+│   └── __init__.py        get_quote_source() / get_trade_channel()
 ├── records/            # 实盘/模拟持仓与交易记录
-│   └── _init__.py        trade_ledger_path() / read_trade_ledger() / review_records_dir()
+│   └── __init__.py        trade_ledger_path() / read_trade_ledger() / review_records_dir()
 ├── algorithms/         # 选股 / 回测 / 持仓评估算法
-│   └── _init__.py        run_backtest()
+│   └── __init__.py        run_backtest()
 └── review/             # 复盘回溯
-    └── _init__.py        run_daily_review() / diagnose_losses()
+    └── __init__.py        run_daily_review() / diagnose_losses()
 ```
 
 ## 各子包职责与现有代码映射
@@ -27,21 +26,21 @@ core/
 - `paper` / `qmt` / `xtquant` 真实实现就位后，在 `core.broker_api` 里 `@register` 即被上层无感使用。
 
 ### `core.records`（记录）
-- 实盘交易流水：`data/trade_orders.jsonl(.enc)`（加密落盘，密钥在本地）。
-- 选股记忆/复盘账本：`smalltools/records/`（`pick_reviews.json` / `selfreview_report.json`）；`pick_ledger.jsonl` 已迁移至 `data/selection_records/engine_live/`。
+- 实盘交易流水：`data/_trade_orders.jsonl(.enc)`（加密落盘，密钥在本地）。
+- 选股记忆/复盘账本：`smalltools/_records/`（`_pick_ledger.jsonl` / `_pick_reviews.json` / `_selfreview_report.json`）。
 - 本层给统一读取入口，供 `core.review` 与 `exe` 直接调用。
 
 ### `core.algorithms`（算法）
 - 选股：`AutoQuant/autoquant/period_selector.py` + `app/src/main/assets/usecases` XML DAG。
-- 回测：`smalltools/bt/regime/full_cycle_backtest.py` / `walk_forward.py` / `_backtest_*_*.py`。
+- 回测：`smalltools/_full_cycle_backtest.py` / `_walk_forward.py` / `_backtest_*_*.py`。
 - 持仓评估：`AutoQuant/autoquant/holding_evaluator.py`。
 - `run_backtest()` 为统一便利入口（懒加载，避免无谓 import）。
 
 ### `core.review`（复盘）
-- `self_review.py`：每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议，默认 dry 不自动影响推送）。
-- `loss/loss_diagnose.py`：亏损诊断（为什么亏）。
-- `pick_attribution.py`：选股归因（为什么选到/没选到）。
-- `review_backtest.py` / `six_month_review.py`：区间复盘。
+- `_self_review.py`：每日选股记忆+自检（命中率 vs walk-forward 基线，出收紧/放松建议，默认 dry 不自动影响推送）。
+- `_loss_diagnose.py`：亏损诊断（为什么亏）。
+- `_pick_attribution.py`：选股归因（为什么选到/没选到）。
+- `_review_backtest.py` / `_six_month_review.py`：区间复盘。
 - `run_daily_review()` 刷新当日复盘摘要；`diagnose_losses()` 跑亏损诊断。
 
 ## 调用约定
@@ -53,7 +52,7 @@ from core.records import read_trade_ledger
 rows, status = read_trade_ledger()      # 读实盘流水
 
 from core.review import run_daily_review
-run_daily_review()                      # 刷新 selfreview_report.json
+run_daily_review()                      # 刷新 _selfreview_report.json
 ```
 
 ## 后续

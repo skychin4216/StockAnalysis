@@ -1,8 +1,8 @@
 """自动选股买卖引擎（core.algorithms.auto_trader）。
 
 场景1（已实现）：拉取 K 线 → XML DAG 选股 → AutoQuant/data/candidates_quant.json。
-本模块消费选股结果，模拟自动买卖，把持仓写入「量化持仓」仓库（quant_auto 账户，即 APK 的 pc 精选），
-对应 APK 路径：工作台 → 持仓 → pc 精选（quant_auto = 自动买卖虚拟盘记账，非券商实盘）。
+本模块消费选股结果，模拟自动买卖，把持仓写入「量化持仓」仓库（real_positions 主账户等价物），
+对应 APK 路径：量化选股 → 我的工作台 → 实仓 → 量化持仓（main 账户 = 自动买卖仓库）。
 
 场景2 架构（本仓库）：券商 API 实时数据 + 真实交易 走 core.broker_api。
   真实券商未接入前，交易通道用 paper 模拟盘（_trade_gateway.PaperGateway，含风控+落盘），
@@ -26,24 +26,15 @@ import time
 
 from core.data_source import scenario as _data_scenario
 
-# 2026-12-16：Windows 下不给 CREATE_NO_WINDOW 会给子进程开控制台窗口 →
-# GUI 里表现为「黑色 cmd 框一闪即逝」。守护内所有派生进程统一隐藏窗口。
-_NOWIN = (getattr(__import__("subprocess"), "CREATE_NO_WINDOW", 0x08000000)
-          if os.name == "nt" else 0)   # 免依赖 import 顺序
-
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # .../core/algorithms -> repo root
 _SMALL = os.path.join(_ROOT, "smalltools")
 if _SMALL not in sys.path:
     sys.path.insert(0, _SMALL)
 
 CAND_FILE = os.path.join(_ROOT, "AutoQuant", "data", "candidates_quant.json")
-HOLDINGS_FILE = os.path.join(_ROOT, "data", "quant_holdings.json")  # 量化持仓仓库（主账户）
-# 2026-11-27 用户定稿：QMT 模拟账户最大资金 5 万、最多持股 3 只、
-# 最大仓位 6 层 = 3 万（60%）。环境变量仍可覆盖，不破坏现有部署。
-VIRTUAL_CAPITAL = float(os.environ.get("QUANT_CAPITAL", "50000"))
-MAX_PER_ROUND = int(os.environ.get("QUANT_MAX_OPEN", "3"))
-MAX_HOLDINGS = int(os.environ.get("QUANT_MAX_HOLD", "3"))            # 最多持股 3 只
-MAX_POSITION_LAYERS = 6                                              # 6层仓 = 60%
+HOLDINGS_FILE = os.path.join(_ROOT, "data", "_quant_holdings.json")  # 量化持仓仓库（主账户）
+VIRTUAL_CAPITAL = float(os.environ.get("QUANT_CAPITAL", "100000"))   # 模拟盘虚拟资金
+MAX_PER_ROUND = int(os.environ.get("QUANT_MAX_OPEN", "5"))           # 单轮最多开仓（与 MAX_OPEN_PER_ROUND 一致）
 
 
 def load_candidates(path: str = CAND_FILE):
@@ -68,16 +59,8 @@ def load_candidates(path: str = CAND_FILE):
 
 
 def pick_buy_list(picks, max_per_round: int = MAX_PER_ROUND, min_pass: int = 5):
-    """过滤门槛（2026-11-27 修）：不再硬卡 pass>=5。
-
-    历史遗留：旧三态 XML 链会写 pass=5~8；WBO 链在 _publish_candidates 里
-    pass 恒为 1（ex.get("pass",1)）。继续卡 5 会让所有候选被拒 →
-    data/quant_holdings.json 长期为空 → APK「工作台→持仓」恒空仓。
-    改为按 ratio 排序取 top-N；pass 仅作为同分时的排序参考，不作硬门槛。
-    """
-    ok = [p for p in picks if p.get("ratio", 0) >= 0.5]
-    ok.sort(key=lambda x: (x.get("ratio", 0), x.get("pass", 0)), reverse=True)
-    return ok[:max_per_round]
+    """过滤门槛：ratio 与 pass。返回入围候选（后续 rank 叠加多因子）。"""
+    return [p for p in picks if p["ratio"] >= 0.5 and p["pass"] >= min_pass]
 
 
 def rank_buy_list(picks, store, market_state: str = "OSCILLATION",
@@ -115,7 +98,7 @@ def rank_buy_list(picks, store, market_state: str = "OSCILLATION",
 
 def _price_map(secids):
     try:
-        from kline.kline_store import load_store
+        from _kline_store import load_store
         store = load_store()
         return {s: float(store[s]["snaps"][-1]["close"])
                 for s in secids if store.get(s, {}).get("snaps")}
@@ -123,35 +106,10 @@ def _price_map(secids):
         return {}
 
 
-def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL,
-                 held_count: int = 0, held_codes=None):
-    """2026-11-27 用户定稿：总仓位6层(60%)，最多持股3只，按剩余名额均分。
-
-    2026-11-27 修复：原实现只用 held_count 算名额，不排除已持有代码 →
-    候选每轮都出同一只（保利 600048 ratio69.91）→ 每轮加仓一次，
-    一天买入多次。现按裸码排除已持有票（与 APK autoBuyNew 口径一致）。
-    """
-    def _bare(x):
-        return ''.join(ch for ch in str(x) if ch.isdigit())[-6:]
-
-    held = set()
-    for h in (held_codes or []):
-        code = h.get('stockCode') or h.get('symbol') or h.get('code') if isinstance(h, dict) else h
-        if code:
-            held.add(_bare(code))
+def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL):
     orders = []
-    slots = max(0, MAX_HOLDINGS - held_count)
-    if slots <= 0:
-        return orders
-    buy_list = [p for p in buy_list if _bare(p.get('secid', '')) not in held][:slots]
-    if not buy_list:
-        return orders
     n = max(1, len(buy_list))
-    # 总可用资金 = 6层仓上限；按「最多3只」均分，单票再受风控30%约束
-    total_cap = capital * MAX_POSITION_LAYERS / 10.0
-    per = min(total_cap / MAX_HOLDINGS, capital * 0.20)
-    # 已有持仓占用资金
-    per = min(per, max(0.0, total_cap - held_count * per) / max(1, n))
+    per = capital / n
     for p in buy_list:
         price = price_map.get(p["secid"]) or 0.0
         if price <= 0:
@@ -166,36 +124,13 @@ def build_orders(buy_list, price_map, capital: float = VIRTUAL_CAPITAL,
     return orders
 
 
-def apply_orders(orders, live: bool = False, period: str = None):
-    from trade import trade_gateway as tg 
-    # 2026-11-18 统一实盘开关（券商API接入准备）：调用方 live=True 也必须先过
-    # _live_trade_switch 总闸TRADE_LIVE + 子闸LIVE_STOCK（默认全关=模拟，无LIVE_TRADING）。
-    if live:
-        try:
-            from smalltools.live.live_trade_switch import should_live, source_tag
-            ok, why = should_live("stock", period=period)
-        except Exception:
-            try:
-                from live import live_trade_switch as _lts 
-                ok, why = _lts.should_live("stock", period=period)
-            except Exception as e:  # 开关模块缺失 → fail-closed
-                ok, why = False, "实盘开关模块不可用：%s" % e
-        if not ok:
-            print("[实盘闸] 拒绝真下单，回落模拟：%s" % why)
-            live = False
-    # 2026-11-11：--live 且总闸+子闸开才接 QMT，否则 paper（默认）
-    gw = tg.build("qmt" if live else "paper", dry_run=not live)
-    tag = ""
-    try:
-        from live import live_trade_switch as _lts 
-        tag = _lts.source_tag("stock", period=period, side="buy")
-    except Exception:
-        pass
+def apply_orders(orders, live: bool = False):
+    import _trade_gateway as tg
+    gw = tg.build("paper", dry_run=not live)
     built = [tg.Order(symbol=o["symbol"], side="buy", qty=o["qty"],
-                      price=o["price"], order_type="limit",
-                      reason=(("[%s] " % tag) if tag else "") + str(o.get("reason", "")))
+                      price=o["price"], order_type="limit", reason=o["reason"])
              for o in orders]
-    res = gw.place(built, reason="auto_trader 自动买入" + (" [%s]" % tag if tag else ""))
+    res = gw.place(built, reason="auto_trader 自动买入")
     return gw, res
 
 
@@ -296,9 +231,8 @@ def manage_positions(store, live=False):
     positions = load_holdings()
     if not positions:
         return ""
-    from trade import trade_gateway as tg 
-    # 2026-11-11：--live 时持仓管理（到期平仓/做T卖出）也必须走 QMT 实盘
-    gw = tg.build("qmt" if live else "paper", dry_run=not live)
+    import _trade_gateway as tg
+    gw = tg.build("paper", dry_run=not live)
     msgs = []
     remain = []
     for p in positions:
@@ -354,7 +288,7 @@ def manage_positions(store, live=False):
 def push_to_panel(buy_list):
     """推送量化精选（远程面板），让用户看到自动买卖结果。"""
     try:
-        from push import push_channel as PC 
+        import push_channel as PC
         lines = ["🤖 自动量化选股买入（模拟盘）", "账户：量化持仓(main)"]
         for o in buy_list:
             lines.append("  · %s %s 买入 %s 股 @%.2f 周期%s"
@@ -365,25 +299,11 @@ def push_to_panel(buy_list):
         return "推送跳过: %s" % e
 
 
-def _in_trading_window():
-    """2026-11-27：只在 A 股连续竞价时段下单，午休(11:30-13:00)/盘后一律拒买。"""
-    import datetime as _dt
-    now = _dt.datetime.now()
-    if now.weekday() >= 5:
-        return False, "周末"
-    hm = now.hour * 100 + now.minute
-    if 930 <= hm <= 1130:
-        return True, ""
-    if 1300 <= hm <= 1500:
-        return True, ""
-    return False, "非交易时段(%04d) 09:30-11:30/13:00-15:00 才下单" % hm
-
-
 def run(reselect: bool = False, live: bool = False, upload: bool = True):
     socket.setdefaulttimeout(8)   # 资金流等网络调用超时保护，避免干跑卡死
     if reselect:
         try:
-            import publish_candidates as pc
+            import _publish_candidates as pc
             print("[auto_trader] 重跑选股 run_once ...")
             pc.run_once(dry=True, pos_advice=False)
         except Exception as e:  # noqa: BLE001
@@ -396,12 +316,12 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     market_state = "OSCILLATION"
     ev_map = {}
     try:
-        from kline.kline_store import load_store
+        from _kline_store import load_store
         store = load_store()
     except Exception:  # noqa: BLE001
         pass
     try:
-        from bt.regime.full_cycle_backtest import market_state_trend
+        from _full_cycle_backtest import market_state_trend
         market_state = (market_state_trend(store) or "OSCILLATION")
     except Exception:  # noqa: BLE001
         pass
@@ -414,82 +334,18 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
     sc = _data_scenario()
     # 0) 先管理既有持仓：5日到期平仓结算盈率 + 做T(资金流出拉高卖出 / 回踩买回)
     mgr = manage_positions(store, live=live)
-    # 点2 突发大跌风控闸：大盘/组合触发时暂停新开仓（持仓止损/做T 已先跑）
-    try:
-        from crash import crash_guard as _cg 
-        _halt, _lvl, _reasons = _cg.evaluate()
-        if _halt:
-            _msg = "⛔ 风控halt新开仓(" + _lvl + ")：" + u"；".join(_reasons)
-            print("[crash_guard] " + _msg)
-            try:
-                from publish_candidates import _push_wechat
-                _push_wechat(u"⛔ 自动买卖风控", _msg + u"｜持仓止损/做T仍运行", {})
-            except Exception:
-                pass
-            return _msg + (mgr and (u"；" + mgr) or "")
-    except Exception as _e:
-        print("[crash_guard] 评估异常，放行:", _e)
-    _ok, _why = _in_trading_window()
-    if not _ok:
-        print("[auto_trader] 非交易时段跳过下单: " + _why)
-        return _why + (mgr and ("；" + mgr) or "")
     elig = pick_buy_list(picks)
     if not elig:
         return "本轮无符合买入条件的候选（pass/ratio 不足）" + (mgr and ("；" + mgr) or "")
     from core.algorithms.quant_pick import pick as _quant_pick, print_diagnosis
-    # 2026-11-27 回测定稿(data/stats_archive/short_gate_bt.json, 250只2018起)：
-    #   G1 pass>=5 → 0笔全否(WBO链pass恒1)，已删；
-    #   G2 放量确认 → +2.84%/盈亏1.57 优于无闸 +1.74%/1.42，保留为【软加分】；
-    #   G3 OBV资金流 → +1.70%/1.43 无增益，删除硬闸。
-    # WBO 主战场候选：只过 L3 大盘CRASH 底线 + 放量软加分，按综合分排序。
-    _wbo_mode = any(str(p.get("period") or "") in ("短线", "short", "short_term") for p in elig)
-    res = {}   # WBO 分支不走 _quant_pick，先初始化避免后面引用未定义
-    if _wbo_mode:
-        _crash = str(market_state or "").upper() in ("CRASH",)
-        if _crash:
-            ranked = []
-        else:
-            for _p in elig:
-                _sn = (store.get(_p.get("secid"), {}).get("snaps") or [])[-25:]
-                _vs = [float(s.get("volume") or 0) for s in _sn]
-                _v5 = sum(_vs[-5:])/5 if len(_vs)>=5 else 0
-                _v20 = sum(_vs[-20:])/20 if len(_vs)>=20 else 0
-                # 放量确认：近5日均量 >= 近20日*1.1 → 软加分0.15
-                _p["_vol_bonus"] = 0.15 if (_v20>0 and _v5>=_v20*1.1) else 0.0
-                # 2026-11-27 用户铁律：OBV 拐头向下不买（保利 600048 当天 OBV 下行仍被买入）
-                _cl = [float(x.get("close") or 0) for x in _sn]
-                if len(_cl) >= 6 and _cl[-1] > 0:
-                    _obv = [0.0] * len(_cl)
-                    for _i in range(1, len(_cl)):
-                        _obv[_i] = _obv[_i-1] + (_vs[_i] if _cl[_i] > _cl[_i-1]
-                                                 else (-_vs[_i] if _cl[_i] < _cl[_i-1] else 0.0))
-                    # 用户口径"OBV拐头向下"= 近5日净下降（比峰拐下更宽，防漏）
-                    _p["_obv_dn"] = (_obv[-1] < _obv[-6] and _obv[-1] < _obv[-2])
-                else:
-                    _p["_obv_dn"] = False
-            elig = [p for p in elig if not p.get("_obv_dn")]
-            ranked = sorted(elig, key=lambda x: (float(x.get("ratio") or 0)+x.get("_vol_bonus",0),
-                                                 x.get("pass") or 0), reverse=True)[:MAX_PER_ROUND]
-        print("[auto_trader] WBO模式(pass闸已删/放量软加分/OBV拐头向下否决)：候选 %d 只" % len(ranked))
-    else:
-        res = _quant_pick(elig, store, market_state, ev_map, max_per_round=1, diagnose=True)
-        ranked = res["picks"]
-        if "diagnosis" in res:
-            print_diagnosis(res["diagnosis"])
+    res = _quant_pick(elig, store, market_state, ev_map, max_per_round=1, diagnose=True)
+    ranked = res["picks"]
+    if "diagnosis" in res:
+        print_diagnosis(res["diagnosis"])
     if not ranked:
-        return "本轮无可用候选（WBO主战场/六层闸门均未通过）" + (mgr and ("；" + mgr) or "")
+        return "六层闸门后无候选（强制空仓：宁可不动，不将就弱票）" + (mgr and ("；" + mgr) or "")
     price_map = _price_map([p["secid"] for p in ranked])
-    # 2026-11-27 通用规则：大盘下跌趋势时优先「得分高+市值小+单价低」。
-    # 只调整优先顺序，不动任何风控闸门；非下跌市原样返回。
-    try:
-        from screen.regime_pick_rank import rank as _regime_rank
-        ranked, _reg, _rnote = _regime_rank(ranked, price_map)
-        if _rnote: print("[regime_pick] " + _rnote)
-    except Exception:
-        pass
-    _holdings = load_holdings()
-    _held = len(_holdings)
-    orders = build_orders(ranked, price_map, held_count=_held, held_codes=_holdings)
+    orders = build_orders(ranked, price_map)
     if not orders:
         return "候选均无有效收盘价，无法下单" + (mgr and ("；" + mgr) or "")
     gw, res = apply_orders(orders, live=live)
@@ -505,13 +361,10 @@ def run(reselect: bool = False, live: bool = False, upload: bool = True):
         except Exception as e:  # noqa: BLE001
             msg_up = "；COS上传跳过:%s" % e
 
-    # 2026-11-27：WBO 模式不经过 _quant_pick，无 res/final/herding_label 字段
-    n_ok = len((res if isinstance(res, dict) else {}).get("ok") or [])
-    n_rej = len((res if isinstance(res, dict) else {}).get("rejected") or [])
-    ranked_s = "; ".join(
-        "%s(%s ratio%.2f%s)" % (p.get("secid", ""), p.get("name", ""), p.get("ratio", 0),
-                                (" 综合%.1f" % p["final"]) if "final" in p else "")
-        for p in ranked)
+    n_ok = len(res.get("ok") or [])
+    n_rej = len(res.get("rejected") or [])
+    ranked_s = "; ".join("%s(%s 综合%.1f 抱团%s)" % (p["secid"], p["name"], p["final"], p["herding_label"])
+                         for p in ranked)
     return ("自动买入完成（场景=%s, dry_run=%s, 环境=%s）：成交 %d / 拒单 %d\n%s\n持仓已写 %s%s"
             % (sc, getattr(gw, "dry_run", True), market_state, n_ok, n_rej,
                ranked_s, HOLDINGS_FILE, msg_up))
@@ -529,7 +382,7 @@ def install_task():
         ["schtasks", "/Create", "/TN", "AlphaQuant_AutoTrade",
          "/TR", tr, "/SC", "WEEKLY", "/D", "MON,TUE,WED,THU,FRI",
          "/ST", "09:25", "/F"],
-        creationflags=_NOWIN, capture_output=True, text=True)
+        capture_output=True, text=True)
     return "schtasks 退出码=%d\n%s" % (p.returncode, (p.stdout or "") + (p.stderr or ""))
 
 
@@ -543,22 +396,6 @@ def main():
     if args.install_task:
         print(install_task())
         return
-    if args.live:
-        # 2026-11-11：真实报单前的硬闸 + 安全检测（fail-closed，不静默）
-        import os
-        if (os.environ.get("TRADE_LIVE") or "").strip() not in ("1", "true", "yes"):
-            print("⚠ --live 已给但 TRADE_LIVE≠1 → 安全闸门强制 dry_run，不会真实报单")
-        else:
-            try:
-                from core.trading.security import security_audit
-                rep = security_audit()
-                print("🔒 交易安全检测: %s（高风险 %d 项）"
-                      % ("通过" if rep["ok"] else "未通过", rep["n_high"]))
-                for f in rep["findings"]:
-                    if f["level"] == "HIGH":
-                        print("   ⚠ " + f["msg"])
-            except Exception as e:                              # noqa: BLE001
-                print("安全检测跳过: %s" % e)
     print(run(reselect=args.reselect, live=args.live))
 
 

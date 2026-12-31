@@ -1,9 +1,9 @@
 """选股 / 回测 / 持仓评估算法层（core.algorithms）。
 
 现有实现位置（先收口引用，后迁移）：
-  - 选股：AutoQuant/ui/period_selector.py + app/assets/usecases XML DAG
-  - 回测：smalltools/bt/regime/full_cycle_backtest.py / walk_forward.py / _backtest_*_*.py
-  - 持仓评估：AutoQuant/ui/holding_evaluator.py
+  - 选股：AutoQuant/autoquant/period_selector.py + app/assets/usecases XML DAG
+  - 回测：smalltools/_full_cycle_backtest.py / _walk_forward.py / _backtest_*_*.py
+  - 持仓评估：AutoQuant/autoquant/holding_evaluator.py
 本层提供 run_backtest() 便利入口（懒加载，避免无谓 import）。
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ def run_backtest(**kw):
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "smalltools")
     if _small not in sys.path:
         sys.path.insert(0, _small)
-    from bt.regime.full_cycle_backtest import (  # noqa: E402
+    from _full_cycle_backtest import (  # noqa: E402
         simulate_trade, load_cache, market_state, sell_rule_for)
     return {
         "simulate_trade": simulate_trade,
@@ -47,15 +47,3 @@ def short_term_factors():
     """短线多因子（环境+动量+资金流+事件催化，委托 core.algorithms.short_term_factors）。"""
     from core.algorithms.short_term_factors import short_term_score, event_map
     return {"short_term_score": short_term_score, "event_map": event_map}
-
-
-def t_trading_api():
-    """做T / 波段 / 解套算法门面（薄 re-export smalltools/t，零行为变化）。"""
-    from core.algorithms import t_trading as _m
-    return {k: getattr(_m, k) for k in _m.__all__ if k != "module"}
-
-
-def selection_api():
-    """选股核心算法门面（薄 re-export，含雷达聚合与 XML 选股链目录）。"""
-    from core.algorithms import selection as _m
-    return {k: getattr(_m, k) for k in _m.__all__}

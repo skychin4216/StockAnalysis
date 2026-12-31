@@ -40,30 +40,14 @@ def get_quote_source(name: str = "tencent", **kw):
         "继承 QuoteSource 的源并 @register；当前可用 %s 等框架源。" % (name, "/".join(_KNOWN_QUOTE)))
 
 
-def get_full_api(allow_trade: bool = False, **kw):
-    """2026-11-11：迅投 xtquant **原生接口全量入口**。
-
-    行情（K线/Tick/历史）默认可用；交易需 `allow_trade=True` + `TRADE_LIVE=1`。
-    见 `core.broker_api.xtquant_full.XtquantFull`。
-    """
-    from .xtquant_full import XtquantFull                  # noqa: PLC0415
-    return XtquantFull(allow_trade=allow_trade, **kw)
-
-
-def capabilities() -> dict:
-    """对外声明已开放的 QMT 能力（供 UI / 自检）。"""
-    from .xtquant_full import capabilities as _cap        # noqa: PLC0415
-    return _cap()
-
-
 def get_trade_channel(name: str = "paper", **kw):
     """交易通道工厂。
 
-    - paper：模拟盘（_trade_gateway.PaperGateway，立即可用，含风控+落盘 trade_orders.jsonl）
+    - paper：模拟盘（_trade_gateway.PaperGateway，立即可用，含风控+落盘 _trade_orders.jsonl）
     - qmt / live_broker：真实券商（场景2），需开户 + TRADE_LIVE=1，未接入→NotReadyError
     """
     try:
-        from trade import trade_gateway as tg 
+        import _trade_gateway as tg
     except Exception as e:  # noqa: BLE001
         raise NotReadyError("交易网关 _trade_gateway 不可用: %s" % e)
     if name in ("paper", "sim", "simulate"):

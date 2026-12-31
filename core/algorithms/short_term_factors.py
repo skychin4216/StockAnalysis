@@ -55,7 +55,7 @@ def short_term_score(secid, snaps, asof=None, market_state="OSCILLATION",
     # 资金流（需网络）
     flow_signal = "WATCH"
     try:
-        from stock.stock_fundflow import score as fscore
+        from _stock_fundflow import score as fscore
         code6 = secid[-6:] if secid[:2] in ("sh", "sz") else secid
         f = fscore(code6, snaps=snaps)
         sig = f.get("signal")
@@ -90,7 +90,7 @@ def short_term_score(secid, snaps, asof=None, market_state="OSCILLATION",
 def event_map(asof=None):
     """读 event_library 的 eff_map（活跃事件→delta）。离线可用。"""
     try:
-        from news.event_kb import eff_map
+        from _event_kb import eff_map
         return eff_map(asof or "")
     except Exception:  # noqa: BLE001
         return {}
