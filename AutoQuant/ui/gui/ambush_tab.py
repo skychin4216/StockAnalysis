@@ -111,6 +111,9 @@ class AmbushTab(QWidget):
             p=DARK, toggles=[("持仓成分", False, lambda _s=0: self.reload())],
             search_submit=self._on_search, search_text_cb=self._on_search)
         lay.addWidget(bar)
+        # 2026-12-31：雷达 TOP10 是全市场综合榜（今日命中常为创业板/科创），
+        # 默认不套「仅主板」过滤，否则榜单被清空；用户可自行勾选仅主板。
+        self.om_cb.setChecked(False)
         self._query = ""
 
         top = QHBoxLayout()

@@ -1363,6 +1363,15 @@ def build_candidates(cache, industry, ctx=None):
     except Exception as _e:  # noqa: BLE001
         print("[指标闸] 跳过：%s" % _e)
 
+    # 2026-12-31：多源并集/输入（高息→中长线、ETF→基金、雷达TOP10+抄底→短线，均经指标闸）
+    try:
+        from resonance import multi_source_usecase as _MSU
+        groups, _ms_note = _MSU.apply(groups, cache)
+        if _ms_note:
+            print("[多源输入] %s" % _ms_note)
+    except Exception as _e:  # noqa: BLE001
+        print("[多源输入] 跳过：%s" % _e)
+
     # 2026-11-19 用户最终口径：APK 没有板块轮动/预备队候选组（龙头/行业/概念页东财直连，
     # 选股走 common+三周期+基金+首板+缩量）。PC 的 prepared/rotation 全部删除，
     # 字段保留空数组仅为兼容下游读取（所有 `or []` 自动跳过，零崩溃）。

@@ -277,6 +277,23 @@ def positions_detail():
             q = rt_quote(codes) or {}
         except Exception:  # noqa: BLE001
             q = {}
+    # 2026-12-31 用户口径：盘中用实时价，收盘后用当日收盘价；
+    # 实时行情缺价/零涨跌时也用日线最近收盘与昨收补算，禁止回落成本价导致盈亏恒 0。
+    now_hm = datetime.datetime.now().hour * 100 + datetime.datetime.now().minute
+    closed = datetime.datetime.now().weekday() >= 5 or now_hm >= 1500
+    daily = {}
+    try:
+        from kline import kline_store as KS
+        fulls = [('sh' if c[0] in '569' else ('bj' if c[0] in '48' else 'sz')) + c for c in codes]
+        st = KS.load_store_for(fulls, bars=5) or {}
+        for k, v in st.items():
+            sn = (v or {}).get('snaps') or []
+            if len(sn) >= 2:
+                pair = (float(sn[-1].get('close') or 0), float(sn[-2].get('close') or 0))
+                daily[str(k)] = pair
+                daily[str(k)[-6:]] = pair
+    except Exception:  # noqa: BLE001
+        pass
     # 名称兜底：委托/成交里带的 name（避免只显示裸代码）
     names = {}
     for o in (_jload(os.path.join(BR, 'orders.json'), {}).get('orders') or []):
@@ -289,15 +306,20 @@ def positions_detail():
     out = []
     for c, r in rows.items():
         d = q.get(c) or {}
-        px = float(d.get('price') or 0) or r['avg']
+        rt_px = float(d.get('price') or 0)
+        dc, dp = daily.get(c) or daily.get(str(c)[-6:]) or (0.0, 0.0)
+        px = dc if (closed and dc > 0) else (rt_px if (not closed and rt_px > 0) else (dc or r['avg']))
         mv = r['qty'] * px
         pnl = (px - r['avg']) * r['qty'] if r['avg'] else 0.0
+        chg = float(d.get('chg_pct') or 0)
+        if abs(chg) < 1e-9 and dp > 0 and dc > 0:
+            chg = (dc / dp - 1) * 100
         out.append(dict(r, name=d.get('name') or names.get(c) or _code_name(c) or c,
                         price=round(px, 3), mkt_val=round(mv, 2),
                         pnl=round(pnl, 2),
                         quote_time=str(d.get('time') or ''),  # 2026-12-17：行情时间透传，exe 状态栏显示
                         pnl_pct=round((px / r['avg'] - 1) * 100, 2) if r['avg'] else 0.0,
-                        chg_pct=float(d.get('chg_pct') or 0)))
+                        chg_pct=round(chg, 2)))
     out.sort(key=lambda x: -x['mkt_val'])
     return out
 

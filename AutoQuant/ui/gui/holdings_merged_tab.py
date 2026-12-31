@@ -3201,8 +3201,81 @@ class WatchlistTab(QWidget):
         self.refresh()
 
 
+class TSignalLogTab(QWidget):
+    """今日真实做T信号推送记录（读 t_signal_push_state.json + _short_t_plan.json，纯本地秒开）。"""
+
+    HEAD = ["时间", "代码", "名称", "动作", "现价", "建议股数", "推送", "说明"]
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(6, 4, 6, 4)
+        top = QHBoxLayout()
+        self.status = QLabel("")
+        self.status.setStyleSheet("color:#CFD8E3;font-size:15px;")
+        top.addWidget(self.status, 1)
+        btn = QPushButton("🔄 刷新")
+        btn.clicked.connect(self.refresh)
+        top.addWidget(btn)
+        v.addLayout(top)
+        self.tbl = QTableWidget(0, len(self.HEAD))
+        self.tbl.setHorizontalHeaderLabels(self.HEAD)
+        self.tbl.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tbl.setSelectionBehavior(QTableWidget.SelectRows)
+        self.tbl.verticalHeader().setVisible(False)
+        hh = self.tbl.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Interactive)
+        hh.setStretchLastSection(True)
+        self.tbl.setStyleSheet(
+            "QTableWidget{background:#0F141B;color:#E6EDF3;gridline-color:#232B36;}"
+            "QHeaderView::section{background:#141A24;color:#CFE3F2;border:1px solid #232B36;}")
+        v.addWidget(self.tbl, 1)
+        self.refresh()
+
+    def refresh(self):
+        from ui.gui import py_runner
+        root = py_runner.repo_root() or os.environ.get("STOCKANALYSIS_ROOT", "")
+        state_p = os.path.join(root, "data", "records", "t_signal_push_state.json")
+        plan_p = os.path.join(root, "data", "_short_t_plan.json")
+        today = time.strftime("%Y-%m-%d")
+        rows = []
+        try:
+            with open(state_p, encoding="utf-8") as f:
+                doc = json.load(f) or {}
+        except Exception:  # noqa: BLE001
+            doc = {}
+        for s in (doc.get("sent") or []):
+            if today not in str(s.get("ts") or ""):
+                continue
+            why = str(s.get("why") or "")
+            if not why:
+                try:
+                    with open(plan_p, encoding="utf-8") as f:
+                        pl = json.load(f) or {}
+                    for r in (pl.get("rows") or []):
+                        if str(r.get("code") or "")[-6:] == str(s.get("code") or ""):
+                            why = str(r.get("why") or "")
+                            break
+                except Exception:  # noqa: BLE001
+                    pass
+            c6 = str(s.get("code") or "")[-6:]
+            try:
+                from util.code_name import resolve_name
+                nm = str(s.get("name") or resolve_name(c6, strict=False) or "")
+            except Exception:  # noqa: BLE001
+                nm = str(s.get("name") or "")
+            rows.append([str(s.get("ts") or "")[11:], c6, nm, str(s.get("action") or ""),
+                         "%.3f" % float(s.get("price") or 0), str(s.get("qty") or ""),
+                         "✅已推送" if s.get("ok") else "推送失败", why[:110]])
+        self.tbl.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for c, val in enumerate(r):
+                self.tbl.setItem(i, c, QTableWidgetItem(str(val)))
+        self.status.setText("今日做T推送信号 %d 条 · %s" % (len(rows), state_p))
+
+
 class _TTWithPatrolWidget(QWidget):
-    """做T复合页：二级切换「做T信号 | 做T巡诊」（2026-12-27，持仓 6→5 页）。"""
+    """做T复合页：二级切换「做T信号 | 做T计划 | 做T巡诊」。"""
 
     def __init__(self, tt_tab, patrol_tab, parent=None):
         super().__init__(parent)
@@ -3212,8 +3285,9 @@ class _TTWithPatrolWidget(QWidget):
         bar = QHBoxLayout()
         bar.setContentsMargins(6, 2, 6, 2)
         self.btn_signal = QPushButton("做T信号")
+        self.btn_plan = QPushButton("做T计划")
         self.btn_patrol = QPushButton("做T巡诊")
-        for b in (self.btn_signal, self.btn_patrol):
+        for b in (self.btn_signal, self.btn_plan, self.btn_patrol):
             b.setCheckable(True)
             b.setObjectName("tt_subtab_btn")
             b.setStyleSheet(
@@ -3228,21 +3302,25 @@ class _TTWithPatrolWidget(QWidget):
         lay.addLayout(bar)
 
         self.stack = QStackedLayout()
-        self.stack.addWidget(tt_tab)
+        self._signals = TSignalLogTab()
+        self.stack.addWidget(self._signals)       # 0: 今日真实做T推送信号
+        self.stack.addWidget(tt_tab)              # 1: 原持仓做T计划
         self._patrol = patrol_tab
         if patrol_tab is not None:
-            self.stack.addWidget(patrol_tab)
-            self.btn_patrol.clicked.connect(lambda: self._switch(1))
+            self.stack.addWidget(patrol_tab)      # 2: 做T巡诊
+            self.btn_patrol.clicked.connect(lambda: self._switch(2))
         else:
             self.btn_patrol.setEnabled(False)
         self.btn_signal.clicked.connect(lambda: self._switch(0))
+        self.btn_plan.clicked.connect(lambda: self._switch(1))
         lay.addLayout(self.stack, 1)
         self._switch(0)
 
     def _switch(self, idx):
         self.stack.setCurrentIndex(idx)
         self.btn_signal.setChecked(idx == 0)
-        self.btn_patrol.setChecked(idx == 1)
+        self.btn_plan.setChecked(idx == 1)
+        self.btn_patrol.setChecked(idx == 2)
 
     def refresh(self, force=False):
         w = self.stack.currentWidget()
@@ -3254,7 +3332,7 @@ class _TTWithPatrolWidget(QWidget):
                 return fn()
 
     def ensure_loaded(self):
-        fn = getattr(self.stack.widget(0), "ensure_loaded", None)
+        fn = getattr(self.stack.widget(1), "ensure_loaded", None)
         if callable(fn):
             fn()
 
@@ -3371,18 +3449,9 @@ class HoldingsMergedTab(QTabWidget):
             w._last_auto_ts = 0.0
 
     def _on_tab_changed(self, idx):
-        """2026-12-25：切到做T/波段/解套即触发首载（本地持仓瞬时出表 + 后台补算）；
-        账户/通知/做T巡诊在各自 showEvent 处理，这里不重复刷新。"""
-        try:
-            w = self.widget(idx)
-        except Exception:  # noqa: BLE001
-            return
-        if w in (getattr(self, "tt_host", None), getattr(self, "tt_tab", None),
-                 getattr(self, "swing_tab", None), getattr(self, "un_tab", None)):
-            try:
-                w.ensure_loaded()
-            except Exception:  # noqa: BLE001
-                pass
+        """2026-12-31：showEvent 已统一触发 ensure_loaded()，这里不再重复调用，
+        避免一次切页起两轮 load 造成来回切换延迟。"""
+        return
 
     def _refresh_current(self):
         w = self.currentWidget()

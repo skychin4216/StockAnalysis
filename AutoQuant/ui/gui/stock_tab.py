@@ -41,6 +41,7 @@ def Rectangle(*args, **kwargs):       # noqa: N802
 
 
 from ui.technicals import analyze, make_tag, compute_series
+from ui.gui.gui_kit import DARK, apk_pool_bar, main_board_only
 
 _ROOT = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', '..'))  # AutoQuant/
@@ -666,7 +667,16 @@ class StockTab(QWidget):
         self.btn_refresh.setToolTip("重扫股票池（与 APK 下拉刷新同口径）")
         self.btn_refresh.clicked.connect(self._refresh_all)
 
+        # 2026-12-31：股池→扫描 控制条对齐 APK（埋伏 | 持仓成分 | 仅主板 | pos120 | 🔍搜索）
+        (bar, self.om_cb, self.p120_cb, _, self.search_row,
+         self.search_et, self.toggles, _) = apk_pool_bar(
+            p=DARK, toggles=[("持仓成分", False, lambda _s=0: self._apply_filter())],
+            search_submit=self._on_search, search_text_cb=self._on_search)
+        layout.addWidget(bar)
+        self._query = ""
+
         inner = QTabWidget()
+        inner.setCornerWidget(self.btn_refresh, Qt.TopRightCorner)
         inner.addTab(self._build_trend_tab(), "K线趋势（扫描+标签）")
         # 2026-12-17：镜像 APK 技术扫描（TrendChartTabFragment）——「指标」作为本页子页，
         # 不再单列一级 Tab（原「股池 → 指标」已并入本页）。
@@ -718,7 +728,6 @@ class StockTab(QWidget):
         row.addWidget(self.trend_status)
         row.addStretch()
         row.addWidget(self.refresh_status)
-        row.addWidget(self.btn_refresh)
         self.trend_row = row
         lay.addLayout(row)
 
@@ -726,9 +735,16 @@ class StockTab(QWidget):
         self.trend_table.setHorizontalHeaderLabels(
             ["代码", "名称", "收盘", "5日涨幅", "20日涨幅", "MA排列", "近120日高点距", "标签"])
         hdr = self.trend_table.horizontalHeader()
-        hdr.setSectionResizeMode(QHeaderView.Stretch)
-        hdr.setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        hdr.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        for _i in range(self.trend_table.columnCount()):
+            hdr.setSectionResizeMode(_i, QHeaderView.Interactive)
+        hdr.setStretchLastSection(True)
+        hdr.setStyleSheet(
+            "QHeaderView::section{background:#141A24;color:#CFE3F2;border:none;"
+            "border-right:1px solid #3A4654;}"
+            "QHeaderView::handle{background:#3A4654;width:5px;}")
+        hdr.setCursor(Qt.SplitHCursor)
+        self.trend_table.setColumnWidth(0, 110)
+        self.trend_table.setColumnWidth(1, 110)
         self.trend_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.trend_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.trend_table.cellDoubleClicked.connect(
@@ -767,16 +783,42 @@ class StockTab(QWidget):
         self._start_bg(job, on_done, on_fail,
                        self.scan_btn, self.trend_status, "扫描中")
 
+    def _on_search(self, text=None):
+        """APK 同口径搜索框：代码/名称即时过滤扫描表。"""
+        self._query = str(text if text is not None else self.search_et.text()).strip()
+        self._apply_filter()
+
     def _apply_filter(self):
         if not self._items:
             self.trend_table.setRowCount(0)
             return
         f = self.trend_filter.currentText()
+        q = str(getattr(self, "_query", "") or "").lower()
+        only_main = bool(getattr(self, "om_cb", None) and self.om_cb.isChecked()) or main_board_only()
+        p120 = bool(getattr(self, "p120_cb", None) and self.p120_cb.isChecked())
+        hold_only = bool(getattr(self, "toggles", {}).get("持仓成分") and
+                         self.toggles["持仓成分"].isChecked())
+        hold_codes = set()
+        if hold_only:
+            try:
+                import json
+                with open(os.path.join(_DATA, 'holdings.json'), encoding='utf-8') as fh:
+                    hold_codes = {"".join(ch for ch in str(h.get("code") or "") if ch.isdigit())[-6:]
+                                  for h in (json.load(fh) or []) if isinstance(h, dict)}
+            except Exception:  # noqa: BLE001
+                pass
         rows = []
         for sym, name, df, _p in self._items:
             closes = df['close'].values
             tag = classify_trend(closes)
             if f != "全部" and tag != f:
+                continue
+            c6 = "".join(ch for ch in str(sym) if ch.isdigit())[-6:]
+            if only_main and c6[:3] not in ('600', '601', '603', '605', '000', '001', '002', '003'):
+                continue
+            if q and q not in str(sym).lower() and q not in str(name or "").lower():
+                continue
+            if hold_only and c6 not in hold_codes:
                 continue
             c = float(closes[-1])
             p5 = float(closes[-1]) / float(closes[-6]) - 1 if len(closes) >= 6 else np.nan
@@ -786,6 +828,12 @@ class StockTab(QWidget):
             ma20 = closes[-20:].mean()
             h120 = closes[-120:].max() if len(closes) >= 30 else np.nan
             dist = (c / h120 - 1) * 100 if h120 and h120 > 0 else np.nan
+            if p120:
+                w120 = closes[-120:]
+                lo = float(np.min(w120))
+                hi = float(np.max(w120))
+                if hi > lo and (c - lo) / (hi - lo) >= 0.5:
+                    continue
             rows.append((sym, name, c, p5, p20, ma5, ma10, ma20, dist, tag))
         rows.sort(key=lambda r: r[0] != "上升趋势")
         # 上升趋势在前，其余按20日涨幅

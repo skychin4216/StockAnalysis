@@ -36,7 +36,12 @@ def reset_bundle_cache():
 
 
 def _bundle_key():
-    """持仓/QMT 导出文件 mtime：任一变即视为旧缓存需后台重算。"""
+    """持仓/QMT 实盘快照 mtime（2026-12-31 修切页延迟）。
+
+    原键含 orders_export.json mtime，而 qmt_order_monitor 每 5s 重写它，
+    导致每次切页都判缓存陈旧 → 反复起后台线程全量算 trade_params + t_position，
+    表现为「波段/解套/通知/做T/账户来回切有延迟」。改为只看持仓/QMT 实盘快照。
+    """
     try:
         hm = os.path.getmtime(tp.HOLDINGS)
     except OSError:
@@ -46,7 +51,10 @@ def _bundle_key():
         from qmt import qmt_live as _ql
         qm = os.path.getmtime(_ql.EXPORT)
     except Exception:  # noqa: BLE001
-        qm = 0.0
+        try:
+            qm = os.path.getmtime(os.path.join(os.path.dirname(tp.HOLDINGS), "_qmt_live_positions.json"))
+        except OSError:
+            qm = 0.0
     return (hm, qm)
 
 # 让 exe 也能 import 到 smalltools/trade/trade_params.py

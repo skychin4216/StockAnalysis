@@ -143,12 +143,26 @@ class AmbushPatrolTab(QWidget):
         for _i in range(1, len(_HEAD)):
             _hh.setSectionResizeMode(_i, QHeaderView.Interactive)
         self.main.setColumnWidth(0, _W[0])
+        # 2026-12-31：表头分隔线可见 + 鼠标可拖动调列宽（gui_kit 原 border:none 隐藏把手）
+        _hh.setStyleSheet(
+            "QHeaderView::section{background:#141A24;color:#CFE3F2;border:none;"
+            "border-right:1px solid #3A4654;}"
+            "QHeaderView::handle{background:#3A4654;width:5px;}")
+        _hh.setCursor(Qt.SplitHCursor)
         lay.addWidget(self.main_host, 4)
 
         self.watch_title = QLabel("👀 观察区")
         self.watch_title.setStyleSheet("color:#90A4AE; font-size:15px;")
         lay.addWidget(self.watch_title)
         self.watch_host, self.watch = table(_HEAD_WATCH, _W_WATCH, DARK)
+        _wh = self.watch.horizontalHeader()
+        for _i in range(len(_HEAD_WATCH)):
+            _wh.setSectionResizeMode(_i, QHeaderView.Interactive)
+        _wh.setStyleSheet(
+            "QHeaderView::section{background:#141A24;color:#CFE3F2;border:none;"
+            "border-right:1px solid #3A4654;}"
+            "QHeaderView::handle{background:#3A4654;width:5px;}")
+        _wh.setCursor(Qt.SplitHCursor)
         lay.addWidget(self.watch_host, 2)
 
         self.note = QLabel(

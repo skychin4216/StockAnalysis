@@ -21,7 +21,7 @@ import time
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PyQt5.QtWidgets import (QCheckBox, QHBoxLayout, QHeaderView, QLabel,
-                             QMessageBox, QPushButton, QSplitter,
+                             QMenu, QMessageBox, QPushButton, QSplitter,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -234,7 +234,7 @@ class TPatrolTab(QWidget):
         v.addLayout(top)
 
         split = QSplitter(Qt.Horizontal)
-        self.summary = QTableWidget(0, 9)
+        self.summary = QTableWidget(0, 8)
         self.summary.setStyleSheet(
             "QTableWidget{background:#0F141B;color:#E6EDF3;gridline-color:#232B36;}"
             "QTableWidget::item:selected{background:#1E3A5F;color:#FFFFFF;}"
@@ -245,6 +245,12 @@ class TPatrolTab(QWidget):
         self.summary.setEditTriggers(QTableWidget.NoEditTriggers)
         self.summary.setSelectionBehavior(QTableWidget.SelectRows)
         self.summary.itemClicked.connect(self.select_row)
+        # 2026-12-31：右键空白/行弹「清空选中 / 刷新」；右键某行再弹「选股自动单 / 做T参数」
+        for tbl in (self.summary, getattr(self, "detail", None)):
+            if tbl is not None:
+                tbl.setContextMenuPolicy(Qt.CustomContextMenu)
+                tbl.customContextMenuRequested.connect(
+                    lambda pos, t=tbl: self._on_context_menu(t, pos))
         split.addWidget(self.summary)
 
         right = QWidget()
@@ -271,6 +277,9 @@ class TPatrolTab(QWidget):
             "QHeaderView::section{background:#141A24;color:#CFE3F2;border:1px solid #232B36;}")
         self.detail.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.detail.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.detail.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.detail.customContextMenuRequested.connect(
+            lambda pos: self._on_context_menu(self.detail, pos))
         rv.addWidget(self.detail, 1)
         split.addWidget(right)
         split.setSizes([520, 520])
@@ -581,18 +590,63 @@ class TPatrolTab(QWidget):
                 marks.append((t, px, side, len(td) < 16))
         self.trend.set_data(points, marks, labels=labels, mode=mode, day=self.cur_day)
 
+    def _on_context_menu(self, tbl, pos):
+        """右键空白→清空选中/刷新；右键某行→再附选股自动单 / 做T参数（同持仓表）。"""
+        it = tbl.itemAt(pos)
+        row = it.row() if it is not None else -1
+        menu = QMenu(self)
+        a_clear = menu.addAction("🗑 清空选中")
+        a_refresh = menu.addAction("🔄 刷新")
+        a_order = a_tprof = None
+        if tbl is self.summary and row >= 0 and row < len(self.rows):
+            a_order = menu.addAction("🎯 选股自动单（条件单）…")
+            a_tprof = menu.addAction("⚙ 做T参数…")
+        act = menu.exec_(tbl.viewport().mapToGlobal(pos))
+        if act == a_clear:
+            # 右键行未勾选时，直接把该行纳入本次清空
+            if row >= 0:
+                if tbl is self.summary:
+                    chk = self.summary.item(row, 0)
+                    if chk is not None:
+                        chk.setCheckState(Qt.Checked)
+                else:
+                    chk = self.detail.item(row, 0)
+                    if chk is not None:
+                        chk.setCheckState(Qt.Checked)
+            self.clear_selected()
+        elif act == a_refresh:
+            self.refresh()
+        elif act == a_order and row >= 0:
+            try:
+                from ui.gui.holdings_merged_tab import open_holding_auto_order_dialog
+                c6 = str(self.rows[row].get("code") or "")[-6:]
+                full = ("sh" if c6[0] in "569" else ("bj" if c6[0] in "48" else "sz")) + c6
+                open_holding_auto_order_dialog(self, full, str(self.rows[row].get("name") or ""))
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "打开失败", str(e)[:160])
+        elif act == a_tprof and row >= 0:
+            try:
+                from ui.gui.holdings_merged_tab import open_t_profile_dialog
+                open_t_profile_dialog(self, str(self.rows[row].get("code") or "")[-6:])
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "打开失败", str(e)[:160])
+
     def clear_selected(self):
-        """勾选一只或多只（或明细单条）→ 备份后从台账清除。"""
+        """勾选或点选一只或多只（或明细单条）→ 备份后从台账清除。"""
         codes = set()
         for i in range(self.summary.rowCount()):
             it = self.summary.item(i, 0)
-            if it is not None and it.checkState() == Qt.Checked:
-                codes.add(str(self.summary.item(i, 1).text()))
+            sel_row = any(ix.row() == i for ix in self.summary.selectionModel().selectedRows())
+            if (it is not None and it.checkState() == Qt.Checked) or sel_row:
+                c = self.summary.item(i, 1)
+                if c is not None:
+                    codes.add(str(c.text())[-6:])
         detail_idx = [i for i in range(self.detail.rowCount())
-                      if self.detail.item(i, 0) is not None
-                      and self.detail.item(i, 0).checkState() == Qt.Checked]
+                      if ((self.detail.item(i, 0) is not None
+                           and self.detail.item(i, 0).checkState() == Qt.Checked)
+                          or any(ix.row() == i for ix in self.detail.selectionModel().selectedRows()))]
         if not codes and not detail_idx:
-            QMessageBox.information(self, "清空选中", "请先勾选左侧股票或右侧明细行")
+            QMessageBox.information(self, "清空选中", "请先勾选或点选左侧股票/右侧明细行")
             return
         if QMessageBox.question(
                 self, "清空选中", "确认从做T台账删除所选记录？删除前会自动备份。",

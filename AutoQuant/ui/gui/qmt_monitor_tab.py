@@ -28,6 +28,7 @@ from PyQt5.QtWidgets import (QCheckBox, QFrame, QHBoxLayout,
                              QButtonGroup, QDialog, QStackedWidget, QTextBrowser, QMenu,
                              QTabWidget, QSplitter, QComboBox)
 from util.code_name import resolve_name  # 2026-12-13 统一补名
+from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # 2026-12-31 列排序
 
 # ── 委托单前向巡诊（2026-12-09）：D+1~D+5 最高盈利 / 1分钟维持 / 盈亏比 ──
 _KL_CACHE = {"key": None, "store": None, "ts": 0.0}
@@ -1057,7 +1058,9 @@ class QmtMonitorTab(QWidget):
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
         self.patrol_tbl = self._mk_table(PATROL_COMMON_HEAD)
         # 2026-12-25：账户管理双击股票 → 与持仓页一致的做T参数弹窗（含当天预测/走势/回溯）
-        self.pos_tbl.setToolTip("双击持仓行或右键打开做T参数 / 选股自动单（持仓管理在「持仓」页双击/右键）")
+        # 2026-12-31：持仓表点任意列表头排序（数值列按数值、空值排后）
+        enable_sort(self.pos_tbl)
+        self.pos_tbl.setToolTip("点表头按价格/涨跌/盈亏/买入时间等排序；双击或右键打开做T参数 / 选股自动单")
         self.pos_tbl.itemDoubleClicked.connect(self._open_t_profile_row)
         # 2026-12-27 用户口径：账户管理→持仓表右键「选股自动单」（条件单）
         self.pos_tbl.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -1409,18 +1412,21 @@ class QmtMonitorTab(QWidget):
         dlg.exec_()
 
     def _fill_table(self, table, rows, color_of=None):
+        # 2026-12-31：填表期间关排序防串行，填完恢复当前排序；NumItem 按数值排（价格/盈亏/涨跌/买入时间）
+        done = begin_fill(table)
         table.setRowCount(0)
         for r in rows:
             i = table.rowCount()
             table.insertRow(i)
             for j, v in enumerate(r):
-                it = QTableWidgetItem("" if v is None else str(v))
+                it = NumItem("" if v is None else str(v))
                 it.setTextAlignment(Qt.AlignCenter)
                 if color_of:
                     c = color_of(j, v, r)
                     if c:
                         it.setForeground(QBrush(QColor(c)))
                 table.setItem(i, j, it)
+        done()
         if rows and not table.property("_col_width_init"):
             table.resizeColumnsToContents()
             table.setProperty("_col_width_init", True)
