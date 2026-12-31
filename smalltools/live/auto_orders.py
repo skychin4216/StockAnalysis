@@ -269,7 +269,8 @@ def configured_daily_max_by_kind(kind, default=1):
 def configured_lot_by_price(px, cfg=None):
     """按单价分档股数（2026-12-31）：低于价格线买 lot_below，高于买 lot_above。"""
     try:
-        cfg = cfg if isinstance(cfg, dict) else (_load(AUTO_ORDERS_CONFIG, {}) or {})
+        from util import order_params as OP
+        cfg = OP.effective()
         if not cfg.get("lot_by_price"):
             return None
         th = float(cfg.get("lot_price_threshold") or 20)

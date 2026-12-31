@@ -24,7 +24,7 @@ object TCommon {
     const val RALLY_VWAP_MIN_PCT = 0.15
     const val FALL_SLOPE_MAX_PCT = -0.30
     const val DIP_VWAP_MAX_PCT = -0.05
-    const val FWD_UP_DOWN_VR_MIN = 0.8
+    const val FWD_UP_DOWN_VR_MIN = 0.6
     const val FWD_R3_P10_MIN = 1.1
     const val FWD_VR_MIN = 0.90
     const val FWD_VWAP_DEV_MAX_PCT = 0.20

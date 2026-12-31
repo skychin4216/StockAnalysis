@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""多源候选 + 通用指标 pipeline 接入四周期（2026-12-31）。
+"""多源候选 + 通用指标 pipeline 接入四周期（2026-12-31 定稿）。
 
-用户口径：
-  · 高息 + indicator_pipeline.py       → 中长线
-  · ETF + indicator_pipeline.py        → ETF（基金）
-  · 雷达 TOP10 + 抄底 + indicator_pipeline.py → 短线
+用户口径（2026-12-31 修正）：
+  · **短线不能用雷达/抄底替换** → 短线只保留 WBO + 信号共振 + 通用 indicator_pipeline，
+    本模块 SOURCES 不再含短线；
+  · 高息 + indicator_pipeline.py → 中长线（中线用精选、长线用高息观察池，周期性分档）；
+  · ETF + indicator_pipeline.py  → 基金（并集补充）。
 
-两种工作模式（env `MULTI_SOURCE_MODE`）：
+两种工作模式（env `MULTI_SOURCE_MODE` 或「⚙ 下单参数」multi_source_mode）：
   · `input`（输入）：各源经指标 pipeline 硬剔/软加分后**替换**该周期基线候选；源为空则保留基线；
-  · `union`（并集，默认）：各源经指标 pipeline 过滤后**并入**该周期基线候选（按代码去重，
-    保留原候选主序，附加候选按 `indicator_priority` 软加分排后）。
-开关：`MULTI_SOURCE_USECASE=off` 关闭。数据源全部本地 JSON，纯读取不联网。
+  · `union`（并集，默认）：各源经指标 pipeline 过滤后**并入**该周期基线候选（按代码去重）。
+开关：`MULTI_SOURCE_USECASE=off` 或 config `multi_source_mode=off` 关闭。
 """
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ for _p in (TOOLS, ROOT):
 
 from signals import indicator_pipeline as IP  # noqa: E402
 
+# 2026-12-31 定稿：短线由 WBO+共振+indicator_pipeline 独占，不并入雷达/抄底；
+# 高息按周期分档（中线=精选、长线=高息观察池），ETF 并入基金。
 SOURCES = {
-    "短线": ("data/picks/ambush_top5.json", "data/picks/dip_rebound_pick.json",
-             "data/picks/dip_universe_cache.json"),
     "中线": ("data/picks/dividend_selection.json",),
     "长线": ("data/picks/dividend_watch.json", "data/picks/dividend_selection.json"),
     "基金": ("data/picks/etf_live_picks.json", "data/etf_t_signals.json",
@@ -114,9 +114,8 @@ def apply(groups, cache=None):
     mode = os.environ.get("MULTI_SOURCE_MODE")
     if not mode:
         try:
-            with open(os.path.join(ROOT, "data", "qmt_bridge", "auto_orders_config.json"),
-                      encoding="utf-8") as f:
-                mode = (json.load(f) or {}).get("multi_source_mode")
+            from util import order_params as OP
+            mode = OP.effective().get("multi_source_mode")
         except Exception:  # noqa: BLE001
             mode = None
     mode = str(mode or "union").lower()

@@ -36,7 +36,7 @@ DEFAULTS = {
     "rally_vwap_min_pct": 0.15,     # 1m快速上冲→反T高抛：现价高于VWAP下限(%)
     "fall_slope_max_pct": -0.30,    # 1m持续下行→不做：3根1m斜率上限(%)
     "dip_vwap_max_pct": -0.05,      # 1m低位承接→正T低吸：现价低于VWAP上限(%)
-    "fwd_up_down_vr_min": 0.8,      # 正T低吸量能确认：近10根阳/阴均量比下限（249日网格最优）
+    "fwd_up_down_vr_min": 0.6,      # 正T低吸量能确认：近10根阳/阴均量比下限（249日网格：净利/盈亏比最优）
     "fwd_r3_p10_min": 1.1,          # 正T低吸量能确认：近3根/前10根均量比下限
     "fwd_vr_min": 0.90,             # 正T低吸量能确认：3根量比下限（排除地量）
     "fwd_vwap_dev_max_pct": 0.20,   # 正T低吸量能确认：现价相对VWAP偏离上限(%)

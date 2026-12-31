@@ -42,7 +42,11 @@ OVERDUE_DAYS = 20
 
 def short_discipline():
     """读「⚙ 下单参数」统一配置（2026-12-31）：超短线 5 交易日寻高点卖出、不做T不格局。"""
-    cfg = _load(os.path.join(ROOT, "data", "qmt_bridge", "auto_orders_config.json"), {}) or {}
+    try:
+        from util import order_params as OP
+        cfg = OP.effective()
+    except Exception:  # noqa: BLE001
+        cfg = _load(os.path.join(ROOT, "data", "qmt_bridge", "auto_orders_config.json"), {}) or {}
     return {"max_hold_days": int(cfg.get("short_max_hold_days") or MAX_SHORT_DAYS),
             "no_t": bool(cfg.get("short_no_t", True))}
 

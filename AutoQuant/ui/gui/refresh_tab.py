@@ -550,15 +550,17 @@ def open_order_param_dialog(parent=None):
     写入同一份 data/qmt_bridge/auto_orders_config.json，后台 auto_orders 即时读取。
     """
     from ui.gui.auto_trade_tab import load_auto_orders_cfg, save_auto_orders_cfg
+    import sys as _sys
+    _small = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'smalltools'))
+    if _small not in _sys.path:
+        _sys.path.insert(0, _small)
+    from util import order_params as OP
     cfg = load_auto_orders_cfg()
+    sys_p, usr_p, eff = OP.system(), OP.user(), OP.effective()
     dlg = QDialog(parent)
-    dlg.setWindowTitle("选股下单参数（工作台层）")
-    dlg.setMinimumWidth(380)
+    dlg.setWindowTitle("选股下单参数（系统参数 / 用户参数）")
+    dlg.setMinimumWidth(440)
     lay = QVBoxLayout(dlg)
-    form = QFormLayout()
-
-    # 2026-12-29：本弹窗只管公共下单参数；周期开关唯一入口为「自动选股配置 → QMT 栏」
-    chks = {}
 
     def _spin(lo, hi, val, step=1, suffix="", special=None):
         s = QSpinBox()
@@ -571,32 +573,46 @@ def open_order_param_dialog(parent=None):
             s.setSpecialValueText(special)
         return s
 
+    # ① 系统参数（回测最优，只读）
+    sg = QGroupBox("系统参数（回测给出，只读）")
+    sl = QVBoxLayout(sg)
+    sys_txt = ("全天上限 %s只 ｜ 单价≥%s元→%s股 / <%s元→%s股 ｜ 短线持有≤%s交易日(不做T不格局) ｜ 多源=%s\n来源：%s"
+               % (sys_p["daily_max_orders"], sys_p["lot_price_threshold"], sys_p["lot_above"],
+                  sys_p["lot_price_threshold"], sys_p["lot_below"], sys_p["short_max_hold_days"],
+                  sys_p["multi_source_mode"], cfg.get("system_params", {}).get("source") or "回测默认"))
+    sys_lbl = QLabel(sys_txt)
+    sys_lbl.setWordWrap(True)
+    sys_lbl.setStyleSheet("color:#90A4AE; font-size:13px;")
+    sl.addWidget(sys_lbl)
+    lay.addWidget(sg)
+
+    # ② 用户参数（可编辑覆盖；1~2 手保证盈利覆盖费税与资金成本）
+    ug = QGroupBox("用户参数（可修改，立即生效）")
+    form = QFormLayout(ug)
     qty = _spin(0, 500000, int(float(cfg.get("qty") or 0)), 100, " 股", "按风险预算")
     max_o = _spin(1, 20, max(1, int(cfg.get("max_orders") or 2)), 1, " 只")
-    daily = _spin(0, 50, max(0, int(cfg.get("daily_max_orders", 2))), 1, " 只", "不限")
     etf = _spin(0, 5, max(0, int(cfg.get("daily_max_etf_orders", 1))), 1, " 只", "不限")
     stock = _spin(0, 5, max(0, int(cfg.get("daily_max_stock_orders", 1))), 1, " 只", "不限")
+    daily = _spin(0, 50, int(eff.get("daily_max_orders", 3)), 1, " 只", "不限")
+    by_price = QCheckBox("按单价分档股数（1~2手覆盖手续费/税费/资金成本）")
+    by_price.setChecked(bool(eff.get("lot_by_price", True)))
+    price_th = QDoubleSpinBox(); price_th.setRange(1, 10000); price_th.setDecimals(2)
+    price_th.setValue(float(eff.get("lot_price_threshold", 20) or 20)); price_th.setSuffix(" 元")
+    lot_lo = _spin(100, 100000, int(eff.get("lot_below", 200)), 100, " 股")
+    lot_hi = _spin(100, 100000, int(eff.get("lot_above", 100)), 100, " 股")
+    hold_days = _spin(1, 60, int(eff.get("short_max_hold_days", 5)), 1, " 交易日")
+    no_t = QCheckBox("超短线不做T、不格局（5日内寻高点卖出）")
+    no_t.setChecked(bool(eff.get("short_no_t", True)))
+    src_mode = QComboBox()
+    src_mode.addItems(["union（并集，保短线WBO+共振）", "input（中长线/基金替换输入）", "off（关闭多源）"])
+    src_mode.setCurrentIndex({"union": 0, "input": 1, "off": 2}.get(
+        str(eff.get("multi_source_mode") or "union").lower(), 0))
+    reset_sys = QCheckBox("恢复系统默认（清空全部用户覆盖）")
     form.addRow("每单股数", qty)
     form.addRow("每轮上限", max_o)
     form.addRow("全天上限", daily)
     form.addRow("ETF 日限", etf)
     form.addRow("股票日限", stock)
-
-    # 2026-12-31 用户口径：四周期每天最多 3 只、超短线不做 T 不格局 5 日内寻高点卖出、
-    # 按单价分档股数（<20 元买 200 股，>20 元一次最多 100 股）；多源输入模式同处配置。
-    by_price = QCheckBox("按单价分档股数（低价 200 / 高价 100）")
-    by_price.setChecked(bool(cfg.get("lot_by_price", False)))
-    price_th = QDoubleSpinBox(); price_th.setRange(1, 10000); price_th.setDecimals(2)
-    price_th.setValue(float(cfg.get("lot_price_threshold", 20) or 20)); price_th.setSuffix(" 元")
-    lot_lo = _spin(100, 100000, int(cfg.get("lot_below", 200)), 100, " 股")
-    lot_hi = _spin(100, 100000, int(cfg.get("lot_above", 100)), 100, " 股")
-    hold_days = _spin(1, 60, int(cfg.get("short_max_hold_days", 5)), 1, " 交易日")
-    no_t = QCheckBox("超短线不做T、不格局（5日内寻高点卖出）")
-    no_t.setChecked(bool(cfg.get("short_no_t", True)))
-    src_mode = QComboBox()
-    src_mode.addItems(["union（并集，保基线）", "input（替换输入）", "off（关闭多源）"])
-    _sm = str(cfg.get("multi_source_mode") or "union").lower()
-    src_mode.setCurrentIndex({"union": 0, "input": 1, "off": 2}.get(_sm, 0))
     form.addRow(by_price)
     form.addRow("分档价格线", price_th)
     form.addRow("低于价格线", lot_lo)
@@ -604,8 +620,12 @@ def open_order_param_dialog(parent=None):
     form.addRow("短线持有上限", hold_days)
     form.addRow(no_t)
     form.addRow("多源输入模式", src_mode)
-    lay.addLayout(form)
-    note = QLabel("入口：工作台→选股「⚙ 下单参数」/ 自动交易→任务管理「⚙ 自动选股配置」。多源输入模式（高息/ETF/雷达+抄底+指标闸）在此切换；周期开关在 QMT 栏；单票条件单在账户管理→持仓右键。")
+    form.addRow(reset_sys)
+    lay.addWidget(ug)
+
+    note = QLabel("入口：工作台→选股「⚙ 下单参数」/ 自动交易→任务管理「⚙ 自动选股配置」。"
+                  "短线固定由 WBO+信号共振+公共指标pipeline 生成，不并入雷达/抄底；"
+                  "多源仅作用中长线（高息按周期）与基金（ETF）。周期开关在 QMT 栏。")
     note.setWordWrap(True)
     note.setStyleSheet("color:#8A8F98;")
     lay.addWidget(note)
@@ -622,21 +642,24 @@ def open_order_param_dialog(parent=None):
         return False
     updates = {
         "max_orders": max_o.value(),
-        "daily_max_orders": daily.value(),
         "daily_max_etf_orders": etf.value(),
         "daily_max_stock_orders": stock.value(),
     }
     if qty.value() > 0:
         updates["qty"] = max(100, (qty.value() // 100) * 100)
-    updates.update({
-        "lot_by_price": bool(by_price.isChecked()),
-        "lot_price_threshold": float(price_th.value()),
-        "lot_below": max(100, (lot_lo.value() // 100) * 100),
-        "lot_above": max(100, (lot_hi.value() // 100) * 100),
-        "short_max_hold_days": int(hold_days.value()),
-        "short_no_t": bool(no_t.isChecked()),
-        "multi_source_mode": ("union", "input", "off")[src_mode.currentIndex()],
-    })
+    if reset_sys.isChecked():
+        OP.save_user(reset=True)
+    else:
+        OP.save_user({
+            "daily_max_orders": daily.value(),
+            "lot_by_price": bool(by_price.isChecked()),
+            "lot_price_threshold": float(price_th.value()),
+            "lot_below": max(100, (lot_lo.value() // 100) * 100),
+            "lot_above": max(100, (lot_hi.value() // 100) * 100),
+            "short_max_hold_days": int(hold_days.value()),
+            "short_no_t": bool(no_t.isChecked()),
+            "multi_source_mode": ("union", "input", "off")[src_mode.currentIndex()],
+        })
     save_auto_orders_cfg(updates)
     # 同步「任务管理 → 自动选股配置」里的四周期勾选（同一份配置，避免两处显示不一致）
     try:
