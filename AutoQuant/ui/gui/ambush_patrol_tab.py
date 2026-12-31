@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""股池（备选池）埋伏巡诊（2026-12-11，exe 新增）
+"""备选埋伏巡诊（2026-12-11 新增，2026-12-30 改名并对齐 APK 口径）
 
 补齐 exe 对 APK「股池 → 备选池 → 埋伏」的巡诊统计 UI。本页只做展示：
 
   ① 读 `data/picks/resonance_ambush.json`（PC 每轮 publish 产出，算法
      `smalltools/resonance/resonance_ambush.py`，与 APK `ResonanceAmbushKit` 同口径：
      近5日 ≥3 买共振、买日后无 ≥2 卖共振、趋势闸、共振有效性过滤）；
-  ② 逐只补 D+1~D+5（信号日收盘为基准，取 kline_store），给「高/低 + 后5最高/最低 + 结论」；
-  ③ 汇总最高价胜率 / ≥1% / ≥3% / ≥5% / 均最高 / 均最低 / 期末收盘；
+  ② 逐只补 D+0~D+5 入选后最高涨跌%（与 paper / QMT / 竞价龙头巡诊统一列）与 APK 达标结论；
+  ③ APK RadarLocalStats 同口径信号效益：最高价胜率 / 均 / 良好(≥2%) / 优秀(≥5%) / 收盘对照；
   ④ 观察区（自选/持仓里无 ≥3 买共振的票 + 原因）单独一张表；
   ⑤ 「重算全池」= 后台跑 `resonance_ambush.scan_and_save()`（与守护同一份算法）。
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 
 from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor
@@ -27,6 +28,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ui.gui import py_runner
+from ui.gui import qmt_monitor_tab as _QMT
 from ui.gui.gui_kit import DARK, table
 from util.code_name import resolve_name  # 2026-12-13 统一补名
 
@@ -35,9 +37,11 @@ _SMALLTOOLS = os.path.abspath(
 if _SMALLTOOLS not in sys.path:
     sys.path.insert(0, _SMALLTOOLS)
 
-_HEAD = ["#", "信号日", "名称", "代码", "现价", "信号价", "信号日涨幅%", "共振", "趋势", "六维/D", "强势",
-         "D+1", "D+2", "D+3", "D+4", "D+5", "后5最高%", "后5最低%", "收盘%", "结论"]
-_W = [28, 74, 86, 72, 60, 64, 74, 40, 112, 56, 44, 88, 88, 88, 88, 88, 76, 76, 70, 72]
+# 2026-12-30：改名「备选埋伏巡诊」，表格与 paper / QMT / 竞价龙头完全同一套公共列；
+# 汇总行仍对齐 APK RadarLocalStats（最高价胜率/均值/良好≥2%/优秀≥5%/收盘对照）。
+_HEAD = _QMT.PATROL_COMMON_HEAD
+_W = [74, 72, 86, 92, 64, 48, 60, 76, 68, 52, 52, 80, 80, 80, 80, 80, 80, 66, 78]
+FWD0 = len(_HEAD) - len(_QMT.PATROL_FWD_HEAD)
 _HEAD_WATCH = ["名称", "代码", "现价", "当日涨幅%", "说明"]
 _W_WATCH = [90, 74, 64, 84, 320]
 
@@ -100,7 +104,7 @@ class AmbushPatrolTab(QWidget):
         lay.setSpacing(6)
 
         top = QHBoxLayout()
-        title = QLabel("🧲 股池（备选池）埋伏巡诊 · D+1~D+5")
+        title = QLabel("🧲 备选埋伏巡诊 · D+0~D+5（与 APK 同口径）")
         title.setStyleSheet("font-weight:bold; font-size:15px; color:#FF8A50;")
         top.addWidget(title)
         self.meta = QLabel("")
@@ -126,6 +130,11 @@ class AmbushPatrolTab(QWidget):
         self.status = QLabel("")
         self.status.setStyleSheet("color:#8A8F98; font-size:15px;")
         lay.addWidget(self.status)
+        # 2026-12-30：选股侧引用当日 3m 分时作只读脉冲参考（不改变选股打分）
+        self.intraday_ref = QLabel("")
+        self.intraday_ref.setWordWrap(True)
+        self.intraday_ref.setStyleSheet("color:#93C5FD; font-size:15px;")
+        lay.addWidget(self.intraday_ref)
 
         self.main_host, self.main = table(_HEAD, _W, DARK)
         # 2026-12-27：序号列固定窄宽，其余列改为可拖动分隔线（gui_kit 默认 ResizeToContents 会忽略 setColumnWidth）
@@ -133,7 +142,7 @@ class AmbushPatrolTab(QWidget):
         _hh.setSectionResizeMode(0, QHeaderView.Fixed)
         for _i in range(1, len(_HEAD)):
             _hh.setSectionResizeMode(_i, QHeaderView.Interactive)
-        self.main.setColumnWidth(0, 28)
+        self.main.setColumnWidth(0, _W[0])
         lay.addWidget(self.main_host, 4)
 
         self.watch_title = QLabel("👀 观察区")
@@ -143,11 +152,10 @@ class AmbushPatrolTab(QWidget):
         lay.addWidget(self.watch_host, 2)
 
         self.note = QLabel(
-            "口径（与 APK 股池埋伏一致）：近 5 日出现卖=0 且 买-卖≥3 的共振买、买日及之后无 ≥2 卖共振、"
-            "趋势闸通过、共振历史有效性通过；信号价=信号日收盘；D+k=之后第 k 根日线高/低，"
-            "后续不足 5 根时只填有数据的档（期末收盘=最后一根）。"
-            "结论阈值：最高≥5% 达标 / ≥1% 尚可 / 否则未保本。"
-            "PC 侧为全池（kline_store 800+ 只）扫描，APK 备选池只扫本机池范围，命中名单可能更少。")
+            "口径（与 APK 备选埋伏一致）：近 5 日卖=0 且 买-卖≥3 的共振买、买日及之后无 ≥2 卖共振；"
+            "命中价=信号日收盘，故 D+0 无入选后行情；D+1~D+5 为之后每日最高价相对命中价的涨跌%。"
+            "信号效益按 APK 口径：最高价胜率 / 均 / 良好(≥2%) / 优秀(≥5%) / 收盘对照；"
+            "结论：最高≥5% 达标 / ≥1% 尚可 / 否则未保本。")
         self.note.setWordWrap(True)
         self.note.setStyleSheet("color:#6E7683; font-size:15px;")
         lay.addWidget(self.note)
@@ -155,6 +163,14 @@ class AmbushPatrolTab(QWidget):
     # ── 数据 ────────────────────────────────────────────────────────
     def reload(self):
         p = os.path.join(_data_dir(), "picks", "resonance_ambush.json")
+        # 2026-12-31：PC 分时巡诊优先（1m 买点 + D+1~D+5 纯最高价口径，不含收盘价）
+        pm = os.path.join(_data_dir(), "picks", "resonance_ambush_minute.json")
+        if os.path.isfile(pm):
+            try:
+                if os.path.getmtime(pm) >= os.path.getmtime(p):
+                    p = pm
+            except Exception:  # noqa: BLE001
+                pass
         if not os.path.isfile(p):
             self.meta.setText("未找到 %s" % p)
             self.sum.setText("🕘 暂无埋伏名单：点「重算全池」生成（守护每轮也会自动刷新）")
@@ -178,6 +194,15 @@ class AmbushPatrolTab(QWidget):
         self.watch_title.setText("👀 观察区（自选/持仓，近 5 日无 ≥3 买共振，%d 只）" % len(watch_rows))
         self._render_watch(watch_rows)
         self.status.setText("数据源 %s；重算请点「重算全池」" % p)
+        try:
+            from t import intraday_ref as _IR
+            _today = time.strftime("%Y-%m-%d")
+            _codes = [str(h.get("code") or "")[-6:] for g in groups
+                      if str(g.get("date") or "")[:10] == _today
+                      for h in (g.get("hits") or [])]
+            self.intraday_ref.setText(_IR.selection_ref(_codes, bar_min=3, max_codes=8)["text"])
+        except Exception:  # noqa: BLE001
+            pass
 
     def _collect(self, groups):
         from review import patrol_fwd as PF
@@ -185,6 +210,11 @@ class AmbushPatrolTab(QWidget):
         # 实测点开「巡诊」内存 +807MB、卡 20 秒）。只取这批命中票的日线。
         codes = [h.get("code") for g in groups for h in (g.get("hits") or [])]
         store = PF.load_store_for_codes(codes)
+        try:
+            from review import patrol_pipelines as _PP
+            tags_map = _PP.snapshot_tags(codes)
+        except Exception:  # noqa: BLE001
+            _PP, tags_map = None, {}
         out, dn_all, n = [], [], 0
         for g in groups:
             rows = []
@@ -199,16 +229,48 @@ class AmbushPatrolTab(QWidget):
                     tags.append("D型")
                 if h.get("six_ok"):
                     tags.append("六维")
+                if h.get("close_only"):
+                    tags.append("收盘")
+                m = h.get("minute") or {}
+                if m.get("fill"):
+                    # 分时口径：买入价=分时确认/信号价限价；D+1~D+5 只用最高价相对买入价，不含收盘价
+                    dn_fwd = [_pct(v) if isinstance(v, (int, float)) else "—"
+                              for v in (m.get("d1~d5_hi_pct") or [])[:5]]
+                    dn_fwd += ["—"] * (5 - len(dn_fwd))
+                    mx = m.get("max_hi_pct")
+                    lo, ratio = None, "—"
+                    stats = ["—"] + dn_fwd + [ratio, "—"]
+                elif dn:
+                    days = dn.get("days") or []
+                    dn_fwd = [_pct(d.get("hi%")) if d and d.get("hi%") is not None else "—"
+                              for d in days[:5]]
+                    dn_fwd += ["—"] * (5 - len(dn_fwd))
+                    mx, lo = dn.get("max_hi%"), dn.get("min_lo%")
+                    if mx is not None and lo is not None and lo < 0:
+                        ratio = "%.2f" % (mx / abs(lo))
+                    elif mx is not None and mx > 0:
+                        ratio = "99.99"
+                    else:
+                        ratio = "—"
+                    # 命中价=信号日收盘 → D+0 无入选后行情；D+1~D+5 每日最高涨跌% + 盈亏比/最大回撤
+                    stats = ["—"] + dn_fwd + [ratio, _pct(lo, 2)]
+                else:
+                    # 无 dn_range 时用统一前向 pipeline 按信号日回填（不取未来数据）
+                    base = _f(h.get("price"))
+                    stats = (_QMT._forward_stats(_QMT._norm_kl_code(h.get("code")), base,
+                                                 h.get("signal_date")) if base > 0 else ["—"] * 8)
+                    mx, lo = None, None
                 rows.append({
                     "name": resolve_name(h.get("code"), fallback=h.get("name")), "code": str(h.get("code") or "")[-6:],
-                    "price": last, "sig_price": (dn or {}).get("base"),
+                    "price": last, "sig_price": (m.get("buy_px") if m.get("fill")
+                                                 else (dn or {}).get("base") or _f(h.get("price"))),
                     "gain": h.get("signal_gain_pct"), "buy": int(h.get("buy_count") or 0),
                     "trend": h.get("trend_label") or "—", "six": "/".join(tags) or "—",
-                    "strong": "🔥" if h.get("strong") else "—",
-                    "days": (dn or {}).get("days") or [],
-                    "max_hi": (dn or {}).get("max_hi%"), "min_lo": (dn or {}).get("min_lo%"),
-                    "close": (dn or {}).get("close%"),
-                    "verdict": PF.verdict((dn or {}).get("max_hi%")),
+                    "tags": (_PP.tags_for(str(h.get("code") or "")[-6:], tags_map)
+                             if _PP is not None else ["—"] * 5),
+                    "stats": stats,
+                    "max_hi": mx, "min_lo": lo,
+                    "verdict": PF.verdict(mx),
                 })
             out.append({"date": g.get("date") or "", "count": len(rows), "rows": rows})
         return out, dn_all, n
@@ -230,20 +292,19 @@ class AmbushPatrolTab(QWidget):
         return rows
 
     def _sum_text(self, dn_all, n, doc):
-        try:
-            from review import patrol_fwd as PF
-            s = PF.summarize(dn_all)
-        except Exception:  # noqa: BLE001
-            return "📊 巡诊汇总：计算失败"
-        if not s.get("n"):
-            return "📊 命中 %d 只：暂无后续 K 线（信号日要等 D+1 收盘后才有巡诊结果）" % n
-        return ("📊 命中 %d 只（有后续 %d 只 · 满5日 %d 只）：最高价胜率 %.0f%%｜≥1%% %.0f%%｜≥3%% %.0f%%｜"
-                "≥5%% %.0f%%｜均最高 %s｜均最低 %s｜期末收盘 %.0f%% / %s｜最低≤-3%% %s"
-                % (n, s["n"], s.get("full5") or 0, s.get("high_win%") or 0, s.get("ge1%") or 0,
-                   s.get("ge3%") or 0, s.get("ge5%") or 0, _pct(s.get("high_avg%"), 2),
-                   _pct(s.get("low_avg%"), 2), s.get("close_win%") or 0,
-                   _pct(s.get("close_avg%"), 2),
-                   ("%.0f%%" % s["lo_le3%"]) if s.get("lo_le3%") is not None else "—"))
+        """与 APK RadarLocalStats.lineOf 同口径（最高价胜率/均/良好≥2%/优秀≥5%/收盘对照）。"""
+        hi = [d["max_hi%"] for d in dn_all if d and d.get("max_hi%") is not None]
+        cl = [d["close%"] for d in dn_all if d and d.get("close%") is not None]
+        if not hi:
+            return "📈 信号效益：命中 %d 只，暂无后续 K 线（等 D+1 收盘）" % n
+        good = sum(1 for x in hi if x >= 2.0) * 100.0 / len(hi)
+        best = sum(1 for x in hi if x >= 5.0) * 100.0 / len(hi)
+        cwin = sum(1 for x in cl if x > 0) * 100.0 / len(cl) if cl else 0.0
+        cavg = sum(cl) / len(cl) if cl else 0.0
+        return ("📈 信号效益（D+5 · n=%d）：最高价胜率 %.0f%%｜均 %+.2f%%｜"
+                "良好(≥2%%) %.0f%%｜优秀(≥5%%) %.0f%%｜收盘 %.0f%% / %+.2f%%"
+                % (len(hi), sum(1 for x in hi if x > 0) * 100.0 / len(hi),
+                   sum(hi) / len(hi), good, best, cwin, cavg))
 
     def _render_main(self, groups):
         self.main.clearSpans()
@@ -252,59 +313,44 @@ class AmbushPatrolTab(QWidget):
         r = 0
         idx = 0
         for g in groups:
-            sep = QTableWidgetItem("📅 %s · %d 只（≥3 买共振 / 无卖共振）" % (g["date"] or "—", g["count"]))
+            sep = QTableWidgetItem("📅 %s · %d只" % ((g["date"] or "—")[5:], g["count"]))
             sep.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
             sep.setForeground(QColor(DARK.accent))
             sep.setBackground(QColor("#1C2A3A"))
             self.main.setItem(r, 0, sep)
             self.main.setSpan(r, 0, 1, len(_HEAD))
+            self.main.setRowHeight(r, 26)
             r += 1
             for row in g["rows"]:
                 idx += 1
                 vals = [
-                    str(idx), (g.get("date") or "")[-5:], row["name"], row["code"],
-                    ("%.2f" % row["price"]) if row["price"] else "—",
-                    ("%.2f" % row["sig_price"]) if row["sig_price"] else "—",
-                    _pct(row["gain"], 2), str(row["buy"]), row["trend"], row["six"], row["strong"],
-                ]
-                days = row.get("days") or []
-                for k in range(5):
-                    day = days[k] if k < len(days) else None
-                    if not day or day.get("hi%") is None:
-                        vals.append("—")
-                    else:
-                        vals.append("高%s 低%s" % (_pct(day.get("hi%")), _pct(day.get("lo%"))))
-                vals.append(_pct(row.get("max_hi")))
-                vals.append(_pct(row.get("min_lo")))
-                vals.append(_pct(row.get("close")))
-                vals.append(row["verdict"])
+                    (g.get("date") or "—"), row["code"], row["name"],
+                    "备选·共振",
+                    ("%.3f" % row["sig_price"] if row["sig_price"] and row["sig_price"] < 1
+                     else ("%.2f" % row["sig_price"]) if row["sig_price"] else "—"),
+                    "收盘",
+                ] + list(row.get("tags") or ["—"] * 5) + list(row.get("stats") or ["—"] * 8)
                 for ci, val in enumerate(vals):
                     it = QTableWidgetItem(str(val))
                     it.setTextAlignment(Qt.AlignCenter)
-                    if ci in (11, 12, 13, 14, 15):
-                        if str(val) != "—":
-                            try:
-                                hi = float(str(val).split("高")[1].split("%")[0].replace("+", ""))
-                                it.setForeground(QColor(DARK.up if hi >= 5 else
-                                                        DARK.warn if hi >= 1 else DARK.subText))
-                            except Exception:  # noqa: BLE001
-                                it.setForeground(QColor(DARK.tip))
-                    elif ci == 19:
-                        lab = str(val)
-                        it.setForeground(QColor(DARK.ok if lab == "达标" else
-                                                DARK.warn if lab == "尚可" else
-                                                DARK.bad if lab == "未保本" else DARK.tip))
-                    elif ci in (16, 17, 18) and str(val) != "—":
-                        it.setForeground(QColor(DARK.up if str(val).startswith("+") else DARK.down))
-                    elif ci == 7 and str(val) not in ("0", "—"):
-                        it.setForeground(QColor(DARK.warn if int(row["buy"]) >= 3 else DARK.subText))
-                    elif ci == 10 and str(val) == "🔥":
-                        it.setForeground(QColor(DARK.up))
+                    if 6 <= ci < FWD0 and str(val) != "—":
+                        it.setForeground(QColor(DARK.ok if any(k in str(val) for k in
+                                                               ("✓", "多头", "翻红", "买"))
+                                                else DARK.subText))
+                    elif FWD0 <= ci < FWD0 + 6 and str(val) != "—":
+                        try:
+                            hi = float(str(val).rstrip("%"))
+                            it.setForeground(QColor(DARK.up if hi > 0 else
+                                                    DARK.down if hi < 0 else DARK.subText))
+                        except Exception:  # noqa: BLE001
+                            it.setForeground(QColor(DARK.tip))
+                    elif ci == len(_HEAD) - 1 and str(val) != "—":
+                        it.setForeground(QColor(DARK.down))
                     self.main.setItem(r, ci, it)
+                self.main.setRowHeight(r, 28)
                 r += 1
         for i, w in enumerate(_W):
             self.main.setColumnWidth(i, w)
-        self.main.resizeRowsToContents()
 
     def _render_watch(self, rows):
         self.watch.setRowCount(len(rows))

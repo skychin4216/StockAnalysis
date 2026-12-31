@@ -55,10 +55,71 @@ object TDirectionGate {
         return if (sd > 1e-9) (c[t] - (m - 2 * sd)) / (4 * sd) * 100.0 else 50.0
     }
 
+    /** PC 日更的早盘承接豁免名单（etf_sector_trend.json / early_absorb_exempt）。 */
+    fun earlyAbsorbExempt(context: android.content.Context, code: String): Boolean {
+        return try {
+            val root = org.json.JSONObject(context.assets.open("data/etf_sector_trend.json")
+                .bufferedReader().use { it.readText() })
+            val c6 = code.takeLast(6)
+            val ex = root.optJSONArray("early_absorb_exempt") ?: return false
+            (0 until ex.length()).any { ex.optString(it).takeLast(6) == c6 }
+        } catch (_: Exception) { false }
+    }
+
+    /** 板块层（大盘 > 板块 > 个股）：读 assets/data/etf_sector_trend.json，与 PC t_sector_gate 同源。 */
+    fun sectorTrendOf(context: android.content.Context, code: String): Pair<String, String> = try {
+        val txt = context.assets.open("data/etf_sector_trend.json")
+            .bufferedReader().use { it.readText() }
+        val root = org.json.JSONObject(txt)
+        if (root.optBoolean("stale")) Pair("flat", "")
+        else {
+            val c6 = code.takeLast(6)
+            val ov = root.optJSONObject("stock_overrides")?.optJSONObject(c6)
+            val etfSector = mapOf("588170" to "半导体", "588000" to "半导体", "512480" to "半导体",
+                "588710" to "半导体", "159995" to "半导体", "512880" to "证券")
+            val sname = ov?.optString("sector").orEmpty().ifBlank { etfSector[c6].orEmpty() }
+            val trend = root.optJSONObject("sectors")?.optJSONObject(sname)?.optString("trend")
+                ?.ifBlank { ov?.optString("trend").orEmpty() }.orEmpty()
+                .ifBlank { "flat" }
+            val eff = if (trend.lowercase() == "down" && earlyAbsorbExempt(context, c6)) "flat" else trend.lowercase()
+            Pair(eff, sname)
+        }
+    } catch (_: Exception) { Pair("flat", "") }
+
+    /**
+     * 早盘 09:30~10:00「快速拉起+低位放量承接 / 低开近BOLL下沿」确认（镜像 PC `t/early_absorb.py`）。
+     * 依据 bt/t_sector_gate_early_bt.py：板块down但确认成立时正T胜率 69.8%/PF 2.31。
+     */
+    fun earlyAbsorbConfirmed(
+        minute: com.chin.stockanalysis.strategy.data.MinuteTrendFetcher.MinuteResult,
+        bollLower: Double, bollWidth: Double, nowHhmm: Int
+    ): Boolean {
+        if (nowHhmm !in 930..1000) return false
+        val early = minute.points.filter { it.time.replace(":", "") in "0930".."1000" }
+        if (early.size < 15) return false
+        val li = early.indices.minByOrNull { early[it].price } ?: return false
+        if (li + 1 >= early.size) return false
+        val low = early[li].price
+        val pre = early.subList(maxOf(0, li - 20), li).map { it.volumeMin.toDouble() }
+        val med = if (pre.isEmpty()) 1.0 else (pre.sorted()[pre.size / 2].takeIf { it > 0 } ?: 1.0)
+        val post = early.subList(li + 1, minOf(early.size, li + 4))
+        val vr = if (post.isEmpty()) 0.0 else post.map { it.volumeMin.toDouble() }.average() / med
+        val hiAfter = early.subList(li + 1, minOf(early.size, li + 11)).maxOfOrNull { it.price } ?: low
+        val rally = if (low > 0) (hiAfter / low - 1.0) else 0.0
+        val condA = rally >= 0.004 && vr >= 1.5
+        val gap = if (minute.prevClose > 0 && early.first().price > 0)
+            (early.first().price / minute.prevClose - 1.0) else 0.0
+        val condB = bollLower > 0 && bollWidth > 0 && gap <= -0.003 && low <= bollLower + 0.2 * bollWidth
+        return condA || condB
+    }
+
     fun direction(
         snaps: List<DailySnapshotEntity>,
         indexSnaps: List<DailySnapshotEntity> = emptyList(),
-        nowHhmm: Int = -1
+        nowHhmm: Int = -1,
+        sectorTrend: String = "flat",
+        sectorName: String = "",
+        earlyAbsorbOk: Boolean = false
     ): Result {
         val bars = if (snaps.size >= 2 && snaps[0].date > snaps[snaps.size - 1].date)
             snaps.asReversed() else snaps
@@ -93,9 +154,13 @@ object TDirectionGate {
         val stockDown = c[t] < ma20 && ma20 < ma60
         val trend = if (stockUp) "UP" else if (stockDown) "DOWN" else "FLAT"
 
-        // 中轨向下 + 大盘跌 → 单边市停做
+        // 中轨向下 + 大盘跌 → 单边市停做；早盘分时承接确认豁免（与 PC t_direction_gate 同口径）
         val ma20Prev = c.subList(t - 24, t - 4).average()
-        if (ma20 < ma20Prev && c[t] < ma20 && idxTrend == "DOWN")
+        val hhmmNow = if (nowHhmm >= 0) nowHhmm else run {
+            val n = java.time.LocalTime.now(); n.hour * 100 + n.minute
+        }
+        val earlyOk = earlyAbsorbOk && hhmmNow in 930..999
+        if (ma20 < ma20Prev && c[t] < ma20 && idxTrend == "DOWN" && !earlyOk)
             return empty("中轨向下+大盘跌 → 单边市停做T", trend, idxTrend)
 
         // ── 四维指标（BB %B / OBV / WR / KDJ J）──
@@ -111,12 +176,9 @@ object TDirectionGate {
         val j = if (hh9 > ll9) (c[t] - ll9) / (hh9 - ll9) * 100.0 else 50.0
         val wrDull = (t - 2..t).all { val w = wr10(h, l, c, it); w >= 98.0 || w <= 2.0 }
 
-        // ── 时间窗：10:00-14:45 才下单 ──
-        val hhmm = if (nowHhmm >= 0) nowHhmm else run {
-            val n = java.time.LocalTime.now()
-            n.hour * 100 + n.minute
-        }
-        val sessionOk = hhmm in 1000..1445
+        // ── 时间窗：10:00-14:45 才下单；早盘承接确认豁免 ──
+        val hhmm = hhmmNow
+        val sessionOk = (hhmm in 1000..1445) || earlyOk
         if (!sessionOk) return empty("非做T时段($hhmm)：10:00-14:45才下单", trend, idxTrend, false,
             wr, pb, obvUp, obvDn)
 
@@ -132,7 +194,7 @@ object TDirectionGate {
                 prefer = "BUY"
                 reasons.add("大盘涨${"%.1f".format(idxDev)}%+个股向上 → 正T(先买后卖)")
             }
-            idxTrend == "DOWN" && stockDown ->
+            idxTrend == "DOWN" && stockDown && !earlyOk ->
                 return empty("大盘跌+个股也弱 → 停做(不接飞刀)", trend, idxTrend, true, wr, pb)
             else -> {
                 prefer = if (wr > WR_OVERSOLD && pb < 35 && obvUp) "BUY"
@@ -140,6 +202,14 @@ object TDirectionGate {
                          else null
                 reasons.add("震荡市按四维共振定方向(WR${"%.0f".format(wr)}/%B${"%.0f".format(pb)})")
             }
+        }
+
+        if (earlyOk && prefer == null) prefer = "BUY"
+
+        // ── 板块层闸（大盘 > 板块 > 个股）：板块下行默认禁正T低吸；早盘承接确认豁免 ──
+        if (sectorTrend.lowercase() == "down" && prefer == "BUY" && !earlyOk) {
+            reasons.add("板块${sectorName.ifBlank { "未知" }}trend=down → 禁正T低吸/买回（早盘无放量承接确认，只许反T高抛减仓）")
+            return empty(reasons.joinToString("; "), trend, idxTrend, true, wr, pb, obvUp, obvDn)
         }
 
         // ── 四维共振确认 ──

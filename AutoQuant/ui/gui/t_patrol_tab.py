@@ -218,6 +218,10 @@ class TPatrolTab(QWidget):
         v.addLayout(row)
 
         top = QHBoxLayout()
+        scope = QLabel("⚡ 针对 QMT 实盘持仓的做T委托/信号（不含 paper 模拟盘、工作台选股展示）")
+        scope.setStyleSheet("color:#F48FB1;background:#141A24;border:1px solid #47243E;"
+                            "border-radius:10px;padding:2px 9px;font-size:15px;")
+        top.addWidget(scope)
         self.status = QLabel("")
         top.addWidget(self.status, 1)
         self.btn_clear = QPushButton("🗑 清空选中")

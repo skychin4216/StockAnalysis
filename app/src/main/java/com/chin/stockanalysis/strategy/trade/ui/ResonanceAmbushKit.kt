@@ -77,7 +77,11 @@ object ResonanceAmbushKit {
         /** 2026-12-15 新增：首次被扫到的时刻 HH:MM（落盘保留，跨刷新不漂移） */
         val signalTime: String = "",
         /** 2026-12-15：首次被扫到那一刻的现价（不再用信号日收盘冒充） */
-        val hitPrice: Double = 0.0
+        val hitPrice: Double = 0.0,
+        /** 2026-12-31：共振信号在收盘后才确认（真实可执行日=次日开盘），镜像 PC close_only */
+        val closeOnly: Boolean = true,
+        /** 2026-12-31：通用指标 pipeline 软加分（OBV/BB 双均线上方 + 上穿，镜像 PC） */
+        val indicatorPriority: Int = 0
     )
 
     data class Group(val date: String, val hits: List<Hit>)
@@ -227,11 +231,12 @@ object ResonanceAmbushKit {
         val baseCodes = if (poolCodes.isNotEmpty()) poolCodes else {
             poolFallback = true; allCodes
         }
+        // 2026-12-31 用户定稿：APK 备选池埋伏始终本机自己算（不因远程下载收窄范围）；
+        // 远程下载只拉 PC 1m 分时巡诊结果作对照，exe 巡诊用 PC 分时数据。
         val codes = if (scopeCodes.isNullOrEmpty()) {
             baseCodes
         } else {
-            // 纯数字取末6位：兼容裸码/sh/sz 前缀/QMT 后缀(.SZ) 三种格式
-            fun bare6(c: String) = c.filter { it.isDigit() }.takeLast(6)
+            fun bare6(c: String) = c.filter { ch -> ch.isDigit() }.takeLast(6)
             val scopeBare = scopeCodes.map(::bare6).toSet()
             baseCodes.filter { bare6(it) in scopeBare }
         }
@@ -407,6 +412,12 @@ object ResonanceAmbushKit {
                 localGrade = v.grade; localSix = v.six.score
                 localBuy = v.isBuy; localDTurn = v.turningD
             } catch (_: Exception) { }
+            // 2026-12-31 通用指标 pipeline（与 PC 共振伏击/四周期同口径）：
+            // 硬剔 KDJ K下穿D≤3日 / MACD刚变绿≤2日；OBV&BB 双上方与刚上穿记软加分
+            val sigIdx = snaps.indexOfFirst { it.date == sigDate }
+            val ig = com.chin.stockanalysis.strategy.trade.IndicatorGate.evaluate(
+                if (sigIdx >= 0) snaps.take(sigIdx + 1) else snaps)
+            if (ig.hardVeto) continue
             val seen = firstTime(code, sigDate, last.close)
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
                 latestGainPct = latestGain, score = score, trendLabel = trendLabel,
@@ -415,7 +426,8 @@ object ResonanceAmbushKit {
                 leaderTag = leaderMap[StockNameFix.bare(code)] ?: "",
                 macdTurn = macdR?.takeIf { it.hit }?.text() ?: "",
                 signalTime = seen.time,
-                hitPrice = seen.price))
+                hitPrice = seen.price,
+                indicatorPriority = ig.priority))
         }
         // 2026-11-17 方案A：自选里当日「无 ≥3 共振」的票 → 观察区（如赤峰黄金这类机构票）。
         // 已命中共振的自选票不重复列；本机无日线的票也列出（标注"缺日线"），让用户搜到加上后立刻可见。
@@ -520,7 +532,8 @@ object ResonanceAmbushKit {
                     (if (h.localD) 100 else 0) +
                         (if (h.buyCount >= 3) 40 else 0) +
                         (if (h.sixScore >= 5 && h.localBuy) 20 else 0) +
-                        (if (h.trendLabel.contains("MA20多头")) 5 else 0) -
+                        (if (h.trendLabel.contains("MA20多头")) 5 else 0) +
+                        4 * h.indicatorPriority -
                         h.gainPct / 100.0
                 })
             }
@@ -698,18 +711,25 @@ object ResonanceAmbushKit {
                 }
             }
         }
-        headRow.addView(headCell("股票名称", 88, SortKey.NAME))
-        headRow.addView(headCell("六维", 44))
-        headRow.addView(headCell("共振", 38, SortKey.RESONANCE))
-        headRow.addView(headCell("强势", 48, SortKey.STRONG))
-        headRow.addView(headCell("MACD", 46))     // 2026-12-14：绿翻红（近3日金叉·站上MA20）
-        headRow.addView(headCell("D型", 32))
-        headRow.addView(headCell("涨幅", 50, SortKey.GAIN))
-        headRow.addView(headCell("现价", 48, SortKey.PRICE))
-        headRow.addView(headCell("命中价", 54))   // 2026-12-15：首次扫到时的现价
-        headRow.addView(headCell("分时", 52, SortKey.DATE))   // 2026-12-15：日期已在分隔线，这里只显示首次命中 HH:mm
-        for (d in 1..10) headRow.addView(headCell("D+$d", 46))
-        headRow.addView(headCell("＋", 20))
+        // 2026-12-30：与 PC 端四类巡诊（paper / QMT / 竞价龙头 / 备选埋伏）完全同一套 19 列
+        val patrolHead = listOf(
+            "日期" to 52, "代码" to 48, "名称" to 74, "执行主体" to 68,
+            "信号价" to 48, "分时" to 42, "六维" to 46, "共振" to 54,
+            "强势" to 48, "MACD" to 48, "D型" to 42,
+            "D+0 涨跌%" to 56, "D+1 涨跌%" to 56, "D+2 涨跌%" to 56,
+            "D+3 涨跌%" to 56, "D+4 涨跌%" to 56, "D+5 涨跌%" to 56,
+            "盈亏比" to 46, "最大回撤%" to 56
+        )
+        for ((title, w) in patrolHead) {
+            val key = when (title) {
+                "名称" -> SortKey.NAME
+                "共振" -> SortKey.RESONANCE
+                "强势" -> SortKey.STRONG
+                "日期" -> SortKey.DATE
+                else -> null
+            }
+            headRow.addView(headCell(title, w, key))
+        }
         // 2026-11-19：表格支持左右滑（列宽合计 396dp + 左右padding 12dp = 408dp，窄屏不再裁切）。
         // 参考 AmbushFragment.hscroll()，外层横滑 + 内层固定宽度；外层 scroll 仍管上下滚。
         val tableInner = LinearLayout(ctx).apply {
@@ -747,119 +767,64 @@ object ResonanceAmbushKit {
             isClickable = true
             setOnClickListener { onOpen(h) }
         }
-        // 2026-11-24：各列左对齐；A股涨红跌绿
-        fun cell(text: String, w: Int, color: String, size: Float = 8.8f): TextView =
+        // 2026-12-30：与 PC 四类巡诊完全同一套 19 列；A股涨红跌绿
+        fun cell(text: String, w: Int, color: String, size: Float = 8.3f): TextView =
             TextView(ctx).apply {
                 this.text = text; textSize = size; setTextColor(Color.parseColor(color))
                 gravity = Gravity.START; maxLines = 1
                 layoutParams = LinearLayout.LayoutParams(dp(ctx, w),
                     ViewGroup.LayoutParams.WRAP_CONTENT)
             }
-        val gainColor = if (h.latestGainPct > 0) "#FF5252"
-                        else if (h.latestGainPct < 0) "#69F0AE" else "#B0BEC5"
-        // 名称 + 代码（用户要求：代码在名称正下方，全局约定）
-        val nameCol = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 88), ViewGroup.LayoutParams.WRAP_CONTENT)
+        fun pctTxt(v: Double?) = if (v == null) "—" else "%+.2f%%".format(v)
+        fun pctColor(v: Double?) = when {
+            v == null -> "#546E7A"
+            v > 0 -> "#FF5252"     // 涨 = 红
+            v < 0 -> "#69F0AE"     // 跌 = 绿
+            else -> "#B0BEC5"
         }
-        nameCol.addView(TextView(ctx).apply {
-            text = h.name; textSize = 9.5f; setTextColor(Color.parseColor("#FFFFFF"))
-            maxLines = 1; gravity = Gravity.START
-        })
-        nameCol.addView(TextView(ctx).apply {
-            text = h.code.takeLast(6); textSize = 8f; setTextColor(Color.parseColor("#78909C"))
-            maxLines = 1; gravity = Gravity.START
-        })
-        row.addView(nameCol)
-        // 六维级 = APK本机分级·六维分（用户要求放名称后）
-        val localTxt = if (h.grade.isNotBlank()) "${h.grade}·${h.sixScore}" else "—"
-        val localColor = when (h.grade) {
-            "S" -> "#FF5252"; "A" -> "#FFB74D"; "B" -> "#4DD0E1"
-            "C" -> "#90A4AE"; else -> "#546E7A"
-        }
-        row.addView(cell(localTxt, 44, localColor, 8.5f))
-        // 三个买点指示器：🔥共振数 / 六维ok / D型
-        row.addView(cell(if (h.buyCount > 0) "🔥${h.buyCount}" else "—", 38,
-            if (h.buyCount >= 3) "#FF8A65" else "#546E7A", 9f))
-        // 2026-12-02：强势列兼容三种——已达 5 板 / 首板启动 / 断板回踩（强分 0~100）
-        val baseStrong = when {
-            strong == null -> "—"
-            strong.board10 >= 5 || strong.streak >= 5 ->
-                "${strong.board10}板" + if (strong.streak > 0) "·${strong.streak}连" else ""
-            strong.stage.isNotEmpty() -> "${strong.stage}·${strong.prob}"
-            else -> "${strong.board10}板" + if (strong.streak > 0) "·${strong.streak}连" else ""
-        }
-        // 2026-12-03：用户确认「龙头并入强势列」，不新增列。v2.4 标签缩短后前置。
-        val leadShort = when (h.leaderTag) {
-            "情绪龙" -> "情绪"; "周期龙" -> "周期"; "游资龙" -> "游资"
-            "反包龙" -> "反包"; else -> h.leaderTag
-        }
+        row.setOnLongClickListener { onAdd(h); true }
+        val win = h.dnRange.take(5)
+        val his = win.mapNotNull { it?.first }
+        val los = win.mapNotNull { it?.second }
+        val minLo = los.minOrNull()
+        val pl = if (his.isNotEmpty() && minLo != null && minLo < 0)
+            his.maxOrNull()!! / kotlin.math.abs(minLo) else null
+        // 命中行已跑完六维/共振/强势/MACD/D型五条 pipeline，未命中也填明确「✗/非」，不留空
+        val hasLocal = h.grade.isNotBlank() || h.buyCount > 0 || h.localBuy || h.localD
+                || h.signalPrice > 0 || h.macdTurn.isNotBlank()
+        val sixTxt = if (!hasLocal) "—" else if (h.localBuy) "六维✓" else "六维✗"
+        val resTxt = if (h.buyCount > 0) "${h.buyCount}买/0卖" else if (hasLocal) "0买/0卖" else "—"
         val strongTxt = when {
-            leadShort.isNotBlank() && baseStrong != "—" -> "$leadShort·$baseStrong"
-            leadShort.isNotBlank() -> leadShort
-            else -> baseStrong
+            h.leaderTag.isNotBlank() || (strong != null && (strong.board10 >= 5 || strong.streak >= 5))
+                || h.trendLabel.contains("MA20多头") -> "多头"
+            hasLocal -> "非多头"
+            else -> "—"
         }
-        val strongColor = when {
-            leadShort.isNotBlank() -> "#FF5252"
-            strong == null -> "#546E7A"
-            strong.board10 >= 5 || strong.streak >= 5 -> "#FF5252"
-            strong.stage.isNotEmpty() -> "#FFB74D"
-            else -> "#546E7A"
+        val macdTxt = if (h.macdTurn.isNotBlank()) "翻红" else if (hasLocal) "未翻红" else "—"
+        val dTxt = if (!hasLocal) "—" else if (h.localD) "D型✓" else "非D"
+        val sigPx = if (h.hitPrice > 0) h.hitPrice
+                    else if (h.signalPrice > 0) h.signalPrice else h.price
+        val cells = mutableListOf(
+            cell(h.signalDate.takeLast(5), 52, "#B0BEC5"),
+            cell(h.code.takeLast(6), 48, "#90A4AE"),
+            cell(h.name, 74, "#FFFFFF"),
+            cell("备选·共振", 68, "#64B5F6"),
+            cell(if (sigPx > 0) "%.2f".format(sigPx) else "—", 48, "#FFD54F"),
+            cell(if (h.signalTime.isNotBlank()) h.signalTime else if (h.closeOnly) "收盘" else "盘中", 46, "#FFD54F"),
+            cell(sixTxt, 46, if (h.localBuy) "#69F0AE" else "#8A9BAE"),
+            cell(resTxt, 54, if (h.buyCount >= 3) "#FF5252" else "#B0BEC5"),
+            cell(strongTxt, 48, if (strongTxt == "多头") "#FF5252" else "#8A9BAE"),
+            cell(macdTxt, 48, if (macdTxt == "翻红") "#FF5252" else "#8A9BAE"),
+            cell(dTxt, 42, if (h.localD) "#FFD54F" else "#8A9BAE"),
+            cell("—", 56, "#546E7A")   // D+0：信号日收盘入选，无入选后当日行情
+        )
+        for (d in 1..5) {
+            val hi = win.getOrNull(d - 1)?.first
+            cells.add(cell(pctTxt(hi), 56, pctColor(hi)))
         }
-        row.addView(cell(strongTxt, 48, strongColor, 8.5f))
-        // 2026-12-14 新增列：MACD 绿翻红
-        val macdFill = "#FF5252"
-        row.addView(cell(
-            if (h.macdTurn.isNotBlank()) h.macdTurn else "—", 46,
-            if (h.macdTurn.isNotBlank()) macdFill else "#546E7A", 8.5f))
-        row.addView(cell(if (h.localD) "✅" else "—", 32,
-            if (h.localD) "#FFD54F" else "#546E7A", 9f))
-        row.addView(cell("%+.2f%%".format(h.latestGainPct), 50, gainColor))
-        row.addView(cell("%.2f".format(h.price), 48, "#CFD8DC"))
-        // 2026-12-15：信号价 = 首次扫到那一刻的现价（不再是信号日收盘/当前价）
-        row.addView(cell(
-            if (h.hitPrice > 0) "%.2f".format(h.hitPrice)
-            else if (h.signalPrice > 0) "%.2f".format(h.signalPrice) else "—",
-            54, "#FFD54F"))
-        // 2026-12-15：显示首次命中时刻（HH:mm）；无记录时回退日期（兼容旧数据）
-        row.addView(cell(if (h.signalTime.isNotBlank()) h.signalTime else h.signalDate.takeLast(5),
-            52, if (h.signalTime.isNotBlank()) "#FFD54F" else "#78909C"))
-        // D+1~D+10：当天最大涨幅 / 最低跌幅（两行小字）
-        // 2026-12-14 修：表头画了 D+1~D+10 共 10 列，这里原来只画 5 列（0 until 5）→ 整行错位。
-        for (d in 0 until 10) {
-            val rg = h.dnRange.getOrNull(d)
-            val cellBox = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.START
-                layoutParams = LinearLayout.LayoutParams(dp(ctx, 46),
-                    ViewGroup.LayoutParams.WRAP_CONTENT)
-            }
-            if (rg == null) {
-                cellBox.addView(TextView(ctx).apply {
-                    text = "—"; textSize = 8.5f; setTextColor(Color.parseColor("#546E7A"))
-                    gravity = Gravity.CENTER
-                })
-            } else {
-                cellBox.addView(TextView(ctx).apply {
-                    text = "+%.1f".format(rg.first); textSize = 8.5f
-                    setTextColor(Color.parseColor(if (rg.first >= 5) "#FF5252" else "#EF9A9A"))
-                    gravity = Gravity.START
-                })
-                cellBox.addView(TextView(ctx).apply {
-                    text = "%.1f".format(rg.second); textSize = 8f
-                    setTextColor(Color.parseColor(if (rg.second <= -5) "#69F0AE" else "#A5D6A7"))
-                    gravity = Gravity.START
-                })
-            }
-            row.addView(cellBox)
-        }
-        row.addView(TextView(ctx).apply {
-            text = "＋"; textSize = 14f; setTextColor(Color.parseColor("#69F0AE"))
-            gravity = Gravity.CENTER; isClickable = true
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 20),
-                ViewGroup.LayoutParams.WRAP_CONTENT)
-            setOnClickListener { onAdd(h) }
-        })
+        cells.add(cell(pl?.let { "%.2f".format(it) } ?: "—", 46, "#CFD8DC"))
+        cells.add(cell(pctTxt(minLo), 56, "#69F0AE"))
+        cells.forEach { row.addView(it) }
         return row
     }
 
@@ -988,7 +953,7 @@ object ResonanceAmbushKit {
             root.addView(ov, idx)
             val ctx = fragment.requireContext()
             val status = TextView(ctx).apply {
-                text = "⏳ 扫描本机全池：近 ${LOOKBACK_DAYS} 日强共振 + 10日≥5板/连板…"
+                text = "⏳ 扫描本机股池：近 ${LOOKBACK_DAYS} 日强共振 + 10日≥5板/连板…"
                 textSize = 12f; setTextColor(Color.parseColor("#90A4AE"))
                 setPadding(dp(ctx, 12), dp(ctx, 12), dp(ctx, 12), dp(ctx, 12))
             }

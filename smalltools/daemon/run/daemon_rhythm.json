@@ -1,25 +1,64 @@
 {
- "date": "2026-12-25",
+ "date": "2026-12-31",
  "prep": {
+  "am": true,
   "pm": true
  },
- "round_at": {},
- "rounds": {},
- "pre": false,
- "tail": false,
- "learn": false,
- "sum": false,
- "etf": false,
- "hit": {},
- "hit_name": {},
- "lunch": false,
- "lunch_snap": false,
- "snap_at": {
-  "pm": "13:02:47"
+ "round_at": {
+  "am": "11:26:13",
+  "pm": "14:31:53"
  },
- "cfz": false,
- "cand_sig": "",
- "push_seg": "",
+ "rounds": {
+  "am": 9,
+  "pm": 9
+ },
+ "pre": true,
+ "tail": true,
+ "learn": true,
+ "sum": true,
+ "etf": true,
+ "hit": {
+  "短线": {
+   "sz301080": 18,
+   "sh600392": 18,
+   "sh600536": 9,
+   "sz301550": 9,
+   "sz000768": 9,
+   "sz002491": 9,
+   "sz000688": 9,
+   "sz002378": 9
+  }
+ },
+ "hit_name": {
+  "sz301080": "百普赛斯",
+  "sh600392": "盛和资源",
+  "sh600536": "中国软件",
+  "sz301550": "斯菱智驱",
+  "sz000768": "中航西飞",
+  "sz002491": "通鼎互联",
+  "sz000688": "国城矿业",
+  "sz002378": "章源钨业"
+ },
+ "lunch": true,
+ "lunch_snap": true,
+ "snap_at": {
+  "am": "11:21:23",
+  "pm": "14:30:59"
+ },
+ "cfz": true,
+ "quad": true,
+ "tpatrol": false,
+ "cand_sig": "短线[sz002491,sh600392,sz000688,sz002378,sz301080]\n中线[]\n长线[]\n预[]\n仓[600127:减仓警戒|601001:持有观察|603319:持有观察|000593:持有观察|002048:持有观察|002086:止损警戒|603683:持有观察|002172:持有观察|600026:持有观察|588170:数据不足|002123:持有观察]",
+ "push_seg": "pm",
  "pre8": true,
- "quad": false
+ "pre9": true,
+ "pre_msg": true,
+ "auction_req": true,
+ "auction925": true,
+ "last_full_push_at": "2026-12-31 14:31:44",
+ "auction_rush": true,
+ "dw_lunch": true,
+ "eod_reflect": true,
+ "rev": true,
+ "kls": true
 }

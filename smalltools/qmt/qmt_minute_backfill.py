@@ -539,7 +539,41 @@ def main():
     ap.add_argument('--dry', action='store_true', help='只解析不写队列')
     ap.add_argument('--purge-st', action='store_true', help='清理备选池/分时历史中的 ST')
     ap.add_argument('--batch', type=int, default=BATCH)
+    ap.add_argument('--history-start', default='', help='历史 1m 补数起始日 YYYYMMDD（配 --history-end）')
+    ap.add_argument('--history-end', default='', help='历史 1m 补数结束日 YYYYMMDD')
+    ap.add_argument('--from-ambush', action='store_true', help='历史补数代码取 PC 备选池埋伏名单')
     a = ap.parse_args()
+    if a.history_start:
+        codes = []
+        if a.from_ambush:
+            try:
+                _ad = json.load(open(os.path.join(ROOT, 'data', 'picks', 'resonance_ambush.json'), encoding='utf-8'))
+                for _g in (_ad.get('groups') or []):
+                    for _h in (_g.get('hits') or []):
+                        _q = _qmt_code(_h.get('code') or '')
+                        if _q and not _is_excluded(_q) and _q not in codes:
+                            codes.append(_q)
+            except Exception:
+                pass
+        if not codes:
+            codes = [_qmt_code(c) for c in str(a.codes or '').replace('，', ',').replace(' ', ',').split(',')]
+            codes = [c for c in codes if c and not _is_excluded(c)]
+        if not codes:
+            print('历史补数无有效代码（--from-ambush 或 --codes）')
+            return
+        _req = {
+            'status': 'pending', 'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
+            'codes': codes[:int(a.batch)], 'start': a.history_start,
+            'end': a.history_end or time.strftime('%Y%m%d'),
+            'limit': len(codes[:int(a.batch)]), 'period': '1m',
+            'download': True, 'batch': 'history',
+            'note': 'PC 备选池埋伏分时回测：QMT download_history_data + 区间 get_market_data2 补历史1m',
+        }
+        _dump(REQ, _req)
+        print(json.dumps({'dispatched': len(_req['codes']), 'total': len(codes),
+                          'start': _req['start'], 'end': _req['end'], 'download': True},
+                         ensure_ascii=False))
+        return
     if a.purge_st:
         print(json.dumps(purge_st(), ensure_ascii=False, indent=1))
         return

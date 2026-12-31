@@ -602,16 +602,38 @@ object DownloadResultView {
         if (arr == null || arr.length() == 0) {
             body.addView(info(ctx, "无竞价龙头数据")); return
         }
+        // 2026-12-30：标记 PC 9:25「稳定层低吸直达」pipeline 选中标的（APK 只消费 PC 结果）
+        val directCodes = HashSet<String>()
+        val directDoc = runCatching {
+            java.io.File(ctx.filesDir, "auction_direct.json").readText()
+        }.getOrNull()
+        if (directDoc != null) {
+            runCatching {
+                val hits = org.json.JSONObject(directDoc).optJSONArray("hits") ?: org.json.JSONArray()
+                for (k in 0 until hits.length()) {
+                    val c = hits.optJSONObject(k)?.optString("code", "") ?: continue
+                    if (c.length >= 6) directCodes.add(c.takeLast(6))
+                }
+            }
+        }
+        if (directCodes.isNotEmpty()) {
+            body.addView(info(ctx, "⏱ 低吸直达命中 ${directCodes.size} 只（gap≥2% + 粘合≤4%）"))
+        }
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val code = o.optString("code").ifBlank { o.optString("secid") }
+            val bare = code.takeLast(6)
             val rawName = o.optString("name")
-            val name = if (rawName.isBlank() || rawName == code.takeLast(6))
-                com.chin.stockanalysis.util.StockNameFix.nameOf(code, code.takeLast(6))
+            val name = if (rawName.isBlank() || rawName == bare)
+                com.chin.stockanalysis.util.StockNameFix.nameOf(code, bare)
             else rawName
             val gap = o.opt("gap_pct")
             val fwd = o.optJSONObject("fwd")
+            val direct: Boolean = directCodes.contains(bare)
+                || (o.optJSONObject("extra")?.optBoolean("auction_direct") == true)
+                || o.optString("reason", "").contains("竞价低吸直达")
             val line = buildString {
+                if (direct) append("⏱低吸直达 ")
                 append(name).append("  ").append(code)
                 if (gap != null) append(" · 竞价 ").append(gap)
                 if (fwd != null) {

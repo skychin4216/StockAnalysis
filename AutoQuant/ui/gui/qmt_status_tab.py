@@ -173,7 +173,8 @@ def _summarize(name, obj, raw=""):
             dm = obj.get("daily_max_orders")
             return ("选股自动单 %s · 通道 %s · 每轮上限 %s 只 · 每单 %s" % (
                 "开" if obj.get("enabled") else "关",
-                "paper模拟盘" if obj.get("selection_target") == "paper" else "QMT桥",
+                {"paper": "paper模拟盘", "both": "双轨(paper+QMT)"}.get(
+                    str(obj.get("selection_target") or "").lower(), "QMT桥"),
                 obj.get("max_orders") or "—",
                 ("%s 股" % q) if q else "按风险预算")
                 + ((" · 全天上限 %s 只" % dm) if dm else "")

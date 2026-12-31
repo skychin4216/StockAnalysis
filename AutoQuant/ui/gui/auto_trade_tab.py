@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QGroupBox, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea,
-    QSpinBox, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem,
+    QRadioButton, QSpinBox, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem,
     QTabWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -555,15 +555,8 @@ class PickAutoForm(_FormBase):
         self.source.addItem("引擎选股账本（engine_live）", "ledger")
         form.addRow("选股来源:", self.source)
 
+        # 2026-12-29：paper 模拟不再提供周期开关，恒跑全周期；周期开关只在 QMT 实盘栏
         self.periods = {}
-        prow = QHBoxLayout()
-        for p in ("短线", "中线", "长线"):
-            cb = QCheckBox(p)
-            cb.setChecked(True)
-            self.periods[p] = cb
-            prow.addWidget(cb)
-        prow.addStretch()
-        form.addRow("参与周期:", prow)
 
         self.top_n = QSpinBox()
         self.top_n.setRange(1, 20)
@@ -633,15 +626,13 @@ class PickAutoForm(_FormBase):
             for r in rows))
 
     def _periods(self):
-        return [p for p, cb in self.periods.items() if cb.isChecked()]
+        return ["短线", "中线", "长线", "基金"]
 
     def symbol_value(self):
         return ""
 
     def load(self, job):
         p = job.get("params") or {}
-        for name, cb in self.periods.items():
-            cb.setChecked(not p.get("periods") or name in p.get("periods"))
         self.top_n.setValue(int(p.get("top_n") or 3))
         self.amount.setValue(float(p.get("amount_per") or 0))
         self.max_qty.setValue(int(p.get("max_qty") or 0))
@@ -926,14 +917,12 @@ class AutoTradeTab(QWidget):
         self.save_btn.clicked.connect(self._save_job)
         top.addWidget(self.save_btn)
         pv.addLayout(top)
-        live_row = QHBoxLayout()
-        self.live_chk = QCheckBox("⚡ 允许实盘（仅「单票条件买入」支持；默认不勾=只模拟/拦截）")
-        self.live_chk.setToolTip(
-            "勾选后，本任务在 QMT 实盘通道下才会真实报单；未勾选时即使切到实盘也会被拦截并记流水")
+        # 2026-12-29 双轨重构：删除任务设置里的「⚡允许实盘」勾选框；
+        # 实盘放行统一由「⚙自动选股配置 → QMT 栏」的每周期实盘勾选 + 总闸控制。
+        # 保留隐藏对象兼容既有回调，不再参与任务保存。
+        self.live_chk = QCheckBox("")
         self.live_chk.setChecked(False)
-        live_row.addWidget(self.live_chk)
-        live_row.addStretch()
-        pv.addLayout(live_row)
+        self.live_chk.hide()
 
         self.stack = QStackedWidget()
         self.forms = {}
@@ -957,7 +946,12 @@ class AutoTradeTab(QWidget):
         log_v = QVBoxLayout(log_page)
         log_v.setContentsMargins(0, 0, 0, 0)
         log_bar = QHBoxLayout()
-        self.log_bar_lbl = QLabel("选中「已报(submitted)」流水可撤单/改单；paper 限价未触及时挂在途单，下轮按实时价撮合")
+        self.log_view_btn = QPushButton("本地任务流水")
+        self.log_view_btn.setCheckable(True)
+        self.log_view_btn.setToolTip("切换「本地任务流水」/「QMT 实盘委托(orders_export.json)」")
+        self.log_view_btn.clicked.connect(lambda: self._refresh_log())
+        log_bar.addWidget(self.log_view_btn)
+        self.log_bar_lbl = QLabel("选中「已报(submitted)」流水可撤单/改单；paper 为模拟成交，QMT 视图显示真实委托状态")
         self.log_bar_lbl.setStyleSheet("color:#8A8F98;")
         log_bar.addWidget(self.log_bar_lbl, 1)
         b_cancel = QPushButton("❌ 撤单")
@@ -966,9 +960,9 @@ class AutoTradeTab(QWidget):
         b_amend.clicked.connect(self._on_amend_order)
         log_bar.addWidget(b_cancel); log_bar.addWidget(b_amend)
         log_v.addLayout(log_bar)
-        self.log_table = QTableWidget(0, 8)
+        self.log_table = QTableWidget(0, 9)
         self.log_table.setHorizontalHeaderLabels(
-            ["时间", "任务", "标的", "动作", "价格", "数量", "结果", "说明"])
+            ["时间", "通道", "任务", "标的", "动作", "价格", "数量", "结果", "说明"])
         self.log_table.verticalHeader().setVisible(False)
         self.log_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.log_table.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -977,10 +971,10 @@ class AutoTradeTab(QWidget):
         log_v.addWidget(self.log_table, 1)
         right.addTab(log_page, "📜 执行流水")
 
-        # 2026-12-27：按任务绩效归因（FIFO 已实现盈亏 / 胜率 / 触发次数）
-        self.attr_job_table = QTableWidget(0, 7)
+        # 2026-12-27：按任务绩效归因（FIFO 已实现盈亏 / 胜率 / 触发次数；2026-12-29 增通道列）
+        self.attr_job_table = QTableWidget(0, 8)
         self.attr_job_table.setHorizontalHeaderLabels(
-            ["任务", "模板", "触发数", "平仓数", "胜率%", "已实现盈亏", "最近触发"])
+            ["任务", "模板", "通道", "触发数", "平仓数", "胜率%", "已实现盈亏", "最近触发"])
         self.attr_job_table.verticalHeader().setVisible(False)
         self.attr_job_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.attr_job_table.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -1079,13 +1073,11 @@ class AutoTradeTab(QWidget):
         except Exception:  # noqa: BLE001
             pass
         jobs = self.engine.jobs if self.engine else AJ.load_jobs()
-        n_live = sum(1 for j in jobs if j.get("enabled") and j.get("allow_live")
-                     and j.get("template") in AJ.LIVE_ALLOWED_TEMPLATES)
-        n_blk = sum(1 for j in jobs if j.get("enabled") and not (
-            j.get("allow_live") and j.get("template") in AJ.LIVE_ALLOWED_TEMPLATES))
-        notes.append("· 已启用任务：允许实盘 %d 个 / 会被拦截 %d 个" % (n_live, n_blk))
-        if n_live == 0:
-            notes.append("⚠ 当前没有勾选「允许实盘」的已启用任务 → 切到实盘后也不会下真单")
+        tpls = AJ.live_allowed_templates()
+        n_live = sum(1 for j in jobs if j.get("enabled")
+                     and j.get("template") in tpls and j.get("template") != "pick_auto")
+        notes.append("· 已启用任务：可进 QMT 实盘白名单 %d 个（模板 %s；由 QMT 栏周期放行+总闸决定）"
+                     % (n_live, "/".join(tpls)))
         notes.append("· 单日实盘上限：%d 笔（今日已下 %d 笔）"
                      % (int(AJ.load_channel().get("live_daily_max") or 1), AJ.live_orders_today()))
         return (not blockers), blockers, notes
@@ -1383,13 +1375,15 @@ class AutoTradeTab(QWidget):
         工作台 → 选股 →「⚙ 下单参数」，本页只管执行开关/通道/运行控制/日亏损熔断，
         单票条件单在「账户管理 → 持仓右键」。
         """
-        box = QGroupBox("自动选股配置（执行层）")
-        box.setToolTip("执行开关 / 通道 / 风控；选股下单参数在 工作台→选股→⚙ 下单参数")
+        box = QGroupBox("自动选股配置（双轨：paper 模拟 / QMT 实盘各自独立开关）")
+        box.setToolTip("公共参数 + paper/QMT 双轨周期与实盘放行；下单金额参数在 工作台→选股→⚙ 下单参数")
         box_v = QVBoxLayout(box)
         box_v.setContentsMargins(8, 4, 8, 4)
         box_v.setSpacing(4)
+        # ── 公共区：运行控制 + 下单参数 + 日亏损熔断 ──
         ctrl = QHBoxLayout()
         ctrl.setSpacing(6)
+        ctrl.addWidget(QLabel("公共："))
         self.ao_run_chk = QCheckBox("⏱ 自动运行")
         self.ao_run_chk.setToolTip(self.run_chk.toolTip())
         self.ao_run_chk.setChecked(bool(self.run_chk.isChecked()))
@@ -1404,72 +1398,64 @@ class AutoTradeTab(QWidget):
         b_stop.clicked.connect(self._kill_switch)
         b_ref = QPushButton("🔄 刷新")
         b_ref.clicked.connect(self.refresh_all)
-        b_pick = QPushButton("🎯 启用每日选股")
-        b_pick.setToolTip("幂等启用「模拟盘每日选股」任务；QMT 通道只做持仓做T/条件单")
-        b_pick.clicked.connect(self._enable_daily_pick_paper)
-        for _w in (self.ao_run_chk, b_tick, b_stop, b_ref, b_pick):
-            ctrl.addWidget(_w)
-        ctrl.addStretch(1)
-        box_v.addLayout(ctrl)
-        self.pick_split_lbl = QLabel("分工：选股策略=paper 模拟盘（每日一次）｜QMT 持仓=做T/条件单通道")
-        box_v.addWidget(self.pick_split_lbl)
-
-        # 参数行 1（2026-12-27 收拢紧凑）：启用 + 参与四周期 + 通道 + 下单参数入口
-        # 四周期与「工作台→选股 → ⚙ 下单参数」读写同一份 allowed_periods。
-        lay = QHBoxLayout()
-        lay.setSpacing(8)
-        self.ao_enabled = QCheckBox("启用")
-        self.ao_enabled.setToolTip("关闭则后台选股推送不生成自动单")
-        lay.addWidget(self.ao_enabled)
-        lay.addWidget(QLabel("参与周期"))
-        cfg0 = load_auto_orders_cfg()
-        allowed0 = cfg0.get("allowed_periods")
-        if isinstance(allowed0, str):
-            allowed0 = [x.strip() for x in allowed0.split(",") if x.strip()]
-        allowed0 = set(allowed0 or ["短线", "中线", "长线", "基金"])
-        self.ao_period_chks = {}
-        for _p in ("短线", "中线", "长线", "基金"):
-            _c = QCheckBox(_p)
-            _c.setChecked(_p in allowed0)
-            _c.setToolTip("参与自动选股的周期（与 工作台→选股→⚙ 下单参数 同一份配置）")
-            _c.toggled.connect(lambda _on: self._on_ao_changed())
-            self.ao_period_chks[_p] = _c
-            lay.addWidget(_c)
-        lay.addWidget(QLabel("通道"))
-        self.ao_target = QComboBox()
-        self.ao_target.addItem("paper 模拟盘", "paper")
-        self.ao_target.addItem("QMT 桥", "qmt")
-        self.ao_target.setToolTip("paper=选股走模拟盘每日执行；QMT 桥=按候选写 orders.json")
-        self.ao_target.currentIndexChanged.connect(lambda _i: self._on_ao_changed())
-        lay.addWidget(self.ao_target)
         b_params = QPushButton("⚙ 下单参数")
         b_params.setToolTip("每单股数 / 每轮与全天上限 / ETF·股票日限，在「工作台 → 选股」层统一配置")
         b_params.clicked.connect(self._open_order_params)
-        lay.addWidget(b_params)
-        lay.addStretch(1)
-        box_v.addLayout(lay)
+        for _w in (self.ao_run_chk, b_tick, b_stop, b_ref, b_params):
+            ctrl.addWidget(_w)
+        ctrl.addStretch(1)
+        box_v.addLayout(ctrl)
+        # 2026-12-29 用户口径：删除「分工...才报真单」说明行
+        self.pick_split_lbl = QLabel("")
+        self.pick_split_lbl.hide()
+        _periods = ("短线", "中线", "长线", "基金")
 
-        # 参数行 2：实盘闸门（总闸 + 四周期，与「账户管理 → QMT系统状态」同一份 live_trade_switch）
-        gate = QHBoxLayout()
-        gate.setSpacing(8)
-        gate.addWidget(QLabel("实盘闸门"))
+        # ── 🧪 paper 轨：只留总启用开关，不设周期（默认全周期本地统计） ──
+        paper_group = QGroupBox("🧪 paper 模拟盘")
+        pl = QHBoxLayout(paper_group)
+        pl.setContentsMargins(8, 4, 8, 4)
+        pl.setSpacing(8)
+        self.pa_enabled = QCheckBox("启用")
+        self.pa_enabled.setToolTip("关闭则模拟盘每日选股不触发（不影响 QMT 轨）")
+        self.pa_enabled.toggled.connect(lambda _v: self._on_ao_changed())
+        pl.addWidget(self.pa_enabled)
+        b_pick = QPushButton("🎯 启用每日选股")
+        b_pick.setToolTip("幂等启用 paper 模拟盘每日选股任务")
+        b_pick.clicked.connect(self._enable_daily_pick_paper)
+        pl.addWidget(b_pick)
+        pl.addStretch(1)
+        box_v.addWidget(paper_group)
+
+        # ── ⚡ QMT 实盘：删除「启用/参与周期」行，默认全周期打开；
+        #    只保留一行「QMT 实盘：总闸 短线 中线 长线 基金」五个勾选框，
+        #    与「账户管理 → QMT系统状态」共用 live_trade_switch。 ──
+        qmt_group = QGroupBox("")
+        qmt_group.setStyleSheet("QGroupBox{border:0; margin:0; padding:0;}")
+        ql = QHBoxLayout(qmt_group)
+        ql.setContentsMargins(8, 2, 8, 2)
+        ql.setSpacing(8)
+        self.qmt_enabled = QCheckBox("")
+        self.qmt_enabled.setChecked(True)
+        self.qmt_enabled.hide()
+        self.qmt_period_chks = {}
+        ql.addWidget(QLabel("QMT 实盘 :"))
         self.ao_gate_chks = {}
         self._ao_gate_syncing = False
-        for _k, _label, _tip in (
-            ("TRADE_LIVE", "总闸", "全局唯一总闸：关闭时所有真实报单都不允许（全模拟统计）"),
-            ("LIVE_SHORT", "短线", "短线选股新开仓买单放行"),
-            ("LIVE_MID", "中线", "中线选股新开仓买单放行"),
-            ("LIVE_LONG", "长线", "长线选股新开仓买单放行"),
-            ("LIVE_FUND", "基金", "基金新开仓买单放行"),
-        ):
+        _gate_map = (("TRADE_LIVE", "总闸", "全局实盘总闸：关=本地统计；开=按勾选周期发送到 QMT"),
+                     ("LIVE_SHORT", "短线", "短线选股新开仓买单放行"),
+                     ("LIVE_MID", "中线", "中线选股新开仓买单放行"),
+                     ("LIVE_LONG", "长线", "长线选股新开仓买单放行"),
+                     ("LIVE_FUND", "基金", "基金新开仓买单放行"))
+        for _k, _label, _tip in _gate_map:
             _cb = QCheckBox(_label)
             _cb.setToolTip(_tip)
             _cb.toggled.connect(lambda on, k=_k: self._on_ao_gate_toggled(k, on))
             self.ao_gate_chks[_k] = _cb
-            gate.addWidget(_cb)
-        self.ao_gate_lbl = QLabel("—")
-        gate.addWidget(self.ao_gate_lbl, 1)
-        box_v.addLayout(gate)
+            ql.addWidget(_cb)
+        self.ao_gate_lbl = QLabel("")
+        self.ao_gate_lbl.hide()
+        ql.addStretch(1)
+        box_v.addWidget(qmt_group)
         self._refresh_ao_gates()
 
         # 参数行 3：日亏损熔断（执行风控，留在本层）
@@ -1483,6 +1469,16 @@ class AutoTradeTab(QWidget):
         self.ao_loss_limit.setSuffix(" 元(0=关)")
         self.ao_loss_limit.setToolTip("今日任务已实现亏损达到该值即熔断；次日自动恢复")
         rk.addWidget(self.ao_loss_limit)
+        rk.addWidget(QLabel("四周期输入源"))
+        self.ao_src_group = QButtonGroup(self)
+        self.ao_src_group.setExclusive(True)
+        self.ao_src_chain = QRadioButton("原选股链")
+        self.ao_src_ambush = QRadioButton("备选池埋伏")
+        self.ao_src_group.addButton(self.ao_src_chain, 0)
+        self.ao_src_group.addButton(self.ao_src_ambush, 1)
+        self.ao_src_chain.toggled.connect(lambda _v: self._on_ao_changed())
+        rk.addWidget(self.ao_src_chain)
+        rk.addWidget(self.ao_src_ambush)
         b_trip = QPushButton("🛑 手动熔断")
         b_trip.clicked.connect(self._on_trip_loss)
         b_reset = QPushButton("↺ 解除熔断")
@@ -1508,7 +1504,6 @@ class AutoTradeTab(QWidget):
         self._ao_syncing = False
         self.ao_dirty = False
         self.ao_loss_limit.valueChanged.connect(lambda _v: self._on_ao_changed())
-        self.ao_enabled.stateChanged.connect(lambda _s: self._on_ao_changed())
         self._refresh_auto_orders_cfg(force=True)
         return box
 
@@ -1543,10 +1538,14 @@ class AutoTradeTab(QWidget):
         return 0
 
     def _ao_status_text(self):
-        tgt = "paper模拟盘" if str(self.ao_target.currentData() or "qmt") == "paper" else "QMT桥"
-        return ("%s · 通道 %s · 今日已下%d只"
-                % ("启用" if self.ao_enabled.isChecked() else "关闭",
-                   tgt, self._ao_sent_today()))
+        gates = self.ao_gate_chks
+        live_on = bool(gates.get("TRADE_LIVE") and gates["TRADE_LIVE"].isChecked())
+        pmap = {"LIVE_SHORT": "短", "LIVE_MID": "中", "LIVE_LONG": "长", "LIVE_FUND": "基"}
+        live = "/".join(lbl for k, lbl in pmap.items()
+                        if gates.get(k) and gates[k].isChecked()) or "无"
+        return ("paper=%s(全周期本地)｜QMT实盘=%s[%s] · 今日已下%d只"
+                % ("开" if self.pa_enabled.isChecked() else "关",
+                   "开" if live_on else "关", live, self._ao_sent_today()))
 
     def _refresh_risk_status(self):
         if not hasattr(self, "ao_risk_lbl"):
@@ -1628,25 +1627,21 @@ class AutoTradeTab(QWidget):
     def _refresh_auto_orders_cfg(self, force=False):
         self._refresh_risk_status()
         self._refresh_ao_gates()
-        if not hasattr(self, "ao_enabled"):
+        if not hasattr(self, "pa_enabled"):
             return
         if getattr(self, "ao_dirty", False) and not force:
             return  # 保留用户尚未保存的界面修改
         cfg = load_auto_orders_cfg()
         self._ao_syncing = True
         try:
-            self.ao_enabled.setChecked(bool(cfg.get("enabled", True)))
-            allowed = cfg.get("allowed_periods")
-            if isinstance(allowed, str):
-                allowed = [x.strip() for x in allowed.split(",") if x.strip()]
-            allowed = set(allowed or ["短线", "中线", "长线", "基金"])
-            for _p, _cb in getattr(self, "ao_period_chks", {}).items():
-                _cb.setChecked(_p in allowed)
-            try:
-                _ti = self.ao_target.findData(str(cfg.get("selection_target") or "qmt").lower())
-                self.ao_target.setCurrentIndex(max(0, _ti))
-            except Exception:  # noqa: BLE001
-                pass
+            _def = ["短线", "中线", "长线", "基金"]
+            def _periods(key):
+                v = cfg.get(key, cfg.get("allowed_periods", _def))
+                if isinstance(v, str):
+                    v = [x.strip() for x in v.split(",") if x.strip()]
+                return set(v if v is not None else _def)
+            self.pa_enabled.setChecked(bool(cfg.get("paper_enabled", cfg.get("enabled", True))))
+            self.ao_src_ambush.setChecked(str(cfg.get("usecase_input_source") or "chain").lower() == "ambush")
         finally:
             self._ao_syncing = False
         self.ao_dirty = False
@@ -1662,19 +1657,33 @@ class AutoTradeTab(QWidget):
         if getattr(self, "_ao_syncing", False):
             return
         try:
-            periods = [p for p, cb in getattr(self, "ao_period_chks", {}).items()
-                       if cb.isChecked()]
+            pa_on = bool(self.pa_enabled.isChecked())
+            _all = ["短线", "中线", "长线", "基金"]
+            # QMT 选股四周期默认全开；真实报单由下方「QMT 实盘」总闸+分周期勾选决定
             updates = {
-                "enabled": bool(self.ao_enabled.isChecked()),
-                "selection_target": str(self.ao_target.currentData() or "qmt"),
-                "allowed_periods": periods or ["短线"],
+                "enabled": True, "selection_target": "both",
+                "paper_enabled": pa_on, "paper_periods": _all,
+                "qmt_enabled": True, "qmt_periods": _all,
+                "allowed_periods": _all,
+                "usecase_input_source": "ambush" if self.ao_src_ambush.isChecked() else "chain",
             }
             AJ.save_channel({"daily_loss_limit": float(self.ao_loss_limit.value())})
             save_auto_orders_cfg(updates)
-            self._log("自动选股执行配置已保存：%s · 周期 %s · 通道 %s · 熔断线 %.0f 元"
-                      % ("启用" if updates["enabled"] else "关闭",
-                         "/".join(updates["allowed_periods"]), updates["selection_target"],
-                         float(self.ao_loss_limit.value())))
+            try:
+                if pa_on:
+                    AJ.ensure_daily_pick_paper_job()
+                jobs = AJ.load_jobs()
+                for job in jobs:
+                    if job.get("template") == "pick_auto":
+                        job["enabled"] = pa_on
+                        job.setdefault("params", {})["periods"] = _all
+                AJ.save_jobs(jobs)
+                if self.engine is not None:
+                    self.engine.jobs = jobs
+            except Exception:  # noqa: BLE001
+                pass
+            self._log("双轨配置已保存：paper=%s(全周期本地) · QMT选股四周期全开(实盘放行看总闸+分周期) · 熔断线 %.0f 元"
+                      % ("开" if pa_on else "关", float(self.ao_loss_limit.value())))
             self._refresh_auto_orders_cfg(force=True)
         except Exception as e:  # noqa: BLE001
             self.ao_status.setText("❌ 保存失败: %s" % str(e)[:80])
@@ -1689,10 +1698,8 @@ class AutoTradeTab(QWidget):
             self.refresh_all()
             msg = {"created": "已新建并启用", "updated": "已修复并启用",
                    "exists": "已启用（无需改动）"}.get(st, st)
-            self._log("🎯 模拟盘每日选股：%s「%s」｜恒走 paper，每交易日一次；QMT 通道仅跑持仓做T/条件单"
+            self._log("🎯 模拟盘每日选股：%s「%s」｜paper 全周期本地统计，每交易日一次；QMT 选股信号按总闸+周期放行"
                       % (msg, job.get("name")))
-            self.pick_split_lbl.setText(
-                "分工：选股策略=paper 模拟盘（每日一次，%s）｜QMT 持仓=做T/条件单通道" % msg)
         except Exception as e:  # noqa: BLE001
             self._log("❌ 启用模拟盘每日选股失败：%s" % str(e)[:120])
             return
@@ -1765,7 +1772,7 @@ class AutoTradeTab(QWidget):
                 j.get("symbol") or "—",
                 AJ.TEMPLATES.get(j.get("template"), {}).get("label", j.get("template")),
                 _summary(j),
-                ("⚡允许" if j.get("allow_live") else "—"),
+                ("⚡QMT" if j.get("channel") == "qmt" or j.get("allow_live") else "🧪paper"),
                 "%d / %d" % (int(st.get("fired_today") or 0), int(stats.get("fires") or 0)),
                 st.get("last_action") or "—",
             ]
@@ -1773,7 +1780,7 @@ class AutoTradeTab(QWidget):
                 it = QTableWidgetItem(text)
                 if c == 0:
                     it.setForeground(QColor("#2ecc71" if enabled else "#888888"))
-                elif c == 5 and j.get("allow_live"):
+                elif c == 5 and "QMT" in text:
                     it.setForeground(QColor("#FFAB40"))
                 self.job_table.setItem(i, c, it)
         self.job_table.blockSignals(False)
@@ -1820,27 +1827,56 @@ class AutoTradeTab(QWidget):
                "⚡ QMT 实盘通道·真实报单" if live else "paper模拟盘·不下真单"))
 
     def _refresh_log(self):
-        rows = AJ.read_log(200)
-        self._log_recs = list(reversed(rows))
+        qmt_view = bool(getattr(self, "log_view_btn", None) and self.log_view_btn.isChecked())
+        self.log_view_btn.setText("QMT 实盘委托" if qmt_view else "本地任务流水")
+        if qmt_view:
+            # QMT 真实委托视角：读 orders_export.json（与本地 paper 模拟流水严格分开）
+            try:
+                root = find_repo_root()
+                doc = json.load(open(os.path.join(root, "data", "qmt_bridge", "orders_export.json"),
+                                     encoding="utf-8")) or {}
+                exp = list(doc.get("orders") or [])
+            except Exception:  # noqa: BLE001
+                exp = []
+            self._log_recs = []   # QMT 视角不支持本地撤/改单入口
+            rows = []
+            _st = {50: "已报", 54: "已撤", 55: "部撤", 56: "已成", 57: "部成"}
+            for o in reversed(exp[-200:]):
+                try:
+                    st = int(o.get("status"))
+                except Exception:  # noqa: BLE001
+                    st = 0
+                t = str(o.get("time") or "")
+                ts = ("%s-%s-%s %s:%s:%s" % (t[:4], t[4:6], t[6:8], t[8:10], t[10:12], t[12:14])
+                      if len(t) >= 14 else str(o.get("ts") or ""))
+                rows.append({"ts": ts, "channel": "⚡QMT", "job": "QMT委托",
+                             "symbol": o.get("code") or "",
+                             "side": "买入 ▲" if o.get("side") == "buy" else "卖出 ▼",
+                             "price": o.get("price"), "qty": o.get("qty"),
+                             "result": "%s(%s)" % (_st.get(st, st), st),
+                             "detail": str(o.get("remark") or o.get("order_id") or "")})
+        else:
+            rows = AJ.read_log(200)
+            self._log_recs = list(reversed(rows))
         self.log_table.setRowCount(len(rows))
-        for i, r in enumerate(reversed(rows)):
+        for i, r in enumerate(rows):
             sym = r.get("symbol") or ""
             side = {"buy": "买入 ▲", "sell": "卖出 ▼"}.get(r.get("side"), r.get("error") and "异常" or "—")
             res_txt = r.get("result") or ""
             if r.get("live"):
                 res_txt = "⚡" + res_txt
-            detail = r.get("note") or r.get("reason") or r.get("error") or ""
+            detail = r.get("note") or r.get("reason") or r.get("error") or r.get("detail") or ""
             if r.get("route"):
                 detail = ("%s ｜route=%s" % (detail, r["route"])).strip(" ｜")
-            items = [r.get("ts") or "", r.get("job") or "", sym, side,
-                     _fmt(r.get("price")), str(r.get("qty") or ""),
-                     res_txt, detail]
+            ch = r.get("channel") or ("⚡QMT" if r.get("live") else "🧪paper")
+            items = [r.get("ts") or "", ch, r.get("job") or "", sym, side,
+                     _fmt(r.get("price")), str(r.get("qty") or ""), res_txt, detail]
             for c, text in enumerate(items):
-                it = QTableWidgetItem(text)
-                if c == 3:
+                it = QTableWidgetItem(str(text))
+                if c == 4:
                     it.setForeground(QColor("#e74c3c" if r.get("side") == "buy"
                                             else "#2ecc71" if r.get("side") == "sell" else "#888888"))
-                elif c == 6 and r.get("live"):
+                elif c == 7 and r.get("live"):
                     it.setForeground(QColor("#FF5252" if res_txt in ("⚡submitted", "⚡filled")
                                             else "#FFAB40"))
                 self.log_table.setItem(i, c, it)
@@ -1853,11 +1889,11 @@ class AutoTradeTab(QWidget):
         self.attr_job_table.setRowCount(len(items))
         for i, (_jid, st) in enumerate(items):
             wr = ("%.0f%%" % (st["win"] / st["closed"] * 100)) if st["closed"] else "—"
-            vals = [st["name"], st["template"], st["fires"], st["closed"], wr,
-                    "%+.2f" % st["pnl"], st["last"][:19]]
+            vals = [st["name"], st["template"], st.get("channel") or "—",
+                    st["fires"], st["closed"], wr, "%+.2f" % st["pnl"], st["last"][:19]]
             for c, v in enumerate(vals):
                 it = QTableWidgetItem(str(v))
-                if c == 5:
+                if c == 6:
                     it.setForeground(QColor("#FF6B6B" if st["pnl"] > 0
                                             else "#4CD97B" if st["pnl"] < 0 else "#E6EDF3"))
                 self.attr_job_table.setItem(i, c, it)
@@ -1873,6 +1909,9 @@ class AutoTradeTab(QWidget):
         return recs[idx] if 0 <= idx < len(recs) else None
 
     def _on_cancel_order(self):
+        if getattr(self, "log_view_btn", None) and self.log_view_btn.isChecked():
+            QMessageBox.information(self, "撤单", "QMT 实盘委托视角只读；请切回「本地任务流水」撤改单")
+            return
         rec = self._selected_log_rec()
         if not rec:
             return
@@ -1887,6 +1926,9 @@ class AutoTradeTab(QWidget):
         self.refresh_all()
 
     def _on_amend_order(self):
+        if getattr(self, "log_view_btn", None) and self.log_view_btn.isChecked():
+            QMessageBox.information(self, "改单", "QMT 实盘委托视角只读；请切回「本地任务流水」撤改单")
+            return
         rec = self._selected_log_rec()
         if not rec:
             return
@@ -1935,9 +1977,6 @@ class AutoTradeTab(QWidget):
             return
         self.stack.setCurrentWidget(frm)
         self.name_edit.setText(job.get("name") or "")
-        _can_live = tpl in AJ.LIVE_ALLOWED_TEMPLATES
-        self.live_chk.setEnabled(_can_live)
-        self.live_chk.setChecked(bool(job.get("allow_live")) and _can_live)
         frm.load(job)
         self.tpl_lbl.setText("%s —— %s" % (
             AJ.TEMPLATES.get(tpl, {}).get("label", tpl),
@@ -1984,13 +2023,12 @@ class AutoTradeTab(QWidget):
         job["name"] = name
         job["symbol"] = sym.lower()
         job["params"] = frm.dump()
-        job["allow_live"] = bool(self.live_chk.isChecked()) and \
-            job.get("template") in AJ.LIVE_ALLOWED_TEMPLATES
+        # 双轨口径：任务本身不持有实盘授权，由 QMT 栏周期实盘放行 + 总闸统一决定
+        job["allow_live"] = False
         self.engine.save()
         self._refresh_jobs()
         self._focus_job(job["id"])
-        self._log("💾 已保存：%s（已切到「已存任务」列表，可编辑/启停/删除）%s"
-                  % (name, "｜⚡ 已允许实盘" if job.get("allow_live") else ""))
+        self._log("💾 已保存：%s（实盘放行在「⚙自动选股配置 → QMT 栏」勾选）" % name)
 
     def _toggle_job(self):
         job = self._current()

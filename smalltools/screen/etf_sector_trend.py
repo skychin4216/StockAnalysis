@@ -299,7 +299,19 @@ def build(refresh=True):
                 proxy = "sector_stocks"
         except Exception:
             pass
+    # 2026-12-30 早盘承接豁免名单（PC 算、双端消费；09:30~10:00 因果确认，盘后清空）
+    exempt = []
+    hms = time.strftime("%H%M")
+    if "0930" <= hms <= "1000":
+        try:
+            from t import early_absorb as EA
+            for c6, ov in (stock_overrides or {}).items():
+                if (ov or {}).get("trend") == "down" and EA.confirm(c6, hms=hms).get("ok"):
+                    exempt.append(str(c6)[-6:])
+        except Exception:  # noqa: BLE001
+            pass
     result = {
+        "early_absorb_exempt": sorted(set(exempt)),
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "as_of": asof,
         "stale_days": round(stale_days, 1),

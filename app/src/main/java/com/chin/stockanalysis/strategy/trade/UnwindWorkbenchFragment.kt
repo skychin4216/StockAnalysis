@@ -1110,7 +1110,7 @@ class UnwindWorkbenchFragment : Fragment(), WorkbenchRefreshable {
         val ctx = requireContext()
         val dyn = HoldingsAccountStore.load(ctx).filter { !HoldingsAccountStore.isFixed(it.id) }
         if (dyn.isEmpty()) {
-            toast("只有 apk 精选 / pc 精选 两个固定账户，不可删除")
+            toast("apk 精选 / paper 模拟账户 / QMT实盘 为固定账户，不可删除")
             return
         }
         AlertDialog.Builder(ctx)

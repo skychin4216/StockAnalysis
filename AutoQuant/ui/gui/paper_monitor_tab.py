@@ -11,7 +11,6 @@
 """
 from __future__ import print_function
 import os
-import sys
 import time
 
 from PyQt5.QtCore import Qt
@@ -93,7 +92,7 @@ class PaperMonitorTab(QWidget):
             kpis.addWidget(w, 1)
         root.addLayout(kpis)
 
-        hint = QLabel("只记录策略发出的信号（不含手动买入、QMT实盘持仓与做T）；右上角「刷新」重新读取")
+        hint = QLabel("paper 模拟全部四周期选股结果（优先 QMT 实时/分时）；QMT 可关闭部分周期不生成订单，两者共用同一份选股输入")
         hint.setStyleSheet("color:#78909C;font-size:15px;")
         root.addWidget(hint)
 
@@ -265,11 +264,18 @@ class PaperMonitorTab(QWidget):
         except Exception as e:  # noqa: BLE001
             self.status.setText("读取失败：%s" % e)
             return
-        # 2026-12-23：无论 QMT 实盘是否开启，模拟盘都必须有记录且 >= QMT 实盘
+        # 2026-12-30：统一 paper 持仓源（与账户管理→模拟盘、APK 推送同源 paper_holdings_section）
         shadow_pos, shadow_logs = self._shadow_data()
         for k, v in shadow_pos.items():
             if k not in positions:
                 positions[k] = v
+        try:
+            from ui.gui import qmt_monitor_tab as _QMT
+            uni_pos, _meta = _QMT._paper_position_details()
+            for c6, v in uni_pos.items():
+                positions.setdefault(c6, v)
+        except Exception:  # noqa: BLE001
+            pass
         logs = (logs or []) + shadow_logs
         total = float(acc.get("total_value") or 0)
         cash = float(acc.get("cash") or 0)
@@ -321,39 +327,15 @@ class PaperMonitorTab(QWidget):
                             % (time.strftime("%H:%M:%S"), len(positions), len(rows)))
 
     def _goto_sim_patrol(self):
-        """跳到 QMT 页并切「模拟账户」→「📈 巡诊」（跨嵌套 TabWidget + LazyTab）。"""
+        """跳到「自动交易 → 巡诊 → paper 巡诊」（2026-12-30 巡诊迁入此处）。"""
         from PyQt5.QtWidgets import QTabWidget
+        from ui.gui.apk_layout import goto_deep
         top = self
         while top.parent() is not None:
             top = top.parent()
         tabs_all = [top] + top.findChildren(QTabWidget)
+        if goto_deep(top, "paper 巡诊"):
+            return
         for tw in tabs_all:
-            if not isinstance(tw, QTabWidget):
-                continue
-            for i in range(tw.count()):
-                t = tw.widget(i)
-                try:
-                    real = getattr(t, "_lazy_real", None)
-                    if real is None and hasattr(t, "_ensure_real"):
-                        real = t._ensure_real()
-                    if real is None:
-                        real = t
-                    if hasattr(real, "scope_btns") and hasattr(real, "seg_btns"):
-                        # 逐层把父 TabWidget 切到含目标页的那一项
-                        # （QTabWidget 的页面实际挂在内部 QStackedWidget 下，须沿 parent 链找）
-                        node = t.parent()
-                        while node is not None:
-                            if isinstance(node, QTabWidget):
-                                j = node.indexOf(t)
-                                if j >= 0:
-                                    node.setCurrentIndex(j)
-                            node = node.parent()
-                        real._set_scope("sim")
-                        for j, b in enumerate(real.seg_btns):
-                            if "巡诊" in b.text():
-                                real.stack.setCurrentIndex(j)
-                                break
-                        return
-                except Exception as e:  # noqa: BLE001
-                    print('[paper_monitor] 跳转巡诊失败: %s' % e, file=sys.stderr, flush=True)
-                    continue
+            if isinstance(tw, QTabWidget) and goto_deep(tw, "paper 巡诊"):
+                return

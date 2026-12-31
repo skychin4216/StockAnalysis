@@ -444,16 +444,27 @@ def load_pending_orders(fills_doc, cfg):
             rows.append(r)
     else:
         rows = _fallback_pending(fills_doc)
-    # 关联 orders.json 的 id（便于日志/撤单回查）
+    # 关联 orders.json 的 id/tag/reason（便于日志/撤单回查 + 反T截止撤单识别）
+    # 2026-12-29 bug 修复：orders_export.json 并不带 remark/tag/reason，
+    # 导致 _is_reverse_t_order 恒 False、14:45 未成交反T卖单误入「改价·重挂上限」
+    # 而反复撤单刷屏；这里按 remark 或 (code6, side, price, qty) 回填标记。
     od = _load(ORDERS_JSON, {})
     for r in rows:
-        if r.get("id"):
-            continue
         rm = str(r.get("remark") or "")
         for o in (od.get("orders") or []):
             oid = str(o.get("id") or "")
-            if rm and (_remark_for(oid) == rm or oid == rm):
-                r["id"] = oid
+            by_rm = bool(rm and (_remark_for(oid) == rm or oid == rm))
+            by_px = (not r.get("id") and
+                     str(o.get("code") or "")[-6:] == str(r.get("code") or "")[-6:] and
+                     str(o.get("side") or "").lower() == str(r.get("side") or "").lower() and
+                     abs(float(o.get("price") or 0) - float(r.get("price") or 0)) < 1e-6 and
+                     int(o.get("qty") or 0) == int(r.get("qty") or 0))
+            if by_rm or by_px:
+                if not r.get("id"):
+                    r["id"] = oid
+                for k in ("tag", "reason", "source", "remark"):
+                    if not r.get(k) and o.get(k):
+                        r[k] = o[k]
                 break
     return rows
 
@@ -470,6 +481,20 @@ def _is_reverse_t_order(order):
         return False
     txt = " ".join(str((order or {}).get(k) or "") for k in ("remark", "tag", "reason", "id", "source"))
     return ("REVT" in txt) or ("反T" in txt) or ("|T|" in txt) or ("_T|" in txt)
+
+
+_STRATEGY_MARKERS = (
+    "STEXIT|", "ORDMON|", "FWD_T|", "REVT", "AUTO|", "BS|", "SS|", "B|", "S|",
+    "WBO_AUTO", "WBO|", "CB|", "FORCE|", "PICK_", "策略", "条件单",
+    "做T", "反T", "短T", "滚动T", "解套", "波段", "auto_orders", "qmt_strategy",
+)
+
+
+def _is_strategy_order(order):
+    """仅策略信号挂单才允许自动撤改/过期；无标记的用户手工单一律不碰。"""
+    txt = " ".join(str((order or {}).get(k) or "") for k in
+                   ("remark", "tag", "reason", "id", "source", "order_id"))
+    return any(m in txt for m in _STRATEGY_MARKERS)
 
 
 def price_slope(st_row, cur, now_ts, cfg):
@@ -513,6 +538,59 @@ def _sustained_slope(sl, cfg):
     return sl["dir"]
 
 
+def _tail_oscillation_decision(code, cur, quote, now_hms):
+    """震荡行情尾盘量价+情绪判定（放量停卖 / 缩量适当减仓）。"""
+    try:
+        from market import oscillation_timing as OT
+        osc = OT.is_oscillation()
+        if not osc.get("oscillation"):
+            return None
+        q = quote or {}
+        vr = q.get("tail_vr") or q.get("vr20")
+        if vr is None:
+            try:
+                from t import t_order_gate as G
+                vr = (G.regime_of(code) or {}).get("vr20")
+            except Exception:  # noqa: BLE001
+                vr = None
+        ref = q.get("ref_1430") or q.get("pre_close") or 0
+        return OT.tail_action(cur=cur, ref_px=ref, tail_vr=vr,
+                              sent=OT.breadth_sentiment(), osc=osc, has_position=True)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _tail_trend_continue_sell(code, cur, met, cfg):
+    """尾盘趋势例外：下跌趋势 + 预测次日续跌 + 非磨底地量/冰点 → 允许保留卖单。
+
+    2026-12-29 用户口径：14:45 未成交默认撤单平局，除非处于明确下跌趋势且预测次日继续跌；
+    当前震荡 + 低振幅 + 历史地量不属例外，用 market.etf_volume_regime_stats 动态判定。
+    """
+    try:
+        from t import t_order_gate as G
+        if G.is_bottom_grind():
+            return False, "磨底地量/冰点（动态量能口径），尾盘不追卖"
+    except Exception:  # noqa: BLE001
+        pass
+    if not cfg.get("tail_trend_allow_sell", True):
+        return False, "tail_trend_allow_sell=false"
+    ma20 = float((met or {}).get("ma20") or 0)
+    ma20_prev = float((met or {}).get("ma20_prev") or 0)
+    chg5 = float((met or {}).get("chg5") or 0)
+    down = (ma20 > 0 and cur < ma20 * 0.99 and ma20_prev > 0 and ma20 < ma20_prev) or chg5 <= -3.0
+    if not down:
+        return False, "非下跌趋势（MA20/5日不满足）"
+    try:
+        from t import stock_t_profile as STP
+        pred = STP.predict_next_open() or {}
+        p_up = float(pred.get("p_up") or 50)
+        if str(pred.get("pred") or "").lower() != "down" or p_up >= 45:
+            return False, "次日未预测续跌（p_up=%.1f%%）" % p_up
+        return True, "下跌趋势且次日预测续跌（p_up=%.1f%%）" % p_up
+    except Exception:  # noqa: BLE001
+        return False, "次日预测不可用，保守撤单"
+
+
 # ── 决策（纯函数，便于测试）──────────────────────────────────────────────
 def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
     """返回决策 dict：{action: 'hold'|'cancel'|'replace'|'alert', reason, new_price?, ...}。"""
@@ -542,9 +620,25 @@ def decide_order(order, quote, met, st_row, cfg, now_ts=None, now_hms=None):
     elif sdir == "up":
         slope_note = "斜率持续上行(%+.2f%%,一致%.0f%%)" % (sl["pct"], sl["consistency"] * 100)
 
-    if is_revt and str(now_hms) >= rt_cutoff:
+    # 2026-12-29 用户口径 + 245 日 QMT 1m 回测：14:45 未成交卖单一律撤单平局，
+    # 不降价改价、不尾盘追卖（14:45主动卖再买回均 -87.36 元/笔，胜率 34.1%）。
+    if side == "sell" and str(now_hms) >= rt_cutoff:
+        _code = _norm_code(order.get("code") or "")
+        # 2026-12-29 震荡行情尾盘量价+情绪：放量拉升停止卖出；缩量拉升适当减仓
+        _os = _tail_oscillation_decision(_code, cur, quote, now_hms)
+        if _os and _os["action"] == "stop_sell":
+            return {"action": "cancel",
+                    "reason": "震荡尾盘放量拉升·停止卖出(%s)" % _os["detail"]}
+        if _os and _os["action"] == "reduce_some":
+            return {"action": "hold",
+                    "reason": "震荡尾盘缩量拉升·适当减仓(%s)" % _os["detail"]}
+        # 趋势例外：下跌趋势 + 预测次日续跌 + 非磨底地量/冰点 → 尾盘可继续卖出
+        _trend_ok, _trend_why = _tail_trend_continue_sell(_code, cur, met, cfg)
+        if _trend_ok:
+            return {"action": "hold", "reason": "尾盘趋势例外保留卖单：%s" % _trend_why}
         return {"action": "cancel",
-                "reason": "反T截止(%s)未成交撤单·尾盘不做T" % rt_cutoff}
+                "reason": "%s截止(%s)未成交撤单·尾盘不做T(回测撤单优于主动卖再买回；%s)"
+                          % ("反T" if is_revt else "卖出挂单", rt_cutoff, _trend_why)}
 
     if side == "buy":
         below_ma10 = ma10 > 0 and cur < ma10 * 0.99
@@ -671,15 +765,38 @@ def decide_reverse_t(entry, quote, cfg, now_ts=None, now_hms=None):
                               % (cur - sell_px, chg, _ab["ticks"], _ab["yuan"],
                                  _cap, _ab["cap_ticks"], _cap_pct)}
         if chg >= _stop_pct:
-            _np = round(max(sell_px * (1.0 + _stop_pct / 100.0), cur * 1.002), _nd)
-            return {"action": "buyback", "new_price": _np,
-                    "reason": "满仓滚动·涨破卖价%+.1f%%(≥%.1f%%)→提前认错买回保总股数"
-                              % (chg, _stop_pct)}
+            # 2026-12-29 用户口径：高开尽量找高点减仓，早盘/尾盘不追高买回；
+            # 仅竞价龙头 / 右侧启动确认 / 次日高开>55% 才允许追回。
+            _q = quote or {}
+            _pre = float(_q.get("pre_close") or 0)
+            _gap = (sell_px / _pre - 1.0) * 100 if _pre > 0 else 0.0
+            try:
+                from t import t_order_gate as G
+                _ok_chase, _why_chase = G.chase_buy_allowed()
+            except Exception:  # noqa: BLE001
+                _ok_chase, _why_chase = True, "追高闸不可用"
+            if _ok_chase and not (_gap >= 0.2 and _q.get("pre_close")):
+                _np = round(max(sell_px * (1.0 + _stop_pct / 100.0), cur * 1.002), _nd)
+                return {"action": "buyback", "new_price": _np,
+                        "reason": "满仓滚动·涨破卖价%+.1f%%(≥%.1f%%)→提前认错买回保总股数"
+                                  % (chg, _stop_pct)}
+            return {"action": "expire",
+                    "reason": "高开找高点减仓·不追高买回(高开%+.2f%% 涨破卖价%+.1f%%；%s)"
+                              % (_gap, chg, _why_chase)}
         if _cut:
-            _np = round(cur * 1.003, _nd)
-            return {"action": "buyback", "new_price": _np,
-                    "reason": "满仓滚动·截止/超时(%s)→当天市价买回保总股数(现价%.3f→买%.3f)"
-                              % (rt_cutoff, cur, _np)}
+            # 2026-12-29 用户口径 + 245 日 QMT 1m 回测（§285）：尾盘高于卖价时
+            # 强制 14:45 市价追回均亏 -2164 元/笔（0% 正收益），次日择机补回
+            # 均亏 -1363 元/笔且 53.4% 更优；尾盘拉升多为诱多（次日低开 54.1%）。
+            # 截止/超时改为不追回、只记录卖飞，避免尾盘追高。
+            if cfg.get("full_roll_cutoff_force_buyback", False):
+                _np = round(cur * 1.003, _nd)
+                return {"action": "buyback", "new_price": _np,
+                        "reason": "满仓滚动·截止/超时(%s)→当天市价买回保总股数(现价%.3f→买%.3f)"
+                                  % (rt_cutoff, cur, _np)}
+            return {"action": "expire",
+                    "reason": "满仓滚动·截止/超时(%s)未达买回条件→不尾盘追高，"
+                              "撤补单只记录(现价%.3f 卖价%.3f %+.1f%%)"
+                              % (rt_cutoff, cur, sell_px, chg)}
         _step = float(entry.get("step") or 0.0)
         _target = round(sell_px - (_step / 2.0 if _step > 0 else max(0.003, sell_px * 0.005)), _nd)
         if cur <= _target:
@@ -821,6 +938,23 @@ def _do_cancel(order, st_row, reason, cfg, now_ts):
     remark = str(order.get("remark") or "")
     if not remark and order.get("id"):
         remark = _remark_for(order.get("id")) or ""
+    # 2026-12-30：跨进程撤单锁 + 撤单前复查最新券商场；人工已撤/已成直接跳过，绝不并发重复撤
+    try:
+        from qmt import cancel_sync as CS
+        with CS.cancel_lock() as got:
+            if not got:
+                return {"ok": False, "skipped": True, "why": "撤单同步锁被其它进程占用，本轮跳过"}
+            allow, why, _row = CS.precheck(remark=remark, order_id=order.get("order_id"),
+                                           code=order.get("code"))
+            if not allow:
+                return {"ok": False, "skipped": True, "why": why}
+            return _do_cancel_locked(order, st_row, reason, now_ts, remark)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "why": str(e)[:120]}
+
+
+def _do_cancel_locked(order, st_row, reason, now_ts, remark):
+    """已持跨进程锁且复查通过后的实际投递（内部函数，请勿直接调用）。"""
     try:
         from live import qmt_bridge_order as QBO
         if remark:
@@ -852,7 +986,15 @@ def _do_place(code, side, qty, price, reason, cfg, tag="ORDMON"):
         from trade import trade_guard as TG
         chk = TG.check_order(qty, price, kind=side)
         if not chk.get("ok"):
-            return {"ok": False, "blocked": True, "why": "trade_guard: %s" % chk.get("reason")}
+            # 2026-12-29：data/trade_guard.json 的 maxOrderQty=500 是给选股小单用的，
+            # ETF 做T/回补单常为 2~4 万股，不能被误拦；此类单改由
+            # qmt_bridge_order.submit_sell_orders → t_order_gate.filter_orders 统一把关
+            # （大幅减仓→发通知、溢价、整仓、磨底脉冲），不放行任何未过闸的单。
+            _rt = str(reason or "") + " " + str(tag or "")
+            _is_t = any(k in _rt for k in ("反T", "回补", "做T", "短T", "ETF", "REVT",
+                                           "ORDMON", "FULL_ROLL", "满仓滚动"))
+            if not (_is_t and "超过单笔最大股数" in str(chk.get("reason") or "")):
+                return {"ok": False, "blocked": True, "why": "trade_guard: %s" % chk.get("reason")}
     except Exception:
         pass
     try:
@@ -954,6 +1096,9 @@ def _detect_sell_fills(fills_doc, deals_doc, state, now_ts, cutoff="14:45", cfg=
         if len(ts) >= 16 and ts[11:16] >= str(cutoff):
             continue   # 14:45 后成交的卖单不登记反T（尾盘不做T）
         remark = str(f.get("remark") or "")
+        # 2026-12-30：用户手工卖出不得触发自动反T回补，避免自动交易与手工操作交叉
+        if not _is_strategy_order(f):
+            continue
         side = str(f.get("side") or "").lower()
         if side != "sell" and not remark.startswith(("S|", "SS|", "STEXIT|")):
             continue
@@ -1043,6 +1188,16 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
     deals_doc = deals_override if deals_override is not None else _load(DEALS_EXPORT, {})
     pending = pending_override if pending_override is not None else load_pending_orders(fills_doc, cfg)
     summary["pending"] = len(pending)
+    # 2026-12-30：检测「人工撤销策略单」→ 抑制自动重挂，人工加价重卖的新单以 MANUAL 归属进入同一限额池
+    try:
+        from qmt import manual_takeover as _MT
+        _exp_doc = _load(ORDERS_EXPORT, {})
+        for _ev in _MT.detect_from_exports(_exp_doc, fills_doc):
+            summary["alerts"].append(_ev)
+            if not dry_log:
+                log_event(_ev)
+    except Exception:  # noqa: BLE001
+        pass
 
     # 清理状态里过期的订单行（保留 2 天）
     ostate = state.setdefault("orders", {})
@@ -1076,6 +1231,12 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
                 if not dry_log:
                     log_event(_rec)
 
+    max_wait_ticks = int(cfg.get("max_cancel_wait_ticks") or 24)  # 5s×24=2min
+
+    def _cancel_waiting(res):
+        txt = str(res.get("why") or "") + " " + " ".join(str(x) for x in (res.get("reasons") or []))
+        return ("冷却中" in txt or "已在撤单队列" in txt)
+
     for o in pending:
         if _is_fwd_t_order(o):
             continue   # 正T买卖闭环由 t.etf_forward_t 单独管辖，避免双主体撤改同一张单
@@ -1091,27 +1252,45 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
         st_row["side"] = o.get("side")
         st_row["price"] = o.get("price")
         st_row["qty"] = o.get("qty")
+        # 2026-12-30：只管策略信号挂单，用户手工挂单不参与自动撤改/过期（仅展示）
+        if not _is_strategy_order(o):
+            st_row["source_kind"] = "user_manual"
+            continue
+        st_row["source_kind"] = "strategy"
+        # 冷却等待超过上限：标记失效，静默停止重试（直到该单消失/次日清状态）
+        if st_row.get("cancel_give_up"):
+            continue
         q = (quotes or {}).get(code) or {}
         if bars_override is not None:
             bars = bars_override.get(code) or []
         else:
             bars = get_bars(code)
         met = trend_metrics(bars, float(q.get("price") or 0))
-        prev_decision = st_row.get("last_decision")
         dec = decide_order(o, q, met, st_row, cfg, now_ts=now_ts, now_hms=now_hms)
         st_row["last_decision"] = dec.get("action")
         st_row["last_reason"] = dec.get("reason")
+
+        def _handle_cancel_wait(res):
+            """冷却/未消费撤单：静默等待，超限则标记失效并只报一次。"""
+            if not _cancel_waiting(res):
+                st_row["cancel_wait_ticks"] = 0
+                return False
+            n = int(st_row.get("cancel_wait_ticks") or 0) + 1
+            st_row["cancel_wait_ticks"] = n
+            if n >= max_wait_ticks:
+                st_row["cancel_give_up"] = True
+                rec = {"event": "cancel_give_up", "code": code, "side": o.get("side"),
+                       "price": o.get("price"),
+                       "reason": "撤单冷却/未消费重试%d次超限，标记不可控停止重试" % n}
+                summary["alerts"].append(rec)
+                if not dry_log:
+                    log_event(rec)
+            return True
+
         if dec["action"] == "cancel":
             res = _do_cancel(o, st_row, dec["reason"], cfg, now_ts)
-            # 2026-12-27：撤单已发但 QMT 未消费时每 5s 刷同一条 cancel 日志（实盘 sh588170 实测），
-            # 仅抑制「连续同单 + 冷却中/已在撤单队列」的重复日志，轮询仍继续，不漏真实撤单。
-            res_txt = str(res.get("why") or "") + " " + " ".join(str(x) for x in (res.get("reasons") or []))
-            dup_wait = (prev_decision == "cancel" and
-                        ("冷却中" in res_txt or "已在撤单队列" in res_txt))
-            if dup_wait:
-                st_row["cancel_wait_ticks"] = int(st_row.get("cancel_wait_ticks") or 0) + 1
+            if _handle_cancel_wait(res):
                 continue
-            st_row["cancel_wait_ticks"] = 0
             rec = {"event": "cancel", "code": code, "side": o.get("side"),
                    "price": o.get("price"), "reason": dec["reason"], "res": res}
             summary["cancels"].append(rec)
@@ -1121,6 +1300,8 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
             nrep = int(st_row.get("replace_count") or 0)
             if nrep < 2:
                 cres = _do_cancel(o, st_row, dec["reason"], cfg, now_ts)
+                if _handle_cancel_wait(cres):
+                    continue
                 pres = _do_place(code, o.get("side"), int(o.get("qty") or 0) - int(o.get("traded") or 0),
                                  dec.get("new_price"), "撤改:" + dec["reason"][:20], cfg)
                 st_row["replace_count"] = nrep + 1
@@ -1133,10 +1314,13 @@ def run_once(cfg=None, now_ts=None, quotes_override=None, bars_override=None,
             else:
                 # 超过重挂次数：只撤不重挂，避免反复
                 res = _do_cancel(o, st_row, dec["reason"] + "·已达重挂上限", cfg, now_ts)
-                summary["cancels"].append({"event": "cancel", "code": code,
-                                           "reason": dec["reason"] + "·重挂上限", "res": res})
+                if _handle_cancel_wait(res):
+                    continue
+                rec = {"event": "cancel", "code": code,
+                       "reason": dec["reason"] + "·重挂上限", "res": res}
+                summary["cancels"].append(rec)
                 if not dry_log:
-                    log_event(summary["cancels"][-1])
+                    log_event(rec)
         elif dec["action"] == "alert":
             summary["alerts"].append({"code": code, "reason": dec["reason"]})
             if not dry_log:

@@ -841,15 +841,32 @@ def _call_cancel_fn(fn, order_id, ctx):
     """
     oid = str(order_id)
     bar = int(getattr(ctx, 'barpos', 0) or 0)
-    try:
-        return fn(oid, ACCOUNT_ID, 'STOCK', bar)
-    except TypeError as e4:
-        for args in ((oid, ACCOUNT_ID, 'STOCK'), (oid, ACCOUNT_ID, ctx), (oid, ACCOUNT_ID)):
-            try:
-                return fn(*args)
-            except TypeError:
-                continue
-        raise e4
+    # 2026-12-29 实测修复：本机极简版 cancel 第 4 参**不能传 int bar**，
+    # 传 int 会触发 QMT 内部 `'int' object has no attribute 'request_id'`
+    # （wrapper 把第 4 参当带 request_id 的上下文对象用），导致
+    # fills.json 反复写 CANCEL_FAILED、自动撤单队列消费不掉。
+    # 改为按「三参 → 四参带 ctx → 四参带 bar → 旧签名」逐个实测，
+    # 首个返回 0 / 请求对象即成功；非 0 返回码或异常才试下一组。
+    attempts = (
+        (oid, ACCOUNT_ID, 'STOCK'),
+        (oid, ACCOUNT_ID, 'STOCK', ctx),
+        (oid, ACCOUNT_ID, 'STOCK', bar),
+        (oid, ACCOUNT_ID, ctx),
+        (oid, ACCOUNT_ID),
+    )
+    last = None
+    for args in attempts:
+        try:
+            ret = fn(*args)
+        except (TypeError, AttributeError) as e:
+            last = e
+            continue
+        if ret == 0 or ret is True or hasattr(ret, 'request_id'):
+            return ret
+        last = ret
+    if isinstance(last, Exception):
+        raise last
+    return last
 
 
 def _refresh_order_id_map(ContextInfo):
@@ -1076,6 +1093,19 @@ def _export_positions(ContextInfo):
                                  'avg':round(float(cost),3)})
             except Exception:
                 pass
+        # 2026-12-30 修「早间账户管理持仓偶发为空」：
+        # get_trade_detail_data 在 QMT 账号/连接瞬时刷新时会返回空集，若直接写入会把
+        # 已稳定的真实持仓覆盖成 n=0（12-29 日志实证一次 n=0），exe 下一轮即显示空仓。
+        # 连续 3 次（约 3 分钟）都查空才认定真的清仓并落空文件；单次/双次瞬时空只记日志。
+        if not rows:
+            _streak = int(getattr(ContextInfo, '_pos_empty_streak', 0) or 0) + 1
+            ContextInfo._pos_empty_streak = _streak
+            if _streak < 3:
+                _log('POSITIONS_SKIP', reason='查询返回空持仓第%d次，暂不覆盖上次导出' % _streak,
+                     streak=_streak)
+                return
+        else:
+            ContextInfo._pos_empty_streak = 0
         p=os.path.join(_bridge_dir(),"positions_export.json")
         tmp=p+".tmp"
         with open(tmp,"w",encoding="utf-8") as f:

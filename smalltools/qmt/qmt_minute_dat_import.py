@@ -37,6 +37,9 @@ try:
 except Exception:  # noqa: BLE001
     QMT_HOME = r'D:\QMT'
 DAT_ROOT = os.path.join(QMT_HOME, 'datadir')
+# 2026-12-28：支持 5m DAT（300 目录）→ data/minute_history_5m/，与 1m 物理隔离
+PERIOD = '1m'
+PERIOD_DIR = {'1m': '60', '5m': '300'}
 HIST = os.path.join(ROOT, 'data', 'minute_history')
 EPOCH = datetime.datetime(1970, 1, 1)
 TZ8 = 8 * 3600
@@ -57,7 +60,7 @@ def parse_minute_dat(code, mkt=None):
             mkt = 'BJ'
         else:
             mkt = 'SH' if digits[0] in '569' else ('BJ' if digits[0] in '48' else 'SZ')
-    p = os.path.join(DAT_ROOT, mkt, '60', digits + '.DAT')
+    p = os.path.join(DAT_ROOT, mkt, PERIOD_DIR[PERIOD], digits + '.DAT')
     if not os.path.isfile(p):
         return []
     with open(p, 'rb') as f:
@@ -87,7 +90,7 @@ def import_all(min_bars_per_day=100):
     by_day = collections.defaultdict(lambda: collections.defaultdict(dict))
     files = 0
     for mkt in ('SH', 'SZ', 'BJ'):
-        for p in sorted(glob.glob(os.path.join(DAT_ROOT, mkt, '60', '*.DAT'))):
+        for p in sorted(glob.glob(os.path.join(DAT_ROOT, mkt, PERIOD_DIR[PERIOD], '*.DAT'))):
             digits = os.path.basename(p).split('.')[0]
             if len(digits) != 6:
                 continue
@@ -224,13 +227,19 @@ def import_export(min_bars_per_day=100):
 
 
 def main():
+    global PERIOD, HIST
     ap = argparse.ArgumentParser()
-    ap.add_argument('--probe', help='探单一只 60s DAT')
-    ap.add_argument('--all', action='store_true', help='导入全部 60s DAT 到 minute_history')
+    ap.add_argument('--period', choices=('1m', '5m'), default='1m', help='DAT 周期，默认 1m(60)；5m(300)→minute_history_5m')
+    ap.add_argument('--probe', help='探单一只 DAT')
+    ap.add_argument('--all', action='store_true', help='导入全部 DAT 到对应分钟目录')
     ap.add_argument('--codes', help='只导入指定代码（逗号分隔，如 588170,002123）')
     ap.add_argument('--from-export', action='store_true', help='合并 QMT minute_export.json 当日分钟')
-    ap.add_argument('--min-bars', type=int, default=100)
+    ap.add_argument('--min-bars', type=int, default=None)
     a = ap.parse_args()
+    PERIOD = a.period
+    HIST = os.path.join(ROOT, 'data', 'minute_history' if PERIOD == '1m' else 'minute_history_5m')
+    if a.min_bars is None:
+        a.min_bars = 100 if PERIOD == '1m' else 30
     if a.codes:
         res = import_codes([x.strip() for x in a.codes.split(',') if x.strip()], a.min_bars)
         print('codes', res['codes'], 'days', res['days'], 'bars', res['total_bars'])

@@ -90,7 +90,7 @@ class RealHoldingQuantFragment : QuantFragmentBase() {
         hideButtonRow = arguments?.getBoolean(ARG_HIDE_BUTTON_ROW, false) ?: false
         accountLabel = arguments?.getString(ARG_ACCOUNT_LABEL) ?: when (accountId) {
             "main" -> "apk 精选"
-            "quant_auto" -> "pc 精选"
+            "quant_auto" -> "paper 模拟账户"
             else -> accountId
         }
         // 2026-10-12：同步/解套闭合后刷新本持仓页（修复「点同步 PC精选 不更新」）

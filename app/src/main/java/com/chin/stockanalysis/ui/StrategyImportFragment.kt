@@ -1973,9 +1973,9 @@ class StrategyImportFragment : Fragment(), WorkbenchRefreshable {
                 statsContainer.addView(statsTable(headers, rows, ws))
             }
         }
-        subTitle("② ☁ " + accLabel(HoldingsAccountStore.ID_PC, "PC 精选") + "（D+1~D+5 日高低区间）")
+        subTitle("② 🧪 " + accLabel(HoldingsAccountStore.ID_PC, "paper 模拟账户") + "（D+1~D+5 日高低区间）")
         if (patrolAll.isEmpty()) {
-            line("   · 近 5 交易日无 PC 精选信号票")
+            line("   · 近 5 交易日无 paper 模拟账户信号票")
         } else {
             // 2026-11-09 用户口径：同一只票多次入选只显示一行（保留最近入选），名称后加 (N) 次数。
             val patrolDedup = patrolAll

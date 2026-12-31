@@ -8,6 +8,27 @@ package com.chin.stockanalysis.strategy.trade
  * 避免与 PC 回测/生产口径漂移。修改时须同步 t_common.py。
  */
 object TCommon {
+    // ── 四模式与早盘承接实证参数（镜像 PC t/t_mode_config.py；手册 §315/§317）──
+    const val EARLY_A_RALLY_MIN_PCT = 0.4
+    const val EARLY_A_VOL_MIN = 1.5
+    const val EARLY_B_BOLL_K = 0.2
+    const val EARLY_B_VOL_MIN = 1.0
+    const val EARLY_TAKE_PROFIT_PCT = 0.8
+    const val EARLY_STOP_PCT = -0.5
+    const val IDX_WEAK_PCT = -0.5
+    const val OVERNIGHT_REVERSE_SCORE = -3
+    const val OVERNIGHT_FORWARD_SCORE = 4
+
+    // ── 1m 量价方向分流与低吸量能确认（镜像 PC t/t_mode_config.py；手册 §322/§323）──
+    const val RALLY_SLOPE_MIN_PCT = 0.25
+    const val RALLY_VWAP_MIN_PCT = 0.15
+    const val FALL_SLOPE_MAX_PCT = -0.30
+    const val DIP_VWAP_MAX_PCT = -0.05
+    const val FWD_UP_DOWN_VR_MIN = 0.8
+    const val FWD_R3_P10_MIN = 1.1
+    const val FWD_VR_MIN = 0.90
+    const val FWD_VWAP_DEV_MAX_PCT = 0.20
+
     // ── 制度与时段 ──
     const val REVERSE_T_CUTOFF_MIN = 14 * 60 + 45    // REVERSE_T_CUTOFF_HM = 1445
     const val REVERSE_T_NO_NEW_AFTER_MIN = 14 * 60 + 30

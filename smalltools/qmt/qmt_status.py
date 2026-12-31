@@ -252,19 +252,22 @@ def positions_detail():
         rows[cc] = {'code': cc, 'source': '模拟台账', 'real': False, 'qty': qty, 'can_use': qty,
                     'avg': float((h or {}).get('cost') or 0)}
 
-    # 2026-12-13：第三路 = PC 持仓台账（data/holdings.json，qmt_live/main 账户）。
-    # 起因：QMT 策略绑的是**模拟账号 910900002205**，它的 positions_export 里只有 1 只
-    # （拓维信息），网友在 UI「QMT 持仓」里只看到这一只，误以为丢仓；实际 588170/神州数码/
-    # 梦网科技 都在 PC 台账里。这里把台账并进来并用 source 标注来源，避免"看不见"。
-    for h in (_jload(os.path.join(ROOT, 'data', 'holdings.json'), {}) or []):
+    # 2026-12-30 修「早间打开 exe 账户管理持仓为空」：PC账户已移除后，
+    # data/holdings.json 现在只存 qmt_live 真实持仓镜像（由 qmt_live.merge_into_view 维护）。
+    # 早间 QMT 策略尚未导出 positions_export.json / bridge_db 为空时，用它兜底；
+    # 严格标注 real=True + source='QMT本地镜像'，不再出现「PC台账(未成交)/real=False」。
+    for h in (_jload(os.path.join(ROOT, 'data', 'holdings.json'), []) or []):
         if not isinstance(h, dict):
             continue
+        if str(h.get('account') or 'qmt_live') != 'qmt_live':
+            continue
         cc = _norm_code(h.get('code'))
-        qty = int(h.get('qty') or h.get('shares') or 0)
+        qty = int(h.get('qty') or 0)
         if not cc or qty <= 0 or cc in rows:
             continue
-        rows[cc] = {'code': cc, 'source': 'PC台账(未成交)', 'real': False, 'qty': qty, 'can_use': qty,
-                    'avg': float(h.get('cost') or 0), 'account': str(h.get('account') or '')}
+        rows[cc] = {'code': cc, 'source': 'QMT本地镜像', 'real': True, 'qty': qty,
+                    'can_use': int(h.get('can_use') if h.get('can_use') is not None else qty),
+                    'avg': float(h.get('avg') or h.get('cost') or 0)}
 
     codes = list(rows)
     q = {}
@@ -397,11 +400,10 @@ def positions_patrol(positions=None):
 
 
 def _positions_meta(rows):
-    """持仓来源/新鲜度（2026-12-13）：解释「为什么只看到一只」。
+    """持仓来源/新鲜度（2026-12-29）：QMT 账户口径。
 
-    QMT 策略绑的是模拟账号（默认 910900002205），positions_export.json 里常有
-    真实账号之外的极少持仓；PC 台账（data/holdings.json）又是另一份。两者混在一张
-    表里必须标清楚：账号、快照时间、各来源条数。
+    PC账户已移除，data/holdings.json 仅存 qmt_live 真实持仓；positions_export.json
+    可能因模拟账号/收盘为空，这里标清账号、快照时间与各来源条数。
     """
     doc = _jload(os.path.join(BR, 'positions_export.json'), {})
     ts = float(doc.get('ts') or 0) if isinstance(doc, dict) else 0
@@ -702,8 +704,9 @@ def fills_detail(limit=500):
     return {'rows': rows, 'counts': counts, 'n': len(fills) + len(_sim)}
 
 
-def collect():
-    out = {}
+def collect(light=False):
+    """light=True：后台自动刷新轻量档，不解析 90MB qmt_kline_store.json（避免 +459MB 峰值）。"""
+    out = {'collect_light': bool(light)}
 
     # 1. DATA_SOURCE 档位（2026-11-29：周末backup显式标注，避免误判为QMT在线）
     out['data_source'] = os.environ.get('DATA_SOURCE', 'AUTO').upper()
@@ -719,8 +722,11 @@ def collect():
         if not os.path.isfile(p):
             files[name] = {'exists': False, 'size': 0, 'mtime': '-', 'age_min': None}
             continue
-        doc = _jload(p, {})
-        ts = doc.get('ts') if isinstance(doc, dict) else None
+        if light and name == 'qmt_kline_store.json':
+            ts = os.path.getmtime(p)
+        else:
+            doc = _jload(p, {})
+            ts = doc.get('ts') if isinstance(doc, dict) else None
         if ts is None:
             ts = os.path.getmtime(p)
         age = _age(ts)
@@ -802,16 +808,24 @@ def collect():
     # 3. 历史导出进度
     req = _jload(os.path.join(BR, 'kline_history_request.json'), {})
     qp = os.path.join(BR, 'qmt_kline_store.json')
-    qdoc = _jload(qp, {}) if os.path.isfile(qp) else {}
-    qbars = qdoc.get('bars') or {}
-    good = [(c, len(v)) for c, v in qbars.items() if len(v) >= 20]
-    out['history'] = {
-        'req_status': req.get('status'), 'req_total': len(req.get('codes') or []) or req.get('n'),
-        'exported': len(good), 'bars_median': sorted(v for _, v in good)[len(good)//2] if good else 0,
-        'first_date': min((v[0].get('date', '') for v in qbars.values() if v), default='-'),
-        'last_date': max((v[-1].get('date', '') for v in qbars.values() if v), default='-'),
-        'exists': os.path.isfile(qp),
-    }
+    if light:
+        out['history'] = {
+            'req_status': req.get('status'), 'req_total': len(req.get('codes') or []) or req.get('n'),
+            'exported': 0, 'bars_median': 0,
+            'light_note': '后台轻量刷新未解析 90MB qmt_kline_store.json；点「🔄 刷新」全量统计',
+            'first_date': '-', 'last_date': '-', 'exists': os.path.isfile(qp),
+        }
+    else:
+        qdoc = _jload(qp, {}) if os.path.isfile(qp) else {}
+        qbars = qdoc.get('bars') or {}
+        good = [(c, len(v)) for c, v in qbars.items() if len(v) >= 20]
+        out['history'] = {
+            'req_status': req.get('status'), 'req_total': len(req.get('codes') or []) or req.get('n'),
+            'exported': len(good), 'bars_median': sorted(v for _, v in good)[len(good)//2] if good else 0,
+            'first_date': min((v[0].get('date', '') for v in qbars.values() if v), default='-'),
+            'last_date': max((v[-1].get('date', '') for v in qbars.values() if v), default='-'),
+            'exists': os.path.isfile(qp),
+        }
 
     # 4. 模拟盘对账
     try:

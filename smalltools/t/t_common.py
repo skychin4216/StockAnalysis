@@ -134,6 +134,13 @@ T_TIMING_COLD_AMP = 0.7            # 5min地量阈值（后5min振幅0.35%，观
 FWD_BUY_WAIT_MIN = 10.0            # 09:40 前未成交撤单（不追价）
 FWD_STOP_DOWN_PCT = 0.006          # 正T止损 -0.6%
 FWD_TAKE_UP_PCT = 0.010            # 正T止盈 +0.010 元
+# 2026-12-30 §301：588170 QMT 1m 246日统计，11:10~11:30 买入下午最高>买价 85.9%
+# (+0.5% 67.1%，先不破-0.5%再+0.5% 49.8%) 为上午最优窗 → 午后止盈目标下调至 +0.004 / 止损 -0.5%
+FWD_MID_ENTRY_FROM = "11:10"
+FWD_MID_ENTRY_TO = "11:30"
+FWD_MID_BUY_OFFSET_TICKS = 2
+FWD_MID_STOP_DOWN_PCT = 0.005
+FWD_MID_TAKE_UP_PCT = 0.004
 
 
 def sell_replace_price(cur, tick=0.001, mode=None, ticks=None, pct=None, max_pct=None):

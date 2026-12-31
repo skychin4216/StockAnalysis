@@ -62,7 +62,7 @@ object ManualAddStockDialog {
 
     fun readonlyReason(accountId: String?): String = when (accountId) {
         HoldingsAccountStore.ID_MAIN -> "apk 精选由 APK 端选股生成，仅供查看；如需手工记账请新建账户"
-        HoldingsAccountStore.ID_PC -> "pc 精选由 PC 端推送，手动修改会被下次推送覆盖，故只读"
+        HoldingsAccountStore.ID_PC -> "paper 模拟账户由 PC 端推送，手动修改会被下次推送覆盖，故只读"
         HoldingsAccountStore.ID_QMT_LIVE -> "QMT 实盘持仓由券商回报，请勿手动改，故只读"
         else -> "系统账户只读；如需手工记账请新建账户"
     }

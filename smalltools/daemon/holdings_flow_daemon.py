@@ -1054,10 +1054,13 @@ def run_once(force_push=False, dry=False):
     try:
         from qmt import qmt_live as _QL
         _sync = _QL.sync_from_export()
-        if _sync.get("ok") and _sync.get("changed"):
+        if _sync.get("ok"):
+            # 2026-12-30：即使 QMT 持仓未变化，也要每轮保证 data/holdings.json 的 qmt_live 镜像存在
+            # （PC 手工仓清空后若只在 changed 时合并，所有做T下游都会读成空仓）
             _QL.merge_into_view()
-            _QL.publish_to_apk()
-            sys.stderr.write("[qmt_live] 持仓同步 %d 只 → PC视图 + APK\n" % _sync["n"])
+            if _sync.get("changed"):
+                _QL.publish_to_apk()
+                sys.stderr.write("[qmt_live] 持仓同步 %d 只 → PC视图 + APK\n" % _sync["n"])
     except Exception:
         pass
     # 2026-11-19：先处理 QMT 完整版策略的成交回报 → 回写 qmt_live 事实源 → 推 APK。
@@ -1622,6 +1625,102 @@ def _fwd_t_once(dry=False):
         print("[低开正T] 失败: %s %s" % (type(e).__name__, e))
 
 
+def _resonance_short_track_once(dry=False):
+    """2026-12-30 §302：震荡备选池埋伏短线持仓追踪（+2%减半/+5%清余/-3%止损/卖共振/ D+5）。"""
+    try:
+        from resonance import resonance_short_track as _RST
+        _RST.short_candidates(save=True)   # 震荡备选埋伏 → 短线选股候选落盘
+        return _RST.track_and_sell(dry=dry, place=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[备选埋伏短线追踪] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+        return None
+
+
+def _apk_short_exit_once(dry=False):
+    """2026-12-31：APK/PC 短线持仓 1m 分时高抛 + 5% 坚决清 + 超期清理（只出信号，不碰 QMT 真单）。"""
+    try:
+        from t import apk_short_holding_exit as _ASH
+        return _ASH.scan(overdue_clear=False, save=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[APK短线持仓清理] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+        return None
+
+
+def _ambush_track_once(dry=False):
+    """2026-12-30：备选池埋伏独立追踪（分时VWAP+斜率+大盘/板块动态高抛，区别于三周期选股）。"""
+    try:
+        from resonance import ambush_track as _AT
+        return _AT.track_once(dry=dry, place=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[备选池埋伏追踪] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+        return None
+
+
+def _combo_t_once(dry=False):
+    """2026-12-30 §308：通用「趋势闸+条件两档」做T，满足条件且过闸才执行。"""
+    try:
+        from t import manual_intent as _MI
+        from qmt import qmt_live as _QL
+        for _p in (_QL.load() or []):
+            _MI.detect(str(_p.get("code") or "")[-6:], hold_now=int(_p.get("qty") or 0))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from t import combo_t_engine as _CE
+        return _CE.run_once(dry=dry, allow_place=not dry)
+    except Exception as e:  # noqa: BLE001
+        print("[趋势两档做T] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+        return None
+
+
+def _overnight_rt_once(dry=False):
+    """2026-12-30：隔日反T买回（仅显式设置 overnight_reverse_t 意图且价格≤触发价才执行）。"""
+    try:
+        from t import overnight_reverse_t as _ORT
+        return _ORT.run_once(dry=dry)
+    except Exception as e:  # noqa: BLE001
+        print("[隔日反T] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+        return None
+
+
+def _t_mode_once(dry=False):
+    """2026-12-30：统一做T模式自动推断/记录 + 隔日反T意图同步（守护每轮留痕）。"""
+    if dry:
+        return []
+    out = []
+    try:
+        from t import t_mode as _TM
+        from qmt import qmt_live as _QL
+        seen = set()
+        for _p in (_QL.load() or []):
+            c6 = str(_p.get("code") or "")[-6:]
+            if len(c6) != 6 or c6 in seen:
+                continue
+            seen.add(c6)
+            r = _TM.effective(c6)
+            if r.get("effective") == "OVERNIGHT_REVERSE":
+                _TM.sync_intent(c6)
+            out.append({"code": c6, "effective": r.get("effective"),
+                        "auto": r.get("auto_inferred"), "choice": r.get("user_choice"),
+                        "score": r.get("score_overnight")})
+    except Exception as e:  # noqa: BLE001
+        print("[做T模式推断] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+    return out
+
+
+def _assist_manual_t_once(dry=False):
+    """2026-12-30：人工买入后自动挂高抛两档（归属 STRATEGY，在途敞口与人工单聚合去重）。"""
+    try:
+        from t import assist_manual_t as _AT
+        res = _AT.plan("588170")
+        if not res.get("ok"):
+            return None
+        return _AT.place(res, dry=dry)
+    except Exception as e:  # noqa: BLE001
+        print("[人工买协作做T] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
+        return None
+
+
 def _t_signal_push_once(dry=False):
     """2026-12-28 §277：把做T策略信号推 APK（信号照发，价格条件只在下单前拦截）。
 
@@ -1636,11 +1735,12 @@ def _t_signal_push_once(dry=False):
 
 
 def _t_auto_params_once(dry=False):
-    """2026-12-28：收盘后(>=15:00)自动重算做T系统自算参数（as_of 未推进时零开销）。"""
+    """2026-12-30：盘中每 3 分钟按当日 QMT 1m 实时分时重算；收盘后按最新日线 as_of 重算。"""
     if dry:
         return
     try:
         from t import t_auto_params as _AP
+        _AP.refresh(live_intraday=True, bar_min=3, interval_min=3)
         _AP.refresh(after_close_only=True)
     except Exception as e:  # noqa: BLE001
         print("[做T参数自算] 失败: %s %s" % (type(e).__name__, str(e)[:120]))
@@ -1740,6 +1840,10 @@ def main():
             _t_timing_once(dry=args.dry)
             _fwd_t_once(dry=args.dry)
             _t_signal_push_once(dry=args.dry)
+            _resonance_short_track_once(dry=args.dry)
+            _ambush_track_once(dry=args.dry)
+            _apk_short_exit_once(dry=args.dry)
+            _assist_manual_t_once(dry=args.dry)
             _t_auto_params_once(dry=args.dry)
             _trail_alert_once(dry=args.dry)
             left = args.interval
@@ -1750,6 +1854,10 @@ def main():
                 _short_t_exit_once(dry=args.dry)
                 _t_timing_once(dry=args.dry)
                 _t_signal_push_once(dry=args.dry)
+                _t_mode_once(dry=args.dry)          # 做T模式自动推断/记录 + 隔日反T意图同步
+                _combo_t_once(dry=args.dry)         # 趋势闸+条件两档：满足即走闸执行
+                _overnight_rt_once(dry=args.dry)    # 隔日反T：显式意图+触发价才买回
+                _t_auto_params_once(dry=args.dry)   # 内部按 3min 节流，盘中 120s 轮询一次
                 if left <= 0:
                     _t_auto_params_once(dry=args.dry)
                 _trail_n += 1

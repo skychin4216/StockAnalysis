@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""APK 选股 / 做T记录 → PC 台账（2026-09-25 新增）
+"""APK 选股 / 做T记录 → 共用选股/做T统计台账（2026-09-25 新增，2026-12-30 去 PC 账户命名）
 
 ## 背景
 手机端 `CloudSyncManager.buildDataPackage()` 每天把三张关键表打包上传 COS：
@@ -340,7 +340,7 @@ def summary():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="APK 选股/做T记录 → PC 台账")
+    ap = argparse.ArgumentParser(description="APK 选股/做T记录 → 共用选股/做T统计台账")
     ap.add_argument("cmd", nargs="?", default="sync",
                     choices=["sync", "picks", "ttrades", "recs", "stat"])
     ap.add_argument("--days", type=int, default=30)

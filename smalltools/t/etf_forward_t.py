@@ -47,6 +47,11 @@ FILLS_PATH = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
 
 ENTRY_FROM = TC.FWD_ENTRY_FROM
 ENTRY_TO = TC.FWD_ENTRY_TO
+MID_ENTRY_FROM = TC.FWD_MID_ENTRY_FROM
+MID_ENTRY_TO = TC.FWD_MID_ENTRY_TO
+MID_BUY_OFFSET_TICKS = TC.FWD_MID_BUY_OFFSET_TICKS
+MID_STOP_DOWN_PCT = TC.FWD_MID_STOP_DOWN_PCT
+MID_TAKE_UP_PCT = TC.FWD_MID_TAKE_UP_PCT
 BUY_OFFSET_TICKS = TC.FWD_BUY_OFFSET_TICKS
 BUY_WAIT_MIN = TC.FWD_BUY_WAIT_MIN
 STOP_DOWN_PCT = TC.FWD_STOP_DOWN_PCT
@@ -196,9 +201,19 @@ def decide_entry(row, px, now_hms, state, dry=False, fills=None):
         state["date"], state["done"], state["legs"] = today, {}, {}
     if c6 in state.get("done", {}) or c6 in state.get("legs", {}):
         return None
-    if not (ENTRY_FROM <= str(now_hms) <= ENTRY_TO):
+    hms = str(now_hms)
+    mid_win = MID_ENTRY_FROM <= hms <= MID_ENTRY_TO
+    if not (ENTRY_FROM <= hms <= ENTRY_TO or mid_win):
         return None
-    prof = STP.profile(c6)
+    # 2026-12-30：定稿方案票盘中用「当日实时分时」参数为单一事实源，昨收日线仅作参考
+    live_auto = False
+    try:
+        from t import t_auto_params as _AP
+        _eff = _AP.effective(c6)
+        live_auto = str(_eff.get("calc_mode") or "") == "intraday_live"
+        prof = _eff.get("auto") if live_auto else STP.profile(c6)
+    except Exception:  # noqa: BLE001
+        prof = STP.profile(c6)
     trig = float(prof.get("fwd_buy_below") or 0)
     if trig <= 0 or px <= 0 or px >= trig:
         return None
@@ -219,26 +234,51 @@ def decide_entry(row, px, now_hms, state, dry=False, fills=None):
     try:
         from t import t_volume_profile as _VP
         _vr = _VP.intraday_vr(c6, n=int(TC.FWD_VR_WINDOW))
-        _off, _vol_note = _VP.adjust_offset(BUY_OFFSET_TICKS, _vr)
+        _off, _vol_note = _VP.adjust_offset(MID_BUY_OFFSET_TICKS if mid_win else BUY_OFFSET_TICKS, _vr)
         _amt = _VP.live_snapshot(c6).get("amount_yi") or 0.0
     except Exception:  # noqa: BLE001
-        _vr, _off, _vol_note, _amt = 1.0, BUY_OFFSET_TICKS, "", 0.0
+        _vr, _off, _vol_note, _amt = 1.0, (MID_BUY_OFFSET_TICKS if mid_win else BUY_OFFSET_TICKS), "", 0.0
     buy_px = round(min(trig, px) - _off * 0.001, 3)
-    if buy_px <= 0 or (tgt_cap > 0 and buy_px >= tgt_cap - 0.010):
+    # 静态旧参数（昨收锚点）用 -0.010 保守过滤；当日实时分时参数只需确保卖价高于买价
+    _min_gap = 0.0 if live_auto else 0.010
+    if buy_px <= 0 or (tgt_cap > 0 and buy_px >= tgt_cap - _min_gap):
         return None
-    sell_px = round(max(buy_px + TAKE_UP_PCT, (tgt_cap - 0.002) if tgt_cap > 0 else 0), 3)
-    if tgt_cap > 0:
-        sell_px = min(sell_px, tgt_cap)
-    stop_px = round(buy_px * (1.0 - STOP_DOWN_PCT), 3)
+    _early = None
+    if not mid_win and "0930" <= time.strftime("%H%M") <= "1000":
+        try:
+            from t import early_absorb as _EA
+            _early = _EA.confirm(c6)
+        except Exception:  # noqa: BLE001
+            _early = None
+    if _early and _early.get("ok"):
+        # §315 网格最优：09:30~10:00 承接确认正T → +0.8% 止盈 / -0.5% 止损
+        sell_px = round(buy_px * (1.0 + float(_early.get("take_profit_pct") or 0.8) / 100.0), 3)
+        if tgt_cap > 0:
+            sell_px = min(sell_px, tgt_cap)
+        stop_px = round(buy_px * (1.0 + float(_early.get("stop_pct") or -0.5) / 100.0), 3)
+        win_tag = "早盘承接豁免9:30~10:00"
+    elif mid_win:
+        # §301 午前窗：下午 +0.3~+0.5% 即高抛（0.004 元@0.683≈+0.59%），不沿用低开窗的 +0.010
+        sell_px = round(buy_px + MID_TAKE_UP_PCT, 3)
+        if tgt_cap > 0:
+            sell_px = min(sell_px, tgt_cap)
+        stop_px = round(buy_px * (1.0 - MID_STOP_DOWN_PCT), 3)
+    else:
+        sell_px = round(max(buy_px + TAKE_UP_PCT, (tgt_cap - 0.002) if tgt_cap > 0 else 0), 3)
+        if tgt_cap > 0:
+            sell_px = min(sell_px, tgt_cap)
+        stop_px = round(buy_px * (1.0 - STOP_DOWN_PCT), 3)
+    win_tag = "午前高胜率窗11:10~11:30" if mid_win else "低开窗"
     one = _new_order(c6, row.get("name"), "buy", qty, buy_px,
-                     "FWD_T|BUY|低开%.3f<%.3f 低吸限价%.3f %s 额%.2f亿" % (
-                         px, trig, buy_px, _vol_note, _amt),
+                     "FWD_T|%s|%.3f<%.3f 低吸限价%.3f %s 额%.2f亿" % (
+                         win_tag, px, trig, buy_px, _vol_note, _amt),
                      sim=row.get("live") is False)
     if not one:
         return None
     res = _submit([one], dry=dry, reason="低开正T低吸限价买入")
-    print("[低开正T] %s 低吸挂买 %d 股 @%.3f（低开%.3f<%.3f，卖%.3f/止损%.3f，%s，额%.2f亿，%s前未成撤单，dry=%s，桥=%s）" % (
-        c6, qty, buy_px, px, trig, sell_px, stop_px, _vol_note, _amt, ENTRY_TO, dry,
+    print("[低开正T] %s %s 低吸挂买 %d 股 @%.3f（低开%.3f<%.3f，卖%.3f/止损%.3f，%s，额%.2f亿，%s前未成撤单，dry=%s，桥=%s）" % (
+        c6, win_tag, qty, buy_px, px, trig, sell_px, stop_px, _vol_note, _amt,
+        (MID_ENTRY_TO if mid_win else ENTRY_TO), dry,
         (res or {}).get("route", "?") if isinstance(res, dict) else "?"), flush=True)
     state.setdefault("legs", {})[c6] = {
         "status": "WAIT_BUY", "buy_id": one["id"], "buy_px": buy_px,
@@ -254,7 +294,20 @@ def live_plan_rows():
     """入场窗口内按最新实时价+2min斜率现算 ETF_FWD 行（不依赖 10 分钟一轮的短T出场）。"""
     holds = _load(HOLDINGS_PATH, []) or []
     if not isinstance(holds, list):
-        return []
+        holds = []
+    # 2026-12-30：PC 手工仓清空后，qmt_live 真实持仓事实源为 _qmt_live_positions.json
+    # （与 trade_params.build_rows 同源）；否则 live_plan_rows 恒空，正T信号不再按实时价重算。
+    if not any(str(h.get("account") or "") == "qmt_live" for h in holds if isinstance(h, dict)):
+        try:
+            from qmt import qmt_live as _QL
+            for _p in (_QL.load() or []):
+                holds.append({"code": str(_p.get("code") or "")[-6:],
+                              "name": _p.get("name") or "",
+                              "qty": int(_p.get("qty") or 0),
+                              "can_use": int(_p.get("can_use") or 0),
+                              "account": "qmt_live"})
+        except Exception:  # noqa: BLE001
+            pass
     try:
         from t import rolling_t as _RT
     except Exception:  # noqa: BLE001
@@ -293,7 +346,8 @@ def live_plan_rows():
 def _plan_rows(now_hms):
     """入场窗口内优先实时现算，再并入当日短T出场计划文件（去重，实时优先）。"""
     out, seen = [], set()
-    if ENTRY_FROM <= str(now_hms) <= ENTRY_TO:
+    hms = str(now_hms)
+    if (ENTRY_FROM <= hms <= ENTRY_TO or MID_ENTRY_FROM <= hms <= MID_ENTRY_TO):
         out = live_plan_rows()
         seen = {str(r.get("code") or "")[-6:] for r in out}
     doc = _load(PLAN_PATH, {}) or {}
@@ -305,6 +359,13 @@ def _plan_rows(now_hms):
             continue
         c6 = str(r.get("code") or "")[-6:]
         if c6 not in seen:
+            # 2026-12-31 1m 量价方向分流：无量/上冲段不发正T买单（与 t_signal_push 同源）
+            try:
+                from t import t_timing_split as _TS
+                if _TS.judge(c6).get("action") != "ETF_FWD":
+                    continue
+            except Exception:  # noqa: BLE001
+                pass
             out.append(r)
             seen.add(c6)
     return out
@@ -343,7 +404,7 @@ def run_once(dry=False, now_hms=None, quotes=None, fills=None, plan_rows=None, s
                 changed = True
             elif time.time() - float(leg.get("ts_epoch") or time.time()) > BUY_WAIT_MIN * 60:
                 _cancel([_as_remark(leg.get("buy_id"), id2rm)],
-                        dry=dry or leg.get("dry"), reason="低开正T买单2分钟未成交")
+                        dry=dry or leg.get("dry"), reason="低开正T买单%.0f分钟未成交" % BUY_WAIT_MIN)
                 leg["status"] = "DONE"; leg["end"] = "buy_timeout"
                 state["done"][c6] = leg["end"]
                 changed = True
@@ -367,8 +428,10 @@ def run_once(dry=False, now_hms=None, quotes=None, fills=None, plan_rows=None, s
                                      "止损" if hit_stop else ("挂单失败重挂" if sell_failed else "截止"),
                                      exit_px),
                                  sim=leg.get("dry")) if exit_px > 0 else None
-                if _eo:
-                    _submit([_eo], dry=dry or leg.get("dry"), reason="低开正T止损/截止离场")
+                _sub = _submit([_eo], dry=dry or leg.get("dry"), reason="低开正T止损/截止离场") if _eo else None
+                _sub_rejected = isinstance(_sub, dict) and isinstance(_sub.get("ok"), list) \
+                    and not _sub["ok"] and bool(_sub.get("rejected"))
+                if _eo and not _sub_rejected:
                     leg["sell_id"] = _eo["id"]
                     if sell_failed and not hit_stop and not hit_cutoff:
                         leg["sell_retry"] = int(leg.get("sell_retry") or 0) + 1
@@ -376,6 +439,13 @@ def run_once(dry=False, now_hms=None, quotes=None, fills=None, plan_rows=None, s
                             leg["status"] = "WAIT_SELL"
                             changed = True
                             continue
+                else:
+                    # 边界：无实时价或离场单被拒时不能标 DONE（否则持仓无人管），保留 WAIT_SELL 重试
+                    leg["exit_retry"] = int(leg.get("exit_retry") or 0) + 1
+                    if leg["exit_retry"] <= 3:
+                        leg["status"] = "WAIT_SELL"
+                        changed = True
+                        continue
                 leg["status"] = "DONE"
                 leg["end"] = "stop_loss" if hit_stop else ("cutoff" if hit_cutoff else "sell_failed")
                 state["done"][c6] = leg["end"]

@@ -5,7 +5,7 @@
 
   ① 当前榜（`data/qmt_bridge/auction_leaders.json`，9:25 竞价榜）
      —— 复用 `push.push_bundle._auction_fwd()` 补 D+1~D+5（与 APK「远程→下载→竞价龙头」
-     同一份 fwd，PC 只算一次，两边同口径），逐只显示当日高/低 + 后5最高/最低 + 结论。
+     同一份 fwd 判结论，前向列与 paper / QMT 巡诊统一为 D+0~D+5 入选后最高涨跌%）。
   ② 汇总：最高价胜率 / ≥1% / ≥3% / ≥5% / 均最高 / 均最低 / 期末收盘。
   ③ 历史台账（`data/auction_leaders/leaders_history.jsonl`）：按年份 r1/r3/r5 收盘口径
      的胜率与均值，回答「竞价龙头长期到底有没有效」。
@@ -21,10 +21,11 @@ import sys
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QTableWidgetItem, QVBoxLayout, QWidget,
+    QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from ui.gui import py_runner
+from ui.gui import qmt_monitor_tab as _QMT
 from ui.gui.gui_kit import DARK, table
 from util.code_name import resolve_name  # 2026-12-13 统一补名
 
@@ -33,9 +34,14 @@ _SMALLTOOLS = os.path.abspath(
 if _SMALLTOOLS not in sys.path:
     sys.path.insert(0, _SMALLTOOLS)
 
-_HEAD_CUR = ["#", "名称", "代码", "竞价%", "信号价", "板块", "来源", "D+1", "D+2", "D+3", "D+4", "D+5",
-             "后5最高%", "后5最低%", "结论"]
-_W_CUR = [34, 86, 72, 62, 64, 104, 58, 88, 88, 88, 88, 88, 76, 76, 72]
+DATE_GROUPS = 5          # 按日期分隔显示最近 5 个交易日
+TOP_PER_DAY = 5          # 每日展示分数最高的 5 只（完整台账仍在 data/auction_leaders/*.jsonl）
+
+# 2026-12-30：与 paper / QMT / 备选埋伏完全同一套公共列，竞价龙头额外保留 竞价% / 板块 / 直达标记
+_HEAD_CUR = _QMT.PATROL_COMMON_HEAD + ["竞价%", "板块", "直达标记"]
+_W_CUR = [74, 72, 86, 92, 64, 48, 60, 76, 68, 52, 52, 80, 80, 80, 80, 80, 80, 66, 78,
+          62, 104, 92]
+FWD0 = len(_QMT.PATROL_COMMON_HEAD) - len(_QMT.PATROL_FWD_HEAD)
 _HEAD_HIS = ["年份", "n", "D+1胜率%", "D+1均%", "D+3胜率%", "D+3均%", "D+5胜率%", "D+5均%"]
 _W_HIS = [70, 60, 84, 76, 84, 76, 84, 76]
 
@@ -103,6 +109,8 @@ class AuctionPatrolTab(QWidget):
         lay.addWidget(self.status)
 
         self.cur_host, self.cur = table(_HEAD_CUR, _W_CUR, DARK)
+        # 2026-12-30：gui_kit.table 默认 ResizeToContents，日期分隔条 setSpan 会把第 1 列撑得很宽
+        self.cur.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         lay.addWidget(self.cur_host, 3)
 
         self.his_title = QLabel("📚 历史台账（收盘口径 r1/r3/r5）")
@@ -175,28 +183,110 @@ class AuctionPatrolTab(QWidget):
                    _pct(s.get("high_avg%"), 2), _pct(s.get("low_avg%"), 2),
                    s.get("close_win%") or 0, _pct(s.get("close_avg%"), 2), s.get("full5") or 0))
 
+    def _daily_docs(self, latest_doc, latest_asof):
+        """合并每日台账 `auction_leaders/YYYY-MM-DD.jsonl` 与 `qmt_bridge/auction_leaders.json`，
+        按日期倒序取最近 DATE_GROUPS 个交易日，每个日期一段。"""
+        by_date = {}
+        root = os.path.join(_data_dir(), "auction_leaders")
+        if os.path.isdir(root):
+            for fn in sorted(os.listdir(root), reverse=True):
+                if len(fn) != 16 or not fn.endswith(".jsonl") or fn[:2] != "20":
+                    continue
+                day = fn[:10]
+                arr = []
+                try:
+                    with open(os.path.join(root, fn), encoding="utf-8") as f:
+                        for ln in f:
+                            try:
+                                obj = json.loads(ln)
+                                if isinstance(obj, dict):
+                                    arr.append(obj)
+                            except ValueError:  # noqa: BLE001
+                                continue
+                except OSError:  # noqa: BLE001
+                    continue
+                if arr and day not in by_date:
+                    by_date[day] = arr
+        if latest_asof and latest_doc:
+            arr = list(latest_doc.get("leaders") or latest_doc.get("list") or [])
+            if arr:
+                by_date.setdefault(latest_asof, arr)
+        out = []
+        for day in sorted(by_date, reverse=True)[:DATE_GROUPS]:
+            arr = sorted(by_date[day],
+                         key=lambda r: (float(r.get("score") or 0), float(r.get("gap_pct") or 0)),
+                         reverse=True)
+            out.append((day, arr))
+        return out
+
     def _fill_cur(self, leaders):
+        """按日期分隔渲染：每个交易日一行日期分隔条（合并整行），下跟该日 top5 及 D+1~D+5 巡诊。"""
+        latest_doc, _ = self._load_doc()
+        latest_asof = str((latest_doc or {}).get("asof") or "")[:10]
+        daily = self._daily_docs(latest_doc, latest_asof)
+        if not daily:
+            self._render(self.cur, _W_CUR, [], day_col0=FWD0)
+            return
+        try:
+            from push import push_bundle as _PB
+        except Exception:  # noqa: BLE001
+            _PB = None
+        try:
+            from screen import auction_leader as _AL
+            _ref = _AL.reference()
+        except Exception:  # noqa: BLE001
+            _AL, _ref = None, {}
         rows = []
-        for i, ld in enumerate(leaders):
-            fwd = ld.get("fwd") or {}
-            days = [fwd.get("d%d" % k) or {} for k in range(1, 6)]
-            vals = [
-                str(i + 1), resolve_name(ld.get("code"), fallback=ld.get("name")), str(ld.get("code") or "")[-6:],
-                _pct(_num(ld.get("gap_pct"))), ("%.2f" % _num(ld.get("auction_price"))
-                                               if _num(ld.get("auction_price")) else "—"),
-                ld.get("sector") or "—", ld.get("source") or "—",
-            ]
-            for d in days:
-                if not d or d.get("hi%") is None:
-                    vals.append("—")
-                else:
-                    vals.append("高%s 低%s" % (_pct(d.get("hi%")), _pct(d.get("lo%"), 1)))
-            vals.append(_pct(_num(fwd.get("max_hi%"))))
-            vals.append(_pct(min([x["lo%"] for x in days if x.get("lo%") is not None] or [None])))
-            mx = _num(fwd.get("max_hi%"))
-            vals.append("观察中" if mx is None else ("达标" if mx >= 5 else ("尚可" if mx >= 1 else "未保本")))
-            rows.append(vals)
-        self._render(self.cur, _W_CUR, rows, day_col0=7)
+        for day, arr in daily:
+            top = arr[:TOP_PER_DAY]
+            doc = {"asof": day, "leaders": top}
+            if _PB is not None:
+                try:
+                    doc = _PB._auction_fwd(doc)
+                except Exception:  # noqa: BLE001
+                    pass
+            hm = [float((x.get("fwd") or {})["max_hi%"]) for x in (doc.get("leaders") or [])
+                  if isinstance((x.get("fwd") or {}).get("max_hi%"), (int, float))]
+            stat = ("｜已巡诊 %d 只 最高均%s" % (len(hm), _pct(sum(hm) / len(hm), 1))) if hm else "｜待 D+1 收盘"
+            n_direct = sum(1 for x in (doc.get("leaders") or top)
+                           if ((x.get("extra") or {}).get("auction_direct")
+                               or "竞价低吸直达" in str(x.get("reason") or "")
+                               or (_AL is not None and _AL.is_stable_entry(x, _ref))))
+            rows.append({"sep": "📅 %s · 榜%d/前%d · 直达%d%s"
+                         % (day[5:], len(arr), len(top), n_direct, stat)})
+            leaders = doc.get("leaders") or top
+            try:
+                from review import patrol_pipelines as _PP
+                _tags = _PP.snapshot_tags([str(x.get("code") or "")[-6:] for x in leaders])
+            except Exception:  # noqa: BLE001
+                _PP, _tags = None, {}
+            for ld in leaders:
+                fwd = ld.get("fwd") or {}
+                code = _QMT._norm_kl_code(ld.get("code"))
+                c6 = str(ld.get("code") or "")[-6:]
+                base = _num(ld.get("auction_price")) or _num(fwd.get("base")) or 0.0
+                # 与 paper / QMT 巡诊共用同一份前向统计（D+0~D+5 入选后最高涨跌%）
+                stats = _QMT._forward_stats(code, base, str(day) + " 09:25") if base > 0 else ['—'] * 8
+                tag_vals = (_PP.tags_for(c6, _tags) if _PP is not None else ['—'] * 5)
+                vals = [
+                    day, c6, resolve_name(ld.get("code"), fallback=ld.get("name")),
+                    "竞价·" + str(ld.get("source") or "竞价榜"),
+                    ("%.3f" % base if base and base < 1
+                     else ("%.2f" % base if base else "—")),
+                    "09:25",
+                ] + tag_vals + stats
+                vals.append(_pct(_num(ld.get("gap_pct"))))
+                vals.append(ld.get("sector") or "—")
+                _ex = ld.get("extra") or {}
+                _direct = bool(_ex.get("auction_direct")) or ("竞价低吸直达" in str(ld.get("reason") or ""))
+                if not _direct and _AL is not None and _AL.is_stable_entry(ld, _ref):
+                    _direct = True
+                _dragon = bool(_ex.get("auction_leader")) or ("竞价龙头" in str(ld.get("reason") or ""))
+                if not _dragon and _AL is not None and _AL.is_true_dragon(ld, _ref):
+                    _dragon = True
+                vals.append("⏱低吸直达" if _direct else ("🐉龙头" if _dragon else "—"))
+                rows.append(vals)
+        self._render(self.cur, _W_CUR, rows, day_col0=FWD0)
 
     def _load_history(self):
         p = os.path.join(_data_dir(), "auction_leaders", "leaders_history.jsonl")
@@ -230,29 +320,41 @@ class AuctionPatrolTab(QWidget):
 
     # ── 渲染 ────────────────────────────────────────────────────────
     def _render(self, tbl, widths, rows, day_col0=-1, bold_last=False):
+        tbl.clearSpans()
         tbl.setRowCount(len(rows))
+        sep_rows = []
         for r, vals in enumerate(rows):
+            if isinstance(vals, dict) and vals.get("sep"):
+                it = QTableWidgetItem(str(vals["sep"]))
+                it.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                f = it.font(); f.setBold(True); it.setFont(f)
+                it.setForeground(QColor("#FFB74D"))
+                it.setBackground(QColor("#1B2430"))
+                tbl.setItem(r, 0, it)
+                tbl.setSpan(r, 0, 1, len(widths))
+                sep_rows.append(r)
+                continue
             for ci, val in enumerate(vals):
                 it = QTableWidgetItem(str(val))
                 it.setTextAlignment(Qt.AlignCenter)
                 col = None
-                if day_col0 <= ci < day_col0 + 5:
+                if day_col0 <= ci < day_col0 + 6:
                     v = str(val)
                     if v != "—":
                         try:
-                            hi = float(v.split("高")[1].split("%")[0].replace("+", ""))
-                            col = DARK.up if hi >= 5 else (DARK.warn if hi >= 1 else DARK.subText)
+                            hi = float(v.rstrip("%"))
+                            col = DARK.up if hi > 0 else (DARK.down if hi < 0 else DARK.subText)
                         except Exception:  # noqa: BLE001
                             col = DARK.subText
                     else:
                         col = DARK.tip
-                elif ci == day_col0 + 7:  # 结论
-                    label = str(val)
-                    col = DARK.ok if label == "达标" else (DARK.warn if label == "尚可"
-                                                          else DARK.bad if label == "未保本" else DARK.tip)
-                elif ci in (day_col0 + 5, day_col0 + 6) and str(val) != "—":
+                elif 6 <= ci < day_col0 and str(val) != "—":
+                    col = DARK.ok if any(k in str(val) for k in ("✓", "多头", "翻红", "买")) else DARK.subText
+                elif ci in (day_col0 + 6, day_col0 + 7) and str(val) != "—":
                     v = str(val)
                     col = DARK.down if v.startswith("-") else DARK.up
+                elif day_col0 >= 0 and ci == len(widths) - 1 and str(val) != "—":
+                    col = DARK.ok if "直达" in str(val) else DARK.warn
                 if col:
                     it.setForeground(QColor(col))
                 if bold_last and r == len(rows) - 1:
@@ -263,3 +365,5 @@ class AuctionPatrolTab(QWidget):
         for i, w in enumerate(widths):
             tbl.setColumnWidth(i, w)
         tbl.resizeRowsToContents()
+        for r in sep_rows:
+            tbl.setRowHeight(r, 26)

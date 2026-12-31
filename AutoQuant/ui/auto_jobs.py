@@ -36,7 +36,21 @@ LOG_PATH = app_path(os.path.join("data", "auto_jobs_log.jsonl"))
 CHANNEL_PATH = app_path(os.path.join("data", "auto_jobs_channel.json"))
 RISK_PATH = app_path(os.path.join("data", "auto_jobs_risk.json"))
 PAPER_ORDERS_PATH = app_path(os.path.join("data", "auto_jobs_paper_orders.json"))
-LIVE_ALLOWED_TEMPLATES = ("single_buy",)   # 最小风险：仅「单票条件买入」可进实盘
+LIVE_ALLOWED_TEMPLATES = ("single_buy",)   # 最小风险默认：仅「单票条件买入」可进实盘
+
+
+def live_allowed_templates():
+    """实盘允许模板白名单（data/auto_jobs_channel.json 的 live_templates 可覆盖）。"""
+    try:
+        cfg = load_channel()
+        v = cfg.get("live_templates")
+        if isinstance(v, (list, tuple)) and v:
+            return tuple(str(x) for x in v)
+        if isinstance(v, str) and v.strip():
+            return tuple(x.strip() for x in v.split(",") if x.strip())
+    except Exception:  # noqa: BLE001
+        pass
+    return LIVE_ALLOWED_TEMPLATES
 DEFAULT_CHANNEL = {"channel": "paper", "live_daily_max": 1, "daily_loss_limit": 1000.0}  # 实盘单日最多1笔；日亏损熔断1000元
 _INJECTED_LIVE_ENV = False
 
@@ -147,11 +161,62 @@ def _gateway_cls():
 
 
 def _rt_quote(codes):
+    """paper 实时行情：QMT 快照优先，连不上才回落腾讯（2026-12-29 用户口径）。"""
     try:
-        from market.rt_quote import rt_quote  # noqa: PLC0415
-        return rt_quote(codes) or {}
+        from t import paper_data_source as PDS  # noqa: PLC0415
+        q, _src = PDS.preferred_quotes(codes)
+        return q
     except Exception as e:  # noqa: BLE001
         return {"_err": str(e)}
+
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PAPER_PICK_SIGNALS = os.path.join(REPO_ROOT, "data", "records", "paper_pick_signals.jsonl")
+
+
+def record_paper_pick_signals(rows, asof, quotes=None):
+    """手工/自动选股结果按周期落 paper 巡诊台账（不写 PC 账户）。
+
+    rows: [(period, code, name, score, price, reason), ...]
+    """
+    if not rows:
+        return 0
+    quotes = quotes or {}
+    seen = set()
+    if os.path.isfile(PAPER_PICK_SIGNALS):
+        try:
+            with open(PAPER_PICK_SIGNALS, encoding="utf-8") as f:
+                for ln in f.readlines()[-3000:]:
+                    try:
+                        d = json.loads(ln)
+                        seen.add((str(d.get("asof") or ""), str(d.get("period") or ""),
+                                  str(d.get("code") or "")[-6:]))
+                    except Exception:  # noqa: BLE001
+                        pass
+        except Exception:  # noqa: BLE001
+            pass
+    add = []
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for period, code, name, score, _p, reason in rows:
+        c6 = str(code or "")[-6:]
+        if not c6:
+            continue
+        key = (str(asof or ""), str(period or ""), c6)
+        if key in seen:
+            continue
+        seen.add(key)
+        q = quotes.get(c6) or {}
+        add.append({"ts": ts, "date": ts[:10], "asof": str(asof or ""),
+                    "period": str(period or ""), "code": c6, "name": name or "",
+                    "price": float(q.get("price") or 0),
+                    "score": score, "reason": str(reason or "")[:120],
+                    "source": "paper选股"})
+    if add:
+        os.makedirs(os.path.dirname(PAPER_PICK_SIGNALS), exist_ok=True)
+        with open(PAPER_PICK_SIGNALS, "a", encoding="utf-8") as f:
+            for r in add:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    return len(add)
 
 
 def _ma20(code):
@@ -276,7 +341,7 @@ def load_jobs():
                 j["id"] = "j_%s_%s" % (datetime.now().strftime("%Y%m%d%H%M%S"),
                                        uuid.uuid4().hex[:8])
             seen.add(j["id"])
-            j["allow_live"] = bool(j.get("allow_live")) and j.get("template") in LIVE_ALLOWED_TEMPLATES
+            j["allow_live"] = bool(j.get("allow_live")) and j.get("template") in live_allowed_templates()
         return jobs
     except Exception:  # noqa: BLE001
         return []
@@ -534,6 +599,11 @@ def cancel_order(rec, reason="人工撤单"):
     ans = {"ok": False, "reason": ""}
     order_id = str(rec.get("paper_order_id") or rec.get("order_id") or "")
     symbol = rec.get("symbol") or ""
+    try:
+        from qmt import request_id as _RID
+        rid = _RID.extract(rec.get("request_id") or order_id)
+    except Exception:  # noqa: BLE001
+        rid = ""
     rows = _load_paper_orders()
     hit = [p for p in rows if p.get("order_id") == order_id and p.get("status") == "pending"]
     if hit:
@@ -546,16 +616,35 @@ def cancel_order(rec, reason="人工撤单"):
     elif rec.get("live"):
         bridge = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.abspath(__file__)))), "data", "qmt_bridge", "orders.json")
-        if order_id and os.path.isfile(bridge):
+        if (order_id or rid) and os.path.isfile(bridge):
             try:
                 from live import qmt_bridge_order as _QBO  # noqa: PLC0415
-                r = _QBO.submit_cancel_by_order_id([order_id], reason=reason)
-                ans = {"ok": True, "reason": "已写 QMT 撤单桥接：%s（%s）"
-                       % (order_id, str(r)[:80])}
+                from qmt import cancel_sync as _CS
+                from qmt import manual_takeover as _MT
+                from qmt import qmt_order_monitor as _QM
+                remark = _QM._remark_for(order_id) or rid or ""
+                with _CS.cancel_lock() as got:
+                    if not got:
+                        ans = {"ok": False, "reason": "撤单同步锁被占用，请稍后重试"}
+                    else:
+                        allow, why, row = _CS.precheck(remark=remark, order_id=order_id)
+                        if not allow:
+                            ans = {"ok": False, "reason": why}
+                        else:
+                            r = _QBO.submit_cancel_by_order_id([order_id], reason=reason)
+                            ans = {"ok": True, "reason": "已写 QMT 撤单桥接：%s / %s（%s）"
+                                   % (order_id or rid, rid or "-", str(r)[:80])}
+                            # 人工撤销策略单 → 抑制自动重挂 600s
+                            try:
+                                if _QM._is_strategy_order(row or {"remark": remark}):
+                                    _MT.record(symbol, rec.get("side"), rec.get("price"),
+                                               request_id=rid)
+                            except Exception:  # noqa: BLE001
+                                pass
             except Exception as e:  # noqa: BLE001
                 ans = {"ok": False, "reason": "撤单桥接失败：%s" % str(e)[:100]}
         else:
-            ans = {"ok": False, "reason": "无 order_id，无法定位 QMT 在途单"}
+            ans = {"ok": False, "reason": "无 order_id/request_id，无法定位 QMT 在途单"}
     else:
         ans = {"ok": False, "reason": "该模拟单已即时成交或无在途单（可在任务设置改参数重新触发）"}
     if ans["ok"]:
@@ -595,20 +684,31 @@ def amend_order(rec, price=None, qty=None, reason="人工改单"):
     return {"ok": True, "price": new_px, "qty": new_qty, "cancel": c}
 
 
-def job_attribution(limit=200):
-    """按任务绩效归因：每任务触发数、已实现盈亏、胜率、最近触发。"""
+def job_attribution(limit=5000):
+    """按任务绩效归因：每任务触发数、已实现盈亏、胜率、最近触发（2026-12-29 修）。
+
+    修复旧版三个失真：
+      1. FIFO 队列原来跨任务共用（A 任务买的会被 B 任务卖冲抵并算到 B 名下）→ 改为按
+         (通道, 标的) 分队列；
+      2. 原来只取最后 200 条日志 → 默认全量 5000 条；
+      3. 原来 paper / QMT 混算且不计费用 → 每任务带 channel 字段并扣双边佣金万1(最低5元)。
+    """
     jobs = {}
     for j in load_jobs():
+        ch = "⚡QMT" if str(j.get("channel") or "") == "qmt" or j.get("allow_live") else "🧪paper"
         jobs[str(j.get("id"))] = {"name": j.get("name") or "", "template": j.get("template") or "",
-                                  "fires": 0, "closed": 0, "win": 0, "pnl": 0.0, "last": ""}
+                                  "channel": ch, "fires": 0, "closed": 0, "win": 0,
+                                  "pnl": 0.0, "last": ""}
     fifo = {}
     for r in _all_logs()[-limit:]:
         jid = str(r.get("job_id") or "")
         if r.get("result") not in ("filled", "submitted"):
             continue
+        ch = "⚡QMT" if r.get("live") or str(r.get("channel") or "") == "qmt" else "🧪paper"
         if jid and jid not in jobs:
             jobs[jid] = {"name": r.get("job") or jid, "template": r.get("template") or "",
-                         "fires": 0, "closed": 0, "win": 0, "pnl": 0.0, "last": ""}
+                         "channel": ch, "fires": 0, "closed": 0, "win": 0,
+                         "pnl": 0.0, "last": ""}
         st = jobs.get(jid)
         if not st:
             continue
@@ -619,11 +719,14 @@ def job_attribution(limit=200):
         px = float(r.get("price") or 0)
         if not sym or qty <= 0 or px <= 0:
             continue
-        q = fifo.setdefault(sym, [])
+        key = (ch, sym)
+        q = fifo.setdefault(key, [])
+        _fee = lambda n: max(5.0, n * 0.0001)
         if r.get("side") == "buy":
             q.append([qty, px])
+            st["pnl"] = round(st["pnl"] - _fee(qty * px), 2)
         elif r.get("side") == "sell":
-            left, pnl = qty, 0.0
+            left, pnl = qty, -_fee(qty * px)
             while left > 0 and q:
                 bq, bpx = q[0]
                 take = min(left, bq)
@@ -904,7 +1007,33 @@ def _eval_t_grid(job, quotes, positions, now):
     st = _roll_state(job)
     qty_tier = _lot(p.get("qty_per_tier") or 0)
     if qty_tier <= 0:
+        # 2026-12-29：paper 模拟做T默认沿用后台动态股数（588170 磨底2万/放量4万）
+        try:
+            from t import holding_plan_params as HPP
+            qty_tier = _lot(HPP.effective_lot(sym)[0])
+        except Exception:  # noqa: BLE001
+            qty_tier = 0
+    if qty_tier <= 0:
         return []
+    # 2026-12-29：QMT 1m 分时确认（连不上 QMT 则跳过确认，仅用日线预测区间）
+    _mtag = ""
+    try:
+        from t import paper_data_source as PDS
+        _mb = PDS.preferred_minute_bars(sym, min_bars=20)
+        _bars = _mb.get("bars") or []
+        if _bars:
+            _cs = [float(b.get("c") or 0) for b in _bars]
+            _vs = [float(b.get("v") or 0) for b in _bars]
+            _sv = sum(_vs)
+            _vwap = (sum(_cs[k] * _vs[k] for k in range(len(_cs))) / _sv) if _sv > 0 else price
+            if _vwap > 0:
+                _bias = (price / _vwap - 1) * 100
+                _mtag = "｜QMT1m VWAP%+.2f%%" % _bias
+                # 不追高买、不杀跌卖（与 t_direction_gate._minute_confirm 同口径 ±1.5%）
+                if _bias > 1.5:
+                    return []
+    except Exception:  # noqa: BLE001
+        pass
     # 尾盘归位：卖出当日买入的部分（A股 T+1，卖出的是底仓）
     if p.get("eod_flat", True) and _hm(now) >= int(str(p.get("eod_time") or "14:50").replace(":", "")):
         bought = int(st.get("bought_today") or 0)
@@ -925,13 +1054,13 @@ def _eval_t_grid(job, quotes, positions, now):
     hi = tiers.get("pred_high") or p.get("high")
     if buy_tiers and price <= min(buy_tiers):
         return [{"side": "buy", "qty": qty_tier, "price": price,
-                 "note": "网格低吸：现价 %.2f ≤ 低吸档 %.2f（区间 %s~%s）"
-                         % (price, min(buy_tiers), lo, hi)}]
+                 "note": "网格低吸：现价 %.2f ≤ 低吸档 %.2f（区间 %s~%s）%s"
+                         % (price, min(buy_tiers), lo, hi, _mtag)}]
     avail = pos_qty - int(st.get("bought_today") or 0)
     if sell_tiers and price >= max(sell_tiers) and avail >= qty_tier:
         return [{"side": "sell", "qty": qty_tier, "price": price,
-                 "note": "网格高抛：现价 %.2f ≥ 高抛档 %.2f（区间 %s~%s，可卖底仓 %d）"
-                         % (price, max(sell_tiers), lo, hi, avail)}]
+                 "note": "网格高抛：现价 %.2f ≥ 高抛档 %.2f（区间 %s~%s，可卖底仓 %d）%s"
+                         % (price, max(sell_tiers), lo, hi, avail, _mtag)}]
     return []
 
 
@@ -1132,10 +1261,11 @@ class JobEngine(object):
         except Exception as e:  # noqa: BLE001
             return "实盘开关不可用：%s" % e
         tpl = job.get("template")
-        if tpl not in LIVE_ALLOWED_TEMPLATES:
-            return "仅「单票条件买入」模板允许实盘（当前 %s）" % tpl
-        if not job.get("allow_live"):
-            return "该任务未勾选「允许实盘」"
+        if tpl not in live_allowed_templates():
+            return "模板 %s 不在实盘白名单（当前白名单：%s）" % (
+                tpl, "/".join(live_allowed_templates()))
+        # 2026-12-29 双轨：删除逐任务「允许实盘」开关，实盘权限由
+        # TRADE_LIVE 总闸 + LIVE_* 周期放行 + 上述模板白名单 + 单日上限共同决定。
         cap = int(load_channel().get("live_daily_max") or 1)
         used = live_orders_today()
         if used >= cap:
@@ -1216,16 +1346,18 @@ class JobEngine(object):
                    "template": job.get("template"), "symbol": symbol, "side": intent["side"],
                    "qty": intent["qty"], "price": intent.get("price"),
                    "note": intent.get("note"), "dry_run": True, "live": False,
+                   "request_id": getattr(order, "request_id", ""),
                    "paper_order_id": oid, "order_id": oid, "result": "submitted"}
             append_log(rec)
             done.append(rec)
             return rec
         res = gw.place([order], reason="auto_job")
-        route, order_id = "", ""
+        route, order_id, req_id = "", "", ""
         try:
             _r0 = ((res.get("ok") or [{}])[0]).get("result") or {}
             route = _r0.get("route") or ""
             order_id = _r0.get("order_id") or ""
+            req_id = _r0.get("request_id") or getattr(order, "request_id", "")
         except Exception:  # noqa: BLE001
             pass
             rec = {"ts": self.last_ts, "job_id": job.get("id"), "job": job.get("name"),
@@ -1233,6 +1365,7 @@ class JobEngine(object):
                    "qty": intent["qty"], "price": intent.get("price"),
                    "note": intent.get("note"), "dry_run": res.get("dry_run"),
                    "live": bool(use_live and not res.get("dry_run")),
+                   "request_id": req_id,
                    "channel": "paper_pick" if paper_only else ("qmt" if use_live else "paper")}
         if res.get("ok"):
             if res.get("dry_run"):

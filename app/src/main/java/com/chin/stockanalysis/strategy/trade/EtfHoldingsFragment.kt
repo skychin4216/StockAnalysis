@@ -298,7 +298,59 @@ class EtfHoldingsFragment : Fragment() {
         return true
     }
 
-    /** 搜索结果：持有该股票的基金列表（基金名/占比%/机构增减/变动日期）+ 实时价/低吸区间。 */
+    private data class UniverseEtf(val code: String, val name: String, val price: Double, val pct: Double)
+
+    /** 2026-12-30：全市场 ETF 池（PC 每日更新随 push_latest 下发 filesDir，assets 内置兜底）。 */
+    private fun loadEtfUniverse(ctx: Context): Pair<String, List<UniverseEtf>> {
+        val local = listOfNotNull(
+            java.io.File(ctx.filesDir, "etf_universe.json"),
+            ctx.getExternalFilesDir(null)?.let { java.io.File(it, "etf_universe.json") }
+        ).firstOrNull { it.isFile }
+        val text = local?.readText()
+            ?: runCatching { ctx.assets.open("data/etf_universe.json").bufferedReader().use { it.readText() } }
+                .getOrNull() ?: return "" to emptyList()
+        return runCatching {
+            val root = JSONObject(text)
+            val arr = root.optJSONArray("rows") ?: return@runCatching "" to emptyList<UniverseEtf>()
+            val out = ArrayList<UniverseEtf>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val code = o.optString("code", "")
+                if (code.length == 6) {
+                    out.add(UniverseEtf(code, o.optString("name", ""),
+                        o.optDouble("price", 0.0), o.optDouble("pct", 0.0)))
+                }
+            }
+            root.optString("asof", "") to out
+        }.getOrDefault("" to emptyList())
+    }
+
+    /** 全市场 ETF 搜索命中（数字搜代码前缀、文字搜名称/代码），不再只限 47 只预设基金。 */
+    private fun renderUniverseHits(container: LinearLayout, q: String): Boolean {
+        val (asof, all) = loadEtfUniverse(requireContext())
+        if (all.isEmpty()) return false
+        val ql = q.trim().lowercase()
+        val isDigit = ql.all { it.isDigit() }
+        val matched = all.filter {
+            if (isDigit) it.code.startsWith(ql)
+            else it.name.lowercase().contains(ql) || it.code.contains(ql)
+        }
+        if (matched.isEmpty()) return false
+        container.addView(title("🔍 「$q」命中 ${matched.size} 只 ETF（全市场池 ${asof.ifBlank { "内置" }}）"))
+        val tbl = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        tbl.addView(searchRow("代码 / 名称", "现价", "涨跌%", "市场", header = true))
+        for (e in matched.take(300)) {
+            val px = if (e.price > 0) "%.3f".format(e.price) else "—"
+            val pct = if (e.price > 0) "%+.2f%%".format(e.pct) else "—"
+            val mkt = if (e.code[0] == '5' || e.code[0] == '6' || e.code[0] == '9') "沪"
+                      else if (e.code[0] == '1') "深" else "—"
+            tbl.addView(searchRow("${e.code} ${e.name}", px, pct, mkt, header = false))
+        }
+        container.addView(hscroll(tbl))
+        return true
+    }
+
+    /** 搜索结果：先列全市场 ETF，再列预设基金重仓 / 持有该股的基金 + 实时价/低吸区间。 */
     private fun renderSearch(j: JSONObject, container: LinearLayout, q: String) {
         container.removeAllViews()
         if (q.isBlank()) { container.addView(hint("🔍 输入股票代码或名称，查看哪些基金持有它")); return }
@@ -306,6 +358,7 @@ class EtfHoldingsFragment : Fragment() {
         // 不能只靠成分股名称匹配；命中的板块名直接列在结果最上方。
         val sectorLine = com.chin.stockanalysis.util.StockSearch.sectorHint(q)
         if (sectorLine.isNotBlank()) container.addView(title(sectorLine))
+        if (renderUniverseHits(container, q) && q.trim().all { it.isDigit() }) return
         val funds = j.optJSONArray("funds")
         if (funds == null) { container.addView(hint("无 ETF 持仓数据")); return }
         if (renderFundHits(container, q, funds)) return

@@ -86,7 +86,7 @@ def collect_codes():
 
 
 def collect_priority_codes():
-    """2026-12-27：三账户持仓（APK 账户 / PC 账户 / QMT 账户）最高优先级。
+    """2026-12-29：QMT 账户（含 holdings.json qmt_live + 导出真实/模拟持仓）与 APK 账户最高优先级。
 
     QMT 侧据此做分级刷新：持仓 5s tick + 60s 分时；其他股票 30s tick + 更长分时。
     """
@@ -97,11 +97,12 @@ def collect_priority_codes():
         if c and c not in out:
             out.append(c)
 
-    # ① PC 账户（data/holdings.json）
+    # ① QMT 账户视图持仓（data/holdings.json 现为 qmt_live 真实持仓，归 QMT 而非独立 PC 账户）
     try:
         for h in json.load(open(os.path.join(ROOT, 'data', 'holdings.json'),
                                 encoding='utf-8')) or []:
-            _add(h.get('code'))
+            if str(h.get('account') or 'qmt_live') == 'qmt_live':
+                _add(h.get('code'))
     except Exception:  # noqa: BLE001
         pass
     # ② APK 账户（COS 手机镜像 real_positions，market_context.load_real_positions）

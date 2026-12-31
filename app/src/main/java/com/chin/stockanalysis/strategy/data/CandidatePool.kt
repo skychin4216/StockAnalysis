@@ -326,10 +326,14 @@ object CandidatePool {
             .bufferedReader().use { it.readText() }
         val root = org.json.JSONObject(txt)
         if (root.optBoolean("stale")) emptySet() else {
+            val exempt = mutableSetOf<String>()
+            val ex = root.optJSONArray("early_absorb_exempt")
+            if (ex != null) for (i in 0 until ex.length()) exempt.add(ex.optString(i).takeLast(6))
             val obj = root.optJSONObject("stock_overrides") ?: org.json.JSONObject()
             val out = linkedSetOf<String>()
             for (k in obj.keys()) {
-                if ("down" == obj.optJSONObject(k)?.optString("trend")) out.add(k.takeLast(6))
+                val c6 = k.takeLast(6)
+                if ("down" == obj.optJSONObject(k)?.optString("trend") && c6 !in exempt) out.add(c6)
             }
             out
         }

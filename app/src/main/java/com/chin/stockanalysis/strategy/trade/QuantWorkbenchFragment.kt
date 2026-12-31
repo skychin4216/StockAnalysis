@@ -404,7 +404,7 @@ class QuantWorkbenchFragment : Fragment() {
     // （信号不再在本页展示，改由 runTradeImplement 内部引用 大盘→板块→个股 三级门槛）。
 
     private fun accountListCtx(): List<Pair<String, String>> {
-        val list = mutableListOf("main" to "apk 精选", "quant_auto" to "pc 精选")
+        val list = mutableListOf("main" to "apk 精选", "quant_auto" to "paper 模拟账户")
         val sp = requireContext().getSharedPreferences("holding_accounts", Context.MODE_PRIVATE)
         try {
             val arr = org.json.JSONArray(sp.getString("accounts", "[]") ?: "[]")
@@ -791,7 +791,7 @@ class QuantWorkbenchFragment : Fragment() {
         }.getOrNull()?.let { return it.label }
         return when (accId) {
             HoldingsAccountStore.ID_MAIN -> "apk精选"
-            HoldingsAccountStore.ID_PC -> "pc精选"
+            HoldingsAccountStore.ID_PC -> "paper模拟账户"
             else -> accId
         }
     }
@@ -1665,9 +1665,9 @@ class QuantWorkbenchFragment : Fragment() {
             } catch (_: Exception) { false }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                 val pcPart = when {
-                    pcCount > 0 -> "持仓→pc精选 已刷新 $pcCount 只"
-                    pcCount == 0 -> "持仓→pc精选 无新数据"
-                    else -> "持仓→pc精选 刷新失败(本地无 pc_refined.json？)"
+                    pcCount > 0 -> "持仓→paper模拟账户 已刷新 $pcCount 只"
+                    pcCount == 0 -> "持仓→paper模拟账户 无新数据"
+                    else -> "持仓→paper模拟账户 刷新失败(本地无 pc_refined.json？)"
                 }
                 Toast.makeText(requireContext(),
                     "$pcPart；远程面板量化精选 ${if (ok) "已请求推送" else "发送失败"}",
@@ -1721,9 +1721,9 @@ class QuantWorkbenchFragment : Fragment() {
                 r.contains("\"ok\":true") || r.contains("\"ok\": true")
             } catch (_: Exception) { false }
             val pcPart = when {
-                pcCount > 0 -> "持仓→pc精选 已刷新 $pcCount 只"
-                pcCount == 0 -> "持仓→pc精选 无新数据"
-                else -> "持仓→pc精选 刷新失败(本地无 pc_refined.json？)"
+                pcCount > 0 -> "持仓→paper模拟账户 已刷新 $pcCount 只"
+                pcCount == 0 -> "持仓→paper模拟账户 无新数据"
+                else -> "持仓→paper模拟账户 刷新失败(本地无 pc_refined.json？)"
             }
             // ③ 云同步（2026-10-28 用户口径收窄）：工作台只保留两件事 ——
             //    ① APK 对比包（选股/做T/持仓/回测/AI精选）上传 PC

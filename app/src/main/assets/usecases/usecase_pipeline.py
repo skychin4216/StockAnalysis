@@ -781,13 +781,29 @@ def _candidate_pool(ctx, node, inputs):
                 if not _tr.get("stale"):
                     _down = {str(k)[-6:] for k, v in (_tr.get("stock_overrides") or {}).items()
                              if (v or {}).get("trend") == "down"}
+                    # 2026-12-30：板块层早盘承接豁免（bt/t_sector_gate_early_bt.py），
+                    # 09:30~10:00 有放量拉起/低开近BOLL下沿确认的票保留入候选，仍过选股后续闸
+                    _exempt = {str(c)[-6:] for c in (_tr.get("early_absorb_exempt") or [])}
+                    if _down and "0930" <= time.strftime("%H%M") <= "1000":
+                        try:
+                            _st = os.path.join(os.getcwd(), "smalltools")
+                            if _st not in sys.path:
+                                sys.path.insert(0, _st)
+                            from t import early_absorb as _EA
+                            for _c in cands:
+                                _c6 = str(_c)[-6:]
+                                if _c6 in _down and _c6 not in _exempt and _EA.confirm(_c6).get("ok"):
+                                    _exempt.add(_c6)
+                        except Exception:  # noqa: BLE001
+                            pass
                     if _down:
                         _before = len(cands)
-                        cands = [c for c in cands if str(c)[-6:] not in _down]
+                        cands = [c for c in cands if str(c)[-6:] not in _down or str(c)[-6:] in _exempt]
                         if _before != len(cands):
-                            ctx.notes.append("[%s] 📉 板块趋势向下排除 %d 只（%s，asof %s）"
+                            ctx.notes.append("[%s] 📉 板块趋势向下排除 %d 只（%s，asof %s；早盘承接豁免 %d 只）"
                                              % (node.id, _before - len(cands),
-                                                _tr.get("proxy") or "etf", _tr.get("as_of")))
+                                                _tr.get("proxy") or "etf", _tr.get("as_of"),
+                                                len(_exempt & _down)))
         except Exception:  # noqa: BLE001
             pass
     ctx.candidates = cands

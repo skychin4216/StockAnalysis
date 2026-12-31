@@ -30,6 +30,9 @@ if TOOLS not in sys.path:
 STATE = os.path.join(ROOT, "data", "records", "t_signal_push_state.json")
 SHORT_T_PLAN = os.path.join(ROOT, "data", "_short_t_plan.json")
 ETF_T_PLAN = os.path.join(ROOT, "data", "t_plans", "etf_t_plan.json")
+HOLDINGS = os.path.join(ROOT, "data", "holdings.json")
+T_SIGNAL_MAX_RATIO = 0.30      # 单笔做T建议股数上限 = 持仓30%（磨底阶段严禁整仓卖出）
+T_SIGNAL_ABS_CAP = 40000       # 无档案时绝对上限
 COOLDOWN = int(os.environ.get("T_SIGNAL_PUSH_COOLDOWN", "600") or 600)
 
 
@@ -65,26 +68,92 @@ def _gate_note(row):
     return ""
 
 
+def _f(v, default=0.0):
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return default
+
+
+def _holding_qty(c6):
+    for r in (_load(HOLDINGS, []) or []):
+        if str(r.get("code") or "")[-6:] == c6:
+            return int(r.get("qty") or 0)
+    return 0
+
+
+def _max_t_qty(c6, holding):
+    """单笔做T建议股数硬上限：min(持仓30%, 档案daily_max_sell_qty/40000)。"""
+    cap = T_SIGNAL_ABS_CAP
+    try:
+        from t import stock_t_profile as STP
+        dmax = int((STP.profile(c6) or {}).get("daily_max_sell_qty") or 0)
+        if dmax > 0:
+            cap = min(cap, dmax)
+    except Exception:  # noqa: BLE001
+        pass
+    # 2026-12-29：与后台下单闸同一来源（磨底/低量 588170=2万，放量=4万，其余各票用自身默认）
+    try:
+        from t import holding_plan_params as HPP
+        dyn = int(HPP.effective_lot(c6)[0] or 0)
+        if dyn > 0:
+            cap = min(cap, dyn)
+    except Exception:  # noqa: BLE001
+        pass
+    if holding > 0:
+        cap = min(cap, max(100, int(holding * T_SIGNAL_MAX_RATIO // 100) * 100))
+    return max(100, cap)
+
+
+def _why_prices(why):
+    """兜底从「高抛0.710→低吸0.699 / 每次20000股」提取价与股数（short_t_exit 口径）。"""
+    import re
+    s = str(why or "")
+    m = re.search(r"高抛\s*([\d.]+)\s*[→\-~]\s*低吸\s*([\d.]+)", s)
+    sell = _f(m.group(1)) if m else 0.0
+    buy = _f(m.group(2)) if m else 0.0
+    q = re.search(r"每次\s*(\d+)\s*股", s)
+    qty = int(q.group(1)) if q else 0
+    return sell, buy, qty
+
+
 def format_card(row):
-    """返回 (title, content, payload_item)；沿用用户偏好的通知卡片样式。"""
+    """返回 (title, content, payload_item)；沿用用户偏好的通知卡片样式。
+
+    2026-12-29 修：short_t_exit 写 data/_short_t_plan.json 时把卖价存 `price`、
+    现价存 `cur_price`、建议股数存 `sell_qty`（`qty` 是总持仓），原实现只读
+    `sell_price`/`fwd_qty`/`qty` → 出现「现价0.710 高抛0.000 / 建议452200股」。
+    """
     c6 = str(row.get("code") or "")[-6:]
     name = row.get("name") or c6
     act = str(row.get("action") or "")
     ts = time.strftime("%m-%d %H:%M")
-    px = float(row.get("price") or 0)
-    qty = int(row.get("fwd_qty") or row.get("qty") or 0)
+    why = str(row.get("why") or "").strip()
+    ws, wb, wq = _why_prices(why)
+    # 现价：cur_price（short_t_exit 口径）优先，其次 price
+    px = _f(row.get("cur_price")) or _f(row.get("price"))
+    # 建议股数：单笔 fwd_qty / sell_qty 优先，绝不把总持仓 qty 当建议做T股数
+    qty = int(_f(row.get("fwd_qty")) or _f(row.get("sell_qty")) or wq or _f(row.get("qty")))
+    # 2026-12-29 硬保护：磨底阶段无论如何不得建议整仓/大比例卖出
+    hold = _holding_qty(c6)
+    cap = _max_t_qty(c6, hold)
+    qty_warn = ""
+    if qty > cap:
+        qty_warn = "⚠ 单笔做T股数已限幅：原 %d 股 → %d 股（持仓 %d 股，禁止整仓卖出）" % (qty, cap, hold)
+        qty = cap
     lines = []
+    buy = sell = 0.0
     if act == "ETF_FWD":
-        buy = float(row.get("buy_limit") or 0)
-        sell = float(row.get("sell_price") or 0)
+        buy = _f(row.get("buy_limit")) or _f(row.get("buy_price")) or wb
+        sell = _f(row.get("sell_price")) or _f(row.get("price")) or ws
         title = "%s 正T买入 - %s（%s）" % (ts, name, c6)
         lines.append("[ETF_FWD] 现价 %.3f → 低吸挂买 %.3f / 目标卖 %.3f" % (px, buy, sell))
         exp = ("%+.2f%%" % ((sell / buy - 1) * 100)) if (buy > 0 and sell > 0) else "—"
         lines.append("建议 %d 股 | 预期 %s | 2min斜率%+.2f%% | 1m量比%.2f" % (
-            qty, exp, float(row.get("slope_2min_pct") or 0), float(row.get("vr_1m") or 1)))
+            qty, exp, _f(row.get("slope_2min_pct")), _f(row.get("vr_1m"), 1.0)))
     elif act in ("ETF_REV", "REVT", "SELL"):
-        sell = float(row.get("sell_price") or 0)
-        buy = float(row.get("buy_price") or 0)
+        sell = _f(row.get("sell_price")) or _f(row.get("price")) or ws
+        buy = _f(row.get("buy_price")) or wb
         title = "%s 反T高抛 - %s（%s）" % (ts, name, c6)
         lines.append("[ETF_REV] 现价 %.3f → 高抛 %.3f / 低吸 %.3f" % (px, sell, buy))
         spread = ("%.2f%%" % ((sell - buy) / sell * 100)) if sell > 0 else "—"
@@ -93,7 +162,8 @@ def format_card(row):
         title = "%s 做T信号 - %s（%s）" % (ts, name, c6)
         lines.append("[%s] 现价 %.3f" % (act or "SIGNAL", px))
         lines.append("建议 %d 股" % qty)
-    why = str(row.get("why") or "").strip()
+    if qty_warn:
+        lines.append(qty_warn)
     if why:
         lines.append("依据：" + why[:110])
     gn = _gate_note(row)
@@ -101,8 +171,10 @@ def format_card(row):
         lines.append(gn)
     item = {
         "code": c6, "name": name, "action": act, "price": px, "qty": qty,
-        "buy_limit": row.get("buy_limit"), "sell_price": row.get("sell_price"),
-        "buy_price": row.get("buy_price"), "why": why[:140],
+        "buy_limit": buy if act == "ETF_FWD" else None,
+        "sell_price": sell if sell > 0 else None,
+        "buy_price": buy if buy > 0 else None,
+        "why": why[:140],
         "user_gate": row.get("user_gate") or {},
         "title": title, "content": "\n".join(lines),
     }
@@ -132,6 +204,56 @@ def collect():
             if str(r.get("action") or "") in ("ETF_FWD", "ETF_REV", "REVT"):
                 seen.add(c6)
                 rows.append(r)
+    # 2026-12-31 1m方向分流（修复 588170 10:40 上冲误发低吸）：
+    # 快速上冲且站上VWAP → 改用反T高抛；持续下行 → 屏蔽；仅低位承接保留正T低吸。
+    try:
+        from t import t_timing_split as TS
+        from t import t_lot as TL
+        kept, rev_rows = [], []
+        for r in rows:
+            c6 = str(r.get("code") or "")[-6:]
+            if c6 and str(r.get("action") or "") == "ETF_FWD":
+                jd = TS.judge(c6)
+                if jd.get("action") != "ETF_FWD":
+                    if jd.get("action") == "ETF_REV":
+                        hold = TL.holding_of(c6)
+                        rr = TS.make_reverse_row(
+                            {"code": c6, "name": r.get("name"),
+                             "qty": hold["hold"], "can_use": hold["hold"]}, jd)
+                        if rr:
+                            rev_rows.append(rr)
+                    continue
+            kept.append(r)
+        rows = kept + rev_rows
+        # 放量上冲的独立反T高抛：原实现仅在存在 ETF_FWD 计划行时才替换出 ETF_REV，
+        # 导致午后连续放量拉升（如 12-31 13:50/13:55 588170）无任何高抛信号。
+        # 现对持仓票按 1m 量价分流主动发 ETF_REV（需 vr>=1.2 或 阳/阴量比>=1.5 放量确认）。
+        have_rev = {str(r.get("code") or "")[-6:] for r in rows
+                    if str(r.get("action") or "") in ("ETF_REV", "REVT", "SELL")}
+        try:
+            from qmt import qmt_live as _QL
+            holds = [{"code": p.get("code"), "name": p.get("name"),
+                      "qty": int(p.get("can_use") or p.get("qty") or 0)}
+                     for p in (_QL.load() or [])]
+        except Exception:  # noqa: BLE001
+            holds = []
+        for h in holds:
+            c6 = str(h.get("code") or "")[-6:]
+            if not c6 or c6 in have_rev or h["qty"] < 100:
+                continue
+            try:
+                jd = TS.judge(c6)
+                vc = jd.get("volume_confirm") or {}
+                if (jd.get("action") == "ETF_REV"
+                        and (float(jd.get("vr") or 0) >= 1.2 or float(vc.get("up_down_vr") or 0) >= 1.5)):
+                    rr = TS.make_reverse_row(h, jd)
+                    if rr:
+                        rows.append(rr)
+                        have_rev.add(c6)
+            except Exception:  # noqa: BLE001
+                continue
+    except Exception:  # noqa: BLE001
+        pass
     return rows
 
 
@@ -153,6 +275,15 @@ def push_signals(rows=None, force=False, dry=False, cooldown=COOLDOWN, relay_onl
             skipped.append({"code": c6, "wait_sec": int(cooldown - (now - ts0))})
             continue
         title, content, item = format_card(r)
+        # 防脏数据推到 APK：反T信号必须有合法的 高抛>低吸>0 与单笔股数
+        if r.get("action") in ("ETF_REV", "REVT", "SELL"):
+            hold = _holding_qty(c6)
+            if not (item["sell_price"] > item["buy_price"] > 0 and item["qty"] > 0
+                    and (hold <= 0 or item["qty"] < hold)):
+                skipped.append({"code": c6, "reason": "invalid_price_or_qty",
+                                "sell": item["sell_price"], "buy": item["buy_price"],
+                                "qty": item["qty"], "holding": hold})
+                continue
         cards.append((title, content, item))
         last[key] = now
     if not cards:

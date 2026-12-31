@@ -47,6 +47,8 @@ object PushBundleIngest {
             val n = SimulatedPickEngine.consumePushBundlePicks(ctx)
             val m = consumeTPlan(ctx, text)
             consumeTCards(ctx, text)
+            consumeEtfUniverse(ctx, text)
+            consumeAuctionDirect(ctx, text)
             com.chin.stockanalysis.ui.CrossTabBus.postHoldingsChanged()
             com.chin.stockanalysis.service.PickAlertOverlayService.render(ctx)
             prefs.edit().putString(KEY_SIG_LITE, sig)
@@ -70,6 +72,53 @@ object PushBundleIngest {
             return cards.optInt("total", 0)
         } catch (e: Exception) {
             Log.w(TAG, "t_cards 落盘失败: ${e.message}")
+            return 0
+        }
+    }
+
+    /** items.auction_direct → filesDir/auction_direct.json（PC 9:25 稳定层低吸直达命中，巡诊页标记用）。 */
+    fun consumeAuctionDirect(ctx: Context, text: String): Int {
+        try {
+            val root = org.json.JSONObject(text)
+            val ad = (root.optJSONObject("items") ?: return 0).optJSONObject("auction_direct") ?: return 0
+            if ((ad.optJSONArray("hits") ?: org.json.JSONArray()).length() == 0) return 0
+            ctx.openFileOutput("auction_direct.json", Context.MODE_PRIVATE).use {
+                it.write(ad.toString().toByteArray())
+            }
+            return ad.optJSONArray("hits").length()
+        } catch (e: Exception) {
+            Log.w(TAG, "auction_direct 落盘失败: ${e.message}")
+            return 0
+        }
+    }
+
+    /** items.etf_universe → filesDir/etf_universe.json（全市场 ETF 池，雷达 ETF 搜索覆盖所有 ETF）。 */
+    fun consumeEtfUniverse(ctx: Context, text: String): Int {
+        try {
+            val root = org.json.JSONObject(text)
+            val eu = (root.optJSONObject("items") ?: return 0).optJSONObject("etf_universe") ?: return 0
+            val arr = eu.optJSONArray("rows") ?: return 0
+            val rows = org.json.JSONArray()
+            for (i in 0 until arr.length()) {
+                val r = arr.optJSONArray(i) ?: continue
+                if (r.length() < 2) continue
+                rows.put(org.json.JSONObject()
+                    .put("code", r.optString(0, ""))
+                    .put("name", r.optString(1, ""))
+                    .put("price", r.optDouble(2, 0.0))
+                    .put("pct", r.optDouble(3, 0.0)))
+            }
+            if (rows.length() < 500) return 0
+            val doc = org.json.JSONObject()
+                .put("asof", eu.optString("asof", ""))
+                .put("count", rows.length())
+                .put("rows", rows)
+            ctx.openFileOutput("etf_universe.json", Context.MODE_PRIVATE).use {
+                it.write(doc.toString().toByteArray())
+            }
+            return rows.length()
+        } catch (e: Exception) {
+            Log.w(TAG, "etf_universe 落盘失败: ${e.message}")
             return 0
         }
     }
@@ -115,6 +164,8 @@ object PushBundleIngest {
             // 2026-11-19：QMT 实盘持仓（qmt_live）按真实数量/成本只读写入（不走 refine 模拟建仓）
             val qmtN = SimulatedPickEngine.consumePushQmtHoldings(ctx)
             consumeTCards(ctx, text)
+            consumeEtfUniverse(ctx, text)
+            consumeAuctionDirect(ctx, text)
             // 2026-11-29 §128：共振埋伏候选落盘，供 WboShort.scan 读（与PC +20口径一致）
             consumeResonanceAmbush(ctx, text)
             // 2026-12-21：PC WBO 股池落盘（WboUniverse 读 filesDir/wbo_pool.json）

@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""强共振「埋伏」扫描（PC 端，与 APK ResonanceAmbushKit 同口径；2026-11-16）。
+"""「共振伏击」（UI 统一称「埋伏」）扫描（PC 端，与 APK ResonanceAmbushKit 同口径；2026-11-16）。
+
+代码层命名 = 共振伏击（Resonance Ambush）：买共振≥3 且 卖=0（或净买≥3）+ 信号日涨幅≤3%
++ 趋势闸 + 有效性过滤，收盘后确认（close_only），真实可执行日=次日开盘。
+STRATEGY_NAME 供日志/台账统一标识；UI 文案仍用「埋伏」。
 
 用户口径：找近 1~3 个交易日出现**强共振买入信号、但信号日股价没怎么涨**（≤3%，
 含随大盘下跌）的票；当日刚出强共振信号的票无论涨幅都收。按信号交易日分组，
@@ -41,6 +45,7 @@ from phase import phase4_indicators as _PI             # noqa: E402
 OUT = os.path.join(ROOT, "data", "picks", "resonance_ambush.json")
 # 2026-11-18 同步 APK：埋伏从"只看当天"改为近5日持续展示（APK ResonanceAmbushKit.LOOKBACK_DAYS=5），
 # 按日期分组展示；强共振票不再隔天消失。
+STRATEGY_NAME = "共振伏击"
 LOOKBACK_DAYS = 5
 MAX_GAIN_PCT = 3.0
 MIN_RESONANCE = 3   # ≥3 信号同日共振才显示（与 APK ResonanceAmbushKit 一致）
@@ -172,6 +177,21 @@ def scan(store=None, max_codes=0):
             _d_ok = bool(_turn_d(snaps, gi, ind=_piind)[0])
         except Exception:
             _d_ok = False
+        # 2026-12-31 指标硬闸（只用信号日及之前数据，无未来函数）：
+        # KDJ K下穿D / MACD刚变绿直接剔除；OBV&BOLL 双均线上方与刚上穿额外加分
+        # 通用指标 pipeline（与四周期选股同一事实源）
+        try:
+            from signals import indicator_pipeline as _IP
+            _ig = _IP.run_one(snaps[:gi + 1])
+            _ig_veto = bool(_IP.enabled() and _ig.get("hard_veto"))
+        except Exception:  # noqa: BLE001
+            _ig, _ig_veto = {}, False
+        if _ig_veto:
+            continue
+        _ig_pri = int(_ig.get("priority") or 0)
+        _ig_kdj = _ig.get("kdj_label") or ""
+        _ig_macd = _ig.get("macd_label") or ""
+        _ig_ob = _ig.get("obv_bb_label") or ""
         hits.append({
             "code": code,
             "name": sig.get("name") or item.get("name") or "",
@@ -185,7 +205,23 @@ def scan(store=None, max_codes=0):
             "trend_label": trend_label,
             "six_ok": _six_ok, "d_type": _d_ok,
             "strong": "MA20多头" in trend_label,
+            "indicator_priority": _ig_pri,
+            "kdj_label": _ig_kdj, "macd_label": _ig_macd, "obv_bb_label": _ig_ob,
+            # 收盘后才确认的信号：不可在信号日收盘成交，真实可执行日为次日开盘
+            "signal_timing": "close", "close_only": True,
+            "executable_from": "next_open",
         })
+        # 2026-12-31 五年回测（bt/ambush_multiyear_bt.py）：分板块基本面质量
+        # quality_ok 94.7%/+7.30%/≥5% 46.7% 显著优于 fail 93.1%/+6.03%/37.6%，
+        # 且双创(科创+7.49%/创业+7.72%)弹性高于主板(+5.47%)，故按板块分档 PE 容忍
+        try:
+            from resonance import board_quality_filter as _BQ
+            _q = _BQ.judge(code)
+            hits[-1]["board"] = _q["board"]
+            hits[-1]["quality_ok"] = _q["ok"]
+            hits[-1]["quality_why"] = _q["why"]
+        except Exception:  # noqa: BLE001
+            hits[-1]["board"], hits[-1]["quality_ok"] = "", None
     # 2026-11-18 同步 APK：删除"只留全市场最新交易日"的强制对齐——
     # APK 已改为近5日按日期分组持续展示，PC 不再剔除前几天信号。
     # 按信号交易日分组（最新在前），组内按涨幅升序
@@ -199,6 +235,8 @@ def scan(store=None, max_codes=0):
             (100 if x.get("d_type") else 0)
             + (40 if int(x.get("buy_count") or 0) >= 3 else 0)
             + (20 if x.get("six_ok") else 0)
+            + (20 if x.get("quality_ok") else 0)
+            + 4 * int(x.get("indicator_priority") or 0)
             + (5 if x.get("strong") else 0)
             - float(x.get("signal_gain_pct") or 0) / 100.0), reverse=True)
         groups.append({"date": date, "count": len(rows), "hits": rows})

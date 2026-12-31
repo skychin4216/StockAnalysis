@@ -173,19 +173,26 @@ def auto_orders_enabled():
     return True
 
 
-def selection_target():
-    """2026-12-27 分工：选股走 paper 模拟盘还是 QMT 桥。
+def track_config():
+    """2026-12-29 双轨口径：paper 与 QMT 各自独立开关 + 周期，公共参数另存。
 
-    `auto_orders_config.json` 的 `selection_target`：
-      · "paper"（默认）：选股由 exe 任务管理 `pick_auto` 恒走 paper 模拟盘，
-        本模块不写 QMT orders.json；QMT 通道只处理持仓做T/条件单。
-      · "qmt"：保留旧行为，按候选生成 orders.json 交 QMT 执行。
-    未配置时回落 "qmt" 以保持旧部署兼容。
+    `auto_orders_config.json`：
+      · selection_target: "both" | "paper" | "qmt"（"both"=paper 模拟选股 + QMT 实盘候选并行）
+      · paper_enabled / paper_periods：exe pick_auto 模拟盘选股开关与周期
+      · qmt_enabled  / qmt_periods ：本模块写 orders.json 的开关与周期
+      · allowed_periods：兼容旧字段，缺省时作为两条轨的共同周期
     """
+    cfg = _load(AUTO_ORDERS_CONFIG, {}) or {}
+    if not isinstance(cfg, dict):
+        cfg = {}
+    return cfg
+
+
+def selection_target():
     try:
-        cfg = _load(AUTO_ORDERS_CONFIG, {})
-        if isinstance(cfg, dict) and cfg.get("selection_target"):
-            return str(cfg.get("selection_target")).strip().lower()
+        cfg = track_config()
+        if cfg.get("selection_target"):
+            return str(cfg["selection_target"]).strip().lower()
     except Exception:  # noqa: BLE001
         pass
     return "qmt"
@@ -495,9 +502,12 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
             'reason': '选股自动下单已关闭（enabled=false）',
         })
         return 0
-    if selection_target() == "paper":
-        # 2026-12-27 用户口径：模拟盘跑每日选股，QMT 持仓跑做T
-        reason = "选股走 paper 模拟盘（exe pick_auto），QMT 仅处理持仓做T/条件单"
+    _tc = track_config()
+    _tgt = selection_target()
+    if _tgt == "paper" or _tc.get("qmt_enabled") is False:
+        # 2026-12-29 双轨：paper 轨恒可跑；QMT 轨关闭时不写 orders.json
+        reason = "QMT 选股轨未启用（selection_target=%s, qmt_enabled=%s）" % (
+            _tgt, _tc.get("qmt_enabled", "未设"))
         print('[auto_orders] %s，本轮不写 orders.json' % reason)
         _log_early('paper', reason)
         return 0
@@ -551,8 +561,11 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
     # live_trade_switch.should_live_period(周期) 决定（TRADE_LIVE + 该周期开关）。
     # 2026-12-27：允许周期由「工作台→选股→⚙ 下单参数」写入 auto_orders_config.json
     # 的 allowed_periods 控制；未配置时回落环境变量 / 默认四周期。
-    _cfg_p = _load(AUTO_ORDERS_CONFIG, {})
-    _cfg_periods = _cfg_p.get('allowed_periods') if isinstance(_cfg_p, dict) else None
+    _cfg_p = track_config()
+    # 2026-12-29：QMT 轨优先读 qmt_periods，未配置回落 allowed_periods
+    _cfg_periods = _cfg_p.get('qmt_periods')
+    if not _cfg_periods:
+        _cfg_periods = _cfg_p.get('allowed_periods')
     if isinstance(_cfg_periods, (list, tuple)):
         _periods = ','.join(str(x) for x in _cfg_periods)
     elif _cfg_periods:

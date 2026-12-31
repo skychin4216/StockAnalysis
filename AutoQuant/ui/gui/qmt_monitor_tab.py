@@ -108,46 +108,107 @@ def _minute_confirm(code, day, target):
     return '否'
 
 
+# 2026-12-30 统一巡诊前向列（paper / QMT / 竞价龙头 / 备选埋伏共用）：
+# D+0~D+5 均为「入选之后当日最高涨跌%」，无 1分钟确认 / D+5收盘。
+PATROL_FWD_HEAD = ["D+0 涨跌%", "D+1 涨跌%", "D+2 涨跌%", "D+3 涨跌%",
+                   "D+4 涨跌%", "D+5 涨跌%", "盈亏比", "最大回撤%"]
+
+# 2026-12-30：四类巡诊（paper / QMT / 竞价龙头 / 备选埋伏）完全同一套公共列
+try:
+    from review import patrol_pipelines as _PP
+    PATROL_COMMON_HEAD = (["日期", "代码", "名称", "执行主体", "信号价", "分时"]
+                          + _PP.TAG_HEAD + PATROL_FWD_HEAD)
+except Exception:  # noqa: BLE001
+    _PP = None
+    PATROL_COMMON_HEAD = (["日期", "代码", "名称", "执行主体", "信号价", "分时"]
+                          + ["六维", "共振", "强势", "MACD", "D型"] + PATROL_FWD_HEAD)
+
+
+def _entry_price(code, day, px):
+    """入选价缺失时用信号日日线收盘回填（只用<=信号日数据，不取未来）。"""
+    try:
+        px = float(px or 0)
+    except (TypeError, ValueError):
+        px = 0.0
+    if px > 0:
+        return px
+    try:
+        for b in _load_kl_code(code):
+            if str(b.get('date') or '')[:10] == day:
+                c = float(b.get('close') or 0)
+                if c > 0:
+                    return c
+                break
+    except Exception:  # noqa: BLE001
+        pass
+    return 0.0
+
+
+def _signal_time(ts):
+    """分时列：盘中保留 HH:mm，盘后/无时刻的日线信号标「收盘」。"""
+    hm = str(ts or '')[11:16]
+    return hm if (hm and hm < '15:00') else '收盘'
+
+
+def _with_signal_tags(rows):
+    """在「信号价/分时」与前向列之间插入 六维/共振/强势/MACD/D型（当前最新快照五条 pipeline）。"""
+    if _PP is None:
+        return [list(r[:6]) + ["—"] * 5 + list(r[6:]) for r in rows]
+    tags = _PP.snapshot_tags([r[1] for r in rows])
+    return [list(r[:6]) + _PP.tags_for(r[1], tags) + list(r[6:]) for r in rows]
+
+
 def _forward_stats(code, price, entry_time, extended=False):
-    """D+0(当日收盘) + D+1~D+5 最高% + 1分钟确认 + 盈亏比（2026-12-23 用户口径补齐）。"""
-    n_base = 8
+    """统一巡诊前向统计：D+0~D+5 入选后最高涨跌% + 盈亏比 + 最大回撤%。
+
+    D+0：有当日分钟线取信号时刻之后的最高价；否则回落信号日日线最高价；
+         盘后入选（>=15:00）无当日入选后行情，置「—」。
+    D+1~D+5：之后每根日线最高价相对入选价的涨幅，固定 5 列。
+    """
+    na = ['—'] * len(PATROL_FWD_HEAD)
     if not code or not price or price <= 0:
-        return ['—'] * (n_base + (2 if extended else 0))
+        return na
     try:
         bars = _load_kl_code(code)
         day = str(entry_time or '')[:10]
-        idx = -1
-        for i, b in enumerate(bars):
-            if str(b.get('date') or '') < day:
-                idx = i
-        fut = bars[idx + 1: idx + 6]     # D+1 ~ D+5
+        idx = next((i for i, b in enumerate(bars)
+                    if str(b.get('date') or '')[:10] == day), None)
+        if idx is None:
+            # 信号日无日线（非交易日/未收录）：从之后第一根起算 D+1~D+5，D+0 留空
+            idx = next((i for i, b in enumerate(bars)
+                        if str(b.get('date') or '')[:10] > day), None)
+            if idx is None:
+                return na
+            fut = bars[idx: idx + 5]
+            d0 = '—'
+        else:
+            fut = bars[idx + 1: idx + 6]     # D+1 ~ D+5
+            hm = str(entry_time or '')[11:16]
+            d0 = '—'
+            if (not hm or hm < '15:00'):
+                t0 = str(entry_time or '')[11:19].replace(":", "") if hm else "000000"
+                mb = [b for b in _minute_bars(code, day)
+                      if str(b.get('t') or '')[8:14] >= t0]
+                hi0 = max((float(b.get('h') or 0) for b in mb), default=0.0)
+                if hi0 <= 0:
+                    hi0 = float(bars[idx].get('high') or 0)
+                if hi0 > 0:
+                    d0 = '%+.2f%%' % ((hi0 / price - 1) * 100)
         if not fut:
-            return ['—'] * (n_base + (2 if extended else 0))
-        # D+0：委托当日收盘相对委托价（盘后委托不计）
-        hm = str(entry_time or '')[11:16]
-        d0 = '—'
-        if idx >= 0 and str(bars[idx].get('date') or '')[:10] == day and (not hm or hm < '15:00'):
-            c0 = float(bars[idx].get('close') or 0)
-            if c0 > 0:
-                d0 = '%+.2f%%' % ((c0 / price - 1) * 100)
-        ds = ['%.3f(%+.1f%%)' % (float(b.get('high') or 0),
-                                 (float(b.get('high') or 0) / price - 1) * 100)
+            return [d0] + ['—'] * (len(PATROL_FWD_HEAD) - 1)
+        ds = ['%+.2f%%' % ((float(b.get('high') or 0) / price - 1) * 100)
+              if float(b.get('high') or 0) > 0 else '—'
               for b in fut]
-        ds += ['—'] * (5 - len(ds))   # 固定 D+1~D+5 五列，避免未来K线不足时列错位
-        best = max(fut, key=lambda b: float(b.get('high') or 0))
-        hi = float(best.get('high') or 0)
-        lo = min(float(b.get('low') or 0) for b in fut)
-        d5 = (hi / price - 1) * 100
-        loss = (lo / price - 1) * 100
-        ratio = d5 / abs(loss) if loss < 0 else (99.99 if d5 > 0 else 0)
-        out = [d0] + ds + [_minute_confirm(code, best.get('date'), hi), '%.2f' % ratio]
-        if extended:
-            close5 = float(fut[-1].get('close') or 0)
-            out += ['%+.2f%%' % ((close5 / price - 1) * 100) if close5 else '—',
-                    '%+.2f%%' % loss]
-        return out
+        ds += ['—'] * (5 - len(ds))
+        hi = max((float(b.get('high') or 0) for b in fut), default=0.0)
+        los = [float(b.get('low') or 0) for b in fut if float(b.get('low') or 0) > 0]
+        lo = min(los) if los else 0.0
+        gain = (hi / price - 1) * 100 if hi > 0 else 0.0
+        loss = (lo / price - 1) * 100 if lo > 0 else 0.0
+        ratio = gain / abs(loss) if loss < 0 else (99.99 if gain > 0 else 0)
+        return [d0] + ds + ['%.2f' % ratio, '%+.2f%%' % loss if lo > 0 else '—']
     except Exception:  # noqa: BLE001
-        return ['—'] * (n_base + (2 if extended else 0))
+        return na
 
 
 def _norm_kl_code(code):
@@ -191,30 +252,6 @@ def _minute_bars(raw_code, day):
             break
     _MIN_CACHE[key] = bars
     return bars
-
-
-def _d0_stats(raw_code, when, price):
-    """D+0：委托/信号之后的当日最高/最低（相对委托价）与发生时间 HH:MM。"""
-    na = ["—", "—", "—", "—"]
-    if not raw_code or not price or float(price) <= 0 or not when:
-        return na
-    try:
-        day = str(when)[:10]
-        t0 = str(when)[11:19].replace(":", "") if len(str(when)) >= 19 else "000000"
-        bars = [b for b in _minute_bars(raw_code, day)
-                if str(b.get('t') or '')[8:14] >= t0]
-        if not bars:
-            return na
-        hi = max(bars, key=lambda b: float(b.get('h') or 0))
-        lo = min(bars, key=lambda b: float(b.get('l') or 1e12))
-        hp = (float(hi.get('h') or 0) / float(price) - 1) * 100
-        lp = (float(lo.get('l') or 0) / float(price) - 1) * 100
-        def _hm(b):
-            t = str(b.get('t') or '')
-            return t[8:10] + ":" + t[10:12] if len(t) >= 12 else "—"
-        return ["%+.2f%%" % hp, _hm(hi), "%+.2f%%" % lp, _hm(lo)]
-    except Exception:  # noqa: BLE001
-        return na
 
 
 _PATROL_CYCLE_CACHE = {}
@@ -335,10 +372,9 @@ def _patrol_rows():
     for o in docs:
         raw = o.get('qmt_code') or o.get('secid') or o.get('code') or o.get('id') or ''
         code = _norm_kl_code(raw)
-        px = float(o.get('price') or 0)
         when = str(o.get('ts') or o.get('archived_at') or '')[:19]
-        stats = _forward_stats(code, px, when, extended=True)
-        d0 = _d0_stats(raw, when, px)
+        px = _entry_price(code, when[:10], float(o.get('price') or 0))
+        stats = _forward_stats(code, px, when)
         # 2026-12-25：委托 remark/id 带 B|/S| 方向前缀，剥掉后再判 pipeline，
         # 让 STEXIT（做T/解套/波段）在巡诊页同样显示「做T」而非「选股」。
         tag = str(o.get('tag') or o.get('id') or o.get('remark') or '')
@@ -350,14 +386,16 @@ def _patrol_rows():
                    '远程命令' if 'FORCE' in tag else
                    '做T' if tag.startswith('STEXIT') or 'STEXIT|' in tag
                    or 'T_' in tag or '做T' in tag or tag.startswith('T|') else '选股')
+        cyc = _patrol_cycle_of(when[:10], code, o)
+        who = cyc if (cyc in subject or subject in cyc or cyc == '未标注') else ("%s·%s" % (subject, cyc))
         out.append([when[:10], code[-6:], resolve_name(code, fallback=o.get('name')),
-                    subject, ('%.3f' % px) if px else '—',
-                    _patrol_cycle_of(when[:10], code, o)] + d0 + stats)
-    return out
+                    who, ('%.3f' % px) if px else '—',
+                    _signal_time(when)] + stats)
+    return _with_signal_tags(out)
 
 
 def _scope_patrol_rows(scope):
-    """模拟账户 / PC台账的巡诊行（与 QMT _patrol_rows 同 19 列格式）。"""
+    """模拟盘（paper）的巡诊行（与 QMT _patrol_rows 同 14 列格式）。"""
     out = []
     seen = set()
     if scope == 'sim':
@@ -384,17 +422,135 @@ def _scope_patrol_rows(scope):
                 if not code or code in seen:
                     continue
                 seen.add(code)
-                px = float(o.get('price') or 0)
-                stats = _forward_stats(code, px, str(d.get('ts') or '')[:19], extended=True)
+                ts = str(d.get('ts') or '')[:19]
+                px = _entry_price(code, day, float(o.get('price') or 0))
+                stats = _forward_stats(code, px, ts)
                 out.append([day, code[-6:], resolve_name(code, fallback=o.get('name')),
                             '模拟·选股信号', ('%.3f' % px) if px else '—',
-                            _patrol_cycle_of(day, code, o)]
-                           + ['—'] * 4 + stats)
-    elif scope == 'pc':
-        # 2026-12-26 用户口径：雷达top10 / 备选池埋伏 / 选股结果不放进账户管理
-        # （它们属于本页「🧰 任务管理」分段的候选来源，账户管理持仓/台账列不混入）。
+                            _signal_time(ts)] + stats)
+        # 2026-12-29：按周期保留的手工/自动选股巡诊信号（不再写入 PC 账户）
+        pp = os.path.join(_REPO, 'data', 'records', 'paper_pick_signals.jsonl')
+        if os.path.isfile(pp):
+            prows = []
+            try:
+                with open(pp, encoding='utf-8') as f:
+                    for ln in f:
+                        ln = ln.strip()
+                        if ln:
+                            try:
+                                prows.append(json.loads(ln))
+                            except Exception:  # noqa: BLE001
+                                pass
+            except Exception:  # noqa: BLE001
+                pass
+            for d in reversed(prows[-80:]):
+                c6 = str(d.get('code') or '')[-6:]
+                per = str(d.get('period') or '—')
+                key = (str(d.get('date') or ''), per, c6)
+                if not c6 or key in seen:
+                    continue
+                seen.add(key)
+                day = str(d.get('date') or str(d.get('ts') or '')[:10])
+                ts = str(d.get('ts') or '')[:19]
+                code = _norm_kl_code(c6)
+                px = _entry_price(code, day, float(d.get('price') or 0))
+                stats = _forward_stats(code, px, ts or day)
+                out.append([day, c6, resolve_name(code, fallback=d.get('name')),
+                            '模拟·%s选股' % per, ('%.3f' % px) if px else '—',
+                            _signal_time(ts)] + stats)
+    return _with_signal_tags(out)
+
+
+def _paper_position_details():
+    """paper 模拟盘持仓与逐票信号归因（与推送 APK 的 paper_holdings_section 同源）。
+
+    返回 (pos, meta)：
+      pos  = {6位码: {qty, cost, name, secid}}
+      meta = {6位码: {buy_time, buy_price, period, pick_source, order_tag}}
+    只读纸面选股/条件单/模拟成交台账，不写任何账户文件。
+    """
+    import json as _json
+    pos, meta = {}, {}
+
+    def _c6(raw):
+        s = "".join(ch for ch in str(raw or "") if ch.isdigit())
+        return s[-6:] if len(s) >= 6 else ""
+
+    def _touch(c6, ts, px, period=None, source=None, tag=None):
+        m = meta.setdefault(c6, {"buy_time": "", "buy_price": 0.0,
+                                 "period": "", "pick_source": "", "order_tag": ""})
+        if ts and (not m["buy_time"] or str(ts) < m["buy_time"]):
+            m["buy_time"] = str(ts)[:16]
+        if px and not m["buy_price"]:
+            try:
+                m["buy_price"] = float(px)
+            except (TypeError, ValueError):
+                pass
+        if period and not m["period"]:
+            m["period"] = str(period)
+        if source and not m["pick_source"]:
+            m["pick_source"] = str(source)
+        if tag and not m["order_tag"]:
+            m["order_tag"] = str(tag)[:40]
+
+    try:
+        from push.push_bundle import paper_holdings_section as _ph
+        for r in (_ph().get("rows") or []):
+            c6 = _c6(r[0])
+            if c6 and int(r[2] or 0) > 0:
+                pos[c6] = {"qty": int(r[2] or 0), "cost": float(r[3] or 0.0),
+                           "name": r[1] or "", "secid": r[4] or ""}
+    except Exception:  # noqa: BLE001
         pass
-    return out
+    try:
+        from ui.gui.paper_monitor_tab import PaperMonitorTab
+        shadow, _logs = PaperMonitorTab._shadow_data(None)
+        for full, p in (shadow or {}).items():
+            c6 = _c6(full)
+            if c6 and int(p.get("qty") or 0) > 0 and c6 not in pos:
+                pos[c6] = {"qty": int(p.get("qty") or 0), "cost": float(p.get("cost") or 0.0),
+                           "name": p.get("name") or "", "secid": full}
+    except Exception:  # noqa: BLE001
+        pass
+
+    def _jsonl(path, limit=400):
+        out = []
+        try:
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as f:
+                    out = [ln for ln in f.read().splitlines()[-limit:] if ln.strip()]
+        except Exception:  # noqa: BLE001
+            return []
+        return out
+
+    for ln in _jsonl(os.path.join(_REPO, "data", "records", "paper_pick_signals.jsonl")):
+        try:
+            d = _json.loads(ln)
+            _touch(_c6(d.get("code")), d.get("ts") or d.get("date"), d.get("price"),
+                   d.get("period"), d.get("source") or "paper选股", d.get("asof"))
+        except Exception:  # noqa: BLE001
+            pass
+    for ln in _jsonl(os.path.join(_REPO, "data", "records", "auto_orders_exec.jsonl"), 200):
+        try:
+            d = _json.loads(ln)
+            for o in (d.get("orders") or []):
+                _touch(_c6(o.get("code")), d.get("ts"), o.get("price"),
+                       o.get("period"), "策略信号", o.get("id") or o.get("tag"))
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        fp = os.path.join(_REPO, "data", "qmt_bridge", "fills.json")
+        if os.path.isfile(fp):
+            fills = (_json.load(open(fp, encoding="utf-8")) or {}).get("fills") or []
+            for r in reversed(fills):
+                rm = str(r.get("remark") or "")
+                if not rm.startswith(("BS|", "SS|", "AUTO|")):
+                    continue
+                _touch(_c6(r.get("code") or rm), r.get("ts") or r.get("time"),
+                       r.get("price"), None, "模拟成交", rm[:40])
+    except Exception:  # noqa: BLE001
+        pass
+    return pos, meta
 
 
 def _find_repo():
@@ -433,7 +589,7 @@ _README_FALLBACK = """账户管理 · 使用说明
   刷新　　重取持仓 / 委托 / 成交 / 回执 / 巡诊 / 策略效果
 
 【账户切换】
-  QMT / 模拟盘 / PC账户 三互斥；持仓表与巡诊只显示当前所选账户。
+  QMT / 模拟盘 两互斥；持仓表与巡诊只显示当前所选账户（PC账户已移除）。
 
 【分段】
   持仓　　操作方式 / 适宜度 / 参数 / 备注 + 右侧 6 列归因（买入时间/买入价/持日/选股周期/信号来源/委托标记）；
@@ -441,7 +597,7 @@ _README_FALLBACK = """账户管理 · 使用说明
   委托　　orders.json + 条件单执行流水
   成交　　真成交 DEAL + 模拟做T成交
   回执　　SENT/BLOCKED/EXPIRED/CANCEL_FAILED（同类折叠）+ 执行主体
-  巡诊　　逐笔 D+1~D+5 + 短线/中线/长线/ETF 过滤与做T具体 mode
+  巡诊　　已迁至「自动交易 → 巡诊」下的「paper 巡诊」「QMT 巡诊」（只读信号前向效果）
   策略效果　按天数 / 方向·主体·D+5分桶 / 逐票效果 三个 Tab，支持时间段与选股周期筛选
   可转债T+0　分「可转债做T」与「可转债选股」
 
@@ -453,6 +609,9 @@ _README_FALLBACK = """账户管理 · 使用说明
   · QMT 策略在运行 ≠ PC 授权心跳新鲜；心跳过期时新单 fail-closed
   · SENT ≠ 成交；成交为空可能只是已报未成交，看回执
   · 清空委托/回执默认只清界面；选连本地记录一起清会先备份到 tmp/qmt_clear_<时间>/
+  · 账户口径（2026-12-30）：持仓/账户 = QMT实盘 + paper模拟盘；工作台/选股/统计/策略
+    只作选股过程展示与巡诊，不写账户持仓统计；做T信号/做T巡诊针对 QMT实盘持仓；
+    巡诊统一放「自动交易 → 巡诊」（paper 巡诊 / QMT 巡诊），只读不写账户。
 """
 # 2026-11-28：worker 线程里 import _qmt_status/_qmt_sim_audit 依赖 smalltools 在 sys.path，
 # 必须在模块加载时就准备好（不能等 worker.run() 里才加，否则子线程首次 import 竞态失败）。
@@ -496,7 +655,7 @@ def _save_mon_cache(d):
         os.makedirs(os.path.dirname(_MON_CACHE), exist_ok=True)
         tmp = _MON_CACHE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump({'saved_at': time.strftime('%Y-%m-%d %H:%M:%S'), 'data': d},
+            json.dump({'ver': 3, 'saved_at': time.strftime('%Y-%m-%d %H:%M:%S'), 'data': d},
                       f, ensure_ascii=False, default=str)
         os.replace(tmp, _MON_CACHE)
     except Exception:  # noqa: BLE001
@@ -554,20 +713,31 @@ class _QmtWorker(QThread):
     """后台取数：collect / request_history / bridge_sim，避免主线程加载大JSON+COS网络假死。"""
     done = pyqtSignal(str, object)   # action, result
 
-    def __init__(self, action, parent=None):
+    def __init__(self, action, parent=None, light=False):
         super().__init__(parent)
         self.action = action
+        self.light = bool(light)
 
     def run(self):
         try:
             if self.action == 'refresh':
                 QS = _load_status()
-                d = QS.collect()
+                d = QS.collect(light=self.light)
                 d['_forward'] = {
                     o.get('code'): _forward_stats(o.get('code'), o.get('price'), o.get('time'))
                     for o in (d.get('orders') or {}).get('rows') or []
                 }
-                d['_patrol'] = _patrol_rows()
+                d['_patrol'] = (getattr(self.parent(), '_last', None) or {}).get('_patrol') \
+                    if self.light else _patrol_rows()
+                if d['_patrol'] is None:
+                    d['_patrol'] = _patrol_rows()
+                # paper 模拟盘持仓现价在后台线程取（QMT 优先→腾讯），主线程只渲染
+                try:
+                    _pcodes = list(_paper_position_details()[0].keys())
+                    from t import paper_data_source as _PDS
+                    d['_paper_quotes'], _pqsrc = _PDS.preferred_quotes(_pcodes)
+                except Exception:  # noqa: BLE001
+                    d['_paper_quotes'] = {}
                 try:
                     d['_signal_eval'] = _load_signal_eval().evaluate()
                 except Exception as _e:  # noqa: BLE001
@@ -621,15 +791,29 @@ class QmtMonitorTab(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
-        # 2026-12-22 用户口径修正：QMT 进入/切换即先显示上次缓存（秒开），
-        # 再后台自动刷新一次；右上角「🔄 刷新」可强制刷新。
+        # 2026-12-30 用户口径：先秒显缓存，再后台轻量刷新（不解析 90MB qmt_kline_store），
+        # 完成后自动更新界面；右上角「🔄 刷新」仍做全量重算。
         if self._last is None:
             self._load_cache_show()
-        # 2026-12-23：collect() 要解析 93MB qmt_kline_store + 逐笔巡诊，自动刷新节流提高到 90s，
-        # 避免频繁切页触发重活拖慢点击；手动「🔄 刷新」不受限。
-        if (self._worker is None or not self._worker.isRunning()) and \
-                time.time() - self._last_refresh_ts > 90:
-            self.refresh(manual=False)
+        if not getattr(self, '_auto_bg_done', False):
+            self._auto_bg_done = True
+            QTimer.singleShot(1200, self._auto_bg_refresh)
+
+    def _auto_bg_refresh(self):
+        try:
+            obj = _load_mon_cache() or {}
+            saved = str(obj.get('saved_at') or '')
+            fresh = False
+            try:
+                import datetime as _dt
+                fresh = (time.time() - _dt.datetime.strptime(saved, '%Y-%m-%d %H:%M:%S').timestamp()) < 300
+            except Exception:  # noqa: BLE001
+                fresh = False
+            if fresh and self._last is not None:
+                self.status.setText("缓存 %s ｜ 后台轻量复核中" % saved)
+            self.refresh(light=True)
+        except Exception:  # noqa: BLE001
+            pass
 
     # ── UI：扁平单页（2026-12-11 重设计）──────────────────────────
     def _init_ui(self):
@@ -651,7 +835,7 @@ class QmtMonitorTab(QWidget):
         lay.addWidget(self.status)
 
     def _build_header(self):
-        """2026-12-27 用户口径：QMT / 模拟盘 / PC账户 + 心跳 / 日志 / 总实盘闸 / 使用说明 / 刷新 同一行。"""
+        """2026-12-29 用户口径：QMT / 模拟盘 两视角 + 心跳 / 日志 / 总实盘闸 / 使用说明 / 刷新 同一行。"""
         row = self._build_account_scope()
         row.addSpacing(8)
         self.chip_src = self._chip("数据源 —")  # 保留属性，_render 仍可写
@@ -674,13 +858,15 @@ class QmtMonitorTab(QWidget):
         return row
 
     def _build_account_scope(self):
-        """2026-12-27 用户口径：删「账户视角」标签与点击后的文字描述，只留三账户切换按钮。"""
+        """2026-12-29 用户口径：PC账户已移除，只留 QMT / 模拟盘 两账户切换按钮。"""
         row = QHBoxLayout()
         row.setSpacing(6)
+        if self.acct_scope == "pc":
+            self.acct_scope = "sim"
         self.scope_group = QButtonGroup(self)
         self.scope_group.setExclusive(True)
         self.scope_btns = {}
-        for key, label in (("qmt", "QMT"), ("sim", "模拟盘"), ("pc", "PC账户")):
+        for key, label in (("qmt", "QMT"), ("sim", "模拟盘")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setChecked(key == self.acct_scope)
@@ -830,7 +1016,7 @@ class QmtMonitorTab(QWidget):
         self.seg_group = QButtonGroup(self)
         self.seg_group.setExclusive(True)
         self.seg_btns = []
-        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📈 巡诊", "📊 策略效果", "💴 可转债T+0")):
+        for i, label in enumerate(("📦 持仓", "📋 委托", "✅ 成交", "🧾 回执", "📊 策略效果", "💴 可转债T+0")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -847,7 +1033,7 @@ class QmtMonitorTab(QWidget):
             h.addWidget(b)
         h.addStretch(1)
         self.seg_btns[0].setChecked(True)
-        # 2026-12-25：账户维度过滤改由顶部「QMT / 模拟盘 / PC账户」三互斥控件统一承担，
+        # 2026-12-29：账户维度过滤改由顶部「QMT / 模拟盘」两互斥控件统一承担，
         # 本行不再重复放 4 个 chips；保留属性以兼容旧调用。
         self.pos_row_filter = "all"
         self._pos_color_of = None
@@ -864,20 +1050,14 @@ class QmtMonitorTab(QWidget):
              "买入时间", "买入价", "持日", "选股周期", "信号来源", "委托标记"])
         self.ord_tbl = self._mk_table(
             ["委托时间", "证券代码", "股票名称", "买卖", "委托价", "委托量",
-             "已成交", "委托金额", "状态", "标记", "备注",
-             "D+0收盘%", "D+1最高价/涨%", "D+2最高价/涨%", "D+3最高价/涨%", "D+4最高价/涨%", "D+5最高价/涨%",
-             "1分钟确认", "盈亏比"])
+             "已成交", "委托金额", "状态", "标记", "备注"] + PATROL_FWD_HEAD)
         self.fill_tbl = self._mk_table(
             ["成交时间", "证券代码", "股票名称", "方向", "成交价", "数量", "触发方式", "执行主体"])
         self.receipt_tbl = self._mk_table(
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
-        self.patrol_tbl = self._mk_table(
-            ["委托日", "代码", "股票名称", "执行主体", "委托价", "选股周期/做T模式",
-             "D+0最高%", "D+0高时点", "D+0最低%", "D+0低时点",
-             "D+0收盘%", "D+1最高价/涨%", "D+2最高价/涨%", "D+3最高价/涨%", "D+4最高价/涨%", "D+5最高价/涨%",
-             "1分钟确认", "盈亏比", "D+5收盘%", "最大回撤%"])
+        self.patrol_tbl = self._mk_table(PATROL_COMMON_HEAD)
         # 2026-12-25：账户管理双击股票 → 与持仓页一致的做T参数弹窗（含当天预测/走势/回溯）
-        self.pos_tbl.setToolTip("双击持仓行查看做T参数；右键设置「选股自动单」")
+        self.pos_tbl.setToolTip("双击持仓行或右键打开做T参数 / 选股自动单（持仓管理在「持仓」页双击/右键）")
         self.pos_tbl.itemDoubleClicked.connect(self._open_t_profile_row)
         # 2026-12-27 用户口径：账户管理→持仓表右键「选股自动单」（条件单）
         self.pos_tbl.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -896,8 +1076,8 @@ class QmtMonitorTab(QWidget):
         self._patrol_rows_cache = []
         self.patrol_group = "code"
         self.patrol_cycles = set()
-        for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl,
-                  self.patrol_tbl):
+        # 2026-12-30：巡诊迁至「自动交易→巡诊」，本页仅保留 持仓/委托/成交/回执 + 策略效果/可转债
+        for t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl):
             page = QWidget()
             v = QVBoxLayout(page)
             v.setContentsMargins(0, 4, 0, 0)
@@ -1175,7 +1355,6 @@ class QmtMonitorTab(QWidget):
         if getattr(self, "patrol_cycles", None) and rows:
             rows = [r for r in rows if len(r) > 5 and str(r[5]) in self.patrol_cycles]
         self._fill_table(self.patrol_tbl, rows)
-        self.seg_btns[4].setText("📈 巡诊 %d" % len(rows))
 
     def _live_gate_status(self):
         try:
@@ -1246,13 +1425,14 @@ class QmtMonitorTab(QWidget):
             table.resizeColumnsToContents()
             table.setProperty("_col_width_init", True)
 
-    def refresh(self, manual=False):
+    def refresh(self, manual=False, light=False):
         if self._worker is not None and self._worker.isRunning():
             self.status.setText("刷新中…（上一轮尚未完成）")
             return
-        self.status.setText("正在刷新持仓/委托/成交…")
+        self.status.setText("后台轻量刷新中…（已显示缓存）" if light else "正在刷新持仓/委托/成交…")
         # 2026-12-23 移除 processEvents() 嵌套事件循环（点击重入/卡顿来源）
-        self._worker = _QmtWorker('refresh', self)
+        self._worker = _QmtWorker('refresh', self, light=light)
+        self._worker._light = bool(light)
         self._worker.done.connect(self._on_worker_done)
         self._worker.start()
 
@@ -1325,6 +1505,9 @@ class QmtMonitorTab(QWidget):
         self._action_done(action)
         self._last_refresh_ts = time.time()
         self._render(result)
+        if getattr(self._worker, '_light', False):
+            self.status.setText("后台已更新 %s ｜ 点「🔄 刷新」全量重算" %
+                                time.strftime('%H:%M:%S'))
 
     def _ev_delete_selected(self):
         """删除当前策略效果 Tab 中选中行（仅当前视图，刷新/筛选后恢复）。"""
@@ -1394,7 +1577,7 @@ class QmtMonitorTab(QWidget):
                rkey, ckey, len(samples),
                win.get("first") or "—", win.get("last") or "—",
                (ev.get("generated_at") or "—")[11:]))
-        self.seg_btns[5].setText("📊 策略效果 %d" % int(ev.get("sample_n") or 0))
+        self.seg_btns[4].setText("📊 策略效果 %d" % int(ev.get("sample_n") or 0))
 
         def _n(v, fmt="%+.2f", none="—"):
             if v is None:
@@ -1525,7 +1708,7 @@ class QmtMonitorTab(QWidget):
             (res.get("sample_n") or 0, "观察" if not res.get("live") else "实盘",
              res.get("minute_codes") or 0, _n(t0.get("win"), "%.1f"),
              _n(t0.get("mean")), _n(t0.get("pl"), "%.2f"), res.get("daily_status") or ""))
-        self.seg_btns[6].setText("💴 可转债T+0 %d" % int(res.get("sample_n") or 0))
+        self.seg_btns[5].setText("💴 可转债T+0 %d" % int(res.get("sample_n") or 0))
         crows = []
         for code, row in (res.get("by_code") or {}).items():
             x = row.get("t0") or {}
@@ -1595,14 +1778,12 @@ class QmtMonitorTab(QWidget):
             self.cb_pick_summary.setText("可转债选股读取失败：%s" % str(_e)[:120])
 
     def _scope_payloads(self, d, ctx):
-        """按 QMT / 模拟盘 / PC账户 分别组装持仓、巡诊与金额。"""
+        """按 QMT / 模拟盘 分别组装持仓、巡诊与金额。"""
         all_pos = d.get('positions') or []
         all_attr = d.get('pos_patrol') or []
         is_qmt = lambda r: bool(r.get('real')) or 'QMT' in str(r.get('source') or '')
         qmt_pos = [p for p in all_pos if is_qmt(p)]
         qmt_attr = [r for r in all_attr if is_qmt(r)]
-        pc_pos = [p for p in all_pos if not is_qmt(p)]
-        pc_attr = [r for r in all_attr if not is_qmt(r)]
         pm = d.get('positions_meta') or {}
 
         def _attr_map(rows):
@@ -1612,7 +1793,7 @@ class QmtMonitorTab(QWidget):
                 if c:
                     m[c] = r
             return m
-        qmt_amap, pc_amap = _attr_map(qmt_attr), _attr_map(pc_attr)
+        qmt_amap = _attr_map(qmt_attr)
 
         def pos_row(p, src=None, amap=None):
             a = (amap or {}).get(str(p.get('code') or '')[-6:]) or {}
@@ -1640,54 +1821,78 @@ class QmtMonitorTab(QWidget):
                 'note': "QMT 账户",
                 'meta_tip': ctx['_meta_tip'],
             },
-            'pc': {
-                'pos_rows': [pos_row(p, amap=pc_amap)[0] for p in pc_pos],
-                'patrol_rows': _scope_patrol_rows('pc'),
-                'amount': sum(float(p.get('mkt_val') or 0) for p in pc_pos),
-                'amount_sub': "PC 台账（未成交持仓）",
-                'mv': sum(float(p.get('mkt_val') or 0) for p in pc_pos),
-                'pnl': sum(float(p.get('pnl') or 0) for p in pc_pos),
-                'cost': sum(float(p.get('avg') or 0) * float(p.get('qty') or 0) for p in pc_pos),
-                'ord_n': len(pc_pos), 'ord_sub': "台账条目",
-                'fill_n': 0, 'fill_sub': "台账不接成交",
-                'note': "PC账户",
-                'meta_tip': "PC账户与 QMT 账户已分离。",
-            },
         }
-        # 模拟账户：paper 账户 + 策略信号影子持仓
-        sim_pos, sim_logs = {}, []
-        sim_total, sim_cash = 0.0, 0.0
-        try:
-            from ui.gui.paper_monitor_tab import PaperMonitorTab
-            sim_pos, sim_logs = PaperMonitorTab._shadow_data(None)
-            from ui import auto_jobs as AJ
-            acc = AJ.JobEngine('paper', dry_run=True).account() or {}
-            sim_total = float(acc.get('total_value') or 0)
-            sim_cash = float(acc.get('cash') or 0)
-        except Exception:  # noqa: BLE001
-            pass
-        srows, smv = [], 0.0
-        for code, p in sorted((sim_pos or {}).items()):
+        # 模拟账户：paper 纸面持仓（与 APK 推送同源）+ 实时价/盈亏/信号归因
+        sim_pos, sim_meta = _paper_position_details()
+        pq = (ctx or {}).get('_paper_quotes') or {}
+        if not pq:
+            try:
+                from t import paper_data_source as _PDS
+                pq = _PDS.qmt_quotes(list(sim_pos.keys())) or {}
+            except Exception:  # noqa: BLE001
+                pq = {}
+
+        def _paper_quote(code, secid):
+            for k in (code, secid, ('sh' + code if code[0] in '569' else 'sz' + code)):
+                v = pq.get(k)
+                if isinstance(v, dict) and float(v.get('price') or 0) > 0:
+                    return v
+            return {}
+
+        srows, smv, spnl, scost = [], 0.0, 0.0, 0.0
+        for code, p in sorted(sim_pos.items()):
             qty = int(p.get('qty') or 0)
             cost = float(p.get('cost') or 0)
             if qty <= 0:
                 continue
-            smv += qty * cost
+            q = _paper_quote(code, p.get('secid') or '')
+            cur = float(q.get('price') or 0) or cost
+            mv = qty * cur
+            pnl = (cur - cost) * qty
+            smv += mv
+            scost += qty * cost
+            spnl += pnl
+            m = sim_meta.get(code) or {}
+            bt = str(m.get('buy_time') or '')
+            bp = float(m.get('buy_price') or 0) or cost
+            try:
+                hd = int((time.mktime(time.strptime(time.strftime('%Y-%m-%d'), '%Y-%m-%d')) -
+                          time.mktime(time.strptime(bt[:10], '%Y-%m-%d'))) / 86400) if bt else '-'
+            except Exception:  # noqa: BLE001
+                hd = '-'
             nm = resolve_name(code, fallback=p.get('name') or code, strict=False)
-            srows.append([code, nm, qty, qty, '%.3f' % cost, '%.3f' % cost,
-                          '%.0f' % (qty * cost), '—', '—', '—', '模拟盘']
-                         + ['—'] * 6)
+            srows.append([code, nm, qty, qty, '%.3f' % cost, '%.3f' % cur,
+                          '%.0f' % mv, '%+.2f' % pnl,
+                          ('%+.2f%%' % ((cur / cost - 1) * 100)) if cost > 0 else '—',
+                          ('%+.2f%%' % float(q['chg_pct'])) if q.get('chg_pct') else '—',
+                          '模拟盘·paper', bt or '—',
+                          ('%.3f' % bp) if bp > 0 else '—', hd,
+                          m.get('period') or '—', m.get('pick_source') or '—',
+                          m.get('order_tag') or '—'])
+        try:
+            from ui import auto_jobs as AJ
+            acc = AJ.JobEngine('paper', dry_run=True).account() or {}
+            base_cash = float(acc.get('cash') or 0) or 200000.0
+        except Exception:  # noqa: BLE001
+            base_cash = 200000.0
+        sim_cash = max(0.0, base_cash - scost)
+        sim_total = sim_cash + smv
+        try:
+            from ui.gui.paper_monitor_tab import PaperMonitorTab
+            _shadow_pos, sim_logs = PaperMonitorTab._shadow_data(None)
+        except Exception:  # noqa: BLE001
+            sim_logs = []
         out['sim'] = {
             'pos_rows': srows,
             'patrol_rows': _scope_patrol_rows('sim'),
             'amount': sim_total,
             'amount_sub': "可用 %s" % _fmt_money(sim_cash),
-            'mv': smv, 'pnl': 0.0, 'cost': smv,
+            'mv': smv, 'pnl': spnl, 'cost': scost,
             'ord_n': len(sim_logs), 'ord_sub': "策略信号",
             'fill_n': sum(1 for r in sim_logs if str(r.get('side') or '') == 'buy'),
             'fill_sub': "买入信号 %d" % sum(1 for r in sim_logs if str(r.get('side') or '') == 'buy'),
-            'note': "模拟盘",
-            'meta_tip': "模拟盘仅记录策略信号；与 QMT、PC账户严格分离。",
+            'note': "模拟盘·paper",
+            'meta_tip': "paper 模拟账户：选股信号纸面持仓（与 APK 同源，QMT 实时价优先），与 QMT 真账户分离。",
         }
         return out
 
@@ -1912,6 +2117,7 @@ class QmtMonitorTab(QWidget):
             'deals_n': deals_n, 'receipts_n': _receipts_shown,
             'diag': _diag + ("；异常回执 %d" % abnormal if abnormal else ""),
             '_meta_tip': _meta_tip, '_stale': _stale,
+            '_paper_quotes': d.get('_paper_quotes') or {},
         })
 
         def _ord_color(j, v, r):

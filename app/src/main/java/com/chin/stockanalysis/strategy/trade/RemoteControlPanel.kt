@@ -1043,9 +1043,9 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
         // 不再需要手动下载候选。
         // 2026-11-06：PC 推送（选股/做T）→ 结构化 JSON → 表格 + 图表
         // 2026-11-07：手动下载也立即把 items.picks 写入「持仓 → pc 精选」。
-        row("选股结果", "只取 picks + tplan → pc 精选 + 做T计划", "下载", "push_latest.json") {
+        row("选股结果", "只取 picks + tplan → paper 模拟账户 + 做T计划", "下载", "push_latest.json") {
             val (n, m) = com.chin.stockanalysis.daemon.PushBundleIngest.ingestLite(ctx, force = true)
-            Result.success("已下载选股结果 · pc 精选 $n 只 · 做T消息 $m 条")
+            Result.success("已下载选股结果 · paper 模拟账户 $n 只 · 做T消息 $m 条")
         }
         // 2026-12-09：原来整包里的雷达/板块池/期货/长线价值表另开一项，
         // 只在需要这些数据时下载，避免「选股/做T」被大包拖慢。
@@ -1113,10 +1113,11 @@ class RemoteControlPanel(context: Context, private val compact: Boolean = false)
             cosKey = cfg.ambushTop5Key) {
             cloud.downloadAmbushTop5(cfg)
         }
-        // 2026-12-24：与「高息扫描 / 雷达TOP10」并列；只突出验证最优的「扫描股票池·波段低吸」
-        row("扫描股票池 + 波段低吸", "PC 股池波段低吸扫描(D+5 54.6% / PF1.06 最优) + 当日埋伏名单 → 埋伏/雷达页",
-            "下载", "ambush_source_stats.json", cosKey = "ambush_source_stats.json") {
-            cloud.downloadJsonTo(cfg, "ambush_source_stats.json", "ambush_source_stats.json", "扫描股票池 + 波段低吸")
+        // 2026-12-31 用户口径：APK 备选池埋伏保留本机自己算；远程下载拉 PC 1m 分时计算出的
+        // 买点与 D+1~D+5 纯最高价巡诊结果，供对照，不收窄 APK 本机扫描范围。
+        row("备选池埋伏分时巡诊", "PC 1m 分时买点/最高价巡诊 → 对照参考（APK 仍本机自算）",
+            "下载", "resonance_ambush_minute.json", cosKey = "resonance_ambush_minute.json") {
+            cloud.downloadJsonTo(cfg, "resonance_ambush_minute.json", "resonance_ambush_minute.json", "备选池埋伏分时巡诊")
         }
         // 2026-12-14 用户口径：康波周期**按需下载**（不随每日推送；PC kondratieff.py --upload）
         row("康波周期", "kondratieff → 统计页「十一、🌊 康波周期」+ 波形页（约 30KB，点了才拉）",

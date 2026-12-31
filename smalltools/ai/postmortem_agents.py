@@ -193,13 +193,13 @@ def _load_engine_ledger(rows):
                     "asof": asof, "code": code,
                     "name": pk.get("name") or "",
                     "period": pk.get("period") or "",
-                    "src": "pc_ledger",
+                    "src": "pick_ledger",
                     "state": state,
                 })
 
 
 def _load_apk_orders(rows):
-    """APK 选股台账（data/apk_picks/orders.jsonl，apk_picks.py 归档）—— 与 PC 台账合并扩样本。"""
+    """APK 选股台账（data/apk_picks/orders.jsonl，apk_picks.py 归档）—— 与共用选股账本合并扩样本。"""
     if not os.path.exists(APK_ORDERS):
         return
     with open(APK_ORDERS, encoding="utf-8") as f:

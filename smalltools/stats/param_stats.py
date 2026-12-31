@@ -40,7 +40,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 ORDERS = os.path.join(ROOT, "data", "apk_picks", "orders.jsonl")
-PC_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
+PICK_LEDGER = os.path.join(ROOT, "data", "selection_records", "engine_live", "pick_ledger.jsonl")
 OUT = os.path.join(ROOT, "data", "stats", "param_stats.json")
 HORIZONS = (1, 3, 5, 10)
 WIN_T = 1.0
@@ -142,7 +142,7 @@ def main():
     a = ap.parse_args()
 
     orders = _load_jsonl(ORDERS)
-    pc = _load_jsonl(PC_LEDGER)
+    pc = _load_jsonl(PICK_LEDGER)
     if a.start:
         orders = [o for o in orders if (o.get("trade_date") or "")[:10] >= a.start]
         pc = [e for e in pc if str(e.get("asof") or "")[:10] >= a.start]
@@ -176,7 +176,7 @@ def main():
     out = {"generated_at": __import__("datetime").date.today().isoformat(),
            "window": {"start": a.start, "end": a.end},
            "orders": len(orders), "usable": len(rows), "th_win": WIN_T, "th_qual": QUA_T,
-           "by_score": {}, "by_period": {}, "by_factor": {}, "pc_ledger": {}}
+           "by_score": {}, "by_period": {}, "by_factor": {}, "selection_rounds": {}}
 
     # ① score 分档
     for lo, hi, label in SCORE_BUCKETS:
@@ -202,13 +202,14 @@ def main():
             d[("d%d" % h)] = {"has": _agg(hx), "hasNot": _agg(nx)}
         out["by_factor"][nm] = d
 
-    # ④ PC 台账：三态 × 参数版本（引擎指纹）覆盖的轮次
+    # ④ 选股轮次（paper/QMT 共用的 pick_ledger.jsonl，非 PC 账户台账）：
+    #    三态 × 参数版本（引擎指纹）覆盖的轮次
     st = {}
     for e in pc:
         s = e.get("state") or "?"
         st[s] = st.get(s, 0) + 1
-    out["pc_ledger"] = {"rounds": len(pc), "state_dist": st,
-                        "has_params": sum(1 for e in pc if e.get("rules"))}
+    out["selection_rounds"] = {"rounds": len(pc), "state_dist": st,
+                               "has_params": sum(1 for e in pc if e.get("rules"))}
 
     # ── 打表 ──
     print("APK 选股记录 %d 条，其中可算前向 %d 条（%d 只票）  赚≥%.1f%% 合格≥%.1f%%"
@@ -241,8 +242,8 @@ def main():
               % (nm, has["n"], has["win%"], has["avg"], no["n"], no["win%"], no["avg"],
                  has["win%"] - no["win%"]))
     print("-" * 96)
-    print("④ PC 台账 %d 轮：三态分布 %s ｜ 带拟合参数 %d 轮"
-          % (len(pc), st or "—", out["pc_ledger"]["has_params"]))
+    print("④ 选股轮次(paper/QMT共用) %d 轮：三态分布 %s ｜ 带拟合参数 %d 轮"
+          % (len(pc), st or "—", out["selection_rounds"]["has_params"]))
     if not rows:
         print("（提示：orders.jsonl 的日期均晚于本机 K 线末日 → 暂无可算前向；等 K 线更新后再跑）")
 

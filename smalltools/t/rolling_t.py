@@ -301,12 +301,15 @@ def plan_t(h, state=None, lot=LOT, diag=None):
     else:
         step = prof.get('spread') or dyn.get('best_spread')
         q_pref = int(prof.get('lot') or 0)
-    # 2026-12-26 预检：588170 等低价 ETF 的 step 统一限定 0.01~0.02（0.005 提频不提胜率）
-    try:
-        from t import t_preflight as TPF
-        step = TPF.clamp_step(full, px, step)
-    except Exception:  # noqa: BLE001
-        pass
+    # 2026-12-26 预检：动态档低价 ETF 的 step 统一限定 0.01~0.02（0.005 提频不提胜率）；
+    # 2026-12-29：用户确认的 QMT 1m | A 单档固定静态档案（dynamic_tier=False）不再夹到 0.01，
+    # 否则 588170 entry0.3%/tgt0.6% 映射出的 0.006 step 会被强制放大。
+    if prof.get('dynamic_tier', True):
+        try:
+            from t import t_preflight as TPF
+            step = TPF.clamp_step(full, px, step)
+        except Exception:  # noqa: BLE001
+            pass
     if step and step > 0:
         # 高抛=现价+step/2，低吸=高抛-step，按最小报价单位对齐
         sell = round(round(px + step / 2.0, nd) / tick) * tick
@@ -484,6 +487,16 @@ def plan_forward_t(h, state=None, diag=None):
     slope_pct = (cl[-1] / cl[0] - 1.0) * 100.0
     if slope_pct < -0.30:
         return None   # 2min 仍持续下行 → 不接飞刀
+    # 2026-12-31 方向分流：快速上冲且站上 VWAP 时反T高抛，禁止用目标卖价反推低吸单
+    try:
+        from t import t_timing_split as TS
+        _jd = TS.judge(c6, bars=_bars, price=px)
+        if _jd.get("action") == "ETF_REV":
+            return None
+        if _jd.get("action") == "HOLD":
+            return None
+    except Exception:  # noqa: BLE001
+        pass
     if tgt <= px:
         return None
     _qr = prof.get('sell_qty_range') or [20000, 40000]

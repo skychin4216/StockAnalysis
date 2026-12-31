@@ -71,19 +71,27 @@ RISK_DOWN_DD = -0.03
 
 
 class Order(object):
-    __slots__ = ("symbol", "side", "price", "qty", "order_type", "reason")
+    __slots__ = ("symbol", "side", "price", "qty", "order_type", "reason", "request_id")
 
-    def __init__(self, symbol, side, qty, price=0.0, order_type="limit", reason=""):
+    def __init__(self, symbol, side, qty, price=0.0, order_type="limit", reason="",
+                 request_id=None):
         self.symbol = symbol                # sh600000
         self.side = side.lower()            # buy / sell
         self.price = float(price or 0)
         self.qty = int(qty)
         self.order_type = order_type        # limit / market
         self.reason = reason
+        # 2026-12-30：意图生成即分配不可变 request_id，贯穿风控/网关/回报/拦截记录
+        try:
+            from qmt import request_id as _RID
+            self.request_id = str(request_id or _RID.new())
+        except Exception:  # noqa: BLE001
+            self.request_id = str(request_id or "")
 
     def to_dict(self):
         return {"symbol": self.symbol, "side": self.side, "price": self.price,
-                "qty": self.qty, "order_type": self.order_type, "reason": self.reason}
+                "qty": self.qty, "order_type": self.order_type, "reason": self.reason,
+                "request_id": self.request_id}
 
 
 def risk_check(orders, positions, account):
@@ -213,6 +221,9 @@ class TradeGateway(object):
         if not self.dry_run and total <= 0:
             # 2026-11-19 审查修：旧版引用未定义的 rej 抛 UnboundLocalError，记账全丢
             rej = [(o, "🛡 账户资产查询失败(total<=0)：风控拒绝，防误下单") for o in orders]
+            for o, why in rej:
+                self._log({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
+                           "order": o.to_dict(), "request_id": o.request_id, "rejected": why})
             ok = []
             return {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
                     "dry_run": self.dry_run, "filled": [], "ok": [], "rejected": rej}
@@ -242,7 +253,7 @@ class TradeGateway(object):
         for o in ok:
             rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
                    "dry_run": self.dry_run, "order": o.to_dict(),
-                   "reason": o.reason or reason}
+                   "request_id": o.request_id, "reason": o.reason or reason}
             if not self.dry_run:
                 try:
                     rec["result"] = self._do_place(o)
@@ -250,6 +261,8 @@ class TradeGateway(object):
                     rec["result"] = {"ok": False, "err": "%s: %s" % (type(e).__name__, e)}
             else:
                 rec["result"] = {"ok": True, "note": "dry_run 未真实报单"}
+            if isinstance(rec["result"], dict):
+                rec["result"]["request_id"] = o.request_id
             self._log(rec)
             # 2026-11-19 审查修：只有 result.ok=True 才算成功，失败单进 rejected
             if rec["result"].get("ok"):
@@ -258,7 +271,7 @@ class TradeGateway(object):
                 failed.append((o, "报单失败：%s" % rec["result"].get("err", rec["result"])))
         for o, why in list(rej) + failed:
             self._log({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "gateway": self.name,
-                       "order": o.to_dict(), "rejected": why})
+                       "order": o.to_dict(), "request_id": o.request_id, "rejected": why})
         return {"ok": filled, "rejected": [(o.to_dict(), w) for o, w in list(rej) + failed],
                 "dry_run": self.dry_run}
 
@@ -502,12 +515,14 @@ class QmtGateway(TradeGateway):
         # 与做T/解套的 STEXIT| 区分，避免被 QMT 侧「仅限 QMT 已入选股票」闸误拦
         o = _QBO.build_order(code6, "", order.side, order.qty, order.price,
                               reason=order.reason or "trade_gateway",
-                              source="trade_gateway", tag_prefix="AUTO")
+                              source="trade_gateway", tag_prefix="AUTO",
+                              request_id=getattr(order, "request_id", None))
         if not o:
             return {"ok": False, "error": "构造桥接订单失败（代码/数量/价格非法）"}
         res = _QBO.submit_sell_orders([o], reason=order.reason or "trade_gateway")
         ok = bool(res.get("ok"))
         return {"ok": ok, "route": res.get("route"), "order_id": o.get("id"),
+                "request_id": o.get("request_id"),
                 "reasons": res.get("reasons"), "submitted": res.get("submitted")}
 
     def _bridge_positions(self):

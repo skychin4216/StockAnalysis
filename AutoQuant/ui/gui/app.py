@@ -1399,16 +1399,28 @@ class MainWindow(QMainWindow):
         def _mk_ambush_patrol():
             from ui.gui.ambush_patrol_tab import AmbushPatrolTab
             return AmbushPatrolTab()
+        # 2026-12-30：改名「备选埋伏巡诊」，与 APK 备选池埋伏口径一致
         try:
             self.auction_patrol_tab = LazyTab(_mk_auction_patrol, "竞价龙头巡诊")
             right_panel.addTab(self.auction_patrol_tab, "竞价龙头巡诊")
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 竞价龙头巡诊 tab 加载失败(不影响其它页): {_e}")
         try:
-            self.ambush_patrol_tab = LazyTab(_mk_ambush_patrol, "股池埋伏巡诊")
-            right_panel.addTab(self.ambush_patrol_tab, "股池埋伏巡诊")
+            self.ambush_patrol_tab = LazyTab(_mk_ambush_patrol, "备选埋伏巡诊")
+            right_panel.addTab(self.ambush_patrol_tab, "备选埋伏巡诊")
         except Exception as _e:  # noqa: BLE001
-            print(f"[gui] 股池埋伏巡诊 tab 加载失败(不影响其它页): {_e}")
+            print(f"[gui] 备选埋伏巡诊 tab 加载失败(不影响其它页): {_e}")
+        # 2026-12-30 用户口径：账户管理→巡诊移入「自动交易 → 巡诊」，拆 paper 巡诊 / QMT 巡诊
+        def _mk_scope_patrol(scope):
+            from ui.gui.patrol_scope_tab import PatrolScopeTab
+            return PatrolScopeTab(scope)
+        for scope, title in (("paper", "paper 巡诊"), ("qmt", "QMT 巡诊")):
+            try:
+                tab = LazyTab(lambda s=scope: _mk_scope_patrol(s), title)
+                setattr(self, ("paper_patrol_tab" if scope == "paper" else "qmt_patrol_tab"), tab)
+                right_panel.addTab(tab, title)
+            except Exception as _e:  # noqa: BLE001
+                print(f"[gui] {title} 加载失败(不影响其它页): {_e}")
 
         # 2026-12-08 用户口径：exe 不再单列「共振埋伏」「共振交易」两页 ——
         # APK 已于 2026-11-16 把共振埋伏并入「雷达 TOP10」（共振≥3 为必要条件 + 共振列），
@@ -1501,7 +1513,7 @@ class MainWindow(QMainWindow):
         try:
             from ui.gui.apk_layout import LazyTab
             from ui.gui.qmt_monitor_tab import QmtMonitorTab as _QmtMonitorTab
-            # 2026-12-25 用户口径：QMT 页改名「账户管理」，内含 QMT / 模拟盘 / PC账户 三视角；
+            # 2026-12-29 用户口径：QMT 页改名「账户管理」，内含 QMT / 模拟盘 两视角（PC账户已移除）；
             # 原「模拟盘」独立页删除（模拟盘数据已并入账户管理）。
             self.qmt_monitor_tab = LazyTab(lambda: _QmtMonitorTab(), "账户管理")
             right_panel.addTab(self.qmt_monitor_tab, "账户管理")
@@ -1646,14 +1658,51 @@ class MainWindow(QMainWindow):
         # 状态栏
         import logging as _logging
         # 2026-12-23：APK 备选池/雷达/龙头/板块都有「埋伏」按钮（点开强共振埋伏扫描面板），
-        # exe 同步：这四个页面顶部统一加「🎯埋伏」按钮，跳到「股池埋伏巡诊」并触发扫描。
+        # exe 同步：这四个页面顶部统一加「🎯埋伏」按钮，跳到「备选埋伏巡诊」并触发扫描。
         def _goto_ambush():
             try:
-                idx = right_panel.indexOf(self.ambush_patrol_tab)
-                if idx < 0:
+                # 2026-12-30 修：regroup_like_apk 重排后「备选埋伏巡诊」在「自动交易」分组的
+                # 内层 QTabWidget 里，right_panel.indexOf() 恒为 -1 → 按钮静默无反应。
+                # 用 goto_deep 逐级跳转，先立即 reload 展示已有巡诊，再按需后台重扫。
+                from ui.gui.apk_layout import goto_deep
+                from PyQt5.QtCore import QTimer
+                from PyQt5.QtWidgets import QTabWidget
+                if not goto_deep(right_panel, "备选埋伏巡诊"):
                     return
-                right_panel.setCurrentIndex(idx)
-                self.ambush_patrol_tab.rescan()
+                real = getattr(self.ambush_patrol_tab, "_lazy_real", None)
+                if real is None and hasattr(self.ambush_patrol_tab, "_ensure_real"):
+                    real = self.ambush_patrol_tab._ensure_real()
+                if real is None:
+                    return
+                real.reload()
+
+                def _select_ambush_exact():
+                    # 直接按 widget 指针选中其父 QTabWidget，并逐级把祖先切到该分支
+                    p = self.ambush_patrol_tab.parentWidget()
+                    while p is not None and not isinstance(p, QTabWidget):
+                        p = p.parentWidget()
+                    if p is None:
+                        return
+                    i = p.indexOf(self.ambush_patrol_tab)
+                    if i >= 0:
+                        p.setCurrentIndex(i)
+                    anc = p.parentWidget()
+                    while anc is not None:
+                        if isinstance(anc, QTabWidget):
+                            j = anc.indexOf(p)
+                            if j >= 0:
+                                anc.setCurrentIndex(j)
+                            p = anc
+                        anc = anc.parentWidget()
+                QTimer.singleShot(200, _select_ambush_exact)
+                from ui.paths import repo_data_dir
+                import time as _time
+                p = os.path.join(repo_data_dir(), "picks", "resonance_ambush.json")
+                age = _time.time() - os.path.getmtime(p) if os.path.isfile(p) else 1e9
+                if age > 86400:
+                    real.rescan()
+                else:
+                    real.status.setText("已显示最新备选埋伏巡诊；如需全池重算请点「重算全池」")
             except Exception:  # noqa: BLE001
                 pass
         # 2026-12-24 修：上面的 tab 全是 LazyTab，直接取 .layout() 只会拿到「加载中」占位布局，
@@ -3085,6 +3134,12 @@ def main():
     app = QApplication(sys.argv)
     _boot_mark('QApplication ok, platform=%s' % app.platformName())
     app.setStyle('Fusion')
+    # 2026-12-28：全局复制（QLabel 鼠标可选、表格 Ctrl+C），一处覆盖所有页面
+    try:
+        from ui.gui.copy_support import install_global_copy
+        install_global_copy(app)
+    except Exception:  # noqa: BLE001
+        pass
     _boot_mark('setStyle ok')
     _ensure_defender_exclusion()
     _boot_mark('defender-exclusion ok')

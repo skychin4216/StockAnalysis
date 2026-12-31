@@ -390,12 +390,11 @@ class ReviewTab(QWidget):
                        "note": "来源手机镜像 %s 的 real_positions；现价取 kline_store 最新收盘" % mirror})
 
     def _ledger_pick_fallback(self, days=7):
-        """回退：PC 选股台账 `pick_ledger.jsonl`（{asof, picks:[{secid,name,period,close}]}）
+        """回退：paper/QMT 共用选股账本 `pick_ledger.jsonl`（{asof, picks:[{secid,name,period,close}]}）
         → APK精选同形行（stock_code / stock_name / buy_price / trade_date / quantity）。
 
-        2026-10-30 修 bug：手机 `strategy_trade_orders` 近一个月为空（归档断流），
-        `data/apk_picks/orders.jsonl` 一直停在 2026-09-21，用户看到「选股选到的票
-        没更新到 APK 精选」。这里用 PC 台账兜底，保证 PC 选股也能出现在本段。
+        2026-12-30：PC账户已移除，本账本是 paper 与 QMT 同一份选股流程的输入端，
+        继续按周期保留选股信号用于巡诊，不再冠以「PC 台账」。
         """
         p = os.path.join(_data_dir(), "selection_records", "engine_live", "pick_ledger.jsonl")
         if not os.path.isfile(p):
@@ -429,7 +428,7 @@ class ReviewTab(QWidget):
                 out[c0] = {"stock_code": c0, "stock_name": resolve_name(c0, fallback=x.get("name")),
                            "buy_price": x.get("close") or 0, "trade_date": d0,
                            "quantity": x.get("qty") or x.get("quantity") or 0,
-                           "order_type": x.get("period") or "", "src": "pc_ledger"}
+                           "order_type": x.get("period") or "", "src": "pick_ledger"}
         return out, ("PC 选股台账 pick_ledger.jsonl 近 %d 个有票交易日（%s~%s）"
                      % (len(days_list), days_list[0], days_list[-1]))
 

@@ -629,7 +629,7 @@ def account_label(acc):
         return acc or "apk 精选"
 
 
-def build_rows(is_tt=True, store=None, only_mode=None):
+def build_rows(is_tt=True, store=None, only_mode=None, include_paper=False):
     """生成做T/解套表全部行（供 GUI 与自检共用）。
 
     返回 list[dict]：kind=account/row；account 行带 success_rate。
@@ -679,6 +679,25 @@ def build_rows(is_tt=True, store=None, only_mode=None):
             by_acc["qmt_live"] = _rows
     except Exception:  # noqa: BLE001
         pass
+    # 2026-12-30 统一账户口径：持仓/账户页同时展示 QMT实盘 + paper模拟盘。
+    # paper 持仓取与推送 APK / holdings_accounts.json 同一事实源 paper_holdings_section()，
+    # 只读纸面信号，不写 holdings.json，不参与做T信号/真实下单。
+    if include_paper:
+        try:
+            from push.push_bundle import paper_holdings_section as _paper_section
+            _prows = []
+            for r in (_paper_section().get("rows") or []):
+                _c6 = str(r[0] or "")[-6:]
+                if len(_c6) != 6:
+                    continue
+                _prows.append({"code": _c6, "name": r[1] or _c6,
+                               "qty": int(r[2] or 0), "avg": float(r[3] or 0.0),
+                               "account": "paper", "mode": "manual",
+                               "note": "paper模拟账户·选股信号"})
+            if _prows:
+                by_acc["paper"] = _prows
+        except Exception:  # noqa: BLE001
+            pass
     # 2026-12-11：本机 kline_store 未收录的票（如 ETF/新股）不要显示现价 0 / 盈亏 -100%，
     # 用 TENcent/实时批量兜底；仍取不到则现价为空、盈亏 0，绝不伪造 -100%。
     # 2026-12-16：原只对缺 K 线票联网，避免拖慢 GUI（已改后台线程 + 3~5s timeout）。

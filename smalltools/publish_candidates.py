@@ -87,6 +87,13 @@ try:  # noqa: E402 - 换手/量比档位标注（旧包缺失时静默降级，�
 except Exception:  # pragma: no cover
     _QUOTE_OK = False
 
+try:  # noqa: E402 - 2026-12-31 通用指标 pipeline（KDJ/MACD/OBV/BOLL）
+    from signals import indicator_pipeline as _IP
+    from signals import indicator_gate as _IG
+    _IG_OK = True
+except Exception:  # pragma: no cover
+    _IG_OK = False
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if getattr(sys, "frozen", False):
@@ -1329,6 +1336,33 @@ def build_candidates(cache, industry, ctx=None):
     except Exception as _e:  # noqa: BLE001
         print("[冷门板块闸门] 跳过：%s" % _e)
 
+    # 2026-12-31：备选池埋伏结果注入四周期选股（可一键切换输入源；按五年 A/B 实证）
+    try:
+        from resonance import ambush_usecase_filter as _AUF
+        groups, _auf_note = _AUF.apply(groups)
+        if _auf_note:
+            print("[备选池埋伏注入] %s" % _auf_note)
+    except Exception as _e:  # noqa: BLE001
+        print("[备选池埋伏注入] 跳过：%s" % _e)
+
+    # 2026-12-31：分板块基本面质量软加权（主板PE≤50/创业≤80/科创≤150，均不亏损）
+    try:
+        from resonance import board_quality_usecase as _BQU
+        groups, _bq_note = _BQU.apply(groups)
+        if _bq_note:
+            print("[分板块质量] %s" % _bq_note)
+    except Exception as _e:  # noqa: BLE001
+        print("[分板块质量] 跳过：%s" % _e)
+
+    # 2026-12-31：四周期统一指标硬闸（KDJ K下穿D / MACD刚变绿）+ OBV&BOLL 软加分
+    try:
+        from signals import indicator_gate_usecase as _IGU
+        groups, _ig_note = _IGU.apply(groups, cache)
+        if _ig_note:
+            print("[指标闸] %s" % _ig_note)
+    except Exception as _e:  # noqa: BLE001
+        print("[指标闸] 跳过：%s" % _e)
+
     # 2026-11-19 用户最终口径：APK 没有板块轮动/预备队候选组（龙头/行业/概念页东财直连，
     # 选股走 common+三周期+基金+首板+缩量）。PC 的 prepared/rotation 全部删除，
     # 字段保留空数组仅为兼容下游读取（所有 `or []` 自动跳过，零崩溃）。
@@ -2316,6 +2350,29 @@ def _tech_cells(tech="", snaps=None):
                 d["vol"] = vol
         except Exception:
             pass
+        # 2026-12-31：KDJ 显式给出 K/D 上下穿，MACD 标「刚变绿」，OBV/BB 标均线上方/上穿
+        if _IG_OK:
+            try:
+                g = _IP.run_one(snaps)
+                if g.get("macd_label"):
+                    d["macd"] = g["macd_label"]
+                if g.get("kdj_label"):
+                    d["kdj"] = g["kdj_label"]
+                ob = g.get("obv_bb") or {}
+                ob_label = ob.get("label") or ""
+                parts = ob_label.split("·")
+                if len(parts) >= 2:
+                    _o = parts[0].replace("OBV", "")
+                    if "上穿均" in _o or not d["obv"]:
+                        d["obv"] = parts[0] if not d["obv"] else _o
+                    else:
+                        d["obv"] = "%s·%s" % (d["obv"], _o)
+                    if d["boll"]:
+                        d["boll"] = "%s·%s" % (d["boll"], parts[1])
+                    else:
+                        d["boll"] = parts[1]
+            except Exception:
+                pass
     return [d["rsi"], d["sar"], d["macd"], d["obv"],
             d["kdj"], d["boll"], d["sq"], d["to"], d["vr"], d["vol"]]
 
@@ -3344,14 +3401,17 @@ def _readable_sec_lines(sec):
     out = [title] if title else []
 
     def _kv(cells, head, start):
-        parts = []
+        pairs = []
         for j, c in enumerate(cells):
             v = str(c if c is not None else "").strip()
             if not v or v in ("—", "-", "nan"):
                 continue
             h = str(head[start + j]) if 0 <= start + j < len(head) else ""
-            parts.append(("%s %s" % (h, v)).strip() if h else v)
-        return parts
+            pairs.append((h, v))
+        # 2026-12-31：核心信号 MACD/KDJ/OBV/BOLL/VOL 优先列，其它保持原序
+        if _IG_OK:
+            pairs = _IG.priority_order([h for h, _ in pairs], [v for _, v in pairs])
+        return [("%s %s" % (h, v)).strip() if h else v for h, v in pairs]
 
     def _head_line(i, name, code):
         name = (name or "").strip() or "?"
@@ -4316,25 +4376,48 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
                 # （fold_period 兜底），不记原周期的话推送备注列会写成「短线」，
                 # 用户分不清「趋势选股」和「恐慌日接刀」。第 6 位 = 原始 period。
                 bucket[disp].append((raw, code, nm, extra, lu, period,
-                                     it.get("arm") or ""))
+                                     it.get("arm") or "", float(it.get("score") or 0)))
         seen_code = set()
         seq_all = []
         _PERIOD_SRC = {"抄底": "抄底·恐慌日接刀(非趋势)"}
         for disp in ("短线", "中线", "长线"):
-            for raw, code, nm, extra, lu, src, arm in bucket[disp]:
+            for raw, code, nm, extra, lu, src, arm, sc in bucket[disp]:
                 key = code or raw
                 if not key or key in seen_code:
                     continue
                 seen_code.add(key)
-                seq_all.append((raw, code, nm, extra, lu, disp, src, arm))
+                seq_all.append((raw, code, nm, extra, lu, disp, src, arm, sc))
                 if raw:
                     dag_all.add(raw)
         normal = [x for x in seq_all if not x[4]]
         ups = [x for x in seq_all if x[4]]
+        # 2026-12-31 指标硬闸 + 软优先（bt/indicator_gate_bt.py 16月A/B：
+        # 优先级为主 +3.97 不如动量为主；动量 + 1.5×priority 的软加分 D+5最高 +7.24→+7.88、收盘 -0.00→+0.90）
+        if _IG_OK:
+            _ig_cache = {}
+            def _ig_of(x):
+                k = (x[1] or x[0] or "")[-6:]
+                if k not in _ig_cache:
+                    _sn = _find_cache_snaps(cache, x[0] or x[1])
+                    try:
+                        _ig_cache[k] = _IP.run_one(_sn) if len(_sn) >= 35 else {"hard_veto": False, "priority": 0}
+                    except Exception:
+                        _ig_cache[k] = {"hard_veto": False, "priority": 0}
+                return _ig_cache[k]
+            normal = [x for x in normal if not _ig_of(x).get("hard_veto")]
+            ups = [x for x in ups if not _ig_of(x).get("hard_veto")]
+            def _soft_rank(items):
+                ss = [float(x[8] or 0) for x in items]
+                lo, hi = (min(ss), max(ss)) if ss else (0.0, 0.0)
+                span = hi - lo
+                return lambda x: -(((float(x[8] or 0) - lo) / span if span > 0 else 0.5) * 10.0
+                                   + 1.5 * int(_ig_of(x).get("priority") or 0))
+            normal.sort(key=_soft_rank(normal))
+            ups.sort(key=_soft_rank(ups))
         # 2026-09-18 用户口径：买入上限 3→5，推送展示同步放宽（此前 DAG 段固定 3 只）
         keeps = (normal[:5] + ups[:5])[:5]
         dag_tags = _etf_tags([(k[1] or k[0] or "")[-6:] for k in keeps])
-        for raw, code, nm, extra, lu, disp, src, arm in keeps:
+        for raw, code, nm, extra, lu, disp, src, arm, sc in keeps:
             snaps = _find_cache_snaps(cache, raw or code)
             # 备注：来源周期（超短已并入短线）+ 涨停提示，供盘后复盘核对。
             # 2026-11-04：抄底来源单独标注，避免与趋势选股混为一谈。
@@ -4342,6 +4425,14 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
             note = (_PERIOD_SRC.get(src) or disp) + ("·涨停不可追" if lu else "")
             if arm:
                 note += "｜臂" + str(arm).replace(",", "+")
+            if _IG_OK:
+                try:
+                    _g = _IP.run_one(snaps) if len(snaps) >= 35 else {}
+                    if _g.get("obv_bb", {}).get("both_above"):
+                        note += ("｜★OBV+BB上穿上均" if _g["obv_bb"].get("cross_up_count")
+                                 else "｜★OBV+BB双上")
+                except Exception:
+                    pass
             if src == "抄底":
                 n_dip += 1
             mark = "🔒" if lu else ("🆕" if (raw and raw not in old_secids) else "·")
@@ -4396,6 +4487,18 @@ def _build_candidate_sections(data, ctx, cache, dag, old_secids, asof, intraday=
             uniq.append((period, it, flowout))
         # 2026-09-27：原「按 ratio 取前3」替换为「主力建仓+机构资金 直达命中」重排(fwd5>0 优先)
         keep = mf_focus_keep(data, ctx, cache)
+        # 2026-12-31：同口径指标硬闸 + OBV/BB 均线上方优先
+        if _IG_OK:
+            _sg = {}
+            for x in keep:
+                _sn = _find_cache_snaps(cache, x[1].get("secid") or x[1].get("code"))
+                try:
+                    _sg[x[1].get("secid")] = _IP.run_one(_sn) if len(_sn) >= 35 else {"hard_veto": False, "priority": 0}
+                except Exception:
+                    _sg[x[1].get("secid")] = {"hard_veto": False, "priority": 0}
+            keep = [x for x in keep if not _sg.get(x[1].get("secid"), {}).get("hard_veto")]
+            keep.sort(key=lambda x: -(float(x[1].get("ratio") or 0) * 100
+                                     + 1.5 * int(_sg.get(x[1].get("secid"), {}).get("priority") or 0)))
         st_tags = _etf_tags([(x[1].get("secid") or "")[-6:] for x in keep])
         for period, it, flowout in keep:
             lu = bool(it.get("limit_up"))

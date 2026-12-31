@@ -557,7 +557,7 @@ class SettingsFragment : Fragment() {
             AutoPickDaemon.setShrinkSmallCapEnabled(ctx, v)
         })
         // 2026-11-07：参考 origin/maosheng 的悬浮预警设计，退到后台显示 PC 精选/做T。
-        panel.addView(sw("后台悬浮提醒（PC 精选 / 做T）",
+        panel.addView(sw("后台悬浮提醒（paper 模拟账户 / 做T）",
             com.chin.stockanalysis.service.PickAlertStore.isEnabled(ctx)) { v ->
             com.chin.stockanalysis.service.PickAlertStore.setEnabled(ctx, v)
             if (!v) com.chin.stockanalysis.service.PickAlertOverlayService.stop(ctx)

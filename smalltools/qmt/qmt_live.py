@@ -78,14 +78,49 @@ def _to_secid(code):
         return c
 
 
+def _load_daily_qmt_positions():
+    """2026-12-29：positions_export 为空时，从当日持仓日报兜底 QMT 实盘持仓。"""
+    p = os.path.join(ROOT, "data", "holdings_daily_latest.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            doc = json.load(f) or {}
+    except (OSError, ValueError):
+        return []
+    hdr = [str(x) for x in (doc.get("header") or [])]
+    try:
+        ia, ic, iq, ip = (hdr.index("账户"), hdr.index("代码"),
+                          hdr.index("数量"), hdr.index("成本"))
+    except ValueError:
+        ia, ic, iq, ip = 0, 2, 3, 4
+    out = []
+    for r in (doc.get("rows") or []):
+        if "QMT" not in str(r[ia] if ia < len(r) else ""):
+            continue
+        c6 = str(r[ic] if ic < len(r) else "")[-6:]
+        if len(c6) != 6:
+            continue
+        try:
+            qty = int(float(r[iq] if iq < len(r) else 0))
+            avg = float(r[ip] if ip < len(r) else 0)
+        except (TypeError, ValueError):
+            continue
+        if qty <= 0:
+            continue
+        out.append({"code": c6, "name": "", "qty": qty, "avg": avg, "can_use": qty})
+    return out
+
+
 def load():
     """读 QMT 持仓事实源 → list[{code,name,qty,avg,cost,...}]。"""
     try:
         with open(PATH, encoding="utf-8") as f:
             d = json.load(f)
-        return d.get("positions") or [] if isinstance(d, dict) else []
+        rows = d.get("positions") or [] if isinstance(d, dict) else []
+        if rows:
+            return rows
     except (OSError, ValueError):
-        return []
+        pass
+    return _load_daily_qmt_positions()
 
 
 def save(positions, account="", source="qmt_api"):
@@ -317,21 +352,34 @@ def merge_into_view(log=None):
             log("[qmt_live] 合并持仓视图失败: %s" % e)
         return {"ok": False, "error": str(e)}
 
-    # 账户分组：加 qmt_live 分组（不动其它账户/墓碑）
+    # 2026-12-29 用户口径：PC账户已移除，账户分组只保留 qmt_live（代替 PC 账户推送 APK）
     try:
         doc = {}
         if os.path.exists(ACCOUNTS):
             with open(ACCOUNTS, encoding="utf-8") as f:
                 doc = json.load(f) or {}
-        groups = doc.setdefault("accounts", {})
-        groups[ACCOUNT_ID] = {
+        groups = {ACCOUNT_ID: {
             "label": ACCOUNT_LABEL,
             "positions": [
                 {"code": str(p.get("code") or "")[-6:], "name": p.get("name") or "",
                  "qty": int(p.get("qty") or 0), "avg": float(p.get("avg") or 0.0)}
                 for p in qpos
             ],
-        }
+        }}
+        # 2026-12-30：paper 模拟账户代替 PC 账户，与 QMT 账户并列推送 APK
+        try:
+            from push import push_bundle as _PB
+            _ph = _PB.paper_holdings_section()
+            groups["paper"] = {
+                "label": "paper模拟盘",
+                "positions": [
+                    {"code": r[0], "name": r[1], "qty": r[2], "avg": r[3]}
+                    for r in (_ph.get("rows") or [])
+                ],
+            }
+        except Exception:  # noqa: BLE001
+            pass
+        doc["accounts"] = groups
         doc["updated"] = _now()
         with open(ACCOUNTS, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=2)

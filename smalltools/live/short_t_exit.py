@@ -913,6 +913,7 @@ def run(apply=False, live=False, log=print):
             if _ep:
                 _qty_all = int(h.get("qty") or 0)
                 plan.append({"code": c6, "name": h.get("name"), "price": _ep["sell_price"],
+                             "sell_price": _ep["sell_price"], "fwd_qty": _ep["qty"],
                              "cur_price": _ep["price"], "cost": cost, "qty": _qty_all,
                              "sell_ratio": round(_ep["qty"] / max(1, _qty_all), 3),
                              "sell_qty": _ep["qty"], "action": "ETF_REV",
@@ -1039,6 +1040,22 @@ def run(apply=False, live=False, log=print):
                 log("  ⚠ 文件桥接异常（%s），卖单转 PC 直连兜底" % str(e)[:120])
                 _orders = []
         if not _orders:
+            # 2026-12-29：PC 直连兜底同样必须过下单闸（大幅减仓→通知人工、
+            # 整仓保护、磨底脉冲），不能绕开 t_order_gate 直接卖整仓。
+            try:
+                from t import t_order_gate as _GATE
+                _chk_rows = [{"code": r["code"], "side": "sell", "qty": r.get("sell_qty") or 0,
+                              "price": r.get("price") or 0, "reason": str(r.get("why") or "")}
+                             for r in todo]
+                _gw_rows, _gw_blk = _GATE.filter_orders(_chk_rows, reason="短T出场·PC直连兜底")
+                for _b in _gw_blk:
+                    log("  ⚠ PC直连兜底下单闸拦截：%s" % _b["block_reason"])
+                todo = [r for r, o in zip(todo, _chk_rows) if o in _gw_rows]
+            except Exception as e:  # noqa: BLE001
+                log("  ⚠ 下单闸异常，PC直连兜底保守跳过：%s" % str(e)[:120])
+                todo = []
+            if not todo:
+                return plan
             # 兜底：PC 直连（xttrader）。失败也要落盘待补单，不能让卖点蒸发。
             try:
                 from trade.trade_gateway import Order, build as build_gateway

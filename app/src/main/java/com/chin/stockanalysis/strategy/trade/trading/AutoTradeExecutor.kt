@@ -639,7 +639,10 @@ object AutoTradeExecutor {
                     StockDatabase.getInstance(ctx).dailySnapshotDao().getByCode("sh000001", 70)
                         .sortedBy { it.date })
             }.getOrNull() ?: emptyList()
-            val dg = TDirectionGate.direction(snaps, idxSnaps)
+            val (sectorTrend, sectorName) = TDirectionGate.sectorTrendOf(ctx, full)
+            val earlyOk = TDirectionGate.earlyAbsorbExempt(ctx, full)
+            val dg = TDirectionGate.direction(snaps, idxSnaps,
+                sectorTrend = sectorTrend, sectorName = sectorName, earlyAbsorbOk = earlyOk)
             if (!forceBuyback && !dg.allow) {
                 it.status = "skipped"
                 it.note = "方向闸：${dg.reason}"

@@ -93,7 +93,7 @@ GUI (gui/app.py MainWindow，右侧 11 页签 QTabWidget)
 `walk_forward.py`、`ttrade_walk_forward.py`、`backtest_by_weekday.py`（星期效应）、`analyze_selection.py`、
 `fetch_dragon_stocks.py`、`generate_hot_stocks.py`、`export_params.py`、`run_agent.py`、`hindsight_*.py`、
 `fit_experiments.py`、`fit_rerank.py`、`ml_predict.py`、`verify_parity.py`（双端口径校验）、
-`build_all.bat` / `AutoQuant-GUI.spec`（PyInstaller 打包）、`run_gui.py`。
+`build.bat` / `AutoQuant-GUI.spec`（PyInstaller 打包）、`run_gui.py`。
 
 ---
 
@@ -147,7 +147,7 @@ python auto_fit_backtest.py --start 2025-08-15       # 近1年+IS/OOS 拟合
 python export_params.py --hold '{"mid": 12}'         # 导出参数到 APK JSON
 python run_agent.py --date 2026-08-18 --capital 1000000
 python -m autoquant.cli ...                          # 命令行入口
-build_all.bat                                        # PyInstaller 打包 exe（含 GUI spec）
+build.bat                                        # PyInstaller 打包 exe（含 GUI spec）
 ```
 
 ## 八、与 APK 的双端对照速查

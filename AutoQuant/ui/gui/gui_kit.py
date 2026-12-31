@@ -45,7 +45,7 @@ class Palette:
 DARK = Palette(
     dark=True, bg="#0E1116", card="#141A24", headerBg="#3B5B92", cellBg="#171E28",
     title="#FF8A50", text="#E0E0E0", subText="#8A8F98", accent="#64B5F6",
-    up="#FF8A80", down="#64B5F6", ok="#69F0AE", warn="#FFD54F", bad="#E57373",
+    up="#FF5252", down="#69F0AE", ok="#69F0AE", warn="#FFD54F", bad="#E57373",
     tip="#6E7683",
 )
 

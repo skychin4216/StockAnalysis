@@ -47,14 +47,20 @@ def analyze(code, last_price=None, now_hhmm=None, snaps=None, index_snaps=None):
     三份手册口径），不允许或方向确定后，实时量能/趋势只用于「扣扳机」与微调，
     不再自行决定方向。"""
     from t.t_direction_gate import direction as _dir
+    from qmt import qmt_minute_reader as _MR
     empty={'action':'HOLD','reason':'','confidence':0}
+    # 2026-12-28：QMT 1m 统一入口（minute_history → minute_export），并传给方向闸扣扳机
+    _mb = _MR.load_day_bars(code, min_bars=20)
+    bars = _mb['bars'] or load_minute(code)
+    _minute_src = _mb['src'] or ('minute_export' if bars else '')
     _gate = {}
     if snaps:
-        _gate = _dir(snaps[-120:], index_snaps, now_hhmm=now_hhmm)
+        _gate = _dir(snaps[-120:], index_snaps, minute_bars=bars,
+                     now_hhmm=now_hhmm, code=code)
         if not _gate.get('allow'):
             return dict(empty, reason='方向闸: '+str(_gate.get('reason') or ''),
-                        confidence=0, direction_gate=_gate)
-    bars=load_minute(code)
+                        confidence=0, direction_gate=_gate, minute_src=_minute_src)
+
     if not bars or len(bars)<20:
         return dict(empty,reason='分时数据不足(<20根)')
     cs=[float(b.get('c') or 0) for b in bars]
@@ -116,7 +122,7 @@ def analyze(code, last_price=None, now_hhmm=None, snaps=None, index_snaps=None):
     if _prefer=='BUY': score+=3
     elif _prefer=='RTS': rscore+=3
     base={'seg':seg,'vwap':round(vwap,3),'dev':round(dev,2),
-          'direction_gate':_gate,
+          'direction_gate':_gate,'minute_src':_minute_src,
           'vol_ratio':round(vr,2),'trend':round(slope,3),'mom5':round(mom5,2),
           'session_hint':hint,'score_buy':score,'score_sell':rscore}
     if score>=5 and score>rscore:

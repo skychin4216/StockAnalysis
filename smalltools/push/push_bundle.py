@@ -224,6 +224,45 @@ def _tag_source_column(hdr, rows):
     return out
 
 
+def _indicator_gate_rows(hdr19, rows19):
+    """主表指标硬闸 + 优先排序（2026-12-31 用户口径）。
+
+    · 硬剔：KDJ K 从上向下穿 D（近3根内死叉）、MACD 刚刚变绿（红→绿 ≤2根）；
+    · 优先：OBV>MAOBV 且 BOLL 中轨(MA20)上方，刚从下向上穿过均线更优先；
+    按票分片读日线（绝不整库回退），单行异常保守放行。
+    """
+    try:
+        from signals import indicator_pipeline as IG
+        from kline import kline_store as KS
+    except Exception:  # noqa: BLE001
+        return rows19
+    try:
+        i_code = list(hdr19).index("代码")
+    except ValueError:
+        return rows19
+    cache = {}
+    kept = []
+    for r in rows19:
+        c6 = str(r[i_code] or "")[-6:]
+        if len(c6) != 6:
+            kept.append(r)
+            continue
+        g = cache.get(c6)
+        if g is None:
+            try:
+                full = ("sh" if c6[0] in "569" else ("bj" if c6[0] in "48" else "sz")) + c6
+                st = KS.load_store_for([full], bars=100) or {}
+                snaps = next(iter(st.values())).get("snaps") or [] if st else []
+                g = IG.run_one(snaps)
+            except Exception:  # noqa: BLE001
+                g = {"hard_veto": False, "priority": 0}
+            cache[c6] = g
+        if not g.get("hard_veto"):
+            kept.append(r)
+    # 回测（bt/indicator_gate_bt.py）：OBV+BB 优先应作软加分，不可盖过原动量/选股排序
+    return kept
+
+
 def pick_section():
     doc = _latest_ledger()
     # 2026-11-07：19 列主表由 `_useful_cols.COLS` 单一事实源生成（邮件正文表格、
@@ -239,6 +278,8 @@ def pick_section():
         if hdr19 and rows19:
             # 2026-12-07：来源列改写成四类（竞价直达/资金流直达/龙头L3/WBO主循环）
             rows19 = _tag_source_column(hdr19, rows19)
+            # 2026-12-31：全链路统一指标硬闸（KDJ K下穿D / MACD刚变绿）+ OBV&BB均线上方优先
+            rows19 = _indicator_gate_rows(hdr19, rows19)
             return {"title": "当日选股主表（19列定稿）",
                     "header": hdr19, "rows": rows19,
                     "note": "列口径=_useful_cols.COLS；定位5/机构国家队/主力成本/BB·WR·股息率/"
@@ -307,7 +348,7 @@ def monitor_section():
                              str(h.get("avg") or ""), str(h.get("sector") or ""),
                              "已删除" if al.is_deleted(acc) else "正常"])
             rows.sort(key=lambda r: r[0])
-            note = "PC 持仓按 APK 账户分类（本轮持仓闭环尚未产生监控消息）；账户标签来自 holdings_accounts.json。"
+            note = "QMT 账户代替 PC 账户（本轮持仓闭环尚未产生监控消息）；账户标签来自 holdings_accounts.json。"
         except (OSError, ValueError):
             pass
     return {"title": "持仓/板块监控(按账户分类)", "header": hdr, "rows": rows, "note": note}
@@ -537,7 +578,7 @@ def t_cards_section():
 
 
 def accounts_section():
-    """账户全景：APK 上行的账户清单 + PC 本地新增账户，供 APK 表格核对。"""
+    """账户全景（2026-12-29）：PC账户已移除，仅 QMT 账户推送 APK。"""
     acc_path = os.path.join(ROOT, "data", "holdings_accounts.json")
     hold_path = os.path.join(ROOT, "data", "holdings.json")
     try:
@@ -550,23 +591,22 @@ def accounts_section():
     cnt = {}
     for h in holds:
         if isinstance(h, dict):
-            a = str(h.get("account") or "main")
+            a = str(h.get("account") or "qmt_live")
             cnt[a] = cnt.get(a, 0) + 1
     rows = []
     for aid, info in groups.items():
+        if str(aid) != "qmt_live":
+            continue
         info = info or {}
         rows.append([
             str(aid), str(info.get("label") or ""), str(cnt.get(aid, 0)),
             "已删除" if info.get("deleted") else "正常",
         ])
-    for aid in cnt:
-        if aid not in groups:
-            rows.append([str(aid), str(aid), str(cnt[aid]), "PC侧新增"])
     return {
-        "title": "👥 账户分类（APK/PC 同步）",
+        "title": "👥 账户分类（QMT 账户）",
         "header": ["账户ID", "显示名", "持仓数", "状态"],
         "rows": rows,
-        "note": "APK 删除的账户标「已删除」；PC 端新增账户标「PC侧新增」。",
+        "note": "PC账户已移除，QMT 账户代替 PC 账户推送 APK。",
     }
 
 
@@ -603,7 +643,15 @@ def qmt_holdings_section():
             doc = json.load(f)
         pos = doc.get("positions") or []
     except (OSError, ValueError):
-        return empty
+        pos = []
+    if not pos:
+        # 2026-12-29：PC账户已清除且 positions_export 可能为空，兜底 qmt_live 事实源
+        # （含当日持仓日报 QMT实盘行），确保 APK 看到 QMT 账户而不是空/PC账户。
+        try:
+            from qmt import qmt_live as _QL
+            pos = _QL.load() or []
+        except Exception:  # noqa: BLE001
+            pos = []
     if not pos:
         return empty
     # 逐票实盘标记 + 操作方式来自 holdings.json（live 默认 false=模拟；mode 缺省 manual=手动不自动）
@@ -635,8 +683,94 @@ def qmt_holdings_section():
         "title": "🔴 QMT实盘持仓（银泰证券）",
         "header": ["代码", "名称", "数量", "成本价", "secid", "账户", "实盘", "模式"],
         "rows": rows,
-        "note": "PC 独立事实源 data/_qmt_live_positions.json；APK 只读展示（account=qmt_live）；"
+        "note": "QMT 独立事实源 data/_qmt_live_positions.json；APK 只读展示（account=qmt_live）；"
                 "实盘列=holdings.json live（默认 0=模拟）；模式列=manual/tt/un/swing（缺省 manual）",
+    }
+
+
+def paper_holdings_section():
+    """2026-12-30：paper 模拟账户代替 PC 账户推送 APK（与 qmt_holdings 同 8 列格式）。
+
+    纸面持仓来源（本地只读，不触发任何真实下单）：
+      · data/records/paper_pick_signals.jsonl：paper 全周期选股信号（每条模拟买入 100 股）；
+      · AutoQuant/data/auto_jobs_log.jsonl：paper 任务 filled 成交（按 side 增减）；
+      · data/qmt_bridge/fills.json：BS|/SS|/AUTO| 模拟策略成交回报（按 side 增减）。
+    """
+    pos = {}
+
+    def _adj(c6, side, qty, px, name=""):
+        c6 = str(c6 or "")[-6:]
+        qty = int(qty or 0)
+        px = float(px or 0)
+        if len(c6) != 6 or qty <= 0:
+            return
+        e = pos.setdefault(c6, {"qty": 0, "cost": 0.0, "name": name or ""})
+        if name:
+            e["name"] = name
+        if str(side or "").lower() == "sell":
+            e["qty"] = max(0, e["qty"] - qty)
+            e["cost"] = e["cost"] * (1.0 - qty / max(1, e["qty"] + qty))
+        else:
+            e["qty"] += qty
+            e["cost"] += qty * px
+
+    sig = os.path.join(ROOT, "data", "records", "paper_pick_signals.jsonl")
+    if os.path.isfile(sig):
+        try:
+            with open(sig, encoding="utf-8") as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if not ln:
+                        continue
+                    d = json.loads(ln)
+                    _adj(d.get("code"), "buy", 100, d.get("price"), d.get("name"))
+        except Exception:  # noqa: BLE001
+            pass
+    log = os.path.join(ROOT, "AutoQuant", "data", "auto_jobs_log.jsonl")
+    if os.path.isfile(log):
+        try:
+            with open(log, encoding="utf-8") as f:
+                for ln in f:
+                    ln = ln.strip()
+                    if not ln:
+                        continue
+                    d = json.loads(ln)
+                    if "paper" not in str(d.get("channel") or "") or str(d.get("result") or "") != "filled":
+                        continue
+                    _adj(d.get("symbol"), d.get("side"), d.get("qty"), d.get("price"))
+        except Exception:  # noqa: BLE001
+            pass
+    fills = os.path.join(ROOT, "data", "qmt_bridge", "fills.json")
+    if os.path.isfile(fills):
+        try:
+            with open(fills, encoding="utf-8") as f:
+                rows = (json.load(f) or {}).get("fills") or []
+            for d in rows:
+                if str(d.get("status") or "") != "DEAL":
+                    continue
+                rm = str(d.get("remark") or "")
+                if not rm.startswith(("BS|", "SS|", "AUTO|")):
+                    continue
+                _adj(d.get("code") or d.get("symbol"), d.get("side"),
+                     d.get("qty"), d.get("price"))
+        except Exception:  # noqa: BLE001
+            pass
+    out_rows = []
+    for c6, e in sorted(pos.items()):
+        if e["qty"] <= 0:
+            continue
+        secid = ("sh" if c6[0] in "569" else ("bj" if c6[0] in "48" else "sz")) + c6
+        out_rows.append([c6, str(e["name"] or ""), e["qty"],
+                         round(e["cost"] / e["qty"], 3), secid,
+                         "paper", "0", "manual"])
+    if not out_rows:
+        return {"title": "", "header": [], "rows": [], "note": ""}
+    return {
+        "title": "🧪 paper模拟账户（策略选股信号）",
+        "header": ["代码", "名称", "数量", "成本价", "secid", "账户", "实盘", "模式"],
+        "rows": out_rows,
+        "note": "paper 模拟账户代替 PC 账户（account=paper，实盘=0）；"
+                "来自 paper 每周期选股信号与模拟成交，与 QMT 真账户严格分离。",
     }
 
 
@@ -698,6 +832,39 @@ def build(skip_picks=False):
         qh = qmt_holdings_section()
         if qh.get("rows"):
             items["qmt_holdings"] = qh
+    except Exception:  # noqa: BLE001
+        pass
+    # 2026-12-30：paper 模拟账户代替 PC 账户推送 APK
+    try:
+        ph = paper_holdings_section()
+        if ph.get("rows"):
+            items["paper_holdings"] = ph
+    except Exception:  # noqa: BLE001
+        pass
+    # 2026-12-30：9:25 竞价「稳定层低吸直达」pipeline 命中 → APK 竞价龙头页标记直达票
+    try:
+        _adp = os.path.join(ROOT, "data", "_auction_direct.json")
+        if os.path.isfile(_adp):
+            _ad = json.load(open(_adp, encoding="utf-8")) or {}
+            if _ad.get("hits"):
+                items["auction_direct"] = {
+                    "asof": _ad.get("asof"), "at": _ad.get("at"),
+                    "source": _ad.get("source"),
+                    "hits": [{"code": h.get("code"), "name": h.get("name"),
+                              "tier": (h.get("extra") or {}).get("tier"),
+                              "score": h.get("score"), "gap_pct": h.get("gap_pct"),
+                              "reason": h.get("reason")}
+                             for h in _ad["hits"]],
+                }
+    except Exception:  # noqa: BLE001
+        pass
+    # 2026-12-30：全市场 ETF 池每日更新一次 → APK「雷达→ETF」搜索覆盖所有 ETF
+    try:
+        from market import etf_universe as _EU
+        _eu = _EU.refresh_if_stale(quiet=True)
+        _rows = _EU.compact(_eu)
+        if len(_rows) >= 500:
+            items["etf_universe"] = {"asof": _eu.get("asof"), "count": len(_rows), "rows": _rows}
     except Exception:  # noqa: BLE001
         pass
     # 2026-11-07：08:30 轻量段写进任意一次 build，避免盘中即时刷新把它覆盖掉。
@@ -848,6 +1015,7 @@ def upload():
     ok = _put_file(OUT, _cfg.get("push_key") or PUSH_KEY, "推送表")
     upload_auction_leaders()          # 竞价龙头单独小文件，APK「下载→竞价龙头」用
     upload_ambush_source_stats()      # 2026-12-23：PC当日股池埋伏+来源准确率，APK「远程→下载→股池埋伏结果」用
+    upload_resonance_ambush()         # 2026-12-30：PC备选池埋伏执行结果，APK「远程→备选池埋伏」只推并只扫该名单
     return ok
 
 
@@ -871,6 +1039,35 @@ def upload_ambush_source_stats(force=False):
     if not force and st.get("md5") == sig:
         return True
     ok = _put_file(src, "ambush_source_stats.json", "股池埋伏统计")
+    if ok:
+        st["md5"], st["ts"] = sig, time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(st_path, "w", encoding="utf-8") as _f:
+            json.dump(st, _f, ensure_ascii=False)
+    return ok
+
+
+def upload_resonance_ambush(force=False):
+    """上传 PC 备选池埋伏执行结果 data/picks/resonance_ambush.json（内容哈希不变跳过）。"""
+    import hashlib
+    src = os.path.join(ROOT, "data", "picks", "resonance_ambush.json")
+    if not os.path.isfile(src):
+        return False
+    st_path = os.path.join(ROOT, "data", "records", "resonance_ambush_upload.json")
+    st = load_json(st_path, {})
+    sig = hashlib.md5(open(src, "rb").read()).hexdigest()
+    # 2026-12-31：即使名单未变，1m 分时也会随时间推进，故每次都重算分时巡诊
+    try:
+        from resonance import ambush_minute_patrol as _AMP
+        mdoc = _AMP.compute()
+        st["minute_upload"] = bool(_put_file(_AMP.OUT, "resonance_ambush_minute.json", "备选池埋伏分时巡诊"))
+        st["minute_summary"] = mdoc.get("summary") or {}
+    except Exception as _e:  # noqa: BLE001
+        print("备选池埋伏分时巡诊上传失败: %s" % str(_e)[:120])
+    if not force and st.get("md5") == sig:
+        with open(st_path, "w", encoding="utf-8") as _f:
+            json.dump(st, _f, ensure_ascii=False)
+        return True
+    ok = _put_file(src, "resonance_ambush.json", "备选池埋伏")
     if ok:
         st["md5"], st["ts"] = sig, time.strftime("%Y-%m-%d %H:%M:%S")
         with open(st_path, "w", encoding="utf-8") as _f:

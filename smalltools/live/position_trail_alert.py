@@ -61,21 +61,27 @@ def save_peaks(peaks):
         pass
 
 
-def hist_peak(code, days=60):
-    """历史（近 N 根）最高价 + 趋势判断（2026-12-13）。
+def hist_peak(code, days=60, since=None):
+    """持仓期最高价 + 趋势判断（2026-12-31 修正）。
 
-    ▸ 持仓/信号票现在都会自动补日线（smalltools/tools/data/add_kline_codes.py --all），
-      所以 ETF 也能拿到真历史峰值，不必只靠「从今天开始累积」。
+    ⚠ 2026-12-31 bug 修复：原实现取近 60 根日线最高价（含**买入之前**的高点），
+      导致 588170  bought@0.868 却报「距持仓高点 1.035 回撤 −32.7%」，
+      金健米业 bought@8.63 报「距高点 17.05 回撤 −54%」——全是买入前历史高点。
+    现按 `since=entered_date` 截断，只统计**建仓之后**的高点；无建仓日则不放历史峰值。
     返回 (peak, ma20, ma20_prev, ma60)。数据不足返回 (0, None, None, None)。
     """
     try:
         from kline import kline_store as KS
         est = KS.load_store_for([code]) or {}
-        sn = ((est.get(code) or {}).get('snaps') or [])[-max(days, 60):]
+        sn = ((est.get(code) or {}).get('snaps') or [])
+        if since:
+            sn = [s for s in sn if str(s.get('date') or '')[:10] >= str(since)[:10]]
+        else:
+            sn = sn[-max(days, 60):]
     except Exception:  # noqa: BLE001
         return 0.0, None, None, None
     if len(sn) < 25:
-        return 0.0, None, None, None
+        return (max((float(x.get('high') or 0) for x in sn), default=0.0) if since else 0.0), None, None, None
     closes = [float(x['close']) for x in sn]
     peak = max(float(x.get('high') or 0) for x in sn)
     ma20 = sum(closes[-20:]) / 20.0
@@ -94,10 +100,12 @@ def load_holdings():
     for h in rows or []:
         c = _norm(h.get('code'))
         qty = int(h.get('qty') or h.get('shares') or 0)
-        cost = float(h.get('cost') or 0)
+        # 2026-12-31：多数台账把成本写在 avg（cost 为空），原只读 cost→cost=0 导致假报警
+        cost = float(h.get('avg') or h.get('cost') or 0)
         if c and qty > 0:
             out.append({'code': c, 'name': h.get('name') or c,
                         'qty': qty, 'cost': cost, 'account': h.get('account') or '',
+                        'entered_date': str(h.get('entered_date') or '')[:10],
                         'mode': str(h.get('mode') or 'manual').strip().lower()})
     return out
 
@@ -115,10 +123,19 @@ def eval_alerts(holds, quotes, peak_map=None):
         pre = float(q.get('pre_close') or 0) or px
         cost = h['cost'] or px
         pnl = (px / cost - 1) * 100
-        # 持仓期高点：日线历史峰值（近 60 根） ∪ 跨日累积 ∪ 今日最高
-        _hp, _ma20, _ma20p, _ma60 = hist_peak(h['code'])
-        peak = max(float(peak_map.get(h['code']) or 0), _hp, day_high, px)
-        peak_map[h['code']] = peak          # 跨日累积（当天最高也纳入）
+        # 持仓期高点：仅建仓日之后的历史峰值 ∪ 建仓后跨日累积 ∪ 今日最高（绝不纳入买入前高点）
+        since = h.get('entered_date') or ''
+        _hp, _ma20, _ma20p, _ma60 = hist_peak(h['code'], since=since)
+        _prev = peak_map.get(h['code'])
+        _stored_peak = 0.0
+        if isinstance(_prev, dict):
+            if str(_prev.get('since') or '') == since:
+                _stored_peak = float(_prev.get('peak') or 0)
+        else:
+            _stored_peak = 0.0   # 旧格式无建仓日污染值（如 588170=1.035/金健米业=17.05）一律丢弃
+        # 建仓后日线高点为准；仅当无日线时才回落跨日累积值，避免旧污染 peak 永久残留
+        peak = max(_hp, day_high, px, (_stored_peak if _hp <= 0 else 0.0))
+        peak_map[h['code']] = {'peak': peak, 'since': since, 'cost': cost}
         from_peak = (px / peak - 1) * 100 if peak > 0 else 0.0
         day_gain = (day_high / pre - 1) * 100 if pre > 0 else 0.0
         day_pull = (px / day_high - 1) * 100 if day_high > 0 else 0.0

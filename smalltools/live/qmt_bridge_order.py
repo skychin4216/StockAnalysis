@@ -91,7 +91,7 @@ def _xt_code(c6):
 
 
 def build_order(code6, name, side, qty, price, reason="", sim=None,
-                source=SOURCE, tag_prefix=TAG_PREFIX):
+                source=SOURCE, tag_prefix=TAG_PREFIX, request_id=None):
     """构造一条桥接单（未落盘）。sim=None 走全局账号属性；True/False 为该单显式模拟/实盘。
 
     2026-12-25：source / tag_prefix 可覆写，供 trade_gateway 的选股单标注为 AUTO|，
@@ -106,8 +106,17 @@ def build_order(code6, name, side, qty, price, reason="", sim=None,
     if not xt:
         return None
     today = time.strftime("%Y-%m-%d")
+    # 2026-12-30：request_id 唯一且不可变，编进 id/tag → WBO passorder(user_order_id=_pfx+tag)
+    # → fills.json/orders_export.json 的 remark 与 id 携带同一 rid，request 与 result 同号。
+    try:
+        from qmt import request_id as _RID
+        rid = _RID.extract(request_id) or _RID.new()
+    except Exception:  # noqa: BLE001
+        rid = str(request_id or ("%s|%s|%s|%s" % (tag_prefix, today, c6, reason[:24] or "sell")))
+    oid = "%s|%s" % (tag_prefix, rid)
     _o = {
-        "id": "%s|%s|%s|%s" % (tag_prefix, today, c6, reason[:24] or "sell"),
+        "id": oid,
+        "request_id": rid,
         "qmt_code": xt,
         "code": xt,
         "name": name or "",
@@ -119,7 +128,7 @@ def build_order(code6, name, side, qty, price, reason="", sim=None,
         "reason": reason[:60],
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "source": source,
-        "tag": "%s|%s" % (tag_prefix, reason[:24] or "sell"),
+        "tag": oid,
     }
     if sim is not None:
         _o["sim"] = bool(sim)
@@ -298,12 +307,20 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
     - route='local_only'：非 QMT 账户的做T/解套/波段信号，仅写 local_only_orders.json
     """
     orders = [o for o in (orders or []) if o]
+    try:
+        from qmt import request_id as _RID
+        req_ids = [_RID.extract(o) or "" for o in orders]
+    except Exception:  # noqa: BLE001
+        req_ids = []
+    _blocked = []
     # 2026-12-28 §275：信号照发，用户最低卖价/最高买价只在「生成 QMT 订单之前」拦截。
     # 放在最前面：被拦截单既不进 QMT orders.json，也不进 local_only 留痕。
     try:
         from t import t_order_gate as _GATE
         orders, _blocked = _GATE.filter_orders(orders, reason=reason)
         if _blocked:
+            for b in _blocked:
+                b["request_id"] = _RID.extract(b.get("order") or b)
             print("[下单价格闸] %s 拦截 %d 笔：%s" % (
                 reason, len(_blocked), "；".join(b["block_reason"] for b in _blocked)), flush=True)
     except Exception as e:  # noqa: BLE001
@@ -321,10 +338,10 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
             return {"ok": True, "submitted": 0, "route": "local_only",
                     "reasons": ["非 QMT 账户做T/解套/波段 %d 笔仅本地执行留痕（local_only_orders.json），未发 QMT"
                                 % local_n],
-                    "pending": 0, "local_only": local_n}
+                    "pending": 0, "local_only": local_n, "request_ids": req_ids}
     if not orders:
         return {"ok": True, "submitted": 0, "route": "none", "reasons": [],
-                "pending": 0, "local_only": local_n}
+                "pending": 0, "local_only": local_n, "request_ids": req_ids, "blocked": _blocked}
 
     reasons = (["非 QMT 账户做T/解套/波段 %d 笔仅本地执行留痕（local_only_orders.json），未发 QMT"
                 % local_n] if mirror else [])
@@ -342,7 +359,8 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
             "单已落盘待补单，不会丢失。")
         _save_pending(orders, reasons)
         return {"ok": False, "submitted": 0, "route": "pending",
-                "reasons": reasons, "pending": len(orders), "local_only": local_n}
+                "reasons": reasons, "pending": len(orders), "local_only": local_n,
+                "request_ids": req_ids}
 
     try:
         added = merge_orders(orders, token=token)
@@ -350,7 +368,8 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
         reasons.append("写 orders.json 失败：%s" % str(e)[:120])
         _save_pending(orders, reasons)
         return {"ok": False, "submitted": 0, "route": "pending",
-                "reasons": reasons, "pending": len(orders), "local_only": local_n}
+                "reasons": reasons, "pending": len(orders), "local_only": local_n,
+                "request_ids": req_ids}
 
     if not added:
         reasons.append("orders.json 里已存在同 id 的单（疑似重复提交），未重复写入")
@@ -366,7 +385,8 @@ def submit_sell_orders(orders, reason="短T出场", keepalive_sec=300):
 
     _clear_pending(added)
     return {"ok": True, "submitted": len(added), "route": "bridge",
-            "reasons": reasons, "pending": _pending_count(), "local_only": local_n}
+            "reasons": reasons, "pending": _pending_count(), "local_only": local_n,
+            "request_ids": req_ids}
 
 
 def submit_buy_orders(orders, reason="低开正T买入", keepalive_sec=300):

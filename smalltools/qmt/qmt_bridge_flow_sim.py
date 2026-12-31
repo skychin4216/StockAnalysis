@@ -94,6 +94,28 @@ def main():
     _write(os.path.join(SIM_BRIDGE, "fills.json"), {"fills": []})
     _write(os.path.join(SIM_BRIDGE, "deals_export.json"), {"ts": 0, "deals": []})
 
+    # 2026-12-29：下单闸 isolation —— 避免实盘 orders_export.json 的在挂单
+    # 触发磨底脉冲闸/大幅减仓通知，污染隔离模拟。
+    _write(os.path.join(SIM_BRIDGE, "orders_export.json"), {"ts": time.time(), "orders": []})
+    _write(os.path.join(SIM_BRIDGE, "sim_holdings.json"),
+           [{"code": "588170", "qty": 452200, "name": "科创半导体ETF华夏"}])
+    from t import t_order_gate as _GATE
+    _GATE.EXPORT_ORDERS = os.path.join(SIM_BRIDGE, "orders_export.json")
+    _GATE.HOLDINGS = os.path.join(SIM_BRIDGE, "sim_holdings.json")
+    _GATE.NOTIFY_DEDUP = os.path.join(SIM_BRIDGE, "sim_notify_dedup.json")
+    _GATE.VOLUME_STATS = os.path.join(SIM_BRIDGE, "sim_volume_stats.json")
+    _GATE._RT_CACHE = {"ts": 0.0, "data": {}}
+    # 板块层闸同样隔离：模拟环境用全 up 的代理表，避免当前真实板块下行误拦模拟买单
+    _write(os.path.join(SIM_BRIDGE, "sim_sector_trend.json"),
+           {"as_of": "sim", "stale": False,
+            "sectors": {"半导体": {"trend": "up"}, "消费电子": {"trend": "up"}}})
+    try:
+        from t import t_sector_gate as _TSG
+        _TSG.SECTOR_FILE = os.path.join(SIM_BRIDGE, "sim_sector_trend.json")
+        _TSG.BOARD_MAP = os.path.join(SIM_BRIDGE, "sim_board_map.json")
+    except Exception:  # noqa: BLE001
+        pass
+
     orig_token, orig_ka = QC.live_token, KA.start_keepalive_bg
     QC.live_token = lambda: token
     KA.start_keepalive_bg = lambda *a, **kw: None

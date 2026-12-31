@@ -420,15 +420,21 @@ class RefreshTab(QWidget):
                 codes.append(str(p.get("code") or ""))
                 rows.append((t, p.get("code") or "", resolve_name(p.get("code"), fallback=p.get("name")),
                              p.get("score"), p.get("price"), p.get("reason") or ""))
-        # 2026-12-23 用户口径：现价必须实时（QMT 优先），取不到显示错误，不用选股当日价
+        # 2026-12-29：现价优先 QMT 实时快照，连不上回落腾讯；同时把各周期选股信号
+        # 落 paper 巡诊台账（不再写入 PC 账户），供「模拟盘 → 巡诊」按周期追踪。
         rt = {}
         if codes:
             try:
-                from market.rt_quote import rt_quote
-                rt = rt_quote(codes) or {}
+                from t import paper_data_source as PDS
+                rt, _src = PDS.preferred_quotes(codes)
             except Exception:  # noqa: BLE001
                 rt = {}
         rt6 = {str(k)[-6:]: v for k, v in rt.items() if not str(k).startswith("_")}
+        try:
+            from ui import auto_jobs as _AJ
+            _AJ.record_paper_pick_signals(rows, obj.get("asof") or "", rt6)
+        except Exception:  # noqa: BLE001
+            pass
         _done = begin_fill(self.table)
         self.table.setRowCount(0)
         for r in rows:
@@ -551,20 +557,8 @@ def open_order_param_dialog(parent=None):
     lay = QVBoxLayout(dlg)
     form = QFormLayout()
 
-    pw = QWidget()
-    ph = QHBoxLayout(pw)
-    ph.setContentsMargins(0, 0, 0, 0)
-    allowed = cfg.get("allowed_periods")
-    if isinstance(allowed, str):
-        allowed = [x.strip() for x in allowed.split(",") if x.strip()]
-    allowed = set(allowed or _TYPES)
+    # 2026-12-29：本弹窗只管公共下单参数；周期开关唯一入口为「自动选股配置 → QMT 栏」
     chks = {}
-    for p in _TYPES:
-        c = QCheckBox(p)
-        c.setChecked(p in allowed)
-        chks[p] = c
-        ph.addWidget(c)
-    form.addRow("参与周期", pw)
 
     def _spin(lo, hi, val, step=1, suffix="", special=None):
         s = QSpinBox()
@@ -588,7 +582,7 @@ def open_order_param_dialog(parent=None):
     form.addRow("ETF 日限", etf)
     form.addRow("股票日限", stock)
     lay.addLayout(form)
-    note = QLabel("参与周期 / 执行开关 / 实盘闸门 / 通道 / 日亏损熔断 在「自动交易 → 任务管理 → 自动选股配置」同步显示；单票条件单在「账户管理 → 持仓右键」。")
+    note = QLabel("公共下单参数在此；周期开关仅在「自动交易 → 任务管理 → 自动选股配置 → QMT 栏」；单票条件单在「账户管理 → 持仓右键」。")
     note.setWordWrap(True)
     note.setStyleSheet("color:#8A8F98;")
     lay.addWidget(note)
@@ -603,11 +597,7 @@ def open_order_param_dialog(parent=None):
     lay.addLayout(btns)
     if dlg.exec_() != QDialog.Accepted:
         return False
-    periods = [p for p in _TYPES if chks[p].isChecked()]
-    if not periods:
-        periods = list(_TYPES)
     updates = {
-        "allowed_periods": periods,
         "max_orders": max_o.value(),
         "daily_max_orders": daily.value(),
         "daily_max_etf_orders": etf.value(),

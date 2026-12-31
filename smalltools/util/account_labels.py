@@ -28,6 +28,7 @@ FALLBACK = {
     "main": "apk 精选",
     "quant_auto": "pc 精选",
     "qmt_live": "QMT实盘·银泰证券",   # 2026-11-19：QMT 真实持仓（独立事实源，非 APK 镜像）
+    "paper": "paper模拟盘",          # 2026-12-30：paper 模拟账户（代替 PC 账户）
     "FundQuant": "基金量化",
     "ShortTermQuant": "短线量化",
     "MidTermQuant": "中线量化",
