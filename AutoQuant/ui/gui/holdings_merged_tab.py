@@ -3230,6 +3230,8 @@ class TSignalLogTab(QWidget):
             "QTableWidget{background:#0F141B;color:#E6EDF3;gridline-color:#232B36;}"
             "QHeaderView::section{background:#141A24;color:#CFE3F2;border:1px solid #232B36;}")
         v.addWidget(self.tbl, 1)
+        from ui.gui.sort_item import enable_sort
+        enable_sort(self.tbl)
         self.refresh()
 
     def refresh(self):
@@ -3268,9 +3270,12 @@ class TSignalLogTab(QWidget):
                          "%.3f" % float(s.get("price") or 0), str(s.get("qty") or ""),
                          "✅已推送" if s.get("ok") else "推送失败", why[:110]])
         self.tbl.setRowCount(len(rows))
+        from ui.gui.sort_item import NumItem, begin_fill
+        done = begin_fill(self.tbl)
         for i, r in enumerate(rows):
             for c, val in enumerate(r):
-                self.tbl.setItem(i, c, QTableWidgetItem(str(val)))
+                self.tbl.setItem(i, c, NumItem(str(val)))
+        done()
         self.status.setText("今日做T推送信号 %d 条 · %s" % (len(rows), state_p))
 
 

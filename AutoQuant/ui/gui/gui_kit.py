@@ -213,20 +213,33 @@ def _table_style(p: Palette) -> str:
     return (
         "QTableWidget{background:%s; gridline-color:%s; border:none;}"
         "QHeaderView::section{background:%s; color:#FFFFFF; font-weight:bold;"
-        "font-size:15px; padding:5px 4px; border:none;}"
+        "font-size:15px; padding:5px 4px; border:none; border-right:1px solid #3A4654;}"
+        "QHeaderView::handle{background:#3A4654; width:5px;}"
         "QTableWidget::item{color:%s; font-size:15px; padding:4px;}"
         % (p.card, "#232B36" if p.dark else "#DDDDDD", p.headerBg, p.text))
 
 
 def fill_table(table: QTableWidget, rows, widths, p: Palette = DARK,
-               color_of=None, bold_first: bool = True, align_of=None):
-    """rows: list[list[str]]。color_of(col, val)->hex 可选；align_of(col)->Qt.Alignment。"""
+               color_of=None, bold_first: bool = True, align_of=None,
+               sortable: bool = False):
+    """rows: list[list[str]]。color_of(col, val)->hex 可选；align_of(col)->Qt.Alignment。
+
+    2026-12-31：默认列分隔线可拖动（原 ResizeToContents 覆盖 setColumnWidth 导致无法拖动），
+    单元格用 NumItem 数值感知；sortable=True 时开点表头排序，填表期间关排序防行错位。
+    """
     QHeaderView = __import__("PyQt5.QtWidgets", fromlist=["QHeaderView"]).QHeaderView
+    try:
+        from ui.gui.sort_item import NumItem, begin_fill, enable_sort
+        done = begin_fill(table) if sortable else (lambda: None)
+        ItemCls = NumItem
+    except Exception:  # noqa: BLE001
+        done = lambda: None
+        ItemCls = QTableWidgetItem
     table.setRowCount(len(rows))
     table.setColumnCount(max(len(widths), 1))
     for r, vals in enumerate(rows):
         for ci, val in enumerate(vals):
-            item = QTableWidgetItem(str(val))
+            item = ItemCls(str(val))
             item.setTextAlignment((align_of(ci) if align_of else Qt.AlignCenter))
             if bold_first and ci == 0:
                 item.setForeground(c(p.text))
@@ -239,10 +252,14 @@ def fill_table(table: QTableWidget, rows, widths, p: Palette = DARK,
                 item.setForeground(c(col))
             table.setItem(r, ci, item)
     hh = table.horizontalHeader()
-    hh.setSectionResizeMode(QHeaderView.ResizeToContents)
+    for i in range(table.columnCount()):
+        hh.setSectionResizeMode(QHeaderView.Interactive)
     for i, w in enumerate(widths):
         table.setColumnWidth(i, w)
     table.resizeRowsToContents()
+    done()
+    if sortable:
+        enable_sort(table)
 
 
 _BOLD = None

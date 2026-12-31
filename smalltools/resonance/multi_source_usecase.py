@@ -111,7 +111,17 @@ def collect(period):
 def apply(groups, cache=None):
     if str(os.environ.get("MULTI_SOURCE_USECASE", "on")).lower() in ("off", "0", "false"):
         return groups, None
-    mode = str(os.environ.get("MULTI_SOURCE_MODE", "union")).lower()
+    mode = os.environ.get("MULTI_SOURCE_MODE")
+    if not mode:
+        try:
+            with open(os.path.join(ROOT, "data", "qmt_bridge", "auto_orders_config.json"),
+                      encoding="utf-8") as f:
+                mode = (json.load(f) or {}).get("multi_source_mode")
+        except Exception:  # noqa: BLE001
+            mode = None
+    mode = str(mode or "union").lower()
+    if mode in ("off", "0", "false"):
+        return groups, None
     if mode not in ("union", "input"):
         mode = "union"
     out, notes = dict(groups), []

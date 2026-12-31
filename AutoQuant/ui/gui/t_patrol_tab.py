@@ -596,13 +596,18 @@ class TPatrolTab(QWidget):
         row = it.row() if it is not None else -1
         menu = QMenu(self)
         a_clear = menu.addAction("🗑 清空选中")
+        a_del = None
         a_refresh = menu.addAction("🔄 刷新")
         a_order = a_tprof = None
+        if row >= 0:
+            a_del = menu.addAction("❌ 删除此行")
         if tbl is self.summary and row >= 0 and row < len(self.rows):
             a_order = menu.addAction("🎯 选股自动单（条件单）…")
             a_tprof = menu.addAction("⚙ 做T参数…")
         act = menu.exec_(tbl.viewport().mapToGlobal(pos))
-        if act == a_clear:
+        if act == a_del:
+            self._delete_one(tbl, row)
+        elif act == a_clear:
             # 右键行未勾选时，直接把该行纳入本次清空
             if row >= 0:
                 if tbl is self.summary:
@@ -630,6 +635,23 @@ class TPatrolTab(QWidget):
                 open_t_profile_dialog(self, str(self.rows[row].get("code") or "")[-6:])
             except Exception as e:  # noqa: BLE001
                 QMessageBox.warning(self, "打开失败", str(e)[:160])
+
+    def _delete_one(self, tbl, row):
+        """右键「删除此行」：仅勾选/选中该行后走同一套备份+台账清除。"""
+        for t in (self.summary, self.detail):
+            for i in range(t.rowCount()):
+                chk = t.item(i, 0)
+                if chk is not None:
+                    chk.setCheckState(Qt.Unchecked)
+            t.clearSelection()
+        target = tbl if row >= 0 and row < tbl.rowCount() else None
+        if target is None:
+            return
+        chk = target.item(row, 0)
+        if chk is not None:
+            chk.setCheckState(Qt.Checked)
+        target.selectRow(row)
+        self.clear_selected()
 
     def clear_selected(self):
         """勾选或点选一只或多只（或明细单条）→ 备份后从台账清除。"""

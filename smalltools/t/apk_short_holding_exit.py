@@ -40,6 +40,13 @@ MAX_SHORT_DAYS = 5
 OVERDUE_DAYS = 20
 
 
+def short_discipline():
+    """读「⚙ 下单参数」统一配置（2026-12-31）：超短线 5 交易日寻高点卖出、不做T不格局。"""
+    cfg = _load(os.path.join(ROOT, "data", "qmt_bridge", "auto_orders_config.json"), {}) or {}
+    return {"max_hold_days": int(cfg.get("short_max_hold_days") or MAX_SHORT_DAYS),
+            "no_t": bool(cfg.get("short_no_t", True))}
+
+
 def _load(p, default=None):
     try:
         with open(p, encoding="utf-8") as f:
@@ -147,8 +154,8 @@ def scan(overdue_clear=False, save=True):
         action, why = "", ""
         if pnl >= TP_PCT:
             action, why = "CLEAR_TP5", "浮盈%+.2f%%≥5%%→坚决清仓" % pnl
-        elif days >= MAX_SHORT_DAYS and pnl > 0:
-            action, why = "CLEAR_D5", "短线持有%d交易日且浮盈%+.2f%%→到期清仓" % (days, pnl)
+        elif days >= short_discipline()["max_hold_days"] and pnl > 0:
+            action, why = "CLEAR_D5", "短线持有%d交易日且浮盈%+.2f%%→到期清仓(不做T不格局)" % (days, pnl)
         elif days >= OVERDUE_DAYS and overdue_clear:
             action, why = "CLEAR_OVERDUE", "持有%d交易日超期→清仓/转中线" % days
         elif pnl <= STOP_PCT:

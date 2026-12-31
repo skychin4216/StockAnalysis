@@ -1058,8 +1058,9 @@ class QmtMonitorTab(QWidget):
             ["时间", "证券代码", "股票名称", "状态", "方向", "价格", "数量", "原因", "执行主体"])
         self.patrol_tbl = self._mk_table(PATROL_COMMON_HEAD)
         # 2026-12-25：账户管理双击股票 → 与持仓页一致的做T参数弹窗（含当天预测/走势/回溯）
-        # 2026-12-31：持仓表点任意列表头排序（数值列按数值、空值排后）
-        enable_sort(self.pos_tbl)
+        # 2026-12-31：持仓/委托/成交/回执/巡诊表均可点表头排序（数值列按数值、空值排后）
+        for _t in (self.pos_tbl, self.ord_tbl, self.fill_tbl, self.receipt_tbl, self.patrol_tbl):
+            enable_sort(_t)
         self.pos_tbl.setToolTip("点表头按价格/涨跌/盈亏/买入时间等排序；双击或右键打开做T参数 / 选股自动单")
         self.pos_tbl.itemDoubleClicked.connect(self._open_t_profile_row)
         # 2026-12-27 用户口径：账户管理→持仓表右键「选股自动单」（条件单）

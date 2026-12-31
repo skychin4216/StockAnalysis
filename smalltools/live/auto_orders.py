@@ -266,6 +266,19 @@ def configured_daily_max_by_kind(kind, default=1):
     return max(0, int(cap or 0))
 
 
+def configured_lot_by_price(px, cfg=None):
+    """按单价分档股数（2026-12-31）：低于价格线买 lot_below，高于买 lot_above。"""
+    try:
+        cfg = cfg if isinstance(cfg, dict) else (_load(AUTO_ORDERS_CONFIG, {}) or {})
+        if not cfg.get("lot_by_price"):
+            return None
+        th = float(cfg.get("lot_price_threshold") or 20)
+        lot = int(cfg.get("lot_below") if float(px or 0) < th else (cfg.get("lot_above") or 100))
+        return max(100, (lot // 100) * 100)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def configured_order_qty(default=None):
     """每单股数覆盖（2026-12-22）：auto_orders_config.qty / AUTO_ORDERS_QTY。
 
@@ -685,7 +698,8 @@ def generate(max_orders=None, qty=None, require_wbo=False, dry=False, return_ord
         # 2026-12-06：动态闸的风险预算必须真正落到股数上（否则只打印不算数）。
         # 2026-12-22：配置 qty=100 时固定一手（覆盖风险预算 sizing）。
         _cfg_qty = configured_order_qty()
-        _qty = qty if qty else (_cfg_qty if _cfg_qty else qty_for(px))
+        _price_lot = configured_lot_by_price(px)
+        _qty = qty if qty else (_price_lot or _cfg_qty or qty_for(px))
         if risk_scale != 1.0:
             _qty = max(100, int((_qty * risk_scale) // 100) * 100)
         _new = {
