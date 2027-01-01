@@ -94,52 +94,56 @@ def run():
     cands = [r for r in pool if (r.get("sector") or "") in CYCLICAL]
     dil = _dilution_map()
     store = KS.load_store_for([r["code"] for r in cands], bars=180) or {}
-    out, excluded = [], []
+    out, flagged = [], []
     for r in cands:
         code = r["code"]
         c6 = code[-6:]
         hit = dil.get(c6)
-        if hit or "定增频繁" in str(r.get("flag") or ""):
-            excluded.append({"code": code, "name": r.get("name") or code,
-                             "reason": "频繁定增(2019起%d次)" % int((hit or {}).get("count") or 0),
-                             "dates": (hit or {}).get("dates") or []})
-            continue
+        dcount = int((hit or {}).get("count") or 0)
+        ddates = (hit or {}).get("dates") or []
+        dilute = bool(hit or "定增频繁" in str(r.get("flag") or ""))
+        dflag = "❕定增频繁(%d次)" % dcount if dilute else ""
+        if dilute:
+            flagged.append({"code": code, "name": r.get("name") or code,
+                            "flag": dflag, "count": dcount, "dates": ddates})
         it = store.get(code) or {}
         snaps = it.get("snaps") or []
         if len(snaps) < 60:
             continue
-        out.append({"code": code, "name": r.get("name") or code, **_score(r, snaps)})
-    # 排序：wave买点 > 主力做T分 > 股息率（同时剔除指标硬闸票）
+        out.append({"code": code, "name": r.get("name") or code,
+                    "dilution_flag": dflag, "dilution_count": dcount,
+                    "dilution_dates": ddates, **_score(r, snaps)})
+    # 排序：wave买点优先，其次主力做T分/股息率；频繁定增不剔除、仅以 dilution_flag 标记
     n_valid_all = len(out)
     out = [x for x in out if not x["veto"]]
     out.sort(key=lambda x: (int(x["wave_ok"]), x["t_score"], x["div_yield"]),
              reverse=True)
     top = out[:20]
     doc = {"generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "as_of": "2026-12-31",
-           "n_pool": len(pool), "n_cyclical": len(cands), "n_dilution_excluded": len(excluded),
-           "excluded": excluded, "n_valid": n_valid_all, "n_after_gate": len(out),
-           "filter": "剔除东财 RPT_SEO_DETAIL 2019起定向增发≥2次（含兴发集团）、dividend_watch 定增频繁标记及指标硬闸票",
+           "n_pool": len(pool), "n_cyclical": len(cands), "n_dilution_flagged": len(flagged),
+           "dilution_flagged": flagged, "n_valid": n_valid_all, "n_after_gate": len(out),
+           "filter": "wave✓优先；频繁定增(东财 RPT_SEO_DETAIL 2019起≥2次)不剔除、以 dilution_flag 标记；仅剔指标硬闸票",
            "rows": top}
     for p, obj in ((OUT, doc), (OUT_STATS, {"ts": doc["generated_at"],
                                             "name": "cyclical_dividend_wave_scan",
                                             "cmd": "python smalltools/bt/cyclical_dividend_wave_scan.py",
                                             "n": len(out), "rows": top,
-                                            "excluded": excluded,
-                                            "conclusion": "周期高股息 %d 只剔除频繁定增 %d 只后剩 %d 只，wave买点 %d 只、指标硬闸全过 %d 只，取做T适配 Top20。" % (
-                                                len(cands), len(excluded), len(out),
-                                                sum(1 for x in out if x["wave_ok"]),
-                                                sum(1 for x in out if not x["veto"]))})):
+                                            "dilution_flagged": flagged,
+                                            "conclusion": "周期高股息 %d 只中 %d 只标❕定增频繁（不剔除），剔除指标硬闸票后取 wave✓优先 Top20；其中 wave买点 %d 只、带定增标记 %d 只。" % (
+                                                len(cands), len(flagged),
+                                                sum(1 for x in top if x["wave_ok"]),
+                                                sum(1 for x in top if x["dilution_flag"]))})):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
             json.dump(obj, f, ensure_ascii=False, indent=1)
-    print("剔除频繁定增 %d 只：%s" % (len(excluded), "、".join(
-        "%s(%s)" % (x["name"], x["reason"]) for x in excluded)))
+    print("标❕定增频繁(不剔除) %d 只：%s" % (len(flagged), "、".join(
+        "%s(%s)" % (x["name"], x["flag"]) for x in flagged)))
     for i, r in enumerate(top, 1):
-        print("%2d. %-9s %-8s %-6s 股息%5.2f%% wave%s(%d) T分%4.1f 振幅%4.2f%% 量比%4.2f 额%5.1f亿 %s" % (
+        print("%2d. %-9s %-8s %-6s 股息%5.2f%% wave%s(%d) T分%4.1f 振幅%4.2f%% 量比%4.2f 额%5.1f亿 %-12s %s" % (
             i, r["code"], r["name"], r["sector"], r["div_yield"],
             "✓" if r["wave_ok"] else ("△" if r["wave_hard_ok"] else "—"),
             r["wave_score"], r["t_score"], r["amp20"], r["vr"], r["amt_yi"],
-            "硬闸" if r["veto"] else r["macd"]))
+            r["dilution_flag"] or "—", r["macd"]))
     return doc
 
 

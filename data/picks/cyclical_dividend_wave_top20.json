@@ -1,14 +1,15 @@
 {
- "generated_at": "2027-01-01 11:17:05",
+ "generated_at": "2027-01-01 11:53:49",
  "as_of": "2026-12-31",
  "n_pool": 77,
  "n_cyclical": 33,
- "n_dilution_excluded": 8,
- "excluded": [
+ "n_dilution_flagged": 8,
+ "dilution_flagged": [
   {
    "code": "sz000807",
    "name": "云铝股份",
-   "reason": "频繁定增(2019起2次)",
+   "flag": "❕定增频繁(2次)",
+   "count": 2,
    "dates": [
     "2019-12-17",
     "2021-11-29"
@@ -17,7 +18,8 @@
   {
    "code": "sh600141",
    "name": "兴发集团",
-   "reason": "频繁定增(2019起3次)",
+   "flag": "❕定增频繁(3次)",
+   "count": 3,
    "dates": [
     "2019-11-20",
     "2019-08-12",
@@ -27,7 +29,8 @@
   {
    "code": "sh600886",
    "name": "国投电力",
-   "reason": "频繁定增(2019起2次)",
+   "flag": "❕定增频繁(2次)",
+   "count": 2,
    "dates": [
     "2021-11-25",
     "2025-02-19"
@@ -36,7 +39,8 @@
   {
    "code": "sh600461",
    "name": "洪城环境",
-   "reason": "频繁定增(2019起3次)",
+   "flag": "❕定增频繁(3次)",
+   "count": 3,
    "dates": [
     "2019-10-31",
     "2022-10-18",
@@ -46,7 +50,8 @@
   {
    "code": "sh600900",
    "name": "长江电力",
-   "reason": "频繁定增(2019起2次)",
+   "flag": "❕定增频繁(2次)",
+   "count": 2,
    "dates": [
     "2023-03-29",
     "2023-01-11"
@@ -55,7 +60,8 @@
   {
    "code": "sh601088",
    "name": "中国神华",
-   "reason": "频繁定增(2019起2次)",
+   "flag": "❕定增频繁(2次)",
+   "count": 2,
    "dates": [
     "2026-03-24",
     "2026-03-13"
@@ -64,7 +70,8 @@
   {
    "code": "sh601018",
    "name": "宁波港",
-   "reason": "频繁定增(2019起2次)",
+   "flag": "❕定增频繁(2次)",
+   "count": 2,
    "dates": [
     "2020-08-17",
     "2022-09-14"
@@ -73,20 +80,24 @@
   {
    "code": "sh601985",
    "name": "中国核电",
-   "reason": "频繁定增(2019起2次)",
+   "flag": "❕定增频繁(2次)",
+   "count": 2,
    "dates": [
     "2020-12-15",
     "2024-12-25"
    ]
   }
  ],
- "n_valid": 25,
- "n_after_gate": 22,
- "filter": "剔除东财 RPT_SEO_DETAIL 2019起定向增发≥2次（含兴发集团）、dividend_watch 定增频繁标记及指标硬闸票",
+ "n_valid": 33,
+ "n_after_gate": 30,
+ "filter": "wave✓优先；频繁定增(东财 RPT_SEO_DETAIL 2019起≥2次)不剔除、以 dilution_flag 标记；仅剔指标硬闸票",
  "rows": [
   {
    "code": "sh600585",
    "name": "海螺水泥",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.35,
    "wave_ok": true,
    "wave_hard_ok": true,
@@ -113,6 +124,9 @@
   {
    "code": "sh601600",
    "name": "中国铝业",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 6.73,
    "wave_ok": true,
    "wave_hard_ok": true,
@@ -141,6 +155,9 @@
   {
    "code": "sh600188",
    "name": "兖矿能源",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.66,
    "wave_ok": true,
    "wave_hard_ok": true,
@@ -169,6 +186,9 @@
   {
    "code": "sz002267",
    "name": "陕天然气",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 0.26,
    "wave_ok": true,
    "wave_hard_ok": true,
@@ -193,8 +213,43 @@
    "score": 63.6
   },
   {
+   "code": "sh600141",
+   "name": "兴发集团",
+   "dilution_flag": "❕定增频繁(3次)",
+   "dilution_count": 3,
+   "dilution_dates": [
+    "2019-11-20",
+    "2019-08-12",
+    "2020-10-28"
+   ],
+   "amt_yi": 2.94,
+   "wave_ok": false,
+   "wave_hard_ok": false,
+   "wave_score": 4,
+   "wave_parts": [
+    "OBV波谷回升",
+    "BB抬升",
+    "BIAS回升"
+   ],
+   "veto": false,
+   "kdj": "K上D金叉3日·J86",
+   "macd": "红柱扩大",
+   "obv_bb": "OBV上穿均3日·BB上穿中轨3日",
+   "priority": 5,
+   "amp20": 2.64,
+   "vr": 1.08,
+   "t_score": 8.25,
+   "div_yield": 3.25,
+   "sector": "化工资源",
+   "pos60": 0.243,
+   "score": 67.9
+  },
+  {
    "code": "sh600282",
    "name": "南钢股份",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 1.48,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -217,8 +272,44 @@
    "score": 36.1
   },
   {
+   "code": "sz000807",
+   "name": "云铝股份",
+   "dilution_flag": "❕定增频繁(2次)",
+   "dilution_count": 2,
+   "dilution_dates": [
+    "2019-12-17",
+    "2021-11-29"
+   ],
+   "amt_yi": 6.3,
+   "wave_ok": false,
+   "wave_hard_ok": false,
+   "wave_score": 5,
+   "wave_parts": [
+    "OBV波谷回升",
+    "WR1>WR2",
+    "BB抬升",
+    "RSI空头收窄",
+    "BIAS回升"
+   ],
+   "veto": false,
+   "kdj": "K<D·J25",
+   "macd": "绿柱收窄",
+   "obv_bb": "OBV<均·BB<中轨",
+   "priority": 0,
+   "amp20": 2.35,
+   "vr": 1.03,
+   "t_score": 8.0,
+   "div_yield": 6.35,
+   "sector": "有色",
+   "pos60": 0.14,
+   "score": 92.9
+  },
+  {
    "code": "sh600096",
    "name": "云天化",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.62,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -242,6 +333,9 @@
   {
    "code": "sh601225",
    "name": "陕西煤业",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 7.14,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -266,6 +360,9 @@
   {
    "code": "sh601898",
    "name": "中煤能源",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.0,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -291,6 +388,9 @@
   {
    "code": "sh600426",
    "name": "华鲁恒升",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.56,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -314,6 +414,9 @@
   {
    "code": "sh600018",
    "name": "上港集团",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.61,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -335,6 +438,9 @@
   {
    "code": "sh600028",
    "name": "中国石化",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 7.82,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -356,8 +462,41 @@
    "score": 32.2
   },
   {
+   "code": "sh600886",
+   "name": "国投电力",
+   "dilution_flag": "❕定增频繁(2次)",
+   "dilution_count": 2,
+   "dilution_dates": [
+    "2021-11-25",
+    "2025-02-19"
+   ],
+   "amt_yi": 3.55,
+   "wave_ok": false,
+   "wave_hard_ok": false,
+   "wave_score": 3,
+   "wave_parts": [
+    "OBV波谷回升",
+    "BB抬升"
+   ],
+   "veto": false,
+   "kdj": "K>D·J77",
+   "macd": "绿柱收窄",
+   "obv_bb": "OBV<均·BB下穿中轨1日",
+   "priority": 1,
+   "amp20": 2.14,
+   "vr": 0.81,
+   "t_score": 6.95,
+   "div_yield": 3.22,
+   "sector": "电力",
+   "pos60": 0.37,
+   "score": 44.7
+  },
+  {
    "code": "sz000630",
    "name": "铜陵有色",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.52,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -384,6 +523,9 @@
   {
    "code": "sh601006",
    "name": "大秦铁路",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 6.51,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -407,6 +549,9 @@
   {
    "code": "sh601808",
    "name": "中海油服",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 1.0,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -432,6 +577,9 @@
   {
    "code": "sh600011",
    "name": "华能国际",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 3.45,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -455,6 +603,9 @@
   {
    "code": "sh601333",
    "name": "广深铁路",
+   "dilution_flag": "",
+   "dilution_count": 0,
+   "dilution_dates": [],
    "amt_yi": 1.52,
    "wave_ok": false,
    "wave_hard_ok": false,
@@ -477,104 +628,34 @@
    "score": 20.5
   },
   {
-   "code": "sh600985",
-   "name": "淮北矿业",
-   "amt_yi": 1.69,
-   "wave_ok": false,
-   "wave_hard_ok": false,
-   "wave_score": 5,
-   "wave_parts": [
-    "OBV波谷回升",
-    "WR1>WR2",
-    "BB抬升",
-    "BIAS回升"
+   "code": "sh601088",
+   "name": "中国神华",
+   "dilution_flag": "❕定增频繁(2次)",
+   "dilution_count": 2,
+   "dilution_dates": [
+    "2026-03-24",
+    "2026-03-13"
    ],
-   "veto": false,
-   "kdj": "K<D·J16",
-   "macd": "绿柱扩大",
-   "obv_bb": "OBV<均·BB<中轨",
-   "priority": 0,
-   "amp20": 3.38,
-   "vr": 0.75,
-   "t_score": 6.3,
-   "div_yield": 2.54,
-   "sector": "煤炭",
-   "pos60": 0.217,
-   "score": 54.5
-  },
-  {
-   "code": "sh600125",
-   "name": "铁龙物流",
-   "amt_yi": 0.49,
+   "amt_yi": 9.18,
    "wave_ok": false,
-   "wave_hard_ok": false,
+   "wave_hard_ok": true,
    "wave_score": 3,
    "wave_parts": [
     "OBV波谷回升",
-    "BB抬升"
-   ],
-   "veto": false,
-   "kdj": "K上D金叉2日·J100",
-   "macd": "红柱扩大",
-   "obv_bb": "OBV>均·BB下穿中轨3日",
-   "priority": 4,
-   "amp20": 1.63,
-   "vr": 1.13,
-   "t_score": 6.1,
-   "div_yield": 2.2,
-   "sector": "铁路",
-   "pos60": 0.891,
-   "score": 23.5
-  },
-  {
-   "code": "sh601857",
-   "name": "中国石油",
-   "amt_yi": 8.41,
-   "wave_ok": false,
-   "wave_hard_ok": false,
-   "wave_score": 2,
-   "wave_parts": [
-    "BB抬升",
     "MACD绿柱缩短"
    ],
    "veto": false,
-   "kdj": "K>D·J93",
+   "kdj": "K上D金叉2日·J85",
    "macd": "红柱扩大",
-   "obv_bb": "OBV<均·BB>中轨",
-   "priority": 0,
-   "amp20": 2.4,
-   "vr": 0.67,
-   "t_score": 6.0,
-   "div_yield": 3.93,
-   "sector": "石油",
-   "pos60": 0.562,
-   "score": 39.1
-  },
-  {
-   "code": "sh600971",
-   "name": "恒源煤电",
-   "amt_yi": 1.14,
-   "wave_ok": false,
-   "wave_hard_ok": false,
-   "wave_score": 5,
-   "wave_parts": [
-    "OBV波谷回升",
-    "WR1>WR2",
-    "BB抬升",
-    "BIAS回升"
-   ],
-   "veto": false,
-   "kdj": "K上D金叉1日·J27",
-   "macd": "绿柱收窄",
-   "obv_bb": "OBV>均·BB<中轨",
-   "priority": 1,
-   "amp20": 2.64,
-   "vr": 0.63,
-   "t_score": 5.65,
-   "div_yield": 3.91,
+   "obv_bb": "OBV>均·BB>中轨",
+   "priority": 3,
+   "amp20": 1.93,
+   "vr": 0.69,
+   "t_score": 6.45,
+   "div_yield": 3.84,
    "sector": "煤炭",
-   "pos60": 0.098,
-   "score": 74.0
+   "pos60": 0.89,
+   "score": 27.5
   }
  ]
 }
