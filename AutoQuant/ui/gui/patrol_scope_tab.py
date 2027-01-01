@@ -23,6 +23,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ui.gui import qmt_monitor_tab as _QMT
+from ui.gui.sort_item import NumItem, begin_fill, enable_sort  # noqa: E402
 
 HEAD = _QMT.PATROL_COMMON_HEAD
 FWD0 = len(HEAD) - len(_QMT.PATROL_FWD_HEAD)   # D+0 涨跌% 起始列
@@ -184,6 +185,7 @@ class PatrolScopeTab(QWidget):
             "QTableWidget::item{color:#E6EDF3;padding:4px;}"
             "QHeaderView::section{background:#1B2733;color:#DCE6F0;font-weight:bold;"
             "font-size:15px;padding:5px;border:1px solid #2A3542;}")
+        enable_sort(self.table, 0, True)
         lay.addWidget(self.table, 1)
 
     def _set_group(self, key):
@@ -244,12 +246,13 @@ class PatrolScopeTab(QWidget):
             rows = out
         if self._cycles:
             rows = [r for r in rows if len(r) > 3 and any(c in str(r[3]) for c in self._cycles)]
+        done = begin_fill(self.table)
         self.table.setRowCount(0)
         for r in rows:
             i = self.table.rowCount()
             self.table.insertRow(i)
             for c, v in enumerate(r[:len(HEAD)]):
-                it = QTableWidgetItem("" if v is None else str(v))
+                it = NumItem("" if v is None else str(v))
                 it.setTextAlignment(Qt.AlignCenter)
                 if c == 3 and "做T" in str(v):
                     it.setForeground(Qt.yellow)
@@ -272,3 +275,4 @@ class PatrolScopeTab(QWidget):
                     except ValueError:
                         pass
                 self.table.setItem(i, c, it)
+        done()

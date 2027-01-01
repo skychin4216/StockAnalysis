@@ -111,6 +111,12 @@ class AmbushPatrolTab(QWidget):
         self.meta.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.meta)
         top.addStretch(1)
+        from PyQt5.QtWidgets import QCheckBox
+        from ui.gui.sort_item import enable_sort
+        self.sort_cb = QCheckBox("排序（平铺）")
+        self.sort_cb.setToolTip("勾选后取消日期分隔行并开启点表头数值排序（日期/执行主体/信号价/分析/强势/MACD/D型）")
+        self.sort_cb.stateChanged.connect(self.reload)
+        top.addWidget(self.sort_cb)
         self.btn_scan = QPushButton("重算全池")
         self.btn_scan.setMaximumHeight(26)
         self.btn_scan.setToolTip("后台跑 smalltools/resonance/resonance_ambush.py（全池 800+ 只，约 3~8 分钟）")
@@ -163,6 +169,7 @@ class AmbushPatrolTab(QWidget):
             "border-right:1px solid #3A4654;}"
             "QHeaderView::handle{background:#3A4654;width:5px;}")
         _wh.setCursor(Qt.SplitHCursor)
+        enable_sort(self.watch)
         lay.addWidget(self.watch_host, 2)
 
         self.note = QLabel(
@@ -321,20 +328,28 @@ class AmbushPatrolTab(QWidget):
                    sum(hi) / len(hi), good, best, cwin, cavg))
 
     def _render_main(self, groups):
+        from ui.gui.sort_item import NumItem, begin_fill, enable_sort
+        flat_sort = bool(getattr(self, "sort_cb", None) and self.sort_cb.isChecked())
+        if flat_sort:
+            done = begin_fill(self.main)
+        else:
+            self.main.setSortingEnabled(False)
+            done = lambda: None
         self.main.clearSpans()
-        total = sum(1 + len(g["rows"]) for g in groups)
+        total = sum((0 if flat_sort else 1) + len(g["rows"]) for g in groups)
         self.main.setRowCount(total)
         r = 0
         idx = 0
         for g in groups:
-            sep = QTableWidgetItem("📅 %s · %d只" % ((g["date"] or "—")[5:], g["count"]))
-            sep.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-            sep.setForeground(QColor(DARK.accent))
-            sep.setBackground(QColor("#1C2A3A"))
-            self.main.setItem(r, 0, sep)
-            self.main.setSpan(r, 0, 1, len(_HEAD))
-            self.main.setRowHeight(r, 26)
-            r += 1
+            if not flat_sort:
+                sep = QTableWidgetItem("📅 %s · %d只" % ((g["date"] or "—")[5:], g["count"]))
+                sep.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                sep.setForeground(QColor(DARK.accent))
+                sep.setBackground(QColor("#1C2A3A"))
+                self.main.setItem(r, 0, sep)
+                self.main.setSpan(r, 0, 1, len(_HEAD))
+                self.main.setRowHeight(r, 26)
+                r += 1
             for row in g["rows"]:
                 idx += 1
                 vals = [
@@ -345,7 +360,7 @@ class AmbushPatrolTab(QWidget):
                     "收盘",
                 ] + list(row.get("tags") or ["—"] * 5) + list(row.get("stats") or ["—"] * 8)
                 for ci, val in enumerate(vals):
-                    it = QTableWidgetItem(str(val))
+                    it = (NumItem if flat_sort else QTableWidgetItem)(str(val))
                     it.setTextAlignment(Qt.AlignCenter)
                     if 6 <= ci < FWD0 and str(val) != "—":
                         it.setForeground(QColor(DARK.ok if any(k in str(val) for k in
@@ -365,12 +380,17 @@ class AmbushPatrolTab(QWidget):
                 r += 1
         for i, w in enumerate(_W):
             self.main.setColumnWidth(i, w)
+        if flat_sort:
+            enable_sort(self.main, 0, True)
+            done()
 
     def _render_watch(self, rows):
+        from ui.gui.sort_item import NumItem, begin_fill
+        dw = begin_fill(self.watch)
         self.watch.setRowCount(len(rows))
         for r, vals in enumerate(rows):
             for ci, val in enumerate(vals):
-                it = QTableWidgetItem(str(val))
+                it = NumItem(str(val))
                 it.setTextAlignment(Qt.AlignCenter if ci < 4 else Qt.AlignLeft | Qt.AlignVCenter)
                 if ci == 3 and str(val) != "—":
                     it.setForeground(QColor(DARK.up if str(val).startswith("+") else DARK.down))
@@ -380,6 +400,7 @@ class AmbushPatrolTab(QWidget):
         for i, w in enumerate(_W_WATCH):
             self.watch.setColumnWidth(i, w)
         self.watch.resizeRowsToContents()
+        dw()
         self.watch_host.setVisible(bool(rows))
 
     # ── 全池重算 ─────────────────────────────────────────────────────

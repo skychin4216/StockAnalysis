@@ -658,6 +658,11 @@ class TradeOpsTab(QWidget):
         self.btn_readme.setToolTip("交易与运维使用说明")
         self.btn_readme.clicked.connect(self._show_readme)
         chips.addWidget(self.btn_readme)
+        # 2027-01-01：原「远程→守护」与本页重叠，改为本页弹窗打开守护总控（单一入口）
+        self.btn_daemon = QPushButton("🟢 守护总控")
+        self.btn_daemon.setToolTip("守护状态灯/PID/心跳/启停/日志（与 daemon_ctl.py 同源）")
+        self.btn_daemon.clicked.connect(self._show_daemon_center)
+        chips.addWidget(self.btn_daemon)
         chips.addStretch(1)
         v.addLayout(chips)
 
@@ -747,6 +752,19 @@ class TradeOpsTab(QWidget):
             "  任务管理　　条件单引擎、运行控制、撤改单、绩效归因、日亏损熔断；「⚙ 自动选股配置」管执行层\n"
             "  巡诊　　　　竞价龙头巡诊 / 股池埋伏巡诊")
 
+
+    def _show_daemon_center(self):
+        """守护总控弹窗（单一入口，替代原「远程→守护」重复页）。"""
+        try:
+            from ui.gui.daemon_center_tab import DaemonCenterTab
+            dlg = QDialog(self)
+            dlg.setWindowTitle("后台守护总控")
+            dlg.resize(860, 560)
+            lay = QVBoxLayout(dlg)
+            lay.addWidget(DaemonCenterTab(dlg))
+            dlg.exec_()
+        except Exception as e:  # noqa: BLE001
+            self.runner.status.setText("守护总控打开失败: %s" % e)
 
     def _show_readme(self):
         """README 弹窗（放在「异常处置」右侧按钮）。"""
