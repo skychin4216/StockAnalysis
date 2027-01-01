@@ -5,8 +5,9 @@
   · 必须**放量拉出阳线 + 股价斜率突然拉升**（1m/3m/5m 分时量比≥1.5、斜率≥+0.6%）；
   · 随后 **OBV / BOLL / 股价斜率均突然向下拐**（OBV 自尖峰回落、%b 自上轨区回落、
     3m/5m 斜率转负）且自峰值回撤 ≥1.0%；
-  · 峰值相对**买入成本**必须已有 ≥+2% 浮盈，且**持有 ≥2 个交易日**（昨天刚买入不提醒）；
-  · 仅用建仓日之后的分时/日线，绝不纳入买入前高点；每票每日最多推 1 次（去重落盘）。
+  · 峰值相对**买入成本**必须已有 ≥+2% 浮盈，且**持有 ≥1 个交易日**（建仓当天不提醒）；
+  · 仅用建仓日之后的分时/日线，绝不纳入买入前高点；每票每日**不限次**，满足即提醒，
+    仅按 600s 节流防刷屏（参考做T信号 cooldown）。
 
 只发提醒、不自动下单；入口 `run(push=True)` 由 holdings_flow_daemon 调用。
 """
@@ -27,7 +28,8 @@ OUT = os.path.join(ROOT, 'data', 'positions_alert.json')
 PEAK = os.path.join(ROOT, 'data', 'positions_peak.json')
 SENT = os.path.join(ROOT, 'data', 'records', 'trail_alert_daily.json')
 
-MIN_HOLD_DAYS = 2      # 建仓当天/次日不发冲高回落提醒
+MIN_HOLD_DAYS = 1      # 建仓当天不发，次日起可发
+ALERT_COOLDOWN = 600   # 每票节流秒数（不限每日次数，参考做T cooldown）
 MIN_PEAK_PNL = 2.0     # 峰值相对成本浮盈 ≥ +2%
 MIN_PULLBACK = 1.0     # 自峰值回撤 ≥ 1.0%
 RALLY_SLOPE = 0.6      # 放量拉升段 3m/5m 斜率下限 %
@@ -174,15 +176,18 @@ def _intraday_signal(bars, cost):
 
 
 def eval_alerts(holds, quotes, peak_map=None):
-    """返回冲高回落提醒列表（PC 1m 分时因果，每票每日最多 1 条）。"""
+    """返回冲高回落提醒列表（PC 1m 分时因果，每票每日不限次、600s 节流）。"""
     peak_map = {} if peak_map is None else peak_map
     sent = _load(SENT, {}) or {}
-    today = time.strftime('%Y-%m-%d')
-    sent_today = sent.get(today) or {}
+    now = time.time()
     out = []
     for h in holds:
         code = h['code']
-        if code in sent_today:
+        try:
+            last_ts = float(sent.get(code) or 0)
+        except (TypeError, ValueError):  # 兼容旧 {date: {code: time}} 结构
+            last_ts = 0.0
+        if now - last_ts < ALERT_COOLDOWN:
             continue
         q = quotes.get(code) or {}
         px = float(q.get('price') or 0)
@@ -193,7 +198,7 @@ def eval_alerts(holds, quotes, peak_map=None):
         sig = _intraday_signal(_bars(code), cost)
         if not sig:
             continue
-        sent_today[code] = time.strftime('%H:%M:%S')
+        sent[code] = now
         msg = ("⚠ %s %s：放量阳线冲高 %.3f（峰值浮盈 %+.2f%%）后 OBV/BOLL/斜率同步拐头，"
                "自高点回撤 %.2f%% → 现价 %.3f，建议寻找机会卖出" %
                (h['name'], code, sig['peak'], sig['peak_pnl_pct'],
@@ -202,11 +207,9 @@ def eval_alerts(holds, quotes, peak_map=None):
                     'kind': sig['kind'], 'price': round(px, 3), 'cost': round(cost, 3),
                     'pnl_pct': round((px / cost - 1) * 100, 2), 'hold_days': days,
                     **sig, 'msg': msg})
-    sent[today] = sent_today
     try:
         os.makedirs(os.path.dirname(SENT), exist_ok=True)
-        json.dump({k: v for k, v in list(sent.items())[-7:]}, open(SENT, 'w', encoding='utf-8'),
-                  ensure_ascii=False, indent=1)
+        json.dump(sent, open(SENT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     except Exception:  # noqa: BLE001
         pass
     return out

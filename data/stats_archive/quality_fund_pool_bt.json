@@ -1,0 +1,483 @@
+{
+ "ts": "2027-01-01 10:34:57",
+ "name": "quality_fund_pool_bt",
+ "cmd": "python smalltools/bt/quality_fund_pool_bt.py",
+ "n": 22,
+ "window": "2026-01-01~2026-12-31",
+ "old_fund_source": "data/picks/etf_stat_pool.json (22 只行业/主题 ETF，无低波红利)",
+ "rows": [
+  {
+   "code": "sh512890",
+   "c6": "512890",
+   "name": "红利低波ETF华泰柏瑞",
+   "kind": "低波红利",
+   "amount_yi": 8.525,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 7.33,
+    "mdd_pct": -11.82,
+    "vol_pct": 12.62,
+    "ret_vol": 0.58
+   },
+   "dyn_exit": {
+    "n": 148,
+    "mean": 0.1,
+    "win": 45.9,
+    "pf": 1.2
+   }
+  },
+  {
+   "code": "sh515080",
+   "c6": "515080",
+   "name": "中证红利ETF招商",
+   "kind": "低波红利",
+   "amount_yi": 4.739,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.61,
+    "mdd_pct": -14.97,
+    "vol_pct": 14.48,
+    "ret_vol": 0.46
+   },
+   "dyn_exit": {
+    "n": 153,
+    "mean": 0.11,
+    "win": 43.8,
+    "pf": 1.18
+   }
+  },
+  {
+   "code": "sh510880",
+   "c6": "510880",
+   "name": "红利ETF华泰柏瑞",
+   "kind": "低波红利",
+   "amount_yi": 5.821,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 15.87,
+    "mdd_pct": -13.75,
+    "vol_pct": 15.98,
+    "ret_vol": 0.99
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 1.2,
+    "win": 54.6,
+    "pf": 3.38
+   }
+  },
+  {
+   "code": "sh515450",
+   "c6": "515450",
+   "name": "红利低波50ETF南方",
+   "kind": "低波红利",
+   "amount_yi": 3.89,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 14.99,
+    "mdd_pct": -11.02,
+    "vol_pct": 12.63,
+    "ret_vol": 1.19
+   },
+   "dyn_exit": {
+    "n": 144,
+    "mean": -0.34,
+    "win": 31.9,
+    "pf": 0.56
+   }
+  },
+  {
+   "code": "sh563020",
+   "c6": "563020",
+   "name": "红利低波ETF易方达",
+   "kind": "低波红利",
+   "amount_yi": 3.542,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 7.26,
+    "mdd_pct": -12.42,
+    "vol_pct": 12.8,
+    "ret_vol": 0.57
+   },
+   "dyn_exit": {
+    "n": 145,
+    "mean": -0.03,
+    "win": 44.8,
+    "pf": 0.95
+   }
+  },
+  {
+   "code": "sh515100",
+   "c6": "515100",
+   "name": "红利低波100ETF景顺",
+   "kind": "低波红利",
+   "amount_yi": 3.038,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.21,
+    "mdd_pct": -13.37,
+    "vol_pct": 12.6,
+    "ret_vol": 0.49
+   },
+   "dyn_exit": {
+    "n": 155,
+    "mean": 0.28,
+    "win": 40.6,
+    "pf": 1.46
+   }
+  },
+  {
+   "code": "sh515180",
+   "c6": "515180",
+   "name": "红利ETF易方达",
+   "kind": "低波红利",
+   "amount_yi": 5.045,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.7,
+    "mdd_pct": -14.97,
+    "vol_pct": 14.86,
+    "ret_vol": 0.45
+   },
+   "dyn_exit": {
+    "n": 150,
+    "mean": 0.26,
+    "win": 44.0,
+    "pf": 1.4
+   }
+  },
+  {
+   "code": "sh510720",
+   "c6": "510720",
+   "name": "红利国企ETF国泰",
+   "kind": "低波红利",
+   "amount_yi": 2.908,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 9.21,
+    "mdd_pct": -14.56,
+    "vol_pct": 17.85,
+    "ret_vol": 0.52
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 1.28,
+    "win": 50.0,
+    "pf": 2.91
+   }
+  },
+  {
+   "code": "sh513630",
+   "c6": "513630",
+   "name": "港股低波红利ETF摩根",
+   "kind": "港股红利",
+   "amount_yi": 5.103,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.43,
+    "mdd_pct": -16.53,
+    "vol_pct": 14.67,
+    "ret_vol": 0.23
+   },
+   "dyn_exit": {
+    "n": 161,
+    "mean": -0.91,
+    "win": 41.6,
+    "pf": 0.37
+   }
+  },
+  {
+   "code": "sh513530",
+   "c6": "513530",
+   "name": "港股通红利ETF华泰柏瑞",
+   "kind": "港股红利",
+   "amount_yi": 5.767,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.71,
+    "mdd_pct": -15.19,
+    "vol_pct": 14.33,
+    "ret_vol": 0.26
+   },
+   "dyn_exit": {
+    "n": 153,
+    "mean": -0.77,
+    "win": 37.3,
+    "pf": 0.49
+   }
+  },
+  {
+   "code": "sh512480",
+   "c6": "512480",
+   "name": "半导体ETF国联安",
+   "kind": "科技进攻",
+   "amount_yi": 7.136,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -3.92,
+    "mdd_pct": -53.69,
+    "vol_pct": 52.27,
+    "ret_vol": -0.08
+   },
+   "dyn_exit": {
+    "n": 143,
+    "mean": 2.67,
+    "win": 44.1,
+    "pf": 1.97
+   }
+  },
+  {
+   "code": "sz159995",
+   "c6": "159995",
+   "name": "芯片ETF华夏",
+   "kind": "科技进攻",
+   "amount_yi": 3.878,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -12.15,
+    "mdd_pct": -55.16,
+    "vol_pct": 52.13,
+    "ret_vol": -0.23
+   },
+   "dyn_exit": {
+    "n": 147,
+    "mean": 2.08,
+    "win": 40.1,
+    "pf": 1.67
+   }
+  },
+  {
+   "code": "sh515070",
+   "c6": "515070",
+   "name": "人工智能ETF华夏",
+   "kind": "科技进攻",
+   "amount_yi": 0.54,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -17.75,
+    "mdd_pct": -44.78,
+    "vol_pct": 43.36,
+    "ret_vol": -0.41
+   },
+   "dyn_exit": {
+    "n": 150,
+    "mean": 0.35,
+    "win": 41.3,
+    "pf": 1.15
+   }
+  },
+  {
+   "code": "sh562500",
+   "c6": "562500",
+   "name": "机器人ETF华夏",
+   "kind": "科技进攻",
+   "amount_yi": 6.091,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -13.21,
+    "mdd_pct": -37.58,
+    "vol_pct": 38.36,
+    "ret_vol": -0.34
+   },
+   "dyn_exit": {
+    "n": 150,
+    "mean": 1.79,
+    "win": 48.0,
+    "pf": 2.2
+   }
+  },
+  {
+   "code": "sh588000",
+   "c6": "588000",
+   "name": "科创50ETF华夏",
+   "kind": "科技进攻",
+   "amount_yi": 65.883,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -11.36,
+    "mdd_pct": -48.17,
+    "vol_pct": 47.77,
+    "ret_vol": -0.24
+   },
+   "dyn_exit": {
+    "n": 144,
+    "mean": 2.85,
+    "win": 46.5,
+    "pf": 2.26
+   }
+  },
+  {
+   "code": "sh515880",
+   "c6": "515880",
+   "name": "通信ETF国泰",
+   "kind": "科技进攻",
+   "amount_yi": 14.943,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -29.01,
+    "mdd_pct": -61.57,
+    "vol_pct": 56.2,
+    "ret_vol": -0.52
+   },
+   "dyn_exit": {
+    "n": 143,
+    "mean": -2.26,
+    "win": 29.4,
+    "pf": 0.44
+   }
+  },
+  {
+   "code": "sh512720",
+   "c6": "512720",
+   "name": "计算机ETF国泰",
+   "kind": "科技进攻",
+   "amount_yi": 0.243,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -16.1,
+    "mdd_pct": -37.93,
+    "vol_pct": 37.16,
+    "ret_vol": -0.43
+   },
+   "dyn_exit": {
+    "n": 161,
+    "mean": -0.17,
+    "win": 44.1,
+    "pf": 0.92
+   }
+  },
+  {
+   "code": "sh512400",
+   "c6": "512400",
+   "name": "有色金属ETF南方",
+   "kind": "周期进攻",
+   "amount_yi": 5.021,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -28.72,
+    "mdd_pct": -51.77,
+    "vol_pct": 43.92,
+    "ret_vol": -0.65
+   },
+   "dyn_exit": {
+    "n": 149,
+    "mean": -1.17,
+    "win": 36.9,
+    "pf": 0.63
+   }
+  },
+  {
+   "code": "sh515790",
+   "c6": "515790",
+   "name": "光伏ETF华泰柏瑞",
+   "kind": "新能源进攻",
+   "amount_yi": 1.097,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -37.63,
+    "mdd_pct": -49.37,
+    "vol_pct": 31.95,
+    "ret_vol": -1.18
+   },
+   "dyn_exit": {
+    "n": 151,
+    "mean": -0.56,
+    "win": 37.1,
+    "pf": 0.68
+   }
+  },
+  {
+   "code": "sz159755",
+   "c6": "159755",
+   "name": "电池ETF广发",
+   "kind": "新能源进攻",
+   "amount_yi": 4.027,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -35.47,
+    "mdd_pct": -48.58,
+    "vol_pct": 30.21,
+    "ret_vol": -1.17
+   },
+   "dyn_exit": {
+    "n": 157,
+    "mean": -0.04,
+    "win": 44.6,
+    "pf": 0.98
+   }
+  },
+  {
+   "code": "sh512660",
+   "c6": "512660",
+   "name": "军工ETF国泰",
+   "kind": "军工进攻",
+   "amount_yi": 3.228,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -30.85,
+    "mdd_pct": -47.62,
+    "vol_pct": 34.57,
+    "ret_vol": -0.89
+   },
+   "dyn_exit": {
+    "n": 160,
+    "mean": -1.48,
+    "win": 31.9,
+    "pf": 0.41
+   }
+  },
+  {
+   "code": "sh516010",
+   "c6": "516010",
+   "name": "游戏ETF国泰",
+   "kind": "传媒进攻",
+   "amount_yi": 0.48,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -39.29,
+    "mdd_pct": -48.87,
+    "vol_pct": 35.66,
+    "ret_vol": -1.1
+   },
+   "dyn_exit": {
+    "n": 151,
+    "mean": -2.52,
+    "win": 26.5,
+    "pf": 0.17
+   }
+  }
+ ],
+ "dividend_top": [
+  "sh515450",
+  "sh510880",
+  "sh512890",
+  "sh563020",
+  "sh510720"
+ ],
+ "aggressive_top": [
+  "sh512480",
+  "sh588000",
+  "sh562500",
+  "sz159995",
+  "sh515070",
+  "sh512720"
+ ],
+ "portfolio": {
+  "低波红利Top5等权": {
+   "n_days": 241,
+   "ret_pct": 11.09,
+   "mdd_pct": -12.13
+  },
+  "进攻Top6等权": {
+   "n_days": 241,
+   "ret_pct": -11.02,
+   "mdd_pct": -44.72
+  },
+  "60%红利+40%进攻": {
+   "n_days": 242,
+   "ret_pct": 3.53,
+   "mdd_pct": -16.16
+  }
+ },
+ "conclusion": "低波红利Top5等权 2026 年 +11.09% / 回撤 -12.13%，进攻Top6等权 -11.02% / 回撤 -44.72%，60/40 混合 +3.53% / 回撤 -16.16%；旧基金池 22 只全为进攻型，缺低波红利对冲。"
+}

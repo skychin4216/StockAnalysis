@@ -1363,7 +1363,7 @@ def build_candidates(cache, industry, ctx=None):
     except Exception as _e:  # noqa: BLE001
         print("[指标闸] 跳过：%s" % _e)
 
-    # 2026-12-31：多源并集/输入（高息→中长线、ETF→基金、雷达TOP10+抄底→短线，均经指标闸）
+    # 2026-12-31：多源并集/输入（高息→中长线、ETF→基金，均经指标闸；短线固定 WBO+信号共振+公共pipeline）
     try:
         from resonance import multi_source_usecase as _MSU
         groups, _ms_note = _MSU.apply(groups, cache)

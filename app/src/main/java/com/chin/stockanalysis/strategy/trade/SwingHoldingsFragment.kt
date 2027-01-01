@@ -141,9 +141,14 @@ class SwingHoldingsFragment : Fragment(), WorkbenchRefreshable {
                 IntradayTiming.shouldWait(ctx, nowHH, gainPct, st?.label ?: "中线")
             }.getOrNull()
             val timingLine = if (ta != null && ta.ok) "\n" + ta.line else ""
+            // 2026-12-31：寻找机会卖出（≥2% 寻高卖；走弱信号即使未达 2% 也可卖，镜像 PC seek_sell.py）
+            val sellLine = runCatching {
+                val r = SeekSellGate.evaluate(pos.avgBuyPrice, px, snaps = bars)
+                if (r.action == "SEEK_SELL") "\n📤 " + r.why else ""
+            }.getOrDefault("")
             out.add(Row(pos.stockCode, pos.stockName.ifBlank { pos.stockCode.takeLast(6) },
                 pos.quantity, pos.avgBuyPrice, px, pnl,
-                cnOf(adv), (adv?.line ?: "—") + (if (exLine != null) "\n$exLine" else "") + timingLine))
+                cnOf(adv), (adv?.line ?: "—") + (if (exLine != null) "\n$exLine" else "") + timingLine + sellLine))
         }
         return out
     }

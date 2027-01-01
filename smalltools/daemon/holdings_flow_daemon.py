@@ -1579,7 +1579,7 @@ def _trail_alert_once(dry=False):
                               push_channel.load_notify_cfg(), kind="signal")
     except Exception as e:  # noqa: BLE001
         print("[periodic_exit] 失败:", type(e).__name__, str(e)[:120])
-    # 2026-12-31：单票「寻找机会卖出」意图（持仓管理手动指定，≥2% 后按量价拐点发信号）
+    # 2026-12-31：单票「寻找机会卖出」意图（≥2% 寻高卖；走弱信号即使未达2%也可卖）
     try:
         from t import seek_sell as _SS
         rows = _SS.collect()

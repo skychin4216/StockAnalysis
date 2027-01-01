@@ -65,13 +65,16 @@ python smalltools/t/t_lot.py --code 588170
 5. **人工撤策略单后加价重卖**：`qmt/manual_takeover.py` 检测策略单被撤 → 600s 抑制同票同向自动重挂；用户新挂高价单为独立 `request_id` + MANUAL 归属，不参与自动撤改但计入统一限额池；`request_id.trace` 标 `cancel_by=MANUAL`。
 
 ## 4. 风控闸与避坑
-- **1m 量价方向分流 + 量能确认（2026-12-31，`t/t_timing_split.py`）**：不能只用「现价<静态触发价 且 斜率不再下行」就发低吸高抛——11:12 588170 在阳/阴量比0.88、VWAP上方+0.50%、相对量能−17.8% 的无量冲高段发「低吸0.698/卖0.704」，随后下探0.690。正T低吸必须同时过 `volume_confirm()`（近10根阳/阴均量比≥`fwd_up_down_vr_min=0.8` 或 近3/前10放量且斜率为正、3m量比≥0.90、VWAP偏离≤+0.20%）；3m斜率≥+0.25% 且 VWAP上方≥+0.15% 改 `ETF_REV` 高抛；无量且方向不明一律 HOLD。三处入口同源：`t_signal_push.collect()`、`rolling_t.plan_forward_t()`、`etf_forward_t._plan_rows()`；且 `collect()` 对持仓票放量上冲（vr≥1.2 或 阳/阴量比≥1.5）会独立发 `ETF_REV`（不依赖是否存在 ETF_FWD 计划行）。249日1m回放（20000股/10min节流/60min闭环）：OLD 净+18860/PF1.30 → NEW_BOTH（低吸+放量高抛）**净+19120/胜47.9%/PF1.59**。参数在「操作参数」面板（`t_mode_config`）可编辑。
+- **1m 量价方向分流 + 量能确认（2026-12-31，`t/t_timing_split.py`）**：不能只用「现价<静态触发价 且 斜率不再下行」就发低吸高抛——11:12 588170 在阳/阴量比0.88、VWAP上方+0.50%、相对量能−17.8% 的无量冲高段发「低吸0.698/卖0.704」，随后下探0.690。正T低吸必须同时过 `volume_confirm()`（近10根阳/阴均量比≥`fwd_up_down_vr_min=0.6` 或 近3/前10放量且斜率为正、3m量比≥0.90、VWAP偏离≤+0.20%）；3m斜率≥+0.25% 且 VWAP上方≥+0.15% 改 `ETF_REV` 高抛；无量且方向不明一律 HOLD。三处入口同源：`t_signal_push.collect()`、`rolling_t.plan_forward_t()`、`etf_forward_t._plan_rows()`；且 `collect()` 对持仓票放量上冲（vr≥1.2 或 阳/阴量比≥1.5）会独立发 `ETF_REV`（不依赖是否存在 ETF_FWD 计划行）。249日1m回放（20000股/10min节流/60min闭环）：OLD 净+18860/PF1.30 → NEW_BOTH（低吸+放量高抛）**净+19120/胜47.9%/PF1.59**。参数在「操作参数」面板（`t_mode_config`）可编辑。
 - `t_sector_gate` / 选股 DAG `etfTrendGate` / APK `CandidatePool`：板块 `trend=down` 默认禁买单与排除候选，仅 09:30~10:00 `early_absorb.confirm()` 成立且上证当日>−0.5% 时豁免（双端经 `etf_sector_trend.json::early_absorb_exempt` 同步）；只放行高抛减仓。
 - `t_order_gate`：大幅减仓≥30% 自动单拦截并通知人工；磨底脉冲闸（差价<0.8%、同票在挂卖≥1）；溢价>0.5% 禁追买；用户最低卖价/最高买价硬闸；人工接管抑制。
 - 3m 分时无未来函数：只用当日已过 1m bar；日线分片 `load_store_for`，禁止全量 `load_store()`。
+- **寻找机会卖出（`t/seek_sell.py` + APK `SeekSellGate.kt`，2026-12-31 修订）**：持仓管理面板勾选该意图后，**不再以盈利≥2% 为前置硬闸**——盈利≥`min_gain_pct`（默认2%）且出现拐点=`寻高卖出`；未达2% 但出现明确走弱（MACD刚变绿/红柱收窄+量能转弱、KDJ K下穿D、OBV/BB自上向下穿均线、1m放量阳线尖峰后OBV/BB/斜率拐头）=`走弱离场`，同样输出 `SEEK_SELL` 推送；盈利≥2% 无拐点则继续寻高。只发信号不自动下 QMT 真单。
+- **冲高回落提醒（`live/position_trail_alert.py` + APK `PositionTrailAlert.kt`，2026-12-31 重写）**：只认 PC 1m/3m/5m 分时因果——放量阳线拉升（3m斜率≥+0.6%、量比≥1.5）→ OBV自峰回落 + BOLL %b 自上轨区拐头 + 3m/5m斜率转负 + 自峰值回撤≥1%，且峰值相对成本浮盈≥+2%、**持有≥1交易日**（建仓当天不发）、**每票每日不限次**、按 600s 节流防刷屏；仅用建仓日之后的分时数据，绝不纳入买入前高点。只提醒不自动下单。
+- **周期动态离场与优质基金池（`t/periodic_dynamic_exit.py`、`bt/quality_fund_pool_bt.py`）**：高息中长线/ETF 入场后首次 MACD 红→绿或 OBV/BB 下穿均线即离场信号（2026 长线 −3.11%→−0.57%、基金 −2.73%→−0.82%）；旧基金回测池 22 只全为进攻型行业 ETF，缺低波红利。新增候选池 `data/picks/etf_quality_pool.json`：低波红利 Top5（515450/510880/512890/563020/510720）等权 +11.09%/回撤 −12.13%，进攻 Top6（512480/588000/562500/159995/515070/512720）−11.02%/回撤 −44.72%（但动态离场单笔均正值），60/40 混合 +3.53%/回撤 −16.16%；候选池未自动并入生产基金源，待确认。
 - 统计类结论必须落盘 `data/stats_archive/*.json` + `docs/量化统计与算法手册.md` + 经验笔记（见 `stats-knowledge-base`）。
 
 ## 5. 参考与关联
 - 建仓前分析：skill `pre-position-analysis`（趋势/预计价格区间/时段胜率/参数预置）。
 - `references/params_and_schemes.md`：参数字段、C1/C2 条件、时段与季节统计、协作契约速查。
-- 手册 §301/§302/§303/§305~§308；`smalltools/SCRIPTS.md` 脚本索引。
+- 手册 §301/§302/§303/§305~§308、§322~§333；`smalltools/SCRIPTS.md` 脚本索引。

@@ -1,0 +1,64 @@
+{
+ "generated_at": "2027-01-01 10:34:57",
+ "as_of": "2026-12-31",
+ "note": "优质基金候选池（低波红利+进攻性ETF），尚未自动并入生产 multi_source_usecase 基金源",
+ "low_vol_dividend": [
+  {
+   "code": "sh515450",
+   "name": "红利低波50ETF南方",
+   "kind": "低波红利"
+  },
+  {
+   "code": "sh510880",
+   "name": "红利ETF华泰柏瑞",
+   "kind": "低波红利"
+  },
+  {
+   "code": "sh512890",
+   "name": "红利低波ETF华泰柏瑞",
+   "kind": "低波红利"
+  },
+  {
+   "code": "sh563020",
+   "name": "红利低波ETF易方达",
+   "kind": "低波红利"
+  },
+  {
+   "code": "sh510720",
+   "name": "红利国企ETF国泰",
+   "kind": "低波红利"
+  }
+ ],
+ "aggressive": [
+  {
+   "code": "sh512480",
+   "name": "半导体ETF国联安",
+   "kind": "科技进攻"
+  },
+  {
+   "code": "sh588000",
+   "name": "科创50ETF华夏",
+   "kind": "科技进攻"
+  },
+  {
+   "code": "sh562500",
+   "name": "机器人ETF华夏",
+   "kind": "科技进攻"
+  },
+  {
+   "code": "sz159995",
+   "name": "芯片ETF华夏",
+   "kind": "科技进攻"
+  },
+  {
+   "code": "sh515070",
+   "name": "人工智能ETF华夏",
+   "kind": "科技进攻"
+  },
+  {
+   "code": "sh512720",
+   "name": "计算机ETF国泰",
+   "kind": "科技进攻"
+  }
+ ]
+}
