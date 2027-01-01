@@ -600,6 +600,9 @@ private fun gradeScoreOf(divYield: Double, pos: Double?, dist: Double?, divYears
                 var grade = gradeOf(gradeScore)
                 // 仅当股息率低于银行定存(BANK_DEPOSIT_YIELD) 才兜底压 B（入池底线=2.0% 实际不触发）。
                 if (divYield < BANK_DEPOSIT_YIELD && grade != "B") grade = "B"
+                // 2027-01-01：周期高息股按 PC 同式在本机现算 S 级低位（PB10年分位/经营现金流覆盖/周期位置）
+                val lp = com.chin.stockanalysis.strategy.trade.CyclicalLowPosition.evaluate(ctx, bare, divYield, grade)
+                grade = lp.grade
                 val (expRet, expDays) = expectOf(posUse)
                 val amount = minOf(GRADE_AMOUNT[grade] ?: 0.0, capital * 0.15)
                 rows.add(JSONObject().apply {
@@ -625,6 +628,10 @@ private fun gradeScoreOf(divYield: Double, pos: Double?, dist: Double?, divYears
                     put("payout_prob", payoutProbOf(years, payout))
                     put("sector_outlook", sectorOutlookOf(sector))
                     put("grade", grade)
+                    if (lp.evaluated) {
+                        put("s_low_position", grade == "S")
+                        put("s_low_mark", lp.mark)
+                    }
                     put("state", stateOf(posUse, distUse))
                     // 2026-11-09 用户需求：状态转成分数，可排序（埋伏区得分高于高位）
                     put("state_score", stateScoreOf(posUse, distUse))
@@ -929,6 +936,8 @@ private fun gradeScoreOf(divYield: Double, pos: Double?, dist: Double?, divYears
                     val gradeScore = gradeScoreOf(divYield, posUse, distUse, years, sector, payout)
                     var grade = gradeOf(gradeScore)
                     if (divYield < BANK_DEPOSIT_YIELD && grade != "B") grade = "B"
+                    val lp = com.chin.stockanalysis.strategy.trade.CyclicalLowPosition.evaluate(ctx, bare, divYield, grade)
+                    grade = lp.grade
                     val (expRet, expDays) = expectOf(posUse)
                     val amount = minOf(GRADE_AMOUNT[grade] ?: 0.0, opts.capital * 0.15)
                     rows.add(JSONObject().apply {
@@ -950,6 +959,10 @@ private fun gradeScoreOf(divYield: Double, pos: Double?, dist: Double?, divYears
                         put("payout_prob", payoutProbOf(years, payout))
                         put("sector_outlook", sectorOutlookOf(sector))
                         put("grade", grade)
+                        if (lp.evaluated) {
+                            put("s_low_position", grade == "S")
+                            put("s_low_mark", lp.mark)
+                        }
                         put("state", stateOf(posUse, distUse))
                         put("suggest_amount", Math.round(amount))
                         put("exp_ret_pct", expRet); put("exp_days", expDays)

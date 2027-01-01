@@ -19,7 +19,9 @@ object IndicatorGate {
     data class Result(val ok: Boolean, val hardVeto: Boolean, val priority: Int,
                       val kdjLabel: String, val macdLabel: String, val obvBbLabel: String,
                       val kdjDead: Boolean = false, val macdJustGreen: Boolean = false,
-                      val macdHistShrink: Boolean = false, val obvBbCrossDown: Boolean = false)
+                      val macdHistShrink: Boolean = false, val obvBbCrossDown: Boolean = false,
+                      val pos60: Double = 0.0, val amp20: Double = 0.0,
+                      val limitUp10d: Boolean = false, val extraTag: String = "")
 
     private fun sma(v: List<Double>, n: Int): List<Double?> {
         val out = MutableList<Double?>(v.size) { null }
@@ -46,7 +48,7 @@ object IndicatorGate {
         return out
     }
 
-    fun evaluate(snaps: List<DailySnapshotEntity>): Result {
+    fun evaluate(snaps: List<DailySnapshotEntity>, code: String = ""): Result {
         val bad = Result(false, false, 0, "", "", "")
         if (snaps.size < 40) return bad
         val c = snaps.map { kotlin.math.max(0.0, it.close) }
@@ -130,7 +132,21 @@ object IndicatorGate {
             "·" + (if (bbCrossAgo != null) "BB上穿中轨${bbCrossAgo}日" else if (bbAbove) "BB>中轨" else "BB<中轨") +
             (if (obvBbCrossDown) "·下穿(OBV${obvDownAgo ?: "-"}日/BB${bbDownAgo ?: "-"}日)" else "")
         val macdHistShrink = hist[t] > 0 && hist[t] < hist[t - 1]
-        return Result(true, kdjDead || macdGreen, priority, kdjLabel, macdLabel, obBbLabel,
-            kdjDead, macdGreen, macdHistShrink, obvBbCrossDown)
+        // 2027-01-01 公共软特征（镜像 PC indicator_pipeline.extra_features，手册 §340）
+        val w60 = c.takeLast(60)
+        val pos60 = 100.0 * w60.count { it <= c[t] } / w60.size
+        val amps = (n - 20 until n).map { (h[it] - l[it]) / c[it - 1] * 100.0 }
+        val amp20 = if (amps.isNotEmpty()) amps.average() else 0.0
+        val lim = if (listOf("300", "301", "688").any { code.contains(it) }) 19.8 else 9.8
+        val limit10 = (n - 10 until n).any { (c[it] / c[it - 1] - 1.0) * 100.0 >= lim }
+        var extraPri = 0
+        val tags = ArrayList<String>()
+        if (pos60 <= 30.0) { extraPri++; tags.add("低位pos60%.0f%%".format(pos60)) }
+        if (amp20 >= 4.0) { extraPri++; tags.add("高振幅%.1f%%".format(amp20)) }
+        else if (limit10) { extraPri++; tags.add("涨停后低振幅") }
+        if (limit10) tags.add("近10日涨停(仅T标签)")
+        return Result(true, kdjDead || macdGreen, priority + extraPri, kdjLabel, macdLabel, obBbLabel,
+            kdjDead, macdGreen, macdHistShrink, obvBbCrossDown,
+            pos60, amp20, limit10, tags.joinToString("·"))
     }
 }

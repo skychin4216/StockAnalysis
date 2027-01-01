@@ -2517,3 +2517,6 @@ APK 备选池埋伏保留本机自算；PC 用 1m 分时算买点与 D+1~D+5 纯
 
 ## dividend/cyclical_low_position.py（2027-01-01 新增，S级低位候选单一事实源）
 `python smalltools/dividend/cyclical_low_position.py --refresh`（首次抓 10 年权益/现金流/月线约36s；每轮 `publish_candidates.run_once` 自动增量刷新实时PB约1s）：PB近10年分位≤30%（kline_years + 东财 RPT_DMSK_FN_BALANCE + 腾讯 qt 实时PB/总市值）+ 经营现金流TTM/年度分红≥1.0（东财 RPT_DMSK_FN_CASHFLOW + `_dividend_cache.json` DPS）+ 周期非景气顶部，硬剔除频繁定增；grade=S 才表示符合低位。输出 `data/picks/cyclical_low_position.json`（s_rows/s_codes）→ 中/长线 `multi_source_usecase` + `push_bundle.items.cyclical_low_position` → APK 雷达高息埋伏 S级标记。
+
+## bt/public_pipeline_factors_bt.py（2027-01-01 新增，公共Pipeline候选因子全池A/B）
+`python smalltools/bt/public_pipeline_factors_bt.py`：kline_shards 938 只 × 2026 139629 事件，统计近10日涨停/近20日振幅/pos60/量能VR/MA20 对 fwd3/5/20/60 与5日最高/振幅的影响，归档 `data/stats_archive/public_pipeline_factors_bt.json`。结论：涨停不是必要条件（高息周期股 0/33，全池 fwd20 −2.89%/PF0.72）仅作短线冲高标签；pos60≤30%、amp20≥4%、涨停后低振幅进 `indicator_pipeline.extra_features`（+1 priority，APK IndicatorGate 同口径）。

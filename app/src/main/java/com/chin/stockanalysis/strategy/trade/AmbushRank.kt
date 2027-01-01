@@ -656,16 +656,12 @@ object AmbushRank {
             }
         }
 
-        // ── ③ 高息（本机 DividendScanner 结果，不回落 PC 包；PB/现金流/周期分级以 PC 为准，可降级）──
-        val sLowCodes = CyclicalLowPosition.sCodes(ctx)
-        val pcGrades = CyclicalLowPosition.gradeMap(ctx)
+        // ── ③ 高息（本机 DividendScanner 自算结果，S 级低位已由同式算法写入 grade）──
         readJson(File(ctx.filesDir, "dividend_local.json"))
             ?.optJSONArray("rows")?.let { rows ->
                 for (i in 0 until rows.length()) {
                     val r = rows.optJSONObject(i) ?: continue
-                    val c6 = r.optString("code").takeLast(6)
-                    val isSLow = c6 in sLowCodes
-                    val g = pcGrades[c6] ?: r.optString("grade")
+                    val g = r.optString("grade")
                     val st = r.optString("state")
                     if (g != "S" && g != "A" && !st.contains("入场")) continue
                     val dy = r.optDouble("div_yield", 0.0)
@@ -674,13 +670,14 @@ object AmbushRank {
                         "A" -> 18.0
                         else -> 10.0
                     }
-                    if (isSLow) bonus += 8.0
+                    if (r.optBoolean("s_low_position", false)) bonus += 8.0
                     if (dy >= 5) bonus += 5
+                    val mark = r.optString("s_low_mark", "")
                     put(
                         r.optString("code").takeLast(6), r.optString("name"),
                         r.optDouble("price", 0.0), "高息",
                         "股息%.2f%% %s%s".format(dy, st.ifBlank { g },
-                            if (isSLow) " " + CyclicalLowPosition.S_MARK else ""), bonus
+                            if (mark.isNotBlank()) " " + mark else ""), bonus
                     )
                 }
             }

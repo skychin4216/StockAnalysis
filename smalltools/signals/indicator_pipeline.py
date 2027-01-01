@@ -27,17 +27,57 @@ def enabled():
     return str(os.environ.get("INDICATOR_GATE_USECASE", "")).lower() not in ("off", "0", "false")
 
 
+def extra_features(snaps):
+    """2026 全池 139629 事件实证（bt/public_pipeline_factors_bt.py）新增软特征：
+      · pos60≤30%：低位最稳健（fwd20 −0.14/PF0.97 vs 中位 −1.88/PF0.72）→ +1；
+      · amp20≥4%：做T/冲高适配（5日最高 +7.49% vs 低振幅 +3.58%）→ +1；
+      · 近10日有涨停且 amp20<4%：fwd5 +0.30/PF1.09（n=675 小样本标注）→ +1；
+      · 近10日有涨停**不作必要条件**（fwd20 −2.89%/PF0.72 反而是中线负向），仅输出标签。
+    """
+    if not snaps or len(snaps) < 25:
+        return {"pos60": None, "amp20": None, "limit_up_10d": False, "extra_priority": 0, "extra_tag": ""}
+    cl = [float(s.get("close") or 0) for s in snaps]
+    hi = [float(s.get("high") or c) for s, c in zip(snaps, cl)]
+    lo = [float(s.get("low") or c) for s, c in zip(snaps, cl)]
+    if min(cl) <= 0:
+        return {"pos60": None, "amp20": None, "limit_up_10d": False, "extra_priority": 0, "extra_tag": ""}
+    w60 = cl[-60:]
+    pos60 = round(100.0 * sum(1 for x in w60 if x <= cl[-1]) / len(w60), 1)
+    amps = [(hi[i] - lo[i]) / cl[i - 1] * 100 for i in range(len(cl) - 20, len(cl)) if cl[i - 1] > 0]
+    amp20 = round(sum(amps) / len(amps), 2) if amps else 0.0
+    code = str(snaps[-1].get("code") or snaps[-1].get("secid") or "")
+    lim = 19.8 if any(k in code for k in ("300", "301", "688")) else 9.8
+    limit10 = any((cl[i] / cl[i - 1] - 1) * 100 >= lim for i in range(len(cl) - 10, len(cl)))
+    pri, tags = 0, []
+    if pos60 <= 30:
+        pri += 1; tags.append("低位pos60%.0f%%" % pos60)
+    if amp20 >= 4.0:
+        pri += 1; tags.append("高振幅%.1f%%" % amp20)
+    elif limit10:
+        pri += 1; tags.append("涨停后低振幅")
+    if limit10:
+        tags.append("近10日涨停(仅T标签)")
+    return {"pos60": pos60, "amp20": amp20, "limit_up_10d": limit10,
+            "extra_priority": pri, "extra_tag": "·".join(tags)}
+
+
 def run_one(snaps):
-    """单票评估，返回 indicator_gate.evaluate 的结果（数据不足时保守放行）。"""
+    """单票评估，返回 indicator_gate.evaluate + 公共软特征（数据不足时保守放行）。"""
     from signals import indicator_gate as IG
+    empty = {"ok": False, "hard_veto": False, "veto_reasons": [], "priority": 0,
+             "kdj_label": "", "macd_label": "", "obv_bb_label": "",
+             "pos60": None, "amp20": None, "limit_up_10d": False,
+             "extra_priority": 0, "extra_tag": ""}
     if not snaps or len(snaps) < 35:
-        return {"ok": False, "hard_veto": False, "veto_reasons": [], "priority": 0,
-                "kdj_label": "", "macd_label": "", "obv_bb_label": ""}
+        return empty
     try:
-        return IG.evaluate(snaps)
+        r = dict(IG.evaluate(snaps))
+        ex = extra_features(snaps)
+        r.update(ex)
+        r["priority"] = int(r.get("priority") or 0) + int(ex["extra_priority"])
+        return r
     except Exception:  # noqa: BLE001
-        return {"ok": False, "hard_veto": False, "veto_reasons": [], "priority": 0,
-                "kdj_label": "", "macd_label": "", "obv_bb_label": ""}
+        return empty
 
 
 def run(items, snaps_of, score_of=None, annotate=True):
@@ -65,7 +105,10 @@ def run(items, snaps_of, score_of=None, annotate=True):
             it = dict(it, indicator_kdj=g.get("kdj_label") or "",
                       indicator_macd=g.get("macd_label") or "",
                       indicator_obv_bb=g.get("obv_bb_label") or "",
-                      indicator_priority=int(g.get("priority") or 0))
+                      indicator_priority=int(g.get("priority") or 0),
+                      indicator_pos60=g.get("pos60"), indicator_amp20=g.get("amp20"),
+                      indicator_limit10d=bool(g.get("limit_up_10d")),
+                      indicator_extra_tag=g.get("extra_tag") or "")
         kept.append(it)
     if score_of is not None and kept:
         ss = [float(score_of(r) or 0) for r in kept]
