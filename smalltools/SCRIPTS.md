@@ -2502,3 +2502,6 @@ APK 备选池埋伏保留本机自算；PC 用 1m 分时算买点与 D+1~D+5 纯
 
 ## bt/dividend_etf_collect.py + bt/dividend_etf_source_ab.py（2027-01-01 新增，红利ETF全集与生产基金源A/B）
 `python smalltools/bt/dividend_etf_collect.py` 从 `etf_universe.json` 收集全部名称含红利/股息/低波/分红的 ETF（100 只、93 只通过数据卫生），腾讯前复权 420 根日线，输出全集 `data/picks/etf_dividend_catalog.json`、A股质量精选 `data/picks/etf_dividend_selection.json`（10 只）与统计 `data/stats_archive/dividend_etf_collect.json`。`python smalltools/bt/dividend_etf_source_ab.py` 按指标闸+20日持有/动态离场/近10日3日持有三口径 A/B，归档 `data/stats_archive/dividend_etf_source_ab.json`；因并集三口径均优于基线，精选池已并入 `multi_source_usecase.SOURCES["基金"]`（32 只），并补离线 ETF 日线兜底供指标闸评估。
+
+## bt/dividend_etf_history_bt.py + bt/cyclical_dividend_wave_scan.py（2027-01-01 新增，红利ETF历史年化与高股息周期wave扫描）
+`python smalltools/bt/dividend_etf_history_bt.py` 用 QMT 日线 DAT（不复权）+ qfq/DAT 比值估股息率，核查 40 只红利ETF 长历史 CAGR/波动/回撤/年度胜率，筛出稳定且含息年化≥10% 的 5 只（513530/515450/515890/515080/515180），归档 `data/stats_archive/dividend_etf_history_bt.json` 与 `data/picks/etf_dividend_stable.json`。`python smalltools/bt/cyclical_dividend_wave_scan.py` 从高股息 77 只池筛周期股，按 wave 买点 + 指标闸 + 振幅/量比/成交额主力做T适配分输出 Top20 `data/picks/cyclical_dividend_wave_top20.json`。
