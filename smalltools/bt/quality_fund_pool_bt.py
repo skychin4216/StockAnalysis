@@ -226,7 +226,12 @@ def run():
     div = [r for r in rows if r["kind"] in ("低波红利", "港股红利")]
     agg = [r for r in rows if r["kind"] not in ("低波红利", "港股红利")]
     div_top = sorted(div, key=lambda r: (r["year"]["ret_vol"], -r["year"]["mdd_pct"]), reverse=True)[:5]
-    agg_top = sorted(agg, key=lambda r: (r["year"]["ret_pct"] + 15 * r["dyn_exit"].get("pf", 0)), reverse=True)[:6]
+    agg_ranked = sorted(agg, key=lambda r: (r["year"]["ret_pct"] + 15 * r["dyn_exit"].get("pf", 0)), reverse=True)
+    agg_top = agg_ranked[:6]
+    # 进攻 Top10 = 上述 Top6 + 其余按动态离场 PF 前 4（保留做T/离场适配品种）
+    agg_top10 = agg_top + sorted(agg_ranked[6:],
+                                 key=lambda r: (r["dyn_exit"].get("pf", 0), r["year"]["ret_pct"]),
+                                 reverse=True)[:4]
     p_div = _portfolio(div_top)
     p_agg = _portfolio(agg_top)
     dates = sorted(set([r["daily_dates"] for r in div_top][0]) |
@@ -253,7 +258,11 @@ def run():
     pool = {"generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "as_of": "2026-12-31",
             "note": "优质基金候选池（低波红利+进攻性ETF），尚未自动并入生产 multi_source_usecase 基金源",
             "low_vol_dividend": [{"code": r["code"], "name": r["name"], "kind": r["kind"]} for r in div_top],
-            "aggressive": [{"code": r["code"], "name": r["name"], "kind": r["kind"]} for r in agg_top]}
+            "aggressive": [{"code": r["code"], "name": r["name"], "kind": r["kind"]} for r in agg_top],
+            "aggressive_top10": [{"code": r["code"], "name": r["name"], "kind": r["kind"],
+                                  "ret_pct_2026": r["year"]["ret_pct"],
+                                  "dyn_exit_pf": r["dyn_exit"].get("pf", 0),
+                                  "amount_yi": r["amount_yi"]} for r in agg_top10]}
     os.makedirs(os.path.dirname(OUT_POOL), exist_ok=True)
     with open(OUT_POOL, "w", encoding="utf-8") as f:
         json.dump(pool, f, ensure_ascii=False, indent=1)

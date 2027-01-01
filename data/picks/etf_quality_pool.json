@@ -1,5 +1,5 @@
 {
- "generated_at": "2027-01-01 10:34:57",
+ "generated_at": "2027-01-01 11:41:56",
  "as_of": "2026-12-31",
  "note": "优质基金候选池（低波红利+进攻性ETF），尚未自动并入生产 multi_source_usecase 基金源",
  "low_vol_dividend": [
@@ -59,6 +59,88 @@
    "code": "sh512720",
    "name": "计算机ETF国泰",
    "kind": "科技进攻"
+  }
+ ],
+ "aggressive_top10": [
+  {
+   "code": "sh512480",
+   "name": "半导体ETF国联安",
+   "kind": "科技进攻",
+   "ret_pct_2026": -3.92,
+   "dyn_exit_pf": 1.97,
+   "amount_yi": 7.136
+  },
+  {
+   "code": "sh588000",
+   "name": "科创50ETF华夏",
+   "kind": "科技进攻",
+   "ret_pct_2026": -11.36,
+   "dyn_exit_pf": 2.26,
+   "amount_yi": 65.883
+  },
+  {
+   "code": "sh562500",
+   "name": "机器人ETF华夏",
+   "kind": "科技进攻",
+   "ret_pct_2026": -13.21,
+   "dyn_exit_pf": 2.2,
+   "amount_yi": 6.091
+  },
+  {
+   "code": "sz159995",
+   "name": "芯片ETF华夏",
+   "kind": "科技进攻",
+   "ret_pct_2026": -12.15,
+   "dyn_exit_pf": 1.67,
+   "amount_yi": 3.878
+  },
+  {
+   "code": "sh515070",
+   "name": "人工智能ETF华夏",
+   "kind": "科技进攻",
+   "ret_pct_2026": -17.75,
+   "dyn_exit_pf": 1.15,
+   "amount_yi": 0.54
+  },
+  {
+   "code": "sh512720",
+   "name": "计算机ETF国泰",
+   "kind": "科技进攻",
+   "ret_pct_2026": -16.1,
+   "dyn_exit_pf": 0.92,
+   "amount_yi": 0.243
+  },
+  {
+   "code": "sz159755",
+   "name": "电池ETF广发",
+   "kind": "新能源进攻",
+   "ret_pct_2026": -35.47,
+   "dyn_exit_pf": 0.98,
+   "amount_yi": 4.027
+  },
+  {
+   "code": "sh515790",
+   "name": "光伏ETF华泰柏瑞",
+   "kind": "新能源进攻",
+   "ret_pct_2026": -37.63,
+   "dyn_exit_pf": 0.68,
+   "amount_yi": 1.097
+  },
+  {
+   "code": "sh512400",
+   "name": "有色金属ETF南方",
+   "kind": "周期进攻",
+   "ret_pct_2026": -28.72,
+   "dyn_exit_pf": 0.63,
+   "amount_yi": 5.021
+  },
+  {
+   "code": "sh515880",
+   "name": "通信ETF国泰",
+   "kind": "科技进攻",
+   "ret_pct_2026": -29.01,
+   "dyn_exit_pf": 0.44,
+   "amount_yi": 14.943
   }
  ]
 }
