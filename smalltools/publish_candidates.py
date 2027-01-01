@@ -1363,6 +1363,13 @@ def build_candidates(cache, industry, ctx=None):
     except Exception as _e:  # noqa: BLE001
         print("[指标闸] 跳过：%s" % _e)
 
+    # 2027-01-01：高息周期股 S 级低位候选（PB10年低分位+经营现金流覆盖分红+周期非顶部，剔除频繁定增）
+    try:
+        from dividend import cyclical_low_position as _CLP
+        _CLP.run()
+    except Exception as _e:  # noqa: BLE001
+        print("[低位S级] 跳过：%s" % _e)
+
     # 2026-12-31：多源并集/输入（高息→中长线、ETF→基金，均经指标闸；短线固定 WBO+信号共振+公共pipeline）
     try:
         from resonance import multi_source_usecase as _MSU

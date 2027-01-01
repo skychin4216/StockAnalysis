@@ -198,6 +198,7 @@ def run(refresh_profit_flag=False):
         if dilute:
             flagged.append({"code": code, "name": r.get("name") or code,
                             "flag": dflag, "count": dcount, "dates": ddates})
+            continue   # 2027-01-01 用户口径：保留剔除频繁定增
         it = store.get(code) or {}
         snaps = it.get("snaps") or []
         if len(snaps) < 60:
@@ -206,7 +207,7 @@ def run(refresh_profit_flag=False):
                     "dilution_flag": dflag, "dilution_count": dcount,
                     "dilution_dates": ddates, **_score(r, snaps), **_low_position(r, snaps)})
     # 排序：wave✓优先 → 低位新定义(价格分位+现金流覆盖+周期阶段) → 主力做T分 → 股息率
-    # 频繁定增不剔除、仅以 dilution_flag 标记
+    # 频繁定增已硬剔除（flagged 保留剔除审计）
     n_valid_all = len(out)
     out = [x for x in out if not x["veto"]]
     out.sort(key=lambda x: (int(x["wave_ok"]), x["low_pos_score"], x["t_score"], x["div_yield"]),
@@ -215,21 +216,20 @@ def run(refresh_profit_flag=False):
     doc = {"generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "as_of": "2026-12-31",
            "n_pool": len(pool), "n_cyclical": len(cands), "n_dilution_flagged": len(flagged),
            "dilution_flagged": flagged, "n_valid": n_valid_all, "n_after_gate": len(out),
-           "filter": "wave✓优先；低位=价格历史分位+现金流覆盖分红+周期阶段位置(取代股息率分位)；频繁定增不剔除以 dilution_flag 标记；仅剔指标硬闸票",
+           "filter": "wave✓优先；低位=价格历史分位+现金流覆盖分红+周期阶段位置；硬剔除频繁定增(东财RPT_SEO_DETAIL≥2次)及指标硬闸票",
            "rows": top}
     for p, obj in ((OUT, doc), (OUT_STATS, {"ts": doc["generated_at"],
                                             "name": "cyclical_dividend_wave_scan",
                                             "cmd": "python smalltools/bt/cyclical_dividend_wave_scan.py",
                                             "n": len(out), "rows": top,
                                             "dilution_flagged": flagged,
-                                            "conclusion": "周期高股息 %d 只中 %d 只标❕定增频繁（不剔除），剔除指标硬闸票后取 wave✓优先 Top20；其中 wave买点 %d 只、带定增标记 %d 只。" % (
+                                            "conclusion": "周期高股息 %d 只硬剔除频繁定增 %d 只、指标硬闸票后取 wave✓优先 Top20；其中 wave买点 %d 只。" % (
                                                 len(cands), len(flagged),
-                                                sum(1 for x in top if x["wave_ok"]),
-                                                sum(1 for x in top if x["dilution_flag"]))})):
+                                                sum(1 for x in top if x["wave_ok"]))})):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
             json.dump(obj, f, ensure_ascii=False, indent=1)
-    print("标❕定增频繁(不剔除) %d 只：%s" % (len(flagged), "、".join(
+    print("硬剔除频繁定增 %d 只：%s" % (len(flagged), "、".join(
         "%s(%s)" % (x["name"], x["flag"]) for x in flagged)))
     for i, r in enumerate(top, 1):
         print("%2d. %-9s %-8s %-6s 息%4.2f%% wave%s 低位%4.1f 价分%5.1f%% %-8s %-14s T%4.1f %-12s %s" % (

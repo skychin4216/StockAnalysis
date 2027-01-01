@@ -849,6 +849,22 @@ def build(skip_picks=False):
             items["seek_sell_intents"] = {"intents": _si}
     except Exception:  # noqa: BLE001
         pass
+    # 2027-01-01：高息周期股 S 级低位候选（PB10年低分位+经营现金流覆盖分红+周期非顶部）
+    try:
+        _clp = os.path.join(ROOT, "data", "picks", "cyclical_low_position.json")
+        if os.path.isfile(_clp):
+            _cd = json.load(open(_clp, encoding="utf-8")) or {}
+            _srows = _cd.get("s_rows") or []
+            if _srows:
+                items["cyclical_low_position"] = {
+                    "asof": _cd.get("as_of"), "s_codes": _cd.get("s_codes") or [],
+                    "rows": [{"code": r["code"], "name": r["name"], "grade": r["grade"],
+                              "pb_pct_10y": r.get("pb_pct_10y"), "ocf_div_cover": r.get("ocf_div_cover"),
+                              "cycle_stage": r.get("cycle_stage"), "div_yield": r.get("div_yield")}
+                             for r in _srows],
+                }
+    except Exception:  # noqa: BLE001
+        pass
     # 2026-12-30：9:25 竞价「稳定层低吸直达」pipeline 命中 → APK 竞价龙头页标记直达票
     try:
         _adp = os.path.join(ROOT, "data", "_auction_direct.json")

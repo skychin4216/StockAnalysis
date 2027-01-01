@@ -31,8 +31,9 @@ from signals import indicator_pipeline as IP  # noqa: E402
 # 2026-12-31 定稿：短线由 WBO+共振+indicator_pipeline 独占，不并入雷达/抄底；
 # 高息按周期分档（中线=精选、长线=高息观察池），ETF 并入基金。
 SOURCES = {
-    "中线": ("data/picks/dividend_selection.json",),
-    "长线": ("data/picks/dividend_watch.json", "data/picks/dividend_selection.json"),
+    "中线": ("data/picks/cyclical_low_position.json", "data/picks/dividend_selection.json"),
+    "长线": ("data/picks/cyclical_low_position.json", "data/picks/dividend_watch.json",
+             "data/picks/dividend_selection.json"),
     "基金": ("data/picks/etf_live_picks.json", "data/etf_t_signals.json",
              "data/picks/etf_stat_pool.json", "data/picks/etf_dividend_selection.json"),
 }
@@ -75,7 +76,12 @@ def _extract(rel):
                  "name": str((v or {}).get("name") or ""), "score": 0.0, "source": tag}
                 for k, v in d.items() if _secid(k)]
     raw_rows = []
+    # S 级低位候选只取 s_rows（PB10年低分位 + 经营现金流覆盖分红 + 周期非顶部）
+    if tag == "cyclical_low_position":
+        raw_rows = d.get("s_rows") or []
     for key in ("items", "picks", "rows", "signal_today", "approach"):
+        if raw_rows:
+            break
         v = d.get(key)
         if isinstance(v, list) and v:
             raw_rows = v
@@ -89,6 +95,8 @@ def _extract(rel):
             raw = r.get("secid") or r.get("code") or r.get("symbol") or ""
             name = str(r.get("name") or "")
             score = float(r.get("score") or r.get("grade_score") or r.get("div_yield") or 0)
+            if tag == "cyclical_low_position":
+                score = float(r.get("ocf_div_cover") or 0) * 5 + (100 - float(r.get("pb_pct_10y") or 50)) * 0.1
         else:
             continue
         sid = _secid(raw)
