@@ -841,6 +841,14 @@ def build(skip_picks=False):
             items["paper_holdings"] = ph
     except Exception:  # noqa: BLE001
         pass
+    # 2027-01-01：单票「寻找机会卖出」意图及按票最低浮盈阈值下发 APK
+    try:
+        from t import seek_sell as _SS
+        _si = _SS.load()
+        if _si:
+            items["seek_sell_intents"] = {"intents": _si}
+    except Exception:  # noqa: BLE001
+        pass
     # 2026-12-30：9:25 竞价「稳定层低吸直达」pipeline 命中 → APK 竞价龙头页标记直达票
     try:
         _adp = os.path.join(ROOT, "data", "_auction_direct.json")

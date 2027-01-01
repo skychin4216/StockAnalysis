@@ -1784,7 +1784,7 @@ def open_holding_manage_dialog(parent, code6):
         from t import seek_sell as _SS
         _ss_cur = _SS.active(code)
         _ss_row = QHBoxLayout()
-        _ss_chk = QCheckBox("寻找机会卖出（≥2% 寻高卖；MACD/KDJ/OBV/BB/量能走弱即使未达2%也可卖）")
+        _ss_chk = QCheckBox("寻找机会卖出（按下方最低浮盈寻高卖；MACD/KDJ/OBV/BB/量能走弱即使未达也可卖）")
         _ss_chk.setChecked(bool(_ss_cur))
         _ss_pct = QDoubleSpinBox()
         _ss_pct.setRange(0.0, 50.0); _ss_pct.setDecimals(1); _ss_pct.setSuffix(" %")

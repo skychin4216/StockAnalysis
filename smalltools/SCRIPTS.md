@@ -2499,3 +2499,6 @@ APK 备选池埋伏保留本机自算；PC 用 1m 分时算买点与 D+1~D+5 纯
 
 ## bt/quality_fund_pool_bt.py（2026-12-31 新增，低波红利 + 进攻性优质基金池筛选/回测）
 `python smalltools/bt/quality_fund_pool_bt.py`：腾讯前复权日线 2026 全年，对比 10 只低波/港股红利 ETF + 12 只进攻 ETF 的买入持有（收益/回撤/波动/收益波动比）与指标闸+动态离场策略（20日上限），输出候选池 `data/picks/etf_quality_pool.json` 与统计 `data/stats_archive/quality_fund_pool_bt.json`。结论：低波红利 Top5 等权 +11.09%/回撤 −12.13%，进攻 Top6 −11.02%/回撤 −44.72%（但动态离场单笔均正值），60/40 混合 +3.53%/回撤 −16.16%；同时修正本地 kline_shards 中 sh512480 未复权份额折算坏点。候选池尚未自动并入生产基金源，待确认。
+
+## bt/dividend_etf_collect.py + bt/dividend_etf_source_ab.py（2027-01-01 新增，红利ETF全集与生产基金源A/B）
+`python smalltools/bt/dividend_etf_collect.py` 从 `etf_universe.json` 收集全部名称含红利/股息/低波/分红的 ETF（100 只、93 只通过数据卫生），腾讯前复权 420 根日线，输出全集 `data/picks/etf_dividend_catalog.json`、A股质量精选 `data/picks/etf_dividend_selection.json`（10 只）与统计 `data/stats_archive/dividend_etf_collect.json`。`python smalltools/bt/dividend_etf_source_ab.py` 按指标闸+20日持有/动态离场/近10日3日持有三口径 A/B，归档 `data/stats_archive/dividend_etf_source_ab.json`；因并集三口径均优于基线，精选池已并入 `multi_source_usecase.SOURCES["基金"]`（32 只），并补离线 ETF 日线兜底供指标闸评估。

@@ -170,6 +170,8 @@ object PushBundleIngest {
             consumeResonanceAmbush(ctx, text)
             // 2026-12-21：PC WBO 股池落盘（WboUniverse 读 filesDir/wbo_pool.json）
             consumeJsonFile(ctx, text, "wbo_pool", "wbo_pool.json")
+            // 2027-01-01：单票寻找机会卖出意图 + 按票最低浮盈阈值（SeekSellGate 消费）
+            consumeJsonFile(ctx, text, "seek_sell_intents", "seek_sell_intents.json")
             // 2026-11-29 §139：长线价值闸的数据表（高息×周期×分红融资比），PC 单一事实源
             consumeLongValueTable(ctx, staticText)
             // 2026-12-04：板块成分随包下发（东财限流时龙头页/股池的本地兜底）

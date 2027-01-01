@@ -1,0 +1,1867 @@
+{
+ "generated_at": "2027-01-01 10:54:22",
+ "as_of": "2026-12-31",
+ "count": 93,
+ "rows": [
+  {
+   "code": "sh512890",
+   "c6": "512890",
+   "name": "红利低波ETF华泰柏瑞",
+   "kind": "A股低波红利",
+   "amount_yi": 8.525,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 7.33,
+    "mdd_pct": -11.82,
+    "vol_pct": 12.62,
+    "ret_vol": 0.58
+   },
+   "dyn_exit": {
+    "n": 148,
+    "mean": 0.1,
+    "win": 45.9,
+    "pf": 1.2
+   }
+  },
+  {
+   "code": "sh510880",
+   "c6": "510880",
+   "name": "红利ETF华泰柏瑞",
+   "kind": "A股高股息/红利",
+   "amount_yi": 5.821,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 15.87,
+    "mdd_pct": -13.75,
+    "vol_pct": 15.98,
+    "ret_vol": 0.99
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 1.2,
+    "win": 54.6,
+    "pf": 3.38
+   }
+  },
+  {
+   "code": "sh513530",
+   "c6": "513530",
+   "name": "港股通红利ETF华泰柏瑞",
+   "kind": "港股红利",
+   "amount_yi": 5.767,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.71,
+    "mdd_pct": -15.19,
+    "vol_pct": 14.33,
+    "ret_vol": 0.26
+   },
+   "dyn_exit": {
+    "n": 153,
+    "mean": -0.77,
+    "win": 37.3,
+    "pf": 0.49
+   }
+  },
+  {
+   "code": "sh513630",
+   "c6": "513630",
+   "name": "港股低波红利ETF摩根",
+   "kind": "港股红利",
+   "amount_yi": 5.103,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.43,
+    "mdd_pct": -16.53,
+    "vol_pct": 14.67,
+    "ret_vol": 0.23
+   },
+   "dyn_exit": {
+    "n": 161,
+    "mean": -0.91,
+    "win": 41.6,
+    "pf": 0.37
+   }
+  },
+  {
+   "code": "sh515180",
+   "c6": "515180",
+   "name": "红利ETF易方达",
+   "kind": "A股高股息/红利",
+   "amount_yi": 5.045,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.7,
+    "mdd_pct": -14.97,
+    "vol_pct": 14.86,
+    "ret_vol": 0.45
+   },
+   "dyn_exit": {
+    "n": 150,
+    "mean": 0.26,
+    "win": 44.0,
+    "pf": 1.4
+   }
+  },
+  {
+   "code": "sh515080",
+   "c6": "515080",
+   "name": "中证红利ETF招商",
+   "kind": "A股高股息/红利",
+   "amount_yi": 4.739,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.61,
+    "mdd_pct": -14.97,
+    "vol_pct": 14.48,
+    "ret_vol": 0.46
+   },
+   "dyn_exit": {
+    "n": 153,
+    "mean": 0.11,
+    "win": 43.8,
+    "pf": 1.18
+   }
+  },
+  {
+   "code": "sh513920",
+   "c6": "513920",
+   "name": "港股通央企红利ETF华安",
+   "kind": "港股红利",
+   "amount_yi": 4.638,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.33,
+    "mdd_pct": -19.12,
+    "vol_pct": 16.76,
+    "ret_vol": 0.38
+   },
+   "dyn_exit": {
+    "n": 158,
+    "mean": -0.23,
+    "win": 46.8,
+    "pf": 0.86
+   }
+  },
+  {
+   "code": "sh515450",
+   "c6": "515450",
+   "name": "红利低波50ETF南方",
+   "kind": "A股低波红利",
+   "amount_yi": 3.89,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 14.99,
+    "mdd_pct": -11.02,
+    "vol_pct": 12.63,
+    "ret_vol": 1.19
+   },
+   "dyn_exit": {
+    "n": 144,
+    "mean": -0.34,
+    "win": 31.9,
+    "pf": 0.56
+   }
+  },
+  {
+   "code": "sz159207",
+   "c6": "159207",
+   "name": "高股息",
+   "kind": "A股高股息/红利",
+   "amount_yi": 3.759,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 14.67,
+    "mdd_pct": -12.75,
+    "vol_pct": 14.67,
+    "ret_vol": 1.0
+   },
+   "dyn_exit": {
+    "n": 156,
+    "mean": 0.44,
+    "win": 50.6,
+    "pf": 1.62
+   }
+  },
+  {
+   "code": "sh563020",
+   "c6": "563020",
+   "name": "红利低波ETF易方达",
+   "kind": "A股低波红利",
+   "amount_yi": 3.542,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 7.26,
+    "mdd_pct": -12.42,
+    "vol_pct": 12.8,
+    "ret_vol": 0.57
+   },
+   "dyn_exit": {
+    "n": 145,
+    "mean": -0.03,
+    "win": 44.8,
+    "pf": 0.95
+   }
+  },
+  {
+   "code": "sh515100",
+   "c6": "515100",
+   "name": "红利低波100ETF景顺",
+   "kind": "A股低波红利",
+   "amount_yi": 3.038,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.21,
+    "mdd_pct": -13.37,
+    "vol_pct": 12.6,
+    "ret_vol": 0.49
+   },
+   "dyn_exit": {
+    "n": 155,
+    "mean": 0.28,
+    "win": 40.6,
+    "pf": 1.46
+   }
+  },
+  {
+   "code": "sh510720",
+   "c6": "510720",
+   "name": "红利国企ETF国泰",
+   "kind": "A股高股息/红利",
+   "amount_yi": 2.908,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 9.21,
+    "mdd_pct": -14.56,
+    "vol_pct": 17.85,
+    "ret_vol": 0.52
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 1.28,
+    "win": 50.0,
+    "pf": 2.91
+   }
+  },
+  {
+   "code": "sh561580",
+   "c6": "561580",
+   "name": "央企红利ETF华泰柏瑞",
+   "kind": "A股高股息/红利",
+   "amount_yi": 2.303,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 14.01,
+    "mdd_pct": -18.12,
+    "vol_pct": 14.6,
+    "ret_vol": 0.96
+   },
+   "dyn_exit": {
+    "n": 141,
+    "mean": 0.63,
+    "win": 37.6,
+    "pf": 1.88
+   }
+  },
+  {
+   "code": "sz159545",
+   "c6": "159545",
+   "name": "港股红利",
+   "kind": "港股红利",
+   "amount_yi": 1.845,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -2.34,
+    "mdd_pct": -21.39,
+    "vol_pct": 14.35,
+    "ret_vol": -0.16
+   },
+   "dyn_exit": {
+    "n": 167,
+    "mean": -0.08,
+    "win": 44.3,
+    "pf": 0.95
+   }
+  },
+  {
+   "code": "sh515300",
+   "c6": "515300",
+   "name": "300红利低波ETF嘉实",
+   "kind": "A股低波红利",
+   "amount_yi": 1.788,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 12.87,
+    "mdd_pct": -14.38,
+    "vol_pct": 12.94,
+    "ret_vol": 1.0
+   },
+   "dyn_exit": {
+    "n": 147,
+    "mean": 0.64,
+    "win": 42.9,
+    "pf": 1.99
+   }
+  },
+  {
+   "code": "sz159691",
+   "c6": "159691",
+   "name": "高股息HK",
+   "kind": "港股红利",
+   "amount_yi": 1.662,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -6.97,
+    "mdd_pct": -22.61,
+    "vol_pct": 16.43,
+    "ret_vol": -0.42
+   },
+   "dyn_exit": {
+    "n": 148,
+    "mean": -1.36,
+    "win": 31.1,
+    "pf": 0.23
+   }
+  },
+  {
+   "code": "sh520660",
+   "c6": "520660",
+   "name": "港股通央企红利ETF南方",
+   "kind": "港股红利",
+   "amount_yi": 1.404,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 0.1,
+    "mdd_pct": -19.58,
+    "vol_pct": 17.16,
+    "ret_vol": 0.01
+   },
+   "dyn_exit": {
+    "n": 160,
+    "mean": -0.8,
+    "win": 41.9,
+    "pf": 0.5
+   }
+  },
+  {
+   "code": "sz159547",
+   "c6": "159547",
+   "name": "低波红利",
+   "kind": "A股低波红利",
+   "amount_yi": 1.383,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 8.13,
+    "mdd_pct": -11.79,
+    "vol_pct": 12.88,
+    "ret_vol": 0.63
+   },
+   "dyn_exit": {
+    "n": 151,
+    "mean": -0.11,
+    "win": 39.7,
+    "pf": 0.85
+   }
+  },
+  {
+   "code": "sh513690",
+   "c6": "513690",
+   "name": "港股红利ETF博时",
+   "kind": "港股红利",
+   "amount_yi": 1.239,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 9.63,
+    "mdd_pct": -15.5,
+    "vol_pct": 15.13,
+    "ret_vol": 0.64
+   },
+   "dyn_exit": {
+    "n": 159,
+    "mean": 0.29,
+    "win": 50.3,
+    "pf": 1.26
+   }
+  },
+  {
+   "code": "sh513910",
+   "c6": "513910",
+   "name": "港股通央企红利ETF华夏",
+   "kind": "港股红利",
+   "amount_yi": 1.235,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.83,
+    "mdd_pct": -17.51,
+    "vol_pct": 15.32,
+    "ret_vol": 0.25
+   },
+   "dyn_exit": {
+    "n": 151,
+    "mean": 0.8,
+    "win": 49.7,
+    "pf": 2.11
+   }
+  },
+  {
+   "code": "sh520900",
+   "c6": "520900",
+   "name": "港股通红利ETF广发",
+   "kind": "港股红利",
+   "amount_yi": 1.193,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 0.41,
+    "mdd_pct": -19.75,
+    "vol_pct": 16.94,
+    "ret_vol": 0.02
+   },
+   "dyn_exit": {
+    "n": 165,
+    "mean": -0.2,
+    "win": 44.2,
+    "pf": 0.83
+   }
+  },
+  {
+   "code": "sh520990",
+   "c6": "520990",
+   "name": "港股央企红利ETF景顺",
+   "kind": "港股红利",
+   "amount_yi": 1.179,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 0.31,
+    "mdd_pct": -19.65,
+    "vol_pct": 17.43,
+    "ret_vol": 0.02
+   },
+   "dyn_exit": {
+    "n": 162,
+    "mean": -0.26,
+    "win": 44.4,
+    "pf": 0.82
+   }
+  },
+  {
+   "code": "sz159307",
+   "c6": "159307",
+   "name": "100红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 1.104,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.9,
+    "mdd_pct": -12.72,
+    "vol_pct": 11.99,
+    "ret_vol": 0.58
+   },
+   "dyn_exit": {
+    "n": 156,
+    "mean": 0.35,
+    "win": 48.1,
+    "pf": 1.64
+   }
+  },
+  {
+   "code": "sz159209",
+   "c6": "159209",
+   "name": "红利质量",
+   "kind": "A股高股息/红利",
+   "amount_yi": 1.033,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -4.9,
+    "mdd_pct": -20.69,
+    "vol_pct": 17.47,
+    "ret_vol": -0.28
+   },
+   "dyn_exit": {
+    "n": 147,
+    "mean": -0.47,
+    "win": 34.7,
+    "pf": 0.54
+   }
+  },
+  {
+   "code": "sh520550",
+   "c6": "520550",
+   "name": "港股红利低波ETF招商",
+   "kind": "港股红利",
+   "amount_yi": 0.798,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -2.46,
+    "mdd_pct": -20.58,
+    "vol_pct": 13.37,
+    "ret_vol": -0.18
+   },
+   "dyn_exit": {
+    "n": 167,
+    "mean": -0.21,
+    "win": 41.3,
+    "pf": 0.85
+   }
+  },
+  {
+   "code": "sz159581",
+   "c6": "159581",
+   "name": "红利基金",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.793,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.35,
+    "mdd_pct": -14.08,
+    "vol_pct": 14.08,
+    "ret_vol": 0.45
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 0.51,
+    "win": 42.1,
+    "pf": 1.87
+   }
+  },
+  {
+   "code": "sh513950",
+   "c6": "513950",
+   "name": "恒生红利ETF富国",
+   "kind": "港股红利",
+   "amount_yi": 0.779,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -3.06,
+    "mdd_pct": -21.62,
+    "vol_pct": 14.52,
+    "ret_vol": -0.21
+   },
+   "dyn_exit": {
+    "n": 163,
+    "mean": 0.51,
+    "win": 45.4,
+    "pf": 1.67
+   }
+  },
+  {
+   "code": "sh513820",
+   "c6": "513820",
+   "name": "港股通红利ETF汇添富",
+   "kind": "港股红利",
+   "amount_yi": 0.653,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.5,
+    "mdd_pct": -14.64,
+    "vol_pct": 14.24,
+    "ret_vol": 0.25
+   },
+   "dyn_exit": {
+    "n": 157,
+    "mean": -0.53,
+    "win": 42.0,
+    "pf": 0.61
+   }
+  },
+  {
+   "code": "sh562060",
+   "c6": "562060",
+   "name": "标普A股红利ETF华宝",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.624,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.48,
+    "mdd_pct": -15.54,
+    "vol_pct": 14.48,
+    "ret_vol": 0.45
+   },
+   "dyn_exit": {
+    "n": 153,
+    "mean": -0.45,
+    "win": 39.9,
+    "pf": 0.64
+   }
+  },
+  {
+   "code": "sz159549",
+   "c6": "159549",
+   "name": "红利100",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.595,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.58,
+    "mdd_pct": -12.7,
+    "vol_pct": 12.44,
+    "ret_vol": 0.53
+   },
+   "dyn_exit": {
+    "n": 155,
+    "mean": -0.43,
+    "win": 29.0,
+    "pf": 0.41
+   }
+  },
+  {
+   "code": "sz159569",
+   "c6": "159569",
+   "name": "香港红利",
+   "kind": "港股红利",
+   "amount_yi": 0.536,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 9.69,
+    "mdd_pct": -18.14,
+    "vol_pct": 16.64,
+    "ret_vol": 0.58
+   },
+   "dyn_exit": {
+    "n": 160,
+    "mean": 1.2,
+    "win": 44.4,
+    "pf": 2.66
+   }
+  },
+  {
+   "code": "sz159525",
+   "c6": "159525",
+   "name": "红利低波",
+   "kind": "A股低波红利",
+   "amount_yi": 0.5,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 7.32,
+    "mdd_pct": -11.86,
+    "vol_pct": 12.4,
+    "ret_vol": 0.59
+   },
+   "dyn_exit": {
+    "n": 150,
+    "mean": -0.36,
+    "win": 35.3,
+    "pf": 0.57
+   }
+  },
+  {
+   "code": "sh560570",
+   "c6": "560570",
+   "name": "A500红利ETF国联安",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.455,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 11.68,
+    "mdd_pct": -13.11,
+    "vol_pct": 12.32,
+    "ret_vol": 0.95
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 0.15,
+    "win": 40.8,
+    "pf": 1.31
+   }
+  },
+  {
+   "code": "sz159281",
+   "c6": "159281",
+   "name": "港红利TH",
+   "kind": "港股红利",
+   "amount_yi": 0.432,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 4.01,
+    "mdd_pct": -17.81,
+    "vol_pct": 14.72,
+    "ret_vol": 0.27
+   },
+   "dyn_exit": {
+    "n": 165,
+    "mean": 0.59,
+    "win": 48.5,
+    "pf": 1.82
+   }
+  },
+  {
+   "code": "sz159758",
+   "c6": "159758",
+   "name": "红利50",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.379,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -3.13,
+    "mdd_pct": -17.55,
+    "vol_pct": 19.39,
+    "ret_vol": -0.16
+   },
+   "dyn_exit": {
+    "n": 151,
+    "mean": -0.37,
+    "win": 43.0,
+    "pf": 0.62
+   }
+  },
+  {
+   "code": "sz159355",
+   "c6": "159355",
+   "name": "800红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.373,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 13.1,
+    "mdd_pct": -13.12,
+    "vol_pct": 12.39,
+    "ret_vol": 1.06
+   },
+   "dyn_exit": {
+    "n": 148,
+    "mean": 0.14,
+    "win": 44.6,
+    "pf": 1.25
+   }
+  },
+  {
+   "code": "sz159905",
+   "c6": "159905",
+   "name": "深红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.335,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -15.69,
+    "mdd_pct": -24.59,
+    "vol_pct": 15.8,
+    "ret_vol": -0.99
+   },
+   "dyn_exit": {
+    "n": 154,
+    "mean": -1.04,
+    "win": 32.5,
+    "pf": 0.35
+   }
+  },
+  {
+   "code": "sh561680",
+   "c6": "561680",
+   "name": "A500红利低波ETF平安",
+   "kind": "A股低波红利",
+   "amount_yi": 0.274,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 9.66,
+    "mdd_pct": -13.2,
+    "vol_pct": 11.85,
+    "ret_vol": 0.82
+   },
+   "dyn_exit": {
+    "n": 154,
+    "mean": 0.03,
+    "win": 39.0,
+    "pf": 1.05
+   }
+  },
+  {
+   "code": "sh520890",
+   "c6": "520890",
+   "name": "港股通红利低波ETF华泰柏瑞",
+   "kind": "港股红利",
+   "amount_yi": 0.256,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -3.12,
+    "mdd_pct": -21.14,
+    "vol_pct": 13.8,
+    "ret_vol": -0.23
+   },
+   "dyn_exit": {
+    "n": 161,
+    "mean": -0.5,
+    "win": 45.3,
+    "pf": 0.7
+   }
+  },
+  {
+   "code": "sh560700",
+   "c6": "560700",
+   "name": "央企红利ETF广发",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.209,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 13.94,
+    "mdd_pct": -15.61,
+    "vol_pct": 16.96,
+    "ret_vol": 0.82
+   },
+   "dyn_exit": {
+    "n": 150,
+    "mean": -0.2,
+    "win": 33.3,
+    "pf": 0.76
+   }
+  },
+  {
+   "code": "sh515460",
+   "c6": "515460",
+   "name": "红利质量ETF南方",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.186,
+   "year": {
+    "n_days": 198,
+    "ret_pct": -8.9,
+    "mdd_pct": -16.9,
+    "vol_pct": 16.41,
+    "ret_vol": -0.54
+   },
+   "dyn_exit": {
+    "n": 98,
+    "mean": -0.33,
+    "win": 30.6,
+    "pf": 0.65
+   }
+  },
+  {
+   "code": "sh561650",
+   "c6": "561650",
+   "name": "红利质量ETF汇添富",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.143,
+   "year": {
+    "n_days": 62,
+    "ret_pct": 2.93,
+    "mdd_pct": -6.57,
+    "vol_pct": 13.1,
+    "ret_vol": 0.22
+   },
+   "dyn_exit": {
+    "n": 1,
+    "mean": -0.41,
+    "win": 0.0,
+    "pf": 0.0
+   }
+  },
+  {
+   "code": "sz159336",
+   "c6": "159336",
+   "name": "诚通红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.136,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 14.79,
+    "mdd_pct": -20.85,
+    "vol_pct": 18.88,
+    "ret_vol": 0.78
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": -0.44,
+    "win": 33.6,
+    "pf": 0.64
+   }
+  },
+  {
+   "code": "sz159333",
+   "c6": "159333",
+   "name": "红利央企",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.131,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.44,
+    "mdd_pct": -18.0,
+    "vol_pct": 14.8,
+    "ret_vol": 0.23
+   },
+   "dyn_exit": {
+    "n": 157,
+    "mean": 0.69,
+    "win": 45.2,
+    "pf": 2.13
+   }
+  },
+  {
+   "code": "sz159118",
+   "c6": "159118",
+   "name": "港低波",
+   "kind": "A股低波红利",
+   "amount_yi": 0.124,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.23,
+    "mdd_pct": -15.62,
+    "vol_pct": 12.34,
+    "ret_vol": 0.26
+   },
+   "dyn_exit": {
+    "n": 149,
+    "mean": -0.44,
+    "win": 41.6,
+    "pf": 0.69
+   }
+  },
+  {
+   "code": "sh512530",
+   "c6": "512530",
+   "name": "沪深300红利ETF建信",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.119,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 12.44,
+    "mdd_pct": -13.67,
+    "vol_pct": 13.6,
+    "ret_vol": 0.91
+   },
+   "dyn_exit": {
+    "n": 154,
+    "mean": 0.3,
+    "win": 44.8,
+    "pf": 1.59
+   }
+  },
+  {
+   "code": "sh563510",
+   "c6": "563510",
+   "name": "A500红利低波ETF易方达",
+   "kind": "A股低波红利",
+   "amount_yi": 0.109,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 13.18,
+    "mdd_pct": -12.8,
+    "vol_pct": 11.16,
+    "ret_vol": 1.18
+   },
+   "dyn_exit": {
+    "n": 147,
+    "mean": 1.04,
+    "win": 50.3,
+    "pf": 3.61
+   }
+  },
+  {
+   "code": "sh515890",
+   "c6": "515890",
+   "name": "红利ETF博时",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.099,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 8.11,
+    "mdd_pct": -14.33,
+    "vol_pct": 14.52,
+    "ret_vol": 0.56
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 0.05,
+    "win": 40.1,
+    "pf": 1.08
+   }
+  },
+  {
+   "code": "sz159589",
+   "c6": "159589",
+   "name": "红利广发",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.089,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.41,
+    "mdd_pct": -14.6,
+    "vol_pct": 15.0,
+    "ret_vol": 0.43
+   },
+   "dyn_exit": {
+    "n": 155,
+    "mean": 0.07,
+    "win": 43.9,
+    "pf": 1.11
+   }
+  },
+  {
+   "code": "sh561630",
+   "c6": "561630",
+   "name": "红利质量ETF华泰柏瑞",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.084,
+   "year": {
+    "n_days": 111,
+    "ret_pct": 0.89,
+    "mdd_pct": -11.93,
+    "vol_pct": 13.26,
+    "ret_vol": 0.07
+   },
+   "dyn_exit": {
+    "n": 36,
+    "mean": -0.85,
+    "win": 16.7,
+    "pf": 0.18
+   }
+  },
+  {
+   "code": "sz159726",
+   "c6": "159726",
+   "name": "恒生红利",
+   "kind": "港股红利",
+   "amount_yi": 0.082,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 7.65,
+    "mdd_pct": -13.54,
+    "vol_pct": 14.74,
+    "ret_vol": 0.52
+   },
+   "dyn_exit": {
+    "n": 155,
+    "mean": 0.5,
+    "win": 51.0,
+    "pf": 2.07
+   }
+  },
+  {
+   "code": "sh561490",
+   "c6": "561490",
+   "name": "红利质量ETF财通",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.081,
+   "year": {
+    "n_days": 104,
+    "ret_pct": -2.04,
+    "mdd_pct": -11.89,
+    "vol_pct": 13.2,
+    "ret_vol": -0.15
+   },
+   "dyn_exit": {
+    "n": 28,
+    "mean": -0.45,
+    "win": 32.1,
+    "pf": 0.32
+   }
+  },
+  {
+   "code": "sh520610",
+   "c6": "520610",
+   "name": "港股红利低波ETF银华",
+   "kind": "港股红利",
+   "amount_yi": 0.076,
+   "year": {
+    "n_days": 217,
+    "ret_pct": -3.38,
+    "mdd_pct": -15.82,
+    "vol_pct": 11.95,
+    "ret_vol": -0.28
+   },
+   "dyn_exit": {
+    "n": 113,
+    "mean": 0.54,
+    "win": 46.9,
+    "pf": 1.69
+   }
+  },
+  {
+   "code": "sh560020",
+   "c6": "560020",
+   "name": "红利ETF汇添富",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.074,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.33,
+    "mdd_pct": -14.99,
+    "vol_pct": 15.09,
+    "ret_vol": 0.42
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": 0.42,
+    "win": 41.4,
+    "pf": 1.65
+   }
+  },
+  {
+   "code": "sh563700",
+   "c6": "563700",
+   "name": "红利价值ETF易方达",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.072,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 10.06,
+    "mdd_pct": -9.81,
+    "vol_pct": 12.72,
+    "ret_vol": 0.79
+   },
+   "dyn_exit": {
+    "n": 147,
+    "mean": -0.14,
+    "win": 36.7,
+    "pf": 0.78
+   }
+  },
+  {
+   "code": "sz159708",
+   "c6": "159708",
+   "name": "红利ETF",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.072,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -15.03,
+    "mdd_pct": -24.06,
+    "vol_pct": 15.73,
+    "ret_vol": -0.96
+   },
+   "dyn_exit": {
+    "n": 156,
+    "mean": -1.14,
+    "win": 34.0,
+    "pf": 0.35
+   }
+  },
+  {
+   "code": "sz159332",
+   "c6": "159332",
+   "name": "央企红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.071,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 12.91,
+    "mdd_pct": -17.95,
+    "vol_pct": 15.75,
+    "ret_vol": 0.82
+   },
+   "dyn_exit": {
+    "n": 148,
+    "mean": -0.48,
+    "win": 27.7,
+    "pf": 0.47
+   }
+  },
+  {
+   "code": "sz159220",
+   "c6": "159220",
+   "name": "港红利",
+   "kind": "港股红利",
+   "amount_yi": 0.069,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.48,
+    "mdd_pct": -16.56,
+    "vol_pct": 13.54,
+    "ret_vol": 0.26
+   },
+   "dyn_exit": {
+    "n": 158,
+    "mean": 0.18,
+    "win": 44.9,
+    "pf": 1.15
+   }
+  },
+  {
+   "code": "sz159266",
+   "c6": "159266",
+   "name": "HK红利",
+   "kind": "港股红利",
+   "amount_yi": 0.067,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.04,
+    "mdd_pct": -17.8,
+    "vol_pct": 14.7,
+    "ret_vol": 0.21
+   },
+   "dyn_exit": {
+    "n": 155,
+    "mean": 0.48,
+    "win": 43.2,
+    "pf": 1.58
+   }
+  },
+  {
+   "code": "sh560250",
+   "c6": "560250",
+   "name": "红利质量ETF富国",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.065,
+   "year": {
+    "n_days": 153,
+    "ret_pct": 0.0,
+    "mdd_pct": -11.82,
+    "vol_pct": 16.27,
+    "ret_vol": 0.0
+   },
+   "dyn_exit": {
+    "n": 64,
+    "mean": -0.22,
+    "win": 35.9,
+    "pf": 0.77
+   }
+  },
+  {
+   "code": "sh563180",
+   "c6": "563180",
+   "name": "高股息ETF银华",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.064,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 8.44,
+    "mdd_pct": -15.26,
+    "vol_pct": 13.53,
+    "ret_vol": 0.62
+   },
+   "dyn_exit": {
+    "n": 154,
+    "mean": 0.08,
+    "win": 39.6,
+    "pf": 1.1
+   }
+  },
+  {
+   "code": "sh560150",
+   "c6": "560150",
+   "name": "红利低波ETF泰康",
+   "kind": "A股低波红利",
+   "amount_yi": 0.059,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 7.29,
+    "mdd_pct": -12.16,
+    "vol_pct": 12.91,
+    "ret_vol": 0.56
+   },
+   "dyn_exit": {
+    "n": 146,
+    "mean": 0.04,
+    "win": 43.2,
+    "pf": 1.06
+   }
+  },
+  {
+   "code": "sz158023",
+   "c6": "158023",
+   "name": "红利WJ",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.053,
+   "year": {
+    "n_days": 78,
+    "ret_pct": 10.09,
+    "mdd_pct": -3.01,
+    "vol_pct": 10.01,
+    "ret_vol": 1.01
+   },
+   "dyn_exit": {
+    "n": 10,
+    "mean": -0.56,
+    "win": 20.0,
+    "pf": 0.18
+   }
+  },
+  {
+   "code": "sh560370",
+   "c6": "560370",
+   "name": "红利质量ETF易方达",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.053,
+   "year": {
+    "n_days": 210,
+    "ret_pct": -9.93,
+    "mdd_pct": -19.0,
+    "vol_pct": 16.01,
+    "ret_vol": -0.62
+   },
+   "dyn_exit": {
+    "n": 95,
+    "mean": -0.68,
+    "win": 20.0,
+    "pf": 0.38
+   }
+  },
+  {
+   "code": "sh560730",
+   "c6": "560730",
+   "name": "红利低波ETF国泰海通",
+   "kind": "A股低波红利",
+   "amount_yi": 0.051,
+   "year": {
+    "n_days": 115,
+    "ret_pct": 10.08,
+    "mdd_pct": -4.33,
+    "vol_pct": 12.26,
+    "ret_vol": 0.82
+   },
+   "dyn_exit": {
+    "n": 39,
+    "mean": -0.31,
+    "win": 30.8,
+    "pf": 0.57
+   }
+  },
+  {
+   "code": "sz159083",
+   "c6": "159083",
+   "name": "红利嘉实",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.051,
+   "year": {
+    "n_days": 95,
+    "ret_pct": 8.84,
+    "mdd_pct": -2.81,
+    "vol_pct": 10.09,
+    "ret_vol": 0.88
+   },
+   "dyn_exit": {
+    "n": 20,
+    "mean": -0.05,
+    "win": 25.0,
+    "pf": 0.94
+   }
+  },
+  {
+   "code": "sh520810",
+   "c6": "520810",
+   "name": "港股通红利ETF易方达",
+   "kind": "港股红利",
+   "amount_yi": 0.051,
+   "year": {
+    "n_days": 237,
+    "ret_pct": 4.27,
+    "mdd_pct": -15.02,
+    "vol_pct": 14.73,
+    "ret_vol": 0.29
+   },
+   "dyn_exit": {
+    "n": 126,
+    "mean": -0.18,
+    "win": 38.9,
+    "pf": 0.82
+   }
+  },
+  {
+   "code": "sz159331",
+   "c6": "159331",
+   "name": "红利港股",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.05,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.25,
+    "mdd_pct": -14.75,
+    "vol_pct": 14.3,
+    "ret_vol": 0.23
+   },
+   "dyn_exit": {
+    "n": 158,
+    "mean": -0.92,
+    "win": 33.5,
+    "pf": 0.41
+   }
+  },
+  {
+   "code": "sz159127",
+   "c6": "159127",
+   "name": "红利HK",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.048,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 4.04,
+    "mdd_pct": -14.44,
+    "vol_pct": 14.31,
+    "ret_vol": 0.28
+   },
+   "dyn_exit": {
+    "n": 153,
+    "mean": 0.15,
+    "win": 44.4,
+    "pf": 1.11
+   }
+  },
+  {
+   "code": "sh562150",
+   "c6": "562150",
+   "name": "红利质量ETF鹏华",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.04,
+   "year": {
+    "n_days": 73,
+    "ret_pct": 0.62,
+    "mdd_pct": -7.76,
+    "vol_pct": 13.1,
+    "ret_vol": 0.05
+   },
+   "dyn_exit": {
+    "n": 12,
+    "mean": 0.19,
+    "win": 41.7,
+    "pf": 1.31
+   }
+  },
+  {
+   "code": "sh563690",
+   "c6": "563690",
+   "name": "红利低波ETF永赢",
+   "kind": "A股低波红利",
+   "amount_yi": 0.038,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 5.77,
+    "mdd_pct": -12.61,
+    "vol_pct": 12.66,
+    "ret_vol": 0.46
+   },
+   "dyn_exit": {
+    "n": 147,
+    "mean": -0.03,
+    "win": 44.9,
+    "pf": 0.95
+   }
+  },
+  {
+   "code": "sh561430",
+   "c6": "561430",
+   "name": "红利质量ETF博时",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.037,
+   "year": {
+    "n_days": 127,
+    "ret_pct": 8.51,
+    "mdd_pct": -11.88,
+    "vol_pct": 14.9,
+    "ret_vol": 0.57
+   },
+   "dyn_exit": {
+    "n": 49,
+    "mean": -1.25,
+    "win": 22.4,
+    "pf": 0.16
+   }
+  },
+  {
+   "code": "sz159117",
+   "c6": "159117",
+   "name": "标普红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.037,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 2.48,
+    "mdd_pct": -15.41,
+    "vol_pct": 12.92,
+    "ret_vol": 0.19
+   },
+   "dyn_exit": {
+    "n": 163,
+    "mean": 0.1,
+    "win": 42.9,
+    "pf": 1.1
+   }
+  },
+  {
+   "code": "sh560070",
+   "c6": "560070",
+   "name": "央企红利ETF汇添富",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.034,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 10.74,
+    "mdd_pct": -15.62,
+    "vol_pct": 16.06,
+    "ret_vol": 0.67
+   },
+   "dyn_exit": {
+    "n": 148,
+    "mean": -0.15,
+    "win": 40.5,
+    "pf": 0.81
+   }
+  },
+  {
+   "code": "sz158039",
+   "c6": "158039",
+   "name": "港低波GF",
+   "kind": "A股低波红利",
+   "amount_yi": 0.033,
+   "year": {
+    "n_days": 63,
+    "ret_pct": 4.72,
+    "mdd_pct": -4.36,
+    "vol_pct": 10.61,
+    "ret_vol": 0.44
+   },
+   "dyn_exit": {
+    "n": 2,
+    "mean": 0.05,
+    "win": 50.0,
+    "pf": 1.34
+   }
+  },
+  {
+   "code": "sh560720",
+   "c6": "560720",
+   "name": "红利低波100ETF工银",
+   "kind": "A股低波红利",
+   "amount_yi": 0.029,
+   "year": {
+    "n_days": 143,
+    "ret_pct": 6.03,
+    "mdd_pct": -8.89,
+    "vol_pct": 13.02,
+    "ret_vol": 0.46
+   },
+   "dyn_exit": {
+    "n": 56,
+    "mean": -0.03,
+    "win": 50.0,
+    "pf": 0.95
+   }
+  },
+  {
+   "code": "sh562200",
+   "c6": "562200",
+   "name": "红利质量ETF嘉实",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.029,
+   "year": {
+    "n_days": 62,
+    "ret_pct": 3.83,
+    "mdd_pct": -6.37,
+    "vol_pct": 13.66,
+    "ret_vol": 0.28
+   },
+   "dyn_exit": {
+    "n": 1,
+    "mean": -0.41,
+    "win": 0.0,
+    "pf": 0.0
+   }
+  },
+  {
+   "code": "sh515480",
+   "c6": "515480",
+   "name": "红利低波100ETF南方",
+   "kind": "A股低波红利",
+   "amount_yi": 0.028,
+   "year": {
+    "n_days": 123,
+    "ret_pct": 11.78,
+    "mdd_pct": -5.15,
+    "vol_pct": 11.44,
+    "ret_vol": 1.03
+   },
+   "dyn_exit": {
+    "n": 44,
+    "mean": 0.47,
+    "win": 47.7,
+    "pf": 1.91
+   }
+  },
+  {
+   "code": "sh563980",
+   "c6": "563980",
+   "name": "800红利低波ETF鑫元",
+   "kind": "A股低波红利",
+   "amount_yi": 0.023,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 12.65,
+    "mdd_pct": -13.03,
+    "vol_pct": 11.98,
+    "ret_vol": 1.06
+   },
+   "dyn_exit": {
+    "n": 156,
+    "mean": 0.15,
+    "win": 43.6,
+    "pf": 1.27
+   }
+  },
+  {
+   "code": "sh561450",
+   "c6": "561450",
+   "name": "红利低波50ETF华泰柏瑞",
+   "kind": "A股低波红利",
+   "amount_yi": 0.023,
+   "year": {
+    "n_days": 103,
+    "ret_pct": 8.89,
+    "mdd_pct": -4.6,
+    "vol_pct": 11.35,
+    "ret_vol": 0.78
+   },
+   "dyn_exit": {
+    "n": 30,
+    "mean": -0.69,
+    "win": 23.3,
+    "pf": 0.27
+   }
+  },
+  {
+   "code": "sz159515",
+   "c6": "159515",
+   "name": "国企红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.022,
+   "year": {
+    "n_days": 241,
+    "ret_pct": 7.95,
+    "mdd_pct": -17.26,
+    "vol_pct": 21.97,
+    "ret_vol": 0.36
+   },
+   "dyn_exit": {
+    "n": 155,
+    "mean": 1.14,
+    "win": 58.7,
+    "pf": 3.38
+   }
+  },
+  {
+   "code": "sz159302",
+   "c6": "159302",
+   "name": "HK高股息",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.021,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.31,
+    "mdd_pct": -14.77,
+    "vol_pct": 14.81,
+    "ret_vol": 0.22
+   },
+   "dyn_exit": {
+    "n": 151,
+    "mean": -0.83,
+    "win": 36.4,
+    "pf": 0.46
+   }
+  },
+  {
+   "code": "sh562180",
+   "c6": "562180",
+   "name": "A500红利低波ETF招商",
+   "kind": "A股低波红利",
+   "amount_yi": 0.02,
+   "year": {
+    "n_days": 82,
+    "ret_pct": 9.08,
+    "mdd_pct": -2.85,
+    "vol_pct": 11.17,
+    "ret_vol": 0.81
+   },
+   "dyn_exit": {
+    "n": 12,
+    "mean": -0.02,
+    "win": 33.3,
+    "pf": 0.96
+   }
+  },
+  {
+   "code": "sz159188",
+   "c6": "159188",
+   "name": "景顺红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.02,
+   "year": {
+    "n_days": 180,
+    "ret_pct": -0.5,
+    "mdd_pct": -14.95,
+    "vol_pct": 13.32,
+    "ret_vol": -0.04
+   },
+   "dyn_exit": {
+    "n": 83,
+    "mean": -0.25,
+    "win": 32.5,
+    "pf": 0.72
+   }
+  },
+  {
+   "code": "sh560520",
+   "c6": "560520",
+   "name": "红利低波100ETF大成",
+   "kind": "A股低波红利",
+   "amount_yi": 0.015,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 5.62,
+    "mdd_pct": -12.73,
+    "vol_pct": 11.97,
+    "ret_vol": 0.47
+   },
+   "dyn_exit": {
+    "n": 157,
+    "mean": -0.4,
+    "win": 29.9,
+    "pf": 0.47
+   }
+  },
+  {
+   "code": "sz159296",
+   "c6": "159296",
+   "name": "A500红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.014,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 10.87,
+    "mdd_pct": -13.11,
+    "vol_pct": 11.91,
+    "ret_vol": 0.91
+   },
+   "dyn_exit": {
+    "n": 151,
+    "mean": -0.12,
+    "win": 33.8,
+    "pf": 0.79
+   }
+  },
+  {
+   "code": "sh530880",
+   "c6": "530880",
+   "name": "红利国企ETF银河",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.012,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 9.23,
+    "mdd_pct": -13.63,
+    "vol_pct": 18.23,
+    "ret_vol": 0.51
+   },
+   "dyn_exit": {
+    "n": 158,
+    "mean": 0.91,
+    "win": 51.3,
+    "pf": 2.51
+   }
+  },
+  {
+   "code": "sh512260",
+   "c6": "512260",
+   "name": "中证500低波动ETF华安",
+   "kind": "A股低波红利",
+   "amount_yi": 0.012,
+   "year": {
+    "n_days": 242,
+    "ret_pct": -4.59,
+    "mdd_pct": -21.01,
+    "vol_pct": 19.17,
+    "ret_vol": -0.24
+   },
+   "dyn_exit": {
+    "n": 156,
+    "mean": -0.63,
+    "win": 29.5,
+    "pf": 0.49
+   }
+  },
+  {
+   "code": "sz159228",
+   "c6": "159228",
+   "name": "红利长城",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.008,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.27,
+    "mdd_pct": -13.04,
+    "vol_pct": 12.34,
+    "ret_vol": 0.51
+   },
+   "dyn_exit": {
+    "n": 152,
+    "mean": -0.27,
+    "win": 28.3,
+    "pf": 0.62
+   }
+  },
+  {
+   "code": "sh513830",
+   "c6": "513830",
+   "name": "港股通高股息ETF嘉实",
+   "kind": "港股红利",
+   "amount_yi": 0.008,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 3.3,
+    "mdd_pct": -14.8,
+    "vol_pct": 14.24,
+    "ret_vol": 0.23
+   },
+   "dyn_exit": {
+    "n": 158,
+    "mean": -0.75,
+    "win": 35.4,
+    "pf": 0.45
+   }
+  },
+  {
+   "code": "sh561060",
+   "c6": "561060",
+   "name": "国企红利ETF华安",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.007,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.7,
+    "mdd_pct": -14.16,
+    "vol_pct": 13.83,
+    "ret_vol": 0.48
+   },
+   "dyn_exit": {
+    "n": 150,
+    "mean": 0.58,
+    "win": 47.3,
+    "pf": 2.02
+   }
+  },
+  {
+   "code": "sh563890",
+   "c6": "563890",
+   "name": "国企红利ETF创金合信",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.004,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 6.68,
+    "mdd_pct": -14.42,
+    "vol_pct": 14.19,
+    "ret_vol": 0.47
+   },
+   "dyn_exit": {
+    "n": 145,
+    "mean": 0.08,
+    "win": 42.8,
+    "pf": 1.12
+   }
+  },
+  {
+   "code": "sh563590",
+   "c6": "563590",
+   "name": "A500红利低波动ETF国寿",
+   "kind": "A股低波红利",
+   "amount_yi": 0.002,
+   "year": {
+    "n_days": 242,
+    "ret_pct": 9.62,
+    "mdd_pct": -13.72,
+    "vol_pct": 11.98,
+    "ret_vol": 0.8
+   },
+   "dyn_exit": {
+    "n": 153,
+    "mean": 0.4,
+    "win": 45.8,
+    "pf": 1.98
+   }
+  }
+ ]
+}

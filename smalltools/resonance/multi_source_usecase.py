@@ -5,7 +5,9 @@
   · **短线不能用雷达/抄底替换** → 短线只保留 WBO + 信号共振 + 通用 indicator_pipeline，
     本模块 SOURCES 不再含短线；
   · 高息 + indicator_pipeline.py → 中长线（中线用精选、长线用高息观察池，周期性分档）；
-  · ETF + indicator_pipeline.py  → 基金（并集补充）。
+  · ETF + indicator_pipeline.py  → 基金（并集补充；2027-01-01 起并入低波红利/高股息 ETF 精选池，
+    A/B 见 bt/dividend_etf_source_ab.py：红利10只 20日 +0.67%/PF1.59、动态离场 +0.52%/PF1.85
+    明显优于原22只进攻型 ETF 的 −2.64%/PF0.55、+0.10%/PF1.04）。
 
 两种工作模式（env `MULTI_SOURCE_MODE` 或「⚙ 下单参数」multi_source_mode）：
   · `input`（输入）：各源经指标 pipeline 硬剔/软加分后**替换**该周期基线候选；源为空则保留基线；
@@ -32,7 +34,7 @@ SOURCES = {
     "中线": ("data/picks/dividend_selection.json",),
     "长线": ("data/picks/dividend_watch.json", "data/picks/dividend_selection.json"),
     "基金": ("data/picks/etf_live_picks.json", "data/etf_t_signals.json",
-             "data/picks/etf_stat_pool.json"),
+             "data/picks/etf_stat_pool.json", "data/picks/etf_dividend_selection.json"),
 }
 
 
@@ -143,6 +145,23 @@ def apply(groups, cache=None):
     return out, "多源+指标闸：" + "；".join(notes) if notes else None
 
 
+_ETF_CACHE = {}
+
+
+def _local_etf_snaps():
+    """离线 ETF 前复权日线兜底（只加载生产基金源实际用到的代码，避免全缓存入内存）。"""
+    if _ETF_CACHE:
+        return _ETF_CACHE
+    wanted = {_secid(it["code"]) for it in collect("基金")}
+    for rel in ("data/etf_dividend_kline_cache.json", "data/etf_quality_kline_cache.json"):
+        d = _read(rel)
+        if isinstance(d, dict):
+            for k, v in d.items():
+                if k in wanted and isinstance(v, list) and len(v) >= 35 and k not in _ETF_CACHE:
+                    _ETF_CACHE[k] = v
+    return _ETF_CACHE
+
+
 def _snaps_of(item, cache):
     sid = item.get("secid") or ""
     c6 = sid[-6:]
@@ -153,6 +172,8 @@ def _snaps_of(item, cache):
         for k, v in cache.items():
             if str(k)[-6:] == c6 and isinstance(v, dict) and v.get("snaps"):
                 return v["snaps"]
+    if sid.startswith(("sh5", "sz15")):
+        return _local_etf_snaps().get(sid) or []
     return []
 
 

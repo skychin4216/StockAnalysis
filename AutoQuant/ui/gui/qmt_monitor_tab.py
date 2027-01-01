@@ -1228,7 +1228,7 @@ class QmtMonitorTab(QWidget):
             try:
                 from t import seek_sell as _SS
                 cur = _SS.active(c6)
-                _SS.set_intent(c6, not bool(cur), 2.0)
+                _SS.set_intent(c6, not bool(cur), float(cur.get("min_gain_pct") or 2.0))
                 QMessageBox.information(self, "寻找机会卖出",
                                         _SS.status_line(c6) or "已解除寻找机会卖出意图")
             except Exception as e:  # noqa: BLE001

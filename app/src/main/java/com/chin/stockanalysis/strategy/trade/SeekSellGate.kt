@@ -1,6 +1,8 @@
 package com.chin.stockanalysis.strategy.trade
 
+import android.content.Context
 import com.chin.stockanalysis.strategy.backtest.DailySnapshotEntity
+import org.json.JSONObject
 
 /**
  * 持仓「寻找机会卖出」纯算法镜像（PC `smalltools/t/seek_sell.py`，手册 §331/§332）。
@@ -20,6 +22,25 @@ object SeekSellGate {
                       val gainPct: Double, val minGainPct: Double,
                       val price: Double, val sellPrice: Double,
                       val reasons: List<String>, val why: String)
+
+    /** PC 单票意图（filesDir/seek_sell_intents.json，由 push_latest.items.seek_sell_intents 下发）。 */
+    private fun loadIntent(ctx: Context, code: String): JSONObject? {
+        val c6 = code.takeLast(6)
+        val f = java.io.File(ctx.filesDir, "seek_sell_intents.json")
+        if (!f.isFile) return null
+        return runCatching {
+            val root = JSONObject(f.readText())
+            val intents = root.optJSONObject("intents") ?: root
+            val v = intents.optJSONObject(c6)
+            if (v != null && v.optBoolean("enabled", false)) v else null
+        }.getOrNull()
+    }
+
+    fun enabled(ctx: Context, code: String): Boolean = loadIntent(ctx, code) != null
+
+    /** 按持仓股票读取最低浮盈阈值（未设置则用 DEFAULT_MIN_GAIN=2.0）。 */
+    fun minGainFor(ctx: Context, code: String): Double =
+        loadIntent(ctx, code)?.optDouble("min_gain_pct", DEFAULT_MIN_GAIN) ?: DEFAULT_MIN_GAIN
 
     fun evaluate(cost: Double, price: Double, minGainPct: Double = DEFAULT_MIN_GAIN,
                  snaps: List<DailySnapshotEntity>, bars: List<TTimingSplit.Bar> = emptyList()): Result {

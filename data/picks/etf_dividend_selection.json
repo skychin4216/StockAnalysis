@@ -1,0 +1,107 @@
+{
+ "generated_at": "2027-01-01 10:54:22",
+ "as_of": "2026-12-31",
+ "strategy": "低波红利/高股息ETF质量筛选（成交额≥0.5亿、波动≤20%、回撤≥-18%、动态离场PF≥1.0）",
+ "rows": [
+  {
+   "code": "sh510880",
+   "name": "红利ETF华泰柏瑞",
+   "kind": "A股高股息/红利",
+   "amount_yi": 5.821,
+   "ret_pct": 15.87,
+   "vol_pct": 15.98,
+   "mdd_pct": -13.75,
+   "score": 0.99
+  },
+  {
+   "code": "sh515300",
+   "name": "300红利低波ETF嘉实",
+   "kind": "A股低波红利",
+   "amount_yi": 1.788,
+   "ret_pct": 12.87,
+   "vol_pct": 12.94,
+   "mdd_pct": -14.38,
+   "score": 1.0
+  },
+  {
+   "code": "sz159207",
+   "name": "高股息",
+   "kind": "A股高股息/红利",
+   "amount_yi": 3.759,
+   "ret_pct": 14.67,
+   "vol_pct": 14.67,
+   "mdd_pct": -12.75,
+   "score": 1.0
+  },
+  {
+   "code": "sh510720",
+   "name": "红利国企ETF国泰",
+   "kind": "A股高股息/红利",
+   "amount_yi": 2.908,
+   "ret_pct": 9.21,
+   "vol_pct": 17.85,
+   "mdd_pct": -14.56,
+   "score": 0.52
+  },
+  {
+   "code": "sz159307",
+   "name": "100红利",
+   "kind": "A股高股息/红利",
+   "amount_yi": 1.104,
+   "ret_pct": 6.9,
+   "vol_pct": 11.99,
+   "mdd_pct": -12.72,
+   "score": 0.58
+  },
+  {
+   "code": "sz159581",
+   "name": "红利基金",
+   "kind": "A股高股息/红利",
+   "amount_yi": 0.793,
+   "ret_pct": 6.35,
+   "vol_pct": 14.08,
+   "mdd_pct": -14.08,
+   "score": 0.45
+  },
+  {
+   "code": "sh512890",
+   "name": "红利低波ETF华泰柏瑞",
+   "kind": "A股低波红利",
+   "amount_yi": 8.525,
+   "ret_pct": 7.33,
+   "vol_pct": 12.62,
+   "mdd_pct": -11.82,
+   "score": 0.58
+  },
+  {
+   "code": "sh515100",
+   "name": "红利低波100ETF景顺",
+   "kind": "A股低波红利",
+   "amount_yi": 3.038,
+   "ret_pct": 6.21,
+   "vol_pct": 12.6,
+   "mdd_pct": -13.37,
+   "score": 0.49
+  },
+  {
+   "code": "sh515180",
+   "name": "红利ETF易方达",
+   "kind": "A股高股息/红利",
+   "amount_yi": 5.045,
+   "ret_pct": 6.7,
+   "vol_pct": 14.86,
+   "mdd_pct": -14.97,
+   "score": 0.45
+  },
+  {
+   "code": "sh515080",
+   "name": "中证红利ETF招商",
+   "kind": "A股高股息/红利",
+   "amount_yi": 4.739,
+   "ret_pct": 6.61,
+   "vol_pct": 14.48,
+   "mdd_pct": -14.97,
+   "score": 0.46
+  }
+ ]
+}
