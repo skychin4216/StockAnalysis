@@ -11,7 +11,7 @@ import os
 import sys
 import json
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QColor
 from ui.gui import py_runner
 from util.code_name import resolve_name
@@ -156,6 +156,22 @@ def _snap_stats(snaps):
         return None, None, None, None
 
 
+class _EnrichThread(QThread):
+    """备选池后台补齐 K线/实时价/ATR（避免 UI 线程网络等待导致切页卡住）。"""
+    done = pyqtSignal(object)
+
+    def __init__(self, owner, rows, parent=None):
+        super().__init__(parent)
+        self._owner = owner
+        self._rows = rows
+
+    def run(self):
+        try:
+            self.done.emit(self._owner._enrich_rows(self._rows))
+        except Exception:  # noqa: BLE001
+            self.done.emit(self._rows)
+
+
 class WatchlistTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -224,12 +240,26 @@ class WatchlistTab(QWidget):
 
     # ── 数据加载 ──
     def refresh(self):
+        """先毫秒级出本地池，再后台补齐 K线/实时价/ATR（2027-01-01 修切页卡住）。"""
         self.ai_data, self.wl_data = self._load_cloud_data()
         rows, counts = self._build_pool_rows()
-        rows = self._enrich_rows(rows)
         self._rows = rows
         self._counts = counts
+        self.status_lbl.setText("备选池 %d 只 · 后台补齐行情/ATR…" % len(rows))
         self._render(rows, counts)
+        if getattr(self, "_enrich_worker", None) is not None and self._enrich_worker.isRunning():
+            return
+        w = _EnrichThread(self, rows)
+        self._enrich_worker = w
+        w.done.connect(self._on_enrich_done)
+        w.start()
+
+    def _on_enrich_done(self, rows):
+        if not rows:
+            return
+        self._rows = rows
+        self._render(rows, self._counts)
+        self.status_lbl.setText("备选池 %d 只 · 行情/ATR 已更新" % len(rows))
 
     @staticmethod
     def _sector_map():

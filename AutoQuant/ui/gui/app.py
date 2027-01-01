@@ -1378,6 +1378,14 @@ class MainWindow(QMainWindow):
         except Exception as _e:  # noqa: BLE001
             print(f"[gui] 自选/AI精选 tab 加载失败(不影响其它页): {_e}")
 
+        # 2027-01-01：镜像 APK BuriedCompareFragment（ETF持仓/高息/因子/信号低吸 四源共振对照）
+        try:
+            from ui.gui.buried_compare_tab import BuriedCompareTab
+            self.buried_compare_tab = LazyTab(lambda: BuriedCompareTab(), "埋伏对照")
+            right_panel.addTab(self.buried_compare_tab, "埋伏对照")
+        except Exception as _e:  # noqa: BLE001
+            print(f"[gui] 埋伏对照 tab 加载失败(不影响其它页): {_e}")
+
         # 雷达（2026-11-05，镜像 APK 新页 AmbushFragment）：
         # 顶部 TOP5（data/picks/ambush_top5.json，与手机同一份）+ 五路入口跳转（抄底/ETF/高息/因子/指标）
         try:
@@ -1503,11 +1511,8 @@ class MainWindow(QMainWindow):
         self.stock_tab = LazyTab(lambda: StockTab(), "股票")
         right_panel.addTab(self.stock_tab, "股票")
 
-        # 后台守护总控（2026-09-19：publish/scan/holdings_flow/bridge 四守护统一面板，
-        # 与 codebuddy skill、命令行共用 smalltools/daemon/daemon_ctl.py）
-        from ui.gui.daemon_center_tab import DaemonCenterTab
-        self.daemon_center_tab = LazyTab(lambda: DaemonCenterTab(), "守护")
-        right_panel.addTab(self.daemon_center_tab, "守护")
+        # 2027-01-01：原「远程→守护」与「自动交易→交易与运维」重叠，已合并为
+        # 交易与运维顶部「🟢 守护总控」弹窗（与 daemon_ctl.py 同源，单一入口）。
         # QMT 全景监控（惰性构造；2026-12-08 同样改静态 import，修冻结包 no module named
         # 'ui.gui.qmt_monitor_tab' —— 用户实测 exe 报错）
         try:

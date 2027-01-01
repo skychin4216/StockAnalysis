@@ -93,6 +93,11 @@ class AuctionPatrolTab(QWidget):
         self.meta.setStyleSheet("color:#8A8F98; font-size:15px;")
         top.addWidget(self.meta)
         top.addStretch(1)
+        from PyQt5.QtWidgets import QCheckBox
+        self.sort_cb = QCheckBox("排序（平铺）")
+        self.sort_cb.setToolTip("勾选后取消日期分隔行并开启点表头数值排序（日期/执行主体/信号价/D+1~D+5）")
+        self.sort_cb.stateChanged.connect(self.reload)
+        top.addWidget(self.sort_cb)
         self.btn = QPushButton("🔄 刷新")
         self.btn.setMaximumHeight(26)
         self.btn.clicked.connect(self.reload)
@@ -320,6 +325,15 @@ class AuctionPatrolTab(QWidget):
 
     # ── 渲染 ────────────────────────────────────────────────────────
     def _render(self, tbl, widths, rows, day_col0=-1, bold_last=False):
+        from ui.gui.sort_item import NumItem, begin_fill, enable_sort
+        flat_sort = (tbl is getattr(self, "cur", None) and getattr(self, "sort_cb", None) is not None
+                     and self.sort_cb.isChecked())
+        if flat_sort:
+            rows = [v for v in rows if not (isinstance(v, dict) and v.get("sep"))]
+            done = begin_fill(tbl)
+        else:
+            tbl.setSortingEnabled(False)
+            done = lambda: None
         tbl.clearSpans()
         tbl.setRowCount(len(rows))
         sep_rows = []
@@ -335,7 +349,7 @@ class AuctionPatrolTab(QWidget):
                 sep_rows.append(r)
                 continue
             for ci, val in enumerate(vals):
-                it = QTableWidgetItem(str(val))
+                it = (NumItem if flat_sort else QTableWidgetItem)(str(val))
                 it.setTextAlignment(Qt.AlignCenter)
                 col = None
                 if day_col0 <= ci < day_col0 + 6:
@@ -367,3 +381,6 @@ class AuctionPatrolTab(QWidget):
         tbl.resizeRowsToContents()
         for r in sep_rows:
             tbl.setRowHeight(r, 26)
+        if flat_sort:
+            enable_sort(tbl, 0, True)
+            done()

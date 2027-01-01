@@ -150,11 +150,26 @@ class NotificationPanelTab(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
-        # 本地 notify_history.jsonl，进入即显示/刷新。
+        # 本地 notify_history.jsonl，进入即显示/刷新；内容/筛选未变则跳过重建 500 张卡片（2027-01-01 修切页卡）。
         try:
+            sig = self._render_sig()
+            if sig == getattr(self, "_last_show_sig", None):
+                return
+            self._last_show_sig = sig
             self.refresh()
         except Exception:  # noqa: BLE001
             pass
+
+    def _render_sig(self):
+        paths = _paths()
+        p = paths[0] if paths else ""
+        try:
+            st = os.stat(p) if p and os.path.isfile(p) else None
+            mt = (st.st_mtime_ns, st.st_size) if st else (0, 0)
+        except OSError:
+            mt = (0, 0)
+        return (mt, self.cb_kind.currentData() or "",
+                (self.ed_search.text() or "").strip().lower(), getattr(self, "_deleted_n", 0))
 
     def hideEvent(self, e):
         super().hideEvent(e)
@@ -174,6 +189,10 @@ class NotificationPanelTab(QWidget):
             self.status.setText("读取失败: %s" % e)
         self._rows = rows
         self._render()
+        try:
+            self._last_show_sig = self._render_sig()
+        except Exception:  # noqa: BLE001
+            pass
 
     def _matches(self, r):
         k = str(r.get("kind") or "notice").lower()
