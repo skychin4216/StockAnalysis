@@ -2511,3 +2511,6 @@ APK 备选池埋伏保留本机自算；PC 用 1m 分时算买点与 D+1~D+5 纯
 
 ## qmt/qmt_dat_copy.py（2027-01-01 新增，QMT 文件桥 DAT 目录镜像）
 `python smalltools/qmt/qmt_dat_copy.py`（`--check` 只统计）从三份候选清单取 40 只代码，把 `D:/QMT/datadir/{SH,SZ}/{60,300,86400}/*.DAT` 按 QMT 原目录结构增量镜像到 `data/QMT/`（当前 106 个 DAT / 149.11MB，缺失 14 个为 QMT datadir 本身未下载）。`qmt/qmt_dat_reader.py` 已支持 `dat_dirs()/find_dat()` 在外部 `D:/QMT` 不可用时自动回落 `data/QMT/`。
+
+## bt/cyclical_dividend_wave_scan.py --refresh-profit（2027-01-01 更新，低位三维定义）
+`--refresh-profit` 从东财 `RPT_LICO_FN_CPD` 补 2025 年报归母净利(亿元)到 `data/fund_profit.json`；`_low_position()` 按用户口径以「资产价格历史分位 + 现金流对分红覆盖能力 + 周期阶段位置」取代股息率历史分位，输出 `low_pos_score`/`price_pct_3y`/`cycle_stage`/`cash_cover`/`trap_flag`，wave✓ 优先排序，`dilution_flag` 仍标记不剔除。
