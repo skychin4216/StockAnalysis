@@ -27,11 +27,25 @@ from signals import indicator_gate as IG  # noqa: E402
 from wave import wave_point6 as WP  # noqa: E402
 
 WATCH = os.path.join(ROOT, "data", "picks", "dividend_watch.json")
+DILUTION_FILES = (os.path.join(ROOT, "data", "dilution_history.json"),
+                  os.path.join(ROOT, "smalltools", "data", "dilution_history.json"))
 OUT = os.path.join(ROOT, "data", "picks", "cyclical_dividend_wave_top20.json")
 OUT_STATS = os.path.join(ROOT, "data", "stats_archive", "cyclical_dividend_wave_scan.json")
 
+
+def _dilution_map():
+    """东财 RPT_SEO_DETAIL 定向增发历史（2019 起 ≥2 次），两份副本取并集。"""
+    out = {}
+    for p in DILUTION_FILES:
+        d = _load(p, {}) or {}
+        for s in (d.get("stocks") or []):
+            c6 = str(s.get("code") or "")
+            if c6 and (c6 not in out or int(s.get("count") or 0) > int(out[c6].get("count") or 0)):
+                out[c6] = s
+    return out
+
 CYCLICAL = {"煤炭", "石油", "有色", "化工资源", "电力", "水务燃气",
-            "建材", "钢铁", "航运", "港口", "机械", "建筑"}
+            "建材", "钢铁", "航运", "港口", "机械", "建筑", "铁路"}
 
 
 def _load(p, default=None):
@@ -78,32 +92,48 @@ def _score(r, snaps):
 def run():
     pool = (_load(WATCH, {}) or {}).get("rows_all") or []
     cands = [r for r in pool if (r.get("sector") or "") in CYCLICAL]
+    dil = _dilution_map()
     store = KS.load_store_for([r["code"] for r in cands], bars=180) or {}
-    out = []
+    out, excluded = [], []
     for r in cands:
         code = r["code"]
+        c6 = code[-6:]
+        hit = dil.get(c6)
+        if hit or "定增频繁" in str(r.get("flag") or ""):
+            excluded.append({"code": code, "name": r.get("name") or code,
+                             "reason": "频繁定增(2019起%d次)" % int((hit or {}).get("count") or 0),
+                             "dates": (hit or {}).get("dates") or []})
+            continue
         it = store.get(code) or {}
         snaps = it.get("snaps") or []
         if len(snaps) < 60:
             continue
         out.append({"code": code, "name": r.get("name") or code, **_score(r, snaps)})
-    # 排序：wave买点 > 无硬闸 > 主力做T分 > 股息率
-    out.sort(key=lambda x: (int(x["wave_ok"]), int(not x["veto"]), x["t_score"], x["div_yield"]),
+    # 排序：wave买点 > 主力做T分 > 股息率（同时剔除指标硬闸票）
+    n_valid_all = len(out)
+    out = [x for x in out if not x["veto"]]
+    out.sort(key=lambda x: (int(x["wave_ok"]), x["t_score"], x["div_yield"]),
              reverse=True)
     top = out[:20]
     doc = {"generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "as_of": "2026-12-31",
-           "n_pool": len(pool), "n_cyclical": len(cands), "n_valid": len(out),
+           "n_pool": len(pool), "n_cyclical": len(cands), "n_dilution_excluded": len(excluded),
+           "excluded": excluded, "n_valid": n_valid_all, "n_after_gate": len(out),
+           "filter": "剔除东财 RPT_SEO_DETAIL 2019起定向增发≥2次（含兴发集团）、dividend_watch 定增频繁标记及指标硬闸票",
            "rows": top}
     for p, obj in ((OUT, doc), (OUT_STATS, {"ts": doc["generated_at"],
                                             "name": "cyclical_dividend_wave_scan",
                                             "cmd": "python smalltools/bt/cyclical_dividend_wave_scan.py",
                                             "n": len(out), "rows": top,
-                                            "conclusion": "周期高股息 %d 只中 wave买点 %d 只、指标硬闸全过 %d 只，取做T适配 Top20。" % (
-                                                len(out), sum(1 for x in out if x["wave_ok"]),
+                                            "excluded": excluded,
+                                            "conclusion": "周期高股息 %d 只剔除频繁定增 %d 只后剩 %d 只，wave买点 %d 只、指标硬闸全过 %d 只，取做T适配 Top20。" % (
+                                                len(cands), len(excluded), len(out),
+                                                sum(1 for x in out if x["wave_ok"]),
                                                 sum(1 for x in out if not x["veto"]))})):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
             json.dump(obj, f, ensure_ascii=False, indent=1)
+    print("剔除频繁定增 %d 只：%s" % (len(excluded), "、".join(
+        "%s(%s)" % (x["name"], x["reason"]) for x in excluded)))
     for i, r in enumerate(top, 1):
         print("%2d. %-9s %-8s %-6s 股息%5.2f%% wave%s(%d) T分%4.1f 振幅%4.2f%% 量比%4.2f 额%5.1f亿 %s" % (
             i, r["code"], r["name"], r["sector"], r["div_yield"],
