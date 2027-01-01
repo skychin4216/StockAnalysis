@@ -24,6 +24,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATDIR = "D:/QMT/datadir"
+LOCAL_DATDIR = os.path.join(ROOT, "QMT_data")   # 仓库内 QMT 目录镜像（qmt_dat_copy.py 维护）
 HIST = os.path.join(ROOT, "data", "minute_history")
 REC = 64
 HEAD = 8
@@ -31,6 +32,21 @@ HEAD = 8
 
 def period_dir(period="1m"):
     return {"1m": "60", "5m": "300", "1d": "86400"}.get(str(period), str(period))
+
+
+def dat_dirs():
+    """优先外部文件桥 D:/QMT/datadir，缺失时回落仓库内 QMT_data/。"""
+    return [DATDIR, LOCAL_DATDIR]
+
+
+def find_dat(market, period, code):
+    """按 QMT 原结构 {SH,SZ}/{60,300,86400}/{code}.DAT 查找，返回首个存在路径。"""
+    rel = os.path.join(market, period_dir(period), code + ".DAT")
+    for base in dat_dirs():
+        p = os.path.join(base, rel)
+        if os.path.isfile(p):
+            return p
+    return ""
 
 
 def read_dat(path, start=None, end=None):
@@ -69,9 +85,9 @@ def code_of(path):
 
 
 def coverage(market="SH", period="1m", sample="000001"):
-    p = os.path.join(DATDIR, market, period_dir(period), sample + ".DAT")
-    if not os.path.isfile(p):
-        return {"ok": False, "path": p}
+    p = find_dat(market, period, sample)
+    if not p:
+        return {"ok": False, "path": os.path.join(DATDIR, market, period_dir(period), sample + ".DAT")}
     bars = read_dat(p)
     return {"ok": True, "path": p, "n": len(bars),
             "first": bars[0]["t"] if bars else None, "last": bars[-1]["t"] if bars else None,
@@ -84,32 +100,37 @@ def export(start="20251201", end="20261231", markets=("SH", "SZ"),
     os.makedirs(HIST, exist_ok=True)
     want = set(codes or []) or None
     by_day, n_codes, n_bars = {}, 0, 0
+    seen_keys = set()
     for mkt in markets:
-        d = os.path.join(DATDIR, mkt, period_dir(period))
-        if not os.path.isdir(d):
-            continue
-        files = sorted(f for f in os.listdir(d) if f.upper().endswith(".DAT"))
-        for fn in files:
-            c6 = os.path.splitext(fn)[0]
-            if want and c6 not in want and (mkt + c6.upper()) not in want \
-                    and (c6 + "." + mkt) not in want:
+        for base in dat_dirs():
+            d = os.path.join(base, mkt, period_dir(period))
+            if not os.path.isdir(d):
                 continue
-            key = mkt + c6.upper()
-            try:
-                bars = read_dat(os.path.join(d, fn), start, end)
-            except Exception:  # noqa: BLE001
-                continue
-            if not bars:
-                continue
-            n_codes += 1
-            for b in bars:
-                day = b["t"][:8]
-                lst = by_day.setdefault(day, {})
-                if key not in lst:
-                    lst[key] = b
-                    n_bars += 1
-            if limit and n_codes >= limit:
-                break
+            files = sorted(f for f in os.listdir(d) if f.upper().endswith(".DAT"))
+            for fn in files:
+                c6 = os.path.splitext(fn)[0]
+                key = mkt + c6.upper()
+                if key in seen_keys:
+                    continue
+                if want and c6 not in want and (mkt + c6.upper()) not in want \
+                        and (c6 + "." + mkt) not in want:
+                    continue
+                seen_keys.add(key)
+                try:
+                    bars = read_dat(os.path.join(d, fn), start, end)
+                except Exception:  # noqa: BLE001
+                    continue
+                if not bars:
+                    continue
+                n_codes += 1
+                for b in bars:
+                    day = b["t"][:8]
+                    lst = by_day.setdefault(day, {})
+                    if key not in lst:
+                        lst[key] = b
+                        n_bars += 1
+                if limit and n_codes >= limit:
+                    break
     for day, mp in by_day.items():
         p = os.path.join(HIST, day + ".json")
         doc = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {"date": day, "ts": time.time(), "bars": {}}

@@ -2508,3 +2508,6 @@ APK 备选池埋伏保留本机自算；PC 用 1m 分时算买点与 D+1~D+5 纯
 
 ## kline/dividend_etf_minute_fetch.py（2027-01-01 新增，10只低波红利ETF 1m分时补齐）
 `python smalltools/kline/dividend_etf_minute_fetch.py`：从 QMT `D:/QMT/datadir/SH/60/*.DAT` 导出 7 只 SH 红利 ETF 的 1m 历史（2025-12-26~2026-12-30，约 245 日 / 409216 根 bar）到 `data/minute_history/dividend_t/<YYYYMMDD>.json`；并用腾讯 `minute/query` 拉全部 10 只红利 ETF 最近交易日 242 根写入 `dividend_t/20261231.json`（含 3 只 SZ 159207/159307/159581，QMT xtdata 离线时只能取最新日）。40 只候选（10红利ETF+10进攻ETF+20周期股）1m 覆盖 40/40。
+
+## qmt/qmt_dat_copy.py（2027-01-01 新增，QMT 文件桥 DAT 目录镜像）
+`python smalltools/qmt/qmt_dat_copy.py`（`--check` 只统计）从三份候选清单取 40 只代码，把 `D:/QMT/datadir/{SH,SZ}/{60,300,86400}/*.DAT` 按 QMT 原目录结构增量镜像到仓库根 `QMT_data/`（当前 106 个 DAT / 149.11MB，缺失 14 个为 QMT datadir 本身未下载）。`qmt/qmt_dat_reader.py` 已支持 `dat_dirs()/find_dat()` 在外部 `D:/QMT` 不可用时自动回落 `QMT_data/`。
