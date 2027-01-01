@@ -843,7 +843,12 @@ def open_t_profile_dialog(parent, code6):
                   ("止盈%", "early_take_profit_pct", 0.0, 5.0, 1),
                   ("止损%", "early_stop_pct", -5.0, 0.0, 1),
                   ("隔日反T分", "overnight_reverse_score", -10, 0, 0),
-                  ("隔日正T分", "overnight_forward_score", 0, 10, 0)]
+                  ("隔日正T分", "overnight_forward_score", 0, 10, 0),
+                  # 2026-12-31 1m 量价分流与量能确认（249日网格：0.6/0.9 净利+盈亏比最优）
+                  ("上冲斜率%", "rally_slope_min_pct", 0.0, 3.0, 2),
+                  ("上冲VWAP%", "rally_vwap_min_pct", 0.0, 3.0, 2),
+                  ("阳阴量比", "fwd_up_down_vr_min", 0.0, 3.0, 1),
+                  ("低吸量比", "fwd_vr_min", 0.0, 3.0, 1)]
         for _lab, _key, _lo, _hi, _dec in _specs:
             _sp = QDoubleSpinBox() if _dec else QSpinBox()
             _sp.setRange(_lo, _hi)
@@ -1772,6 +1777,39 @@ def open_holding_manage_dialog(parent, code6):
         _mi_row.addWidget(_mi_clear)
         _mi_row.addStretch(1)
         outer.addLayout(_mi_row)
+    except Exception:  # noqa: BLE001
+        pass
+    # 2026-12-31：单票「寻找机会卖出」意图（盈利≥2% 后按量能/成交额/MACD/KDJ/OBV/BB 拐点卖）
+    try:
+        from t import seek_sell as _SS
+        _ss_cur = _SS.active(code)
+        _ss_row = QHBoxLayout()
+        _ss_chk = QCheckBox("寻找机会卖出（≥2% 后按 OBV/BB/MACD/量能拐点寻高卖）")
+        _ss_chk.setChecked(bool(_ss_cur))
+        _ss_pct = QDoubleSpinBox()
+        _ss_pct.setRange(0.0, 50.0); _ss_pct.setDecimals(1); _ss_pct.setSuffix(" %")
+        _ss_pct.setValue(float(_ss_cur.get("min_gain_pct") or 2.0))
+        _ss_save = QPushButton("保存卖出意图")
+        _ss_clear = QPushButton("解除卖出意图")
+
+        def _save_ss():
+            if _ss_chk.isChecked():
+                _SS.set_intent(code, True, _ss_pct.value())
+            else:
+                _SS.set_intent(code, False)
+            QMessageBox.information(d, "寻找机会卖出", _SS.status_line(code) or "已解除")
+
+        def _clear_ss():
+            _SS.set_intent(code, False)
+            _ss_chk.setChecked(False)
+            QMessageBox.information(d, "寻找机会卖出", "已解除")
+
+        _ss_save.clicked.connect(_save_ss)
+        _ss_clear.clicked.connect(_clear_ss)
+        for _w in (_ss_chk, QLabel("最低浮盈"), _ss_pct, _ss_save, _ss_clear):
+            _ss_row.addWidget(_w)
+        _ss_row.addStretch(1)
+        outer.addLayout(_ss_row)
     except Exception:  # noqa: BLE001
         pass
     # 2026-12-30：统一做T模式（自动推断 / 用户选择）与公共自适应股数展示

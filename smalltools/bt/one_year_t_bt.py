@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""一年周期做T回测：588170 + 3只周期性股票（瑞芯微/兖矿能源/中国神华）。
+"""一年周期做T回测：588170 + 3只周期性/高息股票（瑞芯微/兖矿能源/中国神华）。
 
-用最新 NEW_BOTH 口径（1m 量价方向分流 + 量能确认正T低吸 + 放量独立反T高抛），
-对照 OLD（静态触发价只低吸），并对 NEW_BOTH 做参数网格看能否进一步提升。
-数据：data/minute_history/*.json（249 交易日，2025-12~2026-12，QMT 1m）。
+数据源：D:/QMT/datadir/SH/60/<code>.DAT 直读（2025-12-26~2026-12-31 约246交易日 1m），
+不依赖 minute_history 导出是否完成。对照 OLD（静态触发价只低吸）与
+NEW_BOTH（1m 量价分流 + 量能确认正T低吸 + 放量独立反T高抛），并网格寻优。
 结果落 data/stats_archive/one_year_t_bt.json。
 """
 from __future__ import annotations
 
-import glob
 import json
 import os
 import sys
+from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = os.path.join(ROOT, "smalltools")
@@ -21,11 +21,12 @@ for _p in (TOOLS, ROOT):
 
 from t import t_timing_split as TS  # noqa: E402
 from bt import t_588170_signal_bt as TBT  # noqa: E402
+from qmt import qmt_dat_reader as QDR  # noqa: E402
 
-HIST = os.path.join(ROOT, "data", "minute_history")
 OUT = os.path.join(ROOT, "data", "stats_archive", "one_year_t_bt.json")
 STOCKS = [("588170", "科创半导体ETF华夏"), ("603893", "瑞芯微"),
           ("600188", "兖矿能源"), ("601088", "中国神华")]
+DAT_DIR = "D:/QMT/datadir/SH/60"
 
 
 def _pn(tr):
@@ -38,35 +39,39 @@ def _pn(tr):
             "payoff": round(payoff, 2), "pf": round(pf, 2)}
 
 
+def _by_day(c6):
+    p = os.path.join(DAT_DIR, c6 + ".DAT")
+    if not os.path.isfile(p):
+        return {}
+    out = defaultdict(list)
+    for b in QDR.read_dat(p, "20251226", "20261231"):
+        out[b["t"][:8]].append(b)
+    return dict(out)
+
+
 def run():
-    files = sorted(glob.glob(os.path.join(HIST, "20??????.json")))
     orig_judge = TS.judge
-    out = {"files": len(files), "window": [os.path.basename(files[0])[:8],
-                                           os.path.basename(files[-1])[:8]], "stocks": {}}
+    out = {"source": DAT_DIR, "window": ["20251226", "20261231"], "stocks": {}}
     for c6, name in STOCKS:
-        key = c6 + ".SH"
-        # 只统计该票有数据的日期
-        valid = [f for f in files if key in (json.load(open(f, encoding="utf-8")).get("bars") or {})]
+        bbd = _by_day(c6)
         TS.judge = orig_judge
-        old_tr, _ = TBT.replay("OLD", valid, detail=True)
-        new_tr, _ = TBT.replay("NEW_BOTH", valid, detail=True)
-        # 网格：找 NEW_BOTH 是否可提升（仅改量能确认/斜率阈值，不改闭环）
+        old_tr, _ = TBT.replay("OLD", [], detail=True, bars_by_day=bbd, adaptive=True)
+        new_tr, _ = TBT.replay("NEW_BOTH", [], detail=True, bars_by_day=bbd, adaptive=True)
         grid = []
         for ud in (0.6, 0.8, 1.0):
             for vr in (0.7, 0.9, 1.1):
                 cfg = {"fwd_up_down_vr_min": ud, "fwd_vr_min": vr}
                 TS.judge = lambda code, bars=None, price=None, cfg=cfg: orig_judge(
                     code, bars=bars, price=price, cfg=cfg)
-                tr, _ = TBT.replay("NEW_BOTH", valid, detail=True)
-                st = _pn(tr)
-                grid.append({"up_down_vr": ud, "vr": vr, **st})
+                tr, _ = TBT.replay("NEW_BOTH", [], detail=True, bars_by_day=bbd, adaptive=True)
+                grid.append({"up_down_vr": ud, "vr": vr, **_pn(tr)})
         TS.judge = orig_judge
         best = max(grid, key=lambda x: x["pf"] * 0.6 + x["net_yuan"] / 1000.0)
-        out["stocks"][c6] = {"name": name, "days": len(valid),
+        out["stocks"][c6] = {"name": name, "days": len(bbd),
                              "OLD": _pn(old_tr), "NEW_BOTH": _pn(new_tr),
                              "best_grid": best, "grid": grid}
         print("%s %-10s days=%3d | OLD %s | NEW_BOTH %s | BEST(ud=%.1f,vr=%.1f) %s"
-              % (c6, name, len(valid), _pn(old_tr), _pn(new_tr),
+              % (c6, name, len(bbd), _pn(old_tr), _pn(new_tr),
                  best["up_down_vr"], best["vr"],
                  {k: best[k] for k in ("n", "net_yuan", "win", "payoff", "pf")}))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

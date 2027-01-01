@@ -148,15 +148,34 @@ def obv_bb_state(snaps, obv_n=OBV_MA_N, bb_n=BB_N, recent=RECENT_CROSS_BARS):
     bb_cross_ago = next((b + 1 for b in range(recent)
                          if cl[last - b - 1] <= bb_mid[last - b - 1]
                          and cl[last - b] > bb_mid[last - b]), None)
+    # 2026-12-31：OBV/BB 从上向下穿均线（卖点/走弱信号）
+    obv_down_ago = next((b + 1 for b in range(recent)
+                         if obv[last - b - 1] >= maobv[last - b - 1]
+                         and obv[last - b] < maobv[last - b]), None)
+    bb_down_ago = next((b + 1 for b in range(recent)
+                        if cl[last - b - 1] >= bb_mid[last - b - 1]
+                        and cl[last - b] < bb_mid[last - b]), None)
     obv_above = obv[last] > maobv[last]
     bb_above = cl[last] > bb_mid[last]
     cross_cnt = int(obv_cross_ago is not None) + int(bb_cross_ago is not None)
     parts = []
-    parts.append("OBV上穿均%d日" % obv_cross_ago if obv_cross_ago else ("OBV>均" if obv_above else "OBV<均"))
-    parts.append("BB上穿中轨%d日" % bb_cross_ago if bb_cross_ago else ("BB>中轨" if bb_above else "BB<中轨"))
+    if obv_down_ago:
+        parts.append("OBV下穿均%d日" % obv_down_ago)
+    elif obv_cross_ago:
+        parts.append("OBV上穿均%d日" % obv_cross_ago)
+    else:
+        parts.append("OBV>均" if obv_above else "OBV<均")
+    if bb_down_ago:
+        parts.append("BB下穿中轨%d日" % bb_down_ago)
+    elif bb_cross_ago:
+        parts.append("BB上穿中轨%d日" % bb_cross_ago)
+    else:
+        parts.append("BB>中轨" if bb_above else "BB<中轨")
     return {"ok": True, "obv_above": obv_above, "bb_above": bb_above,
             "both_above": obv_above and bb_above,
             "obv_cross_up_ago": obv_cross_ago, "bb_cross_up_ago": bb_cross_ago,
+            "obv_cross_down_ago": obv_down_ago, "bb_cross_down_ago": bb_down_ago,
+            "obv_bb_cross_down": bool(obv_down_ago or bb_down_ago),
             "cross_up_count": cross_cnt, "label": "·".join(parts)}
 
 

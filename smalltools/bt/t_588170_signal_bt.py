@@ -43,16 +43,22 @@ def _pn(rows):
             "pf": round(g / l, 2) if l > 0 else 0}
 
 
-def replay(mode, files, day_filter=None, detail=False):
+def replay(mode, files, day_filter=None, detail=False, bars_by_day=None, adaptive=False):
     trades, today_trades = [], []
-    for fp in files:
-        day = os.path.basename(fp)[:8]
+    if bars_by_day is not None:
+        items = [(d, bars_by_day[d]) for d in sorted(bars_by_day)]
+    else:
+        items = [(os.path.basename(fp)[:8], fp) for fp in files]
+    for day, src in items:
         if day_filter and day != day_filter:
             continue
-        try:
-            bars = json.load(open(fp, encoding="utf-8"))["bars"][KEY]
-        except Exception:  # noqa: BLE001
-            continue
+        if bars_by_day is not None:
+            bars = src
+        else:
+            try:
+                bars = json.load(open(src, encoding="utf-8"))["bars"][KEY]
+            except Exception:  # noqa: BLE001
+                continue
         if len(bars) < 70:
             continue
         day_open = float(bars[0].get("o") or bars[0].get("c") or 0)
@@ -97,19 +103,29 @@ def replay(mode, files, day_filter=None, detail=False):
             if i - last_act_ts.get(act, -999) < COOLDOWN_MIN:
                 continue
             last_act_ts[act] = i
-            qty = 20000
+            tick = 0.001 if px < 1 else 0.01
+            nd = 3 if px < 1 else 2
+            if adaptive:
+                # 按价格/tick/费率自适应：与 0.70元 ETF 的 20000股×0.70≈14000元 同等资金
+                qty = max(100, int(14000.0 / px // 100) * 100)
+                lim_off = max(tick, round(px * 0.002 / tick) * tick)
+                tp_d = max(2 * tick, round(px * 0.006 / tick) * tick)
+                sl_d = max(2 * tick, round(px * 0.004 / tick) * tick)
+            else:
+                qty = 20000
+                lim_off, tp_d, sl_d = 0.002, 0.006, 0.004
             if act == "ETF_FWD":
-                buy = round(px - 0.002, 3)
+                buy = round(px - lim_off, nd)
                 if min(float(b.get("l") or b.get("c") or px) for b in fut[:30]) > buy:
                     continue   # 限价未成交
                 pnl = 0.0
                 for b in fut:
                     h, l = float(b.get("h") or b.get("c") or px), float(b.get("l") or b.get("c") or px)
-                    if l <= round(buy - 0.004, 3):
-                        pnl = (round(buy - 0.004, 3) - buy) * qty
+                    if l <= round(buy - sl_d, nd):
+                        pnl = (round(buy - sl_d, nd) - buy) * qty
                         break
-                    if h >= round(buy + 0.006, 3):
-                        pnl = (round(buy + 0.006, 3) - buy) * qty
+                    if h >= round(buy + tp_d, nd):
+                        pnl = (round(buy + tp_d, nd) - buy) * qty
                         break
                 else:
                     pnl = (float(fut[-1].get("c") or px) - buy) * qty
@@ -118,10 +134,10 @@ def replay(mode, files, day_filter=None, detail=False):
                 pnl = 0.0
                 for b in fut:
                     h, l = float(b.get("h") or b.get("c") or px), float(b.get("l") or b.get("c") or px)
-                    if l <= round(sell - 0.004, 3):
-                        pnl = (sell - round(sell - 0.004, 3)) * qty
+                    if l <= round(sell - sl_d, nd):
+                        pnl = (sell - round(sell - sl_d, nd)) * qty
                         break
-                    if h >= round(sell + 0.004, 3):
+                    if h >= round(sell + tp_d, nd):
                         pnl = 0.0   # 卖飞认错：平价接回
                         break
                 else:

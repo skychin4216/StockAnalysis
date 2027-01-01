@@ -1568,6 +1568,30 @@ def _trail_alert_once(dry=False):
         P.run(push=not dry)
     except Exception as e:  # noqa: BLE001
         print("[trail] 提醒失败:", type(e).__name__, str(e)[:120])
+    # 2026-12-31：高息中长线/ETF 动态离场（MACD刚变绿或OBV/BB下穿均线）
+    try:
+        from t import periodic_dynamic_exit as _PDE
+        ex = _PDE.collect()
+        if ex and not dry:
+            from push import push_channel
+            push_channel.push('周期持仓动态离场提醒',
+                              '\n'.join('📉 %s：%s' % (r['code'], r['why']) for r in ex),
+                              push_channel.load_notify_cfg(), kind="signal")
+    except Exception as e:  # noqa: BLE001
+        print("[periodic_exit] 失败:", type(e).__name__, str(e)[:120])
+    # 2026-12-31：单票「寻找机会卖出」意图（持仓管理手动指定，≥2% 后按量价拐点发信号）
+    try:
+        from t import seek_sell as _SS
+        rows = _SS.collect()
+        if rows and not dry:
+            from push import push_channel
+            push_channel.push('寻找机会卖出信号',
+                              '\n'.join('📤 %s：现价 %.3f 浮盈%+.2f%%｜%s'
+                                        % (r['code'], r['price'], r['gain_pct'], r['why'][:110])
+                                        for r in rows),
+                              push_channel.load_notify_cfg(), kind="signal")
+    except Exception as e:  # noqa: BLE001
+        print("[seek_sell] 失败:", type(e).__name__, str(e)[:120])
     # ETF/LOF 做T信号（2026-12-23 起仅保留提醒；下单统一走 short_t_exit 的
     # t/rolling_t.py 小仓位滚动反T带 REVT 保证回补，避免与旧 ETF_T 双轨重复下单）
     try:

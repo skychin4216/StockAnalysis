@@ -1222,8 +1222,18 @@ class QmtMonitorTab(QWidget):
         menu = QMenu(self)
         a_order = menu.addAction("🎯 选股自动单（条件单）…")
         a_tprof = menu.addAction("⚙ 做T参数…")
+        a_seek = menu.addAction("📤 寻找机会卖出（≥2% 拐点）…")
         act = menu.exec_(self.pos_tbl.viewport().mapToGlobal(pos))
-        if act == a_order:
+        if act == a_seek:
+            try:
+                from t import seek_sell as _SS
+                cur = _SS.active(c6)
+                _SS.set_intent(c6, not bool(cur), 2.0)
+                QMessageBox.information(self, "寻找机会卖出",
+                                        _SS.status_line(c6) or "已解除寻找机会卖出意图")
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "设置失败", str(e)[:160])
+        elif act == a_order:
             try:
                 from ui.gui.holdings_merged_tab import open_holding_auto_order_dialog
                 full = c6 + (".SH" if c6[0] in "569" else ".SZ")
