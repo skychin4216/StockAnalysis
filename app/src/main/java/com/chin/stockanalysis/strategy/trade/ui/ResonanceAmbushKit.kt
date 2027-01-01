@@ -416,7 +416,7 @@ object ResonanceAmbushKit {
             // 硬剔 KDJ K下穿D≤3日 / MACD刚变绿≤2日；OBV&BB 双上方与刚上穿记软加分
             val sigIdx = snaps.indexOfFirst { it.date == sigDate }
             val ig = com.chin.stockanalysis.strategy.trade.IndicatorGate.evaluate(
-                if (sigIdx >= 0) snaps.take(sigIdx + 1) else snaps)
+                if (sigIdx >= 0) snaps.take(sigIdx + 1) else snaps, code)
             if (ig.hardVeto) continue
             val seen = firstTime(code, sigDate, last.close)
             hits.add(Hit(code, last.name, last.close, sigDate, gain, strength, bench,
