@@ -1,14 +1,11 @@
 # -*- coding: utf-8 -*-
-"""补齐 10 只低波红利 ETF 的 1m 分时到 `data/minute_history/dividend_t/`（2027-01-01）。
+"""补齐 10 只低波红利 ETF 的最近交易日 1m 到 `data/minute_history/YYYYMMDD.json`（2027-01-01）。
 
-数据源：
-  · SH 红利 ETF：QMT 本地 `D:/QMT/datadir/SH/60/<code>.DAT`（2025-12-26 起，
-    按日拆进 dividend_t/<YYYYMMDD>.json，与既有 `source=tencent_minute_query`
-    结构一致，键 `sh<code>`）；
-  · 全部 10 只（含 3 只 SZ 红利 ETF）：腾讯 `minute/query` 返回最近交易日全天 242 根，
-    写入 dividend_t/20261231.json；腾讯忽略 date=，故只取最新日，历史需 QMT xtdata
-    在线后补下载（SZ/60 目录尚无这 3 只）。
-用法：`python smalltools/kline/dividend_etf_minute_fetch.py`
+历史 1m 已统一由 QMT 文件桥镜像在 `data/QMT/{SH,SZ}/60/*.DAT`（`qmt_dat_copy.py`），
+本脚本只负责腾讯 `minute/query` 拉最新交易日全天 242 根（覆盖 3 只 QMT datadir
+尚未下载的 SZ 红利 ETF），按主表键格式 `510880.SH` 合并进当日分时文件；
+腾讯忽略 date= 参数，仅取返回日期与请求日期一致的数据，避免污染历史。
+用法：`python smalltools/kline/dividend_etf_minute_fetch.py [YYYY-MM-DD]`
 """
 from __future__ import annotations
 
@@ -19,15 +16,8 @@ import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TOOLS = os.path.join(ROOT, "smalltools")
-for _p in (TOOLS, ROOT):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
-from qmt import qmt_dat_reader as QR  # noqa: E402
-
 SEL = os.path.join(ROOT, "data", "picks", "etf_dividend_selection.json")
-DEST = os.path.join(ROOT, "data", "minute_history", "dividend_t")
+HIST = os.path.join(ROOT, "data", "minute_history")
 URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=%s&date=%s"
 
 
@@ -47,46 +37,22 @@ def _save(p, doc):
     os.replace(tmp, p)
 
 
-def run():
+def run(date_iso="2026-12-31"):
     rows = (_load(SEL, {}) or {}).get("rows") or []
     codes = [str(r["code"]) for r in rows]
-    print("10 只低波红利 ETF：", "、".join(codes))
-
-    # ① SH ETF：QMT DAT 1m 按日导出（2025-12-26~2026-12-30）
-    day_map = {}
-    qmt_n = 0
-    for c in codes:
-        mkt = c[:2].upper()
-        dat = os.path.join(QR.DATDIR, mkt, "60", c[2:] + ".DAT")
-        if not os.path.isfile(dat):
-            continue
-        bars = QR.read_dat(dat)
-        for b in bars:
-            day = b["t"][:8]
-            day_map.setdefault(day, {}).setdefault(c, []).append(
-                {"t": b["t"], "c": b["c"], "o": b["o"], "h": b["h"], "l": b["l"], "v": b["v"]})
-            qmt_n += 1
-    for day, bycode in day_map.items():
-        p = os.path.join(DEST, day + ".json")
-        doc = _load(p, {"date": day, "ts": time.time(), "source": "qmt_dat_1m", "bars": {}}) or {}
-        doc.setdefault("bars", {}).update(bycode)
-        _save(p, doc)
-    print("QMT DAT 1m 导出：%d 条 bar → %d 个日期文件" % (qmt_n, len(day_map)))
-
-    # ② 全部 10 只：腾讯最新交易日 242 根（覆盖 3 只 SZ 无 QMT DAT 的 ETF）
+    want_day = date_iso.replace("-", "")
     latest_bars, ret_day = {}, ""
     for c in codes:
-        c6 = c[-6:]; mkt = c[:2].upper()
-        tx = ("sh" if mkt == "SH" else "sz") + c6
+        c6 = c[-6:]; tx = c.lower()
         try:
-            r = urllib.request.urlopen(URL % (tx, "2026-12-31"), timeout=10).read().decode("utf-8", "ignore")
+            r = urllib.request.urlopen(URL % (tx, date_iso), timeout=10).read().decode("utf-8", "ignore")
             sub = ((json.loads(r).get("data") or {}).get(tx) or {}).get("data") or {}
-            rows = sub.get("data") or []
+            items = sub.get("data") or []
             rd = str(sub.get("date") or "").strip()
-            if rd and rd != "20261231":
+            if rd and rd != want_day:
                 continue
             out, prev = [], 0.0
-            for x in rows:
+            for x in items:
                 parts = x.split() if isinstance(x, str) else (list(x) if isinstance(x, (list, tuple)) else [])
                 if len(parts) < 3:
                     continue
@@ -102,19 +68,20 @@ def run():
                             "v": max(0.0, cv - prev)})
                 prev = cv
             if len(out) >= 100:
-                latest_bars[c] = out
+                mkt = c[:2].upper()
+                latest_bars[c6 + "." + mkt] = out
                 ret_day = rd
         except Exception:  # noqa: BLE001
             continue
     if latest_bars and ret_day:
-        p = os.path.join(DEST, ret_day + ".json")
-        doc = _load(p, {"date": ret_day, "ts": time.time(), "source": "tencent_minute_query", "bars": {}}) or {}
+        p = os.path.join(HIST, ret_day + ".json")
+        doc = _load(p, {"date": ret_day, "ts": time.time(), "bars": {}}) or {}
         doc.setdefault("bars", {}).update(latest_bars)
         _save(p, doc)
-    print("腾讯最新日 1m：%s，%d/%d 只" % (ret_day, len(latest_bars), len(codes)))
-    return {"qmt_bars": qmt_n, "qmt_days": len(day_map),
-            "tencent_latest": ret_day, "tencent_codes": len(latest_bars)}
+    print("腾讯 1m：%s，%d/%d 只红利 ETF 合并到 %s" % (
+        ret_day, len(latest_bars), len(codes), os.path.join(HIST, ret_day + ".json")))
+    return {"date": ret_day, "codes": len(latest_bars)}
 
 
 if __name__ == "__main__":
-    run()
+    run(sys.argv[1] if len(sys.argv) > 1 else "2026-12-31")

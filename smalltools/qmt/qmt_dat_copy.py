@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""把候选池对应的 QMT DAT 文件按原目录结构拷贝到仓库 `QMT_data/`（2027-01-01）。
+"""把候选池对应的 QMT DAT 文件按原目录结构拷贝到仓库 `data/QMT/`（2027-01-01）。
 
-用户口径：不依赖 xtdata 服务，直接复用文件桥 `D:/QMT/datadir/{SH,SZ}/{60,300,86400}/*.DAT`。
+用户口径：不依赖 xtdata 服务，直接复用文件桥 `D:/QMT/datadir/{SH,SZ}/{60,300,86400}/*.DAT`，
+所有数据统一放在 `data/` 目录下。
 本脚本从三份候选清单（10 低波红利 ETF + 10 进攻 ETF + 20 高股息周期股）取代码，
-按 QMT 原目录结构镜像对应 `.DAT` 到 `QMT_data/`，供离线/跨机读取
-（`smalltools/qmt/qmt_dat_reader.py` 已支持 `QMT_data` 兜底）。
+按 QMT 原目录结构镜像对应 `.DAT` 到 `data/QMT/`，供离线/跨机读取
+（`smalltools/qmt/qmt_dat_reader.py` 已支持 `data/QMT` 兜底）。
 
 用法：
   python smalltools/qmt/qmt_dat_copy.py          # 拷贝（按大小/mtime 增量）
@@ -21,7 +22,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 SOURCE = os.path.join("D:", os.sep, "QMT", "datadir")
-DEST = os.path.join(ROOT, "QMT_data")
+DEST = os.path.join(ROOT, "data", "QMT")
 PERIODS = ("60", "300", "86400")
 SELECTIONS = (
     ("低波红利ETF", "data/picks/etf_dividend_selection.json", ("rows",)),

@@ -24,7 +24,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATDIR = "D:/QMT/datadir"
-LOCAL_DATDIR = os.path.join(ROOT, "QMT_data")   # 仓库内 QMT 目录镜像（qmt_dat_copy.py 维护）
+LOCAL_DATDIR = os.path.join(ROOT, "data", "QMT")   # 仓库内 QMT 目录镜像（qmt_dat_copy.py 维护）
 HIST = os.path.join(ROOT, "data", "minute_history")
 REC = 64
 HEAD = 8
@@ -35,7 +35,7 @@ def period_dir(period="1m"):
 
 
 def dat_dirs():
-    """优先外部文件桥 D:/QMT/datadir，缺失时回落仓库内 QMT_data/。"""
+    """优先外部文件桥 D:/QMT/datadir，缺失时回落仓库内 data/QMT/。"""
     return [DATDIR, LOCAL_DATDIR]
 
 
