@@ -226,7 +226,7 @@ class DividendWatchFragment : Fragment() {
      */
     private fun loadLocal() {
         val ctx = requireContext()
-        val local = readDoc(DividendScanner.localFile(ctx))
+        val local = CyclicalLowPosition.upgradeDoc(ctx, readDoc(DividendScanner.localFile(ctx)))
         doc = local
         docSource = "apk"
         renderContent()

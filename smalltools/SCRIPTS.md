@@ -2514,3 +2514,6 @@ APK 备选池埋伏保留本机自算；PC 用 1m 分时算买点与 D+1~D+5 纯
 
 ## bt/cyclical_dividend_wave_scan.py --refresh-profit（2027-01-01 更新，低位三维定义）
 `--refresh-profit` 从东财 `RPT_LICO_FN_CPD` 补 2025 年报归母净利(亿元)到 `data/fund_profit.json`；`_low_position()` 按用户口径以「资产价格历史分位 + 现金流对分红覆盖能力 + 周期阶段位置」取代股息率历史分位，输出 `low_pos_score`/`price_pct_3y`/`cycle_stage`/`cash_cover`/`trap_flag`，wave✓ 优先排序，`dilution_flag` 仍标记不剔除。
+
+## dividend/cyclical_low_position.py（2027-01-01 新增，S级低位候选单一事实源）
+`python smalltools/dividend/cyclical_low_position.py --refresh`（首次抓 10 年权益/现金流/月线约36s；每轮 `publish_candidates.run_once` 自动增量刷新实时PB约1s）：PB近10年分位≤30%（kline_years + 东财 RPT_DMSK_FN_BALANCE + 腾讯 qt 实时PB/总市值）+ 经营现金流TTM/年度分红≥1.0（东财 RPT_DMSK_FN_CASHFLOW + `_dividend_cache.json` DPS）+ 周期非景气顶部，硬剔除频繁定增；grade=S 才表示符合低位。输出 `data/picks/cyclical_low_position.json`（s_rows/s_codes）→ 中/长线 `multi_source_usecase` + `push_bundle.items.cyclical_low_position` → APK 雷达高息埋伏 S级标记。

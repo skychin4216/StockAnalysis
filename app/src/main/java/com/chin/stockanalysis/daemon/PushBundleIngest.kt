@@ -172,6 +172,8 @@ object PushBundleIngest {
             consumeJsonFile(ctx, text, "wbo_pool", "wbo_pool.json")
             // 2027-01-01：单票寻找机会卖出意图 + 按票最低浮盈阈值（SeekSellGate 消费）
             consumeJsonFile(ctx, text, "seek_sell_intents", "seek_sell_intents.json")
+            // 2027-01-01：高息周期股 S 级低位候选（PB10年低分位+经营现金流覆盖+周期非顶部）
+            consumeJsonFile(ctx, text, "cyclical_low_position", "cyclical_low_position.json")
             // 2026-11-29 §139：长线价值闸的数据表（高息×周期×分红融资比），PC 单一事实源
             consumeLongValueTable(ctx, staticText)
             // 2026-12-04：板块成分随包下发（东财限流时龙头页/股池的本地兜底）
