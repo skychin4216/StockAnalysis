@@ -237,7 +237,7 @@ class DividendTab(QWidget):
             if os.path.exists(path):
                 import json
                 with open(path, encoding="utf-8") as f:
-                    res = json.load(f)
+                    res = self._apply_low_position(json.load(f))
                 self.result = res
                 self._render(res, cached=True)
                 return
@@ -255,8 +255,45 @@ class DividendTab(QWidget):
         self.worker.fail.connect(self._on_fail)
         self.worker.start()
 
+    def _apply_low_position(self, res):
+        """以 PC `cyclical_low_position.json` 分级覆盖周期高息票（含降级），标 S 级低位。"""
+        try:
+            import json
+            p = os.path.join(ROOT, "..", "data", "picks", "cyclical_low_position.json")
+            if not os.path.isfile(p):
+                return res
+            doc = json.load(open(p, encoding="utf-8")) or {}
+            gmap = {str(r.get("code") or "")[-6:]: r for r in (doc.get("rows") or [])}
+            if not gmap:
+                return res
+            # 整表重建，用 PC 分级覆盖（含降级）
+            new_rows = []
+            for r in (res.get("rows") or []):
+                c6 = str(r.get("code") or "")[-6:]
+                lp = gmap.get(c6)
+                if not lp:
+                    new_rows.append(r)
+                    continue
+                nr = dict(r)
+                nr["grade"] = lp.get("grade") or r.get("grade")
+                tag = ("🔴S级低位(PB10y%.0f%%/现金流覆盖%.2f/%s)" % (
+                    lp.get("pb_pct_10y") or 0, lp.get("ocf_div_cover") or 0,
+                    lp.get("cycle_stage") or "")) if lp.get("grade") == "S" else (
+                    "非低位(PB10y%s%%/覆盖%s/%s)" % (
+                        lp.get("pb_pct_10y"), lp.get("ocf_div_cover"), lp.get("cycle_stage")))
+                nr["tt_hint"] = tag + "｜" + str(r.get("tt_hint") or "")
+                nr["_low_pos"] = tag
+                new_rows.append(nr)
+            res = dict(res, rows=new_rows)
+            res["_s_low_names"] = [r.get("name") for r in new_rows if r.get("grade") == "S"
+                                   and str(r.get("code") or "")[-6:] in gmap]
+        except Exception:  # noqa: BLE001
+            pass
+        return res
+
     def _on_done(self, res):
         self.refresh_btn.setEnabled(True)
+        res = self._apply_low_position(res)
         self.result = res
         try:
             _dw().save(res)
@@ -283,7 +320,10 @@ class DividendTab(QWidget):
                res.get("n_pool", 0), res.get("n_hit", 0),
                HIGH_YIELD_LINE, n_high, LOW_YIELD_LINE, HIGH_YIELD_LINE, len(rows) - n_high,
                cnt.get("S", 0), cnt.get("A", 0), cnt.get("B", 0), amt,
-               res.get("capital", 0)))
+               res.get("capital", 0)) +
+            (" ｜ 🔴S级低位候选 %d 只：%s（股息≥4%%+PB10年≤30%%+经营现金流覆盖分红+周期非顶部）"
+             % (len(res.get("_s_low_names") or []), "、".join(res.get("_s_low_names") or []))
+             if res.get("_s_low_names") else ""))
 
         t = self.table
         t.clearSpans()

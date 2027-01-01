@@ -656,14 +656,16 @@ object AmbushRank {
             }
         }
 
-        // ── ③ 高息（本机 DividendScanner 结果，不回落 PC 包；S 级低位标记来自 PC 同步）──
+        // ── ③ 高息（本机 DividendScanner 结果，不回落 PC 包；PB/现金流/周期分级以 PC 为准，可降级）──
         val sLowCodes = CyclicalLowPosition.sCodes(ctx)
+        val pcGrades = CyclicalLowPosition.gradeMap(ctx)
         readJson(File(ctx.filesDir, "dividend_local.json"))
             ?.optJSONArray("rows")?.let { rows ->
                 for (i in 0 until rows.length()) {
                     val r = rows.optJSONObject(i) ?: continue
-                    val isSLow = r.optString("code").takeLast(6) in sLowCodes
-                    val g = if (isSLow) "S" else r.optString("grade")
+                    val c6 = r.optString("code").takeLast(6)
+                    val isSLow = c6 in sLowCodes
+                    val g = pcGrades[c6] ?: r.optString("grade")
                     val st = r.optString("state")
                     if (g != "S" && g != "A" && !st.contains("入场")) continue
                     val dy = r.optDouble("div_yield", 0.0)

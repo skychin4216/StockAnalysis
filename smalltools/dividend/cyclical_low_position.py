@@ -54,6 +54,7 @@ QT = "https://qt.gtimg.cn/q=__C__"
 PB_LOW = 30.0
 COVER_MIN = 1.0
 PRICE_PCT_MAX = 70.0
+DIV_YIELD_MIN = 4.0   # 高息周期股入池底线（收益=股息+价差，低息不算 S 级低位）
 
 
 def _load(p, default=None):
@@ -281,12 +282,16 @@ def run(refresh=False):
         else:
             stage = "下行中段"
         dilute = bool(dil.get(c6) or "定增频繁" in str(r.get("flag") or ""))
+        dy = float(r.get("div_yield") or 0)
+        c0 = dy >= DIV_YIELD_MIN
         c1 = bool(pb and pb["pb_pct_10y"] <= PB_LOW)
         c2 = bool(cover is not None and cover >= COVER_MIN)
         c3 = (stage not in ("高位景气", "高位转弱") and price_pct_3y < PRICE_PCT_MAX)
         n_ok = int(c1) + int(c2) + int(c3)
-        grade = "S" if (n_ok == 3 and not dilute) else ("A" if n_ok == 2 and not dilute else
-                                                      ("B" if n_ok == 1 and not dilute else "C"))
+        # 低息(<4%)直接不进 S/A/B 低位档；三条件全过且非频繁定增才 S
+        grade = ("S" if (c0 and n_ok == 3 and not dilute) else
+                 ("A" if (c0 and n_ok == 2 and not dilute) else
+                  ("B" if (c0 and n_ok == 1 and not dilute) else "C")))
         rows.append({"code": full, "c6": c6, "name": r.get("name") or c6,
                      "sector": r.get("sector") or "", "div_yield": float(r.get("div_yield") or 0),
                      "grade": grade, "s_low_position": grade == "S",
@@ -298,13 +303,14 @@ def run(refresh=False):
                      "price_pct_3y": price_pct_3y, "ma120_slope": slope,
                      "dilution_flag":
                          "❕定增频繁(%d次)" % int((dil.get(c6) or {}).get("count") or 0) if dilute else "",
-                     "conditions": {"pb_low_10y": c1, "ocf_cover_div": c2, "cycle_not_top": c3},
+                     "conditions": {"div_yield_ge4": c0, "pb_low_10y": c1,
+                                    "ocf_cover_div": c2, "cycle_not_top": c3},
                      "wave_ok": bool(CWS.WP.buy_point(snaps).get("ok")) if len(snaps) >= 60 else False})
     rows.sort(key=lambda x: (int(x["grade"] == "S"), int(x["wave_ok"]),
                              x["ocf_div_cover"] or 0, -(x["pb_pct_10y"] if x["pb_pct_10y"] is not None else 999)),
               reverse=True)
     doc = {"generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "as_of": "2026-12-31",
-           "strategy": "低位=S级：PB近10年分位≤30% + 经营现金流TTM/年度分红≥1.0 + 周期非景气顶部；剔除频繁定增",
+           "strategy": "低位=S级：股息率≥4% + PB近10年分位≤30% + 经营现金流TTM/年度分红≥1.0 + 周期非景气顶部；剔除频繁定增",
            "s_codes": [r["code"] for r in rows if r["grade"] == "S"],
            "s_rows": [r for r in rows if r["grade"] == "S"],
            "rows": rows}
